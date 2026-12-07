@@ -1,0 +1,123 @@
+/**
+ * CSP 策略构建器（§6.1 nonce 路线与构建期策略的共同事实源）。
+ *
+ * 两条下发路径共用同一份指令清单，区别只在 script-src 的信任机制：
+ *  - 构建期路径（next.config.js headers()）：script-src 保留 'unsafe-inline'
+ *    过渡档（首屏预涂脚本与 Next 动态内联脚本靠它放行）；
+ *  - nonce 路径（proxy.ts 按请求生成 nonce）：script-src 改为
+ *    'nonce-…' + 'strict-dynamic'，去掉 'unsafe-inline'——注入的内联脚本
+ *    没有 nonce 就会被拦，这才是 CSP 防 XSS 的实际收益。
+ *
+ * next.config.js 是 CJS 构建期文件、无法 import 本模块，故其指令清单与
+ * 本模块逐字同源由 test/security-headers.test.ts 的同源断言守卫，
+ * 改任何一处指令必须两边同批改（守卫会红）。
+ *
+ * 指令取舍依据（2026-12-07 评估 + 本线实测加载面）：
+ *  - media-src 'self' https: blob:：video-bilibili-hd-player 的 direct
+ *    阶段用外部 https streamUrl 直链播放，缺 media-src 时回落
+ *    default-src 'self' 会全拦；blob: 覆盖 createObjectURL 媒体路径。
+ *  - frame-src 'self' https:：站点预览/iframe 小组件嵌入任意 https 站点
+ *    （域名不可枚举，W3 结论）；'self' 放行同源 iframe。http iframe
+ *    由 upgrade-insecure-requests 升级到 https，http-only 站点预览
+ *    在 enforce 下降级（site-peek 本就有失败兜底），不为 http 开口子。
+ *  - img-src 含 blob:：marketplace 详情校验允许 blob: 预览图。
+ *  - script-src 含 GA 精确域名：GA 外链脚本 enforce 下须可加载；
+ *    只加精确域名，绝不加 https: 通配。nonce 档保留该域名作不支持
+ *    strict-dynamic 的旧浏览器回落（支持 strict-dynamic 的浏览器忽略它）。
+ *  - connect-src：同源 API/SSE + GA（googletagmanager 下发、google-analytics
+ *    与 region1 区域端点收 beacon）+ PostHog 成长埋点直发端点。
+ *    PostHog 端点与 NEXT_PUBLIC_POSTHOG_HOST 同源（构建期注入同一 env），
+ *    非法值回落默认端点，绝不把任意字符串拼进策略。
+ *  - style 拆分：style-src-elem 保留 'unsafe-inline'（组件库运行时注入
+ *    <style>，如 chart.tsx；样式注入的 XSS 面远小于脚本，且 Next/CSS
+ *    运行时注入无法逐个挂 nonce），style-src-attr 单独成策（React 行内
+ *    style 属性，nonce 机制管不到属性）。style-src 本体保留作不支持
+ *    elem/attr 拆分的旧浏览器回落。
+ *  - worker-src 'self'：PWA 同源 /sw.js；无 blob worker 实测需求，
+ *    引入时再加 blob: 并写明理由。
+ *  - manifest-src 'self'：/manifest.webmanifest 同源生成。
+ */
+
+export type CspMode = 'enforce' | 'report-only' | 'off'
+
+export interface CspPolicyOptions {
+  /** PostHog 直发端点（NEXT_PUBLIC_POSTHOG_HOST）；非法/缺省回落官方默认端点 */
+  posthogHost?: string
+}
+
+export const DEFAULT_POSTHOG_HOST = 'https://us.i.posthog.com'
+export const CSP_REPORT_ENDPOINT_NAME = 'csp-endpoint'
+
+/** 校验 PostHog 端点：只接受 http(s) origin，非法回落默认端点（防策略注入）。 */
+export function resolvePosthogOrigin(raw: string | undefined): string {
+  if (!raw) return DEFAULT_POSTHOG_HOST
+  try {
+    const url = new URL(raw)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return DEFAULT_POSTHOG_HOST
+    return url.origin
+  } catch {
+    return DEFAULT_POSTHOG_HOST
+  }
+}
+
+/**
+ * 构建 CSP 指令串（不含 report-uri/report-to 上报尾巴）。
+ * @param nonce 传入时走 nonce 档 script-src；缺省为构建期过渡档
+ */
+export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {}): string {
+  const posthogOrigin = resolvePosthogOrigin(options.posthogHost)
+  const scriptSrc = nonce
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://www.googletagmanager.com`
+    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com"
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline'",
+    "style-src-elem 'self' 'unsafe-inline'",
+    "style-src-attr 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com ${posthogOrigin}`,
+    "media-src 'self' https: blob:",
+    "frame-src 'self' https:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+    'upgrade-insecure-requests',
+  ].join('; ')
+}
+
+/** 完整 CSP 头值：指令 + report-uri + report-to（双通道并存）。 */
+export function buildCspHeaderValue(args: {
+  nonce?: string
+  reportUri: string
+  posthogHost?: string
+}): string {
+  const directives = buildCspDirectives(args.nonce, { posthogHost: args.posthogHost })
+  return `${directives}; report-uri ${args.reportUri}; report-to ${CSP_REPORT_ENDPOINT_NAME}`
+}
+
+/** Reporting-Endpoints 头值（report-to 的端点声明，与策略里的 report-to 名字对应）。 */
+export function buildReportingEndpointsValue(reportUri: string): string {
+  return `${CSP_REPORT_ENDPOINT_NAME}="${reportUri}"`
+}
+
+/**
+ * 档位解析（proxy 运行时与 next.config.js 构建期同口径）：
+ * NAVHUB_CSP=off 全关；NAVHUB_CSP=1 enforce（优先于 report-only）；
+ * NAVHUB_CSP_REPORT_ONLY=0 且未开 enforce 时全关；其余默认 report-only。
+ */
+export function resolveCspMode(env: Record<string, string | undefined>): CspMode {
+  if (env.NAVHUB_CSP === 'off') return 'off'
+  if (env.NAVHUB_CSP === '1') return 'enforce'
+  if (env.NAVHUB_CSP_REPORT_ONLY === '0') return 'off'
+  return 'report-only'
+}
+
+/** nonce 路线开关：NAVHUB_CSP_NONCE=1 时由 proxy 按请求下发 CSP。 */
+export function cspNonceEnabled(env: Record<string, string | undefined>): boolean {
+  return env.NAVHUB_CSP_NONCE === '1'
+}

@@ -205,6 +205,10 @@ services:
         NAVHUB_CSP: ${NAVHUB_CSP:-}
         NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}
         NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}
+        # nonce 档（§6.1）：构建期设 1 让 next.config.js 不下发静态 CSP，
+        # 运行时 environment 必须同设 NAVHUB_CSP_NONCE=1（见下方 environment），
+        # proxy 才按请求下发 nonce 策略；只设一边会双下发或无 CSP。
+        NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
     image: navhub/web:0.1.0
     container_name: navhub-web
     profiles: ["web"]
@@ -271,6 +275,14 @@ services:
       # 解析出站预算：匿名可访问的出站通道，一次请求最多顺序打 6 个上游。
       # 不设闸门的后果由全体真实用户承担——出口 IP 被目标站拉黑后全都解析失败。
       NAVHUB_BILI_PARSE_MAX_CONCURRENT: ${NAVHUB_BILI_PARSE_MAX_CONCURRENT:-8}
+      # CSP nonce 档运行时开关（§6.1）：必须与 build.args 的 NAVHUB_CSP_NONCE 同值；
+      # nonce 档下 NAVHUB_CSP / NAVHUB_CSP_REPORT_ONLY / NAVHUB_CSP_REPORT_URI
+      # 改由 proxy 运行时求值，故运行时也要透传（非 nonce 档下这三个运行时值不生效，
+      # 构建期值已固化进 routes-manifest）。
+      NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
+      NAVHUB_CSP: ${NAVHUB_CSP:-}
+      NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}
+      NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}
       NAVHUB_BILI_PARSE_MAX_PER_MIN: ${NAVHUB_BILI_PARSE_MAX_PER_MIN:-12}
       # GitHub 登录 / 匿名投稿转 Issue / GA：以前 compose 完全没透传 → 容器里 GitHub
       # 登录与投稿建 Issue 恒关。只透传不兜底：CLIENT_SECRET / PAT 是凭据，别写默认值。

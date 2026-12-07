@@ -13,6 +13,7 @@
 | `NAVHUB_CSP=1` | `Content-Security-Policy` | 真正拦截 |
 | 两者同时为 1 | 只下发 enforce | enforce 优先，避免同源策略双份报告 |
 | `NAVHUB_CSP_REPORT_URI=https://…` | 两种档位都追加 `report-uri` | 指定收集端点（可选；不设时默认 `/api/csp-report`） |
+| `NAVHUB_CSP_NONCE=1`（构建期+运行时同设） | proxy 按请求下发 nonce 策略 | nonce 路线：script-src 去掉 `'unsafe-inline'`，见 §7 |
 
 > **2026-12-05 行为变更（安全审计 R22）**：默认从「不下发」改为「默认 report-only」。
 > 选 report-only 而不是默认 enforce 的依据：§6 要求观察期 ≥7 天、有效报告 ≥200 条、
@@ -72,7 +73,7 @@ pnpm --filter navsphere start --port 4180
   - 兼容 `report-uri`（`csp-report` 包装）与 `report-to`（`type: csp-violation`）两种格式。
 - 可用外部服务（Sentry / Report URI / 自建网关）；
 - 也可先指向一个只记日志的入口，**不要记录完整页面 URL 的敏感查询串**；
-- 当前实现使用 `report-uri`（兼容性最好）；后续若上 `report-to`，需要同时下发 `Report-To` 头并做分组配置，属单独改动。
+- **上报双通道（2026-12-07 §6.1）**：策略同时带 `report-uri` 与 `report-to csp-endpoint`，并下发 `Reporting-Endpoints` 头。report-to 是 Reporting API 的结构化通道（JSON 数组批量发送，收集端点已兼容数组形态并逐条落日志）；report-uri 保留兼容旧浏览器。观察期聚合用 `node scripts/csp-report-aggregate.mjs <日志文件>`（§6.2 指标自动计算），不要再手写一次性聚合命令。
 
 ### 第 1 步：打开 report-only（重新构建）
 
@@ -109,7 +110,7 @@ docker build -f docker/Dockerfile.web \
 
 按收益排序：
 
-- 能改 nonce/hash 的内联脚本优先改（Next 的 CSP nonce 需要 middleware 注入，属单独改造）；
+- 能改 nonce/hash 的内联脚本优先改（nonce 路线已建成，见 §7；hash 因 Next 动态内联脚本每请求不同而不可行）；
 - 运行时注入样式的组件，尽量换成静态 CSS 或把 hash 加进 `style-src`；
 - 明确不需要的三方域名，不加。
 
@@ -162,7 +163,8 @@ docker build -f docker/Dockerfile.web \
 
 ```bash
 # overlay 的测试由 vendor 镜像到 apps/web/test 后再跑（vitest 只收集 apps/web/test）
-pnpm exec vitest run apps/web/test/security-headers.test.ts apps/web/test/csp-report.test.ts
+pnpm exec vitest run apps/web/test/security-headers.test.ts apps/web/test/csp-report.test.ts apps/web/test/csp-policy.test.ts
+node scripts/check-csp-headers.mjs
 ```
 
 覆盖：默认不下发、enforce、report-only、`report-uri` 追加、双开关 enforce 优先、两种档位指令逐字一致、HSTS 仅 https 下发；以及上报解析（两种格式）、URL 脱敏、单 IP/全局限流、请求体上限与端点状态码。
@@ -214,3 +216,13 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 
 不满足时的唯一正确处理是继续 report-only。**禁止为了把报告清零往 `script-src`/`connect-src` 里加 `https:` 通配**——那会把「未知外链拦截」这一项唯一收益也一起放弃。
 
+
+## 7. nonce 路线（NAVHUB_CSP_NONCE=1，2026-12-07 §6.1 建成）
+
+构建期档的 `script-src` 含 `'unsafe-inline'`：它挡未知外链，但挡不住注入的内联脚本。nonce 路线把脚本信任从「同源+内联全放行」收紧为「本请求 nonce 或其信任传播的脚本才放行」：
+
+- **下发方式**：`src/proxy.ts` 按请求生成唯一 nonce，响应头下发 `script-src 'self' 'nonce-…' 'strict-dynamic' https://www.googletagmanager.com`（GA 域名仅作不支持 strict-dynamic 的旧浏览器回落），其余指令与构建期策略逐字一致（`src/lib/csp-policy.ts` 单一事实源，守卫测试断言同源）。Next 自身的内联启动脚本由框架读响应头自动挂 nonce；布局预涂脚本、插件隔离盾、GA、JSON-LD 经 `x-nonce` 请求头显式挂 nonce；srcdoc 沙盒（代码演练/不透明源沙盒）经 `<meta name="csp-nonce">` 把父页 nonce 注入 harness（隔离边界仍是 iframe sandbox 属性，nonce 只满足 srcdoc 的策略继承）。
+- **开关纪律**：`NAVHUB_CSP_NONCE=1` 必须**构建期与运行时同设**。构建期设 1 让 `next.config.js` 不再下发静态 CSP（否则双份策略）；运行时设 1 让 proxy 接管。nonce 档下 `NAVHUB_CSP` / `NAVHUB_CSP_REPORT_ONLY` / `NAVHUB_CSP_REPORT_URI` 改为**运行时**求值（proxy 读 env），切 enforce/report-only 不再需要重新构建——这是与构建期档唯一的语义差别。Docker 链路：build-arg 与 compose environment 已同名透传。
+- **代价（写明，不假装没有）**：nonce 每请求唯一，带 nonce 的 HTML 不可静态缓存——nonce 档下页面按请求渲染，静态壳/ISR 的 HTML 缓存收益让位于脚本信任收紧。Cache Components 的数据缓存（'use cache'）不受影响，受影响的是整页 HTML 的静态生成。是否值得，取决于部署对 XSS 面与首屏缓存的取舍；默认仍走构建期 report-only 观察档，nonce 档先 report-only 观察再 enforce（§6 门槛同样适用，样本须来自 nonce 档自身的报告）。
+- **style 不随 nonce 收紧**：`style-src-elem` 保留 `'unsafe-inline'`（组件库运行时注入 `<style>`，如 chart；样式注入面远小于脚本），`style-src-attr` 单独成策（React 行内 style 属性，nonce 机制管不到属性）。elem 收敛（逐个注入点挂 nonce/hash）留作后续单独批次，不与脚本 nonce 捆绑上线。
+- **验证**：`apps/web/test/csp-policy.test.ts` 守卫 nonce 构建（去 unsafe-inline、strict-dynamic、两档除 script-src 外逐字一致）；隔离栈实测证据见 `~/workspace/verify-logs/frontend-upgrade-1207/fix-61-csp-impl/`（report-only 采集聚合 + enforce 关键页逐项功能验证）。

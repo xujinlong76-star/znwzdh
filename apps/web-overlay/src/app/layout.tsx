@@ -31,6 +31,7 @@ import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
+import { getCspNonce } from '@/lib/csp-nonce'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -196,25 +197,33 @@ export default async function RootLayout({
   const rawGaId = process.env.GA_ID
   const safeGaId = rawGaId && /^G-[A-Z0-9]+$/.test(rawGaId) ? rawGaId : null
   const gaId = safeGaId
+  // CSP nonce 档（NAVHUB_CSP_NONCE=1）：proxy 按请求下发 nonce，本布局的
+  // 全部内联脚本须挂同一 nonce 才能在 enforce 下执行；非 nonce 档为
+  // undefined，渲染与改造前一致（getCspNonce 非 nonce 档不读 headers()，
+  // 不拖动态渲染）。meta 供客户端 srcdoc 沙盒读取 nonce（见
+  // lib/csp-nonce-client.ts）。
+  const nonce = await getCspNonce()
 
   return (
     <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
+        {nonce ? <meta name="csp-nonce" content={nonce} /> : null}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
             脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
-        <script id="theme-prepaint" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
+        <script id="theme-prepaint" nonce={nonce} dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。
             必须排在 head 最前，样式表之前。 */}
-        <script id="density-prepaint" dangerouslySetInnerHTML={{ __html: DENSITY_PREPAINT_SCRIPT }} />
+        <script id="density-prepaint" nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_PREPAINT_SCRIPT }} />
         {/* 水合前把用户存的字号档位写进 <html> font-size：与密度同理，防大字用户首屏闪烁重排 */}
-        <script id="font-size-prepaint" dangerouslySetInnerHTML={{ __html: FONT_SIZE_PREPAINT_SCRIPT }} />
+        <script id="font-size-prepaint" nonce={nonce} dangerouslySetInnerHTML={{ __html: FONT_SIZE_PREPAINT_SCRIPT }} />
         {/* 长辈模式：开启时在字号脚本之后覆盖为特大字 + data-elder-mode（宽松间距与触控目标见 globals.css），顺序不能反 */}
-        <script id="elder-mode-prepaint" dangerouslySetInnerHTML={{ __html: ELDER_MODE_PREPAINT_SCRIPT }} />
+        <script id="elder-mode-prepaint" nonce={nonce} dangerouslySetInnerHTML={{ __html: ELDER_MODE_PREPAINT_SCRIPT }} />
         {/* 高对比：开启时落 <html data-high-contrast="on">（颜色 token 覆盖见 globals.css），与长辈模式正交可叠加；防首屏闪烁 */}
-        <script id="high-contrast-prepaint" dangerouslySetInnerHTML={{ __html: HIGH_CONTRAST_PREPAINT_SCRIPT }} />
+        <script id="high-contrast-prepaint" nonce={nonce} dangerouslySetInnerHTML={{ __html: HIGH_CONTRAST_PREPAINT_SCRIPT }} />
         {/* 浏览器插件隔离护盾：阻断宿主浏览器第三方插件（如 QoderWork 等）产生的无害通讯断开报错 */}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -261,6 +270,7 @@ export default async function RootLayout({
             Anti-FOUC 读取仍留首屏同步脚本（必须在水合/插件注入前生效）。 */}
         <Script
           id="dev-sw-cache-cleanup"
+          nonce={nonce}
           strategy="afterInteractive"
           dangerouslySetInnerHTML={{
             __html: `
@@ -291,11 +301,13 @@ export default async function RootLayout({
                 多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。 */}
             <link rel="preconnect" href="https://www.googletagmanager.com" />
             <Script
+              nonce={nonce}
               strategy="afterInteractive"
               src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
             />
             <Script
               id="google-analytics"
+              nonce={nonce}
               strategy="afterInteractive"
               dangerouslySetInnerHTML={{
                 __html: `

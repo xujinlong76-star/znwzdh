@@ -11,6 +11,9 @@
  * CSP 违规而不是代码错误。所以这不是「安全 vs 能用」的取舍，两边本来都坏。
  * 现在沙盒里也不求值：代码作为 `<script>` 元素的 textContent 进沙盒文档，
  * 由浏览器按普通内联脚本编译（`'unsafe-inline'` 允许，`'unsafe-eval'` 全程不需要）。
+ * 2026-12-07 §6.1 nonce 档：srcdoc 继承父页 nonce 策略，harness 脚本挂父页
+ * nonce（openOpaqueSession 注入），harness 再以 DOM 插入用户代码脚本——
+ * 'strict-dynamic' 的信任传播覆盖这种动态插入，沙盒语义不变。
  *
  * 执行容器是 `<iframe sandbox="allow-scripts">`：**不给** `allow-same-origin`
  * ⇒ 该文档是不透明源（origin 字面量 "null"），拿不到父文档、cookie、localStorage，
@@ -30,6 +33,8 @@
  * 名字取 `video-*` 前缀不是顺手：`scripts/typecheck-video-scope.mjs` 自动发现
  * `src/lib/video-*.ts` 并要求作用域内 0 类型错误 —— 这个文件正该被那道闸按住。
  */
+
+import { injectNonceIntoSrcDoc, readCspNonceFromMeta } from '@/lib/csp-nonce-client'
 
 /** 协议标记同时出现在 harness 与父侧；改一处必须改两处，否则 handshake 对不上 */
 const PROTOCOL = 'navhub-opaque-sandbox-v1'
@@ -434,7 +439,9 @@ export function openOpaqueSession(timeoutMs: number = READY_TIMEOUT_MS): Promise
   frame.setAttribute('aria-hidden', 'true')
   frame.setAttribute('referrerpolicy', 'no-referrer')
   frame.style.cssText = 'position:fixed;left:-2px;top:-2px;width:1px;height:1px;border:0;visibility:hidden'
-  frame.srcdoc = HARNESS_HTML
+  // CSP nonce 档：srcdoc 继承父页策略，harness 内联脚本须挂父页 nonce；
+  // 隔离边界是 sandbox 标记（opaque origin），nonce 只满足策略继承。
+  frame.srcdoc = injectNonceIntoSrcDoc(HARNESS_HTML, readCspNonceFromMeta())
 
   return new Promise<OpaqueSession>((resolve, reject) => {
     // timer 有两个赋值点（iframe 就绪 / 超时兜底），分属不同执行路径，无法在声明处

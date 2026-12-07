@@ -10,13 +10,17 @@
  *
  * 本脚本直接加载同一份 next.config.js，在隔离的 env 档位下调用 headers()，
  * 断言与镜像测试等价的契约：
- *   1. 默认档不下发 CSP，也不下发 Report-Only
+ *   1. 默认档下发 Report-Only（2026-12-05 R22 行为变更；旧断言「默认不下发」
+ *      已过期，本脚本 2026-12-07 §6.1 实施线按 R22 口径更新并补齐新契约）
  *   2. enforce 档下发 Content-Security-Policy
  *   3. report-only 档下发 Content-Security-Policy-Report-Only，且与 enforce **逐字同源**
  *   4. 两个开关同时打开时 enforce 优先，不下发双份
  *   5. NAVHUB_CSP_REPORT_URI 在两个档位都追加 report-uri
  *   6. 基础安全头（nosniff / Referrer-Policy / X-Frame-Options / COOP / CORP）在所有档位始终下发
- *   7. docker/docker-compose.yml 暴露三个 NAVHUB_CSP* 构建参数（保证镜像链路可透传）
+ *   7. docker/docker-compose.yml 暴露 NAVHUB_CSP* 构建参数（保证镜像链路可透传）
+ *   8. §6.1 补全指令在列（media-src/frame-src 'self'/worker-src/manifest-src/
+ *      img-src blob:/script-src GA 精确域名/report-to + Reporting-Endpoints）
+ *   9. NAVHUB_CSP_NONCE=1 时构建期不下发 CSP（proxy 按请求 nonce 下发）
  *
  * 用法：node scripts/check-csp-headers.mjs
  * 退出码：0 = 契约通过；1 = 契约破坏（CI 可直接判定）。
@@ -35,6 +39,8 @@ const CSP_KEYS = [
   "NAVHUB_CSP",
   "NAVHUB_CSP_REPORT_ONLY",
   "NAVHUB_CSP_REPORT_URI",
+  "NAVHUB_CSP_NONCE",
+  "NEXT_PUBLIC_POSTHOG_HOST",
   "NAVHUB_HSTS",
   "NAVHUB_PUBLIC_URL",
 ];
@@ -85,10 +91,17 @@ const enforce = await headersFor({ NAVHUB_CSP: "1" });
 const reportOnly = await headersFor({ NAVHUB_CSP_REPORT_ONLY: "1" });
 const both = await headersFor({ NAVHUB_CSP: "1", NAVHUB_CSP_REPORT_ONLY: "1" });
 const withUri = await headersFor({ NAVHUB_CSP: "1", NAVHUB_CSP_REPORT_URI: "https://example.invalid/csp-report" });
+const nonceMode = await headersFor({ NAVHUB_CSP_NONCE: "1" });
+const cspOff = await headersFor({ NAVHUB_CSP: "off" });
 
-check("默认档不下发任何 CSP 头", () => {
+check("默认档下发 Report-Only（R22：默认收集不拦截）", () => {
   assert.equal(off["content-security-policy"], undefined);
-  assert.equal(off["content-security-policy-report-only"], undefined);
+  assert.match(off["content-security-policy-report-only"] || "", /default-src 'self'/);
+  assert.match(off["content-security-policy-report-only"] || "", /report-uri \/api\/csp-report/);
+});
+check("NAVHUB_CSP=off 彻底不下发 CSP（逃生口）", () => {
+  assert.equal(cspOff["content-security-policy"], undefined);
+  assert.equal(cspOff["content-security-policy-report-only"], undefined);
 });
 check("enforce 档下发 Content-Security-Policy", () => {
   assert.match(enforce["content-security-policy"] || "", /default-src 'self'/);
@@ -117,12 +130,35 @@ check("基础安全头在所有档位始终下发", () => {
     }
   }
 });
-check("compose 暴露三个 NAVHUB_CSP* 构建参数", () => {
+check("compose 暴露 NAVHUB_CSP* 构建参数", () => {
   assert.ok(existsSync(COMPOSE_PATH), "docker/docker-compose.yml 不存在");
   const src = readFileSync(COMPOSE_PATH, "utf8");
-  for (const key of ["NAVHUB_CSP", "NAVHUB_CSP_REPORT_ONLY", "NAVHUB_CSP_REPORT_URI"]) {
+  for (const key of ["NAVHUB_CSP", "NAVHUB_CSP_REPORT_ONLY", "NAVHUB_CSP_REPORT_URI", "NAVHUB_CSP_NONCE"]) {
     assert.ok(new RegExp(`^\\s+${key}:`, "m").test(src), `compose build.args 缺少 ${key}`);
   }
+});
+check("§6.1 补全指令在列（media/frame/worker/manifest/blob/GA/report-to）", () => {
+  const csp = enforce["content-security-policy"] || "";
+  const directive = (name) =>
+    csp.split(";").map((d) => d.trim()).find((d) => d === name || d.startsWith(name + " ")) || "";
+  assert.equal(directive("media-src"), "media-src 'self' https: blob:");
+  assert.ok(directive("frame-src").includes("'self'"), "frame-src 缺 'self'");
+  assert.equal(directive("worker-src"), "worker-src 'self'");
+  assert.equal(directive("manifest-src"), "manifest-src 'self'");
+  assert.ok(directive("img-src").includes("blob:"), "img-src 缺 blob:");
+  assert.ok(directive("script-src").includes("https://www.googletagmanager.com"), "script-src 缺 GA 精确域名");
+  assert.ok(!directive("script-src").split(/\s+/).includes("https:"), "script-src 不许 https: 通配");
+  assert.ok(directive("connect-src").includes("https://region1.google-analytics.com"), "connect-src 缺 GA 区域端点");
+  assert.ok(directive("connect-src").includes("https://us.i.posthog.com"), "connect-src 缺 PostHog 端点");
+  assert.equal(directive("style-src-attr"), "style-src-attr 'unsafe-inline'");
+  assert.match(csp, /report-to csp-endpoint/);
+  assert.match(enforce["reporting-endpoints"] || "", /csp-endpoint="\/api\/csp-report"/);
+});
+check("NAVHUB_CSP_NONCE=1 时构建期不下发 CSP（proxy 按请求 nonce 下发）", () => {
+  assert.equal(nonceMode["content-security-policy"], undefined);
+  assert.equal(nonceMode["content-security-policy-report-only"], undefined);
+  assert.equal(nonceMode["reporting-endpoints"], undefined);
+  assert.ok(nonceMode["x-content-type-options"], "nonce 档基础安全头不得缺失");
 });
 
 console.log("[csp-contract] CSP 双档位契约测试（无需 Docker）");

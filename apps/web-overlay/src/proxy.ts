@@ -1,6 +1,12 @@
 import { isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
 import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
+import {
+  buildCspHeaderValue,
+  buildReportingEndpointsValue,
+  cspNonceEnabled,
+  resolveCspMode,
+} from '@/lib/csp-policy'
 
 /**
  * Edge 中间件（P2 之后）。
@@ -108,20 +114,102 @@ export function resolveHomeViewModeRewrite(req: NextRequest): NextResponse | nul
   return NextResponse.next()
 }
 
+/** 首页视图模式重写目标（nonce 档下 proxy 用它构造带 x-nonce 的 rewrite）。 */
+function resolveHomeViewModeTarget(req: NextRequest): URL | null {
+  if (req.nextUrl.pathname !== '/') return null
+  const mode = parseViewModeCookie(req.cookies.get(NAV_VIEW_MODE_COOKIE)?.value)
+  if (mode && mode !== 'standard') return new URL(`/vm/${mode}`, req.nextUrl)
+  return null
+}
+
 /**
- * Edge 中间件：首页视图模式重写与 /admin 守卫，其余请求放行。
+ * CSP nonce 路线（§6.1，NAVHUB_CSP_NONCE=1 时启用）：
+ * 按请求生成唯一 nonce，把 nonce 档 CSP 写进响应头，并以 x-nonce 请求头
+ * 传给服务端组件（layout/JSON-LD 据此给内联脚本挂 nonce；Next 自身的
+ * 内联启动脚本由框架读取响应头 CSP 自动挂 nonce）。
+ *
+ * 与构建期路径的分工：nonce 档下 next.config.js 不再下发 CSP（构建期
+ * 同设 NAVHUB_CSP_NONCE=1），档位（enforce/report-only/off）改在本文件
+ * 按运行时 env 求值——这是 nonce 档与构建期档的唯一语义差别，见
+ * docs/CSP-ROLLOUT.md。未启用 nonce 时本函数恒返回 null，proxy 行为
+ * 与改造前逐字一致（P0-6：首页不进认证路径的硬约束不回退——nonce
+ * 生成是本地随机数，不发网络请求）。
+ */
+interface CspNonceContext {
+  nonce: string
+  headerName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'
+  headerValue: string
+  reportingEndpoints: string
+}
+
+function buildCspNonceContext(): CspNonceContext | null {
+  if (!cspNonceEnabled(process.env)) return null
+  const mode = resolveCspMode(process.env)
+  if (mode === 'off') return null
+  const reportUri = process.env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
+  // randomUUID 提供 122 位熵，base64 后作 nonce（Next 官方 nonce 模式同款做法）
+  const nonce = btoa(crypto.randomUUID())
+  return {
+    nonce,
+    headerName: mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
+    headerValue: buildCspHeaderValue({
+      nonce,
+      reportUri,
+      posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+    }),
+    reportingEndpoints: buildReportingEndpointsValue(reportUri),
+  }
+}
+
+/** 把 nonce 上下文落到响应：CSP 头 + Reporting-Endpoints；x-nonce 随请求头传给服务端组件。 */
+function applyCspNonce(
+  req: NextRequest,
+  makeResponse: (requestHeaders: Headers) => NextResponse,
+  ctx: CspNonceContext | null,
+): NextResponse {
+  if (!ctx) return makeResponse(new Headers(req.headers))
+  const requestHeaders = new Headers(req.headers)
+  requestHeaders.set('x-nonce', ctx.nonce)
+  const response = makeResponse(requestHeaders)
+  response.headers.set(ctx.headerName, ctx.headerValue)
+  response.headers.set('Reporting-Endpoints', ctx.reportingEndpoints)
+  return response
+}
+
+/**
+ * Edge 中间件：首页视图模式重写与 /admin 守卫，其余请求放行；
+ * nonce 档下为每个文档请求下发按请求 nonce 的 CSP。
  * @param req 请求
  * @returns 重写/守卫响应或放行
  */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
-  const homeResponse = resolveHomeViewModeRewrite(req)
-  if (homeResponse) return homeResponse
-  if (req.nextUrl.pathname.startsWith('/admin')) {
-    return guardAdmin(req)
+  const csp = buildCspNonceContext()
+  if (req.nextUrl.pathname === '/') {
+    const target = resolveHomeViewModeTarget(req)
+    if (target) {
+      return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
+    }
+    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
   }
-  return NextResponse.next()
+  if (req.nextUrl.pathname.startsWith('/admin')) {
+    const guarded = await guardAdmin(req)
+    if (!csp) return guarded
+    // 守卫放行（next）时重建带 x-nonce 的响应；重定向响应只补 CSP 头
+    if (guarded.headers.has('location')) {
+      guarded.headers.set(csp.headerName, csp.headerValue)
+      guarded.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+      return guarded
+    }
+    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+  }
+  return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/'],
+  // nonce 档需要覆盖全部文档路由；API、构建产物与 public 静态文件不进 proxy
+  // （静态文件带 CSP 头无意义，sw.js 更不能被文档策略误伤）。
+  // 非 nonce 档下宽 matcher 只是多一次本地 env 判断，不进认证路径（P0-6 不回退）。
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|robots.txt|sitemap.xml|brand-icons|assets|xiaomaomao|icons).*)',
+  ],
 }

@@ -39,20 +39,8 @@ function asLineNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-/**
- * 同时兼容两种上报格式：
- *  - report-uri：`{"csp-report": {...}}`
- *  - report-to：`{"type":"csp-violation","body":{...}}`
- */
-export function parseCspReport(raw: string): CspViolationSummary | null {
-  let payload: unknown
-  try {
-    payload = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  if (typeof payload !== 'object' || payload === null) return null
-  const root = payload as Record<string, unknown>
+/** 单条上报对象 → 脱敏摘要；非 CSP 违规报告（deprecation 等）返回 null。 */
+function summarizeReportObject(root: Record<string, unknown>): CspViolationSummary | null {
   const envelope = root['csp-report']
   const body =
     envelope && typeof envelope === 'object'
@@ -70,6 +58,40 @@ export function parseCspReport(raw: string): CspViolationSummary | null {
     lineNumber: asLineNumber(body['line-number'] ?? body.lineNumber),
     disposition: asString(body.disposition),
   }
+}
+
+/**
+ * 同时兼容三种上报形态：
+ *  - report-uri：`{"csp-report": {...}}`
+ *  - report-to 单条：`{"type":"csp-violation","body":{...}}`
+ *  - report-to 数组：Reporting API 实际以 JSON 数组批量发送
+ *    `[{"type":"csp-violation","body":{...}}, ...]`，数组里混有
+ *    deprecation 等其它报告类型时只取 csp-violation。
+ * 单次解析上限 20 条（请求体已有 64KB 上限，再加条数闸防日志放大）。
+ */
+export const MAX_REPORTS_PER_REQUEST = 20
+
+export function parseCspReports(raw: string): CspViolationSummary[] {
+  let payload: unknown
+  try {
+    payload = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  const items = Array.isArray(payload) ? payload : [payload]
+  const summaries: CspViolationSummary[] = []
+  for (const item of items) {
+    if (summaries.length >= MAX_REPORTS_PER_REQUEST) break
+    if (typeof item !== 'object' || item === null) continue
+    const summary = summarizeReportObject(item as Record<string, unknown>)
+    if (summary) summaries.push(summary)
+  }
+  return summaries
+}
+
+/** 单报告兼容入口：返回首条摘要，无有效报告时 null。 */
+export function parseCspReport(raw: string): CspViolationSummary | null {
+  return parseCspReports(raw)[0] ?? null
 }
 
 /** 极简滑动窗口限流：单 IP + 全局双闸，超限返回 false。 */

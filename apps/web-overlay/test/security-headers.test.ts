@@ -129,14 +129,18 @@ describe("CSP 三档开关", () => {
     expect(csp).toBeDefined();
     expect(csp!.value).toContain("frame-ancestors 'self'");
     expect(csp!.value).toContain("upgrade-insecure-requests");
-    // connect-src 不再是 https:/wss:/ws: 通配：只剩同源 + 两个 GA 端点（按指令精确比对，
-    // 不能用子串匹配——"https://www.googletagmanager.com" 本身就含 "https:" 前缀）
+    // connect-src 不再是 https:/wss:/ws: 通配：同源 + GA 端点（按指令精确比对，
+    // 不能用子串匹配——"https://www.googletagmanager.com" 本身就含 "https:" 前缀）。
+    // 2026-12-07 §6.1 行为变更（非凑绿）：精确值新增 region1 区域端点（GA4
+    // 部分区域 beacon 走该域）与 PostHog 成长埋点端点（growth-analytics 直发
+    // us.i.posthog.com，旧值会把埋点在 enforce 下拦掉）；仍是逐域名白名单，
+    // 通配禁令不变。
     const connectSrc = csp!.value
       .split(";")
       .map((d) => d.trim())
       .find((d) => d.startsWith("connect-src"));
     expect(connectSrc).toBe(
-      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
+      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com",
     );
     // script-src 的 unsafe-inline 仍在：首屏预涂脚本 + Next 动态内联脚本须走
     // middleware nonce 改造才能去掉（见 next.config.js 注释与 W3 笔记），硬去会打挂首屏
@@ -166,6 +170,131 @@ describe("CSP 三档开关", () => {
     process.env.NAVHUB_CSP_REPORT_ONLY = "1";
     const observed = find(await loadHeaders(), "Content-Security-Policy-Report-Only")!.value;
     expect(observed).toBe(enforced);
+  });
+});
+
+describe("§6.1 策略补全（2026-12-07 实施线）", () => {
+  // 缺口来源：fix-61-csp-assessment 评估报告 §5.1/§5.3 逐指令判定。
+  // 每条断言对应一个真实加载面（不是为凑绿放宽）：
+  //   - media-src：video-bilibili-hd-player direct 阶段用外部 https streamUrl，
+  //     缺 media-src 时回落 default-src 'self' 会把直链视频全拦；
+  //   - frame-src 'self'：同源/相对 iframe（沙盒 harness、预览）须放行；
+  //   - worker-src/manifest-src：显式化，避免回落语义不清；
+  //   - img-src blob:：marketplace 详情校验允许 blob: 预览图；
+  //   - script-src GA 精确域名：GA 外链脚本在 enforce 下须可加载
+  //     （只加精确域名，不加 https: 通配）；
+  //   - connect-src region1 + PostHog：GA4 区域端点与成长埋点直发端点；
+  //   - style-src-elem/attr 拆分：内联 style 属性单独成策（nonce 管不到属性）；
+  //   - report-to + Reporting-Endpoints：现代浏览器结构化上报通道，
+  //     与 report-uri 并存（report-uri 保留兼容旧浏览器）。
+  function directive(csp: string, name: string): string {
+    return (
+      csp
+        .split(";")
+        .map((d) => d.trim())
+        .find((d) => d === name || d.startsWith(name + " ")) ?? ""
+    );
+  }
+
+  it("media-src 放行 https 直链与 blob（direct 视频不回落 default-src）", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(directive(csp, "media-src")).toBe("media-src 'self' https: blob:");
+  });
+
+  it("frame-src 含 'self'（同源 iframe 不被拦）", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(directive(csp, "frame-src")).toContain("'self'");
+    expect(directive(csp, "frame-src")).toContain("https:");
+  });
+
+  it("worker-src 与 manifest-src 显式化", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(directive(csp, "worker-src")).toBe("worker-src 'self'");
+    expect(directive(csp, "manifest-src")).toBe("manifest-src 'self'");
+  });
+
+  it("img-src 放行 blob: 预览图", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(directive(csp, "img-src")).toContain("blob:");
+  });
+
+  it("script-src 给 GA 精确域名（enforce 下 GA 不被拦，且不引入 https: 通配）", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    const scriptSrc = directive(csp, "script-src");
+    expect(scriptSrc).toContain("https://www.googletagmanager.com");
+    // 精确域名之外的 https: 通配不许出现（按 token 比对，避免子串误判）
+    expect(scriptSrc.split(/\s+/)).not.toContain("https:");
+  });
+
+  it("connect-src 含 GA 区域端点与 PostHog 默认端点", async () => {
+    process.env.NAVHUB_CSP = "1";
+    delete process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    const connectSrc = directive(csp, "connect-src");
+    expect(connectSrc).toContain("https://region1.google-analytics.com");
+    expect(connectSrc).toContain("https://us.i.posthog.com");
+  });
+
+  it("connect-src 跟随 NEXT_PUBLIC_POSTHOG_HOST 自定义端点（构建期同源）", async () => {
+    process.env.NAVHUB_CSP = "1";
+    process.env.NEXT_PUBLIC_POSTHOG_HOST = "https://eu.i.posthog.com";
+    try {
+      const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+      expect(directive(csp, "connect-src")).toContain("https://eu.i.posthog.com");
+    } finally {
+      delete process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    }
+  });
+
+  it("style 策略拆分：elem 与 attr 单独成策", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(directive(csp, "style-src-elem")).toBe("style-src-elem 'self' 'unsafe-inline'");
+    expect(directive(csp, "style-src-attr")).toBe("style-src-attr 'unsafe-inline'");
+  });
+
+  it("report-to 与 Reporting-Endpoints 并存（结构化上报通道）", async () => {
+    delete process.env.NAVHUB_CSP;
+    delete process.env.NAVHUB_CSP_REPORT_URI;
+    const headers = await loadHeaders();
+    const ro = find(headers, "Content-Security-Policy-Report-Only")!.value;
+    expect(ro).toContain("report-uri /api/csp-report");
+    expect(ro).toContain("report-to csp-endpoint");
+    const endpoints = find(headers, "Reporting-Endpoints");
+    expect(endpoints?.value).toContain('csp-endpoint="/api/csp-report"');
+  });
+
+  it("NAVHUB_CSP_NONCE=1 → 构建期不下发 CSP（proxy 按请求 nonce 下发）", async () => {
+    process.env.NAVHUB_CSP_NONCE = "1";
+    try {
+      const headers = await loadHeaders();
+      expect(find(headers, "Content-Security-Policy")).toBeUndefined();
+      expect(find(headers, "Content-Security-Policy-Report-Only")).toBeUndefined();
+      // Reporting-Endpoints 也由 proxy 在 nonce 模式下发，构建期不重复
+      expect(find(headers, "Reporting-Endpoints")).toBeUndefined();
+      // 基础安全头不受影响
+      expect(find(headers, "X-Content-Type-Options")?.value).toBe("nosniff");
+    } finally {
+      delete process.env.NAVHUB_CSP_NONCE;
+    }
+  });
+
+  it("构建期指令与 lib/csp-policy 逐字同源（防双份策略漂移）", async () => {
+    const { buildCspDirectives } = await import("../src/lib/csp-policy");
+    process.env.NAVHUB_CSP = "1";
+    delete process.env.NAVHUB_CSP_REPORT_URI;
+    const csp = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    const withoutReporting = csp
+      .split(";")
+      .map((d) => d.trim())
+      .filter((d) => !d.startsWith("report-uri") && !d.startsWith("report-to"))
+      .join("; ");
+    expect(withoutReporting).toBe(buildCspDirectives());
   });
 });
 

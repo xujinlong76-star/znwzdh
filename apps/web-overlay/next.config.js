@@ -18,20 +18,62 @@
  *   - connect-src 已收窄：浏览器侧实测只连同源 API（/api/*、SSE）与 GA
  *    （googletagmanager.com 下发 gtag.js、google-analytics.com 收 beacon），
  *     无任何 WebSocket/第三方 API 调用，故去掉 https:/wss:/ws: 通配。
- *     注意 GA 外链脚本本身不在 script-src 白名单里——enforce 下 GA 会被拦，
- *     这是 report-only 观察期要分诊的已知项（见 docs/CSP-ROLLOUT.md §2），
- *     不为清零报告往 script-src 里加 https: 通配。
+ *     2026-12-07 §6.1 实施补全：GA 外链脚本给 script-src 精确域名
+ *     （enforce 下 GA 不再被拦；仍不加 https: 通配），connect-src 补
+ *     region1 区域端点与 PostHog 成长埋点端点，media-src/frame-src 'self'/
+ *     worker-src/manifest-src/img-src blob:/style 拆分/report-to 逐项
+ *     处置依据见 CSP_DIRECTIVES 内注释与 src/lib/csp-policy.ts；
+ *     nonce 路线已建成（NAVHUB_CSP_NONCE=1，proxy 按请求下发），
+ *     上文「nonce 改造另立项」至此落地，unsafe-inline 只保留在非 nonce 档。
  */
+// PostHog 成长埋点直发端点（growth-analytics.ts 以 NEXT_PUBLIC_POSTHOG_HOST
+// 构建期注入同一 env）：connect-src 必须与之同源，否则 enforce 下埋点被拦。
+// 只接受 http(s) origin，非法值回落官方默认端点——绝不把任意 env 字符串拼进策略。
+function resolvePosthogOriginForCsp() {
+  const raw = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+  if (!raw) return "https://us.i.posthog.com";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "https://us.i.posthog.com";
+    return url.origin;
+  } catch {
+    return "https://us.i.posthog.com";
+  }
+}
+
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   // 投机算式已改为纯递归下降求值（apps/web-overlay/src/lib/arithmetic.ts），
   // 生产 CSP 不再需要 'unsafe-eval'；保留 'unsafe-inline' 是 Next 内联脚本/样式的边界（见文件头注释）。
-  "script-src 'self' 'unsafe-inline'",
+  // GA 外链脚本给精确域名（enforce 下 GA 不被拦；绝不加 https: 通配）。
+  // nonce 档（NAVHUB_CSP_NONCE=1）由 proxy 按请求下发 'nonce-…' + 'strict-dynamic'
+  // 并去掉 unsafe-inline，本清单是其非 script-src 部分的逐字同源（守卫见
+  // test/security-headers.test.ts 与 src/lib/csp-policy.ts）。
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+  // style 拆分：elem 保留 unsafe-inline（组件库运行时注入 <style>，如 chart.tsx；
+  // 样式注入面远小于脚本），attr 单独成策（React 行内 style 属性，nonce 管不到属性）；
+  // style-src 本体留作不支持 elem/attr 拆分的旧浏览器回落。
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
+  "style-src-elem 'self' 'unsafe-inline'",
+  "style-src-attr 'unsafe-inline'",
+  // img-src 含 blob:：marketplace 详情校验允许 blob: 预览图。
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
-  "frame-src https:",
+  // connect-src：同源 API/SSE + GA（下发 + 两个 beacon 端点，含 region1 区域端点）
+  // + PostHog 成长埋点直发端点（与 NEXT_PUBLIC_POSTHOG_HOST 同源）。
+  `connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com ${resolvePosthogOriginForCsp()}`,
+  // media-src：video-bilibili-hd-player 的 direct 阶段用外部 https streamUrl 直链，
+  // 缺本指令时回落 default-src 'self' 会把直链视频全拦；blob: 覆盖
+  // createObjectURL 媒体路径。
+  "media-src 'self' https: blob:",
+  // frame-src 补 'self'：同源/相对 iframe（沙盒 harness、预览）须放行；
+  // http iframe 由 upgrade-insecure-requests 升级，http-only 站点预览在
+  // enforce 下降级（site-peek 有失败兜底），不为 http 开口子。
+  "frame-src 'self' https:",
+  // worker-src/manifest-src 显式化：PWA 同源 /sw.js 与 /manifest.webmanifest，
+  // 不再靠 default-src 回落语义。
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -172,14 +214,27 @@ const nextConfig = {
     // 两种档位共用 CSP_DIRECTIVES（唯一事实源），避免「观察策略」与「拦截策略」漂移；
     // NAVHUB_CSP_REPORT_URI 在两种档位都会追加 report-uri，enforce 后仍可持续收集违规。
     const cspReportUri = process.env.NAVHUB_CSP_REPORT_URI || "/api/csp-report";
-    const cspValue = `${CSP_DIRECTIVES}; report-uri ${cspReportUri}`;
+    // report-to 与 report-uri 双通道并存：report-to（Reporting API）是现代浏览器
+    // 的结构化上报（数组载荷，收集端点已兼容），report-uri 保留兼容旧浏览器；
+    // Reporting-Endpoints 头声明 report-to 的端点名映射。
+    const cspValue = `${CSP_DIRECTIVES}; report-uri ${cspReportUri}; report-to csp-endpoint`;
     const cspOff = process.env.NAVHUB_CSP === "off";
-    if (!cspOff && process.env.NAVHUB_CSP === "1") {
+    // nonce 档（NAVHUB_CSP_NONCE=1）：CSP 改由 proxy 按请求生成 nonce 下发
+    // （src/proxy.ts + src/lib/csp-policy.ts），构建期不再下发 CSP 与
+    // Reporting-Endpoints，避免双份策略。档位（enforce/report-only/off）
+    // 仍由 NAVHUB_CSP* 决定，只是改在 proxy 运行时求值——nonce 档下
+    // NAVHUB_CSP* 成为运行时变量（与本文件其余构建期开关不同，见
+    // docs/CSP-ROLLOUT.md nonce 节）。注意构建期与运行时必须同设
+    // NAVHUB_CSP_NONCE=1：只设运行时会双下发，只设构建期会无 CSP。
+    const cspNonceMode = process.env.NAVHUB_CSP_NONCE === "1";
+    if (!cspNonceMode && !cspOff && process.env.NAVHUB_CSP === "1") {
       hosts.push({ key: "Content-Security-Policy", value: cspValue });
-    } else if (!cspOff && process.env.NAVHUB_CSP_REPORT_ONLY !== "0") {
+      hosts.push({ key: "Reporting-Endpoints", value: `csp-endpoint="${cspReportUri}"` });
+    } else if (!cspNonceMode && !cspOff && process.env.NAVHUB_CSP_REPORT_ONLY !== "0") {
       // 默认 report-only（含显式 NAVHUB_CSP_REPORT_ONLY=1）；两个开关同时打开时
       // enforce 优先：只下发 enforce，避免同源策略双份报告。
       hosts.push({ key: "Content-Security-Policy-Report-Only", value: cspValue });
+      hosts.push({ key: "Reporting-Endpoints", value: `csp-endpoint="${cspReportUri}"` });
     }
     return [
       { source: "/:path*", headers: hosts },

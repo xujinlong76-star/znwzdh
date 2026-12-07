@@ -16,7 +16,7 @@
 import {
   MAX_REPORT_BODY_BYTES,
   RateLimiter,
-  parseCspReport,
+  parseCspReports,
   readCappedBody,
 } from '@/lib/csp-report'
 
@@ -54,11 +54,15 @@ export async function POST(request: Request): Promise<Response> {
     return new Response(null, { status: 413, headers: { 'cache-control': 'no-store' } })
   }
 
-  const summary = parseCspReport(text)
-  if (!summary) {
+  // report-to 以数组批量发送：逐条落日志（单请求条数已在解析层封顶），
+  // 一条有效报告都没有才算非法正文。
+  const summaries = parseCspReports(text)
+  if (summaries.length === 0) {
     return new Response(null, { status: 400, headers: { 'cache-control': 'no-store' } })
   }
 
-  console.warn('[csp-report] ' + JSON.stringify(summary))
+  for (const summary of summaries) {
+    console.warn('[csp-report] ' + JSON.stringify(summary))
+  }
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
 }

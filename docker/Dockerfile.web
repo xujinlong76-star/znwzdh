@@ -52,6 +52,9 @@ WORKDIR /app/apps/web
 ARG NAVHUB_CSP=
 ARG NAVHUB_CSP_REPORT_ONLY=
 ARG NAVHUB_CSP_REPORT_URI=
+# nonce 档（§6.1）：构建期设 1 关闭静态 CSP 下发，运行时容器 env 必须同设
+# NAVHUB_CSP_NONCE=1（compose environment 已透传），proxy 才按请求下发 nonce 策略。
+ARG NAVHUB_CSP_NONCE=
 
 # 首页 HTML 预算（4096KB 哨兵）：全量 443 卡时实测 4617KB，超预算 521KB。
 # app/page.tsx 支持用 NAVHUB_HOME_CARDS_PER_GROUP 控制每组 SSR 卡片数；实测每组 4 张后
@@ -82,6 +85,7 @@ ENV NODE_ENV=production \
 RUN NAVHUB_CSP="$NAVHUB_CSP" \
     NAVHUB_CSP_REPORT_ONLY="$NAVHUB_CSP_REPORT_ONLY" \
     NAVHUB_CSP_REPORT_URI="$NAVHUB_CSP_REPORT_URI" \
+    NAVHUB_CSP_NONCE="$NAVHUB_CSP_NONCE" \
     pnpm build
 
 EXPOSE 3000

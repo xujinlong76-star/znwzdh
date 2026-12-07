@@ -188,6 +188,10 @@ async function enterDiyMode(page: Page) {
   // 直接对当前 DOM 节点触发 click。
   const pressed = await toggleBtn.getAttribute('aria-pressed');
   if (pressed !== 'true') {
+    // 预热动态 HUD 后再触发状态切换。Playwright 的 click 会在 hover 后等待元素稳定；
+    // 顶栏在窄屏/聚焦态可能因响应式重排被 React 替换，自动点击会超时且没有发出 click。
+    await toggleBtn.hover();
+    await page.waitForTimeout(400);
     await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
     await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
   }

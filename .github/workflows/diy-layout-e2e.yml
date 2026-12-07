@@ -49,7 +49,7 @@ jobs:
   diy-layout-e2e:
     name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     strategy:
       # 确保桌面端与窄屏端都完整跑完并各自产出错题 Trace
@@ -100,6 +100,10 @@ jobs:
         id: e2e
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          # DIY 单文件 14 用例共用一台 prod server：CI 默认 4 workers 下水合与
+          # 懒加载分片互相挤占，入口 flaky（F48-1）。降到 2 workers 换稳定性，
+          # 仅本工作流生效，主 CI 分片策略（#477）不动。
+          NAVHUB_E2E_WORKERS: '2'
         run: |
           PHASE_FILTER="${{ inputs.phase || 'all' }}"
           GREP_ARGS=""

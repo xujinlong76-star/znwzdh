@@ -73,7 +73,7 @@ function resetFixtureFile(file: string) {
   }
 }
 
-function writeManifest(routes: string[]) {
+function writeManifest(routes: string[], computeByRoute: Record<string, string> = {}) {
   const file = resolve(FIXTURE_DIST, "prerender-manifest.json");
   resetFixtureFile(file);
   mkdirSync(dirname(file), { recursive: true });
@@ -89,7 +89,7 @@ function writeManifest(routes: string[]) {
       dynamicRoutes: Object.fromEntries(
         routes
           .filter((route) => !STATIC_PATHS.has(route))
-          .map((route) => [route, { routeType: "page", compute: "initial isr blocking", fallback: null }]),
+          .map((route) => [route, { routeType: "page", compute: computeByRoute[route] ?? "initial isr blocking", fallback: null }]),
       ),
       notFoundRoutes: [],
     }),
@@ -208,6 +208,22 @@ afterAll(() => {
 describe("check-isr-routes.mjs", () => {
   it("产物里每条白名单路由都在 prerender-manifest 时才绿灯（顺带钉住源码门禁的当前基线）", () => {
     writeManifest(ALL_ROUTES);
+    const { code, out } = run();
+    expect(out, out).toContain("9 条收录型路由的产物与源码门禁都通过");
+    expect(code).toBe(0);
+  });
+
+  it("Cache Components PPR 路由 compute=resuming 照样绿灯（静态壳 + 按需洞）", () => {
+    // 2026-12-07：cacheComponents: true 下带 loading.tsx 的收录路由在
+    // prerender-manifest 里是 resuming（静态壳预渲染、动态洞按需恢复），
+    // 不是退化成 ƒ；数据层缓存语义仍由源码门禁逐条核查，产物侧只认
+    // resuming 也是 ISR 族（4 条路由实测：见 #500 轮次 61）。
+    writeManifest(ALL_ROUTES, {
+      "/category/[slug]": "resuming",
+      "/category/[slug]/p/[n]": "resuming",
+      "/sites/p/[n]": "resuming",
+      "/tags/[slug]": "resuming",
+    });
     const { code, out } = run();
     expect(out, out).toContain("9 条收录型路由的产物与源码门禁都通过");
     expect(code).toBe(0);

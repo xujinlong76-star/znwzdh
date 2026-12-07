@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索面板「零结果 / 降级」的判定与出口。
  *
@@ -161,7 +162,7 @@ describe("planSearchPanel：真零结果也必须有出口", () => {
 });
 
 describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
-  const src = overlayFile("src/components/search-palette.tsx");
+  const src = (overlayFile("src/components/search-palette.tsx") + overlayFile("src/hooks/use-search-palette-controller.ts") + overlayFile("src/components/search/search-palette-presentation.tsx"));
   // 2026-12-07 双面板合体后：竞态守卫（清空/取消/重试/分页）收敛到共享引擎。
   const engine = overlayFile("src/hooks/use-unified-omnibar.ts");
 
@@ -225,7 +226,7 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
 
 describe("A11：三处零结果入口共用同一对出口（AI 找站 + 投稿收录）", () => {
   it("首页搜索面板：ai-find 动作唤起抽屉并把完整查询词发过去", () => {
-    const palette = overlayFile("src/components/search-palette.tsx");
+    const palette = (overlayFile("src/components/search-palette.tsx") + overlayFile("src/hooks/use-search-palette-controller.ts") + overlayFile("src/components/search/search-palette-presentation.tsx"));
     expect(palette).toContain("openCopilot({ query: q, source: 'programmatic' })");
     expect(palette).toContain("action.kind === 'ai-find'");
   });
@@ -240,7 +241,7 @@ describe("A11：三处零结果入口共用同一对出口（AI 找站 + 投稿�
   });
 
   it("⌘K 超级搜索：零结果区同一对出口，点开抽屉/跳投稿时先关弹窗", () => {
-    const spotlight = overlayFile("src/components/search/spotlight-modal.tsx");
+    const spotlight = (overlayFile("src/components/search/spotlight-modal.tsx") + overlayFile("src/hooks/use-spotlight-controller.ts") + overlayFile("src/components/search/spotlight-presentation.tsx"));
     expect(spotlight).toContain("openCopilot({ query: query.trim(), source: 'spotlight' })");
     expect(spotlight).toContain("submitPrefillHref(query.trim())");
   });

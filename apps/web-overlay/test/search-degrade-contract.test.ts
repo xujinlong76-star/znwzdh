@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索降级口径守卫（AI-2）。
  *
@@ -23,8 +24,8 @@ function repoRoot(): string {
 }
 
 const ROOT = repoRoot();
-const palette = readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette.tsx"), "utf8");
-const spotlight = readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8");
+const palette = (readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette.tsx"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-search-palette-controller.ts"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/components/search/search-palette-presentation.tsx"), "utf8"));
+const spotlight = (readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-spotlight-controller.ts"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-presentation.tsx"), "utf8"));
 // 2026-12-07 双面板合体后：渠道降级判定收敛到共享引擎，两壳只消费状态。
 const engine = readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-unified-omnibar.ts"), "utf8");
 const spotlightResults = readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-results.tsx"), "utf8");

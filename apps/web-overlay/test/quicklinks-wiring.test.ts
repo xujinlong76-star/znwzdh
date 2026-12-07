@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * Quicklinks 接线守卫：三处缺一不可（首页内联搜索 / 全局 ⌘K / search-bar）。
  *
@@ -22,7 +23,7 @@ function overlaySource(rel: string): string {
 
 describe('Quicklinks 接线：三处缺一不可', () => {
   it('search-palette：回车时 quicklink 检查排在 parseOmniCommand 之前', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     const quicklinkAt = src.indexOf("if (quicklinkMatch.kind === 'hit') {")
     // 合体后局部变量改名 omniCmd（omni 是引擎句柄）；顺序不变
     const omniAt = src.indexOf('const omniCmd = parseOmniCommand(query)', quicklinkAt)
@@ -34,18 +35,18 @@ describe('Quicklinks 接线：三处缺一不可', () => {
   })
 
   it('search-palette：命令命中时同一 siteId 不进收藏分组（去重）', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     expect(src).toContain("...(quicklinkMatch.kind === 'hit' ? [quicklinkMatch.entry.siteId] : [])")
   })
 
   it('search-palette 空面板：quicklink 收藏行尾有前缀 chip + 直达 hint', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     expect(src).toContain('quicklinkBySiteId.get(fav.siteId)')
     expect(src).toContain('直达搜索')
   })
 
   it('spotlight-modal：quicklink 行占导航位 0，站点/视频/插件整体后移', () => {
-    const src = overlaySource('src/components/search/spotlight-modal.tsx')
+    const src = (overlaySource('src/components/search/spotlight-modal.tsx') + overlaySource('src/hooks/use-spotlight-controller.ts') + overlaySource('src/components/search/spotlight-presentation.tsx'))
     // 合体后 offset 由路由层 buildQuicklinkState 计算，壳取 omni.quicklink.offset
     expect(src).toContain('const quicklinkOffset = omni.quicklink.offset')
     expect(overlaySource('src/lib/search/omni-command-router.ts')).toContain("const offset: 0 | 1 = active && match.kind === 'hit' && match.url ? 1 : 0")
@@ -107,9 +108,9 @@ describe('Quicklinks 接线：三处缺一不可', () => {
 
   it('三处打开都记账：recordOfflineVisit + reportClick（带参数）+ recordOpened', () => {
     const cases: Array<[string, string]> = [
-      ['src/components/search-palette.tsx', 'reportClick(item.entry.siteId, identity, { query: item.arg })'],
+      ['src/hooks/use-search-palette-controller.ts', 'reportClick(item.entry.siteId, identity, { query: item.arg })'],
       [
-        'src/components/search/spotlight-modal.tsx',
+        'src/hooks/use-spotlight-controller.ts',
         'reportClick(entry.siteId, identity, { query: quicklinkMatch.arg })',
       ],
       [

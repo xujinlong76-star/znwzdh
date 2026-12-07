@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索框 AI 模式守卫（T8）。
  *
@@ -63,7 +64,7 @@ describe('模式记忆 read/writeSearchAiMode', () => {
 })
 
 describe('SearchPalette 接线（源码守卫）', () => {
-  const src = overlaySource('src/components/search-palette.tsx')
+  const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
 
   it('输入框右侧无 AI 切换按钮（入口收敛到顶栏 Tab + ?/ai 前缀）', () => {
     // 改写原因（2026-11-30，R7）：规格要求输入框右侧去重，分支有意删掉了

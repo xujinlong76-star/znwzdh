@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 待找两出口（搜索容错纠错 · 第 5 项）前端。
  *
@@ -123,7 +124,7 @@ describe("我的待找列表页", () => {
 });
 
 describe("零结果面板新动作分发（search-palette）", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
 
   it("runPanelAction 有 save-wanted / save-favorite 分支", () => {
     expect(src).toContain("action.kind === 'save-wanted'");

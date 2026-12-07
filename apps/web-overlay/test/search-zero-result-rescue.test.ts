@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索建议 + 零结果救援（research #2）的接线守卫。
  *
@@ -33,7 +34,7 @@ function sliceFunction(src: string, startMarker: string): string {
 }
 
 describe("分组建议下拉：SearchPalette 接上了建议层", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
 
   it("建议分组由 buildSearchSuggestions 产出（历史 / 专题 / 相关搜索）", () => {
     expect(src).toContain("buildSearchSuggestions({");
@@ -75,7 +76,7 @@ describe("分组建议下拉：SearchPalette 接上了建议层", () => {
 });
 
 describe("分组建议下拉：键盘可达", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
 
   it("建议行进键盘导航列表，且排在 DIY/插件/站点之前", () => {
     // P1 #8：导航列表的组装从组件移进了 lib/palette-actions.ts 的
@@ -111,7 +112,7 @@ describe("分组建议下拉：键盘可达", () => {
 
 describe("查询保留：打开结果后不再丢查询", () => {
   it("SearchPalette 打开站点后只收起面板，不清空查询", () => {
-    const src = overlaySource("src/components/search-palette.tsx");
+    const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
     const fn = sliceFunction(src, "const openSite = useCallback");
     expect(fn).toContain("setIsFocused(false)");
     expect(fn).not.toContain("setQuery('')");
@@ -125,7 +126,7 @@ describe("查询保留：打开结果后不再丢查询", () => {
   });
 
   it("显式清空仍在：× 按钮与清空搜索保留原行为", () => {
-    const palette = overlaySource("src/components/search-palette.tsx");
+    const palette = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
     expect(palette).toContain("setQuery(''); inputRef.current?.focus()");
     const bar = overlaySource("src/components/search-bar.tsx");
     const clearFn = sliceFunction(bar, "const clearSearch = ");
@@ -215,14 +216,14 @@ describe("纠正后零结果态：只给明确出口，不叠泛推荐（协调�
   });
 
   it("spotlight 零结果区同样挂两出口岛（N7：存为待找 / 新建收藏）", () => {
-    const spotlight = overlaySource("src/components/search/spotlight-modal.tsx");
+    const spotlight = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
     expect(spotlight).toContain("<WantedActions query={query} correctedQuery={correction?.corrected ?? null} />");
   });
 
   it("spotlight / palette 有 correction 时隐藏建议 chips（N7）", () => {
-    const spotlight = overlaySource("src/components/search/spotlight-modal.tsx");
+    const spotlight = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
     expect(spotlight).toContain("!correction && suggestions.length > 0");
-    const palette = overlaySource("src/components/search-palette.tsx");
+    const palette = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
     expect(palette).toContain("!correction && suggestions.length > 0");
     expect(palette).toContain("!correction && popular.length > 0");
   });

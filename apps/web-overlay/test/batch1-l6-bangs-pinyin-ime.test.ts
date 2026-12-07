@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * Batch 1 L6 整合 · 04 命令面板收尾测试（bangs + 拼音接线 + IME 接线）。
  *
@@ -165,7 +166,7 @@ describe('拼音第二通道接线（04 §1.4）', () => {
 
 describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）', () => {
   it('search-palette：onSearchKeyDown 顶部有 composing 守卫，且早于 aiMode 分支', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     const guardAt = src.indexOf('if (e.nativeEvent.isComposing || e.keyCode === 229) return')
     expect(guardAt).toBeGreaterThan(-1)
     const aiAt = src.indexOf("if (e.key === 'Enter' && aiMode)", guardAt)
@@ -173,7 +174,7 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：Input 有 compositionstart/end，组词期不清空旧结果、完成后跳过防抖', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     // 2026-12-07 合体后组词守卫在共享引擎，壳把 composition 事件转发给引擎
     const engine = overlaySource('src/hooks/use-unified-omnibar.ts')
     expect(src).toContain('onCompositionStart')
@@ -187,7 +188,7 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：未知前缀与模板无占位符两行明示文案一字不差', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     expect(src).toContain('未找到前缀 “{quicklinkMatch.prefix}”，按 Enter 按普通搜索')
     expect(src).toContain('快捷链接模板缺少占位符，无法填入查询词')
   })
@@ -196,7 +197,7 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
     // 2026-12-07 合体后 parseOmniCommand 迁到命令路由层，palette 只做同名再导出
     const router = overlaySource('src/lib/search/omni-command-router.ts')
     expect(router).toContain('const hit = matchQuicklinkCommand(raw, [])')
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     expect(src).not.toContain('export const OMNI_ENGINES')
     expect(src).toContain("export { parseOmniCommand } from '@/lib/search/omni-command-router'")
     const start = router.indexOf('export function parseOmniCommand')
@@ -212,12 +213,12 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
     for (const prefix of ['g', 'google', 'gh', 'github', 'npm', 'bing', 'mdn', 'baidu', 'bd']) {
       expect(src).toContain(`quickPrefix: '${prefix}'`)
     }
-    const palette = overlaySource('src/components/search-palette.tsx')
+    const palette = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     expect(palette).not.toContain('export const OMNI_ENGINES')
   })
 
   it('search-palette：拼音触发加载只在拉丁查询 + 面板打开时', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
     expect(src).toContain('if (!isLatinQuery(query)) return')
     expect(src).toContain('void ensurePinyinLoaded().then((ok) => {')
     expect(src).toContain('if (!cancelled && ok) setPinyinReady(true)')

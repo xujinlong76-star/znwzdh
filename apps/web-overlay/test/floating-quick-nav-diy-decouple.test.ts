@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * FloatingQuickNav 与 DIY 子树解耦守卫（已退役，首屏瘦身重写）。
  *
@@ -82,7 +83,7 @@ describe("FloatingQuickNav（退役）：组件与事件桥均已删除，源码
   });
 
   it("三键功能仍有替代入口：回顶在命令面板，搜索在顶栏，微工具在首页抽屉", () => {
-    const modal = readSource("src/components/search/spotlight-modal.tsx") + readSource("src/components/search/omnibar-extensions.tsx");
+    const modal = (readSource("src/components/search/spotlight-modal.tsx") + readSource("src/hooks/use-spotlight-controller.ts") + readSource("src/components/search/spotlight-presentation.tsx")) + readSource("src/components/search/omnibar-extensions.tsx");
     expect(modal).toContain("id: 'cmd-scroll-top'");
     const toolbar = readSource("src/components/navigation-toolbar.tsx");
     expect(toolbar).toContain("SearchPalette");

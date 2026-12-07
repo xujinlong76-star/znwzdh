@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -86,7 +87,7 @@ describe('主搜索落历史接线（DS1204-A6）', () => {
   })
 
   it('搜索面板选站时记录查询（与 reportClick 同点、安全闸之后）', () => {
-    const s = overlayFile('src/components/search-palette.tsx')
+    const s = (overlayFile('src/components/search-palette.tsx') + overlayFile('src/hooks/use-search-palette-controller.ts') + overlayFile('src/components/search/search-palette-presentation.tsx'))
     expect(s).toContain("import { recordLocalSearchHistory } from '@/lib/search-history-record'")
     expect(s).toContain('void recordLocalSearchHistory(identity, query, hits.length)')
   })

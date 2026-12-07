@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 卡片能不能用键盘打开 + 外站能不能反过来操控我们的标签页。
  *
@@ -361,7 +362,7 @@ describe("这一版补齐的管理端两处", () => {
 });
 
 describe("超级控制台（Spotlight）：对话框语义与「当前行」的申报", () => {
-  const text = overlaySource("src/components/search/spotlight-modal.tsx");
+  const text = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
   // 2026-12-07 合体后站点/视频/插件三套列表抽到 spotlight-results.tsx，
   // 扁平编号与 hover 显形规则随之迁移，断言对两文件合并文本做。
   const results = overlaySource("src/components/search/spotlight-results.tsx");

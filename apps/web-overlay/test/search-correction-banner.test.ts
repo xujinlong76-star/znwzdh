@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索纠正横幅（搜索容错纠错 · 第 5 项）。
  *
@@ -62,7 +63,7 @@ describe("纠正横幅：/search 页", () => {
 });
 
 describe("纠正横幅：search-palette", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
   // 2026-12-07 双面板合体后：纠错状态与防抖收敛到共享引擎，壳保留文案与回退动作。
   const engine = overlaySource("src/hooks/use-unified-omnibar.ts");
 
@@ -92,7 +93,7 @@ describe("纠正横幅：search-palette", () => {
 });
 
 describe("纠正横幅：spotlight-modal", () => {
-  const src = overlaySource("src/components/search/spotlight-modal.tsx");
+  const src = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
 
   it("同款文案 + 回退（nocorrect 重查）", () => {
     expect(src).toContain("已替你纠正为：");

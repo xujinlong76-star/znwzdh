@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * /search 结果页：URL 状态、服务端取数与入口接线。
  *
@@ -264,8 +265,8 @@ describe('/search 页面契约', () => {
   })
 
   it('两个搜索入口都提供通往结果页的链接', () => {
-    expect(overlaySource('src/components/search-palette.tsx')).toContain('searchHref({ q: query })')
-    expect(overlaySource('src/components/search-palette.tsx')).toContain('查看全部')
+    expect((overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))).toContain('searchHref({ q: query })')
+    expect((overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))).toContain('查看全部')
     // 2026-12-07 合体后 ⌘K 的结果列表抽到 spotlight-results.tsx，「查看全部」随之迁移
     const results = overlaySource('src/components/search/spotlight-results.tsx')
     expect(results).toContain('searchHref({ q: query })')

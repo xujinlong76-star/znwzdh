@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * P3-13 / U-37②：最近搜索加单条删除 + 一键清空。
  *
@@ -123,7 +124,7 @@ describe('clearSearchHistorySnapshot：清空后删快照键（R4）', () => {
 /* ---------- 面板接线（源码断言；真点按靠 CI E2E） ---------- */
 
 describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', () => {
-  const palette = overlaySource('src/components/search-palette.tsx')
+  const palette = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
   // 2026-12-07 双面板合体后：历史取数/删除/清空收敛到共享引擎，壳保留
   // 两步确认 UI 与行渲染；引擎经 onToast 回调注入各壳的 toast 体系。
   const engine = overlaySource('src/hooks/use-unified-omnibar.ts')
@@ -172,7 +173,7 @@ describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', ()
 })
 
 describe('接线：SpotlightModal 最近搜索可单条删除 + 一键清空', () => {
-  const spotlight = overlaySource('src/components/search/spotlight-modal.tsx')
+  const spotlight = (overlaySource('src/components/search/spotlight-modal.tsx') + overlaySource('src/hooks/use-spotlight-controller.ts') + overlaySource('src/components/search/spotlight-presentation.tsx'))
   // 合体后与 SearchPalette 共用引擎历史实现（见上），Spotlight 以
   // onToast 适配 sonner：失败走 toast.error。
   const engine = overlaySource('src/hooks/use-unified-omnibar.ts')

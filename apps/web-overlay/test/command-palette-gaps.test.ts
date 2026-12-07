@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -49,7 +50,7 @@ describe('命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可�
   it('首页顶栏搜索框使用精简 placeholder，`/` 快捷键改由 SearchPalette 内独立 <kbd>/</kbd> 徽标提示（防中窄屏被 [AI] 劈断）', () => {
     const toolbar = read('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('placeholder="搜索站点、标签或拼音…"')
-    const palette = read('src/components/search-palette.tsx')
+    const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('title="按 / 快速搜索"')
     expect(palette).toContain('xl:inline-flex pointer-coarse:hidden')
   })
@@ -59,7 +60,7 @@ it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字�
   expect(src).toContain('搜不到？按 / 全站检索')
 });
   it('SearchPalette 默认 placeholder 带后缀', () => {
-    const src = read('src/components/search-palette.tsx')
+    const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(src).toContain(`placeholder = '搜索导航…（中文 / 拼音 / 语义）${SUFFIX}'`)
   })
 
@@ -75,12 +76,12 @@ it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字�
     const ai = read('src/lib/search-ai-mode.ts')
     expect(ai).toContain("SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'")
     expect(ai).not.toContain('按 /')
-    const palette = read('src/components/search-palette.tsx')
+    const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('aiMode ? SEARCH_AI_PLACEHOLDER : placeholder')
   })
 
   it('<kbd> 徽标不动：仍由 spotlightHotkeyHint 派生，且是可点击按钮（开超级搜索）', () => {
-    const src = read('src/components/search-palette.tsx')
+    const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(src).toContain('spotlightHotkeyHint')
     // 2026-11-20 搜索快捷键分流（William 点名）：徽标改为可点击按钮，
     // 派发 open-spotlight 打开超级搜索（Ctrl/⌘+Shift+K 之外的另一触发入口）
@@ -120,7 +121,7 @@ describe('命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三�
     const toolbar = read('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('SearchPalette')
     expect(toolbar).toContain('placeholder="搜索站点、标签或拼音…"')
-    const palette = read('src/components/search-palette.tsx')
+    const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('title="按 / 快速搜索"')
     expect(palette).toContain('spotlightHotkeyHint')
     // 2026-11-20 搜索快捷键分流（William 点名）：⌘K 不再开超级搜索弹窗，
@@ -128,13 +129,13 @@ describe('命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三�
     const gateway = read('src/components/search/global-spotlight-gateway.tsx')
     expect(gateway).toContain('spotlightModalHotkeyMatches')
     expect(gateway).toContain('topSearchHotkeyMatches')
-    const modal = read('src/components/search/spotlight-modal.tsx')
+    const modal = (read('src/components/search/spotlight-modal.tsx') + read('src/hooks/use-spotlight-controller.ts') + read('src/components/search/spotlight-presentation.tsx'))
     expect(modal).toContain('spotlightModalHotkeyMatches')
     expect(modal).toContain('topSearchHotkeyMatches')
   })
 
   it('回到顶部可达：命令面板新增「回到页面顶部」指令（cmd-scroll-top）', () => {
-    const modal = read('src/components/search/spotlight-modal.tsx')
+    const modal = (read('src/components/search/spotlight-modal.tsx') + read('src/hooks/use-spotlight-controller.ts') + read('src/components/search/spotlight-presentation.tsx'))
     // 2026-12-07 合体后系统指令表迁到 omnibar-extensions 的
     // buildSpotlightSystemCommands，modal 只注入动作
     expect(read('src/components/search/omnibar-extensions.tsx')).toContain("id: 'cmd-scroll-top'")

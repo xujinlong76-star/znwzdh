@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -223,7 +224,7 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     // 但全仓零断言——改回 p-1.5 无 min-h-11 时 43 个测试仍全绿。
     // 防伪关键：先按收藏按钮的**特征锚** title={faved ? '取消收藏' : '收藏'}
     // 定位，只取该 <button> 的开标签来断言，避免"min-h-11 在文件别处出现过"假绿。
-    const src = read('src/components/search-palette.tsx')
+    const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     const anchor = "title={faved ? '取消收藏' : '收藏'}"
     const at = src.indexOf(anchor)
     expect(at, 'search-palette 里找不到收藏星标按钮的特征锚').toBeGreaterThan(-1)
@@ -243,7 +244,7 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
   it('search-palette：结果行相似站（Radar）按钮自身 44×44（W216 修复防回退）', () => {
     // 同一操作区的第二个裸按钮：W201/W202 只补了收藏星标，Radar 仍是 26px。
     // 与上一条同款防伪写法——按特征锚定位该 button，只断言它自己的开标签。
-    const src = read('src/components/search-palette.tsx')
+    const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     // 用字符串拼接避免模板字面量里再嵌反引号的转义噪音
     const BT = String.fromCharCode(96)
     const anchor = 'title={' + BT + '查找与「${site.title}」相似的网站与平替' + BT + '}'

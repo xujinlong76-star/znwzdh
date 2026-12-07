@@ -114,7 +114,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
   app.post(
     "/api/favorites",
-    { config: { rateLimit: { max: 600, timeWindow: "1 minute" } } },
+    { config: { scope: "public", rateLimit: { max: 600, timeWindow: "1 minute" } } },
     async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
@@ -148,7 +148,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
   app.delete(
     "/api/favorites/:siteId",
-    { config: { rateLimit: { max: 600, timeWindow: "1 minute" } } },
+    { config: { scope: "public", rateLimit: { max: 600, timeWindow: "1 minute" } } },
     async (req, reply) => {
     const { siteId } = req.params as { siteId: string };
     const identity = requestIdentityOf(req as never);
@@ -170,7 +170,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * 收藏管理的编辑入口：移动到文件夹 / 改备注。
    * 两个字段都可单独出现；folderId 为 null 表示移出文件夹。
    */
-  app.patch("/api/favorites/:siteId", async (req, reply) => {
+  app.patch("/api/favorites/:siteId", { config: { scope: "public" } }, async (req, reply) => {
     const { siteId } = req.params as { siteId: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
@@ -196,7 +196,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   /** 清空云端收藏（本地缓存由前端同步清掉） */
-  app.delete("/api/favorites", async (req, reply) => {
+  app.delete("/api/favorites", { config: { scope: "public" } }, async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
     if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
@@ -207,7 +207,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     return { ok: true, removed };
   });
 
-  app.post("/api/favorites/folders", async (req, reply) => {
+  app.post("/api/favorites/folders", { config: { scope: "public" } }, async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
     if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
@@ -230,7 +230,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     return folder;
   });
 
-  app.delete("/api/favorites/folders/:id", async (req, reply) => {
+  app.delete("/api/favorites/folders/:id", { config: { scope: "public" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
@@ -243,7 +243,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   /** 收藏夹改名 / 排序（收藏管理页拖拽重排与重命名共用） */
-  app.patch("/api/favorites/folders/:id", async (req, reply) => {
+  app.patch("/api/favorites/folders/:id", { config: { scope: "public" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量

@@ -49,10 +49,18 @@ export async function generateMetadata({
     : `基于标签特异性、语义内容、分类亲缘、产品定位与图谱受众 5 大维度，为你推荐与「${displayName}」最相似的网站与平替方案。`
 
   const canonical = `/similar/${encodeURIComponent(decoded)}`
+  const isIndexable = Boolean(
+    report &&
+      report.target &&
+      report.matchType !== 'topic-discovery' &&
+      report.items.length >= 8 &&
+      !(report.target.displayTarget ?? '').includes('/'),
+  )
   return {
     title,
     description,
     alternates: { canonical },
+    ...(!isIndexable ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ title, description, url: canonical })),
   }
 }

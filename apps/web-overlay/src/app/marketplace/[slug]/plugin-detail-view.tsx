@@ -76,13 +76,7 @@ import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
-/**
- * 插件详情客户端视图：安装/星标/试用/分享等交互。
- *
- * @param slug 插件 slug
- * @param initialPlugin 服务端首帧插件数据
- * @param initialSummary 服务端首帧摘要数据
- */
+/** 插件详情客户端视图：安装/星标/试用/分享等交互（props 见下方类型签名）。 */
 export default function PluginDetailView({
   slug,
   initialPlugin = null,
@@ -174,11 +168,9 @@ export default function PluginDetailView({
   // 值由 loadDetail 异步回填；拆分后仅剩写入方（读取方随 hero 区迁出后已无人消费）
   const [, setIsThemeApplied] = useState(false)
   const [studioModalOpen, setStudioModalOpen] = useState(false)
-  // Phase 2 批 C（U-23）：「衍生创作」拼出的 remix 清单必须保留并传给工坊弹窗，
-  // 之前这里只留 setter、值被丢弃，导致 remix 与「AI 工坊升级」效果完全相同。
+  // Phase 2 批 C（U-23）：remix 清单必须保留并传给工坊弹窗（此前只留 setter、值被丢弃，与「AI 工坊升级」效果相同）。
   const [studioInitialManifest, setStudioInitialManifest] = useState<any>(undefined)
 
-  // 以当前清单派生 Remix 副本并打开工作室。
   const handleRemix = () => {
     if (!plugin?.manifest) return
     const remixManifest = {
@@ -196,7 +188,6 @@ export default function PluginDetailView({
     if (plugin?.kind === 'theme') {
       setInTryout(isThemeInTryout(plugin.slug))
       setTryoutSuspended(isThemeSuspended())
-      // 主题试用状态变化时同步试用 / 暂停态。
       const onTryoutChange = () => {
         setInTryout(isThemeInTryout(plugin.slug))
         setTryoutSuspended(isThemeSuspended())
@@ -293,8 +284,7 @@ export default function PluginDetailView({
             // 体检报告是异步增强信息：失败时维持「暂无报告」，不阻断详情主数据
           })
 
-        // 只有真正拿到身份态数据才算同步完成：刷新失败时 installed 仍是 SSR
-        // 的「未安装」占位，若此时放行深链会再次误弹安装确认。
+        // 只有真正拿到身份态数据才算同步完成：刷新失败时 installed 仍是 SSR 占位，此时放行深链会再次误弹安装确认。
         setDetailSynced(true)
       } else if (!opts?.silent && seq === loadDetailSeq.current && mountedRef.current) {
         setPlugin(null)
@@ -308,8 +298,7 @@ export default function PluginDetailView({
   }, [slug])
 
   useEffect(() => {
-    // SSR 已带首屏数据时静默刷新：补齐 identity 相关的 installed/starred 状态，
-    // 但不让整页退回骨架屏。
+    // SSR 已带首帧数据时静默刷新：补齐 identity 相关 installed/starred，但不让整页退回骨架屏。
     void loadDetail(initialPlugin ? { silent: true } : undefined)
   }, [loadDetail, initialPlugin])
 
@@ -343,7 +332,6 @@ export default function PluginDetailView({
     }
   }
 
-  // 把插件清单导出为 JSON 文件下载。
   const handleExportJson = () => {
     if (!plugin?.manifest) return
     const blob = new Blob([JSON.stringify(plugin.manifest, null, 2)], {
@@ -360,7 +348,6 @@ export default function PluginDetailView({
     toast.success('已导出插件清单 JSON')
   }
 
-  // 复制插件清单 JSON 到剪贴板。
   const handleCopyRaw = async () => {
     if (!plugin?.manifest) return
     const res = await copyText(JSON.stringify(plugin.manifest, null, 2))

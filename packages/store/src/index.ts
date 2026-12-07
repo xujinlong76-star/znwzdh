@@ -50,4 +50,7 @@ export type { LlmQuotaReservationRecord, LlmQuotaTier, LlmQuotaBlock } from "./r
 export type { NavVersionProbe } from "./repository/nav-version.ts";
 // 收藏写路径的归属越界信号（BOLA）：apps/api 的 POST /api/favorites 需要 instanceof 它
 // 才能把「别人的文件夹」映射成 400，而不是笼统的 500。
+export { setSlowSqlObserver, type SlowSqlEvent, type SlowSqlObserver } from "./repository/io.ts";
+export type { CrawlSourceKind, CrawlSourceRecord } from "./repository/crawl-sources.ts";
+export type { SiteReportRow } from "./repository/site-reports.ts";
 export { FavoriteFolderNotOwnedError } from "./repository/favorites.ts";

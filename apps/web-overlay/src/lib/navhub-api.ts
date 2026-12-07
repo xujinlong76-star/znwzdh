@@ -1078,6 +1078,7 @@ export interface HubSimilarSiteMatch {
   reasons: string[]
   matchSummary?: string
   decision?: HubSimilarDecisionAttributes
+  alternateUrls?: string[]
   breakdown: HubSimilarSignalBreakdown
 }
 
@@ -1106,6 +1107,8 @@ interface HubSimilarSitesSummary {
   noLoginCount?: number
   zhNativeCount?: number
   trendingCount?: number
+  graphCount?: number
+  facetsCount?: number
   topSharedTags: Array<{ tag: string; count: number }>
   categories: Array<{ id: string; name: string; count: number }>
   signalMode: 'hybrid-vector' | 'hybrid-lexical'

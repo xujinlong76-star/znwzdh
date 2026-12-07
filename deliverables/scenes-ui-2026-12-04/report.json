@@ -1,0 +1,63 @@
+{
+  "shots": [
+    "01-index-1440.png",
+    "02-index-filter-ai.png",
+    "03-index-search-ppt.png",
+    "04-index-search-free.png",
+    "05-index-favorites.png",
+    "06-index-studio.png",
+    "07-detail-write-novel-1440.png",
+    "08-index-390.png",
+    "09-index-search-ppt-390.png",
+    "10-detail-make-drama-390.png"
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "mobile:Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "pageErrors": [],
+  "checks": {
+    "indexCards": 24,
+    "tabs": [
+      "全部24",
+      "AI 创作5",
+      "职场办公7",
+      "内容媒体4",
+      "学习编程5",
+      "生活娱乐3"
+    ],
+    "aiCards": 5,
+    "pptCards": 1,
+    "pptTabs": [
+      "全部1",
+      "AI 创作0",
+      "职场办公1",
+      "内容媒体0",
+      "学习编程0",
+      "生活娱乐0"
+    ],
+    "freeCards": 19,
+    "freeTabs": [
+      "全部19",
+      "AI 创作0",
+      "职场办公7",
+      "内容媒体4",
+      "学习编程5",
+      "生活娱乐3"
+    ],
+    "favCards": 1,
+    "generateBtnBox": {
+      "x": 1283,
+      "y": 315,
+      "width": 92,
+      "height": 36
+    },
+    "generateBtnOneLine": true,
+    "detailTitle": "写小说：全流程网站与步骤",
+    "detailSites": 12,
+    "mobileOverflow": {
+      "doc": 390,
+      "win": 390
+    }
+  }
+}

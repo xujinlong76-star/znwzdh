@@ -35,6 +35,41 @@ export function normalizeTargetPathKey(rawUrl: string): string {
   }
 }
 
+export const SERVER_DOMAIN_ALIAS_GROUPS: ReadonlyArray<readonly string[]> = [
+  ['notion.so', 'notion.com'],
+  ['trae.ai', 'trae.cn'],
+  ['xmind.cn', 'xmind.com'],
+  ['typora.io', 'typoraio.cn'],
+  ['vidu.cn', 'vidu.com'],
+  ['updream.ai', 'updream.cn'],
+  ['yidui.com', 'yidui.net'],
+  ['nmc.cn', 'nmc.gov.cn'],
+  ['twitter.com', 'x.com'],
+  ['chat.openai.com', 'chatgpt.com'],
+]
+
+const SERVER_ALIAS_LOOKUP = new Map<string, readonly string[]>()
+const SERVER_ALIAS_CANONICAL = new Map<string, string>()
+for (const g of SERVER_DOMAIN_ALIAS_GROUPS) {
+  const c = g[0]!
+  for (const d of g) {
+    SERVER_ALIAS_LOOKUP.set(d, g)
+    SERVER_ALIAS_CANONICAL.set(d, c)
+  }
+}
+
+export function getServerAliasDomains(domain: string): string[] {
+  const clean = (domain || '').toLowerCase().replace(/^www\./, '')
+  if (!clean) return []
+  const group = SERVER_ALIAS_LOOKUP.get(clean) ?? SERVER_ALIAS_LOOKUP.get(safeRegDomain(clean))
+  return group ? group.filter((d) => d !== clean) : []
+}
+
+export function getServerAliasCanonical(domain: string): string | null {
+  const clean = (domain || '').toLowerCase().replace(/^www\./, '')
+  return SERVER_ALIAS_CANONICAL.get(clean) ?? SERVER_ALIAS_CANONICAL.get(safeRegDomain(clean)) ?? null
+}
+
 const OVERSEAS_RESTRICTED_DOMAINS = new Set([
   'chatgpt.com', 'openai.com', 'claude.ai', 'anthropic.com', 'x.ai', 'grok.com',
   'google.com', 'youtube.com', 'twitter.com', 'x.com', 'facebook.com', 'instagram.com',
@@ -117,10 +152,7 @@ export function deriveServerDecisionAttributes(site: HubSite, isOpenSourceHint?:
   const cnDirect =
     !isOverseasBlocked &&
     !hasOverseasCue &&
-    (isCnTld ||
-      isKnownCn ||
-      hasCnDirectCue ||
-      (site.health?.ok === true && typeof site.health.latencyMs === 'number' && site.health.latencyMs > 0 && site.health.latencyMs <= 900))
+    (isCnTld || isKnownCn || hasCnDirectCue)
 
   const noLogin =
     /(免登录|无需登录|无需注册|免注册|即开即用|开箱即用|打开即用|零门槛)/.test(textBlob) ||
@@ -173,7 +205,13 @@ export function parseServerConstrainedQuery(rawQuery: string): HubSimilarApplied
   const raw = (rawQuery || '').trim()
   if (!raw || raw.length < 4) return null
   if (/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(raw)) return null
-  if (!/(类似|像|平替|替代|代替|代替品|替代品|仿|对标|但|不过|而且)/.test(raw)) return null
+  if (
+    !/(类似|像|平替|替代|代替|代替品|替代品|仿|对标|但|不过|而且|便宜|国内能用|国内可用|alternative|alternatives|similar\s+to)/i.test(
+      raw,
+    )
+  ) {
+    return null
+  }
 
   let cnDirectOnly = false
   let openSourceOnly = false
@@ -190,7 +228,7 @@ export function parseServerConstrainedQuery(rawQuery: string): HubSimilarApplied
     openSourceOnly = true
     labels.push('开源')
   }
-  if (/(免费|白嫖|零成本|不收费|免费版)/.test(raw)) {
+  if (/(免费|白嫖|零成本|不收费|免费版|便宜|平价|低价)/.test(raw)) {
     freeOnly = true
     labels.push('免费')
   }
@@ -202,20 +240,33 @@ export function parseServerConstrainedQuery(rawQuery: string): HubSimilarApplied
     zhNativeOnly = true
     labels.push('原生中文')
   }
-  if (labels.length === 0) return null
 
-  let base = raw
-  const likeMatch = raw.match(/(?:类似|像|对标)\s*([^\s，,。、的但]+(?:\s+[A-Za-z0-9+.#-]+)?)/i)
+  let base = ''
+  const likeMatch = raw.match(/(?:类似|像|对标|similar\s+to|比)\s*([^\s，,。、的但]+(?:\s+[A-Za-z0-9+.#-]+)?)/i)
+  const prefixAltMatch = raw.match(
+    /^([^\s，,。、]+(?:\s+[A-Za-z0-9+.#-]+)?)\s*(?:的)?(?:平替|替代品?|代替品?|alternatives?)$/i,
+  )
   if (likeMatch?.[1]) {
     base = likeMatch[1]
+  } else if (prefixAltMatch?.[1]) {
+    base = prefixAltMatch[1]
   } else {
     base = raw
-      .replace(/(?:的)?(?:免费|完全免费|开源|自托管|国产|国内直连|国内可用|国内|免登录|无需登录|不用登录|原生中文|中文|更轻量|轻量|支持本地|本地|类似|像|对标|平替|替代品|替代工具|替代|网站|工具|软件|但是|但|且|和|与|、|，|,)/gi, ' ')
+      .replace(
+        /(?:有没有|有没有像|一样的?|能用的?|可用的?|便宜的?|更便宜的?|平价的?|低价的?|的)?(?:免费|完全免费|开源|自托管|国产|国内直连|国内可用|国内能用|国内|免登录|无需登录|不用登录|原生中文|中文|更轻量|轻量|支持本地|本地|类似|像|对标|平替|替代品|替代工具|替代|代替品|代替|alternatives?|similar\s+to|网站|工具|软件|但是|但|且|和|与|比|、|，|,)/gi,
+        ' ',
+      )
       .replace(/\s+/g, ' ')
       .trim()
   }
-  base = base.replace(/(?:的|但|平替|替代品|替代|工具|网站)$/g, '').trim()
+  base = base
+    .replace(/^(?:的|一个|一款|个|款)\s*/g, '')
+    .replace(/(?:的|但|平替|替代品?|代替品?|一样|工具|网站|软件|AI)$/gi, '')
+    .trim()
   if (!base || base.length < 2) return null
+
+  const isExplicitAltPattern = /(类似|像|平替|替代|代替|对标|alternative|alternatives|similar\s+to)/i.test(raw)
+  if (labels.length === 0 && !isExplicitAltPattern) return null
 
   return {
     rawQuery: raw,

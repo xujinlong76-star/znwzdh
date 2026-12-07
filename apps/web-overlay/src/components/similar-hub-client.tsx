@@ -81,11 +81,11 @@ const QUICK_EXAMPLES = [
 ]
 
 const HERO_DIMS = [
-  { label: '分类亲缘', weight: '28%' },
-  { label: '语义内容', weight: '27%' },
-  { label: '标签特异性', weight: '23%' },
-  { label: '图谱受众', weight: '14%' },
+  { label: '语义内容', weight: '40%' },
+  { label: '标签特异性', weight: '26%' },
+  { label: '分类亲缘', weight: '18%' },
   { label: '产品定位', weight: '8%' },
+  { label: '图谱扩展', weight: '8%' },
 ]
 
 // 读最近的相似查询历史：解析失败或服务端渲染返回空数组
@@ -525,7 +525,6 @@ export function SimilarHubClient({
                   { key: 'freeOnly', label: '仅看免费' },
                   { key: 'cnDirectOnly', label: '国内直连' },
                   { key: 'openSourceOnly', label: '开源自托管' },
-                  { key: 'noLoginOnly', label: '免登录即用' },
                   { key: 'zhNativeOnly', label: '原生中文' },
                 ] as const
               ).map((opt) => {
@@ -696,8 +695,8 @@ export function SimilarHubClient({
         </div>
       )}
 
-      {/* 自然语言约束解析生效提示条 */}
-      {report?.appliedConstraints && (
+      {/* 自然语言约束解析生效提示条（仅当实际解析出过滤约束时展示） */}
+      {report?.appliedConstraints && report.appliedConstraints.labels.length > 0 && (
         <div
           data-testid="similar-nl-constraints-banner"
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs"

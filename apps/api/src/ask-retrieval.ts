@@ -254,11 +254,33 @@ export async function semanticAskCandidates(
   query: string,
   corpus: readonly AskCandidate[],
   threshold: number,
+  precomputed?: ReadonlyMap<string, Float32Array>,
 ): Promise<{ candidates: AskCandidate[]; available: boolean }> {
   if (!embed || corpus.length === 0 || !query.trim()) return { candidates: [], available: false };
   try {
     const qVec = await embed.encode(query);
-    const vecs = await embed.encodeBatch(corpus.map((c) => askRetrievalText(c)));
+    // Phase B：无自定义备注/收藏标签的站点 O(1) 复用全局 embeddings 表持久化向量，
+    // 只对带自定义备注/标签或尚未建向量的收藏调 encodeBatch，大幅削减请求期 BGE 推理开销。
+    const vecs: Array<Float32Array | undefined> = new Array(corpus.length);
+    const toEncodeIdx: number[] = [];
+    const toEncodeTexts: string[] = [];
+    for (let i = 0; i < corpus.length; i += 1) {
+      const c = corpus[i]!;
+      const hasCustomMeta = Boolean((c.note && c.note.trim()) || (c.tags && c.tags.length > 0));
+      const reused = !hasCustomMeta ? precomputed?.get(c.siteId) : undefined;
+      if (reused && reused.length === qVec.length) {
+        vecs[i] = reused;
+      } else {
+        toEncodeIdx.push(i);
+        toEncodeTexts.push(askRetrievalText(c));
+      }
+    }
+    if (toEncodeTexts.length > 0) {
+      const encoded = await embed.encodeBatch(toEncodeTexts);
+      for (let j = 0; j < toEncodeIdx.length; j += 1) {
+        vecs[toEncodeIdx[j]!] = encoded[j];
+      }
+    }
     const scored: Array<AskCandidate & { similarity: number }> = [];
     for (let i = 0; i < corpus.length; i += 1) {
       const vec = vecs[i];
@@ -331,7 +353,16 @@ export async function retrieveAskCandidates(
   const hasLexical = lexical.length > 0;
   const threshold = hasLexical ? 0.4 : 0.55;
   const embed = opts.embed !== undefined ? opts.embed : ctx.embedding;
-  const semantic = await semanticAskCandidates(embed, effectiveQuery, corpus, threshold);
+  let precomputed: Map<string, Float32Array> | undefined;
+  if (embed && corpus.length > 0 && typeof ctx.repo.getEmbeddingsBySiteIds === "function") {
+    const reusableIds = corpus
+      .filter((c) => !(c.note && c.note.trim()) && !(c.tags && c.tags.length > 0))
+      .map((c) => c.siteId);
+    if (reusableIds.length > 0) {
+      precomputed = await ctx.repo.getEmbeddingsBySiteIds(reusableIds).catch(() => undefined);
+    }
+  }
+  const semantic = await semanticAskCandidates(embed, effectiveQuery, corpus, threshold, precomputed);
 
   const candidates = mergeAskCandidates(lexical, semantic.candidates);
   // 「最接近」卡片的两档来源（不要混成一档）：

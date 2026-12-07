@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  buildSimilarSitesIndex,
+  computeSimilarSitesForTarget,
   extractDecisionAttributes,
   extractHtmlPageMetadata,
   formatSiteDisplayTarget,
@@ -253,5 +255,125 @@ describe("SimilarSites 级多信号相似站点 API (/api/sites/:id/similar-insi
       description: "集成 Claude、GPT、Gemini 与 SuperGrok 的私密客户端。",
     });
     expect(legitMultiModel.issues.length).toBe(0);
+  });
+
+  it("方案 B 专项：域名别名解析（notion.so->Notion）、同名折叠去重、高频漏判 NL 句式与预计算索引一致性", () => {
+    const now = Date.now();
+    const cats = [
+      { id: "doc", title: "在线文档与表格", anchor: "doc", parentId: null, enabled: true, sort: 1, createdAt: now, updatedAt: now },
+      { id: "ai-write", title: "AI 写作办公", anchor: "ai-write", parentId: null, enabled: true, sort: 2, createdAt: now, updatedAt: now },
+      { id: "ide", title: "AI 编程", anchor: "ide", parentId: null, enabled: true, sort: 3, createdAt: now, updatedAt: now },
+    ];
+    const mockSites = [
+      {
+        id: "notion-main",
+        title: "Notion",
+        url: "https://www.notion.com/",
+        categoryId: "doc",
+        description: "一体化协作文档与知识库工作台",
+        status: "active" as const,
+        enabled: true,
+        sort: 1,
+        weight: 20,
+        featured: true,
+        tags: ["知识库", "笔记", "协作"],
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "notion-ai",
+        title: "Notion AI",
+        url: "https://www.notion.so/product/ai",
+        categoryId: "ai-write",
+        description: "Notion 内置 AI 写作助手",
+        status: "active" as const,
+        enabled: true,
+        sort: 2,
+        weight: 15,
+        featured: false,
+        tags: ["AI 写作"],
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "cursor",
+        title: "Cursor",
+        url: "https://cursor.com/",
+        categoryId: "ide",
+        description: "AI 代码编辑器",
+        status: "active" as const,
+        enabled: true,
+        sort: 1,
+        weight: 30,
+        featured: true,
+        tags: ["AI 编程", "IDE"],
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "trae-ai",
+        title: "Trae",
+        url: "https://www.trae.ai/",
+        categoryId: "ide",
+        description: "字节跳动推出的 AI 代码编辑器",
+        status: "active" as const,
+        enabled: true,
+        sort: 2,
+        weight: 20,
+        featured: false,
+        tags: ["AI 编程", "IDE"],
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "trae-cn",
+        title: "Trae",
+        url: "https://www.trae.cn/",
+        categoryId: "ide",
+        description: "字节跳动推出的 AI 代码编辑器国内版",
+        status: "active" as const,
+        enabled: true,
+        sort: 3,
+        weight: 10,
+        featured: false,
+        tags: ["AI 编程", "IDE"],
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+
+    // 1. notion.so -> Notion 主产品（不误命中 Notion AI）；trae.cn -> Trae
+    expect(resolveSiteByLookupQuery("notion.so", mockSites)?.site.id).toBe("notion-main");
+    expect(resolveSiteByLookupQuery("trae.cn", mockSites)?.site.id).toBe("trae-cn");
+
+    // 2. 同名/同别名组结果去重并挂载 alternateUrls，且带索引与无索引结果一致
+    const idx = buildSimilarSitesIndex(mockSites, cats);
+    const repWithIdx = computeSimilarSitesForTarget(mockSites[2]!, mockSites, cats, { index: idx });
+    const repNoIdx = computeSimilarSitesForTarget(mockSites[2]!, mockSites, cats);
+    expect(repWithIdx.items.map((i) => i.site.id)).toEqual(repNoIdx.items.map((i) => i.site.id));
+    const traeMatches = repWithIdx.items.filter((i) => i.site.title === "Trae");
+    expect(traeMatches.length).toBe(1);
+    expect(traeMatches[0]?.alternateUrls).toContain("trae.cn");
+    expect(repWithIdx.summary.graphCount).toBe(0);
+
+    // 3. 4 个曾漏判的自然语言平替句式全部准确命中，且不误伤纯主题词
+    const f1 = parseConstrainedSimilarQuery("figma 平替");
+    expect(f1?.baseQuery.toLowerCase()).toBe("figma");
+    expect(f1?.labels).toEqual([]);
+
+    const f2 = parseConstrainedSimilarQuery("notion alternative");
+    expect(f2?.baseQuery.toLowerCase()).toBe("notion");
+    expect(f2?.labels).toEqual([]);
+
+    const f3 = parseConstrainedSimilarQuery("国内能用的 Claude");
+    expect(f3?.baseQuery).toBe("Claude");
+    expect(f3?.cnDirectOnly).toBe(true);
+
+    const f4 = parseConstrainedSimilarQuery("比 ChatGPT 便宜的国内 AI");
+    expect(f4?.baseQuery).toBe("ChatGPT");
+    expect(f4?.cnDirectOnly).toBe(true);
+    expect(f4?.freeOnly).toBe(true);
+
+    expect(parseConstrainedSimilarQuery("免费图床")).toBeNull();
   });
 });

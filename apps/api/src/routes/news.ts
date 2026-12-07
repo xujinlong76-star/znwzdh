@@ -14,7 +14,8 @@ import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { insertNewsItem, listNewsItems, getNewsItem, reviewNewsItem } from "@navhub/store";
 import { httpUrl } from "@navhub/core";
-import { badRequest, identityTrusted, notFound, requestIdentityOf } from "./shared.ts";
+import { badRequest, identityTrusted, notFound, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 const submitInput = z.object({
   title: z.string().min(2, "标题至少两个字").max(80, "标题最多 80 字"),
@@ -80,6 +81,9 @@ export const newsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         reply.code(401);
         return { error: "UNAUTHORIZED", message: "缺少登录身份" };
       }
+      if (!userDomainWriteAllowed(req as never, "write")) {
+        return sendError(reply, 403, "READONLY_TOKEN", "当前令牌为只读，无法投稿快讯");
+      }
       const parsed = submitInput.safeParse(req.body ?? {});
       if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);
       const item = await insertNewsItem(ctx.repo, {
@@ -124,6 +128,16 @@ export const newsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         // 只有 pending 可审；并发重复点击/已审条目不改写终态（幂等：二次点击拿到当前态）
         return { ok: true, item: current, note: "该条目已不在待审状态，未重复修改" };
       }
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: req.auth.actor,
+        actorKind: req.auth.kind,
+        action: `news.review.${parsed.data.decision}`,
+        target: id,
+        diff: { from: item.status, to: parsed.data.decision },
+      }).catch(() => {
+        // 审计写入失败不阻断审核回执
+      });
       return { ok: true, item: current };
     },
   );

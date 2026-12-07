@@ -506,13 +506,25 @@ export async function writeNavigationData(
       seenCategoryIds.add(top.id);
       const existing = catIndex.get(top.id);
       if (existing) {
-        await ctx.repo.updateCategory(top.id, {
-          title: top.title,
-          icon: top.icon ?? null,
-          description: top.description ?? null,
-          enabled: top.enabled !== false,
-          sort: catSort,
-        });
+        const nextIcon = top.icon ?? null;
+        const nextDesc = top.description ?? null;
+        const nextEnabled = top.enabled !== false;
+        // Phase A：类目字段无变化时跳过无意义 UPDATE，消除全表写放大
+        if (
+          existing.title !== top.title ||
+          (existing.icon ?? null) !== nextIcon ||
+          (existing.description ?? null) !== nextDesc ||
+          (existing.enabled !== false) !== nextEnabled ||
+          existing.sort !== catSort
+        ) {
+          await ctx.repo.updateCategory(top.id, {
+            title: top.title,
+            icon: nextIcon,
+            description: nextDesc,
+            enabled: nextEnabled,
+            sort: catSort,
+          });
+        }
       } else {
         await ctx.repo.createCategory({
           id: top.id, title: top.title, icon: top.icon ?? null,
@@ -533,10 +545,24 @@ export async function writeNavigationData(
         seenCategoryIds.add(sub.id);
         const subExisting = catIndex.get(sub.id);
         if (subExisting) {
-          await ctx.repo.updateCategory(sub.id, {
-            title: sub.title, icon: sub.icon ?? null,
-            description: sub.description ?? null, enabled: sub.enabled !== false, sort: catSort,
-          });
+          const nextSubIcon = sub.icon ?? null;
+          const nextSubDesc = sub.description ?? null;
+          const nextSubEnabled = sub.enabled !== false;
+          if (
+            subExisting.title !== sub.title ||
+            (subExisting.icon ?? null) !== nextSubIcon ||
+            (subExisting.description ?? null) !== nextSubDesc ||
+            (subExisting.enabled !== false) !== nextSubEnabled ||
+            subExisting.sort !== catSort
+          ) {
+            await ctx.repo.updateCategory(sub.id, {
+              title: sub.title,
+              icon: nextSubIcon,
+              description: nextSubDesc,
+              enabled: nextSubEnabled,
+              sort: catSort,
+            });
+          }
         } else {
           await ctx.repo.createCategory({
             id: sub.id, title: sub.title, icon: sub.icon ?? null,

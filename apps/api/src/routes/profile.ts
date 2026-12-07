@@ -67,7 +67,7 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
    * 重置画像：清 user_profiles + 该身份的行为事件（画像是从中聚合的）。
    * 收藏夹与搜索历史保留——那是用户自己的数据，不是被推断的偏好。
    */
-  app.delete("/api/profile", async (req, reply) => {
+  app.delete("/api/profile", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
     if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
@@ -84,7 +84,7 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
    * favorite 的语义是「收藏对偏好的影响」：收藏本身保留，只把水位推进到现在，
    * 早于水位的收藏不再参与 favoriteSiteIds（否则重建时会立刻把它们加回来）。
    */
-  app.delete("/api/profile/signals/:kind", async (req, reply) => {
+  app.delete("/api/profile/signals/:kind", { config: { scope: "public" } }, async (req, reply) => {
     const kind = String((req.params as { kind?: string }).kind ?? "");
     if (!SIGNAL_KINDS.has(kind)) { return sendError(reply, 400, undefined, "kind 只支持 click/search/favorite"); }
     const rawIdentity = requestIdentityOf(req as never);

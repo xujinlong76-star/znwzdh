@@ -95,9 +95,12 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       /**
        * 路由级别只能标一个 scope，而这条路由下既有常规巡检也有不可逆操作。
        * 破坏性 kind 在这里二次判权：write 令牌入队恢复/清空/真删 → 403。
-       * 开放模式的权限由 server.ts 的 onRequest hook 在 !authRequired 时显式赋予
-       * OPEN_MODE_SCOPES（auth.ts）；ANONYMOUS_IDENTITY 本身保持 scopes: []（R04 默认安全），
-       * 本处二次判权依赖 hook 已完成该装配，个人/NAS 部署行为不变。
+       *
+       * 权限来源（勿再写「开放模式匿名等同管理员」）：本处只读 `req.auth.scopes`。
+       * 开放模式下这份 scope 由 server.ts 的 onRequest 在 `!authRequired` 时
+       * 显式授予 `OPEN_MODE_SCOPES`（auth.ts:144）；`ANONYMOUS_IDENTITY` 本身
+       * 保持 `scopes: []`（R04 默认安全不回退）——匿名不是天生有权限，
+       * 是部署选择在 hook 里一次性装配。
        */
       const requiredScope = jobEnqueueScope(parsed.data.kind, payload.payload);
       if (!scopeSatisfies(req.auth.scopes, requiredScope)) {
@@ -401,7 +404,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const onJobUpdate = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);
-        if (payload.status === "completed" || payload.status === "failed") {
+        if (payload.status === "completed" || payload.status === "failed" || payload.status === "cancelled") {
           cleanup();
           reply.raw.end();
         }

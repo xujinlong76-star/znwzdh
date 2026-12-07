@@ -119,6 +119,51 @@ DELETE /api/compare/shares/{slug} | compare-share-api.test.ts 用 OkResponse.saf
 POST /api/sites/{id}/price | price-api.test.ts 用 SitePriceUpsertResponse.safeParse 校验（priceView），写库会改变站点价格状态
 POST /api/news | 快讯人工投稿需签名身份前置且写 news_items 表；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 201 响应
 POST /api/admin/news/{id}/review | 审核流需 pending 前置与 admin 令牌；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 approve/reject/幂等响应
+POST /api/me/scene-favorites | 场景收藏新增写 user_scene_favorites；在 apps/api/test/scene-favorites-api.test.ts 走真实 HTTP 校验
+DELETE /api/me/scene-favorites/{sceneId} | 场景收藏移除写 user_scene_favorites；在 apps/api/test/scene-favorites-api.test.ts 走真实 HTTP 校验
+POST /api/scenes/submissions | 场景包投稿写 scene_submissions；在 apps/api/test/scene-submissions-api.test.ts 走真实 HTTP 校验
+PATCH /api/admin/scene-submissions/{id} | 场景投稿审核需要 pending 前置与 admin 令牌；在 apps/api/test/scene-submissions-api.test.ts 走真实 HTTP 校验
+POST /api/admin/crawl-sources | 采集来源新增写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
+PATCH /api/admin/crawl-sources/{id} | 采集来源更新写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
+DELETE /api/admin/crawl-sources/{id} | 采集来源删除写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
+POST /api/public-pages | 公开页发布需收藏夹前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
+PATCH /api/public-pages/{slug} | 公开页状态切换需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
+DELETE /api/public-pages/{slug} | 公开页删除需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
+PUT /api/vault/sync | 金库同步需加密密文与版本号前置；在 apps/api/test/vault-sync.test.ts 走真实 HTTP 校验
+DELETE /api/vault/sync | 金库清空需已存在金库前置；在 apps/api/test/vault-sync.test.ts 走真实 HTTP 校验
+POST /api/crdt/sync | CRDT 操作日志合并需签名身份与操作列表；在 apps/api/test/crdt-sync.test.ts 走真实 HTTP 校验
+DELETE /api/crdt/sync | CRDT 日志清空需签名身份前置；在 apps/api/test/crdt-sync.test.ts 走真实 HTTP 校验
+PUT /api/admin/ai/config | 系统 AI 配置写入需 admin 令牌与脱敏回执；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
+POST /api/admin/ai/config/reset | 系统 AI 配置重置；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
+POST /api/admin/ai/config/rotate-key | 系统 AI 密钥轮换；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
+PUT /api/admin/ai/prices | AI 单价簿写入；在 apps/api/test/ai-prices.test.ts 走真实 HTTP 校验
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活
+
+# —— 采集运营、插件治理与 AI 交互写路由（Round 3 P1-4 收口 25 条）——
+POST /api/admin/crawl/candidates/{id}/review | 采集候选人工审核需待审候选前置；在 crawl-moderation-policy.test.ts / crawl-operations 覆盖
+POST /api/admin/crawl/moderation-gold-cases | 采集金标新建需脱敏样本前置；在 crawl-moderation-policy.test.ts 覆盖 201 回执
+POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 金标双人盲标需领取租约前置；在 crawl-moderation-policy.test.ts 覆盖
+POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 金标仲裁需待仲裁样本与独立仲裁员前置；在 crawl-moderation-policy.test.ts 覆盖
+PUT /api/admin/crawl-moderation/policy | AI 审核策略写入需 admin 令牌；在 crawl-moderation-policy.test.ts 走真实 HTTP 校验
+POST /api/admin/plugins/seed-sync | 官方种子插件热同步；在 plugins-api.test.ts 覆盖
+PATCH /api/admin/plugin-reviews/{id} | 管理端评价隐藏/恢复需评价前置；在 plugins-api.test.ts 覆盖
+POST /api/plugins/{slug}/reviews | 插件评价 upsert 需活跃安装与签名身份；在 plugin-round2-batch-b.test.ts / plugin-reviews-helpful-sort.test.ts 覆盖 201
+POST /api/plugins/{slug}/reviews/{id}/reply | 评价官方回复需作者/管理员权限；在 plugins-api.test.ts 覆盖
+POST /api/plugins/{slug}/reviews/{id}/report | 评价举报会写举报表；在 plugin-round2-batch-b.test.ts 覆盖
+POST /api/plugins/{slug}/report | 插件举报会写举报表；在 plugins-api.test.ts 覆盖
+POST /api/plugins/taps | Taps 订阅源新增需公网地址校验；在 tap-sync-import.test.ts 覆盖
+DELETE /api/plugins/taps/{id} | Taps 订阅源删除需已配置源前置；在 tap-sync-import.test.ts 覆盖
+POST /api/plugins/taps/{id}/sync | Taps 同步会发起外部抓取；在 tap-sync-import.test.ts 用本地桩服务器覆盖
+POST /api/plugins/url-health/jobs | URL 健康作业入队会拉起后台 worker；在 plugin-url-health.test.ts 覆盖 202
+POST /api/plugins/url-health/jobs/{id}/cancel | 作业取消需入队任务前置；在 plugin-url-health.test.ts 覆盖
+POST /api/plugins/url-health/jobs/{id}/retry | 作业重试需可重试任务前置；在 plugin-url-health.test.ts 覆盖
+PUT /api/user/ai/config | 用户个人 AI 配置写入需签名身份；在 ai-config.test.ts 覆盖
+DELETE /api/user/ai/config | 用户个人 AI 配置删除需签名身份；在 ai-config.test.ts 覆盖
+POST /api/user/ai/chat | 用户个人试聊需可用模型密钥前置；在 ai-config.test.ts 覆盖
+POST /api/ai/chat | 小猫猫对话含模型与本地降级路径；在 ai-chat.test.ts 与 backend-upgrades.test.ts 覆盖
+POST /api/ai/find | AI 智能找站含模型/场景/本地降级路径；在 ai-find.test.ts 与 backend-upgrades.test.ts 覆盖
+POST /api/videos/bili-summary | B站视频摘要含模型/本地降级路径；在 video-bili-summary.test.ts 覆盖
+POST /api/scenes/generate | AI 场景生成含模型/缓存/本地降级路径；在 scene-generate.test.ts 覆盖
+POST /api/jobs/retention/preview | 数据保留预览需 admin 令牌；在 data-retention 相关单测覆盖

@@ -1,0 +1,117 @@
+/**
+ * 采集来源注册表仓储（Wave 2 P1-3：从 routes/crawl-sources.ts 收口裸 SQL）。
+ */
+import { randomUUID } from "node:crypto";
+import type { Repository } from "../repository.ts";
+
+export type CrawlSourceKind = "sitemap" | "rss" | "page";
+
+export interface CrawlSourceRecord {
+  id: string;
+  url: string;
+  kind: CrawlSourceKind;
+  enabled: boolean;
+  priority: number;
+  intervalMs: number;
+  nextRunAt: number;
+  lastRunAt: number | null;
+  lastStatus: string | null;
+  lastError: string | null;
+}
+
+const CRAWL_SOURCE_COLUMNS =
+  "id,url,kind,enabled,priority,interval_ms,next_run_at,last_run_at,last_status,last_error";
+
+function mapRow(row: Record<string, unknown>): CrawlSourceRecord {
+  return {
+    id: String(row.id),
+    url: String(row.url),
+    kind: String(row.kind) as CrawlSourceKind,
+    enabled: Boolean(row.enabled),
+    priority: Number(row.priority ?? 0),
+    intervalMs: Number(row.interval_ms ?? 3_600_000),
+    nextRunAt: Number(row.next_run_at ?? 0),
+    lastRunAt: row.last_run_at == null ? null : Number(row.last_run_at),
+    lastStatus: row.last_status == null ? null : String(row.last_status),
+    lastError: row.last_error == null ? null : String(row.last_error),
+  };
+}
+
+export async function listCrawlSources(repo: Repository, limit = 100): Promise<CrawlSourceRecord[]> {
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+  const rows = await repo.raw(
+    `SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources ORDER BY priority DESC, id ASC LIMIT ?`,
+    [safeLimit],
+  );
+  return rows.map(mapRow);
+}
+
+export async function getCrawlSourceById(repo: Repository, id: string): Promise<CrawlSourceRecord | null> {
+  const rows = await repo.raw(
+    `SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources WHERE id = ? LIMIT 1`,
+    [id],
+  );
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
+export async function findCrawlSourceByUrl(
+  repo: Repository,
+  url: string,
+  excludeId?: string,
+): Promise<CrawlSourceRecord | null> {
+  const rows = excludeId
+    ? await repo.raw(
+        `SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources WHERE url = ? AND id <> ? LIMIT 1`,
+        [url, excludeId],
+      )
+    : await repo.raw(`SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources WHERE url = ? LIMIT 1`, [url]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
+export async function createCrawlSource(
+  repo: Repository,
+  input: { url: string; kind: CrawlSourceKind; priority: number; intervalMs: number; now?: number },
+): Promise<CrawlSourceRecord> {
+  const id = randomUUID();
+  const now = input.now ?? Date.now();
+  await repo.run(
+    "INSERT INTO crawl_sources (id,url,kind,enabled,priority,interval_ms,next_run_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    [id, input.url, input.kind, 1, input.priority, input.intervalMs, now, now, now],
+  );
+  return {
+    id,
+    url: input.url,
+    kind: input.kind,
+    enabled: true,
+    priority: input.priority,
+    intervalMs: input.intervalMs,
+    nextRunAt: now,
+    lastRunAt: null,
+    lastStatus: null,
+    lastError: null,
+  };
+}
+
+export async function updateCrawlSource(
+  repo: Repository,
+  id: string,
+  patch: { url?: string; kind?: CrawlSourceKind; enabled?: boolean; priority?: number; intervalMs?: number },
+): Promise<CrawlSourceRecord | null> {
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  if (patch.url !== undefined) { sets.push("url = ?"); values.push(patch.url); }
+  if (patch.kind !== undefined) { sets.push("kind = ?"); values.push(patch.kind); }
+  if (patch.enabled !== undefined) { sets.push("enabled = ?"); values.push(patch.enabled ? 1 : 0); }
+  if (patch.priority !== undefined) { sets.push("priority = ?"); values.push(patch.priority); }
+  if (patch.intervalMs !== undefined) { sets.push("interval_ms = ?"); values.push(patch.intervalMs); }
+  if (sets.length === 0) return getCrawlSourceById(repo, id);
+  sets.push("updated_at = ?");
+  values.push(Date.now(), id);
+  await repo.run(`UPDATE crawl_sources SET ${sets.join(", ")} WHERE id = ?`, values);
+  return getCrawlSourceById(repo, id);
+}
+
+export async function deleteCrawlSource(repo: Repository, id: string): Promise<boolean> {
+  const changes = await repo.runCount("DELETE FROM crawl_sources WHERE id = ?", [id]);
+  return changes > 0;
+}

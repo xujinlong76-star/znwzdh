@@ -312,53 +312,58 @@ export function resolveQueryCorrection(
     }
   }
 
-  // 多词查询逐 token 纠： "githb copilot" 只纠错 token，不动对的词。
+  // 多词查询逐 token 纠（Phase A 优化：复按长度分桶的拉丁键表，避免 O(S·K·T) 嵌套全表扫描）
   if (tokens.length > 1) {
-    for (const site of sites) {
-      const fixedTokens: string[] = [];
-      let changed = false;
-      let worst = 0;
-      for (const token of tokens) {
-        if (token.length < minLen) {
-          fixedTokens.push(token);
-          continue;
+    const latinByLength = new Map<number, string[]>();
+    for (const [keyLen, bucket] of byLength) {
+      let latinBucket: string[] | undefined;
+      for (let bi = 0; bi < bucket.length; bi += 2) {
+        const key = bucket[bi]!;
+        if (!/^[a-z0-9]+$/.test(key)) continue;
+        if (!latinBucket) {
+          latinBucket = [];
+          latinByLength.set(keyLen, latinBucket);
         }
-        let tokenBest: { dist: number; corrected: string } | null = null;
-        for (const key of site.keys) {
-          if (Math.abs(key.length - token.length) > maxDistanceFor(key.length)) continue;
-          const dist = dp(token, key.toLowerCase(), maxDistanceFor(key.length));
-          if (dist <= maxDistanceFor(key.length) && (!tokenBest || dist < tokenBest.dist)) {
-            tokenBest = { dist, corrected: site.title };
+        latinBucket.push(key, bucket[bi + 1]!);
+      }
+    }
+    const fixedTokens: string[] = [];
+    let changed = false;
+    let worst = 0;
+    let repTitle = "";
+    for (const token of tokens) {
+      if (token.length < minLen) {
+        fixedTokens.push(token);
+        continue;
+      }
+      let tokenBest: { dist: number; key: string; title: string } | null = null;
+      for (let keyLen = Math.max(0, token.length - cap); keyLen <= token.length + cap; keyLen++) {
+        const bucket = latinByLength.get(keyLen);
+        if (!bucket) continue;
+        const max = Math.min(maxDistanceFor(keyLen), cap);
+        if (Math.abs(keyLen - token.length) > max) continue;
+        for (let bi = 0; bi < bucket.length; bi += 2) {
+          const key = bucket[bi]!;
+          const title = bucket[bi + 1]!;
+          const dist = dp(token, key, max);
+          if (dist <= max && (!tokenBest || dist < tokenBest.dist)) {
+            tokenBest = { dist, key, title };
           }
-        }
-        if (tokenBest) {
-          // token 纠成整标题只在 token 与标题拉丁词元/拼音相近时合理；
-          // 标题本身含中文时 token 纠中文标题是错的（如 "githb" → "知乎"），
-          // 所以 token 级只接受拉丁键的纠正，且纠正串取键本身（不取标题）。
-          const latinKey = site.keys.find(
-            (k) =>
-              /^[a-z0-9]+$/.test(k) &&
-              Math.abs(k.length - token.length) <= maxDistanceFor(k.length) &&
-              dp(token, k.toLowerCase(), tokenBest.dist) === tokenBest.dist,
-          );
-          if (latinKey) {
-            fixedTokens.push(latinKey);
-            changed = true;
-            worst = Math.max(worst, tokenBest.dist);
-          } else {
-            fixedTokens.push(token);
-          }
-        } else {
-          fixedTokens.push(token);
         }
       }
-      if (changed) {
-        const joined = fixedTokens.join(" ");
-        if (joined !== normCore) {
-          // token 级纠正的显示串：把拉丁键还原成该站标题只在单 token 情形有意义；
-          // 多词时保留纠正后的查询串本身（如 "github copilot"）。
-          consider(joined, worst, "spelling", site.title);
-        }
+      if (tokenBest && tokenBest.key !== token) {
+        fixedTokens.push(tokenBest.key);
+        changed = true;
+        worst = Math.max(worst, tokenBest.dist);
+        if (!repTitle) repTitle = tokenBest.title;
+      } else {
+        fixedTokens.push(token);
+      }
+    }
+    if (changed) {
+      const joined = fixedTokens.join(" ");
+      if (joined !== normCore) {
+        consider(joined, worst, "spelling", repTitle || joined);
       }
     }
   }

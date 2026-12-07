@@ -78,34 +78,98 @@ function prepareCached(db: object, sqlText: string): SqliteStatementLike {
 }
 
 // 执行写语句并返回影响行数：sqlite 走缓存语句 + 布尔转 0/1，pg 走连接池
-export async function runCount(repo: Repository, sqlText: string, params: unknown[]): Promise<number> {
-  if (repo.db.dialect === "sqlite") {
-    const info = prepareCached(repo.db.sqlite!, sqlText).run(...bindSqlite(params)) as { changes?: number };
-    return Number(info?.changes ?? 0);
+
+export interface SlowSqlEvent {
+  dialect: string;
+  op: "raw" | "run" | "runCount";
+  durationMs: number;
+  sqlPreview: string;
+}
+
+export type SlowSqlObserver = (event: SlowSqlEvent) => void;
+
+let slowSqlObserver: SlowSqlObserver | null = null;
+let slowSqlThresholdMs = (() => {
+  const n = Number(process.env.NAVHUB_SLOW_SQL_MS ?? 200);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 200;
+})();
+
+export function setSlowSqlObserver(observer: SlowSqlObserver | null, thresholdMs?: number): void {
+  slowSqlObserver = observer;
+  if (typeof thresholdMs === "number" && Number.isFinite(thresholdMs) && thresholdMs >= 0) {
+    slowSqlThresholdMs = thresholdMs;
   }
-  const res = await repo.db.pg!.query(toPgSql(sqlText), params);
-  return Number(res.rowCount ?? 0);
+}
+
+function reportSlowSqlIfNeeded(dialect: string, op: "raw" | "run" | "runCount", sqlText: string, startedAt: number): void {
+  if (!slowSqlObserver) return;
+  const durationMs = performance.now() - startedAt;
+  if (durationMs < slowSqlThresholdMs) return;
+  const sqlPreview = sqlText.replace(/\s+/g, " ").trim().slice(0, 120);
+  try {
+    slowSqlObserver({ dialect, op, durationMs, sqlPreview });
+  } catch {
+    // 慢查询观测器绝不阻断业务 SQL
+  }
+}
+
+export async function runCount(repo: Repository, sqlText: string, params: unknown[]): Promise<number> {
+  const startedAt = slowSqlObserver ? performance.now() : 0;
+  try {
+    if (repo.db.dialect === "sqlite") {
+      const info = prepareCached(repo.db.sqlite!, sqlText).run(...bindSqlite(params)) as { changes?: number };
+      return Number(info?.changes ?? 0);
+    }
+    const res = await repo.db.pg!.query(toPgSql(sqlText), params);
+    return Number(res.rowCount ?? 0);
+  } finally {
+    if (slowSqlObserver) reportSlowSqlIfNeeded(repo.db.dialect, "runCount", sqlText, startedAt);
+  }
+}
+
+/** 事务外只读 SQLite 快照查询：直接走 db.sqliteRead（WAL 并发读，不争抢写锁）。 */
+export async function rawOnSqliteRead(
+  repo: Repository,
+  sqlText: string,
+  params: unknown[] = [],
+): Promise<Record<string, any>[]> {
+  const startedAt = slowSqlObserver ? performance.now() : 0;
+  try {
+    return prepareCached(repo.db.sqliteRead!, sqlText).all(...bindSqlite(params)) as Record<string, any>[];
+  } finally {
+    if (slowSqlObserver) reportSlowSqlIfNeeded("sqlite", "raw", sqlText, startedAt);
+  }
 }
 
 /** 查行：sqlite 走缓存语句，pg 走连接池；PG 的列名统一归一化成小写。 */
 export async function raw(repo: Repository, sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
-  if (repo.db.dialect === "sqlite") {
-    return prepareCached(repo.db.sqlite!, sqlText).all(...bindSqlite(params)) as Record<string, any>[];
+  const startedAt = slowSqlObserver ? performance.now() : 0;
+  try {
+    if (repo.db.dialect === "sqlite") {
+      return prepareCached(repo.db.sqlite!, sqlText).all(...bindSqlite(params)) as Record<string, any>[];
+    }
+    const res = await repo.db.pg!.query(toPgSql(sqlText), params);
+    // PostgreSQL 折叠未加引号的别名为小写，这里统一归一化，读取侧用小写键
+    return (res.rows as Record<string, unknown>[]).map((r) => {
+      const out: Record<string, unknown> = {};
+      for (const k of Object.keys(r)) out[k.toLowerCase()] = r[k];
+      return out as Record<string, any>;
+    });
+  } finally {
+    if (slowSqlObserver) reportSlowSqlIfNeeded(repo.db.dialect, "raw", sqlText, startedAt);
   }
-  const res = await repo.db.pg!.query(toPgSql(sqlText), params);
-  // PostgreSQL 折叠未加引号的别名为小写，这里统一归一化，读取侧用小写键
-  return (res.rows as Record<string, unknown>[]).map((r) => {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(r)) out[k.toLowerCase()] = r[k];
-    return out as Record<string, any>;
-  });
 }
 
 // 执行一条写语句（不返回行数）：sqlite 走缓存语句，pg 走连接池
 export async function run(repo: Repository, sqlText: string, params: unknown[] = []): Promise<void> {
-  if (repo.db.dialect === "sqlite") {
-    prepareCached(repo.db.sqlite!, sqlText).run(...bindSqlite(params));
-    return;
+  const startedAt = slowSqlObserver ? performance.now() : 0;
+  try {
+    if (repo.db.dialect === "sqlite") {
+      prepareCached(repo.db.sqlite!, sqlText).run(...bindSqlite(params));
+      return;
+    }
+    await repo.db.pg!.query(toPgSql(sqlText), params);
+  } finally {
+    if (slowSqlObserver) reportSlowSqlIfNeeded(repo.db.dialect, "run", sqlText, startedAt);
   }
-  await repo.db.pg!.query(toPgSql(sqlText), params);
 }

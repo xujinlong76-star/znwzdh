@@ -83,33 +83,64 @@ export interface PluginAuditResult {
   } | null;
 }
 
-/** 提取清单内所有外部链接与图标 */
-export function extractManifestUrls(manifest: PluginManifest): string[] {
+/** 提取清单内全部待安全校验的 URL（不截断、覆盖全部插件类型与潜在伪协议） */
+export function extractAllManifestUrls(manifest: PluginManifest): string[] {
   const urls: string[] = [];
-  if (manifest.icon && manifest.icon.startsWith("http")) urls.push(manifest.icon);
-  if (manifest.homepage && manifest.homepage.startsWith("http")) urls.push(manifest.homepage);
+  if (typeof manifest.icon === "string" && (manifest.icon.includes(":") || manifest.icon.includes("<"))) {
+    urls.push(manifest.icon);
+  }
+  if (typeof manifest.homepage === "string" && manifest.homepage.trim()) {
+    urls.push(manifest.homepage);
+  }
 
+  const payload = (manifest.payload ?? {}) as Record<string, unknown>;
   if (manifest.kind === "site-pack") {
-    const sites = (manifest.payload as any)?.sites;
+    const sites = payload.sites;
     if (Array.isArray(sites)) {
-      for (const s of sites) {
+      for (const s of sites as Array<Record<string, unknown>>) {
         if (s?.url) urls.push(String(s.url));
-        if (s?.icon && String(s.icon).startsWith("http")) urls.push(String(s.icon));
+        if (typeof s?.icon === "string" && (s.icon.includes(":") || s.icon.includes("<"))) {
+          urls.push(s.icon);
+        }
       }
     }
   } else if (manifest.kind === "search-pack") {
-    const engines = (manifest.payload as any)?.engines;
+    const engines = payload.engines;
     if (Array.isArray(engines)) {
-      for (const e of engines) {
+      for (const e of engines as Array<Record<string, unknown>>) {
         if (e?.searchUrl) {
           urls.push(String(e.searchUrl).replace(/\{q\}/g, "navhub"));
+        }
+        if (typeof e?.icon === "string" && (e.icon.includes(":") || e.icon.includes("<"))) {
+          urls.push(e.icon);
+        }
+      }
+    }
+  } else if (manifest.kind === "theme") {
+    for (const key of ["previewUrl", "backgroundImage", "wallpaperUrl"]) {
+      const val = payload[key];
+      if (typeof val === "string" && val.trim()) urls.push(val);
+    }
+  } else if (manifest.kind === "workspace-preset") {
+    const widgets = payload.widgets;
+    if (Array.isArray(widgets)) {
+      for (const w of widgets as Array<Record<string, unknown>>) {
+        const cfg = (w?.config ?? {}) as Record<string, unknown>;
+        for (const k of ["url", "feedUrl", "endpoint", "iframeUrl", "src"]) {
+          if (typeof cfg[k] === "string" && String(cfg[k]).trim()) urls.push(String(cfg[k]));
         }
       }
     }
   }
 
-  // 去重并限制最多探活 30 个站点
-  return Array.from(new Set(urls.map((u) => u.trim()))).filter(Boolean).slice(0, 30);
+  return Array.from(new Set(urls.map((u) => u.trim()))).filter(Boolean);
+}
+
+/** 提取清单内待网络探活的外部 HTTP(S) 链接（去重并限制最多探活 30 个） */
+export function extractManifestUrls(manifest: PluginManifest): string[] {
+  return extractAllManifestUrls(manifest)
+    .filter((u) => /^https?:\/\//i.test(u))
+    .slice(0, 30);
 }
 
 /**
@@ -241,6 +272,8 @@ export async function evaluatePluginAudit(
     slug?: string;
     identity?: string;
     authorKind?: string;
+    /** 上架裁决必须走平台受信任系统模型，禁止作者用 BYOK 自控假模型自审通过 */
+    forceSystemLlm?: boolean;
   } = {},
 ): Promise<PluginAuditResult> {
   const slug = options.slug || manifest.name;
@@ -257,6 +290,8 @@ export async function evaluatePluginAudit(
   const cleanRes = validateAndCleanPluginManifest(manifest);
   if (!cleanRes.ok) {
     securityScore -= 40;
+    // Schema 校验不通过必须阻断自动上架，避免其余维度满分时总分 88 绕过审理
+    hasCriticalSecurityViolation = true;
     checks.push({
       name: "声明式契约规范 (Declarative Schema)",
       passed: false,
@@ -271,13 +306,14 @@ export async function evaluatePluginAudit(
     });
   }
 
-  // 1.2 伪协议与代码注入扫描
+  // 1.2 伪协议与代码注入扫描（全量 URL 静态扫描，不截断 30 条）
+  const allManifestUrls = extractAllManifestUrls(manifest);
   const extractedUrls = extractManifestUrls(manifest);
   let dangerousSchemeFound = false;
   let privateIpFound = false;
   let hasInsecureHttp = false;
 
-  for (const u of extractedUrls) {
+  for (const u of allManifestUrls) {
     const lower = u.toLowerCase();
     if (
       lower.startsWith("javascript:") ||
@@ -294,7 +330,7 @@ export async function evaluatePluginAudit(
     }
     try {
       const parsed = new URL(u);
-      const host = parsed.hostname.toLowerCase();
+      const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
       if (
         host === "localhost" ||
         host === "127.0.0.1" ||
@@ -303,7 +339,10 @@ export async function evaluatePluginAudit(
         host.startsWith("10.") ||
         host.startsWith("192.168.") ||
         host.startsWith("169.254.") ||
-        /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)
+        /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
+        /^f[cd][0-9a-f]{2}:/i.test(host) ||
+        /^fe[89ab][0-9a-f]:/i.test(host) ||
+        host.startsWith("::ffff:")
       ) {
         privateIpFound = true;
       }
@@ -453,10 +492,10 @@ export async function evaluatePluginAudit(
   }
 
   try {
-    // `|| "system"` 是旧的写法：把字面量 "system" 当身份传给 resolveLlm，
-    // 等于先去找「身份恰好叫 system 的那个人配置」，找不到才回系统层。
-    // 空身份直接传 null，语义就是「走系统/env 层」。
-    const resolved = reviewSkipped === "quota" ? null : await resolveLlm(ctx, options.identity || null);
+    // 安全红线：上架自动裁决（forceSystemLlm=true）必须只解析平台系统/环境变量模型，
+    // 绝不读取提交者个人 BYOK 配置，防止恶意端点恒返回 approve/100 绕过平台审核。
+    const llmIdentity = options.forceSystemLlm ? null : (options.identity || null);
+    const resolved = reviewSkipped === "quota" ? null : await resolveLlm(ctx, llmIdentity);
     if (resolved && llmProviderReady(resolved.provider)) {
       const sampleSites = extractedUrls.slice(0, 10).join("\n- ");
       const auditPrompt = [
@@ -587,7 +626,9 @@ export async function evaluatePluginAudit(
     weighted += value * weight;
     measuredWeight += weight;
   }
-  const totalScore = measuredWeight > 0 ? Math.max(0, Math.min(100, Math.round(weighted / measuredWeight))) : 0;
+  const rawScore = measuredWeight > 0 ? Math.max(0, Math.min(100, Math.round(weighted / measuredWeight))) : 0;
+  // 触发严重安全红线（伪协议注入/私网 SSRF/Schema 非法）时总分封顶 40（high_risk），防止其余维度满分把高危包拉高到低/中风险
+  const totalScore = hasCriticalSecurityViolation ? Math.min(rawScore, 40) : rawScore;
   const scoreBasis: PluginAuditResult["scoreBasis"] =
     complianceScore !== null && relevanceScore !== null ? "full" : "static_plus_probe";
 
@@ -694,6 +735,7 @@ export async function executeAutoAuditAndPublish(
     slug: plugin.slug,
     identity: options.identity || plugin.ownerIdentity || undefined,
     authorKind: plugin.authorKind || undefined,
+    forceSystemLlm: true,
   });
 
   const auditNoteJson = JSON.stringify({

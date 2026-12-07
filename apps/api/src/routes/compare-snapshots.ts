@@ -26,6 +26,7 @@ import type { ComparisonSnapshot } from "@navhub/store";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { requireAskIdentity } from "./ask.ts";
+import { userDomainWriteAllowed } from "./shared.ts";
 
 /** 与 /api/compare 的 COMPARE_VARY 同款：响应因人而异，必须逐身份头分缓存键。 */
 const COMPARE_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "authorization", "cookie"];
@@ -154,6 +155,9 @@ export const compareSnapshotsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
       const identity = await requireAskIdentity(ctx, req, reply);
       if (!identity) {
         return sendError(reply, 401, "UNAUTHORIZED", "对照快照只对登录用户开放，请先登录后再保存。");
+      }
+      if (!userDomainWriteAllowed(req as never, "write")) {
+        return sendError(reply, 403, "READONLY_TOKEN", "当前令牌为只读，无法保存对照快照。");
       }
 
       const raw = (req.body ?? {}) as Record<string, unknown>;

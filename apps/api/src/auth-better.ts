@@ -507,15 +507,18 @@ export function readSessionGovernance(
         : issuedRaw;
   const email = session.user.email;
   const name = session.user.name;
+  const issuedAt = typeof issued === "number" && Number.isFinite(issued) ? issued : null;
+  // Phase C：强制 30 天绝对会话上限（不随滑动续期无限延长，超过即 fail-closed 要求重登）
+  const ABSOLUTE_SESSION_MAX_MS = 30 * 86_400_000;
+  if (issuedAt !== null && Date.now() - issuedAt > ABSOLUTE_SESSION_MAX_MS) {
+    return null;
+  }
   return {
     userId,
     email: typeof email === "string" && email.length > 0 ? email : null,
     name: typeof name === "string" && name.length > 0 ? name : null,
     sid: typeof sid === "string" && sid.length > 0 ? sid : null,
-    // issued_at 列是 timestamp_ms：drizzle 读回 Date，JSON 层是 ISO 串，
-    // 旧客户端也可能直接传毫秒数——三者都归一化成毫秒数。
-    issuedAt:
-      typeof issued === "number" && Number.isFinite(issued) ? issued : null,
+    issuedAt,
     passwordVersion: pv,
   };
 }

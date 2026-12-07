@@ -155,6 +155,7 @@ export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
 
     const findings = [];
     const hostGroups = new Map();
+    const titleGroups = new Map();
 
     for (const row of rows) {
       const { issues, cleaned } = auditSiteDescription(row);
@@ -167,6 +168,13 @@ export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
           after: cleaned,
           issues,
         });
+      }
+
+      const normTitle = (row.title || "").replace(/\s+/g, "").toLowerCase();
+      if (normTitle.length >= 2) {
+        const tArr = titleGroups.get(normTitle) || [];
+        tArr.push({ id: row.id, title: row.title, url: row.url });
+        titleGroups.set(normTitle, tArr);
       }
 
       try {
@@ -184,6 +192,11 @@ export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
       .filter(([, arr]) => arr.length >= 2)
       .sort((a, b) => b[1].length - a[1].length)
       .map(([host, items]) => ({ host, count: items.length, samples: items.slice(0, 5) }));
+
+    const duplicateTitleGroups = [...titleGroups.entries()]
+      .filter(([, arr]) => arr.length >= 2)
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([normTitle, items]) => ({ normTitle, count: items.length, items }));
 
     let fixedCount = 0;
     if (fix && findings.length > 0) {
@@ -204,6 +217,8 @@ export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
       findings,
       sharedHostCount: sharedHosts.length,
       topSharedHosts: sharedHosts.slice(0, 15),
+      duplicateTitleGroupCount: duplicateTitleGroups.length,
+      duplicateTitleGroups: duplicateTitleGroups.slice(0, 30),
     };
   } finally {
     db.close();
@@ -228,7 +243,7 @@ if (isCli) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `[site-metadata-quality] scanned ${report.totalActiveSites} active sites | findings=${report.findingCount} | fixed=${report.fixedCount} | sharedHosts=${report.sharedHostCount}`,
+      `[site-metadata-quality] scanned ${report.totalActiveSites} active sites | findings=${report.findingCount} | fixed=${report.fixedCount} | sharedHosts=${report.sharedHostCount} | dupTitles=${report.duplicateTitleGroupCount}`,
     );
     for (const f of report.findings) {
       console.log(`- [${f.title}] (${f.url})`);

@@ -11,8 +11,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
+import type { SiteReportRow } from "@navhub/store";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+
+export type { SiteReportRow };
 
 export const SITE_REPORT_KINDS = [
   "wrong-description",
@@ -65,18 +68,6 @@ const ReviewBody = z.object({
   status: z.enum(SITE_REPORT_STATUSES),
 });
 
-export interface SiteReportRow {
-  id: string;
-  site_id: string;
-  kinds: string;
-  detail: string;
-  contact: string | null;
-  source: string;
-  status: string;
-  created_at: number;
-}
-
-// 行转举报视图：kinds 解析失败时置空，只保留白名单举报类型
 function toReport(row: SiteReportRow, site: { title: string; url: string } | null) {
   let kinds: SiteReportKind[] = [];
   try {
@@ -104,7 +95,6 @@ function toReport(row: SiteReportRow, site: { title: string; url: string } | nul
   };
 }
 
-// 注册站点举报路由：举报提交与处理（公开提交，admin 处理）
 export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -134,19 +124,16 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         return { ...sendError(reply, 400, undefined, body.error.issues[0]?.message ?? "请填写完整的上报信息"), success: false };
       }
       const reportId = randomUUID();
-      await ctx.repo.run(
-        "INSERT INTO site_reports (id, site_id, kinds, detail, contact, source, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
-        [
-          reportId,
-          site.id,
-          JSON.stringify(body.data.kinds),
-          body.data.detail,
-          body.data.contact,
-          body.data.source,
-          "open",
-          Date.now(),
-        ],
-      );
+      await ctx.repo.insertSiteReport({
+        id: reportId,
+        siteId: site.id,
+        kindsJson: JSON.stringify(body.data.kinds),
+        detail: body.data.detail,
+        contact: body.data.contact,
+        source: body.data.source,
+        status: "open",
+        createdAt: Date.now(),
+      });
       await ctx.repo.audit({
         ip: req.ip,
         actor: "anonymous",
@@ -177,22 +164,13 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       }
       const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
       const offset = Math.max(Number(q.offset ?? 0) || 0, 0);
-      const where = requested === "all" ? "" : "WHERE status = ?";
-      const params = requested === "all" ? [] : [requested];
-      const totalRows = (await ctx.repo.raw(
-        `SELECT COUNT(*) AS n FROM site_reports ${where}`,
-        params,
-      )) as Array<{ n: number }>;
-      const rows = (await ctx.repo.raw(
-        `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-        [...params, limit, offset],
-      )) as SiteReportRow[];
+      const { items: rows, total } = await ctx.repo.listSiteReports({ status: requested, limit, offset });
       const items = [];
       for (const row of rows) {
         const site = await ctx.repo.getSite(row.site_id);
         items.push(toReport(row, site ? { title: site.title, url: site.url } : null));
       }
-      return { ok: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
+      return { ok: true, items, total, limit, offset };
     },
   );
 
@@ -209,19 +187,12 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       if (!body.success) {
         return { ...sendError(reply, 400, undefined, "无效的状态"), success: false };
       }
-      const rows = (await ctx.repo.raw(
-        "SELECT * FROM site_reports WHERE id = ?",
-        [id],
-      )) as SiteReportRow[];
-      const row = rows[0];
+      const row = await ctx.repo.getSiteReportById(id);
       if (!row) {
         return { ...sendError(reply, 404, undefined, "上报不存在"), success: false };
       }
       if (row.status !== body.data.status) {
-        await ctx.repo.run("UPDATE site_reports SET status = ? WHERE id = ?", [
-          body.data.status,
-          id,
-        ]);
+        await ctx.repo.updateSiteReportStatus(id, body.data.status);
         await ctx.repo.audit({
           ip: req.ip,
           actor: req.auth.actor,

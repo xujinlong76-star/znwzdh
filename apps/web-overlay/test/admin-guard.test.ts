@@ -20,10 +20,10 @@
  * 只有最后一节「口径唯一性」刻意做源码断言，防止有人再往 admin-guard 里塞第二份
  * 白名单副本。改实现需同步本文件。
  *
- * 为什么 mock next-auth：本仓 vitest 跑在 node 环境，next-auth 在 pnpm store 里解析
- * `next/server` 会直接抛 "Cannot find module"（同目录 admin-auth-source-guard.test.ts
- * 也据此只做源码守卫）。这里只替换 NextAuth 工厂与两个 provider，让真实的
- * verifyAdminSession / requireAdmin 逻辑在受控 session 下跑起来。
+ * 会话来源（P2 后）：不再有 next-auth，verifyAdminSession 走 HTTP
+ * `readRemoteSession → /api/auth-nh/session`，所以本文件用 `vi.stubGlobal('fetch')`
+ * 伪造该响应（见 loadGuard），不需要、也不应再 mock next-auth 模块——
+ * 那三个 mock 是 P2 迁移后的死桩（包已不存在），2026-12-05 清除。
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

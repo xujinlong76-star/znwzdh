@@ -29,22 +29,29 @@ export const SIMILAR_WEIGHT_PRESETS: readonly SimilarWeightPreset[] = [
   {
     id: 'balanced',
     label: '均衡推荐',
-    hint: '默认 5 维均衡权重，兼顾同品类平替与优质延伸',
-    weights: { category: 28, semantic: 27, tags: 23, graph: 14, facets: 8 },
+    hint: '语义主导的均衡权重，兼顾核心平替与高相关延伸',
+    weights: { category: 18, semantic: 40, tags: 26, graph: 8, facets: 8 },
   },
   {
     id: 'exact-alt',
     label: '精准同款平替',
-    hint: '拉高「产品定位 + 标签特异性 + 分类亲缘」，严选功能最接近的直接替代品',
-    weights: { category: 34, semantic: 18, tags: 30, graph: 4, facets: 14 },
+    hint: '拉高「标签特异性 + 产品定位 + 分类亲缘」，严选功能最接近的直接替代品',
+    weights: { category: 24, semantic: 28, tags: 34, graph: 2, facets: 12 },
   },
   {
     id: 'inspire',
     label: '跨界灵感延伸',
-    hint: '拉高「图谱受众 + 语义内容」，发掘同类人群也在用的跨界宝藏站',
-    weights: { category: 10, semantic: 38, tags: 16, graph: 30, facets: 6 },
+    hint: '拉高「语义内容 + 图谱受众」，发掘同类人群也在用的跨界宝藏站',
+    weights: { category: 10, semantic: 44, tags: 20, graph: 20, facets: 6 },
   },
 ] as const
+
+export function similarityTierLabel(percent: number): string {
+  if (percent >= 78) return '核心平替'
+  if (percent >= 60) return '高度相关'
+  if (percent >= 42) return '相关延伸'
+  return '参考拓展'
+}
 
 export const SIMILAR_SCENARIO_TABS: ReadonlyArray<{
   id: HubSimilarScenarioGroup

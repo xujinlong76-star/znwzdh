@@ -27,6 +27,7 @@ import {
   normalizeSiteCreatedAt,
   migrateSiteReportsAndReviews,
   migrateSitesPatrolIndex,
+  rebuildColumnScopedSiteVersionTrigger,
   migrateSitesSubCategoryIndex,
   withMigrationTransaction,
   recordMigrationFailure,
@@ -501,6 +502,52 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateBetterAuthAccountBackfill(db);
     },
     checksum: "v1_better_auth_stranded_backfill",
+  },
+  {
+    // 2026-12-06：修复 PG Standard 5 张表 32 位 INTEGER 时间戳写入 Date.now() 22003 溢出
+    version: "20261206_pg_timestamp_bigint",
+    name: "PG 毫秒时间戳列升级为 BIGINT（watch_entries/exam_follows/drama_check_states/plugin_reviews/video_categories）",
+    up: async (db: Db) => {
+      if (db.dialect !== "pg" || !db.pg) return;
+      const alters = [
+        "ALTER TABLE watch_entries ALTER COLUMN last_progress_at TYPE BIGINT, ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT, ALTER COLUMN deleted_at TYPE BIGINT",
+        "ALTER TABLE exam_follows ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT, ALTER COLUMN deleted_at TYPE BIGINT",
+        "ALTER TABLE drama_check_states ALTER COLUMN last_checked_at TYPE BIGINT, ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT",
+        "ALTER TABLE plugin_reviews ALTER COLUMN author_replied_at TYPE BIGINT",
+        "ALTER TABLE video_categories ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT",
+      ];
+      for (const sql of alters) {
+        await db.pg.query(sql);
+      }
+    },
+    checksum: "v1_pg_timestamp_bigint",
+  },
+  {
+    // 2026-12-06 Phase A：将 nav_version_sites_update 升级为目录展示列级触发，根治点击/巡检引发的 5 层缓存雪崩
+    version: "20261206_nav_version_column_scoped",
+    name: "sites 导航版本号触发器收敛为列级触发",
+    up: async (db: Db) => {
+      await rebuildColumnScopedSiteVersionTrigger(db);
+    },
+    checksum: "v1_nav_version_column_scoped",
+  },
+  {
+    // 2026-12-06 Phase A：补齐 4 个核心热路径复合索引（浏览排序 / 新品榜 / 向量加载 / LLM 身份配额）
+    version: "20261206_core_hotpath_indexes",
+    name: "补齐核心热路径复合索引（sites/embeddings/llm_usage）",
+    up: async (db: Db) => {
+      const ddls = [
+        "CREATE INDEX IF NOT EXISTS sites_default_browse_idx ON sites(popularity_score DESC, sort ASC, trend_score DESC, id ASC) WHERE deleted_at IS NULL",
+        "CREATE INDEX IF NOT EXISTS sites_newest_active_idx ON sites(status, created_at DESC, id ASC) WHERE deleted_at IS NULL",
+        "CREATE INDEX IF NOT EXISTS embeddings_model_dim_site_idx ON embeddings(model, dim, site_id) WHERE vector IS NOT NULL",
+        "CREATE INDEX IF NOT EXISTS llm_usage_identity_created_idx ON llm_usage(identity, created_at DESC)",
+      ];
+      for (const sql of ddls) {
+        if (db.dialect === "pg") await db.pg!.query(sql);
+        else db.sqlite!.exec(sql);
+      }
+    },
+    checksum: "v1_core_hotpath_indexes",
   },
 ];
 

@@ -110,7 +110,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     return runSearch(parsed.data, facetFilter.facets, req);
   });
 
-  app.post("/api/search", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
+  app.post("/api/search", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
     const parsed = searchBody.safeParse(req.body ?? {});
     if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);
     const facetFilter = clampFacets(parsed.data.facets);
@@ -232,10 +232,16 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     /** 建议读侧失败：hits 已经算出，不能因为「附加信息」读不出来而整单 5xx */
     let suggestionsDegraded = false;
     if (q) {
+      // Phase A：生产模式读路径事件写库默认异步非阻塞（避免 SQLite 写锁串行化拉长 GET /api/search TTFB）；
+      // 测试模式保持同步可观测，确保 search-write-failure-metrics.test.ts 等单测确定性断言。
+      const syncSearchWrites = process.env.NODE_ENV === "test" || process.env.NAVHUB_SYNC_SEARCH_WRITES === "1";
+      const bgWrites: Array<Promise<unknown>> = [];
       if (isFirstPage && !isProbe) {
-        await ctx.repo
+        const p = ctx.repo
           .recordEvent("search", { query: q, identity: attributedIdentity ?? undefined })
           .catch(() => recordSearchWriteFailure("event_search"));
+        if (syncSearchWrites) bgWrites.push(p);
+        else void p;
       }
       // U-85：单字查询的 relation 补救只对 CJK 单字放行，与
       // packages/store/src/repository/sites.ts findRelationsByQuery 的同名护栏
@@ -265,9 +271,11 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // 只关掉「写零结果行」这一段；建议/热门仍照算，
         // 否则 HEAD 与 GET 的 payload 不同 → 同一 URL 的 ETag 会不一致（RFC 9110 §9.3.2 要求 HEAD 的头与 GET 相同）。
         if (!isProbe) {
-          await ctx.repo
+          const p = ctx.repo
             .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined })
             .catch(() => recordSearchWriteFailure("event_zero_result"));
+          if (syncSearchWrites) bgWrites.push(p);
+          else void p;
         }
         // 建议是附加信息：任一读失败都不该连坐已经算出的 hits（此前 Promise.all
         // 会把一次「无结果」变成 500）。两读各自降级为空，并用独立 counter 留痕——
@@ -287,7 +295,12 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 8).map((t) => t.query);
       }
       if (identity && isFirstPage && searchHistoryEnabled && !isProbe) {
-        await ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));
+        const p = ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));
+        if (syncSearchWrites) bgWrites.push(p);
+        else void p;
+      }
+      if (bgWrites.length > 0) {
+        await Promise.all(bgWrites);
       }
     }
     return {

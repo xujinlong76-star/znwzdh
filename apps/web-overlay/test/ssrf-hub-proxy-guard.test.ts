@@ -43,9 +43,17 @@ function overlayFile(rel: string): string {
   return hit
 }
 
-/** 去注释：负向断言不能被注释里的旧写法「匹配上」，正向断言也不该靠注释过关。
- *  用小扫描器逐字处理字符串/模板字面量与两类注释：旧正则版先剥块注释，
- *  行注释里的 `/me/*` 会被误当块注释起点吞掉大段代码（#344 实证）。 */
+/**
+ * 去注释：负向断言不能被注释里的旧写法「匹配上」，正向断言也不该靠注释过关。
+ *
+ * 为什么不用正则直接剥（2026-12-06 W367/W369 实证）：行注释里出现
+ * “斜杠 + me + 斜杠 + 星号”这类路径通配写法时，其中的斜杠星号会被块注释正则
+ * 当成注释开头，一路吞到下一个星号斜杠，把 me 路由 L115 到 L442 共 328 行
+ * 真实代码整段吃掉（464 行降到 104 行、21392 降到 3527 字节），于是
+ * “guardedFetch 左括号”在去注释后归零、断言假红——断言本身没错，是辅助函数错了。
+ * 这里改成字符状态机：区分字符串 / 模板串 / 行注释 / 块注释，只在真正处于
+ * 注释态时丢弃内容；行注释优先于块注释识别（行注释里的斜杠星号只是注释文本）。
+ */
 function codeOnly(source: string): string {
   let out = ''
   let i = 0
@@ -57,13 +65,15 @@ function codeOnly(source: string): string {
       while (i < n && source[i] !== '\n') i++
       continue
     }
+    // 块注释：吞到 */
     if (ch === '/' && next === '*') {
       i += 2
       while (i < n && !(source[i] === '*' && source[i + 1] === '/')) i++
       i += 2
       continue
     }
-    if (ch === "'" || ch === '"' || ch === '`') {
+    // 字符串 / 模板串：原样保留（避免里面的 // 或 /* 被误判）
+    if (ch === '"' || ch === "'" || ch === '`') {
       const quote = ch
       out += ch
       i++
@@ -423,11 +433,19 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(HUB_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*target\b/)
   })
 
-  it('me 代理：guardedFetch + host 钉死，不再裸 fetch（固定路径三处不动）', () => {
-    expect(ME_ROUTE).toContain('guardedFetch(')
+  it('me 代理：guardedFetch + host 钉死，不再裸 fetch（四路出口全走守卫）', () => {
+    // 三层机制钉子：import 在位 → 实际调用点在位 → 裸出口为零。
+    // 只钉 'guardedFetch(' 会被导入行骗过（import 里就含该串）；
+    // 只钉调用点则丢掉「守卫被换成别的东西」的探测。
+    // 2026-12-05 R65 起固定路径三处也改走守卫，故出口数从 1 变为 4。
+    expect(ME_ROUTE).toMatch(/import\s*\{[^}]*\bguardedFetch\b[^}]*\}\s*from\s*['"]@\/lib\/ssrf-guard['"]/)
     expect(ME_ROUTE).toContain('buildPinnedHubUrl(')
     expect(ME_ROUTE).toContain('hubGuardOptions(')
-    expect(ME_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*target\b/)
+    // 调用点：必须是 await guardedFetch( 的实调用，而不是导入名/注释
+    const guardedCalls = (ME_ROUTE.match(/await\s+guardedFetch\s*\(/g) ?? []).length
+    expect(guardedCalls, 'me 路由应有 4 处真实 guardedFetch 调用（主转发/会话核对/设备列表/固定路径）').toBe(4)
+    // 裸出口为零：任何 await fetch( 都不允许（守卫是唯一出站口）
+    expect(ME_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(/)
   })
 
   it('search：guardedFetch + host 钉死，不再裸 fetch', () => {
@@ -459,7 +477,12 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(HUB_LIB).not.toMatch(/\bfetch\s*\(\s*`\$\{HUB_BASE\}\$\{path\}`/)
   })
 
-  it('bili-stream：路由内联白名单补齐，流式仍走手动 fetch、不走 safeFetch', () => {
+  it('bili-stream：内联白名单 + 连接级钉扎流式出口，不走 safeFetch', () => {
+    // 三层机制钉子（2026-12-06 W369 定性：源码把 fetchWithHeaderTimeout 升级成
+    // guardedFetchWithHeaderTimeout——守卫调用在位，属等价换写法，不是守卫丢失）。
+    // 故断言改钉「import 守卫 → 封装函数存在 → 实调用点 → 裸出口为零」，
+    // 不再钉具体 helper 名（helper 名会随实现演进，钉它等于把重构判成回归）。
+    expect(BILI_ROUTE).toMatch(/import\s*\{[^}]*\bguardedFetch\b[^}]*\}\s*from\s*['"]@\/lib\/ssrf-guard['"]/)
     expect(BILI_ROUTE).toContain('isAllowedBiliStreamHostInline(')
     expect(BILI_ROUTE).toContain('BILI_STREAM_ALLOWED_SUFFIXES')
     expect(BILI_ROUTE).toContain('port !== 80 && port !== 443')
@@ -467,6 +490,12 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     // 比旧 fetchWithHeaderTimeout 多一层 IP 钉死，断言随新实现更新、强度不降。
     expect(BILI_ROUTE).toContain('guardedFetchWithHeaderTimeout(')
     expect(BILI_ROUTE).toContain('headerTimeoutOnly: true')
+    // 封装函数在位：流式出口必须由 guardedFetch 承载（header 超时只是它的一层计时器）
+    expect(BILI_ROUTE).toMatch(/function\s+guardedFetchWithHeaderTimeout\s*\(/)
+    const biliGuardedCalls = (BILI_ROUTE.match(/await\s+guardedFetch(?:WithHeaderTimeout)?\s*\(/g) ?? []).length
+    expect(biliGuardedCalls, 'bili-stream 应有真实 guardedFetch 出站调用').toBeGreaterThanOrEqual(1)
+    // 裸出口为零 + 不用 safeFetch（safeFetch 会 arrayBuffer 全量缓冲，吃掉 Range 流式）
+    expect(BILI_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(/)
     expect(BILI_ROUTE).not.toContain('safeFetch(')
   })
 })

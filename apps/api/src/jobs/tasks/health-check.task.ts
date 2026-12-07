@@ -184,10 +184,46 @@ export async function handleHealthCheck(
     const raw = Number(process.env.NAVHUB_HEALTH_POOL ?? 6);
     return Number.isFinite(raw) ? Math.min(16, Math.max(1, Math.floor(raw))) : 6;
   })();
+  // 单轮软时间预算（默认 180s，留 60s 余量给落库收尾，防触达 240s 硬超时）
+  const softBudgetMs = (() => {
+    const raw = Number(process.env.NAVHUB_HEALTH_SOFT_BUDGET_MS ?? 180_000);
+    return Number.isFinite(raw) && raw >= 5_000 ? Math.floor(raw) : 180_000;
+  })();
+  const patrolStartedAt = Date.now();
 
-  for (let i = 0; i < targets.length; i += pool) {
+  // Phase C：按主机名轮转打散探测队列，避免同一并发窗口内集中轰炸同一域名触发 WAF/429
+  const interleavedTargets = (() => {
+    const buckets = new Map<string, typeof targets>();
+    for (const s of targets) {
+      let host = "unknown";
+      try {
+        host = new URL(s.url).hostname.toLowerCase();
+      } catch {
+        // 保留 fallback host
+      }
+      const list = buckets.get(host);
+      if (list) list.push(s);
+      else buckets.set(host, [s]);
+    }
+    const ordered: typeof targets = [];
+    let progress = true;
+    while (progress) {
+      progress = false;
+      for (const list of buckets.values()) {
+        const next = list.shift();
+        if (next) {
+          ordered.push(next);
+          progress = true;
+        }
+      }
+    }
+    return ordered;
+  })();
+
+  for (let i = 0; i < interleavedTargets.length; i += pool) {
     if (run.shouldStop()) break;
-    const window = targets.slice(i, i + pool);
+    if (Date.now() - patrolStartedAt >= softBudgetMs) break;
+    const window = interleavedTargets.slice(i, i + pool);
     const fetched = await Promise.all(
       window.map(async (site) => {
         const startedAt = Date.now();

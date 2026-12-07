@@ -1,7 +1,9 @@
 /**
- * A 批开放模式口径一致性：生产默认是开放模式（authRequired=false），匿名身份
- * 默认 scopes: []（R04，auth.ts ANONYMOUS_IDENTITY）；开放模式的有效 scope 由
- * server.ts 的 onRequest hook 显式赋予 OPEN_MODE_SCOPES，故 isAdminScope 对匿名返回 true。
+ * A 批开放模式口径一致性：生产默认是开放模式（authRequired=false）。
+ * 开放模式下的有效 scope 由 server.ts 的 onRequest 在 `!authRequired` 时显式授予
+ * `OPEN_MODE_SCOPES`（apps/api/src/auth.ts:144）；`ANONYMOUS_IDENTITY` 本身保持
+ * `scopes: []`（R04 默认安全不回退）。因此开放模式匿名等同运营者本人——
+ * isAdminScope 对匿名返回 true。
  *
  * 因此 A-1 门禁在开放模式下对匿名同样放行（实测：下架包 versions / reviews /
  * audit 匿名均为 200），A 批门禁必须与之同一口径，不能一处放行、一处拦截。

@@ -19,6 +19,7 @@ import {
 } from "@navhub/core";
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
+import { dispatchSitePublished } from "../site-events.ts";
 import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichLlmCall, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
@@ -678,6 +679,8 @@ ${peerContext}
         });
       }
       await indexSite(ctx, site.id, site.title, site.description ?? null, site.url);
+      // Wave 3 P2-2：新收录站点旁路事件总线（派生快讯 + IndexNow 自动推送）
+      void dispatchSitePublished(ctx, { id: site.id, title: site.title, url: site.url });
       await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "site.auto", target: site.id, diff: { provenance: enriched.provenance, appliedFields: selection.appliedFields, skippedFields: selection.skipped, ignoredFields: selection.ignoredFields } });
       reply.code(201);
       return site;
@@ -701,6 +704,8 @@ ${peerContext}
       title: parsed.data.title ?? parsed.data.url,
     });
     await indexSite(ctx, site.id, site.title, site.description ?? null, site.url);
+    // Wave 3 P2-2：新收录站点旁路事件总线（派生快讯 + IndexNow 自动推送）
+    void dispatchSitePublished(ctx, { id: site.id, title: site.title, url: site.url });
     await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "site.create", target: site.id, diff: parsed.data });
     reply.code(201);
     return site;
@@ -746,6 +751,9 @@ ${peerContext}
       }
     }
     await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "site.update", target: id, diff: { before, after: patch, ...(recheckJobId ? { recheckJobId } : {}) } });
+    if (site && before.status !== "active" && site.status === "active") {
+      void dispatchSitePublished(ctx, { id: site.id, title: site.title, url: site.url });
+    }
     return site;
   });
 
@@ -1004,6 +1012,7 @@ ${bookmarkLines}
           thinking: false,
           temperature: 0.1,
           maxTokens: 2048,
+          deadlineAt: Date.now() + 90_000,
         });
 
         let parsed: { results?: Array<Record<string, unknown>> } | null = null;

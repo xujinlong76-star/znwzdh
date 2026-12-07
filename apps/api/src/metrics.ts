@@ -10,6 +10,7 @@ import type { AppContext } from "./context.ts";
 import { snapshotCacheInfo } from "./storage.ts";
 import { cacheSnapshot, cachedSiteStats } from "./stats-cache.ts";
 import { setOutboundObserver } from "@navhub/ai";
+import { openCircuitCount } from "./llm-gateway.ts";
 /**
  * 任务队列读数直接取自 JobRunner 的进程内登记表（P1-4）。
  *
@@ -115,6 +116,16 @@ export function recordHttpMetric(route: string, method: string, status: number, 
   } else {
     secondTimestamps[slot] = sec;
     secondCounts[slot] = 1;
+  }
+}
+
+const slowSqlCounts = new Map<string, number>();
+let slowSqlMaxMs = 0;
+
+export function recordSlowSql(op: string, durationMs: number): void {
+  slowSqlCounts.set(op, (slowSqlCounts.get(op) ?? 0) + 1);
+  if (Number.isFinite(durationMs) && durationMs > slowSqlMaxMs) {
+    slowSqlMaxMs = durationMs;
   }
 }
 
@@ -912,6 +923,23 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
     "出站请求耗时合计（秒，含 DNS 解析、逐跳重定向与读体）；除以 requests_total 即平均单次耗时",
     "counter",
     [`navhub_outbound_request_seconds_total ${outbound.secondsTotal.toFixed(3)}`],
+  );
+
+  metric(
+    "navhub_db_slow_queries_total",
+    "超过慢查询阈值的数据库操作次数（按 op 分类；由 NAVHUB_SLOW_SQL_MS 控制，默认 200ms）",
+    "counter",
+    ["raw", "run", "runCount"].map((op) => `navhub_db_slow_queries_total{op="${op}"} ${slowSqlCounts.get(op) ?? 0}`),
+  );
+  gauge(
+    "navhub_db_slow_query_max_ms",
+    "本进程记录到的单次最慢 SQL 耗时（毫秒）",
+    Number(slowSqlMaxMs.toFixed(1)),
+  );
+  gauge(
+    "navhub_llm_circuit_open",
+    "当前处于熔断开启状态的 LLM 供应商数量",
+    openCircuitCount(),
   );
 
   return out.join("\n") + "\n";

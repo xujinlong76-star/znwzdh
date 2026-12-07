@@ -213,9 +213,17 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   // 搜索包 URL 健康探活（P1-4 前缀引擎登录墙化）：每天对 5 个 search-pack 种子的
   // 全部外部检索 URL 探活一次，只记事件与审计，不自动下架（见 tasks/plugin-url-health.task.ts）。
   { kind: "plugin_url_health", intervalMs: 86_400_000 },
-  // 数据治理默认只做 rollup 的 dry-run：自动化可以先"看见"，不该先"动手"。
-  // 确认过输出后再把 payload 改成 { mode: "rollup", apply: true }（或手动触发一次）。
-  { kind: "data_retention", intervalMs: 86_400_000, payload: { mode: "rollup", apply: false, maxDays: 30, telemetryDays: 90 } },
+  // 数据治理默认只做 rollup 的 dry-run；生产可通过 NAVHUB_RETENTION_AUTO_APPLY=1 开启自动清理归档。
+  {
+    kind: "data_retention",
+    intervalMs: 86_400_000,
+    payload: {
+      mode: "rollup",
+      apply: process.env.NAVHUB_RETENTION_AUTO_APPLY === "1",
+      maxDays: 30,
+      telemetryDays: 90,
+    },
+  },
   // 用户数据质量巡检（T24）：只统计与上报，不修复不删除——
   // 修复动作属于用户自检（POST /api/me/diagnostics 自动修）或运维决策。
   { kind: "user_data_audit", intervalMs: 86_400_000 },
@@ -988,14 +996,19 @@ export class JobRunner {
   private stopTimeoutMs = 30_000;
 
 
-  // 停止轮询与排期定时器，标记停机中，in-flight 的一轮正常跑完
+  // 停止轮询与排期定时器，标记停机中，并向本 Runner 所有在途任务广播中止信号，防止 drain 超时强杀留僵尸行
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);
     this.cronTimer = null;
-    // 标记停机中：tick 入口会拒绝新一轮，in-flight 的一轮正常跑完
+    // 标记停机中：tick 入口会拒绝新一轮
     this.stopping = true;
+    for (const run of inFlightRuns.values()) {
+      if (run.owner === this.runnerId) {
+        requestJobAbort(run.jobId, "cancelled", run.runToken);
+      }
+    }
   }
 
   /** 等待 in-flight tick 完成（main.ts 优雅停机用）；超时直接返回不抛错 */
@@ -2702,6 +2715,14 @@ export class JobRunner {
       ? await applyRetentionSideEffects(this.ctx, payload)
       : await previewRetentionSideEffects(this.ctx, payload);
     Object.assign(summary, sideEffects);
+    if (apply && this.ctx.db.dialect === "sqlite" && this.ctx.db.sqlite) {
+      try {
+        this.ctx.db.sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+        summary.walCheckpointed = true;
+      } catch {
+        summary.walCheckpointed = false;
+      }
+    }
     await this.ctx.repo.recordEvent("data_retention", { meta: summary }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });

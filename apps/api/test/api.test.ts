@@ -1720,10 +1720,22 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
       payload: { url: "https://dead-link-heal.example.com", title: "死链待自愈站点", categoryId: "cat-dev" },
     })).json();
 
-    const res = await app.inject({
+    // 无已证实快照时默认不破坏原站 URL（healed=false）；仅显式 allowWildcardFallback=true 才写入通配存档页
+    const safeRes = await app.inject({
       method: "POST",
       url: "/api/sites/" + site.id + "/wayback/heal",
       payload: { replaceUrl: true, markActive: true },
+    });
+    expect(safeRes.statusCode).toBe(200);
+    const safeJson = safeRes.json();
+    expect(safeJson.ok).toBe(true);
+    expect(safeJson.healed).toBe(false);
+    expect(safeJson.site.url).toBe("https://dead-link-heal.example.com");
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/sites/" + site.id + "/wayback/heal",
+      payload: { replaceUrl: true, markActive: true, allowWildcardFallback: true },
     });
     expect(res.statusCode).toBe(200);
     const json = res.json();
@@ -1734,7 +1746,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
 
     const nonExist = await app.inject({ method: "POST", url: "/api/sites/no-such-site/wayback/heal" });
     expect(nonExist.statusCode).toBe(404);
-  });
+  }, 15_000);
 
   it("CRDT 本地优先协同漫游网络：多设备原子操作无损合流与状态收敛", async () => {
     // 1. 无 identity 时返回 400

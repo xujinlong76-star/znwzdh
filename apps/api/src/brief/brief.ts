@@ -12,8 +12,7 @@
  *   anchoredOpening），不达标就丢弃、用模板句，绝不让模型编条目。
  */
 import type { AppContext } from "../context.ts";
-import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
-import { callLlm } from "../llm-usage.ts";
+import { invokeLlmGateway } from "../llm-gateway.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
 import { isReservedWatchKey, normalizeDramaTitle } from "../drama/featured.ts";
 import {
@@ -295,8 +294,6 @@ export type OpeningCaller = (payload: BriefPayload) => Promise<string | null>;
 /** 生产开场白：AI 模型生成 → 锚定校验 → 不过就 null（外层用模板） */
 export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
   return async (payload) => {
-    const llm = await resolveLlm(ctx, null);
-    if (!llmProviderReadyAny(llm)) return null;
     const hotBlock = payload.hotPicks
       .slice(0, 10)
       .map((p) => `- [${p.sourceName}] ${p.title}`)
@@ -307,7 +304,7 @@ export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
       .join("\n");
     if (!hotBlock && !freshBlock) return null;
     try {
-      const res = await callLlm(ctx, llm, {
+      const gw = await invokeLlmGateway(ctx, {
         scenario: "daily_brief",
         identity: null,
         messages: [
@@ -328,7 +325,8 @@ export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
         maxTokens: 200,
         deadlineAt: Date.now() + 60_000,
       });
-      const parsed = JSON.parse(res.content || "{}") as { opening?: unknown };
+      if (!gw.ok) return null;
+      const parsed = JSON.parse(gw.res.content || "{}") as { opening?: unknown };
       if (typeof parsed.opening !== "string") return null;
       return anchoredOpening(parsed.opening, payload);
     } catch {

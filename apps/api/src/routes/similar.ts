@@ -11,6 +11,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { safeFetch } from "@navhub/ai";
 import {
+  buildSimilarSitesIndex,
   classifySimilarScenario,
   computeSimilarSitesForTarget,
   computeTopicSimilarSites,
@@ -28,10 +29,13 @@ import {
   type SimilarExternalPreview,
   type SimilarScenarioGroup,
   type SimilarScopeFilter,
+  type SimilarSitesIndex,
+  type SimilarSitesReport,
   type SimilarSortBy,
   type Site,
 } from "@navhub/core";
 import type { AppContext } from "../context.ts";
+import { createCacheStore } from "../cache-store.ts";
 import { sendError } from "../error-envelope.ts";
 import { isPubliclyVisibleSite } from "../storage.ts";
 
@@ -40,12 +44,18 @@ interface CatalogSnapshot {
   dataVersion: number | null;
   sites: Site[];
   categories: Category[];
+  index: SimilarSitesIndex;
 }
 
 const SNAPSHOT_TTL_MS = 30_000;
 const SUGGESTIONS_TTL_MS = 120_000;
+const REPORT_LRU_MAX_ENTRIES = 256;
 const EXTERNAL_LIVE_FETCH_TIMEOUT_MS = 3200;
 const EXTERNAL_LIVE_FETCH_MAX_BYTES = 65_536;
+const EXTERNAL_PREVIEW_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h 正负双向缓存
+const EXTERNAL_PREVIEW_CACHE_MAX = 1000;
+const EXTERNAL_FETCH_RATE_WINDOW_MS = 60_000;
+const EXTERNAL_FETCH_RATE_MAX_PER_IP = 10;
 
 interface SimilarSuggestionItem {
   id: string;
@@ -193,6 +203,9 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   const ctx = opts.ctx;
   let snapshotCache: CatalogSnapshot | null = null;
   let inflightSnapshot: Promise<CatalogSnapshot> | null = null;
+  const reportLru = new Map<string, SimilarSitesReport>();
+  // Wave 3 P2-1：外抓 24h 正负缓存与 IP 限流通过 CacheStore 抽象（Standard 自动走共享存储，Lite 走内存 LRU）
+  const externalCache = createCacheStore(ctx.repo, ctx.db.dialect, EXTERNAL_PREVIEW_CACHE_MAX);
   let suggestionsCache: {
     loadedAt: number;
     dataVersion: number | null;
@@ -200,6 +213,45 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     limit: number;
     payload: { totalActiveSites: number; items: SimilarSuggestionItem[] };
   } | null = null;
+
+  function getCachedReport(key: string): SimilarSitesReport | undefined {
+    const hit = reportLru.get(key);
+    if (!hit) return undefined;
+    // LRU 刷新至尾部
+    reportLru.delete(key);
+    reportLru.set(key, hit);
+    return hit;
+  }
+
+  function setCachedReport(key: string, report: SimilarSitesReport): void {
+    if (reportLru.has(key)) reportLru.delete(key);
+    reportLru.set(key, report);
+    if (reportLru.size > REPORT_LRU_MAX_ENTRIES) {
+      const oldestKey = reportLru.keys().next().value;
+      if (oldestKey !== undefined) reportLru.delete(oldestKey);
+    }
+  }
+
+  async function resolveExternalPreviewWithCache(rawUrl: string, clientIp: string): Promise<SimilarExternalPreview> {
+    const host = normalizeSiteHost(rawUrl);
+    if (host) {
+      const cached = await externalCache.get<SimilarExternalPreview>(`similar:ext:${host}`);
+      if (cached) return cached;
+    }
+    const rate = await externalCache.incrementWindow(
+      `similar:rl:${clientIp || "unknown"}`,
+      EXTERNAL_FETCH_RATE_WINDOW_MS,
+      EXTERNAL_FETCH_RATE_MAX_PER_IP,
+    );
+    if (!rate.allowed) {
+      return { url: rawUrl, host, title: null, description: null, liveFetched: false };
+    }
+    const preview = await fetchExternalSitePreviewSafe(rawUrl);
+    if (host) {
+      await externalCache.set(`similar:ext:${host}`, preview, EXTERNAL_PREVIEW_CACHE_TTL_MS);
+    }
+    return preview;
+  }
 
   /**
    * 30s + dataVersion 双闸门内存快照：
@@ -225,11 +277,13 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         ctx.repo.listAllSites(undefined, { facets: true }),
         ctx.repo.listCategories(),
       ]);
+      const publicSites = sites.filter((s) => isPubliclyVisibleSite(s));
       const next: CatalogSnapshot = {
         loadedAt: Date.now(),
         dataVersion: version,
-        sites: sites.filter((s) => isPubliclyVisibleSite(s)),
+        sites: publicSites,
         categories,
+        index: buildSimilarSitesIndex(publicSites, categories),
       };
       snapshotCache = next;
       return next;
@@ -283,46 +337,15 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   }
 
   /**
-   * 真实受众共现信号（同收藏夹共现）：
-   * 统计收藏了目标站点的用户同时收藏了哪些其它站点，换算为 0..1 的受众重合度。
+   * 真实受众共现信号（同收藏夹共现）：已收口至 @navhub/store 仓储层（Wave 2 P1-3）。
    */
   async function loadAudienceOverlapForSite(siteId: string): Promise<Map<string, number>> {
-    const out = new Map<string, number>();
     try {
-      const totalRows = await ctx.repo.raw(
-        `SELECT COUNT(DISTINCT user_id) AS cnt FROM favorites WHERE site_id = ? AND deleted_at IS NULL`,
-        [siteId],
-      );
-      const baseUsers = Number(totalRows?.[0]?.cnt ?? 0);
-      if (baseUsers < 1) return out;
-
-      const coRows = await ctx.repo.raw(
-        `SELECT f2.site_id AS site_id, COUNT(DISTINCT f2.user_id) AS co_users
-           FROM favorites f1
-           JOIN favorites f2
-             ON f2.user_id = f1.user_id
-            AND f2.site_id <> f1.site_id
-            AND f2.deleted_at IS NULL
-          WHERE f1.site_id = ?
-            AND f1.deleted_at IS NULL
-          GROUP BY f2.site_id
-          ORDER BY co_users DESC
-          LIMIT 40`,
-        [siteId],
-      );
-      for (const row of coRows ?? []) {
-        const sid = String(row.site_id ?? "");
-        const co = Number(row.co_users ?? 0);
-        if (sid && co > 0) {
-          // 至少 2 名共现用户才给高权重，单用户按柔和系数折算
-          const ratio = co / Math.max(baseUsers, 2);
-          out.set(sid, Math.min(1, ratio));
-        }
-      }
+      return await ctx.repo.getAudienceOverlapForSite(siteId, 40);
     } catch {
       // 表未初始化或方言异常时静默降级
+      return new Map<string, number>();
     }
-    return out;
   }
 
   /**
@@ -341,26 +364,41 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         return sendError(reply, 404, "NOT_FOUND", "站点不存在");
       }
 
-      const [snapshot, relationsRes, vectorSim, audienceSim] = await Promise.all([
-        loadCatalogSnapshot(),
+      const scope = parseScope(q.scope);
+      const categoryId = typeof q.categoryId === "string" ? q.categoryId : undefined;
+      const openSourceOnly = parseBoolFlag(q.openSource);
+      const healthyOnly = parseBoolFlag(q.healthyOnly);
+      const excludeSameBrand = parseBoolFlag(q.excludeSameBrand);
+      const tag = typeof q.tag === "string" ? q.tag : undefined;
+      const sort = parseSort(q.sort);
+
+      const snapshot = await loadCatalogSnapshot();
+      const cacheKey = `insights:${snapshot.dataVersion ?? "0"}:${snapshot.sites.length}:${site.id}:${limit}:${scope}:${categoryId ?? ""}:${openSourceOnly ? 1 : 0}:${healthyOnly ? 1 : 0}:${excludeSameBrand ? 1 : 0}:${tag ?? ""}:${sort}`;
+      const cachedReport = getCachedReport(cacheKey);
+      if (cachedReport) return cachedReport;
+
+      const [relationsRes, vectorSim, audienceSim] = await Promise.all([
         ctx.repo.getDetailedSiteRelations(site.id).catch(() => ({ outgoing: [], incoming: [], all: [] })),
         loadVectorSimilaritiesForSite(site.id),
         loadAudienceOverlapForSite(site.id),
       ]);
 
-      return computeSimilarSitesForTarget(site, snapshot.sites, snapshot.categories, {
+      const report = computeSimilarSitesForTarget(site, snapshot.sites, snapshot.categories, {
         limit,
-        scope: parseScope(q.scope),
-        categoryId: typeof q.categoryId === "string" ? q.categoryId : undefined,
-        openSourceOnly: parseBoolFlag(q.openSource),
-        healthyOnly: parseBoolFlag(q.healthyOnly),
-        excludeSameBrand: parseBoolFlag(q.excludeSameBrand),
-        tag: typeof q.tag === "string" ? q.tag : undefined,
-        sort: parseSort(q.sort),
+        scope,
+        categoryId,
+        openSourceOnly,
+        healthyOnly,
+        excludeSameBrand,
+        tag,
+        sort,
+        index: snapshot.index,
         vectorSimilarityById: vectorSim,
         audienceOverlapById: audienceSim,
         targetRelations: relationsRes.all,
       });
+      setCachedReport(cacheKey, report);
+      return report;
     },
   );
 
@@ -386,24 +424,38 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         resolveSiteByLookupQuery(rawQuery, snapshot.sites);
 
       if (resolved) {
-        const [relationsRes, vectorSim, audienceSim] = await Promise.all([
-          ctx.repo.getDetailedSiteRelations(resolved.site.id).catch(() => ({ outgoing: [], incoming: [], all: [] })),
-          loadVectorSimilaritiesForSite(resolved.site.id),
-          loadAudienceOverlapForSite(resolved.site.id),
-        ]);
-        const report = computeSimilarSitesForTarget(resolved.site, snapshot.sites, snapshot.categories, {
-          limit,
-          scope: parseScope(q.scope),
-          categoryId: typeof q.categoryId === "string" ? q.categoryId : undefined,
-          openSourceOnly: parseBoolFlag(q.openSource),
-          healthyOnly: parseBoolFlag(q.healthyOnly),
-          excludeSameBrand: parseBoolFlag(q.excludeSameBrand),
-          tag: typeof q.tag === "string" ? q.tag : undefined,
-          sort: parseSort(q.sort),
-          vectorSimilarityById: vectorSim,
-          audienceOverlapById: audienceSim,
-          targetRelations: relationsRes.all,
-        });
+        const scope = parseScope(q.scope);
+        const categoryId = typeof q.categoryId === "string" ? q.categoryId : undefined;
+        const openSourceOnly = parseBoolFlag(q.openSource);
+        const healthyOnly = parseBoolFlag(q.healthyOnly);
+        const excludeSameBrand = parseBoolFlag(q.excludeSameBrand);
+        const tag = typeof q.tag === "string" ? q.tag : undefined;
+        const sort = parseSort(q.sort);
+
+        const baseCacheKey = `target:${snapshot.dataVersion ?? "0"}:${snapshot.sites.length}:${resolved.site.id}:${limit}:${scope}:${categoryId ?? ""}:${openSourceOnly ? 1 : 0}:${healthyOnly ? 1 : 0}:${excludeSameBrand ? 1 : 0}:${tag ?? ""}:${sort}`;
+        let report = getCachedReport(baseCacheKey);
+        if (!report) {
+          const [relationsRes, vectorSim, audienceSim] = await Promise.all([
+            ctx.repo.getDetailedSiteRelations(resolved.site.id).catch(() => ({ outgoing: [], incoming: [], all: [] })),
+            loadVectorSimilaritiesForSite(resolved.site.id),
+            loadAudienceOverlapForSite(resolved.site.id),
+          ]);
+          report = computeSimilarSitesForTarget(resolved.site, snapshot.sites, snapshot.categories, {
+            limit,
+            scope,
+            categoryId,
+            openSourceOnly,
+            healthyOnly,
+            excludeSameBrand,
+            tag,
+            sort,
+            index: snapshot.index,
+            vectorSimilarityById: vectorSim,
+            audienceOverlapById: audienceSim,
+            targetRelations: relationsRes.all,
+          });
+          setCachedReport(baseCacheKey, report);
+        }
         return {
           ...report,
           matchType: resolved.matchType,
@@ -413,13 +465,13 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         };
       }
 
-      // 未收录外部域名：SSRF 安全实时拉取标题/描述，生成语义查询文本
+      // 未收录外部域名：按 IP 限流 + 24h 正负双向缓存的 SSRF 安全实时元数据抓取
       const externalUrl = looksLikeExternalDomainQuery(rawQuery);
       let externalPreview: SimilarExternalPreview | null = null;
       let effectiveTopicQuery = parsedConstraints?.baseQuery || rawQuery;
 
       if (externalUrl) {
-        externalPreview = await fetchExternalSitePreviewSafe(externalUrl);
+        externalPreview = await resolveExternalPreviewWithCache(externalUrl, req.ip ?? "");
         if (externalPreview.liveFetched) {
           effectiveTopicQuery = [
             externalPreview.host,
@@ -431,7 +483,7 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         }
       }
 
-      // 未收录外站或自由主题词：融合语义向量 + 词元主题相似度
+      // 未收录外站或自由主题词：融合语义向量 + 词元主题相似度（复用预计算索引）
       const vectorSim = await loadVectorSimilaritiesForText(effectiveTopicQuery);
       const topicReport = computeTopicSimilarSites(effectiveTopicQuery, snapshot.sites, snapshot.categories, {
         limit,
@@ -439,6 +491,7 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         openSourceOnly: parseBoolFlag(q.openSource),
         healthyOnly: parseBoolFlag(q.healthyOnly),
         sort: parseSort(q.sort),
+        index: snapshot.index,
         vectorSimilarityById: vectorSim,
       });
       return {

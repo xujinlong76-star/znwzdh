@@ -75,6 +75,7 @@ import {
   pricingTierLabel,
   recomputeWeightedSimilarity,
   SIMILAR_WEIGHT_PRESETS,
+  similarityTierLabel,
   type SimilarWeightVector,
 } from '@/lib/similar-helpers'
 
@@ -146,16 +147,7 @@ function toggleCustomQuickPin(site: { id: string; title: string; url: string; ic
   }
 }
 
-// 取 URL 主机名并去 www 前缀，解析失败返回原串
-function safeHostname(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
-}
 
-// 按相似度百分比取徽章、进度条、环形颜色与文案
 function similarityTone(percent: number): {
   badge: string
   bar: string
@@ -192,35 +184,6 @@ function similarityTone(percent: number): {
     stroke: 'stroke-muted-foreground',
     label: '参考拓展',
   }
-}
-
-/** 迷你环形 SVG 相似度仪表（36×36，零依赖、亮暗双主题自适应） */
-function SimilarityRing({ percent, strokeClass }: { percent: number; strokeClass: string }) {
-  const r = 14
-  const c = 2 * Math.PI * r
-  const clamped = Math.max(0, Math.min(100, percent))
-  const offset = c - (clamped / 100) * c
-  return (
-    <div className="relative flex h-9 w-9 shrink-0 items-center justify-center">
-      <svg width="36" height="36" viewBox="0 0 36 36" className="-rotate-90" aria-hidden="true">
-        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="stroke-muted" />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={offset}
-          className={cn('transition-all duration-300', strokeClass)}
-        />
-      </svg>
-      <span className="absolute font-mono text-[10px] font-extrabold text-foreground">
-        {clamped}
-      </span>
-    </div>
-  )
 }
 
 const SORT_OPTIONS: Array<{ id: HubSimilarSortBy; label: string }> = [
@@ -710,6 +673,21 @@ export function SimilarSitesExplorer({
       : report.query
   const sameBrandCount = report.summary.sameBrandCount ?? 0
   const targetFeedbackKey = target?.site.id ?? report.query
+  const hasGraphSignal =
+    (report.summary.graphCount ?? report.items.filter((i) => i.breakdown.graph > 0).length) > 0
+  const activeBreakdownDims = hasGraphSignal
+    ? BREAKDOWN_DIMS
+    : BREAKDOWN_DIMS.filter((d) => d.key !== 'graph')
+  const visibleWeightPresets = hasGraphSignal
+    ? SIMILAR_WEIGHT_PRESETS
+    : SIMILAR_WEIGHT_PRESETS.filter((p) => p.id !== 'inspire')
+  const cnDirectCount = report.summary.cnDirectCount ?? report.items.filter((i) => (i.decision ?? deriveDecisionAttributes(i.site, i.isOpenSource)).cnDirect).length
+  const freeCount = report.summary.freeCount ?? report.items.filter((i) => {
+    const p = (i.decision ?? deriveDecisionAttributes(i.site, i.isOpenSource)).pricing
+    return p === 'free' || p === 'open-source'
+  }).length
+  const noLoginCount = report.summary.noLoginCount ?? report.items.filter((i) => (i.decision ?? deriveDecisionAttributes(i.site, i.isOpenSource)).noLogin).length
+  const zhNativeCount = report.summary.zhNativeCount ?? report.items.filter((i) => (i.decision ?? deriveDecisionAttributes(i.site, i.isOpenSource)).zhNative).length
 
   // 复制对比分享链接：带目标与已选对比站 id
   const handleCopyVsShareLink = async () => {
@@ -1063,27 +1041,29 @@ export function SimilarSitesExplorer({
               <Radar className="h-3.5 w-3.5" aria-hidden />
               <span>同质平替 ({report.items.length})</span>
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={resultTab === 'ecosystem'}
-              onClick={() => setResultTab('ecosystem')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer',
-                resultTab === 'ecosystem'
-                  ? 'bg-primary text-primary-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Network className="h-3.5 w-3.5" aria-hidden />
-              <span>上下游生态搭配 ({ecosystemItems.length})</span>
-            </button>
+            {ecosystemItems.length > 0 && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={resultTab === 'ecosystem'}
+                onClick={() => setResultTab('ecosystem')}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer',
+                  resultTab === 'ecosystem'
+                    ? 'bg-primary text-primary-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Network className="h-3.5 w-3.5" aria-hidden />
+                <span>上下游生态搭配 ({ecosystemItems.length})</span>
+              </button>
+            )}
           </div>
 
-          {/* 5 维权重场景预设 + 自定义调参入口 */}
+          {/* 权重场景预设 + 自定义调参入口（按真实信号覆盖率自动显隐空维度） */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-[11px] font-medium text-muted-foreground">算法视角：</span>
-            {SIMILAR_WEIGHT_PRESETS.map((preset) => {
+            {visibleWeightPresets.map((preset) => {
               const active = weightPreset === preset.id
               return (
                 <button
@@ -1116,7 +1096,7 @@ export function SimilarSitesExplorer({
               )}
             >
               <SlidersHorizontal className="h-3 w-3" aria-hidden />
-              <span>5 维调参</span>
+              <span>{hasGraphSignal ? '5 维调参' : '权重调参'}</span>
             </button>
             <Link
               href="/graph"
@@ -1152,14 +1132,14 @@ export function SimilarSitesExplorer({
                 </Link>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+            <div className={cn('grid grid-cols-1 gap-2.5', hasGraphSignal ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
               {(
                 [
-                  { key: 'category', label: '分类亲缘' },
                   { key: 'semantic', label: '语义内容' },
                   { key: 'tags', label: '标签特异性' },
-                  { key: 'graph', label: '图谱/受众' },
+                  { key: 'category', label: '分类亲缘' },
                   { key: 'facets', label: '产品定位' },
+                  ...(hasGraphSignal ? [{ key: 'graph' as const, label: '图谱/受众' }] : []),
                 ] as const
               ).map((dim) => (
                 <label key={dim.key} className="space-y-1 text-[11px]">
@@ -1328,77 +1308,72 @@ export function SimilarSitesExplorer({
           </div>
         </div>
 
-        {/* 中文语境硬核平替过滤器（对标 AlternativeTo + 本土痛点） */}
+        {/* 中文语境硬核平替过滤器（按当前结果真实覆盖率自动显隐，计数为 0 不展示） */}
         <div
           data-testid="similar-cn-decision-filters"
           className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40 text-[11px]"
         >
           <span className="font-medium text-muted-foreground mr-0.5">平替决策筛选：</span>
-          <button
-            type="button"
-            aria-pressed={cnDirectOnly}
-            onClick={() => setCnDirectOnly((v) => !v)}
-            className={cn(
-              'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
-              cnDirectOnly
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
-            )}
-          >
-            国内直连{typeof report.summary.cnDirectCount === 'number' ? ` (${report.summary.cnDirectCount})` : ''}
-          </button>
-          {(
-            [
-              { id: 'free', label: '免费/开源' },
-              { id: 'freemium', label: '免费增值' },
-              { id: 'paid', label: '付费订阅' },
-            ] as const
-          ).map((p) => {
-            const active = pricingFilter === p.id
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setPricingFilter((prev) => (prev === p.id ? 'all' : p.id))}
-                className={cn(
-                  'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
-                  active
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {p.label}
-                {p.id === 'free' && typeof report.summary.freeCount === 'number' ? ` (${report.summary.freeCount})` : ''}
-              </button>
-            )
-          })}
-          <button
-            type="button"
-            aria-pressed={noLoginOnly}
-            onClick={() => setNoLoginOnly((v) => !v)}
-            className={cn(
-              'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
-              noLoginOnly
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
-            )}
-          >
-            免登录即用{typeof report.summary.noLoginCount === 'number' ? ` (${report.summary.noLoginCount})` : ''}
-          </button>
-          <button
-            type="button"
-            aria-pressed={zhNativeOnly}
-            onClick={() => setZhNativeOnly((v) => !v)}
-            className={cn(
-              'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
-              zhNativeOnly
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
-            )}
-          >
-            原生中文{typeof report.summary.zhNativeCount === 'number' ? ` (${report.summary.zhNativeCount})` : ''}
-          </button>
+          {(cnDirectCount > 0 || cnDirectOnly) && (
+            <button
+              type="button"
+              aria-pressed={cnDirectOnly}
+              onClick={() => setCnDirectOnly((v) => !v)}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+                cnDirectOnly
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+              )}
+            >
+              国内直连 ({cnDirectCount})
+            </button>
+          )}
+          {(freeCount > 0 || pricingFilter === 'free') && (
+            <button
+              type="button"
+              aria-pressed={pricingFilter === 'free'}
+              onClick={() => setPricingFilter((prev) => (prev === 'free' ? 'all' : 'free'))}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+                pricingFilter === 'free'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+              )}
+            >
+              免费/开源 ({freeCount})
+            </button>
+          )}
+          {(noLoginCount > 0 || noLoginOnly) && (
+            <button
+              type="button"
+              aria-pressed={noLoginOnly}
+              onClick={() => setNoLoginOnly((v) => !v)}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+                noLoginOnly
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+              )}
+            >
+              免登录即用 ({noLoginCount})
+            </button>
+          )}
+          {(zhNativeCount > 0 || zhNativeOnly) && (
+            <button
+              type="button"
+              aria-pressed={zhNativeOnly}
+              onClick={() => setZhNativeOnly((v) => !v)}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+                zhNativeOnly
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+              )}
+            >
+              原生中文 ({zhNativeCount})
+            </button>
+          )}
           <Link
             href={`/submit?title=${encodeURIComponent(`推荐「${displayTargetName}」平替`)}`}
             className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
@@ -1666,6 +1641,11 @@ export function SimilarSitesExplorer({
                           <Globe className="h-3 w-3 shrink-0" aria-hidden />
                           <span className="truncate">{host}</span>
                         </span>
+                        {item.alternateUrls && item.alternateUrls.length > 0 && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">
+                            另有 {item.alternateUrls[0]}
+                          </span>
+                        )}
                         <span>全库 #{item.siteRank}</span>
                         <span>类目 #{item.categoryRank}</span>
                         {latencyMs !== null && (
@@ -1682,13 +1662,13 @@ export function SimilarSitesExplorer({
                         </p>
                       )}
 
-                      {/* 常驻人话匹配摘要 + 5 维得分微缩条（无需盲点即可感知透明度） */}
+                      {/* 常驻人话匹配摘要 + 有效维度得分微缩条（自动隐藏恒为 0 的空维度） */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted/35 px-2.5 py-1.5 text-[11px]">
                         <span className="font-medium text-foreground">
                           {item.matchSummary || (item.reasons ?? [])[0] || '多维综合匹配推荐'}
                         </span>
-                        <div className="flex items-center gap-1.5 ml-auto" title="5 维实时得分：标签 / 语义 / 分类 / 定位 / 图谱">
-                          {BREAKDOWN_DIMS.map((dim) => (
+                        <div className="flex items-center gap-1.5 ml-auto" title="当前有效维度得分（点右侧「拆解」查看完整百分比）">
+                          {activeBreakdownDims.map((dim) => (
                             <span key={dim.key} className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
                               <span>{dim.label.slice(0, 2)}</span>
                               <span className="font-mono font-semibold text-foreground">{item.breakdown[dim.key]}</span>
@@ -1760,31 +1740,17 @@ export function SimilarSitesExplorer({
                         : 'flex-row items-center justify-between sm:flex-col sm:items-end',
                     )}
                   >
-                    <div className="flex items-center gap-2.5 sm:w-full sm:justify-end">
-                      <div className="flex-1 sm:max-w-[148px] space-y-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', tone.badge)}>
-                            {tone.label}
-                          </span>
-                          <span className="font-mono text-xs font-extrabold text-foreground">
-                            {item.similarityPercent}%
-                          </span>
-                        </div>
-                        <div
-                          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                          role="progressbar"
-                          aria-valuenow={item.similarityPercent}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-label={`${item.site.title} 相似度 ${item.similarityPercent}%`}
-                        >
-                          <div
-                            className={cn('h-full rounded-full transition-all duration-300', tone.bar)}
-                            style={{ width: `${item.similarityPercent}%` }}
-                          />
-                        </div>
-                      </div>
-                      <SimilarityRing percent={item.similarityPercent} strokeClass={tone.stroke} />
+                    {/* 分档 + 排位展示（消除大面积同分感；精确百分比在「拆解」中透明可见） */}
+                    <div
+                      className="flex items-center gap-2 sm:w-full sm:justify-end"
+                      title={`综合匹配指数 ${item.similarityPercent}%（点「拆解」查看各维度明细）`}
+                    >
+                      <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold', tone.badge)}>
+                        {similarityTierLabel(item.similarityPercent)}
+                      </span>
+                      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                        Top #{idx + 1}
+                      </span>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-1">
@@ -1887,11 +1853,17 @@ export function SimilarSitesExplorer({
                   </div>
                 </div>
 
-                {/* 可展开：5 维相似度信号拆解 + 差异特色标签 + 完整匹配依据 */}
+                {/* 可展开：有效维度信号拆解 + 综合指数 + 差异特色标签 + 完整匹配依据 */}
                 {isExpanded && (
                   <div className="mt-3 rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2.5">
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                      {BREAKDOWN_DIMS.map((dim) => {
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-foreground">综合匹配指数拆解</span>
+                      <span className="font-mono font-bold text-primary">
+                        {similarityTierLabel(item.similarityPercent)} · {item.similarityPercent}%
+                      </span>
+                    </div>
+                    <div className={cn('grid grid-cols-2 gap-2.5', hasGraphSignal ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
+                      {activeBreakdownDims.map((dim) => {
                         const val = item.breakdown[dim.key]
                         return (
                           <div key={dim.key} className="space-y-1">
@@ -1968,7 +1940,7 @@ export function SimilarSitesExplorer({
       {vsItems.length > 0 && (
         <div
           data-testid="similar-floating-compare-dock"
-          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/40 bg-card/95 px-4 py-2.5 text-xs shadow-xl backdrop-blur-md"
+          className="fixed bottom-20 sm:bottom-4 left-1/2 z-50 flex w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/40 bg-card/95 px-4 py-2.5 text-xs shadow-xl backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <Scale className="h-4 w-4 text-primary shrink-0" aria-hidden />

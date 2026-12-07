@@ -1,5 +1,11 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
+import {
+  compactOperationLogs,
+  mergeOperationLogs,
+  reduceOperationsToState,
+  type CRDTOperation,
+} from "@navhub/core";
 
 // 转义 LIKE 前缀里的反斜杠 / % / 下划线
 function escapeLikePrefix(value: string): string {
@@ -154,8 +160,8 @@ export async function mergeIdentity(
     const favorites = await repo.raw("SELECT * FROM favorites WHERE user_id = ? AND deleted_at IS NULL", [source]);
     for (const row of favorites) {
       const changes = await repo.runCount(
-        `INSERT INTO favorites (id, user_id, site_id, folder_id, note, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?)
+        `INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?)
          ON CONFLICT (user_id, site_id) DO NOTHING`,
         [
           randomUUID(),
@@ -163,6 +169,7 @@ export async function mergeIdentity(
           String(row.site_id),
           row.folder_id ?? null,
           row.note ?? null,
+          row.tags ?? null,
           Number(row.created_at ?? Date.now()),
           Number(row.updated_at ?? row.created_at ?? Date.now()),
         ],
@@ -363,14 +370,14 @@ export async function mergeIdentity(
       stats.workspacesMoved = true;
     }
 
-    // 6.5) CRDT 排版编辑日志（crdt:<identity>）：目标未有时直接迁入，避免登录后匿名自定义分类丢失
+    // 6.5) CRDT 排版编辑日志（crdt:<identity>）：目标未有时直接迁入；目标已有时按 CRDT 无损合流，不再直接丢弃匿名自定义排版
     const sourceCrdt = await repo.raw(
-      "SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1",
+      "SELECT payload FROM user_vault_sync WHERE user_id = ? LIMIT 1",
       ["crdt:" + source],
     );
     if (sourceCrdt[0]) {
       const targetCrdt = await repo.raw(
-        "SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1",
+        "SELECT payload, version FROM user_vault_sync WHERE user_id = ? LIMIT 1",
         ["crdt:" + target],
       );
       if (!targetCrdt[0]) {
@@ -379,9 +386,129 @@ export async function mergeIdentity(
           "crdt:" + source,
         ]);
       } else {
+        try {
+          const srcParsed = JSON.parse(String(sourceCrdt[0].payload ?? "{}")) as { operations?: CRDTOperation[] };
+          const tgtParsed = JSON.parse(String(targetCrdt[0].payload ?? "{}")) as { operations?: CRDTOperation[] };
+          const srcOps = Array.isArray(srcParsed.operations) ? srcParsed.operations : [];
+          const tgtOps = Array.isArray(tgtParsed.operations) ? tgtParsed.operations : [];
+          if (srcOps.length > 0) {
+            const merged = mergeOperationLogs(tgtOps, srcOps);
+            const finalOps = merged.length > 100 ? compactOperationLogs(merged) : merged;
+            const reduced = reduceOperationsToState(finalOps);
+            const nextPayload = JSON.stringify({
+              version: 1,
+              operations: finalOps,
+              state: reduced,
+              updatedAt: Date.now(),
+            });
+            await repo.run(
+              "UPDATE user_vault_sync SET payload = ?, version = version + 1, updated_at = ? WHERE user_id = ?",
+              [nextPayload, Date.now(), "crdt:" + target],
+            );
+          }
+        } catch {
+          // 损坏 JSON 不阻断合并事务
+        }
         await repo.run("DELETE FROM user_vault_sync WHERE user_id = ?", ["crdt:" + source]);
       }
     }
+
+    // 6.6) Phase C：补齐历史漏迁的用户域表（追剧清单、短剧检查状态、自定义站点、待找、场景收藏、公开页、对照快照/分享、站点价格、评价有用票、同步水位）
+    const safeMigrate = async (fn: () => Promise<void>) => {
+      try {
+        await fn();
+      } catch {
+        // 兼容极简测试库缺表场景
+      }
+    };
+    await safeMigrate(async () => {
+      const watchRows = await repo.raw("SELECT * FROM watch_entries WHERE user_id = ? AND deleted_at IS NULL", [source]);
+      for (const w of watchRows) {
+        const exist = (await repo.raw(
+          "SELECT updated_at FROM watch_entries WHERE user_id = ? AND drama_key = ? LIMIT 1",
+          [target, String(w.drama_key)],
+        ))[0];
+        if (!exist) {
+          await repo.run(
+            `INSERT INTO watch_entries
+              (id, user_id, drama_key, title, platform_site_id, platform_title, play_url, icon,
+               episode, priority, cadence, remind, dismissed_on, last_progress_at, created_at, updated_at, deleted_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)
+             ON CONFLICT (user_id, drama_key) DO NOTHING`,
+            [
+              randomUUID(), target, w.drama_key, w.title, w.platform_site_id, w.platform_title,
+              w.play_url, w.icon ?? null, w.episode ?? 0, w.priority ?? "normal",
+              w.cadence ?? '{"kind":"unknown"}', w.remind ?? 1, w.dismissed_on ?? null,
+              w.last_progress_at ?? 0, w.created_at ?? Date.now(), w.updated_at ?? Date.now(),
+            ],
+          );
+        } else if (Number(w.updated_at ?? 0) > Number(exist.updated_at ?? 0)) {
+          await repo.run(
+            "UPDATE watch_entries SET episode = ?, priority = ?, remind = ?, last_progress_at = ?, updated_at = ?, deleted_at = NULL WHERE user_id = ? AND drama_key = ?",
+            [w.episode ?? 0, w.priority ?? "normal", w.remind ?? 1, w.last_progress_at ?? 0, w.updated_at ?? Date.now(), target, w.drama_key],
+          );
+        }
+      }
+      await repo.run("DELETE FROM watch_entries WHERE user_id = ?", [source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run(
+        `INSERT INTO drama_check_states (user_id, drama_key, latest_episode, last_checked_at, last_error, created_at, updated_at)
+         SELECT ?, drama_key, latest_episode, last_checked_at, last_error, created_at, updated_at
+           FROM drama_check_states WHERE user_id = ?
+         ON CONFLICT (user_id, drama_key) DO NOTHING`,
+        [target, source],
+      );
+      await repo.run("DELETE FROM drama_check_states WHERE user_id = ?", [source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run("UPDATE user_custom_sites SET user_id = ? WHERE user_id = ?", [target, source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run("UPDATE wanted_searches SET identity = ? WHERE identity = ?", [target, source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run(
+        `INSERT INTO scene_favorites (identity, scene_id, created_at)
+         SELECT ?, scene_id, created_at FROM scene_favorites WHERE identity = ?
+         ON CONFLICT (identity, scene_id) DO NOTHING`,
+        [target, source],
+      );
+      await repo.run("DELETE FROM scene_favorites WHERE identity = ?", [source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run("UPDATE public_pages SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+      await repo.run("UPDATE comparison_snapshots SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+      await repo.run("UPDATE comparison_snapshot_shares SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+    });
+    await safeMigrate(async () => {
+      const priceRows = await repo.raw("SELECT * FROM site_prices WHERE owner_identity = ?", [source]);
+      for (const pr of priceRows) {
+        await repo.run(
+          `INSERT INTO site_prices (id, owner_identity, site_id, currency, amount_cents, billing_cycle, source_url, source_kind, verified_at, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT (owner_identity, site_id) DO NOTHING`,
+          [
+            randomUUID(), target, pr.site_id, pr.currency, pr.amount_cents, pr.billing_cycle,
+            pr.source_url ?? null, pr.source_kind ?? "manual", pr.verified_at ?? null,
+            pr.created_at ?? Date.now(), pr.updated_at ?? Date.now(),
+          ],
+        );
+      }
+      await repo.run("DELETE FROM site_prices WHERE owner_identity = ?", [source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run(
+        `INSERT INTO plugin_review_helpful_votes (review_id, identity, created_at)
+         SELECT review_id, ?, created_at FROM plugin_review_helpful_votes WHERE identity = ?
+         ON CONFLICT (review_id, identity) DO NOTHING`,
+        [target, source],
+      );
+      await repo.run("DELETE FROM plugin_review_helpful_votes WHERE identity = ?", [source]);
+    });
+    await safeMigrate(async () => {
+      await repo.run("DELETE FROM user_sync_state WHERE identity = ?", [source]);
+    });
 
     // 7) E2EE 金库：服务端无明文，无法合并；保留源密文并交由前端二选一
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
@@ -397,10 +524,10 @@ export async function mergeIdentity(
     const installs = await repo.raw("SELECT * FROM plugin_installs WHERE identity = ?", [source]);
     for (const row of installs) {
       const changes = await repo.runCount(
-        `INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at)
-         VALUES (?,?,?,?,?,?)
+        `INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at, disabled_at)
+         VALUES (?,?,?,?,?,?,?)
          ON CONFLICT (plugin_id, identity) DO NOTHING`,
-        [row.plugin_id, target, row.version, row.meta ?? null, row.installed_at, row.removed_at ?? null],
+        [row.plugin_id, target, row.version, row.meta ?? null, row.installed_at, row.removed_at ?? null, row.disabled_at ?? null],
       );
       if (changes > 0) {
         stats.pluginsMoved++;

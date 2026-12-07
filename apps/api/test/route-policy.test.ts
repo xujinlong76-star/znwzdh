@@ -297,40 +297,8 @@ const READ_SCOPE_WRITE_ROUTES: readonly string[] = [
  * 另有逐条判定）。这份基线存在的意义是把「漏写」这一事实留存下来：
  * 新路由漏写会立刻红，而不是混进匿名写快照的差异里被当成正常新增。
  */
-const IMPLICIT_SCOPE_BASELINE: readonly string[] = [
-  "POST /api/search",
-  "POST /api/favorites",
-  "DELETE /api/favorites/:siteId",
-  "PATCH /api/favorites/:siteId",
-  "DELETE /api/favorites",
-  "POST /api/favorites/folders",
-  "DELETE /api/favorites/folders/:id",
-  "PATCH /api/favorites/folders/:id",
-  "DELETE /api/search-history/:id",
-  "DELETE /api/search-history",
-  "POST /api/search-history/batch-delete",
-  "DELETE /api/profile",
-  "DELETE /api/profile/signals/:kind",
-  "PATCH /api/me/settings",
-  "PATCH /api/me/profile",
-  "POST /api/me/diagnostics",
-  "POST /api/me/import",
-  "POST /api/me/prune",
-  "POST /api/me/sessions/check",
-  "POST /api/me/tokens",
-  "DELETE /api/me/tokens/:id",
-  "POST /api/me/notifications/:id/read",
-  "POST /api/me/notifications/read-all",
-  "DELETE /api/me/sessions/:id",
-  "POST /api/me/favorites/sync",
-  "DELETE /api/me",
-  "POST /api/me/merge",
-  "PUT /api/vault/sync",
-  "DELETE /api/vault/sync",
-  "POST /api/users/sync",
-  "POST /api/submissions",
-  "POST /api/events",
-];
+/** 已全部清零：全库写路由已 100% 显式声明 config.scope（P0-3 收口）。 */
+const IMPLICIT_SCOPE_BASELINE: readonly string[] = [];
 
 describe("路由清单本身足够支撑判定", () => {
   it("注册期快照非空，且三档写路由都有（防止空清单让下列循环变成空转）", () => {

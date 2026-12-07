@@ -4,7 +4,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
-import { badRequest, conflict, created, notFound } from "./shared.ts";
+import { badRequest, conflict, created, isAdminScope, notFound } from "./shared.ts";
 
 // 注册合集路由：合集列表 / 详情与成员增删改（读公开，写需 write）
 export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -20,6 +20,10 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const q = (req.query ?? {}) as Record<string, string>;
     const showAll = q.all === "1" || q.all === "true";
     if (showAll) {
+      if (!isAdminScope(ctx, req as never)) {
+        reply.code(403);
+        return { error: "FORBIDDEN", message: "查看全部含草稿专题需要管理员权限" };
+      }
       reply.header("cache-control", "no-store");
       return ctx.repo.listCollections(false);
     }

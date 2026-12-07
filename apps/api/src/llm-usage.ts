@@ -24,6 +24,8 @@ import { createHash } from "node:crypto";
 import type { AppContext } from "./context.ts";
 import { llmProviderReady, type ResolvedLlm } from "./llm-config.ts";
 import { resolveLlmPrice } from "./llm-prices.ts";
+import { defaultLlmBreaker, providerBreakerKey, type LlmCircuitBreaker } from "./llm-breaker.ts";
+import { reserveLlmQuota, settleLlmQuota, type LlmQuotaHold } from "./llm-quota.ts";
 
 export interface CallLlmOptions {
   scenario: "copilot" | "ai_chat" | "canvas" | "health_audit" | "config_test" | "enrich" | "ask_collection" | string;
@@ -49,6 +51,8 @@ export interface CallLlmOptions {
    * 与 `fetchImpl` 同类的注入点，供守卫测试断言等待行为而不测墙钟。
    */
   backoff?: Partial<LlmBackoffHooks>;
+  /** 可选覆盖熔断器（null 表示显式跳过熔断，默认使用 defaultLlmBreaker） */
+  breaker?: LlmCircuitBreaker | null;
   /**
    * 轮换预算（默认进程级共享的那只）。
    *
@@ -355,6 +359,15 @@ export async function callLlm(
     random: opts.backoff?.random ?? Math.random,
   };
   const budget = opts.retryBudget ?? fallbackRetryBudget;
+  // 候选级供应商健康熔断（本地 Phase B）：主模型开路时直达健康备用池，
+  // 半开只放单探针；与响应缓存/单飞正交——缓存命中在进轮换前已返回。
+  const breaker = opts.breaker === undefined ? defaultLlmBreaker : opts.breaker;
+  const readyTotal = candidates.filter((c) => llmProviderReady(c.provider)).length;
+  let skippedByCircuit = 0;
+  let readySeen = 0;
+  // 用户自带模型失败后落到系统备用池时，系统侧额度要单独预留/结算，
+  // 不能让系统池的真实花费挂在用户额度名下（本地 Phase B 记账口径）。
+  let fallbackSystemHold: LlmQuotaHold | null = null;
 
   /**
    * 响应缓存（策略见 LLM_RESPONSE_CACHE_POLICIES）。启用条件：
@@ -432,6 +445,7 @@ export async function callLlm(
   let lastError: unknown = null;
   let failures = 0;
   let candidateIndex = -1;
+  try {
   for (const { provider, source } of candidates) {
     candidateIndex += 1;
     /**
@@ -444,6 +458,26 @@ export async function callLlm(
     }
     // 无密钥但显式放行内网的本地网关（Ollama 等）同样可调用
     if (!llmProviderReady(provider)) continue;
+    readySeen += 1;
+    const bKey = providerBreakerKey(provider);
+    let halfOpenProbe = false;
+    if (breaker) {
+      const acq = breaker.tryAcquire(bKey);
+      if (!acq.allowed) {
+        skippedByCircuit += 1;
+        continue;
+      }
+      halfOpenProbe = acq.halfOpenProbe;
+    }
+    if (resolved.source === "user" && source === "fallback" && !fallbackSystemHold) {
+      const sysQuota = await reserveLlmQuota(ctx, opts.identity ?? null, { source: "system" });
+      if (!sysQuota.ok) {
+        if (halfOpenProbe && breaker) breaker.releaseProbe(bKey);
+        lastError = new LlmError("rate_limit", "系统备用模型池额度已用尽", 429);
+        break;
+      }
+      fallbackSystemHold = sysQuota.hold;
+    }
     /**
      * 换下一家之前先等（决策见 planLlmRetryWait）。等待放在轮次开头而不是失败的
      * catch 里：最后一家失败之后已经没有候选可打，在那里等待等于让用户白等。
@@ -462,9 +496,19 @@ export async function callLlm(
        */
       if (!(await backoff.sleep(plan.waitMs, opts.signal))) break;
     }
+    // 分跳预算切片（本地 Phase B）：后面还有就绪候选时，本跳最多吃剩余预算的 65%，
+    // 防主模型挂起把总预算烧光、备用池连一次请求都发不出。
+    const remainingAfter = readyTotal - readySeen;
+    let hopDeadlineAt = opts.deadlineAt;
+    if (opts.deadlineAt !== undefined && remainingAfter > 0) {
+      const rem = opts.deadlineAt - Date.now();
+      if (rem > 4_000) {
+        hopDeadlineAt = Date.now() + Math.max(3_000, Math.floor(rem * 0.65));
+      }
+    }
     // 深度思考：调用点显式指定优先，否则用该 provider 的配置默认值（产品默认开）
     const thinking = opts.thinking ?? provider.thinking ?? true;
-    const chatOpts: ChatOptions = { ...baseChatOpts, thinking };
+    const chatOpts: ChatOptions = { ...baseChatOpts, deadlineAt: hopDeadlineAt, thinking };
     const effectiveProvider: LlmProvider = opts.timeoutMs
       ? { ...provider, timeoutMs: Math.max(provider.timeoutMs ?? 20_000, opts.timeoutMs) }
       : provider;
@@ -473,6 +517,7 @@ export async function callLlm(
       const res = await chatCompletion(effectiveProvider, chatOpts);
       const latencyMs = res.latencyMs || (Date.now() - startedAt);
       budget.recordSuccess();
+      if (breaker) breaker.recordSuccess(bKey);
 
       await ctx.repo.recordLlmUsage({
         scenario: opts.scenario,
@@ -513,16 +558,29 @@ export async function callLlm(
        * ② 不写 ok:false 的用量行——取消不是模型坏，记进来会把
        *    「用户等太久放弃」算进大盘失败率，让真实故障被稀释。
        */
-      if (opts.signal?.aborted) break;
+      if (opts.signal?.aborted) {
+        if (halfOpenProbe && breaker) breaker.releaseProbe(bKey);
+        break;
+      }
       /**
        * 上游网关把「取消」当 200 正常回答返回（content = 用户已取消）时，
        * 这里会收到 code=cancelled。它不是模型故障：
        * ① 不打备用池——再打一次只会再拿到一条取消提示或重复回答；
        * ② 不写 ok:false 的用量行——取消不是失败，记进来会稀释真实故障率。
        */
-      if (err instanceof LlmError && err.code === "cancelled") break;
+      if (err instanceof LlmError && err.code === "cancelled") {
+        if (halfOpenProbe && breaker) breaker.releaseProbe(bKey);
+        break;
+      }
       const latencyMs = Date.now() - startedAt;
       const errorCode = err instanceof LlmError ? err.code : "unknown";
+      if (breaker) {
+        if (isRetryableLlmCode(errorCode, err instanceof LlmError ? err.status : undefined)) {
+          breaker.recordFailure(bKey, err instanceof Error ? err.message : String(err));
+        } else if (halfOpenProbe) {
+          breaker.releaseProbe(bKey);
+        }
+      }
 
       await ctx.repo.recordLlmUsage({
         scenario: opts.scenario,
@@ -547,8 +605,15 @@ export async function callLlm(
       failures += 1;
     }
   }
+  } finally {
+    if (fallbackSystemHold) await settleLlmQuota(ctx, fallbackSystemHold);
+  }
 
-  const finalError = lastError ?? new LlmError("config", "当前未配置有效的模型 API 密钥");
+  const finalError =
+    lastError ??
+    (skippedByCircuit > 0 && skippedByCircuit === readyTotal
+      ? new LlmError("circuit_open" as never, "所有可用模型均处于熔断冷却中，请稍后重试", 503)
+      : new LlmError("config", "当前未配置有效的模型 API 密钥"));
   if (cache && cacheKey && leaderReject) {
     leaderReject(finalError);
     if (cache.inflight.get(cacheKey) === leaderPromise) cache.inflight.delete(cacheKey);
@@ -631,15 +696,41 @@ export async function* callLlmStream(
     random: opts.backoff?.random ?? Math.random,
   };
   const budget = opts.retryBudget ?? fallbackRetryBudget;
+  const breaker = opts.breaker === undefined ? defaultLlmBreaker : opts.breaker;
+  const readyTotal = candidates.filter((c) => llmProviderReady(c.provider)).length;
+  let skippedByCircuit = 0;
+  let readySeen = 0;
+  let fallbackSystemHold: LlmQuotaHold | null = null;
 
   let lastError: unknown = null;
   let failures = 0;
+  try {
   for (const { provider, source } of candidates) {
     if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) {
       lastError ??= new LlmError("timeout", "模型流式调用已超出总预算");
       break;
     }
     if (!llmProviderReady(provider)) continue;
+    readySeen += 1;
+    const bKey = providerBreakerKey(provider);
+    let halfOpenProbe = false;
+    if (breaker) {
+      const acq = breaker.tryAcquire(bKey);
+      if (!acq.allowed) {
+        skippedByCircuit += 1;
+        continue;
+      }
+      halfOpenProbe = acq.halfOpenProbe;
+    }
+    if (resolved.source === "user" && source === "fallback" && !fallbackSystemHold) {
+      const sysQuota = await reserveLlmQuota(ctx, opts.identity ?? null, { source: "system" });
+      if (!sysQuota.ok) {
+        if (halfOpenProbe && breaker) breaker.releaseProbe(bKey);
+        lastError = new LlmError("rate_limit", "系统备用模型池额度已用尽", 429);
+        break;
+      }
+      fallbackSystemHold = sysQuota.hold;
+    }
     /** 与非流式同一套等待决策（见 callLlm）；此时还没有字节出门，等待可被「停止」打断 */
     if (failures > 0) {
       const plan = planLlmRetryWait({
@@ -651,8 +742,16 @@ export async function* callLlmStream(
       if (!plan.proceed) break;
       if (!(await backoff.sleep(plan.waitMs, opts.signal))) break;
     }
+    const remainingAfter = readyTotal - readySeen;
+    let hopDeadlineAt = opts.deadlineAt;
+    if (opts.deadlineAt !== undefined && remainingAfter > 0) {
+      const rem = opts.deadlineAt - Date.now();
+      if (rem > 4_000) {
+        hopDeadlineAt = Date.now() + Math.max(3_000, Math.floor(rem * 0.65));
+      }
+    }
     const thinking = opts.thinking ?? provider.thinking ?? true;
-    const chatOpts: ChatOptions = { ...baseChatOpts, thinking };
+    const chatOpts: ChatOptions = { ...baseChatOpts, deadlineAt: hopDeadlineAt, thinking };
     const effectiveProvider: LlmProvider = opts.timeoutMs
       ? { ...provider, timeoutMs: Math.max(provider.timeoutMs ?? 20_000, opts.timeoutMs) }
       : provider;
@@ -665,6 +764,7 @@ export async function* callLlmStream(
         if (event.type === "delta" || event.type === "reasoning") emitted = true;
         if (event.type === "end") {
           budget.recordSuccess();
+          if (breaker) breaker.recordSuccess(bKey);
           await ctx.repo.recordLlmUsage({
             scenario: opts.scenario,
             source,
@@ -685,10 +785,23 @@ export async function* callLlmStream(
     } catch (err) {
       lastError = err;
       // 客户端取消 / 上游取消：不打备用池、不写失败用量（与非流式同口径）
-      if (opts.signal?.aborted) throw err;
-      if (err instanceof LlmError && err.code === "cancelled") throw err;
+      if (opts.signal?.aborted) {
+        if (halfOpenProbe && breaker) breaker.releaseProbe(bKey);
+        throw err;
+      }
+      if (err instanceof LlmError && err.code === "cancelled") {
+        if (halfOpenProbe && breaker) breaker.releaseProbe(bKey);
+        throw err;
+      }
       const latencyMs = Date.now() - startedAt;
       const errorCode = err instanceof LlmError ? err.code : "unknown";
+      if (breaker) {
+        if (isRetryableLlmCode(errorCode, err instanceof LlmError ? err.status : undefined)) {
+          breaker.recordFailure(bKey, err instanceof Error ? err.message : String(err));
+        } else if (halfOpenProbe) {
+          breaker.releaseProbe(bKey);
+        }
+      }
       await ctx.repo.recordLlmUsage({
         scenario: opts.scenario,
         source,
@@ -708,8 +821,14 @@ export async function* callLlmStream(
       failures += 1;
     }
   }
+  } finally {
+    if (fallbackSystemHold) await settleLlmQuota(ctx, fallbackSystemHold);
+  }
 
   if (lastError) throw lastError;
+  if (skippedByCircuit > 0 && skippedByCircuit === readyTotal) {
+    throw new LlmError("circuit_open" as never, "所有可用模型均处于熔断冷却中，请稍后重试", 503);
+  }
   throw new LlmError("config", "当前未配置有效的模型 API 密钥");
 }
 

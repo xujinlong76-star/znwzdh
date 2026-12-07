@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { canonicalizeUrl, httpUrl, SubmissionReviewInput } from "@navhub/core";
 import { extractMetadata, guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
+import { dispatchSitePublished } from "../site-events.ts";
 import { resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, type LlmQuotaError, type LlmQuotaHold } from "../llm-quota.ts";
@@ -447,7 +448,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
    * 比全局限流（300/min）严格得多：5 次/小时/IP，防垃圾提交。
    * 重复 URL 返回 409（与 create_site 一致的去重语义）。
    */
-  app.post("/api/submissions", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
+  app.post("/api/submissions", { config: { scope: "public", rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
     const body = z.object({
       title: z.string().min(1).max(120),
       url: httpUrl(),
@@ -607,10 +608,8 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         // 而调用方拿到的回执还报着另一个 siteId——这是最难排查的一类误审。
         // 扫描全量投稿（listSites 上限 1000，撞号可能落在第 1001 条之后），
         // 多义编号直接 409 并给出可选 siteId，让管理员用精确 id 重试。
-        const rows = await ctx.repo.raw(
-          "SELECT id FROM sites WHERE source = 'submission' AND deleted_at IS NULL",
-        );
-        const matched = rows.map((r) => String(r.id)).filter((id) => submissionNumber(id) === wanted);
+        const ids = await ctx.repo.listSubmissionSiteIds();
+        const matched = ids.filter((id) => submissionNumber(id) === wanted);
         if (matched.length > 1) {
           return {
             ...sendError(reply, 409, undefined, "投稿编号存在冲突，请改用站点 siteId 重试"),
@@ -634,10 +633,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const review = await generateReviewReason(ctx, site, body.data.action, body.data.reason ?? null, req.auth.actor ?? null);
     const reviewReason = review.text;
     const reviewed = await ctx.repo.withTransaction(async () => {
-      await ctx.repo.raw(
-        "SELECT id FROM sites WHERE id = ?" + ctx.repo.rowLockClause,
-        [siteId],
-      );
+      await ctx.repo.lockSiteRow(siteId);
       const current = await ctx.repo.getSite(siteId);
       if (!current || current.source !== "submission") return null;
       // 收录汇报：通过/未通过都写「状态 + 原因」，反馈目录据此展示（复审覆盖写）。
@@ -657,8 +653,8 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         action: body.data.action === "approve" ? "submission.approve" : "submission.reject",
         target: siteId, diff: { url: current.url, title: current.title, reason: body.data.reason ?? null },
       });
-      const mapping = (await ctx.repo.raw("SELECT identity FROM submission_owners WHERE site_id = ?", [siteId]))[0];
-      const owner = mapping ? await ctx.repo.resolveIdentity(String(mapping.identity)) : null;
+      const ownerIdentity = await ctx.repo.getSubmissionOwnerIdentity(siteId);
+      const owner = ownerIdentity ? await ctx.repo.resolveIdentity(ownerIdentity) : null;
       if (owner && owner !== ADMIN_NOTIFICATION_IDENTITY && !owner.startsWith("anon-") && owner !== "anonymous") {
         await ctx.repo.emitNotification({
           identity: owner,
@@ -673,6 +669,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     if (!reviewed) { return { ...sendError(reply, 404, undefined, "投稿不存在"), success: false }; }
     if (body.data.action === "approve") {
       await indexSite(ctx, reviewed.id, reviewed.title, reviewed.description ?? null, reviewed.url);
+      void dispatchSitePublished(ctx, { id: reviewed.id, title: reviewed.title, url: reviewed.url });
       // 待找匹配通知（搜索容错纠错 · 出口一，v1 只钩投稿审核通过）：
       // 命中则站内通知一次（幂等键 + 状态机，一条待找只通知一次）。
       // 通知失败不影响审核结果本身（审核已提交，匹配是附加动作）。

@@ -74,7 +74,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
    */
   app.post("/api/events", {
     // 测试进程放宽，避免套件内多次上报被限流互相拖累（与 archive 等路由同口径）
-    config: { rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 120, timeWindow: "1 minute" } },
+    config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 120, timeWindow: "1 minute" } },
     bodyLimit: 16 * 1024,
   }, async (req, reply) => {
     const body = z.object({

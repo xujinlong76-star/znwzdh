@@ -70,7 +70,7 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     return { ok: true, recorded: true };
   });
 
-  app.delete("/api/search-history/:id", async (req, reply) => {
+  app.delete("/api/search-history/:id", { config: { scope: "public" } }, async (req, reply) => {
     const raw = (req.params as { id: string }).id;
     const id = Number(raw);
     if (!Number.isFinite(id) || id <= 0) { return sendError(reply, 400, undefined, "id 无效"); }
@@ -85,7 +85,7 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     return { ok: true };
   });
 
-  app.delete("/api/search-history", async (req, reply) => {
+  app.delete("/api/search-history", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
     if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
@@ -101,7 +101,7 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
    * 替代前端「逐条 DELETE 串行循环」：几十条零结果记录的清理从 N 次往返变 1 次。
    * 归属校验与单删同口径（user_id 过滤），不属于该身份的 id 静默不计入删除数。
    */
-  app.post("/api/search-history/batch-delete", async (req, reply) => {
+  app.post("/api/search-history/batch-delete", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
     if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }

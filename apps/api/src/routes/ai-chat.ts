@@ -12,9 +12,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
-import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
-import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
-import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
+import { invokeLlmGateway } from "../llm-gateway.ts";
+import { INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { retrieveCopilotCandidates, retrievalQueryOf } from "./copilot.ts";
 import { identityTrusted, requestIdentityOf } from "./shared.ts";
 import {
@@ -64,100 +63,88 @@ export const aiChatRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       const startedAt = Date.now();
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
-      const llm = await resolveLlm(ctx, identity);
-      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
-      const quotaInfo = quota.ok ? null : {
-        scope: quota.error.scope,
-        metric: quota.error.metric,
-        limit: quota.error.limit,
-        used: quota.error.used,
-        retryAfterSeconds: Math.max(1, Math.ceil(quota.error.retryAfterMs / 1000)),
-      };
-      if (!quota.ok) reply.header("retry-after", String(quotaInfo?.retryAfterSeconds));
 
-      try {
-        const categories = await ctx.repo.listCategories();
-        const categoryTitle = new Map(categories.map((c) => [c.id, c.title]));
+      const categories = await ctx.repo.listCategories();
+      const categoryTitle = new Map(categories.map((c) => [c.id, c.title]));
 
-        // 检索锚定：无论走模型还是本地兜底，能下发的站点都只出自这次真实召回。
-        const retrieval = await retrieveCopilotCandidates(ctx, retrievalQueryOf(message));
-        const candidates = retrieval.sites.slice(0, CANDIDATE_LIMIT);
-        const retrievalFailed = retrieval.failed;
+      // 检索锚定：无论走模型还是本地兜底，能下发的站点都只出自这次真实召回。
+      const retrieval = await retrieveCopilotCandidates(ctx, retrievalQueryOf(message));
+      const candidates = retrieval.sites.slice(0, CANDIDATE_LIMIT);
+      const retrievalFailed = retrieval.failed;
 
-        let mode: "ai" | "local" = "local";
-        let degraded: "unconfigured" | "quota" | "error" | null =
-          quotaInfo ? "quota" : llmProviderReadyAny(llm) ? null : "unconfigured";
-        let replyText: string | null = null;
-        let recommendations: FinderSite[] = [];
+      const candidateBlock = candidates.length > 0
+        ? candidates
+            .map((s) => `- [id:${s.id}] ${s.title}（${categoryTitle.get(s.categoryId) ?? "未分类"}）：${(s.description ?? "").slice(0, 60)}`)
+            .join("\n")
+        : "（本次站内检索没有召回到候选站点：不要推荐任何网站，只做导览说明或礼貌回应。）";
 
-        if (!degraded) {
-          try {
-            const candidateBlock = candidates.length > 0
-              ? candidates
-                  .map((s) => `- [id:${s.id}] ${s.title}（${categoryTitle.get(s.categoryId) ?? "未分类"}）：${(s.description ?? "").slice(0, 60)}`)
-                  .join("\n")
-              : "（本次站内检索没有召回到候选站点：不要推荐任何网站，只做导览说明或礼貌回应。）";
-            const res = await callLlm(ctx, llm, {
-              scenario: "ai_chat",
-              identity,
-              messages: [
-                { role: "system", content: `${CHAT_SYSTEM_PROMPT}\n\n候选站点：\n${candidateBlock}` },
-                ...history.map((t) => ({ role: t.role, content: t.content })),
-                { role: "user", content: message },
-              ],
-              json: true,
-              temperature: 0.4,
-              maxTokens: 700,
-              deadlineAt: startedAt + INTERACTIVE_LLM_BUDGET_MS,
+      const gw = await invokeLlmGateway(ctx, {
+        scenario: "ai_chat",
+        identity,
+        messages: [
+          { role: "system", content: `${CHAT_SYSTEM_PROMPT}\n\n候选站点：\n${candidateBlock}` },
+          ...history.map((t) => ({ role: t.role, content: t.content })),
+          { role: "user", content: message },
+        ],
+        json: true,
+        temperature: 0.4,
+        maxTokens: 700,
+        deadlineAt: startedAt + INTERACTIVE_LLM_BUDGET_MS,
+      });
+
+      const quotaInfo = gw.ok ? null : (gw.quotaInfo ?? null);
+      if (quotaInfo) reply.header("retry-after", String(quotaInfo.retryAfterSeconds));
+
+      let mode: "ai" | "local" = "local";
+      let degraded: "unconfigured" | "quota" | "error" | null = null;
+      let replyText: string | null = null;
+      let recommendations: FinderSite[] = [];
+
+      if (gw.ok) {
+        const output = parseChatModelOutput(gw.res.content || "", candidates);
+        if (output) {
+          mode = "ai";
+          replyText = output.reply;
+          const byId = new Map(candidates.map((s) => [s.id, s]));
+          recommendations = output.picks
+            .map((p) => byId.get(p.siteId))
+            .filter((s): s is NonNullable<typeof s> => Boolean(s))
+            .map((s) => {
+              const pick = output.picks.find((p) => p.siteId === s.id);
+              return finderSiteOf(s, pick?.reason || localReasonOf(s, categoryTitle.get(s.categoryId)));
             });
-            const output = parseChatModelOutput(res.content || "", candidates);
-            if (output) {
-              mode = "ai";
-              replyText = output.reply;
-              const byId = new Map(candidates.map((s) => [s.id, s]));
-              recommendations = output.picks
-                .map((p) => byId.get(p.siteId))
-                .filter((s): s is NonNullable<typeof s> => Boolean(s))
-                .map((s) => {
-                  const pick = output.picks.find((p) => p.siteId === s.id);
-                  return finderSiteOf(s, pick?.reason || localReasonOf(s, categoryTitle.get(s.categoryId)));
-                });
-            } else {
-              degraded = "error";
-            }
-          } catch {
-            degraded = "error";
-          }
+        } else {
+          degraded = "error";
         }
-
-        if (replyText === null) {
-          // 本地兜底：固定话术 + （找站意图时）本地检索直配卡片，理由用本地拼装不冒充 AI。
-          const local = localChatReply(message, {
-            candidateCount: candidates.length,
-            retrievalFailed,
-          });
-          replyText = local.reply;
-          if (local.attachCards) {
-            recommendations = candidates
-              .slice(0, LOCAL_CARD_LIMIT)
-              .map((s) => finderSiteOf(s, localReasonOf(s, categoryTitle.get(s.categoryId))));
-          }
-        }
-
-        return {
-          ok: true,
-          mode,
-          degraded,
-          reply: replyText,
-          recommendations,
-          categorySuggestions: recommendations.length === 0
-            ? suggestCategories(categories, message)
-            : [],
-          ...(quotaInfo ? { quota: quotaInfo } : {}),
-        };
-      } finally {
-        await settleLlmQuota(ctx, quota.ok ? quota.hold : null);
+      } else {
+        degraded = gw.degraded === "circuit_open" ? "error" : gw.degraded;
       }
+
+      if (replyText === null) {
+        // 本地兜底：固定话术 + （找站意图时）本地检索直配卡片，理由用本地拼装不冒充 AI。
+        const local = localChatReply(message, {
+          candidateCount: candidates.length,
+          retrievalFailed,
+        });
+        replyText = local.reply;
+        if (local.attachCards) {
+          recommendations = candidates
+            .slice(0, LOCAL_CARD_LIMIT)
+            .map((s) => finderSiteOf(s, localReasonOf(s, categoryTitle.get(s.categoryId))));
+        }
+      }
+
+      return {
+        ok: true,
+        mode,
+        degraded,
+        reply: replyText,
+        recommendations,
+        categorySuggestions: recommendations.length === 0
+          ? suggestCategories(categories, message)
+          : [],
+        ...(quotaInfo ? { quota: quotaInfo } : {}),
+      };
     },
   );
 };

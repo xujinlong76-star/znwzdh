@@ -8,7 +8,7 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import type { AppContext } from "../context.ts";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, notFound, unauthorized, forbidden, conflict } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, notFound, unauthorized, forbidden, conflict, userDomainWriteAllowed } from "./shared.ts";
 import {
   checkWorkspacePermission,
   type Workspace,
@@ -230,6 +230,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法创建工作空间");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
     const schema = z.object({
@@ -302,6 +303,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法修改工作空间");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
     const wsId = (req.params as { id: string }).id;
@@ -369,6 +371,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法删除工作空间");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
     const wsId = (req.params as { id: string }).id;
@@ -450,6 +453,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法变更空间成员");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
     const params = req.params as { id: string };
@@ -535,6 +539,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法移除空间成员");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
     const params = req.params as { id: string; userId: string };

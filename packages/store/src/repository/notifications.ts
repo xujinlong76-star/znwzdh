@@ -209,12 +209,20 @@ export async function relayNotifications(
           const exclusion = emailSeen.length ? ` AND id NOT IN (${emailSeen.map(() => "?").join(",")})` : "";
           const row = (await repo.raw(
             "SELECT id, identity, title, body, attempts FROM notification_outbox " +
-              "WHERE channel = 'email' AND status IN ('pending','deferred') AND attempts < ? " +
-              "AND (next_attempt_at IS NULL OR next_attempt_at <= ?)" +
+              "WHERE channel = 'email' AND attempts < ? " +
+              "AND ((status IN ('pending','deferred') AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) " +
+              "OR (status = 'sending' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?))" +
               exclusion + " ORDER BY created_at, id LIMIT 1" + lock,
-            [MAX_ATTEMPTS, cutoff, ...emailSeen],
+            [MAX_ATTEMPTS, cutoff, cutoff, ...emailSeen],
           ))[0];
           if (!row) return null;
+          // Phase C：事务内将已认领行置为 sending 租约态（5 分钟超时可回收），彻底消除 PG 多副本重复发信竞态
+          const leaseUntil = Date.now() + 300_000;
+          const leased = await repo.runCount(
+            "UPDATE notification_outbox SET status = 'sending', next_attempt_at = ? WHERE id = ? AND status IN ('pending','deferred','sending')",
+            [leaseUntil, String(row.id)],
+          );
+          if (leased !== 1) return null;
           claimed = { id: String(row.id), identity: String(row.identity), attempts: Number(row.attempts) };
           return claimed.id;
         });
@@ -226,7 +234,7 @@ export async function relayNotifications(
         if (!email) {
           // 用户没有邮箱：直接记失败，避免无限重试
           await repo.withTransaction(() => repo.runCount(
-            "UPDATE notification_outbox SET status = 'failed', last_error = ? WHERE id = ? AND status IN ('pending','deferred')",
+            "UPDATE notification_outbox SET status = 'failed', next_attempt_at = NULL, last_error = ? WHERE id = ? AND status IN ('sending','pending','deferred')",
             [EMAIL_DELIVERY_ERROR, c.id],
           ));
           result.failed++;
@@ -252,7 +260,7 @@ export async function relayNotifications(
           const exhausted = attempts >= MAX_ATTEMPTS;
           const changed = await repo.withTransaction(() => repo.runCount(
             "UPDATE notification_outbox SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ? " +
-              "WHERE id = ? AND status IN ('pending','deferred') AND attempts = ?",
+              "WHERE id = ? AND status IN ('sending','pending','deferred') AND attempts = ?",
             [attempts, exhausted ? "failed" : "deferred",
               exhausted ? null : Date.now() + RETRY_DELAY_MS * 2 ** (attempts - 1),
               sendResult.error ?? EMAIL_DELIVERY_ERROR,

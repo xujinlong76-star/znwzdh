@@ -20,6 +20,95 @@ import { SiteRelationSchema, SiteStatusSchema } from "./mcp-schemas.ts";
 import { TAXONOMY_PROPOSAL_KINDS } from "./taxonomy-governance.ts";
 import type { PluginKind } from "./plugin-manifest.ts";
 import type { Category, SearchHit, Site } from "./types.ts";
+import {
+  NewsItemSchema,
+  NewsListResponse,
+  NewsDetailResponse,
+  NewsCreateResponse,
+  NewsReviewResponse,
+} from "./contracts/news.ts";
+import {
+  SceneFavoritesMutationResponse,
+  SceneSubmissionItemSchema,
+  SceneSubmissionCreateResponse,
+  SceneSubmissionReviewResponse,
+} from "./contracts/scenes-write.ts";
+import { CrawlSourceSchema, CrawlSourceMutationResponse } from "./contracts/crawl-sources.ts";
+import { PublicPageViewSchema, PublicPageCreateResponse, PublicPageUpdateResponse } from "./contracts/public-pages.ts";
+import { VaultSyncWriteResponse, VaultSyncDeleteResponse, CrdtSyncWriteResponse } from "./contracts/sync.ts";
+import { AdminAiConfigMutationResponse } from "./contracts/ai-admin.ts";
+import {
+  CrawlCandidateReviewResponse,
+  CrawlGoldCaseCreateResponse,
+  CrawlGoldAnnotationResponse,
+  CrawlGoldAdjudicateResponse,
+  CrawlModerationPolicyResponse,
+} from "./contracts/crawl-ops.ts";
+import {
+  PluginSeedSyncResponse,
+  AdminPluginReviewModerateResponse,
+  PluginReviewUpsertResponse,
+  PluginReviewReplyResponse,
+  PluginReviewReportResponse,
+  PluginReportResponse,
+  PluginTapCreateResponse,
+  PluginTapSyncResponse,
+  PluginUrlHealthJobEnqueueResponse,
+  PluginUrlHealthJobCancelResponse,
+  PluginUrlHealthJobRetryResponse,
+} from "./contracts/plugins-write.ts";
+import {
+  UserAiConfigMutationResponse,
+  UserAiChatResponse,
+  AiChatResponse,
+  AiFindResponse,
+  VideoBiliSummaryResponse,
+  SceneGenerateResponse,
+  RetentionPreviewResponse,
+} from "./contracts/ai-interactive.ts";
+export {
+  NewsItemSchema,
+  NewsListResponse,
+  NewsDetailResponse,
+  NewsCreateResponse,
+  NewsReviewResponse,
+  SceneFavoritesMutationResponse,
+  SceneSubmissionItemSchema,
+  SceneSubmissionCreateResponse,
+  SceneSubmissionReviewResponse,
+  CrawlSourceSchema,
+  CrawlSourceMutationResponse,
+  PublicPageViewSchema,
+  PublicPageCreateResponse,
+  PublicPageUpdateResponse,
+  VaultSyncWriteResponse,
+  VaultSyncDeleteResponse,
+  CrdtSyncWriteResponse,
+  AdminAiConfigMutationResponse,
+  CrawlCandidateReviewResponse,
+  CrawlGoldCaseCreateResponse,
+  CrawlGoldAnnotationResponse,
+  CrawlGoldAdjudicateResponse,
+  CrawlModerationPolicyResponse,
+  PluginSeedSyncResponse,
+  AdminPluginReviewModerateResponse,
+  PluginReviewUpsertResponse,
+  PluginReviewReplyResponse,
+  PluginReviewReportResponse,
+  PluginReportResponse,
+  PluginTapCreateResponse,
+  PluginTapSyncResponse,
+  PluginUrlHealthJobEnqueueResponse,
+  PluginUrlHealthJobCancelResponse,
+  PluginUrlHealthJobRetryResponse,
+  UserAiConfigMutationResponse,
+  UserAiChatResponse,
+  AiChatResponse,
+  AiFindResponse,
+  VideoBiliSummaryResponse,
+  SceneGenerateResponse,
+  RetentionPreviewResponse,
+};
 
 /* ------------------------------------------------------------------ *
  * 站点（列表/搜索命中/关系来源共用）
@@ -2662,40 +2751,15 @@ export const AdminAiPricesResponse = z.looseObject({
   legacyUnitPriceRmb: z.number().nullable(),
 });
 
-/** 快讯单条结构（W355） */
-export const NewsItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  summary: z.string(),
-  sourceUrl: z.string().nullable(),
-  publishedAt: z.number(),
-  tags: z.array(z.string()),
-  status: z.enum(["pending", "approved", "rejected"]),
-  derivedFrom: z.string().nullable(),
-  siteIds: z.array(z.string()),
-});
-
-export const NewsListResponse = z.object({
+export const AccountLoginResponse = z.looseObject({
   ok: z.literal(true),
-  degraded: z.string().nullable(),
-  total: z.number().int().nonnegative(),
-  items: z.array(NewsItemSchema),
-});
-
-export const NewsDetailResponse = z.object({
-  ok: z.literal(true),
-  item: NewsItemSchema,
-});
-
-export const NewsCreateResponse = z.object({
-  ok: z.literal(true),
-  item: NewsItemSchema,
-});
-
-export const NewsReviewResponse = z.object({
-  ok: z.literal(true),
-  item: NewsItemSchema.nullable(),
-  note: z.string().optional(),
+  user: z.looseObject({
+    id: z.string(),
+    username: z.string(),
+    email: z.string().nullable(),
+    role: z.string(),
+    emailVerified: z.boolean(),
+  }),
 });
 
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
@@ -3006,9 +3070,59 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/account/resend-verification": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
+
   /* 快讯栏目（W355） */
   "GET /api/news": { schema: NewsListResponse, name: "NewsListResponse" },
   "GET /api/news/{id}": { schema: NewsDetailResponse, name: "NewsDetailResponse" },
   "POST /api/news": { schema: NewsCreateResponse, name: "NewsCreateResponse", status: "201" },
   "POST /api/admin/news/{id}/review": { schema: NewsReviewResponse, name: "NewsReviewResponse" },
+
+  /* 场景域写接口（Wave 2 P1-4） */
+  "POST /api/me/scene-favorites": { schema: SceneFavoritesMutationResponse, name: "SceneFavoritesMutationResponse", status: "201" },
+  "DELETE /api/me/scene-favorites/{sceneId}": { schema: SceneFavoritesMutationResponse, name: "SceneFavoritesMutationResponse" },
+  "POST /api/scenes/submissions": { schema: SceneSubmissionCreateResponse, name: "SceneSubmissionCreateResponse", status: "201" },
+  "PATCH /api/admin/scene-submissions/{id}": { schema: SceneSubmissionReviewResponse, name: "SceneSubmissionReviewResponse" },
+
+  /* 采集来源注册表、公开页、加密同步与管理端 AI 配置（Round 2 P1-4 收口 14 条） */
+  "POST /api/admin/crawl-sources": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
+  "PATCH /api/admin/crawl-sources/{id}": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
+  "DELETE /api/admin/crawl-sources/{id}": { schema: OkResponse, name: "OkResponse" },
+  "POST /api/public-pages": { schema: PublicPageCreateResponse, name: "PublicPageCreateResponse", status: "201" },
+  "PATCH /api/public-pages/{slug}": { schema: PublicPageUpdateResponse, name: "PublicPageUpdateResponse" },
+  "DELETE /api/public-pages/{slug}": { schema: OkResponse, name: "OkResponse" },
+  "PUT /api/vault/sync": { schema: VaultSyncWriteResponse, name: "VaultSyncWriteResponse" },
+  "DELETE /api/vault/sync": { schema: VaultSyncDeleteResponse, name: "VaultSyncDeleteResponse" },
+  "POST /api/crdt/sync": { schema: CrdtSyncWriteResponse, name: "CrdtSyncWriteResponse" },
+  "DELETE /api/crdt/sync": { schema: OkResponse, name: "OkResponse" },
+  "PUT /api/admin/ai/config": { schema: AdminAiConfigMutationResponse, name: "AdminAiConfigMutationResponse" },
+  "POST /api/admin/ai/config/reset": { schema: AdminAiConfigMutationResponse, name: "AdminAiConfigMutationResponse" },
+  "POST /api/admin/ai/config/rotate-key": { schema: AdminAiConfigMutationResponse, name: "AdminAiConfigMutationResponse" },
+  "PUT /api/admin/ai/prices": { schema: AdminAiPricesResponse, name: "AdminAiPricesResponse" },
+
+  /* 采集运营、插件治理与 AI 交互写路由（Round 3 P1-4 收口 25 条，写契约跨过 80%） */
+  "POST /api/admin/crawl/candidates/{id}/review": { schema: CrawlCandidateReviewResponse, name: "CrawlCandidateReviewResponse" },
+  "POST /api/admin/crawl/moderation-gold-cases": { schema: CrawlGoldCaseCreateResponse, name: "CrawlGoldCaseCreateResponse", status: "201" },
+  "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": { schema: CrawlGoldAnnotationResponse, name: "CrawlGoldAnnotationResponse" },
+  "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": { schema: CrawlGoldAdjudicateResponse, name: "CrawlGoldAdjudicateResponse" },
+  "PUT /api/admin/crawl-moderation/policy": { schema: CrawlModerationPolicyResponse, name: "CrawlModerationPolicyResponse" },
+  "POST /api/admin/plugins/seed-sync": { schema: PluginSeedSyncResponse, name: "PluginSeedSyncResponse" },
+  "PATCH /api/admin/plugin-reviews/{id}": { schema: AdminPluginReviewModerateResponse, name: "AdminPluginReviewModerateResponse" },
+  "POST /api/plugins/{slug}/reviews": { schema: PluginReviewUpsertResponse, name: "PluginReviewUpsertResponse", status: "201" },
+  "POST /api/plugins/{slug}/reviews/{id}/reply": { schema: PluginReviewReplyResponse, name: "PluginReviewReplyResponse" },
+  "POST /api/plugins/{slug}/reviews/{id}/report": { schema: PluginReviewReportResponse, name: "PluginReviewReportResponse" },
+  "POST /api/plugins/{slug}/report": { schema: PluginReportResponse, name: "PluginReportResponse" },
+  "POST /api/plugins/taps": { schema: PluginTapCreateResponse, name: "PluginTapCreateResponse" },
+  "DELETE /api/plugins/taps/{id}": { schema: OkResponse, name: "OkResponse" },
+  "POST /api/plugins/taps/{id}/sync": { schema: PluginTapSyncResponse, name: "PluginTapSyncResponse" },
+  "POST /api/plugins/url-health/jobs": { schema: PluginUrlHealthJobEnqueueResponse, name: "PluginUrlHealthJobEnqueueResponse", status: "202" },
+  "POST /api/plugins/url-health/jobs/{id}/cancel": { schema: PluginUrlHealthJobCancelResponse, name: "PluginUrlHealthJobCancelResponse" },
+  "POST /api/plugins/url-health/jobs/{id}/retry": { schema: PluginUrlHealthJobRetryResponse, name: "PluginUrlHealthJobRetryResponse" },
+  "PUT /api/user/ai/config": { schema: UserAiConfigMutationResponse, name: "UserAiConfigMutationResponse" },
+  "DELETE /api/user/ai/config": { schema: UserAiConfigMutationResponse, name: "UserAiConfigMutationResponse" },
+  "POST /api/user/ai/chat": { schema: UserAiChatResponse, name: "UserAiChatResponse" },
+  "POST /api/ai/chat": { schema: AiChatResponse, name: "AiChatResponse" },
+  "POST /api/ai/find": { schema: AiFindResponse, name: "AiFindResponse" },
+  "POST /api/videos/bili-summary": { schema: VideoBiliSummaryResponse, name: "VideoBiliSummaryResponse" },
+  "POST /api/scenes/generate": { schema: SceneGenerateResponse, name: "SceneGenerateResponse" },
+  "POST /api/jobs/retention/preview": { schema: RetentionPreviewResponse, name: "RetentionPreviewResponse" },
 };

@@ -120,12 +120,12 @@ export async function pruneHealthChecks(repo: Repository, before: number): Promi
   return repo.runCount("DELETE FROM health_checks WHERE checked_at < ?", [before]);
 }
 
-// 点击计数 +1 并刷新最后访问时间
+// 点击计数 +1 并刷新最后访问时间；刻意不碰 updated_at，避免破坏 30 天元数据陈旧判定并触发无关目录刷新
 export async function bumpVisit(repo: Repository, siteId: string): Promise<void> {
   const now = Date.now();
   await repo.run(
-    "UPDATE sites SET visit_count = visit_count + 1, last_visited_at = ?, updated_at = ? WHERE id = ?",
-    [now, now, siteId],
+    "UPDATE sites SET visit_count = visit_count + 1, last_visited_at = ? WHERE id = ?",
+    [now, siteId],
   );
 }
 

@@ -35,7 +35,7 @@ const API_ROOT = resolve(HERE, "..");
 
 const ALLOWED_TYPES = new Set(["counter", "gauge", "summary", "histogram"]);
 /** 新增标签必须显式更新这里——这是防止「原始 URL / 用户输入进标签」的最后一道闸。 */
-const ALLOWED_LABELS = new Set(["method", "route", "status", "name", "channel", "decision", "mode", "node", "component", "scope", "metric", "le", "result", "state", "kind", "outcome", "reason"]);
+const ALLOWED_LABELS = new Set(["method", "route", "status", "name", "channel", "decision", "mode", "node", "component", "scope", "metric", "le", "result", "state", "kind", "outcome", "reason", "op"]);
 /**
  * 白名单只锁住标签**名**；名合规但值无界一样会打爆基数（把 identity 塞进 scope，
  * /metrics 的序列数就随用户数增长，抓取本身变成 DoS）。所以枚举型标签连值一起锁。
@@ -48,7 +48,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   result: new Set(["hit", "miss", "shared"]),
   // 版本号健康度（P1-1）：三态固定，缺序列等于状态未知
   state: new Set(["ok", "triggers_missing", "unreadable"]),
-  // 任务队列（P1-4）：kind 必须与 JOB_KINDS 逐字一致（21 个固定值），
+  // 任务队列（P1-4）：kind 必须与 JOB_KINDS 逐字一致（22 个固定值），
   // 任何新增 kind 都会在这里被拦下来——否则新任务的指标会静默缺席。
   kind: new Set([
     "health_check",
@@ -63,6 +63,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     "plugin_governance",
     "user_data_audit",
     "backup_restore",
+    "scheduled_backup",
     "hotlist_refresh",
     "daily_brief",
     "drama_update_check",
@@ -77,6 +78,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   // 有界枚举。这两组值由 @navhub/ai 传进来（不是本包的常量），正是「外部输入借道
   // 标签把基数撑爆」最现实的入口——所以在这里逐值锁死，新原因必须先登记。
   outcome: new Set(["ok", "http_error", "blocked", "network_error"]),
+  op: new Set(["raw", "run", "runCount"]),
   reason: new Set([
     "malformed",
     "protocol",
@@ -403,6 +405,8 @@ describe("Prometheus 指标格式", () => {
       navhub_categories_total gauge
       navhub_dashboard_cache_total counter
       navhub_dashboard_refresh_seconds gauge
+      navhub_db_slow_queries_total counter
+      navhub_db_slow_query_max_ms gauge
       navhub_embedding_ready gauge
       navhub_http_request_duration_seconds histogram
       navhub_http_requests_total counter
@@ -414,6 +418,7 @@ describe("Prometheus 指标格式", () => {
       navhub_job_timeouts_total counter
       navhub_jobs_pending gauge
       navhub_jobs_running gauge
+      navhub_llm_circuit_open gauge
       navhub_llm_quota_rejected_by_reservation_total counter
       navhub_llm_quota_rejected_total counter
       navhub_llm_quota_reservations_active gauge

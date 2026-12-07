@@ -22,7 +22,7 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * OAuth 登录后由 Web 前端调用：把 GitHub 身份 upsert 进 users 表，
    * 返回 canonical userId（后续收藏夹 / 画像都用它，保证多端一致）。
    */
-  app.post("/api/users/sync", async (req, reply) => {
+  app.post("/api/users/sync", { config: { scope: "public" } }, async (req, reply) => {
     // 身份伪造面：开放模式保持历史行为；开启鉴权后必须带有效 token，
     // 否则任意调用方可冒用任意 provider:providerId 写入 users 表。
     if (!identityAllowed(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }

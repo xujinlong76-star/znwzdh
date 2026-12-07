@@ -85,3 +85,29 @@ export async function listSubmissionFeedback(
     reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
   }));
 }
+
+/** 列出所有未删除投稿站点的 id（供 djb2 编号兼容查找使用） */
+export async function listSubmissionSiteIds(repo: Repository): Promise<string[]> {
+  const rows = await repo.raw(
+    "SELECT id FROM sites WHERE source = 'submission' AND deleted_at IS NULL",
+  );
+  return rows.map((r) => String(r.id));
+}
+
+/** 事务内锁定指定站点行（PG 走 FOR UPDATE，SQLite 为只读探针） */
+export async function lockSiteRow(repo: Repository, siteId: string): Promise<void> {
+  await repo.raw("SELECT id FROM sites WHERE id = ?" + repo.rowLockClause, [siteId]);
+}
+
+/** 查询投稿站点的归属身份（无记录返回 null） */
+export async function getSubmissionOwnerIdentity(
+  repo: Repository,
+  siteId: string,
+): Promise<string | null> {
+  const rows = await repo.raw(
+    "SELECT identity FROM submission_owners WHERE site_id = ?",
+    [siteId],
+  );
+  const first = rows[0] as { identity?: unknown } | undefined;
+  return first?.identity != null ? String(first.identity) : null;
+}

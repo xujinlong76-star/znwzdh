@@ -202,7 +202,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         const siteNodeId = `site_${site.id}`;
         if (!nodeIds.has(siteNodeId)) {
           nodeIds.add(siteNodeId);
-          const clickCount = Number((site as any).clickCount) || 0;
+          const clickCount = Number(site.visitCount) || 0;
           const val = Math.max(8, Math.min(16, clickCount + 8));
           nodes.push({
             id: siteNodeId,

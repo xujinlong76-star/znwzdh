@@ -5,7 +5,7 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, userDomainWriteAllowed } from "./shared.ts";
 import {
   compactOperationLogs,
   mergeOperationLogs,
@@ -60,6 +60,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
+    if (!userDomainWriteAllowed(req as never, "write")) { return sendError(reply, 403, "READONLY_TOKEN", "当前令牌为只读，无法写入 CRDT 同步日志"); }
     // 写入落 canonical：否则会在 `crdt:<旧id>` 另起一行孤儿日志
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const body = z.object({
@@ -99,7 +100,15 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       videoProgress: {},
     };
 
+    const MAX_CRDT_PAYLOAD_BYTES = 512 * 1024;
+    const maxAllowedTs = Date.now() + 60_000;
+    const clampedIncoming: CRDTOperation[] = (body.data.operations as CRDTOperation[]).map((op) => ({
+      ...op,
+      timestamp: Math.min(op.timestamp, maxAllowedTs),
+    }));
+
     const maxRetries = 3;
+    let saved = false;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       const existing = await ctx.repo.getUserVault(crdtKey);
       let serverOps: CRDTOperation[] = [];
@@ -112,7 +121,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         } catch { /* 容错 */ }
       }
 
-      const merged = mergeOperationLogs(serverOps, body.data.operations as CRDTOperation[]);
+      const merged = mergeOperationLogs(serverOps, clampedIncoming);
       finalOps = merged.length > 100 ? compactOperationLogs(merged) : merged;
       reduced = reduceOperationsToState(finalOps);
 
@@ -122,16 +131,23 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         state: reduced,
         updatedAt: Date.now(),
       });
+      const payloadBytes = Buffer.byteLength(payloadStr, "utf8");
+      if (payloadBytes > MAX_CRDT_PAYLOAD_BYTES) {
+        reply.code(413);
+        return { error: `CRDT 日志体积超过上限（${payloadBytes} > ${MAX_CRDT_PAYLOAD_BYTES} 字节）` };
+      }
 
       const expectedVersion = existing?.version ?? 0;
       const saveRes = await ctx.repo.saveUserVaultIfUnchanged(crdtKey, payloadStr, expectedVersion);
       if (saveRes.ok) {
+        saved = true;
         break;
       }
-      if (attempt === maxRetries - 1) {
-        // 重试耗尽后的兜底保底写入
-        await ctx.repo.saveUserVault(crdtKey, payloadStr);
-      }
+    }
+    if (!saved) {
+      // Phase C：CAS 重试耗尽返回 409 由客户端拉新重放，绝不再无条件覆写抹掉并发编辑
+      reply.code(409);
+      return { ok: false, error: "CONFLICT", message: "CRDT 并发同步冲突，请稍后重试" };
     }
 
     return {
@@ -150,6 +166,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
+    if (!userDomainWriteAllowed(req as never, "write")) { return sendError(reply, 403, "READONLY_TOKEN", "当前令牌为只读，无法清空 CRDT 同步日志"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const crdtKey = "crdt:" + identity;
     // 删除前先读现状：审计记录要能区分「删掉了 N 条操作」与「本来就没有日志」。

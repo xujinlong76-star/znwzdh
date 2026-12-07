@@ -261,6 +261,14 @@ export async function handleDataRetention(
     ? await applyRetentionSideEffects(ctx, payload)
     : await previewRetentionSideEffects(ctx, payload);
   Object.assign(summary, sideEffects);
+  if (apply && ctx.db.dialect === "sqlite" && ctx.db.sqlite) {
+    try {
+      ctx.db.sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      summary.walCheckpointed = true;
+    } catch {
+      summary.walCheckpointed = false;
+    }
+  }
   await ctx.repo.recordEvent("data_retention", { meta: summary }).catch(() => {
     // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
   });

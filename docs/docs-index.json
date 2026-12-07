@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-06T13:28:28.646Z",
+  "generatedAt": "2026-12-06T16:41:56.982Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 171,
+    "docsMdDisk": 176,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 58
+    "scriptsCheckMjs": 59
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -164,6 +164,12 @@
       "status": "proposal"
     },
     {
+      "path": "FAKE-FEATURES-SWEEP-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "GATES-OPERATIONS.md",
       "tracked": true,
       "source": "git-tracked",
@@ -249,6 +255,12 @@
     },
     {
       "path": "QA-收藏可达性测试计划-W147.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "RELEASE-CHECKLIST-2026-12-19.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -680,6 +692,12 @@
       "status": "historical"
     },
     {
+      "path": "design/dark-mode-landing-order-2026-12-19.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "design/diy-bento-recheck-2026-11-27.md",
       "tracked": false,
       "source": "disk-extra",
@@ -705,6 +723,12 @@
     },
     {
       "path": "design/quick-news-column-visual-spec-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/scene-category-design-language-2026-12-04.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -939,6 +963,12 @@
     },
     {
       "path": "specs/SPEC-可达性治理-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-场景词一级导航-2026-12-04.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1228,6 +1258,10 @@
       {
         "file": "check-dead-modules.mjs",
         "purpose": "死模块候选扫描棘轮：overlay 内 0 引用模块，仅「不在基线里的新候选」判红；BASELINE_NOTES 逐份登记 keep/delete 结论"
+      },
+      {
+        "file": "check-file-line-ratchet.mjs",
+        "purpose": "文件行数棘轮：源码文件 1000 行阈值，存量巨石逐个登记基线（file-line-ratchet-baseline.json，含拆分批次）只降不升，新文件超阈值或基线文件回增判红；--update-baseline 只收紧"
       },
       {
         "file": "check-tag-data.mjs",

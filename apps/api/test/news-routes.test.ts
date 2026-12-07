@@ -18,8 +18,7 @@ import { recordNewSiteNews } from "../src/news.ts";
 
 const SECRET = "news-routes-secret";
 const USER = "github:news-user";
-// v3 签名（ts+nonce，时间窗 ±300s、nonce 防重放）——新基的签名钩子默认按新版校验，
-// v1 静态 hex 在 strict 模式下会被判 legacy-disabled 并剥掉身份头，表现为 401。
+// v3 签名（ts+nonce，时间窗 ±300s、nonce 防重放）
 function signedUserHeaders() {
   const ts = Math.floor(Date.now() / 1000);
   const nonce = randomBytes(16).toString("hex");
@@ -48,8 +47,6 @@ let app: Awaited<ReturnType<typeof buildServer>>;
 let prevIdentitySecret: string | undefined;
 
 beforeAll(async () => {
-  // loadConfig 的 identitySecret 只从 NAVHUB_IDENTITY_SECRET 读取（入参同名字段不生效），
-  // 这里显式设 env 再 loadConfig，才能让 authRequired 模式下的身份签名链真正生效。
   prevIdentitySecret = process.env.NAVHUB_IDENTITY_SECRET;
   process.env.NAVHUB_IDENTITY_SECRET = SECRET;
   dir = mkdtempSync(join(tmpdir(), "navhub-news-"));
@@ -231,5 +228,40 @@ describe("C 管道 recordNewSiteNews", () => {
     expect(item.siteIds).toContain("site-42");
     const read = (await ctx.repo.getNewsItem(item.id))!;
     expect(read.status).toBe("approved");
+  });
+
+  it("端到端接线：POST /api/sites 入库后自动派生快讯并出现在公开列表", async () => {
+    const root = await ctx.repo.createCategory({ title: "效率工具", slug: "eff-tools" });
+    // 站点只能挂叶子：一级根只作导航，必须先建子类目
+    const leaf = await ctx.repo.createCategory({ title: "在线效率", slug: "eff-online", parentId: root.id });
+    const before = await ctx.repo.listNewsItems({ status: "approved", limit: 50 });
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/sites",
+      headers: { authorization: `Bearer ${ADMIN}` },
+      payload: {
+        url: "https://w355-e2e.example.com/tool",
+        title: "W355 端到端站点",
+        categoryId: leaf.id,
+        tags: ["效率"],
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const site = created.json() as { id: string };
+
+    // 旁路事件是 fire-and-forget，等它落库（最多 3s）
+    let derived = null as Awaited<ReturnType<typeof ctx.repo.listNewsItems>>[number] | null;
+    for (let i = 0; i < 30 && !derived; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      const list = await ctx.repo.listNewsItems({ status: "approved", limit: 50 });
+      derived = list.find((n) => n.derivedFrom === "new-site" && n.siteIds.includes(site.id)) ?? null;
+    }
+    expect(derived, "站点入库后未派生快讯（C 管道接线失效）").not.toBeNull();
+    expect(derived!.title).toContain("W355 端到端站点");
+    // 公开读面能看到
+    const pub = await app.inject({ method: "GET", url: "/api/news?limit=50" });
+    const ids = (pub.json() as { items: Array<{ id: string }> }).items.map((x) => x.id);
+    expect(ids).toContain(derived!.id);
+    expect(before.length).toBeLessThan(ids.length);
   });
 });

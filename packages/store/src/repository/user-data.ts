@@ -510,6 +510,32 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
       escapeLikePrefix("ws_members:" + identity + ":") + "%",
     ]);
     // 账号行真删：凭据用户删裸 UUID 行，OAuth 用户删 canonical 行；内置 admin 永远不删。
+    // 同时清理 Better Auth 核心四表（user / account / session / verification）：
+    // 这些表对凭据用户存裸 UUID，通用循环按 canonical 删会漏掉，导致注销后仍可登录且邮箱永久被 UNIQUE 锁死。
+    const betterAuthUserIds = credentialId ? [credentialId, identity] : [identity];
+    const emailsToPurge = new Set<string>();
+    for (const uid of betterAuthUserIds) {
+      if (!uid || uid === "admin") continue;
+      try {
+        const baUsers = (await repo.raw("SELECT email FROM \"user\" WHERE id = ?", [uid])) as Array<{ email?: unknown }>;
+        for (const r of baUsers) {
+          if (typeof r.email === "string" && r.email.trim()) emailsToPurge.add(r.email.trim());
+        }
+        await repo.run("DELETE FROM \"session\" WHERE user_id = ?", [uid]);
+        await repo.run("DELETE FROM \"account\" WHERE user_id = ?", [uid]);
+        await repo.run("DELETE FROM \"user\" WHERE id = ? AND id <> 'admin'", [uid]);
+      } catch {
+        // 兼容未跑 Better Auth 迁移的极简测试库：核心表不存在时忽略，不阻断旧表清理
+      }
+    }
+    for (const email of emailsToPurge) {
+      try {
+        await repo.run("DELETE FROM \"verification\" WHERE identifier = ?", [email]);
+      } catch {
+        // 同上
+      }
+    }
+
     if (credentialId) {
       // 凭据账号行：主键是裸 UUID，按 id + source='local' + 排除内置 admin 锚定删除；
       // 绝不写无锚定的 DELETE FROM users WHERE source='local'。

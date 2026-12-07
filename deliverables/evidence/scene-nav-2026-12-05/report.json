@@ -1,0 +1,117 @@
+{
+  "base": "http://127.0.0.1:3000",
+  "shots": [
+    "01-sidebar-light-expanded.png",
+    "02-home-light-1440.png",
+    "03-sidebar-light-hover.png",
+    "04-sidebar-light-collapsed.png",
+    "05-sidebar-dark-expanded.png",
+    "06-home-dark-1440.png",
+    "07-home-390.png"
+  ],
+  "metrics": {
+    "light-expanded": {
+      "entryRegion": {
+        "x": 0,
+        "y": 105,
+        "width": 255,
+        "height": 57
+      },
+      "linkBox": {
+        "x": 10,
+        "y": 113,
+        "width": 235,
+        "height": 40
+      },
+      "color": "oklab(0.140504 0.00119823 -0.0042026 / 0.8)",
+      "fontSize": "12.5px",
+      "fontWeight": "500",
+      "minHeight": "40px",
+      "height": "40px",
+      "paddingLeft": "6px",
+      "borderRadius": "12px",
+      "text": "场景包",
+      "bgCollected": "rgb(255, 255, 255)",
+      "iconSize": "22pxx22px",
+      "iconRadius": "6px",
+      "ariaLabel": null,
+      "textDecoration": "none",
+      "entryBox": {
+        "borderBottom": "1px oklab(0.919712 0.00117823 -0.0038622 / 0.4)",
+        "padding": "8px 10px"
+      },
+      "contrastTextVsSidebar": null
+    },
+    "light-hover": {
+      "bg": "oklab(0.967559 0.000419199 -0.0012573 / 0.65)",
+      "color": "rgb(9, 9, 11)",
+      "outline": "3px none rgb(9, 9, 11)"
+    },
+    "focus-visible": {
+      "matchesFocusVisible": true,
+      "outline": "2px none rgb(111, 111, 123)",
+      "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(111, 111, 123) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "ringColor": "hsl(240 5% 46%)"
+    },
+    "collapseBtnFound": true,
+    "collapsed": {
+      "region": {
+        "x": 0,
+        "y": 56,
+        "width": 63,
+        "height": 57
+      },
+      "linkCount": 1,
+      "linkBox": {
+        "x": 11.5,
+        "y": 64,
+        "width": 40,
+        "height": 40
+      },
+      "ariaLabel": "场景包 - 把一件事办完的网站流程",
+      "title": null
+    },
+    "dark-expanded": {
+      "entryRegion": {
+        "x": 0,
+        "y": 105,
+        "width": 255,
+        "height": 57
+      },
+      "linkBox": {
+        "x": 10,
+        "y": 113,
+        "width": 235,
+        "height": 40
+      },
+      "color": "oklab(0.984799 0.0000446141 0.0000197291 / 0.8)",
+      "fontSize": "12.5px",
+      "fontWeight": "500",
+      "minHeight": "40px",
+      "height": "40px",
+      "paddingLeft": "6px",
+      "borderRadius": "12px",
+      "text": "场景包",
+      "bgCollected": "rgb(9, 9, 11)",
+      "iconSize": "22pxx22px",
+      "iconRadius": "6px",
+      "ariaLabel": null,
+      "textDecoration": "none",
+      "entryBox": {
+        "borderBottom": "1px oklab(0.274119 0.00152498 -0.00525819 / 0.4)",
+        "padding": "8px 10px"
+      },
+      "contrastTextVsSidebar": null
+    },
+    "mobile-390": {
+      "sceneEntryVisible": false,
+      "scenesLinksOnPage": 1,
+      "scenesLinksVisible": 0
+    }
+  },
+  "console": [
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+  ]
+}

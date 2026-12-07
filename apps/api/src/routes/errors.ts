@@ -63,16 +63,7 @@ export const clientErrorRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     return null;
   });
 
-  app.get("/api/admin/client-errors", { config: { scope: "admin" } }, async (req) => {
-    await ctx.repo.audit({
-      ip: req.ip,
-      actor: req.auth.actor,
-      actorKind: req.auth.kind,
-      action: "client_errors.view",
-      target: "client-errors",
-    }).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
+  app.get("/api/admin/client-errors", { config: { scope: "admin" } }, async () => {
     return { ...store.summary(20), retention: "process-memory" };
   });
 

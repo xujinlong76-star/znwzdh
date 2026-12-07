@@ -17,9 +17,8 @@ import type { AppContext } from "./context.ts";
 import type { SceneDetailView } from "./scene-resolve.ts";
 import { resolveSceneDetail } from "./scene-resolve.ts";
 import type { ScenePack, SceneStepDef } from "./ai-finder.ts";
-import { llmProviderReadyAny, resolveLlm } from "./llm-config.ts";
-import { reserveLlmQuota, settleLlmQuota } from "./llm-quota.ts";
-import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "./llm-usage.ts";
+import { invokeLlmGateway } from "./llm-gateway.ts";
+import { INTERACTIVE_LLM_BUDGET_MS } from "./llm-usage.ts";
 
 export const GENERATED_MAX_STEPS = 4;
 const CACHE_TTL_MS = 10 * 60_000;
@@ -152,56 +151,45 @@ export async function generateScene(
   const cached = cacheGet(key);
   if (cached) return cached;
 
-  const llm = await resolveLlm(ctx, identity);
+  const gw = await invokeLlmGateway(ctx, {
+    scenario: "scene_generate",
+    identity,
+    messages: [
+      {
+        role: "system",
+        content:
+          "你是网址导航站的任务规划助手。把用户想办的一件事拆成 2–4 个按顺序执行的步骤，每步给 1–2 个中文检索关键词（尽量是工具品类词，不要品牌名）。" +
+          "只做步骤拆解，不要推荐具体网站，不要编造链接。" +
+          '严格只返回 JSON：{"title":"10字内场景名","description":"一句话说明这条流程","steps":[{"label":"步骤名（不超过14字）","queries":["检索词"]}]}',
+      },
+      { role: "user", content: `我想：${q}` },
+    ],
+    json: true,
+    temperature: 0.2,
+    maxTokens: 500,
+    deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
+  });
+
   let mode: GeneratedScene["mode"] = "local";
-  let degraded: GeneratedScene["degraded"] = llmProviderReadyAny(llm) ? null : "unconfigured";
+  let degraded: GeneratedScene["degraded"] = null;
   let plan: GeneratedPlan | null = null;
 
-  if (!degraded) {
-    const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
-    if (!quota.ok) degraded = "quota";
+  if (gw.ok) {
+    let raw: unknown = null;
     try {
-      if (quota.ok) {
-        const res = await callLlm(ctx, llm, {
-          scenario: "scene_generate",
-          identity,
-          messages: [
-            {
-              role: "system",
-              content:
-                "你是网址导航站的任务规划助手。把用户想办的一件事拆成 2–4 个按顺序执行的步骤，每步给 1–2 个中文检索关键词（尽量是工具品类词，不要品牌名）。" +
-                "只做步骤拆解，不要推荐具体网站，不要编造链接。" +
-                '严格只返回 JSON：{"title":"10字内场景名","description":"一句话说明这条流程","steps":[{"label":"步骤名（不超过14字）","queries":["检索词"]}]}',
-            },
-            { role: "user", content: `我想：${q}` },
-          ],
-          json: true,
-          temperature: 0.2,
-          maxTokens: 500,
-          deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
-        });
-        let raw: unknown = null;
-        try {
-          raw = JSON.parse((res.content || "").replace(/```json/gi, "").replace(/```/g, "").trim());
-        } catch {
-          raw = null;
-        }
-        plan = planFromModelOutput(raw, q);
-        if (plan) {
-          mode = "ai";
-          degraded = null;
-        } else {
-          degraded = "error";
-        }
-      }
+      raw = JSON.parse((gw.res.content || "").replace(/```json/gi, "").replace(/```/g, "").trim());
     } catch {
-      degraded = "error";
-      plan = null;
-    } finally {
-      await settleLlmQuota(ctx, quota.ok ? quota.hold : null).catch(() => {
-        // 额度结算失败不阻断生成结果下发
-      });
+      raw = null;
     }
+    plan = planFromModelOutput(raw, q);
+    if (plan) {
+      mode = "ai";
+      degraded = null;
+    } else {
+      degraded = "error";
+    }
+  } else {
+    degraded = gw.degraded === "circuit_open" ? "error" : gw.degraded;
   }
 
   let effectivePlan = plan ?? fallbackPlan(q);

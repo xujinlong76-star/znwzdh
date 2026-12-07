@@ -22,14 +22,19 @@ export async function generateMetadata({
     ? `基于标签特异性、BGE 语义向量、分类亲缘与图谱受众 5 大维度，为你实时挖掘与「${q}」最相似的网站与高质量平替方案。`
     : '输入任意网址、域名或网站名称，融合标签特异性、语义内容、分类亲缘、产品属性与图谱受众 5 大维度，秒级发现最相似的替代网站。'
 
+  const isCleanDomain = Boolean(q && !q.includes('/') && !/\s/.test(q) && q.includes('.'))
+  const canonical = isCleanDomain ? `/similar/${encodeURIComponent(q.toLowerCase())}` : '/similar'
+
   return {
     title,
     description,
-    ...pageShareMetadata({
+    alternates: { canonical },
+    ...(q ? { robots: { index: false, follow: true } } : {}),
+    ...(await pageShareMetadata({
       title,
       description,
-      url: q ? `/similar?q=${encodeURIComponent(q)}` : '/similar',
-    }),
+      url: canonical,
+    })),
   }
 }
 

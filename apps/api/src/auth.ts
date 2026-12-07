@@ -139,7 +139,8 @@ declare module "fastify" {
  *
  * 这是**部署选择**不是匿名天生有权限：ANONYMOUS_IDENTITY 保持 scopes: []（R04 的
  * 安全默认不回退），只有 server.ts 在确认 !authRequired 后才把它赋给 req.auth，
- * 让 jobs / backup / dashboard 等处理器内的 scope 判定与「开放模式无路由门槛」一致。
+ * 让 jobs / backup / dashboard 等处理器内的 scope 判定与「开放模式无路由门槛」一致（ADR-0013）；
+ * handler 二次判权只读 `req.auth.scopes`。
  */
 export const OPEN_MODE_SCOPES: readonly ApiScope[] = ["read", "write", "admin"];
 
@@ -150,3 +151,4 @@ export const ANONYMOUS_IDENTITY: AuthIdentity = {
   scopes: [],
   ownerIdentity: null,
 };
+

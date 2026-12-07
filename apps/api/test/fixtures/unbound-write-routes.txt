@@ -26,26 +26,14 @@ POST /api/p2p/signal | WebRTC 信令中继：载荷是 SDP/ICE，形状由浏览
 POST /api/copilot/chat | SSE 事件流（text/event-stream）：无单一 JSON 响应体，事件序列已由流式客户端测试覆盖
 
 # —— AI 生成/探测：输出由模型或 provider 决定 ——
-PUT /api/admin/ai/config | 管理员 AI 配置回执是启用的 provider 组合快照，字段随 provider 适配层增减
-POST /api/admin/ai/config/reset | 重置回执回传当前生效的多 provider 配置快照（动态字段集）
-POST /api/admin/ai/config/rotate-key | 轮换密钥后回传当前生效的系统模型配置快照（与 PUT /api/admin/ai/config、POST /api/admin/ai/config/reset 同形，动态字段集）
 POST /api/admin/ai/config/test | provider 连通性探测结果含各 provider 私有元数据（模型列表/延迟/错误体）
-PUT /api/admin/ai/prices | 单价簿写入回执是逐模型价格列表，模型集由运营配置决定
-PUT /api/user/ai/config | 用户自带 provider 配置视图，字段集由 provider 能力矩阵决定
-DELETE /api/user/ai/config | 同上：删除后回传缺省配置视图
 POST /api/user/ai/config/test | provider 探测结果随目标 API 的响应结构变化
-POST /api/user/ai/chat | 用户自带 provider 的聊天响应：含流式/非流式分支，正文由模型输出
-POST /api/ai/find | AI 找站：响应含模型生成的理由文本与 mode/degraded 分支的可选字段（quota/scene/steps），形状随降级路径变化，已由 ai-find.test.ts 逐分支覆盖
-POST /api/ai/chat | 小猫猫对话：回复正文与推荐理由由模型生成，降级时切换本地口径字段，已由 ai-chat.test.ts 逐分支覆盖
-POST /api/videos/bili-summary | B站视频 AI 摘要：摘要正文由模型生成，mode/degraded 分支切换可选字段（summary/fallback/note），形状随降级路径变化，已由 video-bili-summary.test.ts 逐分支覆盖
 POST /api/ask | 问问我的收藏：SSE 事件流（text/event-stream）：无单一 JSON 响应体，终稿 answer 的引用校验与降级分支已由 ask-api.test.ts / ask-citations.test.ts 逐分支覆盖；只读前置状态 GET /api/ask/status 已绑定 AskStatusResponse
 POST /api/user/ai/canvas/generate | AI 画布生成：结构化内容由模型按提示生成
 POST /api/user/ai/plugin/generate | AI 插件生成：清单与文件由模型输出
 POST /api/tools/synthesize | 工具合成：结果由模型与检索上下文动态生成
 
 # —— 插件治理/分析报告：逐规则、逐文件或逐 URL 的动态报告 ——
-PATCH /api/admin/plugin-reviews/{id} | 评价审核回执含审核状态机分支与历史动作链
-POST /api/admin/plugins/seed-sync | 种子同步回执是逐插件 diff 列表，数量随种子集变化
 POST /api/plugins | 插件上传回执是完整包（逐文件清单 + 解析后 manifest）
 PUT /api/plugins/{slug} | 作者更新插件回执是完整包（逐文件清单 + 解析后 manifest）
 PATCH /api/plugins/{slug} | 作者补丁更新回执是完整包（同上）
@@ -60,19 +48,9 @@ POST /api/plugins/{slug}/ai-audit | AI 审核报告：模型输出的问题清�
 POST /api/plugins/{slug}/ai-heal | AI 修复建议：模型输出（含候选 manifest 片段）
 POST /api/plugins/{slug}/apply-health-fix | 应用健康修复回执含逐站点删除/替换明细与更新后 manifest
 POST /api/plugins/{slug}/url-deep-diagnose | 深度诊断逐跳/逐规则报告（外部站点响应决定）
-POST /api/plugins/url-health/jobs | URL 健康作业入队回执含扫描范围统计（随输入站点集变化）
-POST /api/plugins/url-health/jobs/{id}/cancel | 作业取消回执随作业当前状态（排队/执行中/已完成）
-POST /api/plugins/url-health/jobs/{id}/retry | 作业重试回执随作业状态与重试计数
 POST /api/plugins/{slug}/versions | 版本上传回执是完整包 + 版本记录（逐文件清单）
 POST /api/plugins/{slug}/review | 审核动作回执随状态机分支（通过/驳回/下架）
 PATCH /api/plugins/{slug}/review | 同上（审核动作别名），两方法共用处理器与动态回执
-POST /api/plugins/{slug}/reviews | 评价 upsert 回执含评价行与插件评分统计（统计字段随聚合变化）
-POST /api/plugins/{slug}/reviews/{id}/reply | 评价回复回执含回复树与审核状态
-POST /api/plugins/{slug}/reviews/{id}/report | 评价举报回执含去重后的举报计数
-POST /api/plugins/{slug}/report | 插件举报回执含举报记录与去重状态
-POST /api/plugins/taps | Taps 订阅源新增回执是远端 manifest 快照（字段由订阅源提供方决定）
-POST /api/plugins/taps/{id}/sync | Taps 同步回执是远端 manifest 快照与逐插件 diff
-DELETE /api/plugins/taps/{id} | 删除回执含剩余订阅源清单（字段由各订阅源 manifest 决定）
 
 # —— 站点智能/自愈：外部抓取与模型决策驱动 ——
 POST /api/sites/{id}/archive | 归档快照返回网页正文 HTML 与抓取元数据（随目标网页内容变化）
@@ -84,7 +62,6 @@ POST /api/sites/cluster | 站点聚类结果：簇结构与成员由当前全库
 POST /api/rank/federated | 联邦排序结果含候选权重快照（随参与实例与特征变化）
 POST /api/enrich | 富化结果逐字段建议（由页面抓取与模型输出决定）
 POST /api/design/harmony | 配色协调报告由输入调色板计算得出（动态报告树）
-POST /api/jobs/retention/preview | 保留策略预览是逐表统计（随数据量与表结构变化）
 
 # —— 运维动作：回执描述本次操作的实际影响面 ——
 POST /api/backup/restore | 备份恢复回执逐表行数统计（随备份内容变化）
@@ -98,26 +75,4 @@ POST /api/submissions/prefill | 投稿预填：根据 URL 抓取与模型抽取�
 POST /api/videos/copilot | 视频 copilot 建议：逐条候选与理由（随模型输出变化）
 POST /api/recipes/scaffold | 配方脚手架：按配方层级生成 .env 模板与粘合代码建议（随模型输出变化）
 
-# ---- 公开导航页（Batch 3 第 6 项，2026-11-13 新增，待补 schema）----
-POST /api/public-pages | 创建回执是固定形状 {page, url}（201），Batch 3 第 6 项收尾时未及在 core 登记 PublicPage 响应 schema，纯拖欠，补 schema + RESPONSE_SCHEMA_BINDINGS 后删除本行
-PATCH /api/public-pages/{slug} | 改状态回执是固定形状 {page}，同上，纯拖欠，待补 schema 后删除本行
-DELETE /api/public-pages/{slug} | 删除回执是固定形状 {ok: true}，同上，纯拖欠，待补 schema 后删除本行
-
-# ---- 采集来源管理（2026-11-24 新增，待补 schema）----
-POST /api/admin/crawl-sources | 创建回执是固定形状 {ok,item}，待补 CrawlSourceResponse schema 后删除本行
-PATCH /api/admin/crawl-sources/{id} | 更新回执同创建，待补 schema 后删除本行
-DELETE /api/admin/crawl-sources/{id} | 删除回执是固定形状 {ok:true}，待补 schema 后删除本行
-
-# ---- 采集运营写面（2026-11-24 注册 crawlOperationsRoutes 后带出，待补 schema）----
-POST /api/admin/crawl/candidates/{id}/review | 人工审核回执含候选状态与账本写入结果，随审核链路变化
-POST /api/admin/crawl/moderation-gold-cases | 手工新增金标回执逐字段回显，待补 schema
-POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 标注回执含状态推进结果，随双人一致性判定变化
-POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 仲裁回执固定为 gold_ready，但错误分支多样，待补 schema
-PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除本行
-
-# ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
-POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
-DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
-POST /api/scenes/generate | AI 场景生成：正文与步骤由模型按提示生成，降级分支切换可选字段，形状随模型输出变化
-POST /api/scenes/submissions | 场景包投稿回执含投稿状态与账本结果，随审核链路变化，待补 schema
-PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行
+# ---- 采集运营与场景生成写面（Round 3 P1-4 已全部绑定响应契约）----

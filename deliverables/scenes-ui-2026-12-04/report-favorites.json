@@ -1,0 +1,11 @@
+{
+  "checks": {
+    "bBefore": 0,
+    "crossTabSync": true,
+    "aCardsInFav": 1,
+    "favTabAfterRemove": 0,
+    "allPressedAfterRemove": "true",
+    "cardsAfterRemove": 24
+  },
+  "errors": []
+}

@@ -93,8 +93,12 @@ export async function applyWatchOps(
 ): Promise<{ applied: number; version: number }> {
   return repo.withTransaction(async () => {
     let applied = 0;
+    const serverNow = Date.now();
+    const maxAllowedAt = serverNow + 60_000;
     for (const op of ops) {
-      const at = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : Date.now();
+      const rawAt = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : serverNow;
+      // Phase C：钳制客户端未来时钟上界，防止恶意或异常超前时钟锁死追剧同步水位
+      const at = Math.min(rawAt, maxAllowedAt);
       const row = (await repo.raw(
         "SELECT id, updated_at, deleted_at FROM watch_entries WHERE user_id = ? AND drama_key = ? LIMIT 1",
         [userId, op.key],

@@ -27,8 +27,8 @@ import {
 import { sendError } from "../error-envelope.ts";
 import { readVideosData } from "../storage.ts";
 import { flattenVideoCatalog, resolveVideoStoreMode } from "../video-catalog.ts";
-import { resolveLlm } from "../llm-config.ts";
-import { callLlm } from "../llm-usage.ts";
+import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
+import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import { identityTrusted, markCursorPaginationDeprecated, requestIdentityOf, safeJsonParse } from "./shared.ts";
 
@@ -246,16 +246,20 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }
 
     const id = params.data.id;
-    const row = await getVideoItem(ctx.repo, id).catch(() => {
-      // 可选读取：读不到按缺省值处理，调用方已处理空值。
-      return null;
-    });
-    if (row) {
-      reply.header("X-Video-Source", "db");
-      return { source: "db", item: toApiItem(row, true) };
+    const forced = (req.query as { source?: string } | undefined)?.source;
+    const preferDb = forced === "db" ? true : forced === "kv" ? false : resolveVideoStoreMode() === "db";
+    if (preferDb) {
+      const row = await getVideoItem(ctx.repo, id).catch(() => {
+        // 可选读取：读不到按缺省值处理，调用方已处理空值。
+        return null;
+      });
+      if (row) {
+        reply.header("X-Video-Source", "db");
+        return { source: "db", item: toApiItem(row, true) };
+      }
     }
 
-    // 表里没有：可能是纯 json 模式，也可能是这条只存在于文档里
+    // json/dual 模式或表里没有：读取 KV 事实源，避免在 json/dual 下返回影子表里的幻影条目
     const doc = await readVideosData(ctx);
     const found = rowsFromDocument(doc).find((r) => r.id === id);
     if (!found) {
@@ -305,7 +309,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
-      if (!llm.provider.apiKey) {
+      if (!llmProviderReadyAny(llm)) {
         return {
           ok: true,
           answer: mode === "summary"
@@ -359,6 +363,7 @@ ${transcriptContext}
           thinking: false,
           temperature: 0.2,
           maxTokens: 900,
+          deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
         });
 
         let parsed: { answer?: string; keyPoints?: Array<{ startSec?: number; point?: string }> } | null = null;

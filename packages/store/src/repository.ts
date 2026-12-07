@@ -63,6 +63,8 @@ import * as watchlistRepo from "./repository/watchlist.ts";
 import * as examFollowsRepo from "./repository/exam-follows.ts";
 import * as hotlistRepo from "./repository/hotlist.ts";
 import * as behaviorRepo from "./repository/behavior.ts";
+
+import * as siteReportsRepo from "./repository/site-reports.ts";
 import * as newsRepo from "./repository/news.ts";
 import * as profilesRepo from "./repository/profiles.ts";
 import * as vaultRepo from "./repository/vault.ts";
@@ -110,6 +112,8 @@ import * as customSitesRepo from "./repository/custom-sites.ts";
 import * as wantedSearchesRepo from "./repository/wanted-searches.ts";
 import * as userDataRepo from "./repository/user-data.ts";
 import * as safetyRepo from "./repository/safety.ts";
+import * as crawlSourcesRepo from "./repository/crawl-sources.ts";
+export type { CrawlSourceKind, CrawlSourceRecord } from "./repository/crawl-sources.ts";
 export * from "./repository/records.ts";
 export { bindSqlite, normalizeTokenScopes, slugify, toPgSql } from "./repository/dialect.ts";
 export { TOKEN_TOUCH_THROTTLE_MS } from "./repository/tokens.ts";
@@ -861,6 +865,7 @@ async savedPluginEmbeddings(filter?: {
   }
 
 
+
   /* ------------------------- 快讯（SPEC-NEWS §2/§5） ------------------------- */
 
   /** A 管道：人工撰写，默认 pending 待审 */
@@ -895,6 +900,11 @@ async savedPluginEmbeddings(filter?: {
     now = Date.now(),
   ): Promise<{ changed: boolean; item: newsRepo.NewsItem | null }> {
     return newsRepo.reviewNewsItem(this, id, decision, now);
+  }
+
+  /** 真实受众共现信号（同收藏夹共现）：返回关联站点重合度（0..1） */
+  async getAudienceOverlapForSite(siteId: string, limit = 40): Promise<Map<string, number>> {
+    return favoritesRepo.getAudienceOverlapForSite(this, siteId, limit);
   }
 
   /* ------------------------- 事件与审计 ------------------------- */
@@ -1736,6 +1746,52 @@ async revokeAllSessions(userId: string): Promise<number> {
     return submissionReviewsRepo.listSubmissionFeedback(this, identity, limit);
   }
 
+  /** 列出未删除投稿站点 id */
+  async listSubmissionSiteIds(): Promise<string[]> {
+    return submissionReviewsRepo.listSubmissionSiteIds(this);
+  }
+
+  /** 事务内锁定站点行 */
+  async lockSiteRow(siteId: string): Promise<void> {
+    return submissionReviewsRepo.lockSiteRow(this, siteId);
+  }
+
+  /** 查询投稿站点归属身份 */
+  async getSubmissionOwnerIdentity(siteId: string): Promise<string | null> {
+    return submissionReviewsRepo.getSubmissionOwnerIdentity(this, siteId);
+  }
+
+  /* ------------------------- 站点纠错上报 ------------------------- */
+
+  async insertSiteReport(input: {
+    id: string;
+    siteId: string;
+    kindsJson: string;
+    detail: string;
+    contact: string | null;
+    source: string;
+    status?: string;
+    createdAt?: number;
+  }): Promise<void> {
+    return siteReportsRepo.insertSiteReport(this, input);
+  }
+
+  async listSiteReports(options: {
+    status?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: siteReportsRepo.SiteReportRow[]; total: number }> {
+    return siteReportsRepo.listSiteReports(this, options);
+  }
+
+  async getSiteReportById(id: string): Promise<siteReportsRepo.SiteReportRow | null> {
+    return siteReportsRepo.getSiteReportById(this, id);
+  }
+
+  async updateSiteReportStatus(id: string, status: string): Promise<void> {
+    return siteReportsRepo.updateSiteReportStatus(this, id, status);
+  }
+
   /* ------------------------- 身份合并 / 用户中心 ------------------------- */
 
   /** 解析旧 anonId 到合并后的 canonical userId */
@@ -2233,6 +2289,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return analyticsRepo.getEmbedding(this, siteId);
   }
 
+  /** 批量取多站点持久化向量（Phase B：供 /api/ask 复用与消除单站循环查） */
+  async getEmbeddingsBySiteIds(siteIds: readonly string[]): Promise<Map<string, Float32Array>> {
+    return analyticsRepo.getEmbeddingsBySiteIds(this, siteIds);
+  }
+
 
   /* ------------------------- 任务队列 ------------------------- */
 
@@ -2715,6 +2776,47 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.deleteSystemState(this, key);
   }
 
+  /* ---------------------- 采集来源注册表（P1-3 收口） ---------------------- */
+
+  async listCrawlSources(limit = 100): Promise<crawlSourcesRepo.CrawlSourceRecord[]> {
+    return crawlSourcesRepo.listCrawlSources(this, limit);
+  }
+
+  async getCrawlSourceById(id: string): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
+    return crawlSourcesRepo.getCrawlSourceById(this, id);
+  }
+
+  async findCrawlSourceByUrl(url: string, excludeId?: string): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
+    return crawlSourcesRepo.findCrawlSourceByUrl(this, url, excludeId);
+  }
+
+  async createCrawlSource(input: {
+    url: string;
+    kind: crawlSourcesRepo.CrawlSourceKind;
+    priority: number;
+    intervalMs: number;
+    now?: number;
+  }): Promise<crawlSourcesRepo.CrawlSourceRecord> {
+    return crawlSourcesRepo.createCrawlSource(this, input);
+  }
+
+  async updateCrawlSource(
+    id: string,
+    patch: {
+      url?: string;
+      kind?: crawlSourcesRepo.CrawlSourceKind;
+      enabled?: boolean;
+      priority?: number;
+      intervalMs?: number;
+    },
+  ): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
+    return crawlSourcesRepo.updateCrawlSource(this, id, patch);
+  }
+
+  async deleteCrawlSource(id: string): Promise<boolean> {
+    return crawlSourcesRepo.deleteCrawlSource(this, id);
+  }
+
 
   /* ------------------------- 底层执行 ------------------------- */
 
@@ -2754,12 +2856,22 @@ async revokeAllSessions(userId: string): Promise<number> {
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
 
-  /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
+  /** @internal repository/* 域函数使用（同上：写语句走写队列，只读在 SQLite WAL 下优先走独立只读连接实现零阻塞并发读） */
   async raw(sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
     if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
-// 事务内直跑，否则按语句类型走写队列 / 读路径。
+    const write = isWriteStatement(sqlText);
+    if (
+      !write &&
+      this.db.dialect === "sqlite" &&
+      this.db.sqliteRead &&
+      !/^\s*PRAGMA\b/i.test(sqlText) &&
+      !/\bsites_vec\b/i.test(sqlText)
+    ) {
+      return ioRepo.rawOnSqliteRead(this, sqlText, params);
+    }
+    // 事务内直跑，否则按语句类型走写队列 / 读路径。
     const exec = () => ioRepo.raw(this, sqlText, params);
-    return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
+    return write ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
 
   /**

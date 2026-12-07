@@ -33,7 +33,7 @@ import {
   validateCanvasWidgets,
 } from "@navhub/core";
 import { canvasQualitySummary } from "@navhub/store";
-import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdentity } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, unauthorized, forbidden, resolveCanonicalIdentity, userDomainWriteAllowed } from "./shared.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
@@ -370,6 +370,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法保存个人 AI 配置");
 
     const body = LlmProviderInputSchema.safeParse(req.body ?? {});
     if (!body.success) {
@@ -389,6 +390,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法删除个人 AI 配置");
     const config = await deleteUserLlmConfig(ctx, identity, req.ip);
     return { config };
   });
@@ -451,6 +453,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法调用个人 AI 对话");
 
       const body = ChatBody.safeParse(req.body ?? {});
       if (!body.success) {
@@ -575,6 +578,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法生成画布");
 
       const body = CanvasGenerateBody.safeParse(req.body ?? {});
       if (!body.success) {
@@ -753,6 +757,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never, "write")) return forbidden(reply, "当前令牌为只读，无法生成插件");
       const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
       const body = PluginGenerateBody.safeParse(req.body ?? {});

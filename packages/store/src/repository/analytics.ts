@@ -205,3 +205,30 @@ export async function getEmbedding(repo: Repository, siteId: string): Promise<Fl
   if (buf.byteLength < 4) return null;
   return new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4));
 }
+
+/** 批量取多站点持久化向量（Phase B：供 /api/ask 复用全局向量与消除 /api/rank/alternatives N+1） */
+export async function getEmbeddingsBySiteIds(
+  repo: Repository,
+  siteIds: readonly string[],
+): Promise<Map<string, Float32Array>> {
+  const out = new Map<string, Float32Array>();
+  const unique = [...new Set(siteIds.filter(Boolean))];
+  if (unique.length === 0) return out;
+  const CHUNK = 400;
+  for (let i = 0; i < unique.length; i += CHUNK) {
+    const batch = unique.slice(i, i + CHUNK);
+    const rows = (await repo.raw(
+      `SELECT site_id, vector FROM embeddings WHERE vector IS NOT NULL AND site_id IN (${batch.map(() => "?").join(",")})`,
+      batch,
+    )) as Array<{ site_id?: unknown; vector?: unknown }>;
+    for (const row of rows) {
+      const sid = String(row.site_id ?? "");
+      const raw = row.vector;
+      if (!sid || !raw) continue;
+      const buf = raw instanceof Uint8Array ? Buffer.from(raw) : Buffer.from(raw as ArrayBuffer);
+      if (buf.byteLength < 4) continue;
+      out.set(sid, new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4)));
+    }
+  }
+  return out;
+}

@@ -3,7 +3,12 @@
  *
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import type { FastifyPluginAsync } from "fastify";
+
+const gzipAsync = promisify(gzip);
+const STORAGE_GZIP_MIN_BYTES = 65_536;
 import { StorageDeleteInput, StorageWriteInput } from "@navhub/core";
 import { deleteAssetDoc, isNavigationShardDocName, listAssetDocs, readStoragePath, readStorageVersion, writeSiteAssetDoc, writeStoragePath, StorageVersionConflictError, VideoShrinkError, NavigationShrinkError } from "../storage.ts";
 import { canSeeUnpublishedSites } from "./shared.ts";
@@ -101,10 +106,23 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
      * `view=raw` 提权 —— 原始视图只看身份，不看请求参数。
      */
     const view = q.view === "public" || !canSeeUnpublishedSites(ctx, req as never) ? "public" : "raw";
-    return readStoragePath(ctx, path, {
+    const doc = await readStoragePath(ctx, path, {
       view,
       ...(isNavPath ? { navVersion: currentVersion } : {}),
     });
+    const acceptEnc = String(req.headers["accept-encoding"] ?? "").toLowerCase();
+    if (acceptEnc.includes("gzip") && doc && typeof doc === "object") {
+      const jsonText = JSON.stringify(doc);
+      if (Buffer.byteLength(jsonText, "utf8") >= STORAGE_GZIP_MIN_BYTES) {
+        const gz = await gzipAsync(jsonText);
+        reply
+          .header("content-encoding", "gzip")
+          .header("vary", "accept-encoding")
+          .type("application/json; charset=utf-8");
+        return reply.send(gz);
+      }
+    }
+    return doc;
   });
 
   // 快照写入会按「本次未出现」删除前端托管站点/类目，是一次全量覆盖。

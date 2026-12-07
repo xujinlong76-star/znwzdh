@@ -40,6 +40,8 @@ export interface Db {
   /** drizzle 实例（业务查询用；类型上按 sqlite 走，方言无关的查询两边都能跑） */
   readonly orm: any;
   readonly sqlite?: SqliteRunner;
+  /** Phase A：独立只读 SQLite 连接（WAL 模式下供事务外 SELECT 零阻塞并发读，避免被后台写事务排队） */
+  readonly sqliteRead?: SqliteRunner;
   readonly pg?: PgRunner;
   close(): Promise<void>;
 }
@@ -1367,10 +1369,10 @@ CREATE TABLE IF NOT EXISTS watch_entries (
   cadence TEXT NOT NULL DEFAULT '{"kind":"unknown"}',
   remind INTEGER NOT NULL DEFAULT 1,
   dismissed_on TEXT,
-  last_progress_at INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  deleted_at INTEGER
+  last_progress_at BIGINT NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL,
+  deleted_at BIGINT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS watch_entries_user_key_idx ON watch_entries(user_id, drama_key);
 CREATE INDEX IF NOT EXISTS watch_entries_user_idx ON watch_entries(user_id);
@@ -1379,9 +1381,9 @@ CREATE TABLE IF NOT EXISTS exam_follows (
   user_id TEXT NOT NULL,
   exam_id TEXT NOT NULL,
   checked_json TEXT NOT NULL DEFAULT '[]',
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  deleted_at INTEGER
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL,
+  deleted_at BIGINT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS exam_follows_user_exam_idx ON exam_follows(user_id, exam_id);
 CREATE INDEX IF NOT EXISTS exam_follows_user_idx ON exam_follows(user_id);
@@ -1389,10 +1391,10 @@ CREATE TABLE IF NOT EXISTS drama_check_states (
  user_id TEXT NOT NULL,
  drama_key TEXT NOT NULL,
  latest_episode INTEGER,
- last_checked_at INTEGER NOT NULL,
+ last_checked_at BIGINT NOT NULL,
  last_error TEXT,
- created_at INTEGER NOT NULL,
- updated_at INTEGER NOT NULL,
+ created_at BIGINT NOT NULL,
+ updated_at BIGINT NOT NULL,
  PRIMARY KEY (user_id, drama_key)
 );
 CREATE INDEX IF NOT EXISTS drama_check_states_drama_idx ON drama_check_states(drama_key);
@@ -1626,7 +1628,7 @@ CREATE TABLE IF NOT EXISTS plugin_reviews (
   moderated_at BIGINT,
   moderated_by TEXT,
   author_reply TEXT,
-  author_replied_at INTEGER,
+  author_replied_at BIGINT,
   helpful_count INTEGER NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL,
@@ -1731,8 +1733,8 @@ CREATE TABLE IF NOT EXISTS video_categories (
   enabled BOOLEAN NOT NULL DEFAULT TRUE,
   sort INTEGER NOT NULL DEFAULT 0,
   harvest_policy TEXT NOT NULL DEFAULT '{}',
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS video_items (
@@ -1884,12 +1886,25 @@ export async function openDb(config: {
     raw.pragma("mmap_size = 268435456"); // 256MB
     raw.pragma("cache_size = -65536"); // 64MB 页缓存（按需分配，确保 4,800+ 站点与 FTS5/trigram 热索引常驻内存）
     const { drizzle } = await import("drizzle-orm/better-sqlite3");
+    let rawRead: any = undefined;
     const db: Db = {
       dialect: "sqlite",
       orm: drizzle(raw),
       sqlite: raw,
-// 关闭底层 better-sqlite3 连接
-      async close() { raw.close(); },
+      get sqliteRead() {
+        return rawRead;
+      },
+      // 关闭底层 better-sqlite3 连接（先关只读连接再关写连接，防 Windows 文件句柄残留）
+      async close() {
+        try {
+          if (rawRead) {
+            rawRead.close();
+            rawRead = undefined;
+          }
+        } finally {
+          raw.close();
+        }
+      },
     };
     try {
     
@@ -1919,6 +1934,22 @@ export async function openDb(config: {
     await migrateWorkspaceBlobs(db);
 
     await cleanupOrphanPluginCategories(db, { skip: config.skipOrphanCleanup });
+
+    // 迁移全部完成后再挂载独立只读连接（WAL 文件已就绪，非 :memory: 文件库均启用并发快照读）
+    const resolvedPath = config.sqlitePath ?? "./data/navhub.db";
+    if (resolvedPath !== ":memory:" && !resolvedPath.startsWith("file::memory:")) {
+      try {
+        const reader = new Database(resolvedPath, { readonly: true });
+        reader.pragma("busy_timeout = 10000");
+        reader.pragma("temp_store = MEMORY");
+        reader.pragma("mmap_size = 268435456");
+        reader.pragma("cache_size = -32768");
+        rawRead = reader;
+      } catch {
+        // 降级：个别只读/受限文件系统回退单连接读
+        rawRead = undefined;
+      }
+    }
     return db;
   }
 
@@ -1942,16 +1973,22 @@ export async function openDb(config: {
   }
 
   const { default: pg } = await import("pg");
+  const clampEnvInt = (raw: string | undefined, fallback: number, min: number, max: number) => {
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback;
+  };
+  const poolMax = clampEnvInt(process.env.NAVHUB_PG_POOL_MAX, 10, 2, 100);
+  const idleTimeoutMillis = clampEnvInt(process.env.NAVHUB_PG_IDLE_TIMEOUT_MS, 30_000, 5_000, 300_000);
+  const statementTimeout = clampEnvInt(process.env.NAVHUB_PG_STATEMENT_TIMEOUT_MS, 60_000, 1_000, 300_000);
   const pool = new pg.Pool({
     connectionString: config.databaseUrl,
-    max: 10,
+    max: poolMax,
     // 默认 0 = 无限等待：连不上时请求与就绪探针会一起挂死，必须显式给上限。
     connectionTimeoutMillis: 10_000,
-    idleTimeoutMillis: 30_000,
-    // 单语句超时：防止慢查询长期占住连接、拖垮整个池。上限放宽到 60s，
-    // 避免把大库上的分析型查询误杀。
-    statement_timeout: 60_000,
-    query_timeout: 60_000,
+    idleTimeoutMillis,
+    // 单语句超时：防止慢查询长期占住连接、拖垮整个池。可通过 NAVHUB_PG_STATEMENT_TIMEOUT_MS 调整。
+    statement_timeout: statementTimeout,
+    query_timeout: statementTimeout,
   });
   const { drizzle } = await import("drizzle-orm/node-postgres");
   const db: Db = {

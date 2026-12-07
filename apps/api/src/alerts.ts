@@ -119,6 +119,31 @@ export class MemoryAlertDeduper implements AlertDeduper {
   }
 }
 
+import type { CacheStore } from "./cache-store.ts";
+
+/** 跨副本共享告警去重（Standard PG 模式委托 DbKvCacheStore 共享窗口防刷屏） */
+export class CacheStoreAlertDeduper implements AlertDeduper {
+  private readonly cache: CacheStore;
+  private readonly windowMs: number;
+
+  constructor(cache: CacheStore, windowMs = ALERT_DEDUPE_WINDOW_MS) {
+    this.cache = cache;
+    this.windowMs = Math.max(1000, windowMs);
+  }
+
+  async claim(key: string): Promise<boolean> {
+    const cacheKey = `alert:${key}`;
+    const hit = await this.cache.get<boolean>(cacheKey);
+    if (hit) return false;
+    await this.cache.set(cacheKey, true, this.windowMs);
+    return true;
+  }
+
+  async release(key: string): Promise<void> {
+    await this.cache.delete(`alert:${key}`);
+  }
+}
+
 const defaultDeduper = new MemoryAlertDeduper();
 
 // 单次 webhook 投递：超时可中断，2xx 才算送达，任何失败都返回 false 不抛错

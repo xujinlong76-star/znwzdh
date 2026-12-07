@@ -39,14 +39,19 @@ function overlayRoot(): string {
 
 const ROOT = overlayRoot();
 
-/** 把注释与字符串/模板串的内容挖成空格：长度与换行保持，便于用下标回读原文 */
+/**
+ * 把注释与字符串/模板串的内容挖成空格：长度与换行保持，便于用下标回读原文。
+ *
+ * W365：先收集「要挖空的区间」，再按区间切段拼接（只对每个区间做一次替换），
+ * 不再 `src.split("")` 建全量字符数组再 join——那是 100+ 文件扫描的主要开销。
+ * 语义不变：挖空段内的 \n / \r 原样保留，其余字符变空格，总长度与原文一致。
+ */
 function maskSource(src: string): string {
-  const out = src.split("");
   const n = src.length;
-  const blank = (from: number, to: number) => {
-    for (let k = from; k < to && k < n; k++) {
-      if (out[k] !== "\n" && out[k] !== "\r") out[k] = " ";
-    }
+  const ranges: Array<[number, number]> = [];
+  const push = (from: number, to: number) => {
+    const end = Math.min(to, n);
+    if (end > from) ranges.push([from, end]);
   };
   let i = 0;
   while (i < n) {
@@ -55,14 +60,14 @@ function maskSource(src: string): string {
     if (ch === "/" && next === "/") {
       const nl = src.indexOf("\n", i);
       const end = nl === -1 ? n : nl;
-      blank(i, end);
+      push(i, end);
       i = end;
       continue;
     }
     if (ch === "/" && next === "*") {
       const close = src.indexOf("*/", i + 2);
       const end = close === -1 ? n : close + 2;
-      blank(i, end);
+      push(i, end);
       i = end;
       continue;
     }
@@ -77,13 +82,24 @@ function maskSource(src: string): string {
         if (src[j] === quote) break;
         j++;
       }
-      blank(i + 1, j);
+      push(i + 1, j);
       i = j + 1;
       continue;
     }
     i++;
   }
-  return out.join("");
+  if (ranges.length === 0) return src;
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const [from, to] of ranges) {
+    if (to <= cursor) continue;
+    const start = Math.max(from, cursor);
+    parts.push(src.slice(cursor, start));
+    parts.push(src.slice(start, to).replace(/[^\n\r]/g, " "));
+    cursor = to;
+  }
+  parts.push(src.slice(cursor));
+  return parts.join("");
 }
 
 /** 从 `{` 找配对的 `}` */

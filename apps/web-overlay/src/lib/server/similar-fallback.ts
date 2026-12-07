@@ -17,6 +17,8 @@ import {
   classifyServerScenario as classifyClientScenario,
   deriveServerDecisionAttributes as deriveDecisionAttributes,
   extractServerHtmlMetadata as extractClientHtmlMetadata,
+  getServerAliasCanonical,
+  getServerAliasDomains,
   looksLikeExternalDomain,
   normalizeTargetPathKey,
   parseServerConstrainedQuery as parseClientConstrainedQuery,
@@ -535,7 +537,30 @@ function computeLocalTargetReport(
       b.sharedTags.length - a.sharedTags.length ||
       a.siteRank - b.siteRank,
   )
-  const pool = scored.slice(0, Math.max(limit * 2, 60))
+  const targetNormTitle = target.title.replace(/\s+/g, '').toLowerCase()
+  const targetAliasCanon = getServerAliasCanonical(normalizeHost(target.url))
+  const deduped: HubSimilarSiteMatch[] = []
+  const seenTitle = new Map<string, HubSimilarSiteMatch>()
+  const seenAlias = new Map<string, HubSimilarSiteMatch>()
+  for (const item of scored) {
+    const nt = item.site.title.replace(/\s+/g, '').toLowerCase()
+    const dt = item.displayTarget || formatDisplayTarget(item.site.url)
+    const ac = !dt.includes('/') ? getServerAliasCanonical(normalizeHost(item.site.url)) : null
+    if (nt && nt === targetNormTitle) continue
+    if (ac && targetAliasCanon && ac === targetAliasCanon && !formatDisplayTarget(target.url).includes('/')) continue
+    const existing = (nt ? seenTitle.get(nt) : undefined) ?? (ac ? seenAlias.get(ac) : undefined)
+    if (existing) {
+      if (dt && dt !== existing.displayTarget) {
+        const alts = existing.alternateUrls ?? []
+        if (!alts.includes(dt)) existing.alternateUrls = [...alts, dt]
+      }
+      continue
+    }
+    deduped.push(item)
+    if (nt) seenTitle.set(nt, item)
+    if (ac) seenAlias.set(ac, item)
+  }
+  const pool = deduped.slice(0, Math.max(limit * 2, 60))
 
   const tagCounts = new Map<string, number>()
   const catCounts = new Map<string, { id: string; name: string; count: number }>()
@@ -549,6 +574,8 @@ function computeLocalTargetReport(
   let noLoginCount = 0
   let zhNativeCount = 0
   let trendingCount = 0
+  let graphCount = 0
+  let facetsCount = 0
   for (const item of pool) {
     if (item.sameCategory) sameCategoryCount++
     else crossCategoryCount++
@@ -560,6 +587,8 @@ function computeLocalTargetReport(
     if (item.decision?.noLogin) noLoginCount++
     if (item.decision?.zhNative) zhNativeCount++
     if (item.decision?.isTrending) trendingCount++
+    if (item.breakdown.graph > 0) graphCount++
+    if (item.breakdown.facets > 0) facetsCount++
     for (const t of item.sharedTags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1)
     const cid = item.site.categoryId ?? 'other'
     const prev = catCounts.get(cid)
@@ -634,6 +663,8 @@ function computeLocalTargetReport(
       noLoginCount,
       zhNativeCount,
       trendingCount,
+      graphCount,
+      facetsCount,
       topSharedTags: [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([tag, count]) => ({ tag, count })),
       categories: [...catCounts.values()].sort((a, b) => b.count - a.count).slice(0, 10),
       signalMode: hasAnyVector ? 'hybrid-vector' : 'hybrid-lexical',
@@ -673,17 +704,38 @@ function resolveQuerySite(rawQuery: string, sites: readonly HubSite[]) {
   }
 
   if (looksLikeUrl && qHost) {
-    const exactHost = sites.filter((s) => normalizeHost(s.url) === qHost)
-    if (exactHost.length > 0) {
-      exactHost.sort((a, b) => {
-        const aRoot = !normalizeTargetPathKey(a.url).includes('/') ? 1 : 0
-        const bRoot = !normalizeTargetPathKey(b.url).includes('/') ? 1 : 0
-        return bRoot - aRoot || popularityScore(b) - popularityScore(a)
+    const aliasHosts = new Set([qHost, ...getServerAliasDomains(qHost)])
+    const aliasDomains = new Set([qDom, ...getServerAliasDomains(qDom)].filter(Boolean))
+    const hostHits = sites.filter((s) => aliasHosts.has(normalizeHost(s.url)))
+    const rootHostHits = hostHits.filter((s) => !normalizeTargetPathKey(s.url).includes('/'))
+    if (rootHostHits.length > 0) {
+      rootHostHits.sort((a, b) => {
+        const ad = normalizeHost(a.url) === qHost ? 1 : 0
+        const bd = normalizeHost(b.url) === qHost ? 1 : 0
+        return bd - ad || popularityScore(b) - popularityScore(a)
       })
-      return { site: exactHost[0]!, matchType: 'exact-site' as const }
+      return { site: rootHostHits[0]!, matchType: 'exact-site' as const }
     }
-    if (qDom) {
-      const domHits = sites.filter((s) => registrableDomain(s.url) === qDom)
+    if (aliasDomains.size > 0) {
+      const domHits = sites.filter((s) => aliasDomains.has(registrableDomain(s.url)))
+      const rootDomHits = domHits.filter((s) => !normalizeTargetPathKey(s.url).includes('/'))
+      if (rootDomHits.length > 0) {
+        rootDomHits.sort((a, b) => popularityScore(b) - popularityScore(a))
+        return { site: rootDomHits[0]!, matchType: 'matched-site' as const }
+      }
+      const stem = qDom.split('.')[0] ?? ''
+      if (stem.length >= 3) {
+        const stemRoot = sites.find(
+          (s) =>
+            !normalizeTargetPathKey(s.url).includes('/') &&
+            (s.title.trim().toLowerCase() === stem || (s.titleEn ?? '').trim().toLowerCase() === stem),
+        )
+        if (stemRoot) return { site: stemRoot, matchType: 'matched-site' as const }
+      }
+      if (hostHits.length > 0) {
+        hostHits.sort((a, b) => popularityScore(b) - popularityScore(a))
+        return { site: hostHits[0]!, matchType: 'exact-site' as const }
+      }
       if (domHits.length > 0) {
         domHits.sort((a, b) => popularityScore(b) - popularityScore(a))
         return { site: domHits[0]!, matchType: 'matched-site' as const }

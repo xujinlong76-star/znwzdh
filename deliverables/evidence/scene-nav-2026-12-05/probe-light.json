@@ -1,0 +1,236 @@
+{
+  "scene": {
+    "row": {
+      "fontSize": "12.5px",
+      "fontWeight": "500",
+      "height": "40px",
+      "minHeight": "40px",
+      "color": "oklab(0.140504 0.00119823 -0.0042026 / 0.8)",
+      "rgb": [
+        9,
+        9,
+        11,
+        0.8
+      ],
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgRgb": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "padding": "0px 6px",
+      "gap": "6px",
+      "borderRadius": "12px"
+    },
+    "iconTile": {
+      "fontSize": "12.5px",
+      "fontWeight": "500",
+      "height": "22px",
+      "minHeight": "auto",
+      "color": "rgb(98, 98, 106)",
+      "rgb": [
+        98,
+        98,
+        106,
+        1
+      ],
+      "bg": "oklab(0.967559 0.000419199 -0.0012573 / 0.45)",
+      "bgRgb": [
+        244,
+        244,
+        244,
+        0.45098039215686275
+      ],
+      "padding": "0px",
+      "gap": "normal",
+      "borderRadius": "6px",
+      "rect": {
+        "x": 16,
+        "y": 122,
+        "w": 22,
+        "h": 22
+      }
+    },
+    "iconColor": {
+      "color": "rgb(98, 98, 106)",
+      "rgb": [
+        98,
+        98,
+        106,
+        1
+      ]
+    },
+    "labelRect": {
+      "x": 44,
+      "y": 124,
+      "w": 38,
+      "h": 19
+    },
+    "labelColor": {
+      "color": "oklab(0.140504 0.00119823 -0.0042026 / 0.8)",
+      "rgb": [
+        9,
+        9,
+        11,
+        0.8
+      ]
+    },
+    "linkRect": {
+      "x": 10,
+      "y": 113,
+      "w": 235,
+      "h": 40
+    },
+    "tag": "A"
+  },
+  "firstCategory": {
+    "row": {
+      "fontSize": "16px",
+      "fontWeight": "400",
+      "height": "44px",
+      "minHeight": "0px",
+      "color": "rgb(98, 98, 106)",
+      "rgb": [
+        98,
+        98,
+        106,
+        1
+      ],
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgRgb": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "padding": "0px",
+      "gap": "normal",
+      "borderRadius": "6px"
+    },
+    "iconTile": null,
+    "iconColor": null,
+    "labelRect": null,
+    "labelColor": null,
+    "linkRect": {
+      "x": 243,
+      "y": 428,
+      "w": 24,
+      "h": 44
+    },
+    "tag": "BUTTON"
+  },
+  "firstCategoryTag": "BUTTON ",
+  "sidebarBg": {
+    "css": "rgb(255, 255, 255)",
+    "rgb": [
+      255,
+      255,
+      255,
+      1
+    ]
+  },
+  "divider": {
+    "width": "1px",
+    "color": "oklab(0.919712 0.00117823 -0.0038622 / 0.4)",
+    "rgb": [
+      227,
+      227,
+      230,
+      0.4
+    ]
+  },
+  "tabOrder": [
+    {
+      "tag": "A",
+      "text": "跳到主要内容",
+      "href": "#main-content",
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "调整侧边导航栏宽度",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "收起侧边栏为仅显示图标",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "A",
+      "text": "山羊胡导航\nAI-Native Hu",
+      "href": "/",
+      "inSceneNav": false
+    },
+    {
+      "tag": "A",
+      "text": "场景包",
+      "href": "/scenes",
+      "inSceneNav": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "AI 工具\n1329",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "展开分类：AI 工具",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "后端运维\n608",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "展开分类：后端云与运维",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "开发资源\n257",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "展开分类：开发者资源",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "前端开发\n297",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "展开分类：前端开发",
+      "href": null,
+      "inSceneNav": false
+    },
+    {
+      "tag": "BUTTON",
+      "text": "设计创意\n361",
+      "href": null,
+      "inSceneNav": false
+    }
+  ],
+  "contrast": {
+    "sceneLabelVsSidebar": 19.9,
+    "sceneIconVsSidebar": 6.04,
+    "sceneIconTileBgVsSidebar": 1.1,
+    "sceneIconVsTile": 5.5,
+    "dividerVsSidebar": 1.28
+  }
+}

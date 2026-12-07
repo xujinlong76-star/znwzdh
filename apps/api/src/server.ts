@@ -693,10 +693,17 @@ export async function buildServer(ctx: AppContext) {
     }
 
     if (!policy.etag || typeof payload !== "string") return payload;
-    const etag = '"' + createHash("sha1").update(payload).digest("base64url") + '"';
+    // Phase A：若路由处理器已写入语义版本号 ETag（如 /api/storage 的 W/"v<ver>"），
+    // 保留该值参与 304 判定，不再无条件覆写为 SHA-1（否则 <64KB 分片永不命中 preHandler 304）。
+    const existingEtag = reply.getHeader("etag");
+    const etag =
+      typeof existingEtag === "string" && existingEtag.trim()
+        ? existingEtag.trim()
+        : '"' + createHash("sha1").update(payload).digest("base64url") + '"';
     reply.header("etag", etag);
+    const normalizedEtag = etag.replace(/^W\//, "");
     const inm = String(req.headers["if-none-match"] ?? "");
-    const matched = inm.split(",").some((v) => v.trim().replace(/^W\//, "") === etag);
+    const matched = inm.split(",").some((v) => v.trim().replace(/^W\//, "") === normalizedEtag);
     if (matched) {
       reply.code(304);
       // 304 不允许带 body；Fastify 不会自动清这两个头，残留会与空 body 冲突
@@ -757,8 +764,11 @@ export async function buildServer(ctx: AppContext) {
     }
 
     const required = ((req.routeOptions?.config as { scope?: RouteScope } | undefined)?.scope ?? "public") as RouteScope;
-    // R04：匿名默认 scopes 已是 []（auth.ts）；鉴权模式与开放模式不再有两套默认值。
-    const auth: AuthIdentity = { ...ANONYMOUS_IDENTITY };
+    // ADR-0013：匿名默认 scopes 恒为 []；仅在开放模式（!authRequired）下由本处唯一授予 OPEN_MODE_SCOPES。
+    const auth: AuthIdentity = {
+      ...ANONYMOUS_IDENTITY,
+      scopes: ctx.config.authRequired ? [] : [...OPEN_MODE_SCOPES],
+    };
     req.auth = auth;
 
     if (!ctx.config.authRequired) {

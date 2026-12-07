@@ -239,13 +239,21 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       taps.push(newTap);
       await ctx.repo.setSystemState("plugins:taps", taps);
+      const redactedUrl = (() => {
+        try {
+          const u = new URL(newTap.url);
+          return u.search ? `${u.origin}${u.pathname}?<redacted>` : u.href;
+        } catch {
+          return "<redacted>";
+        }
+      })();
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
         actorKind: req.auth.kind,
         action: "plugin.tap_create",
         target: newTap.id,
-        diff: newTap,
+        diff: { ...newTap, url: redactedUrl },
       });
 
       return { ok: true, tap: newTap };
@@ -425,6 +433,12 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         if (payloadAny.backgroundImage) urls.push(String(payloadAny.backgroundImage));
       } else if (manifest.kind === "search-pack") {
         if (payloadAny.endpoint) urls.push(String(payloadAny.endpoint));
+        if (Array.isArray(payloadAny.engines)) {
+          for (const e of payloadAny.engines) {
+            if (e?.searchUrl) urls.push(String(e.searchUrl));
+            if (e?.icon) urls.push(String(e.icon));
+          }
+        }
       }
 
       let allHttps = true;

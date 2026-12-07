@@ -345,8 +345,12 @@ export async function applyFavoriteOps(
     let applied = 0;
     const skippedSiteIds: string[] = [];
     const ownedFolders = await ownedFolderIds(repo, userId, ops.map((op) => op.folderId));
+    const serverNow = Date.now();
+    const maxAllowedAt = serverNow + 60_000;
     for (const op of ops) {
-      const at = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : Date.now();
+      const rawAt = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : serverNow;
+      // Phase C：钳制客户端未来时钟上界（<= serverNow + 60s），杜绝 2099 年时钟投毒永久锁死 MAX(updated_at) 同步水位
+      const at = Math.min(rawAt, maxAllowedAt);
       const row = (await repo.raw(
         "SELECT id, updated_at, deleted_at FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
         [userId, op.siteId],
@@ -647,4 +651,42 @@ export async function updateFavoriteFolder(
   const row = (await repo.raw("SELECT * FROM favorite_folders WHERE id = ? LIMIT 1", [folderId]))[0];
   if (!row) return { ok: false, reason: "not_found" };
   return { ok: true, folder: rowToFolder(row) };
+}
+
+/** 真实受众共现信号（同收藏夹共现）：返回目标站点与其他站点的重合度（0..1） */
+export async function getAudienceOverlapForSite(
+  repo: Repository,
+  siteId: string,
+  limit = 40,
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const totalRows = await repo.raw(
+    "SELECT COUNT(DISTINCT user_id) AS cnt FROM favorites WHERE site_id = ? AND deleted_at IS NULL",
+    [siteId],
+  );
+  const baseUsers = Number(totalRows?.[0]?.cnt ?? 0);
+  if (baseUsers < 1) return out;
+
+  const coRows = await repo.raw(
+    `SELECT f2.site_id AS site_id, COUNT(DISTINCT f2.user_id) AS co_users
+       FROM favorites f1
+       JOIN favorites f2
+         ON f2.user_id = f1.user_id
+        AND f2.site_id <> f1.site_id
+        AND f2.deleted_at IS NULL
+      WHERE f1.site_id = ?
+        AND f1.deleted_at IS NULL
+      GROUP BY f2.site_id
+      ORDER BY co_users DESC
+      LIMIT ?`,
+    [siteId, Math.max(1, Math.min(100, Math.floor(limit)))],
+  );
+  for (const r of coRows ?? []) {
+    const sid = String(r.site_id ?? "");
+    const co = Number(r.co_users ?? 0);
+    if (sid && co > 0) {
+      out.set(sid, Math.min(1, co / Math.max(baseUsers, 2)));
+    }
+  }
+  return out;
 }

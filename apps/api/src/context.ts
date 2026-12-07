@@ -13,8 +13,9 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createEmbeddingService, type EmbeddingService } from "@navhub/ai";
 import { createMailTransport, type MailTransport } from "@navhub/ai";
-import { Repository, SearchEngine, SqliteFtsStore, SqliteVecStore, openDb, type Db, type FullTextStore, type PluginOps, type VectorStore } from "@navhub/store";
+import { Repository, SearchEngine, SqliteFtsStore, SqliteVecStore, openDb, setSlowSqlObserver, type Db, type FullTextStore, type PluginOps, type VectorStore } from "@navhub/store";
 import type { AppConfig } from "./config.ts";
+import { recordSlowSql } from "./metrics.ts";
 import { refreshLlmCapability } from "./llm-config.ts";
 import { searchPluginsSemantic } from "./plugins-search.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -77,6 +78,12 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
   });
 
   const repo = new Repository(db);
+  setSlowSqlObserver((ev) => {
+    recordSlowSql(ev.op, ev.durationMs);
+    if (process.env.NODE_ENV !== "test") {
+      console.warn(`[navhub-db-slow] dialect=${ev.dialect} op=${ev.op} dur=${ev.durationMs.toFixed(1)}ms sql=${ev.sqlPreview}`);
+    }
+  });
 
   // ---- 向量存储 ----
   let vectors: VectorStore;

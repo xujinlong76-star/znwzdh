@@ -964,6 +964,11 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
     // 旧 sites_browse_idx 的键序对不上新排序，故另建 v2 索引（IF NOT EXISTS 不会重建同名旧索引，
     // 换名是既有惯例）。popularity_* 属新列，只能走迁移（同 last_checked_at 的理由）。
     "CREATE INDEX IF NOT EXISTS sites_browse_idx_v2 ON sites(deleted_at, enabled, popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC)",
+    // Phase A 核心热路径复合索引：直接消除实测 279ms 默认浏览排序与 255ms 向量加载全表扫，以及 PG 配额锁内身份用量扫描
+    "CREATE INDEX IF NOT EXISTS sites_default_browse_idx ON sites(popularity_score DESC, sort ASC, trend_score DESC, id ASC) WHERE deleted_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS sites_newest_active_idx ON sites(status, created_at DESC, id ASC) WHERE deleted_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS embeddings_model_dim_site_idx ON embeddings(model, dim, site_id) WHERE vector IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS llm_usage_identity_created_idx ON llm_usage(identity, created_at DESC)",
     // 同上，但覆盖「按状态过滤」的分支（browse 带 statuses 参数、以及只按
     // enabled/deleted_at/status 计数/列举的仓储方法）。status 是等值过滤，
     // 放在两个等值键之后即可；不带排序键，因为它在这条路径上不参与排序。
@@ -1200,6 +1205,14 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
 export const NAV_VERSION_TRIGGER_TABLES = ["sites", "categories", "tags", "site_tags", "site_facets"] as const;
 /** 每张表三个单事件触发器（见下方「为什么不是一条 INSERT OR UPDATE OR DELETE」） */
 export const NAV_VERSION_TRIGGER_EVENTS = ["insert", "update", "delete"] as const;
+/**
+ * `sites` 触发 `data_version` 递增的目录展示/结构列清单（Phase A 止雪崩）：
+ * 排除高频动态指标列（visit_count / last_visited_at / trend_score / weight /
+ * last_checked_at / health_latency_ms / consecutive_failures / popularity_score / updated_at），
+ * 避免一次点击或巡检击穿导航快照、分片、SimilarSites 索引、统计缓存与客户端 ETag。
+ */
+export const NAV_VERSION_SITES_UPDATE_COLUMNS =
+  "title, url, description, category_id, sub_category_id, icon, enabled, status, sort, deleted_at, health_ok, featured, popularity_pin";
 
 /** 触发器命名约定：`nav_version_<表名>_<事件>`（探针与测试都按 `nav_version_%` 匹配） */
 export function navVersionTriggerName(table: string, event: string): string {
@@ -1257,10 +1270,14 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
     for (const event of NAV_VERSION_TRIGGER_EVENTS) {
       const name = navVersionTriggerName(table, event);
       const keyword = event.toUpperCase();
+      const eventClause =
+        table === "sites" && event === "update"
+          ? `UPDATE OF ${NAV_VERSION_SITES_UPDATE_COLUMNS}`
+          : keyword;
       if (isPg) {
         // 只在「名字不存在」时创建：不用 DROP + CREATE，因为两条 autocommit 语句之间
         // 会留下「触发器不在」的空窗，而另一个实例正在写库——空窗里的那次写永远不会被记到。
-        // 改了触发器的**定义**时按索引 v2 的惯例换名，让新名重建。
+        // 改了触发器的**定义**时走版本化事务迁移（rebuildColumnScopedSiteVersionTrigger）原子替换。
         statements.push(
           "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid " +
             "WHERE t.tgname = '" +
@@ -1270,7 +1287,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
             "') THEN CREATE TRIGGER " +
             name +
             " AFTER " +
-            keyword +
+            eventClause +
             " ON " +
             table +
             " FOR EACH STATEMENT EXECUTE FUNCTION navhub_bump_data_version(); END IF; END $$",
@@ -1280,7 +1297,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
           "CREATE TRIGGER IF NOT EXISTS " +
             name +
             " AFTER " +
-            keyword +
+            eventClause +
             " ON " +
             table +
             " FOR EACH ROW BEGIN UPDATE data_version SET version = version + 1 WHERE id = 1; END;",
@@ -1290,6 +1307,32 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   }
 
   for (const sqlText of statements) await execSql(db, sqlText);
+}
+
+/**
+ * 存量库版本迁移用：在事务内原子重建 `nav_version_sites_update` 为列级触发器，
+ * 避免全列触发器在每次点击/巡检时击穿全局快照与 ETag。
+ */
+export async function rebuildColumnScopedSiteVersionTrigger(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+  const name = navVersionTriggerName("sites", "update");
+  if (db.dialect === "pg") {
+    await execSql(
+      db,
+      "CREATE OR REPLACE FUNCTION navhub_bump_data_version() RETURNS trigger LANGUAGE plpgsql AS $$\n" +
+        "BEGIN\n  UPDATE data_version SET version = version + 1 WHERE id = 1;\n  RETURN NULL;\nEND\n$$",
+    );
+    await execSql(db, `DROP TRIGGER IF EXISTS ${name} ON sites`);
+    await execSql(
+      db,
+      `CREATE TRIGGER ${name} AFTER UPDATE OF ${NAV_VERSION_SITES_UPDATE_COLUMNS} ON sites FOR EACH STATEMENT EXECUTE FUNCTION navhub_bump_data_version()`,
+    );
+  } else {
+    await execSql(db, `DROP TRIGGER IF EXISTS ${name}`);
+    await execSql(
+      db,
+      `CREATE TRIGGER ${name} AFTER UPDATE OF ${NAV_VERSION_SITES_UPDATE_COLUMNS} ON sites FOR EACH ROW BEGIN UPDATE data_version SET version = version + 1 WHERE id = 1; END;`,
+    );
+  }
 }
 
 /**
@@ -1361,11 +1404,33 @@ export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any
   return rows.length === 0 ? null : new Set(rows.map((r) => r.column_name));
 }
 
+const COLUMN_ALTERS_FP_KEY = "schema:column_alters_fp";
+export const COLUMN_ALTERS_FINGERPRINT = createHash("sha256")
+  .update(JSON.stringify(COLUMN_ALTERS))
+  .digest("hex")
+  .slice(0, 16);
+
 /**
  * 执行列迁移，返回实际补齐的列名（空数组 = 已是最新）。
  * 真实 ALTER 失败必须向外传播；仅当重查确认竞争进程已成功补列时才容忍竞态。
  */
 export async function migrateColumns(db: { dialect: string; sqlite?: any; pg?: any }): Promise<string[]> {
+  if (process.env.NAVHUB_FORCE_COLUMN_MIGRATE !== "1") {
+    try {
+      const fpRow =
+        db.dialect !== "pg" && db.sqlite
+          ? db.sqlite.prepare("SELECT value FROM system_states WHERE key = ? LIMIT 1").get(COLUMN_ALTERS_FP_KEY)
+          : db.pg
+            ? (await db.pg.query("SELECT value FROM system_states WHERE key = $1 LIMIT 1", [COLUMN_ALTERS_FP_KEY])).rows?.[0]
+            : null;
+      if (fpRow && String(fpRow.value ?? "") === COLUMN_ALTERS_FINGERPRINT) {
+        return [];
+      }
+    } catch {
+      // system_states 尚未建表或查询受限时降级走完整列检查
+    }
+  }
+
   const added: string[] = [];
   // 按表分组，避免对同一张表重复查 information_schema
   const byTable = new Map<string, ColumnAlter[]>();
@@ -1403,6 +1468,22 @@ export async function migrateColumns(db: { dialect: string; sqlite?: any; pg?: a
         if (!existing?.has(a.column)) throw err;
       }
     }
+  }
+  try {
+    const now = Date.now();
+    if (db.dialect !== "pg" && db.sqlite) {
+      const maybe = db.sqlite
+        .prepare("INSERT INTO system_states (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+        .run(COLUMN_ALTERS_FP_KEY, COLUMN_ALTERS_FINGERPRINT, now);
+      if (maybe && typeof (maybe as Promise<unknown>).then === "function") await maybe;
+    } else if (db.pg) {
+      await db.pg.query(
+        "INSERT INTO system_states (key, value, updated_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at",
+        [COLUMN_ALTERS_FP_KEY, COLUMN_ALTERS_FINGERPRINT, now],
+      );
+    }
+  } catch {
+    // 非致命：首次建表前执行迁移时 system_states 可能尚未创建，下次启动再写入指纹
   }
   return added;
 }

@@ -78,3 +78,36 @@ describe("data_retention · 匿名生成清单清理接线（W343-S1）", () => 
     expect(count(oldAnon)).toBe(1);
   });
 });
+
+describe("data_retention · 派生快讯清理接线（W355/W354）", () => {
+  const newsCount = (id: string) =>
+    (ctx.db.sqlite!.prepare("SELECT COUNT(*) AS n FROM news_items WHERE id = ?").get(id) as { n: number }).n;
+
+  async function seedNews(id: string, derivedFrom: string | null, publishedAt: number) {
+    await ctx.repo.run(
+      `INSERT INTO news_items (id, title, summary, source_url, published_at, tags, status, derived_from, site_ids, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      [id, "t", "", null, publishedAt, "[]", "approved", derivedFrom, "[]", publishedAt, publishedAt],
+    );
+  }
+
+  it("apply:true → 90 天前派生快讯被删，人工快讯与新鲜派生行保留", async () => {
+    await seedNews("news-old-derived", "new-site", EXPIRED);
+    await seedNews("news-old-manual", null, EXPIRED);
+    await seedNews("news-fresh-derived", "new-site", FRESH);
+
+    const summary = (await runRetentionMainPhase(ctx, { mode: "cleanup", apply: true }, true)) as Record<string, unknown>;
+    expect(summary.derivedNews).toMatchObject({ dryRun: false });
+
+    expect(newsCount("news-old-derived")).toBe(0);
+    expect(newsCount("news-old-manual"), "人工快讯永不删除").toBe(1);
+    expect(newsCount("news-fresh-derived")).toBe(1);
+  });
+
+  it("preview（apply:false）→ 派生快讯只统计不删", async () => {
+    await seedNews("news-preview-derived", "new-site", EXPIRED);
+    const summary = (await previewDataRetention(ctx, { mode: "cleanup" })) as Record<string, unknown>;
+    expect(summary.derivedNews).toMatchObject({ dryRun: true });
+    expect(newsCount("news-preview-derived")).toBe(1);
+  });
+});

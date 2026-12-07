@@ -128,7 +128,7 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   /**
    * 获取单个类目详情
    */
-  app.get("/api/categories/:id", { config: { scope: "public" } }, async (req, reply) => {
+  app.get("/api/categories/:id", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const cat = await ctx.repo.getCategory(id);
     if (!cat) {

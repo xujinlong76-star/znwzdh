@@ -2,18 +2,21 @@
 
 > 目标：先把 CSP 当**观察工具**跑一周，用真实违规数据决定是否收源，再切 enforce。
 > 代码事实源：`apps/web-overlay/next.config.js`（`CSP_DIRECTIVES`）；契约测试：`apps/web-overlay/test/security-headers.test.ts`。
+>
+> **2026-12-07 状态更新**：§6.1 实施线已补齐观察证据（nonce 档 enforce 实测零拦截 + report-only 采集零 CSP 违规，证据 `fix-61-csp-impl/stack/collect-prod-enforce5.json`），William 拍板**默认切 enforce + nonce 路线默认开**。下文 §2–§6 的观察期流程保留为新部署/回滚复盘的参考程序；当前默认档位见 §1 与 §7。
 
 ## 1. 当前档位
 
 | 环境变量 | 产物 | 用途 |
 | :--- | :--- | :--- |
-| （都不设） | `Content-Security-Policy-Report-Only`（`report-uri /api/csp-report`） | **默认**：只收集，不拦截；上报端点默认走内置 `/api/csp-report` |
+| （都不设） | proxy 按请求下发 `Content-Security-Policy`（nonce 档，`report-uri /api/csp-report` + report-to） | **默认**：enforce 真正拦截；上报端点默认走内置 `/api/csp-report`，enforce 后仍持续收集违规 |
 | `NAVHUB_CSP=off` | 不下发 CSP | 个人部署彻底关掉（逃生口） |
-| `NAVHUB_CSP_REPORT_ONLY=1` | `Content-Security-Policy-Report-Only` | 只收集，不拦截（显式） |
-| `NAVHUB_CSP=1` | `Content-Security-Policy` | 真正拦截 |
+| `NAVHUB_CSP_REPORT_ONLY=1` | `Content-Security-Policy-Report-Only` | 只收集，不拦截（逃生门：回观察档） |
+| `NAVHUB_CSP=1` | `Content-Security-Policy` | 真正拦截（与默认同效；dev 下用它强制 enforce） |
 | 两者同时为 1 | 只下发 enforce | enforce 优先，避免同源策略双份报告 |
 | `NAVHUB_CSP_REPORT_URI=https://…` | 两种档位都追加 `report-uri` | 指定收集端点（可选；不设时默认 `/api/csp-report`） |
-| `NAVHUB_CSP_NONCE=1`（构建期+运行时同设） | proxy 按请求下发 nonce 策略 | nonce 路线：script-src 去掉 `'unsafe-inline'`，见 §7 |
+| `NAVHUB_CSP_NONCE=0`（构建期+运行时同设） | 构建期下发静态策略（script-src 含 `'unsafe-inline'` 过渡档） | 关 nonce 路线：档位口径不变（默认仍 enforce），脚本信任回落构建期档，见 §7 |
+| `NODE_ENV=development`（且未设 `NAVHUB_CSP=1`） | `Content-Security-Policy-Report-Only` | dev 默认观察档：Next dev HMR 依赖 eval，enforce 会打挂热更新 |
 
 > **2026-12-05 行为变更（安全审计 R22）**：默认从「不下发」改为「默认 report-only」。
 > 选 report-only 而不是默认 enforce 的依据：§6 要求观察期 ≥7 天、有效报告 ≥200 条、
@@ -21,7 +24,14 @@
 > 观察数据，直接 enforce 等于跳过路线图。先默认 report-only 跑观察期、攒够数据
 > 再切 enforce。旧默认「什么都不下发」仍可通过 `NAVHUB_CSP=off` 恢复。
 
-> **关键：以上都是构建期变量。** Next 的 `headers()` 在 `next build` 时求值并写入 `routes-manifest.json`，`next start` 时改 env 不会生效。切换档位必须重新构建（Docker 用 `--build-arg`，见第 3 步）。
+> **2026-12-07 行为变更（默认 enforce）**：§6.1 实施线补齐观察证据——nonce 档
+> enforce 隔离栈实测零拦截（11 页全 200、console 0、cspFailures 0）、
+> report-only 采集零 CSP 违规、关键路径全过；William 拍板默认切 enforce 并
+> 默认开启 nonce 路线（知晓 nonce 档路由动态化代价，见 §7）。回观察档用
+> `NAVHUB_CSP_REPORT_ONLY=1`，彻底关闭仍用 `NAVHUB_CSP=off`。`REPORT_ONLY=0`
+> 语义随之变为「明确不要观察档」即 enforce（旧口径默认观察档时 =0 为全关）。
+
+> **关键：nonce 档（默认）下档位是运行时变量**（proxy 读 env，切档不需重构建）；关 nonce（`NAVHUB_CSP_NONCE=0`）后档位回构建期变量：Next 的 `headers()` 在 `next build` 时求值并写入 `routes-manifest.json`，`next start` 时改 env 不会生效，切换档位必须重新构建（Docker 用 `--build-arg`）。
 
 enforce 与 report-only 共用同一份 `CSP_DIRECTIVES`，测试会断言两者逐字一致，防止「观察的策略」和「拦截的策略」漂移。
 
@@ -31,17 +41,19 @@ enforce 与 report-only 共用同一份 `CSP_DIRECTIVES`，测试会断言两者
 # 1) 复制 overlay 到 apps/web
 node scripts/vendor-web.mjs
 
-# 2) 以 report-only **构建**（env 必须在 build 时设置）
+# 2) 默认构建即 enforce（nonce 路线默认开，档位运行时求值）；观察档构建：
 NAVHUB_CSP_REPORT_ONLY=1 \
 NAVHUB_CSP_REPORT_URI=/api/csp-report \
 pnpm --filter navsphere build
 
-# 3) 启动（不需要再带 CSP env；响应头已写入构建产物）
+# 3) 启动（默认档运行时切档不需重构建；构建期档 NAVHUB_CSP_NONCE=0 时
+#    响应头已写入构建产物，启动不需再带 CSP env）
 pnpm --filter navsphere start --port 4180
 
 # 4) 看响应头
 curl -sI http://localhost:4180/ | grep -i content-security-policy
-# 期望：Content-Security-Policy-Report-Only: default-src 'self'; …; report-uri /api/csp-report
+# 期望（观察档）：Content-Security-Policy-Report-Only: default-src 'self'; …; report-uri /api/csp-report
+# 期望（默认）：Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-…' …
 
 # 5) 手工验证收集端点（返回 204，日志里出现 [csp-report]）
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:4180/api/csp-report \
@@ -217,12 +229,12 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 不满足时的唯一正确处理是继续 report-only。**禁止为了把报告清零往 `script-src`/`connect-src` 里加 `https:` 通配**——那会把「未知外链拦截」这一项唯一收益也一起放弃。
 
 
-## 7. nonce 路线（NAVHUB_CSP_NONCE=1，2026-12-07 §6.1 建成）
+## 7. nonce 路线（默认开，2026-12-07 §6.1 建成并随默认 enforce 翻转）
 
 构建期档的 `script-src` 含 `'unsafe-inline'`：它挡未知外链，但挡不住注入的内联脚本。nonce 路线把脚本信任从「同源+内联全放行」收紧为「同源构建产物 + 本请求 nonce/哈希命中的内联脚本才放行」：
 
 - **下发方式**：`src/proxy.ts` 按请求生成唯一 nonce，响应头下发 `script-src 'self' 'nonce-…' 'sha256-…'（预绘脚本哈希） https://www.googletagmanager.com`，其余指令与构建期策略逐字一致（`src/lib/csp-policy.ts` 单一事实源，守卫测试断言同源）。不用 `'strict-dynamic'`：2026-12-07 enforce 实测证伪——PPR 预渲染静态壳的框架 chunk 脚本拿不到每请求 nonce，strict-dynamic 使 'self' 对脚本失效，全站 chunk 被拦、水合失效（证据 `fix-61-csp-impl/stack/collect-prod-enforce2.json`，298 次拦截）；'self' 放行同源 chunk、nonce+哈希管内联脚本，是 PPR 兼容的等价收紧。布局预涂脚本靠哈希放行，插件隔离盾、GA、JSON-LD 经 `x-nonce` 请求头显式挂 nonce；srcdoc 沙盒（代码演练/不透明源沙盒）经 `<meta name="csp-nonce">` 把父页 nonce 注入 harness，harness 插入用户代码脚本时透传同一 nonce（隔离边界仍是 iframe sandbox 属性，nonce 只满足 srcdoc 的策略继承）。
-- **开关纪律**：`NAVHUB_CSP_NONCE=1` 必须**构建期与运行时同设**。构建期设 1 让 `next.config.js` 不再下发静态 CSP（否则双份策略）；运行时设 1 让 proxy 接管。nonce 档下 `NAVHUB_CSP` / `NAVHUB_CSP_REPORT_ONLY` / `NAVHUB_CSP_REPORT_URI` 改为**运行时**求值（proxy 读 env），切 enforce/report-only 不再需要重新构建——这是与构建期档唯一的语义差别。Docker 链路：build-arg 与 compose environment 已同名透传。
-- **代价（写明，不假装没有）**：nonce 每请求唯一，带 nonce 的 HTML 不可静态缓存——nonce 档下页面按请求渲染，静态壳/ISR 的 HTML 缓存收益让位于脚本信任收紧。实现：根布局在 `NAVHUB_CSP_NONCE=1` 时调用 `connection()` 切动态渲染（PPR 静态壳里的框架流式内联脚本 $RC/flight 载荷拿不到每请求 nonce，不切动态 enforce 下会被拦、水合失效，2026-12-07 实测 collect-prod-enforce4）；Cache Components 下该 blocking 访问须根布局 `export const instant = false` 放行（segment config 只收字面量无法按 env 条件化）。instant=false 的实测副作用（2026-12-07 默认构建路由表比对）：50 条路由由 ◐（部分预渲染）变 ○（全静态）——这些路由的动态洞本就只含可静态解析的缓存数据，instant=false 允许预渲染 blocking 解析后整页静态化；含请求期数据（cookies/headers/searchParams 服务端读取）的路由仍为 ◐/ƒ，不存在把请求数据烤进静态 HTML 的路径。默认构建关键路径（搜索/收藏/登录/插件市场）已实测全过（证据 keypath2-default.json）。合入评审时请复核这一渲染形态变化是否可接受。Cache Components 的数据缓存（'use cache'）不受影响，受影响的是整页 HTML 的静态生成。是否值得，取决于部署对 XSS 面与首屏缓存的取舍；默认仍走构建期 report-only 观察档，nonce 档先 report-only 观察再 enforce（§6 门槛同样适用，样本须来自 nonce 档自身的报告）。
+- **开关纪律**：nonce 路线**默认开**，构建期与运行时同口径（都不设即开）；关 nonce 须**构建期与运行时同设** `NAVHUB_CSP_NONCE=0`——构建期设 0 让 `next.config.js` 下发静态 CSP，运行时设 0 让 proxy 停手，只设一边会双下发或无 CSP。nonce 档下 `NAVHUB_CSP` / `NAVHUB_CSP_REPORT_ONLY` / `NAVHUB_CSP_REPORT_URI` 为**运行时**求值（proxy 读 env），切 enforce/report-only 不再需要重新构建——这是与构建期档唯一的语义差别。Docker 链路：build-arg 与 compose environment 已同名透传（默认空即默认开）。
+- **代价（写明，不假装没有）**：nonce 每请求唯一，带 nonce 的 HTML 不可静态缓存——nonce 档下页面按请求渲染，静态壳/ISR 的 HTML 缓存收益让位于脚本信任收紧。实现：根布局在 nonce 档（`cspNonceEnabled`，默认开）调用 `connection()` 切动态渲染（PPR 静态壳里的框架流式内联脚本 $RC/flight 载荷拿不到每请求 nonce，不切动态 enforce 下会被拦、水合失效，2026-12-07 实测 collect-prod-enforce4）；Cache Components 下该 blocking 访问须根布局 `export const instant = false` 放行（segment config 只收字面量无法按 env 条件化）。instant=false 的实测副作用（2026-12-07 默认构建路由表比对）：50 条路由由 ◐（部分预渲染）变 ○（全静态）——这些路由的动态洞本就只含可静态解析的缓存数据，instant=false 允许预渲染 blocking 解析后整页静态化；含请求期数据（cookies/headers/searchParams 服务端读取）的路由仍为 ◐/ƒ，不存在把请求数据烤进静态 HTML 的路径。默认构建关键路径（搜索/收藏/登录/插件市场）已实测全过（证据 keypath2-default.json）。合入评审时请复核这一渲染形态变化是否可接受。Cache Components 的数据缓存（'use cache'）不受影响，受影响的是整页 HTML 的静态生成。是否值得，取决于部署对 XSS 面与首屏缓存的取舍；2026-12-07 William 已拍板默认走 nonce enforce（§6.1 实测零拦截为据），部署方可经 `NAVHUB_CSP_NONCE=0` + `NAVHUB_CSP_REPORT_ONLY=1` 回构建期观察档。
 - **style 不随 nonce 收紧**：`style-src-elem` 保留 `'unsafe-inline'`（组件库运行时注入 `<style>`，如 chart；样式注入面远小于脚本），`style-src-attr` 单独成策（React 行内 style 属性，nonce 机制管不到属性）。elem 收敛（逐个注入点挂 nonce/hash）留作后续单独批次，不与脚本 nonce 捆绑上线。
 - **验证**：`apps/web/test/csp-policy.test.ts` 守卫 nonce 构建（去 unsafe-inline、禁 strict-dynamic、两档除 script-src 外逐字一致）；隔离栈实测证据见 `~/workspace/verify-logs/frontend-upgrade-1207/fix-61-csp-impl/`（report-only 采集聚合 + enforce 关键页逐项功能验证）。

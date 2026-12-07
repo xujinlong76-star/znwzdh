@@ -198,16 +198,17 @@ services:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
         # Docker Hub 不可达时指向镜像源；deb.debian.org 被中断时可换 APT 镜像
         DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
-        # CSP 是构建期变量：Next 的 headers() 在 next build 时固化进 routes-manifest，
-        # 运行时往 environment 注入 NAVHUB_CSP 不会生效。这三个参数必须与
-        # docker/Dockerfile.web:72-74 的 ARG 同名并经 build.args 透传；
-        # 默认空保持存量部署兼容，需要 CSP 时：NAVHUB_CSP=1 docker compose build web。
+        # CSP 构建期参数：nonce 路线默认开时构建期不下发静态 CSP、档位由
+        # proxy 运行时求值（见下方 environment）；关 nonce（NAVHUB_CSP_NONCE=0）
+        # 后这三个参数在 next build 时固化进 routes-manifest。这四个参数必须与
+        # docker/Dockerfile.web 的 ARG 同名并经 build.args 透传；
+        # 默认空即默认 enforce + nonce 开（2026-12-07 拍板），回观察档：
+        # NAVHUB_CSP_REPORT_ONLY=1 docker compose up -d web（运行时切档）。
         NAVHUB_CSP: ${NAVHUB_CSP:-}
         NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}
         NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}
-        # nonce 档（§6.1）：构建期设 1 让 next.config.js 不下发静态 CSP，
-        # 运行时 environment 必须同设 NAVHUB_CSP_NONCE=1（见下方 environment），
-        # proxy 才按请求下发 nonce 策略；只设一边会双下发或无 CSP。
+        # nonce 档（§6.1）：默认开（构建期不下发静态 CSP、proxy 按请求下发）；
+        # 关须构建期与运行时同设 NAVHUB_CSP_NONCE=0，只设一边会双下发或无 CSP。
         NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
     image: navhub/web:0.1.0
     container_name: navhub-web
@@ -275,10 +276,10 @@ services:
       # 解析出站预算：匿名可访问的出站通道，一次请求最多顺序打 6 个上游。
       # 不设闸门的后果由全体真实用户承担——出口 IP 被目标站拉黑后全都解析失败。
       NAVHUB_BILI_PARSE_MAX_CONCURRENT: ${NAVHUB_BILI_PARSE_MAX_CONCURRENT:-8}
-      # CSP nonce 档运行时开关（§6.1）：必须与 build.args 的 NAVHUB_CSP_NONCE 同值；
-      # nonce 档下 NAVHUB_CSP / NAVHUB_CSP_REPORT_ONLY / NAVHUB_CSP_REPORT_URI
-      # 改由 proxy 运行时求值，故运行时也要透传（非 nonce 档下这三个运行时值不生效，
-      # 构建期值已固化进 routes-manifest）。
+      # CSP nonce 档运行时开关（§6.1）：默认开，与 build.args 的 NAVHUB_CSP_NONCE
+      # 同口径（关须两边同设 =0）；nonce 档下 NAVHUB_CSP / NAVHUB_CSP_REPORT_ONLY /
+      # NAVHUB_CSP_REPORT_URI 由 proxy 运行时求值，故运行时也要透传（非 nonce 档
+      # 下这三个运行时值不生效，构建期值已固化进 routes-manifest）。
       NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
       NAVHUB_CSP: ${NAVHUB_CSP:-}
       NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}

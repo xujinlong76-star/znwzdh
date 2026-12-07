@@ -4,6 +4,7 @@ import "@/styles/reduced-motion.css"
 import "@/styles/skip-link.css"
 // 展示视图分层（Phase 2）：data-layout/data-surface/data-density 属性选择器与窄容器规则
 import "@/styles/display-mode.css"
+import { Suspense } from 'react'
 import { ThemeProvider } from "@/components/theme-provider"
 import { Providers } from '@/components/providers'
 // 首屏瘦身 Step 5：六件后台能力件改走客户端挂载壳（ssr:false 动态加载），

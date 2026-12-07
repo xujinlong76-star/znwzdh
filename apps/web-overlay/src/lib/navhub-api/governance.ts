@@ -5,7 +5,7 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
-import type { TelemetryEventKind, TelemetryEventOutcome } from '@navhub/core'
+import type { TelemetryEventKind, TelemetryEventOutcome } from '../telemetry-contract'
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
 import { anonHeaders, degrade, getJson, hubUrl, sendJson } from './core'

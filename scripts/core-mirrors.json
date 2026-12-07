@@ -85,6 +85,11 @@
       "name": "arithmetic",
       "source": "packages/core/src/speculative-intent/arithmetic.ts",
       "why": "算术表达式求值纯函数，core 推测意图与前端推测终端共用同一份实现（2026-12-03 补登记：此前双份同导出集仅格式漂移未登记）"
+    },
+    {
+      "name": "telemetry-contract",
+      "source": "packages/core/src/contracts/telemetry.ts",
+      "why": "ADR-0010 阶段 A 遥测事件字典与请求体单源契约；前端仅 import type（零运行期开销），通过受控镜像守门，消除 vendored-no-workspace-pkg 边界越界"
     }
   ],
   "adapter": [

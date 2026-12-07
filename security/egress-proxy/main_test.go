@@ -134,7 +134,7 @@ func TestHTTPProxyDialsValidatedIPNotHostname(t *testing.T) {
 			req, err := http.ReadRequest(bufio.NewReader(server))
 			if err != nil { return }
 			if req.Host != "public.example" { t.Errorf("upstream Host = %q", req.Host) }
-			_, _ = io.WriteString(server, "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok")
+			_, _ = io.WriteString(server, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
 		}()
 		return client, nil
 	}

@@ -159,46 +159,162 @@ async function openPackPanel(page: Page) {
 }
 
 async function enterDiyMode(page: Page) {
-  test.setTimeout(240_000); // 进入懒加载编辑工具栏+45s 补卡轮询+拖拽
+  test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
 
-  // 等待客户端水合完成，避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定。
-  const hydratedPill = page.getByText('实时协同就绪').first();
-  if (await hydratedPill.count().catch(() => 0)) {
-    await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
-  } else {
-    await page.waitForTimeout(800);
-  }
-
-  // 单分类聚焦态会收起顶部 NavigationToolbar，只保留 focused-category-bar。
-  // 先展开顶栏，否则 DIY toggle 不在 DOM 中；桌面与移动端均覆盖此入口状态。
-  const focusedToolsToggle = page.getByTestId('focused-tools-dropdown-toggle');
-  if (await focusedToolsToggle.isVisible().catch(() => false)) {
-    await focusedToolsToggle.click();
-    await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 10_000 });
-  }
+  // 进入期间收 console/pageerror/请求失败：工具栏 chunk 加载失败、挂载期
+  // 抛错只会让工具栏静默不出现；失败时把证据贴进报告附件，下次不用再猜。
+  const entryEvidence: string[] = [];
+  const onConsole = (msg: any) => {
+    if (msg.type() === 'error') entryEvidence.push(`console.error: ${msg.text()}`.slice(0, 300));
+  };
+  const onPageError = (err: any) =>
+    entryEvidence.push(`pageerror: ${String((err && err.stack) || err)}`.slice(0, 500));
+  const onRequestFailed = (req: any) =>
+    entryEvidence.push(
+      `requestfailed: ${req.url()} ${req.failure()?.errorText || ''}`.slice(0, 300),
+    );
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  page.on('requestfailed', onRequestFailed);
+  // 入口状态快照：开关个数/可见性/遮挡、aria-pressed（= isEditingLayout）、
+  // 打开的对话框、data-diy-editing。只读 DOM，不碰应用状态。
+  const dumpEntryState = async (label: string) => {
+    const state = await page
+      .evaluate(() => {
+        const btns = [...document.querySelectorAll('[data-testid="diy-toggle-btn"]')];
+        const btn = btns[0] as HTMLElement | undefined;
+        const rect = btn?.getBoundingClientRect();
+        const hit =
+          rect && rect.width > 0
+            ? (
+                document.elementFromPoint(
+                  rect.x + rect.width / 2,
+                  rect.y + rect.height / 2,
+                ) as HTMLElement | null
+              )?.outerHTML?.slice(0, 200) ?? null
+            : null;
+        return {
+          toggleCount: btns.length,
+          toggleVisible: btn
+            ? btn.offsetParent !== null && getComputedStyle(btn).visibility !== 'hidden'
+            : false,
+          togglePressed: btn?.getAttribute('aria-pressed'),
+          toggleBox: rect
+            ? {
+                x: Math.round(rect.x),
+                y: Math.round(rect.y),
+                w: Math.round(rect.width),
+                h: Math.round(rect.height),
+              }
+            : null,
+          hitAtCenter: hit,
+          dialogs: [...document.querySelectorAll('[role="dialog"]:not([aria-hidden="true"])')].map(
+            (el) => (el as HTMLElement).outerHTML.slice(0, 200),
+          ),
+          diyEditingAttr: document.documentElement.getAttribute('data-diy-editing'),
+          toolbarPresent: !!document.querySelector('[data-testid="diy-toolbar"]'),
+        };
+      })
+      .catch((e) => ({ error: String(e) }));
+    entryEvidence.push(`${label}: ${JSON.stringify(state)}`);
+  };
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
-  await toggleBtn.waitFor({ state: 'visible', timeout: 15_000 });
 
-  // 关键：开关点击是同步切换共享编辑状态，但 HomeDIYToolbar 是 ssr:false 的动态块，
-  // 工具栏 DOM 晚于 aria-pressed 更新。旧 helper 等 12 秒后按快捷键兜底，
-  // 会把已经成功打开的编辑态再次关闭，造成桌面/移动端大量假失败。
-  // 先检查真实状态，只在关闭时点击一次；随后给动态 chunk 足够时间挂载。
-  // main(#487): 顶栏窄屏/聚焦态响应式重排时 hover 会触发稳定性等待并可能超时，
-  // 直接对当前 DOM 节点触发 click。
-  const pressed = await toggleBtn.getAttribute('aria-pressed');
-  if (pressed !== 'true') {
-    // 顶栏会在窄屏/聚焦态响应式重排；hover 会触发稳定性等待并可能超时。
-    // 直接对当前 DOM 节点触发 click，随后仍以 aria-pressed 和真实工具栏挂载作为成功条件。
-    await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
-    await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
-  }
-  await expect(toolbar).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  try {
+    // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+    const hydratedPill = page.getByText('实时协同就绪').first();
+    if (await hydratedPill.count().catch(() => 0)) {
+      await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
+    } else {
+      await page.waitForTimeout(800);
+    }
+
+    // 单分类聚焦态会收起顶部 NavigationToolbar，只保留 focused-category-bar。
+    // 先展开顶栏，否则 DIY toggle 不在 DOM 中；桌面与移动端均覆盖此入口状态。
+    // （取自 main 7d0848ac：聚焦态下 toggleBtn.waitFor 会空等 15s 超时。）
+    const focusedToolsToggle = page.getByTestId('focused-tools-dropdown-toggle');
+    if (await focusedToolsToggle.isVisible().catch(() => false)) {
+      await focusedToolsToggle.click();
+      await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 10_000 });
+    }
+
+    // main(#487): 先等开关可见再交互，避免对未挂载/隐藏节点操作。
+    await toggleBtn.waitFor({ state: 'visible', timeout: 15_000 });
+
+    // 「开启 DIY」确认对话框已不存在（U-155 后入口是顶栏双态开关直切编排态，
+    // 全仓无 accessible name 恰为「开启 DIY」的按钮）：旧逻辑每轮白等 12s
+    // 抢对话框，永远等不到；只等工具栏本身。
+    // 另修两处：① 点击失败不再静默吞掉——被遮挡/不可点时记下原因进证据；
+    // ② 快捷键补救前先读 aria-pressed（= isEditingLayout）：已开就只等工具栏
+    // 挂载，不再按 Ctrl+E 把刚打开的编排态又关回去（双切抵消）。
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await toolbar.isVisible().catch(() => false)) break;
+      if (await toggleBtn.isVisible().catch(() => false)) {
+        // 先读真实状态：已是打开态就只等工具栏挂载，绝不再点（双切抵消）。
+        // 未开才点一次：直接对 DOM 节点触发 click（取自 main 7d0848ac——
+        // 顶栏窄屏/聚焦态响应式重排时 Playwright click 的 hover 稳定性等待
+        // 可能超时；DOM click 无此等待，随后仍以 aria-pressed 为准）。
+        const pressedBefore = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
+        if (pressedBefore !== 'true') {
+          await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
+          // 等一拍让 React 翻转 aria-pressed，再读真实状态
+          await expect(toggleBtn)
+            .toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 })
+            .catch(() => {});
+        }
+        const pressed = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
+        if (pressed === 'true') {
+          // 已是打开态，只等工具栏挂载，不再补快捷键
+          const ok = await toolbar
+            .waitFor({ state: 'visible', timeout: 12_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (ok) break;
+        } else {
+          // 点击未翻转状态（onClick 未绑定/被吞），再补一次快捷键
+          await page.keyboard.press(`${MOD_KEY}+e`);
+          const ok = await toolbar
+            .waitFor({ state: 'visible', timeout: 12_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (ok) break;
+        }
+      } else {
+        await dumpEntryState(`attempt ${attempt}: toggle not visible`);
+        await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
+        await page.keyboard.press(`${MOD_KEY}+e`);
+        const ok = await toolbar
+          .waitFor({ state: 'visible', timeout: 12_000 })
+          .then(() => true)
+          .catch(() => false);
+        if (ok) break;
+      }
+    }
+    await dumpEntryState('before final expect');
+    // main(#487): 工具栏 DOM 在 aria-pressed 翻转后挂载，终检放宽到 45s。
+    await expect(toolbar).toBeVisible({ timeout: 45_000 });
+  } catch (e) {
+    // 失败时把入口证据贴进报告附件（annotation 只截前 600 字，附件留全文）
+    try {
+      await test
+        .info()
+        .attach('diy-entry-evidence.txt', {
+          body: entryEvidence.join('\n'),
+          contentType: 'text/plain',
+        });
+    } catch {}
+    throw e;
+  } finally {
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
+    page.off('requestfailed', onRequestFailed);
+  }  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
-  // 补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1。
+  // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
+  // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
   {
     const deadline = Date.now() + 90_000;
     let count = 0;
@@ -206,7 +322,7 @@ async function enterDiyMode(page: Page) {
       count = await (await richBlock(page)).getByTestId('site-card').count();
       if (count >= 3 || Date.now() >= deadline) break;
       await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
-      // 移动端折叠预览每子组只渲染 2 张：展开子组让可拖卡数达标。
+      // 移动端折叠预览每子组只渲染 2 张：展开子组让可拖卡数达标
       await (await richBlock(page)).getByRole('button', { name: /展开全部/ }).first().click({ noWaitAfter: true }).catch(() => {});
       await scrollRevealAll(page);
       await page.waitForTimeout(600);
@@ -214,8 +330,8 @@ async function enterDiyMode(page: Page) {
     expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
   }
 
-  // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移。
-  // 连续两次采样卡序一致才放行，避免在重排中途开始拖拽。
+  // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
+  // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。
   {
     const deadline = Date.now() + 30_000;
     let prev = '';

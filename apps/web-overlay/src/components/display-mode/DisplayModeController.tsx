@@ -22,7 +22,7 @@ import {
 import { useDensity } from '@/components/density-provider'
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
-import { resolveEffectiveView } from '@navhub/core'
+import { resolveEffectiveView } from '@/lib/display-mode/resolver'
 import { useDisplayMode } from '@/lib/modular/use-display-mode'
 import { useScrollAnchor } from '@/hooks/useScrollAnchor'
 import type { DensityId, LayoutId, SurfaceId } from '@/lib/display-mode/types'

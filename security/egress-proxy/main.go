@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -139,7 +140,16 @@ func (p *Proxy) serveConnect(w http.ResponseWriter, r *http.Request) {
 		_ = upstream.Close()
 		return
 	}
-	tunnel(client, upstream)
+	tunnel(&bufferedConn{Conn: client, reader: rw.Reader}, upstream)
+}
+
+type bufferedConn struct {
+	net.Conn
+	reader *bufio.Reader
+}
+
+func (c *bufferedConn) Read(p []byte) (int, error) {
+	return c.reader.Read(p)
 }
 
 func tunnel(client, upstream net.Conn) {

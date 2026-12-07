@@ -148,6 +148,22 @@ function membersKey(identity: string, wsId: string): string {
   return `ws_members:${identity}:${wsId}`;
 }
 
+// 对同一身份的工作空间文档读改写加事务锁，避免两个 API 实例读到相同旧快照后互相覆盖。
+async function withWorkspaceWriteLock<T>(
+  ctx: AppContext,
+  identity: string,
+  action: () => Promise<T>,
+): Promise<T> {
+  return ctx.repo.withTransaction(async () => {
+    if (ctx.repo.db.dialect === "pg") {
+      await ctx.repo.raw("SELECT pg_advisory_xact_lock(hashtext(?))", [
+        "navhub:workspaces:" + identity,
+      ]);
+    }
+    return action();
+  });
+}
+
 // 取空间默认成员：团队共享空间用预设名册，其余空间当前用户为 owner
 function defaultMembersForWorkspace(
   wsId: string,
@@ -232,7 +248,9 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-    const schema = z.object({
+return withWorkspaceWriteLock(ctx, identity, async () => {
+
+        const schema = z.object({
       name: z.string().min(1).max(64),
       slug: z.string().min(1).max(64).regex(/^[a-z0-9_-]+$/i).optional(),
       description: z.string().max(200).optional(),
@@ -288,6 +306,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     reply.code(201);
     return { ok: true, workspace: newWs };
+    });
   });
 
   /**
@@ -304,7 +323,11 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-    const wsId = (req.params as { id: string }).id;
+return withWorkspaceWriteLock(ctx, identity, async () => {
+
+    return withWorkspaceWriteLock(ctx, identity, async () => {
+
+        const wsId = (req.params as { id: string }).id;
     if (DEFAULT_WORKSPACES.some((w) => w.id === wsId)) {
       reply.code(400);
       return { error: "默认空间不可重命名或修改" };
@@ -355,6 +378,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     });
 
     return { ok: true, workspace: updated };
+    });
   });
 
   /**
@@ -401,6 +425,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     });
 
     return { ok: true, deletedId: wsId };
+    });
   });
 
   /**
@@ -412,7 +437,9 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-    const params = req.params as { id: string };
+return withWorkspaceWriteLock(ctx, identity, async () => {
+
+        const params = req.params as { id: string };
     const wsId = params.id;
     const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
     if (!meta) return notFound(reply, "工作空间不存在或无权访问");
@@ -526,6 +553,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     });
 
     return { ok: true, members };
+    });
   });
 
   /**
@@ -537,7 +565,9 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-    const params = req.params as { id: string; userId: string };
+return withWorkspaceWriteLock(ctx, identity, async () => {
+
+        const params = req.params as { id: string; userId: string };
     const { id: wsId, userId } = params;
     const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
     if (!meta) return notFound(reply, "工作空间不存在或无权访问");
@@ -579,5 +609,6 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     });
 
     return { ok: true, members };
+    });
   });
 };

@@ -5,7 +5,7 @@ import { requireAdmin } from '@/lib/admin-guard'
 import { SUBMISSION_LABELS, parseSubmissionFromIssueBody } from '@/types/submission'
 import { getFileContent, commitFile } from '@/lib/github'
 import { guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
-import { decodeBody, readBodyLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
+import { decodeBody, readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
@@ -148,7 +148,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
         let issue: { body: string }
         try {
-            issue = JSON.parse(decodeBody(await readBodyLimited(issueResponse.body, 1 * 1024 * 1024, issueResponse.headers))) as { body: string }
+            issue = JSON.parse(decodeBody(await readResponseLimited(issueResponse, 1 * 1024 * 1024))) as { body: string }
         } catch (err) {
             if (err instanceof UpstreamBodyTooLargeError) {
                 return NextResponse.json(

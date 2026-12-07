@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { readBodyLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
+import { readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
 /**
  * 认证端点透明转发（ADR-0012 §4 · P2）。
@@ -94,7 +94,7 @@ async function forward(
   let body: Uint8Array | null = null
   if (method !== 'HEAD') {
     try {
-      body = await readBodyLimited(upstream.body, 1 * 1024 * 1024, upstream.headers)
+      body = await readResponseLimited(upstream, 1 * 1024 * 1024)
     } catch (err) {
       if (err instanceof UpstreamBodyTooLargeError) {
         return new Response('upstream response too large', { status: 502, headers: outHeaders })

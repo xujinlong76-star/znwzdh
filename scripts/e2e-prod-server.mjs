@@ -89,19 +89,44 @@ if (!existsSync(buildIdPath)) {
 }
 
 // 中枢 API（与 dev-all 同一启动方式与 env 语义）
-const apiProc = spawn(process.execPath, ['src/main.ts'], {
-  cwd: resolve(rootDir, 'apps/api'),
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    PORT: String(API_PORT),
-    NAVHUB_SQLITE_PATH: process.env.NAVHUB_SQLITE_PATH ?? dbPath,
-    NAVHUB_EMBEDDING_CACHE: process.env.NAVHUB_EMBEDDING_CACHE ?? resolve(rootDir, 'data/models'),
-  },
-})
-
+// 看门狗（round10/13 CI 实证）：CI runner 内存压力下 next-server 会被
+// 静默杀死（无日志、后续用例 ERR_CONNECTION_REFUSED 连环假红）。子进程
+// 异常退出时自动重启（上限 10 次），Playwright 的 webServer 本体保持
+// 存活；重启窗口数秒，收敛轮询与用例重试可吸收。只重启本脚本 spawn
+// 的进程，不按端口/进程名杀任何东西。
+let shuttingDown = false
+const MAX_RESTARTS = 10
+let apiRestarts = 0
+let webRestarts = 0
+let apiProc = null
 let webProc = null
+
+function startApi() {
+  apiProc = spawn(process.execPath, ['src/main.ts'], {
+    cwd: resolve(rootDir, 'apps/api'),
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      PORT: String(API_PORT),
+      NAVHUB_SQLITE_PATH: process.env.NAVHUB_SQLITE_PATH ?? dbPath,
+      NAVHUB_EMBEDDING_CACHE: process.env.NAVHUB_EMBEDDING_CACHE ?? resolve(rootDir, 'data/models'),
+    },
+  })
+  apiProc.on('exit', (code, signal) => {
+    if (shuttingDown) return
+    if (apiRestarts >= MAX_RESTARTS) {
+      console.error(`[e2e-prod] 中枢 API 异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
+      killAll()
+      process.exit(code ?? 1)
+    }
+    apiRestarts += 1
+    console.error(`[e2e-prod] 中枢 API 异常退出（code=${code} signal=${signal}），第 ${apiRestarts} 次重启…`)
+    setTimeout(startApi, 1000)
+  })
+}
+startApi()
 function killAll() {
+  shuttingDown = true
   try {
     if (isWin) {
       if (apiProc?.pid) spawn('taskkill', ['/pid', String(apiProc.pid), '/T', '/F'])
@@ -120,14 +145,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(0)
   })
 }
-apiProc.on('exit', (code) => {
-  if (code && code !== 0) {
-    console.error(`[e2e-prod] 中枢 API 异常退出，退出码: ${code}`)
-    killAll()
-    process.exit(code)
-  }
-})
-
 // 等 API 健康后再起 Web（与 dev-all 同一节奏）
 {
   const startWait = Date.now()
@@ -152,21 +169,28 @@ apiProc.on('exit', (code) => {
 }
 
 const nextBin = resolve(rootDir, 'apps/web/node_modules/next/dist/bin/next')
-webProc = spawn(process.execPath, [nextBin, 'start', '-p', String(WEB_PORT), '-H', '127.0.0.1'], {
-  cwd: resolve(rootDir, 'apps/web'),
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    PORT: String(WEB_PORT),
-    NEXT_DIST_DIR: distDir,
-    NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
-    NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
-  },
-})
-webProc.on('exit', (code) => {
-  if (code && code !== 0) {
-    console.error(`[e2e-prod] Web 前端异常退出，退出码: ${code}`)
-    killAll()
-    process.exit(code)
-  }
-})
+function startWeb() {
+  webProc = spawn(process.execPath, [nextBin, 'start', '-p', String(WEB_PORT), '-H', '127.0.0.1'], {
+    cwd: resolve(rootDir, 'apps/web'),
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      PORT: String(WEB_PORT),
+      NEXT_DIST_DIR: distDir,
+      NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
+      NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
+    },
+  })
+  webProc.on('exit', (code, signal) => {
+    if (shuttingDown) return
+    if (webRestarts >= MAX_RESTARTS) {
+      console.error(`[e2e-prod] Web 前端异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
+      killAll()
+      process.exit(code ?? 1)
+    }
+    webRestarts += 1
+    console.error(`[e2e-prod] Web 前端异常退出（code=${code} signal=${signal}），第 ${webRestarts} 次重启…`)
+    setTimeout(startWeb, 1000)
+  })
+}
+startWeb()

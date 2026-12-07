@@ -179,7 +179,10 @@ export default defineConfig({
   // 长尾被摊平；同文件共享状态的用例靠 describe.serial/唯一造数隔离，
   // 播种类 beforeAll 幂等重写。四分片已落地（ci.yml test-e2e matrix [1,2,3,4]，
   // job 超时 45 分钟为临时放宽，待分片稳定跑完后评估回切 30 分钟）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  // 2026-12-07 round13：4 分片下分片 1/2/3 仍撞 45 分钟上限（服务存活、
+  // 纯量×单例耗时超限）。扩片需 workflow 令牌（待 William 提交），先把
+  // CI workers 4→6 提并行度；内存压力由 e2e-prod-server 看门狗重启兜底。
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 6 : 1)),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]

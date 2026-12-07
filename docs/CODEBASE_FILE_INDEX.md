@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-07T09:48:25.992Z（--check 比对时忽略本行）
+> 生成时间：2026-12-07T10:04:34.543Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 535 | 532 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9605 | 3044 | 6561 |
+| `apps/web-overlay` | 9602 | 3041 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 218 | 218 | 0 |
 | `scripts` | 356 | 355 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11689** | **5017** | **6671** |
+| **合计** | **11686** | **5014** | **6671** |
 
 ## `根级文件`
 
@@ -653,7 +653,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `apps/web/UPSTREAM.md` | 15 |
-| `apps/web/next.config.js` | 302 |
+| `apps/web/next.config.js` | 321 |
 | `apps/web/package.json` | 83 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
@@ -683,7 +683,7 @@
 | :--- | ---: |
 | `apps/web-overlay/UPSTREAM.md` | 15 |
 | `apps/web-overlay/eslint.config.mjs` | 111 |
-| `apps/web-overlay/next.config.js` | 302 |
+| `apps/web-overlay/next.config.js` | 321 |
 | `apps/web-overlay/package.json` | 83 |
 | `apps/web-overlay/postcss.config.js` | 6 |
 | `apps/web-overlay/public/brand-icons/1f4fe6e7.svg` | 25 |
@@ -1815,18 +1815,17 @@
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/brief/page.tsx` | 466 |
-| `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 833 |
+| `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 839 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
 | `apps/web-overlay/src/app/category/[slug]/p/[n]/page.tsx` | 140 |
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 140 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
-| `apps/web-overlay/src/app/category/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/category/page.tsx` | 152 |
+| `apps/web-overlay/src/app/category/page.tsx` | 163 |
 | `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 919 |
 | `apps/web-overlay/src/app/collections/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/collections/[slug]/opengraph-image.tsx` | 69 |
-| `apps/web-overlay/src/app/collections/[slug]/page.tsx` | 146 |
+| `apps/web-overlay/src/app/collections/[slug]/page.tsx` | 148 |
 | `apps/web-overlay/src/app/collections/error.tsx` | 18 |
 | `apps/web-overlay/src/app/collections/layout.tsx` | 46 |
 | `apps/web-overlay/src/app/collections/page.tsx` | 48 |
@@ -1882,11 +1881,11 @@
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-modals.tsx` | 432 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-shared.ts` | 33 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-tab-panels.tsx` | 709 |
-| `apps/web-overlay/src/app/marketplace/[slug]/layout.tsx` | 73 |
+| `apps/web-overlay/src/app/marketplace/[slug]/layout.tsx` | 74 |
 | `apps/web-overlay/src/app/marketplace/[slug]/opengraph-image.tsx` | 87 |
 | `apps/web-overlay/src/app/marketplace/[slug]/page.tsx` | 119 |
 | `apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx` | 1128 |
-| `apps/web-overlay/src/app/marketplace/[slug]/preview/page.tsx` | 63 |
+| `apps/web-overlay/src/app/marketplace/[slug]/preview/page.tsx` | 69 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/author-plugins-view.tsx` | 506 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/layout.tsx` | 49 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/page.tsx` | 103 |
@@ -1975,13 +1974,12 @@
 | `apps/web-overlay/src/app/site/[id]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
-| `apps/web-overlay/src/app/site/[id]/page.tsx` | 417 |
+| `apps/web-overlay/src/app/site/[id]/page.tsx` | 420 |
 | `apps/web-overlay/src/app/sitemap.ts` | 219 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
-| `apps/web-overlay/src/app/sites/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 90 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 44 |
-| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 332 |
+| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 337 |
 | `apps/web-overlay/src/app/submit/error.tsx` | 17 |
 | `apps/web-overlay/src/app/submit/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/submit/page.tsx` | 134 |
@@ -1990,7 +1988,6 @@
 | `apps/web-overlay/src/app/tags/[slug]/page.tsx` | 183 |
 | `apps/web-overlay/src/app/tags/error.tsx` | 18 |
 | `apps/web-overlay/src/app/tags/layout.tsx` | 18 |
-| `apps/web-overlay/src/app/tags/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/tags/page.tsx` | 69 |
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
 | `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
@@ -2284,7 +2281,7 @@
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 2240 |
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
-| `apps/web-overlay/src/components/shell-background.tsx` | 74 |
+| `apps/web-overlay/src/components/shell-background.tsx` | 85 |
 | `apps/web-overlay/src/components/sidebar.tsx` | 878 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 315 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1014 |
@@ -4867,7 +4864,7 @@
 | `scripts/check-icon-coverage.test.ts` | 148 |
 | `scripts/check-import-boundaries.mjs` | 229 |
 | `scripts/check-import-boundaries.test.ts` | 102 |
-| `scripts/check-isr-routes.mjs` | 832 |
+| `scripts/check-isr-routes.mjs` | 844 |
 | `scripts/check-isr-routes.test.ts` | 1046 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |

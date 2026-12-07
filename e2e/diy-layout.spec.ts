@@ -456,6 +456,15 @@ async function armCleanStorageOnce(page: Page, clearLocalPacks = false) {
 test.describe('DIY 排版工坊 - Phase 1', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.setTimeout(90_000);
+    // 诊断首页卡片信号接口的 403：浏览器 Trace 只能证明状态码和请求头，
+    // 不能稳定保存压缩后的上游错误体。仅记录该只读接口的短错误体，不记录其他请求。
+    page.on('response', async (response) => {
+      if (!response.url().includes('/api/hub/sites/decision-batch') || response.status() < 400) return;
+      const detail = await response.text().catch(() => '<response body unavailable>');
+      console.error(
+        `[DIY-E2E decision-batch] status=${response.status()} body=${detail.slice(0, 600)}`,
+      );
+    });
     if (!testInfo.project.name.includes('mobile')) {
       await page.setViewportSize({ width: 1440, height: 900 });
     }

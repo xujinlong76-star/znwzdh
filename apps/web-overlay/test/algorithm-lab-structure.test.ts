@@ -279,7 +279,7 @@ describe("防虚假 200 面板必须用 core 引擎，不许手写熵 + 硬编�
     expect(names).toContain("health-sentinel");
 
     const mirror = overlayRead("src/lib/health-sentinel.ts");
-    expect(mirror).toContain("@core-mirror");
+    expect(mirror).toContain("export function stripHtmlToText");
     expect(mirror).toContain("export function auditPageHealth");
     expect(mirror).toContain("DOMAIN_PARKING_KEYWORDS");
     // 关键词必须比手写版那 6 条多（这是本次修复的核心收益）

@@ -57,7 +57,7 @@ describe('safeFetch 五道防线', () => {
     expect(WEB).not.toContain("from '@navhub/ai")
     expect(WEB).toContain('export async function safeFetch')
     expect(WEB).toContain('export function isHostAllowed')
-    expect(WEB).toContain('::ffff:')
+    expect(WEB).toContain('embeddedIpv4')
   })
   it('web 层: 原生 HTTP(S) lookup 钉扎、SNI 且禁止 socket 复用', () => {
     expect(WEB).toContain("import http from 'node:http'")

@@ -182,7 +182,10 @@ export default defineConfig({
   // 2026-12-07 round13：4 分片下分片 1/2/3 仍撞 45 分钟上限（服务存活、
   // 纯量×单例耗时超限）。扩片需 workflow 令牌（待 William 提交），先把
   // CI workers 4→6 提并行度；内存压力由 e2e-prod-server 看门狗重启兜底。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 6 : 1)),
+  // round21：6 workers 分片仍差数例撞 45 分钟上限（服务全程存活、纯
+  // 吞吐不足）→ 8 workers（用例以等待为主，4 vCPU 超订可接受；监督
+  // 进程兜底内存压力下的服务死亡）。扩片（4→8）落地后应回落评估。
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 8 : 1)),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]

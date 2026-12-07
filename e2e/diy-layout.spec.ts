@@ -115,11 +115,12 @@ async function smoothDragByDelta(
   const startY = box.y + box.height / 2;
 
   await page.mouse.move(startX, startY);
+  await page.waitForTimeout(120);
   await page.mouse.down();
   await page.mouse.move(startX + 6, startY + 2, { steps: 2 });
-  await page.waitForTimeout(60);
-  await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
+  await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
+  await page.waitForTimeout(200);
   await page.mouse.up();
   await page.waitForTimeout(500);
 }
@@ -540,15 +541,16 @@ async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeou
  * 实测抖动源：手柄坐标在布局未稳时读到的是旧位置，mouse.down 落到手柄外、
  * 空白容器上会拉出框选（3 张卡被选中、批量栏弹出），data-bento-w 纹丝不动
  * （1.2/2.3 曾因此在 15s 轮询里一直读到 12）。对策：先等稳定再拖，
- * 失败则清掉误触选区、重测手柄位置再拖，最多 3 次；三次都不成就按原口径报错。
+ * 失败则清掉误触选区、重测手柄位置再拖，最多 5 次（round21 负载下
+ * 3 次仍全落空）；五次都不成就按原口径报错。
  */
 async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     await clearBatchSelectionIfAny(page);
     await waitForBlocksSettled(page, block, other);
     const box = (await block.boundingBox())!;
     await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
-    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+    if (await blockWidthAtMost(page, block, 7, 3_000)) return;
   }
   await expect
     .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })

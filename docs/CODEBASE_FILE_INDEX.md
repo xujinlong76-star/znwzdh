@@ -2987,7 +2987,7 @@
 | `apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts` | 136 |
 | `apps/web-overlay/test/algo-numbers-verify.test.ts` | 793 |
 | `apps/web-overlay/test/algorithm-hud.test.ts` | 104 |
-| `apps/web-overlay/test/algorithm-lab-structure.test.ts` | 467 |
+| `apps/web-overlay/test/algorithm-lab-structure.test.ts` | 468 |
 | `apps/web-overlay/test/api-shape-tolerance.test.ts` | 52 |
 | `apps/web-overlay/test/api-tokens-panel-scope.test.ts` | 131 |
 | `apps/web-overlay/test/architecture-recipe-card-palette-layout.test.ts` | 111 |
@@ -2997,7 +2997,7 @@
 | `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 114 |
 | `apps/web-overlay/test/auth-route-forward.test.ts` | 253 |
 | `apps/web-overlay/test/auth-session-endpoint.test.ts` | 84 |
-| `apps/web-overlay/test/batch-keyboard.test.ts` | 533 |
+| `apps/web-overlay/test/batch-keyboard.test.ts` | 534 |
 | `apps/web-overlay/test/batch-pin-toast-count.test.ts` | 87 |
 | `apps/web-overlay/test/batch-selection.test.ts` | 305 |
 | `apps/web-overlay/test/batch1-l6-bangs-pinyin-ime.test.ts` | 219 |
@@ -3155,7 +3155,7 @@
 | `apps/web-overlay/test/favorites-trash-page.test.ts` | 111 |
 | `apps/web-overlay/test/favorites-trash.test.ts` | 339 |
 | `apps/web-overlay/test/favorites-triage.test.ts` | 407 |
-| `apps/web-overlay/test/favorites-undo.test.ts` | 410 |
+| `apps/web-overlay/test/favorites-undo.test.ts` | 411 |
 | `apps/web-overlay/test/favorites-url.test.ts` | 66 |
 | `apps/web-overlay/test/favorites-vault.test.ts` | 316 |
 | `apps/web-overlay/test/feature-mask-store.test.ts` | 222 |
@@ -4825,8 +4825,8 @@
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |
 | `scripts/check-client-node-imports.test.ts` | 354 |
-| `scripts/check-comment-only-assertions.mjs` | 195 |
-| `scripts/check-comment-only-assertions.test.mjs` | 43 |
+| `scripts/check-comment-only-assertions.mjs` | 298 |
+| `scripts/check-comment-only-assertions.test.mjs` | 109 |
 | `scripts/check-commit-atomicity.mjs` | 590 |
 | `scripts/check-commit-closure.mjs` | 351 |
 | `scripts/check-commit-closure.test.ts` | 183 |

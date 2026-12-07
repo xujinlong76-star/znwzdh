@@ -347,12 +347,17 @@ function checkBuild() {
 
   const rows = [];
   const failures = [];
+  // Cache Components（cacheComponents: true）下带 loading.tsx 的路由是 PPR：
+  // 静态壳预渲染、动态洞按需恢复，compute=resuming。数据层缓存语义已由
+  // checkSource 逐条核查（无 hubGet/'use cache'/cacheLife 照样红灯），
+  // 所以 resuming 在此等同按需 ISR；其它 compute 值与 ƒ 仍红灯。
+  const okCompute = new Set(['initial isr blocking', 'blocking', 'resuming']);
   for (const { route } of WHITELIST) {
     const entry = dynamic[route];
     const prerendered = Object.keys(staticRoutes).some((p) => p === route || p.startsWith(`${route}/`));
     if (entry) {
       rows.push(['●', route, `compute=${entry.compute ?? 'blocking'}`]);
-      if (entry.compute && entry.compute !== 'initial isr blocking' && entry.compute !== 'blocking') {
+      if (entry.compute && !okCompute.has(entry.compute)) {
         failures.push(`${route}：prerender-manifest 里 compute=${entry.compute}，不是按需 ISR`);
       }
     } else if (prerendered) {

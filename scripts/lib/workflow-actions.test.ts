@@ -42,7 +42,7 @@ describe('CI 测试遥测接线（分片 + junit）', () => {
     // 仍必须①带分片参数②紧跟 pnpm 不出现裸 `--`（后者是 2026-10-28 那次空转的根因）。
     expect(e2e).toContain('pnpm test:e2e')
     expect(e2e).toContain('--grep-invert @quarantine')
-    expect(e2e).toContain('--shard=${{ matrix.shard }}/2')
+    expect(e2e).toContain('--shard=${{ matrix.shard }}/4')
     expect(e2e, e2e).not.toMatch(/pnpm test:e2e\s+--(\s|$)/)
   })
 

@@ -814,7 +814,7 @@ jobs:
           # --grep-invert @quarantine（TESTING-STRATEGY §4.3）：带 @quarantine tag 的用例
           # 不进主门禁 —— 主 E2E 的红必须只指向真回归，否则长期 flake 会淹没新问题。
           # 隔离用例由独立作业 test-e2e-quarantine 继续跑（continue-on-error），仍留证据。
-          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/2 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/4 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" != "0" ]; then

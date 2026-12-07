@@ -65,7 +65,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(thicknessFindings(rows, REG).findings).toEqual([]);
     // 对照：同一行去掉 notApplicable ⇒ 差的那 1 道就是账变薄，必须点名
     const thin = thicknessFindings(
-      [row({ job: "test-e2e", name: "浏览器 E2E 自动化测试（Playwright，分片 2/2）", gateTotal: 1, ran: 1 })],
+      [row({ job: "test-e2e", name: "浏览器 E2E 自动化测试（Playwright，分片 2/4）", gateTotal: 1, ran: 1 })],
       REG,
     );
     expect(thin.findings).toHaveLength(1);

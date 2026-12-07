@@ -1338,7 +1338,7 @@ describe("接线期望（defusedWiring）：谁本该有账", () => {
   it("GitHub 渲染后的作业名（矩阵已代入）能对上作业 key；对不上要返回 null", () => {
     const wiring = lib.defusedWiring(realCi);
     expect(lib.matchDefusedWiring(wiring, "测试（SQLite 默认方言，分片 2/3）")?.key).toBe("test-sqlite");
-    expect(lib.matchDefusedWiring(wiring, "浏览器 E2E 自动化测试（Playwright，分片 1/2）")?.key).toBe("test-e2e");
+    expect(lib.matchDefusedWiring(wiring, "浏览器 E2E 自动化测试（Playwright，分片 1/4）")?.key).toBe("test-e2e");
     expect(lib.matchDefusedWiring(wiring, "CI 整体通过 (All Checks Passed)")?.key).toBe("ci-passed");
     // 用 key 也能命中（夹具与本地自测给的是作业 key 而不是显示名）
     expect(lib.matchDefusedWiring(wiring, "test-web")?.key).toBe("test-web");

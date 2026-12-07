@@ -453,14 +453,17 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
     // 放宽到 10s（等于放弃护栏）——正解是在源码层钉死 5000。
     // overlayCode 已剥注释，注释里的「最多等 5 秒」不会替代码通过守卫。
     const gateway = overlayCode('src/components/search/global-spotlight-gateway.tsx')
-    // 正向正则锚：数字必须紧贴 observer.disconnect() 后的逗号。
+    // 正向正则锚：数字必须紧贴 cleanup 后的逗号。cleanup 同时断开观察者
+    // 并清掉重发定时器（round9 修复：等待期每 250ms 重发 focus-search，
+    // 防首发事件落在懒挂载监听者注册之前被丢弃）。
     // 不用 toContain——把数字改成 6000 或把函数改名，toContain 子串仍会假绿。
-    expect(gateway).toMatch(/setTimeout\(\(\) => observer\.disconnect\(\), 5000\)/)
+    expect(gateway).toMatch(/setTimeout\(cleanup, 5000\)/)
     // 反向锁：同一结构里换成 6000 / 3000 / 10000 都要红。
-    // 注意源码顺序是 setTimeout(() => observer.disconnect(), 5000)——数字在 disconnect 之后。
-    expect(gateway).not.toMatch(/setTimeout\(\(\) => observer\.disconnect\(\), (?!5000)\d+\)/)
-    // Observer 真有 disconnect（变异 B 删整行 setTimeout 时上面两条都会红，这条再钉语义）
+    expect(gateway).not.toMatch(/setTimeout\(cleanup, (?!5000)\d+\)/)
+    // Observer 真有 disconnect 且重发定时器真被清（删 cleanup 任一行都要红）
     expect(gateway).toContain('observer.disconnect()')
+    expect(gateway).toContain('clearInterval(redispatch)')
+    expect(gateway).toMatch(/setInterval\([\s\S]*?navhub:focus-search[\s\S]*?, 250\)/)
   })
 
   it('speculativeZeroRttEnabled → 检索面板与工作台终端都听它', () => {

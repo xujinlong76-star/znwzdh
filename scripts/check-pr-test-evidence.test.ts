@@ -3,12 +3,12 @@
  *
  * 覆盖：
  *   1. 非 PR 上下文（无 env、无事件文件）→ 跳过 exit 0；
- *   2. 有效正文（有「测试证据」节 + 已勾选框 + 有实测内容的代码块）→ exit 0；
+ *   2. 有效正文（有「测试证据」节 + 有实测内容的代码块；无已勾选框也通过——
+ *      复选框是人工承诺，不作机读判据）→ exit 0；
  *   3. 缺「测试证据」节 → exit 1；
- *   4. 有节但无已勾选框 → exit 1；
- *   5. 已勾选但代码块只剩模板占位行 → exit 1；
- *   6. GITHUB_EVENT_PATH（pull_request 事件）取正文 → 与 2 同判据；
- *   7. GITHUB_EVENT_PATH 是 push 事件（无 pull_request.body）→ 跳过 exit 0。
+ *   4. 代码块只剩模板占位行 → exit 1；
+ *   5. GITHUB_EVENT_PATH（pull_request 事件）取正文 → 与 2 同判据；
+ *   6. GITHUB_EVENT_PATH 是 push 事件（无 pull_request.body）→ 跳过 exit 0。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -48,7 +48,7 @@ const VALID = [
   "",
   "## 测试证据",
   "",
-  "- [x] 本地已跑 `pnpm verify`；若未跑，在下方写明跳过的原因",
+  "- [ ] 本地已跑 `pnpm verify`；若未跑，在下方写明跳过的原因",
   "- [ ] 新增/修改的**守卫类**测试做过反向验证",
   "",
   "```",
@@ -101,15 +101,15 @@ describe("check-pr-test-evidence：正文判据", () => {
     expect(r.out).toContain("缺「## 测试证据」");
   });
 
-  it("有节但无已勾选框 → exit 1", () => {
+  it("有节、有实测内容、无已勾选框 → exit 0（复选框不作机读判据）", () => {
     const r = runWithBody(
       ["## 测试证据", "", "- [ ] 本地已跑 `pnpm verify`", "", "```", "vitest run foo.test.ts", "Tests 3 passed (3)", "```"].join("\n"),
     );
-    expect(r.status).toBe(1);
-    expect(r.out).toContain("无已勾选框");
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("含测试证据");
   });
 
-  it("已勾选但代码块只剩模板占位行 → exit 1", () => {
+  it("代码块只剩模板占位行 → exit 1", () => {
     const r = runWithBody(
       [
         "## 测试证据",

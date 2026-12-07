@@ -13,11 +13,12 @@
  *   3. `GITHUB_EVENT_PATH`（CI 的 pull_request 事件 JSON，取 `.pull_request.body`）
  * 三者皆无 → 非 PR 上下文，跳过（exit 0）。
  *
- * 判据（只对「测试证据」一节，三条缺一不可）：
+ * 判据（只对「测试证据」一节，两条缺一不可）：
  *   1. 正文含 `## 测试证据` 一节；
- *   2. 该节内至少一个已勾选框 `- [x]`（模板的 4 个复选框至少勾 1 个）；
- *   3. 该节内有一个围栏代码块，内容除模板占位行
+ *   2. 该节内有一个围栏代码块，内容除模板占位行
  *      `（贴 3–10 行关键输出，不要贴整段日志）` 外仍有 ≥20 个非空白字符。
+ * 不判复选框：4 个复选框是人工承诺，机器无法核验真假，且纯文档/许可证类 PR
+ * 可能 4 项全不适用——硬要勾一个才是逼作者说假话。证据本身（贴出的输出）才是可机读的。
  * 退出码：0 通过（含跳过）；1 正文缺测试证据；2 事件文件读不了/JSON 非法。
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -88,8 +89,6 @@ function main() {
   if (section === null) {
     failures.push("正文缺「## 测试证据」一节（见 .github/pull_request_template.md）");
   } else {
-    const checked = section.split(/\r?\n/).filter((l) => /^\s*-\s*\[x\]/i.test(l)).length;
-    if (checked === 0) failures.push("「测试证据」一节无已勾选框：4 个复选框至少勾 1 个");
     const fence = section.match(/```[^\n]*\n([\s\S]*?)```/);
     const content = (fence?.[1] ?? "")
       .split(/\r?\n/)

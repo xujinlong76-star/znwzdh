@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 547 | 544 | 3 |
+| `apps/api` | 548 | 545 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9605 | 3044 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 218 | 218 | 0 |
 | `scripts` | 356 | 355 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11702** | **5030** | **6671** |
+| **合计** | **11703** | **5031** | **6671** |
 
 ## `根级文件`
 
@@ -391,6 +391,7 @@
 | `apps/api/test/copilot-stream.test.ts` | 986 |
 | `apps/api/test/coverage-gate-1207b.test.ts` | 236 |
 | `apps/api/test/coverage-gate-1207c.test.ts` | 469 |
+| `apps/api/test/coverage-gate-1207d.test.ts` | 284 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
 | `apps/api/test/crawl-operations-routes.test.ts` | 571 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |

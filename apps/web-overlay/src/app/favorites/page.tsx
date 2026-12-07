@@ -222,6 +222,11 @@ export default function FavoritesPage() {
   const exportStaleNote = liveIndex ? '' : '（导航索引未就绪，本次导出为原始快照）'
   // 身份就绪（N1）：不再在挂载时读一次 localStorage，登录/合并/退出都会自动重取
   const identityReady = useIdentityReady()
+  // 同步引擎在首帧创建，其 isAuthed 回调若直读 identityReady 会永远捕获
+  // 首帧的 ready=false（登录后徽标恒「仅本机保存」、队列永不推送，
+  // 2026-12-07 §4.1 验收实测）。用 ref 镜像最新身份，回调读 ref。
+  const identityReadyRef = useRef(identityReady)
+  identityReadyRef.current = identityReady
   // 登录态（与接力卡云端同步同款判定）：只有登录用户才取云端 visits；
   // 匿名用户不发任何云端请求，行为与接线前一致。
   const isLoggedIn =
@@ -648,8 +653,11 @@ export default function FavoritesPage() {
   if (syncEngineRef.current === null && typeof window !== 'undefined') {
     const sinceRef = { v: 0 }
     syncEngineRef.current = createFavoritesSyncEngine({
-      // 登录态判定与页面其余处同口径（identityReady 来自 useIdentityReady）
-      isAuthed: () => identityReady.ready && !identityReady.isAnonymous && !!identityReady.identity,
+      // 登录态判定与页面其余处同口径；读 ref 镜像而非首帧 identityReady（见上）
+      isAuthed: () => {
+        const r = identityReadyRef.current
+        return r.ready && !r.isAnonymous && !!r.identity
+      },
       push: createFavoritesPush({
         getSince: () => sinceRef.v,
         setSince: (v) => { sinceRef.v = v },
@@ -670,6 +678,17 @@ export default function FavoritesPage() {
     setEngineSnapshot(engine.snapshot())
     return () => engine.stop()
   }, [])
+
+  // 身份结算后刷新引擎快照（徽标从「仅本机保存」切到真实态），
+  // 并把登录前攒下的队列推一轮——引擎 init 时身份多半还没就绪。
+  useEffect(() => {
+    const engine = syncEngineRef.current
+    if (!engine) return
+    setEngineSnapshot(engine.snapshot())
+    if (identityReady.ready && !identityReady.isAnonymous && identityReady.identity) {
+      void engine.flush()
+    }
+  }, [identityReady.ready, identityReady.identity, identityReady.isAnonymous])
 
   // 2026-11-21：收藏变化 → Outbox 桥接（纯观察，不侵入 useFavorites）
   useFavoritesSyncBridge(favorites.items, syncEngineRef.current, favorites.ready)

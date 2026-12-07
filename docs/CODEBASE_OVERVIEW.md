@@ -312,70 +312,81 @@ JobRunner.tick()（定时）
 | `enrich.ts` | LLM 结构化输出 + zod 校验 + 一次重试，失败降级 heuristic |
 | `with-timeout.ts` | Promise 超时，落地即清定时器 |
 
-### 5.4 `apps/api`：394 个端点 / 59 个路由插件
+### 5.4 `apps/api`：406 个端点 / 59 个路由插件
 
-按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 五个市场子文件合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-11-14 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
+按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 各市场子路由合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-12-06 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
 
 | 路由文件 | 注册数 | 示例端点 |
 | :--- | ---: | :--- |
-| `plugins/*.ts` | 50 | GET/POST `/api/plugins`、`/api/plugins/mine`、`/api/plugins/author/:key` |
-| `me.ts` | 28 | DELETE/GET `/api/me`、GET/PATCH `/api/me/settings`、`/api/me/profile` |
-| `plugin-audit.ts` | 15 | `/api/plugins/:slug/audit`、`/api/plugins/health`、`/api/plugins/:slug/health` |
+| `plugins/*.ts` | 60 | GET/POST `/api/plugins`、`/api/plugins/mine`、`/api/plugins/author/:key` |
+| `me.ts` | 30 | DELETE/GET `/api/me`、GET/PATCH `/api/me/settings`、`/api/me/profile` |
+| `crawl-operations.ts` | 22 | `/api/admin/crawl/overview`、`/api/admin/crawl/moderation-analytics` |
 | `ai-config.ts` | 15 | GET/PUT `/api/admin/ai/config`、`/api/admin/ai/config/reset`、`/api/admin/ai/config/test` |
+| `plugin-audit.ts` | 15 | `/api/plugins/:slug/audit`、`/api/plugins/health`、`/api/plugins/:slug/health` |
+| `favorites.ts` | 14 | `/api/favorites/version`、DELETE/GET/POST `/api/favorites`、DELETE/PATCH `/api/favorites/:siteId` |
 | `sites.ts` | 14 | GET/POST `/api/sites`、DELETE/GET/PATCH `/api/sites/:id`、`/api/sites/:id/similar` |
 | `categories.ts` | 13 | GET/POST `/api/categories`、`/api/categories/page`、`/api/categories/counts` |
 | `jobs.ts` | 12 | `/api/admin/notifications/deliveries`、`/api/admin/notifications`、`/api/admin/notifications/read-all` |
 | `recipes.ts` | 12 | `/api/recipes`、`/api/comparisons`、`/api/graph/path` |
 | `stats.ts` | 12 | `/api/admin/dashboard/overview`、`/api/admin/dashboard/security`、`/api/admin/dashboard/search-ai` |
 | `collections.ts` | 10 | GET/POST `/api/collections`、`/api/collections/by-id/:id`、`/api/collections/:slug` |
-| `favorites.ts` | 14 | `/api/favorites/version`、DELETE/GET/POST `/api/favorites`、DELETE/PATCH `/api/favorites/:siteId` |
 | `tags.ts` | 8 | `/api/tags`、`/api/tags/resolve`、`/api/tags/:id/related` |
-| `account.ts` | 7 | `/api/account/register`、`/api/account/verify-email`、`/api/account/resend-verification` |
-| `rank.ts` | 6 | `/api/rank/trending`、`/api/rank/new`、`/api/rank/similar/:siteId` |
+| `workspaces.ts` | 7 | GET/POST `/api/workspaces`、GET/POST `/api/workspaces/:id/members`、`/api/workspaces/:id/members/:userId` |
+| `account.ts` | 6 | `/api/account/register`、`/api/account/verify-email`、`/api/account/resend-verification` |
+| `scenes.ts` | 6 | `/api/scenes`、`/api/scenes/:id` |
 | `taxonomy.ts` | 6 | `/api/taxonomy/proposals`、`/api/taxonomy/tags/stats`、`/api/taxonomy/audit` |
 | `tokens.ts` | 6 | GET/POST `/api/tokens`、DELETE/PATCH `/api/tokens/:id`、`/api/tokens/:id/rotate` |
 | `backup.ts` | 5 | `/api/export/bookmarks.html`、`/api/export/backup.json`、`/api/backup/restore` |
 | `custom-sites.ts` | 5 | GET/POST `/api/me/custom-sites`、DELETE/PATCH `/api/me/custom-sites/:id`、`/api/me/custom-sites/reorder` |
+| `history.ts` | 5 | DELETE/GET `/api/search-history`、`/api/search-history/:id`、`/api/search-history/batch-delete` |
 | `navsphere.ts` | 5 | DELETE/GET/PUT `/api/storage`、`/api/storage/version`、`/api/storage/list` |
-| `workspaces.ts` | 5 | GET/POST `/api/workspaces`、GET/POST `/api/workspaces/:id/members`、`/api/workspaces/:id/members/:userId` |
 | `public-pages.ts` | 5 | GET/POST `/api/public-pages`、GET/PATCH/DELETE `/api/public-pages/:slug` |
-| `health.ts` | 4 | `/api/health`、`/api/ready`、`/api/metrics` |
-| `health-audit.ts` | 4 | `/api/admin/audit/report`、`/api/admin/audit/scan`、`/api/admin/audit/apply` |
-| `history.ts` | 4 | DELETE/GET `/api/search-history`、`/api/search-history/:id`、`/api/search-history/batch-delete` |
-| `relations.ts` | 4 | `/api/relations/types`、GET/PUT `/api/sites/:id/relations`、`/api/sites/:id/graph` |
-| `submissions.ts` | 4 | `/api/submissions/prefill`、GET/POST `/api/submissions`、`/api/submissions/:number` |
+| `rank.ts` | 5 | `/api/rank/trending`、`/api/rank/new`、`/api/rank/similar/:siteId` |
+| `submissions.ts` | 5 | `/api/submissions/prefill`、GET/POST `/api/submissions`、`/api/submissions/:number` |
 | `compare-share.ts` | 4 | POST `/api/compare/snapshots/:id/publish`、GET/PATCH/DELETE `/api/compare/shares/:slug` |
+| `crawl-sources.ts` | 4 | `/api/admin/crawl-sources`、`/api/admin/crawl-sources` |
+| `health-audit.ts` | 4 | `/api/admin/audit/report`、`/api/admin/audit/scan`、`/api/admin/audit/apply` |
+| `news.ts` | 4 | `/api/news`、`/api/news/:id` |
+| `relations.ts` | 4 | `/api/relations/types`、GET/PUT `/api/sites/:id/relations`、`/api/sites/:id/graph` |
 | `agents.ts` | 3 | `/api/speculation/rules`、`/api/tools/synthesize`、`/api/p2p/signal` |
+| `compare-snapshots.ts` | 3 | POST/GET `/api/compare/snapshots`、GET `/api/compare/snapshots/:id/diff` |
 | `crdt.ts` | 3 | DELETE/GET/POST `/api/crdt/sync` |
 | `errors.ts` | 3 | `/api/errors`、DELETE/GET `/api/admin/client-errors` |
 | `facets.ts` | 3 | `/api/facets`、GET/PUT `/api/sites/:id/facets` |
+| `health.ts` | 3 | `/api/health`、`/api/ready`、`/api/metrics` |
+| `hotlist.ts` | 3 | `/api/hotlist`、`/api/brief/today` |
+| `me-scenes.ts` | 3 | `/api/me/scene-favorites`、`/api/me/scene-favorites` |
 | `profile.ts` | 3 | DELETE/GET `/api/profile`、`/api/profile/signals/:kind` |
+| `search.ts` | 3 | GET/POST `/api/search` |
+| `similar.ts` | 3 | `/api/sites/:id/similar-insights`、`/api/similar/lookup` |
+| `site-prices.ts` | 3 | POST/DELETE `/api/sites/:id/price`、POST `/api/sites/:id/price/scrape` |
+| `site-reports.ts` | 3 | `/api/sites/:id/reports`、`/api/admin/site-reports` |
 | `telemetry.ts` | 3 | `/api/stats`、`/api/events`、`/api/vitals` |
 | `trash.ts` | 3 | `/api/trash`、`/api/trash/:id/restore`、`/api/trash/:id` |
 | `vault.ts` | 3 | DELETE/GET/PUT `/api/vault/sync` |
 | `videos.ts` | 3 | `/api/videos`、`/api/videos/:id`、`/api/videos/copilot` |
-| `compare-snapshots.ts` | 3 | POST/GET `/api/compare/snapshots`、GET `/api/compare/snapshots/:id/diff` |
-| `site-prices.ts` | 3 | POST/DELETE `/api/sites/:id/price`、POST `/api/sites/:id/price/scrape` |
 | `wanted-searches.ts` | 3 | GET/POST `/api/me/wanted`、DELETE `/api/me/wanted/:id` |
 | `archive.ts` | 2 | GET/POST `/api/sites/:id/archive` |
+| `ask.ts` | 2 | GET `/api/ask/status`、POST `/api/ask` |
 | `audit.ts` | 2 | `/api/admin/audit`、`/api/admin/audit/export` |
 | `enrich.ts` | 2 | `/api/enrich`、`/api/sites/auto` |
 | `graph.ts` | 2 | `/api/graph/mesh`、`/api/sites/duplicates` |
-| `hotlist.ts` | 2 | `/api/hotlist`、`/api/brief/today` |
 | `link-health.ts` | 2 | `/api/admin/link-health`、`/api/admin/link-health/visibility` |
-| `scenes.ts` | 2 | `/api/scenes`、`/api/scenes/:id` |
-| `search.ts` | 2 | GET/POST `/api/search` |
-| `visual.ts` | 2 | `/api/design/harmony`、`/api/mcp` |
-| `ask.ts` | 2 | GET `/api/ask/status`、POST `/api/ask` |
+| `scene-reviews.ts` | 2 | `/api/admin/scene-submissions`、`/api/admin/scene-submissions/:id` |
 | `verify.ts` | 2 | POST/GET `/api/sites/:id/verify` |
+| `visual.ts` | 2 | `/api/design/harmony`、`/api/mcp` |
 | `ai-chat.ts` | 1 | `/api/ai/chat` |
 | `ai-find.ts` | 1 | `/api/ai/find` |
 | `assets.ts` | 1 | `/api/assets/icon` |
+| `compare.ts` | 1 | GET `/api/compare` |
 | `copilot.ts` | 1 | `/api/copilot/chat` |
+| `drama-calendar.ts` | 1 | `/api/drama/calendar` |
+| `drama-rankings.ts` | 1 | `/api/drama/rankings` |
+| `drama-unified.ts` | 1 | `/api/drama/unified` |
 | `identity.ts` | 1 | `/api/users/sync` |
 | `plugin-overlap.ts` | 1 | `/api/plugins/:slug/overlap` |
-| `compare.ts` | 1 | GET `/api/compare` |
-| **合计** | **394** | 另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供 |
+| `video-bili-summary.ts` | 1 | `/api/videos/bili-summary` |
+| **合计** | **406** | 另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供 |
 
 横切关注点全部在 `server.ts`（384 行）：`onRoute` 收集 OpenAPI、`onRequest` 做请求 ID + 分级鉴权、`onSend` 做安全头 + 路由级缓存/ETag、`onResponse` 记指标、`setErrorHandler` 兜底。
 
@@ -477,7 +488,7 @@ JobRunner.tick()（定时）
 
 | 文档说法 | 实际代码 | 位置 |
 | :--- | :--- | :--- |
-| 「62 条 REST 路由」 | **394 个端点**（59 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
+| 「62 条 REST 路由」 | **406 个端点**（59 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
 | MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
 | 「19 张核心表」 | **59 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |

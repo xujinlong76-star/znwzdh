@@ -41,7 +41,7 @@ function boardStatusLabel(status: 'added' | 'kept' | 'removed'): string {
 
 function boardStatusClass(status: 'added' | 'kept' | 'removed'): string {
   if (status === 'added') return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-  if (status === 'removed') return 'bg-destructive/10 text-destructive-text line-through'
+  if (status === 'removed') return 'bg-destructive/15 text-destructive-text line-through'
   return 'bg-muted text-muted-foreground'
 }
 

@@ -105,11 +105,10 @@ interface SearchPaletteAiTabProps {
 }
 
 /**
- * 搜索面板 AI 找站页签：问 AI 找站，支持自动执行与切到找相似。
+ * 搜索面板 AI 找站页签：问 AI 找站，支持自动执行；找相似改走顶栏 Tab（模式隔离）。
  * @param query 当前查询
  * @param onQueryChange 查询变化回调
  * @param autoRun 外部传入的自动执行请求
- * @param onSwitchToSimilar 切到找相似的回调
  * @param onAskCopilot 问 Copilot 的回调
  * @param onOpenExpandedDialog 打开展开弹窗的回调
  * @param onClosePanel 关闭面板的回调

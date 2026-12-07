@@ -108,6 +108,12 @@
      text-info-foreground。类名 text-info-foreground。 */
   --color-info-foreground: hsl(var(--info-foreground));
 
+  /* 天蓝信息档（sky-500 #0EA5E9）：收藏页弱提示横幅的既定设计色（1f1eed61），
+     与 --info 的 blue 是两个色相不可互换。类名 bg/text/border-sky-info(-foreground/-foreground-hover)。 */
+  --color-sky-info: hsl(var(--sky-info));
+  --color-sky-info-foreground: hsl(var(--sky-info-foreground));
+  --color-sky-info-foreground-hover: hsl(var(--sky-info-foreground-hover));
+
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
 
@@ -318,6 +324,12 @@
     /* 信息蓝文字档（浅）：blue-700 #1D4ED8 对白 6.66:1（--info 当文字用仅 3.68:1）。
        2026-11-25 P2-6：搜索面板 chip/横幅的 text-blue-700 类迁到 text-info-foreground。 */
     --info-foreground: 224 76% 48%;
+    /* 天蓝信息档（浅）：sky-500 作边框/10% 底色，文字走 sky-700（对白 5.85:1），
+       hover 加深一档 sky-800。CI 基线修复批把 favorites 的 sky 原生类迁到本 token，
+       palette 基线随之收紧（c68001a 留档的后续方案 B）。 */
+    --sky-info: 199 89% 48%; /* sky-500 #0EA5E9 */
+    --sky-info-foreground: 201 90% 27%; /* sky-700 #0369A1 */
+    --sky-info-foreground-hover: 201 90% 22%; /* sky-800 #075985 */
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     /* 控件边界加强档：#8F8F99，对白 3.22:1（WCAG 1.4.11 ≥3:1）。
@@ -445,6 +457,9 @@
     --category-foreground: 234 89% 74%; /* indigo-400 */
     /* 信息蓝文字档（深）：blue-400 #60A5FA 对深底 7.84:1。 */
     --info-foreground: 213 94% 68%;
+    /* 天蓝信息档（深）：文字 sky-400、hover sky-300（底色档 --sky-info 浅深同值）。 */
+    --sky-info-foreground: 198 93% 60%; /* sky-400 #38BDF8 */
+    --sky-info-foreground-hover: 199 95% 74%; /* sky-300 #7DD3FC */
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     /* 控件边界加强档（深）：#66666E，对深底 3.17:1（≥3:1）。

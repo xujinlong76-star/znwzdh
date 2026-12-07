@@ -525,7 +525,6 @@ export async function buildServer(ctx: AppContext) {
           existingUrl: (err as { existingUrl?: unknown }).existingUrl,
         }
       : (err as { validation?: unknown }).validation;
-    const details = (err as { validation?: unknown }).validation;
     // B9：限流器抛出的错误自带当时的配额状态（见上方 errorResponseBuilder），
     // 透传进包络的 quota 字段；Retry-After 头插件已下发，这里只在缺失时按
     // quota 补一个，保证客户端总能拿到等待秒数。

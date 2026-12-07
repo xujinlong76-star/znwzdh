@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react'
 import { cn } from '@/lib/utils'
 import type { ContentDensity } from '@/components/density-provider'
 import type { ViewModeConfig } from '@/lib/modular/card-display-modes'
-import type { DensityId, DisplayFields, LayoutId, SurfaceId } from '@navhub/core'
+import type { DensityId, DisplayFields, LayoutId, SurfaceId } from '@/lib/display-mode/types'
 import {
   DENSITY_META,
   DENSITY_ORDER,

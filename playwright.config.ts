@@ -158,8 +158,8 @@ export default defineConfig({
   // diy 系列）整段压在一个 worker 上形成长尾，两分片连环 30 分钟超时
   // （workers 3/4/6 均实测）。fullyParallel 按用例分发到空闲 worker，
   // 长尾被摊平；同文件共享状态的用例靠 describe.serial/唯一造数隔离，
-  // 播种类 beforeAll 幂等重写。四分片 workflow 补丁等 workflow 权限
-  // 令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
+  // 播种类 beforeAll 幂等重写。四分片已落地（ci.yml test-e2e matrix [1,2,3,4]，
+  // job 超时 45 分钟为临时放宽，待分片稳定跑完后评估回切 30 分钟）。
   workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
   fullyParallel: isCI,
   reporter: isCI

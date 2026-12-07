@@ -14,8 +14,15 @@
  *   node scripts/check-isr-routes.mjs --live --base=https://…   # 线上形态抽查
  *
  * --live 校验的是「产物跑起来之后」的表现：ISR 族页面必须带
- * `cache-control: s-maxage`（没有就说明退化成了每次请求现渲），且不得 5xx；
+ * `cache-control: s-maxage`，且不得 5xx；
  * `/category/{slug}?page=N` 必须被配置层 308 到 `/p/{N}`（旧形态是已收录 URL）。
+ *
+ * 取数模型（2026-12-07 三轮实测后修正）：按需生成（未预渲染）的首个响应
+ * 本身不带 s-maxage——Next 16 把它当作一次生成而非一次缓存命中，哪怕该页
+ * 随后就进了路由缓存；只有预渲染快照与缓存命中才带 s-maxage。所以门禁对
+ * 每个样本先探一次（触发生成），首探无 s-maxage 时再探一次断言——第二探
+ * 仍无 s-maxage 才判「退化成了每次请求现渲」。这不是放宽：真动态路由
+ * 第二探同样 no-store，照样红灯；断言的仍是“这一页进了 ISR 缓存”。
  *
  * `--min-checked=N`（默认 1）是 --live 的覆盖率下限：抽查页数不足 N 直接红灯。
  * 空 sitemap / 中枢未起 / base 指错时，每个族只会打一行「跳过」，
@@ -628,7 +635,12 @@ async function checkLive() {
     }
     for (const path of sample) {
       checked += 1;
-      const r = await probe(base, path, { body: true });
+      // 先暖后断言：按需生成的首探是生成响应（不带 s-maxage），第二探才是
+      // 缓存命中。首探已带 s-maxage（预渲染快照）时不再多探；5xx 不重探。
+      let r = await probe(base, path, { body: true });
+      if (!/s-maxage=\d+/.test(r.cacheControl) && r.status < 500) {
+        r = await probe(base, path, { body: true });
+      }
       const allow = paged ? [200, 404] : [200];
       // 分页族还有第三种合法裁决：页码归一后不是本页时，页面自己 permanentRedirect
       // 回归一后的 URL。seed 数据不足一页时（实测：新库 57 个站点、每页 60 个 ⇒

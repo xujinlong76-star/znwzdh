@@ -180,10 +180,22 @@ async function enterDiyMode(page: Page) {
   const onResponse = (res: any) => {
     if (res.status() >= 400) {
       entryEvidence.push(`response: ${res.status()} ${res.url()}`.slice(0, 300));
-      res
-        .text()
-        .then((t: string) => {
-          if (t) entryEvidence.push(`response-body: ${res.status()} ${t.slice(0, 200)}`);
+      // 响应头是同步可读的：403 出自代理还是中枢，x-request-id 有无即分
+      // （Run 4 证实 response.text() 会在该 403 上挂 57s 直到用例结束，
+      // 故响应体改走 3s 竞速，超时则记 hung，不再无声丢失）。
+      try {
+        entryEvidence.push(
+          `response-headers: ${res.status()} ${JSON.stringify(res.headers())}`.slice(0, 500),
+        );
+      } catch {}
+      Promise.race([
+        res
+          .text()
+          .then((t: string) => (t ? `response-body: ${res.status()} ${t.slice(0, 200)}` : null)),
+        page.waitForTimeout(3000).then(() => `response-body: ${res.status()} (body unread after 3s)`),
+      ])
+        .then((line) => {
+          if (line) entryEvidence.push(line);
         })
         .catch(() => {});
     }
@@ -239,14 +251,18 @@ async function enterDiyMode(page: Page) {
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
 
-  try {
-    // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+  const waitForHydration = async () => {
     const hydratedPill = page.getByText('实时协同就绪').first();
     if (await hydratedPill.count().catch(() => 0)) {
       await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
     } else {
       await page.waitForTimeout(800);
     }
+  };
+
+  try {
+    await waitForHydration();
 
     // 单分类聚焦态会收起顶部 NavigationToolbar，只保留 focused-category-bar。
     // 先展开顶栏，否则 DIY toggle 不在 DOM 中；桌面与移动端均覆盖此入口状态。
@@ -266,8 +282,22 @@ async function enterDiyMode(page: Page) {
     // 另修两处：① 点击失败不再静默吞掉——被遮挡/不可点时记下原因进证据；
     // ② 快捷键补救前先读 aria-pressed（= isEditingLayout）：已开就只等工具栏
     // 挂载，不再按 Ctrl+E 把刚打开的编排态又关回去（双切抵消）。
+    let reloads = 0;
     for (let attempt = 0; attempt < 3; attempt++) {
       if (await toolbar.isVisible().catch(() => false)) break;
+      // 崩溃页（React #185 被页级错误边界接住，整页被「页面渲染遇到错误」
+      // 替换、顶栏随之下线）：对死页点 3 轮开关毫无意义。错误卡片自述
+      // 「重新加载通常可以恢复」——按它说的做：重载后重新等水合再进，最多 2 次。
+      if (
+        reloads < 2 &&
+        (await page.getByText('页面渲染遇到错误').first().isVisible().catch(() => false))
+      ) {
+        reloads++;
+        entryEvidence.push(`attempt ${attempt}: error boundary detected, reloading (${reloads}/2)`);
+        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+        await waitForHydration();
+        continue;
+      }
       if (await toggleBtn.isVisible().catch(() => false)) {
         // 先读真实状态：已是打开态就只等工具栏挂载，绝不再点（双切抵消）。
         // 未开才点一次：直接对 DOM 节点触发 click（取自 main 7d0848ac——

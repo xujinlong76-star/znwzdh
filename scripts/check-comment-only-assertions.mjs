@@ -120,7 +120,9 @@ function resolveSourcePath(testFile, rel) {
   return hit ? { p: hit, rel } : null;
 }
 
-const escId = (id) => id.replace(/\$/g, "\\$");
+// CodeQL 不完全转义告警（#500）：id 虽由标识符正则约束（仅 $ 为正则元字符），
+// 仍全量转义正则特殊字符，防后续调用方放宽输入时注入。
+export const escId = (id) => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * 从一次原始读取赋值的右侧解析它读的源文件（2026-12-07 错配修复）：

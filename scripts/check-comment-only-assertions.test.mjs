@@ -3,7 +3,7 @@
  * 证明：掩码器保留字符串/JSX、且能把"只在注释里的常量"判为假绿。
  */
 import { describe, it, expect } from "vitest";
-import { stripCommentsOnly, isCollected, sourcesForAssertion } from "./check-comment-only-assertions.mjs";
+import { stripCommentsOnly, isCollected, sourcesForAssertion, escId } from "./check-comment-only-assertions.mjs";
 
 describe("stripCommentsOnly（注释常量门禁的掩码器）", () => {
   it("保留字符串里的 // 与 /*", () => {
@@ -96,5 +96,14 @@ describe("sourcesForAssertion（断言绑定各自变量的源文件，2026-12-0
       "apps/api/src/screenshot-capture.ts",
       "scripts/screenshot-capture.mjs",
     ]);
+  });
+});
+
+describe("escId（CodeQL 不完全转义告警回归，#500）", () => {
+  it("转义 $、反斜杠与其它正则元字符，普通标识符不变", () => {
+    expect(escId("a$b")).toBe("a\\$b");
+    expect(escId("a\\b")).toBe("a\\\\b");
+    expect(escId("a.b(c)")).toBe("a\\.b\\(c\\)");
+    expect(escId("rel")).toBe("rel");
   });
 });

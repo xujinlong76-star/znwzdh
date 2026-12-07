@@ -41,10 +41,22 @@ function parsedItem(href: string, title = '站点', folderName?: string): Parsed
   return { siteId: `test-${href}`, title, href, folderName, tags: [], createdAt: 1 }
 }
 
-const IMPORTER_SRC = readFileSync(
-  fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
-  'utf8',
-)
+/**
+ * #487（a508c5dd）把导入器拆成 6 个文件：主文件 + input/lock/mode/summary/meta。
+ * 镜像守卫钉的是「导入器整体」的步骤机，读 6 文件拼接后的源码；断言本身一个字没动，
+ * 拼接顺序固定（主文件在前），跨文件拼接不产生新锚点（逐项核对见 PR 说明）。
+ */
+const IMPORTER_FILES = [
+  'bookmark-importer.tsx',
+  'bookmark-importer-input.tsx',
+  'bookmark-importer-lock.tsx',
+  'bookmark-importer-mode.tsx',
+  'bookmark-importer-summary.tsx',
+  'bookmark-importer-meta.ts',
+]
+const IMPORTER_SRC = IMPORTER_FILES.map((f) =>
+  readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
+).join('\n')
 
 describe('入口转换：ParsedUniversalItem → ImportBookmarkItem（一次完成）', () => {
   it('字段透传：标题/文件夹/标签/描述/创建时间原样保留', () => {
@@ -439,7 +451,7 @@ describe('断点续跑快照：与 bookmark-importer.tsx sessionStorage 同口�
 })
 
 describe('步骤机镜像守卫：lib 与组件的 WIZARD_STEPS 必须一致', () => {
-  it('WIZARD_STEPS 四步与 bookmark-importer.tsx:120-126 逐字一致', () => {
+  it('WIZARD_STEPS 四步与 bookmark-importer-meta.ts:47-54 逐字一致', () => {
     expect(WIZARD_STEPS).toEqual([
       { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
       { step: 2, title: '解析预览', hint: '解析结果一览' },

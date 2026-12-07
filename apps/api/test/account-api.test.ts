@@ -252,16 +252,23 @@ describe("账号生命周期 API", () => {
     expect(missing.statusCode).toBe(401);
   });
 
-  // 改钉 2026-12-07：新登录路径无 account.login 审计调用，旧审计断言删除；
-  // 本用例改守 better-auth 登录成功响应形状（token + user.email）。
-  it("登录：正确口令返回 token 与用户", async () => {
+  // 登录成功审计已补回（better-auth 会话创建钩子，best-effort）：审计写失败
+  // 不否决已成立的登录。本用例同时守登录成功响应形状（token + user.email）。
+  it("登录：成功审计 reject 是 best-effort，正确口令仍登录成功", async () => {
     await post("/api/account/register", {
       username: "audit-login",
       email: "audit-login@example.com",
       password: "S3cret-Passw0rd!",
     });
     await verifyEmailFromMail("audit-login@example.com");
-    const res = await signIn("audit-login@example.com", "S3cret-Passw0rd!");
+    const auditSpy = vi.spyOn(ctx.repo, "audit").mockRejectedValueOnce(new Error("audit unavailable"));
+    let res: Awaited<ReturnType<typeof signIn>>;
+    try {
+      res = await signIn("audit-login@example.com", "S3cret-Passw0rd!");
+      expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ action: "account.login" }));
+    } finally {
+      auditSpy.mockRestore();
+    }
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       token: expect.any(String),

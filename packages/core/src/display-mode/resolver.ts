@@ -112,7 +112,7 @@ export function resolveEffectiveView(
           : 0
   let maxTags = caps.maxTags
   let healthMode: ResolvedView['healthMode'] = caps.health
-  let showDesc = merged.fields.showDesc && descLines > 0
+  const showDesc = merged.fields.showDesc && descLines > 0
   let showTags = merged.fields.showTags && maxTags > 0
   if (narrow) {
     if (merged.layout === 'list') {

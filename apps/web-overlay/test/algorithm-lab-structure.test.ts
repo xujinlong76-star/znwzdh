@@ -185,9 +185,10 @@ describe("LinUCB 面板必须用真引擎，不许手工线性加权", () => {
     expect(names).toContain("linucb");
   });
 
-  it("镜像文件确实是 core 生成物（带 @core-mirror 标记）", () => {
+  it("镜像文件确实是 core 生成物（带核心引擎导出）", () => {
+    // @core-mirror 标记本身只在镜像头注释里，原文断言是假绿；改钉代码里的引擎导出。
     const mirror = overlayRead("src/lib/linucb.ts");
-    expect(mirror).toContain("@core-mirror");
+    expect(mirror).toContain("export function createLinUCBModel");
   });
 });
 
@@ -211,7 +212,7 @@ describe("庞加莱双曲面板必须用 core 引擎，不许手写距离公式"
     expect(panel).not.toContain("Math.exp(-dist / 2.5) * depthParity");
   });
 
-  it("core 镜像已登记 hyperbolic 且文件带 @core-mirror 标记", () => {
+  it("core 镜像已登记 hyperbolic 且文件带核心引擎导出", () => {
     let rootDir = HERE;
     let manifestPath = "";
     for (let i = 0; i < 6; i++) {
@@ -230,7 +231,7 @@ describe("庞加莱双曲面板必须用 core 引擎，不许手写距离公式"
     expect(names).toContain("hyperbolic");
 
     const mirror = overlayRead("src/lib/hyperbolic.ts");
-    expect(mirror).toContain("@core-mirror");
+    expect(mirror).toContain("export function mobiusAdd");
     expect(mirror).toContain(
       "export function findTopAlternativesInHyperbolicSpace",
     );

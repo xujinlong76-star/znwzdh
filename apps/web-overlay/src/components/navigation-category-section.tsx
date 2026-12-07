@@ -419,12 +419,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，
    * 避免被末尾视口外子分组反复覆盖。
    */
-  // React Compiler 第二批：原 useCallback([]) 回调 ref 由 Compiler 自动等价 memo 化（恒定身份），故删除手写版。
-  const gridColumnRef = (el: HTMLDivElement | null) => {
+  // 回调 ref 必须恒定身份（2026-12-07 首页 React #185 修复）：本组件虽带
+  // "use memo"，但生产 bundle 实测该回调未被 memo 化（chunk 内无 Compiler
+  // 缓存痕迹，本组件应已 bailout），裸箭头函数每渲染都是新身份。React 19
+  // 下 ref 身份变化会在每次提交时执行旧 cleanup + 新 ref(el)，ref 里
+  // setGridEl 又在提交期派发同步更新 → 嵌套更新计数冲过 50 → #185 整页
+  // 崩溃（冷加载首页 10/10 复现，CDP 断点实锤派发点即此处）。恢复手写
+  // useCallback([])：setGridEl 是稳定 setter、observeGridColumns 是模块
+  // 函数，空依赖成立，ref 只在挂载/卸载时各调用一次。
+  const gridColumnRef = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
     setGridEl((prev) => (prev && prev.isConnected ? prev : el))
     return observeGridColumns(el)
-  }
+  }, [])
 
   /**
    * 折叠态预览张数（统一 19 大类同口径）：由真实列数 + 当前展示模式配置统一算出，

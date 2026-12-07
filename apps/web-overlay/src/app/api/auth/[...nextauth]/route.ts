@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { readBodyLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
 /**
  * 认证端点透明转发（ADR-0012 §4 · P2）。
@@ -88,7 +89,19 @@ async function forward(
     if (single) outHeaders.set('set-cookie', single)
   }
 
-  const body = method === 'HEAD' ? null : await upstream.arrayBuffer()
+  // 上游响应体有界读（1MB 上限，SSRF-26）：认证响应是小 JSON，超限说明上游异常，
+  // 直接 502，不无界读入内存。
+  let body: Uint8Array | null = null
+  if (method !== 'HEAD') {
+    try {
+      body = await readBodyLimited(upstream.body, 1 * 1024 * 1024, upstream.headers)
+    } catch (err) {
+      if (err instanceof UpstreamBodyTooLargeError) {
+        return new Response('upstream response too large', { status: 502, headers: outHeaders })
+      }
+      throw err
+    }
+  }
 
   // 形状适配只发生在 2xx 的 JSON 上：非 2xx 是 auth 自己的错误码，原样交给调用方
   if (adapt && upstream.ok && body) {

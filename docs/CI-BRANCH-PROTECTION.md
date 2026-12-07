@@ -26,7 +26,7 @@ ci-passed (if: always())
 
 ```bash
 pnpm check:ci-gate
-# ✅ CI 合并门禁：ci-passed 聚合 8 个作业，逐个读取结果，PG 走 test:pg:suite。
+# ✅ CI 合并门禁：ci-passed 聚合 11 个作业，逐个读取结果，PG 走 test:pg:suite。
 ```
 
 该检查已接入 `pnpm verify`，也由 `apps/web/test/ci-gate.test.ts` 覆盖（含「删掉 test-postgres 必须变红」的反向用例）。

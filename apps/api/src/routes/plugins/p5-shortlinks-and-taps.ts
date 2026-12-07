@@ -10,7 +10,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { removePluginIndex } from "../../index-plugin.ts";
 import { extractManifestUrls } from "../../ai-plugin-auditor.ts";
-import { assertUrlShape, isBlockedIp } from "@navhub/ai";
+import { assertUrlShape, DEFAULT_GUARD, isBlockedIp, resolveAndCheck } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
 import { getPluginSyncJobStatus } from "./plugin-job-status.ts";
@@ -220,6 +220,19 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         rawHost.includes("::")
       ) {
         return badRequest(reply, "禁止添加私有网络地址或本地回环作为 Taps 插件源");
+      }
+      // SEC-10：主机名只做字符串层校验不够——127.0.0.1.nip.io 这类解析到
+      // 内网的域名会放行。创建时即做 DNS 解析后判定（复用 resolveAndCheck，
+      // 与取数侧 guardedFetch 同口径）；解析失败同样拒绝（fail-closed，
+      // 该源本就无法同步）。消费侧 plugin-tap-sync 已走 guardedFetch，
+      // 这里是创建时的第一道防线。
+      try {
+        await resolveAndCheck(parsedUrl, { ...DEFAULT_GUARD, timeoutMs: 5_000 });
+      } catch (err) {
+        return badRequest(
+          reply,
+          err instanceof Error ? `订阅源主机解析后命中受保护地址：${err.message}` : "订阅源主机解析后命中受保护地址",
+        );
       }
 
       const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];

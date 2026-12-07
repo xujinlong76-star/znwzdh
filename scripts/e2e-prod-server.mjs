@@ -20,8 +20,9 @@
  * 构建复用：dist 目录已有 BUILD_ID 就跳过构建（DIY CI 已有独立 build 步骤，
  * 本地复跑也不重复构建）。CI 全新 checkout 无构建产物，自动先构建一次。
  */
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
+import { createConnection } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -101,6 +102,36 @@ let webRestarts = 0
 let apiProc = null
 let webProc = null
 
+// 同步写 stderr：管道下 console.error 是异步的，进程随后 exit 时日志会丢
+// （round16 实证：重启日志一条未见）。看门狗日志必须同步落盘。
+function watchdogLog(msg) {
+  try { writeSync(2, `[e2e-prod] ${msg}\n`) } catch { /* stderr 已关 */ }
+}
+
+// 重启前等端口真正释放：next start 的 worker 进程可能在主进程死后短暂
+// 占着端口，立刻重拉会 EADDRINUSE 秒退、把重启额度烧光。轮询 TCP
+// 连接直到被拒（端口空闲）或 20s 超时。
+function waitPortFree(port) {
+  return new Promise((resolveWait) => {
+    const deadline = Date.now() + 20_000
+    const probe = () => {
+      const socket = createConnection({ host: '127.0.0.1', port })
+      socket.once('connect', () => {
+        socket.destroy()
+        if (Date.now() >= deadline) resolveWait()
+        else setTimeout(probe, 500)
+      })
+      socket.once('error', () => resolveWait())
+      socket.setTimeout(1000, () => {
+        socket.destroy()
+        if (Date.now() >= deadline) resolveWait()
+        else setTimeout(probe, 500)
+      })
+    }
+    probe()
+  })
+}
+
 function startApi() {
   apiProc = spawn(process.execPath, ['src/main.ts'], {
     cwd: resolve(rootDir, 'apps/api'),
@@ -115,13 +146,15 @@ function startApi() {
   apiProc.on('exit', (code, signal) => {
     if (shuttingDown) return
     if (apiRestarts >= MAX_RESTARTS) {
-      console.error(`[e2e-prod] 中枢 API 异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
+      watchdogLog(`中枢 API 异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
       killAll()
       process.exit(code ?? 1)
     }
     apiRestarts += 1
-    console.error(`[e2e-prod] 中枢 API 异常退出（code=${code} signal=${signal}），第 ${apiRestarts} 次重启…`)
-    setTimeout(startApi, 1000)
+    watchdogLog(`中枢 API 异常退出（code=${code} signal=${signal}），第 ${apiRestarts} 次重启…`)
+    void waitPortFree(API_PORT).then(() => {
+      if (!shuttingDown) startApi()
+    })
   })
 }
 startApi()
@@ -184,13 +217,15 @@ function startWeb() {
   webProc.on('exit', (code, signal) => {
     if (shuttingDown) return
     if (webRestarts >= MAX_RESTARTS) {
-      console.error(`[e2e-prod] Web 前端异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
+      watchdogLog(`Web 前端异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
       killAll()
       process.exit(code ?? 1)
     }
     webRestarts += 1
-    console.error(`[e2e-prod] Web 前端异常退出（code=${code} signal=${signal}），第 ${webRestarts} 次重启…`)
-    setTimeout(startWeb, 1000)
+    watchdogLog(`Web 前端异常退出（code=${code} signal=${signal}），第 ${webRestarts} 次重启…`)
+    void waitPortFree(WEB_PORT).then(() => {
+      if (!shuttingDown) startWeb()
+    })
   })
 }
 startWeb()

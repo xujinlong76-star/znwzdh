@@ -16,7 +16,7 @@ import {
   type StarterPresetPack,
 } from '@/lib/modular/starter-preset-packs'
 import { useToast } from '@/components/ui/use-toast'
-import { ToastAction } from '@/components/ui/toast'
+import { ToastAction } from '@/components/ui/use-toast'
 
 /** 按 12 列网格比例绘制迷你 Bento 线框缩略预览（与布局包工作室同款画法）。 */
 function PresetWireframe({ preset }: { preset: StarterPresetPack }) {

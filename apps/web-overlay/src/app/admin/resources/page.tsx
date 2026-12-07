@@ -42,7 +42,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/registry/new-york/ui/form"
-import { Toaster } from "@/registry/new-york/ui/toaster"
 import { copyFailureToast, copyText } from "@/lib/clipboard"
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 
@@ -1023,8 +1022,7 @@ export default function ResourceManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <Toaster />
+      {/* 通知由全站 Sonner 通道渲染（§1.2），本页不再自挂 Toaster */}
     </>
   )
 } 

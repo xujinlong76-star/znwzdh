@@ -80,11 +80,22 @@ function resetConnection(db?: IDBDatabase): void {
   dbPromise = null
 }
 
+/** v1→v2 升级被其它未关闭标签页阻塞时的超时保护（毫秒），超时后降级 localStorage 不卡死收藏操作 */
+const OPEN_DB_BLOCKED_TIMEOUT_MS = 3500
+
 // 打开同步发件箱数据库（v2：发件箱带 by_itemId 唯一索引 + 元数据仓库），不可用时抛错
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const idb = getIndexedDB()
     if (!idb) return reject(new Error('IndexedDB unavailable'))
+    let settled = false
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer)
+        blockedTimer = null
+      }
+    }
     const request = idb.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
@@ -103,7 +114,17 @@ function openDB(): Promise<IDBDatabase> {
       }
     }
     request.onsuccess = () => {
+      clearBlockedTimer()
       const db = request.result
+      if (settled) {
+        try {
+          db.close()
+        } catch {
+          /* 已关闭 */
+        }
+        return
+      }
+      settled = true
       // 其它标签页升级版本时主动让路并清缓存，下一次操作以新版本重开
       db.onversionchange = () => {
         try {
@@ -117,8 +138,20 @@ function openDB(): Promise<IDBDatabase> {
       db.onclose = () => resetConnection(db)
       resolve(db)
     }
-    request.onerror = () => reject(request.error)
-    // onblocked 不拒绝：持有旧连接的标签页关闭后 open 会自动继续
+    request.onerror = () => {
+      clearBlockedTimer()
+      if (settled) return
+      settled = true
+      reject(request.error)
+    }
+    request.onblocked = () => {
+      if (settled || blockedTimer !== null) return
+      blockedTimer = setTimeout(() => {
+        if (settled) return
+        settled = true
+        reject(new Error('IndexedDB upgrade blocked timeout'))
+      }, OPEN_DB_BLOCKED_TIMEOUT_MS)
+    }
   })
 }
 

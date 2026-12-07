@@ -66,9 +66,5 @@ export const GrowthTracker = dynamic(
   { ssr: false, loading: () => null },
 )
 
-// Radix Toaster 视口在首个 toast 触发前无可见内容；toast 状态存于
-// use-toast 模块级 store，视口挂载后订阅即可呈现已排队通知。
-export const Toaster = dynamic(
-  () => import('@/components/ui/toaster').then((m) => m.Toaster),
-  { ssr: false, loading: () => null },
-)
+// Radix Toaster 已退役（§1.2 通知统一到 Sonner）：SonnerToaster 由
+// components/providers.tsx 动态挂载，此处不再导出 Toaster。

@@ -8,9 +8,11 @@
  *    默认；关闭按钮中文 aria-label。
  *  - AccessibleConfirmDialog：替代 window.confirm 的 destructive 确认壳，
  *    默认聚焦取消按钮，Esc/遮罩关闭一律视为取消。
- *  - Toast 通道：Radix Toast 根节点按 variant 给 role/aria-live（destructive
- *    用 alert/assertive，其余 status/polite），关闭按钮给中文名；Sonner
- *    通道挂 closeButton（键盘可关）。
+ *  - Toast 通道（§1.2 统一到 Sonner 后改写）：use-toast 适配层把
+ *    destructive 转 Sonner error 通道并写入 assertive 播报区立即播报，
+ *    其余走 Sonner 默认 polite 区域；SonnerToaster 挂 closeButton
+ *    （键盘可关）。原 Radix Toast 根节点 role/aria 断言随 Radix toast
+ *    退役改指新通道，语义不变（destructive 立即播报、其余礼貌播报）。
  *
  * 本仓库无 jsdom / @testing-library/react（见 skin-picker.test.ts 头注），
  * 组件挂载行为用源码守卫钉死，真实焦点行为走开发栈 + axe 实测（见回报）。
@@ -135,11 +137,18 @@ describe('B12 迁移：destructive 确认不用 window.confirm', () => {
 })
 
 describe('B12 Toast 通道：role/aria 与键盘可关', () => {
-  it('Radix Toast：destructive 用 alert/assertive，其余 status/polite；关闭按钮有中文名', () => {
-    const toast = overlaySource('src/components/ui/toast.tsx')
-    expect(toast).toContain("variant === 'destructive' ? 'alert' : 'status'")
-    expect(toast).toContain("variant === 'destructive' ? 'assertive' : 'polite'")
-    expect(toast).toContain('aria-label="关闭通知"')
+  // §1.2 改写原因：Radix toast 已退役、通知统一到 Sonner；原断言钉的是
+  // Radix 根节点的 role/aria-live 条件式，新通道的等价语义是「适配层
+  // destructive→error + assertive 播报区、其余 polite」。断言改指新实现，
+  // 守卫意图（destructive 立即播报）不变。
+  it('适配层：destructive 走 error 通道并写 assertive 播报区', () => {
+    const adapter = overlaySource('src/components/ui/use-toast.ts')
+    expect(adapter).toContain('sonnerToast.error')
+    expect(adapter).toContain('announceAssertive')
+    expect(adapter).toContain('navhub-toast-assertive')
+    const providers = overlaySource('src/components/providers.tsx')
+    expect(providers).toContain('id="navhub-toast-assertive"')
+    expect(providers).toContain('aria-live="assertive"')
   })
 
   it('Sonner 通道挂 closeButton（键盘可关 toast）', () => {

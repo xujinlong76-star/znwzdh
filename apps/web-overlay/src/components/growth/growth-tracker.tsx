@@ -35,7 +35,7 @@ import {
 } from '@/lib/growth-lazy'
 import { probeClientSession } from '@/lib/client-session'
 import { toast } from '@/components/ui/use-toast'
-import { ToastAction } from '@/components/ui/toast'
+import { ToastAction } from '@/components/ui/use-toast'
 
 /** 站点 key 规范化（同站同日硬化与百站寻宝的去重口径）：去 query/hash 与尾斜杠 */
 function siteKeyOf(href: string): string {

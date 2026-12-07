@@ -1,206 +1,149 @@
 import * as React from "react"
+import { toast as sonnerToast } from "sonner"
 
-import type {
-  ToastActionElement,
-  ToastProps,
-} from "@/components/ui/toast"
+/**
+ * Toast 薄适配层（§1.2 全站统一到 Sonner，2026-12-07）。
+ *
+ * 历史：本文件曾是 Radix toast 的状态仓库（reducer + listeners），与
+ * Sonner 双通道并存，位置/动效/键盘可达性全站不统一。现改为转发
+ * Sonner：调用方 API 保持不变（`toast({ title, description, variant,
+ * action })`、`useToast()` 返回 `{ toast, dismiss }`），内部统一走
+ * Sonner 渲染（挂载点在 components/providers.tsx 的 SonnerToaster）。
+ *
+ * B12 播报语义保留：destructive 走 Sonner error 通道，并同步写入
+ * providers 挂载的 assertive 播报区（#navhub-toast-assertive）立即
+ * 播报；其余走 Sonner 默认 polite 区域。
+ */
 
-const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+export type ToastVariant = "default" | "destructive"
 
-type ToasterToast = ToastProps & {
-  id: string
+export interface ToastProps {
+  variant?: ToastVariant
   title?: React.ReactNode
   description?: React.ReactNode
-  action?: ToastActionElement
+  action?: React.ReactNode
+  duration?: number
+  onOpenChange?: (open: boolean) => void
 }
 
-const actionTypes = {
-  ADD_TOAST: "ADD_TOAST",
-  UPDATE_TOAST: "UPDATE_TOAST",
-  DISMISS_TOAST: "DISMISS_TOAST",
-  REMOVE_TOAST: "REMOVE_TOAST",
-} as const
+export type ToastActionElement = React.ReactElement<{
+  altText: string
+  onClick?: () => void
+  children?: React.ReactNode
+}>
 
-let count = 0
-
-// 生成 toast id：自增计数，循环到最大值归零
-function genId() {
-  count = (count + 1) % Number.MAX_VALUE
-  return count.toString()
+/**
+ * Toast 操作按钮（适配层标记组件）：调用方照旧写
+ * `<ToastAction altText="撤销" onClick={...}>撤销</ToastAction>`，
+ * 适配层从元素 props 提取 label/onClick 转交 Sonner 的 action；
+ * 本组件自身不直接渲染（Sonner 渲染自己的操作按钮）。
+ */
+export function ToastAction({
+  altText,
+  onClick,
+  children,
+}: {
+  altText: string
+  onClick?: () => void
+  children?: React.ReactNode
+}) {
+  return React.createElement(
+    "button",
+    { type: "button", "aria-label": altText, onClick },
+    children,
+  )
 }
 
-type ActionType = typeof actionTypes
+type ToasterToast = ToastProps & { id: string }
 
-type Action =
-  | {
-      type: ActionType["ADD_TOAST"]
-      toast: ToasterToast
-    }
-  | {
-      type: ActionType["UPDATE_TOAST"]
-      toast: Partial<ToasterToast>
-    }
-  | {
-      type: ActionType["DISMISS_TOAST"]
-      toastId?: ToasterToast["id"]
-    }
-  | {
-      type: ActionType["REMOVE_TOAST"]
-      toastId?: ToasterToast["id"]
-    }
-
-interface State {
-  toasts: ToasterToast[]
-}
-
-const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
-
-// 把 toast 加入移除队列：已在队列里不再重复加
-const addToRemoveQueue = (toastId: string) => {
-  if (toastTimeouts.has(toastId)) {
-    return
+function toSonnerAction(action: React.ReactNode) {
+  if (!React.isValidElement(action)) return undefined
+  const props = action.props as {
+    altText?: string
+    onClick?: () => void
+    children?: React.ReactNode
   }
-
-  const timeout = setTimeout(() => {
-    toastTimeouts.delete(toastId)
-    dispatch({
-      type: "REMOVE_TOAST",
-      toastId: toastId,
-    })
-  }, TOAST_REMOVE_DELAY)
-
-  toastTimeouts.set(toastId, timeout)
+  const label = typeof props.children === "string" ? props.children : props.altText
+  if (!label || !props.onClick) return undefined
+  return { label, onClick: props.onClick }
 }
 
-export const reducer = (state: State, action: Action): State => {
-  switch (action.type) {
-    case "ADD_TOAST":
-      return {
-        ...state,
-        toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
-      }
-
-    case "UPDATE_TOAST":
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === action.toast.id ? { ...t, ...action.toast } : t
-        ),
-      }
-
-    case "DISMISS_TOAST": {
-      const { toastId } = action
-
-      // ! Side effects ! - This could be extracted into a dismissToast() action,
-      // but I'll keep it here for simplicity
-      if (toastId) {
-        addToRemoveQueue(toastId)
-      } else {
-        state.toasts.forEach((toast) => {
-          addToRemoveQueue(toast.id)
-        })
-      }
-
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === toastId || toastId === undefined
-            ? {
-                ...t,
-                open: false,
-              }
-            : t
-        ),
-      }
-    }
-    case "REMOVE_TOAST":
-      if (action.toastId === undefined) {
-        return {
-          ...state,
-          toasts: [],
-        }
-      }
-      return {
-        ...state,
-        toasts: state.toasts.filter((t) => t.id !== action.toastId),
-      }
-  }
-}
-
-const listeners: Array<(state: State) => void> = []
-
-let memoryState: State = { toasts: [] }
-
-// 派发 toast 状态变更：更新内存态并通知全部监听者
-function dispatch(action: Action) {
-  memoryState = reducer(memoryState, action)
-  listeners.forEach((listener) => {
-    listener(memoryState)
+function announceAssertive(title: React.ReactNode, description: React.ReactNode) {
+  if (typeof document === "undefined") return
+  const region = document.getElementById("navhub-toast-assertive")
+  if (!region) return
+  const text = [title, description]
+    .filter((part): part is string => typeof part === "string" && part.length > 0)
+    .join("：")
+  if (!text) return
+  // 先清空再写入，确保相同文本连续触发时读屏也重新播报
+  region.textContent = ""
+  requestAnimationFrame(() => {
+    region.textContent = text
   })
 }
 
-type Toast = Omit<ToasterToast, "id">
-
 /**
- * 发一条 toast：返回 id、更新与关闭方法。
+ * 发一条 toast（转发 Sonner）：返回 id、更新与关闭方法。
  * @param props toast 内容
  * @returns toast id、更新与关闭方法
  */
-function toast({ ...props }: Toast) {
-  const id = genId()
-
-  // 更新指定 toast 的内容
-  const update = (props: ToasterToast) =>
-    dispatch({
-      type: "UPDATE_TOAST",
-      toast: { ...props, id },
-    })
-  // 关闭指定 toast
-  const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
-
-  dispatch({
-    type: "ADD_TOAST",
-    toast: {
-      ...props,
-      id,
-      open: true,
-      onOpenChange: (open) => {
-        if (!open) dismiss()
-      },
-    },
-  })
+function toast({ ...props }: ToastProps) {
+  const { title, description, variant, action, duration, onOpenChange } = props
+  const options = {
+    description,
+    duration,
+    action: toSonnerAction(action),
+    onDismiss: () => onOpenChange?.(false),
+    onAutoClose: () => onOpenChange?.(false),
+  }
+  const id =
+    variant === "destructive"
+      ? sonnerToast.error(title ?? "", options)
+      : sonnerToast(title ?? "", options)
+  if (variant === "destructive") announceAssertive(title, description)
 
   return {
-    id: id,
-    dismiss,
-    update,
+    id: String(id),
+    dismiss: () => sonnerToast.dismiss(id),
+    update: (next: ToastProps) => {
+      const nextOptions = {
+        description: next.description,
+        duration: next.duration,
+        action: toSonnerAction(next.action),
+        id,
+      }
+      if (next.variant === "destructive") {
+        sonnerToast.error(next.title ?? "", nextOptions)
+        announceAssertive(next.title, next.description)
+      } else {
+        sonnerToast(next.title ?? "", nextOptions)
+      }
+    },
   }
+}
+
+const EMPTY_TOASTS: ToasterToast[] = []
+
+function dismiss(toastId?: string) {
+  sonnerToast.dismiss(toastId)
 }
 
 /**
- * 取 toast 状态与操作：订阅内存态，挂载时注册监听、卸载时移除。
- * @returns toast 列表、发 toast 与关闭方法
+ * 取 toast 操作（适配层无本地状态：列表由 Sonner 托管，
+ * toasts 恒为空数组，仅为旧调用方解构兼容保留）。
+ * 返回值三件套引用恒定（模块级常量/函数），调用方把它们放进
+ * effect 依赖也不会因引用变化反复触发。
+ * @returns toast 列表（空）、发 toast 与关闭方法
  */
+const TOAST_API = Object.freeze({
+  toasts: EMPTY_TOASTS,
+  toast,
+  dismiss,
+})
+
 function useToast() {
-  "use memo"
-  const [state, setState] = React.useState<State>(memoryState)
-
-  React.useEffect(() => {
-    listeners.push(setState)
-    return () => {
-      const index = listeners.indexOf(setState)
-      if (index > -1) {
-        listeners.splice(index, 1)
-      }
-    }
-  }, [])
-
-  return {
-    ...state,
-    toast,
-    dismiss: (toastId?: string) => dispatch({ type: "DISMISS_TOAST", toastId }),
-  }
+  return TOAST_API
 }
 
-export { useToast, toast } 
+export { useToast, toast }

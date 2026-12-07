@@ -253,6 +253,16 @@ for (const rel of [
   "src/registry/new-york/ui/resizable.tsx",
   "src/registry/new-york/ui/slider.tsx",
   "src/registry/new-york/ui/toggle-group.tsx",
+  // §1.2 Toast 统一（2026-12-07）：全站通知收敛到 Sonner，Radix toast 退役并移除
+  // @radix-ui/react-toast 依赖；overlay 已删除这四个文件，上游 tarball 仍带同名
+  // shadcn toast/toaster（import 已移除的 react-toast），不修剪会让 vendored 树
+  // tsc/next build 以 TS2307 失败。src/app/providers.tsx 为孤儿 providers（§1.1
+  // 同步退役，根 providers 唯一事实源是 components/providers.tsx），一并修剪防复活。
+  "src/components/ui/toast.tsx",
+  "src/components/ui/toaster.tsx",
+  "src/registry/new-york/ui/toast.tsx",
+  "src/registry/new-york/ui/toaster.tsx",
+  "src/app/providers.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

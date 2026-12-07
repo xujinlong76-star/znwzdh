@@ -93,15 +93,18 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
 
   // 页面写入串行化：并发导航的 put+trim 若并行跑，trim 读到的 keys 是旧快照，
   // 上限会被突破；用一条 promise 链把写入排队，保证每次 trim 看到最新状态。
+  // 单次写入失败（如磁盘满 QuotaExceededError）必须在链内吸收错误，否则
+  // pageWriteChain 永久处于 rejected 态导致后续所有页面缓存全部瘫痪。
   let pageWriteChain = Promise.resolve()
   function putPage(req, res) {
-    pageWriteChain = pageWriteChain.then(async () => {
+    const next = pageWriteChain.then(async () => {
       const cache = await caches.open(PAGES_CACHE)
       await cache.delete(req)
       await cache.put(req, res)
       await trimPagesCache(cache)
     })
-    return pageWriteChain
+    pageWriteChain = next.catch(() => undefined)
+    return next
   }
 
   self.addEventListener('install', (event) => {

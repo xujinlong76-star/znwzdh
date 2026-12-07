@@ -15,7 +15,6 @@ import {
   OfflineBanner,
   PwaRegister,
   SessionSync,
-  Toaster,
   UndoBar,
   UserPrefsSync,
   WebVitalsReporter,
@@ -353,7 +352,7 @@ export default async function RootLayout({
           </Suspense>
           {/* 网络状态提示：全站可见。离线时告诉用户「是你的网络断了，不是站点没数据」 */}
           <OfflineBanner />
-          <Toaster />
+          {/* 通知通道已统一到 Sonner（挂载在 Providers，§1.2），此处不再挂 Radix Toaster */}
           {/* 全局撤销条（8 秒内存撤销的唯一出口，不复用 toast：见 components/undo-bar.tsx） */}
           <UndoBar />
           {/* 小猫猫 AI 助手挂件 v7：右下角悬浮小猫（public/xiaomaomao/xiaomaomao.js，头像真图多姿势 + 聊天找站 + 摸猫/喂鱼/接星星/成长联动/语音输入；v6：深色整套图自动切换 + 庆祝视频钩子（media 文件就位即生效）+ 拖动补强（触摸/真尺寸钳制）+ 闲时贴边吸附（安全内边距） + 用户自改形象（图库/上传，本机保存）；v7：猫自身控件平时零遮挡——控件收进猫上方悬浮坞、悬停/轻点才唤出、闲置 3 秒自动收起，全套 UI 图标换手工 SVG；640–1024px 区间猫默认抬到半屏下沉栏之上（见 xiaomaomao.js 内媒体规则，栏高 56px + 呼吸位），拖动过的猫以用户自选位置为准、可能再盖住底栏） */}

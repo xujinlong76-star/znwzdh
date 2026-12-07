@@ -186,7 +186,11 @@ async function enterDiyMode(page: Page) {
   // 工具栏 DOM 后挂载。不可在短等待超时后用快捷键再次 toggle，否则会把已开启状态关闭。
   const pressed = await toggleBtn.getAttribute('aria-pressed');
   if (pressed !== 'true') {
-    await toggleBtn.click();
+    // 预热动态 HUD 后再触发状态切换。Playwright 的 click 会在 hover 后等待元素稳定；
+    // 顶栏在窄屏/聚焦态可能因响应式重排被 React 替换，自动点击会超时且没有发出 click。
+    await toggleBtn.hover();
+    await page.waitForTimeout(400);
+    await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
     await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
   }
   await expect(toolbar).toBeVisible({ timeout: 45_000 });

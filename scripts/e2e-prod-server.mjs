@@ -203,6 +203,33 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 const nextBin = resolve(rootDir, 'apps/web/node_modules/next/dist/bin/next')
 function startWeb() {
+  // CI：Web 交独立监督进程（detached 进程组）。round16/17 实证 OOM
+  // 会把本父进程与 next-server 一并杀掉，进程内看门狗随之失效；
+  // 监督进程独立存活、只负责重拉 next start。本地保持直拉。
+  if (process.env.CI) {
+    webProc = spawn(process.execPath, [resolve(rootDir, 'scripts/e2e-web-supervisor.mjs')], {
+      cwd: rootDir,
+      stdio: 'inherit',
+      detached: true,
+      env: {
+        ...process.env,
+        NAVHUB_WEB_PORT: String(WEB_PORT),
+        NAVHUB_API_PORT: String(API_PORT),
+        NEXT_DIST_DIR: distDirName,
+        NAVHUB_E2E_PROD: '1',
+        NAVHUB_ADMIN_IDS: process.env.NAVHUB_ADMIN_IDS ?? 'e2e-admin',
+      },
+    })
+    webProc.unref()
+    webProc.on('exit', (code, signal) => {
+      if (shuttingDown) return
+      watchdogLog(`Web 监督进程退出（code=${code} signal=${signal}），重拉监督进程…`)
+      void waitPortFree(WEB_PORT).then(() => {
+        if (!shuttingDown) startWeb()
+      })
+    })
+    return
+  }
   webProc = spawn(process.execPath, [nextBin, 'start', '-p', String(WEB_PORT), '-H', '127.0.0.1'], {
     cwd: resolve(rootDir, 'apps/web'),
     stdio: 'inherit',

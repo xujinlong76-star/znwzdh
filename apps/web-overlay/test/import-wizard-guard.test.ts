@@ -10,10 +10,22 @@ import { fileURLToPath } from 'node:url'
  * “绝不能悄悄变回去”的诚实性红线：上限、取消、撤销、数字同源、无假功能。
  */
 
-const IMPORTER = readFileSync(
-  fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
-  'utf8',
-)
+/**
+ * #487（a508c5dd）把导入器拆成 6 个文件：主文件 + input/lock/mode/summary/meta。
+ * 守卫钉的是「导入器整体」的行为不变量，读 6 文件拼接后的源码；断言本身一个字没动，
+ * 拼接顺序固定（主文件在前），跨文件拼接不产生新锚点（逐项核对见 PR 说明）。
+ */
+const IMPORTER_FILES = [
+  'bookmark-importer.tsx',
+  'bookmark-importer-input.tsx',
+  'bookmark-importer-lock.tsx',
+  'bookmark-importer-mode.tsx',
+  'bookmark-importer-summary.tsx',
+  'bookmark-importer-meta.ts',
+]
+const IMPORTER = IMPORTER_FILES.map((f) =>
+  readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
+).join('\n')
 const HOOK = readFileSync(
   fileURLToPath(new URL('../src/hooks/useFavorites.ts', import.meta.url)),
   'utf8',

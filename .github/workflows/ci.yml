@@ -1205,10 +1205,41 @@ jobs:
           fi
           echo 'MCP HTTP /health = 200'
 
+  verify-gates:
+    timeout-minutes: 10
+    name: 门禁接线（boundaries / 文档生成物）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      # R-06：本地 verify 门禁进 CI。行数棘轮暂不接线——接线时仍有 29 项违规未修，
+      # 接入即红灯锁死全部 PR；三个最大文件已拆（rest-responses / navigation-content /
+      # bookmark-importer），其余按“本地建议”分批修，见 deep-scan-fix-log。
+      - name: 依赖边界（vendored 底座 / 分层单向）
+        id: boundaries
+        run: node scripts/check-import-boundaries.mjs
+      - name: 文档数字一致性
+        id: docs-metrics
+        run: node scripts/gen-docs-metrics.mjs --check
+      - name: 文档文件索引一致性
+        id: file-index
+        run: node scripts/gen-file-index.mjs --check
+      - name: 文档索引一致性
+        id: docs-index
+        run: node scripts/gen-docs-index.mjs --check
+      - name: 撤防账（没跑成的门禁要点名）
+        id: defused-gates
+        if: ${{ always() }}
+        env:
+          NAVHUB_STEP_CONCLUSIONS: ${{ toJSON(steps) }}
+        run: node scripts/ci-defused-gates.mjs --job verify-gates
+
   ci-passed:
     name: CI 整体通过 (All Checks Passed)
     runs-on: ubuntu-latest
-    needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke]
+    needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
     if: always()
     steps:
       - name: 评估检查结果
@@ -1223,7 +1254,8 @@ jobs:
              [ "${{ needs.docker-smoke.result }}" != "success" ] || \
              [ "${{ needs.audit.result }}" != "success" ] || \
              [ "${{ needs.coverage.result }}" != "success" ] || \
-             [ "${{ needs.mcp-http-smoke.result }}" != "success" ]; then
+             [ "${{ needs.mcp-http-smoke.result }}" != "success" ] || \
+             [ "${{ needs.verify-gates.result }}" != "success" ]; then
             echo "CI 检查未全部通过！"
             echo "SQLite:   ${{ needs.test-sqlite.result }}"
             echo "PG:       ${{ needs.test-postgres.result }}"
@@ -1236,6 +1268,7 @@ jobs:
             echo "Audit:    ${{ needs.audit.result }}"
             echo "Coverage: ${{ needs.coverage.result }}"
             echo "MCP HTTP: ${{ needs.mcp-http-smoke.result }}"
+            echo "Verify gates: ${{ needs.verify-gates.result }}"
             exit 1
           fi
           echo "🎉 所有 CI 检查均已顺利通过！"

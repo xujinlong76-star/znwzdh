@@ -20,7 +20,8 @@ ci-passed (if: always())
 ├── docker-smoke       镜像构建与启动
 ├── audit              依赖审计（高危）
 ├── coverage           覆盖率门禁（W1 ratchet）
-└── mcp-http-smoke     MCP HTTP 生产入口冒烟
+├── mcp-http-smoke     MCP HTTP 生产入口冒烟
+└── verify-gates       门禁接线（boundaries / 文档生成物）
 ```
 
 评估脚本逐个读取 `needs.<job>.result`，**只有全部 `success` 才通过**（`skipped` / `cancelled` / `failure` 都算失败）。
@@ -29,7 +30,7 @@ ci-passed (if: always())
 
 ```bash
 pnpm check:ci-gate
-# ✅ CI 合并门禁：ci-passed 聚合 11 个作业，逐个读取结果，PG 走 test:pg:suite。
+# ✅ CI 合并门禁：ci-passed 聚合 12 个作业，逐个读取结果，PG 走 test:pg:suite。
 ```
 
 该检查已接入 `pnpm verify`，也由 `apps/web/test/ci-gate.test.ts` 覆盖（含「删掉 test-postgres 必须变红」的反向用例）。

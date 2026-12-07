@@ -172,33 +172,18 @@ async function enterDiyMode(page: Page) {
   }
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
-  const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
-  // 冷启动/负载下首击可能被水合吞掉（本地与 CI 实证工具栏恒不出现）：
-  // 有界重试「点开关 → 对话框补点 → 快捷键」直到工具栏真实出现，断言不变
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (await toolbar.isVisible().catch(() => false)) break;
-    if (await toggleBtn.isVisible().catch(() => false)) {
-      await toggleBtn.click().catch(() => {});
-      const winner = await Promise.race([
-        startBtn.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'dialog' as const),
-        toolbar.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'toolbar' as const),
-      ]).catch(() => 'none' as const);
-      if (winner === 'dialog') {
-        await startBtn.click().catch(() => {});
-      } else if (winner === 'none') {
-        await page.keyboard.press(`${MOD_KEY}+e`);
-      }
-    } else {
-      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
-      await page.keyboard.press(`${MOD_KEY}+e`);
-    }
-    const ok = await toolbar
-      .waitFor({ state: 'visible', timeout: 12_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (ok) break;
+  await toggleBtn.waitFor({ state: 'visible', timeout: 15_000 });
+
+  // HomeDIYToolbar 由 dynamic(..., { ssr: false }) 加载；aria-pressed 先更新，
+  // 工具栏 DOM 后挂载。不可在短等待超时后用快捷键再次 toggle，否则会把已开启状态关闭。
+  const pressed = await toggleBtn.getAttribute('aria-pressed');
+  if (pressed !== 'true') {
+    // 顶栏会在窄屏/聚焦态响应式重排；hover 会触发稳定性等待并可能超时。
+    // 直接对当前 DOM 节点触发 click，随后仍以 aria-pressed 和真实工具栏挂载作为成功条件。
+    await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
+    await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
   }
-  await expect(toolbar).toBeVisible({ timeout: 20_000 });
+  await expect(toolbar).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
@@ -471,6 +456,15 @@ async function armCleanStorageOnce(page: Page, clearLocalPacks = false) {
 test.describe('DIY 排版工坊 - Phase 1', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.setTimeout(90_000);
+    // 诊断首页卡片信号接口的 403：浏览器 Trace 只能证明状态码和请求头，
+    // 不能稳定保存压缩后的上游错误体。仅记录该只读接口的短错误体，不记录其他请求。
+    page.on('response', async (response) => {
+      if (!response.url().includes('/api/hub/sites/decision-batch') || response.status() < 400) return;
+      const detail = await response.text().catch(() => '<response body unavailable>');
+      console.error(
+        `[DIY-E2E decision-batch] status=${response.status()} body=${detail.slice(0, 600)}`,
+      );
+    });
     if (!testInfo.project.name.includes('mobile')) {
       await page.setViewportSize({ width: 1440, height: 900 });
     }

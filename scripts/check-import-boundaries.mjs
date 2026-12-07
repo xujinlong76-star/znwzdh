@@ -105,6 +105,15 @@ const EXCEPTIONS = [
     spec: "../apps/web-overlay/src/lib/wayback-resolver.ts",
     reason: "hubId 校验的 URL 归一化必须与前端同源（脚本头部明确「不另写一套」防两套归一化漂移）；wayback-resolver 是纯函数模块，无运行时依赖",
   },
+  // SSRF 三处实现一致性回归测试（SEC-04/05/10/11，#473）：必须直接 import 三处
+  // 实现（packages/ai、apps/web-overlay、apps/api）做比对，否则测不到漂移；
+  // 测试文件，不进生产运行时。登记于 R-06 门禁接线时（此前 boundaries 未进 CI）。
+  {
+    file: "scripts/ssrf-consistency.test.mjs",
+    rule: "scripts-no-app-src",
+    spec: "../apps/web-overlay/src/lib/ssrf-guard.ts",
+    reason: "SSRF 一致性回归测试必须直接 import 三处实现做比对；测试文件，不进生产运行时",
+  },
   // packages/mcp 历史包袱：stdio/http 启动器作为常驻进程直连 Fastify AppContext。
   // 显式登记技术债，防止破坏性反向蔓延至 packages/core 或 packages/store
 ];

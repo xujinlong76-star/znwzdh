@@ -54,6 +54,8 @@ import {
 import { searchSites } from "@/lib/navhub-api"
 import { LAB_STATIC_WEIGHTS, labTop3, type LabScoredHit } from "@/lib/lab-ab"
 import { ResultRow } from "@/app/search/search-results"
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 
 const LINUCB_STORAGE_KEY = 'navhub.linucb.model.v1'
@@ -61,7 +63,7 @@ const LINUCB_STORAGE_KEY = 'navhub.linucb.model.v1'
 // 从 localStorage 恢复 LinUCB 模型；无存档或解析失败时新建（探索系数 0.25）
 function loadStoredLinUCBModel(): LinUCBModel {
   try {
-    const raw = window.localStorage.getItem(LINUCB_STORAGE_KEY)
+    const raw = readRaw(LINUCB_STORAGE_KEY)
     return raw ? deserializeLinUCB(raw) : createLinUCBModel(0.25)
   } catch {
     return createLinUCBModel(0.25)
@@ -93,7 +95,7 @@ export function LinucbPanel() {
       return
     }
     try {
-      window.localStorage.setItem(LINUCB_STORAGE_KEY, serializeLinUCB(model))
+      writeRaw(LINUCB_STORAGE_KEY, serializeLinUCB(model))
     } catch {
       // 本地存储不可用时静默跳过
     }

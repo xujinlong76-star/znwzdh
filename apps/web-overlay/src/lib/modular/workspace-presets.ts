@@ -8,6 +8,8 @@
  * 两者都走独立的数据加载与全量索引，不能因为用户当前工作台而少收录站点。
  */
 import type { WorkspaceId } from '@/components/workspace-filter'
+import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 export type { WorkspaceId }
 
 /** 生活与娱乐泛类目（默认折叠、非短剧场景隐藏） */
@@ -126,7 +128,7 @@ export const DRAMA_OPT_IN_STORAGE_KEY = 'navhub.drama-hotlist-optin.v1'
 // 读默认工作区：读不到或异常返回 'all'
 export function readDefaultWorkspace(storage: { getItem(k: string): string | null }): WorkspaceId {
   try {
-    return normalizeWorkspaceId(storage.getItem(DEFAULT_WORKSPACE_STORAGE_KEY))
+    return normalizeWorkspaceId(readRaw(DEFAULT_WORKSPACE_STORAGE_KEY, storage))
   } catch {
     return 'all'
   }
@@ -138,16 +140,16 @@ export function writeDefaultWorkspace(
   storage: { setItem(k: string, v: string): void },
 ): void {
   try {
-    storage.setItem(DEFAULT_WORKSPACE_STORAGE_KEY, normalizeWorkspaceId(workspace))
+    writeRaw(DEFAULT_WORKSPACE_STORAGE_KEY, normalizeWorkspaceId(workspace), storage)
   } catch {
     /* 隐私模式写失败静默 */
   }
 }
 
 // 读短剧热榜是否已选择加入：存储值为 '1' 即已加入，异常返回 false
-export function readDramaHotlistOptIn(storage: { getItem(k: string): string | null }): boolean {
+export function readDramaHotlistOptIn(storage: { getItem(k: string): string | null } | null): boolean {
   try {
-    return storage.getItem(DRAMA_OPT_IN_STORAGE_KEY) === '1'
+    return readRaw(DRAMA_OPT_IN_STORAGE_KEY, storage) === '1'
   } catch {
     return false
   }
@@ -159,8 +161,8 @@ export function writeDramaHotlistOptIn(
   storage: { setItem(k: string, v: string): void; removeItem(k: string): void },
 ): void {
   try {
-    if (enabled) storage.setItem(DRAMA_OPT_IN_STORAGE_KEY, '1')
-    else storage.removeItem(DRAMA_OPT_IN_STORAGE_KEY)
+    if (enabled) writeRaw(DRAMA_OPT_IN_STORAGE_KEY, '1', storage)
+    else removeRaw(DRAMA_OPT_IN_STORAGE_KEY, storage)
   } catch {
     /* 隐私模式写失败静默 */
   }

@@ -18,6 +18,8 @@ import {
 import { fetchCrdtSync, pushCrdtSync } from '@/lib/navhub-api'
 import { getIdentity } from '@/lib/identity'
 import { CrdtPresence, PEER_HEARTBEAT_MS } from '@/lib/crdt-presence'
+import { readSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+
 
 export type CrdtSyncStatus = 'synced' | 'syncing' | 'offline' | 'error'
 
@@ -67,10 +69,10 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
   useEffect(() => {
     if (typeof window === 'undefined') return
 
-    let cid = sessionStorage.getItem('navhub_crdt_client_id')
+    let cid = readSessionRaw('navhub_crdt_client_id')
     if (!cid) {
       cid = 'client_' + Math.random().toString(36).slice(2, 9)
-      sessionStorage.setItem('navhub_crdt_client_id', cid)
+      writeSessionRaw('navhub_crdt_client_id', cid)
     }
     clientIdRef.current = cid
     // instanceId 每次实例化随机生成：同 tab 双实例靠它区分，计数时只按

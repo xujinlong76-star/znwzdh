@@ -111,6 +111,8 @@ import {
   quicklinkFromFavorite,
   type QuicklinkEntry,
 } from '@/lib/quicklinks'
+import { readRaw } from '@/lib/browser-storage'
+
 
 // 这些是 Spotlight 的「按需面板」，只在对应快捷键/指令被激活时才需要。
 // 静态 import 会把它们全部塞进全局首屏 chunk（Spotlight 挂在 Providers 上），
@@ -759,7 +761,7 @@ export function SpotlightModal({
         window.dispatchEvent(new CustomEvent('toggle-fluid-glass'))
         let isNow = false
         try {
-          isNow = localStorage.getItem('navhub_fluid_glass_enabled') === 'true'
+          isNow = readRaw('navhub_fluid_glass_enabled') === 'true'
         } catch {
           // 存储访问受限
         }

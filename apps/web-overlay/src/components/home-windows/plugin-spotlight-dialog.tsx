@@ -29,6 +29,7 @@ import {
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
 import type { HubPluginItem } from '@/lib/navhub-api'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface PluginSpotlightDialogProps {
   open: boolean
@@ -58,10 +59,10 @@ export function PluginSpotlightDialog({
     const refresh = () => setLocalPacks(loadLocalLayoutPacks())
     refresh()
     window.addEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [open])
 

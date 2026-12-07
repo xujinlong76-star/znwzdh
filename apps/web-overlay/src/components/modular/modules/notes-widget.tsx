@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { FileText, Eye, Edit3, Copy, Check } from 'lucide-react'
 import { copyText } from '@/lib/clipboard'
+import { readRaw, readRawOrThrow, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 /**
  * 便签小组件：Markdown 备忘，编辑 / 预览双模式，600ms 防抖自动保存到本机。
@@ -18,7 +20,7 @@ export function NotesWidget() {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem('navhub_modular_quick_notes')
+      const stored = readRawOrThrow('navhub_modular_quick_notes')
       if (stored) {
         setContent(stored)
       } else {
@@ -47,7 +49,7 @@ export function NotesWidget() {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
     debounceTimerRef.current = setTimeout(() => {
       try {
-        localStorage.setItem('navhub_modular_quick_notes', val)
+        writeRawOrThrow('navhub_modular_quick_notes', val)
         setSaveStatus('saved')
       } catch {
         // 存储不可用（隐私模式 / 配额满）：内容还在内存里、能继续编辑，

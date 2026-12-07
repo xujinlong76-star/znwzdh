@@ -46,6 +46,8 @@ import {
   removePlaybackItem,
   type PlaybackHistoryItem,
 } from '@/lib/video-playback-storage'
+import { readSessionRaw, writeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
+
 
 /** CRDT client id 的 sessionStorage 键（与 use-crdt-roaming 同一个，不新建 id）。 */
 const CRDT_CLIENT_ID_KEY = 'navhub_crdt_client_id'
@@ -72,10 +74,10 @@ interface HandoffCardProps {
 // 读本机设备 id：sessionStorage 里没有就生成一个存下，读写失败返回匿名 id
 function readDeviceId(): string {
   try {
-    let cid = window.sessionStorage.getItem(CRDT_CLIENT_ID_KEY)
+    let cid = readSessionRaw(CRDT_CLIENT_ID_KEY)
     if (!cid) {
       cid = 'client_' + Math.random().toString(36).slice(2, 9)
-      window.sessionStorage.setItem(CRDT_CLIENT_ID_KEY, cid)
+      writeSessionRawOrThrow(CRDT_CLIENT_ID_KEY, cid)
     }
     return cid
   } catch {

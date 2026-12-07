@@ -37,6 +37,8 @@ import {
   loadGrowthProfile,
 } from '@/lib/growth-lazy'
 import { toast } from '@/components/ui/use-toast'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface XiaomaomaoBridge {
   getState?: () => { alwaysDynamic: boolean; closed: boolean; play: boolean }
@@ -143,7 +145,7 @@ export function AppearanceGuideDialog({
 
   useEffect(() => {
     try {
-      const dismissed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
+      const dismissed = readRaw(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
       setClaimedHomepage(dismissed || Boolean(loadGrowthProfile().homepageClaimedAt))
     } catch {
       // 存储不可用时仅按未领取态展示
@@ -152,7 +154,7 @@ export function AppearanceGuideDialog({
 
   // 领取设首页奖励：标记已设首页并发起成长回调
   const handleClaimHomepage = () => {    try {
-      window.localStorage.setItem(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
+      writeRaw(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
     } catch {
       // 容错：无痕或配额限制不阻断成长回调
     }

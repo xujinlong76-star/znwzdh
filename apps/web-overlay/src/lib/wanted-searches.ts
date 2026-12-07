@@ -11,6 +11,8 @@
  * components/search/wanted-actions.tsx。
  */
 import { deleteWanted, listWanted, saveWanted, type WantedSearchItem } from './navhub-api'
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 export const WANTED_STORAGE_KEY = 'navhub.wanted.v1'
 export const WANTED_QUERY_MAX_LENGTH = 256
@@ -43,7 +45,7 @@ export function normalizeWantedQuery(raw: string): string {
 function readLocal(): LocalWantedItem[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(WANTED_STORAGE_KEY)
+    const raw = readRaw(WANTED_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as LocalWantedItem[]
     return Array.isArray(parsed) ? parsed.filter((i) => i && typeof i.query === 'string') : []
@@ -56,7 +58,7 @@ function readLocal(): LocalWantedItem[] {
 function writeLocal(items: LocalWantedItem[]): boolean {
   if (typeof window === 'undefined') return false
   try {
-    window.localStorage.setItem(WANTED_STORAGE_KEY, JSON.stringify(items))
+    writeRawOrThrow(WANTED_STORAGE_KEY, JSON.stringify(items))
     return true
   } catch {
     return false

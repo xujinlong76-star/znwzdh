@@ -19,6 +19,8 @@ import { crashReportText, describeCrash, type CrashKind } from '@/lib/error-repo
 import { reportClientError } from '@/lib/client-error-report'
 import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { readSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+
 
 const ICONS: Record<CrashKind, typeof AlertTriangle> = {
   chunk: Clock,
@@ -56,8 +58,8 @@ export default function Error({
       try {
         const key = '__navhub_chunk_reload__'
         const val = error?.message || 'chunk_error'
-        if (sessionStorage.getItem(key) !== val) {
-          sessionStorage.setItem(key, val)
+        if (readSessionRaw(key) !== val) {
+          writeSessionRaw(key, val)
           window.location.reload()
         }
       } catch {

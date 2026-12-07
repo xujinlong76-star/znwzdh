@@ -46,6 +46,8 @@ import {
   setHalfScreenDockOn,
 } from '@/lib/half-screen-dock'
 import type { UserSceneWorkspaceFilter } from '@/lib/modular/user-scenes'
+import { getBrowserStorage } from '@/lib/browser-storage'
+
 
 /**
  * 半屏下沉栏：640–1024px 宽度下的底部快捷栏（场景 / 密度 / 视图 / 工具箱 / 热榜）；编辑态与多选态让位。
@@ -73,16 +75,16 @@ export function HalfScreenDock({
   // 开关默认开，本机存储（lib/half-screen-dock.ts）；读不到/损坏按开处理
   const [on, setOn] = useState(true)
   useEffect(() => {
-    setOn(loadHalfScreenDockOn(window.localStorage))
+    setOn(loadHalfScreenDockOn(getBrowserStorage()))
     // 下沉栏开关变更时同步开关态
-    const refresh = () => setOn(loadHalfScreenDockOn(window.localStorage))
+    const refresh = () => setOn(loadHalfScreenDockOn(getBrowserStorage()))
     window.addEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
     return () => window.removeEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
   }, [])
 
   // 关闭半屏下沉栏并提示可在设置页重开
   const handleClose = () => {
-    setHalfScreenDockOn(false, window.localStorage)
+    setHalfScreenDockOn(false, getBrowserStorage())
     setOn(false)
     toast({ title: '已关闭半屏下沉栏，可在设置页重新打开' })
   }

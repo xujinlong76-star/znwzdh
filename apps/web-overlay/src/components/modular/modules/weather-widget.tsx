@@ -47,6 +47,8 @@ import {
   type WeatherPayload,
   type WeatherUnit,
 } from '@/lib/modular/weather'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface WeatherWidgetProps {
   config?: {
@@ -188,13 +190,13 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
     if (raw !== 'celsius' && raw !== 'fahrenheit') return
     let adopted: string | null = null
     try {
-      adopted = window.localStorage.getItem(CONFIG_UNIT_ADOPTED_KEY)
+      adopted = readRaw(CONFIG_UNIT_ADOPTED_KEY)
     } catch {
       // 读不到水位就当没采纳过：最坏多采纳一次，与偏好同值时无副作用
     }
     if (adopted === raw) return
     try {
-      window.localStorage.setItem(CONFIG_UNIT_ADOPTED_KEY, raw)
+      writeRaw(CONFIG_UNIT_ADOPTED_KEY, raw)
     } catch {
       // 水位写失败不阻断：下次挂载可能重复采纳，同值时无副作用
     }

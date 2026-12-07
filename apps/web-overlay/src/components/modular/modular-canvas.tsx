@@ -53,6 +53,8 @@ import {
   type GridItem,
 } from '@/lib/modular/grid-layout'
 import { DIY_EMPTY_COPY } from '@/lib/empty-states'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * 模块化工作台画布：多看板小组件的编辑、拖拽、缩放、模板与导入导出。
@@ -159,7 +161,7 @@ export function ModularCanvas() {
   // 初始化画布背景样式偏好
   useEffect(() => {
     try {
-      const savedBg = localStorage.getItem('navhub_modular_bg_style')
+      const savedBg = readRaw('navhub_modular_bg_style')
       if (savedBg && ['dots', 'grid', 'aurora', 'clean'].includes(savedBg)) {
         setCanvasBg(savedBg as any)
       }
@@ -185,7 +187,7 @@ export function ModularCanvas() {
   const handleSelectBg = (bg: 'dots' | 'grid' | 'aurora' | 'clean') => {
     setCanvasBg(bg)
     try {
-      localStorage.setItem('navhub_modular_bg_style', bg)
+      writeRaw('navhub_modular_bg_style', bg)
     } catch {
       // 写盘失败只影响「下次打开还记得」：本次切换已经生效
     }

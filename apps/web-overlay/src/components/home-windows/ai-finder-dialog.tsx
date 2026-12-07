@@ -33,6 +33,8 @@ import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
 import { SiteFavicon } from '@/components/site-favicon'
 import { lookupSimilarSites, type HubSimilarSitesReport } from '@/lib/navhub-api'
 import { cn } from '@/lib/utils'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 const RECENT_SIMILAR_HISTORY_KEY = 'navhub.similar.history.v1'
 const MAX_HISTORY_ITEMS = 8
@@ -74,7 +76,7 @@ function safeHostname(url: string): string {
 function readRecentHistory(): string[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(RECENT_SIMILAR_HISTORY_KEY)
+    const raw = readRaw(RECENT_SIMILAR_HISTORY_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed)
@@ -89,7 +91,7 @@ function readRecentHistory(): string[] {
 function writeRecentHistory(items: string[]) {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(RECENT_SIMILAR_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
+    writeRaw(RECENT_SIMILAR_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
   } catch {
     // 隐私模式静默忽略
   }

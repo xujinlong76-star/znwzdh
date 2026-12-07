@@ -77,6 +77,8 @@ import {
   SIMILAR_WEIGHT_PRESETS,
   type SimilarWeightVector,
 } from '@/lib/similar-helpers'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 const SimilarCompareDialog = dynamic(
   () => import('@/components/similar-compare-dialog').then((m) => m.SimilarCompareDialog),
@@ -90,7 +92,7 @@ const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
 function readFeedbackMap(): Record<string, 'up' | 'down'> {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(FEEDBACK_STORAGE_KEY)
+    const raw = readRaw(FEEDBACK_STORAGE_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, 'up' | 'down'>) : {}
@@ -103,7 +105,7 @@ function readFeedbackMap(): Record<string, 'up' | 'down'> {
 function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
+    writeRaw(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
   } catch {
     // 隐私模式静默忽略
   }
@@ -113,7 +115,7 @@ function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
 function readPinnedMap(): Record<string, boolean> {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(CUSTOM_QUICKPINS_KEY)
+    const raw = readRaw(CUSTOM_QUICKPINS_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return {}
@@ -131,7 +133,7 @@ function readPinnedMap(): Record<string, boolean> {
 function toggleCustomQuickPin(site: { id: string; title: string; url: string; iconKey?: string | null }): boolean {
   if (typeof window === 'undefined') return false
   try {
-    const raw = window.localStorage.getItem(CUSTOM_QUICKPINS_KEY)
+    const raw = readRaw(CUSTOM_QUICKPINS_KEY)
     const list: Array<{ id: string; title: string; url: string; iconKey?: string | null; pinnedAt: number }> = raw
       ? JSON.parse(raw)
       : []
@@ -139,7 +141,7 @@ function toggleCustomQuickPin(site: { id: string; title: string; url: string; ic
     const next = exists
       ? list.filter((x) => x.id !== site.id)
       : [{ id: site.id, title: site.title, url: site.url, iconKey: site.iconKey ?? null, pinnedAt: Date.now() }, ...list].slice(0, 30)
-    window.localStorage.setItem(CUSTOM_QUICKPINS_KEY, JSON.stringify(next))
+    writeRawOrThrow(CUSTOM_QUICKPINS_KEY, JSON.stringify(next))
     return !exists
   } catch {
     return false

@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { getBrowserStorage, listKeys, readRaw, removeRaw, writeRaw } from '../browser-storage'
+
 
 interface ModuleWindowSize {
   /** 12 栅格列宽跨度：4 (1/3 宽) ~ 12 (全宽)，默认 12 */
@@ -140,7 +142,7 @@ function sanitizeSizeMap(raw: unknown): ModuleWindowSizeMap {
 
 // 安排一次防抖落盘：80ms 后写 localStorage，空表时删键，写失败只保留内存态
 function scheduleDiskPersist(sizes: ModuleWindowSizeMap) {
-  if (typeof window === 'undefined' || !window.localStorage) return
+  if (typeof window === 'undefined' || !getBrowserStorage()) return
   if (diskPersistTimer) {
     clearTimeout(diskPersistTimer)
     diskPersistTimer = null
@@ -148,10 +150,10 @@ function scheduleDiskPersist(sizes: ModuleWindowSizeMap) {
   diskPersistTimer = setTimeout(() => {
     diskPersistTimer = null
     try {
-      if (Object.keys(sizes).length === 0) {
-        window.localStorage.removeItem(MODULE_SIZES_STORAGE_KEY)
+      if (listKeys().length === 0) {
+        removeRaw(MODULE_SIZES_STORAGE_KEY)
       } else {
-        window.localStorage.setItem(MODULE_SIZES_STORAGE_KEY, JSON.stringify(sizes))
+        writeRaw(MODULE_SIZES_STORAGE_KEY, JSON.stringify(sizes))
       }
     } catch {
       // 隐私模式或存储配额满时仅保留内存态生效
@@ -173,7 +175,7 @@ export function hydrateModuleSizes(): void {
   if (hydrated || typeof window === 'undefined') return
   hydrated = true
   try {
-    const raw = window.localStorage?.getItem(MODULE_SIZES_STORAGE_KEY)
+    const raw = readRaw(MODULE_SIZES_STORAGE_KEY)
     if (!raw) return
     const parsed = JSON.parse(raw)
     const cleaned = sanitizeSizeMap(parsed)
@@ -332,7 +334,7 @@ export function useAllModuleWindowSizes() {
 
   return {
     sizes,
-    customSizedCount: Object.keys(sizes).length,
+    customSizedCount: listKeys().length,
     setModuleWindowSize,
     resetModuleWindowSize,
     resetAllModuleWindowSizes,

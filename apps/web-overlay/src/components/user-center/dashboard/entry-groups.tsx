@@ -32,6 +32,8 @@ import { CARD_DENSITY_OPTIONS, readLocalUserSettings, type UserSettingsModel } f
 import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { WATCHLIST_STORAGE_KEY, sanitizeWatchEntry } from '@/lib/watchlist'
 import { fetchPlugins } from '@/lib/navhub-api'
+import { readRaw } from '@/lib/browser-storage'
+
 
 /** U-92：插件徽章中性文案。失败 / total<=0 / 未取到数时都落这里，永不回落硬编码总数。 */
 export const PLUGIN_CATALOG_NEUTRAL_BADGE = '插件生态'
@@ -312,7 +314,7 @@ export function EntryGroups({
     let favCount = favoritesCount
     if (typeof favCount !== 'number') {
       try {
-        const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY)
+        const raw = readRaw(FAVORITES_STORAGE_KEY)
         if (raw) {
           const parsed = parseFavorites(raw)
           favCount = parsed.items.length
@@ -326,7 +328,7 @@ export function EntryGroups({
     // U-62a：追剧清单条数（本地读，坏数据算 0、不覆盖；localStorage 不可用也算 0）。
     let watchlistCount = 0
     try {
-      watchlistCount = countWatchlistEntries(window.localStorage.getItem(WATCHLIST_STORAGE_KEY))
+      watchlistCount = countWatchlistEntries(readRaw(WATCHLIST_STORAGE_KEY))
     } catch {
       watchlistCount = 0
     }

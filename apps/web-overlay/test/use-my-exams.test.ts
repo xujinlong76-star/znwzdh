@@ -88,19 +88,21 @@ describe('useMyExams 源码守卫', () => {
       hook.indexOf('export function loadMyExamsLocal'),
       hook.indexOf('export function saveMyExamsLocal'),
     )
-    expect(loadBody.match(/localStorage\.getItem/g)?.length).toBe(1)
+    // §4.2 收敛后读写走统一层（readRawOrThrow/writeRaw），断言按新行为改写、意图不变
+    expect(loadBody.match(/readRawOrThrow\(/g)?.length).toBe(1)
     const saveBody = hook.slice(
       hook.indexOf('export function saveMyExamsLocal'),
       hook.indexOf('/* ---------------------------- 模块级共享状态'),
     )
-    expect(saveBody.match(/localStorage\.setItem/g)?.length).toBe(1)
+    expect(saveBody.match(/writeRaw\(/g)?.length).toBe(1)
   })
 
   it('挂载 effect 内初始化并订阅跨 tab 刷新（读发生在挂载后）', () => {
     const effectBody = hook.slice(hook.indexOf('useEffect(() => {'), hook.indexOf('}, [])'))
     expect(effectBody).toContain('loadMyExamsLocal()')
     expect(effectBody).toContain("addEventListener('navhub_workbench_updated'")
-    expect(effectBody).toContain("addEventListener('storage'")
+    // §4.2 收敛后跨 tab 订阅走统一层 onStorageChange，断言按新行为改写、意图不变
+    expect(effectBody).toContain('onStorageChange(')
   })
 
   it('写操作读模块级共享现态，不读调用方闭包里的旧 state', () => {

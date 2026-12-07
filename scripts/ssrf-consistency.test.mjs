@@ -59,7 +59,12 @@ describe('SEC-10 Taps 创建做 DNS 解析后判定', () => {
   it('p5-shortlinks-and-taps.ts 调用 resolveAndCheck', () => {
     const src = read('apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts')
     expect(src).toContain('resolveAndCheck(parsedUrl')
-    expect(src).toContain('resolveAndCheck } from "@navhub/ai"')
+    expect(src).toContain('SsrfBlockedError } from "@navhub/ai"')
+  })
+
+  it('只有解析到受保护地址才拒绝，DNS 失败不拦截（取数侧 guardedFetch 仍兜底）', () => {
+    const src = read('apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts')
+    expect(src).toContain('err.reason === "blocked-ip"')
   })
 })
 

@@ -213,11 +213,23 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     ]
   },
   {
+    "slug": "ai-safety-and-alignment",
+    "titleEn": "AI Safety & Alignment",
+    "icon": null,
+    "sort": 21,
+    "legacyTitles": [
+      "AI 安全与对齐研究"
+    ]
+  },
+  {
     "slug": "backend-and-cloud",
     "titleEn": "Backend & Cloud",
     "icon": "cloud",
     "sort": 2,
-    "legacyTitles": []
+    "legacyTitles": [
+      "运维与安全",
+      "数据与分析"
+    ]
   },
   {
     "slug": "cloud-and-iac",
@@ -336,6 +348,139 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "sort": 13,
     "legacyTitles": [
       "国产化信创与私有云"
+    ]
+  },
+  {
+    "slug": "gateway-and-traffic",
+    "titleEn": "Gateway & Traffic",
+    "icon": null,
+    "sort": 14,
+    "legacyTitles": [
+      "网关与流量治理"
+    ]
+  },
+  {
+    "slug": "observability-and-monitoring",
+    "titleEn": "Observability & Monitoring",
+    "icon": null,
+    "sort": 15,
+    "legacyTitles": [
+      "可观测性与监控"
+    ]
+  },
+  {
+    "slug": "ci-cd-and-releases",
+    "titleEn": "CI/CD & Releases",
+    "icon": null,
+    "sort": 16,
+    "legacyTitles": [
+      "CI/CD 与发布"
+    ]
+  },
+  {
+    "slug": "app-and-key-security",
+    "titleEn": "App & Secret Security",
+    "icon": null,
+    "sort": 17,
+    "legacyTitles": [
+      "安全与密钥管理",
+      "供应链与安全合规",
+      "安全与合规"
+    ]
+  },
+  {
+    "slug": "testing-and-load",
+    "titleEn": "Testing & Load",
+    "icon": null,
+    "sort": 18,
+    "legacyTitles": [
+      "测试与性能压测"
+    ]
+  },
+  {
+    "slug": "network-and-speedtest",
+    "titleEn": "Network & Speedtest",
+    "icon": null,
+    "sort": 19,
+    "legacyTitles": [
+      "网络诊断与测速"
+    ]
+  },
+  {
+    "slug": "backup-and-recovery",
+    "titleEn": "Backup & Recovery",
+    "icon": null,
+    "sort": 20,
+    "legacyTitles": [
+      "备份与数据恢复"
+    ]
+  },
+  {
+    "slug": "passwords-and-privacy",
+    "titleEn": "Passwords & Privacy",
+    "icon": null,
+    "sort": 21,
+    "legacyTitles": [
+      "密码与隐私安全"
+    ]
+  },
+  {
+    "slug": "sre-and-postmortem",
+    "titleEn": "SRE & Postmortem",
+    "icon": null,
+    "sort": 22,
+    "legacyTitles": [
+      "SRE 手册与故障复盘库"
+    ]
+  },
+  {
+    "slug": "bi-and-reporting",
+    "titleEn": "BI & Reporting",
+    "icon": null,
+    "sort": 23,
+    "legacyTitles": []
+  },
+  {
+    "slug": "data-visualization",
+    "titleEn": "Data Visualization",
+    "icon": null,
+    "sort": 24,
+    "legacyTitles": [
+      "数据可视化与图表工具"
+    ]
+  },
+  {
+    "slug": "product-analytics",
+    "titleEn": "Product Analytics",
+    "icon": null,
+    "sort": 25,
+    "legacyTitles": [
+      "数据分析与埋点",
+      "客户数据与 CRM 平台"
+    ]
+  },
+  {
+    "slug": "data-collection",
+    "titleEn": "Data Collection & Cleaning",
+    "icon": null,
+    "sort": 26,
+    "legacyTitles": []
+  },
+  {
+    "slug": "data-integration-etl",
+    "titleEn": "Data Integration & ETL",
+    "icon": null,
+    "sort": 27,
+    "legacyTitles": []
+  },
+  {
+    "slug": "seo-and-growth",
+    "titleEn": "SEO & Growth",
+    "icon": null,
+    "sort": 28,
+    "legacyTitles": [
+      "SEO 与关键词工具",
+      "A/B 测试与转化优化"
     ]
   },
   {
@@ -714,109 +859,10 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     ]
   },
   {
-    "slug": "devops-and-security",
-    "titleEn": "DevOps & Security",
-    "icon": "shield",
-    "sort": 6,
-    "legacyTitles": []
-  },
-  {
-    "slug": "gateway-and-traffic",
-    "titleEn": "Gateway & Traffic",
-    "icon": null,
-    "sort": 1,
-    "legacyTitles": [
-      "网关与流量治理"
-    ]
-  },
-  {
-    "slug": "observability-and-monitoring",
-    "titleEn": "Observability & Monitoring",
-    "icon": null,
-    "sort": 2,
-    "legacyTitles": [
-      "可观测性与监控"
-    ]
-  },
-  {
-    "slug": "ci-cd-and-releases",
-    "titleEn": "CI/CD & Releases",
-    "icon": null,
-    "sort": 3,
-    "legacyTitles": [
-      "CI/CD 与发布"
-    ]
-  },
-  {
-    "slug": "app-and-key-security",
-    "titleEn": "App & Secret Security",
-    "icon": null,
-    "sort": 4,
-    "legacyTitles": [
-      "安全与密钥管理",
-      "供应链与安全合规",
-      "安全与合规"
-    ]
-  },
-  {
-    "slug": "ai-safety-and-alignment",
-    "titleEn": "AI Safety & Alignment",
-    "icon": null,
-    "sort": 5,
-    "legacyTitles": [
-      "AI 安全与对齐研究"
-    ]
-  },
-  {
-    "slug": "testing-and-load",
-    "titleEn": "Testing & Load",
-    "icon": null,
-    "sort": 6,
-    "legacyTitles": [
-      "测试与性能压测"
-    ]
-  },
-  {
-    "slug": "network-and-speedtest",
-    "titleEn": "Network & Speedtest",
-    "icon": null,
-    "sort": 7,
-    "legacyTitles": [
-      "网络诊断与测速"
-    ]
-  },
-  {
-    "slug": "backup-and-recovery",
-    "titleEn": "Backup & Recovery",
-    "icon": null,
-    "sort": 8,
-    "legacyTitles": [
-      "备份与数据恢复"
-    ]
-  },
-  {
-    "slug": "passwords-and-privacy",
-    "titleEn": "Passwords & Privacy",
-    "icon": null,
-    "sort": 9,
-    "legacyTitles": [
-      "密码与隐私安全"
-    ]
-  },
-  {
-    "slug": "sre-and-postmortem",
-    "titleEn": "SRE & Postmortem",
-    "icon": null,
-    "sort": 10,
-    "legacyTitles": [
-      "SRE 手册与故障复盘库"
-    ]
-  },
-  {
     "slug": "office-productivity",
     "titleEn": "Office Productivity",
     "icon": "briefcase",
-    "sort": 7,
+    "sort": 6,
     "legacyTitles": []
   },
   {
@@ -984,68 +1030,13 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     ]
   },
   {
-    "slug": "data-and-analytics",
-    "titleEn": "Data & Analytics",
-    "icon": "database",
-    "sort": 8,
-    "legacyTitles": []
-  },
-  {
-    "slug": "bi-and-reporting",
-    "titleEn": "BI & Reporting",
-    "icon": null,
-    "sort": 1,
-    "legacyTitles": []
-  },
-  {
-    "slug": "data-visualization",
-    "titleEn": "Data Visualization",
-    "icon": null,
-    "sort": 2,
-    "legacyTitles": [
-      "数据可视化与图表工具"
-    ]
-  },
-  {
-    "slug": "product-analytics",
-    "titleEn": "Product Analytics",
-    "icon": null,
-    "sort": 3,
-    "legacyTitles": [
-      "数据分析与埋点",
-      "客户数据与 CRM 平台"
-    ]
-  },
-  {
-    "slug": "data-collection",
-    "titleEn": "Data Collection & Cleaning",
-    "icon": null,
-    "sort": 4,
-    "legacyTitles": []
-  },
-  {
-    "slug": "data-integration-etl",
-    "titleEn": "Data Integration & ETL",
-    "icon": null,
-    "sort": 5,
-    "legacyTitles": []
-  },
-  {
-    "slug": "seo-and-growth",
-    "titleEn": "SEO & Growth",
-    "icon": null,
-    "sort": 6,
-    "legacyTitles": [
-      "SEO 与关键词工具",
-      "A/B 测试与转化优化"
-    ]
-  },
-  {
     "slug": "learning-growth",
     "titleEn": "Learning & Growth",
     "icon": "bookopen",
-    "sort": 9,
-    "legacyTitles": []
+    "sort": 7,
+    "legacyTitles": [
+      "学术科研"
+    ]
   },
   {
     "slug": "dictionaries-and-translators",
@@ -1216,17 +1207,10 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     ]
   },
   {
-    "slug": "academic-research",
-    "titleEn": "Academic Research",
-    "icon": "book",
-    "sort": 10,
-    "legacyTitles": []
-  },
-  {
     "slug": "literature-search",
     "titleEn": "Literature Search",
     "icon": null,
-    "sort": 1,
+    "sort": 16,
     "legacyTitles": [
       "学术文献与科研工具",
       "学术检索与论文写作",
@@ -1237,7 +1221,7 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "fact-checking",
     "titleEn": "Fact Checking",
     "icon": null,
-    "sort": 2,
+    "sort": 17,
     "legacyTitles": [
       "事实核查与学术诚信",
       "事实核查"
@@ -1247,14 +1231,14 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "paper-writing",
     "titleEn": "Paper Writing",
     "icon": null,
-    "sort": 3,
+    "sort": 18,
     "legacyTitles": []
   },
   {
     "slug": "academic-community",
     "titleEn": "Academic Community",
     "icon": null,
-    "sort": 4,
+    "sort": 19,
     "legacyTitles": [
       "科技与科研机构"
     ]
@@ -1263,7 +1247,7 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "research-management",
     "titleEn": "Research Management",
     "icon": null,
-    "sort": 5,
+    "sort": 20,
     "legacyTitles": [
       "科研工具与文献管理"
     ]
@@ -1272,7 +1256,7 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "open-access",
     "titleEn": "Open Access",
     "icon": null,
-    "sort": 6,
+    "sort": 21,
     "legacyTitles": [
       "公开课与学术资源"
     ]
@@ -1281,7 +1265,7 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "academic-conferences",
     "titleEn": "Academic Conferences",
     "icon": null,
-    "sort": 7,
+    "sort": 22,
     "legacyTitles": [
       "学术会议与论文投稿"
     ]
@@ -1290,7 +1274,7 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "news-and-media",
     "titleEn": "News & Media",
     "icon": "filetext",
-    "sort": 11,
+    "sort": 8,
     "legacyTitles": []
   },
   {
@@ -1418,7 +1402,7 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "jobs-and-career",
     "titleEn": "Jobs & Career",
     "icon": "users",
-    "sort": 12,
+    "sort": 9,
     "legacyTitles": []
   },
   {
@@ -1557,8 +1541,10 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "entertainment",
     "titleEn": "Entertainment",
     "icon": "film",
-    "sort": 13,
-    "legacyTitles": []
+    "sort": 10,
+    "legacyTitles": [
+      "游戏电竞"
+    ]
   },
   {
     "slug": "web-novels-reading",
@@ -1717,10 +1703,115 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "legacyTitles": []
   },
   {
+    "slug": "game-platforms",
+    "titleEn": "Game Platforms",
+    "icon": null,
+    "sort": 18,
+    "legacyTitles": [
+      "游戏平台与商店",
+      "购买比价与折扣追踪",
+      "游戏交易与电竞陪玩"
+    ]
+  },
+  {
+    "slug": "console-and-cloud-gaming",
+    "titleEn": "Console & Cloud Gaming",
+    "icon": null,
+    "sort": 19,
+    "legacyTitles": [
+      "主机与云游戏",
+      "游戏硬件与电竞外设"
+    ]
+  },
+  {
+    "slug": "mobile-game-channels",
+    "titleEn": "Mobile Game Channels",
+    "icon": null,
+    "sort": 20,
+    "legacyTitles": [
+      "手游与分发渠道"
+    ]
+  },
+  {
+    "slug": "esports-events",
+    "titleEn": "Esports Events",
+    "icon": null,
+    "sort": 21,
+    "legacyTitles": [
+      "电竞赛事与战队",
+      "电竞数据与战绩查询"
+    ]
+  },
+  {
+    "slug": "gaming-media",
+    "titleEn": "Gaming Media",
+    "icon": null,
+    "sort": 22,
+    "legacyTitles": [
+      "游戏媒体与评测"
+    ]
+  },
+  {
+    "slug": "game-wikis-and-data",
+    "titleEn": "Game Wikis & Data",
+    "icon": null,
+    "sort": 23,
+    "legacyTitles": [
+      "攻略与数据库",
+      "游戏数据与销量统计"
+    ]
+  },
+  {
+    "slug": "gaming-community",
+    "titleEn": "Gaming Community",
+    "icon": null,
+    "sort": 24,
+    "legacyTitles": [
+      "游戏社区与论坛",
+      "模组与玩家创作"
+    ]
+  },
+  {
+    "slug": "engines-and-tools",
+    "titleEn": "Engines & Tools",
+    "icon": null,
+    "sort": 25,
+    "legacyTitles": [
+      "游戏开发引擎与工具"
+    ]
+  },
+  {
+    "slug": "game-art-assets",
+    "titleEn": "Game Art Assets",
+    "icon": null,
+    "sort": 26,
+    "legacyTitles": [
+      "游戏美术与素材资源"
+    ]
+  },
+  {
+    "slug": "indie-games",
+    "titleEn": "Indie Games",
+    "icon": null,
+    "sort": 27,
+    "legacyTitles": [
+      "独立游戏与发行"
+    ]
+  },
+  {
+    "slug": "game-conventions",
+    "titleEn": "Game Conventions",
+    "icon": null,
+    "sort": 28,
+    "legacyTitles": [
+      "游戏展会与行业活动"
+    ]
+  },
+  {
     "slug": "content-creation",
     "titleEn": "Content Creation",
     "icon": "edit",
-    "sort": 14,
+    "sort": 11,
     "legacyTitles": []
   },
   {
@@ -1870,8 +1961,10 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "slug": "consumer-life",
     "titleEn": "Consumer Life",
     "icon": "shoppingbag",
-    "sort": 15,
-    "legacyTitles": []
+    "sort": 12,
+    "legacyTitles": [
+      "公共服务"
+    ]
   },
   {
     "slug": "social-and-dating",
@@ -2132,10 +2225,204 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     ]
   },
   {
+    "slug": "government-affairs",
+    "titleEn": "Government Affairs",
+    "icon": null,
+    "sort": 19,
+    "legacyTitles": [
+      "中央政府与部委",
+      "地方政府门户",
+      "政务服务与一网通办",
+      "公共数据与统计",
+      "政务办事",
+      "政府法制与监管",
+      "交通管理与车辆业务"
+    ]
+  },
+  {
+    "slug": "weather-and-environment",
+    "titleEn": "Weather & Environment",
+    "icon": null,
+    "sort": 20,
+    "legacyTitles": [
+      "天气与空气质量",
+      "气象与环境"
+    ]
+  },
+  {
+    "slug": "justice-and-law",
+    "titleEn": "Justice & Law",
+    "icon": null,
+    "sort": 21,
+    "legacyTitles": [
+      "法律法规数据库",
+      "司法案例与裁判文书",
+      "法院与检察院",
+      "司法与法律服务",
+      "律师与律所",
+      "法律咨询平台",
+      "合同模板与电子签署",
+      "知识产权",
+      "商标与专利检索",
+      "知识产权与版权服务",
+      "劳动人事合规",
+      "数据隐私与网络安全合规",
+      "企业工商与信用",
+      "破产重整与强制执行",
+      "仲裁与替代争议解决",
+      "公证与司法鉴定",
+      "法律学习与职业考试",
+      "涉外法律与贸易合规",
+      "司法法律"
+    ]
+  },
+  {
+    "slug": "healthcare",
+    "titleEn": "Healthcare",
+    "icon": null,
+    "sort": 22,
+    "legacyTitles": [
+      "预约挂号与就医服务",
+      "在线问诊与互联网医院",
+      "医药电商与用药查询",
+      "权威医学机构与政策",
+      "健康科普与医学百科",
+      "体检与检验报告解读",
+      "慢病管理与健康档案",
+      "中医与养生",
+      "医疗从业者专业资源",
+      "口腔与眼科专科",
+      "疫苗与免疫接种",
+      "医疗健康",
+      "营养饮食与热量管理",
+      "母婴与儿童健康"
+    ]
+  },
+  {
+    "slug": "social-security-and-housing-fund",
+    "titleEn": "Social Security & Housing Fund",
+    "icon": null,
+    "sort": 23,
+    "legacyTitles": [
+      "社保与医保",
+      "公积金与住房保障"
+    ]
+  },
+  {
+    "slug": "household-and-entry-exit",
+    "titleEn": "Household & Entry-Exit",
+    "icon": null,
+    "sort": 24,
+    "legacyTitles": [
+      "户政与出入境",
+      "签证与出入境服务"
+    ]
+  },
+  {
+    "slug": "market-regulation",
+    "titleEn": "Market Regulation",
+    "icon": null,
+    "sort": 25,
+    "legacyTitles": [
+      "市场监管与消费者维权",
+      "有机与绿色认证"
+    ]
+  },
+  {
+    "slug": "mental-health",
+    "titleEn": "Mental Health",
+    "icon": null,
+    "sort": 26,
+    "legacyTitles": [
+      "心理健康与咨询",
+      "心理健康"
+    ]
+  },
+  {
+    "slug": "elderly-care",
+    "titleEn": "Elderly Care",
+    "icon": null,
+    "sort": 27,
+    "legacyTitles": [
+      "养老政策与主管",
+      "养老机构与照护服务",
+      "居家照护与适老化",
+      "长期护理保险与养老金融",
+      "老年健康与慢病管理",
+      "认知症与失智照护",
+      "行业组织与职业教育",
+      "养老与适老服务"
+    ]
+  },
+  {
+    "slug": "end-of-life-care",
+    "titleEn": "End-of-Life Care",
+    "icon": null,
+    "sort": 28,
+    "legacyTitles": [
+      "安宁疗护与临终关怀",
+      "生前预嘱与医疗决策",
+      "器官与遗体捐献",
+      "殡葬管理与政策",
+      "殡仪服务与礼仪",
+      "公墓陵园与生态葬",
+      "祭祀文化与家族纪念",
+      "遗嘱与遗产继承",
+      "哀伤辅导与丧亲支持",
+      "生命教育与死亡素养",
+      "数字纪念与数字遗产"
+    ]
+  },
+  {
+    "slug": "agriculture-and-rural",
+    "titleEn": "Agriculture & Rural",
+    "icon": null,
+    "sort": 29,
+    "legacyTitles": [
+      "农业农村政策与主管",
+      "农业科研与院校",
+      "种植技术与农艺",
+      "种业与品种",
+      "畜牧与养殖",
+      "水产与渔业",
+      "农机与智能装备",
+      "农资与化肥农药",
+      "农业金融与保险",
+      "农业气象与土壤",
+      "农业展会与商贸",
+      "农业数据与行情",
+      "林业与生态",
+      "农业国际合作",
+      "农业科普与媒体",
+      "数字农业与智慧乡村"
+    ]
+  },
+  {
+    "slug": "education-and-civic-services",
+    "titleEn": "Education & Civic Services",
+    "icon": null,
+    "sort": 30,
+    "legacyTitles": [
+      "教育与学历服务",
+      "就业与人才服务",
+      "文化旅游与文物保护"
+    ]
+  },
+  {
+    "slug": "charity-and-volunteering",
+    "titleEn": "Charity & Volunteering",
+    "icon": null,
+    "sort": 31,
+    "legacyTitles": [
+      "民政与公益服务",
+      "公益志愿"
+    ]
+  },
+  {
     "slug": "finance-and-investing",
     "titleEn": "Finance & Investing",
     "icon": "layers",
-    "sort": 16,
+    "sort": 13,
     "legacyTitles": []
   },
   {
@@ -2276,323 +2563,10 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     ]
   },
   {
-    "slug": "public-services",
-    "titleEn": "Public Services",
-    "icon": "building",
-    "sort": 17,
-    "legacyTitles": []
-  },
-  {
-    "slug": "government-affairs",
-    "titleEn": "Government Affairs",
-    "icon": null,
-    "sort": 1,
-    "legacyTitles": [
-      "中央政府与部委",
-      "地方政府门户",
-      "政务服务与一网通办",
-      "公共数据与统计",
-      "政务办事",
-      "政府法制与监管",
-      "交通管理与车辆业务"
-    ]
-  },
-  {
-    "slug": "weather-and-environment",
-    "titleEn": "Weather & Environment",
-    "icon": null,
-    "sort": 2,
-    "legacyTitles": [
-      "天气与空气质量",
-      "气象与环境"
-    ]
-  },
-  {
-    "slug": "justice-and-law",
-    "titleEn": "Justice & Law",
-    "icon": null,
-    "sort": 3,
-    "legacyTitles": [
-      "法律法规数据库",
-      "司法案例与裁判文书",
-      "法院与检察院",
-      "司法与法律服务",
-      "律师与律所",
-      "法律咨询平台",
-      "合同模板与电子签署",
-      "知识产权",
-      "商标与专利检索",
-      "知识产权与版权服务",
-      "劳动人事合规",
-      "数据隐私与网络安全合规",
-      "企业工商与信用",
-      "破产重整与强制执行",
-      "仲裁与替代争议解决",
-      "公证与司法鉴定",
-      "法律学习与职业考试",
-      "涉外法律与贸易合规",
-      "司法法律"
-    ]
-  },
-  {
-    "slug": "healthcare",
-    "titleEn": "Healthcare",
-    "icon": null,
-    "sort": 4,
-    "legacyTitles": [
-      "预约挂号与就医服务",
-      "在线问诊与互联网医院",
-      "医药电商与用药查询",
-      "权威医学机构与政策",
-      "健康科普与医学百科",
-      "体检与检验报告解读",
-      "慢病管理与健康档案",
-      "中医与养生",
-      "医疗从业者专业资源",
-      "口腔与眼科专科",
-      "疫苗与免疫接种",
-      "医疗健康",
-      "营养饮食与热量管理",
-      "母婴与儿童健康"
-    ]
-  },
-  {
-    "slug": "social-security-and-housing-fund",
-    "titleEn": "Social Security & Housing Fund",
-    "icon": null,
-    "sort": 5,
-    "legacyTitles": [
-      "社保与医保",
-      "公积金与住房保障"
-    ]
-  },
-  {
-    "slug": "household-and-entry-exit",
-    "titleEn": "Household & Entry-Exit",
-    "icon": null,
-    "sort": 6,
-    "legacyTitles": [
-      "户政与出入境",
-      "签证与出入境服务"
-    ]
-  },
-  {
-    "slug": "market-regulation",
-    "titleEn": "Market Regulation",
-    "icon": null,
-    "sort": 7,
-    "legacyTitles": [
-      "市场监管与消费者维权",
-      "有机与绿色认证"
-    ]
-  },
-  {
-    "slug": "mental-health",
-    "titleEn": "Mental Health",
-    "icon": null,
-    "sort": 8,
-    "legacyTitles": [
-      "心理健康与咨询",
-      "心理健康"
-    ]
-  },
-  {
-    "slug": "elderly-care",
-    "titleEn": "Elderly Care",
-    "icon": null,
-    "sort": 9,
-    "legacyTitles": [
-      "养老政策与主管",
-      "养老机构与照护服务",
-      "居家照护与适老化",
-      "长期护理保险与养老金融",
-      "老年健康与慢病管理",
-      "认知症与失智照护",
-      "行业组织与职业教育",
-      "养老与适老服务"
-    ]
-  },
-  {
-    "slug": "end-of-life-care",
-    "titleEn": "End-of-Life Care",
-    "icon": null,
-    "sort": 10,
-    "legacyTitles": [
-      "安宁疗护与临终关怀",
-      "生前预嘱与医疗决策",
-      "器官与遗体捐献",
-      "殡葬管理与政策",
-      "殡仪服务与礼仪",
-      "公墓陵园与生态葬",
-      "祭祀文化与家族纪念",
-      "遗嘱与遗产继承",
-      "哀伤辅导与丧亲支持",
-      "生命教育与死亡素养",
-      "数字纪念与数字遗产"
-    ]
-  },
-  {
-    "slug": "agriculture-and-rural",
-    "titleEn": "Agriculture & Rural",
-    "icon": null,
-    "sort": 11,
-    "legacyTitles": [
-      "农业农村政策与主管",
-      "农业科研与院校",
-      "种植技术与农艺",
-      "种业与品种",
-      "畜牧与养殖",
-      "水产与渔业",
-      "农机与智能装备",
-      "农资与化肥农药",
-      "农业金融与保险",
-      "农业气象与土壤",
-      "农业展会与商贸",
-      "农业数据与行情",
-      "林业与生态",
-      "农业国际合作",
-      "农业科普与媒体",
-      "数字农业与智慧乡村"
-    ]
-  },
-  {
-    "slug": "education-and-civic-services",
-    "titleEn": "Education & Civic Services",
-    "icon": null,
-    "sort": 12,
-    "legacyTitles": [
-      "教育与学历服务",
-      "就业与人才服务",
-      "文化旅游与文物保护"
-    ]
-  },
-  {
-    "slug": "charity-and-volunteering",
-    "titleEn": "Charity & Volunteering",
-    "icon": null,
-    "sort": 13,
-    "legacyTitles": [
-      "民政与公益服务",
-      "公益志愿"
-    ]
-  },
-  {
-    "slug": "gaming-and-esports",
-    "titleEn": "Gaming & Esports",
-    "icon": "gamepad2",
-    "sort": 18,
-    "legacyTitles": []
-  },
-  {
-    "slug": "game-platforms",
-    "titleEn": "Game Platforms",
-    "icon": null,
-    "sort": 1,
-    "legacyTitles": [
-      "游戏平台与商店",
-      "购买比价与折扣追踪",
-      "游戏交易与电竞陪玩"
-    ]
-  },
-  {
-    "slug": "console-and-cloud-gaming",
-    "titleEn": "Console & Cloud Gaming",
-    "icon": null,
-    "sort": 2,
-    "legacyTitles": [
-      "主机与云游戏",
-      "游戏硬件与电竞外设"
-    ]
-  },
-  {
-    "slug": "mobile-game-channels",
-    "titleEn": "Mobile Game Channels",
-    "icon": null,
-    "sort": 3,
-    "legacyTitles": [
-      "手游与分发渠道"
-    ]
-  },
-  {
-    "slug": "esports-events",
-    "titleEn": "Esports Events",
-    "icon": null,
-    "sort": 4,
-    "legacyTitles": [
-      "电竞赛事与战队",
-      "电竞数据与战绩查询"
-    ]
-  },
-  {
-    "slug": "gaming-media",
-    "titleEn": "Gaming Media",
-    "icon": null,
-    "sort": 5,
-    "legacyTitles": [
-      "游戏媒体与评测"
-    ]
-  },
-  {
-    "slug": "game-wikis-and-data",
-    "titleEn": "Game Wikis & Data",
-    "icon": null,
-    "sort": 6,
-    "legacyTitles": [
-      "攻略与数据库",
-      "游戏数据与销量统计"
-    ]
-  },
-  {
-    "slug": "gaming-community",
-    "titleEn": "Gaming Community",
-    "icon": null,
-    "sort": 7,
-    "legacyTitles": [
-      "游戏社区与论坛",
-      "模组与玩家创作"
-    ]
-  },
-  {
-    "slug": "engines-and-tools",
-    "titleEn": "Engines & Tools",
-    "icon": null,
-    "sort": 8,
-    "legacyTitles": [
-      "游戏开发引擎与工具"
-    ]
-  },
-  {
-    "slug": "game-art-assets",
-    "titleEn": "Game Art Assets",
-    "icon": null,
-    "sort": 9,
-    "legacyTitles": [
-      "游戏美术与素材资源"
-    ]
-  },
-  {
-    "slug": "indie-games",
-    "titleEn": "Indie Games",
-    "icon": null,
-    "sort": 10,
-    "legacyTitles": [
-      "独立游戏与发行"
-    ]
-  },
-  {
-    "slug": "game-conventions",
-    "titleEn": "Game Conventions",
-    "icon": null,
-    "sort": 11,
-    "legacyTitles": [
-      "游戏展会与行业活动"
-    ]
-  },
-  {
     "slug": "short-drama",
     "titleEn": "Short Drama",
     "icon": "clapperboard",
-    "sort": 19,
+    "sort": 14,
     "legacyTitles": []
   },
   {
@@ -2628,7 +2602,7 @@ export const REGISTRY_BY_SLUG_SNAPSHOT: ReadonlyMap<string, RegistrySnapshotEntr
 );
 
 /** 一级根 slug（与 CATEGORY_REGISTRY_ROOTS 同序）。 */
-export const CATEGORY_REGISTRY_ROOT_SLUGS: readonly string[] = ["ai-tools","backend-and-cloud","developer-resources","frontend-development","design-and-creative","devops-and-security","office-productivity","data-and-analytics","learning-growth","academic-research","news-and-media","jobs-and-career","entertainment","content-creation","consumer-life","finance-and-investing","public-services","gaming-and-esports","short-drama"];
+export const CATEGORY_REGISTRY_ROOT_SLUGS: readonly string[] = ["ai-tools","backend-and-cloud","developer-resources","frontend-development","design-and-creative","office-productivity","learning-growth","news-and-media","jobs-and-career","entertainment","content-creation","consumer-life","finance-and-investing","short-drama"];
 
 /** 稳定内部 id：`reg-<slug>`（与 core 的 registryId 同款一行实现）。 */
 export function registryId(slug: string): string {

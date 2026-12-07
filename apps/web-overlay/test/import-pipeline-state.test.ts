@@ -41,10 +41,19 @@ function parsedItem(href: string, title = '站点', folderName?: string): Parsed
   return { siteId: `test-${href}`, title, href, folderName, tags: [], createdAt: 1 }
 }
 
-const IMPORTER_SRC = readFileSync(
-  fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
-  'utf8',
-)
+/**
+ * 导入器已拆分：WIZARD_STEPS 与 WizardStep 类型迁 bookmark-importer-meta.ts，
+ * 步骤机镜像守卫读主组件 + 元数据并集，断言语义不变。
+ */
+const IMPORTER_SRC =
+  readFileSync(
+    fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
+    'utf8',
+  ) +
+  readFileSync(
+    fileURLToPath(new URL('../src/components/bookmark-importer-meta.ts', import.meta.url)),
+    'utf8',
+  )
 
 describe('入口转换：ParsedUniversalItem → ImportBookmarkItem（一次完成）', () => {
   it('字段透传：标题/文件夹/标签/描述/创建时间原样保留', () => {
@@ -439,7 +448,7 @@ describe('断点续跑快照：与 bookmark-importer.tsx sessionStorage 同口�
 })
 
 describe('步骤机镜像守卫：lib 与组件的 WIZARD_STEPS 必须一致', () => {
-  it('WIZARD_STEPS 四步与 bookmark-importer.tsx:120-126 逐字一致', () => {
+  it('WIZARD_STEPS 四步与 bookmark-importer-meta.ts 的步骤机定义逐字一致', () => {
     expect(WIZARD_STEPS).toEqual([
       { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
       { step: 2, title: '解析预览', hint: '解析结果一览' },

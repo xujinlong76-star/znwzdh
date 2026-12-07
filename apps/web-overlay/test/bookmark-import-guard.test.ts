@@ -14,10 +14,22 @@ import { isRegistryLeaf } from '../../../packages/core/src/category-registry.ts'
  * 3. 降级数必须被消费——不读 `categoryDegraded` 就等于把假成功留给运营去猜。
  */
 
-const SRC = readFileSync(
-  fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
-  'utf8',
-)
+/**
+ * 导入器已拆为六个文件（主组件 + 输入/锁定/元数据/模式/汇总），
+ * 守卫断言的是整条导入链的不变量，读六文件并集，断言语义不变。
+ */
+const SRC = [
+  'bookmark-importer.tsx',
+  'bookmark-importer-input.tsx',
+  'bookmark-importer-lock.tsx',
+  'bookmark-importer-meta.ts',
+  'bookmark-importer-mode.tsx',
+  'bookmark-importer-summary.tsx',
+]
+  .map((f) =>
+    readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
+  )
+  .join('\n')
 
 /**
  * 2026-11-08 工作台重构：类目建议表下沉到纯函数层（单一事实源），

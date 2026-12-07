@@ -411,6 +411,22 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
               issuedAt: session.issuedAt ?? new Date(),
             },
           }),
+          // 登录成功审计（与遗留 /api/account/login 的 account.login 同口径）：
+          // 会话创建即登录成功。best-effort——审计写失败不否决已成立的登录，
+          // 否则审计存储抖动会把全部用户锁在门外。
+          after: async (session) => {
+            try {
+              const userId = (session as { userId?: unknown }).userId;
+              if (typeof userId !== "string" || userId.length === 0) return;
+              await ctx.repo.audit({
+                actor: userId,
+                actorKind: "user",
+                action: "account.login",
+              });
+            } catch {
+              // 忽略：审计是尽力而为，失败不阻断登录结论。
+            }
+          },
         },
         delete: {
           // R54：登出删 better-auth 会话行时，同步吊销 legacy sessions 表里的

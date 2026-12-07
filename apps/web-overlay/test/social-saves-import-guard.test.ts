@@ -10,10 +10,22 @@ import { fileURLToPath } from 'node:url'
  * 否则解析器写得再好也进不了 /import。
  */
 
-const SRC = readFileSync(
-  fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
-  'utf8',
-)
+/**
+ * 导入器已拆为六个文件（主组件 + 输入/锁定/元数据/模式/汇总），
+ * 社交导入接线分布在模式与主组件中，守卫读六文件并集，断言语义不变。
+ */
+const SRC = [
+  'bookmark-importer.tsx',
+  'bookmark-importer-input.tsx',
+  'bookmark-importer-lock.tsx',
+  'bookmark-importer-meta.ts',
+  'bookmark-importer-mode.tsx',
+  'bookmark-importer-summary.tsx',
+]
+  .map((f) =>
+    readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
+  )
+  .join('\n')
 
 describe('社交收藏导入接线', () => {
   it('Step 1 有「浏览器书签 / 社交平台收藏」来源切换', () => {

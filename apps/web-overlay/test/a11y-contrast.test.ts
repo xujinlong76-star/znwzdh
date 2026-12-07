@@ -357,7 +357,10 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   const detailPanels = overlayFile('src/app/marketplace/[slug]/detail-tab-panels.tsx')
   const publishSteps = overlayFile('src/app/marketplace/publish/publish-intro-steps.tsx')
   const offlinePage = overlayFile('src/app/offline/page.tsx')
-  const importer = overlayFile('src/components/bookmark-importer.tsx')
+  // 导入器已拆分：状态徽章配色表迁 bookmark-importer-meta.ts，守卫读两文件并集
+  const importer =
+    overlayFile('src/components/bookmark-importer.tsx') +
+    overlayFile('src/components/bookmark-importer-meta.ts')
   const pluginCard = overlayFile('src/components/plugins/plugin-card.tsx')
   const installModal = overlayFile('src/components/plugins/plugin-install-modal.tsx')
 

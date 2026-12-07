@@ -259,8 +259,9 @@ describe("撤防账：读数（findDefused）", () => {
 });
 
 describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）", () => {
-  // 9 个阻塞作业全部接线（2026-10-30 第二轮补齐 test-postgres / check-isr-live /
-  // docker-smoke / audit；2026-11-06 补 coverage）。没接的只剩 seo-audit-prod
+  // 10 个阻塞作业全部接线（2026-10-30 第二轮补齐 test-postgres / check-isr-live /
+  // docker-smoke / audit；2026-11-06 补 coverage；#487 R-06 新增 verify-gates 并接线）。
+  // 没接的只剩 seo-audit-prod
   // （手动/定时，多一处红不阻塞合并）和 ci-passed（只做聚合）——口径见
   // docs/GATES-OPERATIONS.md §2.3。
   const WIRED = [
@@ -273,16 +274,17 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
     "docker-smoke",
     "audit",
     "coverage",
+    "verify-gates",
   ];
 
-  it("仓库现状：九个接入作业的接线与覆盖面全部通过", () => {
+  it("仓库现状：十个接入作业的接线与覆盖面全部通过", () => {
     for (const job of WIRED) {
       expect(lib.defusedWiringProblems(jobBlock(job), entryOf(job)), job).toEqual([]);
       expect(lib.defusedCoverageProblems(jobBlock(job), entryOf(job)), job).toEqual([]);
     }
   });
 
-  it("登记表覆盖的正好是这九个阻塞作业 ⇒ 增删作业必须在这里改口", () => {
+  it("登记表覆盖的正好是这十个阻塞作业 ⇒ 增删作业必须在这里改口", () => {
     // 覆盖面判据是「按作业」跑的：作业不在 DEFUSED_GATES 里，它里面的门禁 skipped 就无人记账。
     // 把范围钉成一条断言，避免「新作业接了读数步骤但没登记」被反向检查之外的空隙漏掉。
     expect(lib.DEFUSED_GATES.map((e) => e.job).sort()).toEqual([...WIRED].sort());
@@ -732,7 +734,7 @@ describe("撤防账：backend-lint 硬化后（YAML 与登记表必须同口径�
     expect(lib.defusedCoverageProblems(block, entry)).toEqual([]);
   });
 
-  it("现状：9 个登记作业 / 37 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
+  it("现状：10 个登记作业 / 41 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
     // 两侧各数一次而不是只数一侧：只数登记表会漏「YAML 悄悄加回 flag」，只数 YAML 会漏
     // 「登记表凭空标 soft」。今天两个都是 0 —— 这正是硬化要钉住的形状。
     for (const entry of lib.DEFUSED_GATES) {
@@ -1314,7 +1316,7 @@ describe("撤防账：可信度声明（哪些作业的绿不含前端类型判�
  * 判据不另立名单，直接从 ci.yml 现推：有登记表那步 `id: defused-gates` 的作业才该有账。
  */
 describe("接线期望（defusedWiring）：谁本该有账", () => {
-  it("登记表里 9 个作业在真实 ci.yml 里都带读数步骤 ⇒ 它们读不到账才是发现", () => {
+  it("登记表里 10 个作业在真实 ci.yml 里都带读数步骤 ⇒ 它们读不到账才是发现", () => {
     const wiring = lib.defusedWiring(realCi);
     for (const entry of lib.DEFUSED_GATES) {
       const w = wiring.find((x) => x.key === entry.job);

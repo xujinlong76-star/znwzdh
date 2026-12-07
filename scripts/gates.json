@@ -426,7 +426,7 @@
    "job": "verify-gates",
    "blocks": true,
    "test": "scripts/check-gates-registry.test.ts",
-   "why": "R-06（2026-12-07 接线）：verify-gates 作业把各门禁实测读数聚合成可审计证据；它红说明门禁没有留下可信执行痕迹，合并前必须查清。"
+  "why": "R-06 门禁接线（#487，2026-12-07 实况接线）：verify-gates 作业把各门禁实测读数聚合成可审计证据；依赖边界（check-import-boundaries）与三道文档生成物一致性（gen-docs-metrics / gen-file-index / gen-docs-index --check）进 CI 并加入 ci-passed 聚合——它红了说明门禁没有留下可信执行痕迹或文档生成物已漂移，合并前必须查清。"
   }
  ]
 }

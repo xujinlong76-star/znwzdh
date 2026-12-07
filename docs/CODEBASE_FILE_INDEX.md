@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-07T10:04:34.543Z（--check 比对时忽略本行）
+> 生成时间：2026-12-07T10:58:30.183Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -653,7 +653,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `apps/web/UPSTREAM.md` | 15 |
-| `apps/web/next.config.js` | 321 |
+| `apps/web/next.config.js` | 302 |
 | `apps/web/package.json` | 83 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
@@ -2996,7 +2996,7 @@
 | `apps/web-overlay/test/auth-session-endpoint.test.ts` | 84 |
 | `apps/web-overlay/test/batch-keyboard.test.ts` | 533 |
 | `apps/web-overlay/test/batch-pin-toast-count.test.ts` | 87 |
-| `apps/web-overlay/test/batch-selection.test.ts` | 303 |
+| `apps/web-overlay/test/batch-selection.test.ts` | 305 |
 | `apps/web-overlay/test/batch1-l6-bangs-pinyin-ime.test.ts` | 219 |
 | `apps/web-overlay/test/batch1-w5-palette-pinyin.test.ts` | 106 |
 | `apps/web-overlay/test/batch1-w6-hotkey-badge.test.ts` | 197 |
@@ -3211,7 +3211,7 @@
 | `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 197 |
 | `apps/web-overlay/test/home-diy-vault-delete-guard.test.ts` | 140 |
 | `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 529 |
-| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 219 |
+| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 220 |
 | `apps/web-overlay/test/home-exam-entry.test.ts` | 297 |
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 190 |
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |

@@ -240,24 +240,6 @@ const nextConfig = {
         destination: "/sites/p/:n",
         permanent: true,
       },
-      {
-        // 第 1 页变体 `/sites/p/1` → `/sites`（永久）。
-        // 为什么放配置层而不只留页面 permanentRedirect：页面跳转在流式壳
-        // 之后才抛，壳已刷出 HTTP 200 就改不了状态码（CI 线上抽查实测
-        // `/sites/p/1` 回 200）。配置层跳转在渲染前执行，不受流式竞态
-        // 影响；页面里的跳转保留作兜底。
-        source: "/sites/p/1",
-        destination: "/sites",
-        permanent: true,
-      },
-      {
-        // 分类第 1 页变体 `/category/{slug}/p/1` → `/category/{slug}`（永久）。
-        // 同上：配置层兜底页面跳转的流式竞态；`:slug` 只匹配一段，不会
-        // 吃掉 `/category/x/p/2` 自身，不构成环。
-        source: "/category/:slug/p/1",
-        destination: "/category/:slug",
-        permanent: true,
-      },
     ];
   },
   async rewrites() {

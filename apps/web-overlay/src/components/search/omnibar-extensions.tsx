@@ -15,6 +15,7 @@ import dynamic from 'next/dynamic'
 import { History, Loader2, Zap, ArrowUp, Bot, Clock, Code2, Compass, Download, FileJson, Fingerprint, Flame, Hash, HeartPulse, KeyRound, Layers, LayoutGrid, Link2, MessageCircleQuestion, Palette, PlusCircle, Radar, Radio, Settings, ShieldCheck, Sparkles, Star, Store, Tag, Video } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { healSiteWayback } from '@/lib/navhub-api'
+import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { safeWindowOpen } from '@/lib/safe-url'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { classifyOmniIntent } from '@/lib/search/omni-command-router'
@@ -238,11 +239,38 @@ export interface WaybackHealActionProps {
 }
 
 /**
+ * 管理员探针的模块级缓存：同一页内多行 broken 站点共用一次探针，
+ * 不逐行发请求。登录/登出走整页导航，模块随之重置，不会拿旧结论。
+ */
+let adminProbePromise: Promise<boolean> | null = null
+function probeAdminAccess(): Promise<boolean> {
+  if (!adminProbePromise) adminProbePromise = hasAdminAccess()
+  return adminProbePromise
+}
+
+/**
  * Wayback 死链一键自愈行级动作：调取历史快照替换死链。
  * 原 ⌘K 面板独有，现双面板共享（内联面板此前只有静态徽标无动作）。
+ *
+ * 显隐与服务端能力同口径：heal 写接口经 hub 网关按 write 作用域要求
+ * 管理员会话（hub-route-policy：read/write/admin → 管理员会话），匿名与
+ * 普通登录用户点击必 403。故 fail-closed：默认不渲染，挂载后用服务端
+ * 唯一口径探针 hasAdminAccess()（含 GitHub 白名单，F-09 同先例）确认
+ * 管理员会话后才出现。静态徽标（「快照自愈」/「可能死链」）在调用方
+ * 渲染、不受此门控影响，匿名仍可见站点不可达提示。
  */
 export function WaybackHealAction({ siteId, onHealed, onToast }: WaybackHealActionProps) {
   const [healing, setHealing] = useState(false)
+  const [canHeal, setCanHeal] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    probeAdminAccess().then((ok) => {
+      if (!cancelled) setCanHeal(ok)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const handleHeal = useCallback(
     async (e: React.MouseEvent) => {
       e.stopPropagation()
@@ -264,6 +292,7 @@ export function WaybackHealAction({ siteId, onHealed, onToast }: WaybackHealActi
     },
     [siteId, onHealed, onToast],
   )
+  if (!canHeal) return null
   return (
     <Button
       size="sm"

@@ -215,7 +215,7 @@ function startWeb() {
         ...process.env,
         NAVHUB_WEB_PORT: String(WEB_PORT),
         NAVHUB_API_PORT: String(API_PORT),
-        NEXT_DIST_DIR: distDirName,
+        NEXT_DIST_DIR: distDir,
         NAVHUB_E2E_PROD: '1',
         NAVHUB_ADMIN_IDS: process.env.NAVHUB_ADMIN_IDS ?? 'e2e-admin',
       },

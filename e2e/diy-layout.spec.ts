@@ -125,6 +125,44 @@ async function smoothDragByDelta(
   await page.waitForTimeout(500);
 }
 
+/** 合成 MouseEvent 拖拽兜底：与 react-draggable/resizable 的 document 监听链同路。 */
+async function syntheticDragByDelta(
+  page: Page,
+  handle: Locator,
+  deltaX: number,
+  deltaY: number,
+) {
+  await handle.scrollIntoViewIfNeeded();
+  await handle.evaluate(
+    (el, { dx, dy }) => {
+      const rect = el.getBoundingClientRect();
+      const startX = rect.x + rect.width / 2;
+      const startY = rect.y + rect.height / 2;
+      const fire = (type: string, x: number, y: number, target: EventTarget) => {
+        target.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: type === 'mouseup' ? 0 : 1,
+          }),
+        );
+      };
+      fire('mousedown', startX, startY, el);
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        fire('mousemove', startX + (dx * i) / steps, startY + (dy * i) / steps, document);
+      }
+      fire('mouseup', startX + dx, startY + dy, document);
+    },
+    { dx: deltaX, dy: deltaY },
+  );
+  await page.waitForTimeout(500);
+}
+
 
 async function scrollRevealAll(page: Page) {
   await page.evaluate(async () => {
@@ -452,6 +490,22 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
 }
 
 /**
+ * 等卡片清单稳定（连续两次读数一致）再返回：渐进渲染/子组展开未稳时
+ * 快照会少读（round23 1.3 实证：before 少 151 张，Undo 后清单变全，
+ * 精确相等断言假红）。只等稳定，不改变断言口径。
+ */
+async function stableCardIds(page: Page, block: Locator): Promise<string[]> {
+  let prev = await getCardIdsInBlock(block);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(300);
+    const cur = await getCardIdsInBlock(block);
+    if (cur.length === prev.length && cur.every((v, idx) => v === prev[idx])) return cur;
+    prev = cur;
+  }
+  return prev;
+}
+
+/**
  * 展开区块内全部子分类（渐进渲染下折叠子分类只渲染前 N 张卡，
  * 直接数 DOM 卡片会低估真实数量——3.3 实测批量移动成功后 dst 渲染计数不变）。
  * 计数类断言前先展开，使 DOM 计数等于数据计数。
@@ -549,7 +603,14 @@ async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
     await clearBatchSelectionIfAny(page);
     await waitForBlocksSettled(page, block, other);
     const box = (await block.boundingBox())!;
-    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    if (attempt < 2) {
+      await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    } else {
+      // 真实鼠标拖在高负载下会被 RGL 漏接（round21/23 实证：5 次全落空）；
+      // 合成 MouseEvent 序列走同一 mousedown→document mousemove→mouseup
+      // 监听链，不依赖 CDP 输入节奏，作兜底拖法（断言口径不变）。
+      await syntheticDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    }
     if (await blockWidthAtMost(page, block, 7, 3_000)) return;
   }
   await expect
@@ -758,7 +819,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await enterDiyMode(page);
 
     const block = await richBlock(page);
-    const before = await getCardIdsInBlock(block);
+    await expandAllSubcategoriesInBlock(page, block);
+    const before = await stableCardIds(page, block);
 
     await smoothDragTo(
       page,
@@ -767,7 +829,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       { targetPosition: { xRatio: 0.85, yRatio: 0.5 } }
     );
 
-    const afterDrag = await getCardIdsInBlock(block);
+    const afterDrag = await stableCardIds(page, block);
     expect(afterDrag).not.toEqual(before);
 
     await page.keyboard.press(`${MOD_KEY}+z`);

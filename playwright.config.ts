@@ -164,7 +164,9 @@ export default defineConfig({
   // deadline 须小于用例预算，见 helpers）；长预算用例各自 setTimeout
   timeout: 90_000,
   expect: {
-    timeout: 15_000,
+    // 15s→10s（round23）：失败尝试的 expect 燃烧是分片超时的大头；
+    // 需要更长等待的断言都显式传了 timeout，不受此默认影响。
+    timeout: 10_000,
   },
   forbidOnly: isCI,
   // CI 重试 1 次（原 2 次）：分片 1/2 两轮撞 30 分钟超时（run 47507838498 /
@@ -185,7 +187,11 @@ export default defineConfig({
   // round21：6 workers 分片仍差数例撞 45 分钟上限（服务全程存活、纯
   // 吞吐不足）→ 8 workers（用例以等待为主，4 vCPU 超订可接受；监督
   // 进程兜底内存压力下的服务死亡）。扩片（4→8）落地后应回落评估。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 8 : 1)),
+  // round23：8 workers 实测更差（进度标记 382 < 6 workers 的 399，
+  // CPU 超订互抢）→ 回 6 workers；expect 默认超时 15s→10s 削减
+  // 失败尝试燃烧（单例 90s 不动：60s 曾误杀内部等待，见上）。
+  // 扩片仍是正解（待 workflow 令牌），此为令牌到前最优组合。
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 6 : 1)),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]

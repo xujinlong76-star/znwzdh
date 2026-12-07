@@ -11,8 +11,16 @@
  *  - 档位解析与 next.config.js 同口径：off > enforce > report-only(默认)，
  *    nonce 开关独立于档位。
  */
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { buildCspDirectives, buildCspHeaderValue, resolveCspMode } from '../src/lib/csp-policy'
+import { PREPAINT_SCRIPT_HASHES } from '../src/lib/csp-script-hashes'
+import { buildThemePrepaintScript } from '../src/lib/theme-bootstrap'
+import { DENSITY_PREPAINT_SCRIPT } from '../src/lib/density-bootstrap'
+import { FONT_SIZE_PREPAINT_SCRIPT } from '../src/lib/font-size'
+import { ELDER_MODE_PREPAINT_SCRIPT } from '../src/lib/elder-mode'
+import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '../src/lib/high-contrast'
+import { PLUGIN_SHIELD_SCRIPT } from '../src/lib/plugin-shield-script'
 
 function directive(csp: string, name: string): string {
   return (
@@ -66,6 +74,32 @@ describe('CSP nonce 策略构建', () => {
     const bad = buildCspDirectives(undefined, { posthogHost: 'javascript:alert(1)' })
     expect(directive(bad, 'connect-src')).toContain('https://us.i.posthog.com')
     expect(bad).not.toContain('javascript:')
+  })
+})
+
+describe('首屏预绘脚本哈希白名单（nonce 档静态壳放行）', () => {
+  const sha256 = (s: string) => 'sha256-' + createHash('sha256').update(s, 'utf8').digest('base64')
+
+  it('哈希常量与源码脚本逐项一致（改脚本漏改哈希先红）', () => {
+    const computed = [
+      sha256(buildThemePrepaintScript('light')),
+      sha256(buildThemePrepaintScript('dark')),
+      sha256(buildThemePrepaintScript('system')),
+      sha256(DENSITY_PREPAINT_SCRIPT),
+      sha256(FONT_SIZE_PREPAINT_SCRIPT),
+      sha256(ELDER_MODE_PREPAINT_SCRIPT),
+      sha256(HIGH_CONTRAST_PREPAINT_SCRIPT),
+      sha256(PLUGIN_SHIELD_SCRIPT),
+    ]
+    expect([...PREPAINT_SCRIPT_HASHES]).toEqual(computed)
+  })
+
+  it('nonce 档 script-src 含全部预绘哈希；非 nonce 档不含（unsafe-inline 已覆盖）', () => {
+    const nonceSrc = directive(buildCspDirectives('n'), 'script-src')
+    for (const hash of PREPAINT_SCRIPT_HASHES) {
+      expect(nonceSrc).toContain(`'${hash}'`)
+    }
+    expect(directive(buildCspDirectives(), 'script-src')).not.toContain('sha256-')
   })
 })
 

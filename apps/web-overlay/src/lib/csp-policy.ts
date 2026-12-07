@@ -38,6 +38,8 @@
  *  - manifest-src 'self'：/manifest.webmanifest 同源生成。
  */
 
+import { PREPAINT_SCRIPT_HASHES } from './csp-script-hashes'
+
 export type CspMode = 'enforce' | 'report-only' | 'off'
 
 export interface CspPolicyOptions {
@@ -66,8 +68,11 @@ export function resolvePosthogOrigin(raw: string | undefined): string {
  */
 export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {}): string {
   const posthogOrigin = resolvePosthogOrigin(options.posthogHost)
+  // nonce 档额外放行首屏预绘脚本的 sha256 哈希：预绘脚本在静态壳里同步
+  // 执行、拿不到每请求 nonce，靠哈希放行（见 csp-script-hashes.ts）。
+  // 哈希与 strict-dynamic 并存：哈希只放行逐字一致的那几段编译期常量脚本。
   const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://www.googletagmanager.com`
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com`
     : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com"
   return [
     "default-src 'self'",

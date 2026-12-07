@@ -116,7 +116,7 @@ async function forward(
     }
   }
 
-  return new Response(body, { status: upstream.status, headers: outHeaders })
+  return new Response(body ? (body as BodyInit) : null, { status: upstream.status, headers: outHeaders })
 }
 
 type RouteContext = { params: Promise<{ nextauth: string[] }> }

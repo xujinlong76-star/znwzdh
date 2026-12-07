@@ -11,7 +11,8 @@
  * 无数据诚实无信号：signals 里没有的 id、为 null 的字段一律不渲染。
  */
 import { useEffect, useState } from 'react'
-import { hubUrl } from './navhub-api'
+import { anonHeaders, hubUrl } from './navhub-api'
+import { getAnonId } from './identity'
 import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
 
 export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]
@@ -25,7 +26,7 @@ const inflight = new Map<string, Promise<void>>()
 async function fetchChunk(ids: string[]): Promise<void> {
   const res = await fetch(hubUrl('/api/sites/decision-batch'), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...anonHeaders(getAnonId()) },
     body: JSON.stringify({ ids }),
   })
   if (!res.ok) return

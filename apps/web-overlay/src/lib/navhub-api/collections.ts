@@ -45,17 +45,19 @@ export async function fetchCollectionDetail(
 export async function fetchSiteCollections(
   siteId: string,
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<Array<HubCollection & { collectionNote: string | null }>> {
-  return degrade([], () => getJson<Array<HubCollection & { collectionNote: string | null }>>('/api/sites/' + encodeURIComponent(siteId) + '/collections'), onDegraded)
+  return degrade([], () => getJson<Array<HubCollection & { collectionNote: string | null }>>('/api/sites/' + encodeURIComponent(siteId) + '/collections', signal), onDegraded, signal)
 }
 
 /* ------------------------------ 实体关系与知识图谱 ------------------------------ */
 
-export async function fetchSiteRelations(siteId: string, onDegraded?: DegradedHandler): Promise<HubSiteRelationsPayload | null> {
+export async function fetchSiteRelations(siteId: string, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<HubSiteRelationsPayload | null> {
   return degrade<HubSiteRelationsPayload | null>(
     null,
-    () => getJson<HubSiteRelationsPayload>('/api/sites/' + encodeURIComponent(siteId) + '/relations'),
+    () => getJson<HubSiteRelationsPayload>('/api/sites/' + encodeURIComponent(siteId) + '/relations', signal),
     onDegraded,
+    signal,
   )
 }
 
@@ -69,16 +71,18 @@ export interface HealthCheckPoint {
  * 站点健康历史：最近 N 次巡检（时间正序，旧→新）。
  * 此前详情页只有「最近一次巡检」的即时徽标，用户无法判断偶发抖动还是长期不稳。
  */
-export async function fetchSiteHealthHistory(siteId: string, limit = 30, onDegraded?: DegradedHandler): Promise<HealthCheckPoint[]> {
+export async function fetchSiteHealthHistory(siteId: string, limit = 30, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<HealthCheckPoint[]> {
   return degrade<HealthCheckPoint[]>(
     [],
     async () => {
       const data = await getJson<{ checks: HealthCheckPoint[] }>(
         '/api/sites/' + encodeURIComponent(siteId) + '/health-history?limit=' + limit,
+        signal,
       )
       return data.checks ?? []
     },
     onDegraded,
+    signal,
   )
 }
 
@@ -89,15 +93,17 @@ export async function fetchSiteHealthHistory(siteId: string, limit = 30, onDegra
  * 死链站点常常没有 relations。此时回退到 /api/rank/alternatives（双曲测地线评分），
  * 让用户至少看到可用的替代，而不是一个死链孤页。
  */
-export async function fetchSiteAlternatives(siteId: string, limit = 6, onDegraded?: DegradedHandler): Promise<HubSite[]> {
+export async function fetchSiteAlternatives(siteId: string, limit = 6, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<HubSite[]> {
   return degrade<HubSite[]>(
     [],
     async () => {
       const data = await getJson<{ hits: Array<{ site: HubSite }> }>(
         '/api/rank/alternatives/' + encodeURIComponent(siteId) + '?limit=' + limit,
+        signal,
       )
       return data.hits.map((h) => h.site).filter(Boolean)
     },
     onDegraded,
+    signal,
   )
 }

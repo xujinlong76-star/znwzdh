@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react'
 import dynamic from 'next/dynamic'
-import { SWRConfig } from 'swr'
 import { DensityProvider } from '@/components/density-provider'
 import { SiteContext, type SiteViewModel } from '@/components/site-view-context'
 import { GlobalAiGateway } from '@/components/ai/global-ai-gateway'
@@ -35,7 +34,9 @@ const ThemeTryoutRibbon = dynamic(
 )
 
 /**
- * 全站提供者总装：SWR、提示、密度、主题等上下文只挂一次。
+ * 全站提供者总装：提示、密度、主题等上下文只挂一次。
+ * SWR 只服务 admin 子树，SWRConfig 已下沉 AdminLayoutClient（§1.2），
+ * 公开路由根 chunk 不再带 swr。
  * @param children 子树
  * @param site 当前站点视图模型
  * @returns 包裹 children 的提供者树
@@ -62,13 +63,6 @@ export function Providers({
 
   return (
     <SiteContext.Provider value={site}>
-      <SWRConfig
-        value={{
-          provider: () => new Map(),
-          revalidateOnFocus: false,
-          revalidateOnReconnect: false
-        }}
-      >
         {/* TooltipProvider 已下沉：Tooltip 自带 Provider 兜底、需延迟分组的
             子树（侧栏/工具栏）自挂作用域 Provider，无 tooltip 路由零字节 */}
         <DensityProvider>
@@ -90,10 +84,17 @@ export function Providers({
             <GlobalSpotlightGateway siteLinkTarget={site.linkTarget} />
             {/* 首屏瘦身：全局悬浮搜索键已移除（深链内页搜索入口由顶栏与 ⌘K 覆盖；
                 回顶见命令面板「回到页面顶部」）。 */}
-            {/* 插件市场（components/plugins/** 与市场/后台页）使用 sonner 通知通道 */}
-            <SonnerToaster richColors position="top-center" />
+            {/* 全站唯一通知通道（§1.2 统一到 Sonner，Radix toast 已退役）：
+                closeButton 保键盘可关（B12）；destructive 另走下方 assertive
+                播报区立即播报，其余由 Sonner 自带 polite 区域播报。 */}
+            <SonnerToaster richColors position="top-center" closeButton />
+            <div
+              id="navhub-toast-assertive"
+              aria-live="assertive"
+              aria-atomic="true"
+              className="sr-only"
+            />
         </DensityProvider>
-      </SWRConfig>
     </SiteContext.Provider>
   )
 }

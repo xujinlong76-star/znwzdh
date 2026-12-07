@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { SWRConfig } from 'swr'
 import Link from 'next/link'
 import { signOutCurrent } from '@/lib/auth-client'
 import { Button } from "@/registry/new-york/ui/button"
@@ -555,7 +556,17 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
         {/* 主内容区域 */}
         <main id="main-content" className="flex-1 min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
           <div className="p-3 pb-24 sm:p-6 sm:pb-24 lg:p-8 max-w-7xl mx-auto">
-            {children}
+            {/* SWR 只服务 admin 子树（§1.2 下沉）：配置口径与下沉前根
+                providers 一致（独立 Map 缓存、聚焦/重连不自动重验）。 */}
+            <SWRConfig
+              value={{
+                provider: () => new Map(),
+                revalidateOnFocus: false,
+                revalidateOnReconnect: false,
+              }}
+            >
+              {children}
+            </SWRConfig>
           </div>
         </main>
       </div>

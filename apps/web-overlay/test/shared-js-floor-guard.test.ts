@@ -10,10 +10,12 @@
  *   1. providers.tsx 不得静态 import 流光画布 / 插件主题运行时 /
  *      TooltipProvider / 全局撤销 hook（四者必须动态加载）；
  *   2. layout.tsx 不得静态 import 撤销条 / 浮坞 / 小猫加载器 /
- *      成长感知 / Radix Toaster（五者走 shell-background 的 ssr:false 壳）；
+ *      成长感知（四者走 shell-background 的 ssr:false 壳）；Radix
+ *      Toaster 已退役（§1.2 通知统一到 Sonner），layout 与
+ *      shell-background 均不得再引用 ui/toaster；
  *   3. 主题系统只剩一套同步实现：theme-provider.tsx 不得 import
  *      next-themes，useTheme 调用方一律从 theme-provider 取；
- *   4. shell-background 的五件动态导出必须保持 ssr:false。
+ *   4. shell-background 的四件动态导出必须保持 ssr:false。
  *
  * R7 证伪：本守卫在瘦身前源码（ad9623556）上必红——旧 providers.tsx
  * 静态 import FluidGlassCanvas/initThemeRuntime/TooltipProvider/
@@ -63,7 +65,7 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
     expect(src).toMatch(/dynamic\(\s*\(\)\s*=>\s*import\('@\/components\/global-undo-runtime'\)/);
   });
 
-  it("layout.tsx 不静态 import 五件悬浮/感知件", () => {
+  it("layout.tsx 不静态 import 四件悬浮/感知件", () => {
     const src = overlaySource("src/app/layout.tsx");
     for (const spec of [
       "@/components/undo-bar",
@@ -75,14 +77,21 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
       expect(staticImportOf(src, spec), `layout 不得静态 import ${spec}`).toBe(false);
     }
     expect(staticImportOf(src, "@/components/shell-background")).toBe(true);
+    // §1.2：Radix Toaster 已退役，layout 不得再挂 <Toaster />（通知走
+    // Providers 内的 SonnerToaster 动态挂载）。
+    expect(src).not.toContain("<Toaster");
   });
 
-  it("shell-background 五件动态导出保持 ssr:false", () => {
+  it("shell-background 四件动态导出保持 ssr:false，且不再导出 Toaster", () => {
     const src = overlaySource("src/components/shell-background.tsx");
-    for (const name of ["UndoBar", "GlobalFloatingDock", "XiaomaomaoLoader", "GrowthTracker", "Toaster"]) {
+    for (const name of ["UndoBar", "GlobalFloatingDock", "XiaomaomaoLoader", "GrowthTracker"]) {
       const block = new RegExp(`export const ${name} = dynamic\\([\\s\\S]*?\\{ ssr: false`);
       expect(block.test(src), `${name} 必须 ssr:false 动态导出`).toBe(true);
     }
+    // §1.2 改写原因：原第五件 Toaster（Radix 视口）已随通知统一退役；
+    // 断言改为「不得再导出 Toaster、不得引用 ui/toaster」，防回潮。
+    expect(src).not.toMatch(/export const Toaster/);
+    expect(src).not.toContain("ui/toaster");
   });
 
   it("主题只剩一套同步实现：overlay 不再 import next-themes", () => {

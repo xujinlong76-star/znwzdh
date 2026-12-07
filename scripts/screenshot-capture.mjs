@@ -29,15 +29,19 @@
  *         1 = 基础设施错误（中枢不可达/凭据无效/浏览器拉不起来）。
  *
  * CDP 采集语义与 apps/api/src/screenshot-capture.ts 同源（视口 1280×800@0.5、
- * 降质阶梯 72→50→缩放、120KB 上限、导航前后双复核私网）；本脚本自带一份
- * 最小实现是为了在没有仓库 TS 运行时的机器上也能直接跑，中枢上传验收是
- * 最终防线（超限/坏图回 422，本脚本按失败登记）。
+ * 降质阶梯 72→50→缩放、120KB 上限、导航前后双复核私网）；私网判定直接复用
+ * packages/ai 的规范实现（与 scripts/self-healing-agent.mjs 同法 import），
+ * 不再自带手写副本——手写版漏 6to4/Teredo/NAT64 等过渡形态且字符串前缀匹配
+ * 会放行 ::ffff:7f00:1（SEC-05）。本脚本在仓库检出内运行（Node 24 原生
+ * strip-types 可直接 import .ts），中枢上传验收是最终防线（超限/坏图回 422，
+ * 本脚本按失败登记）。
  */
 import { spawn } from "node:child_process";
 import { lookup } from "node:dns/promises";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isBlockedIp } from "../packages/ai/src/ssrf.ts";
 
 const MAX_BYTES = 120 * 1024;
 const VIEWPORT = { width: 1280, height: 800 };
@@ -64,34 +68,13 @@ function parseArgs(argv) {
   return out;
 }
 
-/* ---------- 私网判定（与 @navhub/ai isBlockedIp 同口径的最小实现） ---------- */
-
-function isBlockedIp(ip) {
-  const v4 = ip.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 198 && (b === 18 || b === 19)) return true;
-    if (a >= 224) return true;
-    return false;
-  }
-  const lower = ip.toLowerCase();
-  if (lower === "::1" || lower === "::") return true;
-  if (lower.startsWith("fe8") || lower.startsWith("fe9") || lower.startsWith("fea") || lower.startsWith("feb")) return true;
-  if (lower.startsWith("fc") || lower.startsWith("fd")) return true;
-  if (lower.startsWith("::ffff:")) return isBlockedIp(lower.slice(7));
-  return false;
-}
+/* ---------- 私网判定：直接复用 @navhub/ai 规范实现（SEC-05） ---------- */
 
 async function assertHostAllowed(url, allowPrivate, stage) {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error(`blocked: 只采集 http/https 站点（${url.protocol}）`);
   }
-  if (allowPrivate) return;
+  if (allowPrivate) return [];
   let addresses;
   try {
     addresses = await lookup(url.hostname, { all: true });
@@ -100,6 +83,30 @@ async function assertHostAllowed(url, allowPrivate, stage) {
   }
   for (const addr of addresses) {
     if (isBlockedIp(addr.address)) throw new Error(`blocked: ${stage}主机命中私网/保留地址 ${url.hostname}`);
+  }
+  return addresses.map((a) => a.address);
+}
+
+/**
+ * SEC-11（与 apps/api/src/screenshot-capture.ts 同源）：把导航中真实建连的
+ * Document 响应的远端 IP 与导航前预解析的地址集逐跳比对。任一跳的实际 IP
+ * 不在该跳主机预解析集内，即 DNS 在校验与连接之间被重绑定，丢弃本次采集。
+ * allowPrivate 时跳过；无 Document 远端 IP 记录时（缓存/错误页，无新连接）
+ * 不比对，仍受导航前后双复核保护。
+ */
+async function verifyObservedRemoteIps(documentRemoteIps, allowPrivate) {
+  if (allowPrivate) return;
+  for (const [url, remoteIp] of documentRemoteIps) {
+    let target;
+    try {
+      target = new URL(url);
+    } catch {
+      throw new Error(`blocked: 跳转 URL 无法解析 ${url}`);
+    }
+    const resolved = await assertHostAllowed(target, allowPrivate, "跳转");
+    if (!resolved.includes(remoteIp)) {
+      throw new Error(`blocked: 跳转实际远端 IP 与预解析不一致 ${url} → ${remoteIp}`);
+    }
   }
 }
 
@@ -111,6 +118,7 @@ class CdpClient {
     this.nextId = 1;
     this.pending = new Map();
     this.eventWaiters = new Map();
+    this.eventListeners = new Map();
     ws.addEventListener("message", (ev) => {
       let msg;
       try { msg = JSON.parse(String(ev.data)); } catch { return; }
@@ -129,8 +137,22 @@ class CdpClient {
           this.eventWaiters.delete(msg.method);
           for (const w of waiters) w(msg.params);
         }
+        // 持久监听（SEC-11 用 Network.responseReceived 收集实际远端 IP）：
+        // 与 waitEvent 的一次性等待不同，监听器在退订前对每次事件都触发。
+        const listeners = this.eventListeners.get(msg.method);
+        if (listeners) {
+          for (const l of [...listeners]) l(msg.params);
+        }
       }
     });
+  }
+
+  /** 注册持久事件监听，返回退订函数。 */
+  onEvent(method, handler) {
+    const set = this.eventListeners.get(method) ?? new Set();
+    set.add(handler);
+    this.eventListeners.set(method, set);
+    return () => { set.delete(handler); };
   }
 
   static async connect(wsUrl) {
@@ -185,11 +207,21 @@ async function captureOne(client, url, allowPrivate) {
   await assertHostAllowed(target, allowPrivate, "目标");
   const created = await client.send("Target.createTarget", { url: "about:blank" });
   const targetId = created.targetId;
+  let unsubscribeNetwork = null;
   try {
     const attached = await client.send("Target.attachToTarget", { targetId, flatten: true });
     const sessionId = attached.sessionId;
     const send = (m, p = {}, t = 30_000) => client.send(m, p, sessionId, t);
     await send("Page.enable");
+    // SEC-11：记录导航中真实建连的 Document 响应的远端 IP，加载后与预解析比对。
+    const documentRemoteIps = new Map();
+    await send("Network.enable");
+    unsubscribeNetwork = client.onEvent("Network.responseReceived", (params) => {
+      const resp = params?.response;
+      if (resp?.type === "Document" && resp.url && resp.remoteIPAddress) {
+        documentRemoteIps.set(resp.url, resp.remoteIPAddress);
+      }
+    });
     await send("Emulation.setDeviceMetricsOverride", { width: VIEWPORT.width, height: VIEWPORT.height, deviceScaleFactor: 0.5, mobile: false });
     const loaded = client.waitEvent("Page.loadEventFired", 30_000);
     const nav = await send("Page.navigate", { url: target.toString() });
@@ -199,6 +231,8 @@ async function captureOne(client, url, allowPrivate) {
     const evalRes = await send("Runtime.evaluate", { expression: "location.href", returnByValue: true });
     const finalUrl = String(evalRes.result?.value ?? target.toString());
     await assertHostAllowed(new URL(finalUrl), allowPrivate, "最终");
+    // SEC-11：导航后实际远端 IP 必须落在导航前预解析的地址集里，否则丢弃。
+    await verifyObservedRemoteIps(documentRemoteIps, allowPrivate);
 
     const attempts = [
       { quality: 72, scale: 0.5 },
@@ -216,6 +250,7 @@ async function captureOne(client, url, allowPrivate) {
     }
     throw new Error("capture: 降质后仍超限");
   } finally {
+    if (unsubscribeNetwork) unsubscribeNetwork();
     await client.send("Target.closeTarget", { targetId }).catch(() => {});
   }
 }

@@ -170,14 +170,21 @@ async function enterDiyMode(page: Page) {
     if (msg.type() === 'error') entryEvidence.push(`console.error: ${msg.text()}`.slice(0, 300));
   };
   const onPageError = (err: any) =>
-    entryEvidence.push(`pageerror: ${String((err && err.stack) || err)}`.slice(0, 500));
+    entryEvidence.push(`pageerror: ${String((err && err.stack) || err)}`.slice(0, 1500));
   const onRequestFailed = (req: any) =>
     entryEvidence.push(
       `requestfailed: ${req.url()} ${req.failure()?.errorText || ''}`.slice(0, 300),
     );
+  // 403 只走 response 不走 requestfailed：把 4xx/5xx 的 URL 也记下来，
+  // 否则只知道“有两次 403”却不知道是谁。
+  const onResponse = (res: any) => {
+    if (res.status() >= 400)
+      entryEvidence.push(`response: ${res.status()} ${res.url()}`.slice(0, 300));
+  };
   page.on('console', onConsole);
   page.on('pageerror', onPageError);
   page.on('requestfailed', onRequestFailed);
+  page.on('response', onResponse);
   // 入口状态快照：开关个数/可见性/遮挡、aria-pressed（= isEditingLayout）、
   // 打开的对话框、data-diy-editing。只读 DOM，不碰应用状态。
   const dumpEntryState = async (label: string) => {
@@ -310,7 +317,13 @@ async function enterDiyMode(page: Page) {
     const stateLine = [...entryEvidence].reverse().find((l) => l.startsWith('before final expect')) || '';
     const clicks = entryEvidence.filter((l) => l.includes('click failed')).join(' | ');
     const consoleErrs = entryEvidence
-      .filter((l) => l.startsWith('console.error') || l.startsWith('pageerror') || l.startsWith('requestfailed'))
+      .filter(
+        (l) =>
+          l.startsWith('console.error') ||
+          l.startsWith('pageerror') ||
+          l.startsWith('requestfailed') ||
+          l.startsWith('response:'),
+      )
       .join(' | ');
     throw new Error(
       `DIY entry failed. ${stateLine} ${clicks ? `CLICKS: ${clicks}. ` : ''}${consoleErrs ? `ERRORS: ${consoleErrs}. ` : ''}orig: ${(e as Error)?.message ?? e}`.slice(0, 2000),
@@ -319,7 +332,9 @@ async function enterDiyMode(page: Page) {
     page.off('console', onConsole);
     page.off('pageerror', onPageError);
     page.off('requestfailed', onRequestFailed);
-  }  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+    page.off('response', onResponse);
+  }
+  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。

@@ -141,8 +141,11 @@ describe('首页简报条守卫', () => {
     expect(home).not.toContain('HomeBriefStrip')
     expect(home).not.toContain('todaySlots')
     const nav = read('src/components/navigation-content.tsx')
-    expect(nav).toContain("() => import('@/components/home-brief-strip')")
-    expect(nav).toContain('{ ssr: false')
+    // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
+    // 懒加载行为本身未变；动态导入锚点改读 lazy 桶，挂载顺序仍在 nav 里钉。
+    const lazy = read('src/components/navigation-content-lazy.tsx')
+    expect(lazy).toContain("() => import('@/components/home-brief-strip')")
+    expect(lazy).toContain('{ ssr: false')
     expect(nav).toContain('briefContent={<BriefStripContent />}')
   })
 })

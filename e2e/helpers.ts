@@ -352,26 +352,46 @@ export async function restoreBaselineWithRetry(req: APIRequestContext): Promise<
   console.error('基线恢复重试 3 次仍失败，读者侧 ensureBaselineHome 将兜底:', lastErr);
 }
 
+/**
+ * 管理员表单登录（SEC-02）：登录页一键进入旁路已删除（旁路须把口令打进客户端包）。
+ * 口令只从用例进程 env 取（playwright.config.ts：CI secret / 本地 env，未提供时
+ * 每轮随机生成并与服务端播种共用同一值）；口令只在表单内填写、不进客户端包。
+ * 邮箱为播种管理员固定身份（apps/api/src/admin-seed.ts E2E_ADMIN_EMAIL）。
+ */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  const password = process.env.NAVHUB_E2E_ADMIN_PASSWORD;
+  if (!password) {
+    throw new Error(
+      'NAVHUB_E2E_ADMIN_PASSWORD 未提供：E2E 管理员播种与表单登录共用此口令（见 playwright.config.ts）',
+    );
+  }
+  await page.locator('#username').fill('admin@navhub.local');
+  await page.locator('#password').fill(password);
+  // 冷编译/水合竞态下提交点击可能被吞（按钮仍显示「登 录」），此时再点一次；
+  // 已在验证中（按钮变「验证凭证中...」）则只等 URL，避免重复提交。
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const submit = page.getByRole('button', { name: '登 录' });
+    if (await submit.isEnabled({ timeout: 5_000 }).catch(() => false)) {
+      await submit.click({ timeout: 10_000 }).catch(() => {});
+    }
+    const left = await page
+      .waitForURL(
+        (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
+        { timeout: 60_000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (left) return;
+  }
+  throw new Error('管理员表单登录提交后仍未离开登录页（口令错或服务端未播种，见 admin-seed.ts）');
+}
+
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
   // 首访冷编译预热：宽预算、失败不致命（可能已编译过）
   await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
   if (page.url().includes('/auth/signin')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
-    await expect(bypassBtn).toBeVisible({ timeout: 30_000 });
-    await bypassBtn.click();
-    /**
-     * 冷编译时服务端 action 会排队：点下去之后 URL 可能几十秒不动，
-     * 只等标题会把「点了没反应」和「还在编译」混为一谈。先等 URL 离开
-     * signin，确实没动再点一次——避免全量套件里那一两次偶发失败。
-     */
-    const navigated = await page
-      .waitForURL((url) => !url.pathname.startsWith('/auth/signin'), { timeout: 60_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (!navigated && (await bypassBtn.isVisible().catch(() => false))) {
-      await bypassBtn.click();
-    }
+    await signInAsAdmin(page);
     await expect(
       page.locator('main#main-content h1').filter({ hasText: 'API Token 访问凭据管理' }),
     ).toBeVisible({ timeout: 120_000 });
@@ -395,11 +415,12 @@ export async function awaitContentReady(
 }
 
 /**
- * 进入管理区（登录旁路 + 回跳等待），不等待任何页面内容。
+ * 进入管理区（表单登录 + 回跳等待），不等待任何页面内容。
  * admin-token / admin-dashboard / admin-jobs / plugin-market 四个 spec 此前
  * 各写一份内联副本，D3 收口统一到这里。
  *
- * 与 loginViaAdmin 同源的强化：bypass 按钮给足冷编译预算——
+ * SEC-02：一键进入旁路已删除，登录改走正常密码表单（signInAsAdmin）。
+ * 与 loginViaAdmin 同源的强化：提交按钮给足冷编译预算——
  * 10s/15s 在本机 dev 首编译时不够，报错完全不指因。
  */
 export async function enterAdminArea(
@@ -409,29 +430,12 @@ export async function enterAdminArea(
 ): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   if (page.url().includes('/auth/signin') || page.url().includes('/login')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
-    await expect(bypassBtn).toBeVisible({ timeout: 30_000 });
-    // 水合竞态：domcontentloaded 后按钮已由 SSR 渲染可见，但 React 尚未挂载
-    // 点击行为——点了等于没点（实测 waitForURL 只观察到一条「跳去 signin」的
-    // 导航后静止）。短窗探测 + 二次点击兜底；跳转确认用 commit 而非 load
-    // （重载机器上完整 load 会吞测试预算）。
-    // 2026-12-05 gate1 集成补记：点击后按钮变「正在进入...」且 disabled，
-    // sign-in + /admin 首编译在慢机上可超过 15s；此时按原名再 click 必然
-    // 10s 超时（按钮已改名）。改为：单次等待给足 90s；仍未离开且按钮已
-    // 恢复原名（说明上次点击被水合吞掉）才二次点击。
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const enabled = await bypassBtn.isEnabled().catch(() => false);
-      if (enabled) await bypassBtn.click().catch(() => {});
-      const left = await page
-        .waitForURL(
-          (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
-          { timeout: 60_000, waitUntil: 'commit' },
-        )
-        .then(() => true)
-        .catch(() => false);
-      if (left) return;
-    }
-    throw new Error(`登录旁路两次点击后仍未离开登录页：${path}`);
+    // 表单登录（SEC-02）：一键进入旁路已删除，见 signInAsAdmin。
+    await signInAsAdmin(page);
+    await page.waitForURL(
+      (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
+      { timeout, waitUntil: 'commit' },
+    );
   }
 }
 

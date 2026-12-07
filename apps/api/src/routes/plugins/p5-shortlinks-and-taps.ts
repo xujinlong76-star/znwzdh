@@ -10,7 +10,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { removePluginIndex } from "../../index-plugin.ts";
 import { extractManifestUrls } from "../../ai-plugin-auditor.ts";
-import { assertUrlShape, isBlockedIp } from "@navhub/ai";
+import { assertUrlShape, DEFAULT_GUARD, isBlockedIp, resolveAndCheck, SsrfBlockedError } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
 import { getPluginSyncJobStatus } from "./plugin-job-status.ts";
@@ -220,6 +220,26 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         rawHost.includes("::")
       ) {
         return badRequest(reply, "禁止添加私有网络地址或本地回环作为 Taps 插件源");
+      }
+      // SEC-10：主机名只做字符串层校验不够——127.0.0.1.nip.io 这类解析到
+      // 内网的域名会放行。创建时即做 DNS 解析后判定（复用 resolveAndCheck，
+      // 与取数侧 guardedFetch 同口径）。只有「解析到受保护地址」才拒绝；
+      // 解析失败（域名不存在/解析超时）不拦截——该源本就无法同步，真正
+      // 的取数仍由消费侧 guardedFetch（plugin-tap-sync）在同步时逐跳
+      // 复检并拦截；在创建时因 DNS 失败就拒绝，会把离线夹具域名与解析
+      // 抖动都误判为非法（plugins-api.test.ts:963 的 plugins.navhub.org
+      // 即因此 400）。消费侧 plugin-tap-sync 已走 guardedFetch，这里
+      // 是创建时的第一道防线。
+      try {
+        await resolveAndCheck(parsedUrl, { ...DEFAULT_GUARD, timeoutMs: 5_000 });
+      } catch (err) {
+        if (err instanceof SsrfBlockedError && err.reason === "blocked-ip") {
+          return badRequest(
+            reply,
+            `订阅源主机解析后命中受保护地址：${err.message}`,
+          );
+        }
+        // DNS 失败不是放行信号：不同步即无取数，取数时仍过 guardedFetch。
       }
 
       const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];

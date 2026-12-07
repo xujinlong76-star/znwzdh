@@ -1,7 +1,7 @@
 {
  "_comment": "门禁清单的单一事实源：每一枚「会拦住提交/推送/合并」的检查都在这里登记。只登记能被自动核对的坐标（命令 / runner id / CI 作业）与它的测试，不复制实现。双向口径见 scripts/check-gates-registry.mjs：登记了没接线 = 以为在拦其实没跑；接线了没登记 = 下次改钩子会悄悄删掉它。test 里的文件必须真实存在；确实没有专属测试的写 whyNoTest 说明理由（没有理由的「裸门禁」不许入库）。U-385（2026-11-21 钩子瘦身）：typecheck 与 impact-select 两枚 staged 登记已删——全量 typecheck 与选测 vitest 移出本地 pre-commit，全量只在 CI 跑（test-sqlite：pnpm run typecheck + 全量 vitest 三片；test-web：前端 tsc / lint / build），合入前分支保护不变；如需恢复为 staged，必须同步恢复钩子模板里的接线，否则本校验即红。",
  "version": 1,
- "updatedAt": "2026-12-02",
+ "updatedAt": "2026-12-07",
  "gates": [
   {
    "name": "large-files-staged",
@@ -379,7 +379,7 @@
    "blocks": true,
    "test": "e2e/responsive-matrix.spec.ts",
    "why": "响应式布局 PR 门禁：390 + 1366 两档（6 视口全量在 nightly），防「修好大屏压坏小屏」回归"
-   },
+  },
   {
    "name": "docker-smoke",
    "when": "ci",
@@ -419,6 +419,14 @@
    "blocks": true,
    "whyNoTest": "这道门禁的唯一有效验证就是在 CI 里用 node 原生起真进程并 curl 8790/health——不能写 vitest 测试冒充：Vitest 用 esbuild 会自动去重 import，2026-11-28 的 P0（apps/mcp/src/http-server.ts 重复 import createServer 导致生产启动即 SyntaxError）正是被 mcp-http.test.ts 15 passed 的假绿掩盖。测试文件若 import 该模块只会重演假绿，故不设 test，以 CI 真进程 job 为唯一判据。",
    "why": "MCP HTTP 是独立 node:http 服务，曾因重复 import 在 HEAD 里崩溃且不在任何 typecheck/CI 覆盖内；这道真进程冒烟确保它不可能再在「全绿」状态下启动失败"
+  },
+  {
+   "name": "verify-gates",
+   "when": "ci",
+   "job": "verify-gates",
+   "blocks": true,
+   "test": "scripts/check-gates-registry.test.ts",
+   "why": "R-06（2026-12-07 接线）：verify-gates 作业把各门禁实测读数聚合成可审计证据；它红说明门禁没有留下可信执行痕迹，合并前必须查清。"
   }
  ]
 }

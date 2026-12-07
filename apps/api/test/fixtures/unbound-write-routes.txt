@@ -18,10 +18,7 @@ POST /api/admin/crawl/moderation-gold-cases/from-candidate/{id} | 由候选建�
 POST /api/admin/crawl/moderation-gold-cases/sample-from-candidates | 抽样回执逐字段回显候选与样本构成，待补 schema
 POST /api/admin/crawl/moderation-model-evaluations | 新建评测回执含各 provider 私有字段，动态形状，待补 schema
 POST /api/admin/crawl/moderation-model-evaluations/auto | 自动评测触发回执含各 provider 私有结果与作业状态，待补 schema
-POST /api/crdt/sync | CRDT 同步协议：合并回执含对端文档更新（二进制更新以 base64 传输），无法用单份 JSON schema 承诺
 POST /api/plugins/{slug}/review/undo-reject | 撤销驳回回执含恢复后的插件状态快照，随插件当前状态变化，待补 schema
-PUT /api/vault/sync | 金库加密同步协议：响应是版本化密文信封，字段随加密方案与客户端版本演进
-DELETE /api/vault/sync | 金库加密同步协议：清空回执仅对同步客户端有意义，不是公开 JSON 契约
 POST /api/mcp | MCP JSON-RPC 协议：result 由被调用工具自定义，协议层只保证 JSON-RPC 信封
 POST /api/p2p/signal | WebRTC 信令中继：载荷是 SDP/ICE，形状由浏览器与对端协商决定
 POST /api/copilot/chat | SSE 事件流（text/event-stream）：无单一 JSON 响应体，事件序列已由流式客户端测试覆盖
@@ -78,23 +75,13 @@ POST /api/recipes/scaffold | 配方脚手架：按配方层级生成 .env 模板
 
 # ---- 采集运营与场景生成写面（Round 3 P1-4 已全部绑定响应契约）----
 # ---- 公开导航页（Batch 3 第 6 项，2026-11-13 新增，待补 schema）----
-POST /api/public-pages | 创建回执是固定形状 {page, url}（201），Batch 3 第 6 项收尾时未及在 core 登记 PublicPage 响应 schema，纯拖欠，补 schema + RESPONSE_SCHEMA_BINDINGS 后删除本行
-PATCH /api/public-pages/{slug} | 改状态回执是固定形状 {page}，同上，纯拖欠，待补 schema 后删除本行
 DELETE /api/public-pages/{slug} | 删除回执是固定形状 {ok: true}，同上，纯拖欠，待补 schema 后删除本行
 
 # ---- 采集来源管理（2026-11-24 新增，待补 schema）----
-POST /api/admin/crawl-sources | 创建回执是固定形状 {ok,item}，待补 CrawlSourceResponse schema 后删除本行
-PATCH /api/admin/crawl-sources/{id} | 更新回执同创建，待补 schema 后删除本行
 DELETE /api/admin/crawl-sources/{id} | 删除回执是固定形状 {ok:true}，待补 schema 后删除本行
 
 # ---- 采集运营写面（2026-11-24 注册 crawlOperationsRoutes 后带出，待补 schema）----
-POST /api/admin/crawl/candidates/{id}/review | 人工审核回执含候选状态与账本写入结果，随审核链路变化
-POST /api/admin/crawl/moderation-gold-cases | 手工新增金标回执逐字段回显，待补 schema
-POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 标注回执含状态推进结果，随双人一致性判定变化
-POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 仲裁回执固定为 gold_ready，但错误分支多样，待补 schema
-PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除本行
 
 # ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
-POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
-DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
-PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行
+DELETE /api/plugins/taps/{id} | 删除回执含剩余订阅源清单（字段由各订阅源 manifest 决定）
+PUT /api/admin/ai/prices | 单价簿写入回执是逐模型价格列表，模型集由运营配置决定

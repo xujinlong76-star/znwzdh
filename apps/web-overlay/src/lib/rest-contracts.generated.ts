@@ -540,7 +540,6 @@ export interface SceneGenerateResponse {
     generated: true;
     [key: string]: unknown;
   };
-  shareId: string | null;
   notice: string;
   [key: string]: unknown;
 }
@@ -1649,10 +1648,6 @@ export interface ComparisonShareUpdateResponse {
  * DELETE /api/search-history/{id}
  * DELETE /api/search-history
  * POST /api/events
- * DELETE /api/admin/crawl-sources/{id}
- * DELETE /api/public-pages/{slug}
- * DELETE /api/crdt/sync
- * DELETE /api/plugins/taps/{id}
  */
 export interface OkResponse {
   ok: true;
@@ -2218,7 +2213,6 @@ export interface NotificationUnreadCountResponse {
 
 /**
  * GET /api/admin/ai/prices
- * PUT /api/admin/ai/prices
  */
 export interface AdminAiPricesResponse {
   prices: {
@@ -4675,13 +4669,11 @@ export interface RetentionPreviewResponse {
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
-  "DELETE /api/admin/crawl-sources/{id}": OkResponse;
   "DELETE /api/admin/sites/{id}/screenshot": OkResponse;
   "DELETE /api/categories/{id}": undefined;
   "DELETE /api/collections/{id}": CollectionDeleteResponse;
   "DELETE /api/collections/{id}/items/{siteId}": CollectionItemMutationResponse;
   "DELETE /api/compare/shares/{slug}": OkResponse;
-  "DELETE /api/crdt/sync": OkResponse;
   "DELETE /api/favorites": FavoriteRemovalResponse;
   "DELETE /api/favorites/folders/{id}": OkResponse;
   "DELETE /api/favorites/{siteId}": FavoriteSiteRemovalResponse;
@@ -4693,13 +4685,11 @@ export interface RestContractRoutes {
   "DELETE /api/me/sessions/{id}": OkResponse;
   "DELETE /api/me/tokens/{id}": OkResponse;
   "DELETE /api/me/wanted/{id}": MeWantedSearchDeleteResponse;
-  "DELETE /api/plugins/taps/{id}": OkResponse;
   "DELETE /api/plugins/{slug}/install": PluginUninstallResponse;
   "DELETE /api/plugins/{slug}/reviews/{id}": PluginReviewDeleteResponse;
   "DELETE /api/plugins/{slug}/star": PluginStarResponse;
   "DELETE /api/profile": ProfileResetResponse;
   "DELETE /api/profile/signals/{kind}": ProfileSignalClearResponse;
-  "DELETE /api/public-pages/{slug}": OkResponse;
   "DELETE /api/search-history": OkResponse;
   "DELETE /api/search-history/{id}": OkResponse;
   "DELETE /api/sites/{id}": undefined;
@@ -4916,7 +4906,6 @@ export interface RestContractRoutes {
   "POST /api/workspaces": WorkspaceCreateResponse;
   "POST /api/workspaces/{id}/members": WorkspaceMembersResponse;
   "PUT /api/admin/ai/config": AdminAiConfigMutationResponse;
-  "PUT /api/admin/ai/prices": AdminAiPricesResponse;
   "PUT /api/admin/crawl-moderation/policy": CrawlModerationPolicyResponse;
   "PUT /api/sites/{id}/facets": SiteFacetsResponse;
   "PUT /api/sites/{id}/relations": RelationsUpdateResponse;

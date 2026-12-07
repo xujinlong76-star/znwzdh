@@ -1263,7 +1263,8 @@ jobs:
              [ "${{ needs.audit.result }}" != "success" ] || \
              [ "${{ needs.coverage.result }}" != "success" ] || \
              [ "${{ needs.mcp-http-smoke.result }}" != "success" ] || \
-             [ "${{ needs.verify-gates.result }}" != "success" ]; then
+             [ "${{ needs.verify-gates.result }}" != "success" ] || \\
+             [ "${{ needs.test-egress-proxy.result }}" != "success" ]; then
             echo "CI 检查未全部通过！"
             echo "SQLite:   ${{ needs.test-sqlite.result }}"
             echo "PG:       ${{ needs.test-postgres.result }}"
@@ -1277,6 +1278,7 @@ jobs:
             echo "Coverage: ${{ needs.coverage.result }}"
             echo "MCP HTTP: ${{ needs.mcp-http-smoke.result }}"
             echo "Verify gates: ${{ needs.verify-gates.result }}"
+            echo "Egress proxy: ${{ needs.test-egress-proxy.result }}"
             exit 1
           fi
           echo "🎉 所有 CI 检查均已顺利通过！"

@@ -175,11 +175,18 @@ async function enterDiyMode(page: Page) {
     entryEvidence.push(
       `requestfailed: ${req.url()} ${req.failure()?.errorText || ''}`.slice(0, 300),
     );
-  // 403 只走 response 不走 requestfailed：把 4xx/5xx 的 URL 也记下来，
-  // 否则只知道“有两次 403”却不知道是谁。
+  // 403 只走 response 不走 requestfailed：把 4xx/5xx 的 URL 与响应体都记下来，
+  // 否则只知道“有两次 403”却不知道是哪道门（CSRF / 策略 / 身份 / 中枢 R31）。
   const onResponse = (res: any) => {
-    if (res.status() >= 400)
+    if (res.status() >= 400) {
       entryEvidence.push(`response: ${res.status()} ${res.url()}`.slice(0, 300));
+      res
+        .text()
+        .then((t: string) => {
+          if (t) entryEvidence.push(`response-body: ${res.status()} ${t.slice(0, 200)}`);
+        })
+        .catch(() => {});
+    }
   };
   page.on('console', onConsole);
   page.on('pageerror', onPageError);
@@ -222,6 +229,8 @@ async function enterDiyMode(page: Page) {
           ),
           diyEditingAttr: document.documentElement.getAttribute('data-diy-editing'),
           toolbarPresent: !!document.querySelector('[data-testid="diy-toolbar"]'),
+          mainContentPresent: !!document.querySelector('#main-content'),
+          domNodes: document.querySelectorAll('*').length,
         };
       })
       .catch((e) => ({ error: String(e) }));

@@ -118,16 +118,26 @@ export function buildReportingEndpointsValue(reportUri: string): string {
 /**
  * 档位解析（proxy 运行时与 next.config.js 构建期同口径）：
  * NAVHUB_CSP=off 全关；NAVHUB_CSP=1 enforce（优先于 report-only）；
- * NAVHUB_CSP_REPORT_ONLY=0 且未开 enforce 时全关；其余默认 report-only。
+ * NAVHUB_CSP_REPORT_ONLY=1 回观察档（逃生门）；dev 默认观察档（Next dev
+ * HMR 依赖 eval，enforce 会打挂热更新，显式 NAVHUB_CSP=1 仍可强制）；
+ * 其余默认 enforce（2026-12-07 William 拍板：§6.1 nonce 档 enforce
+ * 实测零拦截 + report-only 采集零 CSP 违规，观察证据已齐）。
+ * NAVHUB_CSP_REPORT_ONLY=0 语义为「明确不要观察档」即 enforce（旧口径
+ * 默认观察档时 =0 为全关；彻底关闭改用 NAVHUB_CSP=off）。
  */
 export function resolveCspMode(env: Record<string, string | undefined>): CspMode {
   if (env.NAVHUB_CSP === 'off') return 'off'
   if (env.NAVHUB_CSP === '1') return 'enforce'
-  if (env.NAVHUB_CSP_REPORT_ONLY === '0') return 'off'
-  return 'report-only'
+  if (env.NAVHUB_CSP_REPORT_ONLY === '1') return 'report-only'
+  if (env.NODE_ENV === 'development') return 'report-only'
+  return 'enforce'
 }
 
-/** nonce 路线开关：NAVHUB_CSP_NONCE=1 时由 proxy 按请求下发 CSP。 */
+/**
+ * nonce 路线开关：默认开（2026-12-07 随默认 enforce 一并翻转——enforce
+ * 的实际 XSS 收益在 nonce 档，构建期档 script-src 仍带 'unsafe-inline'
+ * 过渡）；NAVHUB_CSP_NONCE=0 时回构建期路径（next.config.js 下发）。
+ */
 export function cspNonceEnabled(env: Record<string, string | undefined>): boolean {
-  return env.NAVHUB_CSP_NONCE === '1'
+  return env.NAVHUB_CSP_NONCE !== '0'
 }

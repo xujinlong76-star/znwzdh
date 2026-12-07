@@ -1,9 +1,8 @@
 /**
- * CSP 违规上报收集端点（report-only 阶段的落点）。
+ * CSP 违规上报收集端点（默认 enforce 后仍持续收集违规，供回滚判定）。
  *
- * 用法：构建时设置
- *   NAVHUB_CSP_REPORT_ONLY=1
- *   NAVHUB_CSP_REPORT_URI=/api/csp-report
+ * 用法：默认即开启（CSP 策略默认带 report-uri /api/csp-report 与
+ * report-to 双通道）；自定义端点用 NAVHUB_CSP_REPORT_URI 覆盖。
  * 浏览器会把违规以 POST（application/csp-report 或 application/json）送到这里。
  *
  * 安全约束：

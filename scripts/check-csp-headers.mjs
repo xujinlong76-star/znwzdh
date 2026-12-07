@@ -10,9 +10,11 @@
  *
  * 本脚本直接加载同一份 next.config.js，在隔离的 env 档位下调用 headers()，
  * 断言与镜像测试等价的契约：
- *   1. 默认档下发 Report-Only（2026-12-05 R22 行为变更；旧断言「默认不下发」
- *      已过期，本脚本 2026-12-07 §6.1 实施线按 R22 口径更新并补齐新契约）
- *   2. enforce 档下发 Content-Security-Policy
+ *   1. 默认档构建期不下发 CSP（2026-12-07 William 拍板默认 enforce + nonce
+ *      路线默认开：CSP 由 proxy 运行时按请求 nonce 下发 enforce 头，构建期
+ *      只下发基础安全头；旧断言「默认下发 Report-Only」为 R22 观察期口径，
+ *      §6.1 实测证据齐备后按新行为改写）
+ *   2. NAVHUB_CSP_NONCE=0 构建期默认 enforce 下发 Content-Security-Policy
  *   3. report-only 档下发 Content-Security-Policy-Report-Only，且与 enforce **逐字同源**
  *   4. 两个开关同时打开时 enforce 优先，不下发双份
  *   5. NAVHUB_CSP_REPORT_URI 在两个档位都追加 report-uri
@@ -20,7 +22,8 @@
  *   7. docker/docker-compose.yml 暴露 NAVHUB_CSP* 构建参数（保证镜像链路可透传）
  *   8. §6.1 补全指令在列（media-src/frame-src 'self'/worker-src/manifest-src/
  *      img-src blob:/script-src GA 精确域名/report-to + Reporting-Endpoints）
- *   9. NAVHUB_CSP_NONCE=1 时构建期不下发 CSP（proxy 按请求 nonce 下发）
+ *   9. NAVHUB_CSP_NONCE 未设或 =1 时构建期不下发 CSP（nonce 默认开，proxy 按请求 nonce 下发）
+ *  10. dev 默认观察档（NONCE=0 + NODE_ENV=development → Report-Only，HMR 依赖 eval 不被拦）
  *
  * 用法：node scripts/check-csp-headers.mjs
  * 退出码：0 = 契约通过；1 = 契约破坏（CI 可直接判定）。
@@ -43,6 +46,7 @@ const CSP_KEYS = [
   "NEXT_PUBLIC_POSTHOG_HOST",
   "NAVHUB_HSTS",
   "NAVHUB_PUBLIC_URL",
+  "NODE_ENV",
 ];
 
 const BASE_HEADERS = [
@@ -86,18 +90,26 @@ function check(name, fn) {
   }
 }
 
-const off = await headersFor();
-const enforce = await headersFor({ NAVHUB_CSP: "1" });
-const reportOnly = await headersFor({ NAVHUB_CSP_REPORT_ONLY: "1" });
-const both = await headersFor({ NAVHUB_CSP: "1", NAVHUB_CSP_REPORT_ONLY: "1" });
-const withUri = await headersFor({ NAVHUB_CSP: "1", NAVHUB_CSP_REPORT_URI: "https://example.invalid/csp-report" });
+const defaultMode = await headersFor();
+const buildEnforce = await headersFor({ NAVHUB_CSP_NONCE: "0" });
+const enforce = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP: "1" });
+const reportOnly = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP_REPORT_ONLY: "1" });
+const both = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP: "1", NAVHUB_CSP_REPORT_ONLY: "1" });
+const withUri = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP: "1", NAVHUB_CSP_REPORT_URI: "https://example.invalid/csp-report" });
 const nonceMode = await headersFor({ NAVHUB_CSP_NONCE: "1" });
-const cspOff = await headersFor({ NAVHUB_CSP: "off" });
+const cspOff = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP: "off" });
+const devMode = await headersFor({ NAVHUB_CSP_NONCE: "0", NODE_ENV: "development" });
 
-check("默认档下发 Report-Only（R22：默认收集不拦截）", () => {
-  assert.equal(off["content-security-policy"], undefined);
-  assert.match(off["content-security-policy-report-only"] || "", /default-src 'self'/);
-  assert.match(off["content-security-policy-report-only"] || "", /report-uri \/api\/csp-report/);
+check("默认档构建期不下发 CSP（nonce 默认开，proxy 运行时 enforce 下发）", () => {
+  assert.equal(defaultMode["content-security-policy"], undefined);
+  assert.equal(defaultMode["content-security-policy-report-only"], undefined);
+  assert.equal(defaultMode["reporting-endpoints"], undefined);
+  assert.ok(defaultMode["x-content-type-options"], "默认档基础安全头不得缺失");
+});
+check("NONCE=0 构建期默认 enforce（2026-12-07 默认切 enforce）", () => {
+  assert.match(buildEnforce["content-security-policy"] || "", /default-src 'self'/);
+  assert.match(buildEnforce["content-security-policy"] || "", /report-uri \/api\/csp-report/);
+  assert.equal(buildEnforce["content-security-policy-report-only"], undefined);
 });
 check("NAVHUB_CSP=off 彻底不下发 CSP（逃生口）", () => {
   assert.equal(cspOff["content-security-policy"], undefined);
@@ -124,7 +136,7 @@ check("NAVHUB_CSP_REPORT_URI 追加到策略", () => {
   assert.match(withUri["content-security-policy"] || "", /report-uri https:\/\/example\.invalid\/csp-report/);
 });
 check("基础安全头在所有档位始终下发", () => {
-  for (const [label, headers] of [["默认", off], ["enforce", enforce], ["report-only", reportOnly]]) {
+  for (const [label, headers] of [["默认", defaultMode], ["构建期 enforce", buildEnforce], ["report-only", reportOnly]]) {
     for (const key of BASE_HEADERS) {
       assert.ok(headers[key], `${label} 档缺少 ${key}`);
     }
@@ -159,6 +171,10 @@ check("NAVHUB_CSP_NONCE=1 时构建期不下发 CSP（proxy 按请求 nonce 下�
   assert.equal(nonceMode["content-security-policy-report-only"], undefined);
   assert.equal(nonceMode["reporting-endpoints"], undefined);
   assert.ok(nonceMode["x-content-type-options"], "nonce 档基础安全头不得缺失");
+});
+check("dev 默认观察档（NONCE=0 + NODE_ENV=development → Report-Only，不打挂 HMR）", () => {
+  assert.equal(devMode["content-security-policy"], undefined);
+  assert.match(devMode["content-security-policy-report-only"] || "", /default-src 'self'/);
 });
 
 console.log("[csp-contract] CSP 双档位契约测试（无需 Docker）");

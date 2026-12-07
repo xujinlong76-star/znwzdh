@@ -4,7 +4,7 @@ import { cspNonceEnabled } from '@/lib/csp-policy'
 /**
  * 服务端读取本请求 CSP nonce（proxy 以 x-nonce 请求头传入）。
  *
- * 只在 nonce 档（NAVHUB_CSP_NONCE=1）读 headers()：headers() 是动态 API，
+ * 只在 nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）读 headers()：headers() 是动态 API，
  * 在 Cache Components 下会把调用方拖入动态渲染；非 nonce 档直接返回
  * undefined，静态壳与 ISR 行为与改造前一致。nonce 档下页面本就按请求
  * 渲染（nonce 每请求唯一，带 nonce 的 HTML 不可静态缓存），这是该档位

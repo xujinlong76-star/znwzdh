@@ -123,17 +123,18 @@ function resolveHomeViewModeTarget(req: NextRequest): URL | null {
 }
 
 /**
- * CSP nonce 路线（§6.1，NAVHUB_CSP_NONCE=1 时启用）：
+ * CSP nonce 路线（§6.1，默认启用，NAVHUB_CSP_NONCE=0 时关闭回构建期路径）：
  * 按请求生成唯一 nonce，把 nonce 档 CSP 写进响应头，并以 x-nonce 请求头
  * 传给服务端组件（layout/JSON-LD 据此给内联脚本挂 nonce；Next 自身的
  * 内联启动脚本由框架读取响应头 CSP 自动挂 nonce）。
  *
- * 与构建期路径的分工：nonce 档下 next.config.js 不再下发 CSP（构建期
- * 同设 NAVHUB_CSP_NONCE=1），档位（enforce/report-only/off）改在本文件
- * 按运行时 env 求值——这是 nonce 档与构建期档的唯一语义差别，见
- * docs/CSP-ROLLOUT.md。未启用 nonce 时本函数恒返回 null，proxy 行为
- * 与改造前逐字一致（P0-6：首页不进认证路径的硬约束不回退——nonce
- * 生成是本地随机数，不发网络请求）。
+ * 与构建期路径的分工：nonce 档下 next.config.js 不再下发 CSP（构建期与
+ * 运行时同口径，默认两边都开；关须两边同设 NAVHUB_CSP_NONCE=0），档位
+ * （enforce/report-only/off）改在本文件按运行时 env 求值——这是 nonce
+ * 档与构建期档的唯一语义差别，见 docs/CSP-ROLLOUT.md。默认档位为
+ * enforce（2026-12-07 拍板；dev 默认观察档，见 resolveCspMode）。未启用
+ * nonce 时本函数恒返回 null，proxy 行为与改造前逐字一致（P0-6：首页
+ * 不进认证路径的硬约束不回退——nonce 生成是本地随机数，不发网络请求）。
  */
 interface CspNonceContext {
   nonce: string

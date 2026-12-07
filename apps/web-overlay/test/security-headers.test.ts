@@ -7,6 +7,9 @@
  *   1. COOP（same-origin-allow-popups，不伤 OAuth 弹窗登录）+ CORP（same-site）；
  *   2. CSP **report-only** 档位：与 enforce 同源的策略但只收集违规，
  *      先跑一周再决定 enforce（方案原话：「必须先 report-only 跑一周」）。
+ *      2026-12-07 §6.1 实测证据齐备后默认已切 enforce + nonce 路线默认开，
+ *      本文件验构建期 headers() 路径（NAVHUB_CSP_NONCE=0 时的下发口径），
+ *      真默认（nonce 开）构建期不下发的断言在「默认档」内显式验证。
  *
  * 这里直接调 `headers()` 验证三种开关组合下的产物，而不是读源码猜。
  */
@@ -21,6 +24,10 @@ let savedEnv: NodeJS.ProcessEnv | undefined;
 
 beforeEach(() => {
   savedEnv = { ...process.env };
+  // 本文件验构建期 headers() 路径：nonce 路线 2026-12-07 起默认开，构建期
+  // 只在 NAVHUB_CSP_NONCE=0 时下发 CSP，故基线显式关 nonce；真默认（nonce
+  // 开）构建期不下发的断言在对应 it 内删掉此变量验证。
+  process.env.NAVHUB_CSP_NONCE = "0";
 });
 
 afterEach(() => {
@@ -60,25 +67,36 @@ describe("安全响应头：默认档", () => {
     expect(find(headers, "X-Permitted-Cross-Domain-Policies")?.value).toBe("none");
   });
 
-  it("默认下发 Report-Only（不下发 enforce）：2026-12-05 安全审计 R22 行为变更", async () => {
-    // 行为变更原因（不是「改断言凑绿」）：
-    // 旧默认是「什么 CSP 都不下发」，理由是个人部署怕被内联脚本打挂；代价是一旦出现
-    // 任何 HTML 注入，没有第二道防线。R22 按 docs/CSP-ROLLOUT.md 路线要求「至少
-    // 先默认开启 report-only + 上报端点」。
-    // 为什么不是默认 enforce：路线图 §6 要求观察期 ≥7 天、有效报告 ≥200 条、
-    // 核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——本次改动前没有任何一轮满足
-    // 这些门槛的观察数据，直接 enforce 等于跳过路线图。先默认 report-only 跑
-    // 观察期（上报端点默认走内置 /api/csp-report），攒够数据再切 enforce；
-    // 想彻底关掉用 NAVHUB_CSP=off。
+  it("构建期默认 enforce（NONCE=0）：2026-12-07 默认切 enforce", async () => {
+    // 行为变更原因（不是「改断言凑绿」）：R22 时默认 report-only 的理由是
+    // 没有满足 §6 门槛的观察数据、直接 enforce 等于跳过路线图；§6.1 实施线
+    // 已补齐——nonce 档 enforce 实测零拦截（collect-prod-enforce5：11 页
+    // 全 200、cspFailures 0）+ report-only 采集零 CSP 违规，William
+    // 2026-12-07 拍板默认 enforce。构建期路径（NONCE=0）同口径：默认下发
+    // enforce，观察档改由 NAVHUB_CSP_REPORT_ONLY=1 显式打开（见「CSP 三档
+    // 开关」），彻底关闭仍用 NAVHUB_CSP=off。
     delete process.env.NAVHUB_CSP;
     delete process.env.NAVHUB_CSP_REPORT_ONLY;
     delete process.env.NAVHUB_CSP_REPORT_URI;
     const headers = await loadHeaders();
+    expect(find(headers, "Content-Security-Policy-Report-Only")).toBeUndefined();
+    const csp = find(headers, "Content-Security-Policy");
+    expect(csp).toBeDefined();
+    expect(csp!.value).toContain("default-src 'self'");
+    expect(csp!.value).toContain("report-uri /api/csp-report");
+  });
+
+  it("真默认（nonce 开）：构建期不下发 CSP，proxy 运行时 enforce 下发", async () => {
+    delete process.env.NAVHUB_CSP_NONCE;
+    delete process.env.NAVHUB_CSP;
+    delete process.env.NAVHUB_CSP_REPORT_ONLY;
+    const headers = await loadHeaders();
     expect(find(headers, "Content-Security-Policy")).toBeUndefined();
-    const ro = find(headers, "Content-Security-Policy-Report-Only");
-    expect(ro).toBeDefined();
-    expect(ro!.value).toContain("default-src 'self'");
-    expect(ro!.value).toContain("report-uri /api/csp-report");
+    expect(find(headers, "Content-Security-Policy-Report-Only")).toBeUndefined();
+    expect(find(headers, "Reporting-Endpoints")).toBeUndefined();
+    // 运行时档位口径（默认 enforce + nonce 默认开）由 csp-policy.test 守卫；
+    // 基础安全头构建期照常下发，不因 nonce 接管 CSP 而缺失。
+    expect(find(headers, "X-Content-Type-Options")?.value).toBe("nosniff");
   });
 
   it("NAVHUB_CSP=off → 彻底不下发 CSP（个人部署逃生口）", async () => {
@@ -262,9 +280,11 @@ describe("§6.1 策略补全（2026-12-07 实施线）", () => {
     delete process.env.NAVHUB_CSP;
     delete process.env.NAVHUB_CSP_REPORT_URI;
     const headers = await loadHeaders();
-    const ro = find(headers, "Content-Security-Policy-Report-Only")!.value;
-    expect(ro).toContain("report-uri /api/csp-report");
-    expect(ro).toContain("report-to csp-endpoint");
+    // 默认 enforce 后上报双通道随 enforce 头下发（enforce 后仍持续收集违规，
+    // 回滚判定靠它）；断言对象由旧默认的 Report-Only 头改为 enforce 头。
+    const csp = find(headers, "Content-Security-Policy")!.value;
+    expect(csp).toContain("report-uri /api/csp-report");
+    expect(csp).toContain("report-to csp-endpoint");
     const endpoints = find(headers, "Reporting-Endpoints");
     expect(endpoints?.value).toContain('csp-endpoint="/api/csp-report"');
   });
@@ -348,6 +368,7 @@ afterAll(() => {
   delete process.env.NAVHUB_CSP;
   delete process.env.NAVHUB_CSP_REPORT_ONLY;
   delete process.env.NAVHUB_CSP_REPORT_URI;
+  delete process.env.NAVHUB_CSP_NONCE;
   delete process.env.NAVHUB_PUBLIC_URL;
   delete process.env.NAVHUB_COOP;
 });

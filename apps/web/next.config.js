@@ -23,7 +23,7 @@
  *     region1 区域端点与 PostHog 成长埋点端点，media-src/frame-src 'self'/
  *     worker-src/manifest-src/img-src blob:/style 拆分/report-to 逐项
  *     处置依据见 CSP_DIRECTIVES 内注释与 src/lib/csp-policy.ts；
- *     nonce 路线已建成（NAVHUB_CSP_NONCE=1，proxy 按请求下发），
+ *     nonce 路线已建成并默认开启（NAVHUB_CSP_NONCE=0 关，proxy 按请求下发），
  *     上文「nonce 改造另立项」至此落地，unsafe-inline 只保留在非 nonce 档。
  */
 // PostHog 成长埋点直发端点（growth-analytics.ts 以 NEXT_PUBLIC_POSTHOG_HOST
@@ -46,8 +46,10 @@ const CSP_DIRECTIVES = [
   // 投机算式已改为纯递归下降求值（apps/web-overlay/src/lib/arithmetic.ts），
   // 生产 CSP 不再需要 'unsafe-eval'；保留 'unsafe-inline' 是 Next 内联脚本/样式的边界（见文件头注释）。
   // GA 外链脚本给精确域名（enforce 下 GA 不被拦；绝不加 https: 通配）。
-  // nonce 档（NAVHUB_CSP_NONCE=1）由 proxy 按请求下发 'nonce-…' + 'strict-dynamic'
-  // 并去掉 unsafe-inline，本清单是其非 script-src 部分的逐字同源（守卫见
+  // nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）由 proxy 按请求下发
+  // 'self' + 'nonce-…' + 预绘脚本哈希并去掉 unsafe-inline（不用
+  // 'strict-dynamic'：PPR 静态壳实测证伪，见 src/lib/csp-policy.ts），
+  // 本清单是其非 script-src 部分的逐字同源（守卫见
   // test/security-headers.test.ts 与 src/lib/csp-policy.ts）。
   "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
   // style 拆分：elem 保留 unsafe-inline（组件库运行时注入 <style>，如 chart.tsx；
@@ -161,8 +163,8 @@ const nextConfig = {
   // 安全响应头：Docker 自托管走 `next start`，vercel.json 里的头在那种形态下不生效，
   // 因此把头下沉到应用本身，任何部署形态都一致。
   // HSTS 只在明确 https 时下发（http 自托管一旦下发就会被浏览器强制升级）；
-  // CSP 默认 report-only（只收集不拦截），enforce 须等观察期门槛满足后手动开
-  // （NAVHUB_CSP=1），见 docs/CSP-ROLLOUT.md §6 与本文件 CSP_DIRECTIVES 注释。
+  // CSP 默认 enforce + nonce 路线默认开（2026-12-07 拍板，§6.1 实测证据见
+  // docs/CSP-ROLLOUT.md §7）；逃生门 NAVHUB_CSP_REPORT_ONLY=1 / NAVHUB_CSP=off。
   async headers() {
     const hosts = [
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -202,13 +204,16 @@ const nextConfig = {
     if (hsts) {
       hosts.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }
-    // CSP（R22，2026-12-05 改默认）：默认开启 report-only，上报端点默认走内置
-    // /api/csp-report（不配 NAVHUB_CSP_REPORT_URI 时的默认值）。
-    // 为什么不是默认 enforce：docs/CSP-ROLLOUT.md §6 要求观察期 ≥7 天、有效报告
-    // ≥200 条、核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——本次改动前没有任何
-    // 一轮满足这些门槛的观察数据，直接 enforce 等于跳过路线图。先默认 report-only
-    // 跑观察期、攒够数据再切 enforce；个人部署想彻底关掉用 NAVHUB_CSP=off
-    // （或 NAVHUB_CSP_REPORT_ONLY=0）。
+    // CSP（2026-12-07 改默认 enforce + nonce 路线默认开）：默认由 proxy 按
+    // 请求 nonce 下发 enforce 头（本文件构建期不下发，见下方 cspNonceMode）；
+    // 上报端点默认走内置 /api/csp-report（不配 NAVHUB_CSP_REPORT_URI 时的
+    // 默认值），enforce 后仍持续收集违规供回滚判定。
+    // 为什么现在敢默认 enforce：R22 时默认 report-only 的理由是没有任何一轮
+    // 满足 §6 门槛的观察数据；§6.1 实施线已补齐——nonce 档 enforce 实测零
+    // 拦截（11 页全 200、cspFailures 0）+ report-only 采集零 CSP 违规，
+    // William 2026-12-07 拍板切默认（知晓 nonce 档路由动态化代价，见
+    // docs/CSP-ROLLOUT.md §7）。逃生门：NAVHUB_CSP_REPORT_ONLY=1 回观察档、
+    // NAVHUB_CSP=off 全关、NAVHUB_CSP_NONCE=0 回本文件构建期路径。
     // 注意：Next 的 headers() 在 `next build` 时求值并写入 routes-manifest，
     // 因此 CSP 开关是**构建期**环境变量；运行时改 env 不会生效（Docker 用 --build-arg 传入）。
     // 两种档位共用 CSP_DIRECTIVES（唯一事实源），避免「观察策略」与「拦截策略」漂移；
@@ -219,20 +224,26 @@ const nextConfig = {
     // Reporting-Endpoints 头声明 report-to 的端点名映射。
     const cspValue = `${CSP_DIRECTIVES}; report-uri ${cspReportUri}; report-to csp-endpoint`;
     const cspOff = process.env.NAVHUB_CSP === "off";
-    // nonce 档（NAVHUB_CSP_NONCE=1）：CSP 改由 proxy 按请求生成 nonce 下发
-    // （src/proxy.ts + src/lib/csp-policy.ts），构建期不再下发 CSP 与
-    // Reporting-Endpoints，避免双份策略。档位（enforce/report-only/off）
+    // nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）：CSP 改由 proxy 按请求生成
+    // nonce 下发（src/proxy.ts + src/lib/csp-policy.ts），构建期不再下发 CSP
+    // 与 Reporting-Endpoints，避免双份策略。档位（enforce/report-only/off）
     // 仍由 NAVHUB_CSP* 决定，只是改在 proxy 运行时求值——nonce 档下
     // NAVHUB_CSP* 成为运行时变量（与本文件其余构建期开关不同，见
-    // docs/CSP-ROLLOUT.md nonce 节）。注意构建期与运行时必须同设
-    // NAVHUB_CSP_NONCE=1：只设运行时会双下发，只设构建期会无 CSP。
-    const cspNonceMode = process.env.NAVHUB_CSP_NONCE === "1";
-    if (!cspNonceMode && !cspOff && process.env.NAVHUB_CSP === "1") {
+    // docs/CSP-ROLLOUT.md nonce 节）。构建期与运行时必须同口径：默认两边
+    // 都是开；关 nonce 须构建期与运行时同设 NAVHUB_CSP_NONCE=0，只设一边
+    // 会双下发或无 CSP。
+    const cspNonceMode = process.env.NAVHUB_CSP_NONCE !== "0";
+    // 构建期档位与 lib/csp-policy.ts resolveCspMode 逐字同口径（守卫断言）：
+    // off 全关；NAVHUB_CSP=1 enforce（优先于观察档）；REPORT_ONLY=1 观察档；
+    // dev 默认观察档（HMR 依赖 eval）；其余默认 enforce（2026-12-07 拍板）。
+    const cspReportOnly =
+      process.env.NAVHUB_CSP !== "1" &&
+      (process.env.NAVHUB_CSP_REPORT_ONLY === "1" || process.env.NODE_ENV === "development");
+    if (!cspNonceMode && !cspOff && !cspReportOnly) {
       hosts.push({ key: "Content-Security-Policy", value: cspValue });
       hosts.push({ key: "Reporting-Endpoints", value: `csp-endpoint="${cspReportUri}"` });
-    } else if (!cspNonceMode && !cspOff && process.env.NAVHUB_CSP_REPORT_ONLY !== "0") {
-      // 默认 report-only（含显式 NAVHUB_CSP_REPORT_ONLY=1）；两个开关同时打开时
-      // enforce 优先：只下发 enforce，避免同源策略双份报告。
+    } else if (!cspNonceMode && !cspOff) {
+      // 观察档：只下发 Report-Only，避免同源策略双份报告。
       hosts.push({ key: "Content-Security-Policy-Report-Only", value: cspValue });
       hosts.push({ key: "Reporting-Endpoints", value: `csp-endpoint="${cspReportUri}"` });
     }
@@ -293,6 +304,25 @@ const nextConfig = {
         source: "/sites",
         has: [{ type: "query", key: "page", value: "(?<n>[2-9]|[1-9][0-9]+)" }],
         destination: "/sites/p/:n",
+        permanent: true,
+      },
+      {
+        // 第 1 页变体 `/sites/p/1` → `/sites`（永久）。
+        // 为什么放配置层而不只留页面 permanentRedirect：页面跳转在流式壳
+        // 之后才抛，壳已刷出 HTTP 200 就改不了状态码（CI 线上抽查实测
+        // `/sites/p/1` 回 200）。配置层跳转在渲染前执行，不受流式竞态
+        // 影响；页面里的跳转保留作兜底。
+        // 注意：不要写到 apps/web/next.config.js——vendor 步骤会把本文件
+        // （overlay）覆盖过去，那边的改动构建期即被抹掉（2026-12-07 实测）。
+        source: "/sites/p/1",
+        destination: "/sites",
+        permanent: true,
+      },
+      {
+        // 分类第 1 页变体 `/category/{slug}/p/1` → `/category/{slug}`（永久）。
+        // 同上：配置层兜底页面跳转。
+        source: "/category/:slug/p/1",
+        destination: "/category/:slug",
         permanent: true,
       },
     ];

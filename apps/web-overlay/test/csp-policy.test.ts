@@ -10,12 +10,12 @@
  *    同源 chunk 靠 'self' 放行，内联脚本靠 nonce+哈希，两者缺一不可；
  *  - 除 script-src 外，其余指令与构建期策略逐字一致（观察/拦截同一套策略，
  *    只差脚本信任机制）；
- *  - 档位解析与 next.config.js 同口径：off > enforce > report-only(默认)，
- *    nonce 开关独立于档位。
+ *  - 档位解析与 next.config.js 同口径：off > enforce(默认) > report-only，
+ *    nonce 路线默认开（NAVHUB_CSP_NONCE=0 关），开关独立于档位。
  */
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { buildCspDirectives, buildCspHeaderValue, resolveCspMode } from '../src/lib/csp-policy'
+import { buildCspDirectives, buildCspHeaderValue, cspNonceEnabled, resolveCspMode } from '../src/lib/csp-policy'
 import { PREPAINT_SCRIPT_HASHES } from '../src/lib/csp-script-hashes'
 import { buildThemePrepaintScript } from '../src/lib/theme-bootstrap'
 import { DENSITY_PREPAINT_SCRIPT } from '../src/lib/density-bootstrap'
@@ -109,13 +109,35 @@ describe('首屏预绘脚本哈希白名单（nonce 档静态壳放行）', () =
 })
 
 describe('CSP 档位解析（proxy 运行时口径）', () => {
-  it('默认 report-only；NAVHUB_CSP=1 enforce；off 全关', () => {
-    expect(resolveCspMode({})).toBe('report-only')
+  it('默认 enforce（2026-12-07 拍板）；REPORT_ONLY=1 回观察档；off 全关；dev 默认观察档', () => {
+    // 行为变更原因（非凑绿）：旧断言「默认 report-only」是 R22 观察期口径
+    // （当时无满足 §6 门槛的观察数据）；§6.1 实施线已补齐证据——nonce 档
+    // enforce 实测零拦截（collect-prod-enforce5：11 页全 200、console 0、
+    // cspFailures 0）+ report-only 采集零 CSP 违规，William 2026-12-07
+    // 拍板切默认 enforce（知晓 nonce 档路由动态化代价）。断言按新行为改写。
+    expect(resolveCspMode({})).toBe('enforce')
     expect(resolveCspMode({ NAVHUB_CSP: '1' })).toBe('enforce')
+    expect(resolveCspMode({ NAVHUB_CSP_REPORT_ONLY: '1' })).toBe('report-only')
     expect(resolveCspMode({ NAVHUB_CSP: 'off' })).toBe('off')
     expect(resolveCspMode({ NAVHUB_CSP: 'off', NAVHUB_CSP_REPORT_ONLY: '1' })).toBe('off')
-    expect(resolveCspMode({ NAVHUB_CSP_REPORT_ONLY: '0' })).toBe('off')
+    // REPORT_ONLY=0 旧口径为 off（默认观察档时代「关掉 RO」即全关）；默认
+    // enforce 后 =0 语义为「明确不要观察档」即 enforce，彻底关闭改用
+    // NAVHUB_CSP=off（上一条已覆盖）。
+    expect(resolveCspMode({ NAVHUB_CSP_REPORT_ONLY: '0' })).toBe('enforce')
     // enforce 优先于 report-only（与 next.config.js 同口径）
     expect(resolveCspMode({ NAVHUB_CSP: '1', NAVHUB_CSP_REPORT_ONLY: '1' })).toBe('enforce')
+    // dev 默认观察档：Next dev HMR 依赖 eval，enforce 会打挂热更新；
+    // 显式 NAVHUB_CSP=1 仍可强制 enforce 做 dev 验证。
+    expect(resolveCspMode({ NODE_ENV: 'development' })).toBe('report-only')
+    expect(resolveCspMode({ NODE_ENV: 'development', NAVHUB_CSP: '1' })).toBe('enforce')
+    expect(resolveCspMode({ NODE_ENV: 'production' })).toBe('enforce')
+  })
+
+  it('nonce 路线默认开；NAVHUB_CSP_NONCE=0 回构建期路径', () => {
+    // 默认开的依据：enforce 的实际 XSS 收益在 nonce 档（构建期档 script-src
+    // 仍带 'unsafe-inline' 过渡）；§6.1 enforce 实测证据即 nonce 档产物。
+    expect(cspNonceEnabled({})).toBe(true)
+    expect(cspNonceEnabled({ NAVHUB_CSP_NONCE: '1' })).toBe(true)
+    expect(cspNonceEnabled({ NAVHUB_CSP_NONCE: '0' })).toBe(false)
   })
 })

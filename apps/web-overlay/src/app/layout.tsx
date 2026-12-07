@@ -41,6 +41,7 @@ import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
+import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
@@ -258,7 +259,7 @@ export default async function RootLayout({
   // #419）。nonce 档下用 connection() 把路由切到按请求动态渲染，框架
   // 才能给自身内联脚本盖 nonce——这是 §7 已写明的代价（整页 HTML
   // 静态缓存让位于脚本信任收紧），只在 nonce 档付出，非 nonce 档零影响。
-  if (process.env.NAVHUB_CSP_NONCE === '1') await connection()
+  if (cspNonceEnabled(process.env)) await connection()
   // 站点设置里两个「以前能存不能生效」的字段：默认主题与链接打开方式。
   // generateMetadata 已经读同一份配置（进程内 2.5s 缓存 + Next Data Cache），
   // 这里不会多打一次中枢。
@@ -278,7 +279,7 @@ export default async function RootLayout({
   const rawGaId = process.env.GA_ID
   const safeGaId = rawGaId && /^G-[A-Z0-9]+$/.test(rawGaId) ? rawGaId : null
   const gaId = safeGaId
-  // CSP nonce 档（NAVHUB_CSP_NONCE=1）分工（Cache Components 兼容）：
+  // CSP nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）分工（Cache Components 兼容）：
   // 首屏预绘脚本（主题/密度/字号/长辈/高对比/插件护盾）内容是编译期
   // 常量，靠 script-src 的 sha256 哈希放行（lib/csp-script-hashes.ts），
   // 不读 headers()、不拖动态渲染；每请求 nonce 只给真正动态的脚本

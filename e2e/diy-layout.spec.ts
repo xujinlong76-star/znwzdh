@@ -159,44 +159,61 @@ async function openPackPanel(page: Page) {
 }
 
 async function enterDiyMode(page: Page) {
-  test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
+  test.setTimeout(300_000); // 进入重试（2 轮）+90s 补卡轮询+拖拽，90s 全局预算不够
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
 
-  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）。
+  // F48-1 根因：旧代码用 hydratedPill.count() 分支——pill 尚未渲染时 count()
+  // 为 0，走 800ms 分支后直接点开关；CI 负载（4 workers 共用一台 prod
+  // server）下水合常超过 800ms，首击被吞；3 次重试又只在原地重等同一批
+  // 12s 窗口，水合完成前预算即耗尽，工具栏恒不出现（main 0e9d77d9 与
+  // #477 f6cfdd64 两次独立 run 同一症状、不同用例）。改为无条件等 pill
+  // 出现（上限 15s；pill 若确实不存在也不致命，继续往下走）。
   const hydratedPill = page.getByText('实时协同就绪').first();
-  if (await hydratedPill.count().catch(() => 0)) {
-    await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
-  } else {
-    await page.waitForTimeout(800);
-  }
+  const waitHydrated = () =>
+    hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
+  await waitHydrated();
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
   const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
-  // 冷启动/负载下首击可能被水合吞掉（本地与 CI 实证工具栏恒不出现）：
-  // 有界重试「点开关 → 对话框补点 → 快捷键」直到工具栏真实出现，断言不变
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (await toolbar.isVisible().catch(() => false)) break;
-    if (await toggleBtn.isVisible().catch(() => false)) {
-      await toggleBtn.click().catch(() => {});
-      const winner = await Promise.race([
-        startBtn.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'dialog' as const),
-        toolbar.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'toolbar' as const),
-      ]).catch(() => 'none' as const);
-      if (winner === 'dialog') {
-        await startBtn.click().catch(() => {});
-      } else if (winner === 'none') {
+  // 冷启动/负载下首击可能被水合吞掉：有界重试「点开关 → 对话框补点 →
+  // 快捷键」直到工具栏真实出现，断言不变。工具栏是 dynamic(ssr:false)
+  // 懒加载分片，CI 负载下挂载慢于 12s，窗口放宽到 20s。
+  async function tryEnter(): Promise<boolean> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (await toolbar.isVisible().catch(() => false)) return true;
+      if (await toggleBtn.isVisible().catch(() => false)) {
+        await toggleBtn.click().catch(() => {});
+        const winner = await Promise.race([
+          startBtn.waitFor({ state: 'visible', timeout: 20_000 }).then(() => 'dialog' as const),
+          toolbar.waitFor({ state: 'visible', timeout: 20_000 }).then(() => 'toolbar' as const),
+        ]).catch(() => 'none' as const);
+        if (winner === 'dialog') {
+          await startBtn.click().catch(() => {});
+        } else if (winner === 'none') {
+          await page.keyboard.press(`${MOD_KEY}+e`);
+        }
+      } else {
+        await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
         await page.keyboard.press(`${MOD_KEY}+e`);
       }
-    } else {
-      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
-      await page.keyboard.press(`${MOD_KEY}+e`);
+      const ok = await toolbar
+        .waitFor({ state: 'visible', timeout: 20_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (ok) return true;
     }
-    const ok = await toolbar
-      .waitFor({ state: 'visible', timeout: 12_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (ok) break;
+    return false;
+  }
+
+  // 首轮失败后刷新一次再试：冷启动/首访分片加载失败时，刷新是成本最低的恢复。
+  let entered = await tryEnter();
+  if (!entered) {
+    await reloadPage(page);
+    await page.getByTestId('layout-block').first().waitFor({ state: 'visible', timeout: 25_000 }).catch(() => {});
+    await waitHydrated();
+    entered = await tryEnter();
   }
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });

@@ -125,3 +125,28 @@
 ## 8. 当前状态说明
 
 本文件只记录威胁模型、目标拓扑和验收标准，不代表已经部署 Browser Worker 或 Egress Proxy。当前仓库的导航前 DNS 检查、导航后 URL 检查及 CDP Document IP 复核均不能单独满足上述门槛。未完成网络隔离前，Chromium SSRF 风险仍然开放。
+
+## 9. 代理实现进展（2026-12-07）
+
+新增原型代码：`security/egress-proxy/`
+
+- `main.go`：实现 HTTP CONNECT 隧道（仅 443）与绝对形式 HTTP 转发（仅 80）。
+- DNS 解析使用 `LookupNetIP` 获取 A/AAAA；只要答案中任何地址属于禁止范围就拒绝整个解析结果。
+- 通过 `net.JoinHostPort(已校验IP, port)` 直接建立 TCP 连接，不把原始 hostname 交给后续 socket 再解析；TLS 仍由 Chromium 在隧道内按原 hostname 做证书校验。
+- 拒绝私网、环回、link-local、共享地址、文档/基准测试网段、IPv6 ULA、组播、未指定地址及常见内部域名。
+- `main_test.go` 覆盖 IP 分类、混合公私网 DNS 答案拒绝、私有名称拒绝、端口限制及 IPv6 authority 解析。
+- `Dockerfile` 在构建阶段执行 `go test ./...`，并生成非 root 的 distroless 运行镜像。
+- CI 新增 `test-egress-proxy`，构建该镜像即执行 Go 测试，并纳入 `ci-passed` 聚合门禁。
+
+### 当前原型的明确限制
+
+这还不是可上线的 Chromium 安全边界：
+
+1. 尚未把该代理接入 Docker Compose，也尚未部署 Browser Worker。
+2. 尚未让 Chromium 两条启动路径（外部 CDP 截图、API 内 Playwright Vision）统一迁移。
+3. 代理仅开放 HTTP 80 与 HTTPS CONNECT 443；自定义端口会 fail-closed。HTTP Upgrade/WebSocket 不支持，WSS 可通过 CONNECT 隧道。
+4. 代理自身仍需部署在受控网络中；必须用容器网络/宿主机防火墙确保 Worker 无直连路径，且代理是唯一公网出口。
+5. 尚未完成真实 DNS rebinding 网络集成测试、容器 direct-egress 负向测试、IPv6 网络集成测试和浏览器子资源 E2E。
+6. 代理当前没有应用层认证；只允许部署在专用 internal network，禁止发布宿主机端口或暴露公网。
+
+因此即使该原型的单元测试通过，也不能把 Chromium SSRF P0 标记为已修复。必须完成第 7 节全部上线门槛。

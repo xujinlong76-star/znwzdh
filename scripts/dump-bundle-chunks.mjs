@@ -145,4 +145,30 @@ for (const routeKey of Object.keys(manifest.pagesChunkGroupBootstrapParams ?? {}
     console.log(`  ${r.file} :: ${marks}`)
     if (fp.modules.length) console.log(`      modules: ${fp.modules.join(' | ')}`)
   }
+  // 模块→chunk 映射：RSC 清单的 clientModules 键就是模块路径，
+  // 直接回答“这个大 chunk 里装了哪些源码模块”。
+  const cleanMod = (id) =>
+    id
+      .replace(/^\[project\]\//, '')
+      .replace(/ \[app-client\] \(ecmascript\)$/, '')
+      .replace(/^apps\/web\/src\//, 'src/')
+  const chunkMods = new Map()
+  if (man) {
+    for (const [modId, info] of Object.entries(man.clientModules ?? {})) {
+      if (info.async) continue
+      for (const c of info.chunks ?? []) {
+        const disk = toDisk(c)
+        if (asyncChunks.has(disk)) continue
+        if (!chunkMods.has(disk)) chunkMods.set(disk, [])
+        chunkMods.get(disk).push(cleanMod(modId))
+      }
+    }
+  }
+  console.log(`--- 模块→chunk 映射（前 ${Math.min(8, rows.length)} 大 chunk）---`)
+  for (const r of rows.slice(0, 8)) {
+    const mods = [...new Set(chunkMods.get(r.file) ?? [])]
+    console.log(`  ${r.file} (${r.bytes} B)：${mods.length} 个客户端模块`)
+    for (const m of mods.slice(0, 15)) console.log(`      - ${m}`)
+    if (mods.length > 15) console.log(`      … 还有 ${mods.length - 15} 个`)
+  }
 }

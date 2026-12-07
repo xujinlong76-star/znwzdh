@@ -21,12 +21,15 @@ type Resolver interface {
 }
 
 type Proxy struct {
-	resolver Resolver
-	dialer   net.Dialer
+	resolver   Resolver
+	dialer     net.Dialer
+	dialContext func(context.Context, string, string) (net.Conn, error)
 }
 
 func NewProxy(resolver Resolver) *Proxy {
-	return &Proxy{resolver: resolver, dialer: net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}}
+	p := &Proxy{resolver: resolver, dialer: net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}}
+	p.dialContext = p.dialer.DialContext
+	return p
 }
 
 func (p *Proxy) resolvePublic(ctx context.Context, host string) (netip.Addr, error) {
@@ -114,7 +117,7 @@ func (p *Proxy) serveConnect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "CONNECT target rejected", http.StatusForbidden)
 		return
 	}
-	upstream, err := p.dialer.DialContext(r.Context(), "tcp", net.JoinHostPort(ip.String(), port))
+	upstream, err := p.dialContext(r.Context(), "tcp", net.JoinHostPort(ip.String(), port))
 	if err != nil {
 		http.Error(w, "upstream unavailable", http.StatusBadGateway)
 		return
@@ -176,7 +179,7 @@ func (p *Proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		DisableKeepAlives: true,
 		ResponseHeaderTimeout: 15 * time.Second,
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return p.dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			return p.dialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		},
 	}
 	defer transport.CloseIdleConnections()

@@ -109,7 +109,10 @@ async function postWithRateLimitRetry(
   url: string,
   label: string,
 ) {
-  for (let attempt = 0; attempt < 4; attempt++) {
+  // 并行分片共用同一 IP 限流桶（安装路由 30/min），窗口 1 分钟：
+  // 等待必须吃满服务端 retry 秒数（旧 40s 上限会提前重试、4 次耗尽，
+  // round10 CI 实证），次数放宽到 10，断言不变（最终必须成功）。
+  for (let attempt = 0; attempt < 10; attempt++) {
     const res = await request.post(url, { data: {} });
     if (res.status() === 409) return; // 共享 stamp 下同身份重复安装/星标：幂等成功
     if (res.status() !== 429) {
@@ -117,11 +120,11 @@ async function postWithRateLimitRetry(
       return;
     }
     const body = await res.text();
-    const m = body.match(/retry in (\d+) seconds/);
-    const waitMs = Math.min(40_000, (m ? Number(m[1]) : 10) * 1000 + 1000);
+    const m = body.match(/retry in (\d+) seconds/) ?? body.match(/"retryAfterSeconds"\s*:\s*(\d+)/);
+    const waitMs = Math.min(65_000, (m ? Number(m[1]) : 15) * 1000 + 1000);
     await new Promise((r) => setTimeout(r, waitMs));
   }
-  throw new Error(`${label} 429 重试 4 次仍限流`);
+  throw new Error(`${label} 429 重试 10 次仍限流`);
 }
 
 async function installAs(request: APIRequestContext, slug: string, anonId: string) {

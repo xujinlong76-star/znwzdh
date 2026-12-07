@@ -201,7 +201,7 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     await expect(page.getByText('你尚未安装任何插件，前往市场一键开启')).toBeVisible();
   });
 
-  test('已安装页卸载：原生 confirm 确认 → 横幅回执 → 计数回落到 0', async ({ page }) => {
+  test('已安装页卸载：确认弹窗 → 横幅回执 → 计数回落到 0', async ({ page }) => {
     const stamp = Date.now().toString(36);
     const name = `E2E 管家卸载包 ${stamp}`;
     const slug = `e2e-installed-uninstall-${stamp}`;
@@ -217,13 +217,16 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     expect(await readInstalledCount(page)).toBe(1);
 
-    // 已安装页卸载走原生 confirm（U-38 教训）：先接管再点，否则
-    // Playwright 默认自动拒绝、点了等于没点；横幅出现即证明 confirm 被接受、
-    // 卸载真实发生（拒绝时不会有横幅）。首点可能丢在未水合按钮上，
-    // 用常驻接管 + 轮询点按（卸载后按钮消失，不会重复触发）
-    page.on('dialog', (dialog) => dialog.accept());
+    // 已安装页卸载已改自定义确认弹窗（批 F B12，替代 window.confirm）：
+    // 点「卸载插件」→ 弹窗「确定要卸载「…」吗？」→ 点弹窗「卸载」→ 横幅回执。
+    // 两段都用首点容错点按（round10 CI 实证：旧原生 confirm 探针永假）。
+    const confirmDialog = page.getByRole('dialog');
     await clickUntilVisible(
       page.getByRole('button', { name: `卸载插件 ${name}` }),
+      confirmDialog.getByText(`确定要卸载「${name}」吗？`),
+    );
+    await clickUntilVisible(
+      confirmDialog.getByRole('button', { name: '卸载', exact: true }),
       page.getByText(`已成功卸载插件「${name}」，关联站点与分类已同步清理`),
     );
     await expect(
@@ -328,21 +331,26 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     }
     await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
 
-    // 版本演进时间轴：v1 与 v2 都在列，v1 行可回滚（Tab 首点容错）
+    // 版本演进时间轴：v1 与 v2 都在列，v1 行可回滚（Tab 首点容错）。
+    // 探针必须用面板独有元素「回滚到此版本」：v2.0.0 文本在详情页头
+    // 本就可见，拿它当探针会假阳性跳过点按（round10 CI 实证）。
     await clickUntilVisible(
       page.getByRole('tab', { name: '版本演进' }),
-      page.getByText('v2.0.0', { exact: true }).first(),
+      page.getByRole('button', { name: '回滚到此版本' }),
     );
     await expect(page.getByText('v2.0.0', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('v1.0.0', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: '回滚到此版本' })).toBeVisible();
 
-    // 回滚确认走原生 confirm（U-38 教训）：先接管再点，否则点了等于没点；
-    // 回滚成功 toast 即证明 confirm 被接受、回滚真实发生。首点容错用常驻
-    // 接管 + 轮询点按（回滚后按钮消失，不会重复触发）
-    page.on('dialog', (dialog) => dialog.accept());
+    // 回滚确认已改自定义弹窗（批 F B12，替代 window.confirm）：
+    // 点「回滚到此版本」→ 弹窗「确定要回滚到 v1.0.0 吗？」→ 点「回滚」→ 成功 toast。
+    const rollbackDialog = page.getByRole('dialog');
     await clickUntilVisible(
       page.getByRole('button', { name: '回滚到此版本' }),
+      rollbackDialog.getByText('确定要回滚到 v1.0.0 吗？'),
+    );
+    await clickUntilVisible(
+      rollbackDialog.getByRole('button', { name: '回滚', exact: true }),
       page.getByText(/已回滚到 v1\.0\.0/),
     );
     await expect(page.getByText(/已回滚到 v1\.0\.0/)).toBeVisible({ timeout: 15_000 });

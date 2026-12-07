@@ -205,9 +205,12 @@ async function openGuideRegion(page: Page) {
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   const guideTab = dialog.getByRole('tab', { name: '新手向导与设首页' });
-  // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态
-  if ((await guideTab.getAttribute('aria-selected')) !== 'true') await guideTab.click();
   const region = dialog.getByRole('region', { name: '新手引导' });
+  // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态。
+  // Tab 首点同样可能丢在未水合节点上（本地 flaky 实证），用容错点按直到引导区可见。
+  if ((await guideTab.getAttribute('aria-selected')) !== 'true') {
+    await clickUntilVisible(guideTab, region);
+  }
   await expect(region).toBeVisible({ timeout: 10_000 });
   return { dialog, region };
 }

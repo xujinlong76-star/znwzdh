@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig, type AppConfig } from "../src/config.ts";
+import { signIdentity } from "../src/identity-signature.ts";
 import {
   evaluatePluginAudit,
   executeAutoAuditAndPublish,
@@ -23,6 +24,7 @@ let stub: Server;
 let stubUrl: string;
 /** 本地模型桩的应答，由各用例改写：既能测「模型说 approve/reject」，也能测「模型说胡话」 */
 let stubReply: { status: number; content: string };
+const TEST_IDENTITY_SECRET = "test-identity-secret-for-p0-guards";
 let baseQuota: AppConfig["llmQuota"];
 let baseLlm: AppConfig["llm"];
 
@@ -74,6 +76,8 @@ beforeAll(async () => {
     mode: "lite",
     sqlitePath: join(dir, "auditor.db"),
     auth: { enabled: false },
+    identitySecret: TEST_IDENTITY_SECRET,
+    identitySignatureStrict: false,
     embedding: { enabled: false },
     llm: {
       baseUrl: stubUrl,
@@ -736,4 +740,68 @@ describe("P0-1 上架裁决只认平台系统模型 + 静态扫描全覆盖", ()
     const ssrf = res.checks.find((c) => c.name.includes("内网穿透防护"));
     expect(ssrf?.passed).toBe(false);
   }, SLOW_AUDIT_MS);
+});
+
+
+/**
+ * 后端 P0 回归（自 #382 抢救：源码 hunks 已由 #428 落地 main，仅测试是新增的）。
+ * 锁住三处已落地行为：图谱节点尺寸读真实 visitCount、批量归类真本地兜底、
+ * 备份导入 pluginSlug/空 slug 兼容。
+ */
+describe("后端 P0 回归：图谱访问量与批量归类真兜底", () => {
+  it("知识图谱站点节点尺寸读取真实 visitCount", async () => {
+    await ctx.repo.createCategory({ id: "graph-visit-test", title: "图谱访问量测试" });
+    const site = await ctx.repo.createSite({ url: "https://graph-visit.example.com", title: "访问量测试站", categoryId: "graph-visit-test" });
+    await ctx.repo.run("UPDATE sites SET visit_count = 6 WHERE id = ?", [site.id]);
+    const response = await app.inject({ method: "GET", url: "/api/graph/mesh" });
+    expect(response.statusCode).toBe(200);
+    const node = (response.json() as { nodes: Array<{ id: string; val: number }> }).nodes.find((item) => item.id === `site_${site.id}`);
+    expect(node).toBeTruthy();
+    expect(node!.val).toBe(14);
+  });
+
+  it("AI 批量归类上游失败时返回真实本地分类结果，不再返回空 502", async () => {
+    stubReply = { status: 500, content: "upstream unavailable" };
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/sites/batch-classify",
+      payload: {
+        categories: [{ slug: "ai-tools", label: "AI 工具" }],
+        items: [{ id: "bm-local-1", title: "AI 编码工具", url: "https://ai-tools.example.com", folder: "AI 工具" }],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    // 注：main 的 localFallback/合并返回均无 ok 字段（#428 重建版），只断言 success。
+    expect(body.success).toBe(true);
+    expect(body.fallback).toBe(true);
+    expect(body.model).toBe("local-rules");
+    expect(body.results[0].categorySlug).toBe("ai-tools");
+    expect(body.results[0].source).toBe("local");
+    expect(body.results[0].confidence).toBe("high");
+  }, SLOW_AUDIT_MS);
+});
+
+
+describe("后端 P0 回归：官方备份插件字段兼容", () => {
+  it("导入 pluginSlug 与空 slug 的官方导出形状，不因单条已删除插件数据整单失败", async () => {
+    const identity = "github:backup-import-p0";
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/me/import",
+      headers: {
+        "x-navhub-user-id": identity,
+        "x-navhub-identity-signature": signIdentity(TEST_IDENTITY_SECRET, identity),
+      },
+      payload: {
+        schemaVersion: 1,
+        pluginStars: [{ slug: null, starredAt: 1700000000000 }],
+        pluginReviews: [{ slug: null, pluginSlug: null, rating: 5, title: "旧评价", content: "对应插件已删除" }],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().ok).toBe(true);
+    expect(response.json().starsSkippedMissing).toBe(1);
+    expect(response.json().reviewsSkippedMissing).toBe(1);
+  });
 });

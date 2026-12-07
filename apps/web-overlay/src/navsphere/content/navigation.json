@@ -13803,6 +13803,119 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-gateway-and-traffic",
+          "title": "网关与流量",
+          "description": "负载均衡、服务网格与流量治理",
+          "parentId": "reg-backend-and-cloud",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-36fec9ad3e59",
+              "hubId": "nav-36fec9ad3e59",
+              "title": "Cloudflare",
+              "href": "https://www.cloudflare.com/",
+              "description": "CDN、DNS、Workers 边缘计算与 Pages 部署",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "cdn",
+                "边缘计算"
+              ]
+            },
+            {
+              "id": "nav-9f71b1c650cf",
+              "hubId": "nav-9f71b1c650cf",
+              "title": "F5 Networks",
+              "href": "https://www.f5.com/",
+              "description": "企业级流量管理和负载均衡",
+              "icon": "https://www.f5.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "企业级",
+                "负载均衡",
+                "流量管理"
+              ]
+            },
+            {
+              "id": "nav-580fd8ce2d9e",
+              "hubId": "nav-580fd8ce2d9e",
+              "title": "AWS WAF",
+              "href": "https://aws.amazon.com/waf/",
+              "description": "亚马逊云服务的Web应用防火墙",
+              "icon": "https://aws.amazon.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "AWS",
+                "WAF",
+                "安全防护"
+              ]
+            },
+            {
+              "id": "nav-1dc7b78588aa",
+              "hubId": "nav-1dc7b78588aa",
+              "title": "Akamai",
+              "href": "https://www.akamai.com/",
+              "description": "全球领先的CDN和安全服务",
+              "icon": "https://www.akamai.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "CDN",
+                "边缘计算",
+                "内容分发"
+              ]
+            },
+            {
+              "id": "nav-ffc4fffbcce5",
+              "hubId": "nav-ffc4fffbcce5",
+              "title": "Imperva",
+              "href": "https://www.imperva.com/",
+              "description": "专业的Web应用防火墙服务商",
+              "icon": "https://www.imperva.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "WAF",
+                "数据库安全",
+                "DDoS"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-observability-and-monitoring",
+          "title": "可观测与监控",
+          "description": "指标、日志、链路与告警平台",
+          "parentId": "reg-backend-and-cloud",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-b4e996823e89",
+              "hubId": "nav-b4e996823e89",
+              "title": "Sentry",
+              "href": "https://sentry.io/welcome",
+              "description": "应用错误监控与性能追踪平台，实时定位线上异常",
+              "icon": "/brand-icons/sentry.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "监控"
+              ]
+            },
+            {
+              "id": "nav-f8eeb9a27a4a",
+              "hubId": "nav-f8eeb9a27a4a",
+              "title": "Grafana",
+              "href": "https://grafana.com",
+              "description": "开源可观测性仪表盘，指标、日志与链路可视化",
+              "icon": "/brand-icons/grafana.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "监控"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -16023,128 +16136,6 @@
               "tags": [
                 "图像编辑",
                 "专业软件"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "reg-devops-and-security",
-      "title": "运维与安全",
-      "icon": "shield",
-      "description": "发布、监控与防护",
-      "enabled": true,
-      "subCategories": [
-        {
-          "id": "reg-gateway-and-traffic",
-          "title": "网关与流量",
-          "description": "负载均衡、服务网格与流量治理",
-          "parentId": "reg-devops-and-security",
-          "enabled": true,
-          "items": [
-            {
-              "id": "nav-36fec9ad3e59",
-              "hubId": "nav-36fec9ad3e59",
-              "title": "Cloudflare",
-              "href": "https://www.cloudflare.com/",
-              "description": "CDN、DNS、Workers 边缘计算与 Pages 部署",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "cdn",
-                "边缘计算"
-              ]
-            },
-            {
-              "id": "nav-9f71b1c650cf",
-              "hubId": "nav-9f71b1c650cf",
-              "title": "F5 Networks",
-              "href": "https://www.f5.com/",
-              "description": "企业级流量管理和负载均衡",
-              "icon": "https://www.f5.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "企业级",
-                "负载均衡",
-                "流量管理"
-              ]
-            },
-            {
-              "id": "nav-580fd8ce2d9e",
-              "hubId": "nav-580fd8ce2d9e",
-              "title": "AWS WAF",
-              "href": "https://aws.amazon.com/waf/",
-              "description": "亚马逊云服务的Web应用防火墙",
-              "icon": "https://aws.amazon.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "AWS",
-                "WAF",
-                "安全防护"
-              ]
-            },
-            {
-              "id": "nav-1dc7b78588aa",
-              "hubId": "nav-1dc7b78588aa",
-              "title": "Akamai",
-              "href": "https://www.akamai.com/",
-              "description": "全球领先的CDN和安全服务",
-              "icon": "https://www.akamai.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "CDN",
-                "边缘计算",
-                "内容分发"
-              ]
-            },
-            {
-              "id": "nav-ffc4fffbcce5",
-              "hubId": "nav-ffc4fffbcce5",
-              "title": "Imperva",
-              "href": "https://www.imperva.com/",
-              "description": "专业的Web应用防火墙服务商",
-              "icon": "https://www.imperva.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "WAF",
-                "数据库安全",
-                "DDoS"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "reg-observability-and-monitoring",
-          "title": "可观测与监控",
-          "description": "指标、日志、链路与告警平台",
-          "parentId": "reg-devops-and-security",
-          "enabled": true,
-          "items": [
-            {
-              "id": "nav-b4e996823e89",
-              "hubId": "nav-b4e996823e89",
-              "title": "Sentry",
-              "href": "https://sentry.io/welcome",
-              "description": "应用错误监控与性能追踪平台，实时定位线上异常",
-              "icon": "/brand-icons/sentry.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "监控"
-              ]
-            },
-            {
-              "id": "nav-f8eeb9a27a4a",
-              "hubId": "nav-f8eeb9a27a4a",
-              "title": "Grafana",
-              "href": "https://grafana.com",
-              "description": "开源可观测性仪表盘，指标、日志与链路可视化",
-              "icon": "/brand-icons/grafana.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "监控"
               ]
             }
           ]
@@ -18517,21 +18508,12 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "reg-academic-research",
-      "title": "学术科研",
-      "icon": "book",
-      "description": "文献、检索与学术出版",
-      "enabled": true,
-      "subCategories": [
+        },
         {
           "id": "reg-literature-search",
           "title": "文献检索",
           "description": "数据库、索引与全文检索入口",
-          "parentId": "reg-academic-research",
+          "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
             {
@@ -18757,7 +18739,7 @@
           "id": "reg-fact-checking",
           "title": "事实核查",
           "description": "论文打假、学术诚信与辟谣平台",
-          "parentId": "reg-academic-research",
+          "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
             {
@@ -18904,7 +18886,7 @@
           "id": "reg-paper-writing",
           "title": "论文写作",
           "description": "写作辅助、排版与引用格式",
-          "parentId": "reg-academic-research",
+          "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
             {
@@ -19105,7 +19087,7 @@
           "id": "reg-academic-community",
           "title": "学术社区",
           "description": "学者社区、预印本与科研机构",
-          "parentId": "reg-academic-research",
+          "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
             {
@@ -19127,7 +19109,7 @@
           "id": "reg-research-management",
           "title": "科研管理",
           "description": "文献管理、项目与实验室工具",
-          "parentId": "reg-academic-research",
+          "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
             {
@@ -20226,6 +20208,42 @@
                 "免费",
                 "票房",
                 "影讯"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-game-platforms",
+          "title": "游戏平台",
+          "description": "PC 与主机商店、折扣比价",
+          "parentId": "reg-entertainment",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-04002a4976ad",
+              "hubId": "nav-04002a4976ad",
+              "title": "Steam",
+              "href": "https://store.steampowered.com",
+              "description": "Valve 游戏平台，PC 游戏购买、下载与社区",
+              "icon": "/brand-icons/store-steampowered.png",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "游戏平台"
+              ]
+            },
+            {
+              "id": "nav-041c7df8ecc8",
+              "hubId": "nav-041c7df8ecc8",
+              "title": "TapTap",
+              "href": "https://www.taptap.cn",
+              "description": "中文手游社区与下载平台，游戏评价与预约",
+              "icon": "/brand-icons/taptap.png",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "游戏平台"
               ]
             }
           ]
@@ -21467,92 +21485,12 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "reg-finance-and-investing",
-      "title": "金融财经",
-      "icon": "layers",
-      "description": "银行、证券、基金与个人财务",
-      "enabled": true,
-      "subCategories": [
-        {
-          "id": "reg-securities-and-quotes",
-          "title": "证券与行情",
-          "description": "券商、行情软件与投资社区",
-          "parentId": "reg-finance-and-investing",
-          "enabled": true,
-          "items": [
-            {
-              "id": "nav-73b37301dde1",
-              "hubId": "nav-73b37301dde1",
-              "title": "东方财富",
-              "href": "https://www.eastmoney.com",
-              "description": "中文财经门户，行情、资讯、基金与社区",
-              "icon": "/brand-icons/eastmoney.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "免费",
-                "中文",
-                "财经"
-              ]
-            },
-            {
-              "id": "nav-e56c77cb21a5",
-              "hubId": "nav-e56c77cb21a5",
-              "title": "同花顺",
-              "href": "https://www.10jqka.com.cn",
-              "description": "股票行情与交易软件，A 股数据与智能选股",
-              "icon": "/brand-icons/10jqka-com.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "免费",
-                "中文",
-                "股票"
-              ]
-            }
-          ]
         },
-        {
-          "id": "reg-payments-and-wallets",
-          "title": "支付与钱包",
-          "description": "第三方支付、钱包与收单",
-          "parentId": "reg-finance-and-investing",
-          "enabled": true,
-          "items": [
-            {
-              "id": "nav-8ee7dd8ec36a",
-              "hubId": "nav-8ee7dd8ec36a",
-              "title": "支付宝",
-              "href": "https://www.alipay.com/",
-              "description": "国民级支付工具，支付与缴费需登录账号、建议使用 App",
-              "icon": "https://www.alipay.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "支付",
-                "生活缴费"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "reg-public-services",
-      "title": "公共服务",
-      "icon": "building",
-      "description": "政务、法律、医疗、三农与生命关怀",
-      "enabled": true,
-      "subCategories": [
         {
           "id": "reg-government-affairs",
           "title": "政务办事",
           "description": "部委、地方门户与一网通办",
-          "parentId": "reg-public-services",
+          "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [
             {
@@ -21728,7 +21666,7 @@
           "id": "reg-weather-and-environment",
           "title": "气象与环境",
           "description": "天气预报、空气质量与环境监测",
-          "parentId": "reg-public-services",
+          "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [
             {
@@ -21807,7 +21745,7 @@
           "id": "reg-justice-and-law",
           "title": "司法法律",
           "description": "法规库、裁判文书、律师与合规",
-          "parentId": "reg-public-services",
+          "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [
             {
@@ -21971,7 +21909,7 @@
           "id": "reg-healthcare",
           "title": "医疗健康",
           "description": "就医、问诊、药事与公共卫生",
-          "parentId": "reg-public-services",
+          "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [
             {
@@ -21993,44 +21931,70 @@
       ]
     },
     {
-      "id": "reg-gaming-and-esports",
-      "title": "游戏电竞",
-      "icon": "gamepad2",
-      "description": "游戏、赛事、攻略与开发",
+      "id": "reg-finance-and-investing",
+      "title": "金融财经",
+      "icon": "layers",
+      "description": "银行、证券、基金与个人财务",
       "enabled": true,
       "subCategories": [
         {
-          "id": "reg-game-platforms",
-          "title": "游戏平台",
-          "description": "PC 与主机商店、折扣比价",
-          "parentId": "reg-gaming-and-esports",
+          "id": "reg-securities-and-quotes",
+          "title": "证券与行情",
+          "description": "券商、行情软件与投资社区",
+          "parentId": "reg-finance-and-investing",
           "enabled": true,
           "items": [
             {
-              "id": "nav-04002a4976ad",
-              "hubId": "nav-04002a4976ad",
-              "title": "Steam",
-              "href": "https://store.steampowered.com",
-              "description": "Valve 游戏平台，PC 游戏购买、下载与社区",
-              "icon": "/brand-icons/store-steampowered.png",
+              "id": "nav-73b37301dde1",
+              "hubId": "nav-73b37301dde1",
+              "title": "东方财富",
+              "href": "https://www.eastmoney.com",
+              "description": "中文财经门户，行情、资讯、基金与社区",
+              "icon": "/brand-icons/eastmoney.png",
               "enabled": true,
               "tags": [
+                "免费额度",
                 "免费",
-                "游戏平台"
+                "中文",
+                "财经"
               ]
             },
             {
-              "id": "nav-041c7df8ecc8",
-              "hubId": "nav-041c7df8ecc8",
-              "title": "TapTap",
-              "href": "https://www.taptap.cn",
-              "description": "中文手游社区与下载平台，游戏评价与预约",
-              "icon": "/brand-icons/taptap.png",
+              "id": "nav-e56c77cb21a5",
+              "hubId": "nav-e56c77cb21a5",
+              "title": "同花顺",
+              "href": "https://www.10jqka.com.cn",
+              "description": "股票行情与交易软件，A 股数据与智能选股",
+              "icon": "/brand-icons/10jqka-com.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "免费",
+                "中文",
+                "股票"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-payments-and-wallets",
+          "title": "支付与钱包",
+          "description": "第三方支付、钱包与收单",
+          "parentId": "reg-finance-and-investing",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-8ee7dd8ec36a",
+              "hubId": "nav-8ee7dd8ec36a",
+              "title": "支付宝",
+              "href": "https://www.alipay.com/",
+              "description": "国民级支付工具，支付与缴费需登录账号、建议使用 App",
+              "icon": "https://www.alipay.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费",
-                "中文",
-                "游戏平台"
+                "支付",
+                "生活缴费"
               ]
             }
           ]
@@ -22192,7 +22156,7 @@
                 "海外"
               ]
             },
-{
+            {
               "id": "nav-9f2c41a7e8d64b3a0c1d5e6f7a8b9c0d",
               "hubId": "nav-9f2c41a7e8d64b3a0c1d5e6f7a8b9c0d",
               "title": "微信短剧",

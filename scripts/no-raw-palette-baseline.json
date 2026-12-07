@@ -216,7 +216,6 @@
     "apps/web-overlay/src/components/plugins/plugin-review-form.tsx": 7,
     "apps/web-overlay/src/components/plugins/plugin-review-section.tsx": 12,
     "apps/web-overlay/src/components/plugins/plugin-taps-modal.tsx": 20,
-    "apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx": 175,
     "apps/web-overlay/src/components/plugins/plugin-version-timeline.tsx": 7,
     "apps/web-overlay/src/components/plugins/studio-health-panel.tsx": 25,
     "apps/web-overlay/src/components/plugins/studio-json-panel.tsx": 32,
@@ -311,6 +310,12 @@
     "apps/web-overlay/src/lib/plugins/kind-meta.ts": 20,
     "apps/web-overlay/src/lib/plugins/plugin-kind.ts": 20,
     "apps/web-overlay/src/lib/plugins/url-audit-badge.ts": 8,
-    "apps/web-overlay/src/lib/rank-freshness.ts": 8
+    "apps/web-overlay/src/lib/rank-freshness.ts": 8,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/pack-ai-heal.tsx": 42,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/pack-row-item.tsx": 35,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/pack-row-parts.tsx": 16,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/pack-tab-lists.tsx": 20,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/panel-toolbar.tsx": 35,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/types.ts": 27
   }
 }

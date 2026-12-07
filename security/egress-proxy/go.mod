@@ -1,3 +1,3 @@
 module navhub-egress-proxy
 
-go 1.24
+go 1.23

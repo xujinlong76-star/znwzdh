@@ -66,7 +66,13 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     console.info("[navhub-auth] E2E admin 已播种（NAVHUB_E2E_ADMIN_SEED=1）");
   }
 
-// 从请求头读会话：cookie 换 better-auth 会话，再校验治理字段，失败返回 null
+// 从请求头读会话：cookie 换 better-auth 会话，再校验治理字段，失败返回 null。
+  // tokenSubject 语义（§6.2 单跳化）：
+  //  - 传了 subject（X-Navhub-Subject，网关/独立会话注入）→ 严格绑定校验，
+  //    subject 必须与验签出的 user.id 相等，串号即 null；
+  //  - 未传（null/undefined）→ 自解模式：身份只取本次 getSession 验签结果
+  //    （与旧第一跳 /api/auth/get-session 完全相同的验签，现进程内完成），
+  //    绝不接受客户端断言的身份；治理校验（sid/passwordVersion）照跑。
   async function readSessionFromHeaders(
     headers: Headers,
     tokenSubject: string | null | undefined,
@@ -80,9 +86,15 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
         session?: { sid?: string | null; issuedAt?: number | Date | null };
         user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
       };
+      const subject =
+        tokenSubject != null && tokenSubject.length > 0
+          ? tokenSubject
+          : typeof raw.user?.id === "string" && raw.user.id.length > 0
+            ? raw.user.id
+            : null;
       return readSessionGovernance(
         { session: raw.session, user: raw.user },
-        tokenSubject,
+        subject,
       );
     } catch {
       // 验签失败 / 会话损坏 → fail-closed
@@ -93,8 +105,10 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   async function handleWeb(request: Request): Promise<Response | null> {
     const url = new URL(request.url);
     if (url.pathname === SESSION_PATH) {
-      // 会话读取：GET；token subject 从 X-Navhub-Subject 头取（Web 侧签名网关注入），
-      // 无 cookie / 验签失败 / 字段缺失 / 串号一律 null（fail-closed，HTTP 401）。
+      // 会话读取：GET。带 X-Navhub-Subject → 严格绑定校验（网关注入 subject
+      // 的调用方）；不带 → 自解模式，身份只取 cookie 验签结果（§6.2 单跳化，
+      // Web 侧不再串行预取 get-session）。无 cookie / 验签失败 / 字段缺失 /
+      // 串号一律 null（fail-closed，HTTP 401）。
       if (request.method !== "GET") {
         return jsonResponse(405, buildErrorEnvelope({ status: 405, message: "Method Not Allowed", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
       }

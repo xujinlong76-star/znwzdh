@@ -340,7 +340,7 @@ CI 侧验收：故意让新作业红一次，确认 `ci-passed` 红、PR Merge �
 | `seo-audit-prod` | ❌（故意） | 仅 `workflow_dispatch` + 有 `NAVHUB_SITE_URL` 时跑 |
 | `ci-passed` | — | 聚合闸门，分支保护唯一必经项 |
 
-`ci-passed.needs` 目前 **8 个作业**（上表前 8 个）；`REQUIRED_JOBS` 硬编码数组已随动态解析下线，
+`ci-passed.needs` 目前 **11 个作业**（上表前 11 个）；`REQUIRED_JOBS` 硬编码数组已随动态解析下线，
 现在由 `scripts/check-ci-gate.mjs` 直接读 `needs` 与作业清单比对，`scripts/gates.json` 负责登记
 「每个作业该不该拦合并」。增删作业仍须走 §2 全套。
 

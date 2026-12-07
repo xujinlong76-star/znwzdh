@@ -241,7 +241,7 @@ jobs:
       # 否则 tsc/lint/build 面对的是不存在的目录（与 check-web-overlay 同款前置）
       - run: node scripts/vendor-web.mjs
         id: web-vendor
-      # 三门禁。背景：NavHub 自研的 166 个 overlay 文件（/admin 全部页面、
+      # 三门禁。背景：NavHub 自研的 overlay 文件（apps/web-overlay/src 下 1,291 个文件，2026-12-07 实测；/admin 全部页面、
       # /api/hub 代理、navhub-api 等）此前零门禁——根 typecheck 只覆盖
       # @navhub/*，next.config 也 ignoreBuildErrors/ignoreDuringBuilds。
       # 现状基线（2026-10-16 本地实测）：tsc 0 错误、lint 0 错误 259 警告

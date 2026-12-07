@@ -305,10 +305,24 @@ async function enterDiyMode(page: Page) {
         // 可能超时；DOM click 无此等待，随后仍以 aria-pressed 为准）。
         const pressedBefore = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
         if (pressedBefore !== 'true') {
-          await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
-          // 等一拍让 React 翻转 aria-pressed，再读真实状态
-          await expect(toggleBtn)
-            .toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 })
+          // 首击可能落在 React 水合完成前（workers 提升后 CI 负载下实测：
+          // evaluate click 后 aria-pressed 恒 false）——每轮点按前先读真实
+          // 状态，只在关闭时补击，避免把已打开的编辑态点关；断言面不变。
+          // （#505 87d6b15 的轮询补击并入 #497 的三轮重试：单轮内 30s 轮询，
+          // 超时则落回下方的 pressed 重读与快捷键兜底。）
+          await expect
+            .poll(
+              async () => {
+                if ((await toggleBtn.getAttribute('aria-pressed').catch(() => null)) === 'true')
+                  return 'true';
+                await toggleBtn
+                  .evaluate((button) => (button as HTMLButtonElement).click())
+                  .catch(() => {});
+                return (await toggleBtn.getAttribute('aria-pressed').catch(() => null)) ?? 'false';
+              },
+              { timeout: 30_000 },
+            )
+            .toBe('true')
             .catch(() => {});
         }
         const pressed = await toggleBtn.getAttribute('aria-pressed').catch(() => null);

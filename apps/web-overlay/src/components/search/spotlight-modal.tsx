@@ -88,6 +88,7 @@ import { useUnifiedOmnibar } from '@/hooks/use-unified-omnibar'
 import { filterOmniCommands } from '@/lib/search/omni-command-router'
 import { OmnibarIntentCards, buildSpotlightSystemCommands } from '@/components/search/omnibar-extensions'
 import { SpotlightResults } from '@/components/search/spotlight-results'
+import { SiteFavicon } from '@/components/site-favicon'
 import { matchPaletteTools } from '@/lib/palette-actions'
 import { useUserPreferences } from '@/lib/user-preferences'
 
@@ -328,6 +329,8 @@ export function SpotlightModal({
         openHealthAudit: () => setHealthAuditOpen(true),
         openStarMap: () => setStarMapOpen(true),
         openAirdrop: () => setAirdropOpen(true),
+        openCopilot: () => openCopilot({ source: 'spotlight' }),
+        modKey,
         toastSuccess: (title) => toast.success(title),
       }),
     [router, setQuery],
@@ -1013,6 +1016,7 @@ export function SpotlightModal({
               <SpotlightResults
                 displayHits={displayHits}
                 relatedStartIndex={relatedStartIndex}
+                relatedCount={rankedHits.related.length}
                 videoHits={videoHits}
                 totalVideoCount={totalVideoCount}
                 pluginHits={pluginHits}

@@ -86,7 +86,7 @@ describe("W1-4 HUD: acceptance", () => {
     expect(readOverlay("components/search-palette.tsx")).toContain(
       "AlgorithmHudBadge",
     );
-    expect(readOverlay("components/search/spotlight-modal.tsx")).toContain(
+    expect(readOverlay("components/search/spotlight-results.tsx")).toContain(
       "AlgorithmHudBadge",
     );
     expect(readOverlay("components/navigation-card.tsx")).not.toContain(

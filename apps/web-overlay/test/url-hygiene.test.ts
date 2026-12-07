@@ -554,7 +554,7 @@ describe("这一批补齐的出口：确实换成了公共安全闸", () => {
     ["src/components/ecosystem-graph.tsx", "safeWindowOpen(selectedNode.url)"],
     ["src/components/graph/knowledge-star-map-modal.tsx", "safeWindowOpen(selectedNode.url)"],
     ["src/components/search-bar.tsx", "safeWindowOpen(matchedShortcut.directUrl)"],
-    ["src/components/search/spotlight-modal.tsx", "safeWindowOpen(res.saveUrl)"],
+    ["src/components/search/omnibar-extensions.tsx", "safeWindowOpen(res.saveUrl)"],
     ["src/app/marketplace/installed/page.tsx", "safeWindowOpen(eng.searchUrl.replace('{q}', ''))"],
     ["src/components/site-peek-dialog.tsx", "if (snap) safeWindowOpen(snap)"],
     // 该页的外链出口是锚点（要支持中键新标签/右键复制地址），所以合格写法是

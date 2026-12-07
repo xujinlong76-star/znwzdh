@@ -162,6 +162,8 @@ describe("planSearchPanel：真零结果也必须有出口", () => {
 
 describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
   const src = overlayFile("src/components/search-palette.tsx");
+  // 2026-12-07 双面板合体后：竞态守卫（清空/取消/重试/分页）收敛到共享引擎。
+  const engine = overlayFile("src/hooks/use-unified-omnibar.ts");
 
   it("提示块由 planSearchPanel 决定，不再手写矛盾的双重渲染", () => {
     expect(src).toContain("planSearchPanel({");
@@ -180,11 +182,11 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
 
   it("「加载更多」失败不等于召回池到底（按钮不能因一次网络故障永久消失）", () => {
     // catch 里只能置 moreFailed；置 hasMore=false 就是把「没拉到」说成「没有了」
-    expect(src).toContain("setMoreFailed(true)");
+    expect(engine).toContain("setMoreFailed(true)");
     // 2026-11-20 搜索修复：计数口径改为展示列表 displayHits（弱语义填充不算"已显示"）
     expect(src).toContain("再试一次（已显示 ${displayHits.length} 条）");
     // 精确取 loadMore 的 catch 块：置 hasMore=false 就是把「没拉到」说成「没有了」
-    const moreCatch = src.match(/\.catch\(\(\) => \{[^}]*setMoreFailed\(true\)[^}]*\}\)/)
+    const moreCatch = engine.match(/\.catch\(\(\) => \{[^}]*setMoreFailed\(true\)[^}]*\}\)/)
     expect(moreCatch).not.toBeNull()
     expect(moreCatch?.[0]).not.toContain("setHasMore(false)");
   });
@@ -195,26 +197,29 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
   });
 
   it("新查询会清空旧结果与旧提示（不再让旧结果冒充新查询的答案）", () => {
-    expect(src).toContain("setHits([])");
-    expect(src).toContain("setSuggestions([])");
-    expect(src).toContain("setFallbackHint(undefined)");
-    expect(src).toContain("setDegraded(false)");
+    // 合体后清空在引擎的查询变化重置里：站点结果置 null 即 hits 归零
+    expect(engine).toContain("setSitesResult(null)");
+    expect(engine).toContain("setSuggestions([])");
+    expect(engine).toContain("setFallbackHint(undefined)");
+    expect(engine).toContain("setDegraded(false)");
   });
 
   it("加载更多带取消信号与查询守卫（不再污染分页）", () => {
-    expect(src).toContain("offset: offsetRef.current, categoryId, identity }, controller.signal)");
-    expect(src.match(/activeQueryRef\.current !== q/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(src).toContain("moreAbortRef.current.abort()");
+    expect(engine).toContain("offset: offsetRef.current");
+    expect(engine).toContain("controller.signal");
+    expect(engine.match(/activeQueryRef\.current !== q/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(engine).toContain("moreAbortRef.current.abort()");
   });
 
   it("降级有重试出口（重新发起同一查询）", () => {
-    expect(src).toContain("setRetryToken((n) => n + 1)");
-    expect(src).toContain("retryToken");
+    expect(engine).toContain("setRetryToken((n) => n + 1)");
+    expect(engine).toContain("retryToken");
+    expect(src).toContain("omni.retry()");
   });
 
   it("检索面板接入知识图谱对标方案推荐 (relationHits)", () => {
     expect(src).toContain("relationHits.length > 0");
-    expect(src).toContain("setRelationHits(res.relationHits ?? [])");
+    expect(engine).toContain("setRelationHits(res.relationHits ?? [])");
   });
 });
 

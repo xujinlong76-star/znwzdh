@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { History, Loader2, Zap, ArrowUp, Bot, Clock, Code2, Compass, Download, FileJson, Fingerprint, Flame, Hash, HeartPulse, KeyRound, Layers, LayoutGrid, Link2, MessageCircleQuestion, Palette, PlusCircle, Radar, Radio, Settings, ShieldCheck, Sparkles, Star, Store, Tag, Video, typeof } from 'lucide-react'
+import { History, Loader2, Zap, ArrowUp, Bot, Clock, Code2, Compass, Download, FileJson, Fingerprint, Flame, Hash, HeartPulse, KeyRound, Layers, LayoutGrid, Link2, MessageCircleQuestion, Palette, PlusCircle, Radar, Radio, Settings, ShieldCheck, Sparkles, Star, Store, Tag, Video } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { healSiteWayback } from '@/lib/navhub-api'
 import { safeWindowOpen } from '@/lib/safe-url'
@@ -305,6 +305,8 @@ export interface SpotlightSystemCommandActions {
   openHealthAudit: () => void
   openStarMap: () => void
   openAirdrop: () => void
+  openCopilot: () => void
+  modKey: string
   toastSuccess: (title: string) => void
 }
 
@@ -321,7 +323,7 @@ export interface SpotlightCommandAction {
 export function buildSpotlightSystemCommands(
   actions: SpotlightSystemCommandActions,
 ): SpotlightCommandAction[] {
-  const { close, setQuery, navigate, openHealthAudit, openStarMap, openAirdrop, toastSuccess } = actions
+  const { close, setQuery, navigate, openHealthAudit, openStarMap, openAirdrop, openCopilot, modKey, toastSuccess } = actions
   return [
     {
       id: 'cmd-audit',
@@ -423,7 +425,7 @@ export function buildSpotlightSystemCommands(
       category: 'AI 交互',
       handler: () => {
         close()
-        openCopilot({ source: 'spotlight' })
+        openCopilot()
       },
     },
     {

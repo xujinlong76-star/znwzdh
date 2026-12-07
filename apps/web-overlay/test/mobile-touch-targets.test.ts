@@ -131,7 +131,7 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
     // 现状（本任务不改），只锁「入口存在、不回退到悬浮胶囊」。
     expect(existsSync(join(ROOT, 'src/components/floating-quick-nav.tsx'))).toBe(false)
     expect(read('src/components/navigation-toolbar.tsx')).toContain('SearchPalette')
-    expect(read('src/components/search/spotlight-modal.tsx')).toContain("id: 'cmd-scroll-top'")
+    expect(read('src/components/search/omnibar-extensions.tsx')).toContain("id: 'cmd-scroll-top'")
     expect(read('src/components/navigation-content.tsx')).toContain('QuickToolsDrawer')
   })
 

@@ -24,7 +24,8 @@ describe('Quicklinks 接线：三处缺一不可', () => {
   it('search-palette：回车时 quicklink 检查排在 parseOmniCommand 之前', () => {
     const src = overlaySource('src/components/search-palette.tsx')
     const quicklinkAt = src.indexOf("if (quicklinkMatch.kind === 'hit') {")
-    const omniAt = src.indexOf('const omni = parseOmniCommand(query)', quicklinkAt)
+    // 合体后局部变量改名 omniCmd（omni 是引擎句柄）；顺序不变
+    const omniAt = src.indexOf('const omniCmd = parseOmniCommand(query)', quicklinkAt)
     expect(quicklinkAt).toBeGreaterThan(-1)
     expect(omniAt).toBeGreaterThan(quicklinkAt)
     expect(src).toContain('quicklinkIds: matchedPaletteQuicklinks.map((q) => q.key)')
@@ -45,12 +46,15 @@ describe('Quicklinks 接线：三处缺一不可', () => {
 
   it('spotlight-modal：quicklink 行占导航位 0，站点/视频/插件整体后移', () => {
     const src = overlaySource('src/components/search/spotlight-modal.tsx')
-    expect(src).toContain("const quicklinkOffset = quicklinkActive && quicklinkMatch.kind === 'hit' && quicklinkMatch.url ? 1 : 0")
+    // 合体后 offset 由路由层 buildQuicklinkState 计算，壳取 omni.quicklink.offset
+    expect(src).toContain('const quicklinkOffset = omni.quicklink.offset')
+    expect(overlaySource('src/lib/search/omni-command-router.ts')).toContain("const offset: 0 | 1 = active && match.kind === 'hit' && match.url ? 1 : 0")
     // 2026-11-20 搜索修复：导航计数口径改为展示列表 displayHits（重排后，
     // 失效站点已剔除、弱语义填充不再占位）；quicklink 仍占导航位 0，其余整体后移
     expect(src).toContain('return quicklinkOffset + displayHits.length + videoHits.length')
     expect(src).toContain('const index = selectedIndex - quicklinkOffset')
-    expect(src).toContain('idx + quicklinkOffset === selectedIndex')
+    // 行级选中判定随结果列表抽到 spotlight-results.tsx
+    expect(overlaySource('src/components/search/spotlight-results.tsx')).toContain('idx + quicklinkOffset === selectedIndex')
     expect(src).toContain('id={optionIdOf(0)}')
     expect(src).toContain("id=\"spotlight-quicklink-listbox\"")
   })

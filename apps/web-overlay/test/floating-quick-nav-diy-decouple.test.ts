@@ -82,7 +82,7 @@ describe("FloatingQuickNav（退役）：组件与事件桥均已删除，源码
   });
 
   it("三键功能仍有替代入口：回顶在命令面板，搜索在顶栏，微工具在首页抽屉", () => {
-    const modal = readSource("src/components/search/spotlight-modal.tsx");
+    const modal = readSource("src/components/search/spotlight-modal.tsx") + readSource("src/components/search/omnibar-extensions.tsx");
     expect(modal).toContain("id: 'cmd-scroll-top'");
     const toolbar = readSource("src/components/navigation-toolbar.tsx");
     expect(toolbar).toContain("SearchPalette");

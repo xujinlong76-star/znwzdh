@@ -64,9 +64,13 @@ describe("分组建议下拉：SearchPalette 接上了建议层", () => {
   });
 
   it("防抖仍在 NN/g 区间：搜索请求 200ms 防抖，没有为建议另起计时器", () => {
-    expect(src).toContain("防抖 200ms");
-    expect(src).toContain("const delay = skipDebounceRef.current ? 0 : 200");
-    expect(src).toContain("}, delay)");
+    // 2026-12-07 合体后防抖在共享引擎（参数化），内联面板传 200ms
+    const engine = overlaySource("src/hooks/use-unified-omnibar.ts");
+    expect(engine).toContain("const delay = skipDebounceRef.current ? 0 : debounceMs");
+    expect(engine).toContain("}, delay)");
+    expect(src).toContain("debounceMs: 200");
+    // 建议层不另起计时器：引擎内只有一个检索防抖 setTimeout 驱动 searchSites
+    expect(engine.split("}, delay)").length - 1).toBe(1);
   });
 });
 

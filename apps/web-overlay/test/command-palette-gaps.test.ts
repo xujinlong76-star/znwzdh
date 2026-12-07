@@ -135,9 +135,12 @@ describe('命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三�
 
   it('回到顶部可达：命令面板新增「回到页面顶部」指令（cmd-scroll-top）', () => {
     const modal = read('src/components/search/spotlight-modal.tsx')
-    expect(modal).toContain("id: 'cmd-scroll-top'")
-    expect(modal).toContain('回到页面顶部')
-    expect(modal).toContain('window.scrollTo({ top: 0')
+    // 2026-12-07 合体后系统指令表迁到 omnibar-extensions 的
+    // buildSpotlightSystemCommands，modal 只注入动作
+    expect(read('src/components/search/omnibar-extensions.tsx')).toContain("id: 'cmd-scroll-top'")
+    expect(modal).toContain('buildSpotlightSystemCommands(')
+    expect(read('src/components/search/omnibar-extensions.tsx')).toContain('回到页面顶部')
+    expect(read('src/components/search/omnibar-extensions.tsx')).toContain('window.scrollTo({ top: 0')
   })
 
   it('微工具可达：首页仍有 QuickToolsDrawer 与 T 键接线', () => {

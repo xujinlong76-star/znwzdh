@@ -196,8 +196,8 @@ describe('入口守卫：/brief 卡片与 ⌘K 命令都跳 /ask', () => {
   })
 
   it('⌘K 有 cmd-ask 命令，跳 /ask', () => {
-    const modal = read('src/components/search/spotlight-modal.tsx')
+    const modal = read('src/components/search/spotlight-modal.tsx') + read('src/components/search/omnibar-extensions.tsx')
     expect(modal).toContain("id: 'cmd-ask'")
-    expect(modal).toContain("router.push('/ask')")
+    expect(modal).toContain("navigate('/ask')")
   })
 })

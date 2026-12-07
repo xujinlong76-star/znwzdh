@@ -174,13 +174,16 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
 
   it('search-palette：Input 有 compositionstart/end，组词期不清空旧结果、完成后跳过防抖', () => {
     const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-07 合体后组词守卫在共享引擎，壳把 composition 事件转发给引擎
+    const engine = overlaySource('src/hooks/use-unified-omnibar.ts')
     expect(src).toContain('onCompositionStart')
     expect(src).toContain('onCompositionEnd')
-    expect(src).toContain('isComposingRef.current = true')
-    expect(src).toContain('isComposingRef.current = false')
-    expect(src).toContain('skipDebounceRef.current = true')
-    expect(src).toContain('const delay = skipDebounceRef.current ? 0 : 200')
-    expect(src).toContain('if (isComposingRef.current) {')
+    expect(engine).toContain('isComposingRef.current = true')
+    expect(engine).toContain('isComposingRef.current = false')
+    expect(engine).toContain('skipDebounceRef.current = true')
+    expect(engine).toContain('const delay = skipDebounceRef.current ? 0 : debounceMs')
+    expect(src).toContain('debounceMs: 200')
+    expect(engine).toContain('if (isComposingRef.current) {')
   })
 
   it('search-palette：未知前缀与模板无占位符两行明示文案一字不差', () => {
@@ -190,12 +193,15 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：parseOmniCommand 是薄壳（只调 matchQuicklinkCommand，无正则、无引擎表）', () => {
+    // 2026-12-07 合体后 parseOmniCommand 迁到命令路由层，palette 只做同名再导出
+    const router = overlaySource('src/lib/search/omni-command-router.ts')
+    expect(router).toContain('const hit = matchQuicklinkCommand(raw, [])')
     const src = overlaySource('src/components/search-palette.tsx')
-    expect(src).toContain('const hit = matchQuicklinkCommand(raw, [])')
     expect(src).not.toContain('export const OMNI_ENGINES')
-    const start = src.indexOf('export function parseOmniCommand')
-    const end = src.indexOf('\n}\n', start)
-    const body = src.slice(start, end)
+    expect(src).toContain("export { parseOmniCommand } from '@/lib/search/omni-command-router'")
+    const start = router.indexOf('export function parseOmniCommand')
+    const end = router.indexOf('\n}\n', start)
+    const body = router.slice(start, end)
     expect(body).not.toContain('match(/')
     expect(body).not.toContain('OMNI_ENGINES')
   })

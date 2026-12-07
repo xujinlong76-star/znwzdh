@@ -6,13 +6,15 @@
  * selectedIndex 的扁平定义一致（quicklink 行占位时整体后移）。
  */
 
-import { ArrowRight, Check, Copy, Layers, Sparkles, Store, Video } from 'lucide-react'
+import { Fragment } from 'react'
+import { AlertTriangle, ArrowRight, BookOpen, Check, Copy, ExternalLink, Layers, Sparkles, Store, Video } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { SiteFavicon } from '@/components/site-favicon'
 import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import { WaybackHealAction } from '@/components/search/omnibar-extensions'
 import { formatDuration } from '@/lib/video-format'
 import { safeHref, safeWindowOpen } from '@/lib/safe-url'
+import { searchHref } from '@/lib/search-page'
 import type { HubPluginSearchResponse, HubSearchHit } from '@/lib/navhub-api'
 import type { NavigationSubItem } from '@/types/navigation'
 
@@ -27,6 +29,7 @@ const CHANNEL_BADGES: Record<string, { label: string; className: string }> = {
 export interface SpotlightResultsProps {
   displayHits: HubSearchHit[]
   relatedStartIndex: number
+  relatedCount: number
   videoHits: NavigationSubItem[]
   totalVideoCount: number
   pluginHits: HubPluginSearchResponse | null
@@ -48,6 +51,7 @@ export interface SpotlightResultsProps {
 export function SpotlightResults({
   displayHits,
   relatedStartIndex,
+  relatedCount,
   videoHits,
   totalVideoCount,
   pluginHits,
@@ -105,7 +109,7 @@ export function SpotlightResults({
 
       return (
         <Fragment key={hit.siteId}>
-          {idx === relatedStartIndex && rankedHits.related.length > 0 && (
+          {idx === relatedStartIndex && relatedCount > 0 && (
             <div role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-violet-500" />
               <span>相关推荐</span>
@@ -169,12 +173,8 @@ export function SpotlightResults({
             {isBroken && (
               <WaybackHealAction
                 siteId={site.id}
-                onHealed={(id, url) => omni.patchHit(id, { url, status: 'active' })}
-                onToast={(kind, title, description) => {
-                  if (kind === 'success') toast.success(title)
-                  else if (kind === 'error') toast.error(title, { description })
-                  else toast.info(title)
-                }}
+                onHealed={onHealed}
+                onToast={onHealToast}
               />
             )}
 
@@ -185,8 +185,7 @@ export function SpotlightResults({
               aria-label={`离线纯净阅读 ${site.title}`}
               onClick={(e) => {
                 e.stopPropagation()
-                setArchiveSite(site)
-                setArchiveReaderOpen(true)
+                onArchive(site)
               }}
             >
               <BookOpen className="w-3.5 h-3.5" />

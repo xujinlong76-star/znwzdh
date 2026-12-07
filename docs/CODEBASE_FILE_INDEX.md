@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-07T04:00:03.004Z（--check 比对时忽略本行）
+> 生成时间：2026-12-07T05:29:49.974Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2050,7 +2050,7 @@
 | `apps/web-overlay/src/components/appearance-quick-popover.tsx` | 120 |
 | `apps/web-overlay/src/components/architecture-recipe-card.tsx` | 601 |
 | `apps/web-overlay/src/components/batch-operation-dock.tsx` | 262 |
-| `apps/web-overlay/src/components/bookmark-importer-input.tsx` | 239 |
+| `apps/web-overlay/src/components/bookmark-importer-input.tsx` | 240 |
 | `apps/web-overlay/src/components/bookmark-importer-lock.tsx` | 300 |
 | `apps/web-overlay/src/components/bookmark-importer-meta.ts` | 186 |
 | `apps/web-overlay/src/components/bookmark-importer-mode.tsx` | 129 |
@@ -2803,7 +2803,7 @@
 | `apps/web-overlay/src/lib/site-report.ts` | 94 |
 | `apps/web-overlay/src/lib/site-settings.schema.ts` | 120 |
 | `apps/web-overlay/src/lib/site-settings.ts` | 346 |
-| `apps/web-overlay/src/lib/site-signals.ts` | 154 |
+| `apps/web-overlay/src/lib/site-signals.ts` | 155 |
 | `apps/web-overlay/src/lib/site-thumbnails.ts` | 123 |
 | `apps/web-overlay/src/lib/smart-collections.ts` | 338 |
 | `apps/web-overlay/src/lib/social-saves-import.ts` | 579 |
@@ -3558,7 +3558,7 @@
 | `apps/web-overlay/test/site-ping.test.ts` | 54 |
 | `apps/web-overlay/test/site-screenshot.test.ts` | 63 |
 | `apps/web-overlay/test/site-settings.test.ts` | 153 |
-| `apps/web-overlay/test/site-signals.test.ts` | 64 |
+| `apps/web-overlay/test/site-signals.test.ts` | 87 |
 | `apps/web-overlay/test/sitelist-honesty.test.ts` | 111 |
 | `apps/web-overlay/test/sitelist-index.test.ts` | 165 |
 | `apps/web-overlay/test/sitelist-metadata-honesty.test.ts` | 67 |
@@ -4205,7 +4205,7 @@
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 111 |
 | `e2e/display-mode.spec.ts` | 1064 |
-| `e2e/diy-layout.spec.ts` | 1169 |
+| `e2e/diy-layout.spec.ts` | 1176 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 514 |
 | `e2e/diy-phase2-bento.spec.ts` | 560 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 550 |

@@ -4,7 +4,7 @@
   "generatedAt": "2026-12-07T03:58:41.988Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 176,
+    "docsMdDisk": 177,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -663,6 +663,12 @@
     },
     {
       "path": "audits/codeql-notes.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "category-registry-placement-2026-12-07.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

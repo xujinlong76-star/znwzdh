@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"io"
 	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"net/netip"
 	"testing"
 )
@@ -113,5 +116,35 @@ func TestHTTPProxyRejectsMixedDNSAnswer(t *testing.T) {
 	proxy.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("got status %d, want 403", rec.Code)
+	}
+}
+
+func TestHTTPProxyDialsValidatedIPNotHostname(t *testing.T) {
+	validatedIP := netip.MustParseAddr("8.8.8.8")
+	proxy := NewProxy(fakeResolver{ips: []netip.Addr{validatedIP}})
+	var dialAddress string
+	proxy.dialContext = func(_ context.Context, network, address string) (net.Conn, error) {
+		if network != "tcp" {
+			t.Fatalf("network = %q, want tcp", network)
+		}
+		dialAddress = address
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			req, err := http.ReadRequest(bufio.NewReader(server))
+			if err != nil { return }
+			if req.Host != "public.example" { t.Errorf("upstream Host = %q", req.Host) }
+			_, _ = io.WriteString(server, "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok")
+		}()
+		return client, nil
+	}
+	req := httptest.NewRequest(http.MethodGet, "http://public.example/resource", nil)
+	rec := httptest.NewRecorder()
+	proxy.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "ok" {
+		t.Fatalf("unexpected response: status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	if dialAddress != "8.8.8.8:80" {
+		t.Fatalf("dialed %q, want pinned IP 8.8.8.8:80", dialAddress)
 	}
 }

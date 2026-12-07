@@ -12,6 +12,7 @@ import {
   GlobalFloatingDock,
   GrowthTracker,
   InstallPrompt,
+  MobileNav,
   OfflineBanner,
   PwaRegister,
   SessionSync,
@@ -21,7 +22,6 @@ import {
   WebVitalsReporter,
   XiaomaomaoLoader,
 } from '@/components/shell-background'
-import MobileNav from '@/components/mobile-nav'
 import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
@@ -344,12 +344,11 @@ export default async function RootLayout({
           {/* 账号级偏好落地：登录后把云端主题/首页模块隐藏同步到本机运行时 */}
           <UserPrefsSync />
           {/* 移动端底部导航（sm 以下可见；footer 已预留安全区，勿再加负 margin） */}
-          {/* MobileNav 只读 usePathname（不触发 missing-suspense 规则——该规则只针对
-              useSearchParams），三个数据 hook（useIdentityReady / useUnreadNotifications /
-              useWatchlist）均不 suspend，服务端可同步渲染。这里**不能**包 Suspense：
-              根 layout 的 Suspense 洞会让全站路由落成 compute=resuming，首响应流式刷出
-              200 + no-store（ISR 线上抽查两轮实测：按需生成页 9/9 无 s-maxage），
-              且 notFound() 再抛也改不了状态码（空分页 /p/2 误成 200 壳）。 */}
+          {/* MobileNav 现走 shell-background 的 ssr:false 挂载（见该文件注释）：
+              它读 usePathname，服务端渲染时该 hook 要求包 Suspense，否则构建期
+              missing-suspense-with-csr-bailout（317eb97f 裸去 Suspense 的教训）；
+              而 Suspense 洞又会让全站路由落成 compute=resuming。ssr:false 后服务端
+              恒为 null，水合后挂载，底栏角标本就依赖客户端状态，无可见回归。 */}
           <MobileNav />
           {/* 网络状态提示：全站可见。离线时告诉用户「是你的网络断了，不是站点没数据」 */}
           <OfflineBanner />

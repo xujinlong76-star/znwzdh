@@ -59,6 +59,7 @@ func (p *Proxy) resolvePublic(ctx context.Context, host string) (netip.Addr, err
 }
 
 func isPublicIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
 	if !ip.IsValid() || !ip.IsGlobalUnicast() || ip.IsPrivate() ||
 		ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsMulticast() || ip.IsUnspecified() {

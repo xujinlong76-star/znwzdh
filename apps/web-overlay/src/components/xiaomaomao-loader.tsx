@@ -18,8 +18,8 @@ function injectXiaomaomaoScript() {
   script.id = SCRIPT_ID
   script.src = SCRIPT_SRC
   script.async = true
-  // CSP nonce 档：动态插入的脚本本可由 strict-dynamic 信任传播放行，
-  // 显式挂 nonce 与父页策略对齐（非 nonce 档无 meta，保持原样）
+  // CSP nonce 档：同源脚本由 'self' 放行，显式挂 nonce 与父页策略对齐
+  // （非 nonce 档无 meta，保持原样）
   const cspNonce = readCspNonceFromMeta()
   if (cspNonce) script.nonce = cspNonce
   document.body.appendChild(script)

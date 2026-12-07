@@ -12,8 +12,8 @@
  * 现在沙盒里也不求值：代码作为 `<script>` 元素的 textContent 进沙盒文档，
  * 由浏览器按普通内联脚本编译（`'unsafe-inline'` 允许，`'unsafe-eval'` 全程不需要）。
  * 2026-12-07 §6.1 nonce 档：srcdoc 继承父页 nonce 策略，harness 脚本挂父页
- * nonce（openOpaqueSession 注入），harness 再以 DOM 插入用户代码脚本——
- * 'strict-dynamic' 的信任传播覆盖这种动态插入，沙盒语义不变。
+ * nonce（openOpaqueSession 注入），harness 插入用户代码脚本时把同一 nonce
+ * 透传到新脚本元素（currentScript.nonce），沙盒语义不变。
  *
  * 执行容器是 `<iframe sandbox="allow-scripts">`：**不给** `allow-same-origin`
  * ⇒ 该文档是不透明源（origin 字面量 "null"），拿不到父文档、cookie、localStorage，
@@ -210,6 +210,10 @@ const HARNESS_HTML = [
   '    var task = { id: id, started: started, done: false };',
   '    loadTask = task;',
   '    var el = document.createElement(\'script\');',
+  '    // CSP nonce 档：srcdoc 继承父页策略，动态插入的内联脚本须带父页 nonce',
+  '    // （harness 自身脚本已被 injectNonceIntoSrcDoc 挂 nonce，currentScript 可读）。',
+  '    var cspNonce = document.currentScript && document.currentScript.nonce;',
+  '    if (cspNonce) el.nonce = cspNonce;',
   '    // 这里是全仓唯一「把字符串变成可执行体」的地方：文本进的是脚本元素的 textContent，',
   '    // 不进 HTML 解析器，也不经求值器（本仓 CSP 没有 unsafe-eval，eval/new Function',
   '    // 在沙盒里同样会被拦）。能编译它的只有那个不透明源文档自己。',

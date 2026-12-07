@@ -5,8 +5,13 @@
  *  - 构建期路径（next.config.js headers()）：script-src 保留 'unsafe-inline'
  *    过渡档（首屏预涂脚本与 Next 动态内联脚本靠它放行）；
  *  - nonce 路径（proxy.ts 按请求生成 nonce）：script-src 改为
- *    'nonce-…' + 'strict-dynamic'，去掉 'unsafe-inline'——注入的内联脚本
- *    没有 nonce 就会被拦，这才是 CSP 防 XSS 的实际收益。
+ *    'self' + 'nonce-…' + 预绘脚本哈希，去掉 'unsafe-inline'——注入的
+ *    内联脚本没有 nonce 就会被拦，这才是 CSP 防 XSS 的实际收益。
+ *    不用 'strict-dynamic'：2026-12-07 enforce 实测证伪——PPR 预渲染
+ *    静态壳里的框架 chunk <script src> 在构建期写死、拿不到每请求
+ *    nonce，strict-dynamic 使 'self' 对脚本失效，全站 chunk 被拦
+ *    （collect-prod-enforce2/3：298 次 CSP 拦截、水合失效）。'self'
+ *    放行同源构建产物，nonce+哈希管内联脚本，是 PPR 兼容的等价收紧。
  *
  * next.config.js 是 CJS 构建期文件、无法 import 本模块，故其指令清单与
  * 本模块逐字同源由 test/security-headers.test.ts 的同源断言守卫，
@@ -22,8 +27,7 @@
  *    在 enforce 下降级（site-peek 本就有失败兜底），不为 http 开口子。
  *  - img-src 含 blob:：marketplace 详情校验允许 blob: 预览图。
  *  - script-src 含 GA 精确域名：GA 外链脚本 enforce 下须可加载；
- *    只加精确域名，绝不加 https: 通配。nonce 档保留该域名作不支持
- *    strict-dynamic 的旧浏览器回落（支持 strict-dynamic 的浏览器忽略它）。
+ *    只加精确域名，绝不加 https: 通配。
  *  - connect-src：同源 API/SSE + GA（googletagmanager 下发、google-analytics
  *    与 region1 区域端点收 beacon）+ PostHog 成长埋点直发端点。
  *    PostHog 端点与 NEXT_PUBLIC_POSTHOG_HOST 同源（构建期注入同一 env），
@@ -70,9 +74,10 @@ export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {
   const posthogOrigin = resolvePosthogOrigin(options.posthogHost)
   // nonce 档额外放行首屏预绘脚本的 sha256 哈希：预绘脚本在静态壳里同步
   // 执行、拿不到每请求 nonce，靠哈希放行（见 csp-script-hashes.ts）。
-  // 哈希与 strict-dynamic 并存：哈希只放行逐字一致的那几段编译期常量脚本。
+  // 哈希只放行逐字一致的那几段编译期常量脚本；'self' 放行同源 chunk
+  // （strict-dynamic 与 PPR 静态壳不兼容，实测证伪见文件头注释）。
   const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com`
+    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com`
     : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com"
   return [
     "default-src 'self'",

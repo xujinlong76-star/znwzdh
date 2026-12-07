@@ -170,6 +170,9 @@ function applyCspNonce(
   if (!ctx) return makeResponse(new Headers(req.headers))
   const requestHeaders = new Headers(req.headers)
   requestHeaders.set('x-nonce', ctx.nonce)
+  // Next 官方 nonce 模式：请求头须同时带 CSP 本身，框架据此给自身脚本标签
+  // 盖 nonce（只带 x-nonce 时框架脚本无 nonce，strict-dynamic 下会被拦）。
+  requestHeaders.set(ctx.headerName, ctx.headerValue)
   const response = makeResponse(requestHeaders)
   response.headers.set(ctx.headerName, ctx.headerValue)
   response.headers.set('Reporting-Endpoints', ctx.reportingEndpoints)

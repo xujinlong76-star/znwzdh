@@ -24,6 +24,14 @@ import {
   XiaomaomaoLoader,
 } from '@/components/shell-background'
 import { cacheLife, cacheTag } from 'next/cache'
+import { connection } from 'next/server'
+
+// Cache Components 下 connection()（RootLayout 内，nonce 档才调用）
+// 属于 blocking 动态访问，须 instant=false 才允许。segment config 只收
+// 字面量、无法按 env 条件化，故恒为 false。实测副作用：默认构建 50 条
+// 路由 ◐→○（动态洞只含可静态解析的缓存数据时整页静态化；含请求期
+// 数据的路由仍 ◐/ƒ），关键路径已实测全过，详见 docs/CSP-ROLLOUT.md §7。
+export const instant = false
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
@@ -244,6 +252,13 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  // CSP nonce 档：PPR 预渲染静态壳里的框架流式内联脚本（$RC/flight 载荷）
+  // 在构建期写死、拿不到每请求 nonce，enforce 下会被拦、水合失效
+  // （2026-12-07 实测 collect-prod-enforce4：14 次 inline 拦截 + React
+  // #419）。nonce 档下用 connection() 把路由切到按请求动态渲染，框架
+  // 才能给自身内联脚本盖 nonce——这是 §7 已写明的代价（整页 HTML
+  // 静态缓存让位于脚本信任收紧），只在 nonce 档付出，非 nonce 档零影响。
+  if (process.env.NAVHUB_CSP_NONCE === '1') await connection()
   // 站点设置里两个「以前能存不能生效」的字段：默认主题与链接打开方式。
   // generateMetadata 已经读同一份配置（进程内 2.5s 缓存 + Next Data Cache），
   // 这里不会多打一次中枢。

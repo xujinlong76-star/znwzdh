@@ -4,8 +4,10 @@
  * 守卫意图：
  *  - nonce 模式的 script-src 必须去掉 'unsafe-inline'（否则 nonce 形同虚设，
  *    注入的内联脚本照样能跑）；
- *  - 必须带 'strict-dynamic'（Next 动态插入的 chunk 脚本靠信任传播放行，
- *    否则水合后懒加载的脚本会被拦）；
+ *  - 不得带 'strict-dynamic'：2026-12-07 enforce 实测证伪——PPR 预渲染
+ *    静态壳的框架 chunk 脚本拿不到每请求 nonce，strict-dynamic 使 'self'
+ *    对脚本失效，全站 chunk 被拦、水合失效（collect-prod-enforce2/3）。
+ *    同源 chunk 靠 'self' 放行，内联脚本靠 nonce+哈希，两者缺一不可；
  *  - 除 script-src 外，其余指令与构建期策略逐字一致（观察/拦截同一套策略，
  *    只差脚本信任机制）；
  *  - 档位解析与 next.config.js 同口径：off > enforce > report-only(默认)，
@@ -32,16 +34,19 @@ function directive(csp: string, name: string): string {
 }
 
 describe('CSP nonce 策略构建', () => {
-  it('nonce 模式 script-src：nonce + strict-dynamic，且无 unsafe-inline', () => {
+  it('nonce 模式 script-src：self + nonce + 预绘哈希，无 strict-dynamic、无 unsafe-inline', () => {
     const csp = buildCspDirectives('testnonce123')
     const scriptSrc = directive(csp, 'script-src')
+    expect(scriptSrc).toContain("'self'")
     expect(scriptSrc).toContain("'nonce-testnonce123'")
-    expect(scriptSrc).toContain("'strict-dynamic'")
+    // strict-dynamic 与 PPR 静态壳不兼容（enforce 实测 298 次 chunk 拦截），
+    // 断言按新行为改写：禁止回归 strict-dynamic，理由见 csp-policy.ts 头注释。
+    expect(scriptSrc).not.toContain("'strict-dynamic'")
     expect(scriptSrc).not.toContain("'unsafe-inline'")
     expect(scriptSrc).not.toContain('unsafe-eval')
   })
 
-  it('nonce 模式保留 GA 精确域名作旧浏览器回落（strict-dynamic 下被忽略但无害）', () => {
+  it('nonce 模式保留 GA 精确域名（外链脚本靠精确域名放行）', () => {
     const csp = buildCspDirectives('n')
     expect(directive(csp, 'script-src')).toContain('https://www.googletagmanager.com')
   })

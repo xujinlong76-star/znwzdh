@@ -17,7 +17,7 @@
 | `apps/api` | 535 | 532 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9602 | 3041 | 6561 |
+| `apps/web-overlay` | 9605 | 3044 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 218 | 218 | 0 |
 | `scripts` | 356 | 355 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11686** | **5014** | **6671** |
+| **合计** | **11689** | **5017** | **6671** |
 
 ## `根级文件`
 
@@ -661,7 +661,7 @@
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
 | `apps/web/src/app/page.tsx` | 479 |
 | `apps/web/src/app/videos/page.tsx` | 120 |
-| `apps/web/src/components/navigation-content.tsx` | 2721 |
+| `apps/web/src/components/navigation-content.tsx` | 2724 |
 | `apps/web/src/components/search-bar.tsx` | 581 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
 | `apps/web/src/lib/client-vector-search.ts` | 224 |
@@ -1821,6 +1821,7 @@
 | `apps/web-overlay/src/app/category/[slug]/p/[n]/page.tsx` | 140 |
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 140 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
+| `apps/web-overlay/src/app/category/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/category/page.tsx` | 163 |
 | `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 919 |
 | `apps/web-overlay/src/app/collections/[slug]/error.tsx` | 17 |
@@ -1977,6 +1978,7 @@
 | `apps/web-overlay/src/app/site/[id]/page.tsx` | 420 |
 | `apps/web-overlay/src/app/sitemap.ts` | 219 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
+| `apps/web-overlay/src/app/sites/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 90 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 44 |
 | `apps/web-overlay/src/app/sites/sites-directory.tsx` | 337 |
@@ -1988,6 +1990,7 @@
 | `apps/web-overlay/src/app/tags/[slug]/page.tsx` | 183 |
 | `apps/web-overlay/src/app/tags/error.tsx` | 18 |
 | `apps/web-overlay/src/app/tags/layout.tsx` | 18 |
+| `apps/web-overlay/src/app/tags/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/tags/page.tsx` | 69 |
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
 | `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
@@ -2203,7 +2206,7 @@
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 164 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
-| `apps/web-overlay/src/components/navigation-content.tsx` | 2721 |
+| `apps/web-overlay/src/components/navigation-content.tsx` | 2724 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 780 |
 | `apps/web-overlay/src/components/news/news-feed.ts` | 80 |
 | `apps/web-overlay/src/components/news/news-item-card.tsx` | 77 |
@@ -4202,7 +4205,7 @@
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 111 |
 | `e2e/display-mode.spec.ts` | 1064 |
-| `e2e/diy-layout.spec.ts` | 1176 |
+| `e2e/diy-layout.spec.ts` | 1185 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 514 |
 | `e2e/diy-phase2-bento.spec.ts` | 560 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 550 |
@@ -5050,7 +5053,7 @@
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
 | `scripts/no-explicit-any-baseline.json` | 125 |
-| `scripts/no-raw-palette-baseline.json` | 316 |
+| `scripts/no-raw-palette-baseline.json` | 319 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/perf/api-bench.mjs` | 205 |
 | `scripts/perf/api-bench.test.mjs` | 49 |

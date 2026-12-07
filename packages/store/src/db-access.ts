@@ -22,12 +22,57 @@ export function isActiveTransaction(context: TransactionContext | undefined): bo
  * 注意：`read()` 只接受**只读**语句。调用方（`raw`/`runCount`）已按 SQL
  * 类型自动路由，写语句不会再进到这里——见 `isWriteStatement`。
  */
+/** 写闸门等待时长的固定桶（秒）：闸门等待从亚毫秒到秒级都有，桶边界与 HTTP 直方图同法。 */
+export const WRITE_GATE_WAIT_BUCKETS_S = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5] as const;
+
+export interface WriteGateWaitSnapshot {
+  /** 已观测的写获取次数（含零等待直通） */
+  count: number;
+  /** 累计等待毫秒 */
+  sumMs: number;
+  /** 非累计桶计数（末尾为 +Inf 档） */
+  buckets: number[];
+  /** 当前排队等待写锁的请求数 */
+  queued: number;
+}
+
 export class DbAccessGate {
   private readonly serializeReads: boolean;
   private writing = false;
   private activeReaders = 0;
   private readonly readQueue: Array<() => void> = [];
   private readonly writeQueue: Array<() => void> = [];
+  // 写等待观测（§6.3 可观测性）：每次 write() 获取锁的排队时长都记一笔，
+  // 含零等待直通——这样「等待占比」与分位数才有诚实分母。
+  private writeWaitCount = 0;
+  private writeWaitSumMs = 0;
+  private readonly writeWaitBuckets: number[] = new Array(WRITE_GATE_WAIT_BUCKETS_S.length + 1).fill(0);
+
+  /** 记录一次写锁获取的等待时长（毫秒） */
+  private observeWriteWait(waitMs: number): void {
+    const ms = Number.isFinite(waitMs) && waitMs >= 0 ? waitMs : 0;
+    this.writeWaitCount += 1;
+    this.writeWaitSumMs += ms;
+    const seconds = ms / 1000;
+    let idx: number = WRITE_GATE_WAIT_BUCKETS_S.length;
+    for (let i = 0; i < WRITE_GATE_WAIT_BUCKETS_S.length; i++) {
+      if (seconds <= WRITE_GATE_WAIT_BUCKETS_S[i]!) {
+        idx = i;
+        break;
+      }
+    }
+    this.writeWaitBuckets[idx] = (this.writeWaitBuckets[idx] ?? 0) + 1;
+  }
+
+  /** 写闸门等待观测快照（/api/metrics 渲染用；读写都经 write() 的路径在双模下均有观测） */
+  writeWaitSnapshot(): WriteGateWaitSnapshot {
+    return {
+      count: this.writeWaitCount,
+      sumMs: this.writeWaitSumMs,
+      buckets: [...this.writeWaitBuckets],
+      queued: this.writeQueue.length,
+    };
+  }
 
 // serializeReads=false 时读写直通不排队（PG 用池并发，无需闸门）
   constructor(serializeReads: boolean) {
@@ -68,7 +113,9 @@ export class DbAccessGate {
    * 确保单连接/单写模型下写事务按序执行，彻底消除 SQLITE_BUSY。
    */
   async write<T>(fn: () => Promise<T>): Promise<T> {
+    const waitStart = performance.now();
     await this.acquireWrite();
+    this.observeWriteWait(performance.now() - waitStart);
     try {
       return await fn();
     } finally {
@@ -155,6 +202,20 @@ export function getDbAccessState(db: Db): DbAccessState {
     dbAccessStates.set(key, state);
   }
   return state;
+}
+
+/**
+ * 取某 Db 的写闸门等待观测（§6.3 指标数据源）。与闸门同源：同一物理库的
+ * Repository / SearchEngine 共用同一 gate，快照即全库写排队面貌。
+ * @param db 数据库连接
+ * @returns 写等待快照（计数/累计毫秒/桶/当前排队数）
+ */
+export function dbWriteGateSnapshot(db: Db | undefined | null): WriteGateWaitSnapshot {
+  // 无 db（假 ctx 等）返回零快照：指标渲染路径永不因读数抛错
+  if (!db) {
+    return { count: 0, sumMs: 0, buckets: new Array(WRITE_GATE_WAIT_BUCKETS_S.length + 1).fill(0), queued: 0 };
+  }
+  return getDbAccessState(db).gate.writeWaitSnapshot();
 }
 
 /**

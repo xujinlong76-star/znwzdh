@@ -35,9 +35,9 @@ import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { AppContext } from "@navhub/api";
 import { scopeSatisfies, hashToken, parseScopes } from "@navhub/api";
-import { createHandlers } from "../../../packages/mcp/src/handlers.ts";
-import { createMcpServer } from "../../../packages/mcp/src/mcp-server.ts";
-import { TOOL_DEFS, type McpScope, type ToolContext } from "../../../packages/mcp/src/tools.ts";
+import { createHandlers } from "@navhub/mcp/handlers";
+import { createMcpServer } from "@navhub/mcp/mcp-server";
+import { TOOL_DEFS, type McpScope, type ToolContext } from "@navhub/mcp";
 import {
   enforceEgressGates,
   toolCallNames,
@@ -170,6 +170,17 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
   const handlers = createHandlers(opts.ctx) as Record<string, (a: unknown, t: ToolContext) => Promise<unknown>>;
   const sessions = new Map<string, McpSession>();
 
+  // 优雅关闭（§6.3）：在途请求计数（含 SSE 流——传输关闭后响应随之结束，
+  // 计数自然回落）。shutdown 时先关传输再等计数归零，超时强关连接。
+  let inFlightRequests = 0;
+  let drainWaiters: Array<() => void> = [];
+  const notifyDrain = () => {
+    if (inFlightRequests > 0) return;
+    const waiters = drainWaiters;
+    drainWaiters = [];
+    for (const w of waiters) w();
+  };
+
   /** 提取 Bearer 明文（仅用于计算会话绑定指纹，不落日志、不回响应） */
   function bearerOf(req: IncomingMessage): string | null {
     const header = req.headers.authorization ?? "";
@@ -269,6 +280,11 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    inFlightRequests++;
+    res.once("close", () => {
+      inFlightRequests--;
+      notifyDrain();
+    });
 // 回 JSON 响应：已结束的响应不再重复写。
     const send = (code: number, body: unknown) => {
       if (res.writableEnded) return;
@@ -480,7 +496,68 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
     sessions.clear();
   });
 
+  shutdownStates.set(server, {
+    sessions,
+    inFlight: () => inFlightRequests,
+    waitDrain: () =>
+      inFlightRequests === 0
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => drainWaiters.push(resolve)),
+    stopSweep: () => clearInterval(sweep),
+  });
+
   return server;
+}
+
+interface McpShutdownState {
+  sessions: Map<string, McpSession>;
+  inFlight: () => number;
+  waitDrain: () => Promise<void>;
+  stopSweep: () => void;
+}
+
+const shutdownStates = new WeakMap<Server, McpShutdownState>();
+
+/**
+ * MCP HTTP 服务优雅关闭（§6.3，SIGTERM 路径）：
+ *  1. 停会话回收定时器、停接受新连接（server.close）；
+ *  2. 关闭全部活跃传输——SSE 流随之结束，客户端收到流终止而非连接重置；
+ *  3. 等在途请求（含在途工具调用）排空，至多等 timeoutMs；
+ *  4. 超时仍未排空则强关全部连接（在途调用被明确终止，不无限挂起进程）。
+ * @param server createMcpHttpServer 返回的服务
+ * @param timeoutMs 排空上限毫秒（默认 10s）
+ * @returns drained=true 表示在途请求在上限内全部完成
+ */
+export async function shutdownMcpHttpServer(
+  server: Server,
+  timeoutMs = 10_000,
+): Promise<{ drained: boolean }> {
+  const state = shutdownStates.get(server);
+  state?.stopSweep();
+
+  const closed = new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+
+  if (state) {
+    const transports = [...state.sessions.values()].map((s) => s.transport);
+    state.sessions.clear();
+    await Promise.all(transports.map((t) => t.close().catch(() => undefined)));
+  }
+
+  let drained = true;
+  if (state && state.inFlight() > 0) {
+    drained = await Promise.race([
+      state.waitDrain().then(() => true),
+      new Promise<false>((resolve) => setTimeout(() => resolve(false), Math.max(0, timeoutMs))),
+    ]);
+  }
+
+  if (!drained) {
+    server.closeAllConnections?.();
+  }
+  await closed;
+  return { drained };
 }
 
 /** 从环境变量构造选项（http.ts 的启动入口使用；测试直接传 options） */

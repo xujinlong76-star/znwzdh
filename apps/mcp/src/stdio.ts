@@ -25,8 +25,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createContext } from "@navhub/api";
 import { loadConfig } from "@navhub/api";
 import { scopeSatisfies } from "@navhub/api";
-import { TOOL_DEFS, type McpScope, type ToolContext } from "../../../packages/mcp/src/tools.ts";
-import { createMcpServer } from "../../../packages/mcp/src/mcp-server.ts";
+import { TOOL_DEFS, type McpScope, type ToolContext } from "@navhub/mcp";
+import { createMcpServer } from "@navhub/mcp/mcp-server";
 
 // 从环境变量拼 ToolContext：scopes 默认 read，层级鉴权 admin ⊇ write ⊇ read。
 function makeContext(): ToolContext {
@@ -47,6 +47,25 @@ async function main() {
   const server = createMcpServer(ctx, makeContext());
 
   await server.connect(new StdioServerTransport());
+
+  // 优雅关闭（§6.3）：客户端发 SIGTERM 时先关 MCP 服务（传输随之关闭、
+  // 在途工具调用由 SDK 等待落账），再关上下文退出，不留半截写。
+  let shuttingDown = false;
+  const onSignal = (signal: string) => {
+    if (shuttingDown) process.exit(1);
+    shuttingDown = true;
+    console.error("[navhub-mcp] 收到 " + signal + "，开始优雅关闭");
+    void server
+      .close()
+      .then(() => ctx.close())
+      .then(() => process.exit(0))
+      .catch((err) => {
+        console.error("[navhub-mcp] 优雅关闭失败：", err);
+        process.exit(1);
+      });
+  };
+  process.on("SIGTERM", () => onSignal("SIGTERM"));
+  process.on("SIGINT", () => onSignal("SIGINT"));
 }
 
 main().catch((err) => {

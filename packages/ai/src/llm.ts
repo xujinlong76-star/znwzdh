@@ -51,18 +51,18 @@ export interface LlmProvider {
   model: string;
   apiKey?: string | null;
   timeoutMs?: number;
-  temperature?: number;
-  maxTokens?: number;
-  jsonMode?: JsonMode;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
+  jsonMode?: JsonMode | undefined;
   /** 允许 baseUrl 指向内网（本地 Ollama 等）；仅系统级配置可开启 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 默认是否启用深度思考（调用点未显式指定时以此为准） */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   /**
    * timeoutMs 是不是「有人真填过」：管理端/个人配置显式提交过这个数，或部署时设了
    * NAVHUB_LLM_TIMEOUT_MS。省略/false = 这个数来自内置默认，思考态请求才允许放宽。
    */
-  timeoutMsExplicit?: boolean;
+  timeoutMsExplicit?: boolean | undefined;
 }
 
 export type ChatContentPart =
@@ -76,11 +76,11 @@ export interface ChatMessage {
 
 export interface ChatOptions {
   messages: ChatMessage[];
-  temperature?: number;
-  maxTokens?: number;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
   /** 需要严格 JSON 输出：按 provider.jsonMode 决定是否带 response_format */
-  json?: boolean;
-  tools?: unknown[];
+  json?: boolean | undefined;
+  tools?: unknown[] | undefined;
   toolChoice?: unknown;
   /**
    * 深度思考（下发 `thinking` 与 vLLM 系的 `chat_template_kwargs.enable_thinking`）。
@@ -88,8 +88,8 @@ export interface ChatOptions {
    * 而 false 与「不带」在语义上等价（默认不思考）。
    * 400 点名这些字段时网关会去参重试一次，并把该端点记成「不支持思维链参数」。
    */
-  thinking?: boolean;
-  signal?: AbortSignal;
+  thinking?: boolean | undefined;
+  signal?: AbortSignal | undefined;
   /**
    * 端到端总预算的截止时间点（`Date.now()` 毫秒时间戳）。
    *
@@ -98,9 +98,9 @@ export interface ChatOptions {
    * 后续每一次请求的超时都被钳进剩余预算，预算耗尽时直接失败、不再发请求。
    * 传时间点而不是剩余时长：跨层传递不重算，不会因为每层各减一次而漂移。
    */
-  deadlineAt?: number;
+  deadlineAt?: number | undefined;
   /** 测试注入；生产不传 */
-  fetchImpl?: typeof fetch;
+  fetchImpl?: typeof fetch | undefined;
 }
 
 export interface ChatUsage {
@@ -112,7 +112,7 @@ export interface ChatUsage {
 export interface ChatResult {
   content: string;
   /** 深度思考推导过程（reasoning_content 或 <think>...</think>） */
-  reasoningContent?: string;
+  reasoningContent?: string | undefined;
   model: string;
   usage: ChatUsage;
   latencyMs: number;
@@ -157,16 +157,16 @@ export type LlmErrorCode =
 
 export class LlmError extends Error {
   readonly code: LlmErrorCode;
-  readonly status?: number;
+  readonly status?: number | undefined;
   /** 服务端返回的可读片段（截断，不含请求头/密钥） */
-  readonly detail?: string;
+  readonly detail?: string | undefined;
   /**
    * 上游等待建议（毫秒），来自 `retry-after` / `retry-after-ms` 响应头。
    *
    * 只有服务端真的下发了可解析的头才有值；没下发时保持 undefined，
    * 由调用方退回本地退避策略——不能用猜出来的数冒充服务端意愿。
    */
-  readonly retryAfterMs?: number;
+  readonly retryAfterMs?: number | undefined;
 
   constructor(
     code: LlmErrorCode,
@@ -1134,16 +1134,16 @@ export interface ImageGenerationOptions {
   n?: number;
   timeoutMs?: number;
   /** 仅系统级配置可显式允许本地或内网媒体端点。 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 测试注入；生产不传。 */
   fetchImpl?: typeof fetch;
 }
 
 export interface ImageGenerationResult {
   url: string;
-  revisedPrompt?: string;
+  revisedPrompt?: string | undefined;
   model: string;
-  taskId?: string;
+  taskId?: string | undefined;
 }
 
 // 单 Key 调一次图像生成：无内置默认，缺地址或模型直接报 config 错。
@@ -1255,14 +1255,14 @@ export interface VideoGenerationOptions {
   aspectRatio?: "16:9" | "9:16";
   timeoutMs?: number;
   /** 仅系统级配置可显式允许本地或内网媒体端点。 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 测试注入；生产不传。 */
   fetchImpl?: typeof fetch;
 }
 
 export interface VideoTaskResult {
   ok: boolean;
-  taskId?: string;
+  taskId?: string | undefined;
   status: "processing" | "completed" | "failed" | "queue_full";
   url?: string;
   message?: string;
@@ -1428,7 +1428,7 @@ export async function pollVideoTask(opts: {
   model?: string;
   timeoutMs?: number;
   /** 仅系统级配置可显式允许本地或内网轮询端点。 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 测试注入；生产不传。 */
   fetchImpl?: typeof fetch;
 }): Promise<{ ok: boolean; status: "completed" | "processing" | "failed"; url?: string; message?: string }> {

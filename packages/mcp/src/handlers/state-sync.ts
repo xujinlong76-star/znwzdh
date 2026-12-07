@@ -109,7 +109,8 @@ export const stateSyncHandlers = {
     requireScope(tc, "read");
     const input = ExchangeP2pMeshInput.parse(args ?? {});
     const node = new P2PMeshNode(input.nodeId);
-    const outgoing = node.handleIncomingMessage(input.message as P2PMessage<any>);
+    // zod 输出与 P2PMessage<unknown> 同形（payload: unknown），无需 any 中转。
+    const outgoing = node.handleIncomingMessage(input.message);
     return ok({
       nodeId: input.nodeId,
       receivedType: input.message.type,

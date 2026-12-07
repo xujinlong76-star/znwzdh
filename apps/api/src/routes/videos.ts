@@ -143,7 +143,7 @@ function rowsFromDocument(doc: unknown): VideoItemRow[] {
 // 按分类 / 平台 / 健康状态过滤视频行（空过滤条件不过滤）
 function filterRows(
   rows: VideoItemRow[],
-  filter: { categoryId?: string; platform?: string; healthStatus?: string },
+  filter: { categoryId?: string | undefined; platform?: string | undefined; healthStatus?: string | undefined },
 ): VideoItemRow[] {
   return rows.filter(
     (r) =>
@@ -309,6 +309,8 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
+      // 就绪判定认池级可用性：无 Key 本地端点（Ollama）与备用池同样能跑，
+      // 只看主模型 apiKey 会把能工作的配置误判成未配置、降级成本地片段回答。
       if (!llmProviderReadyAny(llm)) {
         return {
           ok: true,

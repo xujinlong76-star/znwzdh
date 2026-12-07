@@ -323,6 +323,20 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     note: "默认金库 + `crdt:<id>` 行 + `workspaces:` 残留，三组分别删",
   },
   {
+    id: "importVault",
+    table: "user_import_vault_sync",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "导入 E2EE 加密信封同步记录（密文，不导出）；注销时整行删除，云端备份随之消失",
+  },
+  {
+    id: "importVaultConflicts",
+    table: "user_import_vault_conflict_snapshots",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "导入同步冲突快照（密文信封副本，不导出）；注销时随主记录一并删除",
+  },
+  {
     id: "workspaces",
     table: "user_workspace_blobs",
     ownerColumns: ["user_id"],
@@ -381,6 +395,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "site_facets",
   "site_relations",
   "site_archives",
+  // 站点截图采集登记（U-5）：机器采集遥测（采集时间/失败原因），与 health_checks
+  // 同类——不含用户归属，注销无需处理；站点物理删除时随 purgeSite 一并删。
+  "screenshot_captures",
   "collections",
   "collection_items",
   "health_checks",

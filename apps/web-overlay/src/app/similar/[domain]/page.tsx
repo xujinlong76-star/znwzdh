@@ -1,15 +1,30 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
 import { Container } from '@/components/ui/container'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { Footer } from '@/components/footer'
 import { JsonLd } from '@/components/json-ld'
 import { SimilarHubClient } from '@/components/similar-hub-client'
 import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { siteOrigin } from '@/lib/seo/origin'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
+
+/** 动态段要进入按需 ISR，必须存在 generateStaticParams；哨兵参数预渲染出一份空报告壳供构建校验，未列域名仍请求时生成 */
+export async function generateStaticParams() {
+  return [{ domain: '__cc-prerender__' }]
+}
+
+/** generateMetadata 与页面共用；原 revalidate=3600 的页面级 ISR 语义由 cacheLife 承担 */
+async function loadSimilarReport(domain: string, limit: number) {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
+  cacheTag(HUB_CACHE_TAG)
+  return lookupSimilarSitesServer(domain, { limit })
+}
 
 // 解码域名路由参数：解码失败用原值，截断到 120 字符。
 function decodeDomainParam(raw: string): string {
@@ -32,7 +47,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { domain } = await params
   const decoded = decodeDomainParam(domain)
-  const report = decoded ? await lookupSimilarSitesServer(decoded, { limit: 24 }) : null
+  const report = decoded ? await loadSimilarReport(decoded, 24) : null
   const displayName = report?.target?.site.title ?? decoded
   const count = report?.items.length ?? 0
 
@@ -78,8 +93,8 @@ export default async function SimilarDomainPage({
   const { domain } = await params
   const decoded = decodeDomainParam(domain)
   const [report, origin] = await Promise.all([
-    decoded ? lookupSimilarSitesServer(decoded, { limit: 36 }) : Promise.resolve(null),
-    siteOrigin(),
+    decoded ? loadSimilarReport(decoded, 36) : Promise.resolve(null),
+    Promise.resolve(configuredSiteOrigin()),
   ])
 
   const displayName = report?.target?.site.title ?? decoded

@@ -324,7 +324,7 @@ export async function syncSeedCollections(
       // 直接传 URL 的话，upsertCollection 内部用 getSite（精确匹配）解析，
       // 与库里行只差尾斜杠/www 的站位会被静默丢掉（同见上文）；
       // 找不到的站位直接丢掉（与旧行为一致）。
-      const resolvedSites: Array<{ site: string; note?: string; sort?: number }> = [];
+      const resolvedSites: Array<{ site: string; note?: string | undefined; sort?: number }> = [];
       let itemSort = 0;
       for (const s of col.sites ?? []) {
         const siteRef = typeof s === "string" ? s : s.site;

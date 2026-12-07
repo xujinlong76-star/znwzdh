@@ -3,7 +3,7 @@
  *
  * 业务路由已按域拆分至 ./routes/*.ts（升级改造方案 P1-3：原 2600+ 行单体按域拆为
  * 24 个路由插件 + shared/metrics，行为逐字节一致，OpenAPI 由 onRoute hook 同源收集，
- * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 59 个路由插件，截至 2026-11-14）。
+ * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus, sendError, type RateLimitQuota } from "./error-envelope.ts";
+import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, sendError, type RateLimitQuota } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   OPEN_MODE_SCOPES,
@@ -91,6 +91,7 @@ import { tokenRoutes } from "./routes/tokens.ts";
 import { workspacesRoutes } from "./routes/workspaces.ts";
 import { healthAuditRoutes } from "./routes/health-audit.ts";
 import { linkHealthRoutes } from "./routes/link-health.ts";
+import { importHealthRoutes } from "./routes/import-health.ts";
 import { graphRoutes } from "./routes/graph.ts";
 import { archiveRoutes } from "./routes/archive.ts";
 import { backupRoutes } from "./routes/backup.ts";
@@ -113,6 +114,7 @@ import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
 import { dramaUnifiedRoutes } from "./routes/drama-unified.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { assetRoutes } from "./routes/assets.ts";
+import { screenshotRoutes } from "./routes/screenshots.ts";
 import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
@@ -555,6 +557,30 @@ export async function buildServer(ctx: AppContext) {
       retryable: isRetryableStatus(safeStatus),
       quota,
     }));
+  });
+
+
+  // 错误包络归一化安全网（DS1204-B4）：路由层仍有 inline 错误返回
+  // （裸 {error:人话}、{success:false,message} 等旧形状），逐个迁移
+  // 生产者是长尾工程；这里在发送前给 JSON 错误体补齐统一包络缺失字段
+  // （ok/code/message/requestId/retryable），已有字段不改值，保证客户端
+  // 契约不依赖每个生产者是否已迁移。守卫见 error-envelope-coverage.test.ts。
+  // 豁免：/api/auth/* 由 better-auth 原生 handler 自有形状（且 hijack
+  // 原始响应本就不经 onSend）；非 JSON/流式/HEAD 空体自然跳过。
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (reply.statusCode < 400 || typeof payload !== "string" || payload === "") return payload;
+    if (req.url.startsWith("/api/auth/")) return payload;
+    const ctype = String(reply.getHeader("content-type") ?? "");
+    if (!ctype.includes("json")) return payload;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return payload;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return payload;
+    const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
+    return JSON.stringify(normalizeErrorBody(reply.statusCode, parsed as Record<string, unknown>, requestId));
   });
 
   /* ---------------------------- OpenAPI 路由收集 ---------------------------- */
@@ -1082,6 +1108,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(workspacesRoutes, { ctx });
   await app.register(healthAuditRoutes, { ctx });
   await app.register(linkHealthRoutes, { ctx });
+  await app.register(importHealthRoutes, { ctx });
   await app.register(graphRoutes, { ctx });
   await app.register(archiveRoutes, { ctx });
   await app.register(backupRoutes, { ctx });
@@ -1104,6 +1131,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(dramaUnifiedRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
   await app.register(assetRoutes, { ctx });
+  await app.register(screenshotRoutes, { ctx });
   await app.register(similarRoutes, { ctx });
   await app.register(crawlSourcesRoutes, { ctx });
   await app.register(crawlOperationsRoutes, { ctx });

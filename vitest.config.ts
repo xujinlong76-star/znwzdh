@@ -1,7 +1,32 @@
 import { defineConfig, defaultExclude } from "vitest/config";
+import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import { computeWorkerBudget } from "./scripts/worker-budget.ts";
+
+/**
+ * overlay 自研前端的覆盖率文件集：apps/web-overlay/src 下的 .ts/.tsx
+ * （排除 .d.ts 与测试文件，与 coverage.exclude 同口径），映射到镜像路径
+ * apps/web/src/<rel>。镜像不存在的文件跳过（未 vendor 的本地检出）。
+ * 枚举在配置加载时做：overlay 新增文件自动进统计，不需要改配置。
+ */
+function overlayCoverageFiles(): string[] {
+  const overlaySrc = fileURLToPath(new URL("./apps/web-overlay/src", import.meta.url));
+  const webSrc = fileURLToPath(new URL("./apps/web/src", import.meta.url));
+  if (!existsSync(overlaySrc)) return [];
+  const out: string[] = [];
+  const walk = (dir: string, rel: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(`${dir}/${e.name}`, r);
+      else if (/\.(ts|tsx)$/.test(e.name) && !e.name.endsWith(".d.ts") && !/\.test\.(ts|tsx)$/.test(e.name)) {
+        if (existsSync(`${webSrc}/${r}`)) out.push(`apps/web/src/${r}`);
+      }
+    }
+  };
+  walk(overlaySrc, "");
+  return out.sort();
+}
 
 // worker / 堆预算按机器实测算（提案 5）：写死常量在小内存机器上会把
 // N 个 fork 的堆预算加总压垮机器，在多核大内存上又白白闲置。
@@ -83,6 +108,15 @@ export default defineConfig({
             "scripts/adaptDramas.test.ts",
           ],
     environment: "node",
+    // next-auth 的 ESM 构建以无扩展名方式 import "next/server"，被外部化时
+    // Node ESM 解析器找不到该子路径（auth-session-endpoint 契约测试实测
+    // Cannot find module 'next/server'）。内联 next-auth/@auth/core 让 Vite
+    // 解析这条导入；mock 型测试（auth-adapter-p1）不受影响，vi.mock 仍优先。
+    server: {
+      deps: {
+        inline: [/next-auth/, /@auth\/core/],
+      },
+    },
     testTimeout: 30_000,
     hookTimeout: 60_000,
     pool: "forks",
@@ -98,11 +132,21 @@ export default defineConfig({
     //    lint 规则，再按 worker 分组灰度。详见 docs/NEXT-STEPS-PLAN D2。
     execArgv: [`--max-old-space-size=${budget.heapMB}`],
     coverage: {
-      // 覆盖率只统计本仓库自己维护的后端与核心包源码：
-      // apps/web 是 vendored 的上游底座（apps/web/src 由 overlay 生成），
-      // 把它算进来只会稀释数字且无意义，故不纳入。
+      // 覆盖率统计本仓库自己维护的源码：后端与核心包 + overlay 自研前端。
+      // apps/web 的上游底座文件不纳入（稀释数字且无意义），但 overlay 覆写
+      // 的自研文件（apps/web/src 中与 apps/web-overlay/src 同相对路径者）
+      // 必须纳入——2026-12-03 深度研究实测：1,168 个自研前端文件此前完全
+      // 没有覆盖率数字，哪个组件零覆盖无从知道。做法：配置加载时枚举
+      // overlay 文件集，映射到镜像路径逐个列进 include（apps/web/src/<rel>），
+      // 上游文件不进 include，check-coverage 的 web 区域即 overlay 口径。
+      // 镜像缺失（未跑 vendor/mirror）的文件跳过，避免 include 指向不存在
+      // 的路径；CI coverage 作业先跑 vendor-web，镜像必齐。
       provider: "v8",
-      include: ["apps/api/src/**", "packages/*/src/**"],
+      include: [
+        "apps/api/src/**",
+        "packages/*/src/**",
+        ...overlayCoverageFiles(),
+      ],
       exclude: ["**/*.d.ts", "**/*.test.ts", "**/node_modules/**"],
       // reporter 组合：
       // - text          : 终端可读摘要（跑完立刻能看）

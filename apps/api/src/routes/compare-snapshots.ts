@@ -32,7 +32,19 @@ import { userDomainWriteAllowed } from "./shared.ts";
 const COMPARE_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "authorization", "cookie"];
 
 /** 对照表的七个维度（顺序即表内行顺序，与 lib/compare.ts 的 COMPARE_DIMENSIONS 同源）。 */
-export const SNAPSHOT_DIMENSIONS = ["pricing", "price", "platform", "form", "maintenance", "note", "migration"] as const;
+export const SNAPSHOT_DIMENSIONS = [
+  "pricing",
+  "price",
+  "rank",
+  "favorites",
+  "platform",
+  "form",
+  "tags",
+  "summary",
+  "maintenance",
+  "note",
+  "migration",
+] as const;
 export type SnapshotDimensionKey = (typeof SNAPSHOT_DIMENSIONS)[number];
 
 /** diff 只标的三种事实变化（再无第四种；没有“谁赢了”）。 */
@@ -187,6 +199,12 @@ export const compareSnapshotsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
       // 价格数值（P2-2）：与 GET /api/compare 同口径一次批量取数，快照存下的
       // items 自带 price 格；diff 按 SNAPSHOT_DIMENSIONS 遍历（含 'price'）。
       const prices = await ctx.repo.getSitePricesBySiteIds(identity, siteIds);
+      // U-7 公开维度与 GET /api/compare 同口径取数：快照 items 与同一时刻
+      // 的对照表逐格一致（收藏量 + 分类名次），不存半份新格。
+      const favoriteCounts = await ctx.repo.favoriteCountsBySiteIds(siteIds);
+      const categoryRanks = await ctx.repo.categoryRanksForSites(
+        siteIds.map((id) => sites.get(id)!),
+      );
 
       const items = buildSiteComparison(
         siteIds.map((id) => {
@@ -196,6 +214,8 @@ export const compareSnapshotsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
             site,
             favorite: { siteId: id, note: fav.note, tags: fav.tags, updatedAt: fav.updatedAt },
             price: prices.get(id) ?? null,
+            categoryRank: categoryRanks.get(id) ?? null,
+            favoriteCount: favoriteCounts.get(id) ?? 0,
           };
         }),
       );

@@ -75,7 +75,7 @@ export interface CategoryNameViolation {
 }
 
 /** 只检不抛：调用方要「记提案」时用它，要「拒绝」时用 assertCategoryName */
-export function categoryNameViolations(input: { title: string; titleEn?: string | null }): CategoryNameViolation[] {
+export function categoryNameViolations(input: { title: string; titleEn?: string | null | undefined }): CategoryNameViolation[] {
   const out: CategoryNameViolation[] = [];
   const title = (input.title ?? "").trim();
   if (!title) {
@@ -104,7 +104,7 @@ export function categoryNameViolations(input: { title: string; titleEn?: string 
 }
 
 /** 人工 / AI / registry 路径用：违规直接抛，错误信息带可执行的建议 */
-export function assertCategoryName(input: { title: string; titleEn?: string | null }): void {
+export function assertCategoryName(input: { title: string; titleEn?: string | null | undefined }): void {
   const violations = categoryNameViolations(input);
   if (violations.length > 0) {
     throw new Error("类目命名不合规：" + violations.map((v) => v.message).join("；"));

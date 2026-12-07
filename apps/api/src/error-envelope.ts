@@ -121,7 +121,7 @@ export interface ErrorEnvelope {
  */
 export function buildErrorEnvelope(input: {
   status: number;
-  code?: string;
+  code?: string | undefined;
   message: string;
   details?: unknown;
   requestId?: string;
@@ -204,4 +204,39 @@ export function sendRateLimited(
     retryable: true,
     quota: input.quota,
   });
+}
+
+const CODE_LIKE = /^[A-Z][A-Z0-9_]+$/;
+
+/**
+ * 错误体归一化（DS1204-B4）：给任意 JSON 错误体补齐统一包络缺失字段，
+ * 已有字段一律不改值（历史字段值不改：error 的人话过渡口径保留）。
+ * 补齐规则：
+ *   - ok：不是 false 就置 false（错误状态下 ok:true 自相矛盾）；
+ *   - code：缺失时，error 是机器码形态（全大写蛇形）则取 error，
+ *     否则按状态码取默认码；
+ *   - error：缺失时取 code（{success:false,message} 一类旧形状补上）；
+ *   - message：缺失时，error 是人话则取 error，否则取 code；
+ *   - requestId：缺失时补对外 requestId；
+ *   - retryable：不是 boolean 时按状态码推导。
+ * 非对象/数组体原样返回（调用方负责只对 JSON 对象体调用）。
+ */
+export function normalizeErrorBody(
+  status: number,
+  body: Record<string, unknown>,
+  requestId: string,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...body };
+  const rawError = typeof out.error === "string" && out.error ? out.error : undefined;
+  const rawCode = typeof out.code === "string" && out.code ? out.code : undefined;
+  const code = rawCode ?? (rawError && CODE_LIKE.test(rawError) ? rawError : errorCodeForStatus(status));
+  if (out.ok !== false) out.ok = false;
+  if (rawCode === undefined) out.code = code;
+  if (rawError === undefined) out.error = code;
+  if (typeof out.message !== "string" || !out.message) {
+    out.message = rawError && !CODE_LIKE.test(rawError) ? rawError : code;
+  }
+  if (typeof out.requestId !== "string" || !out.requestId) out.requestId = requestId;
+  if (typeof out.retryable !== "boolean") out.retryable = isRetryableStatus(status);
+  return out;
 }

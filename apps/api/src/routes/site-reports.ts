@@ -68,6 +68,22 @@ const ReviewBody = z.object({
   status: z.enum(SITE_REPORT_STATUSES),
 });
 
+
+/** DbRow（列值 unknown）→ SiteReportRow：按列语义逐个收窄，不整表断言。 */
+function toSiteReportRow(row: Record<string, unknown>): SiteReportRow {
+  return {
+    id: String(row.id),
+    site_id: String(row.site_id),
+    kinds: String(row.kinds ?? "[]"),
+    detail: String(row.detail ?? ""),
+    contact: row.contact == null ? null : String(row.contact),
+    source: String(row.source ?? ""),
+    status: String(row.status ?? "open"),
+    created_at: Number(row.created_at ?? 0),
+  };
+}
+
+// 行转举报视图：kinds 解析失败时置空，只保留白名单举报类型
 function toReport(row: SiteReportRow, site: { title: string; url: string } | null) {
   let kinds: SiteReportKind[] = [];
   try {
@@ -164,7 +180,19 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       }
       const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
       const offset = Math.max(Number(q.offset ?? 0) || 0, 0);
-      const { items: rows, total } = await ctx.repo.listSiteReports({ status: requested, limit, offset });
+      const where = requested === "all" ? "" : "WHERE status = ?";
+      const params = requested === "all" ? [] : [requested];
+      const totalRows = await ctx.repo.raw(
+        `SELECT COUNT(*) AS n FROM site_reports ${where}`,
+        params,
+      );
+      const total = Number(totalRows[0]?.n ?? 0);
+      const rows = (
+        await ctx.repo.raw(
+          `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+          [...params, limit, offset],
+        )
+      ).map(toSiteReportRow);
       const items = [];
       for (const row of rows) {
         const site = await ctx.repo.getSite(row.site_id);
@@ -187,7 +215,8 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       if (!body.success) {
         return { ...sendError(reply, 400, undefined, "无效的状态"), success: false };
       }
-      const row = await ctx.repo.getSiteReportById(id);
+      const rows = (await ctx.repo.raw("SELECT * FROM site_reports WHERE id = ?", [id])).map(toSiteReportRow);
+      const row = rows[0];
       if (!row) {
         return { ...sendError(reply, 404, undefined, "上报不存在"), success: false };
       }

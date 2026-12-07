@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { JOB_PAYLOAD_KINDS, validateJobPayload } from "../src/job-payloads.ts";
 
 describe("validateJobPayload", () => {
-  it("JOB_PAYLOAD_KINDS 列出全部 21 种任务", () => {
+  it("JOB_PAYLOAD_KINDS 列出全部 22 种任务", () => {
     expect([...JOB_PAYLOAD_KINDS].sort()).toEqual([
       "backup_restore",
       "daily_brief",
@@ -26,6 +26,8 @@ describe("validateJobPayload", () => {
       "recompute_rank",
       "refetch_metadata",
       "reindex",
+      "scheduled_backup",
+      "screenshot_capture",
       "site_self_healing",
       "taxonomy_audit",
       "token_audit",

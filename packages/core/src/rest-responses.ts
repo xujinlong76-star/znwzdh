@@ -1572,10 +1572,17 @@ export const CompareItemPayload = z.looseObject({
    * 第七格的形状，不收紧历史数据。
    */
   price: ComparisonCellPayload.optional(),
+  /** U-7 公开四格（分类内名次/收藏量/标签/简介要点），旧快照没有亦可通过。 */
+  rank: ComparisonCellPayload.optional(),
+  favorites: ComparisonCellPayload.optional(),
+  tags: ComparisonCellPayload.optional(),
+  summary: ComparisonCellPayload.optional(),
 });
 
 export const CompareResponse = z.looseObject({
   ok: z.literal(true),
+  /** U-7 双模式：favorites=全部在本人收藏；public=只比公开数据。旧返回无此字段。 */
+  mode: z.enum(["favorites", "public"]).optional(),
   items: z.array(CompareItemPayload),
 });
 
@@ -1734,6 +1741,10 @@ export const PublishedComparisonItemPayload = z.looseObject({
   form: PublishedComparisonCellPayload.optional(),
   maintenance: PublishedComparisonCellPayload.optional(),
   price: PublishedComparisonCellPayload.optional(),
+  rank: PublishedComparisonCellPayload.optional(),
+  favorites: PublishedComparisonCellPayload.optional(),
+  tags: PublishedComparisonCellPayload.optional(),
+  summary: PublishedComparisonCellPayload.optional(),
 });
 
 export const PublishedComparisonSnapshotPayload = z.looseObject({
@@ -2762,8 +2773,225 @@ export const AccountLoginResponse = z.looseObject({
   }),
 });
 
+/**
+ * better-auth 会话读取（GET /api/auth-nh/session，DS1204-B9 补绑）：
+ * 已登录返回 {session, user}，未登录走 401 错误包络（不在本契约内）。
+ * 字段由 better-auth 决定，只钉死前端消费的核心字段，其余 loose 透传。
+ */
+export const AuthSessionResponse = z.looseObject({
+  session: z.looseObject({
+    id: z.string(),
+    userId: z.string(),
+    expiresAt: z.string(),
+  }),
+  user: z.looseObject({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    emailVerified: z.boolean(),
+  }),
+});
+
+export const ScreenshotUploadResponse = z.looseObject({
+  ok: z.literal(true),
+  screenshotKey: z.string(),
+  bytes: z.number(),
+  width: z.number(),
+  height: z.number(),
+});
+
+export const ScreenshotFailureResponse = z.looseObject({
+  ok: z.literal(true),
+  failures: z.number(),
+  attempts: z.number(),
+});
+
+export const ScreenshotStatsResponse = z.looseObject({
+  activeSites: z.number(),
+  withScreenshot: z.number(),
+  captureOk: z.number(),
+  captureFailed: z.number(),
+  dueNow: z.number(),
+});
+
+export const ScreenshotDueResponse = z.looseObject({
+  items: z.array(
+    z.looseObject({
+      id: z.string(),
+      url: z.string(),
+      title: z.string(),
+      attempts: z.number(),
+      failures: z.number(),
+      refresh: z.boolean(),
+    }),
+  ),
+  stats: ScreenshotStatsResponse,
+});
+
+/**
+ * GET /api/sites/{id}/decision：详情页决策数据（五件套 + 热度信号）。
+ * 全部真实数据：价格=facets.pricing 受控词（未标注回 null）、
+ * 名次=分类内与公开列表同序、收藏量=真实计数、趋势=health_checks
+ * 历史（不足 3 次回 null）。null 都是「无数据明说」，不是故障。
+ */
+export const SiteDecisionResponse = z.looseObject({
+  pricing: z
+    .looseObject({ value: z.string(), label: z.string() })
+    .nullable(),
+  categoryRank: z
+    .looseObject({
+      rank: z.number().int(),
+      total: z.number().int(),
+      percentile: z.number().nullable(),
+    })
+    .nullable(),
+  favoritesCount: z.number().int(),
+  health: z.looseObject({
+    ok: z.boolean().nullable(),
+    httpStatus: z.number().int().nullable(),
+    latencyMs: z.number().nullable(),
+    lastCheckedAt: z.number().nullable(),
+    checks: z.number().int(),
+    okRate: z.number().nullable(),
+    trend: z.enum(["stable", "flaky", "down"]).nullable(),
+  }),
+  screenshotKey: z.string().nullable(),
+  visitCount: z.number().int(),
+});
+
+/**
+ * POST /api/sites/decision-batch：批量卡片信号（首页/分类卡回填）。
+ * 每站只含卡面三信号（价格/名次分位/健康趋势），口径与单站 decision
+ * 逐字一致；不可见/不存在的 id 不在 signals 里出现。
+ */
+export const SiteCardSignal = z.looseObject({
+  pricing: z
+    .looseObject({ value: z.string(), label: z.string() })
+    .nullable(),
+  categoryRank: z
+    .looseObject({
+      rank: z.number().int(),
+      total: z.number().int(),
+      percentile: z.number().nullable(),
+    })
+    .nullable(),
+  health: z.looseObject({
+    ok: z.boolean().nullable(),
+    lastCheckedAt: z.number().nullable(),
+    checks: z.number().int(),
+    okRate: z.number().nullable(),
+    trend: z.enum(["stable", "flaky", "down"]).nullable(),
+  }),
+});
+
+export const SiteDecisionBatchResponse = z.looseObject({
+  signals: z.record(z.string(), SiteCardSignal),
+});
+
+export const ImportHealthProbeResultPayload = z.looseObject({
+  id: z.string(),
+  url: z.string(),
+  state: z.enum([
+    "accessible",
+    "dead",
+    "suspect-bot",
+    "suspect-parked",
+    "suspect-soft404",
+    "suspect-thin",
+    "anomaly",
+    "unchecked",
+  ]),
+  httpStatus: z.number().nullable(),
+  latencyMs: z.number().nullable(),
+  checkedAt: z.number().nullable(),
+  reason: z.string(),
+});
+
+export const ImportHealthProbeResponse = z.looseObject({
+  ok: z.boolean(),
+  received: z.number(),
+  probed: z.number(),
+  privateSkipped: z.number(),
+  results: z.array(ImportHealthProbeResultPayload),
+  summary: z.looseObject({
+    received: z.number(),
+    probed: z.number(),
+    privateSkipped: z.number(),
+    accessible: z.number(),
+    dead: z.number(),
+    suspect: z.number(),
+    bot: z.number(),
+    unchecked: z.number(),
+  }),
+});
+
+/**
+ * POST /api/vault/import-sync：导入 E2EE 加密信封同步成功回执。
+ * 409 冲突回执不走本契约（ErrorResponse + current/conflictSnapshotId，见路由）。
+ */
+export const ImportVaultSyncResponse = z.looseObject({
+  ok: z.literal(true),
+  revision: z.number().int().describe("保存后的新 revision（后端强制 +1）"),
+  updatedAt: z.number().int(),
+  envelopeVersion: z.number().int().describe("信封版本（v2 = 2），与同步 revision 是两回事"),
+});
+
+export const ImportVaultEnvelopeSchema = z.looseObject({
+  version: z.literal(2),
+  cipherTextBase64: z.string(),
+  ivHex: z.string(),
+  itemCount: z.number().int(),
+  updatedAt: z.number().int(),
+  dekAlg: z.literal("AES-256-GCM"),
+  kdf: z.object({
+    name: z.literal("PBKDF2"),
+    hash: z.literal("SHA-256"),
+    iterations: z.number().int(),
+  }),
+  wrappedDek: z.object({
+    password: z.object({
+      saltHex: z.string(),
+      ivHex: z.string(),
+      cipherTextBase64: z.string(),
+    }),
+    recovery: z.object({
+      saltHex: z.string(),
+      ivHex: z.string(),
+      cipherTextBase64: z.string(),
+    }),
+  }),
+});
+
+/**
+ * GET /api/vault/import-sync：拉取当前导入信封成功回执。
+ * 无信封/已墓碑不走本契约（404 + code IMPORT_VAULT_CLEARED，见路由）。
+ */
+export const ImportVaultSyncGetResponse = z.looseObject({
+  ok: z.literal(true),
+  envelope: ImportVaultEnvelopeSchema.describe("当前导入信封（EncryptedVaultEnvelope v2 全量 JSON）"),
+  revision: z.number().int().describe("同步 revision（后端乐观并发计数，与信封版本是两回事）"),
+  envelopeVersion: z.number().int().describe("信封版本（v2 = 2）"),
+  updatedAt: z.number().int(),
+});
+
+
+
+
+
+
+
+/** 我的场景投稿（GET /api/scenes/submissions/mine）。 */
+export const SceneSubmissionsMineResponse = z.looseObject({
+  ok: z.literal(true),
+  identity: z.string(),
+  items: z.array(SceneSubmissionItemSchema),
+  xpTotal: z.number(),
+});
+
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+  "GET /api/auth-nh/session": { schema: AuthSessionResponse, name: "AuthSessionResponse" },
   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
+  // 会话治理读取（ADR-0012 P2）：Web 侧网关拿治理字段做管理员判定与防串号
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
   // POST 与 GET 共用同一处理器，必须共用同一份契约，否则两边会各自漂移
   "POST /api/search": { schema: SearchResponse, name: "SearchResponse" },
@@ -2779,6 +3007,10 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   // 场景包落地页取数：列表是索引页数据源、详情是 /scenes/{id} 的数据源
   "GET /api/scenes": { schema: SceneListResponse, name: "SceneListResponse" },
   "GET /api/scenes/{id}": { schema: SceneDetailResponse, name: "SceneDetailResponse" },
+  // 场景 P2 增长三件套（main 67fd4f2 新增）：生成/投稿/我的投稿
+  "POST /api/scenes/generate": { schema: SceneGenerateResponse, name: "SceneGenerateResponse" },
+  "POST /api/scenes/submissions": { schema: SceneSubmissionCreateResponse, name: "SceneSubmissionCreateResponse" },
+  "GET /api/scenes/submissions/mine": { schema: SceneSubmissionsMineResponse, name: "SceneSubmissionsMineResponse" },
   // 全网热榜缓存与每日简报：/brief 页与首页简报模块的数据源
   "GET /api/hotlist": { schema: HotlistResponse, name: "HotlistResponse" },
   "GET /api/brief/today": { schema: BriefTodayResponse, name: "BriefTodayResponse" },
@@ -2820,6 +3052,12 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
     name: "ComparisonShareUpdateResponse",
   },
   "DELETE /api/compare/shares/{slug}": { schema: OkResponse, name: "OkResponse" },
+  // 站点截图采集（U-5）：上传/失败登记/清除三条写 + 到期清单与统计两条管理读
+  "POST /api/admin/sites/{id}/screenshot": { schema: ScreenshotUploadResponse, name: "ScreenshotUploadResponse" },
+  "POST /api/admin/sites/{id}/screenshot/failure": { schema: ScreenshotFailureResponse, name: "ScreenshotFailureResponse" },
+  "DELETE /api/admin/sites/{id}/screenshot": { schema: OkResponse, name: "OkResponse" },
+  "GET /api/admin/screenshots/due": { schema: ScreenshotDueResponse, name: "ScreenshotDueResponse" },
+  "GET /api/admin/screenshots/stats": { schema: ScreenshotStatsResponse, name: "ScreenshotStatsResponse" },
   // 站点价格与刷新验证（Batch 4 Phase 2 P2-2/P2-1）：verify 的 202 与 200 同形
   "POST /api/sites/{id}/price": { schema: SitePriceUpsertResponse, name: "SitePriceUpsertResponse" },
   "DELETE /api/sites/{id}/price": { schema: SitePriceDeleteResponse, name: "SitePriceDeleteResponse" },
@@ -2866,6 +3104,10 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/tags/resolve": { schema: ResolveTagResponse, name: "ResolveTagResponse" },
   "GET /api/facets": { schema: FacetsResponse, name: "FacetsResponse" },
   "GET /api/sites/{id}/facets": { schema: SiteFacetsResponse, name: "SiteFacetsResponse" },
+  // 详情页决策数据：五件套 + 热度信号，null 均为无数据明说
+  "GET /api/sites/{id}/decision": { schema: SiteDecisionResponse, name: "SiteDecisionResponse" },
+  // 批量卡片信号：首页/分类卡回填，口径与单站 decision 一致
+  "POST /api/sites/decision-batch": { schema: SiteDecisionBatchResponse, name: "SiteDecisionBatchResponse" },
   // 详情页相似推荐：与站点列表同形（直接返回站点数组，没有外壳）
   "GET /api/sites/{id}/similar": { schema: SiteListResponse, name: "SiteListResponse" },
   "GET /api/tags/{id}/related": { schema: RelatedTagsResponse, name: "RelatedTagsResponse" },
@@ -3032,6 +3274,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/me/wanted": { schema: MeWantedSearchItemResponse, name: "MeWantedSearchItemResponse" },
   "DELETE /api/me/wanted/{id}": { schema: MeWantedSearchDeleteResponse, name: "MeWantedSearchDeleteResponse" },
   "POST /api/me/import": { schema: MeImportResponse, name: "MeImportResponse" },
+  "POST /api/import/health-probe": { schema: ImportHealthProbeResponse, name: "ImportHealthProbeResponse" },
   "DELETE /api/profile": { schema: ProfileResetResponse, name: "ProfileResetResponse" },
   "DELETE /api/profile/signals/{kind}": {
     schema: ProfileSignalClearResponse,
@@ -3070,7 +3313,9 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/account/resend-verification": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
-
+  // 导入 E2EE 加密信封同步（commit 6 Step 4）：成功回执固定四字段
+  "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
+  "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },
   /* 快讯栏目（W355） */
   "GET /api/news": { schema: NewsListResponse, name: "NewsListResponse" },
   "GET /api/news/{id}": { schema: NewsDetailResponse, name: "NewsDetailResponse" },
@@ -3080,7 +3325,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   /* 场景域写接口（Wave 2 P1-4） */
   "POST /api/me/scene-favorites": { schema: SceneFavoritesMutationResponse, name: "SceneFavoritesMutationResponse", status: "201" },
   "DELETE /api/me/scene-favorites/{sceneId}": { schema: SceneFavoritesMutationResponse, name: "SceneFavoritesMutationResponse" },
-  "POST /api/scenes/submissions": { schema: SceneSubmissionCreateResponse, name: "SceneSubmissionCreateResponse", status: "201" },
   "PATCH /api/admin/scene-submissions/{id}": { schema: SceneSubmissionReviewResponse, name: "SceneSubmissionReviewResponse" },
 
   /* 采集来源注册表、公开页、加密同步与管理端 AI 配置（Round 2 P1-4 收口 14 条） */
@@ -3123,6 +3367,5 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/ai/chat": { schema: AiChatResponse, name: "AiChatResponse" },
   "POST /api/ai/find": { schema: AiFindResponse, name: "AiFindResponse" },
   "POST /api/videos/bili-summary": { schema: VideoBiliSummaryResponse, name: "VideoBiliSummaryResponse" },
-  "POST /api/scenes/generate": { schema: SceneGenerateResponse, name: "SceneGenerateResponse" },
   "POST /api/jobs/retention/preview": { schema: RetentionPreviewResponse, name: "RetentionPreviewResponse" },
 };

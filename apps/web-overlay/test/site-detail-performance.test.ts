@@ -30,16 +30,19 @@ function overlayFile(rel: string): string {
 }
 
 describe("站点详情性能", () => {
-  it("详情页开启 60s ISR，首屏取数与页面缓存窗口一致", () => {
+  it("详情页数据层 60s 缓存，首屏取数与缓存窗口一致", () => {
+    // Cache Components：段级 revalidate 已移除，60s 缓存由 hubGetProbe 的
+    // fetch 级 TTL 承担；未缓存段在请求时流式补齐。
     const page = overlayFile("src/app/site/[id]/page.tsx");
-    expect(page).toContain("export const revalidate = 60");
+    expect(page).not.toContain("export const revalidate");
     expect(page).toContain("hubGetProbe<HubSite>('/api/sites/'");
-    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*60\)/);
+    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*0\)/);
   });
 
-  it("动态段提供空 generateStaticParams，否则只写 revalidate 不会进 ISR", () => {
+  it("动态段提供非空 generateStaticParams（Cache Components 下空数组报错）", () => {
     const page = overlayFile("src/app/site/[id]/page.tsx");
-    expect(page).toMatch(/export async function generateStaticParams\(\)\s*\{\s*return \[\]/);
+    expect(page).toMatch(/export async function generateStaticParams\(\)/);
+    expect(page).not.toMatch(/generateStaticParams\(\)\s*\{\s*return \[\]/);
   });
 
   it("详情页没有 loading.tsx（否则软 404 会退化成 200）", () => {

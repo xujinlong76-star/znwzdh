@@ -289,7 +289,8 @@ const CHECK_SCRIPTS = [
   ["check-frontend-typecheck.mjs", "前端类型门禁棘轮：校验 apps/web（构建镜像）的 tsc --noEmit 错误数必须为 0，改 overlay 后需先同步镜像再跑"],
   ["check-generated-all.mjs", "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web 四条链一次跑完，任一退出非 0 即整体判红"],
   ["check-health-coverage.mjs", "健康探测覆盖与新鲜度 SLO（只读）：已探测样本中超 7×24h 比例 ≤5%、单类目未探测占比 ≤20%"],
-  ["check-icons.mjs", "站点 favicon 外链抽查：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定）"],
+  ["check-icon-coverage.mjs", "图标覆盖门禁：种子数据（navigation.json + seed-data.json）每站必须有可用图标，无图标站逐站登记待取队列且总数只降不升，本地引用悬空直接判红（替代原 check-icons 人工探针）"],
+  ["probe-site-icons.mjs", "站点 favicon 外链抽查探针：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定；原 check-icons.mjs，2026-12-03 改名防误认）"],
   ["check-navigation-health.mjs", "导航健康数据可信口径：重算 trustworthy_fail_rate / untested_rate 双口径，守住「探测中止不得算 unverified」"],
   ["check-numeric-env.mjs", "数值型环境变量守卫：全仓 Number(process.env.X) 读取点所在文件须有 isFinite 校验或钳位/兜底，防 NaN 静默进超时与上限"],
   ["check-quarantine.mjs", "E2E 隔离台账校验：标记形态 / e2e/QUARANTINE.md 五字段 / 到期日 ≤14 天，形状非法即红（政策唯一来源是 TESTING-STRATEGY.md §4.3）"],
@@ -306,7 +307,9 @@ const CHECK_SCRIPTS = [
   ["check-comment-only-assertions.mjs", "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"],
   ["check-comment-only-assertions.test.mjs", "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"],
   ["check-site-search-index.mjs", "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"],
+  ["check-site-metadata-quality.mjs", "站点元数据质检（P0 数据止血）：扫实体串台/竞品名误植、描述内部重复句尾、共享主域多产品清单；默认只读报告，--json 出 JSON，--fix 自动清洗高置信度脏文案，--db 指定 sqlite 路径"],
   ["check-first-screen-baseline.mjs", "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"],
+
 ];
 
 // ---------------- 动态枚举 docs/ 下的 .md ----------------

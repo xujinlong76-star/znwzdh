@@ -23,6 +23,11 @@ GET /api/admin/plugins/seed-sync/status/{jobId}
 GET /api/admin/stats/trends
 GET /api/admin/user-center/metrics
 GET /api/assets/icon
+GET /api/assets/screenshots/{file}
+# DS1204-B9：better-auth 通配处理器，响应形状随子路径（sign-in/sign-up/get-session…）变化，
+# 无法用单份 JSON schema 承诺；会话读取已单独绑定 GET /api/auth-nh/session
+HEAD /api/auth-nh/session
+HEAD /api/auth/*
 GET /api/backup/restore/status/{jobId}
 GET /api/categories/skos
 GET /api/categories/{id}/related
@@ -141,10 +146,13 @@ HEAD /api/admin/plugins/governance
 HEAD /api/admin/plugins/metrics
 HEAD /api/admin/plugins/seed-status
 HEAD /api/admin/site-reports
+HEAD /api/admin/screenshots/due
+HEAD /api/admin/screenshots/stats
 HEAD /api/admin/stats/trends
 HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
+HEAD /api/assets/screenshots/{file}
 HEAD /api/backup/restore/status/{jobId}
 HEAD /api/brief/history
 HEAD /api/brief/today
@@ -277,6 +285,8 @@ HEAD /api/taxonomy/proposals
 HEAD /api/tokens
 HEAD /api/trash
 HEAD /api/user/ai/config
+# GET 已绑定 ImportVaultSyncGetResponse；HEAD 由 Fastify 自动生成，仍无契约
+HEAD /api/vault/import-sync
 HEAD /api/vault/sync
 # GET 已绑定 VideoListResponse / VideoDetailResponse；HEAD 由 Fastify 自动生成，仍无契约
 HEAD /api/videos
@@ -325,10 +335,8 @@ GET /api/me/scene-favorites
 HEAD /api/me/scene-favorites
 GET /api/scenes/g/{id}
 HEAD /api/scenes/g/{id}
-GET /api/scenes/submissions/mine
-HEAD /api/scenes/submissions/mine
 
-# ---- better-auth 会话端点（ADR-0012 P2）：治理字段形状已由 apps/api/test/auth-better-http.test.ts 逐字段锁定，无独立响应契约，待补 schema 后删除 ----
-GET /api/auth-nh/session
-HEAD /api/auth-nh/session
-HEAD /api/auth/*
+GET /api/admin/maintenance/backups
+HEAD /api/admin/maintenance/backups
+HEAD /api/scenes/submissions/mine
+HEAD /api/sites/{id}/decision

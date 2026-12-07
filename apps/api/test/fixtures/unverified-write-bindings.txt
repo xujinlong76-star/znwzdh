@@ -139,6 +139,7 @@ POST /api/admin/ai/config/rotate-key | 系统 AI 密钥轮换；在 apps/api/tes
 PUT /api/admin/ai/prices | AI 单价簿写入；在 apps/api/test/ai-prices.test.ts 走真实 HTTP 校验
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
+POST /api/sites/decision-batch | 批量站点决策回执；由 site-decision-batch.test.ts 走真实 HTTP 校验，在本文件执行会改变站点决策状态
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活
 
 # —— 采集运营、插件治理与 AI 交互写路由（Round 3 P1-4 收口 25 条）——
@@ -167,3 +168,6 @@ POST /api/ai/find | AI 智能找站含模型/场景/本地降级路径；在 ai-
 POST /api/videos/bili-summary | B站视频摘要含模型/本地降级路径；在 video-bili-summary.test.ts 覆盖
 POST /api/scenes/generate | AI 场景生成含模型/缓存/本地降级路径；在 scene-generate.test.ts 覆盖
 POST /api/jobs/retention/preview | 数据保留预览需 admin 令牌；在 data-retention 相关单测覆盖
+POST /api/admin/sites/{id}/screenshot | screenshots.test.ts 上传真 JPEG 校验回执（screenshotKey/bytes/宽高）并读回资产字节；需构造图片前置状态
+POST /api/admin/sites/{id}/screenshot/failure | screenshots.test.ts 校验失败登记回执（failures/attempts）且 screenshotKey 保持 null
+DELETE /api/admin/sites/{id}/screenshot | screenshots.test.ts 校验删除后 key 清空、资产 404、登记行删除；破坏性且依赖上传前置状态

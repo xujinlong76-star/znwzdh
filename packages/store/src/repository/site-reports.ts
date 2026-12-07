@@ -3,6 +3,7 @@
  * 封装 site_reports 表的增查改，避免路由层拼接直连 SQL。
  */
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 
 export interface SiteReportRow {
   id: string;
@@ -13,6 +14,20 @@ export interface SiteReportRow {
   source: string;
   status: string;
   created_at: number;
+}
+
+/** DbRow（列值 unknown）→ SiteReportRow：按列语义逐个收窄，不整表断言。 */
+function toSiteReportRow(row: DbRow): SiteReportRow {
+  return {
+    id: String(row.id),
+    site_id: String(row.site_id),
+    kinds: String(row.kinds ?? "[]"),
+    detail: String(row.detail ?? ""),
+    contact: row.contact == null ? null : String(row.contact),
+    source: String(row.source ?? ""),
+    status: String(row.status ?? "open"),
+    created_at: Number(row.created_at ?? 0),
+  };
 }
 
 export async function insertSiteReport(
@@ -50,14 +65,14 @@ export async function listSiteReports(
   const filterStatus = options.status && options.status !== "all" ? options.status : null;
   const where = filterStatus ? "WHERE status = ?" : "";
   const params = filterStatus ? [filterStatus] : [];
-  const totalRows = (await repo.raw(
+  const totalRows = await repo.raw(
     `SELECT COUNT(*) AS n FROM site_reports ${where}`,
     params,
-  )) as Array<{ n: number | string }>;
+  );
   const items = (await repo.raw(
     `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
     [...params, options.limit, options.offset],
-  )) as SiteReportRow[];
+  )).map(toSiteReportRow);
   return { items, total: Number(totalRows[0]?.n ?? 0) };
 }
 
@@ -68,7 +83,7 @@ export async function getSiteReportById(
   const rows = (await repo.raw(
     "SELECT * FROM site_reports WHERE id = ?",
     [id],
-  )) as SiteReportRow[];
+  )).map(toSiteReportRow);
   return rows[0] ?? null;
 }
 

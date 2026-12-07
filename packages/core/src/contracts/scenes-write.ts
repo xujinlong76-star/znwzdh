@@ -10,15 +10,23 @@ export const SceneFavoritesMutationResponse = z.object({
 
 export const SceneSubmissionItemSchema = z.looseObject({
   id: z.string(),
+  identity: z.string(),
   title: z.string(),
-  status: z.enum(["pending", "approved", "rejected"]).optional(),
+  description: z.string().nullable(),
+  steps: z.array(z.string()),
+  sceneId: z.string().nullable(),
+  status: z.string(),
+  xpAwarded: z.number(),
+  createdAt: z.number(),
 });
 
 export const SceneSubmissionCreateResponse = z.looseObject({
   ok: z.literal(true),
-  submission: SceneSubmissionItemSchema.optional(),
-  awarded: z.number().optional(),
-  total: z.number().optional(),
+  submission: SceneSubmissionItemSchema,
+  xp: z.looseObject({
+    awarded: z.number(),
+    total: z.number(),
+  }),
 });
 
 export const SceneSubmissionReviewResponse = z.object({

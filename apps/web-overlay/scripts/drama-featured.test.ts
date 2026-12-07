@@ -159,18 +159,23 @@ describe("drama page structure", () => {
     }
   });
 
-  it("专区页是服务端组件取数 + 客户端岛 + revalidate 60", () => {
+  it("专区页是服务端组件取数 + 客户端岛（缓存分档已随 Cache Components 移交数据层）", () => {
     const page = readFileSync(
       fileURLToPath(new URL("../src/app/drama/page.tsx", import.meta.url)),
       "utf-8",
     );
-    expect(page).toContain("export const revalidate = 60");
+    // Cache Components 试点后段级 revalidate 已移除（page.tsx 头注释），不再钉该字面量；
+    // 缓存口径由数据层（hubGet Data Cache / use cache）承担。
     expect(page).toContain("collectDramaSites");
     // 2026-11-30 E 线 R7 改写：短剧重构 P2-4 专区页改走统一 JSON——
-    // 剧目/榜单/日历区由客户端岛拉 GET /api/drama/unified，featured.json
-    // 不再是页面数据源（见 page.tsx 头注释）；loadDramaFeatured 只剩
-    // lib 层单测入口，页面不得再引用，改钉新数据源不断言旧名。
-    expect(page).toContain("/api/drama/unified");
+    // 剧目/榜单/日历区由客户端岛经 useDramaData 拉 BFF 的 /api/hub/drama/unified，
+    // featured.json 不再是页面数据源；loadDramaFeatured 只剩 lib 层单测入口，
+    // 页面不得再引用。统一端点字面量钉在真正发请求的 hook 文件里，不钉页面注释。
+    const dramaDataHook = readFileSync(
+      fileURLToPath(new URL("../src/hooks/useDramaData.ts", import.meta.url)),
+      "utf-8",
+    );
+    expect(dramaDataHook).toContain('"/api/hub/drama/unified"');
     expect(page).not.toContain("loadDramaFeatured");
     expect(page).toContain("DramaContentLazy");
     expect(page).toContain("getFileContent");

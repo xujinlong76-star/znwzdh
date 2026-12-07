@@ -41,7 +41,7 @@ export interface SiteHealthInput extends SiteHealthLike {
   consecutiveFailures?: number
 }
 
-type SiteHealthStateName =
+export type SiteHealthStateName =
   | 'accessible'
   | 'suspect-bot'
   | 'suspect-parked'
@@ -285,4 +285,52 @@ export function healthPillClass(state: SiteHealthState | null | undefined): stri
   if (tone === 'error') return 'bg-destructive/15 text-destructive-text border-destructive/30'
   if (tone === 'warn') return 'bg-pinned/10 text-pinned-foreground border-pinned/30'
   return 'bg-success/10 text-success-foreground border-success/30'
+}
+
+/* ------------------------------------------------------------------ *
+ * 导入体检分档（2026-11-30 commit 2）                                 *
+ *                                                                     *
+ * 一次性体检与巡检的口径分工：死链/反爬/疑似的 state 由服务端端点       *
+ * POST /api/import/health-probe 按 dead-link 旧口径（跑过巡检 +        *
+ * ok === false + 404/410/451/5xx）先行映射好，本函数只把已映射的        *
+ * state 翻成 Step 2 的展示分档，不再重判状态码——两边各判一次必然漂移。 *
+ *                                                                     *
+ *  - 「慢」只是展示档：state 仍是 accessible（慢 ≠ 死、慢 ≠ 失效），    *
+ *    阈值与 accessibleLabel 同源（>3000ms）；它不进 isFailingHealthState *
+ *    的口径，也不继承 P1 线正在修的主卡片慢标签误报（那条线管的是卡片 *
+ *    外显，本函数只服务导入体检的 Step 2 行内徽标与汇总）。            *
+ *  - checkedAt 为空 = 没跑过巡检，一律「未检」，哪怕 state 字段写了别的值。*
+ * ------------------------------------------------------------------ */
+
+/** 导入体检 Step 2 的展示分档：死链 / 疑似 / 慢 / 反爬 / 未检 / 可访问 */
+export type ImportHealthBucket = 'dead' | 'suspect' | 'slow' | 'bot' | 'unchecked' | 'ok'
+
+/** 分档文案与胶囊配色（与 healthPillClass 同款 Token，不用 raw palette） */
+export const IMPORT_HEALTH_BUCKET_META: Record<ImportHealthBucket, { label: string; className: string }> = {
+  dead: { label: '死链', className: 'bg-destructive/15 text-destructive-text border-destructive/30' },
+  suspect: { label: '疑似', className: 'bg-pinned/10 text-pinned-foreground border-pinned/30' },
+  slow: { label: '慢', className: 'bg-pinned/10 text-pinned-foreground border-pinned/30' },
+  bot: { label: '反爬', className: 'bg-pinned/10 text-pinned-foreground border-pinned/30' },
+  unchecked: { label: '未检', className: 'bg-muted/80 text-muted-foreground border-border/50' },
+  ok: { label: '可访问', className: 'bg-success/10 text-success-foreground border-success/30' },
+}
+
+export function importHealthBucket(
+  health: { state: SiteHealthStateName | 'unchecked'; latencyMs?: number | null; checkedAt?: number | null } | null | undefined,
+): ImportHealthBucket {
+  if (!health || health.checkedAt == null) return 'unchecked'
+  switch (health.state) {
+    case 'unchecked':
+      return 'unchecked'
+    case 'dead':
+      return 'dead'
+    case 'suspect-bot':
+      return 'bot'
+    case 'accessible':
+      return health.latencyMs != null && health.latencyMs > LATENCY_SLUGGISH_MS ? 'slow' : 'ok'
+    default:
+      // suspect-parked / suspect-soft404 / suspect-thin / suspect-not-found /
+      // suspect-server-error / anomaly：都只是「疑似有问题，需人工复核」
+      return 'suspect'
+  }
 }

@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import {
   bindSqlite,
   toPgSql,
@@ -132,28 +133,28 @@ export async function rawOnSqliteRead(
   repo: Repository,
   sqlText: string,
   params: unknown[] = [],
-): Promise<Record<string, any>[]> {
+): Promise<Record<string, unknown>[]> {
   const startedAt = slowSqlObserver ? performance.now() : 0;
   try {
-    return prepareCached(repo.db.sqliteRead!, sqlText).all(...bindSqlite(params)) as Record<string, any>[];
+    return prepareCached(repo.db.sqliteRead!, sqlText).all(...bindSqlite(params)) as Record<string, unknown>[];
   } finally {
     if (slowSqlObserver) reportSlowSqlIfNeeded("sqlite", "raw", sqlText, startedAt);
   }
 }
 
 /** 查行：sqlite 走缓存语句，pg 走连接池；PG 的列名统一归一化成小写。 */
-export async function raw(repo: Repository, sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
+export async function raw(repo: Repository, sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
   const startedAt = slowSqlObserver ? performance.now() : 0;
   try {
     if (repo.db.dialect === "sqlite") {
-      return prepareCached(repo.db.sqlite!, sqlText).all(...bindSqlite(params)) as Record<string, any>[];
+      return prepareCached(repo.db.sqlite!, sqlText).all(...bindSqlite(params)) as DbRow[];
     }
     const res = await repo.db.pg!.query(toPgSql(sqlText), params);
     // PostgreSQL 折叠未加引号的别名为小写，这里统一归一化，读取侧用小写键
     return (res.rows as Record<string, unknown>[]).map((r) => {
       const out: Record<string, unknown> = {};
       for (const k of Object.keys(r)) out[k.toLowerCase()] = r[k];
-      return out as Record<string, any>;
+      return out;
     });
   } finally {
     if (slowSqlObserver) reportSlowSqlIfNeeded(repo.db.dialect, "raw", sqlText, startedAt);

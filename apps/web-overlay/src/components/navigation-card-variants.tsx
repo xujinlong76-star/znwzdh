@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import type { SiteThumbnail } from '@/lib/site-thumbnails'
@@ -40,11 +40,14 @@ function LaunchpadSquircleIcon({
   item: NavigationSubItem
   thumbnail: SiteThumbnail | null
 }) {
+  "use memo"
   const [imgFailed, setImgFailed] = useState(false)
-  const prevSrcRef = useRef(thumbnail?.src)
-  if (prevSrcRef.current !== thumbnail?.src) {
-    prevSrcRef.current = thumbnail?.src
-    if (imgFailed) setImgFailed(false)
+  const [prevSrc, setPrevSrc] = useState(thumbnail?.src)
+  // 同 navigation-card.tsx CardThumbnailVisual：state 存上一次 src 替代渲染期写 ref，
+  // 避免 React Compiler bailout（2026-12-04 试点改写，行为等价）。
+  if (prevSrc !== thumbnail?.src) {
+    setPrevSrc(thumbnail?.src)
+    setImgFailed(false)
   }
 
   const gradient = getDeterministicGradient(item.title || 'navhub')
@@ -128,6 +131,7 @@ function CardHealthDot({ controller, narrowOnly = false }: { controller: SiteIte
 }
 
 function IconWallItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -263,6 +267,7 @@ function IconWallItemView({ controller }: { controller: SiteItemController }) {
  * 模式 B：极客清单（`list` — Raindrop / Linear 表格明细行纯 UI 表现层）
  */
 function ListRowItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -505,6 +510,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
  * 模式 C：极速胶囊（`minimal` — Chrome 书签 / 超高密药丸流纯 UI 表现层）
  */
 function MinimalChipItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     isPinnedInCategory,
@@ -605,6 +611,7 @@ function MinimalChipItemView({ controller }: { controller: SiteItemController })
  * 模式 D：书签目录（`directory` — Pinboard / Swiss 去框化极简文本索引纯 UI 表现层）
  */
 function DirectoryRowItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     isPinnedInCategory,
@@ -727,6 +734,7 @@ function DirectoryRowItemView({ controller }: { controller: SiteItemController }
  * 模式 E：灵动磁贴（`bento` — Apple Keynote / Bento Grid 品牌微光磁贴纯 UI 表现层）
  */
 function BentoTileItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -899,6 +907,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
  * 模式 F：磨砂晶格（`glass-dock` — visionOS 空间浮雕晶格 + 居中圆标底座纯 UI 表现层）
  */
 function GlassDockItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -1029,6 +1038,7 @@ function GlassDockItemView({ controller }: { controller: SiteItemController }) {
  * 模式 G：杂志社论（`magazine` — Readwise / Editorial 左侧品牌彩带 + 舒朗导读三段式纯 UI 表现层）
  */
 function MagazineCardItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -1225,6 +1235,7 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
  * 模式 H：终端索引（`terminal` — Warp / CLI 等宽命令行索引纯 UI 表现层）
  */
 function TerminalRowItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -1367,6 +1378,7 @@ function TerminalRowItemView({ controller }: { controller: SiteItemController })
  * 8 种扩展网址展示范式的纯 UI 分发入口：全部共享 `SiteItemShell` 无头交互壳。
  */
 export function NavigationCardVariant({ mode, controller }: NavigationCardVariantProps) {
+  "use memo"
   switch (mode) {
     case 'icon-wall':
       return <IconWallItemView controller={controller} />

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { memo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
@@ -38,6 +38,8 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { SiteSignalMeta } from '@/components/site-signal-meta'
+import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { NumberDialBadge } from '@/components/number-dial-badge'
@@ -82,13 +84,17 @@ function CardThumbnailVisual({
   imgHeight: number
   noBackdrop?: boolean
 }) {
+  "use memo"
   const [imgFailed, setImgFailed] = useState(false)
-  const prevSrcRef = useRef(thumbnail.src)
+  const [prevSrc, setPrevSrc] = useState(thumbnail.src)
   // 与 SiteFavicon 同款的换源复位：同一位置复用给另一站点时，
   // 旧图的失败态不能把新图也钉死成首字母徽标。
-  if (prevSrcRef.current !== thumbnail.src) {
-    prevSrcRef.current = thumbnail.src
-    if (imgFailed) setImgFailed(false)
+  // 用 state 存上一次 src（React 官方「渲染期调整 state」模式）而非 ref：
+  // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 试点改写，
+  // 行为等价：setImgFailed(false) 在已为 false 时为无操作）。
+  if (prevSrc !== thumbnail.src) {
+    setPrevSrc(thumbnail.src)
+    setImgFailed(false)
   }
   const gradient = getDeterministicGradient(title || 'navhub')
   const monogram = extractFaviconMonogram(title || '')
@@ -152,6 +158,7 @@ function CardHealthBadge({
   health: NavigationSubItem['health']
   state: SiteHealthState
 }) {
+  "use memo"
   const title = siteHealthTitle(health)
   const showArchive = state.state === 'dead' || state.state === 'suspect-soft404'
   return (
@@ -191,6 +198,7 @@ export function FailingOnlyToggle({
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
+  "use memo"
   return (
     <button
       type="button"
@@ -261,6 +269,12 @@ export interface NavigationCardProps {
   siteTitleById?: ReadonlyMap<string, string>
   /** Phase 3：单卡 Bento 异形尺寸（1x1 / 2x1 / 2x2）与切换回调 */
   bentoSpan?: SiteCardSpan
+  /**
+   * 卡片决策信号（批量端点回填：价格徽 + 分类名次分位）。健康仍走
+   * 分片 health 的 CardHealthBadge（口径更细），信号行不重复报健康。
+   * 无信号/无数据时不渲染信号行，宁缺勿假。
+   */
+  signal?: SiteCardSignal | null
   customQuickLinks?: SiteQuickLink[]
   onChangeBentoSpan?: (span: SiteCardSpan, siteId?: string, containerId?: string, title?: string) => void
   /** Phase 3：DIY 多选/框选高亮与 Cmd/Shift 点选回调 */
@@ -300,7 +314,10 @@ export interface NavigationCardProps {
  * @param onDiySelectClick DIY 选中点击回调
  * @returns 导航站点卡片
  */
-export const NavigationCard = memo(function NavigationCard({
+// React Compiler 第二批：父级 NavigationCategorySection 已编译，Compiler 对
+// JSX 元素的 memo 化接管原 memo() 外层包装的 props bailout，故移除包装。
+export const NavigationCard = function NavigationCard({
+
   item,
   onPeek,
   showFailingOnly = false,
@@ -325,11 +342,13 @@ export const NavigationCard = memo(function NavigationCard({
   quickDialDigit,
   siteTitleById,
   bentoSpan = '1x1',
+  signal,
   customQuickLinks,
   onChangeBentoSpan,
   isDiySelected: propIsDiySelected = false,
   onDiySelectClick,
 }: NavigationCardProps) {
+  "use memo"
   const effectiveEditing = propIsEditingLayout ?? isDraggable
   const storeDiySelected = useIsDiyItemSelected(effectiveEditing ? item.id : undefined)
   const isDiySelected = propIsDiySelected || storeDiySelected
@@ -383,6 +402,10 @@ export const NavigationCard = memo(function NavigationCard({
    * 时不渲染任何徽标位、不占位、不写“检测中”——与移除前的无徽标视觉一致。
    */
   const healthState = siteHealthState(item.health)
+  const hasSignalMeta = Boolean(signal && (signal.pricing || signal.categoryRank))
+  const signalMetaNode = hasSignalMeta ? (
+    <SiteSignalMeta signal={signal!} includeHealth={false} />
+  ) : null
 
   /**
    * dnd-kit 拖拽手柄的 ref 回调（轻量 context，不 import dnd-kit）。
@@ -766,16 +789,18 @@ export const NavigationCard = memo(function NavigationCard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            {effectiveCardElements.showTags && item.tags && item.tags.length > 0 && (
-              <div className="nav-site-tags flex flex-wrap items-center gap-1">
-                {item.tags.slice(0, isLarge ? 4 : 3).map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center rounded-full bg-muted/75 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
-                  >
-                    #{tag}
-                  </span>
-                ))}
+            {((effectiveCardElements.showTags && item.tags && item.tags.length > 0) || hasSignalMeta) && (
+              <div className="nav-site-tags flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                {effectiveCardElements.showTags &&
+                  item.tags?.slice(0, isLarge ? 4 : 3).map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center rounded-full bg-muted/75 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                {signalMetaNode}
               </div>
             )}
 
@@ -1157,9 +1182,9 @@ export const NavigationCard = memo(function NavigationCard({
                 )}
               </div>
             )}
-            {effectiveCardElements.showTags && (
-              <div className="nav-site-tags pt-2.5 flex items-center gap-1.5 flex-wrap min-h-[2rem]">
-                {item.tags?.slice(0, 2).map((tag) => (
+            {(effectiveCardElements.showTags || hasSignalMeta) && (
+              <div className="nav-site-tags pt-2.5 flex items-center gap-1.5 flex-wrap min-h-[2rem] text-[11px] text-muted-foreground">
+                {effectiveCardElements.showTags && item.tags?.slice(0, 2).map((tag) => (
                   <Link
                     key={tag}
                     href={'/tags/' + encodeURIComponent(tagSlug(tag))}
@@ -1199,6 +1224,7 @@ export const NavigationCard = memo(function NavigationCard({
                     <span>深链</span>
                   </span>
                 )}
+                {signalMetaNode}
               </div>
             )}
           </>
@@ -1491,9 +1517,9 @@ export const NavigationCard = memo(function NavigationCard({
                 )}
 
                 {/* 标签栏（原样保留；原 mt-auto 锁底改由 SiteCard 统一排布接管） */}
-                {effectiveCardElements.showTags && (
-                  <div className="nav-site-tags pt-1.5 flex items-center gap-1 flex-wrap min-h-[1.375rem]">
-                    {item.tags?.slice(0, 2).map((tag) => (
+                {(effectiveCardElements.showTags || hasSignalMeta) && (
+                  <div className="nav-site-tags pt-2.5 flex items-center gap-1 flex-wrap min-h-[1.75rem] text-[11px] text-muted-foreground">
+                    {effectiveCardElements.showTags && item.tags?.slice(0, 2).map((tag) => (
                       <Link
                         key={tag}
                         href={'/tags/' + encodeURIComponent(tagSlug(tag))}
@@ -1509,6 +1535,7 @@ export const NavigationCard = memo(function NavigationCard({
                         #{tag}
                       </Link>
                     ))}
+                    {signalMetaNode}
                   </div>
                 )}
               </>
@@ -1661,4 +1688,4 @@ export const NavigationCard = memo(function NavigationCard({
       ) : null}
     </Tooltip>
   )
-})
+}

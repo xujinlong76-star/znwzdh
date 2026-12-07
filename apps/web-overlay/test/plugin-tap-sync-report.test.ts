@@ -64,7 +64,8 @@ const route = [
 ]
   .map((f) => repoFile(f))
   .join('\n')
-const client = overlayFile('src/lib/navhub-api.ts')
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/ecosystem.ts，读入口+子模块合并源码，断言意图不变。
+const client = overlayFile('src/lib/navhub-api.ts') + overlayFile('src/lib/navhub-api/ecosystem.ts')
 const modal = overlayFile('src/components/plugins/plugin-taps-modal.tsx')
 
 /** 服务端在 sync 响应里回传的台账字段 */

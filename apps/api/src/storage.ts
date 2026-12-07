@@ -36,29 +36,29 @@ interface NsItem {
   id: string;
   title: string;
   href: string;
-  description?: string;
-  icon?: string;
-  useDefaultIcon?: boolean;
+  description?: string | undefined;
+  icon?: string | undefined;
+  useDefaultIcon?: boolean | undefined;
   enabled: boolean;
   /** 站点状态（A10）：前台展示面靠它把 broken 站挡在精选/推荐位之外；分类列表仍保留展示并标失效。 */
-  status?: string;
+  status?: string | undefined;
   /** 中枢站点 id（03 §2.3 步骤 5）：情况一 hubId = id（W1 实测），读回时由站点行 id 派生。 */
-  hubId?: string;
-  weight?: number;
-  trendScore?: number;
-  tags?: string[];
-  actions?: SiteAction[];
-  relations?: SiteRelation[];
-  liveMetrics?: SiteLiveMetrics;
-  workspaces?: string[];
-  health?: SiteHealth;
+  hubId?: string | undefined;
+  weight?: number | undefined;
+  trendScore?: number | undefined;
+  tags?: string[] | undefined;
+  actions?: SiteAction[] | undefined;
+  relations?: SiteRelation[] | undefined;
+  liveMetrics?: SiteLiveMetrics | undefined;
+  workspaces?: string[] | undefined;
+  health?: SiteHealth | undefined;
 }
 
 interface NsSubCategory {
   id: string;
   title: string;
-  icon?: string;
-  description?: string;
+  icon?: string | undefined;
+  description?: string | undefined;
   parentId?: string;
   enabled?: boolean;
   items?: NsItem[];
@@ -67,8 +67,8 @@ interface NsSubCategory {
 interface NsCategory {
   id: string;
   title: string;
-  description?: string;
-  icon?: string;
+  description?: string | undefined;
+  icon?: string | undefined;
   enabled?: boolean;
   items?: NsItem[];
   subCategories?: NsSubCategory[];
@@ -1033,16 +1033,16 @@ export class VideoShrinkError extends Error {
 /** 两阶段确认的参数：视频库与导航快照写回共用 */
 export interface ShrinkGuardOptions {
   /** 二阶段确认的第一段：调用方明确知道这是一次大规模删除 */
-  confirmLargeDeletion?: boolean;
+  confirmLargeDeletion?: boolean | undefined;
   /**
    * 二阶段确认的第二段：调用方声明「我这次就是要写这么多条」。
    *
    * 必须与真实条数逐字相等，确认才有效——否则一个陈旧的确认框（或者一个
    * 无脑带 confirm=true 的脚本）可以把任意内容盖掉，保护就退化成了摆设。
    */
-  expectedCount?: number;
+  expectedCount?: number | undefined;
   /** 确认放行后回调：身份与 IP 只有调用方知道，审计由它落笔 */
-  onLargeDeletionConfirmed?: (verdict: ShrinkVerdict) => void | Promise<void>;
+  onLargeDeletionConfirmed?: ((verdict: ShrinkVerdict) => void | Promise<void>) | undefined;
 }
 
 /* ------------------------- 导航快照写回的缩水保护 ------------------------- */
@@ -1780,8 +1780,8 @@ export async function writeStoragePath(
   ctx: AppContext,
   path: string,
   content: string,
-  opts?: { ifVersion?: number } & ShrinkGuardOptions,
-): Promise<{ ok: true; note: string; version?: number }> {
+  opts?: { ifVersion?: number | undefined } & ShrinkGuardOptions,
+): Promise<{ ok: true; note: string; version?: number | undefined }> {
   // R61：先验 path（拒绝 .. 段、绝对路径、反斜杠），再做任何分发。
   const norm = assertSafeStoragePath(path);
   // R11：品牌资产文档只允许经 POST /api/site/asset（U1：magic bytes + sharp

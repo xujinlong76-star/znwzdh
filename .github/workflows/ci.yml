@@ -59,8 +59,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+  # 按 workflow+ref 分组（不再按 SHA）：同分支新 run 与旧 run 同组（F1 修复）。
+  # main/master：新推送取消同组旧 run，避免合并潮后旧 run 积压占满 runner 队列；
+  # PR：原表达式对 PR 本就为 true，cancel-in-progress 行为不变。
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠

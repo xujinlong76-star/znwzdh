@@ -1,4 +1,6 @@
 import type { MetadataRoute } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { siteOrigin } from '@/lib/seo/origin'
 import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
@@ -48,7 +50,7 @@ import {
  *    且其加载器把失败吞成空数组，无失败信号可读）。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const PAGE_SIZE = 100
 /** 单次 sitemap 最多收录 5000 个插件，防止异常数据把响应拖到超时 */
@@ -69,7 +71,7 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
     const offset = page * PAGE_SIZE
     const body = await hubGet<{ items?: unknown; total?: unknown }>(
       `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
-      3600,
+      0,
     )
     if (!body) break
 
@@ -115,7 +117,7 @@ const SITE_BATCH = 4
 async function loadActiveSites(): Promise<SiteRef[] | null> {
   const first = await hubGet<SiteRef[]>(
     `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0`,
-    300,
+    0,
   )
   if (first === null) return null
   if (first.length === 0) return []
@@ -129,7 +131,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
       Array.from({ length: SITE_BATCH }, (_, i) =>
         hubGet<SiteRef[]>(
           `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}`,
-          300,
+          0,
         ),
       ),
     )
@@ -160,8 +162,24 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
  * 四路内容数据全线失败时抛错，保留上次生成的好版本。
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // origin 在缓存作用域外解析：siteOrigin 的请求头兜底会读 headers()，
+  // 'use cache' 内不允许读运行时数据；origin 作为参数进缓存键。
   const origin = await siteOrigin()
   if (!origin) return []
+  return buildSitemap(origin)
+}
+
+/**
+ * Cache Components 形态：整份清单一个 'use cache' 条目，300s 后台刷新
+ * （与迁移前 ISR revalidate=300 同频）。内部 hubGet 不再叠 fetch Data Cache
+ * （传 0），单层缓存避免双轨不一致；写侧 revalidateTag(HUB_CACHE_TAG) 仍可
+ * 主动失效。全线失败时抛错：填充失败不入缓存，旧条目继续供数（文件头第 4 条
+ * 的防降级语义在 SWR 下保持）。
+ */
+async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
 
   // 并行取六路数据；任何一路失败都返回 null，由下面的纯函数自然产出空数组。
   // 场景一路不进下面「全线失败」的判定：场景接口是新增只读面，它的抖动
@@ -169,10 +187,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [plugins, sites, tags, categories, collections, scenePayload] = await Promise.all([
     loadPublishedPlugins(),
     loadActiveSites(),
-    hubGet<TagRef[]>('/api/tags', 3600),
-    hubGet<CategoryRef[]>('/api/categories', 3600),
-    hubGet<CollectionRef[]>('/api/collections', 3600),
-    hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 3600),
+    hubGet<TagRef[]>('/api/tags', 0),
+    hubGet<CategoryRef[]>('/api/categories', 0),
+    hubGet<CollectionRef[]>('/api/collections', 0),
+    hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0),
   ])
 
   // 四路内容数据全线失败：抛错让 ISR 保留上次的好版本（文件头第 4 条），

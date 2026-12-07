@@ -197,11 +197,11 @@ export interface SimilarSitesIndex {
 export interface ComputeSimilarSitesOptions {
   limit?: number;
   scope?: SimilarScopeFilter;
-  categoryId?: string;
+  categoryId?: string | undefined;
   openSourceOnly?: boolean;
   healthyOnly?: boolean;
   excludeSameBrand?: boolean;
-  tag?: string;
+  tag?: string | undefined;
   sort?: SimilarSortBy;
   /** 快照级预计算索引（传入可免去每请求全量分词/IDF/排名，把耗时压低一个数量级） */
   index?: SimilarSitesIndex;

@@ -51,7 +51,7 @@ describe('对照页壳：懒加载 + searchParams 传参', () => {
   it('读 searchParams.siteIds 并校验 2–4 个，不合规不取数', () => {
     const code = stripComments(page)
     expect(code).toContain('useSearchParams')
-    expect(code).toContain("searchParams?.get('siteIds')")
+    expect(code).toContain("searchParams.get('siteIds')")
     expect(code).toContain('validateCompareSiteIds')
     expect(code).toContain('Suspense')
   })
@@ -158,7 +158,9 @@ describe('P2-6 四站对照（Batch 4 Phase 2）', () => {
     const code = stripComments(compareLib)
     expect(code).toContain('MAX_COMPARE_SITES = 4')
     expect(code).toContain('一次最多对比 4 个站点，请先取消多余的勾选。')
-    expect(code).toContain('请勾选 2–4 个已收藏站点进行对比')
+    // U-7：校验文案不再绑收藏（任意站点可比）
+    expect(code).toContain('请勾选 2–4 个站点进行对比')
+    expect(code).not.toContain('已收藏站点进行对比')
   })
 
   it('4 列只在 xl 展开：骨架与卡片两处网格同款，无横向滚动大表', () => {
@@ -171,8 +173,10 @@ describe('P2-6 四站对照（Batch 4 Phase 2）', () => {
 
   it('400 与空态文案写 2–4，不留旧上限', () => {
     const code = stripComments(view)
-    expect(code).toContain('请勾选 2–4 个已收藏站点进行对比。')
-    expect(code).toContain('请回到收藏夹重新勾选 2–4 个站点。')
+    // U-7：文案不再绑收藏（任意站点可比，空态引导重新勾选）
+    expect(code).toContain('请勾选 2–4 个站点进行对比。')
+    expect(code).toContain('请重新勾选 2–4 个站点。')
+    expect(code).not.toContain('已收藏站点进行对比')
     expect(code).not.toContain('2–3 个')
   })
 
@@ -208,38 +212,89 @@ describe('收藏夹入口：批量栏“横向对比”按钮', () => {
     expect(titleSlice).not.toContain('快捷键')
   })
 
-  it('F-10：匿名点对比不走到 /compare 才撞 401——就绪后确认匿名就去登录（带回跳），title 先写清需登录', () => {
+  it('U-7：匿名点对比直达 /compare（公开模式），不再先跳登录', () => {
     const code = stripComments(favoritesPage)
-    expect(code).toContain('横向对比只对登录用户开放，请先登录后再对比')
-    expect(code).toContain("router.push(`/auth/signin?callbackUrl=${encodeURIComponent(buildCompareHref([...selectedSiteIds]))}`)")
-    // 只在身份就绪后才下匿名结论：登录用户在会话同步完成前不被误导去登录。
-    expect(code).toContain('identityReady.ready && !isLoggedIn')
+    // 去门槛后收藏夹对比按钮不再有匿名登录跳转分支
+    expect(code).not.toContain('横向对比只对登录用户开放')
+    expect(code).not.toContain('identityReady.ready && !isLoggedIn')
+    expect(code).toContain('router.push(buildCompareHref([...selectedSiteIds]))')
   })
 })
 
-describe('F-10：对照页早期登录门（匿名不取数、不撞 401 墙）', () => {
-  it('对照页用 useIdentityReady 守门：未就绪先渲染加载态，就绪后匿名才亮登录墙', () => {
+describe('U-7：对照页去门槛（匿名直达公开对比，无登录墙）', () => {
+  it('对照页不再有登录墙：无 useIdentityReady 守门、无“需要登录”面板', () => {
     const code = stripComments(page)
-    expect(code).toContain('useIdentityReady')
-    expect(code).toContain('identityReady.ready')
-    expect(code).toContain('横向对比需要登录')
-    // 匿名判定：无身份或 anon- 身份都算匿名（登录用户不闪墙）。
-    expect(code).toContain("!identityReady.identity || identityReady.isAnonymous")
+    expect(code).not.toContain('useIdentityReady')
+    expect(code).not.toContain('横向对比需要登录')
+    expect(code).not.toContain('横向对比只对登录用户开放')
+    // 校验通过即挂载对照表（匿名与登录同路）
+    expect(code).toContain('<CompareView siteIds={validated.siteIds} onModeChange={setMode} />')
   })
 
-  it('登录墙在 CompareView 挂载之前：匿名分支不渲染 CompareView/SnapshotPanel', () => {
+  it('快照面板只在 favorites 模式渲染，公开模式给登录引导（不拦路）', () => {
     const code = stripComments(page)
-    const gateAt = code.indexOf('横向对比需要登录')
-    const viewAt = code.indexOf('<CompareView')
-    expect(gateAt).toBeGreaterThan(-1)
-    expect(viewAt).toBeGreaterThan(gateAt)
-    expect(code).toContain('横向对比只对登录用户开放，请先登录后再查看')
+    expect(code).toContain("mode === 'favorites'")
+    expect(code).toContain('<SnapshotPanel siteIds={validated.siteIds} />')
+    expect(code).toContain("mode === 'public'")
+    expect(code).toContain('登录后还能多看三样')
   })
 
-  it('登录后按 callbackUrl 回到这次对比（siteIds 原样带回），空态回跳去收藏夹', () => {
+  it('登录引导按 callbackUrl 回到这次对比（siteIds 原样带回），空态引导去目录勾选', () => {
     const code = stripComments(page)
     expect(code).toContain("encodeURIComponent(`/compare?siteIds=${validated.siteIds.join(',')}`)")
     expect(code).toContain('/auth/signin?callbackUrl=${callbackUrl}')
-    expect(code).toContain('/auth/signin?callbackUrl=%2Ffavorites')
+    expect(code).toContain('去目录勾选 2–4 个站点')
+    expect(code).toContain('去收藏夹勾选 2–4 个站点')
+  })
+})
+
+describe('U-7：公开模式维度与空值（无数据明说暂无，不编造）', () => {
+  it('维度全表 11 格：公开四格在位（rank/favorites/tags/summary），顺序按选型决策排', () => {
+    const code = stripComments(compareLib)
+    const order = ["key: 'pricing'", "key: 'price'", "key: 'rank'", "key: 'favorites'", "key: 'platform'", "key: 'form'", "key: 'tags'", "key: 'summary'", "key: 'maintenance'", "key: 'note'", "key: 'migration'"]
+    let at = -1
+    for (const key of order) {
+      const next = code.indexOf(key)
+      expect(next).toBeGreaterThan(at)
+      at = next
+    }
+  })
+
+  it('public 模式只渲染公开维度（备注/迁移是本人数据，不展示也不编造）', () => {
+    const code = stripComments(compareLib)
+    expect(code).toContain('visibleCompareDimensions')
+    expect(code).toContain("FAVORITES_ONLY_DIMENSIONS: readonly CompareDimensionKey[] = ['note', 'migration']")
+    expect(code).toContain('COMPARE_DIMENSIONS.filter((d) => !FAVORITES_ONLY_DIMENSIONS.includes(d.key))')
+  })
+
+  it('公开模式空值明说“暂无”，不与“未验证”口径混淆', () => {
+    const code = stripComments(view)
+    expect(code).toContain("const emptyLabel = mode === 'public' ? '暂无' : '未验证'")
+    expect(code).toContain('“暂无”表示该维度没有公开数据，不代表站点已停更或不可用。名次按热度分（近 7 天点击与收藏）在分类内计算。')
+  })
+
+  it('价格数值编辑与刷新验证只在 favorites 模式（匿名不写任何用户数据）', () => {
+    const code = stripComments(view)
+    expect(code).toContain("mode === 'favorites'")
+    expect(code).toContain('差异行只表示各站的值不同，不表示谁更好')
+  })
+
+  it('选择态存本机：键名固定、满 4 拦并明说', () => {
+    const code = stripComments(compareLib)
+    expect(code).toContain("COMPARE_SELECTION_KEY = 'navhub.compare.selection.v1'")
+    expect(code).toContain('一次最多对比 ${MAX_COMPARE_SITES} 个站点，请先取消一个再选。')
+    expect(code).toContain('readCompareSelection')
+    expect(code).toContain('toggleCompareSelection')
+  })
+
+  it('托盘组件在位：目录与详情页挂载，勾选按钮可达', () => {
+    const trayCode = stripComments(overlaySource('src/components/compare-tray.tsx'))
+    expect(trayCode).toContain('export function CompareTray')
+    expect(trayCode).toContain('export function CompareToggleButton')
+    expect(trayCode).toContain('去对比')
+    expect(trayCode).toContain('title="清空对比选择"')
+    const gridCode = stripComments(overlaySource('src/components/sites-directory-filterable-grid.tsx'))
+    expect(gridCode).toContain('<CompareToggleButton site={{ id: site.id, title: site.title, url: site.url }} />')
+    expect(gridCode).toContain('<CompareTray />')
   })
 })

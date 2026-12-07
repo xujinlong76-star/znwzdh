@@ -20,7 +20,7 @@ import {
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
 import { dispatchSitePublished } from "../site-events.ts";
-import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
+import { enrichLlmOf, llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichLlmCall, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
@@ -28,6 +28,7 @@ import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCur
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
+import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
 
 // 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
@@ -161,6 +162,47 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const recent = await ctx.repo.recentHealthChecks(site.id, limit);
     // recentHealthChecks 返回新→旧；sparkline 需要旧→新，直接反转
     return { checks: recent.reverse() };
+  });
+
+  /**
+   * 站点决策数据（详情页首屏五件套 + 热度信号，U-4/U-8）：价格档、
+   * 分类名次/分位、收藏量、巡检趋势、截图键。全部真实数据，缺数据
+   * 回 null/0 由前端明说（见 site-decision.ts 口径注释）。
+   * 可见性与详情同口径（findVisibleSite）：pending/不存在同回 404。
+   */
+  app.get("/api/sites/:id/decision", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const site = await findVisibleSite(req, id);
+    if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
+    return resolveSiteDecision(ctx, site);
+  });
+
+  /**
+   * 批量卡片信号（首页/分类卡回填）：按站点 id 批量取价格分面 +
+   * 分类名次分位 + 健康趋势摘要，口径与单站 decision 逐字一致。
+   * 只读端点走 POST 承载 id 数组（GET 拼 200 个 id 超 URL 预算）。
+   * 可见性与详情同口径：不可见/不存在的 id 直接不在 signals 里出现，
+   * 不泄露存在性。批量上限 200，超限/空请求回 400。
+   */
+  app.post("/api/sites/decision-batch", { config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 120, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { ids?: unknown };
+    if (!Array.isArray(body.ids) || body.ids.length === 0) {
+      return badRequest(reply, "参数无效", "ids 必须是非空数组");
+    }
+    if (body.ids.length > 200) {
+      return badRequest(reply, "参数无效", "ids 单批上限 200");
+    }
+    const ids = [...new Set(body.ids.map((v) => String(v).trim()).filter(Boolean))];
+    if (ids.length === 0) {
+      return badRequest(reply, "参数无效", "ids 必须是非空数组");
+    }
+    const byId = await ctx.repo.getSitesByIds(ids);
+    const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
+    const visible = ids
+      .map((id) => byId.get(id))
+      .filter((site): site is NonNullable<typeof site> => Boolean(site) && (maySeeUnpublished || isPubliclyVisibleSite(site as never)));
+    const signals = await resolveSiteCardSignalsBatch(ctx, visible as never);
+    return { signals };
   });
 
   /**
@@ -978,8 +1020,53 @@ ${peerContext}
         .map((it) => `ID=${it.id} | 标题=${it.title} | URL=${it.url}${it.folder ? ` | 原文件夹=${it.folder}` : ""}`)
         .join("\n");
 
+      /**
+       * 本地规则归类（AI 不可用/失败时的真兜底）：标题/URL/原文件夹与
+       * 合法分类标签、slug 词元做确定性匹配。命中才给 slug，无命中如实
+       * 留空——宁可让用户在导入预览里手选，也不编造分类。简介不生成
+       * （本地规则写不出可信简介，留空比模板话术诚实）。
+       */
+      const classifyLocally = () =>
+        items.map((it) => {
+          const title = it.title.toLowerCase();
+          const folder = it.folder.toLowerCase();
+          const text = `${title} ${it.url.toLowerCase()} ${folder}`;
+          let bestSlug = "";
+          let bestScore = 0;
+          for (const [slug, label] of validSlugs.entries()) {
+            const labelLc = label.toLowerCase();
+            let score = 0;
+            if (folder && folder === labelLc) score += 5;
+            if (labelLc.length >= 2 && (title.includes(labelLc) || folder.includes(labelLc))) score += 3;
+            for (const token of slug.toLowerCase().split(/[-_]+/)) {
+              if (token.length >= 3 && text.includes(token)) score += 2;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestSlug = slug;
+            }
+          }
+          // 置信度分档供前端决定是否自动采纳：文件夹精确命中/多信号叠加为 high，
+          // 单信号命中为 medium，无命中如实 none 且 slug 留空（不编造）。
+          const confidence = bestScore >= 5 ? "high" : bestScore >= 3 ? "medium" : "none";
+          return {
+            id: it.id,
+            categorySlug: confidence === "none" ? "" : bestSlug,
+            description: "",
+            tags: [] as string[],
+            source: "local" as const,
+            confidence,
+          };
+        });
+      const localFallback = (reason: string) => {
+        req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
+        return { success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
+      };
+
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
+      // 模型未就绪（无 Key 本地端点/备用池都不可用）直接本地兜底，不占配额
+      if (!llmProviderReadyAny(llm)) return localFallback("llm_not_ready");
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
       if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
@@ -1050,15 +1137,34 @@ ${bookmarkLines}
           })
           .filter((r) => r.id);
 
+        // 合并口径（来源标注到条目级，前端可按来源决定采纳策略）：
+        //   - AI 给出合法 slug → source:"ai"，原样采纳；
+        //   - AI 漏答该条目，或 slug 经模糊修正后仍为空 → 本地规则补 slug，
+        //     source:"local"（AI 的 description/tags 若有则保留）；
+        //   - 任一条目用了本地结果 → 响应级 fallback:true，如实告知整批含兜底。
+        const localById = new Map(classifyLocally().map((r) => [r.id, r]));
+        let usedLocal = false;
+        const merged = items.map((it) => {
+          const ai = normalized.find((r) => r.id === it.id);
+          if (ai && ai.categorySlug) return { ...ai, source: "ai" as const };
+          const local = localById.get(it.id)!;
+          usedLocal = true;
+          return ai
+            ? { ...local, description: ai.description || local.description, tags: ai.tags.length > 0 ? ai.tags : local.tags }
+            : local;
+        });
         return {
-          ok: true,
-          results: normalized,
+          success: true,
+          results: merged,
           model: res.model,
+          ...(usedLocal ? { fallback: true } : {}),
           latencyMs: res.latencyMs,
         };
       } catch (err) {
+        // 真兜底：返回本地规则结果。旧实现返 502 且响应里没有任何本地
+        // 结果，却谎称「已保留本地智能规则匹配结果」——文案与事实不符。
         req.log.warn({ err: String(err) }, "AI 批量书签归类失败");
-        return sendError(reply, 502, undefined, "AI 批量归类暂时不可用，已保留本地智能规则匹配结果", err instanceof Error ? err.message : String(err));
+        return localFallback(err instanceof Error ? err.message : String(err));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

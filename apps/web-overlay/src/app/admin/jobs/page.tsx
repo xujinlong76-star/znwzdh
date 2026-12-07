@@ -173,6 +173,11 @@ const KIND_CONFIG: Record<
     desc: '对账 MCP 调用审计与事件账，只读核对',
     icon: ShieldAlert,
   },
+  screenshot_capture: {
+    label: '站点截图采集',
+    desc: '按到期口径截站点首屏图，回填详情页截图槽',
+    icon: Activity,
+  },
 }
 
 const STATUS_MAP: Record<

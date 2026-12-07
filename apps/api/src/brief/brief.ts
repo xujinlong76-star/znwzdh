@@ -292,7 +292,7 @@ export function anchoredOpening(raw: string, payload: BriefPayload): string | nu
 export type OpeningCaller = (payload: BriefPayload) => Promise<string | null>;
 
 /** 生产开场白：AI 模型生成 → 锚定校验 → 不过就 null（外层用模板） */
-export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
+export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal): OpeningCaller {
   return async (payload) => {
     const hotBlock = payload.hotPicks
       .slice(0, 10)
@@ -324,6 +324,8 @@ export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
         temperature: 0.5,
         maxTokens: 200,
         deadlineAt: Date.now() + 60_000,
+        // 停机信号透传：任务停机时开场白调用立即中止，走模板开场白收尾
+        signal,
       });
       if (!gw.ok) return null;
       const parsed = JSON.parse(gw.res.content || "{}") as { opening?: unknown };
@@ -348,11 +350,11 @@ export interface GeneratedBrief {
 /** 组版 + 开场白 + 落库。openingCaller 可注入（测试用），默认走 AI 模型 */
 export async function generateDailyBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined; signal?: AbortSignal } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const payload = await assembleBriefPayload(ctx, now);
-  const caller = opts.openingCaller ?? makeLlmOpeningCaller(ctx);
+  const caller = opts.openingCaller ?? makeLlmOpeningCaller(ctx, opts.signal);
   // 锚定校验在这里再兜一层：无论 caller 是生产模型还是注入实现，
   // 没提及当天真实条目的句子一律丢弃，不让任何路径绕过校验直接落库。
   const rawOpening = await caller(payload).catch((err) => {
@@ -375,7 +377,7 @@ export async function generateDailyBrief(
 /** 读今天的简报；没有就现生成一份（首访/任务未跑时不让页面开天窗） */
 export async function getOrGenerateTodayBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const date = briefDateKey(now.getTime());

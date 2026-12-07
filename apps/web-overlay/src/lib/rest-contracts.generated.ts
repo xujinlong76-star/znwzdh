@@ -10,6 +10,26 @@
  */
 
 /**
+ * GET /api/auth-nh/session
+ */
+export interface AuthSessionResponse {
+  session: {
+    id: string;
+    userId: string;
+    expiresAt: string;
+    [key: string]: unknown;
+  };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/health
  */
 export interface HealthResponse {
@@ -486,6 +506,89 @@ export interface SceneDetailResponse {
     updatedAt: number | null;
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/scenes/generate
+ */
+export interface SceneGenerateResponse {
+  ok: true;
+  mode: "ai" | "local";
+  degraded: "unconfigured" | "quota" | "error" | null;
+  scene: {
+    id: string;
+    title: string;
+    description: string;
+    intro: string;
+    steps: ({
+      label: string;
+      queries: string[];
+      sites: ({
+        siteId: string;
+        title: string;
+        url: string;
+        description: string | null;
+        categoryId: string;
+        reason: string;
+        [key: string]: unknown;
+      })[];
+      [key: string]: unknown;
+    })[];
+    siteCount: number;
+    updatedAt: number | null;
+    generated: true;
+    [key: string]: unknown;
+  };
+  shareId: string | null;
+  notice: string;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/scenes/submissions
+ */
+export interface SceneSubmissionCreateResponse {
+  ok: true;
+  submission: {
+    id: string;
+    identity: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+    [key: string]: unknown;
+  };
+  xp: {
+    awarded: number;
+    total: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/scenes/submissions/mine
+ */
+export interface SceneSubmissionsMineResponse {
+  ok: true;
+  identity: string;
+  items: ({
+    id: string;
+    identity: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+    [key: string]: unknown;
+  })[];
+  xpTotal: number;
   [key: string]: unknown;
 }
 
@@ -1163,6 +1266,7 @@ export interface AskStatusResponse {
  */
 export interface CompareResponse {
   ok: true;
+  mode?: "favorites" | "public";
   items: ({
     siteId: string;
     title: string;
@@ -1252,6 +1356,62 @@ export interface CompareResponse {
       [key: string]: unknown;
     };
     price?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    rank?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    favorites?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    tags?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    summary?: {
       value: string | string[] | null;
       source: string;
       verified: boolean;
@@ -1380,6 +1540,62 @@ export interface ComparisonSnapshotCreateResponse {
         freeTierLimit?: string | null;
         [key: string]: unknown;
       };
+      rank?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      favorites?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      tags?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      summary?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
       [key: string]: unknown;
     })[];
     createdAt: number;
@@ -1423,6 +1639,7 @@ export interface ComparisonShareUpdateResponse {
 
 /**
  * DELETE /api/compare/shares/{slug}
+ * DELETE /api/admin/sites/{id}/screenshot
  * DELETE /api/favorites/folders/{id}
  * PATCH /api/tags/{id}
  * DELETE /api/tags/{id}/aliases/{alias}
@@ -1439,6 +1656,64 @@ export interface ComparisonShareUpdateResponse {
  */
 export interface OkResponse {
   ok: true;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/admin/sites/{id}/screenshot
+ */
+export interface ScreenshotUploadResponse {
+  ok: true;
+  screenshotKey: string;
+  bytes: number;
+  width: number;
+  height: number;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/admin/sites/{id}/screenshot/failure
+ */
+export interface ScreenshotFailureResponse {
+  ok: true;
+  failures: number;
+  attempts: number;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/screenshots/due
+ */
+export interface ScreenshotDueResponse {
+  items: {
+    id: string;
+    url: string;
+    title: string;
+    attempts: number;
+    failures: number;
+    refresh: boolean;
+    [key: string]: unknown;
+  }[];
+  stats: {
+    activeSites: number;
+    withScreenshot: number;
+    captureOk: number;
+    captureFailed: number;
+    dueNow: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/screenshots/stats
+ */
+export interface ScreenshotStatsResponse {
+  activeSites: number;
+  withScreenshot: number;
+  captureOk: number;
+  captureFailed: number;
+  dueNow: number;
   [key: string]: unknown;
 }
 
@@ -1617,6 +1892,62 @@ export interface ComparisonSnapshotListResponse {
         freeTierLimit?: string | null;
         [key: string]: unknown;
       };
+      rank?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      favorites?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      tags?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      summary?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
       [key: string]: unknown;
     })[];
     createdAt: number;
@@ -1706,6 +2037,38 @@ export interface ComparisonShareReadResponse {
         [key: string]: unknown;
       };
       price?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      rank?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      favorites?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      tags?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      summary?: {
         value: string | string[] | null;
         source: string;
         verified: boolean;
@@ -2000,6 +2363,66 @@ export interface SiteFacetsResponse {
   ok: true;
   siteId: string;
   facets: Record<string, string[]>;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/sites/{id}/decision
+ */
+export interface SiteDecisionResponse {
+  pricing: {
+    value: string;
+    label: string;
+    [key: string]: unknown;
+  } | null;
+  categoryRank: {
+    rank: number;
+    total: number;
+    percentile: number | null;
+    [key: string]: unknown;
+  } | null;
+  favoritesCount: number;
+  health: {
+    ok: boolean | null;
+    httpStatus: number | null;
+    latencyMs: number | null;
+    lastCheckedAt: number | null;
+    checks: number;
+    okRate: number | null;
+    trend: "stable" | "flaky" | "down" | null;
+    [key: string]: unknown;
+  };
+  screenshotKey: string | null;
+  visitCount: number;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/sites/decision-batch
+ */
+export interface SiteDecisionBatchResponse {
+  signals: Record<string, {
+    pricing: {
+      value: string;
+      label: string;
+      [key: string]: unknown;
+    } | null;
+    categoryRank: {
+      rank: number;
+      total: number;
+      percentile: number | null;
+      [key: string]: unknown;
+    } | null;
+    health: {
+      ok: boolean | null;
+      lastCheckedAt: number | null;
+      checks: number;
+      okRate: number | null;
+      trend: "stable" | "flaky" | "down" | null;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 
@@ -3523,6 +3946,38 @@ export interface MeImportResponse {
 }
 
 /**
+ * POST /api/import/health-probe
+ */
+export interface ImportHealthProbeResponse {
+  ok: boolean;
+  received: number;
+  probed: number;
+  privateSkipped: number;
+  results: ({
+    id: string;
+    url: string;
+    state: "accessible" | "dead" | "suspect-bot" | "suspect-parked" | "suspect-soft404" | "suspect-thin" | "anomaly" | "unchecked";
+    httpStatus: number | null;
+    latencyMs: number | null;
+    checkedAt: number | null;
+    reason: string;
+    [key: string]: unknown;
+  })[];
+  summary: {
+    received: number;
+    probed: number;
+    privateSkipped: number;
+    accessible: number;
+    dead: number;
+    suspect: number;
+    bot: number;
+    unchecked: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
  * DELETE /api/profile
  */
 export interface ProfileResetResponse {
@@ -3684,6 +4139,54 @@ export interface OkMessageResponse {
 }
 
 /**
+ * POST /api/vault/import-sync
+ */
+export interface ImportVaultSyncResponse {
+  ok: true;
+  revision: number;
+  updatedAt: number;
+  envelopeVersion: number;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/vault/import-sync
+ */
+export interface ImportVaultSyncGetResponse {
+  ok: true;
+  envelope: {
+    version: 2;
+    cipherTextBase64: string;
+    ivHex: string;
+    itemCount: number;
+    updatedAt: number;
+    dekAlg: "AES-256-GCM";
+    kdf: {
+      name: "PBKDF2";
+      hash: "SHA-256";
+      iterations: number;
+    };
+    wrappedDek: {
+      password: {
+        saltHex: string;
+        ivHex: string;
+        cipherTextBase64: string;
+      };
+      recovery: {
+        saltHex: string;
+        ivHex: string;
+        cipherTextBase64: string;
+      };
+    };
+    [key: string]: unknown;
+  };
+  revision: number;
+  envelopeVersion: number;
+  updatedAt: number;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/news
  */
 export interface NewsListResponse {
@@ -3768,30 +4271,20 @@ export interface SceneFavoritesMutationResponse {
 }
 
 /**
- * POST /api/scenes/submissions
- */
-export interface SceneSubmissionCreateResponse {
-  ok: true;
-  submission?: {
-    id: string;
-    title: string;
-    status?: "pending" | "approved" | "rejected";
-    [key: string]: unknown;
-  };
-  awarded?: number;
-  total?: number;
-  [key: string]: unknown;
-}
-
-/**
  * PATCH /api/admin/scene-submissions/{id}
  */
 export interface SceneSubmissionReviewResponse {
   ok: true;
   submission: {
     id: string;
+    identity: string;
     title: string;
-    status?: "pending" | "approved" | "rejected";
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
     [key: string]: unknown;
   };
 }
@@ -4171,19 +4664,6 @@ export interface VideoBiliSummaryResponse {
 }
 
 /**
- * POST /api/scenes/generate
- */
-export interface SceneGenerateResponse {
-  ok: true;
-  mode: "ai" | "local";
-  degraded: "unconfigured" | "quota" | "error" | null;
-  scene: Record<string, unknown>;
-  shareId: string | null;
-  notice: string;
-  [key: string]: unknown;
-}
-
-/**
  * POST /api/jobs/retention/preview
  */
 export interface RetentionPreviewResponse {
@@ -4196,6 +4676,7 @@ export interface RetentionPreviewResponse {
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
   "DELETE /api/admin/crawl-sources/{id}": OkResponse;
+  "DELETE /api/admin/sites/{id}/screenshot": OkResponse;
   "DELETE /api/categories/{id}": undefined;
   "DELETE /api/collections/{id}": CollectionDeleteResponse;
   "DELETE /api/collections/{id}/items/{siteId}": CollectionItemMutationResponse;
@@ -4237,8 +4718,11 @@ export interface RestContractRoutes {
   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
   "GET /api/admin/notifications": NotificationListResponse;
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
+  "GET /api/admin/screenshots/due": ScreenshotDueResponse;
+  "GET /api/admin/screenshots/stats": ScreenshotStatsResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
   "GET /api/ask/status": AskStatusResponse;
+  "GET /api/auth-nh/session": AuthSessionResponse;
   "GET /api/brief/history": BriefHistoryResponse;
   "GET /api/brief/today": BriefTodayResponse;
   "GET /api/categories": CategoryListResponse;
@@ -4278,12 +4762,14 @@ export interface RestContractRoutes {
   "GET /api/rank/new": RankNewResponse;
   "GET /api/rank/trending": RankTrendingResponse;
   "GET /api/scenes": SceneListResponse;
+  "GET /api/scenes/submissions/mine": SceneSubmissionsMineResponse;
   "GET /api/scenes/{id}": SceneDetailResponse;
   "GET /api/search": SearchResponse;
   "GET /api/search-history": SearchHistoryPageResponse;
   "GET /api/search/hotwords": SearchHotwordsResponse;
   "GET /api/sites": SiteListResponse;
   "GET /api/sites/{id}": SitePayload;
+  "GET /api/sites/{id}/decision": SiteDecisionResponse;
   "GET /api/sites/{id}/facets": SiteFacetsResponse;
   "GET /api/sites/{id}/similar": SiteListResponse;
   "GET /api/sites/{id}/verify": SiteVerifyStatusResponse;
@@ -4293,6 +4779,7 @@ export interface RestContractRoutes {
   "GET /api/tags/resolve": ResolveTagResponse;
   "GET /api/tags/{id}/related": RelatedTagsResponse;
   "GET /api/tokens": ApiTokenListResponse;
+  "GET /api/vault/import-sync": ImportVaultSyncGetResponse;
   "GET /api/videos": VideoListResponse;
   "GET /api/videos/{id}": VideoDetailResponse;
   "PATCH /api/admin/crawl-sources/{id}": CrawlSourceMutationResponse;
@@ -4336,6 +4823,8 @@ export interface RestContractRoutes {
   "POST /api/admin/news/{id}/review": NewsReviewResponse;
   "POST /api/admin/notifications/read-all": NotificationReadAllResponse;
   "POST /api/admin/plugins/seed-sync": PluginSeedSyncResponse;
+  "POST /api/admin/sites/{id}/screenshot": ScreenshotUploadResponse;
+  "POST /api/admin/sites/{id}/screenshot/failure": ScreenshotFailureResponse;
   "POST /api/ai/chat": AiChatResponse;
   "POST /api/ai/find": AiFindResponse;
   "POST /api/categories": CategoryPayload;
@@ -4350,6 +4839,7 @@ export interface RestContractRoutes {
   "POST /api/events": OkResponse;
   "POST /api/favorites": FavoriteCreateResponse;
   "POST /api/favorites/folders": FavoriteFolderPayload;
+  "POST /api/import/health-probe": ImportHealthProbeResponse;
   "POST /api/jobs": JobEnqueuedResponse;
   "POST /api/jobs/prune": JobPruneResponse;
   "POST /api/jobs/retention/preview": RetentionPreviewResponse;
@@ -4401,6 +4891,7 @@ export interface RestContractRoutes {
   "POST /api/sites": SitePayload;
   "POST /api/sites/batch": SiteBatchResponse;
   "POST /api/sites/bulk": SiteBulkResponse;
+  "POST /api/sites/decision-batch": SiteDecisionBatchResponse;
   "POST /api/sites/{id}/price": SitePriceUpsertResponse;
   "POST /api/sites/{id}/price/scrape": PriceScrapeResponse;
   "POST /api/sites/{id}/reports": SiteReportCreateResponse;
@@ -4419,6 +4910,7 @@ export interface RestContractRoutes {
   "POST /api/trash/{id}/restore": SitePayload;
   "POST /api/user/ai/chat": UserAiChatResponse;
   "POST /api/users/sync": OauthUserSyncResponse;
+  "POST /api/vault/import-sync": ImportVaultSyncResponse;
   "POST /api/videos/bili-summary": VideoBiliSummaryResponse;
   "POST /api/vitals": undefined;
   "POST /api/workspaces": WorkspaceCreateResponse;

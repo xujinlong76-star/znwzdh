@@ -27,7 +27,7 @@ export interface Correction {
 
 /** 一站的纠正候选键：display 用标题原文，比对键全部归一化后进 keys。 */
 export interface CorrectionSiteKeys {
-  siteId?: string;
+  siteId?: string | undefined;
   title: string;
   keys: string[];
 }

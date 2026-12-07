@@ -67,7 +67,31 @@ export const SceneGenerateResponse = z.looseObject({
   ok: z.literal(true),
   mode: z.enum(["ai", "local"]),
   degraded: z.enum(["unconfigured", "quota", "error"]).nullable(),
-  scene: z.looseObject({}),
+  scene: z.looseObject({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    intro: z.string(),
+    steps: z.array(
+      z.looseObject({
+        label: z.string(),
+        queries: z.array(z.string()),
+        sites: z.array(
+          z.looseObject({
+            siteId: z.string(),
+            title: z.string(),
+            url: z.string(),
+            description: z.string().nullable(),
+            categoryId: z.string(),
+            reason: z.string(),
+          }),
+        ),
+      }),
+    ),
+    siteCount: z.number(),
+    updatedAt: z.number().nullable(),
+    generated: z.literal(true),
+  }),
   shareId: z.string().nullable(),
   notice: z.string(),
 });

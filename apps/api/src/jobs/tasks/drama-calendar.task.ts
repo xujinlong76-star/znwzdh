@@ -11,6 +11,7 @@
  * 整轮结果记进事件流。本任务永不抛错——失败本身就是要记录的状态。
  */
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { makeGuardedHotlistFetch, type HotlistFetch } from "../../hotlist/refresh.ts";
 import {
   buildCalendarSnapshot,
@@ -25,6 +26,8 @@ import {
 export interface DramaCalendarDeps {
   fetchImpl?: HotlistFetch;
   now?: () => number;
+  /** 执行句柄：停机/取消时不开抓 */
+  run?: JobRunHandle;
 }
 
 export interface DramaCalendarSummary {
@@ -65,6 +68,8 @@ export async function handleDramaCalendarRefresh(
   const prev = await loadDramaCalendarSnapshot(ctx);
   let summary: DramaCalendarSummary;
   try {
+    // 单抓取任务：停机信号已到就不开抓，保留上一日快照（与抓取失败同口径）
+    if (deps.run?.shouldStop()) throw new Error("停机中止，未开始抓取");
     const res = await fetchImpl(YUYUE_URL, {
       "User-Agent": ctx.config.fetch.userAgent,
       "Accept-Language": "zh-CN,zh;q=0.9",

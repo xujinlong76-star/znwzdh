@@ -31,7 +31,7 @@
    "args": "--staged",
    "blocks": true,
    "test": "scripts/check-no-explicit-any.test.ts",
-   "why": "显式 any 按文件基线只减不增（存量约 280 处不清）；新文件出现 any 或既有文件回增必须拦下，否则类型债会继续膨胀"
+   "why": "显式 any 按文件基线只减不增（overlay + 后端 api/packages 源码面，2026-12-04 扩面时存量 464 处不清）；新文件出现 any 或既有文件回增必须拦下，否则类型债会继续膨胀"
   },
   {
    "name": "no-raw-palette",
@@ -148,6 +148,24 @@
    "test": "scripts/check-source-truth.test.ts",
    "why": "读路径按计数选源会把影子副本当正本（KV 74 条 vs 表 5578 条）；判据必须是显式开关；只查本次提交集（--changed），全仓口径归全量测试",
    "args": "--changed"
+  },
+  {
+   "name": "docs-index-check",
+   "when": "staged",
+   "script": "scripts/gen-docs-index.mjs",
+   "args": "--check",
+   "blocks": true,
+   "test": "scripts/gen-docs-index.test.ts",
+   "why": "docs/docs-index.json 是生成物：新增 docs/**/*.md 未同批重出索引曾让基线自带红灯（ADR-0012 入库漏登记，2026-12-03 深研 M-14）；暂存触及文档/生成器/check 清单时当场判红，CI 的 check-web-overlay 作业无条件复跑"
+  },
+  {
+   "name": "docs-metrics-check",
+   "when": "staged",
+   "script": "scripts/gen-docs-metrics.mjs",
+   "args": "--check",
+   "blocks": true,
+   "test": "scripts/gen-docs-metrics.test.ts",
+   "why": "docs/metrics.json 是文档数字单一事实源：结构性数字（表数/CI 作业/页面/BFF 路由）漂移必须同批同步，规模数字 >10% 回退判红（2026-12-03 深研 M-14/M-15）；testFiles 已改 git 已跟踪口径，与 vendor 状态无关；CI 的 check-web-overlay 作业无条件复跑"
   },
   {
    "name": "large-files-unpushed",

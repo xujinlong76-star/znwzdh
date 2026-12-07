@@ -12,12 +12,7 @@ packages:
 # 与 Dockerfile / CI 里的 pnpm@11.7.0 保持一致。
 
 # 安装期构建脚本白名单（pnpm 11 的配置位置）
-#  - better-sqlite3:   预编译原生绑定（包内自带 prebuilds/*.node，lib/binding.js
-#                      优先加载预编译产物，找不到才回退 build/Release；因此
-#                      allowBuilds: false 不跑构建脚本是刻意的。R40：原注释
-#                      “编译原生 SQLite 扩展”已过时，2026-12-05 修正；运行时
-#                      实测（干净安装后 require）因执行风险检查拦停，仍标待验证，
-#                      详见 security-fix-2026-12-05-w7.md）
+#  - better-sqlite3:   编译原生 SQLite 扩展
 #  - esbuild:          下载平台二进制（vitest / tsx 依赖）
 #  - onnxruntime-node: 下载 ONNX 运行时的本地二进制（本地 embedding 必需）
 #  - protobufjs:       生成 protobuf 代码（onnxruntime 依赖）
@@ -93,17 +88,9 @@ overrides:
   # pnpm 字段搬进 workspace 配置、真正生效后，生产面 audit 立刻红灯）。
   nanoid@<4: 3.3.18
   sharp: '>=0.35.5'
-  # dompurify：5 条 Low（IN_PLACE / SAFE_FOR_TEMPLATES / xhtml+xml SMIL 绕过，
-  #   修复版均 >=3.4.17）。唯一来源 monaco-editor@0.57.0（生产依赖）精确钉 3.4.15，
-  #   且 monaco npm 最新仍是 0.57.0，无父包升级路径，只能用 override 抬到最新 3.x 补丁版。
-  # 2026-12-04：GHSA-hrxw-jjj6-2g2j（HIGH）SAFE_FOR_TEMPLATES 嵌套 <form> 绕过，
-  # 影响 <3.5.0，修复版 >=3.5.0。原钉 3.4.18 只为补 Low 级问题，现抬到 3.5 线安全版。
-  # 实测 monaco-editor@0.57.0 的 dependencies 里 dompurify 写死 "3.4.15"（精确钉版，
-  # 不是范围），所以**必须**用 override 顶掉它——monaco 自己没有升到 3.5 的路径，
-  # 而 monaco 仍是 npm 最新版（0.57.0），升父包也换不来修复。3.x 内 API 稳定，
-  # 已实测 3.5.1 保留全部导出（工厂函数 + sanitize/addHook/removeHook/removeAllHooks/
-  # isSupported/setConfig），构建通过。到期复核：monaco 发布内置 >=3.5.0 的版本后移除本条。
-  dompurify: '>=3.5.0'
+  # dompurify override 已随 monaco-editor 退场移除（2026-12-04 依赖清理）：
+  # 原唯一来源 monaco-editor@0.57.0 精确钉 3.4.15（5 条 Low，修复版 >=3.4.17），
+  # monaco 移除后锁文件无 dompurify，此 override 失去对象。
   # minimatch：CVE-2026-118764 / GHSA-g3hv-75wg-m249（globparts 放大 DoS），
   #   影响 >=7.0.0 <11.0.1，修复版仅 11.0.1+，10.2.6 无补丁。
   #   10.x 分支（@ts-morph/common ^10.0.1）只能用范围选择器 override 抬到 11.0.9：
@@ -117,9 +104,6 @@ overrides:
   # body-parser <2.4.0 的高危 DoS（生产依赖）：express@5.3.0（经 MCP SDK）仍解析到
   # 2.3.0，而 ci.yml 的 `audit --prod --audit-level high` 因此变红。统一到修复版。
   body-parser: '>=2.4.0'
-  # tinypool / ws：预防性占位（R39，2026-12-05 核实：两包在 pnpm-lock.yaml 内
-  #   无任何包条目，当前依赖树内不存在；override 仅在包某天被间接引入时才生效，
-  #   不等于已有兜底。复核到期日 2026-12-31 到时顺带清理或重新确认。）
   tinypool: '>=2.1.2'
   postcss: '>=8.4.31'
   ws: '>=8.21.0'
@@ -135,12 +119,12 @@ overrides:
   ip-address: '>=10.7.4'
   # zod 全仓统一使用安全版本 >=4.6.7（彻底解决 GHSA-mrhx-c7xc-m3w5 内存耗尽漏洞）
   zod: '>=4.6.7'
-  # cross-spawn: GHSA-ghv9-86vm-4v8m（Windows spawn .bat/.cmd 命令注入），
-  #   影响 >=7.0.0 <7.1.0，修复版 >=7.1.0。唯一来源 @modelcontextprotocol/sdk@1.32.2
+  # cross-spawn: GHSA-w3gc-668g-rf8f / CVE-2026-137197（Windows spawn .bat/.cmd 命令注入，
+  #   7.1.0 首版补丁可被绕过：命令含引号/空格/制表符/逗号/分号/等号、尾随空白、
+  #   或子进程 PATHEXT 差异时 cmd.exe 仍会执行批处理文件），影响 >=7.0.0 <7.1.1，
+  #   修复版 >=7.1.1；钉 7.1.2 避开 7.1.1 引入的回归。唯一来源 @modelcontextprotocol/sdk@1.32.2
   #   （client/stdio.js spawn）；本仓 MCP 只用 server 端，该面不可达，但按 audit 归零统一抬升。
-  # GHSA-w3gc-668g-rf8f（2026-12-05）：cross-spawn <7.1.1 Windows 命令注入，
-  # 经 apps/packages mcp > @modelcontextprotocol/sdk 传递；钉 >=7.1.1 到期 2026-12-31 复核。
-  cross-spawn: '7.1.1'
+  cross-spawn: '7.1.2'
 
 # 类型解析修复：以下包的 d.ts 会导入 'react' 但未把 @types/react 声明为 peer，
 # pnpm 隔离安装下其实例目录内没有 @types/react，classic node10 解析使这些 d.ts

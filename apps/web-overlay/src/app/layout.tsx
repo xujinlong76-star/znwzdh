@@ -23,6 +23,8 @@ import {
 } from '@/components/shell-background'
 import MobileNav from '@/components/mobile-nav'
 import { Suspense } from 'react'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
 import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'
@@ -31,17 +33,17 @@ import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { readSiteSettings } from '@/lib/site-config-source'
-import { isAnnouncementVisible, resolveDefaultTheme } from '@/lib/site-settings'
+import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
-import { DEFAULT_OG_IMAGE, normalizeBrandName } from '@/lib/seo/metadata'
+import { DEFAULT_OG_IMAGE, loadCurrentYear, normalizeBrandName } from '@/lib/seo/metadata'
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 
 // 根段默认自愈周期（ISR 3600s）：`/_not-found` 没有可写路由段配置的文件，
 // 缺 NAVHUB_SITE_URL 的构建会把兜底地址烤进它的永久快照。各收录页自带更短的
 // revalidate（60/300s），这个默认值只兜到没有显式配置的段（当前就是 /_not-found）。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * 字体配置：原生跨平台系统字体栈（含 PingFang SC / Microsoft YaHei / Noto Sans SC），
@@ -57,10 +59,32 @@ export const revalidate = 3600
  * 与中枢里的品牌名（NavHub 导航）不一致 —— 用户看到的是两个品牌混在一起。
  * 改成从站点配置读取后，标题里的品牌名与后台配置保持单一来源。
  */
+/**
+ * 根元数据输入（Cache Components）：generateMetadata 直接 await 的数据
+ * 必须是 'use cache' 函数本身，否则元数据预渲染会把填充期取数判成
+ * runtime/URL data（官方口径：给 generateMetadata 的数据访问加 use cache）。
+ * 返回纯字符串字段，Metadata 对象（含 URL）在缓存外组装。
+ */
+async function loadRootMetadataInputs(): Promise<{
+  siteName: string
+  shareImage: string | undefined
+  favicon: string | undefined
+  appleTouchIcon: string | undefined
+}> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const settings = await readSiteSettings()
+  return {
+    siteName: normalizeBrandName(settings.basic.title),
+    shareImage: settings.basic.ogImage,
+    favicon: settings.appearance.favicon,
+    appleTouchIcon: settings.appearance.appleTouchIcon,
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await readSiteSettings();
-  const siteName = normalizeBrandName(settings.basic.title);
-  const shareImage = settings.basic.ogImage;
+  const { siteName, shareImage, favicon, appleTouchIcon } = await loadRootMetadataInputs();
   // canonical / OG 相对地址的解析基准。
   //
   // 这里刻意用 configuredSiteOrigin()（只读 NAVHUB_SITE_URL，绝不碰 headers()）
@@ -112,8 +136,8 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       // 后台配了 favicon 就用它，否则回退 PWA icon-192。public/favicon.ico 也已补齐，
       // 浏览器直请 /favicon.ico 不再 404（旧注释「没有 favicon.ico」已过时）。
-      icon: settings.appearance.favicon || '/icons/icon-192.png',
-      apple: settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png',
+      icon: favicon || '/icons/icon-192.png',
+      apple: appleTouchIcon || '/icons/apple-touch-icon.png',
     },
   };
 }
@@ -136,6 +160,19 @@ export const viewport: Viewport = {
  *
  * 数据来源：readSiteSettings（站点配置）；GA_ID 经白名单校验后才注入。
  */
+/**
+ * 公告可见性门（Cache Components）：'use cache' 60s 一档内计算时间窗口，
+ * 公告条随静态壳直出（不流式插入、无布局抖动）；后台改公告经
+ * revalidateTag(HUB_CACHE_TAG) 立即失效，定时窗口以 ≤60s 粒度生效。
+ */
+async function AnnouncementGate({ settings }: { settings: SiteSettings }) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  if (!isAnnouncementVisible(settings)) return null
+  return <AnnouncementBar announcement={settings.announcement} />
+}
+
 export default async function RootLayout({
   children,
 }: {
@@ -148,6 +185,7 @@ export default async function RootLayout({
   // 注入给客户端消费方（页脚 / 超级控制台）的视图：品牌名在这里收敛一次，
   // 客户端组件不必再 import 服务端的 seo 模块。
   const siteView = {
+    currentYear: await loadCurrentYear(),
     brand: normalizeBrandName(settings.basic.title),
     linkTarget: settings.navigation.linkTarget,
     externalLinkRel: settings.navigation.externalLinkRel,
@@ -279,10 +317,11 @@ export default async function RootLayout({
         <a href="#main-content" className="skip-to-content">
           跳到主要内容
         </a>
-        {/* 全站公告（后台站点设置控制：开关 + 定时窗口在此判断，关/未到/过期都不渲染） */}
-        {isAnnouncementVisible(settings) ? (
-          <AnnouncementBar announcement={settings.announcement} />
-        ) : null}
+        {/* 全站公告（后台站点设置控制：开关 + 定时窗口判断，关/未到/过期都不渲染）。
+            Cache Components：可见性含时间判断，走 60s 缓存档的服务端组件——
+            公告条仍在静态壳内直出（无流式插入的布局抖动），定时窗口以
+            ≤60s 粒度生效（缓存到期重算）。 */}
+        <AnnouncementGate settings={settings} />
         {/* 登录后把会话身份同步到用户中心，并合并本机匿名数据（幂等） */}
         <SessionSync />
         <PwaRegister />
@@ -306,7 +345,11 @@ export default async function RootLayout({
           {/* 账号级偏好落地：登录后把云端主题/首页模块隐藏同步到本机运行时 */}
           <UserPrefsSync />
           {/* 移动端底部导航（sm 以下可见；footer 已预留安全区，勿再加负 margin） */}
-          <MobileNav />
+          {/* MobileNav 读 usePathname（运行时 URL 数据）：包 Suspense 使其
+              流式补齐，不阻塞全站静态壳预渲染。 */}
+          <Suspense fallback={null}>
+            <MobileNav />
+          </Suspense>
           {/* 网络状态提示：全站可见。离线时告诉用户「是你的网络断了，不是站点没数据」 */}
           <OfflineBanner />
           <Toaster />

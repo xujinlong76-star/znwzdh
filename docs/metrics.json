@@ -1,55 +1,62 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-05T14:27:03.570Z",
+  "generatedAt": "2026-12-07T01:47:58.299Z",
   "source": {
     "apps/api/src": {
-      "files": 195,
-      "lines": 55606
+      "files": 216,
+      "lines": 61643
     },
     "apps/web-overlay/src": {
-      "files": 1183,
-      "lines": 305758
+      "files": 1265,
+      "lines": 328236
     },
     "packages/core/src": {
-      "files": 92,
-      "lines": 26869
+      "files": 104,
+      "lines": 29282
     },
     "packages/store/src": {
-      "files": 88,
-      "lines": 33892
+      "files": 95,
+      "lines": 37371
     },
     "packages/ai/src": {
       "files": 12,
-      "lines": 5307
+      "lines": 5473
     },
     "packages/mcp/src": {
       "files": 15,
-      "lines": 2521
+      "lines": 2515
     },
     "scripts": {
-      "files": 285,
-      "lines": 67796
+      "files": 315,
+      "lines": 74502
     }
   },
   "scriptsIndex": {
-    "files": 285,
-    "topLevelMjs": 161,
-    "topLevelCheckMjs": 58
+    "files": 315,
+    "topLevelMjs": 171,
+    "topLevelCheckMjs": 62
   },
-  "restRoutes": 395,
-  "bffRoutes": 59,
-  "pages": 97,
-  "testFiles": 2120,
+  "restRoutes": 419,
+  "bffRoutes": 60,
+  "pages": 104,
+  "testFiles": 1490,
+  "mcpTools": {
+    "total": 47,
+    "read": 34,
+    "write": 12,
+    "admin": 1
+  },
+  "e2eSpecs": 59,
   "vitestCollected": {
-    "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test",
-    "collectedApprox": 641
+    "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
+    "collectedApprox": 1422
   },
-  "tables": 59,
+  "tables": 61,
   "ci": {
     "jobs": 13,
     "steps": 132,
-    "lines": 1234
+    "lines": 1237
   },
-  "docsMd": 165,
-  "node": "v24.22.1"
+  "docsMd": 180,
+  "node": "v22.23.2"
 }

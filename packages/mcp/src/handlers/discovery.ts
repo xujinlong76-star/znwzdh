@@ -134,12 +134,22 @@ export const discoveryHandlers = {
     }
 
     const effectiveTimestamp = snapshot.timestamp || input.timestamp;
+    /**
+     * 字段诚实（P0-4 同型）：snapshotUrl/recoveryUrl 是「已有快照」的
+     * 证据字段，无可用快照时必须为 null。旧实现在 available=false 时
+     * 仍回通配快照 URL（web.archive.org/web/<url>），调用方无法区分
+     * 「真有存档」与「只是拼了个链接」；通配链接的浏览入口由 saveUrl
+     * 与 available=false 共同表达，不冒充快照。
+     * 调用方显式传 timestamp 时保留其构造链接（那是调用方自带的时间戳，
+     * 不是平台声称查到的快照）。
+     */
+    const hasSnapshot = snapshot.available && Boolean(snapshot.url || snapshot.timestamp);
     return ok({
       targetUrl: cleanUrl,
       available: snapshot.available,
-      snapshotUrl: snapshot.url ?? buildWaybackSnapshotUrl(cleanUrl, effectiveTimestamp),
+      snapshotUrl: hasSnapshot ? (snapshot.url ?? buildWaybackSnapshotUrl(cleanUrl, effectiveTimestamp)) : null,
       timestamp: snapshot.timestamp,
-      recoveryUrl: buildWaybackSnapshotUrl(cleanUrl, effectiveTimestamp),
+      recoveryUrl: hasSnapshot || input.timestamp ? buildWaybackSnapshotUrl(cleanUrl, effectiveTimestamp) : null,
       saveUrl: buildWaybackSaveUrl(cleanUrl),
     });
   },

@@ -48,6 +48,18 @@ const e2eAdminPassword = process.env.NAVHUB_E2E_ADMIN_PASSWORD?.trim() || random
 process.env.NAVHUB_E2E_ADMIN_PASSWORD = e2eAdminPassword;
 
 /**
+ * E2E 内部 token 与认证密钥（SEC-24）：只从环境注入；未提供时每轮生成一次随机值
+ * 并写回 process.env（与 admin 口令同款做法）：服务端播种（e2eServerEnv）与
+ * 用例进程（worker 继承 runner env）共用同一值。AUTH_SECRET 与 BETTER_AUTH_SECRET
+ * 共用同一值（两边必须一致）。仓库不写死任何可用值；曾硬编码的字面量已泄露——
+ * 生产侧如曾复用该值，须由用户轮换。
+ */
+const e2eInternalToken = process.env.NAVHUB_INTERNAL_TOKEN?.trim() || randomUUID();
+process.env.NAVHUB_INTERNAL_TOKEN ??= e2eInternalToken;
+const e2eAuthSecret = process.env.NAVHUB_E2E_AUTH_SECRET?.trim() || randomUUID();
+process.env.NAVHUB_E2E_AUTH_SECRET ??= e2eAuthSecret;
+
+/**
  * E2E 全栈进程 env（dev / prod 两条起栈路径共用，语义必须一致，
  * 否则「prod 跑绿」证明不了「dev 语义没变」）。
  */
@@ -70,12 +82,13 @@ const e2eServerEnv = {
   // 单个页面 SSR 会扇出多次中枢取数，整套 E2E 共用本机出口 IP；沿用生产
   // 300/min 会把正常页面加载误判成 429。路由级限流仍保留，专门限流用例不受影响。
   NAVHUB_RATE_LIMIT_MAX: '10000',
-  NAVHUB_INTERNAL_TOKEN: 'navhub-e2e-internal-token-0123456789',
+  NAVHUB_INTERNAL_TOKEN: e2eInternalToken,
   // 生产守卫（auth.config.ts）：next start 缺 AUTH_SECRET 时每请求 500
-  // （ci.yml ISR 预览作业同款注释）。E2E 专用一次性测试密钥，只作用于
-  // Playwright 起的进程；dev 模式此前靠开发回退密钥，显式给值后两模式一致。
-  AUTH_SECRET: 'e2e-ephemeral-auth-secret-0123456789abcdef',
-  BETTER_AUTH_SECRET: 'e2e-ephemeral-auth-secret-0123456789abcdef',
+  // （ci.yml ISR 预览作业同款注释）。E2E 专用一次性测试密钥（每轮随机生成，
+  // 见文件头 e2eAuthSecret），只作用于 Playwright 起的进程；dev 模式此前靠
+  // 开发回退密钥，显式给值后两模式一致。
+  AUTH_SECRET: e2eAuthSecret,
+  BETTER_AUTH_SECRET: e2eAuthSecret,
   // 审核上架/安装会同步重建向量索引。CI 冷启动没有模型缓存，首次
   // embedding 要从 hf-mirror 下载 ~24MB 模型（本地实测 9s，CI 更慢），
   // 足以把 15s/30s 的 UI 断言拖成超时且随网络抖动时绿时红。

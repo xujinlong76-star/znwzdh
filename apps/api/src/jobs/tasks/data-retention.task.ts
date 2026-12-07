@@ -20,6 +20,7 @@ import {
 } from "@navhub/store";
 import type { AppContext } from "../../context.ts";
 import type { DataRetentionPayload, JobRunHandle } from "../../jobs.ts";
+import { CACHE_STORE_KEY_PREFIX } from "../../cache-store.ts";
 
 // 判定是否为 PG 序列化冲突（错误码 40001），可重试
 function isSerializationFailure(err: unknown): boolean {
@@ -145,6 +146,9 @@ export async function previewRetentionSideEffects(
     `SELECT COUNT(*) AS count FROM llm_usage WHERE created_at < ${adapter.placeholder(1)}`,
     [since]
   );
+  const expiredCacheRows = await ctx.repo
+    .countExpiredSystemStates(CACHE_STORE_KEY_PREFIX, Date.now())
+    .catch(() => 0);
 
   let usersAffected = 0;
   let rowsDeleted = 0;
@@ -169,6 +173,7 @@ export async function previewRetentionSideEffects(
         healthChecks: Number(health[0]?.count ?? 0),
         llmUsage: Number(usage[0]?.count ?? 0),
       },
+      ephemeralCache: { expiredRows: expiredCacheRows },
       userRetention: { usersAffected, rowsDeleted },
     };
   } catch (err) {
@@ -178,6 +183,7 @@ export async function previewRetentionSideEffects(
         healthChecks: Number(health[0]?.count ?? 0),
         llmUsage: Number(usage[0]?.count ?? 0),
       },
+      ephemeralCache: { expiredRows: expiredCacheRows },
       userRetention: { error: String((err as Error)?.message ?? "unknown") },
     };
   }
@@ -199,6 +205,12 @@ export async function applyRetentionSideEffects(
     days: telemetryDays,
     healthChecks: await ctx.repo.pruneHealthChecks(since),
     llmUsage: await ctx.repo.pruneLlmUsage(since),
+  };
+  // Wave 1 §1.1：定时清扫 DbKvCacheStore 写入 system_states 的过期 cache:v1:* 限流桶与临时缓存，防表无限膨胀
+  const ephemeralCache = {
+    prunedRows: await ctx.repo
+      .pruneExpiredSystemStates(CACHE_STORE_KEY_PREFIX, Date.now())
+      .catch(() => 0),
   };
 
   try {
@@ -223,9 +235,9 @@ export async function applyRetentionSideEffects(
         });
       }
     }
-    return { telemetry, userRetention: { usersAffected, rowsDeleted } };
+    return { telemetry, ephemeralCache, userRetention: { usersAffected, rowsDeleted } };
   } catch (err) {
-    return { telemetry, userRetention: { error: String((err as Error)?.message ?? "unknown") } };
+    return { telemetry, ephemeralCache, userRetention: { error: String((err as Error)?.message ?? "unknown") } };
   }
 }
 

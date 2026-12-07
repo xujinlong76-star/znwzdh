@@ -2458,6 +2458,36 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
   }
 
+  /** @internal 写入带过期时间戳的临时系统状态（DbKvCacheStore 专用） */
+  async setSystemStateWithExpiry(key: string, value: unknown, expiresAt: number): Promise<void> {
+    return systemRepo.setSystemStateWithExpiry(this, key, value, expiresAt);
+  }
+
+  /** @internal 单语句原子 setIfAbsent（零咨询锁） */
+  async claimSystemStateUntil(key: string, value: unknown, expiresAt: number, now = Date.now()): Promise<boolean> {
+    return systemRepo.claimSystemStateUntil(this, key, value, expiresAt, now);
+  }
+
+  /** @internal 单语句原子固定窗口限流计数（PG/SQLite 同构，零咨询锁） */
+  async incrementSystemStateWindow(
+    key: string,
+    max: number,
+    expiresAt: number,
+    now = Date.now(),
+  ): Promise<{ allowed: boolean; count: number }> {
+    return systemRepo.incrementSystemStateWindow(this, key, max, expiresAt, now);
+  }
+
+  /** 统计指定前缀下已过期临时状态行数（data_retention 预览用） */
+  async countExpiredSystemStates(prefix: string, now = Date.now()): Promise<number> {
+    return systemRepo.countExpiredSystemStates(this, prefix, now);
+  }
+
+  /** 分批清扫指定前缀下已过期临时状态行（data_retention apply 用） */
+  async pruneExpiredSystemStates(prefix: string, now = Date.now(), limit = 5000): Promise<number> {
+    return systemRepo.pruneExpiredSystemStates(this, prefix, now, limit);
+  }
+
   /** system_states 总行数（§6.3 防膨胀哨兵指标的数据源） */
   async countSystemStates(): Promise<number> {
     return systemRepo.countSystemStates(this);

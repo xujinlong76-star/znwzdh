@@ -544,62 +544,208 @@ export class SearchEngine {
   private static readonly CATEGORY_TREE_TTL_MS = 60_000;
   private static readonly CATEGORY_TREE_CACHE_MAX = 512;
 
-  /** 类目写路径调用：类目增删改后清空子树缓存，避免最长 60s 的陈旧解析。 */
+  /**
+   * Wave 1 §5.1：按 data_version 懒刷新的常驻内存同义词倒排 + 纠错拼写词典，
+   * 内置 SingleFlight 防击穿（高并发版本变更时合并为单次查库，绝不惊群）。
+   */
+  private synonymIndexCache: {
+    version: number | null;
+    at: number;
+    map: Map<string, Set<string>>;
+  } | null = null;
+  private synonymIndexInFlight: Promise<Map<string, Set<string>>> | null = null;
+
+  private correctionDictCache: {
+    version: number | null;
+    at: number;
+    siteKeys: Parameters<typeof resolveQueryCorrection>[1];
+    spellDict: string[];
+    pinyinDisplay: Map<string, string>;
+  } | null = null;
+  private correctionDictInFlight: Promise<{
+    siteKeys: Parameters<typeof resolveQueryCorrection>[1];
+    spellDict: string[];
+    pinyinDisplay: Map<string, string>;
+  }> | null = null;
+  private static readonly DICT_FALLBACK_TTL_MS = 60_000;
+
+  /** 类目/站点写路径调用：清空子树缓存与词典缓存，避免最长 60s 的陈旧解析。 */
   invalidateCategoryTree(): void {
     this.categoryTreeCache.clear();
+    this.invalidateDictionaries();
+  }
+
+  /** 显式失效同义词与纠错拼写词典缓存（用于写后立即刷新或测试隔离） */
+  invalidateDictionaries(): void {
+    this.synonymIndexCache = null;
+    this.correctionDictCache = null;
+    this.expansionCache.clear();
+  }
+
+  private async readDataVersionSafe(): Promise<number | null> {
+    try {
+      const rows = (await this.rawRows("SELECT version FROM data_version WHERE id = 1", [])) as unknown as Array<{
+        version?: unknown;
+      }>;
+      const v = rows[0]?.version;
+      return v == null ? null : Number(v);
+    } catch {
+      return null;
+    }
+  }
+
+  private async getSynonymIndex(knownVersion?: number | null): Promise<Map<string, Set<string>>> {
+    const version = knownVersion === undefined ? await this.readDataVersionSafe() : knownVersion;
+    const now = Date.now();
+    if (
+      this.synonymIndexCache &&
+      (version !== null
+        ? this.synonymIndexCache.version === version
+        : now - this.synonymIndexCache.at < SearchEngine.DICT_FALLBACK_TTL_MS)
+    ) {
+      return this.synonymIndexCache.map;
+    }
+    if (this.synonymIndexInFlight) return this.synonymIndexInFlight;
+    const promise = (async () => {
+      const map = new Map<string, Set<string>>();
+      const addEdge = (k: string, vals: string[]) => {
+        const key = k.trim().toLowerCase();
+        if (!key) return;
+        let set = map.get(key);
+        if (!set) {
+          set = new Set<string>();
+          map.set(key, set);
+        }
+        for (const v of vals) {
+          const nv = v.trim().toLowerCase();
+          if (nv && nv !== key) set.add(nv);
+        }
+      };
+      try {
+        const [aliasRows, catRows] = await Promise.all([
+          this.rawRows(
+            `SELECT t.name, t.slug, ta.alias FROM tag_aliases ta JOIN tags t ON t.id = ta.tag_id`,
+            [],
+          ) as unknown as Promise<Array<{ name?: string; slug?: string; alias?: string }>>,
+          this.rawRows(
+            `SELECT title, alt_labels FROM categories WHERE alt_labels IS NOT NULL AND alt_labels <> '[]' AND alt_labels <> ''`,
+            [],
+          ) as unknown as Promise<Array<{ title?: string; alt_labels?: string }>>,
+        ]);
+        for (const r of aliasRows) {
+          const group = [r.name ?? "", r.slug ?? "", r.alias ?? ""].filter(Boolean);
+          for (const g of group) addEdge(g, group);
+        }
+        for (const c of catRows) {
+          const title = (c.title ?? "").trim();
+          if (!title || !c.alt_labels) continue;
+          try {
+            const parsed = JSON.parse(c.alt_labels);
+            if (Array.isArray(parsed)) {
+              for (const label of parsed) {
+                if (typeof label === "string" && label.trim()) {
+                  addEdge(label, [title]);
+                }
+              }
+            }
+          } catch {
+            // 忽略损坏 JSON
+          }
+        }
+      } catch {
+        // 容错降级
+      }
+      this.synonymIndexCache = { version, at: Date.now(), map };
+      this.expansionCache.clear();
+      return map;
+    })().finally(() => {
+      this.synonymIndexInFlight = null;
+    });
+    this.synonymIndexInFlight = promise;
+    return promise;
+  }
+
+  private async getCorrectionDictionary(knownVersion?: number | null): Promise<{
+    siteKeys: Parameters<typeof resolveQueryCorrection>[1];
+    spellDict: string[];
+    pinyinDisplay: Map<string, string>;
+  }> {
+    const version = knownVersion === undefined ? await this.readDataVersionSafe() : knownVersion;
+    const now = Date.now();
+    if (
+      this.correctionDictCache &&
+      (version !== null
+        ? this.correctionDictCache.version === version
+        : now - this.correctionDictCache.at < SearchEngine.DICT_FALLBACK_TTL_MS)
+    ) {
+      return this.correctionDictCache;
+    }
+    if (this.correctionDictInFlight) return this.correctionDictInFlight;
+    const promise = (async () => {
+      const [siteRows, tagRows] = await Promise.all([
+        this.rawRows(
+          `SELECT id, title, url, pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled}`,
+          [],
+        ) as unknown as Promise<
+          Array<{ id?: string; title?: string; url?: string; pinyinfull?: string; pinyininitials?: string }>
+        >,
+        this.rawRows(`SELECT name FROM tags`, []) as unknown as Promise<Array<{ name?: string }>>,
+      ]);
+      const siteKeys: Parameters<typeof resolveQueryCorrection>[1] = [];
+      const pinyinDisplay = new Map<string, string>();
+      const rawTitles: string[] = [];
+      for (const r of siteRows) {
+        const title = (r.title || "").trim();
+        if (title) rawTitles.push(title);
+        siteKeys.push({
+          siteId: r.id,
+          title: r.title || "",
+          keys: buildCorrectionKeys({
+            title: r.title || "",
+            url: r.url || "",
+            pinyinFull: r.pinyinfull || "",
+            pinyinInitials: r.pinyininitials || "",
+          }),
+        });
+        if (title) {
+          for (const k of [r.pinyinfull, r.pinyininitials]) {
+            const norm = (k || "").trim().toLowerCase();
+            if (norm && norm !== title.toLowerCase()) pinyinDisplay.set(norm, title);
+          }
+        }
+      }
+      const spellDict = buildSpellingDictionary([...rawTitles, ...tagRows.map((t) => t.name || "")]);
+      const built = { version, at: Date.now(), siteKeys, spellDict, pinyinDisplay };
+      this.correctionDictCache = built;
+      return built;
+    })().finally(() => {
+      this.correctionDictInFlight = null;
+    });
+    this.correctionDictInFlight = promise;
+    return promise;
   }
 
   /**
-   * 基于 tag_aliases 与 categories.alt_labels 的同义词/知识图谱查询扩展
+   * 基于内存同义词倒排（tag_aliases + categories.alt_labels）的查询扩展
    */
-  private async expandQueryTerms(raw: string): Promise<string[]> {
+  private async expandQueryTerms(raw: string, knownVersion?: number | null): Promise<string[]> {
     const norm = raw.trim().toLowerCase();
     if (!norm) return [];
+    const synonymIndex = await this.getSynonymIndex(knownVersion);
     const cached = this.expansionCache.get(norm);
     if (cached && Date.now() - cached.at < SearchEngine.EXPANSION_TTL_MS) return cached.terms;
-    const terms = await this.loadExpandedTerms(norm);
+    const out = new Set<string>([norm]);
+    const direct = synonymIndex.get(norm);
+    if (direct) {
+      for (const t of direct) out.add(t);
+    }
+    const terms = [...out].filter(Boolean);
     if (this.expansionCache.size >= SearchEngine.EXPANSION_CACHE_MAX) {
-      // 简单的 FIFO 淘汰：Map 保持插入顺序，删最早的即可
       const oldest = this.expansionCache.keys().next();
       if (!oldest.done) this.expansionCache.delete(oldest.value);
     }
     this.expansionCache.set(norm, { at: Date.now(), terms });
     return terms;
-  }
-
-// 查 tag_aliases 别名与类目 alt_labels 做同义词扩展；查不到或失败返回原词
-  private async loadExpandedTerms(norm: string): Promise<string[]> {
-    const terms = [norm];
-    try {
-      // 1. 查 tag_aliases 别名表与主标签
-      const aliasRows = (await this.rawRows(
-        `SELECT t.name, t.slug, ta.alias
-           FROM tag_aliases ta
-           JOIN tags t ON t.id = ta.tag_id
-          WHERE lower(ta.alias) = ? OR lower(t.slug) = ? OR lower(t.name) = ?
-          LIMIT 3`,
-        [norm, norm, norm]
-      )) as unknown as Array<{ name?: string; slug?: string; alias?: string }>;
-
-      for (const r of aliasRows) {
-        if (r.name) terms.push(r.name.toLowerCase());
-        if (r.slug) terms.push(r.slug.toLowerCase());
-        if (r.alias) terms.push(r.alias.toLowerCase());
-      }
-
-      // 2. 查 categories.alt_labels (JSON 数组)
-      const catRows = (await this.rawRows(
-        `SELECT title, alt_labels FROM categories WHERE alt_labels LIKE ? ESCAPE '!' LIMIT 2`,
-        [`%${escapeLike(JSON.stringify(norm))}%`]
-      )) as unknown as Array<{ title?: string; alt_labels?: string }>;
-
-      for (const c of catRows) {
-        if (c.title) terms.push(c.title.toLowerCase());
-      }
-    } catch {
-      // 容错降级
-    }
-    return [...new Set(terms.filter(Boolean))];
   }
 
 /**
@@ -705,8 +851,10 @@ export class SearchEngine {
       literalFallback = true;
     }
 
+    // 单次检索统一读一次 data_version，供同义词倒排与纠错词典共享，减少重复探针 SQL
+    const dataVersion = await this.readDataVersionSafe();
     // 语义与知识图谱同义词扩展
-    const expandedTerms = await this.expandQueryTerms(effectiveQuery);
+    const expandedTerms = await this.expandQueryTerms(effectiveQuery, dataVersion);
 
     const hasFilter = Boolean(
       effectiveOpt.categoryId ||
@@ -828,44 +976,18 @@ export class SearchEngine {
     // 已知继承缺口：LIMIT 5000 是 pre-existing 截断，库超 5000 站时部分站
     // 永远纠不到；v1 接受并记录，修复（内存缓存词典 + 写时失效）列为后续项。
     let correction: SearchResult["correction"];
-    let correctionSiteRows: Array<{
-      id?: string;
-      title?: string;
-      url?: string;
-      pinyinfull?: string;
-      pinyininitials?: string;
-    }> | null = null;
+    let correctionDict: Awaited<ReturnType<SearchEngine["getCorrectionDictionary"]>> | null = null;
     // 别名（gh/bili 这类 2 字母简称）绕过最小长度门：core 内别名本就先于
     // 长度护栏判定，store 层若先卡长度，别名路径永远不可达。
     const aliasHit = resolveSiteAlias(effectiveQuery) ?? resolveSiteAliasesPerToken(effectiveQuery);
     if ((candidates.length === 0 || semanticOnly) && !q.disableCorrection && (effectiveQuery.length >= suggestMinLen || aliasHit)) {
       try {
-        const rows = (await this.rawRows(
-          `SELECT id, title, url, pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled} LIMIT 5000`,
-          []
-        )) as unknown as Array<{
-          id?: string;
-          title?: string;
-          url?: string;
-          pinyinfull?: string;
-          pinyininitials?: string;
-        }>;
-        correctionSiteRows = rows;
-        const keys = rows.map((r) => ({
-          siteId: r.id,
-          title: r.title || "",
-          keys: buildCorrectionKeys({
-            title: r.title || "",
-            url: r.url || "",
-            pinyinFull: r.pinyinfull || "",
-            pinyinInitials: r.pinyininitials || "",
-          }),
-        }));
-        const resolved = resolveQueryCorrection(effectiveQuery, keys);
+        correctionDict = await this.getCorrectionDictionary(dataVersion);
+        const resolved = resolveQueryCorrection(effectiveQuery, correctionDict.siteKeys);
         if (resolved) {
           correction = { original: raw, corrected: resolved.corrected, reason: resolved.reason };
           // 用纠正后查询再跑一次（复用本次 filterCache；fallback 按第二次结果重算）
-          const correctedExpanded = await this.expandQueryTerms(resolved.corrected);
+          const correctedExpanded = await this.expandQueryTerms(resolved.corrected, dataVersion);
           const second = await this.runChannels(resolved.corrected, effectiveOpt, false, correctedExpanded, filterCache, recall);
           let secondCandidates = keepModeChannels(second.candidates);
           let secondTimings = second.timings;
@@ -919,35 +1041,13 @@ export class SearchEngine {
     // 不看纠正重跑后的 candidates/semanticOnly（见上）。
     if (suggestionNeeded && effectiveQuery.length >= suggestMinLen) {
       try {
-        const siteRows =
-          correctionSiteRows ??
-          ((await this.rawRows(
-            `SELECT title FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled} LIMIT 5000`,
-            []
-          )) as unknown as Array<{ title?: string }>);
-        const tagRows = (await this.rawRows(
-          `SELECT name FROM tags LIMIT 5000`,
-          []
-        )) as unknown as Array<{ name?: string }>;
-        const dict = buildSpellingDictionary([
-          ...siteRows.map((r) => r.title || ""),
-          ...tagRows.map((r) => r.name || ""),
-        ]);
-        // 拼音键 → 标题映射：建议算在拼音键上时（如 zhihhu→zhihu），
-        // 前端要看到标题「知乎」而不是拼音串；拼音键本身也要进词典。
-        const pinyinDisplay = new Map<string, string>();
-        if (correctionSiteRows) {
-          for (const r of correctionSiteRows) {
-            const title = (r.title || "").trim();
-            if (!title) continue;
-            for (const k of [r.pinyinfull, r.pinyininitials]) {
-              const norm = (k || "").trim().toLowerCase();
-              if (norm && norm !== title.toLowerCase()) pinyinDisplay.set(norm, title);
-            }
-          }
-        }
-        const suggestion = findDidYouMeanSuggestion(effectiveQuery, [...dict, ...pinyinDisplay.keys()], 2);
-        if (suggestion) didYouMean = pinyinDisplay.get(suggestion.toLowerCase()) ?? suggestion;
+        const dictBundle = correctionDict ?? (await this.getCorrectionDictionary(dataVersion));
+        const suggestion = findDidYouMeanSuggestion(
+          effectiveQuery,
+          [...dictBundle.spellDict, ...dictBundle.pinyinDisplay.keys()],
+          2,
+        );
+        if (suggestion) didYouMean = dictBundle.pinyinDisplay.get(suggestion.toLowerCase()) ?? suggestion;
       } catch {
         // 容错降级
       }

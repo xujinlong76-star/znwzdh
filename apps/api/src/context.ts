@@ -19,6 +19,7 @@ import { refreshLlmCapability } from "./llm-config.ts";
 import { searchPluginsSemantic } from "./plugins-search.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { removePluginIndex } from "./index-plugin.ts";
+import { createCacheStore, type CacheStore } from "./cache-store.ts";
 
 export interface Capabilities {
   semantic: boolean;
@@ -39,6 +40,8 @@ export interface AppContext {
   embedding: EmbeddingService | null;
   /** 邮件投递器：验证码/重置链接/通知外发的唯一出口 */
   mail: MailTransport;
+  /** 统一共享缓存与限流窗口（Lite=内存 LRU，Standard/PG=单 SQL 原子共享） */
+  cache: CacheStore;
   capabilities: Capabilities;
 /**
    * 插件向量索引操作（MCP host-context 注入面）。
@@ -224,9 +227,11 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
 
   // 邮件投递器：未配 SMTP 时退化为日志投递（开发开箱即用），生产配好后自动切真实 SMTP。
   const mail = createMailTransport();
+  // 共享缓存：Lite 零依赖内存 LRU，Standard(PG) 自动走单 SQL 原子 DbKvCacheStore
+  const cache = createCacheStore(repo, db.dialect);
 
   const context: AppContext = {
-    config, db, repo, search, vectors, pluginVectors, fts, embedding, mail, capabilities,
+    config, db, repo, search, vectors, pluginVectors, fts, embedding, mail, cache, capabilities,
     pluginOps: {
       // 形状与 packages/mcp/src/host-context.ts 的声明逐字对应；
       // 语义检索的 keyword 回退 / degraded 标注在 plugins-search.ts 内实现。

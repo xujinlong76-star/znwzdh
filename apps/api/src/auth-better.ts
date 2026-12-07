@@ -25,6 +25,7 @@ import { hashPassword as modernHashPassword, verifyPassword as modernVerifyPassw
 import { verifyPassword as legacyVerifyPassword } from "@navhub/core";
 import { betterAuthSchema, type Repository } from "@navhub/store";
 import type { AppContext } from "./context.ts";
+import type { CacheStore } from "./cache-store.ts";
 import { secureEqual } from "./auth.ts";
 
 /** 旧格式自描述前缀：scrypt$N$r$p$saltB64$hashB64（N=16384 r=8 p=1）。 */
@@ -141,6 +142,42 @@ function recordLoginFailureByHash(hash: string, now: number = Date.now()): numbe
 
 function clearLoginFailuresByHash(hash: string): void {
   loginFailuresByHash.delete(hash);
+}
+
+function loginFailureCacheKey(hash: string): string {
+  return `auth:login-fail:${createHash("sha256").update(hash).digest("hex").slice(0, 32)}`;
+}
+
+async function isLoginLockedShared(hash: string, cache?: CacheStore, isMultiReplica = false): Promise<boolean> {
+  if (isMultiReplica && cache?.peekWindowCount) {
+    try {
+      const count = await cache.peekWindowCount(loginFailureCacheKey(hash), LOGIN_FAIL_WINDOW_MS);
+      if (count >= LOGIN_FAIL_MAX) return true;
+    } catch {
+      // 共享读取失败降级本机 Map，不放行撞库也不阻塞正常登录
+    }
+  }
+  return isLoginLockedByHash(hash);
+}
+
+async function recordLoginFailureShared(hash: string, cache?: CacheStore, isMultiReplica = false): Promise<number> {
+  const local = recordLoginFailureByHash(hash);
+  if (isMultiReplica && cache) {
+    try {
+      const shared = await cache.incrementWindow(loginFailureCacheKey(hash), LOGIN_FAIL_WINDOW_MS, LOGIN_FAIL_MAX);
+      return Math.max(local, shared.count);
+    } catch {
+      // 降级本机计数
+    }
+  }
+  return local;
+}
+
+async function clearLoginFailuresShared(hash: string, cache?: CacheStore, isMultiReplica = false): Promise<void> {
+  clearLoginFailuresByHash(hash);
+  if (isMultiReplica && cache?.resetWindow) {
+    await cache.resetWindow(loginFailureCacheKey(hash), LOGIN_FAIL_WINDOW_MS).catch(() => {});
+  }
 }
 
 /** 仅供测试：清掉进程内限流状态（各测试文件跑在独立 worker 里，本文件内用例仍需隔离）。 */
@@ -340,8 +377,10 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
         hash: async (password: string) => rehashToModern(password),
         // 桥接校验：新旧哈希都走 verifyBridged，是否重哈希由外层 databaseHooks 决定
         verify: async ({ hash, password }: { hash: string; password: string }) => {
-          // R43：锁定先查——锁定期内不再跑 scrypt（省 CPU + 不给撞库烧钱的机会）。
-          if (typeof hash === "string" && hash.length > 0 && isLoginLockedByHash(hash)) {
+          const useSharedLock = ctx.db.dialect === "pg";
+          // R43：锁定先查——锁定期内不再跑 scrypt（省 CPU + 不给撞库烧钱的机会）；
+          // PG 多副本下同步查共享 CacheStore，防止跨副本绕过 5 次锁定。
+          if (typeof hash === "string" && hash.length > 0 && (await isLoginLockedShared(hash, ctx.cache, useSharedLock))) {
             throw APIError.from("TOO_MANY_REQUESTS", {
               code: "TOO_MANY_REQUESTS",
               message: "登录失败次数过多，请 15 分钟后再试",
@@ -349,10 +388,10 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
           }
           const r = await verifyBridged(hash, password);
           if (!r.ok) {
-            if (typeof hash === "string" && hash.length > 0) recordLoginFailureByHash(hash);
+            if (typeof hash === "string" && hash.length > 0) await recordLoginFailureShared(hash, ctx.cache, useSharedLock);
             return false;
           }
-          if (typeof hash === "string" && hash.length > 0) clearLoginFailuresByHash(hash);
+          if (typeof hash === "string" && hash.length > 0) await clearLoginFailuresShared(hash, ctx.cache, useSharedLock);
           if (!r.legacy) return true;
           // R42：legacy 哈希 90 天硬期限——锚点是 credential account.created_at。
           // 过期拒绝登录并引导重置（403 + LEGACY_PASSWORD_EXPIRED，区别于口令错的 401）。

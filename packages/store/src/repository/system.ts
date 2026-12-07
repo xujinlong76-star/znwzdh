@@ -80,3 +80,119 @@ export async function claimSystemState(
   const changes = await repo.runCount(sql, [key, serialized, now, threshold]);
   return changes > 0;
 }
+
+/**
+ * 写入带显式过期时间戳的系统状态（供 DbKvCacheStore 临时态键使用）：
+ * `updated_at` 存 `expiresAt`，便于按范围索引直接清扫过期行，无需 SQL 内解析 JSON。
+ */
+export async function setSystemStateWithExpiry(
+  repo: Repository,
+  key: string,
+  value: unknown,
+  expiresAt: number,
+): Promise<void> {
+  const serialized = typeof value === "string" ? value : JSON.stringify(value);
+  const sql =
+    repo.db.dialect === "pg"
+      ? "INSERT INTO system_states (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at"
+      : "INSERT INTO system_states (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at";
+  await repo.run(sql, [key, serialized, expiresAt]);
+}
+
+/**
+ * 单语句原子 setIfAbsent（零咨询锁、零多往返事务）：
+ * 仅当 key 不存在或 `updated_at <= now`（已过期）时占坑并返回 true。
+ */
+export async function claimSystemStateUntil(
+  repo: Repository,
+  key: string,
+  value: unknown,
+  expiresAt: number,
+  now = Date.now(),
+): Promise<boolean> {
+  const serialized = typeof value === "string" ? value : JSON.stringify(value);
+  const sql =
+    repo.db.dialect === "pg"
+      ? "INSERT INTO system_states (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at WHERE system_states.updated_at <= ?"
+      : "INSERT INTO system_states (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE system_states.updated_at <= ?";
+  const changes = await repo.runCount(sql, [key, serialized, expiresAt, now]);
+  return changes > 0;
+}
+
+/**
+ * 单语句原子固定窗口计数（PG / SQLite 双模同构，零咨询锁）：
+ * - 未存在或已过期（updated_at <= now）或历史非数字值：重置为 '1' 并写入新 expiresAt；
+ * - 有效期内且计数 <= max：原子 +1（封顶 max + 1 防溢出）；
+ * - 返回 count <= max 表示放行，否则拒绝并返回封顶计数 max。
+ */
+export async function incrementSystemStateWindow(
+  repo: Repository,
+  key: string,
+  max: number,
+  expiresAt: number,
+  now = Date.now(),
+): Promise<{ allowed: boolean; count: number }> {
+  const limit = Math.max(0, Math.floor(max));
+  if (limit === 0) return { allowed: false, count: 0 };
+  const isPg = repo.db.dialect === "pg";
+  const sql = isPg
+    ? `INSERT INTO system_states (key, value, updated_at) VALUES (?, '1', ?)
+       ON CONFLICT (key) DO UPDATE SET
+         value = CASE
+           WHEN system_states.updated_at <= ? OR system_states.value !~ '^[0-9]+$' THEN '1'
+           WHEN (system_states.value)::integer <= ? THEN ((system_states.value)::integer + 1)::text
+           ELSE system_states.value
+         END,
+         updated_at = CASE
+           WHEN system_states.updated_at <= ? OR system_states.value !~ '^[0-9]+$' THEN ?
+           ELSE system_states.updated_at
+         END
+       RETURNING value`
+    : `INSERT INTO system_states (key, value, updated_at) VALUES (?, '1', ?)
+       ON CONFLICT(key) DO UPDATE SET
+         value = CASE
+           WHEN system_states.updated_at <= ? OR system_states.value GLOB '*[^0-9]*' OR system_states.value = '' THEN '1'
+           WHEN CAST(system_states.value AS INTEGER) <= ? THEN CAST(CAST(system_states.value AS INTEGER) + 1 AS TEXT)
+           ELSE system_states.value
+         END,
+         updated_at = CASE
+           WHEN system_states.updated_at <= ? OR system_states.value GLOB '*[^0-9]*' OR system_states.value = '' THEN ?
+           ELSE system_states.updated_at
+         END
+       RETURNING value`;
+  const rows = await repo.raw(sql, [key, expiresAt, now, limit, now, expiresAt]);
+  const rawCount = Number(rows[0]?.value ?? 0);
+  if (!Number.isFinite(rawCount) || rawCount <= 0) return { allowed: true, count: 1 };
+  return {
+    allowed: rawCount <= limit,
+    count: Math.min(rawCount, limit),
+  };
+}
+
+/** 统计指定前缀下已过期的临时状态行数（供 data_retention dry-run 预览） */
+export async function countExpiredSystemStates(
+  repo: Repository,
+  prefix: string,
+  now = Date.now(),
+): Promise<number> {
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS n FROM system_states WHERE key LIKE ? AND updated_at <= ?",
+    [`${prefix}%`, now],
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** 分批清扫指定前缀下已过期的临时状态行，防 system_states 随限流桶无限膨胀 */
+export async function pruneExpiredSystemStates(
+  repo: Repository,
+  prefix: string,
+  now = Date.now(),
+  limit = 5000,
+): Promise<number> {
+  const cap = Math.max(1, Math.min(50_000, Math.floor(limit)));
+  const sql =
+    repo.db.dialect === "pg"
+      ? "DELETE FROM system_states WHERE key IN (SELECT key FROM system_states WHERE key LIKE ? AND updated_at <= ? LIMIT ?)"
+      : "DELETE FROM system_states WHERE key IN (SELECT key FROM system_states WHERE key LIKE ? AND updated_at <= ? LIMIT ?)";
+  return repo.runCount(sql, [`${prefix}%`, now, cap]);
+}

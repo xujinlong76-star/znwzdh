@@ -388,10 +388,15 @@ export async function signInAsAdmin(page: Page): Promise<void> {
 
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
-  // 首访冷编译预热：宽预算、失败不致命（可能已编译过）
-  await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+  // 首访冷编译预热：宽预算、失败不致命（可能已编译过）。load 事件可能被
+  // SSE 长连接拖住不触发，预算压到 15s 避免烧穿用例超时（本地 prod 实证）
+  await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => {});
   if (page.url().includes('/auth/signin')) {
     await signInAsAdmin(page);
+    // 管理后台登录默认回 /admin 仪表盘（不带 callback）：显式回 tokens 页再验标题
+    if (!page.url().includes('/admin/tokens')) {
+      await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
+    }
     await expect(
       page.locator('main#main-content h1').filter({ hasText: 'API Token 访问凭据管理' }),
     ).toBeVisible({ timeout: 120_000 });
@@ -436,6 +441,10 @@ export async function enterAdminArea(
       (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
       { timeout, waitUntil: 'commit' },
     );
+    // 管理后台登录默认回 /admin 仪表盘（不带 callback）：显式回目标页
+    if (!page.url().includes(path)) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+    }
   }
 }
 

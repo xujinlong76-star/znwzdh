@@ -72,6 +72,8 @@ async function gotoList(page: Page) {
       { timeout: 30_000 },
     )
   }
+  // 管理后台登录默认回 /admin 仪表盘（不带 callback）：登录后显式回目标页
+  if (!page.url().includes('/admin/sitelist')) await page.goto('/admin/sitelist')
   await expect(page.getByText('E2E待删站点', { exact: true })).toBeVisible({ timeout: 30_000 })
 }
 

@@ -108,12 +108,26 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     await page.keyboard.press('Escape');
     await expect(page.locator('#navhub-search-results-panel')).toBeHidden({ timeout: 5_000 });
 
-    // 重新打开后切到「AI 找站」tab 再按 Esc 也应立即收起
-    await searchInput.click();
-    await expect(page.locator('#navhub-search-results-panel')).toBeVisible({ timeout: 5_000 });
-    await page.locator('#navhub-search-results-panel').getByRole('tab', { name: 'AI 找站' }).click();
+    // 重新打开后切到「AI 找站」tab 再按 Esc 也应立即收起。
+    // Esc 分级口径（search-command-panel-1130）：有内容时首按 Esc 先清空
+    // 查询（结果面板随之收起、建议面板接替），故重开后须重新输入才有结果面板
+    await searchInput.fill('deepseek');
+    await expect(page.locator('#navhub-search-results-panel')).toBeVisible({ timeout: 10_000 });
+    await clickUntilVisible(
+      page.locator('#navhub-search-results-panel').getByRole('tab', { name: 'AI 找站' }),
+      page.locator('#navhub-search-ai-panel'),
+    );
     await expect(page.locator('#navhub-search-ai-panel')).toBeVisible({ timeout: 5_000 });
-    await page.keyboard.press('Escape');
+    // Esc 分级：有查询时首按先清空、再按才关面板；连按到收起为止，
+    // 终局断言不变（AI 面板必须收起、不再遮挡下方工作区切换）
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.keyboard.press('Escape');
+      const hidden = await expect(page.locator('#navhub-search-ai-panel'))
+        .toBeHidden({ timeout: 2_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (hidden) break;
+    }
     await expect(page.locator('#navhub-search-ai-panel')).toBeHidden({ timeout: 5_000 });
   });
 });

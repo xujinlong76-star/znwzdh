@@ -176,7 +176,9 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     const guideCta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
     await clickUntilVisible(toolbarAppearance, guideCta);
     await expect(guideCta).toBeVisible({ timeout: 10_000 });
-    await clickUntilVisible(guideCta, page.getByRole('dialog'));
+    // 探针须用向导小窗专属的「外观与排版」tab：外观浮层本身也是 role=dialog，
+    // 用 dialog 作探针会误判已打开而跳过 CTA 点击（本地 prod 实证）
+    await clickUntilVisible(guideCta, page.getByRole('tab', { name: '外观与排版' }));
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('tab', { name: '外观与排版' })).toBeVisible();
     await page.getByRole('tab', { name: '外观与排版' }).click();
@@ -201,7 +203,7 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     const capsuleItem = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
     await clickUntilVisible(moreMenu, capsuleItem, { timeout: 60_000 });
     await expect(capsuleItem).toBeVisible({ timeout: 60_000 });
-    await clickUntilVisible(capsuleItem, page.getByRole('dialog'));
+    await clickUntilVisible(capsuleItem, page.getByRole('tab', { name: '外观与排版' }));
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('tab', { name: '外观与排版' })).toBeVisible();
   });
@@ -251,12 +253,23 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
       menuItem,
     );
     await expect(menuItem).toBeVisible();
-    await clickUntilVisible(
-      menuItem,
-      page.locator('button[aria-label="多选模式"][aria-pressed="true"]'),
-    );
-    await expect(
-      page.locator('button[aria-label="多选模式"][aria-pressed="true"]'),
-    ).toHaveCount(1);
+    // 多选钮本体在 360px 是 hidden sm:inline-flex（本用例首断言即其隐藏），
+    // 可见性探针永假：改以 aria-pressed 翻转作探针，菜单点击后菜单关闭，
+    // 未翻转则重开菜单再点（首点容错，终局断言不变）
+    const pressedBtn = page.locator('button[aria-label="多选模式"][aria-pressed="true"]');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await menuItem.click();
+      const pressed = await expect
+        .poll(() => pressedBtn.count(), { timeout: 3_000 })
+        .toBe(1)
+        .then(() => true)
+        .catch(() => false);
+      if (pressed) break;
+      await clickUntilVisible(
+        page.getByRole('button', { name: '探索矩阵与导航工具箱', exact: true }),
+        menuItem,
+      );
+    }
+    await expect(pressedBtn).toHaveCount(1);
   });
 });

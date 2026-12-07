@@ -240,8 +240,9 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
   it('组件不再手工发 install/uninstall click（唯一发分母的地方是包装函数）', () => {
     // 扫的是「出现这两个 kind」本身：旧实现把 kind 写在三元表达式里，
     // 只匹配 trackPluginEvent('plugin_install_click' 这种字面首参会漏掉整个三元分支。
+    // telemetry-contract.ts 是 ADR-0010 单源事件字典的受控镜像（只存白名单常量，不发埋点）。
     const offenders = files
-      .filter((p) => !isApiWrapper(p))
+      .filter((p) => !isApiWrapper(p) && basename(p) !== 'telemetry-contract.ts')
       .filter((p) => /plugin_(install|uninstall)_click/.test(readFileSync(p, 'utf8')))
       .map((p) => p.replace(/\\/g, '/'));
     expect(offenders, '重复发 click 会让分母翻倍，转化率虚低').toEqual([]);

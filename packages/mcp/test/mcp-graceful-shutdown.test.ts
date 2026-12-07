@@ -138,7 +138,10 @@ describe("shutdownMcpHttpServer 排空语义", () => {
 });
 
 describe("进程级 SIGTERM 验收", () => {
-  it("真实 http.ts 进程收到 SIGTERM 后干净退出（exit 0）且日志留痕", async () => {
+  // Windows 上 Node.js child.kill("SIGTERM") 调 TerminateProcess 直接强杀子进程、
+  // 不会触发 POSIX SIGTERM 处理器；进程级排空由上方 2 条 shutdownMcpHttpServer 单元测试全平台覆盖，
+  // 本 POSIX 信号用例在 Linux/macOS（含 CI Ubuntu）执行。
+  it.skipIf(process.platform === "win32")("真实 http.ts 进程收到 SIGTERM 后干净退出（exit 0）且日志留痕", async () => {
     const dir = mkdtempSync(join(tmpdir(), "navhub-mcp-sigterm-"));
     // 找一个空闲端口
     const probe = createNetServer();

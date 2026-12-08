@@ -79,6 +79,14 @@
     "src/app/api/auth/[...nextauth]/auth.ts",
     "src/app/api/auth/[...nextauth]/config.ts",
     "src/components/admin/user-nav.tsx",
-    "src/types/next-auth.d.ts"
+    "src/types/next-auth.d.ts",
+    // vendor 示例组件残留（2026-12-08 深扫实测）：apps/web/src/registry/new-york/ui/*
+    // 与 components/ui/json-editor.tsx 是上游 shadcn 示例，依赖（@radix-ui/*、embla、
+    // vaul、react-resizable-panels、@monaco-editor/react）从不在 pnpm-lock.yaml 里，
+    // 且 apps/web/src/* 的 .gitignore 白名单不含它们 ⇒ 从未入库、无任何引用方。
+    // tsc 全量 include 使其恒报 16 错（15×TS2307 + 2×TS7006），与业务代码零交集。
+    // 与上面 4 个 vendor-only 文件同口径：vendor 文件不改、只登记。
+    "src/registry/**",
+    "src/components/ui/json-editor.tsx"
   ]
 }

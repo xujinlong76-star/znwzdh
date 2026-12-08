@@ -13,7 +13,7 @@
 #    - pg-dialect 跨方言 E2E（12 项断言）+ pg-check.mts 标准模式 12 项基准检验
 # 3. test-web（前端门禁，升级改造方案 P1-2）:
 #    - vendor 重建 apps/web 后：tsc --noEmit + eslint（flat 配置）+ next build
-#    - 覆盖 NavHub 自研的 overlay 文件（apps/web-overlay/src 下 1,291 个文件，2026-12-07 实测；此前零门禁）
+#    - 覆盖 NavHub 自研的 overlay 文件（规模见 docs/metrics.json 的 source.apps/web-overlay/src，文件数以生成器为准，不再手写；此前零门禁）
 #    - check-isr-routes：收录型路由必须是 ISR（●），页面签名不得读 searchParams
 # 4. check-isr-live（2026-10-22 新增）:
 #    - CI 内自建预览（migrate + seed 的中枢 + next start 产物）跑 --live 抽查，
@@ -742,7 +742,7 @@ jobs:
       # overlay 覆写优先，之后比对即为真；顺带也 smoke test 了 Docker/vendor 这条路径。
       - run: node scripts/vendor-web.mjs
         id: overlay-vendor
-      # 聚合入口覆盖 core 镜像、路由策略、REST 契约与 overlay→web 四条生成链。
+      # 聚合入口覆盖 core 镜像、路由策略、REST 契约、overlay→web、同构副本与插件清单六条生成链。
       # 纯校验、不自修；漂移必须在源目录修复后显式重跑生成/校验。
       - run: pnpm check:generated
         id: gate-generated

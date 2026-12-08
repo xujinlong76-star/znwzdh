@@ -323,7 +323,7 @@ export const DEFUSED_GATES = [
       { id: "gate-hub-id", label: "check-hub-id（hubId = id 且内唯一）" },
       { id: "gate-deps-integrity", label: "check-deps-integrity（依赖入口可解析）" },
       { id: "gate-video-scope", label: "typecheck-video-scope（视频作用域类型）" },
-      { id: "gate-generated", label: "check:generated（四条生成链聚合，纯校验）" },
+      { id: "gate-generated", label: "check:generated（六条生成链聚合，纯校验）" },
       { id: "gate-overlay", label: "check-web-overlay（覆写层与镜像同源）" },
       // 2026-11-07 九维评审 1-2：四条构建路径的配置事实源一致性。
       // 排在 vendor / check-web-overlay 之后，前一步红会把它整步 skipped，

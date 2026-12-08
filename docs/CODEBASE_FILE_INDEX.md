@@ -60,7 +60,7 @@
 | `coverage-thresholds.json` | 978 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
-| `package.json` | 116 |
+| `package.json` | 117 |
 | `playwright.config.ts` | 311 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 10655 |
@@ -3054,7 +3054,7 @@
 | `apps/web-overlay/test/category-totals.test.ts` | 98 |
 | `apps/web-overlay/test/category-url.test.ts` | 76 |
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 212 |
-| `apps/web-overlay/test/ci-gate.test.ts` | 168 |
+| `apps/web-overlay/test/ci-gate.test.ts` | 171 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
 | `apps/web-overlay/test/click-evidence.test.ts` | 464 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
@@ -4876,7 +4876,7 @@
 | `scripts/check-frontend-typecheck.mjs` | 97 |
 | `scripts/check-gates-registry.mjs` | 135 |
 | `scripts/check-gates-registry.test.ts` | 202 |
-| `scripts/check-generated-all.mjs` | 225 |
+| `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
@@ -5124,7 +5124,7 @@
 | `scripts/source-refs.test.ts` | 69 |
 | `scripts/ssrf-consistency.test.mjs` | 84 |
 | `scripts/sync-core-mirrors.mjs` | 108 |
-| `scripts/sync-manifest-parity.mjs` | 28 |
+| `scripts/sync-manifest-parity.mjs` | 62 |
 | `scripts/sync-overlay-drift.mjs` | 41 |
 | `scripts/sync-vendored.mjs` | 169 |
 | `scripts/sync-vendored.test.ts` | 144 |
@@ -5157,7 +5157,7 @@
 | `scripts/verify-guokao-return-card-labels.mts` | 132 |
 | `scripts/verify-guokao-return-card-points.mts` | 49 |
 | `scripts/verify-ui-acceptance.cjs` | 448 |
-| `scripts/verify.mjs` | 425 |
+| `scripts/verify.mjs` | 427 |
 | `scripts/video-rescore-backfill.mjs` | 139 |
 | `scripts/vitest-github-reporter.mjs` | 122 |
 | `scripts/warmup-routes.mjs` | 107 |

@@ -13087,6 +13087,14 @@
           "parentId": "reg-ai-tools",
           "enabled": true,
           "items": []
+        },
+        {
+          "id": "reg-ai-safety-and-alignment",
+          "title": "AI 安全与对齐",
+          "description": "对齐研究、红队与合规评测",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": []
         }
       ]
     },

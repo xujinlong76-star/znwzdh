@@ -50,6 +50,7 @@ import {
   JINGKAO_APPLY_URL,
   JINGKAO_NOTICE_URL,
   JUNDUANWENZHI_ADMISSION_URL,
+  KAOYAN_ADMISSION_URL,
   SHANDONG_SHENGKAO_ADMISSION_URL,
   SHANGHAI_SHENGKAO_ADMISSION_URL,
   SICHUAN_SHENGKAO_ADMISSION_URL,
@@ -122,7 +123,7 @@ const allLinks = (): RenderedLink[] => EXAMS.flatMap((exam) => linksOf(exam))
 
 const examById = (id: string): ExamInfo => EXAMS.find((e) => e.id === id)!
 
-/** 24 个带 url 节点逐字映射（examId + label → URL 常量），T4/T6 共用。 */
+/** 25 个带 url 节点逐字映射（examId + label → URL 常量），T4/T6 共用。 */
 const EXPECTED_URLS: Array<[string, string, string]> = [
   ['guokao', '准考证打印', GUOKAO_ADMISSION_URL],
   ['guokao', '广东考区模拟核验', GUOKAO_GUANGDONG_MOCK_VERIFY_URL],
@@ -141,6 +142,7 @@ const EXPECTED_URLS: Array<[string, string, string]> = [
   ['jingkao', '缴费', JINGKAO_APPLY_URL],
   ['jingkao', '准考证打印', JINGKAO_APPLY_URL],
   ['jingkao', '公共科目笔试', JINGKAO_NOTICE_URL],
+  ['kaoyan', '准考证下载', KAOYAN_ADMISSION_URL],
   ['chengkao', '江西成绩复核', JIANGXI_CHENGKAO_REVIEW_URL],
   ['guangdong-zikao', '成绩查询', GUANGDONG_ZIKAO_SCORE_URL],
   ['guangdong-zikao-2027-01', '新生预报名', GUANGDONG_ZIKAO_SCORE_URL],
@@ -150,7 +152,7 @@ const EXPECTED_URLS: Array<[string, string, string]> = [
   ['guangdong-zikao-2027-01', '考试', GUANGDONG_ZIKAO_SCORE_URL],
 ]
 
-/** 10 处例外 label（其余 14 处仍为「去官网打印准考证」）。 */
+/** 11 处例外 label（其余 14 处仍为「去官网打印准考证」）。 */
 const EXCEPTION_LABELS = new Set([
   '报名',
   '缴费',
@@ -162,6 +164,7 @@ const EXCEPTION_LABELS = new Set([
   '考生报考',
   '网上缴费',
   '考试',
+  '准考证下载',
 ])
 
 describe('T1：京考报名改对', () => {
@@ -212,10 +215,21 @@ describe('T3b：广东自考成绩查询改对', () => {
   })
 })
 
+describe('T3c：考研准考证下载改对', () => {
+  it('下载行链接文本为「去研招网下载准考证」，不含「打印」，href 仍为研招网原值', () => {
+    const link = linksOf(examById('kaoyan')).find((l) => l.label === '准考证下载')!
+    expect(link.text).toBe('去研招网下载准考证')
+    expect(link.text).not.toContain('打印准考证')
+    expect(link.ariaLabel).toBe('准考证下载研招网下载入口（新窗口打开）')
+    expect(link.ariaLabel).not.toContain('打印')
+    expect(link.href).toBe(safeHref(KAOYAN_ADMISSION_URL))
+  })
+})
+
 describe('T4：其余 14 处准考证打印类节点文案不变', () => {
   it('14 处链接文本仍为「去官网打印准考证」，aria-label 仍为「…官方打印入口」，href 各自原值', () => {
     const links = allLinks()
-    expect(links).toHaveLength(24)
+    expect(links).toHaveLength(25)
     for (const [examId, label, url] of EXPECTED_URLS) {
       if (EXCEPTION_LABELS.has(label)) continue
       const link = links.find((l) => l.examId === examId && l.label === label)!
@@ -227,9 +241,9 @@ describe('T4：其余 14 处准考证打印类节点文案不变', () => {
 })
 
 describe('T5：全量计数（防漏网/防多改）', () => {
-  it('「去官网打印准考证」恰好 14 次、带 url 的 <a> 恰好 24 个、10 处例外无「打印」残留', () => {
+  it('「去官网打印准考证」恰好 14 次、带 url 的 <a> 恰好 25 个、11 处例外无「打印」残留', () => {
     const links = allLinks()
-    expect(links).toHaveLength(24)
+    expect(links).toHaveLength(25)
     expect(links.filter((l) => l.text === '去官网打印准考证')).toHaveLength(14)
     for (const link of links) {
       if (EXCEPTION_LABELS.has(link.label)) {
@@ -245,7 +259,7 @@ describe('T5：全量计数（防漏网/防多改）', () => {
 })
 
 describe('T6：无数据改动（数据层守卫）', () => {
-  it('十二场 id、节点总数 52、24 个 url 逐字一致；ExamNode 只新增 portalUrl（门户备用链）', () => {
+  it('十二场 id、节点总数 52、25 个 url 逐字一致；ExamNode 只新增 portalUrl（门户备用链）', () => {
     expect(EXAMS.map((e) => e.id)).toEqual([
       'guokao',
       'cet',
@@ -268,7 +282,7 @@ describe('T6：无数据改动（数据层守卫）', () => {
     for (const [examId, label, url] of EXPECTED_URLS) {
       expect(byKey.get(`${examId}:${label}`)?.url).toBe(url)
     }
-    expect(EXAMS.flatMap((e) => e.nodes).filter((n) => n.url)).toHaveLength(24)
+    expect(EXAMS.flatMap((e) => e.nodes).filter((n) => n.url)).toHaveLength(25)
     // U-144：江苏两节点不挂 url；广东自考查询节点挂线上系统直链（U-87），
     // url 总数 16→17。U-163：上海两节点不挂 url（无网页深链可挂），url 总数仍 17。
     // U-164：海南查分不挂 url（U-102 口径），url 总数仍 17。
@@ -280,11 +294,16 @@ describe('T6：无数据改动（数据层守卫）', () => {
     // C4：广东自考·1月五节点挂自考系统直链（须知原文，2026-11-23），节点总数 46→51，url 总数 18→23。
     // 2026-11-27：国考广东考区模拟核验挂官方温馨提示直链（post_4985097，广东省人事考试局
     // 2026-11-26 发布，2026-11-27 browser.open 直读核实），节点总数 51→52，url 总数 23→24。
+    // 2026-12-02 进化轮：考研准考证下载挂研招网根域名直链（KAOYAN_ADMISSION_URL，
+    // 报考点公告口径窗口 12/9–12/20，深链未核实不挂），节点总数仍 52，url 总数 24→25。
     // 门户备用链：只有国考准考证节点挂 portalUrl（专题网站门户 GUOKAO_PORTAL_URL），
     // 其余节点不挂；portalUrl 不作主链，url 计数不受影响。
     expect(EXAMS.flatMap((e) => e.nodes).filter((n) => n.portalUrl)).toHaveLength(1)
     expect(byKey.get('guokao:准考证打印')?.portalUrl).toBe(GUOKAO_PORTAL_URL)
     expect(byKey.get('guokao:准考证打印')?.portalUrl).toBe('http://bm.scs.gov.cn/kl2027')
+    expect(byKey.get('kaoyan:准考证下载')?.url).toBe(KAOYAN_ADMISSION_URL)
+    expect(byKey.get('kaoyan:准考证下载')?.url).toBe('https://yz.chsi.com.cn')
+    expect(byKey.get('kaoyan:准考证下载')?.portalUrl).toBeUndefined()
     expect(byKey.get('chengkao:天津成绩复核')?.url).toBeUndefined()
     expect(byKey.get('chengkao:天津成绩复核结果查询')?.url).toBeUndefined()
     expect(byKey.get('jiangsu-zikao:成绩查询')?.url).toBeUndefined()
@@ -315,9 +334,9 @@ describe('T6：无数据改动（数据层守卫）', () => {
 })
 
 describe('T7：链接安全属性不变', () => {
-  it('全部 24 个链接均有 target="_blank" 与 rel="noopener noreferrer"，href 均过 safeHref', () => {
+  it('全部 25 个链接均有 target="_blank" 与 rel="noopener noreferrer"，href 均过 safeHref', () => {
     const links = allLinks()
-    expect(links).toHaveLength(24)
+    expect(links).toHaveLength(25)
     const urlByKey = new Map(EXPECTED_URLS.map(([e, l, u]) => [`${e}:${l}`, u]))
     for (const link of links) {
       expect(link.target).toBe('_blank')
@@ -328,7 +347,7 @@ describe('T7：链接安全属性不变', () => {
 })
 
 describe('T8：源码硬编码不回潮', () => {
-  it('「去官网打印准考证」只出现一次且位于映射函数内，十处例外文案各出现指定次数', () => {
+  it('「去官网打印准考证」只出现一次且位于映射函数内，十一处例外文案各出现指定次数', () => {
     const island = read('src/app/exam/my-exam-tracker.tsx')
     expect(island.match(/去官网打印准考证/g)?.length).toBe(1)
     expect(island).toContain('function nodeLinkCopy')
@@ -344,7 +363,8 @@ describe('T8：源码硬编码不回潮', () => {
     expect(island.match(/去官网缴费/g)?.length).toBe(2)
     expect(island.match(/去官网报考/g)?.length).toBe(1)
     expect(island.match(/去官网查看/g)?.length).toBe(1)
-    // 映射表恰好覆盖 10 个例外 label + 默认分支，不写死域名。
+    expect(island.match(/去研招网下载准考证/g)?.length).toBe(1)
+    // 映射表恰好覆盖 11 个例外 label + 默认分支，不写死域名。
     expect(island).toContain("label === '报名'")
     expect(island).toContain("label === '公共科目笔试'")
     expect(island).toContain("label === '江西成绩复核'")
@@ -355,10 +375,12 @@ describe('T8：源码硬编码不回潮', () => {
     expect(island).toContain("label === '考生报考'")
     expect(island).toContain("label === '网上缴费'")
     expect(island).toContain("label === '考试'")
+    expect(island).toContain("label === '准考证下载'")
     expect(island).not.toContain('rsj.beijing.gov.cn')
     expect(island).not.toContain('beijing.gov.cn')
     expect(island).not.toContain('jdyw.jxeea.cn')
     expect(island).not.toContain('eeagd.edu.cn')
+    expect(island).not.toContain('yz.chsi.com.cn')
     // 门户备用链：渲染层不许写死门户域名（只读 node.portalUrl）。
     expect(island).not.toContain('scs.gov.cn')
     expect(island).not.toContain('kl2027')

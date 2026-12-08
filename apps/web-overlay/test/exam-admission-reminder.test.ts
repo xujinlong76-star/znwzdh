@@ -2,7 +2,7 @@
  * 国考准考证打印提醒红线测试：
  *  - 门控只按北京时间翻：11-15–11-21 倒计时、11-22 预热、11-23–11-26 已开放、
  *    11-27–11-29 15:00 末班，11-15 之前与 11-29 15:00 之后一律不显示；
- *  - 只有国考有提醒，其余三场任何时刻都返回 null（不打扰非考生）；
+ *  - 只有国考（11 月窗口）与考研（12 月窗口）有提醒，其余考试任何时刻都返回 null（不打扰非考生）；
  *  - 文案全部取自已核实的提醒准备稿 A 版：窗口、报名序号、多打两份备用、
  *    笔试时间一个不少；官方链接是报名确认及准考证打印系统直达
  *    http://gwy.cpta.com.cn（官方 2026-10-25 公告所载，教育在线 2026-10-26
@@ -196,10 +196,16 @@ describe('admissionReminderFor（只对国考）', () => {
     }
   })
 
-  it('其余三场任何时刻都没有提醒', () => {
-    for (const exam of EXAMS.filter((e) => e.id !== 'guokao')) {
+  it('除国考/考研外其余场任何时刻都没有提醒；考研在 11 月时间点仍为 null', () => {
+    const kaoyan = EXAMS.find((e) => e.id === 'kaoyan')!
+    expect(admissionReminderFor(kaoyan, NOV_23_0000_CST)).toBeNull()
+    expect(admissionReminderFor(kaoyan, NOV_27_0000_CST)).toBeNull()
+    for (const exam of EXAMS.filter((e) => e.id !== 'guokao' && e.id !== 'kaoyan')) {
       expect(admissionReminderFor(exam, NOV_23_0000_CST)).toBeNull()
       expect(admissionReminderFor(exam, NOV_27_0000_CST)).toBeNull()
+      // 12 月时间点（考研窗口内）其余场仍无提醒。
+      expect(admissionReminderFor(exam, Date.UTC(2026, 11, 9, 4, 0, 0))).toBeNull()
+      expect(admissionReminderFor(exam, Date.UTC(2026, 11, 19, 4, 0, 0))).toBeNull()
     }
   })
 
@@ -259,10 +265,11 @@ describe('准考证提醒源码守卫', () => {
     // 不许出现任何完整 URL 字面量：完整 URL 的 // 后必跟字母数字
     expect(reminder).not.toMatch(/https?:\/\/[a-zA-Z0-9]/)
     expect(reminder).not.toContain('gwy.cpta.com.cn')
-    // href 只走 safeHref(reminder.url / reminder.portalUrl)：strip 主链 +
+    // href 只走 safeHref(reminder.url / reminder.portalUrl)：国考 strip 主链 +
     // 门户链 2 处、开放期瘦身行主链 1 处（U-421）、全句卡片主链 + 门户链
-    // 2 处，共 5 处。
-    expect(reminder.match(/safeHref\(reminder\.(url|portalUrl)\)/g)).toHaveLength(5)
+    // 2 处，共 5 处；考研 strip 主链 1 处、卡片主链 1 处（2026-12-02 进化轮，
+    // 考研无门户链），合计 7 处。
+    expect(reminder.match(/safeHref\(reminder\.(url|portalUrl)\)/g)).toHaveLength(7)
   })
 
   it('提醒组件：挂载前渲染 null（防 SSR/水合午夜边界错位），窗口外渲染 nothing', () => {
@@ -271,11 +278,14 @@ describe('准考证提醒源码守卫', () => {
     expect(reminder).toContain('if (!reminder) return null')
   })
 
-  it('/exam 页：只有国考卡片挂提醒岛，官方域名不在页面写死', () => {
+  it('/exam 页：国考与考研卡片各挂提醒岛，官方域名不在页面写死', () => {
     expect(page).toContain('GuokaoAdmissionReminderIsland')
     expect(page).toContain("exam.id === 'guokao' ? <GuokaoAdmissionReminderIsland exam={exam} />")
+    expect(page).toContain('KaoyanAdmissionReminderIsland')
+    expect(page).toContain("exam.id === 'kaoyan' ? <KaoyanAdmissionReminderIsland exam={exam} />")
     expect(page).not.toContain('scs.gov.cn')
     expect(page).not.toContain('bm.scs.gov.cn')
+    expect(page).not.toContain('yz.chsi.com.cn')
   })
 })
 

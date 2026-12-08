@@ -223,7 +223,8 @@ function startWeb() {
     // 若继承管道，webServer 收尾时管道迟迟不关、Playwright 挂到作业
     // 超时（round26/27 实证：用例全过后挂 17–20 分钟）。日志落
     // e2e-web-supervisor.log，排障时随 test-results 一并可查。
-    const supervisorLogFd = openSync(resolve(rootDir, 'e2e-web-supervisor.log'), 'a')
+    mkdirSync(resolve(rootDir, 'test-results'), { recursive: true })
+    const supervisorLogFd = openSync(resolve(rootDir, 'test-results/e2e-web-supervisor.log'), 'a')
     webProc = spawn(process.execPath, [resolve(rootDir, 'scripts/e2e-web-supervisor.mjs')], {
       cwd: rootDir,
       stdio: ['ignore', supervisorLogFd, supervisorLogFd],

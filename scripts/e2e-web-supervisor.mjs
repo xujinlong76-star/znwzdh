@@ -18,6 +18,8 @@ const MAX_RESTARTS = 50
 let restarts = 0
 let child = null
 let stopping = false
+let childStartedAt = 0
+let healthFailures = 0
 
 function log(msg) {
   try { writeSync(2, `[e2e-web-supervisor] ${msg}\n`) } catch { /* stderr 已关 */ }
@@ -45,6 +47,8 @@ function waitPortFree(port) {
 }
 
 function start() {
+  childStartedAt = Date.now()
+  healthFailures = 0
   child = spawn(
     process.execPath,
     [
@@ -82,5 +86,27 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(0)
   })
 }
+
+// 健康探针：next-server 主进程存活但 worker 死亡/假死时 exit 事件不
+// 触发，端口却不再服务（round29 分片 2/4 REFUSED 连环且无重启日志）。
+// 子进程启动 60s 后每 10s 探一次端口，连续 3 次连不上就杀掉子进程
+// 走 exit 重拉路径。
+setInterval(() => {
+  if (stopping || !child || Date.now() - childStartedAt < 60_000) return
+  const socket = createConnection({ host: '127.0.0.1', port: WEB_PORT })
+  socket.once('connect', () => {
+    healthFailures = 0
+    socket.destroy()
+  })
+  socket.once('error', () => {
+    healthFailures += 1
+    if (healthFailures >= 3) {
+      log(`健康探针连续 ${healthFailures} 次连不上 :${WEB_PORT}，杀掉假死子进程重拉`)
+      healthFailures = 0
+      try { child?.kill('SIGKILL') } catch { /* 已退出 */ }
+    }
+  })
+  socket.setTimeout(2000, () => socket.destroy())
+}, 10_000)
 
 start()

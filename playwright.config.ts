@@ -200,9 +200,13 @@ export default defineConfig({
   // （round21/23/24 实证；本地单 worker 2.2 用例 45.8s 通过）。
   // 按 argv 识别 DIY 专项运行，workers 压到 2 保拖拽可靠性；
   // 主 E2E 分片不含该参数字面量，不受影响。
+  // round29：6 workers 下 next-server 仍被 OOM 杀且监督重拉窗口连环
+  // 假红（分片 2/4 完成但 30 红，REFUSED+基线恢复超时）。回 4 workers
+  // 降内存压力（60s 单例超时+expect 10s 已削燃烧，吞吐靠这两项补）；
+  // 扩片落地后再评估回升。
   workers: Number(
     process.env.NAVHUB_E2E_WORKERS ||
-      (process.argv.some((a) => a.includes('diy-layout')) ? 2 : isCI ? 6 : 1),
+      (process.argv.some((a) => a.includes('diy-layout')) ? 2 : isCI ? 4 : 1),
   ),
   fullyParallel: isCI,
   reporter: isCI

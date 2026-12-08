@@ -15,6 +15,7 @@
  * 定稿文案（任务原文）：
  *   报名 →「去官网报名」/ aria「报名官方报名入口（新窗口打开）」
  *   公共科目笔试（京考）→「查看官方公告」/ aria「公共科目笔试官方公告入口（新窗口打开）」
+ *   公安专业科目笔试（西藏省考，人社厅官网）→「查看官方公告」/ aria「公安专业科目笔试官方公告入口（新窗口打开）」
  *   江西成绩复核 →「去报名系统申请复核」/ aria「江西成绩复核报名系统申请复核入口（新窗口打开）」
  *   广东自考成绩查询 →「去系统查成绩」/ aria「成绩查询系统查询成绩入口（新窗口打开）」
  *   缴费（京考，U-395）→「去官网缴费」/ aria「缴费官方缴费入口（新窗口打开）」
@@ -22,7 +23,7 @@
  *
  * label 键安全性：'公共科目笔试' 在国考/省考也出现，但那两处节点无 url、
  * 不渲染链接，映射只在 node.url 分支内调用，误伤不到；西藏省考的
- * 「公共科目笔试」带 url（人社厅官网），渲染为「查看官方公告」，与京考同款；
+ * 「公共科目笔试」「公安专业科目笔试」带 url（人社厅官网），均渲染为「查看官方公告」，与京考同款；
  * '报名' 与 '江西成绩复核' 各只出现一次；'成绩查询' 在江苏与广东自考各出现一次，
  * 但只有广东节点带 url，映射只在 node.url 分支内调用，误伤不到。T6 锁死这一事实源状态。
  *
@@ -159,11 +160,12 @@ const EXPECTED_URLS: Array<[string, string, string]> = [
   ['xizang-shengkao', '公安专业科目笔试', XIZANG_SHENGKAO_NOTICE_URL],
 ]
 
-/** 11 处例外 label（其余 14 处仍为「去官网打印准考证」）。 */
+/** 12 处例外 label（其余 15 处仍为「去官网打印准考证」）。 */
 const EXCEPTION_LABELS = new Set([
   '报名',
   '缴费',
   '公共科目笔试',
+  '公安专业科目笔试',
   '江西成绩复核',
   '成绩查询',
   '新生预报名',
@@ -248,7 +250,7 @@ describe('T4：其余 15 处准考证打印类节点文案不变', () => {
 })
 
 describe('T5：全量计数（防漏网/防多改）', () => {
-  it('「去官网打印准考证」恰好 15 次、带 url 的 <a> 恰好 29 个、11 处例外无「打印」残留', () => {
+  it('「去官网打印准考证」恰好 15 次、带 url 的 <a> 恰好 29 个、12 处例外无「打印」残留', () => {
     const links = allLinks()
     expect(links).toHaveLength(29)
     expect(links.filter((l) => l.text === '去官网打印准考证')).toHaveLength(15)
@@ -366,7 +368,7 @@ describe('T7：链接安全属性不变', () => {
 })
 
 describe('T8：源码硬编码不回潮', () => {
-  it('「去官网打印准考证」只出现一次且位于映射函数内，十一处例外文案各出现指定次数', () => {
+  it('「去官网打印准考证」只出现一次且位于映射函数内，十二处例外文案各出现指定次数', () => {
     const island = read('src/app/exam/my-exam-tracker.tsx')
     expect(island.match(/去官网打印准考证/g)?.length).toBe(1)
     expect(island).toContain('function nodeLinkCopy')
@@ -376,16 +378,17 @@ describe('T8：源码硬编码不回潮', () => {
     expect(defaultAt).toBeGreaterThan(fnAt)
     // 「去官网报名」三处（京考报名 + 新生预报名 + 正式报名），「去官网缴费」两处（京考缴费 + 网上缴费）
     expect(island.match(/去官网报名/g)?.length).toBe(3)
-    expect(island.match(/查看官方公告/g)?.length).toBe(1)
+    expect(island.match(/查看官方公告/g)?.length).toBe(2)
     expect(island.match(/去报名系统申请复核/g)?.length).toBe(1)
     expect(island.match(/去系统查成绩/g)?.length).toBe(1)
     expect(island.match(/去官网缴费/g)?.length).toBe(2)
     expect(island.match(/去官网报考/g)?.length).toBe(1)
     expect(island.match(/去官网查看/g)?.length).toBe(1)
     expect(island.match(/去研招网下载准考证/g)?.length).toBe(1)
-    // 映射表恰好覆盖 11 个例外 label + 默认分支，不写死域名。
+    // 映射表恰好覆盖 12 个例外 label + 默认分支，不写死域名。
     expect(island).toContain("label === '报名'")
     expect(island).toContain("label === '公共科目笔试'")
+    expect(island).toContain("label === '公安专业科目笔试'")
     expect(island).toContain("label === '江西成绩复核'")
     expect(island).toContain("label === '成绩查询'")
     expect(island).toContain("label === '缴费'")

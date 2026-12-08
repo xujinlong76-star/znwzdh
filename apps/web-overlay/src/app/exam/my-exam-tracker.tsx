@@ -57,6 +57,7 @@ const NODE_DOT_CLASS: Record<string, string> = {
 function nodeLinkCopy(label: string): { text: string; ariaAction: string } {
   if (label === '报名') return { text: '去官网报名', ariaAction: '官方报名' }
   if (label === '公共科目笔试') return { text: '查看官方公告', ariaAction: '官方公告' }
+  if (label === '公安专业科目笔试') return { text: '查看官方公告', ariaAction: '官方公告' }
   if (label === '江西成绩复核') return { text: '去报名系统申请复核', ariaAction: '报名系统申请复核' }
   if (label === '成绩查询') return { text: '去系统查成绩', ariaAction: '系统查询成绩' }
   if (label === '缴费') return { text: '去官网缴费', ariaAction: '官方缴费' }

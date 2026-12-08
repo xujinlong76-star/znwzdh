@@ -2217,7 +2217,7 @@
 | `apps/web-overlay/src/components/nav-icon.tsx` | 70 |
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1691 |
-| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2078 |
+| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2090 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 164 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
@@ -2452,7 +2452,7 @@
 | `apps/web-overlay/src/hooks/useIdentityReady.ts` | 106 |
 | `apps/web-overlay/src/hooks/useLiveNavigationIndex.ts` | 58 |
 | `apps/web-overlay/src/hooks/useMyExams.ts` | 722 |
-| `apps/web-overlay/src/hooks/usePreviewCount.ts` | 43 |
+| `apps/web-overlay/src/hooks/usePreviewCount.ts` | 54 |
 | `apps/web-overlay/src/hooks/useScrollAnchor.ts` | 86 |
 | `apps/web-overlay/src/hooks/useTriageSettings.ts` | 80 |
 | `apps/web-overlay/src/hooks/useUnreadNotifications.ts` | 143 |
@@ -2582,7 +2582,7 @@
 | `apps/web-overlay/src/lib/html-text.ts` | 51 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
-| `apps/web-overlay/src/lib/hub-proxy.ts` | 465 |
+| `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
 | `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
@@ -3081,7 +3081,7 @@
 | `apps/web-overlay/test/crdt-presence.test.ts` | 121 |
 | `apps/web-overlay/test/cron-auth.test.ts` | 95 |
 | `apps/web-overlay/test/csp-report.test.ts` | 141 |
-| `apps/web-overlay/test/csrf-protection.test.ts` | 169 |
+| `apps/web-overlay/test/csrf-protection.test.ts` | 211 |
 | `apps/web-overlay/test/csrf-token-route.test.ts` | 92 |
 | `apps/web-overlay/test/custom-site-input.test.ts` | 126 |
 | `apps/web-overlay/test/daily-focus.test.ts` | 253 |
@@ -3424,7 +3424,7 @@
 | `apps/web-overlay/test/preview-draft.test.ts` | 317 |
 | `apps/web-overlay/test/preview-toggles.test.ts` | 185 |
 | `apps/web-overlay/test/profile-view.test.ts` | 136 |
-| `apps/web-overlay/test/progressive-reveal.test.ts` | 128 |
+| `apps/web-overlay/test/progressive-reveal.test.ts` | 145 |
 | `apps/web-overlay/test/pub-list-page-guard.test.ts` | 54 |
 | `apps/web-overlay/test/public-pages.test.ts` | 108 |
 | `apps/web-overlay/test/pwa-offline.test.ts` | 125 |

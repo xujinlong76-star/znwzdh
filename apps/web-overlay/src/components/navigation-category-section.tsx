@@ -419,12 +419,17 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，
    * 避免被末尾视口外子分组反复覆盖。
    */
-  // React Compiler 第二批：原 useCallback([]) 回调 ref 由 Compiler 自动等价 memo 化（恒定身份），故删除手写版。
-  const gridColumnRef = (el: HTMLDivElement | null) => {
+  // 回调 ref 必须恒定身份：React 19 在回调身份变化时每轮都先调旧回调(null)再调新回调(el)，
+  // 每次调用都会 dispatch setGridEl；渐进露出期间 transition 未落盘时 eager bailout 被跳过，
+  // 每次 dispatch 都变成同步更新，触发渲染循环直至 React #185（2026-12-07 实测）。
+  // 这里曾被改成裸函数并指望 React Compiler memo 化，但实测编译产物无 compiler-runtime、
+  // 回调每渲染新建（本地复现 88 次调用），故恢复手写 useCallback([])。
+  // 只闭包 setGridEl（稳定）与模块级 observeGridColumns，空依赖安全。
+  const gridColumnRef = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
     setGridEl((prev) => (prev && prev.isConnected ? prev : el))
     return observeGridColumns(el)
-  }
+  }, [])
 
   /**
    * 折叠态预览张数（统一 19 大类同口径）：由真实列数 + 当前展示模式配置统一算出，
@@ -855,12 +860,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       if (cancelled) return
       startTransition(() => {
         setRevealCounts((prev) => {
+          // 无进展时返回同一引用，让 React bail out：陈旧 targets 闭包（计数已到终点）
+          // 否则每帧都产新对象，effect 依赖随之翻动，rAF 永远停不下来。
+          let changed = false
           const next = { ...prev }
           for (const [key, total] of targets) {
             const current = next[key] ?? initialRevealCount(total, limit, gridCols)
-            next[key] = nextRevealCount(current, total, gridCols)
+            const nextCount = nextRevealCount(current, total, gridCols)
+            if (nextCount !== current) {
+              next[key] = nextCount
+              changed = true
+            }
           }
-          return next
+          return changed ? next : prev
         })
       })
     })

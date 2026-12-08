@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-08T00:17:22.574Z（--check 比对时忽略本行）
+> 生成时间：2026-12-08T22:24:14.358Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 555 | 552 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9604 | 3043 | 6561 |
+| `apps/web-overlay` | 9605 | 3044 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 357 | 356 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11712** | **5040** | **6671** |
+| **合计** | **11713** | **5041** | **6671** |
 
 ## `根级文件`
 
@@ -673,19 +673,19 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `apps/web/UPSTREAM.md` | 15 |
-| `apps/web/next.config.js` | 302 |
+| `apps/web/next.config.js` | 321 |
 | `apps/web/package.json` | 83 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
 | `apps/web/src/app/api/search/route.ts` | 54 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
-| `apps/web/src/app/page.tsx` | 479 |
+| `apps/web/src/app/page.tsx` | 485 |
 | `apps/web/src/app/videos/page.tsx` | 120 |
 | `apps/web/src/components/navigation-content.tsx` | 2724 |
 | `apps/web/src/components/search-bar.tsx` | 581 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
 | `apps/web/src/lib/client-vector-search.ts` | 224 |
-| `apps/web/src/lib/github.ts` | 511 |
+| `apps/web/src/lib/github.ts` | 555 |
 | `apps/web/src/lib/plugins/plugin-manifest.ts` | 1463 |
 | `apps/web/src/lib/storage-adapter.ts` | 669 |
 | `apps/web/src/lib/wayback-resolver.ts` | 150 |
@@ -1965,7 +1965,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 374 |
-| `apps/web-overlay/src/app/page.tsx` | 479 |
+| `apps/web-overlay/src/app/page.tsx` | 485 |
 | `apps/web-overlay/src/app/preferences/error.tsx` | 18 |
 | `apps/web-overlay/src/app/preferences/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/preferences/loading.tsx` | 9 |
@@ -2219,7 +2219,7 @@
 | `apps/web-overlay/src/components/nav-icon.tsx` | 70 |
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1691 |
-| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2090 |
+| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2102 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 164 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
@@ -2259,7 +2259,7 @@
 | `apps/web-overlay/src/components/plugins/plugin-taps-modal.tsx` | 520 |
 | `apps/web-overlay/src/components/plugins/plugin-url-audit-badge.tsx` | 81 |
 | `apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx` | 3122 |
-| `apps/web-overlay/src/components/plugins/plugin-version-timeline.tsx` | 504 |
+| `apps/web-overlay/src/components/plugins/plugin-version-timeline.tsx` | 506 |
 | `apps/web-overlay/src/components/plugins/studio-health-panel.tsx` | 199 |
 | `apps/web-overlay/src/components/plugins/studio-json-panel.tsx` | 285 |
 | `apps/web-overlay/src/components/plugins/studio-sandbox-panel.tsx` | 382 |
@@ -2554,7 +2554,7 @@
 | `apps/web-overlay/src/lib/font-size.ts` | 62 |
 | `apps/web-overlay/src/lib/format-hot-value.ts` | 15 |
 | `apps/web-overlay/src/lib/format-relative-time.ts` | 49 |
-| `apps/web-overlay/src/lib/github.ts` | 511 |
+| `apps/web-overlay/src/lib/github.ts` | 555 |
 | `apps/web-overlay/src/lib/graph-category.ts` | 97 |
 | `apps/web-overlay/src/lib/graph-cluster.ts` | 649 |
 | `apps/web-overlay/src/lib/graph-nav.ts` | 128 |
@@ -2697,7 +2697,7 @@
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
-| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 408 |
+| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 422 |
 | `apps/web-overlay/src/lib/navigation-tree.ts` | 132 |
 | `apps/web-overlay/src/lib/notification-badge.ts` | 16 |
 | `apps/web-overlay/src/lib/number-dial.ts` | 228 |
@@ -3236,7 +3236,7 @@
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 190 |
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |
-| `apps/web-overlay/test/home-seo-map-shape.test.ts` | 134 |
+| `apps/web-overlay/test/home-seo-map-shape.test.ts` | 140 |
 | `apps/web-overlay/test/home-small-windows.test.ts` | 136 |
 | `apps/web-overlay/test/home-subcategory-collapse.test.ts` | 33 |
 | `apps/web-overlay/test/home-today-countdown-u102.test.ts` | 693 |
@@ -3409,6 +3409,7 @@
 | `apps/web-overlay/test/plugin-market-load-failure.test.ts` | 616 |
 | `apps/web-overlay/test/plugin-market-phase2-d-admin.test.ts` | 225 |
 | `apps/web-overlay/test/plugin-market-touch-footer.test.ts` | 155 |
+| `apps/web-overlay/test/plugin-ok-envelope.test.ts` | 41 |
 | `apps/web-overlay/test/plugin-phase2-c.test.ts` | 107 |
 | `apps/web-overlay/test/plugin-phase2e-feedback.test.ts` | 362 |
 | `apps/web-overlay/test/plugin-preview.test.ts` | 119 |
@@ -4224,7 +4225,7 @@
 | `e2e/dark-mode-smoke.spec.ts` | 54 |
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
-| `e2e/display-mode.spec.ts` | 1072 |
+| `e2e/display-mode.spec.ts` | 1083 |
 | `e2e/diy-layout.spec.ts` | 1443 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 514 |
 | `e2e/diy-phase2-bento.spec.ts` | 560 |
@@ -4235,7 +4236,7 @@
 | `e2e/exam-node-links-u124.spec.ts` | 153 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
 | `e2e/first-visit-degrade.spec.ts` | 149 |
-| `e2e/first-visit-module-toggle.spec.ts` | 207 |
+| `e2e/first-visit-module-toggle.spec.ts` | 233 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 370 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |
 | `e2e/first-visit-trust.spec.ts` | 328 |
@@ -4264,7 +4265,7 @@
 | `e2e/responsive-matrix.spec.ts` | 541 |
 | `e2e/search.spec.ts` | 269 |
 | `e2e/toolbar-360-overflow.spec.ts` | 275 |
-| `e2e/user-center-audit.spec.ts` | 234 |
+| `e2e/user-center-audit.spec.ts` | 241 |
 | `e2e/user-center-authed.spec.ts` | 70 |
 | `e2e/user-center.spec.ts` | 216 |
 | `e2e/videos-smoke.spec.ts` | 211 |
@@ -4977,7 +4978,7 @@
 | `scripts/e2e-local.mjs` | 113 |
 | `scripts/e2e-prod-server.mjs` | 276 |
 | `scripts/e2e-web-server.mjs` | 93 |
-| `scripts/e2e-web-supervisor.mjs` | 112 |
+| `scripts/e2e-web-supervisor.mjs` | 118 |
 | `scripts/ensure-cat-media.mjs` | 72 |
 | `scripts/env-surface.json` | 33 |
 | `scripts/explain-ci-failure.mjs` | 741 |

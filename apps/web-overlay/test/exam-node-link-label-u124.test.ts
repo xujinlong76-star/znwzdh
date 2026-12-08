@@ -18,16 +18,17 @@
  *   江西成绩复核 →「去报名系统申请复核」/ aria「江西成绩复核报名系统申请复核入口（新窗口打开）」
  *   广东自考成绩查询 →「去系统查成绩」/ aria「成绩查询系统查询成绩入口（新窗口打开）」
  *   缴费（京考，U-395）→「去官网缴费」/ aria「缴费官方缴费入口（新窗口打开）」
- *   其余 14 处准考证打印类节点 →「去官网打印准考证」不变。
+ *   其余 15 处准考证打印类节点 →「去官网打印准考证」不变。
  *
  * label 键安全性：'公共科目笔试' 在国考/省考也出现，但那两处节点无 url、
- * 不渲染链接，映射只在 node.url 分支内调用，误伤不到；'报名' 与
- * '江西成绩复核' 各只出现一次；'成绩查询' 在江苏与广东自考各出现一次，
+ * 不渲染链接，映射只在 node.url 分支内调用，误伤不到；西藏省考的
+ * 「公共科目笔试」带 url（人社厅官网），渲染为「查看官方公告」，与京考同款；
+ * '报名' 与 '江西成绩复核' 各只出现一次；'成绩查询' 在江苏与广东自考各出现一次，
  * 但只有广东节点带 url，映射只在 node.url 分支内调用，误伤不到。T6 锁死这一事实源状态。
  *
  * 计数口径修正（相对 /tmp/u124-test-plan.md 草稿 T5）：
- * 「打印准考证」短串在渲染 HTML 里修后仍出现 17 次——14 次链接文案 +
- * 3 处节点 detail 原文（教资/文职/京考准考证打印行写「下载打印准考证」），
+ * 「打印准考证」短串在渲染 HTML 里修后仍出现 19 次——15 次链接文案 +
+ * 4 处节点 detail 原文（教资/文职/京考/西藏准考证打印行写「下载打印准考证」），
  * 故 T5 只对链接文案与「去官网打印准考证」全串计数，不对短串全量计数。
  */
 import { readFileSync } from 'node:fs'
@@ -55,6 +56,8 @@ import {
   SHANGHAI_SHENGKAO_ADMISSION_URL,
   SICHUAN_SHENGKAO_ADMISSION_URL,
   TIANJIN_SHENGKAO_ADMISSION_URL,
+  XIZANG_SHENGKAO_APPLY_URL,
+  XIZANG_SHENGKAO_NOTICE_URL,
   ZHEJIANG_SHENGKAO_ADMISSION_URL,
   type ExamInfo,
 } from '../src/lib/exam-calendar'
@@ -123,7 +126,7 @@ const allLinks = (): RenderedLink[] => EXAMS.flatMap((exam) => linksOf(exam))
 
 const examById = (id: string): ExamInfo => EXAMS.find((e) => e.id === id)!
 
-/** 25 个带 url 节点逐字映射（examId + label → URL 常量），T4/T6 共用。 */
+/** 29 个带 url 节点逐字映射（examId + label → URL 常量），T4/T6 共用。 */
 const EXPECTED_URLS: Array<[string, string, string]> = [
   ['guokao', '准考证打印', GUOKAO_ADMISSION_URL],
   ['guokao', '广东考区模拟核验', GUOKAO_GUANGDONG_MOCK_VERIFY_URL],
@@ -150,6 +153,10 @@ const EXPECTED_URLS: Array<[string, string, string]> = [
   ['guangdong-zikao-2027-01', '考生报考', GUANGDONG_ZIKAO_SCORE_URL],
   ['guangdong-zikao-2027-01', '网上缴费', GUANGDONG_ZIKAO_SCORE_URL],
   ['guangdong-zikao-2027-01', '考试', GUANGDONG_ZIKAO_SCORE_URL],
+  ['xizang-shengkao', '报名', XIZANG_SHENGKAO_APPLY_URL],
+  ['xizang-shengkao', '准考证打印', XIZANG_SHENGKAO_APPLY_URL],
+  ['xizang-shengkao', '公共科目笔试', XIZANG_SHENGKAO_NOTICE_URL],
+  ['xizang-shengkao', '公安专业科目笔试', XIZANG_SHENGKAO_NOTICE_URL],
 ]
 
 /** 11 处例外 label（其余 14 处仍为「去官网打印准考证」）。 */
@@ -226,10 +233,10 @@ describe('T3c：考研准考证下载改对', () => {
   })
 })
 
-describe('T4：其余 14 处准考证打印类节点文案不变', () => {
-  it('14 处链接文本仍为「去官网打印准考证」，aria-label 仍为「…官方打印入口」，href 各自原值', () => {
+describe('T4：其余 15 处准考证打印类节点文案不变', () => {
+  it('15 处链接文本仍为「去官网打印准考证」，aria-label 仍为「…官方打印入口」，href 各自原值', () => {
     const links = allLinks()
-    expect(links).toHaveLength(25)
+    expect(links).toHaveLength(29)
     for (const [examId, label, url] of EXPECTED_URLS) {
       if (EXCEPTION_LABELS.has(label)) continue
       const link = links.find((l) => l.examId === examId && l.label === label)!
@@ -241,10 +248,10 @@ describe('T4：其余 14 处准考证打印类节点文案不变', () => {
 })
 
 describe('T5：全量计数（防漏网/防多改）', () => {
-  it('「去官网打印准考证」恰好 14 次、带 url 的 <a> 恰好 25 个、11 处例外无「打印」残留', () => {
+  it('「去官网打印准考证」恰好 15 次、带 url 的 <a> 恰好 29 个、11 处例外无「打印」残留', () => {
     const links = allLinks()
-    expect(links).toHaveLength(25)
-    expect(links.filter((l) => l.text === '去官网打印准考证')).toHaveLength(14)
+    expect(links).toHaveLength(29)
+    expect(links.filter((l) => l.text === '去官网打印准考证')).toHaveLength(15)
     for (const link of links) {
       if (EXCEPTION_LABELS.has(link.label)) {
         expect(link.text).not.toContain('打印')
@@ -254,12 +261,12 @@ describe('T5：全量计数（防漏网/防多改）', () => {
     const html = EXAMS.map((exam) =>
       renderToString(createElement(MyExamTracker, { exam })),
     ).join('')
-    expect(html.match(/去官网打印准考证/g)?.length).toBe(14)
+    expect(html.match(/去官网打印准考证/g)?.length).toBe(15)
   })
 })
 
 describe('T6：无数据改动（数据层守卫）', () => {
-  it('十二场 id、节点总数 52、25 个 url 逐字一致；ExamNode 只新增 portalUrl（门户备用链）', () => {
+  it('十三场 id、节点总数 56、29 个 url 逐字一致；ExamNode 只新增 portalUrl（门户备用链）', () => {
     expect(EXAMS.map((e) => e.id)).toEqual([
       'guokao',
       'cet',
@@ -273,16 +280,17 @@ describe('T6：无数据改动（数据层守卫）', () => {
       'guangdong-zikao',
       'guangdong-zikao-2027-01',
       'shanghai-zikao',
+      'xizang-shengkao',
     ])
-    expect(EXAMS.flatMap((e) => e.nodes)).toHaveLength(52)
+    expect(EXAMS.flatMap((e) => e.nodes)).toHaveLength(56)
     const byKey = new Map(
       EXAMS.flatMap((e) => e.nodes.map((n) => [`${e.id}:${n.label}`, n] as const)),
     )
-    expect(byKey.size).toBe(52)
+    expect(byKey.size).toBe(56)
     for (const [examId, label, url] of EXPECTED_URLS) {
       expect(byKey.get(`${examId}:${label}`)?.url).toBe(url)
     }
-    expect(EXAMS.flatMap((e) => e.nodes).filter((n) => n.url)).toHaveLength(25)
+    expect(EXAMS.flatMap((e) => e.nodes).filter((n) => n.url)).toHaveLength(29)
     // U-144：江苏两节点不挂 url；广东自考查询节点挂线上系统直链（U-87），
     // url 总数 16→17。U-163：上海两节点不挂 url（无网页深链可挂），url 总数仍 17。
     // U-164：海南查分不挂 url（U-102 口径），url 总数仍 17。
@@ -296,6 +304,9 @@ describe('T6：无数据改动（数据层守卫）', () => {
     // 2026-11-26 发布，2026-11-27 browser.open 直读核实），节点总数 51→52，url 总数 23→24。
     // 2026-12-02 进化轮：考研准考证下载挂研招网根域名直链（KAOYAN_ADMISSION_URL，
     // 报考点公告口径窗口 12/9–12/20，深链未核实不挂），节点总数仍 52，url 总数 24→25。
+    // 2026-12-08 进化 441 轮：西藏省考四节点（报名/准考证打印挂报名站
+    // XIZANG_SHENGKAO_APPLY_URL，公共科目/公安专业科目挂人社厅官网
+    // XIZANG_SHENGKAO_NOTICE_URL），节点总数 52→56，url 总数 25→29。
     // 门户备用链：只有国考准考证节点挂 portalUrl（专题网站门户 GUOKAO_PORTAL_URL），
     // 其余节点不挂；portalUrl 不作主链，url 计数不受影响。
     expect(EXAMS.flatMap((e) => e.nodes).filter((n) => n.portalUrl)).toHaveLength(1)
@@ -314,6 +325,12 @@ describe('T6：无数据改动（数据层守卫）', () => {
     expect(byKey.get('guangdong-zikao-2027-01:考生报考')?.url).toBe(GUANGDONG_ZIKAO_SCORE_URL)
     expect(byKey.get('guangdong-zikao-2027-01:网上缴费')?.url).toBe(GUANGDONG_ZIKAO_SCORE_URL)
     expect(byKey.get('guangdong-zikao-2027-01:考试')?.url).toBe(GUANGDONG_ZIKAO_SCORE_URL)
+    expect(byKey.get('xizang-shengkao:报名')?.url).toBe(XIZANG_SHENGKAO_APPLY_URL)
+    expect(byKey.get('xizang-shengkao:报名')?.url).toBe('http://zp.cpta.com.cn')
+    expect(byKey.get('xizang-shengkao:准考证打印')?.url).toBe(XIZANG_SHENGKAO_APPLY_URL)
+    expect(byKey.get('xizang-shengkao:公共科目笔试')?.url).toBe(XIZANG_SHENGKAO_NOTICE_URL)
+    expect(byKey.get('xizang-shengkao:公共科目笔试')?.url).toBe('http://hrss.xizang.gov.cn')
+    expect(byKey.get('xizang-shengkao:公安专业科目笔试')?.url).toBe(XIZANG_SHENGKAO_NOTICE_URL)
     expect(byKey.get('shanghai-zikao:成绩查询')?.url).toBeUndefined()
     expect(byKey.get('shanghai-zikao:成绩复核')?.url).toBeUndefined()
     expect(byKey.get('chengkao:海南成绩查询')?.url).toBeUndefined()
@@ -327,16 +344,18 @@ describe('T6：无数据改动（数据层守卫）', () => {
       expect(node.startISO).toBeTruthy()
       expect(node.endISO).toBeTruthy()
     }
-    // label 键安全性锁死：国考/省考的「公共科目笔试」无 url，不渲染链接。
+    // label 键安全性锁死：国考/省考的「公共科目笔试」无 url，不渲染链接；
+    // 西藏省考的「公共科目笔试」带 url，渲染「查看官方公告」（与京考同款）。
     expect(byKey.get('guokao:公共科目笔试')?.url).toBeUndefined()
     expect(byKey.get('shengkao:公共科目笔试')?.url).toBeUndefined()
+    expect(byKey.get('xizang-shengkao:公共科目笔试')?.url).toBe(XIZANG_SHENGKAO_NOTICE_URL)
   })
 })
 
 describe('T7：链接安全属性不变', () => {
-  it('全部 25 个链接均有 target="_blank" 与 rel="noopener noreferrer"，href 均过 safeHref', () => {
+  it('全部 29 个链接均有 target="_blank" 与 rel="noopener noreferrer"，href 均过 safeHref', () => {
     const links = allLinks()
-    expect(links).toHaveLength(25)
+    expect(links).toHaveLength(29)
     const urlByKey = new Map(EXPECTED_URLS.map(([e, l, u]) => [`${e}:${l}`, u]))
     for (const link of links) {
       expect(link.target).toBe('_blank')

@@ -185,7 +185,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         !!installedVersion && comparePluginVersions(targetVersion, installedVersion) < 0
       if (isRollback) {
         const res = await rollbackPlugin(slug, targetVersion)
-        if (res.success) {
+        if (res.ok) {
           await reapplyVersionManifest(targetVersion)
           pushVersionUndo('plugin.rollback', `已回滚到 v${targetVersion}`)
           toast.success(`已回滚到 v${targetVersion}${res.sitesRemoved > 0 ? `，移除了 ${res.sitesRemoved} 个新版独有站点` : ''}`)

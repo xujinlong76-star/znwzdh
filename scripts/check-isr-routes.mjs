@@ -285,6 +285,26 @@ function checkSource(srcRoot = SRC_ROOT) {
         `${route}：签名里读了 searchParams —— 按需生成会抛 DYNAMIC_SERVER_USAGE（生产 500）。把查询语义迁到路径段或独立路由。`,
       );
     }
+    // PERF-NEW-01：白名单路由的段链上不得出现 loading.tsx（Cache Components 下
+    // 它把路由变成 PPR：静态壳 + 流式洞按需恢复，产物 compute=resuming，ISR 语义
+    // 名存实亡）。产物侧已接受 resuming（见 checkBuild 的 okCompute），所以这层
+    // 拦截必须在源码侧：沿段链自路由目录逐级上查到 src/app，任一 loading.* 即红灯。
+    // DP-17（2026-12-07）删掉的三处 loading.tsx 就是靠这条钉子不再悄悄回来。
+    const APP_ROOT = 'apps/web-overlay/src/app';
+    let segDir = dirname(src);
+    for (;;) {
+      for (const loading of ['loading.tsx', 'loading.ts', 'loading.jsx', 'loading.js']) {
+        if (existsSync(resolve(srcRoot, segDir, loading))) {
+          failures.push(
+            `${route}：${segDir}/${loading} 存在 —— 带 loading 的收录路由落成 PPR（compute=resuming），流式洞会让本路由的 ISR 语义名存实亡；删掉它，或把该路由移出白名单`,
+          );
+        }
+      }
+      if (segDir === APP_ROOT) break;
+      const parent = dirname(segDir);
+      if (parent === segDir || !parent.startsWith(APP_ROOT)) break;
+      segDir = parent;
+    }
   }
   return failures;
 }
@@ -351,6 +371,8 @@ function checkBuild() {
   // 静态壳预渲染、动态洞按需恢复，compute=resuming。数据层缓存语义已由
   // checkSource 逐条核查（无 hubGet/'use cache'/cacheLife 照样红灯），
   // 所以 resuming 在此等同按需 ISR；其它 compute 值与 ƒ 仍红灯。
+  // 注意：resuming 在产物侧放行，不等于 loading.tsx 合法——白名单路由的
+  // loading.tsx 回归由 checkSource 的段链拦截（PERF-NEW-01），不在此处兜底。
   const okCompute = new Set(['initial isr blocking', 'blocking', 'resuming']);
   for (const { route } of WHITELIST) {
     const entry = dynamic[route];

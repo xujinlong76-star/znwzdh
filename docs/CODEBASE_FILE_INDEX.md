@@ -4889,8 +4889,8 @@
 | `scripts/check-icon-coverage.test.ts` | 148 |
 | `scripts/check-import-boundaries.mjs` | 229 |
 | `scripts/check-import-boundaries.test.ts` | 102 |
-| `scripts/check-isr-routes.mjs` | 849 |
-| `scripts/check-isr-routes.test.ts` | 1062 |
+| `scripts/check-isr-routes.mjs` | 871 |
+| `scripts/check-isr-routes.test.ts` | 1108 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
 | `scripts/check-navigation-health.mjs` | 130 |

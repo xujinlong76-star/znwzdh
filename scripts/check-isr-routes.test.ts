@@ -349,6 +349,52 @@ describe("check-isr-routes.mjs", () => {
     expect(out, out).not.toContain("调用了 siteOrigin()");
     expect(code).toBe(0);
   });
+
+  it("fixture 源码：白名单路由目录下出现 loading.tsx 就红灯（PERF-NEW-01）", () => {
+    // DP-17 删掉的三处 loading.tsx 若悄悄回来，产物侧只会看到 compute=resuming
+    // 照样放行——拦截必须在源码侧。写一处 loading.tsx，门禁必须在构建前红灯。
+    writeManifest(ALL_ROUTES);
+    const srcRoot = writeSources();
+    const loading = resolve(srcRoot, "apps/web-overlay/src/app/tags/[slug]/loading.tsx");
+    try {
+      writeFileSync(loading, "export default function Loading() { return null }\n");
+      const { code, out } = run([`--src-root=${srcRoot}`]);
+      expect(code, out).toBe(1);
+      expect(out).toContain("/tags/[slug]");
+      expect(out).toContain("loading.tsx");
+    } finally {
+      rmSync(loading, { force: true });
+    }
+  });
+
+  it("fixture 源码：父级 app/loading.tsx 同样红灯（它包裹全部收录路由）", () => {
+    writeManifest(ALL_ROUTES);
+    const srcRoot = writeSources();
+    const loading = resolve(srcRoot, "apps/web-overlay/src/app/loading.tsx");
+    try {
+      writeFileSync(loading, "export default function Loading() { return null }\n");
+      const { code, out } = run([`--src-root=${srcRoot}`]);
+      expect(code, out).toBe(1);
+      expect(out).toContain("loading.tsx");
+    } finally {
+      rmSync(loading, { force: true });
+    }
+  });
+
+  it("fixture 源码：白名单外的 loading.tsx 不影响（只钉收录型路由的段链）", () => {
+    writeManifest(ALL_ROUTES);
+    const srcRoot = writeSources();
+    const loading = resolve(srcRoot, "apps/web-overlay/src/app/admin/loading.tsx");
+    try {
+      mkdirSync(dirname(loading), { recursive: true });
+      writeFileSync(loading, "export default function Loading() { return null }\n");
+      const { code, out } = run([`--src-root=${srcRoot}`]);
+      expect(out, out).not.toContain("loading.tsx");
+      expect(code).toBe(0);
+    } finally {
+      rmSync(loading, { force: true });
+    }
+  });
 });
 
 /**

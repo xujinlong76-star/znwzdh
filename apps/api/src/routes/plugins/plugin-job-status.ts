@@ -49,23 +49,49 @@ export async function runPluginSyncJobInline(
   if (claimed.length === 0) return false;
   const startedAt = Date.now();
   const controller = new AbortController();
+  // DS-08：内联任务的硬预算，与 Runner 的 DEFAULT_SCHEDULES 同口径
+  // （plugin_seed_sync / plugin_tap_sync 各 300s），可用
+  // NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS 覆盖。预算是协作式的（与
+  // Runner 的 deadlineAt 同模型）：到点后 AbortController 触发，
+  // shouldStop 在分片边界收手，监听 signal 的 fetch 也会直接中断；
+  // 但正在跑的同步代码不会被强杀。超时不记成 done：execute 正常返
+  // 回但已中断时，按失败结算（exhausted），不要把部分结果冒充终态。
+  // 进程被杀时仍由 reapStaleJobs 在 15 分钟后回收（与 backup 口径一致）。
+  const timeoutMs = Math.max(
+    1_000,
+    Number(process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS || 300_000),
+  );
+  const deadlineAt = startedAt + timeoutMs;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const run: JobRunHandle = {
     jobId,
     runToken,
     kind: kind as JobKind,
     signal: controller.signal,
-    deadlineAt: 0,
-    shouldStop: () => false,
+    deadlineAt,
+    // 与 JobRunner 的句柄同口径：取消信号已触发，或协作截止时间已到。
+    shouldStop: () => controller.signal.aborted || Date.now() >= deadlineAt,
   };
   try {
     await execute(run);
-    await ctx.repo.completeJob(jobId, null, { runToken, durationMs: Date.now() - startedAt });
+    if (controller.signal.aborted) {
+      // 预算到点：handler 已在边界收手，但不要把部分结果记成 done。
+      await ctx.repo.completeJob(
+        jobId,
+        `plugin sync 超时（>${timeoutMs}ms），已在分片边界停手`,
+        { runToken, exhausted: true, durationMs: Date.now() - startedAt },
+      );
+    } else {
+      await ctx.repo.completeJob(jobId, null, { runToken, durationMs: Date.now() - startedAt });
+    }
   } catch (err) {
     await ctx.repo.completeJob(jobId, err instanceof Error ? err.message : String(err), {
       runToken,
       exhausted: true,
       durationMs: Date.now() - startedAt,
     });
+  } finally {
+    clearTimeout(timer);
   }
   return true;
 }

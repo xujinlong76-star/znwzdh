@@ -8,6 +8,8 @@ import {
   listSiteDiscoveryCandidates,
   countSiteDiscoveryCandidates,
   reviewSiteDiscoveryCandidate,
+  expireStaleDiscoveryCandidates,
+  DISCOVERY_CANDIDATE_TTL_MS,
 } from "../src/repository/discovery-candidates.ts";
 
 /** W331：discovery-candidates.ts 覆盖清偿（36%→高），行为级断言全链路。 */
@@ -101,5 +103,43 @@ describe("站点发现候选队列", () => {
     const fakeSqlite = { db: { dialect: "sqlite" }, raw: async (sql: string) => { sqls2.push(sql); return []; } } as unknown as Repository;
     await getSiteDiscoveryCandidateForUpdate(fakeSqlite, "x");
     expect(sqls2[0]).not.toContain("FOR UPDATE");
+  });
+});
+
+describe("采集候选 TTL（DS-14）", () => {
+  let db: Db;
+  let repo: Repository;
+  beforeEach(async () => {
+    db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    repo = new Repository(db);
+  });
+  afterEach(async () => { await db.close(); });
+
+  const input = (over: Record<string, unknown> = {}) => ({
+    id: "cand-ttl-1", url: "https://ttl.example.com/x", canonicalUrl: "https://ttl.example.com/x",
+    title: "TTL", source: "sitemap", tags: [], evidence: {}, confidence: 0.5, now: 1000,
+    ...over,
+  });
+
+  it("过期 pending 归档为 rejected（带原因与 system:ttl），新鲜与已审核的不动", async () => {
+    const now = 1000 + 91 * 86_400_000;
+    await upsertSiteDiscoveryCandidate(repo, input({ id: "old", now: 1000 }));
+    await upsertSiteDiscoveryCandidate(repo, input({ id: "fresh", url: "https://ttl.example.com/y", canonicalUrl: "https://ttl.example.com/y", now: now - 1000 }));
+    await upsertSiteDiscoveryCandidate(repo, input({ id: "reviewed", url: "https://ttl.example.com/z", canonicalUrl: "https://ttl.example.com/z", now: 1000 }));
+    await reviewSiteDiscoveryCandidate(repo, { id: "reviewed", status: "approved", reviewer: "u", now: 1500 });
+    const n = await expireStaleDiscoveryCandidates(repo, { now });
+    expect(n).toBe(1);
+    expect(await getSiteDiscoveryCandidate(repo, "old")).toMatchObject({
+      status: "rejected", rejectionReason: "expired-unreviewed", reviewedBy: "system:ttl",
+    });
+    expect((await getSiteDiscoveryCandidate(repo, "fresh"))!.status).toBe("pending");
+    expect((await getSiteDiscoveryCandidate(repo, "reviewed"))!.status).toBe("approved");
+  });
+
+  it("无过期候选返回 0；默认阈值为 90 天", async () => {
+    expect(DISCOVERY_CANDIDATE_TTL_MS).toBe(90 * 86_400_000);
+    await upsertSiteDiscoveryCandidate(repo, input({ now: 1000 }));
+    expect(await expireStaleDiscoveryCandidates(repo, { now: 1000 + 89 * 86_400_000 })).toBe(0);
+    expect(await expireStaleDiscoveryCandidates(repo, { now: 1000 + 91 * 86_400_000 })).toBe(1);
   });
 });

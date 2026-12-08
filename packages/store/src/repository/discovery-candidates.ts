@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import { chunkList } from "../sql-in.ts";
 
 export type DiscoveryCandidateStatus = "pending" | "approved" | "rejected";
 
@@ -161,6 +162,43 @@ export async function listSiteDiscoveryCandidates(
     [...params, limit, offset],
   );
   return rows.map(rowToCandidate);
+}
+
+/** 采集候选 TTL（DS-14）：pending 超过阈值未审，自动归档为 rejected。 */
+export const DISCOVERY_CANDIDATE_TTL_MS = 90 * 86_400_000;
+
+/**
+ * 归档过期未审的采集候选（DS-14）。
+ *
+ * 只动仍为 pending 且 last_seen_at 早于阈值的行：置 rejected、
+ * rejection_reason=`expired-unreviewed`、reviewed_by=`system:ttl`。
+ * 已审核的行不动（单次审核不变量）；pending 队列不再无限堆积。
+ * 归档是可审计的（rejected 列表可见），不是物理删除。
+ * 由每日 taxonomy_audit 在扫描前调用；也可手动调用。
+ */
+export async function expireStaleDiscoveryCandidates(
+  repo: Repository,
+  options: { olderThanMs?: number; now?: number } = {},
+): Promise<number> {
+  const now = options.now ?? Date.now();
+  const cutoff = now - (options.olderThanMs ?? DISCOVERY_CANDIDATE_TTL_MS);
+  const stale = await repo.raw(
+    "SELECT id FROM site_discovery_candidates WHERE status = 'pending' AND last_seen_at < ?",
+    [cutoff],
+  );
+  if (stale.length === 0) return 0;
+  const ids = stale.map((r) => String(r.id));
+  for (const part of chunkList(ids)) {
+    const marks = part.map(() => "?").join(", ");
+    await repo.run(
+      `UPDATE site_discovery_candidates
+          SET status = 'rejected', reviewed_at = ?, reviewed_by = 'system:ttl',
+              rejection_reason = 'expired-unreviewed', updated_at = ?
+        WHERE id IN (${marks}) AND status = 'pending'`,
+      [now, now, ...part],
+    );
+  }
+  return ids.length;
 }
 
 // 采集候选总数（可按状态过滤）

@@ -76,6 +76,32 @@ if (process.env.NAVHUB_VIDEO_CATALOG_RECONCILE_ON_BOOT !== "0") {
 // 导航分片启动预热与自愈：确保首次 SSR 请求即命中最新 data_version 分片，不再回落 2MB 整包读
 void ensureNavigationShardsFresh(ctx);
 
+// DS-11：裸机启动也要收敛分类树。种子唯一自动入口本是
+// docker/entrypoint.sh（NAVHUB_SEED_ON_START=1 时跑全量 seed-main.ts）；
+// 裸机 main.ts 启动全程不跑种子，新库 categories 为空直到手动 seed。
+// 只跑 seedCategoryRegistry（幂等收敛：搬叶 + 删陈根），不跑全量 runSeed
+// （143 站 + 向量化太重，不属于启动路径）。Docker 下 entrypoint 的全量
+// seed 已含同一收敛（seed.ts:382），这里重跑一次是无改动的 no-op。
+// 失败只告警、不阻断启动（与 entrypoint 同口径）；NAVHUB_SEED_ON_START=0
+// 可关闭。启动期并发写若撞锁会进告警分支，分类树可稍后手动 seed。
+if (process.env.NAVHUB_SEED_ON_START !== "0") {
+  void ctx.repo.seedCategoryRegistry().then(
+    (r) => {
+      if (r.moved > 0 || r.removedRoots.length > 0) {
+        console.info(
+          `[navhub] 启动分类树收敛：搬叶 ${r.moved} 片、删陈根 ${r.removedRoots.length} 个`,
+        );
+      }
+    },
+    (err) => {
+      console.warn(
+        "[navhub] 启动分类树收敛失败，继续启动（分类树可能为空，请手动跑 pnpm seed）：",
+        err,
+      );
+    },
+  );
+}
+
 // 优雅停机：停 Runner、等 in-flight 轮次、关服务与上下文后退出
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "正在关闭");

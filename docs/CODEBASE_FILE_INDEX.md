@@ -92,7 +92,7 @@
 | `.github/workflows/links-weekly.yml` | 114 |
 | `.github/workflows/responsive-nightly.yml` | 54 |
 | `.github/workflows/seo-audit-weekly.yml` | 66 |
-| `.github/workflows/video-harvest.yml` | 111 |
+| `.github/workflows/video-harvest.yml` | 127 |
 | `.github/workflows/video-health-sweep.yml` | 198 |
 
 ## `.vscode`

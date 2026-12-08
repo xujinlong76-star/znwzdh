@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 549 | 546 | 3 |
+| `apps/api` | 550 | 547 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9605 | 3044 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 218 | 218 | 0 |
 | `scripts` | 356 | 355 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11704** | **5032** | **6671** |
+| **合计** | **11705** | **5033** | **6671** |
 
 ## `根级文件`
 
@@ -392,6 +392,7 @@
 | `apps/api/test/coverage-gate-1207b.test.ts` | 236 |
 | `apps/api/test/coverage-gate-1207c.test.ts` | 469 |
 | `apps/api/test/coverage-gate-1207d.test.ts` | 284 |
+| `apps/api/test/coverage-gate-1207e.test.ts` | 536 |
 | `apps/api/test/coverage-gate-1207f.test.ts` | 174 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
 | `apps/api/test/crawl-operations-routes.test.ts` | 571 |

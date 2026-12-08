@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-07T16:51:40.856Z（--check 比对时忽略本行）
+> 生成时间：2026-12-07T22:11:40.911Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 535 | 532 | 3 |
+| `apps/api` | 548 | 545 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9605 | 3044 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 218 | 218 | 0 |
 | `scripts` | 356 | 355 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11690** | **5018** | **6671** |
+| **合计** | **11703** | **5031** | **6671** |
 
 ## `根级文件`
 
@@ -327,9 +327,11 @@
 | `apps/api/test/account-api.test.ts` | 666 |
 | `apps/api/test/admin-seed-guard.test.ts` | 210 |
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
+| `apps/api/test/ai-chat-coverage.test.ts` | 112 |
 | `apps/api/test/ai-chat.test.ts` | 216 |
 | `apps/api/test/ai-config-api.test.ts` | 648 |
 | `apps/api/test/ai-config.test.ts` | 259 |
+| `apps/api/test/ai-find-coverage.test.ts` | 152 |
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |
 | `apps/api/test/ai-find.test.ts` | 285 |
 | `apps/api/test/ai-plugin-auditor.test.ts` | 823 |
@@ -342,6 +344,7 @@
 | `apps/api/test/ask-api.test.ts` | 440 |
 | `apps/api/test/ask-citations.test.ts` | 223 |
 | `apps/api/test/ask-retrieval.test.ts` | 282 |
+| `apps/api/test/assets-coverage.test.ts` | 303 |
 | `apps/api/test/assets-icon-fallback.test.ts` | 180 |
 | `apps/api/test/audit-apply-merge-api.test.ts` | 163 |
 | `apps/api/test/auth-better-fastify.test.ts` | 125 |
@@ -373,7 +376,9 @@
 | `apps/api/test/category-write-guard.test.ts` | 147 |
 | `apps/api/test/client-errors.test.ts` | 140 |
 | `apps/api/test/compare-api.test.ts` | 448 |
+| `apps/api/test/compare-coverage.test.ts` | 128 |
 | `apps/api/test/compare-share-api.test.ts` | 542 |
+| `apps/api/test/compare-snapshots-coverage.test.ts` | 133 |
 | `apps/api/test/compare-snapshots.test.ts` | 507 |
 | `apps/api/test/comparisons-provenance.test.ts` | 262 |
 | `apps/api/test/compose-env-parity.test.ts` | 274 |
@@ -384,9 +389,14 @@
 | `apps/api/test/copilot-grounding.test.ts` | 103 |
 | `apps/api/test/copilot-rag.test.ts` | 241 |
 | `apps/api/test/copilot-stream.test.ts` | 986 |
+| `apps/api/test/coverage-gate-1207b.test.ts` | 236 |
+| `apps/api/test/coverage-gate-1207c.test.ts` | 469 |
+| `apps/api/test/coverage-gate-1207d.test.ts` | 284 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
+| `apps/api/test/crawl-operations-routes.test.ts` | 571 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
+| `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
 | `apps/api/test/dashboard.test.ts` | 211 |
 | `apps/api/test/data-retention-rollup-dialect.test.ts` | 133 |
@@ -401,6 +411,7 @@
 | `apps/api/test/enrich-selective-api.test.ts` | 263 |
 | `apps/api/test/error-contract.test.ts` | 395 |
 | `apps/api/test/error-envelope-coverage.test.ts` | 162 |
+| `apps/api/test/errors-coverage.test.ts` | 72 |
 | `apps/api/test/event-replay-dedup.test.ts` | 251 |
 | `apps/api/test/export-integrity.test.ts` | 66 |
 | `apps/api/test/facet-backfill.test.ts` | 109 |
@@ -572,6 +583,7 @@
 | `apps/api/test/seed-homepage-p3-3.test.ts` | 78 |
 | `apps/api/test/seed-plugins.test.ts` | 664 |
 | `apps/api/test/semantic-api.test.ts` | 261 |
+| `apps/api/test/server-coverage.test.ts` | 88 |
 | `apps/api/test/silent-catch-guard.test.ts` | 364 |
 | `apps/api/test/similar-insights.test.ts` | 257 |
 | `apps/api/test/site-alternative-probe-api.test.ts` | 247 |
@@ -583,6 +595,7 @@
 | `apps/api/test/site-health-history.test.ts` | 100 |
 | `apps/api/test/site-pack-registry.test.ts` | 186 |
 | `apps/api/test/site-radar-cache.test.ts` | 228 |
+| `apps/api/test/site-reports-coverage.test.ts` | 107 |
 | `apps/api/test/site-reports.test.ts` | 317 |
 | `apps/api/test/site-visibility-scope.test.ts` | 250 |
 | `apps/api/test/sites-cluster.test.ts` | 149 |
@@ -3078,7 +3091,7 @@
 | `apps/web-overlay/test/daypart-hydration.test.ts` | 176 |
 | `apps/web-overlay/test/dead-link.test.ts` | 216 |
 | `apps/web-overlay/test/declarative-widget-empty-state.test.ts` | 84 |
-| `apps/web-overlay/test/degrade.test.ts` | 308 |
+| `apps/web-overlay/test/degrade.test.ts` | 310 |
 | `apps/web-overlay/test/design-system.test.ts` | 145 |
 | `apps/web-overlay/test/destructive-text-usage.test.ts` | 65 |
 | `apps/web-overlay/test/displayed-counts-truth.test.ts` | 137 |
@@ -4603,7 +4616,7 @@
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 303 |
 | `packages/store/src/repository/dialect.ts` | 705 |
-| `packages/store/src/repository/discovery-candidates.ts` | 181 |
+| `packages/store/src/repository/discovery-candidates.ts` | 202 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
 | `packages/store/src/repository/events.ts` | 492 |

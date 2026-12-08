@@ -110,7 +110,7 @@ describe('灌入判定 seedStatus', () => {
 })
 
 describe('基线数字钉住仓库事实源', () => {
-  it('站点基线 = navigation.json 实测（14 一级 / 112 二级 / 1636 站）', () => {
+  it('站点基线 = navigation.json 实测（14 一级 / 113 二级 / 1636 站）', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as {
       navigationItems: Array<{ subCategories?: unknown[] }>
     }
@@ -127,7 +127,8 @@ describe('基线数字钉住仓库事实源', () => {
     // 2026-12-02 分类知名度排名数据入库：激活 4 根（游戏电竞/金融财经/职业招聘/内容创作），
     // 新增 1246 站、下线 4 站，一级 14→18、二级 57→109、站点 393→1636
     // 2026-12-07 注册表重构 19 根→14 根：navigation.json 一级 18→14、二级 109→112（叶重归并入）、站点 1636 不变
-    expect(subs).toBe(112)
+    // 2026-12-08 REG-28：ai-safety-and-alignment 补导航入口，二级 112→113、站点 1636 不变（新叶 items 为空）
+    expect(subs).toBe(113)
     expect(sites).toBe(1636)
     expect(BASELINE_SITES).toBe(1636)
   })

@@ -15,7 +15,7 @@
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 555 | 552 | 3 |
-| `apps/mcp` | 5 | 5 | 0 |
+| `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9603 | 3042 | 6561 |
 | `data` | 3 | 3 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 357 | 356 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11711** | **5039** | **6671** |
+| **合计** | **11713** | **5041** | **6671** |
 
 ## `根级文件`
 
@@ -68,7 +68,7 @@
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
 | `vendored.manifest.json` | 31 |
-| `vitest.config.ts` | 173 |
+| `vitest.config.ts` | 174 |
 | `wiki.md` | 184 |
 
 ## `.devcontainer`
@@ -667,6 +667,8 @@
 | `apps/mcp/src/http-server.ts` | 509 |
 | `apps/mcp/src/http.ts` | 56 |
 | `apps/mcp/src/stdio.ts` | 55 |
+| `apps/mcp/test/egress-gates.test.ts` | 58 |
+| `apps/mcp/tsconfig.json` | 9 |
 
 ## `apps/web`
 

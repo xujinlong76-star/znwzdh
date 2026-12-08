@@ -86,7 +86,7 @@
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/ci.yml` | 1274 |
-| `.github/workflows/diy-layout-e2e.yml` | 130 |
+| `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
 | `.github/workflows/links-weekly.yml` | 114 |
@@ -4220,7 +4220,7 @@
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 111 |
 | `e2e/display-mode.spec.ts` | 1064 |
-| `e2e/diy-layout.spec.ts` | 1187 |
+| `e2e/diy-layout.spec.ts` | 1365 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 514 |
 | `e2e/diy-phase2-bento.spec.ts` | 560 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 550 |

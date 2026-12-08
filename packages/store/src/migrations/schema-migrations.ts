@@ -42,6 +42,7 @@ import { migrateSceneGenerated } from "./scene-generated.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
 import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
 import { migrateCategoryTreeRestructure } from "./category-tree-restructure.ts";
+import { migrateSitesBrowseCovering } from "./20261209_idx_sites_browse_covering.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -574,6 +575,14 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       else db.sqlite!.exec(sql);
     },
     checksum: "v1_idx_sites_active_tag",
+  },
+  {
+    version: "20261209_idx_sites_browse_covering",
+    name: "sites 默认浏览排序覆盖索引（/api/sites 消除全表扫描）",
+    up: async (db: Db) => {
+      await migrateSitesBrowseCovering(db);
+    },
+    checksum: "v1_idx_sites_browse_covering",
   }
 ];
 

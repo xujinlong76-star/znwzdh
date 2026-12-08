@@ -2935,8 +2935,8 @@
 | `apps/web-overlay/src/lib/workspaces.ts` | 32 |
 | `apps/web-overlay/src/lib/xiaomaomao-pref.ts` | 74 |
 | `apps/web-overlay/src/navsphere/content/drama-featured.json` | 270 |
-| `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22276 |
-| `apps/web-overlay/src/navsphere/content/navigation.json` | 22276 |
+| `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22284 |
+| `apps/web-overlay/src/navsphere/content/navigation.json` | 22284 |
 | `apps/web-overlay/src/navsphere/content/resource-metadata.json` | 161 |
 | `apps/web-overlay/src/navsphere/content/site.json` | 15 |
 | `apps/web-overlay/src/navsphere/content/video-topics.json` | 1512 |
@@ -3091,7 +3091,7 @@
 | `apps/web-overlay/test/data-loader-health.test.ts` | 44 |
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
-| `apps/web-overlay/test/data-management.test.ts` | 317 |
+| `apps/web-overlay/test/data-management.test.ts` | 318 |
 | `apps/web-overlay/test/daypart-hydration.test.ts` | 176 |
 | `apps/web-overlay/test/dead-link.test.ts` | 216 |
 | `apps/web-overlay/test/declarative-widget-empty-state.test.ts` | 84 |
@@ -4463,7 +4463,7 @@
 | `packages/core/test/bookmark-parser.test.ts` | 279 |
 | `packages/core/test/canonical-json.test.ts` | 80 |
 | `packages/core/test/canvas-widget-validation.test.ts` | 170 |
-| `packages/core/test/category-registry.test.ts` | 241 |
+| `packages/core/test/category-registry.test.ts` | 259 |
 | `packages/core/test/cjk-pg-query.test.ts` | 52 |
 | `packages/core/test/comparison-provenance.test.ts` | 385 |
 | `packages/core/test/copilot-frame.test.ts` | 76 |

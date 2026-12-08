@@ -18,7 +18,7 @@ import { PluginInstallModal } from '@/components/plugins/plugin-install-modal'
 import { PluginReportModal } from '@/components/plugins/plugin-report-modal'
 import { AuditDimensionTile } from '@/components/plugins/audit-dimension-tile'
 import type { HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
-import type { HubPluginItem } from '@/lib/navhub-api';
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { formatLayoutReport } from '@/lib/modular/layout-report'
 import {

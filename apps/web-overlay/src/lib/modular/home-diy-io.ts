@@ -8,7 +8,7 @@
  */
 import { getIdentity } from '@/lib/identity'
 import { deleteCloudVault, fetchCloudVault, saveCloudVault } from '@/lib/navhub-api/vault'
-import { createShortLinkForTarget, type VaultResultCode, type VaultTelemetryOutcome } from '@/lib/navhub-api'
+import { createShortLinkForTarget, type VaultResultCode, type VaultTelemetryOutcome } from '@/lib/navhub-api/governance';
 import { diyShareUrlToShortlinkTarget } from '@/lib/diy-share-link'
 import { validateAndCleanDIYConfig } from '@/lib/modular/diy-presets'
 import { DIY_IMPORT_MAX_BYTES } from '@/lib/modular/diy-layout-schema'

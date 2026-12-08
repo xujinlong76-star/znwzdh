@@ -16,7 +16,8 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
-import { fetchPluginDetail, starPlugin, unstarPlugin, createPluginShortLink, trackPluginEvent, type HubPluginItem } from '@/lib/navhub-api';
+import { fetchPluginDetail, starPlugin, unstarPlugin, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/governance';
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'

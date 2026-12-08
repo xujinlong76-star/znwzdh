@@ -21,7 +21,8 @@ import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
 import { reportClick } from '@/lib/navhub-api/search';
-import { fetchPlugins, type HubSite, type HubPluginItem } from '@/lib/navhub-api';
+import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { type HubSite } from '@/lib/navhub-api';
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import {
   RANK_DOMAINS,

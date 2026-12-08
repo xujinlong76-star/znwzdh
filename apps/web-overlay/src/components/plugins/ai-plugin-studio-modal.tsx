@@ -22,7 +22,8 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { generateAiPlugin } from '@/lib/navhub-api/ai';
 import { type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
-import { publishPlugin, submitPluginVersion, preAuditPlugin, autoFixPlugin, checkPluginUrls, type HubPluginItem } from '@/lib/navhub-api';
+import { publishPlugin, submitPluginVersion, preAuditPlugin, autoFixPlugin, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { checkPluginUrls } from '@/lib/navhub-api/governance';
 import { AuditDimensionTile } from './audit-dimension-tile'
 import { type PluginKind, type PluginManifest } from '@/lib/plugins/plugin-manifest'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'

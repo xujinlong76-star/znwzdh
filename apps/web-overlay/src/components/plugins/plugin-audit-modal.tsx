@@ -9,7 +9,7 @@ import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Badge } from '@/components/ui/badge'
 import { CheckCircle2, CircleAlert, ExternalLink, MinusCircle, ShieldCheck } from 'lucide-react'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
-import { type HubPluginItem } from '@/lib/navhub-api';
+import { type HubPluginItem } from '@/lib/navhub-api/plugins';
 import {
   auditReviewSkippedLabel,
   buildAuditView,

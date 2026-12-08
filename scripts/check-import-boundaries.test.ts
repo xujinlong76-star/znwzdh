@@ -36,8 +36,8 @@ function makeRepo(files: Record<string, string>) {
   return dir;
 }
 
-function run(cwd: string) {
-  const res = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8" });
+function run(cwd: string, env: Record<string, string> = {}) {
+  const res = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
   return { status: res.status, out: `${res.stdout}${res.stderr}` };
 }
 
@@ -98,5 +98,26 @@ describe("依赖边界门禁", () => {
     });
     const res = run(dir);
     expect(res.status, res.out).toBe(0);
+  });
+
+  it("guokao 例外未到期时放行（file/rule/spec 三者对上，到期日 2026-12-31）", () => {
+    const dir = makeRepo({
+      "scripts/verify-guokao-return-card-labels.mts":
+        'import { x } from "../apps/web-overlay/src/lib/exam-calendar.ts";\nexport const y = x;\n',
+      "apps/web-overlay/src/lib/exam-calendar.ts": "export const x = 1;\n",
+    });
+    const res = run(dir);
+    expect(res.status, res.out).toBe(0);
+  });
+
+  it("guokao 例外过期后不再放行（R3-49：NAVHUB_BOUNDARIES_TODAY 注入过期日）", () => {
+    const dir = makeRepo({
+      "scripts/verify-guokao-return-card-labels.mts":
+        'import { x } from "../apps/web-overlay/src/lib/exam-calendar.ts";\nexport const y = x;\n',
+      "apps/web-overlay/src/lib/exam-calendar.ts": "export const x = 1;\n",
+    });
+    const res = run(dir, { NAVHUB_BOUNDARIES_TODAY: "2027-01-01" });
+    expect(res.status).toBe(1);
+    expect(res.out).toContain("过期例外");
   });
 });

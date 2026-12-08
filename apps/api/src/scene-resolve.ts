@@ -331,7 +331,12 @@ export async function resolveSceneDetail(
 }
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */
-const SCENE_RESOLVE_CONCURRENCY = 8;
+// 2026-12-09 性能攻坚：8 → 3。
+// 根因：better-sqlite3 是同步驱动，8 个并发 worker 的检索查询会直接占满
+// Node 事件循环——SWR 的「后台刷新」因此把 HTTP 响应也卡住（实测过期后
+// 首次请求 32s，尽管逻辑上是 return entry.result 同步返回）。降到 3 后
+// 事件循环有空隙处理已完成的响应，同时 24 场景的展开总时长仍在可接受范围。
+const SCENE_RESOLVE_CONCURRENCY = 3;
 /** 场景摘要短 TTL 缓存：与 HTTP cache maxAge=60 同口径，取 30s（半衰期）自愈 */
 const SCENE_SUMMARY_TTL_MS = 30_000;
 /** 跨进程/重启的摘要快照：DB 里存最近一次成功展开，冷启动先出旧快照再后台重建 */
@@ -375,11 +380,12 @@ function isSceneSummarySnapshot(value: unknown): value is SceneSummarySnapshot {
 }
 
 /** 冷启动读 DB 快照：读不到/结构不对/场景数变了都当作没有，走真实展开。 */
-async function readSceneSummarySnapshot(ctx: AppContext): Promise<SceneSummaryResult | null> {
+async function readSceneSummarySnapshot(ctx: AppContext): Promise<(SceneSummaryResult & { builtAt?: number }) | null> {
   try {
     const snap = await ctx.repo.getSystemState<unknown>(SCENE_SUMMARY_STATE_KEY);
     if (!isSceneSummarySnapshot(snap)) return null;
-    return { scenes: snap.scenes, retrievalFailed: Boolean(snap.retrievalFailed) };
+    // builtAt 一并带出：调用方据此判断快照是否还在 TTL 内（见 resolveSceneSummaries）
+    return { scenes: snap.scenes, retrievalFailed: Boolean(snap.retrievalFailed), builtAt: snap.builtAt };
   } catch {
     return null;
   }
@@ -524,14 +530,24 @@ export async function resolveSceneSummaries(
     const snapshot = await readSceneSummarySnapshot(ctx);
     if (snapshot && !entry.result) {
       entry.result = snapshot;
-      entry.at = 0;
+      // 2026-12-09 修：原来写 entry.at = 0，等于「刚读到的快照就已经过期」，
+      // 下面 if (entry.result) 分支每次都会立刻同步触发 refreshSceneSummaries，
+      // 于是「读快照本该毫秒级返回」变成「每次都同步等 15s 重算」——SWR 完全失效。
+      // 正确语义：快照落盘时间就是它的新鲜起点，用 builtAt（取不到才用 now）。
+      const builtAt = (snapshot as { builtAt?: number }).builtAt;
+      entry.at = typeof builtAt === 'number' && builtAt > 0 ? builtAt : Date.now();
     }
   }
   if (entry.result) {
-    // 过了 TTL（或刚读的是旧快照）也不阻塞：旧结果先出，后台刷新；失败保留旧结果。
-    void refreshSceneSummaries(ctx, entry).catch(() => {
-      /* 过期后后台刷新不阻塞：失败保留旧结果继续服务，下一次请求会重试刷新 */
-    });
+    // 有旧结果（无论新鲜还是过期）一律不阻塞：旧结果先出，后台单飞刷新，失败保留旧结果。
+    // 2026-12-09 修：此前只有「TTL 内」才走这条分支，过期的快照会掉到下面
+    // return refreshSceneSummaries(...) 同步等 12-15 秒重算——冷启动第一次访问必卡。
+    // SWR 的本意就是 stale-while-revalidate：旧值先出，刷新在后台。
+    if (Date.now() - entry.at >= SCENE_SUMMARY_TTL_MS) {
+      void refreshSceneSummaries(ctx, entry).catch(() => {
+        /* 过期后后台刷新不阻塞：失败保留旧结果继续服务，下一次请求会重试刷新 */
+      });
+    }
     return entry.result;
   }
   return refreshSceneSummaries(ctx, entry);

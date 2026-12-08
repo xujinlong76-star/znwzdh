@@ -563,6 +563,18 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
     checksum: "v1_core_hotpath_indexes",
   },
+  {
+    version: "20261209_idx_sites_active_tag",
+    name: "sites 标签聚合查询优化索引",
+    up: async (db: Db) => {
+      // 2026-12-09 修：原写 db.run（不存在）→ db.exec（也不在 Db 上）。
+      // 正确惯例与 20261206_core_hotpath_indexes 一致：PG 走 pg.query，SQLite 走 sqlite.exec。
+      const sql = `CREATE INDEX IF NOT EXISTS idx_sites_active_tag ON sites (enabled, status, deleted_at, id) WHERE deleted_at IS NULL`;
+      if (db.dialect === "pg") await db.pg!.query(sql);
+      else db.sqlite!.exec(sql);
+    },
+    checksum: "v1_idx_sites_active_tag",
+  }
 ];
 
 /**

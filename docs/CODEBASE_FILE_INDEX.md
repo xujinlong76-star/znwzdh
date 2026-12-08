@@ -317,7 +317,7 @@
 | `apps/api/src/site-decision.ts` | 158 |
 | `apps/api/src/site-probe.ts` | 357 |
 | `apps/api/src/stats-cache.ts` | 149 |
-| `apps/api/src/storage.ts` | 1815 |
+| `apps/api/src/storage.ts` | 1824 |
 | `apps/api/src/user-center-metrics.ts` | 109 |
 | `apps/api/src/video-catalog-boot.ts` | 133 |
 | `apps/api/src/video-catalog-main.ts` | 222 |
@@ -503,7 +503,7 @@
 | `apps/api/test/navigation-shards.test.ts` | 357 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
 | `apps/api/test/navigation-snapshot.test.ts` | 171 |
-| `apps/api/test/navigation-write-bulk.test.ts` | 311 |
+| `apps/api/test/navigation-write-bulk.test.ts` | 344 |
 | `apps/api/test/news-routes.test.ts` | 235 |
 | `apps/api/test/notification-delivery-api.test.ts` | 113 |
 | `apps/api/test/numeric-env-nan.test.ts` | 31 |

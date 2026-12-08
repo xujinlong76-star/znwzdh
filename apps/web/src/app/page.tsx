@@ -80,10 +80,11 @@ const getData = cache(async () => {
 
 async function loadHomeData() {
   'use cache'
-  // revalidate 60 与上方 ISR 60s 契约一致（后台改导航 ≤60s 全站可见；
-  // E2E 中枢直写靠此窗口收敛，预算 150s）。曾被 Cache Components 试点
-  // 改到 300，致直写收敛超窗（2026-12-09 门槛①复现），勿再放大。
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  // revalidate 15 守 ≤60s 可见契约且留收敛余量：中枢直写（不经 /api/hub
+  // 代理、无 revalidateTag）只能靠此窗口收敛，60s 窗口 + 再生成耗时会顶穿
+  // E2E 播种 45s 自证预算（2026-12-09 CI 分片 4/4 实证：种子导航未生效）。
+  // 15s 时最坏收敛 ≈15s + 再生成，45s/150s 两档预算都守得住。勿再放大。
+  cacheLife({ stale: 5, revalidate: 15, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。

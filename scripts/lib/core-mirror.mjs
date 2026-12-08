@@ -145,6 +145,7 @@ export function parseManifest(manifestJson) {
     verbatim: manifest.verbatim ?? [],
     adapter: manifest.adapter ?? [],
     external: manifest.external ?? [],
+    vendored: manifest.vendored ?? [],
   };
 }
 
@@ -184,7 +185,7 @@ export function exportedSymbols(text) {
  * @param {{path:string,text:string}[]} input.coreFiles packages/core/src 下的 .ts
  * @param {{path:string,text:string}[]} input.overlayFiles apps/web-overlay/src/lib 下的 .ts
  * @param {Set<string>} input.registeredPairs 已登记的 "core路径\n->\noverlay路径" 集合
- *   （core-mirrors.json 的 verbatim/adapter/external + vendored.manifest.json 的 entries）
+ *   （core-mirrors.json 的 verbatim/adapter/external/vendored）
  * @returns {{kind:string,name:string,core:string,overlay:string,sharedExports:string[]}[]}
  */
 export function findUnregisteredMirrors({ coreFiles, overlayFiles, registeredPairs }) {
@@ -222,7 +223,7 @@ export function findUnregisteredMirrors({ coreFiles, overlayFiles, registeredPai
 /**
  * 从两份清单算出已登记的 (core 路径 -> overlay 路径) 对集合。
  * @param {object} manifest parseManifest 的结果
- * @param {{source:string,copy:string}[]} vendoredEntries vendored.manifest.json 的 entries
+ * @param {{source:string,copy:string}[]} vendoredEntries core-mirrors.json 的 vendored 一节
  */
 export function registeredMirrorPairs(manifest, vendoredEntries = []) {
   const pairs = new Set();

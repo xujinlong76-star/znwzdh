@@ -26,8 +26,9 @@ afterAll(() => {
 function fixture(entries: unknown[], files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "navhub-vendored-"));
   dirs.push(dir);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "vendored.manifest.json"), JSON.stringify({ entries }, null, 2), "utf8");
+  mkdirSync(join(dir, "scripts"), { recursive: true });
+  // 登记表自 R3-46 起住在 core-mirrors.json 的 vendored 一节（单一事实源登记处）
+  writeFileSync(join(dir, "scripts", "core-mirrors.json"), JSON.stringify({ vendored: entries }, null, 2), "utf8");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), content, "utf8");

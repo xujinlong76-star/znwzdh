@@ -157,6 +157,32 @@ const navShardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}
  * settings spec 的 beforeAll 与 degrade spec 的 afterAll（恢复）共用；
  * 写入幂等，可重复调用（自愈重播）。
  */
+/**
+ * 中枢直写后的 Web 缓存主动失效（2026-12-09 门槛①）。
+ *
+ * E2E 造数走中枢 `PUT /api/storage` 直写，不经 Web 写路径的
+ * `revalidateTag(HUB_CACHE_TAG)`；首页 'use cache' 的 60s 窗口
+ * 加再生成耗时会顶穿播种 45s 自证预算（CI 分片 4/4 实证：
+ * 种子导航在收敛窗口内未生效）。生产口径里中枢写库完成后由
+ * `/api/revalidate` 主动失效（该路由头注释即此用途），播种按
+ * 同一口径写后调用；断言与预算一字不改，收敛仍由首页 HTML
+ * 轮询自证。密钥只从环境读（playwright.config 每轮随机注入），
+ * 未配置时跳过（本地手起栈的旧行为，靠 60s 窗口收敛）。
+ */
+export async function revalidateWebCache(
+  req: APIRequestContext,
+  paths: string[] = ['/'],
+): Promise<void> {
+  const secret = (process.env.NAVHUB_REVALIDATE_SECRET || '').trim();
+  if (!secret) return;
+  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
+  const res = await req.post(`http://127.0.0.1:${webPort}/api/revalidate`, {
+    headers: { 'x-revalidate-secret': secret },
+    data: { paths },
+  });
+  expect(res.status(), `Web 缓存再验证失败: ${await res.text()}`).toBe(200);
+}
+
 export async function seedValidNavigation(req: APIRequestContext): Promise<void> {
   const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
   const base = `http://127.0.0.1:${apiPort}`;
@@ -202,6 +228,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     data: { path: NAV_INDEX_PATH, content: JSON.stringify(idx) },
   });
   expect(ri.status(), `索引写入失败: ${await ri.text()}`).toBe(200);
+  await revalidateWebCache(req);
   const back = await req.get(`${base}/api/storage?path=${encodeURIComponent(NAV_INDEX_PATH)}`);
   expect(back.status()).toBe(200);
   expect(await back.text()).toContain('navhub-navigation-index');
@@ -233,6 +260,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
       await req.put(`${base}/api/storage`, {
         data: { path: NAV_INDEX_PATH, content: JSON.stringify({ ...idx, sourceVersion: v }) },
       });
+      await revalidateWebCache(req);
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -298,6 +326,7 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
     },
   });
   expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
+  await revalidateWebCache(req);
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const deadline = Date.now() + 45_000; // round25：收敛正常远快于此，超限早报真因
   let homeHtml = '';

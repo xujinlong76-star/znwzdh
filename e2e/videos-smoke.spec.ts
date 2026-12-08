@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revalidateWebCache } from './helpers';
 
 /**
  * 视频链路 E2E 冒烟（升级方案五.4——测试金字塔最大空洞的第一块砖）。
@@ -90,6 +91,9 @@ test.beforeAll(async ({ playwright }) => {
       data: { path: VIDEOS_PATH, content: JSON.stringify(merged) },
     });
     expect(res.status(), `种子写入失败: ${await res.text()}`).toBe(200);
+    // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
+    // （见 helpers.revalidateWebCache），否则种子卡片靠 60s 窗口才可见。
+    await revalidateWebCache(req, ['/', '/videos']);
   } finally {
     await req.dispose();
   }

@@ -1,4 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { revalidateWebCache } from './helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-1.6b：后台「首访引导卡」开关必须**同时**关掉徽章与引导卡。
@@ -67,6 +68,9 @@ async function putSiteJson(req: APIRequestContext, content: unknown): Promise<vo
     data: { path: SITE_PATH, content: JSON.stringify(content) },
   });
   expect(res.status(), `站点配置写入失败: ${await res.text()}`).toBe(200);
+  // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
+  // （见 helpers.revalidateWebCache），否则收敛靠 60s 窗口顶穿预算。
+  await revalidateWebCache(req);
 }
 
 /** 首页壳就绪锚点（与 first-visit-trust.spec.ts 同口径） */

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-08T22:42:39.203Z（--check 比对时忽略本行）
+> 生成时间：2026-12-08T23:27:50.822Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -61,7 +61,7 @@
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 116 |
-| `playwright.config.ts` | 311 |
+| `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 10655 |
 | `pnpm-workspace.yaml` | 150 |
@@ -679,7 +679,7 @@
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
 | `apps/web/src/app/api/search/route.ts` | 54 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
-| `apps/web/src/app/page.tsx` | 485 |
+| `apps/web/src/app/page.tsx` | 488 |
 | `apps/web/src/app/videos/page.tsx` | 120 |
 | `apps/web/src/components/navigation-content.tsx` | 2724 |
 | `apps/web/src/components/search-bar.tsx` | 581 |
@@ -1965,7 +1965,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 374 |
-| `apps/web-overlay/src/app/page.tsx` | 485 |
+| `apps/web-overlay/src/app/page.tsx` | 488 |
 | `apps/web-overlay/src/app/preferences/error.tsx` | 18 |
 | `apps/web-overlay/src/app/preferences/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/preferences/loading.tsx` | 9 |
@@ -4226,7 +4226,7 @@
 | `e2e/dark-mode-smoke.spec.ts` | 54 |
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
-| `e2e/display-mode.spec.ts` | 1083 |
+| `e2e/display-mode.spec.ts` | 1086 |
 | `e2e/diy-layout.spec.ts` | 1443 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 514 |
 | `e2e/diy-phase2-bento.spec.ts` | 560 |
@@ -4236,8 +4236,8 @@
 | `e2e/entry-groups-badges-u92-u62a.spec.ts` | 53 |
 | `e2e/exam-node-links-u124.spec.ts` | 153 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
-| `e2e/first-visit-degrade.spec.ts` | 149 |
-| `e2e/first-visit-module-toggle.spec.ts` | 233 |
+| `e2e/first-visit-degrade.spec.ts` | 152 |
+| `e2e/first-visit-module-toggle.spec.ts` | 237 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 370 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |
 | `e2e/first-visit-trust.spec.ts` | 328 |
@@ -4246,7 +4246,7 @@
 | `e2e/global-setup.ts` | 32 |
 | `e2e/growth-center.spec.ts` | 582 |
 | `e2e/half-screen-dock.spec.ts` | 304 |
-| `e2e/helpers.ts` | 544 |
+| `e2e/helpers.ts` | 573 |
 | `e2e/high-contrast.spec.ts` | 433 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 134 |
 | `e2e/home-brand-icons.spec.ts` | 78 |
@@ -4269,7 +4269,7 @@
 | `e2e/user-center-audit.spec.ts` | 241 |
 | `e2e/user-center-authed.spec.ts` | 70 |
 | `e2e/user-center.spec.ts` | 216 |
-| `e2e/videos-smoke.spec.ts` | 211 |
+| `e2e/videos-smoke.spec.ts` | 215 |
 | `e2e/view-modes-matrix.spec.ts` | 626 |
 | `e2e/workbench.spec.ts` | 47 |
 

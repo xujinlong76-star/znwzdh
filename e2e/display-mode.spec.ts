@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { acquireNavWriteLock } from './helpers'
+import { acquireNavWriteLock, revalidateWebCache } from './helpers'
 
 /**
  * 展示视图分层 · E2E 契约（规格 6，研究报告 §7）。
@@ -136,6 +136,9 @@ async function putNavigationJson(
     },
   })
   expect(res.status(), `导航数据写入失败: ${await res.text()}`).toBe(200)
+  // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
+  // （见 helpers.revalidateWebCache），否则收敛靠 60s 窗口顶穿预算。
+  await revalidateWebCache(req)
 }
 
 function countSeedSites(seed: Record<string, unknown>): number {

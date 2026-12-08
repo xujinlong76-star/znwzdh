@@ -162,7 +162,11 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   // 全局超时 90s：60s 实测误杀 revealHomeSections 等内部等待（其
   // deadline 须小于用例预算，见 helpers）；长预算用例各自 setTimeout
-  timeout: 90_000,
+  // round25：90s→60s。revealHomeSections 默认 deadline 同步 40s→25s，
+  // 种子收敛轮询 120s→45s（正常收敛远快于此，超限即真失败、早报
+  // 真因）；失败尝试燃烧从 180s（90×2）降到 120s。显式 setTimeout
+  // 的长用例（120–240s）不受影响。
+  timeout: 60_000,
   expect: {
     // 15s→10s（round23）：失败尝试的 expect 燃烧是分片超时的大头；
     // 需要更长等待的断言都显式传了 timeout，不受此默认影响。
@@ -191,7 +195,15 @@ export default defineConfig({
   // CPU 超订互抢）→ 回 6 workers；expect 默认超时 15s→10s 削减
   // 失败尝试燃烧（单例 90s 不动：60s 曾误杀内部等待，见上）。
   // 扩片仍是正解（待 workflow 令牌），此为令牌到前最优组合。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 6 : 1)),
+  // DIY 专项（diy-layout-e2e.yml 单独跑 diy-layout.spec.ts）：RGL
+  // 拖拽对 CPU 争抢极敏感，6 workers 并行时缩放拖拽连环落空
+  // （round21/23/24 实证；本地单 worker 2.2 用例 45.8s 通过）。
+  // 按 argv 识别 DIY 专项运行，workers 压到 2 保拖拽可靠性；
+  // 主 E2E 分片不含该参数字面量，不受影响。
+  workers: Number(
+    process.env.NAVHUB_E2E_WORKERS ||
+      (process.argv.some((a) => a.includes('diy-layout')) ? 2 : isCI ? 6 : 1),
+  ),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]
@@ -204,6 +216,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'off', // CI 4 核下全程录像编码吃 CPU（分片超时实证）；失败证据靠截图+重试 trace
     actionTimeout: 10_000,
+    // 导航超时独立封顶 30s（round25）：goto 挂起不再烧满单例预算
+    navigationTimeout: 30_000,
     headless: true,
   },
   projects: [

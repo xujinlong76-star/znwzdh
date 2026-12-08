@@ -212,7 +212,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   expect(await backShard.text()).toContain('navhub-navigation-cat');
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const homeUrl = `http://127.0.0.1:${webPort}/`;
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 45_000; // round25：收敛正常远快于此，超限早报真因
   let homeHtml = '';
   let lastReassert = 0;
   for (;;) {
@@ -299,7 +299,7 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
   });
   expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 45_000; // round25：收敛正常远快于此，超限早报真因
   let homeHtml = '';
   for (;;) {
     const home = await req.get(`http://127.0.0.1:${webPort}/`);
@@ -470,7 +470,7 @@ export async function gotoAdminPage(
  * 下纯等待不滚动时揭示可能长时间不推进，固定等待会假红——滚动是真实
  * 用户行为，不改变任何断言面。
  */
-export async function revealHomeSections(page: Page, timeout = 40_000): Promise<void> {
+export async function revealHomeSections(page: Page, timeout = 25_000): Promise<void> {
   const deadline = Date.now() + timeout;
   let bottomHits = 0;
   for (;;) {

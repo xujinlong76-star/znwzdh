@@ -197,7 +197,7 @@ describe("前端内置的导航基线必须是权威树的快照", () => {
   // apps/web-overlay/src/navsphere/content/navigation.json 是「中枢没起来 / 空库」时的
   // 内容兜底（github.ts 的 baselineFor）。它在 .gitignore 的 apps/web/src/* 里、
   // 又不像其它自研文件那样进过 overlay，所以 vendor-web 每次升级底座都会把上游
-  // 那份「9 根 37 子」盖回来。这条断言把「基线 = 权威树形状」钉住：
+  // 那份演示版（旧默认文件 10 根 / 37 子）盖回来。这条断言把「基线 = 权威树形状」钉住：
   // 一旦被上游文件覆盖，第一个用例就会红。
   const repoRoot = resolve(__dirname, "..", "..", "..");
   const baselinePath = join(repoRoot, "apps", "web-overlay", "src", "navsphere", "content", "navigation.json");

@@ -314,7 +314,7 @@ export async function getFileContent<T = any>(path: string): Promise<T> {
  * 'use cache' 再生成时读实时值，收敛回到单层 60 秒 + 再生成耗时。
  * 不写进程内 contentCache：实时读的结果不该污染默认链路的缓存口径。
  */
-export async function getFileContentFreshWithStatus<T = any>(
+export async function getFileContentFreshWithStatus<T = unknown>(
   path: string,
 ): Promise<{ data: T; degraded: boolean }> {
   const name = basename(path);
@@ -344,7 +344,7 @@ export async function getFileContentFreshWithStatus<T = any>(
   }
 }
 
-export async function getFileContentFresh<T = any>(path: string): Promise<T> {
+export async function getFileContentFresh<T = unknown>(path: string): Promise<T> {
   return (await getFileContentFreshWithStatus<T>(path)).data;
 }
 

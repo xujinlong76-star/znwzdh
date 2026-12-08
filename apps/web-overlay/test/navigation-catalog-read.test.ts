@@ -400,3 +400,37 @@ describe("路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致
     );
   });
 });
+
+describe("loadNavigationCatalog fresh 实时读（首页 'use cache' 再生成链路）", () => {
+  it("fresh 分片拼装等值，且不吃微缓存（两次调用两次请求）", async () => {
+    seedShards();
+    seedWholeDoc();
+    const first = await loadNavigationCatalog({ fresh: true });
+    expect(first.mode).toBe("shard");
+    expect(first.degraded).toBe(false);
+    expect(first.data.navigationItems.map((c) => c.id)).toEqual(["cat-a", "cat-b"]);
+    const firstHits = seenPaths.length;
+    expect(firstHits).toBeGreaterThan(0);
+
+    const second = await loadNavigationCatalog({ fresh: true });
+    expect(second.data.navigationItems.map((c) => c.id)).toEqual(["cat-a", "cat-b"]);
+    expect(seenPaths.length).toBe(firstHits * 2); // 新鲜读不走 contentCache
+
+    // 普通读仍走微缓存：首次填充后第二次不新增请求
+    seenPaths.length = 0;
+    await loadNavigationCatalog();
+    const cachedHits = seenPaths.length;
+    await loadNavigationCatalog();
+    expect(seenPaths.length).toBe(cachedHits);
+  });
+
+  it("fresh + doc 模式：整包实时读且不吃微缓存", async () => {
+    process.env.NAVHUB_NAVIGATION_READ_MODE = "doc";
+    seedWholeDoc();
+    const load = await loadNavigationCatalog({ fresh: true });
+    expect(load.mode).toBe("doc");
+    expect(seenPaths).toEqual([NAVIGATION_DOC_PATH]);
+    await loadNavigationCatalog({ fresh: true });
+    expect(seenPaths).toEqual([NAVIGATION_DOC_PATH, NAVIGATION_DOC_PATH]);
+  });
+});

@@ -32,6 +32,11 @@ const maxUpstreamResponseBytes = 32 << 20
 // connection (and its file descriptors) forever.
 const maxTunnelLifetime = 30 * time.Minute
 
+// maxConcurrentTunnels bounds simultaneous CONNECT tunnels (SEC-26/R3-34):
+// each tunnel holds two sockets plus two copy goroutines for up to
+// maxTunnelLifetime; without a cap one client can exhaust file descriptors.
+const maxConcurrentTunnels = 64
+
 type Resolver interface {
 	LookupNetIP(context.Context, string, string) ([]netip.Addr, error)
 }
@@ -40,10 +45,12 @@ type Proxy struct {
 	resolver    Resolver
 	dialer      net.Dialer
 	dialContext func(context.Context, string, string) (net.Conn, error)
+	// tunnelSlots bounds concurrent CONNECT tunnels (R3-34); see serveConnect.
+	tunnelSlots chan struct{}
 }
 
 func NewProxy(resolver Resolver) *Proxy {
-	p := &Proxy{resolver: resolver, dialer: net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}}
+	p := &Proxy{resolver: resolver, dialer: net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}, tunnelSlots: make(chan struct{}, maxConcurrentTunnels)}
 	p.dialContext = p.dialer.DialContext
 	return p
 }
@@ -85,10 +92,15 @@ func isPublicIP(ip netip.Addr) bool {
 		return false
 	}
 	// IANA special-purpose/documentation/benchmark ranges are not valid targets.
+	// R3-34: ORCHIDv1 (2001:10::/28) is NOT covered by 2001::/23 (the /23
+	// diverges at bit 23) and IsGlobalUnicast lets it through, so it needs
+	// an explicit entry; same for AS112 (192.31.196.0/24) and discard-only
+	// 100::/64 (RFC 6666).
 	blocked := []string{
 		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24",
-		"192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
-		"224.0.0.0/4", "240.0.0.0/4", "2001:db8::/32", "2001::/23", "2001:20::/28",
+		"192.31.196.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24",
+		"203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4", "100::/64",
+		"2001:db8::/32", "2001::/23", "2001:10::/28", "2001:20::/28",
 		"2002::/16", "64:ff9b::/96", "64:ff9b:1::/48",
 	}
 	for _, cidr := range blocked {
@@ -135,6 +147,17 @@ func (p *Proxy) serveConnect(w http.ResponseWriter, r *http.Request) {
 	ip, err := p.resolvePublic(r.Context(), host)
 	if err != nil {
 		http.Error(w, "CONNECT target rejected", http.StatusForbidden)
+		return
+	}
+	// Bound concurrent tunnels (R3-34): acquire before dialing; the slot is
+	// held until the tunnel ends (serveConnect blocks in tunnel()). At the
+	// cap, reject with 503 instead of letting one client hold unbounded
+	// 30-minute tunnels and exhaust file descriptors.
+	select {
+	case p.tunnelSlots <- struct{}{}:
+		defer func() { <-p.tunnelSlots }()
+	default:
+		http.Error(w, "too many concurrent tunnels", http.StatusServiceUnavailable)
 		return
 	}
 	upstream, err := p.dialContext(r.Context(), "tcp", net.JoinHostPort(ip.String(), port))
@@ -266,3 +289,4 @@ func main() {
 func getenv(key string) string {
 	return os.Getenv(key)
 }
+

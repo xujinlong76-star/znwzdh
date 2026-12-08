@@ -33,6 +33,7 @@ func TestIsPublicIP(t *testing.T) {
 		{"10.0.0.1", false},
 		{"169.254.169.254", false},
 		{"192.0.2.1", false},
+		{"192.31.196.1", false},
 		{"192.88.99.1", false},
 		{"198.18.0.1", false},
 		{"100.64.0.1", false},
@@ -40,6 +41,10 @@ func TestIsPublicIP(t *testing.T) {
 		{"fc00::1", false},
 		{"fe80::1", false},
 		{"2001:db8::1", false},
+		{"2001:10::1", false},
+		{"2001:2::1", false},
+		{"2001::1", false},
+		{"100::1", false},
 		{"2001:20::1", false},
 		{"64:ff9b::808:808", false},
 		{"64:ff9b:1::1", false},
@@ -95,6 +100,21 @@ func TestConnectRejectsNon443BeforeDial(t *testing.T) {
 	proxy.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("got status %d, want 403", rec.Code)
+	}
+}
+
+func TestConnectRejectsWhenTunnelSlotsExhausted(t *testing.T) {
+	proxy := NewProxy(fakeResolver{ips: []netip.Addr{netip.MustParseAddr("8.8.8.8")}})
+	for i := 0; i < maxConcurrentTunnels; i++ {
+		proxy.tunnelSlots <- struct{}{}
+	}
+	// 503 must come before any dial: no real network is touched.
+	req := httptest.NewRequest(http.MethodConnect, "http://public.example:443", nil)
+	req.Host = "public.example:443"
+	rec := httptest.NewRecorder()
+	proxy.ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("got status %d, want 503", rec.Code)
 	}
 }
 
@@ -162,3 +182,4 @@ func TestListenAddrDefaultsToLoopback(t *testing.T) {
 		t.Fatalf("listenAddr() = %q, want explicit override 127.0.0.1:4000", got)
 	}
 }
+

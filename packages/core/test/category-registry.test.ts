@@ -238,4 +238,22 @@ describe("前端内置的导航基线必须是权威树的快照", () => {
     const titles = readBaseline().navigationItems.map((n) => n.title);
     expect(titles).not.toContain("未分类");
   });
+
+  it("导航覆盖注册表叶子的情况要出报告（反向覆盖，REG-28）", () => {
+    // 导航是冷启动兜底子集，不断言全覆盖；但覆盖数必须钉住、缺失叶逐名可见，避免再静默缺叶。
+    // 2026-12-08 实测：导航覆盖 113/242 叶（ai-safety-and-alignment 已补）。
+    const coveredSlugs = new Set<string>();
+    for (const node of readBaseline().navigationItems) {
+      for (const sub of node.subCategories ?? []) {
+        const leaf = resolveRegistryLeaf(sub.title);
+        expect(leaf, `基线子类目「${sub.title}」解析不到权威树叶子`).toBeTruthy();
+        coveredSlugs.add(leaf!.slug);
+      }
+    }
+    const leaves = CATEGORY_REGISTRY.filter((e) => e.parentSlug);
+    const missing = leaves.filter((e) => !coveredSlugs.has(e.slug)).map((e) => e.slug);
+    expect(leaves.length).toBe(242);
+    expect(coveredSlugs.size).toBe(113);
+    expect(missing).toHaveLength(242 - 113);
+  });
 });

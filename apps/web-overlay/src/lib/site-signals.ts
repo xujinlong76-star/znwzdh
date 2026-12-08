@@ -11,7 +11,7 @@
  * 无数据诚实无信号：signals 里没有的 id、为 null 的字段一律不渲染。
  */
 import { useEffect, useState } from 'react'
-import { hubUrl } from './navhub-api'
+import { hubUrl } from './navhub-api/core';
 import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
 
 export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]

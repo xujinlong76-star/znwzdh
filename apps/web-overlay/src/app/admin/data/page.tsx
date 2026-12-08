@@ -43,7 +43,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import {
   BASELINE_SITES,

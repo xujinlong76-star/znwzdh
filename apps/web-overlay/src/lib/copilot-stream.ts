@@ -15,7 +15,7 @@
  *     前端按 content-type 分流，降级横幅的口径与旧版完全一致。
  */
 import { type CopilotChatResponse } from './navhub-api/ai';
-import { getApiToken, hubUrl } from './navhub-api';
+import { getApiToken, hubUrl } from './navhub-api/core';
 import { parseCopilotFrame, type CopilotFrame } from './copilot-frame'
 
 export interface CopilotCitation {

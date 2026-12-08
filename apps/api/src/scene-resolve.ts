@@ -265,7 +265,38 @@ async function categoryTitleMap(ctx: AppContext): Promise<Map<string, string>> {
 }
 
 /** 详情口径：一个场景包的完整展开（落地页用） */
-export async function resolveSceneDetail(
+/**
+ * 场景详情 30s TTL 缓存（2026-12-08 性能攻坚）。
+ *
+ * 为什么需要：/api/scenes/:id 与 /api/scenes/g/:id 每次请求都走 resolveSceneGroups
+ * 实时站内检索，实测 P50 4.7-5.2s，落地页首屏被拖死。HTTP 层已声明 cache.maxAge=60，
+ * 进程内却零缓存，等于每个访客都重算一遍。
+ *
+ * 口径与摘要缓存一致（createSceneSummariesCache 同款 SWR）：30s TTL、单飞共享、
+ * 过期先回旧值再后台刷新、刷新失败保留旧值。按 scene.id 分桶，WeakMap 挂 ctx。
+ */
+const SCENE_DETAIL_TTL_MS = 30_000;
+const sceneDetailCaches = new WeakMap<AppContext, Map<string, { get(): Promise<{ detail: SceneDetailView; retrievalFailed: boolean }> }>>();
+
+function sceneDetailCacheOf(ctx: AppContext, scene: ScenePack) {
+  let byId = sceneDetailCaches.get(ctx);
+  if (byId === undefined) {
+    byId = new Map();
+    sceneDetailCaches.set(ctx, byId);
+  }
+  let cache = byId.get(scene.id);
+  if (cache === undefined) {
+    cache = createSceneSummariesCache(
+      () => resolveSceneDetailUncached(ctx, scene),
+      SCENE_DETAIL_TTL_MS,
+    );
+    byId.set(scene.id, cache);
+  }
+  return cache;
+}
+
+/** 未缓存的详情展开：调用方须先确认 scene 存在（scenePackById 已命中） */
+async function resolveSceneDetailUncached(
   ctx: AppContext,
   scene: ScenePack,
 ): Promise<{ detail: SceneDetailView; retrievalFailed: boolean }> {
@@ -285,11 +316,18 @@ export async function resolveSceneDetail(
       cost: meta.cost,
       level: meta.level,
       steps,
-      siteCount: steps.reduce((n, s) => n + s.sites.length, 0),
+      siteCount: steps.reduce((n, st) => n + st.sites.length, 0),
       updatedAt: maxUpdatedAt(groups),
     },
     retrievalFailed,
   };
+}
+
+export async function resolveSceneDetail(
+  ctx: AppContext,
+  scene: ScenePack,
+): Promise<{ detail: SceneDetailView; retrievalFailed: boolean }> {
+  return sceneDetailCacheOf(ctx, scene).get();
 }
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */

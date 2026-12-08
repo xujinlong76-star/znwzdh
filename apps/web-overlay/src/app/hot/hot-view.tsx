@@ -22,7 +22,7 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
 import { reportClick } from '@/lib/navhub-api/search';
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
-import { type HubSite } from '@/lib/navhub-api';
+import { type HubSite } from '@/lib/navhub-api/types';
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import {
   RANK_DOMAINS,

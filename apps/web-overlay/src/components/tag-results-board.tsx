@@ -22,7 +22,7 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
 import { Tag, Hash, LayoutGrid, MonitorPlay, ArrowRight, Search, X } from 'lucide-react'
 import { searchSites } from '@/lib/navhub-api/search';
-import { type HubSite } from '@/lib/navhub-api';
+import { type HubSite } from '@/lib/navhub-api/types';
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'

@@ -6,7 +6,7 @@ import Link from 'next/link'
 
 import { fetchCategories, fetchCategoryCounts, type HubCategoryLite } from '@/lib/navhub-api/catalog';
 import { searchSites } from '@/lib/navhub-api/search';
-import { type HubSite } from '@/lib/navhub-api';
+import { type HubSite } from '@/lib/navhub-api/types';
 import { safeHref } from '@/lib/safe-url'
 import { categoryHref } from '@/lib/seo/category-url'
 import { SiteFavicon } from '@/components/site-favicon'

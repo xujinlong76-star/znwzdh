@@ -2,7 +2,7 @@
  * /similar 轻量客户端辅助函数（零服务端大表，最小打包体积）。
  */
 import type { HubSimilarDecisionAttributes, HubSimilarPricingTier, HubSimilarScenarioGroup, HubSimilarSignalBreakdown, HubSimilarSiteMatch } from '@/lib/navhub-api/similar';
-import type { HubSite } from '@/lib/navhub-api';
+import type { HubSite } from '@/lib/navhub-api/types';
 
 export interface SimilarWeightVector {
   category: number

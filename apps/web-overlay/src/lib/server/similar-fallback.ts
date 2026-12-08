@@ -22,7 +22,7 @@ import {
   parseServerConstrainedQuery as parseClientConstrainedQuery,
 } from '@/lib/server/similar-fallback-helpers'
 import type { HubSimilarExternalPreview, HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSiteMatch, HubSimilarSitesReport, HubSimilarSortBy, HubSimilarSuggestion } from '@/lib/navhub-api/similar';
-import type { HubSite, HubSiteRelation } from '@/lib/navhub-api';
+import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types';
 
 interface RawCategory {
   id: string

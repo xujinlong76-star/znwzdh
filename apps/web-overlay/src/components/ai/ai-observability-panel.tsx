@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { LlmDailyCostChart } from '@/components/ai/llm-daily-cost-chart'
 import { fetchAdminAiObservability, type HubAiObservabilityResponse, type HubAiQuotaMeter } from '@/lib/navhub-api/admin-ai'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 
 /**
  * `/api/admin/copilot/events` 的返回形状。

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { type HubPluginItem, type PluginInstallConflict, installPlugin, uninstallPlugin, fetchPluginDetail } from '@/lib/navhub-api/plugins';
-import { hubGet } from '@/lib/navhub-api';
+import { hubGet } from '@/lib/navhub-api/core';
 import {
   Dialog,
   DialogFooter,

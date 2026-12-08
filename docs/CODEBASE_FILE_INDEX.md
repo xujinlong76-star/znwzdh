@@ -10,6 +10,7 @@
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
+| `security` | 4 | 4 | 0 |
 | `根级文件` | 35 | 34 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
@@ -21,7 +22,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 196 | 188 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
@@ -30,7 +31,16 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 357 | 356 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11711** | **5039** | **6671** |
+| **合计** | **11716** | **5044** | **6671** |
+
+## `security`
+
+| 文件 | 行数 |
+| :--- | ---: |
+| `security/egress-proxy/Dockerfile` | 12 |
+| `security/egress-proxy/go.mod` | 3 |
+| `security/egress-proxy/main.go` | 292 |
+| `security/egress-proxy/main_test.go` | 185 |
 
 ## `根级文件`
 
@@ -85,7 +95,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1274 |
+| `.github/workflows/ci.yml` | 1284 |
 | `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
@@ -4152,6 +4162,7 @@
 | `docs/research-notes.md` | 165 |
 | `docs/research-taxonomy-upgrade.md` | 218 |
 | `docs/security-notes.md` | 122 |
+| `docs/security/CHROMIUM-EGRESS-BOUNDARY.md` | 152 |
 | `docs/security/codeql-clearance-checklist.md` | 87 |
 | `docs/security/codeql-triage-report-2026-11-21.md` | 41 |
 | `docs/security/dependabot-upgrade-checklist.md` | 128 |

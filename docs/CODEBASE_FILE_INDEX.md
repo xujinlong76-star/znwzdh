@@ -4217,6 +4217,7 @@
 | `e2e/admin-token.spec.ts` | 50 |
 | `e2e/algorithms-lab-smoke.spec.ts` | 87 |
 | `e2e/algorithms.spec.ts` | 38 |
+| `e2e/auth-flow.spec.ts` | 126 |
 | `e2e/card-keyboard.spec.ts` | 203 |
 | `e2e/category-block-a11y.spec.ts` | 186 |
 | `e2e/copilot-stream.spec.ts` | 179 |
@@ -4262,6 +4263,7 @@
 | `e2e/plugin-uninstall-rollback.spec.ts` | 370 |
 | `e2e/responsive-matrix.spec.ts` | 541 |
 | `e2e/search.spec.ts` | 269 |
+| `e2e/tags-sites-p.spec.ts` | 76 |
 | `e2e/toolbar-360-overflow.spec.ts` | 275 |
 | `e2e/user-center-audit.spec.ts` | 234 |
 | `e2e/user-center-authed.spec.ts` | 70 |

@@ -1728,6 +1728,14 @@ export async function readStoragePath(
     if (healed) {
       return readKv(ctx, pathToKey(path));
     }
+    // 版本已确认落后且自愈未成（派生失败 / E2E 关闭派生）：回 null 让
+    // Web 读路径按既定口径回落整包读（见 writeNavigationData 处注释
+    // 「读路径靠 sourceVersion 校验发现分片缺失/不一致时自动回落整包
+    // 读」）。回旧分片会让 Web 的 index↔shard 一致性校验误判通过，
+    // 首页长期渲染旧导航、整包新数据永不可见（2026-12-09 门槛①
+    // CI 分片 4/4 实证：种子导航在收敛窗口内未生效）。
+    // version 取不到（null）时无从判定新旧，维持回既有分片的旧行为。
+    if (version !== null) return null;
     return existing;
   }
   // 其余内容文件走通用 JSON 文档。从未写入过时返回 null（与"保存了空对象"区分开），

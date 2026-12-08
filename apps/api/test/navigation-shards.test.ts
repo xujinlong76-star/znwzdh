@@ -354,4 +354,31 @@ describe("writeNavigationData 分片挂钩", () => {
     expect(shard.sourceVersion).toBe(afterVersion);
     expect(shard.category.items.map((i) => i.title)).toContain("自愈新增站");
   });
+
+  it("分片版本落后且自愈未成时回 null（Web 回落整包），不回旧分片", async () => {
+    // 自愈关闭模拟派生不可用（E2E 开关同款）：data_version 前进后
+    // 旧 index/分片互相对齐但整体落后，回旧分片会让 Web 的
+    // index↔shard 校验误判通过、首页长期渲染旧导航。
+    process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = "1";
+    try {
+      const beforeVersion = await ctx.repo.readNavDataVersion();
+      await ctx.repo.createSite({
+        url: "https://example.com/stale-shard",
+        title: "落后分片新增站",
+        categoryId: "cat-x",
+      });
+      const afterVersion = await ctx.repo.readNavDataVersion();
+      expect(afterVersion).not.toBe(beforeVersion);
+
+      expect(await readStoragePath(ctx, NAVIGATION_INDEX_PATH)).toBeNull();
+      expect(await readStoragePath(ctx, navigationShardPath("cat-x"))).toBeNull();
+    } finally {
+      delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+    }
+    // 自愈恢复后读分片重新对齐新版本（生产路径不变）
+    const healedIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
+      sourceVersion: number;
+    };
+    expect(healedIndex.sourceVersion).toBe(await ctx.repo.readNavDataVersion());
+  });
 });

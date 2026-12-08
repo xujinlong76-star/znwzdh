@@ -1,6 +1,6 @@
 /**
  * 快讯 API 一期（SPEC-NEWS-PILOT-2026-12-04 / W355）：
- *  - 读面：GET /api/news（仅 approved）、GET /api/news/:id（404 口径）
+ *  - 读面：GET /api/news（仅 approved；空表 = items:[] / degraded:null，空态≠降级）、GET /api/news/:id（404 口径）
  *  - A 管道：POST /api/news（登录→pending，匿名→401）
  *  - 审核面：POST /api/admin/news/:id/review（admin，approve/reject 分叉）
  *  - C 管道：recordNewSiteNews（派生直批 approved）
@@ -66,6 +66,32 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+describe("GET /api/news 空表降级口径（news_items 0 行）", () => {
+  // 必须排在本文件所有写入用例之前：beforeAll 建库迁移后 news_items 尚无行。
+  it("空表返回 items: [] / total 0 / degraded null（空态 ≠ 降级态）", async () => {
+    const rows = await ctx.repo.raw("SELECT COUNT(*) AS c FROM news_items");
+    expect(Number((rows[0] as { c: number | string }).c)).toBe(0);
+
+    const res = await app.inject({ method: "GET", url: "/api/news" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      ok: boolean;
+      degraded: string | null;
+      total: number;
+      items: unknown[];
+    };
+    expect(body.ok).toBe(true);
+    expect(body.items).toEqual([]);
+    expect(body.total).toBe(0);
+    // 空表是「暂无快讯」的合法空态（AC-C3），不是中枢不可达的降级态（AC-C4）：
+    // degraded 必须保持 null，前端 page.tsx 才走空态而不是降级文案。
+    expect(body.degraded).toBeNull();
+    expect(body.degraded).not.toBe("error");
+    // eslint-disable-next-line no-console
+    console.log("@@NEWS@@ EMPTY_LIST=" + JSON.stringify({ total: body.total, degraded: body.degraded, items: body.items.length }));
+  });
+});
+
 describe("GET /api/news 与 /api/news/:id", () => {
   it("匿名可读，仅 approved；按 publishedAt DESC；limit 钳位", async () => {
     await ctx.repo.insertNewsItem({ id: "pending-1", title: "待审", publishedAt: 3000, now: 1 });
@@ -74,14 +100,21 @@ describe("GET /api/news 与 /api/news/:id", () => {
 
     const res = await app.inject({ method: "GET", url: "/api/news?limit=50" });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as { ok: boolean; total: number; items: Array<{ id: string; status: string }> };
+    const body = res.json() as { ok: boolean; degraded: string | null; total: number; items: Array<{ id: string; status: string }> };
     expect(body.ok).toBe(true);
+    expect(body.degraded).toBeNull();
     expect(body.items.map((x) => x.id)).toEqual(["approved-2", "approved-1"]);
     expect(body.items.every((x) => x.status === "approved")).toBe(true);
   });
 
   it("未知 id 如实 404", async () => {
     const res = await app.inject({ method: "GET", url: "/api/news/no-such-item" });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("待审条目不靠猜 id 读到：404（数据诚实）", async () => {
+    await ctx.repo.insertNewsItem({ id: "pending-hidden", title: "待审不可见", publishedAt: 4000, now: 1 });
+    const res = await app.inject({ method: "GET", url: "/api/news/pending-hidden" });
     expect(res.statusCode).toBe(404);
   });
 });

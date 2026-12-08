@@ -7,6 +7,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from "@/lib/navhub-api";
+import type { NewsListResponse } from "@/types/news";
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
 import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";
@@ -77,6 +78,24 @@ async function loadFeaturedPlugins() {
 const getData = cache(async () => {
   return loadHomeData()
 })
+
+/**
+ * 快讯栏目数据（SPEC-NEWS-PILOT-2026-12-04 §6）：
+ * 快讯是首页的一部分，随首页 60s 再验证，不单独设第二个缓存节奏。
+ *
+ * 降级口径（AC-C4）：中枢不可达时 hubGet 返回 null，这里翻成
+ * `{ rawItems: null, degraded: true }`——tab 仍在、内容区如实说明，
+ * 不拿空清单或旧条目冒充成功。真实空表是 `{ items: [], degraded: null }`，
+ * 面板会显示「暂无快讯」（AC-C3），两者不可混淆。
+ */
+async function loadHomeNews() {
+  'use cache'
+  cacheLife({ stale: 60, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const res = await hubGet<NewsListResponse>('/api/news?limit=20', 0)
+  if (!res) return { rawItems: null, degraded: true }
+  return { rawItems: res.items, degraded: res.degraded !== null }
+}
 
 async function loadHomeData() {
   'use cache'
@@ -402,13 +421,15 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(
     (await params)?.mode,
   );
-  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes, homeNews] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
+    // 快讯栏目（SPEC-NEWS-PILOT §6）：与首页同一批并行取数，独立降级。
+    loadHomeNews(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
@@ -458,6 +479,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
         todayBadge={todayBadge}
         degradedCatalog={degraded}
+        news={homeNews}
       />
       {origin ? (
         <>

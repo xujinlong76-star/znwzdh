@@ -1,9 +1,9 @@
 # API 契约 · 快讯栏目（GET/POST /api/news）
 
 > **来源**：SPEC `docs/specs/SPEC-快讯栏目试点-2026-12-04.md` §4（公共契约新增，须双签）。
-> **实现**：W355 `apps/api/src/routes/news.ts`（103 行，2026-12-05 10:04 实读）。
+> **实现**：W355 `apps/api/src/routes/news.ts`（2026-12-05 实读，含 W356 幂等修正后共 144 行）。
 > **取证时点**：2026-12-05，只读核对 SPEC §4 与实现在案端点。所有字段照抄 SPEC §2 / §4 与实现代码，未自行推算。
-> **状态**：**文档侧已对齐并签署**（§6 签署栏）。四端点范围已由总管 2026-12-05 裁定认可，待架构师把 SPEC §4 文字改为四端点后由架构师签署即冻结。实现侧未达标处（审核幂等类型红、`degraded` 恒 null）已在 §2.4 / §5 如实标注为「契约应然 ≠ 当前实现」。
+> **状态**：**文档侧已对齐并签署**（§6 签署栏）。四端点范围已由总管 2026-12-05 裁定认可，SPEC §4 已落为四端点契约。实现侧未达标处（`degraded` 恒 null）已在 §5 如实标注；审核幂等已于 W356 按 `repo.runCount` 修正并由 `news-routes.test.ts` 覆盖。
 
 ## 1. 数据模型（SPEC §2 定稿）
 
@@ -51,24 +51,26 @@ interface NewsItem {
 GET /api/news?limit=20
   scope: public
   config: { cache: { maxAge: 60, etag: true } }
+  实现另声明 sharedMaxAge=60 / staleWhileRevalidate=300（news-routes.test.ts 缓存用例覆盖）
   返回: { ok: true, degraded: null|'error', total: number, items: NewsItem[] }
   仅返回 status='approved' 的条目，按 published_at DESC
   limit 默认 20，上限 50（clamp 到 [1,50]，非有限值取默认 20）
 ```
 
-实现：`routes/news.ts:30-40`。形状与 `GET /api/scenes`（`ok/degraded/total` 三字段 + `cache`）同款，不另造风格。
+实现：`routes/news.ts:38-54`。形状与 `GET /api/scenes`（`ok/degraded/total` 三字段 + `cache`）同款，不另造风格。
 
 ### 2.2 `GET /api/news/:id` — 公开读单条（W355 扩展）
 
 ```
 GET /api/news/:id
   scope: public
-  config: { cache: { maxAge: 60, etag: true } }
+  config: { cache: { maxAge: 300, etag: true } }
+  实现另声明 sharedMaxAge=300 / staleWhileRevalidate=600（与 SPEC §4.2 一致）
   返回: { ok: true, item: NewsItem }
   仅公开 status='approved' 的条目；待审/驳回条目不可靠猜 id 读到（数据诚实），否则 404
 ```
 
-实现：`routes/news.ts:42-52`。SPEC §4 未含此端点，属 W355 新增。
+实现：`routes/news.ts:56-69`。SPEC §4 已含此端点（W358 补正后为四端点契约）。
 
 ### 2.3 `POST /api/news` — A 管道投稿（W355 扩展，登录用户）
 
@@ -83,7 +85,7 @@ POST /api/news
   400: 参数无效
 ```
 
-实现：`routes/news.ts:54-80`。写入 `derived_from=NULL`，`status` 默认 `pending`（SPEC §5 A 管道）。
+实现：`routes/news.ts:71-115`。写入 `derived_from=NULL`，`status` 默认 `pending`（SPEC §5 A 管道）。
 
 ### 2.4 `POST /api/admin/news/:id/review` — admin 审核（W355 扩展）
 
@@ -96,9 +98,7 @@ POST /api/admin/news/:id/review
   返回: { ok: true, item: NewsItem }   // 或 note 说明未重复修改
 ```
 
-实现：`routes/news.ts:82-102`。
-
-> **⚠️ 当前实现未达此契约（W356 在修，2026-12-05 10:04 实读）**：`routes/news.ts:100` 为 `const changed = await ctx.repo.run(...)`，而 `repo.run` 返回 `Promise<void>`，`routes/news.ts:104` 的 `if (changed !== 1)` 恒定成立（TS2367）。后果：**审核写入成功也走「未重复修改」分支**，返回 `note` 且回读的是已审终态——响应语义错误。契约条文本节定义的是**应然语义**（幂等保留、二次点击返回当前态、不改终态），落地以 W356 修到 `npx tsc -p apps/api/tsconfig.json --noEmit` exit 0 且测试覆盖幂等为准。
+实现：`routes/news.ts:117-143`。幂等判定已按 W356 要求改为 `repo.runCount`（返回受影响行数）：`reviewNewsItem` 仅当 `runCount === 1` 才置 `changed=true`；`news-routes.test.ts` 已覆盖「首次审核成功」与「二次点击不改写终态」两支。
 
 ## 3. 缓存 / ISR 形态（SPEC §6）
 
@@ -119,14 +119,14 @@ POST /api/admin/news/:id/review
 
 ## 5. 未决项（登记不追）
 
-- ~~保留期/数量上限清理入口~~ **已由 W354 落地（2026-12-05 实读 `migrations/news-items.ts:76-120`）**：只清派生行（`derived_from IS NOT NULL`）超 TTL（90 天）内容，人工行（`derived_from IS NULL`）永不删除、谓词写死不可绕；默认 `dryRun=true`（与 W342 同款）。**数量上限仍未定**，仅按时间保留——单批 ≤5 的抽样约束属写入侧，不是清理侧兜底。
+- ~~保留期/数量上限清理入口~~ **已由 W354/W359 落地（2026-12-05 实读 `migrations/news-items.ts`）**：只清派生行（`derived_from IS NOT NULL`）超 TTL（90 天）内容，人工行（`derived_from IS NULL`）永不删除、谓词写死不可绕；默认 `dryRun=true`（与 W342 同款）。W359 补齐数量上限：仅收非 approved 派生行，默认最多保留 500 条，approved 派生行豁免、仍由 TTL 兜底。
 - C 管道（`derived_from` 派生内容直接 approved）的触发点属二期实现细节。
-- **`degraded` 恒为 `null`（AC-C4 未实现）**：`routes/news.ts:38` 直接 `degraded: null`，中枢不可达时不会置 `'error'`。契约字段已立、语义未落地——前端不得据此字段宣称「降级已实现」，AC-C4 仍为待实现态。
+- **`degraded` 恒为 `null`（AC-C4 未实现）**：`routes/news.ts:52` 直接 `degraded: null`，中枢不可达时不会置 `'error'`。契约字段已立、语义未落地——前端不得据此字段宣称「降级已实现」，AC-C4 仍为待实现态。
 - **C 管道内容质量：禁用 `daily_briefs.newSites` 直出（总管 2026-12-05 裁定④）**。内容运营师实测 22 期（11-12..12-05）`newSites` 恒为同一 8 条（addedOn 全 2026-12-03）；根因见 `brief.ts:229-231`——当天无新站时退到 `"recent"` 返回同一批。派生判据改「首见时间 / 导入批次」：批次键 `derived_from = 'new-site:<Asia/Shanghai 自然日>'`、单批 ≤5 条、`health_ok DESC, featured DESC, created_at ASC` 排序、`UNIQUE(site_ids[0], derived_from)`、只补最近 1 个批次日不回溯。**本契约不定义派生实现，但上线前须按此判据落库，且必须证明「同批重跑 2 次行数不变」。**
 
 ## 6. 契约状态与签署
 
-**端点范围裁定（总管 2026-12-05 裁定①，已裁决，不再是待确认项）**：SPEC §4 原写「新增一个只读端点（本批唯一契约新增）」，W355 实际落 4 个端点。总管判定：**这不是超范围，是 SPEC §5 A 管道的必然产物（投稿必有审核面）**；处理方式为「契约先行、文字同步」——SPEC §4 由架构师改为四端点契约（含 scope / rateLimit / 幂等语义），本文档与之对齐后**由架构师 + 文档工程师双签**才算冻结。双签前前端只做骨架、测试只写 API 层四断言。
+**端点范围裁定（总管 2026-12-05 裁定①，已裁决，不再是待确认项）**：SPEC §4 已落为四端点契约（含 scope / rateLimit / 幂等语义），与本文档 §2 逐条一致。四端点不是超范围，是 SPEC §5 A 管道的必然产物（投稿必有审核面）；处理方式为「契约先行、文字同步」。本文档与 SPEC §4 已由架构师 + 文档工程师双签（见签署栏），前端与测试按已冻结契约推进。
 
 **AC-C2 来源显示名裁定（架构师 2026-12-05）**：不加 `source_name` 列。`news_items` 仅 `source_url`（`migrations/news-items.ts:24`），`NewsItem` 仅 `sourceUrl`（`repository/news.ts:14-24`）。条目渲染 `title/summary/publishedAt` + **来源显示名由 `sourceUrl` 派生 host**（`new URL(sourceUrl).host`）；`sourceUrl` 为空则不渲染来源区，不硬凑「来源：未知」。`sourceUrl` 必须过 `safeHref` 拦 `javascript:`；解析失败按无来源处理、不抛错。因此 `rest-contracts.generated.ts` 无需因本条重出。
 
@@ -137,7 +137,7 @@ POST /api/admin/news/:id/review
 | 角色 | 状态 |
 |---|---|
 | 架构师（公共契约终裁） | **已签（2026-12-05）· 有条件通过**：SPEC §4 已改为四端点契约（scope/rateLimit/幂等齐备），与本文档 §2 逐条一致；§2.4 幂等判定必须用 `repo.runCount`（`repo.run` 返回 `Promise<void>`，与 1 比较恒真，会把「审核成功」回成「未重复修改」）。**唯一条件**：§5 的 `UNIQUE(site_ids[0], derived_from)` 在冻结 Schema 上不可实现（`site_ids` 是 JSON 文本列；SQLite 无表达式唯一索引，PG 可 `jsonb->>0` 表达式但双方言不统一），派生写入实现前须二选一——改为「事务内先查后插」，或另开一次加列迁移（属独立契约变更批） |
-| 文档工程师（文档侧对齐） | **已对齐并签署（2026-12-05）**：本文档端点清单、scope、rateLimit、缓存、Schema 字段均与 `apps/api/src/routes/news.ts` 实读及 SPEC §2/§4 冻结内容一致；实现侧未达标处（§2.4 类型红、§5 `degraded` 恒 null）已如实标注，未按「已实现」登记 |
+| 文档工程师（文档侧对齐） | **已对齐并签署（2026-12-05）**：本文档端点清单、scope、rateLimit、缓存、Schema 字段均与 `apps/api/src/routes/news.ts` 实读及 SPEC §2/§4 冻结内容一致；实现侧未达标处（§5 `degraded` 恒 null）已如实标注，审核幂等已按 `repo.runCount` 修正，未按「已实现」登记未落地语义 |
 | 测试工程师（AC 可测性） | 待签 |
 
 

@@ -1917,6 +1917,17 @@ async revokeAllSessions(userId: string): Promise<number> {
     return settingsRepo.updateUserSettings(this, identity, patch);
   }
 
+  async getUserCrawlConfigs(identity: string): Promise<{ items: settingsRepo.UserCrawlConfigItem[]; updatedAt: number }> {
+    return settingsRepo.getUserCrawlConfigs(this, identity);
+  }
+
+  async saveUserCrawlConfigs(
+    identity: string,
+    items: settingsRepo.UserCrawlConfigItem[],
+  ): Promise<{ items: settingsRepo.UserCrawlConfigItem[]; updatedAt: number }> {
+    return settingsRepo.saveUserCrawlConfigs(this, identity, items);
+  }
+
 /** 删除某身份的设置行。 */
   async deleteUserSettings(identity: string): Promise<void> {
     return settingsRepo.deleteUserSettings(this, identity);
@@ -2911,6 +2922,17 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   async deleteCrawlSource(id: string): Promise<boolean> {
     return crawlSourcesRepo.deleteCrawlSource(this, id);
+  }
+
+  async listDueCrawlSources(now = Date.now(), limit = 20): Promise<crawlSourcesRepo.CrawlSourceRecord[]> {
+    return crawlSourcesRepo.listDueCrawlSources(this, now, limit);
+  }
+
+  async recordCrawlSourceRun(
+    id: string,
+    input: { status: "ok" | "partial" | "failed"; error?: string | null; nextRunAt: number; now?: number },
+  ): Promise<void> {
+    return crawlSourcesRepo.recordCrawlSourceRun(this, id, input);
   }
 
 

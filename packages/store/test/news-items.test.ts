@@ -9,6 +9,7 @@ import {
   DEFAULT_DERIVED_NEWS_TTL_DAYS,
   DEFAULT_DERIVED_NEWS_MAX_ROWS,
 } from "../src/migrations/news-items.ts";
+import { migrateNewsDerivedUnique } from "../src/migrations/news-derived-unique.ts";
 
 /** W353：news_items 冻结 Schema 迁移 + 仓储函数（A 人工 pending / C 派生 approved）。 */
 describe("news_items 迁移与仓储", () => {
@@ -56,6 +57,27 @@ describe("news_items 迁移与仓储", () => {
     expect(calls[1]).toContain("news_items_published_idx");
     await expect(migrateNewsItems({ dialect: "pg" } as Db, { dryRun: false })).rejects.toThrow("缺少 pg 连接");
     await expect(migrateNewsItems({ dialect: "sqlite" } as Db, { dryRun: false })).rejects.toThrow("缺少 sqlite 连接");
+  });
+
+  it("派生批次唯一索引：SQLite 表达式索引生效，PG 分支走 jsonb 表达式", async () => {
+    const idx = await repo.raw("SELECT name, sql FROM sqlite_master WHERE type='index' AND name='news_items_derived_uniq'");
+    expect(idx).toHaveLength(1);
+    expect(String(idx[0]!.sql)).toContain("json_extract(site_ids, '$[0]')");
+
+    const insert =
+      "INSERT INTO news_items (id,title,summary,published_at,tags,status,derived_from,site_ids,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)";
+    await repo.run(insert, ["u1", "t", "", 1, "[]", "approved", "batch", '["s1"]', 1, 1]);
+    // 同 (derived_from, 主站点) 的裸 INSERT 必须被唯一索引拦下
+    await expect(repo.run(insert, ["u2", "t", "", 1, "[]", "approved", "batch", '["s1"]', 1, 1])).rejects.toThrow("UNIQUE");
+    // 同 derived_from 不同主站点允许：单条派生管道对每个新站都写 'new-site'
+    await repo.run(insert, ["u3", "t", "", 1, "[]", "approved", "batch", '["s2"]', 1, 1]);
+
+    const calls: string[] = [];
+    const pgDb = { dialect: "pg", pg: { query: async (sql: string) => { calls.push(sql); return { rows: [] }; } } } as unknown as Db;
+    await migrateNewsDerivedUnique(pgDb);
+    expect(calls[0]).toContain("(site_ids::jsonb)->>0");
+    await expect(migrateNewsDerivedUnique({ dialect: "pg" } as Db)).rejects.toThrow("缺少 pg 连接");
+    await expect(migrateNewsDerivedUnique({ dialect: "sqlite" } as Db)).rejects.toThrow("缺少 sqlite 连接");
   });
 
   it("A 管道人工插入：derived_from=NULL、status=pending，tags/site_ids 数组回读", async () => {
@@ -350,7 +372,7 @@ describe("news_items C 管道批次幂等写入", () => {
 
   it("首次写入：按批内站点逐条插入，返回 inserted=N", async () => {
     const r = await repo.insertDerivedNewsBatch({ derivedFrom: "new-site:2026-12-05", items: items(5), now: 1 });
-    expect(r).toEqual({ skipped: false, inserted: 5 });
+    expect(r).toEqual({ skipped: false, inserted: 5, existing: 0 });
     const rows = db.sqlite!.prepare("SELECT id, status, derived_from FROM news_items ORDER BY id").all() as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(5);
     for (const row of rows) {
@@ -362,7 +384,7 @@ describe("news_items C 管道批次幂等写入", () => {
   it("同批重跑整批跳过：skipped=true、inserted=0、行数不变（AC-N10）", async () => {
     await repo.insertDerivedNewsBatch({ derivedFrom: "new-site:2026-12-05", items: items(5), now: 1 });
     const again = await repo.insertDerivedNewsBatch({ derivedFrom: "new-site:2026-12-05", items: items(5), now: 2 });
-    expect(again).toEqual({ skipped: true, inserted: 0 });
+    expect(again).toEqual({ skipped: true, inserted: 0, existing: 5 });
     expect((db.sqlite!.prepare("SELECT COUNT(*) AS c FROM news_items").get() as { c: number }).c).toBe(5);
   });
 
@@ -376,7 +398,7 @@ describe("news_items C 管道批次幂等写入", () => {
       ],
       now: 1,
     });
-    expect(r).toEqual({ skipped: false, inserted: 2 });
+    expect(r).toEqual({ skipped: false, inserted: 2, existing: 0 });
     const ids = (db.sqlite!.prepare("SELECT id FROM news_items ORDER BY id").all() as Array<{ id: string }>).map((x) => x.id);
     expect(ids).toEqual(["ok-1", "same-1"]); // 第一条同站保留，第二条丢弃
   });
@@ -384,7 +406,7 @@ describe("news_items C 管道批次幂等写入", () => {
   it("不同批次各自独立：同站点可在不同 derived_from 下各插一条", async () => {
     await repo.insertDerivedNewsBatch({ derivedFrom: "new-site:2026-12-05", items: [{ id: "d1", title: "A", publishedAt: 1, siteIds: ["s1"] }], now: 1 });
     const second = await repo.insertDerivedNewsBatch({ derivedFrom: "new-site:2026-12-06", items: [{ id: "d2", title: "B", publishedAt: 2, siteIds: ["s1"] }], now: 2 });
-    expect(second).toEqual({ skipped: false, inserted: 1 });
+    expect(second).toEqual({ skipped: false, inserted: 1, existing: 0 });
     expect((db.sqlite!.prepare("SELECT COUNT(*) AS c FROM news_items").get() as { c: number }).c).toBe(2);
   });
 
@@ -395,7 +417,7 @@ describe("news_items C 管道批次幂等写入", () => {
       items: [{ id: "nos", title: "无站点", publishedAt: 1, siteIds: [] }],
       now: 1,
     });
-    expect(r).toEqual({ skipped: false, inserted: 0 });
+    expect(r).toEqual({ skipped: false, inserted: 0, existing: 0 });
     expect((db.sqlite!.prepare("SELECT COUNT(*) AS c FROM news_items").get() as { c: number }).c).toBe(0);
   });
 });

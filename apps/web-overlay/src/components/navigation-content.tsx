@@ -10,6 +10,7 @@ import { NavigationCategorySection } from '@/components/navigation-category-sect
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
+import { NewsPanel } from '@/components/news/news-panel'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
@@ -157,6 +158,7 @@ export function NavigationContent({
   todayBadge,
   degradedCatalog = false,
   onRetryCatalog,
+  news,
 }: NavigationContentProps) {
   const ssrCardDisplayMode = normalizeCardDisplayMode(initialCardDisplayMode)
   const isMobileViewport = useIsMobileViewport()
@@ -2184,6 +2186,15 @@ export function NavigationContent({
               点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
             <div className="mb-0 sm:mb-2">
+              {/* 快讯栏目（SPEC-NEWS-PILOT §7）：加在卡片流上方，主结构不动；
+                  聚焦单分类/工作台态不显示，避免与分类流抢上下文。 */}
+              {news ? (
+                <NewsPanel
+                  rawItems={news.rawItems}
+                  degraded={news.degraded}
+                  className="mb-2"
+                />
+              ) : null}
               {renderHomeQuickToolsRow()}
             </div>
           ) : null}

@@ -100,25 +100,36 @@ export async function insertDerivedNewsItem(
 }
 
 export interface InsertDerivedNewsBatchResult {
-  /** true = 该 derived_from 批次已存在行，整批跳过（幂等） */
+  /** true = 该批次所有行均已存在、整批 conflict 忽略（幂等） */
   skipped: boolean;
   /** 本次实际插入条数（skipped 时恒 0） */
   inserted: number;
+  /** 本批中因已存在而被 conflict 忽略的条数（并发输家为整批条数） */
+  existing: number;
 }
 
 /**
- * W359：C 管道批次幂等写入（零 Schema 变更、零新索引）。
+ * W359 / 2026-12-08 总管裁定：C 管道批次幂等写入（数据库级原子性）。
  *
- * 幂等键 = `derived_from` 批次标识（如 `new-site:2026-12-05`）：
- *   - 已有该批任意一行 → 整批跳过、返回 {skipped:true, inserted:0}，重跑行数不变；
- *   - 批内按 `siteIds[0]`（主站点）用 Set 去重，同一站点一批只插一次。
+ * 幂等键 = `derived_from` 批次标识（如 `new-site:2026-12-05`）+ 批内主站点
+ * `siteIds[0]`。写入改为**单条多行原子语句** `INSERT ... ON CONFLICT DO NOTHING`：
+ *   - 首次写入：一条语句插完整批，返回 {skipped:false, inserted:N, existing:0}；
+ *   - 同批重跑：所有行命中唯一索引、全部 conflict 忽略，返回
+ *     {skipped:true, inserted:0, existing:N}，行数不变；
+ *   - 双进程并发同批：SQLite 写锁 / PG 唯一索引保证只有一路真正写入，
+ *     另一路整批 conflict，绝不重复写批（旧「先 COUNT 后 INSERT」在双连接下
+ *     会两路都读到 0 而各插一遍，这正是本函数被改掉的原因）。
  *
- * 为什么不需要数据库唯一索引（架构师 W358 双签附注）：`site_ids` 是 JSON 文本列，
- * 跨方言表达式唯一索引不可共用 DDL；且站点 `created_at` 唯一确定其批次日、跨批不可能同站，
- * 加上「补跑只补最近 1 日、不回溯」，`(site_id, derived_from)` 组合语义上不会冲突，
- * 批次幂等 + 批内 Set 已等价覆盖。并发口径：批处理单实例（data_retention maxConcurrency=1）。
+ * 唯一索引 `news_items_derived_uniq` 由新增迁移
+ * `20261208_news_derived_unique` 建立，键为 `(derived_from, site_ids[0])`：
+ * `derived_from` 单独并不唯一（单条派生管道对每个新站都写 `'new-site'`），
+ * 批次内主站点互异才是「一批每站至多一行」的正确判据（契约 §5 的
+ * `UNIQUE(site_ids[0], derived_from)`）。
  *
- * 复杂度：幂等查询 O(N) 单次等值扫（日跑一次）+ 插入 O(K log N)（K=批内站点数 ≤ 抽样上限 5）。
+ * 批内仍按 `siteIds[0]` 预去重，保证同站条目只有第一条进入本批 INSERT；
+ * 无主站点的条目（理论上派生不应出现）跳过。
+ *
+ * 复杂度：单条 INSERT O(K log N)（K=批内站点数 ≤ 抽样上限 5）。
  */
 export async function insertDerivedNewsBatch(
   repo: Repository,
@@ -127,23 +138,47 @@ export async function insertDerivedNewsBatch(
   if (!input.derivedFrom || !input.derivedFrom.trim()) {
     throw new Error("[news] 派生快讯批量写入必须提供非空 derivedFrom");
   }
-  const existing = await repo.raw(
-    "SELECT COUNT(*) AS c FROM news_items WHERE derived_from = ?",
-    [input.derivedFrom],
-  );
-  if (Number(existing[0]?.c ?? 0) > 0) return { skipped: true, inserted: 0 };
 
   const seen = new Set<string>();
-  let inserted = 0;
+  const rows: InsertNewsInput[] = [];
   for (const item of input.items) {
     // 批内去重键 = 主站点（siteIds[0]）；无主站点的条目（理论上派生不应出现）跳过
     const primarySite = item.siteIds?.[0];
     if (!primarySite || seen.has(primarySite)) continue;
     seen.add(primarySite);
-    await insertDerivedNewsItem(repo, { ...item, derivedFrom: input.derivedFrom, now: input.now ?? item.now });
-    inserted += 1;
+    rows.push(item);
   }
-  return { skipped: false, inserted };
+  if (rows.length === 0) return { skipped: false, inserted: 0, existing: 0 };
+
+  const baseNow = input.now ?? Date.now();
+  const placeholders = rows.map(() => "(?,?,?,?,?,?,'approved',?,?,?,?)").join(",");
+  const params: unknown[] = [];
+  for (const item of rows) {
+    const rowNow = item.now ?? baseNow;
+    params.push(
+      item.id,
+      item.title,
+      item.summary ?? "",
+      item.sourceUrl ?? null,
+      item.publishedAt,
+      JSON.stringify(item.tags ?? []),
+      input.derivedFrom,
+      JSON.stringify(item.siteIds ?? []),
+      rowNow,
+      rowNow,
+    );
+  }
+
+  // 单条语句内完成整批插入；ON CONFLICT DO NOTHING 不指定目标，双方言都按
+  // 命中的唯一约束忽略（SQLite / PG 同义），无需为表达式索引写方言专属 conflict target。
+  const inserted = await repo.runCount(
+    `INSERT INTO news_items (id, title, summary, source_url, published_at, tags, status, derived_from, site_ids, created_at, updated_at)
+     VALUES ${placeholders}
+     ON CONFLICT DO NOTHING`,
+    params,
+  );
+
+  return { skipped: inserted === 0, inserted, existing: rows.length - inserted };
 }
 
 /** 按 (status, published_at DESC) 列表，命中 news_items_published_idx；limit 钳制 1..50。 */

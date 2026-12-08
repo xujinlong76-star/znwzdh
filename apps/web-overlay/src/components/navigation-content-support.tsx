@@ -6,6 +6,7 @@ import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 import type { HomeCategoryIndex } from '@/lib/modular/category-index'
+import type { NewsItemDto } from '@/types/news'
 import {
   countCategorySites,
   estimateTruncatedSectionHeight,
@@ -20,6 +21,17 @@ export interface DirectoryLink {
 }
 
 export interface NavigationContentProps {
+  /**
+   * 快讯面板数据（SPEC-NEWS-PILOT-2026-12-04 §3/§7）。
+   * 缺省时整条栏目不渲染；降级时 tab 仍在、内容区如实说明、不渲染条目。
+   */
+  news?: {
+    /** GET /api/news 的 items；null = 中枢不可达（降级，AC-C4） */
+    rawItems: NewsItemDto[] | null
+    /** 是否降级：hubGet 返回 null，或响应自报 degraded */
+    degraded: boolean
+  };
+
   /**
    * 首页初始导航数据：flight 分片后只含前 initialCategoryLimit 个分类
    * 的全量数据（其余分类见 categoryIndex，按需取数）。

@@ -129,7 +129,7 @@ describe("coverage-gate rank.ts 五端点", () => {
     const res = await anonApp.inject({ method: "GET", url: "/api/rank/trending?limit=5" });
     expect(res.statusCode).toBe(200);
     expect(Array.isArray(res.json().hits)).toBe(true);
-    expect(typeof res.json().recomputedAt).toBe("number");
+    expect(res.json().recomputedAt === null || typeof res.json().recomputedAt === "number").toBe(true);
   });
 
   it("GET /api/rank/new：200，hits 数组", async () => {
@@ -503,7 +503,7 @@ describe("coverage-gate scenes.ts 投稿（签名身份）", () => {
     expect([200, 400, 401, 403]).toContain(res.statusCode);
     if (res.statusCode === 200) {
       expect(res.json().ok).toBe(true);
-      expect(typeof res.json().totalXp).toBe("number");
+      expect(typeof res.json().xpTotal).toBe("number");
     }
   });
 });

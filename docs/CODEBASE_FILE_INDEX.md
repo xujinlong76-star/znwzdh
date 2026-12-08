@@ -500,7 +500,7 @@
 | `apps/api/test/me-write-scope.test.ts` | 245 |
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
 | `apps/api/test/metrics-format.test.ts` | 838 |
-| `apps/api/test/navigation-shards.test.ts` | 363 |
+| `apps/api/test/navigation-shards.test.ts` | 357 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
 | `apps/api/test/navigation-snapshot.test.ts` | 171 |
 | `apps/api/test/navigation-write-bulk.test.ts` | 311 |
@@ -542,7 +542,7 @@
 | `apps/api/test/price-api.test.ts` | 698 |
 | `apps/api/test/public-pages-api.test.ts` | 276 |
 | `apps/api/test/rank-recompute-audit-log.test.ts` | 58 |
-| `apps/api/test/rate-limit-envelope.test.ts` | 177 |
+| `apps/api/test/rate-limit-envelope.test.ts` | 180 |
 | `apps/api/test/readonly-token-write-gate.test.ts` | 268 |
 | `apps/api/test/recipes-ai-cache-key.test.ts` | 386 |
 | `apps/api/test/recipes-validation.test.ts` | 191 |

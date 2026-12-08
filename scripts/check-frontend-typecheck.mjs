@@ -25,6 +25,8 @@
  *   node scripts/check-frontend-typecheck.mjs --json
  *
  * 退出码：0 达标；1 超阈值；2 执行失败（tsc 起不来等）。
+ * 2026-12-08 修复：tsc 被 OOM kill 时本脚本先印 ✅ 再 exit 2（误报通过）；
+ * 现改为先确认 tsc 正常跑完（或至少解析到了 error TS 行），再印通过行。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -33,7 +35,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB = join(ROOT, "apps", "web");
-const TSC = join(ROOT, "node_modules", "typescript", "bin", "tsc");
+// 测试接缝：NAVHUB_TSC_BIN 覆盖 tsc 可执行文件路径，仅供回归测试注入假 tsc
+// （模拟 OOM kill 等异常退出）；正常使用不设。
+const TSC = process.env.NAVHUB_TSC_BIN || join(ROOT, "node_modules", "typescript", "bin", "tsc");
 const argv = process.argv.slice(2);
 const P = "[frontend-typecheck] ";
 
@@ -55,6 +59,7 @@ if (!existsSync(join(WEB, "tsconfig.json"))) {
 
 let raw = "";
 let exitCode = 0;
+let signal = null;
 try {
   raw = execFileSync(process.execPath, [TSC, "--noEmit", "-p", join(WEB, "tsconfig.json")], {
     cwd: WEB,
@@ -63,9 +68,11 @@ try {
     maxBuffer: 64 * 1024 * 1024,
   });
 } catch (err) {
-  // tsc 有类型错误时退出码非 0，错误信息在 stdout/stderr 里
+  // tsc 有类型错误时退出码非 0，错误信息在 stdout/stderr 里；
+  // 被信号杀死时（如 OOM kill）err.status 为 null、err.signal 为信号名。
   raw = String(err.stdout ?? "") + String(err.stderr ?? "");
   exitCode = typeof err.status === "number" ? err.status : 1;
+  signal = typeof err.signal === "string" ? err.signal : null;
 }
 
 const errorLines = raw
@@ -75,8 +82,27 @@ const errorLines = raw
 
 const count = errorLines.length;
 
+// tsc 未正常跑完（退出码非 0 且无可解析错误行，如 OOM 被杀）时，本次检查不成立。
+// --max 放宽只针对“有错误行但未超阈值”的情形，不适用于 tsc 根本没跑完。
+const completed = exitCode === 0 || count > 0;
+
 if (argv.includes("--json")) {
-  console.log(JSON.stringify({ ok: count <= maxErrors, count, maxErrors, errors: errorLines }, null, 2));
+  console.log(
+    JSON.stringify({ ok: completed && count <= maxErrors, count, maxErrors, exitCode, signal, errors: errorLines }, null, 2),
+  );
+}
+
+if (!completed) {
+  // 关键：通过行必须在确认 tsc 正常跑完之后才印。之前 ✅ 先印、后检查，
+  // tsc 被 OOM kill（exit 2、无 error TS 行）时也会先印出“✅ 前端 tsc 通过：错误 0 个”。
+  console.error(
+    P +
+      "❌ tsc 未完成：退出码 " +
+      exitCode +
+      (signal ? "（信号 " + signal + "，疑似 OOM 被杀）" : "") +
+      "，且未解析到 error TS 行；本次不计为通过",
+  );
+  process.exit(2);
 }
 
 if (argv.includes("--list") || count > maxErrors) {
@@ -90,8 +116,4 @@ if (count > maxErrors) {
 }
 
 console.log(P + "✅ 前端 tsc 通过：错误 " + count + " 个（阈值 " + maxErrors + "）");
-if (exitCode !== 0 && count === 0) {
-  console.error(P + "⚠️ tsc 退出码非 0 但没解析到 error TS 行，可能输出格式变了");
-  process.exit(2);
-}
 process.exit(0);

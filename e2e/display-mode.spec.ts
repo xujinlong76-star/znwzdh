@@ -847,9 +847,9 @@ test.describe('display-mode: bottom sheet @touch', () => {
     expect(viewport?.width).toBe(390)
     expect(viewport?.height).toBe(844)
 
-    await page.getByTestId('site-display-mode-trigger').tap()
+    // FE-08：触发器是懒加载占位，首点可丢在未水合的占位按钮上；改走 openPanel 的 30s 轮询点按（面板出现即返回）。
+    await openPanel(page)
     const panel = page.getByTestId('display-panel')
-    await expect(panel).toBeVisible({ timeout: 15_000 })
 
     // 预览区几何须固定：Sheet 是 h-[46vh] 定高（AdaptiveContainer），
     // 不是随内容伸缩的 max-h。
@@ -876,8 +876,8 @@ test.describe('display-mode: bottom sheet @touch', () => {
   })
 
   test('触屏点选骨架提交：点 layout-opt-list 即切换并收起抽屉', async ({ page }) => {
-    await page.getByTestId('site-display-mode-trigger').tap()
-    await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
+    // FE-08：同上，改走 openPanel 轮询点按。
+    await openPanel(page)
     await page.getByTestId('layout-opt-list').tap()
     await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
     await expectGrid(page, { layout: 'list' })

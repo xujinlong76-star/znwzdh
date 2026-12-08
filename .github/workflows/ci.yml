@@ -1263,7 +1263,7 @@ jobs:
              [ "${{ needs.audit.result }}" != "success" ] || \
              [ "${{ needs.coverage.result }}" != "success" ] || \
              [ "${{ needs.mcp-http-smoke.result }}" != "success" ] || \
-             [ "${{ needs.verify-gates.result }}" != "success" ] || \\
+             [ "${{ needs.verify-gates.result }}" != "success" ] || \
              [ "${{ needs.test-egress-proxy.result }}" != "success" ]; then
             echo "CI 检查未全部通过！"
             echo "SQLite:   ${{ needs.test-sqlite.result }}"

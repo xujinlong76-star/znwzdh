@@ -4549,7 +4549,7 @@
 
 | 文件 | 行数 |
 | :--- | ---: |
-| `packages/mcp/package.json` | 27 |
+| `packages/mcp/package.json` | 36 |
 | `packages/mcp/src/handlers.ts` | 53 |
 | `packages/mcp/src/handlers/algorithms.ts` | 128 |
 | `packages/mcp/src/handlers/catalog.ts` | 191 |

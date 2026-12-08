@@ -180,9 +180,9 @@ describe('countdownParts', () => {
   })
 })
 
-describe('考试清单只含已核实的十二场', () => {
-  it('恰好十二场，首日与核实日期一致', () => {
-    expect(EXAMS.map((e) => e.id)).toEqual(['guokao', 'cet', 'shengkao', 'jiaoshi-mianshi', 'jundui-wenzhi', 'jingkao', 'kaoyan', 'chengkao', 'jiangsu-zikao', 'guangdong-zikao', 'guangdong-zikao-2027-01', 'shanghai-zikao'])
+describe('考试清单只含已核实的十三场', () => {
+  it('恰好十三场，首日与核实日期一致', () => {
+    expect(EXAMS.map((e) => e.id)).toEqual(['guokao', 'cet', 'shengkao', 'jiaoshi-mianshi', 'jundui-wenzhi', 'jingkao', 'kaoyan', 'chengkao', 'jiangsu-zikao', 'guangdong-zikao', 'guangdong-zikao-2027-01', 'shanghai-zikao', 'xizang-shengkao'])
     expect(EXAMS.map((e) => e.startISO)).toEqual([
       '2026-11-29',
       '2026-12-12',
@@ -196,6 +196,7 @@ describe('考试清单只含已核实的十二场', () => {
       '2026-10-24', // 广东自考（与江苏自考同日）
       '2027-01-09', // 广东自考·1月（2027 年 1 月考期，C4 新增）
       '2026-10-24', // 上海自考（与江苏/广东自考同日）
+      '2026-12-26', // 西藏省考（2027 年度单独招考，441 轮新增）
     ])
   })
 

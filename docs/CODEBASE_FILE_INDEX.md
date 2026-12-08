@@ -17,7 +17,7 @@
 | `apps/api` | 555 | 552 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9603 | 3042 | 6561 |
+| `apps/web-overlay` | 9604 | 3043 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 357 | 356 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11711** | **5039** | **6671** |
+| **合计** | **11712** | **5040** | **6671** |
 
 ## `根级文件`
 
@@ -3344,6 +3344,7 @@
 | `apps/web-overlay/test/navigation-card-thumbnail.test.ts` | 299 |
 | `apps/web-overlay/test/navigation-catalog-read.test.ts` | 402 |
 | `apps/web-overlay/test/navigation-category-api.test.ts` | 203 |
+| `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 348 |
 | `apps/web-overlay/test/navigation-endpoints.test.ts` | 45 |
 | `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 121 |

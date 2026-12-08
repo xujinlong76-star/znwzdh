@@ -39,8 +39,8 @@
 | :--- | ---: |
 | `security/egress-proxy/Dockerfile` | 12 |
 | `security/egress-proxy/go.mod` | 3 |
-| `security/egress-proxy/main.go` | 268 |
-| `security/egress-proxy/main_test.go` | 164 |
+| `security/egress-proxy/main.go` | 292 |
+| `security/egress-proxy/main_test.go` | 185 |
 
 ## `根级文件`
 

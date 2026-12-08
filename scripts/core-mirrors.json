@@ -1,5 +1,5 @@
 {
-  "_comment": "core → 前端运行时镜像清单（单一事实源登记处）。mode: verbatim = 逐字节镜像，由 sync-core-mirrors.mjs 生成并守门；adapter = 前端有意保留浏览器适配层，不自动同步，需人工复核；external = 已有独立 parity 测试（plugin-manifest）。",
+  "_comment": "core → 前端运行时镜像清单（单一事实源登记处）。mode: verbatim = 逐字节镜像，由 sync-core-mirrors.mjs 生成并守门；adapter = 前端有意保留浏览器适配层，不自动同步，需人工复核；external = 已有独立 parity 测试（plugin-manifest）；vendored = 同构副本三处（health-state / shortlink-target / uncategorized-id），由 sync-vendored.mjs 按 verbatim / constant / behavior 三模式守门（原 vendored.manifest.json 已并入本文件，R3-46）。",
   "verbatim": [
     {
       "name": "architecture-recipe",
@@ -124,6 +124,34 @@
       "source": "packages/core/src/plugin-manifest.ts",
       "target": "apps/web-overlay/src/lib/plugins/plugin-manifest.ts",
       "why": "已有独立 parity 守门（apps/web-overlay/test/plugin-manifest-parity.test.ts），不重复造闸门"
+    }
+  ],
+  "vendored": [
+    {
+      "id": "health-state",
+      "mode": "verbatim",
+      "source": "packages/core/src/health-state.ts",
+      "copy": "apps/web-overlay/src/lib/health-state.ts",
+      "parityTest": "apps/web-overlay/test/health-state-parity.test.ts",
+      "reason": "体检状态机：面板与只读 API 必须同一份实现；镜像只含 overlay，不能跨包 import"
+    },
+    {
+      "id": "shortlink-target",
+      "mode": "behavior",
+      "source": "packages/core/src/mcp-schemas.ts",
+      "copy": "apps/web-overlay/src/lib/shortlink-target.ts",
+      "symbol": "isInternalShortLinkTarget",
+      "parityTest": "apps/web-overlay/test/shortlink-target.test.ts",
+      "reason": "短链目标校验：core 侧在 mcp-schemas 里，前端只能同构复制；两侧用例各自钉住同一张表"
+    },
+    {
+      "id": "uncategorized-id",
+      "mode": "constant",
+      "source": "packages/core/src/taxonomy-governance.ts",
+      "copy": "apps/web-overlay/src/lib/seo/category-url.ts",
+      "symbol": "UNCATEGORIZED_CATEGORY_ID",
+      "parityTest": "apps/web-overlay/test/category-url.test.ts",
+      "reason": "「未分类」固定 id：前端不依赖 core，只能重复一份常量"
     }
   ]
 }

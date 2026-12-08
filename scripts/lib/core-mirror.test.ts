@@ -205,6 +205,7 @@ describe('清单解析', () => {
     expect(m.verbatim).toHaveLength(1)
     expect(m.adapter).toEqual([])
     expect(m.external).toEqual([])
+    expect(m.vendored).toEqual([])
   })
 })
 
@@ -268,14 +269,16 @@ describe('未登记副本反向发现（findUnregisteredMirrors）', () => {
     expect(findings).toEqual([])
   })
 
-  it('vendored.manifest 登记的副本不报', () => {
-    const manifest = parseManifest(JSON.stringify({}))
+  it('core-mirrors.json 的 vendored 一节登记的副本不报', () => {
+    const manifest = parseManifest(
+      JSON.stringify({
+        vendored: [{ source: 'packages/core/src/health-state.ts', copy: 'apps/web-overlay/src/lib/health-state.ts' }],
+      }),
+    )
     const findings = findUnregisteredMirrors({
       coreFiles: [core('packages/core/src/health-state.ts', 'export function derive() {}\n')],
       overlayFiles: [ovl('apps/web-overlay/src/lib/health-state.ts', '/** 同步副本说明 */\nexport function derive() {}\n')],
-      registeredPairs: registeredMirrorPairs(manifest, [
-        { source: 'packages/core/src/health-state.ts', copy: 'apps/web-overlay/src/lib/health-state.ts' },
-      ]),
+      registeredPairs: registeredMirrorPairs(manifest, manifest.vendored),
     })
     expect(findings).toEqual([])
   })

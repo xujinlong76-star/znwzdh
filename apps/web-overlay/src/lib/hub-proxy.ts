@@ -200,6 +200,9 @@ export function isLongRunningPath(path: string[] | string, method?: string): boo
   if (segments[0] === 'sites' && LONG_RUNNING_SITE_ACTIONS.has(segments[segments.length - 1])) return true
   // `/plugins/:slug/ai-audit` 的动作在末段，`/plugins/pre-audit` 在第二段 → 统一看是否命中动作名
   if (segments[0] === 'plugins' && LONG_RUNNING_PLUGIN_ACTIONS.has(segments[segments.length - 1])) return true
+  // 站点发现采集立即执行与一键试采诊断：需串行抓取多目标并含礼貌限速（20–60 秒），不能按 30 秒提前掐断
+  if (segments[0] === 'admin' && segments[1] === 'crawl-sources' && segments[segments.length - 1] === 'run') return true
+  if (segments[0] === 'admin' && segments[1] === 'crawl' && segments[2] === 'probe-preview') return true
   // 精确的 `ai` 段：/user/ai/config、/admin/ai/config、/user/ai/plugin/generate
   return segments.includes('ai')
 }

@@ -22,6 +22,7 @@ import {
   FolderHeart,
   KeyRound,
   Package,
+  Radar,
   Search,
   Settings2,
   ShieldCheck,
@@ -31,6 +32,7 @@ import {
 import { CARD_DENSITY_OPTIONS, readLocalUserSettings, type UserSettingsModel } from '@/lib/user-settings'
 import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { WATCHLIST_STORAGE_KEY, sanitizeWatchEntry } from '@/lib/watchlist'
+import { readLocalCrawlResultsCount } from '@/lib/user-crawl-local-store'
 import { fetchPlugins } from '@/lib/navhub-api'
 
 /** U-92：插件徽章中性文案。失败 / total<=0 / 未取到数时都落这里，永不回落硬编码总数。 */
@@ -189,6 +191,14 @@ const GROUPS: readonly GroupDefinition[] = [
         badgeKey: 'custom',
         defaultBadge: '自由排版',
       },
+      {
+        href: '/me/crawl',
+        label: '个人采集',
+        hint: '云端存配置 · 结果仅存本机',
+        icon: Radar,
+        badgeKey: 'crawl',
+        defaultBadge: '本机隐私',
+      },
     ],
   },
   {
@@ -331,9 +341,12 @@ export function EntryGroups({
       watchlistCount = 0
     }
 
+    const localCrawlCount = readLocalCrawlResultsCount()
+
     setTelemetry({
       favorites: typeof favCount === 'number' && favCount > 0 ? `${favCount} 个站点` : 'E2EE 加密',
       watchlist: resolveWatchlistBadge(watchlistCount),
+      crawl: localCrawlCount > 0 ? `本机 ${localCrawlCount} 条` : '本机隐私',
       settings: `${densityLabel}密度`,
       history: typeof searchesCount === 'number' && searchesCount > 0
         ? `${searchesCount} 条记录`

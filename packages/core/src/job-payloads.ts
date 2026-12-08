@@ -129,6 +129,14 @@ export const JobPayloadSchemas = {
       limit: z.number().int().min(1).max(5000).optional(),
     })
     .strict(),
+
+  crawl_sources: z
+    .object({
+      sourceId: z.string().min(1).max(128).optional(),
+      maxUrlsPerSource: z.number().int().min(1).max(100).optional(),
+      maxSources: z.number().int().min(1).max(20).optional(),
+    })
+    .strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

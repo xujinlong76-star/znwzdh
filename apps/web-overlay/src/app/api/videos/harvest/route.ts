@@ -7,6 +7,7 @@ import {
   clampPositiveInt,
   sanitizePlatforms,
 } from '@/lib/video-harvest-service'
+import { getVideoHarvestSchedulerStatus } from '@/lib/video-harvest-scheduler'
 import { HarvestBusyError } from '@/lib/video-task-queue'
 import { VideoShrinkBlockedError } from '@/lib/video-harvester'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
@@ -107,6 +108,7 @@ export async function GET(request: Request) {
       historyCount: (data.replacementHistory || []).length,
       categories: categoryStats,
       runtime: videoMetricsSnapshot(),
+      scheduler: getVideoHarvestSchedulerStatus(),
       /**
        * 这份统计来自哪一层：`fresh`（直连中枢）/ `cached`（进程内或 Data Cache）。
        * 降级时必须让调用方看见 —— 否则「缓存里的旧数字」和「实时数字」长得一模一样，

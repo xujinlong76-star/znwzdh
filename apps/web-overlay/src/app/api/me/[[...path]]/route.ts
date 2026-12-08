@@ -126,6 +126,13 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
         { headers: { 'cache-control': 'no-store' } },
       )
     }
+    if (method === 'GET' && path.length === 1 && path[0] === 'crawl-configs') {
+      // 匿名访问「个人采集」时回空 + anonymous:true（0 条 401 红错）；本机配置仍可照常编辑。
+      return NextResponse.json(
+        { ok: true, items: [], updatedAt: 0, anonymous: true },
+        { headers: { 'cache-control': 'no-store' } },
+      )
+    }
     return NextResponse.json({ error: '未登录' }, { status: 401, headers: { 'cache-control': 'no-store' } })
   }
 
@@ -387,9 +394,11 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   // 固定路径也不例外；本文件至此不再有任何裸 fetch。
   try {
     const target = buildPinnedHubUrl(HUB_BASE, ['me', ...path], request.nextUrl.search || '').toString()
+    // 个人无状态采集与智能探测需抓取目标页，单独放宽至 60 秒；其余 /api/me/* 保持 15 秒
+    const reqTimeoutMs = path[0] === 'crawl' && (path[1] === 'run' || path[1] === 'probe') ? 60_000 : TIMEOUT_MS
     const { response: upstream } = await guardedFetch(
       target,
-      { ...hubGuardOptions(HUB_BASE), timeoutMs: TIMEOUT_MS, maxBytes: 16 * 1024 * 1024 },
+      { ...hubGuardOptions(HUB_BASE), timeoutMs: reqTimeoutMs, maxBytes: 16 * 1024 * 1024 },
       {
         method,
         headers,

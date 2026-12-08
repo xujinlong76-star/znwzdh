@@ -28,6 +28,22 @@ export type ThemePreference = "light" | "dark" | "system" | null;
 
 export type TemperatureUnit = "celsius" | "fahrenheit";
 
+/** 用户个人采集配置（可云端保存；采集结果严格仅保存在用户本机浏览器） */
+export interface UserCrawlConfigItem {
+  id: string;
+  name: string;
+  url: string;
+  kind: "sitemap" | "rss" | "page";
+  maxUrls: number;
+  intervalMinutes: number;
+  enabled: boolean;
+  tags: string[];
+  includeKeywords: string[];
+  excludeKeywords: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** 天气城市偏好：/weather 选定的城市（id 为内置 key 或搜索不透明 id；坐标只用于过期后重搜匹配） */
 export interface WeatherCityPreference {
   id: string;
@@ -58,6 +74,8 @@ export interface ExtendedUserPreferences {
   weatherCity: WeatherCityPreference | null;
   /** 账号级温度单位偏好（跨设备；缺省 °C，与 /weather 页和天气挂件同源） */
   tempUnit: TemperatureUnit;
+  /** 账号级个人采集配置列表（仅存配置，最多 20 条；采集结果绝不存云端） */
+  crawlConfigs: UserCrawlConfigItem[];
 }
 
 export interface UserSettingsRecord extends ExtendedUserPreferences {
@@ -84,6 +102,7 @@ export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
   hiddenHomeModules: [],
   weatherCity: null,
   tempUnit: "celsius",
+  crawlConfigs: [],
 };
 
 const VALID_ENGINES = new Set<SearchEngineId>(["internal", "google", "baidu", "bing", "sogou", "duckduckgo", "github", "perplexity"]);
@@ -154,7 +173,69 @@ export function parseExtendedPreferences(raw: unknown): ExtendedUserPreferences 
       : [],
     weatherCity: parseWeatherCityPreference(parsed.weatherCity),
     tempUnit: parsed.tempUnit === "fahrenheit" ? "fahrenheit" : "celsius",
+    crawlConfigs: parseUserCrawlConfigs(parsed.crawlConfigs),
   };
+}
+
+const VALID_USER_CRAWL_KINDS = new Set<UserCrawlConfigItem["kind"]>(["sitemap", "rss", "page"]);
+
+/** 个人采集配置列表形状收口：最多 20 条、按 id 去重、参数钳制、只收 http/https URL */
+export function parseUserCrawlConfigs(raw: unknown): UserCrawlConfigItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: UserCrawlConfigItem[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (out.length >= 20) break;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const r = item as Record<string, unknown>;
+    const id = typeof r.id === "string" ? r.id.trim().slice(0, 64) : "";
+    const urlRaw = typeof r.url === "string" ? r.url.trim().slice(0, 2048) : "";
+    if (!id || seen.has(id) || !urlRaw) continue;
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(urlRaw);
+    } catch {
+      continue;
+    }
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") continue;
+    if (parsedUrl.username || parsedUrl.password) continue;
+    seen.add(id);
+    const kind = VALID_USER_CRAWL_KINDS.has(r.kind as UserCrawlConfigItem["kind"])
+      ? (r.kind as UserCrawlConfigItem["kind"])
+      : "rss";
+    const name = (typeof r.name === "string" ? r.name.trim() : "").slice(0, 80) || parsedUrl.hostname;
+    const maxRaw = Number(r.maxUrls);
+    const maxUrls = Number.isFinite(maxRaw) ? Math.max(1, Math.min(15, Math.floor(maxRaw))) : 10;
+    const intRaw = Number(r.intervalMinutes);
+    const intervalMinutes = Number.isFinite(intRaw) ? Math.max(15, Math.min(10080, Math.floor(intRaw))) : 360;
+    const tags = Array.isArray(r.tags)
+      ? [...new Set(r.tags.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 24)).filter(Boolean))].slice(0, 8)
+      : [];
+    const includeKeywords = Array.isArray(r.includeKeywords)
+      ? [...new Set(r.includeKeywords.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 32)).filter(Boolean))].slice(0, 16)
+      : [];
+    const excludeKeywords = Array.isArray(r.excludeKeywords)
+      ? [...new Set(r.excludeKeywords.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 32)).filter(Boolean))].slice(0, 16)
+      : [];
+    const now = Date.now();
+    const createdAt = typeof r.createdAt === "number" && Number.isFinite(r.createdAt) ? r.createdAt : now;
+    const updatedAt = typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt) ? r.updatedAt : now;
+    out.push({
+      id,
+      name,
+      url: parsedUrl.toString(),
+      kind,
+      maxUrls,
+      intervalMinutes,
+      enabled: typeof r.enabled === "boolean" ? r.enabled : true,
+      tags,
+      includeKeywords,
+      excludeKeywords,
+      createdAt,
+      updatedAt,
+    });
+  }
+  return out;
 }
 
 /** 天气城市偏好只做形状收口：坏结构归 null（默认上海），不抛错、不猜城市 */
@@ -264,6 +345,7 @@ export async function updateUserSettings(
     // weatherCity 同理允许显式写 null（清除后回默认上海）
     weatherCity: patch.weatherCity !== undefined ? patch.weatherCity : current.weatherCity,
     tempUnit: patch.tempUnit ?? current.tempUnit,
+    crawlConfigs: patch.crawlConfigs !== undefined ? patch.crawlConfigs : current.crawlConfigs,
   });
 
   const next: UserSettingsRecord = {
@@ -313,6 +395,26 @@ export async function updateUserSettings(
   }
   return next;
   });
+}
+
+/** 读取某用户的云端采集配置列表（仅配置，不含采集结果） */
+export async function getUserCrawlConfigs(
+  repo: Repository,
+  identity: string,
+): Promise<{ items: UserCrawlConfigItem[]; updatedAt: number }> {
+  const settings = await getUserSettings(repo, identity);
+  return { items: settings.crawlConfigs, updatedAt: settings.updatedAt };
+}
+
+/** 保存某用户的云端采集配置列表（仅配置，最多 20 条） */
+export async function saveUserCrawlConfigs(
+  repo: Repository,
+  identity: string,
+  items: UserCrawlConfigItem[],
+): Promise<{ items: UserCrawlConfigItem[]; updatedAt: number }> {
+  const sanitized = parseUserCrawlConfigs(items);
+  const updated = await updateUserSettings(repo, identity, { crawlConfigs: sanitized });
+  return { items: updated.crawlConfigs, updatedAt: updated.updatedAt };
 }
 
 // 删除某身份的设置行

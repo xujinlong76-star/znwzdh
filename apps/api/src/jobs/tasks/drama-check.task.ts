@@ -28,7 +28,8 @@
  */
 import type { AppContext} from "../../context.ts";
 import type { JobRunHandle} from "../../jobs.ts";
-import { makeGuardedHotlistFetch, type HotlistFetch} from "../../hotlist/refresh.ts";
+import type { HotlistFetch } from "../../hotlist/refresh.ts";
+import { makeGuardedDramaFetch } from "../../drama/trusted-hosts.ts";
 import { dramaKeyFor, loadDramaFeaturedForCheck, type DramaFeatured} from "../../drama/featured.ts";
 import { parseRankingEpisode} from "../../drama/ranking.ts";
 import { parseZongyimiSubject} from "../../drama/zongyimi.ts";
@@ -90,7 +91,7 @@ async function recordDramaFailure(ctx: AppContext, dramaKey: string, now: number
  */
 export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDeps = {}): Promise<void> {
  const now = (deps.now?? Date.now)();
- const fetchImpl = deps.fetchImpl?? makeGuardedHotlistFetch(ctx);
+ const fetchImpl = deps.fetchImpl?? makeGuardedDramaFetch(ctx);
  const loaded = deps.dramas? { dramas: deps.dramas, skipped: 0, path: null as string | null}: loadDramaFeaturedForCheck();
  const summary: DramaCheckSummary = {
  checked: 0,

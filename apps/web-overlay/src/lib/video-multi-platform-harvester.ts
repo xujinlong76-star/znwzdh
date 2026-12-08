@@ -1030,7 +1030,151 @@ async function harvestDailymotionChannel(
   return results
 }
 
-// 按关键词从 TED 采集演讲：先试 talks.json，失败降级解析搜索页的 __NEXT_DATA__
+const TED_CDN_RSS_URL = 'https://pa.tedcdn.com/feeds/talks.rss'
+const TED_RSS_CACHE_TTL_MS = 6 * 60 * 60 * 1000
+
+export interface TedRssTalkEntry {
+  slug: string
+  title: string
+  speaker: string
+  canonicalUrl: string
+  description: string
+  duration?: number
+  publishedAt?: string
+  thumbnail?: string
+}
+
+let tedRssCache: { items: TedRssTalkEntry[]; fetchedAt: number } | null = null
+let tedRssInflight: Promise<TedRssTalkEntry[]> | null = null
+
+/** 仅供测试清理 TED RSS 缓存。 */
+export function resetTedRssCacheForTest(): void {
+  tedRssCache = null
+  tedRssInflight = null
+}
+
+function stripRssCdata(raw: string): string {
+  return stripHtmlTags(raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function parseItunesDurationSec(raw: string): number | undefined {
+  const s = raw.trim()
+  if (!s) return undefined
+  if (/^\d+$/.test(s)) {
+    const n = Number(s)
+    return Number.isFinite(n) && n > 0 ? n : undefined
+  }
+  const parts = s.split(':').map((p) => Number(p))
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return undefined
+  if (parts.length === 2) return parts[0]! * 60 + parts[1]!
+  if (parts.length === 3) return parts[0]! * 3600 + parts[1]! * 60 + parts[2]!
+  return undefined
+}
+
+/** 解析 TED 官方 CDN RSS（`pa.tedcdn.com/feeds/talks.rss`）前 N 条演讲条目。 */
+export function parseTedRssItems(xml: string, maxItems = 400): TedRssTalkEntry[] {
+  const items: TedRssTalkEntry[] = []
+  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi
+  let m: RegExpExecArray | null
+  while ((m = itemRe.exec(xml)) !== null && items.length < maxItems) {
+    const block = m[1] ?? ''
+    const rawTitle = stripRssCdata(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(block)?.[1] ?? '')
+    if (!rawTitle) continue
+    const pipeIdx = rawTitle.lastIndexOf(' | ')
+    const title = pipeIdx > 0 ? rawTitle.slice(0, pipeIdx).trim() : rawTitle
+    const speaker =
+      (pipeIdx > 0 ? rawTitle.slice(pipeIdx + 3).trim() : '') ||
+      stripRssCdata(/<itunes:author\b[^>]*>([\s\S]*?)<\/itunes:author>/i.exec(block)?.[1] ?? '') ||
+      'TED Speaker'
+
+    const rawLink = stripRssCdata(/<link\b[^>]*>([\s\S]*?)<\/link>/i.exec(block)?.[1] ?? '')
+    const guid = stripRssCdata(/<guid\b[^>]*>([\s\S]*?)<\/guid>/i.exec(block)?.[1] ?? '')
+    const canonicalUrl = rawLink.startsWith('http://')
+      ? rawLink.replace(/^http:\/\//i, 'https://')
+      : rawLink.startsWith('https://')
+        ? rawLink
+        : guid
+          ? `https://www.ted.com/talks/${encodeURIComponent(guid)}`
+          : ''
+    if (!canonicalUrl) continue
+
+    let slug = guid
+    try {
+      const seg = new URL(canonicalUrl).pathname.split('/').filter(Boolean).pop()
+      if (seg) slug = seg
+    } catch {
+      // 保留 guid
+    }
+    if (!slug) continue
+
+    const desc = stripRssCdata(/<description\b[^>]*>([\s\S]*?)<\/description>/i.exec(block)?.[1] ?? '').slice(0, 400)
+    const durRaw = stripRssCdata(/<itunes:duration\b[^>]*>([\s\S]*?)<\/itunes:duration>/i.exec(block)?.[1] ?? '')
+    const pubRaw = stripRssCdata(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i.exec(block)?.[1] ?? '')
+    const thumb =
+      /<itunes:image\b[^>]*href=["']([^"']+)["']/i.exec(block)?.[1] ??
+      /<media:thumbnail\b[^>]*url=["']([^"']+)["']/i.exec(block)?.[1] ??
+      undefined
+
+    let publishedAt: string | undefined
+    if (pubRaw) {
+      const d = new Date(pubRaw)
+      if (!Number.isNaN(d.getTime())) publishedAt = d.toISOString()
+    }
+
+    items.push({
+      slug,
+      title,
+      speaker,
+      canonicalUrl,
+      description: desc,
+      duration: parseItunesDurationSec(durRaw),
+      publishedAt,
+      thumbnail: thumb,
+    })
+  }
+  return items
+}
+
+async function loadTedRssCatalog(fetchImpl: typeof fetch): Promise<TedRssTalkEntry[]> {
+  if (tedRssCache && Date.now() - tedRssCache.fetchedAt < TED_RSS_CACHE_TTL_MS) {
+    return tedRssCache.items
+  }
+  if (!tedRssInflight) {
+    tedRssInflight = (async () => {
+      try {
+        const res = await fetchImpl(TED_CDN_RSS_URL, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            Accept: 'application/rss+xml, application/xml, text/xml, */*',
+          },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (!res.ok) return []
+        const xml = await res.text()
+        const parsed = parseTedRssItems(xml, 400)
+        if (parsed.length > 0) {
+          tedRssCache = { items: parsed, fetchedAt: Date.now() }
+        }
+        return parsed
+      } catch {
+        return []
+      }
+    })().finally(() => {
+      tedRssInflight = null
+    })
+  }
+  return tedRssInflight
+}
+
+// 按关键词从 TED 采集演讲：先试 talks.json，失败降级解析 __NEXT_DATA__，再降级官方 CDN RSS 缓存检索
 async function harvestTedChannel(
   kw: string,
   options: {
@@ -1089,6 +1233,33 @@ async function harvestTedChannel(
         }
       } catch {
         // 捕获
+      }
+    }
+
+    // 3. 当 www.ted.com 触发 403 反爬时，降级至官方 CDN RSS 缓存检索（pa.tedcdn.com/feeds/talks.rss）
+    if (talks.length === 0) {
+      const catalog = await loadTedRssCatalog(fetchImpl)
+      if (catalog.length > 0) {
+        const tokens = kw
+          .toLowerCase()
+          .split(/[\s,，、/+]+/)
+          .map((t) => t.trim())
+          .filter((t) => t.length >= 2)
+        const matched = catalog.filter((entry) => {
+          if (tokens.length === 0) return true
+          const hay = `${entry.title} ${entry.speaker} ${entry.description}`.toLowerCase()
+          return tokens.some((tok) => hay.includes(tok))
+        })
+        talks = matched.slice(0, Math.max(limitPerKeyword * 2, 6)).map((entry) => ({
+          slug: entry.slug,
+          title: entry.title,
+          canonicalUrl: entry.canonicalUrl,
+          description: entry.description,
+          duration: entry.duration,
+          publishedAt: entry.publishedAt,
+          presenterDisplayName: entry.speaker,
+          primary_image_tag: entry.thumbnail,
+        }))
       }
     }
 

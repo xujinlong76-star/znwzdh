@@ -24,8 +24,8 @@ export interface SoduanjuSubjectInfo {
   releasedAt: string | null;
 }
 
-const FINISHED_BADGE_RE =
-  /<span class="font-medium text-primary dark:text-accent-light">已完结<\/span>/;
+// 放宽样式类名耦合：源站改 Tailwind 类名时仍可凭语义标签识别「已完结」，同时兼容原样式结构
+const FINISHED_BADGE_RE = /<span[^>]*>\s*已完结\s*<\/span>/;
 const FULL_EPISODES_RE = /全\s*(\d+)\s*集/g;
 /** 备用模式：连载中写法，尚未观测到真实样本（见模块注释）。 */
 const UPDATED_EPISODES_RE = /(?:更新至第|已更新)\s*(\d+)\s*集/g;

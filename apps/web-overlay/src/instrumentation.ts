@@ -38,6 +38,15 @@ export async function register() {
     console.error('[VideoHealthScheduler] 启动失败（巡检不会自动运行，手动入口仍可用）:', error)
   }
 
+  // 视频自动采集定时调度（默认每 24 小时一轮，首轮延迟 5 分钟错开健康巡检；
+  // 环境变量见 lib/video-harvest-scheduler.ts；VIDEO_HARVEST_SCHEDULER_ENABLED=false 关闭）。
+  try {
+    const { startVideoHarvestScheduler } = await import('./lib/video-harvest-scheduler')
+    startVideoHarvestScheduler()
+  } catch (error) {
+    console.error('[VideoHarvestScheduler] 启动失败（视频自动采集不会自动运行，手动入口仍可用）:', error)
+  }
+
   // 事件循环阻塞看门狗（2026-11-20 服务器挂死定位用）：单线程 JS 空转会把
   // 事件循环堵死、HTTP 全灭，事后又拿不到 JS 栈（Windows 上 _debugProcess
   // 不可用）。哨兵只检测不上报以外的事：阻塞超阈值即把“堵了多久 + 开始时间

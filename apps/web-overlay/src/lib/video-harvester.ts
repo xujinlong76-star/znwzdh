@@ -12,7 +12,13 @@ import {
 } from './video-harvest-guard'
 import { recordHarvestRun } from '@/lib/video-harvest-metrics'
 import { stripHtmlTags } from './html-text'
-import { BILI_HEADERS, getWbiMixinKey, signWbiQuery } from '@/lib/bilibili-wbi'
+import {
+  BILI_HEADERS,
+  getBiliSessionCookie,
+  getWbiMixinKey,
+  invalidateWbiCache,
+  signWbiQuery,
+} from '@/lib/bilibili-wbi'
 import { safeFetch } from '@/lib/ssrf-guard'
 import type {
   NavigationData,
@@ -85,6 +91,7 @@ export async function resolveVideoUrl(rawUrl: string): Promise<ResolvedVideoInfo
           'Referer': 'https://www.bilibili.com'
         },
         allowedHosts: ['api.bilibili.com'],
+        allowBenchmarkNet: true,
         maxRedirects: 0,
         timeoutMs: 8000,
       })
@@ -279,6 +286,10 @@ export async function harvestVideosForTopic(
 
 
 
+  let activeMixinKey = mixinKey
+  let activeBiliCookie = platforms.includes('bilibili') ? await getBiliSessionCookie() : null
+  let wbiRefreshedInRun = false
+
   const harvestOne = async (kw: string): Promise<void> => {
     if (Date.now() > deadline) {
       failures?.push({ keyword: kw, reason: '超出本次采集时间预算，未执行' })
@@ -305,35 +316,55 @@ export async function harvestVideosForTopic(
 
     // 拿不到 mixinKey 时不发无签名请求：无签名请求必被风控挡（-352/-412），
     // 发了也拿不到结果，只会浪费预算并把「接口挂了」伪装成「没有好稿件」。
-    if (!platforms.includes('bilibili') || !mixinKey) return
+    if (!platforms.includes('bilibili') || !activeMixinKey) return
 
-    try {
-      // 请求 B 站综合排序搜索接口（必须带 wbi 签名，否则风控返回 -352/-412 或空结果）。
-      // 能走到这里 mixinKey 一定存在（上面已短路）；无签名分支已删除，不许再悄悄降级。
+    const fetchBiliSearch = async (key: string, cookie: string | null) => {
       const baseParams = {
         search_type: 'video',
         keyword: kw,
         order: 'totalrank',
         duration: 0,
       }
-      const query = signWbiQuery(baseParams, mixinKey, Math.floor(Date.now() / 1000)).query
+      const query = signWbiQuery(baseParams, key, Math.floor(Date.now() / 1000)).query
       const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
-
-      // 2026-12-05 R71：同上，固定 host 走 safeFetch（maxRedirects: 0）。
-      const result = await safeFetch(searchUrl, {
+      const headers: Record<string, string> = { ...BILI_HEADERS }
+      if (cookie) headers.Cookie = cookie
+      return safeFetch(searchUrl, {
         method: 'GET',
-        headers: { ...BILI_HEADERS },
+        headers,
         allowedHosts: ['api.bilibili.com'],
+        allowBenchmarkNet: true,
         maxRedirects: 0,
         timeoutMs: 6000,
       })
+    }
 
+    try {
+      // 请求 B 站综合排序搜索接口（带 wbi 签名 + buvid3/NAVHUB_BILI_COOKIE）
+      let result = await fetchBiliSearch(activeMixinKey, activeBiliCookie)
       if (!result.ok) {
         failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${result.status}` })
         return
       }
 
-      const json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
+      let json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
+      // 命中 -352/-412/-403 时：自动清 WBI + buvid 缓存重签重试 1 次（每轮限刷新一次防风暴）
+      if ((json?.code === -352 || json?.code === -412 || json?.code === -403) && !wbiRefreshedInRun) {
+        wbiRefreshedInRun = true
+        invalidateWbiCache()
+        const [refreshedKey, refreshedCookie] = await Promise.all([
+          getWbiMixinKey({ forceRefresh: true }),
+          getBiliSessionCookie({ forceRefresh: true }),
+        ])
+        if (refreshedKey) {
+          activeMixinKey = refreshedKey
+          activeBiliCookie = refreshedCookie
+          result = await fetchBiliSearch(activeMixinKey, activeBiliCookie)
+          if (result.ok) {
+            json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
+          }
+        }
+      }
       // code !== 0 是风控/签名问题，不是「没有结果」
       if (json?.code !== 0) {
         failures?.push({

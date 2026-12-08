@@ -49,6 +49,12 @@ export interface GuardOptions {
    * 默认 false：总超时贯穿全程，慢速分包也不能绕过 timeoutMs。
    */
   headerTimeoutOnly?: boolean
+  /**
+   * 仅在与非空 `allowedHosts` 联用时生效：放行透明出口网关把固定白名单公网域名
+   * 解析到的 198.18.0.0/15 合成地址（与 packages/ai/src/ssrf.ts 的 trustedHosts
+   * R67 口径一致），绝不放行普通私网、环回、云元数据或裸 IP 字面量。
+   */
+  allowBenchmarkNet?: boolean
 }
 
 export const DEFAULT_GUARD: GuardOptions = {
@@ -113,6 +119,20 @@ export function assertUrlShape(url: URL): void {
       throw new SsrfBlockedError(`端口不允许访问: ${url.port}`)
     }
   }
+}
+
+// 判断是否为透明出口网关双栈合成基准段（IPv4 198.18.0.0/15 或 IPv6 2001:2::/48）
+function isBenchmarkNetIp(ip: string): boolean {
+  const ver = isIP(ip)
+  if (ver === 4) {
+    const parts = ip.split('.').map(Number)
+    return parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)
+  }
+  if (ver === 6) {
+    const b = ipv6ToBytes(ip)
+    return Boolean(b && b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00)
+  }
+  return false
 }
 
 // 判断 IPv4 是否在受保护网段：私网、环回、CGNAT、云元数据、保留与组播段全拦
@@ -329,8 +349,11 @@ async function resolveAndCheckAddresses(url: URL, opts: GuardOptions): Promise<s
 
   // 无论是否放行私网都必须检查全部 DNS 结果；混合结果中有一个不安全就整体拒绝。
   // allowPrivateNetworks 只放宽普通私网，不放行云元数据/链路本地等永久阻断地址。
+  const benchmarkAllowed = Boolean(opts.allowBenchmarkNet && opts.allowedHosts && opts.allowedHosts.length > 0)
   for (const record of records) {
-    const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(record.address) : isBlockedIp(record.address)
+    const blocked = opts.allowPrivateNetworks
+      ? isAlwaysBlockedIp(record.address)
+      : isBlockedIp(record.address) && !(benchmarkAllowed && isBenchmarkNetIp(record.address))
     if (blocked) {
       throw new SsrfBlockedError(`${host} 解析到受保护地址: ${record.address}`)
     }

@@ -1,9 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, RefreshCw, ShieldCheck, ClipboardCheck, Globe2, AlertTriangle, CheckCircle2, XCircle, Plus, Pause, Play, Trash2 } from 'lucide-react'
+import { Activity, RefreshCw, ShieldCheck, ClipboardCheck, Globe2, AlertTriangle, CheckCircle2, XCircle, Plus, Pause, Play, Trash2, Rocket, Eye, Hand } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { CrawlProbePanel, type CrawlHealthSummary } from '@/components/admin/crawl-probe-panel'
 import { hubGet, hubSend } from '@/lib/navhub-api'
 import { safeHref } from '@/lib/safe-url'
 
@@ -29,6 +30,23 @@ type ModerationPolicy = {enabled:boolean;mode:'shadow';autoApproveConfidence:num
 type ModelAnalytics = {ok:boolean;days:number;models:Array<{model:string;total:number;completed:number;errors:number;quotaBlocked:number;successRate:number|null;averageConfidence:number|null;verdicts:{autoApprove:number;reject:number;manualReview:number}}>}
 type GoldCase = {id:string;sourceFingerprint:string;title:string|null;description:string|null;category:string|null;sanitizedExcerpt:string|null;status:'pending'|'annotating'|'needs_adjudication'|'gold_ready';annotationCount:number;finalLabel:string|null;finalRisk:boolean|null;createdAt:number;updatedAt:number}
 type GoldAnnotation = {id:string;annotatorId:string;label:'approve'|'reject'|'review';risk:boolean;evidence:string;createdAt:number}
+type CategoryOption = { id: string; title: string; parentId?: string | null }
+type SourceRunReport = {
+  sourceId: string
+  sourceUrl: string
+  dryRun: boolean
+  discoveredCount: number
+  processedCount: number
+  upsertedCount: number
+  duplicateCount: number
+  robotsBlockedCount: number
+  failedCount: number
+  aiReviewedCount: number
+  status: string
+  error?: string
+  durationMs: number
+  previews: Array<{ url: string; title: string | null; status: string; alreadyInCatalog: boolean; error?: string }>
+}
 const DEFAULT_POLICY:ModerationPolicy={enabled:false,mode:'shadow',autoApproveConfidence:0.93,rejectConfidence:0.97,minQualityScore:70,maxExcerptChars:6000,maxAiReviewsPerRun:5,requireHttps:false}
 
 // 统计小卡片：标签 + 大数字 + 可选说明
@@ -67,33 +85,76 @@ export default function CrawlOperationsPage(){
   const [policyBusy,setPolicyBusy]=useState(false)
   const [sourceUrl,setSourceUrl]=useState('')
   const [sourceKind,setSourceKind]=useState<Source['kind']>('sitemap')
+  const [sourceIntervalMin,setSourceIntervalMin]=useState(60)
+  const [sourcePriority,setSourcePriority]=useState(0)
   const [sourceBusy,setSourceBusy]=useState<string|null>(null)
+  const [sourceReport,setSourceReport]=useState<SourceRunReport|null>(null)
+  const [healthSummary,setHealthSummary]=useState<CrawlHealthSummary|null>(null)
+  const [categories,setCategories]=useState<CategoryOption[]>([])
+  const [candidateCategory,setCandidateCategory]=useState<Record<string,string>>({})
+  const [actionNotice,setActionNotice]=useState<string|null>(null)
   const [loading,setLoading]=useState(true)
   const [busy,setBusy]=useState<string|null>(null)
   const [error,setError]=useState<string|null>(null)
   const [reasons,setReasons]=useState<Record<string,string>>({})
   const load=useCallback(async()=>{
     setLoading(true);setError(null)
-    try{
-      const [stats,queue,registry,moderation,history,analytics,goldQueue]=await Promise.all([
-        hubGet<Overview>('/api/hub/admin/crawl/overview'),
-        hubGet<CandidatePage>('/api/hub/admin/crawl/candidates?status=pending&limit=50&offset=0'),
-        hubGet<{ok:boolean;items:Source[]}>('/api/hub/admin/crawl-sources?limit=100'),
-        hubGet<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy'),
-        hubGet<{ok:boolean;items:Array<{id:string;candidateId:string;decisionSource:string;verdict:string|null;status:string;createdAt:number;actor:string|null}>}>('/api/hub/admin/crawl/moderation-decisions?limit=10'),
-        hubGet<ModelAnalytics>('/api/hub/admin/crawl/moderation-analytics?days=30'),
-        hubGet<{ok:boolean;items:GoldCase[]}>('/api/hub/admin/crawl/moderation-gold-cases?limit=100&offset=0')
-      ])
-      setOverview(stats);setPage(queue);setSources(registry.items);setPolicy(moderation.policy);setDecisionHistory(history.items);setModelAnalytics(analytics);setGoldCases(goldQueue.items)
-    }catch(e){setError(e instanceof Error?e.message:'采集运营数据加载失败')}
-    finally{setLoading(false)}
+    const results=await Promise.allSettled([
+      hubGet<Overview>('/api/hub/admin/crawl/overview'),
+      hubGet<CandidatePage>('/api/hub/admin/crawl/candidates?status=pending&limit=50&offset=0'),
+      hubGet<{ok:boolean;items:Source[]}>('/api/hub/admin/crawl-sources?limit=100'),
+      hubGet<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy'),
+      hubGet<{ok:boolean;items:Array<{id:string;candidateId:string;decisionSource:string;verdict:string|null;status:string;createdAt:number;actor:string|null}>}>('/api/hub/admin/crawl/moderation-decisions?limit=10'),
+      hubGet<ModelAnalytics>('/api/hub/admin/crawl/moderation-analytics?days=30'),
+      hubGet<{ok:boolean;items:GoldCase[]}>('/api/hub/admin/crawl/moderation-gold-cases?limit=100&offset=0'),
+      hubGet<CrawlHealthSummary>('/api/hub/admin/crawl/health-summary'),
+      hubGet<{items?:CategoryOption[]}|CategoryOption[]>('/api/hub/categories')
+    ])
+    const errs:string[]=[]
+    if(results[0].status==='fulfilled') setOverview(results[0].value); else errs.push('总览')
+    if(results[1].status==='fulfilled') setPage(results[1].value); else errs.push('待审队列')
+    if(results[2].status==='fulfilled') setSources(results[2].value.items); else errs.push('采集来源')
+    if(results[3].status==='fulfilled') setPolicy(results[3].value.policy); else errs.push('审核策略')
+    if(results[4].status==='fulfilled') setDecisionHistory(results[4].value.items); else errs.push('审核历史')
+    if(results[5].status==='fulfilled') setModelAnalytics(results[5].value); else errs.push('模型分析')
+    if(results[6].status==='fulfilled') setGoldCases(results[6].value.items); else errs.push('金标队列')
+    if(results[7].status==='fulfilled') setHealthSummary(results[7].value)
+    if(results[8].status==='fulfilled'){
+      const raw=results[8].value
+      setCategories(Array.isArray(raw)?raw:(raw.items??[]))
+    }
+    if(errs.length) setError('部分模块加载失败（'+errs.join('、')+'），其余模块仍可正常操作')
+    setLoading(false)
   },[])
   useEffect(()=>{void load()},[load])
   const addSource=async()=>{
     const url=sourceUrl.trim();if(!url||sourceBusy)return
-    setSourceBusy('new');setError(null)
-    try{await hubSend('/api/hub/admin/crawl-sources','POST',{url,kind:sourceKind});setSourceUrl('');await load()}
+    setSourceBusy('new');setError(null);setActionNotice(null)
+    try{
+      await hubSend('/api/hub/admin/crawl-sources','POST',{
+        url,kind:sourceKind,priority:sourcePriority,
+        intervalMs:Math.max(1,Math.min(10080,sourceIntervalMin))*60_000
+      })
+      setSourceUrl('');setActionNotice('采集来源已添加');await load()
+    }
     catch(e){setError(e instanceof Error?e.message:'添加采集来源失败')}finally{setSourceBusy(null)}
+  }
+  const runSourceNow=async(source:Source,dryRun:boolean)=>{
+    if(sourceBusy)return
+    setSourceBusy(source.id);setError(null);setActionNotice(null)
+    try{
+      const res=await hubSend<{ok:boolean;report:SourceRunReport}>(
+        '/api/hub/admin/crawl-sources/'+encodeURIComponent(source.id)+'/run',
+        'POST',
+        {dryRun,maxUrls:dryRun?10:20}
+      )
+      setSourceReport(res.report)
+      setActionNotice(dryRun
+        ? `试采预览完成：发现 ${res.report.discoveredCount} 条，成功解析 ${res.report.previews.filter(p=>p.status==='ok').length} 条`
+        : `采集完成：发现 ${res.report.discoveredCount} 条，入待审队列 ${res.report.upsertedCount} 条，重复 ${res.report.duplicateCount} 条`)
+      if(!dryRun) await load()
+    }catch(e){setError(e instanceof Error?e.message:'触发采集失败')}
+    finally{setSourceBusy(null)}
   }
   const updateSource=async(source:Source,patch:Partial<Source>)=>{
     if(sourceBusy)return;setSourceBusy(source.id);setError(null)
@@ -107,21 +168,46 @@ export default function CrawlOperationsPage(){
     catch(e){setError(e instanceof Error?e.message:'删除采集来源失败')}finally{setSourceBusy(null)}
   }
   const savePolicy=async()=>{
-    if(policyBusy)return;setPolicyBusy(true);setError(null)
-    try{const result=await hubSend<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy','PUT',policy);setPolicy(result.policy)}
+    if(policyBusy)return;setPolicyBusy(true);setError(null);setActionNotice(null)
+    try{const result=await hubSend<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy','PUT',policy);setPolicy(result.policy);setActionNotice('AI 影子审核策略已保存')}
     catch(e){setError(e instanceof Error?e.message:'保存 AI 审核规则失败')}finally{setPolicyBusy(false)}
   }
-  const review=async(item:Candidate,decision:'approve'|'reject')=>{
+  const review=async(item:Candidate,decision:'approve'|'reject',publishToSites=false)=>{
     if(busy)return
     const reason=(reasons[item.id]??'').trim()
     if(decision==='reject'&&!reason){setError('驳回候选必须填写原因');return}
-    setBusy(item.id);setError(null)
+    const chosenCat=candidateCategory[item.id]||(categories[0]?.id??'')
+    if(publishToSites&&!chosenCat){setError('发布到正式导航前请先选择目标分类');return}
+    setBusy(item.id);setError(null);setActionNotice(null)
     try{
-      await hubSend('/api/hub/admin/crawl/candidates/'+encodeURIComponent(item.id)+'/review','POST',
-        {decision,...(decision==='reject'?{reason}:{})})
+      const res=await hubSend<{ok:boolean;publishedSiteId?:string}>('/api/hub/admin/crawl/candidates/'+encodeURIComponent(item.id)+'/review','POST',
+        {decision,...(decision==='reject'?{reason}:{}),...(publishToSites?{publishToSites:true,categoryId:chosenCat}:{})})
+      setActionNotice(res.publishedSiteId?`候选已通过并正式上架（站点 ID：${res.publishedSiteId}）`:decision==='approve'?'候选已标记通过':'候选已驳回')
       await load()
     }catch(e){setError(e instanceof Error?e.message:'审核操作失败')}
     finally{setBusy(null)}
+  }
+  const sampleCandidatesToGold=async()=>{
+    if(goldBusy)return
+    setGoldBusy(true);setGoldMessage(null)
+    try{
+      const res=await hubSend<{ok:boolean;created:number;existing:number;scanned:number}>('/api/hub/admin/crawl/moderation-gold-cases/sample-from-candidates','POST',{limit:10})
+      setGoldMessage(`已从 ${res.scanned} 条待审候选中分层抽样导入 ${res.created} 条新金标样本（跳过已存在 ${res.existing} 条）`)
+      await load()
+    }catch(e){setGoldMessage(e instanceof Error?e.message:'分层抽样导入失败')}
+    finally{setGoldBusy(false)}
+  }
+  const claimGoldTask=async(caseId?:string)=>{
+    if(goldBusy)return
+    setGoldBusy(true);setGoldMessage(null)
+    try{
+      const res=await hubSend<{ok:boolean;case:{id:string};slot:number}>('/api/hub/admin/crawl/moderation-gold-cases/claim','POST',{...(caseId?{caseId}:{})})
+      setGoldMessage(`已领取标注席位 #${res.slot}（有效期 120 分钟），现在可以提交独立判断`)
+      await load()
+      const hit=goldCases.find(c=>c.id===res.case.id)
+      if(hit) await openGoldCase(hit)
+    }catch(e){setGoldMessage(e instanceof Error?e.message:'领取标注任务失败')}
+    finally{setGoldBusy(false)}
   }
 
   const activeGoldCase=goldCases.find(item=>item.id===activeGoldId)??null
@@ -186,14 +272,59 @@ export default function CrawlOperationsPage(){
     finally{setGoldBusy(false)}
   }
 
+  const PRESET_SOURCES: ReadonlyArray<{ label: string; url: string; kind: Source['kind']; intervalMs: number; priority: number }> = [
+    { label: '阮一峰周刊/博客 Atom', url: 'https://www.ruanyifeng.com/blog/atom.xml', kind: 'rss', intervalMs: 6 * 3600_000, priority: 8 },
+    { label: 'Hacker News 官方 RSS', url: 'https://news.ycombinator.com/rss', kind: 'rss', intervalMs: 2 * 3600_000, priority: 7 },
+    { label: 'V2EX 社区 RSS', url: 'https://www.v2ex.com/index.xml', kind: 'rss', intervalMs: 3 * 3600_000, priority: 6 },
+    { label: 'GitHub Trending 目录', url: 'https://github.com/trending', kind: 'page', intervalMs: 6 * 3600_000, priority: 8 },
+  ]
+  const addPresetSource = async (preset: (typeof PRESET_SOURCES)[number]) => {
+    setSourceBusy(preset.url); setError(null); setActionNotice(null)
+    try {
+      await hubSend('/api/hub/admin/crawl-sources', 'POST', {
+        url: preset.url, kind: preset.kind, priority: preset.priority, intervalMs: preset.intervalMs,
+      })
+      setActionNotice(`已添加推荐采集源：${preset.label}（每小时定时任务会自动抓取）`)
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '添加推荐采集源失败')
+    } finally {
+      setSourceBusy(null)
+    }
+  }
+  const dispatchBatchCrawlJob = async () => {
+    setSourceBusy('dispatch_job'); setError(null); setActionNotice(null)
+    try {
+      const res = await hubSend<{ id?: string; kind?: string }>('/api/hub/jobs', 'POST', {
+        kind: 'crawl_sources',
+        payload: { maxSources: 10, maxUrlsPerSource: 30 },
+      })
+      setActionNotice(`已派发后台全量站点采集任务（Job ID: ${res.id ?? '已入队'}），后台 Runner 将自动按到期顺序执行`)
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '派发后台采集任务失败')
+    } finally {
+      setSourceBusy(null)
+    }
+  }
   const tasks=overview?.tasks??{}
   return <div className="mx-auto max-w-7xl space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="flex items-center gap-2 text-2xl font-bold"><Activity className="h-6 w-6"/>采集运营中心</h1>
         <p className="mt-1 text-sm text-muted-foreground">统一查看采集队列、来源运行、质量线索与人工审核。评分只用于辅助决策，不会自动发布或删除站点。</p></div>
-      <Button variant="outline" size="sm" onClick={()=>void load()} disabled={loading}><RefreshCw className={'mr-2 h-4 w-4 '+(loading?'animate-spin':'')}/>刷新数据</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={()=>void dispatchBatchCrawlJob()} disabled={sourceBusy!==null}>派发后台全量采集</Button>
+        <Button variant="outline" size="sm" onClick={()=>void load()} disabled={loading}><RefreshCw className={'mr-2 h-4 w-4 '+(loading?'animate-spin':'')}/>刷新数据</Button>
+      </div>
     </div>
     {error&&<Card className="border-destructive/50"><CardContent className="flex items-center gap-2 py-4 text-sm text-destructive-text"><AlertTriangle className="h-4 w-4"/>{error}</CardContent></Card>}
+    {actionNotice&&<Card className="border-primary/40 bg-primary/5"><CardContent className="flex items-center gap-2 py-3 text-sm"><CheckCircle2 className="h-4 w-4 shrink-0"/>{actionNotice}</CardContent></Card>}
+    <CrawlProbePanel
+      health={healthSummary}
+      onRegisterSource={(url, kind) =>
+        void addPresetSource({ label: new URL(url).hostname, url, kind, intervalMs: 6 * 3600_000, priority: 5 })
+      }
+    />
     {loading&&!overview?<p className="py-12 text-center text-sm text-muted-foreground">正在读取运营数据…</p>:<>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="采集任务总量" value={tasks.total??0} detail={`待处理 ${tasks.queued??0} · 重试 ${tasks.retry??0} · 执行中 ${tasks.leased??0}`}/>
@@ -224,7 +355,7 @@ export default function CrawlOperationsPage(){
             <label className="space-y-1 text-sm md:col-span-2"><span className="text-muted-foreground">脱敏内容摘要（不得包含 URL、邮箱、电话或个人信息）</span><textarea value={goldExcerpt} onChange={e=>setGoldExcerpt(e.target.value)} maxLength={3000} rows={3} className="w-full rounded-md border bg-background p-3 text-sm"/></label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">系统会根据已填写的脱敏内容生成 SHA-256 样本指纹。</p><Button size="sm" onClick={()=>void createGoldCase()} disabled={goldBusy}>加入双人标注队列</Button></div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"><div><h3 className="font-medium">金标样本队列</h3><p className="text-xs text-muted-foreground">待标注 {goldCases.filter(x=>x.status==='pending'||x.status==='annotating').length} · 待仲裁 {goldCases.filter(x=>x.status==='needs_adjudication').length} · 已形成金标 {goldCases.filter(x=>x.status==='gold_ready').length}</p></div><Button size="sm" variant="outline" onClick={()=>void exportGoldSet()} disabled={goldBusy}>导出正式金标 JSON</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"><div><h3 className="font-medium">金标样本队列</h3><p className="text-xs text-muted-foreground">待标注 {goldCases.filter(x=>x.status==='pending'||x.status==='annotating').length} · 待仲裁 {goldCases.filter(x=>x.status==='needs_adjudication').length} · 已形成金标 {goldCases.filter(x=>x.status==='gold_ready').length}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void sampleCandidatesToGold()} disabled={goldBusy}>从待审候选分层抽样</Button><Button size="sm" variant="outline" onClick={()=>void claimGoldTask()} disabled={goldBusy}><Hand className="mr-1 h-3.5 w-3.5"/>领取下一个标注</Button><Button size="sm" variant="outline" onClick={()=>void exportGoldSet()} disabled={goldBusy}>导出正式金标 JSON</Button></div></div>
           {!goldCases.length?<p className="rounded-lg border p-5 text-center text-sm text-muted-foreground">暂无金标样本。请先添加完成脱敏的真实网站样本。</p>:<div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="max-h-[520px] space-y-2 overflow-y-auto">{goldCases.map(item=><button type="button" key={item.id} onClick={()=>void openGoldCase(item)} className={'w-full rounded-lg border p-3 text-left transition-colors '+(activeGoldId===item.id?'border-primary bg-primary/5':'hover:bg-muted/50')}>
               <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium">{item.title||item.id}</span><span className="shrink-0 rounded bg-muted px-2 py-1 text-[11px]">{item.status==='pending'?'待标注':item.status==='annotating'?'标注中':item.status==='needs_adjudication'?'待仲裁':'已形成金标'}</span></div>
@@ -234,7 +365,7 @@ export default function CrawlOperationsPage(){
               {!activeGoldCase?<p className="py-8 text-center text-sm text-muted-foreground">选择左侧样本开始标注或仲裁。</p>:<>
                 <div><h3 className="font-semibold">{activeGoldCase.title||'未命名样本'}</h3>{activeGoldCase.description&&<p className="mt-1 text-sm text-muted-foreground">{activeGoldCase.description}</p>}{activeGoldCase.sanitizedExcerpt&&<p className="mt-2 whitespace-pre-wrap rounded bg-muted/50 p-3 text-sm">{activeGoldCase.sanitizedExcerpt}</p>}</div>
                 <div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">独立人工标注记录</h4>{goldAnnotations.length?goldAnnotations.map(item=><div key={item.id} className="rounded-lg bg-muted/50 p-3 text-xs"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{item.label} · {item.risk?'存在风险':'未标记风险'}</span><span className="text-muted-foreground">{item.annotatorId} · {time(item.createdAt)}</span></div><p className="mt-1 whitespace-pre-wrap">{item.evidence}</p></div>):<p className="text-xs text-muted-foreground">尚无标注记录</p>}</div>
-                {activeGoldCase.status==='pending'||activeGoldCase.status==='annotating'?<div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">提交我的独立判断</h4><div className="grid gap-2 sm:grid-cols-2"><select aria-label="独立判断结论" value={goldLabel} onChange={e=>setGoldLabel(e.target.value as 'approve'|'reject'|'review')} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="approve">适合收录</option><option value="reject">不适合收录</option><option value="review">证据不足/需复核</option></select><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-6 w-6" checked={goldRisk} onChange={e=>setGoldRisk(e.target.checked)}/>存在明确风险</label></div><textarea aria-label="判断依据（脱敏）" value={goldEvidence} onChange={e=>setGoldEvidence(e.target.value)} rows={3} maxLength={2000} placeholder="填写判断依据（至少 10 个字符）" className="w-full rounded-md border bg-background p-3 text-sm"/><Button size="sm" onClick={()=>void submitGoldAnnotation()} disabled={goldBusy||goldEvidence.trim().length<10}>提交独立标注</Button></div>:null}
+                {activeGoldCase.status==='pending'||activeGoldCase.status==='annotating'?<div className="space-y-2 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium">提交我的独立判断</h4><Button size="sm" variant="outline" onClick={()=>void claimGoldTask(activeGoldCase.id)} disabled={goldBusy}><Hand className="mr-1 h-3.5 w-3.5"/>先领取本样本任务</Button></div><div className="grid gap-2 sm:grid-cols-2"><select aria-label="独立判断结论" value={goldLabel} onChange={e=>setGoldLabel(e.target.value as 'approve'|'reject'|'review')} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="approve">适合收录</option><option value="reject">不适合收录</option><option value="review">证据不足/需复核</option></select><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-6 w-6" checked={goldRisk} onChange={e=>setGoldRisk(e.target.checked)}/>存在明确风险</label></div><textarea aria-label="判断依据（脱敏）" value={goldEvidence} onChange={e=>setGoldEvidence(e.target.value)} rows={3} maxLength={2000} placeholder="填写判断依据（至少 10 个字符）" className="w-full rounded-md border bg-background p-3 text-sm"/><Button size="sm" onClick={()=>void submitGoldAnnotation()} disabled={goldBusy||goldEvidence.trim().length<10}>提交独立标注</Button></div>:null}
                 {activeGoldCase.status==='needs_adjudication'?<div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">分歧仲裁（必须由未参与本样本标注的管理员执行）</h4><div className="grid gap-2 sm:grid-cols-2"><select aria-label="仲裁结论" value={adjudicateLabel} onChange={e=>setAdjudicateLabel(e.target.value as 'approve'|'reject'|'review')} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="approve">仲裁：适合收录</option><option value="reject">仲裁：不适合收录</option><option value="review">仲裁：证据不足</option></select><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-6 w-6" checked={adjudicateRisk} onChange={e=>setAdjudicateRisk(e.target.checked)}/>最终判定存在风险</label></div><textarea aria-label="仲裁理由（脱敏）" value={adjudicateReason} onChange={e=>setAdjudicateReason(e.target.value)} rows={3} maxLength={2000} placeholder="填写仲裁理由（至少 10 个字符）" className="w-full rounded-md border bg-background p-3 text-sm"/><Button size="sm" onClick={()=>void adjudicateGoldCase()} disabled={goldBusy||adjudicateReason.trim().length<10}>提交仲裁</Button></div>:null}
                 {activeGoldCase.status==='gold_ready'?<div className="rounded-lg border border-green-600/30 bg-green-600/5 p-3 text-sm"><strong>正式金标：</strong>{activeGoldCase.finalLabel} · {activeGoldCase.finalRisk?'存在风险':'未标记风险'}</div>:null}
               </>}
@@ -249,12 +380,24 @@ export default function CrawlOperationsPage(){
           <div className="flex flex-col gap-2 sm:flex-row">
             <input value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} placeholder="https://example.com/sitemap.xml" aria-label="采集来源 URL" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/>
             <select value={sourceKind} onChange={e=>setSourceKind(e.target.value as Source['kind'])} aria-label="采集来源类型" className="h-10 rounded-md border bg-background px-3 text-sm"><option value="sitemap">Sitemap</option><option value="rss">RSS / Atom</option><option value="page">普通网页</option></select>
+            <input type="number" min={1} max={10080} value={sourceIntervalMin} onChange={e=>setSourceIntervalMin(Number(e.target.value)||60)} aria-label="调度间隔（分钟）" title="调度间隔（分钟）" className="h-10 w-24 rounded-md border bg-background px-3 text-sm"/>
+            <input type="number" min={-100} max={100} value={sourcePriority} onChange={e=>setSourcePriority(Number(e.target.value)||0)} aria-label="来源优先级" title="优先级（-100..100）" className="h-10 w-20 rounded-md border bg-background px-3 text-sm"/>
             <Button onClick={()=>void addSource()} disabled={!sourceUrl.trim()||sourceBusy!==null}><Plus className="mr-1.5 h-4 w-4"/>添加来源</Button>
           </div>
-          {!sources.length?<p className="text-sm text-muted-foreground">尚未登记数据库采集来源。</p>:<div className="divide-y rounded-lg border">{sources.map(source=><div key={source.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-            <div className="min-w-0 flex-1"><div className="break-all text-sm font-medium">{source.url}</div><div className="mt-1 text-xs text-muted-foreground">{source.kind.toUpperCase()} · 优先级 {source.priority} · 间隔 {Math.round(source.intervalMs/60000)} 分钟 · {source.lastStatus||'尚未调度'}</div>{source.lastError&&<div className="mt-1 break-all text-xs text-destructive-text">{source.lastError}</div>}</div>
-            <div className="flex gap-2"><Button size="sm" variant="outline" disabled={sourceBusy!==null} onClick={()=>void updateSource(source,{enabled:!source.enabled})}>{source.enabled?<><Pause className="mr-1 h-3.5 w-3.5"/>暂停</>:<><Play className="mr-1 h-3.5 w-3.5"/>启用</>}</Button><Button size="sm" variant="ghost" disabled={sourceBusy!==null} onClick={()=>void removeSource(source)} aria-label="删除来源"><Trash2 className="h-4 w-4"/></Button></div>
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">快捷推荐公开源（点击即登记，定时任务自动按间隔采集）：</span>
+            {PRESET_SOURCES.map(preset => {
+              const exists = sources.some(s => s.url === preset.url)
+              return <Button key={preset.url} size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={exists || sourceBusy !== null} onClick={() => void addPresetSource(preset)}>
+                {exists ? '已登记 · ' : '+ '}{preset.label}
+              </Button>
+            })}
+          </div>
+          {!sources.length?<p className="text-sm text-muted-foreground">尚未登记数据库采集来源。后端每小时自动采集已启用，点击上方推荐源或手动输入 URL 后即可开始自动发现新站。</p>:<div className="divide-y rounded-lg border">{sources.map(source=><div key={source.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+            <div className="min-w-0 flex-1"><div className="break-all text-sm font-medium">{source.url}</div><div className="mt-1 text-xs text-muted-foreground">{source.kind.toUpperCase()} · 优先级 {source.priority} · 间隔 {Math.round(source.intervalMs/60000)} 分钟 · {source.lastStatus||'尚未调度'}{source.lastRunAt?' · 最近 '+time(source.lastRunAt):''}</div>{source.lastError&&<div className="mt-1 break-all text-xs text-destructive-text">{source.lastError}</div>}</div>
+            <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={sourceBusy!==null} onClick={()=>void runSourceNow(source,true)}><Eye className="mr-1 h-3.5 w-3.5"/>试采预览</Button><Button size="sm" disabled={sourceBusy!==null} onClick={()=>void runSourceNow(source,false)}><Rocket className="mr-1 h-3.5 w-3.5"/>{sourceBusy===source.id?'执行中…':'立即采集'}</Button><Button size="sm" variant="outline" disabled={sourceBusy!==null} onClick={()=>void updateSource(source,{enabled:!source.enabled})}>{source.enabled?<><Pause className="mr-1 h-3.5 w-3.5"/>暂停</>:<><Play className="mr-1 h-3.5 w-3.5"/>启用</>}</Button><Button size="sm" variant="ghost" disabled={sourceBusy!==null} onClick={()=>void removeSource(source)} aria-label="删除来源"><Trash2 className="h-4 w-4"/></Button></div>
           </div>)}</div>}
+          {sourceReport&&<div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-xs"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{sourceReport.dryRun?'试采预览结果':'采集执行报告'}（{sourceReport.status} · {sourceReport.durationMs}ms）</span><span className="text-muted-foreground">发现 {sourceReport.discoveredCount} · 入队 {sourceReport.upsertedCount} · 重复 {sourceReport.duplicateCount} · robots跳过 {sourceReport.robotsBlockedCount} · 失败 {sourceReport.failedCount}</span></div>{sourceReport.error&&<div className="text-destructive-text">{sourceReport.error}</div>}{!!sourceReport.previews.length&&<ul className="space-y-1 text-muted-foreground">{sourceReport.previews.slice(0,8).map(p=><li key={p.url} className="truncate">[{p.status}{p.alreadyInCatalog?'·已收录':''}] {p.title||p.url} — {p.url}{p.error?`（${p.error}）`:''}</li>)}</ul>}</div>}
         </CardContent></Card>
       <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4"/>AI 自动审核规则</CardTitle><CardDescription>使用全局已配置的大模型。当前只允许影子模式：模型生成审核建议并记录证据，不会自动批准、驳回或发布网站。</CardDescription></CardHeader>
         <CardContent className="space-y-4">
@@ -291,11 +434,11 @@ export default function CrawlOperationsPage(){
             {item.aiModeration?.status==='quota_blocked'&&<p className="text-xs text-amber-700 dark:text-amber-500">AI 审核因额度限制跳过，候选仍保持待审核。</p>}
             <div className="flex flex-wrap gap-2 text-xs"><span className="rounded bg-muted px-2 py-1">来源：{item.source}</span><span className="rounded bg-muted px-2 py-1">完全重复：{item.duplicateEvidence.exact?'是':'否'}</span><span className="rounded bg-muted px-2 py-1">近重复候选：{item.duplicateEvidence.near}</span><span className="rounded bg-muted px-2 py-1">发现：{time(item.discoveredAt)}</span></div>
             <ul className="list-disc pl-5 text-xs text-muted-foreground">{item.quality.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>
-            <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row"><Button size="sm" disabled={busy!==null} onClick={()=>void review(item,'approve')}><CheckCircle2 className="mr-1.5 h-4 w-4"/>{busy===item.id?'处理中…':'标记通过'}</Button><input aria-label="驳回原因（可选）" value={reasons[item.id]??''} onChange={e=>setReasons(old=>({...old,[item.id]:e.target.value}))} placeholder="驳回原因（必填）" className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button size="sm" variant="outline" disabled={busy!==null} onClick={()=>void review(item,'reject')}><XCircle className="mr-1.5 h-4 w-4"/>驳回</Button></div>
+            <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center"><select aria-label="上架目标分类" value={candidateCategory[item.id]??categories[0]?.id??''} onChange={e=>setCandidateCategory(old=>({...old,[item.id]:e.target.value}))} className="h-9 rounded-md border bg-background px-2 text-sm">{categories.length?categories.map(c=><option key={c.id} value={c.id}>{c.title}</option>):<option value="">暂无分类</option>}</select><Button size="sm" disabled={busy!==null||!categories.length} onClick={()=>void review(item,'approve',true)}><Rocket className="mr-1.5 h-4 w-4"/>{busy===item.id?'处理中…':'通过并发布'}</Button><Button size="sm" variant="outline" disabled={busy!==null} onClick={()=>void review(item,'approve',false)}><CheckCircle2 className="mr-1.5 h-4 w-4"/>仅标记通过</Button><input aria-label="驳回原因（可选）" value={reasons[item.id]??''} onChange={e=>setReasons(old=>({...old,[item.id]:e.target.value}))} placeholder="驳回原因（必填）" className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button size="sm" variant="outline" disabled={busy!==null} onClick={()=>void review(item,'reject',false)}><XCircle className="mr-1.5 h-4 w-4"/>驳回</Button></div>
           </div>)}
           {page&&page.total>page.items.length&&<p className="text-center text-xs text-muted-foreground">当前展示前 {page.items.length} 条，共 {page.total} 条。可通过接口分页继续查看。</p>}
         </CardContent></Card>
-      <p className="text-xs text-muted-foreground">数据快照时间：{overview?time(overview.generatedAt):'—'}。批准候选仅改变审核状态；当前接口不会自动将候选写入正式站点目录。</p>
+      <p className="text-xs text-muted-foreground">数据快照时间：{overview?time(overview.generatedAt):'—'}。点击「通过并发布」会直接写入正式站点目录并建搜索索引；「仅标记通过」只变更审核状态。</p>
     </>}
   </div>
 }

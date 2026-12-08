@@ -28,12 +28,15 @@ const MIXIN_KEY_ENC_TAB = [
 ] as const
 
 const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav'
+const SPI_URL = 'https://api.bilibili.com/x/frontend/finger/spi'
 const KEY_TTL_MS = 6 * 60 * 60 * 1000 // 官方约每天轮换一次，6 小时刷新足够
 
 export const BILI_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   Referer: 'https://www.bilibili.com',
+  Accept: 'application/json, text/plain, */*',
+  'Accept-Language': 'zh-CN,zh;q=0.9',
 } as const
 
 /** 从 `https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png` 取 `7cd0…77c` */
@@ -84,6 +87,13 @@ let cache: CachedMixin | null = null
 /** 并发去重：多个关键词同时冷启动时只打一次 nav 接口 */
 let inflight: Promise<string | null> | null = null
 
+interface CachedBuvid {
+  cookie: string
+  fetchedAt: number
+}
+let buvidCache: CachedBuvid | null = null
+let buvidInflight: Promise<string | null> | null = null
+
 // 向 B 站导航接口拉取 wbi 混淆密钥：取 img/sub 两张图的 key 拼出 32 位 mixinKey 并缓存，失败返回 null
 async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
   try {
@@ -93,6 +103,7 @@ async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
       method: 'GET',
       headers: { ...BILI_HEADERS },
       allowedHosts: ['api.bilibili.com'],
+      allowBenchmarkNet: true,
       maxRedirects: 0,
       timeoutMs,
     })
@@ -113,11 +124,59 @@ async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
   }
 }
 
+/** 从 B 站公开匿名指纹接口拉取 buvid3/buvid4，缓解云主机 IP 触发 -352/-412 风控。 */
+async function fetchBuvidCookie(timeoutMs: number): Promise<string | null> {
+  try {
+    const result = await safeFetch(SPI_URL, {
+      method: 'GET',
+      headers: { ...BILI_HEADERS },
+      allowedHosts: ['api.bilibili.com'],
+      allowBenchmarkNet: true,
+      maxRedirects: 0,
+      timeoutMs,
+    })
+    if (!result.ok) return null
+    const json = JSON.parse(new TextDecoder('utf-8').decode(result.body)) as {
+      code?: number
+      data?: { b_3?: string; b_4?: string }
+    }
+    const b3 = typeof json?.data?.b_3 === 'string' ? json.data.b_3.trim() : ''
+    const b4 = typeof json?.data?.b_4 === 'string' ? json.data.b_4.trim() : ''
+    if (!b3) return null
+    const cookie = b4 ? `buvid3=${b3}; buvid4=${b4}` : `buvid3=${b3}`
+    buvidCache = { cookie, fetchedAt: Date.now() }
+    return cookie
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 获取 B 站搜索所需的会话 Cookie：
+ * 优先读环境变量 NAVHUB_BILI_COOKIE；未配置时自动拉取匿名 buvid3/buvid4 并缓存 6 小时。
+ */
+export async function getBiliSessionCookie(options?: {
+  timeoutMs?: number
+  forceRefresh?: boolean
+}): Promise<string | null> {
+  const fromEnv = process.env.NAVHUB_BILI_COOKIE?.trim()
+  if (fromEnv) return fromEnv
+  const timeoutMs = options?.timeoutMs ?? 4000
+  const fresh = buvidCache && Date.now() - buvidCache.fetchedAt < KEY_TTL_MS
+  if (fresh && !options?.forceRefresh) return buvidCache!.cookie
+  if (!buvidInflight) {
+    buvidInflight = fetchBuvidCookie(timeoutMs).finally(() => {
+      buvidInflight = null
+    })
+  }
+  return buvidInflight
+}
+
 /**
  * 取当前可用的 mixinKey。
  *
  * 返回 `null` 表示**拿不到签名能力**（nav 接口失败 / 结构变化）。调用方应据此
- * 降级为「无签名请求」并把原因写进报告的 degraded 字段，而不是静默当成没搜到。
+ * 短路并把原因写进报告的 degraded 字段，而不是静默当成没搜到。
  */
 export async function getWbiMixinKey(options?: {
   timeoutMs?: number
@@ -135,8 +194,15 @@ export async function getWbiMixinKey(options?: {
   return inflight
 }
 
-/** 仅供测试：清空密钥缓存 */
-export function resetWbiCacheForTest(): void {
+/** 遇 B 站 -352/-412/-403 风控时主动失效本地 WBI 与 buvid 缓存，供下一跳重签重试。 */
+export function invalidateWbiCache(): void {
   cache = null
   inflight = null
+  buvidCache = null
+  buvidInflight = null
+}
+
+/** 仅供测试：清空密钥与指纹缓存 */
+export function resetWbiCacheForTest(): void {
+  invalidateWbiCache()
 }

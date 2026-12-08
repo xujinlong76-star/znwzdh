@@ -19,11 +19,11 @@ import { CategoryCountsResponse, CategoryListResponse, CategoryPageResponse, Cat
 import { VideoDetailResponse, VideoListResponse } from "./videos.ts";
 import { ApiTokenIssueResponse, ApiTokenListResponse, ApiTokenPayload, CategoryMergeResponse, JobCancelResponse, JobEnqueuedResponse, JobPruneResponse, JobRetryResponse, NotificationReadAllResponse, SiteBatchResponse, SiteBulkResponse, SubmissionFeedbackResponse, SubmissionReviewResponse, TagMutationResponse } from "./write-receipts.ts";
 import { SceneFavoritesMutationResponse, SceneSubmissionReviewResponse } from "../contracts/scenes-write.ts";
-import { CrawlSourceMutationResponse } from "../contracts/crawl-sources.ts";
+import { CrawlSourceMutationResponse, CrawlSourceRunResponse } from "../contracts/crawl-sources.ts";
 import { PublicPageCreateResponse, PublicPageUpdateResponse } from "../contracts/public-pages.ts";
 import { VaultSyncWriteResponse, VaultSyncDeleteResponse, CrdtSyncWriteResponse } from "../contracts/sync.ts";
 import { AdminAiConfigMutationResponse } from "../contracts/ai-admin.ts";
-import { CrawlCandidateReviewResponse, CrawlGoldCaseCreateResponse, CrawlGoldAnnotationResponse, CrawlGoldAdjudicateResponse, CrawlModerationPolicyResponse } from "../contracts/crawl-ops.ts";
+import { CrawlCandidateReviewResponse, CrawlGoldCaseCreateResponse, CrawlGoldAnnotationResponse, CrawlGoldAdjudicateResponse, CrawlModerationPolicyResponse, CrawlProbePreviewResponse, CrawlHealthSummaryResponse, MeCrawlConfigsResponse, MeCrawlRunResponse } from "../contracts/crawl-ops.ts";
 import { PluginSeedSyncResponse, AdminPluginReviewModerateResponse, PluginReviewUpsertResponse, PluginReviewReplyResponse, PluginReviewReportResponse, PluginReportResponse, PluginTapCreateResponse, PluginTapSyncResponse, PluginUrlHealthJobEnqueueResponse, PluginUrlHealthJobCancelResponse, PluginUrlHealthJobRetryResponse } from "../contracts/plugins-write.ts";
 import { UserAiConfigMutationResponse, UserAiChatResponse, AiChatResponse, AiFindResponse, VideoBiliSummaryResponse, RetentionPreviewResponse } from "../contracts/ai-interactive.ts";
 
@@ -419,6 +419,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "PATCH /api/admin/scene-submissions/{id}": { schema: SceneSubmissionReviewResponse, name: "SceneSubmissionReviewResponse" },
   "POST /api/admin/crawl-sources": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
   "PATCH /api/admin/crawl-sources/{id}": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
+  "POST /api/admin/crawl-sources/{id}/run": { schema: CrawlSourceRunResponse, name: "CrawlSourceRunResponse" },
   "POST /api/public-pages": { schema: PublicPageCreateResponse, name: "PublicPageCreateResponse", status: "201" },
   "PATCH /api/public-pages/{slug}": { schema: PublicPageUpdateResponse, name: "PublicPageUpdateResponse" },
   "PUT /api/vault/sync": { schema: VaultSyncWriteResponse, name: "VaultSyncWriteResponse" },
@@ -432,6 +433,12 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": { schema: CrawlGoldAnnotationResponse, name: "CrawlGoldAnnotationResponse" },
   "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": { schema: CrawlGoldAdjudicateResponse, name: "CrawlGoldAdjudicateResponse" },
   "PUT /api/admin/crawl-moderation/policy": { schema: CrawlModerationPolicyResponse, name: "CrawlModerationPolicyResponse" },
+  "POST /api/admin/crawl/probe-preview": { schema: CrawlProbePreviewResponse, name: "CrawlProbePreviewResponse" },
+  "GET /api/admin/crawl/health-summary": { schema: CrawlHealthSummaryResponse, name: "CrawlHealthSummaryResponse" },
+  "GET /api/me/crawl-configs": { schema: MeCrawlConfigsResponse, name: "MeCrawlConfigsResponse" },
+  "POST /api/me/crawl-configs": { schema: MeCrawlConfigsResponse, name: "MeCrawlConfigsResponse" },
+  "POST /api/me/crawl/run": { schema: MeCrawlRunResponse, name: "MeCrawlRunResponse" },
+  "POST /api/me/crawl/probe": { schema: CrawlProbePreviewResponse, name: "CrawlProbePreviewResponse" },
   "POST /api/admin/plugins/seed-sync": { schema: PluginSeedSyncResponse, name: "PluginSeedSyncResponse" },
   "PATCH /api/admin/plugin-reviews/{id}": { schema: AdminPluginReviewModerateResponse, name: "AdminPluginReviewModerateResponse" },
   "POST /api/plugins/{slug}/reviews": { schema: PluginReviewUpsertResponse, name: "PluginReviewUpsertResponse", status: "201" },

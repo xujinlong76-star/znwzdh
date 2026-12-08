@@ -166,7 +166,13 @@ function killAll() {
       if (webProc?.pid) spawn('taskkill', ['/pid', String(webProc.pid), '/T', '/F'])
     } else {
       if (apiProc?.pid) apiProc.kill('SIGTERM')
-      if (webProc?.pid) webProc.kill('SIGTERM')
+      if (webProc?.pid) {
+        // CI 下 webProc 是 detached 监督进程（自成进程组）：按组发信号，
+        // 否则 next-server 孙进程成孤儿继续占着 Playwright 的 stdio 管道，
+        // webServer 收尾等不到管道关闭、整作业挂到超时（round26 实证：
+        // 14 例全过后挂 20 分钟被取消）。
+        try { process.kill(-webProc.pid, 'SIGTERM') } catch { webProc.kill('SIGTERM') }
+      }
     }
   } catch {
     // 忽略清理异常
@@ -175,7 +181,13 @@ function killAll() {
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     killAll()
-    process.exit(0)
+    // 不立刻 exit：等子进程真正退出（stdio 管道随之关闭，Playwright
+    // webServer 收尾才等得到 close）；2s 后 SIGKILL 兜底，3s 强制退出。
+    setTimeout(() => {
+      try { if (apiProc?.pid) apiProc.kill('SIGKILL') } catch { /* 已退出 */ }
+      try { if (webProc?.pid) process.kill(-webProc.pid, 'SIGKILL') } catch { /* 已退出 */ }
+    }, 2000)
+    setTimeout(() => process.exit(0), 3000)
   })
 }
 // 等 API 健康后再起 Web（与 dev-all 同一节奏）

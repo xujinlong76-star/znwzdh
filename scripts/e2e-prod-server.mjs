@@ -20,7 +20,7 @@
  * 构建复用：dist 目录已有 BUILD_ID 就跳过构建（DIY CI 已有独立 build 步骤，
  * 本地复跑也不重复构建）。CI 全新 checkout 无构建产物，自动先构建一次。
  */
-import { existsSync, mkdirSync, rmSync, writeSync } from 'node:fs'
+import { existsSync, mkdirSync, openSync, rmSync, writeSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
 import { createConnection } from 'node:net'
 import { dirname, resolve } from 'node:path'
@@ -219,9 +219,14 @@ function startWeb() {
   // 会把本父进程与 next-server 一并杀掉，进程内看门狗随之失效；
   // 监督进程独立存活、只负责重拉 next start。本地保持直拉。
   if (process.env.CI) {
+    // 监督进程 stdio 落文件、不继承 Playwright 管道：detached 孙进程
+    // 若继承管道，webServer 收尾时管道迟迟不关、Playwright 挂到作业
+    // 超时（round26/27 实证：用例全过后挂 17–20 分钟）。日志落
+    // e2e-web-supervisor.log，排障时随 test-results 一并可查。
+    const supervisorLogFd = openSync(resolve(rootDir, 'e2e-web-supervisor.log'), 'a')
     webProc = spawn(process.execPath, [resolve(rootDir, 'scripts/e2e-web-supervisor.mjs')], {
       cwd: rootDir,
-      stdio: 'inherit',
+      stdio: ['ignore', supervisorLogFd, supervisorLogFd],
       detached: true,
       env: {
         ...process.env,

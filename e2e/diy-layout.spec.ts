@@ -115,12 +115,51 @@ async function smoothDragByDelta(
   const startY = box.y + box.height / 2;
 
   await page.mouse.move(startX, startY);
+  await page.waitForTimeout(120);
   await page.mouse.down();
   await page.mouse.move(startX + 6, startY + 2, { steps: 2 });
-  await page.waitForTimeout(60);
-  await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
+  await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
+  await page.waitForTimeout(200);
   await page.mouse.up();
+  await page.waitForTimeout(500);
+}
+
+/** 合成 MouseEvent 拖拽兜底：与 react-draggable/resizable 的 document 监听链同路。 */
+async function syntheticDragByDelta(
+  page: Page,
+  handle: Locator,
+  deltaX: number,
+  deltaY: number,
+) {
+  await handle.scrollIntoViewIfNeeded();
+  await handle.evaluate(
+    (el, { dx, dy }) => {
+      const rect = el.getBoundingClientRect();
+      const startX = rect.x + rect.width / 2;
+      const startY = rect.y + rect.height / 2;
+      const fire = (type: string, x: number, y: number, target: EventTarget) => {
+        target.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: type === 'mouseup' ? 0 : 1,
+          }),
+        );
+      };
+      fire('mousedown', startX, startY, el);
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        fire('mousemove', startX + (dx * i) / steps, startY + (dy * i) / steps, document);
+      }
+      fire('mouseup', startX + dx, startY + dy, document);
+    },
+    { dx: deltaX, dy: deltaY },
+  );
   await page.waitForTimeout(500);
 }
 
@@ -305,10 +344,24 @@ async function enterDiyMode(page: Page) {
         // 可能超时；DOM click 无此等待，随后仍以 aria-pressed 为准）。
         const pressedBefore = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
         if (pressedBefore !== 'true') {
-          await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
-          // 等一拍让 React 翻转 aria-pressed，再读真实状态
-          await expect(toggleBtn)
-            .toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 })
+          // 首击可能落在 React 水合完成前（workers 提升后 CI 负载下实测：
+          // evaluate click 后 aria-pressed 恒 false）——每轮点按前先读真实
+          // 状态，只在关闭时补击，避免把已打开的编辑态点关；断言面不变。
+          // （#505 87d6b15 的轮询补击并入 #497 的三轮重试：单轮内 30s 轮询，
+          // 超时则落回下方的 pressed 重读与快捷键兜底。）
+          await expect
+            .poll(
+              async () => {
+                if ((await toggleBtn.getAttribute('aria-pressed').catch(() => null)) === 'true')
+                  return 'true';
+                await toggleBtn
+                  .evaluate((button) => (button as HTMLButtonElement).click())
+                  .catch(() => {});
+                return (await toggleBtn.getAttribute('aria-pressed').catch(() => null)) ?? 'false';
+              },
+              { timeout: 30_000 },
+            )
+            .toBe('true')
             .catch(() => {});
         }
         const pressed = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
@@ -437,6 +490,22 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
 }
 
 /**
+ * 等卡片清单稳定（连续两次读数一致）再返回：渐进渲染/子组展开未稳时
+ * 快照会少读（round23 1.3 实证：before 少 151 张，Undo 后清单变全，
+ * 精确相等断言假红）。只等稳定，不改变断言口径。
+ */
+async function stableCardIds(page: Page, block: Locator): Promise<string[]> {
+  let prev = await getCardIdsInBlock(block);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(300);
+    const cur = await getCardIdsInBlock(block);
+    if (cur.length === prev.length && cur.every((v, idx) => v === prev[idx])) return cur;
+    prev = cur;
+  }
+  return prev;
+}
+
+/**
  * 展开区块内全部子分类（渐进渲染下折叠子分类只渲染前 N 张卡，
  * 直接数 DOM 卡片会低估真实数量——3.3 实测批量移动成功后 dst 渲染计数不变）。
  * 计数类断言前先展开，使 DOM 计数等于数据计数。
@@ -526,15 +595,23 @@ async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeou
  * 实测抖动源：手柄坐标在布局未稳时读到的是旧位置，mouse.down 落到手柄外、
  * 空白容器上会拉出框选（3 张卡被选中、批量栏弹出），data-bento-w 纹丝不动
  * （1.2/2.3 曾因此在 15s 轮询里一直读到 12）。对策：先等稳定再拖，
- * 失败则清掉误触选区、重测手柄位置再拖，最多 3 次；三次都不成就按原口径报错。
+ * 失败则清掉误触选区、重测手柄位置再拖，最多 5 次（round21 负载下
+ * 3 次仍全落空）；五次都不成就按原口径报错。
  */
 async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     await clearBatchSelectionIfAny(page);
     await waitForBlocksSettled(page, block, other);
     const box = (await block.boundingBox())!;
-    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
-    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+    if (attempt < 2) {
+      await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    } else {
+      // 真实鼠标拖在高负载下会被 RGL 漏接（round21/23 实证：5 次全落空）；
+      // 合成 MouseEvent 序列走同一 mousedown→document mousemove→mouseup
+      // 监听链，不依赖 CDP 输入节奏，作兜底拖法（断言口径不变）。
+      await syntheticDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    }
+    if (await blockWidthAtMost(page, block, 7, 3_000)) return;
   }
   await expect
     .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })
@@ -742,7 +819,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await enterDiyMode(page);
 
     const block = await richBlock(page);
-    const before = await getCardIdsInBlock(block);
+    await expandAllSubcategoriesInBlock(page, block);
+    const before = await stableCardIds(page, block);
 
     await smoothDragTo(
       page,
@@ -751,7 +829,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       { targetPosition: { xRatio: 0.85, yRatio: 0.5 } }
     );
 
-    const afterDrag = await getCardIdsInBlock(block);
+    const afterDrag = await stableCardIds(page, block);
     expect(afterDrag).not.toEqual(before);
 
     await page.keyboard.press(`${MOD_KEY}+z`);

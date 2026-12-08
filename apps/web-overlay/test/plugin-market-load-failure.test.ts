@@ -38,6 +38,7 @@ import {
 import {
   applyMarketplaceListLoad,
   mergeSilentSync,
+  shouldSilentSyncFirstLoad,
   type MarketplaceListSnapshot,
 } from '../src/lib/plugins/marketplace-load-state'
 import { MarketplaceLoadError } from '../src/components/marketplace-load-error'
@@ -412,6 +413,58 @@ describe('mergeSilentSync：静默同步只补身份态、不替换列表（#418
 })
 
 /* ------------------------------------------------------------------ *
+ * 首载静默同步适用性：筛选已变时静默合并会吞掉筛选结果（round10 实证）
+ * ------------------------------------------------------------------ */
+
+describe('shouldSilentSyncFirstLoad：筛选与首帧一致才可静默同步', () => {
+  const initial = { kind: '', q: 'knd', sort: 'trending', starred: false }
+
+  it('筛选未变：可静默同步（只补身份态）', () => {
+    expect(shouldSilentSyncFirstLoad(initial, { ...initial })).toBe(true)
+  })
+
+  it('用户抢在首载前改了类型：不可静默，必须替换加载', () => {
+    expect(shouldSilentSyncFirstLoad(initial, { ...initial, kind: 'theme' })).toBe(false)
+  })
+
+  it('改搜索词 / 排序 / 星标任一：不可静默', () => {
+    expect(shouldSilentSyncFirstLoad(initial, { ...initial, q: 'other' })).toBe(false)
+    expect(shouldSilentSyncFirstLoad(initial, { ...initial, sort: 'new' })).toBe(false)
+    expect(shouldSilentSyncFirstLoad(initial, { ...initial, starred: true })).toBe(false)
+  })
+
+  it('首帧快照缺失（null）：不可静默', () => {
+    expect(shouldSilentSyncFirstLoad(null, initial)).toBe(false)
+  })
+
+  it('回归：静默合并会把筛选结果吞回未筛选种子，替换加载不会', () => {
+    // SSR 种子 4 项（未筛选），接口按 kind=theme 返回 1 项：
+    // 静默合并保留 4 项（bug 形态），替换加载得到 1 项（正确形态）。
+    const seed = {
+      items: [{ slug: 'search1' }, { slug: 'theme1' }, { slug: 'pack2' }, { slug: 'pack1' }],
+      total: 4,
+      loadFailed: false,
+    }
+    const filtered = { items: [{ slug: 'theme1' }], total: 1 }
+    const silentNext = applyMarketplaceListLoad(seed, filtered, {
+      failed: false,
+      append: false,
+      silent: true,
+      silentMerge: mergeSilentSync as never,
+    })
+    expect(silentNext.items).toHaveLength(4)
+    const replaceNext = applyMarketplaceListLoad(seed, filtered, {
+      failed: false,
+      append: false,
+      silent: false,
+      silentMerge: mergeSilentSync as never,
+    })
+    expect(replaceNext.items).toEqual([{ slug: 'theme1' }])
+    expect(replaceNext.total).toBe(1)
+  })
+})
+
+/* ------------------------------------------------------------------ *
  * 真渲染：共用失败面板 + board 的空态 / 加载态 / 有数据态（A7 反向）
  * ------------------------------------------------------------------ */
 
@@ -517,7 +570,11 @@ describe('接线顺序守卫（补充：行为由上层覆盖，这里只钉顺�
     // 2026-11-20 #418 修复后改写：load() 仍走状态机，但静默同步传
     // silentMerge（合并身份态、不替换列表），不再是旧的纯替换调用。
     expect(src).toContain('applyMarketplaceListLoad(prev, res, { failed, append, silent, silentMerge: mergeSilentSync })')
-    expect(src).toContain("import { applyMarketplaceListLoad, mergeSilentSync, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'")
+    expect(src).toContain("import { applyMarketplaceListLoad, mergeSilentSync, shouldSilentSyncFirstLoad, type MarketplaceFilterSet, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'")
+    // 首载静默同步须先过筛选一致性判定（round10：筛选已变时静默合并
+    // 会吞掉筛选结果）；在途静默结果在筛选变化后必须丢弃。
+    expect(src).toContain('const silent = shouldSilentSyncFirstLoad(initialFiltersRef.current, {')
+    expect(src).toContain('void load(0, false, silent)')
     // 静默同步要覆盖 SSR 已种的全量（默认 77 项），不再只取一页
     expect(src).toContain('limit: silent ? Math.max(PAGE_SIZE, initialItems?.length ?? 0) : PAGE_SIZE,')
     expect(src).toContain('<MarketplaceLoadError title="插件市场加载失败"')

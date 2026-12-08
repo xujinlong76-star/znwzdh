@@ -95,7 +95,7 @@ export function GrowthHeroBar({
   return (
     <section
       data-testid="growth-hero-bar"
-      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs lg:px-4 lg:py-2.5"
+      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs lg:px-4 lg:py-2"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center lg:gap-6">
         <div className="flex flex-col gap-2 lg:col-span-7">

@@ -138,6 +138,12 @@ const e2eServerEnv = {
   // 改走正常密码表单（e2e/helpers.ts signInAsAdmin），口令只在用例进程内填写、不进包。
   NAVHUB_E2E_ADMIN_SEED: '1',
   NAVHUB_E2E_ADMIN_PASSWORD: e2eAdminPassword,
+  // CI runner 内存有限（4 workers Chromium + Next + API 同机）：round10
+  // E2E 分片 4/4 实证 Next prod 服务在后段被静默杀死（18:05:14 后无日志、
+  // 18:13 用例 ERR_CONNECTION_REFUSED），连带 @touch 收敛与还原轮询假红。
+  // 给服务端 Node 进程封堆上限，让 GC 提前回收而不是涨到被 OOM killer 选中；
+  // 只作用于 Playwright 起的服务端进程，不影响生产与本地 dev。
+  NODE_OPTIONS: '--max-old-space-size=2048',
 };
 
 /**
@@ -156,9 +162,15 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   // 全局超时 90s：60s 实测误杀 revealHomeSections 等内部等待（其
   // deadline 须小于用例预算，见 helpers）；长预算用例各自 setTimeout
-  timeout: 90_000,
+  // round25：90s→60s。revealHomeSections 默认 deadline 同步 40s→25s，
+  // 种子收敛轮询 120s→45s（正常收敛远快于此，超限即真失败、早报
+  // 真因）；失败尝试燃烧从 180s（90×2）降到 120s。显式 setTimeout
+  // 的长用例（120–240s）不受影响。
+  timeout: 60_000,
   expect: {
-    timeout: 15_000,
+    // 15s→10s（round23）：失败尝试的 expect 燃烧是分片超时的大头；
+    // 需要更长等待的断言都显式传了 timeout，不受此默认影响。
+    timeout: 10_000,
   },
   forbidOnly: isCI,
   // CI 重试 1 次（原 2 次）：分片 1/2 两轮撞 30 分钟超时（run 47507838498 /
@@ -173,7 +185,29 @@ export default defineConfig({
   // 长尾被摊平；同文件共享状态的用例靠 describe.serial/唯一造数隔离，
   // 播种类 beforeAll 幂等重写。四分片已落地（ci.yml test-e2e matrix [1,2,3,4]，
   // job 超时 45 分钟为临时放宽，待分片稳定跑完后评估回切 30 分钟）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  // 2026-12-07 round13：4 分片下分片 1/2/3 仍撞 45 分钟上限（服务存活、
+  // 纯量×单例耗时超限）。扩片需 workflow 令牌（待 William 提交），先把
+  // CI workers 4→6 提并行度；内存压力由 e2e-prod-server 看门狗重启兜底。
+  // round21：6 workers 分片仍差数例撞 45 分钟上限（服务全程存活、纯
+  // 吞吐不足）→ 8 workers（用例以等待为主，4 vCPU 超订可接受；监督
+  // 进程兜底内存压力下的服务死亡）。扩片（4→8）落地后应回落评估。
+  // round23：8 workers 实测更差（进度标记 382 < 6 workers 的 399，
+  // CPU 超订互抢）→ 回 6 workers；expect 默认超时 15s→10s 削减
+  // 失败尝试燃烧（单例 90s 不动：60s 曾误杀内部等待，见上）。
+  // 扩片仍是正解（待 workflow 令牌），此为令牌到前最优组合。
+  // DIY 专项（diy-layout-e2e.yml 单独跑 diy-layout.spec.ts）：RGL
+  // 拖拽对 CPU 争抢极敏感，6 workers 并行时缩放拖拽连环落空
+  // （round21/23/24 实证；本地单 worker 2.2 用例 45.8s 通过）。
+  // 按 argv 识别 DIY 专项运行，workers 压到 2 保拖拽可靠性；
+  // 主 E2E 分片不含该参数字面量，不受影响。
+  // round29：6 workers 下 next-server 仍被 OOM 杀且监督重拉窗口连环
+  // 假红（分片 2/4 完成但 30 红，REFUSED+基线恢复超时）。回 4 workers
+  // 降内存压力（60s 单例超时+expect 10s 已削燃烧，吞吐靠这两项补）；
+  // 扩片落地后再评估回升。
+  workers: Number(
+    process.env.NAVHUB_E2E_WORKERS ||
+      (process.argv.some((a) => a.includes('diy-layout')) ? 2 : isCI ? 4 : 1),
+  ),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]
@@ -186,6 +220,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'off', // CI 4 核下全程录像编码吃 CPU（分片超时实证）；失败证据靠截图+重试 trace
     actionTimeout: 10_000,
+    // 导航超时独立封顶 30s（round25）：goto 挂起不再烧满单例预算
+    navigationTimeout: 30_000,
     headless: true,
   },
   projects: [

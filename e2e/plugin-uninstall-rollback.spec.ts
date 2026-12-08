@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { loginViaAdmin } from './helpers';
+import { clickUntilVisible, loginViaAdmin } from './helpers';
 
 /**
  * 卸载 / 停用 / 回滚端到端（P1-7）。
@@ -82,8 +82,12 @@ async function clickInstallAndAwaitToast(page: Page, dialog: any, name: string) 
 async function installSitePackViaUI(page: Page, name: string, slug: string) {
   await page.goto(`/marketplace/${slug}`);
   await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name);
-  await page.getByRole('button', { name: '立即安装该插件' }).click();
   const dialog = page.getByRole('dialog');
+  // 首点可能丢在未水合按钮上：轮询点按直到确认弹窗出现
+  await clickUntilVisible(
+    page.getByRole('button', { name: '立即安装该插件' }),
+    dialog.getByText(`确认安装「${name}」`),
+  );
   await expect(dialog.getByText(`确认安装「${name}」`)).toBeVisible({ timeout: 15_000 });
   await clickInstallAndAwaitToast(page, dialog, name);
   await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
@@ -152,10 +156,13 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     expect(await readInstalledCount(page)).toBe(1);
 
-    // 详情页点「已安装 (点击管理/卸载)」打开卸载弹窗
+    // 详情页点「已安装 (点击管理/卸载)」打开卸载弹窗（首点容错）
     await page.goto(`/marketplace/${slug}`);
-    await page.getByRole('button', { name: '已安装 (点击管理/卸载)' }).click();
     const dialog = page.getByRole('dialog');
+    await clickUntilVisible(
+      page.getByRole('button', { name: '已安装 (点击管理/卸载)' }),
+      dialog.getByText(`确认卸载「${name}」`),
+    );
     await expect(dialog.getByText(`确认卸载「${name}」`)).toBeVisible({ timeout: 15_000 });
 
     // removeSites 勾选框：默认勾选；取消再勾回，确认开关本身可交互
@@ -172,8 +179,13 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     // 「安装只解析权威树」）。回执按实际计数拼装：1 站点 / 0 分类就是只有站点分句，
     // 不要再期望「并同步删除 1 个网址分类」（run 44137387080 的失败 1 即此过期期望；
     // 本地复现：卸载响应 removedSites=1、removedCategories=0）。
-    await dialog.getByRole('button', { name: '确认卸载' }).click();
-    await expect(page.getByText(`已卸载「${name}」`)).toBeVisible({ timeout: 15_000 });
+    await clickUntilVisible(
+      dialog.getByRole('button', { name: '确认卸载' }),
+      page.getByTestId('undo-bar').getByText(`已卸载「${name}」`),
+    );
+    // 卸载回执有两处同文案：toast 与撤销条（undo-bar）；断言收口到撤销条，
+    // 全局 getByText 会 strict mode 撞车（round9 CI 实证）
+    await expect(page.getByTestId('undo-bar').getByText(`已卸载「${name}」`)).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByText('已清理关联站点（1 个站点已移至回收站）'),
     ).toBeVisible({ timeout: 15_000 });
@@ -189,7 +201,7 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     await expect(page.getByText('你尚未安装任何插件，前往市场一键开启')).toBeVisible();
   });
 
-  test('已安装页卸载：原生 confirm 确认 → 横幅回执 → 计数回落到 0', async ({ page }) => {
+  test('已安装页卸载：确认弹窗 → 横幅回执 → 计数回落到 0', async ({ page }) => {
     const stamp = Date.now().toString(36);
     const name = `E2E 管家卸载包 ${stamp}`;
     const slug = `e2e-installed-uninstall-${stamp}`;
@@ -205,11 +217,18 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     expect(await readInstalledCount(page)).toBe(1);
 
-    // 已安装页卸载走原生 confirm（U-38 教训）：先接管再点，否则
-    // Playwright 默认自动拒绝、点了等于没点；横幅出现即证明 confirm 被接受、
-    // 卸载真实发生（拒绝时不会有横幅）。
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: `卸载插件 ${name}` }).click();
+    // 已安装页卸载已改自定义确认弹窗（批 F B12，替代 window.confirm）：
+    // 点「卸载插件」→ 弹窗「确定要卸载「…」吗？」→ 点弹窗「卸载」→ 横幅回执。
+    // 两段都用首点容错点按（round10 CI 实证：旧原生 confirm 探针永假）。
+    const confirmDialog = page.getByRole('dialog');
+    await clickUntilVisible(
+      page.getByRole('button', { name: `卸载插件 ${name}` }),
+      confirmDialog.getByText(`确定要卸载「${name}」吗？`),
+    );
+    await clickUntilVisible(
+      confirmDialog.getByRole('button', { name: '卸载', exact: true }),
+      page.getByText(`已成功卸载插件「${name}」，关联站点与分类已同步清理`),
+    );
     await expect(
       page.getByText(`已成功卸载插件「${name}」，关联站点与分类已同步清理`),
     ).toBeVisible({ timeout: 15_000 });
@@ -237,13 +256,19 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     expect(await readInstalledCount(page)).toBe(1);
 
     // 停用：toast 回执 + 「已停用」态（数据与版本保留，按钮变重新启用）
-    await page.getByRole('button', { name: `停用插件 ${name}` }).click();
+    await clickUntilVisible(
+      page.getByRole('button', { name: `停用插件 ${name}` }),
+      page.getByRole('button', { name: `重新启用插件 ${name}` }),
+    );
     await expect(page.getByText(`已停用「${name}」`)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('运行效果已停止，数据与版本保留')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: `重新启用插件 ${name}` })).toBeVisible();
 
     // 重新启用：横幅回执 + 恢复可用态（停用标记消失，按钮变回停用）
-    await page.getByRole('button', { name: `重新启用插件 ${name}` }).click();
+    await clickUntilVisible(
+      page.getByRole('button', { name: `重新启用插件 ${name}` }),
+      page.getByRole('button', { name: `停用插件 ${name}` }),
+    );
     await expect(page.getByText(`已重新启用「${name}」`)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('运行效果已停止，数据与版本保留')).not.toBeVisible();
     await expect(page.getByRole('button', { name: `停用插件 ${name}` })).toBeVisible();
@@ -285,11 +310,14 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     });
     expect(approved.ok(), `审核 v2 失败 ${approved.status()}: ${await approved.text()}`).toBeTruthy();
 
-    // 详情页平滑升级到 v2.0.0
+    // 详情页平滑升级到 v2.0.0（首点容错）
     await page.goto(`/marketplace/${slug}`);
     await expect(page.getByRole('button', { name: '平滑升级到 v2.0.0' })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: '平滑升级到 v2.0.0' }).click();
     const upgradeDialog = page.getByRole('dialog');
+    await clickUntilVisible(
+      page.getByRole('button', { name: '平滑升级到 v2.0.0' }),
+      upgradeDialog.getByText(`确认更新「${name}」`),
+    );
     await expect(upgradeDialog.getByText(`确认更新「${name}」`)).toBeVisible({ timeout: 15_000 });
     const upgradeToast = page.getByText('已更新到 v2.0.0！');
     await upgradeDialog.getByRole('button', { name: '立即平滑升级' }).click();
@@ -303,16 +331,28 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
     }
     await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
 
-    // 版本演进时间轴：v1 与 v2 都在列，v1 行可回滚
-    await page.getByRole('tab', { name: '版本演进' }).click();
+    // 版本演进时间轴：v1 与 v2 都在列，v1 行可回滚（Tab 首点容错）。
+    // 探针必须用面板独有元素「回滚到此版本」：v2.0.0 文本在详情页头
+    // 本就可见，拿它当探针会假阳性跳过点按（round10 CI 实证）。
+    await clickUntilVisible(
+      page.getByRole('tab', { name: '版本演进' }),
+      page.getByRole('button', { name: '回滚到此版本' }),
+    );
     await expect(page.getByText('v2.0.0', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('v1.0.0', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: '回滚到此版本' })).toBeVisible();
 
-    // 回滚确认走原生 confirm（U-38 教训）：先接管再点，否则点了等于没点；
-    // 回滚成功 toast 即证明 confirm 被接受、回滚真实发生。
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: '回滚到此版本' }).click();
+    // 回滚确认已改自定义弹窗（批 F B12，替代 window.confirm）：
+    // 点「回滚到此版本」→ 弹窗「确定要回滚到 v1.0.0 吗？」→ 点「回滚」→ 成功 toast。
+    const rollbackDialog = page.getByRole('dialog');
+    await clickUntilVisible(
+      page.getByRole('button', { name: '回滚到此版本' }),
+      rollbackDialog.getByText('确定要回滚到 v1.0.0 吗？'),
+    );
+    await clickUntilVisible(
+      rollbackDialog.getByRole('button', { name: '回滚', exact: true }),
+      page.getByText(/已回滚到 v1\.0\.0/),
+    );
     await expect(page.getByText(/已回滚到 v1\.0\.0/)).toBeVisible({ timeout: 15_000 });
 
     // 回滚后版本归属翻转：v1 行变「重装此版本」（已安装），v2 行变「安装此版本」，

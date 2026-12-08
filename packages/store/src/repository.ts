@@ -339,43 +339,61 @@ export class Repository {
       await this.execWithBusyRetry(() => this.db.sqlite!.exec("COMMIT"));
       return result;
     } else if (this.db.dialect === "pg" && this.db.pg) {
-      // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
-      const poolAny = this.db.pg as unknown as {
-        query(sql: string, params?: unknown[]): Promise<unknown>;
-        connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<unknown>; release(): void }>;
-      };
-      if (typeof poolAny.connect === "function") {
-        const client = await poolAny.connect();
-        const ctx = { inTx: true, active: true, pgClient: client as unknown };
+      // PG 死锁（40P01）/序列化失败（40001）：受害事务已被 PG 整体
+      // 回滚，DB 副作用未生效，按 PG 官方建议整体重试（上限 3 次、
+      // 指数退避）。与 SQLite BUSY 的 COMMIT 只重试不同：死锁发生在
+      // 事务中途，COMMIT 尚未发出，重放 action 不会重复已提交写。
+      // round22 跨方言测试实证：mergeIdentity 并发下死锁偶发。
+      for (let attempt = 1; ; attempt++) {
         try {
-          await client.query("BEGIN", []);
-          const result = await this.txContext.run(ctx, action);
-          await client.query("COMMIT", []);
-          return result;
+          return await this.runPgTransactionOnce(action);
         } catch (err) {
-          try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
-          throw err;
-        } finally {
-          ctx.active = false;
-          client.release();
+          const code = (err as { code?: string } | null)?.code;
+          if ((code !== "40P01" && code !== "40001") || attempt >= 3) throw err;
+          await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
         }
-      }
-      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
-      try {
-        await this.db.pg.query("BEGIN");
-        const result = await this.txContext.run(ctx, action);
-        await this.db.pg.query("COMMIT");
-        return result;
-      } catch (err) {
-        try { await this.db.pg.query("ROLLBACK"); } catch { /* ignore */ }
-        throw err;
-      } finally {
-        ctx.active = false;
       }
     }
     const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
     try {
       return await this.txContext.run(ctx, action);
+    } finally {
+      ctx.active = false;
+    }
+  }
+
+  /** PG 单次事务尝试（死锁重试由 runTransaction 外层循环负责）。 */
+  private async runPgTransactionOnce<T>(action: () => Promise<T>): Promise<T> {
+    // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
+    const poolAny = this.db.pg as unknown as {
+      query(sql: string, params?: unknown[]): Promise<unknown>;
+      connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<unknown>; release(): void }>;
+    };
+    if (typeof poolAny.connect === "function") {
+      const client = await poolAny.connect();
+      const ctx = { inTx: true, active: true, pgClient: client as unknown };
+      try {
+        await client.query("BEGIN", []);
+        const result = await this.txContext.run(ctx, action);
+        await client.query("COMMIT", []);
+        return result;
+      } catch (err) {
+        try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
+        throw err;
+      } finally {
+        ctx.active = false;
+        client.release();
+      }
+    }
+    const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
+    try {
+      await this.db.pg!.query("BEGIN");
+      const result = await this.txContext.run(ctx, action);
+      await this.db.pg!.query("COMMIT");
+      return result;
+    } catch (err) {
+      try { await this.db.pg!.query("ROLLBACK"); } catch { /* ignore */ }
+      throw err;
     } finally {
       ctx.active = false;
     }

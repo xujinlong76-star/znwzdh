@@ -85,7 +85,12 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
   const rootRef = useRef<HTMLElement | null>(null)
   // 服务端已给初始数据时直接进首屏 HTML：首张海报在 SSR 里就有，不用等客户端
   // chunk + IO + JSON 三道关；榜单与横幅站数同样来自服务端算好的同一份导航数据。
-  const [posters, setPosters] = useState<MediaEntry[]>(initial?.poster ? [initial.poster] : [])
+  // 首屏 RSC 只带海报元数据、不带 40KB base64（cinema-payload.ts）；
+  // data 为空时不下 seed，等 /drama-media.json 的懒加载带回像素再渲染 <img>，
+  // 避免出现 src="" 的空图请求。有 data 的老调用方（测试/其它入口）行为不变。
+  const [posters, setPosters] = useState<MediaEntry[]>(
+    initial?.poster?.data ? [initial.poster] : [],
+  )
   const [banners, setBanners] = useState<MediaEntry[]>([])
   const [dramaSites, setDramaSites] = useState<DramaSite[]>(initial?.dramaSites ?? [])
   const [started, setStarted] = useState(false)

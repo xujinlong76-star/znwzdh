@@ -13,6 +13,7 @@ import { getProcessedData } from "@/lib/data-loader";
 import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
+import { slimCinemaPoster } from "@/lib/server/cinema-payload";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
 import { getFileContent } from "@/lib/github";
 import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
@@ -436,7 +437,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // （读不到时为 null，组件自动退化为客户端 fetch 兜底）直接进 SSR HTML。
   const navigationItems = navigationData?.navigationItems;
   const cinemaInitial: CinemaInitialData = {
-    poster: cinemaPoster,
+    poster: slimCinemaPoster(cinemaPoster),
     dramaSites: Array.isArray(navigationItems) ? collectDramaSites(navigationItems) : [],
     aiToolsCount: Array.isArray(navigationItems)
       ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")

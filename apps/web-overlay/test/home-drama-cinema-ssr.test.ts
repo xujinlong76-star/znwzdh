@@ -22,6 +22,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { HomeDramaCinema, type CinemaInitialData } from '../src/components/home-drama-cinema'
 import { getFirstDramaPoster } from '../src/lib/server/cinema-media'
+import { isPayloadFreePoster, slimCinemaPoster } from '../src/lib/server/cinema-payload'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB_ROOT = join(HERE, '..')
@@ -180,6 +181,44 @@ describe('服务端读取：getFirstDramaPoster 真读到 public/drama-media.jso
     })
     expect(html).toContain('alt="都市情感短剧"')
     expect(html).toContain('fetchPriority="high"')
+  })
+})
+
+describe('首页 RSC 瘦身：影院首张海报只下发元数据、不带 40KB base64 像素', () => {
+  it('slimCinemaPoster 保留 key/title/宽高，仅把 data 置空', async () => {
+    const poster = await getFirstDramaPoster()
+    expect(poster).not.toBeNull()
+    const slim = slimCinemaPoster(poster)
+    expect(slim).not.toBeNull()
+    expect(slim?.key).toBe(poster?.key)
+    expect(slim?.title).toBe(poster?.title)
+    expect(slim?.width).toBe(poster?.width)
+    expect(slim?.height).toBe(poster?.height)
+    expect(slim?.data).toBe('')
+    // 原对象不被改动（纯函数）
+    expect(poster?.data.startsWith('data:image/webp;base64,')).toBe(true)
+    expect(isPayloadFreePoster(slim)).toBe(true)
+    expect(isPayloadFreePoster(poster)).toBe(false)
+  })
+
+  it('空海报仍返回 null，组件退化路径不变', () => {
+    expect(slimCinemaPoster(null)).toBeNull()
+    expect(isPayloadFreePoster(null)).toBe(true)
+    // 空字符串 data 的 SSR 输出与 null 一样不应输出 <img>
+    const html = render({
+      poster: { key: 'k', title: 't', width: 1, height: 1, data: '' },
+      dramaSites: SITES,
+      aiToolsCount: 12,
+      navStatus: 'done',
+    })
+    expect(html).not.toContain('<img')
+  })
+
+  it('page.tsx 在服务端调用 slimCinemaPoster 后才随 cinemaInitial 下发', () => {
+    const src = readSrc('src/app/page.tsx')
+    expect(src, 'page.tsx 读不到').not.toBeNull()
+    expect(src).toContain('slimCinemaPoster(cinemaPoster)')
+    expect(src).toContain('cinemaInitial={cinemaInitial}')
   })
 })
 

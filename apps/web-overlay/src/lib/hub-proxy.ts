@@ -100,6 +100,28 @@ export async function readBodyLimited(
   return out
 }
 
+/**
+ * 有界读 Response（SSRF-26 补丁）：首选流式有界读；无 body 流时按 arrayBuffer /
+ * json 兜底——测试 mock 与部分实现只提供 json/arrayBuffer，没有 ReadableStream。
+ * 生产路径（undici）恒走流式分支，上限始终生效；兜底分支读后按字节数卡上限，
+ * 仍抛 UpstreamBodyTooLargeError。json 兜底只对 JSON 响应有意义（调用方随后
+ * JSON.parse），非 JSON 响应不要走这条分支。
+ */
+export async function readResponseLimited(res: Response, maxBytes: number): Promise<Uint8Array> {
+  if (res.body) return readBodyLimited(res.body, maxBytes, res.headers)
+  if (typeof res.arrayBuffer === 'function') {
+    const buf = new Uint8Array(await res.arrayBuffer())
+    if (buf.byteLength > maxBytes) throw new UpstreamBodyTooLargeError(maxBytes)
+    return buf
+  }
+  if (typeof res.json === 'function') {
+    const buf = new TextEncoder().encode(JSON.stringify(await res.json()))
+    if (buf.byteLength > maxBytes) throw new UpstreamBodyTooLargeError(maxBytes)
+    return buf
+  }
+  return new Uint8Array()
+}
+
 /** SSE 有界透传：不缓冲全文，但累计字节超限时终止下游并取消上游。 */
 export function limitResponseStream(
   body: ReadableStream<Uint8Array> | null,

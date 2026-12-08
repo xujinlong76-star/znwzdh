@@ -315,10 +315,21 @@ async function openWithStorage(
     )
   }
   if (seed.cookies) {
-    // 主机取 baseURL（配置里 PLAYWRIGHT_BASE_URL 优先于 TEST_BASE_URL）。
-    const host = new URL(
-      process.env.PLAYWRIGHT_BASE_URL || process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
-    ).hostname
+    // 主机取实际页面 origin：prod E2E 的 baseURL 是 127.0.0.1，而
+    // PLAYWRIGHT_TEST_BASE_URL 在 worker 里未必有值，误用 localhost 会让
+    // Cookie 落到错误主机、页面读不到（2026-12-09 门槛①复现）。
+    const pageHost = (() => {
+      try {
+        return new URL(page.url()).hostname
+      } catch {
+        return ''
+      }
+    })()
+    const host =
+      pageHost ||
+      new URL(
+        process.env.PLAYWRIGHT_BASE_URL || process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
+      ).hostname
     await page.context().addCookies(
       seed.cookies.map((c) => ({ ...c, domain: host, path: '/' })),
     )

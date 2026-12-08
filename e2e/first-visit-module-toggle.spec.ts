@@ -82,8 +82,20 @@ async function guideBadgeCount(page: Page): Promise<number> {
   const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
   await expect(trigger).toBeVisible({ timeout: 60_000 });
   await trigger.click();
+  // 先等菜单容器打开再数菜单项：click 后固定等 400ms 就 count，慢机上
+  // 菜单未挂载时 count 恒 0，会把「还没打开」误判成「徽章已消失」，
+  // 关窗收敛假通过、后续断言②在旧缓存页面上失败（2026-12-09 复现）。
+  const menu = page.getByRole('menu', { name: '切换工作区与快捷功能' });
+  const menuOpen = await menu
+    .waitFor({ state: 'visible', timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!menuOpen) {
+    await trigger.click().catch(() => {});
+    await menu.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {});
+  }
   const badge = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
-  // 展开后给一点挂载时间，读一次当帧数量
+  // 菜单已打开，给菜单项一帧挂载时间后读当帧数量
   await page.waitForTimeout(400);
   const count = await badge.count();
   await page.keyboard.press('Escape');
@@ -194,10 +206,24 @@ test.describe('AC-1.6b · features.onboarding=false 时徽章与引导卡都不�
         await waitForHomeFlag(page, '还原后引导菜单项未在收敛窗内恢复可见', async () => {
           const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
           if (!(await trigger.isVisible().catch(() => false))) return false;
+          // 菜单打开与挂载在慢机上可超 5s，且重复 click 会把已打开的菜单
+          // 关掉（2026-12-09 门槛①本地复现：服务端 10s 已收敛、探针恒
+          // 假阴性，终局快照里菜单开着且菜单项在位）。先等菜单容器打开
+          // （没打开才补点一次，多为水合未完成），再长等菜单项可见。
+          const menu = page.getByRole('menu', { name: '切换工作区与快捷功能' });
+          const item = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
           await trigger.click().catch(() => {});
-          return page
-            .getByRole('menuitem', { name: '向导与设首页', exact: true })
-            .isVisible()
+          const menuOpen = await menu
+            .waitFor({ state: 'visible', timeout: 5_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (!menuOpen) {
+            await trigger.click().catch(() => {});
+            await menu.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+          }
+          return item
+            .waitFor({ state: 'visible', timeout: 15_000 })
+            .then(() => true)
             .catch(() => false);
         });
       }

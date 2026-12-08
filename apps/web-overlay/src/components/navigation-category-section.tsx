@@ -26,7 +26,7 @@ const ModuleResizeHandles = dynamic(
   { ssr: false, loading: () => null },
 )
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
-import { viewForLegacyMode } from '@/lib/modular/use-display-mode'
+import { useDisplayMode } from '@/lib/modular/use-display-mode'
 import { ChevronDown, GripVertical, Lock, Pin, Plus, SlidersHorizontal, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw, Check } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -412,8 +412,20 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     : normalizeCardDisplayMode(rawCategoryCardMode)
   const effectiveCardMode = normalizedCardMode
   const effectiveCardModeMeta = getCardDisplayModeMeta(effectiveCardMode)
-  // 网格 data-layout/surface/density 的 V2 解析值（与卡片同一映射，不另立口径）
-  const displayResolved = viewForLegacyMode(effectiveCardMode)
+  /**
+   * 展示分层视图（Phase 2）：解析后的视图（global + 分类覆盖 + 预览补丁）
+   * 只落到网格的 data-* 属性与 .nav-site-grid 类名上，供 display-mode.css
+   * 的属性选择器与窄容器规则消费。
+   * - 列数仍由 effectiveGridClass（旧风格容器查询类名）决定，Bento 内的
+   *   embeddedInBento 列数分支原样保留：view 配置管「站点长什么样」，
+   *   Bento 排布管「区块放哪、多大」，两层互不覆盖；
+   * - list 在 <640px 视口下自动降级为 card 沿用 resolveEffectiveViewMode
+   *   的 mobileFallbackId（上行已算好），这里不重实现；
+   * - [data-site-id] 不动（滚动锚点与 E2E 都读它）。
+   * 注：此处曾被 #320 合并解析误改为 viewForLegacyMode(effectiveCardMode)，
+   * V2 水合结果不再落到网格（2026-12-09 门槛①复现），已恢复 V2 解析值。
+   */
+  const { resolved: displayResolved } = useDisplayMode(category.id)
   /**
    * 把网格的**真实列数**写成 data-grid-cols，供 previewLimit 按当前展示模式整行切片。
    * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，
@@ -1916,7 +1928,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 data-reveal-total={directGroup.revealTotal}
                                 data-grid-folded={directGroup.items.length < filteredDirectItems.length ? '' : undefined}
                                 data-grid-expanded={directGroup.items.length >= filteredDirectItems.length ? '' : undefined}
-                                className={effectiveGridClass}
+                                className={cn(effectiveGridClass, 'nav-site-grid')}
                                 style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                               >
                                 {renderBlockItemsGrid(directGroup.items, {
@@ -2022,7 +2034,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       data-reveal-total={revealTotal}
                                       data-grid-folded={items.length < sortedSubItems.length ? '' : undefined}
                                       data-grid-expanded={items.length >= sortedSubItems.length ? '' : undefined}
-                                      className={cn(effectiveGridClass, "transition-all duration-200")}
+                                      className={cn(effectiveGridClass, 'nav-site-grid', "transition-all duration-200")}
                                       style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                                     >
                                       {renderBlockItemsGrid(items, {

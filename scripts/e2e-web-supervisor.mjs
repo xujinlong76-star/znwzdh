@@ -98,15 +98,21 @@ setInterval(() => {
     healthFailures = 0
     socket.destroy()
   })
-  socket.once('error', () => {
+  const onProbeFailure = () => {
     healthFailures += 1
     if (healthFailures >= 3) {
       log(`健康探针连续 ${healthFailures} 次连不上 :${WEB_PORT}，杀掉假死子进程重拉`)
       healthFailures = 0
       try { child?.kill('SIGKILL') } catch { /* 已退出 */ }
     }
+  }
+  socket.once('error', onProbeFailure)
+  // 连接超时（backlog 满时 SYN 无回应）同样算探针失败：只 destroy 不计数
+  // 会让假死在高压下永远凑不满 3 次（2026-12-09 main CI 分片 4/4 实证）。
+  socket.setTimeout(2000, () => {
+    socket.destroy()
+    onProbeFailure()
   })
-  socket.setTimeout(2000, () => socket.destroy())
 }, 10_000)
 
 start()

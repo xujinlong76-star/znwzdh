@@ -86,17 +86,19 @@ const EXCEPTIONS = [
   },
   // 国考回流卡一次性核对脚本（2026-11-24 登记）：对照 exam-calendar 数据生成
   // 文案/分值核对清单，只读纯数据模块（exam-calendar.ts 无运行时依赖）。
-  // 待作者把核对逻辑并入 test/ 后移除这两条例外。
+  // 待作者把核对逻辑并入 test/ 后移除这两条例外。到期日 2026-12-31（R3-49）：过期后例外失效、守卫判红。
   {
     file: "scripts/verify-guokao-return-card-labels.mts",
     rule: "scripts-no-app-src",
     spec: "../apps/web-overlay/src/lib/exam-calendar.ts",
+    expires: "2026-12-31",
     reason: "国考回流卡文案核对脚本，需与前端同一份 exam-calendar 数据源；纯常量数据模块，无运行时依赖（2026-11-24 登记，待并入 test/）",
   },
   {
     file: "scripts/verify-guokao-return-card-points.mts",
     rule: "scripts-no-app-src",
     spec: "../apps/web-overlay/src/lib/exam-calendar.ts",
+    expires: "2026-12-31",
     reason: "国考回流卡分值核对脚本，需与前端同一份 exam-calendar 数据源；纯常量数据模块，无运行时依赖（2026-11-24 登记，待并入 test/）",
   },
   {
@@ -114,13 +116,19 @@ const EXCEPTIONS = [
     spec: "../apps/web-overlay/src/lib/ssrf-guard.ts",
     reason: "SSRF 一致性回归测试必须直接 import 三处实现做比对；测试文件，不进生产运行时",
   },
-  // packages/mcp 历史包袱：stdio/http 启动器作为常驻进程直连 Fastify AppContext。
-  // 显式登记技术债，防止破坏性反向蔓延至 packages/core 或 packages/store
 ];
 
-// 判断一条越界是否在显式例外清单里（文件 + 规则 + 说明符三者都对上）
+// 例外到期（R3-49/ARCH-09）：过期后不再放行，越界重新判红。
+// 今天取 UTC 日期；测试可注入 NAVHUB_BOUNDARIES_TODAY（YYYY-MM-DD）。
+function isExpired(entry) {
+  if (!entry.expires) return false;
+  const today = process.env.NAVHUB_BOUNDARIES_TODAY ?? new Date().toISOString().slice(0, 10);
+  return today > entry.expires;
+}
+
+// 判断一条越界是否在显式例外清单里（文件 + 规则 + 说明符三者都对上，且例外未过期）
 function isExcepted(v) {
-  return EXCEPTIONS.some((e) => e.file === v.file && e.rule === v.rule && e.spec === v.spec);
+  return EXCEPTIONS.some((e) => !isExpired(e) && e.file === v.file && e.rule === v.rule && e.spec === v.spec);
 }
 
 // 在仓库根目录跑 git 命令并返回标准输出
@@ -209,6 +217,13 @@ function main() {
       for (const v of violations) {
         console.error(`   ${v.file}:${v.line}  →  ${v.spec}`);
         console.error(`      规则 ${v.rule}：${v.reason}`);
+      }
+      const expiredHits = violations.filter((v) =>
+        EXCEPTIONS.some((e) => isExpired(e) && e.file === v.file && e.rule === v.rule && e.spec === v.spec),
+      );
+      for (const v of expiredHits) {
+        const e = EXCEPTIONS.find((x) => x.file === v.file && x.rule === v.rule && x.spec === v.spec);
+        console.error(`   过期例外：${v.file} 的例外已于 ${e.expires} 到期，请把核对逻辑并入 test/ 后删例外，或延长到期日。`);
       }
       console.error("\n   若确实需要跨层，请把该文件移到 test/ 下，或在规则表里登记带理由的例外。");
     }

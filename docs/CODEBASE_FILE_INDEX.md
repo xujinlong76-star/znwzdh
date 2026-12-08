@@ -4886,8 +4886,8 @@
 | `scripts/check-hub-id.mjs` | 125 |
 | `scripts/check-icon-coverage.mjs` | 192 |
 | `scripts/check-icon-coverage.test.ts` | 148 |
-| `scripts/check-import-boundaries.mjs` | 229 |
-| `scripts/check-import-boundaries.test.ts` | 102 |
+| `scripts/check-import-boundaries.mjs` | 244 |
+| `scripts/check-import-boundaries.test.ts` | 123 |
 | `scripts/check-isr-routes.mjs` | 849 |
 | `scripts/check-isr-routes.test.ts` | 1062 |
 | `scripts/check-large-files.mjs` | 199 |

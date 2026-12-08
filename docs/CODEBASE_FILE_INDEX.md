@@ -61,7 +61,7 @@
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 116 |
-| `playwright.config.ts` | 262 |
+| `playwright.config.ts` | 275 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 10655 |
 | `pnpm-workspace.yaml` | 150 |

@@ -1321,16 +1321,13 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.getFavoritesVersion(this, userId);
   }
 
-/** 增量拉取收藏：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
+  /** 增量拉取收藏：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
   async listFavoritesSince(userId: string, since: number, page?: SyncPageRequest): Promise<favoritesRepo.FavoriteSyncSlice> {
     return favoritesRepo.listFavoritesSince(this, userId, since, page);
   }
 
   /** 批量应用客户端收藏 ops（LWW + 事务；U-371：回传被跳过的 siteId；3c：回传被钳制的 op 数） */
-  async applyFavoriteOps(
-    userId: string,
-    ops: favoritesRepo.FavoriteOp[],
-  ): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
+  async applyFavoriteOps(userId: string, ops: favoritesRepo.FavoriteOp[]): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
     return favoritesRepo.applyFavoriteOps(this, userId, ops);
   }
 
@@ -1340,16 +1337,13 @@ async savedPluginEmbeddings(filter?: {
     return watchlistRepo.listWatchEntries(this, userId);
   }
 
-/** 增量拉取追剧条目：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
+  /** 增量拉取追剧条目：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
   async listWatchSince(userId: string, since: number, page?: SyncPageRequest): Promise<watchlistRepo.WatchSyncSlice> {
     return watchlistRepo.listWatchSince(this, userId, since, page);
   }
 
   /** 批量应用客户端追剧 ops（与收藏同一套 LWW + 墓碑协议；3c：回传被钳制的 op 数） */
-  async applyWatchOps(
-    userId: string,
-    ops: watchlistRepo.WatchOp[],
-  ): Promise<{ applied: number; version: number; clampedOps: number }> {
+  async applyWatchOps(userId: string, ops: watchlistRepo.WatchOp[]): Promise<{ applied: number; version: number; clampedOps: number }> {
     return watchlistRepo.applyWatchOps(this, userId, ops);
   }
 
@@ -1364,16 +1358,13 @@ async savedPluginEmbeddings(filter?: {
     return examFollowsRepo.listExamFollows(this, userId);
   }
 
-/** 增量拉取考试关注：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
+  /** 增量拉取考试关注：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
   async listExamFollowsSince(userId: string, since: number, page?: SyncPageRequest): Promise<examFollowsRepo.ExamFollowSyncSlice> {
     return examFollowsRepo.listExamFollowsSince(this, userId, since, page);
   }
 
   /** 批量应用客户端考试关注 ops（与追剧同一套 LWW + 墓碑协议；3c：回传被钳制的 op 数） */
-  async applyExamFollowOps(
-    userId: string,
-    ops: examFollowsRepo.ExamFollowOp[],
-  ): Promise<{ applied: number; version: number; clampedOps: number }> {
+  async applyExamFollowOps(userId: string, ops: examFollowsRepo.ExamFollowOp[]): Promise<{ applied: number; version: number; clampedOps: number }> {
     return examFollowsRepo.applyExamFollowOps(this, userId, ops);
   }
 

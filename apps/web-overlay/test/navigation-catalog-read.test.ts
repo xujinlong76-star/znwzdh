@@ -10,6 +10,8 @@
  *   5. 超大分类切子片（-p<页>）时多页合并正确（条目拼接、子分类按 id 归并）；
  *   6. 单个分类按需读：只读该分类的片，不碰整包与其他分类；
  *   7. 路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致）。
+ *   8. repairCatalogWithDoc（2026-11-30 短剧分支）：分片缺根时整包补回；
+ *      degraded 原样透传（首页 getData() 守卫改写的前提）。
  */
 import { describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
 import { createServer, type Server } from "node:http";
@@ -18,7 +20,11 @@ import {
   loadNavigationCatalog,
   loadNavigationCategoryById,
   navigationReadMode,
+  repairCatalogWithDoc,
+  type NavigationCatalogLoad,
 } from "@/lib/navigation-catalog-read";
+import { CATEGORY_REGISTRY_ROOTS, registryId } from "@navhub/core";
+import type { NavigationItem } from "@/types/navigation";
 import {
   NAVIGATION_DOC_PATH,
   NAVIGATION_INDEX_PATH,
@@ -341,6 +347,57 @@ describe("loadNavigationCategoryById", () => {
   });
 });
 
+
+describe("repairCatalogWithDoc（2026-11-30 短剧分支：分片缺根时整包补回）", () => {
+  // degraded 透传是首页 getData() 守卫（first-visit-degrade-honesty.test.ts）
+  // 改写的前提：repair 只换 data，degraded 原样来自 loadNavigationCatalog()。
+  function shardLoad(
+    items: NavigationItem[],
+    degraded: boolean,
+    mode: "shard" | "doc" = "shard",
+  ): NavigationCatalogLoad {
+    return { data: { navigationItems: items }, mode, sourceVersion: 1, degraded };
+  }
+
+  it("degraded 的 load → 原样返回（不读整包、不改 data、不清 degraded）", async () => {
+    const load = shardLoad([{ id: "cat-a", title: "分类A" }], true);
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+  });
+
+  it("doc 模式 → 原样返回（repair 只管分片读）", async () => {
+    const load = shardLoad([], false, "doc");
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+  });
+
+  it("健康分片缺根 → 整包补回缺的根，degraded 仍 false，原有分类保留在前", async () => {
+    // 真实滞后形态：库里根齐备、只缺权威树新加的短剧根
+    const items = CATEGORY_REGISTRY_ROOTS.filter((r) => r.slug !== "short-drama").map((r) => ({
+      id: registryId(r.slug),
+      title: r.slug,
+    }));
+    const load = shardLoad(items, false);
+    const out = await repairCatalogWithDoc(load);
+    expect(out.degraded).toBe(false);
+    expect(out).not.toBe(load);
+    expect(out.data.navigationItems[0].id).toBe(items[0].id);
+    expect(out.data.navigationItems.map((c) => c.id)).toContain("reg-short-drama");
+  });
+
+  it("子集目录（缺根过半）→ 原样返回，不把已下线分类整包复活", async () => {
+    const load = shardLoad([{ id: "reg-short-drama", title: "短剧" }], false);
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+  });
+
+  it("健康分片根齐备 → 原样返回（不碰整包）", async () => {
+    const items = CATEGORY_REGISTRY_ROOTS.map((r) => ({
+      id: registryId(r.slug),
+      title: r.slug,
+    }));
+    const load = shardLoad(items, false);
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+  });
+});
+
 describe("路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致）", () => {
   it("常量值", () => {
     expect(NAVIGATION_DOC_PATH).toBe("src/navsphere/content/navigation.json");
@@ -351,5 +408,39 @@ describe("路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致
     expect(navigationShardPagePath("reg-ai-tools", 2)).toBe(
       "src/navsphere/content/navigation-cat-reg-ai-tools-p2.json",
     );
+  });
+});
+
+describe("loadNavigationCatalog fresh 实时读（首页 'use cache' 再生成链路）", () => {
+  it("fresh 分片拼装等值，且不吃微缓存（两次调用两次请求）", async () => {
+    seedShards();
+    seedWholeDoc();
+    const first = await loadNavigationCatalog({ fresh: true });
+    expect(first.mode).toBe("shard");
+    expect(first.degraded).toBe(false);
+    expect(first.data.navigationItems.map((c) => c.id)).toEqual(["cat-a", "cat-b"]);
+    const firstHits = seenPaths.length;
+    expect(firstHits).toBeGreaterThan(0);
+
+    const second = await loadNavigationCatalog({ fresh: true });
+    expect(second.data.navigationItems.map((c) => c.id)).toEqual(["cat-a", "cat-b"]);
+    expect(seenPaths.length).toBe(firstHits * 2); // 新鲜读不走 contentCache
+
+    // 普通读仍走微缓存：首次填充后第二次不新增请求
+    seenPaths.length = 0;
+    await loadNavigationCatalog();
+    const cachedHits = seenPaths.length;
+    await loadNavigationCatalog();
+    expect(seenPaths.length).toBe(cachedHits);
+  });
+
+  it("fresh + doc 模式：整包实时读且不吃微缓存", async () => {
+    process.env.NAVHUB_NAVIGATION_READ_MODE = "doc";
+    seedWholeDoc();
+    const load = await loadNavigationCatalog({ fresh: true });
+    expect(load.mode).toBe("doc");
+    expect(seenPaths).toEqual([NAVIGATION_DOC_PATH]);
+    await loadNavigationCatalog({ fresh: true });
+    expect(seenPaths).toEqual([NAVIGATION_DOC_PATH, NAVIGATION_DOC_PATH]);
   });
 });

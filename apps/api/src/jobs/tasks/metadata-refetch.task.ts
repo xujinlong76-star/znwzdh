@@ -8,6 +8,7 @@
 import { enrichUrl } from "@navhub/ai";
 import { sanitizeIconUrl } from "@navhub/core";
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../../llm-quota.ts";
 import { resolveLlm, enrichLlmOf } from "../../llm-config.ts";
 import { createEnrichLlmCall } from "../../llm-usage.ts";
@@ -20,8 +21,10 @@ import { indexSite } from "../../index-site.ts";
  */
 export async function handleRefetchMetadata(
   ctx: AppContext,
-  payload: { siteId?: string; llm?: boolean }
+  payload: { siteId?: string; llm?: boolean },
+  run?: JobRunHandle
 ): Promise<void> {
+  if (run?.shouldStop()) return;
   if (!payload.siteId) throw new Error("refetch_metadata 需要 siteId");
   const site = await ctx.repo.getSite(payload.siteId);
   if (!site) throw new Error("站点不存在: " + payload.siteId);
@@ -42,6 +45,7 @@ export async function handleRefetchMetadata(
      * enrichUrl 外层不再逐家重试。
      */
     llmCall: resolved ? createEnrichLlmCall(ctx, resolved, null, "job_enrich", { cacheOnly: quotaBlocked }) : undefined,
+
   }).finally(() => settleLlmQuota(ctx, hold));
   // 缓存命中时 AI 实际服务了这次富化，不再记 aiSkipped
   const aiSkipped = quotaBlocked && enriched.provenance !== "llm" ? "quota" : null;

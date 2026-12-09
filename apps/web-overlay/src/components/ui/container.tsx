@@ -25,6 +25,7 @@ interface ContainerProps {
  * @returns 内容容器
  */
 export function Container({ children, className, as = 'div', id }: ContainerProps) {
+  "use memo"
   const classes = cn(
     'mx-auto w-full max-w-(--breakpoint-2xl) px-3 sm:px-6 md:px-8 lg:px-10 xl:px-12',
     className

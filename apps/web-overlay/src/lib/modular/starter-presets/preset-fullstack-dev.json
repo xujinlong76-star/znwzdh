@@ -1,0 +1,142 @@
+{
+  "bentoGrid": {
+    "columns": 12,
+    "widgets": [
+      {
+        "id": "dev-cloud",
+        "items": [
+          "nav-e1b397fc3214",
+          "nav-36fec9ad3e59",
+          "nav-0040b04719f7",
+          "nav-55baf56ce162"
+        ],
+        "size": "2x2",
+        "title": "云设施",
+        "type": "matrix"
+      },
+      {
+        "id": "dev-tools",
+        "items": [
+          "nav-33126b9d8bd3",
+          "nav-a867c19af98c",
+          "nav-0c2be6ab8fb0",
+          "nav-2e3ace2e86ee"
+        ],
+        "size": "1x1",
+        "title": "开发小工具",
+        "type": "micro-folder"
+      },
+      {
+        "id": "dev-ai-coding",
+        "items": [
+          "nav-94e2b6dc31b5",
+          "nav-ec57d26d0bcb",
+          "nav-4537a5e836ce",
+          "nav-cec162baa7e6"
+        ],
+        "size": "1x1",
+        "title": "AI 编码",
+        "type": "micro-folder"
+      },
+      {
+        "id": "dev-docs",
+        "items": [
+          "nav-d3df48a5371e",
+          "nav-da4fc876df85",
+          "nav-8477ee9ea720",
+          "nav-a61ae5a351d4"
+        ],
+        "size": "2x1",
+        "title": "文档速查",
+        "type": "list"
+      },
+      {
+        "id": "dev-local",
+        "items": [
+          "local-3000",
+          "local-5173"
+        ],
+        "size": "2x1",
+        "title": "本地调试",
+        "type": "local-ports"
+      },
+      {
+        "id": "dev-intel",
+        "items": [
+          "nav-94404995d9c7",
+          "nav-dc8979d4afcd",
+          "nav-c731fcdf3886",
+          "nav-d07e68208f1e"
+        ],
+        "size": "2x1",
+        "title": "技术情报",
+        "type": "list"
+      }
+    ]
+  },
+  "description": "为全栈开发者准备的开箱工作台：6 个极速置顶 + 云设施大卡 + 开发小工具 / AI 编码微文件夹 + 文档、本地调试与技术情报三组速查。",
+  "id": "preset-fullstack-dev",
+  "name": "研发全栈",
+  "notes": [
+    "「本地调试」是占位卡片：local-3000 / local-5173 不是收录站，指向本机开发服务，套用后可编辑、可删除，不编假站。"
+  ],
+  "optionalAddons": [
+    {
+      "description": "深色终端风皮肤，默认关闭，需另行安装。",
+      "enabled": false,
+      "id": "dev-dark-terminal",
+      "name": "深色极客终端主题"
+    },
+    {
+      "description": "数据库与算法刷题参考扩展，默认关闭，需另行安装。",
+      "enabled": false,
+      "id": "dev-db-algo",
+      "name": "数据库与算法参考包"
+    }
+  ],
+  "pinFallbacks": {
+    "nav-b6079f993ed2": "nav-9336ef9971b1"
+  },
+  "pins": [
+    "nav-6b7a84a89e85",
+    "nav-d3df48a5371e",
+    "nav-e1b397fc3214",
+    "nav-b6079f993ed2",
+    "nav-507f520c3bf3",
+    "nav-36fec9ad3e59"
+  ],
+  "scene": "fullstack-dev",
+  "searchEngines": {
+    "default": "google",
+    "defaultFallback": "bing",
+    "shortcuts": [
+      {
+        "name": "GitHub",
+        "prefix": "gh",
+        "url": "https://github.com/search?q={q}"
+      },
+      {
+        "name": "MDN Web Docs",
+        "prefix": "mdn",
+        "url": "https://developer.mozilla.org/zh-CN/search?q={q}"
+      },
+      {
+        "name": "npm",
+        "prefix": "npm",
+        "url": "https://www.npmjs.com/search?q={q}"
+      },
+      {
+        "name": "Stack Overflow",
+        "prefix": "so",
+        "url": "https://stackoverflow.com/search?q={q}"
+      },
+      {
+        "name": "DevDocs",
+        "prefix": "dev",
+        "url": "https://devdocs.io/#q={q}"
+      }
+    ]
+  },
+  "tagline": "文档、云设施、调试与情报——全栈开发一屏就绪",
+  "version": 1
+}

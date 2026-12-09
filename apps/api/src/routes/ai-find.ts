@@ -30,6 +30,7 @@ import {
   type FinderSite,
   type FinderStep,
 } from "../ai-finder.ts";
+import { sendError } from "../error-envelope.ts";
 
 const findSchema = z.object({
   query: z.string().min(1, "先说说你想找什么").max(500, "需求描述太长了"),
@@ -55,15 +56,13 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     async (req, reply) => {
       const parsed = findSchema.safeParse(req.body);
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "INVALID_REQUEST", message: parsed.error.issues[0]?.message || "请求参数错误" };
+        return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const query = parsed.data.query.trim();
       // 传了 sceneId 就必须真有这个场景包：静默忽略会让调用方以为在按
       // 场景出结果、实际拿到普通找站，属假装成功。如实 400。
       if (parsed.data.sceneId && !scenePackById(parsed.data.sceneId)) {
-        reply.code(400);
-        return { error: "INVALID_REQUEST", message: `场景包不存在：${parsed.data.sceneId}` };
+        return sendError(reply, 400, "INVALID_REQUEST", `场景包不存在：${parsed.data.sceneId}`);
       }
       const scene = scenePackById(parsed.data.sceneId);
       const startedAt = Date.now();

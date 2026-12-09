@@ -308,4 +308,37 @@ describe("navigation.json 写回批量路径（P1-2）", () => {
     expect(changed.title).toBe("站点 s-top7-198（改名）");
     expect(String(changed.fts_tokens)).toContain("改名");
   }, 60_000);
+
+  it("DS-02：已删站点的向量清理在事务提交后执行，失败不影响保存", async () => {
+    // writeNavigationData 曾在事务内调 ctx.vectors.remove：事务回滚后 DB 恢复
+    // 而向量已删，站点在语义检索里静默消失。本用例钉住移出后的行为：提交后
+    // remove 仍被调用（清理没丢），且 remove 抛错也不让保存失败（尽力而为）。
+    const original = ctx.vectors.remove;
+    try {
+      const calls: string[][] = [];
+      ctx.vectors.remove = async (ids: string[]) => {
+        calls.push([...ids]);
+      };
+      const target = "s-top0-2";
+      const snapshot = buildSnapshot();
+      dropItem(snapshot, target);
+      const res = await putSnapshot(snapshot);
+      expect(res.statusCode, res.body).toBe(200);
+      expect((await siteRow(target)).deleted_at).not.toBeNull();
+      expect(calls.flat()).toContain(target);
+
+      // remove 抛错也不应让保存失败。
+      ctx.vectors.remove = async () => {
+        throw new Error("vector down");
+      };
+      const target2 = "s-top0-3";
+      const snapshot2 = buildSnapshot();
+      dropItem(snapshot2, target2);
+      const res2 = await putSnapshot(snapshot2);
+      expect(res2.statusCode, res2.body).toBe(200);
+      expect((await siteRow(target2)).deleted_at).not.toBeNull();
+    } finally {
+      ctx.vectors.remove = original;
+    }
+  }, 60_000);
 });

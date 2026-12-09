@@ -5,7 +5,7 @@ import { canonicalUserId } from '@/lib/me-identity'
 import { checkWriteOrigin, trustedOriginsFromEnv } from '@/lib/hub-proxy'
 import { CSRF_TOKEN_HEADER, consumeCsrfToken } from '@/lib/csrf-token'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * POST /api/navigation/restore：用默认文件恢复导航数据。

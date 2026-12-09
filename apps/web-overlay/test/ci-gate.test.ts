@@ -59,11 +59,12 @@ function runWithInjectedJob(jobLines: string[]) {
 }
 
 describe("CI 合并门禁", () => {
-  it("当前 ci.yml 通过：11 个作业聚合（含 test-responsive-pr）、逐个读结果、PG 走 test:pg:suite", () => {
+  it("当前 ci.yml 通过：12 个作业聚合（含 test-responsive-pr）、逐个读结果、PG 走 test:pg:suite", () => {
     const res = runGate();
     expect(res.status, res.stderr).toBe(0);
     // 2026-11-22：新增 test-responsive-pr 响应式门禁，聚合数 9 → 10；2026-11-28：新增 mcp-http-smoke，10 → 11
-    expect(res.stdout).toContain("聚合 11 个作业");
+    // 2026-12-07：新增 verify-gates 门禁接线作业（#487），11 → 12
+    expect(res.stdout).toContain("聚合 12 个作业");
     // 手动/定时作业必须被识别并显式列出，而不是静默忽略
     expect(res.stdout).toContain("seo-audit-prod");
   });
@@ -73,8 +74,8 @@ describe("CI 合并门禁", () => {
     tmpDirs.push(dir);
     const src = readFileSync(CI_FILE, "utf8");
     const broken = src.replace(
-      "needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke]",
-      "needs: [test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke]",
+      "needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
+      "needs: [test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
     );
     expect(broken).not.toBe(src);
     const target = join(dir, "ci.yml");
@@ -143,15 +144,17 @@ describe("CI 合并门禁", () => {
     expect(pkg.scripts["check:ci-gate"]).toContain("check-ci-gate.mjs");
   });
 
-  it("本地 verify 登记的生成链条数与 check:generated 的 4 条一致", () => {
+  it("本地 verify 登记的生成链条数与 check:generated 的 6 条一致", () => {
     // 2026-11-26：verify 原本只登记 3 条（core 镜像 / 路由策略 / overlay 镜像），
     // 漏了 REST 契约。本地一路绿、推上去才在 CI 的 check:generated 红——
     // 这里按「聚合入口声明了几条链」动态核对，防止以后再加链又漏登记。
+    // 2026-12-08：6 条——同构副本在 verify 里是无条件 run，插件清单是 gate；
+    // 两条都已在 verify 登记，新增链须同步登记，否则本用例的 gateLabels 须补。
     const aggregate = readFileSync(resolve(ROOT, "scripts/check-generated-all.mjs"), "utf8");
     const chainCount = (aggregate.match(/^\s*id: "/gm) ?? []).length;
-    expect(chainCount).toBeGreaterThanOrEqual(4);
+    expect(chainCount).toBeGreaterThanOrEqual(6);
     const verify = readFileSync(resolve(ROOT, "scripts/verify.mjs"), "utf8");
-    const gateLabels = ["core 镜像一致", "网关路由策略新鲜度", "REST 契约一致", "覆盖层同步"];
+    const gateLabels = ["core 镜像一致", "网关路由策略新鲜度", "REST 契约一致", "覆盖层同步", "插件清单一致"];
     for (const label of gateLabels) expect(verify).toContain(`gate("${label}"`);
     // 每个 gate 都要指向真实存在的脚本，防止只补了标签没补执行
     for (const script of [
@@ -159,6 +162,7 @@ describe("CI 合并门禁", () => {
       "scripts/gen-hub-route-policy.mjs",
       "scripts/generate-rest-contract-types.mjs",
       "scripts/check-web-overlay.mjs",
+      "scripts/sync-manifest-parity.mjs",
     ]) {
       expect(verify).toContain(script);
       expect(existsSync(resolve(ROOT, script))).toBe(true);

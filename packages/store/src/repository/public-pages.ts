@@ -57,7 +57,7 @@ export async function createPublicPage(
     slug: string;
     ownerIdentity: string;
     title: string;
-    description?: string | null;
+    description?: string | null | undefined;
     folderId?: string | null;
   },
 ): Promise<PublicPage> {

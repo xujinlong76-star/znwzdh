@@ -1,105 +1,978 @@
 {
-  "_note": "覆盖率阈值单一事实源（docs/TESTING-STRATEGY.md §3.2）。由 2026-11-06 W0 全量实测生成，stage=W1 表示「钉住现状、只升不降」。每两周的收紧必须是独立 PR，禁止在功能 PR 里悄悄调低。",
-  "stage": "W1",
-  "generatedAt": "2026-11-06T00:00:00+08:00",
+  "_note": "覆盖率阈值单一事实源（docs/TESTING-STRATEGY.md §3.2）。2026-12-03 全量实测重钉，stage=W5：W3 的 patch 覆盖 + criticalFiles enforced 与 W5 的新增文件拦截同批补课上线（W3/W5 均已逾期未动）。每两周的收紧必须是独立 PR，禁止在功能 PR 里悄悄调低；连续 3 个功能 PR 因同一阈值红灯 → 回退 1pp 并留痕（文档 §3.3）。",
+  "stage": "W5",
+  "generatedAt": "2026-12-03T20:24:00+08:00",
   "baseline": {
-    "collectedAt": "2026-11-06（vitest run --coverage，641 文件 / 7235 用例）",
+    "collectedAt": "2026-12-03（vitest run --coverage 全量，1291 测试文件 / 16121 用例，覆盖统计 1553 文件；本地 1.5 核满载下 42 个时序敏感用例抖动失败，失败方向为压低覆盖，基线取向保守——CI 干净环境实测只会更高）",
     "totals": {
-      "lines": 85.68,
-      "functions": 86.35,
-      "branches": 71.68,
-      "statements": 85.68
+      "lines": 88.6,
+      "functions": 88.47,
+      "branches": 74.04,
+      "statements": 85.56
     },
     "areas": {
       "apps/api": {
-        "files": 156,
-        "zeroFiles": 8,
-        "lines": 82.72,
-        "functions": 81.64,
-        "branches": 67.99
+        "files": 186,
+        "zeroFiles": 5,
+        "lines": 84.25,
+        "functions": 83.22,
+        "branches": 68.63
       },
       "packages/core": {
-        "files": 82,
-        "zeroFiles": 5,
-        "lines": 87.38,
-        "functions": 88.22,
-        "branches": 74.86
+        "files": 93,
+        "zeroFiles": 0,
+        "lines": 93.65,
+        "functions": 93.34,
+        "branches": 81.15
       },
       "packages/store": {
-        "files": 59,
-        "zeroFiles": 4,
-        "lines": 90.33,
-        "functions": 91.4,
-        "branches": 74.42
+        "files": 79,
+        "zeroFiles": 0,
+        "lines": 91.91,
+        "functions": 92.08,
+        "branches": 75.98
       },
       "packages/ai": {
-        "files": 11,
-        "zeroFiles": 2,
-        "lines": 80.51,
-        "functions": 81.21,
-        "branches": 76.76
+        "files": 12,
+        "zeroFiles": 0,
+        "lines": 91.9,
+        "functions": 90.69,
+        "branches": 84.59
       },
       "packages/mcp": {
-        "files": 14,
-        "zeroFiles": 1,
-        "lines": 85.38,
-        "functions": 87,
-        "branches": 60.96
+        "files": 15,
+        "zeroFiles": 0,
+        "lines": 88.9,
+        "functions": 92,
+        "branches": 65
+      },
+      "apps/web": {
+        "files": 1168,
+        "zeroFiles": 662,
+        "lines": 34.49,
+        "functions": 24.85,
+        "branches": 29.45
+      }
+    },
+    "criticalFiles": {
+      "packages/store/src/repository.ts": {
+        "lines": 93.34,
+        "functions": 95.98,
+        "branches": 92.79
+      },
+      "apps/api/src/server.ts": {
+        "lines": 95.56,
+        "functions": 86.2,
+        "branches": 86.33
+      },
+      "apps/api/src/auth.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 92.85
+      },
+      "apps/api/src/config.ts": {
+        "lines": 88.88,
+        "functions": 100,
+        "branches": 87.34
+      },
+      "packages/ai/src/ssrf.ts": {
+        "lines": 94.92,
+        "functions": 92.39,
+        "branches": 84.47
+      },
+      "apps/api/src/routes/account.ts": {
+        "lines": 78.3,
+        "functions": 88,
+        "branches": 61.38
+      },
+      "apps/api/src/routes/agents.ts": {
+        "lines": 52.29,
+        "functions": 45.45,
+        "branches": 34
+      },
+      "apps/api/src/routes/ai-chat.ts": {
+        "lines": 96.29,
+        "functions": 100,
+        "branches": 68.42
+      },
+      "apps/api/src/routes/ai-config.ts": {
+        "lines": 84.53,
+        "functions": 88.88,
+        "branches": 69.23
+      },
+      "apps/api/src/routes/ai-find.ts": {
+        "lines": 94.66,
+        "functions": 100,
+        "branches": 73.07
+      },
+      "apps/api/src/routes/archive.ts": {
+        "lines": 81.33,
+        "functions": 87.5,
+        "branches": 50.6
+      },
+      "apps/api/src/routes/ask.ts": {
+        "lines": 87.87,
+        "functions": 95.23,
+        "branches": 69.11
+      },
+      "apps/api/src/routes/assets.ts": {
+        "lines": 73,
+        "functions": 85.71,
+        "branches": 49.2
+      },
+      "apps/api/src/routes/audit.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 71.87
+      },
+      "apps/api/src/routes/auth-better.ts": {
+        "lines": 80.76,
+        "functions": 100,
+        "branches": 59.37
+      },
+      "apps/api/src/routes/backup.ts": {
+        "lines": 92.34,
+        "functions": 91.66,
+        "branches": 80.12
+      },
+      "apps/api/src/routes/categories.ts": {
+        "lines": 89.9,
+        "functions": 100,
+        "branches": 62.12
+      },
+      "apps/api/src/routes/collections.ts": {
+        "lines": 90.52,
+        "functions": 100,
+        "branches": 58.33
+      },
+      "apps/api/src/routes/compare-share.ts": {
+        "lines": 95.23,
+        "functions": 100,
+        "branches": 73.91
+      },
+      "apps/api/src/routes/compare-snapshots.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 92.75
+      },
+      "apps/api/src/routes/compare.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 100
+      },
+      "apps/api/src/routes/copilot.ts": {
+        "lines": 68.97,
+        "functions": 77.58,
+        "branches": 59.62
+      },
+      "apps/api/src/routes/crawl-operations.ts": {
+        "lines": 50.6,
+        "functions": 40.98,
+        "branches": 29.15
+      },
+      "apps/api/src/routes/crawl-sources.ts": {
+        "lines": 96.22,
+        "functions": 100,
+        "branches": 54.41
+      },
+      "apps/api/src/routes/crdt.ts": {
+        "lines": 95.31,
+        "functions": 100,
+        "branches": 65.78
+      },
+      "apps/api/src/routes/custom-sites.ts": {
+        "lines": 98.38,
+        "functions": 100,
+        "branches": 70.37
+      },
+      "apps/api/src/routes/drama-calendar.ts": {
+        "lines": 42.85,
+        "functions": 33.33,
+        "branches": 100
+      },
+      "apps/api/src/routes/drama-rankings.ts": {
+        "lines": 42.85,
+        "functions": 33.33,
+        "branches": 100
+      },
+      "apps/api/src/routes/enrich.ts": {
+        "lines": 90,
+        "functions": 80,
+        "branches": 70.83
+      },
+      "apps/api/src/routes/errors.ts": {
+        "lines": 86.36,
+        "functions": 50,
+        "branches": 57.14
+      },
+      "apps/api/src/routes/facets.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 75
+      },
+      "apps/api/src/routes/favorites.ts": {
+        "lines": 97.51,
+        "functions": 87.09,
+        "branches": 68.15
+      },
+      "apps/api/src/routes/graph.ts": {
+        "lines": 94.49,
+        "functions": 100,
+        "branches": 74.64
+      },
+      "apps/api/src/routes/health-audit.ts": {
+        "lines": 96,
+        "functions": 100,
+        "branches": 75.86
+      },
+      "apps/api/src/routes/health.ts": {
+        "lines": 85.71,
+        "functions": 85.71,
+        "branches": 43.33
+      },
+      "apps/api/src/routes/history.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 75
+      },
+      "apps/api/src/routes/hotlist.ts": {
+        "lines": 98.27,
+        "functions": 87.5,
+        "branches": 83.01
+      },
+      "apps/api/src/routes/identity.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 91.66
+      },
+      "apps/api/src/routes/jobs.ts": {
+        "lines": 60.13,
+        "functions": 52.63,
+        "branches": 60.25
+      },
+      "apps/api/src/routes/link-health.ts": {
+        "lines": 87.71,
+        "functions": 75,
+        "branches": 69.35
+      },
+      "apps/api/src/routes/me.ts": {
+        "lines": 91.69,
+        "functions": 69.04,
+        "branches": 70.93
+      },
+      "apps/api/src/routes/navsphere.ts": {
+        "lines": 86.25,
+        "functions": 80,
+        "branches": 68.47
+      },
+      "apps/api/src/routes/plugin-audit.ts": {
+        "lines": 68.98,
+        "functions": 70.42,
+        "branches": 51.02
+      },
+      "apps/api/src/routes/plugin-overlap.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 78.57
+      },
+      "apps/api/src/routes/plugin-presentation.ts": {
+        "lines": 84,
+        "functions": 88.88,
+        "branches": 79.16
+      },
+      "apps/api/src/routes/plugins.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 100
+      },
+      "apps/api/src/routes/plugins/p1-market-browse.ts": {
+        "lines": 91.01,
+        "functions": 100,
+        "branches": 70.79
+      },
+      "apps/api/src/routes/plugins/p2-detail-and-tools.ts": {
+        "lines": 79.33,
+        "functions": 92.3,
+        "branches": 67.91
+      },
+      "apps/api/src/routes/plugins/p3-versions-and-reviews.ts": {
+        "lines": 90.7,
+        "functions": 100,
+        "branches": 70.68
+      },
+      "apps/api/src/routes/plugins/p4-publish-and-engage.ts": {
+        "lines": 85.23,
+        "functions": 76,
+        "branches": 68.58
+      },
+      "apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts": {
+        "lines": 90.47,
+        "functions": 100,
+        "branches": 64.7
+      },
+      "apps/api/src/routes/profile.ts": {
+        "lines": 85.71,
+        "functions": 100,
+        "branches": 65.85
+      },
+      "apps/api/src/routes/public-pages.ts": {
+        "lines": 96.8,
+        "functions": 100,
+        "branches": 64.28
+      },
+      "apps/api/src/routes/rank.ts": {
+        "lines": 53.26,
+        "functions": 52.38,
+        "branches": 45.94
+      },
+      "apps/api/src/routes/recipes.ts": {
+        "lines": 80.66,
+        "functions": 90.69,
+        "branches": 61.84
+      },
+      "apps/api/src/routes/relations.ts": {
+        "lines": 90,
+        "functions": 100,
+        "branches": 60
+      },
+      "apps/api/src/routes/scenes.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 66.66
+      },
+      "apps/api/src/routes/search.ts": {
+        "lines": 100,
+        "functions": 91.66,
+        "branches": 92.3
+      },
+      "apps/api/src/routes/shared.ts": {
+        "lines": 90.09,
+        "functions": 93.1,
+        "branches": 81.74
+      },
+      "apps/api/src/routes/similar.ts": {
+        "lines": 70.87,
+        "functions": 82.35,
+        "branches": 51.42
+      },
+      "apps/api/src/routes/site-prices.ts": {
+        "lines": 95.54,
+        "functions": 93.75,
+        "branches": 85.88
+      },
+      "apps/api/src/routes/site-reports.ts": {
+        "lines": 98.48,
+        "functions": 100,
+        "branches": 74
+      },
+      "apps/api/src/routes/sites.ts": {
+        "lines": 64.97,
+        "functions": 65.85,
+        "branches": 51.61
+      },
+      "apps/api/src/routes/stats.ts": {
+        "lines": 80.72,
+        "functions": 72.22,
+        "branches": 57.69
+      },
+      "apps/api/src/routes/submissions.ts": {
+        "lines": 94.34,
+        "functions": 80.64,
+        "branches": 75.21
+      },
+      "apps/api/src/routes/tags.ts": {
+        "lines": 80.82,
+        "functions": 88.88,
+        "branches": 57.14
+      },
+      "apps/api/src/routes/taxonomy.ts": {
+        "lines": 81.13,
+        "functions": 85.71,
+        "branches": 53.12
+      },
+      "apps/api/src/routes/telemetry.ts": {
+        "lines": 93.02,
+        "functions": 50,
+        "branches": 88.46
+      },
+      "apps/api/src/routes/tokens.ts": {
+        "lines": 90.8,
+        "functions": 100,
+        "branches": 69.23
+      },
+      "apps/api/src/routes/trash.ts": {
+        "lines": 84.09,
+        "functions": 83.33,
+        "branches": 72.72
+      },
+      "apps/api/src/routes/vault.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 76.31
+      },
+      "apps/api/src/routes/verify.ts": {
+        "lines": 92.68,
+        "functions": 84.61,
+        "branches": 74.6
+      },
+      "apps/api/src/routes/video-bili-summary.ts": {
+        "lines": 83.58,
+        "functions": 88.88,
+        "branches": 62.06
+      },
+      "apps/api/src/routes/videos.ts": {
+        "lines": 61.68,
+        "functions": 52.17,
+        "branches": 52.06
+      },
+      "apps/api/src/routes/visual.ts": {
+        "lines": 38.23,
+        "functions": 25,
+        "branches": 13.09
+      },
+      "apps/api/src/routes/wanted-searches.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 80.76
+      },
+      "apps/api/src/routes/workspaces.ts": {
+        "lines": 92.78,
+        "functions": 96.15,
+        "branches": 67.72
       }
     }
   },
   "global": {
-    "lines": 83.68,
-    "functions": 84.35,
-    "branches": 69.68,
+    "lines": 86.6,
+    "functions": 86.47,
+    "branches": 72.04,
     "statements": 83.68,
-    "_why": "W1 = W0 基线 − 2pp 容差（文档 §3.3），ratchet 只升不降"
+    "_why": "W5 重钉：2026-12-03 全量实测 −2pp 容差（与旧 floor 取 max，只升不降）。全局口径 = apps/api + packages/*（与 W1 基线可比）；apps/web overlay 自研集单列 B 层区域，不并入全局以免稀释后端信号。"
   },
   "areas": {
     "apps/api": {
-      "lines": 80.72,
-      "functions": 79.64,
-      "branches": 65.99
+      "lines": 82.25,
+      "functions": 81.22,
+      "branches": 66.63
     },
     "packages/core": {
-      "lines": 85.38,
-      "functions": 86.22,
-      "branches": 72.86
+      "lines": 91.65,
+      "functions": 91.34,
+      "branches": 79.15
     },
     "packages/store": {
-      "lines": 88.33,
-      "functions": 89.4,
-      "branches": 72.42
+      "lines": 89.91,
+      "functions": 90.08,
+      "branches": 73.98
     },
     "packages/ai": {
-      "lines": 78.51,
-      "functions": 79.21,
-      "branches": 74.76
+      "lines": 89.9,
+      "functions": 88.69,
+      "branches": 82.59
     },
     "packages/mcp": {
-      "lines": 83.38,
-      "functions": 85,
-      "branches": 58.96
+      "lines": 86.9,
+      "functions": 90,
+      "branches": 63
+    },
+    "apps/web": {
+      "lines": 32.49,
+      "functions": 22.85,
+      "branches": 27.45,
+      "_why": "新区域：overlay 自研文件集（1168 个）2026-12-03 首测 lines 34.49%，floor = 实测 −2pp。671 个零覆盖文件是存量欠账清单（check-coverage --json 的 zeroCoverage 常驻输出），ratchet 只升不降，补测推进时逐轮抬。"
     }
   },
   "criticalFiles": {
-    "_note": "文档 §3.2 C 层：安全/数据边界文件。W1 阶段 = 实测值，W3 起按 +3/+6/+9/+12 抬。当前未逐文件实测，W1 只登记清单不作为阻断项（避免没有基线的假门禁）。",
+    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 72 个路由文件。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。",
     "paths": [
       "packages/store/src/repository.ts",
       "apps/api/src/server.ts",
       "apps/api/src/auth.ts",
       "apps/api/src/config.ts",
-      "packages/ai/src/ssrf.ts"
+      "packages/ai/src/ssrf.ts",
+      "apps/api/src/routes/account.ts",
+      "apps/api/src/routes/agents.ts",
+      "apps/api/src/routes/ai-chat.ts",
+      "apps/api/src/routes/ai-config.ts",
+      "apps/api/src/routes/ai-find.ts",
+      "apps/api/src/routes/archive.ts",
+      "apps/api/src/routes/ask.ts",
+      "apps/api/src/routes/assets.ts",
+      "apps/api/src/routes/audit.ts",
+      "apps/api/src/routes/auth-better.ts",
+      "apps/api/src/routes/backup.ts",
+      "apps/api/src/routes/categories.ts",
+      "apps/api/src/routes/collections.ts",
+      "apps/api/src/routes/compare-share.ts",
+      "apps/api/src/routes/compare-snapshots.ts",
+      "apps/api/src/routes/compare.ts",
+      "apps/api/src/routes/copilot.ts",
+      "apps/api/src/routes/crawl-operations.ts",
+      "apps/api/src/routes/crawl-sources.ts",
+      "apps/api/src/routes/crdt.ts",
+      "apps/api/src/routes/custom-sites.ts",
+      "apps/api/src/routes/drama-calendar.ts",
+      "apps/api/src/routes/drama-rankings.ts",
+      "apps/api/src/routes/enrich.ts",
+      "apps/api/src/routes/errors.ts",
+      "apps/api/src/routes/facets.ts",
+      "apps/api/src/routes/favorites.ts",
+      "apps/api/src/routes/graph.ts",
+      "apps/api/src/routes/health-audit.ts",
+      "apps/api/src/routes/health.ts",
+      "apps/api/src/routes/history.ts",
+      "apps/api/src/routes/hotlist.ts",
+      "apps/api/src/routes/identity.ts",
+      "apps/api/src/routes/jobs.ts",
+      "apps/api/src/routes/link-health.ts",
+      "apps/api/src/routes/me.ts",
+      "apps/api/src/routes/navsphere.ts",
+      "apps/api/src/routes/plugin-audit.ts",
+      "apps/api/src/routes/plugin-overlap.ts",
+      "apps/api/src/routes/plugin-presentation.ts",
+      "apps/api/src/routes/plugins.ts",
+      "apps/api/src/routes/plugins/p1-market-browse.ts",
+      "apps/api/src/routes/plugins/p2-detail-and-tools.ts",
+      "apps/api/src/routes/plugins/p3-versions-and-reviews.ts",
+      "apps/api/src/routes/plugins/p4-publish-and-engage.ts",
+      "apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts",
+      "apps/api/src/routes/profile.ts",
+      "apps/api/src/routes/public-pages.ts",
+      "apps/api/src/routes/rank.ts",
+      "apps/api/src/routes/recipes.ts",
+      "apps/api/src/routes/relations.ts",
+      "apps/api/src/routes/scenes.ts",
+      "apps/api/src/routes/search.ts",
+      "apps/api/src/routes/shared.ts",
+      "apps/api/src/routes/similar.ts",
+      "apps/api/src/routes/site-prices.ts",
+      "apps/api/src/routes/site-reports.ts",
+      "apps/api/src/routes/sites.ts",
+      "apps/api/src/routes/stats.ts",
+      "apps/api/src/routes/submissions.ts",
+      "apps/api/src/routes/tags.ts",
+      "apps/api/src/routes/taxonomy.ts",
+      "apps/api/src/routes/telemetry.ts",
+      "apps/api/src/routes/tokens.ts",
+      "apps/api/src/routes/trash.ts",
+      "apps/api/src/routes/vault.ts",
+      "apps/api/src/routes/verify.ts",
+      "apps/api/src/routes/video-bili-summary.ts",
+      "apps/api/src/routes/videos.ts",
+      "apps/api/src/routes/visual.ts",
+      "apps/api/src/routes/wanted-searches.ts",
+      "apps/api/src/routes/workspaces.ts"
     ],
-    "enforced": false
+    "floors": {
+      "packages/store/src/repository.ts": {
+        "lines": 93.34,
+        "functions": 95.98,
+        "branches": 92.79
+      },
+      "apps/api/src/server.ts": {
+        "lines": 95.56,
+        "functions": 86.2,
+        "branches": 86.33
+      },
+      "apps/api/src/auth.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 92.85
+      },
+      "apps/api/src/config.ts": {
+        "lines": 88.88,
+        "functions": 100,
+        "branches": 87.34
+      },
+      "packages/ai/src/ssrf.ts": {
+        "lines": 94.92,
+        "functions": 92.39,
+        "branches": 84.47
+      },
+      "apps/api/src/routes/account.ts": {
+        "lines": 78.3,
+        "functions": 88,
+        "branches": 61.38
+      },
+      "apps/api/src/routes/agents.ts": {
+        "lines": 52.29,
+        "functions": 45.45,
+        "branches": 34
+      },
+      "apps/api/src/routes/ai-chat.ts": {
+        "lines": 96.29,
+        "functions": 100,
+        "branches": 68.42
+      },
+      "apps/api/src/routes/ai-config.ts": {
+        "lines": 84.53,
+        "functions": 88.88,
+        "branches": 69.23
+      },
+      "apps/api/src/routes/ai-find.ts": {
+        "lines": 94.66,
+        "functions": 100,
+        "branches": 73.06
+      },
+      "apps/api/src/routes/archive.ts": {
+        "lines": 81.33,
+        "functions": 87.5,
+        "branches": 50.6
+      },
+      "apps/api/src/routes/ask.ts": {
+        "lines": 87.87,
+        "functions": 95.23,
+        "branches": 69.11
+      },
+      "apps/api/src/routes/assets.ts": {
+        "lines": 73,
+        "functions": 85.71,
+        "branches": 49.2
+      },
+      "apps/api/src/routes/audit.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 71.87
+      },
+      "apps/api/src/routes/auth-better.ts": {
+        "lines": 80.76,
+        "functions": 100,
+        "branches": 59.37
+      },
+      "apps/api/src/routes/backup.ts": {
+        "lines": 92.34,
+        "functions": 91.66,
+        "branches": 80.12
+      },
+      "apps/api/src/routes/categories.ts": {
+        "lines": 89.9,
+        "functions": 100,
+        "branches": 62.12
+      },
+      "apps/api/src/routes/collections.ts": {
+        "lines": 90.52,
+        "functions": 100,
+        "branches": 58.33
+      },
+      "apps/api/src/routes/compare-share.ts": {
+        "lines": 95.23,
+        "functions": 100,
+        "branches": 73.91
+      },
+      "apps/api/src/routes/compare-snapshots.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 92.75
+      },
+      "apps/api/src/routes/compare.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 100
+      },
+      "apps/api/src/routes/copilot.ts": {
+        "lines": 68.97,
+        "functions": 77.58,
+        "branches": 59.62
+      },
+      "apps/api/src/routes/crawl-operations.ts": {
+        "lines": 50.6,
+        "functions": 40.98,
+        "branches": 29.15
+      },
+      "apps/api/src/routes/crawl-sources.ts": {
+        "lines": 96.22,
+        "functions": 100,
+        "branches": 54.41
+      },
+      "apps/api/src/routes/crdt.ts": {
+        "lines": 95.31,
+        "functions": 100,
+        "branches": 65.78
+      },
+      "apps/api/src/routes/custom-sites.ts": {
+        "lines": 98.38,
+        "functions": 100,
+        "branches": 70.37
+      },
+      "apps/api/src/routes/drama-calendar.ts": {
+        "lines": 42.85,
+        "functions": 33.33,
+        "branches": 100
+      },
+      "apps/api/src/routes/drama-rankings.ts": {
+        "lines": 42.85,
+        "functions": 33.33,
+        "branches": 100
+      },
+      "apps/api/src/routes/enrich.ts": {
+        "lines": 90,
+        "functions": 80,
+        "branches": 70.83
+      },
+      "apps/api/src/routes/errors.ts": {
+        "lines": 86.36,
+        "functions": 50,
+        "branches": 57.14
+      },
+      "apps/api/src/routes/facets.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 75
+      },
+      "apps/api/src/routes/favorites.ts": {
+        "lines": 97.51,
+        "functions": 87.09,
+        "branches": 68.15
+      },
+      "apps/api/src/routes/graph.ts": {
+        "lines": 94.49,
+        "functions": 100,
+        "branches": 74.64
+      },
+      "apps/api/src/routes/health-audit.ts": {
+        "lines": 96,
+        "functions": 100,
+        "branches": 75.86
+      },
+      "apps/api/src/routes/health.ts": {
+        "lines": 85.71,
+        "functions": 85.71,
+        "branches": 43.33
+      },
+      "apps/api/src/routes/history.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 75
+      },
+      "apps/api/src/routes/hotlist.ts": {
+        "lines": 98.27,
+        "functions": 87.5,
+        "branches": 83.01
+      },
+      "apps/api/src/routes/identity.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 91.66
+      },
+      "apps/api/src/routes/jobs.ts": {
+        "lines": 60.13,
+        "functions": 52.63,
+        "branches": 60.25
+      },
+      "apps/api/src/routes/link-health.ts": {
+        "lines": 87.71,
+        "functions": 75,
+        "branches": 69.34
+      },
+      "apps/api/src/routes/me.ts": {
+        "lines": 91.69,
+        "functions": 69.04,
+        "branches": 70.93
+      },
+      "apps/api/src/routes/navsphere.ts": {
+        "lines": 86.25,
+        "functions": 80,
+        "branches": 68.47
+      },
+      "apps/api/src/routes/plugin-audit.ts": {
+        "lines": 68.98,
+        "functions": 70.42,
+        "branches": 51.02
+      },
+      "apps/api/src/routes/plugin-overlap.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 78.56
+      },
+      "apps/api/src/routes/plugin-presentation.ts": {
+        "lines": 84,
+        "functions": 88.88,
+        "branches": 79.16
+      },
+      "apps/api/src/routes/plugins.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 100
+      },
+      "apps/api/src/routes/plugins/p1-market-browse.ts": {
+        "lines": 91.01,
+        "functions": 100,
+        "branches": 70.79
+      },
+      "apps/api/src/routes/plugins/p2-detail-and-tools.ts": {
+        "lines": 79.33,
+        "functions": 92.3,
+        "branches": 67.91
+      },
+      "apps/api/src/routes/plugins/p3-versions-and-reviews.ts": {
+        "lines": 90.7,
+        "functions": 100,
+        "branches": 70.68
+      },
+      "apps/api/src/routes/plugins/p4-publish-and-engage.ts": {
+        "lines": 85.23,
+        "functions": 76,
+        "branches": 68.58
+      },
+      "apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts": {
+        "lines": 90.47,
+        "functions": 100,
+        "branches": 64.7
+      },
+      "apps/api/src/routes/profile.ts": {
+        "lines": 85.71,
+        "functions": 100,
+        "branches": 65.84
+      },
+      "apps/api/src/routes/public-pages.ts": {
+        "lines": 96.8,
+        "functions": 100,
+        "branches": 64.28
+      },
+      "apps/api/src/routes/rank.ts": {
+        "lines": 53.26,
+        "functions": 52.38,
+        "branches": 45.94
+      },
+      "apps/api/src/routes/recipes.ts": {
+        "lines": 80.66,
+        "functions": 90.69,
+        "branches": 61.84
+      },
+      "apps/api/src/routes/relations.ts": {
+        "lines": 90,
+        "functions": 100,
+        "branches": 60
+      },
+      "apps/api/src/routes/scenes.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 66.66
+      },
+      "apps/api/src/routes/search.ts": {
+        "lines": 100,
+        "functions": 91.66,
+        "branches": 92.3
+      },
+      "apps/api/src/routes/shared.ts": {
+        "lines": 90.09,
+        "functions": 93.1,
+        "branches": 81.73
+      },
+      "apps/api/src/routes/similar.ts": {
+        "lines": 70.87,
+        "functions": 82.35,
+        "branches": 51.42
+      },
+      "apps/api/src/routes/site-prices.ts": {
+        "lines": 95.54,
+        "functions": 93.75,
+        "branches": 85.88
+      },
+      "apps/api/src/routes/site-reports.ts": {
+        "lines": 98.48,
+        "functions": 100,
+        "branches": 74
+      },
+      "apps/api/src/routes/sites.ts": {
+        "lines": 64.97,
+        "functions": 65.84,
+        "branches": 51.61
+      },
+      "apps/api/src/routes/stats.ts": {
+        "lines": 80.72,
+        "functions": 72.22,
+        "branches": 57.69
+      },
+      "apps/api/src/routes/submissions.ts": {
+        "lines": 94.34,
+        "functions": 80.64,
+        "branches": 75.2
+      },
+      "apps/api/src/routes/tags.ts": {
+        "lines": 80.81,
+        "functions": 88.88,
+        "branches": 57.14
+      },
+      "apps/api/src/routes/taxonomy.ts": {
+        "lines": 81.13,
+        "functions": 85.71,
+        "branches": 53.12
+      },
+      "apps/api/src/routes/telemetry.ts": {
+        "lines": 93.02,
+        "functions": 50,
+        "branches": 88.46
+      },
+      "apps/api/src/routes/tokens.ts": {
+        "lines": 90.8,
+        "functions": 100,
+        "branches": 69.23
+      },
+      "apps/api/src/routes/trash.ts": {
+        "lines": 84.09,
+        "functions": 83.33,
+        "branches": 72.72
+      },
+      "apps/api/src/routes/vault.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 76.31
+      },
+      "apps/api/src/routes/verify.ts": {
+        "lines": 92.68,
+        "functions": 84.61,
+        "branches": 74.59
+      },
+      "apps/api/src/routes/video-bili-summary.ts": {
+        "lines": 83.58,
+        "functions": 88.88,
+        "branches": 62.06
+      },
+      "apps/api/src/routes/videos.ts": {
+        "lines": 61.68,
+        "functions": 52.17,
+        "branches": 52.06
+      },
+      "apps/api/src/routes/visual.ts": {
+        "lines": 38.22,
+        "functions": 25,
+        "branches": 13.09
+      },
+      "apps/api/src/routes/wanted-searches.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 80.76
+      },
+      "apps/api/src/routes/workspaces.ts": {
+        "lines": 92.78,
+        "functions": 96.15,
+        "branches": 67.72
+      }
+    },
+    "enforced": true
   },
   "patch": {
-    "minPatchLines": 70,
-    "enabled": false,
-    "_why": "W3 上线；需要 coverage-final.json 的 statementMap 与 git diff --unified=0 映射，见文档 §3.4"
+    "minPatchLines": 50,
+    "minCoverableLines": 10,
+    "enabled": true,
+    "exclude": [
+      "apps/web-overlay/src/lib/hub-route-policy.generated.ts",
+      "apps/web-overlay/src/lib/rest-contracts.generated.ts",
+      "apps/web/src/lib/hub-route-policy.generated.ts",
+      "apps/web/src/lib/rest-contracts.generated.ts"
+    ],
+    "_why": "W3 补课上线。阈值按实测可行值定：以 2026-12-03 coverage-final 对近 3 个有实质改动的 main 提交回测 patch 覆盖为 58.86%（ad9623556，279/474）、66.15%（28c8d8d8f，344/520）、100%（a07b08cf2，34/34）——文档预留值 70% 会误红其中 2 个已合入提交，故首钉 50%（低于样本最小值并留容差），与新增文件 50% 口径一致；样本扩大后按 ratchet 逐轮抬向 70%。分母 <10 行按 §3.4 跳过判定；exclude 为生成文件逐条登记（重出时整片行变动，计入分母会误红），不许通配。"
   },
   "requireCoveredNew": {
-    "enabled": false,
-    "_why": "W5 上线；新增 0% 文件应 fail，但先要有稳定基线"
+    "enabled": true,
+    "minNewFileLines": 50,
+    "exclude": [
+      "apps/web-overlay/src/lib/hub-route-policy.generated.ts",
+      "apps/web-overlay/src/lib/rest-contracts.generated.ts",
+      "apps/web/src/lib/hub-route-policy.generated.ts",
+      "apps/web/src/lib/rest-contracts.generated.ts"
+    ],
+    "_why": "W5 补课上线（文档 §3.2 D 层：新增文件 ≥50%、0% 直接 fail）。覆盖口径内新增文件 lines 覆盖 <50% 判红；数据/生成/纯 re-export 文件逐条登记进 exclude 并写明理由，不许通配（§3.4）。"
   }
 }

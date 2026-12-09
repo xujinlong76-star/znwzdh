@@ -65,7 +65,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(thicknessFindings(rows, REG).findings).toEqual([]);
     // 对照：同一行去掉 notApplicable ⇒ 差的那 1 道就是账变薄，必须点名
     const thin = thicknessFindings(
-      [row({ job: "test-e2e", name: "浏览器 E2E 自动化测试（Playwright，分片 2/2）", gateTotal: 1, ran: 1 })],
+      [row({ job: "test-e2e", name: "浏览器 E2E 自动化测试（Playwright，分片 2/4）", gateTotal: 1, ran: 1 })],
       REG,
     );
     expect(thin.findings).toHaveLength(1);
@@ -134,7 +134,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(naive).toHaveLength(1);
   });
 
-  it("登记表唯一合计仍是 37（改登记表要连带改这里的期望）", () => {
+  it("登记表唯一合计仍是 41（改登记表要连带改这里的期望）", () => {
     // 2026-11-06：26 → 29。增量为三处，逐一说明，避免「数字对不上就随手改大」：
     //   +1 coverage 作业的 2 道（vitest-coverage / coverage-threshold）→ +2
     //   +1 test-e2e 的 quarantine-e2e（E2E 隔离用例取证，不阻塞但必须进读数）→ +1
@@ -147,6 +147,8 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     // web-public-asset-size）、docker-smoke +1（docker-runtime）、check-web-overlay +1
     // （gate-generated）、独立 gate-core-mirrors -1（被聚合覆盖）⇒ +2+1+1-1 = +1 → 35。
     // W179：web-pseudo-guards +1；W199：web-comment-only +1 ⇒ 37。
-    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(37);
+    // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
+    // file-index / docs-index）⇒ 41。
+    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(41);
   });
 });

@@ -101,7 +101,7 @@ describe("A-2：selectedSites 空选 / 错选不再装错", () => {
       payload: { selectedSites: [] },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().success).toBe(true);
+    expect(res.json().ok).toBe(true);
     // 修复前：sitesAdded 为 3（空数组被当成「不过滤」）
     expect(res.json().applied.sitesAdded).toBe(0);
   });
@@ -125,7 +125,7 @@ describe("A-2：selectedSites 空选 / 错选不再装错", () => {
       payload: { selectedSites: ["https://a1.example.com", "https://a2.example.com"] },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().success).toBe(true);
+    expect(res.json().ok).toBe(true);
     expect(res.json().applied.sitesAdded).toBe(0);
     expect(res.json().applied.sitesSkipped).toBe(0);
   });

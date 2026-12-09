@@ -128,7 +128,10 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
         if (!isRoutePrefetchNetworkAllowed(getConnection(), navigator.onLine)) return
       }
       const session = getSharedRoutePrefetchSession()
-      if (!tryClaimRoutePrefetch(session, href, pathnameRef.current)) return
+      // Next 16 类型：usePathname() 可能返回 null，pathnameRef.current 为
+      // string | null；认领函数取 string | undefined，null 按「无当前路径」
+      // 折成 undefined（等值比较时两者都不命中，语义不变）。
+      if (!tryClaimRoutePrefetch(session, href, pathnameRef.current ?? undefined)) return
       router.prefetch(href)
     }
 
@@ -345,7 +348,7 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
         if (!candidate) return
         const picked = pickIdlePrefetchCandidate([candidate], getSharedRoutePrefetchSession(), {
           networkAllowed: true,
-          currentHref: pathnameRef.current,
+          currentHref: pathnameRef.current ?? undefined,
         })
         if (picked) router.prefetch(picked.href)
       })

@@ -40,16 +40,19 @@
 @source '../app/extension/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* components 子树（被 apps/web/src/components/* 忽略）。 */
-@source '../components/{admin,favorites,ai,algorithm-lab,crdt,diy,graph,home-windows,modular,news,p2p,reader,scenes,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../components/{admin,favorites,ai,algorithm-lab,crdt,display-mode,diy,graph,home-windows,modular,news,p2p,reader,scenes,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
 /* growth（首页增长三件套）不在上面的花括号枚举里，同为被忽略子树，单独指到目录内部 */
 @source '../components/growth/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* 其余源码目录（registry 为上游 shadcn 副本；lib/modular 是 lib 下被单独忽略的子目录）。 */
 @source '../{config,contexts,hooks,navsphere,services,styles,types,utils}/**/*.{js,ts,jsx,tsx,mdx}';
+/* overview（概览页组件，原 src/pages/overview）：2026-12-06 移出 pages 目录——
+   src/pages 会被 Next 当作 Pages Router，组件文件无默认导出会让 next build 直接失败 */
+@source '../components/overview/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../lib/modular/**/*.{js,ts,jsx,tsx,mdx}';
 /* lib 下其余被 .gitignore 忽略的子树：p2p（NavDrop 近场传输台账）、seo（SEO 规则与阈值）、
-   server（服务端桥接）。父级通配会被剪枝，必须逐个指到被忽略目录内部。 */
-@source '../lib/{admin,p2p,seo,server}/**/*.{js,ts,jsx,tsx,mdx}';
+   server（服务端桥接）、display-mode（#478 走 core 镜像的新增目录，main CI tw-source-coverage 守卫报缺）。父级通配会被剪枝，必须逐个指到被忽略目录内部。 */
+@source '../lib/{admin,display-mode,navhub-api,p2p,seo,server}/**/*.{js,ts,jsx,tsx,mdx}';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -105,6 +108,25 @@
      --info 是 blue-500，当小字用对白仅 3.68:1 不过 AA，故 chip/横幅文字一律走
      text-info-foreground。类名 text-info-foreground。 */
   --color-info-foreground: hsl(var(--info-foreground));
+
+  /* 天蓝信息档（sky-500 #0EA5E9）：收藏页弱提示横幅的既定设计色（1f1eed61），
+     与 --info 的 blue 是两个色相不可互换。类名 bg/text/border-sky-info(-foreground/-foreground-hover)。 */
+  --color-sky-info: hsl(var(--sky-info));
+  --color-sky-info-foreground: hsl(var(--sky-info-foreground));
+  --color-sky-info-foreground-hover: hsl(var(--sky-info-foreground-hover));
+  /* DS1204-C6：场景分类色（ai/office/media/study/life 五类目色码）。
+     底色/边框走基色档（-500），文字走 foreground 档（浅 -700 / 深 -400），
+     与 P2-2 语义色同构；替代 scene-visual 的裸色板类。 */
+  --color-scene-ai: hsl(var(--scene-ai));
+  --color-scene-ai-foreground: hsl(var(--scene-ai-foreground));
+  --color-scene-office: hsl(var(--scene-office));
+  --color-scene-office-foreground: hsl(var(--scene-office-foreground));
+  --color-scene-media: hsl(var(--scene-media));
+  --color-scene-media-foreground: hsl(var(--scene-media-foreground));
+  --color-scene-study: hsl(var(--scene-study));
+  --color-scene-study-foreground: hsl(var(--scene-study-foreground));
+  --color-scene-life: hsl(var(--scene-life));
+  --color-scene-life-foreground: hsl(var(--scene-life-foreground));
 
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
@@ -316,9 +338,26 @@
     --category: 239 84% 67%; /* indigo-500 */
     --category-foreground: 245 58% 51%; /* indigo-700 */
     --info: 217 91% 60%; /* blue-500 #3b82f6（P2-8 光晕/极光装饰色） */
+    /* DS1204-C6：场景分类色基色档（-500）与文字档（-700），与裸色板同值。 */
+    --scene-ai: 258 90% 66%; /* violet-500 */
+    --scene-ai-foreground: 263 70% 50%; /* violet-700 */
+    --scene-office: 199 89% 48%; /* sky-500 */
+    --scene-office-foreground: 201 96% 32%; /* sky-700 */
+    --scene-media: 350 89% 60%; /* rose-500 */
+    --scene-media-foreground: 345 83% 41%; /* rose-700 */
+    --scene-study: 160 84% 39%; /* emerald-500 */
+    --scene-study-foreground: 163 94% 24%; /* emerald-700 */
+    --scene-life: 38 92% 50%; /* amber-500 */
+    --scene-life-foreground: 26 90% 37%; /* amber-700 */
     /* 信息蓝文字档（浅）：blue-700 #1D4ED8 对白 6.66:1（--info 当文字用仅 3.68:1）。
        2026-11-25 P2-6：搜索面板 chip/横幅的 text-blue-700 类迁到 text-info-foreground。 */
     --info-foreground: 224 76% 48%;
+    /* 天蓝信息档（浅）：sky-500 作边框/10% 底色，文字走 sky-700（对白 5.85:1），
+       hover 加深一档 sky-800。CI 基线修复批把 favorites 的 sky 原生类迁到本 token，
+       palette 基线随之收紧（c68001a 留档的后续方案 B）。 */
+    --sky-info: 199 89% 48%; /* sky-500 #0EA5E9 */
+    --sky-info-foreground: 201 90% 27%; /* sky-700 #0369A1 */
+    --sky-info-foreground-hover: 201 90% 22%; /* sky-800 #075985 */
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     /* 控件边界加强档：#8F8F99，对白 3.22:1（WCAG 1.4.11 ≥3:1）。
@@ -446,6 +485,15 @@
     --category-foreground: 234 89% 74%; /* indigo-400 */
     /* 信息蓝文字档（深）：blue-400 #60A5FA 对深底 7.84:1。 */
     --info-foreground: 213 94% 68%;
+    /* 天蓝信息档（深）：文字 sky-400、hover sky-300（底色档 --sky-info 浅深同值）。 */
+    --sky-info-foreground: 198 93% 60%; /* sky-400 #38BDF8 */
+    --sky-info-foreground-hover: 199 95% 74%; /* sky-300 #7DD3FC */
+    /* DS1204-C6：场景分类色文字档深色（-400）。 */
+    --scene-ai-foreground: 255 92% 76%; /* violet-400 */
+    --scene-office-foreground: 198 93% 60%; /* sky-400 */
+    --scene-media-foreground: 351 95% 71%; /* rose-400 */
+    --scene-study-foreground: 158 64% 52%; /* emerald-400 */
+    --scene-life-foreground: 43 96% 56%; /* amber-400 */
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     /* 控件边界加强档（深）：#66666E，对深底 3.17:1（≥3:1）。

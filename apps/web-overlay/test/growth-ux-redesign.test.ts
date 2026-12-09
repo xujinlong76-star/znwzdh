@@ -41,7 +41,7 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     expect(cat).toContain('syncMeRouteSafeAnchor')
   })
 
-  it('任务二：LEVEL_UNLOCK_HINTS 覆盖 Lv.2–Lv.16，首屏注入升级回报钩子 + 12 栏热力图与里程碑预告卡', () => {
+  it('任务二：LEVEL_UNLOCK_HINTS 覆盖 Lv.2–Lv.16，Hero 权益预览承接升级回报钩子，任务区 12 栏 60/40', () => {
     for (const def of LEVELS) {
       if (def.level >= 2) {
         const hint = levelUnlockHint(def.level)
@@ -52,17 +52,25 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     }
     expect(LEVEL_UNLOCK_HINTS[2]?.summary).toContain('小猫配饰槽位')
 
+    // 2026-11-30 组装线：旧档案大卡与里程碑预告卡已删，升级回报钩子改由 Hero 内
+    // 「权益预览」Popover 承接（levelConfigs.json + formatLevelPerks 同源）；
+    // 12 栏 60/40 布局改由 TodayAndTasksView 承接。断言按新行为改写。
     const panel = read('src/components/user-center/growth-panel.tsx')
-    expect(panel).toContain('levelUnlockHint(lp.nextLevel)')
-    expect(panel).toContain('lg:grid-cols-12')
-    expect(panel).toContain('lg:col-span-7')
-    expect(panel).toContain('lg:col-span-5')
-    expect(panel).toContain('data-next-milestone-card="true"')
+    expect(panel).toContain('<GrowthHeroBar')
+    expect(panel).toContain("import levelConfigs from '@/config/levelConfigs.json'")
+    expect(panel).not.toContain('data-next-milestone-card')
+    expect(panel).not.toContain('levelUnlockHint(lp.nextLevel)')
+    const hero = read('src/components/growth/GrowthHeroBar.tsx')
+    expect(hero).toContain('formatLevelPerks(nextLevel)')
+    const tasksView = read('src/components/growth/TodayAndTasksView.tsx')
+    expect(tasksView).toContain('lg:grid-cols-12')
+    expect(tasksView).toContain('lg:col-span-7')
+    expect(tasksView).toContain('lg:col-span-5')
 
-    // 确认二级 Tab 位于顶部档案卡外侧
-    const cardClose = panel.indexOf('</section>', panel.indexOf('data-growth-profile-card="true"'))
-    const segCtrl = panel.indexOf('data-growth-segmented-control="true"')
-    expect(segCtrl).toBeGreaterThan(cardClose)
+    // 确认二级 Tab 位于 Hero 挂载之后
+    const heroIdx = panel.indexOf('<GrowthHeroBar')
+    const tablistIdx = panel.indexOf('role="tablist"')
+    expect(tablistIdx).toBeGreaterThan(heroIdx)
 
     const heatmap = read('src/components/growth/growth-heatmap.tsx')
     expect(heatmap).toContain('const isNewUser = activeDays < 7')
@@ -73,11 +81,16 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     expect(heatmap).toContain('max-sm:min-w-[340px]')
   })
 
-  it('任务三 & 任务四：Primary CTA 层级、动态置顶新手一周与 4 处黑盒指标无障碍 Tooltip', () => {
+  // 2026-11-30 组装线：旧档案大卡的 4 胶囊 MetricHelpTip 已随重组移除；倍率 /
+  // 冻结卡 / 专注三项信息改由 Hero 指标卡承接，面板按真实状态组装传入
+  // （nextMultiplierHint / freezeCardHint / focusRewardXp），完整规则文字仍在
+  // 图鉴 Tab「成长规则」折叠区。断言按新行为改写。
+  it('任务三 & 任务四：Primary CTA 层级、动态置顶新手一周与 Hero 三项指标按真实状态接线', () => {
     const panel = read('src/components/user-center/growth-panel.tsx')
-    expect(panel).toContain('当前倍率计算与连登提倍阶梯说明')
-    expect(panel).toContain('冻结卡作用与获取途径说明')
-    expect(panel).toContain('专注浏览经验换算规则')
+    expect(panel).toContain('nextMultiplierHint')
+    expect(panel).toContain('freezeCardHint')
+    expect(panel).toContain('focusRewardXp')
+    expect(panel).toContain('倍率只放大使用类经验与专注浏览')
 
     const tasks = read('src/components/growth/growth-tasks.tsx')
     expect(tasks).toContain('满格一天 120 经验凑单路径说明')

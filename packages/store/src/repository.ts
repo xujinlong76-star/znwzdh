@@ -1508,6 +1508,8 @@ async savedPluginEmbeddings(filter?: {
   /** 读某 query 的全部 CTR 聚合行（融合接入线取先验用）。 */
   async listQuerySiteCtr(query: string): Promise<searchCtrRepo.QuerySiteCtrRow[]> {
     return searchCtrRepo.listQuerySiteCtr(this, query);
+  }
+
   async favoriteCountOf(siteId: string): Promise<number> {
     return behaviorRepo.favoriteCountOf(this, siteId);
   }

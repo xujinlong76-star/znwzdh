@@ -3,7 +3,7 @@ import { VideoPlayerPageLazy } from './video-player-lazy'
 import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
-import { getFileContent } from '@/lib/github'
+import { getFileContent, getFileContentFresh } from '@/lib/github'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -17,7 +17,10 @@ const SITE_PATH = 'src/navsphere/content/site.json'
 // 取播放器页数据：视频目录 + 站点配置并行取。
 async function getData() {
     const [videosRaw, siteRaw] = await Promise.all([
-        getFileContent(VIDEOS_PATH),
+        // 按 ?id= 选片必须读当前目录：默认链路的进程内缓存可能还停在
+        // 写前快照，locateInitial 查不到新视频就回落第一条（2026-12-09
+        // CI 实证）。播放器是低频重页面，实时读的代价可接受。
+        getFileContentFresh(VIDEOS_PATH),
         getFileContent(SITE_PATH),
     ])
     return getProcessedData(videosRaw as never, siteRaw as never)

@@ -20,11 +20,17 @@ const SpotlightModal = dynamic(
  * input 出现再聚焦，不用、也不应再触发一次挂载。
  */
 export function focusSearchInputWhenReady() {
-  // 尝试聚焦顶栏搜索框：不存在返回 false，调用方等 DOM 就绪后重试
+  // 尝试聚焦顶栏搜索框：仅当焦点**真的落进**该 input 才算成功。
+  // input 已在 DOM 不等于 focus() 生效——懒挂载面板首帧可能把 input
+  // 挂在尚未可见的容器里（focus() 对不可见元素静默无效），或 input
+  // 在聚焦后被面板重渲染换掉（新节点接管、焦点回落 body）；两种情况
+  // 旧实现都会误报成功并停掉观察者，焦点再也回不来（2026-12-09
+  // #581 分片 4/4 mobile-narrow 实证的竞态面之一）。
   const tryFocus = () => {
     const input = document.querySelector<HTMLInputElement>('[data-search-input]')
     if (!input) return false
     input.focus()
+    if (document.activeElement !== input) return false
     input.select()
     return true
   }
@@ -35,8 +41,14 @@ export function focusSearchInputWhenReady() {
   // 顶栏懒挂载监听者（LazySearchPalette / 移动搜索行）可能还没注册：
   // 首发 focus-search 若落在监听注册之前会被静默丢弃，input 永远不出现、
   // 观察者只能干等超时。等待期间周期性重发挂载事件，直到 input 出现
-  // 或 5 秒窗口结束（round9 CI 实证：网守已 preventDefault 但输入框恒不挂载）。
+  // 或窗口结束（round9 CI 实证：网守已 preventDefault 但输入框恒不挂载）。
+  // 焦点被后续渲染夺走时 DOM 未必再变、观察者不会触发，所以间隔里
+  // 同时重试聚焦本身，不只重发事件；窗口 5s→10s 给慢速 chunk 加载留量。
   const redispatch = window.setInterval(() => {
+    if (tryFocus()) {
+      cleanup()
+      return
+    }
     window.dispatchEvent(new CustomEvent('navhub:focus-search'))
   }, 250)
   const cleanup = () => {
@@ -44,7 +56,7 @@ export function focusSearchInputWhenReady() {
     window.clearInterval(redispatch)
   }
   observer.observe(document.body, { childList: true, subtree: true })
-  window.setTimeout(cleanup, 5000)
+  window.setTimeout(cleanup, 10_000)
 }
 
 /**

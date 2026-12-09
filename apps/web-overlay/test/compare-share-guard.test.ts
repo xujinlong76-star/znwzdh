@@ -42,9 +42,11 @@ const shareLib = overlaySource('src/lib/compare-share.ts')
 const publicPage = overlaySource('src/app/pub/compare/[slug]/page.tsx')
 
 describe('分享弹窗：默认全不选，未勾选不发布', () => {
-  it('白名单 5 个字段：pricing / price / platform / form / maintenance，没有 note / migration', () => {
+  it('白名单 9 个字段（U-7 扩公开四格）：pricing / price / rank / favorites / platform / form / tags / summary / maintenance，没有 note / migration', () => {
     const code = stripComments(shareLib)
-    expect(code).toContain("'pricing', 'price', 'platform', 'form', 'maintenance'")
+    for (const field of ["'pricing'", "'price'", "'rank'", "'favorites'", "'platform'", "'form'", "'tags'", "'summary'", "'maintenance'"]) {
+      expect(code).toContain(field)
+    }
     expect(code).not.toContain("'note'")
     expect(code).not.toContain("'migration'")
   })
@@ -112,10 +114,13 @@ describe('分享取数：发布 / 下线 / 删除走分享接口', () => {
 })
 
 describe('公开页：只读冻结页，只渲染白名单字段', () => {
-  it('直调 GET /api/compare/shares/:slug（hubGetProbe），revalidate=60', () => {
+  it('直调 GET /api/compare/shares/:slug（hubGetProbe），数据层 60s 缓存', () => {
+    // Cache Components：段级 revalidate 已移除，60s 缓存由 hubGetProbe 的
+    // fetch 级 TTL 承担（Data Cache 继续工作）。
     const code = stripComments(publicPage)
     expect(code).toContain("hubGetProbe<CompareShareDetail>('/api/compare/shares/'")
-    expect(code).toContain('export const revalidate = 60')
+    expect(code).toMatch(/encodeURIComponent\(slug\), 0\)/)
+    expect(code).not.toContain('export const revalidate')
   })
 
   it('只渲染 share.fields 里的字段，按 COMPARE_DIMENSIONS 行顺序', () => {

@@ -9,6 +9,9 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 后必须重置模块注册表，防污染后续文件
+afterAll(() => { vi.resetModules(); });
+
 /**
  * P0-4 同型修复后 apply(wayback) 由服务端实查 Availability API，
  * 只认真有可用快照时才写入快照地址（客户端传的通配链接不再算证据）。

@@ -4,12 +4,9 @@ import { useState } from 'react'
 import { reportPlugin } from '@/lib/navhub-api'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Flag } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -79,19 +76,18 @@ export function PluginReportModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-6">
+      {/* 批 F B12：标题栏收进共享封装（title 必填、焦点归还）；form 只包正文与按钮 */}
+      <AccessibleDialogContent
+        className="max-w-md p-6"
+        title={
+          <span className="flex items-center gap-2 text-amber-500">
+            <Flag className="w-5 h-5" />
+            举报插件「{pluginName}」
+          </span>
+        }
+        description="为了共同维护纯净、安全的导航社区环境，请客观描述您发现的问题。"
+      >
         <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-amber-500">
-              <Flag className="w-5 h-5" />
-              <DialogTitle className="text-base font-semibold text-foreground">
-                举报插件「{pluginName}」
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              为了共同维护纯净、安全的导航社区环境，请客观描述您发现的问题。
-            </DialogDescription>
-          </DialogHeader>
 
           <div className="py-4 space-y-3">
             <div className="space-y-1.5">
@@ -159,7 +155,7 @@ export function PluginReportModal({
             </button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

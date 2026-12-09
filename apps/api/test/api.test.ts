@@ -167,7 +167,9 @@ describe("检索接口", () => {
 
   it("非法参数被拒绝", async () => {
     const res = await app.inject({ method: "GET", url: "/api/search?limit=9999" });
-    expect(res.json().error).toBe("参数无效");
+    const body = res.json();
+    expect(body.error).toBe("BAD_REQUEST");
+    expect(body.message).toBe("参数无效");
   });
 
   /* ---- 零结果兜底 ---- */
@@ -302,7 +304,9 @@ describe("检索接口", () => {
   it("非法 offset（负数/小数/超上限）被 zod 拒绝", async () => {
     for (const bad of ["-1", "1.5", "9999"]) {
       const res = await app.inject({ method: "GET", url: "/api/search?q=x&offset=" + bad });
-      expect(res.json().error).toBe("参数无效");
+      const body = res.json();
+      expect(body.error).toBe("BAD_REQUEST");
+      expect(body.message).toBe("参数无效");
     }
   });
 
@@ -568,7 +572,9 @@ describe("站点 CRUD", () => {
       payload: { url: "https://figma.com", title: "重复", categoryId: "cat-ai" },
     });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toContain("已存在");
+    const body409 = res.json();
+    expect(body409.error).toBe("CONFLICT");
+    expect(body409.message).toContain("已存在");
   });
 
   it("非法 URL 返回 400", async () => {
@@ -1207,7 +1213,7 @@ describe("投稿（统一到 pending 站点）", () => {
       payload: { title: "投稿的网站", url: "https://example.com/submitted", description: "一个很棒的网站", categoryId: "cat-ai" },
     });
     expect(res.statusCode).toBe(201);
-    expect(res.json().success).toBe(true);
+    expect(res.json().ok).toBe(true);
     const site = (await app.inject({ method: "GET", url: "/api/sites/" + res.json().siteId })).json();
     expect(site.status).toBe("pending");
     expect(site.source).toBe("submission");
@@ -1273,7 +1279,7 @@ describe("投稿审核收编中枢（GET/PATCH /api/submissions）", () => {
     const res = await app.inject({ method: "GET", url: "/api/submissions?status=pending" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(Array.isArray(body.submissions)).toBe(true);
     const item = body.submissions.find((s: any) => s.siteId === created.id);
     expect(item).toBeTruthy();
@@ -1303,7 +1309,7 @@ describe("投稿审核收编中枢（GET/PATCH /api/submissions）", () => {
 
     const approve = await app.inject({ method: "PATCH", url: "/api/submissions/" + num, payload: { action: "approve" } });
     expect(approve.statusCode).toBe(200);
-    expect(approve.json().success).toBe(true);
+    expect(approve.json().ok).toBe(true);
     expect(approve.json().siteId).toBe(created.id);
     expect((await app.inject({ method: "GET", url: "/api/sites/" + created.id })).json().status).toBe("active");
 

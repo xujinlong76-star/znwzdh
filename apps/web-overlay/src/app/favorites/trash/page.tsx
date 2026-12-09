@@ -43,7 +43,6 @@ import {
   restoreFavoriteTrashBatch,
   type HubFavoriteTrashItem,
 } from '@/lib/navhub-api'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { Search, Trash2, Undo2 } from 'lucide-react'
 
 interface TrashRow {
@@ -142,7 +141,7 @@ export default function FavoritesTrashPage() {
     !identityReady.identity.startsWith('anon-')
 
   const refreshLocal = useCallback(() => {
-    const pruned = pruneExpiredTrash(readTrash())
+    const pruned = pruneExpiredTrash(readTrash(), Date.now())
     setLocalState(pruned)
   }, [])
 
@@ -175,7 +174,7 @@ export default function FavoritesTrashPage() {
 
   useEffect(() => {
     // 打开时只剪本地视图；过期条目不写盘，避免其他标签页的回收站被静默清空。
-    setLocalState(pruneExpiredTrash(readTrash()))
+    setLocalState(pruneExpiredTrash(readTrash(), Date.now()))
     void refreshCloud()
     // 回收站更新事件（跨标签页 storage 同步）触发后刷新本地列表。
     const onTrashUpdated = () => refreshLocal()
@@ -419,7 +418,6 @@ export default function FavoritesTrashPage() {
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
-        <UserCenterNav />
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
             <Trash2 className="h-6 w-6 text-muted-foreground" aria-hidden />

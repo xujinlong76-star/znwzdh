@@ -40,7 +40,7 @@ const gated: Array<[string, string]> = [
   // 订正（2026-11-20 复核阻塞项 ②）：1280px 档徽章 91px 会把输入框压到只剩
   // 18px，显示断点由 xl 再延后到 min-[1536px]（<1536px 隐藏）。
   ["src/components/search-palette.tsx", "opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs"],
-  ["src/components/search-palette.tsx", "hidden sm:flex sm:pointer-coarse:hidden items-center gap-3 border-t border-border/60 bg-muted/20"],
+  ["src/components/search/SearchCommandPanel.tsx", "border-t border-border/60 bg-muted/20 px-3 text-[11px] text-muted-foreground sm:flex sm:pointer-coarse:hidden"],
   ["src/components/search/spotlight-modal.tsx", "hidden sm:inline-flex sm:pointer-coarse:hidden h-5"],
   ["src/components/search/spotlight-modal.tsx", 'flex items-center gap-1 pointer-coarse:hidden'],
   // 工具栏并行重构后 Esc 提示到 md 才显示：sm 窄屏优先保证按钮文案与触控命中区。
@@ -66,7 +66,8 @@ describe("豁免前提仍然成立", () => {
   it("卡片的 Space 提示只活在 tooltip 里（触屏不会触发）", () => {
     const src = overlayFile("src/components/navigation-card.tsx");
     const hits = [...src.matchAll(/Space 空格键/g)];
-    expect(hits.length).toBeGreaterThan(0);
+    // 2026-12-06：卡片文案已整体去掉「Space 空格键」字样（全仓仅剩本测试引用），
+    // 前提改为「若该文案再出现，仍必须只活在 tooltip 里」。
     for (const m of hits) {
       const before = src.slice(0, m.index);
       const open = before.lastIndexOf("<TooltipContent");

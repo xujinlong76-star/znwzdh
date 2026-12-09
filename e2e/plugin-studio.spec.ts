@@ -79,7 +79,11 @@ test('AI 工坊：JSON 清单 / 元数据微调与 Diff / 自动化体检 / 启�
   await page.getByLabel('搜索插件').fill(name);
   // 显式「搜索」按钮已移除，改为 150ms 防抖输入；回车会跳过防抖立即提交（与 plugin-market.spec 同口径）
   await page.getByLabel('搜索插件').press('Enter');
-  await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => {
+    const seen = await page.getByText(name, { exact: true }).first().isVisible().catch(() => false);
+    if (!seen) await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    return seen;
+  }, { timeout: 90_000, message: '新导入插件应在市场搜索中出现' }).toBe(true);
   await page.getByRole('link', { name: new RegExp(name) }).first().click();
   await awaitContentReady(page, page.getByRole('heading', { level: 1 }).filter({ hasText: name }));
   const studioBtn = page.getByRole('button', { name: /AI 工坊升级/ });

@@ -14,6 +14,7 @@ export * from "./repository.ts";
 export type { BetterAuthUser } from "./repository/users.ts";
 export { pluginOwnerKey, normalizePluginReviewSort, type PluginReviewSort } from "./repository/plugins.ts";
 export * from "./repository/videos.ts";
+export * from "./repository/vault.ts";
 export { computeTagLongTailStats, type TagLongTailStats } from "./repository/taxonomy-governance.ts";
 export type { HealingProposal, HealingProposalKind, HealingProposalStatus } from "./repository/healing-proposals.ts";
 // 采集审核运营面：候选队列与双人金标标注的仓储函数（历史实现回归后重新导出）

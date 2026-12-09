@@ -33,7 +33,7 @@ import { safeHref } from '@/lib/safe-url'
  * revalidate=60：与市场页同档，低频变更内容走 Data Cache。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 type HubPluginsResponse = { items: unknown[]; total: number }
 

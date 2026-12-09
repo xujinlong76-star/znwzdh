@@ -31,6 +31,7 @@ import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import { probeCandidates, probeCandidateUrl, type StructuredReplacementCandidate } from "../candidate-probe.ts";
 import { requestIdentityOf, identityTrusted } from "./shared.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 // 注册健康审计路由：全站健康评分、扫描与应用自愈提案（admin / read）
 export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -186,15 +187,13 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     const body = SiteAuditApplyInput.safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { ok: false, error: "参数无效", details: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     const { siteId, action, targetUrl, targetTitle, proposalId } = body.data;
     const site = await ctx.repo.getSite(siteId);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     if (action === "dismiss") {
@@ -454,8 +453,7 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     // 默认回退候选（站内同类目活跃站点：领域匹配按「同类目 85」计）

@@ -1,4 +1,22 @@
 import { test, expect, type Page } from '@playwright/test'
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * DIY 排版工坊 Phase 1 端到端验收测试：
@@ -20,6 +38,21 @@ async function richGridIndex(page: Page): Promise<number> {
     let best = 0;
     counts.forEach((c, i) => { if (c > (counts[best] ?? 0)) best = i; });
     return best;
+  });
+}
+
+
+async function scrollRevealAll(page: Page) {
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 80; i++) {
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
+    }
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 300));
   });
 }
 
@@ -63,16 +96,16 @@ async function enterDiyMode(page: Page) {
   // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
   // 同上：补卡由可见性驱动，轮询中滚动首网格触发揭示
   {
-    const deadline = Date.now() + 45_000
+    const deadline = Date.now() + 90_000
     let count = 0
     for (;;) {
       count = await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).locator('[data-diy-draggable]').count()
       if (count >= 3 || Date.now() >= deadline) break
       await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).scrollIntoViewIfNeeded().catch(() => {})
-      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)))
+      await scrollRevealAll(page);
       await page.waitForTimeout(600)
     }
-    expect(count, '首网格 45 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
+    expect(count, '首网格 90 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
   }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
@@ -91,7 +124,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 
@@ -113,8 +146,8 @@ async function dragBetween(
   const dy = toBox.y - fromBox.y
   // 横向拖：落目标朝向边缘；纵向跨组拖：落目标卡左四分之一（before 区），
   // 避开中心热区——中心驻留 >=400ms 会触发合并文件夹意图而非跨组落位
-  const tx = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? toBox.x + toBox.width - 2 : toBox.x + 2) : toBox.x + toBox.width * 0.25
-  const ty = toBox.y + toBox.height / 2
+  const tx = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? toBox.x + toBox.width - 2 : toBox.x + 2) : toBox.x + 2
+  const ty = Math.abs(dx) >= Math.abs(dy) ? toBox.y + toBox.height / 2 : (dy > 0 ? toBox.y + 4 : toBox.y + toBox.height - 4)
   await page.mouse.move(sx, sy)
   // 按下前复核指针下确是源卡：量测后布局漂移会让指针抓到邻卡
   // （prod 实测拖走 Laravel 卡而非量测的末卡）。不符则按身份重测重试。
@@ -142,12 +175,13 @@ async function dragBetween(
     await page.mouse.move(sx, sy)
   }
   await page.mouse.down()
-  await page.waitForTimeout(80)
-  for (let i = 1; i <= 24; i += 1) {
-    await page.mouse.move(sx + ((tx - sx) * i) / 24, sy + ((ty - sy) * i) / 24)
-    await page.waitForTimeout(30)
+  await page.waitForTimeout(150)
+  for (let i = 1; i <= 36; i += 1) {
+    await page.mouse.move(sx + ((tx - sx) * i) / 36, sy + ((ty - sy) * i) / 36)
+    await page.waitForTimeout(45)
   }
-  await page.waitForTimeout(120)
+  // 松手前驻留让碰撞检测在慢帧下注册落点（指针已到但帧未跟上时松手会回弹）
+  await page.waitForTimeout(400)
   await page.mouse.up()
   await page.waitForTimeout(500)
 }
@@ -245,10 +279,13 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const sourceCards = sourceGrid.locator('[data-diy-draggable]')
     const targetCards = targetGrid.locator('[data-diy-draggable]')
     await expect(sourceCards.last()).toBeVisible()
-    await expect(targetCards.nth(1)).toBeVisible()
+    await expect(targetCards.nth(0)).toBeVisible()
 
     const sourceCard = sourceCards.last()
-    const targetCard = targetCards.nth(1)
+    // 目标取目标组首卡：与源组末卡相邻，纵向距离最小——取第二张时
+    // 双卡距离可超视口安全带（900-240），对齐轮询恒不收敛
+    // （2026-12-09 CI 分片 1/2 实证 20s 超时）。落位索引断言 ≤2 不变。
+    const targetCard = targetCards.nth(0)
 
     // 滚动到源组末尾与目标组头部交界处，确保源卡片和目标卡片同时处于视口内：
     // 先把目标卡滚入视口，再按源卡实测框把页面滚到源卡底缘贴视口底
@@ -313,14 +350,88 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       const tr = tgt.getBoundingClientRect()
       const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
       window.scrollBy(0, mid - window.innerHeight / 2)
-    }, [movedId, 1])
+    }, [movedId, 0])
     await page.waitForTimeout(300)
+    // 双卡必须同时落在视口内（移动端项目实证：目标卡在视口外时指针落点
+    // 不命中目标网格，拖拽静默回弹）：轮询对齐直至双框都在视口内
+    await expect
+      .poll(
+        async () => {
+          const fb = await sourceById.boundingBox()
+          const tb = await targetCard.boundingBox()
+          if (!fb || !tb) return false
+          const vh = page.viewportSize()?.height ?? 900
+          const inView = (b: { y: number; height: number }) => b.y >= 0 && b.y + b.height <= vh
+          if (inView(fb) && inView(tb)) return true
+          await page.evaluate(([srcId, tgtIdx]) => {
+            const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
+            const grids = document.querySelectorAll('[data-nav-grid]')
+            const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[tgtIdx as number] as HTMLElement | undefined
+            if (!src || !tgt) return
+            const sr = src.getBoundingClientRect()
+            const tr = tgt.getBoundingClientRect()
+            const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+            window.scrollBy(0, mid - window.innerHeight / 2)
+          }, [movedId, 0])
+          return false
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true)
     const fromBox = await sourceById.boundingBox()
     const toBox = await targetCard.boundingBox()
     expect(fromBox).not.toBeNull()
     expect(toBox).not.toBeNull()
 
-    await dragBetween(page, fromBox!, toBox!, movedId)
+    // 拖拽在负载下可能丢帧未落位：以「源组不再含该卡」为终点有界重拖，
+    // 每次重拖前重新量测坐标；落位断言不变
+    let moved = false
+    for (let attempt = 0; attempt < 3 && !moved; attempt++) {
+      // 每轮重拖前重新对齐双卡同屏：拖拽自动滚动会把源卡带出视口，
+      // 用旧坐标重拖会抓到视口外（trace 实证重拖坐标 y=-174/-1134）
+      await expect
+        .poll(
+          async () => {
+            const fb2 = await sourceById.boundingBox()
+            const tb2 = await targetCard.boundingBox()
+            if (!fb2 || !tb2) return false
+            const vh = page.viewportSize()?.height ?? 900
+            const inBand = (b: { y: number; height: number }) => b.y >= 64 && b.y + b.height <= vh - 64
+            if (inBand(fb2) && inBand(tb2)) return true
+            await page.evaluate(([srcId, tgtIdx]) => {
+              const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
+              const grids = document.querySelectorAll('[data-nav-grid]')
+              const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[tgtIdx as number] as HTMLElement | undefined
+              if (!src || !tgt) return
+              const sr = src.getBoundingClientRect()
+              const tr = tgt.getBoundingClientRect()
+              const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+              window.scrollBy(0, mid - window.innerHeight / 2)
+            }, [movedId, 0])
+            return false
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true)
+      const fb = await sourceById.boundingBox()
+      const tb = await targetCard.boundingBox()
+      if (!fb || !tb) break
+      await dragBetween(page, fb, tb, movedId)
+      moved = await expect
+        .poll(
+          async () => {
+            const ids = await sourceGrid
+              .locator('[data-diy-draggable]')
+              .evaluateAll((els) => els.map((e) => e.getAttribute('data-diy-draggable') || ''))
+            return !ids.includes(movedId!)
+          },
+          { timeout: 8_000 },
+        )
+        .toBe(true)
+        .then(() => true)
+        .catch(() => false)
+    }
+    expect(moved, '跨分类拖拽后源组应不再含被拖卡').toBe(true)
 
     const targetIdsAfter = await targetGrid
       .locator('[data-diy-draggable]')

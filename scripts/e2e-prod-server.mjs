@@ -20,8 +20,9 @@
  * 构建复用：dist 目录已有 BUILD_ID 就跳过构建（DIY CI 已有独立 build 步骤，
  * 本地复跑也不重复构建）。CI 全新 checkout 无构建产物，自动先构建一次。
  */
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, openSync, rmSync, writeSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
+import { createConnection } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -89,26 +90,89 @@ if (!existsSync(buildIdPath)) {
 }
 
 // 中枢 API（与 dev-all 同一启动方式与 env 语义）
-const apiProc = spawn(process.execPath, ['src/main.ts'], {
-  cwd: resolve(rootDir, 'apps/api'),
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    PORT: String(API_PORT),
-    NAVHUB_SQLITE_PATH: process.env.NAVHUB_SQLITE_PATH ?? dbPath,
-    NAVHUB_EMBEDDING_CACHE: process.env.NAVHUB_EMBEDDING_CACHE ?? resolve(rootDir, 'data/models'),
-  },
-})
-
+// 看门狗（round10/13 CI 实证）：CI runner 内存压力下 next-server 会被
+// 静默杀死（无日志、后续用例 ERR_CONNECTION_REFUSED 连环假红）。子进程
+// 异常退出时自动重启（上限 10 次），Playwright 的 webServer 本体保持
+// 存活；重启窗口数秒，收敛轮询与用例重试可吸收。只重启本脚本 spawn
+// 的进程，不按端口/进程名杀任何东西。
+let shuttingDown = false
+const MAX_RESTARTS = 10
+let apiRestarts = 0
+let webRestarts = 0
+let apiProc = null
 let webProc = null
+
+// 同步写 stderr：管道下 console.error 是异步的，进程随后 exit 时日志会丢
+// （round16 实证：重启日志一条未见）。看门狗日志必须同步落盘。
+function watchdogLog(msg) {
+  try { writeSync(2, `[e2e-prod] ${msg}\n`) } catch { /* stderr 已关 */ }
+}
+
+// 重启前等端口真正释放：next start 的 worker 进程可能在主进程死后短暂
+// 占着端口，立刻重拉会 EADDRINUSE 秒退、把重启额度烧光。轮询 TCP
+// 连接直到被拒（端口空闲）或 20s 超时。
+function waitPortFree(port) {
+  return new Promise((resolveWait) => {
+    const deadline = Date.now() + 20_000
+    const probe = () => {
+      const socket = createConnection({ host: '127.0.0.1', port })
+      socket.once('connect', () => {
+        socket.destroy()
+        if (Date.now() >= deadline) resolveWait()
+        else setTimeout(probe, 500)
+      })
+      socket.once('error', () => resolveWait())
+      socket.setTimeout(1000, () => {
+        socket.destroy()
+        if (Date.now() >= deadline) resolveWait()
+        else setTimeout(probe, 500)
+      })
+    }
+    probe()
+  })
+}
+
+function startApi() {
+  apiProc = spawn(process.execPath, ['src/main.ts'], {
+    cwd: resolve(rootDir, 'apps/api'),
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      PORT: String(API_PORT),
+      NAVHUB_SQLITE_PATH: process.env.NAVHUB_SQLITE_PATH ?? dbPath,
+      NAVHUB_EMBEDDING_CACHE: process.env.NAVHUB_EMBEDDING_CACHE ?? resolve(rootDir, 'data/models'),
+    },
+  })
+  apiProc.on('exit', (code, signal) => {
+    if (shuttingDown) return
+    if (apiRestarts >= MAX_RESTARTS) {
+      watchdogLog(`中枢 API 异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
+      killAll()
+      process.exit(code ?? 1)
+    }
+    apiRestarts += 1
+    watchdogLog(`中枢 API 异常退出（code=${code} signal=${signal}），第 ${apiRestarts} 次重启…`)
+    void waitPortFree(API_PORT).then(() => {
+      if (!shuttingDown) startApi()
+    })
+  })
+}
+startApi()
 function killAll() {
+  shuttingDown = true
   try {
     if (isWin) {
       if (apiProc?.pid) spawn('taskkill', ['/pid', String(apiProc.pid), '/T', '/F'])
       if (webProc?.pid) spawn('taskkill', ['/pid', String(webProc.pid), '/T', '/F'])
     } else {
       if (apiProc?.pid) apiProc.kill('SIGTERM')
-      if (webProc?.pid) webProc.kill('SIGTERM')
+      if (webProc?.pid) {
+        // CI 下 webProc 是 detached 监督进程（自成进程组）：按组发信号，
+        // 否则 next-server 孙进程成孤儿继续占着 Playwright 的 stdio 管道，
+        // webServer 收尾等不到管道关闭、整作业挂到超时（round26 实证：
+        // 14 例全过后挂 20 分钟被取消）。
+        try { process.kill(-webProc.pid, 'SIGTERM') } catch { webProc.kill('SIGTERM') }
+      }
     }
   } catch {
     // 忽略清理异常
@@ -117,17 +181,15 @@ function killAll() {
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     killAll()
-    process.exit(0)
+    // 不立刻 exit：等子进程真正退出（stdio 管道随之关闭，Playwright
+    // webServer 收尾才等得到 close）；2s 后 SIGKILL 兜底，3s 强制退出。
+    setTimeout(() => {
+      try { if (apiProc?.pid) apiProc.kill('SIGKILL') } catch { /* 已退出 */ }
+      try { if (webProc?.pid) process.kill(-webProc.pid, 'SIGKILL') } catch { /* 已退出 */ }
+    }, 2000)
+    setTimeout(() => process.exit(0), 3000)
   })
 }
-apiProc.on('exit', (code) => {
-  if (code && code !== 0) {
-    console.error(`[e2e-prod] 中枢 API 异常退出，退出码: ${code}`)
-    killAll()
-    process.exit(code)
-  }
-})
-
 // 等 API 健康后再起 Web（与 dev-all 同一节奏）
 {
   const startWait = Date.now()
@@ -152,21 +214,63 @@ apiProc.on('exit', (code) => {
 }
 
 const nextBin = resolve(rootDir, 'apps/web/node_modules/next/dist/bin/next')
-webProc = spawn(process.execPath, [nextBin, 'start', '-p', String(WEB_PORT), '-H', '127.0.0.1'], {
-  cwd: resolve(rootDir, 'apps/web'),
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    PORT: String(WEB_PORT),
-    NEXT_DIST_DIR: distDir,
-    NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
-    NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
-  },
-})
-webProc.on('exit', (code) => {
-  if (code && code !== 0) {
-    console.error(`[e2e-prod] Web 前端异常退出，退出码: ${code}`)
-    killAll()
-    process.exit(code)
+function startWeb() {
+  // CI：Web 交独立监督进程（detached 进程组）。round16/17 实证 OOM
+  // 会把本父进程与 next-server 一并杀掉，进程内看门狗随之失效；
+  // 监督进程独立存活、只负责重拉 next start。本地保持直拉。
+  if (process.env.CI) {
+    // 监督进程 stdio 落文件、不继承 Playwright 管道：detached 孙进程
+    // 若继承管道，webServer 收尾时管道迟迟不关、Playwright 挂到作业
+    // 超时（round26/27 实证：用例全过后挂 17–20 分钟）。日志落
+    // e2e-web-supervisor.log，排障时随 test-results 一并可查。
+    mkdirSync(resolve(rootDir, 'test-results'), { recursive: true })
+    const supervisorLogFd = openSync(resolve(rootDir, 'test-results/e2e-web-supervisor.log'), 'a')
+    webProc = spawn(process.execPath, [resolve(rootDir, 'scripts/e2e-web-supervisor.mjs')], {
+      cwd: rootDir,
+      stdio: ['ignore', supervisorLogFd, supervisorLogFd],
+      detached: true,
+      env: {
+        ...process.env,
+        NAVHUB_WEB_PORT: String(WEB_PORT),
+        NAVHUB_API_PORT: String(API_PORT),
+        NEXT_DIST_DIR: distDir,
+        NAVHUB_E2E_PROD: '1',
+        NAVHUB_ADMIN_IDS: process.env.NAVHUB_ADMIN_IDS ?? 'e2e-admin',
+      },
+    })
+    webProc.unref()
+    webProc.on('exit', (code, signal) => {
+      if (shuttingDown) return
+      watchdogLog(`Web 监督进程退出（code=${code} signal=${signal}），重拉监督进程…`)
+      void waitPortFree(WEB_PORT).then(() => {
+        if (!shuttingDown) startWeb()
+      })
+    })
+    return
   }
-})
+  webProc = spawn(process.execPath, [nextBin, 'start', '-p', String(WEB_PORT), '-H', '127.0.0.1'], {
+    cwd: resolve(rootDir, 'apps/web'),
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      PORT: String(WEB_PORT),
+      NEXT_DIST_DIR: distDir,
+      NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
+      NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
+    },
+  })
+  webProc.on('exit', (code, signal) => {
+    if (shuttingDown) return
+    if (webRestarts >= MAX_RESTARTS) {
+      watchdogLog(`Web 前端异常退出（code=${code} signal=${signal}），重启已达上限 ${MAX_RESTARTS}，放弃`)
+      killAll()
+      process.exit(code ?? 1)
+    }
+    webRestarts += 1
+    watchdogLog(`Web 前端异常退出（code=${code} signal=${signal}），第 ${webRestarts} 次重启…`)
+    void waitPortFree(WEB_PORT).then(() => {
+      if (!shuttingDown) startWeb()
+    })
+  })
+}
+startWeb()

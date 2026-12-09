@@ -13,12 +13,19 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { insertNewsItem, listNewsItems, getNewsItem, reviewNewsItem } from "@navhub/store";
+import { httpUrl } from "@navhub/core";
 import { badRequest, identityTrusted, notFound, requestIdentityOf } from "./shared.ts";
 
 const submitInput = z.object({
   title: z.string().min(2, "标题至少两个字").max(80, "标题最多 80 字"),
   summary: z.string().max(240, "摘要最多 240 字").optional(),
-  sourceUrl: z.string().max(500).optional().nullable(),
+  // P0-3：sourceUrl 强制 http(s) 协议校验（httpUrl 与入库契约同口径），
+  // javascript:/data: 等伪协议不得落库（存储型 XSS 面）；空串视为未填。
+  sourceUrl: z
+    .union([z.literal(""), httpUrl("来源链接必须是 http(s) 绝对地址")])
+    .refine((v) => v.length <= 500, "来源链接最多 500 字")
+    .optional()
+    .nullable(),
   publishedAt: z.number().int().positive().optional(),
   tags: z.array(z.string().max(24)).max(8).optional(),
 });
@@ -79,10 +86,25 @@ export const newsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         id: `news-user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
         title: parsed.data.title,
         summary: parsed.data.summary ?? "",
-        sourceUrl: parsed.data.sourceUrl ?? null,
+        sourceUrl: parsed.data.sourceUrl || null,
         publishedAt: parsed.data.publishedAt ?? Date.now(),
         tags: parsed.data.tags ?? [],
       });
+      // P0-3：记录提交者与审计日志。news_items Schema 已冻结（无 submitted_by
+      // 列），提交者归属落 audit_logs（actor=提交身份、target=条目 id），
+      // 审核与追责以审计链为准。
+      await ctx.repo
+        .audit({
+          ip: req.ip,
+          actor: identity,
+          actorKind: "user",
+          action: "news.submit",
+          target: item.id,
+          diff: { title: item.title, sourceUrl: item.sourceUrl },
+        })
+        .catch(() => {
+          // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+        });
       reply.code(201);
       return { ok: true, item };
     },

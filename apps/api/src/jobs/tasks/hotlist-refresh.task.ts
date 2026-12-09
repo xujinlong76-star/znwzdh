@@ -7,14 +7,15 @@
  */
 
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { refreshHotlist } from "../../hotlist/refresh.ts";
 
 /**
  * 热榜刷新任务：逐源拉取公开热榜替换缓存，整轮结果记进事件流，单源失败不整轮报错。
  * @param ctx 应用上下文
  */
-export async function handleHotlistRefresh(ctx: AppContext): Promise<void> {
-  const summary = await refreshHotlist(ctx);
+export async function handleHotlistRefresh(ctx: AppContext, run?: JobRunHandle): Promise<void> {
+  const summary = await refreshHotlist(ctx, { signal: run?.signal });
   await ctx.repo
     .recordEvent("hotlist_refresh", {
       meta: {

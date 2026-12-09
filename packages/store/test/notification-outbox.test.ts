@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { migrateSiteIndexes } from "../src/migrate.ts";
@@ -45,11 +45,16 @@ describe("notification outbox / SQLite", () => {
     await expect(repo.run("UPDATE notification_outbox SET channel = 'sms'")).rejects.toThrow();
   });
 
-  it("默认仅入队 inapp；并发重复 emit 使用稳定 SHA256 id，首次内容胜出", async () => {
+  it("默认仅入队 inapp；并发重复 emit 使用稳定 HMAC id，首次内容胜出", async () => {
     const first = await repo.emitNotification(input);
-    expect(first.ids).toEqual([
-      createHash("sha256").update(JSON.stringify([input.identity, input.idempotencyKey, "inapp"])).digest("hex"),
-    ]);
+    // 钉住幂等 ID 的线格式：长度前缀元组 + HMAC-SHA256（域分隔键 v1）。
+    // 改派生方式会让在途 outbox 行与新 emit 失去去重关系，须有意为之并同步改这里。
+    const mac = createHmac("sha256", "navhub:notification-outbox-id:v1");
+    for (const part of [input.identity, input.idempotencyKey, "inapp"]) {
+      mac.update(`${Buffer.byteLength(part, "utf8")}:`);
+      mac.update(part, "utf8");
+    }
+    expect(first.ids).toEqual([mac.digest("hex")]);
     const duplicates = await Promise.all(Array.from({ length: 5 }, () =>
       repo.emitNotification({ ...input, title: "Do not overwrite", channels: ["inapp", "inapp"] }),
     ));

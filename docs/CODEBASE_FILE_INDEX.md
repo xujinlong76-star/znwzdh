@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T17:31:03.648Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T18:02:36.510Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 556 | 553 | 3 |
+| `apps/api` | 557 | 554 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9607 | 3046 | 6561 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 42 | 42 | 0 |
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 220 | 220 | 0 |
+| `packages/store` | 222 | 222 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11718** | **5046** | **6671** |
+| **合计** | **11721** | **5049** | **6671** |
 
 ## `根级文件`
 
@@ -149,9 +149,10 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2848 |
+| `apps/api/src/jobs.ts` | 2808 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
+| `apps/api/src/jobs/tasks/audit-scrub.task.ts` | 40 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
@@ -4612,7 +4613,7 @@
 | `packages/store/src/migrations/scene-submissions.ts` | 44 |
 | `packages/store/src/migrations/schema-migrations.ts` | 575 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2943 |
+| `packages/store/src/repository.ts` | 2908 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 80 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4630,7 +4631,7 @@
 | `packages/store/src/repository/discovery-candidates.ts` | 202 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
-| `packages/store/src/repository/events.ts` | 626 |
+| `packages/store/src/repository/events.ts` | 628 |
 | `packages/store/src/repository/exam-follows.ts` | 154 |
 | `packages/store/src/repository/favorites.ts` | 643 |
 | `packages/store/src/repository/health.ts` | 200 |
@@ -4646,7 +4647,7 @@
 | `packages/store/src/repository/maintenance.ts` | 210 |
 | `packages/store/src/repository/nav-version.ts` | 65 |
 | `packages/store/src/repository/news.ts` | 184 |
-| `packages/store/src/repository/notifications.ts` | 483 |
+| `packages/store/src/repository/notifications.ts` | 494 |
 | `packages/store/src/repository/plugins.ts` | 3164 |
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
@@ -4657,7 +4658,8 @@
 | `packages/store/src/repository/sessions.ts` | 161 |
 | `packages/store/src/repository/settings.ts` | 321 |
 | `packages/store/src/repository/site-prices.ts` | 191 |
-| `packages/store/src/repository/sites.ts` | 2288 |
+| `packages/store/src/repository/sites-batch.ts` | 149 |
+| `packages/store/src/repository/sites.ts` | 2146 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |
@@ -4665,7 +4667,7 @@
 | `packages/store/src/repository/taxonomy-governance.ts` | 523 |
 | `packages/store/src/repository/tokens.ts` | 134 |
 | `packages/store/src/repository/user-data.ts` | 527 |
-| `packages/store/src/repository/users.ts` | 578 |
+| `packages/store/src/repository/users.ts` | 579 |
 | `packages/store/src/repository/vault.ts` | 245 |
 | `packages/store/src/repository/videos.ts` | 505 |
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
@@ -4678,6 +4680,7 @@
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
+| `packages/store/src/sql-statement.ts` | 24 |
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
@@ -4739,7 +4742,7 @@
 | `packages/store/test/news-items.test.ts` | 401 |
 | `packages/store/test/notification-email-relay.test.ts` | 110 |
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
-| `packages/store/test/notification-outbox.test.ts` | 404 |
+| `packages/store/test/notification-outbox.test.ts` | 409 |
 | `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
 | `packages/store/test/pg-dialect.e2e.test.ts` | 561 |

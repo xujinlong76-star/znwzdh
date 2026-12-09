@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { Repository } from "../repository.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 
@@ -86,6 +86,11 @@ const CHANNEL_ERRORS = {
 } as const;
 const DELIVERY_ERROR = "In-app notification delivery failed";
 const EMAIL_DELIVERY_ERROR = "Email notification delivery failed";
+/**
+ * 幂等 ID 派生的域分隔键：固定字符串，只做命名空间隔离，不是秘密
+ * （ID 本身不承担保密职责，见 emitNotification 派生处注释）。
+ */
+const NOTIFICATION_OUTBOX_ID_KEY = "navhub:notification-outbox-id:v1";
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 60_000;
 /**
@@ -118,10 +123,16 @@ export async function emitNotification(
     const now = Date.now();
     const ids: string[] = [];
     for (const channel of channels) {
-      // 元组编码避免简单拼接造成 identity/key 边界碰撞；幂等键本身不落库。
-      const id = createHash("sha256")
-        .update(JSON.stringify([input.identity, input.idempotencyKey, channel]))
-        .digest("hex");
+      // 幂等 ID 派生（非密码哈希）：输入是用户标识与事件幂等键，不含密码
+      // （密码哈希走 users.ts 的 scrypt）；这里只需要确定性去重键。对
+      // (identity, idempotencyKey, channel) 做长度前缀编码后 HMAC-SHA256，
+      // 长度前缀保证元组边界无碰撞；幂等键本身不落库。
+      const mac = createHmac("sha256", NOTIFICATION_OUTBOX_ID_KEY);
+      for (const part of [input.identity, input.idempotencyKey, channel]) {
+        mac.update(`${Buffer.byteLength(part, "utf8")}:`);
+        mac.update(part, "utf8");
+      }
+      const id = mac.digest("hex");
       const inapp = channel === "inapp";
       await repo.run(
         "INSERT INTO notification_outbox " +

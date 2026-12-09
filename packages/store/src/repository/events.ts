@@ -221,6 +221,12 @@ export async function audit(repo: Repository, entry: { actor: string; actorKind?
   }
 }
 
+export interface ScrubAuditLogDiffsOptions {
+  dryRun?: boolean;
+  batchSize?: number;
+  archive?: (entry: { id: number; diff: string }) => void | Promise<void>;
+}
+
 export interface ScrubAuditLogDiffsResult {
   /** 预筛命中的行数（diff 含敏感参数形态） */
   scanned: number;
@@ -239,11 +245,7 @@ export interface ScrubAuditLogDiffsResult {
  */
 export async function scrubAuditLogDiffs(
   repo: Repository,
-  options: {
-    dryRun?: boolean;
-    batchSize?: number;
-    archive?: (entry: { id: number; diff: string }) => void | Promise<void>;
-  } = {},
+  options: ScrubAuditLogDiffsOptions = {},
 ): Promise<ScrubAuditLogDiffsResult> {
   if (!options.dryRun && !options.archive) {
     throw new Error("scrubAuditLogDiffs: apply 需要 archive 回调先导出原 diff（脱敏不可逆）");

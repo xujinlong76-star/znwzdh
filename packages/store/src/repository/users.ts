@@ -462,7 +462,8 @@ export async function createUserWithPassword(
     if (/users_username_idx|UNIQUE/i.test(msg)) return { ok: false, reason: "username_taken" };
     throw err;
   }
-  const created = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [id]))[0];
+  // 显式列读回（不取 password_hash）：返回值只含公开用户字段，凭据哈希不进返回对象。
+  const created = (await repo.raw("SELECT id, username, role, email, avatar, source, email_verified, password_version FROM users WHERE id = ? LIMIT 1", [id]))[0];
   if (!created) throw new Error("注册后无法读回用户行");
   return { ok: true, user: rowToUser(created) };
 }

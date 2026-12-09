@@ -289,47 +289,55 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
     const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
     return m ? Number(m[1]) : 424242;
   }
-  const version = await currentNavVersion();
-  const categories = [];
-  let totalItems = 0;
-  for (const cat of baseline.navigationItems) {
-    const itemCount =
-      (cat.items?.length || 0) +
-      (cat.subCategories || []).reduce((n, s) => n + (s.items?.length || 0), 0);
-    totalItems += itemCount;
-    const rs = await req.put(`${base}/api/storage`, {
+  // 写一整套基线分片+索引（sourceVersion 与写入时刻的 data_version 对齐）。
+  // 并行用例写站点/整包会持续递增 data_version：版本一前进，本套分片
+  // 即整体落后，读路径回 null 回落整包（整包此时可能是别的播种），
+  // 基线 section 永不出现（2026-12-09 CI 分片 3/4 实证）。与
+  // seedValidNavigation 同口径：轮询中每 10s 以新版本重写整套自愈。
+  async function writeBaseline(version: number): Promise<void> {
+    const categories = [];
+    let totalItems = 0;
+    for (const cat of baseline.navigationItems) {
+      const itemCount =
+        (cat.items?.length || 0) +
+        (cat.subCategories || []).reduce((n, s) => n + (s.items?.length || 0), 0);
+      totalItems += itemCount;
+      const rs = await req.put(`${base}/api/storage`, {
+        data: {
+          path: navShardPath(cat.id),
+          content: JSON.stringify({
+            kind: 'navhub-navigation-cat',
+            sourceVersion: version,
+            categoryId: cat.id,
+            page: 1,
+            pageCount: 1,
+            category: cat,
+          }),
+        },
+      });
+      expect(rs.status(), `基线分片写入失败 ${cat.id}: ${await rs.text()}`).toBe(200);
+      categories.push({ id: cat.id, title: cat.title, shardPaths: [navShardPath(cat.id)], itemCount });
+    }
+    const ri = await req.put(`${base}/api/storage`, {
       data: {
-        path: navShardPath(cat.id),
+        path: NAV_INDEX_PATH,
         content: JSON.stringify({
-          kind: 'navhub-navigation-cat',
+          kind: 'navhub-navigation-index',
           sourceVersion: version,
-          categoryId: cat.id,
-          page: 1,
-          pageCount: 1,
-          category: cat,
+          totalItems,
+          categories,
+          replacementHistory: [],
         }),
       },
     });
-    expect(rs.status(), `基线分片写入失败 ${cat.id}: ${await rs.text()}`).toBe(200);
-    categories.push({ id: cat.id, title: cat.title, shardPaths: [navShardPath(cat.id)], itemCount });
+    expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
+    await revalidateWebCache(req);
   }
-  const ri = await req.put(`${base}/api/storage`, {
-    data: {
-      path: NAV_INDEX_PATH,
-      content: JSON.stringify({
-        kind: 'navhub-navigation-index',
-        sourceVersion: version,
-        totalItems,
-        categories,
-        replacementHistory: [],
-      }),
-    },
-  });
-  expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
-  await revalidateWebCache(req);
+  await writeBaseline(await currentNavVersion());
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const deadline = Date.now() + 45_000; // round25：收敛正常远快于此，超限早报真因
   let homeHtml = '';
+  let lastReassert = 0;
   for (;;) {
     const home = await req.get(`http://127.0.0.1:${webPort}/`);
     homeHtml = await home.text();
@@ -341,6 +349,10 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
       break;
     }
     if (Date.now() >= deadline) break;
+    if (Date.now() - lastReassert >= 10_000) {
+      lastReassert = Date.now();
+      await writeBaseline(await currentNavVersion());
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
   expect(

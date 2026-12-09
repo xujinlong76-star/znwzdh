@@ -1283,7 +1283,7 @@
       },
       {
         "file": "check-generated-all.mjs",
-        "purpose": "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web 四条链一次跑完，任一退出非 0 即整体判红"
+        "purpose": "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web / 同构副本 / 插件清单六条链一次跑完，任一退出非 0 即整体判红"
       },
       {
         "file": "check-health-coverage.mjs",

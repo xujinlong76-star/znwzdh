@@ -122,6 +122,66 @@ async function smoothDragByDelta(
   await page.waitForTimeout(500);
 }
 
+/**
+ * 合成拖拽兜底：RGL v2 的拖拽/缩放监听走 Pointer Events，真实鼠标
+ * 拖在高负载下会被漏接（2026-12-09 CI 分片 1/2 实证：resize 三次
+ * 全落空、data-bento-w 恒 12）。真实输入同时产生 pointer 与 mouse
+ * 两套事件，这里成对派发并在步进间等一帧，让 RGL 状态机逐帧处理。
+ * （与 e2e/diy-layout.spec.ts 同款 helper）
+ */
+async function syntheticDragByDelta(
+  page: Page,
+  handle: Locator,
+  deltaX: number,
+  deltaY: number,
+) {
+  await handle.scrollIntoViewIfNeeded();
+  await handle.evaluate(
+    async (el, { dx, dy }) => {
+      const rect = el.getBoundingClientRect();
+      const startX = rect.x + rect.width / 2;
+      const startY = rect.y + rect.height / 2;
+      const fire = (type: string, x: number, y: number, target: EventTarget) => {
+        const up = type.endsWith('up');
+        target.dispatchEvent(
+          new PointerEvent(type.replace('mouse', 'pointer'), {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: up ? 0 : 1,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+          }),
+        );
+        target.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: up ? 0 : 1,
+          }),
+        );
+      };
+      fire('mousedown', startX, startY, el);
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        fire('mousemove', startX + (dx * i) / steps, startY + (dy * i) / steps, document);
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      fire('mouseup', startX + dx, startY + dy, document);
+    },
+    { dx: deltaX, dy: deltaY },
+  );
+  await page.waitForTimeout(500);
+}
+
 
 async function scrollRevealAll(page: Page) {
   await page.evaluate(async () => {
@@ -298,12 +358,16 @@ async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeou
  * （与 e2e/diy-layout.spec.ts 同款 helper）
  */
 async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     await clearBatchSelectionIfAny(page);
     await waitForBlocksSettled(page, block, other);
     const box = (await block.boundingBox())!;
-    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
-    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+    if (attempt < 2) {
+      await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    } else {
+      await syntheticDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    }
+    if (await blockWidthAtMost(page, block, 7, 3_000)) return;
   }
   await expect
     .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })

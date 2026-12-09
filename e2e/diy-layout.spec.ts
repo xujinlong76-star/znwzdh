@@ -853,11 +853,19 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const afterDrag = await stableCardIds(page, block);
     expect(afterDrag).not.toEqual(before);
 
+    // 渐进渲染会在快照后继续补卡（2026-12-09 CI 分片 1/2 实证：
+    // undo 后列表比 before 多 7 张尾卡）。Undo/Redo 的语义是恢复
+    // 拖拽前后的相对序，断言按快照集合过滤后比对相对序，
+    // 新渲染的卡不参与（其相对序由数据序决定，不受历史栈影响）。
+    const relativeOrder = async (snapshot: string[]) => {
+      const keep = new Set(snapshot);
+      return (await getCardIdsInBlock(block)).filter((id) => keep.has(id));
+    };
     await page.keyboard.press(`${MOD_KEY}+z`);
-    await expect.poll(() => getCardIdsInBlock(block)).toEqual(before);
+    await expect.poll(() => relativeOrder(before)).toEqual(before);
 
     await page.keyboard.press(`${MOD_KEY}+Shift+Z`);
-    await expect.poll(() => getCardIdsInBlock(block)).toEqual(afterDrag);
+    await expect.poll(() => relativeOrder(afterDrag)).toEqual(afterDrag);
   });
 
   test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }, testInfo) => {

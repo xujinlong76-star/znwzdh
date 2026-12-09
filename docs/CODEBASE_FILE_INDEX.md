@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T13:34:18.059Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T16:22:22.377Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9607 | 3046 | 6561 |
@@ -25,12 +25,12 @@
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
-| `packages/core` | 204 | 204 | 0 |
+| `packages/core` | 206 | 206 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11716** | **5044** | **6671** |
+| **合计** | **11719** | **5047** | **6671** |
 
 ## `根级文件`
 
@@ -199,7 +199,7 @@
 | `apps/api/src/routes/assets.ts` | 404 |
 | `apps/api/src/routes/audit.ts` | 100 |
 | `apps/api/src/routes/auth-better.ts` | 270 |
-| `apps/api/src/routes/backup.ts` | 757 |
+| `apps/api/src/routes/backup.ts` | 927 |
 | `apps/api/src/routes/categories.ts` | 365 |
 | `apps/api/src/routes/collections.ts` | 251 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
@@ -356,14 +356,15 @@
 | `apps/api/test/backend-lint-gate.test.ts` | 64 |
 | `apps/api/test/backend-p0-guards.test.ts` | 19 |
 | `apps/api/test/backend-p0c-1205.test.ts` | 458 |
-| `apps/api/test/backup-api.test.ts` | 168 |
+| `apps/api/test/backup-api.test.ts` | 171 |
 | `apps/api/test/backup-async-api.test.ts` | 488 |
-| `apps/api/test/backup-dry-run.test.ts` | 226 |
-| `apps/api/test/backup-full-coverage.test.ts` | 98 |
+| `apps/api/test/backup-dry-run.test.ts` | 228 |
+| `apps/api/test/backup-envelope-api.test.ts` | 345 |
+| `apps/api/test/backup-full-coverage.test.ts` | 99 |
 | `apps/api/test/backup-observability.test.ts` | 164 |
 | `apps/api/test/backup-restore-enabled.test.ts` | 61 |
 | `apps/api/test/backup-restore-job.test.ts` | 491 |
-| `apps/api/test/backup-scope.test.ts` | 78 |
+| `apps/api/test/backup-scope.test.ts` | 79 |
 | `apps/api/test/baseline.test.ts` | 385 |
 | `apps/api/test/brief-history-api.test.ts` | 125 |
 | `apps/api/test/candidate-probe-classify.test.ts` | 125 |
@@ -435,7 +436,7 @@
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
 | `apps/api/test/fixtures/unbound-read-routes.txt` | 342 |
-| `apps/api/test/fixtures/unbound-write-routes.txt` | 122 |
+| `apps/api/test/fixtures/unbound-write-routes.txt` | 124 |
 | `apps/api/test/fixtures/unverified-write-bindings.txt` | 128 |
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
 | `apps/api/test/hardening.test.ts` | 147 |
@@ -1694,8 +1695,8 @@
 | `apps/web-overlay/src/app/admin/collections/page.tsx` | 509 |
 | `apps/web-overlay/src/app/admin/crawl-ops/page.tsx` | 301 |
 | `apps/web-overlay/src/app/admin/data/link-health/page.tsx` | 361 |
-| `apps/web-overlay/src/app/admin/data/page.tsx` | 524 |
-| `apps/web-overlay/src/app/admin/data/restore/page.impl.tsx` | 963 |
+| `apps/web-overlay/src/app/admin/data/page.tsx` | 602 |
+| `apps/web-overlay/src/app/admin/data/restore/page.impl.tsx` | 1124 |
 | `apps/web-overlay/src/app/admin/data/restore/page.tsx` | 29 |
 | `apps/web-overlay/src/app/admin/error.tsx` | 18 |
 | `apps/web-overlay/src/app/admin/facets/page.tsx` | 664 |
@@ -2500,7 +2501,7 @@
 | `apps/web-overlay/src/lib/crdt-sync.ts` | 727 |
 | `apps/web-overlay/src/lib/cron-auth.ts` | 53 |
 | `apps/web-overlay/src/lib/csp-report.ts` | 155 |
-| `apps/web-overlay/src/lib/csrf-token.ts` | 131 |
+| `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
 | `apps/web-overlay/src/lib/data-loader.ts` | 178 |
 | `apps/web-overlay/src/lib/data-management.ts` | 185 |
@@ -2586,7 +2587,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 443 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
@@ -3084,7 +3085,7 @@
 | `apps/web-overlay/test/crdt-presence.test.ts` | 121 |
 | `apps/web-overlay/test/cron-auth.test.ts` | 95 |
 | `apps/web-overlay/test/csp-report.test.ts` | 141 |
-| `apps/web-overlay/test/csrf-protection.test.ts` | 211 |
+| `apps/web-overlay/test/csrf-protection.test.ts` | 217 |
 | `apps/web-overlay/test/csrf-token-route.test.ts` | 92 |
 | `apps/web-overlay/test/custom-site-input.test.ts` | 126 |
 | `apps/web-overlay/test/daily-focus.test.ts` | 253 |
@@ -4028,7 +4029,7 @@
 | `docs/AUDIT-2026-10-20.md` | 81 |
 | `docs/AUDIT_VERIFICATION_2026-10-16.md` | 136 |
 | `docs/BACKEND-OPTIMIZATION-PLAN-2026-10-30.md` | 517 |
-| `docs/BACKUP-RUNBOOK.md` | 274 |
+| `docs/BACKUP-RUNBOOK.md` | 282 |
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
@@ -4348,8 +4349,9 @@
 | `packages/core/src/audit-queue.ts` | 374 |
 | `packages/core/src/authz.ts` | 73 |
 | `packages/core/src/autonomous-healing.ts` | 191 |
+| `packages/core/src/backup-envelope.ts` | 506 |
 | `packages/core/src/batch-operations.ts` | 183 |
-| `packages/core/src/bookmark-exporter.ts` | 185 |
+| `packages/core/src/bookmark-exporter.ts` | 205 |
 | `packages/core/src/bookmark-parser.ts` | 661 |
 | `packages/core/src/canonical-json.ts` | 79 |
 | `packages/core/src/category-registry.ts` | 594 |
@@ -4382,7 +4384,7 @@
 | `packages/core/src/health-sentinel.ts` | 540 |
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
-| `packages/core/src/index.ts` | 74 |
+| `packages/core/src/index.ts` | 75 |
 | `packages/core/src/job-payloads.ts` | 168 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
@@ -4462,6 +4464,7 @@
 | `packages/core/src/webmcp-bridge.ts` | 275 |
 | `packages/core/test/audit-queue.test.ts` | 329 |
 | `packages/core/test/authz.test.ts` | 76 |
+| `packages/core/test/backup-envelope.test.ts` | 268 |
 | `packages/core/test/batch-and-favicon.test.ts` | 207 |
 | `packages/core/test/bookmark-exporter.test.ts` | 163 |
 | `packages/core/test/bookmark-parser.test.ts` | 279 |

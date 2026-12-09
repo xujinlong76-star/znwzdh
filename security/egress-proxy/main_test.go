@@ -137,13 +137,14 @@ func TestConnectDialsValidatedIPNotHostname(t *testing.T) {
 	validatedIP := netip.MustParseAddr("8.8.8.8")
 	proxy := NewProxy(fakeResolver{ips: []netip.Addr{validatedIP}})
 	var dialAddress string
+	var upstreamPeer net.Conn
 	proxy.dialContext = func(_ context.Context, network, address string) (net.Conn, error) {
 		if network != "tcp" {
 			t.Fatalf("network = %q, want tcp", network)
 		}
 		dialAddress = address
 		client, upstream := net.Pipe()
-		_ = upstream.Close()
+		upstreamPeer = upstream
 		return client, nil
 	}
 	server := httptest.NewServer(proxy)
@@ -156,6 +157,9 @@ func TestConnectDialsValidatedIPNotHostname(t *testing.T) {
 	_, _ = fmt.Fprintf(conn, "CONNECT public.example:443 HTTP/1.1\\r\\nHost: public.example:443\\r\\n\\r\\n")
 	response, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: http.MethodConnect})
 	_ = conn.Close()
+	if upstreamPeer != nil {
+		_ = upstreamPeer.Close()
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

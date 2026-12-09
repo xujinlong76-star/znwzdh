@@ -19,6 +19,11 @@ import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { hashToken } from "../src/auth.ts";
 import { upsertSiteDiscoveryCandidate, getSiteDiscoveryCandidate } from "@navhub/store";
+import {
+  CrawlModerationEvaluateResponse,
+  CrawlModerationGoldClaimResponse,
+  CrawlModerationRunResponse,
+} from "@navhub/core";
 
 // 动态导入：守卫证伪时（实现被 stash 回基线）行为级红例仍可逐条呈现，
 // 不被模块缺失的整文件导入失败掩盖。
@@ -175,6 +180,8 @@ describe("金标 claim 与双标流程", () => {
     expect(noClaim.statusCode).toBe(409);
     const claim = await call("POST", `/api/admin/crawl/moderation-gold-cases/${caseId}/claim`, "annotator-a", {});
     expect(claim.statusCode).toBe(200);
+    const claimParsed = CrawlModerationGoldClaimResponse.safeParse(claim.json());
+    expect(claimParsed.success, claimParsed.success ? "" : JSON.stringify(claimParsed.error.issues)).toBe(true);
     expect(claim.json().assignment.slot).toBe(1);
     expect(claim.json().assignment.leaseExpiresAt).toBeGreaterThan(Date.now());
     const ann = await call("POST", `/api/admin/crawl/moderation-gold-cases/${caseId}/annotations`, "annotator-a",
@@ -225,11 +232,24 @@ describe("评测入口与 crawl_moderate shadow", () => {
   it("evaluate 跑通并落 model_evaluations 行", async () => {
     const res = await call("POST", "/api/admin/crawl/moderation-evaluate", "operator", { limit: 20 });
     expect(res.statusCode).toBe(200);
+    const evalParsed = CrawlModerationEvaluateResponse.safeParse(res.json());
+    expect(evalParsed.success, evalParsed.success ? "" : JSON.stringify(evalParsed.error.issues)).toBe(true);
     expect(res.json().sampleSize).toBeGreaterThanOrEqual(1);
     const rows = await ctx.repo.raw("SELECT * FROM crawl_moderation_model_evaluations");
     expect(rows.length).toBeGreaterThanOrEqual(1);
     const metrics = JSON.parse(String(rows[0]!.metrics_json)) as Record<string, unknown>;
     expect(metrics.sampleSize).toBe(res.json().sampleSize);
+  });
+
+  it("moderation-run 入队 crawl_moderate 并回 202 回执", async () => {
+    const res = await call("POST", "/api/admin/crawl/moderation-run", "operator", {});
+    expect(res.statusCode).toBe(202);
+    const parsed = CrawlModerationRunResponse.safeParse(res.json());
+    expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true);
+    // queued 与 jobId 必须同口径：新入队有 id，已有在途任务时为 null
+    expect(res.json().queued).toBe(res.json().jobId !== null);
+    const jobs = await ctx.repo.raw("SELECT id FROM jobs WHERE kind='crawl_moderate'");
+    expect(jobs.length).toBeGreaterThanOrEqual(1);
   });
 
   it("shadow：policy 启用后写 ai 决策行与 evidence，候选状态不变", async () => {

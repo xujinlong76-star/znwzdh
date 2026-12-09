@@ -396,6 +396,12 @@ export async function repairCatalogWithDoc(
   const present = new Set(load.data.navigationItems.map((c) => c.id));
   const missingRoots = CATEGORY_REGISTRY_ROOT_SLUGS.filter((slug) => !present.has(registryId(slug)));
   if (missingRoots.length === 0) return load;
+  // 补回只针对「权威树新加了个把根、库种子还没跟上」的滞后（短剧分支
+  // 实证缺 1 根）。缺根过半说明这份分片目录本身就是子集目录（如测试
+  // 单分类播种、运营刻意下线的精简目录），整包补回会把已下线分类
+  // 全部复活、与目录意图相悖（2026-12-09 CI 实证：单分类播种被补回
+  // 全量基线，空态分支永不触发）。子集目录原样返回。
+  if (missingRoots.length > 2) return load;
   const doc = await loadNavigationDoc();
   if (!doc) return load;
   const merged = [...load.data.navigationItems];

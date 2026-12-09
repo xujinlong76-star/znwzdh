@@ -370,12 +370,22 @@ describe("repairCatalogWithDoc（2026-11-30 短剧分支：分片缺根时整包
   });
 
   it("健康分片缺根 → 整包补回缺的根，degraded 仍 false，原有分类保留在前", async () => {
-    const load = shardLoad([{ id: "cat-a", title: "分类A" }], false);
+    // 真实滞后形态：库里根齐备、只缺权威树新加的短剧根
+    const items = CATEGORY_REGISTRY_ROOTS.filter((r) => r.slug !== "short-drama").map((r) => ({
+      id: registryId(r.slug),
+      title: r.slug,
+    }));
+    const load = shardLoad(items, false);
     const out = await repairCatalogWithDoc(load);
     expect(out.degraded).toBe(false);
     expect(out).not.toBe(load);
-    expect(out.data.navigationItems[0].id).toBe("cat-a");
+    expect(out.data.navigationItems[0].id).toBe(items[0].id);
     expect(out.data.navigationItems.map((c) => c.id)).toContain("reg-short-drama");
+  });
+
+  it("子集目录（缺根过半）→ 原样返回，不把已下线分类整包复活", async () => {
+    const load = shardLoad([{ id: "reg-short-drama", title: "短剧" }], false);
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
   });
 
   it("健康分片根齐备 → 原样返回（不碰整包）", async () => {

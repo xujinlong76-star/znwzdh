@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T15:09:51.652Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T16:35:41.881Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,11 +17,11 @@
 | `apps/api` | 557 | 554 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9606 | 3045 | 6561 |
+| `apps/web-overlay` | 9607 | 3046 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 197 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 224 | 224 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11722** | **5050** | **6671** |
+| **合计** | **11725** | **5051** | **6671** |
 
 ## `根级文件`
 
@@ -63,7 +63,7 @@
 | `package.json` | 117 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10655 |
+| `pnpm-lock.yaml` | 10739 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
@@ -1855,6 +1855,7 @@
 | `apps/web-overlay/src/app/compare/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/compare/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/compare/page.tsx` | 129 |
+| `apps/web-overlay/src/app/components/theme-provider.tsx` | 13 |
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/custom/page.tsx` | 90 |
@@ -3494,7 +3495,7 @@
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
 | `apps/web-overlay/test/share-brand-og.test.ts` | 140 |
-| `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 113 |
+| `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 123 |
 | `apps/web-overlay/test/shortlink-invalid-notice.test.ts` | 96 |
 | `apps/web-overlay/test/shortlink-target.test.ts` | 58 |
 | `apps/web-overlay/test/sidebar-count-noise.test.ts` | 55 |

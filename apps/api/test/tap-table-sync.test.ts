@@ -26,6 +26,10 @@ vi.mock("@navhub/ai", async (importOriginal) => {
   const mod = (await importOriginal()) as Record<string, unknown>;
   return {
     ...mod,
+    // 创建订阅源时的 SEC-10 DNS 复检（resolveAndCheck）依赖运行环境 DNS：
+    // 合成 DNS 环境会把夹具域名解析到 198.18/15 而误拦。本文件守卫的是拆表/
+    // 租约/增量语义，SSRF 判定本身由 ssrf 与 plugins-api 测试覆盖，这里放行。
+    resolveAndCheck: async () => ["93.184.216.34"],
     guardedFetch: async () => {
       hoisted.calls++;
       if (hoisted.gate) await hoisted.gate.promise;
@@ -219,7 +223,10 @@ describe("同步行租约", () => {
     const tap = await createTap("租约源", "https://tap.invalid/lease.json");
     hoisted.body = tapPayload([{ name: "租约主题" }]);
     // 路由层（B3）：同源二次提交去重到同一个 jobId，不另起任务
-    const [p1, p2] = await Promise.all([postSync(tap.id), postSync(tap.id)]);
+    // （顺序提交：路由去重是查在途→入队，真并发下两个请求可能都查不到在途，
+    // 那时由下面的行租约兜底不双跑——与 plugin-tap-sync-async.test.ts 同口径）
+    const p1 = await postSync(tap.id);
+    const p2 = await postSync(tap.id);
     expect(p1.status).toBe(202);
     expect(p2.status).toBe(202);
     expect(p2.body.jobId).toBe(p1.body.jobId);
@@ -234,10 +241,15 @@ describe("同步行租约", () => {
     expect((busyErr as InstanceType<typeof TapSyncError>).kind).toBe("busy");
     await ctx.repo.releasePluginTapSync(tap.id, lease);
 
-    // 放行后 tick 只跑一轮：抓取只发生一次，插件只导入一条
-    const callsBefore = hoisted.calls;
+    // 放行后 tick 只跑一轮：该源的 plugin_tap_sync 任务只有一条，插件只导入一条
+    // （guardedFetch 计数还包含 plugin_audit 复检探活，不拿它当同步次数判据）
     await tick();
-    expect(hoisted.calls).toBe(callsBefore + 1);
+    const tapJobs = await ctx.repo.raw(
+      "SELECT payload FROM jobs WHERE kind = 'plugin_tap_sync'",
+    );
+    expect(
+      tapJobs.filter((j: any) => JSON.parse(String(j.payload)).tapId === tap.id),
+    ).toHaveLength(1);
     const st = await app.inject({ method: "GET", url: `/api/plugins/taps/sync/status/${p1.body.jobId}` });
     expect(st.json().status).toBe("done");
     const rows = await ctx.repo.listPlugins({ q: "租约主题", limit: 5 });

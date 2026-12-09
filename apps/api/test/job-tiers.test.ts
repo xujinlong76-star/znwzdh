@@ -156,7 +156,6 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
     "plugin_url_health",
     "mcp_audit_reconciliation",
     "screenshot_capture",
-    "tap_sync",
   ] as const;
 
   it.each(NEW_PANEL_KINDS)("新增入口 %s 裸入队返回 201 且落任务行", async (kind) => {
@@ -168,6 +167,25 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
     });
     expect(res.statusCode, res.body).toBe(201);
     expect(res.json().kind).toBe(kind);
+    expect((await openCtx.repo.listJobs(undefined, 500)).length).toBe(before + 1);
+  });
+
+  it("tap_sync 裸入队被 confirm 门槛挡 400，带 confirm:true 返回 201 且落任务行", async () => {
+    // tap_sync 是 admin 门槛 kind（真实导入/更新插件）：面板二次确认后带 confirm 入队
+    const bare = await openApp.inject({
+      method: "POST",
+      url: "/api/jobs",
+      payload: { kind: "tap_sync" },
+    });
+    expect(bare.statusCode, bare.body).toBe(400);
+    const before = (await openCtx.repo.listJobs(undefined, 500)).length;
+    const res = await openApp.inject({
+      method: "POST",
+      url: "/api/jobs",
+      payload: { kind: "tap_sync", confirm: true },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json().kind).toBe("tap_sync");
     expect((await openCtx.repo.listJobs(undefined, 500)).length).toBe(before + 1);
   });
 

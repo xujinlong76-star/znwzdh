@@ -90,6 +90,11 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
     expect(provider).not.toMatch(/from\s*['"]next-themes['"]/);
     expect(provider).toContain("export function useTheme");
     const srcDir = overlaySrcDir();
+    // 唯一例外：src/app/components/theme-provider.tsx 是上游文件的镜像覆盖件——
+    // 上游底座同名文件 import "next-themes/dist/types"，0.4.6 起该子路径已移除（TS2307），
+    // 本文件改从包根取类型以覆盖它；overlay 内零引用方，运行时主题仍走自研 provider。
+    // 例外本身也被锁死：不得 import next-themes/dist 子路径（见本用例末尾断言）。
+    const NEXT_THEMES_ALLOWLIST = new Set(["app/components/theme-provider.tsx"]);
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -97,12 +102,17 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
         if (entry.isDirectory()) walk(full);
         else if (/\.(ts|tsx)$/.test(entry.name)) {
           const text = readFileSync(full, "utf8");
-          if (/from\s*['"]next-themes['"]/.test(text)) offenders.push(full.slice(srcDir.length + 1));
+          if (/from\s*['"]next-themes['"]/.test(text)) {
+            const rel = full.slice(srcDir.length + 1);
+            if (!NEXT_THEMES_ALLOWLIST.has(rel)) offenders.push(rel);
+          }
         }
       }
     };
     walk(srcDir);
     expect(offenders).toEqual([]);
+    // 例外锁死：覆盖件只许从包根 import，不得碰已移除的 dist 子路径（只判行首 import 语句，注释说明不计）。
+    expect(overlaySource("src/app/components/theme-provider.tsx")).not.toMatch(/^import\s[^;]*from\s*['"]next-themes\/dist/m);
   });
 
   it("Tooltip 自带 Provider 兜底（根布局无 Provider 时不崩）", () => {

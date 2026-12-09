@@ -82,6 +82,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   DERIVED("embeddings", "向量索引派生数据，恢复后由 reindex 任务重建"),
   DERIVED("plugin_embeddings", "插件向量派生数据，恢复后由 reindex 任务重建"),
   DERIVED("health_checks", "探活历史派生数据，恢复后由健康巡检任务重新探活刷新"),
+  DERIVED("screenshot_captures", "截图采集过程遥测派生状态（与 health_checks 同类），恢复后由截图采集任务按到期口径重新采集刷新；展示事实源 sites.screenshot_key 随站点字段恢复"),
   DERIVED("site_archives", "站点快照派生数据，恢复后由自愈/归档任务重新生成"),
   DERIVED("site_radar", "站点雷达派生聚合，恢复后由巡检任务重算"),
   DERIVED("site_id_aliases", "站点合并别名派生记录；replace 保 id 时旧引用天然有效，merge 不重建别名"),
@@ -101,6 +102,8 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   NEVER("user_llm_configs", "用户 LLM 配置含密钥信封，用户导出走脱敏口径，平台冷备绝不携带"),
   NEVER("user_sync_state", USER_EXPORT),
   NEVER("user_vault_sync", "E2EE 金库密文，用户导出走二选一恢复流程，平台冷备不携带"),
+  NEVER("user_import_vault_sync", "导入 E2EE 加密信封密文（含 wrapped DEK），同步通道本身即备份，平台冷备绝不携带"),
+  NEVER("user_import_vault_conflict_snapshots", "导入同步冲突快照（密文信封副本），平台冷备绝不携带"),
   NEVER("user_workspace_blobs", USER_EXPORT),
   NEVER("watch_entries", USER_EXPORT),
   NEVER("exam_follows", USER_EXPORT),
@@ -131,6 +134,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
 
   // ---- 治理/采集队列 ----
   NEVER("taxonomy_proposals", GOVERNANCE),
+  NEVER("category_remaps", "分类迁移回滚台账，物理快照覆盖；逻辑恢复重建分类树与站点归属本身，不重建迁移回滚历史"),
   NEVER("crawl_sources", "采集源配置属运维配置，物理快照覆盖；逻辑恢复不重建采集流水线"),
   NEVER("crawl_tasks", GOVERNANCE),
   NEVER("site_discovery_candidates", GOVERNANCE),

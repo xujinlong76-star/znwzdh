@@ -75,7 +75,10 @@ describe("news_items 迁移与仓储", () => {
     const calls: string[] = [];
     const pgDb = { dialect: "pg", pg: { query: async (sql: string) => { calls.push(sql); return { rows: [] }; } } } as unknown as Db;
     await migrateNewsDerivedUnique(pgDb);
-    expect(calls[0]).toContain("(site_ids::jsonb)->>0");
+    // 2026-12-09：迁移先跑存量去重（PG 分支 DELETE USING，同样用 jsonb 表达式），
+    // 再建唯一索引。断言定位到索引 DDL 调用，保留「PG 分支走 jsonb 表达式」的原意。
+    const idxCall = calls.find((c) => c.includes("CREATE UNIQUE INDEX"));
+    expect(idxCall).toContain("(site_ids::jsonb)->>0");
     await expect(migrateNewsDerivedUnique({ dialect: "pg" } as Db)).rejects.toThrow("缺少 pg 连接");
     await expect(migrateNewsDerivedUnique({ dialect: "sqlite" } as Db)).rejects.toThrow("缺少 sqlite 连接");
   });

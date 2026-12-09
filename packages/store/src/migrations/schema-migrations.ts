@@ -36,6 +36,7 @@ import {
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 import { migrateNewsItems } from "./news-items.ts";
+import { migrateNewsDerivedUnique } from "./news-derived-unique.ts";
 import { migrateSceneSubmissions } from "./scene-submissions.ts";
 import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
@@ -563,6 +564,19 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       }
     },
     checksum: "v1_core_hotpath_indexes",
+  },
+  {
+    // 2026-12-08：快讯派生批次数据库级原子性（存储评审-快讯栏目-2026-12-07 裁定）。
+    // 新增迁移、不改既有历史迁移：补 (derived_from, site_ids[0]) 表达式唯一索引，
+    // 供 insertDerivedNewsBatch 的 INSERT ... ON CONFLICT DO NOTHING 做 DB 级幂等。
+    // 2026-12-09 加固（全站扫描 P0-9）：建唯一索引前先清理存量重复行，
+    // 否则库里已有重复时迁移永久红、启动崩溃。
+    version: "20261208_news_derived_unique",
+    name: "快讯派生批次唯一索引 news_items_derived_uniq（含存量去重）",
+    up: async (db: Db) => {
+      await migrateNewsDerivedUnique(db);
+    },
+    checksum: "v1_news_derived_unique",
   },
   {
     version: "20261209_idx_sites_active_tag",

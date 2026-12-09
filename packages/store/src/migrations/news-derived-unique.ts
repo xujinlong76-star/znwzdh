@@ -40,6 +40,31 @@ const UNIQUE_DDL_PG =
  * 失败直接抛出：唯一索引未建成时绝不能把版本写成 applied（同仓内迁移纪律）。
  */
 export async function migrateNewsDerivedUnique(db: Db): Promise<void> {
+  // 连接守卫：先于去重/建索引给出友好错误（测试钉「缺少 pg/sqlite 连接」）
+  if (db.dialect === "pg" && !db.pg) throw new Error("缺少 pg 连接");
+  if (db.dialect !== "pg" && !db.sqlite) throw new Error("缺少 sqlite 连接");
+  // 2026-12-09 加固（全站扫描 P0-9）：建唯一索引前先清理存量重复行。
+  // 否则库里已有重复 (derived_from, site_ids[0]) 时 CREATE UNIQUE INDEX 直接失败，
+  // 迁移永久红、启动崩溃。去重口径：同键保留 id 最小的一行（created_at 相同则 id 定序）。
+  if (db.dialect === "pg") {
+    await db.pg!.query(
+      `DELETE FROM news_items a USING news_items b
+        WHERE a.derived_from IS NOT NULL AND b.derived_from IS NOT NULL
+          AND a.derived_from = b.derived_from
+          AND (a.site_ids::jsonb->>0) = (b.site_ids::jsonb->>0)
+          AND a.ctid > b.ctid`,
+    );
+  } else {
+    await db.sqlite!.exec(
+      `DELETE FROM news_items
+        WHERE derived_from IS NOT NULL
+          AND id NOT IN (
+            SELECT MIN(id) FROM news_items
+            WHERE derived_from IS NOT NULL
+            GROUP BY derived_from, json_extract(site_ids, '$[0]')
+          )`,
+    );
+  }
   if (db.dialect === "pg") {
     if (!db.pg) throw new Error("[news-derived-unique] PG 方言缺少 pg 连接");
     await db.pg.query(UNIQUE_DDL_PG);

@@ -47,7 +47,7 @@ describe("buildImpressionEventBody", () => {
 
 describe("reportImpressions", () => {
   it("同 (query, site) 会话内只发一次；换 query 可再发", async () => {
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);
     const items = [
       { siteId: "site-a", position: 1, channel: "exact" },
@@ -58,7 +58,7 @@ describe("reportImpressions", () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     reportImpressions(items, undefined, "gitlab");
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
-    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(String((c[1] as { body: string }).body)));
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(String(c[1]?.body ?? "")));
     expect(bodies[0]).toMatchObject({ kind: "impression", siteId: "site-a", query: "github", position: 1 });
     expect(bodies[1]).toMatchObject({ kind: "impression", siteId: "site-b", query: "github", position: 2 });
   });

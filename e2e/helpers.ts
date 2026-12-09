@@ -179,6 +179,9 @@ export async function revalidateWebCache(
   const res = await req.post(`http://127.0.0.1:${webPort}/api/revalidate`, {
     headers: { 'x-revalidate-secret': secret },
     data: { paths },
+    // 慢机器上再验证触发的再生成可超默认 10s 请求超时（本地实证），
+    // 给足 30s 避免播种被请求超时直接打断。
+    timeout: 30_000,
   });
   expect(res.status(), `Web 缓存再验证失败: ${await res.text()}`).toBe(200);
 }
@@ -243,7 +246,9 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   let homeHtml = '';
   let lastReassert = 0;
   for (;;) {
-    const home = await req.get(homeUrl);
+    // 首页再生成在慢机器上可超默认 10s 请求超时，超时会直接抛错中断
+    // 播种轮询（本地实证）；给足 30s，轮询总预算仍由 deadline 控制。
+    const home = await req.get(homeUrl, { timeout: 30_000 });
     homeHtml = await home.text();
     if (
       home.status() === 200 &&

@@ -1,4 +1,5 @@
-import { createHmac } from "node:crypto";
+import { scrypt } from "node:crypto";
+import { SCRYPT_DEFAULTS } from "@navhub/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { migrateSiteIndexes } from "../src/migrate.ts";
@@ -45,16 +46,23 @@ describe("notification outbox / SQLite", () => {
     await expect(repo.run("UPDATE notification_outbox SET channel = 'sms'")).rejects.toThrow();
   });
 
-  it("默认仅入队 inapp；并发重复 emit 使用稳定 HMAC id，首次内容胜出", async () => {
+  it("默认仅入队 inapp；并发重复 emit 使用稳定 scrypt id，首次内容胜出", async () => {
     const first = await repo.emitNotification(input);
-    // 钉住幂等 ID 的线格式：长度前缀元组 + HMAC-SHA256（域分隔键 v1）。
+    // 钉住幂等 ID 的线格式 v2：长度前缀元组 + scrypt 强 KDF（与
+    // hashPassword 同参 SCRYPT_DEFAULTS，域分隔盐 v2，32 字节 hex）。
+    // v1 HMAC 派生因 CodeQL 密码污点告警于第四轮退役（有意为之）：
+    // 在途 v1 行按已存 id 照常投递，仅升级后重发同一事件会生成新行。
     // 改派生方式会让在途 outbox 行与新 emit 失去去重关系，须有意为之并同步改这里。
-    const mac = createHmac("sha256", "navhub:notification-outbox-id:v1");
+    let material = "";
     for (const part of [input.identity, input.idempotencyKey, "inapp"]) {
-      mac.update(`${Buffer.byteLength(part, "utf8")}:`);
-      mac.update(part, "utf8");
+      material += `${Buffer.byteLength(part, "utf8")}:${part}`;
     }
-    expect(first.ids).toEqual([mac.digest("hex")]);
+    const expectedId = await new Promise<string>((resolve, reject) => {
+      scrypt(material, "navhub:notification-outbox-id:v2", 32, {
+        N: SCRYPT_DEFAULTS.N, r: SCRYPT_DEFAULTS.r, p: SCRYPT_DEFAULTS.p, maxmem: SCRYPT_DEFAULTS.maxmem,
+      }, (err, derived) => (err ? reject(err) : resolve(derived.toString("hex"))));
+    });
+    expect(first.ids).toEqual([expectedId]);
     const duplicates = await Promise.all(Array.from({ length: 5 }, () =>
       repo.emitNotification({ ...input, title: "Do not overwrite", channels: ["inapp", "inapp"] }),
     ));
@@ -250,9 +258,10 @@ describe("notification outbox / SQLite", () => {
   });
 
   it("relay 默认 50，显式批量上限 100；管理员分页有稳定 hasMore", async () => {
-    await repo.withTransaction(async () => {
-      for (let i = 0; i < 152; i++) await repo.emitNotification({ ...input, idempotencyKey: `batch:${i}` });
-    });
+    // 并发 emit：scrypt 派生在事务外并行（线程池），入队事务经 dbGate
+    // 串行化；顺序 await 152 次派生会把本用例推近 30s 超时（CI 更慢）。
+    await Promise.all(Array.from({ length: 152 }, (_, i) =>
+      repo.emitNotification({ ...input, idempotencyKey: `batch:${i}` })));
     expect(await repo.relayNotifications()).toEqual({ delivered: 50, failed: 0 });
     expect(await repo.relayNotifications(10_000)).toEqual({ delivered: 100, failed: 0 });
     const first = await repo.listNotificationDeliveries({ limit: 10_000 });

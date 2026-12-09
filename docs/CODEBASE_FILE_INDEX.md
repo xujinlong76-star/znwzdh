@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T18:53:11.601Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T21:06:24.696Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -144,7 +144,7 @@
 | `apps/api/src/hotlist/sources.ts` | 347 |
 | `apps/api/src/http-compression.ts` | 115 |
 | `apps/api/src/idempotency.ts` | 230 |
-| `apps/api/src/identity-signature.ts` | 299 |
+| `apps/api/src/identity-signature.ts` | 387 |
 | `apps/api/src/index-plugin.ts` | 127 |
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
@@ -190,7 +190,7 @@
 | `apps/api/src/probe-metrics-buffer.ts` | 81 |
 | `apps/api/src/profile-service.ts` | 136 |
 | `apps/api/src/restore-staging.ts` | 37 |
-| `apps/api/src/routes/account.ts` | 464 |
+| `apps/api/src/routes/account.ts` | 500 |
 | `apps/api/src/routes/agents.ts` | 473 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
 | `apps/api/src/routes/ai-config.ts` | 943 |
@@ -325,7 +325,7 @@
 | `apps/api/src/video-catalog.ts` | 672 |
 | `apps/api/src/video-shards.ts` | 191 |
 | `apps/api/src/vision.ts` | 179 |
-| `apps/api/test/account-api.test.ts` | 673 |
+| `apps/api/test/account-api.test.ts` | 703 |
 | `apps/api/test/admin-seed-guard.test.ts` | 210 |
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
@@ -459,7 +459,7 @@
 | `apps/api/test/identity-plane-extensions.test.ts` | 268 |
 | `apps/api/test/identity-plugin-impersonation.test.ts` | 152 |
 | `apps/api/test/identity-replay.test.ts` | 295 |
-| `apps/api/test/identity-signature.test.ts` | 210 |
+| `apps/api/test/identity-signature.test.ts` | 268 |
 | `apps/api/test/identity-sync-binding.test.ts` | 203 |
 | `apps/api/test/import-health-probe.test.ts` | 308 |
 | `apps/api/test/internal-rate-limit.test.ts` | 170 |
@@ -4647,7 +4647,7 @@
 | `packages/store/src/repository/maintenance.ts` | 210 |
 | `packages/store/src/repository/nav-version.ts` | 65 |
 | `packages/store/src/repository/news.ts` | 184 |
-| `packages/store/src/repository/notifications.ts` | 494 |
+| `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugins.ts` | 3164 |
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
@@ -4667,7 +4667,7 @@
 | `packages/store/src/repository/taxonomy-governance.ts` | 523 |
 | `packages/store/src/repository/tokens.ts` | 134 |
 | `packages/store/src/repository/user-data.ts` | 527 |
-| `packages/store/src/repository/users.ts` | 642 |
+| `packages/store/src/repository/users.ts` | 678 |
 | `packages/store/src/repository/vault.ts` | 245 |
 | `packages/store/src/repository/videos.ts` | 505 |
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
@@ -4688,7 +4688,7 @@
 | `packages/store/src/vector/sqlite-vec.ts` | 248 |
 | `packages/store/src/vector/types.ts` | 136 |
 | `packages/store/test/audit-resilience.test.ts` | 68 |
-| `packages/store/test/auth-accounts.test.ts` | 308 |
+| `packages/store/test/auth-accounts.test.ts` | 349 |
 | `packages/store/test/auth-tokens-behavior.test.ts` | 126 |
 | `packages/store/test/better-auth-backfill.test.ts` | 237 |
 | `packages/store/test/better-auth-orm-accessor.test.ts` | 75 |
@@ -4742,7 +4742,7 @@
 | `packages/store/test/news-items.test.ts` | 401 |
 | `packages/store/test/notification-email-relay.test.ts` | 110 |
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
-| `packages/store/test/notification-outbox.test.ts` | 409 |
+| `packages/store/test/notification-outbox.test.ts` | 418 |
 | `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
 | `packages/store/test/pg-dialect.e2e.test.ts` | 561 |

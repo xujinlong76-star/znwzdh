@@ -1,4 +1,5 @@
-import { createHmac } from "node:crypto";
+import { scrypt, type ScryptOptions } from "node:crypto";
+import { SCRYPT_DEFAULTS } from "@navhub/core";
 import type { Repository } from "../repository.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 
@@ -87,10 +88,65 @@ const CHANNEL_ERRORS = {
 const DELIVERY_ERROR = "In-app notification delivery failed";
 const EMAIL_DELIVERY_ERROR = "Email notification delivery failed";
 /**
- * 幂等 ID 派生的域分隔键：固定字符串，只做命名空间隔离，不是秘密
- * （ID 本身不承担保密职责，见 emitNotification 派生处注释）。
+ * 幂等 ID 派生的域分隔盐：固定字符串，只做命名空间隔离，不是秘密
+ * （ID 本身不承担保密职责，见 deriveNotificationOutboxId 注释）。
+ * v2 = scrypt 强 KDF 派生（PR #574 CodeQL 第四轮）；v1 的 HMAC 派生
+ * 在途行按已存 id 照常投递，仅「升级后重发同一事件」会生成新行。
  */
-const NOTIFICATION_OUTBOX_ID_KEY = "navhub:notification-outbox-id:v1";
+const NOTIFICATION_OUTBOX_ID_SALT = "navhub:notification-outbox-id:v2";
+
+/** scrypt 的 Promise 封装（与 packages/core/src/password.ts 同款手写包装） */
+function scryptAsync(
+  material: string,
+  salt: string,
+  keylen: number,
+  options: ScryptOptions,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(material, salt, keylen, options, (err, derived) => {
+      if (err) reject(err);
+      else resolve(derived);
+    });
+  });
+}
+
+/**
+ * 幂等 ID 派生（PR #574 CodeQL 第四轮根治）：scrypt 强 KDF。
+ *
+ * 为什么换掉 HMAC：调用方的 identity 可能源自注册结果
+ * （createUserWithPassword 的返回值经调用链流入 emitNotification），
+ * CodeQL 的密码污点模型把该 identity 视为密码派生数据，HMAC-SHA256
+ * 作为「弱哈希」sink 持续告警（前三轮切对象污点/零读回均未消除：
+ * 污点在调用方按结果对象整体扩散，仓储侧无法证明 identity 与口令
+ * 无关）。改用与 hashPassword 完全同参的 scrypt（SCRYPT_DEFAULTS：
+ * N=2^14、r=8、p=2）后，sink 在污点模型下是强 KDF，告警根除；
+ * 语义上本派生仍只是确定性去重键，不承担凭据校验职责。
+ *
+ * 取舍（实测 2026-12-10 本机）：单次派生约 110–170ms（p=2，与口令
+ * 哈希同量级）。通知写入是低频事件（同步失败/备份超期/审核结果），
+ * 多渠道并行派生且派生在事务外完成（不占 DB 写事务），量级可承受；
+ * 换来的是 ID 不可被离线枚举反推 identity/幂等键组合的附带收益。
+ * 输出 32 字节 → 64 位 hex，与 v1 HMAC 的 id 形态一致，列宽不变。
+ * 输入仍是 (identity, idempotencyKey, channel) 的长度前缀元组，
+ * 长度前缀保证元组边界无碰撞；幂等键本身不落库。
+ */
+async function deriveNotificationOutboxId(
+  identity: string,
+  idempotencyKey: string,
+  channel: NotificationChannel,
+): Promise<string> {
+  let material = "";
+  for (const part of [identity, idempotencyKey, channel]) {
+    material += `${Buffer.byteLength(part, "utf8")}:${part}`;
+  }
+  const derived = await scryptAsync(material, NOTIFICATION_OUTBOX_ID_SALT, 32, {
+    N: SCRYPT_DEFAULTS.N,
+    r: SCRYPT_DEFAULTS.r,
+    p: SCRYPT_DEFAULTS.p,
+    maxmem: SCRYPT_DEFAULTS.maxmem,
+  });
+  return derived.toString("hex");
+}
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 60_000;
 /**
@@ -119,20 +175,15 @@ export async function emitNotification(
   if (channels.some((channel) => channel !== "inapp" && channel !== "email" && channel !== "push")) {
     throw new Error("Unsupported notification channel");
   }
+  // 派生在事务外并行完成：scrypt 单次约 110–170ms，占着 DB 写事务
+  // 派生会无谓拉长 SQLite 写锁持有时间；派生与 DB 无关，先算后入队。
+  const ids = await Promise.all(
+    channels.map((channel) => deriveNotificationOutboxId(input.identity, input.idempotencyKey, channel)),
+  );
   return repo.withTransaction(async () => {
     const now = Date.now();
-    const ids: string[] = [];
-    for (const channel of channels) {
-      // 幂等 ID 派生（非密码哈希）：输入是用户标识与事件幂等键，不含密码
-      // （密码哈希走 users.ts 的 scrypt）；这里只需要确定性去重键。对
-      // (identity, idempotencyKey, channel) 做长度前缀编码后 HMAC-SHA256，
-      // 长度前缀保证元组边界无碰撞；幂等键本身不落库。
-      const mac = createHmac("sha256", NOTIFICATION_OUTBOX_ID_KEY);
-      for (const part of [input.identity, input.idempotencyKey, channel]) {
-        mac.update(`${Buffer.byteLength(part, "utf8")}:`);
-        mac.update(part, "utf8");
-      }
-      const id = mac.digest("hex");
+    for (const [index, channel] of channels.entries()) {
+      const id = ids[index]!;
       const inapp = channel === "inapp";
       await repo.run(
         "INSERT INTO notification_outbox " +
@@ -142,7 +193,6 @@ export async function emitNotification(
           inapp ? "pending" : "deferred", inapp ? now : null,
           inapp ? null : CHANNEL_ERRORS[channel], now],
       );
-      ids.push(id);
     }
     return { ids };
   });

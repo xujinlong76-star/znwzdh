@@ -32,8 +32,44 @@ class PasswordResetSessionRevocationError extends Error {}
 /**
  * 邮箱格式：顶级域至少 2 个字母（`a@b.c` 不是真实邮箱，单字符 TLD 不存在）。
  * 只拦形状，不做 MX/DNS 查询——注册是高频入口，DNS 失败会把正常用户挡在门外。
+ *
+ * 线性实现（PR #574 CodeQL 第四轮，同型 ReDoS 根治）：旧正则
+ * `/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/` 与仓储侧 EMAIL_RE 同型多项式回溯。
+ * 本函数单趟扫描 + lastIndexOf 定位末点，O(n)，语义与旧正则等价：
+ * 恰好一个 `@`、全串无空白、末点前域名段至少 1 字符、末点后顶级域
+ * 至少 2 个 ASCII 字母（`a@b..com` 仍合法，`a@b.c`/`a@b.1c` 仍拒绝）。
+ * 长度上限 254 与仓储侧 isValidEmailShape 同口径（本路由 zod 已限 200）。
  */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+const EMAIL_WHITESPACE: ReadonlySet<string> = new Set([
+  "\t", "\n", "\v", "\f", "\r", " ", "\u00a0", "\u1680",
+  "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005", "\u2006",
+  "\u2007", "\u2008", "\u2009", "\u200a", "\u2028", "\u2029", "\u202f",
+  "\u205f", "\u3000", "\ufeff",
+]);
+
+export function isValidRegisterEmail(email: string): boolean {
+  if (typeof email !== "string" || email.length < 6 || email.length > 254) return false;
+  let atIndex = -1;
+  for (let i = 0; i < email.length; i++) {
+    const ch = email[i]!;
+    if (EMAIL_WHITESPACE.has(ch)) return false;
+    if (ch === "@") {
+      if (atIndex !== -1) return false;
+      atIndex = i;
+    }
+  }
+  if (atIndex <= 0) return false;
+  const domainStart = atIndex + 1;
+  const dot = email.lastIndexOf(".");
+  if (dot <= domainStart) return false;
+  const tld = email.slice(dot + 1);
+  if (tld.length < 2) return false;
+  for (let i = 0; i < tld.length; i++) {
+    const code = tld.charCodeAt(i);
+    if (!((code >= 65 && code <= 90) || (code >= 97 && code <= 122))) return false;
+  }
+  return true;
+}
 
 function isTest(): boolean {
   return process.env.NODE_ENV === "test";
@@ -133,7 +169,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (pwError) {
         return badRequest(reply, pwError);
       }
-      if (!EMAIL_RE.test(email)) {
+      if (!isValidRegisterEmail(email)) {
         return badRequest(reply, "邮箱格式不正确");
       }
 

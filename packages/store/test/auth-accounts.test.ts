@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
 import { generateToken, hashToken } from "@navhub/core";
+import { isValidEmailShape } from "../src/repository/users.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -304,5 +305,45 @@ describe("账号生命周期仓储", () => {
     if (!user.ok) return;
     expect(await repo.findUserEmailById(user.user.id)).toBe("noemail@example.com");
     expect(await repo.findUserEmailById("does-not-exist")).toBeNull();
+  });
+});
+
+describe("邮箱线性校验与旧正则等价（PR #574 CodeQL 第四轮）", () => {
+  // 旧实现 oracle：/^[^\s@]+@[^\s@]+\.[^\s@]+$/（多项式回溯 ReDoS，已退役）
+  const OLD_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  it("合法/非法清单与旧正则零不一致（含对抗串与边界形态）", () => {
+    const cases = [
+      "alice@example.com", "a@b.co", "a@b.c", "a@b..c", "a@.b.c",
+      "a@b.c.", "a@.b", "a@b.", "a@.bc", "a@b", "a@@b.c", "a@b@c.d",
+      "@b.c", "a@", "a@b.c d", "a b@c.d", "a@b.c\t", "a@b.c\n",
+      "!@!.", "!@!..!", "a@..", "a@...", "a@b..", "x@y.zz",
+      "first.last+tag@sub.domain.example", "a@b.c\u00a0", "a\u3000@b.c",
+      "", "a", "ab@cd.ef", "a@b-c.d_e", "a@1.2", "a@b.1",
+      "ü@b.c", "a@ü.c", "a@b.c\ufeff", "a@b.c ", " a@b.c", "a@b.c\r\n",
+      // 对抗串（CodeQL 报告形态）：新实现线性，旧正则在此长度仍可作 oracle
+      "!@!." + "!.".repeat(100),
+      "!@!." + "!.".repeat(100) + "x",
+    ];
+    for (const c of cases) {
+      expect(isValidEmailShape(c), JSON.stringify(c)).toBe(OLD_EMAIL_RE.test(c));
+    }
+  });
+
+  it("对抗串耗时线性：254 上限内与超长输入均快速返回", () => {
+    const withinCap = "!@!." + "!.".repeat(120); // 244 字符
+    const started = performance.now();
+    expect(isValidEmailShape(withinCap)).toBe(OLD_EMAIL_RE.test(withinCap));
+    expect(performance.now() - started).toBeLessThan(100);
+    const huge = "!@!." + "!.".repeat(50_000);
+    const started2 = performance.now();
+    expect(isValidEmailShape(huge)).toBe(false);
+    expect(performance.now() - started2).toBeLessThan(100);
+  });
+
+  it("源码守卫：users.ts 不得回归多项式邮箱正则", () => {
+    const usersSource = readFileSync(new URL("../src/repository/users.ts", import.meta.url), "utf8");
+    expect(usersSource).not.toContain("EMAIL_RE");
+    expect(usersSource).toContain("export function isValidEmailShape");
   });
 });

@@ -263,8 +263,44 @@ export async function syncBetterAuthUser(repo: Repository, userId: string): Prom
 
 /* ------------------------- 账号生命周期（注册/登录/找回） ------------------------- */
 
-/** 邮箱格式的宽松校验：只挡明显非法，不追求 RFC 完备（注册转化率优先） */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * 邮箱格式的宽松校验：只挡明显非法，不追求 RFC 完备（注册转化率优先）。
+ *
+ * 线性实现（PR #574 CodeQL 第四轮）：旧正则 `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`
+ * 在对抗串（`!@!.` + `!.` 重复）上多项式回溯（ReDoS）。本函数单趟扫描 +
+ * indexOf 定位，复杂度 O(n)，且接受/拒绝语义与旧正则逐项等价
+ * （等价对照见 auth-accounts.test.ts，含对抗串耗时量测）：
+ *  - 恰好一个 `@`，本地段与域名段均非空；
+ *  - 全串无空白（`\s` 的 JS 字符集，逐字核对）；
+ *  - 域名含一个不在首尾的 `.`（等价于旧正则 `[^\s@]+\.[^\s@]+`：
+ *    点前、点后各至少一个非空白非 `@` 字符；`a@b..c`、`a@.b.c` 仍合法）。
+ * 长度上限 254（RFC 5321 路径上限）：旧正则无上限，但注册路由的 zod
+ * 已先行限制 200，生产路径无可见变化；仓储直调的超长输入改为拒绝。
+ */
+const EMAIL_WHITESPACE: ReadonlySet<string> = new Set([
+  "\t", "\n", "\v", "\f", "\r", " ", "\u00a0", "\u1680",
+  "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005", "\u2006",
+  "\u2007", "\u2008", "\u2009", "\u200a", "\u2028", "\u2029", "\u202f",
+  "\u205f", "\u3000", "\ufeff",
+]);
+
+export function isValidEmailShape(email: string): boolean {
+  if (typeof email !== "string" || email.length < 5 || email.length > 254) return false;
+  let atIndex = -1;
+  for (let i = 0; i < email.length; i++) {
+    const ch = email[i]!;
+    if (EMAIL_WHITESPACE.has(ch)) return false;
+    if (ch === "@") {
+      if (atIndex !== -1) return false;
+      atIndex = i;
+    }
+  }
+  if (atIndex <= 0) return false;
+  const domainStart = atIndex + 1;
+  if (email.length - domainStart < 3) return false;
+  const dot = email.indexOf(".", domainStart + 1);
+  return dot !== -1 && dot < email.length - 1;
+}
 
 /** 系统保留用户名（禁止普通注册或修改资料占用） */
 export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
@@ -434,7 +470,7 @@ export async function createUserWithPassword(
   const pwError = validatePassword(password);
   if (pwError) return { ok: false, reason: "invalid_password" };
   if (username.length < 1 || username.length > 40) return { ok: false, reason: "invalid_username" };
-  if (!EMAIL_RE.test(email)) return { ok: false, reason: "invalid_email" };
+  if (!isValidEmailShape(email)) return { ok: false, reason: "invalid_email" };
 
   // 1. 保留用户名与保留邮箱阻断
   if (RESERVED_USERNAMES.has(username.toLowerCase())) {

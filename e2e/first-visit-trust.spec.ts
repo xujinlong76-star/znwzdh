@@ -47,6 +47,31 @@ async function gotoHomeReady(page: Page): Promise<void> {
   });
 }
 
+/**
+ * 两段式打开外观向导弹窗（顶栏浮层按钮 → 浮层内 CTA），失败重载重试一次。
+ * CI 并发下整页水合可被拖慢到 clickUntilVisible 的 30s 窗口之外（2026-12-09
+ * P0b 分片 4 实测：CTA 反复点按 45s 弹窗仍未挂载，同分片另两条数据依赖
+ * 用例同轮失败，定性为运行级水合/数据迟滞而非产品回归）；重载后水合
+ * 从干净状态重走，断言面不变（仍以弹窗可见为通过条件）。
+ */
+async function openAppearanceDialog(page: Page) {
+  const cta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+  const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta, {
+        timeout: 20_000,
+      });
+      await clickUntilVisible(cta, dialog, { timeout: 20_000 });
+      return dialog;
+    } catch (err) {
+      if (attempt === 2) throw err;
+      await gotoHomeReady(page);
+    }
+  }
+  return dialog;
+}
+
 /** 打开移动端「切换工作区与快捷功能」下拉 */
 async function openQuickMenu(page: Page) {
   const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
@@ -172,11 +197,7 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
     await gotoHomeReady(page);
 
     // 两段式入口：顶栏浮层按钮 → 浮层内 CTA（appearance-quick-popover.tsx:96-110）
-    const cta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
-    await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta);
-    await clickUntilVisible(cta, page.getByRole('dialog', { name: '外观排版与新手向导' }));
-
-    const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+    const dialog = await openAppearanceDialog(page);
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
     // F4′ 核心：CTA 传 'guide'（appearance-quick-popover.tsx:103
@@ -199,10 +220,7 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
  * appearance-guide-dialog.tsx:358）。
  */
 async function openGuideRegion(page: Page) {
-  const cta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
-  await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta);
-  await clickUntilVisible(cta, page.getByRole('dialog', { name: '外观排版与新手向导' }));
-  const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+  const dialog = await openAppearanceDialog(page);
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   const guideTab = dialog.getByRole('tab', { name: '新手向导与设首页' });
   const region = dialog.getByRole('region', { name: '新手引导' });

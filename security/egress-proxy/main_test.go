@@ -154,7 +154,7 @@ func TestConnectDialsValidatedIPNotHostname(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = fmt.Fprintf(conn, "CONNECT public.example:443 HTTP/1.1\\r\\nHost: public.example:443\\r\\n\\r\\n")
+	_, _ = fmt.Fprintf(conn, "CONNECT public.example:443 HTTP/1.1\r\nHost: public.example:443\r\n\r\n")
 	response, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: http.MethodConnect})
 	dialAddress := <-dialedAddress
 	peer := <-upstreamPeer

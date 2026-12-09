@@ -5,6 +5,7 @@ import { findResourceReferences } from '@/lib/resource-references';
 import { commitFile, getFileContent } from '@/lib/github'
 import type { ResourceMetadata } from '@/types/resource-metadata'
 import { uint8ArrayToBase64 } from '@/lib/buffer-utils'
+import { resolveAdapterKind } from '@/lib/storage-adapter'
 import { normalizeUploadImage, SiteAssetValidationError } from '@/lib/site-assets'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -108,6 +109,16 @@ export async function POST(request: Request) {
             throw err;
         }
 
+        // P0-7（2026-12-09 全站扫描）：资源图片上传当前只支持 GitHub 存储模式。
+        // 默认 http 模式下没有对应的写入通道（http adapter 只读、API assets 只有 GET），
+        // 此前硬走 GitHub Contents API 必报 400/500 —— 静默失败。改为显式拒绝并给出
+        // 可操作指引：要么切 STORAGE_ADAPTER=github，要么改用站点资产通道（/api/site/asset）。
+        if (resolveAdapterKind(process.env) !== 'github') {
+            return NextResponse.json(
+                { error: '资源图片上传仅在 GitHub 存储模式（STORAGE_ADAPTER=github）可用；默认 http 模式请改用站点资产通道 /api/site/asset' },
+                { status: 503 },
+            );
+        }
         const token = authCheck.githubToken || process.env.GITHUB_PAT || '';
         if (!token) {
             return NextResponse.json({ error: '未配置 GitHub 仓库访问 Token，无法上传资源' }, { status: 400 });
@@ -265,6 +276,15 @@ export async function DELETE(request: Request) {
         const authCheck = await verifyAdminSession();
         if (!authCheck.ok) {
             return new Response(authCheck.error, { status: authCheck.status });
+        }
+
+        // P0-7（2026-12-09 全站扫描）：与 POST 同口径——http 模式下资源删除通道
+        // 不存在（GitHub Contents API 是唯一实现），显式拒绝而非静默 400/500。
+        if (resolveAdapterKind(process.env) !== 'github') {
+            return NextResponse.json(
+                { error: '资源删除仅在 GitHub 存储模式（STORAGE_ADAPTER=github）可用' },
+                { status: 503 },
+            );
         }
 
         // force: 删除确认对话框在展示引用警告后由管理员确认时置 true（知情强删）；

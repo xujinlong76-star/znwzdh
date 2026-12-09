@@ -294,9 +294,29 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     if (Date.now() >= deadline) break;
     if (Date.now() - lastReassert >= 5_000) {
       lastReassert = Date.now();
-      const v = await writeSeed();
+      // 重断言只重写分片+索引，不再整包写：整包写会先删索引再同步
+      // 站点表（1600+ 站点的全量对齐耗时数秒），Data Cache 的后台
+      // 再验证 fetch 恰落在这个「索引缺失」窗口时条目被写成 null，
+      // 目录读回落整包读到写前基线快照——5s 周期与窗口同频共振，
+      // 收敛永不发生（2026-12-09 本地探针实证：索引/分片/整包三面
+      // 均为单分类时首页仍恒基线）。分片+索引是 KV 直写、无删除
+      // 窗口，后台再验证任何时刻取到的都是单分类索引。
+      const rs = await req.put(`${base}/api/storage`, {
+        data: {
+          path: navShardPath(SHORT_DRAMA_ID),
+          content: JSON.stringify({
+            kind: 'navhub-navigation-cat',
+            sourceVersion: seedVersion,
+            categoryId: SHORT_DRAMA_ID,
+            page: 1,
+            pageCount: 1,
+            category: cat,
+          }),
+        },
+      });
+      expect(rs.status(), `分片重断言失败: ${await rs.text()}`).toBe(200);
       await req.put(`${base}/api/storage`, {
-        data: { path: NAV_INDEX_PATH, content: JSON.stringify({ ...idx, sourceVersion: v }) },
+        data: { path: NAV_INDEX_PATH, content: JSON.stringify(idx) },
       });
       await revalidateWebCache(req);
     }

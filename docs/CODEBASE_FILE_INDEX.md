@@ -63,7 +63,7 @@
 | `package.json` | 117 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10655 |
+| `pnpm-lock.yaml` | 10739 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |

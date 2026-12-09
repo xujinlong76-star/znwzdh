@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T14:59:41.961Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T15:14:52.754Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -162,7 +162,7 @@
 | `apps/api/src/jobs/tasks/mcp-audit-reconciliation.task.ts` | 175 |
 | `apps/api/src/jobs/tasks/metadata-refetch.task.ts` | 77 |
 | `apps/api/src/jobs/tasks/plugin-seed-sync.task.ts` | 45 |
-| `apps/api/src/jobs/tasks/plugin-tap-sync.task.ts` | 75 |
+| `apps/api/src/jobs/tasks/plugin-tap-sync.task.ts` | 72 |
 | `apps/api/src/jobs/tasks/plugin-url-health.task.ts` | 314 |
 | `apps/api/src/jobs/tasks/rank-recompute.task.ts` | 70 |
 | `apps/api/src/jobs/tasks/scheduled-backup.task.ts` | 454 |
@@ -467,7 +467,7 @@
 | `apps/api/test/job-health-budget.test.ts` | 166 |
 | `apps/api/test/job-payload-schema.test.ts` | 82 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
-| `apps/api/test/job-tiers.test.ts` | 344 |
+| `apps/api/test/job-tiers.test.ts` | 362 |
 | `apps/api/test/jobs-cron-timer.test.ts` | 99 |
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
@@ -534,7 +534,7 @@
 | `apps/api/test/plugin-starred-filter.test.ts` | 125 |
 | `apps/api/test/plugin-status-gate-a1.test.ts` | 762 |
 | `apps/api/test/plugin-status-gate-open-mode.test.ts` | 232 |
-| `apps/api/test/plugin-tap-sync-async.test.ts` | 299 |
+| `apps/api/test/plugin-tap-sync-async.test.ts` | 301 |
 | `apps/api/test/plugin-url-health-jobs-b8.test.ts` | 324 |
 | `apps/api/test/plugin-url-health.test.ts` | 295 |
 | `apps/api/test/plugins-api.test.ts` | 1145 |
@@ -626,7 +626,7 @@
 | `apps/api/test/submissions-prefill.test.ts` | 150 |
 | `apps/api/test/tag-related-route.test.ts` | 94 |
 | `apps/api/test/tap-sync-import.test.ts` | 267 |
-| `apps/api/test/tap-table-sync.test.ts` | 352 |
+| `apps/api/test/tap-table-sync.test.ts` | 364 |
 | `apps/api/test/task-registry.test.ts` | 26 |
 | `apps/api/test/taxonomy-api.test.ts` | 167 |
 | `apps/api/test/telemetry-first-visit.test.ts` | 158 |
@@ -1701,7 +1701,7 @@
 | `apps/web-overlay/src/app/admin/data/restore/page.tsx` | 29 |
 | `apps/web-overlay/src/app/admin/error.tsx` | 18 |
 | `apps/web-overlay/src/app/admin/facets/page.tsx` | 664 |
-| `apps/web-overlay/src/app/admin/jobs/page.tsx` | 972 |
+| `apps/web-overlay/src/app/admin/jobs/page.tsx` | 980 |
 | `apps/web-overlay/src/app/admin/layout.tsx` | 92 |
 | `apps/web-overlay/src/app/admin/loading.tsx` | 48 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/categories/[categoryId]/items/page.tsx` | 623 |

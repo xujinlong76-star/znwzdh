@@ -23,6 +23,7 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
+import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -93,13 +94,8 @@ export const HEALTH_FAIL_THRESHOLD = Math.max(1, Number(process.env.NAVHUB_HEALT
  * @param ok 本次探测是否健康
  * @param priorConsecutiveFailures 本次之前已连续失败次数（不含本次）
  */
-export function shouldMarkBroken(
-  ok: boolean,
-  priorConsecutiveFailures: number,
-  threshold: number = HEALTH_FAIL_THRESHOLD,
-): boolean {
-  if (ok) return false;
-  return priorConsecutiveFailures + 1 >= threshold;
+export function shouldMarkBroken(ok: boolean, priorConsecutiveFailures: number, threshold: number = HEALTH_FAIL_THRESHOLD): boolean {
+  return !ok && priorConsecutiveFailures + 1 >= threshold;
 }
 
 /**
@@ -958,6 +954,7 @@ export class JobRunner {
     // 不阻塞启动：首个周期也交给定时器
     if (typeof this.timer.unref === "function") this.timer.unref();
     this.startCronTimer();
+    void scrubAuditDiffsOnce(this.ctx); // P1-4A：启动时存量审计脱敏（幂等：无命中时只做一次预筛扫描）
   }
 
   /**

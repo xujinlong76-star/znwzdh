@@ -408,7 +408,7 @@
 | `apps/api/test/crawl-source-parser.test.ts` | 49 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
 | `apps/api/test/crawl-sources-worker.test.ts` | 158 |
-| `apps/api/test/crawl-url-queue.test.ts` | 157 |
+| `apps/api/test/crawl-url-queue.test.ts` | 161 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
 | `apps/api/test/dashboard.test.ts` | 211 |

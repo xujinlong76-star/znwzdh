@@ -201,7 +201,7 @@ export async function handleCrawlSources(
   // 来源失败与 URL 队列临时失败均交给 JobRunner 1m/2m 指数退避；
   // 已成功来源 next_run_at 已推进，重试时只会处理到期来源与 URL 队列。
   if (summary.failed > 0 || urlQueue.retried > 0 || urlQueue.pending > 0) {
-    throw new Error("采集来源失败 " + summary.failed + " 个，落地页待重试 " + urlQueue.retried + " 个，队列积压 " + urlQueue.pending + " 个");
+    throw new Error("采集来源失败 " + summary.failed + " 个，落地页待重试 " + urlQueue.retried + " 个，队列积压 " + urlQueue.pending + " 个，已安排 JobRunner 退避重试");
   }
   return summary;
 }

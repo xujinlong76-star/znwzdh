@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { handleCrawlUrlQueue } from "../src/jobs/tasks/crawl-url-queue.task.ts";
+let handleCrawlUrlQueue: typeof import("../src/jobs/tasks/crawl-url-queue.task.ts").handleCrawlUrlQueue;
 
 const mocks = vi.hoisted(() => ({ guardedFetch: vi.fn() }));
 vi.mock("@navhub/ai", () => ({ guardedFetch: mocks.guardedFetch }));
@@ -34,7 +34,11 @@ const run = {
 } as never;
 
 describe("Crawl URL 队列消费者", () => {
-  beforeEach(() => mocks.guardedFetch.mockReset());
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ handleCrawlUrlQueue } = await import("../src/jobs/tasks/crawl-url-queue.task.ts"));
+    mocks.guardedFetch.mockReset();
+  });
 
   it("未取得任务租约时不访问 robots.txt 或落地页", async () => {
     const { ctx } = makeContext([{

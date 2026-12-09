@@ -65,12 +65,9 @@ const seedDoc = {
   ],
 };
 
-test.beforeAll(async ({ playwright }) => {
-  // 种子写进**中枢**的 /api/storage：/api/storage 是中枢路由，Web 侧没有
-  // （此前打到 Web 的 404 HTML 页）。端口与 playwright.config 的 API_PORT 同源。
+async function seedVideos(req: import('@playwright/test').APIRequestContext) {
   const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
-  const req = await playwright.request.newContext();
-  try {
+  {
     // 基线播种后库内已有 2000+ 视频：整包替换 2 条会被缩水保护拦下（409）。
     // 改为读现有文档、把种子分类并入后写回——不触发缩水，也不破坏基线数据。
     const existing = await req.get(
@@ -93,7 +90,19 @@ test.beforeAll(async ({ playwright }) => {
     expect(res.status(), `种子写入失败: ${await res.text()}`).toBe(200);
     // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
     // （见 helpers.revalidateWebCache），否则种子卡片靠 60s 窗口才可见。
-    await revalidateWebCache(req, ['/', '/videos']);
+    // /videos/player 必须一并失效：播放工作台按 id 选片读的是同一份
+    // 目录快照，只失效列表页时 player 仍可能拿旧快照选到别的视频
+    // （2026-12-09 CI 分片 3/4 实证：?id=e2e-video-1 渲染了 harvest 视频）。
+    await revalidateWebCache(req, ['/', '/videos', '/videos/player']);
+  }
+}
+
+test.beforeAll(async ({ playwright }) => {
+  // 种子写进**中枢**的 /api/storage：/api/storage 是中枢路由，Web 侧没有
+  // （此前打到 Web 的 404 HTML 页）。端口与 playwright.config 的 API_PORT 同源。
+  const req = await playwright.request.newContext();
+  try {
+    await seedVideos(req);
   } finally {
     await req.dispose();
   }
@@ -196,8 +205,19 @@ test.describe('视频链路冒烟', () => {
   });
 
   test('/videos/player?id= 播放工作台：面板就绪且选中种子视频', async ({ page }) => {
-    await page.goto(`/videos/player?id=${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+    // 并行分片里别的用例可能在 beforeAll 之后改写视频库/顶掉快照，
+    // player 按 id 查不到种子会回落默认视频。自愈环：标题未出现就
+    // 重播种 + 再验证 + 重访，90s 内仍未出现才让下面的断言判红。
+    const seedTitle = page.getByText('MCP 实战第一课', { exact: true }).first();
+    const healDeadline = Date.now() + 90_000;
+    for (;;) {
+      await page.goto(`/videos/player?id=${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+      if (await seedTitle.isVisible().catch(() => false)) break;
+      if (Date.now() > healDeadline) break;
+      await seedVideos(page.request).catch(() => {});
+      await page.waitForTimeout(1_000);
+    }
 
     // 面板骨架：返回导航 + 快捷键指南按钮（真实 UI 文案是「快捷键指南 (?)」；
     // 该按钮 max-md:hidden，移动端不渲染——按视口条件断言）

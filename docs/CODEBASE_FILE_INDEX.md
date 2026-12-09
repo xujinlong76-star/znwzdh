@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T13:56:06.534Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T14:32:29.064Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9606 | 3045 | 6561 |
@@ -25,12 +25,12 @@
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
-| `packages/core` | 204 | 204 | 0 |
+| `packages/core` | 205 | 205 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11715** | **5043** | **6671** |
+| **合计** | **11717** | **5045** | **6671** |
 
 ## `根级文件`
 
@@ -208,7 +208,7 @@
 | `apps/api/src/routes/copilot.ts` | 869 |
 | `apps/api/src/routes/crawl-operations.ts` | 839 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
-| `apps/api/src/routes/crdt.ts` | 179 |
+| `apps/api/src/routes/crdt.ts` | 242 |
 | `apps/api/src/routes/custom-sites.ts` | 128 |
 | `apps/api/src/routes/drama-calendar.ts` | 37 |
 | `apps/api/src/routes/drama-rankings.ts` | 37 |
@@ -403,6 +403,7 @@
 | `apps/api/test/crawl-operations-routes.test.ts` | 571 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
+| `apps/api/test/crdt-cas-409.test.ts` | 302 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
 | `apps/api/test/dashboard.test.ts` | 211 |
@@ -2437,7 +2438,7 @@
 | `apps/web-overlay/src/contexts/VideoPlayerContext.tsx` | 327 |
 | `apps/web-overlay/src/hooks/use-batch-keyboard.ts` | 172 |
 | `apps/web-overlay/src/hooks/use-copy-feedback.ts` | 50 |
-| `apps/web-overlay/src/hooks/use-crdt-roaming.ts` | 224 |
+| `apps/web-overlay/src/hooks/use-crdt-roaming.ts` | 319 |
 | `apps/web-overlay/src/hooks/use-favorites-folder-manager.ts` | 380 |
 | `apps/web-overlay/src/hooks/use-global-undo.ts` | 258 |
 | `apps/web-overlay/src/hooks/use-handoff-cloud-sync.ts` | 196 |
@@ -2496,7 +2497,7 @@
 | `apps/web-overlay/src/lib/copilot-frame.ts` | 86 |
 | `apps/web-overlay/src/lib/copilot-stream.ts` | 205 |
 | `apps/web-overlay/src/lib/crdt-presence.ts` | 79 |
-| `apps/web-overlay/src/lib/crdt-sync.ts` | 727 |
+| `apps/web-overlay/src/lib/crdt-sync.ts` | 808 |
 | `apps/web-overlay/src/lib/cron-auth.ts` | 53 |
 | `apps/web-overlay/src/lib/csp-report.ts` | 155 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 131 |
@@ -4357,7 +4358,7 @@
 | `packages/core/src/client-vector-search.ts` | 218 |
 | `packages/core/src/comparison.ts` | 744 |
 | `packages/core/src/copilot-frame.ts` | 80 |
-| `packages/core/src/crdt-sync.ts` | 721 |
+| `packages/core/src/crdt-sync.ts` | 802 |
 | `packages/core/src/deterministic-favicon.ts` | 327 |
 | `packages/core/src/display-mode/migrate.ts` | 278 |
 | `packages/core/src/display-mode/resolver.ts` | 142 |
@@ -4473,6 +4474,7 @@
 | `packages/core/test/core.test.ts` | 286 |
 | `packages/core/test/cosine-similarity-parity.test.ts` | 40 |
 | `packages/core/test/crdt-and-wayback.test.ts` | 229 |
+| `packages/core/test/crdt-cas-helpers.test.ts` | 102 |
 | `packages/core/test/crdt-sync-extra.test.ts` | 398 |
 | `packages/core/test/crdt-video-progress.test.ts` | 344 |
 | `packages/core/test/display-mode.migrate.test.ts` | 293 |

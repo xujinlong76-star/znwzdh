@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { DbRow } from "../driver.ts";
 import type { Repository } from "../repository.ts";
 
 /**
@@ -28,7 +29,7 @@ export interface HealingProposal {
   resolvedBy: string | null;
 }
 
-function rowToProposal(row: Record<string, any>): HealingProposal {
+function rowToProposal(row: DbRow): HealingProposal {
   let evidence: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(String(row.evidence_json ?? "{}"));

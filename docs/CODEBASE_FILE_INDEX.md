@@ -28,7 +28,7 @@
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 219 | 219 | 0 |
-| `scripts` | 357 | 356 | 1 |
+| `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
 | **合计** | **11714** | **5042** | **6671** |
 
@@ -4987,6 +4987,7 @@
 | `scripts/explain.mjs` | 144 |
 | `scripts/export-hub-list.mts` | 56 |
 | `scripts/exportDramaSnapshots.ts` | 236 |
+| `scripts/file-freeze-guard.test.ts` | 41 |
 | `scripts/file-line-ratchet-baseline.json` | 293 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |

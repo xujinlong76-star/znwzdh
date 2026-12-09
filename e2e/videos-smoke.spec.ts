@@ -172,7 +172,10 @@ test.describe('视频链路冒烟', () => {
       if (!navigated && !(await cardButton.isVisible().catch(() => false))) break;
     }
     await expect(page).toHaveURL(/\/videos\/player\?id=e2e-video-1/, { timeout: 30_000 });
-    await expect(page.getByText('MCP 实战第一课', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    // 标题在 player 页多处出现（h1 + 相关推荐列表），getByText().first()
+    // 会命中推荐列表里的隐藏副本假红（2026-12-09 CI 实证 Received:
+    // hidden）。锚 h1 标题：选中种子视频的权威可见信号。
+    await expect(page.getByRole('heading', { name: 'MCP 实战第一课' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('a[href="/videos/v/e2e-video-1"]')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /B站换源:/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('link', { name: '返回视频中心' })).toBeVisible({ timeout: 30_000 });
@@ -208,8 +211,9 @@ test.describe('视频链路冒烟', () => {
     // 并行分片里别的用例可能在 beforeAll 之后改写视频库/顶掉快照，
     // player 按 id 查不到种子会回落默认视频。自愈环：标题未出现就
     // 重播种 + 再验证 + 重访，90s 内仍未出现才让下面的断言判红。
-    const seedTitle = page.getByText('MCP 实战第一课', { exact: true }).first();
-    const healDeadline = Date.now() + 90_000;
+    const seedTitle = page.getByRole('heading', { name: 'MCP 实战第一课' });
+    // 自愈预算必须小于用例 60s 超时，否则环没跑完就被用例超时截断
+    const healDeadline = Date.now() + 40_000;
     for (;;) {
       await page.goto(`/videos/player?id=${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
       await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
@@ -229,7 +233,7 @@ test.describe('视频链路冒烟', () => {
     // 注意：原断言等 /官方 WBI 直连/，该文案由解析接口返回的 source 决定
     // （activeEngineSource = parseResult?.source || 'auto'），本地/CI 无外网时
     // 必然回落到「自动优选 直连」，属不稳定断言。改为断言始终存在的换源档位按钮。
-    await expect(page.getByText('MCP 实战第一课', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'MCP 实战第一课' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /B站换源:/ })).toBeVisible({ timeout: 30_000 });
   });
 });

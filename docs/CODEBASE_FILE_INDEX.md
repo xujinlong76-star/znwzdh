@@ -171,7 +171,7 @@
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
 | `apps/api/src/llm-usage.ts` | 750 |
-| `apps/api/src/main.ts` | 154 |
+| `apps/api/src/main.ts` | 156 |
 | `apps/api/src/metrics.ts` | 918 |
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/navigation-shards.ts` | 319 |

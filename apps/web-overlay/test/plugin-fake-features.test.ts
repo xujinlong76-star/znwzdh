@@ -117,7 +117,8 @@ describe('F-2 星标筛选：市场有真实星标视图', () => {
     const board = overlaySource('src/components/plugin-market-board.tsx')
     expect(board).toContain('starred')
     expect(board).toContain('starred=1')
-    const api = overlaySource('src/lib/navhub-api.ts')
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/plugins.ts')
     expect(api).toContain('starred')
   })
 })

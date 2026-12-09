@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { sendError } from "../error-envelope.ts";
 import { safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import type { SiteOfflineArchive } from "@navhub/core";
@@ -62,12 +63,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return {
-        ok: false,
-        error: "NOT_FOUND",
-        message: "Site not found",
-      };
+      return sendError(reply, 404, "NOT_FOUND", "Site not found");
     }
 
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
@@ -128,12 +124,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     const site = await ctx.repo.getSite(id);
 
     if (!site) {
-      reply.code(404);
-      return {
-        ok: false,
-        error: "NOT_FOUND",
-        message: "Site not found",
-      };
+      return sendError(reply, 404, "NOT_FOUND", "Site not found");
     }
 
     // 24h 内已有真实抓取结果：直接复用，不再出站（合成快照不算，见常量注释）

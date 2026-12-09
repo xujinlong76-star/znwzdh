@@ -47,15 +47,15 @@ export async function recordEvent(
   repo: Repository,
   kind: string,
   payload: {
-    siteId?: string;
-    query?: string;
-    categoryId?: string;
-    identity?: string;
+    siteId?: string | undefined;
+    query?: string | undefined;
+    categoryId?: string | undefined;
+    identity?: string | undefined;
     meta?: unknown;
     /** 客户端生成的幂等键（有界、字符集受限）；非法值按「没有键」处理 */
-    eventId?: string;
+    eventId?: string | undefined;
     /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
-    clientCreatedAt?: number;
+    clientCreatedAt?: number | undefined;
   } = {},
 ): Promise<boolean> {
   const eventId = typeof payload.eventId === "string" && EVENT_ID_RE.test(payload.eventId) ? payload.eventId : undefined;
@@ -96,7 +96,7 @@ export async function recordEvent(
         const parsed = typeof raw === "string" && raw
           ? (() => { try { return JSON.parse(raw) as unknown; } catch { return undefined; } })()
           : raw;
-        if (parsed && typeof parsed === "object" && (parsed as { eventId?: unknown }).eventId === eventId) {
+        if (parsed && typeof parsed === "object" && (parsed as { eventId?: unknown | undefined}).eventId === eventId) {
           duplicate = true;
           break;
         }
@@ -208,7 +208,7 @@ export function redactAuditDiff(value: unknown): unknown {
 }
 
 /** 写一条审计日志；写入失败只打日志，不影响主操作结果。diff 落库前深度脱敏（P1-4A）。 */
-export async function audit(repo: Repository, entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
+export async function audit(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
   try {
     await repo.run(
       "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
@@ -297,7 +297,6 @@ export interface VisitItem {
   at: number;
 }
 
-/** 按身份的访问历史分页（kind=click 事件）：每页上限 50，传 cursor 走 keyset 分页。 */
 export async function listVisitsPage(
   repo: Repository,
   identity: string,
@@ -328,7 +327,6 @@ export async function listVisitsPage(
   return { items, hasMore, nextCursor: last ? encodeKeysetCursor([last.id]) : null };
 }
 
-// 某身份的点击事件总数
 export async function countVisits(repo: Repository, identity: string): Promise<number> {
   const row = (
     await repo.raw("SELECT COUNT(*) AS c FROM events WHERE identity = ? AND kind = 'click' AND site_id IS NOT NULL", [identity])
@@ -336,13 +334,12 @@ export async function countVisits(repo: Repository, identity: string): Promise<n
   return Number(row?.c ?? 0);
 }
 
-/** 审计日志分页：可按 action / actor 过滤，每页上限 200，传 cursor 走 keyset 分页。 */
 export async function listAuditLogs(repo: Repository, filter: {
-    limit?: number;
-    offset?: number;
-    action?: string;
-    actor?: string;
-    cursor?: string;
+    limit?: number | undefined;
+    offset?: number | undefined;
+    action?: string | undefined;
+    actor?: string | undefined;
+    cursor?: string | undefined;
   } = {}): Promise<{ items: AuditLogRecord[]; hasMore: boolean; nextCursor: string | null }> {
   const wheres: string[] = [];
   const params: unknown[] = [];
@@ -372,7 +369,6 @@ export async function listAuditLogs(repo: Repository, filter: {
   return { items, hasMore, nextCursor: last ? encodeKeysetCursor([last.id]) : null };
 }
 
-// 列审计 action 种类（按最新出现时间倒序）
 export async function listAuditActions(repo: Repository, limit = 50): Promise<string[]> {
   const rows = await repo.raw(
     "SELECT action, MAX(id) AS newest FROM audit_logs GROUP BY action ORDER BY newest DESC LIMIT ?",
@@ -433,14 +429,12 @@ export interface CanvasQualitySummary {
 /** 画布质量事件的读取上限：与 copilot 同口径，比率不需要全表扫描 */
 export const CANVAS_EVENT_READ_CAP = 5000;
 
-// 已排序数组的分位数：空数组返回 null
 function percentile(sorted: number[], q: number): number | null {
   if (sorted.length === 0) return null;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1));
   return sorted[idx] ?? null;
 }
 
-// 计数器取前 N：按次数倒序，同次数按 key 排序
 function tallyTop(counter: Map<string, number>, limit: number): Array<{ key: string; count: number }> {
   return [...counter.entries()]
     .map(([key, count]) => ({ key, count }))

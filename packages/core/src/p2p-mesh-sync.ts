@@ -29,7 +29,8 @@ export type P2PMessageType =
 export interface P2PMessage<T = unknown> {
   type: P2PMessageType;
   senderId: string;
-  targetId?: string;
+  // 广播消息无目标时生产侧显式写 undefined，类型如实带 | undefined。
+  targetId?: string | undefined;
   seq: number;
   timestamp: number;
   payload: T;

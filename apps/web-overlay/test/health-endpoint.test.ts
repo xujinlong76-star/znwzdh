@@ -59,12 +59,16 @@ afterEach(() => {
 });
 
 describe("/api/health：运行时与探针语义", () => {
-  it("运行时与实现一致：edge 用不了 process.uptime，这里必须是 nodejs", async () => {
+  it("运行时与实现一致：Cache Components 下段级 runtime/dynamic 已移除，Node 为默认运行时", async () => {
+    // 迁移前此处断言 runtime='nodejs' + dynamic='force-dynamic' 两个段配置；
+    // cacheComponents 开启后段配置不兼容且 Node 本就是默认运行时，
+    // 守卫意图（不用 edge、探针逐请求实时）改由「无段配置导出」+ 下方
+    // no-store 行为断言共同承担。
     vi.resetModules();
     const route = await import("../src/app/api/health/route");
-    expect(route.runtime).toBe("nodejs");
-    expect(route.dynamic).toBe("force-dynamic");
-    expect(ROUTE_SOURCE).toMatch(/export const runtime = ['"]nodejs['"]/);
+    expect("runtime" in route).toBe(false);
+    expect("dynamic" in route).toBe(false);
+    expect(ROUTE_SOURCE).not.toMatch(/export const (runtime|dynamic) =/);
   });
 
   it("中枢正常 → 200 + status ok，匿名调用只拿到聚合面", async () => {

@@ -1,3 +1,9 @@
+// @core-mirror:parity-ignore-start
+// 本文件由 scripts/sync-core-mirrors.mjs 自动生成，请勿手工编辑。
+// 事实源：packages/core/src/speculative-intent/arithmetic.ts
+// 同步命令：node scripts/sync-core-mirrors.mjs
+// 一致性守门：node scripts/sync-core-mirrors.mjs --check（CI 可加）
+// @core-mirror:parity-ignore-end
 /**
  * 纯算术表达式求值器：递归下降，不执行任何 JS。
  *
@@ -8,9 +14,10 @@
 const WHITESPACE = /\s/;
 
 /**
- * 安全求值四则表达式：手写递归下降解析器（括号、幂、正负号），不用 eval，非法输入返回 null。
- * @param input 待求值的表达式字符串
- * @returns 计算结果；非法表达式或非有限结果返回 null
+ * 求值纯算术表达式（递归下降，不执行任何 JS）。
+ * 支持 + - * / % ^、括号、小数与一元正负号，^ 右结合。
+ * @param input 表达式字符串
+ * @returns 计算结果；非法字符、除零/溢出等非有限结果返回 null
  */
 export function evaluateArithmeticExpression(input: string): number | null {
   const s = input;
@@ -104,6 +111,8 @@ export function evaluateArithmeticExpression(input: string): number | null {
     return value;
   };
 
+  // parseExpression 会先调用 parseTerm -> parseUnary -> parsePower -> parsePrimary，
+  // 这里是函数声明提升后的实际入口；把定义放在最后避免循环引用歧义。
   const result = parseExpression();
   skip();
   if (result === null || i !== s.length || !Number.isFinite(result)) return null;
@@ -118,7 +127,7 @@ export function evaluateArithmeticExpression(input: string): number | null {
  * 小于 1e-4 的非零结果改用有效数字表示。
  */
 export function formatArithmeticResult(result: number): string {
-  if (Number.isInteger(result)) return result.toString()
-  if (Math.abs(result) < 0.0001) return Number(result.toPrecision(4)).toString()
-  return result.toFixed(4).replace(/\.?0+$/, '')
+  if (Number.isInteger(result)) return result.toString();
+  if (Math.abs(result) < 0.0001) return Number(result.toPrecision(4)).toString();
+  return result.toFixed(4).replace(/\.?0+$/, "");
 }

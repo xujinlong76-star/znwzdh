@@ -151,11 +151,11 @@ export interface SimilarSitesReport {
 export interface ComputeSimilarSitesOptions {
   limit?: number;
   scope?: SimilarScopeFilter;
-  categoryId?: string;
+  categoryId?: string | undefined;
   openSourceOnly?: boolean;
   healthyOnly?: boolean;
   excludeSameBrand?: boolean;
-  tag?: string;
+  tag?: string | undefined;
   sort?: SimilarSortBy;
   /** 来自向量索引的真实语义余弦相似度（0..1） */
   vectorSimilarityById?: ReadonlyMap<string, number>;

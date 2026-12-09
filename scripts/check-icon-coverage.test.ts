@@ -1,0 +1,148 @@
+/**
+ * 图标覆盖门禁（scripts/check-icon-coverage.mjs）的坏夹具自测。
+ *
+ * 这道门禁要防的是「新站入库没图标、字母兜底悄悄回升」。若判定逻辑有 bug
+ * 静默放行，等于没有门禁——所以每个判红方向都要用派生坏夹具证明它会红：
+ *   1. 新增无图标站（回放「新增无图标站」旧错）→ 红；
+ *   2. 本地图标引用悬空（文件不存在）→ 红（坏引用不进队列豁免）；
+ *   3. 无图标站已登记进队列但总数超 maxMissing → 红（棘轮只降不升）；
+ *   4. 队列陈旧登记（站已有图标却还挂在队列）→ 红；
+ *   5. 队列条目缺理由 → 红；
+ *   6. 真实仓库数据 → 绿（这条同时是 CI 里的常驻执法：有人往种子数据加
+ *      无图标站，test 作业即红，不依赖 ci.yml 专用作业是否已接线）。
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = join(REPO_ROOT, "scripts/check-icon-coverage.mjs");
+
+let dir: string;
+
+function run(root?: string) {
+  const args = [SCRIPT];
+  if (root) args.push("--root", root);
+  try {
+    const out = execFileSync(process.execPath, args, { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return { status: 0, out };
+  } catch (error) {
+    const e = error as { status?: number; stdout?: string; stderr?: string };
+    return { status: e.status ?? -1, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+  }
+}
+
+type Site = { id: string; title: string; href: string; icon?: string };
+
+/** 在夹具根下铺最小仓库结构：navigation + seed-data + 基线 + public 图标目录 */
+function fixture(name: string, opts: { navSites: Site[]; seedSites?: { url: string; title: string; icon?: string }[]; baseline: object; publicFiles?: string[] }) {
+  const root = join(dir, name);
+  const navDir = join(root, "apps/web-overlay/src/navsphere/content");
+  const apiDir = join(root, "apps/api/src");
+  const scriptsDir = join(root, "scripts");
+  const publicDir = join(root, "apps/web-overlay/public");
+  for (const d of [navDir, apiDir, scriptsDir, publicDir]) mkdirSync(d, { recursive: true });
+  writeFileSync(
+    join(navDir, "navigation.json"),
+    JSON.stringify({ navigationItems: [{ id: "cat", title: "类", items: opts.navSites.map((s) => ({ enabled: true, ...s })) }] }),
+    "utf8",
+  );
+  writeFileSync(join(apiDir, "seed-data.json"), JSON.stringify({ categories: [], sites: opts.seedSites ?? [], collections: [] }), "utf8");
+  writeFileSync(join(scriptsDir, "icon-coverage-baseline.json"), JSON.stringify(opts.baseline), "utf8");
+  for (const f of opts.publicFiles ?? []) {
+    mkdirSync(dirname(join(publicDir, f)), { recursive: true });
+    writeFileSync(join(publicDir, f), "x", "utf8");
+  }
+  return root;
+}
+
+const GOOD: Site = { id: "nav-good", title: "好站", href: "https://good.example", icon: "https://good.example/favicon.ico" };
+const LOCAL: Site = { id: "nav-local", title: "本地站", href: "https://local.example", icon: "/brand-icons/local.png" };
+const NOICON: Site = { id: "nav-noicon", title: "无图标站", href: "https://noicon.example" };
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "icon-coverage-"));
+});
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("check-icon-coverage 坏夹具自测", () => {
+  it("真实仓库数据全绿（常驻执法）", () => {
+    const r = run();
+    expect(r.out).toContain("坏引用 0");
+    expect(r.status).toBe(0);
+  });
+
+  it("全站有图标（含本地引用存在）→ 绿", () => {
+    const root = fixture("good", { navSites: [GOOD, LOCAL], baseline: { maxMissing: 0, pendingQueue: [] }, publicFiles: ["brand-icons/local.png"] });
+    expect(run(root).status).toBe(0);
+  });
+
+  it("新增无图标站未登记 → 红（回放旧错）", () => {
+    const root = fixture("new-noicon", { navSites: [GOOD, NOICON], baseline: { maxMissing: 0, pendingQueue: [] } });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("未登记的无图标站");
+  });
+
+  it("本地图标引用悬空 → 红（坏引用不豁免）", () => {
+    const root = fixture("broken-local", { navSites: [LOCAL], baseline: { maxMissing: 0, pendingQueue: [] } });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("坏引用");
+  });
+
+  it("已登记但总数超 maxMissing → 红（棘轮只降不升）", () => {
+    const root = fixture("over-max", {
+      navSites: [GOOD, NOICON],
+      baseline: {
+        maxMissing: 0,
+        pendingQueue: [{ source: "navigation", id: "nav-noicon", title: "无图标站", url: "https://noicon.example", reason: "站点被墙待重试" }],
+      },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("字母兜底回升");
+  });
+
+  it("队列陈旧登记（站已有图标）→ 红", () => {
+    const root = fixture("stale", {
+      navSites: [GOOD],
+      baseline: {
+        maxMissing: 1,
+        pendingQueue: [{ source: "navigation", id: "nav-good", title: "好站", url: "https://good.example", reason: "旧登记" }],
+      },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("队列陈旧登记");
+  });
+
+  it("队列条目缺理由 → 红", () => {
+    const root = fixture("no-reason", {
+      navSites: [NOICON],
+      baseline: {
+        maxMissing: 1,
+        pendingQueue: [{ source: "navigation", id: "nav-noicon", title: "无图标站", url: "https://noicon.example", reason: "" }],
+      },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("缺理由");
+  });
+
+  it("seed-data 无图标站同样拦截", () => {
+    const root = fixture("seed-noicon", {
+      navSites: [GOOD],
+      seedSites: [{ url: "https://seed.example", title: "种子站" }],
+      baseline: { maxMissing: 0, pendingQueue: [] },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("未登记的无图标站");
+  });
+});

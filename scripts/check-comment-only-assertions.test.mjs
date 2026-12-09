@@ -3,7 +3,7 @@
  * 证明：掩码器保留字符串/JSX、且能把"只在注释里的常量"判为假绿。
  */
 import { describe, it, expect } from "vitest";
-import { stripCommentsOnly, isCollected } from "./check-comment-only-assertions.mjs";
+import { stripCommentsOnly, isCollected, sourcesForAssertion, escId } from "./check-comment-only-assertions.mjs";
 
 describe("stripCommentsOnly（注释常量门禁的掩码器）", () => {
   it("保留字符串里的 // 与 /*", () => {
@@ -39,5 +39,71 @@ describe("isCollected", () => {
     expect(isCollected("apps/web/test/x.test.ts")).toBe(true);
     expect(isCollected("packages/core/test/x.test.ts")).toBe(true);
     expect(isCollected("scripts/x.test.mjs")).toBe(true);
+  });
+});
+
+describe("sourcesForAssertion（断言绑定各自变量的源文件，2026-12-07 错配回归）", () => {
+  // 本例复现 scripts/ssrf-consistency.test.mjs 的真实现场：同名 src 在 SEC-04
+  // 读 self-healing-agent.mjs（guardedFetch 真实 import + 真实调用）、在 SEC-10
+  // 读 taps 文件（guardedFetch 只在注释里）。断言必须各绑各的文件，不得串。
+  const FIXTURE = [
+    "const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')",
+    "describe('SEC-04', () => {",
+    "  it('...', () => {",
+    "    const src = read('scripts/self-healing-agent.mjs')",
+    "    expect(src).toContain('guardedFetch')",
+    "  })",
+    "})",
+    "describe('SEC-10', () => {",
+    "  it('...', () => {",
+    "    const src = read('apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts')",
+    "    expect(src).toContain('resolveAndCheck(parsedUrl')",
+    "  })",
+    "})",
+  ].join("\n");
+  const TEST_FILE = "scripts/ssrf-consistency.test.mjs";
+
+  it("SEC-04 的断言只绑定 self-healing-agent.mjs，不含 taps 文件", () => {
+    const idx = FIXTURE.indexOf("expect(src).toContain('guardedFetch')");
+    expect(sourcesForAssertion(TEST_FILE, FIXTURE, "src", idx).map((b) => b.rel)).toEqual([
+      "scripts/self-healing-agent.mjs",
+    ]);
+  });
+  it("SEC-10 的断言只绑定 taps 文件，不含 self-healing-agent.mjs", () => {
+    const idx = FIXTURE.indexOf("expect(src).toContain('resolveAndCheck(parsedUrl')");
+    expect(sourcesForAssertion(TEST_FILE, FIXTURE, "src", idx).map((b) => b.rel)).toEqual([
+      "apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts",
+    ]);
+  });
+  it("后声明的同名赋值不污染前面的断言（最近一次赋值才生效）", () => {
+    const first = FIXTURE.indexOf("expect(src).toContain('guardedFetch')");
+    const second = FIXTURE.indexOf("expect(src).toContain('resolveAndCheck(parsedUrl')");
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(first);
+    expect(sourcesForAssertion(TEST_FILE, FIXTURE, "src", first).map((b) => b.rel)).toEqual([
+      "scripts/self-healing-agent.mjs",
+    ]);
+  });
+  it("read(rel) 循环绑定 for-of 数组里的全部文件", () => {
+    const fx = [
+      "for (const rel of ['apps/api/src/screenshot-capture.ts', 'scripts/screenshot-capture.mjs']) {",
+      "  const src = read(rel)",
+      "  expect(src).toContain('Network.enable')",
+      "}",
+    ].join("\n");
+    const idx = fx.indexOf("expect(src).toContain('Network.enable')");
+    expect(sourcesForAssertion(TEST_FILE, fx, "src", idx).map((b) => b.rel)).toEqual([
+      "apps/api/src/screenshot-capture.ts",
+      "scripts/screenshot-capture.mjs",
+    ]);
+  });
+});
+
+describe("escId（CodeQL 不完全转义告警回归，#500）", () => {
+  it("转义 $、反斜杠与其它正则元字符，普通标识符不变", () => {
+    expect(escId("a$b")).toBe("a\\$b");
+    expect(escId("a\\b")).toBe("a\\\\b");
+    expect(escId("a.b(c)")).toBe("a\\.b\\(c\\)");
+    expect(escId("rel")).toBe("rel");
   });
 });

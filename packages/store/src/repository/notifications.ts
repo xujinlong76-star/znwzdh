@@ -48,11 +48,11 @@ export interface NotificationDeliverySummary {
 }
 
 export interface ListNotificationDeliveriesOptions {
-  status?: NotificationDeliveryStatus;
+  status?: NotificationDeliveryStatus | undefined;
   limit?: number;
   offset?: number;
   /** Keyset 游标（M12）：传了就走 WHERE (created_at,id) > (?,?)，不再 OFFSET。 */
-  cursor?: string;
+  cursor?: string | undefined;
 }
 
 export interface RelayNotificationsResult {

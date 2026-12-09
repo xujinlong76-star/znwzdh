@@ -161,6 +161,14 @@ export interface DataRetentionPayload {
   mode?: "cleanup" | "rollup" | undefined;
   /** 默认 false。定时调度刻意不自动删除 —— 先看见，再决定。 */
   apply?: boolean;
+  /**
+   * 灰度范围（DS-09）：只在 apply=false 时有意义。
+   * - "telemetry"：主阶段保持 dry-run，只对副作用开真删（超期遥测 +
+   *   用户自定义保留删除）；真删不可逆，但删的是遥测/搜索历史而非业务原数据。
+   * - "all"：与 apply=true 等价（主阶段也真删），留作显式全量时的自描述值。
+   * 省略 = 全预演。cleanup 模式配 telemetry 也放行（主阶段恒 dry-run）。
+   */
+  applyScope?: "telemetry" | "all" | undefined;
   /** rollup：单表单轮最多处理多少天，默认 30 */
   maxDays?: number | undefined;
   /** rollup：单天分组数上限，默认 5000（超限的整天跳过） */
@@ -214,9 +222,13 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   // 搜索包 URL 健康探活（P1-4 前缀引擎登录墙化）：每天对 5 个 search-pack 种子的
   // 全部外部检索 URL 探活一次，只记事件与审计，不自动下架（见 tasks/plugin-url-health.task.ts）。
   { kind: "plugin_url_health", intervalMs: 86_400_000 },
-  // 数据治理默认只做 rollup 的 dry-run：自动化可以先"看见"，不该先"动手"。
-  // 确认过输出后再把 payload 改成 { mode: "rollup", apply: true }（或手动触发一次）。
-  { kind: "data_retention", intervalMs: 86_400_000, payload: { mode: "rollup", apply: false, maxDays: 30, telemetryDays: 90 } },
+  // 数据治理灰度（DS-09）：主阶段（rollup 删 events 明细、匿名场景/派生快讯
+  // 回收）仍为 dry-run；副作用（超期遥测 + 用户自定义保留删除）开真删。
+  // 真删不可逆：遥测与搜索历史删后无法恢复，但它们不是业务原数据。
+  // 灰度顺序：先看若干轮 data_retention 事件里的 telemetry 删除量与
+  // applyScope=telemetry 是否稳定，再决定 events 明细是否后行真删。
+  // 全量真删仍须手动把 payload 改成 { mode: "rollup", apply: true }。
+  { kind: "data_retention", intervalMs: 86_400_000, payload: { mode: "rollup", apply: false, applyScope: "telemetry", maxDays: 30, telemetryDays: 90 } },
   // 用户数据质量巡检（T24）：只统计与上报，不修复不删除——
   // 修复动作属于用户自检（POST /api/me/diagnostics 自动修）或运维决策。
   { kind: "user_data_audit", intervalMs: 86_400_000 },
@@ -1537,11 +1549,16 @@ export class JobRunner {
         const changed = await this.ctx.repo.completeJob(jobId, null, { durationMs, runToken });
         if (changed && kind === "data_retention") {
           const apply = (payload as DataRetentionPayload | null)?.apply === true;
+          const telemetryScope = (payload as DataRetentionPayload | null)?.applyScope === "telemetry";
           await this.ctx.repo.emitNotification({
             identity: ADMIN_NOTIFICATION_IDENTITY,
             idempotencyKey: `job:${jobId}:retention_completed`,
             kind: "retention_completed",
-            title: apply ? "数据保留执行完成" : "数据保留预演完成（未删除数据）",
+            title: apply
+              ? "数据保留执行完成"
+              : telemetryScope
+                ? "数据保留执行完成（仅副作用真删，主阶段仍为预演）"
+                : "数据保留预演完成（未删除数据）",
             body: `任务 ${jobId} 已完成。详细统计请查看任务与数据保留记录。`,
           });
         }
@@ -2757,10 +2774,16 @@ export class JobRunner {
       );
     }
     const apply = payload.apply === true;
+    // DS-09 灰度（与 jobs/tasks/data-retention.task.ts 的 handleDataRetention
+    // 同款逻辑——两处并存是既有结构，dialect 测试钉住 jobs.ts 仍直接引用
+    // runRetentionMainPhase；改一处必须同步另一处）：
+    // applyScope="telemetry" 只对副作用开真删，主阶段保持 dry-run。
+    const applySide = apply || payload.applyScope === "telemetry";
     const summary = await runRetentionMainPhase(this.ctx, payload, apply);
-    const sideEffects = apply
+    const sideEffects = applySide
       ? await applyRetentionSideEffects(this.ctx, payload)
       : await previewRetentionSideEffects(this.ctx, payload);
+    summary.applyScope = apply ? "all" : applySide ? "telemetry" : "none";
     Object.assign(summary, sideEffects);
     await this.ctx.repo.recordEvent("data_retention", { meta: summary }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。

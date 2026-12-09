@@ -149,11 +149,11 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2811 |
+| `apps/api/src/jobs.ts` | 2834 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
-| `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
+| `apps/api/src/jobs/tasks/data-retention.task.ts` | 289 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
 | `apps/api/src/jobs/tasks/drama-check.task.ts` | 187 |
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 155 |
@@ -406,6 +406,7 @@
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
 | `apps/api/test/dashboard.test.ts` | 211 |
+| `apps/api/test/data-retention-apply-scope.test.ts` | 109 |
 | `apps/api/test/data-retention-rollup-dialect.test.ts` | 133 |
 | `apps/api/test/data-retention-scene-cleanup.test.ts` | 80 |
 | `apps/api/test/drama-calendar.test.ts` | 486 |

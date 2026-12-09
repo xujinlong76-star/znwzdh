@@ -252,10 +252,19 @@ export async function handleDataRetention(
     );
   }
   const apply = payload.apply === true;
+  // DS-09 灰度：applyScope="telemetry" 只对副作用开真删（超期遥测 +
+  // 用户自定义保留删除），主阶段（rollup 删 events 明细、匿名场景/派生
+  // 快讯回收）保持 dry-run。真删不可逆：遥测与搜索历史删后无法恢复，
+  // 但它们都不是业务原数据（events 明细仍在，待下一步灰度再定）。
+  // cleanup 模式的守卫只拦 apply=true；applyScope=telemetry 配 cleanup
+  // 也放行，因为主阶段在 cleanup 下本就恒为 dry-run。
+  const applySide = apply || payload.applyScope === "telemetry";
   const summary = await runRetentionMainPhase(ctx, payload, apply);
-  const sideEffects = apply
+  const sideEffects = applySide
     ? await applyRetentionSideEffects(ctx, payload)
     : await previewRetentionSideEffects(ctx, payload);
+  // 落盘口径：applyScope=none 全预演 / telemetry 仅副作用真删 / all 全真删。
+  summary.applyScope = apply ? "all" : applySide ? "telemetry" : "none";
   Object.assign(summary, sideEffects);
   await ctx.repo.recordEvent("data_retention", { meta: summary }).catch(() => {
     // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
@@ -272,7 +281,8 @@ export async function previewDataRetention(
   ctx: AppContext,
   payload: DataRetentionPayload = {}
 ): Promise<Record<string, unknown>> {
-  const preview = { ...payload, apply: false };
+  // 预览强制全 dry-run：applyScope 也剥掉，免得预览接口被人当成删除入口。
+  const preview = { ...payload, apply: false, applyScope: undefined };
   const summary = await runRetentionMainPhase(ctx, preview, false);
   Object.assign(summary, await previewRetentionSideEffects(ctx, preview));
   return summary;

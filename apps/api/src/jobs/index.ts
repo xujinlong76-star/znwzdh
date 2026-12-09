@@ -3,6 +3,7 @@
  */
 
 export * from "./task-registry.ts";
+export * from "./schedules.ts";
 export * from "./tasks/health-check.task.ts";
 export * from "./tasks/rank-recompute.task.ts";
 export * from "./tasks/metadata-refetch.task.ts";

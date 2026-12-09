@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T17:37:06.377Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T18:11:24.639Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -149,8 +149,8 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2817 |
-| `apps/api/src/jobs/index.ts` | 19 |
+| `apps/api/src/jobs.ts` | 2722 |
+| `apps/api/src/jobs/index.ts` | 20 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
@@ -4614,7 +4614,7 @@
 | `packages/store/src/migrations/scene-submissions.ts` | 44 |
 | `packages/store/src/migrations/schema-migrations.ts` | 575 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2940 |
+| `packages/store/src/repository.ts` | 2911 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 80 |
 | `packages/store/src/repository/behavior.ts` | 106 |

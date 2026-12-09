@@ -20,6 +20,7 @@ import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { betterAuthSchema } from "./schema.ts";
 import { collectionInPredicate } from "./sql-in.ts";
+import { isWriteStatement } from "./sql-statement.ts";
 import type {
     ApiTokenRecord,
     AuditLogRecord,
@@ -147,30 +148,6 @@ export { siteKeysetValues, SITE_KEYSET_KEYS, SiteUrlConflictError } from "./repo
 export { jobKeysetValues, JOB_KEYSET_KEYS } from "./repository/jobs.ts";
 export { videoItemKeysetValues, VIDEO_ITEM_KEYSET_KEYS } from "./repository/videos.ts";
 export type { NotificationRecord } from "./repository/notifications.ts";
-/**
- * 语句类型判定：写语句必须走写队列串行化，只读语句走零阻塞读路径。
- *
- * 为什么不能靠方法名区分读写：`runCount`（返回影响行数）与 `raw`（返回行集）
- * 都被写路径复用——例如 `repository/jobs.ts` 用 `raw` 跑
- * `INSERT/UPDATE ... RETURNING`。此前 `runCount`/`raw` 一律走 `read()`
- * （空实现、不加锁），这些写在 SQLite 单连接下会落到他人事务的连接上，
- * 事务回滚即静默丢写；写锁保护对此路径不成立。
- * 这里按 SQL 首关键字路由，杜绝「方法名与闸门语义不符」。
- */
-const WRITE_SQL_RE = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|VACUUM|REINDEX|ANALYZE|TRUNCATE|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|PRAGMA)\b/i;
-const READ_SQL_RE = /^\s*(SELECT|WITH|EXPLAIN|VALUES)\b/i;
-
-/**
- * 是否为写语句。
- *
- * 保守判定：既不是已知写、也不是已知读的一律按**写**处理（串行化，宁慢勿丢）——
- * 漏判一条写的代价是静默数据丢失，误判一条读的代价只是多排一次队。
- */
-function isWriteStatement(sqlText: string): boolean {
-  if (WRITE_SQL_RE.test(sqlText)) return true;
-  return !READ_SQL_RE.test(sqlText);
-}
-
 /**
  * 数据仓储。
  *
@@ -832,17 +809,12 @@ async savedPluginEmbeddings(filter?: {
   }
 
   /** 读某用户全部收藏问答向量（P1-1 线A 1b 持久层）。 */
-  async getFavoriteAskEmbeddings(
-    userId: string,
-  ): Promise<Map<string, favoriteAskEmbeddingsRepo.FavoriteAskEmbeddingRow>> {
+  async getFavoriteAskEmbeddings(userId: string): Promise<Map<string, favoriteAskEmbeddingsRepo.FavoriteAskEmbeddingRow>> {
     return favoriteAskEmbeddingsRepo.getFavoriteAskEmbeddings(this, userId);
   }
 
   /** 批量写入收藏问答向量（按 user_id+site_id UPSERT）。 */
-  async saveFavoriteAskEmbeddingsBatch(
-    userId: string,
-    records: Array<{ siteId: string; model: string; vector: Float32Array; textHash: string }>,
-  ): Promise<void> {
+  async saveFavoriteAskEmbeddingsBatch(userId: string, records: Array<{ siteId: string; model: string; vector: Float32Array; textHash: string }>): Promise<void> {
     return favoriteAskEmbeddingsRepo.saveFavoriteAskEmbeddingsBatch(this, userId, records);
   }
 
@@ -850,7 +822,6 @@ async savedPluginEmbeddings(filter?: {
   async deleteFavoriteAskEmbeddings(userId: string): Promise<void> {
     return favoriteAskEmbeddingsRepo.deleteFavoriteAskEmbeddings(this, userId);
   }
-
 
   /* ------------------------- 统计 ------------------------- */
 

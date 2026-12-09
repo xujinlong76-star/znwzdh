@@ -75,7 +75,7 @@ describe("CI 合并门禁", () => {
     const src = readFileSync(CI_FILE, "utf8");
     const broken = src.replace(
       "needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates, test-egress-proxy]",
-      "needs: [test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
+      "needs: [test-sqlite, test-egress-proxy, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
     );
     expect(broken).not.toBe(src);
     const target = join(dir, "ci.yml");

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T17:44:14.836Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T19:08:14.557Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -436,7 +436,7 @@
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
 | `apps/api/test/fixtures/unbound-read-routes.txt` | 342 |
 | `apps/api/test/fixtures/unbound-write-routes.txt` | 122 |
-| `apps/api/test/fixtures/unverified-write-bindings.txt` | 128 |
+| `apps/api/test/fixtures/unverified-write-bindings.txt` | 129 |
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/health-audit-api.test.ts` | 194 |
@@ -561,7 +561,7 @@
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |
 | `apps/api/test/scenes.test.ts` | 144 |
-| `apps/api/test/scheduled-backup-dual.test.ts` | 316 |
+| `apps/api/test/scheduled-backup-dual.test.ts` | 321 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
 | `apps/api/test/schema-parity.test.ts` | 207 |
 | `apps/api/test/screenshots.test.ts` | 248 |
@@ -2754,7 +2754,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 84 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 98 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4468 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4481 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4411,13 +4411,13 @@
 | `packages/core/src/ranking.ts` | 138 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
-| `packages/core/src/rest-responses/bindings.ts` | 409 |
+| `packages/core/src/rest-responses/bindings.ts` | 410 |
 | `packages/core/src/rest-responses/collections.ts` | 51 |
 | `packages/core/src/rest-responses/favorites.ts` | 346 |
 | `packages/core/src/rest-responses/me.ts` | 510 |
 | `packages/core/src/rest-responses/misc.ts` | 317 |
 | `packages/core/src/rest-responses/notifications.ts` | 76 |
-| `packages/core/src/rest-responses/ops.ts` | 134 |
+| `packages/core/src/rest-responses/ops.ts` | 149 |
 | `packages/core/src/rest-responses/plugin-lifecycle.ts` | 221 |
 | `packages/core/src/rest-responses/plugin-market.ts` | 169 |
 | `packages/core/src/rest-responses/public-read.ts` | 93 |

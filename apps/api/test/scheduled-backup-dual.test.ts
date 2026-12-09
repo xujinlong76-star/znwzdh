@@ -23,6 +23,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { BackupRestoreStageResponse } from "@navhub/core";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import {
@@ -202,6 +203,10 @@ describe("物理恢复留底入口", () => {
     const staged = await stagePhysicalRestore(ctx, summary.file);
     expect(staged.staged).toBe(true);
     expect(staged.restartRequired).toBe(true);
+    // 响应契约守卫：路由原样返回 staged，真实回执必须满足绑定契约
+    // （POST /api/admin/maintenance/backups/restore 的 BackupRestoreStageResponse）
+    const parsed = BackupRestoreStageResponse.safeParse(staged);
+    expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true);
     // 留底 = 时点 B 的当前库（2 站），可独立打开
     const safety = await ctx.repo.inspectSqliteSnapshot(join(backupDir, staged.safetyFile));
     expect(safety.integrity).toBe("ok");

@@ -62,11 +62,24 @@ async function openAppearanceDialog(page: Page) {
   // 「皮肤、壁纸、新手向导与 DIY 排版」CTA 才打开外观向导小窗（两段式，2026-11-27 现状）。
   const appearanceBtn = page.getByRole('button', { name: '打开外观与阅读设置' }).first();
   const guideCta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
-  // 首点可能丢在未水合节点上（round10 CI 实证：按钮 active 但浮层未开），
-  // 用水合容错点按直到 CTA 可见，断言面不变。
-  await clickUntilVisible(appearanceBtn, guideCta);
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
-  await clickUntilVisible(guideCta, dialog);
+  // 两段式打开必须整段重试：CTA 点按可能落在浮层入场动画/碰撞移位的
+  // 间隙里，点到遮罩只关浮层不触发 CTA——此后 CTA 已卸载，只对 CTA
+  // 反复点按永远等不到对话框（2026-12-09 CI 分片 2/4 实证：快照里
+  // 浮层已关、对话框不在场，60s 超时）。每轮重开浮层再点 CTA，
+  // 对话框出现即停；断言面不变。
+  let opened = false;
+  for (let attempt = 0; attempt < 4 && !opened; attempt++) {
+    // 首点可能丢在未水合节点上（round10 CI 实证：按钮 active 但浮层未开），
+    // 用水合容错点按直到 CTA 可见，断言面不变。
+    await clickUntilVisible(appearanceBtn, guideCta);
+    await guideCta.click({ timeout: 5_000 }).catch(() => {});
+    opened = await expect(dialog)
+      .toBeVisible({ timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+  }
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
   // F4′ 落地后 CTA 固定落 guide；本文件需要 appearance 里的 ViewModeToggle，显式切过去。
   const appearanceTab = dialog.getByRole('tab', { name: '外观与排版' });
   await appearanceTab.click();
@@ -101,6 +114,7 @@ async function setViewModeFromDialog(page: Page, dialog: Locator, modeLabel: str
 
 test.describe('核心旅程 5：首页 DIY 排版跨组件联动', () => {
   test('切换视图形态：工作台当场出现，不必刷新，且真的落盘', async ({ page }) => {
+    test.setTimeout(120_000); // 两段式开窗整段重试预算（浮层动画间隙点按落空时重开）
     await page.goto('/');
 
     // 默认是「极客混合流」：小窗里的切换器应读到共享状态的当前值
@@ -206,6 +220,7 @@ test.describe('核心旅程 5：首页 DIY 排版跨组件联动', () => {
   });
 
   test('本地存储写不进去：改动照旧生效，但必须明说刷新会丢', async ({ page }) => {
+    test.setTimeout(120_000); // 两段式开窗整段重试预算（浮层动画间隙点按落空时重开）
     // 只让 DIY 的键写失败（配额满 / 隐私模式的等效情形）
     await page.addInitScript(() => {
       const original = Storage.prototype.setItem;

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T13:34:18.059Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T16:39:11.331Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9607 | 3046 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11716** | **5044** | **6671** |
+| **合计** | **11717** | **5045** | **6671** |
 
 ## `根级文件`
 
@@ -149,11 +149,11 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2811 |
+| `apps/api/src/jobs.ts` | 2823 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
-| `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
+| `apps/api/src/jobs/tasks/data-retention.task.ts` | 364 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
 | `apps/api/src/jobs/tasks/drama-check.task.ts` | 187 |
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 155 |
@@ -216,7 +216,7 @@
 | `apps/api/src/routes/enrich.ts` | 200 |
 | `apps/api/src/routes/errors.ts` | 93 |
 | `apps/api/src/routes/facets.ts` | 76 |
-| `apps/api/src/routes/favorites.ts` | 431 |
+| `apps/api/src/routes/favorites.ts` | 432 |
 | `apps/api/src/routes/graph.ts` | 337 |
 | `apps/api/src/routes/health-audit.ts` | 493 |
 | `apps/api/src/routes/health.ts` | 125 |
@@ -408,6 +408,7 @@
 | `apps/api/test/dashboard.test.ts` | 211 |
 | `apps/api/test/data-retention-rollup-dialect.test.ts` | 133 |
 | `apps/api/test/data-retention-scene-cleanup.test.ts` | 80 |
+| `apps/api/test/data-retention-ttl.test.ts` | 229 |
 | `apps/api/test/drama-calendar.test.ts` | 486 |
 | `apps/api/test/drama-check.test.ts` | 539 |
 | `apps/api/test/drama-rankings.test.ts` | 664 |
@@ -4613,7 +4614,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/repository.ts` | 2919 |
 | `packages/store/src/repository/analytics.ts` | 207 |
-| `packages/store/src/repository/auth-tokens.ts` | 80 |
+| `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/behavior.ts` | 106 |
 | `packages/store/src/repository/categories.ts` | 526 |
 | `packages/store/src/repository/category-align.ts` | 236 |
@@ -4670,7 +4671,7 @@
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
 | `packages/store/src/repository/watchlist.ts` | 214 |
 | `packages/store/src/repository/workspace-blobs.ts` | 45 |
-| `packages/store/src/retention.ts` | 250 |
+| `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
 | `packages/store/src/schema.ts` | 1097 |
 | `packages/store/src/search.ts` | 1768 |
@@ -4685,7 +4686,7 @@
 | `packages/store/src/vector/types.ts` | 136 |
 | `packages/store/test/audit-resilience.test.ts` | 68 |
 | `packages/store/test/auth-accounts.test.ts` | 270 |
-| `packages/store/test/auth-tokens-behavior.test.ts` | 126 |
+| `packages/store/test/auth-tokens-behavior.test.ts` | 143 |
 | `packages/store/test/better-auth-backfill.test.ts` | 237 |
 | `packages/store/test/better-auth-orm-accessor.test.ts` | 75 |
 | `packages/store/test/better-auth-tables.test.ts` | 212 |
@@ -4753,7 +4754,7 @@
 | `packages/store/test/popularity-backfill.test.ts` | 168 |
 | `packages/store/test/purge-completeness-guard.test.ts` | 449 |
 | `packages/store/test/purge-site-cascade.test.ts` | 142 |
-| `packages/store/test/retention.test.ts` | 372 |
+| `packages/store/test/retention.test.ts` | 412 |
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
@@ -4959,7 +4960,7 @@
 | `scripts/curated-leaves-part4.mjs` | 440 |
 | `scripts/curated-leaves-part5.mjs` | 548 |
 | `scripts/d1-regression.mjs` | 119 |
-| `scripts/data-retention.mjs` | 452 |
+| `scripts/data-retention.mjs` | 460 |
 | `scripts/db-apply-migrations.mts` | 21 |
 | `scripts/db-backup-verify.mjs` | 265 |
 | `scripts/db-backup-verify.test.ts` | 211 |

@@ -25,11 +25,11 @@ describe("通知 email 渠道投递", () => {
   });
 
   async function seedUser(email: string) {
-    const result = await repo.createUserWithPassword({
-      username: email.split("@")[0],
+    const result = await repo.createUserWithPassword(
+      email.split("@")[0],
       email,
-      password: "S3cret-Passw0rd!",
-    });
+      "S3cret-Passw0rd!",
+    );
     if (!result.ok) throw new Error("seed user failed");
     return result.user.id;
   }

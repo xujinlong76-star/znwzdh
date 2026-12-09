@@ -33,6 +33,9 @@ async function canFetchUrl(
     const cachedRules = cache.get(origin);
     if (cachedRules === false) return false;
     if (cachedRules === null) return true;
+    // Map.get() retains undefined in its type even after has(); fail closed
+    // if the cache invariant is ever broken rather than passing it to the parser.
+    if (typeof cachedRules !== "string") return false;
     return isRobotsAllowed(cachedRules, url, config.userAgent);
   }
   const result = await guardedFetch(origin + "/robots.txt", {

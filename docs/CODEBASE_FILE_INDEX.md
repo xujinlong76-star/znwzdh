@@ -154,7 +154,7 @@
 | `apps/api/src/jobs/index.ts` | 22 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 207 |
-| `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 204 |
+| `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 207 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |

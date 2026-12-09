@@ -281,7 +281,8 @@ describe('sanitizeReviewIconUrl', () => {
 
 describe('组件接线：审核结果直接建站，不做二次富化', () => {
   const panel = readFileSync(join(OVERLAY, 'src/components/ai/enrichment-review-panel.tsx'), 'utf8')
-  const api = readFileSync(join(OVERLAY, 'src/lib/navhub-api.ts'), 'utf8')
+  // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/ai.ts，读入口+子模块合并源码，断言意图不变。
+  const api = readFileSync(join(OVERLAY, 'src/lib/navhub-api.ts'), 'utf8') + readFileSync(join(OVERLAY, 'src/lib/navhub-api/ai.ts'), 'utf8')
   const page = readFileSync(join(OVERLAY, 'src/app/admin/ai/page.tsx'), 'utf8')
 
   // 消融：把 createSiteFromReview 改回 enrichSitePreview 或给载荷加 enrich:true → 本条变红
@@ -315,7 +316,8 @@ describe('组件接线：审核结果直接建站，不做二次富化', () => {
 })
 
 describe('P3-10：顶层 iconUrl 死字段已去掉', () => {
-  const api = readFileSync(join(OVERLAY, 'src/lib/navhub-api.ts'), 'utf8')
+  // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/ai.ts，读入口+子模块合并源码，断言意图不变。
+  const api = readFileSync(join(OVERLAY, 'src/lib/navhub-api.ts'), 'utf8') + readFileSync(join(OVERLAY, 'src/lib/navhub-api/ai.ts'), 'utf8')
   const panel = readFileSync(join(OVERLAY, 'src/components/ai/enrichment-review-panel.tsx'), 'utf8')
 
   function previewInterface(): string {

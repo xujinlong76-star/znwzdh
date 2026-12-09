@@ -89,6 +89,37 @@ describe('/me/data：会话探测失败必须落 error（可重试）', () => {
   })
 })
 
+describe('/me：服务端已确认匿名时，首帧直接 anonymous，不依赖会话端点', () => {
+  // 2026-12-03 实况故障 U-1：/api/auth/session 全站 404。服务端壳其实已经
+  // 用 auth() 读过会话——读成功且无用户 = 服务端确认的匿名，不该再让客户端
+  // 去打一个已坏的端点、把「已确认匿名」渲染成「登录状态暂时无法确认」。
+  // 但 auth() 抛错（读不出）≠ 匿名：那条路径必须继续让客户端探测落 error，
+  // 否则已登录用户会被告知「你是匿名」。两条路径必须在壳里分开。
+  const shell = read('src/app/me/page.tsx')
+  const island = read('src/hooks/use-me-overview.ts')
+  const view = read('src/app/me/me-view.tsx')
+
+  it('壳只在 auth() 正常返回且无身份时注入 initialAnonymous，抛错不注入', () => {
+    expect(shell).toContain('initialAnonymous')
+    // 抛错分支必须把「已确认」标记清掉（catch 里不得把匿名当事实注入）
+    expect(shell).toMatch(/catch \{[\s\S]{0,400}sessionKnown = false/)
+    expect(shell).toMatch(/initialAnonymous=\{sessionKnown && !identity\}/)
+    expect(view).toContain('initialAnonymous')
+  })
+
+  it('岛拿到 initialAnonymous 时首帧即 anonymous 且不发初始探测', () => {
+    expect(island).toContain('initialAnonymous')
+    expect(island).toMatch(/initialOverview \? 'ready' : initialAnonymous \? 'anonymous' : 'loading'/)
+    // 初始 effect：已确认匿名时跳过 load()（load 会打会话端点）；手动 reload 仍走探测
+    expect(island).toMatch(/if \(initialAnonymous\) \{[\s\S]{0,300}return/)
+    expect(island).toContain('reload: load')
+  })
+
+  it('没有服务端确认时旧语义不变：探测失败仍落 error（不许顺手放宽）', () => {
+    expect(island).toMatch(/if \(probe\.kind !== 'ok'\) \{[\s\S]{0,400}setState\('error'\)\s*\n\s*return/)
+  })
+})
+
 describe('/me/history：降级必须落 error，不得渲染成空历史', () => {
   const src = read('src/app/me/history/page.tsx')
 

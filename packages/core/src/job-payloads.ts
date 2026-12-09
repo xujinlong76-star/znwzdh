@@ -84,11 +84,28 @@ export const JobPayloadSchemas = {
 
   plugin_url_health: z.object({}).strict(),
 
+  plugin_seed_sync: z.object({}).strict(),
+
+  plugin_tap_sync: z
+    .object({
+      tapId: z.string().min(1).max(200),
+    })
+    .strict(),
+
   user_data_audit: z.object({}).strict(),
 
   backup_restore: z
     .object({
       stagingPath: z.string().min(1).max(4096),
+    })
+    .strict(),
+
+  scheduled_backup: z
+    .object({
+      // 备份目录覆盖：缺省走 NAVHUB_BACKUP_DIR → 库文件同目录 backups/
+      dir: z.string().min(1).max(4096).optional(),
+      keepDaily: z.number().int().min(0).max(365).optional(),
+      keepWeekly: z.number().int().min(0).max(260).optional(),
     })
     .strict(),
 
@@ -103,6 +120,13 @@ export const JobPayloadSchemas = {
     .object({
       windowStart: z.number().int().min(0).optional(),
       windowEnd: z.number().int().min(0).optional(),
+    })
+    .strict(),
+
+  screenshot_capture: z
+    .object({
+      siteId: SiteId.optional(),
+      limit: z.number().int().min(1).max(5000).optional(),
     })
     .strict(),
 } as const;

@@ -15,6 +15,7 @@ interface DramaSiteLike {
   description?: string
   enabled?: boolean
   status?: string
+  tags?: string[]
 }
 
 interface DramaCategoryLike {
@@ -35,6 +36,38 @@ export interface DramaSite {
   title: string
   href: string
   description?: string
+  /**
+   * 分组（2026-11-30 短剧重构 P1-1）：观众入口（audience）与片方 /
+   * 创作者入口（creators）分开——创作者分发平台（爱奇艺号、优酷内容合作
+   * 平台、抖音创作者中心、快手创作者服务平台）不是观众看剧的入口，
+   * 不再混在观众入口区，另设“片方与创作者入口”分区。
+   * 可选：collectDramaSites 恒会填；手工构造的 DramaSite 字面量可省略，
+   * 缺省按 audience 计（消费方一律用 `group !== "creators"` 判定）。
+   */
+  group?: "audience" | "creators"
+  /** 海外站才填 "海外"，国内站留空。 */
+  region?: "海外"
+}
+
+/** “创作者分发与变现”子分类：这是 B 端分发组，不是观众入口。 */
+const CREATOR_SUB_ID = "reg-short-drama-distribute"
+const CREATOR_SUB_HINT = /创作者|分发/
+
+/** 从子分类 id/title 与站点的 tags/描述派生分组与属地。 */
+function deriveDramaSiteGroup(
+  site: DramaSiteLike,
+  sub: { id?: string; title?: string } | null,
+): Pick<DramaSite, "group" | "region"> {
+  const group =
+    sub !== null &&
+    (sub.id === CREATOR_SUB_ID || CREATOR_SUB_HINT.test(sub.title ?? ""))
+      ? "creators"
+      : "audience"
+  const region =
+    (site.tags ?? []).includes("海外") || (site.description ?? "").includes("海外")
+      ? ("海外" as const)
+      : undefined
+  return region === undefined ? { group } : { group, region }
 }
 
 /**
@@ -88,13 +121,13 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   const flat: DramaSite[] = []
   const seen = new Set<string>()
   // 把一批追剧站点去重后展平：缺 id/title/href、已停用或已损坏的跳过
-  const push = (items: DramaSiteLike[] | undefined) => {
+  const push = (items: DramaSiteLike[] | undefined, sub: { id?: string; title?: string } | null = null) => {
     for (const it of items || []) {
       if (!it?.id || !it.title || !it.href) continue
       if (it.enabled === false || it.status === 'broken') continue
       if (seen.has(it.id)) continue
       seen.add(it.id)
-      flat.push({ id: it.id, title: it.title, href: it.href, description: it.description })
+      flat.push({ id: it.id, title: it.title, href: it.href, description: it.description, ...deriveDramaSiteGroup(it, sub) })
     }
   }
   const drama = cats.find(
@@ -102,9 +135,11 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   )
   if (drama) {
     push(drama.items)
-    for (const sub of drama.subCategories || []) push(sub.items)
+    for (const sub of drama.subCategories || []) push(sub.items, sub)
   }
-  // 平台大站按 id 显式纳入（见 DRAMA_PLATFORM_SITE_IDS），与短剧分类内站点去重合并
+  // 平台大站按 id 显式纳入（见 DRAMA_PLATFORM_SITE_IDS），与短剧分类内站点去重合并：
+  // 2026-12-02 分类裁决后 7 站已迁出短剧类目，必须在找到短剧根时同样合并，
+  // 否则平台区会随分类迁移缩水（曾实测 23 → 16）。
   for (const cat of cats) {
     push((cat.items || []).filter((it) => it?.id && DRAMA_PLATFORM_SITE_IDS.has(it.id)))
     for (const sub of cat.subCategories || []) {
@@ -115,7 +150,7 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   for (const cat of cats) {
     for (const sub of cat.subCategories || []) {
       if (isDramaCategoryRef(sub?.id) || isDramaCategoryRef(sub?.slug) || (sub?.title && sub.title.includes('短剧'))) {
-        push(sub.items)
+        push(sub.items, sub)
       }
     }
   }

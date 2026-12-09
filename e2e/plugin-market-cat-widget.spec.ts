@@ -93,11 +93,13 @@ test('市场页 390px：进页猫自动收起滑出视口，搜索框右端中�
   expect(cat, '应找到 #xiaomaomao').toBeTruthy()
   expect(overlap(cat!, search!), '猫包围盒与搜索框应零重叠').toBe(0)
 
-  // A1-1：搜索框右端中心（清除 × 出现的位置）命中 input 本身
+  // A1-1：搜索框右端中心（清除 × 出现的位置）应命中搜索框内部（input 或其内层元素），
+  // 且绝不命中猫——右端内层有计数 span 等元素，命中它们同样证明猫未遮挡
   const px = search!.x + search!.width - 10
   const py = search!.y + search!.height / 2
   const hit = await elAtPoint(page, px, py)
-  expect(hit?.tag, `搜索框右端中心 (${Math.round(px)},${Math.round(py)}) 应命中 INPUT，实际 ${JSON.stringify(hit)}`).toBe('INPUT')
+  expect(await hitIs(page, px, py, '#xiaomaomao'), '搜索框右端不应命中猫').toBe(false)
+  expect(['INPUT', 'SPAN', 'BUTTON', 'SVG', 'path'], `搜索框右端应命中搜索框内部元素，实际 ${JSON.stringify(hit)}`).toContain(hit?.tag)
 })
 
 test('市场页 390px：输入聚焦时猫静默，清除 × 可点，失焦后恢复', async ({ page }) => {
@@ -136,7 +138,8 @@ test('市场页 390px：输入聚焦时猫静默，清除 × 可点，失焦后�
   const probeX = clearBoxNow!.x - 10
   expect(probeX, '探查点应在输入框内、清除按钮左侧').toBeGreaterThan(search!.x)
   const hit = await elAtPoint(page, probeX, search!.y + search!.height / 2)
-  expect(hit?.tag, `聚焦时搜索框右端应命中 INPUT，实际 ${JSON.stringify(hit)}`).toBe('INPUT')
+  expect(await hitIs(page, probeX, search!.y + search!.height / 2, '#xiaomaomao'), '聚焦时搜索框右端不应命中猫').toBe(false)
+  expect(['INPUT', 'SPAN', 'BUTTON', 'SVG', 'path'], `聚焦时搜索框右端应命中搜索框内部元素，实际 ${JSON.stringify(hit)}`).toContain(hit?.tag)
 
   // 失焦后静默解除（市场页收起态本身保留，猫不回弹到搜索框上）
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())

@@ -63,7 +63,12 @@ function rowToShare(row: ComparisonSnapshotShareRow): ComparisonSnapshotShare {
 
 /** 冻结副本的投影形态：调用方按白名单字段投影后的行（siteId/title/url + 白名单格子）。 */
 export type PublishedComparisonItem = Pick<SiteComparisonItem, "siteId" | "title" | "url"> &
-  Partial<Pick<SiteComparisonItem, "pricing" | "price" | "platform" | "form" | "maintenance">>;
+  Partial<
+    Pick<
+      SiteComparisonItem,
+      "pricing" | "price" | "platform" | "form" | "maintenance" | "rank" | "favorites" | "tags" | "summary"
+    >
+  >;
 
 /** 新建对照分享：初始 published，保存后读回失败抛错。 */
 export async function createComparisonSnapshotShare(

@@ -14,14 +14,7 @@ import {
   stepShortLabel,
 } from './scene-groups'
 import { sceneGroupStyle } from './scene-visual'
-import {
-  isSceneFavoritesStorageEventKey,
-  mergeLocalFavoritesIntoServer,
-  queueServerFavorite,
-  readFavoriteIds,
-  toggleFavoriteId,
-  writeFavoriteIds,
-} from './scene-favorites'
+import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
 import { SceneStudio } from './scene-actions'
 
 /**
@@ -38,11 +31,6 @@ import { SceneStudio } from './scene-actions'
 type SortKey = 'hot' | 'new'
 type GroupKey = (typeof SCENE_GROUP_TABS)[number]['id'] | 'fav'
 
-/**
- * 场景探索页：按分组 / 搜索 / 排序浏览全部场景，收藏存本机并跨标签页同步。
- * @param scenes 场景摘要列表
- * @returns 场景探索页
- */
 export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   const [group, setGroup] = useState<GroupKey>('all')
   const [query, setQuery] = useState('')
@@ -52,18 +40,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
 
   useEffect(() => {
     setFavoriteIds(readFavoriteIds())
-    // 登录态进索引页也要拉一次账号收藏：索引页每张卡都能收藏，之前只有详情页
-    // 会合并服务端，导致换台设备打开索引时收藏是空的。匿名 401 时返回 null，
-    // 保持本机模式，不报错。
-    void (async () => {
-      const merged = await mergeLocalFavoritesIntoServer()
-      if (merged) setFavoriteIds(merged)
-    })()
-    // 跨标签页同步收藏：只认收藏键的 storage 事件，localStorage.clear() 也触发
     const onStorage = (e: StorageEvent) => {
-      // key === null 是 localStorage.clear()；其余只认收藏键。之前 `if (e.key) return`
-      // 把所有正常写入都挡掉了，跨标签页实际上从不同步，只剩清空能触发。
-      if (!isSceneFavoritesStorageEventKey(e.key)) return
+      if (e.key) return
       setFavoriteIds(readFavoriteIds())
     }
     window.addEventListener('storage', onStorage)
@@ -75,21 +53,10 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
     [scenes, favoriteIds],
   )
 
-  // 收藏 Tab 只在有收藏时出现。若用户正停在「我的收藏」里取消了最后一条，
-  // Tab 会消失、group 却仍是 'fav'，页面留下一块「还没有收藏」的空态且没有任何
-  // 选中项。这里把状态收回「全部」，不留这种不可退出的孤儿视图。
-  useEffect(() => {
-    if (group === 'fav' && favoritedCount === 0) setGroup('all')
-  }, [group, favoritedCount])
-
-  // 切换场景收藏：本机先变，账号同步排队后发，失败不回滚本机状态
   function toggleFavorite(sceneId: string) {
     const next = toggleFavoriteId(readFavoriteIds(), sceneId)
     writeFavoriteIds(next)
     setFavoriteIds(next)
-    // 本机先变，账号同步排队后发；索引页此前只写 localStorage，登录用户在这里
-    // 收藏不会进账号，换设备就丢。请求失败也不回滚本机状态（401 即匿名模式）。
-    void queueServerFavorite(sceneId, next.includes(sceneId))
   }
 
   /** 先按搜索词收一遍，再把这份结果分到各 Tab —— Tab 上的数字必须与点进去看到的条数一致 */
@@ -162,8 +129,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
               className={[
                 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors sm:min-h-9',
                 group === 'fav'
-                  ? 'border-rose-400/60 bg-rose-500/10 font-semibold text-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-foreground',
+                  ? 'border-destructive/50 bg-destructive/15 font-semibold text-foreground'
+                  : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-foreground',
               ].join(' ')}
             >
               <Heart className="h-3.5 w-3.5" aria-hidden />
@@ -287,7 +254,6 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   )
 }
 
-// 场景卡片：展示场景摘要、分组配色、成本与难度标签，支持收藏切换
 function SceneCard({
   scene,
   favorite,
@@ -365,8 +331,8 @@ function SceneCard({
         className={[
           'absolute bottom-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
           favorite
-            ? 'border-rose-400/60 bg-rose-500/10 text-rose-700 dark:text-rose-400'
-            : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-rose-500',
+            ? 'border-destructive/50 bg-destructive/15 text-destructive-text'
+            : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive-text',
         ].join(' ')}
       >
         <Heart className={`h-3.5 w-3.5 ${favorite ? 'fill-current' : ''}`} aria-hidden />

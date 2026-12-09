@@ -166,7 +166,7 @@ describe('signin 年份：跨年边界的水合差异被单点抑制', () => {
 
   it('年份 span 带 suppressHydrationWarning', () => {
     expect(code).toMatch(
-      /<span suppressHydrationWarning>&copy; \{new Date\(\)\.getFullYear\(\)\}/,
+      /<span suppressHydrationWarning>&copy; \{currentYear \?\? ''\}/,
     )
   })
 

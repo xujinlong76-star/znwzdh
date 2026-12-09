@@ -188,6 +188,17 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(\\.github/wor
   node scripts/check-gates-registry.mjs || exit 1
 fi
 
+# 文档生成物漂移：docs-index / metrics 是生成物，ADR-0012 入库未同批重出索引、
+# metrics 结构性数字两天漂移（2026-12-03 深研 M-14）都曾让基线自带红灯。
+# 本次暂存触及文档、生成器、check 清单或 metrics 的结构性输入
+# （schema 表数 / ci 作业数 / 页面与 BFF 路由数 / 测试文件规模）时，
+# 两道 --check 当场判红，修法即重跑生成器同批提交。CI 的 check-web-overlay
+# 作业无条件复跑同一对检查（本地钩子可被 --no-verify 绕过，CI 不可）。
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(docs/|scripts/gen-docs-|scripts/check-.*\\.mjs$|packages/store/src/schema\\.ts|\\.github/workflows/ci\\.yml|apps/web-overlay/src/app/)|\\.(test|spec)\\.(ts|tsx|mjs)$'; then
+  node scripts/gen-docs-index.mjs --check || exit 1
+  node scripts/gen-docs-metrics.mjs --check || exit 1
+fi
+
 # 解析级快速门禁：只查 staged 的 TS/TSX，秒级；先把标点级错误挡住
 node scripts/check-syntax.mjs --staged || exit 1
 
@@ -426,6 +437,13 @@ const selector = [
   '  });',
   // 统计某词根在全部测试文件名里的命中数（供 filterSharp 判通用词）。
   '  const nameHits = (t) => names.reduce((n, name) => n + (stemHit(t, name) ? 1 : 0), 0);',
+  // 与改动文件同名的测试（check-bundle-budget.mjs ↔ check-bundle-budget.test.ts）：
+  // 词根层选过头（>3）时用它收口——同名测试永远是最对口的那一条。
+  '  const baseOf = (f) => (f.split("/").pop() || "").toLowerCase().replace(/\\.[^.]+$/, "");',
+  '  const exactByName = all.filter((f) => {',
+  '    const n = baseOf(f).replace(/\\.test$/, "");',
+  '    return sources.some((src) => baseOf(src) !== "" && n === baseOf(src));',
+  '  });',
   '  // 内容层懒加载：文件名命中时一个文件都不必读（收窄的常见路径要快）。',
   '  let texts = null;',
   // 懒加载全部测试文件内容（小写）：文件名命中时一个文件都不必读。
@@ -456,7 +474,11 @@ const selector = [
   '  for (const tier of [sharpNames, stems]) {',
   '    if (tier.length === 0) continue;',
   '    const byName = pickByName(tier);',
-  '    if (byName.length > 0) return byName;',
+  '    if (byName.length > 0) {',
+  '      // 词根命中面过宽（同族测试被整族拖入）且存在同名测试时，只跑同名测试。',
+  '      if (byName.length > 3 && exactByName.length > 0 && sources.some((src) => baseOf(src).includes("-"))) return exactByName;',
+  '      return byName;',
+  '    }',
   '    const sharpTexts = filterSharp(tier, contentHits, all.length);',
   '    if (sharpTexts.length === 0) continue;',
   '    const hits = pickByContent(sharpTexts);',

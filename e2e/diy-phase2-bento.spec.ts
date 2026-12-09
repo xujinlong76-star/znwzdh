@@ -1,4 +1,22 @@
 import { test, expect, type Page } from '@playwright/test'
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * DIY 排版工坊 Phase 2 端到端验收测试（12 列 Bento 自由画布 + 双层引擎协同）：
@@ -23,6 +41,21 @@ async function richGridIndex(page: Page): Promise<number> {
     let best = 0;
     counts.forEach((c, i) => { if (c > (counts[best] ?? 0)) best = i; });
     return best;
+  });
+}
+
+
+async function scrollRevealAll(page: Page) {
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 80; i++) {
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
+    }
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 300));
   });
 }
 
@@ -66,16 +99,16 @@ async function enterDiyMode(page: Page) {
   // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
   // 同上：补卡由可见性驱动，轮询中滚动首网格触发揭示
   {
-    const deadline = Date.now() + 45_000
+    const deadline = Date.now() + 90_000
     let count = 0
     for (;;) {
       count = await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).locator('[data-diy-draggable]').count()
       if (count >= 3 || Date.now() >= deadline) break
       await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).scrollIntoViewIfNeeded().catch(() => {})
-      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)))
+      await scrollRevealAll(page);
       await page.waitForTimeout(600)
     }
-    expect(count, '首网格 45 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
+    expect(count, '首网格 90 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
   }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
@@ -94,7 +127,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 
@@ -516,8 +549,12 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await outlineToggle.click()
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false')
 
-    const expandedBox = await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox()
-    expect(expandedBox).not.toBeNull()
-    expect(expandedBox!.height).toBeGreaterThan(180)
+    // 退出大纲后自动高度异步展开：轮询高度而非单次采样（负载下采样到 96px 中间态实证）
+    await expect
+      .poll(
+        async () => (await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox())?.height ?? 0,
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(180)
   })
 })

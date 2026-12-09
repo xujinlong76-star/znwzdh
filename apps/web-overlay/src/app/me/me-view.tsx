@@ -224,6 +224,11 @@ function SettingsSummary({
     setCatEnabled(next)
   }
 
+  // U-476：可见引擎名须进入 accessible name（WCAG 2.5.3），否则 axe 报
+  // label-content-name-mismatch；同一 label 既渲染可见文案、也拼进 aria-label。
+  const currentSearchEngineLabel =
+    SEARCH_ENGINE_OPTIONS.find((opt) => opt.value === settings.defaultSearchEngine)?.label ??
+    '站内聚合搜索 (山羊胡)'
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/75 p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -255,14 +260,11 @@ function SettingsSummary({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label="默认搜索引擎"
+              aria-label={`默认搜索引擎：${currentSearchEngineLabel}`}
               disabled={busy || !onPatch}
               className="flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/90 px-2.5 text-xs font-medium text-foreground transition-colors focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
             >
-              <span className="truncate">
-                {SEARCH_ENGINE_OPTIONS.find((opt) => opt.value === settings.defaultSearchEngine)
-                  ?.label ?? '站内聚合搜索 (山羊胡)'}
-              </span>
+              <span className="truncate">{currentSearchEngineLabel}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -555,7 +557,14 @@ function GrowthBanner() {
  *
  * @param initialOverview 服务端首帧概览（可能为 null）
  */
-export function MeView({ initialOverview }: { initialOverview: MeOverview | null }) {
+export function MeView({
+  initialOverview,
+  initialAnonymous = false,
+}: {
+  initialOverview: MeOverview | null
+  /** 服务端 auth() 已确认无会话（区别于「读不出」）：首帧直接 anonymous，不打会话端点 */
+  initialAnonymous?: boolean
+}) {
   const favorites = useFavorites()
   const { toast } = useToast()
   const {
@@ -568,7 +577,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
     dismissSettingsNotice,
     reload,
     updateSettings,
-  } = useMeOverview({ initialOverview })
+  } = useMeOverview({ initialOverview, initialAnonymous })
   const [explain, setExplain] = useState<HubProfileExplain | null>(null)
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [activity, setActivity] = useState<ActivityItem[]>([])

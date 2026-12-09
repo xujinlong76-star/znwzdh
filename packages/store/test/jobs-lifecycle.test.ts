@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
+import { enqueueJobIfAbsent } from "../src/repository/jobs.ts";
 
 /**
  * 任务生命周期（P1「任务执行器」）。
@@ -10,6 +11,31 @@ import { Repository } from "../src/repository.ts";
  *  - `reapStaleJobs` 把所有僵尸任务直接标 failed：一次 Worker 重启就把任务判死，
  *    不重试、不恢复。
  */
+describe("PostgreSQL 周期任务幂等入队锁", () => {
+  it("在插入前获取事务级按 kind 锁，避免多实例同时通过 NOT EXISTS", async () => {
+    const calls: string[] = [];
+    const fakeRepo = {
+      db: { dialect: "pg" },
+      withTransaction: async (action: () => Promise<unknown>) => {
+        calls.push("BEGIN");
+        const result = await action();
+        calls.push("COMMIT");
+        return result;
+      },
+      raw: async (sql: string) => {
+        calls.push(sql);
+        return sql.startsWith("INSERT INTO jobs") ? [{ id: "job-locked" }] : [];
+      },
+    } as unknown as Repository;
+
+    expect(await enqueueJobIfAbsent(fakeRepo, "daily_sync", {})).toBe("job-locked");
+    expect(calls[0]).toBe("BEGIN");
+    expect(calls[1]).toContain("pg_advisory_xact_lock");
+    expect(calls[2]).toContain("INSERT INTO jobs");
+    expect(calls[3]).toBe("COMMIT");
+  });
+});
+
 describe("任务取消与僵尸回收", () => {
   let db: Db;
   let repo: Repository;

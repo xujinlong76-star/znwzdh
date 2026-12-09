@@ -248,7 +248,8 @@ describe("接线守卫：收藏页真的挂上了按意思搜与准备中状态"
   });
 
   it("navhub-api 把 mode 透传给中枢（否则 mode=semantic 到不了服务端）", () => {
-    const api = overlaySource("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/search.ts（收藏语义检索 mode 透传所在域），读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/search.ts");
     expect(api).toContain("mode?: 'hybrid' | 'keyword' | 'semantic'");
     expect(api).toContain("query.set('mode', params.mode)");
   });

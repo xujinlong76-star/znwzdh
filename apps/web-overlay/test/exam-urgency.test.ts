@@ -364,7 +364,10 @@ describe('activeExamReminders（撞期提醒过期哨兵，2026-11-17 R-1）', (
 
   it('/exam 页只读派生结果 activeExamReminders，不直接渲染 EXAM_REMINDERS 原数组', () => {
     const page = read('src/app/exam/page.tsx')
-    expect(page).toContain('activeExamReminders(')
+    // 派生已收进数据层 loadNearestExam：页只消费 reminders，过期过滤在 exam-nearest 里调 activeExamReminders
+    const nearest = read('src/lib/server/exam-nearest.ts')
+    expect(nearest).toContain('activeExamReminders(')
+    expect(page).toContain('loadNearestExam()')
     expect(page).not.toContain('EXAM_REMINDERS.map')
     // 三条全过期时整区隐藏，不留空壳
     expect(page).toContain('reminders.length > 0')

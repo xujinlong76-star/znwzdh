@@ -66,7 +66,7 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
 
     expect(res.statusCode).toBe(400);
     const body = res.json();
-    expect(body.error).toBe("参数无效");
+    expect(body.message).toBe("参数无效");
   });
 
   it("根据自然语言成功生成 site-pack 网址包清单并完成格式自愈", async () => {
@@ -135,7 +135,7 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
 
       expect(res.statusCode).toBe(200);
       const data = res.json();
-      expect(data.success).toBe(true);
+      expect(data.ok).toBe(true);
       expect(data.manifest).toBeDefined();
       expect(data.manifest.name).toBe("Web3 极客工具箱");
       expect(data.manifest.kind).toBe("site-pack");
@@ -209,7 +209,7 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
 
       expect(res.statusCode).toBe(200);
       const data = res.json();
-      expect(data.success).toBe(true);
+      expect(data.ok).toBe(true);
       expect(data.manifest.kind).toBe("search-pack");
       const engines = data.manifest.payload.engines;
       expect(engines).toHaveLength(2);
@@ -293,7 +293,7 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
 
       expect(res.statusCode).toBe(200);
       const data = res.json();
-      expect(data.success).toBe(true);
+      expect(data.ok).toBe(true);
       expect(data.manifest.version).toBe("1.1.0");
       expect(data.manifest.payload.sites).toHaveLength(2);
       expect(data.manifest.payload.sites[1].title).toBe("GitHub");
@@ -320,10 +320,10 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
 
       expect(res.statusCode).toBe(502);
       const data = res.json();
-      expect(data.error).toBe("AI 生成插件失败");
+      expect(data.message.startsWith("AI 生成插件失败")).toBe(true);
       expect(data.message).toContain("AI 生成插件失败：");
       expect(data.code).toBe("network");
-      expect(data.detail).toContain("ECONNREFUSED");
+      expect(data.details).toContain("ECONNREFUSED");
     } finally {
       ctx.config.llm.fetchImpl = originalFetch;
     }

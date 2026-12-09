@@ -123,9 +123,9 @@ export async function moderateSiteWithAi(
       temperature: number;
       maxTokens: number;
       json: true;
-      signal?: AbortSignal;
-      deadlineAt?: number;
-      fetchImpl?: typeof fetch;
+      signal?: AbortSignal | undefined;
+      deadlineAt?: number | undefined;
+      fetchImpl?: typeof fetch | undefined;
     }) => Promise<{ content: string; model: string }>;
   } = {},
 ): Promise<SiteModerationResult> {

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T18:20:12.102Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T19:19:57.143Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -359,7 +359,7 @@
 | `apps/api/test/backup-api.test.ts` | 171 |
 | `apps/api/test/backup-async-api.test.ts` | 488 |
 | `apps/api/test/backup-dry-run.test.ts` | 228 |
-| `apps/api/test/backup-envelope-api.test.ts` | 345 |
+| `apps/api/test/backup-envelope-api.test.ts` | 583 |
 | `apps/api/test/backup-full-coverage.test.ts` | 99 |
 | `apps/api/test/backup-observability.test.ts` | 164 |
 | `apps/api/test/backup-restore-enabled.test.ts` | 61 |
@@ -3445,7 +3445,7 @@
 | `apps/web-overlay/test/redos-llm.test.ts` | 79 |
 | `apps/web-overlay/test/relative-time.test.ts` | 163 |
 | `apps/web-overlay/test/resource-delete-guard.test.ts` | 118 |
-| `apps/web-overlay/test/restore-page-guard.test.ts` | 233 |
+| `apps/web-overlay/test/restore-page-guard.test.ts` | 268 |
 | `apps/web-overlay/test/resurface.test.ts` | 411 |
 | `apps/web-overlay/test/root-provider-bundle-guard.test.ts` | 61 |
 | `apps/web-overlay/test/route-params.test.ts` | 71 |
@@ -4215,8 +4215,8 @@
 | `e2e/admin-dashboard.spec.ts` | 57 |
 | `e2e/admin-jobs.spec.ts` | 36 |
 | `e2e/admin-navigation.spec.ts` | 49 |
-| `e2e/admin-restore-async.spec.ts` | 376 |
-| `e2e/admin-restore.spec.ts` | 215 |
+| `e2e/admin-restore-async.spec.ts` | 377 |
+| `e2e/admin-restore.spec.ts` | 304 |
 | `e2e/admin-sitelist-write.spec.ts` | 159 |
 | `e2e/admin-sitelist.spec.ts` | 157 |
 | `e2e/admin-token.spec.ts` | 50 |

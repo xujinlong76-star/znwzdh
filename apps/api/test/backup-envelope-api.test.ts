@@ -14,9 +14,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { JobRunner } from "../src/jobs.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -27,9 +29,21 @@ const NEW_PASSPHRASE = "new-backup-passphrase-2";
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-backup-envelope-"));
+  // 异步恢复成功路径会写 staging：指向临时目录，避免脏化仓库的 data/
+  process.env.NAVHUB_RESTORE_STAGING_DIR = join(dir, "staging");
   const config = loadConfig({
     mode: "lite",
     sqlitePath: join(dir, "envelope.db"),
+    // 与 backup-async-api 同口径关 embedding：异步恢复 tick 会连带触发
+    // 索引类任务，开着会去拉模型网络请求把 tick 拖到超时
+    embedding: {
+      model: "Xenova/bge-small-zh-v1.5",
+      endpoint: "https://hf-mirror.com",
+      dtype: "q8",
+      cacheDir: join(dir, "models"),
+      dim: 512,
+      enabled: false,
+    },
     corsOrigins: ["*"],
   });
   ctx = await createContext(config);
@@ -59,6 +73,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (app) await app.close();
   if (ctx) await ctx.close();
+  delete process.env.NAVHUB_RESTORE_STAGING_DIR;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -226,6 +241,229 @@ describe("v1 兼容", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body).code).toBe("counts_mismatch");
+  });
+});
+
+/**
+ * 恢复页（page.impl.tsx restoreBody）实际发出的线缆形态是包装体
+ * `{ backup: 原包 }`（加密包再带 passphrase）。上面的明文用例走的是裸包
+ * 形态，包装形态此前只有加密用例覆盖——E2E 断言按裸包读顶层 sites 时
+ * 正是栽在这里（PR #582 run 48372673939）。这里把明文包装形态锁住：
+ * 预演必须解包后按载荷逐项计数，v1 包装形态同样可预演。
+ */
+describe("前端包装形态 { backup }：恢复页实际发出的请求体", () => {
+  it("明文 v2 经包装体预演：verified，且预演逐项核对载荷计数", async () => {
+    const pack = await exportPlain();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore?dryRun=true",
+      payload: { backup: pack },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.dryRun).toBe(true);
+    expect(body.integrity).toBe("verified");
+    expect(body.encrypted).toBe(false);
+    // 导出包的条目都已在库内：每条要么计入 wouldRestore、要么计入跳过，
+    // 两者之和必须等于载荷条数——证明预演读的是解包后的载荷而不是信封头
+    expect(body.wouldRestore.sites + body.skipped.duplicateUrls).toBe(pack.payload.sites.length);
+    expect(body.wouldRestore.categories + body.skipped.duplicateCategories).toBe(
+      pack.payload.categories.length,
+    );
+  });
+
+  it("v1 旧包经包装体预演：unverified-legacy，新站点计入 wouldRestore", async () => {
+    const pack = {
+      version: "1.0",
+      generator: "山羊胡 2026 Sovereign Backup Engine",
+      exportedAt: Date.now(),
+      categories: [],
+      sites: [
+        {
+          id: "legacy-wrapper-site-1",
+          title: "包装形态旧包站点",
+          url: "https://legacy-wrapper.example.com",
+          description: "",
+          categoryId: "",
+          tags: [],
+        },
+      ],
+      stats: { categoryCount: 0, siteCount: 1 },
+    };
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore?dryRun=true",
+      payload: { backup: pack },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.integrity).toBe("unverified-legacy");
+    expect(body.wouldRestore.sites).toBe(1);
+    expect(body.sample.sites).toContain("https://legacy-wrapper.example.com");
+  });
+
+  /**
+   * 手工封一个含新站点的 v2 包：导出包里的站点都已在库内，测不了
+   * 「真写入」。哈希按 core 的 canonicalJsonStringify 口径现算
+   * （对象键递归排序 + sha256；算法本身由 core 单测锁定）。
+   */
+  function sealV2(payload: { categories: any[]; sites: any[] }): any {
+    const canonical = (value: unknown): string => {
+      if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+      if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+      const record = value as Record<string, unknown>;
+      const parts = Object.keys(record)
+        .sort()
+        .filter((key) => record[key] !== undefined)
+        .map((key) => JSON.stringify(key) + ":" + canonical(record[key]));
+      return "{" + parts.join(",") + "}";
+    };
+    return {
+      schemaVersion: 2,
+      generator: "山羊胡 2026 Sovereign Backup Engine",
+      exportedAt: Date.now(),
+      counts: { categories: payload.categories.length, sites: payload.sites.length },
+      payloadSha256: createHash("sha256").update(canonical(payload)).digest("hex"),
+      encryption: null,
+      payload,
+    };
+  }
+
+  it("明文 v2 经包装体同步执行（dryRun=false）：真写入且申报 verified", async () => {
+    const pack = sealV2({
+      categories: [{ id: "v2w-sync-cat", title: "v2 包装同步分类", slug: "v2-wrapper-sync" }],
+      sites: [
+        {
+          id: "v2w-sync-s1",
+          title: "v2 包装同步站点",
+          url: "https://v2-wrapper-sync.example.com",
+          description: "",
+          categoryId: "v2w-sync-cat",
+          tags: [],
+        },
+      ],
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore?dryRun=false",
+      payload: { backup: pack },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.integrity).toBe("verified");
+    expect(body.restored.sites).toBe(1);
+    const rows = await ctx.repo.raw("SELECT title FROM sites WHERE url = ?", [
+      "https://v2-wrapper-sync.example.com",
+    ]);
+    expect(rows.length).toBe(1);
+  });
+
+  it("明文 v2 经包装体提交异步恢复：全部已存在时 200 nothingToDo，不建任务", async () => {
+    const pack = await exportPlain();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore/async",
+      payload: { backup: pack },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.nothingToDo).toBe(true);
+    expect(body.integrity).toBe("verified");
+    expect(body.jobId).toBeUndefined();
+  });
+
+  it("明文 v2 经包装体异步恢复全程：202 入队 → tick 执行 → done 且站点入库", async () => {
+    await ctx.repo.run("DELETE FROM jobs WHERE kind = 'backup_restore'");
+    const pack = sealV2({
+      categories: [{ id: "v2w-async-cat", title: "v2 包装异步分类", slug: "v2-wrapper-async" }],
+      sites: [
+        {
+          id: "v2w-async-s1",
+          title: "v2 包装异步站点",
+          url: "https://v2-wrapper-async.example.com",
+          description: "",
+          categoryId: "v2w-async-cat",
+          tags: [],
+        },
+      ],
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore/async",
+      payload: { backup: pack },
+    });
+    expect(res.statusCode).toBe(202);
+    const body = JSON.parse(res.body);
+    expect(body.integrity).toBe("verified");
+    expect(body.accepted.sites).toBe(1);
+    expect(body.jobId).toBeTruthy();
+
+    // 串行消费把长任务排队尾且每 tick 有上限：多轮 tick 直到终态（与生产调度同口径）
+    const runner = new JobRunner(ctx, { enableCron: false });
+    let status: any = null;
+    for (let round = 0; round < 20; round++) {
+      await runner.tick();
+      const statusRes = await app.inject({
+        method: "GET",
+        url: `/api/backup/restore/status/${body.jobId}`,
+      });
+      expect(statusRes.statusCode).toBe(200);
+      status = JSON.parse(statusRes.body);
+      if (status.status === "done" || status.status === "failed") break;
+    }
+    expect(status.status).toBe("done");
+    expect(status.progress.done).toBe(status.progress.total);
+    const rows = await ctx.repo.raw("SELECT title FROM sites WHERE url = ?", [
+      "https://v2-wrapper-async.example.com",
+    ]);
+    expect(rows.length).toBe(1);
+  });
+
+  it("v1 旧包经包装体异步恢复全程：202 入队 → tick 执行 → done 且站点入库", async () => {
+    await ctx.repo.run("DELETE FROM jobs WHERE kind = 'backup_restore'");
+    const pack = {
+      version: "1.0",
+      generator: "山羊胡 2026 Sovereign Backup Engine",
+      exportedAt: Date.now(),
+      categories: [{ id: "v1w-async-cat", title: "v1 包装异步分类", slug: "v1-wrapper-async" }],
+      sites: [
+        {
+          id: "v1w-async-s1",
+          title: "v1 包装异步站点",
+          url: "https://v1-wrapper-async.example.com",
+          description: "",
+          categoryId: "v1w-async-cat",
+          tags: [],
+        },
+      ],
+      stats: { categoryCount: 1, siteCount: 1 },
+    };
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore/async",
+      payload: { backup: pack },
+    });
+    expect(res.statusCode).toBe(202);
+    const body = JSON.parse(res.body);
+    expect(body.integrity).toBe("unverified-legacy");
+    expect(body.accepted.sites).toBe(1);
+
+    const runner = new JobRunner(ctx, { enableCron: false });
+    let finalStatus = "";
+    for (let round = 0; round < 20; round++) {
+      await runner.tick();
+      const statusRes = await app.inject({
+        method: "GET",
+        url: `/api/backup/restore/status/${body.jobId}`,
+      });
+      finalStatus = JSON.parse(statusRes.body).status;
+      if (finalStatus === "done" || finalStatus === "failed") break;
+    }
+    expect(finalStatus).toBe("done");
+    const rows = await ctx.repo.raw("SELECT title FROM sites WHERE url = ?", [
+      "https://v1-wrapper-async.example.com",
+    ]);
+    expect(rows.length).toBe(1);
   });
 });
 

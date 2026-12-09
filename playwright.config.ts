@@ -60,6 +60,18 @@ const e2eAuthSecret = process.env.NAVHUB_E2E_AUTH_SECRET?.trim() || randomUUID()
 process.env.NAVHUB_E2E_AUTH_SECRET ??= e2eAuthSecret;
 
 /**
+ * E2E 缓存再验证密钥（2026-12-09 门槛①）：E2E 造数走中枢直写
+ * （PUT /api/storage），不经 Web 写路径的 revalidateTag；首页
+ * 'use cache' 60s 窗口 + 再生成耗时会顶穿播种 45s 自证预算
+ * （CI 分片 4/4 实证）。生产口径里中枢写库完成后由
+ * /api/revalidate 主动失效（见该路由头注释），E2E 播种按同一
+ * 口径在写后调用它。密钥每轮随机生成、只注入 Playwright 起的
+ * 服务端与用例进程，仓库不写死可用值。
+ */
+const e2eRevalidateSecret = process.env.NAVHUB_REVALIDATE_SECRET?.trim() || randomUUID();
+process.env.NAVHUB_REVALIDATE_SECRET ??= e2eRevalidateSecret;
+
+/**
  * E2E 全栈进程 env（dev / prod 两条起栈路径共用，语义必须一致，
  * 否则「prod 跑绿」证明不了「dev 语义没变」）。
  */
@@ -128,6 +140,9 @@ const e2eServerEnv = {
    *   ③ 本行只作用于 Playwright 起的 webServer 进程，不影响生产、不影响 `pnpm dev`。
    */
   NAVHUB_STORAGE_REVALIDATE_S: '0',
+  // 中枢直写播种后经 /api/revalidate 主动失效首页缓存（见文件头
+  // e2eRevalidateSecret 注释）；只作用于 Playwright 起的服务端。
+  NAVHUB_REVALIDATE_SECRET: e2eRevalidateSecret,
   // 关闭导航分片自愈派生（见 apps/api/src/storage.ts ensureNavigationShardsFresh 注释）：
   // 并行写站点递增 data_version 会让派生反复覆盖测试播种，首页数据中途漂移
   NAVHUB_E2E_DISABLE_NAV_DERIVE: '1',

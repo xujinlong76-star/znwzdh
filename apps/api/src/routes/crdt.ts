@@ -14,6 +14,7 @@ import {
 } from "@navhub/core";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 // 注册 CRDT 路由：同步拉取 / 推送 / 删除（public，身份签名校验）
 export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -26,8 +27,8 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
    */
   app.get("/api/crdt/sync", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 合并后旧 id 仍会从旧标签页发来：不解析就会读到一个空日志
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const crdtRecord = await ctx.repo.getUserVault("crdt:" + identity);
@@ -57,8 +58,8 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     },
     async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 写入落 canonical：否则会在 `crdt:<旧id>` 另起一行孤儿日志
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const body = z.object({
@@ -84,8 +85,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     const crdtKey = "crdt:" + identity;
@@ -148,8 +148,8 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
    */
   app.delete("/api/crdt/sync", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const crdtKey = "crdt:" + identity;
     // 删除前先读现状：审计记录要能区分「删掉了 N 条操作」与「本来就没有日志」。

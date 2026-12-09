@@ -14,9 +14,13 @@ const read = (rel: string) => readFileSync(join(overlayRoot(), rel), 'utf8')
 
 describe('用户中心（/me）重新设计守卫', () => {
   it('顶部导航采用高不透明吸顶防透字，且移动端滚动蒙版收口在内层防止按钮被铃铛分割线裁切', () => {
-    const layout = read('src/app/me/layout.tsx')
-    expect(layout).toContain('bg-background/95 backdrop-blur-md')
-    expect(layout).toContain('border-b border-border/50')
+    // 2026-11-30 接线线按新行为改写（R7）：壳层线 a8a8d490 把 /me 的吸顶子导航
+    // 从 layout.tsx 拆到 me-layout-chrome.tsx（MeLayoutChrome），layout.tsx 只剩
+    // <MeLayoutChrome> 转发；吸顶类名本身未变，只是换了落点，故断言跟随落点改读
+    // me-layout-chrome.tsx，不断言不删。
+    const chrome = read('src/components/user-center/me-layout-chrome.tsx')
+    expect(chrome).toContain('bg-background/95 backdrop-blur-md')
+    expect(chrome).toContain('border-b border-border/50')
 
     const nav = read('src/components/user-center/user-center-nav.tsx')
     expect(nav).toContain('bg-card/95')
@@ -72,12 +76,21 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(entries).toContain('grid gap-3 md:grid-cols-2')
   })
 
-  it('成长中心采用独立 4 标签分段控制器、3 列 33 徽章零孤儿卡、筛选置顶与自适应 4/16 周热力图', () => {
+  // 2026-11-30 组装线：分段控制器改下划线式、里程碑预告大卡已删
+  // （升级提示只剩 Hero 内一行）；徽章网格与热力图断言不变。
+  // 2026-12-07 round9：默认 Tab id 与 Tab 列表统一为 'tasks'（'today'
+  // 默认态与列表 id 不一致致点回后内容空白，属产品 bug 修复）。
+  it('成长中心采用下划线式 4 标签、Hero 折叠、3 列 33 徽章零孤儿卡、筛选置顶与自适应 4/16 周热力图', () => {
     const panel = read('src/components/user-center/growth-panel.tsx')
     expect(panel).toContain('role="tablist"')
-    expect(panel).toContain('data-growth-segmented-control="true"')
-    expect(panel).toContain('data-next-milestone-card="true"')
+    expect(panel).toContain('border-b-2')
+    // 「今日与任务」Tab id 为 tasks（曾误用 today 作默认态而 Tab 列表是
+    // tasks，点回后内容空白；round9 统一为 tasks，断言随新行为改写）
+    expect(panel).toContain("compact={activeTab !== 'tasks'}")
+    expect(panel).not.toContain('data-growth-segmented-control="true"')
+    expect(panel).not.toContain('data-next-milestone-card')
     expect(panel).toContain("activeTab === 'tasks'")
+    expect(panel).not.toContain("activeTab === 'today'")
     expect(panel).toContain("activeTab === 'season'")
     expect(panel).toContain("activeTab === 'badges'")
     expect(panel).toContain("activeTab === 'guide'")

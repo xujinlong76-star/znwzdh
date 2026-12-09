@@ -19,14 +19,15 @@ import {
 } from "@navhub/core";
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
-import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
-import { callLlm, createEnrichUsageCallback } from "../llm-usage.ts";
+import { enrichLlmOf, llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
+import { callLlm, createEnrichLlmCall, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
 import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, requestIdentityOf, identityTrusted } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
+import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
 
 // 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
@@ -163,6 +164,47 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   });
 
   /**
+   * 站点决策数据（详情页首屏五件套 + 热度信号，U-4/U-8）：价格档、
+   * 分类名次/分位、收藏量、巡检趋势、截图键。全部真实数据，缺数据
+   * 回 null/0 由前端明说（见 site-decision.ts 口径注释）。
+   * 可见性与详情同口径（findVisibleSite）：pending/不存在同回 404。
+   */
+  app.get("/api/sites/:id/decision", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const site = await findVisibleSite(req, id);
+    if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
+    return resolveSiteDecision(ctx, site);
+  });
+
+  /**
+   * 批量卡片信号（首页/分类卡回填）：按站点 id 批量取价格分面 +
+   * 分类名次分位 + 健康趋势摘要，口径与单站 decision 逐字一致。
+   * 只读端点走 POST 承载 id 数组（GET 拼 200 个 id 超 URL 预算）。
+   * 可见性与详情同口径：不可见/不存在的 id 直接不在 signals 里出现，
+   * 不泄露存在性。批量上限 200，超限/空请求回 400。
+   */
+  app.post("/api/sites/decision-batch", { config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 120, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { ids?: unknown };
+    if (!Array.isArray(body.ids) || body.ids.length === 0) {
+      return badRequest(reply, "参数无效", "ids 必须是非空数组");
+    }
+    if (body.ids.length > 200) {
+      return badRequest(reply, "参数无效", "ids 单批上限 200");
+    }
+    const ids = [...new Set(body.ids.map((v) => String(v).trim()).filter(Boolean))];
+    if (ids.length === 0) {
+      return badRequest(reply, "参数无效", "ids 必须是非空数组");
+    }
+    const byId = await ctx.repo.getSitesByIds(ids);
+    const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
+    const visible = ids
+      .map((id) => byId.get(id))
+      .filter((site): site is NonNullable<typeof site> => Boolean(site) && (maySeeUnpublished || isPubliclyVisibleSite(site as never)));
+    const signals = await resolveSiteCardSignalsBatch(ctx, visible as never);
+    return { signals };
+  });
+
+  /**
    * 站点写入体不再本地手写：与 MCP 的 create_site 工具共用同一份 zod 契约
    * （packages/core/src/mcp-schemas.ts 的 SiteCreateBody，由 CreateSiteInput 派生）。
    * OpenAPI 的 requestBody 也从同一份契约生成，三处不会再各自漂移。
@@ -186,8 +228,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const { id } = req.params as { id: string };
     const site = await findVisibleSite(req, id);
     if (!site) {
-      reply.code(404);
-      return { error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
@@ -251,7 +292,7 @@ ${peerContext}
     const src = createHash("sha256").update(prompt).digest("hex").slice(0, 32);
     const cached = await ctx.repo.getSiteRadar(site.id, llm.provider.model, src);
     if (cached) {
-      return { success: true, radar: cached.radar, cached: true };
+      return { ok: true, radar: cached.radar, cached: true };
     }
 
     const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
@@ -286,7 +327,7 @@ ${peerContext}
         // 平替用同类真实站点；收费/门槛/优劣一律写「未知」，绝不编造
         // （旧版写死「基础免费+进阶订阅/功能全面」是拿假分析冒充真分析）。
         return {
-          success: true,
+          ok: true,
           radar: {
             summary: site.description || site.title,
             pricingType: "未知",
@@ -353,7 +394,7 @@ ${peerContext}
       }
 
       return {
-        success: true,
+        ok: true,
         radar: parsed,
         latencyMs: res.latencyMs,
         model: res.model,
@@ -363,7 +404,7 @@ ${peerContext}
       // 与解析失败分支同一口径：降级只给真实数据，收费/门槛/优劣写「未知」，
       // 不再写死「免登录可用/即开即用」这类无依据结论（与另一分支还互相矛盾）。
       return {
-        success: true,
+        ok: true,
         radar: {
           summary: site.description || site.title,
           pricingType: "未知",
@@ -400,12 +441,10 @@ ${peerContext}
       const { id } = req.params as { id: string };
       const site = await findVisibleSite(req, id);
       if (!site) {
-        reply.code(404);
-        return { error: "站点不存在" };
+        return sendError(reply, 404, undefined, "站点不存在");
       }
 
-      reply.code(400);
-      return { error: "未配置 AI 图像模型，图像生成功能暂不可用" };
+      return sendError(reply, 400, undefined, "未配置 AI 图像模型，图像生成功能暂不可用");
     }
   );
 
@@ -437,14 +476,12 @@ ${peerContext}
         fr: { name: "French", nativeName: "Français" },
       };
       if (!Object.prototype.hasOwnProperty.call(langMap, lang)) {
-        reply.code(400);
-        return { error: "不支持的目标语言", supported: Object.keys(langMap) };
+        return { ...sendError(reply, 400, undefined, "不支持的目标语言"), supported: Object.keys(langMap) };
       }
 
       const site = await findVisibleSite(req, id);
       if (!site) {
-        reply.code(404);
-        return { error: "站点不存在" };
+        return sendError(reply, 404, undefined, "站点不存在");
       }
 
       const targetLang = langMap[lang]!;
@@ -579,8 +616,7 @@ ${peerContext}
       const { id } = req.params as { id: string };
       const site = await findVisibleSite(req, id);
       if (!site) {
-        reply.code(404);
-        return { error: "站点不存在" };
+        return sendError(reply, 404, undefined, "站点不存在");
       }
 
       const cacheKey = `site_video:${site.id}`;
@@ -616,12 +652,12 @@ ${peerContext}
     // 兼容客户端（如浏览器插件）在 POST /api/sites 时传入 enrich: true 且未指定有效 categoryId 的自动富化入库调用
     if (rawBody.enrich === true && (!rawBody.categoryId || typeof rawBody.categoryId !== "string")) {
       const url = typeof rawBody.url === "string" ? rawBody.url.trim() : "";
-      if (!url) { reply.code(400); return { error: "缺少 URL 参数" }; }
+      if (!url) { return sendError(reply, 400, undefined, "缺少 URL 参数"); }
       // 本分支绕过了 siteInput：不校验协议的话，enrichUrl 抓失败仍会把伪协议原样落库
       const shape = httpUrl().safeParse(url);
-      if (!shape.success) { reply.code(400); return { error: "参数无效", detail: shape.error.issues }; }
+      if (!shape.success) { return sendError(reply, 400, undefined, "参数无效", shape.error.issues); }
       const dup = await ctx.repo.findSiteByUrl(url);
-      if (dup) { reply.code(409); return { error: "该网址已存在", siteId: dup.id, site: dup, created: false, reason: "已存在" }; }
+      if (dup) { return { ...sendError(reply, 409, undefined, "该网址已存在", undefined), siteId: dup.id, site: dup, created: false, reason: "已存在" }; }
       const categories = await ctx.repo.listCategories();
       // 身份必须过第二轴（否则「自称别人」= 花别人的 key、记别人的账），
       // 并且这一次写库前的富化也要受额度闸门约束：额度到顶就只用抓取结果。
@@ -635,8 +671,12 @@ ${peerContext}
         llm: enrichLlmOf(resolved),
         guard: ctx.config.fetch,
         knownCategories: categories.map((c) => c.title),
-        heuristicOnly: !quota.ok,
-        onLlmCall: createEnrichUsageCallback(ctx, resolved.source, identity),
+        // 额度到顶不打上游，但缓存命中零花费仍可富化（cacheOnly）
+        heuristicOnly: false,
+        // 走 callLlm 治理层（备用池轮换 + RetryBudget + 用量记账 + 响应缓存），
+        // 并补端到端预算：此前本分支无 deadline，主+备+重试可叠加数分钟
+        llmCall: createEnrichLlmCall(ctx, resolved, identity, "enrich", { cacheOnly: !quota.ok }),
+        deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
       }).finally(() => settleLlmQuota(ctx, hold));
       // 字段级取舍：没选 category 就不拿模型/规则的建议去解析类目，也不记类目缺口
       const selection = selectEnrichmentFields(
@@ -646,8 +686,7 @@ ${peerContext}
       const titleToUse =
         (typeof rawBody.title === "string" && rawBody.title.trim()) || selection.applied.title || "";
       if (!titleToUse) {
-        reply.code(400);
-        return { error: "取消 title 字段时必须显式提供 title", appliedFields: selection.appliedFields, skippedFields: selection.skipped };
+        return { ...sendError(reply, 400, undefined, "取消 title 字段时必须显式提供 title", undefined), appliedFields: selection.appliedFields, skippedFields: selection.skipped };
       }
       const categorySuggestion = selection.applied.category ?? "";
       const resolution = categorySuggestion
@@ -687,15 +726,15 @@ ${peerContext}
     }
 
     const parsed = siteInput.safeParse(req.body ?? {});
-    if (!parsed.success) { reply.code(400); return { error: "参数无效", detail: parsed.error.issues }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "参数无效", parsed.error.issues); }
 
     // 站点只能挂叶子（一级根只作导航）：这条规矩在边界拦，仓储层保持宽松
     const attach = await ctx.repo.checkSiteCategoryAttachment(parsed.data.categoryId);
-    if (!attach.ok) { reply.code(400); return { error: attach.error }; }
+    if (!attach.ok) { return sendError(reply, 400, undefined, attach.error); }
 
     // URL 去重：导航站最常见的脏数据来源
     const dup = await ctx.repo.findSiteByUrl(parsed.data.url);
-    if (dup) { reply.code(409); return { error: "该网址已存在", siteId: dup.id, site: dup }; }
+    if (dup) { return { ...sendError(reply, 409, undefined, "该网址已存在", undefined), siteId: dup.id, site: dup }; }
 
     const site = await ctx.repo.createSite({
       ...parsed.data,
@@ -712,25 +751,24 @@ ${peerContext}
   app.patch("/api/sites/:id", { config: { scope: "write" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const parsed = siteInput.partial().safeParse(req.body ?? {});
-    if (!parsed.success) { reply.code(400); return { error: "参数无效", detail: parsed.error.issues }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "参数无效", parsed.error.issues); }
     let patch = parsed.data;
     if (patch.categoryId !== undefined) {
       const attach = await ctx.repo.checkSiteCategoryAttachment(patch.categoryId);
-      if (!attach.ok) { reply.code(400); return { error: attach.error }; }
+      if (!attach.ok) { return sendError(reply, 400, undefined, attach.error); }
       // 校验器允许传 slug，落库必须是解析后的真实 id，否则 category_id 悬空
       if (attach.categoryId) patch = { ...patch, categoryId: attach.categoryId };
     }
     const before = await ctx.repo.getSite(id);
-    if (!before) { reply.code(404); return { error: "站点不存在" }; }
+    if (!before) { return sendError(reply, 404, undefined, "站点不存在"); }
     if (patch.url !== undefined && patch.url !== before.url) {
       const dup = await ctx.repo.findSiteByUrl(patch.url);
       if (dup && dup.id !== id) {
-        reply.code(409);
-        return { error: "该网址已存在", siteId: dup.id, site: dup };
+        return { ...sendError(reply, 409, undefined, "该网址已存在", undefined), siteId: dup.id, site: dup };
       }
     }
     const site = await ctx.repo.updateSite(id, patch);
-    if (!site) { reply.code(404); return { error: "站点不存在" }; }
+    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
     await indexSite(ctx, site.id, site.title, site.description ?? null, site.url);
     // URL 变了就入队单站复查：巡检刷新队列按「最久未查」排序、不给 broken
     // 站优先权（jobs.ts patrolTargets），只改 URL 不复查会让修好的链接长期
@@ -771,17 +809,17 @@ ${peerContext}
    */
   app.post("/api/sites/bulk", { config: { scope: "admin" } }, async (req, reply) => {
     const body = SiteBulkInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const { op, ids, dryRun } = body.data;
-    if (op === "setCategory" && !body.data.categoryId) { reply.code(400); return { error: "setCategory 需要 categoryId" }; }
+    if (op === "setCategory" && !body.data.categoryId) { return sendError(reply, 400, undefined, "setCategory 需要 categoryId"); }
     // 目标必须能挂站点；校验允许传 slug，落库要用解析后的真实 id，否则 category_id 悬空
     let targetCategoryId = body.data.categoryId;
     if (op === "setCategory") {
       const attach = await ctx.repo.checkSiteCategoryAttachment(body.data.categoryId);
-      if (!attach.ok) { reply.code(400); return { error: attach.error }; }
+      if (!attach.ok) { return sendError(reply, 400, undefined, attach.error); }
       targetCategoryId = attach.categoryId ?? body.data.categoryId;
     }
-    if (op === "setStatus" && !body.data.status) { reply.code(400); return { error: "setStatus 需要 status" }; }
+    if (op === "setStatus" && !body.data.status) { return sendError(reply, 400, undefined, "setStatus 需要 status"); }
 
     // 逐个解析存在性：不存在的 id 计入 plan 的 skip，不整批失败——
     // 批量场景下部分目标已被人删掉是常态，报错会让操作方无法完成剩余部分
@@ -825,7 +863,7 @@ ${peerContext}
    */
   app.post("/api/sites/batch", { config: { scope: "write", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const body = SiteBatchInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const cats = await ctx.repo.listCategories();
     // 可挂集合 = 有父级的类目 + 兜底「未分类」，id 和 slug 都认（与 MCP batch_import 同口径）。
@@ -916,7 +954,7 @@ ${peerContext}
     });
 
     reply.code(201);
-    return { success: true, created, duplicates, categoryDegraded: degraded, sites: createdSites };
+    return { ok: true, created, duplicates, categoryDegraded: degraded, sites: createdSites };
   });
 
   /**
@@ -974,8 +1012,53 @@ ${peerContext}
         .map((it) => `ID=${it.id} | 标题=${it.title} | URL=${it.url}${it.folder ? ` | 原文件夹=${it.folder}` : ""}`)
         .join("\n");
 
+      /**
+       * 本地规则归类（AI 不可用/失败时的真兜底）：标题/URL/原文件夹与
+       * 合法分类标签、slug 词元做确定性匹配。命中才给 slug，无命中如实
+       * 留空——宁可让用户在导入预览里手选，也不编造分类。简介不生成
+       * （本地规则写不出可信简介，留空比模板话术诚实）。
+       */
+      const classifyLocally = () =>
+        items.map((it) => {
+          const title = it.title.toLowerCase();
+          const folder = it.folder.toLowerCase();
+          const text = `${title} ${it.url.toLowerCase()} ${folder}`;
+          let bestSlug = "";
+          let bestScore = 0;
+          for (const [slug, label] of validSlugs.entries()) {
+            const labelLc = label.toLowerCase();
+            let score = 0;
+            if (folder && folder === labelLc) score += 5;
+            if (labelLc.length >= 2 && (title.includes(labelLc) || folder.includes(labelLc))) score += 3;
+            for (const token of slug.toLowerCase().split(/[-_]+/)) {
+              if (token.length >= 3 && text.includes(token)) score += 2;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestSlug = slug;
+            }
+          }
+          // 置信度分档供前端决定是否自动采纳：文件夹精确命中/多信号叠加为 high，
+          // 单信号命中为 medium，无命中如实 none 且 slug 留空（不编造）。
+          const confidence = bestScore >= 5 ? "high" : bestScore >= 3 ? "medium" : "none";
+          return {
+            id: it.id,
+            categorySlug: confidence === "none" ? "" : bestSlug,
+            description: "",
+            tags: [] as string[],
+            source: "local" as const,
+            confidence,
+          };
+        });
+      const localFallback = (reason: string) => {
+        req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
+        return { success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
+      };
+
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
+      // 模型未就绪（无 Key 本地端点/备用池都不可用）直接本地兜底，不占配额
+      if (!llmProviderReadyAny(llm)) return localFallback("llm_not_ready");
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
       if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
@@ -1045,19 +1128,34 @@ ${bookmarkLines}
           })
           .filter((r) => r.id);
 
+        // 合并口径（来源标注到条目级，前端可按来源决定采纳策略）：
+        //   - AI 给出合法 slug → source:"ai"，原样采纳；
+        //   - AI 漏答该条目，或 slug 经模糊修正后仍为空 → 本地规则补 slug，
+        //     source:"local"（AI 的 description/tags 若有则保留）；
+        //   - 任一条目用了本地结果 → 响应级 fallback:true，如实告知整批含兜底。
+        const localById = new Map(classifyLocally().map((r) => [r.id, r]));
+        let usedLocal = false;
+        const merged = items.map((it) => {
+          const ai = normalized.find((r) => r.id === it.id);
+          if (ai && ai.categorySlug) return { ...ai, source: "ai" as const };
+          const local = localById.get(it.id)!;
+          usedLocal = true;
+          return ai
+            ? { ...local, description: ai.description || local.description, tags: ai.tags.length > 0 ? ai.tags : local.tags }
+            : local;
+        });
         return {
           success: true,
-          results: normalized,
+          results: merged,
           model: res.model,
+          ...(usedLocal ? { fallback: true } : {}),
           latencyMs: res.latencyMs,
         };
       } catch (err) {
+        // 真兜底：返回本地规则结果。旧实现返 502 且响应里没有任何本地
+        // 结果，却谎称「已保留本地智能规则匹配结果」——文案与事实不符。
         req.log.warn({ err: String(err) }, "AI 批量书签归类失败");
-        reply.code(502);
-        return {
-          error: "AI 批量归类暂时不可用，已保留本地智能规则匹配结果",
-          detail: err instanceof Error ? err.message : String(err),
-        };
+        return localFallback(err instanceof Error ? err.message : String(err));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

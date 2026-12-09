@@ -100,7 +100,7 @@ describe("U-392 配方卡分层行在搜索浮层内强制纵向", () => {
     };
     walk(join(ROOT, "src"));
     expect(hits).toHaveLength(1);
-    expect(hits[0].replace(/\\/g, "/")).toContain("src/components/search-palette.tsx");
+    expect(hits[0].replace(/\\/g, "/")).toContain("src/components/search/InstantIntentCard.tsx");
   });
 
   it("回归锚点：触发用例的配方数据仍在（react 关键词 / 全栈前端层名）", () => {

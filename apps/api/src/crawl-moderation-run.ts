@@ -25,6 +25,7 @@ import {
 import type { AppContext } from "./context.ts";
 import { loadCrawlAiModerationPolicy } from "./crawl-moderation-policy.ts";
 import { llmProviderReadyAny, resolveLlm } from "./llm-config.ts";
+import { LlmQuotaError, reserveLlmQuota, settleLlmQuota } from "./llm-quota.ts";
 import { callLlm } from "./llm-usage.ts";
 import {
   buildModerationErrorAnalysis,
@@ -46,21 +47,29 @@ export type ModerationComplete = (provider: LlmProvider, request: {
   fetchImpl?: typeof fetch;
 }) => Promise<{ content: string; model: string }>;
 
-// 生产完成函数：经 callLlm 治理层调用系统模型，返回内容与实际应答模型
+// 生产完成函数：经 callLlm 治理层调用系统模型，返回内容与实际应答模型。
+// 系统 key 消耗先过额度闸门（P0-3 口径，与 moderation-model-evaluations/auto 同款）：
+// 预留失败抛 LlmQuotaError，由调用方记 quota_blocked / 429，绝不绕闸直调。
 function governedComplete(ctx: AppContext, scenario: string): ModerationComplete {
   return async (_provider, request) => {
     const resolved = await resolveLlm(ctx, null);
-    const res = await callLlm(ctx, resolved, {
-      scenario,
-      messages: request.messages,
-      temperature: request.temperature,
-      maxTokens: request.maxTokens,
-      json: true,
-      signal: request.signal,
-      deadlineAt: request.deadlineAt,
-      fetchImpl: request.fetchImpl,
-    });
-    return { content: res.content, model: res.model };
+    const quota = await reserveLlmQuota(ctx, null, { source: resolved.source, estimatedTokens: 1800 });
+    if (!quota.ok) throw quota.error;
+    try {
+      const res = await callLlm(ctx, resolved, {
+        scenario,
+        messages: request.messages,
+        temperature: request.temperature,
+        maxTokens: request.maxTokens,
+        json: true,
+        signal: request.signal,
+        deadlineAt: request.deadlineAt,
+        fetchImpl: request.fetchImpl,
+      });
+      return { content: res.content, model: res.model };
+    } finally {
+      await settleLlmQuota(ctx, quota.hold);
+    }
   };
 }
 
@@ -158,7 +167,7 @@ export async function runCrawlModeration(
       summary.completed++;
     } catch (err) {
       if (options.signal?.aborted) break;
-      const quota = err instanceof LlmError && err.code === "rate_limit";
+      const quota = err instanceof LlmQuotaError || (err instanceof LlmError && err.code === "rate_limit");
       const status = quota ? "quota_blocked" : "error";
       await recordCrawlAiModerationDecision(ctx.repo, {
         id: randomUUID(), candidateId: candidate.id, decisionSource: "ai", mode: "shadow",
@@ -205,6 +214,7 @@ export async function runModerationEvaluation(
   const cases: Array<{ id: string; expected: "approve" | "reject" | "review"; actual: "approve" | "reject" | "review"; expectedRisk: boolean; actualRisk: boolean }> = [];
   let calls = 0;
   let failedCalls = 0;
+  let quotaError: LlmQuotaError | null = null;
   let model = resolved.provider.model;
   for (const row of sample) {
     if (options.signal?.aborted) break;
@@ -234,12 +244,18 @@ export async function runModerationEvaluation(
         expectedRisk: Boolean(row.final_risk),
         actualRisk: prediction.actualRisk,
       });
-    } catch {
+    } catch (err) {
       calls++;
       failedCalls++;
+      // 额度耗尽后继续逐条重试只会重复撞闸：停手，已完成样本照常出指标；
+      // 一条都没完成时把额度错误上抛，路由层据此回 429 而不是误报「模型不可用」。
+      if (err instanceof LlmQuotaError) { quotaError = err; break; }
     }
   }
-  if (cases.length === 0) return null;
+  if (cases.length === 0) {
+    if (quotaError) throw quotaError;
+    return null;
+  }
   const evaluation = evaluateSiteModerationGoldSet(cases);
   const metrics: Record<string, unknown> = {
     sampleSize: cases.length,

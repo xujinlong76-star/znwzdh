@@ -8,9 +8,10 @@
 import { enrichUrl } from "@navhub/ai";
 import { sanitizeIconUrl } from "@navhub/core";
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../../llm-quota.ts";
 import { resolveLlm, enrichLlmOf } from "../../llm-config.ts";
-import { callLlm } from "../../llm-usage.ts";
+import { createEnrichLlmCall } from "../../llm-usage.ts";
 import { indexSite } from "../../index-site.ts";
 
 /**
@@ -20,46 +21,34 @@ import { indexSite } from "../../index-site.ts";
  */
 export async function handleRefetchMetadata(
   ctx: AppContext,
-  payload: { siteId?: string; llm?: boolean }
+  payload: { siteId?: string; llm?: boolean },
+  run?: JobRunHandle
 ): Promise<void> {
+  if (run?.shouldStop()) return;
   if (!payload.siteId) throw new Error("refetch_metadata 需要 siteId");
   const site = await ctx.repo.getSite(payload.siteId);
   if (!site) throw new Error("站点不存在: " + payload.siteId);
 
   const quota = payload.llm === true ? await reserveLlmQuota(ctx, null) : null;
-  const useLlm = quota?.ok === true;
-  const aiSkipped = quota && !quota.ok ? "quota" : null;
+  const quotaBlocked = quota !== null && !quota.ok;
   const hold = quota && quota.ok ? quota.hold : null;
-  const resolved = useLlm ? await resolveLlm(ctx) : null;
+  // 额度到顶也解析模型：缓存命中零花费，仍可富化（cacheOnly 未命中降级启发式）
+  const resolved = payload.llm === true ? await resolveLlm(ctx) : null;
   const enriched = await enrichUrl(site.url, {
     llm: resolved ? enrichLlmOf(resolved) : undefined,
     guard: ctx.config.fetch,
-    heuristicOnly: !useLlm,
+    heuristicOnly: payload.llm !== true,
     /**
-     * P6：富化调用走统一网关 callLlm，不再直连 chatCompletion + onLlmCall 回调。
-     * 用量（scenario job_enrich）、备用池轮换、思考记账都由网关负责；
-     * onLlmCall 不再传——网关自己记用量，两边都记会让一次调用在大盘上出现两次。
-     * 备用池轮换仍由 enrichUrl 的外层循环驱动（每跳一次网关调用），这里
-     * fallbacks 传空，避免网关内部再轮换一次造成重复尝试。
+     * 富化调用走统一网关 callLlm（与 HTTP 入口同一适配器）：用量
+     * （scenario job_enrich）、备用池轮换、RetryBudget、思考记账与
+     * 响应缓存都由网关负责；轮换在网关内部按完整备用池驱动，
+     * enrichUrl 外层不再逐家重试。
      */
-    llmCall: resolved
-      ? (provider, opts) =>
-          callLlm(
-            ctx,
-            { provider, fallbacks: [], source: resolved.source },
-            {
-              scenario: "job_enrich",
-              identity: null,
-              messages: opts.messages,
-              temperature: opts.temperature,
-              maxTokens: opts.maxTokens,
-              json: opts.json,
-              thinking: opts.thinking,
-              deadlineAt: opts.deadlineAt,
-            },
-          )
-      : undefined,
+    llmCall: resolved ? createEnrichLlmCall(ctx, resolved, null, "job_enrich", { cacheOnly: quotaBlocked }) : undefined,
+
   }).finally(() => settleLlmQuota(ctx, hold));
+  // 缓存命中时 AI 实际服务了这次富化，不再记 aiSkipped
+  const aiSkipped = quotaBlocked && enriched.provenance !== "llm" ? "quota" : null;
 
   const stale = 30 * 86_400_000;
   // 判定元数据是否超 30 天未更新

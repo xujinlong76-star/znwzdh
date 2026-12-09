@@ -403,7 +403,6 @@ export function compactOperationLog(
    */
   type LatestWrite = { op: CRDTOperation; orderTs: number }
   const latestByKey = new Map<string, LatestWrite>()
-  // 记下某 LWW 键的最后一条有效写入（压缩时只保留它）；无效写入不记
   const remember = (key: string, op: CRDTOperation, valid = true, orderTs = op.timestamp) => {
     if (!valid) return
     const prev = latestByKey.get(key)
@@ -416,7 +415,6 @@ export function compactOperationLog(
   // 分类删除还会清除该分类的 pin/site。即使分类随后重建，也必须保留最新删除屏障，
   // 否则与老 peer 合流时，删除时间点之前的跨键正值会重新挂到重建分类下。
   const latestCategoryDelete = new Map<string, LatestWrite>()
-  // 记下某分类的最新删除（跨 pin/site 键的屏障，防止合流时旧正值复活）
   const rememberCategoryDelete = (categoryId: string, op: CRDTOperation) => {
     const prev = latestCategoryDelete.get(categoryId)
     if (!prev || op.timestamp >= prev.orderTs) {
@@ -605,11 +603,18 @@ export type CrdtOperation<T = any> = CRDTOperation<T>
 export type VectorClock = Record<string, number>
 
 /**
- * 比较两个向量时钟的因果关系。
- * @param a 向量时钟 A（clientId → 已见序号）
- * @param b 向量时钟 B（clientId → 已见序号）
- * @returns EQUAL 相等；GREATER A 更新；LESS B 更新；CONCURRENT 互有大小（并发）
+ * 从操作载荷里安全读取 seq：载荷是跨端 JSON，seq 缺失或非数字时返回 undefined，
+ * 调用方走本地时钟兜底（旧写法 `(payload as any)?.seq` 在 seq 为字符串时会把
+ * Math.max 毒成 NaN，这里收紧为仅数字才认）。
  */
+function payloadSeq(payload: unknown): number | undefined {
+  if (payload && typeof payload === 'object' && 'seq' in payload) {
+    const seq = (payload as { seq?: unknown }).seq
+    return typeof seq === 'number' ? seq : undefined
+  }
+  return undefined
+}
+
 export function compareVectorClocks(
   a: VectorClock,
   b: VectorClock
@@ -640,23 +645,19 @@ export class CrdtStore {
     { id: string; url: string; title: string; categoryId: string; deleted?: boolean; updatedAt: number }
   >()
 
-  // 新建本地 CRDT 存储：初始化本端时钟（序号从 0 起）
   constructor(clientId: string) {
     this.clientId = clientId
     this.clock[clientId] = 0
   }
 
-  // 返回本端向量时钟的副本（调用方改了不影响内部状态）
   getVectorClock(): VectorClock {
     return { ...this.clock }
   }
 
-  // 返回本地操作日志的副本
   getOperations(): CRDTOperation[] {
     return [...this.operations]
   }
 
-  // 本地新增站点：生成 UPSERT_CUSTOM_SITE 操作记入日志与本地索引，返回站点 id
   addSite(site: { url: string; title: string; categoryId: string; id?: string }): string {
     const id = site.id || `site_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const nextSeq = (this.clock[this.clientId] ?? 0) + 1
@@ -679,23 +680,20 @@ export class CrdtStore {
     return id
   }
 
-  // 按 URL 查本地站点；不存在或已删除返回 undefined
   getSiteByUrl(url: string) {
     const s = this.sites.get(url)
     if (!s || s.deleted) return undefined
     return s
   }
 
-  // 列出本地未删除的全部站点
   getActiveSites() {
     return Array.from(this.sites.values()).filter((s) => !s.deleted)
   }
 
-  // 取远端时钟之后的新操作（增量同步用）：有 seq 按 seq 比，否则按本端计数比
   getDeltaSince(remoteClock: VectorClock): CRDTOperation[] {
     return this.operations.filter((op) => {
       const remoteCount = remoteClock[op.clientId] ?? 0
-      const opSeq = (op.payload as any)?.seq
+      const opSeq = payloadSeq(op.payload)
       if (typeof opSeq === 'number') {
         return opSeq > remoteCount
       }
@@ -704,13 +702,12 @@ export class CrdtStore {
     })
   }
 
-  // 应用一批远端操作：去重后记入日志并推进向量时钟，更新本地站点索引；返回实际应用条数
   applyRemoteBatch(ops: CRDTOperation[]): number {
     let applied = 0
     for (const op of ops) {
       if (this.operations.some((existing) => existing.id === op.id)) continue
       this.operations.push(op)
-      const opSeq = (op.payload as any)?.seq ?? ((this.clock[op.clientId] ?? 0) + 1)
+      const opSeq = payloadSeq(op.payload) ?? ((this.clock[op.clientId] ?? 0) + 1)
       this.clock[op.clientId] = Math.max(this.clock[op.clientId] ?? 0, opSeq)
       if (op.type === 'UPSERT_CUSTOM_SITE' && op.payload?.site) {
         const s = op.payload.site

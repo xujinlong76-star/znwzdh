@@ -1,0 +1,317 @@
+/**
+ * 短剧统一数据展示层（2026-11-30 短剧重构 P2-4 / C 线）。
+ *
+ * /drama 页的唯一数据源：GET /api/drama/unified（构建时清洗产物
+ * data/dist/dramas.unified.json 的原样返回）。本模块只做展示层重组——
+ * 按统一 JSON 里已有的字段分组、排序、格式化，绝不自带归一化 / 去重 /
+ * 季解析 / 题材别名逻辑：
+ *  - 续季分组只按 item.normalizedBaseTitle（构建时已算好）聚组，
+ *    组内按 item.season（构建时已算好）排序；
+ *  - 形态只读 item.format；题材只读 item.genres 原值（构建时已归一）；
+ *  - 榜单只读 item.chart 的 metricType / rank / metricValue / favorites /
+ *    isPeakMetric（历史峰值标记，2026-11-30 E 线：原始 metric 文本含
+ *    “最高热度”的行才有，榜单区据此贴「历史峰值·待复核」徽章）；
+ *  - 排播只读 item.schedule 的 status / releaseDate / expectedMonth /
+ *    previousDate / leftReserveListAt。
+ * 字典的唯一实现仍在 scripts/adaptDramas.ts，前端不得有副本。
+ */
+import { dramaTitleMatches } from "./drama-search";
+import { isDramaIdKey, normalizeDramaTitle } from "./watchlist";
+
+/** 与 scripts/adaptDramas.ts 的 Drama 同形（前端只消费、不重算）。 */
+export type UnifiedDramaFormat = "live_action" | "comic_long";
+export type UnifiedMonetization = "ad_free" | "freemium" | "vip" | "unknown";
+
+export interface UnifiedDrama {
+  id: string;
+  title: string;
+  normalizedBaseTitle: string;
+  season: number;
+  format: UnifiedDramaFormat;
+  totalEpisodes?: number;
+  platforms: string[];
+  monetization: UnifiedMonetization;
+  genres: string[];
+  chart?: {
+    rank: number;
+    metricType: "heat" | "search_index";
+    metricValue: number;
+    /** 历史峰值标记：原始 metric 文本含“最高热度”时为 true（见 scripts/adaptDramas.ts）。 */
+    isPeakMetric?: boolean;
+    favorites?: number;
+    likes?: number;
+  };
+  schedule?: {
+    status: "upcoming" | "delayed" | "suspected_live" | "released";
+    releaseDate?: string;
+    expectedMonth?: string;
+    previousDate?: string;
+    leftReserveListAt?: string;
+  };
+  externalUrl?: string;
+}
+
+/** GET /api/drama/unified 的返回体（与 apps/api/src/routes/drama-unified.ts 同形）。 */
+export interface DramaUnifiedResponse {
+  ok: true;
+  status: "ok" | "empty";
+  snapshotDate: string | null;
+  total: number;
+  items: UnifiedDrama[];
+  error?: string;
+}
+
+/** 统一 JSON 的 dr_ 哈希 id 形状（scripts/adaptDramas.ts 的 makeStableId）。 */
+export const DRAMA_ID_PREFIX = "dr_";
+
+/** 续季分组：按已有的 normalizedBaseTitle 聚组，组内按已有的 season 升序。 */
+export function groupSequels(
+  items: readonly UnifiedDrama[],
+): Map<string, UnifiedDrama[]> {
+  const groups = new Map<string, UnifiedDrama[]>();
+  for (const item of items) {
+    const list = groups.get(item.normalizedBaseTitle) ?? [];
+    list.push(item);
+    groups.set(item.normalizedBaseTitle, list);
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => a.season - b.season || a.title.localeCompare(b.title, "zh-CN"));
+  }
+  return groups;
+}
+
+/** 同一 IP 的其它季（不含自身）：榜单卡 / 热门剧卡的续季互链用。 */
+export function sequelLinksFor(
+  drama: UnifiedDrama,
+  groups: ReadonlyMap<string, readonly UnifiedDrama[]>,
+): UnifiedDrama[] {
+  return (groups.get(drama.normalizedBaseTitle) ?? []).filter(
+    (d) => d.id !== drama.id,
+  );
+}
+
+/** 热度值格式化：统一 JSON 的 metricValue 是原始数值（如 84850000），展示沿用旧口径的“万”单位。 */
+export function formatDramaMetricValue(metricValue: number): string {
+  if (!Number.isFinite(metricValue) || metricValue <= 0) return "0万";
+  const inWan = metricValue / 10000;
+  return `${Number.isInteger(inWan) ? inWan : inWan.toFixed(1)}万`;
+}
+
+/** 集数文案：统一 JSON 只有总集数（无已更集数），只写核实过的总数，未核实不编。 */
+export function unifiedEpisodeText(drama: UnifiedDrama): string {
+  if (drama.totalEpisodes !== undefined && drama.totalEpisodes > 0) {
+    return `共 ${drama.totalEpisodes} 集`;
+  }
+  return "集数未核实";
+}
+
+export interface UnifiedRankings {
+  /** 热播榜：chart.metricType === 'heat'，按构建时已排好的 chart.rank 升序。 */
+  heat: UnifiedDrama[];
+  /** 热搜榜：chart.metricType === 'search_index'，按 chart.rank 升序。 */
+  search: UnifiedDrama[];
+  /**
+   * 收藏榜：统一 JSON 没有独立的收藏榜单，只有 chart.favorites 字段——
+   * 这里按 favorites 降序排快照内有收藏数的剧，并在界面上写明是快照内排序、
+   * 不是源站收藏榜原榜（与三路 live 的差异见 P2-4 差异清单）。
+   */
+  favorites: UnifiedDrama[];
+}
+
+export function deriveUnifiedRankings(
+  items: readonly UnifiedDrama[],
+): UnifiedRankings {
+  const heat = items
+    .filter((d) => d.chart?.metricType === "heat")
+    .sort((a, b) => (a.chart?.rank ?? 999) - (b.chart?.rank ?? 999));
+  const search = items
+    .filter((d) => d.chart?.metricType === "search_index")
+    .sort((a, b) => (a.chart?.rank ?? 999) - (b.chart?.rank ?? 999));
+  const favorites = items
+    .filter((d) => d.chart?.favorites !== undefined && d.chart.favorites !== null)
+    .sort((a, b) => (b.chart?.favorites ?? 0) - (a.chart?.favorites ?? 0));
+  return { heat, search, favorites };
+}
+
+export interface UnifiedCalendarDay {
+  date: string;
+  label: string;
+  items: UnifiedDrama[];
+}
+
+export interface UnifiedCalendarMonth {
+  month: string;
+  label: string;
+  overdue: boolean;
+  items: UnifiedDrama[];
+}
+
+export interface UnifiedCalendar {
+  /** 改档雷达：schedule.previousDate 有值的剧（构建时已记录改档前日期）。 */
+  rescheduled: UnifiedDrama[];
+  /** 近 14 天时间轴：快照日起 14 天内有 releaseDate 的待播剧，按日分组。 */
+  timeline: UnifiedCalendarDay[];
+  /** 月份待定：只有 expectedMonth、无 releaseDate 的待播剧，按月分组。 */
+  monthGroups: UnifiedCalendarMonth[];
+  /** 刚开播：schedule.status === 'suspected_live'（离开预约榜的推断）。 */
+  justLaunched: UnifiedDrama[];
+  /** 延期未播：schedule.status === 'delayed'。 */
+  delayed: UnifiedDrama[];
+}
+
+function addDaysISO(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00+08:00`);
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = `${d.getMonth() + 1}`.padStart(2, "0");
+  const day = `${d.getDate()}`.padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function monthLabel(month: string): string {
+  const m = month.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return month;
+  return `${Number(m[1])}年${Number(m[2])}月`;
+}
+
+function dayLabel(date: string): string {
+  const d = new Date(`${date}T00:00:00+08:00`);
+  const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+  return `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日 周${weekdays[d.getDay()]}`;
+}
+
+/**
+ * 排播情报站重组（展示层）：只按 schedule 既有字段分组。
+ * referenceDate 取快照的 snapshotDate（统一 JSON 是每日快照，时间轴以快照日为准，
+ * 不拿客户端今天去套快照——快照日之后才看页的用户看到的仍是快照当日的 14 天窗）。
+ */
+export function deriveUnifiedCalendar(
+  items: readonly UnifiedDrama[],
+  snapshotDate: string | null,
+): UnifiedCalendar {
+  const reference = snapshotDate ?? new Date().toISOString().slice(0, 10);
+  const windowEnd = addDaysISO(reference, 13);
+  const currentMonth = reference.slice(0, 7);
+
+  const rescheduled: UnifiedDrama[] = [];
+  const timelineByDate = new Map<string, UnifiedDrama[]>();
+  const monthByKey = new Map<string, UnifiedDrama[]>();
+  const justLaunched: UnifiedDrama[] = [];
+  const delayed: UnifiedDrama[] = [];
+
+  for (const item of items) {
+    const s = item.schedule;
+    if (!s) continue;
+    if (s.previousDate) rescheduled.push(item);
+    if (s.status === "suspected_live") {
+      justLaunched.push(item);
+      continue;
+    }
+    if (s.status === "delayed") {
+      delayed.push(item);
+      continue;
+    }
+    if (s.status !== "upcoming") continue;
+    if (s.releaseDate && s.releaseDate >= reference && s.releaseDate <= windowEnd) {
+      const list = timelineByDate.get(s.releaseDate) ?? [];
+      list.push(item);
+      timelineByDate.set(s.releaseDate, list);
+    } else if (!s.releaseDate && s.expectedMonth) {
+      const list = monthByKey.get(s.expectedMonth) ?? [];
+      list.push(item);
+      monthByKey.set(s.expectedMonth, list);
+    }
+  }
+
+  const timeline: UnifiedCalendarDay[] = [...timelineByDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, dayItems]) => ({
+      date,
+      label: dayLabel(date),
+      items: [...dayItems].sort((a, b) => a.title.localeCompare(b.title, "zh-CN")),
+    }));
+  const monthGroups: UnifiedCalendarMonth[] = [...monthByKey.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, monthItems]) => ({
+      month,
+      label: monthLabel(month),
+      overdue: month < currentMonth,
+      items: [...monthItems].sort((a, b) => a.title.localeCompare(b.title, "zh-CN")),
+    }));
+  rescheduled.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+  justLaunched.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+  delayed.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+  return { rescheduled, timeline, monthGroups, justLaunched, delayed };
+}
+
+/**
+ * 题材 chips：只计主网格（热门剧真人区）——与旧 dramaGenreOptions（P1-3）
+ * 同一口径，只是语料从 featured 18 部换成统一 JSON 的 live_action。
+ * 漫剧不进 chips（不在主网格里）；榜单条目不进 chips（只在榜单区展示）。
+ */
+export function unifiedGenreOptions(
+  items: readonly UnifiedDrama[],
+): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const drama of items) {
+    if (drama.format !== "live_action") continue;
+    for (const g of drama.genres ?? []) counts.set(g, (counts.get(g) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-CN"));
+}
+
+export type UnifiedFormatFilter = "all" | "live_action" | "comic_long";
+
+/** 热门剧过滤：题材（无题材的剧不参与题材筛选）+ 剧名 + 形态；与旧 filterFeaturedDramas 同口径。 */
+export function filterUnifiedDramas(
+  items: readonly UnifiedDrama[],
+  query: string,
+  genre: string,
+  format: UnifiedFormatFilter = "all",
+): UnifiedDrama[] {
+  const q = query.trim();
+  return items.filter(
+    (d) =>
+      (format === "all" || d.format === format) &&
+      (genre === "" || (d.genres ?? []).includes(genre)) &&
+      dramaTitleMatches(d.title, q),
+  );
+}
+
+/** 热门剧主网格排序：有榜单热度值的在前（按 metricValue 降序），其余按剧名。 */
+export function sortUnifiedGrid(
+  items: readonly UnifiedDrama[],
+): UnifiedDrama[] {
+  return [...items].sort(
+    (a, b) =>
+      (b.chart?.metricValue ?? 0) - (a.chart?.metricValue ?? 0) ||
+      a.title.localeCompare(b.title, "zh-CN"),
+  );
+}
+
+/**
+ * 平台区统一数据计数：平台名（统一 JSON 里构建时已归一，如“红果”）与导航站
+ * 标题（“红果短剧”）按包含关系匹配——这是展示层字符串匹配，不是第二份
+ * 平台别名表（别名归一仍只在 adaptDramas.ts 里做）。
+ * 返回统一 JSON 里该平台名出现过的剧数；没有的返回 0（不编）。
+ */
+export function countUnifiedDramasForSite(
+  siteTitle: string,
+  items: readonly UnifiedDrama[],
+): number {
+  const site = normalizeDramaTitle(siteTitle).replace(/\s+/g, "");
+  if (!site) return 0;
+  let count = 0;
+  for (const item of items) {
+    for (const platform of item.platforms ?? []) {
+      const p = normalizeDramaTitle(platform).replace(/\s+/g, "");
+      if (p && (site.includes(p) || p.includes(site))) {
+        count += 1;
+        break;
+      }
+    }
+  }
+  return count;
+}

@@ -53,9 +53,12 @@ describe('接线：首页与 /me/history 复用同一云端外壳', () => {
     expect(hasImport(homePage, '@/components/handoff-card-with-cloud')).toBe(false)
     expect(homePage).not.toContain('<HandoffCardWithCloud />')
     expect(homePage).not.toContain('todaySlots')
+    // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
+    // 懒加载行为本身未变；动态导入锚点改读 lazy 桶，挂载顺序仍在 nav 里钉。
+    const lazy = overlaySource('src/components/navigation-content-lazy.tsx')
     const nav = overlaySource('src/components/navigation-content.tsx')
-    expect(nav).toContain("() => import('@/components/handoff-card-with-cloud')")
-    expect(nav).toContain('{ ssr: false')
+    expect(lazy).toContain("() => import('@/components/handoff-card-with-cloud')")
+    expect(lazy).toContain('{ ssr: false')
     expect(nav).toContain('<HandoffCardWithCloudContent />')
     const briefAt = nav.indexOf('BriefStripContent')
     const cardAt = nav.indexOf('HandoffCardWithCloudContent')

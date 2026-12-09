@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { evaluateSiteModerationGoldSet, moderateSiteWithAi, type ChatMessage, type LlmProvider } from "@navhub/ai";
 import {
   countSiteDiscoveryCandidates, getSiteDiscoveryCandidateForUpdate,
   recordCrawlAiModerationDecision, listCrawlAiModerationDecisions,
@@ -13,11 +14,15 @@ import { canonicalizeUrl, httpUrl } from "@navhub/core";
 import { indexSite } from "../index-site.ts";
 import { runModerationEvaluation } from "../crawl-moderation-run.ts";
 import type { AppContext } from "../context.ts";
+import { resolveLlm, llmProviderReady, type LlmSource } from "../llm-config.ts";
+import { LlmQuotaError, reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
+import { callLlm } from "../llm-usage.ts";
 import {
   loadCrawlAiModerationPolicy,
   saveCrawlAiModerationPolicy,
   CrawlModerationPolicyInputSchema,
 } from "../crawl-moderation-policy.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 对正式金标集做稳定抽样：相同数据集重复运行时选中相同样本。 */
 export function selectGoldEvaluationSample<T extends Record<string, unknown>>(rows: readonly T[], limit = 20): T[] {
@@ -27,7 +32,6 @@ export function selectGoldEvaluationSample<T extends Record<string, unknown>>(ro
     category:String(row.category ?? "unknown").trim().slice(0,80) || "unknown" }));
   const selected:T[] = [];
   const selectedIds = new Set<string>();
-  // 取一条候选入选：未满上限且未取过才入选
   const take = (item:typeof keyed[number] | undefined) => {
     if (!item || selected.length >= bounded || selectedIds.has(String(item.row.id))) return;
     selected.push(item.row); selectedIds.add(String(item.row.id));
@@ -70,7 +74,6 @@ export function moderationVerdictToPrediction(result: { verdict: "auto_approve" 
 }
 /** 成本未知时保留 null，绝不把未配置单价伪装成免费。 */
 export function summarizeModerationEvaluationUsage(row: Record<string, unknown>) {
-  // 取非负数：非法值按 0 计
   const numberOrZero = (value: unknown) => { const parsed = Number(value); return Number.isFinite(parsed) ? Math.max(0,parsed) : 0; };
   const calls = numberOrZero(row.calls), promptTokens = numberOrZero(row.prompt_tokens), completionTokens = numberOrZero(row.completion_tokens);
   const pricedCalls = Math.min(calls,numberOrZero(row.priced_calls));
@@ -152,7 +155,6 @@ export function selectStratifiedCrawlCandidates<T extends { category: string; so
   return selected;
 }
 
-// 提取 AI 审核证据：状态 / 结论 / 置信度归一化到白名单取值，缺失返回 null
 function moderationEvidenceOf(evidence: Record<string, unknown>): Record<string, unknown> | null {
   const raw = evidence.aiModeration;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -175,7 +177,6 @@ function moderationEvidenceOf(evidence: Record<string, unknown>): Record<string,
   };
 }
 
-// 注册抓取运营路由：候选审核、AI 审核分析、金标案例与策略（全部 admin）
 export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   app.get("/api/admin/crawl/overview", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
@@ -189,7 +190,6 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       ctx.repo.raw("SELECT decision_source, COUNT(*) AS total FROM crawl_ai_moderation_decisions WHERE created_at >= ? GROUP BY decision_source", [Date.now()-24*60*60_000]),
       ctx.repo.raw("SELECT COUNT(DISTINCT ai.candidate_id) AS total FROM crawl_ai_moderation_decisions ai JOIN crawl_ai_moderation_decisions human ON human.candidate_id = ai.candidate_id AND human.decision_source = 'human' AND human.created_at > ai.created_at WHERE ai.decision_source = 'ai' AND ai.verdict IS NOT NULL AND ((ai.verdict = 'auto_approve' AND human.verdict <> 'approve') OR (ai.verdict = 'reject' AND human.verdict <> 'reject')) AND ai.created_at >= ?", [Date.now()-30*24*60*60_000]),
     ]);
-    // 行转计数映射：按指定键分组求和
     const countMap = (rows: Array<Record<string, unknown>>, key: string) =>
       Object.fromEntries(rows.map(row => [String(row[key]), Number(row.total ?? 0)]));
     const taskCounts = countMap(tasks, "status");
@@ -219,7 +219,8 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return {
       ok: true, generatedAt: Date.now(),
       tasks: { ...taskCounts, total: totalTasks, successRate: finished ? Math.round((taskCounts.done ?? 0)/finished*1000)/10 : null },
-      sources: { enabled: sourceCounts.true ?? 0, disabled: sourceCounts.false ?? 0 },
+      // enabled 在 SQLite 是整数 1/0、PG 是布尔 true/false，键形态不同，两边都认。
+      sources: { enabled: sourceCounts.true ?? sourceCounts["1"] ?? 0, disabled: sourceCounts.false ?? sourceCounts["0"] ?? 0 },
       candidates: candidateCounts,
       last24Hours: recentCounts,
       aiModeration: { ...aiModeration, ledger24h: ledger, humanOverturns30d: Number(overturnedRows[0]?.total ?? 0) },
@@ -231,7 +232,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const parsed = z.object({
       days: z.coerce.number().int().min(1).max(90).default(30),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "审核分析时间范围无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "审核分析时间范围无效"); }
     const since = Date.now() - parsed.data.days * 24 * 60 * 60_000;
     const rows = await ctx.repo.raw(
       `SELECT COALESCE(model, '(未标记模型)') AS model,
@@ -276,7 +277,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       limit: z.coerce.number().int().min(1).max(100).default(50),
       offset: z.coerce.number().int().min(0).max(100_000).default(0),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "审核队列筛选参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "审核队列筛选参数无效"); }
     const items = await listSiteDiscoveryCandidates(ctx.repo, parsed.data);
     const total = await countSiteDiscoveryCandidates(ctx.repo, parsed.data.status);
     return { ok: true, items: items.map(item => {
@@ -295,7 +296,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       limit: z.coerce.number().int().min(1).max(100).default(50),
       offset: z.coerce.number().int().min(0).max(100_000).default(0),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "审核历史筛选参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "审核历史筛选参数无效"); }
     const items = await listCrawlAiModerationDecisions(ctx.repo, parsed.data);
     return { ok: true, items: items.map(row => ({
       id: String(row.id), candidateId: String(row.candidate_id),
@@ -315,7 +316,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const params = z.object({ id: z.string().min(1).max(64) }).safeParse(req.params ?? {});
     const body = z.object({ decision: z.enum(["approve","reject"]), reason: z.string().trim().max(1000).optional() })
       .refine(v => v.decision !== "reject" || Boolean(v.reason?.trim()), "驳回时必须填写原因").safeParse(req.body ?? {});
-    if (!params.success || !body.success) { reply.code(400); return { ok:false,error:"审核参数无效",details:!params.success?params.error.issues:(body.error?.issues ?? []) }; }
+    if (!params.success || !body.success) { return sendError(reply, 400, undefined, "审核参数无效", !params.success?params.error.issues:(body.error?.issues ?? [])); }
     const reviewer = String(req.auth.actor ?? "admin");
     const result = await ctx.repo.withTransaction(async () => {
       const current = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
@@ -371,9 +372,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       });
       return { kind:"ok" as const, candidate:updated, siteId, siteCreated, siteStatus, createdSite };
     });
-    if (result.kind === "missing") { reply.code(404); return {ok:false,error:"候选不存在"}; }
-    if (result.kind === "conflict") { reply.code(409); return {ok:false,error:"候选已被其他审核操作处理",status:result.status}; }
-    if (result.kind === "invalid_url") { reply.code(422); return {ok:false,error:"候选 URL 不是 http(s) 绝对地址，无法入站，候选保持待审核"}; }
+    if (result.kind === "missing") { return sendError(reply, 404, undefined, "候选不存在"); }
+    if (result.kind === "conflict") { return { ...sendError(reply, 409, undefined, "候选已被其他审核操作处理"), status: result.status }; }
+    if (result.kind === "invalid_url") { return sendError(reply, 422, undefined, "候选 URL 不是 http(s) 绝对地址，无法入站，候选保持待审核"); }
     // 向量索引在事务外（与投稿入站同口径）：索引失败不回滚已入站的站点
     if (result.createdSite) {
       await indexSite(ctx, result.createdSite.id, result.createdSite.title, result.createdSite.description, result.createdSite.url);
@@ -383,7 +384,6 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return {ok:true,candidate:{id:result.candidate.id,status:result.candidate.status,reviewedAt:result.candidate.reviewedAt},
       siteId:result.siteId,siteCreated:result.siteCreated,siteStatus:result.siteStatus};
   });
-  // 金标文本清洗：含 URL / 邮箱 / 电话时直接抛错（先脱敏），否则截断
   const safeGoldText = (value: string | undefined, max: number) => {
     if (value === undefined) return undefined;
     const text = value.trim();
@@ -393,12 +393,146 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return text.slice(0,max);
   };
 
+  const redactGoldText = (value: string | undefined, max: number) => {
+    if (!value) return undefined;
+    return value
+      .replace(/https?:\/\/[^\s<>"']+/gi, "[URL已脱敏]")
+      .replace(/\bwww\.[^\s<>"']+/gi, "[URL已脱敏]")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[邮箱已脱敏]")
+      .replace(/\b(?:\+?\d[\d .()-]{7,}\d)\b/g, "[电话已脱敏]")
+      .replace(/\s+/g, " ").trim().slice(0, max);
+  };
 
+  app.post("/api/admin/crawl/moderation-gold-cases/sample-from-candidates",
+    { config: { scope: "admin", rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const body = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }).safeParse(req.body ?? {});
+      if (!body.success) { return sendError(reply, 400, undefined, "抽样数量必须为 1–100"); }
+      const rows = await ctx.repo.raw(
+        "SELECT id,url,title,description,category_id,source,evidence_json,discovered_at FROM site_discovery_candidates WHERE status = 'pending' ORDER BY discovered_at DESC,id ASC LIMIT 5000",
+      );
+      const importedRows = await ctx.repo.raw("SELECT source_fingerprint FROM crawl_moderation_gold_cases WHERE source_fingerprint LIKE 'candidate:%'");
+      const imported = new Set(importedRows.map(row => String(row.source_fingerprint)));
+      const eligibleCandidates: Array<{ row: Record<string, unknown>; evidence: Record<string, unknown>; score: number; category: string; source: string; riskBand: string; qualityBand: string }> = [];
+      let malformed = 0;
+      for (const row of rows) {
+        let evidence: Record<string, unknown>;
+        try {
+          const parsedEvidence = JSON.parse(String(row.evidence_json ?? "{}")) as unknown;
+          if (!parsedEvidence || typeof parsedEvidence !== "object" || Array.isArray(parsedEvidence)) { malformed++; continue; }
+          evidence = parsedEvidence as Record<string, unknown>;
+        } catch { malformed++; continue; }
+        const fingerprint = "candidate:" + createHash("sha256").update(String(row.id)).digest("hex");
+        if (imported.has(fingerprint)) continue;
+        const category = String(row.category_id ?? "").trim() || "未分类";
+        const source = String(row.source ?? "").trim() || "未知来源";
+        const ai = evidence.aiModeration && typeof evidence.aiModeration === "object" && !Array.isArray(evidence.aiModeration)
+          ? evidence.aiModeration as Record<string, unknown> : null;
+        const risks = ai && Array.isArray(ai.risks) ? ai.risks.filter(value => typeof value === "string" && value.trim()) : [];
+        // AI 风险线索只决定抽样分层，不会被写入人工金标标签。
+        const riskBand = risks.length ? "risk_hint" : ai?.status === "completed" ? "no_risk_hint" : "unknown";
+        const quality = scoreCrawlCandidate({ url: String(row.url ?? ""), title: row.title == null ? null : String(row.title),
+          description: row.description == null ? null : String(row.description), evidence });
+        const qualityBand = quality.score < 40 ? "low" : quality.score < 70 ? "medium" : "high";
+        eligibleCandidates.push({ row, evidence, score: quality.score, category, source, riskBand, qualityBand });
+      }
+      const selected = selectStratifiedCrawlCandidates(eligibleCandidates, body.data.limit);
+      const actor = String(req.auth.actor ?? "admin");
+      let created = 0, existing = 0, failed = 0;
+      const createdIds: string[] = [];
+      for (const item of selected) {
+        const candidateId = String(item.row.id);
+        const fingerprint = "candidate:" + createHash("sha256").update(candidateId).digest("hex");
+        const excerptValue = [item.evidence.sanitizedExcerpt,item.evidence.excerpt,item.evidence.bodyExcerpt,item.evidence.contentExcerpt]
+          .find(value => typeof value === "string" && value.trim()) as string | undefined;
+        const title = redactGoldText(item.row.title == null ? undefined : String(item.row.title), 200);
+        const description = redactGoldText(item.row.description == null ? undefined : String(item.row.description), 1000);
+        const sanitizedExcerpt = redactGoldText(excerptValue, 3000);
+        if (!title && !description && !sanitizedExcerpt) { failed++; continue; }
+        try {
+          const result = await ctx.repo.withTransaction(async () => {
+            const found = await ctx.repo.raw("SELECT id FROM crawl_moderation_gold_cases WHERE source_fingerprint = ? LIMIT 1", [fingerprint]);
+            if (found[0]) return false;
+            await createCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), sourceFingerprint: fingerprint, title, description,
+              category: item.category, sanitizedExcerpt, createdBy: actor });
+            return true;
+          });
+          if (result) { created++; createdIds.push(candidateId); imported.add(fingerprint); } else existing++;
+        } catch {
+          const found = await ctx.repo.raw("SELECT id FROM crawl_moderation_gold_cases WHERE source_fingerprint = ? LIMIT 1", [fingerprint]);
+          if (found[0]) existing++; else failed++;
+        }
+      }
+      const countBy = (key: "category" | "riskBand" | "source" | "qualityBand") => Object.fromEntries(
+        [...selected.reduce((map,item) => map.set(item[key], (map.get(item[key]) ?? 0) + 1), new Map<string,number>())].sort((a,b) => b[1]-a[1]),
+      );
+      if (createdIds.length) await ctx.repo.audit({ ip: req.ip, actor, actorKind: req.auth.kind,
+        action: "crawl.moderation_gold_stratified_import", target: "batch",
+        diff: { created: createdIds.length, candidateIds: createdIds.slice(0,100), requested: body.data.limit } });
+      return { ok: true, requested: body.data.limit, scanned: rows.length, eligible: eligibleCandidates.length,
+        selected: selected.length, created, existing, failed, malformed, distribution: { categories: countBy("category"),
+          riskHints: countBy("riskBand"), sources: countBy("source"), qualityBands: countBy("qualityBand") } };
+    },
+  );
+  app.post("/api/admin/crawl/moderation-gold-cases/from-candidate/:id",
+    { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const params = z.object({ id: z.string().min(1).max(64) }).safeParse(req.params ?? {});
+      if (!params.success) { return sendError(reply, 400, undefined, "候选 ID 无效"); }
+      const candidate = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
+      if (!candidate) { return sendError(reply, 404, undefined, "采集候选不存在"); }
+      const evidence = candidate.evidence ?? {};
+      const excerptValue = [evidence.sanitizedExcerpt, evidence.excerpt, evidence.bodyExcerpt, evidence.contentExcerpt]
+        .find(value => typeof value === "string" && value.trim()) as string | undefined;
+      const title = redactGoldText(candidate.title ?? undefined, 200);
+      const description = redactGoldText(candidate.description ?? undefined, 1000);
+      const sanitizedExcerpt = redactGoldText(excerptValue, 3000);
+      if (!title && !description && !sanitizedExcerpt) {
+        return sendError(reply, 422, undefined, "候选缺少可用于人工判断的标题、描述或摘要");
+      }
+      const sourceFingerprint = "candidate:" + createHash("sha256").update(candidate.id).digest("hex");
+      const actor = String(req.auth.actor ?? "admin");
+      let result: { id: string; created: boolean };
+      try {
+        result = await ctx.repo.withTransaction(async () => {
+          const existing = await ctx.repo.raw(
+            "SELECT id FROM crawl_moderation_gold_cases WHERE source_fingerprint = ? LIMIT 1",
+            [sourceFingerprint],
+          );
+          if (existing[0]) return { id: String(existing[0].id), created: false };
+          const id = randomUUID();
+          await createCrawlModerationGoldCase(ctx.repo, {
+            id, sourceFingerprint, title, description,
+            category: candidate.categoryId ?? undefined, sanitizedExcerpt,
+            createdBy: actor,
+          });
+          return { id, created: true };
+        });
+      } catch (error) {
+        // 唯一索引兜底并发竞争：若另一请求已完成相同候选导入，则返回既有记录。
+        const existing = await ctx.repo.raw(
+          "SELECT id FROM crawl_moderation_gold_cases WHERE source_fingerprint = ? LIMIT 1",
+          [sourceFingerprint],
+        );
+        if (!existing[0]) throw error;
+        result = { id: String(existing[0].id), created: false };
+      }
+      if (result.created) {
+        await ctx.repo.audit({
+          ip: req.ip, actor, actorKind: req.auth.kind,
+          action: "crawl.moderation_gold_import_candidate", target: result.id,
+          diff: { candidateId: candidate.id, sourceFingerprint },
+        });
+      }
+      reply.code(result.created ? 201 : 200);
+      return { ok: true, id: result.id, status: result.created ? "pending" : "already_exists", created: result.created };
+    },
+  );
 
   app.get("/api/admin/crawl/moderation-gold-cases", { config: { scope: "admin", cache: { maxAge: 0 } } }, async (req, reply) => {
     const parsed = z.object({status:z.enum(["pending","annotating","needs_adjudication","gold_ready"]).optional(),
       limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).max(100_000).default(0)}).safeParse(req.query ?? {});
-    if(!parsed.success){reply.code(400);return {ok:false,error:"金标队列筛选参数无效"};}
+    if(!parsed.success){return sendError(reply, 400, undefined, "金标队列筛选参数无效");}
     const items=await listCrawlModerationGoldCases(ctx.repo,parsed.data);
     return {ok:true,items:items.map(row=>({id:String(row.id),sourceFingerprint:String(row.source_fingerprint),
       title:row.title==null?null:String(row.title),description:row.description==null?null:String(row.description),
@@ -410,24 +544,65 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   app.post("/api/admin/crawl/moderation-gold-cases", {config:{scope:"admin",rateLimit:{max:30,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const parsed=z.object({sourceFingerprint:z.string().regex(/^[a-f0-9]{32,128}$/i),title:z.string().max(200).optional(),
       description:z.string().max(1000).optional(),category:z.string().max(80).optional(),sanitizedExcerpt:z.string().max(3000).optional()}).safeParse(req.body??{});
-    if(!parsed.success){reply.code(400);return {ok:false,error:"金标样本参数无效",details:parsed.error.issues};}
-    let safe:{title?:string;description?:string;category?:string;sanitizedExcerpt?:string};
+    if(!parsed.success){return sendError(reply, 400, undefined, "金标样本参数无效", parsed.error.issues);}
+    let safe:{title?:string|undefined;description?:string|undefined;category?:string|undefined;sanitizedExcerpt?:string|undefined};
     try{safe={title:safeGoldText(parsed.data.title,200),description:safeGoldText(parsed.data.description,1000),
       category:safeGoldText(parsed.data.category,80),sanitizedExcerpt:safeGoldText(parsed.data.sanitizedExcerpt,3000)};}
-    catch(error){reply.code(400);return {ok:false,error:error instanceof Error?error.message:"脱敏校验失败"};}
+    catch(error){return sendError(reply, 400, undefined, error instanceof Error ? error.message : "脱敏校验失败");}
     const actor=String(req.auth.actor??"admin"),id=randomUUID(),now=Date.now();
     await createCrawlModerationGoldCase(ctx.repo,{id,sourceFingerprint:parsed.data.sourceFingerprint,...safe,createdBy:actor,createdAt:now});
     await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_case_create",target:id,diff:{sourceFingerprint:parsed.data.sourceFingerprint}});
     reply.code(201);return {ok:true,id,status:"pending"};
   });
 
+  app.get("/api/admin/crawl/moderation-gold-assignments/metrics", {config:{scope:"admin",cache:{maxAge:0}}}, async(req) => {
+    const actor=String(req.auth.actor??"admin");
+    await ctx.repo.run("UPDATE crawl_moderation_gold_assignments SET status='expired' WHERE status='claimed' AND lease_expires_at<=?",[Date.now()]);
+    const rows=await ctx.repo.raw("SELECT status,COUNT(*) AS total FROM crawl_moderation_gold_assignments GROUP BY status");
+    const mine=await ctx.repo.raw("SELECT COUNT(*) AS total FROM crawl_moderation_gold_assignments WHERE annotator_id=? AND status='claimed' AND lease_expires_at>?",[actor,Date.now()]);
+    const counts=Object.fromEntries(rows.map(row=>[String(row.status),Number(row.total??0)]));
+    return {ok:true,claimed:counts.claimed??0,completed:counts.completed??0,expired:counts.expired??0,myActive:Number(mine[0]?.total??0)};
+  });
 
+  app.post("/api/admin/crawl/moderation-gold-cases/claim", {config:{scope:"admin",rateLimit:{max:30,timeWindow:"1 minute"}}}, async(req,reply)=>{
+    const body=z.object({caseId:z.string().uuid().optional(),leaseMinutes:z.coerce.number().int().min(15).max(240).default(120)}).safeParse(req.body??{});
+    if(!body.success){return sendError(reply, 400, undefined, "领取参数无效");}
+    const actor=String(req.auth.actor??"admin");
+    const now=Date.now(),expiresAt=now+body.data.leaseMinutes*60_000;
+    const result=await ctx.repo.withTransaction(async()=>{
+      await ctx.repo.run("UPDATE crawl_moderation_gold_assignments SET status='expired' WHERE status='claimed' AND lease_expires_at<=?",[now]);
+      const params:unknown[]=[actor];
+      let caseFilter="";
+      if(body.data.caseId){caseFilter=" AND c.id=?";params.push(body.data.caseId);}
+      else {caseFilter=" AND NOT EXISTS(SELECT 1 FROM crawl_moderation_gold_assignments own WHERE own.case_id=c.id AND own.annotator_id=? AND own.status='claimed' AND own.lease_expires_at>?)";params.push(actor,now);}
+      const candidates=await ctx.repo.raw(
+        "SELECT c.id,c.title,c.description,c.category,c.sanitized_excerpt,c.status FROM crawl_moderation_gold_cases c WHERE c.status IN ('pending','annotating') AND (SELECT COUNT(*) FROM crawl_moderation_gold_annotations a WHERE a.case_id=c.id)<2 AND NOT EXISTS(SELECT 1 FROM crawl_moderation_gold_annotations mine WHERE mine.case_id=c.id AND mine.annotator_id=?)"+caseFilter+" ORDER BY c.created_at ASC,c.id ASC LIMIT 50",
+        params,
+      );
+      for(const candidate of candidates){
+        const mine=await ctx.repo.raw("SELECT id,slot,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[String(candidate.id),actor,now]);
+        if(mine[0])return {kind:"ok" as const,id:String(mine[0].id),caseId:String(candidate.id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        const occupied=await ctx.repo.raw("SELECT slot FROM crawl_moderation_gold_assignments WHERE case_id=? AND status='claimed' AND lease_expires_at>? ORDER BY slot",[String(candidate.id),now]);
+        const used=new Set(occupied.map(row=>Number(row.slot)));
+        const slot=[1,2].find(value=>!used.has(value));
+        if(!slot)continue;
+        const id=randomUUID();
+        await ctx.repo.run("INSERT INTO crawl_moderation_gold_assignments (id,case_id,annotator_id,slot,status,lease_expires_at,created_at,claimed_at) VALUES (?,?,?,?,'claimed',?,?,?) ON CONFLICT DO NOTHING",[id,String(candidate.id),actor,slot,expiresAt,now,now]);
+        const active=await ctx.repo.raw("SELECT id,slot,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[String(candidate.id),actor,now]);
+        if(active[0])return {kind:"ok" as const,id:String(active[0].id),caseId:String(candidate.id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+      }
+      return {kind:"empty" as const};
+    });
+    if(result.kind==="empty"){return sendError(reply, 404, undefined, "当前没有可领取的标注任务");}
+    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:result.caseId,diff:{assignmentId:result.id,slot:result.slot,expiresAt:result.expiresAt}});
+    return {ok:true,assignmentId:result.id,case:{id:result.caseId,title:result.title,description:result.description,category:result.category,sanitizedExcerpt:result.sanitizedExcerpt},slot:result.slot,expiresAt:result.expiresAt};
+  });
 
   app.get("/api/admin/crawl/moderation-gold-cases/:id/annotations", {config:{scope:"admin",cache:{maxAge:0}}}, async(req,reply)=>{
     const parsed=z.object({id:z.string().uuid()}).safeParse(req.params??{});
-    if(!parsed.success){reply.code(400);return {ok:false,error:"样本 ID 无效"};}
+    if(!parsed.success){return sendError(reply, 400, undefined, "样本 ID 无效");}
     const current=await getCrawlModerationGoldCase(ctx.repo,parsed.data.id);
-    if(!current){reply.code(404);return {ok:false,error:"金标样本不存在"};}
+    if(!current){return sendError(reply, 404, undefined, "金标样本不存在");}
     // 盲标保护：第一位提交后，在第二位提交前不暴露标签或证据。
     if(current.status==="pending"||current.status==="annotating")return {ok:true,items:[],withheld:true};
     const items=await listCrawlModerationGoldAnnotations(ctx.repo,parsed.data.id);
@@ -458,7 +633,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   app.post("/api/admin/crawl/moderation-gold-cases/:id/annotations", {config:{scope:"admin",rateLimit:{max:60,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const params=z.object({id:z.string().uuid()}).safeParse(req.params??{});
     const body=z.object({label:z.enum(["approve","reject","review"]),risk:z.boolean(),evidence:z.string().trim().min(10).max(2000)}).safeParse(req.body??{});
-    if(!params.success||!body.success){reply.code(400);return {ok:false,error:"标注参数无效"};}
+    if(!params.success||!body.success){return sendError(reply, 400, undefined, "标注参数无效");}
     const actor=String(req.auth.actor??"admin");
     const result=await ctx.repo.withTransaction(async()=>{
       const assignment=await ctx.repo.raw("SELECT id FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[params.data.id,actor,Date.now()]);
@@ -474,10 +649,10 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       await ctx.repo.run("UPDATE crawl_moderation_gold_assignments SET status='completed',completed_at=? WHERE id=? AND status='claimed'",[Date.now(),String(assignment[0].id)]);
       return {kind:"ok" as const,status};
     });
-    if(result.kind==="not_claimed"){reply.code(409);return {ok:false,error:"请先领取该样本的有效标注任务，任务过期后需要重新领取"};}
-    if(result.kind==="missing"){reply.code(404);return {ok:false,error:"金标样本不存在"};}
-    if(result.kind==="duplicate"){reply.code(409);return {ok:false,error:"同一管理员不能对同一样本重复标注"};}
-    if(result.kind==="closed"){reply.code(409);return {ok:false,error:"该样本已完成双标或等待仲裁"};}
+    if(result.kind==="not_claimed"){return sendError(reply, 409, undefined, "请先领取该样本的有效标注任务，任务过期后需要重新领取");}
+    if(result.kind==="missing"){return sendError(reply, 404, undefined, "金标样本不存在");}
+    if(result.kind==="duplicate"){return sendError(reply, 409, undefined, "同一管理员不能对同一样本重复标注");}
+    if(result.kind==="closed"){return sendError(reply, 409, undefined, "该样本已完成双标或等待仲裁");}
     await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_annotate",target:params.data.id,
       diff:{label:body.data.label,risk:body.data.risk,status:result.status}});
     return {ok:true,status:result.status};
@@ -486,15 +661,15 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   app.post("/api/admin/crawl/moderation-gold-cases/:id/adjudicate", {config:{scope:"admin",rateLimit:{max:30,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const params=z.object({id:z.string().uuid()}).safeParse(req.params??{});
     const body=z.object({label:z.enum(["approve","reject","review"]),risk:z.boolean(),reason:z.string().trim().min(10).max(2000)}).safeParse(req.body??{});
-    if(!params.success||!body.success){reply.code(400);return {ok:false,error:"仲裁参数无效"};}
+    if(!params.success||!body.success){return sendError(reply, 400, undefined, "仲裁参数无效");}
     const actor=String(req.auth.actor??"admin");
     const annotations=await listCrawlModerationGoldAnnotations(ctx.repo,params.data.id);
     if(annotations.some(row=>String(row.annotator_id)===actor)){
-      reply.code(403);return {ok:false,error:"仲裁人必须独立于该样本的两位标注员"};
+      return sendError(reply, 403, undefined, "仲裁人必须独立于该样本的两位标注员");
     }
     const adjudicated=await ctx.repo.withTransaction(()=>adjudicateCrawlModerationGoldCase(ctx.repo,{
       caseId:params.data.id,adjudicatorId:actor,label:body.data.label,risk:body.data.risk,reason:body.data.reason}));
-    if(!adjudicated){reply.code(409);return {ok:false,error:"样本不存在或当前状态不允许仲裁"};}
+    if(!adjudicated){return sendError(reply, 409, undefined, "样本不存在或当前状态不允许仲裁");}
     await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_adjudicate",target:params.data.id,
       diff:{label:body.data.label,risk:body.data.risk,reason:body.data.reason}});
     return {ok:true,status:"gold_ready"};
@@ -504,7 +679,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const parsed = z.object({
       limit: z.coerce.number().int().min(1).max(4999).default(1000),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "金标导出参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "金标导出参数无效"); }
     const rows = await listCrawlModerationGoldCases(ctx.repo, {
       status: "gold_ready", limit: parsed.data.limit + 1, offset: 0,
     });
@@ -542,15 +717,188 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       distribution,generatedAt:Date.now()};
   });
 
+  app.get("/api/admin/crawl/moderation-model-evaluations", {config:{scope:"admin",cache:{maxAge:0}}}, async()=>{
+    const rows=await ctx.repo.raw("SELECT id,model,dataset_version,sample_size,metrics_json,created_by,created_at FROM crawl_moderation_model_evaluations ORDER BY created_at DESC,id DESC LIMIT 50");
+    return {ok:true,items:rows.map(row=>({id:String(row.id),model:String(row.model),datasetVersion:String(row.dataset_version),
+      sampleSize:Number(row.sample_size),metrics:JSON.parse(String(row.metrics_json)),createdBy:String(row.created_by),createdAt:Number(row.created_at)}))};
+  });
 
+  app.get("/api/admin/crawl/moderation-model-evaluations/providers", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
+    const resolved = await resolveLlm(ctx);
+    const configured = [{ provider: resolved.provider, source: resolved.source }, ...resolved.fallbacks.map(provider => ({ provider, source: "fallback" }))];
+    const items = configured.filter(item => llmProviderReady(item.provider)).map((item,index) => ({
+      index, name: item.provider.name || item.provider.model, model: item.provider.model, source: item.source,
+    }));
+    return { ok: true, items };
+  });
+  app.post("/api/admin/crawl/moderation-model-evaluations/auto",
+    { config: { scope: "admin", rateLimit: { max: 2, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const body = z.object({ limit: z.coerce.number().int().min(1).max(20).default(20), providerIndex: z.coerce.number().int().min(0).max(5).default(0) }).safeParse(req.body ?? {});
+      if (!body.success) { return sendError(reply, 400, undefined, "自动评测样本数必须为 1–20"); }
+      const countRows = await ctx.repo.raw("SELECT COUNT(*) AS total FROM crawl_moderation_gold_cases WHERE status='gold_ready'");
+      const total = Number(countRows[0]?.total ?? 0);
+      if (!total) { return sendError(reply, 409, undefined, "尚无正式金标样本，暂不能自动评测"); }
+      const goldRows = await listCrawlModerationGoldCases(ctx.repo, { status: "gold_ready", limit: 5000, offset: 0 });
+      const gold = goldRows.filter(row => ["approve","reject","review"].includes(String(row.final_label)) &&
+        (row.final_risk === true || row.final_risk === false || row.final_risk === 0 || row.final_risk === 1) &&
+        (row.title != null || row.description != null || row.sanitized_excerpt != null));
+      if (!gold.length) { return sendError(reply, 409, undefined, "正式金标样本缺少可供模型判断的脱敏文本"); }
+      const selected = selectGoldEvaluationSample(gold, body.data.limit);
+      const evaluationId = randomUUID();
+      const resolved = await resolveLlm(ctx);
+      const configured = [{ provider: resolved.provider, source: resolved.source }, ...resolved.fallbacks.map(provider => ({ provider, source: "fallback" }))].filter(item => llmProviderReady(item.provider));
+      const selectedProvider = configured[body.data.providerIndex];
+      if (!selectedProvider) { return sendError(reply, 409, undefined, "所选模型不可用或配置已变更，请刷新模型列表"); }
+      const provider = selectedProvider.provider;
+      // 固定本轮实际模型和来源，避免同一评测集混入不同模型或错误计入备用池用量。
+      const evaluationResolved = { ...resolved, provider, source: selectedProvider.source as LlmSource, fallbacks: [] };
+      const policy = await loadCrawlAiModerationPolicy(ctx);
+      const predictions: Array<{ id: string; actual: "approve" | "reject" | "review"; actualRisk: boolean }> = [];
+      const actualModels = new Set<string>();
+      let failed = 0;
+      let quotaBlockedBody: ReturnType<typeof replyQuotaBlocked> | null = null;
+      for (const row of selected) {
+        const quota = await reserveLlmQuota(ctx, null, { source: selectedProvider.source, estimatedTokens: 1800 });
+        if (!quota.ok) { quotaBlockedBody = replyQuotaBlocked(reply, quota.error); break; }
+        try {
+          const decision = await moderateSiteWithAi(provider, {
+            // 金标表不保存原始 URL；评测时使用固定脱敏占位 URL，不反查候选原始地址。
+            url: "https://redacted.invalid/",
+            title: row.title == null ? null : String(row.title),
+            description: row.description == null ? null : String(row.description),
+            contentExcerpt: row.sanitized_excerpt == null ? null : String(row.sanitized_excerpt),
+            declaredCategory: row.category == null ? null : String(row.category),
+            knownCategories: row.category == null ? [] : [String(row.category)],
+            evidence: { provenance: "moderation_gold_evaluation", warnings: [] },
+          }, {
+            autoApproveConfidence: policy.autoApproveConfidence, rejectConfidence: policy.rejectConfidence,
+            minQualityScore: policy.minQualityScore, maxExcerptChars: policy.maxExcerptChars, requireHttps: policy.requireHttps,
+          }, {
+            deadlineAt: Date.now() + 45_000,
+            complete: async (_provider: LlmProvider, request: {
+              messages: ChatMessage[]; temperature: number; maxTokens: number; json: true;
+              signal?: AbortSignal; deadlineAt?: number; fetchImpl?: typeof fetch;
+            }) => {
+              const result = await callLlm(ctx, evaluationResolved, {
+                scenario: "crawl_moderation_gold_eval", identity: evaluationId, messages: request.messages,
+                temperature: request.temperature, maxTokens: request.maxTokens, json: request.json,
+                thinking: false, signal: request.signal, deadlineAt: request.deadlineAt, fetchImpl: request.fetchImpl,
+              });
+              return { content: result.content, model: result.model };
+            },
+          });
+          actualModels.add(decision.model);
+          const prediction = moderationVerdictToPrediction(decision);
+          predictions.push({ id: String(row.id), ...prediction });
+        } catch { failed++; }
+        finally { await settleLlmQuota(ctx, quota.hold); }
+      }
+      // 用 evaluationId 作为 llm_usage.identity 关联键，精确隔离并发评测的真实成本。
+      const usageRows = await ctx.repo.raw(
+        "SELECT COUNT(*) AS calls, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens, SUM(cost_rmb) AS cost_rmb, SUM(CASE WHEN cost_rmb IS NOT NULL THEN 1 ELSE 0 END) AS priced_calls, SUM(CASE WHEN ok THEN 0 ELSE 1 END) AS failed_calls FROM llm_usage WHERE scenario=? AND identity=?",
+        ["crawl_moderation_gold_eval", evaluationId],
+      );
+      const usage = summarizeModerationEvaluationUsage(usageRows[0] ?? {});
+      if (quotaBlockedBody) return { ...quotaBlockedBody, id: evaluationId, usage };
+      if (failed || predictions.length !== selected.length) {
+        return { ...sendError(reply, 502, undefined, "自动评测未完整完成，未保存不完整指标", undefined), id: evaluationId, selected: selected.length, completed: predictions.length, failed: failed, usage: usage };
+      }
+      if (actualModels.size !== 1) { return { ...sendError(reply, 409, undefined, "本轮模型标识不一致，已阻止混合模型评测", undefined), id: evaluationId, models: [...actualModels], usage: usage }; }
+      const predictionMap = new Map(predictions.map(item => [item.id,item]));
+      const cases = selected.map(row => {
+        const prediction = predictionMap.get(String(row.id));
+        if (!prediction) throw new Error("自动评测预测样本缺失");
+        return { id: String(row.id), expected: String(row.final_label) as "approve"|"reject"|"review",
+          actual: prediction.actual, expectedRisk: Boolean(row.final_risk), actualRisk: prediction.actualRisk };
+      });
+      const metrics = evaluateSiteModerationGoldSet(cases);
+      const datasetVersion = createHash("sha256").update(selected.map(row => String(row.id)+":"+String(row.final_label)+":"+String(Boolean(row.final_risk))).join("|")).digest("hex");
+      const model = [...actualModels][0] ?? provider.model;
+      const previousRows = await ctx.repo.raw("SELECT metrics_json FROM crawl_moderation_model_evaluations WHERE model=? AND dataset_version=? ORDER BY created_at DESC,id DESC LIMIT 1",[model,datasetVersion]);
+      const previous = previousRows[0]?.metrics_json ? JSON.parse(String(previousRows[0].metrics_json)) as {exactMatchRate?:number|null;riskDetection?:{recall?:number|null}} : null;
+      const alerts: Array<{severity:"warning"|"critical";code:string;message:string}> = [];
+      if (metrics.exactMatchRate !== null && metrics.exactMatchRate < 0.9) alerts.push({severity:"warning",code:"low_exact_match",message:"标签精确匹配率低于 90%，建议保持 Shadow 并检查错分样本"});
+      if (metrics.riskDetection.support === 0) alerts.push({severity:"warning",code:"risk_support_missing",message:"当前评测样本没有风险正样本，风险召回率无法评估"});
+      else if (metrics.riskDetection.recall !== null && metrics.riskDetection.recall < 0.95) alerts.push({severity:"critical",code:"low_risk_recall",message:"风险召回率低于 95%，存在漏检风险，不应启用自动审核"});
+      if (metrics.riskDetection.falseNegatives > 0) alerts.push({severity:"critical",code:"risk_false_negative",message:"本轮出现 "+metrics.riskDetection.falseNegatives+" 条风险漏报，必须复核对应样本"});
+      if (previous?.exactMatchRate != null && metrics.exactMatchRate !== null && previous.exactMatchRate-metrics.exactMatchRate > 0.05) alerts.push({severity:"warning",code:"exact_match_regression",message:"相较该模型上一次同快照评测，标签精确匹配率下降超过 5 个百分点"});
+      if (previous?.riskDetection?.recall != null && metrics.riskDetection.recall !== null && previous.riskDetection.recall-metrics.riskDetection.recall > 0.05) alerts.push({severity:"critical",code:"risk_recall_regression",message:"相较该模型上一次同快照评测，风险召回率下降超过 5 个百分点"});
+      const errorAnalysis = buildModerationErrorAnalysis(cases);
+      const evaluation = { ...metrics, alerts, errorAnalysis, execution: { mode: "automatic", requested: body.data.limit, selected: selected.length, source: selectedProvider.source, providerIndex: body.data.providerIndex, usage } };
+      const id = evaluationId, actor = String(req.auth.actor ?? "admin"), createdAt = Date.now();
+      await ctx.repo.run("INSERT INTO crawl_moderation_model_evaluations (id,model,dataset_version,sample_size,metrics_json,created_by,created_at) VALUES (?,?,?,?,?,?,?)",
+        [id,model,datasetVersion,metrics.sampleSize,JSON.stringify(evaluation),actor,createdAt]);
+      await ctx.repo.audit({ ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_model_auto_evaluation",target:id,
+        diff:{ model,datasetVersion,sampleSize:metrics.sampleSize,exactMatchRate:metrics.exactMatchRate,alertCount:alerts.length,source:selectedProvider.source,providerIndex:body.data.providerIndex,usage } });
+      return { ok:true,id,model,datasetVersion,sampleSize:metrics.sampleSize,metrics:evaluation,alerts,createdAt,source:selectedProvider.source,providerIndex:body.data.providerIndex };
+    },
+  );
+  app.post("/api/admin/crawl/moderation-model-evaluations", {config:{scope:"admin",rateLimit:{max:20,timeWindow:"1 minute"}}}, async(req,reply)=>{
+    const body=z.object({
+      model:z.string().trim().min(1).max(120),
+      predictions:z.array(z.object({
+        id:z.string().uuid(),actual:z.enum(["approve","reject","review"]),actualRisk:z.boolean(),
+      })).min(1).max(4999),
+    }).safeParse(req.body??{});
+    if(!body.success){return sendError(reply, 400, undefined, "模型评测数据格式无效", body.error.issues);}
+    const countRows=await ctx.repo.raw("SELECT COUNT(*) AS total FROM crawl_moderation_gold_cases WHERE status='gold_ready'");
+    const total=Number(countRows[0]?.total??0);
+    if(total===0){return sendError(reply, 409, undefined, "尚无正式金标样本，暂不能进行模型评测");}
+    if(total>4999){return sendError(reply, 409, undefined, "正式金标样本超过单次评测上限，请先建立分批评测集");}
+    const goldRows=await listCrawlModerationGoldCases(ctx.repo,{status:"gold_ready",limit:5000,offset:0});
+    const gold=goldRows.filter(row=>
+      ["approve","reject","review"].includes(String(row.final_label)) &&
+      (row.final_risk===true||row.final_risk===false||row.final_risk===0||row.final_risk===1)
+    );
+    if(gold.length!==total){return sendError(reply, 409, undefined, "部分正式金标缺少有效标签或风险标记，请先修复数据");}
+    const ids=new Set(body.data.predictions.map(item=>item.id));
+    if(ids.size!==body.data.predictions.length){return sendError(reply, 400, undefined, "模型预测包含重复样本 ID");}
+    const goldIds=new Set(gold.map(row=>String(row.id)));
+    if(ids.size!==goldIds.size||[...goldIds].some(id=>!ids.has(id))){
+      return sendError(reply, 400, undefined, "模型预测必须覆盖当前全部正式金标样本，确保模型间使用相同评测集");
+    }
+    const predictionMap=new Map(body.data.predictions.map(item=>[item.id,item]));
+    const cases=gold.map(row=>{
+      const prediction=predictionMap.get(String(row.id));
+      if(!prediction)throw new Error("预测样本缺失");
+      return {id:String(row.id),expected:String(row.final_label) as "approve"|"reject"|"review",
+        actual:prediction.actual,expectedRisk:Boolean(row.final_risk),actualRisk:prediction.actualRisk};
+    });
+    const metrics=evaluateSiteModerationGoldSet(cases);
+    const datasetVersion=createHash("sha256").update(gold.map(row=>String(row.id)+":"+String(row.final_label)+":"+String(Boolean(row.final_risk))).join("|")).digest("hex");
+    const previousRows=await ctx.repo.raw("SELECT metrics_json FROM crawl_moderation_model_evaluations WHERE model=? AND dataset_version=? ORDER BY created_at DESC,id DESC LIMIT 1",[body.data.model,datasetVersion]);
+    const previous=previousRows[0]?.metrics_json?JSON.parse(String(previousRows[0].metrics_json)) as {exactMatchRate?:number|null;riskDetection?:{recall?:number|null}}:null;
+    const alerts:Array<{severity:"warning"|"critical";code:string;message:string}>=[];
+    if(metrics.exactMatchRate!==null&&metrics.exactMatchRate<0.9)alerts.push({severity:"warning",code:"low_exact_match",message:"标签精确匹配率低于 90%，建议保持 Shadow 并检查错分样本"});
+    if(metrics.riskDetection.support===0)alerts.push({severity:"warning",code:"risk_support_missing",message:"当前金标集没有正向风险样本，风险召回率无法评估"});
+    else if(metrics.riskDetection.recall!==null&&metrics.riskDetection.recall<0.95)alerts.push({severity:"critical",code:"low_risk_recall",message:"风险召回率低于 95%，存在漏检风险，不应启用自动审核"});
+    if(metrics.riskDetection.falseNegatives>0)alerts.push({severity:"critical",code:"risk_false_negative",message:"本轮出现 "+metrics.riskDetection.falseNegatives+" 条风险漏报，必须复核对应样本"});
+    if(previous?.exactMatchRate!=null&&metrics.exactMatchRate!==null&&previous.exactMatchRate-metrics.exactMatchRate>0.05)alerts.push({severity:"warning",code:"exact_match_regression",message:"相较该模型上一次评测，标签精确匹配率下降超过 5 个百分点"});
+    if(previous?.riskDetection?.recall!=null&&metrics.riskDetection.recall!==null&&previous.riskDetection.recall-metrics.riskDetection.recall>0.05)alerts.push({severity:"critical",code:"risk_recall_regression",message:"相较该模型上一次评测，风险召回率下降超过 5 个百分点"});
+    const errorAnalysis=buildModerationErrorAnalysis(cases);
+    const evaluation={...metrics,alerts,errorAnalysis};
+    const id=randomUUID(),actor=String(req.auth.actor??"admin"),createdAt=Date.now();
+    await ctx.repo.run("INSERT INTO crawl_moderation_model_evaluations (id,model,dataset_version,sample_size,metrics_json,created_by,created_at) VALUES (?,?,?,?,?,?,?)",
+      [id,body.data.model,datasetVersion,metrics.sampleSize,JSON.stringify(evaluation),actor,createdAt]);
+    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_model_evaluation",target:id,
+      diff:{model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,exactMatchRate:metrics.exactMatchRate,alertCount:alerts.length}});
+    return {ok:true,id,model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,metrics:evaluation,alerts,createdAt};
+  });
 
 
   app.post("/api/admin/crawl/moderation-evaluate", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const body=z.object({limit:z.number().int().min(1).max(20).optional()}).safeParse(req.body??{});
-    if(!body.success){reply.code(400);return {ok:false,error:"评测参数无效"};}
+    if(!body.success){return sendError(reply, 400, undefined, "评测参数无效");}
     const actor=String(req.auth.actor??"admin");
-    const result=await runModerationEvaluation(ctx,{actor,limit:body.data.limit});
-    if(!result){reply.code(409);return {ok:false,error:"暂无 gold_ready 金标样本或模型不可用，评测未执行"};}
+    let result;
+    try {
+      result=await runModerationEvaluation(ctx,{actor,limit:body.data.limit});
+    } catch (err) {
+      if (err instanceof LlmQuotaError) return replyQuotaBlocked(reply, err);
+      throw err;
+    }
+    if(!result){return sendError(reply, 409, undefined, "暂无 gold_ready 金标样本或模型不可用，评测未执行");}
     await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_evaluate",target:result.evaluationId,
       diff:{model:result.model,sampleSize:result.sampleSize}});
     const evaluation=(result.metrics.evaluation??{}) as Record<string,unknown>;
@@ -577,8 +925,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   app.put("/api/admin/crawl-moderation/policy", { config: { scope: "admin", cache: { maxAge: 0 } } }, async (req, reply) => {
     const parsed = CrawlModerationPolicyInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { ok: false, error: "策略参数无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "策略参数无效", parsed.error.issues);
     }
     const policy = await saveCrawlAiModerationPolicy(ctx, parsed.data, String(req.auth.actor ?? "admin"), req.ip);
     return { ok: true, policy };

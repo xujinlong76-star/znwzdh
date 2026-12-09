@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+/**
+ * 图标覆盖门禁：仓库内站点种子数据里，每个站点都必须有可用图标，不许字母兜底回升。
+ *
+ * 背景（2026-12-03 深度研究 P1）：旧 scripts/check-icons.mjs 是 23 行人工探针
+ * （fetch 5 个站点打印 link 标签、无断言、catch 后照样 exit 0），站内图标完整性
+ * 没有任何自动检查，靠人工巡检。实况库图标清零（494→0）之后，必须有门禁防回升。
+ *
+ * 口径（仓库内可复现，不依赖实况库）：
+ *   - 数据源：apps/web-overlay/src/navsphere/content/navigation.json（393 站）
+ *     + apps/api/src/seed-data.json（143 站）。实况库的 6,689 站不在仓库内，
+ *     本门禁管的是「种子数据入库口径」：新站进种子数据必须带图标。
+ *   - 有图标 = icon 字段非空，且：
+ *       · 本地引用（/brand-icons/... 等以 / 开头）：文件必须存在于
+ *         apps/web-overlay/public 下（引用悬空 = 坏引用，单独判红）；
+ *       · 远程引用（http/https）：必须是可解析的 URL（CI 不出网，不验可达性，
+ *         可达性由实况巡检负责）。
+ *   - 无图标（字段缺失/为空）→ 字母兜底，计数进棘轮：
+ *       · 必须逐站登记在 scripts/icon-coverage-baseline.json 的 pendingQueue
+ *         （含理由），未登记的无图标站判红；
+ *       · 无图标总数不得超过 baseline.maxMissing（只降不升）；
+ *       · pendingQueue 里的站若已有图标（陈旧登记）判红——队列只许缩小，
+ *         不许留着已解决的条目充数。
+ *   - 坏引用（本地文件不存在 / URL 不可解析）不进队列豁免，直接判红：
+ *     它比无图标更糟（页面上是裂图而不是字母）。
+ *
+ * 用法：
+ *   node scripts/check-icon-coverage.mjs                 # 校验（默认）
+ *   node scripts/check-icon-coverage.mjs --json          # 机器可读
+ *   node scripts/check-icon-coverage.mjs --root=<dir>    # 注入替代仓库根（自测用）
+ *   node scripts/check-icon-coverage.mjs --update        # 把当前无图标集写入基线
+ *        （只允许在「确实新增了待取站且已写明理由」时用；总数上升会被评审拦下）
+ * 退出码：0 通过；1 覆盖回升 / 未登记无图标 / 坏引用 / 队列陈旧；2 数据源读不了。
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const argv = process.argv.slice(2);
+const P = "[icon-coverage] ";
+const flag = (name) => {
+  const eq = argv.find((a) => a.startsWith(`${name}=`));
+  if (eq) return eq.slice(name.length + 1);
+  const i = argv.indexOf(name);
+  return i === -1 ? undefined : argv[i + 1];
+};
+const ROOT = resolve(flag("--root") ?? resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+const BASELINE_PATH = resolve(ROOT, "scripts/icon-coverage-baseline.json");
+const PUBLIC_DIR = resolve(ROOT, "apps/web-overlay/public");
+
+function readJson(path, label) {
+  if (!existsSync(path)) {
+    console.error(`${P}找不到${label}：${path}（不做「文件不在就跳过」的推断）`);
+    process.exit(2);
+  }
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch (e) {
+    console.error(`${P}${label}解析失败：${e.message}`);
+    process.exit(2);
+  }
+}
+
+/** navigation.json：递归收集带 href 的站点条目（分类节点只有 icon 字形名，不是站点） */
+function navSites(nav) {
+  const out = [];
+  const walk = (items) => {
+    for (const it of items ?? []) {
+      if (it && typeof it.href === "string" && it.href) {
+        out.push({ source: "navigation", id: String(it.id ?? it.href), title: String(it.title ?? ""), url: it.href, icon: it.icon, enabled: it.enabled !== false });
+      }
+      walk(it?.items);
+      walk(it?.subCategories);
+    }
+  };
+  walk(nav?.navigationItems);
+  return out;
+}
+
+function seedSites(seed) {
+  return (seed?.sites ?? []).map((s) => ({
+    source: "seed-data",
+    id: String(s.url ?? ""),
+    title: String(s.title ?? ""),
+    url: String(s.url ?? ""),
+    icon: s.icon,
+    enabled: true,
+  }));
+}
+
+/** 图标引用判定：ok / missing（无图标）/ broken（坏引用） */
+function classifyIcon(icon) {
+  if (typeof icon !== "string" || icon.trim() === "") return { kind: "missing" };
+  const v = icon.trim();
+  if (v.startsWith("/")) {
+    const p = resolve(PUBLIC_DIR, `.${v}`);
+    return existsSync(p) ? { kind: "ok" } : { kind: "broken", why: `本地图标文件不存在：apps/web-overlay/public${v}` };
+  }
+  if (/^https?:\/\//.test(v)) {
+    try {
+      new URL(v);
+      return { kind: "ok" };
+    } catch {
+      return { kind: "broken", why: `图标 URL 不可解析：${v}` };
+    }
+  }
+  return { kind: "broken", why: `图标引用形态不明（既非本地路径也非 http(s) URL）：${v}` };
+}
+
+const nav = readJson(resolve(ROOT, "apps/web-overlay/src/navsphere/content/navigation.json"), "navigation.json");
+const seed = readJson(resolve(ROOT, "apps/api/src/seed-data.json"), "seed-data.json");
+const sites = [...navSites(nav), ...seedSites(seed)].filter((s) => s.enabled);
+
+const missing = [];
+const broken = [];
+for (const s of sites) {
+  const c = classifyIcon(s.icon);
+  if (c.kind === "missing") missing.push(s);
+  else if (c.kind === "broken") broken.push({ ...s, why: c.why });
+}
+
+const keyOf = (s) => `${s.source}:${s.id}`;
+
+if (argv.includes("--update")) {
+  const prev = existsSync(BASELINE_PATH) ? readJson(BASELINE_PATH, "图标覆盖基线") : { pendingQueue: [] };
+  const prevReasons = new Map((prev.pendingQueue ?? []).map((q) => [`${q.source}:${q.id}`, q.reason]));
+  const baseline = {
+    _note: "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。",
+    maxMissing: missing.length,
+    pendingQueue: missing.map((s) => ({
+      source: s.source,
+      id: s.id,
+      title: s.title,
+      url: s.url,
+      reason: prevReasons.get(keyOf(s)) ?? "待取图标（新登记，理由待补）",
+    })),
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + "\n", "utf8");
+  console.log(`${P}已刷新基线：无图标 ${missing.length} 站（maxMissing=${missing.length}）`);
+  process.exit(0);
+}
+
+const baseline = readJson(BASELINE_PATH, "图标覆盖基线");
+if (typeof baseline.maxMissing !== "number" || !Array.isArray(baseline.pendingQueue)) {
+  console.error(`${P}基线形状非法：需要 maxMissing（number）与 pendingQueue（array）`);
+  process.exit(2);
+}
+const queue = new Map(baseline.pendingQueue.map((q) => [`${q.source}:${q.id}`, q]));
+const missingKeys = new Set(missing.map(keyOf));
+
+const problems = [];
+for (const b of broken) {
+  problems.push(`坏引用：${b.title}（${b.url}）— ${b.why}`);
+}
+for (const m of missing) {
+  if (!queue.has(keyOf(m))) {
+    problems.push(`未登记的无图标站：${m.title}（${m.url}，来源 ${m.source}）— 补图标，或登记进 pendingQueue 并写明理由`);
+  }
+}
+for (const [k, q] of queue) {
+  if (!missingKeys.has(k)) {
+    problems.push(`队列陈旧登记：${q.title ?? k}（${q.url ?? ""}）已不在无图标集里——补上图标后须移出队列（跑 --update）`);
+  }
+  if (!String(q.reason ?? "").trim()) {
+    problems.push(`队列条目缺理由：${q.title ?? k}`);
+  }
+}
+if (missing.length > baseline.maxMissing) {
+  problems.push(`字母兜底回升：无图标 ${missing.length} 站 > 基线 maxMissing ${baseline.maxMissing}（棘轮只降不升）`);
+}
+
+if (argv.includes("--json")) {
+  console.log(JSON.stringify({
+    total: sites.length,
+    withIcon: sites.length - missing.length - broken.length,
+    missing: missing.map((s) => ({ source: s.source, id: s.id, title: s.title, url: s.url })),
+    broken: broken.map((s) => ({ source: s.source, id: s.id, title: s.title, url: s.url, why: s.why })),
+    maxMissing: baseline.maxMissing,
+    problems,
+  }, null, 2));
+}
+
+if (problems.length > 0) {
+  for (const p of problems) console.error(`::error::${P}${p}`);
+  console.error(`\n${P}❌ 图标覆盖未通过（${problems.length} 项）：\n  - ${problems.join("\n  - ")}`);
+  process.exit(1);
+}
+console.log(
+  `${P}✅ ${sites.length} 站：有图标 ${sites.length - missing.length}、无图标 ${missing.length}（基线 maxMissing=${baseline.maxMissing}，均已登记待取）、坏引用 0`,
+);
+process.exit(0);

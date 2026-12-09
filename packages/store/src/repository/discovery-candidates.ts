@@ -38,6 +38,27 @@ export interface UpsertSiteDiscoveryCandidateInput {
 }
 
 /** 数据库行转采集候选记录：tags / evidence JSON 解析。 */
+/** 坏 JSON 容错：脏行只丢证据、不炸整条队列（总览端已同口径 try/catch）。 */
+function safeJsonObject(raw: unknown): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(String(raw ?? "{}"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function safeJsonArray(raw: unknown): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(raw ?? "[]"));
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
   return {
     id: String(row.id),
@@ -46,10 +67,10 @@ function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
     title: row.title == null ? null : String(row.title),
     description: row.description == null ? null : String(row.description),
     categoryId: row.category_id == null ? null : String(row.category_id),
-    tags: JSON.parse(String(row.tags_json ?? "[]")) as string[],
+    tags: safeJsonArray(row.tags_json),
     source: String(row.source),
     confidence: row.confidence == null ? null : Number(row.confidence),
-    evidence: JSON.parse(String(row.evidence_json ?? "{}")) as Record<string, unknown>,
+    evidence: safeJsonObject(row.evidence_json),
     status: String(row.status) as DiscoveryCandidateStatus,
     siteId: row.site_id == null ? null : String(row.site_id),
     discoveredAt: Number(row.discovered_at),
@@ -185,7 +206,7 @@ export async function reviewSiteDiscoveryCandidate(
     status: "approved" | "rejected";
     reviewer: string;
     siteId?: string | null;
-    rejectionReason?: string | null;
+    rejectionReason?: string | null | undefined;
     now?: number;
   },
 ): Promise<SiteDiscoveryCandidate | null> {

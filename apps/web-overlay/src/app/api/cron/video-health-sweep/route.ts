@@ -5,7 +5,7 @@ import {
   runHealthSweepToCompletion,
 } from '@/lib/video-health-sweep-service'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 视频健康巡检 Cron 端点（薄入口：鉴权 + 参数解析，执行在

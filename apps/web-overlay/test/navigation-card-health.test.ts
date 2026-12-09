@@ -40,6 +40,8 @@ vi.mock("@/lib/modular/feature-mask-store", () => {
     showTags: true,
     showPinnedBadge: true,
     showQuickLookBadge: false,
+    // L3 目录新增 showHealth 后卡片按此开关门控健康徽标；桩须与生产默认一致（开）
+    showHealth: true,
   };
   return {
     useFeatureMask: () => ({
@@ -119,25 +121,35 @@ describe("卡片健康徽标渲染（§9 第 5 条）", () => {
     expect(html).not.toContain("看存档");
   });
 
-  it("延迟分档：>3s 转「响应缓慢」+ 琥珀点，且不进「只看失效」侧", () => {
+  it("主卡片不贴慢标签：>3s 慢站主卡片无「响应缓慢」徽标（2026-11-30 P1 数据卫生：探针侧延迟是误报，慢标签只进详情页/速览弹窗；旧断言按新行为改写）", () => {
     const sluggish = itemWithHealth({ ok: true, httpStatus: 200, latencyMs: 7035, lastCheckedAt: CHECKED });
     const html = renderCard(sluggish);
-    expect(html).toContain("响应缓慢");
-    expect(html).not.toContain("rounded-full bg-success");
-    expect(html).toContain("rounded-full bg-pinned");
-    expect(html.replace(/<!-- -->/g, "")).not.toContain("(7035ms)");
-    expect(html).toContain('title="HTTP 200 · 7035ms · 巡检于 2026-11-19"');
-    // 慢 ≠ 失效：开关打开时慢站整卡不渲染（与可访问同口径）
+    // 慢标签收进详情页/速览弹窗，主卡片不外显（Next.js 1303ms、Claude 3512ms 等站曾因此被误伤）
+    expect(html).not.toContain("响应缓慢");
+    expect(html).not.toContain("响应较慢");
+    // 徽标整体不渲染：连带无健康 title（完整事实只在详情页）
+    expect(html).not.toContain('title="HTTP 200 · 7035ms · 巡检于 2026-11-19"');
+    expect(html).toContain("示例站");
+    // 慢 ≠ 失效：开关打开时慢站整卡不渲染（与可访问同口径，不变）
     expect(renderCard(sluggish, { showFailingOnly: true })).toBe("");
   });
 
-  it("延迟分档：1–3s 转「响应较慢」+ 琥珀点", () => {
+  it("主卡片不贴慢标签：1–3s 慢站主卡片无「响应较慢」徽标（旧断言按新行为改写，原因同上）", () => {
     const html = renderCard(
       itemWithHealth({ ok: true, httpStatus: 200, latencyMs: 1500, lastCheckedAt: CHECKED }),
     );
-    expect(html).toContain("响应较慢");
-    expect(html).toContain("rounded-full bg-pinned");
-    expect(html).not.toContain("rounded-full bg-success");
+    expect(html).not.toContain("响应较慢");
+    expect(html).not.toContain("响应缓慢");
+    expect(html).not.toContain('title="HTTP 200 · 1500ms · 巡检于 2026-11-19"');
+    expect(html).toContain("示例站");
+  });
+
+  it("主卡片不贴检测异常：探针超时站主卡片无「近期检测异常」徽标（ChatGPT/SolidJS 10s 超时是探针侧失败，不等于站点不可达）", () => {
+    const html = renderCard(
+      itemWithHealth({ ok: false, httpStatus: null, latencyMs: 10016, lastCheckedAt: CHECKED }),
+    );
+    expect(html).not.toContain("近期检测异常");
+    expect(html).toContain("示例站");
   });
 
   it("已失效卡片画「已失效 · 看存档」+ 看存档链接（* 回落最新快照）", () => {

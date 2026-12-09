@@ -150,19 +150,23 @@ describe('验收 3：部分源空——有数源出榜、空源列 why + 外链�
 
 describe('验收 5：中枢不可达 → 降级壳，不渲染任何空态（失败 ≠ 空，回归不破）', () => {
   it('loadHotlist() 返回 null 时走「每日简报暂时不可用」降级壳', () => {
-    expect(page).toContain('!brief && !hotlist')
+    // 迁移后是嵌套判定：!brief 才取 hotlist，!hotlist 才落降级壳（口径不变）
+    expect(page).toContain('if (!brief) {')
+    expect(page).toContain('if (!hotlist) {')
     expect(page).toContain('每日简报暂时不可用')
     expect(hotlistEmptyVariant(null)).toBeNull()
   })
 
   it('全空态分支嵌在 hotlist 非空区内：中枢不可达时够不着它', () => {
-    expect(page.indexOf('{hotlist ? (')).toBeGreaterThan(-1)
-    expect(page.indexOf('{hotlist ? (')).toBeLessThan(page.indexOf('hotlistCopy ? ('))
+    // HotlistSection 开头 if (!hotlist) return null：热榜为空时整个区块
+    // 直接返回，全空态分支（hotlistCopy）在它之后才够得着。
+    expect(page.indexOf('if (!hotlist) return null')).toBeGreaterThan(-1)
+    expect(page.indexOf('if (!hotlist) return null')).toBeLessThan(page.indexOf('hotlistCopy ? ('))
   })
 
   it('降级壳里不出现六源状态列表与过期横幅的文案', () => {
-    const shellStart = page.indexOf('!brief && !hotlist')
-    const shellEnd = page.indexOf(') : (', shellStart)
+    const shellStart = page.indexOf('if (!hotlist) {')
+    const shellEnd = page.indexOf('<HotlistSection hotlist={hotlist} />', shellStart)
     expect(shellStart).toBeGreaterThan(-1)
     expect(shellEnd).toBeGreaterThan(shellStart)
     const shell = page.slice(shellStart, shellEnd)

@@ -1,16 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
-import { acquireNavReadLock } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
 let releaseNavReadLock: (() => void) | undefined;
-test.beforeAll(async () => {
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
   test.setTimeout(900_000);
   releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
 });
 test.afterAll(async () => {
   releaseNavReadLock?.();
 });
+// 三个 project 在 CI 均为同一 Chromium 且本文件逐用例 setViewportSize，
+// 三倍重复执行不增加覆盖、只烧分片时长：只在 desktop-chromium 执行
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+});
+
 
 /**
  * 全站多视口自适应验收矩阵（2026-11-21）。
@@ -69,7 +82,11 @@ const VIEWPORTS = [
  * 用环境变量而非 --grep：--grep 是按用例标题字符串匹配，
  * 遇到「1366」这种数字时会误伤路径里含相同数字的用例。
  */
-const TIER = (process.env.RESPONSIVE_TIER || '').toLowerCase()
+// CI 的 test-e2e 分片未设 RESPONSIVE_TIER 时按 PR 档跑（390+1366）：
+// 全量 6 档由 responsive-nightly 工作流显式设 nightly 跑；此前分片内
+// 全跑 6 档×8 页×3 组×3 project ≈432 条，单分片 30 分钟必然取消
+// （run 47617242305 分片1 1817s 取消实证）。本地未设仍全跑。
+const TIER = (process.env.RESPONSIVE_TIER || (process.env.CI ? 'pr' : '')).toLowerCase()
 const ACTIVE_VIEWPORTS =
   TIER === 'pr' ? VIEWPORTS.filter((v) => v.tier === 'pr')
   : TIER === 'nightly' ? VIEWPORTS

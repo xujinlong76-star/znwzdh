@@ -155,6 +155,7 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
     "drama_rankings_refresh",
     "plugin_url_health",
     "mcp_audit_reconciliation",
+    "screenshot_capture",
   ] as const;
 
   it.each(NEW_PANEL_KINDS)("新增入口 %s 裸入队返回 201 且落任务行", async (kind) => {
@@ -295,7 +296,9 @@ describe("鉴权模式：write 与 admin 的分界", () => {
     const id = await seedJob(job.kind, job.payload, "pending");
     const res = await jobAction(writeToken, "cancel", id);
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("admin");
+    expect(res.json().ok).toBe(false);
+    expect(res.json().error).toBe("FORBIDDEN");
+    expect(res.json().message).toContain("admin");
     expect((await authCtx.repo.getJob(id))?.status).toBe("pending");
   });
 
@@ -303,7 +306,9 @@ describe("鉴权模式：write 与 admin 的分界", () => {
     const id = await seedJob(job.kind, job.payload, "failed");
     const res = await jobAction(writeToken, "retry", id);
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("admin");
+    expect(res.json().ok).toBe(false);
+    expect(res.json().error).toBe("FORBIDDEN");
+    expect(res.json().message).toContain("admin");
     expect((await authCtx.repo.getJob(id))?.status).toBe("failed");
   });
 });

@@ -14,7 +14,15 @@ out/
 #
 # 现在只忽略这两处运行期数据目录；仓库根与 apps/api 各一个。
 # 新增运行期数据目录时请显式加一条，而不是把规则改回去。
-/data/
+# 短剧统一数据（P0-0/B1）：/data/ 原为整目录忽略，否定规则对子目录内文件无效，
+# 故改为 /data/*（只忽略 data 直属内容）再逐级放行 data/dist 下三个提交文件；
+# data/raw 与 data/dist 下其他文件仍被忽略。
+/data/*
+!/data/dist/
+/data/dist/*
+!/data/dist/dramas.unified.json
+!/data/dist/cleaning-report.json
+!/data/dist/inspection-brief.md
 /apps/api/data/
 *.db
 *.db-journal

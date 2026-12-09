@@ -1,5 +1,5 @@
 /**
- * job-payloads.ts 覆盖：validateJobPayload 对全部 20 种任务的校验。
+ * job-payloads.ts 覆盖：validateJobPayload 对全部 24 种任务的校验。
  * （apps/api 的 job-payload-schema.test.ts 做的是「枚举与 jobs.ts 的
  *  奇偶校验」；此处补齐本文件自身的有效/无效/边界/严格模式断言。）
  */
@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { JOB_PAYLOAD_KINDS, validateJobPayload } from "../src/job-payloads.ts";
 
 describe("validateJobPayload", () => {
-  it("JOB_PAYLOAD_KINDS 列出全部 20 种任务", () => {
+  it("JOB_PAYLOAD_KINDS 列出全部 24 种任务", () => {
     expect([...JOB_PAYLOAD_KINDS].sort()).toEqual([
       "backup_restore",
       "crawl_moderate",
@@ -20,11 +20,15 @@ describe("validateJobPayload", () => {
       "hotlist_refresh",
       "mcp_audit_reconciliation",
       "plugin_governance",
+      "plugin_seed_sync",
+      "plugin_tap_sync",
       "plugin_url_health",
       "purge_trash",
       "recompute_rank",
       "refetch_metadata",
       "reindex",
+      "scheduled_backup",
+      "screenshot_capture",
       "site_self_healing",
       "taxonomy_audit",
       "token_audit",

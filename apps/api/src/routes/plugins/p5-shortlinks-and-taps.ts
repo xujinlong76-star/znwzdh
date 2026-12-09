@@ -8,12 +8,14 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { indexPluginsBatch, indexItemFromManifest, removePluginIndex, type IndexPluginItem } from "../../index-plugin.ts";
-import { guardedFetch, assertUrlShape, isBlockedIp } from "@navhub/ai";
+import { removePluginIndex } from "../../index-plugin.ts";
+import { extractManifestUrls } from "../../ai-plugin-auditor.ts";
+import { assertUrlShape, DEFAULT_GUARD, isBlockedIp, resolveAndCheck, SsrfBlockedError } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
+import { getPluginSyncJobStatus, jobsRunnerEnabled, runPluginSyncJobInline } from "./plugin-job-status.ts";
+import { handlePluginTapSync } from "../../jobs/tasks/plugin-tap-sync.task.ts";
 import {
-  validatePluginManifestWithCatalog,
   httpUrl,
   isInternalShortLinkTarget,
   isSafeUrl,
@@ -28,12 +30,6 @@ import {
   pluginIdentity,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
-
-/**
- * 单次订阅源同步最多处理多少条清单条目（NAVHUB_TAP_IMPORT_MAX 可调）。
- * 清单长度来自远端，属于外部输入；处理上限必须在本侧成立。
- */
-const MAX_TAP_IMPORT_ITEMS = Math.max(1, Number(process.env.NAVHUB_TAP_IMPORT_MAX || 500));
 
 /**
  * 精选订阅源：2026-11-10 审计实测，原先写死的三条 navhub-org/community-taps
@@ -100,7 +96,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 不再谎报成功。quarantined 恒为 false（取消静默自动下架），
         // 上面分支保留作兼容，不再触发。
         return {
-          success: true,
+          ok: true,
           message: result.deduplicated ? "您已举报过该插件" : "举报已受理",
           ...result,
         };
@@ -137,7 +133,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       try {
         const link = await ctx.repo.createShortLink({ target, pluginSlug: slug || null });
-        return { success: true, code: link.code, path: `/s/${link.code}`, target: link.target };
+        return { ok: true, code: link.code, path: `/s/${link.code}`, target: link.target };
       } catch (err) {
         return badRequest(reply, err instanceof Error ? err.message : "创建短链失败");
       }
@@ -226,6 +222,26 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       ) {
         return badRequest(reply, "禁止添加私有网络地址或本地回环作为 Taps 插件源");
       }
+      // SEC-10：主机名只做字符串层校验不够——127.0.0.1.nip.io 这类解析到
+      // 内网的域名会放行。创建时即做 DNS 解析后判定（复用 resolveAndCheck，
+      // 与取数侧 guardedFetch 同口径）。只有「解析到受保护地址」才拒绝；
+      // 解析失败（域名不存在/解析超时）不拦截——该源本就无法同步，真正
+      // 的取数仍由消费侧 guardedFetch（plugin-tap-sync）在同步时逐跳
+      // 复检并拦截；在创建时因 DNS 失败就拒绝，会把离线夹具域名与解析
+      // 抖动都误判为非法（plugins-api.test.ts:963 的 plugins.navhub.org
+      // 即因此 400）。消费侧 plugin-tap-sync 已走 guardedFetch，这里
+      // 是创建时的第一道防线。
+      try {
+        await resolveAndCheck(parsedUrl, { ...DEFAULT_GUARD, timeoutMs: 5_000 });
+      } catch (err) {
+        if (err instanceof SsrfBlockedError && err.reason === "blocked-ip") {
+          return badRequest(
+            reply,
+            `订阅源主机解析后命中受保护地址：${err.message}`,
+          );
+        }
+        // DNS 失败不是放行信号：不同步即无取数，取数时仍过 guardedFetch。
+      }
 
       const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
       if (taps.some((t) => t.url.toLowerCase() === cleanUrl.toLowerCase())) {
@@ -281,7 +297,19 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     }
   );
 
-  /** 同步远程插件订阅源并更新本地索引 */
+  /**
+   * 同步远程插件订阅源并更新本地索引
+   *
+   * B3 异步化：请求内只校验订阅源存在并入队（202 + jobId），真正的同步由
+   * `plugin_tap_sync` 任务在 Runner 里执行（apps/api/src/jobs/tasks/plugin-tap-sync.task.ts）。
+   * 旧实现在请求内拉一次远端清单、逐条校验导入（上限 500 条）、批量入索引、
+   * 回写订阅源状态——清单长度来自远端，单次请求能拖成几分钟，超时/中断会丢一半进度。
+   * 在途去重按 (kind, tapId)：同一订阅源的二次提交返回同一个 jobId，
+   * 不同订阅源可并行。进度与结果见 GET /api/plugins/taps/sync/status/:jobId；
+   * 取消 / 重试复用通用 POST /api/jobs/:id/cancel|retry。
+   * 远端拉取/解析失败在旧实现里是 400 响应；任务里没有响应可回，改为抛错——
+   * Runner 落 failed 终态，error 原文进状态端点（见执行体注释）。
+   */
   app.post(
     "/api/plugins/taps/:id/sync",
     { config: { scope: "admin" } },
@@ -293,101 +321,78 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return notFound(reply, "订阅源不存在");
       }
 
-      let fetchedCount = 0;
-      let processedCount = 0;
-      let importedCount = 0;
-      let updatedCount = 0;
-      let skippedDuplicate = 0;
-      let rejectedInvalid = 0;
-      let failedWrite = 0;
-      let truncated = false;
-      try {
-        const res = await guardedFetch(targetTap.url, { timeoutMs: 8000 });
-        if (res.status !== 200) {
-          return badRequest(reply, `订阅源响应异常 (HTTP ${res.status})`);
+      // 在途去重（按 tapId，不是整个 kind）：payload 里找同源的在途任务
+      const liveRows = await ctx.repo.raw(
+        "SELECT id, payload FROM jobs WHERE kind = ? AND status IN ('pending', 'running', 'retrying', 'cancelling')",
+        ["plugin_tap_sync"],
+      );
+      let existingId = "";
+      for (const row of liveRows) {
+        try {
+          const payload = JSON.parse(String((row as { payload: unknown }).payload ?? "null")) as {
+            tapId?: unknown;
+          } | null;
+          if (payload && typeof payload === "object" && payload.tapId === id) {
+            existingId = String((row as { id: unknown }).id);
+            break;
+          }
+        } catch {
+          // 脏行跳过：去重漏判只会多起一个任务，不影响正确性。
         }
-        const data = JSON.parse(res.body);
-        const pluginList: unknown[] = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.plugins)
-          ? data.plugins
-          : [];
-
-        fetchedCount = pluginList.length;
-        const items = pluginList.slice(0, MAX_TAP_IMPORT_ITEMS);
-        truncated = pluginList.length > items.length;
-        processedCount = items.length;
-
-        const existingRows = await ctx.repo.raw("SELECT name FROM plugins");
-        const existingNames = new Set<string>(
-          existingRows.map((r: Record<string, any>) => String(r.name)),
-        );
-
-        const pendingIndex: IndexPluginItem[] = [];
-        for (const item of items) {
-          const validated = validatePluginManifestWithCatalog(item);
-          // 每一条被跳过的原因都要计数：以前 continue 什么都不留，
-          // 管理员只看到「发现 40 个、导入 3 个」，无从判断剩下 37 个是重复、不合规还是写库失败。
-          if (!validated.ok) {
-            rejectedInvalid += 1;
-            continue;
-          }
-          if (existingNames.has(validated.manifest.name)) {
-            skippedDuplicate += 1;
-            continue;
-          }
-
-          try {
-            const imported = await ctx.repo.createPlugin(
-              {
-                manifest: validated.manifest,
-                author: validated.manifest.author || targetTap.name,
-                authorKind: "tap",
-                source: "tap",
-                status: "published",
-              },
-              {
-                actor: targetTap.name,
-                actorKind: "tap",
-                ip: req.ip,
-              }
-            );
-            // 同一份清单里的重名也要挡住（原来靠每次都查库才碰巧挡住）
-            existingNames.add(validated.manifest.name);
-            pendingIndex.push(indexItemFromManifest(imported.slug, imported.manifest));
-            importedCount++;
-          } catch {
-            // 单条导入失败不阻断整批，但条数必须报出来
-            failedWrite += 1;
-          }
-        }
-        await indexPluginsBatch(ctx, pendingIndex);
-      } catch (err) {
-        return badRequest(reply, `获取订阅源失败: ${err instanceof Error ? err.message : String(err)}`);
       }
 
-      targetTap.lastSyncedAt = Date.now();
-      targetTap.pluginCount = importedCount + skippedDuplicate;
-      targetTap.updatedAt = Date.now();
-      await ctx.repo.setSystemState("plugins:taps", taps);
-
+      let jobId = existingId;
+      let deduplicated = existingId !== "";
+      if (!jobId) {
+        jobId = await ctx.repo.enqueueJob("plugin_tap_sync", { tapId: id });
+        void ctx.repo
+          .audit({
+            ip: req.ip,
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "plugin.tap_sync_queued",
+            target: id,
+            diff: { jobId, tapId: id },
+          })
+          .catch(() => {
+            // 审计/遥测类写库失败即丢弃。
+          });
+      }
+      // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
+      // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）
+      if (!jobsRunnerEnabled()) {
+        await runPluginSyncJobInline(ctx, "plugin_tap_sync", jobId, (run) =>
+          handlePluginTapSync(ctx, run, { tapId: id }),
+        );
+      }
+      const statusUrl = `/api/plugins/taps/sync/status/${jobId}`;
+      reply.code(202);
+      reply.header("Location", statusUrl);
+      reply.header("Retry-After", "2");
       return {
         ok: true,
-        fetchedCount,
-        processedCount,
-        importedCount,
-        updatedCount,
-        skippedDuplicate,
-        /** 清单校验不通过（缺字段 / 不在目录 / 名称非法） */
-        rejectedInvalid,
-        /** 校验通过但写库失败 */
-        failedWrite,
-        // 清单被处理上限截断时必须说出来：否则调用方看到 importedCount 远小于
-        // fetchedCount 会以为订阅源里都是重复项。
-        truncated,
-        importCap: MAX_TAP_IMPORT_ITEMS,
-        tap: targetTap,
+        jobId,
+        statusUrl,
+        deduplicated,
+        retryAfterMs: 2000,
+        message: `已入队：订阅源「${targetTap.name}」的同步将在后台执行（进度见 statusUrl）`,
       };
+    }
+  );
+
+  /**
+   * 查询订阅源同步进度（B3 异步化）。
+   *
+   * 只认 `plugin_tap_sync` 类型的任务：其它任务的 id 一律 404，避免这个端点变成
+   * 「任意任务状态查询器」（任务 payload 里可能有内部路径）。
+   * 结果取自任务落盘的事件行（kind='plugin_tap_sync' 的最新 meta，见任务侧），
+   * 未终态时 result 为 null；取消的任务不留结果（取消 ≠ 完成，见 backup 口径）。
+   */
+  app.get(
+    "/api/plugins/taps/sync/status/:jobId",
+    { config: { scope: "admin" } },
+    async (req, reply) => {
+      return getPluginSyncJobStatus(ctx, reply, "plugin_tap_sync", (req.params as { jobId: string }).jobId);
     }
   );
 
@@ -434,22 +439,10 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       });
       if (!isVerifiedAuthor) deductions += 10;
 
-      // 2. URL 协议安全性扫描（覆盖全部 4 类插件的外部 URL 字段）
-      const urls: string[] = [];
-      if (manifest.icon) urls.push(manifest.icon);
-      if (manifest.homepage) urls.push(manifest.homepage);
-      const payloadAny = (manifest.payload ?? {}) as Record<string, any>;
-      if (manifest.kind === "site-pack" && Array.isArray(payloadAny.sites)) {
-        for (const s of payloadAny.sites) {
-          if (s?.url) urls.push(String(s.url));
-          if (s?.icon) urls.push(String(s.icon));
-        }
-      } else if (manifest.kind === "theme") {
-        if (payloadAny.previewUrl) urls.push(String(payloadAny.previewUrl));
-        if (payloadAny.backgroundImage) urls.push(String(payloadAny.backgroundImage));
-      } else if (manifest.kind === "search-pack") {
-        if (payloadAny.endpoint) urls.push(String(payloadAny.endpoint));
-      }
+      // 2. URL 协议安全性扫描：与 AI 审核共用同一提取器（全 kind 覆盖、
+      // 不截断）。旧手写提取查的是 search-pack 的 payload.endpoint，
+      // 而清单结构是 engines[].searchUrl，引擎 URL 恒扫不到（P0-1）。
+      const urls: string[] = extractManifestUrls(manifest);
 
       let allHttps = true;
       let dangerousScheme = false;
@@ -535,6 +528,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
             dimensionScores: { security: staticScore, availability: null, compliance: null, relevance: null },
             linkSurvivalRate: null,
             model: "none",
+            llmSource: null,
             llmReviewed: false,
             reviewSkipped: "not_audited",
             scoreBasis: "static_only",
@@ -556,6 +550,8 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
           dimensionScores: parsedNote.dimensionScores,
           linkSurvivalRate: parsedNote.linkSurvivalRate,
           model: parsedNote.model,
+          // 旧审核记录没有 llmSource：如实回 null，不猜测当时用了谁的模型
+          llmSource: parsedNote.llmSource ?? null,
           llmReviewed: parsedNote.llmReviewed === true,
           // 旧报告里没有这几个字段，缺省按「不确定 = 保守」解释：说没审理，而不是谎称审过
           reviewSkipped: parsedNote.reviewSkipped ?? (parsedNote.llmReviewed === true ? null : "error"),

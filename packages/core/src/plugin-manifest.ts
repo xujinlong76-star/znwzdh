@@ -225,7 +225,8 @@ export interface PluginSummary {
   boardCount: number
   widgetCount: number
   widgetTypes: string[]
-  accent?: ThemeAccent
+  // 主题未声明 accent 时摘要显式带 undefined，类型如实带 | undefined。
+  accent?: ThemeAccent | undefined
   themeTokenCount: number
   /** 主题 5 色调色板圆点（背景/主色/次色/强调色/前景），供卡片实时预览 */
   palettePreview?: string[]
@@ -241,7 +242,6 @@ export type PluginManifestValidation =
 
 export const PLUGIN_MANIFEST_FILE_SUFFIX = '.navhub-plugin.json'
 
-// 插件类型 → 中文名（网址包 / 工作台预设 / 主题 / 搜索引擎包 / 组合包）
 export function pluginKindLabel(kind: PluginKind): string {
   return kind === 'site-pack'
     ? '网址包'
@@ -296,12 +296,10 @@ export function hslTripleToHex(triple: string): string | null {
   else [r, g, b] = [c, 0, x]
 
   const m = l - c / 2
-  // 0~1 的通道值 → 0~255 的字节值（四舍五入并夹取到合法范围）
   const toByte = (v: number) => {
     const n = Math.round((v + m) * 255)
     return Math.max(0, Math.min(255, n))
   }
-  // 0~1 的通道值 → 两位大写十六进制
   const hex = (v: number) => toByte(v).toString(16).padStart(2, '0').toUpperCase()
   return `#${hex(r)}${hex(g)}${hex(b)}`
 }
@@ -447,8 +445,12 @@ const RADIUS_PATTERN = /^(\d(?:\.\d{1,2})?)rem$/
 const FORBIDDEN_CONFIG_KEYS = ['__proto__', 'constructor', 'prototype']
 export const INVISIBLE_OR_BIDI_PATTERN = /[\u00AD\u200B\u200C\u202A-\u202E\u2060\u2066-\u2069\uFEFF\uE000-\uF8FF]|(?<!\p{Extended_Pictographic})\u200D|\u200D(?!\p{Extended_Pictographic})/u
 
-// 是否为不带账号信息的 http/https 绝对地址
-function isAbsoluteHttpUrl(value: string): boolean {
+/**
+ * manifest 内的 URL 校验：比 url-host 的 isAbsoluteHttpUrl 更严——额外拒绝
+ * userinfo（插件包里带凭据的 URL 没有正当理由）。同名异义会误导调用方，
+ * 故改名消歧（2026-12-03 副本治理）；语义不变。
+ */
+function isAbsoluteHttpUrlNoCredentials(value: string): boolean {
   try {
     const u = new URL(value)
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
@@ -470,7 +472,6 @@ export function normalizePluginUrlKey(url: string): string {
   }
 }
 
-// 读一个字符串字段：缺失/空串按 required 决定报错与否；超长、非字符串、含不可见/双向控制字符都报错并返回 undefined
 function readString(
   value: unknown,
   max: number,
@@ -502,18 +503,16 @@ function readString(
   return v
 }
 
-// 读一个 URL 字段：先按字符串读，再校验为 http/https 绝对地址；不合法报错并返回 undefined
 function readHttpUrl(value: unknown, path: string, errors: string[], required = false): string | undefined {
   const v = readString(value, PLUGIN_LIMITS.maxUrlLength, path, errors, { required })
   if (v === undefined) return undefined
-  if (!isAbsoluteHttpUrl(v)) {
+  if (!isAbsoluteHttpUrlNoCredentials(v)) {
     errors.push(`${path} 必须是 http/https 绝对地址`)
     return undefined
   }
   return v
 }
 
-// 读一个字符串数组字段：超量、非字符串条目报错；空条目跳过，重复项按小写去重；全空返回 undefined
 function readStringList(
   value: unknown,
   path: string,
@@ -551,7 +550,6 @@ function readStringList(
   return out.length > 0 ? out : undefined
 }
 
-// 读一个整数值：非整数或超出 [min, max] 报错并返回 undefined
 function readInt(value: unknown, min: number, max: number, path: string, errors: string[]): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value)) {
     errors.push(`${path} 必须是整数`)
@@ -588,7 +586,6 @@ function sanitizeConfigValue(value: unknown, depth: number): unknown {
   return undefined
 }
 
-// 是否为合法的 HSL 三段式（h 0~360，s/l 0~100%）
 function isHslTriple(value: string): boolean {
   const m = HSL_TRIPLE_PATTERN.exec(value)
   if (!m) return false
@@ -598,14 +595,12 @@ function isHslTriple(value: string): boolean {
   return h <= 360 && s <= 100 && l <= 100
 }
 
-// 是否为合法的圆角值（0~2rem 的数值）
 function isRadiusValue(value: string): boolean {
   const m = RADIUS_PATTERN.exec(value)
   if (!m) return false
   return Number(m[1]) <= 2
 }
 
-// 校验并清洗网址包 payload：分类去重、站点 URL 去重、超限报错；返回清洗后的 payload
 function validateSitePackPayload(payload: Record<string, unknown>, errors: string[], warnings: string[]): SitePackPayload {
   const categories: SitePackCategory[] = []
   const rawCategories = payload.categories
@@ -685,7 +680,6 @@ function validateSitePackPayload(payload: Record<string, unknown>, errors: strin
   return categories.length > 0 ? { categories, sites } : { sites }
 }
 
-// 校验并清洗工作台预设 payload：看板与组件的数量、类型格式、尺寸范围；config 经净化与大小校验
 function validateWorkspacePresetPayload(payload: Record<string, unknown>, errors: string[]): WorkspacePresetPayload {
   const boards: WorkspacePresetBoard[] = []
   const rawBoards = payload.boards
@@ -762,7 +756,6 @@ function validateWorkspacePresetPayload(payload: Record<string, unknown>, errors
   return { boards }
 }
 
-// 校验并清洗主题 payload：accent 须在白名单，tokens 只认颜色变量与 --radius；--link 对背景对比度不足 4.5:1 时丢弃该 token
 function validateThemePayload(payload: Record<string, unknown>, errors: string[]): ThemePayload {
   const out: ThemePayload = {}
   let entries = 0
@@ -836,7 +829,6 @@ function validateThemePayload(payload: Record<string, unknown>, errors: string[]
   return out
 }
 
-// 校验并清洗搜索引擎包 payload：前缀须为 ! 开头且唯一，searchUrl 须含 {q} 占位符
 function validateSearchPackPayload(payload: Record<string, unknown>, errors: string[]): SearchPackPayload {
   const engines: SearchEngineItem[] = []
   const rawEngines = payload.engines
@@ -889,7 +881,6 @@ function validateSearchPackPayload(payload: Record<string, unknown>, errors: str
   return { engines }
 }
 
-// 校验并清洗组合包 payload：成员 slug 不含空白与 / \ ? #，类型只许 site-pack/search-pack/theme，重复 slug 报错
 function validateBundlePayload(payload: Record<string, unknown>, errors: string[]): BundlePayload {
   const items: BundleItem[] = []
   const rawItems = payload.items
@@ -934,12 +925,6 @@ function validateBundlePayload(payload: Record<string, unknown>, errors: string[
   return { items }
 }
 
-/**
- * 校验并清洗一份插件清单（未知 JSON 输入 → 结构化结果）。
- * 先做大小与序列化检查，再按 kind 分发到各 payload 校验器。
- * @param input 未校验的清单对象
- * @returns ok 时返回清洗后的 manifest 与 warnings（如去重提示），失败时返回 errors 列表
- */
 export function validateAndCleanPluginManifest(input: unknown): PluginManifestValidation {
   const errors: string[] = []
   const warnings: string[] = []
@@ -1026,7 +1011,7 @@ export function validateAndCleanPluginManifest(input: unknown): PluginManifestVa
   )
   if (screenshots) {
     for (const shot of screenshots) {
-      if (!isAbsoluteHttpUrl(shot)) {
+      if (!isAbsoluteHttpUrlNoCredentials(shot)) {
         errors.push('screenshots 必须是 http/https 绝对地址')
         break
       }
@@ -1200,14 +1185,16 @@ export function checkPluginCompat(
 export interface PluginDiffSiteChange {
   url: string
   title: string
-  category?: string
+  // 站点无分类时生产侧透传 undefined，类型如实带 | undefined。
+  category?: string | undefined
   status: 'added' | 'removed' | 'modified' | 'unchanged'
   changes?: string[]
 }
 
 export interface PluginDiffThemeTokenChange {
   token: string
-  oldValue?: string
+  // modified 时旧值经索引读取（noUncheckedIndexedAccess 下为 string | undefined）。
+  oldValue?: string | undefined
   newValue?: string
   status: 'added' | 'removed' | 'modified'
 }
@@ -1220,8 +1207,9 @@ export interface PluginDiffResult {
   hasChanges: boolean
   nameChanged: boolean
   descriptionChanged: boolean
-  oldName?: string
-  newName?: string
+  // 未变更时生产侧显式写 undefined，类型如实带 | undefined。
+  oldName?: string | undefined
+  newName?: string | undefined
   // site-pack
   siteChanges?: PluginDiffSiteChange[]
   sitesAddedCount: number
@@ -1236,8 +1224,9 @@ export interface PluginDiffResult {
   widgetsRemovedCount: number
   // theme
   accentChanged: boolean
-  oldAccent?: ThemeAccent
-  newAccent?: ThemeAccent
+  // 主题未声明 accent 时为 undefined，类型如实带 | undefined。
+  oldAccent?: ThemeAccent | undefined
+  newAccent?: ThemeAccent | undefined
   tokenChanges?: PluginDiffThemeTokenChange[]
   tokensAddedCount: number
   tokensRemovedCount: number

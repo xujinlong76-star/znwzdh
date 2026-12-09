@@ -28,14 +28,15 @@ import {
   type TechComparisonMatrix,
 } from "@navhub/core";
 
-import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, type WaybackSnapshotInfo } from "@navhub/core";
-import { guardedFetch } from "@navhub/ai";
+import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, resolveWaybackHealTarget, type WaybackSnapshotInfo } from "@navhub/core";
+import { guardedFetch, LlmError } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
-import { resolveLlm } from "../llm-config.ts";
+import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 import { identityTrusted, requestIdentityOf, safeJsonParse } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 动态配方候选（与 /api/ai/find 同一立场：模型只能在站内候选里挑） */
 interface RecipeCandidate {
@@ -162,12 +163,48 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
   const ctx = opts.ctx;
 
   /**
-   * 动态场景配方与对比矩阵内存缓存（避免高频搜索重复请求 LLM）
+   * 动态场景配方与对比矩阵内存缓存（避免高频搜索重复请求 LLM）。
+   *
+   * 失效口径（与 stats-cache 同源）：条目带写入时的导航 data_version 与
+   * 时间戳——站点/分类写入 bump 版本号后旧条目立即失效（配方里的候选
+   * 工具可能已下架/改名，继续供旧配方就是死链推荐）；版本号不可用时
+   * 靠 10 分钟 TTL 兜底。旧实现是四个无 TTL 的裸 Map：永不过期、
+   * 站点变更不失效，进程活多久供多久旧答案。
    */
-  const dynamicRecipeCache = new Map<string, ArchitectureRecipe>();
-  const dynamicComparisonCache = new Map<string, TechComparisonMatrix>();
-  const dynamicScaffoldCache = new Map<string, any>();
-  const actionIntentCache = new Map<string, any>();
+  const RECIPES_AI_CACHE_TTL_MS = 10 * 60_000;
+  const RECIPES_AI_CACHE_MAX = 100;
+  interface VersionedEntry<V> { value: V; at: number; version: number | null }
+  const makeVersionedCache = <V>() => {
+    const map = new Map<string, VersionedEntry<V>>();
+    return {
+      get(key: string, version: number | null): V | undefined {
+        const entry = map.get(key);
+        if (!entry) return undefined;
+        if (entry.version !== version || Date.now() - entry.at >= RECIPES_AI_CACHE_TTL_MS) {
+          map.delete(key);
+          return undefined;
+        }
+        return entry.value;
+      },
+      set(key: string, version: number | null, value: V): void {
+        if (map.size >= RECIPES_AI_CACHE_MAX && !map.has(key)) {
+          const oldest = map.keys().next().value;
+          if (oldest) map.delete(oldest);
+        }
+        map.set(key, { value, at: Date.now(), version });
+      },
+      delete(key: string): void {
+        map.delete(key);
+      },
+    };
+  };
+  /** 当前导航数据版本号；仓储能力缺失时返回 null（只靠 TTL 失效） */
+  const navVersion = async (): Promise<number | null> =>
+    typeof ctx.repo.readNavDataVersion === "function" ? await ctx.repo.readNavDataVersion() : null;
+  const dynamicRecipeCache = makeVersionedCache<ArchitectureRecipe>();
+  const dynamicComparisonCache = makeVersionedCache<TechComparisonMatrix>();
+  const dynamicScaffoldCache = makeVersionedCache<any>();
+  const actionIntentCache = makeVersionedCache<any>();
 
   /* ----------------- 架构配方 & 竞品对比 & 确定性 Favicon ----------------- */
 
@@ -201,7 +238,7 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     // 当查询长度 >= 2 且配置了有效 AI 密钥时，结合馆藏检索动态合成场景工作流配方
     const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
     const llm = await resolveLlm(ctx, identity);
-    if (q.length < 2 || !llm.provider.apiKey) {
+    if (q.length < 2 || !llmProviderReadyAny(llm)) {
       return { item: null, items: [] };
     }
 
@@ -232,7 +269,8 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 站点里挑出来的，只按 q 缓存会让馆藏变动之后继续供着旧候选集的配方。
       // q 的大小写归一保留在 key 前缀里，候选指纹只负责「同一批候选」这一件事。
       const cacheKey = `recipe:${normKey}::${createHash("sha256").update(candidateContext).digest("hex").slice(0, 32)}`;
-      const cached = dynamicRecipeCache.get(cacheKey);
+      const cacheVersion = await navVersion();
+      const cached = dynamicRecipeCache.get(cacheKey, cacheVersion);
       if (cached) {
         return { item: cached, items: [cached], aiGenerated: true, cached: true };
       }
@@ -305,11 +343,7 @@ ${candidateContext}
       if (parsed) {
         parsed.id = parsed.id || `ai-recipe-${Date.now()}`;
         parsed.keywords = Array.isArray(parsed.keywords) ? parsed.keywords : [q];
-        if (dynamicRecipeCache.size >= 100) {
-          const oldest = dynamicRecipeCache.keys().next().value;
-          if (oldest) dynamicRecipeCache.delete(oldest);
-        }
-        dynamicRecipeCache.set(cacheKey, parsed);
+        dynamicRecipeCache.set(cacheKey, cacheVersion, parsed);
         return { item: parsed, items: [parsed], aiGenerated: true };
       }
     } catch (err) {
@@ -394,7 +428,7 @@ ${candidateContext}
       const llm = await resolveLlm(ctx, identity);
       // P2-5 第 3 步：无 Key 不再回空，改为回结构化对照表本身（不调模型，
       // 不读 LLM 缓存——结构化表是纯函数，现场算即可）。
-      if (!llm.provider.apiKey) {
+      if (!llmProviderReadyAny(llm)) {
         // 分类标题由路由查库传入（core 不查库）：有标题显示标题，查无标题
         // 的分类在结构化表里标“未验证”，不显示原始 categoryId。
         const categories = await ctx.repo.listCategories();
@@ -414,7 +448,8 @@ ${candidateContext}
         .update(context.fingerprint)
         .digest("hex")
         .slice(0, 32)}`;
-      const cached = dynamicComparisonCache.get(cacheKey);
+      const cacheVersion = await navVersion();
+      const cached = dynamicComparisonCache.get(cacheKey, cacheVersion);
       if (cached) {
         // 只缓存标注完整的矩阵：读缓存时任一字段缺 provenance 视为 miss。
         if (isComparisonMatrixFullyAnnotated(cached)) {
@@ -464,11 +499,7 @@ ${candidateContext}
         }
         annotated.id = pairKey;
         annotated.aiGenerated = true;
-        if (dynamicComparisonCache.size >= 100) {
-          const oldest = dynamicComparisonCache.keys().next().value;
-          if (oldest) dynamicComparisonCache.delete(oldest);
-        }
-        dynamicComparisonCache.set(cacheKey, annotated);
+        dynamicComparisonCache.set(cacheKey, cacheVersion, annotated);
         return { ok: true, matrix: annotated, aiGenerated: true };
       }
     } catch (err) {
@@ -488,8 +519,7 @@ ${candidateContext}
     const from = String(q.from ?? q.start ?? "").trim();
     const to = String(q.to ?? q.target ?? "").trim();
     if (!from || !to) {
-      reply.code(400);
-      return { ok: false, error: "需要指定 from (或 start) 与 to (或 target) 查询参数" };
+      return sendError(reply, 400, undefined, "需要指定 from (或 start) 与 to (或 target) 查询参数");
     }
     const pathResult = findShortestTechPath(from, to, PRESET_TECH_GRAPH);
     return { ok: true, result: pathResult, path: pathResult };
@@ -539,7 +569,7 @@ ${candidateContext}
   app.post("/api/sites/:id/heal", { config: { scope: "write" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    if (!site) { reply.code(404); return { error: "站点不存在" }; }
+    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
 
     const peers = await ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
     const report = runAutonomousHealing({
@@ -574,8 +604,7 @@ ${candidateContext}
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
     const cleanUrl = normalizeTargetUrl(site.url);
     let snapshot: WaybackSnapshotInfo = { available: false };
@@ -607,8 +636,7 @@ ${candidateContext}
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
     const body = z.object({
       replaceUrl: z.boolean().default(true),
@@ -616,6 +644,47 @@ ${candidateContext}
     }).safeParse(req.body ?? {});
 
     const cleanUrl = normalizeTargetUrl(site.url);
+
+    /**
+     * 幂等：站点 URL 已经是 Wayback 快照地址时，重复 heal 不得再查
+     * 「快照页的快照」并套一层归档。视为已自愈：仅在状态非 active
+     * 时补置 active（带审计），URL 原样不动。
+     */
+    let alreadyWayback = false;
+    try {
+      alreadyWayback = new URL(site.url).hostname === "web.archive.org";
+    } catch {
+      alreadyWayback = false;
+    }
+    if (alreadyWayback) {
+      const markActive = body.success ? body.data.markActive : true;
+      let current = site;
+      if (markActive && site.status !== "active") {
+        const updated = await ctx.repo.updateSite(site.id, { status: "active" });
+        if (updated) {
+          current = updated;
+          await ctx.repo.audit({
+            ip: req.ip,
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "site.wayback_heal",
+            target: site.id,
+            diff: { before: { url: site.url, status: site.status }, after: { url: site.url, status: "active" }, alreadyHealed: true },
+          });
+        }
+      }
+      return {
+        ok: true,
+        healed: true,
+        alreadyHealed: true,
+        site: current,
+        recoveryUrl: site.url,
+        saveUrl: buildWaybackSaveUrl(cleanUrl),
+        snapshot: { available: true, url: site.url },
+        message: "站点地址已是 Wayback 历史快照，无需重复自愈",
+      };
+    }
+
     let snapshot: WaybackSnapshotInfo = { available: false };
     try {
       const apiUrl = `https://archive.org/wayback/available?url=${encodeURIComponent(cleanUrl)}`;
@@ -628,9 +697,25 @@ ${candidateContext}
       // 降级
     }
 
-    const recoveryUrl = buildWaybackSnapshotUrl(cleanUrl, snapshot.timestamp);
     const saveUrl = buildWaybackSaveUrl(cleanUrl);
 
+    // P0-4：只有确有快照（available 且带 url/timestamp）才允许覆写。
+    // 无快照时通配快照 URL 不是证据——覆写等于把现网站点地址改坏。
+    const healTarget = resolveWaybackHealTarget(snapshot, cleanUrl);
+    if (!healTarget.healed) {
+      return {
+        ok: true,
+        healed: false,
+        reason: healTarget.reason ?? "no_snapshot",
+        site,
+        recoveryUrl: "",
+        saveUrl,
+        snapshot,
+        message: "未检索到远程历史快照，建议点击即时归档保存当前页面",
+      };
+    }
+
+    const recoveryUrl = healTarget.recoveryUrl;
     const replaceUrl = body.success ? body.data.replaceUrl : true;
     const markActive = body.success ? body.data.markActive : true;
 
@@ -657,14 +742,12 @@ ${candidateContext}
 
     return {
       ok: true,
-      healed: Boolean(recoveryUrl),
+      healed: true,
       site: updated ?? site,
       recoveryUrl,
       saveUrl,
       snapshot,
-      message: recoveryUrl
-        ? "已成功将死链地址无缝自愈替换为 Wayback Machine 历史快照镜像"
-        : "未检索到远程历史快照，建议点击即时归档保存当前页面",
+      message: "已成功将死链地址无缝自愈替换为 Wayback Machine 历史快照镜像",
     };
   });
 
@@ -688,8 +771,7 @@ ${candidateContext}
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     let sitesToCluster: Array<{ id: string; title: string; url: string; tags: string[] }> = [];
@@ -760,8 +842,7 @@ ${candidateContext}
       }).safeParse(req.body ?? {});
 
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
 
       const { recipeTitle, targetGoal, layers } = body.data;
@@ -772,16 +853,16 @@ ${candidateContext}
         .update(JSON.stringify([recipeTitle, targetGoal, layers]))
         .digest("hex")
         .slice(0, 32)}`;
-      const cached = dynamicScaffoldCache.get(cacheKey);
+      const cacheVersion = await navVersion();
+      const cached = dynamicScaffoldCache.get(cacheKey, cacheVersion);
       if (cached) {
         return { ok: true, cached: true, ...cached };
       }
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
-      if (!llm.provider.apiKey) {
-        reply.code(503);
-        return { ok: false, error: "AI 服务尚未就绪" };
+      if (!llmProviderReadyAny(llm)) {
+        return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
       const toolSummary = layers
@@ -822,12 +903,13 @@ ${toolSummary}
 }`;
 
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
-      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
       try {
+        // 额度到顶时以 cacheOnly 试一次：命中零花费照常出脚手架，未命中抛 quota 走 429
         const res = await callLlm(ctx, llm, {
           scenario: "recipe_scaffold",
           identity,
+          cacheOnly: !quota.ok,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -848,8 +930,7 @@ ${toolSummary}
         }
 
         if (!parsed || typeof parsed !== "object") {
-          reply.code(502);
-          return { ok: false, error: "AI 输出格式异常" };
+          return sendError(reply, 502, undefined, "AI 输出格式异常");
         }
 
         const result = {
@@ -861,17 +942,15 @@ ${toolSummary}
           model: res.model,
         };
 
-        if (dynamicScaffoldCache.size >= 100) {
-          const oldest = dynamicScaffoldCache.keys().next().value;
-          if (oldest) dynamicScaffoldCache.delete(oldest);
-        }
-        dynamicScaffoldCache.set(cacheKey, result);
+        dynamicScaffoldCache.set(cacheKey, cacheVersion, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        reply.code(500);
-        return { ok: false, error: "生成实战脚手架失败: " + (err?.message || String(err)) };
+        if (!quota.ok && err instanceof LlmError && err.code === "quota") {
+          return replyQuotaBlocked(reply, quota.error);
+        }
+        return sendError(reply, 500, undefined, "生成实战脚手架失败: " + (err?.message || String(err)));
       } finally {
-        await settleLlmQuota(ctx, quota.hold);
+        await settleLlmQuota(ctx, quota.ok ? quota.hold : null);
       }
     }
   );
@@ -957,16 +1036,16 @@ ${candidateContext}
       // 只按 q 缓存会让站内新增/改名/下架工具之后继续供着针对旧候选集的推荐，
       // 而 primaryTool/alternativeTool 的标题必须能在当前候选里落地，否则点进去就是死链。
       const cacheKey = `intent:${createHash("sha256").update(prompt).digest("hex").slice(0, 32)}`;
-      const cached = actionIntentCache.get(cacheKey);
+      const cacheVersion = await navVersion();
+      const cached = actionIntentCache.get(cacheKey, cacheVersion);
       if (cached) {
         return { ok: true, cached: true, ...cached };
       }
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
-      if (!llm.provider.apiKey) {
-        reply.code(503);
-        return { ok: false, error: "AI 服务尚未就绪" };
+      if (!llmProviderReadyAny(llm)) {
+        return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
@@ -1048,15 +1127,10 @@ ${candidateContext}
           model: res.model,
         };
 
-        if (actionIntentCache.size >= 100) {
-          const oldest = actionIntentCache.keys().next().value;
-          if (oldest) actionIntentCache.delete(oldest);
-        }
-        actionIntentCache.set(cacheKey, result);
+        actionIntentCache.set(cacheKey, cacheVersion, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        reply.code(500);
-        return { ok: false, error: "意图解析失败: " + (err?.message || String(err)) };
+        return sendError(reply, 500, undefined, "意图解析失败: " + (err?.message || String(err)));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

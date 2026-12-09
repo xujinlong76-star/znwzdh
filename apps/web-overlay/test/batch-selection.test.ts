@@ -171,9 +171,15 @@ describe("源码守卫：入口真的存在，且默认行为不被改变", () =
     const src = overlaySource("src/components/navigation-content.tsx");
     // 2026-10-18：改为 next/dynamic 客户端懒加载（首屏分包 -48 KB），
     // 形态从静态 import 变成 dynamic()，守卫放行两种写法，但必须真的引用组件模块并渲染。
+    // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
+    // nav 只保留从 lazy 桶的重导出引用；两者同时在才算真的接线。
+    const lazy = overlaySource("src/components/navigation-content-lazy.tsx");
     const referenced =
       src.includes("import { BatchOperationDock } from '@/components/batch-operation-dock'") ||
-      src.includes("import('@/components/batch-operation-dock')");
+      src.includes("import('@/components/batch-operation-dock')") ||
+      (src.includes("BatchOperationDock") &&
+        src.includes("from './navigation-content-lazy'") &&
+        lazy.includes("import('@/components/batch-operation-dock')"));
     expect(referenced).toBe(true);
     expect(src).toContain("<BatchOperationDock");
     expect(src).toContain("selectedSites={selectedSites}");

@@ -12,6 +12,7 @@ import { getHttpMetricsSummary } from "../metrics.ts";
 import { getUserCenterMetrics } from "../user-center-metrics.ts";
 import { cachedDashboardOverview, cachedSiteStats } from "../stats-cache.ts";
 import { parseTimeWindow, setupSseStream } from "./shared.ts";
+import { backupStatus } from "../jobs/tasks/scheduled-backup.task.ts";
 
 // 注册统计路由：站点统计与 SSE 事件流（公开）
 export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -283,6 +284,17 @@ export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       diff: res,
     });
     return res;
+  });
+
+  /**
+   * 定时全量备份状态：清单 + 现场 sha256 复核结果。
+   *
+   * verified 是请求时实算的（文件在且与 manifest 的 sha256 一致），
+   * 不是登记时的一次性结论——备份文件事后损坏/被改，这里立刻显形。
+   * 手动立即备份走 POST /api/jobs {kind:"scheduled_backup"}（admin）。
+   */
+  app.get("/api/admin/maintenance/backups", { config: { scope: "admin" } }, async () => {
+    return backupStatus(ctx);
   });
 
   /**

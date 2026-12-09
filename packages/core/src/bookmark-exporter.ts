@@ -22,7 +22,9 @@ export interface NavHubColdBackup {
     id: string;
     title: string;
     slug?: string;
-    description?: string | null;
+    // exactOptionalPropertyTypes 下显式带 undefined：导出侧直接透传
+    // Category.description（string | null | undefined），不做缺省省略。
+    description?: string | null | undefined;
     sort?: number;
     /** 分类树层级（1.0 包缺失，恢复为根类目） */
     parentId?: string | null;
@@ -38,7 +40,7 @@ export interface NavHubColdBackup {
     id: string;
     title: string;
     url: string;
-    description?: string | null;
+    description?: string | null | undefined;
     categoryId?: string | null;
     tags?: string[];
     icon?: string | null;
@@ -193,7 +195,7 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
     for (const site of catSites) {
       if (!site.url || !/^https?:\/\//i.test(site.url)) continue;
       const siteAddDate = Math.floor((site.createdAt || Date.now()) / 1000);
-      const siteIcon = (site as any).icon || site.iconKey || "";
+      const siteIcon = site.icon || site.iconKey || "";
       const iconAttr = siteIcon ? ` ICON="${escapeHtml(siteIcon)}"` : "";
       const tagsAttr = site.tags && site.tags.length > 0 ? ` TAGS="${escapeHtml(site.tags.join(","))}"` : "";
       lines.push(`        <DT><A HREF="${escapeHtml(site.url)}" ADD_DATE="${siteAddDate}"${iconAttr}${tagsAttr}>${escapeHtml(site.title)}</A>`);
@@ -211,7 +213,7 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
     for (const site of uncategorized) {
       if (!site.url || !/^https?:\/\//i.test(site.url)) continue;
       const siteAddDate = Math.floor((site.createdAt || Date.now()) / 1000);
-      const siteIcon = (site as any).icon || site.iconKey || "";
+      const siteIcon = site.icon || site.iconKey || "";
       const iconAttr = siteIcon ? ` ICON="${escapeHtml(siteIcon)}"` : "";
       const tagsAttr = site.tags && site.tags.length > 0 ? ` TAGS="${escapeHtml(site.tags.join(","))}"` : "";
       lines.push(`        <DT><A HREF="${escapeHtml(site.url)}" ADD_DATE="${siteAddDate}"${iconAttr}${tagsAttr}>${escapeHtml(site.title)}</A>`);
@@ -237,7 +239,7 @@ export function exportNavHubBackup(categories: Category[], sites: Site[], domain
     categories: categories.map((c) => ({
       id: c.id,
       title: c.title,
-      slug: (c as any).slug || c.id,
+      slug: c.slug || c.id,
       description: c.description,
       sort: c.sort,
       // 层级与资产字段（P1-5 线B）：丢 parentId 恢复后分类树变平铺
@@ -257,7 +259,7 @@ export function exportNavHubBackup(categories: Category[], sites: Site[], domain
       description: s.description,
       categoryId: s.categoryId,
       tags: s.tags,
-      icon: (s as any).icon || s.iconKey || null,
+      icon: s.icon || s.iconKey || null,
       enabled: s.enabled,
       createdAt: s.createdAt,
       subCategoryId: s.subCategoryId ?? null,

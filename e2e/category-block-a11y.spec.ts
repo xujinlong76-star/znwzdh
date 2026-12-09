@@ -1,5 +1,30 @@
 import { expect, test } from '@playwright/test'
+
+// project 去重：逐用例 setViewportSize，单 project 覆盖四视口
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(!['desktop-chromium'].includes(testInfo.project.name), 'project 去重');
+});
+
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 import { revealHomeSections } from './helpers'
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 首页分类区块回归守卫（2026-11-21）。
@@ -35,6 +60,7 @@ const VIEWPORTS = [
 
 for (const vp of VIEWPORTS) {
   test(`分类卡片数与列数联动、无孤儿行 @ ${vp.label}`, async ({ page }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await page.goto('/')
     await page.waitForLoadState('networkidle')
@@ -62,6 +88,7 @@ for (const vp of VIEWPORTS) {
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )
+    let prevSampleKey = ''
     await expect
       .poll(
         async () => {
@@ -76,9 +103,12 @@ for (const vp of VIEWPORTS) {
           if (sample.cols <= 0) return false
           const reached = sample.counts.some((n) => n >= sample.cols * 2)
           const orphanFree = sample.counts.every((n) => n < sample.cols * 2 || n % sample.cols === 0)
-          return reached && orphanFree
+          const key = `${sample.cols}|${sample.counts.join(',')}`
+          const stable = key === prevSampleKey
+          prevSampleKey = key
+          return reached && orphanFree && stable
         },
-        { timeout: 90_000 },
+        { timeout: 60_000 },
       )
       .toBe(true)
 

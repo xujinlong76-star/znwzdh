@@ -45,7 +45,10 @@ describe('对照页接线：快照面板懒加载', () => {
 
   it('快照面板只在校验通过时挂载，不合规不取数', () => {
     const code = stripComments(page)
-    expect(code).toContain('<CompareView siteIds={validated.siteIds} />')
+    // U-7：对照表回传模式，快照面板只在 favorites 模式渲染
+    expect(code).toContain('<CompareView siteIds={validated.siteIds} onModeChange={setMode} />')
+    expect(code).toContain("mode === 'favorites'")
+    expect(code).toContain('<SnapshotPanel siteIds={validated.siteIds} />')
     expect(code).toContain('<SnapshotPanel siteIds={validated.siteIds} />')
   })
 })

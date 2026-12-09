@@ -4,9 +4,11 @@
  * 锁的是调用链与守卫（仿 ask-api.test.ts：临时 SQLite + createContext +
  * buildServer + 双用户 seed + app.inject）：
  *  - 正常 2 个 / 3 个 / 4 个：6 维齐全、来源与日期齐全、按请求顺序返回；
- *  - 越权 404 不可区分：他人收藏 / 不存在 / pending / archived 指向
- *    → 同码同 body，不点名 id，不返回部分结果；
- *  - 匿名/无身份 401（抄 /api/ask 口径）；
+ *  - U-7 双模式：全部在本人收藏 → favorites 模式（备注/迁移/价格数值保留）；
+ *    匿名或混选 → public 模式（只比公开真实数据：计费/名次/收藏量/标签/
+ *    简介/健康，备注与迁移为空，不泄漏任何人的收藏内容）；
+ *  - 不可见 404 不可区分：不存在 / pending / archived → 同码同 body，
+ *    不点名 id，不返回部分结果（公开可见站不再 404）；
  *  - 空 / 1 个 / 5 个 / 去重后不足 2 个 → 400；重复去重后仍够 2 个 → 200；
  *  - pricing: unknown 与 lastCheckedAt: null 的站 → 格子“未验证”仍 200；
  *  - 缓存头：private, max-age=60 + Vary 含身份头 + etag + If-None-Match → 304。
@@ -133,6 +135,17 @@ async function seed() {
   await ctx.repo.addFavorite({ userId: USER, siteId: pendingSiteId });
   await ctx.repo.addFavorite({ userId: USER, siteId: archivedSiteId });
   await ctx.repo.addFavorite({ userId: OTHER, siteId: otherSiteId });
+  // U-7：A 被两人收藏（收藏量=2）；热度分定序供分类内名次断言
+  // （可见站共 6 个：A/B/C/D/other/never，pending/archived 不计入）。
+  await ctx.repo.addFavorite({ userId: OTHER, siteId: siteAId });
+  await ctx.repo.setTrendScores([
+    { id: siteAId, trendScore: 30 },
+    { id: siteBId, trendScore: 20 },
+    { id: siteDId, trendScore: 10 },
+    { id: siteCId, trendScore: 5 },
+    { id: otherSiteId, trendScore: 1 },
+    { id: neverFavoritedSiteId, trendScore: 0 },
+  ]);
 }
 
 beforeAll(async () => {
@@ -154,6 +167,7 @@ type Cell = { value: unknown; source: string; verified: boolean; verifiedAt: num
 type Item = {
   siteId: string; title: string; url: string;
   pricing: Cell; platform: Cell; form: Cell; maintenance: Cell; note: Cell; migration: Cell;
+  price: Cell; rank: Cell; favorites: Cell; tags: Cell; summary: Cell;
 };
 
 function itemsOf(body: unknown): Item[] {
@@ -170,6 +184,8 @@ describe("正常：2 个、3 个与 4 个，6 维齐全、来源与日期齐全"
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.ok).toBe(true);
+    // U-7：全部在本人收藏 → favorites 模式，新增公开维度同时可用
+    expect(body.mode).toBe("favorites");
     const items = itemsOf(body);
     expect(items.map((i) => i.siteId)).toEqual([siteAId, siteBId]);
 
@@ -187,6 +203,14 @@ describe("正常：2 个、3 个与 4 个，6 维齐全、来源与日期齐全"
     expect(a.note).toMatchObject({ value: "免费档够用，导出是 CSV", source: "我的备注", verified: true });
     expect(typeof a.note.verifiedAt).toBe("number");
     expect(a.migration).toMatchObject({ value: "免费档够用，导出是 CSV", source: "我的备注", verified: true });
+    // U-7 新增公开维度：分类内名次（热度分定序 A 第 1 / 共 6 可见站）、
+    // 收藏量（A 被两人收藏）、标签、简介要点，全部真实字段
+    expect(a.rank).toMatchObject({ value: "第 1 名（共 6 站）", verified: true });
+    expect(a.rank.source).toContain("热度");
+    expect(a.favorites).toMatchObject({ value: "2", verified: true });
+    // 站点标签以 slug 形态回读（小写），与库内标签口径一致
+    expect(a.tags).toMatchObject({ value: ["ppt"], verified: true });
+    expect(a.summary).toMatchObject({ value: "在线做 PPT", verified: true });
     // B：计费付费、巡检失败但已验证（不可达 ≠ 未验证）、备注空则迁移格取标签
     expect(b.pricing).toMatchObject({ value: "商业付费", verified: true });
     expect(b.form).toMatchObject({ value: ["独立桌面软件", "在线 SaaS"], verified: true });
@@ -268,54 +292,118 @@ describe("未验证：pricing unknown 与 lastCheckedAt null 的站仍 200", () 
   });
 });
 
-describe("越权 404 不可区分：同码同 body，不点名 id，不返回部分结果", () => {
-  it("他人收藏 / 不存在 / pending / archived / 无人收藏 → 同一个 404 body", async () => {
+describe("不可见 404 不可区分：同码同 body，不点名 id，不返回部分结果", () => {
+  it("不存在 / pending / archived → 同一个 404 body（登录与匿名同口径）", async () => {
     const cases = [
-      `/api/compare?siteIds=${siteAId},${otherSiteId}`,
       `/api/compare?siteIds=${siteAId},ghost-id-404`,
       `/api/compare?siteIds=${siteAId},${pendingSiteId}`,
       `/api/compare?siteIds=${siteAId},${archivedSiteId}`,
-      `/api/compare?siteIds=${siteAId},${neverFavoritedSiteId}`,
     ];
     const bodies: unknown[] = [];
     for (const url of cases) {
-      const res = await app.inject({ method: "GET", url, headers: userHeaders });
-      expect(res.statusCode).toBe(404);
-      const body = res.json();
-      expect(body.ok).toBe(false);
-      expect(body.error).toBe("NOT_FOUND");
-      expect(body.code).toBe("NOT_FOUND");
-      expect(body).not.toHaveProperty("items");
-      // 不点名是哪个 id：body 里不出现任何被试 id
-      expect(JSON.stringify(body)).not.toContain(otherSiteId);
-      expect(JSON.stringify(body)).not.toContain("ghost-id-404");
-      expect(JSON.stringify(body)).not.toContain(pendingSiteId);
-      expect(JSON.stringify(body)).not.toContain(archivedSiteId);
-      expect(JSON.stringify(body)).not.toContain(neverFavoritedSiteId);
-      // requestId 按请求唯一且与响应头同源，不属于可被探测的差异：只比对 body 形状
-      expect(body.requestId).toBe(res.headers["x-request-id"]);
-      const shape: Record<string, unknown> = { ...body };
-      delete shape.requestId;
-      bodies.push(shape);
+      for (const headers of [userHeaders, anonHeaders]) {
+        const res = await app.inject({ method: "GET", url, headers });
+        expect(res.statusCode).toBe(404);
+        const body = res.json();
+        expect(body.ok).toBe(false);
+        expect(body.error).toBe("NOT_FOUND");
+        expect(body.code).toBe("NOT_FOUND");
+        expect(body).not.toHaveProperty("items");
+        // 不点名是哪个 id：body 里不出现任何被试 id
+        expect(JSON.stringify(body)).not.toContain("ghost-id-404");
+        expect(JSON.stringify(body)).not.toContain(pendingSiteId);
+        expect(JSON.stringify(body)).not.toContain(archivedSiteId);
+        // requestId 按请求唯一且与响应头同源，不属于可被探测的差异：只比对 body 形状
+        expect(body.requestId).toBe(res.headers["x-request-id"]);
+        const shape: Record<string, unknown> = { ...body };
+        delete shape.requestId;
+        bodies.push(shape);
+      }
     }
     for (const b of bodies.slice(1)) expect(b).toEqual(bodies[0]);
   });
+
+  it("公开可见的非本人收藏站 → public 模式 200，不泄漏他人收藏内容", async () => {
+    // U-7：对比去门槛后，他人收藏/无人收藏的公开站可比，但只出公开数据：
+    // note/migration 为空，body 里不出现 OTHER 的任何收藏信息。
+    for (const target of [otherSiteId, neverFavoritedSiteId]) {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/compare?siteIds=${siteAId},${target}`,
+        headers: userHeaders,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.mode).toBe("public");
+      const items = itemsOf(body);
+      expect(items.map((i) => i.siteId)).toEqual([siteAId, target]);
+      for (const item of items) {
+        expect(item.note).toMatchObject({ value: null, verified: false });
+        expect(item.migration).toMatchObject({ value: null, verified: false });
+      }
+      // A 的本人备注在 public 模式下也不出现（模式按请求定，不混出私有格）
+      expect(JSON.stringify(body)).not.toContain("免费档够用");
+    }
+  });
 });
 
-describe("身份：匿名/无头 401", () => {
-  it("只有 anonId 401", async () => {
+describe("U-7 身份：匿名可对比公开站（public 模式）", () => {
+  it("只有 anonId → 200 public，公开维度有值、备注与迁移为空", async () => {
     const res = await app.inject({
       method: "GET",
       url: `/api/compare?siteIds=${siteAId},${siteBId}`,
       headers: anonHeaders,
     });
-    expect(res.statusCode).toBe(401);
-    expect(res.json().error).toBe("UNAUTHORIZED");
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.ok).toBe(true);
+    expect(body.mode).toBe("public");
+    const [a, b] = itemsOf(body) as [Item, Item];
+    expect(a.pricing).toMatchObject({ value: "完全免费", verified: true });
+    expect(a.rank).toMatchObject({ value: "第 1 名（共 6 站）", verified: true });
+    expect(b.rank).toMatchObject({ value: "第 2 名（共 6 站）", verified: true });
+    expect(a.favorites).toMatchObject({ value: "2", verified: true });
+    expect(b.favorites).toMatchObject({ value: "1", verified: true });
+    expect(a.summary).toMatchObject({ value: "在线做 PPT", verified: true });
+    expect(a.maintenance).toMatchObject({ value: "可达", verified: true });
+    expect(a.note).toMatchObject({ value: null, verified: false });
+    expect(a.migration).toMatchObject({ value: null, verified: false });
+    // 价格数值是 owner 私有记录：匿名无记录 → 空（前端显「暂无」），不编造
+    expect(a.price).toMatchObject({ value: null, verified: false });
   });
 
-  it("无任何身份头 401", async () => {
+  it("无任何身份头 → 200 public", async () => {
     const res = await app.inject({ method: "GET", url: `/api/compare?siteIds=${siteAId},${siteBId}` });
-    expect(res.statusCode).toBe(401);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().mode).toBe("public");
+  });
+
+  it("匿名数量校验同口径：1 个 / 5 个 → 400", async () => {
+    for (const url of [
+      `/api/compare?siteIds=${siteAId}`,
+      `/api/compare?siteIds=${siteAId},${siteBId},${siteCId},${siteDId},${neverFavoritedSiteId}`,
+    ]) {
+      const res = await app.inject({ method: "GET", url, headers: anonHeaders });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().message).toContain("2–4");
+    }
+  });
+
+  it("匿名对比未巡检站：维护格为空（前端显暂无），不编造健康状态", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/compare?siteIds=${siteCId},${neverFavoritedSiteId}`,
+      headers: anonHeaders,
+    });
+    expect(res.statusCode).toBe(200);
+    const items = itemsOf(res.json());
+    const c = items.find((i) => i.siteId === siteCId)!;
+    expect(c.pricing).toMatchObject({ value: "未标注", verified: false });
+    expect(c.maintenance).toMatchObject({ value: null, verified: false, lastCheckedAt: null });
+    expect(c.rank).toMatchObject({ value: "第 4 名（共 6 站）", verified: true });
+    const never = items.find((i) => i.siteId === neverFavoritedSiteId)!;
+    expect(never.favorites).toMatchObject({ value: "0", verified: true });
+    expect(never.rank).toMatchObject({ value: "第 6 名（共 6 站）", verified: true });
   });
 });
 

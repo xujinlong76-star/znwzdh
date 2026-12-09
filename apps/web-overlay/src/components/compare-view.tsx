@@ -1,16 +1,18 @@
 'use client'
 
 /**
- * 对照表视图（Batch 4 Phase 1 第 2 项）。
+ * 对照表视图（Batch 4 Phase 1 第 2 项；U-7 双模式）。
  *
- * 只比调用者本人的收藏：数据来自 `GET /api/compare?siteIds=`（第 1 项），
- * 匿名调接口会 401/404——这里报诚实错误，不渲染空表。
+ * 数据来自 `GET /api/compare?siteIds=`：全部在本人收藏 → favorites 模式
+ * （备注/迁移/价格数值/刷新验证齐全）；匿名或混选 → public 模式
+ * （只比公开真实数据，个人格与编辑动作不渲染，空值显「暂无」）。
+ * 接口错误报诚实错误，不渲染空表。
  *
  * 呈现约定（设计 §3.3 + 评审判定）：
- *   - 并排对照：行 = 6 个维度，列 = 站点（2–4 列）；移动端卡片堆叠
+ *   - 并排对照：行 = 可见维度，列 = 站点（2–4 列）；移动端卡片堆叠
  *     `grid-cols-1 md:grid-cols-2 xl:grid-cols-4`（断点 md 768px / xl 1280px；
  *     4 列只在 xl（1280px+）展开，md/lg 保持 2 列——lg 4 列每卡过挤）；
- *   - 每格 = 值 + 来源 + 日期，缺失显式“未验证”，不填充模板句；
+ *   - 每格 = 值 + 来源 + 日期，缺失显式“未验证”（公开模式“暂无”），不填充模板句；
  *   - 差异高亮只高亮“值不同”的行（复用 `border-primary/40 + bg-primary/5`），
  *     不标谁赢、无 `winner`；
  *   - 分流结论只写按场景分流的一句话，注明依据是哪几个格子；结论只能引用
@@ -30,7 +32,6 @@ import { safeHref } from '@/lib/safe-url'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
-  COMPARE_DIMENSIONS,
   COMPARE_SCENARIOS,
   PRICE_CURRENCIES,
   PRICE_PERIODS,
@@ -41,6 +42,7 @@ import {
   formatVerifiedDate,
   isRobotsDisallowedSite,
   normalizeComparisonItems,
+  normalizeCompareMode,
   priceAmountToMinor,
   priceMinorToAmount,
   readCompareNotes,
@@ -50,9 +52,11 @@ import {
   rememberRobotsDisallowedSiteId,
   saveCompareNote,
   verifyOutcomeMessage,
+  visibleCompareDimensions,
   type ComparisonCell,
   type ComparisonItem,
   type CompareDimensionKey,
+  type CompareMode,
   type CompareScenarioKey,
   type PriceScrapeCandidate,
   type SavedCompareNote,
@@ -68,8 +72,10 @@ class CompareFetchError extends Error {
   }
 }
 
-// 拉取 2–4 个收藏站点的对比数据：401/404/400 透出服务端人话错误，其余按状态码兜底
-async function fetchCompareItems(siteIds: string[]): Promise<ComparisonItem[]> {
+// 拉取 2–4 个站点的对比数据（收藏/公开双模式）：401/404/400 透出服务端人话错误，其余按状态码兜底
+async function fetchCompareItems(
+  siteIds: string[],
+): Promise<{ items: ComparisonItem[]; mode: CompareMode }> {
   const token = getApiToken()
   const res = await fetch(
     hubUrl('/api/compare?siteIds=' + siteIds.map(encodeURIComponent).join(',')),
@@ -92,18 +98,18 @@ async function fetchCompareItems(siteIds: string[]): Promise<ComparisonItem[]> {
       // 非 JSON 错误体：用状态码兜底文案
     }
     if (res.status === 401) {
-      throw new CompareFetchError(401, message || '横向对比只对登录用户开放，请先登录后再查看。')
+      throw new CompareFetchError(401, message || '登录状态已失效，请重新登录后再查看。')
     }
     if (res.status === 404) {
-      throw new CompareFetchError(404, message || '其中有站点不在你的收藏里，或已不在可对比状态。')
+      throw new CompareFetchError(404, message || '其中有站点不存在，或已不在可对比状态。')
     }
     if (res.status === 400) {
-      throw new CompareFetchError(400, message || '请勾选 2–4 个已收藏站点进行对比。')
+      throw new CompareFetchError(400, message || '请勾选 2–4 个站点进行对比。')
     }
     throw new CompareFetchError(res.status, message || `对照接口返回 HTTP ${res.status}，请稍后重试。`)
   }
   const data: unknown = await res.json()
-  return normalizeComparisonItems(data)
+  return { items: normalizeComparisonItems(data), mode: normalizeCompareMode(data) }
 }
 
 // 拉取某站点的验证状态；请求失败或响应非法时返回 null，不抛错
@@ -130,21 +136,35 @@ function sleep(ms: number): Promise<void> {
 }
 
 // 对比表单元格：价格格过期加徽标 / 灰显，副行注明来源与核实或更新日期
-function CellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensionKey: CompareDimensionKey }) {
-  const verified = cell.verified && formatCellValue(cell) !== '未验证'
+function CellValue({
+  cell,
+  dimensionKey,
+  mode,
+}: {
+  cell: ComparisonCell
+  dimensionKey: CompareDimensionKey
+  mode: CompareMode
+}) {
+  // U-7：公开模式空值明说「暂无」（该维度没有公开数据），收藏模式沿用「未验证」。
+  const emptyLabel = mode === 'public' ? '暂无' : '未验证'
+  const displayValue = formatCellValue(cell, emptyLabel)
+  const hasValue = displayValue !== emptyLabel
+  const verified = cell.verified && hasValue
   const date = formatVerifiedDate(cell.verifiedAt)
   // 副行日期加定语：维护格与价格格的日期是核实时间，其余格的日期是
   // 站点/收藏记录的更新时间（分面/备注格的日期是 updatedAt，不是核实日期）。
   const dateLabel = dimensionKey === 'maintenance' || dimensionKey === 'price' ? '核实于' : '更新于'
   // 价格格：stale（90–180 天）加琥珀色“可能过期”徽标；expired（>180 天，
-  // verified 为 false 但有值）整格灰显 + “未验证”；无记录显“未验证”。
+  // verified 为 false 但有值）整格灰显 + “未验证”；无记录显空值文案。
   const isPrice = dimensionKey === 'price'
-  const hasValue = formatCellValue(cell) !== '未验证'
   const expired = isPrice && !cell.verified && hasValue
+  // 副行未验证标记：有值但未核实（如计费“未标注”、过期价格）两模式都标；
+  // 空值时收藏模式标“未验证”，公开模式值本身已是“暂无”不再重复。
+  const unverifiedSuffix = verified ? '' : hasValue || mode === 'favorites' ? ' · 未验证' : ''
   return (
     <div className={cn('min-w-0', expired && 'opacity-60')}>
       <div className="text-sm text-foreground break-words">
-        {formatCellValue(cell)}
+        {displayValue}
         {isPrice && cell.stale === true && (
           <span className="ml-1.5 px-1.5 py-px rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
             可能过期
@@ -154,7 +174,7 @@ function CellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensionKey:
       <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
         {cell.source ? `来源：${cell.source}` : '来源未标注'}
         {date ? ` · ${dateLabel} ${date}` : ''}
-        {verified ? '' : ' · 未验证'}
+        {unverifiedSuffix}
       </div>
     </div>
   )
@@ -162,11 +182,19 @@ function CellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensionKey:
 
 /**
  * 横向对比视图：并排对比 2–4 个收藏站点的各维度，支持刷新验证、价格内联编辑与分流结论存档。
- * @param siteIds 待对比的收藏站点 id（2–4 个）
+ * @param siteIds 待对比的站点 id（2–4 个）
  * @returns 对比视图
  */
-export function CompareView({ siteIds }: { siteIds: string[] }) {
+export function CompareView({
+  siteIds,
+  onModeChange,
+}: {
+  siteIds: string[]
+  /** U-7：模式回传页面壳（快照面板只在 favorites 模式渲染）。 */
+  onModeChange?: (mode: CompareMode) => void
+}) {
   const [items, setItems] = useState<ComparisonItem[] | null>(null)
+  const [mode, setMode] = useState<CompareMode>('public')
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
@@ -215,13 +243,15 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
     setItems(null)
     setError(null)
     void fetchCompareItems(siteIds)
-      .then((loaded) => {
+      .then(({ items: loaded, mode: loadedMode }) => {
         if (cancelled) return
         if (loaded.length === 0) {
-          setError('对照接口没有返回任何站点，请回到收藏夹重新勾选 2–4 个站点。')
+          setError('对照接口没有返回任何站点，请重新勾选 2–4 个站点。')
           return
         }
         setItems(loaded)
+        setMode(loadedMode)
+        onModeChange?.(loadedMode)
         setChosenSiteId((prev) => (prev && loaded.some((item) => item.siteId === prev) ? prev : loaded[0]?.siteId ?? ''))
       })
       .catch((err: unknown) => {
@@ -368,7 +398,8 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
       }
       // 回填：重拉对照表，maintenance 格的来源与日期随健康字段同步更新。
       const reloaded = await fetchCompareItems(siteIds)
-      setItems(reloaded)
+      setItems(reloaded.items)
+      setMode(reloaded.mode)
       if (!finalStatus) {
         setVerifyMessages((prev) => ({
           ...prev,
@@ -465,7 +496,8 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
       }
       // 回填：重拉对照表，价格格的值与核实日期同步更新。
       const reloaded = await fetchCompareItems(siteIds)
-      setItems(reloaded)
+      setItems(reloaded.items)
+      setMode(reloaded.mode)
       setEditingPriceSiteId(null)
       // 凭证单次使用：保存成功即已核销，清空防重放。
       setPriceConfirmToken(null)
@@ -497,7 +529,8 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
         return
       }
       const reloaded = await fetchCompareItems(siteIds)
-      setItems(reloaded)
+      setItems(reloaded.items)
+      setMode(reloaded.mode)
       setEditingPriceSiteId(null)
       setPriceCandidates((prev) => ({ ...prev, [siteId]: [] }))
       setPriceMessages((prev) => ({ ...prev, [siteId]: '已删除该站的价格记录。' }))
@@ -616,6 +649,9 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
             重试
           </Button>
           <Button asChild size="sm" variant="outline" className="min-h-11 text-xs">
+            <Link href="/sites">去目录重新勾选</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline" className="min-h-11 text-xs">
             <Link href="/favorites">回到收藏夹重新勾选</Link>
           </Button>
         </div>
@@ -669,7 +705,7 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
               <p className="text-[11px] text-muted-foreground truncate mt-0.5">{item.url}</p>
             </header>
             <dl className="space-y-2.5">
-              {COMPARE_DIMENSIONS.map((dim) => {
+              {visibleCompareDimensions(mode).map((dim) => {
                 const differs = compareRowDiffers(items, dim.key)
                 const cell = item[dim.key]
                 return (
@@ -689,8 +725,8 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
                       )}
                     </dt>
                     <dd className="mt-1">
-                      <CellValue cell={cell} dimensionKey={dim.key} />
-                      {dim.key === 'price' && (
+                      <CellValue cell={cell} dimensionKey={dim.key} mode={mode} />
+                      {dim.key === 'price' && mode === 'favorites' && (
                         <div className="mt-1.5 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
                             {formatCellValue(cell) === '未验证' ? (
@@ -875,7 +911,7 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
                           )}
                         </div>
                       )}
-                      {dim.key === 'maintenance' && (
+                      {dim.key === 'maintenance' && mode === 'favorites' && (
                         <div className="mt-1.5 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Button
@@ -920,7 +956,10 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
         ))}
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        差异行只表示各站的值不同，不表示谁更好；“未验证”表示该格没有可验证的来源与日期，不代表站点已停更或不可用。
+        差异行只表示各站的值不同，不表示谁更好；
+        {mode === 'public'
+          ? '“暂无”表示该维度没有公开数据，不代表站点已停更或不可用。名次按热度分（近 7 天点击与收藏）在分类内计算。'
+          : '“未验证”表示该格没有可验证的来源与日期，不代表站点已停更或不可用。'}
       </p>
 
       {/* 分流结论：按场景分流一句话，注明依据是哪几个格子 */}
@@ -964,7 +1003,7 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
         <fieldset>
           <legend className="text-xs text-muted-foreground">分流依据（勾选对照表里的格子）</legend>
           <div className="mt-1.5 flex flex-wrap gap-2">
-            {COMPARE_DIMENSIONS.map((dim) => (
+            {visibleCompareDimensions(mode).map((dim) => (
               <label
                 key={dim.key}
                 className={cn(

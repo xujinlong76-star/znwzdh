@@ -496,7 +496,7 @@ describe("备份导入：恢复多少就报多少", () => {
     const tooManyFolders = Array.from({ length: 1001 }, (_, i) => ({ id: `f-${i}`, name: `夹-${i}` }));
     const rejected = await importBackup({ favoriteFolders: tooManyFolders });
     expect(rejected.statusCode).toBe(400);
-    expect(rejected.json().error).toContain("favoriteFolders");
+    expect(rejected.json().message).toContain("favoriteFolders");
 
     // 这是本轮修的真缺陷：导入上限原本低于导出上限，
     // 用户拿一份「刚好导满」的合法备份来恢复会被整份 400，收藏与设置一起导不进来。
@@ -593,7 +593,7 @@ describe("备份导入 T2：星标/评价重放 + 格式版本判别", () => {
   it("备份 schemaVersion 比当前服务新 -> 400 并点名版本", async () => {
     const res = await t2Import({ schemaVersion: 99, favorites: [] });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("v99");
+    expect(res.json().message).toContain("v99");
   });
 
   it("导出带 schemaVersion=2 与收藏截断口径，往返上限同源", async () => {

@@ -320,7 +320,7 @@ interface NavigationCategoryRaw {
   harvestPolicy?: VideoHarvestPolicy
 }
 
-interface NavigationItemRaw {
+export interface NavigationItemRaw {
   id: string
   title: string
   description?: string

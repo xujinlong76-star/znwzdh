@@ -124,7 +124,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   app.addHook("preHandler", async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     if (identity && await ctx.repo.resolveIdentity(identity) === ADMIN_NOTIFICATION_IDENTITY) {
-      return reply.code(403).send({ error: "管理员收件箱仅可通过管理接口访问" });
+      return reply.send(sendError(reply, 403, undefined, "管理员收件箱仅可通过管理接口访问"));
     }
   });
 
@@ -144,9 +144,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       scopes.includes("favorites") && !scopes.includes("write") && !scopes.includes("admin");
     // 必须 return 这个 Reply：异步钩子里裸 send 只发响应不停链，处理器随后照跑
     // （实测：403 返回的同时设置/数据仍被改写）。
-    return reply
-      .code(403)
-      .send({ error: favoritesOnly ? "当前令牌仅可写收藏，无法执行该操作" : "当前令牌为只读，无法执行写操作" });
+    return reply.send(
+      sendError(
+        reply,
+        403,
+        undefined,
+        favoritesOnly ? "当前令牌仅可写收藏，无法执行该操作" : "当前令牌为只读，无法执行写操作",
+      ),
+    );
   });
 
   // 协商缓存（T18）：maxAge=0 + etag = 「private, no-cache」+ ETag/304。
@@ -156,11 +161,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me",
     { config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cache: { maxAge: 0, etag: true } } },
     async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
     if (!identity) {
-      reply.code(401);
-      return { error: "缺少登录身份" };
+      return sendError(reply, 401, undefined, "缺少登录身份");
     }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const [overview, settings] = await Promise.all([
@@ -183,11 +187,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/safety",
     { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
       if (!identity) {
-        reply.code(401);
-        return { error: "缺少登录身份" };
+        return sendError(reply, 401, undefined, "缺少登录身份");
       }
       const canonical = await ctx.repo.resolveIdentity(identity);
       reply.header("cache-control", "private, no-store");
@@ -207,11 +210,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/drama-check-states",
     { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer <redacted> 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer <redacted> 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
       if (!identity) {
-        reply.code(401);
-        return { error: "缺少登录身份" };
+        return sendError(reply, 401, undefined, "缺少登录身份");
       }
       if (identity.startsWith("anon-")) {
         reply.header("cache-control", "private, no-store");
@@ -235,21 +237,20 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   /* ------------------------- 设置 ------------------------- */
 
   app.get("/api/me/settings", async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     return { ok: true, settings: await ctx.repo.getUserSettings(canonical) };
   });
 
   app.patch("/api/me/settings", async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const parsed = settingsPatchSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
     }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const settings = await ctx.repo.updateUserSettings(canonical, parsed.data);
@@ -269,12 +270,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   /* ------------------------- 个人资料与云端自检修复 ------------------------- */
 
   app.patch("/api/me/profile", async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     if (identity.startsWith("anon-")) {
-      reply.code(403);
-      return { error: "匿名身份不支持修改云端账户资料" };
+      return sendError(reply, 403, undefined, "匿名身份不支持修改云端账户资料");
     }
 
     const parsed = z
@@ -291,14 +291,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       .safeParse(req.body ?? {});
 
     if (!parsed.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
     }
 
     const rawAvatar = parsed.data.avatar;
     if (typeof rawAvatar === "string" && rawAvatar.trim() !== "" && !isSafeAvatarUrl(rawAvatar)) {
-      reply.code(400);
-      return { error: "头像地址只支持 http(s):// 或站内相对路径 /..." };
+      return sendError(reply, 400, undefined, "头像地址只支持 http(s):// 或站内相对路径 /...");
     }
 
     const canonical = await ctx.repo.resolveIdentity(identity);
@@ -309,15 +307,16 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     });
 
     if (!outcome.ok) {
-      reply.code(outcome.reason === "username_taken" || outcome.reason === "email_taken" ? 409 : 400);
-      return {
-        error:
-          outcome.reason === "username_taken"
-            ? "该显示昵称已被占用，请更换其它名称"
-            : outcome.reason === "email_taken"
-              ? "该邮箱已绑定其他账号"
-              : "个人资料参数无效",
-      };
+      return sendError(
+        reply,
+        outcome.reason === "username_taken" || outcome.reason === "email_taken" ? 409 : 400,
+        undefined,
+        outcome.reason === "username_taken"
+          ? "该显示昵称已被占用，请更换其它名称"
+          : outcome.reason === "email_taken"
+            ? "该邮箱已绑定其他账号"
+            : "个人资料参数无效",
+      );
     }
 
     await ctx.repo.audit({
@@ -347,9 +346,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/diagnostics",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
 
       const checks: Array<{
@@ -475,9 +474,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/plugins",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
 
       const [installs, starRows, reviewRows] = await Promise.all([
@@ -545,9 +544,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/export",
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const payload = await ctx.repo.exportUserData(canonical);
     await ctx.repo.audit({
@@ -583,9 +582,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/import",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
 
       // 上限必须 ≥ 导出侧能产出的条数：否则用户拿一份合法备份来恢复，
@@ -621,10 +620,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           .max(EXPORT_FAVORITES_LIMIT)
           .optional(),
         favoritesTruncated: z.boolean().optional(),
+        // 导出/导入同源口径：导出侧 pluginReviews 写 pluginSlug、pluginStars
+        // 的 slug 在插件已删时为 null。旧导入 schema 只认必填 slug，含评价的
+        // 官方备份整单 400。导入接受两种字段名并归一化，slug 缺失的条目
+        // 按「插件不存在」计数跳过，不连坐整份备份。
         pluginStars: z
           .array(
             z.object({
-              slug: z.string().trim().min(1).max(160),
+              slug: z.string().trim().min(1).max(160).nullable().optional(),
               starredAt: z.number().optional(),
             }),
           )
@@ -634,8 +637,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           .array(
             z.object({
               // 导出字段名是 pluginSlug，早期手写备份可能用 slug：两者都接受，
-              // 否则真实导出包会整份 400（P1-3 修复的往返断点）
-              slug: z.string().trim().min(1).max(160).optional(),
+              // 否则真实导出包会整份 400（P1-3 修复的往返断点）；插件已删时
+              // 导出写 null，导入按「插件不存在」计数跳过（与 main 口径一致）
+              slug: z.string().trim().min(1).max(160).nullable().optional(),
               pluginSlug: z.string().trim().min(1).max(160).nullable().optional(),
               rating: z.number().int().min(1).max(5),
               title: z.string().max(200).nullable().optional(),
@@ -892,22 +896,21 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       const parsed = schema.safeParse(req.body ?? {});
       if (!parsed.success) {
         const tooBig = parsed.error.issues.filter((i) => i.code === "too_big");
-        reply.code(400);
-        return {
-          error: tooBig.length
+        return sendError(
+          reply,
+          400,
+          undefined,
+          tooBig.length
             ? `备份里有字段超出单次可接受的最大条数：${tooBig.map((i) => i.path.join(".") || "(root)").join("、")}`
             : "导入的备份 JSON 格式无效",
-          detail: parsed.error.issues,
-        };
+          parsed.error.issues,
+        );
       }
 
       // 备份比当前服务新：明确拒绝并告知行动（升级），而不是按 zod 报错堆崩一脸
       const backupVersion = parsed.data.schemaVersion ?? 1;
       if (backupVersion > EXPORT_SCHEMA_VERSION) {
-        reply.code(400);
-        return {
-          error: `备份格式版本较新（v${backupVersion}），当前服务只支持 v${EXPORT_SCHEMA_VERSION}；请先升级山羊胡再导入这份备份。`,
-        };
+        return sendError(reply, 400, undefined, `备份格式版本较新（v${backupVersion}），当前服务只支持 v${EXPORT_SCHEMA_VERSION}；请先升级山羊胡再导入这份备份。`);
       }
 
       // 设置先过 settingsPatchSchema：校验结果（补丁或错误）交给 store 恢复
@@ -934,7 +937,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         settingsPatch,
         settingsError,
         growthSnapshot: parsed.data.growthSnapshot,
-        pluginStars: parsed.data.pluginStars,
+        pluginStars: (parsed.data.pluginStars ?? []).map((s) => ({
+          slug: (s.slug ?? "").trim(),
+          starredAt: s.starredAt,
+        })),
         pluginReviews: (parsed.data.pluginReviews ?? []).map((r) => ({
           slug: (r.slug ?? r.pluginSlug ?? "").trim(),
           rating: r.rating,
@@ -993,7 +999,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
       const result = await ctx.repo.importUserData(canonical, payload);
       const ignoredFields = [...result.ignoredFields, ...unknownFields];
-
       await ctx.repo.audit({
         ip: req.ip,
         actor: canonical,
@@ -1042,7 +1047,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         starsSkippedDuplicate: result.starsSkippedDuplicate,
         starsSkippedMissing: result.starsSkippedMissing,
         reviewsImported: result.reviewsImported,
-        reviewsSkippedDuplicate: result.reviewsSkippedDuplicate,
         reviewsSkippedMissing: result.reviewsSkippedMissing,
         reviewsSkippedNotInstalled: result.reviewsSkippedNotInstalled,
         reviewsSkippedInvalid: result.reviewsSkippedInvalid,
@@ -1105,9 +1109,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/prune",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
 
       const schema = z.object({
@@ -1119,8 +1123,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
       const parsed = schema.safeParse(req.body ?? {});
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "请选择至少一个要清理的数据域", detail: parsed.error.issues };
+        return sendError(reply, 400, undefined, "请选择至少一个要清理的数据域", parsed.error.issues);
       }
 
       const pruned: Record<string, number> = {};
@@ -1235,9 +1238,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/sessions/check",
     { config: { rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 1200, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const body = z
         .object({
           sid: z.string().min(8).max(128),
@@ -1247,7 +1250,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           passwordVersion: z.number().int().nonnegative().optional(),
         })
         .safeParse(req.body ?? {});
-      if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+      if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const sidHash = createHash("sha256").update(body.data.sid).digest("hex");
       // 先核对再登记：登记会建行，无行兜底须在建行前查。
@@ -1285,10 +1288,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
    * 明文只在创建响应里出现一次，库里只有 sha256。
    */
   app.post("/api/me/tokens", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
-    if (identity.startsWith("anon-")) { reply.code(403); return { error: "匿名身份不支持创建 API 令牌" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
+    if (identity.startsWith("anon-")) { return sendError(reply, 403, undefined, "匿名身份不支持创建 API 令牌"); }
     const body = z
       .object({
         name: z.string().trim().min(1).max(40),
@@ -1303,10 +1306,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         write: z.boolean().optional(),
       })
       .safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const count = (await ctx.repo.listApiTokensByOwner(canonical)).length;
-    if (count >= 10) { reply.code(409); return { error: "个人令牌数量已达上限（10 条），请先吊销不用的令牌" }; }
+    if (count >= 10) { return sendError(reply, 409, undefined, "个人令牌数量已达上限（10 条），请先吊销不用的令牌"); }
     const permission = body.data.permission ?? (body.data.write ? "write" : "read");
     const raw = generateToken();
     const record = await ctx.repo.createApiToken({
@@ -1332,9 +1335,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   });
 
   app.get("/api/me/tokens", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const tokens = await ctx.repo.listApiTokensByOwner(canonical);
     return {
@@ -1352,14 +1355,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   });
 
   app.delete("/api/me/tokens/:id", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const id = String((req.params as { id: string }).id || "");
-    if (!id || id.length > 64) { reply.code(400); return { error: "id 无效" }; }
+    if (!id || id.length > 64) { return sendError(reply, 400, undefined, "id 无效"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const revoked = await ctx.repo.revokeApiTokenByOwner(canonical, id);
-    if (!revoked) { reply.code(404); return { error: "令牌不存在或已吊销" }; }
+    if (!revoked) { return sendError(reply, 404, undefined, "令牌不存在或已吊销"); }
     await ctx.repo.audit({
       ip: req.ip,
       actor: canonical,
@@ -1376,9 +1379,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   /* --------------------------- 站内通知（T13） --------------------------- */
 
   app.get("/api/me/notifications/unread-count", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     reply.header("cache-control", "private, no-store");
     return { ok: true, unread: await ctx.repo.countUnreadNotifications(canonical) };
@@ -1422,11 +1425,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
   /** 单条已读：幂等（已读的再标一次不计入返回值） */
   app.post("/api/me/notifications/:id/read", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const id = String((req.params as { id: string }).id || "");
-    if (!id || id.length > 64) { reply.code(400); return { error: "id 无效" }; }
+    if (!id || id.length > 64) { return sendError(reply, 400, undefined, "id 无效"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const marked = await ctx.repo.markNotificationRead(canonical, id);
     return { ok: true, marked };
@@ -1434,9 +1437,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
   /** 全部已读 */
   app.post("/api/me/notifications/read-all", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const marked = await ctx.repo.markAllNotificationsRead(canonical);
     return { ok: true, marked };
@@ -1444,9 +1447,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
   /** 设备列表：未吊销且未过期的会话（库里只有 sidHash，展示端不需要知道原文） */
   app.get("/api/me/sessions", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const devices = await ctx.repo.listSessionDevicesForUser(canonical);
     return { ok: true, devices };
@@ -1454,14 +1457,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
   /** 踢出设备：按 sidHash，跨用户无效 404 */
   app.delete("/api/me/sessions/:id", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     const id = String((req.params as { id: string }).id || "");
-    if (!/^[a-f0-9]{64}$/.test(id)) { reply.code(400); return { error: "会话 id 无效" }; }
+    if (!/^[a-f0-9]{64}$/.test(id)) { return sendError(reply, 400, undefined, "会话 id 无效"); }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const removed = await ctx.repo.revokeSessionDeviceForUser(canonical, id);
-    if (!removed) { reply.code(404); return { error: "会话不存在或已吊销" }; }
+    if (!removed) { return sendError(reply, 404, undefined, "会话不存在或已吊销"); }
     await ctx.repo.audit({
       ip: req.ip,
       actor: canonical,
@@ -1484,9 +1487,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/llm-usage",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const WINDOW_MS = 24 * 60 * 60 * 1000;
       const since = Date.now() - WINDOW_MS;
@@ -1509,9 +1512,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/activity",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const q = (req.query ?? {}) as Record<string, string>;
       const limit = Math.min(Math.max(Number(q.limit ?? 20) || 20, 1), 100);
@@ -1533,9 +1536,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/favorites/sync",
     { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const parsed = z.object({
         ops: z.array(z.object({
           op: z.enum(["add", "update", "remove"]),
@@ -1553,8 +1556,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       }).safeParse(req.body ?? {});
       if (!parsed.success) {
         recordUserCenterMetric("favoritesSync.failure");
-        reply.code(400);
-        return { error: "参数无效", detail: parsed.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
       }
       // T19：满批（500 ops）说明客户端在分片提交——大账号同步行为的关键观测点，
       // 此前该指标定义了从未发射。
@@ -1649,9 +1651,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     // 无可信身份一律 401，「匿名可写」只是网关等级口径，不是无鉴权。
     { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const cadenceSchema = z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("daily") }),
         z.object({
@@ -1683,8 +1685,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         since: z.number().optional(),
       }).safeParse(req.body ?? {});
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: parsed.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
       }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const TITLE_MAX = 80;
@@ -1763,9 +1764,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     // 无可信身份一律 401，「匿名可写」只是网关等级口径，不是无鉴权。
     { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const parsed = z.object({
         ops: z.array(z.object({
           op: z.enum(["follow", "check", "unfollow"]),
@@ -1778,8 +1779,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         since: z.number().optional(),
       }).safeParse(req.body ?? {});
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: parsed.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
       }
       const canonical = await ctx.repo.resolveIdentity(identity);
       // 与追剧同步同口径：审计 + 60 分钟去重通知 + 水位（domain "exams"）。
@@ -1830,9 +1830,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     "/api/me/export/bookmarks.html",
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const [favorites, folders] = await Promise.all([
         ctx.repo.listFavorites(canonical),
@@ -1893,23 +1893,20 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
    * 注销：删除该身份的全部个人数据，包括登录账号本身（凭据账号的邮箱与密码哈希一并删除）；重新登录是全新的空账号。
    */
   app.delete("/api/me", { config: { rateLimit: { max: 3, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const identity = requestIdentityOf(req as never);
-    if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
     if (identity.startsWith("anon-")) {
-      reply.code(403);
-      return { error: "匿名身份不支持云端注销，请直接清理本机数据" };
+      return sendError(reply, 403, undefined, "匿名身份不支持云端注销，请直接清理本机数据");
     }
     const parsed = z.object({ confirm: z.literal("DELETE") }).safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { error: '需要 confirm: "DELETE" 二次确认' };
+      return sendError(reply, 400, undefined, '需要 confirm: "DELETE" 二次确认');
     }
     const canonical = await ctx.repo.resolveIdentity(identity);
     // 内置管理员账号（id='admin'）永远不得删除：裸 admin 或 credentials:admin 一律 403。
   if (canonical === "admin" || canonical === "credentials:admin") {
-    reply.code(403);
-    return { error: "内置管理员账号不允许注销" };
+    return sendError(reply, 403, undefined, "内置管理员账号不允许注销");
   }
   // 会话可能仍登记在 raw UUID、credentials:<uuid> 或 provider canonical 下；
   // 删除域数据前必须先按全部别名整体吊销，不能只处理当前规范化身份。
@@ -1947,21 +1944,18 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       },
     },
     async (req, reply) => {
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
     const target = requestIdentityOf(req as never);
     if (!target) {
-      reply.code(401);
-      return { error: "缺少登录身份" };
+      return sendError(reply, 401, undefined, "缺少登录身份");
     }
     if (target.startsWith("anon-")) {
-      reply.code(400);
-      return { error: "合并目标必须是登录身份" };
+      return sendError(reply, 400, undefined, "合并目标必须是登录身份");
     }
 
     const parsed = z.object({ anonId: z.string().regex(ANON_ID_RE) }).safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { error: "anonId 无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "anonId 无效", parsed.error.issues);
     }
 
     if (ctx.config.identitySecret) {
@@ -1974,16 +1968,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         strict: ctx.config.identitySignatureStrict,
       });
       if (!verdict.ok) {
-        reply.code(401);
-        return { error: "匿名身份签名缺失或无效" };
+        return sendError(reply, 401, undefined, "匿名身份签名缺失或无效");
       }
     }
 
     const canonicalTarget = await ctx.repo.resolveIdentity(target);
     const resolvedSource = await ctx.repo.resolveIdentity(parsed.data.anonId);
     if (canonicalTarget === ADMIN_NOTIFICATION_IDENTITY || resolvedSource === ADMIN_NOTIFICATION_IDENTITY) {
-      reply.code(403);
-      return { error: "保留身份不能作为合并的来源或目标" };
+      return sendError(reply, 403, undefined, "保留身份不能作为合并的来源或目标");
     }
     if (resolvedSource === canonicalTarget) {
       recordUserCenterMetric("identityMerge.alreadyMerged");

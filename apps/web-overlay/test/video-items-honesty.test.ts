@@ -128,7 +128,7 @@ describe("真正「不存在」的那条路径没有被吃掉", () => {
   it("子分类条目页仍然保留「子分类不存在」并跳回分类列表", () => {
     const src = code(SUB_ITEMS);
     expect(src).toContain("子分类不存在");
-    expect(src).toContain("router.push(`/admin/videos/${params.id}/categories`)");
+    expect(src).toContain("router.push(`/admin/videos/${paramsId}/categories`)");
   });
 });
 

@@ -2,18 +2,27 @@
  * 多端漫游三路差异比对与无损合并引擎 (3-Way Layout Diff & Merge Engine)。
  */
 
+export interface DIYCustomCategory {
+  id: string
+  title: string
+  icon?: string
+  /** 自建分类条目（站点引用等），合并引擎只按 id 合并、不解释条目内部形状。 */
+  items?: unknown[]
+}
+
 export interface DIYConfigPayload {
   viewMode?: 'hybrid' | 'classic' | 'workbench'
   cardDisplayMode?: 'compact' | 'standard' | 'rich'
   canvasBackground?: 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'
   accentColor?: string
   heroDeckCollapsed?: boolean
-  heroDeckWidgets?: string[]
+  // 合并时本地/远程都缺省则显式落 undefined，类型如实带 | undefined。
+  heroDeckWidgets?: string[] | undefined
   categoryOrder?: string[]
   pinnedCategoryIds?: string[]
   hiddenCategoryIds?: string[]
   pinnedSiteIdsByCategory?: Record<string, string[]>
-  customCategories?: Array<{ id: string; title: string; icon?: string; items?: any[] }>
+  customCategories?: DIYCustomCategory[]
 }
 
 export interface MergeResult {
@@ -76,7 +85,7 @@ export function mergeDIYLayoutConfigs(
   }
 
   // 4. 自建专属分类按 ID 合并
-  const customMap = new Map<string, any>()
+  const customMap = new Map<string, DIYCustomCategory>()
   for (const cat of remote.customCategories || []) {
     if (cat && cat.id) customMap.set(cat.id, { ...cat })
   }

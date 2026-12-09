@@ -1,7 +1,14 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import PluginDetailView from '../plugin-detail-view'
+
+/** Cache Components 要求动态段至少有一个静态参数作为预渲染种子。 */
+export async function generateStaticParams() {
+  // 预览页不公开收录；哨兵只用于构建期生成安全的 noindex 壳，真实 slug 仍按请求解析。
+  return [{ slug: '__cc-preview-prerender__' }]
+}
 
 /**
  * 插件预览通道（作者/管理员）。
@@ -18,7 +25,7 @@ import PluginDetailView from '../plugin-detail-view'
  * 这条路由 noindex，不参与收录，缓存收益为零。
  */
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 // 插件预览页元信息：仅作者与管理员可见，禁收录。
 export async function generateMetadata({
@@ -40,11 +47,21 @@ export async function generateMetadata({
  *
  * 数据来源：路由 slug（safeDecodeParam 校验）。
  */
-export default async function PluginPreviewPage({
+export default function PluginPreviewPage({
   params,
 }: {
   params: Promise<{ slug: string }>
 }) {
+  // 预览必须逐请求实时（原 force-dynamic）：params 在 Suspense 内 await，
+  // 本路由不预渲染、不进任何缓存档。
+  return (
+    <Suspense fallback={null}>
+      <PluginPreviewBody params={params} />
+    </Suspense>
+  )
+}
+
+async function PluginPreviewBody({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()

@@ -121,6 +121,9 @@ export default function BrowsePlugins() {
       const res = await fetch(`${apiBase}/api/plugins/${encodeURIComponent(plugin.slug)}/install`, {
         method: "POST",
         headers,
+        // P1-5（2026-12-09 全站扫描）：Content-Type: application/json 无 body 时
+        // Fastify 解析空 body 报 400。显式发 {}（安装端点不读 body，无副作用）。
+        body: "{}",
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));

@@ -115,3 +115,32 @@ export async function deleteCrawlSource(repo: Repository, id: string): Promise<b
   const changes = await repo.runCount("DELETE FROM crawl_sources WHERE id = ?", [id]);
   return changes > 0;
 }
+
+/** 列出已启用且到达下次调度时间的采集来源（优先级降序、最早到期优先）。 */
+export async function listDueCrawlSources(
+  repo: Repository,
+  now = Date.now(),
+  limit = 20,
+): Promise<CrawlSourceRecord[]> {
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  const enabledCond = repo.db.dialect === "pg" ? "(enabled = 1)" : "enabled = 1";
+  const rows = await repo.raw(
+    `SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources WHERE ${enabledCond} AND next_run_at <= ? ORDER BY priority DESC, next_run_at ASC, id ASC LIMIT ?`,
+    [now, safeLimit],
+  );
+  return rows.map(mapRow);
+}
+
+/** 记录一次来源采集执行结果并推进下一次调度时间。 */
+export async function recordCrawlSourceRun(
+  repo: Repository,
+  id: string,
+  input: { status: "ok" | "partial" | "failed"; error?: string | null; nextRunAt: number; now?: number },
+): Promise<void> {
+  const now = input.now ?? Date.now();
+  const err = input.error ? String(input.error).slice(0, 1000) : null;
+  await repo.run(
+    "UPDATE crawl_sources SET last_run_at = ?, next_run_at = ?, last_status = ?, last_error = ?, updated_at = ? WHERE id = ?",
+    [now, input.nextRunAt, input.status, err, now, id],
+  );
+}

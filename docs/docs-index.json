@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-08T17:40:18.768Z",
+  "generatedAt": "2026-12-09T04:44:03.523Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 188,
+    "docsMdDisk": 190,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -836,6 +836,12 @@
       "status": "historical"
     },
     {
+      "path": "product/功能加强方案-2026-12-09.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "product/成品级验收清单-2026-12-08.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1065,6 +1071,12 @@
     },
     {
       "path": "specs/SPEC-首访信任-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-首访埋点接线-2026-12-09.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

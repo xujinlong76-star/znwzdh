@@ -7,9 +7,17 @@ import {
   recordCrawlAiModerationDecision, listCrawlAiModerationDecisions,
   createCrawlModerationGoldCase, listCrawlModerationGoldCases, getCrawlModerationGoldCase,
   annotateCrawlModerationGoldCase, adjudicateCrawlModerationGoldCase, listCrawlModerationGoldAnnotations,
-  listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate,
+  listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate, SiteUrlConflictError,
 } from "@navhub/store";
+import { httpUrl } from "@navhub/core";
 import type { AppContext } from "../context.ts";
+import { probeCrawlUrl } from "../crawl-engine.ts";
+import { indexSite } from "../index-site.ts";
+import { recordNewSiteNews } from "../news.ts";
+import { invalidateSnapshotCache } from "../storage.ts";
+import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
+import { loadDramaCalendarSnapshot } from "../jobs/tasks/drama-calendar.task.ts";
+import { loadDramaRankingsSnapshot } from "../jobs/tasks/drama-rankings.task.ts";
 import { resolveLlm, llmProviderReady, type LlmSource } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { callLlm } from "../llm-usage.ts";
@@ -312,32 +320,154 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
 
   app.post("/api/admin/crawl/candidates/:id/review", { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const params = z.object({ id: z.string().min(1).max(64) }).safeParse(req.params ?? {});
-    const body = z.object({ decision: z.enum(["approve","reject"]), reason: z.string().trim().max(1000).optional() })
-      .refine(v => v.decision !== "reject" || Boolean(v.reason?.trim()), "驳回时必须填写原因").safeParse(req.body ?? {});
-    if (!params.success || !body.success) { return sendError(reply, 400, undefined, "审核参数无效", !params.success?params.error.issues:(body.error?.issues ?? [])); }
+    const body = z.object({
+      decision: z.enum(["approve", "reject"]),
+      reason: z.string().trim().max(1000).optional(),
+      /** 审核通过时是否同步上架正式 sites 目录（自动建索引 + 派发新收录快讯） */
+      publishToSites: z.boolean().optional(),
+      categoryId: z.string().trim().min(1).max(128).optional(),
+      title: z.string().trim().min(1).max(200).optional(),
+      description: z.string().trim().max(1000).optional(),
+      tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+    })
+      .refine((v) => v.decision !== "reject" || Boolean(v.reason?.trim()), "驳回时必须填写原因")
+      .safeParse(req.body ?? {});
+    if (!params.success || !body.success) { return sendError(reply, 400, undefined, "审核参数无效", !params.success ? params.error.issues : (body.error?.issues ?? [])); }
+
+    const wantsPublish = body.data.decision === "approve" && body.data.publishToSites === true;
     const reviewer = String(req.auth.actor ?? "admin");
+    let resolvedCategoryId = body.data.categoryId;
+    if (wantsPublish) {
+      if (!resolvedCategoryId) {
+        return sendError(reply, 400, "CATEGORY_REQUIRED", "发布到正式站点目录必须选择目标分类");
+      }
+      const cat = await ctx.repo.getCategory(resolvedCategoryId);
+      if (!cat) {
+        return sendError(reply, 400, "CATEGORY_NOT_FOUND", "所选目标分类不存在");
+      }
+      resolvedCategoryId = cat.id;
+    }
+
     const result = await ctx.repo.withTransaction(async () => {
       const current = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
-      if (!current) return { kind:"missing" as const };
-      if (current.status !== "pending") return { kind:"conflict" as const, status:current.status };
+      if (!current) return { kind: "missing" as const };
+      if (current.status !== "pending") return { kind: "conflict" as const, status: current.status };
+
+      let createdSite: Awaited<ReturnType<typeof ctx.repo.createSite>> | null = null;
+      if (wantsPublish && resolvedCategoryId) {
+        const siteTitle = (body.data.title ?? current.title ?? new URL(current.url).hostname).trim().slice(0, 200);
+        const siteDesc = (body.data.description ?? current.description ?? "").trim().slice(0, 1000) || undefined;
+        const iconFromEvidence = typeof current.evidence.icon === "string" && current.evidence.icon.trim()
+          ? current.evidence.icon.trim()
+          : undefined;
+        try {
+          createdSite = await ctx.repo.createSite({
+            url: current.url,
+            title: siteTitle,
+            description: siteDesc,
+            iconKey: iconFromEvidence,
+            categoryId: resolvedCategoryId,
+            tags: body.data.tags ?? current.tags,
+            status: "active",
+            enabled: true,
+            source: "crawl",
+          });
+        } catch (err) {
+          if (err instanceof SiteUrlConflictError) {
+            return {
+              kind: "url_conflict" as const,
+              existingSiteId: err.existingSiteId,
+              existingUrl: err.existingUrl,
+            };
+          }
+          throw err;
+        }
+      }
+
       const updated = await reviewSiteDiscoveryCandidate(ctx.repo, {
-        id: current.id, status: body.data.decision === "approve" ? "approved" : "rejected",
-        reviewer, rejectionReason: body.data.decision === "reject" ? body.data.reason : null,
+        id: current.id,
+        status: body.data.decision === "approve" ? "approved" : "rejected",
+        reviewer,
+        siteId: createdSite?.id ?? null,
+        rejectionReason: body.data.decision === "reject" ? body.data.reason : null,
       });
-      if (!updated) return { kind:"conflict" as const, status:"changed" };
+      if (!updated) return { kind: "conflict" as const, status: "changed" };
       // 审核状态与追加式决策账本必须原子提交，避免出现已审核但历史缺失。
       await recordCrawlAiModerationDecision(ctx.repo, {
-        id: randomUUID(), candidateId: updated.id, decisionSource: "human",
-        mode: "manual", status: "reviewed", verdict: body.data.decision,
-        actor: reviewer, reasons: body.data.reason ? [body.data.reason] : [],
+        id: randomUUID(),
+        candidateId: updated.id,
+        decisionSource: "human",
+        mode: "manual",
+        status: "reviewed",
+        verdict: body.data.decision,
+        actor: reviewer,
+        reasons: body.data.reason ? [body.data.reason] : createdSite ? [`已发布至站点目录 (${createdSite.id})`] : [],
       });
-      return { kind:"ok" as const, candidate:updated };
+      return { kind: "ok" as const, candidate: updated, publishedSite: createdSite };
     });
+
     if (result.kind === "missing") { return sendError(reply, 404, undefined, "候选不存在"); }
+    if (result.kind === "url_conflict") {
+      return {
+        ...sendError(reply, 409, "SITE_URL_CONFLICT", "该网址已存在于正式站点目录，无法重复上架"),
+        existingSiteId: result.existingSiteId,
+        existingUrl: result.existingUrl,
+      };
+    }
     if (result.kind === "conflict") { return { ...sendError(reply, 409, undefined, "候选已被其他审核操作处理"), status: result.status }; }
-    await ctx.repo.audit({ ip:req.ip,actor:reviewer,actorKind:req.auth.kind,action:"crawl.candidate_review",target:result.candidate.id,
-      diff:{decision:body.data.decision,reason:body.data.reason ?? null,previousStatus:"pending"} });
-    return {ok:true,candidate:{id:result.candidate.id,status:result.candidate.status,reviewedAt:result.candidate.reviewedAt}};
+
+    if (result.publishedSite) {
+      invalidateSnapshotCache();
+      await indexSite(
+        ctx,
+        result.publishedSite.id,
+        result.publishedSite.title,
+        result.publishedSite.description ?? null,
+        result.publishedSite.url,
+      ).catch(() => {
+        // 索引失败不回滚已入库站点，后续 reindex 任务可自愈
+      });
+      await recordNewSiteNews(ctx, {
+        id: result.publishedSite.id,
+        title: result.publishedSite.title,
+        url: result.publishedSite.url,
+        summary: result.publishedSite.description ?? undefined,
+      });
+    }
+
+    await ctx.repo.audit({
+      ip: req.ip,
+      actor: reviewer,
+      actorKind: req.auth.kind,
+      action: result.publishedSite ? "crawl.candidate_approve_and_publish" : "crawl.candidate_review",
+      target: result.candidate.id,
+      diff: {
+        decision: body.data.decision,
+        reason: body.data.reason ?? null,
+        previousStatus: "pending",
+        publishedSiteId: result.publishedSite?.id ?? null,
+      },
+    });
+    return {
+      ok: true,
+      candidate: {
+        id: result.candidate.id,
+        status: result.candidate.status,
+        siteId: result.candidate.siteId,
+        reviewedAt: result.candidate.reviewedAt,
+      },
+      ...(result.publishedSite
+        ? {
+            publishedSiteId: result.publishedSite.id,
+            publishedSite: {
+              id: result.publishedSite.id,
+              title: result.publishedSite.title,
+              url: result.publishedSite.url,
+              categoryId: result.publishedSite.categoryId,
+            },
+          }
+        : {}),
+    };
   });
   const safeGoldText = (value: string | undefined, max: number) => {
     if (value === undefined) return undefined;
@@ -836,6 +966,97 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     }
     const policy = await saveCrawlAiModerationPolicy(ctx, parsed.data, String(req.auth.actor ?? "admin"), req.ip);
     return { ok: true, policy };
+  });
+
+  /* --------------------- 一键试采诊断与全站采集健康总览 --------------------- */
+
+  app.post("/api/admin/crawl/probe-preview", { config: { scope: "admin", rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const parsed = z.object({
+      url: httpUrl(),
+      skipRobots: z.boolean().optional(),
+    }).safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return sendError(reply, 400, undefined, "诊断 URL 格式无效（只允许 http/https）", parsed.error.issues);
+    }
+    const result = await probeCrawlUrl(ctx, parsed.data.url, { skipRobots: parsed.data.skipRobots });
+    return { ok: true, probe: result };
+  });
+
+  app.get("/api/admin/crawl/health-summary", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
+    const [sourceRows, hotlistSources, calendarSnap, rankingsSnap, recentJobs] = await Promise.all([
+      ctx.repo.listCrawlSources(200),
+      ctx.repo.raw("SELECT source, status, last_ok_at, last_attempt_at, last_error, item_count FROM hotlist_sources"),
+      loadDramaCalendarSnapshot(ctx),
+      loadDramaRankingsSnapshot(ctx),
+      ctx.repo.raw(
+        `SELECT kind, status, error, updated_at FROM jobs
+          WHERE kind IN ('crawl_sources','hotlist_refresh','drama_calendar_refresh','drama_rankings_refresh','drama_update_check','refetch_metadata')
+          ORDER BY updated_at DESC LIMIT 30`,
+      ),
+    ]);
+
+    const hotlistById = new Map(hotlistSources.map((r) => [String(r.source), r]));
+    const hotlistSummary = HOTLIST_SOURCES.map((def) => {
+      const row = hotlistById.get(def.id);
+      const err = row?.last_error == null ? null : String(row.last_error);
+      const isUnconfigured = Boolean(err && (err.includes("未配置") || err.includes("缺失")));
+      return {
+        id: def.id,
+        name: def.name,
+        covered: def.covered,
+        status: !def.covered
+          ? "uncovered"
+          : isUnconfigured
+            ? "unconfigured"
+            : row?.status
+              ? String(row.status)
+              : "never_run",
+        itemCount: Number(row?.item_count ?? 0),
+        fetchedAt: row?.last_ok_at == null ? (row?.last_attempt_at == null ? null : Number(row.last_attempt_at)) : Number(row.last_ok_at),
+        lastError: err,
+      };
+    });
+
+    const latestJobByKind: Record<string, { status: string; error: string | null; updatedAt: number }> = {};
+    for (const j of recentJobs) {
+      const k = String(j.kind);
+      if (!latestJobByKind[k]) {
+        latestJobByKind[k] = {
+          status: String(j.status),
+          error: j.error == null ? null : String(j.error),
+          updatedAt: Number(j.updated_at ?? 0),
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      generatedAt: Date.now(),
+      siteCrawl: {
+        totalSources: sourceRows.length,
+        enabledSources: sourceRows.filter((s) => s.enabled).length,
+        failedSources: sourceRows.filter((s) => s.lastStatus === "failed").length,
+        lastRunAt: sourceRows.reduce<number | null>((max, s) => (s.lastRunAt && (!max || s.lastRunAt > max) ? s.lastRunAt : max), null),
+      },
+      hotlist: {
+        coveredCount: HOTLIST_SOURCES.filter((s) => s.covered).length,
+        okCount: hotlistSummary.filter((s) => s.status === "ok").length,
+        unconfiguredCount: hotlistSummary.filter((s) => s.status === "unconfigured").length,
+        failedCount: hotlistSummary.filter((s) => s.status === "failed").length,
+        sources: hotlistSummary,
+      },
+      drama: {
+        calendarEntries: calendarSnap?.entries?.length ?? 0,
+        calendarFetchedAt: calendarSnap?.fetchedAt ?? null,
+        rankingsFetchedAt: rankingsSnap?.fetchedAt ?? null,
+        rankingsLists: rankingsSnap
+          ? Object.fromEntries(
+              Object.entries(rankingsSnap.lists ?? {}).map(([k, v]) => [k, (v as { entries?: unknown[] })?.entries?.length ?? 0]),
+            )
+          : {},
+      },
+      latestJobs: latestJobByKind,
+    };
   });
 
 };

@@ -245,7 +245,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
    */
   app.get(
     "/api/admin/plugins",
-    { config: { scope: "read" } },
+    { config: { scope: "admin" } },
     async (req) => {
       const q = req.query as Record<string, string | undefined>;
       const status = q.status?.trim();
@@ -295,7 +295,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
    */
   app.get(
     "/api/admin/plugins/metrics",
-    { config: { scope: "read" } },
+    { config: { scope: "admin" } },
     async (_req, _reply) => {
       const telemetry = await ctx.repo.getPluginTelemetry();
       return telemetry;
@@ -305,7 +305,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 市场漏斗：浏览 → 安装点击 → 安装成功 → 卸载/举报（按日） */
   app.get(
     "/api/admin/plugins/funnel",
-    { config: { scope: "read", cache: { maxAge: 0 } } },
+    { config: { scope: "admin", cache: { maxAge: 0 } } },
     async (req, _reply) => {
       const q = req.query as Record<string, string | undefined>;
       const days = q.days ? Math.min(90, Math.max(1, parseInt(q.days, 10) || 30)) : 30;
@@ -316,7 +316,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 治理告警：待审 SLA、插件举报、评价举报（只读建议） */
   app.get(
     "/api/admin/plugins/governance",
-    { config: { scope: "read", cache: { maxAge: 0 } } },
+    { config: { scope: "admin", cache: { maxAge: 0 } } },
     async (_req, _reply) => {
       return { alerts: await ctx.repo.getPluginGovernanceAlerts(), generatedAt: Date.now() };
     }
@@ -438,7 +438,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 评价治理列表：默认全部状态，支持 status=visible|hidden 过滤 */
   app.get(
     "/api/admin/plugin-reviews",
-    { config: { scope: "read", cache: { maxAge: 0 } } },
+    { config: { scope: "admin", cache: { maxAge: 0 } } },
     async (req, _reply) => {
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 30)) : 30;
@@ -452,7 +452,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 隐藏/恢复评价（管理台）；隐藏后立即退出公开列表与评分统计 */
   app.patch(
     "/api/admin/plugin-reviews/:id",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
       const body = (req.body ?? {}) as { action?: string; note?: string };
@@ -476,7 +476,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 编辑精选开关（管理台） */
   app.patch(
     "/api/plugins/:slug/featured",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const slug = safeDecodeParam((req.params as { slug: string }).slug);
       const body = (req.body ?? {}) as { featured?: unknown; rank?: unknown };

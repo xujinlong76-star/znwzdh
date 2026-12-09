@@ -178,7 +178,12 @@ async function switchViewModeViaToolbar(
   // 编译（2026-11-30 电脑实测：display-mode.spec 的 openPanel 首点丢、
   // 第二点也丢都出现过）。
   const trigger = page.locator('[data-testid="site-display-mode-trigger"]:visible').first()
-  await expect(trigger).toBeVisible()
+  // 前一模式的 Space 速览/reload 会把页面留在滚动中途，390 档顶栏
+  // 触发器随之不在可见区，10s 默认预算等不到它回来（2026-12-09
+  // CI 分片 3/4 实证）。先回顶再以水合级预算等触发器可见，
+  // 断言意图不变（触发器必须可见才能切换模式）。
+  await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {})
+  await expect(trigger).toBeVisible({ timeout: 60_000 })
   const sheetOrPanel = viewport.isBelowMd
     ? page.getByTestId('site-display-mode-sheet')
     : page.getByTestId('display-panel')

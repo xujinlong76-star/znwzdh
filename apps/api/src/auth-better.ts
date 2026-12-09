@@ -439,7 +439,9 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
               if (typeof sid !== "string" || sid.length === 0) return;
               if (typeof userId !== "string" || userId.length === 0) return;
               const token = createHash("sha256").update(sid).digest("hex");
-              await ctx.repo.revokeSessionDevice(userId, token);
+              // P0-3：userId 是 better-auth 的裸 id，而 legacy sessions 行写的是
+              // `credentials:<uuid>` 等别名；必须走别名链，否则登出后设备列表仍留着它。
+              await ctx.repo.revokeSessionDeviceForUser(userId, token);
             } catch {
               // 忽略：legacy 行缺失或写失败都不该让登出失败
             }

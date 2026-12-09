@@ -1756,7 +1756,13 @@ async revokeAllSessions(userId: string): Promise<number> {
   async updateUserProfileInfo(
     identity: string,
     patch: { username?: string | undefined; avatar?: string | null | undefined; email?: string | null | undefined},
-  ): Promise<{ ok: true; user: UserRecord } | { ok: false; reason: "username_taken" | "email_taken" | "invalid_input" }> {
+  ): Promise<{
+    ok: true;
+    user: UserRecord;
+  } | {
+    ok: false;
+    reason: "username_taken" | "email_taken" | "email_change_unverified" | "invalid_input";
+  }> {
     return usersRepo.updateUserProfileInfo(this, identity, patch);
   }
 

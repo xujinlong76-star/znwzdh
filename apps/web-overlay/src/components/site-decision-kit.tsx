@@ -12,6 +12,7 @@
 import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { jsonLdScript } from '@/lib/seo/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
@@ -210,7 +211,7 @@ export function SiteDecisionKit({
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
+              __html: jsonLdScript({
                 '@context': 'https://schema.org',
                 '@type': 'FAQPage',
                 mainEntity: faq.map((item) => ({

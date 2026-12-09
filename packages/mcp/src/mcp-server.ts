@@ -12,7 +12,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { zodSchemaToJsonSchema } from "@navhub/core";
 import type { McpHostContext } from "./host-context.ts";
-import { TOOL_DEFS, type ToolContext } from "./tools.ts";
+import { TOOL_DEFS, INSTANCE_WRITE_TOOL_NAMES, type ToolContext } from "./tools.ts";
 import { createHandlers } from "./handlers.ts";
 
 /**
@@ -30,7 +30,10 @@ export function createMcpServer(ctx: McpHostContext, toolCtx: ToolContext): Serv
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: TOOL_DEFS.filter((t) => toolCtx.has(t.scope)).map((t) => ({
+    tools: TOOL_DEFS.filter((t) => toolCtx.has(t.scope))
+      // 个人令牌看不到实例级写工具（P0-4）：列出来只会让 AI 客户端反复撞 403
+      .filter((t) => !(toolCtx.ownerIdentity && INSTANCE_WRITE_TOOL_NAMES.has(t.name)))
+      .map((t) => ({
       name: t.name,
       description: t.description + (t.mutating ? "（写操作，会修改数据）" : ""),
       inputSchema: zodSchemaToJsonSchema(t.inputSchema),
@@ -45,6 +48,13 @@ export function createMcpServer(ctx: McpHostContext, toolCtx: ToolContext): Serv
     const handler = handlers[def.name];
     if (!handler) {
       return { content: [{ type: "text", text: "工具未实现：" + def.name }], isError: true };
+    }
+    // P0-4 纵深防御：即使某个处理器漏了 requireInstanceScope，这里也拦住个人令牌
+    if (toolCtx.ownerIdentity && INSTANCE_WRITE_TOOL_NAMES.has(def.name)) {
+      return {
+        content: [{ type: "text", text: "调用失败：个人令牌不能执行实例级写工具（" + def.name + "）" }],
+        isError: true,
+      };
     }
     try {
       return await handler(req.params.arguments ?? {}, toolCtx) as never;

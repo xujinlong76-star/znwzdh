@@ -98,60 +98,101 @@ export async function getUser(repo: Repository, idOrUsername: string): Promise<U
 }
 
 /**
- * 更新用户中心个人展示资料（昵称 username / 头像 avatar）。
- * 若该登录身份尚未在 users 表落行，则按 canonical id 自动初始化一行。
+ * 更新用户中心个人展示资料（昵称 username / 头像 avatar / 邮箱绑定）。
+ *
+ * 2026-12-08 P0-2 修复：
+ *  - 会话身份常是 `credentials:<uuid>`，而 users 行是裸 `<uuid>`。先经
+ *    findUserByIdentity 走别名链解析既有行，否则会按 `credentials:<uuid>`
+ *    **静默插入一条重复用户行**（原缺陷）。
+ *  - 邮箱必须过 RESERVED_EMAIL_DOMAINS（`navhub.local` 等是管理员/内部身份域，
+ *    允许改绑等于自授管理员）。
+ *  - 已有邮箱的改绑需要邮件验证，当前部署没有邮件服务：直接拒绝改绑
+ *    （首次绑定 / 解绑仍允许），并把 email_verified 置 0，避免未验证邮箱
+ *    被当作已验证身份同步进 better-auth。
+ *  - users 写入与 better-auth 投影同事务，改资料后登录侧立即一致。
  */
 export async function updateUserProfileInfo(
   repo: Repository,
   identity: string,
   patch: { username?: string | undefined; avatar?: string | null | undefined; email?: string | null | undefined},
-): Promise<{ ok: true; user: UserRecord } | { ok: false; reason: "username_taken" | "email_taken" | "invalid_input" }> {
+): Promise<{
+  ok: true;
+  user: UserRecord;
+} | {
+  ok: false;
+  reason: "username_taken" | "email_taken" | "email_change_unverified" | "invalid_input";
+}> {
   const cleanUsername = patch.username !== undefined ? patch.username.trim() : undefined;
   if (cleanUsername !== undefined && (cleanUsername.length < 1 || cleanUsername.length > 40)) {
     return { ok: false, reason: "invalid_input" };
   }
+
+  const existing = await findUserByIdentity(repo, identity);
+  const targetId = existing?.id ?? identity;
+
   if (cleanUsername) {
     if (RESERVED_USERNAMES.has(cleanUsername.toLowerCase())) {
       return { ok: false, reason: "username_taken" };
     }
     const conflict = (
-      await repo.raw("SELECT id FROM users WHERE username = ? AND id <> ? LIMIT 1", [cleanUsername, identity])
+      await repo.raw("SELECT id FROM users WHERE username = ? AND id <> ? LIMIT 1", [cleanUsername, targetId])
     )[0];
     if (conflict) {
       return { ok: false, reason: "username_taken" };
     }
   }
 
-  // 邮箱唯一性先查后写（库里的部分唯一索引兜底并发，这里负责给出可读的失败原因）
-  if (patch.email !== undefined && patch.email !== null) {
+  const currentEmail = existing?.email == null ? null : String(existing.email).trim().toLowerCase();
+  const nextEmailRequested =
+    patch.email === undefined ? undefined : patch.email === null ? null : patch.email.trim().toLowerCase();
+
+  if (nextEmailRequested) {
+    const domain = nextEmailRequested.split("@")[1]?.toLowerCase();
+    // 保留域（navhub.local / localhost / internal）属于系统身份，禁止用户自助绑定
+    if (!domain || RESERVED_EMAIL_DOMAINS.has(domain)) {
+      return { ok: false, reason: "invalid_input" };
+    }
+    // 已有邮箱改绑必须先验证；当前部署无邮件服务，宁可拒绝也不开未验证改绑口子
+    if (currentEmail && currentEmail !== nextEmailRequested) {
+      return { ok: false, reason: "email_change_unverified" };
+    }
     const conflict = (
-      await repo.raw("SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1", [patch.email, identity])
+      await repo.raw("SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1", [nextEmailRequested, targetId])
     )[0];
     if (conflict) {
       return { ok: false, reason: "email_taken" };
     }
   }
 
-  const existing = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [identity]))[0];
-  if (!existing) {
-    const source = identity.includes(":") ? identity.split(":")[0]! : "local";
-    const defaultName = cleanUsername || (identity.includes(":") ? identity.split(":").slice(1).join(":") : identity);
-    await repo.run(
-      "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      [identity, defaultName, "", "user", patch.email ?? null, patch.avatar ?? null, source, 0, Date.now()],
-    );
-  } else {
-    const nextUsername = cleanUsername ?? String(existing.username);
-    const nextAvatar = patch.avatar === undefined ? (existing.avatar == null ? null : String(existing.avatar)) : patch.avatar;
-    const nextEmail =
-      patch.email === undefined ? (existing.email == null ? null : String(existing.email)) : patch.email;
-    await repo.run(
-      "UPDATE users SET username = ?, avatar = ?, email = ? WHERE id = ?",
-      [nextUsername, nextAvatar, nextEmail, identity],
-    );
-  }
+  const emailChanged = nextEmailRequested !== undefined && nextEmailRequested !== currentEmail;
+  const nextEmail =
+    nextEmailRequested === undefined ? (existing?.email == null ? null : String(existing.email)) : nextEmailRequested;
+  const nextVerified = emailChanged ? 0 : existing?.emailVerified ? 1 : 0;
 
-  const updated = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [identity]))[0];
+  await repo.withTransaction(async () => {
+    if (!existing) {
+      const source = targetId.includes(":") ? targetId.split(":")[0]! : "local";
+      const defaultName = cleanUsername || (targetId.includes(":") ? targetId.split(":").slice(1).join(":") : targetId);
+      await repo.run(
+        "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        [targetId, defaultName, "", "user", nextEmail, patch.avatar ?? null, source, nextVerified, Date.now()],
+      );
+    } else {
+      const nextUsername = cleanUsername ?? String(existing.username);
+      const nextAvatar = patch.avatar === undefined ? (existing.avatar == null ? null : String(existing.avatar)) : patch.avatar;
+      await repo.run(
+        "UPDATE users SET username = ?, avatar = ?, email = ?, email_verified = ? WHERE id = ?",
+        [nextUsername, nextAvatar, nextEmail, nextVerified, targetId],
+      );
+    }
+    // 邮箱/昵称改动要同步到 better-auth 单数 user 表，否则登录侧仍是旧值。
+    // 四表未建的老库跳过（与 createUserWithPassword 同口径）。
+    if (await betterAuthTablesReady(repo)) {
+      await syncBetterAuthUser(repo, targetId);
+    }
+  });
+
+  const updated = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [targetId]))[0];
   if (!updated) return { ok: false, reason: "invalid_input" };
   return { ok: true, user: rowToUser(updated) };
 }

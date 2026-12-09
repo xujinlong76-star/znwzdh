@@ -214,6 +214,11 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
       data: {
         path: NAV_DOC_PATH,
         content: JSON.stringify({ navigationItems: [cat], replacementHistory: [] }),
+        // 单分类整包是合法的大规模缩水：带二阶段确认参数过缩水守卫
+        // （守卫的 retryWith 口径；expectedCount 必须等于本次真实站点数，
+        // 2026-12-09 CI 分片 4/4 实证未带参数被 409 拦下）。
+        confirmLargeDeletion: true,
+        expectedCount: itemCount,
       },
     });
     expect(rd.status(), `整包种子写入失败: ${await rd.text()}`).toBe(200);

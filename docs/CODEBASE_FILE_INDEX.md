@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T17:41:50.963Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T18:13:35.605Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -140,7 +140,7 @@
 | `apps/api/src/error-envelope.ts` | 242 |
 | `apps/api/src/facet-backfill.ts` | 119 |
 | `apps/api/src/fs-file-store.ts` | 39 |
-| `apps/api/src/healing-proposals.ts` | 227 |
+| `apps/api/src/healing-proposals.ts` | 230 |
 | `apps/api/src/hotlist/refresh.ts` | 107 |
 | `apps/api/src/hotlist/sources.ts` | 347 |
 | `apps/api/src/http-compression.ts` | 115 |
@@ -150,7 +150,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2831 |
+| `apps/api/src/jobs.ts` | 2783 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
@@ -474,7 +474,7 @@
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
 | `apps/api/test/jobs-pagination.test.ts` | 176 |
-| `apps/api/test/jobs.test.ts` | 762 |
+| `apps/api/test/jobs.test.ts` | 764 |
 | `apps/api/test/keyset-pagination-api.test.ts` | 276 |
 | `apps/api/test/link-health.test.ts` | 253 |
 | `apps/api/test/llm-config-thinking.test.ts` | 77 |
@@ -593,7 +593,7 @@
 | `apps/api/test/seed-plugins.test.ts` | 664 |
 | `apps/api/test/semantic-api.test.ts` | 261 |
 | `apps/api/test/server-coverage.test.ts` | 88 |
-| `apps/api/test/silent-catch-guard.test.ts` | 364 |
+| `apps/api/test/silent-catch-guard.test.ts` | 366 |
 | `apps/api/test/similar-insights.test.ts` | 257 |
 | `apps/api/test/site-alternative-probe-api.test.ts` | 247 |
 | `apps/api/test/site-attachment-guard.test.ts` | 152 |
@@ -4614,7 +4614,7 @@
 | `packages/store/src/migrations/schema-migrations.ts` | 587 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2972 |
+| `packages/store/src/repository.ts` | 2865 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 80 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4660,7 +4660,7 @@
 | `packages/store/src/repository/sessions.ts` | 161 |
 | `packages/store/src/repository/settings.ts` | 321 |
 | `packages/store/src/repository/site-prices.ts` | 191 |
-| `packages/store/src/repository/sites.ts` | 2149 |
+| `packages/store/src/repository/sites.ts` | 2036 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |

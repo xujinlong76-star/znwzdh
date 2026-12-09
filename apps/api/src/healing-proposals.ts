@@ -127,7 +127,10 @@ function scorePeers(
  */
 export async function generateHealingProposal(ctx: AppContext, site: Site): Promise<HealingProposal | null> {
   if (site.status !== "broken") return null;
-  const consecutiveFailures = await ctx.repo.getConsecutiveFailures(site.id).catch(() => 0);
+  const consecutiveFailures = await ctx.repo.getConsecutiveFailures(site.id).catch(() => {
+    // 可选读取：读不到按缺省值处理，调用方已处理空值。
+    return 0;
+  });
   const diagnosis = diagnoseBrokenCause(site.health?.httpStatus, site.health?.error ?? undefined);
   const baseEvidence: HealingProposalEvidence = {
     siteUrl: site.url,

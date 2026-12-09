@@ -1,5 +1,4 @@
 import type { Repository } from "../repository.ts";
-import { chunkList } from "../sql-in.ts";
 
 export type DiscoveryCandidateStatus = "pending" | "approved" | "rejected";
 
@@ -182,23 +181,18 @@ export async function expireStaleDiscoveryCandidates(
 ): Promise<number> {
   const now = options.now ?? Date.now();
   const cutoff = now - (options.olderThanMs ?? DISCOVERY_CANDIDATE_TTL_MS);
-  const stale = await repo.raw(
-    "SELECT id FROM site_discovery_candidates WHERE status = 'pending' AND last_seen_at < ?",
-    [cutoff],
+  // 单条条件 UPDATE：审核/重新发现可能与 TTL 扫描并发，不能先 SELECT 再按 id
+  // 批量改状态，否则期间 last_seen_at 被刷新仍会被误归档，审核竞态也会造成
+  // 返回计数虚高。WHERE 同时校验 pending + cutoff，RETURNING 只统计真正归档的行。
+  const rows = await repo.raw(
+    `UPDATE site_discovery_candidates
+        SET status = 'rejected', reviewed_at = ?, reviewed_by = 'system:ttl',
+            rejection_reason = 'expired-unreviewed', updated_at = ?
+      WHERE status = 'pending' AND last_seen_at < ?
+      RETURNING id`,
+    [now, now, cutoff],
   );
-  if (stale.length === 0) return 0;
-  const ids = stale.map((r) => String(r.id));
-  for (const part of chunkList(ids)) {
-    const marks = part.map(() => "?").join(", ");
-    await repo.run(
-      `UPDATE site_discovery_candidates
-          SET status = 'rejected', reviewed_at = ?, reviewed_by = 'system:ttl',
-              rejection_reason = 'expired-unreviewed', updated_at = ?
-        WHERE id IN (${marks}) AND status = 'pending'`,
-      [now, now, ...part],
-    );
-  }
-  return ids.length;
+  return rows.length;
 }
 
 // 采集候选总数（可按状态过滤）

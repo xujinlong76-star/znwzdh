@@ -14,7 +14,7 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -374,10 +374,13 @@ function projectNavigation(
     };
   };
 
-  // 叶内站序（方案 A）：pin → popularity → sort → trend → visit → id。
-  // 旧比较器「双方 sort>0 先比 sort」的分支已移除：它使 sort=0 首站走特殊路径、
-  // 比较器不传递，且 sort 完全压制热度（见 core ranking.ts 的说明与单测）。
-  const compareSitesByRank = compareSitesByPopularityRank;
+  // 叶内站序按视图分工（William 2026-12-09 定版：管理端按手工序读）：
+  //   - public（前台展示）：知名度投影 pin → popularity → sort → trend → visit → id（方案 A）；
+  //   - raw（管理端读改写面）：手工序优先 sort → pin → popularity → trend → visit → id。
+  // 写侧拖拽保存把数组下标写进 sort；raw 若也按知名度重排，手工序读回即被
+  // 盖掉（拖完刷新「弹回去」）。sort 相同的存量站回落知名度链，见 core
+  // ranking.ts compareSitesByManualRank 的说明与单测。
+  const compareSitesByRank = publicOnly ? compareSitesByPopularityRank : compareSitesByManualRank;
 
   const tops = visibleCategories.filter((c) => c.parentId === null);
   const navigationItems: NsCategory[] = tops.map((c) => {

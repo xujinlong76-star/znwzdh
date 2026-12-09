@@ -10,8 +10,8 @@ function decodeXml(value: string): string {
     .replace(/&quot;/gi, '"').replace(/&apos;|&#39;/gi, "'").replace(/&amp;/gi, "&"); // &amp; 最后解码：&amp;lt; 只解一次成 &lt;，防二次解码
 }
 function plainText(value: string, max = 500): string {
-  return decodeXml(value).replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ")
+  return decodeXml(value).replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style[^>]*>/gi, " ")
     .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, max) || "";
 }
 function tagValue(block: string, tag: string): string | null {

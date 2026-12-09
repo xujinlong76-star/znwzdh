@@ -8,6 +8,7 @@ import { upsertSiteDiscoveryCandidate } from "@navhub/store";
 import type { AppContext } from "../../context.ts";
 import type { JobRunHandle } from "../../jobs.ts";
 import { isRobotsAllowed, parseFeedItems, parsePageItem, parseSitemapItems, type CrawlDiscoveredItem } from "../../crawl-source-parser.ts";
+import { handleCrawlUrlQueue } from "./crawl-url-queue.task.ts";
 
 export const CRAWL_SOURCE_BATCH_SIZE = 10;
 export const CRAWL_ITEMS_PER_SOURCE = 50;
@@ -70,12 +71,10 @@ export async function handleCrawlSources(
   const now = deps.now ?? Date.now;
   const summary: CrawlSourceRunSummary = { sources: 0, succeeded: 0, failed: 0, discovered: 0, deduplicated: 0, skipped: 0, robotsDenied: 0 };
   const sources = await ctx.repo.raw(
-    "SELECT id,url,kind,interval_ms FROM crawl_sources WHERE enabled = 1 AND next_run_at <= ? ORDER BY priority DESC, next_run_at ASC, id ASC LIMIT ?",
+    "SELECT id,url,kind,interval_ms,priority FROM crawl_sources WHERE enabled = 1 AND next_run_at <= ? ORDER BY priority DESC, next_run_at ASC, id ASC LIMIT ?",
     [now(), CRAWL_SOURCE_BATCH_SIZE],
   );
   summary.sources = sources.length;
-  if (!sources.length) return summary;
-
   const { guardedFetch } = await import("@navhub/ai");
   const robotsCache = new Map<string, string | null | false>();
   for (const row of sources) {
@@ -148,7 +147,7 @@ export async function handleCrawlSources(
         seen.add(canonicalUrl);
         const id = randomUUID();
         const before = await ctx.repo.raw("SELECT id FROM site_discovery_candidates WHERE canonical_url = ? LIMIT 1", [canonicalUrl]);
-        await upsertSiteDiscoveryCandidate(ctx.repo, {
+        const candidate = await upsertSiteDiscoveryCandidate(ctx.repo, {
           id, url, canonicalUrl,
           title: item.title,
           description: item.description,
@@ -160,6 +159,24 @@ export async function handleCrawlSources(
           },
           now: startedAt,
         });
+        const host = new URL(url).hostname.toLowerCase();
+        const queueId = randomUUID();
+        const queuePayload = JSON.stringify({
+          candidateId: candidate.id, sourceId, sourceKind: kind, sourceUrl,
+          discoveredTitle: item.title, discoveredDescription: item.description,
+          discoveryFingerprint: createHash("sha256").update(canonicalUrl + "\n" + (item.title ?? "") + "\n" + (item.description ?? "")).digest("hex"),
+        });
+        await ctx.repo.run(
+          "INSERT INTO crawl_tasks (id,url,canonical_url,host,source,payload_json,status,priority,attempts,max_attempts,next_run_at,created_at,updated_at) " +
+          "VALUES (?,?,?,?,?,?,'queued',?,0,6,?,?,?) " +
+          "ON CONFLICT(canonical_url) DO UPDATE SET " +
+          "status = CASE WHEN crawl_tasks.status = 'failed' THEN 'queued' ELSE crawl_tasks.status END, " +
+          "attempts = CASE WHEN crawl_tasks.status = 'failed' THEN 0 ELSE crawl_tasks.attempts END, " +
+          "next_run_at = CASE WHEN crawl_tasks.status = 'failed' THEN excluded.next_run_at ELSE crawl_tasks.next_run_at END, " +
+          "last_error = CASE WHEN crawl_tasks.status = 'failed' THEN NULL ELSE crawl_tasks.last_error END, " +
+          "updated_at = excluded.updated_at",
+          [queueId, url, canonicalUrl, host, "crawl:" + sourceId, queuePayload, Number(row.priority) || 0, startedAt, startedAt, startedAt],
+        );
         if (before.length) summary.deduplicated++; else summary.discovered++;
       }
       summary.succeeded++;
@@ -179,11 +196,12 @@ export async function handleCrawlSources(
     }
   }
 
-  await ctx.repo.recordEvent("crawl_sources", { meta: { ...summary, completedAt: now() } }).catch(() => { /* 汇总事件仅用于观测；事件存储短暂故障不能抹掉已完成的来源处理结果。 */ });
-  // 失败来源已设为 60 秒后到期；交给 JobRunner 做 1m/2m 指数退避。
-  // 成功来源 next_run_at 已推进，重试时不会重复抓取。
-  if (summary.failed > 0) {
-    throw new Error("采集来源有 " + summary.failed + " 个失败，已安排 JobRunner 退避重试");
+  const urlQueue = await handleCrawlUrlQueue(ctx, run, { now });
+  await ctx.repo.recordEvent("crawl_sources", { meta: { ...summary, urlQueue, completedAt: now() } }).catch(() => { /* 汇总事件仅用于观测；事件存储短暂故障不能抹掉已完成的来源处理结果。 */ });
+  // 来源失败与 URL 队列临时失败均交给 JobRunner 1m/2m 指数退避；
+  // 已成功来源 next_run_at 已推进，重试时只会处理到期来源与 URL 队列。
+  if (summary.failed > 0 || urlQueue.retried > 0 || urlQueue.pending > 0) {
+    throw new Error("采集来源失败 " + summary.failed + " 个，落地页待重试 " + urlQueue.retried + " 个，队列积压 " + urlQueue.pending + " 个");
   }
   return summary;
 }

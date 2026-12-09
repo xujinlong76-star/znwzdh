@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 559 | 556 | 3 |
+| `apps/api` | 561 | 558 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9606 | 3045 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11719** | **5047** | **6671** |
+| **合计** | **11721** | **5049** | **6671** |
 
 ## `根级文件`
 
@@ -151,9 +151,10 @@
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
 | `apps/api/src/jobs.ts` | 2818 |
-| `apps/api/src/jobs/index.ts` | 20 |
+| `apps/api/src/jobs/index.ts` | 22 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
-| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 189 |
+| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 207 |
+| `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 204 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
@@ -406,7 +407,8 @@
 | `apps/api/test/crawl-operations.test.ts` | 123 |
 | `apps/api/test/crawl-source-parser.test.ts` | 49 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
-| `apps/api/test/crawl-sources-worker.test.ts` | 155 |
+| `apps/api/test/crawl-sources-worker.test.ts` | 158 |
+| `apps/api/test/crawl-url-queue.test.ts` | 157 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
 | `apps/api/test/dashboard.test.ts` | 211 |

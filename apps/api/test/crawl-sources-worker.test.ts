@@ -13,7 +13,7 @@ function makeContext(rows: Array<Record<string, unknown>>) {
     repo: {
       raw: vi.fn(async (sql: string, params: unknown[] = []) => {
         statements.push({ sql, params });
-        if (sql.startsWith("SELECT id,url,kind,interval_ms FROM crawl_sources")) return rows;
+        if (sql.startsWith("SELECT id,url,kind,interval_ms,priority FROM crawl_sources")) return rows;
         if (sql.startsWith("SELECT id FROM site_discovery_candidates")) return [];
         return [];
       }),
@@ -40,10 +40,13 @@ describe("handleCrawlSources", () => {
       status: 200, finalUrl: "https://example.com/feed.xml", truncated: false,
       body: '<rss><channel><item><title>新工具</title><link>https://example.com/tool</link><description>工具介绍</description></item></channel></rss>',
     });
-    upsertSiteDiscoveryCandidate.mockResolvedValue({});
+    upsertSiteDiscoveryCandidate.mockResolvedValue({ id: "candidate-1" });
     const summary = await handleCrawlSources(ctx as never, run as never, { now: () => 1000 });
     expect(summary).toMatchObject({ sources: 1, succeeded: 1, failed: 0, discovered: 1 });
     expect(upsertSiteDiscoveryCandidate).toHaveBeenCalledTimes(1);
+    const queueInsert = statements.find((entry) => entry.sql.includes("INSERT INTO crawl_tasks"));
+    expect(queueInsert).toBeDefined();
+    expect(JSON.parse(String(queueInsert?.params[5])).candidateId).toBe("candidate-1");
     expect(upsertSiteDiscoveryCandidate.mock.calls[0]?.[1]).toMatchObject({
       url: "https://example.com/tool", title: "新工具", description: "工具介绍", source: "crawl:src-1",
     });

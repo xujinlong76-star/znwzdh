@@ -258,8 +258,20 @@ test.describe('AC-3.2 · 全部分类被隐藏 → 文案 +「恢复全部隐藏
   test.use({ viewport: DESKTOP });
 
   test('隐藏唯一分类 → 空态文案 + 按钮；点击后分类流恢复', async ({ page }) => {
+    test.setTimeout(240_000);
     await seedHiddenCategories(page, [SHORT_DRAMA_ID]);
-    await gotoHomeReady(page);
+    // 并行分片里不持写锁的用例（DIY 拖拽等经 UI 写导航）可能在本组
+    // beforeAll 之后把基线导航写回，单分类种子被顶掉、空态分支进不去
+    // （2026-12-09 CI 分片 2/4 实证：首页满是基线分类）。自愈环：
+    // 基线分类还在就重播单分类种子 + 重访，直到种子真正生效。
+    const healDeadline = Date.now() + 120_000;
+    for (;;) {
+      await gotoHomeReady(page);
+      const baselinePresent = (await categoryVisible(page, 'reg-ai-tools')) > 0;
+      if (!baselinePresent) break;
+      if (Date.now() > healDeadline) break;
+      await seedValidNavigation(page.context().request);
+    }
 
     // 前置证据：degraded 条不出现（否则空态块被门控挡住，断言假红）
     await expect(page.getByText('导航数据暂时取不到', { exact: false })).toHaveCount(0);
@@ -285,7 +297,18 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
   test.use({ viewport: DESKTOP });
 
   test('切到无匹配工作区 → 另一文案 + 按钮；点击后切回全部、分类重现', async ({ page }) => {
-    await gotoHomeReady(page);
+    test.setTimeout(240_000);
+    // 同 AC-3.2 自愈环：单分类种子可能被并行写者顶掉，基线分类还在
+    // 就重播 + 重访，直到短剧可见且基线分类不在场。
+    const healDeadline = Date.now() + 120_000;
+    for (;;) {
+      await gotoHomeReady(page);
+      const dramaVisible = (await categoryVisible(page, SHORT_DRAMA_ID)) > 0;
+      const baselinePresent = (await categoryVisible(page, 'reg-ai-tools')) > 0;
+      if (dramaVisible && !baselinePresent) break;
+      if (Date.now() > healDeadline) break;
+      await seedValidNavigation(page.context().request);
+    }
 
     // 前置：默认 all 工作区下短剧分类可见（基线），否则后面消失是空转
     await expect

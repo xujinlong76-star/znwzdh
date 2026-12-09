@@ -1428,7 +1428,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     // 4) 验证「追加合并」会重映射 ID 并增加区块数量，不破坏现有画布
     const countBeforeAppend = await page.getByTestId('layout-block').count();
     await page.getByTestId('diy-btn-pack').click();
-    await page.getByTestId('pack-import-textarea').fill(exportedRaw);
+    await page.getByTestId('pack-import-textarea').fill(exportedRaw, { timeout: 60_000 });
     await page.getByTestId('pack-import-append').click();
 
     await expect

@@ -27,6 +27,7 @@ const SRC = [
   )
   .join('\n')
 
+
 describe('社交收藏导入接线', () => {
   it('Step 1 有「浏览器书签 / 社交平台收藏」来源切换', () => {
     expect(SRC).toContain('选择收藏来源')

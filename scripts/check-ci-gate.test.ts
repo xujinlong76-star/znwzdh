@@ -303,6 +303,10 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // W199：test-web 再加 web-pseudo-guards、web-comment-only 两道（+2）⇒ 37。
     // #487（R-06 门禁接线）：verify-gates 新增 4 道（boundaries、docs-metrics、
     // file-index、docs-index）⇒ 41，接入作业 9 → 10。
+
+    // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
+    // file-index / docs-index）⇒ 41。
+
     expect(res.out).toContain("撤防账已接线（10 个作业 / 41 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });

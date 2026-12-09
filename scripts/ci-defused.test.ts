@@ -261,6 +261,9 @@ describe("撤防账：读数（findDefused）", () => {
 describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）", () => {
   // 10 个阻塞作业全部接线（2026-10-30 第二轮补齐 test-postgres / check-isr-live /
   // docker-smoke / audit；2026-11-06 补 coverage；#487 R-06 新增 verify-gates 并接线）。
+
+  // docker-smoke / audit；2026-11-06 补 coverage；2026-12-07 #487 补 verify-gates）。
+
   // 没接的只剩 seo-audit-prod
   // （手动/定时，多一处红不阻塞合并）和 ci-passed（只做聚合）——口径见
   // docs/GATES-OPERATIONS.md §2.3。

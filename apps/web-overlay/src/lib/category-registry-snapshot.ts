@@ -1034,9 +1034,9 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "titleEn": "Learning & Growth",
     "icon": "bookopen",
     "sort": 7,
-    "legacyTitles": [
-      "学术科研"
-    ]
+
+    "legacyTitles": []
+
   },
   {
     "slug": "dictionaries-and-translators",
@@ -1542,9 +1542,9 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "titleEn": "Entertainment",
     "icon": "film",
     "sort": 10,
-    "legacyTitles": [
-      "游戏电竞"
-    ]
+
+    "legacyTitles": []
+
   },
   {
     "slug": "web-novels-reading",
@@ -1962,9 +1962,9 @@ export const CATEGORY_REGISTRY_SNAPSHOT: readonly RegistrySnapshotEntry[] = [
     "titleEn": "Consumer Life",
     "icon": "shoppingbag",
     "sort": 12,
-    "legacyTitles": [
-      "公共服务"
-    ]
+
+    "legacyTitles": []
+
   },
   {
     "slug": "social-and-dating",

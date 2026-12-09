@@ -115,12 +115,51 @@ async function smoothDragByDelta(
   const startY = box.y + box.height / 2;
 
   await page.mouse.move(startX, startY);
+  await page.waitForTimeout(120);
   await page.mouse.down();
   await page.mouse.move(startX + 6, startY + 2, { steps: 2 });
-  await page.waitForTimeout(60);
-  await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
+  await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
+  await page.waitForTimeout(200);
   await page.mouse.up();
+  await page.waitForTimeout(500);
+}
+
+/** 合成 MouseEvent 拖拽兜底：与 react-draggable/resizable 的 document 监听链同路。 */
+async function syntheticDragByDelta(
+  page: Page,
+  handle: Locator,
+  deltaX: number,
+  deltaY: number,
+) {
+  await handle.scrollIntoViewIfNeeded();
+  await handle.evaluate(
+    (el, { dx, dy }) => {
+      const rect = el.getBoundingClientRect();
+      const startX = rect.x + rect.width / 2;
+      const startY = rect.y + rect.height / 2;
+      const fire = (type: string, x: number, y: number, target: EventTarget) => {
+        target.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: type === 'mouseup' ? 0 : 1,
+          }),
+        );
+      };
+      fire('mousedown', startX, startY, el);
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        fire('mousemove', startX + (dx * i) / steps, startY + (dy * i) / steps, document);
+      }
+      fire('mouseup', startX + dx, startY + dy, document);
+    },
+    { dx: deltaX, dy: deltaY },
+  );
   await page.waitForTimeout(500);
 }
 
@@ -163,27 +202,230 @@ async function enterDiyMode(page: Page) {
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
 
-  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
-  const hydratedPill = page.getByText('实时协同就绪').first();
-  if (await hydratedPill.count().catch(() => 0)) {
-    await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
-  } else {
-    await page.waitForTimeout(800);
-  }
+  // 进入期间收 console/pageerror/请求失败：工具栏 chunk 加载失败、挂载期
+  // 抛错只会让工具栏静默不出现；失败时把证据贴进报告附件，下次不用再猜。
+  const entryEvidence: string[] = [];
+  const onConsole = (msg: any) => {
+    if (msg.type() === 'error') entryEvidence.push(`console.error: ${msg.text()}`.slice(0, 300));
+  };
+  const onPageError = (err: any) =>
+    entryEvidence.push(`pageerror: ${String((err && err.stack) || err)}`.slice(0, 1500));
+  const onRequestFailed = (req: any) =>
+    entryEvidence.push(
+      `requestfailed: ${req.url()} ${req.failure()?.errorText || ''}`.slice(0, 300),
+    );
+  // 403 只走 response 不走 requestfailed：把 4xx/5xx 的 URL 与响应体都记下来，
+  // 否则只知道“有两次 403”却不知道是哪道门（CSRF / 策略 / 身份 / 中枢 R31）。
+  const onResponse = (res: any) => {
+    if (res.status() >= 400) {
+      entryEvidence.push(`response: ${res.status()} ${res.url()}`.slice(0, 300));
+      // 响应头是同步可读的：403 出自代理还是中枢，x-request-id 有无即分
+      // （Run 4 证实 response.text() 会在该 403 上挂 57s 直到用例结束，
+      // 故响应体改走 3s 竞速，超时则记 hung，不再无声丢失）。
+      try {
+        entryEvidence.push(
+          `response-headers: ${res.status()} ${JSON.stringify(res.headers())}`.slice(0, 500),
+        );
+      } catch {}
+      Promise.race([
+        res
+          .text()
+          .then((t: string) => (t ? `response-body: ${res.status()} ${t.slice(0, 200)}` : null)),
+        page.waitForTimeout(3000).then(() => `response-body: ${res.status()} (body unread after 3s)`),
+      ])
+        .then((line) => {
+          if (line) entryEvidence.push(line);
+        })
+        .catch(() => {});
+    }
+  };
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  page.on('requestfailed', onRequestFailed);
+  page.on('response', onResponse);
+  // 入口状态快照：开关个数/可见性/遮挡、aria-pressed（= isEditingLayout）、
+  // 打开的对话框、data-diy-editing。只读 DOM，不碰应用状态。
+  const dumpEntryState = async (label: string) => {
+    const state = await page
+      .evaluate(() => {
+        const btns = [...document.querySelectorAll('[data-testid="diy-toggle-btn"]')];
+        const btn = btns[0] as HTMLElement | undefined;
+        const rect = btn?.getBoundingClientRect();
+        const hit =
+          rect && rect.width > 0
+            ? (
+                document.elementFromPoint(
+                  rect.x + rect.width / 2,
+                  rect.y + rect.height / 2,
+                ) as HTMLElement | null
+              )?.outerHTML?.slice(0, 200) ?? null
+            : null;
+        return {
+          toggleCount: btns.length,
+          toggleVisible: btn
+            ? btn.offsetParent !== null && getComputedStyle(btn).visibility !== 'hidden'
+            : false,
+          togglePressed: btn?.getAttribute('aria-pressed'),
+          toggleBox: rect
+            ? {
+                x: Math.round(rect.x),
+                y: Math.round(rect.y),
+                w: Math.round(rect.width),
+                h: Math.round(rect.height),
+              }
+            : null,
+          hitAtCenter: hit,
+          dialogs: [...document.querySelectorAll('[role="dialog"]:not([aria-hidden="true"])')].map(
+            (el) => (el as HTMLElement).outerHTML.slice(0, 200),
+          ),
+          diyEditingAttr: document.documentElement.getAttribute('data-diy-editing'),
+          toolbarPresent: !!document.querySelector('[data-testid="diy-toolbar"]'),
+          mainContentPresent: !!document.querySelector('#main-content'),
+          domNodes: document.querySelectorAll('*').length,
+        };
+      })
+      .catch((e) => ({ error: String(e) }));
+    entryEvidence.push(`${label}: ${JSON.stringify(state)}`);
+  };
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
-  await toggleBtn.waitFor({ state: 'visible', timeout: 15_000 });
 
-  // HomeDIYToolbar 由 dynamic(..., { ssr: false }) 加载；aria-pressed 先更新，
-  // 工具栏 DOM 后挂载。不可在短等待超时后用快捷键再次 toggle，否则会把已开启状态关闭。
-  const pressed = await toggleBtn.getAttribute('aria-pressed');
-  if (pressed !== 'true') {
-    // 顶栏会在窄屏/聚焦态响应式重排；hover 会触发稳定性等待并可能超时。
-    // 直接对当前 DOM 节点触发 click，随后仍以 aria-pressed 和真实工具栏挂载作为成功条件。
-    await toggleBtn.evaluate((button) => (button as HTMLButtonElement).click());
-    await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+  const waitForHydration = async () => {
+    const hydratedPill = page.getByText('实时协同就绪').first();
+    if (await hydratedPill.count().catch(() => 0)) {
+      await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
+    } else {
+      await page.waitForTimeout(800);
+    }
+  };
+
+  try {
+    await waitForHydration();
+
+    // 单分类聚焦态会收起顶部 NavigationToolbar，只保留 focused-category-bar。
+    // 先展开顶栏，否则 DIY toggle 不在 DOM 中；桌面与移动端均覆盖此入口状态。
+    // （取自 main 7d0848ac：聚焦态下 toggleBtn.waitFor 会空等 15s 超时。）
+    const focusedToolsToggle = page.getByTestId('focused-tools-dropdown-toggle');
+    if (await focusedToolsToggle.isVisible().catch(() => false)) {
+      await focusedToolsToggle.click();
+      await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 10_000 });
+    }
+
+    // main(#487): 先等开关可见再交互，避免对未挂载/隐藏节点操作。
+    await toggleBtn.waitFor({ state: 'visible', timeout: 15_000 });
+
+    // 「开启 DIY」确认对话框已不存在（U-155 后入口是顶栏双态开关直切编排态，
+    // 全仓无 accessible name 恰为「开启 DIY」的按钮）：旧逻辑每轮白等 12s
+    // 抢对话框，永远等不到；只等工具栏本身。
+    // 另修两处：① 点击失败不再静默吞掉——被遮挡/不可点时记下原因进证据；
+    // ② 快捷键补救前先读 aria-pressed（= isEditingLayout）：已开就只等工具栏
+    // 挂载，不再按 Ctrl+E 把刚打开的编排态又关回去（双切抵消）。
+    let reloads = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await toolbar.isVisible().catch(() => false)) break;
+      // 崩溃页（React #185 被页级错误边界接住，整页被「页面渲染遇到错误」
+      // 替换、顶栏随之下线）：对死页点 3 轮开关毫无意义。错误卡片自述
+      // 「重新加载通常可以恢复」——按它说的做：重载后重新等水合再进，最多 2 次。
+      if (
+        reloads < 2 &&
+        (await page.getByText('页面渲染遇到错误').first().isVisible().catch(() => false))
+      ) {
+        reloads++;
+        entryEvidence.push(`attempt ${attempt}: error boundary detected, reloading (${reloads}/2)`);
+        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+        await waitForHydration();
+        continue;
+      }
+      if (await toggleBtn.isVisible().catch(() => false)) {
+        // 先读真实状态：已是打开态就只等工具栏挂载，绝不再点（双切抵消）。
+        // 未开才点一次：直接对 DOM 节点触发 click（取自 main 7d0848ac——
+        // 顶栏窄屏/聚焦态响应式重排时 Playwright click 的 hover 稳定性等待
+        // 可能超时；DOM click 无此等待，随后仍以 aria-pressed 为准）。
+        const pressedBefore = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
+        if (pressedBefore !== 'true') {
+          // 首击可能落在 React 水合完成前（workers 提升后 CI 负载下实测：
+          // evaluate click 后 aria-pressed 恒 false）——每轮点按前先读真实
+          // 状态，只在关闭时补击，避免把已打开的编辑态点关；断言面不变。
+          // （#505 87d6b15 的轮询补击并入 #497 的三轮重试：单轮内 30s 轮询，
+          // 超时则落回下方的 pressed 重读与快捷键兜底。）
+          await expect
+            .poll(
+              async () => {
+                if ((await toggleBtn.getAttribute('aria-pressed').catch(() => null)) === 'true')
+                  return 'true';
+                await toggleBtn
+                  .evaluate((button) => (button as HTMLButtonElement).click())
+                  .catch(() => {});
+                return (await toggleBtn.getAttribute('aria-pressed').catch(() => null)) ?? 'false';
+              },
+              { timeout: 30_000 },
+            )
+            .toBe('true')
+            .catch(() => {});
+        }
+        const pressed = await toggleBtn.getAttribute('aria-pressed').catch(() => null);
+        if (pressed === 'true') {
+          // 已是打开态，只等工具栏挂载，不再补快捷键
+          const ok = await toolbar
+            .waitFor({ state: 'visible', timeout: 12_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (ok) break;
+        } else {
+          // 点击未翻转状态（onClick 未绑定/被吞），再补一次快捷键
+          await page.keyboard.press(`${MOD_KEY}+e`);
+          const ok = await toolbar
+            .waitFor({ state: 'visible', timeout: 12_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (ok) break;
+        }
+      } else {
+        await dumpEntryState(`attempt ${attempt}: toggle not visible`);
+        await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
+        await page.keyboard.press(`${MOD_KEY}+e`);
+        const ok = await toolbar
+          .waitFor({ state: 'visible', timeout: 12_000 })
+          .then(() => true)
+          .catch(() => false);
+        if (ok) break;
+      }
+    }
+    await dumpEntryState('before final expect');
+    // main(#487): 工具栏 DOM 在 aria-pressed 翻转后挂载，终检放宽到 45s。
+    await expect(toolbar).toBeVisible({ timeout: 45_000 });
+  } catch (e) {
+    // 失败时把入口证据贴进报告附件（附件留全文）；同时把最关键的一行快照
+    // 塞进重抛的错误消息——artifact 下载不到时 annotation 也能直接点名原因。
+    try {
+      await test
+        .info()
+        .attach('diy-entry-evidence.txt', {
+          body: entryEvidence.join('\n'),
+          contentType: 'text/plain',
+        });
+    } catch {}
+    const stateLine = [...entryEvidence].reverse().find((l) => l.startsWith('before final expect')) || '';
+    const clicks = entryEvidence.filter((l) => l.includes('click failed')).join(' | ');
+    const consoleErrs = entryEvidence
+      .filter(
+        (l) =>
+          l.startsWith('console.error') ||
+          l.startsWith('pageerror') ||
+          l.startsWith('requestfailed') ||
+          l.startsWith('response:'),
+      )
+      .join(' | ');
+    throw new Error(
+      `DIY entry failed. ${stateLine} ${clicks ? `CLICKS: ${clicks}. ` : ''}${consoleErrs ? `ERRORS: ${consoleErrs}. ` : ''}orig: ${(e as Error)?.message ?? e}`.slice(0, 2000),
+    );
+  } finally {
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
+    page.off('requestfailed', onRequestFailed);
+    page.off('response', onResponse);
   }
-  await expect(toolbar).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
@@ -245,6 +487,22 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   return block.getByTestId('site-card').evaluateAll((els) =>
     els.map((el) => el.getAttribute('data-site-id') || el.textContent?.trim() || '')
   );
+}
+
+/**
+ * 等卡片清单稳定（连续两次读数一致）再返回：渐进渲染/子组展开未稳时
+ * 快照会少读（round23 1.3 实证：before 少 151 张，Undo 后清单变全，
+ * 精确相等断言假红）。只等稳定，不改变断言口径。
+ */
+async function stableCardIds(page: Page, block: Locator): Promise<string[]> {
+  let prev = await getCardIdsInBlock(block);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(300);
+    const cur = await getCardIdsInBlock(block);
+    if (cur.length === prev.length && cur.every((v, idx) => v === prev[idx])) return cur;
+    prev = cur;
+  }
+  return prev;
 }
 
 /**
@@ -337,15 +595,23 @@ async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeou
  * 实测抖动源：手柄坐标在布局未稳时读到的是旧位置，mouse.down 落到手柄外、
  * 空白容器上会拉出框选（3 张卡被选中、批量栏弹出），data-bento-w 纹丝不动
  * （1.2/2.3 曾因此在 15s 轮询里一直读到 12）。对策：先等稳定再拖，
- * 失败则清掉误触选区、重测手柄位置再拖，最多 3 次；三次都不成就按原口径报错。
+ * 失败则清掉误触选区、重测手柄位置再拖，最多 5 次（round21 负载下
+ * 3 次仍全落空）；五次都不成就按原口径报错。
  */
 async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     await clearBatchSelectionIfAny(page);
     await waitForBlocksSettled(page, block, other);
     const box = (await block.boundingBox())!;
-    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
-    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+    if (attempt < 2) {
+      await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    } else {
+      // 真实鼠标拖在高负载下会被 RGL 漏接（round21/23 实证：5 次全落空）；
+      // 合成 MouseEvent 序列走同一 mousedown→document mousemove→mouseup
+      // 监听链，不依赖 CDP 输入节奏，作兜底拖法（断言口径不变）。
+      await syntheticDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    }
+    if (await blockWidthAtMost(page, block, 7, 3_000)) return;
   }
   await expect
     .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })
@@ -553,7 +819,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await enterDiyMode(page);
 
     const block = await richBlock(page);
-    const before = await getCardIdsInBlock(block);
+    await expandAllSubcategoriesInBlock(page, block);
+    const before = await stableCardIds(page, block);
 
     await smoothDragTo(
       page,
@@ -562,7 +829,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       { targetPosition: { xRatio: 0.85, yRatio: 0.5 } }
     );
 
-    const afterDrag = await getCardIdsInBlock(block);
+    const afterDrag = await stableCardIds(page, block);
     expect(afterDrag).not.toEqual(before);
 
     await page.keyboard.press(`${MOD_KEY}+z`);

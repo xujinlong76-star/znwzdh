@@ -457,6 +457,8 @@ export async function writeNavigationData(
   // 库外，都不能嵌套进主事务）：事务内只收集待办，提交后逐项落实。
   const pendingTagSync: Array<{ id: string; tags: string[] }> = [];
   const pendingReindexIds = new Set<string>();
+  // DS-02：事务内只收集待删站点的向量清理，提交后才执行（见下方）。
+  const pendingVectorRemovals: string[] = [];
   // 本轮被快照复活的站点：复活语义是「按 createSiteWithId 分支清零关联数据」，
   // post-commit 的分面回填若在同一轮把 pricing/platform 又补回去，复活就不再
   // 等价于重建（回填会把刚清掉的 site_facets 重新写出 2 行）。这批站点与
@@ -722,9 +724,10 @@ export async function writeNavigationData(
       .map((s) => s.id);
     if (removedSiteIds.length > 0) {
       await ctx.repo.softDeleteSites(removedSiteIds);
-      await ctx.vectors.remove(removedSiteIds).catch(() => {
-        // 尽力而为的附带操作：失败不影响主流程。
-      });
+      // DS-02：向量库在主事务之外，不能嵌套进事务——remove 只收集、提交后才
+      // 执行。事务内调会在回滚/死锁重试后让 DB 恢复而向量已删，站点在语义
+      // 检索里静默消失（与本文件设计注释“向量只在提交后”自相矛盾）。
+      pendingVectorRemovals.push(...removedSiteIds);
     }
     for (const c of existingCats) {
       // 同上：不可见的类目缺席 ≠ 删除
@@ -741,8 +744,14 @@ export async function writeNavigationData(
     return { categories: categoryCount, sites: siteCount };
   });
 
-  // 主事务已提交：落实标签同步与向量回填。单站失败不回滚已提交的导航数据
-  // （与上方 vectors.remove 的处理一致），下一次整包导入会再次比对补齐。
+  // 主事务已提交：落实标签同步、向量回填与已删站点的向量清理（DS-02：
+  // remove 必须在提交后，见上方 pendingVectorRemovals）。单站失败不回滚
+  // 已提交的导航数据，下一次整包导入会再次比对补齐。
+  if (pendingVectorRemovals.length > 0) {
+    await ctx.vectors.remove(pendingVectorRemovals).catch(() => {
+      // 尽力而为的附带操作：失败不影响主流程。
+    });
+  }
   for (const t of pendingTagSync) {
     await ctx.repo.setSiteTags(t.id, t.tags).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。

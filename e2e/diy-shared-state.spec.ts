@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { clickUntilVisible } from './helpers';
 
 /**
  * 核心旅程 5：首页 DIY 的**跨组件状态共享**（真实缺陷的端到端验收）。
@@ -41,10 +42,13 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
 async function openAppearanceDialog(page: Page) {
   // 顶栏外观入口是可访问名「打开外观与阅读设置」的浮层按钮；浮层里再点
   // 「皮肤、壁纸、新手向导与 DIY 排版」CTA 才打开外观向导小窗（两段式，2026-11-27 现状）。
-  await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-  await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
+  const appearanceBtn = page.getByRole('button', { name: '打开外观与阅读设置' }).first();
+  const guideCta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+  // 首点可能丢在未水合节点上（round10 CI 实证：按钮 active 但浮层未开），
+  // 用水合容错点按直到 CTA 可见，断言面不变。
+  await clickUntilVisible(appearanceBtn, guideCta);
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
-  await expect(dialog).toBeVisible();
+  await clickUntilVisible(guideCta, dialog);
   // F4′ 落地后 CTA 固定落 guide；本文件需要 appearance 里的 ViewModeToggle，显式切过去。
   const appearanceTab = dialog.getByRole('tab', { name: '外观与排版' });
   await appearanceTab.click();

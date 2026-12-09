@@ -15,21 +15,23 @@ import { isRegistryLeaf } from '../../../packages/core/src/category-registry.ts'
  */
 
 /**
- * 导入器已拆为六个文件（主组件 + 输入/锁定/元数据/模式/汇总），
- * 守卫断言的是整条导入链的不变量，读六文件并集，断言语义不变。
+
+ * #487（a508c5dd）把导入器拆成 6 个文件：主文件 + input/lock/mode/summary/meta。
+ * 守卫钉的是「导入器整体」的行为不变量，读 6 文件拼接后的源码；断言本身一个字没动，
+ * 拼接顺序固定（主文件在前），跨文件拼接不产生新锚点（逐项核对见 PR 说明）。
  */
-const SRC = [
+const IMPORTER_FILES = [
   'bookmark-importer.tsx',
   'bookmark-importer-input.tsx',
   'bookmark-importer-lock.tsx',
-  'bookmark-importer-meta.ts',
   'bookmark-importer-mode.tsx',
   'bookmark-importer-summary.tsx',
+  'bookmark-importer-meta.ts',
 ]
-  .map((f) =>
-    readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
-  )
-  .join('\n')
+const SRC = IMPORTER_FILES.map((f) =>
+  readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
+).join('\n')
+
 
 /**
  * 2026-11-08 工作台重构：类目建议表下沉到纯函数层（单一事实源），

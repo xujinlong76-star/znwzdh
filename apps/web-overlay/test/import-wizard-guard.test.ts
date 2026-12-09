@@ -26,6 +26,7 @@ const IMPORTER = [
     readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
   )
   .join('\n')
+
 const HOOK = readFileSync(
   fileURLToPath(new URL('../src/hooks/useFavorites.ts', import.meta.url)),
   'utf8',

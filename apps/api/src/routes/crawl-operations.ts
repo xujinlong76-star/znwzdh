@@ -215,10 +215,10 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return {
       ok: true, generatedAt: Date.now(),
       tasks: { ...taskCounts, total: totalTasks, successRate: finished ? Math.round((taskCounts.done ?? 0)/finished*1000)/10 : null },
-      sources: {
-        enabled: (sourceCounts["1"] ?? 0) + (sourceCounts.true ?? 0),
-        disabled: (sourceCounts["0"] ?? 0) + (sourceCounts.false ?? 0),
-      },
+
+      // enabled 在 SQLite 是整数 1/0、PG 是布尔 true/false，键形态不同，两边都认。
+      sources: { enabled: sourceCounts.true ?? sourceCounts["1"] ?? 0, disabled: sourceCounts.false ?? sourceCounts["0"] ?? 0 },
+
       candidates: candidateCounts,
       last24Hours: recentCounts,
       aiModeration: { ...aiModeration, ledger24h: ledger, humanOverturns30d: Number(overturnedRows[0]?.total ?? 0) },

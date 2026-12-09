@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { acquireNavWriteLock, restoreBaselineWithRetry, seedValidNavigation } from './helpers';
+import { acquireNavWriteLock, clickUntilVisible, restoreBaselineWithRetry, seedValidNavigation } from './helpers';
 
 /**
  * W51 · SPEC-首访信任 AC-1.5 / AC-1.6 / AC-3.2 / AC-3.3 的**行为级** e2e。
@@ -65,7 +65,9 @@ async function gotoHomeReady(page: Page): Promise<void> {
 async function openMobileQuickMenu(page: Page) {
   const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
   await expect(trigger).toBeVisible({ timeout: 60_000 });
-  await trigger.click();
+  // 首点可能丢在未水合按钮上：轮询点按直到菜单挂载（探针用菜单容器，
+  // 掩码用例里目标菜单项本就不渲染，不能拿它当探针）
+  await clickUntilVisible(trigger, page.getByRole('menu'));
 }
 
 /** 分类 section 锚点：<section id={category.id}>（navigation-category-section.tsx:1082/:1860/:1878） */

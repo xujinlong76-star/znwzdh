@@ -151,10 +151,12 @@ async function waitForHomeReady(page: Page) {
     const el = document.querySelector('[data-search-input]')
     return !!el && Object.keys(el).some((key) => key.startsWith('__reactFiber$'))
   })
-  await page.waitForSelector('button[aria-label*="AI 模式"]', {
-    state: 'visible',
-    timeout: 60_000,
-  })
+  // AI 切换已从输入框右侧移到面板顶栏 Tab（search-command-panel-1130 去重），
+  // 旧探针 button[aria-label*="AI 模式"] 不再存在：聚焦输入框等「AI 找站」
+  // Tab 出现证明搜索面板已水合，随后 Esc 收起面板不干扰后续布局断言
+  await searchInput.click()
+  await expect(page.getByRole('tab', { name: 'AI 找站' })).toBeVisible({ timeout: 60_000 })
+  await page.keyboard.press('Escape')
   await page.waitForSelector('[data-navhub-site-id] a[data-prefetch-target="true"]', {
     state: 'visible',
     timeout: 60_000,
@@ -342,7 +344,7 @@ async function assertTextWidthRatio(
   }
 }
 
-/** 断言 3：顶栏搜索框文字区域与右侧 [AI] 按钮 BoundingBox 零交集 */
+/** 断言 3：顶栏搜索框文字区域与右侧操作簇 BoundingBox 零交集（原 [AI] 按钮已去重移除） */
 async function assertSearchInputAndAiButtonNoOverlap(page: Page, contextLabel: string) {
   // 移动端搜索默认收起：先点「打开搜索」展开，输入框与 AI 按钮才进布局
   const openSearch = page.getByRole('button', { name: '打开搜索' })
@@ -360,13 +362,11 @@ async function assertSearchInputAndAiButtonNoOverlap(page: Page, contextLabel: s
       const r = el.getBoundingClientRect()
       return r.width > 10 && r.height > 10
     })
-    const aiButtons = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('button[aria-label*="AI 模式"]'),
-    )
-    const aiBtn = aiButtons.find((el) => {
-      const r = el.getBoundingClientRect()
-      return r.width > 10 && r.height > 10
-    })
+    // AI 切换按钮已去重移除（search-command-panel-1130）：输入框右侧是
+    // 操作簇（快捷键徽章 / 超级搜索按钮），重叠断言改量输入框与其
+    // flex 同级操作簇——语义不变（输入文字区不被右侧控件压住）
+    const cluster = input?.parentElement?.lastElementChild as HTMLElement | null
+    const aiBtn = cluster && cluster !== input ? cluster : null
     if (!input || !aiBtn) return null
     const ir = input.getBoundingClientRect()
     const ar = aiBtn.getBoundingClientRect()
@@ -390,17 +390,17 @@ async function assertSearchInputAndAiButtonNoOverlap(page: Page, contextLabel: s
     }
   })
 
-  expect(boxes, `${contextLabel} 未找到可见的顶栏搜索输入框或 [AI] 按钮`).not.toBeNull()
+  expect(boxes, `${contextLabel} 未找到可见的顶栏搜索输入框或右侧操作簇`).not.toBeNull()
   if (!boxes) return
 
   const overlap = intersectionArea(boxes.input, boxes.aiBtn)
   expect(
     overlap,
-    `${contextLabel} 搜索框 (${Math.round(boxes.input.left)}..${Math.round(boxes.input.right)}) 与 [AI] 按钮 (${Math.round(boxes.aiBtn.left)}..${Math.round(boxes.aiBtn.right)}) 重叠 ${overlap.toFixed(1)}px²`,
+    `${contextLabel} 搜索框 (${Math.round(boxes.input.left)}..${Math.round(boxes.input.right)}) 与右侧操作簇 (${Math.round(boxes.aiBtn.left)}..${Math.round(boxes.aiBtn.right)}) 重叠 ${overlap.toFixed(1)}px²`,
   ).toBe(0)
   expect(
     boxes.input.right,
-    `${contextLabel} 搜索输入框右缘超出 [AI] 按钮左缘`,
+    `${contextLabel} 搜索输入框右缘超出右侧操作簇左缘`,
   ).toBeLessThanOrEqual(boxes.aiBtn.left + 1)
   expect(boxes.input.width, `${contextLabel} 搜索输入框被过度挤压`).toBeGreaterThanOrEqual(80)
 }

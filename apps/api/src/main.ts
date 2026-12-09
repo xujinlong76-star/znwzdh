@@ -66,7 +66,6 @@ const runner = jobsEnabled
         : undefined,
     })
   : null;
-if (runner) runner.start();
 
 // 启动对账（影子表自愈）：见 video-catalog-boot.ts 头注释。fire-and-forget，
 // 绝不阻断/拖慢启动；NAVHUB_VIDEO_CATALOG_RECONCILE_ON_BOOT=0 可关闭。
@@ -101,6 +100,9 @@ if (process.env.NAVHUB_SEED_ON_START !== "0") {
     },
   );
 }
+
+// 分类注册表已收敛后再启动调度器，避免启动期 taxonomy_audit 与播种并发写分类树。
+if (runner) runner.start();
 
 // 优雅停机：停 Runner、等 in-flight 轮次、关服务与上下文后退出
 const shutdown = async (signal: string) => {

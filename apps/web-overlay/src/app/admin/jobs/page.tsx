@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  DatabaseBackup,
   History,
   Play,
   Radio,
@@ -132,6 +133,11 @@ const KIND_CONFIG: Record<
     desc: '整库恢复属不可逆操作，点击前往冷备恢复三步向导',
     icon: History,
   },
+  scheduled_backup: {
+    label: '定时全量备份',
+    desc: '每日整库物理快照 + sha256 校验登记，保留日备 7 份 + 周备 4 份；状态见维护页备份清单',
+    icon: DatabaseBackup,
+  },
   hotlist_refresh: {
     label: '热门榜刷新',
     desc: '刷新热门站点榜单的排序与权重',
@@ -170,6 +176,11 @@ const KIND_CONFIG: Record<
   plugin_audit: {
     label: '插件包体检',
     desc: '按包抽样探活 URL，可断点续跑（批量净网）',
+    icon: Activity,
+  },
+  screenshot_capture: {
+    label: '站点截图采集',
+    desc: '按到期口径截站点首屏图，回填详情页截图槽',
     icon: Activity,
   },
 }

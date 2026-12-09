@@ -17,6 +17,7 @@ import { z } from "zod";
 import { generateToken, hashPassword, hashToken, validatePassword } from "@navhub/core";
 
 import type { AppContext } from "../context.ts";
+import { badRequest, conflict } from "./shared.ts";
 
 /** 令牌有效期：验证链接 24h，重置链接 1h（重置窗口越短越安全） */
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -125,18 +126,15 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return badRequest(reply, "参数无效", body.error.issues);
       }
       const email = body.data.email.trim().toLowerCase();
       const pwError = validatePassword(body.data.password);
       if (pwError) {
-        reply.code(400);
-        return { error: pwError };
+        return badRequest(reply, pwError);
       }
       if (!EMAIL_RE.test(email)) {
-        reply.code(400);
-        return { error: "邮箱格式不正确" };
+        return badRequest(reply, "邮箱格式不正确");
       }
 
       const result = await ctx.repo.createUserWithPassword({
@@ -167,11 +165,10 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           invalid_email: "邮箱格式不正确",
           invalid_password: "密码不符合要求",
         };
-        reply.code(409);
         if (taken) {
-          return { error: "该标识不可用，请更换或直接登录 / 找回密码" };
+          return conflict(reply, "该标识不可用，请更换或直接登录 / 找回密码");
         }
-        return { error: messages[result.reason] ?? "注册失败" };
+        return conflict(reply, messages[result.reason] ?? "注册失败");
       }
 
       // 发验证邮件（失败不阻断注册，用户可走「重新发送」）

@@ -111,9 +111,11 @@ describe("nocorrect 透传链：search-page / navhub-api", () => {
   });
 
   it("searchSites 透传 nocorrect，HubSearchResult 含 correction", () => {
-    const api = overlaySource("src/lib/navhub-api.ts");
+    // navhub-api 拆分后：searchSites 在 search.ts、HubSearchResult 类型在 types.ts
+    const api = overlaySource("src/lib/navhub-api/search.ts");
+    const types = overlaySource("src/lib/navhub-api/types.ts");
     expect(api).toContain("nocorrect?: boolean");
     expect(api).toContain("query.set('nocorrect', '1')");
-    expect(api).toContain("| 'correction'");
+    expect(types).toContain("| 'correction'");
   });
 });

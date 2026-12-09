@@ -2,7 +2,7 @@
  * Web 层健康探针。
  *
  * 旧实现的两处不诚实：
- *  1. `export const runtime = 'edge'` 却读 `process.uptime` —— Edge 运行时不提供
+ *  1. 旧实现声明 edge 运行时却读 `process.uptime` —— Edge 运行时不提供
  *     Node 的 `process.uptime`，访问它直接抛错，结果是这个「健康探针」自己 500。
  *     本层要读环境变量、要服务端直连中枢、要真实 uptime，本来就没有任何 edge 诉求，
  *     因此如实声明 nodejs（与 /api/rss、/api/weather 同口径）。
@@ -28,8 +28,8 @@
 import { NextResponse } from 'next/server'
 import { hubGetProbe, type HubProbe } from '@/lib/server/hub'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 /** 进程启动时刻：只作为 `process.uptime` 不可用时的回退，不参与任何业务判断 */
 const START_TIME = Date.now()

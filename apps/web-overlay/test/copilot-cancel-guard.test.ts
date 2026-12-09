@@ -34,7 +34,8 @@ function overlayRoot(): string {
 
 const ROOT = overlayRoot();
 const drawer = readFileSync(join(ROOT, "src/components/ai/ai-copilot-drawer.tsx"), "utf8");
-const api = readFileSync(join(ROOT, "src/lib/navhub-api.ts"), "utf8");
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/ai.ts，读入口+子模块合并源码，断言意图不变。
+const api = readFileSync(join(ROOT, "src/lib/navhub-api.ts"), "utf8") + readFileSync(join(ROOT, "src/lib/navhub-api/ai.ts"), "utf8");
 
 /** 取 `sendCopilotChat` 的函数体（到下一个顶层 export 为止），避免匹配到别处的同名调用 */
 function copilotFnBody(src: string): string {

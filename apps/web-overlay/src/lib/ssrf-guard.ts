@@ -269,6 +269,9 @@ export function isAlwaysBlockedIp(ip: string): boolean {
   if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b) {
     return isAlwaysBlockedIp(embeddedIpv4(bytes))         // NAT64
   }
+  // 6to4 / Teredo 可能封装受保护 IPv4，内网放行时也必须 fail-closed。
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) return true // 6to4
+  if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00) return true // Teredo
   if (bytes[0] === 0xfe && (bytes[1]! & 0xc0) === 0x80) return true // fe80::/10
   // fd00:ec2::254（AWS IPv6 IMDS）：按 16 字节精确比较，覆盖所有展开/压缩写法。
   if (
@@ -513,7 +516,7 @@ function createResponsePipeline(
   const transforms: Transform[] = [createLimitTransform(maxBytes), ...(decoders ?? [])]
   if (decoders && decoders.length > 0) transforms.push(createLimitTransform(maxBytes))
   const destination = new PassThrough()
-  pipeline(incoming, ...transforms, destination, (error) => {
+  pipeline([incoming, ...transforms, destination], (error) => {
     if (error) onError(error)
   })
   return { stream: destination, headers: responseHeaders }

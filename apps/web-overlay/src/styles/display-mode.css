@@ -1,0 +1,161 @@
+/**
+ * 展示视图分层 · 分层样式（Phase 2）。
+ *
+ * 由 app/layout.tsx 在 globals.css 之后引入（与 reduced-motion.css 同款接线）。
+ * 本文件只认网格上的 data-* 属性（data-layout / data-surface /
+ * data-density）与 .nav-site-* 钩子类名；列数仍由既有的 Tailwind 容器查询
+ * 类名（responsive-grid.ts 的 CARD_GRID_*）决定，两层互不覆盖。
+ *
+ * 变量口径：
+ * - 颜色只复用既有语义主题变量（--card / --primary / --muted 等）与
+ *   OKLCH 表面层（--surface-layer-*）；`--nh-*` 只作别名层（见 :root），
+ *   不立第二真相源（研究报告 §9.7 与任务书第 3 条同款要求）。
+ * - 密度间距以实测 token 为准：relaxed 档 --density-grid-gap 为
+ *   1.375rem = 22px（globals.css spacious 档实测值），规格 3 写的 20px
+ *   不采用；compact 0.625rem = 10px（dense 档实测），standard
+ *   0.875rem = 14px（默认档实测）。
+ * - densityScore 1–4 格是示意条不是实测值（规格 4），只活在缩略图里
+ *   （layout-thumbnail.css），不进本文件。
+ */
+
+/* --nh-* 别名层：只转发现有语义变量。缩略图与质感规则消费别名，改主题
+   只改 globals.css 里的语义变量，别名自动跟随。 */
+:root {
+  --nh-card: var(--card);
+  --nh-primary: var(--primary);
+  --nh-muted: var(--muted);
+  --nh-border: var(--border);
+  --nh-foreground: var(--foreground);
+  --nh-muted-foreground: var(--muted-foreground);
+}
+
+/* ------------------------------------------------------------------ *
+ * 网格容器：容器查询的锚点。列数类名仍查询外层 <main> 的 @container，
+ * 本容器只服务卡片内部的窄容器规则（见文件末尾 @container 块）。
+ * 注意：元素不能查询自身，本容器的 container-type 不影响网格自身的
+ * 列数类名解析，只影响后代卡片。
+ * ------------------------------------------------------------------ */
+.nav-site-grid {
+  container-type: inline-size;
+  container-name: site-grid;
+}
+
+/* ------------------------------------------------------------------ *
+ * 密度（data-density）：网格级 --density-grid-gap 覆盖。
+ * 网格内联 style 在 usesDensityGap 时取 var(--density-grid-gap)，网格级
+ * 变量优先于 :root 的密度档变量；密度提交本身仍走 <html data-density>
+ * 属性通道（DensityProvider 唯一写方），这里只是 V2 密度的网格映射。
+ * ------------------------------------------------------------------ */
+.nav-site-grid[data-density="compact"] {
+  --density-grid-gap: 0.625rem; /* 10px，dense 档实测 */
+}
+
+.nav-site-grid[data-density="standard"] {
+  --density-grid-gap: 0.875rem; /* 14px，默认档实测 */
+}
+
+.nav-site-grid[data-density="relaxed"] {
+  --density-grid-gap: 1.375rem; /* 22px，spacious 档实测；规格 3 的 20px 不采用 */
+}
+
+/* ------------------------------------------------------------------ *
+ * 骨架（data-layout）：简介行数按 resolver 的 descLines 落地。
+ * card 2 行（compact 密度时 1 行）、editorial 3 行；launchpad /
+ * directory 的 descLines 与 maxTags 均为 0——主保证是渲染层不输出
+ * 简介/标签节点（见 navigation-card*.tsx），这里的 display:none 只是
+ * 视觉兜底（E2E 的 count() 数 DOM 节点，不受 display 影响）。
+ * list 简介本就是 truncate 单行，不另设 clamp。
+ * ------------------------------------------------------------------ */
+.nav-site-grid[data-layout="card"] .nav-site-desc {
+  -webkit-line-clamp: 2;
+}
+
+.nav-site-grid[data-layout="card"][data-density="compact"] .nav-site-desc {
+  -webkit-line-clamp: 1;
+}
+
+.nav-site-grid[data-layout="editorial"] .nav-site-desc {
+  -webkit-line-clamp: 3;
+}
+
+.nav-site-grid[data-layout="launchpad"] .nav-site-desc,
+.nav-site-grid[data-layout="launchpad"] .nav-site-tags,
+.nav-site-grid[data-layout="directory"] .nav-site-desc,
+.nav-site-grid[data-layout="directory"] .nav-site-tags {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ *
+ * 质感（data-surface）：四质感全覆盖。
+ * - minimal：基线，不附加任何表面处理（卡片保持自身描边与阴影）。
+ * - glow：品牌微光——主色 color-mix 光晕，只在静息态加一层淡光，不动
+ *   卡片自身的 hover 阴影。
+ * - frosted：毛玻璃——backdrop-filter: blur(12px) + 半透明卡面。
+ *   I3 已决（2026-11-30 实查）：`data-has-wallpaper` 的设置点在
+ *   `<main id="main-content">`（navigation-content.tsx:1785，挂载后
+ *   有自定义壁纸且 URL 过白名单时才置 'true'），不在 `:root` 上——
+ *   `:root[data-has-wallpaper="true"]` 写法永远匹配不到，门控须写成
+ *   `#main-content[data-has-wallpaper="true"]` 后代选择器（与
+ *   globals.css:976 的 `[data-has-wallpaper="true"] .nav-card-deferred`
+ *   同款写法）。只有 backdrop-filter 进门控（GPU 合成层成本所在，
+ *   与 SiteCard glass 面「无壁纸不开毛玻璃」同理）；半透明卡面不进
+ *   门控，frosted 在无壁纸时仍是半透明表面，只是不开模糊。
+ * - terminal：基线，终端形态（等宽字体、">_ " 前缀、3px 指示条）已在
+ *   TerminalRowItemView 的 markup 里，不由网格 CSS 再造。
+ * ------------------------------------------------------------------ */
+.nav-site-grid[data-surface="minimal"] {
+  /* 极简质感：无附加处理。 */
+}
+
+.nav-site-grid[data-surface="glow"] > [data-site-id] {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--nh-primary) 16%, transparent),
+    0 8px 24px -10px color-mix(in oklab, var(--nh-primary) 32%, transparent);
+}
+
+.nav-site-grid[data-surface="frosted"] > [data-site-id] {
+  background-color: color-mix(in oklab, var(--nh-card) 72%, transparent);
+}
+
+/* I3 门控：只有自定义壁纸开启时才开毛玻璃（见上）。 */
+#main-content[data-has-wallpaper="true"] .nav-site-grid[data-surface="frosted"] > [data-site-id] {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.nav-site-grid[data-surface="terminal"] {
+  /* 终端质感：markup 已定型（等宽 + ">_ " 前缀），网格层无附加处理。 */
+}
+
+/* ------------------------------------------------------------------ *
+ * 窄容器（<640px，容器宽度不是视口宽度）：
+ * resolver 的窄容器规则（研究报告 §6）——
+ * - list：隐标签、健康降 dot（.nav-site-health-dot-narrow 只在窄容器显形）；
+ * - card / editorial：保留标签、健康徽标降 dot（只留圆点，藏文案与存档链）；
+ * - launchpad / directory：本就 dot，不变；
+ * - 用户已关 showHealth 时健康节点根本不渲染，不会被强行置为 dot。
+ * list 在 <640px 视口下另有 mobileFallbackId 自动降级为 card（继承既有
+ * 行为，不重实现），那是视口级行为，与这里的容器级退让是两层。
+ * ------------------------------------------------------------------ */
+.nav-site-health-dot {
+  display: inline-flex;
+}
+
+.nav-site-health-dot-narrow {
+  display: none;
+}
+
+@container site-grid (max-width: 639px) {
+  .nav-site-grid[data-layout="list"] .nav-site-tags {
+    display: none;
+  }
+
+  .nav-site-health-dot-narrow {
+    display: inline-flex;
+  }
+
+  .nav-site-health-badge .nav-site-health-label,
+  .nav-site-health-badge .nav-site-health-archive {
+    display: none;
+  }
+}

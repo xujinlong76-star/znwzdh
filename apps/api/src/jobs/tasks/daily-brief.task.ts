@@ -26,7 +26,7 @@ import { refreshHotlist, type HotlistFetch } from "../../hotlist/refresh.ts";
  */
 export async function handleDailyBrief(
   ctx: AppContext,
-  opts: { fetchImpl?: HotlistFetch; run?: JobRunHandle } = {},
+  opts: { fetchImpl?: HotlistFetch | undefined; run?: JobRunHandle } = {},
 ): Promise<void> {
   await refreshHotlist(ctx, { fetchImpl: opts.fetchImpl, signal: opts.run?.signal }).catch((err) => {
     console.warn("[navhub-job] 每日简报：热榜刷新失败，用现有缓存组版", err);

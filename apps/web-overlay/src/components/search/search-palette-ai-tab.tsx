@@ -6,7 +6,8 @@
  * 与顶栏搜索输入框共用同一个输入值，避免首页重复出现多个搜索框：
  *   - 24 个场景包按本机使用频次置前（带「常用」徽标与「换一批」轮换）；
  *   - 直连 POST /api/ai/find，在搜索下拉窗内原位返回步骤/站点推荐卡片；
- *   - 每张推荐卡片自带「找相似」按钮，一键切到同窗口的「找相似」标签页查平替；
+ *   - 模式隔离（search-command-panel-1130）：本页不设「找相似」入口，
+ *     平替改走顶栏 Tab 切到「找相似」；
  *   - 也保留「AI 对话追问 (Enter)」直达 Copilot 抽屉及「大窗工作台」扩展出口。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,7 +19,6 @@ import {
   Loader2,
   Maximize2,
   MessageSquareText,
-  Radar,
   RefreshCw,
   Search,
   Sparkles,
@@ -38,7 +38,6 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteFavicon } from '@/components/site-favicon'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
-import { detectDiscoveryIntent } from '@/lib/search-discovery-intent'
 
 interface FinderSite {
   siteId: string
@@ -100,7 +99,6 @@ interface SearchPaletteAiTabProps {
   onQueryChange: (next: string) => void
   /** 外部通过快捷胶囊或跨模式切换传入的自动执行请求（seq 变化即执行） */
   autoRun?: { query: string; sceneId?: string; seq: number } | null
-  onSwitchToSimilar: (targetQuery: string) => void
   onAskCopilot: (query: string) => void
   onOpenExpandedDialog?: (query?: string) => void
   onClosePanel: () => void
@@ -121,7 +119,6 @@ export function SearchPaletteAiTab({
   query,
   onQueryChange,
   autoRun,
-  onSwitchToSimilar,
   onAskCopilot,
   onOpenExpandedDialog,
   onClosePanel,
@@ -157,7 +154,6 @@ export function SearchPaletteAiTab({
 
   const orderedScenes = useMemo(() => orderScenesByUsage(scenes, usage), [scenes, usage])
   const visibleScenes = useMemo(() => scenePage(orderedScenes, pageOffset), [orderedScenes, pageOffset])
-  const detectedIntent = useMemo(() => detectDiscoveryIntent(query), [query])
 
   const runAiFind = useCallback(async (nextQuery: string, sceneId?: string) => {
     const q = nextQuery.trim()
@@ -186,7 +182,7 @@ export function SearchPaletteAiTab({
         }
       })())
     } catch {
-      setError('AI 找站暂时没连上，你可以换个说法再试，或切到「找相似」查站点平替。')
+      setError('AI 找站暂时没连上，你可以换个说法再试，或稍后再试。')
     } finally {
       setLoading(false)
     }
@@ -206,23 +202,6 @@ export function SearchPaletteAiTab({
 
   return (
     <div className="p-3 space-y-3">
-      {/* 顶部操作提示与智能网址检测 */}
-      {detectedIntent === 'similar' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs">
-          <span className="text-foreground">
-            检测到网址/域名「<strong className="font-semibold">{trimmed}</strong>」
-          </span>
-          <button
-            type="button"
-            onClick={() => onSwitchToSimilar(trimmed)}
-            className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
-          >
-            <Radar className="h-3 w-3" />
-            <span>切到「找相似」查平替</span>
-            <ArrowRight className="h-3 w-3" />
-          </button>
-        </div>
-      ) : null}
 
       {/* 有输入词时提供「原位 AI 匹配」与「AI 对话追问」双动作 */}
       {trimmed ? (
@@ -400,15 +379,6 @@ export function SearchPaletteAiTab({
                         </div>
                         <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
                           <span className="truncate font-mono text-muted-foreground">{safeHostname(site.url)}</span>
-                          <button
-                            type="button"
-                            onClick={() => onSwitchToSimilar(safeHostname(site.url) || site.title)}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/20 cursor-pointer"
-                            title={`查找与「${site.title}」相似的平替网站`}
-                          >
-                            <Radar className="h-3 w-3" />
-                            <span>找相似</span>
-                          </button>
                         </div>
                       </div>
                     ))}
@@ -449,14 +419,6 @@ export function SearchPaletteAiTab({
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
                     <span className="truncate font-mono text-muted-foreground">{safeHostname(site.url)}</span>
-                    <button
-                      type="button"
-                      onClick={() => onSwitchToSimilar(safeHostname(site.url) || site.title)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/20 cursor-pointer"
-                    >
-                      <Radar className="h-3 w-3" />
-                      <span>找相似</span>
-                    </button>
                   </div>
                 </div>
               ))}

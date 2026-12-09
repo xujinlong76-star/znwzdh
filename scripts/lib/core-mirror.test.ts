@@ -13,10 +13,13 @@ import {
   buildBanner,
   checkMirrors,
   composeMirror,
+  exportedSymbols,
+  findUnregisteredMirrors,
   normalize,
   overlayPathOf,
   parseManifest,
   planSync,
+  registeredMirrorPairs,
   sourcePathOf,
   stripBanner,
   webPathOf,
@@ -202,5 +205,95 @@ describe('清单解析', () => {
     expect(m.verbatim).toHaveLength(1)
     expect(m.adapter).toEqual([])
     expect(m.external).toEqual([])
+  })
+})
+
+describe('未登记副本反向发现（findUnregisteredMirrors）', () => {
+  // R7 证伪记录：2026-12-03 真实旧错——pinyin-syllables 双份字节相同未登记、
+  // arithmetic 双份同导出集仅格式漂移未登记。本组用例按这两个真实形态构造，
+  // 守卫接入 check-core-mirrors 后对登记前仓库实跑为红（点名两对），
+  // 补登记后转绿。
+  const core = (path: string, text: string) => ({ path, text })
+  const ovl = (path: string, text: string) => ({ path, text })
+  const noPairs = new Set<string>()
+
+  it('正文逐字节一致但未登记 -> unregistered-copy', () => {
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/pinyin-syllables.ts', 'export const A = 1\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/pinyin-syllables.ts', 'export const A = 1\n')],
+      registeredPairs: noPairs,
+    })
+    expect(findings).toHaveLength(1)
+    expect(findings[0].kind).toBe('unregistered-copy')
+    expect(findings[0].name).toBe('pinyin-syllables')
+  })
+
+  it('正文一致且已登记 verbatim -> 不报', () => {
+    const manifest = parseManifest(JSON.stringify({ verbatim: [{ name: 'pinyin-syllables' }] }))
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/pinyin-syllables.ts', 'export const A = 1\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/pinyin-syllables.ts', 'export const A = 1\n')],
+      registeredPairs: registeredMirrorPairs(manifest),
+    })
+    expect(findings).toEqual([])
+  })
+
+  it('带横幅的已登记镜像不误报（横幅剥离后正文一致走登记对）', () => {
+    const manifest = parseManifest(JSON.stringify({ verbatim: [{ name: 'demo' }] }))
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/demo.ts', 'export const a = 1\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/demo.ts', composeMirror('export const a = 1\n', 'packages/core/src/demo.ts'))],
+      registeredPairs: registeredMirrorPairs(manifest),
+    })
+    expect(findings).toEqual([])
+  })
+
+  it('正文不同但导出集全重合 -> suspected-drifted-copy', () => {
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/speculative-intent/arithmetic.ts', 'export function f() { return 1; }\nexport function g() { return 2; }\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/arithmetic.ts', 'export function f() { return 1 }\nexport function g() { return 2 }\n')],
+      registeredPairs: noPairs,
+    })
+    expect(findings).toHaveLength(1)
+    expect(findings[0].kind).toBe('suspected-drifted-copy')
+    expect(findings[0].sharedExports.sort()).toEqual(['f', 'g'])
+  })
+
+  it('同名但导出集不重合（巧合重名）-> 不报', () => {
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/diy-layout/sanitize.ts', 'export function sanitizeLayout() {}\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/modular/sanitize.ts', 'export function sanitizeInput() {}\n')],
+      registeredPairs: noPairs,
+    })
+    expect(findings).toEqual([])
+  })
+
+  it('vendored.manifest 登记的副本不报', () => {
+    const manifest = parseManifest(JSON.stringify({}))
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/health-state.ts', 'export function derive() {}\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/health-state.ts', '/** 同步副本说明 */\nexport function derive() {}\n')],
+      registeredPairs: registeredMirrorPairs(manifest, [
+        { source: 'packages/core/src/health-state.ts', copy: 'apps/web-overlay/src/lib/health-state.ts' },
+      ]),
+    })
+    expect(findings).toEqual([])
+  })
+
+  it('adapter 登记（显式 target）不报', () => {
+    const manifest = parseManifest(
+      JSON.stringify({ adapter: [{ name: 'layout-sync', target: 'apps/web-overlay/src/lib/modular/layout-sync.ts' }] }),
+    )
+    const findings = findUnregisteredMirrors({
+      coreFiles: [core('packages/core/src/layout-sync.ts', 'export const A = 1\n')],
+      overlayFiles: [ovl('apps/web-overlay/src/lib/modular/layout-sync.ts', 'export const A = 1\nexport const B = 2\n')],
+      registeredPairs: registeredMirrorPairs(manifest),
+    })
+    expect(findings).toEqual([])
+  })
+
+  it('exportedSymbols 覆盖声明式与列表式导出', () => {
+    const s = exportedSymbols('export const a = 1\nexport function f() {}\nconst b = 2\nexport { b, f as g }\n')
+    expect([...s].sort()).toEqual(['a', 'b', 'f', 'g'])
   })
 })

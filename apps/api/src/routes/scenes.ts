@@ -139,6 +139,11 @@ export const scenesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           reply.code(401);
           return { error: "UNAUTHORIZED", message: "保存生成清单需登录，匿名生成不受影响" };
         }
+        // P0-3：落库是写操作，只读个人令牌不得保存（匿名/会话生成不受影响）
+        if (!userDomainWriteAllowed(req as never, "write")) {
+          reply.code(403);
+          return { error: "FORBIDDEN", message: "当前令牌为只读，无法保存生成清单" };
+        }
         shareId = await saveGeneratedScene(ctx.repo, {
           query: parsed.data.query,
           plan: result.plan,

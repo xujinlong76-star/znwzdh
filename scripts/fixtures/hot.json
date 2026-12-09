@@ -1,0 +1,48 @@
+[
+  {
+    "title": "好雨知时节",
+    "platforms": [
+      "红果短剧",
+      "抖音"
+    ],
+    "monetization": "广告免费",
+    "genres": [
+      "甜宠",
+      "家族"
+    ]
+  },
+  {
+    "title": "和离后我带女儿横扫魔域",
+    "episodes": "全1000集",
+    "platforms": [
+      "抖音短剧"
+    ],
+    "monetization": "会员专享",
+    "genres": [
+      "古装",
+      "重生"
+    ],
+    "url": "https://www.soduanju.com/manju/helihou.html"
+  },
+  {
+    "title": "魔神人生：弃子问天 第二季",
+    "episodes": 586,
+    "platforms": [
+      "红果短剧"
+    ],
+    "genres": [
+      "玄幻"
+    ]
+  },
+  {
+    "title": "剑域奇缘动态漫",
+    "episodes": 60,
+    "platforms": [
+      "快手星芒"
+    ],
+    "monetization": "广告免费",
+    "genres": [
+      "玄幻"
+    ]
+  }
+]

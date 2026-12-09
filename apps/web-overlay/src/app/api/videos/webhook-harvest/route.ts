@@ -7,7 +7,7 @@ import {
   type WebhookPayload,
 } from '@/lib/video-multi-source-connector'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 未配置密钥就是「关闭」，不是「用默认密钥」。
@@ -48,7 +48,7 @@ export async function GET() {
               signatureAlgorithm:
                 'HMAC-SHA256 over raw body (Header: X-Hub-Signature-256, 必须带 sha256= 前缀)',
               description:
-                '自动接收外部自动化流 (GitHub Actions / IFTTT / RSS Poller) 触发的视频发布事件并完成 AI 审核入库',
+                '自动接收外部自动化流 (GitHub Actions / IFTTT / RSS Poller) 触发的视频发布事件并完成规则评分与入库守卫',
             }
           : {}),
       },
@@ -203,7 +203,7 @@ export async function POST(request: Request) {
       code: 0,
       success: true,
       data: {
-        message: 'Webhook 处理成功，已通过 AI 审核与入库严标准守卫',
+        message: 'Webhook 处理成功，已通过规则评分与入库严标准守卫',
         course: {
           id: processRes.subItem.id,
           title: processRes.subItem.title,

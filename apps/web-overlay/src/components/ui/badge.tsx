@@ -29,6 +29,7 @@ export interface BadgeProps
 
 // 徽章：按 variant 渲染
 function Badge({ className, variant, ...props }: BadgeProps) {
+  "use memo"
   return (
     <div className={cn(badgeVariants({ variant }), className)} {...props} />
   )

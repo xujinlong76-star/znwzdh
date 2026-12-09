@@ -51,9 +51,9 @@ export interface LlmQuotaTier {
   /** 档名，仅用于回传拒绝原因（identity / anonymous / system） */
   scope: string;
   /** 该档的身份口径：字符串=该身份，null=identity IS NULL，undefined=全量 */
-  identity?: string | null;
+  identity?: string | null | undefined;
   /** 系统档：只数非用户自带 key 的消耗 */
-  excludeUserSource?: boolean;
+  excludeUserSource?: boolean | undefined;
   /** 0 = 该维度不启用 */
   maxCalls: number;
   maxTokens: number;
@@ -113,7 +113,7 @@ function clampPositive(value: number, fallback: number): number {
  */
 export async function sumLlmQuotaReservations(
   repo: Repository,
-  options: { identity?: string | null; excludeUserSource?: boolean; now?: number },
+  options: { identity?: string | null | undefined; excludeUserSource?: boolean | undefined; now?: number },
 ): Promise<LlmQuotaReservationTotals> {
   const now = options.now ?? Date.now();
   const args: unknown[] = [now];

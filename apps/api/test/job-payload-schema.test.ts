@@ -20,15 +20,19 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   plugin_governance: {},
   user_data_audit: {},
   backup_restore: { stagingPath: "backups/restore-plan.json" },
+  scheduled_backup: {},
   hotlist_refresh: {},
   daily_brief: {},
   drama_update_check: {},
   drama_calendar_refresh: {},
   drama_rankings_refresh: {},
   plugin_url_health: {},
+  plugin_seed_sync: {},
+  plugin_tap_sync: { tapId: "tap-1" },
   mcp_audit_reconciliation: {},
   // P14-B：体检任务最小入队形态（续跑状态由 handler 归一化补齐）
   plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },
+  screenshot_capture: {},
 };
 
 describe("任务 payload 契约", () => {
@@ -49,7 +53,7 @@ describe("任务 payload 契约", () => {
   });
 
   it("缺必填参数时 fail-closed", () => {
-    for (const kind of ["refetch_metadata", "site_self_healing", "backup_restore"] as const) {
+    for (const kind of ["refetch_metadata", "site_self_healing", "backup_restore", "plugin_tap_sync"] as const) {
       const result = validateJobPayload(kind, {});
       expect(result.ok).toBe(false);
     }
@@ -60,6 +64,7 @@ describe("任务 payload 契约", () => {
       ["purge_trash", { olderThan: 1 }],
       ["data_retention", { applz: true }],
       ["backup_restore", { stagingPath: "plan.json", force: true }],
+      ["scheduled_backup", { keepDailz: 1 }],
     ] as const) {
       const result = validateJobPayload(kind, payload);
       expect(result.ok).toBe(false);

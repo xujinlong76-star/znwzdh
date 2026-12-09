@@ -85,7 +85,7 @@ void ensureNavigationShardsFresh(ctx);
 // 失败只告警、不阻断启动（与 entrypoint 同口径）；NAVHUB_SEED_ON_START=0
 // 可关闭。启动期并发写若撞锁会进告警分支，分类树可稍后手动 seed。
 if (process.env.NAVHUB_SEED_ON_START !== "0") {
-  void ctx.repo.seedCategoryRegistry().then(
+  await ctx.repo.seedCategoryRegistry().then(
     (r) => {
       if (r.moved > 0 || r.removedRoots.length > 0) {
         console.info(

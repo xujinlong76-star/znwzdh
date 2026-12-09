@@ -521,6 +521,7 @@
 | `apps/api/test/plugin-identity-idor.test.ts` | 370 |
 | `apps/api/test/plugin-import-raw-url.test.ts` | 24 |
 | `apps/api/test/plugin-install-selected-sites.test.ts` | 151 |
+| `apps/api/test/plugin-job-status-inline.test.ts` | 69 |
 | `apps/api/test/plugin-list-payload.test.ts` | 206 |
 | `apps/api/test/plugin-overlap-api.test.ts` | 197 |
 | `apps/api/test/plugin-review-rate-limit.test.ts` | 143 |
@@ -528,7 +529,6 @@
 | `apps/api/test/plugin-reviews-helpful-sort.test.ts` | 186 |
 | `apps/api/test/plugin-round2-batch-b.test.ts` | 364 |
 | `apps/api/test/plugin-round2-batch-d.test.ts` | 588 |
-| `apps/api/test/plugin-job-status-inline.test.ts` | 69 |
 | `apps/api/test/plugin-seed-sync-async.test.ts` | 196 |
 | `apps/api/test/plugin-slug-decode.test.ts` | 74 |
 | `apps/api/test/plugin-starred-filter.test.ts` | 125 |

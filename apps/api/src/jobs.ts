@@ -23,7 +23,8 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
-import { runCrawlModeration } from "./crawl-moderation-run.ts";
+import { runCrawlModerateTask } from "./jobs/tasks/crawl-moderate.task.ts";
+import { runTokenAuditTask } from "./jobs/tasks/token-audit.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -914,7 +915,7 @@ export class JobRunner {
       await this.runDramaRankingsRefresh(run);
     });
     this.taskRegistry.register("crawl_moderate", async ({ run }) => {
-      await this.runCrawlModerate(run);
+      await runCrawlModerateTask(this.ctx, run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
@@ -2166,55 +2167,7 @@ export class JobRunner {
    * 定期运行 token_audit 可以在凭据失效前预警、在僵尸凭据存在时提醒吊销。
    */
   private async runTokenAudit(options: { expiringDays?: number; dormantDays?: number } = {}, run?: JobRunHandle): Promise<void> {
-    const tokens = await this.ctx.repo.listApiTokens();
-    const now = Date.now();
-    const DAY = 86_400_000;
-    const expiringThresholdMs = (options.expiringDays ?? 14) * DAY;
-    const dormantThresholdMs = (options.dormantDays ?? 90) * DAY;
-
-    const expired: string[] = [];
-    const expiring: string[] = [];
-    const dormant: string[] = [];
-
-    for (const t of tokens) {
-      // 停手边界：令牌量大时逐条查信号零成本，停机不把整表扫完才收手
-      if (run?.shouldStop()) return;
-      if (t.revokedAt != null) continue; // 已吊销的不重复告警
-      if (t.expiresAt != null) {
-        if (t.expiresAt <= now) {
-          expired.push(t.id);
-        } else if (t.expiresAt - now <= expiringThresholdMs) {
-          expiring.push(t.id);
-        }
-      }
-      const lastActive = t.lastUsedAt ?? t.createdAt;
-      if (now - lastActive >= dormantThresholdMs) {
-        dormant.push(t.id);
-      }
-    }
-
-    if (expired.length > 0 || expiring.length > 0 || dormant.length > 0) {
-      await this.ctx.repo.audit({
-        actor: "system:job-runner",
-        actorKind: "job",
-        action: "token.audit",
-        diff: {
-          totalChecked: tokens.length,
-          expiredCount: expired.length,
-          expiringCount: expiring.length,
-          dormantCount: dormant.length,
-          expiredIds: expired,
-          expiringIds: expiring,
-          dormantIds: dormant,
-        },
-      });
-      if (expiring.length > 0) {
-        console.warn(`[navhub-token-audit] 发现 ${expiring.length} 条凭据即将过期`);
-      }
-      if (expired.length > 0) {
-        console.warn(`[navhub-token-audit] 发现 ${expired.length} 条凭据已过期且尚未吊销`);
-      }
-    }
+    await runTokenAuditTask(this.ctx, options, run);
   }
 
   /** 回收站定时清除：彻底物理清理超过指定天数（默认 30 天）的软删除站点及关联索引 */
@@ -2577,20 +2530,6 @@ export class JobRunner {
    */
   private async runScreenshotCapture(payload: { siteId?: string; limit?: number }, run: JobRunHandle): Promise<void> {
     await handleScreenshotCapture(this.ctx, payload, run);
-  }
-
-  /**
-   * 采集候选 AI shadow 审核（P1-2 线B）：每小时一轮，policy 未启用时零调用跳过。
-   * shadow 只标注不放行——候选入站仍只由人工 review 决定（见 crawl-moderation-run.ts）。
-   */
-  private async runCrawlModerate(run: JobRunHandle): Promise<void> {
-    const summary = await runCrawlModeration(this.ctx, { signal: run.signal });
-    if (summary.reviewed > 0) {
-      await this.ctx.repo.audit({
-        actor: "job:crawl_moderate", action: "crawl.moderation_run", target: "crawl_moderate",
-        diff: { ...summary },
-      });
-    }
   }
 
   /**

@@ -134,6 +134,43 @@ describe("GET /api/admin/link-health 清单口径", () => {
     expect(failing.consecutiveFailures).toBe(2);
     expect(failing.errorKind).toBe("network");
   });
+
+  it("分页：limit/offset 切片互斥且合起来是全集，total 如实上报", async () => {
+    const page1 = await app.inject({ method: "GET", url: "/api/admin/link-health?limit=1" });
+    expect(page1.statusCode).toBe(200);
+    const b1 = page1.json();
+    expect(b1.total).toBe(2);
+    expect(b1.limit).toBe(1);
+    expect(b1.offset).toBe(0);
+    expect(b1.items).toHaveLength(1);
+    // broken 优先排序：第一页是已确认失效站
+    expect(b1.items[0].siteId).toBe(ids.broken);
+
+    const page2 = await app.inject({ method: "GET", url: "/api/admin/link-health?limit=1&offset=1" });
+    const b2 = page2.json();
+    expect(b2.items).toHaveLength(1);
+    expect(b2.items[0].siteId).toBe(ids.failing);
+    expect(b2.offset).toBe(1);
+  });
+
+  it("分页参数钳制：非法/零/负数回默认，超上限钳 5000，小数取整", async () => {
+    const invalid = await app.inject({ method: "GET", url: "/api/admin/link-health?limit=abc&offset=-5" });
+    expect(invalid.json().limit).toBe(1000);
+    expect(invalid.json().offset).toBe(0);
+    expect(invalid.json().items).toHaveLength(2);
+
+    const zero = await app.inject({ method: "GET", url: "/api/admin/link-health?limit=0" });
+    expect(zero.json().limit).toBe(1000);
+
+    const over = await app.inject({ method: "GET", url: "/api/admin/link-health?limit=99999" });
+    expect(over.json().limit).toBe(5000);
+    expect(over.json().items).toHaveLength(2);
+
+    const fractional = await app.inject({ method: "GET", url: "/api/admin/link-health?limit=1.9&offset=1.5" });
+    expect(fractional.json().limit).toBe(1);
+    expect(fractional.json().offset).toBe(1);
+    expect(fractional.json().items[0].siteId).toBe(ids.failing);
+  });
 });
 
 describe("POST /api/admin/link-health/visibility 处置闭环", () => {
@@ -182,6 +219,146 @@ describe("POST /api/admin/link-health/visibility 处置闭环", () => {
     expect(empty.statusCode).toBe(400);
     const noVisible = await app.inject({ method: "POST", url: "/api/admin/link-health/visibility", payload: { siteIds: [ids.broken] } });
     expect(noVisible.statusCode).toBe(400);
+  });
+});
+
+describe("仓储故障容忍：巡检统计/读站/审计写失败不阻断处置", () => {
+  it("countSitesByPatrolState 失败 → 总览按 0 巡检口径返回，清单照常", async () => {
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const original = ctx.repo.countSitesByPatrolState.bind(ctx.repo);
+    repo.countSitesByPatrolState = async () => {
+      throw new Error("patrol stats down");
+    };
+    try {
+      const res = await app.inject({ method: "GET", url: "/api/admin/link-health" });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.summary.checkedSites).toBe(0);
+      expect(body.summary.uncheckedSites).toBe(0);
+      expect(body.summary.coveragePct).toBe(100);
+      expect(body.items.map((i: { siteId: string }) => i.siteId).sort()).toEqual([ids.broken, ids.failing].sort());
+    } finally {
+      repo.countSitesByPatrolState = original;
+    }
+  });
+
+  it("visibility 读站失败 → 按 not_found 回执，不抛 500", async () => {
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const original = ctx.repo.getSite.bind(ctx.repo);
+    repo.getSite = async () => {
+      throw new Error("site read down");
+    };
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/admin/link-health/visibility",
+        payload: { siteIds: [ids.failing], visible: false },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().updated).toBe(0);
+      expect(res.json().results).toEqual([{ siteId: ids.failing, ok: false, reason: "not_found" }]);
+    } finally {
+      repo.getSite = original;
+    }
+    // 读失败期间没有误改可见性
+    expect((await ctx.repo.getSite(ids.failing))?.enabled).toBe(true);
+  });
+
+  it("visibility 审计事件写失败 → 主操作照常生效", async () => {
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const original = ctx.repo.recordEvent.bind(ctx.repo);
+    repo.recordEvent = async () => {
+      throw new Error("event store down");
+    };
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/admin/link-health/visibility",
+        payload: { siteIds: [ids.failing], visible: false },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().updated).toBe(1);
+    } finally {
+      repo.recordEvent = original;
+    }
+    expect((await ctx.repo.getSite(ids.failing))?.enabled).toBe(false);
+    // 恢复，避免影响后续用例口径
+    await app.inject({ method: "POST", url: "/api/admin/link-health/visibility", payload: { siteIds: [ids.failing], visible: true } });
+    expect((await ctx.repo.getSite(ids.failing))?.enabled).toBe(true);
+  });
+});
+
+describe("错误分类与连续失败口径", () => {
+  let errCtx: AppContext;
+  let errApp: Awaited<ReturnType<typeof buildServer>>;
+  const errIds: Record<string, string> = {};
+
+  beforeAll(async () => {
+    errCtx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "errors.db") }));
+    errApp = await buildServer(errCtx);
+    await errApp.ready();
+    await errCtx.repo.createCategory({ id: "cat-err", title: "错误分类类目" });
+    const mk = async (key: string, httpStatus: number | null, error: string | null) => {
+      const site = await errCtx.repo.createSite({
+        url: `https://${key}.example.com`,
+        title: `错误样本-${key}`,
+        categoryId: "cat-err",
+        tags: [],
+      });
+      errIds[key] = site.id;
+      await errCtx.repo.updateSiteHealth(site.id, {
+        httpStatus,
+        ok: false,
+        latencyMs: 90,
+        redirectTo: null,
+        error,
+        markBroken: false,
+        currentStatus: "active",
+      });
+    };
+    await mk("parked", 200, "伪健康识别：疑似停放页");
+    await mk("timeout", null, "ETIMEDOUT: request timed out");
+    await mk("other", null, "weird failure");
+    // 历史计数被清的 broken 老数据：consecutive_failures=0、无巡检痕迹
+    const now = Date.now();
+    errCtx.db.sqlite!
+      .prepare(
+        `INSERT INTO sites (id, url, title, category_id, status, enabled, sort, health_ok, http_status,
+                            health_error, last_checked_at, consecutive_failures, created_at, updated_at)
+         VALUES (?, ?, ?, 'cat-err', 'broken', 1, 0, 0, NULL, NULL, NULL, 0, ?, ?)`,
+      )
+      .run("err-legacy-broken", "https://legacy-broken.example.com", "老数据坏站", now, now);
+    errIds.legacy = "err-legacy-broken";
+    // 停用站的清单项 enabled 如实为 false
+    await errCtx.repo.updateSite(errIds.timeout, { enabled: false });
+  });
+
+  afterAll(async () => {
+    await errApp?.close();
+    await errCtx?.close();
+  });
+
+  it("parked/timeout/other/unknown 四类错误各归其类", async () => {
+    const res = await errApp.inject({ method: "GET", url: "/api/admin/link-health" });
+    expect(res.statusCode).toBe(200);
+    const byId = new Map(res.json().items.map((i: { siteId: string }) => [i.siteId, i]));
+    expect((byId.get(errIds.parked) as Record<string, unknown>).errorKind).toBe("parked_or_soft404");
+    expect((byId.get(errIds.timeout) as Record<string, unknown>).errorKind).toBe("timeout");
+    expect((byId.get(errIds.timeout) as Record<string, unknown>).enabled).toBe(false);
+    expect((byId.get(errIds.other) as Record<string, unknown>).errorKind).toBe("other");
+    const legacy = byId.get(errIds.legacy) as Record<string, unknown>;
+    expect(legacy.errorKind).toBe("unknown");
+    expect(legacy.httpStatus).toBeNull();
+    expect(legacy.error).toBeNull();
+    expect(legacy.lastCheckedAt).toBeNull();
+  });
+
+  it("持久连续失败为 0 的 broken 站按阈值计，不报 0", async () => {
+    const res = await errApp.inject({ method: "GET", url: "/api/admin/link-health" });
+    const legacy = res.json().items.find((i: { siteId: string }) => i.siteId === errIds.legacy);
+    expect(legacy.status).toBe("broken");
+    expect(legacy.consecutiveFailures).toBeGreaterThanOrEqual(2);
+    expect(res.json().summary.failThreshold).toBe(legacy.consecutiveFailures);
   });
 });
 
@@ -249,5 +426,12 @@ describe("鉴权模式 scope 门禁", () => {
       headers: { authorization: "Bearer admin-static-please-rotate" },
     });
     expect(asAdmin.statusCode).toBe(200);
+    // 鉴权实例是空库：无巡检基数时覆盖率按 100 计、清单为空
+    const empty = asAdmin.json();
+    expect(empty.summary.totalSites).toBe(0);
+    expect(empty.summary.coveragePct).toBe(100);
+    expect(empty.summary.lastPatrolAt).toBeNull();
+    expect(empty.total).toBe(0);
+    expect(empty.items).toEqual([]);
   });
 });

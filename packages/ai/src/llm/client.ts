@@ -118,7 +118,7 @@ const PARAM_REJECTION_CUE =
   /unsupported|unrecognized|unexpected|unknown|extra|invalid|not\s+(?:allowed|permitted|supported|recognized|expected)|fields?\b|parameters?\b|props?\b|arguments?\b|keys?\b/i;
 
 // 判断错误体是否在拒收思维链字段：既要点名字段，也要有拒绝措辞。
-function looksLikeThinkingParamRejection(detail: string): boolean {
+export function looksLikeThinkingParamRejection(detail: string): boolean {
   return THINKING_PARAM_FIELD.test(detail) && PARAM_REJECTION_CUE.test(detail);
 }
 

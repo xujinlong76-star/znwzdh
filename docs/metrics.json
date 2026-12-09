@@ -53,9 +53,9 @@
   },
   "tables": 61,
   "ci": {
-    "jobs": 14,
-    "steps": 139,
-    "lines": 1275
+    "jobs": 15,
+    "steps": 141,
+    "lines": 1285
   },
   "docsMd": 176,
   "node": "v24.22.1"

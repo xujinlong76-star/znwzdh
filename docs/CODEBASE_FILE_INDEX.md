@@ -4131,7 +4131,7 @@
 | `docs/arch/videos-player-payload-reduction-plan-2026-11-28.md` | 145 |
 | `docs/audits/codeql-notes.md` | 477 |
 | `docs/category-registry-placement-2026-12-07.md` | 117 |
-| `docs/ci-red-ledger.json` | 5 |
+| `docs/ci-red-ledger.json` | 379 |
 | `docs/codebase-index.html` | 235 |
 | `docs/competitor-walkthrough/README.md` | 56 |
 | `docs/content/RECOMMENDED-READING-2026-12-02.md` | 25 |

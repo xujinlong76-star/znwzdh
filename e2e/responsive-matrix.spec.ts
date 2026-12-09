@@ -161,6 +161,7 @@ async function pageOverflow(page: Page): Promise<number> {
 }
 interface HomeGridMetrics {
   containerWidth: number
+  queryContainerWidth: number
   columns: number
   cardsPerGroup: number
   fullCardsInView: number
@@ -196,6 +197,20 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
     const cs = getComputedStyle(grid)
     const columns = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     const gridRect = grid.getBoundingClientRect()
+    // 查询容器宽度：CARD_GRID 是容器查询（@xl/@4xl/@6xl），列数由最近的
+    // container-type 非 normal 祖先（首页为 <main id="main-content">）宽度决定，
+    // 不是网格自身宽度（差侧栏/内边距）也不是视口宽。盒模型口径（content-box
+    // 还是 border-box）不确定时，网格宽与查询容器宽构成上下界，见断言处。
+    let queryContainer: Element | null = grid.parentElement
+    let queryContainerWidth: number | null = null
+    while (queryContainer) {
+      const ct = getComputedStyle(queryContainer).getPropertyValue('container-type') || 'normal'
+      if (ct !== 'normal') {
+        queryContainerWidth = Math.round(queryContainer.getBoundingClientRect().width)
+        break
+      }
+      queryContainer = queryContainer.parentElement
+    }
     const cards = Array.from(grid.querySelectorAll('a[href^="/site/"]'))
     const fullCardsInView = cards.filter((c) => {
       const r = c.getBoundingClientRect()
@@ -205,6 +220,9 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
     const cardAreaRatio = (gridRect.width * visibleGridHeight) / (window.innerWidth * window.innerHeight)
     return {
       containerWidth: Math.round(gridRect.width),
+      // 未找到查询容器时退回网格宽（区间坍缩为单点；若主区真丢了 @container，
+      // 列数会退回 1 列，断言随即失败，不会静默放过）。
+      queryContainerWidth: queryContainerWidth ?? Math.round(gridRect.width),
       columns,
       cardsPerGroup: cards.length,
       fullCardsInView,
@@ -502,6 +520,7 @@ test.describe('grid-metrics', () => {
         page: '/',
         viewport: vpName,
         containerWidth: m.containerWidth,
+        queryContainerWidth: m.queryContainerWidth,
         columns: m.columns,
         cardsPerGroup: m.cardsPerGroup,
         fullCardsInView: m.fullCardsInView,
@@ -515,20 +534,31 @@ test.describe('grid-metrics', () => {
       /*
        * 列数硬约束：用**区间**而不是精确值。
        *
-       * 为什么不写死具体列数：容器断点由 Tailwind 的 --container-* 变量决定，
-       * 版本升级或主题覆盖都可能微调；写死会在无害的边界漂移上误报。
-       * 但「小屏不能多列、大屏不能少列」这条业务底线必须守——
-       * 那才是历史上真正出问题的地方（修好大屏压坏小屏）。
+       * 2026-12-10 修正（夜间 run 48367011799 确定性失败）：
+       * 旧断言按视口宽分档（≤1100 → [2,2]），但列数由容器查询 CARD_GRID
+       * （@xl 576 → 2 列 / @4xl 896 → 3 列 / @6xl 1152 → 4 列）驱动，
+       * 查询容器是 <main>，其宽度 ≠ 网格宽（差侧栏/内边距）≠ 视口宽。
+       * 1024 视口实测：网格 852px 但主区 ≥896px → 3 列，截图视觉健康
+       * （无溢出无裁切），是设计行为而非破版；1366 档 12-05 为 3 列、
+       * 12-08 起为 4 列，同样是侧栏折叠态改变主区宽所致。视口分档对此
+       * 无能为力——它量的是错的量。
+       *
+       * 新口径：期望列数由实测宽度按 CARD_GRID 断点推导，取
+       * [网格宽推导值, 查询容器宽推导值] 为允许区间——真实列数必落其间
+       * （查询容器是网格祖先，盒模型口径差异也被区间吸收）；区间外的列数
+       * （小屏多列/大屏少列）仍是硬失败。「小屏不能多列、大屏不能少列」
+       * 这条业务底线不变，那才是历史上真正出问题的地方。
        */
-      const minCols = vp.width <= 430 ? 1 : vp.width <= 1100 ? 2 : 3
-      const maxCols = vp.width <= 430 ? 1 : vp.width <= 1100 ? 2 : 4
+      const colsForWidth = (w: number) => (w < 576 ? 1 : w < 896 ? 2 : w < 1152 ? 3 : 4)
+      const minCols = Math.min(colsForWidth(m.containerWidth), colsForWidth(m.queryContainerWidth))
+      const maxCols = Math.max(colsForWidth(m.containerWidth), colsForWidth(m.queryContainerWidth))
       expect(
         m.columns,
-        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（主区 ' + m.containerWidth + 'px）',
+        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（网格 ' + m.containerWidth + 'px / 查询容器 ' + m.queryContainerWidth + 'px）',
       ).toBeGreaterThanOrEqual(minCols)
       expect(
         m.columns,
-        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（主区 ' + m.containerWidth + 'px）',
+        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（网格 ' + m.containerWidth + 'px / 查询容器 ' + m.queryContainerWidth + 'px）',
       ).toBeLessThanOrEqual(maxCols)
 
       // 首屏至少要露出一整行卡片，否则等于「打开页面看不到内容」

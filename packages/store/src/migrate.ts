@@ -943,7 +943,7 @@ export async function migrateSitesPatrolIndex(db: MigrationDb): Promise<void> {
  * 由版本化迁移 20261206_crawl_tasks_running_host_idx 调用（须在
  * crawl_tasks 建表之后执行，不能进主 DDL 语句表）。
  */
-export async function migrateCrawlTasksRunningHostIndex(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateCrawlTasksRunningHostIndex(db: MigrationDb): Promise<void> {
   await execSql(
     db,
     "CREATE UNIQUE INDEX IF NOT EXISTS crawl_tasks_running_host_idx ON crawl_tasks(host) WHERE status = 'running'",

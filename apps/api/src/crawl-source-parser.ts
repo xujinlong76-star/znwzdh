@@ -6,12 +6,12 @@ export interface CrawlDiscoveredItem { url: string; title: string | null; descri
 
 function decodeXml(value: string): string {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"').replace(/&apos;|&#39;/gi, "'");
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"').replace(/&apos;|&#39;/gi, "'").replace(/&amp;/gi, "&"); // &amp; 最后解码：&amp;lt; 只解一次成 &lt;，防二次解码
 }
 function plainText(value: string, max = 500): string {
-  return decodeXml(value).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+  return decodeXml(value).replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ")
     .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, max) || "";
 }
 function tagValue(block: string, tag: string): string | null {

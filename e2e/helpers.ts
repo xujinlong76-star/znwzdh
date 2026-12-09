@@ -149,6 +149,7 @@ export async function acquireNavShardLock(): Promise<() => void> {
 /** 首访播种分类（单分类短剧，三个工作区都 0 命中，见 settings spec 头注释） */
 export const FIRST_VISIT_SHORT_DRAMA_ID = 'reg-short-drama';
 const NAV_INDEX_PATH = 'src/navsphere/content/navigation-index.json';
+const NAV_DOC_PATH = 'src/navsphere/content/navigation.json';
 const navShardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}.json`;
 
 /**
@@ -204,6 +205,18 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     return m ? Number(m[1]) : 424242;
   }
   async function writeSeed(version: number) {
+    // 整包文档与分片同写同一份单分类数据：并行站点写持续递增
+    // data_version 时，分片索引版本瞬间落后、目录读回落整包——整包
+    // 若仍是基线，首页恒含基线分类、120s 轮询永不收敛（2026-12-09
+    // CI 分片 4/4 实证）。整包先写（整包写会失效旧索引）、分片与
+    // 索引随后，任一读路径都只看到单分类。
+    const rd = await req.put(`${base}/api/storage`, {
+      data: {
+        path: NAV_DOC_PATH,
+        content: JSON.stringify({ navigationItems: [cat], replacementHistory: [] }),
+      },
+    });
+    expect(rd.status(), `整包种子写入失败: ${await rd.text()}`).toBe(200);
     const shard = {
       kind: 'navhub-navigation-cat',
       sourceVersion: version,
@@ -242,7 +255,11 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   expect(await backShard.text()).toContain('navhub-navigation-cat');
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const homeUrl = `http://127.0.0.1:${webPort}/`;
-  const deadline = Date.now() + 45_000; // round25：收敛正常远快于此，超限早报真因
+  // 收敛预算 120s（与下方断言文案一致）：并行整包写会反复失效分片
+  // 索引，45s 内可能等不到索引生效窗口（2026-12-09 CI 分片 4/4 实证：
+  // 基线不在场硬判据下 45s 超限、beforeAll 整体失败）。重播间隔 5s，
+  // 写者间隙一出现即收敛；超限仍早报真因。
+  const deadline = Date.now() + 120_000;
   let homeHtml = '';
   let lastReassert = 0;
   for (;;) {
@@ -264,7 +281,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
       break;
     }
     if (Date.now() >= deadline) break;
-    if (Date.now() - lastReassert >= 10_000) {
+    if (Date.now() - lastReassert >= 5_000) {
       lastReassert = Date.now();
       const v = await currentNavVersion();
       await writeSeed(v);
@@ -310,6 +327,12 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
   // 基线 section 永不出现（2026-12-09 CI 分片 3/4 实证）。与
   // seedValidNavigation 同口径：轮询中每 10s 以新版本重写整套自愈。
   async function writeBaseline(version: number): Promise<void> {
+    // 与 seedValidNavigation 对称：整包基线先写回，任一读路径
+    // （分片或整包回落）都看到完整基线，不给后续用例留单分类整包。
+    const rd = await req.put(`${base}/api/storage`, {
+      data: { path: NAV_DOC_PATH, content: JSON.stringify(baseline) },
+    });
+    expect(rd.status(), `基线整包写入失败: ${await rd.text()}`).toBe(200);
     const categories = [];
     let totalItems = 0;
     for (const cat of baseline.navigationItems) {

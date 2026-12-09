@@ -134,11 +134,31 @@ async function syntheticDragByDelta(
 ) {
   await handle.scrollIntoViewIfNeeded();
   await handle.evaluate(
-    (el, { dx, dy }) => {
+    async (el, { dx, dy }) => {
       const rect = el.getBoundingClientRect();
       const startX = rect.x + rect.width / 2;
       const startY = rect.y + rect.height / 2;
+      // RGL v2 的拖拽/缩放监听走 Pointer Events：只发 MouseEvent 时
+      // pointerdown 监听收不到事件、整段拖拽无声失效（2026-12-09 CI
+      // DIY 2.3/1.2 五次重试全落空实证）。真实输入会同时产生 pointer
+      // 与 mouse 两套事件，这里成对派发并在步进间等一帧，让 RGL 的
+      // 状态机逐帧处理（同步连发会被批处理吞掉中间位移）。
       const fire = (type: string, x: number, y: number, target: EventTarget) => {
+        const up = type.endsWith('up');
+        target.dispatchEvent(
+          new PointerEvent(type.replace('mouse', 'pointer'), {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: up ? 0 : 1,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+          }),
+        );
         target.dispatchEvent(
           new MouseEvent(type, {
             bubbles: true,
@@ -147,7 +167,7 @@ async function syntheticDragByDelta(
             clientX: x,
             clientY: y,
             button: 0,
-            buttons: type === 'mouseup' ? 0 : 1,
+            buttons: up ? 0 : 1,
           }),
         );
       };
@@ -155,6 +175,7 @@ async function syntheticDragByDelta(
       const steps = 16;
       for (let i = 1; i <= steps; i++) {
         fire('mousemove', startX + (dx * i) / steps, startY + (dy * i) / steps, document);
+        await new Promise((r) => requestAnimationFrame(r));
       }
       fire('mouseup', startX + dx, startY + dy, document);
     },

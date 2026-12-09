@@ -55,7 +55,9 @@ function defaultWindow(now: number): { start: number; end: number } {
  */
 async function quotaTotal(repo: AppContext["repo"], start: number, end: number): Promise<number> {
   const sqlite = repo.db.dialect === "sqlite";
-  const extract = sqlite ? "CAST(substr(key, -13) AS INTEGER)" : "RIGHT(key, 13)::bigint";
+  const extract = sqlite
+    ? "CAST(substr(key, -13) AS INTEGER)"
+    : "CASE WHEN key ~'mcp:quota:[0-9a-f]{64}:[0-9]{13}' THEN RIGHT(key, 13)::bigint END";
   const cast = sqlite ? "CAST(value AS INTEGER)" : "CAST(value AS BIGINT)";
   const rows = await repo.raw(
     `SELECT SUM(${cast}) AS total FROM system_states ` +

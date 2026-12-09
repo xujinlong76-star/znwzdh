@@ -1,5 +1,23 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { clickUntilVisible } from './helpers';
+import { acquireNavReadLock, clickUntilVisible, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免在种子窗口里跑外观小窗
+// 联动断言假红（2026-12-09 CI 分片 4/4 实证：无锁时小窗打开超时）
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 核心旅程 5：首页 DIY 的**跨组件状态共享**（真实缺陷的端到端验收）。

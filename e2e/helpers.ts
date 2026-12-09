@@ -266,11 +266,11 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   expect(await backShard.text()).toContain('navhub-navigation-cat');
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const homeUrl = `http://127.0.0.1:${webPort}/`;
-  // 收敛预算 120s（与下方断言文案一致）：并行整包写会反复失效分片
-  // 索引，45s 内可能等不到索引生效窗口（2026-12-09 CI 分片 4/4 实证：
-  // 基线不在场硬判据下 45s 超限、beforeAll 整体失败）。重播间隔 5s，
-  // 写者间隙一出现即收敛；超限仍早报真因。
-  const deadline = Date.now() + 120_000;
+  // 收敛预算 240s（与下方断言文案一致）：并行整包写会反复失效分片
+  // 索引并把基线快照写回 DB（丢失更新复活），120s 内可能等不到
+  // 写者间隙（2026-12-09 CI 分片 4/4 实证：120s 超限、beforeAll
+  // 整体失败）。重播间隔 5s，写者间隙一出现即收敛；超限仍早报真因。
+  const deadline = Date.now() + 240_000;
   let homeHtml = '';
   let lastReassert = 0;
   for (;;) {
@@ -304,7 +304,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   }
   expect(
     homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
-    '播种后 120 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
+    '播种后 240 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
   ).toBe(true);
   expect(
     homeHtml.includes('id="reg-ai-tools"'),

@@ -45,15 +45,22 @@ async function gotoHomeReady(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
     timeout: 60_000,
   });
-  // 自愈：degrade 用例的降级桩恰在生效时首页是 degraded 态——等它恢复
-  // （锁）后重播合法分片再重载，不拿降级态跑断言
-  const degraded = await page
-    .getByRole('status')
-    .filter({ hasText: '导航数据暂时取不到' })
-    .first()
-    .isVisible()
-    .catch(() => false);
-  if (degraded) {
+  // 自愈（两类中途污染，2026-12-09 CI 分片 4/4 实证）：
+  //  1. degrade 用例的降级桩恰在生效时首页是 degraded 态；
+  //  2. 不持导航锁的并行用例经 UI 整包写导航，把页面加载时读到的
+  //     基线快照写回 DB（丢失更新复活基线分类），单分类种子被顶掉。
+  // 任一出现就重播种子再重载，至多 4 轮；写者是一次性保存动作，
+  // 重播的收敛轮询（seedValidNavigation 内 5s 重断言）等到写者
+  // 间隙即收敛，不拿污染态跑断言。
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const degraded = await page
+      .getByRole('status')
+      .filter({ hasText: '导航数据暂时取不到' })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    const baselineResurrected = (await categoryVisible(page, 'reg-ai-tools')) > 0;
+    if (!degraded && !baselineResurrected) return;
     await seedValidNavigation(page.context().request);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({

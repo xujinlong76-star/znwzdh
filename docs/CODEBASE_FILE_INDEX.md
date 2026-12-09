@@ -241,7 +241,7 @@
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 674 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 839 |
 | `apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts` | 568 |
-| `apps/api/src/routes/plugins/plugin-job-status.ts` | 183 |
+| `apps/api/src/routes/plugins/plugin-job-status.ts` | 185 |
 | `apps/api/src/routes/profile.ts` | 113 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
 | `apps/api/src/routes/rank.ts` | 242 |
@@ -528,7 +528,7 @@
 | `apps/api/test/plugin-reviews-helpful-sort.test.ts` | 186 |
 | `apps/api/test/plugin-round2-batch-b.test.ts` | 364 |
 | `apps/api/test/plugin-round2-batch-d.test.ts` | 588 |
-| `apps/api/test/plugin-job-status-inline.test.ts` | 64 |
+| `apps/api/test/plugin-job-status-inline.test.ts` | 69 |
 | `apps/api/test/plugin-seed-sync-async.test.ts` | 196 |
 | `apps/api/test/plugin-slug-decode.test.ts` | 74 |
 | `apps/api/test/plugin-starred-filter.test.ts` | 125 |
@@ -4623,7 +4623,7 @@
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 303 |
 | `packages/store/src/repository/dialect.ts` | 705 |
-| `packages/store/src/repository/discovery-candidates.ts` | 240 |
+| `packages/store/src/repository/discovery-candidates.ts` | 234 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
 | `packages/store/src/repository/events.ts` | 492 |

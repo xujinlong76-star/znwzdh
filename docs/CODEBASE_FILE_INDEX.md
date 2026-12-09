@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T13:56:06.534Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T14:20:11.059Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9606 | 3045 | 6561 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 42 | 42 | 0 |
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 219 | 219 | 0 |
+| `packages/store` | 221 | 221 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11715** | **5043** | **6671** |
+| **合计** | **11718** | **5046** | **6671** |
 
 ## `根级文件`
 
@@ -228,7 +228,7 @@
 | `apps/api/src/routes/jobs.ts` | 427 |
 | `apps/api/src/routes/link-health.ts` | 150 |
 | `apps/api/src/routes/me-scenes.ts` | 83 |
-| `apps/api/src/routes/me.ts` | 1833 |
+| `apps/api/src/routes/me.ts` | 1882 |
 | `apps/api/src/routes/navsphere.ts` | 304 |
 | `apps/api/src/routes/news.ts` | 130 |
 | `apps/api/src/routes/plugin-audit.ts` | 2186 |
@@ -492,10 +492,11 @@
 | `apps/api/test/me-delete-credentials.test.ts` | 181 |
 | `apps/api/test/me-drama-check-states.test.ts` | 104 |
 | `apps/api/test/me-exams-sync.test.ts` | 327 |
-| `apps/api/test/me-favorites-sync.test.ts` | 253 |
+| `apps/api/test/me-favorites-sync.test.ts` | 254 |
 | `apps/api/test/me-favorites-version.test.ts` | 91 |
 | `apps/api/test/me-merge-rate-limit.test.ts` | 120 |
 | `apps/api/test/me-safety-api.test.ts` | 414 |
+| `apps/api/test/me-sync-clamp-pagination.test.ts` | 158 |
 | `apps/api/test/me-watchlist-sync.test.ts` | 276 |
 | `apps/api/test/me-write-scope.test.ts` | 245 |
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
@@ -2686,7 +2687,7 @@
 | `apps/web-overlay/src/lib/navhub-api/collections.ts` | 103 |
 | `apps/web-overlay/src/lib/navhub-api/core.ts` | 296 |
 | `apps/web-overlay/src/lib/navhub-api/ecosystem.ts` | 260 |
-| `apps/web-overlay/src/lib/navhub-api/favorites.ts` | 614 |
+| `apps/web-overlay/src/lib/navhub-api/favorites.ts` | 668 |
 | `apps/web-overlay/src/lib/navhub-api/governance.ts` | 343 |
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 376 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
@@ -4595,7 +4596,7 @@
 | `packages/store/src/driver.ts` | 2078 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
-| `packages/store/src/index.ts` | 53 |
+| `packages/store/src/index.ts` | 54 |
 | `packages/store/src/keyset.ts` | 156 |
 | `packages/store/src/migrate.ts` | 2235 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
@@ -4610,7 +4611,7 @@
 | `packages/store/src/migrations/scene-submissions.ts` | 44 |
 | `packages/store/src/migrations/schema-migrations.ts` | 575 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2919 |
+| `packages/store/src/repository.ts` | 2920 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 80 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4629,8 +4630,8 @@
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
 | `packages/store/src/repository/events.ts` | 492 |
-| `packages/store/src/repository/exam-follows.ts` | 154 |
-| `packages/store/src/repository/favorites.ts` | 643 |
+| `packages/store/src/repository/exam-follows.ts` | 179 |
+| `packages/store/src/repository/favorites.ts` | 664 |
 | `packages/store/src/repository/health.ts` | 200 |
 | `packages/store/src/repository/history.ts` | 153 |
 | `packages/store/src/repository/hotlist.ts` | 134 |
@@ -4667,7 +4668,7 @@
 | `packages/store/src/repository/vault.ts` | 245 |
 | `packages/store/src/repository/videos.ts` | 505 |
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
-| `packages/store/src/repository/watchlist.ts` | 214 |
+| `packages/store/src/repository/watchlist.ts` | 246 |
 | `packages/store/src/repository/workspace-blobs.ts` | 45 |
 | `packages/store/src/retention.ts` | 250 |
 | `packages/store/src/rollup.ts` | 350 |
@@ -4676,6 +4677,7 @@
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
+| `packages/store/src/sync-protocol.ts` | 139 |
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
@@ -4713,10 +4715,10 @@
 | `packages/store/test/event-null-site-idempotency.test.ts` | 122 |
 | `packages/store/test/events-replay-migration.test.ts` | 49 |
 | `packages/store/test/exact-rank-buckets.test.ts` | 87 |
-| `packages/store/test/favorites-folder-ownership.test.ts` | 185 |
-| `packages/store/test/favorites-sync-batch.test.ts` | 122 |
-| `packages/store/test/favorites-tags.test.ts` | 72 |
-| `packages/store/test/favorites-trash.test.ts` | 216 |
+| `packages/store/test/favorites-folder-ownership.test.ts` | 187 |
+| `packages/store/test/favorites-sync-batch.test.ts` | 124 |
+| `packages/store/test/favorites-tags.test.ts` | 74 |
+| `packages/store/test/favorites-trash.test.ts` | 246 |
 | `packages/store/test/fts-pg-query.test.ts` | 54 |
 | `packages/store/test/identity-merge.test.ts` | 130 |
 | `packages/store/test/job-runner-lease.test.ts` | 88 |
@@ -4739,7 +4741,7 @@
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
 | `packages/store/test/notification-outbox.test.ts` | 402 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
-| `packages/store/test/pg-dialect.e2e.test.ts` | 561 |
+| `packages/store/test/pg-dialect.e2e.test.ts` | 563 |
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 87 |
 | `packages/store/test/pg-suite-entry.test.ts` | 54 |
@@ -4785,6 +4787,7 @@
 | `packages/store/test/sql-like.test.ts` | 18 |
 | `packages/store/test/store.test.ts` | 1276 |
 | `packages/store/test/suggestable-top-queries.test.ts` | 173 |
+| `packages/store/test/sync-clamp-pagination.test.ts` | 212 |
 | `packages/store/test/tag-integrity.test.ts` | 221 |
 | `packages/store/test/tag-longtail-stats.test.ts` | 100 |
 | `packages/store/test/tag-related.test.ts` | 82 |

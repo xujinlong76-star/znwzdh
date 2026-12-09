@@ -18,7 +18,7 @@
  * 运行并清理；BroadcastChannel / sessionStorage / window 用假件，
  * navhub-api 与 identity 用可控 mock，crdt-sync 与 crdt-presence 走真实现。
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clampCrdtOperation,
   clampCrdtTimestamp,
@@ -363,6 +363,12 @@ beforeEach(() => {
 
 afterEach(() => {
   uninstallBrowser()
+})
+
+// mock 卫生（isolate:false 前提）：本文件跨模块 mock 了 react / navhub-api /
+// identity，文件结束清模块缓存，避免 mock 驻留同 worker 后续测试文件。
+afterAll(() => {
+  vi.resetModules()
 })
 
 describe('useCrdtRoaming：首次拉取', () => {

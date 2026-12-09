@@ -4,7 +4,7 @@ import { aggregateLeaf, aggregateRoot, hysteresisOrder, parseRegistry } from "./
 
 /**
  * 分类聚合序生成器单测（方案 A）：聚合抗极小类、L1 滞回（相邻+>20%）、
- * 短剧根恒定末位、注册表解析完整性（19 根、sort 恰 1–19）。
+ * 短剧根恒定末位、注册表解析完整性（14 根、sort 恰 1–14）。
  */
 
 describe("aggregateLeaf", () => {

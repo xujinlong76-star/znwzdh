@@ -57,10 +57,10 @@ export async function runPluginSyncJobInline(
   // 但正在跑的同步代码不会被强杀。超时不记成 done：execute 正常返
   // 回但已中断时，按失败结算（exhausted），不要把部分结果冒充终态。
   // 进程被杀时仍由 reapStaleJobs 在 15 分钟后回收（与 backup 口径一致）。
-  const timeoutMs = Math.max(
-    1_000,
-    Number(process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS || 300_000),
-  );
+  const configuredTimeout = Number(process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS ?? 300_000);
+  const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
+    ? Math.max(1_000, Math.floor(configuredTimeout))
+    : 300_000;
   const deadlineAt = startedAt + timeoutMs;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const run: JobRunHandle = {
@@ -74,7 +74,9 @@ export async function runPluginSyncJobInline(
   };
   try {
     await execute(run);
-    if (controller.signal.aborted) {
+    if (run.shouldStop()) {
+      // 定时器可能因事件循环繁忙而晚触发；deadlineAt 才是最终判据。
+      controller.abort();
       // 预算到点：handler 已在边界收手，但不要把部分结果记成 done。
       await ctx.repo.completeJob(
         jobId,

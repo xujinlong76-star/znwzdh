@@ -39,7 +39,15 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 1. 获取全站健康度评分与自愈提案
    */
   app.get("/api/admin/audit/report", { config: { scope: "read" } }, async () => {
-    const allSites = await ctx.repo.listSites({ limit: 500 });
+    // P1-7（2026-12-09 全站扫描）：原 limit:500 硬截断，6962 站漏检 93%。
+    // 分页循环取全量（listSites 默认 limit 100、上限 1000，用 offset 逐页拼齐）。
+    const allSites: Awaited<ReturnType<typeof ctx.repo.listSites>> = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await ctx.repo.listSites({ limit: 1000, offset });
+      if (page.length === 0) break;
+      allSites.push(...page);
+      if (page.length < 1000) break;
+    }
     // 归档 = 运营已经决定不要了（dismiss、或平替到站内既有条目）：它既不该继续占着
     // 「待治愈」，也不该把健康分永久压住。此前把 archived 也算作异常，导致 dismiss
     // 点了等于没点、健康分永远上不去。
@@ -97,7 +105,14 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 2. 触发一次站点自治巡检
    */
   app.post("/api/admin/audit/scan", { config: { scope: "write" } }, async (req) => {
-    const allSites = await ctx.repo.listSites({ limit: 100 });
+    // P1-7：同 report 口径，分页取全量（原 limit:100 漏检 99%）。
+    const allSites: Awaited<ReturnType<typeof ctx.repo.listSites>> = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await ctx.repo.listSites({ limit: 1000, offset });
+      if (page.length === 0) break;
+      allSites.push(...page);
+      if (page.length < 1000) break;
+    }
     // 与报告同一口径：已归档的不参与巡检（见 GET /api/admin/audit/report 的说明）
     const sites = allSites.filter((s) => s.status !== "archived");
     const totalSites = sites.length;

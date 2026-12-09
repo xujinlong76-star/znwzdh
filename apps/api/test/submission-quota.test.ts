@@ -127,7 +127,7 @@ describe("POST /api/submissions/prefill 的额度闸门", () => {
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.fallback).toBe(true);
     expect(body.aiSkipped).toBe("quota");
     expect(body.quota).toMatchObject({ scope: "system", metric: "calls", limit: 1, used: 1 });

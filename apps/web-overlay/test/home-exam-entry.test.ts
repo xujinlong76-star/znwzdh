@@ -157,8 +157,8 @@ describe('首页考试条源码守卫', () => {
 
   it('外壳：最近一场与下一步节点都走 exam-calendar，不硬编码日期', () => {
     expect(strip).toContain("from '@/lib/exam-calendar'")
-    expect(strip).toContain('nearestExam()')
-    expect(strip).toContain('nextExamNode(nearest)')
+    expect(strip).toContain('nearestExam(now)')
+    expect(strip).toContain('nextExamNode(nearest, now)')
     expect(strip).not.toContain('2026-11-29')
     expect(strip).not.toContain('2026-12-12')
     expect(strip).not.toContain('2026-12-06')
@@ -173,7 +173,7 @@ describe('首页考试条源码守卫', () => {
     expect(strip).not.toContain('if (!nearest) return null')
     expect(strip).toContain('if (!nearest) return <HomeExamStripEmptyState />')
     expect(strip).toContain("import { HomeExamStripView } from './home-exam-strip-view'")
-    expect(strip).toContain('<HomeExamStripView exam={nearest} nextNode={nextExamNode(nearest)} />')
+    expect(strip).toContain('<HomeExamStripView exam={nearest} nextNode={nextExamNode(nearest, now)} />')
   })
 
   it('空态条带：只说已核实的事实（本轮已结束、2027 日程待公布），不写未公布日期与场次数字', () => {
@@ -277,9 +277,12 @@ describe('首页挂载位置守卫（U-24）', () => {
     expect(home).not.toContain('HomeTodayZone')
     expect(home).not.toContain('HomeExamStrip')
     const nav = read('src/components/navigation-content.tsx')
-    expect(nav).toContain("() => import('@/components/home-today-zone')")
-    expect(nav).toContain("() => import('@/components/home-exam-strip')")
-    expect(nav).toContain('{ ssr: false')
+    // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
+    // 懒加载行为本身未变；动态导入锚点改读 lazy 桶，挂载顺序仍在 nav 里钉。
+    const lazy = read('src/components/navigation-content-lazy.tsx')
+    expect(lazy).toContain("() => import('@/components/home-today-zone')")
+    expect(lazy).toContain("() => import('@/components/home-exam-strip')")
+    expect(lazy).toContain('{ ssr: false')
     const todayAt = nav.indexOf('todayContent={<TodayZoneContent />}')
     const briefAt = nav.indexOf('briefContent={<BriefStripContent />}')
     const examAt = nav.indexOf('examContent={<ExamStripContent />}')

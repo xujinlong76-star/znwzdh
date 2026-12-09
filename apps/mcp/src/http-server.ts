@@ -35,9 +35,9 @@ import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { AppContext } from "@navhub/api";
 import { scopeSatisfies, hashToken, parseScopes } from "@navhub/api";
-import { createHandlers } from "../../../packages/mcp/src/handlers.ts";
-import { createMcpServer } from "../../../packages/mcp/src/mcp-server.ts";
-import { TOOL_DEFS, type McpScope, type ToolContext } from "../../../packages/mcp/src/tools.ts";
+import { createHandlers } from "@navhub/mcp/handlers";
+import { createMcpServer } from "@navhub/mcp/mcp-server";
+import { TOOL_DEFS, type McpScope, type ToolContext } from "@navhub/mcp";
 import {
   enforceEgressGates,
   toolCallNames,

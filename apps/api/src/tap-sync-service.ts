@@ -1,9 +1,10 @@
 /**
  * 订阅源（Tap）同步服务（P14-C2）。
  *
- * 路由手动同步与 tap_sync 每日任务共用同一条同步路径，保证两种触发的
- * 导入/更新/计数口径完全一致。并发安全由 plugin_taps 行租约承担：
- * 认领失败（租约被占）直接以 busy 拒绝，不排队、不双跑。
+ * 手动同步（plugin_tap_sync 任务，B3 异步化后由路由入队）与 tap_sync
+ * 每日任务共用同一条同步路径，保证两种触发的导入/更新/计数口径完全
+ * 一致。并发安全由 plugin_taps 行租约承担：认领失败（租约被占）直接
+ * 以 busy 拒绝，不排队、不双跑。
  *
  * 增量更新口径：
  *  - 清单条目命中已存在插件时按名字匹配；仅 source='tap' 的插件允许被
@@ -40,6 +41,9 @@ export class TapSyncError extends Error {
 }
 
 export interface TapSyncResult {
+  ok: true;
+  /** 中途停手（取消/停机）时的部分结果为 true：已导入的保留，未开始的不写 */
+  cancelled: boolean;
   fetchedCount: number;
   processedCount: number;
   importedCount: number;
@@ -71,7 +75,13 @@ interface ExistingPluginRow {
 export async function syncPluginTap(
   ctx: AppContext,
   tapId: string,
-  opts?: { ip?: string },
+  opts?: {
+    ip?: string;
+    /** 每处理一条调用一次（done 从 1 开始，total 为本轮待处理条数） */
+    onProgress?: (done: number, total: number) => Promise<void> | void;
+    /** 下一条处理前该不该收手（取消/预算到点） */
+    shouldStop?: () => boolean;
+  },
 ): Promise<TapSyncResult> {
   const tap = await ctx.repo.getPluginTap(tapId);
   if (!tap) {
@@ -91,6 +101,7 @@ export async function syncPluginTap(
   let failedWrite = 0;
   let auditEnqueueFailed = 0;
   let truncated = false;
+  let cancelled = false;
   try {
     const res = await guardedFetch(tap.url, { timeoutMs: 8000 });
     if (res.status !== 200) {
@@ -106,12 +117,11 @@ export async function syncPluginTap(
     fetchedCount = pluginList.length;
     const items = pluginList.slice(0, MAX_TAP_IMPORT_ITEMS);
     truncated = pluginList.length > items.length;
-    processedCount = items.length;
 
     // 已存在插件按名字建索引（plugins.name 无唯一约束，同名多行时优先 Tap 来源那条）
     const existingRows = await ctx.repo.raw("SELECT slug, name, version, kind, source FROM plugins");
     const existingByName = new Map<string, ExistingPluginRow>();
-    for (const row of existingRows as Array<Record<string, any>>) {
+    for (const row of existingRows as Array<Record<string, unknown>>) {
       const name = String(row.name);
       const candidate: ExistingPluginRow = {
         slug: String(row.slug),
@@ -138,11 +148,17 @@ export async function syncPluginTap(
     const pendingIndex: IndexPluginItem[] = [];
     let sinceRenew = 0;
     for (const item of items) {
+      if (opts?.shouldStop?.()) {
+        cancelled = true;
+        break;
+      }
+      processedCount++;
       const validated = validatePluginManifestWithCatalog(item);
       // 每一条被跳过的原因都要计数：以前 continue 什么都不留，
       // 管理员只看到「发现 40 个、导入 3 个」，无从判断剩下 37 个是重复、不合规还是写库失败。
       if (!validated.ok) {
         rejectedInvalid += 1;
+        await opts?.onProgress?.(processedCount, items.length);
         continue;
       }
       const manifest = validated.manifest;
@@ -201,6 +217,7 @@ export async function syncPluginTap(
         skippedDuplicate += 1;
       }
 
+      await opts?.onProgress?.(processedCount, items.length);
       sinceRenew++;
       if (sinceRenew >= 50) {
         sinceRenew = 0;
@@ -230,6 +247,8 @@ export async function syncPluginTap(
   };
 
   return {
+    ok: true,
+    cancelled,
     fetchedCount,
     processedCount,
     importedCount,

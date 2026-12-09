@@ -1,4 +1,5 @@
 import { Metadata } from 'next/types'
+import { Suspense } from 'react'
 import { Container } from '@/components/ui/container'
 import { SubmissionForm } from '@/components/submission-form'
 import { getFileContent } from '@/lib/github'
@@ -18,7 +19,7 @@ import { parseSubmitPrefill } from '@/lib/submit-prefill'
  */
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 // 取投稿页数据：只取导航分类骨架传给客户端表单，不序列化整棵导航树。
 async function getData() {
@@ -49,10 +50,22 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * 数据来源：getData（分类骨架）+ parseSubmitPrefill（预填参数）。
  */
-export default async function SubmitPage({
+export default function SubmitPage({
     searchParams,
 }: {
     // Next 16：searchParams 是 Promise；A11 零结果导流用 ?title= / ?url= 预填表单
+    searchParams?: Promise<Record<string, string | string[] | undefined>>
+}) {
+    return (
+        <Suspense fallback={null}>
+            <SubmitBody searchParams={searchParams} />
+        </Suspense>
+    )
+}
+
+async function SubmitBody({
+    searchParams,
+}: {
     searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
     const { categoryOptions } = await getData()

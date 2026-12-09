@@ -14,15 +14,15 @@ export type FacetKey = BuiltinFacetKey | (string & {});
 export interface FacetOption {
   value: string;
   label: string;
-  labelEn?: string;
-  description?: string;
+  labelEn?: string | undefined;
+  description?: string | undefined;
 }
 
 export interface FacetDefinition {
   key: FacetKey;
   label: string;
-  labelEn?: string;
-  description?: string;
+  labelEn?: string | undefined;
+  description?: string | undefined;
   multiselect?: boolean;
   options: FacetOption[];
 }
@@ -30,15 +30,15 @@ export interface FacetDefinition {
 export interface FacetOptionCount {
   value: string;
   label: string;
-  labelEn?: string;
+  labelEn?: string | undefined;
   count: number;
 }
 
 export interface FacetGroupSummary {
   key: string;
   label: string;
-  labelEn?: string;
-  description?: string;
+  labelEn?: string | undefined;
+  description?: string | undefined;
   options: FacetOptionCount[];
 }
 

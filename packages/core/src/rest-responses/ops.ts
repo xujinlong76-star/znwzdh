@@ -1,0 +1,134 @@
+import { z } from "zod";
+
+/* ------------------------------------------------------------------ *
+ * 运维/存储管理面回执
+ * ------------------------------------------------------------------ */
+
+export const MaintenanceStatusResponse = z.looseObject({
+  ok: z.boolean(),
+  dialect: z.enum(["sqlite", "pg"]),
+  integrity: z.string(),
+  dbSizeBytes: z.number().nullable(),
+  pageCount: z.number().optional(),
+  pageSize: z.number().optional(),
+  freePages: z.number().optional(),
+  tableCounts: z.record(z.string(), z.number()),
+});
+
+export const MaintenanceActionResult = z.looseObject({
+  ok: z.boolean(),
+  tookMs: z.number(),
+  message: z.string().optional(),
+  skipped: z.boolean().optional(),
+  logSize: z.number().optional(),
+});
+
+/* ------------------------------------------------------------------ *
+ * 链接巡检后台（A10）：坏站清单与可见性处置回执
+ * ------------------------------------------------------------------ */
+
+export const LinkHealthItem = z.looseObject({
+  siteId: z.string(),
+  title: z.string(),
+  url: z.string(),
+  categoryId: z.string(),
+  status: z.string(),
+  enabled: z.boolean(),
+  consecutiveFailures: z.number(),
+  lastCheckedAt: z.number().nullable(),
+  httpStatus: z.number().nullable(),
+  error: z.string().nullable(),
+  errorKind: z.string(),
+});
+
+export const LinkHealthOverviewResponse = z.looseObject({
+  ok: z.boolean(),
+  summary: z.looseObject({
+    totalSites: z.number(),
+    checkedSites: z.number(),
+    uncheckedSites: z.number(),
+    coveragePct: z.number(),
+    brokenCount: z.number(),
+    failingCount: z.number(),
+    failThreshold: z.number(),
+    lastPatrolAt: z.number().nullable(),
+  }),
+  items: z.array(LinkHealthItem),
+});
+
+export const LinkHealthVisibilityResponse = z.looseObject({
+  ok: z.boolean(),
+  updated: z.number(),
+  results: z.array(
+    z.looseObject({
+      siteId: z.string(),
+      ok: z.boolean(),
+      enabled: z.boolean().optional(),
+      reason: z.string().optional(),
+    }),
+  ),
+});
+
+export const StorageWriteResponse = z.looseObject({
+  ok: z.literal(true),
+  note: z.string(),
+  version: z.number().optional(),
+});
+
+export const StorageDeleteResponse = z.object({
+  ok: z.literal(true),
+  path: z.string(),
+});
+
+// R11 正规入口 POST /api/site/asset：服务端复验后自算 sha256 拼名，url/name 以此为准
+export const SiteAssetUploadResponse = z.object({
+  success: z.literal(true),
+  url: z.string(),
+  name: z.string(),
+  bytes: z.number(),
+  mime: z.string(),
+  kind: z.string(),
+  sha256: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+});
+
+const StorageAssetPayload = z.looseObject({
+  references: z.array(z.string()),
+  kind: z.string(),
+  createdAt: z.number(),
+  mime: z.string().nullable(),
+  sha256: z.string().nullable(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  path: z.string(),
+  name: z.string(),
+  bytes: z.number(),
+  updatedAt: z.number(),
+});
+
+export const StorageAssetListResponse = z.object({
+  assets: z.array(StorageAssetPayload),
+  limit: z.number().int(),
+});
+
+/** POST /api/admin/audit/scan：自治巡检报告 */
+export const SiteAuditScanResponse = z.looseObject({
+  ok: z.literal(true),
+  scanned: z.number().int(),
+  summary: z.looseObject({
+    scannedAt: z.number(),
+    totalSites: z.number().int(),
+    activeCount: z.number().int(),
+    brokenCount: z.number().int(),
+    healthScore: z.number(),
+    issues: z.array(z.looseObject({ siteId: z.string(), url: z.string(), title: z.string() })),
+  }),
+});
+
+/** POST /api/admin/audit/apply：采纳自愈建议 */
+export const SiteAuditApplyResponse = z.looseObject({
+  ok: z.literal(true),
+  action: z.enum(["wayback", "replacement", "dismiss"]),
+  siteId: z.string(),
+});

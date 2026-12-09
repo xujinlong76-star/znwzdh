@@ -35,6 +35,7 @@ import {
   publicPlugin,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
+import { sendError } from "../../error-envelope.ts";
 
 /**
  * GitHub blob 链接转 raw 链接（`github.com/<owner>/<repo>/blob/<branch>/<path>`
@@ -92,8 +93,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return { error: "插件清单校验失败", errors: validated.errors };
+        return sendError(reply, 400, undefined, "插件清单校验失败", validated.errors);
       }
 
       // 重名检查：如果已有同名插件，返回 409
@@ -143,7 +143,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         reply.code(201);
         return {
           ...publicPlugin(imported),
-          success: true,
+          ok: true,
           install: installResult,
           summary: summarizePluginManifest(imported.manifest),
         };
@@ -165,8 +165,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
     const validated = validatePluginManifestWithCatalog(manifestInput);
     if (!validated.ok) {
-      reply.code(400);
-      return { error: "插件清单格式不合法", errors: validated.errors };
+      return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
     }
 
     const callerAuth = req.auth;
@@ -184,7 +183,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       await removePluginIndex(ctx, slug);
       return {
         ...publicPlugin(updated, { ownerView: true }),
-        success: true,
+        ok: true,
         summary: summarizePluginManifest(updated.manifest),
       };
     } catch (err) {
@@ -211,8 +210,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const manifestInput = body.manifest ?? body;
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return { error: "插件清单格式不合法", errors: validated.errors };
+        return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
       }
 
       const plugin = await ctx.repo.getPluginBySlug(slug);
@@ -250,7 +248,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
             reply.code(200);
             return {
               ...publicPlugin(auditedPlugin, { ownerView: true }),
-              success: true,
+              ok: true,
               summary: summarizePluginManifest(auditedPlugin.manifest),
               audit,
             };
@@ -262,7 +260,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         reply.code(202);
         return {
           ...publicPlugin(updated, { ownerView: true }),
-          success: true,
+          ok: true,
           summary: summarizePluginManifest(updated.manifest),
         };
       } catch (err) {
@@ -383,7 +381,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         await removePluginIndex(ctx, slug);
       }
       return {
-        success: true,
+        ok: true,
         plugin: reviewed,
         action: body.data.action,
       };
@@ -395,6 +393,71 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
   app.post("/api/plugins/:slug/review", { config: { scope: "admin" } }, reviewHandler);
   app.patch("/api/plugins/:slug/review", { config: { scope: "admin" } }, reviewHandler);
+
+  /**
+   * 撤销一次驳回（B6）：仅管理员。
+   *
+   * 语义（仓库层 undoPluginReject 写死）：
+   * - 撤销后：驳回的是待审新版本 → 该版本恢复待审（pending_* 回填，仍 published）；
+   *   驳回的是未上架插件 → status 恢复为驳回前状态（pending/delisted/quarantined）。
+   * - 已有更新版本提交（新 pending）或状态已离开 rejected 时返回 409，不覆盖新提交。
+   * - 成功一次后快照清空，重复撤销返回 409；无驳回记录也返回 409。
+   * - 记审计 `plugin.review.undo_reject`，并通知作者（kind=plugin_reject_undone）。
+   * - 恢复的只是待审态/驳回前态，未产生新发布版本，不建语义索引、不发更新提醒。
+   */
+  app.post(
+    "/api/plugins/:slug/review/undo-reject",
+    { config: { scope: "admin" } },
+    async (req, reply) => {
+      const { slug } = req.params as { slug: string };
+      const callerAuth = (req as { auth?: { actor?: string; kind?: string } }).auth;
+      const transitionId = randomUUID();
+      try {
+        const result = await ctx.repo.withTransaction(async () => {
+          await ctx.repo.raw(
+            "SELECT id FROM plugins WHERE slug = ?" + ctx.repo.rowLockClause,
+            [slug],
+          );
+          const existing = await ctx.repo.getPluginBySlug(slug);
+          if (!existing) return { status: "missing" as const };
+          const restoredVersion = existing.rejectedVersion ?? existing.version;
+          const undone = await ctx.repo.undoPluginReject(slug, {
+            actor: callerAuth?.actor || "admin",
+            actorKind: callerAuth?.kind || "admin",
+            ip: req.ip,
+          });
+          const owner = existing.ownerIdentity ? await ctx.repo.resolveIdentity(existing.ownerIdentity) : null;
+          if (owner && owner !== ADMIN_NOTIFICATION_IDENTITY) {
+            const isVersionUndo = existing.rejectedPrevStatus === "published";
+            await ctx.repo.emitNotification({
+              identity: owner,
+              idempotencyKey: `plugin:${undone.id}:undo-reject:${transitionId}`,
+              kind: "plugin_reject_undone",
+              title: "插件驳回已撤销",
+              body: isVersionUndo
+                ? `「${undone.name}」v${restoredVersion} 的驳回已撤销，该版本已重新进入待审。`
+                : `「${undone.name}」的驳回已撤销，已恢复到驳回前状态。`,
+              link: `/marketplace/${encodeURIComponent(undone.slug)}/preview`,
+            });
+          }
+          return { status: "undone" as const, plugin: undone, restoredVersion };
+        });
+        if (result.status === "missing") return notFound(reply, `插件不存在: ${slug}`);
+        return {
+          ok: true,
+          plugin: publicPlugin(result.plugin, { ownerView: true }),
+          action: "undo_reject",
+          restoredVersion: result.restoredVersion,
+        };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.startsWith("没有可撤销的驳回") || message.startsWith("无法撤销驳回")) {
+          return conflict(reply, message);
+        }
+        return badRequest(reply, message);
+      }
+    },
+  );
 
   /* ------------------------------------------------------------------ *
    * 安装、卸载生命周期
@@ -488,7 +551,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
           }).catch((err) => console.error("[plugins] install event failed:", err));
         }
         return {
-          success: true,
+          ok: true,
           ...result,
         };
       } catch (err) {
@@ -553,7 +616,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
           meta: { slug, from: result.rolledBackFrom, to: result.rolledBackTo, sitesRemoved: result.sitesRemoved },
         }).catch((err) => console.error("[plugins] rollback event failed:", err));
         return {
-          success: true,
+          ok: true,
           ...result,
         };
       } catch (err) {
@@ -603,7 +666,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         }).catch((err) => console.error("[plugins] uninstall event failed:", err));
       }
       return {
-        success: true,
+        ok: true,
         ...result,
         sitesRemoved: result.removedSites,
         categoriesRemoved: result.removedCategories,
@@ -658,7 +721,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       // 扁平契约（store 层返回 { plugin, install, changed }，路由只吐客户端
       // 需要的字段）：disabled 由安装记录的 disabledAt 派生，不另设状态位。
       return {
-        success: true,
+        ok: true,
         slug: result.plugin.slug,
         version: result.plugin.version,
         disabled: result.install.disabledAt !== null,
@@ -702,7 +765,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 批 B：星标按 canonical 身份记——合并后旧身份点星不再另起一行。
         const who = await ctx.repo.resolveIdentity(identity);
         const result = await ctx.repo.starPlugin(slug, who);
-        return { success: true, ...result };
+        return { ok: true, ...result };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return badRequest(reply, message);
@@ -726,7 +789,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 批 B：取消星标按 canonical 身份找记录——合并后旧身份取消不再 404。
         const who = await ctx.repo.resolveIdentity(identity);
         const result = await ctx.repo.unstarPlugin(slug, who);
-        return { success: true, ...result };
+        return { ok: true, ...result };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return badRequest(reply, message);

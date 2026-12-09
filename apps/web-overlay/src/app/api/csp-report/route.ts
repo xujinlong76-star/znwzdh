@@ -20,8 +20,8 @@ import {
   readCappedBody,
 } from '@/lib/csp-report'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const limiter = new RateLimiter()
 

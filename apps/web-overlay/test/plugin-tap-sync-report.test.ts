@@ -50,6 +50,9 @@ function codeOnly(source: string): string {
  * 2026-11-08：插件路由按连续区间拆成 routes/plugins.ts（barrel）+ routes/plugins/p1..p5.ts。
  * 本守卫断言的是 taps 同步的实现细节，故读取**拼接后的全部源码**（拼接顺序与原文件一致），
  * 而不是只读 barrel —— 否则断言会全部落空，变成假绿。
+ * B3 异步化：同步执行体已从 p5 路由抽出（路由只入队）；P14-C2 拆表后
+ * 执行体住在 apps/api/src/tap-sync-service.ts（手动任务与每日任务共用），
+ * 故把执行体文件也拼进来——断言的是「同步实现」本身，不论它住在路由还是执行体。
  */
 const route = [
   'apps/api/src/routes/plugins.ts',
@@ -58,10 +61,13 @@ const route = [
   'apps/api/src/routes/plugins/p3-versions-and-reviews.ts',
   'apps/api/src/routes/plugins/p4-publish-and-engage.ts',
   'apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts',
+  'apps/api/src/tap-sync-service.ts',
+  'apps/api/src/jobs/tasks/plugin-tap-sync.task.ts',
 ]
   .map((f) => repoFile(f))
   .join('\n')
-const client = overlayFile('src/lib/navhub-api.ts')
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/ecosystem.ts，读入口+子模块合并源码，断言意图不变。
+const client = overlayFile('src/lib/navhub-api.ts') + overlayFile('src/lib/navhub-api/ecosystem.ts')
 const modal = overlayFile('src/components/plugins/plugin-taps-modal.tsx')
 
 /** 服务端在 sync 响应里回传的台账字段 */
@@ -69,6 +75,7 @@ const LEDGER_FIELDS = [
   'fetchedCount',
   'processedCount',
   'importedCount',
+  'updatedCount',
   'skippedDuplicate',
   'rejectedInvalid',
   'failedWrite',
@@ -101,16 +108,23 @@ describe('订阅源同步台账：服务端报了，客户端与界面都得接�
     expect(handler).toMatch(/res\.rejectedInvalid > 0 \|\| res\.failedWrite > 0 \|\| res\.truncated/)
   })
 
-  it('不再声称会「更新」已存在的插件（这条路径根本不存在）', () => {
+  it('更新已存在插件只走版本递增路径，且绝不劫持非 Tap 来源的同名插件（P14-C2）', () => {
     expect(codeOnly(modal)).not.toContain('导入/更新')
-    // 已存在同名只是跳过：市场里的旧条目内容不会被本源覆盖
+    // P14-C2 之前不存在更新路径、已存在同名一律跳过；现在版本严格递增才更新，
+    // 且仅 source='tap' 的插件可被更新（用户/种子同名插件按重名跳过、不被劫持）。
     expect(route).toContain('skippedDuplicate += 1')
+    expect(route).toContain('comparePluginVersions(manifest.version, existing.version) > 0')
+    expect(route).toContain('existing.source !== "tap"')
+    expect(route).toContain('updatedCount++')
+    // 更新后回 pending 并入队复检，不静默上架
+    expect(route).toContain('enqueueRecheck(updated.slug, manifest)')
     expect(route).not.toContain('updatePlugin(manifest')
   })
 
   it('徽标的 N 是「本源在市场里可见的条数」，不是抓到的条数', () => {
-    expect(route).toContain('targetTap.pluginCount = importedCount + skippedDuplicate')
-    expect(route).not.toContain('targetTap.pluginCount = fetchedCount')
+    // P14-C2：pluginCount = 导入 + 更新 + 已有同名（本源在市场里占的位置数）
+    expect(route).toContain('const pluginCount = importedCount + updatedCount + skippedDuplicate')
+    expect(route).not.toContain('pluginCount = fetchedCount')
     expect(modal).toContain('市场内 {tap.pluginCount ?? 0} 个插件')
   })
 })

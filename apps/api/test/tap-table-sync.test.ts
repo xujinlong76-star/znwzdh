@@ -79,9 +79,25 @@ async function createTap(name: string, url: string): Promise<any> {
   return res.json().tap;
 }
 
-async function syncTap(id: string): Promise<any> {
+/** B3 异步化 + P14-C2 并集后：POST 只入队（202），tick 跑完后从状态端点取结果 */
+async function tick(): Promise<void> {
+  const { JobRunner } = await import("../src/jobs.ts");
+  await new JobRunner(ctx, { enableCron: false }).tick();
+}
+
+async function postSync(id: string): Promise<any> {
   const res = await app.inject({ method: "POST", url: `/api/plugins/taps/${id}/sync` });
   return { status: res.statusCode, body: res.json() };
+}
+
+async function syncTap(id: string): Promise<any> {
+  const posted = await postSync(id);
+  expect(posted.status).toBe(202);
+  await tick();
+  const st = await app.inject({ method: "GET", url: `/api/plugins/taps/sync/status/${posted.body.jobId}` });
+  expect(st.statusCode).toBe(200);
+  expect(st.json().status).toBe("done");
+  return { status: 200, body: st.json().result };
 }
 
 async function listTaps(): Promise<any[]> {
@@ -199,24 +215,31 @@ describe("版本增量更新", () => {
 });
 
 describe("同步行租约", () => {
-  it("同一订阅源的并发同步只有一个能跑，另一个得 409", async () => {
+  it("同一订阅源的并发同步只有一个能跑：路由去重同 job、服务层租约拒 busy", async () => {
     const tap = await createTap("租约源", "https://tap.invalid/lease.json");
     hoisted.body = tapPayload([{ name: "租约主题" }]);
+    // 路由层（B3）：同源二次提交去重到同一个 jobId，不另起任务
+    const [p1, p2] = await Promise.all([postSync(tap.id), postSync(tap.id)]);
+    expect(p1.status).toBe(202);
+    expect(p2.status).toBe(202);
+    expect(p2.body.jobId).toBe(p1.body.jobId);
+    expect([p1.body.deduplicated, p2.body.deduplicated].sort()).toEqual([false, true]);
+
+    // 服务层（P14-C2 行租约）：租约被占时 syncPluginTap 直接 busy 拒绝，不双跑
+    const { syncPluginTap, TapSyncError } = await import("../src/tap-sync-service.ts");
+    const lease = await ctx.repo.claimPluginTapSync(tap.id, 60_000);
+    expect(lease).not.toBeNull();
+    const busyErr = await syncPluginTap(ctx, tap.id).catch((e: unknown) => e);
+    expect(busyErr).toBeInstanceOf(TapSyncError);
+    expect((busyErr as InstanceType<typeof TapSyncError>).kind).toBe("busy");
+    await ctx.repo.releasePluginTapSync(tap.id, lease);
+
+    // 放行后 tick 只跑一轮：抓取只发生一次，插件只导入一条
     const callsBefore = hoisted.calls;
-    armGate();
-    const p1 = syncTap(tap.id);
-    const p2 = syncTap(tap.id);
-    // 等持租约者进到抓取屏障再放行（被拒者不会触发抓取，计数只涨 1）
-    for (let i = 0; i < 200 && hoisted.calls === callsBefore; i++) {
-      await new Promise((r) => setTimeout(r, 10));
-    }
+    await tick();
     expect(hoisted.calls).toBe(callsBefore + 1);
-    await new Promise((r) => setTimeout(r, 50));
-    releaseGate();
-    const [r1, r2] = await Promise.all([p1, p2]);
-    const statuses = [r1.status, r2.status].sort();
-    // 旧代码：两个都 200（无认领）
-    expect(statuses).toEqual([200, 409]);
+    const st = await app.inject({ method: "GET", url: `/api/plugins/taps/sync/status/${p1.body.jobId}` });
+    expect(st.json().status).toBe("done");
     const rows = await ctx.repo.listPlugins({ q: "租约主题", limit: 5 });
     expect(rows.items.filter((p: any) => p.name === "租约主题")).toHaveLength(1);
   });
@@ -227,7 +250,9 @@ describe("同步行租约", () => {
     hoisted.body = tapPayload([{ name: "并发主题" }]);
     const callsBefore = hoisted.calls;
     armGate();
-    const syncing = syncTap(tapA.id);
+    const posted = await postSync(tapA.id);
+    expect(posted.status).toBe(202);
+    const syncing = tick();
     // 确保同步已进到抓取中途（长抓取窗口内）再做并发写
     for (let i = 0; i < 200 && hoisted.calls === callsBefore; i++) {
       await new Promise((r) => setTimeout(r, 10));
@@ -238,8 +263,9 @@ describe("同步行租约", () => {
     const del = await app.inject({ method: "DELETE", url: `/api/plugins/taps/${tapB.id}` });
     expect(del.statusCode).toBe(200);
     releaseGate();
-    const done = await syncing;
-    expect(done.status).toBe(200);
+    await syncing;
+    const done = await app.inject({ method: "GET", url: `/api/plugins/taps/sync/status/${posted.body.jobId}` });
+    expect(done.json().status).toBe("done");
 
     const items = await listTaps();
     const ids = items.map((t: any) => t.id);

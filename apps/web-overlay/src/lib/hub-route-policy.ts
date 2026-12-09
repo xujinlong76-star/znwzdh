@@ -32,6 +32,9 @@ interface CompiledRoute extends HubRouteEntry {
 function compilePath(path: string): RegExp {
   const segments = path.split('/').map((seg) => {
     if (seg.startsWith(':')) return '[^/]+'
+    // 尾随通配段（better-auth 的 /api/auth/*）：匹配任意子路径（含斜杠）。
+    // 字面量路由在 decideHubRequest 里先于正则命中，通配不会遮蔽更具体的登记。
+    if (seg === '*') return '.*'
     return seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   })
   return new RegExp('^' + segments.join('/') + '$')

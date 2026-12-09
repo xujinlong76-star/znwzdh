@@ -8,13 +8,33 @@
  *   1. 目标已在站内 → 归档失效站点、关联既有条目（不产生重复行、不 500）；
  *   2. 目标不在站内 → 保持原来的「就地修复」行为。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+
+/**
+ * P0-4 同型修复后 apply(replacement) 会先实测探活目标 URL，确认死亡才
+ * 拒绝写入。本文件测的是「目标已在站内 → 合并归档」的语义，探活分类
+ * 本身由 candidate-probe 的守卫覆盖，这里把探活钉为 verified，
+ * 使合并语义与出站网络无关（fresh-target.example 在离线环境 DNS 必败）。
+ */
+vi.mock("../src/candidate-probe.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/candidate-probe.ts")>();
+  return {
+    ...actual,
+    probeCandidateUrl: async () => ({
+      grade: "verified",
+      ok: true,
+      status: 200,
+      latencyMs: 1,
+      reason: "测试桩：本文件只测合并语义",
+    }),
+  };
+});
 
 let dir: string;
 let ctx: AppContext;

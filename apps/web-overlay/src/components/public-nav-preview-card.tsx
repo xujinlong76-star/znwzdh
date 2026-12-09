@@ -53,6 +53,7 @@ export function PublicNavPreviewCard({
   siteCount = 12,
   slug = 'your-name',
 }: PublicNavPreviewCardProps) {
+  "use memo"
   const sites = PREVIEW_SITES.slice(0, Math.max(0, Math.min(siteCount, PREVIEW_SITES.length)))
   const shownCount = sites.length
   return (

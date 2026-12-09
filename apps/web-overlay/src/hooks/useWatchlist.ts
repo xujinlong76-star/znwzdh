@@ -32,6 +32,7 @@ import {
   asPremiereDate,
   dramaKeyFor,
   dramaReservedKeyFor,
+  isDramaIdKey,
   localDateKey,
   mergeCloudWatchlist,
   normalizeDramaTitle,
@@ -56,7 +57,7 @@ export interface WatchlistApi {
   findByTitle: (title: string) => WatchEntry | undefined
   add: (
     platform: WatchPlatformRef,
-    draft: { title: string; episode?: number; cadence?: WatchCadence; priority?: WatchPriority },
+    draft: { title: string; episode?: number; cadence?: WatchCadence; priority?: WatchPriority; dramaId?: string },
   ) => WatchEntry | null
   /**
    * 预约态加入（U-377）：开播日历上的剧没有平台信息，键为
@@ -64,8 +65,17 @@ export interface WatchlistApi {
    * 里（无论预约态还是在追）直接返回既有条目，不生成第二条。
    * 反方向（先预约、后平台加入）由 add 的归一化剧名回查兜底：查到预约
    * 条目就地升级为平台条目，同样不生成第二条。
+   * P1-7：传 dramaId（统一 JSON 的 dr_ 哈希）时新条目直接用 dr_ 作键；
+   * 已有旧键条目命中时就地把键升到 dr_（只换键，其它字段与进度保留）。
    */
-  addReserved: (title: string, premiereDate?: string | null) => WatchEntry | null
+  addReserved: (title: string, premiereDate?: string | null, dramaId?: string) => WatchEntry | null
+  /**
+   * P1-7 一次性键迁移：把 mapping 里的旧 key 换成 dr_ id（只换键，
+   * episode / cadence / priority / premiereDate / 时间戳原样保留），
+   * 新旧 key 都进脏集合（下次同步向云端发旧键 remove + 新键 add）。
+   * 目标键已被占用的条目跳过（不丢数据）。返回实际迁移的条数。
+   */
+  migrateKeys: (mapping: ReadonlyMap<string, string>) => number
   /** 改进度：episode 增大时记一次成长经验（复用成长系统的既有递减口径）；改小只当纠错，不记 */
   setEpisode: (key: string, episode: number) => boolean
   update: (
@@ -224,8 +234,15 @@ export function useWatchlist(): WatchlistApi {
   const isWatching = useCallback((key: string) => items.some((e) => e.key === key), [items])
 
   const findByPlatformAndTitle = useCallback(
-    (platformSiteId: string, title: string) =>
-      items.find((e) => e.key === dramaKeyFor(platformSiteId, title)),
+    (platformSiteId: string, title: string) => {
+      const byKey = items.find((e) => e.key === dramaKeyFor(platformSiteId, title))
+      if (byKey) return byKey
+      // P1-7：已迁到 dr_ 的条目键不再是平台键，按“同一平台 + 归一化剧名”回查。
+      const normalized = normalizeDramaTitle(title)
+      return items.find(
+        (e) => e.platformSiteId === platformSiteId && normalizeDramaTitle(e.title) === normalized,
+      )
+    },
     [items],
   )
 
@@ -239,10 +256,12 @@ export function useWatchlist(): WatchlistApi {
   )
 
   const addReserved = useCallback<WatchlistApi['addReserved']>(
-    (title, premiereDate) => {
+    (title, premiereDate, dramaId) => {
       const cleanTitle = title.trim()
       if (!cleanTitle) return null
-      const key = dramaReservedKeyFor(cleanTitle)
+      // P1-7：给了合法 dr_ id 就直接用它作键（新写入只认 dr_ id）；否则沿用预约键。
+      const key =
+        dramaId && isDramaIdKey(dramaId) ? dramaId : dramaReservedKeyFor(cleanTitle)
       const current = sharedEntries
       // 同一剧名已在清单（预约态或在追）= 不再占第二位；开播日有新值时补上
       const existed = current.find(
@@ -251,13 +270,23 @@ export function useWatchlist(): WatchlistApi {
       const now = Date.now()
       const premiere = asPremiereDate(premiereDate)
       if (existed) {
-        if (premiere && existed.premiereDate !== premiere) {
-          const next: WatchEntry = { ...existed, premiereDate: premiere, updatedAt: now }
-          if (!persist(current.map((e) => (e.key === existed.key ? next : e)))) return null
-          markDirty([existed.key])
-          return next
+        // P1-7：既有条目仍是预约旧键（reserved::）且调用方给了 dr_ id，
+        // 就地把键升到 dr_（只换键，进度与开播日保留）；平台态条目不动
+        // （键升级由页面的 buildDramaMigration 统一做，这里不抢）。
+        const nextKey =
+          existed.key.startsWith('reserved::') && key !== existed.key ? key : existed.key
+        const next: WatchEntry = {
+          ...existed,
+          key: nextKey,
+          premiereDate: premiere ?? existed.premiereDate,
+          updatedAt: now,
         }
-        return existed
+        if (nextKey === existed.key && next.premiereDate === existed.premiereDate) {
+          return existed
+        }
+        if (!persist(current.map((e) => (e.key === existed.key ? next : e)))) return null
+        markDirty([existed.key, nextKey])
+        return next
       }
       const entry: WatchEntry = {
         key,
@@ -285,7 +314,11 @@ export function useWatchlist(): WatchlistApi {
     (platform, draft) => {
       const title = draft.title.trim()
       if (!title) return null
-      const key = dramaKeyFor(platform.siteId, title)
+      // P1-7：给了合法 dr_ id 就直接用它作键（新写入只认 dr_ id）；否则沿用平台键。
+      const key =
+        draft.dramaId && isDramaIdKey(draft.dramaId)
+          ? draft.dramaId
+          : dramaKeyFor(platform.siteId, title)
       const current = sharedEntries
       const existed = current.find((e) => e.key === key)
       const now = Date.now()
@@ -302,16 +335,41 @@ export function useWatchlist(): WatchlistApi {
         markDirty([key])
         return next
       }
+      // P1-7：同一平台 + 同一剧名的条目已迁到 dr_（键不再是平台键），
+      // 就地更新它的标注、不生成第二条，键保持 dr_。
+      const migratedSamePlatform = current.find(
+        (e) =>
+          e.platformSiteId === platform.siteId &&
+          normalizeDramaTitle(e.title) === normalizeDramaTitle(title),
+      )
+      if (migratedSamePlatform) {
+        const next: WatchEntry = {
+          ...migratedSamePlatform,
+          episode: draft.episode !== undefined ? Math.min(100000, Math.max(0, Math.trunc(draft.episode))) : migratedSamePlatform.episode,
+          cadence: draft.cadence ?? migratedSamePlatform.cadence,
+          priority: draft.priority ?? migratedSamePlatform.priority,
+          updatedAt: now,
+        }
+        if (!persist(current.map((e) => (e.key === migratedSamePlatform.key ? next : e)))) return null
+        markDirty([migratedSamePlatform.key])
+        return next
+      }
       // U-377 返工：先预约、后平台加入——预约条目的键是 reserved::归一化剧名，
       // 与平台键恒不相等，上面按平台键查不到。此时再按归一化剧名回查一次：
       // 查到既有预约条目就就地升级为平台条目（换键、补平台字段，保留开播日
       // 与已有进度），不生成第二条。只认预约态：同一剧名在另一平台的在追
       // 条目是合法的多平台并存，不参与升级。
-      const reserved = current.find((e) => e.key === dramaReservedKeyFor(title))
+      // P1-7：预约条目已是 dr_ 键时不换键（dr_ 就是主键），只补平台字段。
+      const reserved = current.find(
+        (e) =>
+          (e.key === dramaReservedKeyFor(title) ||
+            (isDramaIdKey(e.key) && e.platformSiteId === '')) &&
+          normalizeDramaTitle(e.title) === normalizeDramaTitle(title),
+      )
       if (reserved) {
         const next: WatchEntry = {
           ...reserved,
-          key,
+          key: isDramaIdKey(reserved.key) ? reserved.key : key,
           platformSiteId: platform.siteId,
           platformTitle: platform.title,
           playUrl: platform.href,
@@ -322,12 +380,9 @@ export function useWatchlist(): WatchlistApi {
           updatedAt: now,
         }
         if (!persist(current.map((e) => (e.key === reserved.key ? next : e)))) return null
-        // 新键与旧 reserved:: 键都进脏集合：旧键必须显式标记——预约与升级
-        // 之间若发生过一次成功同步，脏集合已被清空（syncWatchlistToCloud
-        // 成功后 clearDirty），只标新键会让旧键拿不到 remove op，云端预约
-        // 占位在新设备全量拉取时复活。下次同步按「本地已无此键」对旧键生成
-        // remove op，云端预约占位随之清除，不残留。
-        markDirty([key, reserved.key])
+        // 旧 reserved:: 键必须显式标记（见上）；dr_ 键升级时新旧键同一，
+        // 只标一次即可——按 next.key / reserved.key 取，不标从未落盘的平台键。
+        markDirty([next.key, reserved.key])
         return next
       }
       const entry: WatchEntry = {
@@ -350,6 +405,40 @@ export function useWatchlist(): WatchlistApi {
       // 新剧入清单：记一次追剧进度信号并标 newDrama（沉淀/核心任务口径与单纯推进进度区分）
       recordGrowthEvent('watchlist_progress', { newDrama: true })
       return entry
+    },
+    [persist],
+  )
+
+  /**
+   * P1-7 一次性键迁移（见 lib/drama-watch-migration 的 buildDramaMigration）：
+   * 只换 key，其它字段原样保留；目标键已被占用的条目跳过（不丢数据）；
+   * 新旧 key 都进脏集合，下次同步向云端发旧键 remove + 新键 add。
+   * 存储被禁时 persist 失败、返回 0（调用方下次再试，不静默丢映射）。
+   */
+  const migrateKeys = useCallback(
+    (mapping: ReadonlyMap<string, string>): number => {
+      if (mapping.size === 0) return 0
+      const current = sharedEntries
+      const taken = new Set(current.map((e) => e.key))
+      const dirtyOld: string[] = []
+      const dirtyNew: string[] = []
+      let migrated = 0
+      const now = Date.now()
+      const next = current.map((e) => {
+        const newKey = mapping.get(e.key)
+        if (!newKey || newKey === e.key) return e
+        if (taken.has(newKey)) return e
+        taken.delete(e.key)
+        taken.add(newKey)
+        dirtyOld.push(e.key)
+        dirtyNew.push(newKey)
+        migrated += 1
+        return { ...e, key: newKey, updatedAt: now }
+      })
+      if (migrated === 0) return 0
+      if (!persist(next)) return 0
+      markDirty([...dirtyOld, ...dirtyNew])
+      return migrated
     },
     [persist],
   )
@@ -446,6 +535,7 @@ export function useWatchlist(): WatchlistApi {
     findByTitle,
     add,
     addReserved,
+    migrateKeys,
     setEpisode,
     update,
     dismissToday,

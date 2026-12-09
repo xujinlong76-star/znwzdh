@@ -138,8 +138,9 @@ export function SimilarHubClient({
   const searchParams = useSearchParams()
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
 
-  const urlQuery = (searchParams.get('q') ?? initialQuery ?? '').trim()
-  const urlVsParam = (searchParams.get('vs') ?? '').trim()
+  // Next 16 类型：useSearchParams() 可能返回 null，用 ?. 承接（无参数即空查询）。
+  const urlQuery = (searchParams?.get('q') ?? initialQuery ?? '').trim()
+  const urlVsParam = (searchParams?.get('vs') ?? '').trim()
   const initialVsIds = useMemo(
     () =>
       urlVsParam

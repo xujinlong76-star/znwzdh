@@ -148,6 +148,40 @@ const STATE_EXEMPT: Record<string, { loading?: string; error?: string }> = {
     loading:
       "软 404 回归锁 site-detail-404.test.ts 与 site-detail-performance.test.ts（「不得恢复 loading.tsx——骨架屏边界会让 notFound() 变成流式 200」，根因原文「骨架屏边界会先流式刷 200，notFound 就改不了状态码」）：不接 loading，保住 /site/:id 不存在时的 404 状态码",
   },
+  // ── ISR blocking 收录路由（#496 去 Suspense 洞；#510 恢复 loading 后实测
+  // 子路由 compute=resuming 被 ISR 门禁判红，故 loading 再次撤除，预渲染
+  // 根因由各页 'use cache' loader 承担）──────────────────────────────
+  // loading.tsx 即 Suspense 边界：会让收录路由落 compute=resuming（流式刷
+  // 200 + no-store、无 s-maxage，CI ISR 门禁实测），且 notFound 改不了状态码。
+  // 这 7 条是 sitemap 收录面，缓存命中后首字节即到，不接 loading。
+  category: {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：loading.tsx 会让本段及子路由落 compute=resuming 流式刷 200+no-store、无 s-maxage（CI ISR 门禁实测）；数据走 'use cache' loader，缓存命中后首字节即到，不接 loading",
+  },
+  "category/[slug]": {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：父级 loading.tsx 会让本段落 compute=resuming（CI ISR 门禁实测），且未达标分类的 notFound 改不了状态码；缓存命中后首字节即到，不接 loading",
+  },
+  "category/[slug]/p/[n]": {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：父级 loading.tsx 会让本段落 compute=resuming（CI ISR 门禁实测），且页码越界的 notFound 改不了状态码；缓存命中后首字节即到，不接 loading",
+  },
+  sites: {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：loading.tsx 会让本段及子路由落 compute=resuming（CI ISR 门禁实测）；目录数据走 'use cache' loader，缓存命中后首字节即到，不接 loading",
+  },
+  "sites/p/[n]": {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：父级 loading.tsx 会让本段落 compute=resuming（CI ISR 门禁实测），且页码越界的 notFound 改不了状态码；缓存命中后首字节即到，不接 loading",
+  },
+  tags: {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：loading.tsx 会让本段及子路由落 compute=resuming（CI ISR 门禁实测）；标签数据走 'use cache' loader（预渲染根因已修），缓存命中后首字节即到，不接 loading",
+  },
+  "tags/[slug]": {
+    loading:
+      "ISR blocking 收录路由（#496 去 Suspense 洞）：父级 loading.tsx 会让本段落 compute=resuming（CI ISR 门禁实测），且标签不存在的 notFound 改不了状态码；缓存命中后首字节即到，不接 loading",
+  },
   // ── marketplace/*：P2-7 软 404 锁 + 静态客户端页（裁决 2026-11-18，route-state-coverage:252）─────────
   // 骨架优先的例外：marketplace 与 [slug] 两级 loading.tsx 被
   // plugin-detail-soft-404.test.ts 与 plugin-phase2e-feedback.test.ts 双锁禁止

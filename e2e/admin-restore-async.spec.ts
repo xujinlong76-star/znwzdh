@@ -15,6 +15,12 @@
  * 只 mock 传输层，断言请求与页面事实，不断言 toast。
  */
 import { test, expect, type Page } from '@playwright/test'
+
+// project 去重：管理端恢复流保留桌面+移动两档
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(!['desktop-chromium','mobile-narrow'].includes(testInfo.project.name), 'project 去重');
+});
+
 import { loginViaAdmin } from './helpers'
 
 /**

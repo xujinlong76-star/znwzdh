@@ -49,7 +49,7 @@ export function normalizeTapUrl(url: string): string {
   return url.trim().toLowerCase();
 }
 
-function rowToTap(row: Record<string, any>): PluginTapRecord {
+function rowToTap(row: Record<string, unknown>): PluginTapRecord {
   return {
     id: String(row.id),
     name: String(row.name ?? ""),
@@ -134,7 +134,7 @@ export async function migratePluginTapsBlob(repo: Repository): Promise<PluginTap
   if (accountedIds.length > 0) {
     const placeholders = accountedIds.map(() => "?").join(", ");
     const byId = await repo.raw(`SELECT id FROM plugin_taps WHERE id IN (${placeholders})`, accountedIds);
-    const foundIds = new Set(byId.map((r: Record<string, any>) => String(r.id)));
+    const foundIds = new Set(byId.map((r: Record<string, unknown>) => String(r.id)));
     const missing = accountedIds.filter((id) => !foundIds.has(id));
     if (missing.length > 0) {
       const urlPlaceholders = accountedUrls.map(() => "?").join(", ");
@@ -142,7 +142,7 @@ export async function migratePluginTapsBlob(repo: Repository): Promise<PluginTap
         `SELECT url_normalized FROM plugin_taps WHERE url_normalized IN (${urlPlaceholders})`,
         accountedUrls,
       );
-      const foundUrls = new Set(byUrl.map((r: Record<string, any>) => String(r.url_normalized)));
+      const foundUrls = new Set(byUrl.map((r: Record<string, unknown>) => String(r.url_normalized)));
       const unaccounted = missing.filter((id) => {
         const idx = accountedIds.indexOf(id);
         return !foundUrls.has(accountedUrls[idx]!);
@@ -174,7 +174,7 @@ export async function ensurePluginTapsMigrated(repo: Repository): Promise<void> 
  */
 export async function rollbackPluginTapsToBlob(repo: Repository): Promise<{ count: number }> {
   const rows = await repo.raw("SELECT * FROM plugin_taps ORDER BY created_at ASC, id ASC");
-  const blob = rows.map((row: Record<string, any>) => {
+  const blob = rows.map((row: Record<string, unknown>) => {
     const tap = rowToTap(row);
     return {
       id: tap.id,
@@ -196,7 +196,7 @@ export async function rollbackPluginTapsToBlob(repo: Repository): Promise<{ coun
 export async function listPluginTaps(repo: Repository): Promise<PluginTapRecord[]> {
   await ensurePluginTapsMigrated(repo);
   const rows = await repo.raw("SELECT * FROM plugin_taps ORDER BY created_at ASC, id ASC");
-  return rows.map((row: Record<string, any>) => rowToTap(row));
+  return rows.map((row: Record<string, unknown>) => rowToTap(row));
 }
 
 /** 仅启用的订阅源（tap_sync 每日任务遍历用） */
@@ -207,7 +207,7 @@ export async function listEnabledPluginTaps(repo: Repository): Promise<PluginTap
       ? "SELECT * FROM plugin_taps WHERE enabled = TRUE ORDER BY created_at ASC, id ASC"
       : "SELECT * FROM plugin_taps WHERE enabled <> 0 ORDER BY created_at ASC, id ASC",
   );
-  return rows.map((row: Record<string, any>) => rowToTap(row));
+  return rows.map((row: Record<string, unknown>) => rowToTap(row));
 }
 
 /** 按 id 取订阅源；不存在返回 null */

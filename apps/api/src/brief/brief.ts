@@ -15,7 +15,7 @@ import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
-import { isReservedDramaKey, normalizeDramaTitle } from "../drama/featured.ts";
+import { isReservedWatchKey, normalizeDramaTitle } from "../drama/featured.ts";
 import {
   DRAMA_CALENDAR_SNAPSHOT_KEY,
   type DramaCalendarSnapshot,
@@ -65,7 +65,7 @@ function weekdayOfDateKey(dateKey: string): number {
 export function isWatchReminderDue(entry: WatchEntryRecord, now: Date): boolean {
   // 预约态永不到期：还没开播，没有“更新日”可催；开播日提醒走
   // premieringToday（按开播日历现算），不在这里混进待看区。
-  if (isReservedDramaKey(entry.key)) return false;
+  if (isReservedWatchKey(entry.key, entry.platformSiteId)) return false;
   if (!entry.remind) return false;
   const cadence = entry.cadence;
   const today = briefDateKey(now.getTime());
@@ -143,7 +143,7 @@ export async function watchSectionForUser(ctx: AppContext, userId: string, now: 
       priority: entry.priority,
     };
     // 预约态：不进 due/check；预计开播日是今天才进 premieringToday。
-    if (isReservedDramaKey(entry.key)) {
+    if (isReservedWatchKey(entry.key, entry.platformSiteId)) {
       const premiereDate = premiereByKey.get(normalizeDramaTitle(entry.title)) ?? null;
       if (premiereDate === today) {
         premieringToday.push({ ...item, premiereDate, reserved: true });
@@ -352,7 +352,7 @@ export interface GeneratedBrief {
 /** 组版 + 开场白 + 落库。openingCaller 可注入（测试用），默认走 AI 模型 */
 export async function generateDailyBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller; signal?: AbortSignal } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined; signal?: AbortSignal } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const payload = await assembleBriefPayload(ctx, now);
@@ -379,7 +379,7 @@ export async function generateDailyBrief(
 /** 读今天的简报；没有就现生成一份（首访/任务未跑时不让页面开天窗） */
 export async function getOrGenerateTodayBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const date = briefDateKey(now.getTime());

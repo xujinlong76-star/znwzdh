@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { readStorageFresh } from '@/lib/github'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /** 与上传路由同一份目录约定 */
 const ASSET_DIR = 'src/navsphere/content/assets'

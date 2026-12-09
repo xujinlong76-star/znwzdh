@@ -75,6 +75,7 @@ describe("P0 D：冷启动基线（无个人数据）", () => {
   it("空 visitStats 时文件顺序不变：ChatGPT 1 / Claude 2 / Gemini 3", () => {
     const ranked = computeAdaptiveSiteRanking([...DIALOG_ASSISTANT], {
       pinnedItemIds: [],
+      now: 0,
       visitStats: {},
     });
     expect(TITLES(ranked).slice(0, 3)).toEqual(["ChatGPT", "Claude", "Gemini"]);

@@ -1,0 +1,2723 @@
+{
+  "snapshotDate": "2026-11-30",
+  "total": 161,
+  "items": [
+    {
+      "id": "dr_d51c38e8bc",
+      "title": "情有独钟",
+      "normalizedBaseTitle": "情有独钟",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 82,
+      "externalUrl": "https://www.soduanju.com/duanju/qingyouduzhong.html",
+      "chart": {
+        "rank": 33,
+        "metricType": "heat",
+        "metricValue": 47980000,
+        "favorites": 96,
+        "likes": 174
+      }
+    },
+    {
+      "id": "dr_23579c130b",
+      "title": "认下混混老爹，我一路青云",
+      "normalizedBaseTitle": "认下混混老爹，我一路青云",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "家庭伦理"
+      ],
+      "totalEpisodes": 75,
+      "externalUrl": "https://www.soduanju.com/duanju/renxiahunhunlaodiewoyiluqingyun.html",
+      "chart": {
+        "rank": 34,
+        "metricType": "heat",
+        "metricValue": 47150000,
+        "favorites": 92,
+        "likes": 259
+      }
+    },
+    {
+      "id": "dr_9e57010410",
+      "title": "我的婆婆，我罩着",
+      "normalizedBaseTitle": "我的婆婆，我罩着",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "家庭伦理"
+      ],
+      "totalEpisodes": 108,
+      "externalUrl": "https://www.soduanju.com/duanju/wodepopowozhaozhe.html",
+      "chart": {
+        "rank": 35,
+        "metricType": "heat",
+        "metricValue": 46130000,
+        "favorites": 123,
+        "likes": 288
+      }
+    },
+    {
+      "id": "dr_d69506ce8c",
+      "title": "卖掉养老房那天，我重获新生",
+      "normalizedBaseTitle": "卖掉养老房那天，我重获新生",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "家庭伦理"
+      ],
+      "totalEpisodes": 64,
+      "externalUrl": "https://www.soduanju.com/duanju/maidiaoyanglaofangnatianwochonghuoxinsheng.html",
+      "chart": {
+        "rank": 36,
+        "metricType": "heat",
+        "metricValue": 46070000,
+        "favorites": 71,
+        "likes": 158
+      }
+    },
+    {
+      "id": "dr_059235a056",
+      "title": "母凭子贵后被皇家宠上天第二季",
+      "normalizedBaseTitle": "母凭子贵后被皇家宠上天",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 66,
+      "externalUrl": "https://www.soduanju.com/duanju/mupingziguihoubeihuangjiachongshangtiandierji.html",
+      "chart": {
+        "rank": 37,
+        "metricType": "heat",
+        "metricValue": 45820000,
+        "favorites": 229,
+        "likes": 425
+      }
+    },
+    {
+      "id": "dr_237899ed65",
+      "title": "王妈在顾家当保姆后全家只会搞笑了",
+      "normalizedBaseTitle": "王妈在顾家当保姆后全家只会搞笑了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "喜剧"
+      ],
+      "totalEpisodes": 86,
+      "externalUrl": "https://www.soduanju.com/duanju/wangmazaigujiadangbaomuhouquanjiazhihuigaoxiaole.html",
+      "chart": {
+        "rank": 38,
+        "metricType": "heat",
+        "metricValue": 45780000,
+        "favorites": 367,
+        "likes": 968
+      }
+    },
+    {
+      "id": "dr_38b9846dac",
+      "title": "贵妃夺我赎银，重活一世我不忍了",
+      "normalizedBaseTitle": "贵妃夺我赎银，重活一世我不忍了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "古风"
+      ],
+      "totalEpisodes": 66,
+      "externalUrl": "https://www.soduanju.com/duanju/guifeiduowoshuyinzhonghuoyishiwoburenle.html",
+      "chart": {
+        "rank": 39,
+        "metricType": "heat",
+        "metricValue": 45750000,
+        "favorites": 32,
+        "likes": 84
+      }
+    },
+    {
+      "id": "dr_44bd187779",
+      "title": "千金归来，她爸专治不服",
+      "normalizedBaseTitle": "千金归来，她爸专治不服",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "家庭伦理"
+      ],
+      "totalEpisodes": 72,
+      "externalUrl": "https://www.soduanju.com/duanju/qianjinguilaitabazhuanzhibufu.html",
+      "chart": {
+        "rank": 40,
+        "metricType": "heat",
+        "metricValue": 45670000,
+        "favorites": 104,
+        "likes": 233
+      }
+    },
+    {
+      "id": "dr_dfa7fac4ae",
+      "title": "曼陀罗",
+      "normalizedBaseTitle": "曼陀罗",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 85,
+      "externalUrl": "https://www.soduanju.com/duanju/mantuoluo.html",
+      "chart": {
+        "rank": 19,
+        "metricType": "heat",
+        "metricValue": 106380000,
+        "isPeakMetric": true,
+        "favorites": 762,
+        "likes": 1363
+      }
+    },
+    {
+      "id": "dr_4ebdec3080",
+      "title": "幸得相遇离婚时",
+      "normalizedBaseTitle": "幸得相遇离婚时",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 81,
+      "externalUrl": "https://www.soduanju.com/duanju/xingdexiangyulihunshi.html",
+      "chart": {
+        "rank": 31,
+        "metricType": "heat",
+        "metricValue": 92980000,
+        "isPeakMetric": true,
+        "favorites": 701,
+        "likes": 1171
+      }
+    },
+    {
+      "id": "dr_257f983899",
+      "title": "婚后恋爱法则",
+      "normalizedBaseTitle": "婚后恋爱法则",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 82,
+      "externalUrl": "https://www.soduanju.com/duanju/hunhoulianaifaze.html",
+      "chart": {
+        "rank": 32,
+        "metricType": "heat",
+        "metricValue": 80200000,
+        "isPeakMetric": true,
+        "favorites": 383,
+        "likes": 680
+      }
+    },
+    {
+      "id": "dr_839ac9ba14",
+      "title": "候鸟南渡",
+      "normalizedBaseTitle": "候鸟南渡",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "都市"
+      ],
+      "totalEpisodes": 75,
+      "externalUrl": "https://www.soduanju.com/duanju/houniaonandu.html",
+      "chart": {
+        "rank": 1,
+        "metricType": "search_index",
+        "metricValue": 1780000,
+        "likes": 59
+      }
+    },
+    {
+      "id": "dr_c383c9dca5",
+      "title": "悬榜求医，治好了嫌我是乞丐",
+      "normalizedBaseTitle": "悬榜求医，治好了嫌我是乞丐",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "都市"
+      ],
+      "totalEpisodes": 83,
+      "externalUrl": "https://www.soduanju.com/duanju/xuanbangqiuyizhihaolexianwoshiqigai.html",
+      "chart": {
+        "rank": 2,
+        "metricType": "search_index",
+        "metricValue": 1660000,
+        "likes": 5
+      }
+    },
+    {
+      "id": "dr_0bb141c3ea",
+      "title": "消失的十五年",
+      "normalizedBaseTitle": "消失的十五年",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "成长"
+      ],
+      "totalEpisodes": 51,
+      "externalUrl": "https://www.soduanju.com/duanju/xiaoshideshiwunian.html",
+      "chart": {
+        "rank": 3,
+        "metricType": "search_index",
+        "metricValue": 1600000,
+        "likes": 58
+      }
+    },
+    {
+      "id": "dr_bf546d438e",
+      "title": "我的车想要我的命",
+      "normalizedBaseTitle": "我的车想要我的命",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "悬疑"
+      ],
+      "totalEpisodes": 61,
+      "externalUrl": "https://www.soduanju.com/duanju/wodechexiangyaowodeming.html",
+      "chart": {
+        "rank": 4,
+        "metricType": "search_index",
+        "metricValue": 1140000,
+        "likes": 173
+      }
+    },
+    {
+      "id": "dr_fc999b6eeb",
+      "title": "岳父下岗的第六年",
+      "normalizedBaseTitle": "岳父下岗的第六年",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "都市"
+      ],
+      "totalEpisodes": 60,
+      "externalUrl": "https://www.soduanju.com/duanju/yuefuxiagangdediliunian.html",
+      "chart": {
+        "rank": 5,
+        "metricType": "search_index",
+        "metricValue": 1100000,
+        "likes": 147
+      }
+    },
+    {
+      "id": "dr_9a58d5118b",
+      "title": "重整顾家，我替妈妈讨个说法",
+      "normalizedBaseTitle": "重整顾家，我替妈妈讨个说法",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "成长"
+      ],
+      "totalEpisodes": 62,
+      "externalUrl": "https://www.soduanju.com/duanju/chongzhenggujiawotimamataogeshuofa.html",
+      "chart": {
+        "rank": 6,
+        "metricType": "search_index",
+        "metricValue": 1080000,
+        "likes": 7
+      }
+    },
+    {
+      "id": "dr_89298de442",
+      "title": "爱你不过三天",
+      "normalizedBaseTitle": "爱你不过三天",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 63,
+      "externalUrl": "https://www.soduanju.com/duanju/ainibuguosantian.html",
+      "chart": {
+        "rank": 7,
+        "metricType": "search_index",
+        "metricValue": 1000000,
+        "likes": 84
+      }
+    },
+    {
+      "id": "dr_b22d72ad24",
+      "title": "将军将我贬妻为妾，圣旨赐下后他慌了",
+      "normalizedBaseTitle": "将军将我贬妻为妾，圣旨赐下后他慌了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "古风"
+      ],
+      "totalEpisodes": 70,
+      "externalUrl": "https://www.soduanju.com/duanju/jiangjunjiangwobianqiweiqieshengzhicixiahoutahuangle.html",
+      "chart": {
+        "rank": 8,
+        "metricType": "search_index",
+        "metricValue": 973000,
+        "likes": 94
+      }
+    },
+    {
+      "id": "dr_f16e43c647",
+      "title": "东北话事人",
+      "normalizedBaseTitle": "东北话事人",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "成长"
+      ],
+      "totalEpisodes": 71,
+      "externalUrl": "https://www.soduanju.com/duanju/dongbeihuashiren.html",
+      "chart": {
+        "rank": 9,
+        "metricType": "search_index",
+        "metricValue": 937000,
+        "likes": 455
+      }
+    },
+    {
+      "id": "dr_d9157e30fe",
+      "title": "京夜诱温",
+      "normalizedBaseTitle": "京夜诱温",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 68,
+      "externalUrl": "https://www.soduanju.com/duanju/jingyeyouwen.html",
+      "chart": {
+        "rank": 10,
+        "metricType": "search_index",
+        "metricValue": 891000,
+        "likes": 321
+      }
+    },
+    {
+      "id": "dr_2690c70b5f",
+      "title": "等你开口说爱我",
+      "normalizedBaseTitle": "等你开口说爱我",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 60,
+      "externalUrl": "https://www.soduanju.com/duanju/dengnikaikoushuoaiwo.html",
+      "chart": {
+        "rank": 11,
+        "metricType": "search_index",
+        "metricValue": 885000,
+        "likes": 29
+      }
+    },
+    {
+      "id": "dr_9df455e234",
+      "title": "举报我堆杂物，我反手搬走电梯",
+      "normalizedBaseTitle": "举报我堆杂物，我反手搬走电梯",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "都市"
+      ],
+      "totalEpisodes": 75,
+      "externalUrl": "https://www.soduanju.com/duanju/jubaowoduizawuwofanshoubanzoudianti.html",
+      "chart": {
+        "rank": 12,
+        "metricType": "search_index",
+        "metricValue": 848000,
+        "likes": 48
+      }
+    },
+    {
+      "id": "dr_d8795bac5a",
+      "title": "长子：兄妹模拟我人生，泪崩",
+      "normalizedBaseTitle": "长子兄妹模拟我人生，泪崩",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "都市"
+      ],
+      "totalEpisodes": 80,
+      "externalUrl": "https://www.soduanju.com/duanju/zhangzixiongmeimoniworenshengleibeng.html",
+      "chart": {
+        "rank": 13,
+        "metricType": "search_index",
+        "metricValue": 836000,
+        "likes": 174
+      }
+    },
+    {
+      "id": "dr_eeab9f0d9a",
+      "title": "蟹火，半生渡",
+      "normalizedBaseTitle": "蟹火，半生渡",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "成长"
+      ],
+      "totalEpisodes": 55,
+      "externalUrl": "https://www.soduanju.com/duanju/xiehuobanshengdu.html",
+      "chart": {
+        "rank": 14,
+        "metricType": "search_index",
+        "metricValue": 831000,
+        "likes": 5
+      }
+    },
+    {
+      "id": "dr_a356b74668",
+      "title": "千面贼王",
+      "normalizedBaseTitle": "千面贼王",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "年代"
+      ],
+      "totalEpisodes": 74,
+      "externalUrl": "https://www.soduanju.com/duanju/qianmianzeiwang.html",
+      "chart": {
+        "rank": 15,
+        "metricType": "search_index",
+        "metricValue": 817000,
+        "likes": 134
+      }
+    },
+    {
+      "id": "dr_ee61bf3a71",
+      "title": "迟爱也很甜",
+      "normalizedBaseTitle": "迟爱也很甜",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 87,
+      "externalUrl": "https://www.soduanju.com/duanju/chiaiyehentian.html",
+      "chart": {
+        "rank": 16,
+        "metricType": "search_index",
+        "metricValue": 780000,
+        "likes": 170
+      }
+    },
+    {
+      "id": "dr_02ccb1b6c2",
+      "title": "朕为天子：斩奸",
+      "normalizedBaseTitle": "朕为天子斩奸",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "古风"
+      ],
+      "totalEpisodes": 78,
+      "externalUrl": "https://www.soduanju.com/duanju/zhenweitianzizhanjian.html",
+      "chart": {
+        "rank": 17,
+        "metricType": "search_index",
+        "metricValue": 777000,
+        "likes": 93
+      }
+    },
+    {
+      "id": "dr_8db973d730",
+      "title": "左顾右你",
+      "normalizedBaseTitle": "左顾右你",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "都市"
+      ],
+      "totalEpisodes": 66,
+      "externalUrl": "https://www.soduanju.com/duanju/zuoguyouni.html",
+      "chart": {
+        "rank": 18,
+        "metricType": "search_index",
+        "metricValue": 768000,
+        "likes": 220
+      }
+    },
+    {
+      "id": "dr_9b9b4f93ac",
+      "title": "皑如山上雪",
+      "normalizedBaseTitle": "皑如山上雪",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 76,
+      "externalUrl": "https://www.soduanju.com/duanju/airushanshangxue.html",
+      "chart": {
+        "rank": 19,
+        "metricType": "search_index",
+        "metricValue": 745000,
+        "likes": 343
+      }
+    },
+    {
+      "id": "dr_08038d4234",
+      "title": "从此星河不相逢",
+      "normalizedBaseTitle": "从此星河不相逢",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 61,
+      "externalUrl": "https://www.soduanju.com/duanju/congcixinghebuxiangfeng.html",
+      "chart": {
+        "rank": 20,
+        "metricType": "search_index",
+        "metricValue": 723000,
+        "likes": 220
+      }
+    },
+    {
+      "id": "dr_c19fbcf343",
+      "title": "皎皎清月照云舟",
+      "normalizedBaseTitle": "皎皎清月照云舟",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 80,
+      "externalUrl": "https://www.soduanju.com/duanju/jiaojiaoqingyuezhaoyunzhou.html",
+      "chart": {
+        "rank": 21,
+        "metricType": "search_index",
+        "metricValue": 669000,
+        "likes": 39
+      }
+    },
+    {
+      "id": "dr_944f3cbbb6",
+      "title": "十八岁太奶奶驾到，重整家族荣耀第三部",
+      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第三部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "豪门家族"
+      ],
+      "totalEpisodes": 84,
+      "externalUrl": "https://www.soduanju.com/duanju/shibasuitainainaijiadaochongzhengjiazurongyaodisanbu.html",
+      "chart": {
+        "rank": 1,
+        "metricType": "heat",
+        "metricValue": 201640000,
+        "isPeakMetric": true,
+        "favorites": 1053,
+        "likes": 2814
+      }
+    },
+    {
+      "id": "dr_da47b4b809",
+      "title": "十八岁太奶奶驾到，重整家族荣耀第四部",
+      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第四部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "豪门家族"
+      ],
+      "totalEpisodes": 94,
+      "externalUrl": "https://www.soduanju.com/duanju/shibasuitainainaijiadaochongzhengjiazurongyaodisibu.html",
+      "chart": {
+        "rank": 2,
+        "metricType": "heat",
+        "metricValue": 176020000,
+        "isPeakMetric": true,
+        "favorites": 918,
+        "likes": 2490
+      }
+    },
+    {
+      "id": "dr_c1438edbcd",
+      "title": "家里家外",
+      "normalizedBaseTitle": "家里家外",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "年代"
+      ],
+      "totalEpisodes": 79,
+      "externalUrl": "https://www.soduanju.com/duanju/jialijiawai.html",
+      "chart": {
+        "rank": 3,
+        "metricType": "heat",
+        "metricValue": 149690000,
+        "isPeakMetric": true,
+        "favorites": 1097,
+        "likes": 2148
+      }
+    },
+    {
+      "id": "dr_a3521609f9",
+      "title": "好一个乖乖女",
+      "normalizedBaseTitle": "好一个乖乖女",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 88,
+      "externalUrl": "https://www.soduanju.com/duanju/haoyigeguaiguainv.html",
+      "chart": {
+        "rank": 4,
+        "metricType": "heat",
+        "metricValue": 138660000,
+        "isPeakMetric": true,
+        "favorites": 1897,
+        "likes": 3721
+      }
+    },
+    {
+      "id": "dr_bb4e86dab5",
+      "title": "云渺1：我修仙多年强亿点怎么了",
+      "normalizedBaseTitle": "云渺1我修仙多年强亿点怎么了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "玄幻"
+      ],
+      "totalEpisodes": 77,
+      "externalUrl": "https://www.soduanju.com/duanju/yunmiao1woxiuxianduonianqiangyidianzenmele.html",
+      "chart": {
+        "rank": 5,
+        "metricType": "heat",
+        "metricValue": 128440000,
+        "isPeakMetric": true,
+        "favorites": 706,
+        "likes": 943
+      }
+    },
+    {
+      "id": "dr_84e9c94c34",
+      "title": "夫人她专治不服3之将门捉婿",
+      "normalizedBaseTitle": "夫人她专治不服3之将门捉婿",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 77,
+      "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu3zhijiangmenzhuoxu.html",
+      "chart": {
+        "rank": 6,
+        "metricType": "heat",
+        "metricValue": 125670000,
+        "isPeakMetric": true,
+        "favorites": 810,
+        "likes": 1617
+      }
+    },
+    {
+      "id": "dr_d4a366291e",
+      "title": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
+      "normalizedBaseTitle": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 75,
+      "externalUrl": "https://www.soduanju.com/duanju/zaogaoheguimiyiqichuanshuhoubafanpaiwanerhuaile.html",
+      "chart": {
+        "rank": 7,
+        "metricType": "heat",
+        "metricValue": 124280000,
+        "isPeakMetric": true,
+        "favorites": 990,
+        "likes": 2050
+      }
+    },
+    {
+      "id": "dr_df08b52fca",
+      "title": "盛夏芬德拉",
+      "normalizedBaseTitle": "盛夏芬德拉",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 82,
+      "externalUrl": "https://www.soduanju.com/duanju/shengxiafendela.html",
+      "chart": {
+        "rank": 8,
+        "metricType": "heat",
+        "metricValue": 123470000,
+        "isPeakMetric": true,
+        "favorites": 1321,
+        "likes": 2387
+      }
+    },
+    {
+      "id": "dr_011ded4198",
+      "title": "家里家外2",
+      "normalizedBaseTitle": "家里家外",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "家庭伦理"
+      ],
+      "totalEpisodes": 111,
+      "externalUrl": "https://www.soduanju.com/duanju/jialijiawai2.html",
+      "chart": {
+        "rank": 9,
+        "metricType": "heat",
+        "metricValue": 119890000,
+        "isPeakMetric": true,
+        "favorites": 792,
+        "likes": 2120
+      }
+    },
+    {
+      "id": "dr_fe3678950d",
+      "title": "穿书富家妯娌，我和闺蜜齐上阵2",
+      "normalizedBaseTitle": "穿书富家妯娌，我和闺蜜齐上阵",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 96,
+      "externalUrl": "https://www.soduanju.com/duanju/chuanshufujiazhouliwoheguimiqishangzhen2.html",
+      "chart": {
+        "rank": 10,
+        "metricType": "heat",
+        "metricValue": 118970000,
+        "isPeakMetric": true,
+        "favorites": 536,
+        "likes": 1303
+      }
+    },
+    {
+      "id": "dr_52a8879639",
+      "title": "少夫人来自东北",
+      "normalizedBaseTitle": "少夫人来自东北",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 80,
+      "externalUrl": "https://www.soduanju.com/duanju/shaofurenlaizidongbei.html",
+      "chart": {
+        "rank": 11,
+        "metricType": "heat",
+        "metricValue": 118840000,
+        "isPeakMetric": true,
+        "favorites": 950,
+        "likes": 1888
+      }
+    },
+    {
+      "id": "dr_6b524a95e6",
+      "title": "请君入我怀",
+      "normalizedBaseTitle": "请君入我怀",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 62,
+      "externalUrl": "https://www.soduanju.com/duanju/qingjunruwohuai.html",
+      "chart": {
+        "rank": 12,
+        "metricType": "heat",
+        "metricValue": 118520000,
+        "isPeakMetric": true,
+        "favorites": 1260,
+        "likes": 2240
+      }
+    },
+    {
+      "id": "dr_d87be8e6b4",
+      "title": "少夫人来自东北2",
+      "normalizedBaseTitle": "少夫人来自东北",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 97,
+      "externalUrl": "https://www.soduanju.com/duanju/shaofurenlaizidongbei2.html",
+      "chart": {
+        "rank": 13,
+        "metricType": "heat",
+        "metricValue": 118520000,
+        "isPeakMetric": true,
+        "favorites": 514,
+        "likes": 1133
+      }
+    },
+    {
+      "id": "dr_09e959f45a",
+      "title": "十八岁太奶奶驾到，重整家族荣耀第二部",
+      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第二部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "豪门家族"
+      ],
+      "totalEpisodes": 100,
+      "externalUrl": "https://www.soduanju.com/duanju/shibasuitainainaijiadaochongzhengjiazurongyaodierbu.html",
+      "chart": {
+        "rank": 14,
+        "metricType": "heat",
+        "metricValue": 115650000,
+        "isPeakMetric": true,
+        "favorites": 1249,
+        "likes": 3043
+      }
+    },
+    {
+      "id": "dr_91d0c807ae",
+      "title": "千金谋",
+      "normalizedBaseTitle": "千金谋",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 82,
+      "externalUrl": "https://www.soduanju.com/duanju/qianjinmou.html",
+      "chart": {
+        "rank": 15,
+        "metricType": "heat",
+        "metricValue": 113340000,
+        "isPeakMetric": true,
+        "favorites": 785,
+        "likes": 1510
+      }
+    },
+    {
+      "id": "dr_88f6260457",
+      "title": "夫人她专治不服",
+      "normalizedBaseTitle": "夫人她专治不服",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 69,
+      "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu.html",
+      "chart": {
+        "rank": 16,
+        "metricType": "heat",
+        "metricValue": 109850000,
+        "isPeakMetric": true,
+        "favorites": 993,
+        "likes": 1881
+      }
+    },
+    {
+      "id": "dr_906e07fba4",
+      "title": "错嫁有喜",
+      "normalizedBaseTitle": "错嫁有喜",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 85,
+      "externalUrl": "https://www.soduanju.com/duanju/cuojiayouxi.html",
+      "chart": {
+        "rank": 17,
+        "metricType": "heat",
+        "metricValue": 108030000,
+        "isPeakMetric": true,
+        "favorites": 795,
+        "likes": 1672
+      }
+    },
+    {
+      "id": "dr_3268322fcf",
+      "title": "那年冬至",
+      "normalizedBaseTitle": "那年冬至",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 81,
+      "externalUrl": "https://www.soduanju.com/duanju/naniandongzhi.html",
+      "chart": {
+        "rank": 18,
+        "metricType": "heat",
+        "metricValue": 106510000,
+        "isPeakMetric": true,
+        "favorites": 703,
+        "likes": 1401
+      }
+    },
+    {
+      "id": "dr_7167d29fec",
+      "title": "昼以继夜",
+      "normalizedBaseTitle": "昼以继夜",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "成长"
+      ],
+      "totalEpisodes": 100,
+      "externalUrl": "https://www.soduanju.com/duanju/zhouyijiye.html",
+      "chart": {
+        "rank": 20,
+        "metricType": "heat",
+        "metricValue": 105090000,
+        "isPeakMetric": true,
+        "favorites": 855,
+        "likes": 1824
+      }
+    },
+    {
+      "id": "dr_4310ab2e46",
+      "title": "夫人她专治不服2",
+      "normalizedBaseTitle": "夫人她专治不服",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 79,
+      "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu2.html",
+      "chart": {
+        "rank": 21,
+        "metricType": "heat",
+        "metricValue": 104830000,
+        "isPeakMetric": true,
+        "favorites": 512,
+        "likes": 1106
+      }
+    },
+    {
+      "id": "dr_635a59dc58",
+      "title": "红糖姜汁",
+      "normalizedBaseTitle": "红糖姜汁",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 83,
+      "externalUrl": "https://www.soduanju.com/duanju/hongtangjiangzhi.html",
+      "chart": {
+        "rank": 22,
+        "metricType": "heat",
+        "metricValue": 104570000,
+        "isPeakMetric": true,
+        "favorites": 568,
+        "likes": 1127
+      }
+    },
+    {
+      "id": "dr_b5e8984076",
+      "title": "念念有词",
+      "normalizedBaseTitle": "念念有词",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 92,
+      "externalUrl": "https://www.soduanju.com/duanju/niannianyouci.html",
+      "chart": {
+        "rank": 23,
+        "metricType": "heat",
+        "metricValue": 100310000,
+        "isPeakMetric": true,
+        "favorites": 1227,
+        "likes": 2589
+      }
+    },
+    {
+      "id": "dr_fe30fbc206",
+      "title": "姐，他真是我姐夫",
+      "normalizedBaseTitle": "姐，他真是我姐夫",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 76,
+      "externalUrl": "https://www.soduanju.com/duanju/jietazhenshiwojiefu.html",
+      "chart": {
+        "rank": 24,
+        "metricType": "heat",
+        "metricValue": 99890000,
+        "isPeakMetric": true,
+        "favorites": 630,
+        "likes": 1294
+      }
+    },
+    {
+      "id": "dr_3d6f8dab07",
+      "title": "老公请和我恋爱吧",
+      "normalizedBaseTitle": "老公请和我恋爱吧",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 86,
+      "externalUrl": "https://www.soduanju.com/duanju/laogongqinghewolianaiba.html",
+      "chart": {
+        "rank": 25,
+        "metricType": "heat",
+        "metricValue": 99430000,
+        "isPeakMetric": true,
+        "favorites": 666,
+        "likes": 1391
+      }
+    },
+    {
+      "id": "dr_2cc43448b1",
+      "title": "时光和你都很美",
+      "normalizedBaseTitle": "时光和你都很美",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 70,
+      "externalUrl": "https://www.soduanju.com/duanju/shiguanghenidouhenmei.html",
+      "chart": {
+        "rank": 26,
+        "metricType": "heat",
+        "metricValue": 99240000,
+        "isPeakMetric": true,
+        "favorites": 530,
+        "likes": 866
+      }
+    },
+    {
+      "id": "dr_d716e97902",
+      "title": "荒年全村啃树皮，我有系统满仓肉",
+      "normalizedBaseTitle": "荒年全村啃树皮，我有系统满仓肉",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "逆袭"
+      ],
+      "totalEpisodes": 76,
+      "externalUrl": "https://www.soduanju.com/duanju/huangnianquancunkenshupiwoyouxitongmancangrou.html",
+      "chart": {
+        "rank": 27,
+        "metricType": "heat",
+        "metricValue": 98930000,
+        "isPeakMetric": true,
+        "favorites": 737,
+        "likes": 1443
+      }
+    },
+    {
+      "id": "dr_c141c11e80",
+      "title": "朝阳似我",
+      "normalizedBaseTitle": "朝阳似我",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 81,
+      "externalUrl": "https://www.soduanju.com/duanju/zhaoyangshiwo.html",
+      "chart": {
+        "rank": 28,
+        "metricType": "heat",
+        "metricValue": 95900000,
+        "isPeakMetric": true,
+        "favorites": 623,
+        "likes": 1090
+      }
+    },
+    {
+      "id": "dr_5934119f24",
+      "title": "一家三口在同班",
+      "normalizedBaseTitle": "一家三口在同班",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "青春"
+      ],
+      "totalEpisodes": 68,
+      "externalUrl": "https://www.soduanju.com/duanju/yijiasankouzaitongban.html",
+      "chart": {
+        "rank": 29,
+        "metricType": "heat",
+        "metricValue": 93590000,
+        "isPeakMetric": true,
+        "favorites": 763,
+        "likes": 1745
+      }
+    },
+    {
+      "id": "dr_0dfb384330",
+      "title": "心动还请告诉我",
+      "normalizedBaseTitle": "心动还请告诉我",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 85,
+      "externalUrl": "https://www.soduanju.com/duanju/xindonghaiqinggaosuwo.html",
+      "chart": {
+        "rank": 30,
+        "metricType": "heat",
+        "metricValue": 93440000,
+        "isPeakMetric": true,
+        "favorites": 693,
+        "likes": 1330
+      }
+    },
+    {
+      "id": "dr_b605a77d52",
+      "title": "十八岁太奶奶驾到，重整家族荣耀 第五部",
+      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第五部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "豪门家族"
+      ],
+      "totalEpisodes": 102,
+      "externalUrl": "https://zh.wikipedia.org/wiki/%E5%8D%81%E5%85%AB%E6%AD%B2%E5%A4%AA%E5%A5%B6%E5%A5%B6%E9%A7%95%E5%88%B0%EF%BC%8C%E9%87%8D%E6%95%B4%E5%AE%B6%E6%97%8F%E6%A6%AE%E8%80%80"
+    },
+    {
+      "id": "dr_ca3f9fb918",
+      "title": "和离后我带女儿横扫魔域",
+      "normalizedBaseTitle": "和离后我带女儿横扫魔域",
+      "season": 1,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "玄幻"
+      ],
+      "totalEpisodes": 1000,
+      "externalUrl": "https://www.soduanju.com/manju/helihouwodainverhengsaomoyu.html"
+    },
+    {
+      "id": "dr_86e9265884",
+      "title": "重生！丑小鸭逆袭成了万人迷 第五季",
+      "normalizedBaseTitle": "重生！丑小鸭逆袭成了万人迷",
+      "season": 5,
+      "format": "live_action",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "externalUrl": "https://www.duanjugongcheng.com/cn/bangdan/ju/chong-sheng-chou-xiao-ya-ni-xi-cheng-le-wan-ren-mi-di-wu-ji"
+    },
+    {
+      "id": "dr_a57149b6fd",
+      "title": "聚宝仙盆之杂灵根才是真BOSS 第十五季",
+      "normalizedBaseTitle": "聚宝仙盆之杂灵根才是真BOSS第十五季",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "externalUrl": "https://www.tahou.com/article/222010451290608645"
+    },
+    {
+      "id": "dr_a6144c7cee",
+      "title": "退役归来，这个保镖不好惹",
+      "normalizedBaseTitle": "退役归来，这个保镖不好惹",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "totalEpisodes": 100,
+      "externalUrl": "https://www.tahou.com/article/221836171434552325"
+    },
+    {
+      "id": "dr_55644b8cc8",
+      "title": "漂亮的恶意",
+      "normalizedBaseTitle": "漂亮的恶意",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "抖音"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "externalUrl": "https://finance.sina.cn/2026-10-20/detail-inivvnpv5862925.d.html"
+    },
+    {
+      "id": "dr_5ae699bcd6",
+      "title": "为白月光弃我，孟小姐离婚不回头",
+      "normalizedBaseTitle": "为白月光弃我，孟小姐离婚不回头",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "快手"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "totalEpisodes": 70,
+      "externalUrl": "https://www.zongyimi.com/drama/subject/438522362760/"
+    },
+    {
+      "id": "dr_652be8c3a2",
+      "title": "病弱千金往地一躺，全家慌了",
+      "normalizedBaseTitle": "病弱千金往地一躺，全家慌了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "快手"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "totalEpisodes": 65,
+      "externalUrl": "https://www.zongyimi.com/drama/subject/117244640035/"
+    },
+    {
+      "id": "dr_d322f97503",
+      "title": "少夫人来自东北 3",
+      "normalizedBaseTitle": "少夫人来自东北",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "豪门家族"
+      ],
+      "totalEpisodes": 96,
+      "externalUrl": "https://hongguoduanju.com/detail?series_id=7706512650816982040"
+    },
+    {
+      "id": "dr_091993cd9f",
+      "title": "我隐藏身份，找到一个好儿媳",
+      "normalizedBaseTitle": "我隐藏身份，找到一个好儿媳",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "快手"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "totalEpisodes": 80,
+      "externalUrl": "https://www.zongyimi.com/drama/subject/396695190416/"
+    },
+    {
+      "id": "dr_32f98c8c1d",
+      "title": "悍妻当家，靠美食扶起一家软骨头",
+      "normalizedBaseTitle": "悍妻当家，靠美食扶起一家软骨头",
+      "season": 1,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "种田"
+      ],
+      "totalEpisodes": 177,
+      "externalUrl": "https://www.zongyimi.com/drama/subject/375671438259/"
+    },
+    {
+      "id": "dr_ea0d76195e",
+      "title": "仿生迷踪",
+      "normalizedBaseTitle": "仿生迷踪",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "腾讯视频"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "externalUrl": "https://k.sina.cn/article_1893892941_70e2834d020024niw.html?from=society"
+    },
+    {
+      "id": "dr_85259e6252",
+      "title": "万妖图录传 第十四季",
+      "normalizedBaseTitle": "万妖图录传第十四季",
+      "season": 1,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "玄幻"
+      ],
+      "totalEpisodes": 202,
+      "externalUrl": "https://hongguoduanju.com/detail?series_id=7702763145030290457"
+    },
+    {
+      "id": "dr_25ff14674f",
+      "title": "魔神人生：弃子问天 第二季",
+      "normalizedBaseTitle": "魔神人生弃子问天",
+      "season": 2,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "玄幻"
+      ],
+      "totalEpisodes": 586,
+      "externalUrl": "https://hongguoduanju.com/detail?series_id=7703101760809749528"
+    },
+    {
+      "id": "dr_f757121d88",
+      "title": "满院亲戚全是上古大妖 第七季",
+      "normalizedBaseTitle": "满院亲戚全是上古大妖",
+      "season": 7,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "奇幻"
+      ],
+      "totalEpisodes": 188,
+      "externalUrl": "https://hongguoduanju.com/detail?series_id=7705413803088825369"
+    },
+    {
+      "id": "dr_56358a6e2d",
+      "title": "装穷提亲，娶到全家嫌弃的她",
+      "normalizedBaseTitle": "装穷提亲，娶到全家嫌弃的她",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 80,
+      "externalUrl": "https://hongguoduanju.com/detail?series_id=7701328280862854168"
+    },
+    {
+      "id": "dr_16d00fb8cd",
+      "title": "和离后我带女儿横扫魔域 第二季",
+      "normalizedBaseTitle": "和离后我带女儿横扫魔域",
+      "season": 2,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "totalEpisodes": 521,
+      "externalUrl": "https://hongguoduanju.com/detail?series_id=7704261228037671998"
+    },
+    {
+      "id": "dr_c3e3fe7eb8",
+      "title": "满院亲戚全是上古大妖 第六季",
+      "normalizedBaseTitle": "满院亲戚全是上古大妖",
+      "season": 6,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [],
+      "totalEpisodes": 272,
+      "externalUrl": "https://www.duanjugongcheng.com/cn/bangdan/ju/man-yuan-qin-qi-quan-shi-shang-gu-da-yao-di-liu-ji"
+    },
+    {
+      "id": "dr_3729732b88",
+      "title": "风水之王第二季",
+      "normalizedBaseTitle": "风水之王",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-01",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_69c4f7ede7",
+      "title": "许你向阳",
+      "normalizedBaseTitle": "许你向阳",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-04",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_587376f90c",
+      "title": "爱情上升期",
+      "normalizedBaseTitle": "爱情上升期",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-04",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_5f01cc8cd2",
+      "title": "见你如归",
+      "normalizedBaseTitle": "见你如归",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-04",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_5b042d8fa2",
+      "title": "小也也要",
+      "normalizedBaseTitle": "小也也要",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-05",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_01f52e6658",
+      "title": "与君朝朝赴明月",
+      "normalizedBaseTitle": "与君朝朝赴明月",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-05",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_9ac3b3919f",
+      "title": "禁止爱上未来老公",
+      "normalizedBaseTitle": "禁止爱上未来老公",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-10",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_65358ee4be",
+      "title": "破茧2",
+      "normalizedBaseTitle": "破茧",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-10",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_f2430c1da1",
+      "title": "极品家丁2",
+      "normalizedBaseTitle": "极品家丁",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-10",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_1a286823cd",
+      "title": "春夜溺吻",
+      "normalizedBaseTitle": "春夜溺吻",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-10",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_5ee526cda6",
+      "title": "唐医生，你前夫又来挂号了",
+      "normalizedBaseTitle": "唐医生，你前夫又来挂号了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-10",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_88feb191f9",
+      "title": "婚后恋爱禁止条例第二季",
+      "normalizedBaseTitle": "婚后恋爱禁止条例",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-11",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_faa23a1695",
+      "title": "这个班就上到这了",
+      "normalizedBaseTitle": "这个班就上到这了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "releaseDate": "2026-12-12",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_e8f763bc62",
+      "title": "女相师2",
+      "normalizedBaseTitle": "女相师",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_e60011824b",
+      "title": "首辅娇娘第二季",
+      "normalizedBaseTitle": "首辅娇娘",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_3f5b7132a8",
+      "title": "拆cp不成2，反成上门女婿",
+      "normalizedBaseTitle": "拆cp不成2，反成上门女婿",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_25bb618f4b",
+      "title": "家里家外3",
+      "normalizedBaseTitle": "家里家外",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_e65eebf9a8",
+      "title": "黑梦俱乐部",
+      "normalizedBaseTitle": "黑梦俱乐部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_9f0a98e241",
+      "title": "相亲对象是迟来的心动第二季",
+      "normalizedBaseTitle": "相亲对象是迟来的心动",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_913332456f",
+      "title": "雾锁情迷2",
+      "normalizedBaseTitle": "雾锁情迷",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_39cb4fbe88",
+      "title": "一品布衣5:入蜀篇",
+      "normalizedBaseTitle": "一品布衣5入蜀篇",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_ad53c9da62",
+      "title": "溯雨信笺2",
+      "normalizedBaseTitle": "溯雨信笺",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_49253e2216",
+      "title": "八零辣妻，揣着四宝撩夫3",
+      "normalizedBaseTitle": "八零辣妻，揣着四宝撩夫",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_0bd8e82f20",
+      "title": "不候，过期离婚2",
+      "normalizedBaseTitle": "不候，过期离婚",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_e91a3a3c13",
+      "title": "边境来的假千金竟是小魔王",
+      "normalizedBaseTitle": "边境来的假千金竟是小魔王",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_44d68e3453",
+      "title": "不过尔尔",
+      "normalizedBaseTitle": "不过尔尔",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_9ad818c13d",
+      "title": "镀金求荣",
+      "normalizedBaseTitle": "镀金求荣",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_139f7ca10c",
+      "title": "我的女孩",
+      "normalizedBaseTitle": "我的女孩",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_91a1e983bf",
+      "title": "我家娘子，不对劲第五季",
+      "normalizedBaseTitle": "我家娘子，不对劲",
+      "season": 5,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_82fc950158",
+      "title": "幸得重生不负青梅2",
+      "normalizedBaseTitle": "幸得重生不负青梅",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_7942bb6440",
+      "title": "君前雪，梨花烬",
+      "normalizedBaseTitle": "君前雪，梨花烬",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_80f56de59f",
+      "title": "星野昭昭",
+      "normalizedBaseTitle": "星野昭昭",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_29f6adbcf2",
+      "title": "超级雇佣兵荒岛求生第二季",
+      "normalizedBaseTitle": "超级雇佣兵荒岛求生",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_8d6ac9dab4",
+      "title": "屠龙：策2",
+      "normalizedBaseTitle": "屠龙策",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_1cb521d227",
+      "title": "雇佣兵荒岛求生爆火出圈第三季",
+      "normalizedBaseTitle": "雇佣兵荒岛求生爆火出圈",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_1169c41879",
+      "title": "梧桐巷",
+      "normalizedBaseTitle": "梧桐巷",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_c03f8ef487",
+      "title": "总裁的泪失禁体质",
+      "normalizedBaseTitle": "总裁的泪失禁体质",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "dr_68f24311dd",
+      "title": "扫黑2",
+      "normalizedBaseTitle": "扫黑",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_50a1d54c2e",
+      "title": "豪门月嫂，一不小心成了全家白月光 第三季",
+      "normalizedBaseTitle": "豪门月嫂，一不小心成了全家白月光",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_471bd849e0",
+      "title": "母凭子贵后被皇家宠上天4",
+      "normalizedBaseTitle": "母凭子贵后被皇家宠上天",
+      "season": 4,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_c96eb28cf4",
+      "title": "认下混混老爹，我一路青云第二季",
+      "normalizedBaseTitle": "认下混混老爹，我一路青云",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_ef935d2f3f",
+      "title": "凡骨3：破劫篇",
+      "normalizedBaseTitle": "凡骨3破劫篇",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_fb045e902b",
+      "title": "无人似你2",
+      "normalizedBaseTitle": "无人似你",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_6714f58bcf",
+      "title": "京婚浓瘾2.5",
+      "normalizedBaseTitle": "京婚浓瘾2.",
+      "season": 5,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_8e4632144b",
+      "title": "温夜潮湿2",
+      "normalizedBaseTitle": "温夜潮湿",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_0adee0e8c6",
+      "title": "我的房分你一半",
+      "normalizedBaseTitle": "我的房分你一半",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_2a773fd08c",
+      "title": "今夜越界相拥",
+      "normalizedBaseTitle": "今夜越界相拥",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_2c8e838ed9",
+      "title": "好想好想你",
+      "normalizedBaseTitle": "好想好想你",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_48ee8eae31",
+      "title": "温差反应",
+      "normalizedBaseTitle": "温差反应",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_11f8f0fec2",
+      "title": "京婚长夜",
+      "normalizedBaseTitle": "京婚长夜",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_5c4bc8871c",
+      "title": "非正常沦陷",
+      "normalizedBaseTitle": "非正常沦陷",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_c3e0bea02c",
+      "title": "白昼之月",
+      "normalizedBaseTitle": "白昼之月",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_38496a67c6",
+      "title": "恰逢时沁",
+      "normalizedBaseTitle": "恰逢时沁",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-01"
+      }
+    },
+    {
+      "id": "dr_f48c3ec350",
+      "title": "十八岁太奶奶驾到，重整家族荣耀第六部",
+      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第六部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_38c96bec15",
+      "title": "他深情侵入2",
+      "normalizedBaseTitle": "他深情侵入",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_720b0e1dca",
+      "title": "将门六姝2",
+      "normalizedBaseTitle": "将门六姝",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_d37a4f4caa",
+      "title": "朝朝暮暮2",
+      "normalizedBaseTitle": "朝朝暮暮",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_c3a81a22fb",
+      "title": "昼以继夜3",
+      "normalizedBaseTitle": "昼以继夜",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_f4800105e4",
+      "title": "京婚浓瘾3",
+      "normalizedBaseTitle": "京婚浓瘾",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_7da3f73a46",
+      "title": "东北话事人古代篇",
+      "normalizedBaseTitle": "东北话事人古代篇",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_bc3881961d",
+      "title": "父凭女贵，天降貔貅扶爹当皇帝2",
+      "normalizedBaseTitle": "父凭女贵，天降貔貅扶爹当皇帝",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_f340005f1f",
+      "title": "鱼群跟着游向陆地2",
+      "normalizedBaseTitle": "鱼群跟着游向陆地",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_a672b63562",
+      "title": "夏歌和弦",
+      "normalizedBaseTitle": "夏歌和弦",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_299846e39d",
+      "title": "女王第二季",
+      "normalizedBaseTitle": "女王",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_fd77baf94b",
+      "title": "步步登阶第三部",
+      "normalizedBaseTitle": "步步登阶第三部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_9a165de0a4",
+      "title": "顶级裙臣2",
+      "normalizedBaseTitle": "顶级裙臣",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_06c0224c7f",
+      "title": "万妖图录传：镇世篇",
+      "normalizedBaseTitle": "万妖图录传镇世篇",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_772699eaf0",
+      "title": "帝后也疯狂第三季",
+      "normalizedBaseTitle": "帝后也疯狂",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_f8f79bce29",
+      "title": "冬日恋悠悠",
+      "normalizedBaseTitle": "冬日恋悠悠",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_360b3f9523",
+      "title": "古银知晚",
+      "normalizedBaseTitle": "古银知晚",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_7a8d89759e",
+      "title": "金陵夜归人第二季",
+      "normalizedBaseTitle": "金陵夜归人",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_e5471136c8",
+      "title": "春潮夜渡",
+      "normalizedBaseTitle": "春潮夜渡",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-02"
+      }
+    },
+    {
+      "id": "dr_e276fa3fd3",
+      "title": "我在风花雪月里等你2",
+      "normalizedBaseTitle": "我在风花雪月里等你",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-03"
+      }
+    },
+    {
+      "id": "dr_7f177d581d",
+      "title": "皑如山上雪3",
+      "normalizedBaseTitle": "皑如山上雪",
+      "season": 3,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-03"
+      }
+    },
+    {
+      "id": "dr_7ae8f2f324",
+      "title": "太虚至尊第二季",
+      "normalizedBaseTitle": "太虚至尊",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-03"
+      }
+    },
+    {
+      "id": "dr_e2918a095e",
+      "title": "婚内约法三十章2",
+      "normalizedBaseTitle": "婚内约法三十章",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-03"
+      }
+    },
+    {
+      "id": "dr_33ae95ae0d",
+      "title": "朱门春闺2",
+      "normalizedBaseTitle": "朱门春闺",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-03"
+      }
+    },
+    {
+      "id": "dr_1b8591e35b",
+      "title": "夺风华2",
+      "normalizedBaseTitle": "夺风华",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-04"
+      }
+    },
+    {
+      "id": "dr_ad8a46a387",
+      "title": "若爱有归期",
+      "normalizedBaseTitle": "若爱有归期",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-04"
+      }
+    },
+    {
+      "id": "dr_ab09cccf5d",
+      "title": "绝地生还第四季",
+      "normalizedBaseTitle": "绝地生还",
+      "season": 4,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-04"
+      }
+    },
+    {
+      "id": "dr_adff295eec",
+      "title": "卧底",
+      "normalizedBaseTitle": "卧底",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "upcoming",
+        "expectedMonth": "2027-06"
+      }
+    },
+    {
+      "id": "dr_37cccd67c2",
+      "title": "王妈在顾家当保姆后全家只会搞笑了第二季",
+      "normalizedBaseTitle": "王妈在顾家当保姆后全家只会搞笑了",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [],
+      "schedule": {
+        "status": "delayed",
+        "expectedMonth": "2026-10"
+      }
+    }
+  ]
+}

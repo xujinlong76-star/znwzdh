@@ -248,6 +248,12 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     if (
       home.status() === 200 &&
       homeHtml.includes(`id="${SHORT_DRAMA_ID}"`) &&
+      // 单分类种子生效的硬证据：基线独有分类必须不在场。只查短剧在场
+      // 不够——分片索引被并行整包写失效后首页回落整包读，整包基线同样
+      // 含短剧且非 degraded，旧判据会误判种子已生效（2026-12-09 CI
+      // 分片 1/2、2/4 实证：种子「成功」但首页满是基线分类，AC-3.2/3.3
+      // 空态分支进不去）。
+      !homeHtml.includes('id="reg-ai-tools"') &&
       !homeHtml.includes('导航数据暂时取不到')
     ) {
       break;
@@ -268,6 +274,10 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
     '播种后 120 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
   ).toBe(true);
+  expect(
+    homeHtml.includes('id="reg-ai-tools"'),
+    '播种后首页仍含基线分类 reg-ai-tools（单分类索引未生效，首页在回落整包读）',
+  ).toBe(false);
   expect(
     homeHtml.includes('导航数据暂时取不到'),
     '播种后首页仍是 degraded 态（导航读仍在回退构建期基线）',

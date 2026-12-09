@@ -399,7 +399,7 @@ export async function findBetterAuthUserByIdentity(repo: Repository, identity: s
   const aliases = await listUserIdentityAliases(repo, identity);
   for (const alias of aliases) {
     const rows = await repo.raw(
-      "SELECT id, name, email, email_verified, image, password_version FROM user WHERE id = ? LIMIT 1",
+      "SELECT id, name, email, email_verified, image, password_version FROM \"user\" WHERE id = ? LIMIT 1",
       [alias],
     );
     const row = rows[0];

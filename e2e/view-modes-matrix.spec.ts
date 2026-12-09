@@ -183,10 +183,21 @@ async function switchViewModeViaToolbar(
   // 触发器被搜索层遮住，:visible 恒空），页面也可能停在滚动中途
   // （2026-12-09 CI 分片 3/4 两轮实证）。切换前先收起搜索面板并
   // 回顶，再以水合级预算等触发器可见，断言意图不变。
-  await page.keyboard.press('Escape').catch(() => {})
-  const collapseSearch = page.getByRole('button', { name: '收起搜索' })
-  if (await collapseSearch.isVisible().catch(() => false)) {
-    await collapseSearch.click({ timeout: 5_000 }).catch(() => {})
+  // 收起按钮有两个同名近似（「收起搜索」/「收起搜索面板」），非精确
+  // 匹配会撞严格模式被 catch 吞掉、面板收不掉（同轮 error-context
+  // 实证仍 [expanded]）。精确匹配逐个试 + Escape，轮询到触发器
+  // 可见为止；仍以 60s 断言兜底，断言意图不变。
+  const collapseDeadline = Date.now() + 30_000
+  while (Date.now() < collapseDeadline) {
+    if (await trigger.isVisible().catch(() => false)) break
+    for (const name of ['收起搜索', '收起搜索面板']) {
+      const btn = page.getByRole('button', { name, exact: true })
+      if (await btn.isVisible().catch(() => false)) {
+        await btn.click({ timeout: 5_000 }).catch(() => {})
+      }
+    }
+    await page.keyboard.press('Escape').catch(() => {})
+    await page.waitForTimeout(500)
   }
   await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {})
   await expect(trigger).toBeVisible({ timeout: 60_000 })

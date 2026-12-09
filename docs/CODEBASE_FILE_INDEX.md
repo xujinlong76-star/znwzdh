@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T12:26:20.478Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T13:43:52.811Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 197 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11715** | **5043** | **6671** |
+| **合计** | **11717** | **5043** | **6671** |
 
 ## `根级文件`
 
@@ -4240,7 +4240,7 @@
 | `e2e/first-visit-module-toggle.spec.ts` | 237 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 406 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |
-| `e2e/first-visit-trust.spec.ts` | 328 |
+| `e2e/first-visit-trust.spec.ts` | 346 |
 | `e2e/fixtures/cat-media/README.md` | 66 |
 | `e2e/front-pages.spec.ts` | 67 |
 | `e2e/global-setup.ts` | 32 |
@@ -4269,7 +4269,7 @@
 | `e2e/user-center-audit.spec.ts` | 241 |
 | `e2e/user-center-authed.spec.ts` | 70 |
 | `e2e/user-center.spec.ts` | 216 |
-| `e2e/videos-smoke.spec.ts` | 239 |
+| `e2e/videos-smoke.spec.ts` | 250 |
 | `e2e/view-modes-matrix.spec.ts` | 648 |
 | `e2e/workbench.spec.ts` | 47 |
 

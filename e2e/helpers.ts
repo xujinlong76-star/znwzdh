@@ -204,7 +204,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
     return m ? Number(m[1]) : 424242;
   }
-  async function writeSeed(version: number) {
+  async function writeSeed(): Promise<number> {
     // 整包文档与分片同写同一份单分类数据：并行站点写持续递增
     // data_version 时，分片索引版本瞬间落后、目录读回落整包——整包
     // 若仍是基线，首页恒含基线分类、120s 轮询永不收敛（2026-12-09
@@ -222,6 +222,11 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
       },
     });
     expect(rd.status(), `整包种子写入失败: ${await rd.text()}`).toBe(200);
+    // 整包写同步站点表会递增 data_version：分片版本必须在整包写
+    // 之后取，且索引必须与分片用同一版本——分开取会撕裂
+    // （index v2 / shard v1），目录读校验不过恒回落整包
+    // （2026-12-09 CI 分片 4/4 实证：整包同写后仍不收敛）。
+    const version = await currentNavVersion();
     const shard = {
       kind: 'navhub-navigation-cat',
       sourceVersion: version,
@@ -234,11 +239,12 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
       data: { path: navShardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
     });
     expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
+    return version;
   }
-  await writeSeed(await currentNavVersion());
+  const seedVersion = await writeSeed();
   const idx = {
     kind: 'navhub-navigation-index',
-    sourceVersion: await currentNavVersion(),
+    sourceVersion: seedVersion,
     totalItems: itemCount,
     categories: [
       { id: SHORT_DRAMA_ID, title: cat.title, shardPaths: [navShardPath(SHORT_DRAMA_ID)], itemCount },
@@ -288,8 +294,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     if (Date.now() >= deadline) break;
     if (Date.now() - lastReassert >= 5_000) {
       lastReassert = Date.now();
-      const v = await currentNavVersion();
-      await writeSeed(v);
+      const v = await writeSeed();
       await req.put(`${base}/api/storage`, {
         data: { path: NAV_INDEX_PATH, content: JSON.stringify({ ...idx, sourceVersion: v }) },
       });

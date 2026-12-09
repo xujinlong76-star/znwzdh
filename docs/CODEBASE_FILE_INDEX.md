@@ -4858,7 +4858,7 @@
 | `scripts/check-component-contracts.mjs` | 274 |
 | `scripts/check-core-mirrors.mjs` | 457 |
 | `scripts/check-core-mirrors.test.ts` | 356 |
-| `scripts/check-coverage.mjs` | 521 |
+| `scripts/check-coverage.mjs` | 539 |
 | `scripts/check-coverage.test.ts` | 285 |
 | `scripts/check-csp-headers.mjs` | 134 |
 | `scripts/check-csp-headers.test.ts` | 117 |

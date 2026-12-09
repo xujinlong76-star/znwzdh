@@ -94,11 +94,19 @@ function safeBase64Decode(candidate: string): { decoded: string; reEncoded: stri
  */
 function tryParseBase64(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
-  const explicitDecode = trimmed.startsWith('b64:') || trimmed.startsWith('base64:');
-  const explicitEncode = trimmed.startsWith('b64e:') || trimmed.startsWith('base64e:');
+  // 空面板示例 chip 用 `@b64 Hello`（@ 是 chip 上的编解码标记）：行首的 @ 去掉
+  // 后 `b64 <文本>`（无冒号、空格分隔）按显式编码走；`b64:` / `b64e:` 冒号
+  // 形式不变；其余逻辑一字不动。
+  const normalized = trimmed.replace(/^@(?=b64|base64)/, '');
+  const explicitDecode = normalized.startsWith('b64:') || normalized.startsWith('base64:');
+  const explicitEncode =
+    normalized.startsWith('b64e:') ||
+    normalized.startsWith('base64e:') ||
+    /^b64\s+\S/.test(normalized) ||
+    /^base64\s+\S/.test(normalized);
 
   if (explicitEncode) {
-    const raw = trimmed.replace(/^(b64e:|base64e:)\s*/, '');
+    const raw = normalized.replace(/^(b64e:\s*|base64e:\s*|b64\s+|base64\s+)/, '');
     if (!raw) return null;
     try {
       const encoded = safeBase64Encode(raw);
@@ -116,7 +124,7 @@ function tryParseBase64(input: string): SpeculativeIntentResult | null {
   }
 
   const candidate = explicitDecode
-    ? trimmed.replace(/^(b64:|base64:)\s*/, '')
+    ? normalized.replace(/^(b64:|base64:)\s*/, '')
     : trimmed;
 
   // 必须满足 Base64 字符集与最小长度（非显式指令需至少8位且非纯数字）
@@ -208,6 +216,29 @@ function tryParseDateToTimestamp(input: string): SpeculativeIntentResult | null 
 // 试把输入解析为 Unix 时间戳（10 位秒或 13 位毫秒，可带 ts:/time: 前缀），2000–2050 年之外不认
 function tryParseTimestamp(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
+  // 快捷词：`now` / `ts` / `timestamp` / `当前时间` = 此刻（空面板示例 chip
+  // 与即输即算示例条都用 `now`；此前只有纯数字能进时间戳，`now` 是死 chip）。
+  if (/^(now|ts|timestamp|当前时间)$/i.test(trimmed)) {
+    const ms = Date.now();
+    const date = new Date(ms);
+    const iso = date.toISOString();
+    const local = date.toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' });
+    return {
+      type: 'timestamp',
+      title: 'Unix 时间戳转换',
+      subtitle: '当前时间',
+      previewValue: `${local} (${iso})`,
+      actionLabel: '复制 ISO 时间',
+      copyValue: iso,
+      details: {
+        '本地时间': local,
+        'UTC 时间': iso,
+        '相对时间': '刚刚',
+        'Unix 秒': Math.floor(ms / 1000).toString(),
+        'Unix 毫秒': ms.toString(),
+      },
+    };
+  }
   const explicit = trimmed.startsWith('ts:') || trimmed.startsWith('time:');
   const numStr = explicit ? trimmed.replace(/^(ts:|time:)\s*/, '') : trimmed;
 

@@ -62,7 +62,7 @@ describe('回收站页：入口齐全', () => {
     expect(effectAt).toBeGreaterThan(refreshCloudAt)
     expect(effectEnd).toBeGreaterThan(effectAt)
     const mountEffect = trashPage.slice(effectAt, effectEnd)
-    expect(mountEffect).toContain('setLocalState(pruneExpiredTrash(readTrash()))')
+    expect(mountEffect).toContain('setLocalState(pruneExpiredTrash(readTrash(), Date.now()))')
     expect(mountEffect).not.toContain('writeTrash(')
   })
 

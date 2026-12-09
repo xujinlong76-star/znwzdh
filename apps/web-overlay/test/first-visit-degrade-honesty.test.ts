@@ -91,7 +91,10 @@ describe('AC-3.1a · NavigationContent：降级 + 空分类时只保留降级条
   const src = stripComments(read(FILE))
 
   it('degradedCatalog 是可选 prop，缺省 false（缺省 = 不渲染）', () => {
-    expect(src).toContain('degradedCatalog?: boolean')
+    // #487（a508c5dd）：NavigationContentProps 类型抽到 navigation-content-support.tsx，
+    // 类型声明改读 support 文件；缺省值与降级块仍在 navigation-content.tsx 里钉。
+    const propsSrc = stripComments(read('src/components/navigation-content-support.tsx'))
+    expect(propsSrc).toContain('degradedCatalog?: boolean')
     expect(src).toMatch(/degradedCatalog\s*=\s*false/)
   })
 
@@ -131,8 +134,16 @@ describe('AC-3.1a · NavigationContent：降级 + 空分类时只保留降级条
 describe('AC-3.1a · 数据来源：服务端 degraded 必须一路传到 degradedCatalog', () => {
   const page = stripComments(read('src/app/page.tsx'))
 
-  it('getData() 返回对象携带 degraded（来自 loadNavigationCatalog().degraded）', () => {
-    expect(page).toContain('degraded: navigationLoad.degraded')
+  // R7 改写（2026-11-30 短剧分支）：getData() 在 load 与返回之间插入了
+  // repairCatalogWithDoc（分片缺根时整包补回，见 navigation-catalog-read.ts）。
+  // repair 只换 data、原样透传 degraded（degraded 时直接 return load，补回时
+  // {...load} 展开），所以返回的是 repaired.degraded 而非 navigationLoad.degraded；
+  // 旧断言钉的是变量名而非数据流，分支改动后失效。意图不变：degraded 仍一路传到
+  // degradedCatalog；透传本身由 navigation-catalog-read.test.ts 的
+  // repairCatalogWithDoc 专测覆盖。
+  it('getData() 经 repairCatalogWithDoc 后返回对象携带 degraded（透传自 loadNavigationCatalog().degraded）', () => {
+    expect(page).toContain('repairCatalogWithDoc(navigationLoad)')
+    expect(page).toContain('degraded: repaired.degraded')
   })
 
   it('首页解构出 degraded 并传给 NavigationContent', () => {

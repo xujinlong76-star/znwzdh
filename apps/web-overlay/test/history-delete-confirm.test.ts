@@ -238,7 +238,8 @@ describe('U-233：11-19 今日行注释为 3 项（含天津成绩复核）', ()
   })
 })
 
-const NAVHUB_API = overlaySource('src/lib/navhub-api.ts')
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/history.ts，读入口+子模块合并源码，断言意图不变。
+const NAVHUB_API = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/history.ts')
 const RESURFACE_VISITS = overlaySource('src/lib/resurface-visits.ts')
 
 /** 截取 fetchVisitsPage 体（从导出声明起到下一节「画像」注释之前）。 */

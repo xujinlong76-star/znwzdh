@@ -51,26 +51,26 @@ describe("命名规则", () => {
   it("时效轴词被拒，并说明该用什么替代", async () => {
     const res = await postCategory({ title: "热门AI工具" });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/freshness/);
-    expect(res.body.error).toMatch(/编辑精选/);
+    expect(res.body.message).toMatch(/freshness/);
+    expect(res.body.message).toMatch(/编辑精选/);
   });
 
   it("受众轴词被拒", async () => {
     const res = await postCategory({ title: "投资者工具包" });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/audience/);
+    expect(res.body.message).toMatch(/audience/);
   });
 
   it("视觉宽度超限被拒", async () => {
     const res = await postCategory({ title: "企业级协同办公与项目管理平台" });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/视觉宽度/);
+    expect(res.body.message).toMatch(/视觉宽度/);
   });
 
   it("英文名过长被拒（中文名合规也一样拒）", async () => {
     const res = await postCategory({ title: "效率办公", titleEn: "Enterprise Collaboration And Project Management Productivity Suite" });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/英文名/);
+    expect(res.body.message).toMatch(/英文名/);
   });
 
   it("主题名「海外」不受语言轴误伤", async () => {
@@ -85,7 +85,7 @@ describe("仓储层守卫映射成 400", () => {
     expect(first.status).toBe(201);
     const dup = await postCategory({ title: "重名子级", parentId: "guard-parent" });
     expect(dup.status).toBe(400);
-    expect(dup.body.error).toMatch(/同级/);
+    expect(dup.body.message).toMatch(/同级/);
     // 跨父同名仍然允许（每父唯一，不是全局唯一）
     expect((await postCategory({ title: "重名子级" })).status).toBe(201);
   });
@@ -96,14 +96,14 @@ describe("仓储层守卫映射成 400", () => {
     const b = await postCategory({ title: "乙子", parentId: parent.body.id });
     const res = await app.inject({ method: "PATCH", url: `/api/categories/${b.body.id}`, payload: { title: "甲子" } });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toMatch(/同级/);
+    expect(res.json().message).toMatch(/同级/);
   });
 
   it("PATCH 带违规名 → 400（改名要过命名规则）", async () => {
     const created = await postCategory({ title: "待规范类目" });
     const res = await app.inject({ method: "PATCH", url: `/api/categories/${created.body.id}`, payload: { title: "常用推荐" } });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toMatch(/freshness/);
+    expect(res.json().message).toMatch(/freshness/);
   });
 });
 

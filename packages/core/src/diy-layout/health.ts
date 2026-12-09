@@ -22,7 +22,7 @@ export interface LayoutHealthReport {
  * 评估当前排版方案的人机工程学健康度与信息架构质量
  */
 export function evaluateLayoutErgonomics<
-  TCat extends { id: string; title: string; items?: any[]; subCategories?: any[] }
+  TCat extends { id: string; title: string; items?: unknown[]; subCategories?: Array<{ items?: unknown[] }> }
 >(categories: TCat[], options: CategoryLayoutOptions = {}): LayoutHealthReport {
   const { pinnedCategoryIds = [], hiddenCategoryIds = [] } = options
 

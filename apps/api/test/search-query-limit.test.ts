@@ -106,7 +106,7 @@ describe("查询词长度：/api/search 与 /api/me/import 同一口径", () => 
       searchHistory: { items: [{ query: "长".repeat(MAX + 1) }] },
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("备份");
+    expect(res.json().message).toContain("备份");
     expect((await ctx.repo.listSearchHistory(USER, 10)).length).toBe(before);
     const folders = await ctx.repo.listFavoriteFolders(USER);
     expect(folders.some((f) => f.name === "不该被写入的夹子")).toBe(false);

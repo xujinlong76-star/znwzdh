@@ -1,5 +1,8 @@
-import { cache } from 'react'
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { Skeleton } from '@/components/ui/skeleton'
 import { PageShell } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -23,18 +26,21 @@ import HotView from './hot-view'
  * 缓存让重复抓取不再每次打穿中枢排序查询。
  */
 
-/** 榜单条目数实算（cached 60s，与页面 loadHot 同源同缓存）：数字只来自真实返回长度 */
-const getHotCounts = cache(async (): Promise<{ siteEntries: number; pluginEntries: number } | null> => {
+/** 榜单条目数实算（use cache 60s，与页面 loadHot 同源同缓存）：数字只来自真实返回长度 */
+async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: number } | null> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [trending, plugins] = await Promise.all([
-    hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 60),
-    hubGet<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 60),
+    hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0),
+    hubGet<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0),
   ])
   if (!trending || !Array.isArray(trending.hits)) return null
   return {
     siteEntries: trending.hits.length,
     pluginEntries: plugins && Array.isArray(plugins.items) ? plugins.items.length : 0,
   }
-})
+}
 
 // 热榜页元信息：描述含实时站点数（取自 getHotCounts）。
 export async function generateMetadata(): Promise<Metadata> {
@@ -54,7 +60,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 type RankHit = { site: HubSite }
 
@@ -67,31 +73,48 @@ type HubPluginsResponse = { items: HubPluginItem[]; total: number }
  */
 const PLUGIN_RANK_LIMIT = 5
 
+/**
+ * Cache Components 分档取数（试点）：
+ * - 榜单段（站点榜 + 插件四榜）：'use cache' 60s，与中枢 /api/rank/* maxAge 对齐；
+ * - 分类名段：'use cache' 3600s（低频变更，独立分档不被榜单刷新连带）；
+ * 两段都打 HUB_CACHE_TAG，写侧 revalidateTag 主动失效；内部 hubGet 传 0
+ * 不叠 fetch Data Cache，避免双轨不一致。失败各自降级为空数组（口径不变）。
+ */
+async function loadHotRanks() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const [trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes] =
+    await Promise.all([
+      hubGet<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0),
+      hubGet<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0),
+      hubGet<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0),
+      hubGet<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0),
+      hubGet<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0),
+      hubGet<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0),
+    ])
+  return { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes }
+}
+
+async function loadCategoryNames() {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
+  cacheTag(HUB_CACHE_TAG)
+  // 2026-11-21：取分类表用于卡片标签清洗——/hot 的站点卡此前直接渲染
+  // site.tags 原始值，于是 # ai-编程 / # 对话ai / # ai赋能 这类分类 slug
+  // 和大小写失范标签直接漏到界面。清洗需要"分类名集合"做重复判定。
+  const categoriesRes = await hubGet<
+    Array<{ title?: string; name?: string; subcategories?: Array<{ title?: string; name?: string }> }>
+  >('/api/categories', 0)
+  return categoriesRes
+}
+
 /** 两个榜单共用一次服务端取数；失败各自降级为空数组 */
 async function loadHot() {
   const [
-    trendingRes,
-    freshRes,
-    pluginTrendingRes,
-    pluginPopularRes,
-    pluginRatingRes,
-    pluginFreshRes,
+    { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes },
     categoriesRes,
-  ] = await Promise.all([
-      hubGet<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 60),
-      hubGet<{ hits: RankHit[] }>('/api/rank/new?limit=30', 60),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 60),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 60),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 60),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 60),
-      // 2026-11-21：取分类表用于卡片标签清洗——/hot 的站点卡此前直接渲染
-      // site.tags 原始值，于是 # ai-编程 / # 对话ai / # ai赋能 这类分类 slug
-      // 和大小写失范标签直接漏到界面。清洗需要"分类名集合"做重复判定。
-      hubGet<Array<{ title?: string; name?: string; subcategories?: Array<{ title?: string; name?: string }> }>>(
-        '/api/categories',
-        3600,
-      ),
-    ])
+  ] = await Promise.all([loadHotRanks(), loadCategoryNames()])
   /**
    * 收集全部分类名（一级 + 二级）供卡片标签清洗使用。
    *
@@ -139,7 +162,42 @@ async function loadHot() {
  *
  * 数据来源：服务端 loadHot（趋势/新站/插件排行）。
  */
-export default async function HotPage({
+export default function HotPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  return (
+    <>
+      <PageShell as="main" id="main-content" width="list">
+        <Breadcrumbs
+          items={[
+            { label: '首页', path: '/' },
+            { label: '热榜', path: '/hot' },
+          ]}
+        />
+        <Suspense fallback={<HotBodySkeleton />}>
+          <HotBody searchParams={searchParams} />
+        </Suspense>
+      </PageShell>
+      <Footer />
+    </>
+  )
+}
+
+function HotBodySkeleton() {
+  return (
+    <div aria-hidden className="space-y-4">
+      <Skeleton className="h-10 rounded-xl" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Skeleton className="h-56 rounded-xl" />
+        <Skeleton className="h-56 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+async function HotBody({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -158,28 +216,17 @@ export default async function HotPage({
   const { trending, fresh, recomputedAt, degraded, pluginRankings, pluginDegraded, categoryNames } =
     await loadHot()
   return (
-    <>
-      <PageShell as="main" id="main-content" width="list">
-        <Breadcrumbs
-          items={[
-            { label: '首页', path: '/' },
-            { label: '趋势榜单', path: '/hot' },
-          ]}
-        />
-        <HotView
-          initialTrending={trending}
-          initialFresh={fresh}
-          recomputedAt={recomputedAt}
-          degraded={degraded}
-          initialPluginRankings={pluginRankings}
-          pluginDegraded={pluginDegraded}
-          initialTab={initialTab}
-          initialFilterQuery={initialFilterQuery}
-          initialDomain={initialDomain}
-          categoryNames={categoryNames}
-        />
-      </PageShell>
-      <Footer />
-    </>
+    <HotView
+      initialTrending={trending}
+      initialFresh={fresh}
+      recomputedAt={recomputedAt}
+      degraded={degraded}
+      initialPluginRankings={pluginRankings}
+      pluginDegraded={pluginDegraded}
+      initialTab={initialTab}
+      initialFilterQuery={initialFilterQuery}
+      initialDomain={initialDomain}
+      categoryNames={categoryNames}
+    />
   )
 }

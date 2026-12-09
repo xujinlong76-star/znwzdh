@@ -795,7 +795,16 @@ describe("次世代 Agentic 工具：架构配方与选型对比", () => {
     const res = await handlers.resolve_wayback({ url: "https://example.com/dead-page" }, READONLY);
     const body = payload(res);
     expect(body.targetUrl).toBe("https://example.com/dead-page");
-    expect(body.recoveryUrl).toContain("web.archive.org/web");
+    // P0-4 同型修复：snapshotUrl/recoveryUrl 是「真有快照」的证据字段。
+    // 有快照时必须是真实快照链接；无快照（或离线查不到）时必须为 null，
+    // 不能用通配链接冒充存档。saveUrl 恒给（那是「去存档」的入口）。
+    if (body.available) {
+      expect(body.recoveryUrl).toContain("web.archive.org/web");
+      expect(body.snapshotUrl).toContain("web.archive.org/web");
+    } else {
+      expect(body.recoveryUrl).toBeNull();
+      expect(body.snapshotUrl).toBeNull();
+    }
     expect(body.saveUrl).toContain("web.archive.org/save");
   });
 

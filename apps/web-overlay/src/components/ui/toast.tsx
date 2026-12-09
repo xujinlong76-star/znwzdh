@@ -10,7 +10,9 @@ const ToastProvider = ToastPrimitives.Provider
 const ToastViewport = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Viewport>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Viewport>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
@@ -20,7 +22,8 @@ const ToastViewport = React.forwardRef<
     )}
     {...props}
   />
-))
+  )
+})
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName
 
 const toastVariants = cva(
@@ -44,11 +47,18 @@ const Toast = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Root> &
     VariantProps<typeof toastVariants>
 >(({ className, variant, ...props }, ref) => {
+  "use memo"
   return (
     <ToastPrimitives.Root
       ref={ref}
-      className={cn(toastVariants({ variant }), className)}
       {...props}
+      className={cn(toastVariants({ variant }), className)}
+      // 批 F B12：toast 播报口径统一——destructive 用 alert/assertive（读屏
+      // 立即播报），其余 status/polite；调用方显式传 role/aria-live 时以其为准。
+      // 注意顺序：{...props} 在前，显式 role/aria-live 在后，否则 props 里
+      // 未传的 role: undefined 会把默认值覆盖掉。
+      role={props.role ?? (variant === 'destructive' ? 'alert' : 'status')}
+      aria-live={props['aria-live'] ?? (variant === 'destructive' ? 'assertive' : 'polite')}
     />
   )
 })
@@ -57,7 +67,9 @@ Toast.displayName = ToastPrimitives.Root.displayName
 const ToastAction = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Action>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Action>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
@@ -66,13 +78,16 @@ const ToastAction = React.forwardRef<
     )}
     {...props}
   />
-))
+  )
+})
 ToastAction.displayName = ToastPrimitives.Action.displayName
 
 const ToastClose = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Close>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Close>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
@@ -80,35 +95,44 @@ const ToastClose = React.forwardRef<
       className
     )}
     toast-close=""
+    // 批 F B12：关闭按钮此前是无名按钮（只有 X 图标）；给中文无障碍名。
+    aria-label="关闭通知"
     {...props}
   >
     <X className="h-4 w-4" />
   </ToastPrimitives.Close>
-))
+  )
+})
 ToastClose.displayName = ToastPrimitives.Close.displayName
 
 const ToastTitle = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Title>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Title>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <ToastPrimitives.Title
     ref={ref}
     className={cn("text-sm font-semibold", className)}
     {...props}
   />
-))
+  )
+})
 ToastTitle.displayName = ToastPrimitives.Title.displayName
 
 const ToastDescription = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Description>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Description>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <ToastPrimitives.Description
     ref={ref}
     className={cn("text-sm opacity-90", className)}
     {...props}
   />
-))
+  )
+})
 ToastDescription.displayName = ToastPrimitives.Description.displayName
 
 type ToastProps = React.ComponentPropsWithoutRef<typeof Toast>

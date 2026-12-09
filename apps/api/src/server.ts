@@ -3,7 +3,7 @@
  *
  * 业务路由已按域拆分至 ./routes/*.ts（升级改造方案 P1-3：原 2600+ 行单体按域拆为
  * 24 个路由插件 + shared/metrics，行为逐字节一致，OpenAPI 由 onRoute hook 同源收集，
- * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 59 个路由插件，截至 2026-11-14）。
+ * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus } from "./error-envelope.ts";
+import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, sendError, type RateLimitQuota } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   OPEN_MODE_SCOPES,
@@ -41,7 +41,13 @@ import {
   type RouteScope,
 } from "./auth.ts";
 import { healthRoutes } from "./routes/health.ts";
-import { identityOf, hasCrossIdentityBody, isUserDomainWritePath } from "./routes/shared.ts";
+import {
+  identityOf,
+  hasCrossIdentityBody,
+  isUserDomainWritePath,
+  userDomainWriteAllowed,
+  userDomainWritePolicyFor,
+} from "./routes/shared.ts";
 import { verifyIdentityHeaders } from "./identity-signature.ts";
 import { searchRoutes } from "./routes/search.ts";
 import { siteRoutes } from "./routes/sites.ts";
@@ -85,6 +91,7 @@ import { tokenRoutes } from "./routes/tokens.ts";
 import { workspacesRoutes } from "./routes/workspaces.ts";
 import { healthAuditRoutes } from "./routes/health-audit.ts";
 import { linkHealthRoutes } from "./routes/link-health.ts";
+import { importHealthRoutes } from "./routes/import-health.ts";
 import { graphRoutes } from "./routes/graph.ts";
 import { archiveRoutes } from "./routes/archive.ts";
 import { backupRoutes } from "./routes/backup.ts";
@@ -104,8 +111,10 @@ import { hotlistRoutes } from "./routes/hotlist.ts";
 import { newsRoutes } from "./routes/news.ts";
 import { dramaCalendarRoutes } from "./routes/drama-calendar.ts";
 import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
+import { dramaUnifiedRoutes } from "./routes/drama-unified.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { assetRoutes } from "./routes/assets.ts";
+import { screenshotRoutes } from "./routes/screenshots.ts";
 import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
@@ -372,6 +381,23 @@ export async function buildServer(ctx: AppContext) {
         req.headers[INTERNAL_TOKEN_HEADER] as string | string[] | undefined,
         ctx.config.internalToken
       ),
+    // B9：超限不再抛插件默认的英文 Error（"Rate limit exceeded, retry in ..."）。
+    // errorResponseBuilder 把限流器当时的真实状态（max/ttl 毫秒）挂在错误对象上，
+    // setErrorHandler 再把它渲染进统一包络的 quota 字段；秒数口径与插件下发的
+    // retry-after / x-ratelimit-reset 头一致（ceil(ttl/1000)，见 @fastify/rate-limit
+    // 的 applyRateLimit）。message 用中文，客户端不用解析英文文案猜等待时间。
+    errorResponseBuilder: (_req, context) => {
+      const retryAfterSeconds = Math.max(1, Math.ceil(context.ttl / 1000));
+      const err = new Error("请求过于频繁，请稍后再试");
+      (err as Error & { statusCode: number }).statusCode = 429;
+      (err as Error & { quota: RateLimitQuota }).quota = {
+        limit: context.max,
+        remaining: 0,
+        resetAfterSeconds: retryAfterSeconds,
+        retryAfterSeconds,
+      };
+      return err;
+    },
   });
 
   /* ---------------------------- 安全响应头（升级 #7 纵深，不引入 helmet 依赖） ---------------------------- */
@@ -507,6 +533,13 @@ export async function buildServer(ctx: AppContext) {
           existingUrl: (err as { existingUrl?: unknown }).existingUrl,
         }
       : (err as { validation?: unknown }).validation;
+    // B9：限流器抛出的错误自带当时的配额状态（见上方 errorResponseBuilder），
+    // 透传进包络的 quota 字段；Retry-After 头插件已下发，这里只在缺失时按
+    // quota 补一个，保证客户端总能拿到等待秒数。
+    const quota = (err as { quota?: RateLimitQuota }).quota;
+    if (safeStatus === 429 && quota?.retryAfterSeconds !== undefined && reply.getHeader("retry-after") === undefined) {
+      reply.header("retry-after", String(Math.max(1, Math.ceil(quota.retryAfterSeconds))));
+    }
     reply.code(safeStatus).send(buildErrorEnvelope({
       status: safeStatus,
       code: invalidCursor
@@ -522,7 +555,32 @@ export async function buildServer(ctx: AppContext) {
       // 拿 body 里的 id 必须能查到日志。
       requestId: (req as unknown as { requestId?: string }).requestId ?? req.id,
       retryable: isRetryableStatus(safeStatus),
+      quota,
     }));
+  });
+
+
+  // 错误包络归一化安全网（DS1204-B4）：路由层仍有 inline 错误返回
+  // （裸 {error:人话}、{success:false,message} 等旧形状），逐个迁移
+  // 生产者是长尾工程；这里在发送前给 JSON 错误体补齐统一包络缺失字段
+  // （ok/code/message/requestId/retryable），已有字段不改值，保证客户端
+  // 契约不依赖每个生产者是否已迁移。守卫见 error-envelope-coverage.test.ts。
+  // 豁免：/api/auth/* 由 better-auth 原生 handler 自有形状（且 hijack
+  // 原始响应本就不经 onSend）；非 JSON/流式/HEAD 空体自然跳过。
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (reply.statusCode < 400 || typeof payload !== "string" || payload === "") return payload;
+    if (req.url.startsWith("/api/auth/")) return payload;
+    const ctype = String(reply.getHeader("content-type") ?? "");
+    if (!ctype.includes("json")) return payload;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return payload;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return payload;
+    const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
+    return JSON.stringify(normalizeErrorBody(reply.statusCode, parsed as Record<string, unknown>, requestId));
   });
 
   /* ---------------------------- OpenAPI 路由收集 ---------------------------- */
@@ -772,7 +830,7 @@ export async function buildServer(ctx: AppContext) {
               .catch(() => {
                 // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
               });
-            reply.code(403).send({ error: PERSONAL_WRITE_DENIED_MESSAGE });
+            reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
             return;
           }
           void ctx.repo.touchApiToken(openRecord.id).catch(() => {
@@ -827,7 +885,7 @@ export async function buildServer(ctx: AppContext) {
       // public 路由匿名放行（开放模式行为不变；鉴权模式下持票挂载见下）
       if (required === "public") return;
       void auditAuthFailure("auth.missing_token", "缺少 Bearer token，要求 " + required);
-      return reply.code(401).send({ error: "缺少 Bearer token（该路由要求 " + required + " 权限）" });
+      return reply.send(sendError(reply, 401, undefined, "缺少 Bearer token（该路由要求 " + required + " 权限）"));
     }
 
     // 引导 token / 管理端凭据：内存比对，视同 admin。
@@ -853,13 +911,13 @@ export async function buildServer(ctx: AppContext) {
       // 身份路由仍会被 identityAllowed 拦下）；管理面保持 401 + 审计。
       if (required === "public") return;
       void auditAuthFailure("auth.invalid_token", "token 无效 / 已过期 / 已吊销");
-      return reply.code(401).send({ error: "token 无效或已过期" });
+      return reply.send(sendError(reply, 401, undefined, "token 无效或已过期"));
     }
     const tokenScopes = parseScopes(Array.isArray(record.scopes) ? record.scopes.join(",") : String(record.scopes ?? ""));
     // public 路由不做 scope 门槛：任意有效 token 挂载身份（供 identityAllowed 区分匿名与持票用户）
     if (required !== "public" && !scopeSatisfies(tokenScopes, required)) {
       void auditAuthFailure("auth.scope_denied", "需要 " + required + "，当前 " + tokenScopes.join(","), record.id);
-      return reply.code(403).send({ error: "token 的 scope 不足以执行该操作（需要 " + required + "，当前 " + tokenScopes.join(",") + "）" });
+      return reply.send(sendError(reply, 403, undefined, "token 的 scope 不足以执行该操作（需要 " + required + "，当前 " + tokenScopes.join(",") + "）"));
     }
 
     // 鉴权通过：写入真实身份，审计从这一刻起记录「谁」而不是笼统的 "api"
@@ -890,14 +948,50 @@ export async function buildServer(ctx: AppContext) {
         "个人令牌不得触达实例级写面：" + req.url,
         record.id,
       );
-      return reply.code(403).send({
-        error: PERSONAL_WRITE_DENIED_MESSAGE,
-      });
+      return reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
     }
 
     void ctx.repo.touchApiToken(record.id).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
     });
+  });
+
+  /**
+   * 用户域写面统一门禁（P0-3）：scope=public 的用户域写路由（crdt/
+   * workspaces/ai-config/news/compare-snapshots/插件 p3·p4）此前只靠
+   * handler 里的 identityTrusted 把关，而只读个人令牌同样可信——持
+   * read 令牌即可写入。按 shared.ts 的 USER_DOMAIN_WRITE_POLICY 策略表
+   * 在 onRequest 统一拦截：个人令牌缺 write/admin（favorites 域另算）
+   * 一律 403。会话/BFF/签名身份无 ownerIdentity，恒放行（与 handler
+   * 内 userDomainWriteAllowed 同口径）。
+   *
+   * 放在 onRequest 而非 preHandler：坏 JSON 在 body 解析阶段就会 400，
+   * preHandler 来不及拒绝，会把授权失败伪装成参数错误（与 me 插件
+   * 级门禁同一理由）。必须 return Reply 停链，裸 send 不停处理器。
+   */
+  app.addHook("onRequest", async (req, reply) => {
+    const domain = userDomainWritePolicyFor(req.method, req.routeOptions?.url);
+    if (!domain) return;
+    if (userDomainWriteAllowed(req as never, domain)) return;
+    const auth = (req as { auth?: { scopes?: string[]; tokenId?: string; actor?: string } }).auth;
+    const scopes = auth?.scopes ?? [];
+    const favoritesOnly =
+      scopes.includes("favorites") && !scopes.includes("write") && !scopes.includes("admin");
+    void ctx.repo
+      .audit({
+        ip: req.ip,
+        actor: auth?.actor ?? "anonymous",
+        actorKind: "user",
+        action: "auth.readonly_token_write_denied",
+        target: auth?.tokenId,
+        diff: { path: req.url, method: req.method, domain },
+      })
+      .catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+    return reply
+      .code(403)
+      .send({ error: favoritesOnly ? "当前令牌仅可写收藏，无法执行该操作" : "当前令牌为只读，无法执行写操作" });
   });
 
   /**
@@ -935,7 +1029,7 @@ export async function buildServer(ctx: AppContext) {
     });
     req.identitySignature = verdict;
     if (!verdict.ok) {
-      return reply.code(401).send({ error: "身份签名缺失或无效" });
+      return reply.send(sendError(reply, 401, undefined, "身份签名缺失或无效"));
     }
   });
 
@@ -1004,6 +1098,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(workspacesRoutes, { ctx });
   await app.register(healthAuditRoutes, { ctx });
   await app.register(linkHealthRoutes, { ctx });
+  await app.register(importHealthRoutes, { ctx });
   await app.register(graphRoutes, { ctx });
   await app.register(archiveRoutes, { ctx });
   await app.register(backupRoutes, { ctx });
@@ -1023,8 +1118,10 @@ export async function buildServer(ctx: AppContext) {
   await app.register(newsRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });
+  await app.register(dramaUnifiedRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
   await app.register(assetRoutes, { ctx });
+  await app.register(screenshotRoutes, { ctx });
   await app.register(similarRoutes, { ctx });
   await app.register(crawlSourcesRoutes, { ctx });
   await app.register(crawlOperationsRoutes, { ctx });

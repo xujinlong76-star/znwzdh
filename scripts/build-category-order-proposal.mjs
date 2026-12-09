@@ -156,8 +156,8 @@ export function buildProposal({ navDoc, popData, registryRoots }) {
   const { order: proposedRootOrder, swaps } = hysteresisOrder(roots.map((r) => r.slug), aggregates);
   const proposedRootIndex = new Map(proposedRootOrder.map((slug, i) => [slug, i]));
 
-  // 根 sort 置换：14 个基线根按滞回序；5 个未进基线根保持注册表相对位，
-  // 按旧 sort 插入合并后统一编号 1..19（注册表断言要求根 sort 恰为 1–19 的置换）。
+  // 根 sort 置换：14 个基线根按滞回序；未进基线根（如有）保持注册表相对位，
+  // 按旧 sort 插入合并后统一编号 1..14（注册表断言要求根 sort 恰为 1–14 的置换）。
   const absentRoots = registryRoots.filter((r) => !proposedRootIndex.has(r.slug));
   const merged = [];
   const presentQueue = [...proposedRootOrder];
@@ -232,7 +232,7 @@ export function buildProposal({ navDoc, popData, registryRoots }) {
     rootSortProposal,
     categorySortProposal,
     backfillPlan: [
-      "1. 注册表：按 rootSortProposal 置换 19 根 sort（保持 1–19 置换，category-registry.test 断言不变）；每根 leaves 按 proposedLeafOrder 重排声明序（无分叶保持原声明序接后）。",
+      "1. 注册表：按 rootSortProposal 置换 14 根 sort（保持 1–14 置换，category-registry.test 断言不变）；每根 leaves 按 proposedLeafOrder 重排声明序（无分叶保持原声明序接后）。",
       "2. DB 回填：走仓储写方法（updateCategory）在单事务内按 categorySortProposal 全量写 categories.sort（单一量纲 根×1000+叶序），只写 sort 一列；写前导出旧 sort 清单作回滚快照；categories UPDATE 触发器自动递增 data_version 使快照缓存失效。",
       "3. navigation.json：按 proposedRootOrder/proposedLeafOrder 重排文件顺序作新冷启动基线（叶内站序由 S2 知名度键运行时决定，文件内站序同步为知名度序仅为兜底一致性）；同步更新 adaptive-ranking-coldstart 夹具顺序。",
       "4. 验收：空库冷启动首页序 = 提案序；live 回填前后快照 diff 只含顺序变化；/category 目录带前 8 与侧栏序符合提案。",

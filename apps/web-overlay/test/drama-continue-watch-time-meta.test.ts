@@ -16,10 +16,12 @@
  * 时间 meta 的接线，不测 Link 与清单钩子本身。
  */
 import { describe, expect, it, vi, afterAll } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { DramaContent } from '../src/components/drama-content'
-import { HomeMicroStrip } from '../src/components/home-micro-strip'
 import {
   dramaKeyFor,
   type WatchEntry,
@@ -104,16 +106,14 @@ function setWatchlist(
 const SITES = [{ id: 'nav-hongguo', title: '红果短剧', href: 'https://www.hongguo.com' }]
 
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES, dramas: [] }))
+  return renderToString(createElement(DramaContent, { sites: SITES }))
 }
 
-function renderStrip(): string {
-  // 2026-11-22：短剧默认移出全局首屏，需显式进入短剧上下文才能渲染胶囊。
-  // 本文件测的是「继续追」时间文案，与曝光策略无关，故传 short-drama 上下文。
-  return renderToString(
-    createElement(HomeMicroStrip, { pluginItems: null, activeWorkspace: 'short-drama' }),
-  )
-}
+// DS1204-C2b/C2d：首页「继续追」胶囊已并入 HomeCapsuleRow 的下拉菜单，
+// Radix DropdownMenuContent 走 Portal，renderToString 拿不到菜单内容，
+// 渲染半改为源码守卫（时间格式化语义本体由 /drama 渲染半覆盖）。
+const HERE = dirname(fileURLToPath(import.meta.url))
+const capsuleSrc = readFileSync(join(HERE, '..', 'src', 'components', 'home-capsule-row.tsx'), 'utf8')
 
 describe('/drama「继续追」行：相对时间 meta', () => {
   it('看到第 3 集、3 天前改进度：写「上次进度 3天前」', () => {
@@ -154,35 +154,20 @@ describe('/drama「继续追」行：相对时间 meta', () => {
   })
 })
 
-describe('首页微胶囊「继续追」：相对时间 meta', () => {
-  it('在追且 3 天前改进度：胶囊写「继续追《剧名》 · 3天前」', () => {
-    setWatchlist([entry({ title: '追更剧' })])
-    const html = renderStrip()
-    expect(html).toContain('继续追《追更剧》')
-    expect(html).toContain('3天前')
+describe('首页胶囊「继续追」：相对时间 meta（源码守卫）', () => {
+  it('时间 meta 只在 episode > 0 且 lastProgressAt 合法时计算', () => {
+    expect(capsuleSrc).toContain('latestWatch.episode > 0')
+    expect(capsuleSrc).toContain('Number.isFinite(latestWatch.lastProgressAt)')
+    expect(capsuleSrc).toContain('latestWatch.lastProgressAt > 0')
+    expect(capsuleSrc).toContain('formatRelativeTime(latestWatch.lastProgressAt)')
   })
 
-  it('还没开始看（episode = 0）：只写剧名，不写时间', () => {
-    setWatchlist([entry({ title: '未开看剧', episode: 0 })])
-    const html = renderStrip()
-    expect(html).toContain('继续追《未开看剧》')
-    expect(html).not.toContain('天前')
-    expect(html).not.toContain('分钟前')
+  it('下拉项写「继续追《剧名》 · 相对时间」，无进度时不写后缀', () => {
+    expect(capsuleSrc).toContain('`继续追《${latestWatch.title}》`')
+    expect(capsuleSrc).toContain("latestWatchProgress ? ` · ${latestWatchProgress}` : ''")
   })
 
-  it('lastProgressAt 非法（NaN）：不写时间、不渲染「—」', () => {
-    setWatchlist([entry({ title: '脏数据剧', lastProgressAt: NaN })])
-    const html = renderStrip()
-    expect(html).toContain('继续追《脏数据剧》')
-    expect(html).not.toContain('天前')
-    expect(html).not.toContain('—')
-  })
-
-  it('空清单：胶囊退回「今日短剧热榜」，无时间 meta', () => {
-    setWatchlist([])
-    const html = renderStrip()
-    expect(html).toContain('今日短剧热榜')
-    expect(html).not.toContain('继续追《')
-    expect(html).not.toContain('天前')
+  it('空清单退回「今日短剧热榜」', () => {
+    expect(capsuleSrc).toContain("'今日短剧热榜'")
   })
 })

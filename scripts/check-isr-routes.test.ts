@@ -73,7 +73,7 @@ function resetFixtureFile(file: string) {
   }
 }
 
-function writeManifest(routes: string[]) {
+function writeManifest(routes: string[], computeByRoute: Record<string, string> = {}) {
   const file = resolve(FIXTURE_DIST, "prerender-manifest.json");
   resetFixtureFile(file);
   mkdirSync(dirname(file), { recursive: true });
@@ -89,7 +89,7 @@ function writeManifest(routes: string[]) {
       dynamicRoutes: Object.fromEntries(
         routes
           .filter((route) => !STATIC_PATHS.has(route))
-          .map((route) => [route, { routeType: "page", compute: "initial isr blocking", fallback: null }]),
+          .map((route) => [route, { routeType: "page", compute: computeByRoute[route] ?? "initial isr blocking", fallback: null }]),
       ),
       notFoundRoutes: [],
     }),
@@ -208,6 +208,22 @@ afterAll(() => {
 describe("check-isr-routes.mjs", () => {
   it("产物里每条白名单路由都在 prerender-manifest 时才绿灯（顺带钉住源码门禁的当前基线）", () => {
     writeManifest(ALL_ROUTES);
+    const { code, out } = run();
+    expect(out, out).toContain("9 条收录型路由的产物与源码门禁都通过");
+    expect(code).toBe(0);
+  });
+
+  it("Cache Components PPR 路由 compute=resuming 照样绿灯（静态壳 + 按需洞）", () => {
+    // 2026-12-07：cacheComponents: true 下带 loading.tsx 的收录路由在
+    // prerender-manifest 里是 resuming（静态壳预渲染、动态洞按需恢复），
+    // 不是退化成 ƒ；数据层缓存语义仍由源码门禁逐条核查，产物侧只认
+    // resuming 也是 ISR 族（4 条路由实测：见 #500 轮次 61）。
+    writeManifest(ALL_ROUTES, {
+      "/category/[slug]": "resuming",
+      "/category/[slug]/p/[n]": "resuming",
+      "/sites/p/[n]": "resuming",
+      "/tags/[slug]": "resuming",
+    });
     const { code, out } = run();
     expect(out, out).toContain("9 条收录型路由的产物与源码门禁都通过");
     expect(code).toBe(0);
@@ -332,6 +348,52 @@ describe("check-isr-routes.mjs", () => {
     const { code, out } = run([`--src-root=${srcRoot}`]);
     expect(out, out).not.toContain("调用了 siteOrigin()");
     expect(code).toBe(0);
+  });
+
+  it("fixture 源码：白名单路由目录下出现 loading.tsx 就红灯（PERF-NEW-01）", () => {
+    // DP-17 删掉的三处 loading.tsx 若悄悄回来，产物侧只会看到 compute=resuming
+    // 照样放行——拦截必须在源码侧。写一处 loading.tsx，门禁必须在构建前红灯。
+    writeManifest(ALL_ROUTES);
+    const srcRoot = writeSources();
+    const loading = resolve(srcRoot, "apps/web-overlay/src/app/tags/[slug]/loading.tsx");
+    try {
+      writeFileSync(loading, "export default function Loading() { return null }\n");
+      const { code, out } = run([`--src-root=${srcRoot}`]);
+      expect(code, out).toBe(1);
+      expect(out).toContain("/tags/[slug]");
+      expect(out).toContain("loading.tsx");
+    } finally {
+      rmSync(loading, { force: true });
+    }
+  });
+
+  it("fixture 源码：父级 app/loading.tsx 同样红灯（它包裹全部收录路由）", () => {
+    writeManifest(ALL_ROUTES);
+    const srcRoot = writeSources();
+    const loading = resolve(srcRoot, "apps/web-overlay/src/app/loading.tsx");
+    try {
+      writeFileSync(loading, "export default function Loading() { return null }\n");
+      const { code, out } = run([`--src-root=${srcRoot}`]);
+      expect(code, out).toBe(1);
+      expect(out).toContain("loading.tsx");
+    } finally {
+      rmSync(loading, { force: true });
+    }
+  });
+
+  it("fixture 源码：白名单外的 loading.tsx 不影响（只钉收录型路由的段链）", () => {
+    writeManifest(ALL_ROUTES);
+    const srcRoot = writeSources();
+    const loading = resolve(srcRoot, "apps/web-overlay/src/app/admin/loading.tsx");
+    try {
+      mkdirSync(dirname(loading), { recursive: true });
+      writeFileSync(loading, "export default function Loading() { return null }\n");
+      const { code, out } = run([`--src-root=${srcRoot}`]);
+      expect(out, out).not.toContain("loading.tsx");
+      expect(code).toBe(0);
+    } finally {
+      rmSync(loading, { force: true });
+    }
   });
 });
 

@@ -163,6 +163,38 @@ export async function listSiteDiscoveryCandidates(
   return rows.map(rowToCandidate);
 }
 
+/** 采集候选 TTL（DS-14）：pending 超过阈值未审，自动归档为 rejected。 */
+export const DISCOVERY_CANDIDATE_TTL_MS = 90 * 86_400_000;
+
+/**
+ * 归档过期未审的采集候选（DS-14）。
+ *
+ * 只动仍为 pending 且 last_seen_at 早于阈值的行：置 rejected、
+ * rejection_reason=`expired-unreviewed`、reviewed_by=`system:ttl`。
+ * 已审核的行不动（单次审核不变量）；pending 队列不再无限堆积。
+ * 归档是可审计的（rejected 列表可见），不是物理删除。
+ * 由每日 taxonomy_audit 在扫描前调用；也可手动调用。
+ */
+export async function expireStaleDiscoveryCandidates(
+  repo: Repository,
+  options: { olderThanMs?: number; now?: number } = {},
+): Promise<number> {
+  const now = options.now ?? Date.now();
+  const cutoff = now - (options.olderThanMs ?? DISCOVERY_CANDIDATE_TTL_MS);
+  // 单条条件 UPDATE：审核/重新发现可能与 TTL 扫描并发，不能先 SELECT 再按 id
+  // 批量改状态，否则期间 last_seen_at 被刷新仍会被误归档，审核竞态也会造成
+  // 返回计数虚高。WHERE 同时校验 pending + cutoff，RETURNING 只统计真正归档的行。
+  const rows = await repo.raw(
+    `UPDATE site_discovery_candidates
+        SET status = 'rejected', reviewed_at = ?, reviewed_by = 'system:ttl',
+            rejection_reason = 'expired-unreviewed', updated_at = ?
+      WHERE status = 'pending' AND last_seen_at < ?
+      RETURNING id`,
+    [now, now, cutoff],
+  );
+  return rows.length;
+}
+
 // 采集候选总数（可按状态过滤）
 export async function countSiteDiscoveryCandidates(
   repo: Repository,

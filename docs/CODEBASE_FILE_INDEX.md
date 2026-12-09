@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9604 | 3043 | 6561 |
@@ -149,7 +149,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2811 |
+| `apps/api/src/jobs.ts` | 2817 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
@@ -171,7 +171,7 @@
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
 | `apps/api/src/llm-usage.ts` | 750 |
-| `apps/api/src/main.ts` | 128 |
+| `apps/api/src/main.ts` | 156 |
 | `apps/api/src/metrics.ts` | 918 |
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/navigation-shards.ts` | 319 |
@@ -241,7 +241,7 @@
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 674 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 839 |
 | `apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts` | 568 |
-| `apps/api/src/routes/plugins/plugin-job-status.ts` | 157 |
+| `apps/api/src/routes/plugins/plugin-job-status.ts` | 185 |
 | `apps/api/src/routes/profile.ts` | 113 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
 | `apps/api/src/routes/rank.ts` | 242 |
@@ -521,6 +521,7 @@
 | `apps/api/test/plugin-identity-idor.test.ts` | 370 |
 | `apps/api/test/plugin-import-raw-url.test.ts` | 24 |
 | `apps/api/test/plugin-install-selected-sites.test.ts` | 151 |
+| `apps/api/test/plugin-job-status-inline.test.ts` | 69 |
 | `apps/api/test/plugin-list-payload.test.ts` | 206 |
 | `apps/api/test/plugin-overlap-api.test.ts` | 197 |
 | `apps/api/test/plugin-review-rate-limit.test.ts` | 143 |
@@ -4623,7 +4624,7 @@
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 303 |
 | `packages/store/src/repository/dialect.ts` | 705 |
-| `packages/store/src/repository/discovery-candidates.ts` | 202 |
+| `packages/store/src/repository/discovery-candidates.ts` | 234 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
 | `packages/store/src/repository/events.ts` | 492 |
@@ -4669,7 +4670,7 @@
 | `packages/store/src/repository/workspace-blobs.ts` | 45 |
 | `packages/store/src/retention.ts` | 250 |
 | `packages/store/src/rollup.ts` | 350 |
-| `packages/store/src/schema.ts` | 1097 |
+| `packages/store/src/schema.ts` | 1101 |
 | `packages/store/src/search.ts` | 1768 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
@@ -4704,7 +4705,7 @@
 | `packages/store/test/db-access-gate.test.ts` | 85 |
 | `packages/store/test/ddl-alignment-guard.test.ts` | 404 |
 | `packages/store/test/dialect.test.ts` | 174 |
-| `packages/store/test/discovery-candidates.test.ts` | 105 |
+| `packages/store/test/discovery-candidates.test.ts` | 145 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
 | `packages/store/test/embeddings-batch.test.ts` | 83 |
 | `packages/store/test/event-idempotency.test.ts` | 204 |

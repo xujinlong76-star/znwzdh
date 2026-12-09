@@ -145,9 +145,13 @@ export const tagAliases = sqliteTable("tag_aliases", {
   index("tag_aliases_tag_idx").on(t.tagId),
 ]);
 
-// 站点关联表均无真实 FK（手写 DDL 无 REFERENCES sites）：删站级联由
+// 站点关联表大半无真实 FK（手写 DDL 无 REFERENCES sites）：删站级联由
 // purgeSite 手写 DELETE 完成，完整性由 purge-completeness-guard.test.ts
 // 的 schema 驱动守卫钉住。勿声明 references cascade（2026-12-03 纠偏）。
+// 例外（DS-14 纠正）：migrate.ts 建的 submission_reviews（:900）、
+// site_reports（:907）、submission_owners（:1103）三表已声明
+// REFERENCES sites(id) ON DELETE CASCADE。purgeSite 仍手写删全表，
+// 不依赖 FK 开关（双后端一致的唯一路径）。
 export const siteTags = sqliteTable("site_tags", {
   siteId: text("site_id").notNull(),
   tagId: text("tag_id").notNull(),

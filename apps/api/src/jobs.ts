@@ -18,7 +18,7 @@ import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
 import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
-import { chunkList } from "@navhub/store";
+import { chunkList, expireStaleDiscoveryCandidates } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
@@ -2781,6 +2781,12 @@ export class JobRunner {
     if (run.shouldStop()) {
       console.info("[navhub-job] taxonomy_audit 执行前已被要求停手，未扫描", { jobId: run.jobId });
       return;
+    }
+    // DS-14：先归档过期未审的采集候选（默认 90 天），再扫描；归档只是
+    // pending→rejected 的可审计转移，不影响本次审计的提案计数。
+    const expired = await expireStaleDiscoveryCandidates(this.ctx.repo);
+    if (expired > 0) {
+      console.info(`[navhub-taxonomy-audit] 归档过期未审采集候选 ${expired} 条`);
     }
     const res = await this.ctx.repo.runTaxonomyAudit({
       dryRun: payload.dryRun ?? false,

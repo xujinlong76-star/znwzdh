@@ -23,6 +23,7 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
+import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -2210,36 +2211,9 @@ export class JobRunner {
     }
   }
 
-  /** 回收站定时清除：彻底物理清理超过指定天数（默认 30 天）的软删除站点及关联索引 */
+  /** 回收站定时清除：实现见 jobs/tasks/purge-trash.task.ts（ARCH-07 冻结，Runner 只留委托） */
   private async runPurgeTrash(payload: { olderThanDays?: number } = {}): Promise<void> {
-    const days = Math.max(1, payload.olderThanDays ?? 30);
-    const ms = days * 86_400_000;
-    // 仓储返回被物理清掉的站点 id：向量表由 API 层的 vector store 持有，
-    // 不在 purgeSite 的事务里，因此这里按 id 同步删除，避免向量继续占 KNN 的 top-N 名额。
-    const { purged, ids } = await this.ctx.repo.purgeExpiredDeletedSites(ms);
-    // 收藏墓碑 90 天自动物理清理（D6 门禁经 William 2026-12-06 批准解除，P1-4 线C1）：
-    // 墓碑宽限与站点回收站天数解耦，固定 90 天；失败不阻断站点清理收尾。
-    const favoritesDays = 90;
-    const favoritesPurged = await this.ctx.repo
-      .purgeExpiredDeletedFavorites(favoritesDays * 86_400_000)
-      .then((r) => r.purged)
-      .catch((err) => {
-        console.warn("[navhub-job] 收藏墓碑清理失败", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-        return 0;
-      });
-    if (ids.length > 0 && this.ctx.vectors) {
-      await this.ctx.vectors.remove(ids).catch((err) => {
-        console.warn("[navhub-job] 回收站清理后同步删除向量失败", {
-          count: ids.length,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      });
-    }
-    await this.ctx.repo.recordEvent("purge_trash", { meta: { days, purged, favoritesDays, favoritesPurged } }).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
+    return runPurgeTrashTask(this.ctx, payload);
   }
 
   /**

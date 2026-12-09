@@ -1016,8 +1016,8 @@ export async function* chatStream(provider: LlmProvider, opts: ChatOptions): Asy
     if (chosenKey) headers.Authorization = "Bearer " + chosenKey;
 
 // 发一次流式请求：带 stream_options.include_usage 拿真实用量。
-    const request = (includeUsage: boolean) => {
-      const body = buildBody(provider, opts, false, true, thinkingSent);
+    const request = (includeUsage: boolean, thinkingOverride?: boolean) => {
+      const body = buildBody(provider, opts, false, true, thinkingOverride !== false ? thinkingSent : false);
       if (includeUsage) body.stream_options = { include_usage: true };
       return requestLlmEndpoint(url, {
         method: "POST",
@@ -1035,10 +1035,19 @@ export async function* chatStream(provider: LlmProvider, opts: ChatOptions): Asy
         streamUsageUnsupported.add(key);
         includeUsage = false;
         res = await request(false);
-        if (!res.ok) throw httpError(res, await readErrorDetail(res));
-      } else {
-        throw httpError(res, detail);
+      } else if (
+        (res.status === 400 || res.status === 422) &&
+        thinkingSent &&
+        !thinkingParamUnsupported.has(key) &&
+        looksLikeThinkingParamRejection(detail)
+      ) {
+        // P1-6（2026-12-09 全站扫描）：endpoints 拒收 thinking 参数时，流式此前
+        // 直接报错（与 chatCompletion 的去参重试不对称）。开流前 400/422 还能救：
+        // 去参重试一次并记住，只有真成功才有证据写记忆（与 chatCompletion 同口径）。
+        thinkingParamUnsupported.add(key);
+        res = await request(includeUsage, false);
       }
+      if (!res.ok) throw httpError(res, await readErrorDetail(res));
     }
     if (!res.body) throw new LlmError("invalid_response", "模型未返回流式响应体", res.status);
 

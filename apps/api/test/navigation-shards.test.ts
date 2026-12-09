@@ -355,30 +355,41 @@ describe("writeNavigationData 分片挂钩", () => {
     expect(shard.category.items.map((i) => i.title)).toContain("自愈新增站");
   });
 
-  it("分片版本落后且自愈未成时回 null（Web 回落整包），不回旧分片", async () => {
-    // 自愈关闭模拟派生不可用（E2E 开关同款）：data_version 前进后
-    // 旧 index/分片互相对齐但整体落后，回旧分片会让 Web 的
-    // index↔shard 校验误判通过、首页长期渲染旧导航。
+  it("派生未成时整包写失效索引（读回落整包）；关闭派生时站点写不失效播种分片", async () => {
     process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = "1";
     try {
+      // 站点写顶高 data_version：关闭派生时播种分片仍可读
+      // （E2E 播种语义：版本漂移不作废直写分片）
       const beforeVersion = await ctx.repo.readNavDataVersion();
       await ctx.repo.createSite({
         url: "https://example.com/stale-shard",
         title: "落后分片新增站",
         categoryId: "cat-x",
       });
-      const afterVersion = await ctx.repo.readNavDataVersion();
-      expect(afterVersion).not.toBe(beforeVersion);
+      expect(await ctx.repo.readNavDataVersion()).not.toBe(beforeVersion);
+      const staleIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
+        sourceVersion: number;
+      } | null;
+      expect(staleIndex).not.toBeNull();
+      expect(staleIndex!.sourceVersion).toBe(beforeVersion);
 
+      // 整包写且派生未成：索引被失效，读索引回 null（Web 回落整包
+      // 读到新数据），不让旧分片继续冒充新导航
+      const docV4 = structuredClone(docV1);
+      docV4.navigationItems[0].items[0].title = "标题一·整包改";
+      await writeNavigationData(ctx, docV4 as never);
       expect(await readStoragePath(ctx, NAVIGATION_INDEX_PATH)).toBeNull();
-      expect(await readStoragePath(ctx, navigationShardPath("cat-x"))).toBeNull();
     } finally {
       delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
     }
-    // 自愈恢复后读分片重新对齐新版本（生产路径不变）
+    // 自愈恢复后读分片重新派生并对齐新版本（生产路径不变）
     const healedIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
       sourceVersion: number;
     };
     expect(healedIndex.sourceVersion).toBe(await ctx.repo.readNavDataVersion());
+    const healedShard = (await readStoragePath(ctx, navigationShardPath("cat-x"))) as {
+      category: { items: Array<{ title: string }> };
+    };
+    expect(healedShard.category.items.map((i) => i.title)).toContain("标题一·整包改");
   });
 });

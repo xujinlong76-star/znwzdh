@@ -762,7 +762,21 @@ export async function writeNavigationData(
   // 源数据已经落库，读路径靠 sourceVersion 校验发现分片缺失/不一致时自动
   // 回落整包读。派生源是提交后重建的 public 快照（不是本次提交的输入文档：
   // 输入可能含停用站，public 投影才是首页真实读到的内容）。
-  await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  const shardsFresh = await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  if (!shardsFresh) {
+    // 派生未成（失败或 E2E 关闭派生）：旧索引/分片与新整包已不一致，
+    // 失效索引让读路径回落整包读到新数据，而不是继续渲染旧分片
+    // （2026-12-09 门槛① CI 分片 4/4 实证）。下一次读分片时自愈
+    // 派生会重建索引（派生开启时）；E2E 播种直写分片不经此路径，
+    // 其索引不受影响。
+    try {
+      await ctx.repo.runCount("DELETE FROM jobs WHERE id = ?", [
+        "kv:" + pathToKey("src/navsphere/content/navigation-index.json"),
+      ]);
+    } catch (err) {
+      console.warn("[storage] 失效导航分片索引失败（读路径将靠版本校验回落）:", err);
+    }
+  }
   return result;
 }
 
@@ -1728,14 +1742,18 @@ export async function readStoragePath(
     if (healed) {
       return readKv(ctx, pathToKey(path));
     }
-    // 版本已确认落后且自愈未成（派生失败 / E2E 关闭派生）：回 null 让
-    // Web 读路径按既定口径回落整包读（见 writeNavigationData 处注释
-    // 「读路径靠 sourceVersion 校验发现分片缺失/不一致时自动回落整包
-    // 读」）。回旧分片会让 Web 的 index↔shard 一致性校验误判通过，
-    // 首页长期渲染旧导航、整包新数据永不可见（2026-12-09 门槛①
-    // CI 分片 4/4 实证：种子导航在收敛窗口内未生效）。
+    // 版本已确认落后且自愈未成：派生开启时回 null，让 Web 读路径按
+    // 既定口径回落整包读（见 writeNavigationData 处注释「读路径靠
+    // sourceVersion 校验发现分片缺失/不一致时自动回落整包读」）。
+    // 回旧分片会让 Web 的 index↔shard 一致性校验误判通过，首页长期
+    // 渲染旧导航、整包新数据永不可见（2026-12-09 门槛① CI 分片
+    // 4/4 实证：种子导航在收敛窗口内未生效）。
+    // E2E 关闭派生时例外：测试播种直写分片/索引，版本被并行站点写
+    // 顶落后仍须回播种分片（回 null 会回落到别的播种整包，基线
+    // 恢复永不收敛，同轮分片 3/4 实证）；整包播种的生效改由
+    // writeNavigationData 在派生未成时失效索引保证（见该处）。
     // version 取不到（null）时无从判定新旧，维持回既有分片的旧行为。
-    if (version !== null) return null;
+    if (version !== null && process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE !== "1") return null;
     return existing;
   }
   // 其余内容文件走通用 JSON 文档。从未写入过时返回 null（与"保存了空对象"区分开），

@@ -114,10 +114,10 @@ export function newUserSceneId(now = Date.now()): string {
 
 /**
  * 生成空的用户场景文档：版本 1、场景列表为空、无当前/默认场景。
- * @param now 当前时间戳，默认 Date.now()
+ * @param now 当前时间戳（调用方显式传入；缓存作用域内不得直调 Date.now()）
  * @returns 空场景文档
  */
-export function emptyUserScenesDoc(now = Date.now()): UserScenesDoc {
+export function emptyUserScenesDoc(now: number): UserScenesDoc {
   return { version: 1, scenes: [], activeSceneId: null, defaultSceneId: null, updatedAt: now }
 }
 
@@ -377,16 +377,16 @@ export function loadUserScenes(storage: UserSceneStorage): LoadUserScenesResult 
   try {
     raw = storage.getItem(USER_SCENES_KEY)
   } catch {
-    return { doc: emptyUserScenesDoc(), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
+    return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   }
-  if (!raw) return { doc: emptyUserScenesDoc(), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
+  if (!raw) return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
     const backupKey = backupCorruptPayload(USER_SCENES_KEY, raw, Date.now(), storage)
     return {
-      doc: emptyUserScenesDoc(),
+      doc: emptyUserScenesDoc(Date.now()),
       corrupt: true,
       backupKey,
       dropped: 1,

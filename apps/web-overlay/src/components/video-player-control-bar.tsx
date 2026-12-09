@@ -61,7 +61,7 @@ interface VideoPlayerToolOpeners {
   workspaceExport: () => void
   clipMaker: () => void
   pomodoro: () => void
-  /** 视频采集中心唯一入口（手动采集与 AI 自主巡航是同一弹窗里的两个 tab） */
+  /** 视频采集中心唯一入口（手动采集与自动巡航是同一弹窗里的两个 tab） */
   harvest: () => void
   webhook: () => void
   bilingualTts?: () => void
@@ -423,13 +423,13 @@ export function VideoPlayerControlBar({
           <span>专注番茄</span>
         </Button>
 
-        {/* 视频采集中心：手动采集与 AI 自主巡航合为一个入口（弹窗内两个 tab） */}
+        {/* 视频采集中心：手动采集与自动巡航合为一个入口（弹窗内两个 tab） */}
         <Button
           variant="outline"
           size="sm"
           className="h-8 gap-1.5 text-xs border-amber-500/40 text-amber-500 hover:bg-amber-500/10"
           onClick={openers.harvest}
-          title="视频采集中心：手动热点采集与 AI 自主巡航"
+          title="视频采集中心：手动热点采集与自动巡航"
         >
           <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
           <span>视频采集</span>

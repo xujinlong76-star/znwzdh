@@ -18,7 +18,7 @@ import { canonicalUserId } from '@/lib/me-identity'
 import { checkWriteOrigin, trustedOriginsFromEnv } from '@/lib/hub-proxy'
 import { issueCsrfToken } from '@/lib/csrf-token'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 export async function POST(request: NextRequest) {
   const url = new URL(request.url)

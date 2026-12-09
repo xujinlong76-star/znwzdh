@@ -138,4 +138,48 @@ describe("候选批量探活：排序、标注与读数", () => {
     expect(summary).toMatchObject({ checked: 0, verified: 0, unreachable: 0, inconclusive: 0, pending: 0, hasVerified: false });
     expect(summary.caveat).toContain("本机");
   });
+
+  it("导入体检用字段随档位透传：HTTP 状态码与实测时刻（2026-11-30 commit 2）", async () => {
+    const checkedAt = 1_792_581_464_978;
+    const { candidates } = await probeCandidates(
+      [candidate("https://ok.example/"), candidate("https://gone.example/")],
+      {
+        probe: async (url: string): Promise<CandidateProbe> =>
+          url.includes("gone")
+            ? { grade: "dead", ok: false, status: 404, latencyMs: 90, reason: "HTTP 404：页面不存在或已下线", checkedAt }
+            : { grade: "verified", ok: true, status: 200, latencyMs: 120, reason: "内容检测通过", checkedAt },
+      },
+    );
+    const ok = candidates.find((c) => c.url === "https://ok.example/")!;
+    const gone = candidates.find((c) => c.url === "https://gone.example/")!;
+    // 状态码是死链口径的输入：导入体检按它判 404/410/451/5xx，丢了就没法分档
+    expect(ok.status).toBe(200);
+    expect(gone.status).toBe(404);
+    // 缓存命中的实测时刻必须原样透传，不许拿请求时刻冒充
+    expect(ok.checkedAt).toBe(checkedAt);
+    expect(gone.checkedAt).toBe(checkedAt);
+    // 没给状态码/时刻的注入探活不许凭空补 undefined 键
+    const { candidates: bare } = await probeCandidates([candidate("https://bare.example/")], {
+      probe: async () => ({ grade: "verified", ok: true, latencyMs: 5, reason: "ok" }),
+    });
+    expect(bare[0]).not.toHaveProperty("status");
+    expect(bare[0]).not.toHaveProperty("checkedAt");
+    expect(bare[0]).not.toHaveProperty("probePending");
+  });
+
+  it("预算用尽的候选逐条带 probePending：导入体检凭此标「未检」，不得按档位计入", async () => {
+    const { candidates, summary } = await probeCandidates(
+      [candidate("https://slow-a.example/", { source: "ai" }), candidate("https://slow-b.example/", { source: "ai" })],
+      {
+        probe: () => new Promise<CandidateProbe>(() => undefined),
+        budgetMs: 80,
+      },
+    );
+    expect(summary.pending).toBe(2);
+    for (const c of candidates) {
+      expect(c.probePending).toBe(true);
+      // 预算用尽的条目没有实测时刻：checkedAt 必须缺席，不能写「此刻」
+      expect(c).not.toHaveProperty("checkedAt");
+    }
+  });
 });

@@ -105,3 +105,118 @@ test.describe('移动端布局冒烟（Pixel 7）', () => {
     });
   }
 });
+
+test.describe('触屏卡片操作栏（2026-12-01 进化轮）', () => {
+  test('标准卡操作栏无需悬停即可见、可点：置顶 / 速览', async ({ page }) => {
+    await page.goto('/');
+
+    // 标准卡（默认模式）根节点带 data-card-variant="standard"；其操作栏
+    // 在触屏上无需任何悬停/点按就应已挂载且可见（挂载由 engaged 门放行，
+    // 可见由 globals.css 的 (hover: none), (any-pointer: coarse) 兜底）。
+    const bar = page.locator('[data-card-variant="standard"] .nav-card-actionbar').first();
+    await expect(bar, '触屏下标准卡操作栏应已挂载可见').toBeVisible({ timeout: 20_000 });
+
+    // 栏内两个手机端可见按钮都可点（钉入速览坞只在 DIY 排版编辑态渲染，
+    // 首页正常态没有；隐藏/固定到工作台/复制链接是 hidden sm:inline-flex，手机端不提供）
+    await expect(bar.getByRole('button', { name: /置顶在当前分类首位：/ })).toBeVisible();
+    await expect(bar.getByRole('button', { name: /速览与行动：/ })).toBeVisible();
+    // 计算样式上可点（pointer-events: auto），不只是视觉可见
+    expect(await bar.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('auto');
+
+    // 点速览：点击应被按钮消费（preventDefault + stopPropagation），不穿透到整卡外链，
+    // 且对话框应在首击即打开。2026-12-01 根因修复前：标准卡 engaged 翻转会把根元素
+    // 从 SiteCard 换成 Tooltip，React 卸载重挂吞掉落在 down→up 之间的 click，
+    // 对话框 20 秒内不出现（上轮三轮实测 1/3 成功）；修后根类型不变，首击必开。
+    // 点击穿透到外链是上轮修复要防的回归（栏挂载后按钮必须真实接住点击），此处不断言
+    // 消费而不断言对话框——对话框打开本身即证明点击被按钮消费。
+    const urlBefore = page.url();
+    const pagesBefore = page.context().pages().length;
+    await bar.getByRole('button', { name: /速览与行动：/ }).click();
+    await expect(page.getByRole('dialog'), '首击速览应打开对话框').toBeVisible({ timeout: 20_000 });
+    expect(page.context().pages()).toHaveLength(pagesBefore);
+    expect(page.url()).toBe(urlBefore);
+  });
+
+  test('速览弹窗可钉入速览坞：首 tap 钉入后弹窗不关、坞内出现该站、再点取消', async ({ page }) => {
+    await page.goto('/');
+
+    const card = page.locator('[data-card-variant="standard"]').first();
+    const bar = card.locator('.nav-card-actionbar').first();
+    await expect(bar, '触屏下标准卡操作栏应已挂载可见').toBeVisible({ timeout: 20_000 });
+    const peekButton = bar.getByRole('button', { name: /速览与行动：/ });
+    const peekLabel = await peekButton.getAttribute('aria-label');
+    const title = (peekLabel ?? '').replace(/^速览与行动：/, '');
+    expect(title.length, '应能从速览按钮取到站点标题').toBeGreaterThan(0);
+    const siteId = await card.getAttribute('data-navhub-site-id');
+    expect(siteId, '卡片应带 data-navhub-site-id').not.toBeNull();
+
+    // 本文件全程 Pixel 7（390px）：行内坞 `hidden md:flex` 不渲染，坞的移动端
+    // 面孔是顶行「快捷坞」胶囊打开的「高频直达全集」弹窗；两者读同一份
+    // speedSites。不要用 id="quick-access-tray" 定位——home-quick-dock /
+    // quick-access-tray / speed-dial-dock 三处同名 id，首个匹配是移动端隐藏
+    // 的 section（本用例初版即因此三项目全失败）。
+    const dockDialog = page.getByRole('dialog', { name: /高频直达全集/ });
+    const pinnedIds = () =>
+      page.evaluate(() => {
+        try {
+          const raw = window.localStorage.getItem('navhub_home_diy_config_v3');
+          const ids = raw ? JSON.parse(raw).speedDialPinnedIds : [];
+          return Array.isArray(ids) ? (ids as string[]) : [];
+        } catch {
+          return [] as string[];
+        }
+      });
+    const openDockDialog = async () => {
+      await page.getByRole('button', { name: /快捷坞：极速置顶/ }).click();
+      await expect(dockDialog, '移动端快捷坞全部弹窗应打开').toBeVisible({ timeout: 20_000 });
+    };
+    const closeDialog = async (dlg: ReturnType<typeof page.getByRole>) => {
+      // 注意：不要用 Escape 关弹窗——tap 后按 Escape 在本用例里两次 10s 未关掉
+      // 速览（键盘流 card-keyboard.spec.ts 里 Escape 是好的，疑似 tap 后焦点态
+      // 差异，待 keyboard flake 专轮复核）；用右上角 Close 按钮关，确定性高。
+      await dlg.getByRole('button', { name: 'Close' }).click();
+      await expect(dlg, '弹窗应可关闭').toBeHidden({ timeout: 10_000 });
+    };
+
+    // 基线：坞兜底填充可能已含该站（Top 9 兜底），先记基线；钉入后坞内恰好
+    // 1 个、且不重复；取消后回到基线。光断言「出现」会在兜底已含时假绿。
+    await openDockDialog();
+    const baseline = await dockDialog.getByRole('link', { name: title }).count();
+    await closeDialog(dockDialog);
+
+    await peekButton.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog, '首击速览应打开对话框').toBeVisible({ timeout: 20_000 });
+
+    // 钉入：用 tap 走真实触屏首击路径（W7-② 置顶/收藏首 tap 覆盖的同款要求）。
+    const pinButton = dialog.getByRole('button', { name: `钉入速览坞：${title}` });
+    await expect(pinButton, '弹窗里应有钉入速览坞按钮').toBeVisible();
+    await pinButton.tap();
+    // 弹窗不关，且按钮翻成已钉入态（原地可取消）。
+    await expect(dialog, '钉入后弹窗应仍开着').toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: `从速览坞取消固定：${title}` }),
+    ).toBeVisible();
+    // 钉选落盘 + 坞内恰好出现一次（不重复）。
+    await expect.poll(pinnedIds, '钉选应落盘到本地 DIY 配置').toContain(siteId);
+    await closeDialog(dialog);
+    await openDockDialog();
+    await expect(dockDialog.getByRole('link', { name: title }), '钉入后全部弹窗内应恰好出现该站一次').toHaveCount(1);
+    await closeDialog(dockDialog);
+
+    // 再点一次取消钉入：按钮翻回，落盘清除，坞回到基线。
+    await peekButton.click();
+    await expect(dialog, '重开速览应打开对话框').toBeVisible({ timeout: 20_000 });
+    await dialog.getByRole('button', { name: `从速览坞取消固定：${title}` }).tap();
+    await expect(dialog, '取消钉入后弹窗应仍开着').toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: `钉入速览坞：${title}` }),
+    ).toBeVisible();
+    await expect.poll(pinnedIds, '取消钉入应从本地 DIY 配置清除').not.toContain(siteId);
+    await closeDialog(dialog);
+    await openDockDialog();
+    await expect(dockDialog.getByRole('link', { name: title }), '取消钉入后全部弹窗内应回到基线').toHaveCount(baseline);
+    await closeDialog(dockDialog);
+  });
+});
+

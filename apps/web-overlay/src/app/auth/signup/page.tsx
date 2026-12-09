@@ -1,4 +1,5 @@
 'use client'
+import { useSiteViewModel } from '@/components/site-view-context'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -36,6 +37,7 @@ export default function SignUpPage() {
 
 // 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示
 function SignUpInner() {
+  const currentYear = useSiteViewModel()?.currentYear
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -112,7 +114,7 @@ function SignUpInner() {
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
-          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
+          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 山羊胡 Team</span>
           <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页

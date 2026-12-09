@@ -38,6 +38,8 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     const src = overlayFile("src/app/site/[id]/page.tsx");
     expect(src).not.toMatch(/^\s*['"]use client['"]/m);
     expect(src).toContain("import { hubGetProbe } from '@/lib/server/hub'");
+    // #496：探针 revalidate 0→60（'use cache' 内探针 fetch 必须进 Data Cache，
+    // 否则整页永不进 ISR 缓存）；60s 与 loadSite 外层 cacheLife 一致。
     expect(src).toMatch(/hubGetProbe(?:<[^>]+>)?\(\s*['"]\/api\/sites\/['"]\s*\+\s*encodeURIComponent\(safeId\)\s*,\s*60\s*\)/);
   });
 
@@ -58,7 +60,7 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     expect(src).toMatch(/export\s+async\s+function\s+generateMetadata\b/);
   });
 
-  it("每站独立 title/description/canonical；'failed' 只降级标题，不编造站点名", () => {
+  it("每站独立 title/description/canonical；取数失败只降级标题，不编造站点名", () => {
     const src = overlayFile("src/app/site/[id]/page.tsx");
     // 2026-10-22：标题后缀从固定的「站点详情」改为分类名——既补关键词，
     // 也消歧 71 组「同标题、不同 URL」的历史站点（ChatGPT / Cursor 官网迁移）。
@@ -66,7 +68,14 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     expect(src).toMatch(/title = `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/);
     expect(src).toContain("alternates: { canonical }");
     expect(src).toContain("pageShareMetadata({ url: canonical, title, description })");
-    expect(src).toContain("if (probe.status === 'failed')");
+    // 2026-12-06 #466：generateMetadata 不再走 loadSite 探针——miss 与 failed
+    // 在元数据层同形（都拿不到站点名），统一走 loadSiteMetadataData 后的
+    // `if (!site)` 降级分支：只给通用标题「站点详情」+ noindex，绝不编造站点名。
+    // 真 404 的状态码仍由页面体的探针判定 notFound() 承担（见上两条钉子）。
+    const meta = src.slice(src.indexOf("export async function generateMetadata"));
+    expect(meta).toContain("if (!site) {");
+    expect(meta).toContain("const title = '站点详情'");
+    expect(meta).toContain("robots: 'noindex, follow'");
   });
 
   it("layout 不再保有静态 metadata（页面级元信息才是唯一来源）", () => {
@@ -117,7 +126,12 @@ describe("站点详情页内链闭环（F2）", () => {
     const src = overlayFile("src/app/site/[id]/page.tsx");
     expect(src).toContain("loadCategorySites(categoryId, RELATED_LIMIT + 1, 0, 300)");
     expect(src).toContain("initialRelated={context.related}");
-    expect(src).toContain("await loadSiteContext(site)");
+    // U-4/U-8（2026-12-04）：上下文与决策数据改 Promise.all 并发取，
+    // 守卫意图不变——仍是服务端壳取数下发，不依赖客户端 useEffect；
+    // 断言随新写法更新，并新增决策数据同为服务端下发的断言。
+    expect(src).toContain("loadSiteContext(site)");
+    expect(src).toContain("loadSiteDecision(site.id)");
+    expect(src).toContain("initialDecision={decision}");
   });
 
   it("面包屑用服务端 Breadcrumbs（可见 DOM 与 BreadcrumbList 同源）", () => {

@@ -239,7 +239,9 @@ export function invalidateContentCache(path?: string) {
  * 站点设置后台必须先知道降级，再决定让不让保存。
  */
 export async function getFileContentWithStatus<T = any>(path: string): Promise<{ data: T; degraded: boolean }> {
-  const now = Date.now();
+  // 单调时钟算 TTL：时长比较与墙钟等价，且 Cache Components 允许
+  // performance.now() 出现在预渲染路径（Date.now() 会被判 unstable value）。
+  const now = performance.now();
   const cachedItem = contentCache.get(path);
   if (cachedItem && cachedItem.expiresAt > now) {
     return { data: cachedItem.data as T, degraded: cachedItem.degraded };
@@ -262,7 +264,7 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
       if (data === null || data === undefined) {
         const res = (baseline ?? {}) as T;
-        contentCache.set(path, { data: res, expiresAt: Date.now() + ttl, degraded: true });
+        contentCache.set(path, { data: res, expiresAt: performance.now() + ttl, degraded: true });
         return { data: res, degraded: true };
       }
 
@@ -275,10 +277,10 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
       if (baseline !== undefined && looksEmpty) {
         console.warn("[storage] 中枢返回了数据但内容为空，回退到构建期基线:", path);
-        contentCache.set(path, { data: baseline, expiresAt: Date.now() + ttl, degraded: true });
+        contentCache.set(path, { data: baseline, expiresAt: performance.now() + ttl, degraded: true });
         return { data: baseline as T, degraded: true };
       }
-      contentCache.set(path, { data, expiresAt: Date.now() + ttl, degraded: false });
+      contentCache.set(path, { data, expiresAt: performance.now() + ttl, degraded: false });
       return { data: data as T, degraded: false };
     } catch (error) {
       const hubUnreachable = error instanceof StorageError && error.unreachable;
@@ -286,7 +288,7 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
         console.error("[storage] 读取失败，回退到构建期基线:", path, error);
       }
       const res = (baseline ?? {}) as T;
-      contentCache.set(path, { data: res, expiresAt: Date.now() + FAILURE_TTL_MS, degraded: true });
+      contentCache.set(path, { data: res, expiresAt: performance.now() + FAILURE_TTL_MS, degraded: true });
       return { data: res, degraded: true };
     } finally {
       inflightReads.delete(path);
@@ -300,6 +302,50 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
 export async function getFileContent<T = any>(path: string): Promise<T> {
   return (await getFileContentWithStatus<T>(path)).data;
+}
+
+/**
+ * 「绕过 Data Cache」的读：与 getFileContent 同一基线回落口径，但读请求
+ * 走 revalidateS=0 的实时链路（1 秒下限档），不叠加 60 秒 Data Cache 窗口。
+ *
+ * 给已经自带缓存层的调用方用（首页 loadHomeData 的 'use cache' 60 秒）：
+ * 两层 60 秒串联会把中枢直写的最坏收敛拉到 120 秒以上，顶穿 E2E 150 秒
+ * 收敛预算（2026-12-09 门槛①复现：还原后 150 秒内首页仍是旧值）。
+ * 'use cache' 再生成时读实时值，收敛回到单层 60 秒 + 再生成耗时。
+ * 不写进程内 contentCache：实时读的结果不该污染默认链路的缓存口径。
+ */
+export async function getFileContentFreshWithStatus<T = unknown>(
+  path: string,
+): Promise<{ data: T; degraded: boolean }> {
+  const name = basename(path);
+  const baseline = baselineFor(name);
+  try {
+    const data = await readStorageFresh(path);
+    if (data === null || data === undefined) {
+      return { data: (baseline ?? {}) as T, degraded: true };
+    }
+    const looksEmpty =
+      name === "navigation.json" || name === "navigation-default.json" || name === "videos.json"
+        ? !hasNavigation(data)
+        : name === "resource-metadata.json"
+          ? !hasMetadataArray(data)
+          : isEmptyObject(data);
+    if (baseline !== undefined && looksEmpty) {
+      console.warn("[storage] 中枢返回了数据但内容为空，回退到构建期基线:", path);
+      return { data: baseline as T, degraded: true };
+    }
+    return { data: data as T, degraded: false };
+  } catch (error) {
+    const hubUnreachable = error instanceof StorageError && error.unreachable;
+    if (!hubUnreachable) {
+      console.error("[storage] 读取失败，回退到构建期基线:", path, error);
+    }
+    return { data: (baseline ?? {}) as T, degraded: true };
+  }
+}
+
+export async function getFileContentFresh<T = unknown>(path: string): Promise<T> {
+  return (await getFileContentFreshWithStatus<T>(path)).data;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 /**
  * GET /api/og/video：按 query 里的标题/作者/时长/标签生成视频分享卡 SVG。

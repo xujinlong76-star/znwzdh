@@ -23,12 +23,12 @@ export interface LlmUsageInput {
   /** 配置来源：user / system / env / default（来自 resolveLlm().source） */
   source: string;
   model: string;
-  identity?: string | null;
+  identity?: string | null | undefined;
   promptTokens?: number;
   completionTokens?: number;
   latencyMs?: number;
   ok: boolean;
-  errorCode?: string | null;
+  errorCode?: string | null | undefined;
   /** 本次是否启用了深度思考 */
   thinking?: boolean;
   /**
@@ -473,7 +473,7 @@ export interface LlmUsageTotals {
 /** 聚合窗口内的 LLM 用量：总调用数 / token 数 / 失败数与窗口内最早一条时间。 */
 export async function sumLlmUsage(
   repo: Repository,
-  options: { since: number; until?: number; identity?: string | null; excludeUserSource?: boolean },
+  options: { since: number; until?: number; identity?: string | null | undefined; excludeUserSource?: boolean | undefined },
 ): Promise<LlmUsageTotals> {
   const since = options.since;
   const until = options.until ?? Date.now();

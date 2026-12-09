@@ -1,0 +1,194 @@
+[
+  {
+    "badgeTier": "paw-1",
+    "level": 1,
+    "requiredXp": 0,
+    "rewards": {
+      "badge": "猫爪一阶基础徽标",
+      "catAction": "解锁小猫眨眼问候动作",
+      "titleUnlock": "解锁「初来乍到小奶猫」头衔"
+    },
+    "themeAccent": "#F4A7B9",
+    "title": "初来乍到小奶猫"
+  },
+  {
+    "badgeTier": "paw-2",
+    "level": 2,
+    "requiredXp": 60,
+    "rewards": {
+      "badge": "猫爪二阶配饰徽标",
+      "catAction": "解锁小猫配饰互动动作",
+      "titleUnlock": "解锁「好奇小猫」头衔"
+    },
+    "themeAccent": "#F27D9D",
+    "title": "好奇小猫"
+  },
+  {
+    "badgeTier": "paw-3",
+    "level": 3,
+    "requiredXp": 180,
+    "rewards": {
+      "badge": "猫爪三阶主题徽标",
+      "catAction": "解锁小猫彩蛋互动动作",
+      "titleUnlock": "解锁「探险小猫」头衔"
+    },
+    "themeAccent": "#E85D8A",
+    "title": "探险小猫"
+  },
+  {
+    "badgeTier": "bronze",
+    "level": 4,
+    "requiredXp": 360,
+    "rewards": {
+      "badge": "猫爪圆满铃铛挂饰",
+      "catAction": "解锁小猫摇铃互动动作",
+      "titleUnlock": "解锁「铃铛收藏家」头衔"
+    },
+    "themeAccent": "#C08A4B",
+    "title": "铃铛收藏家"
+  },
+  {
+    "badgeTier": "silver",
+    "level": 5,
+    "requiredXp": 600,
+    "rewards": {
+      "badge": "铃铛一阶深色徽章",
+      "catAction": "解锁小猫夜行互动动作",
+      "titleUnlock": "解锁「夜行捕手」头衔"
+    },
+    "themeAccent": "#B8C0CC",
+    "title": "夜行捕手"
+  },
+  {
+    "badgeTier": "glow-wind",
+    "level": 6,
+    "requiredXp": 950,
+    "rewards": {
+      "badge": "铃铛二阶云端徽标",
+      "catAction": "解锁小猫漫游互动动作",
+      "titleUnlock": "解锁「云端漫游猫」头衔"
+    },
+    "themeAccent": "#7DD3FC",
+    "title": "云端漫游猫"
+  },
+  {
+    "badgeTier": "glow-star",
+    "level": 7,
+    "requiredXp": 1400,
+    "rewards": {
+      "badge": "铃铛三阶星空徽记",
+      "catAction": "解锁小猫领航互动动作",
+      "titleUnlock": "解锁「星空领航猫」头衔"
+    },
+    "themeAccent": "#A78BFA",
+    "title": "星空领航猫"
+  },
+  {
+    "badgeTier": "gold",
+    "level": 8,
+    "requiredXp": 2000,
+    "rewards": {
+      "badge": "铃铛圆满传说徽记",
+      "catAction": "解锁小猫传说互动动作",
+      "titleUnlock": "解锁「传说大猫猫」头衔"
+    },
+    "themeAccent": "#F5B942",
+    "title": "传说大猫猫"
+  },
+  {
+    "badgeTier": "aurora",
+    "level": 9,
+    "requiredXp": 2900,
+    "rewards": {
+      "badge": "鱼干一阶金色徽记",
+      "catAction": "解锁小猫戏水互动动作",
+      "titleUnlock": "解锁「浅滩试水猫」头衔"
+    },
+    "themeAccent": "#5EEAD4",
+    "title": "浅滩试水猫"
+  },
+  {
+    "badgeTier": "gold-animated",
+    "level": 10,
+    "requiredXp": 4000,
+    "rewards": {
+      "badge": "鱼干二阶品鉴徽标",
+      "catAction": "解锁小猫品鉴互动动作",
+      "titleUnlock": "解锁「鱼干品鉴师」头衔"
+    },
+    "themeAccent": "#F59E0B",
+    "title": "鱼干品鉴师"
+  },
+  {
+    "badgeTier": "gold-aurora",
+    "level": 11,
+    "requiredXp": 5300,
+    "rewards": {
+      "badge": "鱼干三阶垂钓徽标",
+      "catAction": "解锁小猫垂钓互动动作",
+      "titleUnlock": "解锁「深海垂钓猫」头衔"
+    },
+    "themeAccent": "#E879F9",
+    "title": "深海垂钓猫"
+  },
+  {
+    "badgeTier": "aurora-animated",
+    "level": 12,
+    "requiredXp": 6800,
+    "rewards": {
+      "badge": "鱼干圆满月光徽记",
+      "catAction": "解锁小猫守夜互动动作",
+      "titleUnlock": "解锁「月光守夜猫」头衔"
+    },
+    "themeAccent": "#2DD4BF",
+    "title": "月光守夜猫"
+  },
+  {
+    "badgeTier": "crown-gold",
+    "level": 13,
+    "requiredXp": 8500,
+    "rewards": {
+      "badge": "猫冠一阶长老徽标",
+      "catAction": "解锁小猫长老互动动作",
+      "titleUnlock": "解锁「云端长老猫」头衔"
+    },
+    "themeAccent": "#EAB308",
+    "title": "云端长老猫"
+  },
+  {
+    "badgeTier": "legendary-star",
+    "level": 14,
+    "requiredXp": 10500,
+    "rewards": {
+      "badge": "猫冠二阶星图徽记",
+      "catAction": "解锁小猫绘图互动动作",
+      "titleUnlock": "解锁「星图绘制者」头衔"
+    },
+    "themeAccent": "#8B5CF6",
+    "title": "星图绘制者"
+  },
+  {
+    "badgeTier": "legendary-galaxy",
+    "level": 15,
+    "requiredXp": 13000,
+    "rewards": {
+      "badge": "猫冠三阶银河徽标",
+      "catAction": "解锁小猫放牧互动动作",
+      "titleUnlock": "解锁「银河放牧猫」头衔"
+    },
+    "themeAccent": "#6366F1",
+    "title": "银河放牧猫"
+  },
+  {
+    "badgeTier": "legendary-crown",
+    "level": 16,
+    "requiredXp": 16000,
+    "rewards": {
+      "badge": "猫冠圆满守护王冠",
+      "catAction": "解锁小猫守护互动动作",
+      "titleUnlock": "解锁「导航守护神猫」头衔"
+    },
+    "themeAccent": "#FACC15",
+    "title": "导航守护神猫"
+  }
+]

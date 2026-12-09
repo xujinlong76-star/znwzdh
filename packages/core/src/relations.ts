@@ -85,12 +85,13 @@ export interface SkosConcept {
   /** 规范首选标签 */
   prefLabel: {
     zh: string;
-    en?: string;
+    // 无英文标题时生产侧显式写 undefined，类型如实带 | undefined。
+    en?: string | undefined;
   };
   /** 同义词 / 备选标签列表 */
   altLabel: string[];
   /** 描述定义 */
-  definition?: string;
+  definition?: string | undefined;
   /** 更宽泛概念 (父类目) */
   broader?: string | null;
   /** 更狭窄概念 (子类目) */

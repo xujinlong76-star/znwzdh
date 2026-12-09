@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { countAny, evaluate } from './check-no-explicit-any.mjs';
+import { countAny, evaluate, SCAN_DIRS } from './check-no-explicit-any.mjs';
 
 const ROOT = process.cwd();
 const SCRIPT = resolve(ROOT, 'scripts', 'check-no-explicit-any.mjs');
@@ -37,6 +37,12 @@ function tempRoot(): string {
 
 function writeSource(root: string, rel: string, body: string): void {
   const abs = join(root, 'apps', 'web-overlay', 'src', rel);
+  mkdirSync(join(abs, '..'), { recursive: true });
+  writeFileSync(abs, body, 'utf8');
+}
+
+function writeRepoSource(root: string, rel: string, body: string): void {
+  const abs = join(root, rel);
   mkdirSync(join(abs, '..'), { recursive: true });
   writeFileSync(abs, body, 'utf8');
 }
@@ -123,6 +129,45 @@ describe('命令行行为', () => {
     const r = run(root);
     expect(r.code).toBe(2);
     expect(r.out).toContain('基线文件不存在');
+  });
+});
+
+describe('后端源码面扩面（2026-12-04 类型棘轮扩面）', () => {
+  it('SCAN_DIRS 覆盖 api 与各 packages 的 src', () => {
+    expect(SCAN_DIRS).toEqual(
+      expect.arrayContaining([
+        'apps/web-overlay/src',
+        'apps/api/src',
+        'apps/mcp/src',
+        'packages/ai/src',
+        'packages/core/src',
+        'packages/mcp/src',
+        'packages/store/src',
+      ]),
+    );
+  });
+
+  it('后端文件进基线；后端新增 any 文件判红（扩面前同一动作会放行）', () => {
+    const root = tempRoot();
+    writeRepoSource(root, 'packages/core/src/a.ts', 'export const a: any = 1;\n');
+    writeRepoSource(root, 'apps/api/src/b.ts', 'export const b: string = "ok";\n');
+
+    expect(run(root, ['--update-baseline']).code).toBe(0);
+    const baseline = JSON.parse(readFileSync(join(root, 'scripts', 'no-explicit-any-baseline.json'), 'utf8'));
+    expect(baseline.files).toEqual({ 'packages/core/src/a.ts': 1 });
+    expect(baseline.scopes).toEqual(SCAN_DIRS);
+    expect(run(root).code).toBe(0);
+
+    writeRepoSource(root, 'packages/store/src/new-file.ts', 'export function f(x: any) {}\n');
+    const added = run(root);
+    expect(added.code).toBe(1);
+    expect(added.out).toContain('新增');
+    expect(added.out).toContain('packages/store/src/new-file.ts');
+
+    writeRepoSource(root, 'packages/core/src/a.ts', 'export const a: any = 1;\nexport const c: any = 2;\n');
+    const grew = run(root);
+    expect(grew.code).toBe(1);
+    expect(grew.out).toContain('回增');
   });
 });
 

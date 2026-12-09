@@ -15,6 +15,17 @@ import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
 
 export type Dialect = "sqlite" | "pg" | "libsql";
 
+/** 数据库行：列值类型由读取侧按列语义逐个收窄，不再用 any 透传。 */
+export type DbRow = Record<string, unknown>;
+
+/**
+ * driver 构造的 Drizzle 实例（未绑 schema 的裸实例；better-auth 适配在
+ * repository.drizzleOrm 处按其 schema 口径收窄，运行时是同一引用）。
+ */
+export type DbOrm =
+  | import("drizzle-orm/better-sqlite3").BetterSQLite3Database
+  | import("drizzle-orm/node-postgres").NodePgDatabase;
+
 export interface SqliteRunner {
   exec(sql: string): unknown;
   prepare(sql: string): {
@@ -22,6 +33,8 @@ export interface SqliteRunner {
     all(...params: unknown[]): unknown[];
     get(...params: unknown[]): unknown;
   };
+  /** better-sqlite3 原生事务状态（迁移锁判定用；libsql 垫片可不提供） */
+  readonly inTransaction?: boolean;
   close(): void;
 }
 
@@ -38,7 +51,7 @@ export interface PgRunner {
 export interface Db {
   readonly dialect: Dialect;
   /** drizzle 实例（业务查询用；类型上按 sqlite 走，方言无关的查询两边都能跑） */
-  readonly orm: any;
+  readonly orm: DbOrm;
   readonly sqlite?: SqliteRunner;
   readonly pg?: PgRunner;
   close(): Promise<void>;
@@ -253,6 +266,29 @@ CREATE TABLE IF NOT EXISTS site_prices (
 );
 CREATE INDEX IF NOT EXISTS site_prices_owner_site_idx ON site_prices(owner_identity, site_id);
 
+/**
+ * 分类迁移回滚台账：scripts/taxonomy-migrate.mjs 写入（批次回滚按 site_id 连接
+ * sites 反向 UPDATE）。表原先只由该脚本 CREATE IF NOT EXISTS，purgeSite 因此
+ * 无法无条件清理其行——被硬删站点的台账行残留成悬空引用（2026-12-02 悬空
+ * 清理实测 16 行）。DDL 在此补齐建表（与脚本同形、幂等），purgeSite 随之
+ * 同步删除该站台账行：站点已硬删的行永不参与回滚，删之不损失回滚能力。
+ */
+CREATE TABLE IF NOT EXISTS category_remaps (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  old_id TEXT,
+  old_title TEXT,
+  old_parent_title TEXT,
+  new_leaf_id TEXT,
+  strategy TEXT NOT NULL,
+  old_deleted_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS category_remaps_batch_idx ON category_remaps(batch_id);
+CREATE INDEX IF NOT EXISTS category_remaps_site_idx ON category_remaps(site_id);
+
 CREATE TABLE IF NOT EXISTS collection_items (
   collection_id TEXT NOT NULL, site_id TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, note TEXT
 );
@@ -326,6 +362,27 @@ CREATE TABLE IF NOT EXISTS health_checks (
 );
 CREATE INDEX IF NOT EXISTS health_checks_site_idx ON health_checks(site_id);
 CREATE INDEX IF NOT EXISTS health_checks_checked_idx ON health_checks(checked_at);
+
+-- 站点截图采集登记（U-5）：sites.screenshot_key 是展示事实源，本表是采集过程
+-- 的事实源——何时采的、采了几次、为什么失败。失败只登记在这里，绝不写
+-- screenshot_key（无图站保持真实占位，不拿失败冒充截图）。
+-- failures 是连续失败数（成功清零），采集退避按它算；attempts 是累计尝试数。
+CREATE TABLE IF NOT EXISTS screenshot_captures (
+  site_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'failed',
+  asset_key TEXT,
+  bytes INTEGER,
+  width INTEGER,
+  height INTEGER,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  captured_at INTEGER,
+  last_attempt_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS screenshot_captures_status_idx ON screenshot_captures(status, last_attempt_at);
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, actor_kind TEXT NOT NULL DEFAULT 'user',
@@ -554,6 +611,24 @@ CREATE TABLE IF NOT EXISTS user_vault_sync (
   updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_import_vault_sync (
+  user_id TEXT PRIMARY KEY,
+  envelope TEXT NOT NULL,
+  envelope_version INTEGER NOT NULL DEFAULT 2,
+  revision INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS user_import_vault_conflict_snapshots (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  envelope TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS import_vault_conflict_user_idx ON user_import_vault_conflict_snapshots(user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS system_states (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -617,6 +692,12 @@ CREATE TABLE IF NOT EXISTS plugins (
   pending_changelog TEXT,
   pending_version TEXT,
   pending_manifest TEXT,
+  rejected_version TEXT,
+  rejected_manifest TEXT,
+  rejected_changelog TEXT,
+  rejected_prev_status TEXT,
+  rejected_at INTEGER,
+  rejected_note TEXT,
   author_verified INTEGER NOT NULL DEFAULT 0,
   forked_from_slug TEXT,
   remix_count INTEGER NOT NULL DEFAULT 0,
@@ -763,7 +844,7 @@ CREATE TABLE IF NOT EXISTS llm_usage (
   prompt_tokens INTEGER NOT NULL DEFAULT 0,
   completion_tokens INTEGER NOT NULL DEFAULT 0,
   latency_ms INTEGER NOT NULL DEFAULT 0,
-  ok INTEGER NOT NULL,
+  ok INTEGER NOT NULL DEFAULT 1,
   error_code TEXT,
   thinking INTEGER NOT NULL DEFAULT 0,
   cost_rmb REAL,
@@ -1140,6 +1221,23 @@ CREATE TABLE IF NOT EXISTS site_prices (
 );
 CREATE INDEX IF NOT EXISTS site_prices_owner_site_idx ON site_prices(owner_identity, site_id);
 
+/** 分类迁移回滚台账：PG 侧与 SQLite 侧同形，见 SQLite 块注释。 */
+CREATE TABLE IF NOT EXISTS category_remaps (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  old_id TEXT,
+  old_title TEXT,
+  old_parent_title TEXT,
+  new_leaf_id TEXT,
+  strategy TEXT NOT NULL,
+  old_deleted_at BIGINT,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS category_remaps_batch_idx ON category_remaps(batch_id);
+CREATE INDEX IF NOT EXISTS category_remaps_site_idx ON category_remaps(site_id);
+
 CREATE TABLE IF NOT EXISTS collection_items (
   collection_id TEXT NOT NULL, site_id TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, note TEXT
 );
@@ -1207,6 +1305,24 @@ CREATE TABLE IF NOT EXISTS health_checks (
 );
 CREATE INDEX IF NOT EXISTS health_checks_site_idx ON health_checks(site_id);
 CREATE INDEX IF NOT EXISTS health_checks_checked_idx ON health_checks(checked_at);
+
+-- 站点截图采集登记（U-5，与 SQLite 段同形；口径见 SQLite 段注释）
+CREATE TABLE IF NOT EXISTS screenshot_captures (
+  site_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'failed',
+  asset_key TEXT,
+  bytes INTEGER,
+  width INTEGER,
+  height INTEGER,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  captured_at BIGINT,
+  last_attempt_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS screenshot_captures_status_idx ON screenshot_captures(status, last_attempt_at);
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGSERIAL PRIMARY KEY, actor TEXT NOT NULL, actor_kind TEXT NOT NULL DEFAULT 'user',
@@ -1432,6 +1548,24 @@ CREATE TABLE IF NOT EXISTS user_vault_sync (
   updated_at BIGINT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_import_vault_sync (
+  user_id TEXT PRIMARY KEY,
+  envelope TEXT NOT NULL,
+  envelope_version INTEGER NOT NULL DEFAULT 2,
+  revision INTEGER NOT NULL DEFAULT 1,
+  updated_at BIGINT NOT NULL,
+  deleted_at BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS user_import_vault_conflict_snapshots (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  envelope TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS import_vault_conflict_user_idx ON user_import_vault_conflict_snapshots(user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS system_states (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -1495,6 +1629,12 @@ CREATE TABLE IF NOT EXISTS plugins (
   pending_changelog TEXT,
   pending_version TEXT,
   pending_manifest TEXT,
+  rejected_version TEXT,
+  rejected_manifest TEXT,
+  rejected_changelog TEXT,
+  rejected_prev_status TEXT,
+  rejected_at BIGINT,
+  rejected_note TEXT,
   author_verified BOOLEAN NOT NULL DEFAULT FALSE,
   forked_from_slug TEXT,
   remix_count INTEGER NOT NULL DEFAULT 0,
@@ -1821,13 +1961,16 @@ export const DDL = { sqlite: DDL_SQLITE, pg: DDL_PG } as const;
 export async function openDb(config: {
   dialect: Dialect;
   sqlitePath?: string;
-  databaseUrl?: string;
+  databaseUrl?: string | undefined;
   /** 停用「孤儿插件类目」启动清扫（NAVHUB_SKIP_ORPHAN_CLEANUP=1）。类目树迁移窗口必须停用。 */
   skipOrphanCleanup?: boolean;
 }): Promise<Db> {
   if (config.dialect === "sqlite") {
     const mod = await import("better-sqlite3");
-    const Database = (mod as any).default ?? mod;
+    // better-sqlite3 是 CJS export = 构造器；ESM 动态导入下取 default 兜底命名空间本身。
+    const Database =
+      (mod as { default?: typeof import("better-sqlite3") }).default ??
+      (mod as unknown as typeof import("better-sqlite3"));
     const raw = new Database(config.sqlitePath ?? "./data/navhub.db");
     // WAL 提升并发读性能；foreign_keys 打开以便后续加约束
     raw.pragma("journal_mode = WAL");

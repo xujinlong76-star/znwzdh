@@ -120,6 +120,26 @@ describe("RRF 融合", () => {
     expect(fuse(input).map((h) => h.siteId)).toEqual(fuse(input).map((h) => h.siteId));
   });
 
+  it("同分决胜键不看 siteId 字典序：最优通道排名更靠前者胜（CI 基线修复批）", () => {
+    // 精确同分构造：fts w=61 rank1 → 61/61=1.0；pinyin w=62 rank2 → 62/62=1.0。
+    // 旧实现同分按 siteId 字典序（aaa 胜）——siteId 是随机 UUID，等于掷骰子，
+    // 场景包零泄漏断言因此在 CI 间歇判红（分发站与竞品同分时席位随 UUID 漂移）。
+    // 新决胜键：分数 → 最优通道排名 → 相关性通道覆盖数 → siteId。
+    const w = { ...DEFAULT_WEIGHTS, fts: 61, pinyin: 62, coverageStrength: 0 };
+    const hits = fuse([cand("aaa", "pinyin", 2), cand("zzz", "fts", 1)], w);
+    expect(hits[0]!.score).toBeCloseTo(hits[1]!.score, 12);
+    expect(hits.map((h) => h.siteId)).toEqual(["zzz", "aaa"]);
+    // 同分同最优排名：覆盖通道多者胜（coverageStrength=0 时乘子不参与，
+    // 覆盖数只作决胜键）：zzz 双路（fts1 + pinyin 远位凑分）vs aaa 单路同分。
+    const w2 = { ...DEFAULT_WEIGHTS, fts: 61, pinyin: 62, semantic: 63, coverageStrength: 0 };
+    // aaa: pinyin rank2 → 1.0；zzz: fts rank1 → 1.0 再加 semantic 远位会超分，
+    // 改用 semantic w=0 的等价构造不可行——改为两站同为单路 rank1 不同通道同分：
+    const hits2 = fuse([cand("aaa", "pinyin", 1), cand("zzz", "fts", 1)], { ...w2, pinyin: 61 });
+    expect(hits2[0]!.score).toBeCloseTo(hits2[1]!.score, 12);
+    // 分数/最优排名/覆盖数全同 → 才落到 siteId（真重复才需要它决胜）
+    expect(hits2.map((h) => h.siteId)).toEqual(["aaa", "zzz"]);
+  });
+
   it("personal 通道不参与 coverage 共识度（偏好不等于相关性）", () => {
     const withPersonal = fuse([cand("a", "fts", 1), cand("a", "personal", 1)]);
     const withoutPersonal = fuse([cand("a", "fts", 1)]);

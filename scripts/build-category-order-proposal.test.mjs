@@ -4,7 +4,7 @@ import { aggregateLeaf, aggregateRoot, hysteresisOrder, parseRegistry } from "./
 
 /**
  * 分类聚合序生成器单测（方案 A）：聚合抗极小类、L1 滞回（相邻+>20%）、
- * 短剧根恒定末位、注册表解析完整性（19 根、sort 恰 1–19）。
+ * 短剧根恒定末位、注册表解析完整性（14 根、sort 恰 1–14）。
  */
 
 describe("aggregateLeaf", () => {
@@ -68,14 +68,14 @@ describe("hysteresisOrder", () => {
 });
 
 describe("parseRegistry", () => {
-  it("解析出 19 根、sort 恰 1–19、每根有叶（含注释头的 short-drama）", () => {
+  it("解析出 14 根、sort 恰 1–14、每根有叶（含注释头的 short-drama）", () => {
     const text = readFileSync(new URL("../packages/core/src/category-registry.ts", import.meta.url), "utf8");
     const roots = parseRegistry(text);
-    expect(roots).toHaveLength(19);
-    expect(roots.map((r) => r.sort).sort((a, b) => a - b)).toEqual(Array.from({ length: 19 }, (_, i) => i + 1));
+    expect(roots).toHaveLength(14);
+    expect(roots.map((r) => r.sort).sort((a, b) => a - b)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
     expect(roots.every((r) => r.leaves.length > 0)).toBe(true);
     const drama = roots.find((r) => r.slug === "short-drama");
-    expect(drama?.sort).toBe(19);
+    expect(drama?.sort).toBe(14);
     expect(drama?.leaves).toContain("short-drama-free");
   });
 });

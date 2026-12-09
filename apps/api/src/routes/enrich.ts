@@ -16,6 +16,7 @@ import { selectEnrichmentFields } from "../enrich-fields.ts";
 import { requestIdentityOf, identityTrusted } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 // 注册富化路由：POST /api/enrich 与 /api/sites/auto（write，LLM 额度预留）
 export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -81,7 +82,7 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
   app.post("/api/enrich", { config: { rateLimit: { max: 20, timeWindow: "1 minute" }, scope: "write" } }, async (req, reply) => {
     const body = z.object({ url: httpUrl() }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const categories = await ctx.repo.listCategories();
     const budget = await enrichBudget(req as never);
@@ -122,7 +123,7 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       /** 只应用哪些富化字段；不传 = 全应用（旧行为） */
       enrichFields: z.array(z.string()).max(10).optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const dup = await ctx.repo.findSiteByUrl(body.data.url);
     if (dup) { return { created: false, reason: "已存在", site: dup }; }
@@ -145,8 +146,7 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const selection = selectEnrichmentFields(enriched, body.data.enrichFields);
     const titleToUse = body.data.title ?? selection.applied.title;
     if (!titleToUse) {
-      reply.code(400);
-      return { error: "取消 title 字段时必须显式提供 title", appliedFields: selection.appliedFields, skippedFields: selection.skipped };
+      return { ...sendError(reply, 400, undefined, "取消 title 字段时必须显式提供 title", undefined), appliedFields: selection.appliedFields, skippedFields: selection.skipped };
     }
 
     let categoryId = body.data.categoryId ?? null;

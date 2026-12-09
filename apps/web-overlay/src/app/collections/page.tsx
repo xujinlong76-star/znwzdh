@@ -1,6 +1,8 @@
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { CollectionBoard } from '@/components/collection-board'
 import type { HubCollection } from '@/lib/navhub-api'
@@ -20,8 +22,15 @@ import type { HubCollection } from '@/lib/navhub-api'
  * 面包屑用服务端 Breadcrumbs（带 BreadcrumbList JSON-LD）：本页已是
  * 服务端组件，不再需要客户端版 Trail——JSON-LD 与可见足迹同源进 SSR。
  */
+async function loadCollections(): Promise<HubCollection[] | null> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<HubCollection[]>('/api/collections', 0)
+}
+
 export default async function CollectionsPage() {
-  const cols = await hubGet<HubCollection[]>('/api/collections', 60)
+  const cols = await loadCollections()
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">

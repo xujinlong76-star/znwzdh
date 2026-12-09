@@ -13,10 +13,12 @@
  *   - check-quarantine.mjs        E2E 隔离台账形状与 14 天 SLA（e2e/QUARANTINE.md）
  *   - gen-docs-index.mjs --check  docs/ 全量 .md 登记棘轮（新增未登记即红）
  *   - check-dead-modules.mjs      前端 0 引用模块棘轮（9 项基线）
+ *   - check-file-line-ratchet.mjs 文件行数棘轮（巨型模块只降不升，阈值 1000 行）
  *   - check-strip-syntax.mjs       Node 24 strip-types 不可擦除语法棘轮（基线 0）
  *   - check-numeric-env.mjs        Number(process.env.*) 未保护点棘轮（1 项基线）
  *   - check-web-config-parity.mjs 两份前端配置 sha256 一致（1-2）
  *   - check-csp-headers.mjs       CSP 双档位契约，无需 Docker（2-1）
+ *   - check-pr-test-evidence.mjs PR 正文含测试证据（F13；只在 PR 上下文判，本地跳过）
  *
  * 退出码：任一子门禁非 0 即 1；清单缺失/形状非法由子门禁给 2。
  */
@@ -29,9 +31,13 @@ const GATES = [
   { name: "计划项落地证据", script: "scripts/check-plan-status.mjs" },
   { name: "配置面登记棘轮", script: "scripts/check-env-surface.mjs" },
   { name: "审计例外到期", script: "scripts/check-audit-exceptions.mjs" },
-  { name: "E2E 隔离台账", script: "scripts/check-quarantine.mjs" },
+  // --strict：隔离 SLA 已过期即红（§4.3「不允许无限期隔离」）；默认档只提醒，
+  // 治理聚合（含 CI 作业）走 strict 催收，与 audit-exceptions 到期判红同口径。
+  { name: "E2E 隔离台账", script: "scripts/check-quarantine.mjs", args: ["--strict"] },
   { name: "文档索引登记", script: "scripts/gen-docs-index.mjs", args: ["--check"] },
   { name: "死模块棘轮", script: "scripts/check-dead-modules.mjs" },
+  // 2026-12-03 深度研究 P1-5 批一：巨型模块行数棘轮，拆分期间止增殖。
+  { name: "文件行数棘轮", script: "scripts/check-file-line-ratchet.mjs" },
   { name: "strip 语法棘轮", script: "scripts/check-strip-syntax.mjs" },
   { name: "数值 env 棘轮", script: "scripts/check-numeric-env.mjs" },
   // 2026-11-07 九维评审 1-2：四条构建路径读的是两份物理配置，漂移时
@@ -41,6 +47,10 @@ const GATES = [
   // 2026-11-07 九维评审 2-1：本机无 Docker 也能验 CSP 的 enforce / report-only
   // 双档位契约；并入聚合器，verify 默认档项数不变。
   { name: "CSP 双档位契约", script: "scripts/check-csp-headers.mjs" },
+  // 2026-12-07 F13：PR 正文含测试证据（模板字段机读）。只在 PR 上下文判
+  // （GITHUB_EVENT_PATH 的 pull_request.body 或 NAVHUB_PR_BODY），本地与
+  // main 推送时跳过，不锁死合并。
+  { name: "PR 正文测试证据", script: "scripts/check-pr-test-evidence.mjs" },
 ];
 let failed = 0;
 for (const g of GATES) {

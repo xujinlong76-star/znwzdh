@@ -109,7 +109,7 @@ describe("v2 请求头校验", () => {
     expect((await hit(compat.app, headers)).statusCode).toBe(200);
     const replay = await hit(compat.app, headers);
     expect(replay.statusCode).toBe(401);
-    expect(replay.json().error).toContain("签名");
+    expect(replay.json().message).toContain("签名");
   });
 
   it("时间戳超出 ±300s → 拒绝（过去与未来都算过期）", async () => {

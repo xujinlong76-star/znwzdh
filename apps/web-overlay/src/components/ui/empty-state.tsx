@@ -85,6 +85,7 @@ export function EmptyState({
   iconTone = 'primary',
   className,
 }: EmptyStateProps) {
+  "use memo"
   // 组件传法由本组件套尺寸与主色；元素传法（服务端调用方）直接渲染，尺寸与主色已由调用方带好；
   // 其余节点（字符串等）原样渲染。
   const Icon = icon

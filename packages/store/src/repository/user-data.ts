@@ -20,6 +20,7 @@ import { getSearchHistoryAll, type SearchHistoryItem } from "./history.ts";
 import type { UserSettingsRecord } from "./settings.ts";
 import type { UserLlmConfigRecord } from "./llm-config.ts";
 import { genericDeleteDomains } from "../data-inventory.ts";
+import { pluginOwnerKey } from "./plugins.ts";
 
 /**
  * LIKE 前缀转义：identity 里可能出现 `_`（GitHub 用户名）或 `%`，
@@ -334,6 +335,33 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     const credentialId = identity.startsWith("credentials:")
       ? identity.slice("credentials:".length)
       : null;
+    // better-auth 四表（session/account/verification/user）的归属键不是 canonical
+    // identity：session/account.user_id 与 user.id 是 BA 用户 id（凭据用户=裸 UUID，
+    // OAuth 用户=BA 生成 UUID，经 account.provider_id+account_id 反查），
+    // verification.identifier 是邮箱。通用循环按 canonical 删这四表恒匹配 0 行
+    // （P0-2：注销后 BA 凭据残留、原邮箱密码仍可登录且 UNIQUE 挡重注册），
+    // 故先解析 BA 归属键，循环里对 BA 表改用它匹配。
+    const baUserTable = repo.db.dialect === "pg" ? '"user"' : "user";
+    let baUserId: string | null = credentialId;
+    if (!baUserId) {
+      const sep = identity.indexOf(":");
+      if (sep > 0) {
+        const baAccount = (
+          await repo.raw("SELECT user_id FROM account WHERE provider_id = ? AND account_id = ? LIMIT 1", [
+            identity.slice(0, sep),
+            identity.slice(sep + 1),
+          ])
+        )[0];
+        baUserId = baAccount?.user_id != null ? String(baAccount.user_id) : null;
+      }
+    }
+    let baEmail: string | null = null;
+    if (baUserId) {
+      const baUser = (
+        await repo.raw(`SELECT email FROM ${baUserTable} WHERE id = ? LIMIT 1`, [baUserId])
+      )[0];
+      baEmail = baUser?.email != null ? String(baUser.email) : null;
+    }
     const counts: UserDataDeletionCounts = {
       favorites: await count("SELECT COUNT(*) AS c FROM favorites WHERE user_id = ?", [identity]),
       favoriteFolders: await count("SELECT COUNT(*) AS c FROM favorite_folders WHERE user_id = ?", [identity]),
@@ -393,8 +421,34 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     // 新增用户表时只需登记到 data-inventory.ts，这里自动覆盖；表名/列名来自
     // 冻结的内部常量（不是用户输入），不构成 SQL 注入面。
     for (const domain of genericDeleteDomains()) {
-      await repo.run("DELETE FROM " + domain.table + " WHERE " + domain.ownerColumns[0] + " = ?", [identity]);
+      // BA 表改用 BA 归属键匹配（见上方 baUserId/baEmail 解析）：session/account
+      // 按 BA 用户 id、verification 按邮箱；解析不到时回退 canonical（匹配 0 行，
+      // 与无 BA 行的旧部署等价，不误删他人行）。
+      let match = identity;
+      if ((domain.table === "session" || domain.table === "account") && baUserId) match = baUserId;
+      if (domain.table === "verification" && baEmail) match = baEmail;
+      await repo.run("DELETE FROM " + domain.table + " WHERE " + domain.ownerColumns[0] + " = ?", [match]);
     }
+    // BA 用户主表（disposition=custom，通用循环跳过）：按 BA 用户 id 真删，
+    // 内置 admin 永远不删。删净后原邮箱不再被 user.email UNIQUE 占用，可重注册。
+    if (baUserId) {
+      await repo.run(`DELETE FROM ${baUserTable} WHERE id = ? AND id <> 'admin'`, [baUserId]);
+    }
+    // BA 搬迁幂等日志：subject_id 是 users.id（凭据=裸 UUID、OAuth=canonical），
+    // 注销后不留身份残留；用户行已删，搬迁不会因删日志而复活该行。
+    await repo.run("DELETE FROM _better_auth_backfill_log WHERE subject_id = ? OR subject_id = ?", [
+      identity,
+      baUserId ?? identity,
+    ]);
+    // 作者档案的 owner_key 是身份不可逆哈希，通用循环按 identity 恒删不到；
+    // 按哈希删档案，并抹掉其插件上的归属键（插件是市场公共资产且被他人安装，
+    // 不删本体，只去归属；author 展示名随档案删除后作者页不可达）。
+    await repo.run("DELETE FROM plugin_author_profiles WHERE owner_key = ?", [pluginOwnerKey(identity)]);
+    await repo.run("UPDATE plugins SET owner_identity = NULL, owner_key = NULL WHERE owner_identity = ?", [
+      identity,
+    ]);
+    // AI 生成场景是公共内容：只抹生成者归属，不删内容（与 llm_usage 同口径）。
+    await repo.run("UPDATE scene_generated SET created_by = NULL WHERE created_by = ?", [identity]);
     // 以下是「一个表多种归属形态」的特例，通用循环覆盖不到：
     // 默认金库 + CRDT 编辑日志（`crdt:<id>` 是独立行，精确匹配删不到）
     await repo.run("DELETE FROM user_vault_sync WHERE user_id = ?", [identity]);

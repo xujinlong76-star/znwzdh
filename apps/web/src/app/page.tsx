@@ -2,16 +2,19 @@ import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
-import { computeHomeTodayBadge } from "@/lib/home-today-summary";
+import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
+import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
+import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from "@/lib/navhub-api";
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
+import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
-import { getFileContent } from "@/lib/github";
-import { loadNavigationCatalog } from "@/lib/navigation-catalog-read";
+import { getFileContentFresh } from "@/lib/github";
+import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
@@ -52,7 +55,7 @@ import {
  * 仍然是预渲染的，代价只是这份 WebSite/Organization JSON-LD 不输出、分享图地址落回
  * localhost；配上变量后一个 revalidate 周期自愈。
  */
-export const revalidate = 60;
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * 历史包袱（保留备查）：这里曾经是 force-dynamic，原因是构建期预渲染会把
@@ -64,20 +67,47 @@ export const revalidate = 60;
 
 const SITE_PATH = "src/navsphere/content/site.json";
 
+async function loadFeaturedPlugins() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+}
+
 const getData = cache(async () => {
+  return loadHomeData()
+})
+
+async function loadHomeData() {
+  'use cache'
+  // revalidate 60 与上方 ISR 60s 契约一致（后台改导航 ≤60s 全站可见）。
+  // 写后秒级生效靠写路径的 revalidateTag（/api/hub 代理）与中枢写库
+  // 完成后的 /api/revalidate 主动失效；60s 窗口只是无失效时的兜底。
+  // 曾被 Cache Components 试点改到 300 致直写收敛超窗（2026-12-09
+  // 门槛①复现）；也勿再缩小——15s 时构建期预渲染会撞动态数据
+  // bailout（同轮实证），收敛问题走失效路径解决，不靠缩窗口。
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
   // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
   // 回滚位：NAVHUB_NAVIGATION_READ_MODE=doc。
+  // 分片缺根修复：中枢库种子只在建库时跑，权威树后加的根（如短剧）不会自动
+  // 进库、分片里也没有，侧边栏与首页目录会缺它；repairCatalogWithDoc 只在
+  // 缺根时读整包补回，齐备时不碰整包。
+  // 读中枢走实时链路（fresh）：本函数已有 'use cache' 60 秒一层缓存，
+  // 再叠 getFileContent 的 60 秒 Data Cache 会把直写收敛拉到 120 秒以上
+  // （2026-12-09 门槛①复现），再生成时读实时值才守得住 60 秒契约。
   const [navigationLoad, siteRaw] = await Promise.all([
-    loadNavigationCatalog(),
-    getFileContent(SITE_PATH),
+    loadNavigationCatalog({ fresh: true }),
+    getFileContentFresh(SITE_PATH),
   ]);
+  const repaired = await repairCatalogWithDoc(navigationLoad);
   // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型
   // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
   // 多出的字段对它们无影响。
-  return { ...getProcessedData(navigationLoad.data as never, siteRaw as never), degraded: navigationLoad.degraded };
-});
+  return { ...getProcessedData(repaired.data as never, siteRaw as never), degraded: repaired.degraded };
+}
 
 /**
  * 首页目录带最多展示的分类数（2026-11-07 SEO 扫描上调 8 → 50）。
@@ -103,6 +133,8 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  * 它要新写按分类分页 API 并重构工作区筛选/场景索引/全站搜索（均依赖整树在手），
  * 还会把「展开全部」从即时揭示降级为带延迟请求。若将来站数膨胀致 flight
  * 接近 500KB，再重提。证据见工作区 p0-1-flight-measurement-2026-11-21.md。
+ * 【2026-11-26 已过期并执行：站数涨到 4,824、flight 约 2.3MB，
+ * 分片已按本文件末尾的 2026-11-26 说明落地，见 perf/flight-shard-1126。】
  * 短类名约省 0.4MB 未压缩）在 br/gzip 后几乎为零——重复串本来就会被压缩掉，不值得
  * 为此重写卡片交互区。预算仍通过；只剩「减少首屏卡数」这个杠杆，而它会减少内链，
  * 非超预算不动。其余卡片点「展开全部」在客户端即时揭示（数据本来就在 props 里，
@@ -127,6 +159,16 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  * 不藏。SSR 卡数 208 -> 约 312 张，HTML 约 +100KB（RSC 数据本已全量下发，
  * 只增卡片 markup），4MB 预算哨兵由 seo-audit-prod 在线上复核，不进 CI
  * test-web 的产物模式（`/` 为动态渲染，不在预渲染产物里）。
+ *
+ * 2026-11-26 flight 分片（perf/flight-shard-1126）：上述「暂不做」的裁决已过期——
+ * 导航从 392 站涨到 4,824 站，初始 flight 从 234KB 涨到约 2.3MB
+ *（dev 实测，见 verify-logs/perf-flight-shard-1126/SUMMARY.md）。
+ * 现首屏只下发前 HOME_INITIAL_SSR_CATEGORIES 个分类的全量数据 +
+ * 全部 13 个分类的轻量索引（id/标题/站点数/子分类结构，不含站点记录，
+ * 见 lib/modular/category-index.ts）；其余分类在滚动到视口时
+ * （LazyMountSection）或被工作区筛选/场景应用需要时，
+ * 经 GET /api/home/navigation?category=<id> 按需取数。
+ * 影院首屏数据（cinemaInitial）仍由服务端用全量树算好，不受分片影响。
  *
  * `NAVHUB_HOME_CARDS_PER_GROUP` 可覆盖；传 0 即恢复全量 SSR 的旧行为。
  */
@@ -176,6 +218,9 @@ function homeInitialSsrCategories(): number {
  * active 计数在这条链路上的职责是「链过去的分类页会不会 404」，不是「有几张卡片」。
  */
 async function loadDirectoryLinks() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
     loadCategories(3600),
     // 与类目页的 404 判定同频：页面按 60s 的 active 搜索结果判「是否达标」，
@@ -249,6 +294,13 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
  * head 与结构化数据口径一致。
  */
 const getHomeSeo = cache(async () => {
+  return loadHomeSeo()
+})
+
+async function loadHomeSeo() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const { siteData, navigationData } = await getData();
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
@@ -297,7 +349,7 @@ const getHomeSeo = cache(async () => {
     }
   }
   return { title, description, brand };
-});
+}
 
 /**
  * 首页元信息：标题与描述走搜索口径合成，并声明 RSS 订阅。
@@ -365,7 +417,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
-    hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 60),
+    loadFeaturedPlugins(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
@@ -380,7 +432,22 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
-  const todayBadge = computeHomeTodayBadge();
+  const todayBadge = await loadHomeTodayBadge();
+
+  // flight 分片（2026-11-26 perf/flight-shard-1126）：初始 flight 只带前
+  // initialCategoryLimit 个分类的全量数据 + 全部 13 个分类的轻量索引
+  //（id/标题/站点数/子分类结构，不含站点记录）；其余分类按需取数。
+  // initialCategoryLimit<=0 表示全量 SSR（不分片），与旧行为一致。
+  // 影院首屏数据（cinemaInitial）已在上面用全量树算好，不受分片影响。
+  const ssrCategoryLimit = homeInitialSsrCategories();
+  const fullItems = navigationData?.navigationItems ?? [];
+  const initialItems =
+    ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems;
+  const initialNavigationData = {
+    navigationItems: initialItems,
+    replacementHistory: navigationData?.replacementHistory,
+  };
+  const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
 
   return (
     <>
@@ -388,11 +455,12 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
           移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
           y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。 */}
       <NavigationContent
-        navigationData={navigationData}
+        navigationData={initialNavigationData}
+        categoryIndex={categoryIndex}
         siteData={siteData}
         directoryLinks={directoryLinks}
         cardsPerGroup={homeCardsPerGroup()}
-        initialCategoryLimit={homeInitialSsrCategories()}
+        initialCategoryLimit={ssrCategoryLimit}
         initialCardDisplayMode={initialCardDisplayMode}
         cinemaInitial={cinemaInitial}
         pluginItems={featuredRes ? featuredRes.items : null}

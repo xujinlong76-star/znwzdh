@@ -34,7 +34,8 @@ function stripComments(src: string): string {
 }
 
 const card = stripComments(overlaySource('src/components/tech-comparison-card.tsx'))
-const palette = stripComments(overlaySource('src/components/search-palette.tsx'))
+// 渲染块已随组件抽取迁到 search/InstantIntentCard.tsx（仍在搜索浮层内）
+const palette = stripComments(overlaySource('src/components/search/InstantIntentCard.tsx'))
 const mirror = overlaySource('src/lib/comparison.ts')
 
 describe('三态徽标：模型生成格双通道区分', () => {

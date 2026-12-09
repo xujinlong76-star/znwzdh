@@ -18,6 +18,15 @@ import { fileURLToPath } from "node:url";
  *    所以缺 origin 时宁可不输出图，也不要一个指向本机的图。
  */
 
+vi.mock('next/cache', () => ({
+  // Cache Components 的 cacheLife/cacheTag 只在 Next 运行时可用；vitest 直调
+  // generateMetadata/服务端函数时无该运行时，桩为无操作（缓存分档不属本测试口径）
+  cacheLife: () => {},
+  cacheTag: () => {},
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}))
 vi.mock("@/lib/github", () => ({
   // 不给真实实现：测试环境默认 STORAGE_ADAPTER=http，真读一次会打 :8787，
   // 中枢在不在会让 siteName 的取值随环境漂移。
@@ -110,9 +119,13 @@ describe("缺 NAVHUB_SITE_URL 时不输出分享图", () => {
 });
 
 describe("源码钉子", () => {
-  it("/algorithms 必须带 revalidate：否则坏快照没有自愈周期", () => {
+  it("/algorithms 必须带自愈周期：分享元数据走 'use cache' 3600s 一档", () => {
+    // Cache Components：段级 revalidate 已移除；自愈周期改由元数据的
+    // 'use cache' cacheLife 承担（到期按运行时 env 重算 og:image）。
     const src = overlayFile("src/app/algorithms/page.tsx");
-    expect(src).toMatch(/export const revalidate = \d+/);
+    expect(src).not.toContain("export const revalidate");
+    expect(src).toContain("'use cache'");
+    expect(src).toMatch(/cacheLife\(\{[^}]*revalidate: 3600/);
   });
 
   it("根布局与工厂都按 origin 门控图片，不无条件输出", () => {

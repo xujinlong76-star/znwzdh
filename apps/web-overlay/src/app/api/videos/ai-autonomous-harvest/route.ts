@@ -7,7 +7,7 @@ import {
 import { CURATED_TRENDING_TOPICS } from '@/lib/video-trending-harvester'
 import { runAutonomousCycle, clampPositiveInt } from '@/lib/video-harvest-service'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * GET /api/videos/ai-autonomous-harvest：返回自主采集候选池样本与统计。

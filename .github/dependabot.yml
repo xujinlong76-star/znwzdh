@@ -25,6 +25,12 @@ updates:
         update-types: ["minor", "patch"]
       framework-risky:
         patterns: ["next", "react", "react-dom", "next-auth"]
+      # typescript 大版本隔离（F11，2026-12-07）：TS 7 是 Go 重写的大版本，与补丁
+      # 同组混推风险高。大版本更新命中本组单独成单；minor/patch 不命中
+      # update-types: ["major"]，落回 tooling 组。
+      typescript-major:
+        patterns: ["typescript"]
+        update-types: ["major"]
       tooling:
         patterns: ["typescript", "vitest", "@playwright/test", "eslint*"]
       everything-else:

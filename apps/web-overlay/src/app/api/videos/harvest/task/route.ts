@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { videoTaskQueue, scheduleAndRunVideoHarvest, HarvestBusyError } from '@/lib/video-task-queue'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * GET /api/videos/harvest/task：返回采集任务状态（活动任务/最近任务/锁状态）。

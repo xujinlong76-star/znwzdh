@@ -62,10 +62,10 @@ export interface SearchEngineDeps {
     setSystemState(key: string, value: unknown): Promise<void>;
     /** W106：逐事件落库反馈。完整 Repository 已实现；可选以保持旧调用方兼容。 */
     recordEvent?(kind: string, payload: {
-      siteId?: string;
+      siteId?: string | undefined;
       query?: string;
       categoryId?: string;
-      identity?: string;
+      identity?: string | undefined;
       meta?: unknown;
     }): Promise<boolean>;
     /** P1-1 线B：搜索相关表写通知订阅（Repository 写漏斗）；缺省时缓存只靠 TTL 兜底。 */
@@ -299,7 +299,7 @@ export class SearchEngine {
     reward: number,
     identity: string,
     siteId?: string,
-    interactionType?: string,
+    interactionType?: string | undefined,
   ): Promise<boolean> {
     const recordEvent = this.deps.repo?.recordEvent;
     if (!recordEvent || !identity) return false;
@@ -447,16 +447,16 @@ export class SearchEngine {
     channel: RetrievalChannel,
     query: string,
     rewardOrDwell?: {
-      reward?: number;
-      dwellSeconds?: number;
-      interactionType?: "click" | "copy" | "bounce";
+      reward?: number | undefined;
+      dwellSeconds?: number | undefined;
+      interactionType?: "click" | "copy" | "bounce" | undefined;
       /**
        * W106：逐事件落库所需身份，**必须由调用方按当前请求显式传入**。
        * 没有实例级兜底：SearchEngine 是进程级单例，实例级身份会跨用户串号。
        * 未传 identity 时本方法只更新内存模型，不落库（生产 apps/api 当前未接线传此参数）。
        */
-      identity?: string;
-      siteId?: string;
+      identity?: string | undefined;
+      siteId?: string | undefined;
     }
   ): void {
     const q = (query ?? "").trim();
@@ -1291,9 +1291,20 @@ export class SearchEngine {
     const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
 
     const rows = await this.rawRows(
+      // 同分决胜键（CI 基线修复批）：weight/trend/sort 全等时先比 title/url
+      // 内容键，id 只兜真重复。旧口径直接 id ASC——id 是随机 UUID，同分站
+      // 顺序随建站批次漂移，场景包零泄漏断言因此在 CI 间歇判红。
+      //
+      // 2026-12-07 perf：标签分档（2/3 档）原先是 ORDER BY 里的两条相关
+      // EXISTS，候选集每行各跑两次 site_tags 探针；改成 LEFT JOIN 一次算好
+      // 的标签集（te=标签精确，tl=标签包含），逐行只剩 IS NOT NULL 判定。
+      // 两档谓词与旧 EXISTS 逐字一致，分档语义不变；派生表各算一次，
+      // 不再随候选行数放大。LIKE 那档复用下方标签先行派生表（见 termBranches）。
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
          FROM sites
+         LEFT JOIN (SELECT DISTINCT st.site_id AS sid FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE lower(t.name) = ? OR t.slug = ?) te ON te.sid = sites.id
+         LEFT JOIN (SELECT DISTINCT st.site_id AS sid FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id) tl ON tl.sid = sites.id
         WHERE enabled = ${this.enabled}
           AND deleted_at IS NULL
           AND id IN (${branches.map((b) => b.sql).join(" UNION ")})
@@ -1301,22 +1312,20 @@ export class SearchEngine {
         ORDER BY
           CASE WHEN lower(title) = ? THEN 0
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 1
-               WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) = ? OR t.slug = ?)) THEN 2
-               WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 3
+               WHEN te.sid IS NOT NULL THEN 2
+               WHEN tl.sid IS NOT NULL THEN 3
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
                ELSE 5 END,
-          popularity_score DESC, trend_score DESC, sort ASC, id ASC
+          popularity_score DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [
+        lowered,
+        lowered,
+        containsLike(lowered),
+        containsLike(lowered),
         ...branches.flatMap((b) => b.params),
         ...pre.params,
         lowered,
-        containsLike(lowered),
-        lowered,
-        lowered,
-        containsLike(lowered),
         containsLike(lowered),
         containsLike(tokens[0] || lowered),
         limit,
@@ -1424,10 +1433,14 @@ export class SearchEngine {
         params: [pfx, pfx],
       });
     }
+    // 2026-12-07 perf：标签先行。tags 表小（百级）、site_tags 大（万级）；
+    // 直接 JOIN 时 SQLite 规划器选 SCAN site_tags + 逐行探 tags（6000 站库
+    // 实测 5.7ms）；先由派生表在 tags 上过滤出命中标签（通常个位数），
+    // 再探 site_tags_tag_idx（实测 0.1ms）。谓词逐字不变，只换驱动顺序。
+    // 派生表写法两方言通用——CROSS JOIN 的 ON 在 PG 是语法错误，不能用。
     const tagLike = containsLike(term);
     branches.push({
-      sql: `SELECT st.site_id AS id FROM site_tags st JOIN tags t ON t.id = st.tag_id
-             WHERE lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!'`,
+      sql: `SELECT st.site_id AS id FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id`,
       params: [tagLike, tagLike],
     });
     return branches;
@@ -1439,7 +1452,8 @@ export class SearchEngine {
     const params: unknown[] = [];
     for (const tok of tokens) {
       const tagLike = containsLike(tok);
-      const tagIn = "id IN (SELECT st.site_id FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')";
+      // 标签子查询同样走标签先行派生表（见 termBranches 的 perf 注释）。
+      const tagIn = "id IN (SELECT st.site_id FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id)";
       if (trigram && trigramEligible(tok)) {
         clauses.push(`(id IN (SELECT s2.id FROM ${trigram} JOIN sites s2 ON s2.rowid = ${trigram}.rowid WHERE ${trigram} MATCH ?) OR ${tagIn})`);
         params.push(ftsPhrase(tok), tagLike, tagLike);
@@ -1541,7 +1555,7 @@ export class SearchEngine {
                WHEN pinyin_full = ? THEN 0
                WHEN pinyin_initials LIKE ? ESCAPE '!' THEN 1
                ELSE 2 END,
-          popularity_score DESC, trend_score DESC, sort ASC, id ASC
+          popularity_score DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [pattern, initialPattern, ...pre.params, initials, full, initialPattern, limit],
     );

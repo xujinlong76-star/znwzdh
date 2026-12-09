@@ -60,7 +60,8 @@ export interface AuditJob {
    * 避免一个持续失败的站点被连续砸（既伤对方也烧自己的出口信誉）。
    */
   nextRunAt?: number;
-  error?: string;
+  // retry 清除错误时显式赋 undefined（见 retry 实现），类型如实带 | undefined。
+  error?: string | undefined;
 }
 
 export interface AuditQueueOptions {

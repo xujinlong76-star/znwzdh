@@ -220,7 +220,8 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
   const srcRoot = resolve(HERE, '..', 'src');
   const files = sources(srcRoot);
   expect(files.length, '没扫到任何源文件，路径推导错了').toBeGreaterThan(50);
-  const isApiWrapper = (p: string) => basename(p) === 'navhub-api.ts';
+  // 2026-12-04 巨型模块拆分批二：包装函数迁至 src/lib/navhub-api/plugins.ts，API 客户端入口与子模块同属包装层。
+  const isApiWrapper = (p: string) => basename(p) === 'navhub-api.ts' || p.replace(/\\/g, '/').includes('/src/lib/navhub-api/');
 
   it('/install 与 /uninstall 的 URL 字面量只在 navhub-api.ts 出现', () => {
     const offenders = files
@@ -244,7 +245,7 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
   });
 
   it('包装函数里 click 上报排在 sendJson 之前', () => {
-    const api = readFileSync(overlayFile('src/lib/navhub-api.ts'), 'utf8');
+    const api = readFileSync(overlayFile('src/lib/navhub-api.ts'), 'utf8') + readFileSync(overlayFile('src/lib/navhub-api/plugins.ts'), 'utf8');
     for (const kind of ['plugin_install_click', 'plugin_uninstall_click', 'plugin_rollback_click']) {
       const at = api.indexOf(`trackPluginEvent('${kind}'`);
       expect(at, `navhub-api.ts 里没有 ${kind}`).toBeGreaterThan(-1);

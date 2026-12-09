@@ -53,7 +53,7 @@ export interface SceneApplyDeps {
   themeDeps?: ThemeEnsureDeps
 }
 
-interface SceneSwitchPreview {
+export interface SceneSwitchPreview {
   ok: boolean
   scene: UserScene
   /** 清洗后的布局（预检通过时） */
@@ -346,7 +346,7 @@ export function sceneSwitchSuccessText(sceneName: string, summary: NonNullable<S
  * 删除当前生效场景的回落链
  * ------------------------------------------------------------------ */
 
-type DeleteFallback =
+export type DeleteFallback =
   | { kind: 'switch-to-default'; scene: UserScene }
   | { kind: 'restore-backup'; backup: LastSwitchBackup }
   | { kind: 'stay-put' }
@@ -375,17 +375,28 @@ export function deleteActiveSceneFallback(
 
 let registeredSiteIndex: Map<string, SceneSiteEntry> = new Map()
 
-// 注册场景站点索引（id → 标题 + 所属分类），供场景切换时查站点归属
 export function registerSceneSiteIndex(index: Map<string, SceneSiteEntry>): void {
   registeredSiteIndex = index
 }
 
-// 取已注册的场景站点索引
 export function getRegisteredSceneSiteIndex(): Map<string, SceneSiteEntry> {
   return registeredSiteIndex
 }
 
-interface SceneSiteCategoryLike {
+/**
+ * 用取数后的最新分类建场景站点索引：新索引优先，注册表里仅有的条目
+ * （自建分类）保留。场景切换在 await ensureHomeCategoriesLoaded() 后
+ * 用返回的列表调它，不要直接读注册表——await 续体执行时 React 尚未
+ * 重渲染，注册表仍是取数前的旧版，置顶站点会被当成已删除剪掉
+ * （与工作区折叠同根的时序竞态，2026-11-26 flight 分片回归）。
+ */
+export function buildFreshSceneSiteIndex(
+  freshCategories: SceneSiteCategoryLike[],
+): Map<string, SceneSiteEntry> {
+  return new Map([...registeredSiteIndex, ...buildSceneSiteIndex(freshCategories)])
+}
+
+export interface SceneSiteCategoryLike {
   id: string
   items?: Array<{ id: string; title: string }>
   subCategories?: Array<{ items?: Array<{ id: string; title: string }> }>
@@ -400,7 +411,6 @@ export function buildSceneSiteIndex(
   customCategories: Array<{ id: string; items?: Array<{ id: string; title: string }> }> = [],
 ): Map<string, SceneSiteEntry> {
   const index = new Map<string, SceneSiteEntry>()
-  // 把一批站点去重后加入场景站点索引（已在索引中的跳过）
   const add = (categoryId: string, items?: Array<{ id: string; title: string }>) => {
     for (const item of items ?? []) {
       if (!item?.id || index.has(item.id)) continue

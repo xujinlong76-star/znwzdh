@@ -168,7 +168,7 @@ describe("GET /api/assets/icon 兜底路径", () => {
   it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {
     const res = await app.inject({ method: "GET", url: "/api/assets/icon" });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("url");
+    expect(res.json().message).toContain("url");
   });
 
   it("目标地址不合法时 400，而不是白跑一次探测", async () => {

@@ -29,6 +29,7 @@ import {
   parseChatModelOutput,
   sanitizeHistory,
 } from "../ai-chat.ts";
+import { sendError } from "../error-envelope.ts";
 
 const chatSchema = z.object({
   message: z.string().min(1, "先跟小猫猫说句话").max(500, "这句话有点长，拆开慢慢说"),
@@ -56,8 +57,7 @@ export const aiChatRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     async (req, reply) => {
       const parsed = chatSchema.safeParse(req.body);
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "INVALID_REQUEST", message: parsed.error.issues[0]?.message || "请求参数错误" };
+        return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const message = parsed.data.message.trim();
       const history = sanitizeHistory(parsed.data.history);

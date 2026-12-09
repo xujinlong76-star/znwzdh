@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { descendantSiteCounts, type CountableNode } from '../src/lib/seo/category-totals'
+import {
+  descendantSiteCounts,
+  sumCategoryCounts,
+  type CountableNode,
+} from '../src/lib/seo/category-totals'
 
 /**
  * 类目站点数聚合。
@@ -48,5 +52,47 @@ describe('descendantSiteCounts', () => {
     // 这个用例锁的是「有限、不自我翻倍」，不是环的正确解。
     expect(totals?.get('y')).toBe(5)
     expect(totals?.get('x')).toBe(7)
+  })
+})
+
+/**
+ * 首页「收录总数」求和（2026-12-02 崩溃回归钉子）。
+ *
+ * loadActiveCategoryCounts 的契约返回是 Map<string, number>（loader 已把
+ * /api/categories/counts 的 {counts:[{categoryId, sites}]} 归一化成 Map）。
+ * W292 首页改动误把 rawCounts 当数组行形状调用 .reduce((sum, r) => sum + r.sites)，
+ * Map 没有 reduce → 首页运行时 TypeError 整页 500。求和必须走本 helper：
+ * 只认契约形状（Map），非契约形状一律 0（调用方据此退回原文案，绝不编数）。
+ */
+describe('sumCategoryCounts', () => {
+  it('Map 契约形状：逐类计数求和即在架活跃总数', () => {
+    const rawCounts = new Map([
+      ['reg-exam-prep', 8],
+      ['reg-chat-assistants', 67],
+      ['reg-agents-and-automation', 193],
+    ])
+    expect(sumCategoryCounts(rawCounts)).toBe(268)
+  })
+
+  it('null（中枢取数失败）返回 0：调用方退回原文案，不崩、不编数', () => {
+    expect(sumCategoryCounts(null)).toBe(0)
+    expect(sumCategoryCounts(undefined)).toBe(0)
+  })
+
+  it('非契约形状（数组行/对象/垃圾值）返回 0，绝不抛 TypeError', () => {
+    // 数组行形状正是 W292 误写的消费口径：helper 不认它，按 0 降级而不是崩页
+    expect(sumCategoryCounts([{ categoryId: 'a', sites: 3 }] as never)).toBe(0)
+    expect(sumCategoryCounts({ counts: [] } as never)).toBe(0)
+    expect(sumCategoryCounts('6040' as never)).toBe(0)
+  })
+
+  it('Map 里的非有限值不污染总和', () => {
+    const rawCounts = new Map<string, number>([
+      ['a', 5],
+      ['b', Number.NaN],
+      ['c', Number.POSITIVE_INFINITY],
+      ['d', 7],
+    ])
+    expect(sumCategoryCounts(rawCounts)).toBe(12)
   })
 })

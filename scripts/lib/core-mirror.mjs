@@ -152,3 +152,86 @@ export function parseManifest(manifestJson) {
 export function abs(root, rel) {
   return join(root, rel);
 }
+
+/** 提取文件导出的符号名集合（声明式导出 + export { ... } 列表） */
+export function exportedSymbols(text) {
+  const symbols = new Set();
+  for (const m of text.matchAll(/export\s+(?:const|let|var|function|class|interface|type|enum)\s+([A-Za-z0-9_$]+)/g)) {
+    symbols.add(m[1]);
+  }
+  for (const m of text.matchAll(/export\s*\{([^}]+)\}/g)) {
+    for (const part of m[1].split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name) symbols.add(name);
+    }
+  }
+  return symbols;
+}
+
+/**
+ * 纯函数：找出「同名副本未登记」的 core ↔ overlay 文件对。
+ *
+ * 背景（2026-12-03 深研）：pinyin-syllables.ts 双份字节相同却不在任何
+ * 清单里——core 改了 overlay 不会红。登记制只能守住已登记的副本，
+ * 未登记副本需要反向发现：
+ *   - 同 basename 且正文（剥横幅后）逐字节一致 -> 未登记副本，必须登记
+ *     verbatim（或 vendored），否则下一次 core 改动就静默分叉；
+ *   - 同 basename、正文不同、但导出符号集高度重合（较小一侧的导出全部
+ *     在另一侧出现）-> 疑似已漂移的副本，必须登记 adapter/external/
+ *     vendored 或改名消歧；导出集不重合的同名文件是巧合重名，不报。
+ *
+ * @param {object} input
+ * @param {{path:string,text:string}[]} input.coreFiles packages/core/src 下的 .ts
+ * @param {{path:string,text:string}[]} input.overlayFiles apps/web-overlay/src/lib 下的 .ts
+ * @param {Set<string>} input.registeredPairs 已登记的 "core路径\n->\noverlay路径" 集合
+ *   （core-mirrors.json 的 verbatim/adapter/external + vendored.manifest.json 的 entries）
+ * @returns {{kind:string,name:string,core:string,overlay:string,sharedExports:string[]}[]}
+ */
+export function findUnregisteredMirrors({ coreFiles, overlayFiles, registeredPairs }) {
+  const basename = (p) => p.split("/").pop();
+  const coreByBasename = new Map();
+  for (const f of coreFiles) {
+    const b = basename(f.path);
+    if (!coreByBasename.has(b)) coreByBasename.set(b, []);
+    coreByBasename.get(b).push(f);
+  }
+  const findings = [];
+  for (const overlay of overlayFiles) {
+    const candidates = coreByBasename.get(basename(overlay.path)) ?? [];
+    for (const core of candidates) {
+      if (registeredPairs.has(`${core.path}\n->\n${overlay.path}`)) continue;
+      const overlayBody = normalize(stripBanner(overlay.text));
+      const coreBody = normalize(core.text);
+      const name = basename(overlay.path).replace(/\.ts$/, "");
+      if (overlayBody === coreBody) {
+        findings.push({ kind: "unregistered-copy", name, core: core.path, overlay: overlay.path, sharedExports: [...exportedSymbols(core.text)] });
+        continue;
+      }
+      const coreExports = exportedSymbols(core.text);
+      const overlayExports = exportedSymbols(overlay.text);
+      const shared = [...overlayExports].filter((s) => coreExports.has(s));
+      const smaller = Math.min(coreExports.size, overlayExports.size);
+      if (smaller > 0 && shared.length === smaller) {
+        findings.push({ kind: "suspected-drifted-copy", name, core: core.path, overlay: overlay.path, sharedExports: shared });
+      }
+    }
+  }
+  return findings;
+}
+
+/**
+ * 从两份清单算出已登记的 (core 路径 -> overlay 路径) 对集合。
+ * @param {object} manifest parseManifest 的结果
+ * @param {{source:string,copy:string}[]} vendoredEntries vendored.manifest.json 的 entries
+ */
+export function registeredMirrorPairs(manifest, vendoredEntries = []) {
+  const pairs = new Set();
+  for (const e of manifest.verbatim) pairs.add(`${sourcePathOf(e)}\n->\n${overlayPathOf(e)}`);
+  for (const e of [...manifest.adapter, ...manifest.external]) {
+    if (e.target) pairs.add(`${e.source ?? sourcePathOf(e)}\n->\n${e.target}`);
+  }
+  for (const e of vendoredEntries) {
+    if (e.source && e.copy) pairs.add(`${e.source}\n->\n${e.copy}`);
+  }
+  return pairs;
+}

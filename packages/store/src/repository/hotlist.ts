@@ -110,7 +110,7 @@ export async function getDailyBrief(repo: Repository, date: string): Promise<Dai
  */
 export async function listDailyBriefs(
   repo: Repository,
-  opts: { limit: number; beforeDate?: string },
+  opts: { limit: number; beforeDate?: string | undefined },
 ): Promise<DailyBriefRecord[]> {
   const limit = Math.max(1, Math.floor(opts.limit));
   if (opts.beforeDate) {

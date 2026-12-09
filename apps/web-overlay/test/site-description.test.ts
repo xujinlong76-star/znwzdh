@@ -127,7 +127,10 @@ describe('短描述治理入口', () => {
     expect(page).toContain('categoryNameOf(categories, site.categoryId)')
     // 2026-10-24：分类表与站点详情并发取（分类表只用于后缀，串行等于在缓存刚过期
     // 的那一刻给每个详情页快照多压一个往返）。
-    expect(page).toMatch(/Promise\.all\(\[loadSite\(id\), loadCategories\(3600\)\]\)/)
+    // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData，
+    // 站点详情改走 hubGet Data Cache 读（300s），不再用 loadSite 探针；并发口径不变。
+    expect(page).toContain("await loadSiteMetadataData(safeId)")
+    expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
     expect(page).toMatch(/title = `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/)
   })

@@ -7,6 +7,7 @@
  * 延后到父级 ready 之后，改变注册顺序）。
  */
 import type { FastifyPluginAsync } from "fastify";
+import { sendError } from "../../error-envelope.ts";
 import { similarPlugins } from "../../plugins-search.ts";
 import { guardedFetch } from "@navhub/ai";
 import {
@@ -124,12 +125,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return {
-          ok: false,
-          error: "插件清单格式不合法",
-          errors: validated.errors,
-        };
+        return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
       }
 
       const summary = summarizePluginManifest(validated.manifest);
@@ -214,7 +210,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const okCount = results.filter((r) => r.ok).length;
       return {
-        success: true,
+        ok: true,
         total: results.length,
         okCount,
         failedCount: results.length - okCount,

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T17:33:26.945Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T18:11:23.334Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -4612,15 +4612,15 @@
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
 | `packages/store/src/migrations/schema-migrations.ts` | 575 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2929 |
+| `packages/store/src/repository.ts` | 2902 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 80 |
 | `packages/store/src/repository/behavior.ts` | 106 |
-| `packages/store/src/repository/categories.ts` | 526 |
+| `packages/store/src/repository/categories.ts` | 530 |
 | `packages/store/src/repository/category-align.ts` | 236 |
 | `packages/store/src/repository/category-registry.ts` | 204 |
 | `packages/store/src/repository/category-sort.ts` | 131 |
-| `packages/store/src/repository/collections.ts` | 348 |
+| `packages/store/src/repository/collections.ts` | 351 |
 | `packages/store/src/repository/compare-snapshot-shares.ts` | 186 |
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
 | `packages/store/src/repository/crawl-ai-moderation.ts` | 170 |

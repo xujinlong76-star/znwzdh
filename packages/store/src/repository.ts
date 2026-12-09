@@ -705,20 +705,7 @@ export class Repository {
     return categoriesRepo.exportSkosConcepts(this, baseUri);
   }
 
-  async createCategory(input: {
-    id?: string;
-    title: string;
-    titleEn?: string | null | undefined;
-    /** 省略则由 titleEn/title 生成并自动避让全局冲突 */
-    slug?: string | null | undefined;
-    parentId?: string | null | undefined;
-    icon?: string | null | undefined;
-    description?: string | null | undefined;
-    sort?: number | undefined;
-    source?: string | null | undefined;
-    altLabels?: string[] | undefined;
-    relatedCategories?: string[] | undefined;
-  }): Promise<Category> {
+  async createCategory(input: categoriesRepo.CreateCategoryInput): Promise<Category> {
     return categoriesRepo.createCategory(this, input);
   }
 
@@ -1954,10 +1941,7 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** 把导出包逐域恢复到某身份（P1-3：与 exportUserData 对称，忽略字段如实申报） */
-  async importUserData(
-    identity: string,
-    payload: userDataImportRepo.UserDataImportPayload,
-  ): Promise<userDataImportRepo.UserDataImportResult> {
+  async importUserData(identity: string, payload: userDataImportRepo.UserDataImportPayload): Promise<userDataImportRepo.UserDataImportResult> {
     return userDataImportRepo.importUserData(this, identity, payload);
   }
 
@@ -2095,18 +2079,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return collectionsRepo.getCollectionById(this, id);
   }
 
-  async updateCollection(
-    id: string,
-    patch: {
-      slug?: string | undefined;
-      title?: string | undefined;
-      description?: string | null | undefined;
-      kind?: CollectionKind | undefined;
-      icon?: string | null | undefined;
-      sort?: number | undefined;
-      enabled?: boolean | undefined;
-    },
-  ): Promise<Collection | null> {
+  async updateCollection(id: string, patch: collectionsRepo.CollectionPatch): Promise<Collection | null> {
     return collectionsRepo.updateCollection(this, id, patch);
   }
 

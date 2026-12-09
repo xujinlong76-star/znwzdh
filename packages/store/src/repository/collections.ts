@@ -126,19 +126,22 @@ export async function getCollectionById(repo: Repository, id: string): Promise<C
   return row ? rowToCollection(row) : null;
 }
 
+/** 更新专题入参（类型随实现放本模块，repository.ts 只留委托签名）。 */
+export interface CollectionPatch {
+  slug?: string | undefined;
+  title?: string | undefined;
+  description?: string | null | undefined;
+  kind?: CollectionKind | undefined;
+  icon?: string | null | undefined;
+  sort?: number | undefined;
+  enabled?: boolean | undefined;
+}
+
 /** 更新专题：slug 改名冲突抛错；无字段可改时直接返回原记录，找不到返回 null。 */
 export async function updateCollection(
   repo: Repository,
   id: string,
-  patch: {
-    slug?: string | undefined;
-    title?: string | undefined;
-    description?: string | null | undefined;
-    kind?: CollectionKind | undefined;
-    icon?: string | null | undefined;
-    sort?: number | undefined;
-    enabled?: boolean | undefined;
-  },
+  patch: CollectionPatch,
 ): Promise<Collection | null> {
   const current = await getCollectionById(repo, id);
   if (!current) return null;

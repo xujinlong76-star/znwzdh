@@ -173,7 +173,8 @@ describe("卸载回执不谎报清理范围", () => {
 describe("插件卡片：父级刷新后本地安装态必须跟 prop 走", () => {
   const card = overlaySource("src/components/plugins/plugin-card.tsx")
   const board = overlaySource("src/components/plugin-market-board.tsx")
-  const api = overlaySource("src/lib/navhub-api.ts")
+  // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+  const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/plugins.ts")
 
   it("弹窗安装成功后父级重取列表，卡片 installed/starred 随 prop 同步（否则按钮一直停在「安装」）", () => {
     // 弹窗成功回调是列表重取：board 把 onSuccess 接到 reload 上
@@ -206,8 +207,15 @@ describe("插件卡片：父级刷新后本地安装态必须跟 prop 走", () =
   })
 
   it("SSR 首帧没有身份：挂载后静默重取一次补已装/星标态，不闪骨架、不抹首帧", () => {
-    // 挂载仍取数（不是跳过），但走静默分支
-    expect(board).toContain("void load(0, false, true)")
+    // 挂载仍取数（不是跳过），筛选未变时走静默分支。
+    // 接线变更（round11 首载竞态修复，行为收紧、断言跟随接线）：首载
+    // 不再无条件 `load(0, false, true)`——用户抢在首载 effect 前改了
+    // 筛选时，静默合并会把筛选结果吞回未筛选种子（kind 筛选实证）。
+    // 现在先过 shouldSilentSyncFirstLoad 筛选一致性判定：一致才静默，
+    // 不一致改走替换加载；静默补身份态的意图不变。
+    expect(board).toContain("const silent = shouldSilentSyncFirstLoad(initialFiltersRef.current, {")
+    expect(board).toContain("void load(0, false, silent)")
+    expect(board).not.toContain("void load(0, false, true)")
     expect(board).toContain("async (offset: number, append: boolean, silent = false)")
     // 静默失败不覆盖 SSR 数据、不亮失败提示
     // 接线变更（P1-2 重构进 helper，行为未变、断言跟随接线）：内联守卫

@@ -282,7 +282,7 @@ describe("数据主权补齐（M2）：导出覆盖四类、注销不留残渣",
       { actor: author, actorKind: "identity" },
     );
     await repo.installPlugin(slug, author, { actor: author, actorKind: "identity" });
-    const review = await repo.createPluginReview(slug, author, { rating: 5, content: "很好" });
+    const { review } = await repo.createPluginReview(slug, author, { rating: 5, content: "很好" });
     const voted = await repo.togglePluginReviewHelpful(slug, review.id, voter);
     expect(voted.helpful).toBe(true);
     expect(voted.helpfulCount).toBe(1);
@@ -326,7 +326,7 @@ describe("数据主权补齐（M2）：导出覆盖四类、注销不留残渣",
       { actor: author, actorKind: "identity" },
     );
     await repo.installPlugin(slug, author, { actor: author, actorKind: "identity" });
-    const review = await repo.createPluginReview(slug, author, { rating: 4, content: "还行" });
+    const { review } = await repo.createPluginReview(slug, author, { rating: 4, content: "还行" });
     await repo.togglePluginReviewHelpful(slug, review.id, voter);
 
     // 作者先注销：自己的评价行被删，投票人的票行成孤儿行

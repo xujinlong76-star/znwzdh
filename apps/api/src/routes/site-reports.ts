@@ -12,6 +12,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 export const SITE_REPORT_KINDS = [
   "wrong-description",
@@ -75,6 +76,20 @@ export interface SiteReportRow {
   created_at: number;
 }
 
+/** DbRow（列值 unknown）→ SiteReportRow：按列语义逐个收窄，不整表断言。 */
+function toSiteReportRow(row: Record<string, unknown>): SiteReportRow {
+  return {
+    id: String(row.id),
+    site_id: String(row.site_id),
+    kinds: String(row.kinds ?? "[]"),
+    detail: String(row.detail ?? ""),
+    contact: row.contact == null ? null : String(row.contact),
+    source: String(row.source ?? ""),
+    status: String(row.status ?? "open"),
+    created_at: Number(row.created_at ?? 0),
+  };
+}
+
 // 行转举报视图：kinds 解析失败时置空，只保留白名单举报类型
 function toReport(row: SiteReportRow, site: { title: string; url: string } | null) {
   let kinds: SiteReportKind[] = [];
@@ -126,13 +141,11 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const { id } = req.params as { id: string };
       const site = await ctx.repo.getSite(id);
       if (!site) {
-        reply.code(404);
-        return { success: false, message: "站点不存在" };
+        return { ...sendError(reply, 404, undefined, "站点不存在"), success: false };
       }
       const body = ReportBody.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { success: false, message: body.error.issues[0]?.message ?? "请填写完整的上报信息" };
+        return { ...sendError(reply, 400, undefined, body.error.issues[0]?.message ?? "请填写完整的上报信息"), success: false };
       }
       const reportId = randomUUID();
       await ctx.repo.run(
@@ -174,27 +187,28 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const q = (req.query ?? {}) as Record<string, string>;
       const requested = q.status ?? "open";
       if (!["open", "in_progress", "resolved", "rejected", "all"].includes(requested)) {
-        reply.code(400);
-        return { success: false, message: "无效的状态筛选" };
+        return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false };
       }
       const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
       const offset = Math.max(Number(q.offset ?? 0) || 0, 0);
       const where = requested === "all" ? "" : "WHERE status = ?";
       const params = requested === "all" ? [] : [requested];
-      const totalRows = (await ctx.repo.raw(
+      const totalRows = await ctx.repo.raw(
         `SELECT COUNT(*) AS n FROM site_reports ${where}`,
         params,
-      )) as Array<{ n: number }>;
-      const rows = (await ctx.repo.raw(
-        `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-        [...params, limit, offset],
-      )) as SiteReportRow[];
+      );
+      const rows = (
+        await ctx.repo.raw(
+          `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+          [...params, limit, offset],
+        )
+      ).map(toSiteReportRow);
       const items = [];
       for (const row of rows) {
         const site = await ctx.repo.getSite(row.site_id);
         items.push(toReport(row, site ? { title: site.title, url: site.url } : null));
       }
-      return { success: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
+      return { ok: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
     },
   );
 
@@ -209,17 +223,12 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const { id } = req.params as { id: string };
       const body = ReviewBody.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { success: false, message: "无效的状态" };
+        return { ...sendError(reply, 400, undefined, "无效的状态"), success: false };
       }
-      const rows = (await ctx.repo.raw(
-        "SELECT * FROM site_reports WHERE id = ?",
-        [id],
-      )) as SiteReportRow[];
+      const rows = (await ctx.repo.raw("SELECT * FROM site_reports WHERE id = ?", [id])).map(toSiteReportRow);
       const row = rows[0];
       if (!row) {
-        reply.code(404);
-        return { success: false, message: "上报不存在" };
+        return { ...sendError(reply, 404, undefined, "上报不存在"), success: false };
       }
       if (row.status !== body.data.status) {
         await ctx.repo.run("UPDATE site_reports SET status = ? WHERE id = ?", [
@@ -235,7 +244,7 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
           diff: { reportId: id, from: row.status, to: body.data.status },
         });
       }
-      return { success: true, id, status: body.data.status };
+      return { ok: true, id, status: body.data.status };
     },
   );
 };

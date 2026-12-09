@@ -37,7 +37,8 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const api = readFileSync(join(ROOT, "src/lib/navhub-api.ts"), "utf8");
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/health.ts，读入口+子模块合并源码，断言意图不变。
+const api = readFileSync(join(ROOT, "src/lib/navhub-api.ts"), "utf8") + readFileSync(join(ROOT, "src/lib/navhub-api/health.ts"), "utf8");
 const modal = readFileSync(join(ROOT, "src/components/ai/site-health-audit-modal.tsx"), "utf8");
 
 /** 取 `recommendSiteAlternatives` 的函数体（到下一个顶层 export 为止），避免匹配到别处的同名调用 */
@@ -200,7 +201,8 @@ describe("界面层：档位说得出、拦得住", () => {
     // 两种结果的先后：先判 merged，再报「已成功替换」
     expect(handler.indexOf("res.merged")).toBeLessThan(handler.indexOf("已成功替换为平替站点"));
     // 中枢契约要带这两个字段，否则前端永远走不到合并分支
-    const api = readFileSync(resolve(overlayRoot(), "src/lib/navhub-api.ts"), "utf8");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/health.ts，读入口+子模块合并源码，断言意图不变。
+    const api = readFileSync(resolve(overlayRoot(), "src/lib/navhub-api.ts"), "utf8") + readFileSync(resolve(overlayRoot(), "src/lib/navhub-api/health.ts"), "utf8");
     const start = api.indexOf("export async function applySiteHealingAction");
     const nextExport = api.indexOf("\nexport ", start + 10);
     const fn = api.slice(start, nextExport === -1 ? undefined : nextExport);

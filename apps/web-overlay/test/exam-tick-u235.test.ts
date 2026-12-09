@@ -48,7 +48,7 @@ describe('U-235：三处 60 秒 tick 接线（源码守卫）', () => {
 
   it('首页条带：60 秒 tick + 清理，now 是 state（不再是渲染时 Date.now()），关注状态不碰', () => {
     const view = read('src/components/home-exam-strip-view.tsx')
-    expect(view).toContain('const [now, setNow] = useState(() => Date.now())')
+    expect(view).toContain('const [now, setNow] = useState(0)')
     expect(view).toContain('setInterval(() => setNow(Date.now()), 60_000)')
     expect(view).toContain('clearInterval(timer)')
     expect(view).not.toContain('const now = Date.now()')
@@ -78,8 +78,11 @@ describe('U-235：三处 60 秒 tick 接线（源码守卫）', () => {
     const page = read('src/app/exam/page.tsx')
     expect(page).toContain('最长迟 1 分钟下线')
     expect(page).not.toContain('15:00 准点下线')
-    // 服务端区不动：revalidate 仍是 1 小时。
-    expect(page).toContain('export const revalidate = 3600')
+    // 服务端区不动：Cache Components 下段级 revalidate 已移除，页面数据
+    // 仍来自缓存目录（loadExamPrepSites → loadNavigationCatalog 分片缓存），
+    // 不得出现段配置、不得改成逐请求无缓存取数。
+    expect(page).not.toContain('export const revalidate')
+    expect(page).toContain('loadExamPrepSites')
   })
 })
 

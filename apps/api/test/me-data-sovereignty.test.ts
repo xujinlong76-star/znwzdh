@@ -155,7 +155,7 @@ beforeAll(async () => {
   await repo.installPlugin(pluginSlug, A);
   await repo.disablePluginInstall(pluginSlug, A);
   await repo.starPlugin(pluginSlug, A);
-  const review = await repo.createPluginReview(pluginSlug, A, { rating: 5, title: "往返评价", content: "正文" });
+  const { review } = await repo.createPluginReview(pluginSlug, A, { rating: 5, title: "往返评价", content: "正文" });
   await repo.togglePluginReviewHelpful(pluginSlug, review.id, OTHER);
   await repo.run("UPDATE plugin_reviews SET author_reply = ?, author_replied_at = ? WHERE id = ?", [
     "作者回复往返",
@@ -164,7 +164,7 @@ beforeAll(async () => {
   ]);
   // A 给别人的评价投过票（votes 域往返）
   await repo.installPlugin(pluginSlug, OTHER);
-  const otherReview = await repo.createPluginReview(pluginSlug, OTHER, { rating: 3, title: null, content: "别人的评价" });
+  const { review: otherReview } = await repo.createPluginReview(pluginSlug, OTHER, { rating: 3, title: null, content: "别人的评价" });
   await repo.togglePluginReviewHelpful(pluginSlug, otherReview.id, A);
   await repo.upsertPluginAuthorProfile(A, { displayName: "往返作者", bio: "往返简介" });
 
@@ -316,6 +316,25 @@ describe("导出→注销→导入往返", () => {
     expect(body.publicPagesImported).toBe(0);
     expect(await ctx.repo.listFavorites(B)).toHaveLength(1);
     expect(await ctx.repo.listComparisonSnapshotsByOwner(B)).toHaveLength(1);
+  });
+
+  it("备份含未上架插件的安装记录：计数跳过不整单 500", async () => {
+    const pending = await ctx.repo.createPlugin({
+      manifest: manifestOf({
+        manifestVersion: 1,
+        kind: "theme",
+        name: "未上架主题",
+        version: "1.0.0",
+        payload: { accent: "violet", tokens: { "--primary": "262 83% 58%" } },
+      }),
+    });
+    const res = await call("POST", "/api/me/import", B, {
+      schemaVersion: 2,
+      pluginInstalls: [{ slug: pending.slug, version: "1.0.0" }],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().installsSkippedMissing).toBe(1);
+    expect(res.json().installsImported).toBe(0);
   });
 
   it("备份里的未知字段显式申报，不静默剥离", async () => {

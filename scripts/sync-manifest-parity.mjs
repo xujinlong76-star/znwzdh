@@ -1,4 +1,9 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+// 用法：
+//   node scripts/sync-manifest-parity.mjs           # 从 core 重新生成 overlay 与 web 两份镜像
+//   node scripts/sync-manifest-parity.mjs --check  # 只比对不写盘（CI / verify 用；NEW-05 收口前
+//                                                  # 本脚本是孤儿：全仓无任何入口调用它，修法路径不可发现）
 
 // 工作副本可能是 CRLF（core.autocrlf=true）。旧版脚本按 '…-end\n' 精确查找，
 // 在 CRLF 检出下会直接抛「找不到标记」——CI 是 LF 所以一直没暴露。
@@ -22,6 +27,35 @@ const overlayHeader = `// @plugin-manifest:parity-ignore-start
 
 const coreBody = core.slice(idx + END_TAG.length);
 const content = overlayHeader + coreBody;
+
+// --check：只比对不写盘。overlay 腿是入库文件，必须一致；apps/web 腿是 vendor 生成物，
+// 未 vendor 时跳过（由 check:generated 的 overlay→web 链在 vendor 后复查），不判红。
+if (process.argv.includes('--check')) {
+  const problems = [];
+  for (const target of [
+    'apps/web-overlay/src/lib/plugins/plugin-manifest.ts',
+    'apps/web/src/lib/plugins/plugin-manifest.ts',
+  ]) {
+    if (!existsSync(target)) {
+      if (target.startsWith('apps/web/')) {
+        console.log(`[manifest-parity] 跳过 ${target}（apps/web 未 vendor，web 腿待装配后复查）`);
+        continue;
+      }
+      problems.push(`生成物缺失：${target}`);
+      continue;
+    }
+    const actual = readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
+    if (actual !== content) {
+      problems.push(`与事实源不一致：${target}（修复：node scripts/sync-manifest-parity.mjs）`);
+    }
+  }
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`[manifest-parity] ❌ ${p}`);
+    process.exit(1);
+  }
+  console.log('[manifest-parity] ✅ overlay 插件清单与 core 事实源一致');
+  process.exit(0);
+}
 
 writeFileSync('apps/web-overlay/src/lib/plugins/plugin-manifest.ts', content, 'utf8');
 writeFileSync('apps/web/src/lib/plugins/plugin-manifest.ts', content, 'utf8');

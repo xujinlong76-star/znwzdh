@@ -67,7 +67,7 @@ describe("第三轮安全与逻辑缺陷守卫", () => {
 
     expect(res.statusCode).toBe(409);
     const body = res.json();
-    expect(body.error).toContain("该网址已存在");
+    expect(body.message).toContain("该网址已存在");
   });
 
   it("POST /api/trash/:id/restore 恢复孤儿站点时安全更新 categoryId 到未分类", async () => {

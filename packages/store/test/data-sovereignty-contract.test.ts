@@ -214,7 +214,7 @@ describe("导出完备性：声明可导出的域在导出包里真实出现", (
     pluginReviewHelpfulVotes: async () => {
       const slug = await publishedTheme(repo, "导出投票主题");
       await repo.installPlugin(slug, OTHER);
-      const review = await repo.createPluginReview(slug, OTHER, { rating: 4, title: null, content: "别人的评价" });
+      const { review } = await repo.createPluginReview(slug, OTHER, { rating: 4, title: null, content: "别人的评价" });
       await repo.togglePluginReviewHelpful(slug, review.id, USER);
     },
     sceneSubmissions: async () => {
@@ -311,7 +311,7 @@ describe("导出完备性：声明可导出的域在导出包里真实出现", (
     const slug = await publishedTheme(repo, "保真主题");
     await repo.installPlugin(slug, USER);
     await repo.disablePluginInstall(slug, USER);
-    const review = await repo.createPluginReview(slug, USER, { rating: 5, title: "题", content: "文" });
+    const { review } = await repo.createPluginReview(slug, USER, { rating: 5, title: "题", content: "文" });
     await repo.togglePluginReviewHelpful(slug, review.id, OTHER);
     await repo.run("UPDATE plugin_reviews SET author_reply = ?, author_replied_at = ? WHERE id = ?", [
       "作者回复",
@@ -425,6 +425,68 @@ describe("合并完备性：8 表搬迁 + 源零孤儿", () => {
     ] as const) {
       expect(await countWhere(table, col + " = ?", [ANON]), table + " 源身份残留").toBe(0);
     }
+  });
+
+  it("P0-2 新增域合并：导入信封/冲突快照/生成场景迁入，BA 搬迁日志丢弃", async () => {
+    const now = Date.now();
+    await repo.run(
+      "INSERT INTO user_import_vault_sync (user_id, envelope, envelope_version, revision, updated_at, deleted_at) VALUES (?,?,?,?,?,?)",
+      [ANON, "anon-envelope", 2, 3, now, null],
+    );
+    await repo.run(
+      "INSERT INTO user_import_vault_conflict_snapshots (id, user_id, envelope, revision, created_at) VALUES (?,?,?,?,?)",
+      ["snap-merge-1", ANON, "anon-snapshot", 2, now],
+    );
+    await repo.run(
+      "INSERT INTO scene_generated (id, query, title, description, steps, mode, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["gen-merge-1", "查考研资料", "考研", "说明", JSON.stringify([]), "local", ANON, now],
+    );
+    await repo.run("INSERT INTO _better_auth_backfill_log (subject_id, account_id) VALUES (?,?)", [ANON, "acct-1"]);
+
+    await repo.mergeIdentity(ANON, USER);
+
+    const vault = await repo.getImportVaultEnvelope(USER);
+    expect(vault?.envelope).toBe("anon-envelope");
+    expect(vault?.revision).toBe(3);
+    expect(await countWhere("user_import_vault_sync", "user_id = ?", [ANON])).toBe(0);
+    expect(await countWhere("user_import_vault_conflict_snapshots", "user_id = ?", [USER])).toBe(1);
+    expect(await countWhere("scene_generated", "created_by = ?", [USER])).toBe(1);
+    expect(await countWhere("_better_auth_backfill_log", "subject_id = ?", [ANON])).toBe(0);
+  });
+
+  it("导入信封双有行 LWW：源更新胜出且目标旧信封转存快照；源墓碑不删目标活行", async () => {
+    const now = Date.now();
+    const ANON2 = "anon-33333333-3333-3333-3333-333333333333";
+    await repo.run(
+      "INSERT INTO user_import_vault_sync (user_id, envelope, envelope_version, revision, updated_at, deleted_at) VALUES (?,?,?,?,?,?)",
+      [USER, "user-old-envelope", 2, 5, now - 10_000, null],
+    );
+    await repo.run(
+      "INSERT INTO user_import_vault_sync (user_id, envelope, envelope_version, revision, updated_at, deleted_at) VALUES (?,?,?,?,?,?)",
+      [ANON2, "anon-new-envelope", 2, 2, now, null],
+    );
+    await repo.mergeIdentity(ANON2, USER);
+    const vault = await repo.getImportVaultEnvelope(USER);
+    expect(vault?.envelope).toBe("anon-new-envelope");
+    expect(vault?.revision).toBe(6);
+    const snapshots = await repo.raw(
+      "SELECT envelope FROM user_import_vault_conflict_snapshots WHERE user_id = ?",
+      [USER],
+    );
+    expect(snapshots.map((r) => String(r.envelope))).toContain("user-old-envelope");
+    expect(await countWhere("user_import_vault_sync", "user_id = ?", [ANON2])).toBe(0);
+
+    // 源墓碑（更新）不凭墓碑删目标活行：删除意图只在同身份内传播
+    const ANON3 = "anon-44444444-4444-4444-4444-444444444444";
+    await repo.run(
+      "INSERT INTO user_import_vault_sync (user_id, envelope, envelope_version, revision, updated_at, deleted_at) VALUES (?,?,?,?,?,?)",
+      [ANON3, "anon-tombstone-envelope", 2, 9, now + 10_000, now + 10_000],
+    );
+    await repo.mergeIdentity(ANON3, USER);
+    const after = await repo.getImportVaultEnvelope(USER);
+    expect(after?.envelope).toBe("anon-new-envelope");
+    expect(after?.deletedAt).toBeNull();
+    expect(await countWhere("user_import_vault_sync", "user_id = ?", [ANON3])).toBe(0);
   });
 
   it("watch 冲突 updated_at 决胜负；源墓碑不复活目标活行", async () => {
@@ -547,7 +609,7 @@ describe("合并字段保真：favorites LWW / disabled_at / reviews UUID", () =
   it("reviews 保原 id 迁入：author_reply/helpful_count/votes/reports 不悬空", async () => {
     const slug = await publishedTheme(repo, "评价保真主题");
     await repo.installPlugin(slug, ANON);
-    const review = await repo.createPluginReview(slug, ANON, { rating: 5, title: "题", content: "文" });
+    const { review } = await repo.createPluginReview(slug, ANON, { rating: 5, title: "题", content: "文" });
     await repo.togglePluginReviewHelpful(slug, review.id, OTHER);
     await repo.togglePluginReviewHelpful(slug, review.id, USER);
     await repo.reportPluginReview(slug, review.id, "疑似刷评", OTHER);
@@ -589,9 +651,9 @@ describe("合并字段保真：favorites LWW / disabled_at / reviews UUID", () =
   it("reviews 冲突保留目标评价：源票/举报改指目标 id 且计数按票行重算", async () => {
     const slug = await publishedTheme(repo, "评价冲突主题");
     await repo.installPlugin(slug, USER);
-    const targetReview = await repo.createPluginReview(slug, USER, { rating: 4, title: "目标", content: "目标文" });
+    const { review: targetReview } = await repo.createPluginReview(slug, USER, { rating: 4, title: "目标", content: "目标文" });
     await repo.installPlugin(slug, ANON);
-    const sourceReview = await repo.createPluginReview(slug, ANON, { rating: 5, title: "源", content: "源文" });
+    const { review: sourceReview } = await repo.createPluginReview(slug, ANON, { rating: 5, title: "源", content: "源文" });
     const FOURTH = "github:u-fourth";
     await repo.togglePluginReviewHelpful(slug, targetReview.id, OTHER);
     await repo.togglePluginReviewHelpful(slug, sourceReview.id, OTHER);

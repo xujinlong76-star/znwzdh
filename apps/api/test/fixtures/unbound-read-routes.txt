@@ -5,6 +5,9 @@ GET /api/admin/audit/export
 GET /api/admin/audit/report
 GET /api/admin/client-errors
 GET /api/admin/copilot/events
+GET /api/admin/crawl/moderation-gold-assignments/metrics
+GET /api/admin/crawl/moderation-model-evaluations
+GET /api/admin/crawl/moderation-model-evaluations/providers
 GET /api/admin/dashboard/overview
 GET /api/admin/dashboard/search-ai
 GET /api/admin/dashboard/security
@@ -16,9 +19,15 @@ GET /api/admin/plugins/funnel
 GET /api/admin/plugins/governance
 GET /api/admin/plugins/metrics
 GET /api/admin/plugins/seed-status
+GET /api/admin/plugins/seed-sync/status/{jobId}
 GET /api/admin/stats/trends
 GET /api/admin/user-center/metrics
 GET /api/assets/icon
+GET /api/assets/screenshots/{file}
+# DS1204-B9：better-auth 通配处理器，响应形状随子路径（sign-in/sign-up/get-session…）变化，
+# 无法用单份 JSON schema 承诺；会话读取已单独绑定 GET /api/auth-nh/session
+HEAD /api/auth-nh/session
+HEAD /api/auth/*
 GET /api/backup/restore/status/{jobId}
 GET /api/categories/skos
 GET /api/categories/{id}/related
@@ -26,6 +35,7 @@ GET /api/collections/by-id/{id}
 GET /api/comparisons
 GET /api/crdt/sync
 GET /api/docs
+GET /api/drama/unified
 GET /api/export/backup.json
 GET /api/export/bookmarks.html
 GET /api/favicon/{id}
@@ -53,6 +63,7 @@ GET /api/plugins/author/{key}
 GET /api/plugins/health
 GET /api/plugins/mine
 GET /api/plugins/search
+GET /api/plugins/taps/sync/status/{jobId}
 GET /api/plugins/url-health/jobs
 GET /api/plugins/url-health/jobs/{id}
 GET /api/plugins/url-health/metrics
@@ -80,6 +91,12 @@ GET /api/relations/types
 # 相似站点/联想（similar 子系统，2026-11-24 并行批次在途）：只读召回接口，响应随该子系统一起定型，
 # 暂不登记响应契约；子系统落地时随其批次补绑定并从本清单删除。
 GET /api/similar/lookup
+HEAD /api/admin/crawl/moderation-gold-assignments/metrics
+HEAD /api/admin/crawl/moderation-model-evaluations
+HEAD /api/admin/crawl/moderation-model-evaluations/providers
+HEAD /api/admin/plugins/seed-sync/status/{jobId}
+HEAD /api/drama/unified
+HEAD /api/plugins/taps/sync/status/{jobId}
 HEAD /api/similar/lookup
 GET /api/similar/suggestions
 HEAD /api/similar/suggestions
@@ -129,10 +146,13 @@ HEAD /api/admin/plugins/governance
 HEAD /api/admin/plugins/metrics
 HEAD /api/admin/plugins/seed-status
 HEAD /api/admin/site-reports
+HEAD /api/admin/screenshots/due
+HEAD /api/admin/screenshots/stats
 HEAD /api/admin/stats/trends
 HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
+HEAD /api/assets/screenshots/{file}
 HEAD /api/backup/restore/status/{jobId}
 HEAD /api/brief/history
 HEAD /api/brief/today
@@ -265,6 +285,8 @@ HEAD /api/taxonomy/proposals
 HEAD /api/tokens
 HEAD /api/trash
 HEAD /api/user/ai/config
+# GET 已绑定 ImportVaultSyncGetResponse；HEAD 由 Fastify 自动生成，仍无契约
+HEAD /api/vault/import-sync
 HEAD /api/vault/sync
 # GET 已绑定 VideoListResponse / VideoDetailResponse；HEAD 由 Fastify 自动生成，仍无契约
 HEAD /api/videos
@@ -313,10 +335,8 @@ GET /api/me/scene-favorites
 HEAD /api/me/scene-favorites
 GET /api/scenes/g/{id}
 HEAD /api/scenes/g/{id}
-GET /api/scenes/submissions/mine
-HEAD /api/scenes/submissions/mine
 
-# ---- better-auth 会话端点（ADR-0012 P2）：治理字段形状已由 apps/api/test/auth-better-http.test.ts 逐字段锁定，无独立响应契约，待补 schema 后删除 ----
-GET /api/auth-nh/session
-HEAD /api/auth-nh/session
-HEAD /api/auth/*
+GET /api/admin/maintenance/backups
+HEAD /api/admin/maintenance/backups
+HEAD /api/scenes/submissions/mine
+HEAD /api/sites/{id}/decision

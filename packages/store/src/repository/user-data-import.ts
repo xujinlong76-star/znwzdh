@@ -173,7 +173,6 @@ export interface UserDataImportResult {
   starsSkippedDuplicate: number;
   starsSkippedMissing: number;
   reviewsImported: number;
-  reviewsSkippedDuplicate: number;
   reviewsSkippedMissing: number;
   reviewsSkippedNotInstalled: number;
   reviewsSkippedInvalid: number;
@@ -260,7 +259,6 @@ export async function importUserData(
     starsSkippedDuplicate: 0,
     starsSkippedMissing: 0,
     reviewsImported: 0,
-    reviewsSkippedDuplicate: 0,
     reviewsSkippedMissing: 0,
     reviewsSkippedNotInstalled: 0,
     reviewsSkippedInvalid: 0,
@@ -428,7 +426,8 @@ export async function importUserData(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/找不到版本/.test(message)) result.installsSkippedVersion += 1;
-      else if (/未上架|不存在/.test(message)) result.installsSkippedMissing += 1;
+      // installPlugin 的未上架文案是「只有已上架（published）插件可以安装」
+      else if (/已上架|未上架|不存在/.test(message)) result.installsSkippedMissing += 1;
       else throw error;
       continue;
     }
@@ -441,7 +440,11 @@ export async function importUserData(
   // 6. 恢复插件星标（仅当插件在本地库存在；starredAt 仅作元数据）
   for (const star of payload.pluginStars ?? []) {
     const slug = star.slug.trim();
-    if (!slug) continue;
+    if (!slug) {
+      // 导出时插件已删（slug=null）：无从恢复，如实计入缺失跳过，不静默吞掉
+      result.starsSkippedMissing += 1;
+      continue;
+    }
     const starred = await repo.isPluginStarredBySlug(slug, identity);
     if (starred === null) {
       result.starsSkippedMissing += 1;
@@ -455,22 +458,21 @@ export async function importUserData(
     result.starsImported += 1;
   }
 
-  // 7. 恢复插件评价（走 createPluginReview 全门禁：已安装/去重/评分校验；
-  //    作者回复与有用数是他人互动，不伪造，见 ignoredFields 申报）
+  // 7. 恢复插件评价（走 createPluginReview 全门禁：已安装/评分校验；
+  //    作者回复与有用数是他人互动，不伪造，见 ignoredFields 申报）。
+  //    createPluginReview 是 upsert：本人已有评价时按备份内容恢复并计入
+  //    reviewsImported（与 main P0C 往返口径一致——恢复语义下备份是真相源，
+  //    同用户导回自己的备份应恢复评价，而不是因「已有评价」跳过）。
   for (const review of payload.pluginReviews ?? []) {
     const slug = review.slug.trim();
-    if (!slug) continue;
-    const plugin = await repo.getPluginBySlug(slug);
-    if (!plugin) {
+    if (!slug) {
+      // 导出时插件已删（pluginSlug=null）：按「插件不存在」计数跳过，不连坐整份备份
       result.reviewsSkippedMissing += 1;
       continue;
     }
-    const existingReviews = await repo.raw(
-      "SELECT id FROM plugin_reviews WHERE plugin_id = ? AND identity = ?",
-      [plugin.id, identity],
-    );
-    if (existingReviews.length > 0) {
-      result.reviewsSkippedDuplicate += 1;
+    const plugin = await repo.getPluginBySlug(slug);
+    if (!plugin) {
+      result.reviewsSkippedMissing += 1;
       continue;
     }
     try {
@@ -481,9 +483,13 @@ export async function importUserData(
       });
       result.reviewsImported += 1;
     } catch (error) {
+      // 领域级失败（插件不存在/未安装/校验）只计数跳过，不连坐整份备份
+      // （与 main T2 口径一致）；内部错误（读回失败/DB 故障）照抛，
+      // 让整单事务回滚重试，而不是把故障伪报成「条目无效」。
       const message = error instanceof Error ? error.message : String(error);
-      if (/已安装|未上架/.test(message)) result.reviewsSkippedNotInstalled += 1;
-      else if (/评分|标题|正文|不能超过|无效/.test(message)) result.reviewsSkippedInvalid += 1;
+      if (message.includes("不存在")) result.reviewsSkippedMissing += 1;
+      else if (/已安装|未上架/.test(message)) result.reviewsSkippedNotInstalled += 1;
+      else if (/评分|标题|正文|不能超过|无效|评价提交冲突/.test(message)) result.reviewsSkippedInvalid += 1;
       else throw error;
     }
   }

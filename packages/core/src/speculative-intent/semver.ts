@@ -8,8 +8,9 @@ interface SemverParsed {
   major: number;
   minor: number;
   patch: number;
-  prerelease?: string;
-  build?: string;
+  // 解析结果对缺失段显式写 undefined（正则捕获组），类型如实带 | undefined。
+  prerelease?: string | undefined;
+  build?: string | undefined;
 }
 
 // 解析语义化版本（可选 v 前缀、预发布与构建元数据）；格式不符返回 null

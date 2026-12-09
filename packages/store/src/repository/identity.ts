@@ -90,6 +90,7 @@ export const MERGE_CUSTOM_DOMAIN_IDS: readonly string[] = [
   "pluginStars",
   "pluginAuthorProfile",
   "vault",
+  "importVault",
   "crdt",
   "workspaces",
   "identityAliases",
@@ -606,6 +607,43 @@ export async function mergeIdentity(
     // 5) E2EE 金库（custom）：服务端无明文，无法合并；保留源密文并交由前端二选一
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
     stats.vaultNeedsChoice = Boolean(sourceVault[0]);
+
+    // 5b) 导入 E2EE 信封（custom）：user_id 主键单行槽位，直接 move 会在双有行时
+    //     撞主键。写入路由登录专属且落 canonical，匿名源行通常不存在；有行则：
+    //     目标无行 → 整行改归属（墓碑行一并搬，保 revision 连续性供客户端识别删除）；
+    //     双有行 → 按 updated_at LWW（同刻目标胜），胜者成为目标行且 revision
+    //     递增信号更新，败者的活信封转存冲突快照供恢复（与同步冲突同一恢复通道），
+    //     源墓碑不凭墓碑删目标活行（删除意图只在同身份内传播，与合并总原则一致）。
+    const srcImportVault = (
+      await repo.raw("SELECT * FROM user_import_vault_sync WHERE user_id = ? LIMIT 1", [source])
+    )[0];
+    if (srcImportVault) {
+      const tgtImportVault = (
+        await repo.raw("SELECT * FROM user_import_vault_sync WHERE user_id = ? LIMIT 1", [target])
+      )[0];
+      if (!tgtImportVault) {
+        await repo.run("UPDATE user_import_vault_sync SET user_id = ? WHERE user_id = ?", [target, source]);
+      } else {
+        const srcLive = srcImportVault.deleted_at == null;
+        const tgtLive = tgtImportVault.deleted_at == null;
+        const srcWins = srcLive && Number(srcImportVault.updated_at ?? 0) > Number(tgtImportVault.updated_at ?? 0);
+        const loser = srcWins ? tgtImportVault : srcImportVault;
+        const loserLive = srcWins ? tgtLive : srcLive;
+        if (loserLive) {
+          await repo.run(
+            "INSERT INTO user_import_vault_conflict_snapshots (id, user_id, envelope, revision, created_at) VALUES (?,?,?,?,?)",
+            [randomUUID(), target, String(loser.envelope), Number(loser.revision ?? 1), Date.now()],
+          );
+        }
+        if (srcWins) {
+          await repo.run(
+            "UPDATE user_import_vault_sync SET envelope = ?, envelope_version = ?, revision = revision + 1, updated_at = ?, deleted_at = NULL WHERE user_id = ?",
+            [String(srcImportVault.envelope), Number(srcImportVault.envelope_version ?? 2), Date.now(), target],
+          );
+        }
+        await repo.run("DELETE FROM user_import_vault_sync WHERE user_id = ?", [source]);
+      }
+    }
 
     // 6) 插件安装（custom）：按复合主键去重，并精确维护 plugins.install_count 守恒：
     //    - 源身份当初安装时已对 plugins 表执行过 +1；

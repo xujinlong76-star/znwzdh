@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 
 // 回归：豆包本地图标缺失导致首页 404。
 // 根因：LOCAL_LOGO_MAP 里 doubao.com / www.doubao.com 指向
@@ -9,6 +10,23 @@ import { expect, test } from '@playwright/test'
 // 2026-12-05 数据轮后该站更名为「豆包大模型」、图标字段改为
 // /brand-icons/volcengine-2.png（文件在仓内）；断言随数据对齐，
 // 意图不变：本地品牌图标真实加载且无 /assets/images/logos/ 404。
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 test.use({ viewport: { width: 1920, height: 1080 } })
 

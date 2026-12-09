@@ -2,8 +2,8 @@
  * URL 主机归属判定（CodeQL `js/incomplete-url-substring-sanitization` 根治）。
  *
  * 与 `packages/core/src/url-host.ts` 及 `apps/web-overlay/src/lib/safe-url.ts`
- * 同语义实现（`.mjs` 无法 import `.ts`，故就地一份）；三份共用同一套测试
- * 用例，行为必须一致。改动任一份时须同步另外两份 + 三份测试。
+ * 同语义实现（`.mjs` 无法 import `.ts`，故就地一份）；三份行为由
+ * `scripts/url-host-parity.test.ts` 机械钉住等价，改动任一份时 parity 测试会红。
  *
  * 规则（与 TS 版逐行一致）：
  *   - `new URL(rawUrl)` 解析，非法 URL 返回 `false`；
@@ -12,7 +12,21 @@
  */
 
 function normalizeAllowedHost(host) {
-  return String(host).trim().toLowerCase().replace(/\.$/, "");
+  const raw = String(host ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "");
+  if (!raw) return "";
+  // IDNA/IPv6 归一到 WHATWG hostname 口径：münchen.de -> xn--mnchen-3ya.de、
+  // ::1 -> [::1]、0177.0.0.1 -> 127.0.0.1。只小写比对时，IDN 白名单条目
+  // 永远匹配不上已 punycode 的 hostname（静默 fail-closed 的配置陷阱）。
+  // 解析不了的条目（如带端口的 github.com:8080）按原样比对，保持 fail-closed。
+  const candidate = raw.includes(":") && !raw.startsWith("[") ? `[${raw}]` : raw;
+  try {
+    return new URL(`https://${candidate}`).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return raw;
+  }
 }
 
 /**
@@ -21,6 +35,9 @@ function normalizeAllowedHost(host) {
  */
 export function isAllowedHost(rawUrl, allowedHosts) {
   if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  // 安全判定对垃圾输入必须拒绝而不是抛错：非数组白名单直接 false
+  // （2026-12-03 parity 实证：条目为 null/数字时旧 TS 实现抛 TypeError）。
+  if (!Array.isArray(allowedHosts)) return false;
   let hostname;
   try {
     const u = new URL(rawUrl.trim());
@@ -67,6 +84,18 @@ export function parseSiteUrl(raw) {
     if (trimmed.includes("://")) return null;
   } catch {
     // 无方案裸串，补 https:// 再试。
+  }
+  // scheme-like 前缀（mailto:、tel:、c:\ 等）是非 http(s) 绝对 URL 的形态：
+  // 直接判 null，不补 https:// 把它误解析成主机名（mailto:a@b.com 曾被
+  // 解析成 https://b.com/）。host:port 裸串（冒号后纯数字）与带点主机名
+  // （example.com:8080）不在此列，继续走补方案路径。
+  const schemeLike = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed);
+  if (
+    schemeLike &&
+    !schemeLike[1]?.includes(".") &&
+    !/^\d+([/?#]|$)/.test(trimmed.slice(schemeLike[0].length))
+  ) {
+    return null;
   }
   try {
     return new URL(`https://${trimmed}`);

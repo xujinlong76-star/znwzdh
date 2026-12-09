@@ -12,6 +12,7 @@ import {
   buildWaybackSaveUrl,
   isPotentialBrokenHttpCode,
   parseWaybackAvailabilityResponse,
+  resolveWaybackHealTarget,
 } from '../src/wayback-resolver.ts'
 
 describe('本地优先零冲突 CRDT 协同漫游引擎 (CRDT Sync Engine)', () => {
@@ -177,5 +178,52 @@ describe('坏链自愈与时间机器历史镜像回溯 (Wayback Resolver Engine
 
     const emptyRes = parseWaybackAvailabilityResponse({})
     expect(emptyRes.available).toBe(false)
+  })
+
+  it('自愈判定：无快照时不产出可覆写的恢复 URL（P0-4）', () => {
+    // P0-4：旧 heal 路由无条件用 buildWaybackSnapshotUrl 的通配 URL 覆写
+    // site.url。判定收口到 resolveWaybackHealTarget：只有 available 且
+    // 带 url 或 timestamp 的快照才允许覆写，其余一律 healed=false。
+    const target = 'https://dead-link.example.com'
+
+    const none = resolveWaybackHealTarget({ available: false }, target)
+    expect(none.healed).toBe(false)
+    expect(none.recoveryUrl).toBe('')
+    expect(none.reason).toBe('no_snapshot')
+
+    // available=true 但既无 url 也无 timestamp：证据不足，同样不覆写
+    const hollow = resolveWaybackHealTarget({ available: true }, target)
+    expect(hollow.healed).toBe(false)
+    expect(hollow.recoveryUrl).toBe('')
+
+    const byTimestamp = resolveWaybackHealTarget(
+      { available: true, timestamp: '20230101000000' },
+      target,
+    )
+    expect(byTimestamp.healed).toBe(true)
+    expect(byTimestamp.recoveryUrl).toBe(
+      'https://web.archive.org/web/20230101000000/https://dead-link.example.com',
+    )
+
+    const byUrl = resolveWaybackHealTarget(
+      { available: true, url: 'http://web.archive.org/web/20200101000000/https://dead-link.example.com' },
+      target,
+    )
+    expect(byUrl.healed).toBe(true)
+    expect(byUrl.recoveryUrl).toContain('web.archive.org/web/20200101000000')
+
+    // 快照捕获状态非 200（站点死后被归档的错误页）不算可用快照
+    const errorCapture = resolveWaybackHealTarget(
+      { available: true, url: 'http://web.archive.org/web/20240101000000/https://dead-link.example.com', timestamp: '20240101000000', status: '404' },
+      target,
+    )
+    expect(errorCapture.healed).toBe(false)
+    expect(errorCapture.recoveryUrl).toBe('')
+
+    const okCapture = resolveWaybackHealTarget(
+      { available: true, timestamp: '20230101000000', status: '200' },
+      target,
+    )
+    expect(okCapture.healed).toBe(true)
   })
 })

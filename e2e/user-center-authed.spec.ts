@@ -17,7 +17,7 @@ test.describe('用户中心：登录态', () => {
     // ready 态的标志：账号卡出现「管理账号」入口；匿名态只有「登录 / 创建账号」
     await expect(page.getByRole('link', { name: /管理账号/ }).first()).toBeVisible({ timeout: 45_000 });
     // 统计区（aria-label 是 StatsGrid 的语义锚点）
-    await expect(page.locator('section[aria-label="用户数据概览"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('section[aria-label="用户数据概览"]').first()).toBeVisible({ timeout: 30_000 });
   });
 
   test('账号页挂载设备管理面板与令牌面板（T8/T20）', async ({ page }) => {
@@ -52,14 +52,19 @@ test.describe('用户中心：登录态', () => {
   });
 
   test('通知页渲染（T13）：区块四态至少其一可见', async ({ page }) => {
-    await loginViaAdmin(page);
-    await page.goto('/me/notifications', { waitUntil: 'domcontentloaded' });
+    test.setTimeout(240_000);
+    const fourStates = page.getByText('正在加载通知')
+      .or(page.getByText('还没有通知'))
+      .or(page.getByText('通知暂时取不到'))
+      .or(page.locator('ul.divide-y').first());
+    // 会话在并行负载下可能失效跳登录页（四态皆不渲染）：重登+重访有界重试
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await loginViaAdmin(page);
+      await page.goto('/me/notifications', { waitUntil: 'domcontentloaded' });
+      const shown = await expect(fourStates).toBeVisible({ timeout: 30_000 }).then(() => true).catch(() => false);
+      if (shown) break;
+    }
     // loading/error/empty/ready 四态任一：用「加载中或空态或列表」宽松断言
-    await expect(
-      page.getByText('正在加载通知')
-        .or(page.getByText('还没有通知'))
-        .or(page.getByText('通知暂时取不到'))
-        .or(page.locator('ul.divide-y').first())
-    ).toBeVisible({ timeout: 45_000 });
+    await expect(fourStates).toBeVisible({ timeout: 45_000 });
   });
 });

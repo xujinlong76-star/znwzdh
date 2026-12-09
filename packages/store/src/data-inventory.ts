@@ -490,7 +490,9 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     id: "pluginAuthorProfile",
     table: "plugin_author_profiles",
     ownerColumns: ["owner_key"],
-    disposition: "delete",
+    // owner_key 是身份的不可逆哈希（pluginOwnerKey），通用循环按 identity
+    // 匹配恒 0 行；deleteUserData 显式按哈希删（P0-2 残留盘点）。
+    disposition: "custom",
     exportField: "pluginAuthorProfile",
     note: "作者档案（D 批）：作者本人维护的公开资料；注销时随账号删除，作者页随之回到只有作品列表的状态",
     merge: { mode: "custom", note: "owner_key 是身份哈希，合并时重键到目标哈希；双有档案保留目标" },
@@ -507,6 +509,26 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     merge: { mode: "custom", note: "E2EE 金库服务端无明文不合并，保留源密文交前端二选一" },
     export: { mode: "summary", note: "只导出版本元信息，密文绝不导出" },
     import: { mode: "ignore-declared", note: "密文不在备份内，金库经二选一流程恢复" },
+  },
+  {
+    id: "importVault",
+    table: "user_import_vault_sync",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "导入 E2EE 加密信封同步记录（密文，不导出）；注销时整行删除，云端备份随之消失",
+    merge: { mode: "custom", note: "单行槽位（user_id 主键）不能直接 move：双有行按 updated_at LWW，败者活信封转存冲突快照；源墓碑不删目标活行，见 identity.ts" },
+    export: { mode: "never-credential", note: "E2EE 密文信封（含 wrapped DEK）绝不进导出包；云端同步通道本身即备份，导出包带密文只添攻击面" },
+    import: { mode: "ignore-declared", note: "信封不由备份恢复，经同步通道按 revision 拉取裁决" },
+  },
+  {
+    id: "importVaultConflicts",
+    table: "user_import_vault_conflict_snapshots",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "导入同步冲突快照（密文信封副本，不导出）；注销时随主记录一并删除",
+    merge: { mode: "move", note: "id 主键无冲突，直接改归属，快照随身份走保持可恢复" },
+    export: { mode: "never-credential", note: "密文信封副本绝不进导出包（与 importVault 同口径）" },
+    import: { mode: "ignore-declared", note: "冲突快照不由备份恢复" },
   },
   {
     id: "workspaces",
@@ -589,6 +611,26 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     export: { mode: "never-governance", note: "举报记录是治理审计，不进用户导出包" },
     import: { mode: "ignore-declared", note: "治理记录不可由备份伪造恢复" },
   },
+  {
+    id: "sceneGenerated",
+    table: "scene_generated",
+    ownerColumns: ["created_by"],
+    disposition: "nullify",
+    note: "AI 生成场景是公共内容，注销只抹生成者归属（created_by 置空），不删内容",
+    merge: { mode: "move", note: "生成者归属随合并改指目标：归属留在源身份上，注销时按 canonical 抹不到，且会被匿名 TTL 清理误判为匿名行" },
+    export: { mode: "never-machine", note: "AI 生成的公共内容本体（分享链接注销后仍可达，内容不因注销丢失），导出包不带公共内容；用户原创投稿走 sceneSubmissions 全量导出" },
+    import: { mode: "ignore-declared", note: "公共内容不由备份恢复（原行仍在库中）" },
+  },
+  {
+    id: "betterAuthBackfillLog",
+    table: "_better_auth_backfill_log",
+    ownerColumns: ["subject_id"],
+    disposition: "custom",
+    note: "BA 搬迁幂等日志：subject_id 为 users.id（凭据=裸 UUID），注销显式删，避免身份残留",
+    merge: { mode: "drop", note: "搬迁幂等日志是机器状态，匿名来源无此行；源行删除不迁移（回滚凭据按 users.id 索引，跨身份迁移无意义）" },
+    export: { mode: "never-machine", note: "搬迁日志不是用户内容" },
+    import: { mode: "ignore-declared", note: "搬迁日志不可由备份恢复" },
+  },
 ];
 
 /**
@@ -604,6 +646,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "site_facets",
   "site_relations",
   "site_archives",
+  // 站点截图采集登记（U-5）：机器采集遥测（采集时间/失败原因），与 health_checks
+  // 同类——不含用户归属，注销无需处理；站点物理删除时随 purgeSite 一并删。
+  "screenshot_captures",
   "collections",
   "collection_items",
   "health_checks",
@@ -640,6 +685,30 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
   "site_discovery_candidates",
   "crawl_tasks",
+  // 采集审核治理（P0-2 残留盘点补登记）：AI/人工审核决策、金标标注与分配、
+  // 模型评估、采集源配置均属运营治理数据；annotator_id/actor 是运营者标识，
+  // 与 plugin_reports 同口径随治理留存，不随普通账号注销删除。
+  "crawl_ai_moderation_decisions",
+  "crawl_moderation_gold_cases",
+  "crawl_moderation_gold_annotations",
+  "crawl_moderation_gold_assignments",
+  "crawl_moderation_model_evaluations",
+  "crawl_sources",
+  // 快讯（P0-2 残留盘点补登记）：news_items 冻结 Schema 无归属列，投稿者
+  // 落 audit_logs（治理留存）；条目本身是待审公共内容，注销不逐行删除。
+  "news_items",
+  // 投稿复核结论（治理数据，无复核人身份列）与全局目录/遥测/迁移表。
+  "submission_reviews",
+  "site_radar",
+  "site_id_aliases",
+  "plugin_embeddings",
+  "video_categories",
+  "video_items",
+  "video_replacements",
+  "llm_model_prices",
+  "data_version",
+  "_schema_migrations",
+  "migration_failures",
 ];
 
 /** 注销时走通用精确删除的表（custom/key-prefix/nullify 由 deleteUserData 单独处理） */

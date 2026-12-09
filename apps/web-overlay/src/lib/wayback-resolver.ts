@@ -99,6 +99,35 @@ export function isPotentialBrokenHttpCode(status: number): boolean {
 }
 
 /**
+ * 6. 自愈判定：只有「确有快照」才允许把站点 URL 覆写为快照地址。
+ *
+ * P0-4（2026-12-05）：旧 heal 路由不判 available，无快照时
+ * buildWaybackSnapshotUrl 拼出的通配快照 URL 恒为真值字符串，
+ * 于是现网站点的 url 被改坏、status 被强置 active。判定收口到这里：
+ * available 且带 url 或 timestamp 才算有快照；证据不足一律不覆写，
+ * 调用方据 reason 给用户「去存档」的下一步（saveUrl），而不是改库。
+ */
+export function resolveWaybackHealTarget(
+  snapshot: WaybackSnapshotInfo,
+  targetUrl: string,
+): { healed: boolean; recoveryUrl: string; reason?: "no_snapshot" } {
+  if (!snapshot.available || (!snapshot.url && !snapshot.timestamp)) {
+    return { healed: false, recoveryUrl: "", reason: "no_snapshot" };
+  }
+  // 快照的原始捕获状态不是 200 时（如站点死后被归档的 404 页），
+  // 回放只会展示错误页——拿它替换死链等于换个死法。状态缺失时
+  // Availability API 仍给出 closest 快照，按可用处理（与官方示例口径一致）。
+  if (snapshot.status !== undefined && snapshot.status !== "200") {
+    return { healed: false, recoveryUrl: "", reason: "no_snapshot" };
+  }
+  const recoveryUrl = snapshot.url || buildWaybackSnapshotUrl(targetUrl, snapshot.timestamp);
+  if (!recoveryUrl) {
+    return { healed: false, recoveryUrl: "", reason: "no_snapshot" };
+  }
+  return { healed: true, recoveryUrl };
+}
+
+/**
  * 5. 解析 Internet Archive Availability API 响应
  */
 export function parseWaybackAvailabilityResponse(data: any): WaybackSnapshotInfo {

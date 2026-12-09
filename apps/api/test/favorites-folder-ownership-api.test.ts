@@ -114,7 +114,7 @@ describe("POST /api/favorites：收藏夹归属", () => {
   it("他人的夹子：400「收藏夹不存在」，两侧库里都没多行", async () => {
     const res = await addFavorite(ALICE, { siteId: siteForeignFolder, folderId: bobFolder });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: string }).error).toBe("收藏夹不存在");
+    expect((res.json() as { message: string }).message).toBe("收藏夹不存在");
     expect(await favoriteOf(ALICE, siteForeignFolder)).toBeUndefined();
     expect((await listFavorites(BOB)).items).toHaveLength(0);
   });
@@ -147,7 +147,7 @@ describe("PATCH 与 POST 口径一致", () => {
       payload: { folderId: bobFolder },
     });
     expect(patch.statusCode).toBe(400);
-    expect((patch.json() as { error: string }).error).toBe("收藏夹不存在");
+    expect((patch.json() as { message: string }).message).toBe("收藏夹不存在");
     // 原归档位置不能被越界写入改掉
     expect((await favoriteOf(ALICE, siteOwn))?.folderId).toBe(aliceFolder);
   });

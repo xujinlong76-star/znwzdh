@@ -32,14 +32,15 @@ function overlayFile(rel: string): string {
 }
 
 describe("枢纽面包屑与合集详情元数据", () => {
-  it("/hot 服务端 page 挂 Breadcrumbs（首页 > 今日热榜）", () => {
+  it("/hot 服务端 page 挂 Breadcrumbs（首页 > 热榜）", () => {
     // 2026-10-21：客户端 page 服务端化后，面包屑从 layout 收回 page，
     // layout 已删除（空壳层会让路由结构更难读）
     const src = overlayFile("src/app/hot/page.tsx");
     expect(src).toContain("import { Breadcrumbs } from '@/components/breadcrumbs'");
     expect(src).toContain("<Breadcrumbs");
-    // 面包屑末级与页面标题同源：现用「趋势榜单」（旧「今日热榜」已废弃）
-    expect(src).toContain("label: '趋势榜单'");
+    // 面包屑末级与顶栏/页脚同名：现用「热榜」（2026-11-30 P1 命名统一；
+    // 旧「趋势榜单」与顶栏「热榜」漂移，同一 /hot 三个名字；文档标题仍为 fuller 的「今日热榜」）
+    expect(src).toContain("label: '热榜'");
   });
 
   it("/collections 索引页：服务端 Breadcrumbs + CollectionBoard 岛挂载", () => {

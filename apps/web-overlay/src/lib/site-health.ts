@@ -41,7 +41,7 @@ export interface SiteHealthInput extends SiteHealthLike {
   consecutiveFailures?: number
 }
 
-type SiteHealthStateName =
+export type SiteHealthStateName =
   | 'accessible'
   | 'suspect-bot'
   | 'suspect-parked'
@@ -206,6 +206,27 @@ export function isFailingHealthState(state: SiteHealthState | null | undefined):
 }
 
 /**
+ * 主卡片是否展示健康徽标（2026-11-30 P1 数据卫生）。
+ *
+ * 探针位于受限网络，单点延迟不是站点对用户慢的证据：2026-11-29 实测，
+ * 前端分类 130/160 个已巡检站被标「响应较慢/缓慢」（81%），Next.js
+ * 1303ms、React 1850ms、Vue 1375ms、TypeScript 1201ms、Claude 3512ms
+ * 均中招；ChatGPT 与 SolidJS 因探针 10s 超时被标「近期检测异常」——
+ * 全是探针侧误报，不是站点对用户不可达/慢。
+ *
+ * 响应较慢/缓慢与检测异常只进详情页/速览弹窗（有完整「HTTP code ·
+ * latency · 巡检日期」上下文），不在主卡片外显；主卡片只留硬事实档
+ * （已失效、疑似反爬/停放/软 404/内容过薄）与快速可访问。详情页与
+ * 速览弹窗不受本函数影响；「只看失效」过滤口径也不动。
+ */
+export function showHealthBadgeOnCard(state: SiteHealthState | null | undefined): boolean {
+  if (!state) return false
+  if (state.state === 'anomaly') return false
+  if (state.state === 'accessible' && state.latencyMs != null && state.latencyMs > LATENCY_SLOW_MS) return false
+  return true
+}
+
+/**
  * 徽标悬停 title（§7 写死）：`HTTP <code> · <latency>ms · 巡检于 <YYYY-MM-DD>`；
  * 延迟无值时不写延迟段；无状态码时写 `近期检测异常 · 巡检于 <YYYY-MM-DD>`；
  * 未巡检返回 null（无徽标、无 title）。
@@ -264,4 +285,52 @@ export function healthPillClass(state: SiteHealthState | null | undefined): stri
   if (tone === 'error') return 'bg-destructive/15 text-destructive-text border-destructive/30'
   if (tone === 'warn') return 'bg-pinned/10 text-pinned-foreground border-pinned/30'
   return 'bg-success/10 text-success-foreground border-success/30'
+}
+
+/* ------------------------------------------------------------------ *
+ * 导入体检分档（2026-11-30 commit 2）                                 *
+ *                                                                     *
+ * 一次性体检与巡检的口径分工：死链/反爬/疑似的 state 由服务端端点       *
+ * POST /api/import/health-probe 按 dead-link 旧口径（跑过巡检 +        *
+ * ok === false + 404/410/451/5xx）先行映射好，本函数只把已映射的        *
+ * state 翻成 Step 2 的展示分档，不再重判状态码——两边各判一次必然漂移。 *
+ *                                                                     *
+ *  - 「慢」只是展示档：state 仍是 accessible（慢 ≠ 死、慢 ≠ 失效），    *
+ *    阈值与 accessibleLabel 同源（>3000ms）；它不进 isFailingHealthState *
+ *    的口径，也不继承 P1 线正在修的主卡片慢标签误报（那条线管的是卡片 *
+ *    外显，本函数只服务导入体检的 Step 2 行内徽标与汇总）。            *
+ *  - checkedAt 为空 = 没跑过巡检，一律「未检」，哪怕 state 字段写了别的值。*
+ * ------------------------------------------------------------------ */
+
+/** 导入体检 Step 2 的展示分档：死链 / 疑似 / 慢 / 反爬 / 未检 / 可访问 */
+export type ImportHealthBucket = 'dead' | 'suspect' | 'slow' | 'bot' | 'unchecked' | 'ok'
+
+/** 分档文案与胶囊配色（与 healthPillClass 同款 Token，不用 raw palette） */
+export const IMPORT_HEALTH_BUCKET_META: Record<ImportHealthBucket, { label: string; className: string }> = {
+  dead: { label: '死链', className: 'bg-destructive/15 text-destructive-text border-destructive/30' },
+  suspect: { label: '疑似', className: 'bg-pinned/10 text-pinned-foreground border-pinned/30' },
+  slow: { label: '慢', className: 'bg-pinned/10 text-pinned-foreground border-pinned/30' },
+  bot: { label: '反爬', className: 'bg-pinned/10 text-pinned-foreground border-pinned/30' },
+  unchecked: { label: '未检', className: 'bg-muted/80 text-muted-foreground border-border/50' },
+  ok: { label: '可访问', className: 'bg-success/10 text-success-foreground border-success/30' },
+}
+
+export function importHealthBucket(
+  health: { state: SiteHealthStateName | 'unchecked'; latencyMs?: number | null; checkedAt?: number | null } | null | undefined,
+): ImportHealthBucket {
+  if (!health || health.checkedAt == null) return 'unchecked'
+  switch (health.state) {
+    case 'unchecked':
+      return 'unchecked'
+    case 'dead':
+      return 'dead'
+    case 'suspect-bot':
+      return 'bot'
+    case 'accessible':
+      return health.latencyMs != null && health.latencyMs > LATENCY_SLUGGISH_MS ? 'slow' : 'ok'
+    default:
+      // suspect-parked / suspect-soft404 / suspect-thin / suspect-not-found /
+      // suspect-server-error / anomaly：都只是「疑似有问题，需人工复核」
+      return 'suspect'
+  }
 }

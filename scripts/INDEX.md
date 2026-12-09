@@ -103,3 +103,6 @@
   （由 `scripts/gen-docs-index.mjs` 的 `CHECK_SCRIPTS` 常量维护），并在本文件对应分组补一行。
 - **本轮新增**：[ `gen-docs-index.mjs` ](./gen-docs-index.mjs) 与 `metrics.json` 的生成器 `gen-docs-metrics.mjs` 一样，
   采用「默认生成 + `--check` 校验」双模式，但**它生成的是文档索引而非测试门禁**，不要误接进 `verify` 的门禁账本。
+- **文件索引生成器**：[ `gen-file-index.mjs` ](./gen-file-index.mjs) 生成 `docs/CODEBASE_FILE_INDEX.md`
+  （git ls-files 口径，与 metrics 一致；二进制资源只计数）；`--check` 已进 verify 的「文档文件索引一致性」步，
+  新增/删除已跟踪文件后须重跑生成并同批提交。

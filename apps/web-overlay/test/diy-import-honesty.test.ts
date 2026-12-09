@@ -928,10 +928,11 @@ describe('W2：搜索面板与本机备份的诚实接线（预设密度 / 导�
     expect(body).toContain('请核对导入内容')
   })
 
-  it('搜索面板空查询的编辑按钮 kbd 是 Ctrl/⌘+E，不是裸 E', () => {
-    const palette = overlayFile('src/components/search-palette.tsx')
-    expect(palette).toContain("{isEditingLayout ? 'Esc' : 'Ctrl/⌘+E'}")
-    expect(palette).not.toContain("{isEditingLayout ? 'Esc' : 'E'}")
+  it('排版编辑命令的快捷键提示是 Ctrl/⌘+E，不是裸 E', () => {
+    // 搜索浮层重构后，编辑命令与它的 hint 已迁到 diy-palette-actions 的动作定义里
+    const actions = overlayFile('src/lib/modular/diy-palette-actions.ts')
+    expect(actions).toContain("hint: 'Ctrl/⌘+E'")
+    expect(actions).not.toContain("hint: 'E'")
   })
 
   it('特征掩码里 DIY 入口的标题与描述都说 Ctrl/Cmd+E，不说裸 E', () => {

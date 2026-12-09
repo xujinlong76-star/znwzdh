@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T18:11:23.334Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T18:30:35.805Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -3316,7 +3316,7 @@
 | `apps/web-overlay/test/me-degrade-states.test.ts` | 142 |
 | `apps/web-overlay/test/me-growth-panel-lazy-guard.test.ts` | 74 |
 | `apps/web-overlay/test/me-identity.test.ts` | 37 |
-| `apps/web-overlay/test/me-import-honesty.test.ts` | 168 |
+| `apps/web-overlay/test/me-import-honesty.test.ts` | 178 |
 | `apps/web-overlay/test/me-overview-settings-parity-guard.test.ts` | 291 |
 | `apps/web-overlay/test/me-pages.test.ts` | 197 |
 | `apps/web-overlay/test/me-plugins.test.ts` | 45 |
@@ -4453,7 +4453,7 @@
 | `packages/core/src/speculative-prerender.ts` | 187 |
 | `packages/core/src/ssrf-ports.ts` | 76 |
 | `packages/core/src/taxonomy-governance.ts` | 504 |
-| `packages/core/src/taxonomy-rules.ts` | 159 |
+| `packages/core/src/taxonomy-rules.ts` | 174 |
 | `packages/core/src/types.ts` | 825 |
 | `packages/core/src/url-deep-diagnose.ts` | 596 |
 | `packages/core/src/url-host.ts` | 124 |
@@ -4537,7 +4537,7 @@
 | `packages/core/test/ssrf-ports.test.ts` | 94 |
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 304 |
-| `packages/core/test/taxonomy-rules.test.ts` | 151 |
+| `packages/core/test/taxonomy-rules.test.ts` | 160 |
 | `packages/core/test/term-coverage.test.ts` | 73 |
 | `packages/core/test/types-workspace.test.ts` | 83 |
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |

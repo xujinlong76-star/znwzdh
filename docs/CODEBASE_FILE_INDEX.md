@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T13:56:06.534Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T14:29:47.963Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9606 | 3045 | 6561 |
@@ -28,9 +28,9 @@
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 219 | 219 | 0 |
-| `scripts` | 358 | 357 | 1 |
+| `scripts` | 359 | 358 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11715** | **5043** | **6671** |
+| **合计** | **11717** | **5045** | **6671** |
 
 ## `根级文件`
 
@@ -118,7 +118,7 @@
 | `apps/api/src/alerts.ts` | 208 |
 | `apps/api/src/ask-retrieval.ts` | 355 |
 | `apps/api/src/ask.ts` | 229 |
-| `apps/api/src/audit-queue-service.ts` | 109 |
+| `apps/api/src/audit-queue-service.ts` | 473 |
 | `apps/api/src/auth-better.ts` | 545 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 386 |
@@ -149,7 +149,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2811 |
+| `apps/api/src/jobs.ts` | 2840 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
@@ -171,7 +171,7 @@
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
 | `apps/api/src/llm-usage.ts` | 750 |
-| `apps/api/src/main.ts` | 128 |
+| `apps/api/src/main.ts` | 145 |
 | `apps/api/src/metrics.ts` | 918 |
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/navigation-shards.ts` | 319 |
@@ -231,7 +231,7 @@
 | `apps/api/src/routes/me.ts` | 1833 |
 | `apps/api/src/routes/navsphere.ts` | 304 |
 | `apps/api/src/routes/news.ts` | 130 |
-| `apps/api/src/routes/plugin-audit.ts` | 2186 |
+| `apps/api/src/routes/plugin-audit.ts` | 2191 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 200 |
@@ -465,7 +465,7 @@
 | `apps/api/test/job-abort-boundary.test.ts` | 470 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
-| `apps/api/test/job-payload-schema.test.ts` | 78 |
+| `apps/api/test/job-payload-schema.test.ts` | 80 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
 | `apps/api/test/job-tiers.test.ts` | 343 |
 | `apps/api/test/jobs-cron-timer.test.ts` | 99 |
@@ -499,7 +499,7 @@
 | `apps/api/test/me-watchlist-sync.test.ts` | 276 |
 | `apps/api/test/me-write-scope.test.ts` | 245 |
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
-| `apps/api/test/metrics-format.test.ts` | 838 |
+| `apps/api/test/metrics-format.test.ts` | 839 |
 | `apps/api/test/navigation-shards.test.ts` | 395 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
 | `apps/api/test/navigation-snapshot.test.ts` | 171 |
@@ -512,6 +512,7 @@
 | `apps/api/test/personal-token-boundary.test.ts` | 139 |
 | `apps/api/test/plugin-audit-api.test.ts` | 581 |
 | `apps/api/test/plugin-audit-byok-attack.test.ts` | 287 |
+| `apps/api/test/plugin-audit-jobs-migration.test.ts` | 356 |
 | `apps/api/test/plugin-audit.test.ts` | 352 |
 | `apps/api/test/plugin-author-list-paging-a4b.test.ts` | 148 |
 | `apps/api/test/plugin-author-stats-limit.test.ts` | 137 |
@@ -633,7 +634,7 @@
 | `apps/api/test/token-scope-tiers.test.ts` | 390 |
 | `apps/api/test/tools-synthesize-r69.test.ts` | 188 |
 | `apps/api/test/trust-proxy-mode.test.ts` | 139 |
-| `apps/api/test/upgrade-batch1.test.ts` | 231 |
+| `apps/api/test/upgrade-batch1.test.ts` | 234 |
 | `apps/api/test/url-protocol-whitelist.test.ts` | 156 |
 | `apps/api/test/user-center-canonical.test.ts` | 162 |
 | `apps/api/test/user-center-metrics.test.ts` | 53 |
@@ -1699,7 +1700,7 @@
 | `apps/web-overlay/src/app/admin/data/restore/page.tsx` | 29 |
 | `apps/web-overlay/src/app/admin/error.tsx` | 18 |
 | `apps/web-overlay/src/app/admin/facets/page.tsx` | 664 |
-| `apps/web-overlay/src/app/admin/jobs/page.tsx` | 962 |
+| `apps/web-overlay/src/app/admin/jobs/page.tsx` | 967 |
 | `apps/web-overlay/src/app/admin/layout.tsx` | 92 |
 | `apps/web-overlay/src/app/admin/loading.tsx` | 48 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/categories/[categoryId]/items/page.tsx` | 623 |
@@ -4382,7 +4383,7 @@
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 74 |
-| `packages/core/src/job-payloads.ts` | 168 |
+| `packages/core/src/job-payloads.ts` | 197 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
 | `packages/core/src/knowledge-graph.ts` | 398 |
@@ -4493,7 +4494,7 @@
 | `packages/core/test/http-url-schema.test.ts` | 93 |
 | `packages/core/test/hyperbolic-extra.test.ts` | 128 |
 | `packages/core/test/hyperbolic-projection.test.ts` | 102 |
-| `packages/core/test/job-payloads.test.ts` | 133 |
+| `packages/core/test/job-payloads.test.ts` | 134 |
 | `packages/core/test/keyboard-nav.test.ts` | 67 |
 | `packages/core/test/layout-sync.test.ts` | 180 |
 | `packages/core/test/llm-utils.test.ts` | 103 |
@@ -4590,14 +4591,14 @@
 | `packages/store/eslint.config.mjs` | 34 |
 | `packages/store/package.json` | 33 |
 | `packages/store/src/click-reconcile.ts` | 136 |
-| `packages/store/src/data-inventory.ts` | 470 |
+| `packages/store/src/data-inventory.ts` | 473 |
 | `packages/store/src/db-access.ts` | 187 |
-| `packages/store/src/driver.ts` | 2078 |
+| `packages/store/src/driver.ts` | 2084 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 53 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2235 |
+| `packages/store/src/migrate.ts` | 2243 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
@@ -4610,7 +4611,7 @@
 | `packages/store/src/migrations/scene-submissions.ts` | 44 |
 | `packages/store/src/migrations/schema-migrations.ts` | 575 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2919 |
+| `packages/store/src/repository.ts` | 2959 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 80 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4624,7 +4625,7 @@
 | `packages/store/src/repository/crawl-ai-moderation.ts` | 170 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 303 |
-| `packages/store/src/repository/dialect.ts` | 705 |
+| `packages/store/src/repository/dialect.ts` | 706 |
 | `packages/store/src/repository/discovery-candidates.ts` | 202 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
@@ -4636,7 +4637,7 @@
 | `packages/store/src/repository/hotlist.ts` | 134 |
 | `packages/store/src/repository/identity.ts` | 565 |
 | `packages/store/src/repository/io.ts` | 113 |
-| `packages/store/src/repository/jobs.ts` | 594 |
+| `packages/store/src/repository/jobs.ts` | 737 |
 | `packages/store/src/repository/llm-config.ts` | 69 |
 | `packages/store/src/repository/llm-prices.ts` | 106 |
 | `packages/store/src/repository/llm-quota.ts` | 320 |
@@ -4649,7 +4650,7 @@
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |
-| `packages/store/src/repository/records.ts` | 675 |
+| `packages/store/src/repository/records.ts` | 677 |
 | `packages/store/src/repository/safety.ts` | 460 |
 | `packages/store/src/repository/screenshots.ts` | 207 |
 | `packages/store/src/repository/sessions.ts` | 161 |
@@ -4985,6 +4986,7 @@
 | `scripts/explain-ci-failure.mjs` | 741 |
 | `scripts/explain-ci-failure.test.ts` | 1506 |
 | `scripts/explain.mjs` | 144 |
+| `scripts/export-audit-jobs-rollback.mjs` | 105 |
 | `scripts/export-hub-list.mts` | 56 |
 | `scripts/exportDramaSnapshots.ts` | 236 |
 | `scripts/file-freeze-guard.test.ts` | 41 |

@@ -4038,7 +4038,7 @@
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
-| `docs/CI-BRANCH-PROTECTION.md` | 85 |
+| `docs/CI-BRANCH-PROTECTION.md` | 86 |
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
@@ -5013,7 +5013,7 @@
 | `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
-| `scripts/gates.json` | 432 |
+| `scripts/gates.json` | 440 |
 | `scripts/gen-docs-index.mjs` | 501 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 283 |

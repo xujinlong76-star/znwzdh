@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T14:57:11.111Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T13:34:18.059Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 557 | 554 | 3 |
+| `apps/api` | 555 | 552 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9606 | 3045 | 6561 |
+| `apps/web-overlay` | 9607 | 3046 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 42 | 42 | 0 |
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 220 | 220 | 0 |
+| `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11718** | **5046** | **6671** |
+| **合计** | **11716** | **5044** | **6671** |
 
 ## `根级文件`
 
@@ -63,7 +63,7 @@
 | `package.json` | 117 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10655 |
+| `pnpm-lock.yaml` | 10739 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
@@ -130,7 +130,6 @@
 | `apps/api/src/context.ts` | 249 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
-| `apps/api/src/crawl-moderation-run.ts` | 274 |
 | `apps/api/src/drama/calendar.ts` | 600 |
 | `apps/api/src/drama/featured.ts` | 207 |
 | `apps/api/src/drama/ranking-lists.ts` | 501 |
@@ -150,7 +149,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2832 |
+| `apps/api/src/jobs.ts` | 2811 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
@@ -207,7 +206,7 @@
 | `apps/api/src/routes/compare-snapshots.ts` | 278 |
 | `apps/api/src/routes/compare.ts` | 112 |
 | `apps/api/src/routes/copilot.ts` | 869 |
-| `apps/api/src/routes/crawl-operations.ts` | 934 |
+| `apps/api/src/routes/crawl-operations.ts` | 839 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
 | `apps/api/src/routes/crdt.ts` | 179 |
 | `apps/api/src/routes/custom-sites.ts` | 128 |
@@ -403,7 +402,6 @@
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
 | `apps/api/test/crawl-operations-routes.test.ts` | 571 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
-| `apps/api/test/crawl-p12b.test.ts` | 274 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
@@ -467,7 +465,7 @@
 | `apps/api/test/job-abort-boundary.test.ts` | 470 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
-| `apps/api/test/job-payload-schema.test.ts` | 79 |
+| `apps/api/test/job-payload-schema.test.ts` | 78 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
 | `apps/api/test/job-tiers.test.ts` | 343 |
 | `apps/api/test/jobs-cron-timer.test.ts` | 99 |
@@ -1855,6 +1853,7 @@
 | `apps/web-overlay/src/app/compare/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/compare/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/compare/page.tsx` | 129 |
+| `apps/web-overlay/src/app/components/theme-provider.tsx` | 13 |
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/custom/page.tsx` | 90 |
@@ -2587,7 +2586,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 444 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
@@ -3494,7 +3493,7 @@
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
 | `apps/web-overlay/test/share-brand-og.test.ts` | 140 |
-| `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 113 |
+| `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 123 |
 | `apps/web-overlay/test/shortlink-invalid-notice.test.ts` | 96 |
 | `apps/web-overlay/test/shortlink-target.test.ts` | 58 |
 | `apps/web-overlay/test/sidebar-count-noise.test.ts` | 55 |
@@ -4201,7 +4200,7 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
-| `docs/wiki/09-run-and-test.md` | 461 |
+| `docs/wiki/09-run-and-test.md` | 456 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
 | `docs/wiki/12-user-center.md` | 97 |
@@ -4384,7 +4383,7 @@
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 74 |
-| `packages/core/src/job-payloads.ts` | 171 |
+| `packages/core/src/job-payloads.ts` | 168 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
 | `packages/core/src/knowledge-graph.ts` | 398 |
@@ -4392,7 +4391,7 @@
 | `packages/core/src/linucb.ts` | 568 |
 | `packages/core/src/llm-utils.ts` | 69 |
 | `packages/core/src/mcp-host.ts` | 28 |
-| `packages/core/src/mcp-schemas.ts` | 1081 |
+| `packages/core/src/mcp-schemas.ts` | 1080 |
 | `packages/core/src/modular.ts` | 954 |
 | `packages/core/src/p2p-mesh-sync.ts` | 353 |
 | `packages/core/src/password.ts` | 213 |
@@ -4495,7 +4494,7 @@
 | `packages/core/test/http-url-schema.test.ts` | 93 |
 | `packages/core/test/hyperbolic-extra.test.ts` | 128 |
 | `packages/core/test/hyperbolic-projection.test.ts` | 102 |
-| `packages/core/test/job-payloads.test.ts` | 134 |
+| `packages/core/test/job-payloads.test.ts` | 133 |
 | `packages/core/test/keyboard-nav.test.ts` | 67 |
 | `packages/core/test/layout-sync.test.ts` | 180 |
 | `packages/core/test/llm-utils.test.ts` | 103 |
@@ -4623,11 +4622,11 @@
 | `packages/store/src/repository/collections.ts` | 348 |
 | `packages/store/src/repository/compare-snapshot-shares.ts` | 186 |
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
-| `packages/store/src/repository/crawl-ai-moderation.ts` | 299 |
+| `packages/store/src/repository/crawl-ai-moderation.ts` | 170 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 303 |
 | `packages/store/src/repository/dialect.ts` | 705 |
-| `packages/store/src/repository/discovery-candidates.ts` | 225 |
+| `packages/store/src/repository/discovery-candidates.ts` | 202 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
 | `packages/store/src/repository/events.ts` | 492 |
@@ -4701,7 +4700,6 @@
 | `packages/store/test/category-tree-cache.test.ts` | 71 |
 | `packages/store/test/click-reconcile.test.ts` | 97 |
 | `packages/store/test/crawl-ai-moderation.test.ts` | 96 |
-| `packages/store/test/crawl-gold-claim.test.ts` | 84 |
 | `packages/store/test/custom-sites.test.ts` | 73 |
 | `packages/store/test/dashboard-repo.test.ts` | 354 |
 | `packages/store/test/data-integrity-guard.test.ts` | 55 |

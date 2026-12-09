@@ -112,6 +112,50 @@ describe("P1-3 3c/3d：同步时间戳钳制 + 增量分页", () => {
     expect(real.applied).toBe(1);
   });
 
+  it("3c 同 at 平局：后到 op 胜出（钳制落同毫秒不吞真实后续 op）", async () => {
+    // 确定性复现 CI 红项：未来 at 钳到 now+5min 后，真实后续 op 若在同一
+    // 毫秒到达也被钳到同一值，at == 存量 updated_at。平局须按到达序判
+    // 后到胜出（(at, 到达序) 比较），否则 applied=0、真实编辑被吞。
+    // 这里用固定 t 直测平局分支，不依赖真实时钟竞态。
+    const t = Date.now() - 1000;
+
+    const favUser = "github:u-clamp-fav-tie";
+    await repo.applyFavoriteOps(favUser, [{ op: "add", siteId: "site-tie", note: "先到", at: t }]);
+    const favReal = await repo.applyFavoriteOps(favUser, [
+      { op: "update", siteId: "site-tie", note: "后到", at: t },
+    ]);
+    expect(favReal.applied).toBe(1);
+    expect(favReal.skippedSiteIds).toEqual([]);
+    expect((await repo.listFavoritesSince(favUser, 0)).items[0]!.note).toBe("后到");
+
+    const watchUser = "github:u-clamp-watch-tie";
+    await repo.applyWatchOps(watchUser, [
+      { op: "add", key: "plat::平局剧", title: "平局剧", platformSiteId: "plat", episode: 1, at: t },
+    ]);
+    const watchReal = await repo.applyWatchOps(watchUser, [
+      { op: "update", key: "plat::平局剧", episode: 2, at: t },
+    ]);
+    expect(watchReal.applied).toBe(1);
+    expect((await repo.listWatchSince(watchUser, 0)).items[0]!.episode).toBe(2);
+
+    const examUser = "github:u-clamp-exam-tie";
+    await repo.applyExamFollowOps(examUser, [
+      { op: "follow", examId: "exam-tie", checked: ["节点1"], at: t },
+    ]);
+    const examReal = await repo.applyExamFollowOps(examUser, [
+      { op: "check", examId: "exam-tie", checked: ["节点1", "节点2"], at: t },
+    ]);
+    expect(examReal.applied).toBe(1);
+    expect((await repo.listExamFollowsSince(examUser, 0)).items[0]!.checked).toEqual(["节点1", "节点2"]);
+
+    // 平局放行不等于放行旧 op：严格更早的 at 仍须被 LWW 跳过
+    const stale = await repo.applyExamFollowOps(examUser, [
+      { op: "check", examId: "exam-tie", checked: [], at: t - 1 },
+    ]);
+    expect(stale.applied).toBe(0);
+    expect((await repo.listExamFollowsSince(examUser, 0)).items[0]!.checked).toEqual(["节点1", "节点2"]);
+  });
+
   it("3d 收藏：2500 条分页拉取完整无重无漏（含同 updated_at 批量行）", async () => {
     const user = "github:u-page-fav";
     const base = Date.now() - 200_000;

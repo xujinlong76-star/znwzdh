@@ -10,6 +10,9 @@ import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type Keyse
  * 顶到未来，LWW 永久拒绝一切真实后续 op，水位 MAX(updated_at) 同步被顶。
  * 下限同理兜底：远古/负值时间戳钳到 now−30d 后仍可对空行/更旧行生效
  * （离线长队列不丢数据），只是赢不了 30 天内的真实编辑——这是有意取舍。
+ * 平局口径：钳制会把不同到达时刻的未来 at 压到同一 now+5min 值，三域
+ * LWW 比较须按 (at, 到达序) 判——同 at 后到胜出（at < 存量才跳过），
+ * 否则同毫秒到达的真实后续 op 会被误判旧而吞掉。
  *
  * 本模块是钳制口径的唯一事实源：CRDT op.timestamp 的同型钳制（线3）
  * 复用 clampOpTimestamp，不要在别处复制窗口常量。

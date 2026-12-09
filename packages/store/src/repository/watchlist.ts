@@ -96,7 +96,8 @@ function clampEpisode(value: unknown): number {
 
 /**
  * 批量应用客户端 ops（LWW），口径与 applyFavoriteOps 一致：
- * 逐条按 `at` 与该行 updated_at 比较，不大于存量就跳过；全部包在一个事务里。
+ * 逐条按 `at` 与该行 updated_at 比较，小于存量才跳过（同 at 后到胜出，
+ * 与收藏口径一致）；全部包在一个事务里。
  * add = 全量覆盖语义（清墓碑 + 写全字段，没传的按默认/空）；update = 局部补丁
  * （只改传入字段）；remove = 写墓碑（无存量行时也落一行墓碑，让「先删后加」的
  * 另一端能得知删除发生过）。
@@ -132,7 +133,7 @@ export async function applyWatchOps(
         "SELECT id, updated_at, deleted_at FROM watch_entries WHERE user_id = ? AND drama_key = ? LIMIT 1",
         [userId, op.key],
       ))[0];
-      if (row && at <= Number(row.updated_at ?? 0)) continue;
+      if (row && at < Number(row.updated_at ?? 0)) continue;
 
       if (!row) {
         if (op.op === "update") continue;

@@ -13,7 +13,8 @@ import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sy
  *   读列表（listExamFollows）过滤墓碑。
  * - 一场考试一行，按 (user_id, exam_id) 唯一；勾选节点以 JSON 数组存在 checked_json。
  *
- * 冲突口径（行级 LWW，与收藏/追剧同级）：op 的 `at` 不大于存量 updated_at 就整行跳过，
+ * 冲突口径（行级 LWW，与收藏/追剧同级）：op 的 `at` 小于存量 updated_at 就整行跳过
+ * （同 at 按到达序后到胜出——3c 钳制会把不同到达时刻的未来 at 压到同一值），
  * 新勾选不能盖掉更新的勾选。两端同时勾选同一场考试时，后到的那次编辑获胜——
  * 另一端下次拉取即收敛到同一组勾选（不静默丢整场关注，只以时间戳决胜负）。
  * 取消关注与重新关注同样走行级 LWW：旧的取消关注到得晚，不会复活已重新关注的行。
@@ -85,7 +86,7 @@ async function currentVersion(repo: Repository, userId: string, since: number): 
 
 /**
  * 批量应用客户端 ops（LWW），口径与 applyWatchOps 一致：
- * 逐条按 `at` 与该行 updated_at 比较，不大于存量就跳过；全部包在一个事务里。
+ * 逐条按 `at` 与该行 updated_at 比较，小于存量才跳过（同 at 后到胜出）；全部包在一个事务里。
  * follow = 全量覆盖语义（清墓碑 + 写勾选组）；check = 只改勾选组（无存量行或
  * 已取消关注时跳过——没关注的考试不接受勾选，与纯规则层 toggleNodeCheck 同口径）；
  * unfollow = 写墓碑（无存量行时也落一行墓碑，让「先取消关注后重新关注」的
@@ -116,7 +117,7 @@ export async function applyExamFollowOps(
         "SELECT id, updated_at, deleted_at FROM exam_follows WHERE user_id = ? AND exam_id = ? LIMIT 1",
         [userId, op.examId],
       ))[0];
-      if (row && at <= Number(row.updated_at ?? 0)) continue;
+      if (row && at < Number(row.updated_at ?? 0)) continue;
 
       if (!row) {
         if (op.op === "check") continue;

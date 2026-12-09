@@ -339,7 +339,9 @@ async function currentVersion(repo: Repository, userId: string, since: number): 
 /**
  * 批量应用客户端 ops（LWW）。
  *
- * 逐条按 `at` 与该行 updated_at 比较：不大于存量就跳过（旧事件不能覆盖新状态）。
+ * 逐条按 `at` 与该行 updated_at 比较：小于存量才跳过（旧事件不能覆盖新状态）；
+ * 同 at 按到达序判后到胜出——3c 钳制会把不同到达时刻的未来 at 压到同一
+ * now+5min 值，平局判旧会吞掉同毫秒到达的真实后续 op。
  * 全部包在一个事务里：批量同步要么整体生效，要么整体回滚，避免客户端重放时
  * 看到「一半已应用、水位却已推进」的中间态。
  *
@@ -370,7 +372,7 @@ export async function applyFavoriteOps(
       ))[0];
       // LWW 跳过：op 比云端存量旧（U-371：客户端必须知道哪些 op 被跳过，
       // 否则会把「提交数」当成「成功数」报给用户，还会清掉它们的脏标记）。
-      if (row && at <= Number(row.updated_at ?? 0)) {
+      if (row && at < Number(row.updated_at ?? 0)) {
         skippedSiteIds.push(op.siteId);
         continue;
       }

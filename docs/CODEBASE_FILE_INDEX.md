@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T18:05:31.900Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T19:01:23.434Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -4631,8 +4631,8 @@
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
 | `packages/store/src/repository/events.ts` | 492 |
-| `packages/store/src/repository/exam-follows.ts` | 179 |
-| `packages/store/src/repository/favorites.ts` | 664 |
+| `packages/store/src/repository/exam-follows.ts` | 180 |
+| `packages/store/src/repository/favorites.ts` | 666 |
 | `packages/store/src/repository/health.ts` | 200 |
 | `packages/store/src/repository/history.ts` | 153 |
 | `packages/store/src/repository/hotlist.ts` | 134 |
@@ -4669,7 +4669,7 @@
 | `packages/store/src/repository/vault.ts` | 245 |
 | `packages/store/src/repository/videos.ts` | 505 |
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
-| `packages/store/src/repository/watchlist.ts` | 246 |
+| `packages/store/src/repository/watchlist.ts` | 247 |
 | `packages/store/src/repository/workspace-blobs.ts` | 45 |
 | `packages/store/src/retention.ts` | 250 |
 | `packages/store/src/rollup.ts` | 350 |
@@ -4678,7 +4678,7 @@
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
-| `packages/store/src/sync-protocol.ts` | 139 |
+| `packages/store/src/sync-protocol.ts` | 142 |
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
@@ -4788,7 +4788,7 @@
 | `packages/store/test/sql-like.test.ts` | 18 |
 | `packages/store/test/store.test.ts` | 1276 |
 | `packages/store/test/suggestable-top-queries.test.ts` | 173 |
-| `packages/store/test/sync-clamp-pagination.test.ts` | 212 |
+| `packages/store/test/sync-clamp-pagination.test.ts` | 256 |
 | `packages/store/test/tag-integrity.test.ts` | 221 |
 | `packages/store/test/tag-longtail-stats.test.ts` | 100 |
 | `packages/store/test/tag-related.test.ts` | 82 |

@@ -34,12 +34,17 @@ describe("hubGet 的超时", () => {
     });
 
     const { hubGet } = await loadHub();
-    await expect(hubGet("/api/sites", 60)).resolves.toEqual({ ok: 1 });
+    // 实时读（revalidate<=0）：默认 10s 超时信号必须挂上。
+    await expect(hubGet("/api/sites", 0)).resolves.toEqual({ ok: 1 });
 
     expect(timeoutArgs).toEqual([10_000]);
     expect(inits[0]?.signal).toBeInstanceOf(AbortSignal);
-    // 超时与缓存是两件事：带 revalidate 的取数仍要声明 next.revalidate
-    expect((inits[0] as { next?: { revalidate: number } }).next?.revalidate).toBe(60);
+    // 超时与缓存是两件事：缓存读（revalidate>0）声明 next.revalidate；
+    // Cache Components 下带信号的 fetch 在预渲染期会被判为运行时数据，
+    // 故缓存读不带信号（见 lib/server/hub.ts 的口径注释）。
+    await expect(hubGet("/api/sites", 60)).resolves.toEqual({ ok: 1 });
+    expect((inits[1] as { next?: { revalidate: number } }).next?.revalidate).toBe(60);
+    expect(inits[1]?.signal).toBeUndefined();
     spy.mockRestore();
   });
 

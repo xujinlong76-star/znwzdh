@@ -68,7 +68,7 @@ export interface FetchGuardOptions {
    * 从「任意公网 URL」压到「几个确定域名」——这也是 CodeQL 静态数据流
    * 唯一能彻底消除污点告警的形态。
    */
-  allowedHosts?: readonly string[];
+  allowedHosts?: readonly string[] | undefined;
   /**
    * 可注入的 DNS 解析器（B 方案：健康巡检专用）。
    * 传入时 resolveAndCheck 用它解析域名，不用系统解析器；不传时保持系统解析器。
@@ -324,6 +324,76 @@ export class SsrfBlockedError extends Error {
     this.name = "SsrfBlockedError";
     this.reason = reason;
   }
+}
+
+/**
+ * TLS 握手阶段连接被重置/致命告警（未证实类，2026-12-03 巡检 broken 峰值 351 复盘）。
+ *
+ * 出站网络对 SNI 做过滤时，会在握手完成前直接 RST 连接或注入致命
+ * handshake_failure 告警（alert 40）——2026-12-03 在电脑网络实测
+ * gjj.tj.gov.cn / gaj.tj.gov.cn 均为 Node EPROTO「SSL alert number 40」，
+ * 同网 baidu.com 200。这与「站点真死」在错误形态上不可区分，但语义
+ * 完全不同：站点可能活着，只是这条出站路径不让过。健康巡检据此把
+ * 该类错误归「未证实」跳过（同 dnsSkipped 口径），不计入连续失败链。
+ * 证书错误与其它告警（版本不支持、SNI 不识别等站点自身问题）不在
+ * 此类，仍按真实失败。
+ */
+export class TlsHandshakeResetError extends Error {
+  /** 原始网络错误的 code（如 ECONNRESET），供排障与观测分类。 */
+  readonly code: string | null;
+
+  constructor(message: string, code: string | null) {
+    super(message);
+    this.name = "TlsHandshakeResetError";
+    this.code = code;
+  }
+}
+
+/** 是否为 TLS 握手阶段连接重置（未证实类）。 */
+export function isTlsHandshakeReset(error: unknown): boolean {
+  return error instanceof TlsHandshakeResetError;
+}
+
+/** 证书类错误码：握手期出现也属站点自身问题，永不归未证实。 */
+const TLS_CERT_ERROR_CODES = new Set([
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "CERT_UNTRUSTED",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+  "ERR_TLS_CERT_ALTNAME_FORMAT",
+  "HOSTNAME_MISMATCH",
+]);
+
+/**
+ * 原始 socket 错误是否属「握手期连接被重置/致命告警」形态。
+ *
+ * 只在调用方已确认 secureConnect 尚未发生时使用：同一错误码若发生在
+ * 握手完成后（响应中途断连）是真实失败，不归此类。判定取 code 与
+ * Node/OpenSSL 的典型文案双路，证书类错误显式排除。
+ *
+ * 致命告警只认 handshake_failure（alert 40）：中间盒 SNI 过滤注入的
+ * 正是这一条；其它告警（70 protocol_version、112 unrecognized_name、
+ * 120 no_application_protocol 等）是站点自身 TLS 配置问题，仍按
+ * 真实失败，不得放过。
+ */
+function isHandshakeResetSocketError(err: Error): boolean {
+  const code = (err as NodeJS.ErrnoException).code ?? null;
+  if (code && TLS_CERT_ERROR_CODES.has(code)) return false;
+  if (code === "ECONNRESET") return true;
+  const msg = err.message;
+  return (
+    /before secure TLS connection was established/i.test(msg) ||
+    /socket hang up/i.test(msg) ||
+    /connection reset/i.test(msg) ||
+    /ECONNRESET/.test(msg) ||
+    /alert handshake failure/i.test(msg) ||
+    /SSL alert number 40\b/.test(msg)
+  );
 }
 
 export const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
@@ -620,6 +690,9 @@ export function isAlwaysBlockedIp(ip: string): boolean {
       && bytesAllZero(bytes, 4, 12);
     const nat64LocalUse = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
       && bytes[4] === 0x00 && bytes[5] === 0x01 && bytesAllZero(bytes, 6, 8);
+    // 6to4 / Teredo 会把 IPv4 地址编码进 IPv6；内网放行开关不能放行隧道地址。
+    if ((bytes[0] === 0x20 && bytes[1] === 0x02) ||
+        (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00)) return true;
     if (ipv4Mapped || ipv4Compatible || nat64WellKnown || nat64LocalUse) {
       return isAlwaysBlockedIp(embeddedIpv4(bytes));
     }
@@ -795,15 +868,15 @@ const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 
 export interface GuardedFetchRequest {
   /** HTTP 方法，默认 GET；仅允许 GET/HEAD/POST/PUT/PATCH/DELETE。 */
-  method?: string;
+  method?: string | undefined;
   /** 请求头。Host/Content-Length/Connection 等逐跳头会被丢弃。 */
   headers?: Record<string, string>;
   /** 请求体，仅支持字符串或 URLSearchParams；GET/HEAD 不得携带。 */
-  body?: string | URLSearchParams;
+  body?: string | URLSearchParams | undefined;
   /** 未显式提供 Accept 时的默认值。 */
   accept?: string;
   /** 外部传入的取消信号（如任务队列超时或主动中止） */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 // 归一化并校验请求方法：只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
@@ -938,7 +1011,7 @@ export async function guardedFetch(
       host,
       method,
       outcome: blocked ? "blocked" : "network_error",
-      reason: blocked ? error.reason : null,
+      reason: blocked ? error.reason : error instanceof TlsHandshakeResetError ? "tls-handshake-reset" : null,
       status: null,
       hops: 0,
       bytes: 0,
@@ -1029,6 +1102,8 @@ async function runGuardedFetch(
     } catch (err) {
       // 保留安全拦截的原始类型；超时在旧实现中由 AbortController 触发，属于网络失败，
       // 因此仍包装为普通 Error，避免观测分类从 network_error 突变成 blocked。
+      // TLS 握手重置保留专用类型：巡检靠它区分「未证实」与真实失败。
+      if (err instanceof TlsHandshakeResetError) throw err;
       if (err instanceof SsrfBlockedError && err.reason !== "timeout") throw err;
       const msg = err instanceof Error ? err.message : String(err);
       throw new Error("抓取失败 " + current.toString() + ": " + msg);
@@ -1155,7 +1230,7 @@ export interface SafeFetchResult {
 }
 
 export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
-  method?: string;
+  method?: string | undefined;
   headers?: Record<string, string>;
   body?: string | URLSearchParams | undefined;
   /**
@@ -1166,7 +1241,7 @@ export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
   /** 达到 maxBytes 时返回截断结果而非抛 body_too_large；默认抛错。 */
   truncateOnLimit?: boolean;
   /** 外部取消信号。 */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -1358,7 +1433,7 @@ function rawStreamRequest(args: {
   hostname: string;
   timeoutMs: number;
   maxBytes: number;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }): Promise<Response> {
   const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal } = args;
   const isHttps = url.protocol === "https:";
@@ -1369,6 +1444,8 @@ function rawStreamRequest(args: {
     let settled = false;
     let response: http.IncomingMessage | undefined;
     let outputStream: PassThrough | undefined;
+    // TLS 阶段标记（与 rawRequest 同口径）：secureConnect 前的连接重置归未证实类。
+    let tlsEstablished = false;
 
 // 清掉建连超时定时器并解绑取消监听。
     const cleanup = () => {
@@ -1380,6 +1457,15 @@ function rawStreamRequest(args: {
       if (settled) return;
       settled = true;
       cleanup();
+      if (isHttps && !tlsEstablished && isHandshakeResetSocketError(err)) {
+        rejectPromise(
+          new TlsHandshakeResetError(
+            `TLS 握手阶段连接被重置（未证实）: ${url.toString()}: ${err.message}`,
+            (err as NodeJS.ErrnoException).code ?? null,
+          ),
+        );
+        return;
+      }
       rejectPromise(err);
     };
 // 外部取消时销毁请求与响应流并结算失败。
@@ -1473,6 +1559,13 @@ function rawStreamRequest(args: {
     req = isHttps
       ? https.request(requestOptions, onResponse)
       : http.request(requestOptions, onResponse);
+    if (isHttps) {
+      req.on("socket", (socket) => {
+        socket.once("secureConnect", () => {
+          tlsEstablished = true;
+        });
+      });
+    }
     req.on("error", fail);
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
@@ -1631,7 +1724,7 @@ function rawRequest(args: {
   hostname: string;
   timeoutMs: number;
   maxBytes: number;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   truncateOnLimit: boolean;
 }): Promise<RawResponse> {
   const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal, truncateOnLimit } = args;
@@ -1641,6 +1734,9 @@ function rawRequest(args: {
     let settled = false;
     let req: http.ClientRequest;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // TLS 阶段标记：secureConnect 发生前连接被重置属「未证实」类（SNI 过滤
+    // 的典型形态）；握手完成后的断连是真实失败。仅 HTTPS 有此阶段。
+    let tlsEstablished = false;
 
 // 清掉总超时定时器并解绑取消监听。
     const cleanup = () => {
@@ -1652,6 +1748,15 @@ function rawRequest(args: {
       if (settled) return;
       settled = true;
       cleanup();
+      if (isHttps && !tlsEstablished && isHandshakeResetSocketError(err)) {
+        rejectPromise(
+          new TlsHandshakeResetError(
+            `TLS 握手阶段连接被重置（未证实）: ${url.toString()}: ${err.message}`,
+            (err as NodeJS.ErrnoException).code ?? null,
+          ),
+        );
+        return;
+      }
       rejectPromise(err);
     };
 // 外部取消时销毁请求并结算失败。
@@ -1764,6 +1869,13 @@ function rawRequest(args: {
       ? https.request(requestOptions, onResponse)
       : http.request(requestOptions, onResponse);
 
+    if (isHttps) {
+      req.on("socket", (socket) => {
+        socket.once("secureConnect", () => {
+          tlsEstablished = true;
+        });
+      });
+    }
     req.on("error", fail);
     // 总时限（而非 socket 空闲时限）：慢速分包也不能绕过 timeoutMs。
     timer = setTimeout(() => {

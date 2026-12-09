@@ -72,7 +72,7 @@ export function SpeculativeIntentCard({ result }: SpeculativeIntentCardProps) {
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-foreground truncate">{result.title}</span>
               <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-mono font-medium">
-                0-RTT 推测执行
+                即输即算
               </span>
             </div>
             <p className="text-xs text-muted-foreground truncate mt-0.5">{result.subtitle}</p>

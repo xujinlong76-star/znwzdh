@@ -23,9 +23,9 @@ import type { AppContext } from "./context.ts";
 
 export interface PluginSearchOptions {
   q: string;
-  kind?: string;
-  tag?: string;
-  limit?: number;
+  kind?: string | undefined;
+  tag?: string | undefined;
+  limit?: number | undefined;
 }
 
 /**

@@ -1,0 +1,155 @@
+'use client';
+
+/**
+ * 卡片决策信号（首页/分类卡 + /sites 目录卡回填）：按站点 id 批量取
+ * 价格分面 + 分类名次分位 + 健康趋势摘要（POST /api/sites/decision-batch），
+ * 口径与详情页单站 decision 逐字一致。
+ *
+ * 为什么客户端批量取而不是 SSR 全量下发：全站 6000+ 站点的信号进
+ * flight 会打穿首屏 HTML 预算（见 sites-directory 的 4.6MB 教训）；
+ * 客户端按「当前真正渲染的卡」取数，HTML 零增量、JS 只多一个 hook。
+ * 无数据诚实无信号：signals 里没有的 id、为 null 的字段一律不渲染。
+ */
+import { useEffect, useState } from 'react'
+import { anonHeaders, hubUrl } from './navhub-api'
+import { getAnonId } from './identity'
+import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
+
+export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]
+
+const BATCH_LIMIT = 200
+
+/** 模块级缓存：同一站点在首页多分类/目录筛选间复用，不重复请求 */
+const cache = new Map<string, SiteCardSignal>()
+const inflight = new Map<string, Promise<void>>()
+
+async function fetchChunk(ids: string[]): Promise<void> {
+  const res = await fetch(hubUrl('/api/sites/decision-batch'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...anonHeaders(getAnonId()) },
+    body: JSON.stringify({ ids }),
+  })
+  if (!res.ok) return
+  const body = (await res.json().catch(() => {
+    // 响应体不是合法 JSON 时按无信号处理：与下方 body 为空的回落同路
+    return null
+  })) as SiteDecisionBatchResponse | null
+  if (!body || typeof body !== 'object' || !body.signals) return
+  for (const [id, signal] of Object.entries(body.signals)) {
+    cache.set(id, signal)
+  }
+}
+
+/**
+ * 批量取信号（去重 + 分片 200 + 在途合并）。取数失败静默：卡片照常
+ * 渲染、只是没有信号行，不把中枢抖动放大成页面错误。
+ */
+export async function fetchSiteSignals(ids: string[]): Promise<void> {
+  const missing = [...new Set(ids.filter(Boolean))].filter((id) => !cache.has(id))
+  if (missing.length === 0) return
+  const chunks: string[][] = []
+  for (let i = 0; i < missing.length; i += BATCH_LIMIT) {
+    chunks.push(missing.slice(i, i + BATCH_LIMIT))
+  }
+  await Promise.all(
+    chunks.map((chunk) => {
+      const key = chunk.join(',')
+      let p = inflight.get(key)
+      if (!p) {
+        p = fetchChunk(chunk)
+          .catch(() => {
+            // 取数失败静默：卡片照常渲染、只是没有信号行（见函数头注释）
+            return undefined
+          })
+          .finally(() => inflight.delete(key))
+        inflight.set(key, p)
+      }
+      return p
+    }),
+  )
+}
+
+function snapshot(ids: string[]): Map<string, SiteCardSignal> {
+  const out = new Map<string, SiteCardSignal>()
+  for (const id of ids) {
+    const s = cache.get(id)
+    if (s) out.set(id, s)
+  }
+  return out
+}
+
+/**
+ * 信号 hook：enabled 为 false 时不取数（首页分类区用视口可见性门控，
+ * 避免首屏为屏外分类发请求）。seed 为服务端已下发的信号（/sites
+ * 当前页），先渲染 seed、取数回来后以批量结果为准（口径一致，
+ * 批量结果多了巡检趋势）。
+ */
+export function useSiteSignals(
+  ids: string[],
+  options: { enabled?: boolean; seed?: Record<string, SiteCardSignal> } = {},
+): Map<string, SiteCardSignal> {
+  const enabled = options.enabled ?? true
+  const seed = options.seed
+  const [signals, setSignals] = useState<Map<string, SiteCardSignal>>(() => {
+    const out = snapshot(ids)
+    if (seed) {
+      for (const [id, s] of Object.entries(seed)) {
+        if (!out.has(id)) out.set(id, s)
+      }
+    }
+    return out
+  })
+  const idsKey = ids.join(',')
+
+  useEffect(() => {
+    if (!enabled || ids.length === 0) return
+    let cancelled = false
+    void fetchSiteSignals(ids).then(() => {
+      if (cancelled) return
+      setSignals((prev) => {
+        const next = snapshot(ids)
+        // seed 中批量未返回的（不可见等）保留 seed 展示，不闪退
+        if (seed) {
+          for (const [id, s] of Object.entries(seed)) {
+            if (!next.has(id) && prev.has(id)) next.set(id, s)
+          }
+        }
+        return next
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+    // idsKey 是 ids 的内容指纹；seed 只作首帧种子，不参与重取
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, idsKey])
+
+  return signals
+}
+
+export interface SignalHealthDisplay {
+  label: string
+  tone: 'ok' | 'warn' | 'error'
+}
+
+/**
+ * 健康点展示：未巡检（ok=null）不渲染；有趋势报趋势词（与详情页
+ * trendDisplay 同词），趋势不足只报当前可达状态，不造趋势。
+ */
+export function signalHealthDisplay(
+  health: SiteCardSignal['health'],
+): SignalHealthDisplay | null {
+  if (health.ok === null) return null
+  if (health.trend === 'stable') return { label: '稳定可达', tone: 'ok' }
+  if (health.trend === 'flaky') return { label: '时好时坏', tone: 'warn' }
+  if (health.trend === 'down') return { label: '持续不可达', tone: 'error' }
+  return health.ok ? { label: '可访问', tone: 'ok' } : { label: '检测异常', tone: 'error' }
+}
+
+/** 名次文案：分位只在服务端给了（分类总数>=10）时才拼 */
+export function rankSignalText(rank: SiteCardSignal['categoryRank']): string | null {
+  if (!rank) return null
+  const base = `本分类第 ${rank.rank} 名`
+  if (rank.percentile === null) return base
+  return `${base} · 超 ${rank.percentile.toFixed(1)}%`
+}

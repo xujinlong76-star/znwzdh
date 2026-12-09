@@ -28,14 +28,15 @@ import {
   type TechComparisonMatrix,
 } from "@navhub/core";
 
-import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, type WaybackSnapshotInfo } from "@navhub/core";
-import { guardedFetch } from "@navhub/ai";
+import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, resolveWaybackHealTarget, type WaybackSnapshotInfo } from "@navhub/core";
+import { guardedFetch, LlmError } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 import { identityTrusted, requestIdentityOf, safeJsonParse } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 动态配方候选（与 /api/ai/find 同一立场：模型只能在站内候选里挑） */
 interface RecipeCandidate {
@@ -518,8 +519,7 @@ ${candidateContext}
     const from = String(q.from ?? q.start ?? "").trim();
     const to = String(q.to ?? q.target ?? "").trim();
     if (!from || !to) {
-      reply.code(400);
-      return { ok: false, error: "需要指定 from (或 start) 与 to (或 target) 查询参数" };
+      return sendError(reply, 400, undefined, "需要指定 from (或 start) 与 to (或 target) 查询参数");
     }
     const pathResult = findShortestTechPath(from, to, PRESET_TECH_GRAPH);
     return { ok: true, result: pathResult, path: pathResult };
@@ -569,7 +569,7 @@ ${candidateContext}
   app.post("/api/sites/:id/heal", { config: { scope: "write" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    if (!site) { reply.code(404); return { error: "站点不存在" }; }
+    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
 
     const peers = await ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
     const report = runAutonomousHealing({
@@ -604,8 +604,7 @@ ${candidateContext}
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
     const cleanUrl = normalizeTargetUrl(site.url);
     let snapshot: WaybackSnapshotInfo = { available: false };
@@ -637,8 +636,7 @@ ${candidateContext}
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
     const body = z.object({
       replaceUrl: z.boolean().default(true),
@@ -646,6 +644,47 @@ ${candidateContext}
     }).safeParse(req.body ?? {});
 
     const cleanUrl = normalizeTargetUrl(site.url);
+
+    /**
+     * 幂等：站点 URL 已经是 Wayback 快照地址时，重复 heal 不得再查
+     * 「快照页的快照」并套一层归档。视为已自愈：仅在状态非 active
+     * 时补置 active（带审计），URL 原样不动。
+     */
+    let alreadyWayback = false;
+    try {
+      alreadyWayback = new URL(site.url).hostname === "web.archive.org";
+    } catch {
+      alreadyWayback = false;
+    }
+    if (alreadyWayback) {
+      const markActive = body.success ? body.data.markActive : true;
+      let current = site;
+      if (markActive && site.status !== "active") {
+        const updated = await ctx.repo.updateSite(site.id, { status: "active" });
+        if (updated) {
+          current = updated;
+          await ctx.repo.audit({
+            ip: req.ip,
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "site.wayback_heal",
+            target: site.id,
+            diff: { before: { url: site.url, status: site.status }, after: { url: site.url, status: "active" }, alreadyHealed: true },
+          });
+        }
+      }
+      return {
+        ok: true,
+        healed: true,
+        alreadyHealed: true,
+        site: current,
+        recoveryUrl: site.url,
+        saveUrl: buildWaybackSaveUrl(cleanUrl),
+        snapshot: { available: true, url: site.url },
+        message: "站点地址已是 Wayback 历史快照，无需重复自愈",
+      };
+    }
+
     let snapshot: WaybackSnapshotInfo = { available: false };
     try {
       const apiUrl = `https://archive.org/wayback/available?url=${encodeURIComponent(cleanUrl)}`;
@@ -658,9 +697,25 @@ ${candidateContext}
       // 降级
     }
 
-    const recoveryUrl = buildWaybackSnapshotUrl(cleanUrl, snapshot.timestamp);
     const saveUrl = buildWaybackSaveUrl(cleanUrl);
 
+    // P0-4：只有确有快照（available 且带 url/timestamp）才允许覆写。
+    // 无快照时通配快照 URL 不是证据——覆写等于把现网站点地址改坏。
+    const healTarget = resolveWaybackHealTarget(snapshot, cleanUrl);
+    if (!healTarget.healed) {
+      return {
+        ok: true,
+        healed: false,
+        reason: healTarget.reason ?? "no_snapshot",
+        site,
+        recoveryUrl: "",
+        saveUrl,
+        snapshot,
+        message: "未检索到远程历史快照，建议点击即时归档保存当前页面",
+      };
+    }
+
+    const recoveryUrl = healTarget.recoveryUrl;
     const replaceUrl = body.success ? body.data.replaceUrl : true;
     const markActive = body.success ? body.data.markActive : true;
 
@@ -687,14 +742,12 @@ ${candidateContext}
 
     return {
       ok: true,
-      healed: Boolean(recoveryUrl),
+      healed: true,
       site: updated ?? site,
       recoveryUrl,
       saveUrl,
       snapshot,
-      message: recoveryUrl
-        ? "已成功将死链地址无缝自愈替换为 Wayback Machine 历史快照镜像"
-        : "未检索到远程历史快照，建议点击即时归档保存当前页面",
+      message: "已成功将死链地址无缝自愈替换为 Wayback Machine 历史快照镜像",
     };
   });
 
@@ -718,8 +771,7 @@ ${candidateContext}
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     let sitesToCluster: Array<{ id: string; title: string; url: string; tags: string[] }> = [];
@@ -790,8 +842,7 @@ ${candidateContext}
       }).safeParse(req.body ?? {});
 
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
 
       const { recipeTitle, targetGoal, layers } = body.data;
@@ -811,8 +862,7 @@ ${candidateContext}
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
       if (!llmProviderReadyAny(llm)) {
-        reply.code(503);
-        return { ok: false, error: "AI 服务尚未就绪" };
+        return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
       const toolSummary = layers
@@ -853,12 +903,13 @@ ${toolSummary}
 }`;
 
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
-      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
       try {
+        // 额度到顶时以 cacheOnly 试一次：命中零花费照常出脚手架，未命中抛 quota 走 429
         const res = await callLlm(ctx, llm, {
           scenario: "recipe_scaffold",
           identity,
+          cacheOnly: !quota.ok,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -879,8 +930,7 @@ ${toolSummary}
         }
 
         if (!parsed || typeof parsed !== "object") {
-          reply.code(502);
-          return { ok: false, error: "AI 输出格式异常" };
+          return sendError(reply, 502, undefined, "AI 输出格式异常");
         }
 
         const result = {
@@ -895,10 +945,12 @@ ${toolSummary}
         dynamicScaffoldCache.set(cacheKey, cacheVersion, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        reply.code(500);
-        return { ok: false, error: "生成实战脚手架失败: " + (err?.message || String(err)) };
+        if (!quota.ok && err instanceof LlmError && err.code === "quota") {
+          return replyQuotaBlocked(reply, quota.error);
+        }
+        return sendError(reply, 500, undefined, "生成实战脚手架失败: " + (err?.message || String(err)));
       } finally {
-        await settleLlmQuota(ctx, quota.hold);
+        await settleLlmQuota(ctx, quota.ok ? quota.hold : null);
       }
     }
   );
@@ -993,8 +1045,7 @@ ${candidateContext}
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
       if (!llmProviderReadyAny(llm)) {
-        reply.code(503);
-        return { ok: false, error: "AI 服务尚未就绪" };
+        return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
@@ -1079,8 +1130,7 @@ ${candidateContext}
         actionIntentCache.set(cacheKey, cacheVersion, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        reply.code(500);
-        return { ok: false, error: "意图解析失败: " + (err?.message || String(err)) };
+        return sendError(reply, 500, undefined, "意图解析失败: " + (err?.message || String(err)));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

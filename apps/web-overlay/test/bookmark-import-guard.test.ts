@@ -14,10 +14,22 @@ import { isRegistryLeaf } from '../../../packages/core/src/category-registry.ts'
  * 3. 降级数必须被消费——不读 `categoryDegraded` 就等于把假成功留给运营去猜。
  */
 
-const SRC = readFileSync(
-  fileURLToPath(new URL('../src/components/bookmark-importer.tsx', import.meta.url)),
-  'utf8',
-)
+/**
+ * #487（a508c5dd）把导入器拆成 6 个文件：主文件 + input/lock/mode/summary/meta。
+ * 守卫钉的是「导入器整体」的行为不变量，读 6 文件拼接后的源码；断言本身一个字没动，
+ * 拼接顺序固定（主文件在前），跨文件拼接不产生新锚点（逐项核对见 PR 说明）。
+ */
+const IMPORTER_FILES = [
+  'bookmark-importer.tsx',
+  'bookmark-importer-input.tsx',
+  'bookmark-importer-lock.tsx',
+  'bookmark-importer-mode.tsx',
+  'bookmark-importer-summary.tsx',
+  'bookmark-importer-meta.ts',
+]
+const SRC = IMPORTER_FILES.map((f) =>
+  readFileSync(fileURLToPath(new URL(`../src/components/${f}`, import.meta.url)), 'utf8'),
+).join('\n')
 
 /**
  * 2026-11-08 工作台重构：类目建议表下沉到纯函数层（单一事实源），
@@ -181,6 +193,15 @@ describe('智能导入工作台的架构不变量', () => {
     expect(SRC).toContain('res.status === 401 || res.status === 403')
     expect(SRC).toContain('res.status === 429')
     expect(SRC).toContain('downloadRemaining')
+  })
+
+  it('已知非管理员不发批量直入请求（P3-1：不在控制台留 401）', () => {
+    expect(SRC).toContain("import { ensureAdminSession } from '@/lib/client-auto-auth'")
+    expect(SRC).toContain('await ensureAdminSession()')
+    expect(SRC).toContain('i < toImport.length && canBatchDirect')
+    expect(SRC).toContain('fallbackFrom = 0')
+    // 401/403 回退保留作兜底（会话在检查与调用之间过期/被吊销时仍能降级）
+    expect(SRC).toContain('res.status === 401 || res.status === 403')
   })
 
   it('大列表启用渲染隔离，纯图标/隐藏控件具备无障碍标签与焦点环', () => {

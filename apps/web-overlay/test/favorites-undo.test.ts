@@ -335,7 +335,8 @@ describe('接线守卫：replaceAll 不经过撤销路径；hook 回调推栈', 
     expect(pageSrc).toContain('me-data-danger-zone')
     const dataSrc = overlaySource('src/components/user-center/me-data-danger-zone.tsx')
     expect(dataSrc).toContain('favorites.clear({ pushUndo: false })')
-    expect(dataSrc).toContain('navhub.favorites.trash.v1')
+    // 回收站键只在注释里（假绿）：改钉本地扫荡只清 growth 键的代码事实。
+    expect(dataSrc).toContain("key.startsWith('navhub.growth.')")
   })
 
   it('syncFavoritesToCloud 的 add op 优先用恢复时刻覆盖（撤销才不会被 LWW 挡掉）', () => {
@@ -372,7 +373,7 @@ describe('回收站键本身：useFavorites 初始化时剪枝', () => {
       hookSrc.indexOf('const trashItems = useMemo'),
       hookSrc.indexOf('const trashCount'),
     )
-    expect(viewBody).toContain('pruneExpiredTrash(readTrash()).items')
+    expect(viewBody).toContain('pruneExpiredTrash(readTrash(), Date.now()).items')
     expect(viewBody).not.toContain('writeTrash')
   })
 

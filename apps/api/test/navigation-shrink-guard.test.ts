@@ -135,8 +135,8 @@ describe("导航快照缩水保护", () => {
     expect(res.statusCode, res.body).toBe(409);
     const body = res.json() as Record<string, any>;
     expect(body.error).toBe("navigation_shrink_expected_count_mismatch");
-    expect(body.detail).toContain("声明 4 个站点");
-    expect(body.detail).toContain("实际 5 个");
+    expect(body.message).toContain("声明 4 个站点");
+    expect(body.message).toContain("实际 5 个");
     expect(await active("navsphere")).toBe(NAV_COUNT);
   });
 

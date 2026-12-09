@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 /**
  * 爬虫面动态段 ISR 守卫（2026-10-22）。
  *
- * Next 16 里动态段只写 `revalidate` 不会进入 ISR——必须同时存在
- * `generateStaticParams`（允许返回空数组）。漏掉它时页面仍逐请求渲染，
- * 响应头是 `Cache-Control: no-store`，爬虫重复抓取会持续打穿中枢。
+ * Cache Components 口径（2026-12-03 迁移）：段级 `revalidate` 已移除，
+ * 空 `generateStaticParams` 数组直接报错。爬虫面动态段的缓存由数据层
+ * 承担（hubGet fetch 级 TTL / 'use cache'），GSP 必须返回非空
+ * （真实参数或哨兵），否则构建期报错或页面退化为逐请求打中枢。
  *
  * 分类页 `[id]` 不在此列：它读取 `searchParams.page` 做分页，属于动态 API，
  * 要 ISR 得先重构分页（拆路由或改客户端分页），不在本守卫范围内。
@@ -27,10 +28,14 @@ function overlayFile(rel: string): string {
 
 describe("爬虫面动态段 ISR", () => {
   for (const rel of CRAWL_PAGES) {
-    it(`${rel} 开启 60s ISR 且提供空 generateStaticParams`, () => {
+    it(`${rel} 数据层 60s 缓存且提供非空 generateStaticParams（Cache Components 口径）`, () => {
+      // Cache Components 下段级 revalidate 已移除、空 GSP 数组直接报错；
+      // 守卫意图不变（爬虫重复抓取不打穿中枢）：数据取数带 60s 级缓存，
+      // GSP 必须返回非空（真实参数或哨兵），未列路径请求时生成。
       const page = overlayFile(rel);
-      expect(page).toContain("export const revalidate = 60");
-      expect(page).toMatch(/export async function generateStaticParams\(\)\s*\{\s*return \[\]/);
+      expect(page).not.toContain("export const revalidate");
+      expect(page).toMatch(/export async function generateStaticParams\(\)/);
+      expect(page).not.toMatch(/generateStaticParams\(\)\s*\{\s*return \[\]/);
     });
   }
 

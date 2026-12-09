@@ -1,0 +1,293 @@
+{
+  "threshold": 1000,
+  "files": {
+    "apps/web-overlay/src/lib/navhub-api.ts": {
+      "lines": 5112,
+      "batch": "批二（按域拆分+barrel 再导出）"
+    },
+    "apps/web-overlay/src/components/search-palette.tsx": {
+      "lines": 3969,
+      "batch": "批一续作（本轮与 main 演进冲突：main 单体已含 #253 等后续演进 46 处，先登记基线保棘轮，拆分顺延）"
+    },
+    "apps/web-overlay/src/app/favorites/page.tsx": {
+      "lines": 3177,
+      "batch": "批四（页面级巨石拆分）"
+    },
+    "packages/store/src/repository/plugins.ts": {
+      "lines": 3158,
+      "batch": "批六（仓储域拆分）"
+    },
+    "apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx": {
+      "lines": 3122,
+      "batch": "批四（面板级巨石拆分）"
+    },
+    "packages/store/src/repository.ts": {
+      "lines": 2795,
+      "batch": "批三（Repository 接口抽取断环）"
+    },
+    "apps/web-overlay/src/components/navigation-content.tsx": {
+      "lines": 2721,
+      "batch": "批五（首页内容巨石拆分）"
+    },
+    "apps/web-overlay/src/lib/growth.ts": {
+      "lines": 2745,
+      "batch": "批六（与 growth-lazy 互引一并治理）"
+    },
+    "apps/api/src/jobs.ts": {
+      "lines": 2719,
+      "batch": "批六（与 jobs/ 子目录职责切分）"
+    },
+    "apps/web-overlay/src/lib/category-registry-snapshot.ts": {
+      "lines": 2578,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "apps/web-overlay/src/hooks/useFavorites.ts": {
+      "lines": 2405,
+      "batch": "批六（hook 拆分）"
+    },
+    "packages/store/src/migrate.ts": {
+      "lines": 2245,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/search/spotlight-modal.tsx": {
+      "lines": 2240,
+      "batch": "批五（搜索控制台拆分）"
+    },
+    "apps/web-overlay/src/components/bookmark-importer.tsx": {
+      "lines": 2232,
+      "batch": "批五（导入器拆分）"
+    },
+    "apps/api/src/routes/plugin-audit.ts": {
+      "lines": 2153,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/use-home-diy.ts": {
+      "lines": 2054,
+      "batch": "未排期"
+    },
+    "packages/store/src/repository/sites.ts": {
+      "lines": 2016,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/similar-sites-explorer.tsx": {
+      "lines": 2015,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/workspace-layout-v2.ts": {
+      "lines": 2004,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/navigation-category-section.tsx": {
+      "lines": 1997,
+      "batch": "未排期"
+    },
+    "packages/store/src/driver.ts": {
+      "lines": 1987,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/site-favicon.tsx": {
+      "lines": 1985,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/plugins/page.tsx": {
+      "lines": 1934,
+      "batch": "未排期"
+    },
+    "packages/ai/src/ssrf.ts": {
+      "lines": 1883,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/me.ts": {
+      "lines": 1818,
+      "batch": "未排期"
+    },
+    "apps/api/src/storage.ts": {
+      "lines": 1815,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/video-player-page.tsx": {
+      "lines": 1791,
+      "batch": "未排期"
+    },
+    "packages/store/src/search.ts": {
+      "lines": 1757,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/site-detail-view.tsx": {
+      "lines": 1745,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/video-content.tsx": {
+      "lines": 1673,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/navigation-card.tsx": {
+      "lines": 1664,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/home-diy-storage.ts": {
+      "lines": 1639,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/exam-calendar.ts": {
+      "lines": 1625,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/speculative.ts": {
+      "lines": 1601,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/sitelist/page.tsx": {
+      "lines": 1555,
+      "batch": "未排期"
+    },
+    "packages/ai/src/llm.ts": {
+      "lines": 1485,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/ecosystem-graph.tsx": {
+      "lines": 1480,
+      "batch": "未排期"
+    },
+    "packages/core/src/plugin-manifest.ts": {
+      "lines": 1479,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/plugins/plugin-manifest.ts": {
+      "lines": 1474,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": {
+      "lines": 1468,
+      "batch": "未排期"
+    },
+    "packages/core/src/similar-sites.ts": {
+      "lines": 1404,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "apps/web-overlay/src/lib/video-multi-platform-harvester.ts": {
+      "lines": 1392,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/navigation-card-variants.tsx": {
+      "lines": 1389,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/diy-presets.ts": {
+      "lines": 1307,
+      "batch": "未排期"
+    },
+    "scripts/pre-push-check.mjs": {
+      "lines": 1258,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/search/search-results.tsx": {
+      "lines": 1218,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/site-peek-dialog.tsx": {
+      "lines": 1205,
+      "batch": "未排期"
+    },
+    "apps/api/src/llm-config.ts": {
+      "lines": 1193,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/plugins/plugin-install-modal.tsx": {
+      "lines": 1192,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "packages/store/src/site-dedupe.ts": {
+      "lines": 1169,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "apps/web-overlay/src/components/home-diy-toolbar.tsx": {
+      "lines": 1147,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/ssrf-guard.ts": {
+      "lines": 1144,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx": {
+      "lines": 1141,
+      "batch": "未排期"
+    },
+    "scripts/taxonomy-migrate.mjs": {
+      "lines": 1137,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/home-diy-backup-dialog.tsx": {
+      "lines": 1130,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/diy/diy-drag-kit.tsx": {
+      "lines": 1127,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/user-center/settings-panel.tsx": {
+      "lines": 1119,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/plugin-market-board.tsx": {
+      "lines": 1113,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/home-diy-outline-dialog.tsx": {
+      "lines": 1097,
+      "batch": "未排期"
+    },
+    "apps/api/src/server.ts": {
+      "lines": 1079,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "packages/core/src/mcp-schemas.ts": {
+      "lines": 1077,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/site/page.impl.tsx": {
+      "lines": 1069,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/recipes.ts": {
+      "lines": 1057,
+      "batch": "未排期"
+    },
+    "packages/store/src/schema.ts": {
+      "lines": 1056,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/sites.ts": {
+      "lines": 1055,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/compare-view.tsx": {
+      "lines": 1050,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/plugins/ai-plugin-studio-modal.tsx": {
+      "lines": 1046,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/starter-preset-packs.ts": {
+      "lines": 1042,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "apps/web-overlay/src/app/admin/resources/page.tsx": {
+      "lines": 1030,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/feature-mask-store.ts": {
+      "lines": 1028,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "scripts/dedupe-sites.mjs": {
+      "lines": 1021,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    },
+    "apps/web-overlay/src/components/similar-hub-client.tsx": {
+      "lines": 1014,
+      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+    }
+  }
+}

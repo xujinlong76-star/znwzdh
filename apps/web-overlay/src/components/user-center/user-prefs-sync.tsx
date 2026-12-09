@@ -14,7 +14,7 @@
  * 同步失败把用户的主题或模块掩码清掉。
  */
 import { useEffect } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { probeClientSession } from '@/lib/client-session'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { parseHiddenHomeModules, writeLocalHiddenHomeModules } from '@/lib/personal-home-modules'

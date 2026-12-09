@@ -151,7 +151,7 @@ const TAXONOMY_PROPOSAL_KEYSET_KEYS: KeysetKey[] = [
 // 列分类治理提案（可按状态 / 种类过滤）：总数 + 键集游标分页
 export async function listTaxonomyProposals(
   repo: Repository,
-  filter: { status?: string; kind?: string; limit?: number; offset?: number; cursor?: string } = {},
+  filter: { status?: string | undefined; kind?: string | undefined; limit?: number | undefined; offset?: number | undefined; cursor?: string | undefined} = {},
 ): Promise<{ items: TaxonomyProposal[]; total: number; nextCursor: string | null }> {
   const wheres: string[] = [];
   const params: unknown[] = [];
@@ -222,7 +222,7 @@ export async function applyTaxonomyProposal(
   repo: Repository,
   id: string,
   actor = "admin",
-  overrides?: { parentId?: string | null; titleEn?: string | null; icon?: string | null }
+  overrides?: { parentId?: string | null | undefined; titleEn?: string | null | undefined; icon?: string | null | undefined}
 ): Promise<{ ok: boolean; message: string; proposal: TaxonomyProposal }> {
   let proposal = await getTaxonomyProposal(repo, id);
   if (!proposal) {
@@ -308,7 +308,7 @@ export async function applyTaxonomyProposal(
     const titleEn = typeof proposal.meta?.titleEn === "string" ? proposal.meta.titleEn : null;
     const icon = typeof proposal.meta?.icon === "string" ? proposal.meta.icon : null;
     const parentId = typeof proposal.meta?.parentId === "string" ? proposal.meta.parentId : null;
-    // 必须挂在某个父级下：一级根的数量是编辑决策（新树 19 根），不能由提案随手加柱子。
+    // 必须挂在某个父级下：一级根的数量是编辑决策（新树 14 根），不能由提案随手加柱子。
     // 真要新增一级根，走类目管理页 —— 那里是显式的人工动作。
     if (!parentId) {
       throw new Error("该提案需要先指定父类目（meta.parentId）：站点只挂子类目，新增一级根请走类目管理");

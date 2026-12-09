@@ -37,12 +37,14 @@ import {
   backupHomeDiyShareConfig,
   claimHomeDiyHistoryStep,
   classifyHomeDiyStorageFailure,
+  clearHomeDiySelectedItems,
   commitHomeDiyConfig,
   describeHomeDiyStorageFailure,
   didHomeDiyHistoryStepClaimThisTask,
   dismissHomeDiyStorageWarning,
   flushHomeDiyDiskWrites,
   getEffectiveSlotClocks,
+  getHomeDiySelectionSnapshot,
   getHomeDiySnapshot,
   getServerHomeDiySnapshot,
   hydrateHomeDiy,
@@ -52,7 +54,9 @@ import {
   resetHomeDiySharedState,
   setHomeDiyEditingLayout,
   setHomeDiyPreview,
+  setHomeDiySelectedItems,
   subscribeHomeDiy,
+  toggleHomeDiySelectedItem,
   undoHomeDiy,
   type DiyPreviewPatch,
   type HomeDiyStorage,
@@ -517,7 +521,6 @@ describe('接线守则：DIY 状态只能住在共享存储里，且失败必须
     for (const rel of [
       'src/components/navigation-content.tsx',
       'src/components/home-diy-toolbar.tsx',
-      'src/components/home-hero-deck.tsx',
       'src/components/view-mode-toggle.tsx',
       'src/components/category-in-situ-controls.tsx',
       'src/components/keyboard-shortcuts-dialog.tsx',
@@ -1016,9 +1019,12 @@ describe('W2：预设的 speedDialEnabled 真的写进配置（速览坞读得�
   })
 
   it('速览坞的读口就是 config.speedDialEnabled，接线到此为止', () => {
-    const dock = readSrc('src/components/speed-dial-dock.tsx')
-    expect(dock).toContain('speedDialEnabled')
-    expect(dock).toContain('if (!speedDialEnabled && !isEditingLayout) return null')
+    // DS1204-C2c：读口曾在 speed-dial-dock（已并入 HomeQuickDock 后成死文件），
+    // 合并时 navigation-content 改看模块遮罩，speedDialEnabled 无人读 →
+    // 工具栏开关与预设的 speedDialEnabled 失效（假功能）。读口现钉在挂载点：
+    const nav = readSrc('src/components/navigation-content.tsx')
+    expect(nav).toContain('speedDialEnabled')
+    expect(nav).toContain("isModuleHidden('mod:speed-dial') || (!speedDialEnabled && !isEditingLayout)")
   })
 })
 
@@ -1694,5 +1700,43 @@ describe('分享备份键有上限：新建备份时剪掉更旧的', () => {
     expect(browser.keys().filter((k) => k.startsWith(`${STORAGE_KEY}.share-backup.`))).toHaveLength(10)
     expect(browser.get(`${STORAGE_KEY}.share-backup.1000`)).toBeNull()
     expect(browser.get(`${STORAGE_KEY}.share-backup.1011`)).toBe('{}')
+  })
+})
+
+/* ------------------------------------------------------------------ *
+ * 范围选择锚点（3.3 回归）：Shift+Click 的锚点必须读实时选择快照
+ * ------------------------------------------------------------------ *
+ * 真实缺陷：use-home-diy.ts 的 selectRangeInContainer 读
+ * getHomeDiySnapshot()（cachedSnapshot），而它只在 commitSharedState
+ * （配置提交）时重建；toggle/setSelectedItems 只改 sharedState 并通知
+ * selectionListeners，不重建它。于是 Mod+Click 刚选中的锚点在这里读到
+ * 的还是进 DIY 模式时的旧值（null），Shift+Click 恒走 toggle 单选分支，
+ * 范围选择永远只剩 2 项（E2E 3.3 在 chrome/mobile 稳定复现，chromium
+ * 偶尔因中间一次配置提交刷新快照而通过）。
+ * 修复：selectRangeInContainer 改读 getHomeDiySelectionSnapshot()。
+ * 下面两条测试钉住它依赖的契约：toggle/set 之后，实时选择快照的
+ * lastSelectedItem 与 selectedItems 立即同步更新，无需等配置提交。
+ */
+describe('范围选择锚点：toggle/set 后实时选择快照立即同步（3.3 回归）', () => {
+  it('Mod+Click（toggle）一张卡后，实时快照的 lastSelectedItem 立即是它', () => {
+    toggleHomeDiySelectedItem({ blockId: 'b0', itemId: 's1' })
+    const snap = getHomeDiySelectionSnapshot()
+    expect(snap.lastSelectedItem).toEqual({ blockId: 'b0', itemId: 's1' })
+    expect(snap.selectedItems).toEqual([{ blockId: 'b0', itemId: 's1' }])
+  })
+
+  it('setHomeDiySelectedItems(range, last) 后锚点与列表同步更新', () => {
+    toggleHomeDiySelectedItem({ blockId: 'b0', itemId: 's1' })
+    setHomeDiySelectedItems(
+      [
+        { blockId: 'b0', itemId: 's1' },
+        { blockId: 'b0', itemId: 's2' },
+        { blockId: 'b0', itemId: 's3' },
+      ],
+      { blockId: 'b0', itemId: 's3' },
+    )
+    const snap = getHomeDiySelectionSnapshot()
+    expect(snap.selectedItems).toHaveLength(3)
+    expect(snap.lastSelectedItem).toEqual({ blockId: 'b0', itemId: 's3' })
   })
 })

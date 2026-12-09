@@ -28,7 +28,8 @@ function stripComments(src: string): string {
 }
 
 const detail = overlaySource('src/components/site-detail-view.tsx')
-const api = overlaySource('src/lib/navhub-api.ts')
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/catalog.ts（fetchSimilarByTags 所在域），读入口+子模块合并源码，断言意图不变。
+const api = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/catalog.ts')
 const compareLib = overlaySource('src/lib/compare.ts')
 
 describe('同类文案可点击', () => {
@@ -71,46 +72,51 @@ describe('候选来源：共享标签 /similar + alternative 关系边，不用 
   })
 })
 
-describe('pick-state：先过 isFavorite 过滤，上限 4 个（含本站）', () => {
-  it('候选先过 useFavorites().isFavorite 过滤', () => {
+describe('pick-state（U-7 去门槛）：候选人人可勾，选择态存本机，上限 4 个（含本站）', () => {
+  it('候选不再过收藏门槛：三区无 isFavorite 分支、无“收藏后可加入对比”', () => {
     const code = stripComments(detail)
-    expect(code).toContain('useFavorites')
-    expect(code).toContain('favorites.isFavorite(s.id)')
-    expect(code).toContain('favorites.isFavorite(alt.targetSiteId)')
+    expect(code).not.toContain('收藏后可加入对比')
+    expect(code).not.toContain('favorites.isFavorite(s.id)')
+    expect(code).not.toContain('favorites.isFavorite(alt.targetSiteId)')
+    expect(code).not.toContain('favorites.isFavorite(alt.id)')
   })
 
-  it('非收藏不可勾：显示“收藏后可加入对比”，而不是勾选按钮', () => {
+  it('三区勾选按钮恒在：相关区、平替区、兜底平替区各一处 aria 完整的勾选钮', () => {
     const code = stripComments(detail)
-    expect(code).toContain('收藏后可加入对比')
-    // 勾选按钮只在 isFavorite 分支里（相关区、平替区、兜底平替区各一处）
     const occurrences = code.split('aria-label={`加入对比：').length - 1
     expect(occurrences).toBe(3)
+    expect(code).toContain('加入对比（不用登录）')
   })
 
-  it('上限 4 个：本站占 1 席，候选最多再选 3 个，超限提示可见', () => {
+  it('上限 4 个：本站占 1 席，容量预检超限明说（本机选择态口径）', () => {
     const code = stripComments(detail)
-    expect(code).toContain('MAX_COMPARE_PICKS = 3')
-    expect(code).toContain('toggleComparePick(comparePicked, candidateId, MAX_COMPARE_PICKS)')
-    expect(code).toContain('已选 {comparePicked.length + 1}/4')
+    expect(code).toContain('useCompareSelection')
+    expect(code).toContain('compareSelection.length + needed > MAX_COMPARE_SITES')
+    expect(code).toContain('一次最多对比 ${MAX_COMPARE_SITES} 个站点（含本站），请先取消一个再选。')
+    expect(code).toContain('已选 {compareEffectiveCount}/4')
     expect(code).toContain('comparePickNote')
-    expect(stripComments(compareLib)).toContain('一次最多对比')
+    expect(stripComments(compareLib)).toContain('一次最多对比 ${MAX_COMPARE_SITES} 个站点，请先取消一个再选。')
   })
 
-  it('卡片点选复用收藏夹批量模式：点标题链接 = 切换选中、拦截导航', () => {
+  it('标题恢复导航、勾选走按钮：三区切换处理同源，外链仍是真外链', () => {
     const code = stripComments(detail)
-    // 相关区与平替区各一处 preventDefault + 切换
-    const intercepts = code.split('e.preventDefault()\n').length - 1
-    expect(intercepts).toBeGreaterThanOrEqual(2)
     expect(code).toContain('handleToggleComparePick(s.id)')
     expect(code).toContain('handleToggleComparePick(alt.targetSiteId as string)')
+    expect(code).toContain('handleToggleComparePick(alt.id)')
     // 外链图标仍是真外链（safeHref），不被拦截
     expect(code).toContain("aria-label={`访问 ${s.title} 官网`}")
   })
 
-  it('勾选后跳 /compare?siteIds=：本站在首位 + 已选候选', () => {
+  it('勾选后跳 /compare?siteIds=：本站在首位 + 本机选择态，凑满 2 个才可用', () => {
     const code = stripComments(detail)
-    expect(code).toContain('router.push(buildCompareHref([id, ...comparePicked]))')
-    expect(code).toContain('disabled={comparePicked.length === 0}')
+    expect(code).toContain('buildCompareHref([id, ...compareSelection.map((e) => e.id)])')
+    expect(code).toContain('buildCompareHref(compareSelection.map((e) => e.id))')
+    expect(code).toContain('disabled={compareEffectiveCount < 2}')
+  })
+
+  it('详情页挂对比托盘：跨页选择态在详情页可见可达', () => {
+    const code = stripComments(detail)
+    expect(code).toContain('<CompareTray />')
   })
 })
 
@@ -118,7 +124,7 @@ describe('N5：pick 栏共享，平替区就地可见出口', () => {
   it('pick 栏抽成共享渲染函数，三处共用同一份', () => {
     const code = stripComments(detail)
     expect(code).toContain('const renderComparePickBar = () => (')
-    expect(code).toContain('已选 {comparePicked.length + 1}/4')
+    expect(code).toContain('已选 {compareEffectiveCount}/4')
     // 定义不带 ()，调用点恰好 3 处：平替区、兜底平替区、相关区
     const calls = code.split('renderComparePickBar()').length - 1
     expect(calls).toBe(3)
@@ -140,8 +146,8 @@ describe('N5：pick 栏共享，平替区就地可见出口', () => {
     const section = code.slice(start, end)
     expect(section).toContain('renderComparePickBar()')
     expect(section).toContain('handleToggleComparePick(alt.id)')
-    expect(section).toContain('favorites.isFavorite(alt.id)')
-    expect(section).toContain('收藏后可加入对比')
+    // U-7：兜底平替区同样人人可勾，无收藏门槛文案
+    expect(section).not.toContain('收藏后可加入对比')
     expect(section).toContain('aria-label={`加入对比：${alt.title}`}')
   })
 
@@ -177,7 +183,7 @@ describe('N7：对比入口按钮只在相关区实际存在时出现', () => {
   it('档案句只陈述同类条目数，不暗示 N 个全部可比', () => {
     const code = stripComments(detail)
     expect(code).toContain('该分类下另有 {categoryCount - 1} 个同类条目')
-    // 按钮 title 讲明只有已收藏的候选才能勾选
-    expect(code).toContain('去相关站点区勾选已收藏的同类站点，横向对比')
+    // U-7：按钮 title 讲明人人可勾、不用登录
+    expect(code).toContain('去相关站点区勾选同类站点，横向对比（不用登录）')
   })
 })

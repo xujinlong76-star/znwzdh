@@ -176,7 +176,7 @@ interface LevelDef {
 }
 
 /** 四阶进位：猫爪（1–4）→ 铃铛（5–8）→ 鱼干（9–12）→ 猫冠（13–16），阶内数 = 点亮枚数 */
-type LevelTierKind = 'paw' | 'bell' | 'fish' | 'crown'
+export type LevelTierKind = 'paw' | 'bell' | 'fish' | 'crown'
 export const LEVEL_TIER_LABEL: Record<LevelTierKind, string> = {
   paw: '猫爪',
   bell: '铃铛',

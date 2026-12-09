@@ -1,5 +1,6 @@
-import { cache } from 'react'
+import { cacheLife, cacheTag } from 'next/cache'
 import { getFileContent } from '@/lib/github'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 
@@ -43,14 +44,26 @@ export function normalizeBrandName(value: string | null | undefined): string {
   return raw
 }
 
-export const loadBrandName = cache(async (): Promise<string> => {
+/** 当前年份（'use cache' 1 小时一档）：元数据/页脚共用，避免渲染期读时钟。 */
+export async function loadCurrentYear(): Promise<number> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  return new Date().getFullYear()
+}
+
+export async function loadBrandName(): Promise<string> {
+  // Cache Components：元数据链上的品牌读走 'use cache' 一档（60s + 标签），
+  // 使 generateMetadata 可预渲染；后台改品牌经 revalidateTag 立即失效。
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   try {
     const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
     return normalizeBrandName(site?.basic?.title)
   } catch {
     return FALLBACK_BRAND
   }
-})
+}
 
 interface PageShareMetadata {
   openGraph: {

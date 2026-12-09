@@ -624,7 +624,7 @@ describe("星标 / 举报 / 安装状态", () => {
 
     // 2. 安装后成功打分
     await repo.installPlugin(p.slug, "reviewer-1");
-    const review1 = await repo.createPluginReview(p.slug, "reviewer-1", {
+    const { review: review1 } = await repo.createPluginReview(p.slug, "reviewer-1", {
       rating: 5,
       title: "强烈推荐",
       content: "内容非常实用！",
@@ -652,7 +652,7 @@ describe("星标 / 举报 / 安装状态", () => {
     expect(myRev?.title).toBe("强烈推荐");
 
     // 6. 重复提交幂等更新评分
-    const updatedRev = await repo.createPluginReview(p.slug, "reviewer-1", {
+    const { review: updatedRev } = await repo.createPluginReview(p.slug, "reviewer-1", {
       rating: 3,
       title: "重新评价",
     });
@@ -824,7 +824,7 @@ describe("星标 / 举报 / 安装状态", () => {
       status: "published",
     });
     await repo.installPlugin(published.slug, "published-reviewer");
-    const ok = await repo.createPluginReview(published.slug, "published-reviewer", { rating: 5, content: "好" });
+    const { review: ok } = await repo.createPluginReview(published.slug, "published-reviewer", { rating: 5, content: "好" });
     expect(ok.rating).toBe(5);
   });
 });
@@ -1073,7 +1073,7 @@ describe("E5/E6 评价聚合与治理", () => {
       status: "published",
     });
     await repo.installPlugin(plugin.slug, "reviewer-hide-1");
-    const review = await repo.createPluginReview(plugin.slug, "reviewer-hide-1", {
+    const { review } = await repo.createPluginReview(plugin.slug, "reviewer-hide-1", {
       rating: 5,
       title: "很好用",
       content: "真实体验",
@@ -1146,7 +1146,7 @@ describe("E4/E3 漏斗、治理与 F2 短链", () => {
     await repo.run("UPDATE plugins SET report_count = 4 WHERE slug = ?", [reportedPlugin.slug]);
 
     await repo.installPlugin(reportedPlugin.slug, "gov-reviewer");
-    const review = await repo.createPluginReview(reportedPlugin.slug, "gov-reviewer", { rating: 4, content: "还行" });
+    const { review } = await repo.createPluginReview(reportedPlugin.slug, "gov-reviewer", { rating: 4, content: "还行" });
     await repo.run("UPDATE plugin_reviews SET report_count = 3 WHERE id = ?", [review.id]);
 
     const alerts = await repo.getPluginGovernanceAlerts();

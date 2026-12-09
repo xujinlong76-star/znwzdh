@@ -2,8 +2,8 @@
  * isAllowedHost / isAbsoluteHttpUrl / parseSiteUrl 单测（前端实现）。
  *
  * 与 `packages/core/test/url-host.test.ts`、`scripts/lib/url-host.test.ts`
- * 共用同一套用例（同名用例、同一期望值）；实现在 `apps/web-overlay/src/lib/safe-url.ts`，
- * 与 `packages/core/src/url-host.ts`、`scripts/lib/url-host.mjs` 行为必须一致。
+ * 共用同一套用例（同名用例、同一期望值）；三份实现的等价性另由
+ * `scripts/url-host-parity.test.ts` 机械钉住（同一张用例表喂三份实现）。
  */
 import { describe, expect, it } from "vitest";
 import { isAbsoluteHttpUrl, isAllowedHost, parseSiteUrl } from "@/lib/safe-url";

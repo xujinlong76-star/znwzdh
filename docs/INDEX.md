@@ -57,7 +57,7 @@
 | 文档 | 内容 |
 |---|---|
 | [`CODEBASE_OVERVIEW.md`](CODEBASE_OVERVIEW.md) | 五层结构、包边界、数据流总览。**新人第一份** |
-| [`CODEBASE_FILE_INDEX.md`](CODEBASE_FILE_INDEX.md) | 995 行全量文件索引，按目录列出每个文件的职责 |
+| [`CODEBASE_FILE_INDEX.md`](CODEBASE_FILE_INDEX.md) | 全量文件索引（生成物，`scripts/gen-file-index.mjs` 按 git ls-files 生成，--check 进 verify） |
 | [`wiki/01-architecture.md`](wiki/01-architecture.md) | 分层与依赖方向 |
 | [`wiki/02-api.md`](wiki/02-api.md) | API 路由、鉴权、scope |
 | [`wiki/03-web.md`](wiki/03-web.md) | 前端路由与组件结构 |

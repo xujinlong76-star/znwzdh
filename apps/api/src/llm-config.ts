@@ -99,7 +99,7 @@ interface StoredLlmFallback {
   jsonMode: JsonMode;
   allowPrivateNetwork: boolean;
   /** 备用池这一跳是否下发思维链；省略时按产品默认「开」 */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
 }
 
 interface StoredLlmProvider {
@@ -116,9 +116,9 @@ interface StoredLlmProvider {
   jsonMode: JsonMode;
   allowPrivateNetwork: boolean;
   /** 深度思考；旧配置没有该字段时按「开」处理（产品默认） */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   /** 观测大盘折算花费的单价（¥/1K token）；未设则回退环境变量 */
-  costPer1kTokensRmb?: number;
+  costPer1kTokensRmb?: number | undefined;
   /** 备用模型池（仅系统级配置使用） */
   fallbacks: StoredLlmFallback[];
   updatedAt: number;
@@ -538,7 +538,7 @@ export async function refreshLlmCapability(ctx: AppContext): Promise<void> {
  * 配置里开启（用户级配置强制为 false），因此不存在匿名用户借空密钥访问内网的路径。
  */
 export function llmProviderReady(
-  provider: { apiKey?: string | null; allowPrivateNetwork?: boolean } | null | undefined,
+  provider: { apiKey?: string | null; allowPrivateNetwork?: boolean | undefined } | null | undefined,
 ): boolean {
   if (!provider) return false;
   return Boolean(provider.apiKey) || provider.allowPrivateNetwork === true;
@@ -829,7 +829,7 @@ export interface RotateLlmKeyInput {
   /** 新密钥明文（调用方显式提供；只进加密信封，不落日志、不回显） */
   apiKey: string;
   /** 备用池条目 id；省略 = 轮换主模型密钥 */
-  fallbackId?: string;
+  fallbackId?: string | undefined;
 }
 
 /**
@@ -1076,7 +1076,7 @@ export interface LlmTestResult {
   replyPreview: string;
   error?: string;
   code?: string;
-  status?: number;
+  status?: number | undefined;
 }
 
 /**
@@ -1093,7 +1093,7 @@ export interface LlmTestResult {
  */
 export async function testLlmProvider(
   ctx: AppContext,
-  input: LlmProviderInput & { allowPrivateNetwork?: boolean },
+  input: LlmProviderInput & { allowPrivateNetwork?: boolean | undefined },
   identity?: string | null,
 ): Promise<LlmTestResult> {
   const allowPrivate = input.allowPrivateNetwork === true;

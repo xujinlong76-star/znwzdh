@@ -1,7 +1,7 @@
 /**
  * 导航快照分片派生（U-36，主方案 A + 配套 C）：
- *  1. 纯函数 deriveNavigationShards 对 4,850 站量级合成文档（复刻电脑实库分布：
- *     20 个一级分类、最大 340 站）：分片数/体积/拼装等值/瘦身字段；
+ *  1. 纯函数 deriveNavigationShards 对 3,823 站量级合成文档（复刻电脑实库分布：
+ *     14 个一级分类、最大 340 站）：分片数/体积/拼装等值/瘦身字段；
  *  2. R7 证红：整包单片（现状）超 750KB 红线；超大分类（2,000 站）必须切子片，
  *     每片仍在红线内；
  *  3. 瘦身投影 C：分片只带渲染字段（id/title/href/description/icon/enabled/
@@ -27,28 +27,22 @@ import {
   navigationShardPagePath,
 } from "../src/navigation-shards.ts";
 
-/** 电脑实库 2026-11-18 实测分布：20 个一级分类，最大 340 站，合计 4,850 站 */
+/** 电脑实库 2026-11-18 实测分布按现 14 根重算：剔除 5 个已并根（公共服务/游戏电竞/运维与安全/学术科研/数据与分析）与未分类桶；sites 为存活根 2026-11-18 实测、subs 为注册表现叶数（2026-12-08）；合计 3,823 站，最大 340 站；仅作分片 sizing 用，非现库普查 */
 const REAL_DISTRIBUTION: Array<{ id: string; sites: number; subs: number }> = [
-  { id: "reg-ai-tools", sites: 340, subs: 18 },
-  { id: "reg-consumer-life", sites: 340, subs: 15 },
-  { id: "reg-learning-growth", sites: 319, subs: 16 },
-  { id: "reg-office-productivity", sites: 315, subs: 13 },
+  { id: "reg-ai-tools", sites: 340, subs: 21 },
+  { id: "reg-consumer-life", sites: 340, subs: 31 },
+  { id: "reg-learning-growth", sites: 319, subs: 22 },
+  { id: "reg-office-productivity", sites: 315, subs: 17 },
   { id: "reg-content-creation", sites: 311, subs: 14 },
-  { id: "reg-public-services", sites: 309, subs: 13 },
   { id: "reg-finance-and-investing", sites: 306, subs: 14 },
-  { id: "reg-entertainment", sites: 297, subs: 15 },
+  { id: "reg-entertainment", sites: 297, subs: 28 },
   { id: "reg-frontend-development", sites: 293, subs: 14 },
   { id: "reg-jobs-and-career", sites: 288, subs: 14 },
-  { id: "reg-backend-and-cloud", sites: 268, subs: 12 },
-  { id: "reg-news-and-media", sites: 249, subs: 12 },
-  { id: "reg-design-and-creative", sites: 244, subs: 11 },
+  { id: "reg-backend-and-cloud", sites: 268, subs: 28 },
+  { id: "reg-news-and-media", sites: 249, subs: 13 },
+  { id: "reg-design-and-creative", sites: 244, subs: 13 },
   { id: "reg-developer-resources", sites: 241, subs: 10 },
-  { id: "reg-gaming-and-esports", sites: 240, subs: 11 },
-  { id: "reg-devops-and-security", sites: 204, subs: 9 },
-  { id: "reg-academic-research", sites: 148, subs: 7 },
-  { id: "reg-data-and-analytics", sites: 126, subs: 6 },
-  { id: "reg-short-drama", sites: 12, subs: 2 },
-  { id: "cat-uncategorized", sites: 0, subs: 0 },
+  { id: "reg-short-drama", sites: 12, subs: 3 },
 ];
 
 /** 合成一个带重字段的站点（序列化约 650–700B，与实库 679 B/站同量级） */
@@ -74,7 +68,7 @@ function syntheticSite(catId: string, i: number): Record<string, unknown> {
   };
 }
 
-/** 按真实分布合成整包 public 文档（4,850 站） */
+/** 按真实分布合成整包 public 文档（3,823 站） */
 function syntheticPublicDoc(): { navigationItems: Array<Record<string, unknown>>; replacementHistory: unknown[] } {
   const navigationItems = REAL_DISTRIBUTION.map((cat) => {
     const perSub = cat.subs > 0 ? Math.floor(cat.sites / cat.subs) : 0;
@@ -125,18 +119,18 @@ function allRenderProjections(doc: { navigationItems: Array<Record<string, unkno
   return out;
 }
 
-describe("deriveNavigationShards（4,850 站合成文档，复刻实库）", () => {
+describe("deriveNavigationShards（3,823 站合成文档，复刻实库）", () => {
   const doc = syntheticPublicDoc();
   const derived = deriveNavigationShards(doc, 4242);
   const byPath = new Map(derived.writes.map((w) => [w.path, w.data]));
 
   it("产物集合 = 每分类至少一片 + index，且 index 最后落库（提交标记）", () => {
-    // 20 个一级分类，每分类 ≥1 片；index 必须是最后一笔写
+    // 14 个一级分类，每分类 ≥1 片；index 必须是最后一笔写
     expect(derived.writes[derived.writes.length - 1].path).toBe(NAVIGATION_INDEX_PATH);
-    expect(derived.totalItems).toBe(4850);
+    expect(derived.totalItems).toBe(3823);
     expect(derived.totalItems).toBe(countItems(doc));
     const index = byPath.get(NAVIGATION_INDEX_PATH) as { categories: Array<{ id: string }> };
-    expect(index.categories).toHaveLength(20);
+    expect(index.categories).toHaveLength(14);
   });
 
   it("每片体积在红线内（字符数与字节双口径），index 远离 Data Cache 上限", () => {
@@ -168,7 +162,7 @@ describe("deriveNavigationShards（4,850 站合成文档，复刻实库）", () 
         }
       }
     }
-    expect(assembledItems).toHaveLength(4850);
+    expect(assembledItems).toHaveLength(3823);
     expect(assembledItems).toEqual(allRenderProjections(doc));
     expect(index.replacementHistory).toEqual([]);
   });
@@ -192,7 +186,7 @@ describe("deriveNavigationShards（4,850 站合成文档，复刻实库）", () 
 });
 
 describe("deriveNavigationShards（R7：红线证伪与超大分类切子片）", () => {
-  it("现状整包单片超红线：4,850 站合成文档序列化远超 750KB（真实旧错）", () => {
+  it("现状整包单片超红线：3,823 站合成文档序列化远超 750KB（真实旧错）", () => {
     const doc = syntheticPublicDoc();
     // 电脑实库实测：public 快照 2,087,826 字符，离 2MB 上限只剩 9,326 字符；
     // 整包当一片时超 750KB 红线 2.8 倍——分片不是优化，是必须。
@@ -359,5 +353,43 @@ describe("writeNavigationData 分片挂钩", () => {
     };
     expect(shard.sourceVersion).toBe(afterVersion);
     expect(shard.category.items.map((i) => i.title)).toContain("自愈新增站");
+  });
+
+  it("派生未成时整包写失效索引（读回落整包）；关闭派生时站点写不失效播种分片", async () => {
+    process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = "1";
+    try {
+      // 站点写顶高 data_version：关闭派生时播种分片仍可读
+      // （E2E 播种语义：版本漂移不作废直写分片）
+      const beforeVersion = await ctx.repo.readNavDataVersion();
+      await ctx.repo.createSite({
+        url: "https://example.com/stale-shard",
+        title: "落后分片新增站",
+        categoryId: "cat-x",
+      });
+      expect(await ctx.repo.readNavDataVersion()).not.toBe(beforeVersion);
+      const staleIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
+        sourceVersion: number;
+      } | null;
+      expect(staleIndex).not.toBeNull();
+      expect(staleIndex!.sourceVersion).toBe(beforeVersion);
+
+      // 整包写且派生未成：索引被失效，读索引回 null（Web 回落整包
+      // 读到新数据），不让旧分片继续冒充新导航
+      const docV4 = structuredClone(docV1);
+      docV4.navigationItems[0].items[0].title = "标题一·整包改";
+      await writeNavigationData(ctx, docV4 as never);
+      expect(await readStoragePath(ctx, NAVIGATION_INDEX_PATH)).toBeNull();
+    } finally {
+      delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+    }
+    // 自愈恢复后读分片重新派生并对齐新版本（生产路径不变）
+    const healedIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
+      sourceVersion: number;
+    };
+    expect(healedIndex.sourceVersion).toBe(await ctx.repo.readNavDataVersion());
+    const healedShard = (await readStoragePath(ctx, navigationShardPath("cat-x"))) as {
+      category: { items: Array<{ title: string }> };
+    };
+    expect(healedShard.category.items.map((i) => i.title)).toContain("标题一·整包改");
   });
 });

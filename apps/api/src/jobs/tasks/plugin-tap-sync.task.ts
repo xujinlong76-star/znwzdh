@@ -44,8 +44,6 @@ export async function handlePluginTapSync(
     },
     shouldStop: () => run.shouldStop(),
   });
-  const { cancelled } = result;
-
   // 留痕（尽力而为：写失败不阻断主流程，与 plugin_url_health 的 recordEvent 口径一致）。
   // tap 按响应契约序列化（optional 非 nullable：无值省略键，与 p5 serializeTap 同口径）。
   const { tap } = result;
@@ -54,7 +52,6 @@ export async function handlePluginTapSync(
       meta: {
         jobId: run.jobId,
         tapId,
-        cancelled,
         ...result,
         tap: {
           id: tap.id,

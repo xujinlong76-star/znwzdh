@@ -379,7 +379,7 @@
    "blocks": true,
    "test": "e2e/responsive-matrix.spec.ts",
    "why": "响应式布局 PR 门禁：390 + 1366 两档（6 视口全量在 nightly），防「修好大屏压坏小屏」回归"
-   },
+  },
   {
    "name": "docker-smoke",
    "when": "ci",
@@ -427,6 +427,14 @@
    "blocks": true,
    "test": "scripts/ci-defused.test.ts",
    "why": "门禁接线作业（依赖边界 + 文档数字/索引一致性 + 撤防账）：ci-passed 聚合它，红了必须拦合并；#487（a508c5dd）把它接进 ci-passed.needs 时清单未登记，导致 check-gates-registry 常驻红"
+  },
+  {
+   "name": "test-egress-proxy",
+   "when": "ci",
+   "job": "test-egress-proxy",
+   "blocks": true,
+   "test": "security/egress-proxy/main_test.go",
+   "why": "Chromium 出站代理的 Go 安全边界测试必须与容器构建一起作为阻塞门禁；不能只靠 TypeScript 测试或人工审查验证 DNS 固定 IP 拨号与私网拒绝。"
   }
  ]
 }

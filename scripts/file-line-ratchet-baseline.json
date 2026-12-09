@@ -1,16 +1,12 @@
 {
   "threshold": 1000,
   "files": {
-    "apps/web-overlay/src/lib/navhub-api.ts": {
-      "lines": 5112,
-      "batch": "批二（按域拆分+barrel 再导出）"
-    },
     "apps/web-overlay/src/components/search-palette.tsx": {
-      "lines": 3969,
+      "lines": 3922,
       "batch": "批一续作（本轮与 main 演进冲突：main 单体已含 #253 等后续演进 46 处，先登记基线保棘轮，拆分顺延）"
     },
     "apps/web-overlay/src/app/favorites/page.tsx": {
-      "lines": 3177,
+      "lines": 3171,
       "batch": "批四（页面级巨石拆分）"
     },
     "packages/store/src/repository/plugins.ts": {
@@ -46,7 +42,7 @@
       "batch": "批六（hook 拆分）"
     },
     "packages/store/src/migrate.ts": {
-      "lines": 2245,
+      "lines": 2235,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/search/spotlight-modal.tsx": {
@@ -150,11 +146,11 @@
       "batch": "未排期"
     },
     "packages/core/src/plugin-manifest.ts": {
-      "lines": 1479,
+      "lines": 1468,
       "batch": "未排期"
     },
     "apps/web-overlay/src/lib/plugins/plugin-manifest.ts": {
-      "lines": 1474,
+      "lines": 1463,
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": {
@@ -210,7 +206,7 @@
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx": {
-      "lines": 1141,
+      "lines": 1128,
       "batch": "未排期"
     },
     "scripts/taxonomy-migrate.mjs": {

@@ -4985,7 +4985,7 @@
 | `scripts/explain.mjs` | 144 |
 | `scripts/export-hub-list.mts` | 56 |
 | `scripts/exportDramaSnapshots.ts` | 236 |
-| `scripts/file-line-ratchet-baseline.json` | 293 |
+| `scripts/file-line-ratchet-baseline.json` | 289 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |

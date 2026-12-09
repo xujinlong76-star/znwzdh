@@ -7,8 +7,9 @@
 /**
  * Copilot 流式帧的唯一事实源（服务端写入与浏览器解析共用）。
  *
- * 为什么需要独立模块：帧协议只有三种类型，但过去两侧都靠字符串字面量硬抄。
- * 中枢新增第四种帧而客户端不认时，表现不是报错，而是**内容静默丢失**
+ * 为什么需要独立模块：帧协议只有四种类型（delta / reasoning / segment /
+ * done，segment 为 P1-1 线A 1a 新增的已校验答案段），但过去两侧都靠
+ * 字符串字面量硬抄。中枢新增帧类型而客户端不认时，表现不是报错，而是**内容静默丢失**
  * （草稿少一段、终稿永远等不到）。这里把类型白名单与运行时解析收敛到一处：
  * 服务端 `write()` 受 `CopilotFrame` 约束，客户端解析也必须经过 `parseCopilotFrame`。
  *
@@ -77,7 +78,7 @@ export type CopilotFrame =
   | CopilotSegmentFrame
   | CopilotDoneFrame;
 
-// 是否为合法的 Copilot 帧类型（delta/reasoning/done）
+// 是否为合法的 Copilot 帧类型（delta/reasoning/segment/done）
 export function isCopilotFrameType(value: unknown): value is CopilotFrameType {
   return typeof value === "string" && (COPILOT_FRAME_TYPES as readonly string[]).includes(value);
 }

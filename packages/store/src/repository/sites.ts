@@ -1335,6 +1335,11 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   // 另行清理（仓储层不碰文件系统）。
   await repo.run("DELETE FROM screenshot_captures WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM favorites WHERE site_id = ?", [id]);
+  // favorite_ask_embeddings 是由收藏本体（标题/描述/备注/标签）派生的检索
+  // 向量（P1-1 线A 1b 新表，键 (user_id, site_id)、无真实 FK）：站点硬删后
+  // 收藏行已清，向量行若残留既是悬空引用、又留着备注语义，必须随站一并
+  // 删净（跨全部用户按 site_id 清，不按 user_id）。
+  await repo.run("DELETE FROM favorite_ask_embeddings WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);
   // 2026-12-02 悬空引用清理复核补齐的未覆盖列（同为无外键手写 DDL）：

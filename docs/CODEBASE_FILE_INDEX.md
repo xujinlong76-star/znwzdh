@@ -3,8 +3,8 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T18:11:24.639Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
+> 生成时间：2026-12-09T18:56:49.242Z（--check 比对时忽略本行）
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 558 | 555 | 3 |
+| `apps/api` | 559 | 556 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9607 | 3046 | 6561 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 42 | 42 | 0 |
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 220 | 220 | 0 |
+| `packages/store` | 221 | 221 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11720** | **5048** | **6671** |
+| **合计** | **11722** | **5050** | **6671** |
 
 ## `根级文件`
 
@@ -151,6 +151,7 @@
 | `apps/api/src/internal-traffic.ts` | 44 |
 | `apps/api/src/jobs.ts` | 2722 |
 | `apps/api/src/jobs/index.ts` | 20 |
+| `apps/api/src/jobs/schedules.ts` | 109 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
@@ -2497,8 +2498,8 @@
 | `apps/web-overlay/src/lib/compare.ts` | 811 |
 | `apps/web-overlay/src/lib/comparison.ts` | 750 |
 | `apps/web-overlay/src/lib/content-density.ts` | 51 |
-| `apps/web-overlay/src/lib/copilot-frame.ts` | 130 |
-| `apps/web-overlay/src/lib/copilot-stream.ts` | 205 |
+| `apps/web-overlay/src/lib/copilot-frame.ts` | 131 |
+| `apps/web-overlay/src/lib/copilot-stream.ts` | 213 |
 | `apps/web-overlay/src/lib/crdt-presence.ts` | 79 |
 | `apps/web-overlay/src/lib/crdt-sync.ts` | 727 |
 | `apps/web-overlay/src/lib/cron-auth.ts` | 53 |
@@ -3081,7 +3082,7 @@
 | `apps/web-overlay/test/copilot-citations-guard.test.ts` | 102 |
 | `apps/web-overlay/test/copilot-entry-contract.test.ts` | 173 |
 | `apps/web-overlay/test/copilot-events-panel-guard.test.ts` | 57 |
-| `apps/web-overlay/test/copilot-stream-guard.test.ts` | 449 |
+| `apps/web-overlay/test/copilot-stream-guard.test.ts` | 488 |
 | `apps/web-overlay/test/crawl-page-isr.test.ts` | 71 |
 | `apps/web-overlay/test/crdt-pill-lazy-guard.test.ts` | 92 |
 | `apps/web-overlay/test/crdt-presence.test.ts` | 121 |
@@ -4360,7 +4361,7 @@
 | `packages/core/src/cjk.ts` | 211 |
 | `packages/core/src/client-vector-search.ts` | 218 |
 | `packages/core/src/comparison.ts` | 744 |
-| `packages/core/src/copilot-frame.ts` | 124 |
+| `packages/core/src/copilot-frame.ts` | 125 |
 | `packages/core/src/crdt-sync.ts` | 721 |
 | `packages/core/src/deterministic-favicon.ts` | 327 |
 | `packages/core/src/display-mode/migrate.ts` | 278 |
@@ -4660,7 +4661,7 @@
 | `packages/store/src/repository/sessions.ts` | 161 |
 | `packages/store/src/repository/settings.ts` | 321 |
 | `packages/store/src/repository/site-prices.ts` | 191 |
-| `packages/store/src/repository/sites.ts` | 2148 |
+| `packages/store/src/repository/sites.ts` | 2153 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |
@@ -4681,6 +4682,7 @@
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
+| `packages/store/src/sql-statement.ts` | 23 |
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
@@ -4755,8 +4757,8 @@
 | `packages/store/test/plugin-reviews-helpful-sort.test.ts` | 169 |
 | `packages/store/test/plugins.test.ts` | 1261 |
 | `packages/store/test/popularity-backfill.test.ts` | 168 |
-| `packages/store/test/purge-completeness-guard.test.ts` | 449 |
-| `packages/store/test/purge-site-cascade.test.ts` | 142 |
+| `packages/store/test/purge-completeness-guard.test.ts` | 460 |
+| `packages/store/test/purge-site-cascade.test.ts` | 159 |
 | `packages/store/test/retention.test.ts` | 372 |
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |

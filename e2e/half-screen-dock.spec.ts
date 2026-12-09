@@ -4,7 +4,8 @@ import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
 let releaseNavReadLock: (() => void) | undefined;
-test.beforeAll(async ({ playwright }) => {
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
   test.setTimeout(900_000);
   releaseNavReadLock = await acquireNavReadLock();
   const req = await playwright.request.newContext();
@@ -17,6 +18,12 @@ test.beforeAll(async ({ playwright }) => {
 test.afterAll(async () => {
   releaseNavReadLock?.();
 });
+// 三个 project 在 CI 均为同一 Chromium 且本文件逐用例 setViewportSize，
+// 三倍重复执行不增加覆盖、只烧分片时长：只在 desktop-chromium 执行
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+});
+
 
 /**
  * 半屏下沉栏 HalfScreenDock（Batch 3 第 12 项）BLOCK 修复的 E2E 回归。

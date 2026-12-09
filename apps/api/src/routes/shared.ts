@@ -6,7 +6,7 @@
  */
 import type { FastifyReply } from "fastify";
 import { clampFacetFilter, type FacetFilterResult } from "@navhub/core";
-import { requestIdOf } from "../error-envelope.ts";
+import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 
 /* ------------------------------------------------------------------ *
@@ -39,30 +39,21 @@ export function safeJsonParse<T>(raw: string | null | undefined, fallback: T, la
  * ------------------------------------------------------------------ */
 
 /**
- * 错误体契约（2026-11-26 起，本助手家族的过渡口径）：
- * - 这 5 个助手沿用 `error`=人话的历史契约：前端有十几处直接读 `data.error`
- *   展示，改成机器码会让「你没有权限」变成 "FORBIDDEN"；
- * - 新增 `code`（稳定机器码）与 `requestId`（与响应头 x-request-id、日志同源），
- *   新客户端可以只读 code，报障时拿 body 就能查日志；
- * - 标准包络仍是 error-envelope.ts 的 `{ error: <CODE>, message: <人话> }`
- *   （sendError 与全局兜底在用）。两家族彻底收敛要同步改那些 `data.error`
- *   消费点，单独一轮做，不混在这次可观测性改造里。
+ * 错误体契约（批 F B1 起：与 error-envelope.ts 的统一包络同一形状）。
+ *
+ * 2026-11-26 的过渡口径（`error`=人话 + `code` + `requestId`）已结束：
+ * U-474 复扫发现半数 4xx 缺 code、成功体 ok/success 两套口径，根因就是
+ * 两家族并存。本轮 5 个助手全部改走 `sendError`，返回体即统一包络
+ * `{ ok: false, error: <CODE>, code: <CODE>, message: <人话>, requestId, details? }`。
+ *
+ * 前端展示口径：`hubServerMessage`（apps/web-overlay/src/lib/navhub-api.ts）
+ * 早已优先读 `message` 再回退 `error`，展示不受 `error` 变机器码影响；
+ * 校验明细统一放 `details`（原 `detail` 单数字段随之改名，见 badRequest）。
+ * 领域附加字段（如安装冲突清单 `conflicts`、工作空间 `limit`）仍按原样摊在
+ * 包络顶层（超集），不塞进 details，现有读者不用改。
  */
-export interface RouteErrorBody {
-  /** 人话（历史契约，前端直接展示） */
-  error: string;
-  /** 机器码：NOT_FOUND / BAD_REQUEST / FORBIDDEN / UNAUTHORIZED / CONFLICT */
-  code: string;
-  /** 与响应头 x-request-id 一致（客户端自带优先） */
-  requestId: string;
-}
-
-/**
- * 404 资源不存在
- */
-export function notFound(reply: FastifyReply, message = "资源不存在"): RouteErrorBody {
-  reply.code(404);
-  return { error: message, code: "NOT_FOUND", requestId: requestIdOf(reply) };
+export function notFound(reply: FastifyReply, message = "资源不存在"): ErrorEnvelope {
+  return sendError(reply, 404, "NOT_FOUND", message);
 }
 
 /**
@@ -72,14 +63,8 @@ export function badRequest(
   reply: FastifyReply,
   message = "参数无效",
   detail?: unknown
-): RouteErrorBody & { detail?: unknown } {
-  reply.code(400);
-  return {
-    error: message,
-    code: "BAD_REQUEST",
-    requestId: requestIdOf(reply),
-    ...(detail !== undefined ? { detail } : {}),
-  };
+): ErrorEnvelope {
+  return sendError(reply, 400, "BAD_REQUEST", message, detail);
 }
 
 /**
@@ -89,26 +74,22 @@ export function conflict<T extends Record<string, unknown>>(
   reply: FastifyReply,
   message = "资源冲突",
   extra?: T
-): RouteErrorBody & Partial<T> {
-  reply.code(409);
-  return { error: message, code: "CONFLICT", requestId: requestIdOf(reply), ...(extra ?? {}) } as RouteErrorBody &
-    Partial<T>;
+): ErrorEnvelope & Partial<T> {
+  return { ...sendError(reply, 409, "CONFLICT", message), ...(extra ?? {}) } as ErrorEnvelope & Partial<T>;
 }
 
 /**
  * 403 权限不足
  */
-export function forbidden(reply: FastifyReply, message = "权限不足"): RouteErrorBody {
-  reply.code(403);
-  return { error: message, code: "FORBIDDEN", requestId: requestIdOf(reply) };
+export function forbidden(reply: FastifyReply, message = "权限不足"): ErrorEnvelope {
+  return sendError(reply, 403, "FORBIDDEN", message);
 }
 
 /**
  * 401 未授权
  */
-export function unauthorized(reply: FastifyReply, message = "未授权"): RouteErrorBody {
-  reply.code(401);
-  return { error: message, code: "UNAUTHORIZED", requestId: requestIdOf(reply) };
+export function unauthorized(reply: FastifyReply, message = "未授权"): ErrorEnvelope {
+  return sendError(reply, 401, "UNAUTHORIZED", message);
 }
 
 /**
@@ -488,6 +469,76 @@ export function userDomainWriteAllowed(
   const scopes = auth.scopes ?? [];
   if (scopes.includes("write") || scopes.includes("admin")) return true;
   return domain === "favorites" && scopes.includes("favorites");
+}
+
+/**
+ * 用户域写路由策略表（P0-3）：scope=public 的用户域写路由在此登记
+ * 「方法 + 路由模式 → 写域」，server.ts 的统一 onRequest 门禁按表拦截
+ * 只读个人令牌（403）。此前这些路由只靠 identityTrusted 把关，而只读
+ * 个人令牌同样可信，持 read 令牌即可写入（crdt/workspaces/ai-config/
+ * news/compare-snapshots/插件 p3·p4）。
+ *
+ * 新增用户域写路由必须同步登记本表；守卫测试枚举路由表逐条核对
+ * （apps/api/test/readonly-token-write-gate.test.ts），漏登记即红。
+ * favorites 域路由（/api/favorites 等）由 handler 内同口径守卫覆盖，
+ * 不重复登记；/api/me/* 由 me 插件级 onRequest 覆盖。
+ */
+export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope> = new Map([
+  // CRDT 同步
+  ["POST /api/crdt/sync", "write"],
+  ["DELETE /api/crdt/sync", "write"],
+  // 工作区
+  ["POST /api/workspaces", "write"],
+  ["PATCH /api/workspaces/:id", "write"],
+  ["DELETE /api/workspaces/:id", "write"],
+  ["POST /api/workspaces/:id/members", "write"],
+  ["DELETE /api/workspaces/:id/members/:userId", "write"],
+  // 个人 AI 配置（test/chat/generate 是用量面，由身份+配额治理，不在此表）
+  ["PUT /api/user/ai/config", "write"],
+  ["DELETE /api/user/ai/config", "write"],
+  // 快讯投稿
+  ["POST /api/news", "write"],
+  // 对照快照与分享（全仓枚举补齐：share 改/删、价格写、本站验证触发）
+  ["POST /api/compare/snapshots", "write"],
+  ["POST /api/compare/snapshots/:id/publish", "write"],
+  ["PATCH /api/compare/shares/:slug", "write"],
+  ["DELETE /api/compare/shares/:slug", "write"],
+  ["POST /api/sites/:id/price", "write"],
+  ["DELETE /api/sites/:id/price", "write"],
+  ["POST /api/sites/:id/verify", "write"],
+  // 插件 p3：评价与提交/审计
+  ["POST /api/plugins/:slug/reviews", "write"],
+  ["DELETE /api/plugins/:slug/reviews/:id", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/report", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/reply", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/helpful", "write"],
+  ["POST /api/plugins", "write"],
+  ["POST /api/plugins/:slug/ai-audit", "write"],
+  ["POST /api/plugins/pre-audit", "write"],
+  ["POST /api/plugins/auto-fix", "write"],
+  // 插件 p4：版本与参与（admin 段由 scope 门禁覆盖，不在此表）
+  ["POST /api/plugins/:slug/versions", "write"],
+  ["POST /api/plugins/:slug/install", "write"],
+  ["POST /api/plugins/:slug/rollback", "write"],
+  ["DELETE /api/plugins/:slug/install", "write"],
+  ["POST /api/plugins/:slug/uninstall", "write"],
+  ["POST /api/plugins/:slug/disable", "write"],
+  ["POST /api/plugins/:slug/enable", "write"],
+  ["POST /api/plugins/:slug/star", "write"],
+  ["DELETE /api/plugins/:slug/star", "write"],
+  ["POST /api/plugins/author/profile", "write"],
+  // 插件 p5 同类写面（举报落库、短链创建；taps 段为 admin scope 不在此表）
+  ["POST /api/plugins/:slug/report", "write"],
+  ["POST /api/shortlinks", "write"],
+]);
+
+/** 按方法+路由模式查用户域写策略；未登记返回 null（不拦截）。 */
+export function userDomainWritePolicyFor(
+  method: string,
+  routeUrl: string | undefined,
+): UserDomainWriteScope | null {
+  if (!routeUrl) return null;
+  return USER_DOMAIN_WRITE_POLICY.get(method.toUpperCase() + " " + routeUrl) ?? null;
 }
 
 /**

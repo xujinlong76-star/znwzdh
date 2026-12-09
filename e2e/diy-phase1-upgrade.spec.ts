@@ -124,7 +124,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 
@@ -146,8 +146,8 @@ async function dragBetween(
   const dy = toBox.y - fromBox.y
   // 横向拖：落目标朝向边缘；纵向跨组拖：落目标卡左四分之一（before 区），
   // 避开中心热区——中心驻留 >=400ms 会触发合并文件夹意图而非跨组落位
-  const tx = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? toBox.x + toBox.width - 2 : toBox.x + 2) : toBox.x + toBox.width * 0.25
-  const ty = toBox.y + toBox.height / 2
+  const tx = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? toBox.x + toBox.width - 2 : toBox.x + 2) : toBox.x + 2
+  const ty = Math.abs(dx) >= Math.abs(dy) ? toBox.y + toBox.height / 2 : (dy > 0 ? toBox.y + 4 : toBox.y + toBox.height - 4)
   await page.mouse.move(sx, sy)
   // 按下前复核指针下确是源卡：量测后布局漂移会让指针抓到邻卡
   // （prod 实测拖走 Laravel 卡而非量测的末卡）。不符则按身份重测重试。
@@ -175,12 +175,13 @@ async function dragBetween(
     await page.mouse.move(sx, sy)
   }
   await page.mouse.down()
-  await page.waitForTimeout(80)
-  for (let i = 1; i <= 24; i += 1) {
-    await page.mouse.move(sx + ((tx - sx) * i) / 24, sy + ((ty - sy) * i) / 24)
-    await page.waitForTimeout(30)
+  await page.waitForTimeout(150)
+  for (let i = 1; i <= 36; i += 1) {
+    await page.mouse.move(sx + ((tx - sx) * i) / 36, sy + ((ty - sy) * i) / 36)
+    await page.waitForTimeout(45)
   }
-  await page.waitForTimeout(120)
+  // 松手前驻留让碰撞检测在慢帧下注册落点（指针已到但帧未跟上时松手会回弹）
+  await page.waitForTimeout(400)
   await page.mouse.up()
   await page.waitForTimeout(500)
 }
@@ -278,10 +279,13 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const sourceCards = sourceGrid.locator('[data-diy-draggable]')
     const targetCards = targetGrid.locator('[data-diy-draggable]')
     await expect(sourceCards.last()).toBeVisible()
-    await expect(targetCards.nth(1)).toBeVisible()
+    await expect(targetCards.nth(0)).toBeVisible()
 
     const sourceCard = sourceCards.last()
-    const targetCard = targetCards.nth(1)
+    // 目标取目标组首卡：与源组末卡相邻，纵向距离最小——取第二张时
+    // 双卡距离可超视口安全带（900-240），对齐轮询恒不收敛
+    // （2026-12-09 CI 分片 1/2 实证 20s 超时）。落位索引断言 ≤2 不变。
+    const targetCard = targetCards.nth(0)
 
     // 滚动到源组末尾与目标组头部交界处，确保源卡片和目标卡片同时处于视口内：
     // 先把目标卡滚入视口，再按源卡实测框把页面滚到源卡底缘贴视口底
@@ -346,8 +350,34 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       const tr = tgt.getBoundingClientRect()
       const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
       window.scrollBy(0, mid - window.innerHeight / 2)
-    }, [movedId, 1])
+    }, [movedId, 0])
     await page.waitForTimeout(300)
+    // 双卡必须同时落在视口内（移动端项目实证：目标卡在视口外时指针落点
+    // 不命中目标网格，拖拽静默回弹）：轮询对齐直至双框都在视口内
+    await expect
+      .poll(
+        async () => {
+          const fb = await sourceById.boundingBox()
+          const tb = await targetCard.boundingBox()
+          if (!fb || !tb) return false
+          const vh = page.viewportSize()?.height ?? 900
+          const inView = (b: { y: number; height: number }) => b.y >= 0 && b.y + b.height <= vh
+          if (inView(fb) && inView(tb)) return true
+          await page.evaluate(([srcId, tgtIdx]) => {
+            const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
+            const grids = document.querySelectorAll('[data-nav-grid]')
+            const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[tgtIdx as number] as HTMLElement | undefined
+            if (!src || !tgt) return
+            const sr = src.getBoundingClientRect()
+            const tr = tgt.getBoundingClientRect()
+            const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+            window.scrollBy(0, mid - window.innerHeight / 2)
+          }, [movedId, 0])
+          return false
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true)
     const fromBox = await sourceById.boundingBox()
     const toBox = await targetCard.boundingBox()
     expect(fromBox).not.toBeNull()
@@ -357,8 +387,34 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 每次重拖前重新量测坐标；落位断言不变
     let moved = false
     for (let attempt = 0; attempt < 3 && !moved; attempt++) {
-      const fb = attempt === 0 ? fromBox : await sourceById.boundingBox()
-      const tb = attempt === 0 ? toBox : await targetCard.boundingBox()
+      // 每轮重拖前重新对齐双卡同屏：拖拽自动滚动会把源卡带出视口，
+      // 用旧坐标重拖会抓到视口外（trace 实证重拖坐标 y=-174/-1134）
+      await expect
+        .poll(
+          async () => {
+            const fb2 = await sourceById.boundingBox()
+            const tb2 = await targetCard.boundingBox()
+            if (!fb2 || !tb2) return false
+            const vh = page.viewportSize()?.height ?? 900
+            const inBand = (b: { y: number; height: number }) => b.y >= 64 && b.y + b.height <= vh - 64
+            if (inBand(fb2) && inBand(tb2)) return true
+            await page.evaluate(([srcId, tgtIdx]) => {
+              const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
+              const grids = document.querySelectorAll('[data-nav-grid]')
+              const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[tgtIdx as number] as HTMLElement | undefined
+              if (!src || !tgt) return
+              const sr = src.getBoundingClientRect()
+              const tr = tgt.getBoundingClientRect()
+              const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+              window.scrollBy(0, mid - window.innerHeight / 2)
+            }, [movedId, 0])
+            return false
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true)
+      const fb = await sourceById.boundingBox()
+      const tb = await targetCard.boundingBox()
       if (!fb || !tb) break
       await dragBetween(page, fb, tb, movedId)
       moved = await expect

@@ -2,10 +2,10 @@
  * 插件体验研究 P1 缺陷修复守卫（2026-11-17 UX 研究线发现，行级根因已定位）。
  *
  * 守两件事：
- * 1. P1-1 作者回复永远显示失败：服务端回 {success:true, review}，客户端旧判
- *    res.ok 恒为 undefined，永远走失败分支。守卫：sendAuthorReply 判 res.success，
- *    replyPluginReview 返回类型为 {success:boolean}（服务端契约另由
- *    apps/api/test/plugins-api.test.ts 钉死 replyBody.success === true）。
+ * 1. P1-1 作者回复永远显示失败：成功信号字段与服务端契约不一致时，
+ *    客户端判式恒为 undefined、永远走失败分支。B2 包络统一后服务端回
+ *    {ok:true, review}（原 {success:true} 已废止）。守卫：sendAuthorReply 判
+ *    res.ok，replyPluginReview 返回类型为 {ok:boolean}，与服务端回体一致。
  * 2. P1-2 待审新版本在管理台无审批入口：审查按钮组只在 status==='pending' 时
  *    渲染，已上架插件纵有 pendingVersion 也无入口。守卫：已上架 + pendingVersion
  *    时单独渲染版本审查区（审查差异 / 通过新版本 / 驳回新版本），审查比对与
@@ -26,30 +26,31 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 
-describe('P1-1 作者回复按服务端契约判 success，不再判 res.ok', () => {
+describe('P1-1 作者回复按服务端契约判 ok，不再判 res.success', () => {
   const section = read('src/components/plugins/plugin-review-section.tsx')
-  const api = read('src/lib/navhub-api.ts')
+  // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+  const api = read('src/lib/navhub-api.ts') + read('src/lib/navhub-api/plugins.ts')
 
-  it('sendAuthorReply 成功分支判 res.success', () => {
+  it('sendAuthorReply 成功分支判 res.ok', () => {
     const start = section.indexOf('const sendAuthorReply')
     expect(start).toBeGreaterThan(-1)
     const block = section.slice(start, section.indexOf('const handleSendAuthorReply', start))
-    expect(block).toContain('if (res.success)')
-    // 只禁代码判式 if (res.ok)：注释里解释旧错时提到 res.ok 是允许的。
-    expect(block).not.toMatch(/if\s*\(\s*res\.ok\s*\)/)
+    expect(block).toContain('if (res.ok)')
+    // 只禁代码判式 if (res.success)：注释里解释旧错时提到 res.success 是允许的。
+    expect(block).not.toMatch(/if\s*\(\s*res\.success\s*\)/)
     expect(block).toContain("toast.success('作者回复已发布')")
   })
 
-  it('replyPluginReview 返回类型与服务端回体一致（success，不是 ok）', () => {
+  it('replyPluginReview 返回类型与服务端回体一致（ok，不是 success）', () => {
     const start = api.indexOf('export async function replyPluginReview')
     expect(start).toBeGreaterThan(-1)
     const block = api.slice(start, start + 900)
-    expect(block).toContain('Promise<{ success: boolean; review: HubPluginReviewItem }>')
-    expect(block).not.toContain('{ ok: boolean')
-    expect(block).toContain("sendJson<{ success: boolean; review: HubPluginReviewItem }>")
+    expect(block).toContain('Promise<{ ok: boolean; review: HubPluginReviewItem }>')
+    expect(block).not.toContain('{ success: boolean')
+    expect(block).toContain("sendJson<{ ok: boolean; review: HubPluginReviewItem }>")
   })
 
-  it('服务端回复路由回 {success:true, review}（契约锚点，与 API 测试一致）', () => {
+  it('服务端回复路由回 {ok:true, review}（契约锚点，与 API 测试一致）', () => {
     const route = readFileSync(
       resolve(ROOT, '..', 'api', 'src', 'routes', 'plugins', 'p3-versions-and-reviews.ts'),
       'utf8',
@@ -57,7 +58,7 @@ describe('P1-1 作者回复按服务端契约判 success，不再判 res.ok', ()
     const start = route.indexOf('/reviews/:id/reply')
     expect(start).toBeGreaterThan(-1)
     const block = route.slice(start, start + 2500)
-    expect(block).toContain('return { success: true, review }')
+    expect(block).toContain('return { ok: true, review }')
   })
 })
 

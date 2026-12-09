@@ -37,7 +37,6 @@ import {
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
 
-// 注册插件路由分片三：版本与评价
 export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -244,7 +243,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 批 B：评价写入落到 canonical 身份上——合并后旧身份发评价，安装门禁
         // 与评价归属都按 canonical 身份判定，不再 400、也不另起孤儿行。
         const who = await ctx.repo.resolveIdentity(identity);
-        const review = await ctx.repo.createPluginReview(
+        const { review, created } = await ctx.repo.createPluginReview(
           slug,
           who,
           {
@@ -261,14 +260,21 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
         const stats = await ctx.repo.getPluginReviewStats(review.pluginId);
 
-        reply.code(201);
+        // B7：新建 201、修改 200；成功信号与 B2 的 ok:true 口径一致，
+        // 不再回 {success:true}；created 字段显式区分新建/修改
+        //（前端据此切换“发布成功/已更新”文案，不再靠 myReview 猜）。
+        reply.code(created ? 201 : 200);
         return {
-          success: true,
+          ok: true,
+          created,
           review,
           stats,
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        // B7：并发重复创建撞 UNIQUE(plugin_id, identity) → 409，
+        // 客户端刷新后重试即走更新分支（200 + created:false）。
+        if (message.startsWith("评价提交冲突")) return conflict(reply, message);
         return badRequest(reply, message);
       }
     }
@@ -305,7 +311,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
             ip: req.ip,
           },
         );
-        return { success: true, ...result };
+        return { ok: true, ...result };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.startsWith("只能删除自己的评价")) return forbidden(reply, message);
@@ -384,7 +390,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
           actorKind,
           ip: req.ip,
         });
-        return { success: true, review };
+        return { ok: true, review };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.includes("不存在")) {
@@ -525,7 +531,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
             reply.code(201);
             return {
               ...publicPlugin(auditedPlugin, { ownerView: true }),
-              success: true,
+              ok: true,
               summary: summarizePluginManifest(auditedPlugin.manifest),
               audit,
             };
@@ -537,7 +543,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         reply.code(201);
         return {
           ...publicPlugin(createdPlugin, { ownerView: true }),
-          success: true,
+          ok: true,
           summary: summarizePluginManifest(createdPlugin.manifest),
         };
       } catch (err) {
@@ -560,9 +566,9 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const plugin = await ctx.repo.getPluginBySlug(slug);
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`);
 
-      // AI 审核会把插件直接推向 published，并按 identity 取用其**个人 LLM 密钥**
-      // （resolveLlm → readStoredUser → openKey）。无票自称他人身份 = 白拿别人的额度，
-      // 还能替别人上架。
+      // AI 审核会把插件直接推向 published。上架裁决只认平台系统模型
+      // （P0-1：作者 BYOK 不得自审自批），但发起权限仍须验明正身：
+      // 无票自称他人身份 = 替别人上架/驳回。
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
       const identity = extractPluginIdentity(req);
       // 同上：无票调用方的 admin scope 是 ANONYMOUS_IDENTITY 的默认值，不是真凭据。
@@ -581,7 +587,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         });
 
         return {
-          success: true,
+          ok: true,
           plugin: publicPlugin(auditedPlugin, { ownerView: true }),
           summary: summarizePluginManifest(auditedPlugin.manifest),
           audit,

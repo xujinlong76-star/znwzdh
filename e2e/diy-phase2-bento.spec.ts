@@ -127,7 +127,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 

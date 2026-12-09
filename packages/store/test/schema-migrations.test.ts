@@ -397,4 +397,100 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     expect(releaseErrors).toHaveLength(1);
     expect(releaseErrors[0]).toBeInstanceOf(Error);
   });
+
+  it("分类树结构调整：建 4 新叶、双守卫迁站、47 叶按安置表改父级、删空根（表外子类的根不删）、幂等", async () => {
+    // 2026-12-02：旧库升级路径——库里是调整前形态（无新叶、5 空根还在、
+    // 目标站挂原叶）。迁移须建叶、按 URL+原分类双守卫迁站、只删真空根。
+    // 2026-12-07：补第 3 步——47 叶按安置表先改父级再删根，否则删根守卫
+    // 被子类挡住恒不命中（DP-05）；夹具里 gaming 的唯一子类在安置表里，
+    // 应被搬走、根随之删除，守卫用例改由表外子类 academic/custom-leaf 承担。
+    const { CATEGORY_TREE_MOVE_PAIRS } = await import(
+      "../src/migrations/category-tree-restructure-data.ts"
+    );
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure");
+      expect(mig, "BUILTIN_MIGRATIONS 里必须有 20261202_category_tree_restructure").toBeDefined();
+      const now = 1_700_000_000_000;
+      const cat = (id: string, slug: string, parent: string | null, sort: number) =>
+        fresh.sqlite!
+          .prepare(
+            "INSERT INTO categories (id, anchor, parent_id, title, slug, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          )
+          .run(id, parent ? `reg-${parent}/${id}` : id, parent ? `reg-${parent}` : null, slug, slug, sort, now, now);
+      cat("reg-ai-tools", "ai-tools", null, 1);
+      cat("reg-agents-and-automation", "agents-and-automation", "ai-tools", 1004);
+      cat("reg-ai-writing-office", "ai-writing-office", "ai-tools", 1005);
+      cat("reg-entertainment", "entertainment", null, 12);
+      cat("reg-long-video", "long-video", "entertainment", 1203);
+      cat("reg-office-productivity", "office-productivity", null, 6);
+      cat("reg-office-suites", "office-suites", "office-productivity", 601);
+      cat("reg-devops-and-security", "devops-and-security", null, 4);
+      cat("reg-gaming-and-esports", "gaming-and-esports", null, 16);
+      // gaming 根留一个子类（在安置表里）：迁移先把它搬到影音娱乐，根随之变空删除
+      cat("reg-game-platforms", "game-platforms", "gaming-and-esports", 1601);
+      cat("reg-academic-research", "academic-research", null, 10);
+      // 不在安置表里的子类：删根守卫必须拦下它
+      cat("reg-custom-leaf", "custom-leaf", "academic-research", 1001);
+
+      const pair = CATEGORY_TREE_MOVE_PAIRS.find(
+        (p) => p.from === "agents-and-automation" && p.to === "mcp-ecosystem",
+      )!;
+      const pptPair = CATEGORY_TREE_MOVE_PAIRS.find((p) => p.from === "ai-writing-office")!;
+      const site = (id: string, url: string, categoryId: string, deletedAt: number | null = null) =>
+        fresh.sqlite!
+          .prepare(
+            "INSERT INTO sites (id, url, title, category_id, sub_category_id, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          )
+          .run(id, url, id, categoryId, categoryId, deletedAt, now, now);
+      site("s-move", pair.urls[0], "reg-agents-and-automation");
+      site("s-ppt", pptPair.urls[0], "reg-ai-writing-office");
+      // 同 URL 但已被别线改到第三类：双守卫须跳过、不覆盖
+      site("s-guard", pair.urls[1], "reg-long-video");
+      // 软删站不迁
+      site("s-deleted", pair.urls[2], "reg-agents-and-automation", now);
+
+      fresh.sqlite!
+        .prepare("DELETE FROM _schema_migrations WHERE version = ?")
+        .run("20261202_category_tree_restructure");
+      const first = await runVersionedMigrations(fresh, { migrations: [mig!] });
+      expect(first.applied).toEqual(["20261202_category_tree_restructure"]);
+
+      const catBySlug = (slug: string) =>
+        fresh.sqlite!.prepare("SELECT * FROM categories WHERE slug = ?").get(slug) as
+          | Record<string, unknown>
+          | undefined;
+      const mcp = catBySlug("mcp-ecosystem");
+      expect(mcp?.id).toBe("reg-mcp-ecosystem");
+      expect(mcp?.parent_id).toBe("reg-ai-tools");
+      expect(Number(mcp?.sort)).toBe(1005); // 插在 agents(1004) 之后
+      expect(Number(catBySlug("ai-writing-office")?.sort)).toBe(1006); // 同段顺延
+      expect(catBySlug("ai-ppt")?.parent_id).toBe("reg-ai-tools");
+      expect(catBySlug("home-media-and-self-hosted")?.parent_id).toBe("reg-entertainment");
+      expect(catBySlug("crm-and-enterprise-management")?.parent_id).toBe("reg-office-productivity");
+
+      const siteById = (id: string) =>
+        fresh.sqlite!.prepare("SELECT * FROM sites WHERE id = ?").get(id) as Record<string, unknown>;
+      expect(siteById("s-move").category_id).toBe("reg-mcp-ecosystem");
+      expect(siteById("s-move").sub_category_id).toBeNull();
+      expect(siteById("s-ppt").category_id).toBe("reg-ai-ppt");
+      expect(siteById("s-guard").category_id).toBe("reg-long-video");
+      expect(siteById("s-deleted").category_id).toBe("reg-agents-and-automation");
+
+      expect(catBySlug("devops-and-security")).toBeUndefined();
+      // gaming 的唯一子类在安置表里：先搬到影音娱乐（parent_id + anchor 一并改），根随之变空删除
+      expect(catBySlug("game-platforms")?.parent_id).toBe("reg-entertainment");
+      expect(catBySlug("game-platforms")?.anchor).toBe("reg-entertainment/reg-game-platforms");
+      expect(catBySlug("gaming-and-esports")).toBeUndefined();
+      // 表外子类仍在：删根守卫必须拦下 academic 根
+      expect(catBySlug("academic-research"), "有表外子类的根不得删").toBeDefined();
+      expect(catBySlug("custom-leaf")?.parent_id).toBe("reg-academic-research");
+
+      const second = await runVersionedMigrations(fresh, { migrations: [mig!] });
+      expect(second.applied).toEqual([]);
+      expect(second.skipped).toEqual(["20261202_category_tree_restructure"]);
+    } finally {
+      await fresh.close();
+    }
+  });
 });

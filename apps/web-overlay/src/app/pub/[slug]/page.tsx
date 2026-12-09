@@ -7,7 +7,9 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
 import { EmptyState } from '@/components/ui/empty-state'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -38,11 +40,12 @@ import PublicPageCopyLink from './public-page-copy-link'
  * test/route-state-coverage.test.ts 里 pub/[slug] 的豁免理由）。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须存在 generateStaticParams；空数组 = 全部运行时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。公开分享无列表接口，直接用哨兵参数。
+  return [{ slug: '__cc-prerender__' }]
 }
 
 // 公开导航页 canonical 路径（slug 编码）。
@@ -52,7 +55,12 @@ function pubCanonical(slug: string): string {
 
 // 取公开导航页详情（中枢 /api/public-pages/<slug>，60s 缓存）。
 async function loadPublicPage(slug: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   return hubGetProbe<PublicPageDetail>('/api/public-pages/' + encodeURIComponent(slug), 60)
+  // revalidate 必须 >0：同 site/[id]——'use cache' 内探针 fetch 不进 Data Cache
+  // 会被 Cache Components 判为运行时数据，预渲染被拦。
 }
 
 /**
@@ -141,7 +149,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
         ) : null}
         {!ok ? (
           <EmptyState
-            icon={RefreshCw}
+            icon={<RefreshCw className="w-6 h-6 text-primary" aria-hidden />}
             title="公开页暂时打不开"
             description="中枢暂时不可达，页面内容没能加载出来。请稍后刷新重试——这不是该公开页被下线了。"
           />
@@ -162,7 +170,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
             </header>
             {items.length === 0 ? (
               <EmptyState
-                icon={Link2}
+                icon={<Link2 className="w-6 h-6 text-primary" aria-hidden />}
                 title="这里暂时没有可看的站点"
                 description="发布者收藏夹里的站点都已失效或被移出，等发布者更新收藏后再来看看。"
               />

@@ -210,10 +210,12 @@ describe('接线守卫：三处旧监听收敛为一处分发', () => {
     expect(src).toContain('undoLast')
   })
 
-  it('Providers 里只挂一次 useGlobalUndo；layout 旁挂 UndoBar', () => {
+  it('Providers 里只挂一次全局撤销运行时；layout 旁挂 UndoBar', () => {
     const providers = overlaySource('src/components/providers.tsx')
-    expect(providers).toContain('useGlobalUndo()')
-    expect(providers.match(/useGlobalUndo\(\)/g)?.length).toBe(1)
+    expect(providers).toContain('<GlobalUndoRuntime />')
+    // 监听本体收敛在 GlobalUndoRuntime 一处：它且只它调一次 useGlobalUndo()
+    const runtime = overlaySource('src/components/global-undo-runtime.tsx')
+    expect(runtime.match(/useGlobalUndo\(\)/g)?.length).toBe(1)
     const layout = overlaySource('src/app/layout.tsx')
     expect(layout).toContain('<UndoBar />')
   })

@@ -27,6 +27,7 @@
  * 是第三方资料站的口径，未证实等于已播出集数，计划值上调时不能误报新集。
  */
 import type { AppContext} from "../../context.ts";
+import type { JobRunHandle} from "../../jobs.ts";
 import { makeGuardedHotlistFetch, type HotlistFetch} from "../../hotlist/refresh.ts";
 import { dramaKeyFor, loadDramaFeaturedForCheck, type DramaFeatured} from "../../drama/featured.ts";
 import { parseRankingEpisode} from "../../drama/ranking.ts";
@@ -37,6 +38,8 @@ export interface DramaCheckDeps {
  fetchImpl?: HotlistFetch;
  dramas?: DramaFeatured[];
  now?: () => number;
+ /** 执行句柄：停机/取消时在剧目边界收手 */
+ run?: JobRunHandle;
 }
 
 export interface DramaFailure {
@@ -102,6 +105,8 @@ export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDe
 };
  if (loaded.error) summary.loadError = loaded.error;
  for (const drama of loaded.dramas) {
+ // 停手边界：每部剧一次抓取（受 guard 超时约束），停机后不再开下一部
+ if (deps.run?.shouldStop()) break;
  const dramaKey = dramaKeyFor(drama.platformSiteId, drama.title);
  if (drama.check.kind === "none") {
  summary.skipped += 1;

@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/use-toast"
  * @returns Toast 容器
  */
 export function Toaster() {
+  "use memo"
   const { toasts } = useToast()
 
   return (

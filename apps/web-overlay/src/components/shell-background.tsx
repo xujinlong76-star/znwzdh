@@ -42,3 +42,44 @@ export const OfflineBanner = dynamic(
   () => import('@/components/offline-banner').then((m) => m.OfflineBanner),
   { ssr: false, loading: () => null },
 )
+
+// P0-2 地板瘦身：以下四件均为水合后才有意义的悬浮/感知件，移出同步集。
+// UndoBar 只在有可撤销操作时出现；浮坞回顶按钮滚动 1200px 后才显；
+// 小猫加载器是 effect 注入脚本；GrowthTracker 无可见 UI。SSR 无内容可丢。
+export const UndoBar = dynamic(
+  () => import('@/components/undo-bar').then((m) => m.UndoBar),
+  { ssr: false, loading: () => null },
+)
+
+export const GlobalFloatingDock = dynamic(
+  () => import('@/components/global-floating-dock').then((m) => m.GlobalFloatingDock),
+  { ssr: false, loading: () => null },
+)
+
+export const XiaomaomaoLoader = dynamic(
+  () => import('@/components/xiaomaomao-loader').then((m) => m.XiaomaomaoLoader),
+  { ssr: false, loading: () => null },
+)
+
+export const GrowthTracker = dynamic(
+  () => import('@/components/growth/growth-tracker').then((m) => m.GrowthTracker),
+  { ssr: false, loading: () => null },
+)
+
+// MobileNav 读 usePathname：服务端渲染时该 hook 要求包 Suspense，否则构建期
+// missing-suspense-with-csr-bailout（2026-12-07 实测：317eb97f 裸去 Suspense 后
+// next build 在 /marketplace/author/[key] 预渲染直接失败）；而 Suspense 洞又会
+// 让全站路由落成 compute=resuming（首响应流式 no-store）。改走 ssr:false：
+// 底栏本就是水合后才有意义的固定 chrome（角标依赖客户端状态），服务端恒为 null，
+// 既不要 Suspense、也不留流式洞。
+export const MobileNav = dynamic(
+  () => import('@/components/mobile-nav').then((m) => m.default),
+  { ssr: false, loading: () => null },
+)
+
+// Radix Toaster 视口在首个 toast 触发前无可见内容；toast 状态存于
+// use-toast 模块级 store，视口挂载后订阅即可呈现已排队通知。
+export const Toaster = dynamic(
+  () => import('@/components/ui/toaster').then((m) => m.Toaster),
+  { ssr: false, loading: () => null },
+)

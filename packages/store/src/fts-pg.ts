@@ -108,7 +108,9 @@ export class PgFtsStore implements FullTextStore {
       " WHERE s.enabled = TRUE",
       "   AND s.deleted_at IS NULL",
       "   AND " + vec + " @@ to_tsquery('" + CFG + "', $1)",
-      " ORDER BY score DESC, s.popularity_score DESC, s.sort ASC",
+      // 同分决胜键与 SQLite 侧对齐（CI 基线修复批）：title/url 内容键在前，
+      // id 只兜真重复——PG 无决胜键时同分顺序由执行计划决定，跨环境不可复现。
+      " ORDER BY score DESC, s.popularity_score DESC, s.sort ASC, s.title ASC, s.url ASC, s.id ASC",
       " LIMIT $3",
     ].join(" ");
 

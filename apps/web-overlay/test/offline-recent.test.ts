@@ -241,6 +241,66 @@ describe("mergeOutbox", () => {
  * 用户以为删干净了，回到线上又会被送出。
  * 这里用 localStorage 替身走非 IndexedDB 分支（node 环境没有 indexedDB）。
  */
+describe("readOfflineVisits 读取排序（DS1204-C2b 自 home-recent-visits.test.ts 移植）", () => {
+  function seedVisit(id: string, visitedAt: number): RecentVisit {
+    return { id, title: id, href: `https://${id}.example.com/`, icon: null, visitedAt, count: 1 };
+  }
+
+  it("存储顺序打乱时读出仍按 visitedAt 降序（新在前）", async () => {
+    const seed = new Map<string, string>([
+      [
+        "navhub:recent-offline:v1",
+        JSON.stringify([
+          seedVisit("site-f", 6000),
+          seedVisit("site-a", 1000),
+          seedVisit("site-d", 4000),
+          seedVisit("site-b", 2000),
+          seedVisit("site-e", 5000),
+          seedVisit("site-c", 3000),
+        ]),
+      ],
+    ]);
+    const store = {
+      get length() {
+        return seed.size;
+      },
+      key: (i: number) => [...seed.keys()][i] ?? null,
+      getItem: (k: string) => (seed.has(k) ? seed.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        seed.set(k, v);
+      },
+      removeItem: (k: string) => {
+        seed.delete(k);
+      },
+    };
+    vi.stubGlobal("localStorage", store);
+    try {
+      const list = await readOfflineVisits(6);
+      expect(list.map((v) => v.id)).toEqual(["site-f", "site-e", "site-d", "site-c", "site-b", "site-a"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("空 localStorage → 读出空清单", async () => {
+    const store = {
+      get length() {
+        return 0;
+      },
+      key: () => null,
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    vi.stubGlobal("localStorage", store);
+    try {
+      await expect(readOfflineVisits(6)).resolves.toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("clearOfflineVisits 的端侧全清", () => {
   it("快照键与出箱键一起清空", async () => {
     const map = new Map<string, string>([

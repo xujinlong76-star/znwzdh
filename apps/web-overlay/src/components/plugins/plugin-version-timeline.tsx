@@ -18,7 +18,9 @@ import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { getActiveTheme, setActiveTheme } from '@/lib/plugins/theme-runtime'
 import { registerSearchPackEngines } from '@/lib/plugins/search-pack-runtime'
 import { comparePluginVersions, type PluginManifest } from '@/lib/plugins/plugin-manifest'
-import { failureToastOptions } from '@/lib/failure-guidance'
+import { failureDescription, failureToastOptions } from '@/lib/failure-guidance'
+import { pushPluginUndo } from '@/lib/plugin-undo'
+import { AccessibleConfirmDialog } from '@/components/ui/accessible-dialog'
 import { History, GitCommit, ShieldCheck, ChevronRight, FileCode, Check, Copy, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -60,6 +62,11 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [copiedHash, setCopiedHash] = useState<string | null>(null)
   const [installingVersion, setInstallingVersion] = useState<string | null>(null)
+  // 批 F B12：回滚确认框的待确认项（替代 window.confirm）；null = 未打开。
+  const [rollbackConfirm, setRollbackConfirm] = useState<{
+    version: string
+    countText: string
+  } | null>(null)
   // 加载失败 ≠ 首发版本：旧 catch 静默吞错，失败时照常渲染「当前为首发版本」。
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
 
@@ -111,7 +118,12 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
    * 目标版本没有的站点数，也就是回滚将移除的数；快照拉不到时仍给不带
    * 站点数的确认，不阻塞回滚本身。
    */
-  const confirmRollback = async (targetVersion: string): Promise<boolean> => {
+  /**
+   * 回滚确认准备（批 F B12）：window.confirm 改 AccessibleConfirmDialog。
+   * 快照照旧先拉（K4：从 diffAgainstCurrent 读新版独有站点数），拉不到仍给
+   * 不带站点数的确认，不阻塞回滚本身；文案进 rollbackConfirm，点确认才执行。
+   */
+  const prepareRollback = async (targetVersion: string): Promise<void> => {
     let removedCount: number | null = null
     try {
       const detail = await fetchPluginVersionDetail(slug, targetVersion)
@@ -133,13 +145,38 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         : removedCount === 0
           ? `v${targetVersion} 与当前版本的站点清单一致，回滚只恢复该版本的清单内容。`
           : `回滚将恢复 v${targetVersion} 的清单，并移除新版独有站点。`
-    return window.confirm(
-      `确定要回滚到 v${targetVersion} 吗？\n\n${countText}\n该操作会立即生效。`,
-    )
+    setRollbackConfirm({ version: targetVersion, countText })
   }
 
   // 安装指定版本：目标低于已装版本时走真实回滚接口（先删新版独有站再装旧版清单）
   const handleInstallVersion = async (targetVersion: string) => {
+    // 批 F B5：操作前先记下已装版本——回滚/换版的撤销就是重装回它。
+    const prevVersion = installedVersion ?? null
+    /**
+     * 版本变更的撤销（回滚与换版共用）：重装操作前的版本 + 重应用其清单
+     * 运行时 + 刷新详情。prevVersion 为空（此前未装）时无可恢复的版本，
+     * 不压撤销条。
+     */
+    const pushVersionUndo = (kind: 'plugin.rollback' | 'plugin.version-install', label: string) => {
+      if (!prevVersion) return
+      pushPluginUndo({
+        kind,
+        label,
+        undo: async () => {
+          try {
+            const back = await installPlugin(slug, undefined, { version: prevVersion })
+            if (!back.ok) {
+              return { ok: false, message: `撤销失败：请手动重装 v${prevVersion}` }
+            }
+            await reapplyVersionManifest(prevVersion)
+            onChanged?.()
+            return { ok: true }
+          } catch (err) {
+            return { ok: false, message: `撤销失败：${failureDescription(err)}` }
+          }
+        },
+      })
+    }
     setInstallingVersion(targetVersion)
     try {
       // 目标低于已装版本 = 回滚：走真实回滚接口（服务端先删新版独有站再装旧版清单），
@@ -148,8 +185,11 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         !!installedVersion && comparePluginVersions(targetVersion, installedVersion) < 0
       if (isRollback) {
         const res = await rollbackPlugin(slug, targetVersion)
-        if (res.success) {
+        // B2 包络：服务端回 {ok:true,...}，判 res.success 恒为 undefined，
+        // 回滚明明成功却报失败（2026-12-09 门槛①复现），判式按 ok 对齐。
+        if (res.ok) {
           await reapplyVersionManifest(targetVersion)
+          pushVersionUndo('plugin.rollback', `已回滚到 v${targetVersion}`)
           toast.success(`已回滚到 v${targetVersion}${res.sitesRemoved > 0 ? `，移除了 ${res.sitesRemoved} 个新版独有站点` : ''}`)
           onChanged?.()
         } else {
@@ -158,8 +198,11 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         }
       } else {
         const res = await installPlugin(slug, undefined, { version: targetVersion })
-        if (res.success) {
+        if (res.ok) {
           await reapplyVersionManifest(targetVersion)
+          if (prevVersion && prevVersion !== targetVersion) {
+            pushVersionUndo('plugin.version-install', `已安装版本 v${targetVersion}`)
+          }
           toast.success(
             installedVersion === targetVersion
               ? `已重新安装版本 v${targetVersion}`
@@ -185,7 +228,10 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
   const handleInstallClick = async (targetVersion: string) => {
     const isRollback =
       !!installedVersion && comparePluginVersions(targetVersion, installedVersion) < 0
-    if (isRollback && !(await confirmRollback(targetVersion))) return
+    if (isRollback) {
+      await prepareRollback(targetVersion)
+      return
+    }
     await handleInstallVersion(targetVersion)
   }
 
@@ -429,6 +475,32 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
           )
         })}
       </div>
+
+      {/* 回滚确认（批 F B12）：替代 window.confirm；Esc/遮罩关闭视为取消 */}
+      <AccessibleConfirmDialog
+        open={rollbackConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setRollbackConfirm(null)
+        }}
+        title={
+          rollbackConfirm
+            ? `确定要回滚到 v${rollbackConfirm.version} 吗？`
+            : '确定要回滚吗？'
+        }
+        description={
+          rollbackConfirm
+            ? `${rollbackConfirm.countText}该操作会立即生效。`
+            : undefined
+        }
+        confirmLabel="回滚"
+        destructive
+        busy={installingVersion !== null}
+        onConfirm={() => {
+          const target = rollbackConfirm
+          setRollbackConfirm(null)
+          if (target) void handleInstallVersion(target.version)
+        }}
+      />
     </div>
   )
 }

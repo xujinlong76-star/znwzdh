@@ -17,6 +17,7 @@ import {
   rewrapBackupEnvelope,
   type NavHubColdBackup,
 } from "@navhub/core";
+import { sendError } from "../error-envelope.ts";
 
 /**
  * 书签导出单次最多带多少站点。
@@ -507,23 +508,17 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const validation = await openBackupEnvelope(jsonStr, { passphrase });
 
     if (!validation.valid || !validation.backup) {
-      reply.code(400);
-      return {
-        error: "INVALID_BACKUP",
-        code: validation.code ?? "invalid_structure",
-        message: validation.error || "无效的备份文件",
-      };
+      // 包络取 main 的 sendError（ok/message/requestId 齐全）；code 保留信封校验的
+      // 细粒度机器码（hash_mismatch/decrypt_failed/…），error 恒为 INVALID_BACKUP，
+      // 与恢复页与 backup-envelope-api 的既有契约一致。
+      return { ...sendError(reply, 400, "INVALID_BACKUP", validation.error || "无效的备份文件"), code: validation.code ?? "invalid_structure" };
     }
     const integrity = validation.integrity ?? "unverified-legacy";
     const encrypted = validation.encrypted ?? false;
 
     const { categories, sites } = validation.backup;
     if (categories.length > RESTORE_MAX_CATEGORIES || sites.length > RESTORE_MAX_SITES) {
-      reply.code(413);
-      return {
-        error: "BACKUP_TOO_LARGE",
-        message: `备份条目过多：分类 ${categories.length}/${RESTORE_MAX_CATEGORIES}，站点 ${sites.length}/${RESTORE_MAX_SITES}`,
-      };
+      return sendError(reply, 413, "BACKUP_TOO_LARGE", `备份条目过多：分类 ${categories.length}/${RESTORE_MAX_CATEGORIES}，站点 ${sites.length}/${RESTORE_MAX_SITES}`);
     }
 
     let restoredCategories = 0;
@@ -638,11 +633,9 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       } catch {
         // 审计尽力而为：审计本身失败不能盖住「恢复失败」这个主信息
       }
-      reply.code(409);
       return {
-        error: "RESTORE_FAILED",
+        ...sendError(reply, 409, "RESTORE_FAILED", "备份恢复失败，已整体回滚；请修正备份内容后重试"),
         reason,
-        message: "备份恢复失败，已整体回滚；请修正备份内容后重试",
       };
     }
 
@@ -740,23 +733,14 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 与同步端点同一条校验链：篡改/截断/口令问题在请求内就 400，不入队
       const validation = await openBackupEnvelope(jsonStr, { passphrase });
       if (!validation.valid || !validation.backup) {
-        reply.code(400);
-        return {
-          error: "INVALID_BACKUP",
-          code: validation.code ?? "invalid_structure",
-          message: validation.error || "无效的备份文件",
-        };
+        return { ...sendError(reply, 400, "INVALID_BACKUP", validation.error || "无效的备份文件"), code: validation.code ?? "invalid_structure" };
       }
       const integrity = validation.integrity ?? "unverified-legacy";
       const encrypted = validation.encrypted ?? false;
 
       const { categories, sites } = validation.backup;
       if (categories.length > RESTORE_MAX_CATEGORIES || sites.length > RESTORE_MAX_SITES) {
-        reply.code(413);
-        return {
-          error: "BACKUP_TOO_LARGE",
-          message: `备份条目过多：分类 ${categories.length}/${RESTORE_MAX_CATEGORIES}，站点 ${sites.length}/${RESTORE_MAX_SITES}`,
-        };
+        return sendError(reply, 413, "BACKUP_TOO_LARGE", `备份条目过多：分类 ${categories.length}/${RESTORE_MAX_CATEGORIES}，站点 ${sites.length}/${RESTORE_MAX_SITES}`);
       }
 
       const plan = await planRestore(ctx, categories, sites);
@@ -796,16 +780,18 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           active.retryAt && active.retryAt > Date.now()
             ? Math.max(1, Math.round((active.retryAt - Date.now()) / 1000))
             : null;
-        reply.code(409);
         return {
-          error: "CONFLICT_RESTORE_RUNNING",
+          ...sendError(
+            reply,
+            409,
+            "CONFLICT_RESTORE_RUNNING",
+            `已有恢复任务在进行（${active.status}，${active.done}/${active.total} 条）` +
+              (retryIn ? `，约 ${retryIn} 秒后会自动重试` : '') +
+              '。完成或失败后再提交，避免两组分片交错写入',
+          ),
           jobId: active.jobId,
           statusUrl: `/api/backup/restore/status/${active.jobId}`,
           retryAt: active.retryAt,
-          message:
-            `已有恢复任务在进行（${active.status}，${active.done}/${active.total} 条）` +
-            (retryIn ? `，约 ${retryIn} 秒后会自动重试` : '') +
-            '。完成或失败后再提交，避免两组分片交错写入',
         };
       }
 
@@ -834,8 +820,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         );
       } catch (err) {
         req.log.error({ err }, "写入恢复 staging 失败");
-        reply.code(500);
-        return { error: "STAGING_WRITE_FAILED", message: "无法暂存恢复计划（磁盘或权限问题），未创建任务" };
+        return sendError(reply, 500, "STAGING_WRITE_FAILED", "无法暂存恢复计划（磁盘或权限问题），未创建任务");
       }
 
       let jobId: string;
@@ -843,8 +828,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         jobId = await ctx.repo.enqueueJob("backup_restore", { stagingPath });
       } catch (err) {
         req.log.error({ err }, "入队恢复任务失败");
-        reply.code(500);
-        return { error: "ENQUEUE_FAILED", message: "恢复任务入队失败，未执行任何写入" };
+        return sendError(reply, 500, "ENQUEUE_FAILED", "恢复任务入队失败，未执行任何写入");
       }
 
       void ctx.repo
@@ -912,8 +896,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       );
       const row = rows[0];
       if (!row || String(row.kind) !== "backup_restore") {
-        reply.code(404);
-        return { error: "NOT_FOUND", message: "任务不存在（或不是恢复任务）" };
+        return sendError(reply, 404, "NOT_FOUND", "任务不存在（或不是恢复任务）");
       }
       const status = String(row.status ?? "pending");
       const finished = status === "done" || status === "failed" || status === "cancelled";

@@ -18,6 +18,7 @@ import { reserveLlmQuota, settleLlmQuota, type LlmQuotaHold } from "../llm-quota
 import { callLlm, callLlmStream, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { citationOfSite, groundCopilotReply, type CopilotCitation } from "../copilot-grounding.ts";
 import { identityTrusted, requestIdentityOf, setupSseStream, startSseHeartbeat } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /**
  * 把「客户端半路挂断」翻译成 AbortSignal，供 `callLlm` 中断模型调用。
@@ -287,7 +288,7 @@ interface CopilotEventDims {
 /** 一次对话请求的公共准备结果：JSON 与 SSE 两条出口吃同一份 */
 interface CopilotPrep {
   message: string;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   startedAt: number;
   identity: string | null;
   llm: ResolvedLlm;
@@ -307,9 +308,9 @@ interface CopilotPrep {
 
 interface CopilotChatInput {
   message: string;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   history: Array<{ role: "user" | "assistant"; content: string }>;
-  context: { currentQuery?: string; activeCategory?: string };
+  context: { currentQuery?: string | undefined; activeCategory?: string | undefined };
 }
 
 /**
@@ -766,11 +767,7 @@ export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     async (req, reply) => {
     const parsed = chatSchema.safeParse(req.body);
     if (!parsed.success) {
-      reply.code(400);
-      return {
-        error: "INVALID_REQUEST",
-        message: parsed.error.issues[0]?.message || "请求参数错误",
-      };
+      return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
     }
 
     const { message, thinking, stream, history = [], context = {} } = parsed.data;
@@ -793,8 +790,7 @@ export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
        */
       if (clientSignal.aborted) {
         prep.recordCopilot("copilot_cancel", { stage: "pre_llm" });
-        reply.code(499);
-        return { ok: false, error: "请求已取消", code: "client_closed" };
+        return sendError(reply, 499, "client_closed", "请求已取消");
       }
 
       /**
@@ -862,8 +858,7 @@ export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (clientSignal.aborted) {
         const reachedLlm = canAttemptCopilotModel(prep.quotaInfo, prep.llm);
         prep.recordCopilot("copilot_cancel", { stage: reachedLlm ? "llm" : "pre_llm" });
-        reply.code(499);
-        return { ok: false, error: "请求已取消", code: "client_closed" };
+        return sendError(reply, 499, "client_closed", "请求已取消");
       }
 
       return buildFallbackBody(prep);

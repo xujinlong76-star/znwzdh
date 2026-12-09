@@ -1,5 +1,6 @@
 /**
- * /drama 页共享取数：真榜单 + 开播日历。
+ * /drama 页共享取数：真榜单 + 开播日历（三路 live，P2-4 后 /drama 页不再使用，
+ * 仅保留作回退/调试与其它调用方；不要删除）。
  *
  * 两个区块（榜单区、日历区）与页内搜索共用同一份数据：模块级缓存保证
  * 同一页只拉一次（首个调用者触发 fetch，其余复用同一个 promise）。
@@ -11,8 +12,9 @@ import type {
   DramaCalendarResponse,
   DramaRankingsResponse,
 } from "@/lib/rest-contracts.generated";
+import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 
-type DramaDataState<T> =
+export type DramaDataState<T> =
   | { kind: "loading" }
   | { kind: "failed" }
   | { kind: "ready"; data: T };
@@ -72,4 +74,13 @@ export function useDramaRankings(): DramaDataState<DramaRankingsResponse> {
 /** 开播日历（预约榜快照）：/drama 日历区 + 页内搜索语料共用。 */
 export function useDramaCalendar(): DramaDataState<DramaCalendarResponse> {
   return useDramaData<DramaCalendarResponse>("/api/hub/drama/calendar");
+}
+
+/**
+ * 统一数据（2026-11-30 短剧重构 P2-4）：/drama 页的唯一数据源。
+ * 构建时清洗产物 data/dist/dramas.unified.json 的每日快照（经 BFF 转发），
+ * 与三路 live 同一套取数状态机；失败不挂页，各区只留一行说明。
+ */
+export function useDramaUnified(): DramaDataState<DramaUnifiedResponse> {
+  return useDramaData<DramaUnifiedResponse>("/api/hub/drama/unified");
 }

@@ -3,6 +3,7 @@ import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
 import { generateToken, hashToken } from "@navhub/core";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 /**
  * 账号生命周期仓储测试（注册 / 邮箱验证 / 登录 / 找回密码）。
@@ -41,6 +42,35 @@ describe("账号生命周期仓储", () => {
     expect(String(row.password_hash)).toMatch(/^scrypt\$/);
     expect(String(row.password_hash)).not.toContain("S3cret");
     expect(Number(row.email_verified)).toBe(0);
+  });
+
+  it("注册返回值不携带凭据：逐字段公开对象，users 查询无整行读回（CodeQL 污点守卫）", async () => {
+    const result = await repo.createUserWithPassword({
+      username: "guarduser",
+      email: "guarduser@example.com",
+      password: "Guard-Passw0rd!",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 返回值只能是 UserRecord 的公开字段集，逐项与插入值一致
+    expect(Object.keys(result.user).sort()).toEqual(
+      ["avatar", "email", "emailVerified", "id", "passwordVersion", "role", "source", "username"],
+    );
+    expect(result.user.username).toBe("guarduser");
+    expect(result.user.email).toBe("guarduser@example.com");
+    expect(result.user.avatar).toBeNull();
+    expect(result.user.source).toBe("local");
+    expect(result.user.passwordVersion).toBe(0);
+    // 序列化结果不含库里的哈希、也不含明文口令
+    const row = (await repo.raw("SELECT password_hash FROM users WHERE id = ?", [result.user.id]))[0];
+    const serialized = JSON.stringify(result.user);
+    expect(serialized).not.toContain(String(row.password_hash));
+    expect(serialized).not.toContain("Guard-Passw0rd!");
+    // 源码守卫：users.ts 不得再出现整行读回——含 password_hash 的行对象
+    // 一旦喂给 rowToUser/返回值，CodeQL 密码污点就会沿返回值扩散到
+    // emitNotification 的 identity（PR #574 第二轮告警的根因路径）。
+    const usersSource = readFileSync(new URL("../src/repository/users.ts", import.meta.url), "utf8");
+    expect(usersSource).not.toContain("SELECT * FROM users");
   });
 
   it("重复邮箱/用户名注册被拒", async () => {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"context"
 	"io"
 	"errors"
@@ -126,6 +127,40 @@ func TestSplitTarget(t *testing.T) {
 	host, port, err = splitTarget(net.JoinHostPort("2001:4860:4860::8888", "443"), "443")
 	if err != nil || host != "2001:4860:4860::8888" || port != "443" {
 		t.Fatalf("unexpected IPv6 target parse: %q %q %v", host, port, err)
+	}
+}
+
+func TestConnectDialsValidatedIPNotHostname(t *testing.T) {
+	validatedIP := netip.MustParseAddr("8.8.8.8")
+	proxy := NewProxy(fakeResolver{ips: []netip.Addr{validatedIP}})
+	var dialAddress string
+	proxy.dialContext = func(_ context.Context, network, address string) (net.Conn, error) {
+		if network != "tcp" {
+			t.Fatalf("network = %q, want tcp", network)
+		}
+		dialAddress = address
+		client, upstream := net.Pipe()
+		_ = upstream.Close()
+		return client, nil
+	}
+	server := httptest.NewServer(proxy)
+	defer server.Close()
+
+	conn, err := net.Dial("tcp", strings.TrimPrefix(server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fmt.Fprintf(conn, "CONNECT public.example:443 HTTP/1.1\\r\\nHost: public.example:443\\r\\n\\r\\n")
+	response, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: http.MethodConnect})
+	_ = conn.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("CONNECT status = %d, want 200", response.StatusCode)
+	}
+	if dialAddress != "8.8.8.8:443" {
+		t.Fatalf("dialed %q, want pinned IP 8.8.8.8:443", dialAddress)
 	}
 }
 

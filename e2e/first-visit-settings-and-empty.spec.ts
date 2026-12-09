@@ -267,8 +267,13 @@ test.describe('AC-3.2 · 全部分类被隐藏 → 文案 +「恢复全部隐藏
     const healDeadline = Date.now() + 120_000;
     for (;;) {
       await gotoHomeReady(page);
-      const baselinePresent = (await categoryVisible(page, 'reg-ai-tools')) > 0;
-      if (!baselinePresent) break;
+      // 探针不能只看 reg-ai-tools section：分类 section 懒渲染，未滚到
+      // 时不在 DOM，会误判种子已生效（2026-12-09 CI 实证：侧栏满是
+      // 基线分类而 section 探针为 0）。侧栏「展开分类」按钮数与
+      // reg-* section 总数任一 >1 即基线在场。
+      const expandCount = await page.getByRole('button', { name: /^展开分类：/ }).count();
+      const sectionCount = await page.locator('section[id^="reg-"]').count();
+      if (expandCount <= 1 && sectionCount <= 1) break;
       if (Date.now() > healDeadline) break;
       await seedValidNavigation(page.context().request);
     }
@@ -304,8 +309,9 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
     for (;;) {
       await gotoHomeReady(page);
       const dramaVisible = (await categoryVisible(page, SHORT_DRAMA_ID)) > 0;
-      const baselinePresent = (await categoryVisible(page, 'reg-ai-tools')) > 0;
-      if (dramaVisible && !baselinePresent) break;
+      const expandCount = await page.getByRole('button', { name: /^展开分类：/ }).count();
+      const sectionCount = await page.locator('section[id^="reg-"]').count();
+      if (dramaVisible && expandCount <= 1 && sectionCount <= 1) break;
       if (Date.now() > healDeadline) break;
       await seedValidNavigation(page.context().request);
     }

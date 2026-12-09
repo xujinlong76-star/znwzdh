@@ -47,6 +47,7 @@ export class SqliteFtsStore implements FullTextStore {
   private db: FtsLike;
   private table: string;
 
+// 默认用 sites_fts 外部内容 FTS5 表
   constructor(db: FtsLike, table = "sites_fts") {
     this.db = db;
     this.table = table;
@@ -189,10 +190,12 @@ export class SqliteFtsStore implements FullTextStore {
     this.db.exec(`INSERT INTO ${this.substringIndex}(${this.substringIndex}) VALUES('rebuild')`);
   }
 
+// 重建 FTS5 全量索引：external-content 表必须显式 rebuild 才有数据
   async rebuild(): Promise<void> {
     this.db.exec(`INSERT INTO ${this.table}(${this.table}) VALUES('rebuild')`);
   }
 
+// 全文检索：只返回启用且未删除的站点，按 bm25 排序，rank 为名次（从 1 起）
   async search(query: string, limit: number): Promise<FtsHit[]> {
     const match = buildFtsQuery(query);
     if (!match || limit <= 0) return [];
@@ -206,7 +209,7 @@ export class SqliteFtsStore implements FullTextStore {
           WHERE ${this.table} MATCH ?
             AND sites.deleted_at IS NULL
             AND sites.enabled = 1
-          ORDER BY bm25(${this.table}, 10.0, 4.0, 6.0, 2.0, 2.0)
+          ORDER BY bm25(${this.table}, 10.0, 4.0, 6.0, 2.0, 2.0), sites.title ASC, sites.url ASC, sites.id ASC
           LIMIT ?`,
       )
       .all(match, limit) as Array<{ siteId: string }>;

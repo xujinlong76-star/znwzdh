@@ -18,16 +18,20 @@
  *      结论不随运行当天漂移，离线可复现、可写正例/反例自测。
  *   3) 空台账（0 条）→ exit 0，并明确打印「当前 0 条」。
  *
- * 不判红：到期日已过 / 临近到期只进 --json 的 notices 与 stderr 提醒。到期后的
- * 「修好或删除」是 §4.3 的流程 SLA，由人在 PR 里执行；把它伪装成脚本判红，
- * 等于给台账加了一条政策里没有的规则。
+ * 不判红（默认）：到期日已过 / 临近到期只进 --json 的 notices 与 stderr 提醒。
+ * 到期后的「修好或删除」是 §4.3 的流程 SLA；默认档不把它伪装成脚本判红。
+ * --strict 档（CI 治理作业使用）：已过到期日（daysRemaining < 0）即判红——
+ * §4.3 明言「不允许无限期隔离」，SLA 无人催收等于没有 SLA（2026-12-03
+ * 深度研究 §2.3）；strict 只把「已过期」升为阻断，临近到期仍只提醒，
+ * 形状与窗口判据不变。治理聚合器（check-governance.mjs）以 --strict 调用。
  *
  * 用法：
  *   node scripts/check-quarantine.mjs                       # 校验（默认）
+ *   node scripts/check-quarantine.mjs --strict              # 过期即红（CI）
  *   node scripts/check-quarantine.mjs --json               # 机器可读
- *   node scripts/check-quarantine.mjs --today=2026-11-06    # 注入「今天」（只影响提醒）
+ *   node scripts/check-quarantine.mjs --today=2026-11-06    # 注入「今天」（提醒/strict 判定）
  *   node scripts/check-quarantine.mjs --ledger=<path>       # 注入替代台账（自测用，不新建文件）
- * 退出码：0 通过（含空台账）；1 形状非法 / 隔离窗口 > 14 天；2 台账读不了。
+ * 退出码：0 通过（含空台账）；1 形状非法 / 隔离窗口 > 14 天 /（strict）已过期；2 台账读不了。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
@@ -51,6 +55,7 @@ function parseISO(s) {
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return t;
 }
+// 毫秒时间戳转 YYYY-MM-DD 日期字符串
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 
 /** 取 Markdown 表格行的单元格（首尾竖线产生的空单元去掉） */
@@ -60,10 +65,12 @@ function tableCells(line) {
   if (c.length && c[c.length - 1] === "") c.pop();
   return c;
 }
+// 判断一行是否为 Markdown 表格行（首尾都是竖线）
 function isTableRow(line) {
   const t = line.trim();
   return t.startsWith("|") && t.endsWith("|") && t.length > 1;
 }
+// 判断单元格数组是否为 Markdown 表格分隔行（冒号去掉后全是 -，至少 3 个）
 function isSeparator(cs) {
   return cs.length === HEADERS.length && cs.every((c) => {
     const t = c.replaceAll(":", "");
@@ -71,6 +78,10 @@ function isSeparator(cs) {
   });
 }
 
+/**
+ * 入口：解析 e2e 隔离台账表格，校验表头/分隔行与条目有效期；台账缺失或形状非法返回 2。
+ * 只读检查，不改台账。
+ */
 function main() {
   const ledgerArg = argv.find((a) => a.startsWith("--ledger="));
   const LEDGER = ledgerArg ? resolve(ROOT, ledgerArg.slice(9)) : resolve(ROOT, "e2e/QUARANTINE.md");
@@ -141,7 +152,14 @@ function main() {
       }
       const daysRemaining = Math.round((dueMs - today) / DAY);
       entries.push({ testName: name, firstFlake: first, signature, owner, due, windowDays, daysRemaining });
-      if (daysRemaining < 0) notices.push(label + " 已过到期日 " + (-daysRemaining) + " 天：按 §4.3 修好或删除，并记录「能力缺口」");
+      if (daysRemaining < 0) {
+        const msg = label + " 已过到期日 " + (-daysRemaining) + " 天：按 §4.3 修好或删除，并记录「能力缺口」";
+        // --strict（CI）：过期即红。默认档只提醒（本地跑不因日期漂移误伤），
+        // CI 档把 §4.3 的「不允许无限期隔离」落成阻断——催收动作是改台账
+        // （修好去 tag / 删除用例），不是改判据。
+        if (argv.includes("--strict")) problems.push(msg + "（--strict：隔离 SLA 已过期）");
+        else notices.push(msg);
+      }
       else if (daysRemaining === 0) notices.push(label + " 今天到期：按 §4.3 修好或删除");
       else if (daysRemaining <= 3) notices.push(label + " 将在 " + daysRemaining + " 天后到期");
     }
@@ -166,7 +184,7 @@ function main() {
   for (const n of notices) console.error(P + "提醒：" + n);
   if (!ok) {
     for (const p of problems) console.error(P + "❌ " + p);
-    console.error(P + "共 " + problems.length + " 处问题：形状非法或隔离窗口 > " + MAX_WINDOW_DAYS + " 天（政策见 docs/TESTING-STRATEGY.md §4.3）");
+    console.error(P + "共 " + problems.length + " 处问题：形状非法、隔离窗口 > " + MAX_WINDOW_DAYS + " 天或（--strict）SLA 已过期（政策见 docs/TESTING-STRATEGY.md §4.3）");
     return 1;
   }
   if (!argv.includes("--json")) {

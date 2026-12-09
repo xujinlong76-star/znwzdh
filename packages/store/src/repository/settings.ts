@@ -67,7 +67,7 @@ export interface UserSettingsRecord extends ExtendedUserPreferences {
   updatedAt: number;
 }
 
-export type UserSettingsPatch = Partial<Omit<UserSettingsRecord, "identity" | "updatedAt">>;
+export type UserSettingsPatch = { [K in Exclude<keyof UserSettingsRecord, "identity" | "updatedAt">]?: UserSettingsRecord[K] | undefined };
 
 export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
   defaultSearchEngine: "internal",
@@ -91,6 +91,7 @@ const VALID_DENSITIES = new Set<CardDensityMode>(["comfortable", "compact", "min
 const VALID_SHORTCUTS = new Set<SpotlightShortcutMode>(["mod+k", "slash", "both"]);
 const VALID_RETENTION_DAYS = new Set<HistoryRetentionDays>([30, 90, 180, 365]);
 
+/** 解析扩展偏好 JSON：坏值或非法枚举收敛成默认值，不抛错。 */
 export function parseExtendedPreferences(raw: unknown): ExtendedUserPreferences {
   if (!raw) return { ...DEFAULT_EXTENDED_PREFERENCES };
   let parsed: Record<string, unknown> = {};
@@ -210,6 +211,7 @@ export async function listCustomHistoryRetention(
   return out;
 }
 
+/** 取某身份的设置；无行返回带默认值的记录（updatedAt=0）。 */
 export async function getUserSettings(repo: Repository, identity: string): Promise<UserSettingsRecord> {
   const row = (
     await repo.raw(
@@ -236,6 +238,7 @@ export async function getUserSettings(repo: Repository, identity: string): Promi
   };
 }
 
+/** 更新用户设置：读 - 合并 - 写在同一事务内防并发丢更新；无行时先建默认值再写。 */
 export async function updateUserSettings(
   repo: Repository,
   identity: string,
@@ -312,6 +315,7 @@ export async function updateUserSettings(
   });
 }
 
+// 删除某身份的设置行
 export async function deleteUserSettings(repo: Repository, identity: string): Promise<void> {
   await repo.run("DELETE FROM user_settings WHERE identity = ?", [identity]);
 }

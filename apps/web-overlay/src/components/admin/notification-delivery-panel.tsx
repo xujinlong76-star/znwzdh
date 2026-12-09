@@ -73,6 +73,7 @@ const DELIVERY_META: Record<DeliveryStatus, { label: string; className: string }
 
 const PAGE_SIZE = 25
 
+// 时间戳转本地「年月日 时:分:秒」；空值或非法时间显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
   try {
@@ -82,10 +83,16 @@ function formatTime(ts: number | null): string {
   }
 }
 
+// 取通知错误的展示文案：无错误返回空串
 function errorMessage(err: unknown): string {
   return err ? describeDegrade(err).message : ''
 }
 
+/**
+ * 管理员通知投递面板：通知收件箱与投递记录两张分页列表，支持按状态筛选。
+ * 两路请求各带代数，旧响应不得覆盖新结果。
+ * @returns 通知投递管理面板
+ */
 export function NotificationDeliveryPanel() {
   const [inbox, setInbox] = useState<AdminNotification[]>([])
   const [inboxUnread, setInboxUnread] = useState(0)

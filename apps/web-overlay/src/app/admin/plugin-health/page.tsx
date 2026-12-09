@@ -10,7 +10,7 @@
  */
 
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, ChevronRight, Gauge, LayoutDashboard, ShieldAlert, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, Gauge, LayoutDashboard, ListChecks, ShieldAlert, Sparkles, Wand2 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -35,18 +35,21 @@ const PluginUrlHealthPanel = dynamic(
   },
 )
 
+/**
+ * 插件体检工作台页：网址智能体检与 AI 自愈。
+ */
 export default function AdminPluginHealthPage() {
   return (
     <div className="space-y-6">
       {/* 顶部面包屑与全站快速导览 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground border-b pb-3">
         <nav className="flex items-center gap-1.5 flex-wrap" aria-label="面包屑导航">
-          <Link href="/admin" className="hover:text-foreground transition-colors flex items-center gap-1">
+          <Link href="/admin" className="hover:text-foreground transition-colors inline-flex min-h-6 items-center gap-1 py-1">
             <LayoutDashboard className="h-3.5 w-3.5" />
             <span>管理后台</span>
           </Link>
           <ChevronRight className="h-3 w-3 text-muted-foreground" />
-          <Link href="/admin/plugins" className="hover:text-foreground transition-colors">
+          <Link href="/admin/plugins" className="hover:text-foreground transition-colors inline-flex min-h-6 items-center py-1">
             插件生态治理
           </Link>
           <ChevronRight className="h-3 w-3 text-muted-foreground" />
@@ -64,6 +67,12 @@ export default function AdminPluginHealthPage() {
             <Link href="/admin/plugins">
               <BookOpen className="h-3.5 w-3.5 mr-1" />
               插件列表
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild className="h-7 text-xs px-2.5">
+            <Link href="/admin/plugin-health/jobs">
+              <ListChecks className="h-3.5 w-3.5 mr-1" />
+              体检任务
             </Link>
           </Button>
         </div>

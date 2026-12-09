@@ -14,8 +14,15 @@
  *   node scripts/check-isr-routes.mjs --live --base=https://…   # 线上形态抽查
  *
  * --live 校验的是「产物跑起来之后」的表现：ISR 族页面必须带
- * `cache-control: s-maxage`（没有就说明退化成了每次请求现渲），且不得 5xx；
+ * `cache-control: s-maxage`，且不得 5xx；
  * `/category/{slug}?page=N` 必须被配置层 308 到 `/p/{N}`（旧形态是已收录 URL）。
+ *
+ * 取数模型（2026-12-07 三轮实测后修正）：按需生成（未预渲染）的首个响应
+ * 本身不带 s-maxage——Next 16 把它当作一次生成而非一次缓存命中，哪怕该页
+ * 随后就进了路由缓存；只有预渲染快照与缓存命中才带 s-maxage。所以门禁对
+ * 每个样本先探一次（触发生成），首探无 s-maxage 时再探一次断言——第二探
+ * 仍无 s-maxage 才判「退化成了每次请求现渲」。这不是放宽：真动态路由
+ * 第二探同样 no-store，照样红灯；断言的仍是“这一页进了 ISR 缓存”。
  *
  * `--min-checked=N`（默认 1）是 --live 的覆盖率下限：抽查页数不足 N 直接红灯。
  * 空 sitemap / 中枢未起 / base 指错时，每个族只会打一行「跳过」，
@@ -74,7 +81,7 @@
  */
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   analyzeHtml,
@@ -86,6 +93,7 @@ import {
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--') && !a.includes('=')));
+// 取 --name=value 形式的命令行参数值，缺失返回默认值
 const valueOf = (name, dflt = null) => {
   const hit = argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : dflt;
@@ -196,6 +204,7 @@ const ISR_RENDER_CHAIN = [
   'apps/web-overlay/src/app/marketplace/author/[key]/page.tsx',
 ];
 
+// 检查收录型渲染链文件是否调用了 siteOrigin()（缺配置时会让静态路径退化/500）
 function checkRenderChain(srcRoot = SRC_ROOT) {
   const failures = [];
   for (const rel of ISR_RENDER_CHAIN) {
@@ -219,6 +228,7 @@ function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
+// 读 JSON 文件：不存在或解析失败返回 null
 function readJson(path) {
   if (!existsSync(path)) return null;
   try {
@@ -228,6 +238,9 @@ function readJson(path) {
   }
 }
 
+// 检查白名单路由源码：必须有缓存语义（旧口径 export const revalidate = N，或
+// Cache Components 口径：hubGet/hubGetProbe 数据层缓存 / 'use cache' + cacheLife），
+// 不得声明 force-dynamic，签名不得读 searchParams
 function checkSource(srcRoot = SRC_ROOT) {
   const failures = [];
   for (const { route, src } of WHITELIST) {
@@ -237,8 +250,32 @@ function checkSource(srcRoot = SRC_ROOT) {
       continue;
     }
     const body = stripComments(readFileSync(file, 'utf8'));
-    if (!/export\s+const\s+revalidate\s*=\s*\d+/.test(body)) {
-      failures.push(`${route}：缺少 \`export const revalidate = N\`（没有它就不是 ISR）`);
+    // Cache Components 迁移后段级 revalidate 已移除：缓存分档由数据层承担
+    // （hubGet/hubGetProbe 的 Data Cache，或 'use cache' + cacheLife）。
+    // 两种口径任一在场即认；产物侧的 ● 分类仍由 prerender-manifest 检查兜底。
+    const hasSegmentRevalidate = /export\s+const\s+revalidate\s*=\s*\d+/.test(body);
+    const cachePattern = /\bhubGet(Probe)?\s*[<(]|['"]use cache['"]|\bcacheLife\s*\(/;
+    let hasDataLayerCache =
+      cachePattern.test(body) ||
+      // 取数已收进 @/lib/server 数据层模块的页面（loadSitesPage/loadCategories 等）：
+      // 缓存分档在那些模块里（hubGet Data Cache），页面文件本身看不到 hubGet 调用。
+      /from\s+['"]@\/lib\/server\//.test(body);
+    if (!hasDataLayerCache) {
+      // 同目录数据模块也是数据层：/sites 的取数在同级 sites-directory.tsx 里
+      // （hubGet revalidate=60），页面只 import loadSitesPage。跟一层相对导入。
+      for (const m of body.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+        const base = resolve(dirname(file), m[1]);
+        const cand = [`${base}.tsx`, `${base}.ts`, join(base, 'index.tsx'), join(base, 'index.ts')].find((p) => existsSync(p));
+        if (cand && cachePattern.test(stripComments(readFileSync(cand, 'utf8')))) {
+          hasDataLayerCache = true;
+          break;
+        }
+      }
+    }
+    if (!hasSegmentRevalidate && !hasDataLayerCache) {
+      failures.push(
+        `${route}：缺少缓存语义（既无 \`export const revalidate = N\`，也无 hubGet 数据层缓存 / 'use cache'）——没有它就不是 ISR`,
+      );
     }
     if (/export\s+const\s+dynamic\s*=\s*['"]force-dynamic['"]/.test(body)) {
       failures.push(`${route}：声明了 force-dynamic，与 ISR 冲突`);
@@ -247,6 +284,26 @@ function checkSource(srcRoot = SRC_ROOT) {
       failures.push(
         `${route}：签名里读了 searchParams —— 按需生成会抛 DYNAMIC_SERVER_USAGE（生产 500）。把查询语义迁到路径段或独立路由。`,
       );
+    }
+    // PERF-NEW-01：白名单路由的段链上不得出现 loading.tsx（Cache Components 下
+    // 它把路由变成 PPR：静态壳 + 流式洞按需恢复，产物 compute=resuming，ISR 语义
+    // 名存实亡）。产物侧已接受 resuming（见 checkBuild 的 okCompute），所以这层
+    // 拦截必须在源码侧：沿段链自路由目录逐级上查到 src/app，任一 loading.* 即红灯。
+    // DP-17（2026-12-07）删掉的三处 loading.tsx 就是靠这条钉子不再悄悄回来。
+    const APP_ROOT = 'apps/web-overlay/src/app';
+    let segDir = dirname(src);
+    for (;;) {
+      for (const loading of ['loading.tsx', 'loading.ts', 'loading.jsx', 'loading.js']) {
+        if (existsSync(resolve(srcRoot, segDir, loading))) {
+          failures.push(
+            `${route}：${segDir}/${loading} 存在 —— 带 loading 的收录路由落成 PPR（compute=resuming），流式洞会让本路由的 ISR 语义名存实亡；删掉它，或把该路由移出白名单`,
+          );
+        }
+      }
+      if (segDir === APP_ROOT) break;
+      const parent = dirname(segDir);
+      if (parent === segDir || !parent.startsWith(APP_ROOT)) break;
+      segDir = parent;
     }
   }
   return failures;
@@ -265,6 +322,7 @@ function checkSource(srcRoot = SRC_ROOT) {
  */
 const LOCAL_ORIGIN_ASSET = /http:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1])(?::\d+)?\/[^\s"'<>]*/i;
 
+// 检查永久快照产物里是否烤进了本机地址（缺 NAVHUB_SITE_URL 时的兜底地址，无自愈周期）
 function checkPermanentSnapshots(dist, staticRoutes) {
   const failures = [];
   // 参照地址：产物里烤进去的本机地址是不是「兜底值」，取决于构建期到底有没有配
@@ -295,6 +353,7 @@ function checkPermanentSnapshots(dist, staticRoutes) {
   return failures;
 }
 
+// 对照构建产物检查 ISR 白名单：退化为动态渲染、源码违规或永久快照烤进本机地址都记失败；返回 1 表示未通过
 function checkBuild() {
   const distDir = process.env.NEXT_DIST_DIR || '.next';
   const dist = resolve(ROOT, 'apps/web', distDir);
@@ -308,12 +367,19 @@ function checkBuild() {
 
   const rows = [];
   const failures = [];
+  // Cache Components（cacheComponents: true）下带 loading.tsx 的路由是 PPR：
+  // 静态壳预渲染、动态洞按需恢复，compute=resuming。数据层缓存语义已由
+  // checkSource 逐条核查（无 hubGet/'use cache'/cacheLife 照样红灯），
+  // 所以 resuming 在此等同按需 ISR；其它 compute 值与 ƒ 仍红灯。
+  // 注意：resuming 在产物侧放行，不等于 loading.tsx 合法——白名单路由的
+  // loading.tsx 回归由 checkSource 的段链拦截（PERF-NEW-01），不在此处兜底。
+  const okCompute = new Set(['initial isr blocking', 'blocking', 'resuming']);
   for (const { route } of WHITELIST) {
     const entry = dynamic[route];
     const prerendered = Object.keys(staticRoutes).some((p) => p === route || p.startsWith(`${route}/`));
     if (entry) {
       rows.push(['●', route, `compute=${entry.compute ?? 'blocking'}`]);
-      if (entry.compute && entry.compute !== 'initial isr blocking' && entry.compute !== 'blocking') {
+      if (entry.compute && !okCompute.has(entry.compute)) {
         failures.push(`${route}：prerender-manifest 里 compute=${entry.compute}，不是按需 ISR`);
       }
     } else if (prerendered) {
@@ -342,6 +408,7 @@ function checkBuild() {
 
 const TIMEOUT_MS = Number(valueOf('timeout', '15000')) || 15000;
 
+// 探查一个 URL：取状态码、缓存头与跳转地址；body=true 且为 2xx/3xx HTML 时才读正文（带超时）
 async function probe(base, path, { body = false } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -410,6 +477,7 @@ function localOriginAssetFindings(html, pageUrl) {
   return [...found];
 }
 
+// 抓 sitemap.xml 文本；非 2xx 抛错
 async function fetchSitemapXml(base) {
   const res = await fetch(`${base}/sitemap.xml`, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
   if (!res.ok) throw new Error(`sitemap.xml HTTP ${res.status}`);
@@ -440,6 +508,7 @@ export function sitemapEntries(xml) {
   });
 }
 
+// 从 sitemap XML 里提取全部路径
 function pathsFromSitemapXml(xml) {
   return sitemapEntries(xml).map((e) => e.path);
 }
@@ -455,6 +524,14 @@ function pathsFromSitemapXml(xml) {
  */
 export const CONTRACT_KINDS_DEFAULT = ['meta', 'canonical', 'og', 'robots', 'jsonld'];
 
+/**
+ * 对一页 HTML 做契约层检查，只返回指定种类的 issue；可索引页缺 JSON-LD 时单独补一条。
+ * @param html 页面 HTML
+ * @param url 页面 URL
+ * @param kinds 要检查的契约种类集合
+ * @param expectIndexable 是否期望进索引
+ * @returns 命中 issue 列表
+ */
 export function contractFindings(html, url, kinds, { expectIndexable = true } = {}) {
   const page = analyzeHtml(html, url);
   const issues = auditPageDetailed(page, { expectIndexable }).filter((i) => kinds.has(i.kind));
@@ -515,6 +592,10 @@ export function pickSample(items, count, rotateKey, salt = '') {
   return out;
 }
 
+/**
+ * 入口 --live：按 sitemap 抽样抓各族真实页面并做契约检查（支持 --rotate 轮换取样）。
+ * 取不到 sitemap 或基 URL 非法返回 1；只发本站 GET 请求。
+ */
 async function checkLive() {
   const base = (valueOf('base') ?? process.env.NAVHUB_SITE_URL ?? 'http://localhost:3000')
     .trim()
@@ -581,7 +662,12 @@ async function checkLive() {
     }
     for (const path of sample) {
       checked += 1;
-      const r = await probe(base, path, { body: true });
+      // 先暖后断言：按需生成的首探是生成响应（不带 s-maxage），第二探才是
+      // 缓存命中。首探已带 s-maxage（预渲染快照）时不再多探；5xx 不重探。
+      let r = await probe(base, path, { body: true });
+      if (!/s-maxage=\d+/.test(r.cacheControl) && r.status < 500) {
+        r = await probe(base, path, { body: true });
+      }
       const allow = paged ? [200, 404] : [200];
       // 分页族还有第三种合法裁决：页码归一后不是本页时，页面自己 permanentRedirect
       // 回归一后的 URL。seed 数据不足一页时（实测：新库 57 个站点、每页 60 个 ⇒

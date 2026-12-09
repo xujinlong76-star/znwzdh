@@ -8,7 +8,7 @@
  * 保证 feed 里的链接与站内链接、结构化数据指向同一地址。
  */
 
-export interface FeedSite {
+interface FeedSite {
   id: string
   title: string
   description?: string | null
@@ -16,7 +16,7 @@ export interface FeedSite {
   createdAt?: number
 }
 
-export interface FeedInput {
+interface FeedInput {
   origin: string
   title: string
   description?: string | null
@@ -38,10 +38,16 @@ const XML_ESCAPES: Record<string, string> = {
 /** XML 1.0 合法字符之外的 C0 控制符（换行/制表符保留） */
 const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g
 
+/**
+ * 转义 XML 特殊字符：先去掉非法 XML 字符，再转义 & < > " '。
+ * @param value 原始文本
+ * @returns 可安全写入 XML 的文本
+ */
 export function escapeXml(value: string): string {
   return value.replace(INVALID_XML_CHARS, '').replace(/[&<>"']/g, (ch) => XML_ESCAPES[ch]!)
 }
 
+// 毫秒时间戳转 RFC 822 日期串（RSS pubDate 用）；无效值返回 null
 function toRfc822(ms: number | undefined): string | null {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return null
   const date = new Date(ms)
@@ -49,6 +55,16 @@ function toRfc822(ms: number | undefined): string | null {
   return date.toUTCString()
 }
 
+/**
+ * 生成站点收录 RSS 2.0 feed：频道信息加最近收录的站点条目（默认 50 条）。
+ * @param origin 站点根地址
+ * @param title 频道标题
+ * @param description 频道描述
+ * @param sites 收录站点（须有 id 与标题才入选）
+ * @param lastBuildDate 最后构建时间，默认当前时间
+ * @param limit 最多条目数，默认 50
+ * @returns RSS 2.0 XML 文本
+ */
 export function buildSiteFeedXml({
   origin,
   title,

@@ -17,6 +17,10 @@ describe('用户中心身份归一', () => {
     expect(canonicalUserId({ id: '999' })).toBe('github:999')
   })
 
+  it('better-auth providerId credential 归一为 credentials（DS1204-D）', () => {
+    expect(canonicalUserId({ id: 'baUser1', provider: 'credential' })).toBe('credentials:baUser1')
+  })
+
   it('空身份返回 null', () => {
     expect(canonicalUserId(null)).toBeNull()
     expect(canonicalUserId({})).toBeNull()

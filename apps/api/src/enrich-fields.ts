@@ -35,6 +35,12 @@ export interface EnrichSelection {
 
 const FIELD_SET = new Set<string>(ENRICH_FIELD_KEYS);
 
+/**
+ * 按请求挑选富化字段：只取有来源信息的字段，缺失 / 空值记入 skipped，未知字段记入 ignoredFields。
+ * @param result 富化结果
+ * @param requested 请求的字段列表，缺省取全部
+ * @returns 应用的字段、跳过原因与忽略的字段
+ */
 export function selectEnrichmentFields(
   result: EnrichmentResult,
   requested?: readonly string[] | null,

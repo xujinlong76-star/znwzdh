@@ -1,13 +1,13 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export interface SubtitleToken {
+interface SubtitleToken {
   word: string
   startSec: number
   endSec: number
   isTerm?: boolean
 }
 
-export interface AlignedSubtitleCue {
+interface AlignedSubtitleCue {
   id: string
   startSec: number
   endSec: number
@@ -16,7 +16,7 @@ export interface AlignedSubtitleCue {
   tokens: SubtitleToken[]
 }
 
-export interface TechnicalTermDefinition {
+interface TechnicalTermDefinition {
   term: string
   category: 'cloud-native' | 'network' | 'storage' | 'security' | 'architecture'
   chineseName: string
@@ -107,13 +107,15 @@ export function tokenizeSubtitles(text: string, startSec: number, endSec: number
 
 /**
  * Transforms raw transcript items into bilingual aligned cues with word tokens.
+ *
+ * 译文诚实原则（U-3 G2）：没有真实译文时 targetText 为空字符串，
+ * 绝不把原文加上「译: 」前缀冒充译文。UI 只在 targetText 非空时渲染译文行。
  */
 export function buildAlignedBilingualCues(
   transcript: VideoTranscriptItem[],
-  defaultTargetPrefix: string = '译'
 ): AlignedSubtitleCue[] {
   return transcript.map((item, idx) => {
-    const targetText = item.translation || `${defaultTargetPrefix}: ${item.text}`
+    const targetText = item.translation?.trim() ? item.translation : ''
     const tokens = tokenizeSubtitles(item.text, item.startSec, item.endSec)
 
     return {

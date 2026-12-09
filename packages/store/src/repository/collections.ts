@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
 import {
   type Collection,
@@ -20,16 +21,17 @@ export interface CollectionItemDetail {
   enabled: boolean;
 }
 
+/** 新建或更新专题：按 slug 判存在；传 sites 时全量替换成员（去重、只留存在的站点）。 */
 export async function upsertCollection(repo: Repository, input: {
   id?: string;
   slug: string;
   title: string;
-  description?: string | null;
-  kind?: CollectionKind;
-  icon?: string | null;
-  sort?: number;
-  enabled?: boolean;
-  sites?: Array<string | { site: string; note?: string | null; sort?: number }>;
+  description?: string | null | undefined;
+  kind?: CollectionKind | undefined;
+  icon?: string | null | undefined;
+  sort?: number | undefined;
+  enabled?: boolean | undefined;
+  sites?: Array<string | { site: string; note?: string | null | undefined; sort?: number | undefined }> | undefined;
 }): Promise<Collection> {
   const slug = input.slug.trim();
   if (!slug) throw new Error("专题 slug 不能为空");
@@ -83,6 +85,7 @@ export async function upsertCollection(repo: Repository, input: {
   return saved;
 }
 
+// 列专题（附有效站点数）；默认只列启用的
 export async function listCollections(repo: Repository, onlyEnabled = true): Promise<Collection[]> {
   const where = onlyEnabled ? `WHERE c.enabled = ${repo.enabledLiteral}` : "";
   const sql =
@@ -97,6 +100,7 @@ export async function listCollections(repo: Repository, onlyEnabled = true): Pro
   return rows.map(rowToCollection);
 }
 
+// 按 slug 取专题（附有效站点数）；找不到返回 null
 export async function getCollectionBySlug(repo: Repository, slug: string): Promise<Collection | null> {
   const sql =
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
@@ -109,6 +113,7 @@ export async function getCollectionBySlug(repo: Repository, slug: string): Promi
   return row ? rowToCollection(row) : null;
 }
 
+// 按 id 取专题（附有效站点数）；找不到返回 null
 export async function getCollectionById(repo: Repository, id: string): Promise<Collection | null> {
   const sql =
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
@@ -121,17 +126,18 @@ export async function getCollectionById(repo: Repository, id: string): Promise<C
   return row ? rowToCollection(row) : null;
 }
 
+/** 更新专题：slug 改名冲突抛错；无字段可改时直接返回原记录，找不到返回 null。 */
 export async function updateCollection(
   repo: Repository,
   id: string,
   patch: {
-    slug?: string;
-    title?: string;
-    description?: string | null;
-    kind?: CollectionKind;
-    icon?: string | null;
-    sort?: number;
-    enabled?: boolean;
+    slug?: string | undefined;
+    title?: string | undefined;
+    description?: string | null | undefined;
+    kind?: CollectionKind | undefined;
+    icon?: string | null | undefined;
+    sort?: number | undefined;
+    enabled?: boolean | undefined;
   },
 ): Promise<Collection | null> {
   const current = await getCollectionById(repo, id);
@@ -193,6 +199,7 @@ export async function updateCollection(
   return getCollectionById(repo, id);
 }
 
+// 删除专题及全部成员行；不存在返回 false
 export async function deleteCollection(repo: Repository, id: string): Promise<boolean> {
   const col = await getCollectionById(repo, id);
   if (!col) return false;
@@ -204,6 +211,7 @@ export async function deleteCollection(repo: Repository, id: string): Promise<bo
   return true;
 }
 
+// 列专题内启用的站点（按专题内排序），附成员备注与排序值
 export async function listCollectionSites(repo: Repository, slug: string): Promise<CollectionSiteItem[]> {
   const col = await repo.getCollectionBySlug(slug);
   if (!col) return [];
@@ -214,7 +222,7 @@ export async function listCollectionSites(repo: Repository, slug: string): Promi
     " WHERE ci.collection_id = ? AND s.enabled = " + repo.enabledLiteral + " AND s.deleted_at IS NULL" +
     " GROUP BY s.id ORDER BY MIN(ci.sort) ASC, s.title ASC";
   const rows = await repo.raw(sql, [col.id]);
-  return rows.map((row: Record<string, any>) => {
+  return rows.map((row: DbRow) => {
     const site = rowToSite(row);
     return {
       ...site,
@@ -224,6 +232,7 @@ export async function listCollectionSites(repo: Repository, slug: string): Promi
   });
 }
 
+// 列专题成员明细（含已删 / 停用站点的标题与 URL 占位）
 export async function listCollectionItemsDetail(repo: Repository, collectionId: string): Promise<CollectionItemDetail[]> {
   const rows = await repo.raw(
     "SELECT ci.site_id, ci.sort, ci.note, s.title, s.url, s.icon_key, s.enabled " +
@@ -233,7 +242,7 @@ export async function listCollectionItemsDetail(repo: Repository, collectionId: 
       "ORDER BY ci.sort ASC, ci.site_id ASC",
     [collectionId],
   );
-  return rows.map((r: Record<string, any>) => ({
+  return rows.map((r: DbRow) => ({
     siteId: String(r.site_id),
     sort: Number(r.sort ?? 0),
     note: r.note != null ? String(r.note) : null,
@@ -244,12 +253,13 @@ export async function listCollectionItemsDetail(repo: Repository, collectionId: 
   }));
 }
 
+/** 往专题加站点：已存在则更新备注 / 排序；新成员排序默认取当前最大 +1；判存与取号在同一事务内防并发双写。 */
 export async function addCollectionItem(
   repo: Repository,
   collectionId: string,
   siteId: string,
   note?: string | null,
-  sort?: number,
+  sort?: number | undefined,
 ): Promise<void> {
   // SELECT 判在否 + MAX(sort) 取号 + INSERT 必须原子：裸跑时并发双写会
   // ① 都读到「不存在」都走 INSERT → 同 (collection,site) 插两行/撞约束
@@ -287,11 +297,12 @@ export async function addCollectionItem(
   });
 }
 
+// 改专题成员的备注 / 排序；成员不存在返回 false
 export async function updateCollectionItem(
   repo: Repository,
   collectionId: string,
   siteId: string,
-  patch: { note?: string | null; sort?: number },
+  patch: { note?: string | null | undefined; sort?: number | undefined },
 ): Promise<boolean> {
   const existing = (await repo.raw(
     "SELECT sort, note FROM collection_items WHERE collection_id = ? AND site_id = ? LIMIT 1",
@@ -309,11 +320,13 @@ export async function updateCollectionItem(
   return true;
 }
 
+// 从专题移除站点（恒返回 true，不存在也不报错）
 export async function removeCollectionItem(repo: Repository, collectionId: string, siteId: string): Promise<boolean> {
   await repo.run("DELETE FROM collection_items WHERE collection_id = ? AND site_id = ?", [collectionId, siteId]);
   return true;
 }
 
+// 列某站点所属的专题（附成员备注与排序值）；默认只列启用的
 export async function listSiteCollections(
   repo: Repository,
   siteId: string,
@@ -327,7 +340,7 @@ export async function listSiteCollections(
     `WHERE ci.site_id = ? ${where} ` +
     `ORDER BY c.sort ASC, c.title ASC`;
   const rows = await repo.raw(sql, [siteId]);
-  return rows.map((r: Record<string, any>) => ({
+  return rows.map((r: DbRow) => ({
     ...rowToCollection(r),
     collectionNote: r.collection_note != null ? String(r.collection_note) : null,
     collectionSort: Number(r.collection_sort ?? 0),

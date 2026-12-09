@@ -1,116 +1,188 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useDramaRankings } from "@/hooks/useDramaData";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { normalizeDramaTitle } from "@/lib/watchlist";
 import { safeHref } from "@/lib/safe-url";
-import type { DramaRankingsResponse } from "@/lib/rest-contracts.generated";
-
-/** 一条榜单记录（与 GET /api/drama/rankings 的 entries[] 同形）。 */
-export type RankingEntry = DramaRankingsResponse["lists"][number]["entries"][number];
+import { WatchlistAddButton } from "@/components/watchlist-add-button";
+import type { DramaDataState } from "@/hooks/useDramaData";
+import {
+  deriveUnifiedRankings,
+  formatDramaMetricValue,
+  groupSequels,
+  sequelLinksFor,
+  type DramaUnifiedResponse,
+  type UnifiedDrama,
+} from "@/lib/drama-unified";
 
 /**
- * 真榜单区块（/drama 内，U-D1）。
+ * 真榜单区块（/drama 内，U-D1；2026-11-30 短剧重构 P2-4 切到统一 JSON）。
  *
- * 数据来自 GET /api/drama/rankings（drama_rankings_refresh 任务每日抓
- * 搜短剧热播 / 热搜 / 收藏榜存快照）。客户端取数、失败不挂页：
- * - 抓取失败时后端下发上一日快照并标 stale，这里如实写“展示上一日快照”；
- * - 从未抓到过时 status empty，这里只留一行说明，不编榜单。
+ * 数据来自 GET /api/drama/unified 的每日快照（构建时清洗产物），不再拉
+ * 三路 live（useDramaRankings / /api/hub/drama/rankings 保留作回退/调试，
+ * /drama 页不再使用）。展示层只做重组：
+ * - 热播榜 = chart.metricType 'heat'，按构建时已排好的 chart.rank；
+ * - 热搜榜 = chart.metricType 'search_index'，按 chart.rank；
+ * - 收藏榜 = chart.favorites 有值的剧按收藏数降序（统一 JSON 没有独立
+ *   收藏榜单，榜首数字是快照内排序位次，不是源站原榜名次，见页头数据口径）。
+ * 数字只写快照给的：缺失留空、不编热度。本地清单里在追的剧贴“在追”角标
+ * （按归一化剧名匹配）。续季互链（P1-5）：同一 normalizedBaseTitle 的
+ * 其它季在行内互链，点开清掉页内筛选、滚到对应季的卡片。
  *
- * 诚实口径：
- * - 数字只写榜单页给的：主数字是各榜左下角浮层（热度 / 热搜 / 收藏），
- *   评分、收藏、分享、点赞只写 meta 行里有的，缺失的留空、不拿别的数凑；
- * - 排名就是榜单出现顺序（前三名徽章数字已核对）；行链搜短剧详情页；
- * - 本地清单里在追的剧贴“在追”角标（按归一化剧名匹配）。
+ * 与 live 的差异（预期、非 bug）：统一 JSON 是每日快照、live 是实时；
+ * 快照自 2026-11-30 起带 isPeakMetric 口径标注（原始 metric 文本含
+ * “最高热度”的行，E 线补进统一 JSON），峰值行贴「历史峰值·待复核」
+ * 徽章（带 title 悬停说明，2026-11-30 真机复核 ISSUE-2：C 线文案收敛时删掉的旧版说明按 6675b4e9 原样补回）；不带评分/分享/详情页链接以外的来源字段——差异清单见 C 线回报。
  */
 
 const TABS = [
-  { kind: "rebo", label: "热播榜" },
-  { kind: "reso", label: "热搜榜" },
-  { kind: "shoucang", label: "收藏榜" },
+  { kind: "heat", label: "热播榜" },
+  { kind: "search", label: "热搜榜" },
+  { kind: "favorites", label: "收藏榜" },
 ] as const;
 
 type RankingKind = (typeof TABS)[number]["kind"];
 
-function formatDataDate(fetchedAt: number | null): string {
-  if (!fetchedAt) return "暂无";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(fetchedAt));
-}
-
-/** 一行的副数字：只拼榜单 meta 行里有的，缺失的跳过、不凑数。 */
-function secondaryText(entry: RankingEntry): string {
+/** 一行的副数字：只拼快照里有的，缺失的跳过、不凑数。 */
+function secondaryText(drama: UnifiedDrama): string {
   const parts: string[] = [];
-  if (entry.rating !== null) parts.push(`评分 ${entry.rating}`);
-  if (entry.favorites !== null) parts.push(`${entry.favorites}万收藏`);
-  if (entry.shares !== null) parts.push(`${entry.shares}万分享`);
-  if (entry.likes !== null) parts.push(`${entry.likes}万次点赞`);
-  if (entry.totalEpisodes !== null) parts.push(`全 ${entry.totalEpisodes} 集`);
+  if (drama.chart?.favorites !== undefined && drama.chart.favorites !== null) {
+    parts.push(`${drama.chart.favorites}收藏`);
+  }
+  if (drama.chart?.likes !== undefined && drama.chart.likes !== null) {
+    parts.push(`${drama.chart.likes}次点赞`);
+  }
+  if (drama.totalEpisodes !== undefined && drama.totalEpisodes !== null) {
+    parts.push(`共 ${drama.totalEpisodes} 集`);
+  }
   return parts.join(" / ");
 }
 
+// 榜单行：前三名高亮，追剧中的剧标「在追」，热度缺失不编数
 function RankingRow({
-  entry,
+  drama,
+  position,
+  kind,
   watching,
+  sequels,
+  onSequelNavigate,
 }: {
-  entry: RankingEntry;
+  drama: UnifiedDrama;
+  /** 行内位次：热播/热搜取 chart.rank；收藏榜取快照内排序位次。 */
+  position: number;
+  kind: RankingKind;
   watching: boolean;
+  sequels: UnifiedDrama[];
+  onSequelNavigate: (dramaId: string) => void;
 }) {
-  const top3 = entry.rank <= 3;
+  const top3 = position <= 3;
+  const metricLabel = kind === "search" ? "热搜" : kind === "favorites" ? "收藏" : "热度";
+  const mainMetric =
+    kind === "favorites"
+      ? drama.chart?.favorites !== undefined && drama.chart.favorites !== null
+        ? `${drama.chart.favorites}${metricLabel}`
+        : "收藏未公布"
+      : drama.chart
+        ? `${formatDramaMetricValue(drama.chart.metricValue)}${metricLabel}`
+        : "热度未公布";
+  const titleNode = drama.externalUrl ? (
+    <a
+      href={safeHref(drama.externalUrl)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="min-w-0 truncate text-sm font-semibold text-zinc-900 underline-offset-2 hover:underline dark:text-zinc-100"
+      title={`${drama.title} · 去搜短剧看详情`}
+    >
+      {drama.title}
+    </a>
+  ) : (
+    <span className="min-w-0 truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100" title={drama.title}>
+      {drama.title}
+    </span>
+  );
   return (
-    <li className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    // 榜单行不设 id 锚点：续季互链只锚到热门剧网格的卡片（id=`drama-${dr_ id}`），
+    // 同一部剧在榜单与网格各出现一次时锚点必须唯一。
+    // min-w-0：grid item 默认 min-width:auto 会按最长不换行标题（truncate 的
+    // nowrap 全文宽）把轨道顶宽，390 视口溢出 7px（2026-11-30 真机复核 ISSUE-3
+    // 实测：行宽 381 > 轨道 358；只给行加 min-width:0 后 docScrollWidth 397→390）。
+    <li className="flex min-w-0 items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <span
-        aria-label={`第 ${entry.rank} 名`}
+        aria-label={`第 ${position} 名`}
         className={
           top3
             ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
             : "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
         }
       >
-        {entry.rank}
+        {position}
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2">
-          <a
-            href={safeHref(entry.detailUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-w-0 truncate text-sm font-semibold text-zinc-900 underline-offset-2 hover:underline dark:text-zinc-100"
-            title={`${entry.title} · 去搜短剧看详情`}
-          >
-            {entry.title}
-          </a>
+          {titleNode}
           {watching && (
             <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">
               在追
             </span>
           )}
-          {entry.genre && (
+          {(drama.genres ?? []).length > 0 && (
             <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-              {entry.genre}
+              {drama.genres[0]}
+            </span>
+          )}
+          {drama.chart?.isPeakMetric === true && (
+            <span
+              className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              title="这是源站历史峰值、不是当日热度，数字待源站复核"
+            >
+              历史峰值·待复核
             </span>
           )}
         </p>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          {entry.metric !== null && entry.metricLabel !== null
-            ? `${entry.metric}万${entry.metricLabel}`
-            : "热度未公布"}
-          {secondaryText(entry) ? ` · ${secondaryText(entry)}` : ""}
+          {mainMetric}
+          {secondaryText(drama) ? ` · ${secondaryText(drama)}` : ""}
         </p>
+        {sequels.length > 0 && (
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            同系列：
+            {sequels.map((s) => (
+              <a
+                key={s.id}
+                href={`#drama-${s.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSequelNavigate(s.id);
+                }}
+                className="ml-1 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+              >
+                第 {s.season} 季
+              </a>
+            ))}
+          </p>
+        )}
+      </div>
+      <div className="shrink-0">
+        <WatchlistAddButton
+          reserved
+          defaultTitle={drama.title}
+          dramaId={drama.id}
+          disabled={watching}
+        />
       </div>
     </li>
   );
 }
 
-export function DramaRankingsSection() {
-  const rankings = useDramaRankings();
+export function DramaRankingsSection({
+  unified,
+  onSequelNavigate,
+}: {
+  unified: DramaDataState<DramaUnifiedResponse>;
+  onSequelNavigate: (dramaId: string) => void;
+}) {
   const { ready, entries } = useWatchlist();
-  const [tab, setTab] = useState<RankingKind>("rebo");
+  const [tab, setTab] = useState<RankingKind>("heat");
 
   const watchingTitles = useMemo(() => {
     if (!ready) return new Set<string>();
@@ -120,112 +192,95 @@ export function DramaRankingsSection() {
   return (
     <section aria-label="真榜单" className="mt-10">
       <h2 className="text-xl font-semibold">真榜单</h2>
-      {rankings.kind === "loading" ? (
+      {unified.kind === "loading" ? (
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400" aria-busy="true">
           正在加载真榜单…
         </p>
-      ) : rankings.kind === "failed" ? (
+      ) : unified.kind === "failed" ? (
         <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
           真榜单这次没加载出来，刷新页面再试；平台入口与热门剧不受影响。
         </p>
       ) : (
         <RankingsBody
-          data={rankings.data}
+          data={unified.data}
           tab={tab}
           onTab={setTab}
           watchingTitles={watchingTitles}
+          onSequelNavigate={onSequelNavigate}
         />
       )}
     </section>
   );
 }
 
+// 榜单主体：按当前榜切换列表，榜单过期时标明上一日快照
 function RankingsBody({
   data,
   tab,
   onTab,
   watchingTitles,
+  onSequelNavigate,
 }: {
-  data: DramaRankingsResponse;
+  data: DramaUnifiedResponse;
   tab: RankingKind;
   onTab: (kind: RankingKind) => void;
   watchingTitles: ReadonlySet<string>;
+  onSequelNavigate: (dramaId: string) => void;
 }) {
-  const list = data.lists.find((l) => l.kind === tab);
-  const dataDate = formatDataDate(data.fetchedAt);
+  const rankings = useMemo(() => deriveUnifiedRankings(data.items), [data.items]);
+  const groups = useMemo(() => groupSequels(data.items), [data.items]);
+  if (data.status === "empty" || data.items.length === 0) {
+    return (
+      <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+        真榜单暂无数据（本次快照为空），稍后再来。
+      </p>
+    );
+  }
+  const list = rankings[tab];
   return (
     <div>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        搜短剧公开榜单 · 数据日期 {dataDate} · 数字缺失留空，不编热度。
-      </p>
-      {data.status === "stale" && (
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          今日榜单未更新，展示上一日快照（数据日期 {dataDate}），排名可能已变。
-        </p>
-      )}
-      {data.status === "empty" ? (
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="榜单选择">
+        {TABS.map((t) => (
+          <button
+            key={t.kind}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.kind}
+            onClick={() => onTab(t.kind)}
+            className={
+              tab === t.kind
+                ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            }
+          >
+            {t.label}（{rankings[t.kind].length}）
+          </button>
+        ))}
+      </div>
+      {list.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-          真榜单暂无数据（今日抓取尚未成功），稍后再来。
+          这个榜本次快照暂无数据，稍后再来。
         </p>
       ) : (
         <>
-          <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="榜单选择">
-            {TABS.map((t) => (
-              <button
-                key={t.kind}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.kind}
-                onClick={() => onTab(t.kind)}
-                className={
-                  tab === t.kind
-                    ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-                    : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                }
-              >
-                {t.label}
-                {data.lists.find((l) => l.kind === t.kind)?.status === "stale" ? "（旧）" : ""}
-              </button>
+          <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {list.map((drama, idx) => (
+              <RankingRow
+                // dr_ id 是构建时稳定哈希，全局唯一；同一部剧在榜内只出现一次。
+                key={drama.id}
+                drama={drama}
+                position={tab === "favorites" ? idx + 1 : (drama.chart?.rank ?? idx + 1)}
+                kind={tab}
+                watching={watchingTitles.has(normalizeDramaTitle(drama.title))}
+                sequels={sequelLinksFor(drama, groups)}
+                onSequelNavigate={onSequelNavigate}
+              />
             ))}
-          </div>
-          {list === undefined || list.entries.length === 0 ? (
-            <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-              这个榜今日暂无数据，稍后再来。
-            </p>
-          ) : (
-            <>
-              {list.status === "stale" && (
-                <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">
-                  {list.label}今日未更新，展示上一日快照。
-                </p>
-              )}
-              <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {list.entries.map((entry) => (
-                  <RankingRow
-                    // entry.key 是归一化剧名：源榜单同一剧名可出现多次，
-                    // 裸 key 会撞车；rank 在榜内唯一，后缀保证唯一。
-                    key={`${entry.key}-${entry.rank}`}
-                    entry={entry}
-                    watching={watchingTitles.has(entry.key)}
-                  />
-                ))}
-              </ol>
-              <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                共 {list.entries.length} 部 · 来源：
-                <a
-                  href={safeHref(list.sourceUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline"
-                >
-                  {list.sourceName}
-                </a>
-                {list.droppedTitles > 0
-                  ? ` · ${list.droppedTitles} 行疑似截断标题未计入`
-                  : ""}
-              </p>
-            </>
-          )}
+          </ol>
+          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+            共 {list.length} 部
+            {tab === "favorites" ? " · 按快照内收藏数排序，不是源站收藏榜原榜" : ""}
+          </p>
         </>
       )}
     </div>

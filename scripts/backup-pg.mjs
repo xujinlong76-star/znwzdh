@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+// 解析命令行参数：--url/--out/--keep/--no-rotate/--docker；未知参数报错退出，--help 打印用法
 function parseArgs(argv) {
   // 与 backup.mjs 对齐：35 份覆盖 purge_trash 的 30 天回收站窗口
   const args = { url: null, out: null, keep: 35, rotate: true, docker: null };

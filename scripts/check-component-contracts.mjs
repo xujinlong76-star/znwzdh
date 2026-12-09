@@ -164,6 +164,7 @@ export function scanJsxAttributes(text, name) {
   return out;
 }
 
+// 递归收集指定目录下的全部 .tsx 文件
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -173,6 +174,10 @@ function walk(dir, out = []) {
   return out;
 }
 
+/**
+ * 入口：收集组件 props 声明并扫描全部调用点，必填 props 未传判违规。
+ * 只读扫描，不改源码。
+ */
 function main() {
   const files = walk(SRC);
   const sources = new Map(files.map((f) => [f, readFileSync(f, "utf8")]));

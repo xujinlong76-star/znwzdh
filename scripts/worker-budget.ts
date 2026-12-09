@@ -29,6 +29,13 @@ export const WORKER_CAP = 3;
 /** 低于该内存（GB）视为「紧张机器」，堆按预算折算 */
 export const CONSTRAINED_MEM_GB = 8;
 
+/**
+ * 按机器规模算测试 worker 预算。
+ * worker 数取三重上界的最小值（上限 3、留一核给宿主、每 2GB 内存 1 个）；内存紧张时单 worker 堆预算按内存 45% 均分，夹在 [1024, 4096]MB。
+ * @param cpuCount CPU 核数（非法值按 1 计）
+ * @param memGB 内存 GB 数（非法值按 1 计）
+ * @returns worker 数与单 worker 堆上限 MB（{workers, heapMB}）
+ */
 export function computeWorkerBudget(cpuCount: number, memGB: number): WorkerBudget {
   const cpus = Number.isFinite(cpuCount) && cpuCount >= 1 ? Math.floor(cpuCount) : 1;
   const mem = Number.isFinite(memGB) && memGB > 0 ? memGB : 1;

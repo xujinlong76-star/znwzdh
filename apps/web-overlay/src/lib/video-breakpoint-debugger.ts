@@ -28,10 +28,12 @@ export class InteractiveCodeDebugger {
   private history: DebugFrameState[] = []
   private currentStepIndex: number = 0
 
+  // 断点调试器的构造：载入源码并生成执行历史
   constructor(sourceCode: string = '') {
     this.loadSource(sourceCode)
   }
 
+  // 载入源码：按行切分、清空历史并重建执行轨迹
   loadSource(sourceCode: string): void {
     this.sourceLines = sourceCode.split('\n')
     this.history = []
@@ -39,6 +41,7 @@ export class InteractiveCodeDebugger {
     this.buildExecutionHistory()
   }
 
+  // 切换指定行的断点：已有则删、没有则加，返回加后是否有断点
   toggleBreakpoint(lineNumber: number, condition?: string): boolean {
     if (this.breakpoints.has(lineNumber)) {
       this.breakpoints.delete(lineNumber)
@@ -55,10 +58,12 @@ export class InteractiveCodeDebugger {
     }
   }
 
+  // 返回全部断点列表
   getBreakpoints(): DebugBreakpoint[] {
     return Array.from(this.breakpoints.values())
   }
 
+  // 返回当前执行帧状态：无历史时返回第 1 行的初始帧
   getCurrentState(): DebugFrameState {
     if (this.history.length === 0) {
       return {
@@ -71,6 +76,7 @@ export class InteractiveCodeDebugger {
     return this.history[Math.min(this.currentStepIndex, this.history.length - 1)]
   }
 
+  // 单步执行：前进一帧并返回当前帧状态
   stepOver(): DebugFrameState {
     if (this.currentStepIndex < this.history.length - 1) {
       this.currentStepIndex++
@@ -78,6 +84,7 @@ export class InteractiveCodeDebugger {
     return this.getCurrentState()
   }
 
+  // 回退一步：后退一帧并返回当前帧状态
   stepBack(): DebugFrameState {
     if (this.currentStepIndex > 0) {
       this.currentStepIndex--
@@ -85,6 +92,7 @@ export class InteractiveCodeDebugger {
     return this.getCurrentState()
   }
 
+  // 继续执行到下一个启用的断点：命中时计数加一，未命中返回末尾帧
   continueToNextBreakpoint(): { state: DebugFrameState; hitBreakpoint: boolean } {
     while (this.currentStepIndex < this.history.length - 1) {
       this.currentStepIndex++
@@ -98,6 +106,7 @@ export class InteractiveCodeDebugger {
     return { state: this.getCurrentState(), hitBreakpoint: false }
   }
 
+  // 按源码行模拟执行：逐行解析赋值与打印，生成单步调试用的执行历史
   private buildExecutionHistory(): void {
     const vars: Record<string, DebugVariable> = {}
     const output: string[] = []

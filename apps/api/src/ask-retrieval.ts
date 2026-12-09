@@ -18,9 +18,17 @@
  */
 
 import { siteEmbeddingText } from "@navhub/ai";
+import { cosineSimilarity } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import type { AskCandidate } from "./ask.ts";
 import { ASK_CANDIDATE_LIMIT } from "./ask.ts";
+
+// 余弦相似度单点实现在 @navhub/core（client-vector-search），此处只再导出，
+// 不再保留本地副本（2026-12-03 深度研究 P0-1：四份实现语义分叉收敛）。
+// 调用方前置条件核对：qVec 与 vecs 同源同一 embedding 服务、维度恒等，
+// core 版「不等长返回 0」在实际调用中不触发；万一维度异常，0 分被阈值
+// 排除，比旧版截断计算更安全。
+export { cosineSimilarity };
 
 export interface AskEmbedder {
   encode(text: string): Promise<Float32Array>;
@@ -233,20 +241,6 @@ export function correctQueryAgainstFavorites(
     }
   }
   return changed ? corrected : null;
-}
-
-export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
-  const n = Math.min(a.length, b.length);
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < n; i += 1) {
-    dot += a[i]! * b[i]!;
-    na += a[i]! * a[i]!;
-    nb += b[i]! * b[i]!;
-  }
-  if (na === 0 || nb === 0) return 0;
-  return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
 /**

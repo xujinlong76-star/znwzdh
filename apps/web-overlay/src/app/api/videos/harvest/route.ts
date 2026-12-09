@@ -11,11 +11,15 @@ import { HarvestBusyError } from '@/lib/video-task-queue'
 import { VideoShrinkBlockedError } from '@/lib/video-harvester'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
+/**
+ * GET /api/videos/harvest：返回视频采集总览（各分类策略与运行计数）。
+ * probe=1 时只返回管理员身份布尔值；须管理员身份。
+ */
 export async function GET(request: Request) {
   try {
     /**
@@ -122,6 +126,10 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * POST /api/videos/harvest：同步执行一次策略采集与轮换。
+ * 须管理员身份，忙碌时返回 409。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
@@ -187,10 +195,14 @@ export async function POST(request: Request) {
       )
     }
     console.error('Failed to run video harvest and rotation:', error)
+    // R30：5xx 一律只回通用文案 + requestId；err.message 只进服务端日志。
+    // 409 分支（harvest_in_progress / video_shrink_blocked）不在此列：
+    // 那是给管理员的明确操作指引（带 expectedCount），且非 5xx。
     return NextResponse.json(
       {
         success: false,
-        error: '自动采集与轮换执行失败'
+        error: '自动采集与轮换执行失败',
+        requestId: globalThis.crypto.randomUUID(),
       },
       { status: 500 }
     )

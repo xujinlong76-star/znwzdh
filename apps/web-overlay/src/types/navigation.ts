@@ -309,7 +309,7 @@ export interface VideoConfig {
   tags?: string[]
 }
 
-export interface NavigationCategoryRaw {
+interface NavigationCategoryRaw {
   id: string
   title: string
   icon?: string

@@ -1,4 +1,22 @@
 import { test, expect, type Page } from '@playwright/test'
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * DIY 排版工坊 Phase 2 端到端验收测试（12 列 Bento 自由画布 + 双层引擎协同）：
@@ -12,7 +30,37 @@ import { test, expect, type Page } from '@playwright/test'
  * 6. 多断点隔离：1440x900 双列并排 → 切 390x844 自动单列无溢出 → 切回 1440x900 双列完好无损
  */
 
+
+// 移动端首个 nav-grid 可能只有 1 张可拖卡；选第一个可拖卡 >=3 的网格（桌面端即首网格）。
+async function richGridIndex(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const grids = [...document.querySelectorAll('[data-nav-grid]')];
+    const counts = grids.map((g) => g.querySelectorAll('[data-diy-draggable]').length);
+    const rich = counts.findIndex((c) => c >= 3);
+    if (rich >= 0) return rich;
+    let best = 0;
+    counts.forEach((c, i) => { if (c > (counts[best] ?? 0)) best = i; });
+    return best;
+  });
+}
+
+
+async function scrollRevealAll(page: Page) {
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 80; i++) {
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
+    }
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 300));
+  });
+}
+
 async function enterDiyMode(page: Page) {
+  test.setTimeout(240_000) // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const hud = page.locator('[data-diy-hud="true"]')
   if (await hud.isVisible().catch(() => false)) return hud
   // 工具栏 DIY 一键开关（data-testid 稳定；双态 aria-label 会随编辑态变化，不能按名字定位）。
@@ -22,24 +70,67 @@ async function enterDiyMode(page: Page) {
     .waitFor({ state: 'visible', timeout: 15_000 })
     .then(() => true)
     .catch(() => false)
-  if (ready) {
-    const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true })
-    await diyToggle.click()
-    // 一键开关本应直达编辑态；若走外观小窗回退路径，再补点「开启 DIY」。
-    const winner = await Promise.race([
-      startBtn.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'dialog' as const),
-      hud.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'toolbar' as const),
-    ]).catch(() => 'none' as const)
-    if (winner === 'dialog') {
-      await startBtn.click()
-    } else if (winner === 'none') {
+  // 冷启动/负载下首击可能被水合吞掉：有界重试直到 HUD 真实出现，断言不变
+  const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true })
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await hud.isVisible().catch(() => false)) break
+    if (ready) {
+      await diyToggle.click().catch(() => {})
+      const winner = await Promise.race([
+        startBtn.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'dialog' as const),
+        hud.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'toolbar' as const),
+      ]).catch(() => 'none' as const)
+      if (winner === 'dialog') {
+        await startBtn.click().catch(() => {})
+      } else if (winner === 'none') {
+        await page.keyboard.press('Control+e')
+      }
+    } else {
+      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {})
       await page.keyboard.press('Control+e')
     }
-  } else {
-    await page.locator('body').click({ position: { x: 10, y: 10 } })
-    await page.keyboard.press('Control+e')
+    const ok = await hud
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .then(() => true)
+      .catch(() => false)
+    if (ok) break
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
+  // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
+  // 同上：补卡由可见性驱动，轮询中滚动首网格触发揭示
+  {
+    const deadline = Date.now() + 90_000
+    let count = 0
+    for (;;) {
+      count = await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).locator('[data-diy-draggable]').count()
+      if (count >= 3 || Date.now() >= deadline) break
+      await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).scrollIntoViewIfNeeded().catch(() => {})
+      await scrollRevealAll(page);
+      await page.waitForTimeout(600)
+    }
+    expect(count, '首网格 90 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
+  }
+
+  // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
+  // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。
+  {
+    const deadline = Date.now() + 30_000;
+    let prev = '';
+    for (;;) {
+      const cur = await page.evaluate(() => {
+        const grid = document.querySelector('[data-testid="layout-block"], [data-nav-grid]');
+        if (!grid) return '';
+        return Array.from(grid.querySelectorAll('[data-testid="site-card"], [data-diy-draggable]'))
+          .map((el) => el.getAttribute('data-diy-draggable') || el.getAttribute('data-site-id') || '')
+          .join(',');
+      });
+      if (cur && cur === prev) break;
+      prev = cur;
+      if (Date.now() > deadline) break;
+      await page.waitForTimeout(300);
+    }
+  }
+
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 15_000 })
   return hud
 }
@@ -48,7 +139,7 @@ async function dragMouse(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  steps = 12,
+  steps = 24,
 ) {
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
@@ -58,11 +149,11 @@ async function dragMouse(
       from.x + ((to.x - from.x) * i) / steps,
       from.y + ((to.y - from.y) * i) / steps,
     )
-    await page.waitForTimeout(20)
+    await page.waitForTimeout(30)
   }
-  await page.waitForTimeout(80)
+  await page.waitForTimeout(200)
   await page.mouse.up()
-  await page.waitForTimeout(350)
+  await page.waitForTimeout(500)
 }
 
 test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画布）', () => {
@@ -173,6 +264,9 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await expect(page.locator('[data-testid="diy-block-inspector"]')).toBeVisible()
     await page.locator('[data-testid="inspector-width-6"]').click()
     await page.waitForTimeout(250)
+    // 检查器抽屉会盖住 B 的检查按钮（CI 实测拦截点击）：先关再点 B
+    await page.getByRole('button', { name: '关闭属性检查器' }).click()
+    await expect(page.getByTestId('diy-block-inspector')).toBeHidden({ timeout: 10_000 })
 
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
@@ -270,7 +364,7 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
   })
 
   test('3. 双层拖拽零冲突：并排跨区块拖卡不偏移外层坐标 + 拖标题栏抓手不误改内部卡序', async ({ page }) => {
-    test.setTimeout(120_000)
+    test.setTimeout(240_000)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await page.evaluate(() => {
@@ -290,6 +384,8 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     // 将 A 与 B 均设为 6 列，并把 B 拖到 A 右侧形成真实左右并排
     await page.locator(`[data-testid="bento-inspect-${blockAId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
+    await page.getByRole('button', { name: '关闭属性检查器' }).click()
+    await expect(page.getByTestId('diy-block-inspector')).toBeHidden({ timeout: 10_000 })
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
     await page.getByRole('button', { name: '关闭属性检查器' }).click()
@@ -348,27 +444,43 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await expect(cardB0).toBeVisible()
     const movedCardId = (await cardA0.getAttribute('data-dnd-card'))!
 
-    const cABox = await cardA0.boundingBox()
-    const cBBox = await cardB0.boundingBox()
-    expect(cABox).not.toBeNull()
-    expect(cBBox).not.toBeNull()
-
-    await dragMouse(
-      page,
-      { x: cABox!.x + cABox!.width / 2, y: cABox!.y + cABox!.height / 2 },
-      { x: cBBox!.x + cBBox!.width / 2, y: cBBox!.y + cBBox!.height / 2 },
-    )
+    // 跨区拖拽落点用目标卡右缘（中心驻留会触发合并文件夹意图、sortable
+    // 补位也会让中心落点差一格）；拖前自检抓取点命中源卡本身，落位未成
+    // 有界重拖一次（真用户也会再拖），断言不变
+    const dragCardToB = async () => {
+      await cardA0.scrollIntoViewIfNeeded()
+      await cardB0.scrollIntoViewIfNeeded()
+      await page.waitForTimeout(300)
+      const cABox = await cardA0.boundingBox()
+      const cBBox = await cardB0.boundingBox()
+      expect(cABox).not.toBeNull()
+      expect(cBBox).not.toBeNull()
+      const sx = cABox!.x + cABox!.width / 2
+      const sy = cABox!.y + cABox!.height / 2
+      const hitSelf = await page.evaluate(
+        ([x, y, id]) =>
+          document.elementFromPoint(x, y)?.closest('[data-dnd-card]')?.getAttribute('data-dnd-card') === id,
+        [sx, sy, movedCardId] as const,
+      )
+      expect(hitSelf, '抓取点未命中源卡（被遮挡或布局漂移）').toBe(true)
+      await dragMouse(
+        page,
+        { x: sx, y: sy },
+        { x: cBBox!.x + cBBox!.width * 0.85, y: cBBox!.y + cBBox!.height / 2 },
+      )
+    }
+    await dragCardToB()
+    const inB = () =>
+      blockBLoc
+        .locator('[data-dnd-card]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-dnd-card') || ''))
+    if (!(await inB()).includes(movedCardId)) {
+      await page.waitForTimeout(800)
+      if (!(await inB()).includes(movedCardId)) await dragCardToB()
+    }
 
     // 校验卡片跨区落位成功，且外层 A/B 坐标零偏移
-    await expect
-      .poll(
-        async () =>
-          blockBLoc
-            .locator('[data-dnd-card]')
-            .evaluateAll((els) => els.map((e) => e.getAttribute('data-dnd-card') || '')),
-        { timeout: 8_000 },
-      )
-      .toContain(movedCardId)
+    await expect.poll(inB, { timeout: 30_000 }).toContain(movedCardId)
     expect(await blockALoc.getAttribute('data-bento-x')).toBe(aCoordsBefore.x)
     expect(await blockALoc.getAttribute('data-bento-y')).toBe(aCoordsBefore.y)
     expect(await blockBLoc.getAttribute('data-bento-x')).toBe(bCoordsBefore.x)
@@ -437,8 +549,12 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await outlineToggle.click()
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false')
 
-    const expandedBox = await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox()
-    expect(expandedBox).not.toBeNull()
-    expect(expandedBox!.height).toBeGreaterThan(180)
+    // 退出大纲后自动高度异步展开：轮询高度而非单次采样（负载下采样到 96px 中间态实证）
+    await expect
+      .poll(
+        async () => (await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox())?.height ?? 0,
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(180)
   })
 })

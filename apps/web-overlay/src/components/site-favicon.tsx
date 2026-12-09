@@ -15,30 +15,39 @@ export interface SiteFaviconProps {
    * 仍会让浏览器推迟一次解码调度，而这张图常常就是该页的 LCP 元素。
    */
   eager?: boolean
+  /**
+   * 无图时首字母徽标的字号类（默认 text-xs=12px，配 24–28px 小盒）。
+   * 32px 行卡图标盒传 text-sm=14px（同行设计 P0-5），避免大盒小字。
+   */
+  monogramSizeClassName?: string
 }
 
 /* P2-1：渐变色板 Token 化——from/to 只引 globals.css 的 --gradient-brand-*-from/to，
-   textColor 只引 --color-on-gradient；hex 值只出现在 globals.css 的 Token 定义处，
-   本文件无裸 hex。深色模式沿用同值（白字在渐变上浅深对比度相同）。 */
+   hex 值只出现在 globals.css 的 Token 定义处，本文件无裸 hex。
+   字色按组实测取优（同行设计 P0-5）：此前 16 组全用白字，亮渐变上最差仅 1.98:1；
+   现 01–14 用深字 --color-on-gradient-dark、15/16 用白字 --color-on-gradient，
+   16 组最差（from/to/中点取最小）均 ≥4.5:1（verify-logs/peer-design-1201/contrast-check.mjs 实测）。
+   深色模式沿用同值（渐变底块浅深同色，字色对比度相同）。 */
 export const PRESET_GRADIENTS = [
-  { from: 'var(--gradient-brand-01-from)', to: 'var(--gradient-brand-01-to)', textColor: 'var(--color-on-gradient)' }, // 蓝紫极光
-  { from: 'var(--gradient-brand-02-from)', to: 'var(--gradient-brand-02-to)', textColor: 'var(--color-on-gradient)' }, // 蔚蓝海流
-  { from: 'var(--gradient-brand-03-from)', to: 'var(--gradient-brand-03-to)', textColor: 'var(--color-on-gradient)' }, // 极光翡翠
-  { from: 'var(--gradient-brand-04-from)', to: 'var(--gradient-brand-04-to)', textColor: 'var(--color-on-gradient)' }, // 暖阳晚霞
-  { from: 'var(--gradient-brand-05-from)', to: 'var(--gradient-brand-05-to)', textColor: 'var(--color-on-gradient)' }, // 霓虹浆果
-  { from: 'var(--gradient-brand-06-from)', to: 'var(--gradient-brand-06-to)', textColor: 'var(--color-on-gradient)' }, // 赛博电光
-  { from: 'var(--gradient-brand-07-from)', to: 'var(--gradient-brand-07-to)', textColor: 'var(--color-on-gradient)' }, // 春晓青柠
-  { from: 'var(--gradient-brand-08-from)', to: 'var(--gradient-brand-08-to)', textColor: 'var(--color-on-gradient)' }, // 珊瑚朝霞
-  { from: 'var(--gradient-brand-09-from)', to: 'var(--gradient-brand-09-to)', textColor: 'var(--color-on-gradient)' }, // 幻境晶体
-  { from: 'var(--gradient-brand-10-from)', to: 'var(--gradient-brand-10-to)', textColor: 'var(--color-on-gradient)' }, // 深邃星空
-  { from: 'var(--gradient-brand-11-from)', to: 'var(--gradient-brand-11-to)', textColor: 'var(--color-on-gradient)' }, // 浅滩清波
-  { from: 'var(--gradient-brand-12-from)', to: 'var(--gradient-brand-12-to)', textColor: 'var(--color-on-gradient)' }, // 幻彩紫晶
-  { from: 'var(--gradient-brand-13-from)', to: 'var(--gradient-brand-13-to)', textColor: 'var(--color-on-gradient)' }, // 熔岩烈焰
-  { from: 'var(--gradient-brand-14-from)', to: 'var(--gradient-brand-14-to)', textColor: 'var(--color-on-gradient)' }, // 森林薄雾
+  { from: 'var(--gradient-brand-01-from)', to: 'var(--gradient-brand-01-to)', textColor: 'var(--color-on-gradient-dark)' }, // 蓝紫极光
+  { from: 'var(--gradient-brand-02-from)', to: 'var(--gradient-brand-02-to)', textColor: 'var(--color-on-gradient-dark)' }, // 蔚蓝海流
+  { from: 'var(--gradient-brand-03-from)', to: 'var(--gradient-brand-03-to)', textColor: 'var(--color-on-gradient-dark)' }, // 极光翡翠
+  { from: 'var(--gradient-brand-04-from)', to: 'var(--gradient-brand-04-to)', textColor: 'var(--color-on-gradient-dark)' }, // 暖阳晚霞
+  { from: 'var(--gradient-brand-05-from)', to: 'var(--gradient-brand-05-to)', textColor: 'var(--color-on-gradient-dark)' }, // 霓虹浆果
+  { from: 'var(--gradient-brand-06-from)', to: 'var(--gradient-brand-06-to)', textColor: 'var(--color-on-gradient-dark)' }, // 赛博电光
+  { from: 'var(--gradient-brand-07-from)', to: 'var(--gradient-brand-07-to)', textColor: 'var(--color-on-gradient-dark)' }, // 春晓青柠
+  { from: 'var(--gradient-brand-08-from)', to: 'var(--gradient-brand-08-to)', textColor: 'var(--color-on-gradient-dark)' }, // 珊瑚朝霞
+  { from: 'var(--gradient-brand-09-from)', to: 'var(--gradient-brand-09-to)', textColor: 'var(--color-on-gradient-dark)' }, // 幻境晶体
+  { from: 'var(--gradient-brand-10-from)', to: 'var(--gradient-brand-10-to)', textColor: 'var(--color-on-gradient-dark)' }, // 深邃星空
+  { from: 'var(--gradient-brand-11-from)', to: 'var(--gradient-brand-11-to)', textColor: 'var(--color-on-gradient-dark)' }, // 浅滩清波
+  { from: 'var(--gradient-brand-12-from)', to: 'var(--gradient-brand-12-to)', textColor: 'var(--color-on-gradient-dark)' }, // 幻彩紫晶
+  { from: 'var(--gradient-brand-13-from)', to: 'var(--gradient-brand-13-to)', textColor: 'var(--color-on-gradient-dark)' }, // 熔岩烈焰
+  { from: 'var(--gradient-brand-14-from)', to: 'var(--gradient-brand-14-to)', textColor: 'var(--color-on-gradient-dark)' }, // 森林薄雾
   { from: 'var(--gradient-brand-15-from)', to: 'var(--gradient-brand-15-to)', textColor: 'var(--color-on-gradient)' }, // 钛金属辉光
   { from: 'var(--gradient-brand-16-from)', to: 'var(--gradient-brand-16-to)', textColor: 'var(--color-on-gradient)' }, // 极夜苍穹
 ] as const
 
+// FNV-1a 哈希：算字符串的 32 位无符号哈希
 export function fnv1aHash(str: string): number {
   let hash = 2166136261
   for (let i = 0; i < str.length; i++) {
@@ -48,6 +57,7 @@ export function fnv1aHash(str: string): number {
   return hash >>> 0
 }
 
+// 按种子算确定性渐变：同一站点永远同一套配色
 export function getDeterministicGradient(seed: string): {
   from: string
   to: string
@@ -74,6 +84,7 @@ export function getDeterministicGradient(seed: string): {
   }
 }
 
+// 从站点名称提首字字母：严格取标题首个有效汉字或英文字母，不从 URL 取
 export function extractFaviconMonogram(title: string, _url?: string): string {
   const cleanTitle = (title || '').trim()
   if (cleanTitle) {
@@ -1455,7 +1466,7 @@ export const LOCAL_LOGO_MAP: Record<string, string> = Object.fromEntries(
  * light 底块（与 Ollama/SourceHut 黑标同款处理）；详情页大尺寸特判
  * 不做（宽版在 48px 内容盒里总高仅 9.2px 仍不可读，且同一站两种形象）。
  */
-export type LogoTileTone = 'light' | 'dark'
+type LogoTileTone = 'light' | 'dark'
 
 export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   'ollama.com': 'light',
@@ -1485,6 +1496,7 @@ export const LOGO_TILE_CLASSES: Record<LogoTileTone, string> = {
   dark: 'bg-neutral-900 p-0.5 border border-border/30 rounded-xs',
 }
 
+// 按 URL 解析品牌色块：解析失败或无匹配返回 null
 export function resolveLogoTile(url?: string): LogoTileTone | null {
   if (!url || typeof url !== 'string') return null
   try {
@@ -1525,6 +1537,7 @@ const THIRD_PARTY_ICON_HOSTS = ['icon.horse', 'favicon.cc', 'yandex.st', 'favico
 /** 路径型图标服务（整站不是图标服务，只有这个路径是），按 URL 前缀拦 */
 const THIRD_PARTY_ICON_PATHS = ['https://www.google.com/s2/favicons', 'https://icons.duckduckgo.com/ip3/']
 
+// 判断图标地址是否来自第三方图标服务（Google / DuckDuckGo 等）
 function isThirdPartyIcon(value: string): boolean {
   try {
     const u = new URL(value)
@@ -1569,6 +1582,7 @@ export function isRemoteRawFavicon(value?: string | null): boolean {
 
 const RESOLVED_ICON_CACHE = new Map<string, string>()
 
+// 解析站点图标：带缓存，优先自定义图标与本地品牌图标
 export function resolveSiteIcon(
   url?: string,
   title?: string,
@@ -1584,6 +1598,7 @@ export function resolveSiteIcon(
   return resolved
 }
 
+// 解析站点图标（无缓存）：自定义图标优先，站方自有 CDN 直链不走第三方图标服务
 function resolveSiteIconUncached(
   url?: string,
   title?: string,
@@ -1808,6 +1823,7 @@ function resolveSiteIconUncached(
 const FAILED_FAVICON_TTL_MS = 5 * 60 * 1000
 const failedFaviconCache = new Map<string, number>()
 
+// 判断图标是否已知加载失败：过期后清除记录，允许重试
 export function isKnownBadIcon(src: string): boolean {
   const failedAt = failedFaviconCache.get(src)
   if (failedAt === undefined) return false
@@ -1818,10 +1834,22 @@ export function isKnownBadIcon(src: string): boolean {
   return true
 }
 
+// 记图标加载失败：记入失败缓存，带时间戳
 export function markIconFailed(src: string): void {
   failedFaviconCache.set(src, Date.now())
 }
 
+/**
+ * 站点图标：优先真实图标，失败时按标题首字渲染字母占位。
+ * @param title 站点标题
+ * @param url 站点地址
+ * @param icon 自定义图标
+ * @param useDefaultIcon 是否用默认图标
+ * @param className 追加类名
+ * @param eager 是否立即加载
+ * @param monogramSizeClassName 字母占位字号类名
+ * @returns 站点图标
+ */
 export const SiteFavicon = React.memo(function SiteFavicon({
   title = '',
   url,
@@ -1829,7 +1857,9 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   useDefaultIcon = false,
   className = 'w-full h-full object-contain',
   eager = false,
+  monogramSizeClassName = 'text-xs',
 }: SiteFaviconProps) {
+  "use memo"
   const [imgError, setImgError] = useState(false)
   const [imgLoaded, setImgLoaded] = useState(false)
   const imgRef = React.useRef<HTMLImageElement | null>(null)
@@ -1843,11 +1873,13 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   }
 
   // 当有效图标地址变化时重置状态（不仅仅跟踪 icon，防止同位切换 url/title 时沿用旧的 imgLoaded）
-  const prevEffectiveIconRef = React.useRef(effectiveIcon)
-  if (prevEffectiveIconRef.current !== effectiveIcon) {
-    prevEffectiveIconRef.current = effectiveIcon
-    if (imgError) setImgError(false)
-    if (imgLoaded) setImgLoaded(false)
+  // 用 state 存上一次 effectiveIcon（渲染期调整 state 模式）而非 ref：
+  // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 第二批改写，行为等价）。
+  const [prevEffectiveIcon, setPrevEffectiveIcon] = useState(effectiveIcon)
+  if (prevEffectiveIcon !== effectiveIcon) {
+    setPrevEffectiveIcon(effectiveIcon)
+    setImgError(false)
+    setImgLoaded(false)
   }
 
   // 特殊站点图标自愈：部分站点原生返回纯白/透明矢量图，在浅色底色下对比度不足（如 Cursor 官网透明白立方体）
@@ -1876,7 +1908,8 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const shouldRenderImg = !useDefaultIcon && !imgError && Boolean(effectiveIcon) && !isKnownBadIcon(effectiveIcon)
 
   // 水合与缓存即时感知：若图片已由浏览器完成解码（或来自本地/HTTP缓存），立即置为已加载，防止依赖 onLoad 漏触发
-  const handleImgRef = React.useCallback((node: HTMLImageElement | null) => {
+  // React Compiler 第二批：原 useCallback([]) 由 Compiler 自动等价 memo 化，故删除手写版。
+  const handleImgRef = (node: HTMLImageElement | null) => {
     imgRef.current = node
     if (node && node.complete) {
       if (node.naturalWidth > 1) {
@@ -1885,7 +1918,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
         // 尚未开始加载或空像素，等待 onLoad/onError
       }
     }
-  }, [])
+  }
 
   // 2. 双层渲染架构 (Dual-Layer Architecture)：
   // 底层（Layer 1）：确定性彩色首字母/汉字徽标，常驻存在，零延迟、零灰块
@@ -1899,7 +1932,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
       {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
       {(!shouldRenderImg || !imgLoaded) && (
         <div
-          className="absolute inset-0 flex items-center justify-center font-bold text-xs rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10"
+          className={cn('absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}
           style={{
             background: gradient.cssGradient,
             color: gradient.textColor,

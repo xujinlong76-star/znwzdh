@@ -3,8 +3,12 @@ import { verifyAdminSession } from '@/lib/auth'
 import { rollbackReplacement } from '@/lib/video-harvester'
 import { readReplacementHistory } from '@/lib/video-library-store'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * GET /api/videos/history：返回视频替换历史。
+ * 须管理员身份。
+ */
 export async function GET() {
   try {
     // 替换历史含旧条目全文与回滚入口，属于管理面数据：此前无鉴权即可读。
@@ -28,6 +32,10 @@ export async function GET() {
   }
 }
 
+/**
+ * POST /api/videos/history：执行替换历史操作（目前仅 rollback 回滚）。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

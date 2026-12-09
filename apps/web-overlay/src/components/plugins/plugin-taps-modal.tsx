@@ -9,11 +9,8 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Input } from '@/registry/new-york/ui/input'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -57,6 +54,13 @@ function tapErrorText(res: unknown): string {
   return '服务端未返回可用结果，请重试'
 }
 
+/**
+ * 插件订阅源（taps）管理弹窗：订阅源列表、添加、删除、手动同步与精选源一键订阅。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param onSynced 同步完成后的回调
+ * @returns 订阅源管理弹窗
+ */
 export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModalProps) {
   // 管理面与公开面的条目形状不同（公开面刻意不带 url）：状态用联合类型，
   // 渲染时按字段存在性取值，而不是假装两条路由同形。
@@ -78,6 +82,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
   const [url, setUrl] = useState('')
   const [description, setDescription] = useState('')
 
+  // 拉取订阅源列表：成功后刷新列表与精选源
   const loadTaps = async () => {
     setLoading(true)
     setUnauthorized(false)
@@ -125,6 +130,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     }
   }, [open])
 
+  // 添加订阅源：名称与 URL 为空先提示，否则提交并刷新列表
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !url.trim()) {
@@ -163,6 +169,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     }
   }
 
+  // 删除订阅源：删除中重复点击忽略，成功后从列表移除
   const handleDelete = async (id: string, tapName: string) => {
     if (deletingId === id) return
     setDeletingId(id)
@@ -184,6 +191,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
   }
 
 
+  // 一键订阅精选源：添加后立即同步一次远端清单
   const handleQuickSubscribe = async (feat: HubFeaturedTapItem) => {
     setSubscribingUrl(feat.url)
     try {
@@ -202,6 +210,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     }
   }
 
+  // 同步指定订阅源：逐项报新增 / 更新 / 不合规 / 重名等数量，不藏进总数差里
   const handleSync = async (id: string) => {
     setSyncingId(id)
     try {
@@ -235,20 +244,19 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-y-auto p-4 sm:p-6 glass-surface border-border/80 shadow-2xl rounded-2xl">
-        <DialogHeader className="space-y-1.5 pb-3 border-b border-border/50 pr-8">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
+      <AccessibleDialogContent
+        className="w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-y-auto p-4 sm:p-6 glass-surface border-border/80 shadow-2xl rounded-2xl"
+        headerClassName="space-y-1.5 pb-3 border-b border-border/50 pr-8"
+        title={
+          <span className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-primary/10 text-primary">
               <Radio className="w-5 h-5 text-indigo-500" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg font-bold">远程插件市场订阅源 (Remote Taps)</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                支持连接第三方团队或社区 GitHub 仓库作为插件源，实现跨源插件生态无缝同步与自动更新。
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+            </span>
+            远程插件市场订阅源 (Remote Taps)
+          </span>
+        }
+        description="支持连接第三方团队或社区 GitHub 仓库作为插件源，实现跨源插件生态无缝同步与自动更新。"
+      >
 
         {unauthorized && (
           <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs space-y-2 text-amber-900 dark:text-amber-200">
@@ -506,7 +514,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
           <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
           <span>山羊胡远程 Taps 全量导入流程由 SSRF 防护守护，并经过全自动安全沙盒扫描。</span>
         </div>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

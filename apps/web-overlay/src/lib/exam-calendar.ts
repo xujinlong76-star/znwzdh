@@ -937,7 +937,7 @@ export const EXAM_REMINDERS: ExamReminder[] = [
  * 起隐藏。提醒区只随 nearest 消失（12-20 才下线）兜不住过期提醒，
  * 故消费点一律读这里，不读 EXAM_REMINDERS 原数组。
  */
-export function activeExamReminders(nowMs: number = Date.now()): ExamReminder[] {
+export function activeExamReminders(nowMs: number): ExamReminder[] {
   return EXAM_REMINDERS.filter((r) => daysUntil(r.validUntilISO, nowMs) >= 0)
 }
 
@@ -967,7 +967,7 @@ export function daysUntil(targetISO: string, nowMs: number = Date.now()): number
   return Math.round((shanghaiMidnightMs(targetISO) - shanghaiTodayStartMs(nowMs)) / DAY_MS)
 }
 
-export type ExamStatus = 'upcoming' | 'today' | 'ongoing' | 'ended'
+type ExamStatus = 'upcoming' | 'today' | 'ongoing' | 'ended'
 
 /**
  * 考生视角的首考日：有加试的考试早于公共科目首日（国考 11-28），
@@ -979,6 +979,12 @@ export function firstExamDay(
   return exam.firstExamDayISO ?? exam.startISO
 }
 
+/**
+ * 判定考试整体状态：已过结束日为 ended，未到首考日为 upcoming，单日考试当天为 today，其余进行中为 ongoing。
+ * @param exam 考试起止与首考日
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @returns 考试状态
+ */
 export function examStatus(
   exam: Pick<ExamInfo, 'startISO' | 'endISO' | 'firstExamDayISO'>,
   nowMs: number = Date.now(),
@@ -991,8 +997,14 @@ export function examStatus(
   return 'ongoing'
 }
 
-export type ExamNodeStatus = 'done' | 'today' | 'active' | 'upcoming' | 'estimated'
+type ExamNodeStatus = 'done' | 'today' | 'active' | 'upcoming' | 'estimated'
 
+/**
+ * 判定考试节点状态：估算节点直接返回 estimated；其余按起止日分 done/upcoming/today/active。
+ * @param node 考试节点
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @returns 节点状态
+ */
 export function examNodeStatus(node: ExamNode, nowMs: number = Date.now()): ExamNodeStatus {
   if (node.estimated) return 'estimated'
   const toStart = daysUntil(node.startISO, nowMs)
@@ -1032,6 +1044,12 @@ export interface TodayNodeItem {
   kind: 'today' | 'endsToday' | 'startsToday'
 }
 
+/**
+ * 列出今天相关的考试节点：当天节点、当天截止节点优先，同一考试无当天节点时补当天开始的进行中节点；按目标时刻升序。
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @param exams 考试列表，默认全部
+ * @returns 今天的节点列表（today/endsToday/startsToday 三类）
+ */
 export function todayNodes(
   nowMs: number = Date.now(),
   exams: ExamInfo[] = EXAMS,
@@ -1081,11 +1099,17 @@ export function todayNodes(
  * 排除）。全部取自节点数据，不写死日期、不新造节点（U-395：京考缴费节点
  * 11-21–23 已收，11-18 当天接续区即出现「京考缴费」）。
  */
-export interface TodayFollowUpItem {
+interface TodayFollowUpItem {
   exam: ExamInfo
   node: ExamNode
 }
 
+/**
+ * 列出今天所涉考试的其余可行动节点：只取今天已有节点的考试，排除今天节点本身，按开始日排序。
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @param exams 考试列表，默认全部
+ * @returns 今日后续节点列表
+ */
 export function todayFollowUpNodes(
   nowMs: number = Date.now(),
   exams: ExamInfo[] = EXAMS,
@@ -1116,7 +1140,7 @@ export function todayFollowUpNodes(
  * 当天最近场为军队文职（此前为考研）；exams 参数只为测试注入合成
  * 数据（2026-11-16 0922 C 线），调用方不传。 */
 export function nearestExam(
-  nowMs: number = Date.now(),
+  nowMs: number,
   exams: ExamInfo[] = EXAMS,
 ): ExamInfo | undefined {
   return [...exams]
@@ -1139,7 +1163,7 @@ export function isNodeActionable(
 }
 
 /** 某场考试的「下一步」节点：按开始日排序，第一个未结束的节点；全过则 undefined */
-export function nextExamNode(exam: ExamInfo, nowMs: number = Date.now()): ExamNode | undefined {
+export function nextExamNode(exam: ExamInfo, nowMs: number): ExamNode | undefined {
   return [...exam.nodes]
     .sort((a, b) => a.startISO.localeCompare(b.startISO))
     .find((node) => isNodeActionable(node, exam, nowMs))
@@ -1350,6 +1374,12 @@ export function examNodeDeadlineLabel(
  */
 export type ExamUrgencyTier = 'today' | 'tomorrow' | 'urgent' | 'soon' | 'relaxed'
 
+/**
+ * 判定考试紧急程度：已结束返回 null；今天/进行中为 today；距首考 ≤1 天 tomorrow，≤3 天 urgent，≤7 天 soon，其余 relaxed。
+ * @param exam 考试起止与首考日
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @returns 紧急程度，已结束返回 null
+ */
 export function urgencyTier(
   exam: Pick<ExamInfo, 'startISO' | 'endISO' | 'firstExamDayISO'>,
   nowMs: number = Date.now(),
@@ -1373,7 +1403,7 @@ export function urgencyTier(
  *（设了 eveLabel）、其余「距国考 N 天」；天数按北京时间自然日
  *（daysUntil 首考日），与考试条带数字一致。
  */
-export interface ExamCountdownLine {
+interface ExamCountdownLine {
   exam: ExamInfo
   /** 距首考日的北京时间自然日数：今天 0，明天 1，进行中为负 */
   days: number
@@ -1381,6 +1411,11 @@ export interface ExamCountdownLine {
   label: string
 }
 
+/**
+ * 取最近一场考试的倒计时行：今天/进行中/明天/距 N 天各有对应文案；无考试或已结束返回 undefined。
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @returns 倒计时行，无可用考试返回 undefined
+ */
 export function nearestExamCountdown(nowMs: number = Date.now()): ExamCountdownLine | undefined {
   const exam = nearestExam(nowMs)
   if (!exam) return undefined
@@ -1403,6 +1438,12 @@ export function nearestExamCountdown(nowMs: number = Date.now()): ExamCountdownL
  */
 export type ExamReminderTier = '7d' | '3d' | '1d' | 'today'
 
+/**
+ * 判定考试提醒档位：只在距首考整 7/3/1 天或今天/进行中时返回对应档位，其余返回 null（避免天天提醒）。
+ * @param exam 考试起止与首考日
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @returns 提醒档位，无需提醒返回 null
+ */
 export function reminderTier(
   exam: Pick<ExamInfo, 'startISO' | 'endISO' | 'firstExamDayISO'>,
   nowMs: number = Date.now(),

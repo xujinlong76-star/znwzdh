@@ -55,7 +55,7 @@ export interface TrashedFavorite {
 }
 
 /** 回收站里的收藏夹：删夹时把夹 + 成员 siteId 列表一起快照 */
-export interface TrashedFolder {
+interface TrashedFolder {
   id: string
   name: string
   sort: number
@@ -72,6 +72,7 @@ export interface FavoritesTrashState {
 
 export const EMPTY_TRASH_STATE: FavoritesTrashState = { items: [], folders: [] }
 
+// 回收站过期时刻：删除时间 + 保留期（毫秒），过期后可彻底清理
 export function trashExpiresAt(deletedAt: number): number {
   return deletedAt + FAVORITES_TRASH_RETENTION_MS
 }
@@ -85,6 +86,7 @@ export function formatTrashRemaining(deletedAt: number, now: number = Date.now()
   return `还剩 ${daysLeft} 天`
 }
 
+// 校验未知值是否为一条回收站收藏：siteId、标题、链接、创建时间、删除时间与批次 id 须齐全
 function isTrashedItem(value: unknown): value is TrashedFavorite {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -99,6 +101,7 @@ function isTrashedItem(value: unknown): value is TrashedFavorite {
   )
 }
 
+// 校验未知值是否为一个回收站收藏夹：id、名称、删除时间、批次 id 与成员站点列表须齐全
 function isTrashedFolder(value: unknown): value is TrashedFolder {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -112,6 +115,11 @@ function isTrashedFolder(value: unknown): value is TrashedFolder {
   )
 }
 
+/**
+ * 归一化一条回收站收藏：非法字段按缺字段处理（分流字段 triageStatus 必须透传，恢复时才能回到 inbox/read 原状态）。
+ * @param entry 待归一化的回收站收藏
+ * @returns 归一化后的回收站收藏
+ */
 function normalizeTrashedItem(entry: TrashedFavorite): TrashedFavorite {
   const tags = Array.isArray(entry.tags)
     ? entry.tags.filter((t): t is string => typeof t === 'string')
@@ -207,6 +215,7 @@ export function parseTrash(raw: string | null | undefined): FavoritesTrashState 
   return { items, folders }
 }
 
+// 把回收站状态序列化为 JSON 字符串（存 localStorage 用）
 export function serializeTrash(state: FavoritesTrashState): string {
   return JSON.stringify(state)
 }
@@ -283,7 +292,7 @@ export function removeFolderFromTrash(
  */
 export function pruneExpiredTrash(
   state: FavoritesTrashState,
-  now: number = Date.now(),
+  now: number,
 ): FavoritesTrashState {
   return {
     items: state.items.filter((i) => trashExpiresAt(i.deletedAt) > now),

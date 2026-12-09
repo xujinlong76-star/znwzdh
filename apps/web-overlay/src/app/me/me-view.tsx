@@ -91,6 +91,7 @@ const RecentActivity = dynamic(
   },
 )
 
+// 最近操作懒加载容器：滚动进入视口（提前 600px）才渲染列表。
 function DeferredRecentActivity({ items }: { items: ActivityItem[] }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const focusOnLoadRef = useRef(false)
@@ -123,6 +124,7 @@ function DeferredRecentActivity({ items }: { items: ActivityItem[] }) {
     return () => observer.disconnect()
   }, [ready])
 
+  // 手动触发最近操作列表加载（并把焦点还给容器）。
   const load = () => {
     focusOnLoadRef.current = true
     setReady(true)
@@ -179,6 +181,13 @@ function moveRadioSelection(event: KeyboardEvent<HTMLDivElement>) {
   target.click()
 }
 
+/**
+ * 设置摘要卡片：展示当前偏好，并可开关小猫挂件。
+ *
+ * @param settings 用户设置模型
+ * @param local 是否仅本机设置
+ * @param onPatch 设置变更回调
+ */
 function SettingsSummary({
   settings,
   local,
@@ -193,7 +202,9 @@ function SettingsSummary({
   const [catEnabled, setCatEnabled] = useState(true)
   useEffect(() => {
     setCatEnabled(loadXiaomaomaoEnabled())
+    // 同步小猫挂件开关的本机状态。
     const sync = () => setCatEnabled(loadXiaomaomaoEnabled())
+    // 跨标签页 storage 事件变化时同步小猫挂件开关。
     const onStorage = (ev: StorageEvent) => {
       if (ev.key && ev.key !== XIAOMAOMAO_ENABLED_STORAGE_KEY) return
       sync()
@@ -206,12 +217,18 @@ function SettingsSummary({
     }
   }, [])
 
+  // 切换小猫挂件开关并写回本机。
   const toggleCatEnabled = () => {
     const next = !catEnabled
     setXiaomaomaoEnabled(next)
     setCatEnabled(next)
   }
 
+  // U-476：可见引擎名须进入 accessible name（WCAG 2.5.3），否则 axe 报
+  // label-content-name-mismatch；同一 label 既渲染可见文案、也拼进 aria-label。
+  const currentSearchEngineLabel =
+    SEARCH_ENGINE_OPTIONS.find((opt) => opt.value === settings.defaultSearchEngine)?.label ??
+    '站内聚合搜索 (山羊胡)'
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/75 p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -243,14 +260,11 @@ function SettingsSummary({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label="默认搜索引擎"
+              aria-label={`默认搜索引擎：${currentSearchEngineLabel}`}
               disabled={busy || !onPatch}
               className="flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/90 px-2.5 text-xs font-medium text-foreground transition-colors focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
             >
-              <span className="truncate">
-                {SEARCH_ENGINE_OPTIONS.find((opt) => opt.value === settings.defaultSearchEngine)
-                  ?.label ?? '站内聚合搜索 (山羊胡)'}
-              </span>
+              <span className="truncate">{currentSearchEngineLabel}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -353,7 +367,7 @@ function SettingsSummary({
                   <button
                     type="button"
                     aria-label="什么是智能极速预加载"
-                    className="flex h-4 w-4 items-center justify-center rounded-full border border-border/70 bg-muted/50 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-muted/50 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                   >
                     ?
                   </button>
@@ -454,6 +468,7 @@ function GrowthBanner() {
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
 
   useEffect(() => {
+    // 重读成长档案，失败置空。
     const refresh = () => {
       try {
         setProfile(loadGrowthProfile())
@@ -537,7 +552,19 @@ function GrowthBanner() {
   )
 }
 
-export function MeView({ initialOverview }: { initialOverview: MeOverview | null }) {
+/**
+ * 用户中心主视图：概览、设置、最近操作与成长面板。
+ *
+ * @param initialOverview 服务端首帧概览（可能为 null）
+ */
+export function MeView({
+  initialOverview,
+  initialAnonymous = false,
+}: {
+  initialOverview: MeOverview | null
+  /** 服务端 auth() 已确认无会话（区别于「读不出」）：首帧直接 anonymous，不打会话端点 */
+  initialAnonymous?: boolean
+}) {
   const favorites = useFavorites()
   const { toast } = useToast()
   const {
@@ -550,7 +577,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
     dismissSettingsNotice,
     reload,
     updateSettings,
-  } = useMeOverview({ initialOverview })
+  } = useMeOverview({ initialOverview, initialAnonymous })
   const [explain, setExplain] = useState<HubProfileExplain | null>(null)
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [activity, setActivity] = useState<ActivityItem[]>([])
@@ -598,6 +625,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
   }, [reload])
 
   useEffect(() => {
+    // 身份合并 / 变更事件后重载一次概览。
     const onMerged = () => void reloadOnce()
     window.addEventListener('navhub_identity_merged', onMerged)
     window.addEventListener('navhub_identity_changed', onMerged)

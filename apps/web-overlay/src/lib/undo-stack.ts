@@ -29,6 +29,13 @@ export type UndoableKind =
   | 'home.batch-add'
   | 'home.batch-remove'
   | 'home.batch-pin'
+  // 批 F B5：插件市场 destructive 操作的撤销 kind（只经 lib/plugin-undo.ts
+  // 的入栈入口登记；不可合并，见 isMergeableKind）。
+  | 'plugin.uninstall'
+  | 'plugin.rollback'
+  | 'plugin.version-install'
+  | 'plugin.delist'
+  | 'plugin.quarantine'
 
 export interface UndoEntry {
   id: string
@@ -58,16 +65,25 @@ export interface UndoEntry {
 
 export const UNDO_SUBLABEL = '8 秒内可撤销 · Ctrl+Z 也可以 · 回收站保留 30 天'
 
+// 生成撤销栈条目 id：优先 crypto.randomUUID，否则用时间戳加随机串
 function newId(): string {
   const c = globalThis.crypto as { randomUUID?: () => string } | undefined
   if (typeof c?.randomUUID === 'function') return c.randomUUID()
   return 'u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
 }
 
+/**
+ * 生成一个新的撤销条目 id。
+ * @returns 撤销条目 id
+ */
 export function newUndoId(): string {
   return newId()
 }
 
+/**
+ * 生成一个新的撤销批次 id（同批多个撤销条目共用）。
+ * @returns 撤销批次 id
+ */
 export function newUndoBatchId(): string {
   return newId()
 }
@@ -79,6 +95,11 @@ const MERGEABLE_KINDS: ReadonlySet<UndoableKind> = new Set([
   'favorite.move-folder',
 ])
 
+/**
+ * 判断某类撤销操作是否可合并（连续同类操作合并为一条记录）。
+ * @param kind 撤销操作种类
+ * @returns 可合并返回 true，否则返回 false
+ */
 export function isMergeableKind(kind: UndoableKind): boolean {
   return MERGEABLE_KINDS.has(kind)
 }
@@ -156,8 +177,10 @@ export function composeUndoClosures(
 export class UndoStack {
   private entries: UndoEntry[] = []
 
+  // 撤销栈的构造：最大深度默认取常量上限
   constructor(private readonly maxDepth: number = UNDO_STACK_MAX) {}
 
+  // 返回撤销栈当前条目数
   get size(): number {
     return this.entries.length
   }
@@ -205,12 +228,14 @@ export class UndoStack {
     return this.entries[this.entries.length - 1]
   }
 
+  // 按 id 移除一条撤销记录；删掉返回 true，不存在返回 false
   remove(id: string): boolean {
     const before = this.entries.length
     this.entries = this.entries.filter((e) => e.id !== id)
     return this.entries.length !== before
   }
 
+  // 清空撤销栈全部记录
   clear(): void {
     this.entries = []
   }
@@ -262,10 +287,16 @@ const globalStack = new UndoStack()
 type UndoListener = () => void
 const undoListeners = new Set<UndoListener>()
 
+// 通知全部全局撤销监听方：撤销栈已变化
 function emitUndoChange(): void {
   for (const listener of undoListeners) listener()
 }
 
+/**
+ * 订阅全局撤销栈变化：返回取消订阅函数。
+ * @param listener 变化监听回调
+ * @returns 取消订阅函数
+ */
 export function subscribeGlobalUndo(listener: UndoListener): () => void {
   undoListeners.add(listener)
   return () => {
@@ -325,6 +356,10 @@ export function extendGlobalUndoExpiry(
   return globalStack.extendTopExpiry(remainingMs, now, expectedId)
 }
 
+/**
+ * 清空全局撤销栈并通知监听方。
+ * @returns 无返回值
+ */
 export function clearGlobalUndo(): void {
   globalStack.clear()
   emitUndoChange()

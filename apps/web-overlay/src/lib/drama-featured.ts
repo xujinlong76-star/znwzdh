@@ -40,11 +40,6 @@ export interface DramaFeatured {
   genres?: string[];
   check: DramaCheck;
 }
-export interface DramaFeaturedFile {
-  version: number;
-  updatedAt: string;
-  dramas: DramaFeatured[];
-}
 
 export const DRAMA_FEATURED_MAX = 18;
 
@@ -63,16 +58,19 @@ const LINK_NOTES: ReadonlySet<string> = new Set([
   "百科页",
 ]);
 
+// 未知值是否为普通对象（非 null、非数组）
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// 未知值转非空字符串：去首尾空白后为空返回 null
 function asNonEmptyString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
   return text.length > 0 ? text : null;
 }
 
+// 未知值转 http(s) 链接：非 http(s) 开头返回 null
 function asHttpUrl(value: unknown): string | null {
   const text = asNonEmptyString(value);
   if (text === null || !/^https?:\/\//.test(text)) return null;
@@ -145,7 +143,7 @@ function parseDramaEntry(raw: unknown): DramaFeatured | null {
   };
 }
 
-export interface ParsedDramaFeatured {
+interface ParsedDramaFeatured {
   dramas: DramaFeatured[];
   /** 因字段不全 / 自相矛盾被跳过的行数 */
   skipped: number;
@@ -175,6 +173,19 @@ export function parseDramaFeatured(raw: unknown): ParsedDramaFeatured {
 /** 与追剧清单同一把键：platformSiteId:归一化剧名（见 lib/watchlist）。 */
 export function featuredDramaKey(drama: DramaFeatured): string {
   return dramaKeyFor(drama.platformSiteId, drama.title);
+}
+
+/**
+ * 漫剧 / 超长形态判定（2026-11-30 短剧重构 P1-4，前端展示层唯一信号）。
+ *
+ * 唯一可靠信号是来源链接里的 `/manju/`（搜短剧漫剧详情页路径）；集数只作
+ * 辅助信号、绝不单凭集数划区——热门 18 部里 7 部超 150 集，含悍妻当家
+ * （177 集）、万妖图录传 14 季（202 集）等疑似真人长剧，一刀切会划错。
+ * 魔神人生 586 集的链接是红果详情页（非 /manju/），形态无证据、留真人区。
+ * 统一 JSON 落地后以 Drama.format 为准（构建时清洗定形态），本函数届时退役。
+ */
+export function isComicLongFeatured(drama: DramaFeatured): boolean {
+  return drama.url.includes("/manju/");
 }
 
 /** 读随仓库发布的剧目文件（构建期静态导入，带校验）。 */

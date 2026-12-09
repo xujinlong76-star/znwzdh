@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { categoryHref, categoryUrlKey, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
@@ -37,7 +37,7 @@ import {
  * - 中枢失败时不 404、不 noindex：降级渲染，等上游恢复。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 type PageProps = {
   params: Promise<{ slug: string }>
@@ -54,8 +54,9 @@ type PageProps = {
 export async function generateStaticParams() {
   const [categories, rawCounts] = await Promise.all([loadCategories(3600), loadActiveCategoryCounts(3600)])
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
-  if (!categories || !counts) return []
-  return categories
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  if (!categories || !counts) return [{ slug: '__cc-prerender__' }]
+  const qualified = categories
     .filter(
       (c) =>
         c.enabled !== false &&
@@ -64,8 +65,13 @@ export async function generateStaticParams() {
         (counts.get(c.id) ?? 0) >= MIN_SITES_FOR_CATEGORY_INDEX,
     )
     .map((c) => ({ slug: categoryUrlKey(c) }))
+  // 达标类目为空时同样不能返回空数组（见上哨兵口径）。
+  return qualified.length > 0 ? qualified : [{ slug: '__cc-prerender__' }]
 }
 
+/**
+ * 分类详情页元数据：标题含真实站点数与年份，描述由分类字段合成。
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)
@@ -84,7 +90,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // 旧模板「「X」工具与服务」对非工具分类是错位描述，且分类自带短描述
   // （十余字）撑不起摘要——合成规则与站点详情同源，只用真实字段。
   // title 数字=categoryPageTotal 实算真值、年份=运行时当前年（双口径裁定）
-  const title = categoryMetaTitle(name, categoryPageTotal(data), new Date().getFullYear())
+  const title = categoryMetaTitle(name, categoryPageTotal(data), await loadCurrentYear())
   const childNames =
     data.category && data.categories
       ? data.categories
@@ -113,6 +119,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+/**
+ * 分类详情页：首屏站点列表。
+ * uuid 入参永久跳 slug 形态。
+ */
 export default async function CategoryDetailPage({ params }: PageProps) {
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)

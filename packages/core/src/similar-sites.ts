@@ -17,6 +17,46 @@ import type { Category, Site, SiteRelation, SiteRelationType } from "./types.ts"
 
 export type SimilarScopeFilter = "all" | "same-category" | "cross-category";
 export type SimilarSortBy = "similarity" | "popularity" | "latency" | "tags";
+export type SimilarPricingTier = "open-source" | "free" | "freemium" | "paid" | "unknown";
+export type SimilarScenarioGroup =
+  | "featured"
+  | "ai-dev"
+  | "productivity"
+  | "media"
+  | "cloud-biz"
+  | "commerce";
+
+export interface SimilarDecisionAttributes {
+  /** 国内网络是否大概率可直接访问（基于域名归属/标签/特征 honest 推断） */
+  cnDirect: boolean;
+  /** 商业/开源模式 */
+  pricing: SimilarPricingTier;
+  /** 是否偏向免登录即开即用 */
+  noLogin: boolean;
+  /** 是否提供原生中文体验 */
+  zhNative: boolean;
+  /** 是否为站内近期热度上升较快站点（真实 trendScore 驱动） */
+  isTrending: boolean;
+}
+
+export interface SimilarAppliedConstraints {
+  rawQuery: string;
+  baseQuery: string;
+  cnDirectOnly?: boolean;
+  openSourceOnly?: boolean;
+  freeOnly?: boolean;
+  noLoginOnly?: boolean;
+  zhNativeOnly?: boolean;
+  labels: string[];
+}
+
+export interface SimilarExternalPreview {
+  url: string;
+  host: string;
+  title: string | null;
+  description: string | null;
+  liveFetched: boolean;
+}
 
 export interface SimilarSignalBreakdown {
   /** 标签重合度 (0..100) */
@@ -35,6 +75,8 @@ export interface SimilarSiteMatch {
   site: Site;
   categoryName: string | null;
   parentCategoryName: string | null;
+  /** 区分主域名与子产品的展示标识（如 apple.com/apple-tv、cloud.baidu.com/product/sugar） */
+  displayTarget: string;
   /** 综合相似度百分比（15..99） */
   similarityPercent: number;
   /** 站内全库热度排名（1 为最高） */
@@ -55,6 +97,10 @@ export interface SimilarSiteMatch {
   sharedFacets: string[];
   /** 可解释匹配原因（最多 3 条） */
   reasons: string[];
+  /** 一句话人话匹配摘要 */
+  matchSummary: string;
+  /** 中文语境平替决策标签（国内直连 / 免费 / 开源 / 免登录 / 原生中文 / 上升趋势） */
+  decision: SimilarDecisionAttributes;
   breakdown: SimilarSignalBreakdown;
 }
 
@@ -62,11 +108,13 @@ export interface SimilarSiteTargetProfile {
   site: Site;
   categoryName: string | null;
   parentCategoryName: string | null;
+  displayTarget: string;
   siteRank: number;
   totalActiveSites: number;
   categoryRank: number;
   categoryTotal: number;
   isOpenSource: boolean;
+  decision: SimilarDecisionAttributes;
 }
 
 export interface SimilarSitesSummary {
@@ -76,6 +124,11 @@ export interface SimilarSitesSummary {
   openSourceCount: number;
   healthyCount: number;
   sameBrandCount: number;
+  cnDirectCount: number;
+  freeCount: number;
+  noLoginCount: number;
+  zhNativeCount: number;
+  trendingCount: number;
   topSharedTags: Array<{ tag: string; count: number }>;
   categories: Array<{ id: string; name: string; count: number }>;
   signalMode: "hybrid-vector" | "hybrid-lexical";
@@ -87,16 +140,22 @@ export interface SimilarSitesReport {
   target: SimilarSiteTargetProfile | null;
   summary: SimilarSitesSummary;
   items: SimilarSiteMatch[];
+  /** 上下游/生态搭配工具（供「同质平替 + 生态搭配」双栏视图） */
+  ecosystemItems?: SimilarSiteMatch[];
+  /** 自然语言约束型找平替解析结果 */
+  appliedConstraints?: SimilarAppliedConstraints | null;
+  /** 未收录外站实时页面语义解析预览 */
+  externalPreview?: SimilarExternalPreview | null;
 }
 
 export interface ComputeSimilarSitesOptions {
   limit?: number;
   scope?: SimilarScopeFilter;
-  categoryId?: string;
+  categoryId?: string | undefined;
   openSourceOnly?: boolean;
   healthyOnly?: boolean;
   excludeSameBrand?: boolean;
-  tag?: string;
+  tag?: string | undefined;
   sort?: SimilarSortBy;
   /** 来自向量索引的真实语义余弦相似度（0..1） */
   vectorSimilarityById?: ReadonlyMap<string, number>;
@@ -146,6 +205,294 @@ export function extractRegistrableDomain(host: string): string {
     return parts.slice(-3).join(".");
   }
   return lastTwo;
+}
+
+const GENERIC_ROOT_PATH_RE = /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i;
+
+/**
+ * 区分主域名与子产品粒度的展示标识：
+ *   - 根站点（如 https://chatgpt.com/）-> "chatgpt.com"
+ *   - 子产品路径（如 https://www.apple.com/apple-tv/ -> "apple.com/apple-tv"，
+ *     https://cloud.baidu.com/product/sugar.html -> "cloud.baidu.com/product/sugar"）
+ * 避免多个子产品混成同一个父级域名。
+ */
+export function formatSiteDisplayTarget(rawUrl: string): string {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) return "";
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const u = new URL(withProto);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const rawPath = (u.pathname || "/").replace(/\/+$/, "");
+    if (!rawPath || GENERIC_ROOT_PATH_RE.test(`${rawPath}/`)) {
+      return host;
+    }
+    const cleanSegments = rawPath
+      .split("/")
+      .filter(Boolean)
+      .filter((seg, idx) => !(idx === 0 && /^(zh|zh-cn|zh-hans|en|en-us|cn)$/i.test(seg)))
+      .slice(0, 2)
+      .map((seg) => seg.replace(/\.(html?|php|aspx?)$/i, ""));
+    if (cleanSegments.length === 0) return host;
+    const joined = `${host}/${cleanSegments.join("/")}`;
+    return joined.length > 48 ? `${joined.slice(0, 47)}…` : joined;
+  } catch {
+    return normalizeSiteHost(trimmed) || trimmed;
+  }
+}
+
+// 规范化 URL 目标键：主机小写去 www，路径小写、去扩展名与尾斜杠，根路径只留主机（供去重与关系匹配）
+function normalizeUrlTargetKey(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const u = new URL(withProto);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const path = (u.pathname || "/")
+      .toLowerCase()
+      .replace(/\.(html?|php|aspx?)$/i, "")
+      .replace(/\/+$/, "");
+    if (!path || GENERIC_ROOT_PATH_RE.test(`${path}/`)) return host;
+    return `${host}${path}`;
+  } catch {
+    return normalizeSiteHost(trimmed);
+  }
+}
+
+const KNOWN_OVERSEAS_RESTRICTED_DOMAINS = new Set([
+  "chatgpt.com", "openai.com", "claude.ai", "anthropic.com", "x.ai", "grok.com",
+  "google.com", "youtube.com", "twitter.com", "x.com", "facebook.com", "instagram.com",
+  "reddit.com", "medium.com", "discord.com", "telegram.org", "t.me", "perplexity.ai",
+  "midjourney.com", "poe.com", "vimeo.com", "twitch.tv", "wikipedia.org", "nytimes.com",
+  "pinterest.com", "whatsapp.com", "line.me", "quora.com", "substack.com",
+  "huggingface.co", "colab.research.google.com", "notebooklm.google.com",
+]);
+
+const KNOWN_CN_DIRECT_DOMAINS = new Set([
+  "baidu.com", "aliyun.com", "alibabagroup.com", "taobao.com", "tmall.com", "1688.com",
+  "qq.com", "tencent.com", "weixin.qq.com", "feishu.cn", "bytedance.com", "doubao.com",
+  "volcengine.com", "zhihu.com", "bilibili.com", "douban.com", "weibo.com", "xiaohongshu.com",
+  "163.com", "126.com", "jd.com", "huawei.com", "huaweicloud.com", "xiaomi.com",
+  "gitee.com", "juejin.cn", "csdn.net", "cnblogs.com", "oschina.net", "segmentfault.com",
+  "deepseek.com", "moonshot.cn", "zhipuai.cn", "bigmodel.cn", "minimax.chat", "hailuoai.com",
+  "wps.cn", "wps.com", "dingtalk.com", "yuque.com", "shimo.im", "wolai.com", "flowus.cn",
+  "trae.cn", "siliconflow.cn", "modelscope.cn", "baichuan-ai.com", "stepfun.com",
+  "xfyun.cn", "iflytek.com", "youdao.com", "kdocs.cn", "processon.com", "modao.cc",
+  "mastergo.com", "js.design", "pixso.cn", "gaoding.com", "chuangkit.com", "zcool.com.cn",
+  "huaban.com", "meitu.com", "iqiyi.com", "youku.com", "mgtv.com", "cctv.com",
+  "kaoyan.com", "icourse163.org", "xuetangx.com", "cnki.net", "wanfangdata.com.cn",
+]);
+
+/** 基于真实馆藏字段（facets / tags / 域名 / 简介 / trendScore）诚实推导中文平替决策属性 */
+export function extractDecisionAttributes(site: Site): SimilarDecisionAttributes {
+  const host = normalizeSiteHost(site.url);
+  const regDomain = extractRegistrableDomain(host);
+  const tagsLower = (site.tags ?? []).map((t) => t.trim().toLowerCase());
+  const textBlob = `${site.title ?? ""} ${site.description ?? ""} ${(site.tags ?? []).join(" ")}`;
+  const isOs = isSiteOpenSource(site);
+
+  // 1. 商业与开源模式
+  const pricingFacets = (site.facets?.pricing ?? []).map((v) => String(v).toLowerCase());
+  let pricing: SimilarPricingTier = "unknown";
+  if (isOs || pricingFacets.some((v) => v.includes("open"))) {
+    pricing = "open-source";
+  } else if (pricingFacets.includes("free") || /(完全免费|纯免费|永久免费|免费工具|免费使用)/.test(textBlob) || tagsLower.includes("免费")) {
+    pricing = "free";
+  } else if (pricingFacets.includes("freemium") || /(免费增值|免费额度|免费版|分层|按量计费)/.test(textBlob)) {
+    pricing = "freemium";
+  } else if (pricingFacets.includes("paid") || /(付费|订阅制|收费|按年付|企业版)/.test(textBlob)) {
+    pricing = "paid";
+  }
+
+  // 2. 国内直连
+  const isOverseasBlocked =
+    KNOWN_OVERSEAS_RESTRICTED_DOMAINS.has(host) || KNOWN_OVERSEAS_RESTRICTED_DOMAINS.has(regDomain);
+  const isCnTld = /\.(cn|com\.cn|org\.cn|net\.cn|gov\.cn|edu\.cn)$/i.test(host);
+  const isKnownCn = KNOWN_CN_DIRECT_DOMAINS.has(host) || KNOWN_CN_DIRECT_DOMAINS.has(regDomain);
+  const hasCnDirectCue = /(国内直连|国内可用|国产|中国大陆|国内镜像|直连)/.test(textBlob);
+  const hasOverseasCue = /(需海外|需要代理|科学上网|仅限海外|国内无法直连)/.test(textBlob);
+  const cnDirect =
+    !isOverseasBlocked &&
+    !hasOverseasCue &&
+    (isCnTld || isKnownCn || hasCnDirectCue || (site.health?.ok === true && typeof site.health.latencyMs === "number" && site.health.latencyMs > 0 && site.health.latencyMs <= 900 && !isOverseasBlocked));
+
+  // 3. 免登录
+  const noLogin =
+    /(免登录|无需登录|无需注册|免注册|即开即用|开箱即用|打开即用|零门槛)/.test(textBlob) ||
+    tagsLower.some((t) => t === "免登录" || t === "即开即用");
+
+  // 4. 原生中文
+  const titleHasCjk = /[\u4e00-\u9fa5]/.test(site.title ?? "");
+  const zhNative =
+    isCnTld ||
+    isKnownCn ||
+    titleHasCjk ||
+    /(原生中文|中文界面|中文支持|国产|简体中文)/.test(textBlob);
+
+  // 5. 近期上升趋势（真实 trendScore 驱动）
+  const isTrending = Number(site.trendScore ?? 0) >= 1.5;
+
+  return { cnDirect, pricing, noLogin, zhNative, isTrending };
+}
+
+/** 将站点归入首屏 6 大场景分组（不含 "featured" 总榜） */
+export function classifySimilarScenario(
+  site: Site,
+  categoryName: string | null,
+  parentCategoryName: string | null,
+): Exclude<SimilarScenarioGroup, "featured"> {
+  const hay = `${parentCategoryName ?? ""} ${categoryName ?? ""} ${site.title ?? ""} ${(site.tags ?? []).join(" ")}`.toLowerCase();
+  if (/(电商|跨境|购物|amazon|shopify|temu|ebay|aliexpress|淘宝|京东|拼多多|选品|外贸|独立站|零售)/.test(hay)) {
+    return "commerce";
+  }
+  if (/(影音|视频|影视|电影|剧集|音乐|播客|动漫|游戏|短剧|直播|流媒体|apple tv|netflix|youtube|bilibili|douban|娱乐)/.test(hay)) {
+    return "media";
+  }
+  if (/(云计算|云与运维|后端云|商业智能|bi|数据分析|金融|财经|企业服务|crm|erp|saas|服务器|devops|aws|aliyun|cloud\.baidu|sugar bi)/.test(hay)) {
+    return "cloud-biz";
+  }
+  if (/(ai|人工智能|大模型|编程|开发|前端|代码|ide|github|cursor|chatgpt|claude|开源|算法|机器学习|开发者)/.test(hay)) {
+    return "ai-dev";
+  }
+  if (/(办公|效率|笔记|文档|协作|设计|创意|学习|科研|考研|求职|职场|notion|figma|wps|feishu|知识库|思维导图)/.test(hay)) {
+    return "productivity";
+  }
+  return "productivity";
+}
+
+/**
+ * 解析「自然语言约束型找平替」查询：
+ * 如「类似 Cursor 的免费国产平替」「类似 Notion 但开源免登录」「Figma 免费中文替代」。
+ * 仅在同时识别到「替代/类比意图」与「至少 1 个结构化约束」时返回，不误伤普通关键词与域名搜索。
+ */
+export function parseConstrainedSimilarQuery(rawQuery: string): SimilarAppliedConstraints | null {
+  const raw = (rawQuery || "").trim();
+  if (!raw || raw.length < 4) return null;
+  // 纯 URL / 域名不做自然语言拆解
+  if (/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(raw)) return null;
+
+  const hasIntentCue = /(类似|像|平替|替代|代替|代替品|替代品|仿|对标|但|不过|而且)/.test(raw);
+  if (!hasIntentCue) return null;
+
+  let cnDirectOnly = false;
+  let openSourceOnly = false;
+  let freeOnly = false;
+  let noLoginOnly = false;
+  let zhNativeOnly = false;
+  const labels: string[] = [];
+
+  if (/(国产|国内直连|国内可用|国内能用|国内访问|国内)/.test(raw)) {
+    cnDirectOnly = true;
+    labels.push("国内直连");
+  }
+  if (/(开源|自托管|open.?source|foss)/i.test(raw)) {
+    openSourceOnly = true;
+    labels.push("开源");
+  }
+  if (/(免费|白嫖|零成本|不收费|免费版)/.test(raw)) {
+    freeOnly = true;
+    labels.push("免费");
+  }
+  if (/(免登录|无需登录|不用登录|无需注册|免注册|即开即用)/.test(raw)) {
+    noLoginOnly = true;
+    labels.push("免登录");
+  }
+  if (/(中文|国产|本土|汉化)/.test(raw)) {
+    zhNativeOnly = true;
+    labels.push("原生中文");
+  }
+
+  if (labels.length === 0) return null;
+
+  // 提取基准站点名
+  let base = raw;
+  const likeMatch = raw.match(/(?:类似|像|对标)\s*([^\s，,。、的但]+(?:\s+[A-Za-z0-9+.#-]+)?)/i);
+  if (likeMatch?.[1]) {
+    base = likeMatch[1];
+  } else {
+    base = raw
+      .replace(/(?:的)?(?:免费|完全免费|开源|自托管|国产|国内直连|国内可用|国内|免登录|无需登录|不用登录|原生中文|中文|更轻量|轻量|支持本地|本地|类似|像|对标|平替|替代品|替代工具|替代|网站|工具|软件|但是|但|且|和|与|、|，|,)/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  base = base.replace(/(?:的|但|平替|替代品|替代|工具|网站)$/g, "").trim();
+  if (!base || base.length < 2) return null;
+
+  return {
+    rawQuery: raw,
+    baseQuery: base,
+    ...(cnDirectOnly ? { cnDirectOnly } : {}),
+    ...(openSourceOnly ? { openSourceOnly } : {}),
+    ...(freeOnly ? { freeOnly } : {}),
+    ...(noLoginOnly ? { noLoginOnly } : {}),
+    ...(zhNativeOnly ? { zhNativeOnly } : {}),
+    labels: [...new Set(labels)],
+  };
+}
+
+/** 判断用户输入是否像一个外部未收录域名/URL，若是则返回规范化后的 https URL */
+export function looksLikeExternalDomainQuery(rawQuery: string): string | null {
+  const q = (rawQuery || "").trim();
+  if (!q || /\s/.test(q)) return null;
+  const candidate = /^https?:\/\//i.test(q) ? q : `https://${q}`;
+  try {
+    const u = new URL(candidate);
+    const host = u.hostname.toLowerCase();
+    if (!host.includes(".")) return null;
+    if (/^(localhost|\d+\.\d+\.\d+\.\d+)$/i.test(host)) return null;
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host)) return null;
+    const tld = host.split(".").pop() ?? "";
+    if (tld.length < 2 || tld.length > 24 || !/^[a-z]+$/.test(tld)) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+// 解码基础 HTML 实体并压缩空白（标题/描述提取用）
+function decodeBasicHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** 轻量无依赖 HTML 元数据提取（用于未收录外链的实时语义兜底） */
+export function extractHtmlPageMetadata(html: string): {
+  title: string | null;
+  description: string | null;
+  keywords: string | null;
+} {
+  const slice = (html || "").slice(0, 65536);
+  const titleMatch = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch?.[1] ? decodeBasicHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, "")).slice(0, 120) : null;
+
+  const extractMeta = (attrPattern: RegExp): string | null => {
+    const metaTags = slice.match(/<meta\b[^>]*>/gi) ?? [];
+    for (const tag of metaTags) {
+      if (!attrPattern.test(tag)) continue;
+      const contentMatch = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const val = contentMatch?.[1] ?? contentMatch?.[2] ?? contentMatch?.[3] ?? "";
+      const cleaned = decodeBasicHtmlEntities(val).slice(0, 260);
+      if (cleaned) return cleaned;
+    }
+    return null;
+  };
+
+  const description =
+    extractMeta(/\bname\s*=\s*["']?description["']?/i) ??
+    extractMeta(/\bproperty\s*=\s*["']?og:description["']?/i) ??
+    extractMeta(/\bname\s*=\s*["']?twitter:description["']?/i);
+
+  const keywords = extractMeta(/\bname\s*=\s*["']?keywords["']?/i);
+
+  return { title, description, keywords };
 }
 
 /** 中英混合词元提取（英文单词 + 中文 2-gram），用于零依赖内容亲和度计算 */
@@ -277,6 +624,7 @@ export function computeSiteRankings(sites: readonly Site[]): {
   };
 }
 
+// 建标签 IDF 表：全库出现超 4% 的泛标签降权至 0.35，避免单个泛标签主导排序
 function buildTagIdfMap(sites: readonly Site[]): { idf: Map<string, number>; df: Map<string, number> } {
   const df = new Map<string, number>();
   const total = Math.max(1, sites.length);
@@ -299,6 +647,7 @@ function buildTagIdfMap(sites: readonly Site[]): { idf: Map<string, number>; df:
   return { idf, df };
 }
 
+// 两词元集合的 Dice 相似度（0~1）；任一为空返回 0
 function diceSimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
   let common = 0;
@@ -309,6 +658,7 @@ function diceSimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number 
   return (2 * common) / (a.size + b.size);
 }
 
+// 拼接待分词的站点文本：标题 + 描述 + 主机词干 + 标签（中英文）
 function siteTextBlob(site: Site): string {
   const hostStem = normalizeSiteHost(site.url).replace(/\.(com|org|net|io|cn|dev|app|ai|co)$/i, "");
   return [
@@ -321,6 +671,7 @@ function siteTextBlob(site: Site): string {
   ].join(" ");
 }
 
+// 分面值规范化为 key → 去重值集合
 function normalizeFacetEntries(site: Site): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   if (site.facets) {
@@ -333,6 +684,7 @@ function normalizeFacetEntries(site: Site): Map<string, Set<string>> {
   return out;
 }
 
+// 原始相似分校准为 15%~99% 的展示百分比（强信号抬升，弱相关压低）
 function calibrateSimilarityPercent(rawScore: number, hasStrongSignal: boolean): number {
   if (rawScore <= 0) return 0;
   // 平滑映射到 20%..99%，让强相关平替/同分类多标签重合稳定落在 75%–98%，跨类弱相关落在 30%–65%
@@ -342,6 +694,7 @@ function calibrateSimilarityPercent(rawScore: number, hasStrongSignal: boolean):
   return Math.max(15, Math.min(99, Math.round(boosted * 100)));
 }
 
+// 生成最多 3 条匹配理由（认证平替/共享标签/同分类/语义相近/受众重合/定位一致）
 function buildMatchReasons(params: {
   relationType: SiteRelationType | null;
   relationNote: string | null;
@@ -383,6 +736,40 @@ function buildMatchReasons(params: {
   return reasons.slice(0, 3);
 }
 
+// 生成一句给人看的匹配摘要（同品牌/认证平替/生态搭配/标签重叠/同分类/语义吻合）
+function buildHumanMatchSummary(params: {
+  relationType: SiteRelationType | null;
+  relationNote: string | null;
+  sharedTags: string[];
+  sameCategory: boolean;
+  categoryName: string | null;
+  semanticScore: number;
+  isSameBrand: boolean;
+}): string {
+  if (params.isSameBrand) {
+    return "同品牌官方子产品/延伸服务";
+  }
+  if (params.relationType === "alternative") {
+    return params.relationNote ? `官方认证平替：${params.relationNote}` : "图谱认证核心平替";
+  }
+  if (params.relationType === "complementary" || params.relationType === "ecosystem") {
+    return params.relationNote ? `上下游生态搭配：${params.relationNote}` : "同工作流生态搭配工具";
+  }
+  if (params.sharedTags.length >= 2) {
+    return `核心重叠：${params.sharedTags.slice(0, 2).join(" + ")}${params.sameCategory && params.categoryName ? ` · 同属${params.categoryName}` : ""}`;
+  }
+  if (params.sharedTags.length === 1 && params.categoryName) {
+    return `共享「${params.sharedTags[0]}」定位 · 同属${params.categoryName}`;
+  }
+  if (params.sameCategory && params.categoryName) {
+    return `同属「${params.categoryName}」垂直赛道高相关替代`;
+  }
+  if (params.semanticScore >= 0.45) {
+    return "产品定位与核心功能语义高度吻合";
+  }
+  return "多维综合匹配推荐";
+}
+
 /**
  * 为已收录目标站点生成 SimilarSites 级多信号相似站点分析报告。
  */
@@ -404,6 +791,7 @@ export function computeSimilarSitesForTarget(
   const categoryById = new Map<string, Category>();
   for (const c of categories) categoryById.set(c.id, c);
 
+  // 按分类 id 解析分类名、父分类名与关联分类集合
   const resolveCategoryNames = (catId: string) => {
     const cat = categoryById.get(catId) ?? null;
     const parent = cat?.parentId ? categoryById.get(cat.parentId) ?? null : null;
@@ -603,10 +991,22 @@ export function computeSimilarSitesForTarget(
       reasons.unshift("同品牌生态子站/关联服务");
     }
 
+    const candDecision = extractDecisionAttributes(cand);
+    const matchSummary = buildHumanMatchSummary({
+      relationType: rel?.relationType ?? null,
+      relationNote: rel?.note ?? null,
+      sharedTags,
+      sameCategory,
+      categoryName: candCatInfo.categoryName,
+      semanticScore,
+      isSameBrand,
+    });
+
     allScored.push({
       site: cand,
       categoryName: candCatInfo.categoryName,
       parentCategoryName: candCatInfo.parentCategoryName,
+      displayTarget: formatSiteDisplayTarget(cand.url),
       similarityPercent,
       siteRank: rankings.siteRankById.get(cand.id) ?? rankings.totalActiveSites,
       categoryRank: rankings.categoryRankById.get(cand.id) ?? 1,
@@ -621,6 +1021,8 @@ export function computeSimilarSitesForTarget(
       uniqueTags,
       sharedFacets: [...new Set(sharedFacets)].slice(0, 4),
       reasons: reasons.slice(0, 3),
+      matchSummary,
+      decision: candDecision,
       breakdown: {
         tags: Math.round(tagScore * 100),
         semantic: Math.round(semanticScore * 100),
@@ -648,6 +1050,11 @@ export function computeSimilarSitesForTarget(
   let openSourceCount = 0;
   let healthyCount = 0;
   let sameBrandCount = 0;
+  let cnDirectCount = 0;
+  let freeCount = 0;
+  let noLoginCount = 0;
+  let zhNativeCount = 0;
+  let trendingCount = 0;
 
   for (const item of pool) {
     if (item.sameCategory) sameCategoryCount++;
@@ -655,6 +1062,11 @@ export function computeSimilarSitesForTarget(
     if (item.isOpenSource) openSourceCount++;
     if (item.isHealthy) healthyCount++;
     if (item.isSameBrand) sameBrandCount++;
+    if (item.decision.cnDirect) cnDirectCount++;
+    if (item.decision.pricing === "free" || item.decision.pricing === "open-source") freeCount++;
+    if (item.decision.noLogin) noLoginCount++;
+    if (item.decision.zhNative) zhNativeCount++;
+    if (item.decision.isTrending) trendingCount++;
     for (const t of item.sharedTags) {
       tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
     }
@@ -699,12 +1111,32 @@ export function computeSimilarSitesForTarget(
     site: target,
     categoryName: targetCatInfo.categoryName,
     parentCategoryName: targetCatInfo.parentCategoryName,
+    displayTarget: formatSiteDisplayTarget(target.url),
     siteRank: rankings.siteRankById.get(target.id) ?? rankings.totalActiveSites,
     totalActiveSites: rankings.totalActiveSites,
     categoryRank: rankings.categoryRankById.get(target.id) ?? 1,
     categoryTotal: rankings.categoryTotalById.get(target.categoryId) ?? 1,
     isOpenSource: targetOpenSource,
+    decision: extractDecisionAttributes(target),
   };
+
+  // 上下游/生态搭配工具：优先图谱显式 complementary/ecosystem/upstream/part_of/related 边，其次同大类跨子分类的互补工具
+  const ecosystemItems = allScored
+    .filter(
+      (item) =>
+        item.relationType === "complementary" ||
+        item.relationType === "ecosystem" ||
+        item.relationType === "upstream" ||
+        item.relationType === "part_of" ||
+        item.relationType === "related" ||
+        (!item.sameCategory && !item.isSameBrand && (item.sameParentCategory || item.breakdown.graph >= 50)),
+    )
+    .sort((a, b) => {
+      const aExplicit = a.relationType && a.relationType !== "alternative" ? 1 : 0;
+      const bExplicit = b.relationType && b.relationType !== "alternative" ? 1 : 0;
+      return bExplicit - aExplicit || b.similarityPercent - a.similarityPercent || a.siteRank - b.siteRank;
+    })
+    .slice(0, 12);
 
   return {
     matchType: "exact-site",
@@ -717,6 +1149,11 @@ export function computeSimilarSitesForTarget(
       openSourceCount,
       healthyCount,
       sameBrandCount,
+      cnDirectCount,
+      freeCount,
+      noLoginCount,
+      zhNativeCount,
+      trendingCount,
       topSharedTags: [...tagCounts.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10)
@@ -727,6 +1164,7 @@ export function computeSimilarSitesForTarget(
       signalMode: hasAnyVector ? "hybrid-vector" : "hybrid-lexical",
     },
     items: filtered.slice(0, limit),
+    ecosystemItems,
   };
 }
 
@@ -750,11 +1188,34 @@ export function resolveSiteByLookupQuery(
   const byId = active.find((s) => s.id === q);
   if (byId) return { site: byId, matchType: "exact-site" };
 
+  // 1b. 精确子产品路径命中（如 apple.com/apple-tv、cloud.baidu.com/product/sugar），防止被折叠到父域名
+  const qTargetKey = normalizeUrlTargetKey(q);
+  if (looksLikeUrl && qTargetKey && qTargetKey.includes("/")) {
+    const exactPathHits = active.filter((s) => {
+      const sKey = normalizeUrlTargetKey(s.url);
+      if (!sKey.includes("/")) return false;
+      return sKey === qTargetKey || sKey.startsWith(`${qTargetKey}/`) || qTargetKey.startsWith(`${sKey}/`);
+    });
+    if (exactPathHits.length > 0) {
+      exactPathHits.sort((a, b) => {
+        const aExact = normalizeUrlTargetKey(a.url) === qTargetKey ? 1 : 0;
+        const bExact = normalizeUrlTargetKey(b.url) === qTargetKey ? 1 : 0;
+        return bExact - aExact || sitePopularityScore(b) - sitePopularityScore(a);
+      });
+      return { site: exactPathHits[0]!, matchType: "exact-site" };
+    }
+  }
+
   // 2. 精确规范化主机名命中（如 movie.douban.com / github.com）
   if (looksLikeUrl && qHost) {
     const exactHostHits = active.filter((s) => normalizeSiteHost(s.url) === qHost);
     if (exactHostHits.length > 0) {
-      exactHostHits.sort((a, b) => sitePopularityScore(b) - sitePopularityScore(a));
+      // 若输入没有具体路径，优先选择根路径主站，避免随机落到某个子路径产品
+      exactHostHits.sort((a, b) => {
+        const aIsRoot = !normalizeUrlTargetKey(a.url).includes("/") ? 1 : 0;
+        const bIsRoot = !normalizeUrlTargetKey(b.url).includes("/") ? 1 : 0;
+        return bIsRoot - aIsRoot || sitePopularityScore(b) - sitePopularityScore(a);
+      });
       return { site: exactHostHits[0]!, matchType: "exact-site" };
     }
     // 3. 主域一致命中（如输入 douban.com 命中 movie.douban.com 或 www.douban.com）
@@ -850,6 +1311,7 @@ export function computeTopicSimilarSites(
       site: cand,
       categoryName: cat?.title ?? null,
       parentCategoryName: parent?.title ?? null,
+      displayTarget: formatSiteDisplayTarget(cand.url),
       similarityPercent,
       siteRank: rankings.siteRankById.get(cand.id) ?? rankings.totalActiveSites,
       categoryRank: rankings.categoryRankById.get(cand.id) ?? 1,
@@ -864,6 +1326,13 @@ export function computeTopicSimilarSites(
       uniqueTags: (cand.tags ?? []).filter((t) => !matchedTags.includes(t)).slice(0, 5),
       sharedFacets: [],
       reasons: reasons.slice(0, 3),
+      matchSummary:
+        matchedTags.length > 0
+          ? `命中主题：${matchedTags.slice(0, 2).join(" + ")}${cat ? ` · ${cat.title}` : ""}`
+          : cat
+            ? `同主题匹配 · 归属「${cat.title}」`
+            : "主题语义高相关站点",
+      decision: extractDecisionAttributes(cand),
       breakdown: {
         tags: Math.round(tagScore * 100),
         semantic: Math.round(semanticScore * 100),
@@ -881,9 +1350,19 @@ export function computeTopicSimilarSites(
   const tagCounts = new Map<string, number>();
   let openSourceCount = 0;
   let healthyCount = 0;
+  let cnDirectCount = 0;
+  let freeCount = 0;
+  let noLoginCount = 0;
+  let zhNativeCount = 0;
+  let trendingCount = 0;
   for (const item of pool) {
     if (item.isOpenSource) openSourceCount++;
     if (item.isHealthy) healthyCount++;
+    if (item.decision.cnDirect) cnDirectCount++;
+    if (item.decision.pricing === "free" || item.decision.pricing === "open-source") freeCount++;
+    if (item.decision.noLogin) noLoginCount++;
+    if (item.decision.zhNative) zhNativeCount++;
+    if (item.decision.isTrending) trendingCount++;
     for (const t of item.sharedTags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
     const prev = catCounts.get(item.site.categoryId);
     if (prev) prev.count++;
@@ -910,10 +1389,16 @@ export function computeTopicSimilarSites(
       healthyCount,
       // 主题发现没有目标站点，无从谈同品牌（同品牌计数只在有 target 的相似路径里有意义）
       sameBrandCount: 0,
+      cnDirectCount,
+      freeCount,
+      noLoginCount,
+      zhNativeCount,
+      trendingCount,
       topSharedTags: [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([tag, count]) => ({ tag, count })),
       categories: [...catCounts.values()].sort((a, b) => b.count - a.count).slice(0, 10),
       signalMode: hasAnyVector ? "hybrid-vector" : "hybrid-lexical",
     },
     items: filtered.slice(0, limit),
+    ecosystemItems: [],
   };
 }

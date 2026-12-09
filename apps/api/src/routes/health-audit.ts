@@ -13,17 +13,25 @@ import {
   runAutonomousHealing,
   httpUrl,
   SiteAuditApplyInput,
+  resolveWaybackHealTarget,
+  buildWaybackSaveUrl,
+  normalizeTargetUrl,
+  parseWaybackAvailabilityResponse,
+  type WaybackSnapshotInfo,
   type SiteHealthAuditSummary,
   type SiteHealthAuditIssue,
 } from "@navhub/core";
+import { guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
 import { llmProviderReady, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
-import { probeCandidates, type StructuredReplacementCandidate } from "../candidate-probe.ts";
+import { probeCandidates, probeCandidateUrl, type StructuredReplacementCandidate } from "../candidate-probe.ts";
 import { requestIdentityOf, identityTrusted } from "./shared.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册健康审计路由：全站健康评分、扫描与应用自愈提案（admin / read）
 export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -157,15 +165,13 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     const body = SiteAuditApplyInput.safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { ok: false, error: "参数无效", details: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     const { siteId, action, targetUrl, targetTitle } = body.data;
     const site = await ctx.repo.getSite(siteId);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     if (action === "dismiss") {
@@ -181,9 +187,99 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       return { ok: true, action: "dismiss", siteId: site.id };
     }
 
+    /**
+     * 写前验证（P0-4 同型）：apply 是「把新 URL 写进 sites 并置 active」
+     * 的入口，目标 URL 必须先有证据，不能只凭请求体一句话：
+     *  - wayback：服务端按站点现 URL 实查 Availability API，只有真有
+     *    可用快照才写快照 URL（忽略客户端传的通配链接）；无快照不改库，
+     *    返回 healed:false + saveUrl 让运营先去存档。
+     *  - replacement：对 targetUrl 实测探活。确认死亡/可疑（dead/
+     *    suspicious）直接拒绝写入——用死链替换死链还置 active 是假自愈；
+     *    不可判定（blocked/unverified）允许运营裁量写入，但探活结论
+     *    必须进审计与响应，事后能回答「当时凭什么放行」。
+     */
+    let effectiveTargetUrl = targetUrl;
+    let verification: Record<string, unknown> | null = null;
+
+    if (action === "wayback") {
+      let alreadyWayback = false;
+      try {
+        alreadyWayback = new URL(site.url).hostname === "web.archive.org";
+      } catch {
+        alreadyWayback = false;
+      }
+      if (alreadyWayback) {
+        // 幂等：URL 已经是快照地址，重复 apply 不得再套一层归档
+        const updated = site.status === "active" ? site : await ctx.repo.updateSite(site.id, { status: "active" });
+        if (updated && site.status !== "active") {
+          await ctx.repo.audit({
+            ip: req.ip,
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "audit.site_healed",
+            target: site.id,
+            diff: { before: { url: site.url, status: site.status }, after: { url: site.url, status: "active" }, action, alreadyHealed: true },
+          });
+        }
+        return { ok: true, action, healed: true, alreadyHealed: true, site: updated ?? site };
+      }
+      const cleanUrl = normalizeTargetUrl(site.url);
+      let snapshot: WaybackSnapshotInfo = { available: false };
+      try {
+        const res = await guardedFetch(
+          `https://archive.org/wayback/available?url=${encodeURIComponent(cleanUrl)}`,
+          { timeoutMs: 3000 },
+        );
+        if (res.status === 200) {
+          snapshot = parseWaybackAvailabilityResponse(JSON.parse(res.body));
+        }
+      } catch {
+        // 查不到快照按无快照处理：不写库，如实返回
+      }
+      const healTarget = resolveWaybackHealTarget(snapshot, cleanUrl);
+      if (!healTarget.healed) {
+        return {
+          ok: true,
+          action,
+          healed: false,
+          reason: "no_snapshot",
+          site,
+          saveUrl: buildWaybackSaveUrl(site.url),
+          snapshot,
+        };
+      }
+      effectiveTargetUrl = healTarget.recoveryUrl;
+      verification = { kind: "wayback_snapshot", timestamp: snapshot.timestamp ?? null, status: snapshot.status ?? null };
+    } else if (action === "replacement") {
+      if (!targetUrl) {
+        reply.code(400);
+        return { ok: false, error: "replacement 必须提供 targetUrl" };
+      }
+      const occupantPre = targetUrl !== site.url ? await ctx.repo.findSiteByUrl(targetUrl) : null;
+      if (!occupantPre || occupantPre.id === site.id) {
+        const probe = await probeCandidateUrl(targetUrl);
+        verification = { kind: "replacement_probe", grade: probe.grade, status: probe.status ?? null, reason: probe.reason ?? null };
+        if (probe.grade === "dead" || probe.grade === "suspicious") {
+          reply.code(422);
+          return {
+            ok: false,
+            action,
+            healed: false,
+            reason: probe.grade === "dead" ? "target_dead" : "target_suspicious",
+            error:
+              probe.grade === "dead"
+                ? "平替目标实测不可达，已拒绝写入（避免用死链替换死链）"
+                : "平替目标实测可疑（疑似停放/软 404），已拒绝写入",
+            site,
+            verification,
+          };
+        }
+      }
+    }
+
     const updates: { url?: string; title?: string; status?: "active" } = { status: "active" };
-    if (targetUrl) {
-      updates.url = targetUrl;
+    if (effectiveTargetUrl) {
+      updates.url = effectiveTargetUrl;
     }
     if (targetTitle) {
       updates.title = targetTitle;
@@ -194,9 +290,22 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
      * 模型也常推荐已收录的站，直接写会撞 `sites.url` 唯一约束，运营只看到 500。
      * 正确语义是「关联」——失效站点归档，平替结果指向既有条目，不产生重复行。
      */
-    if (targetUrl && targetUrl !== site.url) {
-      const occupant = await ctx.repo.findSiteByUrl(targetUrl);
+    if (effectiveTargetUrl && effectiveTargetUrl !== site.url) {
+      const occupant = await ctx.repo.findSiteByUrl(effectiveTargetUrl);
       if (occupant && occupant.id !== site.id) {
+        if (occupant.status !== "active") {
+          // 占用者自己也是失效/归档状态：合并过去等于把用户导向另一个死条目
+          reply.code(409);
+          return {
+            ok: false,
+            action,
+            healed: false,
+            reason: "target_occupied_inactive",
+            error: "平替目标已被站内非活跃条目占用，已拒绝合并",
+            site,
+            verification,
+          };
+        }
         await ctx.repo.updateSite(site.id, { status: "archived" });
         await ctx.repo.audit({
           ip: req.ip,
@@ -229,11 +338,11 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         actorKind: req.auth.kind,
         action: "audit.site_healed",
         target: site.id,
-        diff: { before: { url: site.url, status: site.status }, after: updates, action },
+        diff: { before: { url: site.url, status: site.status }, after: updates, action, verification },
       });
     }
 
-    return { ok: true, action, site: updated };
+    return { ok: true, action, healed: true, site: updated, verification };
   });
 
   /**
@@ -264,8 +373,7 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     // 默认回退候选（站内同类目活跃站点：领域匹配按「同类目 85」计）

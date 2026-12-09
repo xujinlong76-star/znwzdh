@@ -121,6 +121,10 @@ if (typeof document !== 'undefined' && !document.getElementById(SHIMMER_STYLE_ID
   document.head.appendChild(styleSheet);
 }
 
+/**
+ * 本地资源管理页：图片上传、预览与批量删除。
+ * 数据来自 /api/resource。
+ */
 export default function ResourceManagement() {
   const { toast } = useToast()
   const form = useForm<z.infer<typeof formSchema>>({
@@ -152,6 +156,7 @@ export default function ResourceManagement() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [resourceReferences, setResourceReferences] = useState<Record<string, Array<{ type: string; location: string; title?: string }>>>({});
 
+  // 拉取本地资源列表，失败时记错误信息
   const fetchResources = async () => {
     try {
       setIsLoading(true);
@@ -191,6 +196,7 @@ export default function ResourceManagement() {
     fetchResources();
   }, []);
 
+  // 提交上传：有选图时先上传再刷新列表
   async function onSubmit() {
     try {
       if (!selectedFile) {
@@ -233,6 +239,7 @@ export default function ResourceManagement() {
     }
   }
 
+  // 校验图片（5MB 以内、图片类型）后转 base64 待上传
   const handleImageChange = async (file: File) => {
     // Check file size (5MB limit)
     if (file.size > 5 * 1024 * 1024) {
@@ -265,6 +272,7 @@ export default function ResourceManagement() {
     }
   };
 
+  // 拖放图片文件后走图片校验与读取
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -275,11 +283,13 @@ export default function ResourceManagement() {
     }
   };
 
+  // 拖放经过时阻止默认行为，允许放下
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
   };
 
+  // 用 XHR 上传图片并实时更新进度与速度，可取消
   const uploadImageWithProgress = (base64Image: string) => {
     return new Promise((resolve, reject) => {
       const controller = new AbortController();
@@ -401,6 +411,7 @@ export default function ResourceManagement() {
     setSelectedResources(newSelected);
   };
 
+  // 全选/全不选当前筛选出的资源
   const selectAllResources = () => {
     if (selectedResources.size === filteredResources.length) {
       setSelectedResources(new Set());
@@ -647,6 +658,8 @@ export default function ResourceManagement() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={selectedResources.has(resource.id) ? '取消选择该资源' : '选择该资源'}
+                      aria-pressed={selectedResources.has(resource.id)}
                       onClick={() => toggleResourceSelection(resource.id)}
                       className="h-6 w-6 p-0 bg-white/80 backdrop-blur-sm hover:bg-white/90"
                     >
@@ -670,7 +683,7 @@ export default function ResourceManagement() {
                       href={safeHref(resource.items[0].url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="bg-white/10 backdrop-blur-sm text-white px-2 py-0.5 rounded-full 
+                      className="bg-white/10 backdrop-blur-sm text-white min-h-6 px-3 py-1 rounded-full 
                                hover:bg-white/20 transition-colors duration-200 flex items-center gap-1 text-xs"
                     >
                       <Icons.upload className="h-3 w-3" />

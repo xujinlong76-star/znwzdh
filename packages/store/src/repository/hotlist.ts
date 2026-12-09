@@ -64,11 +64,13 @@ export async function markHotlistSourceFailed(
   );
 }
 
+// 列全部热榜源状态（按源名排序）
 export async function listHotlistSources(repo: Repository): Promise<HotlistSourceRecord[]> {
   const rows = await repo.raw("SELECT * FROM hotlist_sources ORDER BY source ASC");
   return rows.map(rowToHotlistSource);
 }
 
+// 列某源的热榜条目（按 rank 升序）
 export async function listHotlistEntries(repo: Repository, source: string): Promise<HotlistEntryRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM hotlist_entries WHERE source = ? ORDER BY rank ASC",
@@ -83,6 +85,7 @@ export async function listAllHotlistEntries(repo: Repository): Promise<HotlistEn
   return rows.map(rowToHotlistEntry);
 }
 
+// 保存 / 更新当日简报（按 date UPSERT）
 export async function upsertDailyBrief(repo: Repository, brief: DailyBriefRecord): Promise<void> {
   await repo.run(
     `INSERT INTO daily_briefs (date, generated_at, opening, opening_mode, payload)
@@ -94,6 +97,7 @@ export async function upsertDailyBrief(repo: Repository, brief: DailyBriefRecord
   );
 }
 
+// 取某日简报；没有返回 null
 export async function getDailyBrief(repo: Repository, date: string): Promise<DailyBriefRecord | null> {
   const row = (await repo.raw("SELECT * FROM daily_briefs WHERE date = ? LIMIT 1", [date]))[0];
   return row ? rowToDailyBrief(row) : null;
@@ -106,7 +110,7 @@ export async function getDailyBrief(repo: Repository, date: string): Promise<Dai
  */
 export async function listDailyBriefs(
   repo: Repository,
-  opts: { limit: number; beforeDate?: string },
+  opts: { limit: number; beforeDate?: string | undefined },
 ): Promise<DailyBriefRecord[]> {
   const limit = Math.max(1, Math.floor(opts.limit));
   if (opts.beforeDate) {

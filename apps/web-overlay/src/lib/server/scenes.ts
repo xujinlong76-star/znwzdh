@@ -8,7 +8,7 @@ import { hubGet, hubGetProbe, type HubProbe } from './hub'
  * 前端不许再存第二份场景清单（旧 ai-finder-panel 手抄清单已删）。
  */
 
-export interface HubSceneSite {
+interface HubSceneSite {
   siteId: string
   title: string
   url: string
@@ -21,7 +21,7 @@ export interface HubSceneSite {
   reason: string
 }
 
-export interface HubSceneStep {
+interface HubSceneStep {
   label: string
   queries: string[]
   /** 本步是否走了关键词回落：为 true 时页面须标为「相关推荐」，与本步工具视觉区分 */
@@ -53,6 +53,8 @@ export interface HubSceneDetail {
   siteCount: number
   /** 本页站点最近更新时间（毫秒戳）；无站点时为 null */
   updatedAt: number | null
+  /** 「一句话生成」的临时清单：true 时页面须标「AI 生成·未审核」 */
+  generated?: boolean
 }
 
 export interface HubSceneSummary {
@@ -75,7 +77,7 @@ export interface HubSceneSummary {
   updatedAt: number | null
 }
 
-export interface HubSceneDetailPayload {
+interface HubSceneDetailPayload {
   scene: HubSceneDetail
   /** 检索部分失败时为 'error'：页面据实提示，不把部分结果冒充完整 */
   degraded: string | null
@@ -92,7 +94,9 @@ interface SceneDetailRawPayload {
 
 /** 场景列表：失败返回 null，调用方降级（不生成假清单） */
 export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
-  const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate)
+  // 20s：24 个场景首次展开实测 6–12s（本机 SQLite 冷缓存），默认 10s 会先降级成
+  // 「暂时加载不出来」。有界失败仍由 hubGet 收敛为 null，不会挂死页面。
+  const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate, 20_000)
   if (!body || !Array.isArray(body.scenes)) return null
   return body.scenes
 }
@@ -102,7 +106,13 @@ export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | 
  * 页面跟着 404）、failed（中枢不可达，页面降级渲染而不是误杀真页面）。
  */
 export async function loadSceneDetail(id: string, revalidate = 60): Promise<HubProbe<HubSceneDetailPayload>> {
-  const probe = await hubGetProbe<SceneDetailRawPayload>(`/api/scenes/${encodeURIComponent(id)}`, revalidate)
+  // AI 生成清单（gen- 前缀）走独立取数：按落库的步骤重建，站点仍为实时召回。
+  // 不与编辑场景共用 /api/scenes/:id，避免把用户生成内容混进 24 个精选包里。
+  const source = id.startsWith('gen-')
+    ? `/api/scenes/g/${encodeURIComponent(id)}`
+    : `/api/scenes/${encodeURIComponent(id)}`
+  // 详情同样要有界：中枢 tcp 连上但不回包时，默认 0（不设超时）会把 SSR 挂死。
+  const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate, 15_000)
   if (probe.status !== 'ok') return probe
   if (!probe.data || !probe.data.scene) return { status: 'failed' }
   return { status: 'ok', data: { scene: probe.data.scene, degraded: probe.data.degraded ?? null } }

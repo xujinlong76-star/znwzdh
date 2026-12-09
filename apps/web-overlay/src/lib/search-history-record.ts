@@ -52,6 +52,7 @@ const HUB_STATUS_HINT: Record<number, string> = {
   504: '山羊胡中枢响应超时（代理已等到上限主动中断，这次请求确实算得久，可直接重试）',
 }
 
+// 按状态码与服务端文案构造带 status/payload 的中枢错误对象
 function hubError(
   status: number,
   serverMessage?: string,
@@ -91,6 +92,7 @@ interface HubServerErrorDetail {
   payload?: Record<string, unknown>
 }
 
+// 解析中枢错误响应体：优先取 message 人话文案，其次取 error 机器码
 async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
   try {
     const text = await res.text()
@@ -157,6 +159,7 @@ async function sendJson<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DEL
  */
 const API_TOKEN_KEY = 'navhub_api_token'
 
+// 从 localStorage 取 API 令牌拼 Authorization 请求头；无令牌返回空对象
 function authHeaders(): Record<string, string> {
   try {
     const t = typeof localStorage === 'undefined' ? null : localStorage.getItem(API_TOKEN_KEY)

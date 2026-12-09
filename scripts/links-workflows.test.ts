@@ -71,17 +71,22 @@ function allUses(wf: any): string[] {
 
 describe("links 工作流：YAML/TOML 语法与 §6.1 配置", () => {
   it("lychee.toml 与方案 §6.1 逐字一致", () => {
+    // R7 改写（2026-11-30，#251 第二轮）：lychee 0.24.2 的 include_fragments 只接受
+    // 字符串枚举（none / anchor-only / text-only / full），布尔值 true 是非法配置，
+    // 实测报 "wanted string or table"（退出码 3）；第一轮修复改为 "full"，快照与解析断言按新行为改写，断言不删、不放宽。
+    // 续改（2026-11-30，合并分支）：lychee.toml 行尾注释仍写“实际为 anchor-only”已过时，
+    // "full" 是全量片段检查；注释与快照同步改写，断言不删、不放宽。
     const text = readFileSync(resolve("lychee.toml"), "utf8");
     expect(text).toBe(
       "# lychee.toml（PR 门禁：只拦内部链接，外部一律不查）\n" +
         "offline = true\n" +
-        "include_fragments = true # 实际为 anchor-only（不带值默认）；站内文档锚点漂移是 PR 可修的\n" +
+        "include_fragments = \"full\" # full：检查全部片段（含锚点与文本片段）；站内文档锚点漂移是 PR 可修的\n" +
         "max_concurrency = 16\n" +
         "format = \"json\"\n",
     );
     const parsed = parseToml(text);
     expect(parsed.offline).toBe(true);
-    expect(parsed.include_fragments).toBe(true);
+    expect(parsed.include_fragments).toBe("full");
     expect(parsed.max_concurrency).toBe(16);
     expect(parsed.format).toBe("json");
   });

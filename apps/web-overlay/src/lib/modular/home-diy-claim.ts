@@ -21,6 +21,7 @@
  */
 let homeDiyHistoryStepClaimed = false
 
+// 认领一次首页 DIY 历史步骤：同微任务内重复调用返回 false（防重复记分）
 export function claimHomeDiyHistoryStep(): boolean {
   if (homeDiyHistoryStepClaimed) return false
   homeDiyHistoryStepClaimed = true
@@ -30,6 +31,7 @@ export function claimHomeDiyHistoryStep(): boolean {
   return true
 }
 
+// 本微任务内是否已认领过首页 DIY 历史步骤
 export function didHomeDiyHistoryStepClaimThisTask(): boolean {
   return homeDiyHistoryStepClaimed
 }

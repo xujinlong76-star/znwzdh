@@ -33,7 +33,7 @@ import { ChevronDown } from 'lucide-react'
  * - 不支持 `IntersectionObserver` 的环境直接挂载，不做功能阉割。
  * - 占位块保留分类标题、计数与锚点 id：站内目录带跳转、读屏顺序都不受影响。
  */
-export interface LazyMountSectionProps {
+interface LazyMountSectionProps {
   /** 分类锚点 id（占位态挂在占位块上，挂载后由真实 section 承载，不会重复） */
   sectionId: string
   /** 分类标题，用于占位块的可见文案与无障碍名称 */
@@ -47,6 +47,12 @@ export interface LazyMountSectionProps {
   /** 视口预距，默认提前 800px 挂载 */
   rootMargin?: string
   /**
+   * 分区即将挂载时调用（视口触发 / force / 手动展开）。
+   * 首页 flight 分片用它触发按需取数：分类数据到齐后调用方重渲染，
+   * 真实 section 随之挂载；取数中调用方在 children 里放加载态。
+   */
+  onVisible?: () => void
+  /**
    * 轻量占位（未挂载时渲染）。不传时使用内置的 LazySectionPlaceholder
    * （分类标题 + 计数 + 手动展开入口）。
    */
@@ -55,6 +61,18 @@ export interface LazyMountSectionProps {
   children: ReactNode
 }
 
+/**
+ * 懒挂载区块：进入视口（或收到定位事件）前只渲染占位，滚动到附近才挂载真实内容。
+ * @param sectionId 区块 id
+ * @param title 区块标题
+ * @param count 区块条目数
+ * @param estimatedHeight 占位预估高度
+ * @param force 是否强制挂载
+ * @param rootMargin 视口预加载边距
+ * @param placeholder 自定义占位
+ * @param children 区块内容
+ * @returns 懒挂载区块
+ */
 export function LazyMountSection({
   sectionId,
   title,
@@ -62,17 +80,24 @@ export function LazyMountSection({
   estimatedHeight,
   force = false,
   rootMargin = '360px',
+  onVisible,
   placeholder,
   children,
 }: LazyMountSectionProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
+  // onVisible 身份随调用方 state 变化而变，用 ref 承载，避免反复重建 observer。
+  const onVisibleRef = useRef(onVisible)
+  onVisibleRef.current = onVisible
+  const notifyVisible = () => onVisibleRef.current?.()
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    // 收到定位到本区块的事件时立即挂载
     const handleTarget = (e: Event) => {
       const custom = e as CustomEvent<{ sectionId?: string }>
       if (custom.detail?.sectionId === sectionId) {
+        notifyVisible()
         setMounted(true)
       }
     }
@@ -82,6 +107,7 @@ export function LazyMountSection({
 
   useEffect(() => {
     if (force) {
+      notifyVisible()
       setMounted(true)
       return
     }
@@ -90,6 +116,7 @@ export function LazyMountSection({
     if (!el) return
     // 环境不支持时不做功能阉割：直接挂载
     if (typeof IntersectionObserver === 'undefined') {
+      notifyVisible()
       setMounted(true)
       return
     }
@@ -100,6 +127,7 @@ export function LazyMountSection({
           return
         }
         if (entries.some((entry) => entry.isIntersecting)) {
+          notifyVisible()
           io.disconnect()
           startTransition(() => setMounted(true))
         }

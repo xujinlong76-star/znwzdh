@@ -7,7 +7,7 @@
  * 使用 useSyncExternalStore 判断客户端水合完成，避免 SSR 闪烁与 set-state-in-effect 告警。
  */
 import { useSyncExternalStore } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -17,8 +17,13 @@ const THEME_MODES = [
   { id: 'system', label: '自动', icon: Monitor },
 ] as const
 
+// 空订阅函数：useSyncExternalStore 的占位订阅（无外部源）
 const emptySubscribe = () => () => {}
 
+/**
+ * 主题快速切换：亮 / 暗 / 跟随系统三档切换。
+ * @returns 主题快速切换按钮
+ */
 export function ThemeQuickToggle() {
   const { theme, setTheme } = useTheme()
   const mounted = useSyncExternalStore(

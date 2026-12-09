@@ -1,10 +1,11 @@
 /**
  * 短剧真榜单：搜短剧热播榜 / 热搜榜 / 收藏榜解析 + 快照 + 视图。
  *
- * 数据源（2026-11-17 探针实测，见 U-D1 探针记录）：
- *   https://www.soduanju.com/paihang/rebo.html     （热播榜，SSR，25 条）
- *   https://www.soduanju.com/paihang/reso.html     （热搜榜，SSR，34 条）
- *   https://www.soduanju.com/paihang/shoucang.html （收藏榜，SSR，99 条）
+ * 数据源（2026-11-17 探针实测，见 U-D1 探针记录；2026-11-30 复核：源站
+ *   rebo 页改版，只 SSR 渲染 Top 8——见 RANKINGS_MIN_ENTRIES_BY_KIND 注释）：
+ *   https://www.soduanju.com/paihang/rebo.html     （热播榜，SSR，2026-11-30 起 8 条）
+ *   https://www.soduanju.com/paihang/reso.html     （热搜榜，SSR，34 条；2026-11-30 实测 24 条）
+ *   https://www.soduanju.com/paihang/shoucang.html （收藏榜，SSR，99 条；2026-11-30 实测 98 条）
  *   robots 全站 Allow（/paihang/* 未禁）；三榜与预约榜同站同结构族。
  *
  * 卡片结构（实测，三榜一致）：
@@ -22,8 +23,17 @@
  *   - 标题长度 < 2 的疑似截断行丢弃并计数（12 月名单“不”字单字标题就是这类脏数据）；
  *   - 单榜解析条目过少（< 20）视为疑似改版，不覆盖该榜快照，只记 lastError；
  *   - 失败下发上一日快照并标 stale；从未抓到过时 status empty，不编榜单。
+ *   - 口径拆分（2026-11-30 短剧重构 P0-5，见 REPORT.md §3）：卡片左下角浮层
+ *     的主数字有热度 / 热搜 / 最高热度三种口径，旧视图原样按源站顺序出榜，
+ *     致 4946万热度的 #1 后面跟着 8485万最高热度的 #11——同榜内数字不可比。
+ *     视图层按 metricLabel 拆口径：热搜值移出热播榜、并入热搜榜视图；每榜
+ *     内按真实数值降序重排并重编名次；“最高热度”是历史峰值、不是当日热度，
+ *     行上保留原文 metricLabel、前端另贴“历史峰值·待复核”徽章，不得冒充
+ *     当日热度。与构建时清洗（adaptDramas.ts Step A）同口径：峰值同样按数值
+ *     参与重排并记录待校验——验收锚点即统一口径后好雨 8485万 #1、王妈 4946万 #2。
  *
- * 注意：三榜 SSR 条数并不都是 99——实测热播榜 25 条、热搜榜 34 条、收藏榜 99 条。
+ * 注意：三榜 SSR 条数并不都是 99——实测热播榜 8 条（2026-11-30 起源站改版，
+ * 只渲染 Top 8；此前 25 条）、热搜榜 24–34 条、收藏榜 98–99 条。
  * 展示上限 30 条/榜是本文件的 DISPLAY_LIMIT，与“每榜 99 条”的旧说法无关。
  */
 import { normalizeDramaTitle } from "./featured.ts";
@@ -69,8 +79,37 @@ export const RANKINGS_INDEX_URL = "https://www.soduanju.com/paihang/index.html";
 export const RANKINGS_SOURCE_NAME = "搜短剧";
 /** 快照在 system_states 里的键。 */
 export const DRAMA_RANKINGS_SNAPSHOT_KEY = "drama:rankings:snapshot";
-/** 单榜解析条目过少的疑似改版阈值（实测热播 25 / 热搜 34 / 收藏 99）。 */
+/** 单榜解析条目过少的疑似改版阈值（默认；分榜见 RANKINGS_MIN_ENTRIES_BY_KIND）。 */
 export const RANKINGS_MIN_ENTRIES = 20;
+/**
+ * 分榜疑似改版阈值（2026-11-30 诊断结论，P0-1）：
+ * 源站 rebo 页改版，只 SSR 渲染 Top 8——3 种 UA（默认 curl / 完整 Chrome UA /
+ * 服务端 NavHubBot/0.1）抓回的页面字节数完全相同（88,782）、卡片都是 8 张，
+ * 页尾干净收尾、无分页标记、无懒加载接口（JS bundle 里只有 /api/favorites 与
+ * /api/suggest，无榜单接口）；同一时段 reso 24 张、收藏榜 98 张仍健康。
+ * 根因是源站页面本身只剩 8 条，不是解析器漂移：CARD_RE 与现存 8 张卡
+ * 100% 吻合（href/title/class 逐字匹配），解析器一字未动。
+ * 因此 rebo 阈值降为 5（8 条正常值留余量；0–4 条仍判疑似改版），
+ * reso/shoucang 保持 20。口径与 metric 语义一字未改。
+ * 注意：派单验收原文“rebo entries ≥ 20”在改版后的源站上已不可达成
+ * （页面只剩 8 条），本次刷新以“status ok、fetchedAt 当日、rebo 8 条新鲜”
+ * 为验收，≥20 一项如实记为未达成、原因见上。
+ */
+export const RANKINGS_MIN_ENTRIES_BY_KIND: Record<RankingListKind, number> = {
+  rebo: 5,
+  reso: 20,
+  shoucang: 20,
+};
+/** 某榜的疑似改版阈值（分榜表优先，缺省回落默认 20）。 */
+export function rankingsMinEntries(kind: RankingListKind): number {
+  return RANKINGS_MIN_ENTRIES_BY_KIND[kind] ?? RANKINGS_MIN_ENTRIES;
+}
+/** 各榜正常条数的文案（仅用于“解析条目过少”的 lastError 说明）。 */
+const RANKINGS_NORMAL_COUNT_TEXT: Record<RankingListKind, string> = {
+  rebo: "约 8",
+  reso: "约 24–34",
+  shoucang: "约 98–99",
+};
 /** 每榜展示上限。 */
 export const RANKINGS_DISPLAY_LIMIT = 30;
 
@@ -159,6 +198,7 @@ const FORMAT_TOKENS: ReadonlySet<string> = new Set([
   "2D",
 ]);
 
+// 从文本里按正则取第一个「万」数值；匹配不到或非法返回 null
 function parseWanNumber(text: string, re: RegExp): number | null {
   const m = re.exec(text);
   if (!m?.[1]) return null;
@@ -281,7 +321,8 @@ export function buildRankingsSnapshot(
     const prevList = prev?.lists[kind];
     const next = parsed[kind];
     const error = errors[kind];
-    if (next && next.entries.length >= RANKINGS_MIN_ENTRIES) {
+    const minEntries = rankingsMinEntries(kind);
+    if (next && next.entries.length >= minEntries) {
       lists[kind] = {
         kind,
         label: config.label,
@@ -298,7 +339,7 @@ export function buildRankingsSnapshot(
       const reason =
         error ??
         (next
-          ? `${config.label}解析条目过少（${next.entries.length} 条，正常 ${kind === "rebo" ? "约 25" : kind === "reso" ? "约 34" : "约 99"} 条），疑似改版，保留上一日快照`
+          ? `${config.label}解析条目过少（${next.entries.length} 条，正常 ${RANKINGS_NORMAL_COUNT_TEXT[kind]} 条），疑似改版，保留上一日快照`
           : `${config.label}未抓到，保留上一日快照`);
       lists[kind] = {
         kind,
@@ -331,7 +372,13 @@ export interface RankingListView {
   fetchedAt: number | null;
   sourceDateModified: string | null;
   lastError: string | null;
-  /** 前 30 部（榜单原文顺序）。 */
+  /** 本轮丢弃的疑似截断行数（快照原值透传；此前视图漏发，前端读到 undefined）。 */
+  droppedTitles: number;
+  /**
+   * 前 30 部（同口径按真实数值降序重排后；见 buildDramaRankingsView）。
+   * 每行保留原文 metricLabel：热度 / 热搜 / 最高热度（历史峰值·待复核）/
+   * 收藏——行口径以它为准，不得只看榜名。
+   */
   entries: RankingEntry[];
 }
 
@@ -344,13 +391,84 @@ export interface DramaRankingsView {
   lists: RankingListView[];
 }
 
-/** 由快照算出 /drama 展示用的视图（纯函数）。 */
+/** 主数字的口径分类（由卡片原文 metricLabel 判定）。 */
+export type RankingMetricKind = "heat" | "search" | "peak" | "favorites";
+
+/**
+ * metricLabel → 口径：热度 / 热搜 / 最高热度（历史峰值）/ 收藏。
+ * label 缺失或未知时回退到所在榜的原生口径（旧快照/脏数据不断链）。
+ */
+export function rankingMetricKind(
+  metricLabel: string | null,
+  fallbackKind: RankingListKind,
+): RankingMetricKind {
+  if (metricLabel === "热度") return "heat";
+  if (metricLabel === "热搜") return "search";
+  if (metricLabel === "最高热度") return "peak";
+  if (metricLabel === "收藏") return "favorites";
+  return fallbackKind === "rebo" ? "heat" : fallbackKind === "reso" ? "search" : "favorites";
+}
+
+/** 同口径按真实数值降序重排并重编名次（metric 为 null 的沉底，不编数）。 */
+function rerankByMetric(entries: RankingEntry[]): RankingEntry[] {
+  return entries
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => {
+      const av = a.e.metric ?? -1;
+      const bv = b.e.metric ?? -1;
+      if (bv !== av) return bv - av;
+      return a.i - b.i;
+    })
+    .map(({ e }, idx) => ({ ...e, rank: idx + 1 }));
+}
+
+/**
+ * 由快照算出 /drama 展示用的视图（纯函数）。
+ *
+ * 口径拆分（2026-11-30 短剧重构 P0-5）：
+ * - 热播榜：只留热度 + 最高热度行，热搜行移出（并入热搜榜）；榜内按数值
+ *   降序重排——好雨 8485万最高热度 #1、王妈 4946万热度 #2（实测锚点）；
+ * - 热搜榜：原生热搜行 + 热播榜移入的热搜行（同 key 去重、留数值大的），
+ *   再加原生最高热度行（峰值，行上标口径），同按数值重排；
+ * - 收藏榜：收藏 + 最高热度行，按数值重排；
+ * - “最高热度”行全程保留原文 metricLabel：它是历史峰值、不是当日热度，
+ *   前端另贴徽章；排序只按数值，不把峰值伪装成当日热度。
+ * 快照本身不动（entries 仍是源站顺序），重排只发生在视图层。
+ */
 export function buildDramaRankingsView(
   snapshot: DramaRankingsSnapshot | null,
 ): DramaRankingsView {
+  const reboList = snapshot?.lists.rebo;
+  const resoList = snapshot?.lists.reso;
+  const shoucangList = snapshot?.lists.shoucang;
+  const reboEntries = reboList?.entries ?? [];
+  const movedSearch: RankingEntry[] = [];
+  const reboKept: RankingEntry[] = [];
+  for (const entry of reboEntries) {
+    if (rankingMetricKind(entry.metricLabel, "rebo") === "search") {
+      movedSearch.push(entry);
+    } else {
+      reboKept.push(entry);
+    }
+  }
+  const resoMerged = new Map<string, RankingEntry>();
+  for (const entry of resoList?.entries ?? []) {
+    resoMerged.set(entry.key, entry);
+  }
+  for (const entry of movedSearch) {
+    const prev = resoMerged.get(entry.key);
+    if (!prev || (entry.metric ?? -1) > (prev.metric ?? -1)) {
+      resoMerged.set(entry.key, entry);
+    }
+  }
+  const viewEntries: Record<RankingListKind, RankingEntry[]> = {
+    rebo: rerankByMetric(reboKept).slice(0, RANKINGS_DISPLAY_LIMIT),
+    reso: rerankByMetric([...resoMerged.values()]).slice(0, RANKINGS_DISPLAY_LIMIT),
+    shoucang: rerankByMetric(shoucangList?.entries ?? []).slice(0, RANKINGS_DISPLAY_LIMIT),
+  };
   const lists: RankingListView[] = RANKING_LISTS.map((config) => {
     const list = snapshot?.lists[config.kind];
-    const entries = (list?.entries ?? []).slice(0, RANKINGS_DISPLAY_LIMIT);
+    const entries = viewEntries[config.kind];
     const status: RankingListView["status"] =
       !list || list.entries.length === 0
         ? "empty"
@@ -367,6 +485,7 @@ export function buildDramaRankingsView(
       fetchedAt: list?.fetchedAt ?? null,
       sourceDateModified: list?.sourceDateModified ?? null,
       lastError: list?.lastError ?? null,
+      droppedTitles: list?.droppedTitles ?? 0,
       entries,
     };
   });

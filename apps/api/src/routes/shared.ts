@@ -6,7 +6,7 @@
  */
 import type { FastifyReply } from "fastify";
 import { clampFacetFilter, type FacetFilterResult } from "@navhub/core";
-import { requestIdOf } from "../error-envelope.ts";
+import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 
 /* ------------------------------------------------------------------ *
@@ -39,30 +39,21 @@ export function safeJsonParse<T>(raw: string | null | undefined, fallback: T, la
  * ------------------------------------------------------------------ */
 
 /**
- * 错误体契约（2026-11-26 起，本助手家族的过渡口径）：
- * - 这 5 个助手沿用 `error`=人话的历史契约：前端有十几处直接读 `data.error`
- *   展示，改成机器码会让「你没有权限」变成 "FORBIDDEN"；
- * - 新增 `code`（稳定机器码）与 `requestId`（与响应头 x-request-id、日志同源），
- *   新客户端可以只读 code，报障时拿 body 就能查日志；
- * - 标准包络仍是 error-envelope.ts 的 `{ error: <CODE>, message: <人话> }`
- *   （sendError 与全局兜底在用）。两家族彻底收敛要同步改那些 `data.error`
- *   消费点，单独一轮做，不混在这次可观测性改造里。
+ * 错误体契约（批 F B1 起：与 error-envelope.ts 的统一包络同一形状）。
+ *
+ * 2026-11-26 的过渡口径（`error`=人话 + `code` + `requestId`）已结束：
+ * U-474 复扫发现半数 4xx 缺 code、成功体 ok/success 两套口径，根因就是
+ * 两家族并存。本轮 5 个助手全部改走 `sendError`，返回体即统一包络
+ * `{ ok: false, error: <CODE>, code: <CODE>, message: <人话>, requestId, details? }`。
+ *
+ * 前端展示口径：`hubServerMessage`（apps/web-overlay/src/lib/navhub-api.ts）
+ * 早已优先读 `message` 再回退 `error`，展示不受 `error` 变机器码影响；
+ * 校验明细统一放 `details`（原 `detail` 单数字段随之改名，见 badRequest）。
+ * 领域附加字段（如安装冲突清单 `conflicts`、工作空间 `limit`）仍按原样摊在
+ * 包络顶层（超集），不塞进 details，现有读者不用改。
  */
-export interface RouteErrorBody {
-  /** 人话（历史契约，前端直接展示） */
-  error: string;
-  /** 机器码：NOT_FOUND / BAD_REQUEST / FORBIDDEN / UNAUTHORIZED / CONFLICT */
-  code: string;
-  /** 与响应头 x-request-id 一致（客户端自带优先） */
-  requestId: string;
-}
-
-/**
- * 404 资源不存在
- */
-export function notFound(reply: FastifyReply, message = "资源不存在"): RouteErrorBody {
-  reply.code(404);
-  return { error: message, code: "NOT_FOUND", requestId: requestIdOf(reply) };
+export function notFound(reply: FastifyReply, message = "资源不存在"): ErrorEnvelope {
+  return sendError(reply, 404, "NOT_FOUND", message);
 }
 
 /**
@@ -72,14 +63,8 @@ export function badRequest(
   reply: FastifyReply,
   message = "参数无效",
   detail?: unknown
-): RouteErrorBody & { detail?: unknown } {
-  reply.code(400);
-  return {
-    error: message,
-    code: "BAD_REQUEST",
-    requestId: requestIdOf(reply),
-    ...(detail !== undefined ? { detail } : {}),
-  };
+): ErrorEnvelope {
+  return sendError(reply, 400, "BAD_REQUEST", message, detail);
 }
 
 /**
@@ -89,26 +74,22 @@ export function conflict<T extends Record<string, unknown>>(
   reply: FastifyReply,
   message = "资源冲突",
   extra?: T
-): RouteErrorBody & Partial<T> {
-  reply.code(409);
-  return { error: message, code: "CONFLICT", requestId: requestIdOf(reply), ...(extra ?? {}) } as RouteErrorBody &
-    Partial<T>;
+): ErrorEnvelope & Partial<T> {
+  return { ...sendError(reply, 409, "CONFLICT", message), ...(extra ?? {}) } as ErrorEnvelope & Partial<T>;
 }
 
 /**
  * 403 权限不足
  */
-export function forbidden(reply: FastifyReply, message = "权限不足"): RouteErrorBody {
-  reply.code(403);
-  return { error: message, code: "FORBIDDEN", requestId: requestIdOf(reply) };
+export function forbidden(reply: FastifyReply, message = "权限不足"): ErrorEnvelope {
+  return sendError(reply, 403, "FORBIDDEN", message);
 }
 
 /**
  * 401 未授权
  */
-export function unauthorized(reply: FastifyReply, message = "未授权"): RouteErrorBody {
-  reply.code(401);
-  return { error: message, code: "UNAUTHORIZED", requestId: requestIdOf(reply) };
+export function unauthorized(reply: FastifyReply, message = "未授权"): ErrorEnvelope {
+  return sendError(reply, 401, "UNAUTHORIZED", message);
 }
 
 /**
@@ -259,6 +240,12 @@ export interface SseHeartbeat {
   stop(): void;
 }
 
+/**
+ * 启动 SSE 心跳：定时写注释帧保活，返回带 stop 的控制器。
+ * @param writeComment 写注释帧的回调
+ * @param intervalMs 心跳间隔毫秒，默认 10000
+ * @returns 心跳控制器
+ */
 export function startSseHeartbeat(
   writeComment: (text: string) => void,
   intervalMs = 10_000,
@@ -270,6 +257,7 @@ export function startSseHeartbeat(
   }, intervalMs);
   timer.unref?.();
   return {
+    // 停心跳：清定时器（幂等）
     stop() {
       if (stopped) return;
       stopped = true;
@@ -349,6 +337,11 @@ export function canSeeUnpublishedSites(
   return false;
 }
 
+/**
+ * 安全解码 URL 参数：解码失败返回原文。
+ * @param raw 原始参数
+ * @returns 解码后参数
+ */
 export function safeDecodeParam(raw: string): string {
   try {
     return decodeURIComponent(raw);
@@ -370,6 +363,11 @@ export function isSafeAvatarUrl(raw: string): boolean {
   }
 }
 
+/**
+ * 取请求身份：从 userId / anonId 头或令牌解析。
+ * @param req 请求
+ * @returns 身份标识或 null
+ */
 export function identityOf(req: {
   query: Record<string, unknown>;
   body: unknown;
@@ -422,9 +420,17 @@ export function identityAllowed(ctx: AppContext, req: { auth?: { kind?: string }
  *     （见 `server.ts` 的 preValidation hook，配了 `NAVHUB_IDENTITY_SECRET` 才生效）。
  * 只按第一轴收紧，会把这两类调用方的终端用户功能整片砍掉。
  *
- * 第二轴：**配了签名密钥 = 能走到路由的身份都已通过签名校验**（hook 用的是同一个
- * `identityOf`，签名不匹配在 preValidation 就 401 了）。于是本函数为真当且仅当：
- * 开放模式 / 持票 / 身份已被签名绑定。
+ * R05（2026-12-05 安全审计）：无密钥时不再回退到「持票即信任」。
+ * 持票只证明「持有某张 token」，不证明「就是 body 里自称的那个用户」——
+ * 无密钥部署里一张只读 token 也能自称任意 userId 读写他人数据（IDOR）。
+ * 因此无密钥 + 鉴权模式下只有凭据本身能派生的身份才可信：
+ *   - 配了签名密钥 → 签名在 preValidation 已验过，能走到路由的身份即可信；
+ *   - 开放模式 → 本机操作者即唯一用户，自称身份可信（历史行为）；
+ *   - 静态凭据（bootstrap/admin token）→ 运维凭据，身份即操作者本人；
+ *   - 个人令牌带 owner → 身份来自 token 记录本身，不是自称；
+ *   - 其余（匿名、无 owner 的普通 token 自称身份）→ 不可信。
+ * 生产环境无密钥本就拒绝启动（`assertIdentitySecurity`），本函数收的是
+ * 非生产显式开鉴权却未配密钥的部署形态。
  *
  * 依赖的硬不变量：调用方**只能**用 `identityOf`（或其委托者 `extractPluginIdentity`）
  * 取身份。若某条路由另开一个入口读 body 里的身份字段，签名覆盖不到它，这里就退化成
@@ -465,9 +471,160 @@ export function userDomainWriteAllowed(
   return domain === "favorites" && scopes.includes("favorites");
 }
 
-export function identityTrusted(ctx: AppContext, req: { auth?: { kind?: string } }): boolean {
+/**
+ * 用户域写路由策略表（P0-3）：scope=public 的用户域写路由在此登记
+ * 「方法 + 路由模式 → 写域」，server.ts 的统一 onRequest 门禁按表拦截
+ * 只读个人令牌（403）。此前这些路由只靠 identityTrusted 把关，而只读
+ * 个人令牌同样可信，持 read 令牌即可写入（crdt/workspaces/ai-config/
+ * news/compare-snapshots/插件 p3·p4）。
+ *
+ * 新增用户域写路由必须同步登记本表；守卫测试枚举路由表逐条核对
+ * （apps/api/test/readonly-token-write-gate.test.ts），漏登记即红。
+ * favorites 域路由（/api/favorites 等）由 handler 内同口径守卫覆盖，
+ * 不重复登记；/api/me/* 由 me 插件级 onRequest 覆盖。
+ */
+export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope> = new Map([
+  // CRDT 同步
+  ["POST /api/crdt/sync", "write"],
+  ["DELETE /api/crdt/sync", "write"],
+  // 工作区
+  ["POST /api/workspaces", "write"],
+  ["PATCH /api/workspaces/:id", "write"],
+  ["DELETE /api/workspaces/:id", "write"],
+  ["POST /api/workspaces/:id/members", "write"],
+  ["DELETE /api/workspaces/:id/members/:userId", "write"],
+  // 个人 AI 配置（test/chat/generate 是用量面，由身份+配额治理，不在此表）
+  ["PUT /api/user/ai/config", "write"],
+  ["DELETE /api/user/ai/config", "write"],
+  // 快讯投稿
+  ["POST /api/news", "write"],
+  // 对照快照与分享（全仓枚举补齐：share 改/删、价格写、本站验证触发）
+  ["POST /api/compare/snapshots", "write"],
+  ["POST /api/compare/snapshots/:id/publish", "write"],
+  ["PATCH /api/compare/shares/:slug", "write"],
+  ["DELETE /api/compare/shares/:slug", "write"],
+  ["POST /api/sites/:id/price", "write"],
+  ["DELETE /api/sites/:id/price", "write"],
+  ["POST /api/sites/:id/verify", "write"],
+  // 插件 p3：评价与提交/审计
+  ["POST /api/plugins/:slug/reviews", "write"],
+  ["DELETE /api/plugins/:slug/reviews/:id", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/report", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/reply", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/helpful", "write"],
+  ["POST /api/plugins", "write"],
+  ["POST /api/plugins/:slug/ai-audit", "write"],
+  ["POST /api/plugins/pre-audit", "write"],
+  ["POST /api/plugins/auto-fix", "write"],
+  // 插件 p4：版本与参与（admin 段由 scope 门禁覆盖，不在此表）
+  ["POST /api/plugins/:slug/versions", "write"],
+  ["POST /api/plugins/:slug/install", "write"],
+  ["POST /api/plugins/:slug/rollback", "write"],
+  ["DELETE /api/plugins/:slug/install", "write"],
+  ["POST /api/plugins/:slug/uninstall", "write"],
+  ["POST /api/plugins/:slug/disable", "write"],
+  ["POST /api/plugins/:slug/enable", "write"],
+  ["POST /api/plugins/:slug/star", "write"],
+  ["DELETE /api/plugins/:slug/star", "write"],
+  ["POST /api/plugins/author/profile", "write"],
+  // 插件 p5 同类写面（举报落库、短链创建；taps 段为 admin scope 不在此表）
+  ["POST /api/plugins/:slug/report", "write"],
+  ["POST /api/shortlinks", "write"],
+]);
+
+/** 按方法+路由模式查用户域写策略；未登记返回 null（不拦截）。 */
+export function userDomainWritePolicyFor(
+  method: string,
+  routeUrl: string | undefined,
+): UserDomainWriteScope | null {
+  if (!routeUrl) return null;
+  return USER_DOMAIN_WRITE_POLICY.get(method.toUpperCase() + " " + routeUrl) ?? null;
+}
+
+/**
+ * 判定请求身份是否可信：配了 identitySecret 全信，否则按令牌作用域判定。
+ * @param ctx 应用上下文
+ * @param req 请求
+ * @returns 是否可信
+ */
+export function identityTrusted(
+  ctx: AppContext,
+  req: { auth?: { kind?: string; ownerIdentity?: string | null } },
+): boolean {
   if (ctx.config.identitySecret) return true;
-  return identityAllowed(ctx, req);
+  if (!ctx.config.authRequired) return true;
+  const auth = (req as { auth?: { kind?: string; ownerIdentity?: string | null } }).auth;
+  // 运维静态凭据（bootstrap/admin token）：身份即操作者本人，不是自称。
+  if (auth?.kind === "static") return true;
+  // 个人令牌：身份来自 token 记录的 ownerIdentity，不是自称头。
+  if (auth?.ownerIdentity) return true;
+  return false;
+}
+
+/**
+ * 用户域写面：无密钥部署里的跨身份 body 检查（R05）。
+ *
+ * 攻击形态：Web BFF 代理按会话/anon cookie 在请求头里写真实身份、原样转发
+ * body；攻击者改 body 里的 userId/anonId 就能让中枢把写操作记到他人名下。
+ * 有密钥时签名 hook 已在 preValidation 拦住（签名覆盖 header/query/body
+ * 同一条 identityOf 链路）；无密钥时签名不存在，集中在这里补一道：
+ * body 身份与 header/query 身份同时出现且不一致 → 跨身份，拒绝。
+ * 只有一侧出现时不拦：匿名写（身份只在 body 里）是合法形态。
+ *
+ * 适用路径（`isUserDomainWritePath`）：用户域写接口；排除项：
+ *   - `/api/me/merge`：body 的 anonId 是「被合并的来源身份」，按设计就与
+ *     header 里的登录身份不同；
+ *   - `/api/users/sync` 等非用户域写口：OAuth upsert 自有 owner 绑定逻辑。
+ * `/api/workspaces` 不在清单里：成员管理 body 里的 userId 是被邀成员，
+ * 按设计就与调用方不同。
+ */
+export const USER_DOMAIN_WRITE_PATHS: readonly string[] = [
+  "/api/favorites",
+  "/api/search-history",
+  "/api/profile",
+  "/api/vault/sync",
+  "/api/crdt/sync",
+  "/api/me",
+];
+
+export function isUserDomainWritePath(url: string): boolean {
+  const path = (url ?? "").split("?")[0] ?? "";
+  if (path === "/api/me/merge") return false;
+  return USER_DOMAIN_WRITE_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+}
+
+function claimedIdentityFrom(
+  source: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!source) return null;
+  const v = source.userId ?? source.anonId ?? source.identity ?? null;
+  return typeof v === "string" && v ? v.slice(0, 64) : null;
+}
+
+/** body 身份与 header/query 身份同时出现且不一致 → 跨身份写请求。 */
+export function hasCrossIdentityBody(req: {
+  query?: Record<string, unknown>;
+  body?: unknown;
+  headers?: Record<string, unknown>;
+}): boolean {
+  const headers = (req as { headers?: Record<string, unknown> }).headers;
+  let transport: string | null = null;
+  if (headers) {
+    for (const n of ["x-navhub-user-id", "x-user-id", "x-navhub-anon-id", "x-anon-id"]) {
+      const v = headers[n];
+      if (typeof v === "string" && v) {
+        transport = v.slice(0, 64);
+        break;
+      }
+    }
+  }
+  if (!transport) transport = claimedIdentityFrom((req as { query?: Record<string, unknown> }).query);
+  if (!transport) return false;
+  const body = (req as { body?: unknown }).body;
+  if (!body || typeof body !== "object") return false;
+  const bodyIdentity = claimedIdentityFrom(body as Record<string, unknown>);
+  if (!bodyIdentity) return false;
+  return bodyIdentity !== transport;
 }
 
 /**
@@ -498,22 +655,21 @@ export async function resolveCanonicalIdentity(ctx: AppContext, identity: string
 /**
  * 「这个调用方算不算管理员」——比直接读 `req.auth.scopes` 严一档。
  *
- * 坑在挂载方式：`server.ts` 的 onRequest 先无条件把 `req.auth` 复制成
- * `ANONYMOUS_IDENTITY`（scopes 天生是全量的 read,write,admin），随后只在
- * 「带了有效 token」时才覆写 scopes。于是**鉴权开着但没票**的调用方，在
- * `scope:"public"` 路由上提前 return，手里依然攥着 `["read","write","admin"]`，
+ * 历史坑（R04，2026-12-05 已根治）：`server.ts` 的 onRequest 曾无条件把
+ * `req.auth` 复制成 `ANONYMOUS_IDENTITY`（scopes 天生是全量的 read,write,admin），
+ * 于是**鉴权开着但没票**的调用方手里依然攥着 `["read","write","admin"]`，
  * 只有 `kind` 诚实地写着 `"anonymous"`。任何 `scopes.includes("admin")` 的判定
  * 都会被它放行——已上架门禁（未发布插件全文可见）、AI 审核（可替任意插件跳审上架）
- * 都吃过这一口。
+ * 都吃过这一口。根治在 `auth.ts`：匿名默认 scopes 已是 `[]`。
+ * 本函数仍按 kind 先判，不再依赖匿名 scopes 的取值：
  *
  * 口径：开放模式（`authRequired=false`）按设计「操作者即管理员、无凭据」，
- * 保持历史行为不变；开了鉴权就只认非匿名调用方的 scope。
- * 根治应在 hook 里把无票分支的 scopes 清空（`server.ts` 是热区，此处只做本地修复
- * 并把根因写进审计报告）。
+ * 匿名即管理员，保持历史行为不变（见 plugin-status-gate-open-mode.test.ts）；
+ * 开了鉴权就只认非匿名调用方的 admin scope。
  */
 export function isAdminScope(ctx: AppContext, req: { auth?: { kind?: string; scopes?: string[] } }): boolean {
   const auth = (req as { auth?: { kind?: string; scopes?: string[] } }).auth;
+  if (auth?.kind === "anonymous") return !ctx.config.authRequired;
   if (!auth?.scopes?.includes("admin")) return false;
-  if (ctx.config.authRequired && auth.kind === "anonymous") return false;
   return true;
 }

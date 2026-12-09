@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { sendError } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 import type {
   SiteKnowledgeMesh,
@@ -48,6 +49,7 @@ export function duplicateSiteHost(url: string): string | null {
   }
 }
 
+// 主机相似度：相同 1.0，包含关系 0.8，否则 0
 function hostSimilarity(a: string | null, b: string | null): number {
   if (a === null || b === null) return 0;
   if (a === b) return 1.0;
@@ -60,6 +62,7 @@ function titleTokens(title: string): Set<string> {
   return new Set(title.toLowerCase().trim().split(/\s+/));
 }
 
+// 标题词集 Jaccard 相似度：交集 / 并集，空集返回 0
 function jaccard(a: Set<string>, b: Set<string>): number {
   const [small, large] = a.size <= b.size ? [a, b] : [b, a];
   let inter = 0;
@@ -79,7 +82,9 @@ export function analyzeDuplicates(
   catMap: Map<string, string>,
   limit: number = MAX_DUPLICATE_PAIRS,
 ): { pairs: SiteDuplicatePair[]; truncated: boolean } {
+  // 取分类名：缺失返回「未知分类」
   const catName = (id: string) => catMap.get(id) || "未知分类";
+  // 取分类标签：缺失返回「未分类」
   const catLabel = (id: string) => catMap.get(id) || "未分类";
   const hosts = sites.map((s) => duplicateSiteHost(s.url));
   const titles = sites.map((s) => (s.title ?? "").toLowerCase().trim());
@@ -148,6 +153,7 @@ export function analyzeDuplicates(
   return { pairs: found.map((f) => f.pair), truncated };
 }
 
+// 注册关系图路由：重复站点分析与站点关系图（读权限）
 export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -166,7 +172,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
       const categories = await ctx.repo.listCategories();
 
-      const nodes: Array<SiteKnowledgeNode & { label: string; category?: string; size?: number }> = [];
+      const nodes: Array<SiteKnowledgeNode & { label: string; category?: string | undefined; size?: number }> = [];
       const edges: Array<SiteKnowledgeEdge & { type?: string }> = [];
       const nodeIds = new Set<string>();
 
@@ -196,8 +202,10 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         const siteNodeId = `site_${site.id}`;
         if (!nodeIds.has(siteNodeId)) {
           nodeIds.add(siteNodeId);
-          const clickCount = Number((site as any).clickCount) || 0;
-          const val = Math.max(8, Math.min(16, clickCount + 8));
+          // 站点访问量字段是 visitCount（visit_count 列）；旧代码读不存在的
+          // clickCount 恒为 0，节点尺寸永远停在下限 8。
+          const visitCount = Number(site.visitCount) || 0;
+          const val = Math.max(8, Math.min(16, visitCount + 8));
           nodes.push({
             id: siteNodeId,
             name: site.title,
@@ -276,12 +284,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       };
     } catch (err: any) {
       app.log.error(err, "Failed to build knowledge mesh");
-      reply.code(500);
-      return {
-        ok: false,
-        error: "INTERNAL_ERROR",
-        message: "Failed to build knowledge star mesh",
-      };
+      return sendError(reply, 500, "INTERNAL_ERROR", "Failed to build knowledge star mesh");
     }
   });
 
@@ -328,12 +331,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       };
     } catch (err: any) {
       app.log.error(err, "Failed to scan site duplicates");
-      reply.code(500);
-      return {
-        ok: false,
-        error: "INTERNAL_ERROR",
-        message: "Failed to scan site duplicates",
-      };
+      return sendError(reply, 500, "INTERNAL_ERROR", "Failed to scan site duplicates");
     }
   });
 };

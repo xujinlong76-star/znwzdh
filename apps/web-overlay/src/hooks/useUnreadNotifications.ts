@@ -13,12 +13,14 @@ let inFlight = false
 let timer: ReturnType<typeof setInterval> | null = null
 let attached = 0
 
+// 发布未读数（有变化才通知订阅者）
 function publish(next: number): void {
   if (next === unread) return
   unread = next
   listeners.forEach((listener) => listener(unread))
 }
 
+// 拉取未读通知数；页面不可见、在途或故障时保留旧值
 async function loadUnread(): Promise<void> {
   if (inFlight) return
   if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
@@ -45,10 +47,12 @@ async function loadUnread(): Promise<void> {
   }
 }
 
+// 页面切回可见时拉取未读数
 function handleVisibility(): void {
   if (document.visibilityState === 'visible') void loadUnread()
 }
 
+// 挂接可见性监听与 60 秒轮询（首个订阅者才挂，最后一个取消时拆掉）
 function attach(): () => void {
   attached += 1
   if (attached === 1) {
@@ -68,6 +72,7 @@ function attach(): () => void {
   }
 }
 
+// 订阅未读数变更（供 useSyncExternalStore 用），返回取消订阅函数
 function subscribe(listener: Listener): () => void {
   listeners.add(listener)
   const detach = attach()
@@ -81,14 +86,17 @@ function subscribe(listener: Listener): () => void {
   }
 }
 
+// 不追踪未读数时的空订阅（供 useSyncExternalStore 用）
 function noopSubscribe(): () => void {
   return () => undefined
 }
 
+// 取当前未读数快照（供 useSyncExternalStore 用）
 function getSnapshot(): number {
   return unread
 }
 
+// 服务端渲染快照：未读数恒为 0
 function getServerSnapshot(): number {
   return 0
 }
@@ -98,6 +106,11 @@ export function refreshUnreadNotifications(): void {
   void loadUnread()
 }
 
+/**
+ * 读未读通知数：登录且有资格时轮询角标，退出/转匿名作废旧身份在途响应。
+ * @param state 追踪资格（含身份）
+ * @returns 未读数（不追踪时为 0）
+ */
 export function useUnreadNotifications(state: UnreadEligibility): number {
   const active = shouldTrackUnread(state)
   const value = useSyncExternalStore(

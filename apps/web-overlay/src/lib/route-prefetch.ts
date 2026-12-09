@@ -56,9 +56,9 @@ export const HOVER_PREFETCH_DELAY_MS = 150
 /** 无 requestIdleCallback 时的空闲预取兜底延迟。 */
 export const IDLE_PREFETCH_FALLBACK_MS = 1500
 
-export type PrefetchPriority = 'high' | 'normal' | 'low'
+type PrefetchPriority = 'high' | 'normal' | 'low'
 
-export type PrefetchCandidateSource =
+type PrefetchCandidateSource =
   | 'next-video'
   | 'user-intent'
   | 'recent'
@@ -133,6 +133,7 @@ const SEARCH_QUERY_PARAMS = new Set(['q', 'query', 'keyword', 'keywords', 'searc
 /** `/videos/player` 上唯一允许的查询参数（id 定位哪一集，t 定位秒数）。 */
 const PLAYER_QUERY_PARAMS = new Set(['id', 't'])
 
+// 把链接拆成路径与查询串（先去掉 # 锚点）
 function splitHref(href: string): { pathname: string; search: string } {
   const hashAt = href.indexOf('#')
   const noHash = hashAt >= 0 ? href.slice(0, hashAt) : href
@@ -149,6 +150,7 @@ export function normalizeRouteHref(href: string): string {
   return search ? `${path}?${search}` : path
 }
 
+// 路径是否命中预取黑名单（精确匹配、前缀匹配或含写操作路径段）
 function hasBlockedSegment(pathname: string): boolean {
   const lower = pathname.toLowerCase()
   if (BLOCKED_EXACT.has(lower)) return true
@@ -161,6 +163,7 @@ function hasBlockedSegment(pathname: string): boolean {
   return false
 }
 
+// 查询串里是否带有搜索类参数（q、keyword 等）
 function hasSearchQueryParam(search: string): boolean {
   if (!search) return false
   for (const part of search.split('&')) {
@@ -261,12 +264,17 @@ export function isRoutePrefetchNetworkAllowed(
 
 /* ------------------------------ 会话预算 ------------------------------ */
 
-export interface RoutePrefetchSession {
+interface RoutePrefetchSession {
   /** 已预取的路由（归一化后），内存 Set，不持久化。 */
   claimed: Set<string>
   maxPrefetches: number
 }
 
+/**
+ * 新建一个路由预取会话：记录已认领的链接，避免同一会话内重复预取。
+ * @param maxPrefetches 会话内最多预取次数，默认取上限常量；负数按 0 计
+ * @returns 新的预取会话
+ */
 export function createRoutePrefetchSession(
   maxPrefetches: number = MAX_SESSION_PREFETCHES,
 ): RoutePrefetchSession {
@@ -280,6 +288,10 @@ export function createRoutePrefetchSession(
  */
 let sharedSession: RoutePrefetchSession | null = null
 
+/**
+ * 取全局共享的路由预取会话（懒创建，全站共用一份）。
+ * @returns 共享预取会话
+ */
 export function getSharedRoutePrefetchSession(): RoutePrefetchSession {
   if (!sharedSession) sharedSession = createRoutePrefetchSession()
   return sharedSession
@@ -337,7 +349,7 @@ export function sortPrefetchCandidates(candidates: PrefetchCandidate[]): Prefetc
 
 /* ------------------------------ 视频下一集 ------------------------------ */
 
-export interface NextVideoLike {
+interface NextVideoLike {
   id: string
   title: string
   videoConfig?: { durationSec?: number | null } | null

@@ -36,7 +36,7 @@ import type { Category, Site } from './types'
 
 type Setter<T> = Dispatch<SetStateAction<T>>
 
-export interface SiteDraft {
+interface SiteDraft {
   name: string
   url: string
   description: string
@@ -46,7 +46,7 @@ export interface SiteDraft {
   subCategoryId: string
 }
 
-export interface SitelistDialogsProps {
+interface SitelistDialogsProps {
   sites: Site[]
   navigationData: Category[]
   selectedSites: string[]
@@ -88,6 +88,9 @@ export interface SitelistDialogsProps {
   isValidUrl: (url: string) => boolean
 }
 
+/**
+ * 站点列表的全部弹窗集合：新增、编辑、删除、批量删除与批量移动。
+ */
 export function SitelistDialogs(props: SitelistDialogsProps) {
   const {
     navigationData,

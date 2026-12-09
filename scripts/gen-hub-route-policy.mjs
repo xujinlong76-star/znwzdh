@@ -24,6 +24,7 @@ const METHODS = "get|post|put|patch|delete";
 /** 返回 [{method, path, scope, file}]；解析不到的注册直接抛错，避免静默漏项。 */
 export function extractRoutes() {
   const out = [];
+  // 递归收集目录下的全部 .ts 文件
   const walkTs = (dir) => {
     const list = [];
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -42,13 +43,16 @@ export function extractRoutes() {
   ];
   for (const file of sources) {
     const src = readFileSync(file, "utf8");
+    const relFile = file.replace(join(ROOT, "apps", "api", "src") + "\\", "").replace(join(ROOT, "apps", "api", "src") + "/", "");
     const re = new RegExp(`app\\.(${METHODS})\\(`, "g");
     const hits = [...src.matchAll(re)];
     hits.forEach((m, i) => {
       const start = m.index + m[0].length;
       const end = i + 1 < hits.length ? hits[i + 1].index : src.length;
       const chunk = src.slice(start, end);
-      const pathMatch = chunk.match(/^\s*"([^"]+)"/);
+      // `app.post(` 与路径之间可能夹 JSDoc 注释（DS1204-B1：两条 url-health
+      // 路由曾因此被静默漏掉）。跳过前导空白与注释再取路径字符串。
+      const pathMatch = chunk.match(/^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*"([^"]+)"/);
       if (!pathMatch || !pathMatch[1].startsWith("/api/")) return;
       // scope 一定写在路由配置里、且早于 handler 主体；取第一个声明即可
       const scopeMatch = chunk.match(/scope:\s*"([a-z]+)"/);
@@ -56,15 +60,47 @@ export function extractRoutes() {
         method: m[1].toUpperCase(),
         path: pathMatch[1],
         scope: scopeMatch ? scopeMatch[1] : "public",
-        file: file.replace(join(ROOT, "apps", "api", "src") + "\\", "").replace(join(ROOT, "apps", "api", "src") + "/", ""),
+        file: relFile,
       });
     });
+    // app.route({ method, url, config }) 形态（better-auth catch-all 与
+    // auth-nh/session）：method 可为字符串或字符串数组，逐方法展开登记。
+    for (const m of src.matchAll(/app\.route\(\s*\{/g)) {
+      const chunk = src.slice(m.index, m.index + 4000);
+      const urlMatch = chunk.match(/url:\s*"([^"]+)"/);
+      if (!urlMatch || !urlMatch[1].startsWith("/api/")) continue;
+      const scopeMatch = chunk.match(/scope:\s*"([a-z]+)"/);
+      const scope = scopeMatch ? scopeMatch[1] : "public";
+      const arrayMatch = chunk.match(/method:\s*\[([^\]]+)\]/);
+      const singleMatch = chunk.match(/method:\s*"([A-Za-z]+)"/);
+      const methods = arrayMatch
+        ? [...arrayMatch[1].matchAll(/"([A-Za-z]+)"/g)].map((x) => x[1].toUpperCase())
+        : singleMatch
+          ? [singleMatch[1].toUpperCase()]
+          : [];
+      if (methods.length === 0) {
+        throw new Error(`[gen-hub-route-policy] ${relFile} 有 app.route 注册但解析不到 method（url=${urlMatch[1]}）`);
+      }
+      for (const method of methods) out.push({ method, path: urlMatch[1], scope, file: relFile });
+    }
   }
-  return out;
+  // 同一 method+path 重复登记：scope 一致则去重，冲突直接抛错（两处注册
+  // 声明不同 scope 时网关判决会随排序漂移，必须人工裁决而不是静默取一）。
+  const byKey = new Map();
+  for (const r of out) {
+    const key = `${r.method} ${r.path}`;
+    const prev = byKey.get(key);
+    if (prev && prev.scope !== r.scope) {
+      throw new Error(`[gen-hub-route-policy] ${key} 在 ${prev.file} 与 ${r.file} 声明了不同 scope（${prev.scope} vs ${r.scope}）`);
+    }
+    if (!prev) byKey.set(key, r);
+  }
+  return [...byKey.values()];
 }
 
 const KNOWN = new Set(["public", "read", "write", "admin"]);
 
+// 把路由策略渲染成生成的 .ts 文件文本（按 path/method 排序，含「自动生成请勿手改」头）
 function render(routes) {
   const sorted = [...routes].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   const lines = sorted.map(

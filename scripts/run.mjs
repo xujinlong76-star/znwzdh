@@ -22,6 +22,9 @@ if (pnpmScript) {
   });
   exitFor(res);
 } else {
+  // R15：shell:true 在这里是跨平台必需——Windows 上 pnpm 是 .cmd，
+  // 不走 shell 会 ENOENT（见 doctor.mjs 同款注释）。args 是操作者自己
+  // 的 CLI 参数透传（受信来源：调用者本人），不拼任何外部输入。
   const res = spawnSync("pnpm", args, {
     stdio: ["ignore", "inherit", "inherit"],
     shell: true,

@@ -32,6 +32,10 @@ import {
 import { tamperCiphertextBase64 } from "@/lib/lab-vault";
 import { copyText } from "@/lib/clipboard";
 
+/**
+ * 零知识 E2EE 金库沙箱：口令派生密钥后在本地加密保管箱条目，并可篡改密文验证 AES-GCM 认证。
+ * @returns E2EE 金库面板
+ */
 export function VaultPanel() {
   /* --- 模块 5：零知识 E2EE 金库状态 --- */
   const [vaultPassword, setVaultPassword] = useState("");
@@ -65,6 +69,7 @@ export function VaultPanel() {
     to: string;
   } | null>(null);
 
+  // 用口令加密保管箱：口令少于 6 位拒绝，先测密钥派生耗时再加密
   const handleEncryptVault = async () => {
     if (vaultPassword.length < 6) {
       setVaultError("口令至少 6 位");
@@ -84,6 +89,7 @@ export function VaultPanel() {
     }
   };
 
+  // 用口令解密密文包；无密文或口令过短时直接返回
   const handleDecryptVault = async () => {
     if (decryptInputPassword.length < 6) {
       setVaultError("口令至少 6 位");
@@ -100,6 +106,7 @@ export function VaultPanel() {
     }
   };
 
+  // 复制字段内容，成功后 2 秒内显示已复制态，失败写错误
   const handleCopy = async (field: string, text: string) => {
     const result = await copyText(text);
     if (result.ok) {
@@ -113,6 +120,7 @@ export function VaultPanel() {
     }
   };
 
+  // 篡改密文一位后尝试解密：能解出是异常，解不出证明 GCM 认证生效
   const handleTamperCiphertext = async () => {
     if (!encryptedPayload) {
       setVaultError("请先加密生成密文包，再做篡改测试");

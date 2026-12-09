@@ -1,12 +1,13 @@
 import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
 
+// 解析章节秒数：time 字段合法用它，否则用章节起始秒
 function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   if (typeof ch.time === 'number' && Number.isFinite(ch.time)) return Math.max(0, Math.floor(ch.time))
   return chapterStartSec(ch)
 }
 
-export interface VideoSeoAuditReport {
+interface VideoSeoAuditReport {
   totalVideos: number
   indexableVideos: number
   excludedBrokenOrDisabled: number
@@ -611,6 +612,7 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
   }
 }
 
+// 转义 XML 特殊字符 < > & ' "（视频 sitemap 用）
 function escapeXml(unsafe: string): string {
   return unsafe.replace(/[<>&'"]/g, (c) => {
     switch (c) {
@@ -624,14 +626,14 @@ function escapeXml(unsafe: string): string {
   })
 }
 
-export interface IndexNowSubmitOptions {
+interface IndexNowSubmitOptions {
   key?: string
   siteOrigin?: string
   keyLocation?: string
   fetchImpl?: typeof fetch
 }
 
-export interface IndexNowSubmitResult {
+interface IndexNowSubmitResult {
   submitted: number
   ok: boolean
   status?: number

@@ -9,13 +9,18 @@ import { useEffect, useState } from "react";
 import type { DramaCheckStatesResponse } from "@/lib/rest-contracts.generated";
 import type { DramaCheckState } from "@/lib/drama-watch-stats";
 
-export interface DramaCheckStatesResult {
+interface DramaCheckStatesResult {
   /** 取数完成（失败也算完成，此时 byKey 为空）。 */
   ready: boolean;
   /** 按 dramaKey（platformSiteId::归一化剧名，与清单条目 key 同值）索引。 */
   byKey: ReadonlyMap<string, DramaCheckState>;
 }
 
+/**
+ * 读剧集核验状态：每部剧的最新集数、上次核验时间与最近错误，供增值显示用。
+ * 读不到只退化为空，不阻断页面。
+ * @returns 按 dramaKey 索引的核验状态表与是否已就绪
+ */
 export function useDramaCheckStates(): DramaCheckStatesResult {
   const [byKey, setByKey] = useState<ReadonlyMap<string, DramaCheckState>>(new Map());
   const [ready, setReady] = useState(false);

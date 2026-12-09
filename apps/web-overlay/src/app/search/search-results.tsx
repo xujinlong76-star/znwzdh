@@ -21,6 +21,7 @@ import { highlightParts } from '@/lib/highlight'
 import { SearchFacetBar, type FacetGroup } from '@/components/search-facet-bar'
 import { SearchEngineSwitch } from '@/components/search/search-engine-switch'
 import { RecentSearchChips } from '@/components/search/recent-search-chips'
+import { SearchHistoryRecorder } from '@/components/search/search-history-recorder'
 import { ZeroResultActions } from '@/components/search/zero-result-actions'
 import { AlgorithmHudBadge } from '@/components/algorithm-hud-badge'
 import { WantedActions } from '@/components/search/wanted-actions'
@@ -71,6 +72,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   personal: '个性化',
 }
 
+// 取站点 URL 的域名（去 www. 前缀），非法 URL 返回 null。
 function siteHost(url: string): string | null {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -98,6 +100,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   )
 }
 
+// 检索服务无响应提示条：说明不是「没有收录」，并给重试入口。
 function FailedNotice({ q, page, tag, category, facets }: { q: string; page: number; tag: string | null; category?: string | null; facets?: Record<string, string[]> }) {
   return (
     <div
@@ -116,6 +119,7 @@ function FailedNotice({ q, page, tag, category, facets }: { q: string; page: num
   )
 }
 
+// 相关替代与对标方案条带：展示与查询目标相关的站点。
 function RelationBand({
   relations,
   externalRel = 'nofollow noopener noreferrer',
@@ -175,6 +179,12 @@ function RelationBand({
   )
 }
 
+/**
+ * 单条搜索结果行：标题链站内详情，站外直达为次级链接。
+ *
+ * @param hit 搜索命中（含站点与各渠道贡献）
+ * @param q 当前查询词
+ */
 export function ResultRow({
   hit,
   q,
@@ -214,7 +224,10 @@ export function ResultRow({
               href={`/site/${encodeURIComponent(site.id)}`}
               prefetch
               title={site.title}
-              className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
+              // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
+              aria-label={site.title}
+              className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               <Highlight text={site.title} query={q} />
             </Link>
@@ -242,7 +255,7 @@ export function ResultRow({
               <Link
                 key={tag}
                 href={searchHref({ tag, category, facets })}
-                className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary hover:bg-primary/20"
+                className="inline-flex min-h-6 items-center rounded bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20"
               >
                 {tag}
               </Link>
@@ -288,6 +301,14 @@ export function ResultRow({
   )
 }
 
+/**
+ * 搜索零结果区：纠正建议、热词、热榜与投稿/AI 找站等出口。
+ *
+ * @param q 当前查询词
+ * @param suggestions 建议词
+ * @param popular 热门词
+ * @param recommended 零结果救援的今日热榜站点
+ */
 function EmptyResults({
   q,
   page,
@@ -396,7 +417,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             <Link
               href={searchHref({ category: inferredCategory })}
-              className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+              className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
             </Link>
@@ -418,7 +439,7 @@ function EmptyResults({
               <Link
                 key={item}
                 href={searchHref({ q: item, category, facets })}
-                className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
               </Link>
@@ -498,18 +519,18 @@ function EmptyResults({
         </div>
       ) : null}
       <nav aria-label="浏览入口" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-xs">
-        <Link className="text-primary hover:underline" href="/category">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">
           按分类浏览
         </Link>
-        <Link className="text-primary hover:underline" href="/tags">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">
           按标签浏览
         </Link>
-        <Link className="text-primary hover:underline" href="/sites">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
           全部站点目录
         </Link>
         {q ? (
           <Link
-            className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
+            className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
             href={`/videos?q=${encodeURIComponent(q)}`}
           >
             <MonitorPlay className="w-3.5 h-3.5" />
@@ -519,7 +540,7 @@ function EmptyResults({
         {/* P1-3：零结果页的插件出口——不依赖插件取数成败，始终可点去市场搜 */}
         {q ? (
           <Link
-            className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+            className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium"
             href={`/marketplace?q=${encodeURIComponent(q)}`}
           >
             <Store className="w-3.5 h-3.5" />
@@ -621,7 +642,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
               >
                 <Highlight text={plugin.name} query={q} />
               </Link>
@@ -644,6 +665,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
   )
 }
 
+// 搜索结果分页导航：上一页 / 页码窗口 / 下一页。
 function Pagination({
   q,
   page,
@@ -699,6 +721,7 @@ function Pagination({
   )
 }
 
+// 相关主题标签 chips：换标签时保留查询词与分类/分面作用域。
 function SearchRelatedTags({
   tags,
   currentTag,
@@ -717,15 +740,18 @@ function SearchRelatedTags({
   const displayTags = tags.filter((t) => t.slug !== currentTag?.toLowerCase())
   if (displayTags.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-1">
-      <span className="text-xs text-muted-foreground font-medium mr-1 flex items-center gap-1">
+    // 移动端首屏（P0-2）：相关主题 chips 在 390 折 3 行（86px），把搜索首条
+    // 顶到 454px、首屏完整仅 2 条；窄屏单行横滑（与站内其它横滑条同形态），
+    // sm 起恢复折行。chips 全部可横滑到达，不裁剪。
+    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
+      <span className="text-xs text-muted-foreground font-medium mr-1 flex shrink-0 items-center gap-1">
         相关主题:
       </span>
       {displayTags.map((t) => (
         <Link
           key={t.slug}
           href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
+          className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
           title={`${t.count} 个命中站点包含此标签`}
         >
           <span>#{t.name}</span>
@@ -763,6 +789,13 @@ export function HotwordChips({ hotwords }: { hotwords: string[] }) {
   )
 }
 
+/**
+ * 搜索结果区：结果列表、零结果区、插件区与分页的总装。
+ *
+ * @param result 检索结果（命中/分面/纠正/建议）
+ * @param failed 检索服务是否无响应
+ * @param plugins 插件市场命中
+ */
 export function SearchResults({
   q,
   page,
@@ -846,11 +879,18 @@ export function SearchResults({
 
   return (
     <>
+      {/* DS1204-A6：主搜索落历史（客户端岛，只记录不渲染）；中枢失败时不记 */}
+      <SearchHistoryRecorder
+        q={q}
+        resultCount={(result?.offset ?? 0) + hits.length}
+        enabled={result !== null && !failed}
+      />
       <Container as="main" id="main-content">
-        <div className="mx-auto max-w-4xl space-y-6 py-6 sm:py-10">
-          <header className="space-y-3">
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">搜索站点</h1>
-            <p className="text-sm text-muted-foreground">
+        {/* 内栏 4xl→5xl（同行设计 P0-7）；移动端纵距压缩（P0-2），sm 起恢复原值。 */}
+        <div className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">
+          <header className="space-y-2 sm:space-y-3">
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">搜索站点</h1>
+            <p className="line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
               {category
                 ? `在分类「${categoryName}」中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。`
                 : '从站内全部收录站点中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。'}
@@ -916,9 +956,10 @@ export function SearchResults({
           ) : null}
 
           {q && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
+            /* 移动端紧凑化（P0-2）：推广卡单行横排，不再把搜索结果顶出首屏 */
+            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="hidden w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 sm:flex items-center justify-center shrink-0">
                   <MonitorPlay className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -1040,16 +1081,16 @@ export function SearchResults({
                   与热词共存、重叠词排重）。放热词之后，避免后加载的个人区把已渲染的热词顶下去。 */}
               <RecentSearchChips hotwords={hotwords} />
               <nav aria-label="浏览入口" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
-                <Link className="text-primary hover:underline" href="/category">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">
                   按分类浏览
                 </Link>
-                <Link className="text-primary hover:underline" href="/tags">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">
                   按标签浏览
                 </Link>
-                <Link className="text-primary hover:underline" href="/sites">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
                   全部站点目录
                 </Link>
-                <Link className="text-primary hover:underline" href="/collections">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/collections">
                   精选专题
                 </Link>
               </nav>

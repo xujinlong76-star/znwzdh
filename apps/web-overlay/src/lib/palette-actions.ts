@@ -53,6 +53,11 @@ import {
  */
 const pinyinKeysByTitleCache = new Map<string, PinyinKeys>()
 
+/**
+ * 取标题的拼音检索键：拼音库未加载返回 undefined，命中缓存直接返回，否则生成并缓存。
+ * @param title 标题
+ * @returns 拼音检索键或 undefined
+ */
 export function getPinyinKeysForTitle(title: string): PinyinKeys | undefined {
   if (!isPinyinLoaded()) return undefined
   const cached = pinyinKeysByTitleCache.get(title)
@@ -79,7 +84,7 @@ export function getPinyinKeysForTitle(title: string): PinyinKeys | undefined {
  *   拼音库加载后，`fieldMatchScore(query, name, keys)` 取文本分与
  *   `matchPinyin` 分的较高者；未加载时只按标题原文计分。
  */
-export interface LocalRowFields {
+interface LocalRowFields {
   /** 行标题（操作 label / 工具 label / 收藏 title） */
   name: string
   /** 匹配用词（操作/工具 keywords；收藏为 tags 空格拼串） */
@@ -443,12 +448,12 @@ export interface PaletteFavoriteLike {
   tags?: string[]
 }
 
-export interface PaletteFavoriteItem extends PaletteFavoriteLike {
+interface PaletteFavoriteItem extends PaletteFavoriteLike {
   /** 导航列表里的稳定 key（`favorite-${siteId}`），渲染与键盘导航共用 */
   key: string
 }
 
-export interface MatchPaletteFavoritesOptions {
+interface MatchPaletteFavoritesOptions {
   /** 每组上限（默认 5 条，面板里收藏只是其中一组，不能挤掉站点） */
   limit?: number
   /** 已在站点结果里出现过的 siteId（同一条不出现两次） */
@@ -549,7 +554,7 @@ export interface PaletteNavEntry {
   kind: PaletteNavKind
 }
 
-export interface PaletteNavGroups {
+interface PaletteNavGroups {
   suggestionIds: string[]
   /** 快捷链接行（可选：没有命令命中时不传，顺序不变） */
   quicklinkIds?: string[]

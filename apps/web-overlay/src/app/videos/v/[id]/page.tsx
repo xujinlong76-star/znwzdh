@@ -32,10 +32,12 @@ import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/
  *    确保 Google / Bing / 百度爬虫无需执行复杂客户端脚本即可完整收录视频正文。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
+// 视频详情页不预渲染静态参数（按需生成）。
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。视频 id 形态不一，直接用哨兵参数（页面对不存在的视频走 notFound）。
+  return [{ id: '__cc-prerender__' }]
 }
 
 interface MatchedVideoContext {
@@ -89,9 +91,19 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
   return null
 }
 
+/**
+ * 按标识定位视频上下文（条目 + 分类 + 相关视频）。
+ *
+ * @param rawId 路由 id（id / seoSlug / bvid / videoId 均可）
+ * @returns 匹配到的视频上下文；数据降级时查无此条抛错延迟定性 404
+ */
 async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | null> {
   const safeId = safeDecodeParam(rawId)
   if (!safeId) return null
+  // Cache Components 哨兵参数：构建期取不到真实条目时 GSP 返回哨兵，
+  // 此处直接按不存在处理预渲染 404 壳，避免下方降级抛错打断构建校验；
+  // 真实条目请求不经过哨兵值。
+  if (safeId === '__cc-prerender__') return null
 
   // 分片优先：idmap 把标识定位到单个分类分片时只读那一片（详情页原本是
   // 整包读 + 线性扫描 6007 条，且整包读 no-store 让本页 ISR 失效）。
@@ -125,6 +137,7 @@ async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | nu
   return null
 }
 
+// 判断视频条目是否匹配目标标识（id / seoSlug / bvid / videoId）。
 function matchesVideoIdentifier(item: NavigationSubItem, target: string): boolean {
   if (!item) return false
   if (item.id === target) return true
@@ -136,6 +149,7 @@ function matchesVideoIdentifier(item: NavigationSubItem, target: string): boolea
   return false
 }
 
+// 视频时长格式化为 H:MM:SS 或 MM:SS；缺失/非法/负数返回「未知」。
 function formatDurationHuman(seconds?: number): string {
   // 无时长数据不编造：缺失/非法/负数显示「未知」，0 是合法的章节起点。
   if (seconds === undefined || seconds === null || Number.isNaN(seconds) || seconds < 0) return '未知'
@@ -162,6 +176,11 @@ function formatPublishedAt(value: string | number): string {
   return Number.isNaN(d.getTime()) ? String(value) : d.toISOString().slice(0, 10)
 }
 
+/**
+ * 视频详情页元信息：标题与描述取自视频 SEO 配置或条目本身。
+ *
+ * 数据来源：loadVideoContext；查无此条给「未找到」兜底且不收录。
+ */
 export async function generateMetadata({
   params,
 }: {
@@ -205,6 +224,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 视频详情服务端页：播放器、章节与 VideoObject 结构化数据。
+ *
+ * 数据来源：loadVideoContext；查无此条 404。
+ */
 export default async function VideoSeoDetailPage({
   params,
 }: {
@@ -393,6 +417,11 @@ export default async function VideoSeoDetailPage({
               <section aria-labelledby="video-chapters-heading" className="space-y-3 pt-4 border-t border-slate-800/80">
                 <h2 id="video-chapters-heading" className="text-lg font-semibold text-white">
                   章节目录与关键时刻 (Key Moments)
+                  {vc.synthetic ? (
+                    <span className="ml-2 align-middle rounded-full border border-amber-500/40 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      示例大纲（模板生成，非视频原章节）
+                    </span>
+                  ) : null}
                 </h2>
                 <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {vc.chapters.map((ch, idx) => (
@@ -419,6 +448,11 @@ export default async function VideoSeoDetailPage({
               <section aria-labelledby="video-transcript-heading" className="space-y-3 pt-4 border-t border-slate-800/80">
                 <h2 id="video-transcript-heading" className="text-lg font-semibold text-white">
                   视频语音字幕与要点文稿
+                  {vc.synthetic ? (
+                    <span className="ml-2 align-middle rounded-full border border-amber-500/40 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      示例文稿（模板生成，非视频原字幕）
+                    </span>
+                  ) : null}
                 </h2>
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-2 text-sm text-slate-300">
                   {vc.transcript.map((line, idx) => (

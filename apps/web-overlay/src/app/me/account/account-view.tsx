@@ -61,6 +61,11 @@ export function summarizeDiagnostics(
   }
 }
 
+/**
+ * 账户视图：编辑昵称 / 头像 / 邮箱，并可跑账号诊断。
+ *
+ * 数据来源：useMeOverview（概览）；保存走 PATCH /api/me/profile。
+ */
 export function AccountView() {
   const { toast } = useToast()
   const { state, overview, error, reload } = useMeOverview()

@@ -6,11 +6,15 @@ import { routeVideoToSubcategory } from '@/lib/video-subcategory-router'
 import { signIcon } from '@/lib/media-proxy'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
+/**
+ * GET /api/videos/[id]/items：返回指定分类的视频列表（可按 subCategoryId 筛选）。
+ * 图标带签名。
+ */
 export async function GET(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -38,6 +42,10 @@ export async function GET(
     }
 }
 
+/**
+ * POST /api/videos/[id]/items：向指定分类新增视频（自动路由到子分类）。
+ * 须管理员身份。
+ */
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -128,6 +136,10 @@ export async function POST(
     }
 }
 
+/**
+ * PUT /api/videos/[id]/items：更新指定下标的视频。
+ * 须管理员身份。
+ */
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -203,6 +215,10 @@ export async function PUT(
     }
 }
 
+/**
+ * DELETE /api/videos/[id]/items：删除指定下标的视频。
+ * 须管理员身份。
+ */
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> }

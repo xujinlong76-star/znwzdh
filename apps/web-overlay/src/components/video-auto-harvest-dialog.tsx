@@ -61,7 +61,7 @@ interface VideoAutoHarvestDialogProps {
 /**
  * 视频采集中心（两个采集入口合并后的唯一入口）：
  * 「手动采集」tab 是本文件原有的热点采集流程（/api/videos/harvest），
- * 「AI自主巡航」tab 嵌 video-autonomous-harvest-console 的面板
+ * 「自动巡航」tab 嵌 video-autonomous-harvest-console 的面板
  * （/api/videos/ai-autonomous-harvest）。只合 UI，不合后端。
  */
 const VideoAutonomousHarvestPanel = dynamic(
@@ -69,6 +69,14 @@ const VideoAutonomousHarvestPanel = dynamic(
   { ssr: false },
 )
 
+/**
+ * 视频采集中心弹窗：手动采集与 AI 自主巡航两个入口；只合 UI，不合后端。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param onHarvestCompleted 采集完成回调
+ * @param defaultCategoryId 默认分类 id
+ * @returns 视频采集中心弹窗
+ */
 export function VideoAutoHarvestDialog({
   open,
   onOpenChange,
@@ -90,9 +98,10 @@ export function VideoAutoHarvestDialog({
   const [result, setResult] = useState<TrendingHarvestResult | null>(null)
   const [reportDetails, setReportDetails] = useState<any>(null)
   const [activeFilter, setActiveFilter] = useState<'all' | 'high_quality' | 'beginner' | 'advanced'>('all')
-  /** 采集中心唯一入口内的两个 tab：手动采集 / AI 自主巡航（后端各走各的接口） */
+  /** 采集中心唯一入口内的两个 tab：手动采集 / 自动巡航（后端各走各的接口） */
   const [tab, setTab] = useState<'manual' | 'autonomous'>('manual')
 
+  // 勾选 / 取消采集平台：采集中不响应，至少保留一个平台
   const togglePlatform = (p: VideoPlatformType) => {
     if (isHarvesting) return
     setSelectedPlatforms((prev) => {
@@ -104,6 +113,7 @@ export function VideoAutoHarvestDialog({
     })
   }
 
+  // 开始采集：演练模式只预览不落盘，否则真实入库
   const handleStartHarvest = async (previewOnly: boolean = false) => {
     setIsHarvesting(true)
     const runMode = previewOnly || dryRun
@@ -225,7 +235,7 @@ export function VideoAutoHarvestDialog({
             <span>视频采集中心</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            手动采集：自动探测 B站/YouTube 前沿技术视频，通过 36 个技术细分方向语义路由器精准归类；AI自主巡航：大模型无人值守发现与审核高质量视频。
+            手动采集：自动探测 B站/YouTube 前沿技术视频，通过 36 个技术细分方向语义路由器精准归类；自动巡航：无人值守从趋势源发现候选，并按规则评分筛选高质量视频。
           </DialogDescription>
         </DialogHeader>
 
@@ -256,7 +266,7 @@ export function VideoAutoHarvestDialog({
                 : 'bg-background border-border text-muted-foreground hover:text-foreground'
             )}
           >
-            AI自主巡航
+            自动巡航
           </button>
         </div>
 

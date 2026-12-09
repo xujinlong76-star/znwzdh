@@ -90,6 +90,10 @@ const NOTIFICATION_ENTRY = {
   label: '通知',
 } as const
 
+/**
+ * 个人中心导航：各分区入口，含成长小红点与未读通知数。
+ * @returns 个人中心导航
+ */
 export function UserCenterNav() {
   const pathname = usePathname() || '/me'
   const identityState = useIdentityReady()
@@ -100,6 +104,7 @@ export function UserCenterNav() {
   // （lib/growth，localStorage），只在客户端 effect 里读，不碰 SSR。
   const [growthAlert, setGrowthAlert] = useState(false)
   useEffect(() => {
+    // 刷新成长小红点：有未领宝箱或待办每日任务时显示
     const refresh = () => {
       try {
         const profile = loadGrowthProfile()
@@ -246,7 +251,7 @@ export function UserCenterNav() {
                 href={safeHref(sub.href)}
                 aria-current={isSubActive ? 'page' : undefined}
                 className={cn(
-                  'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all duration-150',
+                  'inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1 text-[11px] font-medium transition-all duration-150',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isSubActive
                     ? 'bg-muted font-semibold text-foreground border border-border/80 shadow-2xs'

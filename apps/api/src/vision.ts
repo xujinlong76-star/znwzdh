@@ -24,6 +24,7 @@ export class VisionUnavailableError extends Error {
   // `constructor(readonly reason: string)` 会在运行时抛
   // "TypeScript parameter property is not supported in strip-only mode"。
   readonly reason: string;
+  // 构造截图不可用错误：消息与原因（未安装 / 启动失败）
   constructor(message: string, reason: string) {
     super(message);
     this.name = "VisionUnavailableError";

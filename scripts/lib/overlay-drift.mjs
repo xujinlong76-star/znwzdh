@@ -48,6 +48,11 @@ export function isBinary(buf) {
   return false;
 }
 
+/**
+ * 算 Buffer 的 sha256。
+ * @param buf 字节内容
+ * @returns 十六进制摘要
+ */
 export function sha256(buf) {
   return createHash("sha256").update(buf).digest("hex");
 }
@@ -94,6 +99,7 @@ const GENERATED_ENTRY_WITH_COMMA = /"\.next[^"]*"\s*,/g;
 const GENERATED_ENTRY_TRAILING = /,?\s*"\.next[^"]*"/;
 const GENERATED_ENTRY_SOLO = /\[\s*"\.next[^"]*"\s*\]/g;
 
+// 在文本里找 JSON 数组的结束括号：跳过字符串与注释里的 ]
 function findJsonArrayEnd(text, openIndex) {
   let inString = false;
   let escaped = false;
@@ -167,6 +173,7 @@ export function walkTree(dir, options = {}) {
   const base = options.base ?? dir;
   const exclude = options.exclude ?? isExcluded;
   const out = [];
+  // 递归收集目录下的文件（相对路径），跳过排除项
   const rec = (d) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, entry.name);

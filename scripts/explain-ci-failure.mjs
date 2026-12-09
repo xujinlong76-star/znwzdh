@@ -107,7 +107,9 @@ const STATUS_ATTEMPTS = 3;
 /** 退避上限：无人值守脚本不该因为一个 429 的 Retry-After 写很大就卡住半小时 */
 const MAX_BACKOFF_MS = 20_000;
 
+// 取错误对象的 message，不是 Error 时转字符串
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+// 等指定毫秒
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Retry-After 只认「秒数」写法；HTTP-date 与缺省一律回落到默认退避（不猜） */
@@ -127,6 +129,13 @@ async function discardBody(res) {
   }
 }
 
+/**
+ * 带重试的 fetch：只重试传输层网络错误，非传输层错误原样抛出；重试预算用光后把重试次数写进错误文案。
+ * @param url 请求地址
+ * @param init fetch 选项
+ * @param attempts 最多尝试次数（默认 3）
+ * @returns fetch 响应
+ */
 export async function fetchWithRetry(url, init, attempts = 3) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -158,6 +167,7 @@ export async function fetchResilient(url, init, { attempts = STATUS_ATTEMPTS, sl
   }
 }
 
+// 取命令行选项的值：--name <value> 形式，缺失或下一项仍是 flag 时返回 fallback
 function argValue(argv, name, fallback = null) {
   const idx = argv.indexOf(name);
   if (idx === -1) return fallback;
@@ -207,6 +217,7 @@ function credentialToken() {
   }
 }
 
+// 确定目标仓库：显式指定优先，否则从 git origin 解析，解析不到返回空串
 function resolveRepo(explicit) {
   if (explicit) return explicit;
   try {
@@ -219,6 +230,7 @@ function resolveRepo(explicit) {
   return "";
 }
 
+// 创建 GitHub API 客户端：带鉴权头与版本头，token 为空时不带鉴权
 function createClient(token) {
   const headers = {
     Accept: "application/vnd.github+json",
@@ -227,6 +239,7 @@ function createClient(token) {
   };
   if (token) headers.Authorization = "Bearer " + token;
 
+  // 调 GitHub API：非 2xx 抛错（带状态码、路径与重试次数）
   async function api(path) {
     const { res, attempts } = await fetchResilient(API + path, { headers });
     if (!res.ok) {
@@ -278,6 +291,7 @@ function resolveCommitSha(sha) {
   }
 }
 
+// 确定目标 CI 运行：指定 runId 直接取，否则按 sha 或分支取最新一次；找不到抛错
 async function resolveRun(client, { repo, runId, sha, branch }) {
   if (runId) return client.api(`/repos/${repo}/actions/runs/${runId}`);
   const query = sha
@@ -380,6 +394,7 @@ export async function collectDefused(client, repo, run, wiring = []) {
  * 放 tmp/ 而不是仓库根：快照是排障中间产物，不该污染工作树，也不该进提交。
  */
 export function snapshotFileName({ runId, sha, now = new Date() }) {
+  // 数字补零到两位
   const pad = (n) => String(n).padStart(2, "0");
   const stamp =
     now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
@@ -399,6 +414,7 @@ export function snapshotFileName({ runId, sha, now = new Date() }) {
  * 事后要重算「谁新增、谁关掉」不该再依赖 Actions 还在不在。
  */
 export function buildSnapshot({ repo, run, waitMeta, rows, baseline, diff, degraded = [], partial = null }) {
+  // 精简归因行：只保留名称、首个错误与修复提示
   const slim = (row) => ({ name: row.name, firstError: row.firstError, fixHint: row.fixHint });
   return {
     repo,
@@ -505,6 +521,7 @@ export async function main(argv, { clientFactory = createClient, workflowYaml = 
   if (shouldWait && !run.conclusion) {
     const result = await waitForRunConclusion({
       run,
+      // 取指定 CI 运行的详情
       fetchRun: (id) => client.api(`/repos/${repo}/actions/runs/${id}`),
       intervalMs: waitIntervalMs,
       timeoutMs: Math.max(0, waitDeadline - Date.now()),

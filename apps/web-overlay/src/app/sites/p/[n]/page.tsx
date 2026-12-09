@@ -22,17 +22,20 @@ import {
  * 整批被判重复内容丢弃）。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须有 generateStaticParams；空数组 = 全部首次请求时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下空数组报错：页码 '2' 是真实形态参数，预渲染它即可；
+  // 其余页码请求时生成（与迁移前「全部首次请求生成」等价）。
+  return [{ n: '2' }]
 }
 
 type PageProps = {
   params: Promise<{ n: string }>
 }
 
+// 解析分页段：仅接受正整数，否则返回 null（走 404）。
 function parsePageSegment(raw: string | undefined): number | null {
   const value = (raw ?? '').trim()
   if (!/^[1-9][0-9]*$/.test(value)) return null
@@ -40,6 +43,11 @@ function parsePageSegment(raw: string | undefined): number | null {
   return Number.isSafeInteger(n) ? n : null
 }
 
+/**
+ * 站点目录分页元信息：canonical 永远指向最终留 200 的 URL。
+ *
+ * 数据来源：loadSitesPage（全量目录）；分页不收录。
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { n } = await params
   const requested = parsePageSegment(n)
@@ -60,6 +68,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+/**
+ * 站点目录分页服务端页：第 1 页与超末页永久重定向到归一 URL。
+ *
+ * 数据来源：loadSitesPage（全量目录）。
+ */
 export default async function SitesDirectoryPaged({ params }: PageProps) {
   const { n } = await params
   const requested = parsePageSegment(n)

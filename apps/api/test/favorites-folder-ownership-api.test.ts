@@ -82,7 +82,7 @@ const favoriteOf = async (identity: string, site: string) =>
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-folder-own-"));
-  ctx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "folder-own.db"), identitySecret: SECRET }));
+  ctx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "folder-own.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}));
   app = await buildServer(ctx);
   await app.ready();
   const cat = await ctx.repo.createCategory({ title: "归属测试" });
@@ -114,7 +114,7 @@ describe("POST /api/favorites：收藏夹归属", () => {
   it("他人的夹子：400「收藏夹不存在」，两侧库里都没多行", async () => {
     const res = await addFavorite(ALICE, { siteId: siteForeignFolder, folderId: bobFolder });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: string }).error).toBe("收藏夹不存在");
+    expect((res.json() as { message: string }).message).toBe("收藏夹不存在");
     expect(await favoriteOf(ALICE, siteForeignFolder)).toBeUndefined();
     expect((await listFavorites(BOB)).items).toHaveLength(0);
   });
@@ -147,7 +147,7 @@ describe("PATCH 与 POST 口径一致", () => {
       payload: { folderId: bobFolder },
     });
     expect(patch.statusCode).toBe(400);
-    expect((patch.json() as { error: string }).error).toBe("收藏夹不存在");
+    expect((patch.json() as { message: string }).message).toBe("收藏夹不存在");
     // 原归档位置不能被越界写入改掉
     expect((await favoriteOf(ALICE, siteOwn))?.folderId).toBe(aliceFolder);
   });

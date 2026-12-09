@@ -84,7 +84,7 @@ export function nextSemanticSearchStatus(
 }
 
 /** 中枢命中里「语义通道召回」的最小形状（与 HubSearchHit 对齐的子集） */
-export interface SemanticSearchHitLike {
+interface SemanticSearchHitLike {
   siteId: string
   score: number
   contributions?: Record<string, { rank: number; value: number }>

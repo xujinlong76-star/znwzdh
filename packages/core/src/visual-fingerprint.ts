@@ -56,6 +56,7 @@ export function hexToRgb(hex: string): RgbColor {
  * RGB 转 16 进制
  */
 export function rgbToHex(rgb: RgbColor): string {
+  // 通道值夹取到 0~255 并取整
   const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
   const r = clamp(rgb.r).toString(16).padStart(2, '0');
   const g = clamp(rgb.g).toString(16).padStart(2, '0');
@@ -105,6 +106,7 @@ export function rgbToHsl(rgb: RgbColor): HslColor {
  * 计算相对亮度 (WCAG 2.1 规范)
  */
 export function getRelativeLuminance(rgb: RgbColor): number {
+  // 通道值归一化为 0~1 并做 sRGB 伽马展开
   const normalize = (v: number) => {
     const s = v / 255;
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);

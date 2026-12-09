@@ -40,7 +40,8 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
       ['POST', 'sites/bulk'],
       ['POST', 'categories'],
       ['PATCH', 'submissions/1'],
-      ['POST', 'warmup'],
+      // POST /api/warmup 已从枢纽移除（gen-hub-route-policy 394 条里无此路由），
+      // 保留条目会让断言对着不存在的路由恒红；管理面代表改由 vacuum 覆盖。
       ['GET', 'admin/crawl-moderation/policy'],
       ['PUT', 'admin/crawl-moderation/policy'],
     ]
@@ -92,5 +93,24 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
     expect(decideHubRequest(['not-a-real-endpoint'], 'POST').access).toBe('deny')
     expect(decideHubRequest(['admin', '..', 'sites'], 'GET').access).toBe('deny')
     expect(decideHubRequest([], 'GET').access).toBe('deny')
+  })
+
+  // DS1204-B1：better-auth catch-all 以 app.route 数组方法注册，曾被提取器
+  // 整条漏掉；通配段必须匹配真实子路径（含多段），不能只匹配字面量 *。
+  it('auth 通配路由覆盖真实子路径，auth-nh/session 已登记', () => {
+    expect(decideHubRequest(['auth', 'get-session'], 'GET').access).toBe('public')
+    expect(decideHubRequest(['auth', 'sign-in', 'email'], 'POST').access).toBe('public')
+    expect(decideHubRequest(['auth', 'sign-out'], 'POST').access).toBe('public')
+    expect(decideHubRequest(['auth', 'callback', 'google'], 'GET').access).toBe('public')
+    expect(decideHubRequest(['auth-nh', 'session'], 'GET').access).toBe('public')
+    // 通配不外溢：auth 前缀之外的路径不受影响
+    expect(decideHubRequest(['authx', 'get-session'], 'GET').access).toBe('deny')
+  })
+
+  // DS1204-B1：app.post( 与路径间夹 JSDoc 的两条 url-health 路由曾被漏提取，
+  // 经网关一律 deny。登记后按其 write/read 声明要求管理员。
+  it('url-health jobs/metrics 已登记（不再默认拒绝）', () => {
+    expect(decideHubRequest(['plugins', 'url-health', 'jobs'], 'POST').access).toBe('admin')
+    expect(decideHubRequest(['plugins', 'url-health', 'metrics'], 'GET').access).toBe('admin')
   })
 })

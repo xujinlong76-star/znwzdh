@@ -12,10 +12,12 @@ import {
   projectEmbeddingToBall,
 } from "@navhub/core";
 
-import { MAX_SEARCH_QUERY_LENGTH, privatizeVector, rankItemsWithPrivacy } from "@navhub/core";
-import { badRequest, parsePagination } from "./shared.ts";
+import { privatizeVector, rankItemsWithPrivacy } from "@navhub/core";
+import { parsePagination } from "./shared.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册榜单路由：趋势 / 新站 / 相似 / 替代 / 联邦榜（公开）
 export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -84,8 +86,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
 
     const targetSite = await ctx.repo.getSite(siteId);
     if (!targetSite) {
-      reply.code(404);
-      return { error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     try {
@@ -177,20 +178,6 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   });
 
   /**
-   * 在线 Discounted-LinUCB 检索模型状态探针。
-   *
-   * 这是运维/调试面而不是数据面：返回的权重演化只给管理端看，原始 A/b 矩阵
-   * 是排序器的内部状态（OWASP API5:2023 功能级授权：管理功能不能因为路径看起来
-   * 像公开检索就匿名开放）。因此 scope 定为 admin，载荷也只回摘要指标。
-   * 入参是有上限的查询词，不再让任意长度的 query 进入特征提取。
-   */
-  app.get("/api/search/linucb", { config: { scope: "admin" } }, async (req, reply) => {
-    const parsed = z.object({ q: z.string().max(MAX_SEARCH_QUERY_LENGTH).default("react") }).safeParse(req.query ?? {});
-    if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);
-    return ctx.search.getLinUCBStatus(parsed.data.q);
-  });
-
-  /**
    * 客户端本地差分隐私 (Local Differential Privacy, LDP Laplace) 联邦协同推荐排序端点
    */
   app.post("/api/rank/federated", {
@@ -216,8 +203,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     let candidates = body.data.candidates;

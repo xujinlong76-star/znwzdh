@@ -19,15 +19,18 @@ export interface DIYSanitizeResult {
   notes: string[]
 }
 
+// 新建清洗台账：dropped 记丢弃条数，notes 记逐条原因（供导入方展示给用户）
 function createLedger() {
   return {
     dropped: 0,
     notes: [] as string[],
+    // 记一笔丢弃：条数累加并追加一条人话原因（count ≤ 0 不记）
     claim(count: number, note: string) {
       if (!(count > 0)) return
       this.dropped += count
       this.notes.push(note)
     },
+    // 追加一条说明（不计入 dropped，如枚举回退）
     note(text: string) {
       this.notes.push(text)
     },
@@ -51,6 +54,13 @@ function cleanIdList(v: unknown, ledger: Ledger, label: string, max = 500): stri
   return out
 }
 
+/**
+ * 校验并清洗外部导入的 DIY 配置（不可信输入的第一道防线）。
+ * 体积上限 4KB、枚举白名单、URL 协议白名单、数组与字符串长度全部夹紧；
+ * 被丢弃/截断的内容记入 dropped 与 notes。
+ * @param raw 未校验的导入对象
+ * @returns valid 为 false 时只返回 error；成功时返回清洗后的 config 与台账
+ */
 export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
   const ledger = createLedger()
   if (!raw || typeof raw !== 'object') {

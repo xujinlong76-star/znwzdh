@@ -49,13 +49,15 @@
 | 规格 | 主题 | 签字状态 |
 |---|---|---|
 | [`specs/SPEC-首访信任-2026-11-27.md`](specs/SPEC-首访信任-2026-11-27.md) | 首访信任：F1 死开关 / F2 徽章关不掉 / F3 首页无降级态 / F4′ CTA 落错 Tab | 架构师 ✅ ｜ 总管 ✅ ｜ 测试工程师 **待签** |
+| `specs/SPEC-场景词一级导航-2026-12-04.md`（规格文件待落盘） | 场景词升一级导航（`SCENE_PACKS` 投影为精选入口，不改页面层） | 待三方签字 |
+| [`specs/SPEC-快讯栏目试点-2026-12-04.md`](specs/SPEC-快讯栏目试点-2026-12-04.md) | 快讯栏目试点：`news_items` 表 + `GET /api/news` + 首页卡片流上方 tab | 待三方签字 |
 
 ## 架构与代码地图（现行）
 
 | 文档 | 内容 |
 |---|---|
 | [`CODEBASE_OVERVIEW.md`](CODEBASE_OVERVIEW.md) | 五层结构、包边界、数据流总览。**新人第一份** |
-| [`CODEBASE_FILE_INDEX.md`](CODEBASE_FILE_INDEX.md) | 995 行全量文件索引，按目录列出每个文件的职责 |
+| [`CODEBASE_FILE_INDEX.md`](CODEBASE_FILE_INDEX.md) | 全量文件索引（生成物，`scripts/gen-file-index.mjs` 按 git ls-files 生成，--check 进 verify） |
 | [`wiki/01-architecture.md`](wiki/01-architecture.md) | 分层与依赖方向 |
 | [`wiki/02-api.md`](wiki/02-api.md) | API 路由、鉴权、scope |
 | [`wiki/03-web.md`](wiki/03-web.md) | 前端路由与组件结构 |

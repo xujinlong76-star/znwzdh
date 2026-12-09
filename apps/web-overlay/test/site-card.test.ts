@@ -114,6 +114,34 @@ describe("SiteCard 渲染契约", () => {
     expect(html).toContain('href="/site/abc"');
   });
 
+  it("compact：有描述时渲染简介节点（nav-site-desc，truncate 单行）", () => {
+    // 2026-11-30 追加（William 定性：渲染层给 compact 补简介，与
+    // resolver 的 list descLines 1 对齐）：compact 变体在单行内联渲染
+    // 简介；无描述时仍不渲染节点（上一用例）。
+    const overlayHtml = renderToString(
+      createElement(SiteCard, {
+        variant: "compact",
+        overlayHref: "https://example.com/",
+        href: "/site/abc",
+        title: "紧凑站点",
+        description: "紧凑简介",
+      }),
+    );
+    expect(overlayHtml).toContain("nav-site-desc");
+    expect(overlayHtml).toContain("紧凑简介");
+    expect(overlayHtml).toContain("truncate");
+    const plainHtml = renderToString(
+      createElement(SiteCard, {
+        variant: "compact",
+        href: "/site/abc",
+        title: "紧凑站点",
+        description: "紧凑简介",
+      }),
+    );
+    expect(plainHtml).toContain("nav-site-desc");
+    expect(plainHtml).toContain("紧凑简介");
+  });
+
   it("无 href 时标题退化为纯文本，meta 槽位仍保留", () => {
     const html = renderToString(createElement(SiteCard, {
       variant: "row",

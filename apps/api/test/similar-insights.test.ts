@@ -1,4 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  extractDecisionAttributes,
+  extractHtmlPageMetadata,
+  formatSiteDisplayTarget,
+  looksLikeExternalDomainQuery,
+  parseConstrainedSimilarQuery,
+  resolveSiteByLookupQuery,
+} from "@navhub/core";
 import { createContext, type AppContext } from "../src/context.ts";
 import { buildServer } from "../src/server.ts";
 import type { FastifyInstance } from "fastify";
@@ -6,6 +14,8 @@ import { loadConfig } from "../src/config.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// @ts-expect-error ESM script without .d.ts
+import { auditSiteDescription } from "../../../scripts/check-site-metadata-quality.mjs";
 
 describe("SimilarSites 级多信号相似站点 API (/api/sites/:id/similar-insights & /api/similar/lookup)", () => {
   let dir: string;
@@ -113,11 +123,135 @@ describe("SimilarSites 级多信号相似站点 API (/api/sites/:id/similar-insi
     expect(byTopic.json().items[0].site.title).toBe("GitHub");
   });
 
-  it("GET /api/similar/suggestions 返回精选种子站列表", async () => {
+  it("GET /api/similar/suggestions 返回场景分组、子产品标识与高分平替预览", async () => {
     const res = await app.inject({ method: "GET", url: "/api/similar/suggestions?limit=6" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.totalActiveSites).toBe(4);
     expect(body.items.length).toBeGreaterThanOrEqual(3);
+    expect(body.items[0].displayTarget).toBeTruthy();
+    expect(body.items[0].scenarioGroup).toBeTruthy();
+    expect(body.items[0].decision).toBeDefined();
+    expect(Array.isArray(body.items[0].topAlternatives)).toBe(true);
+  });
+
+  it("GET /api/similar/lookup 支持自然语言约束型找平替并输出决策标签与生态搭配", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/similar/lookup?q=${encodeURIComponent("类似 豆瓣 的免费中文平替")}`,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.target.site.id).toBe(doubanId);
+    expect(body.appliedConstraints).toBeTruthy();
+    expect(body.appliedConstraints.baseQuery).toBe("豆瓣");
+    expect(body.appliedConstraints.freeOnly).toBe(true);
+    expect(body.appliedConstraints.zhNativeOnly).toBe(true);
+    expect(body.items[0].matchSummary).toBeTruthy();
+    expect(body.items[0].decision).toBeDefined();
+    expect(body.items[0].displayTarget).toBe("letterboxd.com");
+    expect(Array.isArray(body.ecosystemItems)).toBe(true);
+  });
+
+  it("子产品粒度区分：同主域多子产品按路径精确匹配不串台", () => {
+    expect(formatSiteDisplayTarget("https://www.apple.com/apple-tv/")).toBe("apple.com/apple-tv");
+    expect(formatSiteDisplayTarget("https://cloud.baidu.com/product/sugar.html")).toBe("cloud.baidu.com/product/sugar");
+    expect(formatSiteDisplayTarget("https://chatgpt.com/")).toBe("chatgpt.com");
+
+    const now = Date.now();
+    const mockSites = [
+      {
+        id: "apple-main",
+        title: "Apple 官网",
+        url: "https://www.apple.com/cn/",
+        categoryId: "c1",
+        status: "active" as const,
+        enabled: true,
+        sort: 1,
+        weight: 10,
+        featured: false,
+        tags: [],
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "apple-tv",
+        title: "Apple TV+",
+        url: "https://www.apple.com/apple-tv/",
+        categoryId: "c2",
+        status: "active" as const,
+        enabled: true,
+        sort: 2,
+        weight: 5,
+        featured: false,
+        tags: [],
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    const hitTv = resolveSiteByLookupQuery("apple.com/apple-tv", mockSites);
+    expect(hitTv?.site.id).toBe("apple-tv");
+    const hitMain = resolveSiteByLookupQuery("apple.com", mockSites);
+    expect(hitMain?.site.id).toBe("apple-main");
+  });
+
+  it("自然语言约束解析、HTML 元数据提取、决策属性与脏文案质检单测", () => {
+    const nl1 = parseConstrainedSimilarQuery("类似 Cursor 的免费国产平替");
+    expect(nl1?.baseQuery).toBe("Cursor");
+    expect(nl1?.freeOnly).toBe(true);
+    expect(nl1?.cnDirectOnly).toBe(true);
+    expect(nl1?.zhNativeOnly).toBe(true);
+
+    const nl2 = parseConstrainedSimilarQuery("类似 Notion 但开源免登录");
+    expect(nl2?.baseQuery).toBe("Notion");
+    expect(nl2?.openSourceOnly).toBe(true);
+    expect(nl2?.noLoginOnly).toBe(true);
+
+    expect(parseConstrainedSimilarQuery("github.com")).toBeNull();
+    expect(looksLikeExternalDomainQuery("unlisted-cool-tool.dev")).toBe("https://unlisted-cool-tool.dev/");
+    expect(looksLikeExternalDomainQuery("localhost")).toBeNull();
+
+    const meta = extractHtmlPageMetadata(
+      '<html><head><title>Awesome AI &amp; Code</title><meta name="description" content="Fast local IDE"></head></html>',
+    );
+    expect(meta.title).toBe("Awesome AI & Code");
+    expect(meta.description).toBe("Fast local IDE");
+
+    const dec = extractDecisionAttributes({
+      id: "ds",
+      title: "DeepSeek 深度求索",
+      url: "https://www.deepseek.com/",
+      categoryId: "ai",
+      description: "国产开源大模型，免登录体验免费对话",
+      tags: ["开源", "免费"],
+      trendScore: 3.2,
+      status: "active",
+      enabled: true,
+      sort: 1,
+      weight: 10,
+      featured: true,
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    expect(dec.cnDirect).toBe(true);
+    expect(dec.pricing).toBe("open-source");
+    expect(dec.noLogin).toBe(true);
+    expect(dec.zhNative).toBe(true);
+    expect(dec.isTrending).toBe(true);
+
+    const dirtyChatGpt = auditSiteDescription({
+      title: "ChatGPT",
+      url: "https://chatgpt.com",
+      description: "OpenAI 助手，国内生态集成不是强项。SuperGrok 与普通版分层，按需求选。",
+    });
+    expect(dirtyChatGpt.issues.some((i: { type: string }) => i.type === "brand-leak")).toBe(true);
+    expect(dirtyChatGpt.cleaned).not.toContain("SuperGrok");
+
+    const legitMultiModel = auditSiteDescription({
+      title: "Bearly",
+      url: "https://bearly.ai/",
+      description: "集成 Claude、GPT、Gemini 与 SuperGrok 的私密客户端。",
+    });
+    expect(legitMultiModel.issues.length).toBe(0);
   });
 });

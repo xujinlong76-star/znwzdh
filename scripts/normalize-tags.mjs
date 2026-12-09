@@ -43,6 +43,11 @@ export function slugifyTag(input) {
   return s || 'tag'
 }
 
+/**
+ * 归一化标签键：去首尾空白与 #、小写、去掉空白与分隔符。
+ * @param value 原始标签
+ * @returns 归一化后的键
+ */
 export function normalizeTagKey(value) {
   return String(value ?? '')
     .trim()
@@ -84,6 +89,7 @@ export function normalizeTagName(raw) {
   return out || null
 }
 
+// 按键计数行数
 const countBy = (rows, pickKey) => {
   const out = new Map()
   for (const row of rows) {
@@ -318,6 +324,11 @@ export function checkReferentialIntegrity(dbPath = DEFAULT_DB_PATH) {
   }
 }
 
+/**
+ * 检查标签治理结果：分类重复、合并与真正改名的归一化。
+ * @param analysis 分析结果
+ * @returns 治理检查结果
+ */
 export function checkGovernance(analysis) {
   return {
     categoryDuplicates: analysis.categoryDuplicates,
@@ -329,6 +340,7 @@ export function checkGovernance(analysis) {
   }
 }
 
+// 把整改前后的 Top 标签并排格式化成文本行
 function formatTop(before, after) {
   const rows = []
   for (let i = 0; i < Math.max(before.length, after.length); i++) {
@@ -343,6 +355,7 @@ function formatTop(before, after) {
   return rows.join('\n')
 }
 
+// 打印标签治理报告（模式、目标库、汇总与 Top 榜单）
 function printReport(dbPath, analysis, mode, top) {
   const s = analysis.summary
   console.log(`\n============ 标签治理报告（${mode}） ============`)
@@ -489,6 +502,7 @@ export async function applyGovernance(dbPath, analysis) {
   }
 }
 
+// 解析命令行参数：--apply/--dry-run/--check/--db/--json-report/--top，默认 dry-run
 function parseArgs(argv) {
   const args = {
     apply: false,

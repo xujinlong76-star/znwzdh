@@ -90,6 +90,7 @@ const TYPES = [
   ['home', /^\/$/],
 ]
 
+// 按路径判定页面类型（匹配不到返回 other）
 function typeOf(pathname) {
   for (const [name, re] of TYPES) if (re.test(pathname)) return name
   return 'other'
@@ -153,6 +154,7 @@ function normalize(href, baseUrl) {
   return qs ? `${pathname}?${qs}` : pathname
 }
 
+// 拆链接 key 为路径与 page 查询参数
 function splitPath(key) {
   const [pathname, search] = key.split('?')
   return { pathname, page: search ? new URLSearchParams(search).get('page') : null }
@@ -161,6 +163,7 @@ function splitPath(key) {
 // ---------- 抓取 ----------
 const stats = { fetched: 0, failed: 0, bytes: 0, nonHtml: 0 }
 
+// 抓一页 HTML（超时中断、只收 text/html，非 200 或失败返回 null）
 async function fetchHtml(key) {
   const url = BASE + key
   const ctrl = new AbortController()
@@ -191,6 +194,7 @@ async function fetchHtml(key) {
 
 const HREF_RE = /href\s*=\s*"([^"]*)"/g
 
+// 从 HTML 里提取站内链接（去重、排除自身）
 function extractLinks(html, pageKey) {
   const out = new Set()
   let m
@@ -212,6 +216,7 @@ function extractLinks(html, pageKey) {
  */
 async function loadSitemapUniverse() {
   const root = `${BASE}/sitemap.xml`
+  // 抓 sitemap XML：失败抛错
   const fetchXml = async (url) => {
     const res = await fetch(url, {
       headers: {
@@ -222,11 +227,13 @@ async function loadSitemapUniverse() {
     if (!res.ok) throw new Error(`--from-sitemap 取数失败：${url} 返回 HTTP ${res.status}`)
     return res.text()
   }
+  // 取 sitemap XML 里全部 <loc> 地址（&amp; 还原）
   const locsIn = (xml) =>
     [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/g)].map((m) => m[1].trim().replace(/&amp;/g, '&'))
 
   const rootXml = await fetchXml(root)
   const out = new Set()
+  // 把 sitemap 地址归一化后收入集合
   const add = (loc) => {
     const key = normalize(loc, BASE)
     if (key) out.add(key)
@@ -280,8 +287,10 @@ async function addDbUniverse(add) {
   }
 }
 
+// 加载页面全集：数据库 + sitemap 两路来源
 async function loadUniverse() {
   const out = new Map()
+  // 把一个页面 key 收入全集
   const add = (k) => out.set(k, true)
   if (FROM_DB) await addDbUniverse(add)
   /** 只来自 sitemap 的 key：族下限必须按「发布方承诺的清单」算，不能混入库里补的 */
@@ -401,9 +410,11 @@ function computeMetrics({ edges, depth, title, status, truncated }, universe) {
   const all = new Set([...universe.keys(), ...depth.keys()])
   // 库存里有但 BFS 没走到的，深度记为「不可达」
   const UNREACHABLE = MAX_DEPTH + 1
+  // 取某页的深度（未达返回 UNREACHABLE）
   const dep = (k) => depth.get(k) ?? UNREACHABLE
 
   const crawled = new Set(edges.keys())
+  // 取某页的类型（按路径）
   const ymd = (k) => typeOf(splitPath(k).pathname)
 
   const orphans = [...all].filter((k) => k !== '/' && (indegree.get(k) ?? 0) === 0)
@@ -461,6 +472,7 @@ function computeMetrics({ edges, depth, title, status, truncated }, universe) {
 // ---------- 软 404 探针 ----------
 async function probeSoft404() {
   const patterns = ['/site/{rand}', '/tags/{rand}', '/collections/{rand}', '/category/{rand}']
+  // 生成随机探测 slug（zz-probe- 前缀）
   const rand = () => `zz-probe-${Math.random().toString(36).slice(2, 10)}`
   const hits = []
   for (const p of patterns) {
@@ -479,7 +491,9 @@ async function probeSoft404() {
 
 // ---------- 输出 ----------
 function printReport(m, probe) {
+  // 把值转字符串并右补空格到指定宽度
   const pad = (s, n) => String(s).padEnd(n)
+  // 把值转字符串并左补空格到指定宽度
   const num = (s, n) => String(s).padStart(n)
   console.log('\n=== 链接图总览 ===')
   const t = m.totals
@@ -524,7 +538,9 @@ async function assertPagination(graph) {
   const results = []
   const robots = graph.robots ?? new Map()
   const outlinks = graph.edges ?? new Map()
+  // 取某页出链里的 /site/ 站点链接
   const siteLinksOf = (key) => (outlinks.get(key) ?? []).filter((u) => u.startsWith('/site/'))
+  // 判断某页是否已被抓取
   const crawled = (key) => outlinks.has(key)
 
   // 前置：路由是否存在
@@ -648,6 +664,7 @@ async function assertPagination(graph) {
   return { applicable: true, note: '', runs: results, failures: results.filter((r) => !r.ok) }
 }
 
+// 检查链接图阈值：可达率、孤岛数、软 404、分页等，不达标列出失败原因
 function checkThresholds(m, probe, pagination, sitemapFamilies) {
   const t = m.totals
   const fails = []

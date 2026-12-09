@@ -8,13 +8,12 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { seedPluginDefs } from "../../seed-plugins.ts";
-import { indexPluginsBatch, indexItemFromManifest, type IndexPluginItem } from "../../index-plugin.ts";
 import { searchPluginsSemantic } from "../../plugins-search.ts";
+import { getPluginSyncJobStatus, jobsRunnerEnabled, runPluginSyncJobInline } from "./plugin-job-status.ts";
+import { handlePluginSeedSync } from "../../jobs/tasks/plugin-seed-sync.task.ts";
 import {
-  validatePluginManifestWithCatalog,
   summarizePluginManifest,
   comparePluginVersions,
-  canonicalJsonStringify,
   } from "@navhub/core";
 import { safeDecodeParam,
   badRequest,
@@ -31,6 +30,7 @@ import {
 import { pluginOwnerKey } from "@navhub/store";
 import type { AppContext } from "../../context.ts";
 
+// 注册插件路由分片一：市场浏览与搜索
 export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -361,111 +361,83 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /**
    * 官方插件资源库在线无损热同步 (Official Seed Catalog Hot-Sync)
    * 支持管理员在 Web 端一键把代码库最新内置插件同步至数据库，新包自动上架，已有包升级版本，非破坏性保护用户自定义数据。
+   *
+   * B3 异步化：请求内只入队（202 + jobId），真正的同步由 `plugin_seed_sync`
+   * 任务在 Runner 里执行（apps/api/src/jobs/tasks/plugin-seed-sync.task.ts）。
+   * 旧实现在请求内循环全部种子定义逐个建/改插件、返回 200 + 全量结果——
+   * 种子数增长后单次请求越来越长，超时/中断会丢一半进度。
+   * 在途二次提交返回同一个 jobId（deduplicated: true），不另起任务。
+   * 进度与结果见 GET /api/admin/plugins/seed-sync/status/:jobId；
+   * 取消 / 重试复用通用 POST /api/jobs/:id/cancel|retry。
    */
   app.post(
     "/api/admin/plugins/seed-sync",
     { config: { scope: "admin" } },
-    async (req) => {
-      const defs = seedPluginDefs();
-      const orderedDefs = [
-        ...defs.filter((d) => (d.manifest as { kind?: string } | null)?.kind !== "bundle"),
-        ...defs.filter((d) => (d.manifest as { kind?: string } | null)?.kind === "bundle"),
-      ];
-
-      let added = 0;
-      let updated = 0;
-      let upToDate = 0;
-      let failed = 0;
-      const details: Array<{ slug: string; action: "added" | "updated" | "up_to_date" | "failed"; version: string; error?: string }> = [];
-      const pendingIndex: IndexPluginItem[] = [];
-
-      for (const def of orderedDefs) {
-        const validated = validatePluginManifestWithCatalog(def.manifest);
-        if (!validated.ok) {
-          failed++;
-          details.push({ slug: def.slug, action: "failed", version: "unknown", error: validated.errors.join("; ") });
-          continue;
-        }
-
-        try {
-          const existing = await ctx.repo.getPluginBySlug(def.slug);
-          if (!existing) {
-            const created = await ctx.repo.createPlugin(
-              {
-                manifest: validated.manifest,
-                author: validated.manifest.author ?? "山羊胡官方",
-                authorKind: "seed",
-                ownerIdentity: "seed",
-                source: "seed",
-                status: def.status,
-                slug: def.slug,
-              },
-              { actor: (req as any).auth?.actor || "admin", actorKind: "admin", ip: req.ip }
-            );
-            if (def.status === "published") {
-              pendingIndex.push(indexItemFromManifest(created.slug, created.manifest));
-            }
-            added++;
-            details.push({ slug: def.slug, action: "added", version: validated.manifest.version });
-          } else {
-            const versionBumped = comparePluginVersions(validated.manifest.version, existing.version) > 0;
-            // 比内容而非比字节：清单键序不是承诺过的不变量（自由结构的 config/tokens
-            // 保留源对象键序，清理函数跨版本重建时字段顺序也会变），
-            // JSON.stringify 会把语义相同的清单判成 updated（重置待审 + 重新入索引）。
-            const contentChanged =
-              canonicalJsonStringify(existing.manifest) !== canonicalJsonStringify(validated.manifest);
-            if (versionBumped || contentChanged) {
-              await ctx.repo.updatePlugin(def.slug, validated.manifest, {
-                actor: (req as any).auth?.actor || "admin",
-                actorKind: "admin",
-                ip: req.ip,
-              });
-              if (def.status === "published") {
-                await ctx.repo.reviewPlugin(def.slug, "approve", "官方种子资源在线同步自动上架", {
-                  actor: (req as any).auth?.actor || "admin",
-                  actorKind: "admin",
-                  ip: req.ip,
-                });
-                pendingIndex.push(indexItemFromManifest(def.slug, validated.manifest));
-              }
-              updated++;
-              details.push({ slug: def.slug, action: "updated", version: validated.manifest.version });
-            } else {
-              upToDate++;
-              details.push({ slug: def.slug, action: "up_to_date", version: existing.version });
-            }
-          }
-        } catch (err) {
-          failed++;
-          details.push({ slug: def.slug, action: "failed", version: validated.manifest.version, error: err instanceof Error ? err.message : String(err) });
-        }
+    async (req, reply) => {
+      const jobId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+      let deduplicated = false;
+      let id = jobId;
+      if (!id) {
+        // 已有在途任务：把它的 id 找回来（enqueueJobIfAbsent 只回 null，不回既有 id）
+        const rows = await ctx.repo.raw(
+          "SELECT id FROM jobs WHERE kind = ? AND status IN ('pending', 'running', 'retrying', 'cancelling') LIMIT 1",
+          ["plugin_seed_sync"],
+        );
+        id = rows[0] ? String((rows[0] as { id: unknown }).id) : "";
+        deduplicated = true;
       }
-
-      if (pendingIndex.length > 0) {
-        await indexPluginsBatch(ctx, pendingIndex);
+      if (!id) {
+        // 正常情况下到不了：enqueueJobIfAbsent 回 null 当且仅当已有在途任务
+        reply.code(500);
+        return { error: "ENQUEUE_FAILED", message: "种子同步任务入队失败，未执行任何写入" };
       }
-
-      await ctx.repo.audit({
-        actor: (req as any).auth?.actor || "admin",
-        actorKind: "admin",
-        action: "plugin.seed_sync",
-        target: "catalog",
-        diff: { added, updated, upToDate, failed, total: defs.length },
-        ip: req.ip,
-      });
-
+      if (!deduplicated) {
+        void ctx.repo
+          .audit({
+            actor: (req as any).auth?.actor || "admin",
+            actorKind: "admin",
+            action: "plugin.seed_sync_queued",
+            target: "catalog",
+            diff: { jobId: id },
+            ip: req.ip,
+          })
+          .catch(() => {
+            // 审计/遥测类写库失败即丢弃。
+          });
+      }
+      // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
+      // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）
+      if (!jobsRunnerEnabled()) {
+        await runPluginSyncJobInline(ctx, "plugin_seed_sync", id, (run) => handlePluginSeedSync(ctx, run));
+      }
+      const statusUrl = `/api/admin/plugins/seed-sync/status/${id}`;
+      reply.code(202);
+      reply.header("Location", statusUrl);
+      reply.header("Retry-After", "2");
       return {
         ok: true,
-        summary: {
-          total: defs.length,
-          added,
-          updated,
-          upToDate,
-          failed,
-        },
-        details,
-        syncedAt: Date.now(),
+        jobId: id,
+        statusUrl,
+        deduplicated,
+        retryAfterMs: 2000,
+        message: "已入队：官方种子同步将在后台执行（进度见 statusUrl）",
       };
+    }
+  );
+
+  /**
+   * 查询种子同步进度（B3 异步化）。
+   *
+   * 只认 `plugin_seed_sync` 类型的任务：其它任务的 id 一律 404，避免这个端点变成
+   * 「任意任务状态查询器」（任务 payload 里可能有内部路径）。
+   * 结果取自任务落盘的事件行（kind='plugin_seed_sync' 的最新 meta，见任务侧），
+   * 未终态时 result 为 null；取消的任务不留结果（取消 ≠ 完成，见 backup 口径）。
+   */
+  app.get(
+    "/api/admin/plugins/seed-sync/status/:jobId",
+    { config: { scope: "admin" } },
+    async (req, reply) => {
+      return getPluginSyncJobStatus(ctx, reply, "plugin_seed_sync", (req.params as { jobId: string }).jobId);
     }
   );
 

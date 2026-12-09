@@ -19,7 +19,7 @@ interface MarqueeBoxState {
   height: number
 }
 
-export interface BentoMarqueeOverlayProps {
+interface BentoMarqueeOverlayProps {
   containerRef: React.RefObject<HTMLElement | null>
   enabled: boolean
   activeDragLayer: ActiveDragLayer
@@ -131,6 +131,7 @@ export function BentoMarqueeOverlay({
       return list
     }
 
+    // 框选动画帧：更新选框位置并用纯内存矩形相交算出框中条目
     const flushFrame = () => {
       rafId = null
       if (!active) return
@@ -162,6 +163,7 @@ export function BentoMarqueeOverlay({
       onSelectRef.current(matched)
     }
 
+    // 框选起手：左键且在画布空白区（或按住 Alt）才开始追踪
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return
       if (layerRef.current !== 'none') return
@@ -170,6 +172,12 @@ export function BentoMarqueeOverlay({
       if (!root.contains(target)) return
       // 支持在画布空白处直接拉框，或按住 Alt 键在画布任意位置起手拉框（解决满屏卡片间隙过窄难起手痛点）
       if (!e.altKey && target.closest(INTERACTIVE_SELECTOR)) return
+
+      // Alt 起手点常落在卡片链接/图标上：不 preventDefault 时浏览器会启动
+      // 原生链接拖拽并派发 pointercancel，框选跟踪被取消、选框永不出现
+      // （探针实测：altKey 正常、空白区框选正常、Alt 在卡片上恒失败）。
+      // 决定跟踪后抑制原生拖拽与文本选择起手，框选意图优先。
+      e.preventDefault()
 
       tracking = true
       active = false
@@ -182,6 +190,7 @@ export function BentoMarqueeOverlay({
       cachedRects = []
     }
 
+    // 框选拖动：移动超 6px 才激活并缓存视口内卡片矩形，动画帧节流刷新
     const onPointerMove = (e: PointerEvent) => {
       if (!tracking) return
       latestClientX = e.clientX
@@ -202,6 +211,7 @@ export function BentoMarqueeOverlay({
       }
     }
 
+    // 框选结束：有框选时清选框复位，单击空白区则清空选区
     const endMarquee = () => {
       if (!tracking) return
       const wasActive = active

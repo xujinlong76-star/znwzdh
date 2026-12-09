@@ -22,8 +22,10 @@ import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
+import { LlmError } from "@navhub/ai";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { identityTrusted, requestIdentityOf } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 摘要永远带这句标注：是要点提炼，不是全文稿。 */
 export const VIDEO_SUMMARY_NOTE =
@@ -71,11 +73,13 @@ const TRANSCRIPT_BUDGET_CHARS = 3000;
 /** 章节只取前 40 个标题参与提示词。 */
 const CHAPTER_BUDGET = 40;
 
+// 截断文本：超长截断并补省略号
 function truncateText(text: string, budget: number): string {
   const trimmed = text.trim();
   return trimmed.length > budget ? trimmed.slice(0, budget) + "…" : trimmed;
 }
 
+// 截断字幕行：按时间戳拼行，超预算即停
 function truncateTranscriptLines(lines: Array<{ startSec: number; text: string }>): string {
   let out = "";
   for (const line of lines) {
@@ -108,6 +112,11 @@ const VIDEO_SUMMARY_SYSTEM_PROMPT = [
   "不要复述简介原文，不要加与视频无关的建议，不要输出解释性前言，直接给要点。",
 ].join("\n");
 
+/**
+ * 把提示词素材拼成 system / user 提示词：标题、简介、章节与字幕摘录。
+ * @param material 提示词素材
+ * @returns system 与 user 提示词
+ */
 export function buildVideoSummaryPrompt(material: VideoSummaryMaterial): { system: string; user: string } {
   const parts = [`标题：${material.title}`];
   if (material.description) parts.push(`简介：\n${material.description}`);
@@ -118,6 +127,7 @@ export function buildVideoSummaryPrompt(material: VideoSummaryMaterial): { syste
   return { system: VIDEO_SUMMARY_SYSTEM_PROMPT, user: parts.join("\n\n") };
 }
 
+// 清洗模型摘要：去代码块与 Markdown 符号，太短返回 null，超长截断
 function cleanSummary(raw: string): string | null {
   const text = raw
     .replace(/```[\s\S]*?```/g, " ")
@@ -128,6 +138,7 @@ function cleanSummary(raw: string): string | null {
   return text.length > 1200 ? text.slice(0, 1200) + "…" : text;
 }
 
+// 注册 B 站视频摘要路由：POST /api/videos/bili-summary（限流，LLM 额度预留）
 export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -137,16 +148,11 @@ export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
     async (req, reply) => {
       const parsed = summarySchema.safeParse(req.body);
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "INVALID_REQUEST", message: parsed.error.issues[0]?.message || "请求参数错误" };
+        return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const material = buildVideoSummaryMaterial(parsed.data);
       if (!material) {
-        reply.code(400);
-        return {
-          error: "INVALID_REQUEST",
-          message: "这个视频没有可用来做摘要的简介、章节或字幕资料",
-        };
+        return sendError(reply, 400, "INVALID_REQUEST", "这个视频没有可用来做摘要的简介、章节或字幕资料");
       }
       const startedAt = Date.now();
 
@@ -168,12 +174,14 @@ export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
           quotaInfo ? "quota" : llmProviderReadyAny(llm) ? null : "unconfigured";
         let summary: string | null = null;
 
-        if (!degraded) {
+        // 额度到顶时仍试一次 cacheOnly：同一视频的摘要命中缓存零花费
+        if (!degraded || degraded === "quota") {
           try {
             const prompt = buildVideoSummaryPrompt(material);
             const res = await callLlm(ctx, llm, {
               scenario: "video_summary",
               identity,
+              cacheOnly: degraded === "quota",
               messages: [
                 { role: "system", content: prompt.system },
                 { role: "user", content: prompt.user },
@@ -185,11 +193,12 @@ export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
             summary = cleanSummary(res.content || "");
             if (summary) {
               mode = "ai";
+              degraded = null;
             } else {
               degraded = "error";
             }
-          } catch {
-            degraded = "error";
+          } catch (err) {
+            degraded = err instanceof LlmError && err.code === "quota" ? "quota" : "error";
           }
         }
 

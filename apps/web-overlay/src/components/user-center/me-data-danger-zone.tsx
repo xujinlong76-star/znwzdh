@@ -23,6 +23,28 @@ import { useRouter } from 'next/navigation'
 import { signOutCurrent } from '@/lib/auth-client'
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react'
 
+/**
+ * 取一次性 CSRF token（R06）：注销账号是敏感写操作，需一个 fresh token（一次一用）。
+ * 失败时直接抛错——没有 token 就不发删除请求，而不是降级成无 token 请求。
+ * 取 token 模式照抄冷备恢复向导（`src/app/admin/data/restore/page.impl.tsx`）。
+ */
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  if (!res.ok) throw new Error('获取 CSRF token 失败，请刷新后重试')
+  const data = (await res.json()) as { csrfToken?: unknown }
+  if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+    throw new Error('获取 CSRF token 失败，请刷新后重试')
+  }
+  return data.csrfToken
+}
+
+/**
+ * 我的数据危险区：删除云端数据（不可逆），成功后切换到确认态。
+ * @param deleted 云端是否已删除
+ * @param onDeleted 删除成功回调
+ * @param onError 出错回调
+ * @returns 数据危险区
+ */
 export function MeDataDangerZone({
   deleted,
   onDeleted,
@@ -47,9 +69,10 @@ export function MeDataDangerZone({
     setDeleting(true)
     onError(null)
     try {
+      const csrfToken = await fetchCsrfToken()
       const res = await fetch('/api/me', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
         body: JSON.stringify({ confirm: 'DELETE' }),
         cache: 'no-store',
       })

@@ -19,6 +19,7 @@ const DEFAULT_WEB_BASE = "https://www.shanyanghu.com";
  * https 只允许白名单主机。不合规时回退默认地址并警告。
  */
 const ALLOWED_API_HOSTS = ["127.0.0.1", "localhost", "::1", "www.shanyanghu.com"];
+// 校验 API 地址是否可信：仅 http(s)、无账号口令、http 仅限回环、非回环须在白名单
 function isTrustedApiUrl(raw) {
   try {
     const u = new URL(raw);
@@ -31,6 +32,7 @@ function isTrustedApiUrl(raw) {
     return true;
   } catch { return false; }
 }
+// 取可信 API 地址；不可信时告警并回退默认地址
 function safeApiUrl(raw) {
   const candidate = (raw || DEFAULT_API_BASE).replace(/\/$/, "");
   if (isTrustedApiUrl(candidate)) return candidate;
@@ -38,6 +40,7 @@ function safeApiUrl(raw) {
   return DEFAULT_API_BASE;
 }
 
+// 读插件配置的 API 地址，失败用默认地址
 async function getApiBase() {
   try {
     const store = await chrome.storage.local.get(["apiUrl"]);
@@ -47,6 +50,7 @@ async function getApiBase() {
   }
 }
 
+// 读插件配置的网站地址，失败用默认生产域
 async function getWebBase() {
   try {
     const store = await chrome.storage.local.get(["webUrl"]);
@@ -56,6 +60,7 @@ async function getWebBase() {
   }
 }
 
+// 读保存的 API Token，失败返回空串
 async function getToken() {
   try {
     const store = await chrome.storage.local.get(["navhub_api_token"]);
@@ -65,6 +70,7 @@ async function getToken() {
   }
 }
 
+// 写 chrome.storage，失败只告警不抛错
 async function setStore(items) {
   try {
     await chrome.storage.local.set(items);
@@ -84,10 +90,12 @@ function safeHttpUrl(raw) {
   }
 }
 
+// 清空搜索结果区
 function clearResults() {
   searchResults.replaceChildren();
 }
 
+// 在结果区显示一条居中灰色空态提示
 function emptyHint(text) {
   clearResults();
   const div = document.createElement("div");
@@ -114,6 +122,7 @@ const statusIndicator = document.getElementById("status-indicator");
 
 let currentTab = null;
 
+// 按网站地址刷新弹窗里的官网/市场链接
 function updateNavLinks(webBase) {
   const base = (webBase || DEFAULT_WEB_BASE).replace(/\/$/, "");
   if (webHomeLink) webHomeLink.href = base;
@@ -220,6 +229,7 @@ searchInput.addEventListener("input", (e) => {
   }, 200);
 });
 
+// 渲染搜索结果行（合法外链可点，非 http(s) 降级纯文本）
 function renderResults(items) {
   clearResults();
   if (items.length === 0) {
@@ -332,6 +342,7 @@ saveBtn.addEventListener("click", async () => {
 const favBtn = document.getElementById("fav-btn");
 const favHint = document.getElementById("fav-hint");
 
+// 设置收藏提示文案与颜色（err 红、ok 绿、默认灰）
 function setFavHint(text, tone) {
   if (!favHint) return;
   favHint.textContent = text;

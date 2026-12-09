@@ -4,12 +4,20 @@ import React, { useEffect, useState, useRef } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export interface DashboardRefreshControlProps {
+interface DashboardRefreshControlProps {
   onRefresh: (showLoading?: boolean) => void | Promise<void>
   isRefreshing: boolean
   defaultIntervalSeconds?: number
 }
 
+/**
+ * 管理看板刷新控制器：显示上次刷新时间，支持手动刷新与定时自动轮询。
+ * 切到后台标签页时暂停轮询，切回前台立即静默刷新一次。
+ * @param onRefresh 刷新回调，传 true 表示手动刷新（显示加载态）
+ * @param isRefreshing 是否正在刷新
+ * @param defaultIntervalSeconds 自动轮询间隔秒数，默认 30；传 0 停用
+ * @returns 刷新控制条
+ */
 export function DashboardRefreshControl({
   onRefresh,
   isRefreshing,
@@ -23,6 +31,7 @@ export function DashboardRefreshControl({
 
   // 监听浏览器标签页可见性（Page Visibility API）
   useEffect(() => {
+    // 标签页切回前台时立即静默刷新一次，切到后台只记可见态（轮询由另一 effect 暂停）
     const handleVisibilityChange = () => {
       const visible = document.visibilityState === 'visible'
       setIsTabVisible(visible)
@@ -41,6 +50,7 @@ export function DashboardRefreshControl({
 
   // 计算相对时间字符串（1秒刷新一次相对时间）
   useEffect(() => {
+    // 按上次刷新时刻算出「刚刚更新 / N 秒前 / N 分钟前」
     const calcAgo = () => {
       const diffSec = Math.max(0, Math.floor((Date.now() - lastRefreshedAt) / 1000))
       if (diffSec < 5) {
@@ -74,6 +84,7 @@ export function DashboardRefreshControl({
     }
   }, [intervalSec, isTabVisible, onRefresh])
 
+  // 手动刷新：带加载态刷新并更新「上次刷新」时刻
   const handleManualClick = async () => {
     await onRefresh(true)
     setLastRefreshedAt(Date.now())
@@ -110,7 +121,7 @@ export function DashboardRefreshControl({
             key={item.sec}
             type="button"
             onClick={() => setIntervalSec(item.sec)}
-            className={`px-2 py-0.5 text-[11px] font-medium rounded transition-all ${
+            className={`inline-flex min-h-11 items-center px-3 py-0.5 text-[11px] font-medium rounded transition-all ${
               intervalSec === item.sec
                 ? 'bg-background text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'

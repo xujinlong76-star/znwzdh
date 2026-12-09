@@ -53,6 +53,11 @@ declare global {
   }
 }
 
+/**
+ * 成长追踪器（无界面）：挂载后记录每日到访、浏览时长、外链打开与 AI 对话等成长事件。
+ * 驱动挂机解锁与每日宝箱提醒。
+ * @returns null
+ */
 export function GrowthTracker() {
   const pathname = usePathname()
   const router = useRouter()
@@ -76,6 +81,7 @@ export function GrowthTracker() {
 
   // PWA 真实安装（appinstalled 事件）→ +60 一次性奖励 + ×1.5 身份档
   useEffect(() => {
+    // PWA 真实安装时领取一次性 +60 奖励
     const onInstalled = () => claimPwaInstallAction()
     window.addEventListener('appinstalled', onInstalled)
     return () => window.removeEventListener('appinstalled', onInstalled)
@@ -95,6 +101,7 @@ export function GrowthTracker() {
   }, [])
 
   useEffect(() => {
+    // 点外链时记一次站点打开成长事件（站内链接不记）
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null
       const anchor = target?.closest?.('a[href^="http"]') as HTMLAnchorElement | null
@@ -108,6 +115,7 @@ export function GrowthTracker() {
 
   // 小猫猫挂件聊天桥（A12）：挂件只发事件，落账仍走统一规则
   useEffect(() => {
+    // 小猫猫挂件发来 AI 对话事件时记一次 ai_chat
     const onWidgetChat = () => recordGrowthEvent('ai_chat')
     window.addEventListener(AI_CHAT_USED_EVENT, onWidgetChat)
     return () => window.removeEventListener(AI_CHAT_USED_EVENT, onWidgetChat)
@@ -115,6 +123,7 @@ export function GrowthTracker() {
 
   // 小猫猫挂件喂猫桥（互动玩法第一批 Top 3：拖链接喂猫收藏）：挂件只 dispatch 事件，落账走统一规则
   useEffect(() => {
+    // 挂件喂猫收藏时记一次收藏成长事件
     const onWidgetFav = (e: Event) => {
       const siteId = (e as CustomEvent<{ siteId?: string }>).detail?.siteId
       recordGrowthEvent('favorite_add', { siteId })
@@ -127,13 +136,14 @@ export function GrowthTracker() {
   // 站内任意非 /me/growth 页面刚完成今日第 3 件任务且宝箱可领时，弹出轻量 Toast，
   // 支持点击「一键开宝箱」原地结算奖励，无需专门跳回用户中心。
   const chestToastedDayRef = useRef<string | null>(null)
+  const lastIdleTotalRef = useRef<number | null>(null)
   const pathnameRef = useRef<string | null>(pathname)
   pathnameRef.current = pathname
 
   useEffect(() => {
-    const isDailyAllClearReady = () => {
+    // 判断今日三件事是否已全清且宝箱未领：三档 shallow/core/settle 都已发放才算就绪
+    const isDailyAllClearReady = (profile: ReturnType<typeof loadGrowthProfile>) => {
       try {
-        const profile = loadGrowthProfile()
         const key = growthDayKey(new Date())
         const day = profile.days[key]
         if (!day || day.chestGranted) return { ready: false, key }
@@ -145,12 +155,45 @@ export function GrowthTracker() {
       }
     }
 
-    // 初始已全清的会话不再重复弹（只捕捉本次会话内“刚完成第 3 件事”的瞬间）
-    const init = isDailyAllClearReady()
+    // 初始已全清或已解锁的玩法不在加载时重复弹（只捕捉本次会话内刚达成的瞬间）
+    const initProfile = loadGrowthProfile()
+    lastIdleTotalRef.current = initProfile.idleTotalMinutes ?? 0
+    const init = isDailyAllClearReady(initProfile)
     if (init.ready) chestToastedDayRef.current = init.key
 
+    // 成长档案更新时：挂机解锁新权益弹窗提示，三件事全清时提示开宝箱
     const onGrowthUpdated = () => {
-      const { ready, key } = isDailyAllClearReady()
+      const profile = loadGrowthProfile()
+      const prevIdle = lastIdleTotalRef.current
+      const nextIdle = profile.idleTotalMinutes ?? 0
+      lastIdleTotalRef.current = nextIdle
+      if (prevIdle !== null && nextIdle > prevIdle) {
+        void import('@/lib/idle-perks')
+          .then(({ IDLE_PLAYABLE_PERKS }) => {
+            const unlockedNow = IDLE_PLAYABLE_PERKS.find(
+              (perk) => prevIdle < perk.unlockMinutes && nextIdle >= perk.unlockMinutes,
+            )
+            if (unlockedNow) {
+              toast({
+                title: `🎉 挂机自动解锁：${unlockedNow.icon} ${unlockedNow.title}`,
+                description: unlockedNow.desc,
+                action: (
+                  <ToastAction
+                    altText="去体验"
+                    onClick={() => routerRef.current.push('/me/growth?tab=idle')}
+                  >
+                    去体验
+                  </ToastAction>
+                ),
+              })
+            }
+          })
+          .catch(() => {
+            // 懒加载失败静默降级，不影响主流程
+          })
+      }
+
+      const { ready, key } = isDailyAllClearReady(profile)
       if (!ready || !key || chestToastedDayRef.current === key) return
       // 已在 /me/growth 页内则直接看到发光宝箱按钮，不额外弹窗打扰
       if (pathnameRef.current === '/me/growth') {

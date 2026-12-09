@@ -32,6 +32,7 @@
 
 import { writeFileSync } from 'node:fs'
 
+// 解析命令行参数：--base/--n/--warmup/--json/--only/--pause
 function parseArgs(argv) {
   const args = { base: process.env.NAVHUB_BENCH_BASE || 'http://127.0.0.1:8787', n: 20, warmup: 5, json: null, only: null, pause: 0 }
   for (let i = 0; i < argv.length; i++) {
@@ -69,6 +70,7 @@ const ENDPOINTS = [
   { key: 'stats', label: '站点统计', path: '/api/stats' },
 ]
 
+// 取 JSON 接口：失败或非 200 返回 null
 async function getJson(base, path) {
   try {
     const res = await fetch(base + path)
@@ -113,6 +115,7 @@ export function percentile(sorted, p) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, rank - 1))]
 }
 
+// 测一个端点：先预热再采样 n 次，返回状态、体积与 min/p50/p90/p95（429 单独标限流）
 async function measure(url, n, warmup) {
   let status = 0
   let bytes = 0
@@ -143,8 +146,13 @@ async function measure(url, n, warmup) {
   }
 }
 
+// 等指定毫秒
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+/**
+ * 入口：逐个端点压测并按 p50 排序输出表格（限流的排最后），--json 可落盘。
+ * 风险：只打本地/隔离 API，勿打生产。
+ */
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const fixtures = await resolveFixtures(args.base)

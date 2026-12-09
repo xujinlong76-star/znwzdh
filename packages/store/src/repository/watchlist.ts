@@ -17,21 +17,21 @@ import { parseWatchCadence, rowToWatchEntry, serializeWatchCadence } from "./dia
 export type WatchOp = {
   op: "add" | "update" | "remove";
   key: string;
-  title?: string;
-  platformSiteId?: string;
-  platformTitle?: string;
-  playUrl?: string;
-  icon?: string | null;
-  episode?: number;
-  priority?: "high" | "normal";
-  cadence?: WatchCadence;
-  remind?: boolean;
-  dismissedOn?: string | null;
-  lastProgressAt?: number;
+  title?: string | undefined;
+  platformSiteId?: string | undefined;
+  platformTitle?: string | undefined;
+  playUrl?: string | undefined;
+  icon?: string | null | undefined;
+  episode?: number | undefined;
+  priority?: "high" | "normal" | undefined;
+  cadence?: WatchCadence | undefined;
+  remind?: boolean | undefined;
+  dismissedOn?: string | null | undefined;
+  lastProgressAt?: number | undefined;
   /** 条目创建时间（add 时由客户端带上，让多端汇合时 created_at 一致） */
-  createdAt?: number;
+  createdAt?: number | undefined;
   /** 客户端事件时间戳；缺省为服务端 now。用于 LWW 冲突判定 */
-  at?: number;
+  at?: number | undefined;
 };
 
 export interface WatchSyncSlice {
@@ -39,6 +39,7 @@ export interface WatchSyncSlice {
   version: number;
 }
 
+// 列某用户的追剧条目（未删除，创建时间倒序）
 export async function listWatchEntries(repo: Repository, userId: string): Promise<WatchEntryRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM watch_entries WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC",
@@ -72,6 +73,7 @@ async function currentVersion(repo: Repository, userId: string, since: number): 
   return Math.max(Number.isFinite(max) ? max : 0, since);
 }
 
+// 集数裁到 0–100000（非法值按 0）
 function clampEpisode(value: unknown): number {
   const n = typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : 0;
   return Math.min(Math.max(n, 0), 100_000);

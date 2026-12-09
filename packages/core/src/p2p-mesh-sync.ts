@@ -29,7 +29,8 @@ export type P2PMessageType =
 export interface P2PMessage<T = unknown> {
   type: P2PMessageType;
   senderId: string;
-  targetId?: string;
+  // 广播消息无目标时生产侧显式写 undefined，类型如实带 | undefined。
+  targetId?: string | undefined;
   seq: number;
   timestamp: number;
   payload: T;
@@ -70,6 +71,7 @@ export class P2PMeshNode {
   private messageSeq = 0;
   private pendingOutgoingQueue = new Map<string, P2PMessage[]>();
 
+  // 新建网格节点：用给定存储，或新建一个以 nodeId 命名的本地 CRDT 存储
   constructor(nodeId: string, initialStore?: CrdtStore) {
     this.nodeId = nodeId;
     this.store = initialStore || new CrdtStore(nodeId);
@@ -104,10 +106,12 @@ export class P2PMeshNode {
     }
   }
 
+  // 按 id 取对端信息，找不到返回 undefined
   getPeer(peerId: string): PeerInfo | undefined {
     return this.peers.get(peerId);
   }
 
+  // 列出全部已知对端
   listPeers(): PeerInfo[] {
     return Array.from(this.peers.values());
   }
@@ -263,6 +267,7 @@ export class P2PSyncSession {
   readonly transport: P2PTransport;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
+  // 新建同步会话：接上传输层收消息自动回包，并每 15 秒发心跳保活
   constructor(node: P2PMeshNode, peerId: string, transport: P2PTransport) {
     this.node = node;
     this.peerId = peerId;
@@ -290,11 +295,13 @@ export class P2PSyncSession {
     }
   }
 
+  // 发起握手：向对端发 HELLO 报文
   startHandshake(): void {
     const hello = this.node.connectPeer(this.peerId);
     void this.transport.send(hello);
   }
 
+  // 本地有修改时，把差量广播给本会话的对端
   broadcastLocal(): void {
     const msgs = this.node.broadcastLocalUpdate();
     for (const msg of msgs) {
@@ -304,6 +311,7 @@ export class P2PSyncSession {
     }
   }
 
+  // 关闭会话：停心跳、标记对端断开、关闭传输层
   close(): void {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
@@ -322,6 +330,7 @@ export function createBroadcastChannelTransport(channelName = "navhub-crdt-mesh"
   const channel = new globalThis.BroadcastChannel(channelName);
   let listener: ((msg: P2PMessage) => void) | null = null;
 
+  // 收到广播消息时转交给注册的监听者（空消息丢弃）
   channel.onmessage = (event) => {
     if (listener && event.data) {
       listener(event.data as P2PMessage);
@@ -329,12 +338,14 @@ export function createBroadcastChannelTransport(channelName = "navhub-crdt-mesh"
   };
 
   return {
+    // 经 BroadcastChannel 发一条报文
     send(msg: P2PMessage) {
       channel.postMessage(msg);
     },
     onMessage(handler: (msg: P2PMessage) => void) {
       listener = handler;
     },
+    // 关闭 BroadcastChannel
     close() {
       channel.close();
     },

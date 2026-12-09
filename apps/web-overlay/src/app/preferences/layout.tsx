@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
  * 标题层：`page.tsx` 是客户端组件（'use client'），无法导出 metadata，
@@ -11,7 +12,7 @@ import type { Metadata } from 'next'
 // http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
 // revalidate=false 的永久快照，被 check-isr-routes.mjs 判红；按门禁提示
 // 「给它 revalidate」补一份自愈周期即可。生产配了 NAVHUB_SITE_URL 时行为不变。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export const metadata: Metadata = {
   title: '偏好设置',
@@ -19,6 +20,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 偏好画像布局：透传子内容。
 export default function PreferencesLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
+  // /preferences 共用用户中心壳层顶栏；页内原先自带的 <UserCenterNav /> 已移除。
+  // 注：规格示例 B 的 headerExtra「已保存 ✓」依赖 saveState，
+  // main 现有偏好页无该状态（见 page.tsx），故本页不传 headerExtra。
+  return <AppUserCenterShell>{children}</AppUserCenterShell>
 }

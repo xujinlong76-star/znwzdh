@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, invalidateContentCache } from '@/lib/github'
+import { commitSiteAsset, invalidateContentCache } from '@/lib/github'
 import { prepareSiteAsset, SiteAssetValidationError, validateSiteAssetUpload } from '@/lib/site-assets'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 站点图片上传（logo / favicon / 分享大图）。
@@ -24,6 +24,10 @@ const ASSET_DIR = 'src/navsphere/content/assets'
 
 const NO_STORE = { 'cache-control': 'no-store' }
 
+/**
+ * POST /api/site/asset：上传站点资产（Logo/图标等），按内容哈希命名写仓库。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
@@ -44,15 +48,21 @@ export async function POST(request: Request) {
     validateSiteAssetUpload(kind, file.type, file.size)
     const asset = await prepareSiteAsset(kind, file.type, Buffer.from(await file.arrayBuffer()))
     const { buffer, mime, bytes, sha256, width, height } = asset
-    const name = kind + '-' + sha256.slice(0, 10) + '.' + asset.ext
-    const path = ASSET_DIR + '/' + name + '.json'
 
-    await commitFile(
-      path,
-      JSON.stringify({ encoding: 'base64', kind, mime, bytes, sha256, width, height, data: buffer.toString('base64') }),
-      'Upload site asset: ' + name,
-      authCheck.githubToken || undefined,
-    )
+    // R11：资产文档只经中枢 POST /api/site/asset 写入（服务端复验并拼名），
+    // 通用 PUT /api/storage 对资产目录恒 403；返回的 name/url 以中枢为准。
+    const written = await commitSiteAsset({
+      kind,
+      mime,
+      ext: asset.ext,
+      bytes,
+      sha256,
+      width,
+      height,
+      data: buffer.toString('base64'),
+    })
+    const name = written.name
+    const path = ASSET_DIR + '/' + name + '.json'
     // 刚写入的文档不能命中 2.5s 微缓存，否则首次 GET 会读到「不存在」
     invalidateContentCache(path)
 
@@ -64,9 +74,12 @@ export async function POST(request: Request) {
     if (error instanceof SiteAssetValidationError) {
       return NextResponse.json({ error: error.message }, { status: error.status, headers: NO_STORE })
     }
-    console.error('Failed to upload site asset:', error)
+    // R30：5xx 一律只回通用文案 + requestId；err.message 只进服务端日志
+    //（内部异常文案可能携带文件路径、上游细节，不得原样出站）。
+    const requestId = globalThis.crypto.randomUUID()
+    console.error(`Failed to upload site asset [${requestId}]:`, error)
     return NextResponse.json(
-      { error: '上传失败：' + (error instanceof Error ? error.message : String(error)) },
+      { error: '上传失败，请稍后重试', requestId },
       { status: 500, headers: NO_STORE },
     )
   }

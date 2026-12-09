@@ -19,6 +19,10 @@ import { hubGet } from '@/lib/navhub-api'
 import { safeHref } from '@/lib/safe-url'
 import type { HubBrief } from '@/lib/server/brief'
 
+/**
+ * 简报追剧小节：今日到期的在追剧集。
+ * 数据来自 /api/brief/today，未登录显示登录引导。
+ */
 export default function BriefWatch() {
   const [brief, setBrief] = useState<HubBrief | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -50,7 +54,7 @@ export default function BriefWatch() {
         <span className="inline-flex items-center gap-2">
           <Clapperboard className="h-4 w-4" aria-hidden />
           登录后，你在追的剧到更新日会出现在这里提醒你。
-          <Link href="/me/watchlist" className="text-primary hover:underline">
+          <Link href="/me/watchlist" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
             去看看我的追剧清单
           </Link>
         </span>

@@ -46,7 +46,7 @@ import type { NavigationSubItem, VideoMirrorSource } from '@/types/navigation'
 import type { VideoPlayerTab } from '@/components/video-player-side-panel'
 
 /** 控制条上各工具入口的打开动作（父组件侧全是 setShowX(true)） */
-export interface VideoPlayerToolOpeners {
+interface VideoPlayerToolOpeners {
   note: () => void
   poster: () => void
   /** 以下入口由父组件按「无数据不给入口」决定是否传入（2026-11-11 审计第二批）：
@@ -61,7 +61,7 @@ export interface VideoPlayerToolOpeners {
   workspaceExport: () => void
   clipMaker: () => void
   pomodoro: () => void
-  /** 视频采集中心唯一入口（手动采集与 AI 自主巡航是同一弹窗里的两个 tab） */
+  /** 视频采集中心唯一入口（手动采集与自动巡航是同一弹窗里的两个 tab） */
   harvest: () => void
   webhook: () => void
   bilingualTts?: () => void
@@ -95,6 +95,25 @@ interface VideoPlayerControlBarProps {
   openers: VideoPlayerToolOpeners
 }
 
+/**
+ * 视频播放器控制条：上下集、换源、倍速、工具入口与页签切换。
+ * @param currentIndex 当前集索引
+ * @param totalVideos 视频总数
+ * @param onPrevVideo 上一集回调
+ * @param onNextVideo 下一集回调
+ * @param availableMirrors 可用镜像源
+ * @param activeMirror 当前镜像源
+ * @param onSwitchMirror 切换镜像回调
+ * @param biliEngine B 站引擎
+ * @param onBiliEngineChange B 站引擎切换回调
+ * @param inWatchLater 是否在稍后看
+ * @param onToggleWatchLater 稍后看切换回调
+ * @param activeTab 当前页签
+ * @param onTabChange 页签切换回调
+ * @param selectedVideo 当前视频
+ * @param openers 各工具入口打开动作
+ * @returns 播放器控制条
+ */
 export function VideoPlayerControlBar({
   currentIndex,
   totalVideos,
@@ -404,13 +423,13 @@ export function VideoPlayerControlBar({
           <span>专注番茄</span>
         </Button>
 
-        {/* 视频采集中心：手动采集与 AI 自主巡航合为一个入口（弹窗内两个 tab） */}
+        {/* 视频采集中心：手动采集与自动巡航合为一个入口（弹窗内两个 tab） */}
         <Button
           variant="outline"
           size="sm"
           className="h-8 gap-1.5 text-xs border-amber-500/40 text-amber-500 hover:bg-amber-500/10"
           onClick={openers.harvest}
-          title="视频采集中心：手动热点采集与 AI 自主巡航"
+          title="视频采集中心：手动热点采集与自动巡航"
         >
           <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
           <span>视频采集</span>

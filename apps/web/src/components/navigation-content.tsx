@@ -1,32 +1,23 @@
 'use client'
 
-import { useState, useMemo, useCallback, useRef, useEffect, startTransition, type ReactNode } from 'react'
+import { useState, useMemo, useCallback, useRef, useEffect, startTransition } from 'react'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import type { DragEndEvent } from '@dnd-kit/react'
-import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
-import type { SiteConfig } from '@/types/site'
-import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import { Sidebar } from '@/components/sidebar'
+import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import { NavigationToolbar } from '@/components/navigation-toolbar'
 import { HalfScreenDock } from '@/components/half-screen-dock'
 import { NavigationCategorySection } from '@/components/navigation-category-section'
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
-import { HomeSubtitleHint } from '@/components/home-subtitle-hint'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
-import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
-import type { HubPluginItem } from '@/lib/navhub-api'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
-import { DirectoryPillToolbar } from '@/components/directory-pill-toolbar'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
 import {
   getGridClassForCardMode,
   normalizeCardDisplayMode,
   resolveEffectiveViewMode,
-  type CanonicalCardDisplayMode,
 } from '@/lib/modular/card-display-modes'
 import {
   InitialViewModeProvider,
@@ -37,21 +28,11 @@ import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-events'
 import { readActiveWorkspaceId, writeWorkspaceViewFilter } from '@/lib/workspace-prefs'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import { readDiyDragData } from '@/lib/modular/diy-drag'
-import { DiyDragKitContext } from '@/components/diy/diy-drag-context'
 import {
   useFeatureMask,
   stripFeaturePrefix,
   syncHiddenCategoriesFromDIY,
 } from '@/lib/modular/feature-mask-store'
-import { Footer } from '@/components/footer'
-// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
-import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-import { BentoStaticGrid } from '@/components/diy/bento-static-grid'
-import {
-  BentoDockBlock,
-  BentoHotlistBlock,
-  BentoSearchBlock,
-} from '@/components/diy/bento-block-widgets'
 import {
   migrateLayoutToV2,
   reconcileBreakpointBlocks,
@@ -59,100 +40,21 @@ import {
   type LayoutBlock,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
-const BentoWorkspaceCanvas = dynamic(
-  () => import('@/components/diy/bento-workspace-canvas').then((m) => m.BentoWorkspaceCanvas),
-  { ssr: false, loading: () => null },
-)
-const BentoBlockInspector = dynamic(
-  () => import('@/components/diy/bento-block-inspector').then((m) => m.BentoBlockInspector),
-  { ssr: false, loading: () => null },
-)
-const BentoMarqueeOverlay = dynamic(
-  () => import('@/components/diy/bento-marquee-overlay').then((m) => m.BentoMarqueeOverlay),
-  { ssr: false, loading: () => null },
-)
-const DiyBatchActionBar = dynamic(
-  () => import('@/components/diy/diy-batch-action-bar').then((m) => m.DiyBatchActionBar),
-  { ssr: false, loading: () => null },
-)
-const HomeLocalPacksStrip = dynamic(
-  () => import('@/components/diy/home-local-packs-strip').then((m) => m.HomeLocalPacksStrip),
-  { ssr: false, loading: () => null },
-)
-const TodayCenterDialog = dynamic(
-  () => import('@/components/home-windows/today-center-dialog').then((m) => m.TodayCenterDialog),
-  { ssr: false, loading: () => null },
-)
-// U-358：今日中心四区此前由 page.tsx（服务端）静态 import 后经内容槽位透传，
-// 服务端每请求都渲染进 RSC payload、客户端叶子（daily-focus、exam-countdown、
-// handoff 云同步等）也随首屏 JS 下发，尽管小窗默认关闭（todayOpen=false）。
-// 改为这里 ssr:false 动态加载：四区只在小窗首次打开时才下载，首屏不再付这份体积。
-// 三区外壳原为服务端组件，已转为客户端组件（见各文件头注释），内容与取数口径不变。
-const TodayZoneContent = dynamic(
-  () => import('@/components/home-today-zone').then((m) => m.HomeTodayZone),
-  { ssr: false, loading: () => null },
-)
-const BriefStripContent = dynamic(
-  () => import('@/components/home-brief-strip').then((m) => m.HomeBriefStrip),
-  { ssr: false, loading: () => null },
-)
-const ExamStripContent = dynamic(
-  () => import('@/components/home-exam-strip').then((m) => m.HomeExamStrip),
-  { ssr: false, loading: () => null },
-)
-const HandoffCardWithCloudContent = dynamic(
-  () => import('@/components/handoff-card-with-cloud').then((m) => m.HandoffCardWithCloud),
-  { ssr: false, loading: () => null },
-)
-const StreakBarContent = dynamic(
-  () => import('@/components/growth/streak-bar').then((m) => m.StreakBar),
-  { ssr: false, loading: () => null },
-)
-const WidgetBoxDialog = dynamic(
-  () => import('@/components/home-windows/widget-box-dialog').then((m) => m.WidgetBoxDialog),
-  { ssr: false, loading: () => null },
-)
-const PinnedCornerWidgets = dynamic(
-  () => import('@/components/home-windows/pinned-corner-widgets').then((m) => m.PinnedCornerWidgets),
-  { ssr: false, loading: () => null },
-)
-const AppearanceGuideDialog = dynamic(
-  () => import('@/components/home-windows/appearance-guide-dialog').then((m) => m.AppearanceGuideDialog),
-  { ssr: false, loading: () => null },
-)
-const AiFinderDialog = dynamic(
-  () => import('@/components/home-windows/ai-finder-dialog').then((m) => m.AiFinderDialog),
-  { ssr: false, loading: () => null },
-)
-// 拖拽 provider 边界（DRAG-2 接线）：dnd-kit 约 133KB，绝不能静态进首屏。
-// kit 在挂载后后台 import。P1-6：provider 只在编辑态挂载——
-// 旧写法是 kit 一到就包上 provider，首屏水合后不久整片网格子树会被卸载重建一次
-// （白白付一份完整渲染，还可能闪一下），而拖拽手柄只在编辑态才出现，
-// 非编辑态包 provider 纯属浪费。改后：后台 chunk 到达时（非编辑态）
-// 边界仍直接渲染 children，元素类型不变、零 remount；进入编辑态时才包 provider，
-// 该 remount 并入编辑态切换（本来就要重渲染出拖拽手柄），不再是无意义的额外一次。
-// 极少数情况（1 秒内就进编辑态、kit 尚在路上）：provider 在编辑中途到达时
-// 仍会 remount 一次，属可接受的边界情形。
-function DiyGridDragBoundary({
-  kit,
-  enabled,
-  onDragEnd,
-  children,
-}: {
-  kit: typeof import('@/components/diy/diy-drag-kit') | null
-  /** 拖拽是否激活（编辑态）。非编辑态不包 provider，避免后台 chunk 到达时整树 remount。 */
-  enabled: boolean
-  onDragEnd: (event: DragEndEvent) => void
-  children: ReactNode
-}) {
-  if (!enabled || !kit) return <DiyDragKitContext.Provider value={null}>{children}</DiyDragKitContext.Provider>
-  const { DiyDragProvider } = kit
-  return (
-    <DiyDragKitContext.Provider value={kit}>
-      <DiyDragProvider onDragEnd={onDragEnd}>{children}</DiyDragProvider>
-    </DiyDragKitContext.Provider>
-  )
-}
+// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
+import { HubDegradedNotice } from '@/components/hub-degraded-notice'
+import {
+  BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
+  HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
+  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
+  ExamStripContent, HandoffCardWithCloudContent, StreakBarContent, WidgetBoxDialog, PinnedCornerWidgets,
+  AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
+} from './navigation-content-lazy'
+import {
+  EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
+  type DirectoryLink, type NavigationContentProps,
+} from './navigation-content-support'
+import { NavigationSidebar } from './navigation-content-sidebar'
 
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import {
@@ -162,38 +64,6 @@ import {
 import { readLocalHiddenHomeModules } from '@/lib/personal-home-modules'
 import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
-// 性能优化：动态懒加载大型组件，大幅缩减首屏 JS 体积与主线程阻塞时间
-const ModularCanvas = dynamic(
-  () => import('@/components/modular/modular-canvas').then((m) => m.ModularCanvas),
-  { ssr: false }
-)
-const KeyboardShortcutsDialog = dynamic(
-  () => import('@/components/keyboard-shortcuts-dialog').then((m) => m.KeyboardShortcutsDialog),
-  { ssr: false }
-)
-const SitePeekDialog = dynamic(
-  () => import('@/components/site-peek-dialog').then((m) => m.SitePeekDialog),
-  { ssr: false }
-)
-const AddSiteDialog = dynamic(
-  () => import('@/components/add-site-dialog').then((m) => m.AddSiteDialog),
-  { ssr: false }
-)
-const QuickToolsDrawer = dynamic(
-  () => import('@/components/quick-tools-drawer').then((m) => m.QuickToolsDrawer),
-  { ssr: false }
-)
-// 浮动托盘与批量操作坞：都是「交互后才出现」的 UI。
-// 之前静态导入会把 1,365 行的工具栏与批量引擎一起塞进首页初始包；
-// 改为客户端懒加载后，首屏只留一个同高占位（不产生 CLS）。
-const HomeDIYToolbar = dynamic(
-  () => import('@/components/home-diy-toolbar').then((m) => m.HomeDIYToolbar),
-  { ssr: false }
-)
-const BatchOperationDock = dynamic(
-  () => import('@/components/batch-operation-dock').then((m) => m.BatchOperationDock),
-  { ssr: false }
-)
 import { Button } from '@/registry/new-york/ui/button'
 
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Menu, RotateCcw, Trash2 } from 'lucide-react'
@@ -208,7 +78,26 @@ import {
   isSafeSiteHref,
 } from '@/lib/modular/diy-presets'
 import { filterNavigationByWorkspace } from '@/lib/modular/workspace-matching'
-import { countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
+import {
+  readStoredWorkspace,
+  readWorkspaceParam,
+  resolveWorkspace,
+  syncWorkspaceToUrl,
+  writeStoredWorkspace,
+} from '@/lib/workspace-persist'
+import {
+  countCategorySites,
+  estimateTruncatedSectionHeight,
+} from '@/lib/modular/category-counts'
+import {
+  categoryIndexToStub,
+  isCategoryIndexStub,
+} from '@/lib/modular/category-index'
+import {
+  ensureHomeCategoriesLoaded,
+  registerHomeCategoryLoader,
+  unregisterHomeCategoryLoader,
+} from '@/lib/modular/home-category-loader'
 import {
   combineAndSortCategories,
   customCategoriesToNavigation,
@@ -219,7 +108,7 @@ import { readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
 import { buildDialMap } from '@/lib/number-dial'
 import { batchExportSitesToMarkdown } from '@/lib/batch-operations'
 import { copyText } from '@/lib/clipboard'
-import { computeSpeedDialSites } from '@/lib/speed-dial-order'
+import { computeSpeedDialSites, SPEED_DIAL_LIMIT } from '@/lib/speed-dial-order'
 import { useNumberDial } from '@/hooks/use-number-dial'
 import { useBatchKeyboard } from '@/hooks/use-batch-keyboard'
 import { createCustomSiteId, normalizeCustomSiteHref } from '@/lib/modular/custom-site-input'
@@ -236,92 +125,27 @@ import {
 import { buildBatchPinToast } from '@/lib/batch-pin-toast'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 
-interface DirectoryLink {
-  id: string
-  /** URL 标识（slug；历史行没 slug 时是 id） */
-  slug: string
-  title: string
-  count: number
-}
 
-interface NavigationContentProps {
-  navigationData: NavigationData
-  siteData: SiteConfig
-  /** 服务端生成的达标分类入口（首页目录带）；中枢失败时为空数组 */
-  directoryLinks?: DirectoryLink[]
-  /**
-   * 每组首屏渲染的卡片数（超出部分点「展开全部」客户端揭示）。
-   * 由服务端按 NAVHUB_HOME_CARDS_PER_GROUP 注入；<=0 表示不限制。
-   */
-  cardsPerGroup?: number
-  /**
-   * 首页首屏渲染的分类数上限（超出部分在客户端挂载后即时渲染）。
-   * 由服务端按 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 注入；<=0 表示不限制。
-   */
-  initialCategoryLimit?: number
-  /**
-   * 服务端从 `nav_view_mode` Cookie 解析出的初始网址展示模式（Zero-CLS SSR 渲染）。
-   */
-  initialCardDisplayMode?: CanonicalCardDisplayMode
-  /**
-   * 影院区首屏初始数据（page.tsx 传给短剧微胶囊 + 迷你剧场小窗）
-   */
-  cinemaInitial?: CinemaInitialData
-  /** 插件精选微胶囊与小窗数据 */
-  pluginItems?: HubPluginItem[] | null
-  /** 服务端渲染的「插件精选」区块槽位（挂载于主栏内、页脚之上，与主区左缘对齐） */
-  pluginSpotlight?: ReactNode
-  /** 顶栏「📅 今日」角标摘要 */
-  todayBadge?: HomeTodayBadgeSummary
-  /**
-   * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
-   * 缺省 false = 不渲染降级条。SPEC §3.1 / AC-3.1a、AC-3.1b。
-   */
-  degradedCatalog?: boolean
-  /** 新增，可选：降级条「重试」回调。缺省 = window.location.reload() */
-  onRetryCatalog?: () => void
-}
 
 /**
- * 首屏立即挂载的分类数（2026-11-08 深度扫描 P0-1）。
- *
- * 其余分类交给 LazyMountSection 视口触发——水合后一次性挂载全部分类会把
- * 首页撑到 42,803 个 DOM 节点（Lighthouse 阈值 3,000）。
- * 注意这只影响「客户端第二次渲染」：服务端 HTML 的卡片链接数量由
- * app/page.tsx 的 HOME_INITIAL_SSR_CATEGORIES 决定，与本常量无关。
+ * 首页导航内容：分类区块、侧栏、顶栏、弹窗与批量操作的总装，承载全部首页交互。
+ * @param navigationData 导航数据
+ * @param siteData 站点数据
+ * @param directoryLinks 目录链接
+ * @param cardsPerGroup 每组首屏卡片数
+ * @param initialCategoryLimit 初始分类上限
+ * @param initialCardDisplayMode 初始卡片展示模式
+ * @param cinemaInitial 影院初始数据
+ * @param pluginItems 插件入口
+ * @param pluginSpotlight 插件精选
+ * @param todayBadge 今日徽章
+ * @param degradedCatalog 目录是否降级
+ * @param onRetryCatalog 重试目录回调
+ * @returns 首页导航内容
  */
-const EAGER_CATEGORY_COUNT = 2
-
-/**
- * 子分类拖拽的落点换算（指针/键盘通用）：子分组没有自己的 droppable，
- * 落点事件的目标是父级 section；按指针 y 在同级分组里定位。
- * - 指针在某分组框内 → 该分组 + 半区（上半插前，下半插后）；
- * - 指针在间隙/分组外 → 纵向最近的分组，半区按指针相对该分组中心算。
- * 键盘拖拽的虚拟指针也在 operation.position.current 里（从手柄中心起，
- * 方向键每次移 10px / Shift+方向键 50px），同样走这条路。
- * 返回 null = 同级里没有任何已挂载的分组元素（父级折叠/未渲染）。
- */
-function resolveSubDropTarget(
-  siblingIds: readonly string[],
-  pointerY: number,
-): { targetId: string; after: boolean } | null {
-  if (typeof document === 'undefined') return null
-  let best: { id: string; rect: DOMRect; distance: number } | null = null
-  for (const id of siblingIds) {
-    const el = document.getElementById(id)
-    if (!el) continue
-    const rect = el.getBoundingClientRect()
-    if (rect.height <= 0) continue
-    const distance =
-      pointerY < rect.top ? rect.top - pointerY : pointerY > rect.bottom ? pointerY - rect.bottom : 0
-    if (!best || distance < best.distance) best = { id, rect, distance }
-  }
-  if (!best) return null
-  return { targetId: best.id, after: pointerY >= best.rect.top + best.rect.height / 2 }
-}
-
 export function NavigationContent({
   navigationData,
+  categoryIndex,
   siteData,
   directoryLinks = [],
   cardsPerGroup = 0,
@@ -531,6 +355,9 @@ export function NavigationContent({
     unhideCategory,
     unhideAllCategories,
     speedDialPinnedIds,
+    pinToSpeedDial,
+    unpinFromSpeedDial,
+    speedDialEnabled,
     quickDialSlots,
     workspaceLayoutV2,
     activeDragLayer,
@@ -549,6 +376,27 @@ export function NavigationContent({
     syncBlockAutoHeightsBatch,
     trashWorkspaceBlock,
   } = useHomeDIY(ssrCardDisplayMode)
+  /**
+   * 速览弹窗里的「钉入速览坞」（2026-12-01 进化轮）：与分类区块的同名
+   * toggle 同源，但这里要先判满——computeSpeedDialSites() 只取前 9 个钉选，
+   * 第 10 个会被 slice(0, 9) 悄悄切掉；不判满就钉，toast 报成功、坞里却
+   * 不出现，是在对用户撒谎。返回值供弹窗 toast：'pinned' | 'unpinned' | 'full'。
+   * 已钉入态由调用方在挂载时从 speedDialPinnedIds 实时派生，不做 useState 快照。
+   * 注意：必须放在 useHomeDIY 解构之后，否则 TDZ（曾报 TS2448/TS2454）。
+   */
+  const handleToggleSpeedDialPin = useCallback(
+    (siteId: string): 'pinned' | 'unpinned' | 'full' => {
+      const pinned = speedDialPinnedIds || []
+      if (pinned.includes(siteId)) {
+        unpinFromSpeedDial(siteId)
+        return 'unpinned'
+      }
+      if (pinned.length >= SPEED_DIAL_LIMIT) return 'full'
+      pinToSpeedDial(siteId)
+      return 'pinned'
+    },
+    [speedDialPinnedIds, pinToSpeedDial, unpinFromSpeedDial],
+  )
   const [activeBentoBreakpoint, setActiveBentoBreakpoint] = useState<WorkspaceBreakpointKey>('lg')
   const bentoCanvasWrapRef = useRef<HTMLDivElement | null>(null)
   const diyChunksWarmedRef = useRef(false)
@@ -595,10 +443,130 @@ export function NavigationContent({
     [homeControl, personalHidden],
   )
 
+  // ---- 首页 flight 分片（2026-11-26 perf/flight-shard-1126）----
+  //
+  // 服务端只把前 initialCategoryLimit 个分类的全量数据放进 flight，
+  // 其余分类只下发轻量索引（categoryIndex）。这里以「已加载分类」为
+  // 事实源：effectiveNavigationItems = 索引顺序 ×（已加载取全量，
+  // 未加载取索引占位）。占位只有 totalCount + 结构、无站点记录，
+  // countCategorySites / estimateTruncatedSectionHeight 在无 items 时
+  // 读 totalCount，所以占位块的数字与高度与真实分类一致。
+  // 未加载的分类在滚动到视口时（LazyMountSection onVisible）或被
+  // 工作区筛选 / 场景应用需要时，经 GET /api/home/navigation?category=
+  // 按需取数；取到后替换占位，后续派生（筛选/排序/场景索引）自动重算。
+  const [loadedItemsById, setLoadedItemsById] = useState<Map<string, NavigationItem>>(
+    () => new Map(navigationData.navigationItems.map((c) => [c.id, c] as const)),
+  )
+  const [loadingCategoryIds, setLoadingCategoryIds] = useState<ReadonlySet<string>>(new Set())
+  const [failedCategoryIds, setFailedCategoryIds] = useState<ReadonlySet<string>>(new Set())
+  // 并发去重：同一分类在途只发一次请求，后到的调用方共用同一个 promise。
+  const categoryInflightRef = useRef(new Map<string, Promise<NavigationItem | null>>())
+
+  const loadCategory = useCallback(
+    async (categoryId: string): Promise<NavigationItem | null> => {
+      const loaded = loadedItemsById.get(categoryId)
+      if (loaded) return loaded
+      const inflight = categoryInflightRef.current.get(categoryId)
+      if (inflight) return inflight
+      const promise = (async (): Promise<NavigationItem | null> => {
+        setLoadingCategoryIds((prev) => new Set(prev).add(categoryId))
+        try {
+          const res = await fetch(
+            `/api/home/navigation?category=${encodeURIComponent(categoryId)}`,
+          )
+          if (!res.ok) return null
+          const data = (await res.json()) as { category?: NavigationItem }
+          const category = data?.category
+          if (!category || category.id !== categoryId) return null
+          setLoadedItemsById((prev) => {
+            const next = new Map(prev)
+            next.set(categoryId, category)
+            return next
+          })
+          setFailedCategoryIds((prev) => {
+            if (!prev.has(categoryId)) return prev
+            const next = new Set(prev)
+            next.delete(categoryId)
+            return next
+          })
+          return category
+        } catch {
+          setFailedCategoryIds((prev) => new Set(prev).add(categoryId))
+          return null
+        } finally {
+          setLoadingCategoryIds((prev) => {
+            const next = new Set(prev)
+            next.delete(categoryId)
+            return next
+          })
+          categoryInflightRef.current.delete(categoryId)
+        }
+      })()
+      categoryInflightRef.current.set(categoryId, promise)
+      return promise
+    },
+    [loadedItemsById],
+  )
+
+  /**
+   * 把索引里尚未加载的分类一次取齐（工作区筛选 / 场景应用前调用），并返回
+   * 取齐后的完整分类列表（按索引顺序）。
+   *
+   * 必须返回最新数据、调用方必须用返回值计算，不要读闭包里的
+   * effectiveNavigationItems：await 续体执行时 React 尚未重渲染，闭包仍是
+   * 取数前的占位版（后加载分类无 items，会被误判为无匹配而全部折叠；
+   * 2026-11-26 flight 分片回归）。取数完成后也立即用最新数据刷新模块级
+   * 场景索引——它只在重渲染后的 effect 里重建，场景切换在 await 后读到
+   * 的会是旧索引，置顶站点会被当成已删除剪掉（同根的时序竞态）。
+   */
+  const loadAllCategories = useCallback(async (): Promise<NavigationItem[]> => {
+    // 用取数后的最新数据拼完整列表：已加载的取闭包里的；刚取到的取本次
+    // fetch 的返回值；取数失败的仍为占位（与旧行为一致，继续切换）。
+    const assemble = (freshById: Map<string, NavigationItem>): NavigationItem[] => {
+      if (!categoryIndex || categoryIndex.length === 0) return navigationData.navigationItems
+      const items = categoryIndex.map(
+        (entry) =>
+          loadedItemsById.get(entry.id) ?? freshById.get(entry.id) ?? categoryIndexToStub(entry),
+      )
+      for (const item of navigationData.navigationItems) {
+        if (!categoryIndex.some((entry) => entry.id === item.id)) items.push(item)
+      }
+      return items
+    }
+    if (!categoryIndex || categoryIndex.length === 0) return assemble(new Map())
+    const missing = categoryIndex
+      .map((entry) => entry.id)
+      .filter((id) => !loadedItemsById.has(id))
+    if (missing.length === 0) return assemble(new Map())
+    const fetched = await Promise.all(missing.map((id) => loadCategory(id)))
+    const freshById = new Map(
+      fetched
+        .filter((c): c is NavigationItem => c !== null)
+        .map((c) => [c.id, c] as const),
+    )
+    const items = assemble(freshById)
+    registerSceneSiteIndex(buildSceneSiteIndex(items, customCategories))
+    return items
+  }, [categoryIndex, loadedItemsById, loadCategory, navigationData.navigationItems, customCategories])
+
+  const effectiveNavigationItems = useMemo(() => {
+    if (!categoryIndex || categoryIndex.length === 0) {
+      return navigationData.navigationItems
+    }
+    const items = categoryIndex.map(
+      (entry) => loadedItemsById.get(entry.id) ?? categoryIndexToStub(entry),
+    )
+    // 防御：初始数据里有、索引里没有的分类（不应发生）追加在末尾，不丢数据。
+    for (const item of navigationData.navigationItems) {
+      if (!categoryIndex.some((entry) => entry.id === item.id)) items.push(item)
+    }
+    return items
+  }, [categoryIndex, loadedItemsById, navigationData.navigationItems])
+
   // 1. 场景工作台动态过滤（纯函数见 lib/modular/workspace-matching.ts，判定有单测）
   const filteredNavigationItems = useMemo(
-    () => filterNavigationByWorkspace(navigationData.navigationItems, activeWorkspace),
-    [navigationData.navigationItems, activeWorkspace],
+    () => filterNavigationByWorkspace(effectiveNavigationItems, activeWorkspace),
+    [effectiveNavigationItems, activeWorkspace],
   )
 
   // 2. 自定义专属分类 → 导航形状 + 合并/重映射/隐藏/排序
@@ -794,8 +762,16 @@ export function NavigationContent({
   // 自判定"输入框"，一次按键会撤两步。handleUndoPrune 留给回收站按钮用，
   // 分发时全局 hook 直接调 undoLastFeatureRemove + 分类双写。
 
-  const handleWorkspaceChange = useCallback((nextWorkspace: WorkspaceId) => {
+  const handleWorkspaceChange = useCallback(async (nextWorkspace: WorkspaceId) => {
     writeWorkspaceViewFilter(readActiveWorkspaceId() ?? 'ws-personal', nextWorkspace)
+    // 工作区筛选要整树在手（按标题/描述/标签关键词匹配）：先把未下发的
+    // 分类一次取齐再切工作区，并直接用取数返回的最新列表算折叠——不要读
+    // 闭包里的 effectiveNavigationItems：await 续体执行时 React 尚未重渲染，
+    // 闭包仍是取数前的占位版，后加载分类会被误判为「无匹配」而全部折叠
+    // （2026-11-26 flight 分片回归）。取数失败时仍继续切换，已加载的分类
+    // 照常筛选，未加载的在滚动到时补取。
+    const items =
+      nextWorkspace === 'all' ? effectiveNavigationItems : await loadAllCategories()
     startTransition(() => {
       setFocusedQuickDrawerOpen(false)
       setFocusedCategoryId(null)
@@ -804,14 +780,14 @@ export function NavigationContent({
       if (nextWorkspace === 'all') {
         expandAllCategories()
       } else {
-        const matchedCats = filterNavigationByWorkspace(navigationData.navigationItems, nextWorkspace)
+        const matchedCats = filterNavigationByWorkspace(items, nextWorkspace)
         const matchedCatIds = new Set(matchedCats.map((c) => c.id))
-        const allIds = navigationData.navigationItems.map((c) => c.id)
+        const allIds = items.map((c) => c.id)
         const toCollapse = allIds.filter((id) => !matchedCatIds.has(id))
         setCollapsedCategoryIds(toCollapse)
       }
     })
-  }, [expandAllCategories, setCollapsedCategoryIds, navigationData.navigationItems])
+  }, [expandAllCategories, setCollapsedCategoryIds, effectiveNavigationItems, loadAllCategories])
 
   const handleSelectSidebarCategory = useCallback(
     (categoryId: string | null, subCategoryId?: string | null) => {
@@ -833,6 +809,8 @@ export function NavigationContent({
         return
       }
       expandCategory(categoryId)
+      // flight 分片：聚焦态要完整数据——占位分类先取数，取到后聚焦区自动重渲染为完整分区。
+      void loadCategory(categoryId)
       startTransition(() => {
         setFocusedCategoryId(categoryId)
         setFocusedSubCategoryId(subCategoryId ?? null)
@@ -841,7 +819,7 @@ export function NavigationContent({
         window.scrollTo({ top: 0, behavior: preferredScrollBehavior() })
       }
     },
-    [expandCategory],
+    [expandCategory, loadCategory],
   )
 
   const handleClearFocusedCategory = useCallback(() => {
@@ -872,6 +850,7 @@ export function NavigationContent({
   }, [focusedQuickDrawerOpen])
 
   useEffect(() => {
+    // 分类聚焦态按键：Esc 关闭快捷抽屉，/ 或 Ctrl/Cmd+K 展开顶栏并聚焦搜索
     const onKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null
       const inEditable = Boolean(
@@ -899,6 +878,41 @@ export function NavigationContent({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [focusedCategoryId, focusedQuickDrawerOpen])
+
+  // U-362：工作区选择持久化 + `?workspace=` 深链。
+  // 挂载时恢复一次：URL 参数（有效时）> localStorage > 'all'；非法值回落默认，
+  // 并把解析结果规范化回存储与 URL（非法参被替换、恢复出的非默认选择补进 URL）。
+  // did-init 守卫：handleWorkspaceChange 的依赖含 navigationItems，身份变化时
+  // 不能重跑恢复——否则会把用户切走后的选择再拉回旧值。
+  const workspaceInitDoneRef = useRef(false)
+  useEffect(() => {
+    if (workspaceInitDoneRef.current) return
+    workspaceInitDoneRef.current = true
+    const resolved = resolveWorkspace({
+      param: readWorkspaceParam(window.location.search),
+      stored: readStoredWorkspace(),
+    })
+    writeStoredWorkspace(resolved)
+    syncWorkspaceToUrl(resolved)
+    if (resolved !== 'all') {
+      handleWorkspaceChange(resolved)
+    }
+  }, [handleWorkspaceChange])
+
+  // U-362：选择变化时写盘 + 同步 URL（replaceState，不污染后退历史）。
+  // 跳过挂载那一轮：初始化 effect 已按解析结果写过一次，避免把启动态 'all'
+  // 回写覆盖恢复值；初始化触发的状态更新会在下一轮按新值再写一次（同值幂等）。
+  // 其它直接 setActiveWorkspace 的路径（恢复隐藏分类、"查看全部站点"）也经由此
+  // 同步持久化，不必逐处改 handleWorkspaceChange。
+  const workspaceFirstSyncRef = useRef(true)
+  useEffect(() => {
+    if (workspaceFirstSyncRef.current) {
+      workspaceFirstSyncRef.current = false
+      return
+    }
+    writeStoredWorkspace(activeWorkspace)
+    syncWorkspaceToUrl(activeWorkspace)
+  }, [activeWorkspace])
 
   /**
    * P0-2：工具栏 7 个打开/切换回调全部 useCallback 化——它们传给 memo 的
@@ -942,12 +956,17 @@ export function NavigationContent({
   // 我的场景接线：① 把全站站点→分类索引登记到场景注册表（置顶派生用，
   //    用未经过滤的原始分类建，置顶站点所在分类被隐藏/折叠也要能解析）；
   //    ② 监听场景切换派发的 workspace 事件，走上面同一条 handleWorkspaceChange。
+  // flight 分片：索引随已加载分类增长而重建；场景应用前（?scene= 直达
+  //    与场景切换器/管理器）须先取齐全部分类，见下方的 sceneParam effect
+  //    与 lib/modular/home-category-loader.ts 的注册，否则置顶站点
+  //    会被 derivePinnedSites 当成「已删除」剪掉。
   useEffect(() => {
     registerSceneSiteIndex(
-      buildSceneSiteIndex(navigationData.navigationItems, customCategories),
+      buildSceneSiteIndex(effectiveNavigationItems, customCategories),
     )
-  }, [navigationData.navigationItems, customCategories])
+  }, [effectiveNavigationItems, customCategories])
   useEffect(() => {
+    // 场景切换事件到达时切换当前工作区
     const onSceneWorkspace = (event: Event) => {
       const filter = (event as CustomEvent<{ filter?: string }>).detail?.filter
       if (filter === 'all' || filter === 'dev' || filter === 'design' || filter === 'ai' || filter === 'efficiency') {
@@ -957,6 +976,21 @@ export function NavigationContent({
     window.addEventListener(SCENE_WORKSPACE_CHANGE_EVENT, onSceneWorkspace)
     return () => window.removeEventListener(SCENE_WORKSPACE_CHANGE_EVENT, onSceneWorkspace)
   }, [handleWorkspaceChange])
+
+  // flight 分片：把「取齐全部分类」注册到全局，供场景应用路径
+  //（切换器/管理器）在读场景站点索引前先 await 补齐索引。
+  // 卸载时注销，避免旧闭包持有已卸载组件的 state setter。
+  useEffect(() => {
+    registerHomeCategoryLoader(loadAllCategories)
+    return () => unregisterHomeCategoryLoader(loadAllCategories)
+  }, [loadAllCategories])
+
+  // flight 分片：?scene= 直达某个场景时，场景应用要完整的站点→分类索引
+  //（置顶站点解析用），水合后立即把未下发的分类一次取齐。
+  useEffect(() => {
+    if (!sceneParam) return
+    loadAllCategories()
+  }, [sceneParam, loadAllCategories])
 
   /**
    * 首屏分类分批渲染（首页 HTML 预算哨兵与 CWV 首屏加速）。
@@ -975,6 +1009,26 @@ export function NavigationContent({
     }
     return list.slice(0, initialCategoryLimit)
   }, [mounted, initialCategoryLimit, sortedCategories, isEditingLayout])
+
+  // flight 分片：首屏直挂区（前 EAGER_CATEGORY_COUNT 个）的分类若是占位
+  //（DIY 重排把未下发分类顶到前排），水合后立即取数，不等滚动。
+  // 正常顺序下前两名都在初始 flight 里，这条 effect 是空操作。
+  useEffect(() => {
+    if (!mounted) return
+    for (const cat of renderedCategories.slice(0, EAGER_CATEGORY_COUNT)) {
+      if (isCategoryIndexStub(cat)) void loadCategory(cat.id)
+    }
+  }, [mounted, renderedCategories, loadCategory])
+
+  // flight 分片：DIY「跨分类归类」（siteCategoryOverrides）要整树在手
+  // 才能正确移动站点——源分类与目标分类都须已加载，否则被移动的站点
+  // 会错误地留在源分类、或目标分类只剩移入的几条。有重映射时直接取齐
+  // 全部分类；无重映射的绝大多数用户不受影响。
+  useEffect(() => {
+    if (!mounted) return
+    if (!siteCategoryOverrides || Object.keys(siteCategoryOverrides).length === 0) return
+    loadAllCategories()
+  }, [mounted, siteCategoryOverrides, loadAllCategories])
 
   /**
    * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts）。
@@ -1147,6 +1201,7 @@ export function NavigationContent({
     toast(buildBatchPinToast(newlyPinned, alreadyPinned))
   }
 
+  // 批量收录选中站点到专属分类：失败与重复如实计数，可撤销
   const handleBatchAddToCustomCategory = (categoryId: string) => {
     const usable = selectedSites.filter((site) => isSafeSiteHref(site.href))
     if (usable.length === 0) {
@@ -1193,6 +1248,7 @@ export function NavigationContent({
     clearSelection()
   }
 
+  // 批量从专属分类移除选中站点：只处理自定义分类里的条目，可撤销
   const handleBatchRemoveFromCustomCategories = () => {
     // 只处理「自定义分类里的卡片」：这些是用户自建的本地条目，删了能重建；
     // 内置站点库的条目不在这个作用域里（那是回收站/管理端的职责）。
@@ -1219,6 +1275,7 @@ export function NavigationContent({
     clearSelection()
   }
 
+  // 批量导出选中站点为 Markdown 并复制到剪贴板
   const handleBatchCopyMarkdown = async () => {
     const count = selectedSites.length
     if (count === 0) {
@@ -1244,6 +1301,7 @@ export function NavigationContent({
     }
   }
 
+  // 批量导出选中站点为 Markdown 文件下载
   const handleBatchDownloadMarkdown = () => {
     const count = selectedSites.length
     if (count === 0) {
@@ -1266,6 +1324,7 @@ export function NavigationContent({
     })
   }
 
+  // 聚焦批量收录目标：无选中先提示，有目标聚焦它，无分类提示新建
   const focusBatchMoveTarget = () => {
     if (selectedSites.length === 0) {
       toast({ title: '请先选中站点', description: '按 F 之前，先用 Tab + 空格选中至少一张卡片。' })
@@ -1578,6 +1637,13 @@ export function NavigationContent({
 
       const category = categoryByIdMap.get(block.refId || block.id)
       if (!category) return null
+      // flight 分片：Bento 块级懒加载（2026-12-01 返工）。块的分类若是索引占位
+      //（无站点记录），不渲染真实分区——真实分区在取数完成后才挂载；取数中
+      // 显示加载态，失败给重试入口。取数由下方 LazyMountSection onVisible
+      //（滚动到视口）或首屏直挂 effect 触发。
+      const isStub = isCategoryIndexStub(category)
+      const isLoading = loadingCategoryIds.has(category.id)
+      const loadFailed = failedCategoryIds.has(category.id)
       const section = (
         <NavigationCategorySection
           key={category.id}
@@ -1609,14 +1675,32 @@ export function NavigationContent({
         />
       )
 
+      // 占位分类的内容 = 加载态 / 失败重试；已加载分类 = 真实分区。
+      const content = isStub ? (
+        <CategoryLoadingFallback
+          category={category}
+          isLoading={isLoading}
+          loadFailed={loadFailed}
+          cardsPerGroup={cardsPerGroup}
+          onRetry={() => void loadCategory(category.id)}
+        />
+      ) : (
+        section
+      )
+
       const isFreshCustom = Boolean((category as { isCustom?: boolean }).isCustom)
       const isSideBySide = block.w < meta.totalCols
       // 大纲态每个区块仅渲染轻量 68px 胶囊，无需懒挂载；
       // DIY 展开态仅立即挂载前 3 个首屏分类（以及自建/并排区块），其余 15 个视口外分类保持视口懒挂载，
       // 彻底消除进入 DIY 瞬间同步挂载 300+ 卡片与 useSortable 导致的 5~10 秒主线程冻结！
       const eagerCount = isEditingLayout ? 3 : EAGER_CATEGORY_COUNT
-      if (meta.isCompactOutline || isFreshCustom || isSideBySide || meta.index < eagerCount) {
+      // 大纲态每个区块仅渲染轻量 68px 胶囊（只用标题/计数，占位自带这两项），
+      // 不走加载态；退出大纲态后该块按正常路径取数挂载。
+      if (meta.isCompactOutline) {
         return section
+      }
+      if (isFreshCustom || isSideBySide || meta.index < eagerCount) {
+        return content
       }
       const diyPlaceholder = isEditingLayout ? (
         <div
@@ -1660,8 +1744,11 @@ export function NavigationContent({
           rootMargin={isEditingLayout ? '600px' : '360px'}
           placeholder={diyPlaceholder}
           force={false}
+          onVisible={() => {
+            if (isStub) void loadCategory(category.id)
+          }}
         >
-          {section}
+          {content}
         </LazyMountSection>
       )
     },
@@ -1675,6 +1762,9 @@ export function NavigationContent({
       mounted,
       dialMap.digitById,
       categoryByIdMap,
+      loadingCategoryIds,
+      failedCategoryIds,
+      loadCategory,
       sortedCategories.length,
       allCategoryIds,
       gridColumnsClass,
@@ -1692,11 +1782,15 @@ export function NavigationContent({
 
   // P0-2 / Step 2：移动端顶行「快捷坞」入口与坞内「展开全部」共用同一个弹窗开关。
   const [quickDockOpen, setQuickDockOpen] = useState(false)
-  const speedDialHidden = isModuleHidden('mod:speed-dial')
+  // DS1204-C2c：显隐双口径——模块遮罩（功能开关）与 DIY 配置 speedDialEnabled
+  // （工具栏「速览坞」开关 + 预设写入）。合并坞后读口曾丢失，只剩遮罩，
+  // 工具栏开关点了没反应；编辑布局时保持可见（旧 SpeedDialDock 同口径）。
+  const speedDialHidden = isModuleHidden('mod:speed-dial') || (!speedDialEnabled && !isEditingLayout)
   useEffect(() => {
     if (speedDialHidden) setQuickDockOpen(false)
   }, [speedDialHidden])
 
+  // 渲染首页快捷工具行（胶囊行与快捷工具入口）
   const renderHomeQuickToolsRow = () => (
     <div className="flex flex-col gap-1.5 min-[1400px]:flex-row min-[1400px]:items-center min-[1400px]:gap-2.5">
       <div className="min-w-0 min-[1400px]:shrink-0">
@@ -1739,47 +1833,18 @@ export function NavigationContent({
   return (
     <InitialViewModeProvider value={ssrCardDisplayMode}>
     <div className="flex flex-col md:flex-row min-h-screen">
-      <nav aria-label="站点分类导航" className="hidden lg:block relative z-20">
-        <Sidebar
-          navigationData={sidebarNavigationData}
-          siteInfo={siteData}
-          focusedCategoryId={focusedCategoryId}
-          focusedSubCategoryId={focusedSubCategoryId}
-          onSelectCategory={handleSelectSidebarCategory}
-          className="sticky top-0 h-screen"
-        />
-      </nav>
-
-      <div className={cn(
-        "fixed inset-0 z-50 lg:hidden",
-        isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-      )}>
-        <div
-          {...scrimProps}
-          className="absolute inset-0 bg-background/80 backdrop-blur-sm transition-opacity"
-        />
-        <div
-          {...containerProps}
-          id="mobile-nav-drawer"
-          aria-label="站点导航"
-          className={cn(
-            "fixed inset-y-0 left-0 w-3/4 max-w-xs bg-background depth-modal transform transition-transform duration-[--duration-base] ease-in-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isSidebarOpen ? "translate-x-0" : "-translate-x-full"
-          )}
-        >
-          {drawerSidebarMounted && (
-            <Sidebar
-              navigationData={sidebarNavigationData}
-              siteInfo={siteData}
-              brandAsHeading={false}
-              focusedCategoryId={focusedCategoryId}
-              focusedSubCategoryId={focusedSubCategoryId}
-              onSelectCategory={handleSelectSidebarCategory}
-              onClose={handleCloseSidebar}
-            />
-          )}
-        </div>
-      </div>
+      <NavigationSidebar
+        sidebarNavigationData={sidebarNavigationData}
+        siteData={siteData}
+        focusedCategoryId={focusedCategoryId}
+        focusedSubCategoryId={focusedSubCategoryId}
+        onSelectCategory={handleSelectSidebarCategory}
+        isSidebarOpen={isSidebarOpen}
+        scrimProps={scrimProps}
+        containerProps={containerProps}
+        drawerSidebarMounted={drawerSidebarMounted}
+        onCloseSidebar={handleCloseSidebar}
+      />
 
       <main
         id="main-content"
@@ -1973,6 +2038,9 @@ export function NavigationContent({
                   onOpenTodayCenter={handleOpenTodayCenter}
                   onOpenWidgetBox={handleOpenWidgetBox}
                   onOpenAppearanceGuide={handleOpenAppearanceGuide}
+                  onToggleDiyLayout={toggleEditingLayout}
+                  onPrefetchDiyChunks={handlePrefetchDiyChunks}
+                  isEditingLayout={isEditingLayout}
                   onOpenAiFinder={handleOpenAiFinder}
                   unreadNotifications={unreadNotifications}
                 />
@@ -2018,7 +2086,10 @@ export function NavigationContent({
           </div>
         )}
 
-        <div className="px-3 sm:px-6 md:px-8 pt-1 sm:pt-2 pb-8 flex-1">
+        {/* P0-3 宽度账（2026-12-02）：1366 档 3 列卡宽实测 328px（验收 340–360），
+            差额在内容区 px-8（64）+ 面板 p-4（32）；xl 档收紧 px-4、2xl 恢复 px-8
+            保 1920 卡宽 381 不变，配合面板 xl:p-3 卡宽 ≈342px。 */}
+        <div className="px-3 sm:px-6 md:px-8 xl:px-4 min-[1536px]:px-8! pt-1 sm:pt-2 pb-8 flex-1">
           {/* 增量掩码与时间轴回收站快捷感知条（当用户存在已删减功能或处于 DIY 编辑态时呈现） */}
           {(totalPrunedCount > 0 || isEditingLayout) && (
             <div
@@ -2155,6 +2226,23 @@ export function NavigationContent({
               <DiyGridDragBoundary kit={dragKit} enabled={isEditingLayout} onDragEnd={handleCategoryDragEnd}>
               {(() => {
                 if (focusedCategory) {
+                  // flight 分片：聚焦态要完整数据——占位分类先显示加载态
+                  //（取数由 handleSelectSidebarCategory 触发），取到后自动重渲染为完整分区。
+                  if (isCategoryIndexStub(focusedCategory)) {
+                    return (
+                      <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start pt-1">
+                        <div className="col-span-12">
+                          <CategoryLoadingFallback
+                            category={focusedCategory}
+                            isLoading={loadingCategoryIds.has(focusedCategory.id)}
+                            loadFailed={failedCategoryIds.has(focusedCategory.id)}
+                            cardsPerGroup={cardsPerGroup}
+                            onRetry={() => void loadCategory(focusedCategory.id)}
+                          />
+                        </div>
+                      </div>
+                    )
+                  }
                   return (
                     <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start pt-1">
                       <NavigationCategorySection
@@ -2521,6 +2609,8 @@ export function NavigationContent({
                 ? (siteId) => togglePinSiteInCategory(peek.categoryId!, siteId)
                 : undefined
             }
+            isSpeedDialPinned={(speedDialPinnedIds || []).includes(peek.item.id)}
+            onToggleSpeedDialPin={handleToggleSpeedDialPin}
           />
         ) : null}
 

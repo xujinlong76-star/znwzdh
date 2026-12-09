@@ -2,7 +2,7 @@
  * 数据管理页（/admin/data）的纯逻辑：部署基线与灌入状态判定。
  *
  * 基线数字的出处（都不许凭空改）：
- *   - 站点 393：一级 14 / 二级 49 / 站点 393，实测自
+ *   - 站点 1636：一级 18 / 二级 109 / 站点 1636，实测自
  *     `apps/web-overlay/src/navsphere/content/navigation.json`
  *     （data-management.test.ts 每次跑测试都会重数一遍，漂移即红）。
  *     2026-11-15 T5 元宝收录：新增「AI 搜索」二级与元宝搜索一站，基线 333→334、二级 47→48。
@@ -29,6 +29,8 @@
  *     2026-11-20 进化轮 21:22：补站 U-288（AI 写作办公：千问办公/WPS 灵犀/豆包工作；智能体与自动化：WorkBuddy/百度搭子，5 站），基线 383→388。
  *     2026-11-26 P0 A 线：新增「创作者分发与变现」二级（爱奇艺号/优酷内容合作平台/抖音创作者中心/快手创作者服务平台，4 站），基线 388→392、二级 48→49。
  *     2026-11-30 进化轮 01:22：新增 Adobe Express 背景移除一站（AI 工具 > AI 图像编辑），基线 392→393。
+ *     2026-12-02 分类知名度排名数据入库：激活游戏电竞/金融财经/职业招聘/内容创作 4 根，
+ *     新增 1246 站、下线 4 站，基线 393→1636、一级 14→18、二级 57→109。
  *   - 视频 2265：实测自 `apps/web-overlay/src/navsphere/content/videos.json`
  *    （导航分类 items + 子分类 items 的条目数，与 storage.ts
  *     countVideoDocItems 同口径，测试每次重数，漂移即红）。
@@ -41,11 +43,17 @@
  *   - ≥ 基线 = 已灌入（之后管理员自己加站，超基线是正常的）。
  */
 
-export const BASELINE_SITES = 393
+export const BASELINE_SITES = 1636
 export const BASELINE_VIDEOS = 2265
 
 export type SeedStatus = 'seeded' | 'below-baseline' | 'empty'
 
+/**
+ * 按实际数量与基线数量判定种子状态：0 或非法为 empty，低于基线为 below-baseline，达到为 seeded。
+ * @param actual 实际数量
+ * @param baseline 基线数量
+ * @returns 种子状态
+ */
 export function seedStatus(actual: number, baseline: number): SeedStatus {
   if (!Number.isFinite(actual) || actual <= 0) return 'empty'
   if (actual < baseline) return 'below-baseline'
@@ -88,7 +96,7 @@ const BASELINE_STATUSES: ReadonlySet<string> = new Set([
   'disabled',
 ])
 
-export interface BaselineSection {
+interface BaselineSection {
   status: BaselineStatus
   /** 库内现有/导入后的条数；不适用为 null */
   count: number | null
@@ -107,15 +115,17 @@ export interface BaselineMarker {
   videos: BaselineSection
 }
 
-export type BaselineParseResult =
+type BaselineParseResult =
   | { kind: 'present'; marker: BaselineMarker }
   | { kind: 'missing' }
   | { kind: 'invalid' }
 
+// 未知值转有限数字：非数字或非有限返回 null
 function finiteOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+// 解析基线数据的一节（navigation/videos）：status 须在白名单内，否则整节判无效
 function parseBaselineSection(raw: unknown): BaselineSection | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const obj = raw as Record<string, unknown>
@@ -130,6 +140,11 @@ function parseBaselineSection(raw: unknown): BaselineSection | null {
   return section
 }
 
+/**
+ * 解析基线标记原始数据：null/空串为 missing；字符串先解一层 JSON；信封形态拆 document 后递归判定；缺 navigation/videos 任一节或缺 at 判 invalid。
+ * @param raw 中枢返回的原始基线数据
+ * @returns 解析结果（missing/invalid/present 三态）
+ */
 export function parseBaselineMarker(raw: unknown): BaselineParseResult {
   // 文档从未写入：中枢直接回 null
   if (raw === null || raw === undefined) return { kind: 'missing' }

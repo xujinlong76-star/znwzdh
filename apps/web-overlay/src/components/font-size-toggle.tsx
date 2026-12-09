@@ -31,6 +31,11 @@ const ITEMS: Array<{ id: FontSizeLevel; desc: string; icon: React.ReactNode }> =
   { id: 'xlarge', desc: '20px · 给视力弱与年长用户', icon: <CaseSensitive className="h-4 w-4 text-indigo-500" /> },
 ]
 
+/**
+ * 字号切换菜单：标准 / 大字 / 特大三档，立即生效并存本机。
+ * @param className 附加类名
+ * @returns 字号切换菜单
+ */
 export function FontSizeToggle({ className }: { className?: string }) {
   const [level, setLevel] = React.useState<FontSizeLevel>('standard')
 
@@ -38,6 +43,7 @@ export function FontSizeToggle({ className }: { className?: string }) {
     setLevel(loadFontSizeLevel(window.localStorage))
   }, [])
 
+  // 选字号档位：立即应用到根元素并写本机存储，写失败时本次会话仍生效
   const choose = (next: FontSizeLevel) => {
     setLevel(next)
     applyFontSizeLevel(next, document.documentElement)

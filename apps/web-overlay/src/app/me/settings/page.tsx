@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   description: '默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关。',
 }
 
+// 设置页：渲染设置视图（懒加载）。
 export default function MeSettingsPage() {
   return <MeSettingsViewLazy />
 }

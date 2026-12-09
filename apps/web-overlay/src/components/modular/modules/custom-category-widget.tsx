@@ -60,12 +60,14 @@ type SitesState =
   | { kind: 'ready'; items: HubSite[]; hasMore: boolean }
   | { kind: 'error'; message: string }
 
+// 展示条数夹到 [MIN_LIMIT, MAX_LIMIT]，非法值取默认值
 function clampLimit(raw: unknown): number {
   const n = Number(raw)
   if (!Number.isFinite(n) || n <= 0) return DEFAULT_LIMIT
   return Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, Math.floor(n)))
 }
 
+// 取字符串的去空白值，非字符串返回空串
 function trimText(raw: unknown): string {
   return typeof raw === 'string' ? raw.trim() : ''
 }
@@ -125,6 +127,11 @@ export function buildCategoryTabs(
   return { tabs, configuredMissing }
 }
 
+/**
+ * 中枢分类精选站点小组件：按配置分类展示该类目下的存活站点，支持换页签。
+ * @param config 小组件配置
+ * @returns 分类精选站点小组件
+ */
 export function CustomCategoryWidget({ config }: { config?: Record<string, any> }) {
   const configuredRef = trimText(config?.categoryId)
   const limit = clampLimit(config?.limit)
@@ -262,7 +269,7 @@ export function CustomCategoryWidget({ config }: { config?: Record<string, any> 
               key={tab.ref}
               onClick={() => setSelected(tab)}
               title={tab.siteCount === null ? tab.title : `${tab.title} · ${tab.siteCount} 个存活站点`}
-              className={`px-1.5 py-0.5 rounded text-xs truncate max-w-28 transition-colors ${
+              className={`min-h-6 px-2 py-1 rounded text-xs truncate max-w-28 transition-colors ${
                 active
                   ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
@@ -361,6 +368,7 @@ export function CustomCategoryWidget({ config }: { config?: Record<string, any> 
   )
 }
 
+// 自定义分类小组件外壳：标题栏 + 右侧操作区的内容容器
 function Shell({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="h-full flex flex-col p-3 select-none">

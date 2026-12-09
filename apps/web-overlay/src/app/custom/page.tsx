@@ -1,6 +1,7 @@
 import { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { ModularCanvasClient } from '@/components/modular/modular-canvas-client'
+import { StarterPresetPicker } from '@/components/diy/starter-preset-picker'
 import { Footer } from '@/components/footer'
 import Link from 'next/link'
 import { ArrowLeft, LayoutGrid, Sparkles, Move, Maximize2, ShieldCheck } from 'lucide-react'
@@ -10,7 +11,7 @@ import { Button } from '@/registry/new-york/ui/button'
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
 // revalidate=false 的永久快照，被 check-isr-routes.mjs 判红；按门禁提示「给它 revalidate」
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export const metadata: Metadata = {
   title: '模块化自定义工作台',
@@ -18,6 +19,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 模块化自定义工作台页：拖拽模块排版。
+ */
 export default function CustomPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background selection:bg-primary/20">
@@ -71,6 +75,9 @@ export default function CustomPage() {
               </div>
             </div>
           </div>
+
+          {/* 新手预设包：4 套角色工作台一键套用（首访必见，常驻） */}
+          <StarterPresetPicker />
 
           {/* 模块化排版核心画布 */}
           <ModularCanvasClient />

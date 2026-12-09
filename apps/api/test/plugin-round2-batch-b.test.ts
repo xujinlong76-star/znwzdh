@@ -127,6 +127,7 @@ beforeAll(async () => {
     bootstrapToken: BOOTSTRAP,
     adminToken: ADMIN_STATIC,
     identitySecret: SECRET,
+    identitySignatureStrict: false, // R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。
     embedding: { model: "none", endpoint: "", dtype: "q8", dim: 512, cacheDir: join(dir, "models"), enabled: false },
     llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubBatchBTest/0.1" },
@@ -245,7 +246,9 @@ describe("B 批：管理与信任修复", () => {
       headers: { ...signedHeaders(INSTALLER), "content-type": "application/json" },
       payload: JSON.stringify({ rating: 4, title: "改后", content: "卸载后改的错字" }),
     });
-    expect(updated.statusCode).toBe(201);
+    // B7：已有评价的重复提交是更新 → 200 + created:false
+    expect(updated.statusCode).toBe(200);
+    expect((JSON.parse(updated.body) as { created: boolean }).created).toBe(false);
     expect((JSON.parse(updated.body) as { review: { content: string } }).review.content).toBe("卸载后改的错字");
 
     // 他人删我的评价：403

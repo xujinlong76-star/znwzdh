@@ -132,6 +132,13 @@ function ModuleLibraryItem({
   )
 }
 
+/**
+ * 模块库弹窗：按分类与关键词搜索可添加的小组件，打开即聚焦搜索框。
+ * @param isOpen 是否打开
+ * @param onClose 关闭回调
+ * @param onAddModule 添加模块回调
+ * @returns 模块库弹窗；未打开时返回 null
+ */
 export function ModuleLibraryModal({ isOpen, onClose, onAddModule }: ModuleLibraryModalProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCat, setSelectedCat] = useState('all')

@@ -32,8 +32,8 @@ export interface ProbeOutcome {
   kind: ProbeOutcomeKind;
   /** 面向运营的中文原因。禁止外露原始 err.message（含内部地址与英文堆栈） */
   reason: string;
-  /** HTTP 状态码（有响应时才有） */
-  status?: number;
+  /** HTTP 状态码（有响应时才有；无响应路径显式写 undefined） */
+  status?: number | undefined;
 }
 
 /** 候选平替的四档（+ 已死），面板与排序共用 */
@@ -67,6 +67,7 @@ export function isBotBlockedHealthRecord(error: string | null | undefined): bool
 /** 「页面确定不存在」的状态码。451 = 因法律原因不可用。 */
 export const CONFIRMED_GONE_STATUSES: readonly number[] = [404, 410, 451];
 
+// 该 HTTP 状态码是否属于机器人拦截（401/403/405/412/418/429）
 export function isBotBlockedStatus(status: number): boolean {
   return BOT_BLOCKED_STATUSES.includes(status);
 }

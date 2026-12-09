@@ -3,8 +3,12 @@ import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
 import type { NavigationData } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * DELETE /api/navigation/[id]/categories：删除指定导航下的一个子分类。
+ * 须管理员身份。
+ */
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

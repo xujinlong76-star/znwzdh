@@ -25,9 +25,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createContext } from "@navhub/api";
 import { loadConfig } from "@navhub/api";
 import { scopeSatisfies } from "@navhub/api";
-import { TOOL_DEFS, type McpScope, type ToolContext } from "../../../packages/mcp/src/tools.ts";
-import { createMcpServer } from "../../../packages/mcp/src/mcp-server.ts";
+import { TOOL_DEFS, type McpScope, type ToolContext } from "@navhub/mcp";
+import { createMcpServer } from "@navhub/mcp/mcp-server";
 
+// 从环境变量拼 ToolContext：scopes 默认 read，层级鉴权 admin ⊇ write ⊇ read。
 function makeContext(): ToolContext {
   const names = (process.env.NAVHUB_MCP_SCOPES ?? "read").split(",").map((s) => s.trim()) as McpScope[];
   const scopes = [...new Set<McpScope>(names)];
@@ -39,6 +40,7 @@ function makeContext(): ToolContext {
   };
 }
 
+// MCP stdio 启动入口：装配上下文后接上 stdio 传输，等客户端拉起。
 async function main() {
   const config = loadConfig();
   const ctx = await createContext(config);

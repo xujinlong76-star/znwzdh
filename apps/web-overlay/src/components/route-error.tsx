@@ -18,6 +18,13 @@ import { Button } from '@/registry/new-york/ui/button'
 import { describeCrash } from '@/lib/error-report'
 import { reportClientError } from '@/lib/client-error-report'
 
+/**
+ * 路由错误页：展示崩溃信息并提供重试；上报客户端错误，生产环境靠 digest 对服务端日志。
+ * @param error 崩溃错误（含 digest）
+ * @param reset 重试回调
+ * @param scope 出错区域的名字，用于文案
+ * @returns 路由错误页
+ */
 export function RouteError({
   error,
   reset,
@@ -49,9 +56,9 @@ export function RouteError({
           <AlertTriangle className="w-6 h-6" />
         </div>
         <div className="space-y-1">
-          <h2 id="route-error-title" className="text-base font-semibold">
+          <h1 id="route-error-title" className="text-base font-semibold">
             {scope ? scope + '加载失败' : '这部分内容加载失败'}
-          </h2>
+          </h1>
           <p className="text-sm font-medium">{crash.title}</p>
           <p className="text-sm text-muted-foreground">{crash.hint}</p>
         </div>

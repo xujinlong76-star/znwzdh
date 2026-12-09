@@ -76,7 +76,7 @@ async function createToken(write: boolean): Promise<string> {
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'navhub-trash-'))
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, 'trash.db'), identitySecret: SECRET }),
+    loadConfig({ ...base, sqlitePath: join(dir, 'trash.db'), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
   )
   app = await buildServer(ctx)
   await app.ready()
@@ -175,7 +175,7 @@ describe('POST /api/me/favorites/trash/:siteId/restore：复活单条', () => {
       payload: {},
     })
     expect(res.statusCode).toBe(404)
-    expect((res.json() as { error: string }).error).toContain('回收站里没有这条收藏')
+    expect((res.json() as { message: string }).message).toContain('回收站里没有这条收藏')
   })
 
   it('恢复后收藏列表里回来了、回收站里没了', async () => {
@@ -232,7 +232,7 @@ describe('POST /api/me/favorites/trash/:siteId/restore：复活单条', () => {
       payload: {},
     })
     expect(res.statusCode).toBe(404)
-    expect((res.json() as { error: string }).error).toContain('原站点已不存在，无法恢复')
+    expect((res.json() as { message: string }).message).toContain('原站点已不存在，无法恢复')
     // 没谎报成功：墓碑还在，GET 还能看到它（前端据此标"原站点已不存在，无法恢复"）
     const list = await app.inject({
       method: 'GET',

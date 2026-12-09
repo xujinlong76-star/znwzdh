@@ -80,11 +80,12 @@ import { trackVaultEvent, type VaultResultCode } from '@/lib/navhub-api'
 import { newRequestGate, settleLatest } from '@/lib/latest-request'
 import { cn } from '@/lib/utils'
 
-export interface HomeDIYBackupDialogProps {
+interface HomeDIYBackupDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /* ---- 由 useHomeDIY 注入（组件不持有 DIY 状态） ---- */
-  exportPresetToUrlHash: () => ShareLinkOutcome
+  /** 异步：首次调用时按需加载 diy-share-link chunk，失败以 ok:false 带原因返回 */
+  exportPresetToUrlHash: () => Promise<ShareLinkOutcome>
   /** 异步：首次调用时按需加载 home-diy-io chunk，失败时调用方 toast 告知 */
   exportDIYConfig: () => Promise<string>
   importDIYConfig: (json: string) => Promise<HomeDiyImportResult>
@@ -126,6 +127,12 @@ interface CloudVaultMeta {
   code?: VaultResultCode
 }
 
+/**
+ * DIY 备份弹窗：明文 / 加密导出导入配置，E2EE 云端保险库同步与对表。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @returns 备份弹窗
+ */
 export function HomeDIYBackupDialog({
   open,
   onOpenChange,
@@ -406,8 +413,9 @@ export function HomeDIYBackupDialog({
     }
   }
 
+  // 生成免登分享链接并复制：生成失败或写剪贴板失败都明说，不假成功
   const handleShareUrlHash = async () => {
-    const out = exportPresetToUrlHash()
+    const out = await exportPresetToUrlHash()
     // 生成失败以前是 `if (!url) return`：点了分享按钮毫无反应，
     // 用户只会以为按钮坏了。现在把原因说出来（编码见 lib/diy-share-link.ts）。
     if (!out.ok) {
@@ -435,7 +443,7 @@ export function HomeDIYBackupDialog({
    * 中枢放开首页目标的那天，同一段代码开始复制真短链，不用再改。
    */
   const handleShareShortLink = async () => {
-    const out = exportPresetToUrlHash()
+    const out = await exportPresetToUrlHash()
     if (!out.ok) {
       toast({ title: '❌ 分享链接生成失败', description: out.reason, variant: 'destructive' })
       return
@@ -468,6 +476,7 @@ export function HomeDIYBackupDialog({
     })
   }
 
+  // 复制当前 DIY 配置 JSON：导出失败或写剪贴板失败都明说
   const handleCopyConfig = async () => {
     let json: string
     try {

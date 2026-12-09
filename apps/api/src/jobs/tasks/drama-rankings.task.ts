@@ -11,14 +11,15 @@
  * 本任务永不抛错——失败本身就是要记录的状态。
  */
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { makeGuardedHotlistFetch, type HotlistFetch } from "../../hotlist/refresh.ts";
 import {
   buildRankingsSnapshot,
   DRAMA_RANKINGS_SNAPSHOT_KEY,
   extractRankingsDateModified,
   parseRankingList,
+  rankingsMinEntries,
   RANKING_LISTS,
-  RANKINGS_MIN_ENTRIES,
   type DramaRankingsSnapshot,
   type RankingEntry,
   type RankingListKind,
@@ -27,6 +28,8 @@ import {
 export interface DramaRankingsDeps {
   fetchImpl?: HotlistFetch;
   now?: () => number;
+  /** 执行句柄：停机/取消时在榜单边界收手 */
+  run?: JobRunHandle;
 }
 
 export interface DramaRankingsListSummary {
@@ -55,6 +58,12 @@ export async function loadDramaRankingsSnapshot(
   }
 }
 
+/**
+ * 短剧真榜单刷新：逐榜拉取解析存快照；单榜失败保留上一日快照，永不抛错。
+ * @param ctx 应用上下文
+ * @param deps.fetchImpl 可注入的抓取实现，now 可注入的时钟
+ * @returns 本轮摘要（各榜条目数与错误）
+ */
 export async function handleDramaRankingsRefresh(
   ctx: AppContext,
   deps: DramaRankingsDeps = {},
@@ -70,6 +79,13 @@ export async function handleDramaRankingsRefresh(
   const listSummaries = {} as Record<RankingListKind, DramaRankingsListSummary>;
 
   for (const config of RANKING_LISTS) {
+    // 停手边界：未开始的榜单如实记停机中止，快照构建保留其上一日条目
+    if (deps.run?.shouldStop()) {
+      errors[config.kind] = "停机中止，未开始抓取";
+      parsed[config.kind] = null;
+      listSummaries[config.kind] = { error: "停机中止，未开始抓取" };
+      continue;
+    }
     try {
       const res = await fetchImpl(config.url, {
         "User-Agent": ctx.config.fetch.userAgent,
@@ -78,9 +94,11 @@ export async function handleDramaRankingsRefresh(
       });
       if (res.status !== 200) throw new Error(`${config.label}返回 HTTP ${res.status}`);
       const result = parseRankingList(res.body, config.kind);
-      if (result.entries.length < RANKINGS_MIN_ENTRIES) {
+      // 分榜阈值（见 ranking-lists.ts 的 RANKINGS_MIN_ENTRIES_BY_KIND）：
+      // rebo 源站改版后正常值只有 8 条，阈值 5；reso/shoucang 保持 20。
+      if (result.entries.length < rankingsMinEntries(config.kind)) {
         throw new Error(
-          `${config.label}解析条目过少（${result.entries.length} 条），疑似改版，保留上一日快照`,
+          `${config.label}解析条目过少（${result.entries.length} 条，阈值 ${rankingsMinEntries(config.kind)} 条），疑似改版，保留上一日快照`,
         );
       }
       parsed[config.kind] = result;

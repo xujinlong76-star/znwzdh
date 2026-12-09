@@ -19,27 +19,53 @@ import * as React from "react"
 import * as TooltipPrimitive from "@radix-ui/react-tooltip"
 import { cn } from "@/lib/utils"
 
-const TooltipProvider = TooltipPrimitive.Provider
+/**
+ * P0-2 地板瘦身：根布局不再全站挂 TooltipProvider（无 tooltip 的路由不必
+ * 为 Radix tooltip 原语付首屏字节）。改为：
+ * - Tooltip 自带 Provider 兜底：任何调用点无需改动即可工作；
+ * - 需要跨 tooltip 延迟分组（skipDelay）的子树用 TooltipProvider 包一层，
+ *   作用域内的 Tooltip 直接用该 Provider，不再自带。
+ */
+const TooltipScopeContext = React.createContext(false)
+
+const ScopedTooltipProvider = ({
+  delayDuration = 200,
+  skipDelayDuration = 100,
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Provider>) => (
+  <TooltipScopeContext.Provider value={true}>
+    <TooltipPrimitive.Provider
+      delayDuration={delayDuration}
+      skipDelayDuration={skipDelayDuration}
+      {...props}
+    >
+      {children}
+    </TooltipPrimitive.Provider>
+  </TooltipScopeContext.Provider>
+)
 
 /** 把「立即关闭」能力传给 Trigger，作为 pointerleave / blur 的兜底。 */
 const TooltipCloseContext = React.createContext<() => void>(() => {})
 
 type TooltipRootProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Root>
 
+// 提示气泡：支持受控与非受控打开态
 const Tooltip = ({ open: controlledOpen, onOpenChange, children, ...props }: TooltipRootProps) => {
+  "use memo"
+  const inScope = React.useContext(TooltipScopeContext)
   const [internalOpen, setInternalOpen] = React.useState(false)
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
-  const handleOpenChange = React.useCallback(
-    (next: boolean) => {
-      if (!isControlled) setInternalOpen(next)
-      onOpenChange?.(next)
-    },
-    [isControlled, onOpenChange]
-  )
-  const forceClose = React.useCallback(() => handleOpenChange(false), [handleOpenChange])
+  // React Compiler 试点（2026-12-04）：原手写 useCallback×2 由 Compiler 自动等价
+  // memo 化（依赖 isControlled/onOpenChange/handleOpenChange），故删除手写版。
+  const handleOpenChange = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
+  const forceClose = () => handleOpenChange(false)
 
-  return (
+  const root = (
     <TooltipCloseContext.Provider value={forceClose}>
       <TooltipPrimitive.Root
         open={open}
@@ -51,6 +77,15 @@ const Tooltip = ({ open: controlledOpen, onOpenChange, children, ...props }: Too
       </TooltipPrimitive.Root>
     </TooltipCloseContext.Provider>
   )
+
+  // 无作用域 Provider 时自带一个（延迟口径与原根布局一致）
+  return inScope ? (
+    root
+  ) : (
+    <TooltipPrimitive.Provider delayDuration={200} skipDelayDuration={100}>
+      {root}
+    </TooltipPrimitive.Provider>
+  )
 }
 Tooltip.displayName = "Tooltip"
 
@@ -60,6 +95,7 @@ const TooltipTrigger = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Trigger>,
   TooltipTriggerProps
 >(({ onPointerLeave, onBlur, ...props }, ref) => {
+  "use memo"
   const forceClose = React.useContext(TooltipCloseContext)
   return (
     <TooltipPrimitive.Trigger
@@ -83,7 +119,9 @@ type TooltipContentProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitiv
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
   TooltipContentProps
->(({ className, sideOffset = 4, collisionPadding = 12, ...props }, ref) => (
+>(({ className, sideOffset = 4, collisionPadding = 12, ...props }, ref) => {
+  "use memo"
+  return (
   <TooltipPrimitive.Portal>
     <TooltipPrimitive.Content
       ref={ref}
@@ -111,7 +149,8 @@ const TooltipContent = React.forwardRef<
       {props.children}
     </TooltipPrimitive.Content>
   </TooltipPrimitive.Portal>
-))
+  )
+})
 TooltipContent.displayName = TooltipPrimitive.Content.displayName
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+export { Tooltip, TooltipTrigger, TooltipContent, ScopedTooltipProvider as TooltipProvider }

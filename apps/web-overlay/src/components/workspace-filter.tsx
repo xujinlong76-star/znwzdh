@@ -25,6 +25,13 @@ interface WorkspaceFilterProps {
   counts?: Record<WorkspaceId, number>
 }
 
+/**
+ * 工作空间过滤器：按工作空间筛选首页内容，左右键可切换。
+ * @param active 当前工作空间
+ * @param onChange 切换回调
+ * @param counts 各空间站点数
+ * @returns 工作空间过滤器
+ */
 export function WorkspaceFilter({ active, onChange, counts }: WorkspaceFilterProps) {
   const daypartSceneEnabled = useUserPreference('daypartSceneEnabled')
   // 时段提示只能等挂载之后再算。
@@ -44,6 +51,7 @@ export function WorkspaceFilter({ active, onChange, counts }: WorkspaceFilterPro
       ? WORKSPACES.find((ws) => ws.id === daypart.suggested) ?? null
       : null
 
+  // 左右方向键在工作空间页签间切换焦点
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
     const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
@@ -88,7 +96,7 @@ export function WorkspaceFilter({ active, onChange, counts }: WorkspaceFilterPro
               <Icon className="w-3.5 h-3.5" />
               <span>{ws.label}</span>
               {counts && counts[ws.id] !== undefined && (
-                <span className={`text-xs ml-0.5 px-1.5 py-0.5 rounded-full font-mono ${isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-background/80 text-muted-foreground border border-border/40'}`}>
+                <span className={`text-xs ml-0.5 px-1.5 py-0.5 rounded-full font-mono ${isActive ? 'bg-black/15 text-primary-foreground' : 'bg-background/80 text-muted-foreground border border-border/40'}`}>
                   {counts[ws.id]}
                 </span>
               )}

@@ -17,6 +17,10 @@ interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>
 }
+/**
+ * PWA 安装提示：首页访问达阈值且未安装时弹出安装横幅，支持稍后提醒。
+ * @returns 安装提示横幅；不满足展示条件时返回 null
+ */
 export function InstallPrompt() {
   const pathname = usePathname()
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
@@ -41,9 +45,11 @@ export function InstallPrompt() {
       // 此前这里内联只判 "(display-mode: standalone)"，漏掉 fullscreen ——
       // 「装到主屏后以全屏方式打开」会被误判成未安装，反复弹出安装横幅。
       const standalone = isStandalonePwa()
+      // 按访问次数、已忽略期限与是否已安装判定是否展示安装横幅
       const offer = (canPrompt: boolean) =>
         setVisible(shouldOfferInstall({ visits, dismissedUntil, now: Date.now(), standalone, canPrompt }))
 
+      // 浏览器安装提示到达时接管：满足展示资格才拦截并存下提示事件
       const onPrompt = (e: Event) => {
         // 仅当用户真正满足展示安装横幅资格时，才 preventDefault 并接管提示；
         // 避免在不满足展示条件时盲目 preventDefault 导致浏览器抛出 "Banner not shown: preventDefault called" 告警
@@ -56,6 +62,7 @@ export function InstallPrompt() {
         setDeferred(promptEvent)
         offer(true)
       }
+      // 安装完成时隐藏横幅并清掉已存提示与访问计数
       const onInstalled = () => {
         setVisible(false)
         setDeferred(null)
@@ -74,6 +81,7 @@ export function InstallPrompt() {
     }
   }, [isHomeRoute])
 
+  // 弹出安装提示：接受则清访问计数，拒绝则记一次忽略期限
   const install = async () => {
     if (!deferred) return
     await deferred.prompt()
@@ -91,6 +99,7 @@ export function InstallPrompt() {
     setDeferred(null)
   }
 
+  // 稍后提醒：记一次忽略期限并隐藏横幅
   const later = () => {
     try {
       localStorage.setItem(INSTALL_DISMISS_KEY, String(installDismissedUntil(Date.now())))

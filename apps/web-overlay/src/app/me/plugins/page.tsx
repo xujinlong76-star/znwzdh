@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 import { MePluginsView } from './me-plugins-view'
 
 /**
@@ -10,6 +11,11 @@ export const metadata: Metadata = {
   description: '已安装插件、我发布的插件、星标与投稿入口。',
 }
 
+// 我的插件页：渲染插件概览视图。
 export default function MePluginsPage() {
-  return <MePluginsView />
+  return (
+    <AppUserCenterShell>
+      <MePluginsView />
+    </AppUserCenterShell>
+  )
 }

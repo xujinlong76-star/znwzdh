@@ -1,4 +1,5 @@
 'use client'
+import { useSiteViewModel } from '@/components/site-view-context'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -34,7 +35,9 @@ export default function SignUpPage() {
   )
 }
 
+// 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示
 function SignUpInner() {
+  const currentYear = useSiteViewModel()?.currentYear
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -49,6 +52,7 @@ function SignUpInner() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  // 提交注册请求，成功 2.2 秒后跳登录页
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
@@ -110,8 +114,8 @@ function SignUpInner() {
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
-          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-white transition-colors">
+          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 山羊胡 Team</span>
+          <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
           </Link>
@@ -129,6 +133,8 @@ function SignUpInner() {
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
+              {/* 页级 h1（DS1204-A2 + D 线 a11y）：sr-only h1 供读屏，视觉标题仍走 CardTitle */}
+              <h1 className="sr-only">创建账号</h1>
               <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">创建账号</CardTitle>
               <CardDescription className="text-center text-xs sm:text-sm">
                 填写信息即可完成注册，我们会发送验证邮件
@@ -220,7 +226,7 @@ function SignUpInner() {
             <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
               <Link
                 href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
               >
                 <ArrowLeft className="w-3 h-3" />
                 已有账号？返回登录

@@ -52,6 +52,18 @@ export interface HomeMicroStripProps {
   initialSceneParam?: string | null
 }
 
+/**
+ * 首页微条：短剧 / 插件 / AI 入口胶囊与时段推荐的紧凑形态。
+ * @param cinemaInitial 影院初始参数
+ * @param pluginItems 插件入口
+ * @param showDramaCapsule 是否显示短剧胶囊
+ * @param showAiCapsule 是否显示 AI 胶囊
+ * @param showGuideBadge 是否显示引导徽章
+ * @param onOpenGuideTab 打开引导页签回调
+ * @param activeWorkspace 当前场景
+ * @param initialSceneParam 初始场景参数
+ * @returns 首页微条
+ */
 export function HomeMicroStrip({
   cinemaInitial,
   pluginItems,

@@ -3,8 +3,11 @@ import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * GET /api/navigation/[id]/items：返回指定导航的一级站点列表。
+ */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -24,6 +27,10 @@ export async function GET(
   }
 }
 
+/**
+ * POST /api/navigation/[id]/items：向指定导航追加一个站点。
+ * 须管理员身份。
+ */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -66,6 +73,10 @@ export async function POST(
   }
 }
 
+/**
+ * PUT /api/navigation/[id]/items：更新指定下标的站点。
+ * 须管理员身份。
+ */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -114,6 +125,10 @@ export async function PUT(
   }
 }
 
+/**
+ * DELETE /api/navigation/[id]/items：删除指定下标的站点。
+ * 须管理员身份。
+ */
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

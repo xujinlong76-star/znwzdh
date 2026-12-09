@@ -23,13 +23,18 @@ import { scenesIndexDescription } from '@/lib/seo/scene-meta'
  * 中枢不可达时降级为说明壳并 noindex：不拿空清单冒充完整索引页。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const INDEX_TITLE = '场景包 - 把一件事办完的网站流程'
 const CANONICAL = '/scenes'
 /** 中枢不可达时的通用描述（不带任何计数，与正常路径的合成口径分开） */
 const FALLBACK_DESCRIPTION = '把一件事按先后顺序拆成几步，每一步都给出能直接打开的网站，照着走就能办完。'
 
+/**
+ * 场景包索引页元信息：描述含场景数与站点总数。
+ *
+ * 数据来源：loadScenes；取不到时不收录（robots noindex）。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const scenes = await loadScenes(300)
   if (!scenes) {
@@ -53,6 +58,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 场景包索引服务端页：按步骤办完一件事的网站流程列表。
+ *
+ * 数据来源：loadScenes（场景列表，300s 缓存）。
+ */
 export default async function ScenesIndexPage() {
   const scenes = await loadScenes(300)
   const origin = configuredSiteOrigin()

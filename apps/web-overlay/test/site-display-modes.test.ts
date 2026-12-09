@@ -171,15 +171,20 @@ describe('强类型单一真相模式注册表（VIEW_MODE_REGISTRY）', () => {
 describe('Cookie + localStorage 双写零闪烁 SSR 契约（view-mode-cookie）', () => {
   it('parseViewModeCookie 与 serializeViewModeCookie 正确编解码 7 种模式及历史别名', () => {
     expect(NAV_VIEW_MODE_COOKIE).toBe('nav_view_mode')
-    expect(NAV_VIEW_MODE_COOKIE_MAX_AGE_S).toBe(31536000)
+    expect(NAV_VIEW_MODE_COOKIE_MAX_AGE_S).toBe(15552000)
 
     for (const mode of VIEW_MODE_IDS) {
       expect(parseViewModeCookie(mode)).toBe(mode)
       expect(parseViewModeCookie(encodeURIComponent(mode))).toBe(mode)
       expect(serializeViewModeCookie(mode)).toBe(
-        `nav_view_mode=${encodeURIComponent(mode)}; Path=/; Max-Age=31536000; SameSite=Lax`,
+        `nav_view_mode=${encodeURIComponent(mode)}; Path=/; Max-Age=15552000; SameSite=Lax`,
       )
     }
+
+    // R29：https 部署时追加 Secure（测试环境非 https，默认不加；显式覆盖可测）
+    expect(serializeViewModeCookie(VIEW_MODE_IDS[0]!)).not.toContain('; Secure')
+    expect(serializeViewModeCookie(VIEW_MODE_IDS[0]!, { secure: true })).toContain('; Secure')
+    expect(serializeViewModeCookie(VIEW_MODE_IDS[0]!, { secure: false })).not.toContain('; Secure')
 
     expect(parseViewModeCookie('mini-chip')).toBe('minimal')
     expect(serializeViewModeCookie('mini-chip')).toContain('nav_view_mode=minimal;')
@@ -206,9 +211,10 @@ describe('Cookie + localStorage 双写零闪烁 SSR 契约（view-mode-cookie）
 
     const vmSrc = overlaySource('src/app/vm/[mode]/page.tsx')
     expect(vmSrc).toContain('generateStaticParams')
-    // 默认导出仍与首页同源；generateMetadata 改成显式包装，让 route-titles 守卫
-    // 能看到可见的标题来源（单纯重导出扫不到），title/description 仍取首页运行时值。
-    expect(vmSrc).toContain('export { default } from "../../page"')
+    // 页面实现仍只有首页一份：变体页 import 首页 default 并以模式守卫包装
+    // 渲染（Cache Components 下 dynamicParams 不受支持，非法模式改由页内
+    // notFound 承担）；generateMetadata 同为显式包装，title/description 取首页值。
+    expect(vmSrc).toContain('import HomePage, { generateMetadata as homeGenerateMetadata } from "../../page"')
     expect(vmSrc).toContain('export async function generateMetadata')
     expect(vmSrc).toContain('title: base.title')
     expect(vmSrc).toContain('description: base.description')
@@ -282,7 +288,12 @@ describe('无头交互壳（SiteItemShell）与升级版可视化模式切换面
     expect(toolbar).toContain('dynamic(loadSiteDisplayModeSwitcher, { ssr: false })');
     expect(toolbar).toContain('<SiteDisplayModeSwitcher defaultOpen />');
     expect(toolbar).toContain('aria-busy={requested}');
-    expect(overlaySource('src/components/site-display-mode-switcher.tsx')).toContain('useState(defaultOpen)')
+    // Phase-2 瘦身后：外壳只剩转发，open 状态改由
+    // display-mode/DisplayModeController 持有（`useState(defaultOpen)` 随实现搬走，
+    // 行为不变：defaultOpen 仍经 props 透传进控制器）。
+    expect(overlaySource('src/components/display-mode/DisplayModeController.tsx')).toContain(
+      'useState(defaultOpen)',
+    )
     expect(overlaySource('src/components/home-windows/appearance-guide-dialog.tsx')).toContain(
       '<SiteDisplayModeSwitcher variant="inline"',
     )
@@ -290,26 +301,46 @@ describe('无头交互壳（SiteItemShell）与升级版可视化模式切换面
     expect(overlaySource('src/components/category-density-menu-content.tsx')).toContain('CARD_DISPLAY_MODE_OPTIONS')
   })
 
-  it('SiteDisplayModeSwitcher 内置 52×34 SVG 线框、WAI-ARIA 键盘导航与移动端 Bottom Sheet', () => {
-    const src = overlaySource('src/components/site-display-mode-switcher.tsx')
-    expect(src).toContain('data-testid="site-display-mode-trigger"')
-    expect(src).toContain('setHomeDiyPreview({ cardDisplayMode: mode })')
-    expect(src).toContain('ModeSvgWireframe')
-    expect(src).toContain('width="52"')
-    expect(src).toContain('height="34"')
-    expect(src).toContain('viewBox="0 0 52 34"')
-    expect(src).toContain('role="radiogroup"')
-    expect(src).toContain('role="radio"')
-    expect(src).toContain("e.key === 'ArrowRight'")
-    expect(src).toContain("e.key === 'ArrowLeft'")
-    expect(src).toContain("e.key === 'Escape'")
-    expect(src).toContain('restoreTriggerFocus')
-    expect(src).toContain('useInitialViewMode()')
-    expect(src).toContain('useIsBelowMd()')
-    expect(src).toContain('side="bottom"')
-    expect(src).toContain('data-testid="site-display-mode-sheet"')
-    expect(src).toContain('桌面端最佳')
-    expect(src).toContain('useDensity()')
+  // Phase-2 瘦身后改写（2026-11-30 收尾线）：783 行整块实现已拆进
+  // ./display-mode/，外壳 site-display-mode-switcher.tsx 只剩对外 API 转发，
+  // 旧断言逐字指的外壳文件已不存在对应实现。守卫意图不变——触发按钮 /
+  // 预览写入 / 缩略图线框 / 键盘导航 / Bottom Sheet 仍须存在，只改断言落点：
+  // 触发按钮 → TriggerButton；预览 → DisplayModeController（经 useDisplayMode
+  // 的 setPreview/clearPreview，DIY 预览只作 null 清理，不再直写
+  // setHomeDiyPreview({ cardDisplayMode })）；52×34 ModeSvgWireframe（11 分支）
+  // → LayoutThumbnail 的 40×28 SVG（5 骨架分支）；radiogroup → DisplayPanelContent；
+  // 键盘/焦点/密度 → DisplayModeController；Sheet → AdaptiveContainer；
+  // 「桌面端最佳」推荐文案 → LayoutOptionCard 的「默认推荐」。
+  it('SiteDisplayModeSwitcher 内置 40×28 SVG 线框、WAI-ARIA 键盘导航与移动端 Bottom Sheet', () => {
+    const trigger = overlaySource('src/components/display-mode/TriggerButton.tsx')
+    expect(trigger).toContain('data-testid="site-display-mode-trigger"')
+    const controller = overlaySource('src/components/display-mode/DisplayModeController.tsx')
+    expect(controller).toContain('display.setPreview({ layout })')
+    expect(controller).toContain('display.setPreview({ surface })')
+    expect(controller).toContain('setHomeDiyPreview(null)')
+    expect(controller).not.toContain('setHomeDiyPreview({ cardDisplayMode: mode })')
+    const thumbnail = overlaySource('src/components/display-mode/LayoutThumbnail.tsx')
+    expect(thumbnail).toContain('export function LayoutThumbnail(')
+    expect(thumbnail).toContain('width="40"')
+    expect(thumbnail).toContain('height="28"')
+    expect(thumbnail).toContain('viewBox="0 0 40 28"')
+    expect(thumbnail).toContain("layout === 'card'")
+    expect(thumbnail).toContain("layout === 'editorial'")
+    const panel = overlaySource('src/components/display-mode/DisplayPanelContent.tsx')
+    expect(panel).toContain('role="radiogroup"')
+    expect(panel).toContain('role="radio"')
+    expect(controller).toContain("e.key === 'ArrowRight'")
+    expect(controller).toContain("e.key === 'ArrowLeft'")
+    expect(controller).toContain("e.key === 'Escape'")
+    expect(controller).toContain('restoreTriggerFocus')
+    expect(controller).toContain('useInitialViewMode()')
+    expect(controller).toContain('useIsBelowMd()')
+    expect(controller).toContain('useDensity()')
+    const container = overlaySource('src/components/display-mode/AdaptiveContainer.tsx')
+    expect(container).toContain('side="bottom"')
+    expect(container).toContain('data-testid="site-display-mode-sheet"')
+    const optionCard = overlaySource('src/components/display-mode/LayoutOptionCard.tsx')
+    expect(optionCard).toContain('默认推荐')
   })
 
   it('SiteItemShell 统一承载键盘导航/点击上报，4 种扩展模式均为纯表现层且 DIY 使用紧凑内联手柄', () => {

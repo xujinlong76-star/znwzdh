@@ -52,8 +52,10 @@ function cooldownFromEnv(env: Record<string, string | undefined>): number {
  * 读请求的 Data Cache 有效期（秒）：默认 60。
  *
  * 与 cooldownFromEnv 同一风格（脏环境值一律回退默认，绝不抛错——取数链路
- * 抛错会让首屏 500）。置 0 或 NAVHUB_STORAGE_REVALIDATE_S=0 表示禁用缓存，
- * 回到「每次实时读中枢」的旧行为（后台改完立即生效，但 TTFB 打穿中枢）。
+ * 抛错会让首屏 500）。置 0 或 NAVHUB_STORAGE_REVALIDATE_S=0 表示近实时档：
+ * 适配器把 0 映射为 1 秒 Data Cache 下限（纯 no-store 在 ISR 路由会触发
+ * static-to-dynamic 冻结，见 storage-adapter.ts 的 REALTIME_FLOOR_REVALIDATE_S）。
+ * 后台改完至多约 1 秒可见，Web 写侧标签失效仍是立即生效。
  *
  * 默认 60s 的取舍：导航内容是人工策划的，变更频率以天计；后台改完后最多
  * 60s 全站可见，换取 Googlebot 命中缓存、首页 TTFB 从「等一次中枢往返」
@@ -93,6 +95,10 @@ function httpAdapterConfig(revalidateS: number) {
   };
 }
 
+/**
+ * 取存储适配器（单例）：按环境变量选 http/sqlite/github；sqlite 在 Web 前端直接抛错，github 模式缺 owner/repo 时抛错。
+ * @returns 缓存的存储适配器
+ */
 function getAdapter(): StorageAdapter {
   if (cached) return cached;
   const kind = resolveAdapterKind(process.env);
@@ -125,6 +131,7 @@ function getAdapter(): StorageAdapter {
       repo,
       branch: process.env.GITHUB_BRANCH || "main",
       readToken: process.env.GITHUB_PAT ?? null,
+      // 取服务端 GitHub 写 token：优先当前会话用户的服务端 token，取不到回退 GITHUB_PAT
       getWriteToken: async () => {
         // P2 之后 Web 不再持有认证实例（认证宿主在 apps/api）。
         // accessToken 改由 getServerGithubToken 取（该缓存在 P2 后无写入点，
@@ -205,6 +212,7 @@ const inflightReads = new Map<string, Promise<{ data: unknown; degraded: boolean
 const CACHE_TTL_MS = 2500; // 2.5 秒极速微缓存
 const FAILURE_TTL_MS = 1_000;
 
+// 取某路径的内容缓存 TTL：videos.json（12.4MB）缓存 60 秒，其余用默认 TTL
 function getCacheTtlForPath(path: string): number {
   // videos.json 达 12.4MB，每次重新网络拉取与 JSON 解析耗费数秒；
   // 写入时 commitFile 会显式 invalidateContentCache，因此缓存 60 秒既安全又极致流畅
@@ -212,6 +220,7 @@ function getCacheTtlForPath(path: string): number {
   return CACHE_TTL_MS;
 }
 
+// 失效内容缓存：指定路径只清该路径，不指定则全清（含在途读请求）
 export function invalidateContentCache(path?: string) {
   if (path) {
     contentCache.delete(path);
@@ -230,7 +239,9 @@ export function invalidateContentCache(path?: string) {
  * 站点设置后台必须先知道降级，再决定让不让保存。
  */
 export async function getFileContentWithStatus<T = any>(path: string): Promise<{ data: T; degraded: boolean }> {
-  const now = Date.now();
+  // 单调时钟算 TTL：时长比较与墙钟等价，且 Cache Components 允许
+  // performance.now() 出现在预渲染路径（Date.now() 会被判 unstable value）。
+  const now = performance.now();
   const cachedItem = contentCache.get(path);
   if (cachedItem && cachedItem.expiresAt > now) {
     return { data: cachedItem.data as T, degraded: cachedItem.degraded };
@@ -253,7 +264,7 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
       if (data === null || data === undefined) {
         const res = (baseline ?? {}) as T;
-        contentCache.set(path, { data: res, expiresAt: Date.now() + ttl, degraded: true });
+        contentCache.set(path, { data: res, expiresAt: performance.now() + ttl, degraded: true });
         return { data: res, degraded: true };
       }
 
@@ -266,10 +277,10 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
       if (baseline !== undefined && looksEmpty) {
         console.warn("[storage] 中枢返回了数据但内容为空，回退到构建期基线:", path);
-        contentCache.set(path, { data: baseline, expiresAt: Date.now() + ttl, degraded: true });
+        contentCache.set(path, { data: baseline, expiresAt: performance.now() + ttl, degraded: true });
         return { data: baseline as T, degraded: true };
       }
-      contentCache.set(path, { data, expiresAt: Date.now() + ttl, degraded: false });
+      contentCache.set(path, { data, expiresAt: performance.now() + ttl, degraded: false });
       return { data: data as T, degraded: false };
     } catch (error) {
       const hubUnreachable = error instanceof StorageError && error.unreachable;
@@ -277,7 +288,7 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
         console.error("[storage] 读取失败，回退到构建期基线:", path, error);
       }
       const res = (baseline ?? {}) as T;
-      contentCache.set(path, { data: res, expiresAt: Date.now() + FAILURE_TTL_MS, degraded: true });
+      contentCache.set(path, { data: res, expiresAt: performance.now() + FAILURE_TTL_MS, degraded: true });
       return { data: res, degraded: true };
     } finally {
       inflightReads.delete(path);
@@ -291,6 +302,50 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
 export async function getFileContent<T = any>(path: string): Promise<T> {
   return (await getFileContentWithStatus<T>(path)).data;
+}
+
+/**
+ * 「绕过 Data Cache」的读：与 getFileContent 同一基线回落口径，但读请求
+ * 走 revalidateS=0 的实时链路（1 秒下限档），不叠加 60 秒 Data Cache 窗口。
+ *
+ * 给已经自带缓存层的调用方用（首页 loadHomeData 的 'use cache' 60 秒）：
+ * 两层 60 秒串联会把中枢直写的最坏收敛拉到 120 秒以上，顶穿 E2E 150 秒
+ * 收敛预算（2026-12-09 门槛①复现：还原后 150 秒内首页仍是旧值）。
+ * 'use cache' 再生成时读实时值，收敛回到单层 60 秒 + 再生成耗时。
+ * 不写进程内 contentCache：实时读的结果不该污染默认链路的缓存口径。
+ */
+export async function getFileContentFreshWithStatus<T = unknown>(
+  path: string,
+): Promise<{ data: T; degraded: boolean }> {
+  const name = basename(path);
+  const baseline = baselineFor(name);
+  try {
+    const data = await readStorageFresh(path);
+    if (data === null || data === undefined) {
+      return { data: (baseline ?? {}) as T, degraded: true };
+    }
+    const looksEmpty =
+      name === "navigation.json" || name === "navigation-default.json" || name === "videos.json"
+        ? !hasNavigation(data)
+        : name === "resource-metadata.json"
+          ? !hasMetadataArray(data)
+          : isEmptyObject(data);
+    if (baseline !== undefined && looksEmpty) {
+      console.warn("[storage] 中枢返回了数据但内容为空，回退到构建期基线:", path);
+      return { data: baseline as T, degraded: true };
+    }
+    return { data: data as T, degraded: false };
+  } catch (error) {
+    const hubUnreachable = error instanceof StorageError && error.unreachable;
+    if (!hubUnreachable) {
+      console.error("[storage] 读取失败，回退到构建期基线:", path, error);
+    }
+    return { data: (baseline ?? {}) as T, degraded: true };
+  }
+}
+
+export async function getFileContentFresh<T = unknown>(path: string): Promise<T> {
+  return (await getFileContentFreshWithStatus<T>(path)).data;
 }
 
 /**
@@ -390,6 +445,16 @@ async function revalidateStorageTag(path: string, content?: string): Promise<voi
   }
 }
 
+/**
+ * 提交文件写入（经存储适配器）：成功后失效缓存并刷新存储标签；409（版本冲突/缩水保护）不重试直接抛，其余失败按 400ms 递增延时重试，默认 3 次。
+ * @param path 文件路径
+ * @param content 文件内容
+ * @param message 提交消息
+ * @param retryCount 重试次数，默认 3
+ * @param ifVersion 乐观锁版本号
+ * @param shrinkConfirm 视频库缩水保护的二阶段确认
+ * @returns 写入结果（ok、备注、版本号、尝试次数）
+ */
 export async function commitFile(
   path: string,
   content: string,
@@ -434,6 +499,54 @@ export async function commitFile(
     }
   }
   throw lastError instanceof Error ? lastError : new StorageError("写入失败: " + path);
+}
+
+/**
+ * 写入品牌资产文档（R11 正规入口）。
+ *
+ * http 适配器走中枢 POST /api/site/asset（服务端复验并自算 sha256 拼名，
+ * 返回的 name/url 以中枢为准）；github 等无中枢校验层的适配器回退普通
+ * commitFile 写内容寻址文档。写入后失效该文档的微缓存，与 commitFile 同口径。
+ */
+export async function commitSiteAsset(asset: {
+  kind: string;
+  mime: string;
+  ext: string;
+  bytes: number;
+  sha256: string;
+  width: number | null;
+  height: number | null;
+  data: string;
+}): Promise<{ name: string; url: string; sha256: string }> {
+  const adapter = getAdapter();
+  if (adapter.writeAsset) {
+    const written = await adapter.writeAsset({
+      kind: asset.kind,
+      mime: asset.mime,
+      data: asset.data,
+      width: asset.width,
+      height: asset.height,
+    });
+    invalidateContentCache("src/navsphere/content/assets/" + written.name + ".json");
+    return written;
+  }
+  const name = asset.kind + "-" + asset.sha256.slice(0, 10) + "." + asset.ext;
+  const path = "src/navsphere/content/assets/" + name + ".json";
+  await commitFile(
+    path,
+    JSON.stringify({
+      encoding: "base64",
+      kind: asset.kind,
+      mime: asset.mime,
+      bytes: asset.bytes,
+      sha256: asset.sha256,
+      width: asset.width,
+      height: asset.height,
+      data: asset.data,
+    }),
+    "Upload site asset: " + name,
+  );
+  return { name, url: "/api/site/asset/" + name, sha256: asset.sha256 };
 }
 
 /** 供健康检查/调试使用：当前实际生效的适配器类型 */

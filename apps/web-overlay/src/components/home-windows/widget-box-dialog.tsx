@@ -35,17 +35,23 @@ const BOX_WIDGET_TYPES = [
   'quick-tools',
 ] as const
 
-export interface WidgetBoxDialogProps {
+interface WidgetBoxDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSwitchToWorkbench?: () => void
 }
 
-export interface WidgetBoxBodyProps {
+interface WidgetBoxBodyProps {
   onEnterWorkbench?: () => void
   showWorkbenchAction?: boolean
 }
 
+/**
+ * 小组件盒子主体：小组件类型切换、固定到角落与进入工作台入口。
+ * @param onEnterWorkbench 进入工作台回调
+ * @param showWorkbenchAction 是否显示工作台入口
+ * @returns 小组件盒子主体
+ */
 export function WidgetBoxBody({
   onEnterWorkbench,
   showWorkbenchAction = true,
@@ -60,6 +66,7 @@ export function WidgetBoxBody({
     : undefined
   const isPinned = pinned.some((item) => item.type === selectedType)
 
+  // 进入工作台视图并通知调用方
   const handleEnterWorkbench = () => {
     setViewMode('workbench')
     onEnterWorkbench?.()
@@ -78,7 +85,7 @@ export function WidgetBoxBody({
               key={type}
               type="button"
               onClick={() => setSelectedType(type)}
-              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 active
                   ? 'border-primary bg-primary/10 text-primary'
                   : 'border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -103,7 +110,7 @@ export function WidgetBoxBody({
               variant="outline"
               size="sm"
               onClick={handleEnterWorkbench}
-              className="h-8 gap-1 text-xs"
+              className="min-h-11 gap-1 text-xs"
             >
               <LayoutGrid className="h-3.5 w-3.5 text-primary" />
               <span>{viewMode === 'workbench' ? '当前工作台' : '沉浸工作台'}</span>
@@ -114,7 +121,7 @@ export function WidgetBoxBody({
             variant={isPinned ? 'secondary' : 'default'}
             size="sm"
             onClick={() => togglePin(selectedType)}
-            className="h-8 shrink-0 gap-1.5 text-xs"
+            className="min-h-11 shrink-0 gap-1.5 text-xs"
           >
             {isPinned ? (
               <>
@@ -144,6 +151,13 @@ export function WidgetBoxBody({
   )
 }
 
+/**
+ * 桌面小组件盒弹窗：小窗内随手用常用效率组件，可钉到桌面角落或切到沉浸工作台。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param onSwitchToWorkbench 切换到工作台回调
+ * @returns 小组件盒弹窗
+ */
 export function WidgetBoxDialog({
   open,
   onOpenChange,
@@ -151,6 +165,7 @@ export function WidgetBoxDialog({
 }: WidgetBoxDialogProps) {
   const { viewMode, setViewMode } = useHomeDIY()
 
+  // 进入工作台视图：关闭本弹窗并通知调用方
   const handleEnterWorkbench = () => {
     setViewMode('workbench')
     onOpenChange(false)

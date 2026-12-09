@@ -100,6 +100,49 @@ describe('P3-13：结果行标题是站内详情，站外链接是次级「直�
 })
 
 /**
+ * W284 · 搜索最后一米（对照 ai-bot.cn 的搜索即时感）：
+ *  ① 结果行标题是站内详情链，必须开 prefetch——hover/focus 即预取 /site/:id，
+ *    翻进/点进详情不再白屏等。
+ *  ② 结果统计行必须带页码，且是 role="status" 活区（翻页/改筛选可播报）。
+ * 注意：SearchResponse 契约无 total 字段（rest-contracts.generated.ts:91-93 只有
+ * tookMs/offset/hasMore），所以只能给「第 X 页」，不编造「共 N 条」总数。
+ */
+describe('W284：搜索最后一米（prefetch + 统计行页码与活区）', () => {
+  const SRC = readFileSync(
+    resolve(HERE, '..', 'src', 'app', 'search', 'search-results.tsx'),
+    'utf8',
+  )
+
+  it('结果行标题链已开 prefetch（悬停即预取站内详情）', () => {
+    // prefetch 是 Next <Link> 的行为属性，不是 DOM 属性：布尔 true 在
+    // renderToStaticMarkup 下会被省略，不能在 HTML 里断言它。
+    // 断言锚在源码的标题链上——用 href 模板定位该 <Link ...> 开标签。
+    // 同名 href 出现两处（:145 今日热榜 / :214 结果行标题），
+    // 只取 ResultRow 内那一处：用 class 特征唯一定位，避免锚到热榜那个。
+    // 锚随标题链类名演进更新：min-h-6/inline-flex 为触控目标加高（a11y），prefetch 未动。
+    const anchor = 'className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"'
+    const at = SRC.indexOf(anchor)
+    expect(at, '找不到结果行标题链的 class 锚').toBeGreaterThan(-1)
+    const openStart = SRC.lastIndexOf('<Link', at)
+    expect(openStart, 'class 锚前找不到 <Link').toBeGreaterThan(-1)
+    const openingTag = SRC.slice(openStart, at)
+    expect(openingTag, '标题链缺 prefetch（hover 预取失效）').toContain('prefetch')
+  })
+
+  it('分页上一页/下一页都开 prefetch（翻页不等白屏）', () => {
+    expect(SRC).toContain('prefetch')
+    // 两处分页链接各自带 prefetch，而不是只有一处
+    const prefetchCount = (SRC.match(/\n\s+prefetch\n/g) ?? []).length
+    expect(prefetchCount, '应有 标题链 + 上一页 + 下一页 三处 prefetch').toBeGreaterThanOrEqual(3)
+  })
+
+  it('统计行带页码，且仍是 role="status" 活区', () => {
+    expect(SRC).toContain('第 ${page} 页')
+    expect(SRC).toContain('role="status"')
+  })
+})
+
+/**
  * AC-F1（收藏可达性，docs/specs/CHECK-收藏可达性-2026-11-30.md）：
  * 搜索结果卡一键收藏走「客户端岛」——服务端 ResultRow 渲染客户端子组件
  * FavoriteButton，父文件本身不得带客户端指令。

@@ -49,6 +49,10 @@ interface HarvestModalProps {
   onCompleted?: () => void
 }
 
+/**
+ * 视频采集弹窗：选分类、平台与关键词，支持先预演后执行。
+ * 采集走 /api/videos/harvest。
+ */
 export function HarvestModal({
   open,
   onOpenChange,
@@ -71,6 +75,7 @@ export function HarvestModal({
     ? [{ id: 'all', title: '🌐 全部技术领域巡航 (默认全量)' }, ...categories.map(c => ({ id: c.id, title: c.title }))]
     : CATEGORIES_OPTIONS
 
+  // 勾选/取消勾选一个采集平台，至少保留一个
   const togglePlatform = (p: VideoPlatformType) => {
     if (loading) return
     setSelectedPlatforms((prev) => {
@@ -82,6 +87,7 @@ export function HarvestModal({
     })
   }
 
+  // 执行一次采集：dryRun 只预演，否则新增与替换并通知完成
   const handleHarvest = async (dryRun: boolean) => {
     setLoading(true)
     try {
@@ -122,6 +128,7 @@ export function HarvestModal({
     }
   }
 
+  // 清空采集报告，回到初始态
   const handleReset = () => {
     setReport(null)
     setMode('idle')

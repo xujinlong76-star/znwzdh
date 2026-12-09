@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID, createHash } from "node:crypto";
 import {
   canonicalizeUrl,
@@ -81,9 +82,9 @@ export interface PluginCreateInput {
   ownerIdentity?: string | null;
   /** user（社区发布，默认待审）| import（本机导入，可直接上架）| seed */
   source?: string;
-  status?: PluginStatus;
+  status?: PluginStatus | undefined;
   /** 显式指定 slug（导入迁移用）；缺省由名称生成并对冲突去重 */
-  slug?: string;
+  slug?: string | undefined;
   /** 认证作者标记 */
   authorVerified?: boolean;
   /** 衍生自哪个插件（Remix 来源） */
@@ -91,27 +92,27 @@ export interface PluginCreateInput {
 }
 
 export interface PluginListFilter {
-  status?: string;
-  kind?: string;
-  q?: string;
+  status?: string | undefined;
+  kind?: string | undefined;
+  q?: string | undefined;
   /** 编辑精选（仅 published 有意义） */
-  featured?: boolean;
+  featured?: boolean | undefined;
   /** 公开作者页 key */
-  ownerKey?: string;
+  ownerKey?: string | undefined;
   /** 我的插件：内部归属身份 */
   ownerIdentity?: string;
   /** new（默认）| popular | stars | updated | rating | trending */
-  sort?: string;
-  limit?: number;
-  offset?: number;
+  sort?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
   /** 是否只查含有待审新版本的已发布插件 */
-  hasPendingVersion?: boolean;
+  hasPendingVersion?: boolean | undefined;
   /** 标签过滤 */
-  tag?: string;
+  tag?: string | undefined;
   /** 多标签过滤（R2A-1）：全部命中才算（AND），与 q 里的 #tag 同口径 */
-  tags?: string[];
+  tags?: string[] | undefined;
   /** 只查这些 id（星标筛选：调用方星标 id 集合；空数组 = 不查） */
-  ids?: string[];
+  ids?: string[] | undefined;
 }
 
 /** 作者公开页 key：身份不可逆哈希，避免把匿名 id / userId 暴露在 URL 里 */
@@ -188,7 +189,9 @@ function parseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function rowToPlugin(row: Record<string, any>): PluginRecord {
+/** 数据库行转插件记录：清单 JSON 解析失败时用行字段拼一个兜底清单，不抛错。 */
+function rowToPlugin(row: DbRow): PluginRecord {
+
   const kind = String(row.kind ?? "site-pack") as PluginKind;
   const manifest = parseJson<PluginManifest | null>(row.manifest, null);
   const fallbackManifest: PluginManifest = {
@@ -222,6 +225,12 @@ function rowToPlugin(row: Record<string, any>): PluginRecord {
     pendingChangelog: row.pending_changelog == null ? null : String(row.pending_changelog),
     pendingVersion: row.pending_version == null ? null : String(row.pending_version),
     pendingManifest: parseJson<PluginManifest | null>(row.pending_manifest, null),
+    rejectedVersion: row.rejected_version == null ? null : String(row.rejected_version),
+    rejectedManifest: parseJson<PluginManifest | null>(row.rejected_manifest, null),
+    rejectedChangelog: row.rejected_changelog == null ? null : String(row.rejected_changelog),
+    rejectedPrevStatus: row.rejected_prev_status == null ? null : String(row.rejected_prev_status),
+    rejectedAt: row.rejected_at == null ? null : Number(row.rejected_at),
+    rejectedNote: row.rejected_note == null ? null : String(row.rejected_note),
     authorVerified: row.author_verified === true || Number(row.author_verified ?? 0) === 1,
     forkedFromSlug: row.forked_from_slug == null ? null : String(row.forked_from_slug),
     remixCount: Number(row.remix_count ?? 0),
@@ -359,6 +368,7 @@ async function resolveBundleMembers(repo: Repository, plugin: PluginRecord): Pro
   return resolved;
 }
 
+/** 新建插件：slug 已存在即抛错，未传 slug 时按清单名生成唯一 slug；写审计日志。 */
 export async function createPlugin(
   repo: Repository,
   input: PluginCreateInput,
@@ -438,6 +448,7 @@ export async function createPlugin(
   return created;
 }
 
+/** 按 slug 取插件，附带可见评价的均分与条数；找不到返回 null。 */
 export async function getPluginBySlug(repo: Repository, slug: string): Promise<PluginRecord | null> {
   const rows = await repo.raw(
     `SELECT p.*, COALESCE(r.avg_rating, 0) AS rating_avg, COALESCE(r.review_count, 0) AS review_count
@@ -470,6 +481,7 @@ export async function getPluginsBySlugs(repo: Repository, slugs: string[]): Prom
   return rows.map(rowToPlugin);
 }
 
+/** 按条件列插件并返回总数（分页用）。 */
 export async function listPlugins(
   repo: Repository,
   filter: PluginListFilter = {},
@@ -632,6 +644,7 @@ export async function getAuthorPluginStats(
   };
 }
 
+// 校验 http/https URL：带用户名或密码的拒绝
 function isHttpUrl(value: string): boolean {
   try {
     const u = new URL(value);
@@ -641,7 +654,9 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-function rowToAuthorProfile(row: Record<string, any>): PluginAuthorProfile {
+/** 数据库行转插件作者资料记录。 */
+function rowToAuthorProfile(row: DbRow): PluginAuthorProfile {
+
   const links = parseJson<Record<string, unknown>>(row.links, {});
   return {
     ownerKey: String(row.owner_key),
@@ -1015,6 +1030,8 @@ export async function reviewPlugin(
            name = ?, description = ?, icon = ?, tags = ?, license = ?, homepage = ?,
            version = ?, manifest = ?,
            pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+           rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+           rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL,
            review_note = ?, reviewed_at = ?, updated_at = ?
          WHERE slug = ?`,
         [
@@ -1042,26 +1059,83 @@ export async function reviewPlugin(
       const changelog = existing.pendingChangelog?.trim() || note || "审核通过并上架";
       await repo.run(
         `UPDATE plugins SET status = ?, review_note = ?, reviewed_at = ?, published_at = ?,
-           pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL, updated_at = ?
+           pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+           rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+           rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL, updated_at = ?
          WHERE slug = ?`,
         [status, note, now, now, now, slug],
       );
       await recordPluginVersion(repo, existing.id, existing.manifest, changelog, now);
     }
   } else if (action === "reject") {
+    // B6 撤销驳回：驳回时把被驳回的版本/状态原样存入 rejected_* 快照，undo 时据此恢复。
+    // 两种形态：① 已上架插件的待审新版本被驳回——pending_* 本会被清空丢弃，
+    // 改为先搬进 rejected_* 再清 pending_*；② 未上架插件被驳回——状态改为
+    // rejected，驳回前状态（pending/delisted/quarantined）存入 rejected_prev_status。
+    // 覆盖规则：① 版本驳回总是覆盖——已上架插件版本号严格递增，被驳回的必然
+    // 是新版本，旧快照留着会让 undo 恢复出错误的旧版本；② 整插件驳回时，
+    // 已有版本驳回快照（prev=published）则保留（版本恢复点优先），其余覆盖；
+    // review_note/reviewed_at 始终更新。
+    const hasOutstandingRejection = existing.rejectedPrevStatus != null;
+    const hasVersionRejection = existing.rejectedPrevStatus === "published";
     if (existing.status === "published" && existing.pendingVersion) {
-      await repo.run(
-        `UPDATE plugins SET pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
-           review_note = ?, reviewed_at = ?, updated_at = ?
-         WHERE slug = ?`,
-        [note ? `新版本提交被驳回：${note}` : "新版本提交被驳回", now, now, slug],
-      );
+      if (hasOutstandingRejection && existing.rejectedVersion === existing.pendingVersion) {
+        await repo.run(
+          `UPDATE plugins SET pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+             review_note = ?, reviewed_at = ?, updated_at = ?
+           WHERE slug = ?`,
+          [note ? `新版本提交被驳回：${note}` : "新版本提交被驳回", now, now, slug],
+        );
+      } else {
+        await repo.run(
+          `UPDATE plugins SET pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+             rejected_version = ?, rejected_manifest = ?, rejected_changelog = ?,
+             rejected_prev_status = ?, rejected_at = ?, rejected_note = ?,
+             review_note = ?, reviewed_at = ?, updated_at = ?
+           WHERE slug = ?`,
+          [
+            existing.pendingVersion,
+            existing.pendingManifest ? JSON.stringify(existing.pendingManifest) : null,
+            existing.pendingChangelog ?? null,
+            "published",
+            now,
+            note ?? null,
+            note ? `新版本提交被驳回：${note}` : "新版本提交被驳回",
+            now,
+            now,
+            slug,
+          ],
+        );
+      }
     } else {
       status = "rejected";
-      await repo.run(
-        "UPDATE plugins SET status = ?, review_note = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?",
-        [status, note, now, now, slug],
-      );
+      // 已是 rejected 时本次驳回无状态变迁：只更新备注/时间，不建快照
+      //（否则快照的 rejected_prev_status 会是 "rejected" 本身，undo 将无意义地恢复回 rejected）。
+      // 已有版本驳回快照时也保留：版本恢复点优先于本次整插件驳回。
+      if (hasOutstandingRejection && (hasVersionRejection || existing.status === "rejected")) {
+        await repo.run(
+          "UPDATE plugins SET status = ?, review_note = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?",
+          [status, note, now, now, slug],
+        );
+      } else {
+        await repo.run(
+          `UPDATE plugins SET status = ?,
+             rejected_version = ?, rejected_manifest = NULL, rejected_changelog = NULL,
+             rejected_prev_status = ?, rejected_at = ?, rejected_note = ?,
+             review_note = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?`,
+          [
+            status,
+            existing.version,
+            existing.status,
+            now,
+            note ?? null,
+            note,
+            now,
+            now,
+            slug,
+          ],
+        );
+      }
     }
   } else {
     status = "delisted";
@@ -1091,6 +1165,98 @@ export async function reviewPlugin(
       console.error("[plugins] 更新提醒发送失败（不阻断审核）:", err);
     }
   }
+  return updated;
+}
+
+/**
+ * 撤销一次驳回（B6）：把 reviewPlugin('reject') 存下的 rejected_* 快照恢复回去。
+ *
+ * 语义（写死在实现里，路由与管理台只透传）：
+ * - 谁可撤销：仅管理员（路由 scope=admin；仓库层不另设身份门禁，与 reviewPlugin 同口径）。
+ * - 撤销后状态：① 驳回的是已上架插件的待审新版本（快照 prev=published）——
+ *   pending_version/manifest/changelog 恢复为被驳回的版本，插件仍为 published，
+ *   相当于该版本重新回到待审；② 驳回的是未上架插件（快照 prev=pending/
+ *   delisted/quarantined）——status 恢复为驳回前状态，清单/版本原样不动
+ *   （reject 未动它们，无需恢复）。
+ * - 已有更新版本提交时不可撤销：① 情形下 pending_version 已非空（作者提交
+ *   了新版本）→ 409，撤销会覆盖新提交；② 情形下 status 已不是 rejected
+ *   （作者重提回 pending，或已上架）→ 409。
+ * - 不可重复撤销：成功一次后快照清空，第二次调即 409（无可撤销的驳回）。
+ * - 审计：记 `plugin.review.undo_reject`，diff 含 from/to 与恢复的版本。
+ * - 不发更新提醒：恢复的只是待审态/驳回前态，未产生新发布版本；
+ *   通知由路由层另行发送（kind=plugin_reject_undone）。
+ *
+ * 抛错口径（路由按前缀映射状态码）：`没有可撤销的驳回…` / `无法撤销驳回…`
+ * 一律由路由转为 409；其余错误原样上抛。
+ */
+export async function undoPluginReject(
+  repo: Repository,
+  slug: string,
+  actor?: PluginActor,
+): Promise<PluginRecord> {
+  const existing = await getPluginBySlug(repo, slug);
+  if (!existing) throw new Error(`插件不存在：${slug}`);
+  const prevStatus = existing.rejectedPrevStatus;
+  if (prevStatus == null) {
+    throw new Error("没有可撤销的驳回：该插件不存在待撤销的驳回记录");
+  }
+  const now = Date.now();
+  if (prevStatus === "published") {
+    // 驳回的是待审新版本：恢复点要求插件仍在 published 且无人提交新版本
+    if (existing.status !== "published") {
+      throw new Error(`无法撤销驳回：插件状态已变为 ${existing.status}，被驳回版本的恢复点已失效`);
+    }
+    if (existing.pendingVersion != null) {
+      throw new Error(`无法撤销驳回：已有新版本 v${existing.pendingVersion} 提交待审，撤销会覆盖新提交`);
+    }
+    if (existing.rejectedVersion == null || existing.rejectedManifest == null) {
+      throw new Error("无法撤销驳回：驳回快照不完整（缺少被驳回的版本清单）");
+    }
+    await repo.run(
+      `UPDATE plugins SET pending_version = ?, pending_manifest = ?, pending_changelog = ?,
+         rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+         rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL,
+         review_note = ?, reviewed_at = ?, updated_at = ?
+       WHERE slug = ?`,
+      [
+        existing.rejectedVersion,
+        JSON.stringify(existing.rejectedManifest),
+        existing.rejectedChangelog ?? null,
+        "驳回已撤销",
+        now,
+        now,
+        slug,
+      ],
+    );
+  } else {
+    // 驳回的是未上架插件：恢复点要求插件仍在 rejected（作者未重提、未上架）
+    if (existing.status !== "rejected") {
+      throw new Error(`无法撤销驳回：插件状态已变为 ${existing.status}，被驳回状态的恢复点已失效`);
+    }
+    await repo.run(
+      `UPDATE plugins SET status = ?,
+         rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+         rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL,
+         review_note = ?, reviewed_at = ?, updated_at = ?
+       WHERE slug = ?`,
+      [prevStatus, "驳回已撤销", now, now, slug],
+    );
+  }
+  const updated = await getPluginBySlug(repo, slug);
+  if (!updated) throw new Error("撤销驳回后无法读回");
+  await repo.audit({
+    actor: actor?.actor ?? "admin",
+    actorKind: actor?.actorKind,
+    action: "plugin.review.undo_reject",
+    target: slug,
+    diff: {
+      from: existing.status,
+      to: updated.status,
+      restoredVersion: existing.rejectedVersion ?? existing.version,
+      restoredPrevStatus: prevStatus,
+    },
+    ip: actor?.ip,
+  });
   return updated;
 }
 
@@ -1149,7 +1315,9 @@ async function siteUrlExists(repo: Repository, url: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-function parseInstallRow(row: Record<string, any>): PluginInstallRecord {
+/** 数据库行转插件安装记录。 */
+function parseInstallRow(row: DbRow): PluginInstallRecord {
+
   return {
     pluginId: String(row.plugin_id),
     identity: String(row.identity),
@@ -1161,6 +1329,7 @@ function parseInstallRow(row: Record<string, any>): PluginInstallRecord {
   };
 }
 
+/** 取某身份对某插件的安装记录；未安装返回 null。 */
 export async function getPluginInstall(
   repo: Repository,
   pluginId: string,
@@ -1224,8 +1393,8 @@ export async function listPluginInstallsByIdentity(
 }
 
 export interface PluginInstallOptions {
-  version?: string;
-  selectedSites?: string[];
+  version?: string | undefined;
+  selectedSites?: string[] | undefined;
 }
 
 /**
@@ -1245,7 +1414,7 @@ export async function detectInstallConflicts(
   repo: Repository,
   slug: string,
   identity: string,
-  options?: { version?: string },
+  options?: { version?: string | undefined },
 ): Promise<PluginInstallConflict[]> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
@@ -1324,6 +1493,7 @@ export async function detectInstallConflicts(
   return conflicts;
 }
 
+/** 安装插件：插件不存在或未上架时抛错；按清单目标版本执行安装。 */
 export async function installPlugin(
   repo: Repository,
   slug: string,
@@ -1413,6 +1583,7 @@ export async function installPlugin(
         if (category.slug) knownSlugs.add(category.slug.toLowerCase());
       }
       const leafCache = new Map<string, PackLeaf | null>();
+// 组合包叶子标题解析到权威树叶子类目：按标题小写缓存，解析不出返回 null
       async function resolveLeaf(title: string): Promise<PackLeaf | null> {
         const key = title.trim().toLowerCase();
         if (!key) return null;
@@ -1483,6 +1654,7 @@ export async function installPlugin(
         // 那层细分在树上已无处安放——只剩标签能接住（方案 §2.4「解析不出就只留 tags」）。
         // 不这么做的话，一个垂类包装完就是 200 站平铺在一个叶子里，浏览层级全丢。
         const tagNames: string[] = [];
+// 收集站点标签：去空、去重（忽略大小写），超长或超量时丢弃
         const pushTag = (name: string | undefined | null) => {
           const t = (name ?? "").trim();
           if (!t || t.length > PLUGIN_LIMITS.maxTagChars) return;
@@ -1522,7 +1694,7 @@ export async function installPlugin(
   }
 
   if (targetManifest.kind === "search-pack") {
-    const payload = targetManifest.payload as any;
+    const payload = targetManifest.payload as SearchPackPayload;
     applied.enginesAdded = Array.isArray(payload?.engines) ? payload.engines.length : 0;
   }
 
@@ -1674,6 +1846,7 @@ export async function rollbackPlugin(
   return { ...installed, rolledBackFrom: fromVersion, rolledBackTo: targetVersion, sitesRemoved };
 }
 
+/** 卸载插件：未安装时直接返回 removed:false；可同时删掉它装进来的站点。 */
 export async function uninstallPlugin(
   repo: Repository,
   slug: string,
@@ -1713,7 +1886,7 @@ export async function uninstallPlugin(
         [`plugin:${slug}`]
       );
       // 子分类排在前面优先清理，避免外键或 anchor 约束问题
-      pluginCats.sort((a: any, b: any) => {
+      pluginCats.sort((a, b) => {
         const aIsChild = a.parent_id ? 1 : 0;
         const bIsChild = b.parent_id ? 1 : 0;
         return bIsChild - aIsChild;
@@ -1891,6 +2064,7 @@ function resolveReporterIdentity(identity: string | undefined, actor?: PluginAct
   return "anonymous";
 }
 
+/** 星标插件：仅已上架可星标；幂等插入 + 计数自增同事务，重复点星不重复计数。 */
 export async function starPlugin(
   repo: Repository,
   slug: string,
@@ -1920,6 +2094,7 @@ export async function starPlugin(
   return { starred: true, starCount: Number(rows[0]?.star_count ?? plugin.starCount) };
 }
 
+/** 取消星标：删星标行并减计数（不低于 0）；未星标时无操作。 */
 export async function unstarPlugin(
   repo: Repository,
   slug: string,
@@ -1941,10 +2116,11 @@ export async function unstarPlugin(
   return { starred: false, starCount: Number(rows[0]?.star_count ?? plugin.starCount) };
 }
 
+/** 举报插件：同一身份重复举报去重只计一次；只计数 + 进治理告警，不自动隔离（quarantined 恒 false）。 */
 export async function reportPlugin(
   repo: Repository,
   slug: string,
-  input: { reason: string; identity?: string },
+  input: { reason: string; identity?: string | undefined },
   actor?: PluginActor,
 ): Promise<{ reportCount: number; status: PluginStatus; quarantined: boolean; deduplicated: boolean }> {
   const plugin = await getPluginBySlug(repo, slug);
@@ -2024,6 +2200,7 @@ export async function quarantinePlugin(
   return updated;
 }
 
+// 该身份是否已星标该插件；身份为空直接返回 false
 export async function hasUserStarredPlugin(
   repo: Repository,
   pluginId: string,
@@ -2100,6 +2277,7 @@ export interface PluginTelemetryMetrics {
   }>;
 }
 
+// 插件运营指标汇总：各状态插件数、安装 / 星标等总量
 export async function getPluginTelemetry(repo: Repository): Promise<PluginTelemetryMetrics> {
   const statRows = await repo.raw(`
     SELECT
@@ -2170,12 +2348,15 @@ export function computeManifestChecksum(manifest: PluginManifest): string {
   return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 }
 
-function rowToPluginVersion(row: Record<string, any>): PluginVersionRecord {
+/** 数据库行转插件版本快照记录。 */
+function rowToPluginVersion(row: DbRow): PluginVersionRecord {
+
   return {
     id: String(row.id),
     pluginId: String(row.plugin_id),
     version: String(row.version),
-    manifest: parseJson<PluginManifest>(row.manifest, {} as any),
+    // 落库前已过 core 校验；解析失败仅外部脏数据，降级为空对象展示（与旧行为一致）。
+    manifest: parseJson<PluginManifest>(row.manifest, {} as PluginManifest),
     changelog: row.changelog == null ? null : String(row.changelog),
     checksum: String(row.checksum ?? ""),
     publishedAt: Number(row.published_at ?? 0),
@@ -2183,6 +2364,7 @@ function rowToPluginVersion(row: Record<string, any>): PluginVersionRecord {
   };
 }
 
+/** 记录插件版本快照：同版本已存在直接返回，不重复插。 */
 export async function recordPluginVersion(
   repo: Repository,
   pluginId: string,
@@ -2214,6 +2396,7 @@ export async function recordPluginVersion(
   return rowToPluginVersion(row);
 }
 
+// 按发布时间倒序列出某插件的全部版本快照
 export async function listPluginVersions(
   repo: Repository,
   pluginId: string,
@@ -2225,6 +2408,7 @@ export async function listPluginVersions(
   return rows.map(rowToPluginVersion);
 }
 
+// 取某插件指定版本的快照；找不到返回 null
 export async function getPluginVersion(
   repo: Repository,
   pluginId: string,
@@ -2241,7 +2425,7 @@ export async function getPluginVersion(
  * 用户真实评价与评分 (Plugin Reviews)
  * ------------------------------------------------------------------ */
 
-function rowToPluginReview(row: Record<string, any>): PluginReviewRecord {
+function rowToPluginReview(row: DbRow): PluginReviewRecord {
   return {
     id: String(row.id),
     pluginId: String(row.plugin_id),
@@ -2263,13 +2447,26 @@ function rowToPluginReview(row: Record<string, any>): PluginReviewRecord {
   };
 }
 
+/**
+ * 并发重复创建的冲突判定（B7）：plugin_reviews 有 UNIQUE(plugin_id, identity)，
+ * 两路并发新建同时查不到旧行、同时 INSERT 时输的一方撞唯一约束。
+ * SQLite 报 `UNIQUE constraint failed: plugin_reviews...`，PG 报
+ * `duplicate key value violates unique constraint "plugin_reviews_..."`。
+ */
+function isPluginReviewUniqueViolation(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  if (!message.includes("plugin_reviews")) return false;
+  return message.includes("UNIQUE constraint failed") || message.includes("duplicate key value violates unique constraint");
+}
+
+/** 新建或更新一条插件评价（upsert）：仅已上架插件可评价，须提供有效身份。 */
 export async function createPluginReview(
   repo: Repository,
   slug: string,
   identity: string,
   input: { rating: number; title?: string | null; content?: string | null },
   actor?: PluginActor,
-): Promise<PluginReviewRecord> {
+): Promise<{ review: PluginReviewRecord; created: boolean }> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
   const who = identity.trim().slice(0, 120);
@@ -2315,6 +2512,10 @@ export async function createPluginReview(
   const installedVersion = install && install.removedAt === null ? install.version : String(existingRow?.installed_version ?? "");
 
   const existing = existingRow ? { id: String(existingRow.id) } : null;
+  // B7：created 区分新建与修改（路由据此回 201/200）；并发重复创建撞唯一约束时
+  // 不静默改写为更新——那路请求按“新建”进来却发现行已存在，是明确的写冲突，
+  // 抛错由路由转为 409（客户端刷新后重试即走更新分支）。
+  const created = existing == null;
 
   let reviewId: string;
   if (existing) {
@@ -2325,10 +2526,17 @@ export async function createPluginReview(
     );
   } else {
     reviewId = randomUUID();
-    await repo.run(
-      "INSERT INTO plugin_reviews (id, plugin_id, identity, rating, title, content, installed_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [reviewId, plugin.id, who, rating, title, content, installedVersion, now, now],
-    );
+    try {
+      await repo.run(
+        "INSERT INTO plugin_reviews (id, plugin_id, identity, rating, title, content, installed_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [reviewId, plugin.id, who, rating, title, content, installedVersion, now, now],
+      );
+    } catch (err) {
+      if (isPluginReviewUniqueViolation(err)) {
+        throw new Error("评价提交冲突：检测到同一用户的并发重复创建，请刷新后重试");
+      }
+      throw err;
+    }
   }
 
   await repo.audit({
@@ -2336,13 +2544,13 @@ export async function createPluginReview(
     actorKind: actor?.actorKind ?? "identity",
     action: "plugin.review.submit",
     target: slug,
-    diff: { rating, title, version: installedVersion },
+    diff: { rating, title, version: installedVersion, created },
     ip: actor?.ip,
   });
 
   const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
   if (!row) throw new Error("保存评价后无法读回");
-  return rowToPluginReview(row);
+  return { review: rowToPluginReview(row), created };
 }
 
 /**
@@ -2360,12 +2568,13 @@ export interface PluginReviewWithInstallStatus extends PluginReviewRecord {
    * 徽章按此区分，而不是按评价当时的安装快照一刀切。 */
   installedNow: boolean;
   /** 当前请求身份是否给这条评价投过「有用」（listPluginReviews 传 identity 时才回填） */
-  helpfulByMe?: boolean;
+  helpfulByMe?: boolean | undefined;
 }
 
 /** 评价列表排序（P2-3）：helpful = 有用票数倒序；newest = 更新时间倒序（默认）；highest/lowest = 评分倒序/正序 */
 export type PluginReviewSort = "helpful" | "newest" | "highest" | "lowest";
 
+// 评价排序归一化：非法值收敛成 newest（更新时间倒序）
 export function normalizePluginReviewSort(value: unknown): PluginReviewSort {
   return value === "helpful" || value === "highest" || value === "lowest" ? value : "newest";
 }
@@ -2377,10 +2586,11 @@ const PLUGIN_REVIEW_SORT_ORDER: Record<PluginReviewSort, string> = {
   lowest: "rating ASC, updated_at DESC, id DESC",
 };
 
+/** 列插件评价：默认只看可见评价，支持排序与游标分页，返回总数与下一页游标。 */
 export async function listPluginReviews(
   repo: Repository,
   pluginId: string,
-  options: { limit?: number; offset?: number; includeHidden?: boolean; cursor?: string; sort?: PluginReviewSort | string; identity?: string } = {},
+  options: { limit?: number | undefined; offset?: number | undefined; includeHidden?: boolean; cursor?: string | undefined; sort?: PluginReviewSort | string | undefined; identity?: string | undefined} = {},
 ): Promise<{ items: PluginReviewWithInstallStatus[]; total: number; nextCursor: string | null }> {
   const where = options.includeHidden ? "plugin_id = ?" : "plugin_id = ? AND status = 'visible'";
   const countRow = (await repo.raw(`SELECT COUNT(*) AS cnt FROM plugin_reviews WHERE ${where}`, [pluginId]))[0];
@@ -2473,6 +2683,7 @@ export async function deletePluginReview(
   return { deleted: true, review };
 }
 
+/** 插件评价统计：1–5 星分布、总数与均分（保留 1 位小数）。 */
 export async function getPluginReviewStats(
   repo: Repository,
   pluginId: string,
@@ -2504,6 +2715,7 @@ export async function getPluginReviewStats(
   };
 }
 
+// 取某身份对某插件的评价；身份为空或未评价返回 null
 export async function getUserPluginReview(
   repo: Repository,
   pluginId: string,
@@ -2521,7 +2733,7 @@ export async function getUserPluginReview(
 /** 管理台评价列表：附插件信息，默认按举报数/更新时间倒序 */
 export async function listPluginReviewsForAdmin(
   repo: Repository,
-  options: { status?: string; limit?: number; offset?: number } = {},
+  options: { status?: string | undefined; limit?: number | undefined; offset?: number | undefined} = {},
 ): Promise<{ items: PluginReviewAdminItem[]; total: number }> {
   const wheres: string[] = [];
   const params: unknown[] = [];
@@ -2674,6 +2886,7 @@ export async function getPluginFunnel(repo: Repository, days = 30): Promise<Plug
     const key = d.toISOString().slice(0, 10);
     series.push(byDate.get(key) ?? { date: key, views: 0, installClicks: 0, installs: 0, uninstalls: 0, reports: 0 });
   }
+// 比率：分母为 0 时返回 0（保留 3 位小数）
   const ratio = (a: number, b: number) => (b > 0 ? Number((a / b).toFixed(3)) : 0);
   const top = await repo.raw(
     "SELECT slug, name, install_count FROM plugins WHERE status = 'published' ORDER BY install_count DESC, star_count DESC LIMIT 5",
@@ -2858,6 +3071,7 @@ export async function resolveShortLink(repo: Repository, code: string): Promise<
 }
 
 
+/** 管理员回复插件评价：评价或关联插件不存在时抛错。 */
 export async function replyPluginReview(
   repo: Repository,
   reviewId: string,

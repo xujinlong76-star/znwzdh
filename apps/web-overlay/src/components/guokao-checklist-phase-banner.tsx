@@ -25,15 +25,20 @@ import {
  * 横幅不含任何链接：入口只在清单页入口区与 /exam 卡片，不写死域名。
  */
 
-export type ChecklistBannerTone = 'info' | 'open' | 'last-call' | 'closed'
+type ChecklistBannerTone = 'info' | 'open' | 'last-call' | 'closed'
 
-export interface ChecklistPhaseBanner {
+interface ChecklistPhaseBanner {
   phase: GuokaoAdmissionPhase | 'pre-window' | 'closed'
   tone: ChecklistBannerTone
   label: string
   line: string
 }
 
+/**
+ * 国考准考证打印阶段横幅：按当前时刻算阶段（倒计时 / 预热 / 已开放 / 末班 / 已截止）与文案。
+ * @param nowMs 当前时刻毫秒
+ * @returns 阶段横幅数据
+ */
 export function checklistPhaseBanner(nowMs: number): ChecklistPhaseBanner {
   const phase = guokaoAdmissionPhase(nowMs)
   if (phase === 'countdown') {

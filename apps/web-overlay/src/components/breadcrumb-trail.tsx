@@ -25,6 +25,11 @@ export function usableCrumbs(items: Crumb[]): Crumb[] {
     .filter((c) => c.label && c.path)
 }
 
+/**
+ * 面包屑导航：展示当前路径层级，末级为当前页（不可点），其余为链接。
+ * @param items 面包屑项（路径与文案）
+ * @returns 面包屑导航；无可用项时返回 null
+ */
 export function BreadcrumbTrail({
   items,
   className,
@@ -47,7 +52,7 @@ export function BreadcrumbTrail({
                   {c.label}
                 </span>
               ) : (
-                <Link href={c.path} className="hover:text-foreground transition-colors">
+                <Link href={c.path} className="inline-flex min-h-6 items-center py-1 hover:text-foreground transition-colors">
                   {c.label}
                 </Link>
               )}

@@ -21,7 +21,7 @@ export interface IndexPluginItem {
   kind: string;
   tags: string[];
   /** site-pack 的站点标题样例（强语义信号；取前 12 个） */
-  sampleTitles?: string[];
+  sampleTitles?: string[] | undefined;
 }
 
 /** 从已校验清单构造索引条目（审核 / 导入 / 种子 / reindex 共用，避免多份漂移） */
@@ -44,10 +44,20 @@ export function indexItemFromManifest(slug: string, manifest: PluginManifest): I
   };
 }
 
+/**
+ * 索引单个插件：转调批量接口。
+ * @param ctx 应用上下文
+ * @param item 插件索引条目
+ */
 export async function indexPlugin(ctx: AppContext, item: IndexPluginItem): Promise<void> {
   await indexPluginsBatch(ctx, [item]);
 }
 
+/**
+ * 批量索引插件：编码文本写独立插件向量表并持久化；无 embedding 或空列表直接返回，向量写入失败只记能力备注不抛错。
+ * @param ctx 应用上下文
+ * @param plugins 插件索引条目
+ */
 export async function indexPluginsBatch(
   ctx: AppContext,
   plugins: IndexPluginItem[],

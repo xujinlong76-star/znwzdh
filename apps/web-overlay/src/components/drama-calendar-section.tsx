@@ -1,48 +1,51 @@
 "use client";
 
-import { useDramaCalendar } from "@/hooks/useDramaData";
+import { useMemo, useState } from "react";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { isReservedEntry } from "@/lib/watchlist";
-import type { DramaCalendarResponse } from "@/lib/rest-contracts.generated";
+import type { DramaDataState } from "@/hooks/useDramaData";
+import {
+  deriveUnifiedCalendar,
+  type DramaUnifiedResponse,
+  type UnifiedDrama,
+} from "@/lib/drama-unified";
 
 /**
- * 开播日历区块（/drama 内）。
+ * 开播日历区块（/drama 内；2026-11-30 短剧重构 P2-4 切到统一 JSON，
+ * 排播情报站重组为展示层）。
  *
- * 数据来自 GET /api/drama/calendar（drama_calendar_refresh 任务每日抓
- * 搜短剧预约榜存快照），与页内搜索共用 useDramaCalendar（同一页只拉一次）。
- * 客户端取数、失败不挂页：
- * - 抓取失败时后端下发上一日快照并标 stale，这里如实写“展示上一日快照”；
- * - 从未抓到过时 status empty，这里只留一行说明，不编日期。
+ * 数据来自 GET /api/drama/unified 的每日快照（构建时清洗产物），不再拉
+ * 三路 live（useDramaCalendar / /api/hub/drama/calendar 保留作回退/调试，
+ * /drama 页不再使用）。展示层只做重组（lib/drama-unified 的
+ * deriveUnifiedCalendar，只按 schedule 既有字段分组）：
+ * - 改档雷达置顶：schedule.previousDate 有值的剧（原定 → 改至）高亮置顶；
+ * - 近 14 天时间轴：快照日起 14 天内有 releaseDate 的待播剧，按日分组；
+ * - 月份 Tab 折叠：只有 expectedMonth、无 releaseDate 的待播剧按月分 Tab，
+ *   一次只展开一个月；
+ * - 刚开播：schedule.status === 'suspected_live'（离开预约榜的推断）；
+ * - 延期未播：schedule.status === 'delayed'，折叠收起。
+ * 日历不给单剧外链：快照没给剧在哪个平台播，乱指一个平台入口是误导。
+ * 一键预约只按剧名 + dr_ id 把剧放进追剧清单预约态（平台待确认），
+ * 不预填平台、不链平台入口；已预约 / 已在追的剧按钮置灰，不重复加。
  *
- * 诚实口径：
- * - 顶部写明“档期为平台预计，以官方为准 · 数据日期 · 来源”；
- * - 只放榜单抓到的真实数据：精确到日的进按日分组，仅到月的进“月份待定”，
- *   无日期的不展示；过期未兑现的单列，不静默删除；
- * - 日历不给单剧外链：榜单没给剧在哪个平台播，乱指一个平台入口是误导。
- *   但可以一键预约（U-377）：按钮只按剧名把剧放进追剧清单预约态
- *   （键 reserved::归一化剧名，平台待确认），不预填平台、不链平台入口；
- *   已预约 / 已在追的剧按钮置灰，不重复加。
- * - “刚开播”区是推断：离开预约榜 ≠ 确认开播，文案写清这一点；
- *   日历剧没有平台信息，预约后在清单里等开播日提醒，开播后平台确认了再补。
+ * 与 live 的差异（预期、非 bug）：本次快照的原始日历只有 upcoming /
+ * delayed（82 条），没有 justLaunched 与改档前日期输入——刚开播区与
+ * 改档雷达本次无数据可排，只留诚实空态，不编记录；差异清单见 C 线回报。
  */
-
-function formatDataDate(fetchedAt: number | null): string {
-  if (!fetchedAt) return "暂无";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(fetchedAt));
-}
 
 /**
- * 日历剧的一键预约按钮（U-377）：只按剧名预约，不指向平台入口。
- * 已预约（预约态）/ 已在追（平台态）时置灰，不重复加。
+ * 日历剧的一键预约按钮（U-377 + P1-7）：只按剧名预约，不指向平台入口。
+ * 新写入用 dr_ id 作键；已预约（预约态）/ 已在追（平台态）时置灰，不重复加。
  */
-function ReserveButton({ title, premiereDate }: { title: string; premiereDate: string | null }) {
+function ReserveButton({
+  drama,
+  premiereDate,
+}: {
+  drama: UnifiedDrama;
+  premiereDate: string | null;
+}) {
   const watchlist = useWatchlist();
-  const existing = watchlist.findByTitle(title);
+  const existing = watchlist.findByTitle(drama.title);
   if (existing && isReservedEntry(existing)) {
     return (
       <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -61,7 +64,7 @@ function ReserveButton({ title, premiereDate }: { title: string; premiereDate: s
     <button
       type="button"
       disabled={Boolean(watchlist.storageBlocked)}
-      onClick={() => watchlist.addReserved(title, premiereDate)}
+      onClick={() => watchlist.addReserved(drama.title, premiereDate, drama.id)}
       className="mt-2 inline-flex rounded-full bg-rose-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
     >
       预约追剧
@@ -69,178 +72,214 @@ function ReserveButton({ title, premiereDate }: { title: string; premiereDate: s
   );
 }
 
-export function DramaCalendarSection() {
-  const state = useDramaCalendar();
+function CalendarCard({
+  drama,
+  dateLine,
+  highlightRescheduled,
+}: {
+  drama: UnifiedDrama;
+  dateLine: string;
+  highlightRescheduled?: boolean;
+}) {
+  const rescheduled = Boolean(drama.schedule?.previousDate);
+  return (
+    <li
+      className={
+        rescheduled && highlightRescheduled
+          ? "rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 p-3 shadow-sm"
+          : "rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
+      }
+    >
+      <span className="block text-sm font-medium">{drama.title}</span>
+      <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{dateLine}</span>
+      {rescheduled && (
+        <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          已改档
+        </span>
+      )}
+      <ReserveButton
+        drama={drama}
+        premiereDate={drama.schedule?.releaseDate ?? null}
+      />
+    </li>
+  );
+}
 
+export function DramaCalendarSection({
+  unified,
+}: {
+  unified: DramaDataState<DramaUnifiedResponse>;
+}) {
   return (
     <section aria-label="开播日历" className="mt-10">
       <h2 className="text-xl font-semibold">开播日历</h2>
-      {state.kind === "loading" ? (
+      {unified.kind === "loading" ? (
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400" aria-busy="true">
           正在加载开播日历…
         </p>
-      ) : state.kind === "failed" ? (
+      ) : unified.kind === "failed" ? (
         <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
           开播日历这次没加载出来，刷新页面再试；平台入口与热门剧不受影响。
         </p>
       ) : (
-        <CalendarBody data={state.data} />
+        <CalendarBody data={unified.data} />
       )}
     </section>
   );
 }
 
-function CalendarBody({ data }: { data: DramaCalendarResponse }) {
-  const daysWithItems = data.days.filter((d) => d.items.length > 0);
-  const dataDate = formatDataDate(data.fetchedAt);
+function CalendarBody({ data }: { data: DramaUnifiedResponse }) {
+  const calendar = useMemo(
+    () => deriveUnifiedCalendar(data.items, data.snapshotDate),
+    [data.items, data.snapshotDate],
+  );
+  const [month, setMonth] = useState<string | null>(null);
+  const activeMonth = month ?? calendar.monthGroups[0]?.month ?? null;
+  const activeGroup = calendar.monthGroups.find((g) => g.month === activeMonth) ?? null;
+
+  if (data.status === "empty" || data.items.length === 0) {
+    return (
+      <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+        开播日历暂无数据（本次快照为空），稍后再来。
+      </p>
+    );
+  }
+
   return (
     <div>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        档期为平台预计，以官方为准 · 数据日期 {dataDate} · 来源：
-        {data.sourceName}（预约热门待上线剧，非全部新剧）
-      </p>
-      {data.status === "stale" && (
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          今日数据源未更新，展示上一日快照（数据日期 {dataDate}），日期可能已改档。
-        </p>
-      )}
-      {data.status === "empty" ? (
-        <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-          开播日历暂无数据（今日抓取尚未成功），稍后再来。
+      {/* 改档雷达置顶：有改档前日期的剧，高亮置顶。 */}
+      <div className="mt-4">
+        <h3 className="text-base font-semibold">改档雷达</h3>
+        {calendar.rescheduled.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            本次快照无改档记录。
+          </p>
+        ) : (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {calendar.rescheduled.map((drama) => (
+              <CalendarCard
+                key={drama.id}
+                drama={drama}
+                dateLine={`原定 ${drama.schedule?.previousDate ?? "未定"} → 改至 ${drama.schedule?.releaseDate ?? drama.schedule?.expectedMonth ?? "未定"}`}
+                highlightRescheduled
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* 近 14 天时间轴 */}
+      {calendar.timeline.length === 0 ? (
+        <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
+          未来 14 天暂无精确到日的待上线剧；下面是只精确到月的档期。
         </p>
       ) : (
-        <>
-          {daysWithItems.length === 0 ? (
-            <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-              未来 14 天暂无精确到日的待上线剧；下面是只精确到月的档期。
-            </p>
-          ) : (
-            <ul className="mt-4 space-y-4">
-              {daysWithItems.map((day) => (
-                <li key={day.date}>
-                  <h3 className="text-base font-semibold">
-                    {day.label}
-                    <span className="ml-2 text-sm font-normal text-zinc-500 dark:text-zinc-400">
-                      {day.date}
-                    </span>
-                  </h3>
-                  <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {day.items.map((item, idx) => (
-                      <li
-                        // 剧名不唯一：同一剧名可在快照里出现多次（如重复下榜），
-                        // 裸剧名作 key 会报 duplicate key；下标后缀保证唯一。
-                        key={`${item.title}-${idx}`}
-                        className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
-                      >
-                        <span className="block text-sm font-medium">{item.title}</span>
-                        <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{item.rawLabel}</span>
-                        <ReserveButton title={item.title} premiereDate={item.premiereDate} />
-                      </li>
-                    ))}
-                  </ul>
-                </li>
+        <ul className="mt-6 space-y-4">
+          {calendar.timeline.map((day) => (
+            <li key={day.date}>
+              <h3 className="text-base font-semibold">
+                {day.label}
+                <span className="ml-2 text-sm font-normal text-zinc-500 dark:text-zinc-400">
+                  {day.date}
+                </span>
+              </h3>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {day.items.map((drama) => (
+                  <CalendarCard
+                    key={drama.id}
+                    drama={drama}
+                    dateLine={`预计 ${drama.schedule?.releaseDate} 上线`}
+                    highlightRescheduled
+                  />
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* 月份 Tab 折叠 */}
+      {calendar.monthGroups.length > 0 && (
+        <div className="mt-6">
+          <h3 className="text-base font-semibold">月份待定</h3>
+          <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="待播月份">
+            {calendar.monthGroups.map((group) => (
+              <button
+                key={group.month}
+                type="button"
+                role="tab"
+                aria-selected={group.month === activeMonth}
+                onClick={() => setMonth(group.month)}
+                className={
+                  group.month === activeMonth
+                    ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }
+              >
+                {group.label}（{group.items.length}）
+                {group.overdue ? " · 已过预计月份" : ""}
+              </button>
+            ))}
+          </div>
+          {activeGroup && (
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {activeGroup.items.map((drama) => (
+                <CalendarCard
+                  key={drama.id}
+                  drama={drama}
+                  dateLine={`${activeGroup.label}待上线`}
+                  highlightRescheduled
+                />
               ))}
             </ul>
           )}
+        </div>
+      )}
 
-          {data.monthPending.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-base font-semibold">月份待定</h3>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                榜单只给了月份、没给具体日期的待上线剧。
-              </p>
-              <ul className="mt-3 space-y-3">
-                {data.monthPending.map((group) => (
-                  <li key={group.month}>
-                    <p className="text-sm font-medium">
-                      {group.label}
-                      {group.overdue && (
-                        <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                          已过预计月份，待确认
-                        </span>
-                      )}
-                      <span className="ml-2 text-xs font-normal text-zinc-500 dark:text-zinc-400">
-                        {group.items.length} 部
-                      </span>
-                    </p>
-                    <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {group.items.map((i, idx) => (
-                        <li
-                          // 同上：剧名不唯一，下标后缀保证唯一。
-                          key={`${i.title}-${idx}`}
-                          className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
-                        >
-                          <span className="block text-sm font-medium">{i.title}</span>
-                          <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{i.rawLabel}</span>
-                          <ReserveButton title={i.title} premiereDate={null} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+      {/* 刚开播：离开预约榜的推断（快照未带该数据时只留诚实空态）。 */}
+      <div className="mt-6">
+        <h3 className="text-base font-semibold">刚开播</h3>
+        {calendar.justLaunched.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            本次快照无刚开播记录。
+          </p>
+        ) : (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {calendar.justLaunched.map((drama) => (
+              <li
+                key={drama.id}
+                className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
+              >
+                <span className="block text-sm font-medium">{drama.title}</span>
+                <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">
+                  {drama.schedule?.leftReserveListAt
+                    ? `离开预约榜：${drama.schedule.leftReserveListAt}`
+                    : "离开预约榜"}
+                </span>
+                <ReserveButton drama={drama} premiereDate={drama.schedule?.leftReserveListAt ?? null} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-          {data.recentChanges.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-base font-semibold">最近改档</h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
-                {data.recentChanges.slice(0, 3).map((c) => (
-                  <li key={`${c.title}-${c.at}`}>
-                    《{c.title}》原定 {c.from ?? "未定"} → 改至 {c.to ?? "未定"}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {data.recentlyDropped.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-base font-semibold">刚开播</h3>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                近 7 天离开预约榜的剧——可能是已开播，也可能是下架或改档，
-                榜单没给确认信息，以平台为准。想追的剧点「预约追剧」先进清单
-                （这里不知道它在哪个平台播，先按剧名预约着，开播后平台确认了再补）。
-              </p>
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {data.recentlyDropped.map((item, idx) => (
-                  <li
-                    // 同一剧名掉榜→重回榜→再掉榜时 dropped 里会累积多条同名记录
-                    // （buildCalendarSnapshot 不对 dropped 去重），裸剧名作 key
-                    // 必然撞车（实测「早安，林思忆」）；下标后缀保证唯一。
-                    key={`${item.title}-${idx}`}
-                    className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
-                  >
-                    <span className="block text-sm font-medium">{item.title}</span>
-                    <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">
-                      {item.lastLabel ?? "离开预约榜"}
-                    </span>
-                    <ReserveButton title={item.title} premiereDate={item.lastDate} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {data.expired.length > 0 && (
-            <details className="mt-6">
-              <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                档期未兑现（{data.expired.length} 部）：预计日期已过，榜单仍未更新
-              </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
-                {data.expired.map((item, idx) => (
-                  <li key={`${item.title}-${idx}`}>
-                    《{item.title}》原定 {item.premiereDate} 上线
-                    <span className="ml-2 inline-flex align-middle">
-                      <ReserveButton title={item.title} premiereDate={item.premiereDate} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
+      {/* 延期未播（折叠） */}
+      {calendar.delayed.length > 0 && (
+        <details className="mt-6">
+          <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300">
+            延期未播（{calendar.delayed.length} 部）：预计月份已过，未确认开播
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+            {calendar.delayed.map((drama) => (
+              <li key={drama.id}>
+                《{drama.title}》原定 {drama.schedule?.expectedMonth} 上线
+                <span className="ml-2 inline-flex align-middle">
+                  <ReserveButton drama={drama} premiereDate={null} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

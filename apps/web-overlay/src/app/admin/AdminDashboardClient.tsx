@@ -170,6 +170,7 @@ interface SearchAiOverviewData {
   hotSites: Array<{ id: string; url: string; title: string; visitCount: number; trendScore: number }>
 }
 
+// 字节数格式化为 B/KB/MB/GB，空值或 0 显示“未知”
 function formatBytes(bytes: number | null): string {
   if (bytes === null || bytes === undefined || bytes === 0) return '未知'
   const k = 1024
@@ -178,6 +179,7 @@ function formatBytes(bytes: number | null): string {
   return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i]
 }
 
+// 秒数格式化为 s / m s / h m
 function formatUptime(sec: number): string {
   if (sec < 60) return `${sec}s`
   if (sec < 3600) return `${Math.floor(sec / 60)}m ${sec % 60}s`
@@ -186,6 +188,7 @@ function formatUptime(sec: number): string {
   return `${h}h ${m}m`
 }
 
+// 时间戳转“x 秒/分钟/小时/天前”
 function formatRelativeTime(ts: number): string {
   const diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000))
   if (diffSec < 60) return `${diffSec}秒前`
@@ -237,6 +240,11 @@ const TELEMETRY_DOT: Record<TelemetryState, string> = {
   offline: 'bg-red-500',
 }
 
+/**
+ * 管理后台总览页：概览、搜索 AI、安全与前端错误四张卡片。
+ * 数据来自 /api/admin/dashboard/overview、search-ai、security 与 /api/admin/client-errors，
+ * 任务进度另由 /api/hub/jobs/stream 经 SSE 实时推送。
+ */
 export function AdminDashboardClient() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [linucb, setLinucb] = useState<LinUCBInfo | null>(null)
@@ -369,6 +377,7 @@ export function AdminDashboardClient() {
   const [maintenanceMsg, setMaintenanceMsg] = useState<string | null>(null)
   const [isMaintaining, setIsMaintaining] = useState(false)
 
+  // 执行一项数据库维护操作（自检 / WAL 刷盘 / 索引优化 / 碎片回收），结果写进提示行
   const runMaintenance = async (action: 'status' | 'checkpoint' | 'optimize' | 'vacuum') => {
     setIsMaintaining(true)
     setMaintenanceMsg(null)
@@ -435,8 +444,10 @@ export function AdminDashboardClient() {
    * 取回失败（loadError 且无 data）时由下方 degradeNotice 负责说明，占位保持中性。
    */
   const loading = data === null
+  // 徽章数字：加载中显示省略号，否则显示数值加单位
   const badgeNum = (v: number | undefined, unit: string) =>
     loading ? `…${unit}` : `${v ?? 0} ${unit}`
+  // 大数字：加载中显示省略号，否则显示数值
   const bigNum = (v: number | undefined) => (loading ? '…' : `${v ?? 0}`)
 
   const navigationItems = [
@@ -595,7 +606,9 @@ export function AdminDashboardClient() {
         </div>
       </div>
 
-      {/* 拉取失败必须说出来：以前这里只 console.error，首屏失败就永远停在「正在加载…」 */}
+      {/* 拉取失败必须说出来：以前这里只 console.error，首屏失败就永远停在「正在加载…」。
+          槽位恒预留高度：横幅后插入会把下方卡片整排顶下去（实测 CLS 0.43）。 */}
+      <div className="min-h-[52px]">
       {degradeNotice && (
         <div
           role="status"
@@ -620,6 +633,7 @@ export function AdminDashboardClient() {
           )}
         </div>
       )}
+      </div>
 
       {/* 运行时全链路微指标胶囊带 */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">

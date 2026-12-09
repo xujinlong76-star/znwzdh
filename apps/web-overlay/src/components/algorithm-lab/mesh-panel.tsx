@@ -13,6 +13,10 @@ import { RefreshCw, CheckCircle2, Share2 } from 'lucide-react'
 import { CrdtStore, compareVectorClocks, type VectorClock } from '@/lib/crdt-sync'
 
 
+/**
+ * P2P Mesh 沙箱：两个本地 CRDT 节点模拟握手与双向差量同步，演示去中心化状态收敛。
+ * @returns P2P 共识面板
+ */
 export function MeshPanel() {
   /* --- 模块 12：P2P Mesh 共识与 CRDT 状态向量状态 --- */
   const [p2pLog, setP2pLog] = useState<string[]>([
@@ -34,6 +38,7 @@ export function MeshPanel() {
   const [meshSitesA, setMeshSitesA] = useState(() => nodeAStore.getActiveSites())
   const [meshSitesB, setMeshSitesB] = useState(() => nodeBStore.getActiveSites())
 
+  // 模拟两节点握手：比对向量时钟并记录关系与状态迁移
   const handleP2pHandshake = () => {
     const relation = compareVectorClocks(nodeAStore.getVectorClock(), nodeBStore.getVectorClock())
     setP2pLog((prev) => [
@@ -43,6 +48,7 @@ export function MeshPanel() {
     ])
   }
 
+  // 模拟双向差量同步：互换增量并应用，刷新两端时钟与站点列表
   const handleP2pExchangeSync = () => {
     const deltaForB = nodeAStore.getDeltaSince(nodeBStore.getVectorClock())
     const deltaForA = nodeBStore.getDeltaSince(nodeAStore.getVectorClock())
@@ -74,7 +80,7 @@ export function MeshPanel() {
                     <span>P2P Mesh 去中心化 CRDT 状态向量共识测试台</span>
                   </CardTitle>
                   <CardDescription className="mt-1 text-xs sm:text-sm">
-                    模拟客户端无中心节点点对点直连（WebRTC DataChannel），通过状态向量时钟实现离线书签创建与双向最终一致性收敛。
+                    本页内双节点模拟：用状态向量时钟演示离线书签创建与双向最终一致性收敛。传输层为同浏览器 BroadcastChannel 同步演示，并非 WebRTC 跨设备直连。
                   </CardDescription>
                 </div>
                 <Badge variant="outline" className="text-teal-500 border-teal-500/30 bg-teal-500/5 text-xs font-mono tabular-nums">

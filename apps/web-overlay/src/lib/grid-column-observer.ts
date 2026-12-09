@@ -41,6 +41,7 @@ let observer: ResizeObserver | null = null
 let densityWatcher: MutationObserver | null = null
 let cachedGapPx: number | null = null
 
+// 读网格列间距像素值：缓存复用，读不到时用 14px 兜底
 function readGapPx(el: HTMLDivElement): number {
   if (cachedGapPx !== null) return cachedGapPx
   try {
@@ -98,6 +99,7 @@ export function parseGridTemplateColumnCount(template: string | null | undefined
   return count
 }
 
+// 同步单个网格的列数到 data-grid-cols：auto-fill 按宽度算，固定列数按 grid-template-columns 解析
 function syncOne(rec: GridRecord, entry?: ResizeObserverEntry): void {
   const { el } = rec
   // className 可能随模块拖窄在 auto-fill 与固定列数之间切换，每次重判，不缓存。
@@ -113,6 +115,7 @@ function syncOne(rec: GridRecord, entry?: ResizeObserverEntry): void {
   if (cols > 0) el.dataset.gridCols = String(cols)
 }
 
+// 取共享的 ResizeObserver（懒创建）：列数变化时同步所有被观察网格
 function ensureObserver(): ResizeObserver {
   if (observer) return observer
   observer = new ResizeObserver((entries) => {
@@ -124,6 +127,7 @@ function ensureObserver(): ResizeObserver {
   return observer
 }
 
+// 监听根元素 data-density 变化：密度切换时重读列间距并重新同步全部网格
 function ensureDensityWatcher(): void {
   if (densityWatcher || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return
   densityWatcher = new MutationObserver(() => {

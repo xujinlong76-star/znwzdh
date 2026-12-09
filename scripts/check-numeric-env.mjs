@@ -33,6 +33,7 @@ const NL = String.fromCharCode(10);
 /** 首次实测（2026-11-06）登记的历史读取点；新增项才判红。 */
 let BASELINE = [];
 
+// 报形状错误并退出 2：--json 时输出机器可读 JSON，否则打印文本
 function shapeError(msg) {
   if (JSON_OUT) console.log(JSON.stringify({ ok: false, exitCode: 2, error: "shape", message: msg }, null, 2));
   else console.error(P + "❌ 形状错误：" + msg);
@@ -43,6 +44,7 @@ if (!Array.isArray(BASELINE) || BASELINE.some((x) => typeof x !== "string")) sha
 
 const EXTS = [".ts", ".tsx", ".mts", ".cts"];
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "coverage", ".vercel", ".turbo", "test-results", "playwright-report"]);
+// 递归收集目录下的源码文件（绝对路径），跳过声明文件与指定目录
 function walk(dir, out = []) {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
@@ -82,6 +84,7 @@ files.sort();
 const GUARD_RE = /Number\.isFinite|isFinite\s*\(|Math\.(?:min|max|floor|ceil|trunc|round)\s*\(|\bclamp\s*\(/;
 /** Number(process.env.XXX) 或 Number(process.env["XXX"])，允许空白与可选链。 */
 const NUM_RE = /Number\s*\(\s*process\.env(?:\??\.\s*([A-Za-z_$][\w$]*)|\s*\[\s*['"]([A-Za-z_$][\w$]*)['"]\s*\])/g;
+// 算文本中指定下标所在的行号
 const lineOf = (text, idx) => text.slice(0, idx).split("\n").length;
 
 const hits = [];

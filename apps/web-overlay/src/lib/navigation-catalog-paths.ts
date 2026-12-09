@@ -9,10 +9,12 @@
 export const NAVIGATION_DOC_PATH = "src/navsphere/content/navigation.json";
 export const NAVIGATION_INDEX_PATH = "src/navsphere/content/navigation-index.json";
 
+// 拼导航分类分片文件路径
 export function navigationShardPath(categoryId: string): string {
   return "src/navsphere/content/navigation-cat-" + categoryId + ".json";
 }
 
+// 拼导航分类分页分片文件路径
 export function navigationShardPagePath(categoryId: string, page: number): string {
   return "src/navsphere/content/navigation-cat-" + categoryId + "-p" + page + ".json";
 }

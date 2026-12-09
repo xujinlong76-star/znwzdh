@@ -13,6 +13,9 @@ interface IconSelectorProps {
   onChange: (value: string) => void
 }
 
+/**
+ * 导航图标选择器：下拉搜索图标库，选中后调 onChange。
+ */
 export function IconSelector({ value, onChange }: IconSelectorProps) {
   const [open, setOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")

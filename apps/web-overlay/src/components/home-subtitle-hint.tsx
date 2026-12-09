@@ -19,6 +19,7 @@ import { X } from 'lucide-react'
 const DISMISSED_KEY = 'navhub:subtitle-hint-dismissed'
 const VISITED_KEY = 'navhub:visited'
 
+// 判断某元素是否为站内搜索输入框（按占位文案或无障碍标签含“搜索”）
 function isSearchInput(el: Element | null): boolean {
   if (!el) return false
   const tag = el.tagName.toLowerCase()
@@ -28,6 +29,11 @@ function isSearchInput(el: Element | null): boolean {
   return placeholder.includes('搜索') || ariaLabel.includes('搜索')
 }
 
+/**
+ * 首页副标题提示：首次访问显示一句短提示，6 秒后自动收起；搜索聚焦时再出现。
+ * @param tagline 提示文案
+ * @returns 副标题提示；不满足展示条件时返回 null
+ */
 export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   const [mounted, setMounted] = useState(false)
   const [dismissed, setDismissed] = useState(true)
@@ -64,9 +70,11 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
       setDismissed(false)
     }
 
+    // 搜索框获得焦点时显示提示
     const onFocusIn = (e: FocusEvent) => {
       setSearchFocused(isSearchInput(e.target as Element | null))
     }
+    // 搜索框失焦时隐藏提示
     const onFocusOut = () => {
       setSearchFocused(false)
     }
@@ -82,6 +90,7 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
     }
   }, [isFirstVisit])
 
+  // 永久关闭副标题提示（写本机 dismissed 键）
   const dismiss = () => {
     setDismissed(true)
     try {

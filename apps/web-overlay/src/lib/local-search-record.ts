@@ -26,6 +26,11 @@ import { recordLocalSearchHistory } from '@/lib/search-history-record'
 /** 停手多久后记一次：太短会把逐字输入记成多条，太长会漏掉输完即走的查询。 */
 export const LOCAL_SEARCH_RECORD_DEBOUNCE_MS = 800
 
+/**
+ * 本地搜索记录 Hook：身份就绪后对查询做防抖，延迟写入本地搜索历史；查询变化时重置计时器。
+ * @param query 当前查询词
+ * @param resultCount 当前结果数
+ */
 export function useLocalSearchRecorder(query: string, resultCount: number): void {
   const { ready, identity } = useIdentityReady()
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

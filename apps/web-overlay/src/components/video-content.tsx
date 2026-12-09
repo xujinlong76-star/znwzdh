@@ -59,6 +59,12 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
     { id: 'duration_asc', label: '短平快/速查优先' },
 ]
 
+/**
+ * 视频内容页：视频列表、分类筛选、搜索、排序与播放器。
+ * @param navigationData 初始导航数据
+ * @param siteData 站点数据
+ * @returns 视频内容页
+ */
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)
@@ -74,6 +80,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const [captionStoreVersion, setCaptionStoreVersion] = useState(0)
     useEffect(() => {
         if (typeof window === 'undefined') return
+        // 字幕库变化：刷新字幕搜索结果
         const handleCaptionStoreChange = () => setCaptionStoreVersion(v => v + 1)
         window.addEventListener(CAPTION_STORE_EVENT, handleCaptionStoreChange)
         return () => window.removeEventListener(CAPTION_STORE_EVENT, handleCaptionStoreChange)
@@ -95,6 +102,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         }
     }, [])
 
+    // 采集完成：重新拉取视频列表
     const handleHarvestCompleted = async () => {
         try {
             const res = await fetch('/api/videos?compact=1')
@@ -157,6 +165,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         const inflight = categoryLoadPromiseRef.current.get(categoryId)
         if (inflight) return inflight
         setCategoryLoadState(prev => prev[categoryId] === 'loading' ? prev : { ...prev, [categoryId]: 'loading' })
+        // 按分类拉取视频列表：同分类在途请求复用
         const task = (async () => {
             try {
                 const res = await fetch(`/api/videos?view=card&categoryId=${encodeURIComponent(categoryId)}`)
@@ -279,12 +288,14 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return searchCaptionEntries(entries, query)
     }, [navigationData, searchQuery, captionStoreVersion])
 
+    // 点字幕命中行：跳到路由版播放器，从命中秒数起播
     const handlePlayCaptionHit = (videoId: string, startSec: number) => {
         // 字幕命中行直达路由版播放器：?id= 选片、?t= 从命中秒数起播（弹窗版已删除）。
         if (!videoById.get(videoId)) return
         router.push(`/videos/player?id=${encodeURIComponent(videoId)}&t=${Math.max(0, Math.floor(startSec))}`)
     }
 
+    // 视频搜索：查询写进地址栏 q 参数
     const handleSearch = (query: string) => {
         setSearchQuery(query)
         const url = new URL(window.location.href)
@@ -313,6 +324,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const [watchLaterList, setWatchLaterList] = useState<NavigationSubItem[]>([])
     useEffect(() => {
         setWatchLaterList(getWatchLaterList())
+        // 稍后看列表变化：刷新列表
         const handleUpdate = () => {
             setWatchLaterList(getWatchLaterList())
         }
@@ -339,6 +351,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     // 猜你想学与协同精选：客户端挂载后基于浏览器播放历史与播单动态计算，规避 SSR 与客户端 localStorage 差异导致的 Hydration Mismatch
     const [recommendedVideos, setRecommendedVideos] = useState<NavigationSubItem[]>([])
     useEffect(() => {
+        // 刷新个性化推荐：按视频池取 5 条
         const updateRecommendations = () => {
             setRecommendedVideos(getPersonalizedRecommendations({ pool: allVideoPool, limit: 5 }))
         }
@@ -409,6 +422,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const [platformFilter, setPlatformFilter] = useState<'all' | 'bilibili' | 'youtube'>('all')
     const [sortOrder, setSortOrder] = useState<'default' | 'views' | 'latest' | 'duration_desc' | 'duration_asc'>('default')
 
+    // 按时长筛选：短 <10 分钟、中 10–30 分钟、长 >30 分钟
     const matchesDuration = (sec?: number) => {
         if (durationFilter === 'all') return true
         if (!sec || sec <= 0) return durationFilter === 'short'
@@ -418,6 +432,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return true
     }
 
+    // 按平台筛选：B 站 / YouTube 按类型或链接域名判断
     const matchesPlatform = (item: NavigationSubItem) => {
         if (platformFilter === 'all') return true
         const p = item.videoConfig?.type?.toLowerCase() || ''
@@ -431,6 +446,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return true
     }
 
+    // 按排序方式排视频：默认 / 播放量 / 最新 / 时长
     const sortVideoItems = (items: NavigationSubItem[]) => {
         if (sortOrder === 'default') return items
         return [...items].sort((a, b) => {
@@ -440,6 +456,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
                 return vB - vA
             }
             if (sortOrder === 'latest') {
+                // 取视频发布时间戳：数字直接用，字符串解析，缺失用采集时间兜底
                 const getTimestamp = (it: NavigationSubItem) => {
                     const pub = it.videoConfig?.publishedAt
                     if (typeof pub === 'number') return pub
@@ -465,6 +482,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         })
     }
 
+    // 选时长筛选：写进地址栏 dur 参数
     const selectDuration = (dur: 'all' | 'short' | 'medium' | 'long') => {
         setDurationFilter(dur)
         const url = new URL(window.location.href)
@@ -476,6 +494,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
     }
 
+    // 选平台筛选：写进地址栏 platform 参数
     const selectPlatform = (platform: 'all' | 'bilibili' | 'youtube') => {
         setPlatformFilter(platform)
         const url = new URL(window.location.href)
@@ -487,6 +506,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
     }
 
+    // 选排序方式：写进地址栏 sort 参数
     const selectSortOrder = (sort: 'default' | 'views' | 'latest' | 'duration_desc' | 'duration_asc') => {
         setSortOrder(sort)
         const url = new URL(window.location.href)
@@ -499,6 +519,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     }
 
     useEffect(() => {
+        // 从地址栏同步分类、子分类、搜索与时长筛选
         const syncFromLocation = () => {
             setActiveCategory(new URLSearchParams(window.location.search).get('c'))
             setActiveSubCategory(new URLSearchParams(window.location.search).get('sub'))
@@ -550,6 +571,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     const [expandedSubCats, setExpandedSubCats] = useState<Record<string, boolean>>({})
     /** 「全部」模式下是否展开剩余一级分类（默认收起，见 INITIAL_VISIBLE_CATEGORIES） */
     const [showAllCategories, setShowAllCategories] = useState(false)
+    // 展开 / 收起子分类
     const toggleSubCatExpand = (id: string) => {
         setExpandedSubCats((prev) => ({
             ...prev,
@@ -558,6 +580,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     }
 
     const [expandedSearchResults, setExpandedSearchResults] = useState<Record<string, boolean>>({})
+    // 展开 / 收起搜索结果里的分类
     const toggleSearchCategoryExpand = (id: string) => {
         setExpandedSearchResults((prev) => ({
             ...prev,
@@ -605,6 +628,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
         ? activeSubCategory
         : null
 
+    // 选一级分类：重置二级分类，写进地址栏 c 参数
     const selectCategory = (id: string | null) => {
         setActiveCategory(id)
         setActiveSubCategory(null) // 切换一级分类时重置二级分类
@@ -620,6 +644,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
     }
 
+    // 选二级分类：写进地址栏 sub 参数
     const selectSubCategory = (subId: string | null) => {
         setActiveSubCategory(subId)
         const url = new URL(window.location.href)
@@ -881,7 +906,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                 <span className={cn(
                                     "font-mono text-[11px] px-1.5 py-0.2 rounded-full",
                                     activeCategoryId === null
-                                        ? "bg-primary-foreground/20 text-primary-foreground font-bold"
+                                        ? "bg-black/15 text-primary-foreground font-bold"
                                         : "opacity-75"
                                 )}>
                                     {videoStats.videos}
@@ -906,7 +931,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         <span className={cn(
                                             "font-mono text-[11px] px-1.5 py-0.2 rounded-full",
                                             isCurrentActive
-                                                ? "bg-primary-foreground/20 text-primary-foreground font-bold"
+                                                ? "bg-black/15 text-primary-foreground font-bold"
                                                 : "opacity-75"
                                         )}>
                                             {chip.count}
@@ -931,7 +956,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                     aria-pressed={activeSubCategoryId === null}
                                     onClick={() => selectSubCategory(null)}
                                     className={cn(
-                                        'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
+                                        'inline-flex min-h-9 items-center gap-1 px-3 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
                                         activeSubCategoryId === null
                                             ? 'border-primary/50 bg-primary/15 text-primary font-semibold shadow-2xs'
                                             : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -948,7 +973,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                             aria-pressed={activeSubCategoryId === subChip.id}
                                             onClick={() => selectSubCategory(subChip.id)}
                                             className={cn(
-                                                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
+                                                'inline-flex min-h-9 items-center gap-1.5 px-3 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
                                                 isSubActive
                                                     ? 'border-primary/50 bg-primary/15 text-primary font-semibold shadow-2xs'
                                                     : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -979,7 +1004,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 type="button"
                                                 onClick={() => selectPlatform(pf.id)}
                                                 className={cn(
-                                                    'px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                                                    'min-h-6 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
                                                     isSelected
                                                         ? 'bg-background text-foreground shadow-2xs font-semibold'
                                                         : 'text-muted-foreground hover:text-foreground'
@@ -1014,7 +1039,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 type="button"
                                                 onClick={() => selectDuration(dur.id as any)}
                                                 className={cn(
-                                                    'px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                                                    'min-h-6 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
                                                     isSelected
                                                         ? 'bg-background text-foreground shadow-2xs font-semibold'
                                                         : 'text-muted-foreground hover:text-foreground'

@@ -1,15 +1,15 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
-import { ASSET_MAX_BYTES, MASKABLE_CONTENT_SIZE, MAX_ASSET_INPUT_PIXELS, prepareSiteAsset } from '../src/lib/site-assets'
+import { ASSET_MAX_BYTES, MASKABLE_CONTENT_SIZE, MAX_ASSET_INPUT_PIXELS, detectImageFormat, normalizeUploadImage, prepareSiteAsset, truncateIcoToDirectory } from '../src/lib/site-assets'
 import { normalizeSettings } from '../src/lib/site-settings'
 import type { AssetKind } from '../src/services/siteConfigService'
 
 const mocks = vi.hoisted(() => ({
-  verifyAdminSession: vi.fn(), commitFile: vi.fn(), invalidateContentCache: vi.fn(), readSiteSettings: vi.fn(),
+  verifyAdminSession: vi.fn(), commitSiteAsset: vi.fn(), invalidateContentCache: vi.fn(), readSiteSettings: vi.fn(),
 }))
 vi.mock('@/lib/auth', () => ({ verifyAdminSession: mocks.verifyAdminSession }))
-vi.mock('@/lib/github', () => ({ commitFile: mocks.commitFile, invalidateContentCache: mocks.invalidateContentCache }))
+vi.mock('@/lib/github', () => ({ commitSiteAsset: mocks.commitSiteAsset, invalidateContentCache: mocks.invalidateContentCache }))
 vi.mock('@/lib/site-config-source', () => ({ readSiteSettings: mocks.readSiteSettings }))
 
 import { POST } from '../src/app/api/site/asset/route'
@@ -18,7 +18,11 @@ import manifest from '../src/app/manifest'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.verifyAdminSession.mockResolvedValue({ ok: true, githubToken: 'test-token' })
-  mocks.commitFile.mockResolvedValue(undefined)
+  // R11：路由改走 commitSiteAsset（中枢 POST /api/site/asset 服务端拼名）；mock 按中枢口径回名
+  mocks.commitSiteAsset.mockImplementation(async (asset: { kind: string; ext: string; sha256: string }) => {
+    const name = `${asset.kind}-${asset.sha256.slice(0, 10)}.${asset.ext}`
+    return { name, url: `/api/site/asset/${name}`, sha256: asset.sha256 }
+  })
   mocks.readSiteSettings.mockResolvedValue(normalizeSettings({}))
 })
 afterAll(() => { vi.resetModules() })
@@ -184,14 +188,13 @@ describe('上传路由（认证/存储均 mock，不连接数据库）', () => {
     const response = await POST(uploadRequest('pwaMaskable512', await png(512)))
     expect(response.status).toBe(200)
     const body = await response.json()
-    expect(mocks.commitFile).toHaveBeenCalledTimes(1)
-    const [path, json] = mocks.commitFile.mock.calls[0]
-    const document = JSON.parse(json)
+    expect(mocks.commitSiteAsset).toHaveBeenCalledTimes(1)
+    const [document] = mocks.commitSiteAsset.mock.calls[0]
     const buffer = Buffer.from(document.data, 'base64')
     const hash = createHash('sha256').update(buffer).digest('hex')
-    expect(document).toMatchObject({ encoding: 'base64', kind: 'pwaMaskable512', mime: 'image/png', bytes: buffer.length, sha256: hash, width: 512, height: 512 })
+    expect(document).toMatchObject({ kind: 'pwaMaskable512', mime: 'image/png', bytes: buffer.length, sha256: hash, width: 512, height: 512 })
     expect(body).toMatchObject({ url: `/api/site/asset/pwaMaskable512-${hash.slice(0, 10)}.png`, bytes: buffer.length, sha256: hash })
-    expect(path).toBe(`src/navsphere/content/assets/pwaMaskable512-${hash.slice(0, 10)}.png.json`)
+    const path = `src/navsphere/content/assets/pwaMaskable512-${hash.slice(0, 10)}.png.json`
     expect(mocks.invalidateContentCache).toHaveBeenCalledWith(path)
     expect(response.headers.get('cache-control')).toBe('no-store')
   })
@@ -203,14 +206,14 @@ describe('上传路由（认证/存储均 mock，不连接数据库）', () => {
     const fake = await POST(uploadRequest('pwaIcon512', Buffer.from('not PNG')))
     expect(fake.status).toBe(415)
     expect((await fake.json()).error).toContain('MIME')
-    expect(mocks.commitFile).not.toHaveBeenCalled()
+    expect(mocks.commitSiteAsset).not.toHaveBeenCalled()
     expect(mocks.invalidateContentCache).not.toHaveBeenCalled()
   })
 
   it('拒绝未授权上传', async () => {
     mocks.verifyAdminSession.mockResolvedValue({ ok: false, error: 'Unauthorized', status: 401 })
     expect((await POST(uploadRequest('pwaIcon192', await png(192)))).status).toBe(401)
-    expect(mocks.commitFile).not.toHaveBeenCalled()
+    expect(mocks.commitSiteAsset).not.toHaveBeenCalled()
   })
 })
 
@@ -231,5 +234,53 @@ describe('PWA manifest 品牌图标', () => {
     expect((await manifest()).icons?.map((icon) => icon.src)).toEqual(['/icons/icon-192.png', appearance.pwaIcon512, appearance.pwaMaskable512])
     mocks.readSiteSettings.mockResolvedValue(normalizeSettings({}))
     expect((await manifest()).icons?.map((icon) => icon.src)).toEqual(['/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'])
+  })
+})
+
+describe('R59/R63：通用上传归一化（normalizeUploadImage / detectImageFormat）', () => {
+  it('png/jpeg/webp：magic 与声明一致时 sharp 重编码，扩展名按实际类型', async () => {
+    const pngBuf = await sharp(await png(32, 24)).png().toBuffer()
+    const outPng = await normalizeUploadImage(pngBuf, 'image/png')
+    expect(outPng).toMatchObject({ format: 'png', ext: 'png', width: 32, height: 24 })
+    expect((await sharp(outPng.buffer).metadata()).format).toBe('png')
+
+    const jpegBuf = await sharp(await png(32, 24)).jpeg().toBuffer()
+    const outJpeg = await normalizeUploadImage(jpegBuf, 'image/jpeg')
+    expect(outJpeg).toMatchObject({ format: 'jpeg', ext: 'jpg' })
+    expect((await sharp(outJpeg.buffer).metadata()).format).toBe('jpeg')
+  })
+
+  it('声明与实际 magic 不符时 415（伪装的 PNG 实际是 JPEG）', async () => {
+    const jpegBuf = await sharp(await png(16)).jpeg().toBuffer()
+    await expect(normalizeUploadImage(jpegBuf, 'image/png')).rejects.toMatchObject({ status: 415 })
+    await expect(normalizeUploadImage(Buffer.from('not an image'), 'image/png')).rejects.toMatchObject({ status: 415 })
+    await expect(normalizeUploadImage(await png(16), 'image/svg+xml')).rejects.toMatchObject({ status: 415 })
+  })
+
+  it('gif/avif：不重编码但 magic 已验，扩展名按实际类型', async () => {
+    const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(16)])
+    const outGif = await normalizeUploadImage(gif, 'image/gif')
+    expect(outGif).toMatchObject({ format: 'gif', ext: 'gif' })
+    expect(outGif.buffer.equals(gif)).toBe(true)
+  })
+
+  it('ico：截断到目录声明的最大边界，丢弃尾部附加数据（R63）', async () => {
+    const payload = Buffer.from('fake-ico-pixels-0123456789')
+    const withJunk = Buffer.concat([ico(payload), Buffer.from('ATTACHED-PAYLOAD')])
+    const out = await normalizeUploadImage(withJunk, 'image/x-icon')
+    expect(out).toMatchObject({ format: 'ico', ext: 'ico', width: 32, height: 32 })
+    expect(out.buffer.length).toBe(22 + payload.length)
+    expect(out.buffer.toString('ascii').includes('ATTACHED')).toBe(false)
+    expect(truncateIcoToDirectory(withJunk).length).toBe(22 + payload.length)
+  })
+
+  it('detectImageFormat：六种格式各判各的，未知字节返回 undefined', () => {
+    expect(detectImageFormat(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe('png')
+    expect(detectImageFormat(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpeg')
+    expect(detectImageFormat(Buffer.concat([Buffer.from('RIFFxxxxWEBP'), Buffer.alloc(4)]))).toBe('webp')
+    expect(detectImageFormat(Buffer.from('GIF87a'))).toBe('gif')
+    expect(detectImageFormat(Buffer.concat([Buffer.from('xxxxftypavif'), Buffer.alloc(4)]))).toBe('avif')
+    expect(detectImageFormat(Buffer.from([0, 0, 1, 0]))).toBe('ico')
+    expect(detectImageFormat(Buffer.from('hello world'))).toBeUndefined()
   })
 })

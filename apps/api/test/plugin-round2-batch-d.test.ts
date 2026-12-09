@@ -216,6 +216,7 @@ beforeAll(async () => {
     bootstrapToken: BOOTSTRAP,
     adminToken: ADMIN_STATIC,
     identitySecret: SECRET,
+    identitySignatureStrict: false, // R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。
     embedding: { model: "none", endpoint: "", dtype: "q8", dim: 512, cacheDir: join(dir, "models"), enabled: false },
     llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubBatchDTest/0.1" },
@@ -319,8 +320,8 @@ describe("D 批：功能缺口 R5 前 8 + B-3 遗留", () => {
   it("禁用开关：禁用/启用走路由，installed 列表带 disabled 字段，幂等", async () => {
     const disabled = await postJson("/api/plugins/d-update-pack/disable", {}, INSTALLER);
     expect(disabled.statusCode).toBe(200);
-    const disabledBody = JSON.parse(disabled.body) as { success: boolean; disabled: boolean; changed: boolean };
-    expect(disabledBody.success).toBe(true);
+    const disabledBody = JSON.parse(disabled.body) as { ok: boolean; disabled: boolean; changed: boolean };
+    expect(disabledBody.ok).toBe(true);
     expect(disabledBody.disabled).toBe(true);
     expect(disabledBody.changed).toBe(true);
 
@@ -436,7 +437,7 @@ describe("D 批：功能缺口 R5 前 8 + B-3 遗留", () => {
     // 服务端安装闸：要求 99.0.0 的包照样装不了，文案写清版本
     const res = await postJson("/api/plugins/d-compat-pack/install", {}, INSTALLER);
     expect(res.statusCode).toBe(400);
-    expect(JSON.parse(res.body).error as string).toContain("99.0.0");
+    expect(JSON.parse(res.body).message as string).toContain("99.0.0");
     expect(await ctx.repo.getPluginInstall((await ctx.repo.getPluginBySlug("d-compat-pack"))!.id, INSTALLER)).toBeNull();
   });
 

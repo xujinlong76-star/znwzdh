@@ -37,6 +37,28 @@ export interface UpsertSiteDiscoveryCandidateInput {
   now?: number;
 }
 
+/** 数据库行转采集候选记录：tags / evidence JSON 解析。 */
+/** 坏 JSON 容错：脏行只丢证据、不炸整条队列（总览端已同口径 try/catch）。 */
+function safeJsonObject(raw: unknown): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(String(raw ?? "{}"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function safeJsonArray(raw: unknown): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(raw ?? "[]"));
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
   return {
     id: String(row.id),
@@ -45,10 +67,10 @@ function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
     title: row.title == null ? null : String(row.title),
     description: row.description == null ? null : String(row.description),
     categoryId: row.category_id == null ? null : String(row.category_id),
-    tags: JSON.parse(String(row.tags_json ?? "[]")) as string[],
+    tags: safeJsonArray(row.tags_json),
     source: String(row.source),
     confidence: row.confidence == null ? null : Number(row.confidence),
-    evidence: JSON.parse(String(row.evidence_json ?? "{}")) as Record<string, unknown>,
+    evidence: safeJsonObject(row.evidence_json),
     status: String(row.status) as DiscoveryCandidateStatus,
     siteId: row.site_id == null ? null : String(row.site_id),
     discoveredAt: Number(row.discovered_at),
@@ -114,6 +136,7 @@ export async function getSiteDiscoveryCandidateForUpdate(
   return rows[0] ? rowToCandidate(rows[0]) : null;
 }
 
+// 按 id 取采集候选；找不到返回 null
 export async function getSiteDiscoveryCandidate(
   repo: Repository,
   id: string,
@@ -122,6 +145,7 @@ export async function getSiteDiscoveryCandidate(
   return rows[0] ? rowToCandidate(rows[0]) : null;
 }
 
+// 列采集候选：pending 优先、发现时间倒序；上限 100，默认 50
 export async function listSiteDiscoveryCandidates(
   repo: Repository,
   options: { status?: DiscoveryCandidateStatus; limit?: number; offset?: number } = {},
@@ -139,6 +163,7 @@ export async function listSiteDiscoveryCandidates(
   return rows.map(rowToCandidate);
 }
 
+// 采集候选总数（可按状态过滤）
 export async function countSiteDiscoveryCandidates(
   repo: Repository,
   status?: DiscoveryCandidateStatus,
@@ -158,7 +183,7 @@ export async function reviewSiteDiscoveryCandidate(
     status: "approved" | "rejected";
     reviewer: string;
     siteId?: string | null;
-    rejectionReason?: string | null;
+    rejectionReason?: string | null | undefined;
     now?: number;
   },
 ): Promise<SiteDiscoveryCandidate | null> {

@@ -1,0 +1,153 @@
+/**
+ * 详情页决策五件套的纯逻辑守卫（U-4/U-8，2026-12-04）。
+ *
+ * 红线：五件套每一件都必须来自真实数据，无数据明说、绝不编造——
+ *  - 价格：facets.pricing 受控词有值才显示档位，未标注/缺失一律「暂无价格信息」；
+ *  - 适合谁：只拼真实标签/分类/平台，拼不出来就明说信息不足，不写营销话术；
+ *  - FAQ：每个答案必须能指回真实字段（价格/健康/名次/替代关系），
+ *    字段缺失时答案是「暂无…信息」，而不是猜测；
+ *  - 名次分位：分类站数 <10 时不报分位（小样本分位是假精确）。
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  buildDecisionFaq,
+  buildSuitabilityLine,
+  computeCategoryRanks,
+  pricingDisplay,
+  pricingDisplayOfFacets,
+  rankDisplay,
+  type SiteDecision,
+} from '../src/lib/site-decision'
+
+const fullDecision: SiteDecision = {
+  pricing: { value: 'freemium', label: '免费增值' },
+  categoryRank: { rank: 3, total: 120, percentile: 97.5 },
+  favoritesCount: 58,
+  health: {
+    ok: true,
+    httpStatus: 200,
+    latencyMs: 180,
+    lastCheckedAt: 1_700_000_000_000,
+    checks: 30,
+    okRate: 0.97,
+    trend: 'stable',
+  },
+  screenshotKey: null,
+  visitCount: 1204,
+}
+
+const emptyDecision: SiteDecision = {
+  pricing: null,
+  categoryRank: { rank: 1, total: 1, percentile: null },
+  favoritesCount: 0,
+  health: {
+    ok: null,
+    httpStatus: null,
+    latencyMs: null,
+    lastCheckedAt: null,
+    checks: 0,
+    okRate: null,
+    trend: null,
+  },
+  screenshotKey: null,
+  visitCount: 0,
+}
+
+describe('pricingDisplay：有档位显示档位，无数据明说', () => {
+  it('已知档位显示受控词标签', () => {
+    expect(pricingDisplay(fullDecision.pricing)).toEqual({ label: '免费增值', known: true })
+    expect(pricingDisplay({ value: 'free', label: '完全免费' }).known).toBe(true)
+  })
+
+  it('null（未标注）显示「暂无价格信息」且 known=false', () => {
+    expect(pricingDisplay(null)).toEqual({ label: '暂无价格信息', known: false })
+  })
+})
+
+describe('rankDisplay：名次真实，分位只在样本够大时报', () => {
+  it('大分类：名次 + 总数 + 分位', () => {
+    const d = rankDisplay(fullDecision.categoryRank)
+    expect(d?.text).toContain('第 3 名')
+    expect(d?.text).toContain('120')
+    expect(d?.text).toContain('97.5%')
+  })
+
+  it('小分类（total<10）：只报名次与总数，不报分位', () => {
+    const d = rankDisplay({ rank: 2, total: 3, percentile: null })
+    expect(d?.text).toContain('第 2 名')
+    expect(d?.text).not.toContain('%')
+  })
+
+  it('无名次数据返回 null（整格明说态由组件渲染）', () => {
+    expect(rankDisplay(null)).toBeNull()
+  })
+})
+
+describe('computeCategoryRanks：与公开列表同序', () => {
+  it('sort 优先、trend 次之、id 决胜；分类互不串扰', () => {
+    const ranks = computeCategoryRanks([
+      { id: 'b', categoryId: 'c1', sort: 2, trendScore: 9 },
+      { id: 'a', categoryId: 'c1', sort: 1, trendScore: 0 },
+      { id: 'c', categoryId: 'c1', sort: 2, trendScore: 5 },
+      { id: 'd', categoryId: 'c2', sort: 9, trendScore: 0 },
+    ])
+    expect(ranks.get('a')).toEqual({ rank: 1, total: 3 })
+    expect(ranks.get('b')).toEqual({ rank: 2, total: 3 })
+    expect(ranks.get('c')).toEqual({ rank: 3, total: 3 })
+    expect(ranks.get('d')).toEqual({ rank: 1, total: 1 })
+  })
+
+  it('pricingDisplayOfFacets 与详情同口径：unknown/缺失明说', () => {
+    expect(pricingDisplayOfFacets({ pricing: ['paid'] })).toEqual({ label: '商业付费', known: true })
+    expect(pricingDisplayOfFacets({ pricing: ['unknown'] }).known).toBe(false)
+    expect(pricingDisplayOfFacets(undefined).label).toBe('暂无价格信息')
+  })
+})
+
+describe('buildSuitabilityLine：只拼真实标签/分类/平台', () => {
+  it('有标签：点名真实标签与分类', () => {
+    const line = buildSuitabilityLine({
+      tags: ['AI 写作', '长文', '多余标签三', '多余标签四'],
+      categoryTitle: 'AI 写作助手',
+      platformLabels: ['Web 网页端'],
+    })
+    expect(line).toContain('AI 写作')
+    expect(line).toContain('长文')
+    expect(line).toContain('AI 写作助手')
+    expect(line).not.toContain('多余标签三')
+  })
+
+  it('无标签：退到分类 + 平台，不编造人群', () => {
+    const line = buildSuitabilityLine({
+      tags: [],
+      categoryTitle: '在线图片编辑',
+      platformLabels: ['Web 网页端', 'iOS / iPadOS'],
+    })
+    expect(line).toContain('在线图片编辑')
+    expect(line).toContain('Web 网页端')
+  })
+
+  it('标签分类平台全缺：明说信息不足', () => {
+    expect(buildSuitabilityLine({ tags: [], categoryTitle: null, platformLabels: [] })).toBe(
+      '暂无足够信息判断适合人群',
+    )
+  })
+})
+
+describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => {
+  it('有数据：收费/可用性/热度三问都有真实答案', () => {
+    const faq = buildDecisionFaq(fullDecision, { title: '示例站' })
+    const byQ = new Map(faq.map((f) => [f.q, f.a]))
+    expect(byQ.get('示例站收费吗？')).toContain('免费增值')
+    expect(byQ.get('示例站现在能打开吗？')).toContain('200')
+    expect(byQ.get('示例站有多少人用？')).toContain('58')
+  })
+
+  it('无数据：答案明说暂无信息，不出现编造数字', () => {
+    const faq = buildDecisionFaq(emptyDecision, { title: '示例站' })
+    const byQ = new Map(faq.map((f) => [f.q, f.a]))
+    expect(byQ.get('示例站收费吗？')).toContain('暂无价格信息')
+    expect(byQ.get('示例站现在能打开吗？')).toContain('尚未巡检')
+    expect(byQ.get('示例站有多少人用？')).toContain('暂无收藏记录')
+  })
+})

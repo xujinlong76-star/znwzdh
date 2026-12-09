@@ -60,7 +60,8 @@ export interface AuditJob {
    * 避免一个持续失败的站点被连续砸（既伤对方也烧自己的出口信誉）。
    */
   nextRunAt?: number;
-  error?: string;
+  // retry 清除错误时显式赋 undefined（见 retry 实现），类型如实带 | undefined。
+  error?: string | undefined;
 }
 
 export interface AuditQueueOptions {
@@ -99,12 +100,14 @@ interface QueueFile {
 
 const DEFAULT_STALE_MS = 60_000;
 
+// 校验从磁盘读回的 JSON 是否为合法的队列文件（version=1 且 jobs 为数组），不合法按空队列处理
 function isQueueFile(value: unknown): value is QueueFile {
   if (!value || typeof value !== "object") return false;
   const v = value as Partial<QueueFile>;
   return v.version === 1 && Array.isArray(v.jobs);
 }
 
+// 新任务的初始进度：游标为 0，各类结果计数均为 0
 function emptyProgress(total: number): AuditJobProgress {
   return { cursor: 0, total, ok: 0, blocked: 0, suspicious: 0, broken: 0 };
 }
@@ -143,13 +146,21 @@ export function backoffDelayMs(attempt: number, random: () => number = Math.rand
   return Math.round(delay * jitter);
 }
 
+/**
+ * 打开体检任务队列：从磁盘文件恢复已有任务，返回队列操作对象。
+ * @param file 队列文件路径（不存在或损坏时按空队列处理）
+ * @param options 可选配置：maxJobs 任务上限、now 时钟、newId ID 生成器
+ * @returns 队列操作对象（enqueue/claim/save/finish/fail/cancel/retry/get/list/recoverStale）
+ */
 export async function openAuditQueue(
   file: string,
   options: Partial<AuditQueueOptions> = {},
 ): Promise<AuditQueue> {
   const opts: AuditQueueOptions = {
     maxJobs: 50,
+    // 默认用真实时间；测试可注入固定时钟
     now: () => Date.now(),
+    // 默认 ID：job_ 前缀 + 时间戳（36 进制）+ 随机串
     newId: () => `job_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
     ...options,
   };
@@ -168,6 +179,7 @@ export async function openAuditQueue(
   // 链不断：一次写失败不毒化后续写；调用方仍拿到本次写的真实结果。
   let persistChain: Promise<void> = Promise.resolve();
 
+  // 队列快照落盘：按调用顺序串行写，旧快照不许覆盖新快照；一次写失败不毒化后续写
   async function persist(): Promise<void> {
     const payload: QueueFile = { version: 1, jobs };
     // 目录创建、临时文件 + 改名、失败清理都在注入的实现里（见 file-store.ts）
@@ -177,6 +189,7 @@ export async function openAuditQueue(
     await run;
   }
 
+  // 任务数超上限时，按 createdAt 淘汰最旧的已完成/失败/取消任务
   function evictIfNeeded(): void {
     if (jobs.length <= opts.maxJobs) return;
     const removable = jobs
@@ -189,6 +202,7 @@ export async function openAuditQueue(
   }
 
   const queue: AuditQueue = {
+    // 入队：按幂等键复用在途任务，否则新建 pending 任务并落盘
     async enqueue({ slug, urls }) {
       const idempotencyKey = createHash("sha256")
         .update(slug + "\n" + [...urls].sort().join("\n"))
@@ -217,6 +231,7 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 领取一个待跑任务并置为 running；领取前先回收僵死任务
     async claim(staleMs = DEFAULT_STALE_MS) {
       await queue.recoverStale(staleMs);
       const now = opts.now();
@@ -231,6 +246,7 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 保存任务进度：更新 updatedAt 后原子落盘
     async save(job) {
       job.updatedAt = opts.now();
       const idx = jobs.findIndex((j) => j.id === job.id);
@@ -240,6 +256,7 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 任务完成：置为 done 并落盘；找不到返回 null
     async finish(id) {
       const job = jobs.find((j) => j.id === id);
       if (!job) return null;
@@ -249,6 +266,7 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 任务失败：置为 failed，错误信息截断到前 300 字符后保存
     async fail(id, error) {
       const job = jobs.find((j) => j.id === id);
       if (!job) return null;
@@ -259,6 +277,7 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 取消任务：done 不可取消；running 置 canceled 后 worker 下一批落盘时停下
     async cancel(id) {
       const job = jobs.find((j) => j.id === id);
       if (!job || job.state === "done") return null;
@@ -268,6 +287,7 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 重试失败/取消的任务：重置为 pending，保留已测结果，按指数退避排期；超轮次返回 null
     async retry(id, maxAttempts = 3) {
       const job = jobs.find((j) => j.id === id);
       if (!job || (job.state !== "failed" && job.state !== "canceled")) return null;
@@ -281,14 +301,17 @@ export async function openAuditQueue(
       return job;
     },
 
+    // 按 id 取任务，找不到返回 null
     async get(id) {
       return jobs.find((j) => j.id === id) ?? null;
     },
 
+    // 列出全部任务，按创建时间倒序
     async list() {
       return [...jobs].sort((a, b) => b.createdAt - a.createdAt);
     },
 
+    // 回收僵死的 running 任务（超过 staleMs 未更新），重置为 pending 并返回被回收的 id
     async recoverStale(staleMs = DEFAULT_STALE_MS) {
       const cutoff = opts.now() - staleMs;
       const revived: string[] = [];

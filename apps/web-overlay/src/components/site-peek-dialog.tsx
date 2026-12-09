@@ -45,6 +45,13 @@ interface SitePeekDialogProps {
   isPinnedInCategory?: boolean
   onTogglePinInCategory?: (siteId: string) => void
   /**
+   * 速览坞钉选：与卡片上的 Zap 按钮同源（pinToSpeedDial / unpinFromSpeedDial）。
+   * 返回本次操作的结果，弹窗据此 toast——坞满 9 个时不谎报成功。
+   * 不传则不渲染钉入按钮（其它入口的弹窗没有速览坞上下文）。
+   */
+  isSpeedDialPinned?: boolean
+  onToggleSpeedDialPin?: (siteId: string) => 'pinned' | 'unpinned' | 'full'
+  /**
    * 关闭时接管焦点归还。Radix 默认把焦点还给 DialogTrigger，本仓库的速览
    * 没有 Trigger（由卡片键盘触发），默认行为会把焦点丢到 body；
    * 交给调用方按需还原到触发它的那张卡片上。
@@ -52,6 +59,17 @@ interface SitePeekDialogProps {
   onCloseAutoFocus?: (event: Event) => void
 }
 
+/**
+ * 站点速览弹窗：站点简介、视觉图、雷达图、实时延迟与举报。
+ * @param item 速览的站点
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param categoryId 首页分类 id（仅首页卡片打开时有）
+ * @param isPinnedInCategory 是否已在分类内置顶
+ * @param onTogglePinInCategory 分类内置顶切换回调
+ * @param onCloseAutoFocus 关闭后焦点回调
+ * @returns 站点速览弹窗
+ */
 export function SitePeekDialog({
   item,
   open,
@@ -59,6 +77,8 @@ export function SitePeekDialog({
   categoryId,
   isPinnedInCategory = false,
   onTogglePinInCategory,
+  isSpeedDialPinned = false,
+  onToggleSpeedDialPin,
   onCloseAutoFocus,
 }: SitePeekDialogProps) {
   const { toast } = useToast()
@@ -81,6 +101,28 @@ export function SitePeekDialog({
     toast({
       title: res.ok ? '📌 已固定到工作台' : '固定提示',
       description: res.message,
+    })
+  }
+  /**
+   * 速览坞钉选（2026-12-01 进化轮）：手机正常态的唯一钉入入口——
+   * 卡片上的 Zap 按钮只在 DIY 编辑态渲染，速览弹窗里补上这一颗，
+   * 用户不用进编辑态就能把正在看的站钉到首屏速览坞。
+   * 钉入后故意不关弹窗：用户要能原地看到按钮翻成「已钉入」态、
+   * 并一键取消钉入；照抄 handleHideSite 那样钉完就关弹窗会
+   * 把这条路断掉。满 9 个时 toggle 返回 'full'，这里如实提示不谎报成功。
+   */
+  const handleToggleSpeedDialPin = () => {
+    if (!item || !onToggleSpeedDialPin) return
+    const res = onToggleSpeedDialPin(item.id)
+    if (res === 'full') {
+      toast({
+        title: '速览坞已满（9 个）',
+        description: '先从速览坞移出一个站点，再钉入新站。',
+      })
+      return
+    }
+    toast({
+      title: res === 'pinned' ? `📌 已钉入速览坞：${item.title}` : `已从速览坞移除：${item.title}`,
     })
   }
   const handleHideSite = () => {
@@ -151,6 +193,7 @@ export function SitePeekDialog({
     workspaces?: string[]
   } | null>(null)
 
+  // 拉取站点视觉图：进行中重复调用忽略
   const fetchVisual = async () => {
     if (!item?.id || visualLoading) return
     setVisualLoading(true)
@@ -169,6 +212,7 @@ export function SitePeekDialog({
     }
   }
 
+  // 拉取站点雷达图：进行中重复调用忽略
   const fetchRadar = async () => {
     if (!item?.id || radarLoading) return
     setRadarLoading(true)
@@ -270,6 +314,7 @@ export function SitePeekDialog({
   const actions = siteDetail?.actions ?? item.actions
   const relations = siteDetail?.relations ?? item.relations
 
+  // 测站点实时延迟：进行中重复点击忽略，探针异常时给未连通反馈
   const handleLivePing = async () => {
     if (!item?.href || isPinging) return
     setIsPinging(true)
@@ -311,12 +356,14 @@ export function SitePeekDialog({
     setReportFormOpen(true)
   }
 
+  // 勾选 / 取消举报类型
   const toggleReportKind = (kind: SiteReportKind) => {
     setReportKinds((prev) =>
       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
     )
   }
 
+  // 取消举报：提交中不响应，关闭表单并清空错误
   const cancelReport = () => {
     if (reportSubmitting) return
     setReportFormOpen(false)
@@ -354,6 +401,7 @@ export function SitePeekDialog({
     }
   }
 
+  // 提交站点快捷操作：按模板拼目标地址，仅允许 http/https 深链
   const handleActionSubmit = (action: SiteAction, e?: React.FormEvent) => {
     e?.preventDefault()
     const val = actionInputs[action.id] || ''
@@ -429,6 +477,20 @@ export function SitePeekDialog({
                 >
                   <Pin className={isPinnedInCategory ? 'w-3.5 h-3.5 fill-amber-500 text-amber-500' : 'w-3.5 h-3.5'} />
                   <span className="hidden sm:inline">{isPinnedInCategory ? '取消置顶' : '置顶'}</span>
+                </Button>
+              ) : null}
+              {onToggleSpeedDialPin ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={isSpeedDialPinned}
+                  className="gap-1.5 min-h-11 px-3 shadow-2xs font-medium text-xs border-border/70"
+                  title={isSpeedDialPinned ? '从首屏速览坞取消固定' : '📌 钉入首屏速览坞'}
+                  aria-label={isSpeedDialPinned ? `从速览坞取消固定：${item.title}` : `钉入速览坞：${item.title}`}
+                  onClick={handleToggleSpeedDialPin}
+                >
+                  <Zap className={isSpeedDialPinned ? 'w-3.5 h-3.5 fill-amber-500 text-amber-500' : 'w-3.5 h-3.5'} />
+                  <span className="hidden sm:inline">{isSpeedDialPinned ? '取消钉入' : '钉入速览坞'}</span>
                 </Button>
               ) : null}
               <FavoriteButton

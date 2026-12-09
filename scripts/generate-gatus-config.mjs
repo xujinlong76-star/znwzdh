@@ -61,10 +61,16 @@ export const LOOSE_CONDITIONS = [
 const CONDITION_RE =
   /^\[(STATUS|RESPONSE_TIME|CERTIFICATE_EXPIRATION|DOMAIN_EXPIRATION)\] (==|!=|<=|>=|<|>) (any\([0-9, ]+\)|[0-9]+[a-z]*)$/;
 
+/**
+ * 取 URL 的域名（去 www）。
+ * @param href 链接
+ * @returns 域名
+ */
 export function hostnameOf(href) {
   return new URL(href).hostname.replace(/^www\./, "");
 }
 
+// 判断链接是否为 https
 function isHttps(href) {
   return href.startsWith("https://");
 }
@@ -77,6 +83,7 @@ export function loadListFile(path) {
   return new Set(raw.map((v) => String(v).trim()).filter(Boolean));
 }
 
+// 判断链接是否在清单里：整链接命中，或域名命中；非法 URL 返回 false
 function matchesList(list, href) {
   if (list.size === 0) return false;
   if (list.has(href)) return true;
@@ -100,6 +107,7 @@ export function loadNavigation(inputPath) {
   for (const cat of categories) {
     const group = cat.title;
     if (typeof group !== "string" || group === "") throw new Error(`大类缺少 title：${JSON.stringify(cat.id)}`);
+    // 收集一组导航条目，带上分组信息
     const collect = (items) => {
       for (const item of items ?? []) sites.push({ group, ...item });
     };
@@ -109,6 +117,13 @@ export function loadNavigation(inputPath) {
   return sites;
 }
 
+/**
+ * 由导航站点生成 Gatus 监控端点：校验 title/href 必填且为 http(s)，按 https/loose/slow 定监控条件，同组重名加域名后缀。
+ * @param sites 导航站点
+ * @param slowList 慢站清单
+ * @param looseList 宽松组清单
+ * @returns 端点列表；校验失败抛错
+ */
 export function buildEndpoints(sites, { slowList = new Set(), looseList = new Set() } = {}) {
   const seenNames = new Map(); // group -> Set<name>
   const endpoints = [];
@@ -164,6 +179,7 @@ export function buildEndpoints(sites, { slowList = new Set(), looseList = new Se
   return endpoints;
 }
 
+// 取端点的监控级别：loose / strict-https / strict-http
 function endpointClass(ep) {
   if (ep.loose) return "loose";
   return ep.https ? "strict-https" : "strict-http";
@@ -208,6 +224,7 @@ function q(value) {
   return JSON.stringify(value);
 }
 
+// 把一组行统一缩进指定空格（空行不缩进）
 function indentLines(lines, spaces) {
   const pad = " ".repeat(spaces);
   return lines.map((line) => (line === "" ? line : pad + line));
@@ -329,6 +346,11 @@ export function validateYamlText(yaml, endpoints) {
   return true;
 }
 
+/**
+ * 汇总端点统计报告：总数、分组、https/http、证书与域名条件数、宽松/慢站数等。
+ * @param endpoints 端点列表
+ * @returns 报告对象
+ */
 export function buildReport(endpoints, { inputPath, outputPath, slowListGiven, looseListGiven }) {
   const https = endpoints.filter((ep) => ep.https).length;
   const http = endpoints.length - https;
@@ -355,6 +377,11 @@ export function buildReport(endpoints, { inputPath, outputPath, slowListGiven, l
   };
 }
 
+/**
+ * 解析命令行参数：--input/--output/--slow-list/--loose-list/--json/--help；未知参数或缺值抛错。
+ * @param argv 参数列表
+ * @returns 解析后的参数
+ */
 export function parseArgs(argv) {
   const args = { input: "apps/web-overlay/src/navsphere/content/navigation.json", output: "gatus-config.yaml", json: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -373,6 +400,7 @@ export function parseArgs(argv) {
   return args;
 }
 
+// 打印 Gatus 配置生成报告：站点总数、https/http、条件数与重名后缀数
 function printReport(report) {
   console.log(`Gatus 配置生成完成：${report.output}`);
   console.log(`  站点总数：${report.total}（大类 ${report.groups} 个）`);
@@ -384,6 +412,10 @@ function printReport(report) {
   console.log(`  同组重名加后缀：${report.suffixedNames}`);
 }
 
+/**
+ * 入口：读导航 JSON 生成 Gatus 监控配置 YAML；输入/清单读失败或端点校验失败返回 2。
+ * 写输出文件（写盘操作）。
+ */
 function main(argv) {
   let args;
   try {

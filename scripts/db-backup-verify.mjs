@@ -35,6 +35,7 @@ const REQUIRED_TABLES = ["categories", "sites", "tags", "site_tags", "events", "
 /** 对外报告行数的表（与 REQUIRED_TABLES 对齐，便于 --baseline 直接比值） */
 const COUNT_TABLES = REQUIRED_TABLES;
 
+// 解析命令行参数：--file/--baseline/--max-age-hours/--json/--require-manifest；未知参数退出 1
 function parseArgs(argv) {
   const args = { file: null, baseline: null, maxAgeHours: 26, json: false, requireManifest: false };
   for (let i = 2; i < argv.length; i++) {
@@ -61,6 +62,7 @@ function parseArgs(argv) {
   return args;
 }
 
+// 取备份目录下最新的 navhub-*.db 文件；目录不存在或无文件返回 null
 function newestBackup(dir) {
   if (!existsSync(dir)) return null;
   const files = readdirSync(dir)
@@ -90,6 +92,7 @@ try {
 const resolved = args.file ?? newestBackup(path.join(ROOT, "data/backups"));
 const file = resolved ? path.resolve(ROOT, resolved) : "";
 const failures = [];
+// 记一条校验失败信息
 const fail = (msg) => failures.push(msg);
 
 const result = {
@@ -110,6 +113,7 @@ const result = {
   failures,
 };
 
+// 统计各核心表的行数；不可读的表记 null 并记一条失败
 function countAll(db) {
   const counts = {};
   for (const table of COUNT_TABLES) {

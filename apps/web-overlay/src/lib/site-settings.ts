@@ -34,7 +34,7 @@ export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number]
 export const FEATURE_KEYS = [...HOME_SECTION_KEYS, 'heroDeck', 'xiaomaomao'] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
-export interface SiteSettingsExtra {
+interface SiteSettingsExtra {
   basic: {
     /** 分享卡大图（1200×630）。缺省时用 /og-default.png */
     ogImage?: string
@@ -143,6 +143,7 @@ export function pwaAssetPattern(kind: PwaAssetKind): RegExp {
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g
 
+// 清洗文本设置值：非字符串返回 undefined，控制字符去掉、截断到上限，空值返回 undefined
 function text(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.replace(CONTROL_CHARS, '').trim()
@@ -150,6 +151,7 @@ function text(value: unknown, max: number): string | undefined {
   return trimmed.slice(0, max)
 }
 
+// 清洗资源地址设置值：只接受符合资源地址格式的文本，否则返回 undefined
 function asset(value: unknown): string | undefined {
   const raw = text(value, 500)
   if (!raw) return undefined

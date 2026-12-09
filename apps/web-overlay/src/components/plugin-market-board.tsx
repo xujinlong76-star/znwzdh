@@ -28,7 +28,7 @@ import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
 import { getIdentity } from '@/lib/identity'
 import { PluginCard } from '@/components/plugins/plugin-card'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
-import { applyMarketplaceListLoad, mergeSilentSync, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
+import { applyMarketplaceListLoad, mergeSilentSync, shouldSilentSyncFirstLoad, type MarketplaceFilterSet, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
 import dynamic from 'next/dynamic'
 
 const PluginInstallModal = dynamic(
@@ -108,6 +108,13 @@ const TOPIC_COLLECTIONS = [
   { id: 'bundle', title: '🧩 精选组合包', kind: 'bundle' },
 ] as const
 
+/**
+ * 按当前筛选条件反推应高亮的专题 id：搜索词优先，其次是类型，再次是排序。
+ * @param kind 当前插件类型筛选
+ * @param q 当前搜索词
+ * @param sort 当前排序
+ * @returns 匹配到的专题 id；匹配不到返回空串
+ */
 export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceSort): string {
   if (q) {
     const qTopic = TOPIC_COLLECTIONS.find((t) => 'q' in t && t.q === q)
@@ -145,7 +152,7 @@ const KIND_LABELS: Record<string, string> = {
 // 标签云与 0 结果空态共用同一份，避免两处各写一套 drift。
 const HOT_TAGS = ['主题', '组合包', '深色', '工作台', '搜索', 'AI', '生活'] as const
 
-export interface PluginMarketBoardProps {
+interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
   initialItems: HubPluginItem[] | null
   initialTotal: number
@@ -161,6 +168,16 @@ export interface PluginMarketBoardProps {
   } | null
 }
 
+/**
+ * 插件市场主板：插件列表、类型与搜索筛选、星标筛选、三榜排行与加载更多。
+ * 筛选只改写地址栏（replaceState），刷新后仍能还原条件；取数失败不写空兜底。
+ * @param initialItems 服务端直出的首屏插件
+ * @param initialTotal 插件总数
+ * @param initialFeatured 精选插件
+ * @param initialRankings 各榜单排行
+ * @param initialQ 初始搜索词
+ * @returns 插件市场整页
+ */
 export function PluginMarketBoard({
   initialItems,
   initialTotal,
@@ -262,11 +279,31 @@ export function PluginMarketBoard({
   // 取数失败静默为空，不挡主空态。
   const [related, setRelated] = useState<HubPluginItem[]>([])
 
+  // 首帧筛选快照（地址栏解析值）：首载静默同步只在筛选未变时成立，
+  // 用户抢在首载 effect 前改了筛选就必须走替换加载（见
+  // shouldSilentSyncFirstLoad）。popstate 不更新快照——后退/前进是
+  // 新的筛选意图，同样不该被静默合并吞掉。
+  const initialFiltersRef = useRef<MarketplaceFilterSet | null>(null)
+  // 最新筛选（每次渲染刷新）：在途静默同步落地时凭此识别筛选是否已变，
+  // 变了就丢弃静默结果——否则它会把总数改回未筛选口径（列表已是筛选
+  // 结果、计数却说「共 4 个」）。
+  const latestFiltersRef = useRef<MarketplaceFilterSet>({ kind, q, sort, starred: starredOnly })
+  latestFiltersRef.current = { kind, q, sort, starred: starredOnly }
+
   // 统一搜索会深链到 /marketplace?q=...，首次进入必须先从地址栏恢复筛选；
   // 监听 popstate 让浏览器前进/后退也能回到同一组条件。
   useEffect(() => {
+    // 把地址栏筛选条件同步到 state；首次挂载认领水合前用户已敲进搜索框的文字
     const syncFromUrl = (adoptDomValue: boolean) => {
       const parsed = parseMarketplaceFilters(window.location.search)
+      if (adoptDomValue && initialFiltersRef.current === null) {
+        initialFiltersRef.current = {
+          kind: parsed.kind,
+          q: parsed.q,
+          sort: parsed.sort,
+          starred: parsed.starred,
+        }
+      }
       // 先读 DOM 再覆盖：水合前用户敲的字还留在框里，setSearchInput 会按
       // 地址栏把它覆盖掉，读晚了就再也拿不回来（实测：读在覆盖后恒为 ''）。
       const domValue = adoptDomValue ? (searchInputRef.current?.value.trim() ?? '') : ''
@@ -286,6 +323,7 @@ export function PluginMarketBoard({
     }
     syncFromUrl(true)
     setFiltersReady(true)
+    // 浏览器前进/后退时按地址栏重新同步筛选，不认领输入框残留的旧文字
     const onPopState = () => syncFromUrl(false)
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -316,6 +354,7 @@ export function PluginMarketBoard({
         if (!append) setNotice(null)
       }
       let failed = false
+      // 取数降级时记失败并提示；静默同步不弹提示
       const onDegraded = (error: unknown) => {
         failed = true
         if (!silent) setNotice(describeDegrade(error, '插件市场'))
@@ -342,6 +381,17 @@ export function PluginMarketBoard({
       // 静默成功走合并（silentMerge）而非替换：SSR 已种全量，替换会把列表
       // 闪成一页（83→30 张卡），且与水合抢跑会抛 React #418。
       setList((prev) => {
+        // 静默同步在途时筛选已变：这份结果是旧筛选口径，丢弃（筛选
+        // 变化自己会触发替换加载），否则总数会被改回未筛选口径。
+        if (
+          silent &&
+          !shouldSilentSyncFirstLoad(
+            { kind, q, sort, starred: starredOnly },
+            latestFiltersRef.current,
+          )
+        ) {
+          return prev
+        }
         const next = applyMarketplaceListLoad(prev, res, { failed, append, silent, silentMerge: mergeSilentSync })
         const items = overlayPatched(next.items, patchSeqAtIssue)
         return items === next.items ? next : { ...next, items }
@@ -364,7 +414,16 @@ export function PluginMarketBoard({
     if (!filtersReady) return
     if (skipFirstLoad.current) {
       skipFirstLoad.current = false
-      void load(0, false, true)
+      // 静默同步只补身份态，前提是 SSR 种子与当前筛选一致；用户抢在
+      // 首载前改了筛选（移动端冷启动点选类型实测），合并语义会把
+      // 筛选结果吞掉、列表停在未筛选种子上，必须改走替换加载。
+      const silent = shouldSilentSyncFirstLoad(initialFiltersRef.current, {
+        kind,
+        q,
+        sort,
+        starred: starredOnly,
+      })
+      void load(0, false, silent)
       return
     }
     void load(0, false)
@@ -464,6 +523,7 @@ export function PluginMarketBoard({
     }
   }, [filtersReady, loading, list.items.length, list.loadFailed, hasFilter, starredOnly, overlayPatched])
 
+  // 榜单标题去括号后缀：括号前至少 4 字才截断，否则保留原名
   function cleanLeaderboardTitle(name: string): string {
     const match = name.match(/^([^\(（]+)[\(（]/)
     if (match && match[1].trim().length >= 4) {
@@ -493,6 +553,7 @@ export function PluginMarketBoard({
     },
   ]
 
+  // 点专题胶囊：切到对应筛选并退出星标筛选，「全部插件」回到默认排序
   const handleTopicClick = (topic: typeof TOPIC_COLLECTIONS[number]) => {
     // 专题是通用视图：切专题即退出星标筛选
     setStarredOnly(false)
@@ -729,7 +790,7 @@ export function PluginMarketBoard({
                     setSearchInput('')
                     setQ('')
                   }}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -778,7 +839,7 @@ export function PluginMarketBoard({
                     setSearchInput(`#${tag}`)
                   }
                 }}
-                className={`px-2 py-0.5 rounded-md text-[11px] transition-all ${
+                className={`min-h-6 px-2.5 py-1 rounded-md text-[11px] transition-all ${
                   isSelected
                     ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
                     : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40'
@@ -962,7 +1023,7 @@ export function PluginMarketBoard({
                               setSearchInput(`#${tag}`)
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-md text-[11px] transition-all ${
+                          className={`min-h-6 px-2.5 py-1 rounded-md text-[11px] transition-all ${
                             isSelected
                               ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
                               : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40'

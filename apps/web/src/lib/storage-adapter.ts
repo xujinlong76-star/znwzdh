@@ -53,6 +53,18 @@ export interface StorageAdapter {
    * 只有 http 适配器实现；其它后端没有版本列，返回 null 由调用方降级为「不做版本校验」。
    */
   version?(path: string): Promise<number | null>;
+  /**
+   * 写入品牌资产文档（R11 正规入口）。
+   * http 适配器走中枢 POST /api/site/asset（服务端复验 magic bytes 并自算
+   * sha256 拼名）；其它后端没有中枢校验层，调用方回退普通 write。
+   */
+  writeAsset?(asset: {
+    kind: string;
+    mime: string;
+    data: string;
+    width?: number | null;
+    height?: number | null;
+  }): Promise<{ name: string; url: string; sha256: string }>;
 }
 
 export class StorageError extends Error {
@@ -72,6 +84,7 @@ export class StorageError extends Error {
    */
   readonly unreachable: boolean;
 
+  // 存储错误的构造：错误名固定为 StorageError，附状态码与是否不可达标记
   constructor(message: string, status?: number, unreachable = false) {
     super(message);
     this.name = "StorageError";
@@ -80,6 +93,11 @@ export class StorageError extends Error {
   }
 }
 
+/**
+ * 按 STORAGE_ADAPTER 环境变量解析存储后端类型。
+ * @param env 环境变量表，默认 process.env
+ * @returns github/http/sqlite 三者之一；非法值抛 StorageError
+ */
 export function resolveAdapterKind(env: Record<string, string | undefined> = process.env): StorageAdapterKind {
   const raw = (env.STORAGE_ADAPTER ?? "http").toLowerCase();
   if (raw === "github" || raw === "http" || raw === "sqlite") return raw;
@@ -102,7 +120,12 @@ export interface HttpAdapterOptions {
    */
   cooldownMs?: number;
   /**
-   * 读请求的 Next Data Cache 有效期（秒）。0 = 禁用（保持每次实时读中枢）。
+   * 读请求的 Next Data Cache 有效期（秒）。0 = 近实时档：可缓存读用
+   * 1 秒下限（REALTIME_FLOOR_REVALIDATE_S），不再是纯 no-store——
+   * 纯 no-store 在静态/ISR 路由会触发 static-to-dynamic 错误把整页
+   * 冻结在构建期快照上（2026-12-05 实证，catch 后改缓存重试也救不回，
+   * Next 已记录动态 bailout）。1 秒下限让静态路由可正常再生成、
+   * 写入后至多约 1 秒可见；豁免大文档与 version 读仍是真 no-store。
    *
    * 解决的问题：没有它时每个 SSR 请求都同步打一次中枢——Googlebot 抓一次
    * 就是一次全量读取，标签云/目录页的爬虫突发还会放大成并发读；带上
@@ -120,12 +143,19 @@ export interface HttpAdapterOptions {
    * 注意：只给 GET 读加，写（PUT）永远不过缓存；超过 2MB 缓存上限的大文档
    * 连读也不过（见 DATA_CACHE_EXEMPT_FILES）——它们的条目写不进缓存，却会
    * 让上一次写进去的旧快照被无限期当成新数据。
+   *
+   * revalidateS=0 的例外：静态/ISR 路由的再生成不允许 no-store fetch，
+   * Next 会抛 dynamic-usage 错误。此时可缓存的读改用 1 秒 Data Cache
+   * （REALTIME_FLOOR_REVALIDATE_S），否则整页冻结在构建期快照上、
+   * 且会被误判为中枢不可达。豁免大文档与 version 读仍是真 no-store：
+   * 它们出现在静态上下文时按「非连接故障」抛错回退，不跳闸熔断。
    */
   revalidateS?: number;
   /**
-   * 读请求的 Data Cache 标签（可选）。只在真的进 Data Cache（revalidateS > 0）
-   * 时附加：写侧按标签 revalidateTag 才能让「保存后刷新即见新值」与
-   * 「ISR 页面保持静态」同时成立——没有标签的条目只能等 revalidate 窗口过期。
+   * 读请求的 Data Cache 标签（可选）。可缓存读（revalidateS > 0 与
+   * revalidateS=0 的 1 秒近实时档）都会附加：写侧按标签 revalidateTag
+   * 才能让「保存后刷新即见新值」与「ISR 页面保持静态」同时成立——
+   * 没有标签的条目只能等 revalidate 窗口过期。
    */
   tags?: string[];
 }
@@ -210,10 +240,53 @@ function warnIfNavigationNearCacheLimit(path: string, data: unknown): void {
   }
 }
 
+// 判断该 URL 是否豁免 Data Cache（超限大文档须实时读）
 function isDataCacheExempt(url: string): boolean {
   return DATA_CACHE_EXEMPT_FILES.some((name) => url.includes(name));
 }
 
+/**
+ * 静态/ISR 渲染上下文拒绝 no-store fetch 时 Next 抛出的错误（请求根本没
+ * 发出去，中枢活不活与它无关）。两种形态：构建/再生成期的
+ * `Dynamic server usage: Route ... couldn't be rendered statically ...` 与
+ * 运行时的 `Page changed from static to dynamic at runtime ...`。
+ *
+ * 这类错误绝不能按连接级故障处理：旧实现把「fetch 自身抛出」一律跳闸
+ * 熔断，于是 revalidateS=0 的部署（E2E prod 栈）在 ISR 首页的每次再生成
+ * 都误报「中枢不可达」、回退构建期基线，播种的分类永远渲染不出来
+ * （2026-12-05 first-visit-settings AC-3.2/3.3 空库必败）。
+ */
+function isDynamicServerUsageError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const digest = (err as Error & { digest?: unknown }).digest;
+  if (digest === "DYNAMIC_SERVER_USAGE") return true;
+  const message = err.message;
+  return (
+    message.includes("Dynamic server usage") ||
+    message.includes("changed from static to dynamic") ||
+    message.includes("couldn't be rendered statically")
+  );
+}
+
+/**
+ * revalidateS=0（「实时读」档）时可缓存读实际使用的 Data Cache 有效期（秒）。
+ *
+ * 为什么 0 不再等于纯 no-store：静态/ISR 路由的再生成不允许 no-store
+ * fetch，Next 会抛 static-to-dynamic 错误把整页冻结在构建期快照上；
+ * 而且事后 catch 再改缓存重试也救不回来——Next 已记录这次动态 bailout，
+ * 渲染收尾仍会重抛（2026-12-05 prod E2E 实证：播种分类 60 秒内始终
+ * 渲染不出来）。所以「实时」在可缓存读上落地为 1 秒缓存：静态路由能
+ * 正常再生成，写入后至多约 1 秒可见，且仍带失效标签，Web 写侧
+ * revalidateTag 可立即失效。豁免大文档与 version 读不走这条（仍 no-store）。
+ */
+const REALTIME_FLOOR_REVALIDATE_S = 1;
+
+
+/**
+ * 创建 HTTP 存储适配器：读写走中枢 /api/storage，读请求进 Data Cache，连接级故障触发熔断冷静期。
+ * @param opts 适配器选项（中枢地址、fetch 实现、超时、冷静期、缓存秒数与标签）
+ * @returns HTTP 存储适配器
+ */
 export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
   const base = opts.baseUrl.replace(/\/$/, "");
   const doFetch = opts.fetchImpl ?? fetch;
@@ -242,7 +315,9 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   /** 连接级故障：跳闸并抛出（告警按窗口去重） */
   function tripOnConnectionFailure(reason: string): never {
-    const now = Date.now();
+    // 单调时钟算冷静期（时长比较与墙钟等价；Cache Components 预渲染
+    // 路径不允许 Date.now()，performance.now() 可用）。
+    const now = performance.now();
     if (now >= unreachableUntil) {
       console.warn(
         cooldownMs > 0
@@ -266,7 +341,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   /** 冷静期内不发新连接，直接以连接级错误快速失败 */
   function throwIfCoolingDown(): void {
-    if (Date.now() < unreachableUntil) {
+    if (performance.now() < unreachableUntil) {
       throw new StorageError(
         "山羊胡中枢不可达（" + base + "，连接冷静期内，跳过连接尝试）",
         undefined,
@@ -289,6 +364,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     return h;
   };
 
+  // HTTP 适配器的核心请求：读进 Data Cache（可按标签失效），连接级故障跳闸熔断，非 2xx 与非法 JSON 抛 StorageError
   async function call(
     url: string,
     init: RequestInit,
@@ -296,34 +372,71 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
   ): Promise<unknown> {
     const isBigPayload = url.includes("videos.json") || url.includes("resource-metadata.json");
     const effectiveTimeout = isBigPayload ? Math.max(timeout, 30_000) : timeout;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), effectiveTimeout);
     // 读请求（GET/无 method）才进 Data Cache；写不过缓存。
     // next 是 Next 对 fetch 的扩展字段，非 Next 环境（脚本/测试的 fetchImpl）忽略。
     const isRead = !init.method || init.method.toUpperCase() === "GET";
     // noStore 用于「必须实时」的读：版本号（乐观并发的判据）绝不能吃 60s 缓存，
     // 否则客户端会拿着过时版本去写，白撞一次 409。
     // 超限大文档（videos 等）同样必须实时读，理由见 DATA_CACHE_EXEMPT_FILES。
-    const useDataCache = isRead && revalidateS > 0 && !opts.noStore && !isDataCacheExempt(url);
+    // 其余读一律进 Data Cache：revalidateS=0 的「实时档」用 1 秒下限
+    // （REALTIME_FLOOR_REVALIDATE_S），纯 no-store 在静态/ISR 路由会触发
+    // static-to-dynamic 冻结，catch 后重试也救不回。
+    const useDataCache = isRead && !opts.noStore && !isDataCacheExempt(url);
+    const effectiveRevalidateS = revalidateS > 0 ? revalidateS : REALTIME_FLOOR_REVALIDATE_S;
     // 静态标签（构造时给定，用于「整类内容一起失效」）与按路径标签合并去重：
     // 后者是写侧定点失效的抓手，前者保留给需要批量失效的部署。
     const effectiveTags = Array.from(new Set([...tags, ...(opts.tags ?? [])]));
+
+    async function fetchOnce(cacheRevalidateS: number | null): Promise<Response> {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+      try {
+        return await doFetch(url, {
+          ...init,
+          headers: headers(),
+          // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
+          // 数据；走 Data Cache 的读不带信号，实时读（no-store）保留超时信号。
+          ...(cacheRevalidateS !== null ? {} : { signal: controller.signal }),
+          ...(cacheRevalidateS !== null
+            ? { next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
+            : { cache: "no-store" as const }),
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     let res: Response;
     try {
-      res = await doFetch(url, {
-        ...init,
-        headers: headers(),
-        signal: controller.signal,
-        ...(useDataCache
-          ? { next: { revalidate: revalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
-          : { cache: "no-store" as const }),
-      });
+      res = await fetchOnce(useDataCache ? effectiveRevalidateS : null);
     } catch (err) {
-      // 只有 fetch 自身抛出才算连接级故障。必须与下面的「响应处理」分开
-      // catch：响应体畸形说明中枢活着，不能跳闸、也不能算 unreachable。
-      tripOnConnectionFailure(err instanceof Error ? err.message : String(err));
-    } finally {
-      clearTimeout(timer);
+      if (isDynamicServerUsageError(err)) {
+        // Next 在静态/ISR 上下文里拒绝 no-store fetch：请求没有发出去，
+        // 这不是连接级故障，绝不跳闸熔断（理由见 isDynamicServerUsageError）。
+        const canRetryWithCache =
+          isRead && !useDataCache && !opts.noStore && !isDataCacheExempt(url);
+        if (!canRetryWithCache) {
+          throw new StorageError(
+            "静态/ISR 渲染上下文拒绝 no-store 读取（dynamic server usage），未联系中枢：" +
+              (err instanceof Error ? err.message : String(err)),
+          );
+        }
+        try {
+          res = await fetchOnce(REALTIME_FLOOR_REVALIDATE_S);
+        } catch (retryErr) {
+          if (isDynamicServerUsageError(retryErr)) {
+            throw new StorageError(
+              "静态/ISR 渲染上下文拒绝读取（dynamic server usage），未联系中枢：" +
+                (retryErr instanceof Error ? retryErr.message : String(retryErr)),
+            );
+          }
+          tripOnConnectionFailure(retryErr instanceof Error ? retryErr.message : String(retryErr));
+        }
+      } else {
+        // 只有 fetch 自身抛出才算连接级故障。必须与下面的「响应处理」分开
+        // catch：响应体畸形说明中枢活着，不能跳闸、也不能算 unreachable。
+        tripOnConnectionFailure(err instanceof Error ? err.message : String(err));
+      }
     }
 
     noteSuccess();
@@ -349,6 +462,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   return {
     kind: "http",
+    // HTTP 适配器读文件：GET 中枢存储接口，按路径打标签供写侧定点失效
     async read(path: string) {
       throwIfCoolingDown();
       // 每个内容路径一个独立标签：写侧按同一标签 revalidateTag，
@@ -361,6 +475,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       warnIfNavigationNearCacheLimit(path, data);
       return data;
     },
+    // HTTP 适配器写文件：PUT 中枢存储接口，带提交信息与乐观并发版本号
     async write(path: string, content: string, message: string, writeOpts?: StorageWriteOptions) {
       throwIfCoolingDown();
       const body = JSON.stringify({
@@ -377,6 +492,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       const res = (await call(base + "/api/storage", { method: "PUT", body })) as { note?: string; version?: number };
       return { ok: true, note: res?.note, version: res?.version };
     },
+    // HTTP 适配器读版本号：必须实时读（noStore），吃缓存会让客户端拿旧版本去写
     async version(path: string) {
       throwIfCoolingDown();
       // 版本号必须实时：它是乐观并发的判据，吃缓存会让客户端拿旧版本去写、白撞 409
@@ -386,6 +502,24 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
         { noStore: true },
       )) as { version?: number | null };
       return typeof res?.version === "number" ? res.version : null;
+    },
+    // HTTP 适配器写品牌资产：走中枢 POST /api/site/asset，通用 PUT 对资产目录恒 403（R11）
+    async writeAsset(asset) {
+      throwIfCoolingDown();
+      const body = JSON.stringify({
+        kind: asset.kind,
+        mime: asset.mime,
+        data: asset.data,
+        ...(asset.width !== undefined ? { width: asset.width } : {}),
+        ...(asset.height !== undefined ? { height: asset.height } : {}),
+      });
+      const res = (await call(base + "/api/site/asset", { method: "POST", body })) as {
+        name?: string; url?: string; sha256?: string;
+      };
+      if (!res?.name || !res?.url || !res?.sha256) {
+        throw new StorageError("中枢资产上传响应缺少 name/url/sha256");
+      }
+      return { name: res.name, url: res.url, sha256: res.sha256 };
     },
   };
 }
@@ -405,12 +539,18 @@ export interface GithubAdapterOptions {
   fetchImpl?: typeof fetch;
 }
 
+/**
+ * 创建 GitHub 存储适配器：读写走 GitHub Contents API，写时带最新 sha，sha 冲突最多重试 3 次。
+ * @param opts 适配器选项（仓库 owner/repo、分支、读令牌与写令牌获取器）
+ * @returns GitHub 存储适配器
+ */
 export function createGithubAdapter(opts: GithubAdapterOptions): StorageAdapter {
   const doFetch = opts.fetchImpl ?? fetch;
   const branch = opts.branch ?? "main";
 
   return {
     kind: "github",
+    // GitHub 适配器读文件：Contents API 取原始内容；404 返回空结构而不是抛错
     async read(path: string) {
       const url = "https://api.github.com/repos/" + opts.owner + "/" + opts.repo + "/contents/" + path + "?ref=" + branch;
       const res = await doFetch(url, {
@@ -428,6 +568,7 @@ export function createGithubAdapter(opts: GithubAdapterOptions): StorageAdapter 
           void res.body?.cancel().catch(() => { /* 连接已断开，无需处理 */ }); throw new StorageError("GitHub 读取失败 " + res.status + "：" + path, res.status); }
       return res.json();
     },
+    // GitHub 适配器写文件：取最新 sha 后提交 base64 内容，sha 冲突时指数退避重试
     async write(path: string, content: string, message: string) {
       const token = await opts.getWriteToken();
       if (!token) throw new StorageError("未登录，无法写入 GitHub 仓库");
@@ -488,10 +629,12 @@ export function createSqliteAdapter(load: () => Promise<{
 }>): StorageAdapter {
   return {
     kind: "sqlite",
+    // 懒加载适配器读文件：按需 import 存储模块后转发
     async read(path: string) {
       const mod = await load();
       return mod.readStoragePath(path);
     },
+    // 懒加载适配器写文件：按需 import 存储模块后转发
     async write(path: string, content: string) {
       const mod = await load();
       return mod.writeStoragePath(path, content);

@@ -17,7 +17,7 @@
 import { isValidElement, type ComponentType, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-export interface EmptyStateProps {
+interface EmptyStateProps {
   /**
    * 语义图标：两种传法。
    *   - 客户端调用方：传 lucide 组件（如 Flame），由本组件统一套尺寸与主色；
@@ -67,6 +67,16 @@ function isComponentType(
   return true
 }
 
+/**
+ * 空态：图标、标题、描述与操作按钮。
+ * @param icon 图标
+ * @param title 标题
+ * @param description 描述
+ * @param action 操作按钮
+ * @param iconTone 图标主色（默认 primary）
+ * @param className 追加类名
+ * @returns 空态
+ */
 export function EmptyState({
   icon,
   title,
@@ -75,6 +85,7 @@ export function EmptyState({
   iconTone = 'primary',
   className,
 }: EmptyStateProps) {
+  "use memo"
   // 组件传法由本组件套尺寸与主色；元素传法（服务端调用方）直接渲染，尺寸与主色已由调用方带好；
   // 其余节点（字符串等）原样渲染。
   const Icon = icon

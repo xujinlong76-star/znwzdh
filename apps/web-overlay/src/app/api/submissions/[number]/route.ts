@@ -5,8 +5,9 @@ import { requireAdmin } from '@/lib/admin-guard'
 import { SUBMISSION_LABELS, parseSubmissionFromIssueBody } from '@/types/submission'
 import { getFileContent, commitFile } from '@/lib/github'
 import { guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
+import { decodeBody, readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 const GITHUB_API = 'https://api.github.com'
 const GITHUB_OWNER = process.env.GITHUB_OWNER!
@@ -19,6 +20,7 @@ const HUB_BASE = (
     'http://localhost:8787'
 ).replace(/\/$/, '')
 
+// 取中枢服务 Token（依次试三个环境变量）
 function hubServiceToken(): string | undefined {
   return (
     process.env.NAVHUB_ADMIN_TOKEN ||
@@ -28,6 +30,7 @@ function hubServiceToken(): string | undefined {
   )
 }
 
+// 判断是否配齐 GitHub 投稿通道（owner/repo/PAT）
 function hasGithubChannel(): boolean {
     return Boolean(GITHUB_OWNER && GITHUB_REPO && GITHUB_PAT)
 }
@@ -123,6 +126,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         }
 
         // 获取 Issue 详情
+        // SSRF-26：单个 Issue 很小，10s 超时 + 1MB 上限；超限按上游故障 502。
         const issueResponse = await fetch(
             `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${issueNumber}`,
             {
@@ -130,7 +134,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                     'Authorization': `Bearer ${GITHUB_PAT}`,
                     'Accept': 'application/vnd.github+json',
                     'X-GitHub-Api-Version': '2022-11-28'
-                }
+                },
+                signal: AbortSignal.timeout(10_000),
             }
         )
 
@@ -141,7 +146,18 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             )
         }
 
-        const issue = await issueResponse.json()
+        let issue: { body: string }
+        try {
+            issue = JSON.parse(decodeBody(await readResponseLimited(issueResponse, 1 * 1024 * 1024))) as { body: string }
+        } catch (err) {
+            if (err instanceof UpstreamBodyTooLargeError) {
+                return NextResponse.json(
+                    { success: false, message: '上游响应过大' },
+                    { status: 502 }
+                )
+            }
+            throw err
+        }
         const submissionData = parseSubmissionFromIssueBody(issue.body)
 
         if (!submissionData) {

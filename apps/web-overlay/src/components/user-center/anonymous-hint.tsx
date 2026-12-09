@@ -11,6 +11,15 @@ import Link from 'next/link'
 import { LogIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
+/**
+ * 匿名身份提示：提醒当前是匿名身份，引导登录。
+ * @param title 标题
+ * @param description 描述
+ * @param callbackUrl 登录后回跳地址
+ * @param secondaryHref 次要链接
+ * @param secondaryLabel 次要链接文案
+ * @returns 匿名身份提示
+ */
 export function AnonymousHint({
   title = '当前是匿名身份',
   description,

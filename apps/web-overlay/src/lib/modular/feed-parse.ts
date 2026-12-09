@@ -24,7 +24,7 @@ export interface ParsedFeedItem {
   summary: string | null;
 }
 
-export interface ParsedFeed {
+interface ParsedFeed {
   feedTitle: string | null;
   format: "rss" | "atom" | "rdf" | "unknown";
   items: ParsedFeedItem[];
@@ -67,6 +67,7 @@ export function decodeEntities(input: string): string {
     .replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
 }
 
+// 码点转字符：控制字符、代理区与非法码点直接丢掉（feed 里的噪声）
 function safeFromCodePoint(cp: number): string {
   // 控制字符与代理区码点直接丢掉：feed 里出现它们基本是构造出来的噪声
   if (!Number.isFinite(cp) || cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || (cp >= 0xd800 && cp <= 0xdfff)) return "";
@@ -77,6 +78,7 @@ function safeFromCodePoint(cp: number): string {
   }
 }
 
+// 去掉字符串外层的 CDATA 包裹，没有则原样返回
 function unwrapCdata(raw: string): string {
   const m = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(raw);
   return m ? m[1] ?? "" : raw;
@@ -217,6 +219,7 @@ function atomLink(entry: string): string | null {
   return fallback;
 }
 
+// 按优先级取条目发布时间：pubDate/published/updated/date/lastBuildDate（含 dc: 前缀），解析失败继续找下一个
 function pickDate(entry: string): string | null {
   for (const tag of ["pubDate", "published", "updated", "date", "lastBuildDate"]) {
     const raw = firstTag(entry, tag) ?? firstTag(entry, `dc:${tag}`);
@@ -228,6 +231,11 @@ function pickDate(entry: string): string | null {
   return null;
 }
 
+/**
+ * 取条目作者：Atom 的 author 结构只取 name 子元素；其次 dc:creator 与 itunes:author；最后整块作者文本兜底，均截断 60 字。
+ * @param entry 条目 XML 片段
+ * @returns 作者名，找不到返回 null
+ */
 function pickAuthor(entry: string): string | null {
   // Atom 的 <author> 是一段结构（name + uri + email），整块当作者名会把邮箱端上卡片
   const authorBlock = firstTag(entry, "author");
@@ -249,6 +257,13 @@ function pickAuthor(entry: string): string | null {
   return null;
 }
 
+/**
+ * 由条目 XML 建一条解析结果：无标题返回 null；Atom 取 link 元素，RSS 依次试 link 文本与 rdf:resource/about 属性。
+ * @param block 条目 XML
+ * @param attrs 条目属性串
+ * @param isAtom 是否 Atom 格式
+ * @returns 解析出的条目，无标题返回 null
+ */
 function buildItem(block: string, attrs: string, isAtom: boolean): ParsedFeedItem | null {
   const title = toPlainText(firstTag(block, "title") ?? "").text;
   if (!title) return null;
@@ -277,6 +292,12 @@ function buildItem(block: string, attrs: string, isAtom: boolean): ParsedFeedIte
   };
 }
 
+/**
+ * 解析 RSS/Atom/RDF feed：按格式取条目块，逐条建结果并计 dropped，超 maxItems 截断；NUL 字符先去掉。
+ * @param xml feed 原文
+ * @param opts 最大条目数
+ * @returns 解析结果（标题、格式、条目、丢弃数、是否截断）
+ */
 export function parseFeed(xml: string, opts: { maxItems?: number } = {}): ParsedFeed {
   const maxItems = Math.max(1, Math.min(MAX_FEED_ITEMS, Math.floor(opts.maxItems ?? MAX_FEED_ITEMS)));
   const source = xml.replace(/\0/g, "");

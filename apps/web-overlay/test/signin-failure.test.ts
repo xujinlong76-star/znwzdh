@@ -170,10 +170,11 @@ describe("成功判定：HTTP 200 也可能是失败", () => {
     expect(isSignInSuccess(undefined)).toBe(false);
   });
 
-  it("登录页两个入口都用同一判定，不再只看 res.ok", () => {
+  it("登录页凭证入口用同一判定，不再只看 res.ok", () => {
     const src = pageSource();
     expect(src).not.toContain("if (res?.ok)");
-    expect((src.match(/isSignInSuccess\(res\)/g) || []).length).toBe(2);
+    // 凭证入口调用一次同一判定；一键进入旁路已删除（SEC-02，R49 订正见下方门控守卫）
+    expect((src.match(/isSignInSuccess\(res\)/g) || []).length).toBe(1);
   });
 });
 
@@ -192,26 +193,36 @@ describe("登录页接线", () => {
   it("兜底分支不再「只停止加载、不说话」", () => {
     const src = pageSource();
     expect(src).not.toMatch(/else\s*\{\s*setIsLoading\(false\)\s*\}/);
-    expect(src).not.toMatch(/else\s*\{\s*setIsBypassLoading\(false\)\s*\}/);
   });
 
-  it("每次「停止加载」都必须配一句解释（两个提交入口都一样）", () => {
+  it("每次「停止加载」都必须配一句解释（凭证登录入口）", () => {
     const src = pageSource();
-    const cred = src.slice(src.indexOf("const handleCredentialsSignIn"), src.indexOf("const handleBypassSignIn"));
-    const bypass = src.slice(src.indexOf("const handleBypassSignIn"), src.indexOf("const hasGithub"));
-    for (const [name, body, stop] of [
-      ["handleCredentialsSignIn", cred, /setIsLoading\(false\)/g],
-      ["handleBypassSignIn", bypass, /setIsBypassLoading\(false\)/g],
-    ] as const) {
-      const stops = (body.match(stop) || []).length;
-      const explains = (body.match(/setErrorMessage\((notice|describeSignInFailure)/g) || []).length;
-      expect(stops, `${name} 里没有失败分支？`).toBeGreaterThan(0);
-      expect(explains, `${name}：${stops} 次停止加载只有 ${explains} 次给出了说明`).toBe(stops);
-    }
+    const cred = src.slice(src.indexOf("const handleCredentialsSignIn"), src.indexOf("const handleGithubSignIn"));
+    const stops = (cred.match(/setIsLoading\(false\)/g) || []).length;
+    const explains = (cred.match(/setErrorMessage\((notice|describeSignInFailure)/g) || []).length;
+    expect(stops, "凭证登录入口里没有失败分支？").toBeGreaterThan(0);
+    expect(explains, `凭证登录入口：${stops} 次停止加载只有 ${explains} 次给出了说明`).toBe(stops);
   });
 
-  it("快捷登录被拒时说「本机没开免密」，其它原因照实说", () => {
+  it("R49 订正：登录页不得有一键进入旁路，口令不得进客户端包（SEC-02）", () => {
+    // R49 原意是生产不得有免密快捷通道。admin 播种线（fix/admin-seed-e2e-1205）曾用
+    // 登录页「一键进入」旁路，但旁路须把测试口令经 NEXT_PUBLIC_ 打进客户端包
+    // （SEC-02：playwright.config.ts 曾硬编码字面量口令并镜像进包），与
+    // client-hardcoded-credentials 守卫相违。订正后的不变量：登录页无旁路入口、
+    // 无 NEXT_PUBLIC_ 口令镜像；E2E 管理员登录改走正常密码表单（e2e/helpers.ts），
+    // 口令只从用例进程 env 取、不进包。
     const src = pageSource();
-    expect(src).toContain("notice.userInput ? '本地快捷登录未启用，请输入管理密码' : notice.message");
+    expect(src).not.toContain("handleBypassSignIn");
+    expect(src).not.toContain("e2eAdminSeedEnabled");
+    expect(src).not.toContain("NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD");
+    expect(src).not.toContain("NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED");
+    expect(src).not.toContain("以管理员身份一键进入");
+    // 口令不得以字面量出现在页面源码（与 client-hardcoded-credentials 同口径）
+    expect(src).not.toContain("navhub-e2e-admin-only");
+    // 用户名框不再预填 admin（placeholder 只是输入提示，不算预填）
+    expect(src).not.toContain("useState('admin')");
+    expect(src).not.toContain("|| 'admin'");
+    // 口令框占位文案不再明示默认口令
+    expect(src).not.toContain("默认");
   });
 });

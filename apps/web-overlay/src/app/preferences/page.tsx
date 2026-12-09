@@ -30,7 +30,6 @@ import {
 import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot, Settings2 } from 'lucide-react'
 import { UserLlmConfigCard } from '@/components/ai/user-llm-config-card'
 import { LlmUsageCard } from '@/components/ai/llm-usage-card'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { EmptyState } from '@/components/ui/empty-state'
 
@@ -59,6 +58,13 @@ async function loadCategoryTitles(ids: string[]): Promise<Record<string, string>
 
 const RAW_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/**
+ * 批量取站点标题（最多前 20 个）：预取命中直接用，缺失的调接口补齐。
+ *
+ * @param ids 站点 id 列表
+ * @param prefetched 已预取的标题映射
+ * @returns id 到标题的映射；取不到的项留空由展示层过滤
+ */
 async function loadSiteTitles(
   ids: string[],
   prefetched?: Record<string, string>,
@@ -78,6 +84,11 @@ async function loadSiteTitles(
   return out
 }
 
+/**
+ * 偏好画像页：展示用户画像（常访分类/站点），可重置画像。
+ *
+ * 数据来源：/api/profile（画像）+ loadCategoryTitles/loadSiteTitles（标题补全）。
+ */
 export default function PreferencesPage() {
   const { toast } = useToast()
   const [identity, setIdentity] = useState('')
@@ -131,6 +142,7 @@ export default function PreferencesPage() {
   }, [])
 
   useEffect(() => {
+    // 同步当前身份并加载画像。
     const syncAndLoad = () => {
       const id = getIdentity()
       setIdentity(id)
@@ -147,6 +159,7 @@ export default function PreferencesPage() {
     }
   }, [load])
 
+  // 画像加载失败后重试。
   const handleRetry = () => {
     if (!identity) return
     setLoading(true)
@@ -154,6 +167,7 @@ export default function PreferencesPage() {
     void load(identity)
   }
 
+  // 重置画像：DELETE /api/profile 清除偏好与行为记录，收藏与历史不动。
   const handleReset = async () => {
     if (!identity) return
     setResetting(true)
@@ -193,8 +207,6 @@ export default function PreferencesPage() {
 
   return (
     <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <UserCenterNav />
-
       <CenterPageHeader
         title="我的偏好"
         icon={Sparkles}

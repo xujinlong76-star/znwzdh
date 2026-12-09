@@ -94,7 +94,8 @@ describe("A-3：管理端插件列表必须能翻到第 101 个之后，并展�
 
 describe("A-4：作者中心计数必须读服务端全量聚合，不只按前 100 条求和", () => {
   it("HubPluginsResponse 带可选的全量聚合 stats", () => {
-    const api = read("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+    const api = read("src/lib/navhub-api.ts") + read("src/lib/navhub-api/plugins.ts");
     expect(api).toContain("HubMyPluginStats");
     expect(api).toContain("stats?: HubMyPluginStats");
   });

@@ -50,6 +50,10 @@ import {
 } from 'lucide-react'
 import type { SubmissionIssue } from '@/types/submission'
 
+/**
+ * 用户投稿审核页：待审/已通过/已拒绝三栏，支持通过与驳回。
+ * 数据来自 /api/submissions。
+ */
 export default function SubmissionsPage() {
     const { toast } = useToast()
     const [submissions, setSubmissions] = useState<SubmissionIssue[]>([])
@@ -61,6 +65,7 @@ export default function SubmissionsPage() {
     const [rejectReason, setRejectReason] = useState('')
     const [actionLoading, setActionLoading] = useState(false)
 
+    // 按状态拉取投稿列表
     const fetchSubmissions = async (status: string) => {
         setLoading(true)
         try {
@@ -80,6 +85,7 @@ export default function SubmissionsPage() {
         fetchSubmissions(activeTab)
     }, [activeTab])
 
+    // 通过指定投稿，成功后刷新列表并关闭详情
     const handleApprove = async (submission: SubmissionIssue) => {
         setActionLoading(true)
         try {
@@ -102,6 +108,7 @@ export default function SubmissionsPage() {
         }
     }
 
+    // 驳回当前投稿（附理由），成功后刷新列表并关闭弹窗
     const handleReject = async () => {
         if (!selectedSubmission) return
         setActionLoading(true)
@@ -127,6 +134,7 @@ export default function SubmissionsPage() {
         }
     }
 
+    // 日期字符串转中文年月日时分
     const formatDate = (dateString: string) => {
         return new Date(dateString).toLocaleString('zh-CN', {
             year: 'numeric',
@@ -137,6 +145,7 @@ export default function SubmissionsPage() {
         })
     }
 
+    // 按 labels 里的审批标记返回投稿状态徽章（缺 labels 时容错）
     const getStatusBadge = (submission: SubmissionIssue) => {
         // labels 容错：中枢通道曾漏发 labels，.some 直接崩（2026-11-24 TypeError）
         const labels = submission.labels ?? []

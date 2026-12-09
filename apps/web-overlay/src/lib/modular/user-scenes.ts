@@ -24,7 +24,7 @@ export const MAX_USER_SCENES = 8
 /** 场景名称长度上限（字） */
 export const MAX_SCENE_NAME_LENGTH = 20
 
-export type UserSceneMode = 'light' | 'dark' | 'system'
+type UserSceneMode = 'light' | 'dark' | 'system'
 export type UserSceneWorkspaceFilter = 'all' | 'dev' | 'design' | 'ai' | 'efficiency'
 
 export const USER_SCENE_WORKSPACE_FILTERS: readonly UserSceneWorkspaceFilter[] = [
@@ -36,7 +36,7 @@ export const USER_SCENE_WORKSPACE_FILTERS: readonly UserSceneWorkspaceFilter[] =
 ]
 
 /** 场景的主题：两层都要存，缺一不可，否则「换主题」只换一半 */
-export interface UserSceneTheme {
+interface UserSceneTheme {
   /** 插件皮肤 slug；null = 系统默认（不套皮肤） */
   skinSlug: string | null
   /** 皮肤显示名（toast 点名用；应用时以 fetchPluginDetail 的名字为准） */
@@ -98,15 +98,26 @@ export interface UserSceneStorage {
 const SAFE_ID_RE = /^[A-Za-z0-9_\-:.]{1,128}$/
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
+// 校验场景 id 是否安全：字符串、非危险键、只含字母数字与 -_
 function isSafeId(id: unknown): id is string {
   return typeof id === 'string' && !UNSAFE_KEYS.has(id) && SAFE_ID_RE.test(id)
 }
 
+/**
+ * 生成新的用户场景 id：scene_ + 时间戳 36 进制 + 6 位随机串。
+ * @param now 当前时间戳，默认 Date.now()
+ * @returns 新场景 id
+ */
 export function newUserSceneId(now = Date.now()): string {
   return `scene_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function emptyUserScenesDoc(now = Date.now()): UserScenesDoc {
+/**
+ * 生成空的用户场景文档：版本 1、场景列表为空、无当前/默认场景。
+ * @param now 当前时间戳（调用方显式传入；缓存作用域内不得直调 Date.now()）
+ * @returns 空场景文档
+ */
+export function emptyUserScenesDoc(now: number): UserScenesDoc {
   return { version: 1, scenes: [], activeSceneId: null, defaultSceneId: null, updatedAt: now }
 }
 
@@ -117,6 +128,7 @@ export function normalizeSceneName(raw: unknown): { name: string; truncated: boo
   return { name: name.slice(0, MAX_SCENE_NAME_LENGTH), truncated: true }
 }
 
+// 清洗场景主题：只保留皮肤标识、皮肤名与亮/暗/跟随系统三档模式，非法值置 null
 function cleanSceneTheme(raw: unknown): UserSceneTheme {
   const t = (raw ?? {}) as Record<string, unknown>
   const skinSlug = typeof t.skinSlug === 'string' && t.skinSlug.trim() ? t.skinSlug.trim() : null
@@ -126,6 +138,7 @@ function cleanSceneTheme(raw: unknown): UserSceneTheme {
   return { skinSlug, skinName, mode }
 }
 
+// 清洗工作区筛选值：只认约定的几个枚举值，其余返回 null
 function cleanWorkspaceFilter(raw: unknown): UserSceneWorkspaceFilter | null {
   return typeof raw === 'string' &&
     (USER_SCENE_WORKSPACE_FILTERS as readonly string[]).includes(raw)
@@ -205,6 +218,7 @@ export function cleanLastSwitchBackup(raw: unknown, notes: string[]): LastSwitch
   }
 }
 
+// 清洗切换前备份的主题配置：结构损坏或缺 slug 时记一条提示并返回 null
 function cleanBackupTheme(raw: unknown, notes: string[]): ActiveThemeConfig | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     notes.push('切换前备份的皮肤数据已损坏，已丢弃皮肤部分')
@@ -290,7 +304,7 @@ export function cleanUserScenesDoc(raw: unknown): {
   }
 }
 
-export interface LoadUserScenesResult {
+interface LoadUserScenesResult {
   doc: UserScenesDoc
   /** 损坏 JSON：原始串已备份，返回空 doc，不抛 */
   corrupt: boolean
@@ -309,7 +323,7 @@ export interface LoadUserScenesResult {
  */
 export const INCOMPLETE_SWITCH_KEY = 'navhub_user_scenes_incomplete_switch_v1'
 
-export interface IncompleteSwitchFlag {
+interface IncompleteSwitchFlag {
   sceneId: string
   startedAt: number
 }
@@ -363,16 +377,16 @@ export function loadUserScenes(storage: UserSceneStorage): LoadUserScenesResult 
   try {
     raw = storage.getItem(USER_SCENES_KEY)
   } catch {
-    return { doc: emptyUserScenesDoc(), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
+    return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   }
-  if (!raw) return { doc: emptyUserScenesDoc(), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
+  if (!raw) return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
     const backupKey = backupCorruptPayload(USER_SCENES_KEY, raw, Date.now(), storage)
     return {
-      doc: emptyUserScenesDoc(),
+      doc: emptyUserScenesDoc(Date.now()),
       corrupt: true,
       backupKey,
       dropped: 1,
@@ -413,7 +427,7 @@ export interface CurrentSceneState {
   workspaceFilter?: UserSceneWorkspaceFilter | null
 }
 
-export interface CreateSceneResult {
+interface CreateSceneResult {
   ok: boolean
   doc?: UserScenesDoc
   scene?: UserScene
@@ -421,6 +435,7 @@ export interface CreateSceneResult {
   duplicateName?: boolean
 }
 
+// 判断场景名是否已存在（重命名时排除自身）
 function duplicateName(doc: UserScenesDoc, name: string, exceptId?: string): boolean {
   return doc.scenes.some((s) => s.name === name && s.id !== exceptId)
 }
@@ -470,7 +485,7 @@ export function defaultSceneName(doc: UserScenesDoc): string {
   }
 }
 
-export interface UpdateSceneResult {
+interface UpdateSceneResult {
   ok: boolean
   doc?: UserScenesDoc
   reason?: string
@@ -510,6 +525,13 @@ export function updateSceneFromCurrent(
   return { ok: true, doc: next }
 }
 
+/**
+ * 重命名用户场景：名称规范化后改名，空名或找不到场景返回失败；重名时只标记不拒绝，超长时截断并提示。
+ * @param doc 场景文档
+ * @param sceneId 场景 id
+ * @param newName 新名称
+ * @returns 是否成功、更新后的文档、是否重名与提示
+ */
 export function renameUserScene(
   doc: UserScenesDoc,
   sceneId: string,
@@ -531,7 +553,7 @@ export function renameUserScene(
   }
 }
 
-export interface DeleteSceneResult {
+interface DeleteSceneResult {
   ok: boolean
   doc?: UserScenesDoc
   /** 被删的是不是当时生效的场景（调用方据此走回落链） */
@@ -563,6 +585,12 @@ export function deleteUserScene(doc: UserScenesDoc, sceneId: string): DeleteScen
   }
 }
 
+/**
+ * 设置默认用户场景：传 null 清除默认；找不到场景返回失败。
+ * @param doc 场景文档
+ * @param sceneId 场景 id 或 null
+ * @returns 是否成功与更新后的文档
+ */
 export function setDefaultUserScene(doc: UserScenesDoc, sceneId: string | null): UpdateSceneResult {
   if (sceneId !== null && !doc.scenes.some((s) => s.id === sceneId)) {
     return { ok: false, reason: '找不到这个场景' }
@@ -570,6 +598,12 @@ export function setDefaultUserScene(doc: UserScenesDoc, sceneId: string | null):
   return { ok: true, doc: { ...doc, defaultSceneId: sceneId, updatedAt: Date.now() } }
 }
 
+/**
+ * 标记场景最近使用：设为当前场景并更新该场景与文档的最后使用时间。
+ * @param doc 场景文档
+ * @param sceneId 场景 id
+ * @returns 更新后的场景文档
+ */
 export function markSceneUsed(doc: UserScenesDoc, sceneId: string): UserScenesDoc {
   const now = Date.now()
   return {
@@ -591,7 +625,7 @@ export interface SceneSiteEntry {
   categoryId?: string | null
 }
 
-export interface DerivePinnedResult {
+interface DerivePinnedResult {
   /** 速览坞直写（场景列表原序去重后） */
   dockIds: string[]
   /** 分类内置顶映射（按场景列表顺序分组） */
@@ -651,8 +685,11 @@ export function browserUserSceneStorage(): UserSceneStorage | null {
   try {
     const ls = window.localStorage
     return {
+      // 安全存储读：localStorage 键取值
       getItem: (k) => ls.getItem(k),
+      // 安全存储写：localStorage 键设值
       setItem: (k, v) => ls.setItem(k, v),
+      // 安全存储删：localStorage 键删除
       removeItem: (k) => ls.removeItem(k),
     }
   } catch {
@@ -663,6 +700,7 @@ export function browserUserSceneStorage(): UserSceneStorage | null {
 /** 场景 doc 变更事件：SceneSwitcher / 管理对话框 / ⌘K 共用一份刷新信号 */
 export const USER_SCENES_CHANGED_EVENT = 'navhub:user-scenes-changed'
 
+// 广播用户场景已变化事件（服务端渲染时无操作）
 export function broadcastUserScenesChanged(): void {
   if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent(USER_SCENES_CHANGED_EVENT))

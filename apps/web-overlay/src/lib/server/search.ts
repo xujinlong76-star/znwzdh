@@ -10,7 +10,7 @@ import { searchApiPath } from '@/lib/search-page'
  * 「检索服务没响应」与「零结果」分开渲染——把两者写成一个，用户会以为
  * 站点被删了。
  */
-export interface SearchPageData {
+interface SearchPageData {
   result: HubSearchResult | null
   failed: boolean
   /**
@@ -39,6 +39,14 @@ function isLexicalHit(hit: HubSearchHit): boolean {
   )
 }
 
+/**
+ * 拉取搜索结果页数据：站点检索与插件检索并行（插件只在第 1 页取前 5 条），第 1 页另补取字面命中的已损坏站点。
+ * @param q 查询词
+ * @param page 页码
+ * @param tag 标签筛选
+ * @param opts 附加筛选：分类、筛选条件、是否关闭纠错
+ * @returns 搜索结果、是否失败、补取的不可用命中与插件结果
+ */
 export async function loadSearchPage(
   q: string,
   page: number,

@@ -17,6 +17,67 @@ import { canonicalizeUrl, categorySlug } from "@navhub/core";
 import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { toPgSql } from "./repository/dialect.ts";
+import type { DbRow, Dialect, PgRunner, SqliteRunner } from "./driver.ts";
+
+/**
+ * 迁移函数实际需要的 PG 句柄面：连接池与独占 client 都满足
+ * （client 无 end/connect；connect 仅池上有，嵌套迁移靠 activeMigrationClients 复用）。
+ */
+export interface MigrationPgHandle {
+  query(sql: string, params?: unknown[]): Promise<{ rows: unknown[]; rowCount: number | null }>;
+  connect?: PgRunner["connect"];
+  release?: () => void;
+}
+
+/** 迁移函数的数据库句柄（与 driver.Db 的 sqlite/pg 同源，不再用 any 透传）。 */
+export interface MigrationDb {
+  dialect: Dialect;
+  sqlite?: SqliteRunner;
+  pg?: MigrationPgHandle;
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    !!value &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+/** unknown 值收窄为普通对象（非数组）；不是对象时返回 null。 */
+function asRecord(value: unknown): DbRow | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as DbRow) : null;
+}
+
+function sqliteHandle(db: MigrationDb): SqliteRunner | null {
+  return db.dialect !== "pg" && db.sqlite ? db.sqlite : null;
+}
+
+/**
+ * 迁移读行：SQLite 走 prepare().all（libsql 垫片返回 Promise、better-sqlite3 返回数组，
+ * 两者都认），PG 走 query 并做 ? → $n 占位转换。无可用句柄直接抛错——
+ * 静默返回空行会让迁移误判「无事可做」并写 applied 台账。
+ */
+async function readRows(db: MigrationDb, sql: string, params: unknown[] = []): Promise<DbRow[]> {
+  const sqlite = sqliteHandle(db);
+  if (sqlite) {
+    const raw: unknown = sqlite.prepare(sql).all(...params);
+    return (isThenable(raw) ? await raw : raw) as DbRow[];
+  }
+  if (db.pg) return (await db.pg.query(toPgSql(sql), params)).rows as DbRow[];
+  throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接");
+}
+
+async function writeRow(db: MigrationDb, sql: string, params: unknown[] = []): Promise<void> {
+  const sqlite = sqliteHandle(db);
+  if (sqlite) {
+    const raw: unknown = sqlite.prepare(sql).run(...params);
+    if (isThenable(raw)) await raw;
+    return;
+  }
+  if (!db.pg) throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接");
+  await db.pg.query(toPgSql(sql), params);
+}
 
 export interface ColumnAlter {
   table: string;
@@ -45,6 +106,12 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
+  // 知名度（方案 A，2026-12-01）：版本化数据文件（apps/api/src/popularity-data.json）
+  // 经 seed 回填写入；只改 CREATE TABLE 的话存量库永远缺列，所以 ALTER 必须同步登记。
+  // popularity_source 空 = 未评估；popularity_pin 为 editorial pin（官方入口优先）。
+  { table: "sites", column: "popularity_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
+  { table: "sites", column: "popularity_source", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "popularity_pin", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "sites", column: "last_checked_at", sqlite: "INTEGER", pg: "BIGINT" },
   // 连续失败计数（03 §3.3，W1 §13 第 2 条 verdict ①）：sites 表内嵌列，
   // 由 updateSiteHealth 与 health 写回 + lastCheckedAt 同事务写。
@@ -56,7 +123,13 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 缺列时这些语句直接抛 "no such column" 并被 catch 吞掉，
   // 等于旧部署的类目清扫从未生效。
   { table: "sites", column: "sub_category_id", sqlite: "TEXT", pg: "TEXT" },
+  // description 在基础 DDL 里一直有，但旧库（description 加入 DDL 之前建的库）从未补过此列：
+  // 20261202 分类审计迁移是 openDb 路径上第一个读/写 sites.description 的迁移，缺列即在启动迁移期崩。
+  { table: "sites", column: "description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "metadata", sqlite: "TEXT", pg: "TEXT" },
+  // 站点去重键（2026-12-02 去重 v4）：siteDedupeKey 归一化结果，入库守卫与
+  // 部分唯一索引 sites_url_key_uniq 的底座。存量行由 dedupeSitesV4 回填。
+  { table: "sites", column: "url_key", sqlite: "TEXT NOT NULL DEFAULT ''", pg: "TEXT NOT NULL DEFAULT ''" },
   { table: "users", column: "email", sqlite: "TEXT", pg: "TEXT" },
   { table: "users", column: "avatar", sqlite: "TEXT", pg: "TEXT" },
   // 通知链接（C-4）：通知体改成人话后，作者要点开能看到结果——outbox 与
@@ -113,6 +186,13 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   { table: "plugins", column: "pending_changelog", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "pending_version", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "pending_manifest", sqlite: "TEXT", pg: "TEXT" },
+  // 驳回快照（B6 撤销驳回）：reject 时存、undo 时恢复、无待撤销时全 NULL
+  { table: "plugins", column: "rejected_version", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_manifest", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_changelog", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_prev_status", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_at", sqlite: "INTEGER", pg: "BIGINT" },
+  { table: "plugins", column: "rejected_note", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "author_verified", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "plugins", column: "forked_from_slug", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "remix_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
@@ -167,25 +247,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
  *
  * @returns 被清空 email 的行数
  */
-export async function dedupeUserEmails(db: { dialect: string; sqlite?: any; pg?: any }): Promise<number> {
-  const isSqlite = db.dialect !== "pg" && !!db.sqlite;
-  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).all(...params);
-      // libsql 的 runner 返回 Promise，better-sqlite3 返回数组
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
-    }
-    if (!db.pg) return [];
-    return (await db.pg.query(toPgSql(sql), params)).rows;
-  };
-  const write = async (sql: string, params: unknown[]): Promise<void> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    await db.pg.query(toPgSql(sql), params);
-  };
+export async function dedupeUserEmails(db: MigrationDb): Promise<number> {
+  const read = (sql: string, params: unknown[] = []) => readRows(db, sql, params);
+  const write = (sql: string, params: unknown[]) => writeRow(db, sql, params);
 
   const dupGroups = await read(
     "SELECT email, COUNT(*) AS c FROM users WHERE email IS NOT NULL AND email <> '' GROUP BY email HAVING COUNT(*) > 1",
@@ -226,9 +290,13 @@ const MIGRATION_FAILURES_DDL =
   "CREATE TABLE IF NOT EXISTS migration_failures (" +
   "id TEXT PRIMARY KEY, step TEXT NOT NULL, error TEXT NOT NULL, created_at BIGINT NOT NULL)";
 
-async function execSql(db: { dialect: string; sqlite?: any; pg?: any }, sqlText: string): Promise<void> {
-  if (db.dialect !== "pg" && db.sqlite) {
-    db.sqlite.exec(sqlText);
+// 按方言执行一条 DDL：sqlite 同步 exec，pg 走连接池
+async function execSql(db: MigrationDb, sqlText: string): Promise<void> {
+  const sqlite = sqliteHandle(db);
+  if (sqlite) {
+    const raw: unknown = sqlite.exec(sqlText);
+    if (isThenable(raw)) await raw;
+
   } else if (db.pg) {
     await db.pg.query(sqlText);
   }
@@ -255,26 +323,29 @@ const activeMigrationSqlite = new AsyncLocalStorage<object>();
  * 否则带锁连接回到池里会拖死后续所有迁移。
  */
 export async function withMigrationTransaction<T>(
-  db: { dialect: string; sqlite?: any; pg?: any },
-  action: (txDb: { dialect: string; sqlite?: any; pg?: any }) => Promise<T>,
+  db: MigrationDb,
+  action: (txDb: MigrationDb) => Promise<T>,
 ): Promise<T> {
   if (db.dialect !== "pg" && db.sqlite) {
+    const sqlite = db.sqlite;
     const exec = async (sql: string): Promise<void> => {
-      const maybe = db.sqlite.exec(sql);
-      if (maybe && typeof maybe.then === "function") await maybe;
+      const maybe: unknown = sqlite.exec(sql);
+      if (maybe && typeof (maybe as { then?: unknown }).then === "function") {
+        await (maybe as PromiseLike<unknown>);
+      }
     };
     // 仅复用本 helper 在同一异步调用链中开启的事务；调用方自行 BEGIN 的 deferred
     // 事务可能尚未取得写锁，不能冒充已加锁迁移。并发顶层调用也会 fail-closed，
     // 而不是两个协程共用同一条 SQLite 连接的事务。
-    if (db.sqlite.inTransaction === true) {
-      if (activeMigrationSqlite.getStore() !== db.sqlite) {
+    if (sqlite.inTransaction === true) {
+      if (activeMigrationSqlite.getStore() !== sqlite) {
         throw new Error("SQLite 数据迁移需要独立连接，不能复用调用方未加迁移锁的事务");
       }
       return action(db);
     }
     await exec("BEGIN IMMEDIATE");
     try {
-      const result = await activeMigrationSqlite.run(db.sqlite, () => action(db));
+      const result = await activeMigrationSqlite.run(sqlite, () => action(db));
       await exec("COMMIT");
       return result;
     } catch (err) {
@@ -343,7 +414,9 @@ export async function withMigrationTransaction<T>(
   throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接");
 }
 
-async function ensureMigrationFailures(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+// 建 migration_failures 诊断台账；建表失败（如只读副本）时静默放过、不阻断启动
+async function ensureMigrationFailures(db: MigrationDb): Promise<void> {
+
   try {
     await execSql(db, MIGRATION_FAILURES_DDL);
   } catch {
@@ -353,7 +426,7 @@ async function ensureMigrationFailures(db: { dialect: string; sqlite?: any; pg?:
 
 /** 记录一条迁移失败；永不抛错（迁移失败本身已经够糟，不该再引发启动失败） */
 export async function recordMigrationFailure(
-  db: { dialect: string; sqlite?: any; pg?: any },
+  db: MigrationDb,
   step: string,
   err: unknown,
 ): Promise<void> {
@@ -392,11 +465,7 @@ export async function recordMigrationFailure(
  * 重跑无操作。若目标与源内容不同且目标并不更旧，则保留源行并返回 skipped，
  * 等待人工合并，绝不静默丢弃任一版本。
  */
-export async function migrateWorkspaceBlobs(db: {
-  dialect: string;
-  sqlite?: any;
-  pg?: any;
-}): Promise<{ copied: number; skipped: boolean }> {
+export async function migrateWorkspaceBlobs(db: MigrationDb): Promise<{ copied: number; skipped: boolean }> {
   const insertSql = `INSERT INTO user_workspace_blobs (user_id, payload, updated_at)
        SELECT user_id, payload, updated_at FROM user_vault_sync
        WHERE (user_id LIKE 'workspaces:%' OR user_id LIKE 'ws\\_members:%' ESCAPE '\\')
@@ -480,7 +549,7 @@ export async function migrateWorkspaceBlobs(db: {
  * INTEGER / PG 为 TIMESTAMP、email_verified 在 PG 为 BOOLEAN。
  * 注意：session.id/token 都是 TEXT（官方 id 默认随机字符串，非自增/UUID）。
  */
-export async function migrateBetterAuthTables(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateBetterAuthTables(db: MigrationDb): Promise<void> {
   const isPg = db.dialect === "pg";
   const time = isPg ? "TIMESTAMP" : "INTEGER";
   const bool = isPg ? "BOOLEAN NOT NULL DEFAULT FALSE" : "INTEGER NOT NULL DEFAULT 0";
@@ -558,33 +627,12 @@ export async function migrateBetterAuthTables(db: { dialect: string; sqlite?: an
  *  - email_verified：旧表可能没有该列（未登记 ALTER 的老库），用 PRAGMA/
  *    information_schema 探测后决定读不读，缺失一律 0。
  */
-export async function migrateBetterAuthAccountBackfill(db: { dialect: string; sqlite?: any; pg?: any }): Promise<{ users: number; accounts: number }> {
+export async function migrateBetterAuthAccountBackfill(db: MigrationDb): Promise<{ users: number; accounts: number }> {
   const isPg = db.dialect === "pg";
   const userTable = isPg ? '"user"' : "user";
-  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
-    if (!isPg && db.sqlite) {
-      const maybe = db.sqlite.prepare(sql).all(...params);
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
-    }
-    if (db.pg) return (await db.pg.query(toPgSql(sql), params)).rows as Array<Record<string, any>>;
-    return [];
-  };
-  const write = async (sql: string, params: unknown[]): Promise<void> => {
-    if (!isPg && db.sqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    if (db.pg) await db.pg.query(toPgSql(sql), params);
-  };
-  const exec = async (sql: string): Promise<void> => {
-    if (!isPg && db.sqlite) {
-      const maybe = db.sqlite.exec(sql);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    if (db.pg) await db.pg.query(sql);
-  };
+  const read = (sql: string, params: unknown[] = []) => readRows(db, sql, params);
+  const write = (sql: string, params: unknown[]) => writeRow(db, sql, params);
+  const exec = (sql: string) => execSql(db, sql);
 
   // 回滚日志表：列名 subject_id / account_id 刻意不含 user_id/identity 等归属列，
   // 避免触发 data-inventory 的「新增用户表必须登记」守卫——它是迁移元信息，不是用户数据。
@@ -658,25 +706,11 @@ export async function migrateBetterAuthAccountBackfill(db: { dialect: string; sq
 }
 
 /** 搬迁回滚：只删 log 记录的行，不碰用户原有数据与切换后写入的数据 */
-export async function rollbackBetterAuthAccountBackfill(db: { dialect: string; sqlite?: any; pg?: any }): Promise<{ users: number; accounts: number }> {
+export async function rollbackBetterAuthAccountBackfill(db: MigrationDb): Promise<{ users: number; accounts: number }> {
   const isPg = db.dialect === "pg";
   const userTable = isPg ? '"user"' : "user";
-  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
-    if (!isPg && db.sqlite) {
-      const maybe = db.sqlite.prepare(sql).all(...params);
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
-    }
-    if (db.pg) return (await db.pg.query(toPgSql(sql), params)).rows as Array<Record<string, any>>;
-    return [];
-  };
-  const write = async (sql: string, params: unknown[]): Promise<void> => {
-    if (!isPg && db.sqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    if (db.pg) await db.pg.query(toPgSql(sql), params);
-  };
+  const read = (sql: string, params: unknown[] = []) => readRows(db, sql, params);
+  const write = (sql: string, params: unknown[]) => writeRow(db, sql, params);
   // 方言各自探测 log 表是否存在（PG 侧 sqlite_master 不存在，必须用 to_regclass）
   const logReady = isPg
     ? (await read("SELECT to_regclass('_better_auth_backfill_log') AS t")).some((r) => r.t != null)
@@ -695,7 +729,12 @@ export async function rollbackBetterAuthAccountBackfill(db: { dialect: string; s
   return counts;
 }
 
-export async function migrateWantedSearches(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+/**
+ * 建 wanted_searches 表（零结果存为待找）及 (identity, query) 唯一索引；幂等 DDL，可反复执行。
+ * @param db 数据库连接
+ */
+export async function migrateWantedSearches(db: MigrationDb): Promise<void> {
+
   const stmts = [
     db.dialect === "pg"
       ? "CREATE TABLE IF NOT EXISTS wanted_searches (id TEXT PRIMARY KEY, identity TEXT NOT NULL, query TEXT NOT NULL, corrected_query TEXT, status TEXT NOT NULL DEFAULT 'open', notified_site_id TEXT, notified_at BIGINT, created_at BIGINT NOT NULL)"
@@ -712,7 +751,7 @@ export async function migrateWantedSearches(db: { dialect: string; sqlite?: any;
  * 旧库由语句表补，这里是台账可审计的版本化入口。
  * 只记时间戳与有限枚举错误码，不记用户内容。
  */
-export async function migrateUserSyncState(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateUserSyncState(db: MigrationDb): Promise<void> {
   const stmts = [
     db.dialect === "pg"
       ? "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at BIGINT, last_failure_at BIGINT, last_error_code TEXT, updated_at BIGINT NOT NULL, PRIMARY KEY (identity, domain))"
@@ -722,11 +761,27 @@ export async function migrateUserSyncState(db: { dialect: string; sqlite?: any; 
 }
 
 /**
+ * 导入 E2EE 加密信封同步表（commit 6 Step 4，2026-11-30）。
+ * 与 migrateUserSyncState 同款幂等：新库由 driver.ts 建、旧库由本函数补，
+ * DDL 与 driver 的 SQLite/PG 同构且全部 IF NOT EXISTS，重复启动安全。
+ * 不复用 user_vault_sync：DIY 配置已占用其单行槽位（R6）。
+ */
+export async function migrateUserImportVaultSync(db: MigrationDb): Promise<void> {
+  const time = db.dialect === "pg" ? "BIGINT" : "INTEGER";
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS user_import_vault_sync (user_id TEXT PRIMARY KEY, envelope TEXT NOT NULL, envelope_version INTEGER NOT NULL DEFAULT 2, revision INTEGER NOT NULL DEFAULT 1, updated_at ${time} NOT NULL, deleted_at ${time})`,
+    `CREATE TABLE IF NOT EXISTS user_import_vault_conflict_snapshots (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, envelope TEXT NOT NULL, revision INTEGER NOT NULL, created_at ${time} NOT NULL)`,
+    "CREATE INDEX IF NOT EXISTS import_vault_conflict_user_idx ON user_import_vault_conflict_snapshots(user_id, created_at)",
+  ];
+  for (const sql of stmts) await execSql(db, sql);
+}
+
+/**
  * 采集来源注册表（采集运营页的来源管理）：新库由 driver.ts 建，
  * 旧库由此版本化迁移补，与 driver 的 SQLite/PG DDL 同构且全部幂等。
  * 字段与前端 Source 类型逐项对应（snake_case 存、camelCase 出）。
  */
-export async function migrateCrawlSources(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateCrawlSources(db: MigrationDb): Promise<void> {
   const time = db.dialect === "pg" ? "BIGINT" : "INTEGER";
   const stmts = [
     `CREATE TABLE IF NOT EXISTS crawl_sources (
@@ -755,7 +810,7 @@ export async function migrateCrawlSources(db: { dialect: string; sqlite?: any; p
  * crawl_sources 已由 migrateCrawlSources 单独建表，此处不重复。
  * 全部 IF NOT EXISTS + 版本台账，重复启动安全。
  */
-export async function migrateCrawlGovernanceTables(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateCrawlGovernanceTables(db: MigrationDb): Promise<void> {
   const stmts = [
     `CREATE TABLE IF NOT EXISTS crawl_tasks (
       id TEXT PRIMARY KEY, url TEXT NOT NULL, canonical_url TEXT NOT NULL UNIQUE,
@@ -875,7 +930,7 @@ export const SITES_PATROL_INDEX_DDL =
   "CREATE INDEX IF NOT EXISTS sites_patrol_idx ON sites(deleted_at, enabled, last_checked_at, created_at)";
 
 /** 补建 sites_patrol_idx（存量库追加过 DDL 的救场迁移）。 */
-export async function migrateSitesPatrolIndex(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateSitesPatrolIndex(db: MigrationDb): Promise<void> {
   await execSql(db, SITES_PATROL_INDEX_DDL);
 }
 
@@ -887,16 +942,26 @@ export async function migrateSitesPatrolIndex(db: { dialect: string; sqlite?: an
 export const SITES_SUB_CATEGORY_INDEX_DDL =
   "CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id)";
 
-export async function migrateSitesSubCategoryIndex(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+/**
+ * 补建 sites_sub_category_idx 索引（存量库）；新库由 schema.ts 建。
+ * @param db 数据库连接
+ */
+export async function migrateSitesSubCategoryIndex(db: MigrationDb): Promise<void> {
+
   await execSql(db, SITES_SUB_CATEGORY_INDEX_DDL);
 }
 
 /** 补建 site_reports / submission_reviews（存量库追加过 DDL 的救场迁移）。 */
-export async function migrateSiteReportsAndReviews(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateSiteReportsAndReviews(db: MigrationDb): Promise<void> {
   for (const sqlText of SITE_REPORTS_AND_REVIEWS_DDL) await execSql(db, sqlText);
 }
 
-export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+/**
+ * 补建站点与事件高性能索引（含 sites.url 唯一索引换名 v2，先建后删）；幂等。
+ * @param db 数据库连接
+ */
+export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
+
   await ensureMigrationFailures(db);
   /**
    * sites.url 的唯一索引换名：**先建后删，且只有建成功才删旧索引**。
@@ -926,6 +991,11 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
     // trend_score 是排序键，因此放在后面并带 DESC，与 browse 的 ORDER BY 同向，
     //  planner 可以直接顺序读索引、省掉排序步骤。
     "CREATE INDEX IF NOT EXISTS sites_browse_idx ON sites(deleted_at, enabled, featured DESC, trend_score DESC)",
+    // 知名度浏览序（方案 A）：browse 的 ORDER BY 已改为
+    // popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC；
+    // 旧 sites_browse_idx 的键序对不上新排序，故另建 v2 索引（IF NOT EXISTS 不会重建同名旧索引，
+    // 换名是既有惯例）。popularity_* 属新列，只能走迁移（同 last_checked_at 的理由）。
+    "CREATE INDEX IF NOT EXISTS sites_browse_idx_v2 ON sites(deleted_at, enabled, popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC)",
     // 同上，但覆盖「按状态过滤」的分支（browse 带 statuses 参数、以及只按
     // enabled/deleted_at/status 计数/列举的仓储方法）。status 是等值过滤，
     // 放在两个等值键之后即可；不带排序键，因为它在这条路径上不参与排序。
@@ -1071,8 +1141,8 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
     "CREATE INDEX IF NOT EXISTS taxonomy_proposals_target_idx ON taxonomy_proposals(target_id)",
     // 插件市场三表（2026-10 新增；与 driver.ts DDL 保持一致，幂等）
     db.dialect === "pg"
-      ? "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at BIGINT, pending_changelog TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured BOOLEAN NOT NULL DEFAULT FALSE, featured_rank INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, published_at BIGINT)"
-      : "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at INTEGER, pending_changelog TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0, featured_rank INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, published_at INTEGER)",
+      ? "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at BIGINT, pending_changelog TEXT, rejected_version TEXT, rejected_manifest TEXT, rejected_changelog TEXT, rejected_prev_status TEXT, rejected_at BIGINT, rejected_note TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured BOOLEAN NOT NULL DEFAULT FALSE, featured_rank INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, published_at BIGINT)"
+      : "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at INTEGER, pending_changelog TEXT, rejected_version TEXT, rejected_manifest TEXT, rejected_changelog TEXT, rejected_prev_status TEXT, rejected_at INTEGER, rejected_note TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0, featured_rank INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, published_at INTEGER)",
     "CREATE UNIQUE INDEX IF NOT EXISTS plugins_slug_idx ON plugins(slug)",
     "CREATE INDEX IF NOT EXISTS plugins_status_idx ON plugins(status)",
     "CREATE INDEX IF NOT EXISTS plugins_kind_idx ON plugins(kind)",
@@ -1202,7 +1272,7 @@ export function navVersionTriggerNames(): string[] {
  * 触发器是缓存失效正确性的关键迁移：建失败必须向外传播并整体回滚，不能写 applied。
  * 未升级完成的库不会带着缺失触发器的半状态启动；读侧探针仍用于诊断外部改库。
  */
-export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateNavVersionTriggers(db: MigrationDb): Promise<void> {
   const isPg = db.dialect === "pg";
   const statements: string[] = [];
 
@@ -1215,6 +1285,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   }
 
   for (const table of NAV_VERSION_TRIGGER_TABLES) {
+    assertKnownMigrationTable(table);
     for (const event of NAV_VERSION_TRIGGER_EVENTS) {
       const name = navVersionTriggerName(table, event);
       const keyword = event.toUpperCase();
@@ -1253,7 +1324,53 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   for (const sqlText of statements) await execSql(db, sqlText);
 }
 
-export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
+/**
+ * R19：迁移层标识符白名单（2026-12-05 安全修复）。
+ *
+ * 现状是安全的（表名只来自仓库内静态清单 COLUMN_ALTERS / NAV_VERSION_TRIGGER_TABLES），
+ * 但 SQL 是字符串拼接模式本身脆弱——将来一旦接用户输入即成注入点。入口处加两道校验：
+ *  1. 形状：只允许 `[A-Za-z_][A-Za-z0-9_]*`（拦引号/分号/空格/注释符）；
+ *  2. 清单：表名必须在已知清单内（COLUMN_ALTERS 的表 + 触发器表 + better-auth
+ *     四表 + 本文件其他迁移函数用到的表），不合规直接抛错。
+ * 新增表时先登记到清单，否则迁移启动即失败（fail-closed，逼显式登记）。
+ */
+export const MIGRATION_KNOWN_TABLES: ReadonlySet<string> = new Set([
+  ...COLUMN_ALTERS.map((a) => a.table),
+  ...NAV_VERSION_TRIGGER_TABLES,
+  "user",
+  "session",
+  "account",
+  "verification",
+  "users",
+  "_better_auth_backfill_log",
+  "data_version",
+]);
+
+export function assertSafeSqlIdentifier(value: string, kind: "table" | "column" | "trigger"): void {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
+    throw new Error(
+      `[navhub-migrate] 非法 ${kind} 标识符：${JSON.stringify(value)}（只允许字母/数字/下划线，且不得以数字开头）`,
+    );
+  }
+}
+
+export function assertKnownMigrationTable(table: string): void {
+  assertSafeSqlIdentifier(table, "table");
+  if (!MIGRATION_KNOWN_TABLES.has(table)) {
+    throw new Error(
+      `[navhub-migrate] 未知迁移表名：${JSON.stringify(table)}（不在已知清单内，拒绝拼进 SQL；新增表请先登记到清单）`,
+    );
+  }
+}
+
+/**
+ * 取一张表的列名集合；兼容 better-sqlite3 同步与 libsql 异步两种 prepare 形态。
+ * @param db 数据库连接
+ * @param table 表名
+ * @returns 列名集合，表不存在时为 null
+ */
+export async function tableColumns(db: MigrationDb, table: string): Promise<Set<string> | null> {
+  assertKnownMigrationTable(table);
   if (db.dialect !== "pg" && db.sqlite) {
     const prepared = db.sqlite.prepare("PRAGMA table_info(" + table + ")").all() as
       | Array<{ name: string }>
@@ -1280,7 +1397,7 @@ export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any
  * 执行列迁移，返回实际补齐的列名（空数组 = 已是最新）。
  * 真实 ALTER 失败必须向外传播；仅当重查确认竞争进程已成功补列时才容忍竞态。
  */
-export async function migrateColumns(db: { dialect: string; sqlite?: any; pg?: any }): Promise<string[]> {
+export async function migrateColumns(db: MigrationDb): Promise<string[]> {
   const added: string[] = [];
   // 按表分组，避免对同一张表重复查 information_schema
   const byTable = new Map<string, ColumnAlter[]>();
@@ -1291,8 +1408,10 @@ export async function migrateColumns(db: { dialect: string; sqlite?: any; pg?: a
   }
 
   for (const [table, alters] of byTable) {
+    assertKnownMigrationTable(table);
     let existing: Set<string> | null = null;
     for (const a of alters) {
+      assertSafeSqlIdentifier(a.column, "column");
       try {
         if (!existing) existing = await tableColumns(db, table);
         if (!existing) break;
@@ -1331,7 +1450,7 @@ export async function migrateColumns(db: { dialect: string; sqlite?: any; pg?: a
  *   PG 用子串提取而非 meta::jsonb 转型（转型对非法 JSON 抛错，会中断整条 UPDATE）。
  * - 关键数据回填：失败向外传播，不能返回 0 后把失败版本写成 applied。
  */
-export async function migrateEventIdentity(db: { dialect: string; sqlite?: any; pg?: any }): Promise<number> {
+export async function migrateEventIdentity(db: MigrationDb): Promise<number> {
   if (db.dialect !== "pg" && db.sqlite) {
     const maybe = db.sqlite.prepare(
       `UPDATE events SET identity = json_extract(meta, '$.identity')
@@ -1362,24 +1481,9 @@ export async function migrateEventIdentity(db: { dialect: string; sqlite?: any; 
  *   「每父唯一」是标题的规矩（P2 数据干净后才建那个索引），不是 slug 的。
  * - 关键 URL 资产回填：失败向外传播，由版本化事务回滚，不能返回 0 后写 applied。
  */
-export async function migrateCategorySlugs(db: { dialect: string; sqlite?: any; pg?: any }): Promise<number> {
-  const isSqlite = db.dialect !== "pg" && !!db.sqlite;
-  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).all(...params);
-      // libsql 的 runner 返回 Promise，better-sqlite3 返回数组
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
-    }
-    return (await db.pg.query(toPgSql(sql), params)).rows;
-  };
-  const write = async (sql: string, params: unknown[]): Promise<void> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    await db.pg.query(toPgSql(sql), params);
-  };
+export async function migrateCategorySlugs(db: MigrationDb): Promise<number> {
+  const read = (sql: string, params: unknown[] = []) => readRows(db, sql, params);
+  const write = (sql: string, params: unknown[]) => writeRow(db, sql, params);
 
   const pending = await read(
     "SELECT id, title, title_en FROM categories WHERE slug IS NULL ORDER BY sort ASC, title ASC",
@@ -1390,7 +1494,7 @@ export async function migrateCategorySlugs(db: { dialect: string; sqlite?: any; 
   );
   let written = 0;
   for (const row of pending) {
-    const base = categorySlug(row.title_en ?? null, String(row.title ?? ""));
+    const base = categorySlug(typeof row.title_en === "string" ? row.title_en : null, String(row.title ?? ""));
     let candidate = base;
     for (let i = 2; used.has(candidate); i += 1) candidate = `${base}-${i}`;
     used.add(candidate);
@@ -1420,8 +1524,8 @@ export async function migrateCategorySlugs(db: { dialect: string; sqlite?: any; 
  * （962 行 / 100 个不存在的 category_id）就是这么来的。
  */
 export async function cleanupOrphanPluginCategories(
-  db: { dialect: string; sqlite?: any; pg?: any },
-  options: { skip?: boolean } = {},
+  db: MigrationDb,
+  options: { skip?: boolean | undefined } = {},
 ): Promise<number> {
   if (options.skip) return 0;
   try {
@@ -1532,10 +1636,12 @@ export function taxonomyCanonicalUrlKey(rawUrl: string): string {
   }
 }
 
+// 标题归一化：NFKC + 空白折叠 + 小写（与去重 v3 同口径）
 function normalizedSiteTitle(title: unknown): string {
   return String(title ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+// 稳定序列化：对象键排序后拼 JSON，同一内容恒得同一字符串（用于比对）
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
   if (value && typeof value === "object") {
@@ -1547,9 +1653,11 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-function parseJsonObject(raw: unknown): Record<string, any> | null {
+// 解析 JSON 对象字符串；空值返回 {}，非法或非对象返回 null
+function parseJsonObject(raw: unknown): DbRow | null {
+
   if (raw == null || raw === "") return {};
-  if (typeof raw !== "string") return raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, any> : null;
+  if (typeof raw !== "string") return raw && typeof raw === "object" && !Array.isArray(raw) ? raw as DbRow : null;
   try {
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
@@ -1558,6 +1666,7 @@ function parseJsonObject(raw: unknown): Record<string, any> | null {
   }
 }
 
+// 解析 JSON 字符串数组；空值返回 []，非法或元素非字符串返回 null
 function parseStringArray(raw: unknown): string[] | null {
   if (raw == null || raw === "") return [];
   if (typeof raw !== "string") return null;
@@ -1569,6 +1678,7 @@ function parseStringArray(raw: unknown): string[] | null {
   }
 }
 
+// 合并多条备注：去空、去重后换行拼接；全空返回 null
 function mergeNotes(...values: unknown[]): string | null {
   const notes = [...new Set(values.map((v) => String(v ?? "").trim()).filter(Boolean))];
   return notes.length > 0 ? notes.join("\n") : null;
@@ -1582,7 +1692,7 @@ function mergeNotes(...values: unknown[]): string | null {
  * 且附属数据没有无法无损合并的冲突。旧 UUID 白名单不再拥有绕过证明的特权。
  */
 export async function cleanTaxonomyAndDuplicates(
-  db: { dialect: string; sqlite?: any; pg?: any },
+  db: MigrationDb,
   options: TaxonomyMigrationOptions = {},
 ): Promise<TaxonomyMigrationResult> {
   const dryRun = options.dryRun ?? true;
@@ -1610,29 +1720,15 @@ export async function cleanTaxonomyAndDuplicates(
   }
 }
 
+// 类目重构 + 重复站点清洗的事务内实现：dryRun 时只读不写
 async function cleanTaxonomyAndDuplicatesInTransaction(
-  db: { dialect: string; sqlite?: any; pg?: any },
+  db: MigrationDb,
   dryRun: boolean,
 ): Promise<TaxonomyMigrationResult> {
-  const isSqlite = db.dialect !== "pg" && !!db.sqlite;
-  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).all(...params);
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
-    }
-    if (!db.pg) return [];
-    return (await db.pg.query(toPgSql(sql), params)).rows;
-  };
+  const read = (sql: string, params: unknown[] = []) => readRows(db, sql, params);
   const write = async (sql: string, params: unknown[] = []): Promise<void> => {
     if (dryRun) return;
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    if (db.pg) {
-      await db.pg.query(toPgSql(sql), params);
-    }
+    await writeRow(db, sql, params);
   };
 
   let categoriesCreated = 0;
@@ -1753,12 +1849,12 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
     // 5. 先规划、证明、报告，再决定是否应用。没有任何 UUID 白名单旁路。
     const allSites = await read("SELECT * FROM sites WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC");
     const conflicts: TaxonomyDuplicateConflict[] = [];
-    const candidates: Array<{ keep: Record<string, any>; dup: Record<string, any>; canonicalUrl: string }> = [];
+    const candidates: Array<{ keep: DbRow; dup: DbRow; canonicalUrl: string }> = [];
     const candidateKeys = new Set<string>();
     const conflictKeys = new Set<string>();
     const addConflict = (
-      keep: Record<string, any>,
-      dups: Array<Record<string, any>>,
+      keep: DbRow,
+      dups: Array<DbRow>,
       canonicalUrl: string,
       reason: string,
       detail: string,
@@ -1769,7 +1865,7 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
       conflicts.push({ keepSiteId: String(keep.id), duplicateSiteIds: dups.map((d) => String(d.id)), canonicalUrl, reason, detail });
     };
 
-    const groups = new Map<string, Array<Record<string, any>>>();
+    const groups = new Map<string, Array<DbRow>>();
     for (const site of allSites) {
       const key = taxonomyCanonicalUrlKey(String(site.url ?? ""));
       if (!key) continue;
@@ -1795,11 +1891,11 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
       }
     }
 
-    const comparable = (row: Record<string, any>, omitId = false): string => stableJson(
+    const comparable = (row: DbRow, omitId = false): string => stableJson(
       Object.fromEntries(Object.entries(row).filter(([k]) => k !== "site_id" && (!omitId || k !== "id"))),
     );
-    const groupBy = (rows: Array<Record<string, any>>, columns: string[]): Map<string, Array<Record<string, any>>> => {
-      const out = new Map<string, Array<Record<string, any>>>();
+    const groupBy = (rows: Array<DbRow>, columns: string[]): Map<string, Array<DbRow>> => {
+      const out = new Map<string, Array<DbRow>>();
       for (const row of rows) {
         const key = columns.map((c) => String(row[c] ?? "")).join("\u0000");
         const list = out.get(key) ?? [];
@@ -1865,8 +1961,8 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
         if (metadata === null) {
           reasons.push("保留站点 metadata 不是合法 JSON 对象，无法追加合并审计快照");
         } else if (
-          (metadata._navhubMigration != null && (typeof metadata._navhubMigration !== "object" || Array.isArray(metadata._navhubMigration))) ||
-          (metadata._navhubMigration?.mergedSites != null && (typeof metadata._navhubMigration.mergedSites !== "object" || Array.isArray(metadata._navhubMigration.mergedSites)))
+          (metadata._navhubMigration != null && asRecord(metadata._navhubMigration) === null) ||
+          (asRecord(metadata._navhubMigration)?.mergedSites != null && asRecord(asRecord(metadata._navhubMigration)?.mergedSites) === null)
         ) {
           reasons.push("保留站点 metadata._navhubMigration 结构冲突，拒绝覆盖");
         }
@@ -1928,10 +2024,8 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
 
         // 完整保留被删站点行（含未合并的 description/metadata）与撞 collection 的源行快照。
         const keepMetadata = parseJsonObject(currentKeep.metadata)!;
-        const migrationMeta = keepMetadata._navhubMigration && typeof keepMetadata._navhubMigration === "object" && !Array.isArray(keepMetadata._navhubMigration)
-          ? keepMetadata._navhubMigration : {};
-        const mergedSites = migrationMeta.mergedSites && typeof migrationMeta.mergedSites === "object" && !Array.isArray(migrationMeta.mergedSites)
-          ? migrationMeta.mergedSites : {};
+        const migrationMeta = asRecord(keepMetadata._navhubMigration) ?? {};
+        const mergedSites = asRecord(migrationMeta.mergedSites) ?? {};
         const dupCollections = await read("SELECT * FROM collection_items WHERE site_id = ?", [dupId]);
         const keepCollectionIds = new Set(
           (await read("SELECT collection_id FROM collection_items WHERE site_id = ?", [keepId])).map((r) => String(r.collection_id)),
@@ -2101,26 +2195,12 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
  *
  * 幂等：已经是整数（或可解析为整数）的行不会被触碰。
  */
-export async function normalizeSiteCreatedAt(db: { dialect: string; sqlite?: any; pg?: any }): Promise<number> {
+export async function normalizeSiteCreatedAt(db: MigrationDb): Promise<number> {
   let fixed = 0;
   const isSqlite = db.dialect !== "pg" && !!db.sqlite;
-  const read = async (sql: string): Promise<Array<Record<string, any>>> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).all();
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
-    }
-    return (await db.pg.query(sql)).rows;
-  };
-  const write = async (sql: string, params: unknown[]): Promise<void> => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
-      return;
-    }
-    // PG 的 BIGINT 不接受日期串，能进来本函数的基本只有 SQLite；这里仍保持一致口径
-    const pgSql = sql.replace(/\?/g, (_m, i) => "$" + (params.indexOf(params[i]) + 1));
-    await db.pg.query(pgSql, params);
-  };
+  const read = (sql: string) => readRows(db, sql);
+  // PG 的 BIGINT 不接受日期串，能进来本函数的基本只有 SQLite；写路径仍走统一 writeRow（toPgSql 转换）。
+  const write = (sql: string, params: unknown[]) => writeRow(db, sql, params);
 
   // SQLite 用 typeof 精确挑出非整数行；PG 走 NULL 分支（类型系统本身就挡住了脏串）
   const where = isSqlite

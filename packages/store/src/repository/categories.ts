@@ -15,8 +15,10 @@ import {
   rowToCategory,
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
+import { escapeLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 
+/** 列出全部类目（sort, title 排序）；SKOS 导出与快照构建用全量口径。 */
 export async function listCategories(repo: Repository): Promise<Category[]> {
   const rows = await repo.raw("SELECT * FROM categories ORDER BY sort ASC, title ASC", []);
   return rows.map(rowToCategory);
@@ -43,9 +45,10 @@ const CATEGORY_KEYSET_KEYS: KeysetKey[] = [
   { column: "id", direction: "ASC" },
 ];
 
+/** 有界分页读类目：parentId=null 只要根、字符串只要直接子级；传 cursor 走 keyset 分页。 */
 export async function listCategoriesPage(
   repo: Repository,
-  filter: { limit?: number; offset?: number; parentId?: string | null; level?: number; cursor?: string } = {}
+  filter: { limit?: number | undefined; offset?: number | undefined; parentId?: string | null | undefined; level?: number | undefined; cursor?: string | undefined} = {}
 ): Promise<{ items: Category[]; total: number; limit: number; offset: number; nextCursor: string | null }> {
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 200), 1), 500);
   const offset = Math.max(Math.trunc(filter.offset ?? 0), 0);
@@ -115,12 +118,14 @@ export async function categorySiteCounts(repo: Repository): Promise<Array<{ cate
     .filter((r) => r.categoryId && r.categoryId !== "null");
 }
 
+// 按 id 取类目；找不到返回 null
 export async function getCategory(repo: Repository, id: string): Promise<Category | null> {
   const rows = await repo.raw("SELECT * FROM categories WHERE id = ? LIMIT 1", [id]);
   const row = rows[0];
   return row ? rowToCategory(row) : null;
 }
 
+// 按 slug 取类目：先 trim + 小写；空串直接返回 null
 export async function getCategoryBySlug(repo: Repository, slug: string): Promise<Category | null> {
   const norm = (slug ?? "").trim().toLowerCase();
   if (!norm) return null;
@@ -162,20 +167,21 @@ async function assertNoSiblingTitleClash(
   if (rows[0]) throw new Error(`同级下已存在名为「${norm}」的类目，请换名或改放不同父级`);
 }
 
+/** 新建类目：父类目不存在抛错；同级标题重名抛错；显式 slug 撞名抛错（不自动改名）；slug 缺省时自动生成。 */
 export async function createCategory(
   repo: Repository,
   input: {
     id?: string;
     title: string;
-    titleEn?: string | null;
-    slug?: string | null;
-    parentId?: string | null;
-    icon?: string | null;
-    description?: string | null;
-    sort?: number;
-    source?: string | null;
-    altLabels?: string[];
-    relatedCategories?: string[];
+    titleEn?: string | null | undefined;
+    slug?: string | null | undefined;
+    parentId?: string | null | undefined;
+    icon?: string | null | undefined;
+    description?: string | null | undefined;
+    sort?: number | undefined;
+    source?: string | null | undefined;
+    altLabels?: string[] | undefined;
+    relatedCategories?: string[] | undefined;
   }
 ): Promise<Category> {
   const id = input.id ?? randomUUID();
@@ -226,6 +232,7 @@ export async function createCategory(
   return created;
 }
 
+// 按标题取类目 id，没有则新建（来源默认 api）
 export async function ensureCategory(repo: Repository, title: string, source?: string): Promise<string> {
   const rows = await repo.raw("SELECT id FROM categories WHERE title = ? LIMIT 1", [title]);
   if (rows[0]) return String(rows[0].id);
@@ -286,6 +293,7 @@ export async function checkSiteCategoryAttachment(
   return { ok: false, error: `类目「${category.title}」是一级根，只能作导航；${hint}` };
 }
 
+/** 移动类目：不能移入自己或自己的子树；移动后重写整棵子树的 anchor 前缀。找不到返回 null。 */
 export async function moveCategory(repo: Repository, id: string, parentId: string | null): Promise<Category | null> {
   return repo.withTransaction(async () => {
     const existing = await repo.getCategory(id);
@@ -313,10 +321,16 @@ export async function moveCategory(repo: Repository, id: string, parentId: strin
   });
 }
 
+// 批量替换一棵子树里所有类目的 anchor 前缀（移动 / 删除类目时用）
 export async function replaceAnchorPrefix(repo: Repository, oldPrefix: string, newPrefix: string): Promise<void> {
+  // R16：anchor 由类目 id 逐级拼接；id 可由调用方指定（备份恢复/registry 播种
+  // 走显式 id，HTTP POST /api/categories 因 CategoryCreateInput 无 id 字段
+  // 而进不来——但仓储层不能只信路由层）。anchor 里的 % / _ 若不转义，
+  // LIKE 会命中非后代行并按错误前缀改写它们，损坏类目树。escapeLike + ESCAPE '!'
+  // 与搜索层同口径（sql-like.ts）；= 分支是精确匹配，不受影响。
   const rows = await repo.raw(
-    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ?",
-    [oldPrefix, oldPrefix + "/%"],
+    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ? ESCAPE '!'",
+    [oldPrefix, escapeLike(oldPrefix) + "/%"],
   );
   const now = Date.now();
   for (const r of rows) {
@@ -325,6 +339,7 @@ export async function replaceAnchorPrefix(repo: Repository, oldPrefix: string, n
   }
 }
 
+/** 合并类目：源子树站点全迁目标类目（回收站行也搬），再删源整棵子树；目标在源子树内时抛错。 */
 export async function mergeCategories(repo: Repository, sourceId: string, targetId: string): Promise<{ movedSites: number; removedCategories: number }> {
   if (sourceId === targetId) throw new Error("源类目与目标类目不能相同");
   const source = await repo.getCategory(sourceId);
@@ -334,8 +349,9 @@ export async function mergeCategories(repo: Repository, sourceId: string, target
   return repo.withTransaction(async () => {
 
   const subtree = await repo.raw(
-    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ?",
-    [source.anchor, source.anchor + "/%"],
+    // R16：与 replaceAnchorPrefix 同口径，anchor 先 escapeLike 再拼 "/%"，防 % / _ 通配命中非后代行
+    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ? ESCAPE '!'",
+    [source.anchor, escapeLike(source.anchor) + "/%"],
   );
   // 目标在源子树里 = 把父类目并进自己的孙子：子树连目标一起删掉，
   // 站点会指向已删除的类目行（schema 没有外键，悬空不报错）。
@@ -368,10 +384,11 @@ export async function mergeCategories(repo: Repository, sourceId: string, target
   });
 }
 
+/** 更新类目：改名不自动改 slug（已发出的外链会 404）；slug 冲突抛错；找不到返回 null。 */
 export async function updateCategory(
   repo: Repository,
   id: string,
-  patch: Partial<Pick<Category, "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories">>
+  patch: { [K in "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories"]?: Category[K] | undefined }
 ): Promise<Category | null> {
   const existing = await repo.getCategory(id);
   if (!existing) return null;
@@ -382,6 +399,7 @@ export async function updateCategory(
   }
   const sets: string[] = ["updated_at = ?"];
   const params: unknown[] = [Date.now()];
+// 往 UPDATE 的 SET 列表追加一列
   const assign = (col: string, v: unknown) => { sets.push(col + " = ?"); params.push(v); };
   if (patch.title !== undefined) assign("title", patch.title.trim());
   if (patch.titleEn !== undefined) assign("title_en", patch.titleEn);
@@ -405,6 +423,7 @@ export async function updateCategory(
   return repo.getCategory(id);
 }
 
+/** 删除类目：「未分类」兜底不能删；子类目上提一级，后代 anchor 去掉被删层，站点移入「未分类」。 */
 export async function deleteCategory(repo: Repository, id: string): Promise<void> {
   if (id === UNCATEGORIZED_CATEGORY_ID) throw new Error("「未分类」是兜底类目，不能删除");
   const existing = await repo.getCategory(id);
@@ -421,7 +440,8 @@ export async function deleteCategory(repo: Repository, id: string): Promise<void
     if (parent) await repo.replaceAnchorPrefix(existing.anchor, parent.anchor);
   } else {
     // 挂到根：新前缀为空串，即去掉 "oldAnchor/" 这一段
-    const rows = await repo.raw("SELECT id, anchor FROM categories WHERE anchor LIKE ?", [existing.anchor + "/%"]);
+    // R16：与 replaceAnchorPrefix 同口径，anchor 先 escapeLike 再拼 "/%"，防 % / _ 通配命中非后代行
+    const rows = await repo.raw("SELECT id, anchor FROM categories WHERE anchor LIKE ? ESCAPE '!'", [escapeLike(existing.anchor) + "/%"]);
     for (const r of rows) {
       const rest = String(r.anchor).slice(existing.anchor.length + 1); // 去掉 "oldAnchor/"
       await repo.run("UPDATE categories SET anchor = ?, updated_at = ? WHERE id = ?", [rest, now, String(r.id)]);

@@ -33,6 +33,7 @@ export default function ResetPasswordPage() {
   )
 }
 
+// 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码
 function ResetPasswordInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -44,6 +45,7 @@ function ResetPasswordInner() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  // 校验后提交重置请求，成功 1.8 秒后跳登录页
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
@@ -82,6 +84,8 @@ function ResetPasswordInner() {
     <main id="main-content" className="min-h-screen w-full bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-[400px] border-border/70 shadow-lg backdrop-blur-sm">
         <CardHeader className="space-y-1 pb-4">
+          {/* 页级 h1（DS1204-A2 + D 线 a11y）：sr-only h1 供读屏，视觉标题仍走 CardTitle */}
+          <h1 className="sr-only">设置新密码</h1>
           <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">设置新密码</CardTitle>
           <CardDescription className="text-center text-xs sm:text-sm">
             为你的山羊胡账号设置一个新密码
@@ -161,7 +165,7 @@ function ResetPasswordInner() {
         <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
           <Link
             href="/auth/signin"
-            className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+            className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
           >
             <ArrowLeft className="w-3 h-3" />
             返回登录

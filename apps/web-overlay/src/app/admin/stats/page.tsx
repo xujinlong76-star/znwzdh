@@ -48,6 +48,7 @@ interface UserCenterOps {
   }
 }
 
+// 用户中心链路卡片：收藏同步/身份合并/数据主权成败计数，来自 /api/hub/admin/user-center/metrics
 function UserCenterOpsCard() {
   const [ops, setOps] = useState<UserCenterOps['userCenter'] | null>(null)
   const [err, setErr] = useState<unknown>(null)
@@ -116,6 +117,7 @@ function UserCenterOpsCard() {
   )
 }
 
+// 健康巡检趋势图：成功率与延迟双折线，无数据时显示空态
 function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   const w = 680
   const h = 180
@@ -134,11 +136,14 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   }
 
   const step = points.length > 1 ? (w - padX * 2) / (points.length - 1) : 0
+  // 第 i 个点的横坐标
   const xOf = (i: number) => padX + step * i
+  // 成功率对应的纵坐标
   const yOfRate = (rate: number) => h - padY - (rate / 100) * (h - padY * 2)
 
   // 计算延迟的最大上限，用于自适应归一化延迟坐标
   const maxLat = Math.max(100, ...points.map((p) => p.avgLatencyMs ?? 0))
+  // 延迟对应的纵坐标（按最大延迟归一化）
   const yOfLat = (lat: number) => h - padY - (Math.min(maxLat, lat) / maxLat) * (h - padY * 2)
 
   // 成功率折线段
@@ -285,6 +290,10 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   )
 }
 
+/**
+ * 管理后台统计页：趋势与健康巡检图。
+ * 数据来自 /api/hub/admin/stats/trends 与 /api/hub/admin/health/trend。
+ */
 export default function AdminStatsPage() {
   const [days, setDays] = useState<number>(30)
   const [data, setData] = useState<Trends | null>(null)
@@ -412,7 +421,7 @@ export default function AdminStatsPage() {
             全站已收录站点近 {days} 天巡检通过率与平均网络往返耗时（毫秒）
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-h-[228px]">
           {loading && !health ? (
             <div className="py-12 text-center text-sm text-muted-foreground">正在加载趋势数据...</div>
           ) : loadError && !data ? (
@@ -436,7 +445,7 @@ export default function AdminStatsPage() {
             </CardTitle>
             <CardDescription>反映当前用户最迫切的需求与高频热搜意图</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-h-[340px]">
             {data?.topQueries && data.topQueries.length > 0 ? (
               <div className="rounded-lg border divide-y text-sm">
                 {data.topQueries.map((q, idx) => (
@@ -538,7 +547,7 @@ export default function AdminStatsPage() {
                         href={`/site/${s.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium hover:text-primary transition-colors flex items-center gap-1 truncate"
+                        className="inline-flex min-h-6 items-center gap-1 py-1 font-medium hover:text-primary transition-colors truncate"
                       >
                         {s.title}
                         <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryPageHasSites, categoryPageOffsetIsReachable } from '@/lib/seo/category-pagination'
+import { loadCategories } from '@/lib/server/categories'
 import { categoryMetaTitle } from '@/lib/seo/site-description'
 import {
   CategoryBoard,
@@ -30,11 +31,14 @@ import {
  * - 中枢失败（degraded）时保持可索引：不因一次抖动把整批分页降档。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须有 generateStaticParams；空数组 = 全部首次请求时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const categories = await loadCategories(3600)
+  const first = categories?.find((c) => c?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__', n: '2' }]
 }
 
 type PageProps = {
@@ -53,6 +57,7 @@ function parsePageSegment(raw: string | undefined): number | null {
   return Number.isSafeInteger(n) ? n : null
 }
 
+// 解析深分页参数并取数：页码越界、分类不存在或无站点时 404
 async function resolve(ref: string, n: number) {
   const safeRef = safeDecodeParam(ref)
   if (!safeRef) notFound()
@@ -77,6 +82,10 @@ async function resolve(ref: string, n: number) {
   return { safeRef, data }
 }
 
+/**
+ * 分类深分页元数据：第 n 页标题与描述，分页 noindex。
+ * 卡片仍用第 1 页 OG 图。
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)
@@ -87,7 +96,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const urlKey = categoryPageUrlKey(data, safeRef)
   // n === 1 由页面永久回指裸 URL，元信息不替它留一个可索引副本
   const canonical = categoryHref(urlKey, n)
-  const title = `${categoryMetaTitle(name, categoryPageTotal(data), new Date().getFullYear())}（第 ${n} 页）`
+  const title = `${categoryMetaTitle(name, categoryPageTotal(data), await loadCurrentYear())}（第 ${n} 页）`
   const description = `「${name}」分类站点列表第 ${n} 页，可进入详情查看简介、标签与同类推荐。`
 
   return {
@@ -111,6 +120,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+/**
+ * 分类深分页页：第 1 页与 uuid 入参永久跳规范 URL。
+ * 数据来自 loadCategoryPage。
+ */
 export default async function CategoryPageDetail({ params }: PageProps) {
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)

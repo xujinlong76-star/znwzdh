@@ -491,8 +491,12 @@ export async function runScheduledBackup(
       logicalPayloadSha256 = envelope.payloadSha256;
     }
   } catch (err) {
-    await rm(tmpPath, { force: true }).catch(() => undefined);
-    if (logicalTmpPath) await rm(logicalTmpPath, { force: true }).catch(() => undefined);
+    await rm(tmpPath, { force: true }).catch(() => {
+      // 临时文件清理失败不掩盖原始备份错误：随后照常 throw err，残留由过期清理兜底
+    });
+    if (logicalTmpPath) await rm(logicalTmpPath, { force: true }).catch(() => {
+      // 同上：逻辑临时文件清理失败不掩盖原始错误，残留由过期清理兜底
+    });
     throw err;
   }
 
@@ -589,9 +593,14 @@ export async function runScheduledBackup(
   // 过期残留 .tmp（崩溃遗留）：超过 24h 才清，不碰在途写入
   for (const name of await readdir(dir).catch(() => [] as string[])) {
     if (!name.endsWith(".tmp")) continue;
-    const st = await stat(join(dir, name)).catch(() => null);
+    const st = await stat(join(dir, name)).catch(() => {
+      // 单个残留 stat 失败按不存在处理：跳过它，不中断其余残留清理
+      return null;
+    });
     if (st && now - st.mtimeMs > STALE_TMP_MS) {
-      await rm(join(dir, name), { force: true }).catch(() => undefined);
+      await rm(join(dir, name), { force: true }).catch(() => {
+        // 单个残留删除失败不中断整轮清理：下轮过期清理会再处理
+      });
     }
   }
 
@@ -846,7 +855,9 @@ export async function stagePhysicalRestore(ctx: AppContext, file: string): Promi
   await ctx.repo.createSqliteSnapshot(safetyTmp);
   const safetyInspected = await ctx.repo.inspectSqliteSnapshot(safetyTmp);
   if (safetyInspected.integrity !== "ok") {
-    await rm(safetyTmp, { force: true }).catch(() => undefined);
+    await rm(safetyTmp, { force: true }).catch(() => {
+      // 坏留底临时文件清理失败不掩盖中止原因：照常 throw，残留 .tmp 由过期清理兜底
+    });
     throw new Error(`当前库留底 integrity_check 未通过：${safetyInspected.integrity}，已中止恢复暂存`);
   }
   const safetySha = await sha256File(safetyTmp);
@@ -872,7 +883,9 @@ export async function stagePhysicalRestore(ctx: AppContext, file: string): Promi
   await copyFile(join(dir, manifest.file), pendingPath);
   const pendingSha = await sha256File(pendingPath);
   if (pendingSha !== manifest.sha256) {
-    await rm(pendingPath, { force: true }).catch(() => undefined);
+    await rm(pendingPath, { force: true }).catch(() => {
+      // 坏暂存副本清理失败不掩盖中止原因：照常 throw，残留由过期清理兜底
+    });
     throw new Error("恢复暂存副本 sha256 与清单不符，已中止（当前库留底保留）");
   }
   await writeFile(

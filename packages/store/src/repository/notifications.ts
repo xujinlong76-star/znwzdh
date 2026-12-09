@@ -48,11 +48,11 @@ export interface NotificationDeliverySummary {
 }
 
 export interface ListNotificationDeliveriesOptions {
-  status?: NotificationDeliveryStatus;
+  status?: NotificationDeliveryStatus | undefined;
   limit?: number;
   offset?: number;
   /** Keyset 游标（M12）：传了就走 WHERE (created_at,id) > (?,?)，不再 OFFSET。 */
-  cursor?: string;
+  cursor?: string | undefined;
 }
 
 export interface RelayNotificationsResult {
@@ -79,6 +79,7 @@ const EMAIL_DELIVERY_ERROR = "Email notification delivery failed";
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 60_000;
 
+// 投递查询上限钳制到 1..100（缺省 50）
 function deliveryLimit(limit: number | undefined): number {
   return limit == null || !Number.isFinite(limit) ? 50 : Math.min(100, Math.max(1, Math.trunc(limit)));
 }
@@ -331,6 +332,7 @@ export async function listNotificationDeliveries(
   };
 }
 
+/** 新建一条站内通知（未读）；id 随机生成。 */
 export async function createNotification(
   repo: Repository,
   input: { identity: string; kind: string; title: string; body?: string | null; link?: string | null },
@@ -366,6 +368,7 @@ export async function hasRecentNotification(
   return Boolean(row);
 }
 
+/** 通知分页：可只看未读，每页上限 50，传 cursor 走 keyset 分页。 */
 export async function listNotificationsPage(
   repo: Repository,
   identity: string,
@@ -406,6 +409,7 @@ export async function listNotificationsPage(
   };
 }
 
+// 某身份的未读通知数
 export async function countUnreadNotifications(repo: Repository, identity: string): Promise<number> {
   const row = (
     await repo.raw("SELECT COUNT(*) AS c FROM notifications WHERE identity = ? AND read_at IS NULL", [identity])
@@ -413,6 +417,7 @@ export async function countUnreadNotifications(repo: Repository, identity: strin
   return Number(row?.c ?? 0);
 }
 
+// 标一条通知已读；已读或不属于该身份返回 false
 export async function markNotificationRead(repo: Repository, identity: string, id: string): Promise<boolean> {
   const changes = await repo.runCount(
     "UPDATE notifications SET read_at = ? WHERE id = ? AND identity = ? AND read_at IS NULL",
@@ -421,6 +426,7 @@ export async function markNotificationRead(repo: Repository, identity: string, i
   return changes > 0;
 }
 
+// 标全部未读通知已读，返回标了几条
 export async function markAllNotificationsRead(repo: Repository, identity: string): Promise<number> {
   return repo.runCount(
     "UPDATE notifications SET read_at = ? WHERE identity = ? AND read_at IS NULL",

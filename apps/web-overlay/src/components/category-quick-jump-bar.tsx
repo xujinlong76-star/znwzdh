@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 
-export interface CategoryJumpItem {
+interface CategoryJumpItem {
   id: string
   title: string
   count?: number
@@ -24,6 +24,14 @@ interface CategoryQuickJumpBarProps {
   onToggleAllCollapsed?: () => void
 }
 
+/**
+ * 分类快速跳转条：横向 pill 列表，Scroll Spy 高亮当前可见分类，点击平滑滚动到对应区块。
+ * @param categories 分类列表
+ * @param hasQuickAccess 是否显示快捷入口
+ * @param isAllCollapsed 是否全部折叠
+ * @param onToggleAllCollapsed 切换全部折叠回调
+ * @returns 快速跳转条
+ */
 export function CategoryQuickJumpBar({
   categories,
   hasQuickAccess = true,
@@ -83,6 +91,7 @@ export function CategoryQuickJumpBar({
     }
   }, [categories])
 
+  // 跳到指定分类区块：先发懒挂载事件，再按吸顶栏偏移平滑滚动，700ms 内标记为程序滚动
   const scrollToId = (id: string) => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('lazy-mount-target', { detail: { sectionId: id } }))
@@ -189,7 +198,7 @@ export function CategoryQuickJumpBar({
                     className={cn(
                       "text-[10px] px-1 py-0.2 rounded-full font-mono",
                       isActive
-                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        ? "bg-black/15 text-primary-foreground"
                         : "bg-background/80 text-muted-foreground"
                     )}
                   >

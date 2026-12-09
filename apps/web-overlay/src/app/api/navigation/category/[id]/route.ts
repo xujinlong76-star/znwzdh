@@ -4,7 +4,7 @@ import { filterNavigationData, processNavigationData } from '@/lib/data-loader'
 
 // U-36 配套：只经分片单读某分类，绝不读整包 navigation.json。
 // Next 16 已废弃 Edge，@/lib/github → @/lib/auth 引入 node:crypto，故用 nodejs。
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 const CACHE_HEADERS = {
   'Content-Type': 'application/json',
@@ -15,6 +15,10 @@ const NO_STORE = {
   'Cache-Control': 'no-store',
 }
 
+/**
+ * GET /api/navigation/category/[id]：返回单个分类分片（过滤投影后）。
+ * 带 5 分钟缓存；不存在返回 404。
+ */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }

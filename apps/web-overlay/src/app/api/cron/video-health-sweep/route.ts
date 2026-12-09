@@ -5,7 +5,7 @@ import {
   runHealthSweepToCompletion,
 } from '@/lib/video-health-sweep-service'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 视频健康巡检 Cron 端点（薄入口：鉴权 + 参数解析，执行在
@@ -27,18 +27,28 @@ export const runtime = 'nodejs'
  */
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
+// 数值夹到 [min, max] 区间内取整，非数字返回 fallback
 function clampInt(raw: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
 }
 
+/**
+ * GET /api/cron/video-health-sweep：定时触发视频健康巡检。
+ * 须 cron 密钥。
+ */
 export async function GET(request: Request) {
   return handleHealthSweep(request)
 }
 
+/**
+ * POST /api/cron/video-health-sweep：定时触发视频健康巡检。
+ * 须 cron 密钥。
+ */
 export async function POST(request: Request) {
   return handleHealthSweep(request)
 }
 
+// 校验 cron 密钥后跑健康巡检，支持分页、断点续扫与自动删除开关
 async function handleHealthSweep(request: Request) {
   const auth = requireCronSecret(request)
   if (!auth.ok) {

@@ -26,7 +26,7 @@ import { preferredScrollBehavior } from '@/lib/motion'
 /** 滚动超过这个距离才显示回顶按钮 */
 export const SCROLL_TOP_VISIBLE_AFTER = 1200
 
-export interface GlobalFloatingDockProps {
+interface GlobalFloatingDockProps {
   /** 挂件槽位：由 layout 传入已渲染好的小猫挂件（保持其既有脚本逻辑不动） */
   children?: React.ReactNode
 }
@@ -41,6 +41,7 @@ export function GlobalFloatingDock({ children }: GlobalFloatingDockProps) {
   const [showTop, setShowTop] = useState(false)
 
   useEffect(() => {
+    // 滚动超过阈值时显示回顶按钮（首帧也判一次）
     const onScroll = () => setShowTop(window.scrollY > SCROLL_TOP_VISIBLE_AFTER)
     // 首帧也判一次：从别处带滚动位置返回时不该漏显
     onScroll()

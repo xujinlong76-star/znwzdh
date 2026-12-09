@@ -5,6 +5,10 @@ import { Copy, Check, Wrench, RefreshCw } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { copyText } from '@/lib/clipboard'
 
+/**
+ * 快捷工具小组件：UUID 生成、时间戳与 Base64 编解码三合一。
+ * @returns 快捷工具小组件
+ */
 export function QuickToolsWidget() {
   const [activeTab, setActiveTab] = useState<'uuid' | 'timestamp' | 'b64'>('uuid')
   const [copied, setCopied] = useState(false)
@@ -35,12 +39,14 @@ export function QuickToolsWidget() {
     setTimeout(() => setCopied(false), 1500)
   }
 
+  // 生成一个新的 UUID（不支持时不动作）
   const generateUuid = () => {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
       setUuid(crypto.randomUUID())
     }
   }
 
+  // Unicode 安全的 Base64 编码（TextEncoder 转字节后再编码）
   const b64EncodeUnicode = (str: string) => {
     if (typeof TextEncoder !== 'undefined') {
       const bytes = new TextEncoder().encode(str)
@@ -53,6 +59,7 @@ export function QuickToolsWidget() {
     return btoa(unescape(encodeURIComponent(str)))
   }
 
+  // Unicode 安全的 Base64 解码（含百分号编码的二次解码）
   const b64DecodeUnicode = (str: string) => {
     const clean = str.trim()
     const binary = atob(clean)
@@ -78,6 +85,7 @@ export function QuickToolsWidget() {
     }
   }
 
+  // 编码输入框内容为 Base64，失败显示“编码失败”
   const handleB64Encode = () => {
     try {
       setB64Output(b64EncodeUnicode(b64Input))
@@ -86,6 +94,7 @@ export function QuickToolsWidget() {
     }
   }
 
+  // 解码输入框内容，失败显示“解码失败”
   const handleB64Decode = () => {
     try {
       setB64Output(b64DecodeUnicode(b64Input))
@@ -105,7 +114,7 @@ export function QuickToolsWidget() {
           <button
             type="button"
             onClick={() => setActiveTab('uuid')}
-            className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
               activeTab === 'uuid' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -114,7 +123,7 @@ export function QuickToolsWidget() {
           <button
             type="button"
             onClick={() => { setActiveTab('timestamp'); setCurrentTs(Math.floor(Date.now() / 1000)) }}
-            className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
               activeTab === 'timestamp' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -123,7 +132,7 @@ export function QuickToolsWidget() {
           <button
             type="button"
             onClick={() => setActiveTab('b64')}
-            className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
               activeTab === 'b64' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >

@@ -14,11 +14,13 @@ export interface LlmModelPrice {
   updatedAt: number;
 }
 
+// 转数字：非法值按 fallback（默认 0）
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
 
+/** 数据库行转模型单价记录。 */
 function rowToPrice(row: Record<string, unknown>): LlmModelPrice {
   return {
     model: String(row.model ?? ""),
@@ -28,6 +30,7 @@ function rowToPrice(row: Record<string, unknown>): LlmModelPrice {
   };
 }
 
+// 列全部模型单价（按模型名排序）
 export async function listLlmModelPrices(repo: Repository): Promise<LlmModelPrice[]> {
   const rows = await repo.raw(
     "SELECT model, prompt_per_1k_rmb, completion_per_1k_rmb, updated_at FROM llm_model_prices ORDER BY model",
@@ -35,6 +38,7 @@ export async function listLlmModelPrices(repo: Repository): Promise<LlmModelPric
   return rows.map(rowToPrice);
 }
 
+// 按模型名取单价；空名或找不到返回 null
 export async function getLlmModelPrice(repo: Repository, model: string): Promise<LlmModelPrice | null> {
   const key = String(model ?? "").trim();
   if (!key) return null;

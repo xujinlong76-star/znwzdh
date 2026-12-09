@@ -17,7 +17,7 @@ export interface TelestratorStroke {
   durationSec: number
 }
 
-export interface TelestratorAnnotation {
+interface TelestratorAnnotation {
   id: string
   videoId: string
   strokes: TelestratorStroke[]
@@ -134,16 +134,19 @@ export class TelestratorManager {
   private undoStack: TelestratorStroke[] = []
   private videoId: string
 
+  // 画线批注器的构造：绑定视频 id 与初始笔触
   constructor(videoId: string, initialStrokes: TelestratorStroke[] = []) {
     this.videoId = videoId
     this.strokes = [...initialStrokes]
   }
 
+  // 加一笔批注并清空重做栈
   addStroke(stroke: TelestratorStroke): void {
     this.strokes.push(stroke)
     this.undoStack = []
   }
 
+  // 撤销最后一笔：弹出并压入重做栈，返回被撤销的笔触
   undo(): TelestratorStroke | undefined {
     const stroke = this.strokes.pop()
     if (stroke) {
@@ -152,6 +155,7 @@ export class TelestratorManager {
     return stroke
   }
 
+  // 重做一笔：从重做栈弹出并加回笔触列表
   redo(): TelestratorStroke | undefined {
     const stroke = this.undoStack.pop()
     if (stroke) {
@@ -160,21 +164,25 @@ export class TelestratorManager {
     return stroke
   }
 
+  // 清空全部笔触：现有笔触先压入重做栈，支持一键恢复
   clear(): void {
     this.undoStack.push(...this.strokes)
     this.strokes = []
   }
 
+  // 返回全部批注笔触的副本
   getStrokes(): TelestratorStroke[] {
     return [...this.strokes]
   }
 
+  // 取指定时刻正在显示的批注笔触（时刻落在笔触时间窗口内）
   getActiveStrokes(currentTimeSec: number): TelestratorStroke[] {
     return this.strokes.filter(s => {
       return currentTimeSec >= s.timeSec && currentTimeSec <= (s.timeSec + s.durationSec)
     })
   }
 
+  // 把批注导出为 JSON 字符串（带视频 id 与时间戳）
   exportJson(): string {
     const annotation: TelestratorAnnotation = {
       id: `telestrator-${this.videoId}`,
@@ -186,6 +194,7 @@ export class TelestratorManager {
     return JSON.stringify(annotation, null, 2)
   }
 
+  // 从 JSON 导入批注笔触：解析失败或无笔触数组返回 false，成功清空重做栈
   importJson(jsonStr: string): boolean {
     try {
       const parsed = JSON.parse(jsonStr) as TelestratorAnnotation

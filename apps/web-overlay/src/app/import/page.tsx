@@ -23,10 +23,15 @@ export const metadata: Metadata = {
  * 暴露给一个只用得上 URL 集合的页面。降级标记跟着数据一起下发，
  * 中枢不可读时页面会明说「去重未生效」，不会拿构建期基线冒充全量库。
  */
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
+/**
+ * 书签导入页：本地解析书签文件，服务端只取导航与分类供归类建议。
+ *
+ * 数据来源：导航文件 + loadCategories；任一失败只降级为无数据，不整页 500。
+ */
 export default async function ImportPage() {
   const [navResult, categoryResult] = await Promise.all([
     // 两者任一失败都只降级为「无数据」：导入页的本职是本地解析书签文件，

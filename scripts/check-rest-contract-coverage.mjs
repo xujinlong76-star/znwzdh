@@ -26,6 +26,7 @@ import { analyzeCoverage, parseAllowlist } from "./lib/rest-contract-coverage.mj
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ALLOWLIST_RELATIVE_PATH = "apps/api/test/fixtures/unbound-write-routes.txt";
 
+// 动态导入 core 的响应 Schema 绑定表
 async function loadBindings() {
   const { RESPONSE_SCHEMA_BINDINGS } = await import(
     pathToFileURL(resolve(ROOT, "packages/core/src/rest-responses.ts")).href
@@ -74,6 +75,10 @@ export async function collectRouteInventory() {
   }
 }
 
+/**
+ * 收集路由清单并分析 REST 契约覆盖率。
+ * @returns 覆盖分析结果（含统计、未绑定写路由与问题列表）
+ */
 export async function check() {
   const bindings = await loadBindings();
   const allowlistText = readFileSync(resolve(ROOT, ALLOWLIST_RELATIVE_PATH), "utf8");
@@ -82,8 +87,10 @@ export async function check() {
   return analyzeCoverage({ routes, bindings, allowlist });
 }
 
+// 把覆盖分析结果格式化成三行可读统计
 function formatStats(result) {
   const { stats } = result;
+  // 算百分比字符串；总数为 0 返回 100%
   const pct = (part, total) => (total === 0 ? "100%" : Math.round((part / total) * 100) + "%");
   return [
     `[rest-contracts] 写路由绑定：${stats.write.bound}/${stats.write.total}（${pct(stats.write.bound, stats.write.total)}，allowlist ${stats.write.allowlisted}）`,
@@ -92,6 +99,10 @@ function formatStats(result) {
   ].join("\n");
 }
 
+/**
+ * 入口：跑契约覆盖检查并打印统计；--json 输出机器可读；不达标退出 1。
+ * 只读检查，不改代码。
+ */
 async function main() {
   const json = process.argv.includes("--json");
   const result = await check();

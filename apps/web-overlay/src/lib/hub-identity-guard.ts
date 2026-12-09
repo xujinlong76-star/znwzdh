@@ -23,16 +23,22 @@ const ANON_PATTERN = /^anon-[A-Za-z0-9_-]{8,64}$/
 
 export const ANON_COOKIE = 'navhub_anon'
 
-export type HubIdentityVerdict =
+type HubIdentityVerdict =
   | { kind: 'session'; identity: string }
   | { kind: 'anon'; identity: string }
   | { kind: 'anonymous' }
   | { kind: 'rejected'; claimed: string }
 
+// 字符串是否为匿名身份（anon- 前缀 + 规定格式）
 export function isAnonIdentity(value: unknown): value is string {
   return typeof value === 'string' && ANON_PATTERN.test(value)
 }
 
+/**
+ * 裁决中枢请求身份：会话身份优先，其次认合法的匿名身份，无身份返回 anonymous，非 anon 格式的自称身份直接 rejected。
+ * @param input 会话身份与自称身份
+ * @returns 身份裁决结果
+ */
 export function resolveHubIdentity(input: {
   sessionIdentity?: string | null
   claimedIdentity?: string | null
@@ -51,6 +57,11 @@ export function encodeAnonCookie(anonId: string, mac: string): string {
   return `${anonId}.${mac}`
 }
 
+/**
+ * 解析匿名身份 cookie：anonId.MAC 两段式，anonId 须合格式、MAC 须为 64 位十六进制，否则返回 null。
+ * @param value cookie 值
+ * @returns 匿名 id 与 MAC，非法返回 null
+ */
 export function parseAnonCookie(
   value: string | null | undefined,
 ): { anonId: string; mac: string } | null {

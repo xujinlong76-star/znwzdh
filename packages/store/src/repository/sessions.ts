@@ -1,5 +1,5 @@
 import type { Repository } from "../repository.ts";
-import { findUserByIdentity, listUserIdentityAliases } from "./users.ts";
+import { findBetterAuthUserByIdentity, findUserByIdentity, listUserIdentityAliases } from "./users.ts";
 
 /**
  * 会话治理（T8）：sessions 表此前是全库零读写的死表——纯 JWT 会话无吊销面，
@@ -19,6 +19,7 @@ export interface SessionDeviceRecord {
   expiresAt: number;
 }
 
+// 登记 / 刷新会话活动（按 token UPSERT：刷新最后活跃时间、UA 与过期时间）
 export async function upsertSessionActivity(
   repo: Repository,
   input: { token: string; userId: string; userAgent?: string | null; expiresAt: number },
@@ -35,6 +36,7 @@ export async function upsertSessionActivity(
   );
 }
 
+/** 判断会话是否已吊销：先核对口令版本，再查会话行吊销标记，最后核对用户级吊销墓碑（按 issuedAt 区分重置前后的新登录）。 */
 export async function isSessionRevoked(
   repo: Repository,
   token: string,
@@ -47,7 +49,14 @@ export async function isSessionRevoked(
   if (passwordVersion != null) {
     if (!userId) return true;
     const user = await findUserByIdentity(repo, userId);
-    if (!user || user.passwordVersion !== passwordVersion) return true;
+    if (user) {
+      if (user.passwordVersion !== passwordVersion) return true;
+    } else {
+      // ADR-0012 后新用户只存在于 better-auth 单数 user 表（复数 users 无行）：
+      // 回退查单数表比对 password_version，否则所有 better-auth 会话恒判吊销。
+      const baUser = await findBetterAuthUserByIdentity(repo, userId);
+      if (!baUser || baUser.passwordVersion !== passwordVersion) return true;
+    }
   }
   const row = (
     await repo.raw("SELECT revoked_at FROM sessions WHERE token = ? LIMIT 1", [token])
@@ -71,6 +80,7 @@ export async function isSessionRevoked(
   return issuedAt < Number(revokedRow.revoked_before);
 }
 
+// 列某用户的活跃会话设备（未吊销且未过期，按最后活跃倒序）
 export async function listSessionDevices(repo: Repository, userId: string): Promise<SessionDeviceRecord[]> {
   const rows = await repo.raw(
     "SELECT token, user_id, user_agent, created_at, last_seen_at, expires_at FROM sessions " +

@@ -136,7 +136,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PATCH /api/public-pages/:slug",
   "PATCH /api/workspaces/:id",
   "POST /api/account/forgot-password",
-  "POST /api/account/login",
   "POST /api/account/register",
   "POST /api/account/resend-verification",
   "POST /api/account/reset-password",
@@ -238,6 +237,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/sites/:id/reports",
   "POST /api/sites/:id/verify",
   "POST /api/sites/cluster",
+  "POST /api/sites/decision-batch",
   "POST /api/speculation/rules",
   "POST /api/submissions",
   // 2026-11-06：视频/站点/投稿链路的并行改动新增了 5 个匿名可写路由，
@@ -248,6 +248,9 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/sites/:id/visual",
   "POST /api/sites/:id/video-demo",
   "POST /api/sites/batch-classify",
+  // 导入体检批量探活（2026-11-30 commit 2）：计算型（只出站探活、不写业务表；
+  // 探针缓存文件写入与 health-audit 的探针调用同款），匿名可调、20 次/分钟。
+  "POST /api/import/health-probe",
   "POST /api/submissions/prefill",
   "POST /api/tools/synthesize",
   "POST /api/user/ai/canvas/generate",
@@ -256,6 +259,10 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/user/ai/config/test",
   "POST /api/user/ai/plugin/generate",
   "POST /api/users/sync",
+  // 导入 E2EE 加密信封同步（2026-11-30 commit 6）：只写调用者自己的导入信封——
+  // 处理器内 identityTrusted + userDomainWriteAllowed 域闸，与 PUT /api/vault/sync
+  // 同级；scope public 只表示「登录前可见入口」，匿名请求在处理器内 401。
+  "POST /api/vault/import-sync",
   // B站视频 AI 摘要：计算型（调模型生成摘要，不写业务表；额度预留与
   // /api/videos/copilot 同款），匿名可调、20 次/分钟，见 video-bili-summary.ts。
   "POST /api/videos/bili-summary",
@@ -264,6 +271,22 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/workspaces/:id/members",
   "PUT /api/user/ai/config",
   "PUT /api/vault/sync",
+  // W339 竞写批 4 条新写路由（scope 登记与现状行为一致，零行为变更，实测无 session 状态码）：
+  // - POST /api/scenes/generate → 200：AI 场景生成，handler 内 identityTrusted 可选
+  //   （不登录也能生成临时清单），写的是临时 detail 不落业务表；10/分钟限流。
+  //   ⚠ 安全观察：匿名可写 AI 生成面，交总管/架构师评估是否加固，本单不收紧行为。
+  // - POST /api/scenes/submissions → 400 MISSING_IDENTITY：handler 内要求身份，
+  //   公开级只表示「登录前可见入口」，真正闸在处理器（与快照内用户域写面同口径）。
+  // - POST/DELETE /api/me/scene-favorites → 401：identityOfRequest 签名身份校验，
+  //   只写调用者自己的场景收藏。
+  "POST /api/scenes/generate",
+  "POST /api/scenes/submissions",
+  "POST /api/me/scene-favorites",
+  "DELETE /api/me/scene-favorites/:sceneId",
+  // W355 快讯 A 管道：POST /api/news → 201/401。scope:public 只表示入口公开，
+  // 处理器内 identityTrusted + requestIdentityOf 双闸，匿名一律 401；只写调用者
+  // 自己的投稿（pending），10 次/分钟限流。与 scenes/submissions 同口径。
+  "POST /api/news",
 ];
 
 /** read 级写方法：全部是计算型（AI 生成 / 诊断 / 推荐），已逐条核对无业务写入 */
@@ -309,8 +332,6 @@ const IMPLICIT_SCOPE_BASELINE: readonly string[] = [
   "POST /api/me/favorites/sync",
   "DELETE /api/me",
   "POST /api/me/merge",
-  "PUT /api/vault/sync",
-  "DELETE /api/vault/sync",
   "POST /api/users/sync",
   "POST /api/submissions",
   "POST /api/events",

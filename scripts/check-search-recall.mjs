@@ -30,6 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_CORPUS = path.join(ROOT, "scripts", "fixtures", "search-recall-corpus.json");
 const DEFAULT_DB = path.join(ROOT, "data", "navhub.db");
 
+// 解析命令行参数：--corpus/--db/--k/--json/--list；--k 须为 1..20 整数，未知参数退出 2
 function parseArgs(argv) {
   const args = { corpus: DEFAULT_CORPUS, db: DEFAULT_DB, k: 5, json: false, list: false };
   for (let i = 2; i < argv.length; i++) {
@@ -88,6 +89,7 @@ export function loadCorpus(file) {
   });
 }
 
+// 拷一份 SQLite 库到临时目录：WAL 模式下 -wal/-shm 也要一起拷，否则读到旧快照
 function copyDb(src, dir) {
   const dest = path.join(dir, "recall-copy.db");
   copyFileSync(src, dest);
@@ -135,6 +137,7 @@ if (invokedDirectly) {
     const db = await openDb({ dialect: "sqlite", sqlitePath: copy });
     const repo = new Repository(db);
     const engine = new SearchEngine({ db, repo, fts: null, vectors: null, embed: null });
+    // 按 id 批量取站点，供召回用例的引擎回调使用
     const loadSites = async (ids) => repo.getSitesByIds(ids);
     for (const c of corpus) {
       const r = await runCase(engine, loadSites, c, { k: args.k });

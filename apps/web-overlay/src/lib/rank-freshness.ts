@@ -14,7 +14,7 @@
  *   unknown 无记录 不显示、不编造
  */
 
-export type FreshnessLevel = 'fresh' | 'aging' | 'stale' | 'unknown'
+type FreshnessLevel = 'fresh' | 'aging' | 'stale' | 'unknown'
 
 /** 6 小时：正常更新节奏的上限 */
 export const FRESH_MAX_MS = 6 * 3600 * 1000

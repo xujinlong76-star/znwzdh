@@ -10,7 +10,12 @@ import {
 } from "@/components/ui/toast"
 import { useToast } from "@/components/ui/use-toast"
 
+/**
+ * Toast 渲染器：渲染全部 toast。
+ * @returns Toast 容器
+ */
 export function Toaster() {
+  "use memo"
   const { toasts } = useToast()
 
   return (

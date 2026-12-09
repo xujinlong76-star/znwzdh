@@ -67,7 +67,7 @@ beforeAll(async () => {
   // 必须开鉴权模式：开放模式没有 scope 门槛（`required !== "write"` 直接放行），
   // 用它测「个人令牌进不了 admin 端点」只会测到开放模式本身
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "sep.db"), identitySecret: SECRET, authRequired: true }),
+    loadConfig({ ...base, sqlitePath: join(dir, "sep.db"), identitySecret: SECRET, identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */, authRequired: true }),
   );
   app = await buildServer(ctx);
   await app.ready();

@@ -24,6 +24,7 @@ import {
 import { fail, ok, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const siteHandlers = {
+// 搜索站点：校验 read 权限与 facets 预算，直连检索引擎（不写行为事件、不进搜索历史）。
   async search_sites(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -57,6 +58,7 @@ export const siteHandlers = {
     });
   },
 
+// 按 id 或 URL 读单个站点；找不到返回失败。
   async get_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -66,6 +68,7 @@ export const siteHandlers = {
     return ok(site);
   },
 
+// 创建站点：校验 write 权限与可挂类目，URL 已存在返回已存在；幂等键去重，写后补向量索引。
   async create_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, withIdempotency, indexSite } = deps;
     requireScope(tc, "write");
@@ -106,6 +109,7 @@ export const siteHandlers = {
       await ctx.repo.audit({ actor: tc.actor, actorKind: "mcp", action: "site.create", target: site.id, diff: { provenance, categoryGap: categoryGap?.proposalId ?? null } });
       return { created: true, site, provenance, categoryGap };
     }, {
+// 准备阶段（事务外）：查重，启发式开时调 LLM 富化补标题、描述、标签与类目建议。
       prepare: async () => {
         duplicate = await ctx.repo.findSiteByUrl(input.url);
         if (duplicate || !input.enrich) return;
@@ -132,6 +136,7 @@ export const siteHandlers = {
           }
         }
       },
+// 提交后：新建站点才补向量索引。
       afterCommit: async (result) => {
         if (result.created && "site" in result) {
           await indexSite(result.site.id, result.site.title, result.site.description ?? null, result.site.url);
@@ -140,6 +145,7 @@ export const siteHandlers = {
     });
   },
 
+// 更新站点字段：改类目只能挂叶子；写后补索引并审计。
   async update_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, indexSite } = deps;
     requireScope(tc, "write");
@@ -166,6 +172,7 @@ export const siteHandlers = {
     return ok({ updated: true, site });
   },
 
+// 改站点状态并审计；站点不存在返回失败。
   async set_status(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -176,6 +183,7 @@ export const siteHandlers = {
     return ok({ updated: true, id: input.id, status: input.status });
   },
 
+// 批量导入：先去重与规划，dryRun 默认只预览；落库走幂等，写后批量补索引。
   async batch_import(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, withIdempotency, indexSite } = deps;
     requireScope(tc, "write");
@@ -207,7 +215,7 @@ export const siteHandlers = {
     // 「未分类」即便库里还没这行也算可挂：落库分支会 ensure 它，dryRun 不写库
     leafById.set(UNCATEGORIZED_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID);
 
-    const plan: Array<{ url: string; action: string; title?: string; reason?: string }> = [];
+    const plan: Array<{ url: string; action: string; title?: string | undefined; reason?: string }> = [];
     let degraded = 0;
     for (const s of unique) {
       const dup = await ctx.repo.findSiteByUrl(s.url);
@@ -241,6 +249,7 @@ export const siteHandlers = {
       await ctx.repo.audit({ actor: tc.actor, actorKind: "mcp", action: "site.batchImport", diff: { created: created.length, duplicateUrls: duplicateUrls.length, categoryDegraded: degraded } });
       return { dryRun: false, created: created.length, ids: created, duplicateUrls, categoryDegraded: degraded };
     }, {
+// 提交后：按新建站点 id 批量补向量索引。
       afterCommit: async (result) => {
         if (result.ids.length === 0) return;
         const siteMap = await ctx.repo.getSitesByIds(result.ids);
@@ -251,6 +260,7 @@ export const siteHandlers = {
     });
   },
 
+// 批量巡检站点：逐站抓取并更新健康状态，伪健康按失败记，末尾审计汇总。
   async health_check(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -265,7 +275,7 @@ export const siteHandlers = {
       ? all.filter((s) => !s.health?.lastCheckedAt).slice(0, input.limit)
       : all;
 
-    const results: Array<{ url: string; ok: boolean; status: number | null; latencyMs: number; error?: string }> = [];
+    const results: Array<{ url: string; ok: boolean; status: number | null; latencyMs: number; error?: string | undefined }> = [];
     for (const site of target) {
       const t0 = Date.now();
       try {
@@ -303,6 +313,7 @@ export const siteHandlers = {
     return ok({ checked: results.length, scanned: all.length, healthy: results.length - broken.length, broken, results });
   },
 
+// 软删站点进回收站；不存在不算错（幂等），并审计。
   async delete_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, withIdempotency } = deps;
     requireScope(tc, "write");
@@ -318,6 +329,7 @@ export const siteHandlers = {
     });
   },
 
+// 导出站点：CSV 先做公式注入转义，JSON 原样返回；两种格式都审计。
   async export_sites(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -345,6 +357,7 @@ export const siteHandlers = {
     return ok({ format: "json", count: sites.length, sites });
   },
 
+// 刷新站点元数据：入队 refetch_metadata 任务并审计；刷新是异步的。
   async refresh_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");

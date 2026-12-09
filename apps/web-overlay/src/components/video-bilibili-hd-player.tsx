@@ -51,6 +51,7 @@ class ParseDeniedError extends Error {
   }
 }
 
+// 按状态码取解析拒绝提示：503 / 饱和与频繁两种文案
 function denialNotice(status: number, code?: string): string {
   if (status === 503 || code === 'saturated') {
     return '同时解析的人较多，已先用官方内嵌播放。稍等几秒再点【立即换源】。'
@@ -58,7 +59,7 @@ function denialNotice(status: number, code?: string): string {
   return '解析太频繁，已先用官方内嵌播放（清晰度受限）。等十几秒再点【立即换源】。'
 }
 
-export interface VideoBilibiliHdPlayerProps {
+interface VideoBilibiliHdPlayerProps {
   bvid?: string
   aid?: string
   cid?: string
@@ -86,6 +87,18 @@ export interface VideoBilibiliHdPlayerProps {
 
 type DeliveryStage = 'direct' | 'proxy' | 'iframe'
 
+/**
+ * B 站高清播放器：直链 / 代理 / 内嵌三档播放，支持换源与倍速音量控制。
+ * @param bvid 视频 bvid
+ * @param aid 视频 aid
+ * @param cid 分 P cid
+ * @param p 分 P 序号（默认 1）
+ * @param title 视频标题
+ * @param poster 封面
+ * @param autoPlay 是否自动播放
+ * @param seekSec 初始跳转秒数
+ * @returns B 站高清播放器
+ */
 export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, VideoBilibiliHdPlayerProps>(function VideoBilibiliHdPlayer({
   bvid,
   aid,
@@ -336,6 +349,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     handleSwitchEngine(nextOption.id)
   }, [selectedEngine, handleSwitchEngine])
 
+  // 切换播放模式：直链与内嵌互切，有解析结果时切回直链
   const handleTogglePlayMode = () => {
     const nextPreferIframe = !userPreferIframe
     setUserPreferIframe(nextPreferIframe)
@@ -352,6 +366,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     }
   }
 
+  // 保存 B 站 access_key：记入本地存储并触发刷新
   const handleSaveAccessKey = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = accessKeyDraft.trim()
@@ -607,7 +622,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
               onClick={handleCycleNextEngine}
               title="一键换源：快速轮换下一个备用解析线路"
               aria-label="一键换源"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-100 border border-white/15 hover:border-white/30 backdrop-blur-md transition-colors cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 px-3 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-100 border border-white/15 hover:border-white/30 backdrop-blur-md transition-colors cursor-pointer"
             >
               <Shuffle className="w-3 h-3 text-[#FB7299]" />
               <span className="hidden sm:inline">一键换源</span>
@@ -648,7 +663,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
               title="配置 B 站 access_key 解锁更高画质 (1080P+)"
               aria-label="配置 B 站 access_key"
               className={cn(
-                'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border backdrop-blur-md transition-colors cursor-pointer',
+                'inline-flex min-h-9 items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border backdrop-blur-md transition-colors cursor-pointer',
                 accessKey
                   ? 'bg-amber-500/20 text-amber-200 border-amber-400/40 hover:bg-amber-500/30'
                   : 'bg-zinc-900/85 hover:bg-zinc-800 text-zinc-200 border-white/15'

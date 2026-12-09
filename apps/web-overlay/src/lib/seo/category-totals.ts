@@ -18,6 +18,12 @@ export interface CountableNode {
   parentId?: string | null
 }
 
+/**
+ * 自底向上汇总每个类目的后代站点数（含自身直接计数与全部子孙）。
+ * @param nodes 类目节点（含 id 与 parentId）
+ * @param counts 各类目直接站点数；为空返回 null
+ * @returns 类目 id 到后代总数的映射；遇环时环上节点按 0 计避免死循环
+ */
 export function descendantSiteCounts(
   nodes: readonly CountableNode[],
   counts: Map<string, number> | null,
@@ -45,4 +51,29 @@ export function descendantSiteCounts(
   }
   for (const node of nodes) sum(node.id)
   return totals
+}
+
+/**
+ * 逐类计数求和 = 在架活跃站点总数（首页「收录」口径）。
+ *
+ * 输入契约只有一种形状：`loadActiveCategoryCounts` 归一化后的
+ * `Map<string, number>`（loader 已把 `/api/categories/counts` 的
+ * `{counts:[{categoryId, sites}]}` 转成 Map，取数失败返回 null）。
+ * 站点只挂叶子、根在原始计数里恒为 0，所以 Map 全部值求和就是总数，
+ * 不需要再走 descendantSiteCounts 聚合（那是给「按根展示」用的）。
+ *
+ * 形状归一化（2026-12-02 崩溃修复）：W292 首页改动误把 Map 当数组行
+ * 形状调用 `.reduce((sum, r) => sum + r.sites)`，Map 没有 reduce →
+ * 首页运行时 TypeError 整页 500。求和一律走这里：只认 Map 契约形状，
+ * null/undefined/任何非契约形状一律返回 0——调用方据此退回原文案
+ * （homeMetaDescription 的 <=0 降级），绝不崩页、绝不编数。
+ * Map 里的非有限值（脏数据）跳过，不污染总和。
+ */
+export function sumCategoryCounts(counts: Map<string, number> | null | undefined): number {
+  if (!(counts instanceof Map)) return 0
+  let total = 0
+  for (const value of counts.values()) {
+    if (typeof value === 'number' && Number.isFinite(value)) total += value
+  }
+  return total
 }

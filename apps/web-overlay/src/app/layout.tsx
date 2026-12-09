@@ -2,51 +2,54 @@ import "@/styles/globals.css"
 // 必须排在 globals.css 之后：同优先级下按加载顺序取胜，这样减弱动态效果的规则才能覆盖动效定义
 import "@/styles/reduced-motion.css"
 import "@/styles/skip-link.css"
+// 展示视图分层（Phase 2）：data-layout/data-surface/data-density 属性选择器与窄容器规则
+import "@/styles/display-mode.css"
 import { ThemeProvider } from "@/components/theme-provider"
-import { Toaster } from "@/components/ui/toaster"
-import { UndoBar } from "@/components/undo-bar"
 import { Providers } from '@/components/providers'
 // 首屏瘦身 Step 5：六件后台能力件改走客户端挂载壳（ssr:false 动态加载），
 // JSX 与挂载位置不动；普通 dynamic 在 Server Component 里不挪字节（已实测）。
 import {
+  GlobalFloatingDock,
+  GrowthTracker,
   InstallPrompt,
+  MobileNav,
   OfflineBanner,
   PwaRegister,
   SessionSync,
+  Toaster,
+  UndoBar,
   UserPrefsSync,
   WebVitalsReporter,
+  XiaomaomaoLoader,
 } from '@/components/shell-background'
-import MobileNav from '@/components/mobile-nav'
-import { XiaomaomaoLoader } from '@/components/xiaomaomao-loader'
-import { GlobalFloatingDock } from '@/components/global-floating-dock'
-import { Suspense } from 'react'
-import { GrowthTracker } from '@/components/growth/growth-tracker'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
 import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'
 import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
+import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { readSiteSettings } from '@/lib/site-config-source'
-import { isAnnouncementVisible, resolveDefaultTheme } from '@/lib/site-settings'
+import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
-import { DEFAULT_OG_IMAGE, normalizeBrandName } from '@/lib/seo/metadata'
+import { DEFAULT_OG_IMAGE, loadCurrentYear, normalizeBrandName } from '@/lib/seo/metadata'
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 
 // 根段默认自愈周期（ISR 3600s）：`/_not-found` 没有可写路由段配置的文件，
 // 缺 NAVHUB_SITE_URL 的构建会把兜底地址烤进它的永久快照。各收录页自带更短的
 // revalidate（60/300s），这个默认值只兜到没有显式配置的段（当前就是 /_not-found）。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
- * 字体配置：优雅回退至原生跨平台系统字体栈，解耦构建期对外部 Google Fonts 网络的脆弱依赖，
- * 避免因外部网络环境对 fonts.googleapis.com 的 TLS 握手断开导致构建挂起或失败。
+ * 字体配置：原生跨平台系统字体栈（含 PingFang SC / Microsoft YaHei / Noto Sans SC），
+ * 定义在 styles/globals.css 的 --font-sans，解耦构建期对外部 Google Fonts 网络的脆弱依赖。
+ * 此前这里有一个 Inter 空桩（variable:''）且 --font-sans 前导引用未定义的 --font-inter，
+ * 导致整条字体声明失效、中文栈从未生效（同行设计 P0-1）；空桩已删，不要再加回未定义的变量引用。
  */
-const inter = {
-  variable: '',
-}
 
 /**
  * NavHub 改动：站点名改为读取中枢的站点配置。
@@ -55,10 +58,32 @@ const inter = {
  * 与中枢里的品牌名（NavHub 导航）不一致 —— 用户看到的是两个品牌混在一起。
  * 改成从站点配置读取后，标题里的品牌名与后台配置保持单一来源。
  */
+/**
+ * 根元数据输入（Cache Components）：generateMetadata 直接 await 的数据
+ * 必须是 'use cache' 函数本身，否则元数据预渲染会把填充期取数判成
+ * runtime/URL data（官方口径：给 generateMetadata 的数据访问加 use cache）。
+ * 返回纯字符串字段，Metadata 对象（含 URL）在缓存外组装。
+ */
+async function loadRootMetadataInputs(): Promise<{
+  siteName: string
+  shareImage: string | undefined
+  favicon: string | undefined
+  appleTouchIcon: string | undefined
+}> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const settings = await readSiteSettings()
+  return {
+    siteName: normalizeBrandName(settings.basic.title),
+    shareImage: settings.basic.ogImage,
+    favicon: settings.appearance.favicon,
+    appleTouchIcon: settings.appearance.appleTouchIcon,
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await readSiteSettings();
-  const siteName = normalizeBrandName(settings.basic.title);
-  const shareImage = settings.basic.ogImage;
+  const { siteName, shareImage, favicon, appleTouchIcon } = await loadRootMetadataInputs();
   // canonical / OG 相对地址的解析基准。
   //
   // 这里刻意用 configuredSiteOrigin()（只读 NAVHUB_SITE_URL，绝不碰 headers()）
@@ -110,8 +135,8 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       // 后台配了 favicon 就用它，否则回退 PWA icon-192。public/favicon.ico 也已补齐，
       // 浏览器直请 /favicon.ico 不再 404（旧注释「没有 favicon.ico」已过时）。
-      icon: settings.appearance.favicon || '/icons/icon-192.png',
-      apple: settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png',
+      icon: favicon || '/icons/icon-192.png',
+      apple: appleTouchIcon || '/icons/apple-touch-icon.png',
     },
   };
 }
@@ -129,6 +154,24 @@ export const viewport: Viewport = {
   ],
 }
 
+/**
+ * 根布局：读站点设置注入品牌/链接策略与首屏预绘脚本。
+ *
+ * 数据来源：readSiteSettings（站点配置）；GA_ID 经白名单校验后才注入。
+ */
+/**
+ * 公告可见性门（Cache Components）：'use cache' 60s 一档内计算时间窗口，
+ * 公告条随静态壳直出（不流式插入、无布局抖动）；后台改公告经
+ * revalidateTag(HUB_CACHE_TAG) 立即失效，定时窗口以 ≤60s 粒度生效。
+ */
+async function AnnouncementGate({ settings }: { settings: SiteSettings }) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  if (!isAnnouncementVisible(settings)) return null
+  return <AnnouncementBar announcement={settings.announcement} />
+}
+
 export default async function RootLayout({
   children,
 }: {
@@ -141,6 +184,7 @@ export default async function RootLayout({
   // 注入给客户端消费方（页脚 / 超级控制台）的视图：品牌名在这里收敛一次，
   // 客户端组件不必再 import 服务端的 seo 模块。
   const siteView = {
+    currentYear: await loadCurrentYear(),
     brand: normalizeBrandName(settings.basic.title),
     linkTarget: settings.navigation.linkTarget,
     externalLinkRel: settings.navigation.externalLinkRel,
@@ -154,8 +198,11 @@ export default async function RootLayout({
   const gaId = safeGaId
 
   return (
-    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth" className={inter.variable}>
+    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
+        {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
+            脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
+        <script id="theme-prepaint" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。
             必须排在 head 最前，样式表之前。 */}
@@ -269,10 +316,11 @@ export default async function RootLayout({
         <a href="#main-content" className="skip-to-content">
           跳到主要内容
         </a>
-        {/* 全站公告（后台站点设置控制：开关 + 定时窗口在此判断，关/未到/过期都不渲染） */}
-        {isAnnouncementVisible(settings) ? (
-          <AnnouncementBar announcement={settings.announcement} />
-        ) : null}
+        {/* 全站公告（后台站点设置控制：开关 + 定时窗口判断，关/未到/过期都不渲染）。
+            Cache Components：可见性含时间判断，走 60s 缓存档的服务端组件——
+            公告条仍在静态壳内直出（无流式插入的布局抖动），定时窗口以
+            ≤60s 粒度生效（缓存到期重算）。 */}
+        <AnnouncementGate settings={settings} />
         {/* 登录后把会话身份同步到用户中心，并合并本机匿名数据（幂等） */}
         <SessionSync />
         <PwaRegister />
@@ -296,6 +344,11 @@ export default async function RootLayout({
           {/* 账号级偏好落地：登录后把云端主题/首页模块隐藏同步到本机运行时 */}
           <UserPrefsSync />
           {/* 移动端底部导航（sm 以下可见；footer 已预留安全区，勿再加负 margin） */}
+          {/* MobileNav 现走 shell-background 的 ssr:false 挂载（见该文件注释）：
+              它读 usePathname，服务端渲染时该 hook 要求包 Suspense，否则构建期
+              missing-suspense-with-csr-bailout（317eb97f 裸去 Suspense 的教训）；
+              而 Suspense 洞又会让全站路由落成 compute=resuming。ssr:false 后服务端
+              恒为 null，水合后挂载，底栏角标本就依赖客户端状态，无可见回归。 */}
           <MobileNav />
           {/* 网络状态提示：全站可见。离线时告诉用户「是你的网络断了，不是站点没数据」 */}
           <OfflineBanner />
@@ -308,12 +361,12 @@ export default async function RootLayout({
           <GlobalFloatingDock />
           {settings.features.xiaomaomao ? <XiaomaomaoLoader /> : null}
           {/* 成长档案感知层（挂机/路由/点击计数，无可见 UI）。
-              GrowthTracker 用了 useSearchParams，必须包 Suspense，否则静态生成
-              /404 时报 missing-suspense-with-csr-bailout（2026-11-10 构建实测）。
+              GrowthTracker 已是 ssr:false 的 dynamic 组件（见 shell-background），
+              服务端恒为 null，根本不会触发 missing-suspense-with-csr-bailout
+              （2026-11-10 那条实测针对的是服务端渲染的版本）；这里的 Suspense 包裹
+              纯属多余，却同样在产物里留一个流式洞。去掉包裹，行为不变（水合后照常挂载）。
               首页「设为首页」引导条已移到 {children} 之前（见上），不在此处。 */}
-          <Suspense fallback={null}>
-            <GrowthTracker />
-          </Suspense>
+          <GrowthTracker />
         </ThemeProvider>
       </body>
     </html>

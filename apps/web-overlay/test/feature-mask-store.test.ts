@@ -40,7 +40,7 @@ describe('不可变基础配置 + 用户差异掩码层 + 时间轴回收站 (Fe
     // （workspace-bar / onboarding-card / hero-deck / speed-dial /
     // crdt-pill / footer-directory / footer）；守卫计数同步更新（U-264）。
     expect(L1_MODULE_CATALOG.length).toBeGreaterThanOrEqual(7)
-    expect(L3_MICRO_CATALOG.length).toBe(4)
+    expect(L3_MICRO_CATALOG.length).toBe(5)
     expect(L4_FEATURE_CATALOG.length).toBe(4)
     expect(L1_MODULE_CATALOG.some((m) => m.id === 'mod:speed-dial')).toBe(true)
     expect(L1_MODULE_CATALOG.some((m) => m.id === 'mod:hero-deck')).toBe(true)

@@ -14,7 +14,7 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -36,29 +36,29 @@ interface NsItem {
   id: string;
   title: string;
   href: string;
-  description?: string;
-  icon?: string;
-  useDefaultIcon?: boolean;
+  description?: string | undefined;
+  icon?: string | undefined;
+  useDefaultIcon?: boolean | undefined;
   enabled: boolean;
   /** 站点状态（A10）：前台展示面靠它把 broken 站挡在精选/推荐位之外；分类列表仍保留展示并标失效。 */
-  status?: string;
+  status?: string | undefined;
   /** 中枢站点 id（03 §2.3 步骤 5）：情况一 hubId = id（W1 实测），读回时由站点行 id 派生。 */
-  hubId?: string;
-  weight?: number;
-  trendScore?: number;
-  tags?: string[];
-  actions?: SiteAction[];
-  relations?: SiteRelation[];
-  liveMetrics?: SiteLiveMetrics;
-  workspaces?: string[];
-  health?: SiteHealth;
+  hubId?: string | undefined;
+  weight?: number | undefined;
+  trendScore?: number | undefined;
+  tags?: string[] | undefined;
+  actions?: SiteAction[] | undefined;
+  relations?: SiteRelation[] | undefined;
+  liveMetrics?: SiteLiveMetrics | undefined;
+  workspaces?: string[] | undefined;
+  health?: SiteHealth | undefined;
 }
 
 interface NsSubCategory {
   id: string;
   title: string;
-  icon?: string;
-  description?: string;
+  icon?: string | undefined;
+  description?: string | undefined;
   parentId?: string;
   enabled?: boolean;
   items?: NsItem[];
@@ -67,8 +67,8 @@ interface NsSubCategory {
 interface NsCategory {
   id: string;
   title: string;
-  description?: string;
-  icon?: string;
+  description?: string | undefined;
+  icon?: string | undefined;
   enabled?: boolean;
   items?: NsItem[];
   subCategories?: NsSubCategory[];
@@ -169,6 +169,7 @@ let snapshotLastBytes = 0;
 
 /** 构建一次快照并记录耗时/体积（体积用序列化字节，它就是网络上的那个数）。 */
 let inFlightSnapshotPromise: Promise<{ raw: NsNavigationData; publicData: NsNavigationData }> | null = null;
+// 构建一对导航快照（全量 + 公开投影）并记录耗时与体积
 async function buildSnapshotPairWithMetrics(ctx: AppContext): Promise<{ raw: NsNavigationData; publicData: NsNavigationData }> {
   const started = process.hrtime.bigint();
   const { sites, categories } = await loadNavigationRows(ctx);
@@ -182,11 +183,19 @@ async function buildSnapshotPairWithMetrics(ctx: AppContext): Promise<{ raw: NsN
   return { raw, publicData };
 }
 
+/**
+ * 读导航快照：TTL 内命中直接返回，版本号不一致或过期时重建；并发请求共享同一次构建。
+ * @param ctx 应用上下文
+ * @param view raw 全量或 public 展示投影
+ * @param knownVersion 已知的版本号，可复用
+ * @returns 导航数据
+ */
 async function readNavigationSnapshot(
   ctx: AppContext,
   view: NavigationView = "raw",
   knownVersion?: number | null,
 ): Promise<NsNavigationData> {
+  // 按视图取快照条目：public 取公开投影，否则取全量
   const pick = (entry: SnapshotEntry) => (view === "public" ? entry.publicData : entry.data);
   if (SNAPSHOT_TTL_MS <= 0) {
     const built = await buildSnapshotPairWithMetrics(ctx);
@@ -365,22 +374,10 @@ function projectNavigation(
     };
   };
 
-  const compareSitesByRank = (a: any, b: any): number => {
-    // 优先：显式指定的有效排序序号（正整数）
-    if (a.sort !== b.sort && a.sort > 0 && b.sort > 0) return a.sort - b.sort;
-    // 次级：网站综合权威权重降序（高权重排在前面）
-    const wA = typeof a.weight === "number" ? a.weight : 0;
-    const wB = typeof b.weight === "number" ? b.weight : 0;
-    if (wA !== wB) return wB - wA;
-    // 三级：若权重相同，按 sort 升序兜底
-    if (a.sort !== b.sort) return a.sort - b.sort;
-    // 四级：按热度分 trend_score 降序
-    const tA = typeof a.trendScore === "number" ? a.trendScore : 0;
-    const tB = typeof b.trendScore === "number" ? b.trendScore : 0;
-    if (tA !== tB) return tB - tA;
-    // 末级：按点击量降序
-    return (b.visitCount ?? 0) - (a.visitCount ?? 0);
-  };
+  // 叶内站序（方案 A）：pin → popularity → sort → trend → visit → id。
+  // 旧比较器「双方 sort>0 先比 sort」的分支已移除：它使 sort=0 首站走特殊路径、
+  // 比较器不传递，且 sort 完全压制热度（见 core ranking.ts 的说明与单测）。
+  const compareSitesByRank = compareSitesByPopularityRank;
 
   const tops = visibleCategories.filter((c) => c.parentId === null);
   const navigationItems: NsCategory[] = tops.map((c) => {
@@ -415,6 +412,11 @@ function projectNavigation(
   return { navigationItems };
 }
 
+/**
+ * 构建全量导航数据：读库里站点与分类，投影成导航文档。
+ * @param ctx 应用上下文
+ * @returns 全量导航数据
+ */
 export async function buildNavigationData(ctx: AppContext): Promise<NsNavigationData> {
   const { sites, categories } = await loadNavigationRows(ctx);
   return projectNavigation(sites, categories, "raw");
@@ -430,6 +432,7 @@ export async function buildNavigationData(ctx: AppContext): Promise<NsNavigation
  */
 const SNAPSHOT_MANAGED_SOURCES = new Set<string | null>([null, "navsphere", "seed"]);
 
+// 判定某来源的记录是否由前端快照托管（可被全量对齐删除）
 function isSnapshotManaged(source: string | null | undefined): boolean {
   return SNAPSHOT_MANAGED_SOURCES.has(source ?? null);
 }
@@ -454,6 +457,8 @@ export async function writeNavigationData(
   // 库外，都不能嵌套进主事务）：事务内只收集待办，提交后逐项落实。
   const pendingTagSync: Array<{ id: string; tags: string[] }> = [];
   const pendingReindexIds = new Set<string>();
+  // DS-02：事务内只收集待删站点的向量清理，提交后才执行（见下方）。
+  const pendingVectorRemovals: string[] = [];
   // 本轮被快照复活的站点：复活语义是「按 createSiteWithId 分支清零关联数据」，
   // post-commit 的分面回填若在同一轮把 pricing/platform 又补回去，复活就不再
   // 等价于重建（回填会把刚清掉的 site_facets 重新写出 2 行）。这批站点与
@@ -624,11 +629,22 @@ export async function writeNavigationData(
     if (toUpdate.length > 0) await ctx.repo.updateSitesFromSnapshot(toUpdate);
     if (toRevive.length > 0) await ctx.repo.reviveSitesFromSnapshot(toRevive);
     for (const row of toRevive) revivedIds.add(row.id);
+    let dedupeSkippedIds = new Set<string>();
     if (toInsert.length > 0) {
-      await ctx.repo.insertSitesBulk(
+      const bulk = await ctx.repo.insertSitesBulk(
         toInsert.map((row) => ({ ...row, source: "navsphere" })),
         { hydrate: false },
       );
+      // 去重守卫跳过的行（快照里带了与存量同键的变体重复，如已被 v4 合并的旧 id）：
+      // 它们不在库里，后续标签同步/向量回填必须排除，否则会写出悬空引用。
+      dedupeSkippedIds = new Set(bulk.skipped.map((s) => s.id));
+      if (bulk.skipped.length > 0) {
+        console.warn(
+          `[storage] 快照写回跳过 ${bulk.skipped.length} 条去重冲突站点：${bulk.skipped
+            .map((s) => `${s.id} (${s.url}) -> ${s.existingSiteId ?? "?"}`)
+            .join("; ")}`,
+        );
+      }
     }
 
     // 标签同步的待办收集：SnapshotSiteWrite 刻意不带 tags（批量写行不碰标签表），
@@ -649,7 +665,9 @@ export async function writeNavigationData(
         }
       }
     }
-    const insertedOrRevived = new Set([...toInsert, ...toRevive].map((r) => r.id));
+    const insertedOrRevived = new Set(
+      [...toInsert, ...toRevive].map((r) => r.id).filter((id) => !dedupeSkippedIds.has(id)),
+    );
     for (const row of snapshotSites) {
       const desired = tagsById.get(row.id);
       if (!desired) continue;
@@ -663,7 +681,9 @@ export async function writeNavigationData(
         pendingTagSync.push({ id: row.id, tags: desired });
       }
     }
-    for (const row of [...toUpdate, ...toInsert, ...toRevive]) pendingReindexIds.add(row.id);
+    for (const row of [...toUpdate, ...toInsert, ...toRevive]) {
+      if (!dedupeSkippedIds.has(row.id)) pendingReindexIds.add(row.id);
+    }
 
     // 快照语义：本次未出现的「前端托管」站点/类目视为被删除。
     // 这是"全量对齐"必须付的代价，也是它比 diff 更可靠的原因。
@@ -678,9 +698,10 @@ export async function writeNavigationData(
       .map((s) => s.id);
     if (removedSiteIds.length > 0) {
       await ctx.repo.softDeleteSites(removedSiteIds);
-      await ctx.vectors.remove(removedSiteIds).catch(() => {
-        // 尽力而为的附带操作：失败不影响主流程。
-      });
+      // DS-02：向量库在主事务之外，不能嵌套进事务——remove 只收集、提交后才
+      // 执行。事务内调会在回滚/死锁重试后让 DB 恢复而向量已删，站点在语义
+      // 检索里静默消失（与本文件设计注释“向量只在提交后”自相矛盾）。
+      pendingVectorRemovals.push(...removedSiteIds);
     }
     for (const c of existingCats) {
       // 同上：不可见的类目缺席 ≠ 删除
@@ -697,8 +718,14 @@ export async function writeNavigationData(
     return { categories: categoryCount, sites: siteCount };
   });
 
-  // 主事务已提交：落实标签同步与向量回填。单站失败不回滚已提交的导航数据
-  // （与上方 vectors.remove 的处理一致），下一次整包导入会再次比对补齐。
+  // 主事务已提交：落实标签同步、向量回填与已删站点的向量清理（DS-02：
+  // remove 必须在提交后，见上方 pendingVectorRemovals）。单站失败不回滚
+  // 已提交的导航数据，下一次整包导入会再次比对补齐。
+  if (pendingVectorRemovals.length > 0) {
+    await ctx.vectors.remove(pendingVectorRemovals).catch(() => {
+      // 尽力而为的附带操作：失败不影响主流程。
+    });
+  }
   for (const t of pendingTagSync) {
     await ctx.repo.setSiteTags(t.id, t.tags).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
@@ -735,7 +762,21 @@ export async function writeNavigationData(
   // 源数据已经落库，读路径靠 sourceVersion 校验发现分片缺失/不一致时自动
   // 回落整包读。派生源是提交后重建的 public 快照（不是本次提交的输入文档：
   // 输入可能含停用站，public 投影才是首页真实读到的内容）。
-  await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  const shardsFresh = await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  if (!shardsFresh) {
+    // 派生未成（失败或 E2E 关闭派生）：旧索引/分片与新整包已不一致，
+    // 失效索引让读路径回落整包读到新数据，而不是继续渲染旧分片
+    // （2026-12-09 门槛① CI 分片 4/4 实证）。下一次读分片时自愈
+    // 派生会重建索引（派生开启时）；E2E 播种直写分片不经此路径，
+    // 其索引不受影响。
+    try {
+      await ctx.repo.runCount("DELETE FROM jobs WHERE id = ?", [
+        "kv:" + pathToKey("src/navsphere/content/navigation-index.json"),
+      ]);
+    } catch (err) {
+      console.warn("[storage] 失效导航分片索引失败（读路径将靠版本校验回落）:", err);
+    }
+  }
   return result;
 }
 
@@ -757,12 +798,20 @@ export async function ensureNavigationShardsFresh(
   ctx: AppContext,
   opts: { knownVersion?: number | null; forceRebuildSnapshot?: boolean } = {},
 ): Promise<boolean> {
+  // E2E 专用开关（playwright webServer env 注入，生产不设）：关闭分片自愈派生。
+  // 并行 E2E 写站点会持续递增 data_version，自愈随之反复把测试播种/降级桩
+  // 覆盖成 DB 快照派生分片，首页数据在测试中途漂移（gate1 多轮实证）。
+  // 派生逻辑本身由单测覆盖；E2E 关闭后读路径回落到已写索引/分片与整包基线。
+  if (process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE === "1") {
+    return false;
+  }
   if (opts.forceRebuildSnapshot) {
     invalidateSnapshotCache();
   }
   if (inFlightNavShardsPromise) {
     return inFlightNavShardsPromise;
   }
+  // 在途的分片派生：并发调用共享同一 Promise
   inFlightNavShardsPromise = (async () => {
     try {
       const version = opts.knownVersion === undefined ? await ctx.repo.readNavDataVersion() : opts.knownVersion;
@@ -870,6 +919,11 @@ export async function readSiteConfig(ctx: AppContext): Promise<Record<string, un
   return row as Record<string, unknown>;
 }
 
+/**
+ * 写站点全局配置：先锁品牌资产，校验引用的上传资源存在，再落库。
+ * @param ctx 应用上下文
+ * @param config 站点配置
+ */
 export async function writeSiteConfig(ctx: AppContext, config: Record<string, unknown>): Promise<void> {
   await ctx.repo.withTransaction(async () => {
     await lockBrandAssets(ctx);
@@ -887,6 +941,11 @@ export async function readResourceMetadata(ctx: AppContext): Promise<unknown> {
   return (await readKv(ctx, "resource-metadata")) ?? {};
 }
 
+/**
+ * 写资源元数据：直接落 KV。
+ * @param ctx 应用上下文
+ * @param data 资源元数据
+ */
 export async function writeResourceMetadata(ctx: AppContext, data: unknown): Promise<void> {
   await writeKv(ctx, "resource-metadata", data);
 }
@@ -947,6 +1006,7 @@ export type VideoShrinkBlockCode =
 export class VideoShrinkError extends Error {
   readonly code: VideoShrinkBlockCode;
   readonly verdict: ShrinkVerdict;
+  // 构造缩水保护错误：消息按拦截原因拼装，含存量 / 写入 / 下限三数
   constructor(code: VideoShrinkBlockCode, verdict: ShrinkVerdict) {
     const { existingCount, incomingCount, minimumAllowed, declaredExpectedCount } = verdict;
     const base = `待写入 ${incomingCount} 条，少于库内 ${existingCount} 条的 80%（下限 ${minimumAllowed} 条）`;
@@ -961,6 +1021,7 @@ export class VideoShrinkError extends Error {
     this.code = code;
     this.verdict = verdict;
   }
+  // 缩水保护是按设计被拒：HTTP 409
   get statusCode(): number {
     return 409;
   }
@@ -969,16 +1030,16 @@ export class VideoShrinkError extends Error {
 /** 两阶段确认的参数：视频库与导航快照写回共用 */
 export interface ShrinkGuardOptions {
   /** 二阶段确认的第一段：调用方明确知道这是一次大规模删除 */
-  confirmLargeDeletion?: boolean;
+  confirmLargeDeletion?: boolean | undefined;
   /**
    * 二阶段确认的第二段：调用方声明「我这次就是要写这么多条」。
    *
    * 必须与真实条数逐字相等，确认才有效——否则一个陈旧的确认框（或者一个
    * 无脑带 confirm=true 的脚本）可以把任意内容盖掉，保护就退化成了摆设。
    */
-  expectedCount?: number;
+  expectedCount?: number | undefined;
   /** 确认放行后回调：身份与 IP 只有调用方知道，审计由它落笔 */
-  onLargeDeletionConfirmed?: (verdict: ShrinkVerdict) => void | Promise<void>;
+  onLargeDeletionConfirmed?: ((verdict: ShrinkVerdict) => void | Promise<void>) | undefined;
 }
 
 /* ------------------------- 导航快照写回的缩水保护 ------------------------- */
@@ -1041,6 +1102,7 @@ export type NavigationShrinkBlockCode =
 export class NavigationShrinkError extends Error {
   readonly code: NavigationShrinkBlockCode;
   readonly verdict: ShrinkVerdict;
+  // 构造导航缩水保护错误：消息含存量 / 写入 / 下限，类目守卫命中时前置原因
   constructor(code: NavigationShrinkBlockCode, verdict: ShrinkVerdict) {
     const { existingCount, incomingCount, minimumAllowed, declaredExpectedCount } = verdict;
     const base = `待写入 ${incomingCount} 个站点，少于库内可托管站点 ${existingCount} 个的 80%（下限 ${minimumAllowed} 个）`;
@@ -1057,6 +1119,7 @@ export class NavigationShrinkError extends Error {
     this.code = code;
     this.verdict = verdict;
   }
+  // 缩水保护是按设计被拒：HTTP 409
   get statusCode(): number {
     return 409;
   }
@@ -1146,6 +1209,11 @@ async function readVideosDataCached(ctx: AppContext): Promise<unknown> {
   return data;
 }
 
+/**
+ * 读视频导航数据：db 模式优先读关系表（空表回落 KV），否则读 KV 缓存；从未写入返回 null。
+ * @param ctx 应用上下文
+ * @returns 视频导航文档或 null
+ */
 export async function readVideosData(ctx: AppContext): Promise<unknown> {
   // `db` 模式：优先读关系表，表为空（首次切换 / 迁移未跑 / 被误清空）时回落 KV。
   // 回落而不是返回空库 —— 读路径绝不能因为影子表没准备好就让视频库消失。
@@ -1183,6 +1251,13 @@ async function currentVideoBaseline(ctx: AppContext): Promise<number> {
   });
 }
 
+/**
+ * 写视频导航数据：先过缩水保护（两阶段确认），落库后同步影子表并派生分片；派生失败不连带写失败。
+ * @param ctx 应用上下文
+ * @param data 视频导航文档
+ * @param ifVersion 乐观并发版本号
+ * @param guard 缩水保护确认参数
+ */
 export async function writeVideosData(
   ctx: AppContext,
   data: unknown,
@@ -1271,11 +1346,13 @@ export async function readKvVersion(ctx: AppContext, key: string): Promise<numbe
 /** 版本冲突（HTTP 409）。调用方需重新读取后重放变更。 */
 export class StorageVersionConflictError extends Error {
   readonly currentVersion: number | null;
+  // 构造版本冲突错误：消息含当前版本号
   constructor(currentVersion: number | null) {
     super("写入冲突：数据已被其它写入方修改（currentVersion=" + String(currentVersion) + "）");
     this.name = "StorageVersionConflictError";
     this.currentVersion = currentVersion;
   }
+  // 版本冲突：HTTP 409
   get statusCode(): number {
     return 409;
   }
@@ -1373,12 +1450,14 @@ export function isAssetDocPath(path: string): boolean {
   return ASSET_DOC_NAME_RE.test(norm.slice(prefix.length));
 }
 
+// 锁品牌资产：PG 用事务级咨询锁串行化配置保存与删除
 async function lockBrandAssets(ctx: AppContext): Promise<void> {
   // PostgreSQL 的事务锁跨进程串行化配置保存与删除；SQLite 已持有 BEGIN IMMEDIATE 写锁。
   // 方言判定已收敛到 Repository 能力方法（见 packages/store/src/repository/io.ts）。
   await ctx.repo.acquireAdvisoryXactLock("navhub:brand-assets");
 }
 
+// 收集配置里引用的品牌资产文档路径及其引用字段
 function assetReferences(config: unknown): Map<string, string[]> {
   const references = new Map<string, string[]>();
   const pending: Array<{ value: unknown; field: string }> = [{ value: config, field: "" }];
@@ -1397,6 +1476,7 @@ function assetReferences(config: unknown): Map<string, string[]> {
   return references;
 }
 
+// 读已保存站点配置里的品牌资产引用：配置损坏时抛 503 禁止清理
 async function persistedAssetReferences(ctx: AppContext): Promise<Map<string, string[]>> {
   const config = await readKv(ctx, "site-config", true);
   if (config !== null && (typeof config !== "object" || Array.isArray(config))) {
@@ -1469,6 +1549,96 @@ export async function listAssetDocs(ctx: AppContext, limit = 500): Promise<Asset
 }
 
 /**
+ * 写入一份品牌资产文档（R11 的正规入口：POST /api/site/asset）。
+ *
+ * 通用 PUT /api/storage 对 ASSET_DOC_DIR 前缀恒 403（防绕过上传校验造文档）；
+ * 本函数是唯一写入通路，服务端独立复验，不信任调用方声明：
+ *  - kind 白名单 + 每类字节上限（与 web 侧 site-assets 同口径）；
+ *  - magic bytes 与声明 mime 一致（只收位图，svg 一律拒）；
+ *  - 必需尺寸类（appleTouchIcon/pwa*）只收 PNG 并核 IHDR 尺寸；
+ *  - sha256 服务端自算，文件名 `<kind>-<sha10>.<ext>.json` 服务端拼，
+ *    调用方给不了任意路径。
+ */
+const ASSET_KIND_MAX_BYTES: Record<string, number> = {
+  logo: 512 * 1024,
+  favicon: 128 * 1024,
+  ogImage: 1024 * 1024,
+  appleTouchIcon: 512 * 1024,
+  pwaIcon192: 512 * 1024,
+  pwaIcon512: 1024 * 1024,
+  pwaMaskable512: 1024 * 1024,
+};
+const ASSET_REQUIRED_SIZE: Record<string, number> = {
+  appleTouchIcon: 180,
+  pwaIcon192: 192,
+  pwaIcon512: 512,
+  pwaMaskable512: 512,
+};
+const ASSET_MIME_FORMAT: Record<string, { format: string; ext: string }> = {
+  "image/png": { format: "png", ext: "png" },
+  "image/jpeg": { format: "jpeg", ext: "jpg" },
+  "image/webp": { format: "webp", ext: "webp" },
+  "image/x-icon": { format: "ico", ext: "ico" },
+  "image/vnd.microsoft.icon": { format: "ico", ext: "ico" },
+};
+
+function detectAssetFormat(buf: Buffer): string | null {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "webp";
+  if (buf.length >= 4 && buf[0] === 0 && buf[1] === 0 && buf[2] === 1 && buf[3] === 0) return "ico";
+  return null;
+}
+
+export async function writeSiteAssetDoc(
+  ctx: AppContext,
+  input: { kind: string; mime: string; data: string; width?: unknown; height?: unknown },
+): Promise<{ name: string; path: string; url: string; bytes: number; mime: string; sha256: string; width: number | null; height: number | null }> {
+  const fail = (message: string, statusCode: number) => {
+    throw Object.assign(new Error(message), { statusCode });
+  };
+  const maxBytes = ASSET_KIND_MAX_BYTES[input.kind];
+  if (maxBytes === undefined) fail("未知的图片类型，允许：" + Object.keys(ASSET_KIND_MAX_BYTES).join("/"), 400);
+  const declared = ASSET_MIME_FORMAT[input.mime.toLowerCase()];
+  if (!declared) fail("只支持 PNG / JPEG / WebP / ICO 位图", 415);
+  const requiredSize = ASSET_REQUIRED_SIZE[input.kind];
+  if (requiredSize && declared!.format !== "png") fail(`${input.kind} 必须上传 PNG 图片`, 415);
+  if (typeof input.data !== "string" || !input.data) fail("缺少图片数据", 400);
+  const buffer = Buffer.from(input.data, "base64");
+  if (!buffer.length) fail("图片数据为空", 400);
+  if (buffer.length > maxBytes!) fail(`文件过大（${input.kind} 上限 ${maxBytes! / 1024} KB）`, 413);
+  const detected = detectAssetFormat(buffer);
+  if (detected !== declared!.format) fail("图片内容与声明类型不一致", 415);
+  let width: number | null = null;
+  let height: number | null = null;
+  if (detected === "png" && buffer.length >= 24) {
+    width = buffer.readUInt32BE(16);
+    height = buffer.readUInt32BE(20);
+  } else {
+    width = typeof input.width === "number" && Number.isFinite(input.width) ? Math.trunc(input.width) : null;
+    height = typeof input.height === "number" && Number.isFinite(input.height) ? Math.trunc(input.height) : null;
+  }
+  if (requiredSize && (width !== requiredSize || height !== requiredSize)) {
+    fail(`${input.kind} 必须是 ${requiredSize}×${requiredSize} PNG，当前为 ${width}×${height}`, 422);
+  }
+  const { createHash } = await import("node:crypto");
+  const sha256 = createHash("sha256").update(buffer).digest("hex");
+  const name = `${input.kind}-${sha256.slice(0, 10)}.${declared!.ext}`;
+  const path = `${ASSET_DOC_DIR}/${name}.json`;
+  await writeKv(ctx, pathToKey(path), {
+    encoding: "base64",
+    kind: input.kind,
+    mime: input.mime.toLowerCase(),
+    bytes: buffer.length,
+    sha256,
+    width,
+    height,
+    data: buffer.toString("base64"),
+  });
+  return { name, path, url: "/api/site/asset/" + name, bytes: buffer.length, mime: input.mime.toLowerCase(), sha256, width, height };
+}
+
+/**
  * 删除一份品牌资产文档。
  *
  * 只删 `doc:` 键；`kv:site-config` 这类结构化配置即使路径拼错也进不来。
@@ -1499,11 +1669,45 @@ export async function deleteAssetDoc(ctx: AppContext, path: string): Promise<{ d
  * 存在的意义：NavSphere 的内容文件不止导航/站点/资源/视频这几个，
  * 而"哪些文件值得结构化建模"会随业务演进变化。与其每次新增文件都改一遍后端，
  * 不如给未知文件一个**通用 JSON 文档**通路 —— 后端因此不会被上游的文件清单卡住。
+ *
+ * R61：`path` 永不直接用于文件系统路径——它只作 KV 键（`doc:` 前缀）与
+ * 结构化分发的判据（`basename`），没有任何消费方把它还原成磁盘路径。
+ * 即便如此，入口仍做 allowlist/normalize：拒绝 `..` 段、`.` 段、绝对路径
+ * 与反斜杠，免得将来有人给 KV 文档加「导出到磁盘」同步时就地拿到路径穿越。
  */
 export function pathToKey(path: string): string {
   return "doc:" + path.replace(/^\/+/, "");
 }
 
+/**
+ * R61：存储 path 准入校验（PUT /api/storage 与写入口的统一关口）。
+ * 返回归一化后的路径（去前导斜杠、trim）；非法直接抛错（statusCode 400）。
+ * 与 StorageWriteInput（packages/core/src/mcp-schemas.ts）的 zod 校验同款，
+ * 服务端再验一次——CLI/内部调用方不走 zod，不能只信 schema 层。
+ */
+export function assertSafeStoragePath(path: string): string {
+  const norm = String(path ?? "").trim().replace(/^\/+/, "");
+  if (!norm) {
+    throw Object.assign(new Error("存储路径不能为空"), { statusCode: 400 });
+  }
+  if (norm.length > 4096) {
+    throw Object.assign(new Error("存储路径过长"), { statusCode: 400 });
+  }
+  if (norm.includes("\\")) {
+    throw Object.assign(new Error("存储路径不得含反斜杠"), { statusCode: 400 });
+  }
+  const segments = norm.split("/");
+  if (segments.some((s) => s === ".." || s === "." || s === "")) {
+    throw Object.assign(new Error("存储路径不得含 .. 或 . 段、不得含空段"), { statusCode: 400 });
+  }
+  return norm;
+}
+
+/**
+ * 判定文件名是否为导航分片文档（index 或分类分片）。
+ * @param name 文件名
+ * @returns 是分片文档返回 true
+ */
 export function isNavigationShardDocName(name: string): boolean {
   return name === "navigation-index.json" || /^navigation-cat-.+\.json$/.test(name);
 }
@@ -1538,6 +1742,18 @@ export async function readStoragePath(
     if (healed) {
       return readKv(ctx, pathToKey(path));
     }
+    // 版本已确认落后且自愈未成：派生开启时回 null，让 Web 读路径按
+    // 既定口径回落整包读（见 writeNavigationData 处注释「读路径靠
+    // sourceVersion 校验发现分片缺失/不一致时自动回落整包读」）。
+    // 回旧分片会让 Web 的 index↔shard 一致性校验误判通过，首页长期
+    // 渲染旧导航、整包新数据永不可见（2026-12-09 门槛① CI 分片
+    // 4/4 实证：种子导航在收敛窗口内未生效）。
+    // E2E 关闭派生时例外：测试播种直写分片/索引，版本被并行站点写
+    // 顶落后仍须回播种分片（回 null 会回落到别的播种整包，基线
+    // 恢复永不收敛，同轮分片 3/4 实证）；整包播种的生效改由
+    // writeNavigationData 在派生未成时失效索引保证（见该处）。
+    // version 取不到（null）时无从判定新旧，维持回既有分片的旧行为。
+    if (version !== null && process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE !== "1") return null;
     return existing;
   }
   // 其余内容文件走通用 JSON 文档。从未写入过时返回 null（与"保存了空对象"区分开），
@@ -1561,12 +1777,32 @@ export async function readStorageVersion(ctx: AppContext, path: string): Promise
   return readKvVersion(ctx, key);
 }
 
+/**
+ * 写内容路径：按文件名分发到导航 / 站点配置 / 资源元数据 / 视频库 / 通用 KV；导航与视频写回带缩水保护。
+ * @param ctx 应用上下文
+ * @param path 内容路径
+ * @param content JSON 文本
+ * @param opts 乐观版本号与缩水确认参数
+ * @returns 写入结果与说明
+ */
 export async function writeStoragePath(
   ctx: AppContext,
   path: string,
   content: string,
-  opts?: { ifVersion?: number } & ShrinkGuardOptions,
-): Promise<{ ok: true; note: string; version?: number }> {
+  opts?: { ifVersion?: number | undefined } & ShrinkGuardOptions,
+): Promise<{ ok: true; note: string; version?: number | undefined }> {
+  // R61：先验 path（拒绝 .. 段、绝对路径、反斜杠），再做任何分发。
+  const norm = assertSafeStoragePath(path);
+  // R11：品牌资产文档只允许经 POST /api/site/asset（U1：magic bytes + sharp
+  // 校验）写入；通用分支直接拒绝 ASSET_DOC_DIR 前缀，不让 PUT /api/storage
+  // 绕过上传校验造一份 GET 路由认账的资产文档。核查过：唯一内部调用方是
+  // baseline.ts 的 baseline-import.json，不在该前缀下，不受影响。
+  if (norm.startsWith(ASSET_DOC_DIR + "/")) {
+    throw Object.assign(
+      new Error("品牌资产文档只允许经 POST /api/site/asset 上传写入，通用存储接口拒绝直接写入"),
+      { statusCode: 403 },
+    );
+  }
   const parsed = content.trim() ? JSON.parse(content) : {};
   if (basename(path) === "navigation.json") {
     const r = await writeNavigationData(ctx, parsed as NsNavigationData, {

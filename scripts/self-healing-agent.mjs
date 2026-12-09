@@ -11,12 +11,12 @@
  */
 
 import Database from "../node_modules/.pnpm/better-sqlite3@13.0.3/node_modules/better-sqlite3/lib/index.js";
-import { lookup } from "node:dns/promises";
-import { isBlockedIp } from "../packages/ai/src/ssrf.ts";
+import { guardedFetch, SsrfBlockedError } from "../packages/ai/src/ssrf.ts";
 import { buildIndexFields } from "../packages/store/src/repository/dialect.ts";
 
 const db = new Database("data/navhub.db");
 
+// 解析参数：--batch 每批站点数（默认 20）、--dry-run 只读试跑、--timeout 单站超时毫秒（默认 5000）。
 function parseArgs(args) {
   let batch = 20;
   let dryRun = false;
@@ -34,6 +34,7 @@ function parseArgs(args) {
   return { batch, dryRun, timeoutMs };
 }
 
+// 去 HTML 标签与 script/style，解常见实体并压空白，得到纯文本。
 function cleanHtmlText(raw) {
   if (!raw) return "";
   return raw
@@ -47,6 +48,7 @@ function cleanHtmlText(raw) {
     .trim();
 }
 
+// 从 HTML 提取标题与描述：优先 <title>，描述取 og:description 或 meta description。
 function extractMetadata(html) {
   const result = {
     title: "",
@@ -70,78 +72,79 @@ function extractMetadata(html) {
   return result;
 }
 
+// 探活单个站点：全部取数走 packages/ai 的 guardedFetch——DNS 解析后 IP 校验、
+// 重定向逐跳复检 + 连接级 IP 钉扎、端口黑名单、256KB 流式体量上限都在里面。
+// 裸 fetch + 事后 slice 的旧路径已删除（SEC-04：302 可跳进云元数据）。
+// URL 非法直接返回失败结果；SSRF 拦截 / DNS 失败按原因分别落错误码。
 async function probeSite(site, timeoutMs) {
   const rawUrl = site.url.trim();
-  let parsedUrl;
   try {
-    parsedUrl = new URL(rawUrl);
+    new URL(rawUrl);
   } catch {
     return { ok: false, error: "INVALID_URL", status: 0, latency: 0, redirectTo: null, meta: null };
   }
 
-  // 1. SSRF 防线
-  try {
-    const addresses = await lookup(parsedUrl.hostname, { all: true });
-    for (const addr of addresses) {
-      if (isBlockedIp(addr.address)) {
-        return { ok: false, error: "BLOCKED_IP_SSRF", status: 0, latency: 0, redirectTo: null, meta: null };
-      }
-    }
-  } catch (err) {
-    return { ok: false, error: "DNS_LOOKUP_FAILED: " + (err.message || err), status: 0, latency: 0, redirectTo: null, meta: null };
-  }
-
-  // 2. HTTP 探测与抓取
   const start = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
   try {
-    const resp = await fetch(rawUrl, {
-      signal: controller.signal,
-      redirect: "follow",
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) NavHubSelfHealingBot/1.0",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    const res = await guardedFetch(
+      rawUrl,
+      {
+        timeoutMs,
+        maxBytes: 256 * 1024,
+        maxRedirects: 3,
+        userAgent:
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) NavHubSelfHealingBot/1.0",
       },
-    });
+      { accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" },
+    );
     const latency = Date.now() - start;
-    const finalUrl = resp.url;
-    const redirectTo = finalUrl && finalUrl !== rawUrl ? finalUrl : null;
+    const ok = res.status >= 200 && res.status < 300;
+    const redirectTo = res.finalUrl && res.finalUrl !== rawUrl ? res.finalUrl : null;
 
     let meta = null;
-    if (resp.ok) {
-      const contentType = resp.headers.get("content-type") || "";
+    if (ok) {
+      const contentType = res.contentType || "";
       if (contentType.includes("html") || contentType.includes("text")) {
-        // 限制最大读取 256KB
-        const text = await resp.text();
-        const snippet = text.slice(0, 256 * 1024);
-        meta = extractMetadata(snippet);
+        // 响应体已在 guardedFetch 内流式限量（maxBytes 256KB），这里不再整读。
+        meta = extractMetadata(res.body);
       }
     }
 
     return {
-      ok: resp.ok,
-      error: resp.ok ? null : `HTTP_${resp.status}`,
-      status: resp.status,
+      ok,
+      error: ok ? null : `HTTP_${res.status}`,
+      status: res.status,
       latency,
       redirectTo,
       meta,
     };
   } catch (err) {
+    const latency = Date.now() - start;
+    if (err instanceof SsrfBlockedError) {
+      const reason = err.reason;
+      const error =
+        reason === "blocked-ip"
+          ? "BLOCKED_IP_SSRF"
+          : reason === "dns-failure" || reason === "dns-empty" || reason === "dns-timeout"
+            ? "DNS_LOOKUP_FAILED: " + (err.message || reason)
+            : `SSRF_BLOCKED:${reason}`;
+      return { ok: false, error, status: 0, latency, redirectTo: null, meta: null };
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    const isTimeout = /超时|timeout|timed out/i.test(message);
     return {
       ok: false,
-      error: err.name === "AbortError" ? "TIMEOUT" : (err.message || String(err)),
+      error: isTimeout ? "TIMEOUT" : message,
       status: 0,
-      latency: Date.now() - start,
+      latency,
       redirectTo: null,
       meta: null,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
+// 自主巡检入口：取最久未检查的活跃站点逐个探活。
+// Live 模式把结果写回库（状态、耗时、跳转；描述过短且抓到更丰富描述时自愈描述与索引字段），dry-run 只读不写。
 async function run() {
   const { batch, dryRun, timeoutMs } = parseArgs(process.argv.slice(2));
   console.log(`=== 启动 NavHub 智能站点自主巡检与自愈 Agent ===`);

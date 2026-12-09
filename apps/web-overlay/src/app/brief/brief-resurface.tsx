@@ -23,6 +23,10 @@ import { selectDailyResurface, type ResurfacedFavorite } from '@/lib/resurface'
 import { archiveItems, readArchivedFavorites, writeArchivedFavorites } from '@/lib/favorites-archive'
 import { ResurfaceRow } from '@/components/resurface-row'
 
+/**
+ * 简报“今日重温”小节：按最近访问从收藏里挑出值得重温的站点。
+ * 登录用户合并云端访问记录。
+ */
 export default function BriefResurface() {
   const favorites = useFavorites()
   // 登录态（与接力卡云端同步同款判定）：只有登录用户才取云端 visits；
@@ -42,10 +46,12 @@ export default function BriefResurface() {
   if (!favorites.ready || !visitsLoaded) return null
   if (picks.length === 0) return null
 
+  // 重温打开：记一次打开，刷新重温候选
   const handleReopen = (siteId: string) => {
     favorites.recordOpened(siteId)
   }
 
+  // 把重温条目归档到“好久没打开”，本地写失败时提示
   const handleArchive = (item: ResurfacedFavorite) => {
     const next = archiveItems(readArchivedFavorites(), item, Date.now())
     if (!writeArchivedFavorites(next)) {

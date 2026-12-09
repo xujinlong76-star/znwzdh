@@ -115,7 +115,6 @@ import {
 import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { StarredPluginsSection } from './starred-plugins-section'
 import {
   clearCloudFavorites,
@@ -188,6 +187,7 @@ const PublicPageManager = dynamic(
  */
 const LOCAL_FOLDERS_KEY = LOCAL_FOLDERS_STORAGE_KEY
 
+// 读本地存储里的收藏文件夹，损坏返回空数组
 function readLocalFolders(): LocalFolder[] {
   try {
     return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_KEY))
@@ -196,6 +196,7 @@ function readLocalFolders(): LocalFolder[] {
   }
 }
 
+// 写本地存储里的收藏文件夹，写失败不影响收藏本身
 function writeLocalFolders(folders: LocalFolder[]): void {
   try {
     window.localStorage.setItem(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
@@ -204,6 +205,10 @@ function writeLocalFolders(folders: LocalFolder[]): void {
   }
 }
 
+/**
+ * 收藏页：本地收藏管理（筛选、批量、导入导出、云端同步）。
+ * 收藏存本地，登录后可同步云端。
+ */
 export default function FavoritesPage() {
   const router = useRouter()
   const favorites = useFavorites()
@@ -294,6 +299,7 @@ export default function FavoritesPage() {
     readDismissedMovedNoticeAliases(),
   )
   useEffect(() => {
+    // 重读已移出数量，监听已移出更新与跨标签页存储变化
     const refresh = () => setShelvedCount(readShelvedFavorites().length)
     refresh()
     window.addEventListener('navhub_shelved_updated', refresh)
@@ -311,6 +317,7 @@ export default function FavoritesPage() {
   )
   const [hibernationOpen, setHibernationOpen] = useState(false)
   useEffect(() => {
+    // 重读手动冬眠数量，监听冬眠更新与跨标签页存储变化
     const refresh = () => setManualHibernated(readManualHibernated())
     refresh()
     window.addEventListener(HIBERNATION_UPDATED_EVENT, refresh)
@@ -366,6 +373,7 @@ export default function FavoritesPage() {
    */
   const [filtersReady, setFiltersReady] = useState(false)
   useEffect(() => {
+    // 按 URL 参数同步筛选、文件夹、排序与视图
     const syncFromUrl = () => {
       const parsed = parseFavoritesFilters(window.location.search)
       setFavoriteQuery(parsed.q)
@@ -675,6 +683,7 @@ export default function FavoritesPage() {
    */
   useEffect(() => {
     if (!hasUnconfirmedConflict) return
+    // 关闭/刷新页面前触发浏览器确认提示
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = ''
@@ -830,6 +839,7 @@ export default function FavoritesPage() {
       setSyncStatus('error')
       return
     }
+    // 云端清空后把本地文件夹恢复回来
     const restoreFolders = (restored: HubFavoriteFolder[]) => setFolders(restored)
     favorites.prepareClearRestore(folders, restoreFolders)
     favorites.clear()
@@ -915,6 +925,7 @@ export default function FavoritesPage() {
     setQuicklinkError(null)
   }, [favorites])
 
+  // 把收藏导出为 JSON 文件下载（未回填 live 索引时注明是原始快照）
   const handleExportPlain = () => {
     const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items), !liveIndex)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -962,6 +973,7 @@ export default function FavoritesPage() {
     })
   }
 
+  // 全选/清空当前渲染列表的勾选
   const handleSelectAll = () => {
     if (selectedSiteIds.size === renderedFavorites.length && renderedFavorites.length > 0) {
       setSelectedSiteIds(new Set())
@@ -974,6 +986,7 @@ export default function FavoritesPage() {
   // 回落 body，键盘用户迷路。批量栏本身不随删除卸载，落到它的第一个按钮
   // （全选当前）是确定落点；栏在两处处理器之后仍挂载，同步 focus 即可。
   const batchBarRef = useRef<HTMLDivElement>(null)
+  // 把焦点移到批量操作栏的第一个按钮
   const focusBatchBar = () => {
     batchBarRef.current?.querySelector('button')?.focus()
   }
@@ -1107,6 +1120,7 @@ export default function FavoritesPage() {
     // 其他动作不处理、不吞键。
   }
 
+  // 把焦点移到批量移动目标文件夹选择框（未选中时先提示）
   const focusBatchMoveTarget = () => {
     if (selectedSiteIds.size === 0) {
       setSyncNote('请先选中收藏，再按 F 聚焦移夹')
@@ -1275,6 +1289,7 @@ export default function FavoritesPage() {
     toast({ title: '数字方舟进度 +1', description: message })
   }
 
+  // 从粘贴的 JSON 文本导入书签，逐条说明导入/跳过/更新数
   const handleImportPlain = () => {
     const result = favorites.importJson(importText)
     if (result.ok) {
@@ -1425,9 +1440,8 @@ export default function FavoritesPage() {
           注意必须用 margin 而不是 padding：padding 不改变 getBoundingClientRect，
           内层各区原先的 pr-16 挡不住盒子层面的重叠判定，已随本次一并移除。 */}
       <div className="py-4 sm:py-6 space-y-4 sm:space-y-5 mr-16">
-        <UserCenterNav />
         {/* 紧凑 Header（单行/紧凑双行，高度 ~120px）：标题 + 状态徽标行 + 主动作 + 双下拉菜单。
-            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterNav
+            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterShell
             已有「← 返回首页」。JSON 保真格式说明移入「备份与导出」菜单底部注脚。 */}
         <div className="rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-4 sm:p-5 shadow-xs">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1462,7 +1476,7 @@ export default function FavoritesPage() {
                       aria-label="展开加密技术说明"
                       title="密码不上云、不可逆、防篡改"
                       onClick={() => setShowCryptoHint((v) => !v)}
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-border/60 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
                     >
                       ?
                     </button>
@@ -1655,7 +1669,7 @@ export default function FavoritesPage() {
                 setActiveView(view)
                 if (view === 'plugins') setStarredCountLoaded(false)
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeView === view
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -1732,7 +1746,7 @@ export default function FavoritesPage() {
             <span className="flex-1 min-w-0">{describeAnonymousFavoritesNote()}</span>
             <Link
               href="/auth/signin?callbackUrl=/favorites"
-              className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
+              className="inline-flex min-h-6 items-center gap-1 py-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
             >
               <LogIn className="w-3.5 h-3.5" />
               登录同步收藏
@@ -1866,11 +1880,11 @@ export default function FavoritesPage() {
 
         {/* 待读分流：本次打开结算移出的条数，一次可见提示，绝不静默 */}
         {favorites.settledExpiredCount > 0 && !triageBannerDismissed && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-700 dark:text-sky-400 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-sky-info/30 bg-sky-info/10 p-3 text-xs text-sky-info-foreground flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {favorites.settledExpiredCount} 条待读过期，已移到「已移出」，可找回。
             </span>
-            <Link href="/favorites/shelved" className="font-medium underline underline-offset-2 hover:text-sky-800 dark:hover:text-sky-300">
+            <Link href="/favorites/shelved" className="font-medium underline underline-offset-2 hover:text-sky-info-foreground-hover">
               去已移出看看
             </Link>
             <button
@@ -1887,7 +1901,7 @@ export default function FavoritesPage() {
             点「知道了」按别名键持久化关闭，新迁移别名出现时再显示；
             索引未就绪 / 视图里不再有已迁移行时隐藏，不记为已关闭。 */}
         {visibleMovedFavorites.length > 0 && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-700 dark:text-sky-400 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-info/30 bg-info/10 p-3 text-xs text-info-foreground flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {visibleMovedFavorites.length === 1
                 ? 'remove.bg 已停止服务，这条收藏已为你更新为 Pixlr Remove BG（原链接已失效）。'
@@ -2428,22 +2442,16 @@ export default function FavoritesPage() {
                 className="h-8 text-xs"
                 disabled={selectedSiteIds.size < 2 || selectedSiteIds.size > 4}
                 onClick={() => {
-                  // F-10：匿名点对比不走到 /compare 才撞 401 墙——就绪后确认匿名
-                  // 就直接去登录，登录后按 callbackUrl 回到这次对比。
-                  if (identityReady.ready && !isLoggedIn) {
-                    router.push(`/auth/signin?callbackUrl=${encodeURIComponent(buildCompareHref([...selectedSiteIds]))}`)
-                    return
-                  }
+                  // U-7 对比去门槛：匿名与登录同路直达对比（公开模式），
+                  // 不再先跳登录；全部在收藏时接口自动进 favorites 模式。
                   router.push(buildCompareHref([...selectedSiteIds]))
                 }}
                 title={
-                  identityReady.ready && !isLoggedIn
-                    ? '横向对比只对登录用户开放，请先登录后再对比'
-                    : selectedSiteIds.size < 2
-                      ? `横向对比需要选 2–4 个收藏（当前已选 ${selectedSiteIds.size} 个）`
-                      : selectedSiteIds.size > 4
-                        ? `横向对比一次最多 4 个收藏（当前已选 ${selectedSiteIds.size} 个）`
-                        : '并排对照选中的 2–4 个收藏'
+                  selectedSiteIds.size < 2
+                    ? `横向对比需要选 2–4 个收藏（当前已选 ${selectedSiteIds.size} 个）`
+                    : selectedSiteIds.size > 4
+                      ? `横向对比一次最多 4 个收藏（当前已选 ${selectedSiteIds.size} 个）`
+                      : '并排对照选中的 2–4 个收藏'
                 }
               >
                 横向对比
@@ -2730,7 +2738,7 @@ export default function FavoritesPage() {
                           return (
                             <span
                               title={describeTriage(f, triageSettings)}
-                              className="ml-2 inline-flex rounded-full bg-sky-500/10 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-700 dark:text-sky-400"
+                              className="ml-2 inline-flex rounded-full bg-sky-info/10 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-info-foreground"
                             >
                               {status === 'inbox' ? '待读' : '已读'} · {triageBadgeLabel(msLeft)}
                             </span>
@@ -3018,6 +3026,7 @@ export default function FavoritesPage() {
                   {renderedHibernating.map((f) => {
                     const hb = hibernatingById.get(f.siteId)
                     if (!hb) return null
+                    // 唤醒冬眠收藏，回到正常列表
                     const wake = () => {
                       if (favorites.wakeFavorite(f.siteId)) {
                         setSyncNote(`已唤醒「${f.title}」，回到正常列表`)

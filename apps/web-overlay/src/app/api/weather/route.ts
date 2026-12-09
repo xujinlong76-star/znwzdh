@@ -1,16 +1,22 @@
+import { createHash } from 'node:crypto'
+import { isIP } from 'node:net'
 import { NextResponse } from 'next/server'
 import {
   SsrfBlockedError,
   guardedFetch,
+  isBlockedIp,
   readTextLimited,
 } from '@/lib/ssrf-guard'
 import { envPositiveInt } from '@/lib/stream-budget'
 import {
+  DEFAULT_CITY_KEY,
   WEATHER_CITIES,
   airQualityUrlPath,
   dayLabel,
   forecastUrlPath,
   lookupSearchedCity,
+  matchNearestBuiltinCity,
+  registerSearchedCity,
   resolveCityKey,
   type AqiPollutants,
   type WeatherCity,
@@ -42,15 +48,22 @@ import {
  */
 
 // nodejs：SSRF 防护需要 node:dns 做解析后 IP 校验，edge runtime 不具备该能力
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const WEATHER_ORIGIN = 'https://api.open-meteo.com'
 const AIR_ORIGIN = 'https://air-quality-api.open-meteo.com'
+const IP_GEO_PRIMARY_ORIGIN = 'https://ipwho.is'
+const IP_GEO_FALLBACK_ORIGIN = 'https://get.geojs.io'
 const DEFAULT_FORECAST_DAYS = 7
 const MAX_FORECAST_DAYS = 16
 
 const FETCH_TIMEOUT_MS = 8_000
+const IP_GEO_TIMEOUT_MS = 3_500
+const IP_GEO_MAX_BYTES = 32 * 1024
+const IP_GEO_TTL_MS = 6 * 60 * 60_000
+const IP_GEO_FAIL_TTL_MS = 5 * 60_000
+const IP_GEO_CACHE_MAX = 500
 const MAX_BYTES = 128 * 1024
 const TTL_MS = 10 * 60_000
 const STALE_MAX_MS = 2 * 60 * 60_000
@@ -64,10 +77,209 @@ interface CacheEntry {
   payload: WeatherPayload
 }
 
+type IpGeoCacheEntry =
+  | { at: number; failed: false; city: WeatherCity; id: string; searched: boolean }
+  | { at: number; failed: true }
+
 const cache = new Map<string, CacheEntry>()
+const ipGeoCache = new Map<string, IpGeoCacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
 const globalRateBucket = { windowStart: 0, used: 0 }
 
+// 写 IP 地理缓存，满了按 FIFO 丢最早的一条
+function ipGeoCachePut(key: string, entry: IpGeoCacheEntry): void {
+  if (ipGeoCache.size >= IP_GEO_CACHE_MAX) {
+    const oldest = ipGeoCache.keys().next().value
+    if (oldest !== undefined) ipGeoCache.delete(oldest)
+  }
+  ipGeoCache.set(key, entry)
+}
+
+// 规范化候选 IP（去括号/端口），非法或内网 IP 返回 null
+function normalizeCandidateIp(raw: string): string | null {
+  let s = raw.trim()
+  if (!s) return null
+  if (s.startsWith('[')) {
+    const end = s.indexOf(']')
+    if (end > 1) s = s.slice(1, end)
+  } else if (isIP(s) === 0 && /^\d+\.\d+\.\d+\.\d+:\d+$/.test(s)) {
+    s = s.replace(/:\d+$/, '')
+  }
+  if (isIP(s) === 0 || isBlockedIp(s)) return null
+  return s
+}
+
+/** 提取可路由的公网客户端 IP；回环或内网地址返回 null（触发服务端自主出口定位） */
+function extractPublicClientIp(request: Request): string | null {
+  const candidates: string[] = []
+  const cfIp = request.headers.get('cf-connecting-ip')
+  if (cfIp) candidates.push(cfIp)
+  const realIp = request.headers.get('x-real-ip')
+  if (realIp) candidates.push(realIp)
+  const xff = request.headers.get('x-forwarded-for')
+  if (xff) {
+    const parts = xff.split(',').map((s) => s.trim()).filter(Boolean)
+    for (let i = parts.length - 1; i >= 0; i--) {
+      candidates.push(parts[i]!)
+    }
+  }
+  for (const raw of candidates) {
+    const valid = normalizeCandidateIp(raw)
+    if (valid) return valid
+  }
+  return null
+}
+
+// 安全解码请求头值，解码失败返回原值
+function safeDecodeHeader(raw: string | null): string {
+  const s = (raw ?? '').trim()
+  if (!s) return ''
+  try {
+    return decodeURIComponent(s).trim()
+  } catch {
+    return s
+  }
+}
+
+// 按经纬度解析城市：先匹配最近的内置城市，否则用 IP 定位结果拼一个 geo 城市
+function buildGeoResolvedCity(
+  latitude: number,
+  longitude: number,
+  rawName: unknown,
+  rawRegion: unknown,
+  rawTimezone: unknown,
+): { city: WeatherCity; id: string; searched: boolean } | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null
+
+  const builtin = matchNearestBuiltinCity(latitude, longitude)
+  if (builtin) {
+    return { city: builtin, id: builtin.key, searched: false }
+  }
+
+  const name = (typeof rawName === 'string' ? rawName.trim() : '') || (typeof rawRegion === 'string' ? rawRegion.trim() : '')
+  if (!name) return null
+  const region = typeof rawRegion === 'string' && rawRegion.trim() !== name ? rawRegion.trim() : ''
+  const timezone = typeof rawTimezone === 'string' && rawTimezone.trim() ? rawTimezone.trim() : 'auto'
+  const hash = createHash('sha256').update(`${latitude.toFixed(2)},${longitude.toFixed(2)}`).digest('hex').slice(0, 10)
+  const id = `geo-ip-${hash}`
+  const city: WeatherCity = {
+    key: `geo:${latitude},${longitude}`,
+    name,
+    region,
+    latitude,
+    longitude,
+    timezone,
+  }
+  registerSearchedCity(id, city)
+  return { city, id, searched: true }
+}
+
+/** 反向代理 / CDN 注入的地理头快路径（0ms，不额外出网） */
+function resolveCityFromProxyHeaders(request: Request): { city: WeatherCity; id: string; searched: boolean } | null {
+  const cfCity = safeDecodeHeader(request.headers.get('cf-ipcity'))
+  const cfLat = numOrNull(request.headers.get('cf-iplatitude'))
+  const cfLon = numOrNull(request.headers.get('cf-iplongitude'))
+  if (cfCity && cfLat !== null && cfLon !== null) {
+    const resolved = buildGeoResolvedCity(
+      cfLat,
+      cfLon,
+      cfCity,
+      safeDecodeHeader(request.headers.get('cf-region')),
+      request.headers.get('cf-timezone'),
+    )
+    if (resolved) return resolved
+  }
+
+  const vercelCity = safeDecodeHeader(request.headers.get('x-vercel-ip-city'))
+  const vercelLat = numOrNull(request.headers.get('x-vercel-ip-latitude'))
+  const vercelLon = numOrNull(request.headers.get('x-vercel-ip-longitude'))
+  if (vercelCity && vercelLat !== null && vercelLon !== null) {
+    const resolved = buildGeoResolvedCity(
+      vercelLat,
+      vercelLon,
+      vercelCity,
+      safeDecodeHeader(request.headers.get('x-vercel-ip-country-region')),
+      request.headers.get('x-vercel-ip-timezone'),
+    )
+    if (resolved) return resolved
+  }
+  return null
+}
+
+// 经 guardedFetch 取 IP 地理 JSON，失败返回 null
+async function fetchIpGeoJson(url: string): Promise<Record<string, unknown> | null> {
+  try {
+    const guarded = await guardedFetch(url, {
+      timeoutMs: IP_GEO_TIMEOUT_MS,
+      maxBytes: IP_GEO_MAX_BYTES,
+      maxRedirects: 2,
+      allowPrivateNetworks: false,
+    })
+    if (!guarded.response.ok) return null
+    const { text, truncated } = await readTextLimited(guarded.response, IP_GEO_MAX_BYTES)
+    if (truncated) return null
+    const parsed: unknown = JSON.parse(text)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    return parsed as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+// 按客户端 IP 解析城市：先查缓存，再试 ipwho.is、get.geojs.io 两源
+async function resolveCityByIp(request: Request): Promise<{ city: WeatherCity; id: string; searched: boolean } | null> {
+  const fromHeaders = resolveCityFromProxyHeaders(request)
+  if (fromHeaders) return fromHeaders
+
+  const publicIp = extractPublicClientIp(request)
+  const cacheKey = publicIp ?? '__self__'
+  const now = Date.now()
+  const hit = ipGeoCache.get(cacheKey)
+  if (hit && now - hit.at < (hit.failed ? IP_GEO_FAIL_TTL_MS : IP_GEO_TTL_MS)) {
+    if (hit.failed) return null
+    if (hit.searched) registerSearchedCity(hit.id, hit.city)
+    return { city: hit.city, id: hit.id, searched: hit.searched }
+  }
+
+  // 主源：ipwho.is
+  const primaryUrl = `${IP_GEO_PRIMARY_ORIGIN}/${publicIp ? encodeURIComponent(publicIp) : ''}`
+  const primary = await fetchIpGeoJson(primaryUrl)
+  if (primary && primary.success !== false) {
+    const lat = numOrNull(primary.latitude)
+    const lon = numOrNull(primary.longitude)
+    const tzRaw = (primary.timezone && typeof primary.timezone === 'object')
+      ? (primary.timezone as Record<string, unknown>).id
+      : primary.timezone
+    const resolved = lat !== null && lon !== null
+      ? buildGeoResolvedCity(lat, lon, primary.city, primary.region || primary.country, tzRaw)
+      : null
+    if (resolved) {
+      ipGeoCachePut(cacheKey, { at: now, failed: false, ...resolved })
+      return resolved
+    }
+  }
+
+  // 备源：get.geojs.io
+  const fallbackUrl = `${IP_GEO_FALLBACK_ORIGIN}/v1/ip/geo${publicIp ? `/${encodeURIComponent(publicIp)}` : ''}.json`
+  const fallback = await fetchIpGeoJson(fallbackUrl)
+  if (fallback) {
+    const lat = numOrNull(fallback.latitude)
+    const lon = numOrNull(fallback.longitude)
+    const resolved = lat !== null && lon !== null
+      ? buildGeoResolvedCity(lat, lon, fallback.city, fallback.region || fallback.country, fallback.timezone)
+      : null
+    if (resolved) {
+      ipGeoCachePut(cacheKey, { at: now, failed: false, ...resolved })
+      return resolved
+    }
+  }
+
+  ipGeoCachePut(cacheKey, { at: now, failed: true })
+  return null
+}
+
+// 写天气缓存，满了按 FIFO 丢最早的一条
 function cachePut(key: string, entry: CacheEntry): void {
   if (cache.size >= MAX_ENTRIES) {
     const oldest = cache.keys().next().value
@@ -76,6 +288,7 @@ function cachePut(key: string, entry: CacheEntry): void {
   cache.set(key, entry)
 }
 
+// 取客户端 IP（优先 x-real-ip），用于限流
 function clientKey(request: Request): string {
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp.slice(0, 64)
@@ -85,6 +298,7 @@ function clientKey(request: Request): string {
   return (client || 'unknown').slice(0, 64)
 }
 
+// 全局 + 单 IP 双层限流：超量返回 true，桶表满时先清过期桶
 function rateLimited(key: string): boolean {
   const now = Date.now()
   if (now - globalRateBucket.windowStart >= RATE_WINDOW_MS) {
@@ -118,6 +332,7 @@ function rateLimited(key: string): boolean {
   return bucket.used > RATE_MAX || globalRateBucket.used > globalMax
 }
 
+// 返回统一格式的天气错误 JSON
 function fail(reason: string, message: string, status: number) {
   return NextResponse.json({ ok: false, reason, message }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
@@ -132,6 +347,7 @@ function numOrNull(raw: unknown): number | null {
   return null
 }
 
+// 非数组转空数组，用于容错取数
 function arr(raw: unknown): unknown[] {
   return Array.isArray(raw) ? raw : []
 }
@@ -141,6 +357,7 @@ function strOrNull(raw: unknown): string | null {
   return typeof raw === 'string' && raw.trim() !== '' ? raw : null
 }
 
+// 按错误类型区分 SSRF 拦截/超时/网络失败
 function reasonFromError(err: unknown): string {
   if (err instanceof SsrfBlockedError) return 'blocked'
   const name = err instanceof Error ? err.name : ''
@@ -148,6 +365,7 @@ function reasonFromError(err: unknown): string {
   return 'network'
 }
 
+// 经 guardedFetch 取气象 JSON，失败返回带中文原因的结果
 async function fetchJson(
   url: string,
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; reason: string; message: string }> {
@@ -195,6 +413,7 @@ function stalePayload(hit?: CacheEntry): (WeatherPayload & { cached: true }) | n
   return { ...hit.payload, stale: true, staleAt: hit.at, cached: true }
 }
 
+// 有陈旧缓存时返回它（上游失败时的兜底），否则返回 null
 function staleResponse(hit?: CacheEntry): NextResponse | null {
   const stale = stalePayload(hit)
   if (!stale) return null
@@ -248,26 +467,19 @@ function cacheKeyFor(city: WeatherCity, searched: boolean, days: number, wantHou
   return `${cityPart}|d${days}|h${wantHourly ? 1 : 0}`
 }
 
+// 判断是否配齐和风天气的 host 与 key
 function qweatherConfigured(): boolean {
   return Boolean(process.env.QWEATHER_API_HOST?.trim() && process.env.QWEATHER_API_KEY?.trim())
 }
 
+/**
+ * GET /api/weather：返回指定城市天气（auto 时按 IP 定位）。
+ * 城市只认内置 key 与搜索注册 id，不接受前端自传经纬度。
+ */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams
-  // 城市解析：先认内置 8 城 key，再认搜索注册的不透明 id；都不认才报 unknown。
-  // 内置走 WEATHER_CITIES[resolved.key]（坐标只来自服务端表），搜索走服务端短期映射；
-  // 前端自传的经纬度在这里没有任何入口。
-  const resolved = resolveCityKey(sp.get('city'))
-  const searchedCity = resolved.unknown && resolved.requested ? lookupSearchedCity(resolved.requested) : undefined
-  const city = !resolved.unknown ? WEATHER_CITIES[resolved.key]! : searchedCity
-  if (!city) {
-    return fail(
-      'unknown_city',
-      `城市标识「${resolved.requested}」不在内置城市表中，也不是本次搜索到的城市（搜索结果 24 小时有效）；可用值：${Object.keys(WEATHER_CITIES).join(' / ')}，或去 /weather 搜索城市。`,
-      400,
-    )
-  }
-  const searched = searchedCity !== undefined
+  const rawCity = (sp.get('city') ?? '').trim()
+  const isAuto = rawCity.toLowerCase() === 'auto'
 
   const daysParam = sp.get('days')
   // 注意 Number(null) 是 0 不是 NaN：没传 days 时必须回默认 7 天，不能掉成 1 天
@@ -277,8 +489,48 @@ export async function GET(request: Request) {
     : DEFAULT_FORECAST_DAYS
   const wantHourly = sp.get('hourly') !== '0'
 
-  if (rateLimited(clientKey(request))) {
-    return fail('rate_limited', '天气刷新过于频繁，请稍后再试', 429)
+  let city: WeatherCity | undefined
+  let searched = false
+  let resolvedCityKey = ''
+  let locationSource: 'ip' | 'manual' | 'default' = 'manual'
+
+  if (isAuto) {
+    // auto 模式先过限流再打上游 IP 地理定位，防止恶意绕过限流刷定位源
+    if (rateLimited(clientKey(request))) {
+      return fail('rate_limited', '天气刷新过于频繁，请稍后再试', 429)
+    }
+    const ipResolved = await resolveCityByIp(request)
+    if (ipResolved) {
+      city = ipResolved.city
+      searched = ipResolved.searched
+      resolvedCityKey = ipResolved.id
+      locationSource = 'ip'
+    } else {
+      city = WEATHER_CITIES[DEFAULT_CITY_KEY]!
+      searched = false
+      resolvedCityKey = DEFAULT_CITY_KEY
+      locationSource = 'default'
+    }
+  } else {
+    // 城市解析：先认内置 8 城 key，再认搜索注册的不透明 id；都不认才报 unknown。
+    // 内置走 WEATHER_CITIES[resolved.key]（坐标只来自服务端表），搜索走服务端短期映射；
+    // 前端自传的经纬度在这里没有任何入口。
+    const resolved = resolveCityKey(sp.get('city'))
+    const searchedCity = resolved.unknown && resolved.requested ? lookupSearchedCity(resolved.requested) : undefined
+    city = !resolved.unknown ? WEATHER_CITIES[resolved.key]! : searchedCity
+    if (!city) {
+      return fail(
+        'unknown_city',
+        `城市标识「${resolved.requested}」不在内置城市表中，也不是本次搜索到的城市（搜索结果 24 小时有效）；可用值：${Object.keys(WEATHER_CITIES).join(' / ')}，或去 /weather 搜索城市。`,
+        400,
+      )
+    }
+    if (rateLimited(clientKey(request))) {
+      return fail('rate_limited', '天气刷新过于频繁，请稍后再试', 429)
+    }
+    searched = searchedCity !== undefined
+    resolvedCityKey = searched ? resolved.requested : city.key
+    locationSource = 'manual'
   }
 
   const key = cacheKeyFor(city, searched, days, wantHourly)
@@ -287,7 +539,7 @@ export async function GET(request: Request) {
   const wantFresh = sp.get('fresh') === '1'
   if (hit && !wantFresh && Date.now() - hit.at < TTL_MS) {
     return NextResponse.json(
-      { ok: true, ...hit.payload, cached: true },
+      { ok: true, ...hit.payload, cityKey: resolvedCityKey, locationSource, cached: true },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -298,7 +550,14 @@ export async function GET(request: Request) {
   ])
   if (!weatherResult.ok) {
     // 旧观测仍比「查不到」有用，但必须挂着 stale 说明，不能冒充实时
-    return staleResponse(hit) ?? fail(weatherResult.reason, weatherResult.message, 502)
+    const stale = stalePayload(hit)
+    if (stale) {
+      return NextResponse.json(
+        { ok: true, ...stale, cityKey: resolvedCityKey, locationSource },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+    return fail(weatherResult.reason, weatherResult.message, 502)
   }
 
   const data = weatherResult.data
@@ -317,7 +576,7 @@ export async function GET(request: Request) {
 
   const observedAt = typeof currentRaw.time === 'string' ? currentRaw.time : null
   const payload: WeatherPayload = {
-    cityKey: searched ? resolved.requested : city.key,
+    cityKey: resolvedCityKey,
     cityName: city.name,
     cityRegion: city.region,
     current: {
@@ -350,6 +609,7 @@ export async function GET(request: Request) {
     fetchedAt: Date.now(),
     stale: false,
     staleAt: null,
+    locationSource,
     qweatherConfigured: qweatherConfigured(),
   }
 

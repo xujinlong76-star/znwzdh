@@ -108,12 +108,22 @@ const ORTHOGONAL_PRIORITY_MAP = new Map(
 
 const GENERIC_TAG_DENYLIST = new Set(['ai赋能'])
 
+/**
+ * 归一化标签：去空白与 #、小写、特殊映射优先、去掉分隔符。
+ * @param value 原始标签
+ * @returns 归一化后的键
+ */
 export function normalizeTag(value) {
   const raw = String(value || '').trim().replace(/^#+/, '').toLowerCase()
   if (SPECIAL_TAG_MAPPING[raw]) return SPECIAL_TAG_MAPPING[raw]
   return raw.replace(/[\s\-_/·、，,]+/g, '')
 }
 
+/**
+ * 取标签的标准写法：归一化后查同义词表，命中返回标准词，否则保留原写法（去 # 后 trim）。
+ * @param raw 原始标签
+ * @returns 标准标签，空标签返回空串
+ */
 export function canonicalizeTag(raw) {
   const trimmed = String(raw || '').trim().replace(/^#+/, '').trim()
   if (!trimmed) return ''
@@ -122,6 +132,11 @@ export function canonicalizeTag(raw) {
   return TAG_SYNONYM_MAP[key] ?? trimmed
 }
 
+/**
+ * 判断标签是否为异常连字符 slug：含连字符且含中文，或连字符 ≥2 个。
+ * @param raw 原始标签
+ * @returns 是返回 true
+ */
 export function isHyphenatedSlugTag(raw) {
   const trimmed = String(raw || '').trim().replace(/^#+/, '').trim()
   if (!trimmed || !trimmed.includes('-')) return false
@@ -130,6 +145,12 @@ export function isHyphenatedSlugTag(raw) {
   return hyphenCount >= 2
 }
 
+/**
+ * 算两个标签的 bigram Dice 相似度（归一化后比较）。
+ * @param a 标签 A
+ * @param b 标签 B
+ * @returns 0~1 相似度，任一为空返回 0
+ */
 export function computeTagSimilarity(a, b) {
   const na = normalizeTag(a)
   const nb = normalizeTag(b)
@@ -171,6 +192,7 @@ function normalizeHrefKey(href) {
     .replace(/\/+$/, '')
 }
 
+// 读定价覆盖表：不存在或解析失败返回空 Map（$/_ 开头键跳过）
 function loadPricingMap() {
   if (!existsSync(PRICING_OVERRIDES_PATH)) return new Map()
   try {
@@ -240,6 +262,7 @@ export function cleanSiteItemTags(item, categoryTitles, options = {}) {
   const seen = new Set()
   const kept = []
 
+  // 判断候选标签是否匹配某个分类标题：空键默认命中，否则相似度超阈值才命中
   const matchesCategory = (candidate) => {
     const key = normalizeTag(candidate)
     if (!key) return { hit: true, matched: '', score: 1 }
@@ -388,6 +411,7 @@ export function cleanSiteItemTags(item, categoryTitles, options = {}) {
   }
 }
 
+// 收集分类下出现 ≥2 次的热门标签（取前 6 个，带次数）
 function collectCategoryHeaderTags(items) {
   const counts = new Map()
   for (const item of items) {
@@ -433,6 +457,7 @@ export function cleanNavigationDocument(doc, options = {}) {
     const allItemsBefore = []
     const allItemsAfter = []
 
+    // 清洗一条站点的标签并累计统计：分类重复剔除、同义词归并、slug 修复、冗长剔除、正交补齐
     const processItem = (item, titles) => {
       stats.totalSites++
       const beforeTags = Array.isArray(item.tags) ? [...item.tags] : []
@@ -501,6 +526,7 @@ export function cleanNavigationDocument(doc, options = {}) {
   }
 }
 
+// 解析命令行参数：--write/--dry-run/--file/--no-extract-orthogonal/--json-report/--limit
 function parseArgs(argv) {
   const args = {
     write: false,
@@ -531,6 +557,7 @@ function parseArgs(argv) {
   return args
 }
 
+// 打印标签清洗报告：统计汇总与 slug 修复、分类头变化、站点 diff 预览
 function printReport(file, report, mode, limit) {
   const { stats, slugFixList, categoryHeaderDiffs, siteDiffs } = report
   console.log(`\n================ 标签清洗报告 (${mode}) ================`)

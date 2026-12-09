@@ -12,6 +12,12 @@ import {
 } from '@/registry/new-york/ui/dropdown-menu'
 import { canonicalDensityLabel, useDensity, type ContentDensity } from './density-provider'
 
+/**
+ * 内容密度切换菜单：紧凑 / 舒适 / 宽松三档，文案与设置页下拉逐字一致。
+ * @param className 触发按钮附加类名
+ * @param menuSide 菜单展开方向，默认 bottom
+ * @returns 密度切换菜单
+ */
 export function DensityToggle({ className, menuSide = 'bottom' }: { className?: string; menuSide?: 'top' | 'bottom' }) {
   const { density, setDensity, densityLabel } = useDensity()
 
@@ -37,6 +43,7 @@ export function DensityToggle({ className, menuSide = 'bottom' }: { className?: 
     },
   ]
 
+  // 按当前密度档位返回对应的菜单图标
   const currentIcon = () => {
     switch (density) {
       case 'dense':

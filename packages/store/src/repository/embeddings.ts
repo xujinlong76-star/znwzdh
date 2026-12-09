@@ -1,6 +1,7 @@
 import type { Repository } from "../repository.ts";
 import { hashSiteId, pluginVectorId, vectorToBlob } from "../vector/types.ts";
 
+// 保存站点向量（按 site_id UPSERT）：写前过 vectorToBlob 拦非有限值
 export async function saveEmbedding(repo: Repository, siteId: string, model: string, vector: Float32Array): Promise<void> {
   // 过 vectorToBlob：非有限值会在 BLOB 里静默存活，之后 rehydrate
   // 把它灌回 vec0，整个 KNN 索引的距离都变成 NaN 且不报错
@@ -133,6 +134,7 @@ export async function savePluginEmbedding(repo: Repository, slug: string, model:
   );
 }
 
+/** 读插件持久化向量（可按模型 / 维度过滤）：siteId 用 plugin:<slug> 形态，便于与站点向量同批灌入 KNN。 */
 export async function savedPluginEmbeddings(
   repo: Repository,
   filter?: { model?: string; dim?: number },
@@ -187,6 +189,7 @@ export async function savedPluginEmbeddingIndex(
   });
 }
 
+// 取某插件的持久化向量；没有或过短返回 null
 export async function getPluginEmbedding(repo: Repository, slug: string): Promise<Float32Array | null> {
   const rows = await repo.raw("SELECT vector FROM plugin_embeddings WHERE slug = ? LIMIT 1", [slug]);
   const buf = rows[0]?.vector as Buffer | Uint8Array | null | undefined;
@@ -197,6 +200,7 @@ export async function getPluginEmbedding(repo: Repository, slug: string): Promis
   return new Float32Array(copy.buffer, copy.byteOffset, Math.floor(copy.byteLength / 4));
 }
 
+// 删除某插件的持久化向量
 export async function deletePluginEmbedding(repo: Repository, slug: string): Promise<void> {
   await repo.run("DELETE FROM plugin_embeddings WHERE slug = ?", [slug]);
 }

@@ -11,7 +11,7 @@ import { Globe, Lock, RefreshCw } from 'lucide-react'
  * 用户没登录时本来就没有可发布的收藏，用示例讲清形态、不用真实数据冒充。
  */
 
-export interface PublicNavPreviewCardProps {
+interface PublicNavPreviewCardProps {
   /** 公开页标题（默认：你的专属技术栈导航） */
   title?: string
   /** 展示的精选站点数（默认 12，取演示列表前 N 条） */
@@ -41,11 +41,19 @@ const PREVIEW_SITES: PreviewSite[] = [
   { name: 'Linear', domain: 'linear.app', color: '#5e6ad2' },
 ]
 
+/**
+ * 公开导航预览卡片：按示例站点渲染一张公开页效果预览。
+ * @param title 预览标题
+ * @param siteCount 展示站点数
+ * @param slug 预览链接后缀
+ * @returns 公开页预览卡片
+ */
 export function PublicNavPreviewCard({
   title = '你的专属技术栈导航',
   siteCount = 12,
   slug = 'your-name',
 }: PublicNavPreviewCardProps) {
+  "use memo"
   const sites = PREVIEW_SITES.slice(0, Math.max(0, Math.min(siteCount, PREVIEW_SITES.length)))
   const shownCount = sites.length
   return (

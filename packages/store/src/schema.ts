@@ -10,6 +10,7 @@
  */
 import { sqliteTable, text, integer, real, blob, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
 
+// 默认时间戳：毫秒 epoch，供各表 created_at / updated_at 默认值用
 const now = () => Date.now();
 
 export const categories = sqliteTable("categories", {
@@ -62,6 +63,16 @@ export const sites = sqliteTable("sites", {
   lastVisitedAt: integer("last_visited_at"),
   /** 热度分（recompute_rank 任务重算；浏览排序的第二键） */
   trendScore: real("trend_score").notNull().default(0),
+  /** 站点去重键（siteDedupeKey 归一化；入库守卫与部分唯一索引底座，2026-12-02 去重 v4） */
+  urlKey: text("url_key").notNull().default(""),
+
+  /* ---- 知名度（方案 A，2026-12-01：版本化数据文件回填，见 popularity-data.json） ---- */
+  /** 外部知名度分 0–100（Tranco/Majestic/CrUX 等合成）；0 = 未评估/无公开证据 */
+  popularityScore: real("popularity_score").notNull().default(0),
+  /** 知名度来源明细（信号与抓取日期）；NULL/空 = 未评估，与「评估过但分低」可区分 */
+  popularitySource: text("popularity_source"),
+  /** editorial pin：官方入口叶内排 popularity 之前（编辑意图，非知名度结果） */
+  popularityPin: integer("popularity_pin", { mode: "boolean" }).notNull().default(false),
 
   /* ---- 检索线索（写入期预计算，查询期零成本） ---- */
   /** CJK 二元分词后的 FTS 语料 */
@@ -125,22 +136,28 @@ export const tags = sqliteTable("tags", {
 
 export const tagAliases = sqliteTable("tag_aliases", {
   alias: text("alias").primaryKey(),
-  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  // 无真实 FK（手写 DDL 无 REFERENCES）：删标签的级联由仓储手写清理，
+  // 完整性由 purge-completeness-guard.test.ts 钉住。勿在此声明 references
+  // cascade —— 声明无 DDL 背书只会给人虚假安全感（2026-12-03 纠偏）。
+  tagId: text("tag_id").notNull(),
   createdAt: integer("created_at").notNull().$defaultFn(now),
 }, (t) => [
   index("tag_aliases_tag_idx").on(t.tagId),
 ]);
 
+// 站点关联表均无真实 FK（手写 DDL 无 REFERENCES sites）：删站级联由
+// purgeSite 手写 DELETE 完成，完整性由 purge-completeness-guard.test.ts
+// 的 schema 驱动守卫钉住。勿声明 references cascade（2026-12-03 纠偏）。
 export const siteTags = sqliteTable("site_tags", {
-  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
-  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  siteId: text("site_id").notNull(),
+  tagId: text("tag_id").notNull(),
 }, (t) => [
   index("site_tags_site_idx").on(t.siteId),
   index("site_tags_tag_idx").on(t.tagId),
 ]);
 
 export const siteFacets = sqliteTable("site_facets", {
-  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  siteId: text("site_id").notNull(),
   facetKey: text("facet_key").notNull(),
   facetValue: text("facet_value").notNull(),
 }, (t) => [
@@ -151,7 +168,7 @@ export const siteFacets = sqliteTable("site_facets", {
 
 export const siteRelations = sqliteTable("site_relations", {
   id: text("id").primaryKey(),
-  sourceSiteId: text("source_site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  sourceSiteId: text("source_site_id").notNull(),
   targetSiteId: text("target_site_id"),
   targetTitle: text("target_title").notNull(),
   targetUrl: text("target_url").notNull(),
@@ -181,8 +198,8 @@ export const collections = sqliteTable("collections", {
 }, (t) => [uniqueIndex("collections_slug_idx").on(t.slug)]);
 
 export const collectionItems = sqliteTable("collection_items", {
-  collectionId: text("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
-  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  collectionId: text("collection_id").notNull(),
+  siteId: text("site_id").notNull(),
   sort: integer("sort").notNull().default(0),
   note: text("note"),
 }, (t) => [index("collection_items_col_idx").on(t.collectionId)]);
@@ -607,6 +624,47 @@ export const userVaultSync = sqliteTable("user_vault_sync", {
 });
 
 /**
+ * 导入 E2EE 加密信封同步表（commit 6 Step 4）。
+ *
+ * 与 user_vault_sync 严格分离：DIY 配置已占用 user_vault_sync 的单行槽位，
+ * 导入信封（EncryptedVaultEnvelope v2 全量 JSON）另起一张表，避免互相覆盖。
+ * 服务端仅存密文 envelope，无主密钥无法解密；AAD 域隔离沿用信封自带
+ * `navhub:e2ee:v{version}:{purpose}`，服务端不自造 AAD。
+ *
+ * revision 为乐观并发版本号：保存时后端强制 +1，客户端带 expectedRevision
+ * 才能覆盖；deletedAt 为删除墓碑（软删）：删后 30 天内保留墓碑供同步裁决，
+ * 过期由 purgeImportVaultTombstones 硬删。
+ */
+export const userImportVaultSync = sqliteTable("user_import_vault_sync", {
+  userId: text("user_id").primaryKey(),
+  /** EncryptedVaultEnvelope v2 全量 JSON（密文） */
+  envelope: text("envelope").notNull(),
+  /** 信封版本（v2 = 2），与同步 revision 是两回事 */
+  envelopeVersion: integer("envelope_version").notNull().default(2),
+  /** 乐观并发版本号：首次保存为 1，每次成功保存 +1 */
+  revision: integer("revision").notNull().default(1),
+  updatedAt: integer("updated_at").notNull().$defaultFn(now),
+  /** 删除墓碑：非空 = 已删，30 天 TTL 后硬删 */
+  deletedAt: integer("deleted_at"),
+});
+
+/**
+ * 导入同步冲突快照表（commit 6 Step 4）。
+ *
+ * 版本冲突返回 409 之前，服务端把现行信封写一份快照存这里，供客户端
+ * 合并/恢复；只存密文 envelope，不存明文。冲突罕见，insert-only，不自动清理。
+ */
+export const userImportVaultConflictSnapshots = sqliteTable("user_import_vault_conflict_snapshots", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  /** 冲突发生时服务端的现行信封（密文 JSON） */
+  envelope: text("envelope").notNull(),
+  /** 快照对应的服务端 revision */
+  revision: integer("revision").notNull(),
+  createdAt: integer("created_at").notNull().$defaultFn(now),
+}, (t) => [index("import_vault_conflict_user_idx").on(t.userId, t.createdAt)]);
+
+/**
  * 同步成功/失败水位（第 15 项：数据安全可见补完）。
  *
  * 失败此前只有审计 + 通知，成功只有进程内计数（重启清零），所以服务端
@@ -730,6 +788,15 @@ export const plugins = sqliteTable("plugins", {
   /** 双轨制 (Shadow Release)：在售版本继续服务，新版本在待审中暂存 */
   pendingVersion: text("pending_version"),
   pendingManifest: text("pending_manifest"),
+  /** 驳回快照（B6 撤销驳回）：reject 时把被驳回的版本/状态原样存下，
+   * undo 时据此恢复；无待撤销驳回时全为 NULL。rejectedManifest 只存
+   * 内部快照，永不进公共序列化（publicPlugin 剥离）。 */
+  rejectedVersion: text("rejected_version"),
+  rejectedManifest: text("rejected_manifest"),
+  rejectedChangelog: text("rejected_changelog"),
+  rejectedPrevStatus: text("rejected_prev_status"),
+  rejectedAt: integer("rejected_at"),
+  rejectedNote: text("rejected_note"),
   /** 认证作者标记（仅管理员或受信任发布者可赋权） */
   authorVerified: integer("author_verified", { mode: "boolean" }).notNull().default(false),
   /** 衍生自哪个插件（Remix 来源） */

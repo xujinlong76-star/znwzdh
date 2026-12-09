@@ -146,6 +146,7 @@ export function logGamma(x: number): number {
   return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a);
 }
 
+// 伽马函数 Γ(x)（经 log-Gamma 求值；非法输入返回 NaN）
 export function gamma(x: number): number {
   const l = logGamma(x);
   return Number.isFinite(l) ? Math.exp(l) : Number.NaN;
@@ -310,7 +311,8 @@ export interface HealthAuditResult {
   shannonEntropy: number;
   textLength: number;
   matchedParkingKeywords: string[];
-  minHammingDistance?: number;
+  // 无参照指纹可比时生产侧显式写 undefined，类型如实带 | undefined。
+  minHammingDistance?: number | undefined;
   /** 本次判定是否建立在「被截断的响应体」之上（true 时正文长度类结论不可信） */
   truncated?: boolean;
   reason: string;
@@ -488,6 +490,7 @@ export interface ConsecutiveFailureOutcome {
   state: ConsecutiveFailureState;
 }
 
+// 连续失败计数 → 状态：0 为 ok，≥1 为 suspect，达阈值为 confirmed-dead
 function streakState(consecutiveFailures: number): ConsecutiveFailureState {
   if (consecutiveFailures >= CONSECUTIVE_FAILURES_THRESHOLD) return 'confirmed-dead';
   if (consecutiveFailures >= 1) return 'suspect';

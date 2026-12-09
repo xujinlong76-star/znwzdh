@@ -12,14 +12,14 @@ import { cn } from '@/lib/utils'
 import { AuditDimensionTile } from './audit-dimension-tile'
 import type { HubPluginAuditReport } from '@/lib/navhub-api'
 
-export interface UrlCheckResults {
+interface UrlCheckResults {
   total: number
   okCount: number
   failedCount: number
   results: Array<{ url: string; ok: boolean; status: number; error?: string }>
 }
 
-export interface StudioHealthPanelProps {
+interface StudioHealthPanelProps {
   extractedUrls: string[]
   urlCheckResults: UrlCheckResults | null
   checkingUrls: boolean
@@ -29,6 +29,11 @@ export interface StudioHealthPanelProps {
   handleAutoFix: () => void
 }
 
+/**
+ * 工作室健康面板：展示待发布插件的 URL 体检结果、预审计报告与自动修复入口。
+ * @param props 含提取 URL、体检结果、预审计报告与修复回调
+ * @returns 健康面板
+ */
 export function StudioHealthPanel(props: StudioHealthPanelProps) {
   const {
     extractedUrls,

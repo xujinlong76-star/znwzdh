@@ -57,7 +57,7 @@ const inject = (opts: {
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-token-boundary-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "boundary.db"), identitySecret: SECRET }),
+    loadConfig({ ...base, sqlitePath: join(dir, "boundary.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
   );
   app = await buildServer(ctx);
   await app.ready();
@@ -102,7 +102,7 @@ describe("个人令牌不得越权到实例写面", () => {
       payload: { url: "https://blocked.example.com", title: "blocked", categoryId },
     });
     expect(res.statusCode).toBe(403);
-    expect(String((res.json() as { error?: string }).error)).toContain("个人令牌");
+    expect(String((res.json() as { message?: string }).message)).toContain("个人令牌");
     // 确认没有落库：403 之后不能出现「报错了但数据写进去了」
     expect(await ctx.repo.findSiteByUrl("https://blocked.example.com")).toBeNull();
   });

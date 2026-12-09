@@ -36,6 +36,9 @@ interface VideoCategoryCardProps {
     onUpdate: () => void
 }
 
+/**
+ * 单个视频分类卡片：展示与编辑、删除、采集策略与单分类采集。
+ */
 export function VideoCategoryCard({
     item,
     onUpdate
@@ -85,6 +88,7 @@ export function VideoCategoryCard({
         }
     }
 
+    // 保存当前分类的自动采集策略
     const handleSavePolicy = async (policy: VideoHarvestPolicy) => {
         try {
             const response = await fetch(`/api/videos/${item.id}`, {
@@ -112,6 +116,7 @@ export function VideoCategoryCard({
         }
     }
 
+    // 对当前分类执行一次采集与轮换
     const handleRunSingleHarvest = async () => {
         setIsHarvesting(true)
         try {
@@ -143,6 +148,7 @@ export function VideoCategoryCard({
         }
     }
 
+    // 调接口删除当前视频分类，成功后刷新列表
     const handleDelete = async () => {
         try {
             const response = await fetch(`/api/videos/${item.id}`, {

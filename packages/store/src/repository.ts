@@ -13,7 +13,7 @@ import {
   type TaxonomyProposalKind,
   type SiteOfflineArchive,
 } from "@navhub/core";
-import type { Db } from "./driver.ts";
+import type { Db, DbRow } from "./driver.ts";
 // ADR-0012 P2 段二：访问器接口层用 drizzle 双驱动精确实例类型（type-only，零运行时依赖）。
 // 不用 any：apps 侧 drizzleAdapter 接线要靠这里做编译期静态保护。
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
@@ -34,6 +34,7 @@ import type {
     MaintenanceStatus,
     SecurityOverview,
     SiteInput,
+    SitePatch,
     SiteRadarRecord,
     TagAliasRecord,
     TagWithCount,
@@ -54,12 +55,17 @@ import * as llmPriceRepo from "./repository/llm-prices.ts";
 import * as llmQuotaRepo from "./repository/llm-quota.ts";
 import * as navVersionRepo from "./repository/nav-version.ts";
 import * as healthRepo from "./repository/health.ts";
+import * as popularityRepo from "./repository/popularity.ts";
+import * as categorySortRepo from "./repository/category-sort.ts";
+import * as categoryAlignRepo from "./repository/category-align.ts";
+import * as screenshotsRepo from "./repository/screenshots.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
 import * as examFollowsRepo from "./repository/exam-follows.ts";
 import * as hotlistRepo from "./repository/hotlist.ts";
 import * as behaviorRepo from "./repository/behavior.ts";
+import * as newsRepo from "./repository/news.ts";
 import * as profilesRepo from "./repository/profiles.ts";
 import * as vaultRepo from "./repository/vault.ts";
 import * as workspaceBlobRepo from "./repository/workspace-blobs.ts";
@@ -136,7 +142,7 @@ export {
 } from "./repository/wanted-searches.ts";
 export type { SessionDeviceRecord } from "./repository/sessions.ts";
 // Keyset 键值提取器（M12）：路由层据此给末行编 nextCursor。
-export { siteKeysetValues, SITE_KEYSET_KEYS } from "./repository/sites.ts";
+export { siteKeysetValues, SITE_KEYSET_KEYS, SiteUrlConflictError } from "./repository/sites.ts";
 export { jobKeysetValues, JOB_KEYSET_KEYS } from "./repository/jobs.ts";
 export { videoItemKeysetValues, VIDEO_ITEM_KEYSET_KEYS } from "./repository/videos.ts";
 export type { NotificationRecord } from "./repository/notifications.ts";
@@ -235,10 +241,12 @@ export class Repository {
   /** 集合绑定（json_each / ANY）能力探测结果：null = 尚未探测 */
   private collectionBindOk: boolean | null = null;
 
+/** 构造仓储：用 Proxy 包装 db，使事务内 db.pg 路由到事务独占的 PG 连接，事务外回落到连接池。 */
   constructor(db: Db) {
     // 代理 db 对象：当处于事务作用域且存在事务独占 PG 连接时，db.pg 自动安全路由到该连接，
     // 彻底解耦对全局共享 db.pg 单例属性的破坏性重写，保证并发只读查询不受阻塞且避免连接池引用损坏。
     this.db = new Proxy(db, {
+// Proxy 的 get 拦截：事务活跃且有独占 PG 连接时返回该连接，否则走默认读取。
       get: (target, prop, receiver) => {
         if (prop === 'pg') {
           const store = this.txContext.getStore();
@@ -271,7 +279,9 @@ export class Repository {
    */
   drizzleOrm(): BetterAuthOrmHandle {
     return {
-      orm: this.db.orm,
+      // driver 构造的是未绑 schema 的裸 drizzle 实例；better-auth 适配器按其 schema
+      // 口径消费同一引用，这里做一次显式收窄（运行时引用不变）。
+      orm: this.db.orm as unknown as BetterAuthDrizzleOrm,
       dialect: this.db.dialect,
       provider: this.db.dialect === "pg" ? "postgres" : "sqlite",
     };
@@ -329,38 +339,19 @@ export class Repository {
       await this.execWithBusyRetry(() => this.db.sqlite!.exec("COMMIT"));
       return result;
     } else if (this.db.dialect === "pg" && this.db.pg) {
-      // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
-      const poolAny = this.db.pg as unknown as {
-        query(sql: string, params?: unknown[]): Promise<unknown>;
-        connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<unknown>; release(): void }>;
-      };
-      if (typeof poolAny.connect === "function") {
-        const client = await poolAny.connect();
-        const ctx = { inTx: true, active: true, pgClient: client as unknown };
+      // PG 死锁（40P01）/序列化失败（40001）：受害事务已被 PG 整体
+      // 回滚，DB 副作用未生效，按 PG 官方建议整体重试（上限 3 次、
+      // 指数退避）。与 SQLite BUSY 的 COMMIT 只重试不同：死锁发生在
+      // 事务中途，COMMIT 尚未发出，重放 action 不会重复已提交写。
+      // round22 跨方言测试实证：mergeIdentity 并发下死锁偶发。
+      for (let attempt = 1; ; attempt++) {
         try {
-          await client.query("BEGIN", []);
-          const result = await this.txContext.run(ctx, action);
-          await client.query("COMMIT", []);
-          return result;
+          return await this.runPgTransactionOnce(action);
         } catch (err) {
-          try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
-          throw err;
-        } finally {
-          ctx.active = false;
-          client.release();
+          const code = (err as { code?: string } | null)?.code;
+          if ((code !== "40P01" && code !== "40001") || attempt >= 3) throw err;
+          await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
         }
-      }
-      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
-      try {
-        await this.db.pg.query("BEGIN");
-        const result = await this.txContext.run(ctx, action);
-        await this.db.pg.query("COMMIT");
-        return result;
-      } catch (err) {
-        try { await this.db.pg.query("ROLLBACK"); } catch { /* ignore */ }
-        throw err;
-      } finally {
-        ctx.active = false;
       }
     }
     const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
@@ -371,9 +362,46 @@ export class Repository {
     }
   }
 
+  /** PG 单次事务尝试（死锁重试由 runTransaction 外层循环负责）。 */
+  private async runPgTransactionOnce<T>(action: () => Promise<T>): Promise<T> {
+    // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
+    const poolAny = this.db.pg as unknown as {
+      query(sql: string, params?: unknown[]): Promise<unknown>;
+      connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<unknown>; release(): void }>;
+    };
+    if (typeof poolAny.connect === "function") {
+      const client = await poolAny.connect();
+      const ctx = { inTx: true, active: true, pgClient: client as unknown };
+      try {
+        await client.query("BEGIN", []);
+        const result = await this.txContext.run(ctx, action);
+        await client.query("COMMIT", []);
+        return result;
+      } catch (err) {
+        try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
+        throw err;
+      } finally {
+        ctx.active = false;
+        client.release();
+      }
+    }
+    const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
+    try {
+      await this.db.pg!.query("BEGIN");
+      const result = await this.txContext.run(ctx, action);
+      await this.db.pg!.query("COMMIT");
+      return result;
+    } catch (err) {
+      try { await this.db.pg!.query("ROLLBACK"); } catch { /* ignore */ }
+      throw err;
+    } finally {
+      ctx.active = false;
+    }
+  }
+
   /* ------------------------- 站点 ------------------------- */
 
-  async listSites(filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
+  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listSites(this, filter);
   }
 
@@ -382,7 +410,7 @@ export class Repository {
    *
    * `facets: false` 省掉一条按站点数计代价的分面聚合查询 —— 快照投影里没有分面字段。
    */
-  async listAllSites(limit?: number, options: { facets?: boolean } = {}): Promise<Site[]> {
+  async listAllSites(limit?: number | undefined, options: { facets?: boolean | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listAllSites(this, limit, options);
   }
 
@@ -411,8 +439,16 @@ export class Repository {
     return navVersionRepo.navVersionProbe(this);
   }
 
+/** 按 id 批量取站点（id → 站点）。 */
   async getSitesByIds(ids: string[]): Promise<Map<string, Site>> {
     return sitesRepo.getSitesByIds(this, ids);
+  }
+
+  /** U-7 对比公开维度：站点在各自分类内的热度名次（见 sites.ts 口径）。 */
+  async categoryRanksForSites(
+    sites: readonly Pick<Site, "id" | "categoryId">[],
+  ): Promise<Map<string, { rank: number; total: number }>> {
+    return sitesRepo.categoryRanksForSites(this, sites);
   }
 
   /** @internal repository/* 域函数使用 */
@@ -420,18 +456,22 @@ export class Repository {
     return sitesRepo.selectSitesSql(this);
   }
 
+/** 按标签相似取同类站点（默认 6 个）。 */
   async listSimilarSitesByTags(siteId: string, limit = 6): Promise<Site[]> {
     return sitesRepo.listSimilarSitesByTags(this, siteId, limit);
   }
 
+/** 按 id 或 URL 取站点；找不到返回 null。 */
   async getSite(idOrUrl: string): Promise<Site | null> {
     return sitesRepo.getSite(this, idOrUrl);
   }
 
+/** 取已软删的站点；找不到或未删除返回 null。 */
   async getDeletedSite(id: string): Promise<Site | null> {
     return sitesRepo.getDeletedSite(this, id);
   }
 
+/** 按规范化 URL 找站点；找不到返回 null。 */
   async findSiteByUrl(url: string): Promise<Site | null> {
     return sitesRepo.findSiteByUrl(this, url);
   }
@@ -441,10 +481,12 @@ export class Repository {
     return sitesRepo.findExistingSiteUrls(this, urls);
   }
 
+/** 新建站点（写站点行与标签关联）。 */
   async createSite(input: SiteInput): Promise<Site> {
     return sitesRepo.createSite(this, input);
   }
 
+/** 以指定 id 新建站点（恢复 / 导入用）。 */
   async createSiteWithId(input: SiteInput & { id: string }): Promise<Site> {
     return sitesRepo.createSiteWithId(this, input);
   }
@@ -454,13 +496,19 @@ export class Repository {
    * 语义与 createSite 的「新建」分支对齐，不处理软删 id 复活。
    */
   async insertSitesBulk(
-    inputs: Array<SiteInput & { id: string; createdAt?: number }>,
+    inputs: Array<SiteInput & { id: string; createdAt?: number | undefined }>,
     options: { hydrate?: boolean } = {},
-  ): Promise<{ count: number; sites: Site[] }> {
+  ): Promise<{
+    count: number;
+    sites: Site[];
+    skipped: Array<{ id: string; url: string; urlKey: string; existingSiteId?: string }>;
+  }> {
     return sitesRepo.insertSitesBulk(this, inputs, options);
   }
 
-  async updateSite(id: string, patch: Partial<SiteInput>): Promise<Site | null> {
+/** 局部更新站点；找不到返回 null。 */
+  async updateSite(id: string, patch: SitePatch): Promise<Site | null> {
+
     return sitesRepo.updateSite(this, id, patch);
   }
 
@@ -482,6 +530,7 @@ export class Repository {
     return sitesRepo.reindexAllSiteSearch(this, limit);
   }
 
+/** 软删站点：置 deleted_at，不删行；不存在或已软删也返回 true。 */
   async deleteSite(id: string): Promise<boolean> {
     return sitesRepo.deleteSite(this, id);
   }
@@ -491,26 +540,32 @@ export class Repository {
     return sitesRepo.listDeletedSiteIds(this, ids);
   }
 
+/** 快照写回：批量更新已存在的站点行，返回入参行数（非实际更新行数）。 */
   async updateSitesFromSnapshot(rows: sitesRepo.SnapshotSiteWrite[]): Promise<number> {
     return sitesRepo.updateSitesFromSnapshot(this, rows);
   }
 
+/** 快照写回：复活已软删的站点行，返回入参行数（非实际复活行数）。 */
   async reviveSitesFromSnapshot(rows: sitesRepo.SnapshotSiteWrite[]): Promise<number> {
     return sitesRepo.reviveSitesFromSnapshot(this, rows);
   }
 
+/** 批量软删站点，返回入参 id 个数（非实际更新行数）。 */
   async softDeleteSites(ids: string[]): Promise<number> {
     return sitesRepo.softDeleteSites(this, ids);
   }
 
+/** 恢复已软删的站点；找不到返回 null。 */
   async restoreSite(id: string): Promise<Site | null> {
     return sitesRepo.restoreSite(this, id);
   }
 
+/** 彻底删除站点行及全部附属行，不可逆；不存在也返回 true。 */
   async purgeSite(id: string): Promise<boolean> {
     return sitesRepo.purgeSite(this, id);
   }
 
+/** 列已软删的站点（默认 100 条）。 */
   async listDeletedSites(limit = 100): Promise<Site[]> {
     return sitesRepo.listDeletedSites(this, limit);
   }
@@ -519,54 +574,74 @@ export class Repository {
     return sitesRepo.reorderSites(this, order);
   }
 
+/** 重置某站点的标签集合（写关联表）。 */
   async setSiteTags(siteId: string, tagNames: string[]): Promise<void> {
     return sitesRepo.setSiteTags(this, siteId, tagNames);
   }
 
+/** 重置某站点的分面属性（写 facets 表）。 */
   async setSiteFacets(siteId: string, facets: Record<string, string[] | string | null | undefined>): Promise<void> {
     return sitesRepo.setSiteFacets(this, siteId, facets);
   }
 
+/** 某分面缺失时才补值；已有值不覆盖。 */
   async fillSiteFacetIfAbsent(siteId: string, facetKey: string, facetValue: string): Promise<void> {
     return sitesRepo.fillSiteFacetIfAbsent(this, siteId, facetKey, facetValue);
   }
 
+/** 取某站点的全部分面属性。 */
   async getSiteFacets(siteId: string): Promise<Record<string, string[]>> {
     return sitesRepo.getSiteFacets(this, siteId);
   }
 
+  async categoryRankOf(site: { id: string; categoryId: string; sort: number; trendScore?: number }): Promise<{ rank: number; total: number } | null> {
+    return sitesRepo.categoryRankOf(this, site);
+  }
+
+  async categoryRanksOf(sites: Array<{ id: string; categoryId: string }>): Promise<Map<string, { rank: number; total: number } | null>> {
+    return sitesRepo.categoryRanksOf(this, sites);
+  }
+
+/** 按分面过滤，返回匹配的站点 id。 */
   async filterSiteIdsByFacets(facets: Record<string, string[] | string | null | undefined>): Promise<string[]> {
     return sitesRepo.filterSiteIdsByFacets(this, facets);
   }
 
-  async listFacetsSummary(filter?: { categoryId?: string; tag?: string }): Promise<FacetGroupSummary[]> {
+  async listFacetsSummary(filter?: { categoryId?: string | undefined; tag?: string | undefined }): Promise<FacetGroupSummary[]> {
     return sitesRepo.listFacetsSummary(this, filter);
   }
 
+/** 重置某站点的出站关联（写 relations 表）。 */
   async setSiteRelations(siteId: string, relations: SiteRelation[]): Promise<void> {
     return sitesRepo.setSiteRelations(this, siteId, relations);
   }
 
+/** 取某站点的出站关联。 */
   async getSiteRelations(siteId: string): Promise<SiteRelation[]> {
     return sitesRepo.getSiteRelations(this, siteId);
   }
 
+/** 取某站点的出站 / 入站 / 全部关联。 */
   async getDetailedSiteRelations(siteId: string): Promise<{ outgoing: SiteRelation[]; incoming: SiteRelation[]; all: SiteRelation[] }> {
     return sitesRepo.getDetailedSiteRelations(this, siteId);
   }
 
+/** 取某站点的知识图谱邻居；找不到返回 null。 */
   async getSiteKnowledgeGraph(siteId: string, maxNeighbors?: number): Promise<SiteKnowledgeGraph | null> {
     return sitesRepo.getSiteKnowledgeGraph(this, siteId, maxNeighbors);
   }
 
+/** 按查询文本匹配站点关联（默认 5 条）。 */
   async findRelationsByQuery(query: string, limit = 5): Promise<MatchedSiteRelation[]> {
     return sitesRepo.findRelationsByQuery(this, query, limit);
   }
 
+/** 保存站点离线归档快照。 */
   async saveSiteArchive(archive: SiteOfflineArchive): Promise<void> {
     return sitesRepo.saveSiteArchive(this, archive);
   }
 
+/** 取某站点的最新离线归档；没有返回 null。 */
   async getLatestSiteArchive(siteId: string): Promise<SiteOfflineArchive | null> {
     return sitesRepo.getLatestSiteArchive(this, siteId);
   }
@@ -598,15 +673,17 @@ export class Repository {
   }
 
   async listCategoriesPage(
-    filter: { limit?: number; offset?: number; parentId?: string | null; level?: number; cursor?: string } = {}
+    filter: { limit?: number | undefined; offset?: number | undefined; parentId?: string | null | undefined; level?: number | undefined; cursor?: string | undefined} = {}
   ): Promise<{ items: Category[]; total: number; limit: number; offset: number; nextCursor: string | null }> {
     return categoriesRepo.listCategoriesPage(this, filter);
   }
 
+/** 各类目的站点数（categoryId → 站点数）。 */
   async categorySiteCounts(): Promise<Array<{ categoryId: string; sites: number }>> {
     return categoriesRepo.categorySiteCounts(this);
   }
 
+/** 按 id 取类目；找不到返回 null。 */
   async getCategory(id: string): Promise<Category | null> {
     return categoriesRepo.getCategory(this, id);
   }
@@ -616,10 +693,12 @@ export class Repository {
     return categoriesRepo.getCategoryBySlug(this, slug);
   }
 
+/** 取类目及其语义详情（别名 / 关联类目等）；找不到返回 null。 */
   async getCategoryWithSemantic(id: string): Promise<CategorySemanticDetail | null> {
     return categoriesRepo.getCategoryWithSemantic(this, id);
   }
 
+/** 导出 SKOS 概念清单（类目本体导出用）。 */
   async exportSkosConcepts(baseUri?: string): Promise<SkosConcept[]> {
     return categoriesRepo.exportSkosConcepts(this, baseUri);
   }
@@ -627,20 +706,21 @@ export class Repository {
   async createCategory(input: {
     id?: string;
     title: string;
-    titleEn?: string | null;
+    titleEn?: string | null | undefined;
     /** 省略则由 titleEn/title 生成并自动避让全局冲突 */
-    slug?: string | null;
-    parentId?: string | null;
-    icon?: string | null;
-    description?: string | null;
-    sort?: number;
-    source?: string | null;
-    altLabels?: string[];
-    relatedCategories?: string[];
+    slug?: string | null | undefined;
+    parentId?: string | null | undefined;
+    icon?: string | null | undefined;
+    description?: string | null | undefined;
+    sort?: number | undefined;
+    source?: string | null | undefined;
+    altLabels?: string[] | undefined;
+    relatedCategories?: string[] | undefined;
   }): Promise<Category> {
     return categoriesRepo.createCategory(this, input);
   }
 
+/** 按标题确保类目存在（缺则建），返回类目 id。 */
   async ensureCategory(title: string, source?: string): Promise<string> {
     return categoriesRepo.ensureCategory(this, title, source);
   }
@@ -663,10 +743,11 @@ export class Repository {
   }
 
   /** 权威树全量播种（幂等，装包/富化前都能安全调用） */
-  async seedCategoryRegistry(): Promise<{ total: number; created: number; patched: number; failed: string[] }> {
+  async seedCategoryRegistry(): Promise<{ total: number; created: number; patched: number; failed: string[]; moved: number; removedRoots: string[] }> {
     return registrySeedRepo.seedCategoryRegistry(this);
   }
 
+/** 移动类目到新父级；找不到返回 null。 */
   async moveCategory(id: string, parentId: string | null): Promise<Category | null> {
     return categoriesRepo.moveCategory(this, id, parentId);
   }
@@ -676,17 +757,19 @@ export class Repository {
     return categoriesRepo.replaceAnchorPrefix(this, oldPrefix, newPrefix);
   }
 
+/** 合并源类目到目标类目：站点迁过去、源类目删除，返回 { movedSites, removedCategories }。 */
   async mergeCategories(sourceId: string, targetId: string): Promise<{ movedSites: number; removedCategories: number }> {
     return categoriesRepo.mergeCategories(this, sourceId, targetId);
   }
 
   async updateCategory(
     id: string,
-    patch: Partial<Pick<Category, "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories">>
+    patch: { [K in "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories"]?: Category[K] | undefined }
   ): Promise<Category | null> {
     return categoriesRepo.updateCategory(this, id, patch);
   }
 
+/** 删除类目（其下站点归属按域函数处理）。 */
   async deleteCategory(id: string): Promise<void> {
     return categoriesRepo.deleteCategory(this, id);
   }
@@ -720,6 +803,7 @@ async savedEmbeddings(filter?: {
     return embeddingsRepo.savedEmbeddingIndex(this, filter);
   }
 
+/** 保存插件向量（按 slug UPSERT）。 */
   async savePluginEmbedding(slug: string, model: string, vector: Float32Array): Promise<void> {
     return embeddingsRepo.savePluginEmbedding(this, slug, model, vector);
   }
@@ -736,10 +820,12 @@ async savedPluginEmbeddings(filter?: {
     return embeddingsRepo.savedPluginEmbeddingIndex(this, filter);
   }
 
+/** 取某插件的持久化向量；没有返回 null。 */
   async getPluginEmbedding(slug: string): Promise<Float32Array | null> {
     return embeddingsRepo.getPluginEmbedding(this, slug);
   }
 
+/** 删除某插件的持久化向量。 */
   async deletePluginEmbedding(slug: string): Promise<void> {
     return embeddingsRepo.deletePluginEmbedding(this, slug);
   }
@@ -758,10 +844,12 @@ async savedPluginEmbeddings(filter?: {
     return dashboardRepo.dashboardOverview(this);
   }
 
+/** 类目站点分布 Top（默认 10 个，附占比）。 */
   async categorySiteDistribution(limit = 10): Promise<CategoryDistributionItem[]> {
     return dashboardRepo.categorySiteDistribution(this, limit);
   }
 
+/** 取数据库存储指标（库文件 / WAL 大小与各表行数）。 */
   async dbStorageMetrics(): Promise<{ dbSizeBytes: number | null; walSizeBytes: number | null; tableCounts: Record<string, number> }> {
     return dashboardRepo.dbStorageMetrics(this);
   }
@@ -773,14 +861,17 @@ async savedPluginEmbeddings(filter?: {
     return maintenanceRepo.maintenanceCheck(this);
   }
 
+/** 整理数据库（VACUUM），返回耗时与结果。 */
   async vacuumDatabase(): Promise<{ ok: boolean; tookMs: number; message: string }> {
     return maintenanceRepo.vacuumDatabase(this);
   }
 
+/** 优化全文索引，返回耗时与结果（PG 下跳过）。 */
   async optimizeFts(): Promise<{ ok: boolean; tookMs: number; skipped?: boolean }> {
     return maintenanceRepo.optimizeFts(this);
   }
 
+/** 执行 WAL 检查点（默认 passive），返回耗时与结果。 */
   async checkpointWal(mode: "passive" | "full" | "restart" | "truncate" = "passive"): Promise<{ ok: boolean; tookMs: number; logSize?: number }> {
     return maintenanceRepo.checkpointWal(this, mode);
   }
@@ -802,23 +893,60 @@ async savedPluginEmbeddings(filter?: {
     return dashboardRepo.securityOverview(this, hours);
   }
 
+/** 任务队列深度（pending / running 数）。 */
   async jobsQueueDepth(): Promise<{ pending: number; running: number }> {
     return dashboardRepo.jobsQueueDepth(this);
   }
 
+
+  /* ------------------------- 快讯（SPEC-NEWS §2/§5） ------------------------- */
+
+  /** A 管道：人工撰写，默认 pending 待审 */
+  async insertNewsItem(input: newsRepo.InsertNewsInput): Promise<newsRepo.NewsItem> {
+    return newsRepo.insertNewsItem(this, input);
+  }
+
+  /** C 管道：数据派生，带来源标记且直接 approved */
+  async insertDerivedNewsItem(input: newsRepo.InsertNewsInput & { derivedFrom: string }): Promise<newsRepo.NewsItem> {
+    return newsRepo.insertDerivedNewsItem(this, input);
+  }
+
+  /** C 管道批次幂等写入（W359）：同一 derived_from 已有行则整批跳过，批内按主站点去重 */
+  async insertDerivedNewsBatch(
+    input: { derivedFrom: string; items: newsRepo.InsertNewsInput[]; now?: number },
+  ): Promise<newsRepo.InsertDerivedNewsBatchResult> {
+    return newsRepo.insertDerivedNewsBatch(this, input);
+  }
+
+  async listNewsItems(options: { status?: newsRepo.NewsStatus; limit?: number } = {}): Promise<newsRepo.NewsItem[]> {
+    return newsRepo.listNewsItems(this, options);
+  }
+
+  async getNewsItem(id: string): Promise<newsRepo.NewsItem | null> {
+    return newsRepo.getNewsItem(this, id);
+  }
+
+  /** 审核流：仅待审条目（pending）可迁移至 approved / rejected，返回是否发生真实状态变更 */
+  async reviewNewsItem(
+    id: string,
+    decision: "approved" | "rejected",
+    now = Date.now(),
+  ): Promise<{ changed: boolean; item: newsRepo.NewsItem | null }> {
+    return newsRepo.reviewNewsItem(this, id, decision, now);
+  }
 
   /* ------------------------- 事件与审计 ------------------------- */
 
   async recordEvent(
     kind: string,
     payload: {
-      siteId?: string;
-      query?: string;
-      categoryId?: string;
-      identity?: string;
+      siteId?: string | undefined;
+      query?: string | undefined;
+      categoryId?: string | undefined;
+      identity?: string | undefined;
       meta?: unknown;
-      eventId?: string;
-      clientCreatedAt?: number;
+      eventId?: string | undefined;
+      clientCreatedAt?: number | undefined;
     } = {},
   ): Promise<boolean> {
     return eventsRepo.recordEvent(this, kind, payload);
@@ -829,7 +957,7 @@ async savedPluginEmbeddings(filter?: {
     identity: string,
     limit: number,
     offset: number,
-    cursor?: string,
+    cursor?: string | undefined,
   ): Promise<{ items: eventsRepo.VisitItem[]; hasMore: boolean; nextCursor: string | null }> {
     return eventsRepo.listVisitsPage(this, identity, limit, offset, cursor);
   }
@@ -839,20 +967,21 @@ async savedPluginEmbeddings(filter?: {
     return eventsRepo.countVisits(this, identity);
   }
 
-  async audit(entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
+  async audit(entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
     return eventsRepo.audit(this, entry);
   }
 
   async listAuditLogs(filter: {
-    limit?: number;
-    offset?: number;
-    action?: string;
-    actor?: string;
-    cursor?: string;
+    limit?: number | undefined;
+    offset?: number | undefined;
+    action?: string | undefined;
+    actor?: string | undefined;
+    cursor?: string | undefined;
   } = {}): Promise<{ items: AuditLogRecord[]; hasMore: boolean; nextCursor: string | null }> {
     return eventsRepo.listAuditLogs(this, filter);
   }
 
+/** 列审计日志里的去重操作名（按最新出现倒序，默认 50）。 */
   async listAuditActions(limit = 50): Promise<string[]> {
     return eventsRepo.listAuditActions(this, limit);
   }
@@ -867,12 +996,13 @@ async savedPluginEmbeddings(filter?: {
     redirectTo: string | null
     error: string | null
     /** 失败时是否把 status 置为 broken */
-    markBroken?: boolean
+    markBroken?: boolean | undefined
     currentStatus?: string
   }): Promise<void> {
     return healthRepo.updateSiteHealth(this, siteId, health);
   }
 
+/** 某时段内的巡检序列（时间升序，上限 5000）。 */
   async healthCheckSeries(since: number, limit = 5000): Promise<Array<{ siteId: string; checkedAt: number; ok: boolean; latencyMs: number | null }>> {
     return healthRepo.healthCheckSeries(this, since, limit);
   }
@@ -882,9 +1012,39 @@ async savedPluginEmbeddings(filter?: {
     return healthRepo.recentHealthChecks(this, siteId, limit);
   }
 
+  async recentHealthChecksBatch(siteIds: string[], limit = 30): Promise<Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>> {
+    return healthRepo.recentHealthChecksBatch(this, siteIds, limit);
+  }
+
   /** 某站点持久连续失败计数（sites.consecutive_failures，事实源） */
   async getConsecutiveFailures(siteId: string): Promise<number> {
     return healthRepo.getSiteConsecutiveFailures(this, siteId);
+  }
+
+  /* ------------------------- 站点截图采集（U-5） ------------------------- */
+
+  async getScreenshotCapture(siteId: string): Promise<screenshotsRepo.ScreenshotCaptureRecord | null> {
+    return screenshotsRepo.getScreenshotCapture(this, siteId);
+  }
+
+  async listScreenshotDueSites(options: { limit: number; now?: number; ttlMs?: number }): Promise<screenshotsRepo.ScreenshotDueSite[]> {
+    return screenshotsRepo.listScreenshotDueSites(this, options);
+  }
+
+  async recordScreenshotSuccess(siteId: string, input: { assetKey: string; bytes: number; width: number; height: number; now?: number }): Promise<void> {
+    return screenshotsRepo.recordScreenshotSuccess(this, siteId, input);
+  }
+
+  async recordScreenshotFailure(siteId: string, input: { error: string; now?: number }): Promise<void> {
+    return screenshotsRepo.recordScreenshotFailure(this, siteId, input);
+  }
+
+  async deleteScreenshotCapture(siteId: string): Promise<void> {
+    return screenshotsRepo.deleteScreenshotCapture(this, siteId);
+  }
+
+  async screenshotStats(options: { now?: number; ttlMs?: number } = {}): Promise<screenshotsRepo.ScreenshotStats> {
+    return screenshotsRepo.screenshotStats(this, options);
   }
 
   /* ------------------------------ LLM 用量 ------------------------------ */
@@ -903,8 +1063,8 @@ async savedPluginEmbeddings(filter?: {
   async sumLlmUsage(options: {
     since: number;
     until?: number;
-    identity?: string | null;
-    excludeUserSource?: boolean;
+    identity?: string | null | undefined;
+    excludeUserSource?: boolean | undefined;
   }) {
     return llmUsageRepo.sumLlmUsage(this, options);
   }
@@ -925,6 +1085,7 @@ async savedPluginEmbeddings(filter?: {
     return llmPriceRepo.listLlmModelPrices(this);
   }
 
+/** 按模型名取单价；空名或找不到返回 null。 */
   async getLlmModelPrice(model: string) {
     return llmPriceRepo.getLlmModelPrice(this, model);
   }
@@ -947,17 +1108,19 @@ async savedPluginEmbeddings(filter?: {
 
   /** 窗口内未过期预留的合计（次数/token/最早到期） */
   async sumLlmQuotaReservations(options: {
-    identity?: string | null;
-    excludeUserSource?: boolean;
+    identity?: string | null | undefined;
+    excludeUserSource?: boolean | undefined;
     now?: number;
   }) {
     return llmQuotaRepo.sumLlmQuotaReservations(this, options);
   }
 
+/** 列 LLM 额度预留（创建时间倒序，上限 200，默认 50）。 */
   async listLlmQuotaReservations(limit = 50) {
     return llmQuotaRepo.listLlmQuotaReservations(this, limit);
   }
 
+/** 删除指定时间前过期的额度预留，返回删除行数。 */
   async pruneLlmQuotaReservations(before: number): Promise<number> {
     return llmQuotaRepo.pruneLlmQuotaReservations(this, before);
   }
@@ -967,10 +1130,12 @@ async savedPluginEmbeddings(filter?: {
     return llmQuotaRepo.sumAllLlmQuotaReservations(this, options);
   }
 
+/** 删除指定时间前的巡检记录，返回删除行数。 */
   async pruneHealthChecks(before: number): Promise<number> {
     return healthRepo.pruneHealthChecks(this, before);
   }
 
+/** 点击计数 +1 并刷新最后访问时间。 */
   async bumpVisit(siteId: string): Promise<void> {
     return healthRepo.bumpVisit(this, siteId);
   }
@@ -979,52 +1144,91 @@ async savedPluginEmbeddings(filter?: {
     return healthRepo.setTrendScores(this, scores);
   }
 
+  /** 知名度回填（方案 A）：id 优先、规范化 URL 次之，只写 popularity 三列，幂等 */
+  async applyPopularityScores(entries: popularityRepo.PopularityEntry[]): Promise<popularityRepo.PopularityApplyResult> {
+    return popularityRepo.applyPopularityScores(this, entries);
+  }
+
+  /** 按回填前的回滚快照恢复 popularity 三列 */
+  async restorePopularityScores(rollback: popularityRepo.PopularityRollbackRow[]): Promise<number> {
+    return popularityRepo.restorePopularityScores(this, rollback);
+  }
+
+  /** 分类排序回填：注册表类目 sort 单量纲重编号（根 sort×1000 + 叶声明序），幂等 */
+  async applyCategorySortOrder(): Promise<categorySortRepo.CategorySortApplyResult> {
+    return categorySortRepo.applyCategorySortOrder(this);
+  }
+
+  /** 按回填前的回滚快照恢复 categories.sort */
+  async restoreCategorySortOrder(rollback: categorySortRepo.CategorySortRollbackRow[]): Promise<number> {
+    return categorySortRepo.restoreCategorySortOrder(this, rollback);
+  }
+
+  /** 类目对齐回填：种子站迁回策展类目（id 优先、URL 次之），只写 category_id，幂等 */
+  async alignSiteCategories(entries: categoryAlignRepo.CategoryAlignEntry[]): Promise<categoryAlignRepo.CategoryAlignResult> {
+    return categoryAlignRepo.alignSiteCategories(this, entries);
+  }
+
+  /** 按对齐前的回滚快照迁回原类目并删除已空的新建类目 */
+  async restoreSiteCategories(snapshot: categoryAlignRepo.CategoryAlignSnapshot): Promise<number> {
+    return categoryAlignRepo.restoreSiteCategories(this, snapshot);
+  }
+
 
   /* ------------------------- 标签 ------------------------- */
 
-  async listTagsWithCounts(minCount = 1, group?: string, limit?: number): Promise<TagWithCount[]> {
+  async listTagsWithCounts(minCount = 1, group?: string | undefined, limit?: number): Promise<TagWithCount[]> {
     return tagsRepo.listTagsWithCounts(this, minCount, group, limit);
   }
 
+/** 重命名标签（写标签行）。 */
   async renameTag(id: string, newName: string): Promise<void> {
     return tagsRepo.renameTag(this, id, newName);
   }
 
   async updateTag(
     id: string,
-    patch: { name?: string; group?: string; color?: string | null; description?: string | null },
+    patch: { name?: string | undefined; group?: string | undefined; color?: string | null | undefined; description?: string | null | undefined},
   ): Promise<void> {
     return tagsRepo.updateTag(this, id, patch);
   }
 
+/** 删除标签并解绑站点，返回 { unbound }，unbound 为解绑的站点数。 */
   async deleteTag(id: string): Promise<{ unbound: number }> {
     return tagsRepo.deleteTag(this, id);
   }
 
+/** 合并源标签到目标标签，返回 { moved }，moved 为迁移的站点数。 */
   async mergeTags(sourceId: string, targetId: string): Promise<{ moved: number }> {
     return tagsRepo.mergeTags(this, sourceId, targetId);
   }
 
+/** 给标签加一个别名，返回 { alias }，alias 为新增的别名。 */
   async addTagAlias(tagId: string, alias: string): Promise<{ alias: string }> {
     return tagsRepo.addTagAlias(this, tagId, alias);
   }
 
+/** 删除标签别名（可限定标签）。 */
   async removeTagAlias(alias: string, tagId?: string): Promise<void> {
     return tagsRepo.removeTagAlias(this, alias, tagId);
   }
 
+/** 列标签别名（可按标签过滤）。 */
   async listTagAliases(tagId?: string): Promise<TagAliasRecord[]> {
     return tagsRepo.listTagAliases(this, tagId);
   }
 
+/** 按名称或别名解析标签；找不到返回 null。 */
   async resolveTag(nameOrAlias: string): Promise<{ id: string; name: string; slug: string; group: string; description: string | null } | null> {
     return tagsRepo.resolveTag(this, nameOrAlias);
   }
 
+/** 按 id 或 slug 取标签原始记录；找不到返回 null。 */
   async getRawTag(ref: string): Promise<{ id: string; name: string; slug: string } | null> {
     return tagsRepo.getRawTag(this, ref);
   }
 
+/** 列与某标签相关的标签（默认 12 个）。 */
   async listRelatedTags(tagId: string, limit = 12): Promise<import("./repository/records.ts").RelatedTag[]> {
     return tagsRepo.listRelatedTags(this, tagId, limit);
   }
@@ -1045,22 +1249,26 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.listFavoritesPage(this, userId, query);
   }
 
-  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null; tags?: string[] | null }): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
     return favoritesRepo.addFavorite(this, input);
   }
 
+/** 取消收藏（写墓碑）；不存在返回 false。 */
   async removeFavorite(userId: string, siteId: string): Promise<boolean> {
     return favoritesRepo.removeFavorite(this, userId, siteId);
   }
 
+/** 列某用户的收藏文件夹。 */
   async listFavoriteFolders(userId: string): Promise<FavoriteFolderRecord[]> {
     return favoritesRepo.listFavoriteFolders(this, userId);
   }
 
+/** 新建收藏文件夹。 */
   async createFavoriteFolder(userId: string, name: string): Promise<FavoriteFolderRecord> {
     return favoritesRepo.createFavoriteFolder(this, userId, name);
   }
 
+/** 删除收藏文件夹（其下收藏的处理见域函数）。 */
   async deleteFavoriteFolder(userId: string, folderId: string): Promise<void> {
     return favoritesRepo.deleteFavoriteFolder(this, userId, folderId);
   }
@@ -1068,11 +1276,12 @@ async savedPluginEmbeddings(filter?: {
   async updateFavorite(
     userId: string,
     siteId: string,
-    patch: { folderId?: string | null; note?: string | null },
+    patch: { folderId?: string | null | undefined; note?: string | null | undefined},
   ): Promise<favoritesRepo.FavoriteUpdateResult> {
     return favoritesRepo.updateFavorite(this, userId, siteId, patch);
   }
 
+/** 软删某用户的全部收藏，返回删除数。 */
   async clearFavorites(userId: string): Promise<number> {
     return favoritesRepo.clearFavorites(this, userId);
   }
@@ -1111,6 +1320,7 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.getFavoritesVersion(this, userId);
   }
 
+/** 增量拉取收藏：updated_at > since 的行（含墓碑），附当前水位。 */
   async listFavoritesSince(userId: string, since: number): Promise<favoritesRepo.FavoriteSyncSlice> {
     return favoritesRepo.listFavoritesSince(this, userId, since);
   }
@@ -1129,6 +1339,7 @@ async savedPluginEmbeddings(filter?: {
     return watchlistRepo.listWatchEntries(this, userId);
   }
 
+/** 增量拉取追剧条目：updated_at > since 的行（含墓碑），附当前水位。 */
   async listWatchSince(userId: string, since: number): Promise<watchlistRepo.WatchSyncSlice> {
     return watchlistRepo.listWatchSince(this, userId, since);
   }
@@ -1141,6 +1352,7 @@ async savedPluginEmbeddings(filter?: {
     return watchlistRepo.applyWatchOps(this, userId, ops);
   }
 
+/** 软删某用户的全部追剧条目，返回删除数。 */
   async clearWatchEntries(userId: string): Promise<number> {
     return watchlistRepo.clearWatchEntries(this, userId);
   }
@@ -1151,6 +1363,7 @@ async savedPluginEmbeddings(filter?: {
     return examFollowsRepo.listExamFollows(this, userId);
   }
 
+/** 增量拉取考试关注：updated_at > since 的行（含墓碑），附当前水位。 */
   async listExamFollowsSince(userId: string, since: number): Promise<examFollowsRepo.ExamFollowSyncSlice> {
     return examFollowsRepo.listExamFollowsSince(this, userId, since);
   }
@@ -1163,6 +1376,7 @@ async savedPluginEmbeddings(filter?: {
     return examFollowsRepo.applyExamFollowOps(this, userId, ops);
   }
 
+/** 清空某用户的考试关注（写墓碑），返回删除数。 */
   async clearExamFollows(userId: string): Promise<number> {
     return examFollowsRepo.clearExamFollows(this, userId);
   }
@@ -1182,14 +1396,17 @@ async savedPluginEmbeddings(filter?: {
     return dramaCheckRepo.upsertDramaCheckState(this, userId, dramaKey, state, now);
   }
 
+/** 关注了某部剧的用户 id（去重，不含已删除条目）。 */
   async listDramaFollowers(dramaKey: string): Promise<string[]> {
     return dramaCheckRepo.listDramaFollowers(this, dramaKey);
   }
 
+/** 按用户列全部新集检查状态。 */
   async listDramaCheckStates(userId: string): Promise<dramaCheckRepo.DramaCheckState[]> {
     return dramaCheckRepo.listDramaCheckStates(this, userId);
   }
 
+/** 关注了某部剧的用户 id + 各自的更新提醒开关（去重）。 */
   async listDramaFollowersWithRemind(dramaKey: string): Promise<dramaCheckRepo.DramaFollowerWithRemind[]> {
     return dramaCheckRepo.listDramaFollowersWithRemind(this, dramaKey);
   }
@@ -1204,18 +1421,22 @@ async savedPluginEmbeddings(filter?: {
     return hotlistRepo.replaceHotlistSource(this, source, items, fetchedAt);
   }
 
+/** 记一次热榜源拉取失败（写失败状态与错误信息）。 */
   async markHotlistSourceFailed(source: string, error: string, attemptedAt: number): Promise<void> {
     return hotlistRepo.markHotlistSourceFailed(this, source, error, attemptedAt);
   }
 
+/** 列全部热榜源状态（按源名排序）。 */
   async listHotlistSources() {
     return hotlistRepo.listHotlistSources(this);
   }
 
+/** 列某源的热榜条目（按 rank 升序）。 */
   async listHotlistEntries(source: string) {
     return hotlistRepo.listHotlistEntries(this, source);
   }
 
+/** 列全部源的热榜条目（按源名、rank 排序）。 */
   async listAllHotlistEntries() {
     return hotlistRepo.listAllHotlistEntries(this);
   }
@@ -1224,22 +1445,24 @@ async savedPluginEmbeddings(filter?: {
     return hotlistRepo.upsertDailyBrief(this, brief);
   }
 
+/** 取某日简报；没有返回 null。 */
   async getDailyBrief(date: string) {
     return hotlistRepo.getDailyBrief(this, date);
   }
 
+/** 取最新一日简报；没有返回 null。 */
   async getLatestDailyBrief() {
     return hotlistRepo.getLatestDailyBrief(this);
   }
 
-  async listDailyBriefs(opts: { limit: number; beforeDate?: string }) {
+  async listDailyBriefs(opts: { limit: number; beforeDate?: string | undefined }) {
     return hotlistRepo.listDailyBriefs(this, opts);
   }
 
   async updateFavoriteFolder(
     userId: string,
     folderId: string,
-    patch: { name?: string; sort?: number },
+    patch: { name?: string | undefined; sort?: number | undefined },
   ): Promise<favoritesRepo.FavoriteFolderUpdateResult> {
     return favoritesRepo.updateFavoriteFolder(this, userId, folderId, patch);
   }
@@ -1251,20 +1474,33 @@ async savedPluginEmbeddings(filter?: {
     return behaviorRepo.behaviorEvents(this, identity, since, limit);
   }
 
+/** 某身份的搜索历史总条数。 */
   async countSearches(userId: string): Promise<number> {
     return behaviorRepo.countSearches(this, userId);
   }
 
+/** 自 since 起某身份的画像信号数（点击 / 收藏 / 搜索）。 */
   async signalCounts(identity: string, since: number): Promise<{ click: number; favorite: number; searches: number }> {
     return behaviorRepo.signalCounts(this, identity, since);
   }
 
+/** 自 since 起各站点的点击次数（siteId → 次数）。 */
   async clickCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.clickCountsSince(this, since);
   }
 
+/** 自 since 起各站点的收藏次数（siteId → 次数）。 */
   async favoriteCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.favoriteCountsSince(this, since);
+  }
+
+  async favoriteCountOf(siteId: string): Promise<number> {
+    return behaviorRepo.favoriteCountOf(this, siteId);
+  }
+
+  /** U-7 对比公开维度：若干站点的全站收藏量（只回计数聚合）。 */
+  async favoriteCountsBySiteIds(siteIds: string[]): Promise<Map<string, number>> {
+    return behaviorRepo.favoriteCountsBySiteIds(this, siteIds);
   }
 
 
@@ -1274,14 +1510,18 @@ async savedPluginEmbeddings(filter?: {
     return profilesRepo.getUserProfile(this, userId);
   }
 
+/** 删除某用户的画像记录。 */
   async deleteUserProfile(userId: string): Promise<void> {
     return profilesRepo.deleteUserProfile(this, userId);
   }
 
-  async deleteBehaviorEvents(identity: string, kind?: "click" | "favorite"): Promise<number> {
+/** 删除行为事件：传 kind 只删该类，不传清 click + favorite 两类；返回删除数。 */
+  async deleteBehaviorEvents(identity: string, kind?: "click" | "favorite" | undefined): Promise<number> {
+
     return profilesRepo.deleteBehaviorEvents(this, identity, kind);
   }
 
+/** 保存 / 更新某用户的画像记录（按 user_id UPSERT）。 */
   async saveUserProfile(userId: string, profile: Omit<UserProfileRecord, "userId" | "updatedAt">): Promise<void> {
     return profilesRepo.saveUserProfile(this, userId, profile);
   }
@@ -1293,6 +1533,7 @@ async savedPluginEmbeddings(filter?: {
     return vaultRepo.getUserVault(this, userId);
   }
 
+/** 保存 / 更新金库（版本号 +1），返回写后版本号与更新时间。 */
   async saveUserVault(userId: string, payload: string): Promise<{ version: number; updatedAt: number }> {
     return vaultRepo.saveUserVault(this, userId, payload);
   }
@@ -1303,6 +1544,7 @@ async savedPluginEmbeddings(filter?: {
     return workspaceBlobRepo.getWorkspaceBlob(this, key);
   }
 
+/** 保存 / 更新工作区 blob（按 key UPSERT）。 */
   async saveWorkspaceBlob(key: string, payload: string): Promise<void> {
     return workspaceBlobRepo.saveWorkspaceBlob(this, key, payload);
   }
@@ -1315,8 +1557,44 @@ async savedPluginEmbeddings(filter?: {
     return vaultRepo.saveUserVaultIfUnchanged(this, userId, payload, expectedVersion);
   }
 
+/** 删除某用户的金库行（恒返回 true）。 */
   async deleteUserVault(userId: string): Promise<boolean> {
     return vaultRepo.deleteUserVault(this, userId);
+  }
+
+  /* -------- 导入 E2EE 加密信封同步（commit 6 Step 4，与 user_vault_sync 分表） -------- */
+
+  async getImportVaultEnvelope(userId: string): Promise<vaultRepo.ImportVaultRecord | null> {
+    return vaultRepo.getImportVaultEnvelope(this, userId);
+  }
+
+  async saveImportVaultEnvelope(
+    userId: string,
+    envelope: string,
+    envelopeVersion: number,
+    expectedRevision?: number,
+  ): Promise<vaultRepo.ImportVaultSaveResult> {
+    return vaultRepo.saveImportVaultEnvelope(this, userId, envelope, envelopeVersion, expectedRevision);
+  }
+
+  async deleteImportVaultEnvelope(userId: string): Promise<{ tombstoned: boolean; revision: number | null }> {
+    return vaultRepo.deleteImportVaultEnvelope(this, userId);
+  }
+
+  async saveImportVaultConflictSnapshot(
+    userId: string,
+    envelope: string,
+    revision: number,
+  ): Promise<{ id: string; createdAt: number }> {
+    return vaultRepo.saveImportVaultConflictSnapshot(this, userId, envelope, revision);
+  }
+
+  async getLatestImportVaultConflictSnapshot(userId: string): Promise<vaultRepo.ImportVaultConflictSnapshot | null> {
+    return vaultRepo.getLatestImportVaultConflictSnapshot(this, userId);
+  }
+
+  async purgeImportVaultTombstones(now?: number): Promise<number> {
+    return vaultRepo.purgeImportVaultTombstones(this, now);
   }
 
 
@@ -1326,6 +1604,7 @@ async savedPluginEmbeddings(filter?: {
     return historyRepo.recordSearch(this, userId, query, resultCount);
   }
 
+/** 列搜索历史（创建时间倒序，默认 10 条）。 */
   async listSearchHistory(userId: string, limit = 10): Promise<historyRepo.SearchHistoryItem[]> {
     return historyRepo.listSearchHistory(this, userId, limit);
   }
@@ -1338,6 +1617,7 @@ async savedPluginEmbeddings(filter?: {
     return historyRepo.listSearchHistoryPage(this, userId, limit, offset);
   }
 
+/** 删除一条搜索历史（仅限本人）；不存在返回 false。 */
   async deleteSearchHistoryItem(userId: string, id: number): Promise<boolean> {
     return historyRepo.deleteSearchHistoryItem(this, userId, id);
   }
@@ -1362,6 +1642,7 @@ async savedPluginEmbeddings(filter?: {
     return settingsRepo.listCustomHistoryRetention(this);
   }
 
+/** 清空某身份的全部搜索历史。 */
   async clearSearchHistory(userId: string): Promise<void> {
     return historyRepo.clearSearchHistory(this, userId);
   }
@@ -1414,10 +1695,12 @@ async revokeAllSessions(userId: string): Promise<number> {
     return notificationsRepo.createNotification(this, input);
   }
 
+/** 发一条通知（按幂等键去重），返回 { ids }，ids 为各渠道的通知 id 列表。 */
   async emitNotification(input: notificationsRepo.EmitNotificationInput): Promise<{ ids: string[] }> {
     return notificationsRepo.emitNotification(this, input);
   }
 
+/** 中继待发通知（默认 50 条）：写 outbox / 发邮件，返回中继结果。 */
   async relayNotifications(limit = 50, emailSender?: notificationsRepo.NotificationEmailSender): Promise<notificationsRepo.RelayNotificationsResult> {
     // 必须拥有顶层事务边界，失败后才能完整回滚并独立记录重试。
     if (isActiveTransaction(this.txContext.getStore())) throw new Error("relayNotifications must run outside a transaction");
@@ -1441,23 +1724,27 @@ async revokeAllSessions(userId: string): Promise<number> {
     limit: number,
     offset: number,
     unreadOnly: boolean,
-    cursor?: string,
+    cursor?: string | undefined,
   ): Promise<{ items: notificationsRepo.NotificationRecord[]; hasMore: boolean; nextCursor: string | null }> {
     return notificationsRepo.listNotificationsPage(this, identity, limit, offset, unreadOnly, cursor);
   }
 
+/** 某身份的未读通知数。 */
   async countUnreadNotifications(identity: string): Promise<number> {
     return notificationsRepo.countUnreadNotifications(this, identity);
   }
 
+/** 标一条通知已读（仅限本人）；不存在或已读返回 false。 */
   async markNotificationRead(identity: string, id: string): Promise<boolean> {
     return notificationsRepo.markNotificationRead(this, identity, id);
   }
 
+/** 标某身份全部通知已读，返回标读数。 */
   async markAllNotificationsRead(identity: string): Promise<number> {
     return notificationsRepo.markAllNotificationsRead(this, identity);
   }
 
+/** 某身份的搜索历史总条数。 */
   async countSearchHistory(userId: string): Promise<number> {
     return historyRepo.countSearchHistory(this, userId);
   }
@@ -1465,17 +1752,18 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /* ------------------------- 用户 ------------------------- */
 
-  async upsertOauthUser(input: { id?: string; username: string; email?: string | null; avatar?: string | null; source?: string }): Promise<UserRecord> {
+  async upsertOauthUser(input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined}): Promise<UserRecord> {
     return usersRepo.upsertOauthUser(this, input);
   }
 
+/** 按 id 或用户名取用户；找不到返回 null。 */
   async getUser(idOrUsername: string): Promise<UserRecord | null> {
     return usersRepo.getUser(this, idOrUsername);
   }
 
   async updateUserProfileInfo(
     identity: string,
-    patch: { username?: string; avatar?: string | null; email?: string | null },
+    patch: { username?: string | undefined; avatar?: string | null | undefined; email?: string | null | undefined},
   ): Promise<{ ok: true; user: UserRecord } | { ok: false; reason: "username_taken" | "email_taken" | "invalid_input" }> {
     return usersRepo.updateUserProfileInfo(this, identity, patch);
   }
@@ -1491,6 +1779,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.findUserEmailById(this, userId);
   }
 
+/** 按邮箱 / 用户名 / id 找用户；找不到返回 null。 */
   async findUserByIdentifier(identifier: string): Promise<UserRecord | null> {
     return usersRepo.findUserByIdentifier(this, identifier);
   }
@@ -1507,15 +1796,22 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.createUserWithPassword(this, input);
   }
 
+  /** E2E/dev 播种专用特权建号（绕保留名/保留域校验，邮箱预验证）；调用方须已做 env 门控。 */
+  async seedPrivilegedUser(input: { username: string; email: string; password: string }) {
+    return usersRepo.seedPrivilegedUser(this, input);
+  }
+
   /** 校验口令登录；返回 null = 用户不存在或密码错误（不区分，防账号枚举） */
   async verifyUserPassword(identifier: string, password: string): Promise<UserRecord | null> {
     return usersRepo.verifyUserPassword(this, identifier, password);
   }
 
+/** 更新用户密码，返回是否改到行。 */
   async updateUserPassword(userId: string, newPassword: string): Promise<boolean> {
     return usersRepo.updateUserPassword(this, userId, newPassword);
   }
 
+/** 标用户邮箱已验证，返回是否改到行。 */
   async setUserEmailVerified(userId: string): Promise<boolean> {
     return usersRepo.setUserEmailVerified(this, userId);
   }
@@ -1531,10 +1827,12 @@ async revokeAllSessions(userId: string): Promise<number> {
     return authTokensRepo.consumeAuthToken(this, input);
   }
 
+/** 判断某用户某用途是否有未过期的认证 token。 */
   async hasActiveAuthToken(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<boolean> {
     return authTokensRepo.hasActiveAuthToken(this, userId, purpose, now);
   }
 
+/** 删除指定时间前过期的认证 token，返回删除行数。 */
   async pruneAuthTokens(before: number): Promise<number> {
     return authTokensRepo.pruneAuthTokens(this, before);
   }
@@ -1581,6 +1879,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return settingsRepo.updateUserSettings(this, identity, patch);
   }
 
+/** 删除某身份的设置行。 */
   async deleteUserSettings(identity: string): Promise<void> {
     return settingsRepo.deleteUserSettings(this, identity);
   }
@@ -1595,7 +1894,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     userId: string;
     title: string;
     url: string;
-    note?: string | null;
+    note?: string | null | undefined;
   }): Promise<customSitesRepo.CustomSiteRecord | null> {
     return customSitesRepo.createCustomSite(this, input);
   }
@@ -1603,19 +1902,22 @@ async revokeAllSessions(userId: string): Promise<number> {
   async updateCustomSite(
     userId: string,
     id: string,
-    patch: { title?: string; url?: string; note?: string | null },
+    patch: { title?: string | undefined; url?: string | undefined; note?: string | null | undefined},
   ): Promise<customSitesRepo.CustomSiteRecord | null> {
     return customSitesRepo.updateCustomSite(this, userId, id, patch);
   }
 
+/** 删除一条自定义站点（仅限本人）；不存在返回 false。 */
   async deleteCustomSite(userId: string, id: string): Promise<boolean> {
     return customSitesRepo.deleteCustomSite(this, userId, id);
   }
 
+/** 重排自定义站点顺序（按给定 id 顺序写 sort）；校验不通过返回 null。 */
   async reorderCustomSites(userId: string, ids: string[]): Promise<customSitesRepo.CustomSiteRecord[] | null> {
     return customSitesRepo.reorderCustomSites(this, userId, ids);
   }
 
+/** 删除某用户的全部自定义站点，返回删除数。 */
   async deleteAllCustomSites(userId: string): Promise<number> {
     return customSitesRepo.deleteAllCustomSites(this, userId);
   }
@@ -1634,6 +1936,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return wantedSearchesRepo.createWantedSearch(this, input);
   }
 
+/** 删除一条待找（仅限本人）；不存在返回 false。 */
   async deleteWantedSearch(identity: string, id: string): Promise<boolean> {
     return wantedSearchesRepo.deleteWantedSearch(this, identity, id);
   }
@@ -1658,6 +1961,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return safetyRepo.getUserSyncState(this, identity, domain);
   }
 
+/** 记一次同步成功水位（只记时间戳，不记内容）。 */
   async recordSyncSuccess(identity: string, domain: safetyRepo.SyncDomain): Promise<void> {
     return safetyRepo.recordSyncSuccess(this, identity, domain);
   }
@@ -1691,8 +1995,8 @@ async revokeAllSessions(userId: string): Promise<number> {
   async createApiToken(input: {
     name: string;
     tokenHash: string;
-    scopes?: string;
-    expiresAt?: number | null;
+    scopes?: string | undefined;
+    expiresAt?: number | null | undefined;
     /** 明文前缀（不含可还原部分），供列表页区分凭据 */
     tokenPrefix?: string | null;
     /** 归属用户身份（T20）：非空 = 用户自建个人令牌 */
@@ -1711,35 +2015,40 @@ async revokeAllSessions(userId: string): Promise<number> {
     return tokensRepo.revokeApiTokenByOwner(this, ownerIdentity, id);
   }
 
-  async updateApiToken(id: string, patch: { name?: string; scopes?: string; expiresAt?: number | null }): Promise<ApiTokenRecord | null> {
+  async updateApiToken(id: string, patch: { name?: string | undefined; scopes?: string | undefined; expiresAt?: number | null | undefined}): Promise<ApiTokenRecord | null> {
     return tokensRepo.updateApiToken(this, id, patch);
   }
 
   async rotateApiToken(
     id: string,
     tokenHash: string,
-    expiresAt?: number | null,
+    expiresAt?: number | null | undefined,
     tokenPrefix?: string | null
   ): Promise<ApiTokenRecord | null> {
     return tokensRepo.rotateApiToken(this, id, tokenHash, expiresAt, tokenPrefix);
   }
 
+/** 吊销 API token，返回吊销后的记录；找不到返回 null。 */
   async revokeApiToken(id: string): Promise<ApiTokenRecord | null> {
     return tokensRepo.revokeApiToken(this, id);
   }
 
+/** 按 token 哈希找 API token；找不到返回 null。 */
   async findApiTokenByHash(tokenHash: string): Promise<ApiTokenRecord | null> {
     return tokensRepo.findApiTokenByHash(this, tokenHash);
   }
 
+/** 刷新 API token 的最后使用时间。 */
   async touchApiToken(id: string): Promise<void> {
     return tokensRepo.touchApiToken(this, id);
   }
 
+/** 列全部 API token。 */
   async listApiTokens(): Promise<ApiTokenRecord[]> {
     return tokensRepo.listApiTokens(this);
   }
 
+/** 删除 API token；不存在返回 false。 */
   async deleteApiToken(id: string): Promise<boolean> {
     return tokensRepo.deleteApiToken(this, id);
   }
@@ -1751,24 +2060,27 @@ async revokeAllSessions(userId: string): Promise<number> {
     id?: string;
     slug: string;
     title: string;
-    description?: string | null;
-    kind?: CollectionKind;
-    icon?: string | null;
-    sort?: number;
-    enabled?: boolean;
-    sites?: Array<string | { site: string; note?: string | null; sort?: number }>;
+    description?: string | null | undefined;
+    kind?: CollectionKind | undefined;
+    icon?: string | null | undefined;
+    sort?: number | undefined;
+    enabled?: boolean | undefined;
+    sites?: Array<string | { site: string; note?: string | null | undefined; sort?: number | undefined }> | undefined;
   }): Promise<Collection> {
     return collectionsRepo.upsertCollection(this, input);
   }
 
+/** 列合集（默认只列启用的）。 */
   async listCollections(onlyEnabled = true): Promise<Collection[]> {
     return collectionsRepo.listCollections(this, onlyEnabled);
   }
 
+/** 按 slug 取合集；找不到返回 null。 */
   async getCollectionBySlug(slug: string): Promise<Collection | null> {
     return collectionsRepo.getCollectionBySlug(this, slug);
   }
 
+/** 按 id 取合集；找不到返回 null。 */
   async getCollectionById(id: string): Promise<Collection | null> {
     return collectionsRepo.getCollectionById(this, id);
   }
@@ -1776,26 +2088,29 @@ async revokeAllSessions(userId: string): Promise<number> {
   async updateCollection(
     id: string,
     patch: {
-      slug?: string;
-      title?: string;
-      description?: string | null;
-      kind?: CollectionKind;
-      icon?: string | null;
-      sort?: number;
-      enabled?: boolean;
+      slug?: string | undefined;
+      title?: string | undefined;
+      description?: string | null | undefined;
+      kind?: CollectionKind | undefined;
+      icon?: string | null | undefined;
+      sort?: number | undefined;
+      enabled?: boolean | undefined;
     },
   ): Promise<Collection | null> {
     return collectionsRepo.updateCollection(this, id, patch);
   }
 
+/** 删除合集；不存在返回 false。 */
   async deleteCollection(id: string): Promise<boolean> {
     return collectionsRepo.deleteCollection(this, id);
   }
 
+/** 列某合集的站点（按 slug）。 */
   async listCollectionSites(slug: string): Promise<CollectionSiteItem[]> {
     return collectionsRepo.listCollectionSites(this, slug);
   }
 
+/** 列某合集的条目详情（含站点信息）。 */
   async listCollectionItemsDetail(collectionId: string): Promise<collectionsRepo.CollectionItemDetail[]> {
     return collectionsRepo.listCollectionItemsDetail(this, collectionId);
   }
@@ -1803,8 +2118,8 @@ async revokeAllSessions(userId: string): Promise<number> {
   async addCollectionItem(
     collectionId: string,
     siteId: string,
-    note?: string | null,
-    sort?: number,
+    note?: string | null | undefined,
+    sort?: number | undefined,
   ): Promise<void> {
     return collectionsRepo.addCollectionItem(this, collectionId, siteId, note, sort);
   }
@@ -1812,11 +2127,12 @@ async revokeAllSessions(userId: string): Promise<number> {
   async updateCollectionItem(
     collectionId: string,
     siteId: string,
-    patch: { note?: string | null; sort?: number },
+    patch: { note?: string | null | undefined; sort?: number | undefined },
   ): Promise<boolean> {
     return collectionsRepo.updateCollectionItem(this, collectionId, siteId, patch);
   }
 
+/** 从合集移除一条站点：DELETE 后恒返回 true，不存在也返回 true。 */
   async removeCollectionItem(collectionId: string, siteId: string): Promise<boolean> {
     return collectionsRepo.removeCollectionItem(this, collectionId, siteId);
   }
@@ -1835,20 +2151,23 @@ async revokeAllSessions(userId: string): Promise<number> {
     slug: string;
     ownerIdentity: string;
     title: string;
-    description?: string | null;
+    description?: string | null | undefined;
     folderId?: string | null;
   }): Promise<publicPagesRepo.PublicPage> {
     return publicPagesRepo.createPublicPage(this, input);
   }
 
+/** 按 slug 取公开页（含未发布）；找不到返回 null。 */
   async getPublicPageBySlug(slug: string): Promise<publicPagesRepo.PublicPage | null> {
     return publicPagesRepo.getPublicPageBySlug(this, slug);
   }
 
+/** 按 slug 取已发布的公开页；未发布或找不到返回 null。 */
   async getPublishedPublicPageBySlug(slug: string): Promise<publicPagesRepo.PublicPage | null> {
     return publicPagesRepo.getPublishedPublicPageBySlug(this, slug);
   }
 
+/** 列某身份的公开页。 */
   async listPublicPagesByOwner(ownerIdentity: string): Promise<publicPagesRepo.PublicPage[]> {
     return publicPagesRepo.listPublicPagesByOwner(this, ownerIdentity);
   }
@@ -1860,6 +2179,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return publicPagesRepo.setPublicPageStatus(this, id, status);
   }
 
+/** 删除公开页；不存在返回 false。 */
   async deletePublicPage(id: string): Promise<boolean> {
     return publicPagesRepo.deletePublicPage(this, id);
   }
@@ -1878,6 +2198,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return compareSnapshotsRepo.createComparisonSnapshot(this, input);
   }
 
+/** 按 id 取对照快照；找不到返回 null。 */
   async getComparisonSnapshotById(id: string): Promise<compareSnapshotsRepo.ComparisonSnapshot | null> {
     return compareSnapshotsRepo.getComparisonSnapshotById(this, id);
   }
@@ -1935,6 +2256,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return compareSnapshotSharesRepo.setComparisonSnapshotShareStatus(this, id, status, republished);
   }
 
+/** 删除对照分享；不存在返回 false。 */
   async deleteComparisonSnapshotShare(id: string): Promise<boolean> {
     return compareSnapshotSharesRepo.deleteComparisonSnapshotShare(this, id);
   }
@@ -1971,6 +2293,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return sitePricesRepo.listSitePricesByOwner(this, ownerIdentity);
   }
 
+/** 删除一条价格记录；无记录返回 false。 */
   async deleteSitePrice(ownerIdentity: string, siteId: string): Promise<boolean> {
     return sitePricesRepo.deleteSitePrice(this, ownerIdentity, siteId);
   }
@@ -1998,22 +2321,27 @@ async revokeAllSessions(userId: string): Promise<number> {
     return analyticsRepo.suggestQueryRejection(query);
   }
 
+/** 近 N 天零结果查询 Top：按次数倒序，附最后出现时间。 */
   async zeroResultQueries(days = 30, limit = 20): Promise<Array<{ query: string; count: number; lastAt: number }>> {
     return analyticsRepo.zeroResultQueries(this, days, limit);
   }
 
+/** 上次重算排名的时间（recompute_rank 事件的最新时间）；无记录返回 null。 */
   async lastRecomputeRankAt(): Promise<number | null> {
     return analyticsRepo.lastRecomputeRankAt(this);
   }
 
+/** 热榜站点：只收 active + 启用 + 未删除；按 trend_score 第一、visit_count 与 popularity 决胜。 */
   async hotSites(limit = 20): Promise<Site[]> {
     return analyticsRepo.hotSites(this, limit);
   }
 
+/** 最新站点：只收 active + 启用 + 未删除，按创建时间倒序。 */
   async newestSites(limit = 20): Promise<Site[]> {
     return analyticsRepo.newestSites(this, limit);
   }
 
+/** 取某站点的持久化向量；没有或过短返回 null。 */
   async getEmbedding(siteId: string): Promise<Float32Array | null> {
     return analyticsRepo.getEmbedding(this, siteId);
   }
@@ -2039,10 +2367,12 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.updateJobProgress(this, id, progress, runToken);
   }
 
+/** 领一个待处理任务（写领取标记）；无可领任务返回 null。 */
   async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<jobsRepo.ClaimedJob | null> {
     return jobsRepo.claimNextJob(this, opts);
   }
 
+/** 完成一个任务（成功或记错），返回是否改到行。 */
   async completeJob(id: string, error: string | null, opts: jobsRepo.JobCompletionOptions): Promise<boolean> {
     return jobsRepo.completeJob(this, id, error, opts);
   }
@@ -2056,7 +2386,9 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.heartbeatJob(this, id, runToken);
   }
 
-  async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string } = {}): Promise<JobRecord[]> {
+/** 列任务（可按状态过滤，游标分页，默认 50 条）。 */
+  async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string | undefined } = {}): Promise<JobRecord[]> {
+
     return jobsRepo.listJobs(this, status, limit, offset, options);
   }
 
@@ -2065,6 +2397,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.pendingJobsByKind(this);
   }
 
+/** 按 id 取任务；找不到返回 null。 */
   async getJob(id: string): Promise<JobRecord | null> {
     return jobsRepo.getJob(this, id);
   }
@@ -2088,14 +2421,17 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.settleCancellingJob(this, id, terminal, opts);
   }
 
+/** 重试一个失败 / 已取消的任务；其他状态原样返回该任务，仅不存在的 id 返回 null。 */
   async retryJob(id: string): Promise<JobRecord | null> {
     return jobsRepo.retryJob(this, id);
   }
 
+/** 清理指定天数前的终态任务，返回 { pruned }，pruned 为清理数。 */
   async pruneJobs(olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
     return jobsRepo.pruneJobs(this, olderThanDays, statuses);
   }
 
+/** 回收超时的运行中任务（默认 15 分钟），返回回收数。 */
   async reapStaleJobs(timeoutMs = 15 * 60 * 1000): Promise<number> {
     return jobsRepo.reapStaleJobs(this, timeoutMs);
   }
@@ -2130,6 +2466,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.getSystemState(this, key);
   }
 
+/** 写一条系统状态（字符串原样存，其他值存 JSON）。 */
   async setSystemState(key: string, value: unknown): Promise<void> {
     return systemRepo.setSystemState(this, key, value);
   }
@@ -2165,10 +2502,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return taxonomyRepo.recordCategoryGap(this, input);
   }
 
-  async listTaxonomyProposals(filter: { status?: string; kind?: string; limit?: number; offset?: number; cursor?: string } = {}): Promise<{ items: TaxonomyProposal[]; total: number; nextCursor: string | null }> {
+  async listTaxonomyProposals(filter: { status?: string | undefined; kind?: string | undefined; limit?: number | undefined; offset?: number | undefined; cursor?: string | undefined} = {}): Promise<{ items: TaxonomyProposal[]; total: number; nextCursor: string | null }> {
     return taxonomyRepo.listTaxonomyProposals(this, filter);
   }
 
+/** 按 id 取分类治理提案；找不到返回 null。 */
   async getTaxonomyProposal(id: string): Promise<TaxonomyProposal | null> {
     return taxonomyRepo.getTaxonomyProposal(this, id);
   }
@@ -2176,11 +2514,12 @@ async revokeAllSessions(userId: string): Promise<number> {
   async applyTaxonomyProposal(
     id: string,
     actor = "admin",
-    overrides?: { parentId?: string | null; titleEn?: string | null; icon?: string | null }
+    overrides?: { parentId?: string | null | undefined; titleEn?: string | null | undefined; icon?: string | null | undefined}
   ): Promise<{ ok: boolean; message: string; proposal: TaxonomyProposal }> {
     return taxonomyRepo.applyTaxonomyProposal(this, id, actor, overrides);
   }
 
+/** 驳回一条分类治理提案，返回处理结果与提案。 */
   async dismissTaxonomyProposal(id: string, actor = "admin"): Promise<{ ok: boolean; proposal: TaxonomyProposal }> {
     return taxonomyRepo.dismissTaxonomyProposal(this, id, actor);
   }
@@ -2200,18 +2539,22 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.createPlugin(this, input, actor);
   }
 
+/** 按 slug 取插件；找不到返回 null。 */
   async getPluginBySlug(slug: string): Promise<pluginsRepo.PluginRecord | null> {
     return pluginsRepo.getPluginBySlug(this, slug);
   }
 
+/** 按 slug 批量取插件。 */
   async getPluginsBySlugs(slugs: string[]): Promise<pluginsRepo.PluginRecord[]> {
     return pluginsRepo.getPluginsBySlugs(this, slugs);
   }
 
+/** 列插件（可过滤），附总数。 */
   async listPlugins(filter: pluginsRepo.PluginListFilter = {}): Promise<{ items: pluginsRepo.PluginRecord[]; total: number }> {
     return pluginsRepo.listPlugins(this, filter);
   }
 
+/** 列某身份的插件（可过滤），附总数。 */
   async listPluginsByOwner(identity: string, filter: Omit<pluginsRepo.PluginListFilter, "ownerIdentity" | "status" | "ownerKey"> = {}): Promise<{ items: pluginsRepo.PluginRecord[]; total: number }> {
     return pluginsRepo.listPluginsByOwner(this, identity, filter);
   }
@@ -2221,6 +2564,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.getOwnerPluginStats(this, identity);
   }
 
+/** 按 ownerKey 列插件（可过滤），附总数。 */
   async listPluginsByOwnerKey(ownerKey: string, filter: Omit<pluginsRepo.PluginListFilter, "ownerKey" | "status" | "ownerIdentity"> = {}): Promise<{ items: pluginsRepo.PluginRecord[]; total: number }> {
     return pluginsRepo.listPluginsByOwnerKey(this, ownerKey, filter);
   }
@@ -2230,28 +2574,39 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.getAuthorPluginStats(this, ownerKey);
   }
 
+/** 取插件作者档案；没有返回 null。 */
   async getPluginAuthorProfile(ownerKey: string): Promise<pluginsRepo.PluginAuthorProfile | null> {
     return pluginsRepo.getPluginAuthorProfile(this, ownerKey);
   }
 
+/** 保存 / 更新插件作者档案（按 identity UPSERT）。 */
   async upsertPluginAuthorProfile(identity: string, input: pluginsRepo.PluginAuthorProfileInput): Promise<pluginsRepo.PluginAuthorProfile> {
     return pluginsRepo.upsertPluginAuthorProfile(this, identity, input);
   }
 
+/** 更新插件清单（写插件行与版本记录）。 */
   async updatePlugin(slug: string, manifest: pluginsRepo.PluginManifest, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.updatePlugin(this, slug, manifest, actor);
   }
 
+/** 提交插件新版本（写版本记录与待审状态）。 */
   async submitPluginVersion(slug: string, manifest: pluginsRepo.PluginManifest, changelog: string | null, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.submitPluginVersion(this, slug, manifest, changelog, actor);
   }
 
+/** 设置插件精选状态与排序。 */
   async setPluginFeatured(slug: string, featured: boolean, rank: number, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.setPluginFeatured(this, slug, featured, rank, actor);
   }
 
+/** 审核插件（通过 / 驳回等），返回审核后的插件。 */
   async reviewPlugin(slug: string, action: pluginsRepo.PluginReviewAction, note: string | null = null, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.reviewPlugin(this, slug, action, note, actor);
+  }
+
+  /** 撤销一次驳回（B6）：按 rejected_* 快照恢复驳回前状态；无快照/已失效时抛错（路由转 409） */
+  async undoPluginReject(slug: string, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
+    return pluginsRepo.undoPluginReject(this, slug, actor);
   }
 
   /** 已上架插件复审：只刷新审核结论，不改变 published 状态 */
@@ -2259,12 +2614,13 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.recordPluginAuditNote(this, slug, note, at);
   }
 
+/** 安装插件（写安装记录与站点导入），返回安装结果。 */
   async installPlugin(slug: string, identity: string, actor?: pluginsRepo.PluginActor, options?: pluginsRepo.PluginInstallOptions): Promise<pluginsRepo.PluginInstallResult> {
     return pluginsRepo.installPlugin(this, slug, identity, actor, options);
   }
 
   /** 安装时冲突检测（D 批）：返回需用户确认才继续的冲突清单，无冲突返回空数组 */
-  async detectInstallConflicts(slug: string, identity: string, options?: { version?: string }): Promise<pluginsRepo.PluginInstallConflict[]> {
+  async detectInstallConflicts(slug: string, identity: string, options?: { version?: string | undefined }): Promise<pluginsRepo.PluginInstallConflict[]> {
     return pluginsRepo.detectInstallConflicts(this, slug, identity, options);
   }
 
@@ -2273,14 +2629,17 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.rollbackPlugin(this, slug, identity, targetVersion, actor);
   }
 
+/** 隔离插件（写隔离状态），返回隔离后的插件。 */
   async quarantinePlugin(slug: string, reason: string, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.quarantinePlugin(this, slug, reason, actor);
   }
 
+/** 取某插件包的成员插件。 */
   async getPluginBundleMembers(plugin: pluginsRepo.PluginRecord): Promise<pluginsRepo.PluginBundleMember[]> {
     return pluginsRepo.getPluginBundleMembers(this, plugin);
   }
 
+/** 卸载插件（可连带删导入站点），返回卸载结果。 */
   async uninstallPlugin(slug: string, identity: string, options: { removeSites?: boolean } = {}, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginUninstallResult> {
     return pluginsRepo.uninstallPlugin(this, slug, identity, options, actor);
   }
@@ -2295,10 +2654,12 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.enablePluginInstall(this, slug, identity, actor);
   }
 
+/** 取某身份对某插件的安装记录；未安装返回 null。 */
   async getPluginInstall(pluginId: string, identity: string): Promise<pluginsRepo.PluginInstallRecord | null> {
     return pluginsRepo.getPluginInstall(this, pluginId, identity);
   }
 
+/** 给插件加星，返回星标状态与总数。 */
   async starPlugin(slug: string, identity: string): Promise<{ starred: boolean; starCount: number }> {
     return pluginsRepo.starPlugin(this, slug, identity);
   }
@@ -2308,42 +2669,51 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.isPluginStarredBySlug(this, slug, identity);
   }
 
+/** 取消插件星标，返回星标状态与总数。 */
   async unstarPlugin(slug: string, identity: string): Promise<{ starred: boolean; starCount: number }> {
     return pluginsRepo.unstarPlugin(this, slug, identity);
   }
 
-  async reportPlugin(slug: string, input: { reason: string; identity?: string }, actor?: pluginsRepo.PluginActor): Promise<{ reportCount: number; status: pluginsRepo.PluginStatus; quarantined: boolean; deduplicated: boolean }> {
+  async reportPlugin(slug: string, input: { reason: string; identity?: string | undefined }, actor?: pluginsRepo.PluginActor): Promise<{ reportCount: number; status: pluginsRepo.PluginStatus; quarantined: boolean; deduplicated: boolean }> {
     return pluginsRepo.reportPlugin(this, slug, input, actor);
   }
 
+/** 取某身份与某插件的互动状态（是否安装 / 是否星标）。 */
   async pluginInteraction(pluginId: string, identity: string): Promise<{ installed: boolean; starred: boolean }> {
     return pluginsRepo.pluginInteraction(this, pluginId, identity);
   }
 
+/** 判断某身份是否给某插件加过星。 */
   async hasUserStarredPlugin(pluginId: string, identity: string): Promise<boolean> {
     return pluginsRepo.hasUserStarredPlugin(this, pluginId, identity);
   }
 
+/** 列某身份已安装的插件。 */
   async listPluginInstallsByIdentity(identity: string): Promise<pluginsRepo.PluginInstalledItem[]> {
     return pluginsRepo.listPluginInstallsByIdentity(this, identity);
   }
 
+/** 列某身份加过星的插件 id。 */
   async listStarredPluginIdsByIdentity(identity: string): Promise<string[]> {
     return pluginsRepo.listStarredPluginIdsByIdentity(this, identity);
   }
 
+/** 取某身份已安装插件的清单；未安装返回 null。 */
   async getPluginInstalledManifest(pluginId: string, identity: string): Promise<pluginsRepo.PluginManifest | null> {
     return pluginsRepo.getPluginInstalledManifest(this, pluginId, identity);
   }
 
+/** 取插件遥测汇总指标。 */
   async getPluginTelemetry(): Promise<pluginsRepo.PluginTelemetryMetrics> {
     return pluginsRepo.getPluginTelemetry(this);
   }
 
+/** 列某插件的全部版本。 */
   async listPluginVersions(pluginId: string): Promise<pluginsRepo.PluginVersionRecord[]> {
     return pluginsRepo.listPluginVersions(this, pluginId);
   }
 
+/** 按版本号取插件版本；找不到返回 null。 */
   async getPluginVersion(pluginId: string, version: string): Promise<pluginsRepo.PluginVersionRecord | null> {
     return pluginsRepo.getPluginVersion(this, pluginId, version);
   }
@@ -2353,13 +2723,13 @@ async revokeAllSessions(userId: string): Promise<number> {
     identity: string,
     input: { rating: number; title?: string | null; content?: string | null },
     actor?: pluginsRepo.PluginActor,
-  ): Promise<pluginsRepo.PluginReviewRecord> {
+  ): Promise<{ review: pluginsRepo.PluginReviewRecord; created: boolean }> {
     return pluginsRepo.createPluginReview(this, slug, identity, input, actor);
   }
 
   async listPluginReviews(
     pluginId: string,
-    options?: { limit?: number; offset?: number; includeHidden?: boolean; cursor?: string; sort?: pluginsRepo.PluginReviewSort | string; identity?: string },
+    options?: { limit?: number | undefined; offset?: number | undefined; includeHidden?: boolean; cursor?: string | undefined; sort?: pluginsRepo.PluginReviewSort | string | undefined; identity?: string | undefined},
   ): Promise<{ items: pluginsRepo.PluginReviewWithInstallStatus[]; total: number; nextCursor: string | null }> {
     return pluginsRepo.listPluginReviews(this, pluginId, options);
   }
@@ -2384,30 +2754,36 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.deletePluginReview(this, slug, reviewId, identity, actor);
   }
 
+/** 取某插件的评价统计（均分 / 各星级数）。 */
   async getPluginReviewStats(pluginId: string): Promise<pluginsRepo.PluginReviewStats> {
     return pluginsRepo.getPluginReviewStats(this, pluginId);
   }
 
+/** 取某身份对某插件的评价；没有返回 null。 */
   async getUserPluginReview(pluginId: string, identity: string): Promise<pluginsRepo.PluginReviewRecord | null> {
     return pluginsRepo.getUserPluginReview(this, pluginId, identity);
   }
 
-  async listPluginReviewsForAdmin(options?: { status?: string; limit?: number; offset?: number }): Promise<{ items: pluginsRepo.PluginReviewAdminItem[]; total: number }> {
+  async listPluginReviewsForAdmin(options?: { status?: string | undefined; limit?: number | undefined; offset?: number | undefined}): Promise<{ items: pluginsRepo.PluginReviewAdminItem[]; total: number }> {
     return pluginsRepo.listPluginReviewsForAdmin(this, options);
   }
 
+/** 审核一条插件评价（隐藏 / 恢复），返回处理后的评价。 */
   async moderatePluginReview(reviewId: string, action: "hide" | "restore", note: string | null = null, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginReviewRecord> {
     return pluginsRepo.moderatePluginReview(this, reviewId, action, note, actor);
   }
 
+/** 举报一条插件评价（同一举报人去重），返回处理后的评价。 */
   async reportPluginReview(slug: string, reviewId: string, reason: string, reporterIdentity: string | null, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginReviewRecord & { deduplicated: boolean }> {
     return pluginsRepo.reportPluginReview(this, slug, reviewId, reason, reporterIdentity, actor);
   }
 
+/** 回复一条插件评价，返回回复后的评价。 */
   async replyPluginReview(reviewId: string, replyText: string, actor: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginReviewRecord> {
     return pluginsRepo.replyPluginReview(this, reviewId, replyText, actor);
   }
 
+/** 取插件转化漏斗（默认 30 天）。 */
   async getPluginFunnel(days = 30): Promise<pluginsRepo.PluginFunnelMetrics> {
     return pluginsRepo.getPluginFunnel(this, days);
   }
@@ -2417,6 +2793,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.getPluginInstallTrend(this, slug, days);
   }
 
+/** 列插件治理告警。 */
   async getPluginGovernanceAlerts(): Promise<pluginsRepo.PluginGovernanceAlert[]> {
     return pluginsRepo.getPluginGovernanceAlerts(this);
   }
@@ -2425,6 +2802,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.createShortLink(this, input);
   }
 
+/** 按短码解析短链；找不到返回 null。 */
   async resolveShortLink(code: string): Promise<pluginsRepo.ShortLinkRecord | null> {
     return pluginsRepo.resolveShortLink(this, code);
   }
@@ -2485,13 +2863,15 @@ async revokeAllSessions(userId: string): Promise<number> {
    */
   async runCount(sqlText: string, params: unknown[]): Promise<number> {
     if (isActiveTransaction(this.txContext.getStore())) return ioRepo.runCount(this, sqlText, params);
+// 事务内直跑，否则按语句类型走写队列 / 读路径。
     const exec = () => ioRepo.runCount(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
 
   /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
-  async raw(sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
+  async raw(sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
     if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
+// 事务内直跑，否则按语句类型走写队列 / 读路径。
     const exec = () => ioRepo.raw(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }

@@ -5,6 +5,7 @@
  * 防止再次引入 260 KB 级巨型 SVG 图标或未压缩大脚本拖慢首屏：
  *   - public/brand-icons/*.svg  ≤ 50 KB
  *   - public/brand-icons/*      ≤ 120 KB
+ *   - public/screenshots/*      ≤ 120 KB（U-5：与截图上传验收同口径）
  *   - public/**\/*.min.js (gzip) ≤ 50 KB
  *   - public/**\/*.json          ≤ 250 KB
  *
@@ -55,6 +56,10 @@ const USAGE = `用法：node scripts/check-public-asset-size.mjs [--unpushed]`;
 export const LIMITS = {
   brandIconSvgKb: 50,
   brandIconAnyKb: 120,
+  // 站点截图（U-5）：运行时资产在数据目录、由上传端同口径验收；这里管的是
+  // 万一有人把截图提交进 public/screenshots/ 时的同一道上限（120KB 与
+  // apps/api/src/screenshots.ts 的 SCREENSHOT_MAX_BYTES 同值，两处同判）。
+  screenshotKb: 120,
   minJsGzipKb: 50,
   jsonKb: 250,
 };
@@ -84,6 +89,10 @@ function judge(rel, size, gzSize) {
     }
   }
 
+  if (rel.startsWith("screenshots/") && kb > LIMITS.screenshotKb) {
+    out.push(`${rel}: ${kb} KB > ${LIMITS.screenshotKb} KB (截图上限)`);
+  }
+
   if (rel.endsWith(".min.js")) {
     const gzKb = round1(gzSize);
     if (gzKb > LIMITS.minJsGzipKb) {
@@ -110,6 +119,7 @@ function scanWorktree() {
   const violations = [];
   let scanned = 0;
 
+  // 递归扫描 public 目录：逐文件判体积，.min.js 额外算 gzip 体积
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
@@ -160,6 +170,7 @@ function gitBlob(sha) {
   });
 }
 
+// 取未推送对象里的 public/ 文件行（rev-list 输出按第一个空格切分 sha 与路径）
 function unpushedPublicRows() {
   // rev-list 输出 `<sha> [path]`；path 可能含空格，只按第一个空格切分。
   // 提交对象没有 path 字段（或指向 commit），与 public/ 无关，直接跳过。
@@ -198,6 +209,7 @@ function unpushedSizes(rows) {
   return sizes;
 }
 
+// 检查未推送历史里的 public 文件体积：超限返回 1，取证失败返回 2
 function scanUnpushed() {
   let rows;
   try {
@@ -234,6 +246,10 @@ function scanUnpushed() {
   return { code: 0 };
 }
 
+/**
+ * 入口：检查公共静态资源体积；默认扫工作区，--unpushed 查未推送历史；返回退出码。
+ * 只读检查，不改文件。
+ */
 function main(argv) {
   let mode = "worktree";
   for (const arg of argv) {

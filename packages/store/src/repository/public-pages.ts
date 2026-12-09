@@ -35,6 +35,7 @@ type PublicPageRow = {
   updated_at: number;
 };
 
+/** 数据库行转公开页记录：status 非 unpublished 一律按 published 处理。 */
 function rowToPublicPage(row: PublicPageRow): PublicPage {
   return {
     id: row.id,
@@ -49,13 +50,14 @@ function rowToPublicPage(row: PublicPageRow): PublicPage {
   };
 }
 
+/** 新建公开页：初始状态 published；保存后读回失败抛错。 */
 export async function createPublicPage(
   repo: Repository,
   input: {
     slug: string;
     ownerIdentity: string;
     title: string;
-    description?: string | null;
+    description?: string | null | undefined;
     folderId?: string | null;
   },
 ): Promise<PublicPage> {
@@ -70,11 +72,13 @@ export async function createPublicPage(
   return saved;
 }
 
+// 按 id 取公开页；找不到返回 null
 export async function getPublicPageById(repo: Repository, id: string): Promise<PublicPage | null> {
   const row = (await repo.raw("SELECT * FROM public_pages WHERE id = ? LIMIT 1", [id]))[0] as PublicPageRow | undefined;
   return row ? rowToPublicPage(row) : null;
 }
 
+// 按 slug 取公开页；找不到返回 null
 export async function getPublicPageBySlug(repo: Repository, slug: string): Promise<PublicPage | null> {
   const row = (await repo.raw("SELECT * FROM public_pages WHERE slug = ? LIMIT 1", [slug]))[0] as
     | PublicPageRow
@@ -89,6 +93,7 @@ export async function getPublishedPublicPageBySlug(repo: Repository, slug: strin
   return page;
 }
 
+// 按所有者列公开页（更新时间倒序）
 export async function listPublicPagesByOwner(repo: Repository, ownerIdentity: string): Promise<PublicPage[]> {
   const rows = (await repo.raw(
     "SELECT * FROM public_pages WHERE owner_identity = ? ORDER BY updated_at DESC, created_at DESC",
@@ -97,6 +102,7 @@ export async function listPublicPagesByOwner(repo: Repository, ownerIdentity: st
   return rows.map(rowToPublicPage);
 }
 
+// 改公开页上下线状态；找不到返回 null
 export async function setPublicPageStatus(
   repo: Repository,
   id: string,
@@ -106,6 +112,7 @@ export async function setPublicPageStatus(
   return getPublicPageById(repo, id);
 }
 
+// 删除公开页；不存在返回 false
 export async function deletePublicPage(repo: Repository, id: string): Promise<boolean> {
   const before = await getPublicPageById(repo, id);
   if (!before) return false;

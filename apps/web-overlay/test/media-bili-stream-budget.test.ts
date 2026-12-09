@@ -63,6 +63,44 @@ vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
         redirects: [],
       }
     },
+    /**
+     * 2026-12-05 R68（W4b）：bili-stream 路由改走 guardedFetch（流式钉扎出口，
+     * bufferBody: false）。壳按真实守卫口径模拟重定向：仅 301/302/303/307/308
+     * 跟随，至多 maxRedirects 次，每跳调实际 isHostAllowed，不合规即抛
+     * SsrfBlockedError（路由 catch 后 403，消息含“白名单”）；响应体不缓冲、
+     * 原样透传 Response，流式播放与空闲看门狗才能被测。signal 从 options
+     * （路由的响应头超时控制器）与 init 两路取——响应头阶段挂住的用例就靠它
+     * 让桩 fetch 按真实 fetch 语义以 AbortError 结束。
+     */
+    guardedFetch: async (
+      rawUrl: string,
+      options: { maxRedirects?: number; allowedHosts?: readonly string[]; signal?: AbortSignal } = {},
+      init: RequestInit = {}
+    ) => {
+      let current = rawUrl
+      const maxRedirects = options.maxRedirects ?? 3
+      const signal = options.signal ?? init.signal ?? undefined
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        const response = await fetch(current, { ...init, signal, redirect: 'manual' })
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+          const location = response.headers.get('location')
+          if (!location) return { response, finalUrl: current }
+          await response.body?.cancel().catch(() => {})
+          if (hop >= maxRedirects) {
+            throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+          }
+          const next = new URL(location, current)
+          const hopHost = next.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '')
+          if (!actual.isHostAllowed(hopHost, options.allowedHosts)) {
+            throw new actual.SsrfBlockedError(`主机 ${hopHost} 不在域名白名单内`)
+          }
+          current = next.toString()
+          continue
+        }
+        return { response, finalUrl: current }
+      }
+      throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+    },
   }
 })
 

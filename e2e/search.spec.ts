@@ -1,10 +1,32 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { clickUntilVisible, pressUntilVisible } from './helpers';
 
 async function openSearch(page: Page) {
+  // 移动端（<640）搜索收为图标钮：真实用户先点「打开搜索」展开搜索行，
+  // placeholder 触发钮才进无障碍树；桌面端图标钮 sm:hidden 不在树里。
+  // 两入口互斥，等任一可见再分流（isVisible 即时查会撞水合竞态）。
+  const mobileEntry = page.getByRole('button', { name: '打开搜索' });
   const trigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
+  const entry = await Promise.race([
+    mobileEntry.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'mobile' as const),
+    trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'desktop' as const),
+  ]);
   const input = page.locator('[data-search-input]');
+  if (entry === 'mobile') {
+    // 首点可能丢在未水合的图标钮上（round9 CI 实证）：轮询点按直到
+    // 触发钮或输入框出现，探针二选一取并集定位
+    await clickUntilVisible(mobileEntry, trigger.or(input));
+  }
+  // 点图标会连发 focus-search，面板可能直接挂载（触发钮一闪而过甚至不出现）；
+  // 触发钮与输入框任一可见即可继续，输入框已在就不必再点触发钮。
+  const mounted = await Promise.race([
+    trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'trigger' as const),
+    input.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'input' as const),
+  ]);
+  if (mounted === 'trigger') {
+    // 触发钮首点同样可能丢在未水合节点上：轮询点按直到输入框出现
+    await clickUntilVisible(trigger, input);
+  }
   await expect(input).toBeVisible();
   await page.waitForFunction(() => {
     const el = document.querySelector('[data-search-input]');
@@ -13,7 +35,7 @@ async function openSearch(page: Page) {
   return input;
 }
 
-test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
+test.describe('核心旅程 1：首页检索与即输即算意图微部件', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
   });
@@ -24,14 +46,14 @@ test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
     await expect(searchInput).toBeVisible();
   });
 
-  test('支持快捷键激活检索框并触发 0-RTT 意图卡片 (Speculative Intent)', async ({ page }) => {
+  test('支持快捷键激活检索框并触发即输即算意图卡片 (Speculative Intent)', async ({ page }) => {
     // 聚焦检索框
     const searchInput = await openSearch(page);
 
-    // 输入 JSON 串触发 0-RTT 格式化 / 验证意图微部件
+    // 输入 JSON 串触发即输即算格式化 / 验证意图微部件
     await searchInput.fill('{"name":"navhub"}');
-    // 等待 0-RTT 意图卡片渲染
-    await expect(page.locator('text=0-RTT 推测执行').first()).toBeVisible();
+    // 等待即输即算意图卡片渲染（2026-11-30 改名：0-RTT 推测执行 → 即输即算，断言按新文案改写）
+    await expect(page.locator('text=即输即算').first()).toBeVisible();
   });
 
   test('输入对比类查询触发技术选型对比矩阵 (Tech Comparison)', async ({ page }) => {
@@ -61,13 +83,17 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     await page.goto('/');
     // 等 React 水合把全局网守的 keydown 监听挂上（网守在 useEffect 里注册）。
     // 仍不点击搜索框，[data-search-input] 保持未挂载——测的正是兜底路径。
-    await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible();
+    // 入口形态随视口：桌面是 placeholder 触发钮，移动端是「打开搜索」图标钮，
+    // 两者互斥（另一方 display:none 不进无障碍树），等任一可见 + 水合即可。
+    await expect(page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).first()).toBeVisible();
     await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
+      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"], button[aria-label="打开搜索"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
-    await page.keyboard.press('ControlOrMeta+k');
     const input = page.locator('[data-search-input]');
+    // fiber 挂上不等于网守 keydown 监听已注册（效应晚于水合渲染）：
+    // 首按可能静默失灵，轮询重按直到输入框出现（探针未现才重按）
+    await pressUntilVisible(page, 'ControlOrMeta+k', input);
     await expect(input).toBeVisible({ timeout: 10_000 });
     await expect(input).toBeFocused();
   });
@@ -82,13 +108,62 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     await page.keyboard.press('Escape');
     await expect(page.locator('#navhub-search-results-panel')).toBeHidden({ timeout: 5_000 });
 
-    // 重新打开后切到「AI 找站」tab 再按 Esc 也应立即收起
-    await searchInput.click();
-    await expect(page.locator('#navhub-search-results-panel')).toBeVisible({ timeout: 5_000 });
-    await page.locator('#navhub-search-results-panel').getByRole('tab', { name: 'AI 找站' }).click();
+    // 重新打开后切到「AI 找站」tab 再按 Esc 也应立即收起。
+    // Esc 分级口径（search-command-panel-1130）：有内容时首按 Esc 先清空
+    // 查询（结果面板随之收起、建议面板接替），故重开后须重新输入才有结果面板
+    await searchInput.fill('deepseek');
+    await expect(page.locator('#navhub-search-results-panel')).toBeVisible({ timeout: 10_000 });
+    await clickUntilVisible(
+      page.locator('#navhub-search-results-panel').getByRole('tab', { name: 'AI 找站' }),
+      page.locator('#navhub-search-ai-panel'),
+    );
     await expect(page.locator('#navhub-search-ai-panel')).toBeVisible({ timeout: 5_000 });
-    await page.keyboard.press('Escape');
+    // Esc 分级：有查询时首按先清空、再按才关面板；连按到收起为止，
+    // 终局断言不变（AI 面板必须收起、不再遮挡下方工作区切换）
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.keyboard.press('Escape');
+      const hidden = await expect(page.locator('#navhub-search-ai-panel'))
+        .toBeHidden({ timeout: 2_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (hidden) break;
+    }
     await expect(page.locator('#navhub-search-ai-panel')).toBeHidden({ timeout: 5_000 });
+  });
+});
+
+test.describe('移动端搜索入口（390）：图标展开与 ⌘K 展开', () => {
+  // 2026-12-05 守卫：<640 时 placeholder 触发钮在 hidden 容器里不在无障碍树，
+  // 入口是「打开搜索」图标钮。两条真实路径都须走通：
+  // ① 点图标 → 搜索行展开 → 输入框可见聚焦 → 输入出结果面板；
+  // ② 冷启动 ⌘K → focus-search 须同步展开搜索行（此前只挂载面板，
+  // 输入框留在 display:none 祖先里不可见、聚焦无效，静默失灵）。
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('点「打开搜索」图标 → 输入框可见聚焦 → 输入出结果面板', async ({ page }) => {
+    await page.goto('/');
+    const entry = page.getByRole('button', { name: '打开搜索' });
+    await expect(entry).toBeVisible();
+    const input = page.locator('[data-search-input]');
+    // 首点可能丢在未水合图标钮上：轮询点按直到输入框出现
+    await clickUntilVisible(entry, input);
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await expect(input).toBeFocused();
+    await input.fill('deepseek');
+    await expect(page.locator('#navhub-search-results-panel')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('冷启动 ⌘K 展开移动搜索行，输入框可见且聚焦', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: '打开搜索' })).toBeVisible();
+    await page.waitForFunction(() => {
+      const trigger = document.querySelector('button[aria-label="打开搜索"]');
+      return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
+    });
+    const input = page.locator('[data-search-input]');
+    await pressUntilVisible(page, 'ControlOrMeta+k', input);
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await expect(input).toBeFocused();
   });
 });
 

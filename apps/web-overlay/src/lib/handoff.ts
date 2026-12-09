@@ -95,7 +95,7 @@ export type HandoffItem =
       updatedAt: number
     }
 
-export interface HandoffInputs {
+interface HandoffInputs {
   /** 本机播放历史（已由调用方从 video-playback-storage 读出并适配） */
   localProgress: HandoffVideoProgress[]
   /** 云端视频进度（D 组接线后传入；未传 = 只有本机数据） */
@@ -107,7 +107,7 @@ export interface HandoffInputs {
   now?: number
 }
 
-export interface HandoffSelection {
+interface HandoffSelection {
   /** 最新的一条未完成进度；没有时为 null（调用方整块不渲染） */
   current: HandoffItem | null
   /** 除 current 外还剩几条（>0 时卡上给「还有 N 条」进 /me/history） */
@@ -116,10 +116,12 @@ export interface HandoffSelection {
   items: HandoffItem[]
 }
 
+// 更新时间是否超出未来容差（时钟偏差内不算未来）
 function isFutureTimestamp(updatedAt: number, now: number): boolean {
   return Number.isFinite(updatedAt) && updatedAt > now + HANDOFF_FUTURE_SKEW_MS
 }
 
+// 校验本机视频进度是否合法：视频 id/标题非空、更新时间与进度为有限数
 function isValidProgress(p: HandoffVideoProgress): boolean {
   return (
     typeof p.videoId === 'string' &&
@@ -173,6 +175,7 @@ export function mergeVideoProgress(
   return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
+// 视频进度转接力条目：YouTube 不带续播时间戳，其余平台有进度时取整秒
 function toVideoItem(p: HandoffVideoProgress): HandoffItem {
   const hasSeek =
     p.platform !== 'youtube' && Number.isFinite(p.timestampSec) && p.timestampSec > 0
@@ -191,12 +194,14 @@ function toVideoItem(p: HandoffVideoProgress): HandoffItem {
   }
 }
 
+// 站点访问记录转接力条目：缺 siteId/标题/链接或时间非法返回 null
 function toVisitItem(v: HandoffVisit): HandoffItem | null {
   if (!v.siteId || !v.title?.trim() || !v.url?.trim()) return null
   if (!Number.isFinite(v.at)) return null
   return { kind: 'visit', id: v.siteId, title: v.title, url: v.url, icon: v.icon, updatedAt: v.at }
 }
 
+// 追剧条目转接力条目：缺 key/标题/播放链接或进度时间非法返回 null
 function toWatchlistItem(w: HandoffWatchlistEntry): HandoffItem | null {
   if (!w.key || !w.title?.trim() || !w.playUrl?.trim()) return null
   if (!Number.isFinite(w.lastProgressAt)) return null

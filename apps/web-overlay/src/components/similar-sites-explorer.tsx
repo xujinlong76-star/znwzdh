@@ -16,6 +16,7 @@
  *   - 一键复制分析链接 & 导出 Markdown 竞品榜单 + 无限链式探索（找它的相似站）
  */
 import { useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {
   Activity,
@@ -25,21 +26,28 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  Copy,
   Download,
   ExternalLink,
   Filter,
+  Flame,
   GitFork,
   Globe,
   LayoutGrid,
   List,
+  Network,
+  Pin,
+  PlusCircle,
   Radar,
+  RotateCcw,
   Scale,
   Search,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Tag,
+  ThumbsDown,
+  ThumbsUp,
   Trophy,
   X,
   Zap,
@@ -54,13 +62,6 @@ import {
 import { SiteFavicon } from '@/components/site-favicon'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 import { safeHref } from '@/lib/safe-url'
@@ -68,7 +69,84 @@ import { tagSlug } from '@/lib/seo/tag-slug'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import {
+  deriveClientDecisionFallback as deriveDecisionAttributes,
+  formatDisplayTarget,
+  pricingTierLabel,
+  recomputeWeightedSimilarity,
+  SIMILAR_WEIGHT_PRESETS,
+  type SimilarWeightVector,
+} from '@/lib/similar-helpers'
 
+const SimilarCompareDialog = dynamic(
+  () => import('@/components/similar-compare-dialog').then((m) => m.SimilarCompareDialog),
+  { ssr: false },
+)
+
+const FEEDBACK_STORAGE_KEY = 'navhub.similar.feedback.v1'
+const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
+
+// 读相似结果反馈（顶 / 踩）：解析失败或服务端渲染返回空对象
+function readFeedbackMap(): Record<string, 'up' | 'down'> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(FEEDBACK_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, 'up' | 'down'>) : {}
+  } catch {
+    return {}
+  }
+}
+
+// 写相似结果反馈：隐私模式静默忽略
+function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    // 隐私模式静默忽略
+  }
+}
+
+// 读自定义置顶映射：解析失败或非数组返回空对象
+function readPinnedMap(): Record<string, boolean> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_QUICKPINS_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return {}
+    const out: Record<string, boolean> = {}
+    for (const item of parsed) {
+      if (item && typeof item.id === 'string') out[item.id] = true
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+// 切换自定义置顶：已置顶则移除，未置顶则追加并记置顶时间
+function toggleCustomQuickPin(site: { id: string; title: string; url: string; iconKey?: string | null }): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_QUICKPINS_KEY)
+    const list: Array<{ id: string; title: string; url: string; iconKey?: string | null; pinnedAt: number }> = raw
+      ? JSON.parse(raw)
+      : []
+    const exists = list.some((x) => x.id === site.id)
+    const next = exists
+      ? list.filter((x) => x.id !== site.id)
+      : [{ id: site.id, title: site.title, url: site.url, iconKey: site.iconKey ?? null, pinnedAt: Date.now() }, ...list].slice(0, 30)
+    window.localStorage.setItem(CUSTOM_QUICKPINS_KEY, JSON.stringify(next))
+    return !exists
+  } catch {
+    return false
+  }
+}
+
+// 取 URL 主机名并去 www 前缀，解析失败返回原串
 function safeHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -77,6 +155,7 @@ function safeHostname(url: string): string {
   }
 }
 
+// 按相似度百分比取徽章、进度条、环形颜色与文案
 function similarityTone(percent: number): {
   badge: string
   bar: string
@@ -172,7 +251,15 @@ const DIST_COLORS = [
   'bg-rose-500',
 ]
 
-export interface SimilarSitesExplorerProps {
+export interface SimilarInitialFilters {
+  cnDirectOnly?: boolean
+  openSourceOnly?: boolean
+  freeOnly?: boolean
+  noLoginOnly?: boolean
+  zhNativeOnly?: boolean
+}
+
+interface SimilarSitesExplorerProps {
   mode: 'embedded' | 'hub'
   /** `embedded` 模式下必传，用于自动请求 `/api/similar?mode=insights` */
   siteId?: string
@@ -181,11 +268,27 @@ export interface SimilarSitesExplorerProps {
   /** `hub` 模式下由父组件传入实时查询报告 */
   report?: HubSimilarSitesReport | null
   loading?: boolean
+  /** 从 Hero 搜索栏预勾选的筛选偏好 */
+  initialFilters?: SimilarInitialFilters
+  /** 从分享链接 `?vs=` 恢复的横评站点 ID 列表 */
+  initialVsIds?: string[]
   /** `hub` 模式下点击「找它的相似站」时原地切换目标 */
   onExploreSite?: (query: string) => void
   className?: string
 }
 
+/**
+ * 相似站点探索器：相似报告展示、筛选、权重调节、反馈、置顶与分享导出。
+ * @param mode 展示模式
+ * @param siteId 目标站点 id
+ * @param siteTitle 目标站点标题
+ * @param siteUrl 目标站点地址
+ * @param report 外部传入的相似报告
+ * @param loading 外部加载态
+ * @param initialFilters 初始筛选
+ * @param initialVsIds 初始对比 id
+ * @returns 相似站点探索器
+ */
 export function SimilarSitesExplorer({
   mode,
   siteId,
@@ -193,6 +296,8 @@ export function SimilarSitesExplorer({
   siteUrl,
   report: externalReport,
   loading: externalLoading = false,
+  initialFilters,
+  initialVsIds,
   onExploreSite,
   className,
 }: SimilarSitesExplorerProps) {
@@ -202,35 +307,81 @@ export function SimilarSitesExplorer({
   const [fetchedReport, setFetchedReport] = useState<HubSimilarSitesReport | null>(null)
   const [internalLoading, setInternalLoading] = useState(mode === 'embedded')
 
+  // 双栏视图：同质平替 vs 上下游生态搭配
+  const [resultTab, setResultTab] = useState<'alternatives' | 'ecosystem'>('alternatives')
+
   const [scope, setScope] = useState<HubSimilarScopeFilter>('all')
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('')
   const [selectedTag, setSelectedTag] = useState<string>('')
-  const [openSourceOnly, setOpenSourceOnly] = useState(false)
+  const [openSourceOnly, setOpenSourceOnly] = useState(Boolean(initialFilters?.openSourceOnly))
   const [healthyOnly, setHealthyOnly] = useState(false)
   const [excludeSameBrand, setExcludeSameBrand] = useState(false)
+  const [cnDirectOnly, setCnDirectOnly] = useState(Boolean(initialFilters?.cnDirectOnly))
+  const [pricingFilter, setPricingFilter] = useState<'all' | 'free' | 'freemium' | 'paid'>(
+    initialFilters?.freeOnly ? 'free' : 'all',
+  )
+  const [noLoginOnly, setNoLoginOnly] = useState(Boolean(initialFilters?.noLoginOnly))
+  const [zhNativeOnly, setZhNativeOnly] = useState(Boolean(initialFilters?.zhNativeOnly))
   const [keywordFilter, setKeywordFilter] = useState('')
   const [sortBy, setSortBy] = useState<HubSimilarSortBy>('similarity')
   const [layout, setLayout] = useState<'ranked' | 'grid'>('ranked')
   const [visibleCount, setVisibleCount] = useState(mode === 'embedded' ? 8 : 16)
   const [expandedBreakdownIds, setExpandedBreakdownIds] = useState<Record<string, boolean>>({})
 
+  // 5 维算法权重预设与实时微调器（独家白盒差异化）
+  const [weightPreset, setWeightPreset] = useState<'balanced' | 'exact-alt' | 'inspire' | 'custom'>('balanced')
+  const [weights, setWeights] = useState<SimilarWeightVector>(SIMILAR_WEIGHT_PRESETS[0]!.weights)
+  const [tunerOpen, setTunerOpen] = useState(false)
+
+  // 微反馈（👍 很像 / 👎 不相关）+ 固定到工作台本地状态
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, 'up' | 'down'>>({})
+  const [pinnedMap, setPinnedMap] = useState<Record<string, boolean>>({})
+
   // 即时横评对比（免登录、免收藏，最多勾选 3 个候选站与目标站组成 4 列对比）
-  const [vsIds, setVsIds] = useState<string[]>([])
+  const [vsIds, setVsIds] = useState<string[]>(initialVsIds ?? [])
   const [vsOpen, setVsOpen] = useState(false)
-  const [copiedAction, setCopiedAction] = useState<'link' | 'markdown' | 'vs' | null>(null)
+  const [copiedAction, setCopiedAction] = useState<'link' | 'markdown' | 'vs' | 'vs-link' | null>(null)
+
+  useEffect(() => {
+    setFeedbackMap(readFeedbackMap())
+    setPinnedMap(readPinnedMap())
+  }, [])
+
+  // 同步 Hero 预选过滤胶囊
+  useEffect(() => {
+    if (!initialFilters) return
+    setCnDirectOnly(Boolean(initialFilters.cnDirectOnly))
+    setOpenSourceOnly(Boolean(initialFilters.openSourceOnly))
+    setPricingFilter(initialFilters.freeOnly ? 'free' : 'all')
+    setNoLoginOnly(Boolean(initialFilters.noLoginOnly))
+    setZhNativeOnly(Boolean(initialFilters.zhNativeOnly))
+  }, [
+    initialFilters?.cnDirectOnly,
+    initialFilters?.openSourceOnly,
+    initialFilters?.freeOnly,
+    initialFilters?.noLoginOnly,
+    initialFilters?.zhNativeOnly,
+  ])
 
   useEffect(() => {
     if (mode !== 'embedded' || !siteId) return
     let cancelled = false
     setInternalLoading(true)
+    setResultTab('alternatives')
     setScope('all')
     setSelectedCategoryId('')
     setSelectedTag('')
     setOpenSourceOnly(false)
     setHealthyOnly(false)
     setExcludeSameBrand(false)
+    setCnDirectOnly(false)
+    setPricingFilter('all')
+    setNoLoginOnly(false)
+    setZhNativeOnly(false)
     setKeywordFilter('')
     setSortBy('similarity')
+    setWeightPreset('balanced')
+    setWeights(SIMILAR_WEIGHT_PRESETS[0]!.weights)
     setVisibleCount(8)
     setExpandedBreakdownIds({})
     setVsIds([])
@@ -249,34 +400,84 @@ export function SimilarSitesExplorer({
 
   useEffect(() => {
     if (mode !== 'hub') return
+    const nl = externalReport?.appliedConstraints
+    setResultTab('alternatives')
     setScope('all')
     setSelectedCategoryId('')
     setSelectedTag('')
-    setOpenSourceOnly(false)
+    setOpenSourceOnly(Boolean(nl?.openSourceOnly || initialFilters?.openSourceOnly))
     setHealthyOnly(false)
     setExcludeSameBrand(false)
+    setCnDirectOnly(Boolean(nl?.cnDirectOnly || initialFilters?.cnDirectOnly))
+    setPricingFilter(nl?.freeOnly || initialFilters?.freeOnly ? 'free' : 'all')
+    setNoLoginOnly(Boolean(nl?.noLoginOnly || initialFilters?.noLoginOnly))
+    setZhNativeOnly(Boolean(nl?.zhNativeOnly || initialFilters?.zhNativeOnly))
     setKeywordFilter('')
     setSortBy('similarity')
+    setWeightPreset('balanced')
+    setWeights(SIMILAR_WEIGHT_PRESETS[0]!.weights)
     setVisibleCount(16)
     setExpandedBreakdownIds({})
-    setVsIds([])
-    setVsOpen(false)
+    if (initialVsIds && initialVsIds.length > 0 && externalReport) {
+      const validIds = initialVsIds.filter((id) => externalReport.items.some((i) => i.site.id === id))
+      setVsIds(validIds)
+      if (validIds.length > 0) setVsOpen(true)
+    } else {
+      setVsIds([])
+      setVsOpen(false)
+    }
   }, [mode, externalReport?.query, externalReport?.target?.site.id])
 
   const report = mode === 'hub' ? externalReport ?? null : fetchedReport
   const isLoading = mode === 'hub' ? externalLoading : internalLoading
 
+  const ecosystemItems = useMemo(() => {
+    if (!report) return []
+    return report.ecosystemItems ?? []
+  }, [report])
+
   const filteredItems = useMemo(() => {
     if (!report) return []
+    const baseSource = resultTab === 'ecosystem' ? ecosystemItems : report.items
     const tagLower = selectedTag.toLowerCase()
     const kwLower = keywordFilter.trim().toLowerCase()
-    const list = report.items.filter((item) => {
-      if (scope === 'same-category' && !item.sameCategory) return false
-      if (scope === 'cross-category' && item.sameCategory) return false
+    const targetKey = report.target?.site.id ?? report.query
+
+    // 实时按用户权重预设/滑块重算相似度 + 微反馈轻度调权
+    const rescored = baseSource.map((item) => {
+      const decision = item.decision ?? deriveDecisionAttributes(item.site, item.isOpenSource)
+      let score =
+        weightPreset === 'balanced'
+          ? item.similarityPercent
+          : recomputeWeightedSimilarity(item.breakdown, weights, item.isSameBrand)
+      const fb = feedbackMap[`${targetKey}:${item.site.id}`]
+      if (fb === 'up') score = Math.min(99, score + 3)
+      else if (fb === 'down') score = Math.max(15, score - 8)
+      return {
+        ...item,
+        decision,
+        displayTarget: item.displayTarget || formatDisplayTarget(item.site.url),
+        similarityPercent: score,
+      }
+    })
+
+    const list = rescored.filter((item) => {
+      if (resultTab === 'alternatives') {
+        if (scope === 'same-category' && !item.sameCategory) return false
+        if (scope === 'cross-category' && item.sameCategory) return false
+      }
       if (selectedCategoryId && item.site.categoryId !== selectedCategoryId) return false
       if (openSourceOnly && !item.isOpenSource) return false
       if (healthyOnly && !item.isHealthy) return false
       if (excludeSameBrand && item.isSameBrand) return false
+      if (cnDirectOnly && !item.decision.cnDirect) return false
+      if (pricingFilter === 'free' && item.decision.pricing !== 'free' && item.decision.pricing !== 'open-source') {
+        return false
+      }
+      if (pricingFilter === 'freemium' && item.decision.pricing !== 'freemium') return false
+      if (pricingFilter === 'paid' && item.decision.pricing !== 'paid') return false
+      if (noLoginOnly && !item.decision.noLogin) return false
+      if (zhNativeOnly && !item.decision.zhNative) return false
       if (tagLower && !(item.sharedTags ?? []).some((t) => typeof t === 'string' && t.toLowerCase() === tagLower)) return false
       if (kwLower) {
         const hay = [
@@ -311,21 +512,30 @@ export function SimilarSitesExplorer({
     })
   }, [
     report,
+    resultTab,
+    ecosystemItems,
     scope,
     selectedCategoryId,
     selectedTag,
     openSourceOnly,
     healthyOnly,
     excludeSameBrand,
+    cnDirectOnly,
+    pricingFilter,
+    noLoginOnly,
+    zhNativeOnly,
     keywordFilter,
     sortBy,
+    weightPreset,
+    weights,
+    feedbackMap,
   ])
 
   const vsItems = useMemo(() => {
     if (!report || vsIds.length === 0) return []
-    const byId = new Map(report.items.map((i) => [i.site.id, i]))
+    const byId = new Map([...report.items, ...ecosystemItems].map((i) => [i.site.id, i]))
     return vsIds.map((id) => byId.get(id)).filter((x): x is HubSimilarSiteMatch => Boolean(x))
-  }, [report, vsIds])
+  }, [report, ecosystemItems, vsIds])
 
   // 生态分类分布分段（Top 5 分类 + 其余汇总）
   const categoryDistribution = useMemo(() => {
@@ -360,8 +570,13 @@ export function SimilarSitesExplorer({
     openSourceOnly ||
     healthyOnly ||
     excludeSameBrand ||
+    cnDirectOnly ||
+    pricingFilter !== 'all' ||
+    noLoginOnly ||
+    zhNativeOnly ||
     Boolean(keywordFilter.trim())
 
+  // 重置全部筛选到默认态
   const resetFilters = () => {
     setScope('all')
     setSelectedCategoryId('')
@@ -369,14 +584,64 @@ export function SimilarSitesExplorer({
     setOpenSourceOnly(false)
     setHealthyOnly(false)
     setExcludeSameBrand(false)
+    setCnDirectOnly(false)
+    setPricingFilter('all')
+    setNoLoginOnly(false)
+    setZhNativeOnly(false)
     setKeywordFilter('')
     setSortBy('similarity')
   }
 
+  // 应用相似度权重预设：找不到预设直接返回
+  const applyWeightPreset = (presetId: 'balanced' | 'exact-alt' | 'inspire') => {
+    const found = SIMILAR_WEIGHT_PRESETS.find((p) => p.id === presetId)
+    if (!found) return
+    setWeightPreset(presetId)
+    setWeights({ ...found.weights })
+  }
+
+  // 改单个相似度权重：改后权重预设变为自定义
+  const updateSingleWeight = (key: keyof SimilarWeightVector, val: number) => {
+    setWeightPreset('custom')
+    setWeights((prev) => ({ ...prev, [key]: val }))
+  }
+
+  // 给相似候选投票：同一票再点一次即取消
+  const handleFeedback = (candId: string, vote: 'up' | 'down', title: string) => {
+    const targetKey = report?.target?.site.id ?? report?.query ?? 'global'
+    const fbKey = `${targetKey}:${candId}`
+    setFeedbackMap((prev) => {
+      const next = { ...prev }
+      if (next[fbKey] === vote) {
+        delete next[fbKey]
+      } else {
+        next[fbKey] = vote
+      }
+      writeFeedbackMap(next)
+      return next
+    })
+    toast({
+      title: vote === 'up' ? `已标记「${title}」很像` : `已记录「${title}」相关度偏低`,
+      description: '已即时微调本页排序，帮助你的相似发现越用越准。',
+    })
+  }
+
+  // 置顶 / 取消置顶到工作台收藏池，并提示结果
+  const handlePinToCustom = (site: { id: string; title: string; url: string; iconKey?: string | null }) => {
+    const pinnedNow = toggleCustomQuickPin(site)
+    setPinnedMap((prev) => ({ ...prev, [site.id]: pinnedNow }))
+    toast({
+      title: pinnedNow ? `已固定「${site.title}」到工作台收藏池` : `已从工作台移除「${site.title}」`,
+      description: pinnedNow ? '可前往 /custom 模块化工作台随时调取排布。' : undefined,
+    })
+  }
+
+  // 展开 / 收起某候选的相似度分解
   const toggleBreakdown = (id: string) => {
     setExpandedBreakdownIds((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  // 勾选 / 取消对比候选：上限 4 个，超了提示先取消一个
   const toggleVsPick = (candId: string) => {
     setVsIds((prev) => {
       if (prev.includes(candId)) return prev.filter((x) => x !== candId)
@@ -392,7 +657,8 @@ export function SimilarSitesExplorer({
     })
   }
 
-  const flashCopied = (kind: 'link' | 'markdown' | 'vs') => {
+  // 闪一下「已复制」态：2 秒后清除
+  const flashCopied = (kind: 'link' | 'markdown' | 'vs' | 'vs-link') => {
     setCopiedAction(kind)
     setTimeout(() => setCopiedAction((cur) => (cur === kind ? null : cur)), 2000)
   }
@@ -437,9 +703,29 @@ export function SimilarSitesExplorer({
 
   const target = report.target
   const displayTargetName = target?.site.title ?? siteTitle ?? report.query
-  const displayTargetHost = target ? safeHostname(target.site.url) : siteUrl ? safeHostname(siteUrl) : report.query
+  const displayTargetHost = target
+    ? (target.displayTarget || formatDisplayTarget(target.site.url))
+    : siteUrl
+      ? formatDisplayTarget(siteUrl)
+      : report.query
   const sameBrandCount = report.summary.sameBrandCount ?? 0
+  const targetFeedbackKey = target?.site.id ?? report.query
 
+  // 复制对比分享链接：带目标与已选对比站 id
+  const handleCopyVsShareLink = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    const sp = new URLSearchParams()
+    sp.set('q', displayTargetHost || report.query)
+    if (vsIds.length > 0) sp.set('vs', vsIds.join(','))
+    const url = `${origin}/similar?${sp.toString()}`
+    const res = await copyText(url)
+    if (res.ok) {
+      flashCopied('vs-link')
+      toast({ title: '已复制横评分享链接', description: '对方打开即可直接查看同一组对比矩阵。' })
+    }
+  }
+
+  // 复制分析链接：复制失败提示手动复制地址栏链接
   const handleCopyShareLink = async () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const url = `${origin}/similar?q=${encodeURIComponent(displayTargetHost || report.query)}`
@@ -452,6 +738,7 @@ export function SimilarSitesExplorer({
     }
   }
 
+  // 导出相似报告 Markdown：取前 15 条拼表格
   const handleExportMarkdown = async () => {
     const topRows = filteredItems.slice(0, 15)
     const lines = [
@@ -476,6 +763,7 @@ export function SimilarSitesExplorer({
     }
   }
 
+  // 复制对比 Markdown 表格：含基准站与已选对比站
   const handleCopyVsMarkdown = async () => {
     const cols: Array<{ title: string; url: string; sim: string; rank: string; cat: string; os: string; tags: string }> = []
     if (target) {
@@ -700,7 +988,7 @@ export function SimilarSitesExplorer({
             <span className="font-semibold text-foreground">相似生态领域分布</span>
             <span className="text-muted-foreground">点击任意色块快速按领域筛选</span>
           </div>
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted gap-0.5">
+          <div className="flex h-6 w-full overflow-hidden rounded-full bg-muted gap-0.5">
             {categoryDistribution.map((seg) => {
               const selectable = seg.id !== '__other__'
               const active = selectable && selectedCategoryId === seg.id
@@ -740,7 +1028,7 @@ export function SimilarSitesExplorer({
                     setSelectedCategoryId((prev) => (prev === seg.id ? '' : seg.id))
                   }
                   className={cn(
-                    'inline-flex items-center gap-1.5 transition-colors',
+                    'inline-flex min-h-6 items-center gap-1.5 py-1 transition-colors',
                     selectable ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
                     active ? 'font-bold text-primary' : 'text-muted-foreground',
                   )}
@@ -755,7 +1043,148 @@ export function SimilarSitesExplorer({
         </div>
       )}
 
-      {/* 多维筛选 + 结果内二次关键词搜索 + 排序栏 */}
+      {/* 同质平替 + 上下游生态搭配 双栏切换 + 5 维算法权重预设与微调器 */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-background/75 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 双栏 Tab：同质平替 vs 上下游生态搭配 */}
+          <div role="tablist" aria-label="切换平替或上下游生态工具" className="inline-flex items-center rounded-lg border border-border/80 bg-muted/40 p-0.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resultTab === 'alternatives'}
+              onClick={() => setResultTab('alternatives')}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer',
+                resultTab === 'alternatives'
+                  ? 'bg-primary text-primary-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Radar className="h-3.5 w-3.5" aria-hidden />
+              <span>同质平替 ({report.items.length})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resultTab === 'ecosystem'}
+              onClick={() => setResultTab('ecosystem')}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer',
+                resultTab === 'ecosystem'
+                  ? 'bg-primary text-primary-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Network className="h-3.5 w-3.5" aria-hidden />
+              <span>上下游生态搭配 ({ecosystemItems.length})</span>
+            </button>
+          </div>
+
+          {/* 5 维权重场景预设 + 自定义调参入口 */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[11px] font-medium text-muted-foreground">算法视角：</span>
+            {SIMILAR_WEIGHT_PRESETS.map((preset) => {
+              const active = weightPreset === preset.id
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.hint}
+                  aria-pressed={active}
+                  onClick={() => applyWeightPreset(preset.id)}
+                  className={cn(
+                    'h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                    active
+                      ? 'border-primary bg-primary/15 text-primary font-semibold'
+                      : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              onClick={() => setTunerOpen((v) => !v)}
+              aria-expanded={tunerOpen}
+              data-testid="similar-weight-tuner-toggle"
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                tunerOpen || weightPreset === 'custom'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <SlidersHorizontal className="h-3 w-3" aria-hidden />
+              <span>5 维调参</span>
+            </button>
+            <Link
+              href="/graph"
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+            >
+              <Network className="h-3 w-3" aria-hidden />
+              <span>生态图谱</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* 可展开：5 维算法权重微调面板（实时重排结果） */}
+        {tunerOpen && (
+          <div
+            data-testid="similar-weight-tuner-panel"
+            className="rounded-xl border border-primary/25 bg-muted/30 p-3 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-semibold text-foreground">
+                白盒 5 维权重实时微调器（拖动滑块即刻重算相似度并重排榜单）
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyWeightPreset('balanced')}
+                  className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>恢复默认</span>
+                </button>
+                <Link href="/algorithms" className="font-semibold text-primary hover:underline">
+                  查看算法实验室 →
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+              {(
+                [
+                  { key: 'category', label: '分类亲缘' },
+                  { key: 'semantic', label: '语义内容' },
+                  { key: 'tags', label: '标签特异性' },
+                  { key: 'graph', label: '图谱/受众' },
+                  { key: 'facets', label: '产品定位' },
+                ] as const
+              ).map((dim) => (
+                <label key={dim.key} className="space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{dim.label}</span>
+                    <span className="font-mono font-bold text-primary">{weights[dim.key]}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={60}
+                    step={2}
+                    value={weights[dim.key]}
+                    onChange={(e) => updateSingleWeight(dim.key, Number(e.target.value))}
+                    aria-label={`调整${dim.label}权重`}
+                    className="h-1.5 w-full cursor-pointer accent-primary"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 多维筛选 + 中文硬核平替过滤器 + 结果内二次关键词搜索 + 排序栏 */}
       <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/25 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -864,14 +1293,14 @@ export function SimilarSitesExplorer({
                 onChange={(e) => setKeywordFilter(e.target.value)}
                 placeholder="结果内筛词…"
                 aria-label="在当前相似站点结果内筛选关键词"
-                className="h-7 w-32 sm:w-40 rounded-md border border-border-strong bg-background pl-6 pr-6 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 w-32 sm:w-40 rounded-md border border-border-strong bg-background pl-6 pr-10 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               {keywordFilter && (
                 <button
                   type="button"
                   onClick={() => setKeywordFilter('')}
                   aria-label="清空结果内关键词"
-                  className="absolute right-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -899,6 +1328,86 @@ export function SimilarSitesExplorer({
           </div>
         </div>
 
+        {/* 中文语境硬核平替过滤器（对标 AlternativeTo + 本土痛点） */}
+        <div
+          data-testid="similar-cn-decision-filters"
+          className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40 text-[11px]"
+        >
+          <span className="font-medium text-muted-foreground mr-0.5">平替决策筛选：</span>
+          <button
+            type="button"
+            aria-pressed={cnDirectOnly}
+            onClick={() => setCnDirectOnly((v) => !v)}
+            className={cn(
+              'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+              cnDirectOnly
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+            )}
+          >
+            国内直连{typeof report.summary.cnDirectCount === 'number' ? ` (${report.summary.cnDirectCount})` : ''}
+          </button>
+          {(
+            [
+              { id: 'free', label: '免费/开源' },
+              { id: 'freemium', label: '免费增值' },
+              { id: 'paid', label: '付费订阅' },
+            ] as const
+          ).map((p) => {
+            const active = pricingFilter === p.id
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPricingFilter((prev) => (prev === p.id ? 'all' : p.id))}
+                className={cn(
+                  'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+                  active
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {p.label}
+                {p.id === 'free' && typeof report.summary.freeCount === 'number' ? ` (${report.summary.freeCount})` : ''}
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            aria-pressed={noLoginOnly}
+            onClick={() => setNoLoginOnly((v) => !v)}
+            className={cn(
+              'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+              noLoginOnly
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+            )}
+          >
+            免登录即用{typeof report.summary.noLoginCount === 'number' ? ` (${report.summary.noLoginCount})` : ''}
+          </button>
+          <button
+            type="button"
+            aria-pressed={zhNativeOnly}
+            onClick={() => setZhNativeOnly((v) => !v)}
+            className={cn(
+              'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+              zhNativeOnly
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+            )}
+          >
+            原生中文{typeof report.summary.zhNativeCount === 'number' ? ` (${report.summary.zhNativeCount})` : ''}
+          </button>
+          <Link
+            href={`/submit?title=${encodeURIComponent(`推荐「${displayTargetName}」平替`)}`}
+            className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+          >
+            <PlusCircle className="h-3 w-3" aria-hidden />
+            <span>推荐我心中的平替</span>
+          </Link>
+        </div>
+
         {/* 细分分类快捷胶囊 */}
         {report.summary.categories.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40">
@@ -907,7 +1416,7 @@ export function SimilarSitesExplorer({
               type="button"
               onClick={() => setSelectedCategoryId('')}
               className={cn(
-                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                'min-h-6 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
                 selectedCategoryId === ''
                   ? 'bg-foreground text-background'
                   : 'bg-background text-muted-foreground border border-border/60 hover:text-foreground',
@@ -921,7 +1430,7 @@ export function SimilarSitesExplorer({
                 type="button"
                 onClick={() => setSelectedCategoryId((prev) => (prev === cat.id ? '' : cat.id))}
                 className={cn(
-                  'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  'min-h-6 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
                   selectedCategoryId === cat.id
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-background text-muted-foreground border border-border/60 hover:text-foreground',
@@ -950,7 +1459,7 @@ export function SimilarSitesExplorer({
                       type="button"
                       onClick={() => setSelectedTag((prev) => (prev.toLowerCase() === tag.toLowerCase() ? '' : tag))}
                       className={cn(
-                        'rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer border',
+                        'min-h-6 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer border',
                         active
                           ? 'border-primary bg-primary/15 text-primary font-semibold'
                           : 'border-border/60 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
@@ -1046,13 +1555,17 @@ export function SimilarSitesExplorer({
         >
           {visibleItems.map((item, idx) => {
             const tone = similarityTone(item.similarityPercent)
-            const host = safeHostname(item.site.url)
+            const host = item.displayTarget || formatDisplayTarget(item.site.url)
             const isExpanded = Boolean(expandedBreakdownIds[item.site.id])
             const isVsPicked = vsIds.includes(item.site.id)
             const latencyMs = item.site.health?.ok && typeof item.site.health.latencyMs === 'number'
               ? item.site.health.latencyMs
               : null
             const uniqueTags = item.uniqueTags ?? []
+            const decision = item.decision ?? deriveDecisionAttributes(item.site, item.isOpenSource)
+            const priceText = pricingTierLabel(decision.pricing)
+            const fbVote = feedbackMap[`${targetFeedbackKey}:${item.site.id}`]
+            const isPinned = Boolean(pinnedMap[item.site.id])
 
             return (
               <li
@@ -1063,6 +1576,7 @@ export function SimilarSitesExplorer({
                   isVsPicked
                     ? 'border-primary ring-1 ring-primary/35 bg-primary/[0.03]'
                     : 'border-border/75 hover:border-primary/45',
+                  fbVote === 'down' && 'opacity-60',
                 )}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -1115,6 +1629,31 @@ export function SimilarSitesExplorer({
                             <span>开源</span>
                           </span>
                         )}
+                        {decision.isTrending && (
+                          <Link
+                            href="/hot"
+                            title="近期趋势榜单热度飙升"
+                            className="inline-flex items-center gap-0.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/15"
+                          >
+                            <Flame className="h-2.5 w-2.5" aria-hidden />
+                            <span>近期上升最快</span>
+                          </Link>
+                        )}
+                        {decision.cnDirect && (
+                          <span className="rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success-foreground">
+                            国内直连
+                          </span>
+                        )}
+                        {!item.isOpenSource && priceText && (
+                          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                            {priceText}
+                          </span>
+                        )}
+                        {decision.noLogin && (
+                          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            免登录
+                          </span>
+                        )}
                         {item.categoryName && (
                           <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                             {item.categoryName}
@@ -1143,7 +1682,22 @@ export function SimilarSitesExplorer({
                         </p>
                       )}
 
-                      {/* 共同标签 + 差异亮点 + 匹配依据 */}
+                      {/* 常驻人话匹配摘要 + 5 维得分微缩条（无需盲点即可感知透明度） */}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted/35 px-2.5 py-1.5 text-[11px]">
+                        <span className="font-medium text-foreground">
+                          {item.matchSummary || (item.reasons ?? [])[0] || '多维综合匹配推荐'}
+                        </span>
+                        <div className="flex items-center gap-1.5 ml-auto" title="5 维实时得分：标签 / 语义 / 分类 / 定位 / 图谱">
+                          {BREAKDOWN_DIMS.map((dim) => (
+                            <span key={dim.key} className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                              <span>{dim.label.slice(0, 2)}</span>
+                              <span className="font-mono font-semibold text-foreground">{item.breakdown[dim.key]}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 共同标签 + 差异亮点 + 微反馈（👍 很像 / 👎 不相关） */}
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                         {(item.sharedTags ?? []).slice(0, 3).map((t) => (
                           <Link
@@ -1163,11 +1717,36 @@ export function SimilarSitesExplorer({
                             +{t}
                           </span>
                         ))}
-                        {(item.reasons ?? [])[0] && (
-                          <span className="text-[11px] text-muted-foreground">
-                            · {(item.reasons ?? [])[0]}
-                          </span>
-                        )}
+                        <div className="ml-auto inline-flex items-center gap-1 text-[10px]">
+                          <button
+                            type="button"
+                            aria-pressed={fbVote === 'up'}
+                            onClick={() => handleFeedback(item.site.id, 'up', item.site.title)}
+                            className={cn(
+                              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 transition-colors cursor-pointer',
+                              fbVote === 'up'
+                                ? 'border-primary bg-primary/15 text-primary font-semibold'
+                                : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            <ThumbsUp className="h-2.5 w-2.5" aria-hidden />
+                            <span>很像</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={fbVote === 'down'}
+                            onClick={() => handleFeedback(item.site.id, 'down', item.site.title)}
+                            className={cn(
+                              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 transition-colors cursor-pointer',
+                              fbVote === 'down'
+                                ? 'border-destructive/40 bg-destructive/15 text-destructive-text font-semibold'
+                                : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            <ThumbsDown className="h-2.5 w-2.5" aria-hidden />
+                            <span>不相关</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1273,6 +1852,29 @@ export function SimilarSitesExplorer({
 
                       <button
                         type="button"
+                        onClick={() =>
+                          handlePinToCustom({
+                            id: item.site.id,
+                            title: item.site.title,
+                            url: item.site.url,
+                            iconKey: item.site.iconKey,
+                          })
+                        }
+                        aria-pressed={isPinned}
+                        title={isPinned ? '已固定到工作台收藏池，点击取消' : '固定到模块化工作台 DIY (/custom)'}
+                        className={cn(
+                          'inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                          isPinned
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <Pin className="h-3 w-3" />
+                        <span className="hidden xl:inline">{isPinned ? '已固定' : '工作台'}</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => toggleBreakdown(item.site.id)}
                         aria-expanded={isExpanded}
                         aria-label={isExpanded ? `收起 ${item.site.title} 相似度拆解` : `查看 ${item.site.title} 相似度拆解`}
@@ -1348,164 +1950,66 @@ export function SimilarSitesExplorer({
         </div>
       )}
 
-      {/* 免登录即时横评对比弹窗 */}
-      <Dialog open={vsOpen} onOpenChange={setVsOpen}>
-        <DialogContent className="min-w-0 max-w-[calc(100vw-1.5rem)] sm:max-w-3xl max-h-[85vh] flex flex-col gap-3 p-4 sm:p-6 overflow-hidden">
-          <DialogHeader className="shrink-0 text-left pr-6">
-            <DialogTitle className="flex items-center gap-2 text-base font-bold">
-              <Scale className="h-4 w-4 text-primary" />
-              <span>竞品即时横评对比（{vsItems.length + (target ? 1 : 0)} 站）</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              基于本库真实排名、健康延迟、5 维相似度与标签差异的透明对照表，免登录即可导出分享。
-            </DialogDescription>
-          </DialogHeader>
+      {/* 免登录即时横评对比弹窗（按需懒加载，显著减小首屏打包体积） */}
+      {vsOpen && (
+        <SimilarCompareDialog
+          open={vsOpen}
+          onOpenChange={setVsOpen}
+          target={target}
+          vsItems={vsItems}
+          externalRel={externalRel}
+          copiedAction={copiedAction}
+          onCopyVsShareLink={handleCopyVsShareLink}
+          onCopyVsMarkdown={handleCopyVsMarkdown}
+        />
+      )}
 
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border/70">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border/70 bg-muted/50">
-                  <th className="w-24 p-2.5 font-semibold text-muted-foreground">对比维度</th>
-                  {target && (
-                    <th className="min-w-[150px] p-2.5 font-bold text-foreground bg-primary/[0.06]">
-                      <div className="flex items-center gap-2">
-                        <div className="h-6 w-6 shrink-0 rounded border border-border/60 bg-background p-0.5">
-                          <SiteFavicon title={target.site.title} url={target.site.url} icon={target.site.iconKey ?? undefined} className="h-full w-full" />
-                        </div>
-                        <span className="truncate">{target.site.title}</span>
-                      </div>
-                      <span className="mt-0.5 inline-block text-[10px] font-medium text-primary">基准目标站</span>
-                    </th>
-                  )}
-                  {vsItems.map((item) => (
-                    <th key={item.site.id} className="min-w-[150px] p-2.5 font-bold text-foreground">
-                      <div className="flex items-center gap-2">
-                        <div className="h-6 w-6 shrink-0 rounded border border-border/60 bg-background p-0.5">
-                          <SiteFavicon title={item.site.title} url={item.site.url} icon={item.site.iconKey ?? undefined} className="h-full w-full" />
-                        </div>
-                        <span className="truncate">{item.site.title}</span>
-                      </div>
-                      <span className="mt-0.5 inline-block font-mono text-[10px] text-muted-foreground">
-                        {safeHostname(item.site.url)}
-                      </span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50">
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">综合相似度</td>
-                  {target && <td className="p-2.5 font-mono font-semibold text-primary bg-primary/[0.03]">基准 100%</td>}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5 font-mono font-extrabold text-foreground">
-                      {item.similarityPercent}%
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">全库 / 类目排名</td>
-                  {target && (
-                    <td className="p-2.5 font-mono bg-primary/[0.03]">
-                      #{target.siteRank} / 类目 #{target.categoryRank}
-                    </td>
-                  )}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5 font-mono">
-                      #{item.siteRank} / 类目 #{item.categoryRank}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">所属分类</td>
-                  {target && <td className="p-2.5 bg-primary/[0.03]">{target.categoryName ?? '-'}</td>}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5">
-                      {item.categoryName ?? '-'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">开源与可达性</td>
-                  {target && (
-                    <td className="p-2.5 bg-primary/[0.03]">
-                      {target.isOpenSource ? '开源' : '商业/闭源'}
-                      {target.site.health?.ok && typeof target.site.health.latencyMs === 'number'
-                        ? ` · ${target.site.health.latencyMs}ms`
-                        : ''}
-                    </td>
-                  )}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5">
-                      {item.isOpenSource ? '开源' : '商业/闭源'}
-                      {item.site.health?.ok && typeof item.site.health.latencyMs === 'number'
-                        ? ` · ${item.site.health.latencyMs}ms`
-                        : item.isHealthy
-                          ? ' · 可达'
-                          : ' · 待复检'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">共有标签</td>
-                  {target && (
-                    <td className="p-2.5 bg-primary/[0.03] text-muted-foreground">
-                      {(target.site.tags ?? []).slice(0, 4).map((t) => `#${t}`).join(' ') || '无'}
-                    </td>
-                  )}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5 text-primary">
-                      {(item.sharedTags ?? []).slice(0, 4).map((t) => `#${t}`).join(' ') || '跨领域语义匹配'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">差异特色</td>
-                  {target && <td className="p-2.5 bg-primary/[0.03] text-muted-foreground">参考基准</td>}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5 text-emerald-700 dark:text-emerald-300">
-                      {(item.uniqueTags ?? []).slice(0, 4).map((t) => `+${t}`).join(' ') || '定位高度一致'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-2.5 font-medium text-muted-foreground">直达入口</td>
-                  {target && (
-                    <td className="p-2.5 bg-primary/[0.03]">
-                      <a href={safeHref(target.site.url)} target="_blank" rel={externalRel} className="inline-flex items-center gap-1 text-primary hover:underline">
-                        <span>官网</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </td>
-                  )}
-                  {vsItems.map((item) => (
-                    <td key={item.site.id} className="p-2.5">
-                      <a href={safeHref(item.site.url)} target="_blank" rel={externalRel} className="inline-flex items-center gap-1 text-primary hover:underline">
-                        <span>官网</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
+      {/* 页面底部悬浮对比篮（滚动浏览多张卡片时随时一键开表横评） */}
+      {vsItems.length > 0 && (
+        <div
+          data-testid="similar-floating-compare-dock"
+          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/40 bg-card/95 px-4 py-2.5 text-xs shadow-xl backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <Scale className="h-4 w-4 text-primary shrink-0" aria-hidden />
+            <span className="font-bold text-foreground">对比篮 ({vsItems.length + (target ? 1 : 0)})</span>
+            {vsItems.map((item) => (
+              <span
+                key={item.site.id}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground"
+              >
+                <span className="max-w-[96px] truncate">{item.site.title}</span>
+                <button
+                  type="button"
+                  onClick={() => toggleVsPick(item.site.id)}
+                  aria-label={`从对比篮移出 ${item.site.title}`}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 shrink-0">
-            <span className="text-[11px] text-muted-foreground">
-              数据源自全站实时收录档案，零虚构指标
-            </span>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={handleCopyVsMarkdown} className="h-8 text-xs gap-1.5 cursor-pointer">
-                {copiedAction === 'vs' ? <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copiedAction === 'vs' ? '已复制对比表' : '复制 Markdown 对比表'}</span>
-              </Button>
-              <Button type="button" size="sm" onClick={() => setVsOpen(false)} className="h-8 text-xs cursor-pointer">
-                完成
-              </Button>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setVsIds([])}
+              className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              清空
+            </button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setVsOpen(true)}
+              className="h-8 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 gap-1 cursor-pointer"
+            >
+              <Scale className="h-3.5 w-3.5" />
+              <span>一键横评</span>
+            </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
     </section>
   )
 }

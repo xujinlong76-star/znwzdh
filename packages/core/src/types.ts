@@ -80,7 +80,7 @@ export type SiteStatus = "active" | "pending" | "broken" | "archived";
 export interface SiteHealth {
   httpStatus?: number | null;
   ok: boolean;
-  latencyMs?: number | null;
+  latencyMs?: number | null | undefined;
   redirectTo?: string | null;
   error?: string | null;
   lastCheckedAt?: number | null;
@@ -90,8 +90,8 @@ export interface SiteAction {
   id: string;
   label: string;
   urlTemplate: string;
-  placeholder?: string;
-  icon?: string;
+  placeholder?: string | undefined;
+  icon?: string | undefined;
 }
 
 export type SiteRelationType =
@@ -104,25 +104,26 @@ export type SiteRelationType =
   | "related";
 
 export interface SiteRelation {
-  id?: string;
-  sourceSiteId?: string;
-  targetSiteId?: string | null;
+  // normalizeSiteRelation 对缺失字段显式透传 undefined，类型如实带 | undefined。
+  id?: string | undefined;
+  sourceSiteId?: string | undefined;
+  targetSiteId?: string | null | undefined;
   targetTitle: string;
   targetUrl: string;
   relationType: SiteRelationType;
-  isFreeOrOpenSource?: boolean;
-  note?: string;
-  confidence?: number;
-  createdAt?: number;
-  updatedAt?: number;
+  isFreeOrOpenSource?: boolean | undefined;
+  note?: string | undefined;
+  confidence?: number | undefined;
+  createdAt?: number | undefined;
+  updatedAt?: number | undefined;
 }
 
 export interface SiteLiveMetrics {
-  githubStars?: number;
-  latestVersion?: string;
-  openSource?: boolean;
-  license?: string;
-  latencyMs?: number;
+  githubStars?: number | undefined;
+  latestVersion?: string | undefined;
+  openSource?: boolean | undefined;
+  license?: string | undefined;
+  latencyMs?: number | undefined;
 }
 
 export interface Site {
@@ -133,6 +134,11 @@ export interface Site {
   description?: string | null;
   descriptionEn?: string | null;
   iconKey?: string | null;
+  /**
+   * 历史图标直链字段：旧数据/导入 JSON 可能带 `icon`（完整 URL），
+   * 新写入一律走 iconKey；读取侧（冷备导出等）按 icon → iconKey 顺序兜底。
+   */
+  icon?: string | null;
   screenshotKey?: string | null;
   categoryId: Id;
   subCategoryId?: Id | null;
@@ -152,6 +158,12 @@ export interface Site {
   lastVisitedAt?: number | null;
   /** 热度分（recompute_rank 任务重算） */
   trendScore?: number;
+  /** 外部知名度分 0–100（版本化数据文件回填；0 = 未评估/无公开证据） */
+  popularityScore?: number;
+  /** 知名度来源明细；null/空 = 未评估 */
+  popularitySource?: string | null;
+  /** editorial pin：官方入口叶内排 popularity 之前 */
+  popularityPin?: boolean;
   /**
    * 软删除（回收站）戳：null/undefined=正常，非 null=已删除时刻。
    * 正常查询一律排除软删站点，只有回收站入口返回带此值的记录。
@@ -159,15 +171,15 @@ export interface Site {
   deletedAt?: number | null;
   health?: SiteHealth;
   /** 深链快速微动作（带参数直达核心能力） */
-  actions?: SiteAction[];
+  actions?: SiteAction[] | undefined;
   /** 生态与替代品（平替雷达与技术栈关系） */
-  relations?: SiteRelation[];
+  relations?: SiteRelation[] | undefined;
   /** 实时脉搏数据（GitHub Star、版本、开源协议） */
-  liveMetrics?: SiteLiveMetrics;
+  liveMetrics?: SiteLiveMetrics | undefined;
   /** 适用的场景工作台（dev | design | ai | content） */
-  workspaces?: string[];
+  workspaces?: string[] | undefined;
   /** 分面正交属性（付费模式/平台/形态/语言/场景等） */
-  facets?: Record<string, string[]>;
+  facets?: Record<string, string[]> | undefined;
   createdAt: number;
   updatedAt: number;
 }
@@ -210,7 +222,7 @@ export interface Collection {
   icon?: string | null;
   sort: number;
   enabled: boolean;
-  siteCount?: number;
+  siteCount?: number | undefined;
   createdAt: number;
   updatedAt: number;
 }
@@ -222,7 +234,7 @@ export interface CollectionItem {
 }
 export interface CollectionSiteItem extends Site {
   collectionNote?: string | null;
-  collectionSort?: number;
+  collectionSort?: number | undefined;
 }
 
 export interface TagDimension {
@@ -283,11 +295,11 @@ export interface SearchHit {
 
 /** 个性化偏好信号（由行为事件聚合而来） */
 export interface PersonalizationSignals {
-  topCategories?: Id[];
-  topTags?: string[];
-  visitedSiteIds?: Id[];
+  topCategories?: Id[] | undefined;
+  topTags?: string[] | undefined;
+  visitedSiteIds?: Id[] | undefined;
   /** 收藏过的站点清单（画像采集已久，此前从未参与排序——T17 补上消费方） */
-  favoriteSiteIds?: Id[];
+  favoriteSiteIds?: Id[] | undefined;
 }
 
 /** 参与个性化打分所需的最小站点信息 */
@@ -299,7 +311,7 @@ export interface PersonalizableSite {
 
 export interface SearchQuery {
   q: string;
-  limit?: number;
+  limit?: number | undefined;
   /**
    * 结果偏移（分页）。0 = 第一页。
    *
@@ -307,20 +319,20 @@ export interface SearchQuery {
    * 底层数据在翻页间隙被修改时可能有轻微漂移——对导航检索可接受，
    * 换取的是无需维护游标语义的简单实现。
    */
-  offset?: number;
-  categoryId?: Id;
+  offset?: number | undefined;
+  categoryId?: Id | undefined;
   /** 单个标签过滤（历史单数形态，保留向后兼容；与 tags 同时给出时两个条件都生效） */
-  tag?: string;
+  tag?: string | undefined;
   /**
    * 多标签过滤：**取交集**（站点必须同时具备全部标签）。
    *
    * 为什么是交集而不是并集：用户在标签页勾选第二个标签时，意图是「再收窄一层」
    * （设计与开源 → 既设计又开源），并集会越勾越多、与直觉相反。
    */
-  tags?: string[];
+  tags?: string[] | undefined;
   /** 多维分面正交过滤（例如 { pricing: ['free'], platform: ['web', 'ios'] }） */
-  facets?: Record<string, string[]>;
-  statuses?: SiteStatus[];
+  facets?: Record<string, string[]> | undefined;
+  statuses?: SiteStatus[] | undefined;
   /**
    * 召回通道选择。
    *
@@ -332,20 +344,20 @@ export interface SearchQuery {
    * 两者同时给出时以 mode 为准（"keyword" 强制关语义，"hybrid"/"semantic" 强制开语义），
    * 否则「mode=hybrid + disableSemantic:true」这种自相矛盾的入参会随解析顺序漂移。
    */
-  mode?: "hybrid" | "keyword" | "semantic";
+  mode?: "hybrid" | "keyword" | "semantic" | undefined;
   /** 关闭语义通道（无模型或追求极低延迟时） */
-  disableSemantic?: boolean;
+  disableSemantic?: boolean | undefined;
   /** 关闭个性化 rerank（只重排已召回站点，不增加召回） */
-  disablePersonal?: boolean;
+  disablePersonal?: boolean | undefined;
   /**
    * 关闭自动查询纠正（前端「不是这个？搜原来的」回退用；nocorrect=1）。
    * 关闭后零结果只走 didYouMean 建议，不自动重跑纠正后的查询。
    */
-  disableCorrection?: boolean;
+  disableCorrection?: boolean | undefined;
   /** 个性化：用户近来偏好；仅对四路相关性召回结果做 rerank。 */
-  personalize?: PersonalizationSignals;
+  personalize?: PersonalizationSignals | undefined;
   /** 排除的关键词（负向关键词，排除包含任一词的站点） */
-  excludedTerms?: string[];
+  excludedTerms?: string[] | undefined;
 }
 
 export interface SearchResult {
@@ -355,7 +367,7 @@ export interface SearchResult {
   semanticAvailable: boolean;
   tookMs: number;
   /** 本次分页的偏移（默认 0） */
-  offset?: number;
+  offset?: number | undefined;
   /**
    * 召回池里是否还有未展示的结果——据此渲染「加载更多」。
    *
@@ -410,7 +422,7 @@ export interface SearchResult {
   /** 自动识别的类目修饰符 (@category 或 cat:category) */
   inferredCategory?: string;
   /** 识别到的负向关键词 (-keyword) */
-  excludedTerms?: string[];
+  excludedTerms?: string[] | undefined;
   /** 零结果时的编辑距离拼写纠错建议 ("您是不是想搜...") */
   didYouMean?: string;
   /**
@@ -522,6 +534,71 @@ export function canonicalizeUrl(rawUrl: string): string {
 }
 
 /* ------------------------------------------------------------------ *
+ * 站点去重键 (Site Dedupe Key)
+ * ------------------------------------------------------------------ */
+
+const SITE_DEDUPE_DEFAULT_DOCS = new Set([
+  "index.html",
+  "index.htm",
+  "index.php",
+  "index.jsp",
+  "index.asp",
+  "index.aspx",
+  "index.shtml",
+  "default.html",
+  "default.htm",
+  "default.asp",
+  "default.aspx",
+]);
+
+/**
+ * 站点去重键：同一站点变体 URL 归一成同一个键，供入库守卫与存量合并共用。
+ *
+ * 与 `canonicalizeUrl` 的区别是**刻意更宽**：scheme 不敏感（http/https 同键）、
+ * 剥 `www.` 前缀、剥默认文档（/index.html 等）。canonicalizeUrl 保留
+ * scheme/www 是为了「精确去重与指纹比对」不误伤；去重键回答的是另一个问题
+ * ——「这两条是不是同一个站点」。
+ *
+ * 归一化口径：
+ *   - 仅 http/https；非 http(s)、带凭证（username/password）、无法解析 → ""（不参与去重）；
+ *   - 主机小写，剥一层 `www.`（其它子域不剥：docs/m 子域是不同站）；
+ *   - 默认端口（80/443）剥离，非默认端口保留；
+ *   - 路径折叠重复斜杠、去尾斜杠、剥末段默认文档；路径大小写保留（服务器可能敏感）；
+ *   - 查询串剥跟踪参数（与 canonicalizeUrl 同表 + utm_* 前缀），剩余按名排序；
+ *   - 锚点不计。
+ *
+ * 键形：`host[:port][/path][?query]`（无 scheme）。语言路径（/zh-cn 等）与根路径
+ * **不同键**——语言变体靠 store 层的标题规则合并，不靠键误杀。
+ */
+export function siteDedupeKey(rawUrl: string): string {
+  const raw = String(rawUrl ?? "").trim();
+  if (!raw) return "";
+  try {
+    const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    if (parsed.username || parsed.password) return "";
+    let host = parsed.hostname.toLowerCase();
+    if (host.startsWith("www.")) host = host.slice(4);
+    if (!host) return "";
+    let port = parsed.port;
+    if (port === "80" || port === "443") port = "";
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (segments.length > 0 && SITE_DEDUPE_DEFAULT_DOCS.has(segments[segments.length - 1]!.toLowerCase())) {
+      segments.pop();
+    }
+    const path = segments.length > 0 ? "/" + segments.join("/") : "";
+    const params = [...parsed.searchParams.entries()]
+      .filter(([k]) => !TRACKING_PARAMS.has(k.toLowerCase()) && !k.toLowerCase().startsWith("utm_"))
+      .sort(([a], [b]) => a.localeCompare(b));
+    const query = params.length > 0 ? "?" + new URLSearchParams(params).toString() : "";
+    return `${host}${port ? ":" + port : ""}${path}${query}`;
+  } catch {
+    return "";
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * 多租户团队空间与 RBAC 权限规范 (Workspaces & RBAC)
  * ------------------------------------------------------------------ */
 
@@ -532,7 +609,7 @@ export interface Workspace {
   id: string;
   name: string;
   slug: string;
-  description?: string;
+  description?: string | undefined;
   type: WorkspaceType;
   role: WorkspaceRole;
   icon?: string;
@@ -548,7 +625,7 @@ export interface WorkspaceMember {
   role: WorkspaceRole;
   joinedAt: number;
   avatar?: string;
-  email?: string;
+  email?: string | undefined;
 }
 
 export type WorkspaceAction =
@@ -559,6 +636,13 @@ export type WorkspaceAction =
   | "view_audit"
   | "delete_workspace";
 
+/**
+ * 工作区权限判定：view_audit 与 manage_members 限 owner/maintainer；
+ * edit_sites 与 manage_categories 含 member；configure_ai 与 delete_workspace 仅 owner。
+ * @param role 成员角色
+ * @param action 目标操作
+ * @returns 是否允许
+ */
 export function checkWorkspacePermission(
   role: WorkspaceRole,
   action: WorkspaceAction,

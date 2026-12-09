@@ -13,7 +13,7 @@
  */
 import { createContext, loadConfig } from "@navhub/api";
 import { createMcpHttpServer, mcpHttpOptionsFromEnv } from "./http-server.ts";
-import { TOOL_DEFS } from "../../../packages/mcp/src/tools.ts";
+import { TOOL_DEFS } from "@navhub/mcp";
 
 const HOST = process.env.NAVHUB_MCP_HTTP_HOST ?? "127.0.0.1";
 const rawPort = Number(process.env.NAVHUB_MCP_HTTP_PORT ?? 8790);
@@ -22,6 +22,7 @@ const PORT = Number.isFinite(rawPort) ? Math.max(1, Math.min(65535, Math.floor(r
 const TOKEN = process.env.NAVHUB_MCP_TOKEN ?? "";
 const ALLOW_INSECURE = process.env.NAVHUB_MCP_ALLOW_INSECURE === "true";
 
+// MCP HTTP 启动入口：装配上下文、校验启动凭据、监听指定端口。
 async function main() {
   const ctx = await createContext(loadConfig());
   const server = createMcpHttpServer(mcpHttpOptionsFromEnv(ctx));

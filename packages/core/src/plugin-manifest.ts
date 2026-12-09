@@ -225,7 +225,8 @@ export interface PluginSummary {
   boardCount: number
   widgetCount: number
   widgetTypes: string[]
-  accent?: ThemeAccent
+  // 主题未声明 accent 时摘要显式带 undefined，类型如实带 | undefined。
+  accent?: ThemeAccent | undefined
   themeTokenCount: number
   /** 主题 5 色调色板圆点（背景/主色/次色/强调色/前景），供卡片实时预览 */
   palettePreview?: string[]
@@ -444,7 +445,12 @@ const RADIUS_PATTERN = /^(\d(?:\.\d{1,2})?)rem$/
 const FORBIDDEN_CONFIG_KEYS = ['__proto__', 'constructor', 'prototype']
 export const INVISIBLE_OR_BIDI_PATTERN = /[\u00AD\u200B\u200C\u202A-\u202E\u2060\u2066-\u2069\uFEFF\uE000-\uF8FF]|(?<!\p{Extended_Pictographic})\u200D|\u200D(?!\p{Extended_Pictographic})/u
 
-function isAbsoluteHttpUrl(value: string): boolean {
+/**
+ * manifest 内的 URL 校验：比 url-host 的 isAbsoluteHttpUrl 更严——额外拒绝
+ * userinfo（插件包里带凭据的 URL 没有正当理由）。同名异义会误导调用方，
+ * 故改名消歧（2026-12-03 副本治理）；语义不变。
+ */
+function isAbsoluteHttpUrlNoCredentials(value: string): boolean {
   try {
     const u = new URL(value)
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
@@ -500,7 +506,7 @@ function readString(
 function readHttpUrl(value: unknown, path: string, errors: string[], required = false): string | undefined {
   const v = readString(value, PLUGIN_LIMITS.maxUrlLength, path, errors, { required })
   if (v === undefined) return undefined
-  if (!isAbsoluteHttpUrl(v)) {
+  if (!isAbsoluteHttpUrlNoCredentials(v)) {
     errors.push(`${path} 必须是 http/https 绝对地址`)
     return undefined
   }
@@ -1005,7 +1011,7 @@ export function validateAndCleanPluginManifest(input: unknown): PluginManifestVa
   )
   if (screenshots) {
     for (const shot of screenshots) {
-      if (!isAbsoluteHttpUrl(shot)) {
+      if (!isAbsoluteHttpUrlNoCredentials(shot)) {
         errors.push('screenshots 必须是 http/https 绝对地址')
         break
       }
@@ -1179,14 +1185,16 @@ export function checkPluginCompat(
 export interface PluginDiffSiteChange {
   url: string
   title: string
-  category?: string
+  // 站点无分类时生产侧透传 undefined，类型如实带 | undefined。
+  category?: string | undefined
   status: 'added' | 'removed' | 'modified' | 'unchanged'
   changes?: string[]
 }
 
 export interface PluginDiffThemeTokenChange {
   token: string
-  oldValue?: string
+  // modified 时旧值经索引读取（noUncheckedIndexedAccess 下为 string | undefined）。
+  oldValue?: string | undefined
   newValue?: string
   status: 'added' | 'removed' | 'modified'
 }
@@ -1199,8 +1207,9 @@ export interface PluginDiffResult {
   hasChanges: boolean
   nameChanged: boolean
   descriptionChanged: boolean
-  oldName?: string
-  newName?: string
+  // 未变更时生产侧显式写 undefined，类型如实带 | undefined。
+  oldName?: string | undefined
+  newName?: string | undefined
   // site-pack
   siteChanges?: PluginDiffSiteChange[]
   sitesAddedCount: number
@@ -1215,8 +1224,9 @@ export interface PluginDiffResult {
   widgetsRemovedCount: number
   // theme
   accentChanged: boolean
-  oldAccent?: ThemeAccent
-  newAccent?: ThemeAccent
+  // 主题未声明 accent 时为 undefined，类型如实带 | undefined。
+  oldAccent?: ThemeAccent | undefined
+  newAccent?: ThemeAccent | undefined
   tokenChanges?: PluginDiffThemeTokenChange[]
   tokensAddedCount: number
   tokensRemovedCount: number

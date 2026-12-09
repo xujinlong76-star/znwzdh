@@ -37,6 +37,10 @@ import {
 } from "@/registry/new-york/ui/select"
 import { describeDegrade } from '@/lib/degrade'
 
+/**
+ * 视频分类管理页：当前导航下的子分类列表与删除。
+ * 数据来自 /api/videos/:id。
+ */
 export default function VideoCategoriesPage() {
     const params = useParams<{ id: string }>()
     const router = useRouter()
@@ -58,6 +62,7 @@ export default function VideoCategoriesPage() {
         fetchNavigation()
     }, [params?.id, router])
 
+    // 拉取当前视频分类导航数据
     const fetchNavigation = async () => {
         if (!params?.id) return
         try {
@@ -176,6 +181,7 @@ export default function VideoCategoriesPage() {
         }
     }
 
+    // 删除指定视频子分类，整份导航 PUT 回服务端
     const deleteCategory = async (categoryId: string) => {
         if (!params?.id || !navigation) return
 
@@ -245,8 +251,8 @@ export default function VideoCategoriesPage() {
         const notice = describeDegrade(loadError)
         return (
             <div role="status" className="mx-auto max-w-xl rounded-md border border-red-200 bg-red-50 px-6 py-16 text-center dark:border-red-900 dark:bg-red-950/20">
-                <h2 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h2>
-                <p className="mb-6 text-sm text-red-600 dark:text-red-400">{notice.message}</p>
+                <h1 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h1>
+                <p className="mb-6 text-sm text-destructive-text">{notice.message}</p>
                 <Button variant="outline" onClick={() => void fetchNavigation()}>重试</Button>
             </div>
         )

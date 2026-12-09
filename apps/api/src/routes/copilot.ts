@@ -18,6 +18,7 @@ import { reserveLlmQuota, settleLlmQuota, type LlmQuotaHold } from "../llm-quota
 import { callLlm, callLlmStream, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { citationOfSite, groundCopilotReply, type CopilotCitation } from "../copilot-grounding.ts";
 import { identityTrusted, requestIdentityOf, setupSseStream, startSseHeartbeat } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /**
  * 把「客户端半路挂断」翻译成 AbortSignal，供 `callLlm` 中断模型调用。
@@ -28,9 +29,11 @@ import { identityTrusted, requestIdentityOf, setupSseStream, startSseHeartbeat }
  */
 export function bindReplyAbort(reply: FastifyReply): { signal: AbortSignal; cleanup: () => void } {
   const controller = new AbortController();
+  // 客户端断开时中止模型调用：响应未写完才 abort
   const onClose = () => {
     if (!reply.raw.writableEnded) controller.abort();
   };
+  // 摘掉 close / finish 监听器，避免 keep-alive 复用时累积
   const cleanup = () => {
     reply.raw.off("close", onClose);
     reply.raw.off("finish", cleanup);
@@ -87,6 +90,11 @@ interface CopilotRetrieval {
   failed: boolean;
 }
 
+/**
+ * 取检索用查询：空白折叠、去首尾、截断到 200 字符。
+ * @param message 用户消息
+ * @returns 检索查询
+ */
 export function retrievalQueryOf(message: string): string {
   return message.replace(/\s+/g, " ").trim().slice(0, RETRIEVAL_QUERY_MAX);
 }
@@ -280,7 +288,7 @@ interface CopilotEventDims {
 /** 一次对话请求的公共准备结果：JSON 与 SSE 两条出口吃同一份 */
 interface CopilotPrep {
   message: string;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   startedAt: number;
   identity: string | null;
   llm: ResolvedLlm;
@@ -300,9 +308,9 @@ interface CopilotPrep {
 
 interface CopilotChatInput {
   message: string;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   history: Array<{ role: "user" | "assistant"; content: string }>;
-  context: { currentQuery?: string; activeCategory?: string };
+  context: { currentQuery?: string | undefined; activeCategory?: string | undefined };
 }
 
 /**
@@ -640,6 +648,7 @@ async function streamCopilotReply(
 ): Promise<FastifyReply> {
   setupSseStream(reply);
   let closed = false;
+  // 写一条 SSE 数据帧；流已关闭时静默丢弃
   const write = (payload: CopilotFrame) => {
     if (closed) return;
     try {
@@ -648,6 +657,7 @@ async function streamCopilotReply(
       closed = true;
     }
   };
+  // 写一条 SSE 注释帧；流已关闭时静默丢弃
   const comment = (text: string) => {
     if (closed) return;
     try {
@@ -746,6 +756,7 @@ async function streamCopilotReply(
   }
 }
 
+// 注册 Copilot 路由：POST /api/copilot/chat（流式 SSE，引用校验 + 额度预留）
 export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -756,11 +767,7 @@ export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     async (req, reply) => {
     const parsed = chatSchema.safeParse(req.body);
     if (!parsed.success) {
-      reply.code(400);
-      return {
-        error: "INVALID_REQUEST",
-        message: parsed.error.issues[0]?.message || "请求参数错误",
-      };
+      return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
     }
 
     const { message, thinking, stream, history = [], context = {} } = parsed.data;
@@ -783,8 +790,7 @@ export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
        */
       if (clientSignal.aborted) {
         prep.recordCopilot("copilot_cancel", { stage: "pre_llm" });
-        reply.code(499);
-        return { ok: false, error: "请求已取消", code: "client_closed" };
+        return sendError(reply, 499, "client_closed", "请求已取消");
       }
 
       /**
@@ -852,8 +858,7 @@ export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (clientSignal.aborted) {
         const reachedLlm = canAttemptCopilotModel(prep.quotaInfo, prep.llm);
         prep.recordCopilot("copilot_cancel", { stage: reachedLlm ? "llm" : "pre_llm" });
-        reply.code(499);
-        return { ok: false, error: "请求已取消", code: "client_closed" };
+        return sendError(reply, 499, "client_closed", "请求已取消");
       }
 
       return buildFallbackBody(prep);

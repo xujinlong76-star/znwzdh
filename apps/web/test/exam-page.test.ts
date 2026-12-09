@@ -674,8 +674,8 @@ describe('备考入口标题（U-108）', () => {
     expect(page).toContain('<li key={site.id} className="min-w-0 rounded-xl border border-border bg-card">')
   })
 
-  it('对照：备考区仍现读 navigation.json「考试备考」分类 12 站，不改 navigation.json', () => {
-    // 只作对照：12 站 = 官方组 8 家 + 培训组 4 家；分区渲染留待下轮，
+  it('对照：备考区仍现读 navigation.json「考试备考」分类 8 站，不改 navigation.json', () => {
+    // 只作对照：2026-12-02 数据入库后培训组 4 家迁至题库刷题叶，考试备考叶只剩官方组 8 家；分区渲染留待下轮，
     // 此处只数总数，页面仍不硬编码站点地址。
     const nav = JSON.parse(read('src/navsphere/content/navigation.json'))
     const findById = (node: unknown, id: string): Record<string, unknown> | undefined => {
@@ -697,6 +697,7 @@ describe('备考入口标题（U-108）', () => {
       return undefined
     }
     const sub = findById(nav, 'reg-exam-prep')!
-    expect((sub.items as unknown[]).length).toBe(12)
+    // 2026-12-02 数据入库：培训/题库站迁出至题库刷题叶，考试备考叶只剩 8 个官方站
+    expect((sub.items as unknown[]).length).toBe(8)
   })
 })

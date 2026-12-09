@@ -120,7 +120,7 @@ export interface DiyShareEnvelope {
  * 深剥危险键（防原型污染）+ 循环引用检测
  * ------------------------------------------------------------------ */
 
-export interface DeepStripResult {
+interface DeepStripResult {
   /** 剥完的副本（危险键已剔除；循环分支置为 undefined，调用方见 cyclic 直接拒收） */
   value: unknown
   /** 被剔除的危险键路径，如 `customCategories[0].__proto__` */
@@ -131,12 +131,14 @@ export interface DeepStripResult {
 
 const MAX_STRIP_DEPTH = 64
 
+// 未知值是否为纯对象：原型须为 Object.prototype 或 null（数组与类实例不算）
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false
   const proto = Object.getPrototypeOf(v)
   return proto === Object.prototype || proto === null
 }
 
+// 递归剥除对象里的危险键：遇循环引用或超深嵌套记入 cyclic，被剥路径记入 stripped
 function stripDeep(
   value: unknown,
   path: string,
@@ -251,6 +253,7 @@ const CATEGORY_ITEM_SHAPE_KEYS = new Set(['id', 'title', 'href', 'icon', 'descri
  */
 export function collectUnknownKeys(config: Record<string, unknown>): string[] {
   const found: string[] = []
+  // 把发现的未知键路径记入列表，最多保留 20 条
   const push = (p: string) => {
     if (found.length < 20) found.push(p)
   }

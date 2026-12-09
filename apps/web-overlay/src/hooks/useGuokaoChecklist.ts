@@ -23,7 +23,7 @@ import {
 
 const KEY = GUOKAO_CHECKLIST_STORAGE_KEY
 
-export interface GuokaoChecklistApi {
+interface GuokaoChecklistApi {
   /** null = 还没读过本机存储（挂载前哨兵，与服务端渲染一致的未勾选视图） */
   checked: string[] | null
   /** 非 null = 本地存储读不出来：写入被拒，界面必须把原因显示出来 */
@@ -32,6 +32,10 @@ export interface GuokaoChecklistApi {
   toggle: (id: string) => boolean
 }
 
+/**
+ * 读国考清单勾选（localStorage）：解析失败或读写被拒时返回 blocked 说明，不覆盖原数据。
+ * @returns checked 已勾选项、blocked 存储不可用时的说明（可用为 null）
+ */
 export function loadGuokaoChecklistLocal(): {
   checked: string[]
   blocked: string | null
@@ -60,6 +64,11 @@ export function loadGuokaoChecklistLocal(): {
   return { checked: parseGuokaoChecklist(parsed), blocked: null }
 }
 
+/**
+ * 写国考清单勾选到 localStorage。
+ * 写失败静默（内存态仍有效，刷新丢失）。
+ * @param checked 已勾选项 id 列表
+ */
 export function saveGuokaoChecklistLocal(checked: string[]): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(checked))
@@ -68,6 +77,11 @@ export function saveGuokaoChecklistLocal(checked: string[]): void {
   }
 }
 
+/**
+ * 国考清单勾选 hook：localStorage 持久化，监听 storage 事件跨标签页同步。
+ * 存储不可用时 toggle 拒绝改动并给出 blocked 说明。
+ * @returns checked 勾选（未加载为 null）、storageBlocked 存储不可用说明、toggle 切换勾选
+ */
 export function useGuokaoChecklist(): GuokaoChecklistApi {
   const [checked, setChecked] = useState<string[] | null>(null)
   const [storageBlocked, setStorageBlocked] = useState<string | null>(null)

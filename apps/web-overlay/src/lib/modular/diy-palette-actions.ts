@@ -15,7 +15,7 @@ import type { DIYPreset } from './diy-presets'
 
 export type DiyPaletteActionId = 'edit' | 'preset' | 'share' | 'import' | 'reset'
 
-export interface DiyPaletteActionDef {
+interface DiyPaletteActionDef {
   id: DiyPaletteActionId
   title: string
   description: string
@@ -90,20 +90,29 @@ export function matchDiyPaletteActions(
   const q = query.trim().toLowerCase()
   if (q.length < 2) return []
 
-  const hits = DIY_PALETTE_ACTION_DEFS.filter((def) =>
-    def.keywords.some((k) => {
+  const hits = DIY_PALETTE_ACTION_DEFS.filter((def) => {
+    // 预设 def 多一条命中路：查询直接点名某个预设（`极简` / `zen` / 全名），
+    // 哪怕没命中「预设」等 def 关键词（search-command-panel-1130：`>` 命令
+    // 模式要求按预设名过滤，旧实现只认 def 关键词，`>极简` 恒为空）。
+    if (def.id === 'preset' && presets.some((p) => p.name.toLowerCase().includes(q))) {
+      return true
+    }
+    return def.keywords.some((k) => {
       const kw = k.toLowerCase()
       // 查询包含关键词，或关键词以查询开头（前缀补全）；
       // 不用「关键词包含查询」：否则 "reset" 会误命中 "preset"（preset 包含 reset）
       return q.includes(kw) || kw.startsWith(q)
-    }),
-  )
+    })
+  })
   if (hits.length === 0) return []
 
   const items: DiyPaletteActionItem[] = []
   for (const def of hits) {
     if (def.id === 'preset') {
-      for (const preset of presets) {
+      // 点名了某个预设就只列命中的那几个；没点名（如 `预设`）保留全部 4 个
+      //（旧行为：空态与结果面板里「预设」一词要列出全部预设）。
+      const named = presets.filter((preset) => preset.name.toLowerCase().includes(q))
+      for (const preset of named.length > 0 ? named : presets) {
         items.push({
           key: `preset-${preset.id}`,
           actionId: 'preset',

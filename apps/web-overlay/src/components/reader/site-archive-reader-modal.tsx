@@ -12,6 +12,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { buildExportableArchiveHtml } from '@/lib/sanitize'
 import {
   BookOpen,
   Download,
@@ -50,6 +51,13 @@ type ReaderTheme = 'light' | 'sepia' | 'dark' | 'green'
 type FontSize = 'sm' | 'base' | 'lg'
 type FontFamily = 'sans' | 'serif' | 'mono'
 
+/**
+ * 站点存档阅读器弹窗：展示 SingleFile 离线存档，支持主题 / 字号 / 字体切换与下载。
+ * @param site 存档所属站点
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @returns 存档阅读器弹窗
+ */
 export function SiteArchiveReaderModal({
   site,
   open,
@@ -139,7 +147,9 @@ export function SiteArchiveReaderModal({
   // SingleFile 离线文件下载 (.html)
   const handleDownloadSingleFile = () => {
     if (!archive) return
-    const blob = new Blob([archive.htmlContent || ''], { type: 'text/html;charset=utf-8' })
+    // R12：导出前经唯一净化入口 lib/sanitize.ts（DOMPurify + CSP meta），
+    // 不再直接 Blob 导出原始 htmlContent（快照正则清洗可被 mXSS 绕过）。
+    const blob = new Blob([buildExportableArchiveHtml(archive.htmlContent || '')], { type: 'text/html;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

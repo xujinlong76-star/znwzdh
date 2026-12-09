@@ -33,7 +33,7 @@ import { safeHref } from '@/lib/safe-url'
  * revalidate=60：与市场页同档，低频变更内容走 Data Cache。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 type HubPluginsResponse = { items: unknown[]; total: number }
 
@@ -49,6 +49,7 @@ async function loadKindTotals(): Promise<Map<MarketplaceKind, number> | null> {
   return new Map(entries.map(([kind, total]) => [kind, total as number]))
 }
 
+// 插件分类浏览页元信息。
 export async function generateMetadata(): Promise<Metadata> {
   const title = '插件分类浏览'
   const description =
@@ -61,6 +62,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 插件分类浏览页：按类型/主题/标签给可分享的市场筛选入口。
+ *
+ * 数据来源：loadKindTotals（各类型插件数量）。
+ */
 export default async function MarketplaceCategoriesPage() {
   const totals = await loadKindTotals()
 
@@ -83,13 +89,13 @@ export default async function MarketplaceCategoriesPage() {
             （/marketplace?kind=… 或 ?q=…），点开即对应筛选视图。
           </p>
           <nav aria-label="插件市场入口" className="flex flex-wrap items-center gap-3 text-xs pt-1">
-            <Link href="/marketplace" className="text-primary hover:underline">
+            <Link href="/marketplace" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
               全部插件
             </Link>
             <span className="text-border" aria-hidden>
               ·
             </span>
-            <Link href="/marketplace?sort=popular" className="text-primary hover:underline">
+            <Link href="/marketplace?sort=popular" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
               安装量榜
             </Link>
           </nav>

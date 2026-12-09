@@ -45,7 +45,7 @@ const headersFor = (identity: string) => ({
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-me-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "me.db"), identitySecret: SECRET }),
+    loadConfig({ ...base, sqlitePath: join(dir, "me.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
   );
   app = await buildServer(ctx);
   await app.ready();
@@ -113,7 +113,7 @@ describe("/api/me/profile 邮箱绑定（T3）", () => {
       payload: { email: "taken@example.com" },
     });
     expect(conflict.statusCode).toBe(409);
-    expect(conflict.json().error).toContain("已绑定其他账号");
+    expect(conflict.json().message).toContain("已绑定其他账号");
   });
 
   it("非法邮箱格式 -> 400", async () => {
@@ -532,7 +532,7 @@ describe("/api/me/merge", () => {
       payload: { anonId: ANON },
     });
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toContain("匿名身份签名");
+    expect(res.json().message).toContain("匿名身份签名");
   });
 
   it("签名齐全 -> 合并匿名数据并返回统计", async () => {

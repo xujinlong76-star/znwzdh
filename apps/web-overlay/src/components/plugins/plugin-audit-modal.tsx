@@ -4,11 +4,8 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Badge } from '@/components/ui/badge'
 import { CheckCircle2, CircleAlert, ExternalLink, MinusCircle, ShieldCheck } from 'lucide-react'
 import { fetchPluginAudit, type HubPluginAuditReport, type HubPluginItem } from '@/lib/navhub-api'
@@ -21,7 +18,7 @@ import {
 } from '@/lib/plugins/audit-report-view'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 
-export interface PluginAuditModalProps {
+interface PluginAuditModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   plugin: HubPluginItem
@@ -49,6 +46,13 @@ const TONE_ICON_CLASS: Record<AuditLevelTone, string> = {
   bad: 'bg-red-500/10 text-red-700 dark:text-red-400',
 }
 
+/**
+ * 插件审计弹窗：展示 AI 审计报告（检查项、分维度得分与等级）。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param plugin 待审计的插件
+ * @returns 插件审计弹窗；报告拉不到时降级到摘要视图
+ */
 export function PluginAuditModal({ open, onOpenChange, plugin }: PluginAuditModalProps) {
   const [report, setReport] = useState<HubPluginAuditReport | null>(null)
   const [reportState, setReportState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -91,25 +95,24 @@ export function PluginAuditModal({ open, onOpenChange, plugin }: PluginAuditModa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
+      <AccessibleDialogContent
         className="max-w-md p-4 sm:p-5 glass-surface border-border/80 shadow-2xl rounded-2xl"
         onClick={(e) => e.stopPropagation()}
-      >
-        <DialogHeader className="space-y-1 pb-2 border-b border-border/50">
-          <div className="flex items-center gap-2">
-            <div className={`p-2 rounded-xl ${TONE_ICON_CLASS[view.levelTone]}`}>
+        headerClassName="space-y-1 pb-2 border-b border-border/50"
+        title={
+          <span className="flex items-center gap-2">
+            <span className={`p-2 rounded-xl ${TONE_ICON_CLASS[view.levelTone]}`}>
               <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-base font-bold">AI 智能严审认证报告</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {risky
-                  ? `插件「${plugin.name}」的审计报告存在风险项，安装前请仔细甄别`
-                  : `插件「${plugin.name}」已通过山羊胡全自动代码沙盒与合规性审查`}
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+            </span>
+            AI 智能严审认证报告
+          </span>
+        }
+        description={
+          risky
+            ? `插件「${plugin.name}」的审计报告存在风险项，安装前请仔细甄别`
+            : `插件「${plugin.name}」已通过山羊胡全自动代码沙盒与合规性审查`
+        }
+      >
 
         <div className="py-2 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-muted/40 border border-border/60">
@@ -217,7 +220,7 @@ export function PluginAuditModal({ open, onOpenChange, plugin }: PluginAuditModa
             </Link>
           </div>
         </div>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

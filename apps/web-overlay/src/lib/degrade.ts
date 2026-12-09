@@ -49,6 +49,7 @@ export function isAbort(error: unknown): boolean {
   )
 }
 
+// 从任意错误值里取原始消息：Error 取 message，字符串直返，其余返回空串
 function rawMessage(error: unknown): string {
   if (error instanceof Error && error.message.trim()) return error.message.trim()
   if (typeof error === "string" && error.trim()) return error.trim()
@@ -63,6 +64,7 @@ function rawMessage(error: unknown): string {
  */
 const ENGLISH_NETWORK_ERROR = /failed to fetch|fetch failed|networkerror|network request failed|load failed|net::err|err_network/i
 
+// 消息是否匹配英文网络错误特征（Failed to fetch 等），用于降级提示的语言分支
 function isEnglishNetworkError(message: string): boolean {
   return ENGLISH_NETWORK_ERROR.test(message.trim())
 }

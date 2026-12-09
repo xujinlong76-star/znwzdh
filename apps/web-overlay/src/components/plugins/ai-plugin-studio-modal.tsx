@@ -13,7 +13,8 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Button } from '@/registry/new-york/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -53,7 +54,7 @@ import { StudioSandboxPanel } from './studio-sandbox-panel'
 import { StudioJsonPanel } from './studio-json-panel'
 import { StudioHealthPanel } from './studio-health-panel'
 
-export interface AiPluginStudioModalProps {
+interface AiPluginStudioModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialPrompt?: string
@@ -83,6 +84,17 @@ const PRESET_IDEAS = [
   { icon: '🛠️', label: '离线极客微工具集合', kind: 'site-pack' as const, prompt: '收录支持断网离线运行的开发者轻量微工具（Base64 编解码、JSON 格式化、JWT 验签与色彩取色器）。' },
 ]
 
+/**
+ * AI 插件工作室弹窗：用自然语言描述生成插件清单，可编辑后发布；也支持按已有清单继续编辑。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param initialPrompt 初始描述文字
+ * @param initialKind 初始插件类型
+ * @param initialManifest 待编辑的已有清单
+ * @param initialSlug 待编辑插件的 slug
+ * @param onPublished 发布成功后的回调
+ * @returns AI 插件工作室弹窗
+ */
 export function AiPluginStudioModal({
   open,
   onOpenChange,
@@ -433,28 +445,24 @@ export function AiPluginStudioModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[88vh] sm:h-[88vh] max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background border-border shadow-2xl">
-        {/* 顶部标题栏 */}
-        <DialogHeader className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border bg-card/60 backdrop-blur-md flex-shrink-0 flex flex-row items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-primary/30 to-violet-500/20 border border-primary/40 flex items-center justify-center text-primary shadow-sm">
+      <AccessibleDialogContent
+        className="max-w-5xl h-[88vh] sm:h-[88vh] max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background border-border shadow-2xl"
+        headerClassName="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border bg-card/60 backdrop-blur-md flex-shrink-0 flex flex-row items-center justify-between"
+        title={
+          <span className="flex items-center gap-3">
+            <span className="h-9 w-9 rounded-xl bg-gradient-to-tr from-primary/30 to-violet-500/20 border border-primary/40 flex items-center justify-center text-primary shadow-sm">
               <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <DialogTitle className="text-base font-semibold tracking-tight">
-                  AI 智能插件工坊 (AI Plugin Studio)
-                </DialogTitle>
-                <Badge variant="outline" className="text-[10px] font-mono border-primary/30 text-primary bg-primary/5">
-                  {generationModel ? `${generationModel} 驱动` : 'AI 驱动 · 模型以中枢回报为准'}
-                </Badge>
-              </div>
-              <DialogDescription className="text-xs text-muted-foreground">
-                自然语言规划 · 100% 声明式沙箱预览 · 多轮自然语言微调 · 一键提交插件市场
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+            </span>
+            <span className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              AI 智能插件工坊 (AI Plugin Studio)
+              <Badge variant="outline" className="text-[10px] font-mono border-primary/30 text-primary bg-primary/5">
+                {generationModel ? `${generationModel} 驱动` : 'AI 驱动 · 模型以中枢回报为准'}
+              </Badge>
+            </span>
+          </span>
+        }
+        description="自然语言规划 · 100% 声明式沙箱预览 · 多轮自然语言微调 · 一键提交插件市场"
+      >
 
         {/* 主体工作台：左右双栏布局 */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
@@ -1032,7 +1040,7 @@ export function AiPluginStudioModal({
             </div>
           </div>
         </div>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

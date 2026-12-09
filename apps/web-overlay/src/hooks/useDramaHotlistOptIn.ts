@@ -7,6 +7,10 @@
 import { useEffect, useState } from 'react'
 import { readDramaHotlistOptIn, DRAMA_OPT_IN_STORAGE_KEY } from '@/lib/modular/workspace-presets'
 
+/**
+ * 读短剧热榜加入开关：存于 localStorage，监听 storage 与自定义事件跨组件同步。
+ * @returns 是否已加入短剧热榜
+ */
 export function useDramaHotlistOptIn(): boolean {
   const [optIn, setOptIn] = useState(false)
 

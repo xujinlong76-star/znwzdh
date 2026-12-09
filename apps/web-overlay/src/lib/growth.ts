@@ -123,6 +123,10 @@ export const REPEAT_LIMIT = 5
 export const CATEGORY_NEW_XP = 15
 export const IDLE_XP_PER_MINUTE = 1
 export const IDLE_DAILY_CAP_MINUTES = 30
+/** 深度学习陪伴档上限分钟（31..120 分钟每 2 分钟 +1 XP；121+ 分钟无限档每 5 分钟 +1 XP） */
+export const IDLE_DEEP_CAP_MINUTES = 120
+export const IDLE_POMODORO_XP = 15
+export const IDLE_POMODORO_DAILY_MAX = 8
 export const DAILY_VISIT_XP = 5
 export const PWA_CLAIM_XP = 60
 /** v1 的单一加速倍率（= v2 的装为应用身份档，保留导出给旧测试与文案） */
@@ -165,7 +169,7 @@ export const FEATURES = Object.keys(FEATURE_META) as GrowthFeature[]
 export const FREEZE_CONVERT_XP = 20
 export const FREEZE_CHEST_FULL_XP = 25
 
-export interface LevelDef {
+interface LevelDef {
   level: number
   title: string
   xp: number
@@ -180,6 +184,11 @@ export const LEVEL_TIER_LABEL: Record<LevelTierKind, string> = {
   crown: '猫冠',
 }
 
+/**
+ * 等级换徽章档位：1–4 级爪印、5–8 级铃铛、9–12 级鱼、13 级以上皇冠，count 为档内第几级。
+ * @param level 当前等级
+ * @returns 徽章档位与档内级数
+ */
 export function levelTier(level: number): { kind: LevelTierKind; count: number } {
   if (level <= 4) return { kind: 'paw', count: level }
   if (level <= 8) return { kind: 'bell', count: level - 4 }
@@ -206,7 +215,7 @@ export const LEVELS: LevelDef[] = [
   { level: 16, title: '导航守护神猫', xp: 16000 },
 ]
 
-export interface LevelUnlockHint {
+interface LevelUnlockHint {
   /** 副标题单句精炼回报钩子 */
   summary: string
   /** 下一级里程碑预告卡中展示的具体 1–2 项权益/彩蛋 */
@@ -314,6 +323,7 @@ export const LEVEL_UNLOCK_HINTS: Readonly<Record<number, LevelUnlockHint>> = {
   },
 }
 
+// 取指定等级的解锁提示：无对应提示返回 null
 export function levelUnlockHint(level: number | null): LevelUnlockHint | null {
   if (level === null) return null
   return LEVEL_UNLOCK_HINTS[level] ?? null
@@ -361,7 +371,7 @@ export interface GrowthDay {
   seasonZoneVisit: boolean
 }
 
-export interface EarnBackState {
+interface EarnBackState {
   /** 断签时被中断的连胜天数 */
   brokenStreak: number
   /** 断掉的连胜段起始日（抢救成功后恢复链锚点用） */
@@ -394,7 +404,7 @@ export interface SeasonState {
   contributionApproved: number
 }
 
-export interface SeasonFootprint {
+interface SeasonFootprint {
   index: number
   sp: number
   level: number
@@ -402,7 +412,7 @@ export interface SeasonFootprint {
   endedKey: string
 }
 
-export interface GrowthNotice {
+interface GrowthNotice {
   id: string
   kind: 'freeze' | 'earnback' | 'broken' | 'return'
   text: string
@@ -469,8 +479,18 @@ export interface GrowthProfile {
   lastSeenLevel: number
   pendingNotices: GrowthNotice[]
   lastActiveKey: string | null
+  /** 已开启的 30 分钟陪伴盲盒数量（可选字段，兼容既定档案结构） */
+  idleBoxesClaimed?: number
+  /** 赛博木鱼累计敲击次数 */
+  muyuClicks?: number
+  /** 陪伴番茄钟累计完成次数 */
+  pomodoroCompleted?: number
+  /** 当日番茄钟奖励上限记录 */
+  pomodoroDayKey?: string
+  pomodoroDayCount?: number
 }
 
+// 生成一天的空成长记录：各项经验与计数全部归零
 function emptyDay(): GrowthDay {
   return {
     xp: 0,
@@ -505,10 +525,12 @@ export interface SeasonCalendar {
   endKey: string
 }
 
+// 赛季经验换赛季等级：每 SEASON_SP_PER_LEVEL 分一级，上限 SEASON_LEVEL_COUNT 级
 export function seasonLevelOf(sp: number): number {
   return Math.min(SEASON_LEVEL_COUNT, Math.floor(sp / SEASON_SP_PER_LEVEL))
 }
 
+// 赛季满级后溢出的赛季经验换漫游节点数：未满级返回 0
 export function roamingNodesOf(sp: number): number {
   const over = sp - SEASON_LEVEL_COUNT * SEASON_SP_PER_LEVEL
   return over > 0 ? Math.floor(over / ROAMING_SP_PER_NODE) : 0
@@ -520,10 +542,16 @@ function num(x: unknown, fallback = 0): number {
   return typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : fallback
 }
 
+// 未知值转字符串数组：数组里只留字符串，其余返回空数组
 function strArr(x: unknown): string[] {
   return Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []
 }
 
+/**
+ * 解析一天的成长记录：非法值返回空记录；v1 旧记录缺 usageXp 时按 xp 全额估（只影响历史展示）。
+ * @param raw 待解析的原始记录
+ * @returns 归一化后的一天记录
+ */
 function parseDay(raw: unknown): GrowthDay {
   const base = emptyDay()
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base
@@ -751,6 +779,19 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
     pendingNotices,
     lastSeenLevel: Math.max(1, num(p.lastSeenLevel, 1)),
     lastActiveKey: typeof p.lastActiveKey === 'string' ? p.lastActiveKey : (activeDates[activeDates.length - 1] ?? null),
+    ...(typeof p.idleBoxesClaimed === 'number' && p.idleBoxesClaimed > 0
+      ? { idleBoxesClaimed: Math.floor(p.idleBoxesClaimed) }
+      : {}),
+    ...(typeof p.muyuClicks === 'number' && p.muyuClicks > 0
+      ? { muyuClicks: Math.floor(p.muyuClicks) }
+      : {}),
+    ...(typeof p.pomodoroCompleted === 'number' && p.pomodoroCompleted > 0
+      ? { pomodoroCompleted: Math.floor(p.pomodoroCompleted) }
+      : {}),
+    ...(typeof p.pomodoroDayKey === 'string' ? { pomodoroDayKey: p.pomodoroDayKey } : {}),
+    ...(typeof p.pomodoroDayCount === 'number' && p.pomodoroDayCount > 0
+      ? { pomodoroDayCount: Math.floor(p.pomodoroDayCount) }
+      : {}),
   }
   if (isV1) {
     // 收藏净增锁回填：v1 没有逐站记录，用「收藏过的站」不可知——以 features 计数
@@ -822,7 +863,7 @@ export function isV1Raw(raw: string | null): boolean {
 
 /* ---------------- 等级 ---------------- */
 
-export interface LevelProgress {
+interface LevelProgress {
   level: number
   title: string
   /** 本级门槛经验（= v1 接口 floorXp） */
@@ -835,6 +876,11 @@ export interface LevelProgress {
   progress: number
 }
 
+/**
+ * 计算当前等级进度：在 LEVELS 表里找总经验落在哪一级，返回等级、称号、下级门槛与距下级差值。
+ * @param totalXp 累计总经验
+ * @returns 等级进度
+ */
 export function levelProgress(totalXp: number): LevelProgress {
   let idx = 0
   for (let i = 0; i < LEVELS.length; i += 1) {
@@ -871,6 +917,7 @@ export function streakBonus(profile: GrowthProfile, now: Date = new Date()): num
   return Math.min(STREAK_BONUS_CAP, Math.floor(currentStreak(profile, now) / STREAK_BONUS_STEP_DAYS) * STREAK_BONUS_STEP)
 }
 
+// 当前经验倍率：身份倍率 + 连胜加成，按 0.1 步进取整后封顶（消除浮点尾差）
 export function currentMultiplier(profile: GrowthProfile, now: Date = new Date()): number {
   // 一位小数口径：先按 0.1 步进取整再封顶，消除浮点尾差（1.5 + 0.3 ≠ 1.8000000000000003）
   return Math.min(MULTIPLIER_CAP, Math.round((identityMultiplier(profile) + streakBonus(profile, now)) * 10) / 10)
@@ -882,6 +929,7 @@ function cloneProfile(p: GrowthProfile): GrowthProfile {
   return JSON.parse(JSON.stringify(p)) as GrowthProfile
 }
 
+// 取档案里某天的成长记录：没有就新建一条空记录挂上去
 function dayOf(profile: GrowthProfile, key: string): GrowthDay {
   const existing = profile.days[key]
   if (existing) return existing
@@ -890,7 +938,7 @@ function dayOf(profile: GrowthProfile, key: string): GrowthDay {
   return created
 }
 
-export type XpClass = 'usage' | 'task' | 'fixed' | 'season'
+type XpClass = 'usage' | 'task' | 'fixed' | 'season'
 
 /**
  * 统一入账：totalXp / 当日 xp / 拆分账 / 赛季 SP 镜像。
@@ -946,12 +994,14 @@ export interface AwardOpts {
   newDrama?: boolean
 }
 
-/** 入账结果（v1 接口保留） */
-export interface AwardResult {
-  profile: GrowthProfile
-  gained: number
-}
-
+/**
+ * 给一次成长行为计分：同一站点终身只奖 1 次收藏分、同站同日打开 0 分；首用/首日/重复分档计分，再乘当前倍率并受当日使用分上限 clamp。
+ * @param input 成长档案（不原地改，内部克隆）
+ * @param kind 行为类型
+ * @param opts 附加信息（站点 id、分类 id 等）
+ * @param now 当前时间，默认此刻
+ * @returns 更新后的档案与本次获得的经验
+ */
 export function awardEvent(
   input: GrowthProfile,
   kind: GrowthFeature,
@@ -1031,19 +1081,121 @@ export function awardEvent(
   return { profile, gained }
 }
 
-/** 挂机一分钟：前台停留，每分钟 +1（吃倍率、floor 取整保手感），每日原始分钟封顶 30 */
+/** 无上限挂机一分钟：
+ *  - 1..30 分钟（高效档）：每分钟 +1 XP（吃倍率）
+ *  - 31..120 分钟（深度档）：每 2 分钟 +1 XP（吃倍率）
+ *  - 121+ 分钟（全天候陪伴档）：无限继续计时，每 5 分钟 +1 XP（吃倍率）
+ *  受当日使用类上限 USAGE_DAILY_CAP 保护。
+ */
 export function awardIdleMinute(input: GrowthProfile, now: Date = new Date()): { profile: GrowthProfile; gained: number } {
   const profile = cloneProfile(input)
   const key = growthDayKey(now)
   const day = dayOf(profile, key)
   markActive(profile, key)
-  if (day.idleMinutes >= IDLE_DAILY_CAP_MINUTES) return { profile, gained: 0 }
   day.idleMinutes += 1
   profile.idleTotalMinutes += 1
+
+  let grantsXp = false
+  if (day.idleMinutes <= IDLE_DAILY_CAP_MINUTES) {
+    grantsXp = true
+  } else if (day.idleMinutes <= IDLE_DEEP_CAP_MINUTES) {
+    grantsXp = (day.idleMinutes - IDLE_DAILY_CAP_MINUTES) % 2 === 0
+  } else {
+    grantsXp = (day.idleMinutes - IDLE_DEEP_CAP_MINUTES) % 5 === 0
+  }
+
+  if (!grantsXp) return { profile, gained: 0 }
   const room = USAGE_DAILY_CAP - day.usageXp
-  const gained = Math.max(0, Math.min(Math.floor(1 * currentMultiplier(profile, now)), room))
+  const gained = Math.max(0, Math.min(Math.floor(IDLE_XP_PER_MINUTE * currentMultiplier(profile, now)), room))
   addXp(profile, day, gained, 'usage')
   return { profile, gained }
+}
+
+/** 剩余待开启的陪伴盲盒数：累计每挂机满 30 分钟掉落 1 枚 */
+export function availableIdleBoxes(profile: GrowthProfile): number {
+  const earned = Math.floor(Math.max(0, profile.idleTotalMinutes ?? 0) / 30)
+  const claimed = Math.max(0, profile.idleBoxesClaimed ?? 0)
+  return Math.max(0, earned - claimed)
+}
+
+interface IdleBoxResult {
+  ok: boolean
+  gainedXp: number
+  isCrit: boolean
+  quote: string
+}
+
+const IDLE_BOX_QUOTES = [
+  '摸鱼不忘补水，状态拉满！',
+  '专注常驻中，小猫猫给你递上一份小幸运',
+  '挂机积累成塔，灵感碎片 +1',
+  '保持在线陪跑，效率翻倍中',
+]
+
+/**
+ * 打开一枚空闲盲盒：累计挂机每满 30 分钟掉落 1 枚；基础 8–16 经验，暴击翻倍（上限 25），累计挂机满 240 分钟后暴击率从 18% 升到 36%。
+ * @param input 成长档案
+ * @param now 当前时间，默认此刻
+ * @param rng 随机数来源，默认 Math.random
+ * @returns 更新后的档案与开箱结果
+ */
+export function openIdleMysteryBox(
+  input: GrowthProfile,
+  now: Date = new Date(),
+  rng: () => number = Math.random,
+): { profile: GrowthProfile; result: IdleBoxResult } {
+  const boxes = availableIdleBoxes(input)
+  if (boxes <= 0) {
+    return {
+      profile: input,
+      result: { ok: false, gainedXp: 0, isCrit: false, quote: '累计挂机每满 30 分钟可自动掉落 1 枚陪伴盲盒' },
+    }
+  }
+  const profile = cloneProfile(input)
+  const key = growthDayKey(now)
+  const day = dayOf(profile, key)
+  markActive(profile, key)
+  profile.idleBoxesClaimed = (profile.idleBoxesClaimed ?? 0) + 1
+
+  // 累计 240 分钟解锁殿堂盲盒工坊后，暴击概率从 18% 翻倍至 36%
+  const critThreshold = profile.idleTotalMinutes >= 240 ? 0.36 : 0.18
+  const roll = Math.max(0, Math.min(0.999999, rng()))
+  const isCrit = roll < critThreshold
+  const baseXp = 8 + Math.floor(Math.max(0, Math.min(0.999999, rng())) * 9) // 8..16
+  const gainedXp = isCrit ? Math.min(25, baseXp * 2) : baseXp
+  addXp(profile, day, gainedXp, 'fixed')
+
+  const quote = IDLE_BOX_QUOTES[Math.floor(Math.max(0, Math.min(0.999999, rng())) * IDLE_BOX_QUOTES.length)]!
+  return {
+    profile,
+    result: { ok: true, gainedXp, isCrit, quote },
+  }
+}
+
+/**
+ * 完成一次番茄钟的奖励：计数 +1，当日达上限（IDLE_POMODORO_DAILY_MAX）时 0 分并标记 cappedToday。
+ * @param input 成长档案
+ * @param now 当前时间，默认此刻
+ * @returns 更新后的档案、本次得分与是否触顶
+ */
+export function completePomodoroReward(
+  input: GrowthProfile,
+  now: Date = new Date(),
+): { profile: GrowthProfile; gained: number; cappedToday: boolean } {
+  const profile = cloneProfile(input)
+  const key = growthDayKey(now)
+  const day = dayOf(profile, key)
+  markActive(profile, key)
+  profile.pomodoroCompleted = (profile.pomodoroCompleted ?? 0) + 1
+  const prevToday = profile.pomodoroDayKey === key ? (profile.pomodoroDayCount ?? 0) : 0
+  profile.pomodoroDayKey = key
+  if (prevToday >= IDLE_POMODORO_DAILY_MAX) {
+    profile.pomodoroDayCount = prevToday
+    return { profile, gained: 0, cappedToday: true }
+  }
+  profile.pomodoroDayCount = prevToday + 1
+  addXp(profile, day, IDLE_POMODORO_XP, 'fixed')
+  return { profile, gained: IDLE_POMODORO_XP, cappedToday: false }
 }
 
 /** 每日到访：每天第一次 +5（使用类，吃倍率）。是否已发只认 day.visitGranted——
@@ -1118,21 +1270,24 @@ export function recordSeasonZoneVisit(input: GrowthProfile, now: Date = new Date
   return { profile, gained: 0 }
 }
 
+// 今日已得总经验：当日无记录返回 0
 export function todayXp(profile: GrowthProfile, now: Date = new Date()): number {
   return profile.days[growthDayKey(now)]?.xp ?? 0
 }
 
+// 今日已得使用经验：当日无记录返回 0
 export function todayUsageXp(profile: GrowthProfile, now: Date = new Date()): number {
   return profile.days[growthDayKey(now)]?.usageXp ?? 0
 }
 
+// 今日累计挂机分钟：当日无记录返回 0
 export function todayIdleMinutes(profile: GrowthProfile, now: Date = new Date()): number {
   return profile.days[growthDayKey(now)]?.idleMinutes ?? 0
 }
 
 /* ---------------- 任务层：定义与状态派生 ---------------- */
 
-export interface DailyTaskDef {
+interface DailyTaskDef {
   id: string
   title: string
   hint: string
@@ -1158,6 +1313,7 @@ const DAILY_SETTLE: DailyTaskDef[] = [
   { id: 'st-custom', title: '添个自留地', hint: '添加 1 个自己的站', check: (d) => d.customSiteAdded >= 1 },
 ]
 
+// 按日期 key 做简单字符串哈希（h*31 逐字符累加，返回无符号 32 位整数）
 function hashKey(key: string): number {
   let h = 0
   for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) >>> 0
@@ -1193,11 +1349,12 @@ export function assignDailySlots(profile: GrowthProfile, key: string): NonNullab
   }
 }
 
+// 按 id 查每日任务定义：在浅层/核心 AI/核心追剧/结算四组定义里找，找不到返回 undefined
 function dailyDef(id: string): DailyTaskDef | undefined {
   return [...DAILY_SHALLOW, ...DAILY_CORE_AI, ...DAILY_CORE_DRAMA, ...DAILY_SETTLE].find((d) => d.id === id)
 }
 
-export interface DailySlotStatus {
+interface DailySlotStatus {
   slot: 'shallow' | 'core' | 'settle'
   /** 对应 DailyTaskDef 的 id（展示层直达按钮取映射用，不参与结算） */
   id: string
@@ -1207,6 +1364,12 @@ export interface DailySlotStatus {
   granted: boolean
 }
 
+/**
+ * 计算今日每日任务状态：浅层/核心/结算三槽位各取当日分配置任务，按当日记录判定完成态；三槽全完成且未开箱时宝箱可用。
+ * @param profile 成长档案
+ * @param now 当前时间，默认此刻
+ * @returns 三槽位状态、是否全完成、宝箱是否已开/可用
+ */
 export function dailyTaskStatus(profile: GrowthProfile, now: Date = new Date()): {
   slots: DailySlotStatus[]
   allDone: boolean
@@ -1252,6 +1415,7 @@ export function dailyTaskStatus(profile: GrowthProfile, now: Date = new Date()):
   return { slots, allDone, chestOpened: d.chestGranted, chestAvailable: allDone && !d.chestGranted }
 }
 
+// 取区间内每一天的记录：无记录的日子补空记录（点亮天数等统计不因缺记录漏算），上限 400 天
 function daysInRange(profile: GrowthProfile, fromKey: string, toKey: string): { key: string; day: GrowthDay }[] {
   // 区间内每一天都产出（无记录的日子给空记录）：点亮天数等按 dayStateOf 判定的
   // 统计不能因为「那天没有 days 记录」被漏计（v1 迁移档案常见 activeDates 有而 days 无）
@@ -1275,6 +1439,12 @@ export interface TaskProgress {
   xp: number
 }
 
+/**
+ * 计算本周任务进度：周一至今，w1 五日同行、w2 跨界漫游、w3 有始有终、w4 两日之约、w5 满格一天。
+ * @param profile 成长档案
+ * @param now 当前时间，默认此刻
+ * @returns 五项周任务的进度
+ */
 export function weeklyTaskStatus(profile: GrowthProfile, now: Date = new Date()): TaskProgress[] {
   const today = growthDayKey(now)
   const monday = mondayKeyOf(today)
@@ -1294,11 +1464,13 @@ export function weeklyTaskStatus(profile: GrowthProfile, now: Date = new Date())
   return defs.map((d) => ({ ...d, done: d.current >= d.target, xp: WEEKLY_TASK_XP }))
 }
 
+// 取赛季窗口内的天记录：从赛季开始日到今天（不超过赛季结束日）
 function seasonWindowDays(profile: GrowthProfile, cal: SeasonCalendar, now: Date): { key: string; day: GrowthDay }[] {
   const today = growthDayKey(now)
   return daysInRange(profile, cal.startKey, today > cal.endKey ? cal.endKey : today)
 }
 
+// 赛季窗口内最长连续点亮天数：lit/frozen/rescued 计入，休息日透明不中断，其余断链
 function seasonRunInWindow(profile: GrowthProfile, cal: SeasonCalendar, now: Date): number {
   const today = growthDayKey(now)
   const end = today > cal.endKey ? cal.endKey : today
@@ -1319,9 +1491,18 @@ function seasonRunInWindow(profile: GrowthProfile, cal: SeasonCalendar, now: Dat
   return best
 }
 
+/**
+ * 计算赛季任务进度：s1 专区常客、s2 收藏成册、s3 简报读者、s4 追剧达人、s5 AI 领航、s6 全境漫游、s7 季内长跑、s8 共建者。
+ * @param profile 成长档案
+ * @param now 当前时间，默认此刻
+ * @param cal 赛季日历，默认当前赛季
+ * @returns 八项赛季任务的进度
+ */
 export function seasonTaskStatus(profile: GrowthProfile, now: Date = new Date(), cal: SeasonCalendar = seasonCalendar(now)): TaskProgress[] {
   const days = seasonWindowDays(profile, cal, now)
+  // 赛季窗口内按给定函数求和
   const sum = (fn: (d: GrowthDay) => number) => days.reduce((s, { day }) => s + fn(day), 0)
+  // 赛季窗口内满足条件的天数
   const countDays = (fn: (d: GrowthDay) => boolean) => days.filter(({ day }) => fn(day)).length
   const catUnion = new Set(days.flatMap(({ day }) => day.categoriesVisited))
   const defs: { id: string; title: string; target: number; current: number }[] = [
@@ -1337,6 +1518,14 @@ export function seasonTaskStatus(profile: GrowthProfile, now: Date = new Date(),
   return defs.map((d) => ({ ...d, done: d.current >= d.target, xp: SEASON_TASK_XP }))
 }
 
+/**
+ * 取赛季活动的指标值：按活动窗口（赛季第几天）取天记录，再按指标类型统计收藏数/分类数/简报天数/追剧进度/短剧天数/AI 天数。
+ * @param profile 成长档案
+ * @param event 赛季活动定义
+ * @param metric 指标类型
+ * @param cal 赛季日历
+ * @returns 指标当前值
+ */
 export function eventMetricValue(profile: GrowthProfile, event: SeasonEventDef, metric: SeasonEventTaskDef['metric'], cal: SeasonCalendar): number {
   const from = keyAddDays(cal.startKey, event.dayFrom - 1)
   const to = keyAddDays(cal.startKey, event.dayTo - 1)
@@ -1359,6 +1548,7 @@ export function eventMetricValue(profile: GrowthProfile, event: SeasonEventDef, 
   }
 }
 
+// 当前赛季日正在进行的赛季活动列表
 export function activeSeasonEvents(cal: SeasonCalendar): SeasonEventDef[] {
   return SEASON_EVENTS.filter((e) => cal.dayOfSeason >= e.dayFrom && cal.dayOfSeason <= e.dayTo)
 }
@@ -1416,7 +1606,7 @@ export function rebuildSeasonSp(profile: GrowthProfile, cal: SeasonCalendar): nu
 
 /* ---------------- 结算引擎 ---------------- */
 
-export type SettleEventType =
+type SettleEventType =
   | 'freeze_used'
   | 'earnback_opened'
   | 'earnback_done'
@@ -1425,7 +1615,7 @@ export type SettleEventType =
   | 'season_level'
   | 'level_up'
 
-export interface SettleEvent {
+interface SettleEvent {
   type: SettleEventType
   detail?: string
   value?: number
@@ -1433,12 +1623,14 @@ export interface SettleEvent {
 
 const STREAK_MILESTONE_DAYS = [7, 30, 100, 200, 365]
 
+// 推送一条成长通知：同 id 去重，最多保留最新 5 条
 function pushNotice(profile: GrowthProfile, notice: GrowthNotice): void {
   if (profile.pendingNotices.some((n) => n.id === notice.id)) return
   profile.pendingNotices.push(notice)
   if (profile.pendingNotices.length > 5) profile.pendingNotices = profile.pendingNotices.slice(-5)
 }
 
+// 断链抢救（Earn Back）本周期是否可用：过去 30 天内没用过才可用
 function earnBackAvailable(profile: GrowthProfile, today: string): boolean {
   const from = keyAddDays(today, -29)
   return !profile.earnBackUses.some((k) => k >= from && k <= today)
@@ -1469,6 +1661,12 @@ function ensureLevel3Gift(profile: GrowthProfile, today: string): void {
   }
 }
 
+/**
+ * 结算连胜状态：先处理 Earn Back 的完成（达标恢复链）与过期（作废并报断链），抢救窗开着时跳过走账，其余按日状态推进结算点。
+ * @param profile 成长档案（原地改）
+ * @param now 当前时间
+ * @param events 结算事件收集器
+ */
 function settleStreak(profile: GrowthProfile, now: Date, events: SettleEvent[]): void {
   const today = growthDayKey(now)
   const yesterday = keyAddDays(today, -1)
@@ -1673,6 +1871,11 @@ function settleStreak(profile: GrowthProfile, now: Date, events: SettleEvent[]):
   profile.pureLongestStreak = Math.max(profile.pureLongestStreak, extremes.pureLongest)
 }
 
+/**
+ * 赛季滚动结算：同赛季无操作；跨到新赛季时把旧赛季的 sp/等级/漫游节点归档到历史；档案赛季比当前还新（时钟拨回）时按当前赛季重建。
+ * @param profile 成长档案（原地改）
+ * @param now 当前时间
+ */
 function settleSeasonRollover(profile: GrowthProfile, now: Date): void {
   const cal = seasonCalendar(now)
   if (profile.season.index === cal.index) return
@@ -1693,6 +1896,11 @@ function settleSeasonRollover(profile: GrowthProfile, now: Date): void {
   profile.season = { ...emptySeason(cal.index), sp: rebuildSeasonSp(profile, cal) }
 }
 
+/**
+ * 回归包结算：只发给今天真的回来的人（今日未点亮不触发），距上次活跃 ≥30 天发一次冻结卡，30 天内不再重复发。
+ * @param profile 成长档案（原地改）
+ * @param now 当前时间
+ */
 function settleReturnPack(profile: GrowthProfile, now: Date): void {
   const today = growthDayKey(now)
   // 回归包只发给「今天真的回来了」的人：今日未点亮不触发——
@@ -1718,6 +1926,7 @@ function settleReturnPack(profile: GrowthProfile, now: Date): void {
   })
 }
 
+// 发一次任务奖励：该 id 未发放时才记分并推事件，重复发放返回 false
 function grantInto(
   profile: GrowthProfile,
   day: GrowthDay,
@@ -1796,6 +2005,12 @@ function settleSeasonGrants(
   }
 }
 
+/**
+ * 结算每日/每周/回归包/赛季任务奖励：按槽位与完成态发放，已发放的不重复；每周任务跑两遍，兜住被本次其他奖励推过门槛的情况。
+ * @param profile 成长档案（原地改）
+ * @param now 当前时间
+ * @param events 结算事件收集器
+ */
 function settleTasksAndSeason(profile: GrowthProfile, now: Date, events: SettleEvent[]): void {
   const today = growthDayKey(now)
   const day = dayOf(profile, today)
@@ -1877,7 +2092,7 @@ export function settleProfile(input: GrowthProfile, now: Date = new Date()): { p
 
 /* ---------------- 宝箱（v2 表 1.5：三重保底） ---------------- */
 
-export interface ChestResult {
+interface ChestResult {
   ok: boolean
   /** 固定奖励（全清必得） */
   fixedXp: number
@@ -1941,17 +2156,62 @@ export function openDailyChest(
 
 /* ---------------- 徽章（v2 整合：套系化 + 旧章并轨） ---------------- */
 
+/** 成就徽章字形键（2026-12-01 逐枚图标：33 枚各一键，29 个 lucide 字形 + 4 枚手绘，见 badge-icon.tsx 与设计文档 growth-badge-pericon-1201/01-design.md） */
+export type BadgeIconId =
+  | 'footprints'
+  | 'navigation'
+  | 'compass'
+  | 'radar'
+  | 'cat-talk'
+  | 'map-pin'
+  | 'map'
+  | 'globe'
+  | 'grid-2x2'
+  | 'layout-grid'
+  | 'layout-dashboard'
+  | 'dual-habitat-1'
+  | 'dual-habitat-2'
+  | 'dual-habitat-3'
+  | 'popcorn'
+  | 'bookmark'
+  | 'star'
+  | 'gem'
+  | 'binoculars'
+  | 'telescope'
+  | 'orbit'
+  | 'flame'
+  | 'calendar-check'
+  | 'calendar-days'
+  | 'flame-kindling'
+  | 'infinity'
+  | 'calendar-heart'
+  | 'timer'
+  | 'hourglass'
+  | 'history'
+  | 'shield-house'
+  | 'cat'
+  | 'crown'
+
+/** 徽章稀有度：starter 粉（入门/单枚）· bronze 铜 · silver 银 · gold 金 · legend 传说 */
+export type BadgeTier = 'starter' | 'bronze' | 'silver' | 'gold' | 'legend'
+
 export interface Badge {
   id: string
   title: string
   desc: string
-  icon: string
+  icon: BadgeIconId
+  tier: BadgeTier
+  /** 本家族内的第几阶（1 起）；单枚徽章为 1 */
+  rank: number
+  /** 本家族共几阶；单枚徽章为 1 */
+  rankMax: number
   earned: boolean
   progressText: string
 }
 
 /** v1 旧口径已得徽章（迁移时快照，并轨保权益：已得永不收回） */
 export function computeV1LegacyBadges(profile: GrowthProfile, now: Date = new Date()): string[] {
+  // 取某功能的累计使用次数，缺失按 0 算
   const f = (k: GrowthFeature) => profile.features[k]?.count ?? 0
   const usedKinds = FEATURES.filter((k) => f(k) > 0).length
   const streak = currentStreak(profile, now)
@@ -1975,7 +2235,14 @@ export function computeV1LegacyBadges(profile: GrowthProfile, now: Date = new Da
   return ids
 }
 
+/**
+ * 按档案推导全部徽章：v1 旧徽章按 legacy 并轨保留，全能小猫按 v1 九种功能快照判定（v2 扩到十种后老用户徽章不被收回）。
+ * @param profile 成长档案
+ * @param now 当前时间，默认此刻
+ * @returns 徽章列表（含进度文案）
+ */
 export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Badge[] {
+  // 取某功能的累计使用次数，缺失按 0 算
   const f = (k: GrowthFeature) => profile.features[k]?.count ?? 0
   const usedKinds = FEATURES.filter((k) => f(k) > 0).length
   const legacy = new Set(profile.legacyBadgeIds)
@@ -1990,7 +2257,10 @@ export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Ba
     id: string,
     title: string,
     desc: string,
-    icon: string,
+    icon: BadgeIconId,
+    tier: BadgeTier,
+    rank: number,
+    rankMax: number,
     earned: boolean,
     cur: number,
     target: number,
@@ -2001,54 +2271,66 @@ export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Ba
     title,
     desc,
     icon,
+    tier,
+    rank,
+    rankMax,
     earned,
     progressText: earned ? '已点亮' : (progressOverride ?? `${Math.min(cur, target)} / ${target} ${unit}`),
   })
   return [
-    B('first-step', '初入小站', '用过任意一个站内功能', '🐾', usedKinds >= 1, usedKinds, 1, '种功能'),
+    B('first-step', '初入小站', '用过任意一个站内功能', 'footprints', 'starter', 1, 1, usedKinds >= 1, usedKinds, 1, '种功能'),
     // AI 领航员：铜阶对 v1「AI 小帮手」持有者自动并轨（legacy），新口径门槛 3 次
-    B('ai-navigator-1', 'AI 领航员 · 铜', '用 AI 成功找到并打开 3 个站', '🧭', f('ai_find') >= 3 || legacy.has('ai-helper'), f('ai_find'), 3, '次'),
-    B('ai-navigator-2', 'AI 领航员 · 银', '在 10 个不同的日子用过 AI 找站', '🧭', aiFindDays >= 10, aiFindDays, 10, '天'),
-    B('ai-navigator-3', 'AI 领航员 · 金', '在 30 个不同的日子用过 AI 找站', '🧭', aiFindDays >= 30, aiFindDays, 30, '天'),
-    B('cat-talk', '猫语翻译官', '和 AI 小猫聊过一次', '💬', f('ai_chat') >= 1 || legacy.has('cat-talk'), f('ai_chat'), 1, '次'),
-    B('scene-roamer-1', '场景漫游 · 铜', '打开过 5 个场景包', '🗺️', profile.scenes.length >= 5 || legacy.has('scene-explorer'), profile.scenes.length, 5, '个场景'),
-    B('scene-roamer-2', '场景漫游 · 银', '打开过 12 个场景包', '🗺️', profile.scenes.length >= 12 || legacy.has('scene-master'), profile.scenes.length, 12, '个场景'),
-    B('scene-roamer-3', '场景漫游 · 金', '打开过 24 个场景包', '🗺️', profile.scenes.length >= 24, profile.scenes.length, 24, '个场景'),
-    B('category-roamer-1', '分类漫游 · 铜', '逛过 5 个分类', '🧩', profile.categories.length >= 5 || legacy.has('category-explorer'), profile.categories.length, 5, '个分类'),
-    B('category-roamer-2', '全站通', '逛过 10 个分类', '🧩', profile.categories.length >= 10 || legacy.has('category-master'), profile.categories.length, 10, '个分类'),
-    B('category-roamer-3', '分类漫游 · 金', '逛过全站 14 个一级分类', '🧩', profile.categories.length >= 14, profile.categories.length, 14, '个分类'),
-    B('dual-habitat-1', '双栖客 · 铜', '读过 7 期简报，或追过 3 天短剧', '🎬', briefDays >= 7 || dramaDays >= 3 || legacy.has('drama-fan'), Math.max(briefDays, dramaDays), 7, '期/天', `简报 ${briefDays} / 7 期 · 追剧 ${dramaDays} / 3 天（任一达标）`),
-    B('dual-habitat-2', '双栖客 · 银', '读过 30 期简报，或推进 15 次追剧进度', '🎬', briefDays >= 30 || watchlistCount >= 15, Math.max(briefDays, watchlistCount), 30, '期/次', `简报 ${briefDays} / 30 期 · 追剧 ${watchlistCount} / 15 次（任一达标）`),
-    B('dual-habitat-3', '双栖客 · 金', '读过 100 期简报，或推进 50 次追剧进度', '🎬', briefDays >= 100 || watchlistCount >= 50, Math.max(briefDays, watchlistCount), 100, '期/次', `简报 ${briefDays} / 100 期 · 追剧 ${watchlistCount} / 50 次（任一达标）`),
-    B('drama-fan', '追剧小达人', '在 3 个不同的日子逛过短剧专区（原章保留）', '🍿', dramaDays >= 3 || legacy.has('drama-fan'), dramaDays, 3, '天'),
-    B('collector-1', '收藏家 · 铜', '收藏过 5 个站', '⭐', effectiveFav >= 5 || legacy.has('collector'), effectiveFav, 5, '个站'),
-    B('collector-2', '收藏家 · 银', '收藏过 20 个站', '⭐', effectiveFav >= 20, effectiveFav, 20, '个站'),
-    B('collector-3', '收藏家 · 金', '收藏过 60 个站', '⭐', effectiveFav >= 60, effectiveFav, 60, '个站'),
-    B('treasure-1', '百站寻宝 · 铜', '打开过 15 个不同的站', '🔍', profile.sitesOpened.length >= 15, profile.sitesOpened.length, 15, '个站'),
-    B('treasure-2', '百站寻宝 · 银', '打开过 80 个不同的站', '🔍', profile.sitesOpened.length >= 80, profile.sitesOpened.length, 80, '个站'),
-    B('treasure-3', '百站寻宝 · 金', '打开过 200 个不同的站', '🔍', profile.sitesOpened.length >= 200, profile.sitesOpened.length, 200, '个站'),
-    B('streak-3', '三日之约', '历史最长连胜 3 天', '🔥', longest >= 3 || legacy.has('streak-3'), longest, 3, '天'),
-    B('streak-7', '一周同行', '历史最长连胜 7 天', '🔥', longest >= 7 || legacy.has('streak-7'), longest, 7, '天'),
-    B('streak-30', '月度同行', '历史最长连胜 30 天', '🔥', longest >= 30, longest, 30, '天'),
-    B('streak-100', '百日同行', '历史最长连胜 100 天', '🔥', longest >= 100, longest, 100, '天'),
-    B('streak-200', '长情陪伴', '历史最长连胜 200 天', '🔥', longest >= 200, longest, 200, '天'),
-    B('streak-365', '周年同行', '历史最长连胜 365 天', '🔥', longest >= 365, longest, 365, '天'),
-    B('idle-buddy', '陪伴 · 铜', '在站里停留满 60 分钟', '⏳', profile.idleTotalMinutes >= 60 || legacy.has('idle-buddy'), profile.idleTotalMinutes, 60, '分钟'),
-    B('idle-2', '陪伴 · 银', '在站里停留满 600 分钟', '⏳', profile.idleTotalMinutes >= 600, profile.idleTotalMinutes, 600, '分钟'),
-    B('idle-3', '陪伴 · 金', '在站里停留满 3000 分钟', '⏳', profile.idleTotalMinutes >= 3000, profile.idleTotalMinutes, 3000, '分钟'),
-    B('homepage-guardian', '首页守护者', '把小站设为浏览器首页（或装为应用）', '🏠', !!profile.homepageClaimedAt || !!profile.pwaInstalledAt || legacy.has('homepage-guardian'), profile.homepageClaimedAt || profile.pwaInstalledAt ? 1 : 0, 1, '次'),
-    B('catalog-master', '全能小猫', '站内 10 种功能全部用过', '📚', usedKinds >= FEATURES.length || legacy.has('catalog-master'), usedKinds, FEATURES.length, '种功能'),
+    B('ai-navigator-1', 'AI 领航员 · 铜', '用 AI 成功找到并打开 3 个站', 'navigation', 'bronze', 1, 3, f('ai_find') >= 3 || legacy.has('ai-helper'), f('ai_find'), 3, '次'),
+    B('ai-navigator-2', 'AI 领航员 · 银', '在 10 个不同的日子用过 AI 找站', 'compass', 'silver', 2, 3, aiFindDays >= 10, aiFindDays, 10, '天'),
+    B('ai-navigator-3', 'AI 领航员 · 金', '在 30 个不同的日子用过 AI 找站', 'radar', 'gold', 3, 3, aiFindDays >= 30, aiFindDays, 30, '天'),
+    B('cat-talk', '猫语翻译官', '和 AI 小猫聊过一次', 'cat-talk', 'starter', 1, 1, f('ai_chat') >= 1 || legacy.has('cat-talk'), f('ai_chat'), 1, '次'),
+    B('scene-roamer-1', '场景漫游 · 铜', '打开过 5 个场景包', 'map-pin', 'bronze', 1, 3, profile.scenes.length >= 5 || legacy.has('scene-explorer'), profile.scenes.length, 5, '个场景'),
+    B('scene-roamer-2', '场景漫游 · 银', '打开过 12 个场景包', 'map', 'silver', 2, 3, profile.scenes.length >= 12 || legacy.has('scene-master'), profile.scenes.length, 12, '个场景'),
+    B('scene-roamer-3', '场景漫游 · 金', '打开过 24 个场景包', 'globe', 'gold', 3, 3, profile.scenes.length >= 24, profile.scenes.length, 24, '个场景'),
+    B('category-roamer-1', '分类漫游 · 铜', '逛过 5 个分类', 'grid-2x2', 'bronze', 1, 3, profile.categories.length >= 5 || legacy.has('category-explorer'), profile.categories.length, 5, '个分类'),
+    B('category-roamer-2', '全站通', '逛过 10 个分类', 'layout-grid', 'silver', 2, 3, profile.categories.length >= 10 || legacy.has('category-master'), profile.categories.length, 10, '个分类'),
+    B('category-roamer-3', '分类漫游 · 金', '逛过全站 14 个一级分类', 'layout-dashboard', 'gold', 3, 3, profile.categories.length >= 14, profile.categories.length, 14, '个分类'),
+    B('dual-habitat-1', '双栖客 · 铜', '读过 7 期简报，或追过 3 天短剧', 'dual-habitat-1', 'bronze', 1, 3, briefDays >= 7 || dramaDays >= 3 || legacy.has('drama-fan'), Math.max(briefDays, dramaDays), 7, '期/天', `简报 ${briefDays} / 7 期 · 追剧 ${dramaDays} / 3 天（任一达标）`),
+    B('dual-habitat-2', '双栖客 · 银', '读过 30 期简报，或推进 15 次追剧进度', 'dual-habitat-2', 'silver', 2, 3, briefDays >= 30 || watchlistCount >= 15, Math.max(briefDays, watchlistCount), 30, '期/次', `简报 ${briefDays} / 30 期 · 追剧 ${watchlistCount} / 15 次（任一达标）`),
+    B('dual-habitat-3', '双栖客 · 金', '读过 100 期简报，或推进 50 次追剧进度', 'dual-habitat-3', 'gold', 3, 3, briefDays >= 100 || watchlistCount >= 50, Math.max(briefDays, watchlistCount), 100, '期/次', `简报 ${briefDays} / 100 期 · 追剧 ${watchlistCount} / 50 次（任一达标）`),
+    B('drama-fan', '追剧小达人', '在 3 个不同的日子逛过短剧专区（原章保留）', 'popcorn', 'starter', 1, 1, dramaDays >= 3 || legacy.has('drama-fan'), dramaDays, 3, '天'),
+    B('collector-1', '收藏家 · 铜', '收藏过 5 个站', 'bookmark', 'bronze', 1, 3, effectiveFav >= 5 || legacy.has('collector'), effectiveFav, 5, '个站'),
+    B('collector-2', '收藏家 · 银', '收藏过 20 个站', 'star', 'silver', 2, 3, effectiveFav >= 20, effectiveFav, 20, '个站'),
+    B('collector-3', '收藏家 · 金', '收藏过 60 个站', 'gem', 'gold', 3, 3, effectiveFav >= 60, effectiveFav, 60, '个站'),
+    B('treasure-1', '百站寻宝 · 铜', '打开过 15 个不同的站', 'binoculars', 'bronze', 1, 3, profile.sitesOpened.length >= 15, profile.sitesOpened.length, 15, '个站'),
+    B('treasure-2', '百站寻宝 · 银', '打开过 80 个不同的站', 'telescope', 'silver', 2, 3, profile.sitesOpened.length >= 80, profile.sitesOpened.length, 80, '个站'),
+    B('treasure-3', '百站寻宝 · 金', '打开过 200 个不同的站', 'orbit', 'gold', 3, 3, profile.sitesOpened.length >= 200, profile.sitesOpened.length, 200, '个站'),
+    B('streak-3', '三日之约', '历史最长连胜 3 天', 'flame', 'bronze', 1, 6, longest >= 3 || legacy.has('streak-3'), longest, 3, '天'),
+    B('streak-7', '一周同行', '历史最长连胜 7 天', 'calendar-check', 'silver', 2, 6, longest >= 7 || legacy.has('streak-7'), longest, 7, '天'),
+    B('streak-30', '月度同行', '历史最长连胜 30 天', 'calendar-days', 'gold', 3, 6, longest >= 30, longest, 30, '天'),
+    B('streak-100', '百日同行', '历史最长连胜 100 天', 'flame-kindling', 'gold', 4, 6, longest >= 100, longest, 100, '天'),
+    B('streak-200', '长情陪伴', '历史最长连胜 200 天', 'infinity', 'legend', 5, 6, longest >= 200, longest, 200, '天'),
+    B('streak-365', '周年同行', '历史最长连胜 365 天', 'calendar-heart', 'legend', 6, 6, longest >= 365, longest, 365, '天'),
+    B('idle-buddy', '陪伴 · 铜', '在站里停留满 60 分钟', 'timer', 'bronze', 1, 3, profile.idleTotalMinutes >= 60 || legacy.has('idle-buddy'), profile.idleTotalMinutes, 60, '分钟'),
+    B('idle-2', '陪伴 · 银', '在站里停留满 600 分钟', 'hourglass', 'silver', 2, 3, profile.idleTotalMinutes >= 600, profile.idleTotalMinutes, 600, '分钟'),
+    B('idle-3', '陪伴 · 金', '在站里停留满 3000 分钟', 'history', 'gold', 3, 3, profile.idleTotalMinutes >= 3000, profile.idleTotalMinutes, 3000, '分钟'),
+    B('homepage-guardian', '首页守护者', '把小站设为浏览器首页（或装为应用）', 'shield-house', 'starter', 1, 1, !!profile.homepageClaimedAt || !!profile.pwaInstalledAt || legacy.has('homepage-guardian'), profile.homepageClaimedAt || profile.pwaInstalledAt ? 1 : 0, 1, '次'),
+    B('catalog-master', '全能小猫', '站内 10 种功能全部用过', 'cat', 'legend', 1, 1, usedKinds >= FEATURES.length || legacy.has('catalog-master'), usedKinds, FEATURES.length, '种功能'),
     {
       id: 'pioneer-legend',
       title: '初代传说',
       desc: '新版成长体系上线前就已达到 Lv8 的老朋友（绝版）',
-      icon: '👑',
+      icon: 'crown',
+      tier: 'legend',
+      rank: 1,
+      rankMax: 1,
       earned: profile.pioneerLegend,
       progressText: profile.pioneerLegend ? '已点亮 · 绝版' : '绝版徽章，不可再得',
     },
   ]
 }
 
+/**
+ * 回归包任务状态：7 天窗口内的 r1 到访 3 天、r2 读 2 期简报、r3 收藏 1 个站，各任务进度与是否已发放。
+ * @param profile 成长档案
+ * @param now 当前时间，默认此刻
+ * @returns 回归包是否有效与三项任务状态
+ */
 export function returnPackStatus(profile: GrowthProfile, now: Date = new Date()): {
   active: boolean
   tasks: (TaskProgress & { granted: boolean })[]
@@ -2073,18 +2355,25 @@ export function returnPackStatus(profile: GrowthProfile, now: Date = new Date())
 
 /* ---------------- 新手链（D1–D7，只引导不发分） ---------------- */
 
-export interface RookieTaskStatus {
+interface RookieTaskStatus {
   day: number
   id: string
   title: string
   done: boolean
 }
 
+/**
+ * 新手 7 日任务状态：建档 7 天内有效，chainDay 为第几天；d1 打开站+读简报+收藏、d2 AI 找站、d3 设首页或装应用、d4 追剧或逛分类、d5 收藏或追剧进度、d6 看成长档案、d7 周任务加开宝箱。
+ * @param profile 成长档案
+ * @param now 当前时间，默认此刻
+ * @returns 是否有效、当前第几天与七项任务状态
+ */
 export function rookieStatus(profile: GrowthProfile, now: Date = new Date()): {
   active: boolean
   chainDay: number
   tasks: RookieTaskStatus[]
 } {
+  // 取某功能的累计使用次数，缺失按 0 算
   const f = (k: GrowthFeature) => profile.features[k]?.count ?? 0
   const createdKey = growthDayKey(new Date(profile.createdAt))
   const today = growthDayKey(now)
@@ -2131,7 +2420,7 @@ export function heatmapCells(profile: GrowthProfile, now: Date = new Date(), wee
   return cells
 }
 
-export interface GrowthSummary {
+interface GrowthSummary {
   level: number
   title: string
   tier: string
@@ -2165,7 +2454,7 @@ export function growthSummary(profile: GrowthProfile, now: Date = new Date()): G
  * 它已同步到云端；导入时服务端不回写它（见 /api/me/import）。
  * profile 是本机档案原文，供用户留档；摘要字段让备份不用解析全文也能核对。
  */
-export interface GrowthExportSnapshot {
+interface GrowthExportSnapshot {
   scope: 'local-only'
   source: 'browser-localStorage'
   note: string
@@ -2182,6 +2471,11 @@ export interface GrowthExportSnapshot {
 export const GROWTH_SNAPSHOT_NOTE =
   '成长档案只保存在这台设备的浏览器里（localStorage），不回传服务端；本快照是导出时从本机读取的备份存档，导入时不会写回服务端，换设备后需在本机重新积累。'
 
+/**
+ * 生成成长档案导出快照：仅浏览器本地来源，含等级/称号/总经验/连胜/冻结卡与完整档案。
+ * @param now 当前时间，默认此刻
+ * @returns 导出快照
+ */
 export function buildGrowthExportSnapshot(now: Date = new Date()): GrowthExportSnapshot {
   const profile = loadGrowthProfile()
   const summary = growthSummary(profile, now)
@@ -2214,6 +2508,7 @@ function emitSettleEvents(events: SettleEvent[]): void {
   }
 }
 
+// 保存成长档案到 localStorage：同时写摘要键并派发更新事件；存储不可用时静默
 export function saveGrowthProfile(profile: GrowthProfile): void {
   if (typeof window === 'undefined') return
   try {
@@ -2225,6 +2520,10 @@ export function saveGrowthProfile(profile: GrowthProfile): void {
   }
 }
 
+/**
+ * 加载成长档案：v1 原始档案先备份再迁移解析，结算后有变化就保存并派发事件；无摘要键时补写；异常返回空档案。
+ * @returns 结算后的成长档案
+ */
 export function loadGrowthProfile(): GrowthProfile {
   if (typeof window === 'undefined') return emptyProfile()
   try {
@@ -2276,14 +2575,20 @@ function mutate(
   return { profile, gained }
 }
 
+// 记录一次成长事件并返回更新后的档案
 export function recordGrowthEvent(kind: GrowthFeature, opts: AwardOpts = {}): GrowthProfile {
   return mutate((p) => awardEvent(p, kind, opts), { feature: kind }).profile
 }
 
+// 记录一分钟挂机并返回更新后的档案
 export function recordIdleMinute(): GrowthProfile {
   return mutate((p) => awardIdleMinute(p), { feature: 'idle' }).profile
 }
 
+/**
+ * 每日到访记一次：当日已发过到访分直接返回原档案，否则记分并上报连胜点亮事件。
+ * @returns 更新后的成长档案
+ */
 export function recordDailyVisitOnce(): GrowthProfile {
   const base = loadGrowthProfile()
   const key = growthDayKey(new Date())
@@ -2294,27 +2599,37 @@ export function recordDailyVisitOnce(): GrowthProfile {
   return r.profile
 }
 
+// 领取设为首页奖励：返回更新后的档案与本次获得的经验
 export function claimHomepage(): { profile: GrowthProfile; gained: number } {
   const r = mutate((p) => claimHomepageReward(p), { feature: 'homepage' })
   return { profile: r.profile, gained: r.gained }
 }
 
+// 领取 PWA 安装奖励并返回更新后的档案
 export function claimPwaInstallAction(): GrowthProfile {
   return mutate((p) => claimPwaInstall(p), { feature: 'pwa_install' }).profile
 }
 
+// 记录一次添加自定义站点并返回更新后的档案
 export function recordCustomSiteAddedAction(): GrowthProfile {
   return mutate((p) => recordCustomSiteAdded(p)).profile
 }
 
+// 记录一次页面访问并返回更新后的档案
 export function recordPageVisitAction(page: string): GrowthProfile {
   return mutate((p) => recordPageVisit(p, page)).profile
 }
 
+// 记录一次赛季专区访问并返回更新后的档案
 export function recordSeasonZoneVisitAction(): GrowthProfile {
   return mutate((p) => recordSeasonZoneVisit(p)).profile
 }
 
+/**
+ * 打开每日全清宝箱：先开箱再结算，有变化才保存；开箱成功上报开箱事件。
+ * @param rng 随机数来源，默认 Math.random
+ * @returns 更新后的档案与开箱结果
+ */
 export function openDailyChestAction(rng?: () => number): { profile: GrowthProfile; result: ChestResult } {
   const base = loadGrowthProfile()
   const before = JSON.stringify(base)
@@ -2354,6 +2669,7 @@ export function setRestWeekdayAction(weekday: number): { profile: GrowthProfile;
   return { profile, ok: true }
 }
 
+// 关闭一条成长通知：按 id 移除并保存，无此 id 时原样返回
 export function dismissNoticeAction(id: string): GrowthProfile {
   const base = loadGrowthProfile()
   if (!base.pendingNotices.some((n) => n.id === id)) return base
@@ -2362,6 +2678,7 @@ export function dismissNoticeAction(id: string): GrowthProfile {
   return next
 }
 
+// 标记新手面板已看过：已标记时原样返回，否则写 true 并保存
 export function markRookiePanelSeenAction(): GrowthProfile {
   const base = loadGrowthProfile()
   if (base.rookiePanelSeen) return base
@@ -2375,6 +2692,54 @@ export function markMemberSeenAction(seen: boolean): GrowthProfile {
   const base = loadGrowthProfile()
   if (base.memberSeen === seen) return base
   const next: GrowthProfile = { ...base, memberSeen: seen }
+  saveGrowthProfile(next)
+  return next
+}
+
+/**
+ * 打开一枚空闲盲盒（带持久化）：开箱后结算，有变化才保存；开箱成功上报经验事件。
+ * @param rng 随机数来源，默认 Math.random
+ * @returns 更新后的档案与开箱结果
+ */
+export function openIdleMysteryBoxAction(rng?: () => number): { profile: GrowthProfile; result: IdleBoxResult } {
+  const base = loadGrowthProfile()
+  const before = JSON.stringify(base)
+  const { profile: opened, result } = openIdleMysteryBox(base, new Date(), rng)
+  const { profile, events } = settleProfile(opened)
+  if (JSON.stringify(profile) !== before) {
+    saveGrowthProfile(profile)
+    emitSettleEvents(events)
+    if (result.ok) {
+      trackGrowthEvent('growth_xp_credited', { feature: 'idle_box', amount: result.gainedXp })
+    }
+  }
+  return { profile, result }
+}
+
+/**
+ * 完成一次番茄钟（带持久化）：结算后有变化才保存，得分大于 0 上报经验事件。
+ * @returns 更新后的档案、本次得分与是否触顶
+ */
+export function completePomodoroAction(): { profile: GrowthProfile; gained: number; cappedToday: boolean } {
+  const base = loadGrowthProfile()
+  const before = JSON.stringify(base)
+  const res = completePomodoroReward(base)
+  const { profile, events } = settleProfile(res.profile)
+  if (JSON.stringify(profile) !== before) {
+    saveGrowthProfile(profile)
+    emitSettleEvents(events)
+    if (res.gained > 0) {
+      trackGrowthEvent('growth_xp_credited', { feature: 'idle_pomodoro', amount: res.gained })
+    }
+  }
+  return { profile, gained: res.gained, cappedToday: res.cappedToday }
+}
+
+// 记录木鱼点击：delta 夹取到 1–50，累计到档案后保存
+export function recordMuyuClickAction(delta = 1): GrowthProfile {
+  const step = Math.max(1, Math.min(50, Math.floor(delta)))
+  const base = loadGrowthProfile()
+  const next: GrowthProfile = { ...base, muyuClicks: (base.muyuClicks ?? 0) + step }
   saveGrowthProfile(next)
   return next
 }

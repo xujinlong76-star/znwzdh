@@ -25,8 +25,8 @@ import {
  */
 
 // nodejs：SSRF 防护需要 node:dns 做解析后 IP 校验，edge runtime 不具备该能力
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const GEOCODING_ORIGIN = 'https://geocoding-api.open-meteo.com'
 const FETCH_TIMEOUT_MS = 8_000
@@ -60,6 +60,7 @@ const searchCache = new Map<string, SearchCacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
 const globalRateBucket = { windowStart: 0, used: 0 }
 
+// 取客户端 IP（优先 x-real-ip），用于限流
 function clientKey(request: Request): string {
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp.slice(0, 64)
@@ -69,6 +70,7 @@ function clientKey(request: Request): string {
   return (client || 'unknown').slice(0, 64)
 }
 
+// 全局 + 单 IP 双层限流：超量返回 true，桶表满时先清过期桶
 function rateLimited(key: string): boolean {
   const now = Date.now()
   if (now - globalRateBucket.windowStart >= RATE_WINDOW_MS) {
@@ -102,10 +104,12 @@ function rateLimited(key: string): boolean {
   return bucket.used > RATE_MAX || globalRateBucket.used > globalMax
 }
 
+// 返回统一格式的城市搜索错误 JSON
 function fail(reason: string, message: string, status: number) {
   return NextResponse.json({ ok: false, reason, message }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
+// 解析数字，非法返回 null
 function numOrNull(raw: unknown): number | null {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
   if (typeof raw === 'string' && raw.trim() !== '') {
@@ -115,6 +119,7 @@ function numOrNull(raw: unknown): number | null {
   return null
 }
 
+// 按错误类型区分 SSRF 拦截/超时/网络失败
 function reasonFromError(err: unknown): string {
   if (err instanceof SsrfBlockedError) return 'blocked'
   const name = err instanceof Error ? err.name : ''
@@ -122,6 +127,7 @@ function reasonFromError(err: unknown): string {
   return 'network'
 }
 
+// 经 guardedFetch 取地理编码 JSON，失败返回带中文原因的结果
 async function fetchJson(
   url: string,
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; reason: string; message: string }> {
@@ -188,6 +194,7 @@ function builtinMatches(query: string): SearchCandidate[] {
   return out
 }
 
+// 清洗地名：取“or”前的第一主名
 function sanitizeGeoText(raw: unknown): string {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text) return ''
@@ -195,6 +202,7 @@ function sanitizeGeoText(raw: unknown): string {
   return text.split(/\s+or\s+/i)[0]!.trim()
 }
 
+// 把地理编码原始记录转成搜索候选（缺关键字段返回 null）
 function toCandidate(raw: Record<string, unknown>): SearchCandidate | null {
   const name = sanitizeGeoText(raw.name)
   const latitude = numOrNull(raw.latitude)
@@ -223,6 +231,10 @@ function toCandidate(raw: Record<string, unknown>): SearchCandidate | null {
   }
 }
 
+/**
+ * GET /api/weather/search：按中文名或拼音搜城市（内置 + GeoNames）。
+ * 结果缓存 24 小时。
+ */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams
   const q = (sp.get('q') ?? '').trim()

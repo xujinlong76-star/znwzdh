@@ -67,11 +67,13 @@ export interface LiveTestDeps {
  */
 export function createExpect(actual: any) {
   return {
+    // 断言实际值严格等于期望值，否则抛错
     toBe(expected: any) {
       if (actual !== expected) {
         throw new Error(`断言失败: 期望值是 ${JSON.stringify(expected)}，但实际接收到的是 ${JSON.stringify(actual)}`)
       }
     },
+    // 断言实际值与期望值深度相等（JSON 序列化比对），否则抛错
     toEqual(expected: any) {
       const actStr = JSON.stringify(actual)
       const expStr = JSON.stringify(expected)
@@ -79,11 +81,13 @@ export function createExpect(actual: any) {
         throw new Error(`深度对象比对不一致: 期望 ${expStr}，实际得到 ${actStr}`)
       }
     },
+    // 断言实际数值大于给定值，否则抛错
     toBeGreaterThan(val: number) {
       if (typeof actual !== 'number' || actual <= val) {
         throw new Error(`数值断言失败: ${actual} 未大于 ${val}`)
       }
     },
+    // 断言字符串包含子串或数组包含元素，否则抛错
     toContain(sub: any) {
       if (typeof actual === 'string') {
         if (!actual.includes(String(sub))) {
@@ -97,11 +101,13 @@ export function createExpect(actual: any) {
         throw new Error(`toContain 操作数类型不支持: ${typeof actual}`)
       }
     },
+    // 断言实际值已被定义（非 undefined），否则抛错
     toBeDefined() {
       if (actual === undefined) {
         throw new Error('断言失败: 期望值被定义，但收到了 undefined')
       }
     },
+    // 断言实际函数执行时抛错，否则抛错
     toThrow() {
       if (typeof actual !== 'function') {
         throw new Error('toThrow 必须作用在函数上')
@@ -119,6 +125,7 @@ export function createExpect(actual: any) {
   }
 }
 
+// 把沙盒日志条目转成控制台行：warn/error 加级别前缀
 function toConsoleLine(entry: OpaqueLogEntry): string {
   if (entry.level === 'warn') return `[WARN] ${entry.text}`
   if (entry.level === 'error') return `[ERROR] ${entry.text}`
@@ -150,6 +157,7 @@ function applyAssertion(actual: unknown, assertion: LiveAssertion): void {
   }
 }
 
+// 拼一个全失败的测试套件结果（套件级阻塞时用，全部用例记失败）
 function failedSuite(
   suiteTitle: string,
   specs: LiveTestCaseSpec[],

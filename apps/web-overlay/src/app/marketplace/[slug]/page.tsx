@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
+import { hubGet } from '@/lib/server/hub'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import PluginDetailView from './plugin-detail-view'
@@ -25,13 +26,21 @@ import PluginDetailView from './plugin-detail-view'
  * 旧的 `?preview=1` 链接由 next.config 的 redirects 兜到 `/preview`。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须有 generateStaticParams；空数组 = 全部首次请求时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const body = await hubGet<{ items?: Array<{ slug?: string }> }>('/api/plugins?limit=1', 3600)
+  const first = body?.items?.find((p) => p?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__' }]
 }
 
+/**
+ * 插件详情页元信息：标题含插件名；取数失败给通用兜底，不抛 404。
+ *
+ * 数据来源：loadPluginDetail（按 slug 取插件详情）。
+ */
 export async function generateMetadata({
   params,
 }: {
@@ -83,6 +92,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 插件详情服务端页：miss 时 404，其余交 PluginDetailView 渲染。
+ *
+ * 数据来源：loadPluginDetail（按 slug 取插件详情）。
+ */
 export default async function PluginDetailPage({
   params,
 }: {

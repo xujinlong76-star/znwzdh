@@ -39,6 +39,7 @@ export class PgFtsStore implements FullTextStore {
   private db: PgFtsLike;
   private ready = false;
 
+// PG 全文检索用传入的 PgRunner 发查询
   constructor(db: PgFtsLike) {
     this.db = db;
   }
@@ -84,6 +85,7 @@ export class PgFtsStore implements FullTextStore {
     this.ready = true;
   }
 
+// PG 全文检索：ts_rank + 标题精确短语加分；查询语法非法时只告警一次并返回空结果
   async search(query: string, limit: number): Promise<FtsHit[]> {
     await this.init();
     if (limit <= 0) return [];
@@ -106,7 +108,9 @@ export class PgFtsStore implements FullTextStore {
       " WHERE s.enabled = TRUE",
       "   AND s.deleted_at IS NULL",
       "   AND " + vec + " @@ to_tsquery('" + CFG + "', $1)",
-      " ORDER BY score DESC, s.weight DESC, s.sort ASC",
+      // 同分决胜键与 SQLite 侧对齐（CI 基线修复批）：title/url 内容键在前，
+      // id 只兜真重复——PG 无决胜键时同分顺序由执行计划决定，跨环境不可复现。
+      " ORDER BY score DESC, s.popularity_score DESC, s.sort ASC, s.title ASC, s.url ASC, s.id ASC",
       " LIMIT $3",
     ].join(" ");
 
@@ -129,6 +133,7 @@ export class PgFtsStore implements FullTextStore {
     }
   }
 
+// tsvector 即时计算、无物化索引可重建；仅确保 GIN 索引已建
   async rebuild(): Promise<void> {
     // tsvector 是即时计算的，没有需要重建的物化索引
     await this.init();

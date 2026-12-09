@@ -14,7 +14,7 @@
 
 export const PRESET_STAGING_KEY = 'navhub_pending_workspace_preset_v1'
 
-export interface StagedWorkspacePreset {
+interface StagedWorkspacePreset {
   slug: string
   name: string
   payload: {

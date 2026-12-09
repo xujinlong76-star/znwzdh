@@ -36,6 +36,8 @@ import {
   type RecentVisit,
 } from '@/lib/offline-recent'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api'
 
 const QuickDockAllDialog = dynamic(
   () => import('@/components/home-windows/quick-dock-all-dialog').then((m) => m.QuickDockAllDialog),
@@ -108,6 +110,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   const [recentLoaded, setRecentLoaded] = useState(false)
   const [internalAllDialogOpen, setInternalAllDialogOpen] = useState(false)
   const allDialogOpen = controlledAllDialogOpen ?? internalAllDialogOpen
+  // 同步全部站点弹窗开关态并通知调用方
   const setAllDialogOpen = (next: boolean) => {
     setInternalAllDialogOpen(next)
     onAllDialogOpenChange?.(next)
@@ -126,6 +129,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   useEffect(() => {
     setMounted(true)
     let cancelled = false
+    // 读离线最近访问并同步到直达坞；读失败也不阻断展示
     const sync = () => {
       void readOfflineVisits(OFFLINE_RECENT_LIMIT)
         .then((rows) => {
@@ -221,7 +225,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
             <button
               type="button"
               aria-label={`快捷坞模式：${activeMode.label}，点击切换`}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-dashed border-border-strong px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 cursor-pointer"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-dashed border-border-strong px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 cursor-pointer"
             >
               <activeMode.Icon className="h-3.5 w-3.5" />
               <span>{activeMode.label}</span>
@@ -270,15 +274,18 @@ export const HomeQuickDock = memo(function HomeQuickDock({
               href={safeHref(item.href)}
               target={externalTarget}
               rel="noopener noreferrer"
-              onClick={() =>
+              onClick={() => {
                 recordOfflineVisit({
                   id: item.id,
                   title: item.title,
                   href: item.href,
                   icon: item.icon,
                 })
-              }
-              className="group relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+                // DS1204-C2a：与导航卡同一路——上报点击喂服务端统计（历史/热度），
+                // 合并坞初版只记了本地快照，坞内点击对服务端不可见。
+                reportClick(item.id, getIdentity())
+              }}
+              className="group relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
             >
               {/* P0-B（2026-11-26）：线性 flex，角标永不盖图标——
                   旧结构是 16px 图标上压一只 16px 绝对定位 kbd（旧偏移 class
@@ -311,7 +318,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         <button
           type="button"
           onClick={() => setAllDialogOpen(true)}
-          className="ml-auto inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer sm:ml-0"
+          className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer sm:ml-0"
         >
           <span>展开全部</span>
           <ChevronRight className="h-3.5 w-3.5" />

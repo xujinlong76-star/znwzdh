@@ -1,7 +1,10 @@
 import { NextRequest } from 'next/server'
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
+/**
+ * GET /api/og/video：按 query 里的标题/作者/时长/标签生成视频分享卡 SVG。
+ */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const title = searchParams.get('title') || 'DevOps & 云原生架构实战视频教程'
@@ -9,6 +12,7 @@ export async function GET(request: NextRequest) {
   const time = searchParams.get('time') || '00:00'
   const tag = searchParams.get('tag') || 'Cloud Native'
 
+  // 转义 XML 特殊字符，防 SVG 注入
   const escapeXml = (str: string) => {
     return str
       .replace(/&/g, '&amp;')

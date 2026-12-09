@@ -22,7 +22,7 @@ import {
   readSlotClocks,
   type LayoutSlotClocks,
 } from '@/lib/modular/layout-sync'
-import { encodeVersionedShareLink, type ShareLinkOutcome } from '@/lib/diy-share-link'
+import type { ShareLinkOutcome } from '@/lib/diy-share-link'
 import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import type { CanonicalCardDisplayMode } from './card-display-modes'
 import {
@@ -31,6 +31,7 @@ import {
   batchSyncAutoHeightsInLayout,
   extractSiteFromFolderInLayout,
   mergeSiteIntoTargetInLayout,
+  mergeSiteOrderWithStored,
   migrateLayoutToV2,
   moveBatchSitesInLayout,
   packBlocksSideBySide,
@@ -119,7 +120,7 @@ import {
 // DEFAULT_CONFIG / STORAGE_KEY / 存储函数 / 类型的调用方无需改动。
 export * from './home-diy-storage'
 
-export interface FavoriteIdsReadResult {
+interface FavoriteIdsReadResult {
   ids: string[]
   /** 存储里有原始数据但读不出来（坏 JSON / 结构不是数组） */
   corrupt: boolean
@@ -216,6 +217,7 @@ const SERVER_SELECTION_SNAPSHOT: {
 let cachedSelectedSnapshotRef: readonly SelectedDiyItem[] | null = null
 let cachedSelectedIdSet: Set<string> = new Set()
 
+// 取选中 DIY 条目的 id 集合：快照引用不变时返回缓存的 Set
 function getSelectedDiyIdSet(): Set<string> {
   const cur = getHomeDiySelectionSnapshot().selectedItems
   if (cur !== cachedSelectedSnapshotRef) {
@@ -249,14 +251,17 @@ let sharedVisitStats: VisitStatsMap = SERVER_VISIT_STATS
 let visitStatsBound = false
 const visitStatsListeners = new Set<() => void>()
 
+// 绑定一次访问统计监听：读盘后监听更新事件与 storage 事件，重复调用无操作
 function bindVisitStatsOnce(): void {
   if (visitStatsBound || typeof window === 'undefined') return
   visitStatsBound = true
   sharedVisitStats = readVisitStats()
+  // 重读访问统计并通知全部监听方
   const refresh = () => {
     sharedVisitStats = readVisitStats()
     for (const l of visitStatsListeners) l()
   }
+  // storage 事件回调：访问统计键变化时重读
   const onStorage = (e: StorageEvent) => {
     if (e.key === VISIT_COUNTS_KEY) refresh()
   }
@@ -264,6 +269,11 @@ function bindVisitStatsOnce(): void {
   window.addEventListener('storage', onStorage)
 }
 
+/**
+ * 订阅共享访问统计：返回取消订阅函数。
+ * @param listener 变化回调
+ * @returns 取消订阅函数
+ */
 function subscribeSharedVisitStats(listener: () => void): () => void {
   bindVisitStatsOnce()
   visitStatsListeners.add(listener)
@@ -275,8 +285,10 @@ function subscribeSharedVisitStats(listener: () => void): () => void {
 let accentListenerBound = false
 let lastAppliedAccentKey: string | null = null
 
+// 同步强调色到文档根元素：只绑定一次主题变化监听，值不变不重复写
 function syncAccentOnce(accentColor: AccentColor): void {
   if (typeof document === 'undefined') return
+  // 主题变化时把当前强调色写到文档根元素（值不变不重复写）
   const applyAccent = () => {
     const accent = resolveDiyDataAccent(getHomeDiySnapshot().config.accentColor, getActiveTheme()?.accent)
     const key = accent ?? ''
@@ -298,6 +310,11 @@ function syncAccentOnce(accentColor: AccentColor): void {
   }
 }
 
+/**
+ * 首页 DIY 主 Hook：订阅共享 DIY 状态，挂载时读本地存储并迁移，同步强调色，落盘成功后跨标签广播；提供配置提交、撤销重做与选中等全部操作。
+ * @param initialCardDisplayMode 初始卡片展示模式
+ * @returns DIY 配置、历史、编辑态与全部操作方法
+ */
 export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   const {
     config,
@@ -394,7 +411,9 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   // 写盘成功率远高于卸载那一刻）与 pagehide（卸载兜底，移动端也触发）。
   useEffect(() => {
     if (!mounted) return
+    // 立即刷盘：把待写入的 DIY 变更写进本地存储
     const flush = () => flushHomeDiyDiskWrites()
+    // 页面切到后台时立即刷盘，避免未保存的变更丢失
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) flush()
     }
@@ -1164,18 +1183,32 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
         const prevOrderMap = prev.siteOrderByCategory || {}
         const nextOrderMap: Record<string, string[]> = { ...prevOrderMap }
 
+        // 渲染窗口只是视图切片：持久化顺序必须以全量为准。传入的 displayedIds
+        // 可能只是折叠窗口（1.2/3.3 实测：7 站子组只剩窗口 4 项），直接写回会
+        // 把窗口外的站点永久挤出顺序表；先与已存全量顺序合并后再写回。
+        const fullSourceOrder = mergeSiteOrderWithStored(
+          prevOrderMap[sourceContainerId] ?? [],
+          sourceDisplayedIds ?? prevOrderMap[sourceContainerId] ?? [],
+        )
+        const fullTargetOrder = mergeSiteOrderWithStored(
+          prevOrderMap[targetContainerId] ?? [],
+          targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? [],
+        )
+
         // 从源容器排序列表中移除被拖走的卡片
-        const baseSourceOrder = sourceDisplayedIds ?? prevOrderMap[sourceContainerId]
-        if (sourceContainerId && baseSourceOrder && baseSourceOrder.length > 0) {
-          const filtered = baseSourceOrder.filter((id) => id !== siteId)
-          nextOrderMap[sourceContainerId] = filtered
+        if (sourceContainerId && fullSourceOrder.length > 0) {
+          nextOrderMap[sourceContainerId] = fullSourceOrder.filter((id) => id !== siteId)
         }
 
-        // 在目标容器的精确索引位置插入该卡片
-        const baseTargetOrder = (targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? []).filter(
-          (id) => id !== siteId,
-        )
-        const clampedIndex = Math.max(0, Math.min(targetIndex, baseTargetOrder.length))
+        // 在目标容器的精确索引位置插入该卡片：targetIndex 指向传入列表里的落点卡，
+        // 先找到这张卡，再换算它在合并后全量列表里的位置，避免窗口下标错位插入。
+        const baseTargetOrder = fullTargetOrder.filter((id) => id !== siteId)
+        const targetCardId = (targetDisplayedIds ?? [])[targetIndex]
+        const fullTargetIdx = targetCardId ? baseTargetOrder.indexOf(targetCardId) : -1
+        const clampedIndex =
+          fullTargetIdx >= 0
+            ? fullTargetIdx
+            : Math.max(0, Math.min(targetIndex, baseTargetOrder.length))
         const nextTargetOrder = [...baseTargetOrder]
         nextTargetOrder.splice(clampedIndex, 0, siteId)
         nextOrderMap[targetContainerId] = nextTargetOrder
@@ -1197,7 +1230,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
                         siteId,
                         {
                           containerId: sourceContainerId,
-                          displayedIds: baseSourceOrder ?? [siteId],
+                          displayedIds: fullSourceOrder.length > 0 ? fullSourceOrder : [siteId],
                         },
                       ],
                     ]),
@@ -1508,7 +1541,14 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   }, [])
 
   const selectRangeInContainer = useCallback((blockId: string, targetItemId: string, orderedIds: readonly string[]) => {
-    const snap = getHomeDiySnapshot()
+    // 根因：getHomeDiySnapshot() 读的是 cachedSnapshot，只在 commitSharedState
+    // （配置提交）时重建；toggle/setSelectedItems 只改 sharedState + 通知
+    // selectionListeners，不重建它。所以 Mod+Click 刚选中的锚点在这里读到
+    // 的还是进入 DIY 模式时的旧值（null），Shift+Click 恒走 toggle 单选
+    // 分支，范围选择永远只剩 2 项（3.3 在 chrome/mobile 上稳定复现）。
+    // 改读 getHomeDiySelectionSnapshot()：它随每次 toggle/set 同步更新，
+    // 锚点与已选项都是实时的。不断言、不改行为，只修数据源。
+    const snap = getHomeDiySelectionSnapshot()
     const anchor = snap.lastSelectedItem
     if (!anchor || anchor.blockId !== blockId) {
       toggleHomeDiySelectedItem({ blockId, itemId: targetItemId })
@@ -1856,14 +1896,22 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   // 不再像以前那样返回空串让调用方静默吞掉。
   // 发 v1 信封（{ diy: 1, config } + Zod 校验）：旧 #diy= 链接仍可读，
   // 新链接带显式版本号与丢弃清单。
-  const exportPresetToUrlHash = useCallback((): ShareLinkOutcome => {
+  // 编码模块按需动态加载（与 exportDIYConfig 的 home-diy-io 同款）：分享是
+  // 低频点击动作，不该让每位访客首屏预付编码 + Zod 校验的体积。chunk
+  // 加载失败同样折算成 ok:false 带原因，调用方的 toast 口径不变。
+  const exportPresetToUrlHash = useCallback(async (): Promise<ShareLinkOutcome> => {
     if (typeof window === 'undefined') {
       return { ok: false, reason: '当前页面还没有准备好，稍后再试' }
     }
-    return encodeVersionedShareLink(config, {
-      origin: window.location.origin,
-      pathname: window.location.pathname,
-    })
+    try {
+      const { encodeVersionedShareLink } = await import('@/lib/diy-share-link')
+      return encodeVersionedShareLink(config, {
+        origin: window.location.origin,
+        pathname: window.location.pathname,
+      })
+    } catch {
+      return { ok: false, reason: '分享组件加载失败，请检查网络后重试' }
+    }
   }, [config]);
 
   // 注：以前这里还有一个 importPresetFromUrlHash，从没被调用过

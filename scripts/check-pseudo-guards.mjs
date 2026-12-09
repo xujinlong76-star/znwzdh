@@ -47,6 +47,11 @@ function walk(dir, out = []) {
   }
   return out;
 }
+/**
+ * 判断某测试文件是否纳入伪守卫扫描范围：排除自检文件与非源码测试目录。
+ * @param p 仓库相对路径
+ * @returns 纳入返回 true
+ */
 export function isCollected(p) {
   if (p === "scripts/check-pseudo-guards.test.mjs") return false; // 判据自检文件：其 indexOf 字面量是测试夹具，不是被审计断言
   if (p.startsWith("apps/web-overlay/test/")) return false; // overlay/test 不在 include
@@ -121,10 +126,15 @@ export function classifyC1(lineText, fileSrc, lineIdx) {
 
 /** 稳定键：文件 + 两个被比较的字面量（去掉引号，避免格式变化导致假增） */
 function keyOf(file, a, b) {
+  // 去掉字符串首尾引号并 trim，供基线键归一化用
   const norm = (s) => s.trim().replace(/^['"`]|['"`]$/g, "");
   return `${file}::${norm(a)}::${norm(b)}`;
 }
 
+/**
+ * 全仓扫描测试文件，找出三类伪守卫：C1 源码文本 indexOf 相对顺序、C2 剥注释后标识符只在注释、C3 常量自证。
+ * @returns 三类命中与目标文件列表
+ */
 export function scan() {
   const files = walk(ROOT).filter(isCollected).filter((f) => {
     try {
@@ -181,6 +191,9 @@ export function scan() {
   };
 }
 
+/**
+ * 入口：跑扫描并与棘轮基线比对，新增高危判红；--baseline 写基线文件（写盘操作）。
+ */
 function main() {
   const r = scan();
   if (WRITE_BASELINE) {

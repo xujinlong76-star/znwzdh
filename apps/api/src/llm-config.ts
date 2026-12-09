@@ -99,7 +99,7 @@ interface StoredLlmFallback {
   jsonMode: JsonMode;
   allowPrivateNetwork: boolean;
   /** 备用池这一跳是否下发思维链；省略时按产品默认「开」 */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
 }
 
 interface StoredLlmProvider {
@@ -116,9 +116,9 @@ interface StoredLlmProvider {
   jsonMode: JsonMode;
   allowPrivateNetwork: boolean;
   /** 深度思考；旧配置没有该字段时按「开」处理（产品默认） */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   /** 观测大盘折算花费的单价（¥/1K token）；未设则回退环境变量 */
-  costPer1kTokensRmb?: number;
+  costPer1kTokensRmb?: number | undefined;
   /** 备用模型池（仅系统级配置使用） */
   fallbacks: StoredLlmFallback[];
   updatedAt: number;
@@ -167,6 +167,7 @@ const StoredLlmProviderSchema = z.object({
   updatedBy: z.string().nullable().optional(),
 });
 
+// 密钥加密口令：优先管理端密钥，未配时用会话密钥
 function secretPassphrase(config: AppConfig): string {
   return config.llm.secretsKey || config.sessionSecret;
 }
@@ -190,6 +191,7 @@ function envLlmTimeoutConfigured(config: AppConfig): boolean {
   return Number.isFinite(parsed) && parsed === config.llm.timeoutMs;
 }
 
+// 环境变量层默认配置：管理端未存配置时的兜底值
 function envDefaults(config: AppConfig): Omit<StoredLlmProvider, "apiKeyEnc" | "updatedAt" | "updatedBy"> {
   return {
     enabled: true,
@@ -208,6 +210,7 @@ function envDefaults(config: AppConfig): Omit<StoredLlmProvider, "apiKeyEnc" | "
   };
 }
 
+// 存储的 provider 转运行期 provider：补默认 thinking 与显式超时标志
 function toProvider(stored: StoredLlmProvider, apiKey: string | null, allowPrivateNetwork: boolean): LlmProvider {
   return {
     name: stored.name,
@@ -225,6 +228,7 @@ function toProvider(stored: StoredLlmProvider, apiKey: string | null, allowPriva
   };
 }
 
+// 备用池条目转运行期 provider：thinking 省略时由调用点按默认处理
 function fallbackToProvider(fb: StoredLlmFallback, apiKey: string): LlmProvider {
   return {
     name: fb.name,
@@ -242,10 +246,12 @@ function fallbackToProvider(fb: StoredLlmFallback, apiKey: string): LlmProvider 
   };
 }
 
+// 加密 API 密钥明文，返回加密信封
 async function sealKey(ctx: AppContext, plain: string): Promise<EncryptedPayloadEnvelope> {
   return encryptGenericPayload(plain, secretPassphrase(ctx.config), SECRET_TYPE);
 }
 
+// 解密 API 密钥：信封为空、口令轮换或密文损坏时返回 null，不抛错
 async function openKey(ctx: AppContext, envelope: EncryptedPayloadEnvelope | null): Promise<string | null> {
   if (!envelope) return null;
   try {
@@ -257,6 +263,7 @@ async function openKey(ctx: AppContext, envelope: EncryptedPayloadEnvelope | nul
   }
 }
 
+// 读管理端保存的系统级 LLM 配置：校验失败返回 null
 async function readStoredSystem(ctx: AppContext): Promise<StoredLlmProvider | null> {
   const raw = await ctx.repo.getSystemState<unknown>(SYSTEM_LLM_CONFIG_KEY);
   if (!raw || typeof raw !== "object") return null;
@@ -274,6 +281,7 @@ async function readStoredSystem(ctx: AppContext): Promise<StoredLlmProvider | nu
   };
 }
 
+// 读用户级 LLM 配置：校验失败返回 null；个人配置不存备用池、禁私网
 async function readStoredUser(ctx: AppContext, identity: string): Promise<StoredLlmProvider | null> {
   const row = await ctx.repo.getUserLlmConfig(identity);
   if (!row) return null;
@@ -382,6 +390,7 @@ function envLlmFingerprint(config: AppConfig): string {
   ].join("|");
 }
 
+// 取某上下文的解析缓存桶，不存在时新建
 function resolveLlmCacheOf(ctx: AppContext): Map<string, { at: number; value: ResolvedLlm }> {
   let cache = resolveLlmCaches.get(ctx);
   if (!cache) {
@@ -391,6 +400,10 @@ function resolveLlmCacheOf(ctx: AppContext): Map<string, { at: number; value: Re
   return cache;
 }
 
+/**
+ * 清空某上下文的 LLM 解析缓存。
+ * @param ctx 应用上下文
+ */
 export function invalidateLlmCache(ctx: AppContext): void {
   resolveLlmCaches.get(ctx)?.clear();
 }
@@ -431,6 +444,12 @@ export async function resolveLlm(ctx: AppContext, identity?: string | null): Pro
   return resolved;
 }
 
+/**
+ * 无缓存解析本次请求该用哪个模型：用户配置优先，系统关闭即停用，无配置回退环境变量。
+ * @param ctx 应用上下文
+ * @param identity 用户身份，可为空
+ * @returns 解析出的 provider、备用池与来源
+ */
 async function resolveLlmUncached(ctx: AppContext, identity?: string | null): Promise<ResolvedLlm> {
   const system = await readStoredSystem(ctx);
   const systemFallbacks = await resolveFallbacks(ctx, system);
@@ -519,7 +538,7 @@ export async function refreshLlmCapability(ctx: AppContext): Promise<void> {
  * 配置里开启（用户级配置强制为 false），因此不存在匿名用户借空密钥访问内网的路径。
  */
 export function llmProviderReady(
-  provider: { apiKey?: string | null; allowPrivateNetwork?: boolean } | null | undefined,
+  provider: { apiKey?: string | null; allowPrivateNetwork?: boolean | undefined } | null | undefined,
 ): boolean {
   if (!provider) return false;
   return Boolean(provider.apiKey) || provider.allowPrivateNetwork === true;
@@ -592,6 +611,7 @@ export interface LlmConfigView {
   effective: { source: "system" | "env" | "default"; name: string; model: string; baseUrl: string };
 }
 
+// 把存储的 provider 转管理端视图：密钥只给掩码，thinking 缺省按开处理
 function viewOf(stored: StoredLlmProvider, key: string | null, source: "db" | "env" | "default", effective?: LlmConfigView["effective"]): LlmConfigView {
   return {
     configured: Boolean(key),
@@ -626,6 +646,11 @@ function viewOf(stored: StoredLlmProvider, key: string | null, source: "db" | "e
   };
 }
 
+/**
+ * 取系统级 LLM 配置视图：已存配置优先，否则按环境变量 / 默认值展示。
+ * @param ctx 应用上下文
+ * @returns 配置视图
+ */
 export async function getSystemLlmConfigView(ctx: AppContext): Promise<LlmConfigView> {
   const resolved = await resolveLlm(ctx);
   const effective: LlmConfigView["effective"] = {
@@ -781,6 +806,13 @@ export async function saveSystemLlmConfig(
   return getSystemLlmConfigView(ctx);
 }
 
+/**
+ * 重置系统级 LLM 配置：删库里配置、清缓存、记审计并刷新能力位。
+ * @param ctx 应用上下文
+ * @param actor 操作者
+ * @param ip 来源 IP
+ * @returns 重置后的配置视图
+ */
 export async function resetSystemLlmConfig(ctx: AppContext, actor: string, ip?: string): Promise<LlmConfigView> {
   await ctx.repo.deleteSystemState(SYSTEM_LLM_CONFIG_KEY);
   invalidateLlmCache(ctx);
@@ -797,7 +829,7 @@ export interface RotateLlmKeyInput {
   /** 新密钥明文（调用方显式提供；只进加密信封，不落日志、不回显） */
   apiKey: string;
   /** 备用池条目 id；省略 = 轮换主模型密钥 */
-  fallbackId?: string;
+  fallbackId?: string | undefined;
 }
 
 /**
@@ -876,6 +908,7 @@ export interface UserLlmConfigView {
   effective: { source: "user" | "system" | "env" | "default"; name: string; model: string; baseUrl: string };
 }
 
+// 系统默认摘要（不含地址与密钥）：已存配置按 db，否则按环境变量 / 默认值
 async function systemSummary(ctx: AppContext): Promise<UserLlmConfigView["system"]> {
   const stored = await readStoredSystem(ctx);
   if (stored) return { source: "db", name: stored.name, model: stored.model };
@@ -886,6 +919,12 @@ async function systemSummary(ctx: AppContext): Promise<UserLlmConfigView["system
   };
 }
 
+/**
+ * 取用户级 LLM 配置视图：含个人配置、系统摘要与最终生效模型。
+ * @param ctx 应用上下文
+ * @param identity 用户身份
+ * @returns 用户配置视图
+ */
 export async function getUserLlmConfigView(ctx: AppContext, identity: string): Promise<UserLlmConfigView> {
   const stored = await readStoredUser(ctx, identity);
   const system = await systemSummary(ctx);
@@ -945,6 +984,14 @@ export async function getUserLlmConfigView(ctx: AppContext, identity: string): P
   };
 }
 
+/**
+ * 保存用户级 LLM 配置：禁私网端点，无密钥拒绝保存，保存后清缓存并记审计。
+ * @param ctx 应用上下文
+ * @param identity 用户身份
+ * @param input 待保存的 provider 输入
+ * @param ip 来源 IP
+ * @returns 保存后的用户配置视图
+ */
 export async function saveUserLlmConfig(
   ctx: AppContext,
   identity: string,
@@ -998,6 +1045,13 @@ export async function saveUserLlmConfig(
   return getUserLlmConfigView(ctx, identity);
 }
 
+/**
+ * 删除用户级 LLM 配置：删库、清缓存、记审计。
+ * @param ctx 应用上下文
+ * @param identity 用户身份
+ * @param ip 来源 IP
+ * @returns 删除后的用户配置视图（回落系统）
+ */
 export async function deleteUserLlmConfig(ctx: AppContext, identity: string, ip?: string): Promise<UserLlmConfigView> {
   await ctx.repo.deleteUserLlmConfig(identity);
   invalidateLlmCache(ctx);
@@ -1022,7 +1076,7 @@ export interface LlmTestResult {
   replyPreview: string;
   error?: string;
   code?: string;
-  status?: number;
+  status?: number | undefined;
 }
 
 /**
@@ -1039,7 +1093,7 @@ export interface LlmTestResult {
  */
 export async function testLlmProvider(
   ctx: AppContext,
-  input: LlmProviderInput & { allowPrivateNetwork?: boolean },
+  input: LlmProviderInput & { allowPrivateNetwork?: boolean | undefined },
   identity?: string | null,
 ): Promise<LlmTestResult> {
   const allowPrivate = input.allowPrivateNetwork === true;

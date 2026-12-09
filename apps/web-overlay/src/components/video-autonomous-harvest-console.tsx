@@ -23,7 +23,7 @@ import type {
 } from '@/lib/video-autonomous-ai-harvester'
 
 /**
- * AI 自主巡航面板：video-auto-harvest-dialog（视频采集中心）里「AI自主巡航」tab
+ * 自动巡航面板：video-auto-harvest-dialog（视频采集中心）里「自动巡航」tab
  * 的内容。只合 UI：后端仍走 /api/videos/ai-autonomous-harvest，与手动采集
  * 的 /api/videos/harvest 各自独立。原先的独立 Dialog 已随入口合并删除，
  * 弹窗外壳与关闭按钮由父级采集中心统一提供。
@@ -32,6 +32,11 @@ interface VideoAutonomousHarvestPanelProps {
   onCycleFinished?: () => void
 }
 
+/**
+ * AI 自主巡航面板：全天候自动采集视频，可演练、可看日志与报告。
+ * @param onCycleFinished 一轮巡航完成回调
+ * @returns AI 自主巡航面板
+ */
 export function VideoAutonomousHarvestPanel({
   onCycleFinished,
 }: VideoAutonomousHarvestPanelProps) {
@@ -49,7 +54,7 @@ export function VideoAutonomousHarvestPanel({
   } | null>(null)
   const [, setIsLoadingStats] = useState<boolean>(false)
 
-  // 面板挂载（切到「AI自主巡航」tab）时拉一次统计；卸载即丢弃，不再常驻轮询
+  // 面板挂载（切到「自动巡航」tab）时拉一次统计；卸载即丢弃，不再常驻轮询
   useEffect(() => {
     setIsLoadingStats(true)
     ensureAdminSession()
@@ -70,18 +75,19 @@ export function VideoAutonomousHarvestPanel({
       .finally(() => setIsLoadingStats(false))
   }, [])
 
+  // 启动一轮 AI 自主巡航
   const handleStartAutonomousCycle = async () => {
     setIsRunning(true)
     setLogs([
       {
         timestamp: Date.now(),
         level: 'info',
-        message: '⚡ 启动全天候 AI 自主巡航引擎...',
+        message: '⚡ 启动自动巡航引擎...',
       },
       {
         timestamp: Date.now() + 100,
         level: 'ai_thought',
-        message: '🧠 AI 大模型知识图谱正在分析前沿技术演进缺口与课程时效性...',
+        message: '🧭 正在分析趋势源的技术演进缺口与课程时效性...',
       },
     ])
 
@@ -134,9 +140,9 @@ export function VideoAutonomousHarvestPanel({
               <BrainCircuit className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <span className="text-base font-bold">AI 全自主视频采集与知识重构控制台</span>
+              <span className="text-base font-bold">自动视频采集控制台</span>
               <p className="text-[11px] font-normal text-muted-foreground mt-0.5">
-                全流程无人值守巡航 · AI 大模型深度审核 · 自动提取章节字幕
+                无人值守巡航 · 规则评分筛选 · 趋势源自动发现
               </p>
             </div>
           </div>
@@ -144,7 +150,7 @@ export function VideoAutonomousHarvestPanel({
             <div className="flex items-center gap-3 text-xs font-mono">
               <div className="text-right">
                 <div className="text-foreground font-semibold">{stats.totalVideos} 部视频</div>
-                <div className="text-muted-foreground text-[10px]">AI均分 {stats.avgAiScore}</div>
+                <div className="text-muted-foreground text-[10px]">规则评分均分 {stats.avgAiScore}</div>
               </div>
             </div>
           )}
@@ -221,12 +227,12 @@ export function VideoAutonomousHarvestPanel({
                 {isRunning ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>AI 巡航中...</span>
+                    <span>巡航中...</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>启动全自主巡航</span>
+                    <span>启动自动巡航</span>
                   </>
                 )}
               </Button>
@@ -238,7 +244,7 @@ export function VideoAutonomousHarvestPanel({
             <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
               <span className="flex items-center gap-1.5 font-mono">
                 <Terminal className="w-3.5 h-3.5 text-primary" />
-                <span>AI 大模型推理与决策链日志</span>
+                <span>巡航决策日志</span>
               </span>
               <span className="text-[10px] font-mono">
                 {logs.length > 0 ? `${logs.length} 条推理记录` : '待巡航'}
@@ -249,7 +255,7 @@ export function VideoAutonomousHarvestPanel({
               {logs.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-zinc-500 space-y-1.5">
                   <Bot className="w-6 h-6 opacity-40" />
-                  <p>AI 采集流水线就绪。点击“启动全自主巡航”让大模型自主发现与审核高质量视频。</p>
+                  <p>采集流水线就绪。点击“启动自动巡航”后，巡航会从趋势源发现候选视频，并按规则评分（技术关键词、时长与互动比）筛选入库。</p>
                 </div>
               ) : (
                 logs.map((log, i) => (
@@ -258,7 +264,7 @@ export function VideoAutonomousHarvestPanel({
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
                     {log.level === 'ai_thought' && (
-                      <span className="text-indigo-400 font-semibold">[AI Thought]</span>
+                      <span className="text-indigo-400 font-semibold">[巡航日志]</span>
                     )}
                     {log.level === 'approved' && (
                       <span className="text-emerald-400 font-semibold">[APPROVED]</span>
@@ -309,7 +315,7 @@ export function VideoAutonomousHarvestPanel({
                   <div className="text-foreground font-bold text-sm">{report.scannedCandidatesCount}</div>
                 </div>
                 <div className="p-2 rounded bg-background/50 border border-border/50">
-                  <div className="text-emerald-400 text-[10px]">AI 审核通过</div>
+                  <div className="text-emerald-400 text-[10px]">规则评分通过</div>
                   <div className="text-emerald-400 font-bold text-sm">{report.aiApprovedCount}</div>
                 </div>
                 <div className="p-2 rounded bg-background/50 border border-border/50">

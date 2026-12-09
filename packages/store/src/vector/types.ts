@@ -73,6 +73,7 @@ export function clampSimilarity(v: number): number {
   return v > 1 ? 1 : v < -1 ? -1 : v;
 }
 
+// FNV-1a 哈希站点 id 得到正整数 key（避开 0，vec0 对 0 有特殊语义）
 export function hashSiteId(siteId: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < siteId.length; i++) {
@@ -101,6 +102,7 @@ export function vectorToBlob(v: Float32Array): Buffer {
 /** 插件向量的业务 id 前缀：vec0 / pgvector 的 site_id 列对插件存 "plugin:<slug>" */
 export const PLUGIN_VECTOR_PREFIX = "plugin:";
 
+// 插件向量业务 id：plugin:<slug>
 export function pluginVectorId(slug: string): string {
   return PLUGIN_VECTOR_PREFIX + slug;
 }
@@ -110,6 +112,7 @@ export function pluginSlugFromVectorId(id: string): string | null {
   return id.startsWith(PLUGIN_VECTOR_PREFIX) ? id.slice(PLUGIN_VECTOR_PREFIX.length) : null;
 }
 
+// Buffer（SQLite BLOB）转回 Float32Array 视图
 export function blobToVector(b: Buffer): Float32Array {
   return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4);
 }

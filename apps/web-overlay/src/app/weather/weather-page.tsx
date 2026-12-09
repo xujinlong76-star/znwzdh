@@ -90,6 +90,7 @@ const REASON_HINT: Record<string, string> = {
   request_failed: '请求未能发出（本地服务不可用或网络异常）。',
 }
 
+// 按天气类型取对应图标（晴/雨/雪/雾/雷暴/多云）。
 function WeatherGlyph({ kind, className }: { kind: WeatherIconKind; className?: string }) {
   const cls = className ?? 'w-4 h-4'
   if (kind === 'sun') return <Sun className={`${cls} text-pinned`} />
@@ -100,10 +101,12 @@ function WeatherGlyph({ kind, className }: { kind: WeatherIconKind; className?: 
   return <CloudSun className={`${cls} text-info`} />
 }
 
+// 温度格式化：数值按单位换算，非数值返回破折号。
 function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string {
   return formatTemp(typeof value === 'number' ? value : null, unit)
 }
 
+// 内置城市 key 转城市偏好对象（国家按 key 推断）。
 function builtinPreference(key: string): WeatherCityPreference | null {
   const city = WEATHER_CITIES[key]
   if (!city) return null
@@ -119,10 +122,20 @@ function builtinPreference(key: string): WeatherCityPreference | null {
 }
 
 const DEFAULT_PREFERENCE: WeatherCityPreference = builtinPreference('shanghai')!
+const AUTO_PLACEHOLDER_PREFERENCE: WeatherCityPreference = {
+  id: 'auto',
+  name: '当前位置',
+  region: '',
+  country: '',
+  timezone: 'auto',
+  latitude: 0,
+  longitude: 0,
+}
 
 let inflightMeSettings: Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> | null = null
 let inflightMeSettingsAt = 0
 
+// 取云端我的设置（城市偏好与温度单位补充来源）：1.5s 内去重复用同一在途请求。
 function fetchMeSettingsShared(): Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> {
   const now = Date.now()
   if (inflightMeSettings && now - inflightMeSettingsAt < 1500) {
@@ -143,10 +156,16 @@ function fetchMeSettingsShared(): Promise<{ weatherCity?: unknown; tempUnit?: un
   return inflightMeSettings
 }
 
+// 判断两组经纬度是否接近（误差 < 0.05 度）。
 function coordsClose(a: WeatherCityPreference, b: { latitude: number; longitude: number }): boolean {
   return Math.abs(a.latitude - b.latitude) < 0.05 && Math.abs(a.longitude - b.longitude) < 0.05
 }
 
+/**
+ * 天气页：当前城市天气、城市搜索、单位切换与 IP 定位。
+ *
+ * 数据来源：/api/weather（按城市取天气）+ /api/weather/search（城市搜索）。
+ */
 export function WeatherPage() {
   const [pref, setPref] = useState<WeatherCityPreference>(DEFAULT_PREFERENCE)
   const [state, setState] = useState<PageState>({ kind: 'loading' })
@@ -192,6 +211,10 @@ export function WeatherPage() {
         const reason = typeof body.reason === 'string' ? body.reason : `http_${res.status}`
         // 搜索 id 过期是可自愈的：用存下的城市名重新搜索、按坐标匹配同一城市再取新 id
         const stored = cityMeta ?? prefRef.current
+        if (reason === 'unknown_city' && !retried && cityId.startsWith('geo-ip-')) {
+          await load('auto', fresh, true)
+          return
+        }
         if (reason === 'unknown_city' && !retried && stored.id === cityId) {
           try {
             const sres = await fetch(`/api/weather/search?q=${encodeURIComponent(stored.name)}`, {
@@ -230,7 +253,23 @@ export function WeatherPage() {
         })
         return
       }
-      setState({ kind: 'ready', payload: body as unknown as WeatherPayload })
+      const readyPayload = body as unknown as WeatherPayload
+      if (cityId === 'auto' || cityId.startsWith('geo-ip-')) {
+        const matchedBuiltin = builtinPreference(readyPayload.cityKey)
+        const resolvedPref: WeatherCityPreference = matchedBuiltin ?? {
+          id: readyPayload.cityKey,
+          name: readyPayload.cityName,
+          region: readyPayload.cityRegion,
+          country: '',
+          timezone: 'auto',
+          latitude: 0,
+          longitude: 0,
+        }
+        prefRef.current = resolvedPref
+        setPref(resolvedPref)
+        setQuery(resolvedPref.name)
+      }
+      setState({ kind: 'ready', payload: readyPayload })
     } catch (err) {
       if (id !== reqId.current) return
       if (err instanceof DOMException && err.name === 'AbortError') return
@@ -255,7 +294,11 @@ export function WeatherPage() {
     const params = new URLSearchParams(window.location.search)
     const urlCity = (params.get('city') ?? '').trim()
     let initial: WeatherCityPreference | null = null
-    if (urlCity) {
+    if (urlCity.toLowerCase() === 'auto') {
+      initial = AUTO_PLACEHOLDER_PREFERENCE
+    } else if (urlCity.startsWith('geo-ip-')) {
+      initial = { ...AUTO_PLACEHOLDER_PREFERENCE, id: urlCity }
+    } else if (urlCity) {
       // URL 城市只认两种：内置 key，或本机偏好里就是这个 id；陌生值不认、不静默换城市
       initial = builtinPreference(urlCity)
       if (!initial) {
@@ -271,10 +314,10 @@ export function WeatherPage() {
         initial = null
       }
     }
-    if (!initial) initial = DEFAULT_PREFERENCE
+    if (!initial) initial = AUTO_PLACEHOLDER_PREFERENCE
     prefRef.current = initial
     setPref(initial)
-    setQuery(initial.name)
+    setQuery(initial.id === 'auto' || initial.id.startsWith('geo-ip-') ? '' : initial.name)
     void load(initial.id, false, false, initial)
 
     // 登录用户单次合并读取云端 weatherCity + tempUnit（StrictMode 下复用同一在飞请求）
@@ -320,6 +363,7 @@ export function WeatherPage() {
   // 点击搜索区域外部时收起下拉（包含「没有找到这个城市」空结果提示），避免挡住下方快捷城市按钮
   useEffect(() => {
     if (!dropdownOpen) return
+    // 点击搜索框外时关闭城市候选下拉。
     const onPointerDown = (e: MouseEvent) => {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
         setDropdownOpen(false)
@@ -329,6 +373,7 @@ export function WeatherPage() {
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [dropdownOpen])
 
+  // 持久化温度单位：本机写盘 + 已登录时同步云端（尽力而为）。
   function persistUnit(next: WeatherUnit) {
     unitTouchedRef.current = true
     setUnit(next)
@@ -345,6 +390,7 @@ export function WeatherPage() {
     }
   }
 
+  // 持久化天气城市偏好：本机写盘 + 已登录时同步云端（尽力而为）。
   function persistPreference(next: WeatherCityPreference) {
     writeWeatherCityPreference(next)
     try {
@@ -360,6 +406,7 @@ export function WeatherPage() {
     }
   }
 
+  // 选中搜索候选城市：持久化偏好、同步地址栏 ?city= 并取天气。
   function selectCity(candidate: SearchCandidate) {
     const next: WeatherCityPreference = {
       id: candidate.id,
@@ -386,6 +433,25 @@ export function WeatherPage() {
     void load(candidate.id, false)
   }
 
+  // 按 IP 定位城市：地址栏置 ?city=auto 并取天气。
+  function locateByIp() {
+    setCandidates([])
+    setDropdownOpen(false)
+    setSearchNote(null)
+    prefRef.current = AUTO_PLACEHOLDER_PREFERENCE
+    setPref(AUTO_PLACEHOLDER_PREFERENCE)
+    setQuery('')
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('city', 'auto')
+      window.history.replaceState(null, '', url.toString())
+    } catch {
+      // URL 写失败不阻断 IP 定位
+    }
+    void load('auto', true, false, AUTO_PLACEHOLDER_PREFERENCE)
+  }
+
+  // 搜索城市候选：调 /api/weather/search，空查询直接清空。
   function runSearch(q: string) {
     const trimmed = q.trim()
     if (!trimmed) {
@@ -434,6 +500,7 @@ export function WeatherPage() {
     })()
   }
 
+  // 城市搜索输入变化：300ms 防抖后触发搜索。
   function onQueryChange(value: string) {
     setQuery(value)
     if (searchTimer.current) clearTimeout(searchTimer.current)
@@ -456,7 +523,7 @@ export function WeatherPage() {
         <div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/60 bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>返回首页</span>
@@ -468,7 +535,7 @@ export function WeatherPage() {
 
       {/* 城市搜索：中文或拼音，候选 ≤10 条；搜索不可用时下方 8 城快选仍可用 */}
       <section ref={searchBoxRef} aria-label="城市搜索" className="relative">
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 focus-within:ring-2 focus-within:ring-primary/40">
+        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-primary/40">
           <Search className="w-4 h-4 text-muted-foreground shrink-0" />
           <input
             value={query}
@@ -498,7 +565,7 @@ export function WeatherPage() {
             }}
             placeholder="搜索城市（中文或拼音，如 南京 / nanjing）"
             aria-label="搜索城市"
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="h-11 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {searching && <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground shrink-0" />}
         </div>
@@ -536,12 +603,25 @@ export function WeatherPage() {
         )}
         {searchNote && <p className="mt-1 text-[11px] text-pinned-foreground">{searchNote}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => locateByIp()}
+            className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors ${
+              payload?.locationSource === 'ip'
+                ? 'bg-primary/10 border-primary/40 text-primary'
+                : 'border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50'
+            }`}
+            title="根据当前访问 IP 自动定位所在城市"
+          >
+            <MapPin className="w-3 h-3" />
+            按 IP 定位
+          </button>
           {Object.values(WEATHER_CITIES).map((c) => (
             <button
               key={c.key}
               type="button"
               onClick={() => selectCity({ id: c.key, name: c.name, region: c.region, country: c.key === 'tokyo' ? '日本' : c.key === 'sf' ? '美国' : '中国', timezone: c.timezone, latitude: c.latitude, longitude: c.longitude, builtin: true })}
-              className={`text-xs px-2 py-1 rounded-full border transition-colors ${
+              className={`inline-flex min-h-11 items-center text-xs px-3 py-1 rounded-full border transition-colors ${
                 pref.id === c.key
                   ? 'bg-primary/10 border-primary/40 text-primary'
                   : 'border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -591,7 +671,7 @@ export function WeatherPage() {
           </p>
           <button
             onClick={() => void load(pref.id, true)}
-            className="mt-1 text-sm text-primary hover:underline"
+            className="mt-1 inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-primary hover:underline"
           >
             重试
           </button>
@@ -617,8 +697,14 @@ export function WeatherPage() {
                   <div className="mt-1 text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
                     <MapPin className="w-3 h-3 text-primary" />
                     <span>
-                      {payload.cityName}（{payload.cityRegion}）
+                      {payload.cityName}
+                      {payload.cityRegion ? `（${payload.cityRegion}）` : ''}
                     </span>
+                    {payload.locationSource === 'ip' && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        IP 定位
+                      </span>
+                    )}
                     <span>· 观测时间 {observedAtLabel(current?.observedAt ?? null)}（{payload.cityName}本地）</span>
                   </div>
                 </div>
@@ -633,7 +719,7 @@ export function WeatherPage() {
                 <button
                   onClick={() => void load(pref.id, true)}
                   disabled={refreshing}
-                  className="text-xs px-2 py-1 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40 transition-colors disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center text-xs px-3 py-1 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40 transition-colors disabled:opacity-50"
                   title="重新向上游取一次"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -689,7 +775,7 @@ export function WeatherPage() {
                   return (
                     <div
                       key={h.time}
-                      className="flex flex-col items-center gap-1 px-1 py-2 rounded-lg bg-muted/30 border border-border/30 text-xs shrink-0 w-20 whitespace-nowrap"
+                      className="flex flex-col items-center gap-1 px-1 py-2 rounded-lg bg-muted/30 border border-border/30 text-xs shrink-0 w-24"
                       title={`${h.time} · ${hc.label}`}
                     >
                       <span className="text-muted-foreground font-mono">{hourLabel(h.time)}</span>

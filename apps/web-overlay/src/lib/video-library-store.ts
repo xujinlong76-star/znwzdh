@@ -24,7 +24,7 @@ export const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 export const REPLACEMENTS_FILE_PATH = 'src/navsphere/content/video-replacements.json'
 
 /** 一轮 mutate 的产出：写回的新数据 + 想返回给调用方的结果 */
-export interface MutationPlan<T> {
+interface MutationPlan<T> {
   next: NavigationData
   result: T
   /** true = 这次不需要写（例如去重命中），直接返回 result */

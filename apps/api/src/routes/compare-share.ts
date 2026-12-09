@@ -12,7 +12,8 @@
  * slug 分配（allocatePublicSlug）、404 纪律、publicView 剥离模式。
  *
  * 字段白名单（硬编码，服务端唯一事实源）：
- *   可公开：pricing / platform / form / maintenance / price
+ *   可公开：pricing / platform / form / maintenance / price /
+ *           rank / favorites / tags / summary（U-7 公开维度，皆公开数据）
  *   永不可公开：note / migration——白名单里没有这两个键，请求里出现即
  *   400，不给开关（收紧定稿：如需放宽须 Ryan 显式拍板，执行方不得自定）。
  * published_json 只含白名单维度的格子展示字段（value / source / verified /
@@ -39,7 +40,17 @@ import { allocatePublicSlug } from "./public-pages.ts";
  * 公开它等于换名公开备注；/pub 的文件头注释已立规矩——“公开读绝不返回
  * note 字段……不要给这个加开关”。
  */
-export const SHAREABLE_COMPARE_FIELDS = ["pricing", "platform", "form", "maintenance", "price"] as const;
+export const SHAREABLE_COMPARE_FIELDS = [
+  "pricing",
+  "platform",
+  "form",
+  "maintenance",
+  "price",
+  "rank",
+  "favorites",
+  "tags",
+  "summary",
+] as const;
 export type ShareableCompareField = (typeof SHAREABLE_COMPARE_FIELDS)[number];
 
 const SHAREABLE_SET = new Set<string>(SHAREABLE_COMPARE_FIELDS);
@@ -154,6 +165,7 @@ function isUniqueViolation(err: unknown): boolean {
   return /UNIQUE constraint failed/i.test(message);
 }
 
+// 注册对照分享路由：发布 / 查看 / 修改 / 删除公开对照分享
 export const compareShareRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

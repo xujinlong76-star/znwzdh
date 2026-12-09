@@ -11,7 +11,7 @@
  * 本文件 re-export 一次，调用方只 import 一个入口。
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export { PREVIEW_ROWS, previewCountForColumns } from '@/lib/preview-count'
 
@@ -25,12 +25,23 @@ export { PREVIEW_ROWS, previewCountForColumns } from '@/lib/preview-count'
  */
 export function useGridColumns(el: HTMLElement | null, fallback = 0): number {
   const [cols, setCols] = useState<number>(fallback)
+  // 上次已落盘的列数：MutationObserver 回调里读到的值与之一致时不 dispatch。
+  // 直接 setCols(同值) 平时靠 React eager bailout 兜底，但渐进露出 transition
+  // 未落盘时 bailout 被跳过，每次 dispatch 都成同步更新并打断 transition，
+  // 露出反复从头开始（2026-12-07 实测：同值 setCols(4) 199 次）。
+  const lastColsRef = useRef<number>(fallback)
 
   useEffect(() => {
     if (!el) return
     const read = () => {
       const raw = Number(el.dataset.gridCols)
-      if (Number.isFinite(raw) && raw > 0) setCols(Math.floor(raw))
+      if (Number.isFinite(raw) && raw > 0) {
+        const next = Math.floor(raw)
+        if (next !== lastColsRef.current) {
+          lastColsRef.current = next
+          setCols(next)
+        }
+      }
     }
     // 挂载瞬间可能已经写好了（ResizeObserver 首帧回调早于本 effect）
     read()

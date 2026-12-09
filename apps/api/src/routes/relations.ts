@@ -9,6 +9,7 @@ import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { badRequest, notFound, parseIntParam } from "./shared.ts";
 
+// 注册关系路由：关系类型、站点关系与关系图（读公开）
 export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -12,15 +12,25 @@
  * 引擎把整站标记为校验失败。key 的格式按 IndexNow 规范：8–128 位
  * 十六进制或字母数字与连字符。
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/
 
+/**
+ * 读取环境变量里的 IndexNow 密钥并校验格式。
+ *
+ * @returns 合法密钥，缺失或格式不对返回 null
+ */
 export function readIndexNowKey(): string | null {
   const key = process.env.NAVHUB_INDEXNOW_KEY?.trim()
   return key && KEY_PATTERN.test(key) ? key : null
 }
 
+/**
+ * 输出 IndexNow 密钥文本（供搜索引擎验证）。
+ *
+ * @returns 密钥纯文本；未配置返回 404
+ */
 export async function GET() {
   const key = readIndexNowKey()
   if (!key) {

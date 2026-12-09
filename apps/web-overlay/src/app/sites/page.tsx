@@ -14,8 +14,9 @@ import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, lo
  * 索引口径（页 1 可索引 / 页 ≥2 noindex,follow + 自指 canonical）写在那两个文件里。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
+// 站点目录首页元信息（第 1 页标题与描述）。
 export async function generateMetadata(): Promise<Metadata> {
   const canonical = sitesPageHref(1)
   const title = sitesPageTitle(1)
@@ -32,6 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 站点目录首页服务端页：渲染第 1 页。
+ *
+ * 数据来源：loadSitesPage（全量目录）。
+ */
 export default async function SitesDirectoryPage() {
   const data = await loadSitesPage()
   return <SitesDirectory requested={1} data={data} />

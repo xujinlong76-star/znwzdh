@@ -9,7 +9,8 @@
  * app/pub/compare/[slug]/page.tsx，不在这里。
  *
  * 可公开字段（与服务端 SHAREABLE_COMPARE_FIELDS 同源，默认全不选）：
- * pricing / price / platform / form / maintenance。
+ * pricing / price / platform / form / maintenance / rank / favorites /
+ * tags / summary（U-7 公开维度，皆公开数据）。
  * note / migration 永不可公开：本文件不提供这两个键，服务端请求里
  * 出现即 400。
  */
@@ -18,7 +19,17 @@ import { getApiToken, hubUrl } from '@/lib/navhub-api'
 import { COMPARE_DIMENSION_LABELS } from '@/lib/compare'
 
 /** 可公开的对照字段（服务端白名单的浏览器侧镜像，默认全不选）。 */
-export const SHAREABLE_COMPARE_FIELDS = ['pricing', 'price', 'platform', 'form', 'maintenance'] as const
+export const SHAREABLE_COMPARE_FIELDS = [
+  'pricing',
+  'price',
+  'platform',
+  'form',
+  'maintenance',
+  'rank',
+  'favorites',
+  'tags',
+  'summary',
+] as const
 
 export type ShareableCompareField = (typeof SHAREABLE_COMPARE_FIELDS)[number]
 
@@ -26,6 +37,7 @@ export const SHAREABLE_COMPARE_FIELD_LABELS: Record<ShareableCompareField, strin
   SHAREABLE_COMPARE_FIELDS.map((key) => [key, COMPARE_DIMENSION_LABELS[key]]),
 ) as Record<ShareableCompareField, string>
 
+// 字段名是否属于可公开分享的对照字段白名单
 export function isShareableCompareField(key: string): key is ShareableCompareField {
   return (SHAREABLE_COMPARE_FIELDS as readonly string[]).includes(key)
 }
@@ -45,12 +57,14 @@ export interface CompareShareSummary {
 
 export class CompareShareFetchError extends Error {
   status: number
+  // 构造带 HTTP 状态码的对照分享请求错误，状态码随错误对象一起抛出
   constructor(status: number, message: string) {
     super(message)
     this.status = status
   }
 }
 
+// 对照分享请求的公共头：Accept JSON，有 API token 时带 Bearer 鉴权
 function authHeaders(): Record<string, string> {
   const token = getApiToken()
   return {
@@ -59,6 +73,7 @@ function authHeaders(): Record<string, string> {
   }
 }
 
+// 从错误响应里取服务端 message 文案；非 JSON 或无 message 时用兜底文案
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
     const body: unknown = await res.json()
@@ -71,6 +86,7 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
   return fallback
 }
 
+// 把服务端返回的原始分享对象归一化为分享摘要：缺字段时补默认值（url 由 slug 推导）
 function toShareSummary(raw: unknown): CompareShareSummary {
   const record = raw as Record<string, unknown>
   const slug = typeof record.slug === 'string' ? record.slug : ''
@@ -83,6 +99,12 @@ function toShareSummary(raw: unknown): CompareShareSummary {
   }
 }
 
+/**
+ * 发布对照快照分享：POST 到中枢发布接口；401 未登录、404 快照不存在、400 未选字段、409 已发布各有对应报错。
+ * @param snapshotId 待发布的快照 id
+ * @param fields 要公开的对照字段
+ * @returns 发布后的分享摘要
+ */
 export async function publishCompareShare(
   snapshotId: string,
   fields: readonly string[],
@@ -115,6 +137,12 @@ export async function publishCompareShare(
   return toShareSummary(share)
 }
 
+/**
+ * 更新对照分享的上下线状态：PATCH 到中枢分享接口；未登录或分享不存在时抛对应错误。
+ * @param slug 分享短链标识
+ * @param status 目标状态 published（上线）或 unpublished（下线）
+ * @returns 更新后的分享摘要
+ */
 export async function setCompareShareStatus(
   slug: string,
   status: 'published' | 'unpublished',
@@ -141,6 +169,10 @@ export async function setCompareShareStatus(
   return toShareSummary(share)
 }
 
+/**
+ * 删除对照分享：DELETE 到中枢分享接口；未登录或分享不存在时抛对应错误。
+ * @param slug 分享短链标识
+ */
 export async function deleteCompareShare(slug: string): Promise<void> {
   const res = await fetch(hubUrl(`/api/compare/shares/${encodeURIComponent(slug)}`), {
     method: 'DELETE',

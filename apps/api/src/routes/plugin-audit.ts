@@ -51,14 +51,49 @@ import {
 import { probeMetricsPrometheus, probeMetricsSummary, recordProbeResults } from "../probe-metrics-buffer.ts";
 import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
-import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
+import { sendRateLimited } from "../error-envelope.ts";
+import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf, isAdminScope } from "./shared.ts";
+import { scanManifestStaticUrls } from "../ai-plugin-auditor.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 单次体检抽样上限（防滥用：一次打几百条外部请求会伤人也伤己） */
 const MAX_SAMPLE = 100
 /** 单条探活兜底超时区间 */
 const MIN_TIMEOUT_MS = 500
 const MAX_TIMEOUT_MS = 30_000
+
+/**
+ * url-health 404 子码（B8）：统一错误包络（error-envelope.ts）的约定是
+ * `{ ok: false, error: <CODE>, code: <CODE>, message: <人话>, requestId }`，
+ * error 与 code 是同一份机器码。404 不再只有一个 NOT_FOUND / not_found：
+ *   - URL_HEALTH_JOB_NOT_FOUND：任务 id 查不到；
+ *   - PLUGIN_NOT_FOUND：:slug 路由里插件本身查不到；
+ *   - JOB_NOT_CANCELLABLE / JOB_NOT_RETRYABLE：任务存在但状态不允许取消/重试（409）。
+ * 注意：任务所属插件缺失/不可见时，详情仍按 URL_HEALTH_JOB_NOT_FOUND 返回
+ * （A-1 口径：不泄漏任务存在性；文案里也不带 slug）。
+ */
+const URL_HEALTH_JOB_NOT_FOUND = "URL_HEALTH_JOB_NOT_FOUND"
+const PLUGIN_NOT_FOUND = "PLUGIN_NOT_FOUND"
+const JOB_NOT_CANCELLABLE = "JOB_NOT_CANCELLABLE"
+const JOB_NOT_RETRYABLE = "JOB_NOT_RETRYABLE"
+
+/** 任务列表分页：默认页大小 20（与旧实现硬截 20 条对齐），单页最多 100 条 */
+const URL_HEALTH_JOBS_DEFAULT_LIMIT = 20
+const URL_HEALTH_JOBS_MAX_LIMIT = 100
+
+/** page/limit 分页：page 从 1 开始；非法值钳制为默认值，不 400（与 parsePagination 同口径） */
+function parseJobsPage(query: unknown): { page: number; limit: number } {
+  const q = (query && typeof query === "object" ? query : {}) as Record<string, unknown>
+  const rawPage = Number(q.page)
+  const page = Number.isFinite(rawPage) ? Math.max(1, Math.trunc(rawPage)) : 1
+  const rawLimit = Number(q.limit)
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0
+      ? Math.min(URL_HEALTH_JOBS_MAX_LIMIT, Math.trunc(rawLimit))
+      : URL_HEALTH_JOBS_DEFAULT_LIMIT
+  return { page, limit }
+}
 
 /**
  * 进程级出站预算：路由限流只约束「请求数」，一次体检却能按抽样条数扇出上百次探活。
@@ -115,11 +150,13 @@ const STALE_CAVEAT =
   "该插件清单在最近一次体检之后被改动过（替换或剔除死链），当前没有有效的健康度数据；" +
   "请重新体检以获得真实可达率。系统不会用推算值或旧快照填补这段空白。"
 
+// 取整并夹到 [min, max] 区间：非法值用 fallback
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
   const n = typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : fallback
   return Math.min(max, Math.max(min, n))
 }
 
+// 从 HTML 里提 <title>：去空白、截断到 140 字符
 function extractHtmlTitle(html: string): string | undefined {
   const match = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)
   if (!match || !match[1]) return undefined
@@ -230,12 +267,12 @@ function createGuardedProber(): UrlProber {
  */
 interface UrlEvidence {
   source: "live-probe" | "client-claimed"
-  status?: number
-  failureKind?: ProbeFailureKind
-  error?: string
+  status?: number | undefined
+  failureKind?: ProbeFailureKind | undefined
+  error?: string | undefined
   latencyMs?: number
   /** 疑似停放/软404 的具体判据（来自 auditPageHealth） */
-  note?: string
+  note?: string | undefined
 }
 
 /** 由证据推导诊断；无实测证据时明确返回 UNVERIFIED，而不是硬编码 404 */
@@ -277,8 +314,8 @@ function parseLlmJsonOutput(raw: string): {
       title: string
       url: string
       reason: string
-      tag?: string
-      qualityScore?: number
+      tag?: string | undefined
+      qualityScore?: number | undefined
     }>
   }>
 } | null {
@@ -495,6 +532,7 @@ async function resolveCatalogCandidates(
   return candidates.slice(0, 2)
 }
 
+// 注册插件审计路由：插件 URL 审计、深度诊断与探针结果（admin / write）
 export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, { ctx }) => {
   /**
    * 对一个插件包做抽样 URL 体检。
@@ -535,17 +573,21 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       const plannedProbes = Math.max(1, Math.min(sample, urls.length))
       if (!AUDIT_OUTBOUND_BUDGET.tryAcquire(plannedProbes)) {
-        reply.code(429).header("retry-after", "60")
-        return {
-          ok: false,
-          error: "outbound_budget_exhausted",
+        // B9：出站预算用尽也是 429，走统一包络；code 保持 outbound_budget_exhausted
+        //（plugin-audit-api.test.ts 钉住），quota 与 Retry-After 取自预算实例快照的
+        // 真实剩余（窗口重置秒数），不再是写死的 60。
+        const quota = AUDIT_OUTBOUND_BUDGET.quotaSnapshot();
+        return sendRateLimited(reply, {
+          code: "outbound_budget_exhausted",
           message: "体检出站预算已用尽，请稍后重试",
-        }
+          quota: { ...quota, retryAfterSeconds: quota.resetAfterSeconds },
+        });
       }
 
       const auditIp = req.ip
       const auditActor = req.auth.actor
       const auditActorKind = req.auth.kind
+      // 本次审计的在途飞行：并发请求复用同一批探针结果，完成后写入审计日志
       const flight = (async () => {
         try {
           const { summary, probes } = await auditPluginUrls(urls, createGuardedProber(), { sample, timeoutMs })
@@ -592,12 +634,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         } catch (err) {
           // 资源上限拒绝（CodeQL #134）：库函数 fail-closed 抛错，这里转 400 而非 500
           if (err instanceof PluginAuditLimitError) {
-            reply.code(400)
-            return {
-              ok: false,
-              error: "audit_limit_exceeded",
-              message: err.message,
-            }
+            return sendError(reply, 400, "audit_limit_exceeded", err.message)
           }
           throw err
         } finally {
@@ -686,7 +723,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       // 状态门禁（A-1 口径，R4-5）：此前只读 audit_logs、不查插件，下架/待审包
       // 的体检结论直接对外亮出。先查插件：不存在 404，不可见 404。
       const plugin = await ctx.repo.getPluginBySlug(slug)
-      if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
+      if (!plugin) return sendError(reply, 404, PLUGIN_NOT_FOUND, `插件不存在: ${slug}`)
       const deniedHealth = denyNonPublishedPlugin(ctx, request, reply, plugin)
       if (deniedHealth) return deniedHealth
       const rows = await ctx.repo.raw(
@@ -768,13 +805,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!id) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少任务 id" })
       const queue = await getAuditQueue()
       const job = await queue.get(id)
-      if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在" })
+      if (!job) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
       // 可见性门禁（A-1 口径）：任务记录含完整 URL 清单，所属包未上架时仅作者/
       // 管理员可读；其余一律按「任务不存在」404，不泄漏 slug 与存在性。
       // 不用 denyNonPublishedPlugin：它的 404 文案带 slug，调用方只知道任务 id。
+      // 插件缺失也落在这里：调用方只知道任务 id，分码到 PLUGIN_NOT_FOUND 会
+      // 泄漏「该任务存在且其插件已删」，故刻意保持与未知任务同一码。
       const plugin = await ctx.repo.getPluginBySlug(job.slug)
       if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
-        return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在" })
+        return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
       }
       return { ok: true, job }
     },
@@ -787,8 +826,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const params = request.params as { id?: string }
       const id = params.id ? safeDecodeParam(params.id) : ""
       const queue = await getAuditQueue()
-      const job = id ? await queue.cancel(id) : null
-      if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在或已完成" })
+      if (!id) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      const existing = await queue.get(id)
+      if (!existing) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      if (existing.state === "done") {
+        return sendError(reply, 409, JOB_NOT_CANCELLABLE, "任务已完成，不可取消")
+      }
+      const job = await queue.cancel(id)
+      // 竞态：get 与 cancel 之间任务刚好跑完 → cancel 返回 null，按已完成处理。
+      if (!job) return sendError(reply, 409, JOB_NOT_CANCELLABLE, "任务已完成，不可取消")
       return { ok: true, id: job.id, state: job.state }
     },
   )
@@ -800,8 +846,11 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const params = request.params as { id?: string }
       const id = params.id ? safeDecodeParam(params.id) : ""
       const queue = await getAuditQueue()
-      const job = id ? await queue.retry(id) : null
-      if (!job) return reply.code(409).send({ ok: false, error: "not_retryable", message: "任务不可重试（已完成或超过轮次上限）" })
+      if (!id) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      const existing = await queue.get(id)
+      if (!existing) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      const job = await queue.retry(id)
+      if (!job) return sendError(reply, 409, JOB_NOT_RETRYABLE, "任务不可重试（已完成或超过轮次上限）")
       // 重试后立刻拉起消费，避免等下一次外部触发
       void runAuditWorker(1)
       return { ok: true, id: job.id, state: job.state, cursor: job.progress.cursor }
@@ -812,20 +861,26 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/url-health/jobs",
     { config: { scope: "read", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request) => {
+      const { page, limit } = parseJobsPage(request.query)
       const queue = await getAuditQueue()
       const jobs = await queue.list()
       // 可见性过滤（A-1 口径，与 url-health/summary 同口径）：只留调用方可见的
       // 包的任务；缺失/未上架包的任务按「不存在」处理，不泄漏存在性。
-      // 先过滤再截 20 条，免得不可见任务占掉可见任务的名额。
+      // 先过滤再分页，免得不可见任务占掉可见任务的名额；total 只计可见任务。
       const visible: typeof jobs = []
       for (const j of jobs) {
         const plugin = await ctx.repo.getPluginBySlug(j.slug)
         if (plugin && isPluginVisibleToCaller(ctx, request, plugin)) visible.push(j)
       }
+      const total = visible.length
+      const totalPages = Math.max(1, Math.ceil(total / limit))
+      const start = (page - 1) * limit
+      // 越界页返回空 items（200），不 400：客户端翻到尾页之后无需特殊处理。
+      const pageItems = visible.slice(start, start + limit)
       // 列表只回摘要：results 可能与 urls 同长（200 条），列出来会把响应撑大
       return {
         ok: true,
-        items: visible.slice(0, 20).map((j) => ({
+        items: pageItems.map((j) => ({
           id: j.id,
           slug: j.slug,
           state: j.state,
@@ -837,6 +892,11 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           nextRunAt: j.nextRunAt ?? null,
           ...(j.error ? { error: j.error } : {}),
         })),
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore: start + pageItems.length < total,
       }
     },
   )
@@ -962,7 +1022,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (req, reply) => {
       const slug = safeDecodeParam((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
-      if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
+      if (!plugin) return sendError(reply, 404, PLUGIN_NOT_FOUND, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-5）：非 published 仅作者/管理员可见，
       // 下架/待审包的体检计数不得对外亮出。放在读 audit_logs 之前。
       const deniedUrlHealth = denyNonPublishedPlugin(ctx, req, reply, plugin)
@@ -1059,11 +1119,27 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (body.autoApply === true) {
         const scopes = req.auth?.scopes ?? []
         if (!scopes.includes("write") && !scopes.includes("admin")) {
+          return sendError(
+            reply,
+            403,
+            "forbidden_scope",
+            "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
+          )
+        }
+        /**
+         * 所有权防线（P0-1 同型）：write scope 只证明「这个令牌能写」，
+         * 不证明「这件插件归他」。autoApply 改写清单并自动审结回
+         * published，等同一次上架裁决——只有作者本人或管理员能发起，
+         * 与 ai-audit 端点同一口径。无票自称身份不算数（identityTrusted）。
+         */
+        const callerIdentity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null
+        const isOwner = Boolean(callerIdentity && plugin.ownerIdentity && callerIdentity === plugin.ownerIdentity)
+        if (!isOwner && !isAdminScope(ctx, req as never)) {
           return reply.code(403).send({
             ok: false,
-            error: "forbidden_scope",
+            error: "forbidden_owner",
             message:
-              "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
+              "autoApply 会改写插件清单并自动审结上架，只有插件作者或管理员可执行；请去掉 autoApply 仅做诊断",
           })
         }
       }
@@ -1106,12 +1182,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
          */
         const scopes = req.auth?.scopes ?? []
         if (!scopes.includes("write") && !scopes.includes("admin")) {
-          return reply.code(403).send({
-            ok: false,
-            error: "forbidden_scope",
-            message:
-              "autoAudit 会由服务端对整包发起抽样探活，需要 write 或 admin 权限；只读调用请先自行体检，再把 brokenUrls / suspiciousUrls 传进来",
-          })
+          return sendError(
+            reply,
+            403,
+            "forbidden_scope",
+            "autoAudit 会由服务端对整包发起抽样探活，需要 write 或 admin 权限；只读调用请先自行体检，再把 brokenUrls / suspiciousUrls 传进来",
+          )
         }
         // 参数顺序必须是 (value, fallback, min, max)：此前写成 (value, 1, 200, 30)
         // 导致 Math.min(30, Math.max(200, n)) 恒等于 30 —— sampleLimit 完全失效。
@@ -1128,21 +1204,19 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           } catch (err) {
             // 资源上限拒绝（CodeQL #134）：库函数 fail-closed 抛错，这里转 400 而非 500
             if (err instanceof PluginAuditLimitError) {
-              return reply.code(400).send({
-                ok: false,
-                error: "audit_limit_exceeded",
-                message: err.message,
-              })
+              return sendError(reply, 400, "audit_limit_exceeded", err.message)
             }
             throw err
           }
         }
         if (!auditRun) {
-          return reply.code(429).header("retry-after", "60").send({
-            ok: false,
-            error: "outbound_budget_exhausted",
+          // B9：同上，统一包络 + 预算实例快照的真实 quota（见上方第一处）。
+          const quota = AUDIT_OUTBOUND_BUDGET.quotaSnapshot();
+          return sendRateLimited(reply, {
+            code: "outbound_budget_exhausted",
             message: "体检出站预算已用尽，请稍后重试",
-          })
+            quota: { ...quota, retryAfterSeconds: quota.resetAfterSeconds },
+          });
         }
         const { summary, probes } = auditRun
         recordProbeResults(probes)
@@ -1228,10 +1302,17 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       )
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null
-      const quota = await reserveLlmQuota(ctx, identity)
+      /**
+       * 信任平面（P0-1 同型）：纯诊断是建议性的，可用调用方自己的模型；
+       * autoApply 的平替选择会被直接写进清单并自动审结上架，属于上架
+       * 裁决——只许平台系统模型，作者 BYOK 不得参与（恒回自家站点
+       * 的假模型不能把流量导向自己）。额度同理按系统申报。
+       */
+      const auditIdentity = body.autoApply === true ? null : identity
+      const quota = await reserveLlmQuota(ctx, auditIdentity)
       // llmProviderReady 收的是 provider，不是 ctx：解出来的 provider 才带 apiKey /
       // allowPrivateNetwork，直接塞 ctx 会恒为 false（有 Key 也判成「没配」）。
-      const resolved = await resolveLlm(ctx, identity)
+      const resolved = await resolveLlm(ctx, auditIdentity)
       const hasLlm = llmProviderReady(resolved.provider)
 
       // 内部辅助函数：若请求开启 autoApply，则自动采纳每个诊断的最优不重复平替并持久化更新清单
@@ -1256,10 +1337,10 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             oldUrl: string
             newUrl: string
             newTitle: string
-            tag?: string
-            qualityScore?: number
-            verified?: boolean
-            confidence?: CandidateConfidence
+            tag?: string | undefined
+            qualityScore?: number | undefined
+            verified?: boolean | undefined
+            confidence?: CandidateConfidence | undefined
           }
         >()
         const toRemove = new Set<string>()
@@ -1386,7 +1467,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           actorKind: callerAuth?.kind,
           ip: req.ip,
         })
-        if (wasPublished) {
+        /**
+         * 自动审结的静态红线（与 AI 审核同一信任边界）：治愈后的清单
+         * 若仍含危险伪协议/私网 URL（例如未被点名的存量站点），
+         * 不许自动回 published——留在 pending 等人工复核。updatePlugin
+         * 已把状态重置为 pending，这里只是「不批准」，不是回滚治愈。
+         */
+        const staticScan = scanManifestStaticUrls(validation.manifest)
+        const autoApproved = wasPublished && !staticScan.critical
+        if (autoApproved) {
           await ctx.repo.reviewPlugin(slug, "approve", "全自动 AI 智愈平替自动审结", {
             actor: callerAuth?.actor || "admin",
             actorKind: callerAuth?.kind,
@@ -1432,11 +1521,21 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             healedAt: Date.now(),
             replacedCount,
             removedCount,
+            autoApproved,
+            staticScanCritical: staticScan.critical,
           },
         })
 
         return {
           applied: true,
+          autoApproved,
+          ...(wasPublished && !autoApproved
+            ? {
+                reason: "static-scan-critical" as const,
+                detail:
+                  "治愈后的清单仍含危险伪协议或私网地址，未自动审结上架，已留在待审队列等待人工复核",
+              }
+            : {}),
           replacedCount,
           removedCount,
           remainingSites: updatedSites.length,
@@ -1549,7 +1648,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
         const response = await callLlm(ctx, resolved, {
           scenario: "plugin_heal",
-          identity,
+          identity: auditIdentity ?? undefined,
           json: true,
           maxTokens: 3000,
           temperature: 0.2,
@@ -1557,7 +1656,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         })
 
         const parsed = parseLlmJsonOutput(response.content)
-        const llmMap = new Map<string, Array<{ title: string; url: string; reason: string; tag?: string; qualityScore?: number }>>()
+        const llmMap = new Map<string, Array<{ title: string; url: string; reason: string; tag?: string | undefined; qualityScore?: number | undefined}>>()
         if (parsed?.replacements && Array.isArray(parsed.replacements)) {
           for (const item of parsed.replacements) {
             if (item && item.brokenUrl && Array.isArray(item.alternatives)) {
@@ -1858,7 +1957,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (req, reply) => {
       const slug = safeDecodeParam((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
-      if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
+      if (!plugin) return sendError(reply, 404, PLUGIN_NOT_FOUND, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-5）：非 published 仅作者/管理员可见，
       // 下架/待审包的体检趋势不得对外亮出。放在读 audit_logs 之前。
       const deniedHistory = denyNonPublishedPlugin(ctx, req, reply, plugin)
@@ -1961,6 +2060,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return badRequest(reply, "该 URL 不属于此插件包；如确需诊断外部地址，请显式传 allowExternal=true")
       }
 
+      // 写深度诊断审计记录：slug、URL 与差异详情一并入 audit 表
       const audit = (diff: Record<string, unknown>) =>
         ctx.repo.audit({
           ip: req.ip,

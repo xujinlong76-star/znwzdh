@@ -15,7 +15,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import {
   Radio,
   Share2,
@@ -75,6 +75,7 @@ interface PeerDevice {
 
 const DIY_LAYOUT_STORAGE_KEY = 'navhub:home-diy-layout:v1'
 
+// 读本地收藏清单：服务端渲染时返回空清单；存储不可用时按「条数未知」处理，不伪造成没有收藏
 function readLocalInventory(): LocalBookmarkInventory {
   if (typeof window === 'undefined') return buildLocalBookmarkInventory(null)
   try {
@@ -85,10 +86,17 @@ function readLocalInventory(): LocalBookmarkInventory {
   }
 }
 
+// 按提示级别取对应的 toast 方法：error / warn / success
 function toneToToast(tone: NoticeTone) {
   return tone === 'error' ? toast.error : tone === 'warn' ? toast.warning : toast.success
 }
 
+/**
+ * 局域网快传弹窗：同浏览器标签页之间用 BroadcastChannel 发现设备、互传收藏、主题与布局。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @returns 快传弹窗（含设备发现、发送与接收确认）
+ */
 export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
   const { setTheme } = useTheme()
   const [deviceId, setDeviceId] = useState('')
@@ -132,6 +140,7 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
     deviceTypeRef.current = guessedType
     setDeviceName(defaultName)
 
+    // 收到 PING/PONG 后新增或刷新对端设备：忽略本机消息，名字为空时显示「同浏览器标签页」
     const upsertPeer = (msg: { senderId?: unknown; senderName?: unknown; deviceType?: unknown }) => {
       const id = String(msg.senderId ?? '').slice(0, 64)
       if (!id || id === storedId) return

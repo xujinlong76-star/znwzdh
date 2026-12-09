@@ -100,6 +100,14 @@ export interface HealthCheckOptions {
   dnsResolver?: DnsResolverLike;
 }
 
+/**
+ * 站点健康巡检任务：按配额挑站探活，写巡检结果并标 broken；金丝雀失败时整轮直接失败不探活。
+ * @param ctx 应用上下文
+ * @param payload 目标站点或数量上限
+ * @param run 执行句柄
+ * @param getTargets 巡检目标选择器
+ * @param options 巡检专用 DNS 配置
+ */
 export async function handleHealthCheck(
   ctx: AppContext,
   payload: { siteId?: string; limit?: number },
@@ -112,6 +120,7 @@ export async function handleHealthCheck(
     createExternalDnsResolver,
     verifyPatrolDnsResolver,
     isDnsResolverFailure,
+    isTlsHandshakeReset,
     PATROL_DNS_TIMEOUT_MS,
   } = await import("@navhub/ai");
   // B 方案：巡检专用 DNS（8.8.8.8）+ 金丝雀自检。仅 JobRunner 传入
@@ -128,6 +137,12 @@ export async function handleHealthCheck(
   const fetchOpts = patrolResolver
     ? { ...ctx.config.fetch, dnsResolver: patrolResolver, dnsTimeoutMs: PATROL_DNS_TIMEOUT_MS }
     : { ...ctx.config.fetch };
+  // TLS 握手重置的复探口径：去掉注入解析器、走系统解析器路径新连一次。
+  // 直连固定 IP 在 SNI 过滤下握手期被 RST 时，系统路径可能解析到不同
+  // 出口 IP 或经系统代理绕开过滤；复探拿到真实结果就按真实结果判定，
+  // 复探仍重置才归「未证实」（见下方跳过分支）。无注入解析器时两口径
+  // 相同，复探退化为同口径新连接重试（瞬时 RST 同样可能自愈）。
+  const tlsFallbackOpts = { ...ctx.config.fetch };
   const limit = payload.limit ?? 50;
   let selection: PatrolSelection;
   if (payload.siteId) {
@@ -150,6 +165,9 @@ export async function handleHealthCheck(
   let desktopRescued = 0;
   // B 方案：注入解析器本身失败/超时而跳过的站数（不写库、不记失败、不标 broken）。
   let dnsSkipped = 0;
+  // TLS 握手重置（复探后仍重置）而跳过的站数：未证实，不写库、不记失败、
+  // 不标 broken（2026-12-03 broken 峰值 351 的误判源头，见 ssrf.ts 分类）。
+  let tlsUnverified = 0;
 
   /**
    * 抓取并发度（窗口大小）。
@@ -174,7 +192,17 @@ export async function handleHealthCheck(
       window.map(async (site) => {
         const startedAt = Date.now();
         try {
-          let res = await guardedFetch(site!.url, fetchOpts);
+          let res;
+          try {
+            res = await guardedFetch(site!.url, fetchOpts);
+          } catch (err) {
+            // TLS 握手期连接重置：先走系统解析器路径复探一次。复探成功
+            // 按真实结果走下方判定；复探仍重置（或其它错误）则把复探的
+            // 错误带回判定层——重置类在落库层归未证实跳过，其它真实
+            // 错误照旧记失败，不把真死站放过。
+            if (!isTlsHandshakeReset(err)) throw err;
+            res = await guardedFetch(site!.url, tlsFallbackOpts);
+          }
           let layer1Status: number | null = null;
           let retried = false;
           let layer2Error: unknown = null;
@@ -223,6 +251,14 @@ export async function handleHealthCheck(
       // 保持原状态，下一轮再试。blocked-ip 不走这里（那是解析成功后的正常拦截）。
       if (!item.res && patrolResolver && isDnsResolverFailure(item.error)) {
         dnsSkipped++;
+        continue;
+      }
+      // TLS 握手重置且系统路径复探仍重置：未证实。跳过本轮判定——不写库、
+      // 不计入连续失败链、不改站点状态，下一轮再试（同 dnsSkipped 口径）；
+      // 计数进事件 meta，巡检报告可见。真实 HTTP 错误/超时/证书错误不走
+      // 这里，判定口径不变。
+      if (!item.res && isTlsHandshakeReset(item.error)) {
+        tlsUnverified++;
         continue;
       }
       checked++;
@@ -304,12 +340,13 @@ export async function handleHealthCheck(
     }
   }
 
-  const deferred = targets.length - checked - dnsSkipped;
+  const deferred = targets.length - checked - dnsSkipped - tlsUnverified;
   if (deferred > 0) {
     console.warn("[navhub-job] health_check 预算到点，剩余站点顺延下一轮", {
       planned: targets.length,
       checked,
       dnsSkipped,
+      tlsUnverified,
       deferred,
     });
   }
@@ -333,6 +370,8 @@ export async function handleHealthCheck(
         desktopRescued,
         // B 方案：注入解析器本身失败/超时而跳过的站数；巡检是否走了外部 DNS。
         dnsSkipped,
+        // TLS 握手重置（复探仍重置）而跳过的未证实站数。
+        tlsUnverified,
         patrolDns: patrolResolver !== undefined,
         // 名额怎么分的：quota 是计划，picked 是实际选中（队列不足时两者不同）
         quota: selection.quota,

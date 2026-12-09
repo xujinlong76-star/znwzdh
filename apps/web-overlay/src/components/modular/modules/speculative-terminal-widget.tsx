@@ -7,6 +7,10 @@ import { evaluateArithmeticExpression, formatArithmeticResult } from '@/lib/arit
 import { copyText } from '@/lib/clipboard'
 import { useUserPreference } from '@/lib/user-preferences'
 
+/**
+ * 0-RTT 意图即时推断终端：输入算式、HEX、CIDR、时间戳等即时给出推断结果（零 eval）。
+ * @returns 意图推断终端小组件
+ */
 export function SpeculativeTerminalWidget() {
   const [expr, setExpr] = useState('2^10 * 8')
   const [copied, setCopied] = useState(false)
@@ -45,6 +49,7 @@ export function SpeculativeTerminalWidget() {
     }
   }, [expr, zeroRttEnabled])
 
+  // 复制推断结果：空结果不动作，复制后 1.5 秒恢复按钮文案
   const handleCopy = () => {
     if (!output) return
     copyText(output)
@@ -91,7 +96,7 @@ export function SpeculativeTerminalWidget() {
               type="button"
               onClick={handleCopy}
               title="复制结果"
-              className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              className="p-2.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
             </button>
@@ -104,7 +109,7 @@ export function SpeculativeTerminalWidget() {
               key={demo}
               type="button"
               onClick={() => setExpr(demo)}
-              className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted/50 hover:bg-muted text-muted-foreground transition-colors"
+              className="inline-flex min-h-9 items-center text-[11px] font-mono px-2 py-0.5 rounded bg-muted/50 hover:bg-muted text-muted-foreground transition-colors"
             >
               {demo}
             </button>

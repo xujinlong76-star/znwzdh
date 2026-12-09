@@ -3,6 +3,7 @@
  */
 import type { SpeculativeIntentResult } from './types.ts'
 
+// 安全 Base64 编码：Node 用 Buffer，浏览器用 TextEncoder + btoa
 function safeBase64Encode(raw: string): string {
   if (typeof Buffer !== 'undefined') {
     return Buffer.from(raw, 'utf-8').toString('base64');
@@ -19,6 +20,7 @@ function safeBase64Encode(raw: string): string {
   return btoa(unescape(encodeURIComponent(raw)));
 }
 
+// 安全 Base64 解码：返回解码文本与重编码串；非法输入返回 null
 function safeBase64Decode(candidate: string): { decoded: string; reEncoded: string } | null {
   if (typeof Buffer !== 'undefined') {
     const buf = Buffer.from(candidate, 'base64');
@@ -53,11 +55,19 @@ function safeBase64Decode(candidate: string): { decoded: string; reEncoded: stri
  */
 export function tryParseBase64(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
-  const explicitDecode = trimmed.startsWith('b64:') || trimmed.startsWith('base64:');
-  const explicitEncode = trimmed.startsWith('b64e:') || trimmed.startsWith('base64e:');
+  // 空面板示例 chip 用 `@b64 Hello`（@ 是 chip 上的编解码标记）：行首的 @ 去掉
+  // 后 `b64 <文本>`（无冒号、空格分隔）按显式编码走；`b64:` / `b64e:` 冒号
+  // 形式不变；其余逻辑一字不动。
+  const normalized = trimmed.replace(/^@(?=b64|base64)/, '');
+  const explicitDecode = normalized.startsWith('b64:') || normalized.startsWith('base64:');
+  const explicitEncode =
+    normalized.startsWith('b64e:') ||
+    normalized.startsWith('base64e:') ||
+    /^b64\s+\S/.test(normalized) ||
+    /^base64\s+\S/.test(normalized);
 
   if (explicitEncode) {
-    const raw = trimmed.replace(/^(b64e:|base64e:)\s*/, '');
+    const raw = normalized.replace(/^(b64e:\s*|base64e:\s*|b64\s+|base64\s+)/, '');
     if (!raw) return null;
     try {
       const encoded = safeBase64Encode(raw);
@@ -75,7 +85,7 @@ export function tryParseBase64(input: string): SpeculativeIntentResult | null {
   }
 
   const candidate = explicitDecode
-    ? trimmed.replace(/^(b64:|base64:)\s*/, '')
+    ? normalized.replace(/^(b64:|base64:)\s*/, '')
     : trimmed;
 
   // 必须满足 Base64 字符集与最小长度（非显式指令需至少8位且非纯数字）

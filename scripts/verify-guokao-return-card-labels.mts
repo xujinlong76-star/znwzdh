@@ -42,6 +42,7 @@ type GuokaoReturnCardContent =
 
 const LAST_CALL_TITLE = '末班提醒：准考证打印 11 月 29 日 15:00 截止'
 
+// 按当前时间算国考回访卡内容：准考证未开放或考试结束返回 null；开放期显示距考试天数，临考期显示当天/明天文案。
 function guokaoReturnCardContent(nowMs: number): GuokaoReturnCardContent {
   const phase = guokaoAdmissionPhase(nowMs)
   if (phase !== 'open' && phase !== 'last-call') return null
@@ -66,6 +67,7 @@ const at = (date: string, h = 0, m = 0, s = 0) =>
 
 let pass = 0
 let total = 0
+// 记一条断言：累计总数与通过数，不通过时打印 FAIL 与详情。
 const check = (label: string, ok: boolean, detail = '') => {
   total++
   if (ok) pass++

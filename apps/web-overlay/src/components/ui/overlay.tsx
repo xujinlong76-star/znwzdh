@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 /** 浮层内可聚焦元素。新浮层接入时直接复用，避免各处各写一份还漏项。 */
 const FOCUSABLE_SELECTOR = [
@@ -43,6 +43,7 @@ const FOCUSABLE_SELECTOR = [
 let scrollLockCount = 0
 let scrollLockPrevOverflow = ''
 
+// 加滚动锁：首个浮层打开时锁住 body 滚动，计数 +1
 function acquireScrollLock() {
   if (scrollLockCount === 0 && typeof document !== 'undefined') {
     scrollLockPrevOverflow = document.body.style.overflow
@@ -51,6 +52,7 @@ function acquireScrollLock() {
   scrollLockCount++
 }
 
+// 释放滚动锁：计数归零时恢复 body 滚动
 function releaseScrollLock() {
   scrollLockCount = Math.max(0, scrollLockCount - 1)
   if (scrollLockCount === 0 && typeof document !== 'undefined') {
@@ -113,6 +115,16 @@ export interface OverlayBehavior {
   }
 }
 
+/**
+ * 浮层行为 Hook：滚动锁、Esc 只关最上层、焦点管理与焦点还原。
+ * @param open 是否打开
+ * @param onClose 关闭回调
+ * @param restoreFocus 关闭后是否把焦点还给打开前的元素（默认 true）
+ * @param ariaLabel 对话框可读名称
+ * @param ariaLabelledBy 标题元素 id
+ * @param initialFocusRef 初始焦点元素
+ * @returns 容器与遮罩 props
+ */
 export function useOverlayBehavior({
   open,
   onClose,
@@ -121,6 +133,7 @@ export function useOverlayBehavior({
   ariaLabelledBy,
   initialFocusRef,
 }: OverlayBehaviorOptions): OverlayBehavior {
+  "use memo"
   const containerRef = useRef<HTMLDivElement | null>(null)
   // 用 ref 存回调：调用方常常传内联箭头函数，闭包过期会让 Esc 关掉旧状态的浮层
   const closeRef = useRef(onClose)
@@ -129,7 +142,9 @@ export function useOverlayBehavior({
     closeRef.current = onClose
   }, [onClose])
 
-  const handleClose = useCallback(() => closeRef.current(), [])
+  // React Compiler 试点（2026-12-04）：原 useCallback([]) 由 Compiler 自动等价
+  // memo 化（closeRef 为稳定 ref），故删除手写版。
+  const handleClose = () => closeRef.current()
 
   useEffect(() => {
     if (!open) return
@@ -148,6 +163,7 @@ export function useOverlayBehavior({
       target?.focus({ preventScroll: true })
     })
 
+    // 浮层 Esc：捕获阶段拦截，只关最上层浮层
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         // 捕获阶段拦截：别让 Esc 同时触发全局快捷键

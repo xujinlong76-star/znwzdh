@@ -8,7 +8,7 @@
 const BASE64_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-export interface TamperedCiphertext {
+interface TamperedCiphertext {
   tampered: string;
   position: number;
   from: string;

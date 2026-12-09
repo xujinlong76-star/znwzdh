@@ -11,7 +11,7 @@
 import { Activity, AlertCircle, CheckCircle2, Eye, FileCode2, Loader2, Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export interface PublishPayloadStepProps {
+interface PublishPayloadStepProps {
   kind: string
   name: string
   description: string
@@ -35,6 +35,11 @@ export interface PublishPayloadStepProps {
   submitting: boolean
 }
 
+/**
+ * 发布流程第 3 步：定义内容载荷 payload JSON 并展示预检结果。
+ *
+ * @param props 发布页下发的清单 JSON、更新日志与校验/链接体检回调
+ */
 export function PublishPayloadStep(props: PublishPayloadStepProps) {
   const {
     kind, name, description, editingSlug,

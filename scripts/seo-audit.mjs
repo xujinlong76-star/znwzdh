@@ -42,6 +42,7 @@ import {
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
+// 取 --name=value 形式的命令行参数值；没给返回 null。
 const valueOf = (name) => {
   const hit = args.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : null;
@@ -96,16 +97,42 @@ const report = {
     durationMs: 0,
   },
 };
+// 普通日志：--json 模式下不打印，只留 JSON 输出。
 const log = (...parts) => {
   if (!json) console.log(...parts);
 };
+// 记一条 SEO 问题：同时进报告 issues 并打印。
 const issue = (scope, message) => {
   report.issues.push({ scope, message });
   log(`✖ ${scope}: ${message}`);
 };
 
+// 睡指定毫秒（重试退避用）。
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// 有界读响应文本：上限 maxBytes，超限截断（SSRF-27）。
+const readLimitedText = async (res, maxBytes) => {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); break; }
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+  } finally { reader.releaseLock(); }
+  return out;
+};
+
+// 单次抓取：跟随跳转、超时即断；返回状态码、最终 URL、Content-Type 与正文。
+// 重定向保持跟随是故意的：SEO 审计要的就是最终 URL（finalUrl 入报告）；
+// 正文上限 5MB，超限截断。
 async function fetchOnce(url) {
   const res = await fetch(url, {
     headers: { "user-agent": ua, accept: "text/html,application/xml,text/plain,*/*" },
@@ -116,7 +143,7 @@ async function fetchOnce(url) {
     status: res.status,
     finalUrl: res.url,
     contentType: res.headers.get("content-type") ?? "",
-    body: await res.text(),
+    body: await readLimitedText(res, 5 * 1024 * 1024),
   };
 }
 
@@ -201,9 +228,11 @@ try {
   issue("/sitemap.xml", `请求失败：${error.message}`);
 }
 
+// 限流并发池：size 个 worker 并行跑，返回结果按输入顺序排列。
 async function mapPool(items, size, worker) {
   const results = new Array(items.length);
   let next = 0;
+  // 取下一个待处理项跑 worker，直到取完（池内单个 worker 的循环）。
   async function run() {
     while (next < items.length) {
       const index = next++;

@@ -10,7 +10,7 @@
  */
 
 /** 布局坐标系的包围盒 */
-export interface GraphFitBox {
+interface GraphFitBox {
   minX: number
   minY: number
   maxX: number
@@ -18,12 +18,12 @@ export interface GraphFitBox {
 }
 
 /** fitView 的结果：直接写进组件的 zoom / pan state */
-export interface GraphFitTransform {
+interface GraphFitTransform {
   zoom: number
   pan: { x: number; y: number }
 }
 
-export interface GraphFitEdgeLike {
+interface GraphFitEdgeLike {
   source: string
   target: string
   type: 'alternative' | 'ecosystem'
@@ -128,7 +128,7 @@ export function graphContentBox(
   return box
 }
 
-export interface GraphFitOptions {
+interface GraphFitOptions {
   /** 布局坐标系宽（组件 viewBox 宽，默认 900） */
   viewBoxWidth?: number
   /** 布局坐标系高（组件 viewBox 高，默认 600） */
@@ -234,6 +234,27 @@ export function capsuleTextWidth(text: string, fontSize = 10): number {
     w += isCjk ? fontSize : fontSize * 0.6
   }
   return Math.ceil(w) + 16
+}
+
+/**
+ * 边胶囊是否浮现（P2-1：平替雷达中心区边标签重叠的根因在调用方——
+ * 雷达选中中心节点后 focusId 就是中心，23 条一跳边全部满足
+ * isConnectedToFocus，胶囊全亮在 r≈100 的中点环上（周长约 628，
+ * 23 条约 104px 宽的胶囊共约 2392px），必然互相重叠并压住节点名。
+ * 修法：焦点就是雷达中心时，不再靠聚焦自动亮边；只有 hover 到某条边
+ * 本身时才亮那一条（抽屉仍列出全部 23 条关联，信息不丢）。
+ * 非雷达场景（hover/选中普通节点）行为不变。
+ */
+export interface EdgeCapsuleVisibilityInput {
+  edgeKey: string
+  hoveredEdgeKey: string | null
+  isConnectedToFocus: boolean
+  isRadarCenterFocus: boolean
+}
+
+export function shouldShowEdgeCapsule(input: EdgeCapsuleVisibilityInput): boolean {
+  if (input.hoveredEdgeKey === input.edgeKey) return true
+  return input.isConnectedToFocus && !input.isRadarCenterFocus
 }
 
 /**

@@ -12,7 +12,8 @@
  *       ?anonId= 查询，复现 e2e/plugin-market-sorting.spec.ts 的 reviewAs）
  *       仍能提交成功；
  *   (ii) 同一身份在窗内超过 max 仍被限流：A 第 16 次得 429 RATE_LIMITED。
- * 同一身份重复提交是 upsert（createPluginReview），前 15 次都应 201。
+ * 同一身份重复提交是 upsert（createPluginReview）：B7 后第 1 次 201（新建）、
+ * 第 2–15 次 200（更新），第 16 次 429。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -86,6 +87,7 @@ beforeAll(async () => {
     bootstrapToken: BOOTSTRAP,
     adminToken: ADMIN_STATIC,
     identitySecret: SECRET,
+    identitySignatureStrict: false, // R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。
     embedding: { model: "none", endpoint: "", dtype: "q8", dim: 512, cacheDir: join(dir, "models"), enabled: false },
     llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubReviewRateLimitTest/0.1" },
@@ -123,7 +125,9 @@ describe("POST /api/plugins/:slug/reviews 限流按身份分桶", () => {
   it("(i) A 连发 15 次打满自己的桶后，B（头身份）与 C（?anonId= 身份）仍能提交", async () => {
     for (let n = 1; n <= 15; n++) {
       const res = await postReviewByHeader(IDENTITY_A, 5);
-      expect(res.statusCode, `A 第 ${n} 次应 201，实际 ${res.statusCode}: ${res.body}`).toBe(201);
+      // B7：首次提交 201（新建），重复提交 200（更新）
+      const expected = n === 1 ? 201 : 200;
+      expect(res.statusCode, `A 第 ${n} 次应 ${expected}，实际 ${res.statusCode}: ${res.body}`).toBe(expected);
     }
     const b = await postReviewByHeader(IDENTITY_B, 4);
     expect(b.statusCode, `B 应 201，实际 ${b.statusCode}: ${b.body}`).toBe(201);

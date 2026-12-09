@@ -31,7 +31,15 @@
  * 跑它。
  */
 import { siteEmbeddingText } from "@navhub/ai";
+import { cosineSimilarity } from "@navhub/core";
 import type { McpHostContext } from "../host-context.ts";
+
+// 余弦相似度单点实现在 @navhub/core（client-vector-search），此处只再导出，
+// 不再保留本地副本（2026-12-03 深度研究 P0-1：四份实现语义分叉收敛）。
+// 调用方前置条件核对：qVec 与 vecs 同源同一 embedding 服务、维度恒等，
+// core 版「不等长返回 0」在实际调用中不触发；万一维度异常，0 分被阈值
+// 排除，比旧版截断计算更安全。
+export { cosineSimilarity };
 
 /** 一条可引用的收藏（站点行 + 收藏备注/标签/时间），与 AskCandidate 同形。 */
 export interface FavoriteCandidate {
@@ -45,9 +53,9 @@ export interface FavoriteCandidate {
   /** 收藏时间（毫秒时间戳） */
   createdAt: number;
   /** 词法得分（命中时才有） */
-  lexicalScore?: number;
+  lexicalScore?: number | undefined;
   /** 语义相似度（命中时才有） */
-  similarity?: number;
+  similarity?: number | undefined;
 }
 
 /** 对外返回的一条命中：候选 + 可解释的分数与分路名次。 */
@@ -264,20 +272,6 @@ export function correctQueryAgainstFavorites(
   return changed ? corrected : null;
 }
 
-export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
-  const n = Math.min(a.length, b.length);
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < n; i += 1) {
-    dot += a[i]! * b[i]!;
-    na += a[i]! * a[i]!;
-    nb += b[i]! * b[i]!;
-  }
-  if (na === 0 || nb === 0) return 0;
-  return dot / (Math.sqrt(na) * Math.sqrt(nb));
-}
-
 export interface FavoriteEmbedder {
   encode(text: string): Promise<Float32Array>;
   encodeBatch(texts: string[]): Promise<Float32Array[]>;
@@ -341,7 +335,7 @@ export async function retrieveFavoriteCandidates(
   ctx: Pick<McpHostContext, "repo" | "embedding">,
   identity: string,
   query: string,
-  opts: { folder?: string; tag?: string; limit?: number; embed?: FavoriteEmbedder | null } = {},
+  opts: { folder?: string | undefined; tag?: string | undefined; limit?: number; embed?: FavoriteEmbedder | null } = {},
 ): Promise<FavoriteSearchResult> {
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 10), 1), 50);
   const corpusAll = await loadFavoritesCorpus(ctx, identity);

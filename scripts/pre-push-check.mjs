@@ -133,10 +133,12 @@ const CI_GATE_FILES = [
   "scripts/prepush-gates.mjs",
 ];
 
+// 把路径分隔符统一成斜杠
 function posix(p) {
   return String(p).split(sep).join("/");
 }
 
+// 排序去重文件列表（先转斜杠、去空）
 function sortUnique(files) {
   return [...new Set((files ?? []).map((f) => posix(f)).filter(Boolean))].sort();
 }
@@ -150,6 +152,7 @@ export function repoRoot(cwd = process.cwd()) {
   }
 }
 
+// 在仓库根目录跑 git 命令并返回输出（默认 30 秒超时）
 function gitOut(root, args, { timeout = 30_000 } = {}) {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
 }
@@ -179,6 +182,11 @@ export const USAGE = `用法：node scripts/pre-push-check.mjs [--base <ref>] [-
   --json        只输出一份 JSON 摘要（供机器读取）
   作为 pre-push 钩子时，git 经 stdin 传入 <local ref> <local sha> <remote ref> <remote sha>。`;
 
+/**
+ * 判断 SHA 是否为全零（表示分支不存在/删除）。
+ * @param sha SHA 字符串
+ * @returns 全零返回 true
+ */
 export function isZeroSha(sha) {
   return typeof sha === "string" && /^0+$/.test(sha.trim());
 }
@@ -223,10 +231,16 @@ export function parseNameStatus(text) {
   return { files: sortUnique(files), renames };
 }
 
+/**
+ * 解析 git diff --name-only 输出：按行拆、排序去重。
+ * @param text 命令输出
+ * @returns 文件列表
+ */
 export function parseNameOnly(text) {
   return sortUnique(String(text ?? "").split(/\r?\n/));
 }
 
+// 取 git diff 的文件状态（改/增/删/重命名）；旧 git 不支持时降级为 --name-only
 function diffNameStatus(root, args) {
   try {
     return parseNameStatus(gitOut(root, ["diff", "--name-status", "--diff-filter=ACMRD", "-M", "--find-renames=50%", ...args]));
@@ -285,6 +299,12 @@ export function stemsOf(file) {
   return out;
 }
 
+/**
+ * 判断文件名是否命中词干：包含词干即命中，复数词干也试单数（≥3 字符）。
+ * @param stem 词干
+ * @param name 文件名
+ * @returns 命中返回 true
+ */
 export function stemHit(stem, name) {
   if (name.indexOf(stem) !== -1) return true;
   // 复数归一：plugins -> plugin、jobs -> job。单数形式允许 3 字符。
@@ -307,6 +327,7 @@ export function listTestFiles(root, dirRel) {
   if (!existsSync(abs)) return [];
   if (statSync(abs).isFile()) return TEST_FILE_RE.test(abs) ? [posix(dirRel)] : [];
   const out = [];
+  // 递归遍历目录收集测试文件（跳过 node_modules 与 .git）
   const walk = (dir, rel) => {
     let entries;
     try {
@@ -350,13 +371,16 @@ export function narrowTests(root, targetRel, sources) {
   for (const s of sources) for (const t of stemsOf(s)) if (stems.indexOf(t) === -1) stems.push(t);
   if (stems.length === 0) return [];
   const names = all.map((f) => f.split("/").pop().toLowerCase());
+  // 按文件名词干挑测试文件
   const pickByName = (list) =>
     all.filter((f) => {
       const name = f.split("/").pop().toLowerCase();
       return list.some((t) => stemHit(t, name));
     });
+  // 数文件名命中给定词干的测试文件数
   const nameHits = (t) => names.reduce((n, name) => n + (stemHit(t, name) ? 1 : 0), 0);
   let texts = null;
+  // 读全部测试文件内容（小写，带缓存，读失败为空串）
   const readTexts = () => {
     if (texts === null) {
       texts = all.map((f) => {
@@ -369,11 +393,14 @@ export function narrowTests(root, targetRel, sources) {
     }
     return texts;
   };
+  // 数内容命中给定词干的测试文件数
   const contentHits = (t) => readTexts().reduce((n, x) => n + (x.indexOf(t) !== -1 ? 1 : 0), 0);
+  // 按内容命中词干挑测试文件
   const pickByContent = (list) => {
     const tx = readTexts();
     return all.filter((f, i) => list.some((t) => tx[i].indexOf(t) !== -1));
   };
+  // 判断挑出的文件是否过宽（超过全部测试文件的 60%）
   const wide = (files) => files.length > Math.ceil(all.length * 0.6);
   const sharpNames = filterSharp(stems, nameHits, names.length);
   for (const tier of [sharpNames, stems]) {
@@ -418,6 +445,7 @@ export function toRunnableTest(file) {
   return file;
 }
 
+// 取站点 favicon 系列测试文件列表
 function siteFaviconFamily(root) {
   const dir = join(root, "apps/web/test");
   if (!existsSync(dir)) return [];
@@ -427,6 +455,7 @@ function siteFaviconFamily(root) {
     .sort();
 }
 
+// 判断文件是否为全量层级文件（全局文件或全局目录下）
 function isFullTierFile(file) {
   return GLOBAL_FILES.indexOf(file) !== -1 || GLOBAL_DIRS.some((d) => file.startsWith(d));
 }
@@ -444,6 +473,7 @@ export function mapToTests(pushed, { root, graph = null, full = false } = {}) {
   const warnings = [];
   let e2eConfig = false;
   let graphAvailable = Boolean(graph);
+  // 记一条待跑测试（去重）
   const add = (t, reason) => {
     if (!tests.has(t)) tests.set(t, reason);
   };
@@ -581,6 +611,7 @@ function eslintBin(root) {
  */
 export function planChecks(mapping, changed, { root, full = false } = {}) {
   const pushed = changed.pushed ?? [];
+  // 判断已推送文件里是否有满足条件的
   const has = (pred) => pushed.some(pred);
   const overlayChanged = has((f) => f.startsWith("apps/web-overlay/"));
   const overlaySrcChanged = has((f) => f.startsWith("apps/web-overlay/src/") && TS_FILE_RE.test(f));
@@ -775,6 +806,7 @@ export function extractStdoutFailures(stdout) {
   return [...failed].sort();
 }
 
+// 取文本末尾 n 行非空行
 function tailLines(text, n = 25) {
   const lines = String(text ?? "").split(/\r?\n/).filter((l) => l.trim() !== "");
   return lines.slice(-n).join("\n");
@@ -858,6 +890,7 @@ function readStdinIfPiped(timeoutMs = 1000) {
   return new Promise((resolve) => {
     let data = "";
     let done = false;
+    // 结束 stdin 读取：清超时、停 stdin、只解析一次
     const finish = (value) => {
       if (done) return;
       done = true;
@@ -880,6 +913,7 @@ function readStdinIfPiped(timeoutMs = 1000) {
   });
 }
 
+// 尝试 fetch 远端 main（失败返回 false，不抛错）
 function tryFetch(root) {
   try {
     const res = spawnSync("git", ["-C", root, "fetch", "origin", "main", "--quiet"], {
@@ -893,6 +927,7 @@ function tryFetch(root) {
   }
 }
 
+// 合并多次改动检测结果（各集合排序去重）
 function mergeChanged(list) {
   const out = { pushed: [], staged: [], unstaged: [], untracked: [], renames: [], base: "" };
   for (const c of list) {
@@ -909,6 +944,7 @@ function mergeChanged(list) {
   return out;
 }
 
+// 数 e2e 目录下的 spec 文件数（读不到返回 0）
 function countE2eSpecs(root) {
   try {
     return readdirSync(join(root, "e2e")).filter((f) => f.endsWith(".spec.ts")).length;
@@ -917,6 +953,7 @@ function countE2eSpecs(root) {
   }
 }
 
+// 动态加载测试影响分析库（加载失败返回 null）
 async function loadGraphLib(root) {
   try {
     const { pathToFileURL } = await import("node:url");
@@ -926,10 +963,16 @@ async function loadGraphLib(root) {
   }
 }
 
+// 逐行打印带前缀的日志头
 function printHeader(lines) {
   for (const l of lines) console.log(P + l);
 }
 
+/**
+ * 入口：解析参数、建临时目录跑推前检查、退出码 2 表示参数错误；临时目录用后删除。
+ * @param argv 参数列表
+ * @returns 退出码
+ */
 export async function main(argv = process.argv.slice(2)) {
   let opts;
   try {
@@ -958,8 +1001,10 @@ export async function main(argv = process.argv.slice(2)) {
   }
 }
 
+// 推前检查主流程：按改动挑测试并执行，汇总结果定退出码
 async function runMain(opts, { root, junitFile }) {
   const jsonMode = opts.json;
+  // 打印日志行（JSON 模式下不打印）
   const log = (...lines) => {
     if (!jsonMode) printHeader(lines);
   };

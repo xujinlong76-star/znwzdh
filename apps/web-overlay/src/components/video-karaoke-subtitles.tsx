@@ -19,6 +19,14 @@ interface VideoKaraokeSubtitlesProps {
   className?: string
 }
 
+/**
+ * 视频卡拉 OK 字幕：按当前秒数高亮双语字幕行。
+ * @param transcript 字幕
+ * @param currentSec 当前秒数
+ * @param mode 字幕模式（默认 bilingual）
+ * @param className 追加类名
+ * @returns 卡拉 OK 字幕
+ */
 export function VideoKaraokeSubtitles({
   transcript,
   currentSec,
@@ -116,8 +124,9 @@ export function VideoKaraokeSubtitles({
         </div>
       )}
 
-      {/* Target (Chinese) Translation Line */}
-      {(mode === 'bilingual' || mode === 'target-only') && (
+      {/* Target (Chinese) Translation Line：仅在有真实译文时渲染，
+          无译文不显示译文行（U-3 G2，旧实现以「译: 原文」冒充译文） */}
+      {(mode === 'bilingual' || mode === 'target-only') && activeCue.targetText.trim() !== '' && (
         <p className="text-[11px] md:text-xs text-zinc-400/90 tracking-wide font-normal">
           {activeCue.targetText}
         </p>

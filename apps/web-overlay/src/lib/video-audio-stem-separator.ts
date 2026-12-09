@@ -95,21 +95,25 @@ export class AudioStemMixerController {
 
   private subscribers = new Set<(settings: StemVolumeSettings) => void>()
 
+  // 音轨分离器的构造：传入初始音量设置，未传用默认设置
   constructor(initialSettings?: Partial<StemVolumeSettings>) {
     if (initialSettings) {
       this.settings = { ...this.settings, ...initialSettings }
     }
   }
 
+  // 返回当前各音轨音量设置的副本
   getSettings(): StemVolumeSettings {
     return { ...this.settings }
   }
 
+  // 合并更新音量设置并通知订阅方
   updateSettings(partial: Partial<StemVolumeSettings>): void {
     this.settings = { ...this.settings, ...partial }
     this.notify()
   }
 
+  // 设置某音轨增益：0–2 钳制，主通道上限 1.5，改完通知订阅方
   setGain(stem: 'voice' | 'music' | 'percussion' | 'master', gain: number): void {
     const clamped = Math.max(0, Math.min(2.0, gain))
     if (stem === 'voice') this.settings.voiceGain = clamped
@@ -119,6 +123,7 @@ export class AudioStemMixerController {
     this.notify()
   }
 
+  // 切换某音轨静音态并通知订阅方
   toggleMute(stem: 'voice' | 'music' | 'percussion'): void {
     if (stem === 'voice') this.settings.voiceMuted = !this.settings.voiceMuted
     if (stem === 'music') this.settings.musicMuted = !this.settings.musicMuted
@@ -126,6 +131,7 @@ export class AudioStemMixerController {
     this.notify()
   }
 
+  // 设置独奏音轨：点已独奏的音轨取消独奏，否则独奏该轨
   setSolo(stem: 'voice' | 'music' | 'percussion' | null): void {
     this.settings.soloStem = this.settings.soloStem === stem ? null : stem
     this.notify()
@@ -186,6 +192,7 @@ export class AudioStemMixerController {
     return () => this.subscribers.delete(callback)
   }
 
+  // 把当前音量设置广播给全部订阅方
   private notify(): void {
     const current = this.getSettings()
     this.subscribers.forEach(cb => cb(current))

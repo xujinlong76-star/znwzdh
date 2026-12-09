@@ -64,6 +64,7 @@ export function statusMark(run) {
   }
 }
 
+// 取 git origin 地址：环境变量优先，取不到返回空串
 function gitRemote() {
   if (process.env.NAVHUB_GIT_REMOTE) return process.env.NAVHUB_GIT_REMOTE;
   try {
@@ -73,6 +74,7 @@ function gitRemote() {
   }
 }
 
+// 打印用法并退出 2（带可选错误信息）
 function usage(message) {
   if (message) console.error("❌ " + message);
   console.error("用法：node scripts/ci-status.mjs [--limit=N] [--json] [--logs]");
@@ -92,6 +94,13 @@ function usage(message) {
  */
 const LOG_PATTERNS = /(FAIL |✘|×|AssertionError|error TS\d+|Error: |✗)/;
 
+/**
+ * 从 CI 日志文本里提取失败行及其上下文。
+ * @param logText 日志文本
+ * @param context 上下文行数（默认 2）
+ * @param maxLines 最多返回行数（默认 80）
+ * @returns 提取到的日志行
+ */
 export function extractFailureLines(logText, context = 2, maxLines = 80) {
   const lines = String(logText).split("\n");
   const keep = new Set();
@@ -106,6 +115,7 @@ export function extractFailureLines(logText, context = 2, maxLines = 80) {
   return picked.slice(0, maxLines);
 }
 
+// 拉取指定 CI 运行里失败作业的日志片段并打印；缺 GITHUB_TOKEN 时提示配置后返回
 async function printFailureLogs(slug, runId, headers, asJson) {
   if (!process.env.GITHUB_TOKEN) {
     console.error("\n⚠️  --logs 需要 GITHUB_TOKEN（GitHub 对日志接口强制鉴权，未鉴权恒 403）。");
@@ -150,6 +160,10 @@ async function printFailureLogs(slug, runId, headers, asJson) {
   }
 }
 
+/**
+ * 入口：查最近的 GitHub Actions 运行状态；--logs 拉失败作业日志；--json 输出机器可读。
+ * 请求失败退出 2；只发 GitHub API GET 请求。
+ */
 async function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");

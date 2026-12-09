@@ -105,29 +105,43 @@ const EXCEPTIONS = [
     spec: "../apps/web-overlay/src/lib/wayback-resolver.ts",
     reason: "hubId 校验的 URL 归一化必须与前端同源（脚本头部明确「不另写一套」防两套归一化漂移）；wayback-resolver 是纯函数模块，无运行时依赖",
   },
+  // SSRF 三处实现一致性回归测试（SEC-04/05/10/11，#473）：必须直接 import 三处
+  // 实现（packages/ai、apps/web-overlay、apps/api）做比对，否则测不到漂移；
+  // 测试文件，不进生产运行时。登记于 R-06 门禁接线时（此前 boundaries 未进 CI）。
+  {
+    file: "scripts/ssrf-consistency.test.mjs",
+    rule: "scripts-no-app-src",
+    spec: "../apps/web-overlay/src/lib/ssrf-guard.ts",
+    reason: "SSRF 一致性回归测试必须直接 import 三处实现做比对；测试文件，不进生产运行时",
+  },
   // packages/mcp 历史包袱：stdio/http 启动器作为常驻进程直连 Fastify AppContext。
   // 显式登记技术债，防止破坏性反向蔓延至 packages/core 或 packages/store
 ];
 
+// 判断一条越界是否在显式例外清单里（文件 + 规则 + 说明符三者都对上）
 function isExcepted(v) {
   return EXCEPTIONS.some((e) => e.file === v.file && e.rule === v.rule && e.spec === v.spec);
 }
 
+// 在仓库根目录跑 git 命令并返回标准输出
 function git(args) {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
+// 取 HEAD 里已入库的全部源码文件
 function trackedSources() {
   const raw = git(["ls-tree", "-r", "--name-only", "-z", "HEAD"]);
   return raw.split("\0").filter((f) => f && SOURCE_RE.test(f)).map(normalizePath);
 }
 
+// 读文件源码：磁盘上有读磁盘，否则读 HEAD 里的版本
 function readSource(file) {
   const abs = resolve(ROOT, file);
   if (existsSync(abs)) return readFileSync(abs, "utf8");
   return git(["show", `HEAD:${file}`]);
 }
 
+// 判断相对路径是否指向一个真实文件
 function existsAsFile(relPath) {
   const abs = resolve(ROOT, relPath);
   if (!existsSync(abs)) return false;
@@ -138,6 +152,7 @@ function existsAsFile(relPath) {
   }
 }
 
+// 按文件位置返回 @/ 别名映射：overlay 与 web 各指自己的 src
 function aliasRootsFor(file) {
   if (file.startsWith("apps/web-overlay/")) return { "@/": "apps/web-overlay/src" };
   if (file.startsWith("apps/web/")) return { "@/": "apps/web/src" };
@@ -149,6 +164,10 @@ function isTestFile(file) {
   return /(^|\/)test\//.test(file) || /\.(test|spec)\.(ts|tsx|mts|cts)$/.test(file);
 }
 
+/**
+ * 入口：扫描已入库源码的 import，检查是否越过依赖边界（例外清单内的放行）。
+ * 只读检查，不改代码。
+ */
 function main() {
   const files = trackedSources();
   const violations = [];

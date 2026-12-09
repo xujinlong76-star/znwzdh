@@ -29,6 +29,11 @@ const COUNTDOWN_LINE_CLASS: Record<ExamUrgencyTier, string> = {
   relaxed: 'text-sky-700 dark:text-sky-400',
 }
 
+/**
+ * 时钟番茄钟小组件：实时时钟 + 农历，25 分钟番茄倒计时（后台节流后自动追平）。
+ * @param config 小组件配置
+ * @returns 时钟番茄钟小组件
+ */
 export function ClockWidget({ config: _config }: { config?: Record<string, any> }) {
   const [time, setTime] = useState<Date | null>(null)
   const [lunarLabel, setLunarLabel] = useState('')
@@ -114,7 +119,7 @@ export function ClockWidget({ config: _config }: { config?: Record<string, any> 
           <button
             type="button"
             onClick={() => setIsPomodoro(false)}
-            className={`px-2 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
               !isPomodoro ? 'bg-background text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -123,7 +128,7 @@ export function ClockWidget({ config: _config }: { config?: Record<string, any> 
           <button
             type="button"
             onClick={() => setIsPomodoro(true)}
-            className={`px-2 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
               isPomodoro ? 'bg-background text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -185,7 +190,7 @@ export function ClockWidget({ config: _config }: { config?: Record<string, any> 
                     setTotalSeconds(preset.seconds)
                     setPomodoroSeconds(preset.seconds)
                   }}
-                  className={`text-xs px-2 py-0.5 rounded-md border transition-colors disabled:opacity-50 cursor-pointer ${
+                  className={`min-h-6 text-xs px-2.5 py-1 rounded-md border transition-colors disabled:opacity-50 cursor-pointer ${
                     totalSeconds === preset.seconds
                       ? 'bg-primary/15 text-primary border-primary/30 font-semibold'
                       : 'border-border/40 text-muted-foreground hover:bg-muted'

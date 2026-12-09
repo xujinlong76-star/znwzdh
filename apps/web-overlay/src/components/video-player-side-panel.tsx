@@ -77,6 +77,11 @@ interface VideoPlayerSidePanelProps {
   historyList: ReturnType<typeof useVideoPlayerState>['historyList']
 }
 
+/**
+ * 视频播放器侧边栏：播放列表、章节、AI 总结、字幕、笔记与历史页签。
+ * @param props 侧边栏 props
+ * @returns 播放器侧边栏
+ */
 export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
   const {
     activeTab, setActiveTab, playlist, allVideos, selectedVideo,
@@ -190,6 +195,16 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
 
                         {activeTab === 'chapters' && (
                             <div className="p-3 space-y-3">
+                                {selectedVideo?.videoConfig?.synthetic && (
+                                    <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                                        示例大纲（模板生成，非视频原章节）：以下章节由采集模板合成，仅供结构参考，不代表视频实际内容。
+                                    </p>
+                                )}
+                                {!selectedVideo?.videoConfig?.synthetic && aiSummary?.estimatedChapters && chapters.length > 0 && (
+                                    <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                                        估算大纲：该视频未提供章节时间戳，以下分段按总时长均分，仅用于定位播放位置，不代表真实小节标题。
+                                    </p>
+                                )}
                                 {aiSummary?.overview && (
                                     <div className="p-2.5 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground leading-relaxed">
                                         <p className="font-medium text-foreground mb-1 flex items-center gap-1.5">
@@ -269,6 +284,16 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
 
                         {activeTab === 'slides' && (
                             <div className="p-3">
+                                {selectedVideo?.videoConfig?.synthetic && chapters.length > 0 && (
+                                    <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                                        示例大纲（模板生成，非视频原章节）：课件页由合成章节派生，不代表视频实际内容。
+                                    </p>
+                                )}
+                                {!selectedVideo?.videoConfig?.synthetic && aiSummary?.estimatedChapters && chapters.length > 0 && (
+                                    <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                                        估算大纲：课件页按总时长均分估算，仅用于定位播放位置，不代表真实小节标题。
+                                    </p>
+                                )}
                                 <VideoSlideDeckViewer
                                     chapters={chapters}
                                     currentSec={chapterSeekSec || 0}

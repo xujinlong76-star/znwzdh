@@ -261,6 +261,7 @@ const CHECK_SCRIPTS = [
   ["check-commit-closure.mjs", "提交闭包：按「HEAD 缺了哪些符号」判定一组文件能否作为完整提交（少文件 / 多带别人半成品）"],
   ["check-rate-limit-exemption.mjs", "限流豁免集成覆盖：预览站上 A/B 验证 SSR 取数不再 429 降级成 noindex 壳"],
   ["check-bundle-budget.mjs", "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"],
+  ["check-dom-budget.mjs", "DOM 节点预算：预渲染产物元素数逐路由上限 + 活档量首页初始 DOM 与展开单帧新增卡数（防一次全量挂载长任务回归）"],
   ["check-public-asset-size.mjs", "P0-5 公共静态资源单文件体积门禁：brand-icons SVG ≤50KB / 其他 ≤120KB、min.js gzip ≤50KB、json ≤250KB"],
   ["check-cleanup-coverage.mjs", "清理动作覆盖每条出口（登记制 CLEANUP_RULES），尤其提前 return 绕过 finally"],
   ["check-source-truth.mjs", "读路径事实源判据必须是显式开关（如 resolveVideoStoreMode() === 'db'），不许按哪边数据多"],
@@ -282,12 +283,14 @@ const CHECK_SCRIPTS = [
   ["check-csp-headers.mjs", "CSP 双档位契约测试：隔离 env 档位加载同一份 next.config.js 的 headers()，断言默认档不下发、enforce 档下发的策略（不依赖 Docker）"],
   ["check-db-integrity.mjs", "数据库引用完整性 + 保留策略健康（只读）：扫 9 项孤儿引用（关联表指向不存在的 sites/categories），并检查 events/audit_logs/search_history/site_archives/health_checks 五张表的保留期积压，过期占比 >50% 且 >5000 行判红"],
   ["check-dead-modules.mjs", "死模块候选扫描棘轮：overlay 内 0 引用模块，仅「不在基线里的新候选」判红；BASELINE_NOTES 逐份登记 keep/delete 结论"],
+  ["check-file-line-ratchet.mjs", "文件行数棘轮：源码文件 1000 行阈值，存量巨石逐个登记基线（file-line-ratchet-baseline.json，含拆分批次）只降不升，新文件超阈值或基线文件回增判红；--update-baseline 只收紧"],
   ["check-tag-data.mjs", "标签数据护栏（只读）：扫全库站点，报告零标签站点 / 超长标签(CJK>6) / 单卡包含关系三类瑕疵；--strict 时任一违规退出码 1，用于防新增站点漏填标签与分类名复读回归"],
   ["check-root-hygiene.mjs", "根目录卫生门禁：检查已跟踪及未跟踪且未被忽略的根目录条目，命中 diag-/measure-/verify-/shot-/probe- 一次性脚本、*-notes.md 过程笔记或 *-evidence/ 验证据目录即报错；--strict 用于 CI，防止临时产物再堆回仓库根目录"],
   ["check-frontend-typecheck.mjs", "前端类型门禁棘轮：校验 apps/web（构建镜像）的 tsc --noEmit 错误数必须为 0，改 overlay 后需先同步镜像再跑"],
-  ["check-generated-all.mjs", "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web 四条链一次跑完，任一退出非 0 即整体判红"],
+  ["check-generated-all.mjs", "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web / 同构副本 / 插件清单六条链一次跑完，任一退出非 0 即整体判红"],
   ["check-health-coverage.mjs", "健康探测覆盖与新鲜度 SLO（只读）：已探测样本中超 7×24h 比例 ≤5%、单类目未探测占比 ≤20%"],
-  ["check-icons.mjs", "站点 favicon 外链抽查：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定）"],
+  ["check-icon-coverage.mjs", "图标覆盖门禁：种子数据（navigation.json + seed-data.json）每站必须有可用图标，无图标站逐站登记待取队列且总数只降不升，本地引用悬空直接判红（替代原 check-icons 人工探针）"],
+  ["probe-site-icons.mjs", "站点 favicon 外链抽查探针：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定；原 check-icons.mjs，2026-12-03 改名防误认）"],
   ["check-navigation-health.mjs", "导航健康数据可信口径：重算 trustworthy_fail_rate / untested_rate 双口径，守住「探测中止不得算 unverified」"],
   ["check-numeric-env.mjs", "数值型环境变量守卫：全仓 Number(process.env.X) 读取点所在文件须有 isFinite 校验或钳位/兜底，防 NaN 静默进超时与上限"],
   ["check-quarantine.mjs", "E2E 隔离台账校验：标记形态 / e2e/QUARANTINE.md 五字段 / 到期日 ≤14 天，形状非法即红（政策唯一来源是 TESTING-STRATEGY.md §4.3）"],
@@ -304,6 +307,11 @@ const CHECK_SCRIPTS = [
   ["check-comment-only-assertions.mjs", "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"],
   ["check-comment-only-assertions.test.mjs", "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"],
   ["check-site-search-index.mjs", "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"],
+  ["check-site-metadata-quality.mjs", "站点元数据质检（P0 数据止血）：扫实体串台/竞品名误植、描述内部重复句尾、共享主域多产品清单；默认只读报告，--json 出 JSON，--fix 自动清洗高置信度脏文案，--db 指定 sqlite 路径"],
+  ["check-first-screen-baseline.mjs", "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"],
+  ["check-pr-test-evidence.mjs", "PR 正文测试证据检查：PR 上下文里判正文含「## 测试证据」一节且节内有真实围栏代码块输出（≥20 非空白字符、非模板占位），非 PR 上下文跳过；把 PR 模板的测试证据要求落成机器可判"],
+  ["check-sites-budget.mjs", "/sites 首屏 JS 预算复核薄壳：prod 构建后按 Turbopack 口径静态复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内，只读不改预算与产物"],
+
 ];
 
 // ---------------- 动态枚举 docs/ 下的 .md ----------------
@@ -322,6 +330,7 @@ function walkMd(dir, base, out) {
   }
 }
 
+// 取 docs/ 下全部 .md 文档（相对路径，已排序）
 function diskDocs() {
   const out = [];
   walkMd(DOCS_DIR, DOCS_DIR, out);
@@ -336,6 +345,7 @@ function inferStatus(rel) {
   return "historical";
 }
 
+// 构建文档索引对象：磁盘文档逐份标注来源与状态，附计数与口径说明
 function buildIndex() {
   const disk = diskDocs();
   const tracked = new Set(GIT_TRACKED_DOCS);
@@ -377,10 +387,12 @@ function buildIndex() {
   };
 }
 
+// 把索引对象序列化成带尾换行的标准 JSON 文本
 function canonicalize(obj) {
   return JSON.stringify(obj, null, 2) + "\n";
 }
 
+// 读现有索引文件：不存在返回 null，解析失败返回错误信息
 function loadExisting() {
   if (!existsSync(OUT)) return null;
   try {
@@ -390,6 +402,7 @@ function loadExisting() {
   }
 }
 
+// 检查现有索引与磁盘是否一致：未登记、已删除与计数不符都记问题
 function check() {
   const problems = [];
   const existing = loadExisting();
@@ -457,6 +470,7 @@ function check() {
   process.exit(0);
 }
 
+// 生成文档索引 JSON 并写盘（写盘操作），打印计数后退出 0
 function generate() {
   const idx = buildIndex();
   const text = canonicalize(idx);
@@ -468,6 +482,7 @@ function generate() {
   process.exit(0);
 }
 
+// 打印用法与退出码说明
 function help() {
   console.log("用法：");
   console.log("  node scripts/gen-docs-index.mjs            # 重新生成 docs/docs-index.json（默认）");

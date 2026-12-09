@@ -66,13 +66,22 @@ import {
   type HealthCheckPoint,
 } from '@/lib/navhub-api'
 import { useFavorites } from '@/hooks/useFavorites'
-import { buildCompareHref, mergeCompareCandidates, toggleComparePick } from '@/lib/compare'
+import {
+  buildCompareHref,
+  mergeCompareCandidates,
+  MAX_COMPARE_SITES,
+  type CompareSelectionEntry,
+} from '@/lib/compare'
+import { CompareTray, useCompareSelection } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteScreenshot } from '@/components/site-screenshot'
+import { SiteDecisionKit } from '@/components/site-decision-kit'
+import type { SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
@@ -165,12 +174,6 @@ function formatArchiveDay(ts: number | null | undefined): string | null {
  * 收录时长（天）。未来时间戳与非法值一律返回 null：
  * 种子数据里出现过「更新时间在未来」的脏行，直接减会得到负数，写进正文就是错的。
  */
-function daysSince(ts: number | null | undefined): number | null {
-  if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null
-  const days = Math.floor((Date.now() - ts) / 86_400_000)
-  return days >= 0 ? days : null
-}
-
 /**
  * 健康历史 sparkline：把最近 N 次巡检画成一条折线。
  * ok=true 的点画在顶部（绿），false 画在底部（琥珀）。
@@ -202,9 +205,22 @@ function HealthSparkline({ checks }: { checks: HealthCheckPoint[] }) {
   )
 }
 
+/**
+ * 站点详情页：站点信息、相关站点、对比挑选与举报。
+ * @param id 站点 id
+ * @param initialSite 服务端直出的站点
+ * @param initialRelated 初始相关站点
+ * @param category 所属分类
+ * @param canLinkCategory 是否可链到分类
+ * @param categoryCount 分类下站点数
+ * @param relatedScope 相关范围
+ * @param relatedLabel 相关区标签
+ * @returns 站点详情页
+ */
 export function SiteDetailView({
   id,
   initialSite = null,
+  initialDecision = null,
   initialRelated = [],
   category = null,
   canLinkCategory = false,
@@ -213,9 +229,12 @@ export function SiteDetailView({
   relatedLabel = null,
   relatedCategory = null,
   breadcrumb = null,
+  archivedForDays: serverArchivedForDays = null,
 }: {
   id: string
   initialSite?: HubSite | null
+  /** 决策五件套数据（服务端下发，首屏直出；null=取数失败，格子明说取不到） */
+  initialDecision?: SiteDecision | null
   /** 同分类站点（服务端下发，SSR 输出 /site 内链） */
   initialRelated?: HubSite[]
   category?: { id: string; slug: string; title: string } | null
@@ -230,6 +249,8 @@ export function SiteDetailView({
   relatedCategory?: { slug: string; title: string; count: number } | null
   /** 服务端渲染的可见面包屑 + BreadcrumbList JSON-LD */
   breadcrumb?: ReactNode
+  /** 收录天数：服务端 'use cache'（1 小时一档）算好下发，客户端渲染期不读时钟 */
+  archivedForDays?: number | null
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const router = useRouter()
@@ -238,8 +259,12 @@ export function SiteDetailView({
   const [similar, setSimilar] = useState<HubSite[]>([])
   /** 共享标签相似（对照候选；与服务端相关区同源，不用 KNN 版 fetchSimilar） */
   const [similarByTags, setSimilarByTags] = useState<HubSite[]>([])
-  /** 对照 pick-state：除本站外再选的候选 id（本站已占 1 席，对照上限 4 个，故最多再选 3 个） */
-  const [comparePicked, setComparePicked] = useState<string[]>([])
+  /**
+   * U-7 对照勾选：选择态存本机（跨页保留，匿名可用）。comparePicked 是
+   * 选择态里除本站外的已选候选；本站在首次勾选候选时一并加入选择态。
+   */
+  const { selection: compareSelection, toggle: toggleCompareSelectionEntry } = useCompareSelection()
+  const comparePicked = compareSelection.filter((e) => e.id !== id).map((e) => e.id)
   const [comparePickNote, setComparePickNote] = useState<string | null>(null)
   const [relations, setRelations] = useState<HubSiteRelation[]>([])
   const [collections, setCollections] = useState<Array<HubCollection & { collectionNote: string | null }>>([])
@@ -262,6 +287,7 @@ export function SiteDetailView({
   const [reportSubmitting, setReportSubmitting] = useState(false)
   const [reportError, setReportError] = useState<string | null>(null)
 
+  // 复制站点引用 Markdown：标题链接 + 简介
   const handleCopyMarkdown = async () => {
     if (!site?.url || !site?.title) return
     const desc = site.description ? ` - ${site.description.trim()}` : ''
@@ -272,6 +298,7 @@ export function SiteDetailView({
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
+  // 触发站点数据重载：reloadToken +1
   const reload = () => setReloadToken((n) => n + 1)
 
   const [relatedVideos, setRelatedVideos] = useState<any[]>([])
@@ -301,6 +328,7 @@ export function SiteDetailView({
   const [livePing, setLivePing] = useState<PingResult | null>(null)
   const [pinging, setPinging] = useState(false)
 
+  // 测站点实时延迟：进行中重复点击忽略
   const handleLivePing = async () => {
     if (!site?.url || pinging) return
     setPinging(true)
@@ -312,6 +340,7 @@ export function SiteDetailView({
     }
   }
 
+  // 复制站点地址：只有真的写入成功才显示「已复制」
   const handleCopyUrl = async () => {
     if (!site?.url) return
     // 只有真的写入成功才显示「已复制」；失败要看得见（见 lib/clipboard.ts）
@@ -508,22 +537,64 @@ export function SiteDetailView({
     ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
   )
 
-  /** 对照上限 4 个：本站已占 1 席，候选最多再选 3 个（见 lib/compare.ts toggleComparePick） */
-  const MAX_COMPARE_PICKS = 3
+  /** 本站是否已在本机对比选择态里（首次勾选候选时一并加入） */
+  const selfInCompareSelection = compareSelection.some((e) => e.id === id)
+  /** 有效已选数：本站未入选时按「本站待加入」计 1 席（pick 栏文案口径） */
+  const compareEffectiveCount = selfInCompareSelection
+    ? compareSelection.length
+    : compareSelection.length + 1
   /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站 */
   const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags)
 
+  // 勾选 / 取消对比候选：超上限时提示原因
+  /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */
+  const compareCandidateEntry = (candidateId: string): CompareSelectionEntry | null => {
+    const related = relatedCandidates.find((c) => c.id === candidateId)
+    if (related) return { id: related.id, title: related.title, url: related.url }
+    const alt = alternatives.find((r) => r.targetSiteId === candidateId)
+    if (alt?.targetSiteId) return { id: alt.targetSiteId, title: alt.targetTitle, url: alt.targetUrl }
+    const fallback = alternativesFallback.find((c) => c.id === candidateId)
+    if (fallback) return { id: fallback.id, title: fallback.title, url: fallback.url }
+    return null
+  }
+
   const handleToggleComparePick = (candidateId: string) => {
-    const result = toggleComparePick(comparePicked, candidateId, MAX_COMPARE_PICKS)
-    setComparePicked(result.picked)
-    setComparePickNote(result.blocked ? result.message : null)
+    const entry = compareCandidateEntry(candidateId)
+    if (!entry) return
+    if (compareSelection.some((e) => e.id === candidateId)) {
+      toggleCompareSelectionEntry(entry)
+      setComparePickNote(null)
+      return
+    }
+    // 容量预检：本站未入选时本次要占 2 席（本站+候选），超限不加入并明说
+    const needed = (selfInCompareSelection ? 0 : 1) + 1
+    if (compareSelection.length + needed > MAX_COMPARE_SITES) {
+      setComparePickNote(`一次最多对比 ${MAX_COMPARE_SITES} 个站点（含本站），请先取消一个再选。`)
+      return
+    }
+    if (!selfInCompareSelection && site) {
+      toggleCompareSelectionEntry({ id, title: site.title, url: site.url })
+    }
+    toggleCompareSelectionEntry(entry)
+    setComparePickNote(null)
   }
 
+  // 去对比页：未选任何候选不跳转
   const handleGoCompare = () => {
-    if (comparePicked.length === 0) return
-    router.push(buildCompareHref([id, ...comparePicked]))
+    if (compareEffectiveCount < 2) return
+    if (!selfInCompareSelection) {
+      if (compareSelection.length >= MAX_COMPARE_SITES) {
+        setComparePickNote(`一次最多对比 ${MAX_COMPARE_SITES} 个站点（含本站），请先取消一个再选。`)
+        return
+      }
+      if (site) toggleCompareSelectionEntry({ id, title: site.title, url: site.url })
+      router.push(buildCompareHref([id, ...compareSelection.map((e) => e.id)]))
+      return
+    }
+    router.push(buildCompareHref(compareSelection.map((e) => e.id)))
   }
 
+  // 平滑滚到相关站点区
   const scrollToRelated = () => {
     document.getElementById('related-sites-heading')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -542,16 +613,16 @@ export function SiteDetailView({
    */
   const renderComparePickBar = () => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
-      <span className="text-muted-foreground">本站已加入对比，再选 1–3 个同类站点（共 2–4 个）</span>
-      <span className="font-semibold text-primary">已选 {comparePicked.length + 1}/4</span>
+      <span className="text-muted-foreground">本站已加入对比，再选 1–3 个同类站点（共 2–4 个，不用登录）</span>
+      <span className="font-semibold text-primary">已选 {compareEffectiveCount}/4</span>
       <Button
         size="sm"
         variant="outline"
         className="h-7 text-xs"
-        disabled={comparePicked.length === 0}
+        disabled={compareEffectiveCount < 2}
         onClick={handleGoCompare}
         title={
-          comparePicked.length === 0
+          compareEffectiveCount < 2
             ? '先勾选 1–3 个同类站点，再去对比'
             : '并排对照本站与选中的同类站点'
         }
@@ -576,7 +647,7 @@ export function SiteDetailView({
   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
   const createdDay = formatArchiveDay(site.createdAt)
   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
-  const archivedForDays = daysSince(site.createdAt)
+  const archivedForDays = serverArchivedForDays
   /**
    * 条目来源：库里是 `seed` / `submit` / 其它自由值。
    * 只翻译有确定含义的两个，其余原样显示——不猜、不美化。
@@ -603,6 +674,7 @@ export function SiteDetailView({
     setReportOpen(true)
   }
 
+  // 勾选 / 取消举报类型
   const toggleReportKind = (kind: SiteReportKind) => {
     setReportKinds((prev) =>
       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
@@ -682,7 +754,7 @@ export function SiteDetailView({
                     type="button"
                     onClick={handleLivePing}
                     disabled={pinging}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
                     title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
                   >
                     {pinging ? (
@@ -722,7 +794,7 @@ export function SiteDetailView({
                   href={safeHref(site.url)}
                   target="_blank"
                   rel={externalRel}
-                  className="text-xs sm:text-sm text-primary hover:underline break-all font-mono"
+                  className="inline-block min-h-6 py-1 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
                 >
                   {site.url}
                 </a>
@@ -743,7 +815,7 @@ export function SiteDetailView({
                         : '复制链接'
                   }
                   className={cn(
-                    'text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted transition-colors',
+                    'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
                     copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
                   )}
                 >
@@ -791,7 +863,7 @@ export function SiteDetailView({
                 <div className="pt-1 flex flex-wrap items-center gap-1.5">
                   {site.tags.map((t) => {
                     const chipClass =
-                      'text-xs px-2.5 py-0.5 rounded-full bg-muted/80 border border-border/50 transition-colors'
+                      'inline-flex min-h-6 items-center text-xs px-2.5 py-0.5 rounded-full bg-muted/80 border border-border/50 transition-colors'
                     // 非 active 站点（broken/pending/archived）的标签不会被计入标签页的存活站点数，
                     // 因此 `/tags/<slug>` 会走 notFound() 变成真 404。详情页仍可访问这类站点，
                     // 这里把标签降级为纯文本，避免把用户送进 404（实测 CodePen / Grok 两例）。
@@ -816,6 +888,14 @@ export function SiteDetailView({
               )}
             </div>
           </div>
+
+          {/* 站点截图槽（U-5）：有真图渲染真图，无图真实占位（图标+暂无截图） */}
+          <SiteScreenshot
+            title={site.title}
+            url={site.url}
+            iconKey={site.iconKey ?? null}
+            screenshotKey={site.screenshotKey ?? null}
+          />
 
           {/* 操作按钮栏 */}
           <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
@@ -881,6 +961,20 @@ export function SiteDetailView({
             </div>
           </div>
         </div>
+
+        {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
+            数据来自服务端下发的 initialDecision；替代来自真实 relations */}
+        <SiteDecisionKit
+          site={site}
+          decision={initialDecision}
+          categoryTitle={category?.title ?? null}
+          alternatives={relations
+            .filter((r) => r.relationType === 'alternative')
+            .map((r) => ({
+              title: r.targetTitle,
+              href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+            }))}
+        />
 
         {/* 纠错上报弹窗（升级第 10 条）：种类复选 + 详情 + 联系方式（可选） */}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}>
@@ -1100,8 +1194,8 @@ export function SiteDetailView({
               <button
                 type="button"
                 onClick={scrollToRelated}
-                className="text-primary hover:underline"
-                title="去相关站点区勾选已收藏的同类站点，横向对比"
+                className="inline-block min-h-6 py-0.5 text-primary hover:underline"
+                title="去相关站点区勾选同类站点，横向对比（不用登录）"
               >
                 可横向对比
               </button>
@@ -1153,15 +1247,6 @@ export function SiteDetailView({
                         {alt.targetSiteId ? (
                           <Link
                             href={`/site/${alt.targetSiteId}`}
-                            onClick={
-                              favorites.isFavorite(alt.targetSiteId)
-                                ? (e) => {
-                                    // 收藏夹批量模式同款：点卡片 = 切换选中，外链拦截
-                                    e.preventDefault()
-                                    handleToggleComparePick(alt.targetSiteId as string)
-                                  }
-                                : undefined
-                            }
                             className="font-semibold text-sm hover:text-primary hover:underline truncate"
                           >
                             {alt.targetTitle}
@@ -1190,31 +1275,27 @@ export function SiteDetailView({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {alt.targetSiteId ? (
-                        favorites.isFavorite(alt.targetSiteId) ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleToggleComparePick(alt.targetSiteId as string)
-                            }}
-                            aria-pressed={comparePicked.includes(alt.targetSiteId)}
-                            aria-label={`加入对比：${alt.targetTitle}`}
-                            title={
-                              comparePicked.includes(alt.targetSiteId)
-                                ? '已加入对比，点击取消'
-                                : '加入对比'
-                            }
-                            className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
-                          >
-                            {comparePicked.includes(alt.targetSiteId) ? (
-                              <CheckSquare className="w-4 h-4 text-primary" />
-                            ) : (
-                              <Square className="w-4 h-4 text-muted-foreground" />
-                            )}
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-muted-foreground">收藏后可加入对比</span>
-                        )
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleToggleComparePick(alt.targetSiteId as string)
+                          }}
+                          aria-pressed={comparePicked.includes(alt.targetSiteId)}
+                          aria-label={`加入对比：${alt.targetTitle}`}
+                          title={
+                            comparePicked.includes(alt.targetSiteId)
+                              ? '已加入对比，点击取消'
+                              : '加入对比（不用登录）'
+                          }
+                          className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                        >
+                          {comparePicked.includes(alt.targetSiteId) ? (
+                            <CheckSquare className="w-4 h-4 text-primary" />
+                          ) : (
+                            <Square className="w-4 h-4 text-muted-foreground" />
+                          )}
+                        </button>
                       ) : null}
                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
                         <a href={safeHref(alt.targetUrl)} target="_blank" rel={externalRel}>
@@ -1261,15 +1342,6 @@ export function SiteDetailView({
                     <div className="min-w-0">
                       <Link
                         href={`/site/${alt.id}`}
-                        onClick={
-                          favorites.isFavorite(alt.id)
-                            ? (e) => {
-                                // 收藏夹批量模式同款：点卡片 = 切换选中，外链拦截
-                                e.preventDefault()
-                                handleToggleComparePick(alt.id)
-                              }
-                            : undefined
-                        }
                         className="font-semibold text-sm hover:text-primary hover:underline truncate block"
                       >
                         {alt.title}
@@ -1284,31 +1356,27 @@ export function SiteDetailView({
                       </a>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {favorites.isFavorite(alt.id) ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleToggleComparePick(alt.id)
-                          }}
-                          aria-pressed={comparePicked.includes(alt.id)}
-                          aria-label={`加入对比：${alt.title}`}
-                          title={
-                            comparePicked.includes(alt.id)
-                              ? '已加入对比，点击取消'
-                              : '加入对比'
-                          }
-                          className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
-                        >
-                          {comparePicked.includes(alt.id) ? (
-                            <CheckSquare className="w-4 h-4 text-primary" />
-                          ) : (
-                            <Square className="w-4 h-4 text-muted-foreground" />
-                          )}
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground">收藏后可加入对比</span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleToggleComparePick(alt.id)
+                        }}
+                        aria-pressed={comparePicked.includes(alt.id)}
+                        aria-label={`加入对比：${alt.title}`}
+                        title={
+                          comparePicked.includes(alt.id)
+                            ? '已加入对比，点击取消'
+                            : '加入对比（不用登录）'
+                        }
+                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                      >
+                        {comparePicked.includes(alt.id) ? (
+                          <CheckSquare className="w-4 h-4 text-primary" />
+                        ) : (
+                          <Square className="w-4 h-4 text-muted-foreground" />
+                        )}
+                      </button>
                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
                         <a href={safeHref(alt.url)} target="_blank" rel={externalRel}>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -1461,22 +1529,12 @@ export function SiteDetailView({
                     key={s.id}
                     className={cn(
                       'rounded-xl border border-border/70 bg-card p-3.5 hover:border-sky-500/40 transition-all shadow-2xs',
-                      favorites.isFavorite(s.id) && 'cursor-pointer select-none',
                       comparePicked.includes(s.id) && 'border-primary ring-1 ring-primary/40 bg-primary/5',
                     )}
                   >
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/site/${encodeURIComponent(s.id)}`}
-                        onClick={
-                          favorites.isFavorite(s.id)
-                            ? (e) => {
-                                // 收藏夹批量模式同款：点卡片 = 切换选中，外链拦截
-                                e.preventDefault()
-                                handleToggleComparePick(s.id)
-                              }
-                            : undefined
-                        }
                         className="flex min-w-0 flex-1 items-center gap-3 group"
                       >
                         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
@@ -1498,29 +1556,25 @@ export function SiteDetailView({
                           )}
                         </div>
                       </Link>
-                      {favorites.isFavorite(s.id) ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleToggleComparePick(s.id)
-                          }}
-                          aria-pressed={comparePicked.includes(s.id)}
-                          aria-label={`加入对比：${s.title}`}
-                          title={
-                            comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比'
-                          }
-                          className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
-                        >
-                          {comparePicked.includes(s.id) ? (
-                            <CheckSquare className="w-4 h-4 text-primary" />
-                          ) : (
-                            <Square className="w-4 h-4 text-muted-foreground" />
-                          )}
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground shrink-0">收藏后可加入对比</span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleToggleComparePick(s.id)
+                        }}
+                        aria-pressed={comparePicked.includes(s.id)}
+                        aria-label={`加入对比：${s.title}`}
+                        title={
+                          comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
+                        }
+                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
+                      >
+                        {comparePicked.includes(s.id) ? (
+                          <CheckSquare className="w-4 h-4 text-primary" />
+                        ) : (
+                          <Square className="w-4 h-4 text-muted-foreground" />
+                        )}
+                      </button>
                       <a
                         href={safeHref(s.url)}
                         target="_blank"
@@ -1719,6 +1773,8 @@ export function SiteDetailView({
           </div>
         )}
       </div>
+      {/* U-7 对比托盘：跨页选择态在详情页也可见可达 */}
+      <CompareTray />
       <Footer />
     </Container>
   )

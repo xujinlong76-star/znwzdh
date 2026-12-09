@@ -13,6 +13,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { failureDescription } from '@/lib/failure-guidance'
+import { pushPluginUndo } from '@/lib/plugin-undo'
+import { AccessibleConfirmDialog } from '@/components/ui/accessible-dialog'
 import { safeWindowOpen } from '@/lib/safe-url'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
@@ -74,6 +76,11 @@ import {
 
 type KindTab = 'all' | 'theme' | 'search-pack' | 'site-pack' | 'workspace-preset' | 'bundle'
 
+/**
+ * 已安装插件页：列表、主题启用/重置、升级、卸载与批量更新。
+ *
+ * 数据来源：客户端 fetchInstalledPlugins（按浏览器身份取已装列表）。
+ */
 export default function InstalledPluginsPage() {
   const [items, setItems] = useState<HubPluginInstalledItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -89,6 +96,8 @@ export default function InstalledPluginsPage() {
   const [updatingAll, setUpdatingAll] = useState(false)
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null)
   const [uninstallingSlug, setUninstallingSlug] = useState<string | null>(null)
+  // 批 F B12：卸载确认框的待确认项（替代 window.confirm）；null = 未打开。
+  const [confirmUninstallItem, setConfirmUninstallItem] = useState<HubPluginInstalledItem | null>(null)
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null)
   // K2：主题「启用」与升级/停用同款 *Slug 守卫，防重复点击
   const [activatingThemeSlug, setActivatingThemeSlug] = useState<string | null>(null)
@@ -102,6 +111,7 @@ export default function InstalledPluginsPage() {
     setActionRetry(retry ? () => retry : null)
   }
 
+  // 关闭操作结果横幅。
   const dismissActionMessage = () => {
     setActionMessage(null)
     setActionRetry(null)
@@ -143,10 +153,12 @@ export default function InstalledPluginsPage() {
   useEffect(() => {
     void loadData()
 
+    // 主题变化事件后刷新当前主题状态。
     const onThemeChange = () => {
       setActiveThemeState(getActiveTheme())
       setThemeSuspended(isThemeSuspended())
     }
+    // 搜索引擎变化事件后刷新已装搜索引擎列表。
     const onSearchChange = () => setSearchEngines(getAllSearchEngines())
     window.addEventListener('navhub_theme_changed', onThemeChange)
     window.addEventListener('navhub_search_engines_changed', onSearchChange)
@@ -156,6 +168,7 @@ export default function InstalledPluginsPage() {
     }
   }, [loadData])
 
+  // 激活已装主题：取清单 payload 后应用，深色下只保存不注入。
   const handleActivateTheme = async (item: HubPluginInstalledItem) => {
     if (activatingThemeSlug === item.slug) return
     setActivatingThemeSlug(item.slug)
@@ -190,6 +203,7 @@ export default function InstalledPluginsPage() {
     }
   }
 
+  // 恢复系统默认主题。
   const handleResetTheme = () => {
     resetTheme()
     setActiveThemeState(null)
@@ -235,6 +249,7 @@ export default function InstalledPluginsPage() {
     }
   }
 
+  // 升级单个插件：成功后提示邀评并重载列表。
   const handleUpgrade = async (item: HubPluginInstalledItem) => {
     setUpgradingSlug(item.slug)
     try {
@@ -293,12 +308,16 @@ export default function InstalledPluginsPage() {
     }
   }
 
+  /**
+   * 卸载执行体（批 F B5/B12）：确认只负责开/关（见 confirmUninstallItem +
+   * AccessibleConfirmDialog），真正的卸载走这里；失败横幅里的「重试」也直调
+   * 这里（用户已确认过一次，不再弹第二次确认）。
+   * 成功后压一条 plugin.uninstall 撤销条目：撤销 = 重装同一版本（搜索包
+   * 另重注册引擎）；主题不自动重新激活（与启用同口径：主题激活是显式动作）。
+   * 卸载插件：站点包一并软删站点，主题/搜索包同步清理。
+   */
   const handleUninstall = async (item: HubPluginInstalledItem) => {
     const removeSites = item.kind === 'site-pack'
-    const message = removeSites
-      ? `确定要卸载插件「${item.name}」吗？\n\n该插件导入的站点会一并软删除（可在回收站恢复）。`
-      : `确定要卸载插件「${item.name}」吗？`
-    if (!confirm(message)) return
     setUninstallingSlug(item.slug)
     try {
       await uninstallPlugin(item.slug, undefined, removeSites)
@@ -308,6 +327,34 @@ export default function InstalledPluginsPage() {
       if (item.kind === 'search-pack') {
         unregisterSearchPackEngines(item.slug)
       }
+      pushPluginUndo({
+        kind: 'plugin.uninstall',
+        label: `已卸载「${item.name}」`,
+        undo: async () => {
+          try {
+            const res = await installPlugin(item.slug, getIdentity(), {
+              version: item.installedVersion,
+            })
+            if (!res.ok) {
+              return { ok: false, message: `撤销失败：请在市场重新安装「${item.name}」` }
+            }
+            if (item.kind === 'search-pack') {
+              try {
+                const detail = await fetchPluginDetail(item.slug)
+                const engines = detail?.plugin?.manifest?.payload?.engines
+                if (engines) registerSearchPackEngines(item.slug, engines)
+              } catch {
+                // 引擎重注册失败不否定重装本身：插件已装回，前缀缺失时用户
+                // 在管家页重进一次即恢复。
+              }
+            }
+            await loadData()
+            return { ok: true }
+          } catch (err) {
+            return { ok: false, message: `撤销失败：${failureDescription(err)}` }
+          }
+        },
+      })
       showActionMessage(`已成功卸载插件「${item.name}」，关联站点与分类已同步清理`)
       await loadData()
     } catch (err) {
@@ -477,6 +524,32 @@ export default function InstalledPluginsPage() {
             </span>
           </div>
         )}
+
+        {/* 卸载确认（批 F B12）：替代 window.confirm；Esc/遮罩关闭视为取消 */}
+        <AccessibleConfirmDialog
+          open={confirmUninstallItem !== null}
+          onOpenChange={(open) => {
+            if (!open) setConfirmUninstallItem(null)
+          }}
+          title={
+            confirmUninstallItem
+              ? `确定要卸载「${confirmUninstallItem.name}」吗？`
+              : '确定要卸载该插件吗？'
+          }
+          description={
+            confirmUninstallItem?.kind === 'site-pack'
+              ? '该插件导入的站点会一并软删除（可在回收站恢复）。'
+              : undefined
+          }
+          confirmLabel="卸载"
+          destructive
+          busy={uninstallingSlug !== null}
+          onConfirm={() => {
+            const item = confirmUninstallItem
+            setConfirmUninstallItem(null)
+            if (item) void handleUninstall(item)
+          }}
+        />
 
         {/* 刷新失败但本地已有列表时：保留旧列表，只在顶部给失败提示（带重试） */}
         {notice && items.length > 0 && (
@@ -794,7 +867,7 @@ export default function InstalledPluginsPage() {
                       size="sm"
                       variant="ghost"
                       disabled={isUninstalling}
-                      onClick={() => void handleUninstall(item)}
+                      onClick={() => setConfirmUninstallItem(item)}
                       className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive/15"
                       title="卸载此插件"
                       aria-label={`卸载插件 ${item.name}`}

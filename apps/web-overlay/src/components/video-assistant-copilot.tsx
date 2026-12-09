@@ -15,6 +15,12 @@ interface VideoAssistantCopilotProps {
   onSeek: (sec: number) => void
 }
 
+/**
+ * 视频助手 Copilot：按字幕做本地 RAG 问答。
+ * @param transcripts 字幕条目
+ * @param onSeek 跳到指定秒数
+ * @returns 视频助手 Copilot
+ */
 export function VideoAssistantCopilot({
   transcripts,
   onSeek,
@@ -29,6 +35,7 @@ export function VideoAssistantCopilot({
     return store
   }, [transcripts])
 
+  // 提交 Copilot 搜索：空查询不搜，取前 4 条结果
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
     if (!query.trim()) return

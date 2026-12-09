@@ -57,7 +57,7 @@ async function createToken(write: boolean): Promise<string> {
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-fav-write-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "fw.db"), identitySecret: SECRET }),
+    loadConfig({ ...base, sqlitePath: join(dir, "fw.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
   );
   app = await buildServer(ctx);
   await app.ready();
@@ -81,7 +81,7 @@ describe("个人令牌收藏写路径（B1）", () => {
       payload: { siteId },
     });
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("只读");
+    expect(res.json().message).toContain("只读");
   });
 
   it("write 令牌：收藏落到 owner 名下，自称别人的身份头不生效", async () => {

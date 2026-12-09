@@ -25,6 +25,7 @@ import {
   fetchCloudVault,
   type CloudVaultData,
 } from '@/lib/navhub-api'
+import { parseVaultEnvelopeVersion } from '@/lib/vault'
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,6 +39,7 @@ import {
 
 type ViewState = 'loading' | 'ready' | 'error'
 
+// 金库记录时间格式化为中文日期时间（Asia/Shanghai），非法值返回破折号。
 function formatTime(ts: number): string {
   if (!ts) return '—'
   try {
@@ -47,6 +49,7 @@ function formatTime(ts: number): string {
   }
 }
 
+// 密文长度格式化为 B / KB 显示。
 function cipherSize(payload: string): string {
   try {
     const bytes = new TextEncoder().encode(payload).length
@@ -56,6 +59,23 @@ function cipherSize(payload: string): string {
   }
 }
 
+/**
+ * 信封版本标签：从密文 JSON 里读 payload.version。
+ * 注意与「同步版本」区分：同步版本是服务端乐观并发计数（user_vault_sync.version），
+ * 信封版本是加密格式版本（v1 口令直派生 / v2 DEK 双路径包裹 + 600k KDF）。
+ * 密文解析失败时显示 —，不谎报版本。
+ */
+function envelopeVersionLabel(payload: string | undefined): string {
+  if (!payload) return '—'
+  const version = parseVaultEnvelopeVersion(payload)
+  return version === null ? '—' : `v${version}`
+}
+
+/**
+ * 云端金库页：查看加密备份记录，可删除整库。
+ *
+ * 数据来源：fetchCloudVault（按浏览器身份取云端金库）。
+ */
 export default function VaultPage() {
   const { toast } = useToast()
   const identityReady = useIdentityReady()
@@ -127,7 +147,7 @@ export default function VaultPage() {
   const hasVault = Boolean(vault)
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
+    <Container as="main" id="main-content" className="min-h-[100dvh] space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
         title="云端金库"
         icon={ShieldCheck}
@@ -144,6 +164,8 @@ export default function VaultPage() {
         }
       />
 
+      {/* DS1204-D：异步区预留 85vh 防页脚 CLS（同 me/data 口径）。 */}
+      <div className="min-h-[85vh] space-y-5 sm:space-y-6">
       {state === 'loading' && <SectionState variant="loading" rows={2} rowClassName="h-32" loadingLabel="正在读取云端金库状态" />}
 
       {state === 'error' && (
@@ -186,10 +208,14 @@ export default function VaultPage() {
                   已加密
                 </span>
               </div>
-              <dl className="mt-3 grid gap-2 sm:grid-cols-3">
+              <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-border/60 bg-background/50 px-3 py-2">
-                  <dt className="text-[11px] text-muted-foreground">版本</dt>
+                  <dt className="text-[11px] text-muted-foreground">同步版本</dt>
                   <dd className="mt-0.5 text-xs font-medium tabular-nums">v{vault?.version ?? 1}</dd>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-background/50 px-3 py-2">
+                  <dt className="text-[11px] text-muted-foreground">信封版本</dt>
+                  <dd className="mt-0.5 text-xs font-medium tabular-nums">{envelopeVersionLabel(vault?.payload)}</dd>
                 </div>
                 <div className="min-w-0 rounded-xl border border-border/60 bg-background/50 px-3 py-2">
                   <dt className="text-[11px] text-muted-foreground">最近更新</dt>
@@ -202,6 +228,7 @@ export default function VaultPage() {
               </dl>
               <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
                 管理页不展示密文内容；需要迁移或备份时，请从收藏页导出加密金库文件。
+                同步版本是服务端乐观并发计数；信封版本是加密格式版本（v1 为口令直派生密钥，v2 为 DEK 双路径包裹 + 600k KDF）。
               </p>
             </section>
           ) : (
@@ -209,22 +236,14 @@ export default function VaultPage() {
               variant="empty"
               icon={CloudOff}
               title="云端还没有金库备份"
-              description="在收藏页导出加密金库，或在首页保存布局后，这里会出现密文状态。"
+              description="只有在首页工作台的备份里点「加密同步至云端」后，这里才会出现密文状态。收藏页的导出只下载本地加密文件，不会上传到云端。"
               action={
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button asChild size="sm" className="text-xs">
-                    <Link href="/favorites">
-                      <Download className="mr-2 h-3.5 w-3.5" />
-                      去导出金库
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm" className="text-xs">
-                    <Link href="/custom">
-                      <Upload className="mr-2 h-3.5 w-3.5" />
-                      打开工作台
-                    </Link>
-                  </Button>
-                </div>
+                <Button asChild variant="outline" size="sm" className="text-xs">
+                  <Link href="/custom">
+                    <Upload className="mr-2 h-3.5 w-3.5" />
+                    打开工作台
+                  </Link>
+                </Button>
               }
             />
           )}
@@ -292,6 +311,7 @@ export default function VaultPage() {
           </section>
         </div>
       )}
+      </div>
 
       <Footer />
     </Container>

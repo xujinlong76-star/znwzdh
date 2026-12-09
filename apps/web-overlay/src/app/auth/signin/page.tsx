@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
 import { useState, useEffect, Suspense } from 'react'
+import { useSiteViewModel } from '@/components/site-view-context'
 import Link from 'next/link'
 import {
   Card,
@@ -15,13 +16,14 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
-import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Sparkles, Lock, User } from 'lucide-react'
+import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
+// 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
+  const currentYear = useSiteViewModel()?.currentYear
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -30,10 +32,9 @@ function SignInContent() {
   )
   const urlError = searchParams?.get('error')
 
-  const [username, setUsername] = useState('admin')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [isBypassLoading, setIsBypassLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [availableProviders, setAvailableProviders] = useState<string[]>([])
@@ -76,7 +77,7 @@ function SignInContent() {
     setIsLoading(true)
     try {
       const res = await signInWithPassword({
-        identifier: username.trim() || 'admin',
+        identifier: username.trim(),
         password: password.trim(),
       })
 
@@ -98,34 +99,13 @@ function SignInContent() {
     }
   }
 
-  // 2. 本地开发 / 免密环境一键快捷进入
-  const handleBypassSignIn = async () => {
-    setErrorMessage(null)
-    setIsBypassLoading(true)
-    try {
-      const res = await signInWithPassword({
-        identifier: 'admin',
-        password: '',
-      })
+  // SEC-02：一键进入旁路已删除。旁路须把 E2E 管理员口令经 NEXT_PUBLIC_ 打进客户端包
+  // （playwright.config.ts 曾硬编码字面量口令并镜像进包），与 R49「生产无快捷通道」
+  // 及 client-hardcoded-credentials 守卫相违。E2E 管理员登录改走正常密码表单
+  // （e2e/helpers.ts signInAsAdmin），口令只从用例进程 env 取、不进包；
+  // 服务端播种见 apps/api/src/admin-seed.ts（只认 NAVHUB_E2E_ADMIN_PASSWORD）。
 
-      if (isSignInSuccess(res)) {
-        // 同上：软导航 + 刷新 RSC，避免硬导航白屏
-        router.push(callbackUrl)
-        router.refresh()
-      } else {
-        setIsBypassLoading(false)
-        const notice = describeSignInFailure(res)
-        // 快捷登录被拒 = 本机没开免密；其它原因（服务端配置/网络）照原样说清楚
-        setErrorMessage(notice.userInput ? '本地快捷登录未启用，请输入管理密码' : notice.message)
-      }
-    } catch (err) {
-      setIsBypassLoading(false)
-      setErrorMessage(describeSignInFailure({ status: NETWORK_FAILURE_STATUS }).message)
-      console.error('Bypass login error:', err)
-    }
-  }
-
-  // 3. GitHub OAuth 登录
+  // 2. GitHub OAuth 登录
   const handleGithubSignIn = async () => {
     setErrorMessage(null)
     setIsLoading(true)
@@ -142,6 +122,7 @@ function SignInContent() {
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
+      <h1 className="sr-only">登录管理后台</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
@@ -180,8 +161,8 @@ function SignInContent() {
           {/* 年份由客户端时钟计算：客户端组件在 SSR 与 hydrate 各算一次，
               跨年边界（或时区差）会得到不同文本 → 水合文本不一致告警。
               年份是装饰性内容，单点抑制即可（改为挂载后计算会闪一下）。 */}
-          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-white transition-colors">
+          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 山羊胡 Team</span>
+          <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
           </Link>
@@ -205,9 +186,10 @@ function SignInContent() {
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
-              <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">
+              {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，登录页此前无 h1 */}
+              <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">
                 登录管理后台
-              </CardTitle>
+              </h1>
               <CardDescription className="text-center text-xs sm:text-sm">
                 请验证管理员凭证以访问系统控制台
               </CardDescription>
@@ -230,11 +212,11 @@ function SignInContent() {
 
               <Tabs defaultValue="credentials" className="w-full">
                 <TabsList className="grid w-full grid-cols-2 mb-4">
-                  <TabsTrigger value="credentials" className="text-xs">
+                  <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     管理员密码
                   </TabsTrigger>
-                  <TabsTrigger value="github" className="text-xs">
+                  <TabsTrigger value="github" className="min-h-11 text-xs">
                     <Icons.github className="w-3.5 h-3.5 mr-1.5" />
                     GitHub 账号
                   </TabsTrigger>
@@ -254,8 +236,8 @@ function SignInContent() {
                         placeholder="admin"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        disabled={isLoading || isBypassLoading}
-                        className="h-9 text-xs"
+                        disabled={isLoading}
+                        className="h-11 text-xs"
                       />
                     </div>
 
@@ -272,18 +254,18 @@ function SignInContent() {
                       <Input
                         id="password"
                         type="password"
-                        placeholder="输入管理口令 (默认 admin123)"
+                        placeholder="输入管理口令"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        disabled={isLoading || isBypassLoading}
-                        className="h-9 text-xs"
+                        disabled={isLoading}
+                        className="h-11 text-xs"
                       />
                     </div>
 
                     <Button
                       type="submit"
-                      className="w-full h-9 text-xs font-medium"
-                      disabled={isLoading || isBypassLoading}
+                      className="w-full h-11 text-xs font-medium"
+                      disabled={isLoading}
                     >
                       {isLoading ? (
                         <>
@@ -299,37 +281,6 @@ function SignInContent() {
                     </Button>
                   </form>
 
-                  {/* 本地快捷登录按钮 */}
-                  <div className="relative my-3">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t border-border/60" />
-                    </div>
-                    <div className="relative flex justify-center text-[10px] uppercase">
-                      <span className="bg-card px-2 text-muted-foreground">
-                        本地单机 / 开发调试通道
-                      </span>
-                    </div>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleBypassSignIn}
-                    className="w-full h-8 text-xs border-dashed border-primary/40 text-primary hover:bg-primary/10 gap-1.5"
-                    disabled={isLoading || isBypassLoading}
-                  >
-                    {isBypassLoading ? (
-                      <>
-                        <Icons.spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        正在进入...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-3.5 w-3.5 text-primary" />
-                        以管理员身份一键进入 (快捷通道)
-                      </>
-                    )}
-                  </Button>
                 </TabsContent>
 
                 {/* GitHub OAuth 面板 */}
@@ -341,8 +292,8 @@ function SignInContent() {
                       </p>
                       <Button
                         onClick={handleGithubSignIn}
-                        className="w-full h-9 bg-[#24292F] hover:bg-[#24292F]/90 text-white text-xs font-medium"
-                        disabled={isLoading || isBypassLoading}
+                        className="w-full h-11 bg-[#24292F] hover:bg-[#24292F]/90 text-white text-xs font-medium"
+                        disabled={isLoading}
                       >
                         {isLoading ? (
                           <>
@@ -364,17 +315,8 @@ function SignInContent() {
                         <span>未配置 GitHub OAuth</span>
                       </div>
                       <p className="text-muted-foreground leading-relaxed">
-                        当前环境未配置 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_ID</code> 与 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_SECRET</code>，请切换至「管理员密码」标签登录，或点击快捷通道进入。
+                        当前环境未配置 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_ID</code> 与 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_SECRET</code>，请切换至「管理员密码」标签登录。
                       </p>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={handleBypassSignIn}
-                        className="w-full h-8 text-xs mt-1"
-                      >
-                        使用本地快捷通道登录
-                      </Button>
                     </div>
                   )}
                 </TabsContent>
@@ -385,21 +327,21 @@ function SignInContent() {
               <div className="flex items-center justify-center gap-3">
                 <Link
                   href="/auth/signup"
-                  className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                  className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   注册新账号
                 </Link>
                 <span className="text-border-foreground/40">·</span>
                 <Link
                   href="/auth/forgot-password"
-                  className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                  className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   忘记密码
                 </Link>
               </div>
               <Link
                 href="/"
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
               >
                 <ArrowLeft className="w-3 h-3" />
                 返回网站首页
@@ -412,6 +354,9 @@ function SignInContent() {
   )
 }
 
+/**
+ * 登录页入口：Suspense 包裹登录表单，加载时显示转圈。
+ */
 export default function SignInPage() {
   return (
     <Suspense

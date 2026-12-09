@@ -30,6 +30,95 @@ vi.mock('@/lib/github', () => ({
   getStorageVersion: vi.fn().mockResolvedValue(1),
 }))
 
+/**
+ * 2026-12-05 R71（W4b）：采集链的 view 接口与 wbi 搜索已改走 ssrf-guard 的
+ * safeFetch（node:http 直连），桩全局 fetch 再也打不到出站层。这里在模块边界
+ * 把守卫换成「转发当前全局 fetch」的薄壳：每次调用都读 globalThis.fetch
+ * （不用模块加载时的快照），各用例的桩才能生效；断点 3 的桩返回纯
+ * { ok, json() } 对象（无 arrayBuffer/body），壳要能从 json() 拼出
+ * SafeFetchResult.body。SSRF 五道防线由 ssrf-* 测试单独覆盖。
+ */
+vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ssrf-guard')>()
+  type ForwardStubResponse = {
+    ok: boolean
+    status?: number
+    headers?: Headers
+    body?: { cancel?: () => Promise<void> }
+    arrayBuffer?: () => Promise<ArrayBuffer>
+    json?: () => Promise<unknown>
+    text?: () => Promise<string>
+  }
+  async function forwardSafeBody(response: ForwardStubResponse): Promise<Uint8Array> {
+    if (typeof response.arrayBuffer === 'function') {
+      return new Uint8Array(await response.arrayBuffer())
+    }
+    if (typeof response.json === 'function') {
+      return new TextEncoder().encode(JSON.stringify(await response.json()))
+    }
+    if (typeof response.text === 'function') {
+      return new TextEncoder().encode(await response.text())
+    }
+    return new Uint8Array(0)
+  }
+  return {
+    ...actual,
+    safeFetch: async (
+      rawUrl: string,
+      options: { method?: string; headers?: Record<string, string>; signal?: AbortSignal } = {},
+    ) => {
+      const response = (await globalThis.fetch(rawUrl, {
+        method: options.method,
+        headers: options.headers,
+        signal: options.signal,
+        redirect: 'manual',
+      })) as unknown as ForwardStubResponse
+      return {
+        ok: response.ok,
+        status: response.status ?? (response.ok ? 200 : 500),
+        headers: response.headers ?? new Headers(),
+        body: await forwardSafeBody(response),
+        finalUrl: rawUrl,
+        pinnedIp: null,
+        redirects: [],
+      }
+    },
+    guardedFetch: async (
+      rawUrl: string,
+      options: { maxRedirects?: number; allowedHosts?: readonly string[]; signal?: AbortSignal } = {},
+      init: RequestInit = {},
+    ) => {
+      let current = rawUrl
+      const maxRedirects = options.maxRedirects ?? 3
+      const signal = options.signal ?? init.signal ?? undefined
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        const response = (await globalThis.fetch(current, {
+          ...init,
+          signal,
+          redirect: 'manual',
+        })) as unknown as ForwardStubResponse
+        if ([301, 302, 303, 307, 308].includes(response.status ?? 0)) {
+          const location = response.headers?.get?.('location')
+          if (!location) return { response, finalUrl: current }
+          await response.body?.cancel?.().catch(() => {})
+          if (hop >= maxRedirects) {
+            throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+          }
+          const next = new URL(location, current)
+          const hopHost = next.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '')
+          if (!actual.isHostAllowed(hopHost, options.allowedHosts)) {
+            throw new actual.SsrfBlockedError(`主机 ${hopHost} 不在域名白名单内`)
+          }
+          current = next.toString()
+          continue
+        }
+        return { response, finalUrl: current }
+      }
+      throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+    },
+  }
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
 })

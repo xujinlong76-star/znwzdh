@@ -341,10 +341,12 @@ export function buildMruNormBySiteId(
 
 let memoryFallback: RecentVisit[] = []
 
+// 判断当前环境是否可用 IndexedDB
 function idbAvailable(): boolean {
   return typeof indexedDB !== 'undefined'
 }
 
+// 打开最近访问 IndexedDB：建库时建最近访问与发件箱两张表，失败返回 null
 function openDb(): Promise<IDBDatabase | null> {
   if (!idbAvailable()) return Promise.resolve(null)
   return new Promise((resolve) => {
@@ -367,6 +369,7 @@ function openDb(): Promise<IDBDatabase | null> {
   })
 }
 
+// 从 localStorage 读最近访问列表：解析失败返回空列表，上限 OFFLINE_RECENT_LIMIT 条
 function readFromLs(): RecentVisit[] {
   try {
     const raw = localStorage.getItem(LS_KEY)
@@ -378,6 +381,7 @@ function readFromLs(): RecentVisit[] {
   }
 }
 
+// 写最近访问列表到 localStorage：截断到上限，写失败返回 false
 function writeToLs(list: RecentVisit[]): boolean {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(list.slice(0, OFFLINE_RECENT_LIMIT)))
@@ -487,6 +491,7 @@ export async function clearOfflineVisits(): Promise<void> {
 
 let memoryOutbox: ClickOutboxEntry[] = []
 
+// 从 localStorage 读点击发件箱：解析失败返回空列表，上限 CLICK_OUTBOX_LIMIT 条
 function readOutboxFromLs(): ClickOutboxEntry[] {
   try {
     const raw = localStorage.getItem(OUTBOX_LS_KEY)
@@ -498,6 +503,7 @@ function readOutboxFromLs(): ClickOutboxEntry[] {
   }
 }
 
+// 写点击发件箱到 localStorage：截断到上限，写失败返回 false
 function writeOutboxToLs(list: ClickOutboxEntry[]): boolean {
   try {
     localStorage.setItem(OUTBOX_LS_KEY, JSON.stringify(list.slice(0, CLICK_OUTBOX_LIMIT)))

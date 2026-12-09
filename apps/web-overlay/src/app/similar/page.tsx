@@ -6,6 +6,7 @@ import { Footer } from '@/components/footer'
 import { SimilarHubClient } from '@/components/similar-hub-client'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 
+// 相似网站发现页元信息：有 ?q= 时标题含查询词。
 export async function generateMetadata({
   searchParams,
 }: {
@@ -32,10 +33,11 @@ export async function generateMetadata({
   }
 }
 
+// 相似网站发现页：输入网址/域名/站名，实时挖掘相似站点。
 export default function SimilarSitesPage() {
   return (
-    <Container as="main" id="main-content">
-      <div className="py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
+    <Container as="main" id="main-content" className="min-h-[100dvh]">
+      <div className="min-h-[85vh] py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
         <Breadcrumbs
           items={[
             { label: '首页', path: '/' },

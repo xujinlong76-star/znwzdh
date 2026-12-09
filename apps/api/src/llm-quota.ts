@@ -37,6 +37,7 @@
  * 上限存在的意义是「无上限」这件事本身不可接受。设 0 = 关闭该档（老行为）。
  */
 import type { AppContext } from "./context.ts";
+import { buildErrorEnvelope, requestIdOf } from "./error-envelope.ts";
 import type { LlmQuotaReservationRecord, LlmQuotaTier } from "@navhub/store";
 import { recordLlmQuotaRejected, recordLlmQuotaSettleFailure } from "./metrics.ts";
 
@@ -75,6 +76,7 @@ export class LlmQuotaError extends Error {
   readonly blockedBy: "usage" | "reservation" | "both";
   readonly retryAfterMs: number;
 
+  // 按超限状态构造错误：消息含已用 / 上限，字段供 HTTP 层用
   constructor(state: LlmQuotaState) {
     super(
       state.metric === "calls"
@@ -91,10 +93,9 @@ export class LlmQuotaError extends Error {
   }
 
   /** 给 HTTP 层的最小响应体：前端据此区分「额度限制」与「模型故障」 */
-  toResponseBody() {
+  toResponseBody(requestId?: string) {
     return {
-      error: this.message,
-      code: this.code,
+      ...buildErrorEnvelope({ status: 429, code: this.code, message: this.message, requestId, retryable: true }),
       quota: {
         scope: this.scope,
         metric: this.metric,
@@ -227,5 +228,5 @@ export function replyQuotaBlocked(reply: import("fastify").FastifyReply, error: 
   reply.code(429);
   reply.header("retry-after", String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))));
   reply.header("cache-control", "no-store");
-  return error.toResponseBody();
+  return error.toResponseBody(requestIdOf(reply));
 }

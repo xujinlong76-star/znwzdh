@@ -14,7 +14,7 @@ import {
 // schema 单独成模块：它依赖 zod，而 @/lib/site-settings 要保持客户端可安全引入。
 import { siteSettingsPatchSchema } from '@/lib/site-settings.schema'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 站点设置的读写口。
@@ -62,6 +62,14 @@ function isEmptySettings(s: ReturnType<typeof normalizeSettings>): boolean {
  *   早期实现把它和 unreachable 混成同一个 `degraded`，结果全新环境第一次保存就被禁用。
  * - 两者都不是：中枢返回真实值。
  */
+/**
+ * GET /api/site：公开读（无鉴权）。
+ *
+ * 公开口径规则（R08）：GET 公开当且仅当数据已在公开端点可读——本站点配置
+ * （品牌、页脚、公告、功能开关）本就随首页公开渲染，无密钥类字段；
+ * 写方法（POST）仍须 verifyAdminSession。后续往 settings 里加字段时，
+ * 先过这条规则：含密钥/内部信息的字段不得进 GET 响应，须另开鉴权端点。
+ */
 export async function GET() {
   try {
     const data = await readStorageFresh<unknown>(SITE_CONTENT_PATH)
@@ -72,15 +80,22 @@ export async function GET() {
       { headers: NO_STORE },
     )
   } catch (error) {
-    const message =
-      error instanceof StorageError ? error.message : '读取站点配置失败：' + String(error)
+    // R30：同 BFF 其余路由——5xx 只回通用文案 + requestId，内部错误文案
+    //（可能含中枢路径/内网细节）只进服务端日志。注意这是 200 降级响应
+    //（degraded: true），不是错误状态码，文案同样不得带内部细节。
+    const requestId = globalThis.crypto.randomUUID()
+    console.error(`Failed to fetch site settings [${requestId}]:`, error)
     return NextResponse.json(
-      { settings: normalizeSettings(null), degraded: true, missing: false, message },
+      { settings: normalizeSettings(null), degraded: true, missing: false, message: '读取站点配置失败', requestId },
       { headers: NO_STORE },
     )
   }
 }
 
+/**
+ * POST /api/site：校验并保存站点设置补丁（zod 校验，字段级报错）。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
@@ -153,15 +168,18 @@ export async function POST(request: Request) {
     console.error('Failed to save site data:', error)
     // 中枢不可达与代码缺陷要分开报：前者管理员能自己处置（看状态页/重试），
     // 返回 503 也避免页面把「连不上」显示成一个看不懂的 500。
+    // R30：500 只回通用文案 + requestId，err.message 只进服务端日志。
     const status = error instanceof StorageError
       ? error.unreachable ? 503 : error.status === 409 ? 409 : 500
       : 500
+    const requestId = globalThis.crypto.randomUUID()
     return NextResponse.json(
       {
         error:
           status === 503
             ? '中枢当前不可达，本次未保存（现有配置未被改动）'
-            : '保存失败：' + (error instanceof Error ? error.message : String(error)),
+            : '保存失败，请稍后重试',
+        requestId,
       },
       { status, headers: NO_STORE },
     )

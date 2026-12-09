@@ -6,6 +6,7 @@
  * 拆分边界：这里不依赖 React，也不认识 hook；use-home-diy.ts 通过
  * `export * from './home-diy-storage'` 保持既有导入路径可用。
  */
+import type { DisplayFields, LayoutId, SurfaceId } from '@/lib/display-mode/types'
 import { decodeShareLinkPayload, parseSharePayload } from '@/lib/diy-share-link'
 import type { QuickDialDigit } from '@/lib/number-dial'
 import {
@@ -78,6 +79,7 @@ export const CATEGORY_RANKING_MODES: readonly CategoryRankingMode[] = [
   'frequent',
 ]
 
+// 未知值是否为合法的分类排序模式（白名单内才算）
 export function isCategoryRankingMode(v: unknown): v is CategoryRankingMode {
   return typeof v === 'string' && (CATEGORY_RANKING_MODES as readonly string[]).includes(v)
 }
@@ -318,7 +320,17 @@ export interface HomeDiySharedState {
 }
 
 /** 预览覆盖的渲染字段：卡片形态 / 画布背景 / 视图模式 / 展板折叠 / 展板组件。
- * 密度走 document 的 data-density 属性覆盖，不在这里。
+ * 展示视图分层（Phase 2）：预览补丁同时承载分层视图的 layout / surface /
+ * fields——悬停预览一个骨架时，快照里同时盖上对应的旧风格 cardDisplayMode
+ *（ legacy 渲染分发只认它）与分层字段（网格 data-* 属性与 CSS 只认它们），
+ * 两者同一次 setHomeDiyPreview 调用进出，不存在两套预览定时器/焦点逻辑。
+ *
+ * 密度预览通道裁决（写死，二选一已定：保持属性通道）：
+ * 密度走 document 的 data-density 属性覆盖，不进 patch——提交态密度由
+ * DensityProvider 从用户偏好单向派生到 <html data-density>，预览态若也进
+ * patch 就会出现「属性通道 vs 补丁通道」两套密度真相源。DiyPreviewPatch
+ * 因此只含 layout / surface / fields（+ 既有的 cardDisplayMode 等），
+ * 密度预览如未来要做，必须走属性通道，不得往 patch 里加 density。
  * 渲染层读的是快照 config（真实配置 + 预览覆盖），所以扩这个类型即可生效，
  * 无需改渲染：viewMode 由 navigation-content 从快照读、heroDeckCollapsed /
  * heroDeckWidgets 由 home-hero-deck 从快照读。 */
@@ -327,7 +339,14 @@ export type DiyPreviewPatch = Partial<
     HomeDIYConfig,
     'cardDisplayMode' | 'canvasBackground' | 'viewMode' | 'heroDeckCollapsed' | 'heroDeckWidgets'
   >
->
+> & {
+  /** 分层骨架预览（与 cardDisplayMode 同批进出，永不落盘）。 */
+  layout?: LayoutId
+  /** 分层质感预览（与 cardDisplayMode 同批进出，永不落盘）。 */
+  surface?: SurfaceId
+  /** 分层字段预览（逐字段覆盖，永不落盘）。 */
+  fields?: Partial<DisplayFields>
+}
 
 /** 分享备份键前缀（`STORAGE_KEY.share-backup.<时间戳>`），剪枝与快照列表共用 */
 export const DIY_SHARE_BACKUP_PREFIX = `${STORAGE_KEY}.share-backup.`
@@ -380,6 +399,7 @@ function trackStorageWarning(source: string, message: string | null): string | n
   return rebuildStorageWarning()
 }
 
+// 清空全部存储警告
 function clearAllStorageWarnings(): void {
   activeStorageWarnings.clear()
 }
@@ -391,12 +411,18 @@ function clearAllStorageWarnings(): void {
  */
 let cachedSnapshot: HomeDiySharedState = INITIAL_SHARED_STATE
 
+// 重建共享快照：有预览时把预览合并进配置再快照，否则直接用共享态
 function rebuildSnapshot(): void {
   cachedSnapshot = sharedState.preview
     ? { ...sharedState, config: { ...sharedState.config, ...sharedState.preview } }
     : sharedState
 }
 
+/**
+ * 订阅首页 DIY 共享态变化：返回取消订阅函数。
+ * @param listener 变化回调
+ * @returns 取消订阅函数
+ */
 export function subscribeHomeDiy(listener: () => void): () => void {
   sharedListeners.add(listener)
   return () => {
@@ -404,6 +430,7 @@ export function subscribeHomeDiy(listener: () => void): () => void {
   }
 }
 
+// 取首页 DIY 共享态快照
 export function getHomeDiySnapshot(): HomeDiySharedState {
   return cachedSnapshot
 }
@@ -459,6 +486,7 @@ export function setHomeDiyPreview(patch: DiyPreviewPatch | null): void {
   commitSharedState({ preview: patch })
 }
 
+// 提交共享态补丁：合并后重建快照并通知全部监听方
 function commitSharedState(patch: Partial<HomeDiySharedState>): void {
   sharedState = { ...sharedState, ...patch }
   rebuildSnapshot()
@@ -487,6 +515,11 @@ export function safeLocalStorage(): HomeDiyStorage | null {
 
 export type HomeDiyStorageFailureKind = 'quota' | 'unavailable' | 'unknown'
 
+/**
+ * 归类首页 DIY 存储失败：空值（拿不到 localStorage）为 unavailable，配额满为 quota，安全/权限类为 unavailable，其余为 unknown。
+ * @param err 捕获到的错误值
+ * @returns 失败类别
+ */
 export function classifyHomeDiyStorageFailure(err: unknown): HomeDiyStorageFailureKind {
   if (err === null || err === undefined) {
     // 拿不到 localStorage（隐私模式 / SSR）：归入「不可用」，而不是「未知」
@@ -551,6 +584,7 @@ let pendingDiskTimer: ReturnType<typeof setTimeout> | null = null
  * 否则两次快速提交会算出同一个 Lamport 值，跨标签合并时丢增量。 */
 let lastClocks: LayoutSlotClocks = {}
 
+// 取消待处理的磁盘写入：清掉待写内容与防抖定时器
 function clearPendingDiskWrite(): void {
   pendingDiskWrite = null
   if (pendingDiskTimer !== null) {
@@ -559,6 +593,7 @@ function clearPendingDiskWrite(): void {
   }
 }
 
+// 安排一次防抖的磁盘写入：多次调用只保留最后一次，延迟 HOME_DIY_DISK_WRITE_DEBOUNCE_MS 后落盘
 function scheduleHomeDiyDiskWrite(config: HomeDIYConfig, clocks: LayoutSlotClocks): void {
   pendingDiskWrite = { config, clocks }
   if (pendingDiskTimer !== null) clearTimeout(pendingDiskTimer)
@@ -609,6 +644,7 @@ let coalesceBase: HomeDIYConfig | null = null
 let coalesceKeys: string[] | null = null
 let coalesceAt = 0
 
+// 清空撤销合并态：连续小改动不再合并进同一条历史
 function clearUndoCoalesce(): void {
   coalesceBase = null
   coalesceKeys = null
@@ -766,6 +802,7 @@ export function undoHomeDiy(): HomeDiyWriteResult | null {
   return writeHomeDiyState(next.present, next)
 }
 
+// 重做一次首页 DIY：无可重做返回 null，否则推进历史并写回状态
 export function redoHomeDiy(): HomeDiyWriteResult | null {
   const history = sharedState.history
   if (history.future.length === 0) return null
@@ -797,6 +834,10 @@ export function applyRemoteHomeDiyConfig(payload: {
   return writeHomeDiyState(merged.config, sharedState.history, merged.clocks)
 }
 
+/**
+ * 设置是否在编辑布局：退出编辑时同步清空拖拽层、轮廓模式与选中态并通知选中监听方。
+ * @param next 是否进入编辑布局
+ */
 export function setHomeDiyEditingLayout(next: boolean): void {
   if (sharedState.isEditingLayout === next) return
   if (!next) {
@@ -814,16 +855,19 @@ export function setHomeDiyEditingLayout(next: boolean): void {
   commitSharedState({ isEditingLayout: true })
 }
 
+// 设置当前拖拽层：值不变时不提交不通知
 export function setHomeDiyActiveDragLayer(layer: ActiveDragLayer): void {
   if (sharedState.activeDragLayer === layer) return
   commitSharedState({ activeDragLayer: layer })
 }
 
+// 设置轮廓模式开关：值不变时不提交不通知
 export function setHomeDiyOutlineMode(enabled: boolean): void {
   if (sharedState.outlineMode === enabled) return
   commitSharedState({ outlineMode: enabled })
 }
 
+// 设置选中的区块 id：值不变时不提交不通知
 export function setHomeDiySelectedBlockId(blockId: string | null): void {
   if (sharedState.selectedBlockId === blockId) return
   commitSharedState({ selectedBlockId: blockId })
@@ -838,6 +882,7 @@ let selectionSnapshot: {
   lastSelectedItem: null,
 }
 
+// 刷新选中快照并通知全部选中监听方
 function notifySelectionListeners(): void {
   selectionSnapshot = {
     selectedItems: sharedState.selectedItems,
@@ -846,6 +891,11 @@ function notifySelectionListeners(): void {
   for (const listener of selectionListeners) listener()
 }
 
+/**
+ * 订阅首页 DIY 选中变化：返回取消订阅函数。
+ * @param listener 变化回调
+ * @returns 取消订阅函数
+ */
 export function subscribeHomeDiySelection(listener: () => void): () => void {
   selectionListeners.add(listener)
   return () => {
@@ -853,6 +903,7 @@ export function subscribeHomeDiySelection(listener: () => void): () => void {
   }
 }
 
+// 取首页 DIY 选中快照（选中项与最后选中项）
 export function getHomeDiySelectionSnapshot(): {
   selectedItems: SelectedDiyItem[]
   lastSelectedItem: SelectedDiyItem | null
@@ -860,6 +911,11 @@ export function getHomeDiySelectionSnapshot(): {
   return selectionSnapshot
 }
 
+/**
+ * 设置选中项：按区块+条目去重，无变化时不通知；last 未传时取最后一项。只通知选中监听方，不触发全局重渲染。
+ * @param items 待设置的选中项
+ * @param last 最后选中项
+ */
 export function setHomeDiySelectedItems(items: SelectedDiyItem[], last?: SelectedDiyItem | null): void {
   const seen = new Set<string>()
   const deduped: SelectedDiyItem[] = []
@@ -883,6 +939,7 @@ export function setHomeDiySelectedItems(items: SelectedDiyItem[], last?: Selecte
   notifySelectionListeners()
 }
 
+// 切换一项的选中态：已选中则移除，否则追加，并更新最后选中项
 export function toggleHomeDiySelectedItem(item: SelectedDiyItem): void {
   const exists = sharedState.selectedItems.some(
     (s) => s.blockId === item.blockId && s.itemId === item.itemId,
@@ -898,6 +955,7 @@ export function toggleHomeDiySelectedItem(item: SelectedDiyItem): void {
   notifySelectionListeners()
 }
 
+// 清空全部选中项：已空时不通知
 export function clearHomeDiySelectedItems(): void {
   if (sharedState.selectedItems.length === 0 && sharedState.lastSelectedItem === null) return
   sharedState = {
@@ -908,6 +966,7 @@ export function clearHomeDiySelectedItems(): void {
   notifySelectionListeners()
 }
 
+// 关闭存储警告：无警告时直接返回，否则清警告并提交
 export function dismissHomeDiyStorageWarning(): void {
   if (sharedState.storageWarning === null) return
   clearAllStorageWarnings()
@@ -978,6 +1037,11 @@ export function backupCorruptHomeDiyConfig(storage: HomeDiyStorage, raw: string)
   }
 }
 
+/**
+ * 生成损坏的本地排版配置说明：有备份键时告知备份位置并以默认排版启动，否则告知原始数据也没能备份。
+ * @param backupKey 原数据备份键，无备份为 null
+ * @returns 中文说明文案
+ */
 export function describeCorruptHomeDiyConfig(backupKey: string | null): string {
   if (backupKey) {
     return `本地排版配置读不出来（可能写入中断，或被其它程序改写），已把原数据备份到 ${backupKey}，本次以默认排版启动。之后的改动会正常保存。`
@@ -1347,6 +1411,7 @@ export function computeHomeDiyShareDiff(
     const y = b ?? []
     return x.length === y.length && x.every((v, i) => v === y[i])
   }
+  // 两列表的差集：新增（在 b 不在 a）与删除（在 a 不在 b）
   const setDiff = (a: readonly string[] | undefined, b: readonly string[] | undefined) => {
     const x = new Set(a ?? [])
     const y = new Set(b ?? [])
@@ -1477,6 +1542,7 @@ export function homeDiyShareBackupKey(now: number): string {
   return DIY_SHARE_BACKUP_PREFIX + String(now)
 }
 
+// 分享备份键里的时间戳：解析失败返回 0
 function shareBackupTimestamp(key: string): number {
   const ts = Number(key.slice(DIY_SHARE_BACKUP_PREFIX.length))
   return Number.isFinite(ts) ? ts : 0

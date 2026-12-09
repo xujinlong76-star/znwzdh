@@ -35,6 +35,12 @@ const PluginInstallModal = dynamic(
 )
 import { ArrowLeft, Download, ExternalLink, Heart, Loader2, Pencil, Star, Store, UserRound } from 'lucide-react'
 
+/**
+ * 作者插件列表视图：分页加载更多、档案编辑、安装弹窗。
+ *
+ * @param ownerKey 作者 key
+ * @param initialData 服务端首帧作者数据
+ */
 export default function AuthorPluginsView({
   ownerKey,
   initialData = null,
@@ -130,6 +136,7 @@ export default function AuthorPluginsView({
     })
   }, [initialData, ownerKey])
 
+  // 打开作者档案编辑表单并用现有档案初始化。
   const openProfileEditor = () => {
     const p: PluginAuthorProfile | null | undefined = data?.profile
     setProfileForm({
@@ -144,7 +151,9 @@ export default function AuthorPluginsView({
     setEditingProfile(true)
   }
 
+  // 保存作者档案（POST /api/plugins/author/profile）。
   const handleSaveProfile = async () => {
+    // 去首尾空白：档案表单字段归一化。
     const trim = (v: string) => v.trim()
     setSavingProfile(true)
     try {

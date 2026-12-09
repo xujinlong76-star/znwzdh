@@ -3,7 +3,7 @@ import { safeFetch, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { envPositiveInt } from '@/lib/stream-budget'
 import { createHash } from 'node:crypto'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 interface CachedMedia {
   buffer: Buffer
@@ -48,6 +48,7 @@ const ALLOWED_CONTENT_TYPES = new Set([
   'image/vnd.microsoft.icon'
 ])
 
+// 判断域名是否属于指定根域名（含子域名）
 function matchesRootDomain(hostname: string, roots: readonly string[]): boolean {
   const h = hostname.toLowerCase().replace(/\.$/, '')
   return roots.some((root) => h === root || h.endsWith(`.${root}`))
@@ -68,6 +69,7 @@ type FetchOutcome =
   | { status: 'bad_type'; contentType: string }
   | { status: 'failed' }
 
+// 占一个上游抓取并发槽，满了就排队等
 async function acquireFetchSlot(): Promise<void> {
   if (activeFetches < MAX_CONCURRENT_UPSTREAM) {
     activeFetches++
@@ -81,12 +83,14 @@ async function acquireFetchSlot(): Promise<void> {
   })
 }
 
+// 归还一个抓取并发槽，并唤醒排队中的下一个
 function releaseFetchSlot(): void {
   activeFetches--
   const next = fetchWaitQueue.shift()
   if (next) next()
 }
 
+// 删一条媒体缓存并扣掉它占的字节数
 function dropCacheEntry(key: string): void {
   const entry = MEDIA_CACHE.get(key)
   if (entry) cacheBytes -= entry.buffer.length
@@ -203,6 +207,10 @@ async function fetchWithRedirectGuard(
   }
 }
 
+/**
+ * GET /api/media/proxy：签名校验后代理图片/媒体（防 SSRF 与开放代理滥用）。
+ * 命中内存缓存时支持 304。
+ */
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)

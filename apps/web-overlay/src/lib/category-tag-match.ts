@@ -18,6 +18,7 @@
 /** data-tags 属性内拼接多个标签的分隔符（U+001F，见上）。 */
 export const TAG_ATTR_SEPARATOR = "\u001f";
 
+// 站点 tags 属性是否命中指定标签：标签为空时视为命中，其余按逗号分隔逐个比对（大小写不敏感）
 export function matchesSiteTag(tagsAttr: string, tag: string): boolean {
   const needle = tag.trim().toLowerCase();
   if (!needle) return true;

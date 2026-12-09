@@ -47,6 +47,7 @@ const checkOnly = argv.includes("--check");
 const jsonOut = argv.includes("--json");
 
 const sampleArg = argv.indexOf("--sample");
+// 解析 --sample：非法或缺失时默认 10，上限 500
 const sampleSize = (() => {
   if (sampleArg === -1) return 10;
   const n = Number(argv[sampleArg + 1]);
@@ -86,6 +87,7 @@ function note(message: string): void {
   else console.info(message);
 }
 
+// 报错输出到 stderr（机器可读模式下不污染 stdout 的 JSON）
 function fail(message: string): void {
   console.error(message);
 }

@@ -27,6 +27,7 @@ export interface CustomSiteRecord {
 /** 单身份自定义站点上限：个人清单不是目录，超限多半是误用/滥用 */
 export const CUSTOM_SITES_MAX_PER_USER = 200;
 
+/** 数据库行转自定义站点记录。 */
 function rowToCustomSite(row: Record<string, unknown>): CustomSiteRecord {
   return {
     id: String(row.id),
@@ -40,6 +41,7 @@ function rowToCustomSite(row: Record<string, unknown>): CustomSiteRecord {
   };
 }
 
+// 按排序值列出某用户的全部自定义站点
 export async function listCustomSites(repo: Repository, userId: string): Promise<CustomSiteRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM user_custom_sites WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC",
@@ -48,14 +50,16 @@ export async function listCustomSites(repo: Repository, userId: string): Promise
   return rows.map(rowToCustomSite);
 }
 
+// 某用户的自定义站点数
 export async function countCustomSites(repo: Repository, userId: string): Promise<number> {
   const rows = await repo.raw("SELECT COUNT(*) AS c FROM user_custom_sites WHERE user_id = ?", [userId]);
   return Number(rows[0]?.c ?? 0);
 }
 
+/** 新建自定义站点：上限 200 条，超限返回 null；上限检查 + 取号 + 插入在同一事务内防并发。 */
 export async function createCustomSite(
   repo: Repository,
-  input: { userId: string; title: string; url: string; note?: string | null },
+  input: { userId: string; title: string; url: string; note?: string | null | undefined},
 ): Promise<CustomSiteRecord | null> {
   // 上限检查 + 取最大序号 + 插入必须原子：三步裸跑时并发双写会
   // ① 都读到 count=199 都通过 200 上限检查（超限）② 都读到同一个 MAX(sort_order)
@@ -80,11 +84,12 @@ export async function createCustomSite(
   });
 }
 
+// 更新自定义站点（仅限本人）；不存在返回 null
 export async function updateCustomSite(
   repo: Repository,
   userId: string,
   id: string,
-  patch: { title?: string; url?: string; note?: string | null },
+  patch: { title?: string | undefined; url?: string | undefined; note?: string | null | undefined},
 ): Promise<CustomSiteRecord | null> {
   const rows = await repo.raw("SELECT * FROM user_custom_sites WHERE id = ? AND user_id = ?", [id, userId]);
   if (!rows[0]) return null;
@@ -106,6 +111,7 @@ export async function updateCustomSite(
   return after[0] ? rowToCustomSite(after[0]) : null;
 }
 
+// 物理删除自定义站点（仅限本人）；不存在返回 false
 export async function deleteCustomSite(repo: Repository, userId: string, id: string): Promise<boolean> {
   const rows = await repo.raw("SELECT id FROM user_custom_sites WHERE id = ? AND user_id = ?", [id, userId]);
   if (!rows[0]) return false;

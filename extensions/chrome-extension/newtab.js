@@ -177,6 +177,7 @@ function formatCacheAge(savedAt, nowMs) {
 if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.storage) {
   const $ = (id) => document.getElementById(id);
 
+  // 读新标签页配置的网站地址，读不到用默认生产域
   async function getWebBase() {
     try {
       const store = await chrome.storage.local.get(["webUrl"]);
@@ -186,6 +187,7 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     }
   }
 
+  // 读 chrome.storage 指定键，失败返回 undefined
   async function readStore(key) {
     try {
       const store = await chrome.storage.local.get([key]);
@@ -195,6 +197,7 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     }
   }
 
+  // 写 chrome.storage，失败只告警不抛错
   async function writeStore(items) {
     try {
       await chrome.storage.local.set(items);
@@ -203,6 +206,7 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     }
   }
 
+  // 渲染快捷站点网格；无站点时显示空态
   function renderQuickSites(sites, webBase) {
     const grid = $("quick-grid");
     const empty = $("quick-empty");
@@ -231,6 +235,7 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     }
   }
 
+  // 渲染“今日一件事”状态与按钮可用态
   function renderFocus(focus) {
     const textEl = $("focus-text");
     const stateEl = $("focus-state");
@@ -256,6 +261,7 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     if (input) input.value = "";
   }
 
+  // 从网站拉取导航并缓存快捷站点快照；失败返回 false
   async function refreshCache(webBase) {
     try {
       const res = await fetch(`${webBase}/api/home/navigation`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -271,6 +277,7 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     }
   }
 
+  // 新标签页初始化：配链接、绑搜索与“今日一件事”事件、刷快捷站点缓存
   async function init() {
     const webBase = await getWebBase();
     const today = todayKey();

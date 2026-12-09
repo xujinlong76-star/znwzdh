@@ -38,9 +38,10 @@ export async function recordCrawlAiModerationDecision(
   );
 }
 
+// 列 AI 审核账本（可按候选过滤）；上限 5000，默认 50
 export async function listCrawlAiModerationDecisions(
   repo: Repository,
-  options: { candidateId?: string; limit?: number; offset?: number } = {},
+  options: { candidateId?: string | undefined; limit?: number; offset?: number } = {},
 ): Promise<Array<Record<string, unknown>>> {
   const limit = Math.min(5000, Math.max(1, Math.floor(options.limit ?? 50)));
   const offset = Math.max(0, Math.floor(options.offset ?? 0));
@@ -60,8 +61,8 @@ const goldRiskParam = (repo: Repository, value: boolean): boolean | number =>
 
 export type CrawlModerationGoldLabel = "approve" | "reject" | "review";
 export interface CreateCrawlModerationGoldCaseInput {
-  id: string; sourceFingerprint: string; title?: string | null;
-  description?: string | null; category?: string | null; sanitizedExcerpt?: string | null;
+  id: string; sourceFingerprint: string; title?: string | null | undefined;
+  description?: string | null | undefined; category?: string | null | undefined; sanitizedExcerpt?: string | null | undefined;
   createdBy: string; createdAt?: number;
 }
 export interface CrawlModerationGoldAnnotationInput {
@@ -83,8 +84,9 @@ export async function createCrawlModerationGoldCase(
   );
 }
 
+// 列金标样本（可按状态过滤），附每案标注数；创建时间升序
 export async function listCrawlModerationGoldCases(
-  repo: Repository, options: { status?: "pending" | "annotating" | "needs_adjudication" | "gold_ready"; limit?: number; offset?: number } = {},
+  repo: Repository, options: { status?: "pending" | "annotating" | "needs_adjudication" | "gold_ready" | undefined; limit?: number; offset?: number } = {},
 ): Promise<Array<Record<string, unknown>>> {
   const limit = Math.min(5000, Math.max(1, Math.floor(options.limit ?? 50)));
   const offset = Math.max(0, Math.floor(options.offset ?? 0));
@@ -97,6 +99,7 @@ export async function listCrawlModerationGoldCases(
   );
 }
 
+// 按 id 取金标样本；找不到返回 null
 export async function getCrawlModerationGoldCase(
   repo: Repository, id: string,
 ): Promise<Record<string, unknown> | null> {
@@ -138,6 +141,7 @@ export async function annotateCrawlModerationGoldCase(
   return "needs_adjudication";
 }
 
+/** 裁决金标样本：仅 needs_adjudication 状态可裁决，落 gold_ready 并记裁决人 / 理由；否则返回 false。 */
 export async function adjudicateCrawlModerationGoldCase(
   repo: Repository, input: { caseId: string; adjudicatorId: string; label: CrawlModerationGoldLabel; risk: boolean; reason: string },
 ): Promise<boolean> {
@@ -155,6 +159,7 @@ export async function adjudicateCrawlModerationGoldCase(
   return true;
 }
 
+// 列某金标样本的全部标注（创建时间升序）
 export async function listCrawlModerationGoldAnnotations(
   repo: Repository, caseId: string,
 ): Promise<Array<Record<string, unknown>>> {

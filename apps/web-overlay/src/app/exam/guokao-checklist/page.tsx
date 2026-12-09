@@ -47,13 +47,16 @@ import { GuokaoChecklistIsland } from './guokao-checklist-island'
  * 与 /exam 国考卡片内入口链接一行；390px 真实渲染须 live browser 复核。
  */
 
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const CANONICAL = '/exam/guokao-checklist'
 const TITLE = '国考准考证打印前清单'
 const DESCRIPTION =
   '2027 年国考准考证 11 月 23 日 0:00 开放打印，11 月 29 日 15:00 截止：报名序号、身份证号、账号登录三项打印前先勾好，打印后逐项核对考点、考场与考试时间。内容据官方公告转载整理，以官方最新公告为准。'
 
+/**
+ * 国考清单页元数据。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `${TITLE} - 2027 年国考`,
@@ -64,6 +67,10 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 2027 年国考清单页：准考证打印与笔试三个节点的时间对照。
+ * 数据来自 EXAMS 事实源。
+ */
 export default async function GuokaoChecklistPage() {
   const origin = configuredSiteOrigin()
   // 时间对照表只读事实源：国考三个节点（准考证打印 / 专业科目笔试 /

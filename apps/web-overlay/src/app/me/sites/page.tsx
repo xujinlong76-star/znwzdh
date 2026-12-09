@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description: '添加并管理你自己的常用网址，登录后跨设备同步。',
 }
 
+// 我的站点页：渲染自定义站点视图。
 export default function MeSitesPage() {
   return <CustomSitesView />
 }

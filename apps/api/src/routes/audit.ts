@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { AppContext } from "../context.ts";
 import { markCursorPaginationDeprecated, parsePagination } from "./shared.ts";
 
+// 注册审计路由：GET /api/admin/audit 与导出（admin，keyset 游标）
 export const auditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

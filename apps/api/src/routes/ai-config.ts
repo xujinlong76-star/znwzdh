@@ -36,7 +36,9 @@ import { canvasQualitySummary } from "@navhub/store";
 import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdentity } from "./shared.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册 AI 配置路由：系统 / 用户 LLM 配置、价格、画布生成等（admin 与用户域）
 export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -51,17 +53,16 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     reply: FastifyReply,
     err: unknown,
     scope: "system" | "user" = "system",
-  ): { error: string; code?: string } {
+  ): ReturnType<typeof sendError> {
     if (err instanceof LlmError) {
-      reply.code(400);
       if (err.code === "ssrf" && (err.message.includes("受保护网段") || err.message.includes("受保护地址"))) {
         const hint =
           scope === "user"
             ? "个人配置出于安全原因不支持内网/受保护网段的接口地址，只能填写公网可访问的地址（例如 https://api.example.com/v1）。如需连接本地模型，请联系站点管理员在系统配置中开启。"
             : "这个地址解析到了内网/受保护网段，默认被安全策略拦截（防 SSRF）。如果这是你自己的本地模型服务（如 Ollama），请在配置表单勾选「允许内网接口地址（本地 Ollama 等）」后重试，或在服务端设置环境变量 NAVHUB_LLM_ALLOW_PRIVATE=true。";
-        return { error: `${hint}（原始信息：${err.message}）`, code: err.code };
+        return sendError(reply, 400, err.code, `${hint}（原始信息：${err.message}）`);
       }
-      return { error: err.message, code: err.code };
+      return sendError(reply, 400, err.code, err.message);
     }
     throw err;
   }
@@ -84,8 +85,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.put("/api/admin/ai/config", { config: { scope: "admin" } }, async (req, reply) => {
     const body = SystemLlmConfigInputSchema.safeParse(req.body ?? {});
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     try {
       const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip);
@@ -118,8 +118,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         })
         .safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       try {
         const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip);
@@ -136,8 +135,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const body = SystemLlmConfigInputSchema.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       try {
         // identity=null；testLlmProvider 不再回退任何已存密钥（凭据外带 P0 修复）
@@ -331,8 +329,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.put("/api/admin/ai/prices", { config: { scope: "admin" } }, async (req, reply) => {
     const body = PriceBookBody.safeParse(req.body ?? {});
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     // 保存前先规范化（trim + 去重后者胜），审计与实际落库看到同一份清单
     const normalized = new Map<string, { model: string; promptPer1kRmb: number; completionPer1kRmb: number }>();
@@ -361,8 +358,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.get("/api/user/ai/config", { config: { scope: "public" } }, async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     if (!identity) {
-      reply.code(400);
-      return { error: "缺少 userId 或 anonId" };
+      return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     return { config: await getUserLlmConfigView(ctx, identity) };
@@ -371,15 +367,13 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.put("/api/user/ai/config", { config: { scope: "public" } }, async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     if (!identity) {
-      reply.code(400);
-      return { error: "缺少 userId 或 anonId" };
+      return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
 
     const body = LlmProviderInputSchema.safeParse(req.body ?? {});
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     try {
       const config = await saveUserLlmConfig(ctx, identity, body.data, req.ip);
@@ -392,8 +386,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.delete("/api/user/ai/config", { config: { scope: "public" } }, async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     if (!identity) {
-      reply.code(400);
-      return { error: "缺少 userId 或 anonId" };
+      return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     const config = await deleteUserLlmConfig(ctx, identity, req.ip);
@@ -406,15 +399,13 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
       if (!identity) {
-        reply.code(400);
-        return { error: "缺少 userId 或 anonId" };
+        return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
 
       const body = LlmProviderInputSchema.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       try {
         const result = await testLlmProvider(ctx, { ...body.data, allowPrivateNetwork: false }, identity);
@@ -457,15 +448,13 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
       if (!identity) {
-        reply.code(400);
-        return { error: "缺少 userId 或 anonId" };
+        return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
 
       const body = ChatBody.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
 
       // 额度闸门放在 resolveLlm 之后：这时才确定「花的是谁的 key」。
@@ -473,8 +462,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       // （recordLlmUsage 写的 resolved.source）同口径，否则系统档会被凭空吃紧。
       const resolved = await resolveLlm(ctx, identity);
       if (!llmProviderReady(resolved.provider)) {
-        reply.code(400);
-        return { error: "尚未配置可用的模型密钥", code: "config" };
+        return sendError(reply, 400, "config", "尚未配置可用的模型密钥");
       }
 
       const quota = await reserveLlmQuota(ctx, identity, { source: resolved.source });
@@ -525,12 +513,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         };
       } catch (err) {
         const lastError = err instanceof LlmError ? err : null;
-        reply.code(502);
-        return {
-          error: "模型调用失败",
-          code: lastError?.code ?? "network",
-          detail: err instanceof Error ? err.message : "未知错误",
-        };
+        return sendError(reply, 502, lastError?.code ?? "network", "模型调用失败", err instanceof Error ? err.message : "未知错误");
       } finally {
         // 无论成功、模型报错还是超时，本次预留都在此交还；不结算就要等 TTL 才放开，
         // 而那段时间恰好是并发判定要用的（异常路径漏结算 = 闸门自己掐住自己的额度）。
@@ -571,6 +554,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     });
   }
 
+// 从模型输出里抠 JSON：优先取代码块，其次取首尾大括号
   function extractJson(text: string): string {
     const codeBlock = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
     if (codeBlock && codeBlock[1]) return codeBlock[1].trim();
@@ -588,15 +572,13 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
       if (!identity) {
-        reply.code(400);
-        return { error: "缺少 userId 或 anonId" };
+        return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
 
       const body = CanvasGenerateBody.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
 
       // 额度闸门放在 resolveLlm 之后：这时才确定「花的是谁的 key」。
@@ -604,8 +586,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       // （recordLlmUsage 写的 resolved.source）同口径，否则系统档会被凭空吃紧。
       const resolved = await resolveLlm(ctx, identity);
       if (!llmProviderReady(resolved.provider)) {
-        reply.code(400);
-        return { error: "尚未配置可用的模型密钥", code: "config" };
+        return sendError(reply, 400, "config", "尚未配置可用的模型密钥");
       }
 
       const quota = await reserveLlmQuota(ctx, identity, { source: resolved.source });
@@ -733,7 +714,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           });
 
         return {
-          success: true,
+          ok: true,
           layout,
           droppedTypes: validation.droppedTypes,
           // 保底布局必须让调用方知道：它不是「模型规划的结果」
@@ -746,12 +727,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         };
       } catch (err) {
         const lastError = err instanceof LlmError ? err : null;
-        reply.code(502);
-        return {
-          error: "生成工作台画布失败",
-          code: lastError?.code ?? "network",
-          detail: err instanceof Error ? err.message : "未知错误",
-        };
+        return sendError(reply, 502, lastError?.code ?? "network", "生成工作台画布失败", err instanceof Error ? err.message : "未知错误");
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }
@@ -774,16 +750,14 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const rawIdentity = requestIdentityOf(req as never);
       if (!rawIdentity) {
-        reply.code(400);
-        return { error: "缺少 userId 或 anonId" };
+        return sendError(reply, 400, undefined, "缺少 userId 或 anonId");
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
       const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
       const body = PluginGenerateBody.safeParse(req.body ?? {});
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
 
       // 额度闸门放在 resolveLlm 之后：这时才确定「花的是谁的 key」。
@@ -791,8 +765,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       // （recordLlmUsage 写的 resolved.source）同口径，否则系统档会被凭空吃紧。
       const resolved = await resolveLlm(ctx, identity);
       if (!llmProviderReady(resolved.provider)) {
-        reply.code(400);
-        return { error: "尚未配置可用的模型密钥", code: "config" };
+        return sendError(reply, 400, "config", "尚未配置可用的模型密钥");
       }
 
       const quota = await reserveLlmQuota(ctx, identity, { source: resolved.source });
@@ -933,11 +906,15 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
         const validated = validatePluginManifestWithCatalog(rawManifest);
         if (!validated.ok) {
-          reply.code(400);
           return {
+            ...sendError(
+              reply,
+              400,
+              undefined,
+              "插件清单校验失败",
+              validated.errors,
+            ),
             success: false,
-            error: "插件清单校验失败",
-            errors: validated.errors,
             manifest: rawManifest,
             rationale: parsed.rationale || "模型生成的内容格式存在偏差，请重试或微调提示词",
           };
@@ -945,7 +922,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
         const summary = summarizePluginManifest(validated.manifest);
         return {
-          success: true,
+          ok: true,
           manifest: validated.manifest,
           summary,
           rationale: parsed.rationale || "根据您的提示词规划生成",
@@ -957,13 +934,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       } catch (err) {
         const lastError = err instanceof LlmError ? err : null;
         const detailMsg = lastError?.message || (err instanceof Error ? err.message : "未知错误");
-        reply.code(502);
-        return {
-          error: "AI 生成插件失败",
-          message: `AI 生成插件失败：${detailMsg}`,
-          code: lastError?.code ?? "network",
-          detail: detailMsg,
-        };
+        return sendError(reply, 502, lastError?.code ?? "network", `AI 生成插件失败：${detailMsg}`, detailMsg);
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

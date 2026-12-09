@@ -17,6 +17,12 @@ interface UseVideoPlayerStateOptions {
   onPrevVideo?: () => void
 }
 
+/**
+ * 视频播放器页面级状态：断点续播提示、播放历史与键盘快捷键。
+ * 快捷键：? 开关帮助、f 全屏、]/[ 切上下集；输入框与输入法组字时不触发。
+ * @param video 当前视频、categoryTitle 分类标题、onNextVideo/onPrevVideo 切集回调
+ * @returns 播放态、断点提示、播放历史与快捷键处理
+ */
 export function useVideoPlayerState({
   video,
   categoryTitle = '视频教程',

@@ -45,7 +45,7 @@ export interface PushResult {
   conflicts?: SyncConflictItem[];
 }
 
-export interface SyncEngineOptions {
+interface SyncEngineOptions {
   /** 是否已登录。匿名态永不推送 */
   isAuthed: () => boolean;
   /** 把一批变更推到云端 */
@@ -69,12 +69,18 @@ export interface FavoritesSyncEngine {
 }
 
 let mutationSeq = 0
+// 生成唯一变更 id：时间戳 + 自增序号 + 随机后缀，同毫秒多次调用也不撞
 function nextMutationId(): string {
   mutationSeq += 1
   // 时间戳 + 序号 + 随机后缀：同毫秒多次调用也不会撞
   return `m-${Date.now().toString(36)}-${mutationSeq}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+/**
+ * 创建收藏同步引擎：本机写入即成功（先落盘发件箱再返回），联网后防抖推送，离线/匿名不发请求；冲突按 keep_local/use_remote/keep_both 三种方式裁决。
+ * @param opts 引擎选项（登录态、变更回调等）
+ * @returns 同步引擎（enqueue/flush/resolve/snapshot/start/stop）
+ */
 export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyncEngine {
   let outbox: OutboxMutation[] = []
   let conflicts: SyncConflictItem[] = []
@@ -89,8 +95,10 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
   let onlineTimer: ReturnType<typeof setTimeout> | null = null
   let started = false
 
+  // 当前是否联网：服务端渲染环境默认视为在线
   const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine)
 
+  // 生成同步引擎当前快照：徽标状态、待同步数、脏条目、冲突列表与上次同步时间
   function buildSnapshot(): SyncEngineSnapshot {
     const pendingCount = pendingItemCount(outbox)
     const badgeState: SyncBadgeState = deriveBadgeState({
@@ -114,6 +122,7 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
     }
   }
 
+  // 把当前快照推给 onChange 监听方
   function emit() {
     opts.onChange?.(buildSnapshot())
   }
@@ -232,6 +241,7 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
     }, EDIT_DEBOUNCE_MS)
   }
 
+  // 初始化同步引擎：从发件箱读待同步变更、冲突与上次同步时间，再推一次快照
   async function init(): Promise<void> {
     outbox = await readOutbox()
     conflicts = await readConflicts()
@@ -240,6 +250,7 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
   }
   void init()
 
+  // 网络恢复回调：延迟 1 秒静默冲刷（等网络真正稳定），并清掉重试计数与错误态
   const onOnline = () => {
     // 重连后延迟 1s 静默冲刷（等网络真正稳定）
     if (onlineTimer) clearTimeout(onlineTimer)
@@ -251,9 +262,11 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
     }, 1000)
     emit()
   }
+  // 网络断开回调：只推一次快照刷新徽标，不发请求
   const onOffline = () => emit()
 
   return {
+    // 变更入队：先落盘发件箱再返回（本机写入即成功），再刷新快照并安排防抖推送
     async enqueue(mutation) {
       const full: OutboxMutation = {
         ...mutation,
@@ -267,12 +280,14 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
       scheduleFlush()
     },
 
+    // 立即推送一次：清掉重试计数与错误态后执行冲刷
     async flush() {
       retryCount = 0
       error = undefined
       await runFlush()
     },
 
+    // 裁决一条同步冲突：keep_local 用本机快照重排队覆盖云端，use_remote 丢弃本机改动，keep_both 把本机改动另存为新条目
     async resolve(conflictId, resolution) {
       const conflict = conflicts.find((c) => c.conflictId === conflictId)
       if (!conflict) return
@@ -309,6 +324,7 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
 
     snapshot: buildSnapshot,
 
+    // 启动同步引擎：注册 online/offline 监听，重复调用无操作
     start() {
       if (started) return
       started = true
@@ -318,6 +334,7 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
       }
     },
 
+    // 停止同步引擎：注销网络监听并清理全部定时器
     stop() {
       started = false
       if (typeof window !== 'undefined') {

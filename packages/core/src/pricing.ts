@@ -30,7 +30,7 @@ export interface PricingOverride {
   /** 证据注记：这条定性依据什么可核对的来源。 */
   evidence: string;
   /** 覆盖表撰写时的站名，仅供人读对照，不参与匹配。 */
-  title?: string;
+  title?: string | undefined;
 }
 
 /** 人工核实覆盖表（URL 键 → 覆盖条目），由宿主注入，core 内不读盘。 */
@@ -52,6 +52,7 @@ export function pricingOverrideKey(rawUrl: string): string | null {
   }
 }
 
+// 按 URL 查价格覆写表（键为规范化 host+path）；无覆写返回 null
 export function lookupPricingOverride(rawUrl: string, overrides: PricingOverrides): PricingOverride | null {
   const key = pricingOverrideKey(rawUrl);
   if (!key) return null;
@@ -60,9 +61,9 @@ export function lookupPricingOverride(rawUrl: string, overrides: PricingOverride
 
 export interface PricingSignalInput {
   url: string;
-  title?: string;
-  description?: string;
-  tags?: string[];
+  title?: string | undefined;
+  description?: string | undefined;
+  tags?: string[] | undefined;
 }
 
 export interface PricingDerivation {
@@ -100,6 +101,12 @@ const PRICING_RULES: Array<{ value: Exclude<PricingValue, "unknown">; pattern: R
   { value: "paid", pattern: /订阅制|付费订阅|付费购买|付费下载|仅付费|付费制/, note: "文本明示付费制" },
 ];
 
+/**
+ * 推导站点计费方式：先查覆写表，再按强信号规则顺序匹配（开源 > 免费增值 > 完全免费 > 商业付费）。
+ * @param input 站点信号（url/title/description/tags）
+ * @param overrides 价格覆写表
+ * @returns 计费档位与来源（override/rule/unknown）
+ */
 export function derivePricing(input: PricingSignalInput, overrides: PricingOverrides): PricingDerivation {
   const override = lookupPricingOverride(input.url, overrides);
   if (override) return { value: override.pricing, source: "override", evidence: override.evidence };

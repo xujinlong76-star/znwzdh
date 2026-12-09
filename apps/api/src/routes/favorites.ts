@@ -11,6 +11,7 @@ import { sendError } from "../error-envelope.ts";
 
 import type { AppContext } from "../context.ts";
 
+// 注册收藏路由：收藏与文件夹 CRUD、版本水位（限流，身份签名校验）
 export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -54,8 +55,8 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     { config: { rateLimit: { max: 600, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+      if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const version = await ctx.repo.getFavoritesVersion(canonical);
       return { identity: canonical, version };
@@ -117,14 +118,14 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const body = favoriteInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const site = await ctx.repo.getSite(body.data.siteId);
-    if (!site) { reply.code(404); return { error: "站点不存在" }; }
+    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
     const added = await ctx.repo.addFavorite({
       userId: canonical,
       siteId: body.data.siteId,
@@ -136,7 +137,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       if (err instanceof FavoriteFolderNotOwnedError) return null;
       throw err;
     });
-    if (!added) { reply.code(400); return { error: "收藏夹不存在" }; }
+    if (!added) { return sendError(reply, 400, undefined, "收藏夹不存在"); }
     const { favorite, existed } = added;
     await ctx.repo.recordEvent("favorite", { siteId: body.data.siteId, meta: { identity: canonical } }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
@@ -152,9 +153,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const { siteId } = req.params as { siteId: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const removed = await ctx.repo.removeFavorite(canonical, siteId);
     if (removed) {
@@ -173,9 +174,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const { siteId } = req.params as { siteId: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const body = z.object({
       folderId: z.string().min(1).nullable().optional(),
@@ -184,13 +185,12 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }).refine((v) => v.folderId !== undefined || v.note !== undefined || v.tags !== undefined, {
       message: "至少要修改 folderId、note 或 tags 之一",
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const result = await ctx.repo.updateFavorite(canonical, siteId, body.data);
     if (!result.ok) {
-      if (result.reason === "folder_not_found") { reply.code(400); return { error: "收藏夹不存在" }; }
-      reply.code(404);
-      return { error: "收藏不存在" };
+      if (result.reason === "folder_not_found") { return sendError(reply, 400, undefined, "收藏夹不存在"); }
+      return sendError(reply, 404, undefined, "收藏不存在");
     }
     return { ok: true, favorite: result.favorite };
   });
@@ -199,9 +199,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.delete("/api/favorites", async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const removed = await ctx.repo.clearFavorites(canonical);
     return { ok: true, removed };
@@ -210,12 +210,12 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.post("/api/favorites/folders", async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const body = z.object({ name: z.string().min(1).max(30) }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     // 同名去重（T16）：库里没有 (user_id,name) 唯一约束，直接建会产生重名夹；
     // 备份导入按名称复用既有夹，这里与导入语义对齐——同名返回既有夹并标记 existed。
     const normalizedName = body.data.name.trim().toLowerCase();
@@ -234,9 +234,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const { id } = req.params as { id: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     await ctx.repo.deleteFavoriteFolder(canonical, id);
     return { ok: true };
@@ -247,9 +247,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const { id } = req.params as { id: string };
     const identity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：read 令牌只读；favorites 档可写收藏域；write/admin 全量
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const body = z.object({
       name: z.string().trim().min(1).max(30).optional(),
@@ -257,9 +257,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }).refine((v) => v.name !== undefined || v.sort !== undefined, {
       message: "至少要修改 name 或 sort 之一",
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const result = await ctx.repo.updateFavoriteFolder(canonical, id, body.data);
-    if (!result.ok) { reply.code(404); return { error: "收藏夹不存在" }; }
+    if (!result.ok) { return sendError(reply, 404, undefined, "收藏夹不存在"); }
     return { ok: true, folder: result.folder };
   });
 
@@ -278,8 +278,8 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
-      if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+      if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const query = (req.query ?? {}) as Record<string, unknown>;
       const limit = parseIntParam(query.limit, 200, 1, 500);
@@ -308,16 +308,16 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const { siteId } = req.params as { siteId: string };
       const identity = requestIdentityOf(req as never);
-      if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-      if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+      if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+      if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const trashed = await ctx.repo.getTrashedFavorite(canonical, siteId);
-      if (!trashed) { reply.code(404); return { error: "回收站里没有这条收藏" }; }
+      if (!trashed) { return sendError(reply, 404, undefined, "回收站里没有这条收藏"); }
       const site = await ctx.repo.getSite(siteId);
-      if (!site) { reply.code(404); return { error: "原站点已不存在，无法恢复" }; }
+      if (!site) { return sendError(reply, 404, undefined, "原站点已不存在，无法恢复"); }
       const restored = await restoreTrashedFavorite(ctx, canonical, trashed);
-      if (!restored) { reply.code(404); return { error: "原站点已不存在，无法恢复" }; }
+      if (!restored) { return sendError(reply, 404, undefined, "原站点已不存在，无法恢复"); }
       await ctx.repo.recordEvent("favorite", { siteId, meta: { identity: canonical } }).catch(() => { /* 审计事件是尽力而为：恢复已成功，事件写失败不改变响应 */ });
       return { ok: true, favorite: restored.favorite, folderLost: restored.folderLost };
     },
@@ -332,12 +332,12 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
-      if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-      if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+      if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+      if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const body = z.object({ siteIds: z.array(z.string().min(1)).min(1).max(200) }).safeParse(req.body ?? {});
-      if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+      if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
       const restored: string[] = [];
       const failed: Array<{ siteId: string; error: string }> = [];
       for (const siteId of body.data.siteIds) {
@@ -369,12 +369,12 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const { siteId } = req.params as { siteId: string };
       const identity = requestIdentityOf(req as never);
-      if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-      if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+      if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+      if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const purged = await ctx.repo.purgeFavorite(canonical, siteId);
-      if (!purged) { reply.code(404); return { error: "回收站里没有这条收藏" }; }
+      if (!purged) { return sendError(reply, 404, undefined, "回收站里没有这条收藏"); }
       return { ok: true, purged: true };
     },
   );
@@ -385,12 +385,12 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
-      if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-      if (!identity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-      if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+      if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+      if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const body = z.object({ confirm: z.literal(true) }).safeParse(req.body ?? {});
-      if (!body.success) { reply.code(400); return { error: "清空回收站需要确认（confirm: true）" }; }
+      if (!body.success) { return sendError(reply, 400, undefined, "清空回收站需要确认（confirm: true）"); }
       const purged = await ctx.repo.clearTrashedFavorites(canonical);
       return { ok: true, purged };
     },

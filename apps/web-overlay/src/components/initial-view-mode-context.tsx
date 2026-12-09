@@ -14,6 +14,12 @@ import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
  */
 const InitialViewModeContext = createContext<CanonicalCardDisplayMode>('standard')
 
+/**
+ * 初始视图模式上下文提供者：把服务端决定的卡片展示模式传给子树。
+ * @param value 初始视图模式
+ * @param children 子节点
+ * @returns 上下文提供者
+ */
 export function InitialViewModeProvider({
   value,
   children,
@@ -28,6 +34,10 @@ export function InitialViewModeProvider({
   )
 }
 
+/**
+ * 读初始视图模式：服务端决定的卡片展示模式。
+ * @returns 初始视图模式
+ */
 export function useInitialViewMode(): CanonicalCardDisplayMode {
   return useContext(InitialViewModeContext)
 }
@@ -41,6 +51,7 @@ export function useMediaQueryMatch(query: string): boolean {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const media = window.matchMedia(query)
+    // 媒体查询匹配变化时同步匹配态
     const sync = () => setMatches(media.matches)
     sync()
     if (typeof media.addEventListener === 'function') {

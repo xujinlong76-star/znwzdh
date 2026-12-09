@@ -56,6 +56,11 @@ export interface AppContext {
   close(): Promise<void>;
 }
 
+/**
+ * 创建应用上下文：打开数据库、装配向量 / 全文 / embedding、邮件投递器与插件操作，刷新系统级 LLM 配置。
+ * @param config 已加载的应用配置
+ * @returns 完整 AppContext；sqlite-vec 不可用时向量检索降级为内存实现
+ */
 export async function createContext(config: AppConfig): Promise<AppContext> {
   const notes: string[] = [];
 
@@ -225,9 +230,12 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       // 语义检索的 keyword 回退 / degraded 标注在 plugins-search.ts 内实现。
       // 箭头函数在构造完成后才被调用，此处引用 context 是安全的（TDZ 不触发）。
       indexSitesBatch: (sites) => indexSitesBatch(context, sites),
+      // 插件索引删除：转发到 index 层的同名实现
       removePluginIndex: (pluginId) => removePluginIndex(context, pluginId),
+      // 插件语义检索：转发到 plugins-search 的同名实现
       searchPluginsSemantic: (query, limit) => searchPluginsSemantic(context, { q: query, limit }),
     },
+    // 关闭上下文：先刷 LinUCB 状态，再关数据库与 embedding
     async close() {
       try {
         await search.flushLinUCB();
@@ -244,6 +252,7 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
   return context;
 }
 
+// 取错误信息：Error 取 message，其他值转字符串
 function msg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }

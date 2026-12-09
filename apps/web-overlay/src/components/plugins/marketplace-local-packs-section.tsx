@@ -22,6 +22,7 @@ export function MarketplaceLocalPacksSection() {
   const [localLayoutPacks, setLocalLayoutPacks] = useState<DeclarativeLayoutPackV2[]>([])
 
   useEffect(() => {
+    // 重读本地布局包并刷新列表
     const syncLocal = () => setLocalLayoutPacks(loadLocalLayoutPacks())
     syncLocal()
     window.addEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, syncLocal)
@@ -34,6 +35,7 @@ export function MarketplaceLocalPacksSection() {
 
   if (localLayoutPacks.length === 0) return null
 
+  // 把本地布局包应用到首页 DIY 布局，完成后回到首页
   const applyPack = (pack: DeclarativeLayoutPackV2, mode: 'overwrite' | 'append') => {
     const categoryOrder = getHomeDiySnapshot().config.categoryOrder
     const available = categoryOrder.map((id) => ({ id, type: 'category' as const, refId: id }))

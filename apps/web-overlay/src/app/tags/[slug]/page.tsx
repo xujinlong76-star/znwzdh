@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import type { HubSite } from '@/lib/navhub-api'
 import { TagResultsBoard } from '@/components/tag-results-board'
@@ -34,11 +36,14 @@ import { ogImageUrl } from '@/lib/seo/og-text'
  * identity 不带：公开检索即可，个性化是客户端重试时的增强项。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 空参数列表 = 不在构建期枚举 369 个标签，首次请求按需生成并进 ISR 缓存 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const tags = await hubGet<Array<{ slug: string }>>('/api/tags', 3600)
+  const first = tags?.find((t) => t?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__' }]
 }
 
 /** 标签元信息（resolve 通道）：name 是规范名，description 为回填的标签描述 */
@@ -53,6 +58,12 @@ type TagMeta = { ok: boolean; tag: { name: string; slug: string; description: st
  * - resolve：标签规范名与描述（82 条由 scripts/tag-descriptions.mjs 回填）。
  */
 async function loadTagPage(slug: string) {
+  // Cache Components：页面/metadata 顶层直接 await hubGet 属未缓存数据，预渲染
+  // 直接报错（2026-12-07 CI 构建实测 /tags/[slug] prerender 失败）；取数收进
+  // 'use cache' 一档（60s + 中枢标签），与 /tags 列表页 loadTags 同形。
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [res, tagRes, rawRelated] = await Promise.all([
     // status=active 必须下推到中枢：标签页只展示存活站点，而 limit=100 是硬上限。
     // 不带这个参数时，broken/pending 会先占掉名额，页面再过滤就可能把本来达标的
@@ -131,6 +142,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
+/**
+ * 标签详情服务端页：该标签下的站点列表与相关标签。
+ *
+ * 数据来源：loadTagPage；同义词旧 slug 308 到规范页，0 命中 404。
+ */
 export default async function TagDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)

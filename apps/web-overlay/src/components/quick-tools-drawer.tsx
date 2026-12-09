@@ -22,6 +22,10 @@ interface QuickToolsDrawerProps {
 
 type ToolTab = 'json' | 'base64' | 'uuid-time' | 'url' | 'jwt' | 'cron' | 'curl'
 
+/**
+ * 快捷工具主体：JSON、Base64、UUID / 时间戳、URL、JWT、Cron、cURL 七个小工具。
+ * @returns 快捷工具面板主体
+ */
 export function QuickToolsBody() {
   const [activeTab, setActiveTab] = useState<ToolTab>('json')
   const [copied, setCopied] = useState<string | null>(null)
@@ -79,6 +83,7 @@ export function QuickToolsBody() {
     }
   }, [activeTab, jsonInput, b64Input, tsInput])
 
+  // 复制工具输出：失败显示失败原因，成功记「已复制」
   const copyToClipboard = async (text: string, id: string) => {
     const result = await copyText(text)
     if (!result.ok) {
@@ -103,6 +108,7 @@ export function QuickToolsBody() {
     }
   }
 
+  // 压缩 JSON：解析失败显示错误信息
   const handleMinifyJson = () => {
     try {
       if (!jsonInput.trim()) return
@@ -123,6 +129,7 @@ export function QuickToolsBody() {
     }
   }
 
+  // 解码 Base64：失败显示「解码失败（非有效 Base64）」
   const handleDecodeBase64 = () => {
     try {
       setB64Output(decodeURIComponent(escape(atob(b64Input))))
@@ -164,6 +171,7 @@ export function QuickToolsBody() {
     }
   }
 
+  // 解码 URL：失败显示「解码失败」
   const handleDecodeUrl = () => {
     try {
       setUrlOutput(decodeURIComponent(urlInput))
@@ -591,6 +599,12 @@ export function QuickToolsBody() {
   )
 }
 
+/**
+ * 快捷工具抽屉：包一层 Dialog 承载 QuickToolsBody。
+ * @param open 是否打开抽屉
+ * @param onOpenChange 开关变化回调
+ * @returns 快捷工具抽屉
+ */
 export function QuickToolsDrawer({ open, onOpenChange }: QuickToolsDrawerProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

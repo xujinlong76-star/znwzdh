@@ -30,6 +30,11 @@ const STAT_ITEMS: Array<{
   { key: 'recentEvents', label: '近 30 天行为', icon: User, href: '/me/data', chip: 'bg-primary/10 text-primary', hint: '操作记录汇总，可在数据与隐私页导出或清理' },
 ]
 
+/**
+ * 数据概览网格：收藏、插件等计数卡片。
+ * @param counts 各类计数
+ * @returns 数据概览网格
+ */
 export function StatsGrid({ counts }: { counts: Overview['counts'] }) {
   return (
     <section aria-label="用户数据概览" className="grid grid-cols-2 gap-3 md:grid-cols-3">

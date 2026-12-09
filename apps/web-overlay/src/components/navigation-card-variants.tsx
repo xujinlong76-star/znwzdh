@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import type { SiteThumbnail } from '@/lib/site-thumbnails'
@@ -16,14 +16,15 @@ import {
 import { Eye, EyeOff, Star, Zap, Pin, Copy, ArrowUpToLine, Globe, ArrowUpRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { tagSlug } from '@/lib/seo/tag-slug'
+import { healthDotClass, siteHealthTitle } from '@/lib/site-health'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 
-export type ExtendedCardVariantMode = Extract<
+type ExtendedCardVariantMode = Extract<
   CanonicalCardDisplayMode,
   'icon-wall' | 'list' | 'minimal' | 'directory' | 'bento' | 'glass-dock' | 'magazine' | 'terminal'
 >
 
-export interface NavigationCardVariantProps {
+interface NavigationCardVariantProps {
   mode: ExtendedCardVariantMode
   controller: SiteItemController
 }
@@ -39,11 +40,14 @@ function LaunchpadSquircleIcon({
   item: NavigationSubItem
   thumbnail: SiteThumbnail | null
 }) {
+  "use memo"
   const [imgFailed, setImgFailed] = useState(false)
-  const prevSrcRef = useRef(thumbnail?.src)
-  if (prevSrcRef.current !== thumbnail?.src) {
-    prevSrcRef.current = thumbnail?.src
-    if (imgFailed) setImgFailed(false)
+  const [prevSrc, setPrevSrc] = useState(thumbnail?.src)
+  // 同 navigation-card.tsx CardThumbnailVisual：state 存上一次 src 替代渲染期写 ref，
+  // 避免 React Compiler bailout（2026-12-04 试点改写，行为等价）。
+  if (prevSrc !== thumbnail?.src) {
+    setPrevSrc(thumbnail?.src)
+    setImgFailed(false)
   }
 
   const gradient = getDeterministicGradient(item.title || 'navhub')
@@ -103,7 +107,31 @@ function LaunchpadSquircleIcon({
 /**
  * 模式 A：图标启动台（`icon-wall` — iTab / macOS Launchpad 纯 UI 表现层）
  */
+/**
+ * 健康圆点（展示视图分层 Phase 2 新增行为）：只有圆点、无文案。
+ * launchpad/directory 骨架（icon-wall、glass-dock、directory、minimal）常驻显示；
+ * list 只在窄容器内显示（.nav-site-health-dot-narrow 在宽容器下 display:none，
+ * 见 display-mode.css）。门控：controller.healthState 存在且
+ * effectiveCardElements.showHealth 开启；healthMode none 的骨架不渲染。
+ */
+function CardHealthDot({ controller, narrowOnly = false }: { controller: SiteItemController; narrowOnly?: boolean }) {
+  const { healthState, effectiveCardElements, item } = controller
+  if (!healthState || !effectiveCardElements.showHealth) return null
+  const label = siteHealthTitle(item.health)
+  return (
+    <span
+      role="img"
+      aria-label={label ?? '站点健康状态'}
+      title={label ?? undefined}
+      className={cn('nav-site-health-dot', narrowOnly && 'nav-site-health-dot-narrow')}
+    >
+      <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', healthDotClass(healthState))} />
+    </span>
+  )
+}
+
 function IconWallItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -213,6 +241,10 @@ function IconWallItemView({ controller }: { controller: SiteItemController }) {
           </span>
         )}
         <NumberDialBadge digit={dialDigit} className="-right-1.5 -bottom-1.5 z-20" />
+        {/* 健康圆点：图标左下角，与右下角数字角标对称。 */}
+        <span className="absolute -bottom-1.5 -left-1.5 z-20">
+          <CardHealthDot controller={controller} />
+        </span>
       </div>
 
       {/* 居中站点名称（点击文字可进详情页） */}
@@ -235,6 +267,7 @@ function IconWallItemView({ controller }: { controller: SiteItemController }) {
  * 模式 B：极客清单（`list` — Raindrop / Linear 表格明细行纯 UI 表现层）
  */
 function ListRowItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -305,11 +338,14 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
                 {(item.liveMetrics.githubStars / 1000).toFixed(0)}k
               </span>
             )}
+            {/* 展示分层 Phase 2：list 窄容器健康降 dot——只在 <640px 容器内显示
+                （.nav-site-health-dot-narrow 在宽容器下 display:none）。 */}
+            <CardHealthDot controller={controller} narrowOnly />
           </div>
 
           {/* 横向完整单行简介 */}
           {effectiveCardElements.showDescription && (
-            <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+            <p className="nav-site-desc min-w-0 flex-1 truncate text-xs text-muted-foreground">
               {item.description || hostname}
             </p>
           )}
@@ -324,7 +360,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
 
           {/* 宽屏展示最多 2 个标签 */}
           {effectiveCardElements.showTags && !isEditingLayout && item.tags && item.tags.length > 0 && (
-            <div className="hidden shrink-0 items-center gap-1 xl:flex">
+            <div className="nav-site-tags hidden shrink-0 items-center gap-1 xl:flex">
               {item.tags.slice(0, 2).map((tag) => (
                 <Link
                   key={tag}
@@ -332,7 +368,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
                   onClick={handleTagClick}
                   tabIndex={-1}
                   data-card-action=""
-                  className="pointer-events-auto inline-flex items-center rounded-full bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                  className="pointer-events-auto inline-flex min-h-6 items-center rounded-full bg-muted/70 px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
                 >
                   #{tag}
                 </Link>
@@ -474,6 +510,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
  * 模式 C：极速胶囊（`minimal` — Chrome 书签 / 超高密药丸流纯 UI 表现层）
  */
 function MinimalChipItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     isPinnedInCategory,
@@ -514,6 +551,8 @@ function MinimalChipItemView({ controller }: { controller: SiteItemController })
         {isPinnedInCategory && (
           <Pin className="h-2.5 w-2.5 shrink-0 fill-pinned text-pinned" />
         )}
+        {/* 展示分层 Phase 2：directory 骨架（minimal 亦属此骨架）健康圆点，标题行内联。 */}
+        <CardHealthDot controller={controller} />
       </div>
 
       {/* DIY 编辑态采用胶囊尾部紧凑内联手柄（`inline-compact`），绝不用大悬浮条遮挡标题 */}
@@ -572,13 +611,12 @@ function MinimalChipItemView({ controller }: { controller: SiteItemController })
  * 模式 D：书签目录（`directory` — Pinboard / Swiss 去框化极简文本索引纯 UI 表现层）
  */
 function DirectoryRowItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
-    hostname,
     isPinnedInCategory,
     isEditingLayout,
     dialDigit,
-    effectiveCardElements,
     handlePruneSite,
     handleCopyLink,
     onPeek,
@@ -619,12 +657,12 @@ function DirectoryRowItemView({ controller }: { controller: SiteItemController }
             {isPinnedInCategory && (
               <Pin className="h-2.5 w-2.5 shrink-0 fill-pinned text-pinned" />
             )}
+            {/* 展示分层 Phase 2：directory 健康圆点（新增行为，标题行内联）。 */}
+            <CardHealthDot controller={controller} />
           </div>
-          <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
-            {effectiveCardElements.showDescription && item.description
-              ? item.description
-              : hostname || '\u00A0'}
-          </p>
+          {/* 展示分层 Phase 2：directory 只剩标题——简介/域名行随简介一并退掉
+              （resolver 返回 descLines 0；已知非无损变化：旧目录行曾显示
+              description || hostname）。 */}
         </div>
       </div>
 
@@ -696,6 +734,7 @@ function DirectoryRowItemView({ controller }: { controller: SiteItemController }
  * 模式 E：灵动磁贴（`bento` — Apple Keynote / Bento Grid 品牌微光磁贴纯 UI 表现层）
  */
 function BentoTileItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -837,7 +876,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
           )}
         </div>
         {effectiveCardElements.showDescription && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="nav-site-desc mt-1 line-clamp-2 text-[13px] leading-[20px] text-muted-foreground">
             {item.description || hostname}
           </p>
         )}
@@ -845,7 +884,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
 
       {/* 底部：微标签行 */}
       {effectiveCardElements.showTags && item.tags && item.tags.length > 0 && (
-        <div className="relative z-20 mt-2.5 flex flex-wrap items-center gap-1">
+        <div className="nav-site-tags relative z-20 mt-2.5 flex flex-wrap items-center gap-1">
           {item.tags.slice(0, 2).map((tag) => (
             <Link
               key={tag}
@@ -868,6 +907,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
  * 模式 F：磨砂晶格（`glass-dock` — visionOS 空间浮雕晶格 + 居中圆标底座纯 UI 表现层）
  */
 function GlassDockItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -972,6 +1012,10 @@ function GlassDockItemView({ controller }: { controller: SiteItemController }) {
           </span>
         )}
         <NumberDialBadge digit={dialDigit} className="-right-1.5 -bottom-1.5 z-20" />
+        {/* 健康圆点：图标左下角，与右下角数字角标对称。 */}
+        <span className="absolute -bottom-1.5 -left-1.5 z-20">
+          <CardHealthDot controller={controller} />
+        </span>
       </div>
 
       {/* 站名与精简域名 */}
@@ -994,6 +1038,7 @@ function GlassDockItemView({ controller }: { controller: SiteItemController }) {
  * 模式 G：杂志社论（`magazine` — Readwise / Editorial 左侧品牌彩带 + 舒朗导读三段式纯 UI 表现层）
  */
 function MagazineCardItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -1073,8 +1118,9 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
           </div>
 
           {/* 舒朗导读正文 */}
+          {/* 展示分层 Phase 2：editorial 简介 clamp 2→3 行（resolver 返回 descLines 3）。 */}
           {effectiveCardElements.showDescription && (
-            <p className="pointer-events-none relative z-10 mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            <p className="nav-site-desc pointer-events-none relative z-10 mt-2.5 line-clamp-3 text-[13px] leading-[20px] text-muted-foreground">
               {item.description || '点击直达官方站点，探索完整内容与工具能力。'}
             </p>
           )}
@@ -1082,7 +1128,7 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
 
         {/* 底部细线页脚：左侧单行标签（防两行撑高破坏等高对齐）+ 右侧动作 / DIY 编排 */}
         <div className="relative z-20 mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
-          <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden">
+          <div className="nav-site-tags flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden">
             {effectiveCardElements.showTags && item.tags && item.tags.length > 0 ? (
               item.tags.slice(0, 2).map((tag) => (
                 <Link
@@ -1189,6 +1235,7 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
  * 模式 H：终端索引（`terminal` — Warp / CLI 等宽命令行索引纯 UI 表现层）
  */
 function TerminalRowItemView({ controller }: { controller: SiteItemController }) {
+  "use memo"
   const {
     item,
     hostname,
@@ -1240,6 +1287,8 @@ function TerminalRowItemView({ controller }: { controller: SiteItemController })
             className="h-full w-full rounded-xs object-contain"
           />
         </div>
+        {/* 展示分层 Phase 2 新增样式：terminal 标题前加 ">_ " 前缀（旧的 › 字形保留）。 */}
+        <span aria-hidden="true" className="shrink-0 font-mono text-xs font-bold text-muted-foreground">&gt;_</span>
         <SiteItemTitle
           controller={controller}
           className="truncate font-mono text-[12.5px] font-semibold text-foreground transition-colors group-hover/card:text-primary"
@@ -1329,6 +1378,7 @@ function TerminalRowItemView({ controller }: { controller: SiteItemController })
  * 8 种扩展网址展示范式的纯 UI 分发入口：全部共享 `SiteItemShell` 无头交互壳。
  */
 export function NavigationCardVariant({ mode, controller }: NavigationCardVariantProps) {
+  "use memo"
   switch (mode) {
     case 'icon-wall':
       return <IconWallItemView controller={controller} />

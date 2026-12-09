@@ -52,10 +52,12 @@ const RISK_VALUES = new Set<SiteModerationRisk>([
   "phishing", "malware", "scam", "spam", "adult", "illegal", "misleading", "copyright", "none",
 ]);
 
+// 取字符串并截到上限；非字符串返回空串。
 function boundedText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+// 解析并严格校验模型审核 JSON：置信度、质量分、风险类别都在合法范围内才放行。
 function parseModelResult(raw: string): Omit<SiteModerationResult, "verdict" | "model" | "policyVersion"> {
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { throw new Error("AI 审核模型返回的 JSON 无法解析"); }
@@ -121,9 +123,9 @@ export async function moderateSiteWithAi(
       temperature: number;
       maxTokens: number;
       json: true;
-      signal?: AbortSignal;
-      deadlineAt?: number;
-      fetchImpl?: typeof fetch;
+      signal?: AbortSignal | undefined;
+      deadlineAt?: number | undefined;
+      fetchImpl?: typeof fetch | undefined;
     }) => Promise<{ content: string; model: string }>;
   } = {},
 ): Promise<SiteModerationResult> {

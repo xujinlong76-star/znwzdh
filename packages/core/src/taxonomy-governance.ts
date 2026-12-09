@@ -63,6 +63,7 @@ export interface CategoryHealthNode {
   sites: number;
 }
 
+// 是否为“未分类”节点（按 id 或 slug 判定）
 function isUncategorized(c: Pick<CategoryHealthNode, "id" | "slug">): boolean {
   return c.id === UNCATEGORIZED_CATEGORY_ID || c.slug === UNCATEGORIZED_SLUG;
 }
@@ -71,13 +72,13 @@ export interface TaxonomyProposal {
   id: string;
   kind: TaxonomyProposalKind;
   targetId: string;
-  targetTitle?: string;
-  currentValue?: string;
+  targetTitle?: string | undefined;
+  currentValue?: string | undefined;
   suggestedValue: string;
   confidence: number;
   reason: string;
   status: TaxonomyProposalStatus;
-  meta?: Record<string, unknown>;
+  meta?: Record<string, unknown> | undefined;
   createdAt: number;
   appliedAt?: number | null;
 }
@@ -147,7 +148,7 @@ export type CategoryTitleResolution =
  */
 export function resolveCategoryTitleSuggestion(
   title: string,
-  categories: Array<{ id: string; title: string; altLabels?: string[] }>,
+  categories: Array<{ id: string; title: string; altLabels?: string[] | undefined }>,
 ): CategoryTitleResolution {
   const key = normalizeCategoryKey(title);
   if (!key) return { status: "none" };
@@ -296,7 +297,7 @@ export function auditTagConsolidation(
 export function auditZeroResultGaps(
   zeroQueries: Array<{ query: string; count: number; lastAt?: number }>,
   existingTags: string[] = [],
-  existingCategories: Array<{ id: string; title: string; altLabels?: string[] }> = [],
+  existingCategories: Array<{ id: string; title: string; altLabels?: string[] | undefined }> = [],
   minCount = 2,
 ): TaxonomyProposal[] {
   const proposals: TaxonomyProposal[] = [];
@@ -444,7 +445,7 @@ export function auditDuplicateTitles(categories: CategoryHealthNode[]): Taxonomy
  */
 export function auditSiteCategorization(
   sites: Array<{ id: string; title: string; description?: string; categoryId: string; tags?: string[] }>,
-  categories: Array<{ id: string; title: string; altLabels?: string[] }>,
+  categories: Array<{ id: string; title: string; altLabels?: string[] | undefined }>,
 ): TaxonomyProposal[] {
   const proposals: TaxonomyProposal[] = [];
   const catMap = new Map<string, { id: string; title: string; keywords: string[] }>();
@@ -490,6 +491,7 @@ export function auditSiteCategorization(
   return proposals;
 }
 
+// 分类匹配打分：文本命中关键词数（<2 字的关键词不计）
 function scoreCategoryMatch(text: string, keywords: string[]): number {
   let score = 0;
   for (const kw of keywords) {

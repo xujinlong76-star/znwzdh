@@ -10,7 +10,11 @@
  * 永远是更松的那个说了算。
  *
  * 现在的要求：requireAdmin 复用 verifyAdminSession（唯一口径）；生产未配白名单 403；
- * 开发环境保留豁免（否则本地开发立刻锁死）；并且未配置这件事必须在启动期看得见。
+ * 未配置白名单时所有环境一律拒绝（R50，2026-12-05 安全审计收尾：此前开发环境
+ * 「未配置即放行」的豁免已收紧为显式 NAVHUB_ALLOW_DEV_ADMIN=1 opt-in，且生产
+ * 置了该开关也被忽略）；白名单只接受邮箱条目（R56，登录名条目会被丢弃）；
+ * `id === 'admin'` 固定放行已删除（R57，凭证管理员改走 admin@navhub.local
+ * 固定邮箱）；并且未配置这件事必须在启动期看得见。
  *
  * 本测试断言的是**守卫语义**（放行/拒绝矩阵 + 启动告警），不是实现细节字符串——
  * 只有最后一节「口径唯一性」刻意做源码断言，防止有人再往 admin-guard 里塞第二份
@@ -26,7 +30,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-/** 受控 session：verifyAdminSession 内部调用 auth() 时读它 */
+/** 受控 session：verifyAdminSession 经 HTTP 读会话时由下面的 fetch 桩返回它 */
 const SESSION = vi.hoisted(() => ({
   current: null as null | { user?: Record<string, unknown> },
 }))
@@ -43,6 +47,35 @@ vi.mock('next-auth/providers/github', () => ({
 vi.mock('next-auth/providers/credentials', () => ({
   default: (o: Record<string, unknown>) => ({ ...o, id: 'credentials' }),
 }))
+// DS1204-D：auth P2 原子切换后 verifyAdminSession 不再走 next-auth auth()，
+// 改经 headers() 取 cookie → fetch get-session 验 cookie → 带 x-navhub-subject
+// 读 auth-nh/session 治理会话。旧 mock 只替换 auth()，真实 headers()/fetch 在
+// node 环境直接失败、守卫恒 401（main 基线 ad9623556 实测 7 红）。这里按新
+// 会话流打桩 headers + fetch，守卫语义断言（放行矩阵）一字不动。
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ cookie: 'better-auth.session_token=test-token' }),
+}))
+vi.stubGlobal('fetch', async (input: unknown) => {
+  const url = String(input)
+  const user = SESSION.current?.user
+  if (url.includes('/api/auth/get-session')) {
+    if (!user) return new Response('null', { status: 401 })
+    return Response.json({ user: { id: user.id, email: user.email ?? null, name: user.name ?? null } })
+  }
+  if (url.includes('/api/auth-nh/session')) {
+    if (!user) return new Response('null', { status: 401 })
+    return Response.json({
+      userId: user.id,
+      email: user.email ?? null,
+      name: user.name ?? null,
+      sid: 'test-session-sid',
+      issuedAt: 1,
+      passwordVersion: 0,
+      provider: 'github',
+    })
+  }
+  return new Response('not found', { status: 404 })
+})
 vi.mock('../src/lib/server/hub', () => ({
   hubSessionRevoked: vi.fn(async () => false),
 }))
@@ -67,13 +100,42 @@ type LoadOptions = {
   adminIds?: string
   session?: null | { user?: Record<string, unknown> }
   nextPhase?: string
+  /** R50 opt-in：开发环境未配白名单时放行；生产环境置了也被忽略 */
+  allowDevAdmin?: string
 }
 
 /** 在受控环境下重新加载守卫（白名单与 NODE_ENV 都是模块级读取，必须 import 前设好） */
 async function loadGuard(opts: LoadOptions): Promise<GuardModule> {
   vi.resetModules()
+  // verifyAdminSession 两步读会话：先 get-session 验 cookie 取 subject，
+  // 再带 x-navhub-subject 读 auth-nh/session。桩须两端点都应答，
+  // 只应答 auth-nh/session 会让 get-session 404 → 守卫恒 401。
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const user = SESSION.current?.user
+    // DS1204-D 后会话读取两步：先 get-session 验 cookie 取 user.id（subject），
+    // 再带 x-navhub-subject 读 auth-nh/session 治理字段。stub 按新链路分派，
+    // 放行矩阵断言不变。
+    if (typeof url === 'string' && url.includes('/api/auth/get-session')) {
+      if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({
+        user: { id: String(user.id ?? ''), email: typeof user.email === 'string' ? user.email : null, name: typeof user.name === 'string' ? user.name : null },
+        session: { sid: 'test-session-sid', issuedAt: 1 },
+      }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    if (typeof url !== 'string' || !url.includes('/api/auth-nh/session')) {
+      return new Response('not found', { status: 404 })
+    }
+    if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify({
+      userId: String(user.id ?? ''),
+      email: typeof user.email === 'string' ? user.email : null,
+      name: typeof user.name === 'string' ? user.name : null,
+      sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0, provider: 'github',
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }))
   SESSION.current = opts.session ?? null
   setEnv('NAVHUB_ADMIN_IDS', opts.adminIds)
+  setEnv('NAVHUB_ALLOW_DEV_ADMIN', opts.allowDevAdmin)
   setEnv('NEXT_PHASE', opts.nextPhase)
   setEnv('NODE_ENV', opts.nodeEnv)
   // auth.config 在生产运行期缺 secret 会直接抛错，与本次断言无关，先给足
@@ -87,7 +149,7 @@ const githubUser = (over: Record<string, unknown> = {}) => ({
 })
 
 let savedNodeEnv: string | undefined
-const savedKeys = ['NAVHUB_ADMIN_IDS', 'NEXT_PHASE', 'AUTH_SECRET'] as const
+const savedKeys = ['NAVHUB_ADMIN_IDS', 'NAVHUB_ALLOW_DEV_ADMIN', 'NEXT_PHASE', 'AUTH_SECRET'] as const
 
 afterEach(() => {
   setEnv('NODE_ENV', savedNodeEnv)
@@ -107,10 +169,27 @@ describe('requireAdmin 放行矩阵（P0-3 唯一口径）', () => {
     expect(r.reason).toBe('Forbidden')
   })
 
-  it('开发 + 未配置白名单 + 已登录 → 放行（dev 豁免必须保留，否则本地开发锁死）', async () => {
+  it('开发 + 未配置白名单 + 已登录 → 403（R50：dev 豁免已收紧为显式 opt-in，不再默认放行）', async () => {
     savedNodeEnv = process.env.NODE_ENV
     const guard = await loadGuard({ nodeEnv: 'development', session: githubUser() })
+    const r = await guard.requireAdmin()
+    expect(r.ok).toBe(false)
+    expect(r.status).toBe(403)
+    expect(r.reason).toBe('Forbidden')
+  })
+
+  it('开发 + 未配置白名单 + NAVHUB_ALLOW_DEV_ADMIN=1 → 放行（R50 opt-in：仅本地开发）', async () => {
+    savedNodeEnv = process.env.NODE_ENV
+    const guard = await loadGuard({ nodeEnv: 'development', allowDevAdmin: '1', session: githubUser() })
     await expect(guard.requireAdmin()).resolves.toEqual({ ok: true })
+  })
+
+  it('生产 + 未配置白名单 + NAVHUB_ALLOW_DEV_ADMIN=1 → 仍 403（R50：生产置开关也被忽略）', async () => {
+    savedNodeEnv = process.env.NODE_ENV
+    const guard = await loadGuard({ nodeEnv: 'production', allowDevAdmin: '1', session: githubUser() })
+    const r = await guard.requireAdmin()
+    expect(r.ok).toBe(false)
+    expect(r.status).toBe(403)
   })
 
   it('配置了白名单且命中（邮箱）→ 放行', async () => {
@@ -123,21 +202,23 @@ describe('requireAdmin 放行矩阵（P0-3 唯一口径）', () => {
     await expect(guard.requireAdmin()).resolves.toEqual({ ok: true })
   })
 
-  it('配置了白名单且命中（GitHub 登录名，大小写不敏感）→ 放行', async () => {
+  it('白名单里的登录名条目被丢弃：GitHub 登录名不再放行（R56：白名单只接受邮箱，name 不再比对）', async () => {
     savedNodeEnv = process.env.NODE_ENV
     const guard = await loadGuard({
       nodeEnv: 'production',
       adminIds: 'KouDev',
       session: githubUser({ email: undefined, name: 'koudev' }),
     })
-    await expect(guard.requireAdmin()).resolves.toEqual({ ok: true })
+    const r = await guard.requireAdmin()
+    expect(r.ok).toBe(false)
+    expect(r.status).toBe(403)
   })
 
   it('配置了白名单但未命中 → 403', async () => {
     savedNodeEnv = process.env.NODE_ENV
     const guard = await loadGuard({
       nodeEnv: 'production',
-      adminIds: 'koudev',
+      adminIds: 'admin@example.com',
       session: githubUser(),
     })
     const r = await guard.requireAdmin()
@@ -147,21 +228,33 @@ describe('requireAdmin 放行矩阵（P0-3 唯一口径）', () => {
 
   it('未登录 → 401（与调用方「请先登录」分支一致）', async () => {
     savedNodeEnv = process.env.NODE_ENV
-    const guard = await loadGuard({ nodeEnv: 'production', adminIds: 'koudev', session: null })
+    const guard = await loadGuard({ nodeEnv: 'production', adminIds: 'admin@example.com', session: null })
     const r = await guard.requireAdmin()
     expect(r.ok).toBe(false)
     expect(r.status).toBe(401)
     expect(r.reason).toBe('Unauthorized')
   })
 
-  it('凭证管理员（id=admin）即使不在白名单也放行（与 verifyAdminSession / 页面中间件同口径）', async () => {
+  it('凭证管理员靠固定邮箱 admin@navhub.local 放行（R57：放行的是邮箱，不是 id）', async () => {
     savedNodeEnv = process.env.NODE_ENV
     const guard = await loadGuard({
       nodeEnv: 'production',
-      adminIds: 'koudev',
+      adminIds: 'admin@example.com',
       session: { user: { id: 'admin', email: 'admin@navhub.local', name: 'admin' } },
     })
     await expect(guard.requireAdmin()).resolves.toEqual({ ok: true })
+  })
+
+  it('id=admin 但邮箱不是凭证邮箱 → 403（R57：id === \'admin\' 固定放行已删除）', async () => {
+    savedNodeEnv = process.env.NODE_ENV
+    const guard = await loadGuard({
+      nodeEnv: 'production',
+      adminIds: 'admin@example.com',
+      session: { user: { id: 'admin', email: 'stranger@example.com', name: 'admin' } },
+    })
+    const r = await guard.requireAdmin()
+    expect(r.ok).toBe(false)
+    expect(r.status).toBe(403)
   })
 })
 
@@ -178,7 +271,7 @@ describe('启动期可观测告警（未配白名单必须看得见，而不是�
   it('生产运行期已配置白名单 → 不打告警', async () => {
     savedNodeEnv = process.env.NODE_ENV
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await loadGuard({ nodeEnv: 'production', adminIds: 'koudev', session: githubUser() })
+    await loadGuard({ nodeEnv: 'production', adminIds: 'dev@example.com', session: githubUser() })
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -218,7 +311,7 @@ describe('口径唯一性：admin-guard 不得再自带第二份白名单', () =
     expect(src).toContain('status: 401')
   })
 
-  it('verifyAdminSession 只在非生产环境豁免未配置白名单（判定下沉到 auth.config）', () => {
+  it('未配置白名单时仅本地开发 opt-in 放行（R50：判定下沉到 auth.config，不再是 IS_NON_PRODUCTION）', () => {
     const auth = readFileSync(resolve(ROOT, 'src/lib/auth.ts'), 'utf8')
     const config = readFileSync(resolve(ROOT, 'src/lib/auth.config.ts'), 'utf8')
     // 401/403 的区分仍在 auth.ts，放行矩阵只有一份
@@ -226,7 +319,10 @@ describe('口径唯一性：admin-guard 不得再自带第二份白名单', () =
     expect(auth).toContain("error: 'Unauthorized', status: 401")
     expect(auth).toContain("error: 'Forbidden', status: 403")
     expect(config).toContain("const IS_NON_PRODUCTION = process.env.NODE_ENV !== 'production'")
-    expect(config).toContain('if (ADMIN_IDS.length === 0) return IS_NON_PRODUCTION')
+    expect(config).toContain('if (ADMIN_IDS.length === 0) return ALLOW_DEV_ADMIN')
+    expect(config).toContain("const ALLOW_DEV_ADMIN = process.env.NAVHUB_ALLOW_DEV_ADMIN === '1' && IS_NON_PRODUCTION")
+    // 旧口径「未配置即非生产放行」必须消失
+    expect(config).not.toContain('if (ADMIN_IDS.length === 0) return IS_NON_PRODUCTION')
   })
 
   it('proxy.ts 的 /admin 闸门复用同一判定，不再是「登录即可」', () => {

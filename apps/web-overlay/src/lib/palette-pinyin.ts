@@ -162,6 +162,7 @@ export function isLatinQuery(query: string): boolean {
   return q.length > 0 && /^[a-z0-9 ]+$/i.test(q)
 }
 
+// 计算单个拼音 token 的匹配分：全等 1.0，全拼/首字母前缀与包含依次递减，多音字走 0.85/0.65
 function tokenScore(token: string, keys: PinyinKeys): number {
   const { pyFull, pyFirst, polyphonic } = keys
   // 全等命中：1.0（只认 pyFull / pyFirst；多音单字全等走前缀 0.85）

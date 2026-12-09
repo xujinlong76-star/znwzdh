@@ -45,7 +45,7 @@ export interface PublicPageDetail {
   items: PublicPageItem[]
 }
 
-export type PublicPageResult<T> = { ok: true; data: T } | { ok: false; message: string }
+type PublicPageResult<T> = { ok: true; data: T } | { ok: false; message: string }
 
 /** 自定义 slug 的合法性：与中枢 SLUG_PATTERN 同口径。 */
 export function isValidPublicPageSlug(slug: string): boolean {
@@ -71,6 +71,12 @@ export function slugifyPublicPageTitle(title: string): string {
   return base || 'nav'
 }
 
+/**
+ * 拼出公开页的完整访问地址。
+ * @param slug 公开页标识（会做 URL 编码）
+ * @param origin 站点根地址，默认取当前页面 origin
+ * @returns /pub/<slug> 形式的完整地址
+ */
 export function publicPageUrl(slug: string, origin?: string): string {
   const base = origin ?? (typeof window === 'undefined' ? '' : window.location.origin)
   return `${base}/pub/${encodeURIComponent(slug)}`
@@ -87,11 +93,17 @@ export function filterPublicPageItems<T extends { site: { enabled?: boolean; sta
   return favorites.filter((f) => f.site && f.site.enabled !== false && f.site.status === 'active')
 }
 
+// 取错误对象的 message；取不到时返回通用提示文案
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message
   return '中枢暂时不可用，请稍后再试'
 }
 
+/**
+ * 拉取当前身份名下的公开页列表。
+ * @param identity 匿名身份标识（随请求头发送）
+ * @returns 成功返回公开页数组，失败返回 ok: false 与错误文案
+ */
 export async function listMyPublicPages(identity: string): Promise<PublicPageResult<PublicPageView[]>> {
   try {
     const data = await hubGet<{ pages: PublicPageView[] }>('/api/public-pages', undefined, anonHeaders(identity))
@@ -101,6 +113,12 @@ export async function listMyPublicPages(identity: string): Promise<PublicPageRes
   }
 }
 
+/**
+ * 新建一个公开页。
+ * @param identity 匿名身份标识（随请求头发送）
+ * @param input 新建内容：标题必填，描述、文件夹与自定义 slug 可选
+ * @returns 成功返回新建的公开页与访问地址，失败返回 ok: false 与错误文案
+ */
 export async function createPublicPage(
   identity: string,
   input: { title: string; description?: string | null; folderId?: string | null; slug?: string | null },
@@ -119,6 +137,13 @@ export async function createPublicPage(
   }
 }
 
+/**
+ * 修改公开页的发布状态。
+ * @param identity 匿名身份标识（随请求头发送）
+ * @param slug 公开页标识
+ * @param status 要设置的新状态
+ * @returns 成功返回更新后的公开页，失败返回 ok: false 与错误文案
+ */
 export async function setPublicPageStatus(
   identity: string,
   slug: string,
@@ -138,6 +163,12 @@ export async function setPublicPageStatus(
   }
 }
 
+/**
+ * 删除公开页（不可逆，调用前须二次确认）。
+ * @param identity 匿名身份标识（随请求头发送）
+ * @param slug 公开页标识
+ * @returns 成功返回 ok: true，失败返回 ok: false 与错误文案
+ */
 export async function deletePublicPage(identity: string, slug: string): Promise<PublicPageResult<true>> {
   try {
     await hubSend('/api/public-pages/' + encodeURIComponent(slug), 'DELETE', undefined, undefined, anonHeaders(identity))

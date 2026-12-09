@@ -37,9 +37,16 @@ import {
 } from '@/lib/undo-stack'
 import { isAnyDialogOpen } from '@/lib/keyboard-guards'
 
+/**
+ * 撤销条：显示最近一次可撤销操作，8 秒内可撤销，Esc 只关条不撤销。
+ * @returns 撤销条；无可撤销操作返回 null
+ */
 export function UndoBar() {
-  const [top, setTop] = useState<UndoEntry | null>(() => peekGlobalUndo())
-  const [depth, setDepth] = useState<number>(() => globalUndoDepth())
+  // 初始值不读栈：服务端预渲染时栈恒为空（条目只由客户端用户动作产生），
+  // 且 peekGlobalUndo 的默认参数 Date.now() 在 Cache Components 预渲染
+  // 路径会被判 unstable value。挂载后由订阅同步真实栈顶。
+  const [top, setTop] = useState<UndoEntry | null>(null)
+  const [depth, setDepth] = useState<number>(0)
   const [remainingMs, setRemainingMs] = useState<number>(UNDO_WINDOW_MS)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -84,6 +91,7 @@ export function UndoBar() {
 
   // 订阅全局栈：入栈/出栈/过期都刷新显示
   useEffect(() => {
+    // 刷新撤销条显示：读栈顶与栈深
     const refresh = () => {
       setTop(peekGlobalUndo())
       setDepth(globalUndoDepth())
@@ -153,6 +161,7 @@ export function UndoBar() {
   // 恢复时按剩余时间顺延真实 deadline，不只是停显示）
   useEffect(() => {
     if (typeof document === 'undefined') return
+    // 页面显隐切换：隐藏时暂停撤销倒计时
     const onVisibilityChange = () => {
       hiddenPausedRef.current = document.visibilityState === 'hidden'
       syncPause()
@@ -164,6 +173,7 @@ export function UndoBar() {
   // Esc 只关条，不撤销（对话框打开时不抢 Esc：那是对话框的关闭键）
   useEffect(() => {
     if (!top) return
+    // 撤销条 Esc：只关条不撤销，对话框打开时不抢 Esc
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (isAnyDialogOpen()) return
@@ -249,7 +259,9 @@ export function UndoBar() {
           </p>
           {top && !notice ? (
             <p className="mt-0.5 truncate text-sm text-muted-foreground">
-              {UNDO_SUBLABEL}
+              {/* 批 F B5：条目自带 sublabel 优先（插件条目无回收站兜底，不许冒用
+                  收藏的「回收站保留 30 天」文案）；缺省才用收藏通用文案。 */}
+              {top.sublabel ?? UNDO_SUBLABEL}
               {extra}
             </p>
           ) : null}
@@ -264,12 +276,16 @@ export function UndoBar() {
             >
               撤销
             </button>
-            <Link
-              href="/favorites/trash"
-              className="shrink-0 text-sm font-medium text-primary underline underline-offset-2 hover:opacity-80"
-            >
-              查看回收站
-            </Link>
+            {/* 批 F B5：「查看回收站」只在条目带 trashRef 时出现——插件撤销条目
+                没有回收站兜底，挂收藏回收站入口会误导。 */}
+            {top.trashRef ? (
+              <Link
+                href="/favorites/trash"
+                className="shrink-0 text-sm font-medium text-primary underline underline-offset-2 hover:opacity-80"
+              >
+                查看回收站
+              </Link>
+            ) : null}
             <button
               type="button"
               aria-label="关闭撤销条"

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, memo } from 'react'
+import { useState, useEffect, useCallback, memo, useId } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
@@ -11,7 +11,7 @@ import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import { ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NavIcon } from '@/components/nav-icon'
 import { NAV_ICON_FALLBACK, isIconUrl, resolveNavIcon } from '@/lib/nav-icons'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
@@ -120,9 +120,13 @@ export const Sidebar = memo(function Sidebar({
   /* 侧栏不再渲染通知铃铛：订阅源只保留顶栏一处（见页脚注释）。 */
   /* 2026-11-21：侧栏铃铛已移除，未读订阅与角标文案随之删掉——
      同一个订阅源现在只服务顶栏铃铛一处，避免两处红点不同步。 */
+  /* 桌面侧栏与移动抽屉同页双挂载：子分类展开区 id 必须带实例前缀，
+     否则 subcategory-* 重复（DS1204-D videos 实测 12 处）且 aria-controls 串扰。 */
+  const uid = useId().replace(/:/g, '')
   const { collapsedCategoryIds, hiddenCategoryIds, expandCategory } = useHomeDIY()
   const { isModuleHidden, isCategoryHidden, isSubcategoryHidden, bypassMaskTemporarily } = useFeatureMask()
 
+  // 滚到指定分类：先发懒挂载事件让目标区先渲染，再程序化滚动
   const scrollToSection = (id: string, parentCategoryId?: string) => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('lazy-mount-target', { detail: { sectionId: id } }))
@@ -157,6 +161,7 @@ export const Sidebar = memo(function Sidebar({
     })
   }
 
+  // 点分类：切换激活分类并收起其他已展开的子分类
   const handleCategoryClick = (categoryId: string) => {
     setActiveCategoryId(categoryId)
     if (onSelectCategory) {
@@ -175,6 +180,7 @@ export const Sidebar = memo(function Sidebar({
     }
   }
 
+  // 渲染分类图标：无图标用默认图标，URL 图标用图片渲染
   const renderIcon = (iconName?: string) => {
     if (!iconName) return <NAV_ICON_FALLBACK className="h-4 w-4" />;
 
@@ -212,6 +218,7 @@ export const Sidebar = memo(function Sidebar({
 
   // 监听主区分类滚动位置与侧边栏主动点击，实时同步当前激活分类
   useEffect(() => {
+    // 监听懒挂载目标事件：主区分类滚动到某分类时同步侧栏激活态
     const onTarget = (e: Event) => {
       const targetId = (e as CustomEvent<{ sectionId?: string }>).detail?.sectionId
       if (!targetId) return
@@ -223,6 +230,7 @@ export const Sidebar = memo(function Sidebar({
     window.addEventListener('lazy-mount-target', onTarget)
 
     let rafId: number | null = null
+    // 主区滚动：rAF 节流后按最近分类同步侧栏激活态，程序化滚动时不抢
     const onScroll = () => {
       if (rafId !== null) return
       rafId = requestAnimationFrame(() => {
@@ -256,6 +264,7 @@ export const Sidebar = memo(function Sidebar({
     }
   }, [navigationData.navigationItems])
 
+  // 展开 / 收起分类子列表：手风琴式，展开一个自动收起其他
   const toggleCategory = (categoryId: string) => {
     // 手风琴自动收起：展开某一分类子列表时，自动收起其他无关分类的子列表
     setExpandedCategories((prev) => (prev[categoryId] ? {} : { [categoryId]: true }))
@@ -310,6 +319,7 @@ export const Sidebar = memo(function Sidebar({
   const [viewportMaxWidth, setViewportMaxWidth] = useState(420)
 
   useEffect(() => {
+    // 按视口宽算侧栏最大宽（180–420px），超宽时收窄当前宽
     const applyViewportMax = () => {
       const max =
         typeof window === 'undefined'
@@ -367,6 +377,7 @@ export const Sidebar = memo(function Sidebar({
       let latestW = startW
       let rafId: number | null = null
 
+      // 拖拽改侧栏宽：rAF 节流，钳制在 180 到视口最大宽之间
       const onMove = (ev: PointerEvent) => {
         if (rafId !== null) return
         rafId = requestAnimationFrame(() => {
@@ -377,6 +388,7 @@ export const Sidebar = memo(function Sidebar({
           setSidebarWidth(nextW)
         })
       }
+      // 结束拖拽：取消待处理的 rAF、恢复光标与选中态
       const onUp = () => {
         if (rafId !== null) {
           cancelAnimationFrame(rafId)
@@ -455,6 +467,7 @@ export const Sidebar = memo(function Sidebar({
         : null
 
   return (
+    <TooltipProvider>
     <div
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
       style={
@@ -542,8 +555,8 @@ export const Sidebar = memo(function Sidebar({
             保留 AI-Native Hub；全称挂 title + aria-label，悬停即可看到。 */}
         <Link
           href="/"
-          title={siteInfo.basic.title}
-          aria-label={siteInfo.basic.title}
+          title={`${siteInfo.basic.title} AI-Native Hub`}
+          aria-label={`${siteInfo.basic.title} AI-Native Hub`}
           onClick={(e) => {
             if (focusedCategoryId && onSelectCategory) {
               e.preventDefault()
@@ -744,13 +757,13 @@ export const Sidebar = memo(function Sidebar({
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "h-7 w-5 shrink-0 px-0 mr-0.5 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors",
+                      "h-11 w-11 shrink-0 px-0 mr-0.5 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors",
                       isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
                     )}
                     onClick={() => toggleCategory(category.id)}
                     aria-label={isExpanded ? `折叠分类：${category.title}` : `展开分类：${category.title}`}
                     aria-expanded={isExpanded}
-                    aria-controls={`subcategory-${category.id}`}
+                    aria-controls={`subcategory-${uid}-${category.id}`}
                   >
                     {isExpanded ? (
                       <ChevronDown className="h-3.5 w-3.5" />
@@ -763,7 +776,7 @@ export const Sidebar = memo(function Sidebar({
 
               {visibleSubCategories.length > 0 && (
                 <div
-                  id={`subcategory-${category.id}`}
+                  id={`subcategory-${uid}-${category.id}`}
                   className={cn(
                     "grid transition-all duration-[--duration-base] ease-in-out",
                     isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
@@ -859,6 +872,7 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </div>
     </div>
+    </TooltipProvider>
   )
 })
 

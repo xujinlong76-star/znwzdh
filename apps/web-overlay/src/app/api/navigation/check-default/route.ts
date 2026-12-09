@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * GET /api/navigation/check-default：检查默认导航文件是否存在与格式是否合法。
+ * 须管理员身份。
+ */
 export async function GET() {
   try {
     const authCheck = await verifyAdminSession()

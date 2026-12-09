@@ -13,8 +13,9 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
 // revalidate=false 的永久快照，被 check-isr-routes.mjs 判红；按门禁提示「给它 revalidate」
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
+// 平替图谱页元信息：标题与描述面向「平替/替代工具」搜索词。
 export async function generateMetadata(): Promise<Metadata> {
   // 标题/描述说搜索用户的话（2026-11-11）：旧版「平替拓扑图谱」是自造词，
   // 用户搜的是「平替/替代工具/开源替代」。页面内容不变，只改 meta 口径；
@@ -29,6 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+// 工具平替图谱页：渲染交互图谱与读图指南。
 export default function GraphPage() {
   // 面包屑末级与页面标题同名（与 metadata.title 一致）。
   // 可见 DOM 与 JSON-LD 由 Breadcrumbs 同源渲染，不再手写 JsonLd 块。

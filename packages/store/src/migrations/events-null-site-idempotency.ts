@@ -40,6 +40,7 @@ interface DuplicateGroup {
   n: unknown;
 }
 
+// 按方言查行：pg 走连接池，sqlite 走 prepare().all()；缺连接直接抛错
 async function queryRows(db: Db, sql: string): Promise<Array<Record<string, unknown>>> {
   if (db.dialect === "pg") {
     if (!db.pg) throw new Error("[events-null-site] PG 方言缺少 pg 连接");
@@ -49,6 +50,7 @@ async function queryRows(db: Db, sql: string): Promise<Array<Record<string, unkn
   return db.sqlite.prepare(sql).all() as Array<Record<string, unknown>>;
 }
 
+// 按方言执行 DDL；缺连接直接抛错
 async function execDdl(db: Db, sql: string): Promise<void> {
   if (db.dialect === "pg") {
     if (!db.pg) throw new Error("[events-null-site] PG 方言缺少 pg 连接");
@@ -59,6 +61,10 @@ async function execDdl(db: Db, sql: string): Promise<void> {
   db.sqlite.exec(sql);
 }
 
+/**
+ * 先探测存量重复再建 events_event_id_null_site_uniq 部分唯一索引；有重复拒绝建索引并报明细，绝不自动删数据。
+ * @param db 数据库连接
+ */
 export async function migrateEventsNullSiteIdempotency(db: Db): Promise<void> {
   // 1) 存量重复探测：有重复则拒绝建索引并报明细，绝不自动删数据。
   const duplicates = await queryRows(db, DUPLICATE_PROBE_SQL);

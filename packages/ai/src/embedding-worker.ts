@@ -7,6 +7,11 @@
  * 3. 通过 ArrayBuffer 零拷贝（Transferable Objects）将 Float32Array 结果回传主线程。
  */
 import { parentPort } from "node:worker_threads";
+import type {
+  EmbeddingConfig,
+  EmbeddingWorkerRequest,
+  EmbeddingWorkerResponse,
+} from "./embedding.ts";
 
 type Extractor = (
   text: string,
@@ -17,6 +22,7 @@ let pipe: Extractor | null = null;
 let loadPromise: Promise<Extractor | null> | null = null;
 let lastError: string | null = null;
 
+// 惰性加载 ONNX 特征提取管道；并发调用共用同一份加载 Promise，失败后清掉以便下次重试。
 async function loadModel(cfg: {
   model: string;
   endpoint: string;
@@ -26,9 +32,10 @@ async function loadModel(cfg: {
 }): Promise<Extractor | null> {
   if (pipe) return pipe;
   if (!loadPromise) {
+// 加载管道的单例 Promise：进行中复用同一份，失败时置空以便重试。
     loadPromise = (async () => {
       try {
-        const tf: any = await import("@huggingface/transformers");
+        const tf = await import("@huggingface/transformers");
         const { pipeline, env } = tf;
         // 国内镜像与离线缓存适配
         env.remoteHost = cfg.endpoint.endsWith("/") ? cfg.endpoint : cfg.endpoint + "/";
@@ -39,7 +46,9 @@ async function loadModel(cfg: {
         env.useFSCache = true;
         const validDtypes = new Set(["q8", "fp16", "fp32", "q4"]);
         if (!validDtypes.has(cfg.dtype)) throw new Error("非法 embedding dtype: " + cfg.dtype);
-        const p = await pipeline("feature-extraction", cfg.model, { dtype: cfg.dtype });
+        const p = await pipeline("feature-extraction", cfg.model, {
+          dtype: cfg.dtype as EmbeddingConfig["dtype"],
+        });
         pipe = p as Extractor;
         lastError = null;
         return pipe;
@@ -55,35 +64,38 @@ async function loadModel(cfg: {
 }
 
 if (parentPort) {
-  parentPort.on("message", async (msg: any) => {
+  parentPort.on("message", async (msg: EmbeddingWorkerRequest) => {
     if (!msg || typeof msg !== "object") return;
     const { id, type } = msg;
+    const reply = (res: EmbeddingWorkerResponse, transfer?: ArrayBuffer[]) =>
+      transfer ? parentPort!.postMessage(res, transfer) : parentPort!.postMessage(res);
 
     try {
       if (type === "init" || type === "warmup") {
         const ext = await loadModel(msg.config);
-        parentPort!.postMessage({ id, ok: Boolean(ext), error: lastError });
+        reply({ id, ok: Boolean(ext), error: lastError });
       } else if (type === "encode") {
         const ext = await loadModel(msg.config);
         if (!ext) {
-          parentPort!.postMessage({
+          reply({
             id,
             ok: false,
             error: "embedding 模型不可用: " + (lastError ?? "未知原因"),
           });
           return;
         }
+        if (typeof msg.text !== "string") throw new Error("encode 请求缺少 text");
 
         const out = await ext(msg.text, { pooling: "cls", normalize: true });
         const vec = Float32Array.from(out.data);
         // Transfer ArrayBuffer for zero-copy efficiency
-        parentPort!.postMessage({ id, ok: true, buffer: vec.buffer }, [vec.buffer]);
+        reply({ id, ok: true, buffer: vec.buffer }, [vec.buffer]);
       } else if (type === "ping") {
-        parentPort!.postMessage({ id, ok: true, ready: Boolean(pipe), error: lastError });
+        reply({ id, ok: true, ready: Boolean(pipe), error: lastError });
       }
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      parentPort!.postMessage({ id, ok: false, error: errMsg });
+      reply({ id, ok: false, error: errMsg });
     }
   });
 }

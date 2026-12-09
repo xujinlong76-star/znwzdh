@@ -8,7 +8,9 @@ import { z } from "zod";
 import { generateToken, hashToken, parseScopes, tokenPrefixOf } from "../auth.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册令牌路由：API 令牌 CRUD、轮换与吊销（登录用户）
 export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -92,43 +94,46 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       /** 过期时间（毫秒时间戳）；省略落策略上限，显式 null = 请求永久（受 NAVHUB_TOKEN_ALLOW_PERMANENT 管辖） */
       expiresAt: z.number().int().positive().nullable().optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const scopes = parseScopes(body.data.scopes);
-    if (scopes.length === 0) { reply.code(400); return { error: "scopes 至少要有一个有效值（read / favorites / write / admin）" }; }
+    if (scopes.length === 0) { return sendError(reply, 400, undefined, "scopes 至少要有一个有效值（read / favorites / write / admin）"); }
     const expiry = resolveExpiry(body.data.expiresAt);
-    if (expiry.error) { reply.code(400); return { error: expiry.error }; }
-
-    // 并存数量闸门：防止脚本失控签发成百上千条凭据，让"吊销"变成不可能完成的工作
-    const maxActive = ctx.config.tokenPolicy.maxActiveTokens;
-    if (maxActive > 0) {
-      const active = (await ctx.repo.listApiTokens()).filter((t) => t.revokedAt === null).length;
-      if (active >= maxActive) {
-        reply.code(409);
-        return { error: "未吊销的凭据已达上限（" + maxActive + " 条）；请先吊销不用的，或调 NAVHUB_TOKEN_MAX_ACTIVE" };
-      }
-    }
-
-    // 同名冲突：精确匹配未吊销凭据。没有这层拦截时，重复创建同名 token 会
-    // 全部成功，列表里多条同名记录无法区分是谁，吊销时也难以定位。
-    const clash = await findActiveNameClash(body.data.name);
-    if (clash) {
-      reply.code(409);
-      return { error: "已存在同名凭据「" + body.data.name + "」；请换个名称，或先吊销 / 删除旧凭据" };
-    }
+    if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
 
     const raw = generateToken();
-    const record = await ctx.repo.createApiToken({
-      name: body.data.name,
-      tokenHash: hashToken(raw),
-      scopes: scopes.join(","),
-      expiresAt: expiry.expiresAt,
-      tokenPrefix: tokenPrefixOf(raw),
+    // 并发安全：SQLite 用 BEGIN IMMEDIATE 串行化写事务；PostgreSQL 使用事务级 advisory lock，
+    // 让所有 API Token 创建请求在「数量检查→名称检查→插入」期间互斥。锁在提交/回滚时自动释放。
+    const record = await ctx.repo.withTransaction(async () => {
+      if (ctx.repo.db.dialect === "pg") {
+        await ctx.repo.raw("SELECT pg_advisory_xact_lock(hashtext(?))", ["navhub:api_tokens:admin-write"]);
+      }
+      const maxActive = ctx.config.tokenPolicy.maxActiveTokens;
+      if (maxActive > 0) {
+        const active = (await ctx.repo.listApiTokens()).filter((t) => t.revokedAt === null).length;
+        if (active >= maxActive) return { error: "limit" as const };
+      }
+      if (await findActiveNameClash(body.data.name)) return { error: "name" as const };
+      const created = await ctx.repo.createApiToken({
+        name: body.data.name,
+        tokenHash: hashToken(raw),
+        scopes: scopes.join(","),
+        expiresAt: expiry.expiresAt,
+        tokenPrefix: tokenPrefixOf(raw),
+      });
+      return { record: created };
     });
-    await auditSafely({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "token.create", target: record.id, diff: { name: record.name, scopes, expiresAt: expiry.expiresAt } });
+    if ("error" in record) {
+      if (record.error === "limit") {
+        return sendError(reply, 409, undefined, "未吊销的凭据已达上限（" + ctx.config.tokenPolicy.maxActiveTokens + " 条）；请先吊销不用的，或调 NAVHUB_TOKEN_MAX_ACTIVE");
+      }
+      return sendError(reply, 409, undefined, "已存在同名凭据「" + body.data.name + "」；请换个名称，或先吊销 / 删除旧凭据");
+    }
+    const createdRecord = record.record;
+    await auditSafely({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "token.create", target: createdRecord.id, diff: { name: createdRecord.name, scopes, expiresAt: expiry.expiresAt } });
     reply.code(201);
     // 明文只在这里出现一次
-    return { token: raw, ...record, note: "请立即保存：明文只显示这一次，库里只存 sha256。" };
+    return { token: raw, ...createdRecord, note: "请立即保存：明文只显示这一次，库里只存 sha256。" };
   });
 
   app.get("/api/tokens", { config: { scope: "admin" } }, async () => ctx.repo.listApiTokens());
@@ -144,34 +149,42 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       scopes: z.string().optional(),
       expiresAt: z.number().int().positive().nullable().optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     if (body.data.scopes !== undefined && parseScopes(body.data.scopes).length === 0) {
-      reply.code(400); return { error: "scopes 至少要有一个有效值（read / favorites / write / admin）" };
+      return sendError(reply, 400, undefined, "scopes 至少要有一个有效值（read / favorites / write / admin）");
     }
     // 省略 expiresAt = 保留原有效期（编辑名称不该顺带改期）；
     // 显式传值（含 null）才过策略
     let patchedExpiry: number | null | undefined;
     if (body.data.expiresAt !== undefined) {
       const expiry = resolveExpiry(body.data.expiresAt);
-      if (expiry.error) { reply.code(400); return { error: expiry.error }; }
+      if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
       patchedExpiry = expiry.expiresAt;
     }
 
-    // 改名撞名检测（排除自身）：与创建一致，未吊销凭据间名称必须唯一
-    if (body.data.name !== undefined) {
-      const clash = await findActiveNameClash(body.data.name, id);
-      if (clash) {
-        reply.code(409);
-        return { error: "已存在同名凭据「" + body.data.name + "」；请换个名称，或先吊销 / 删除旧凭据" };
+    // 改名与创建共用同一事务锁，避免两个并发 PATCH 同时通过名称检查。
+    const result = await ctx.repo.withTransaction(async () => {
+      if (ctx.repo.db.dialect === "pg") {
+        await ctx.repo.raw("SELECT pg_advisory_xact_lock(hashtext(?))", ["navhub:api_tokens:admin-write"]);
       }
-    }
-
-    const record = await ctx.repo.updateApiToken(id, {
-      name: body.data.name,
-      scopes: body.data.scopes,
-      expiresAt: patchedExpiry,
+      if (body.data.name !== undefined && await findActiveNameClash(body.data.name, id)) {
+        return { error: "name" as const };
+      }
+      const updated = await ctx.repo.updateApiToken(id, {
+        name: body.data.name,
+        scopes: body.data.scopes,
+        expiresAt: patchedExpiry,
+      });
+      return updated ? { record: updated } : { error: "missing" as const };
     });
-    if (!record) { reply.code(404); return { error: "token 不存在" }; }
+    if ("error" in result) {
+      if (result.error === "name") {
+        return sendError(reply, 409, undefined, "已存在同名凭据「" + body.data.name + "」；请换个名称，或先吊销 / 删除旧凭据");
+      }
+      return sendError(reply, 404, undefined, "token 不存在");
+    }
+    const record = result.record;
+    if (!record) { return sendError(reply, 404, undefined, "token 不存在"); }
     await auditSafely({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "token.update", target: id, diff: { name: record.name, scopes: record.scopes } });
     return record;
   });
@@ -186,18 +199,18 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       /** 可选：轮换时顺带更新有效期 */
       expiresAt: z.number().int().positive().nullable().optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     // 同 PATCH：省略保留原有效期，显式传值（含 null）才过策略
     let rotatedExpiry: number | null | undefined;
     if (body.data.expiresAt !== undefined) {
       const expiry = resolveExpiry(body.data.expiresAt);
-      if (expiry.error) { reply.code(400); return { error: expiry.error }; }
+      if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
       rotatedExpiry = expiry.expiresAt;
     }
 
     const raw = generateToken();
     const record = await ctx.repo.rotateApiToken(id, hashToken(raw), rotatedExpiry, tokenPrefixOf(raw));
-    if (!record) { reply.code(404); return { error: "token 不存在" }; }
+    if (!record) { return sendError(reply, 404, undefined, "token 不存在"); }
     // 审计容错：此刻旧明文已失效，若 audit 抛错吞掉响应，新明文也随之丢失
     await auditSafely({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "token.rotate", target: id, diff: { name: record.name, scopes: record.scopes } });
     // 明文只在这里出现一次
@@ -215,7 +228,7 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.post("/api/tokens/:id/revoke", { config: { scope: "admin" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const record = await ctx.repo.revokeApiToken(id);
-    if (!record) { reply.code(404); return { error: "token 不存在" }; }
+    if (!record) { return sendError(reply, 404, undefined, "token 不存在"); }
     await auditSafely({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "token.revoke", target: id, diff: { name: record.name } });
     return record;
   });
@@ -223,7 +236,7 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.delete("/api/tokens/:id", { config: { scope: "admin" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const deleted = await ctx.repo.deleteApiToken(id);
-    if (!deleted) { reply.code(404); return { error: "token 不存在" }; }
+    if (!deleted) { return sendError(reply, 404, undefined, "token 不存在"); }
     await auditSafely({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "token.delete", target: id });
     reply.code(204);
     return null;

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Star } from 'lucide-react'
+import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Sparkles, Star } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
+import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
@@ -30,18 +31,26 @@ import { sceneMetaDescription, sceneMetaTitle } from '@/lib/seo/scene-meta'
  * revalidate=60 与中枢场景接口的 maxAge 对齐。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
+// 场景详情页静态参数：枚举全部场景 id 预渲染。
 export async function generateStaticParams() {
   const scenes = await loadScenes(3600)
-  if (!scenes) return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  if (!scenes || scenes.length === 0) return [{ id: '__cc-prerender__' }]
   return scenes.map((s) => ({ id: s.id }))
 }
 
+// 场景详情页 canonical 路径（id 编码）。
 function sceneCanonical(id: string): string {
   return `/scenes/${encodeURIComponent(id)}`
 }
 
+/**
+ * 场景详情页元信息：标题与描述取自场景本身，失败给通用兜底。
+ *
+ * 数据来源：loadSceneDetail；用户生成清单不进搜索索引。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
   const safeId = safeDecodeParam(id)
@@ -71,10 +80,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title,
     description,
     alternates: { canonical },
+    // 用户生成清单不进搜索索引：内容随原话变化、站点为实时召回，索引价值低且易变
+    ...(scene.generated ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: canonical, title, description, imageUrl: ogImageUrl(canonical) })),
   }
 }
 
+/**
+ * 场景详情服务端页：按步骤展示配套网站与同类场景。
+ *
+ * 数据来源：loadSceneDetail（场景详情）+ loadScenes（同类场景）。
+ */
 export default async function SceneDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const safeId = safeDecodeParam(id)
@@ -139,9 +155,16 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                 ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
-                共 {scene.steps.length} 步 · 本页列出 {scene.siteCount} 个能直接打开的网站（按站内真实收录匹配）
+                共 {scene.steps.length} 步 · {scene.siteCount} 个可直接打开的网站
               </p>
               <div className="flex flex-wrap items-center gap-3">
+                <SceneFavoriteButton sceneId={scene.id} showLabel className="min-h-10 px-3 text-sm" />
+                {scene.generated ? (
+                  <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-pinned/40 bg-pinned/10 px-2.5 text-[11px] text-foreground">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                    AI 生成·未审核
+                  </span>
+                ) : null}
                 <Link
                   href={`/?scene=${encodeURIComponent(scene.id)}#ai-finder`}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
@@ -154,7 +177,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
             </header>
 
             {degraded ? (
-              <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+              <p className="rounded-xl border border-scene-life/40 bg-scene-life/10 px-4 py-3 text-sm text-foreground">
                 站内检索刚刚出了点问题，下面列出的站点可能不全；过一会儿刷新本页，或回首页用 AI 找站再试一次。
               </p>
             ) : null}
@@ -165,12 +188,15 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                   <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                     {step.label}
                     {step.fallback ? (
-                      <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                      <span className="rounded-full border border-scene-life/40 bg-scene-life/10 px-2 py-0.5 text-xs font-medium text-foreground">
                         相关推荐
                       </span>
                     ) : null}
                     {!step.fallback && step.recommendedSiteId && step.sites.length > 1 ? (
                       <span className="text-xs font-normal text-muted-foreground">不想挑的话，点编辑推荐的那个</span>
+                    ) : null}
+                    {step.sites.length > 0 ? (
+                      <span className="ml-auto text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
                     ) : null}
                   </h2>
                   {step.fallback ? (
@@ -179,12 +205,14 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                     </p>
                   ) : null}
                   {step.tip ? (
-                    <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
-                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+                    <p className="flex items-start gap-2 rounded-xl border border-scene-office/30 bg-scene-office/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
+                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-scene-office-foreground" aria-hidden />
                       <span>{step.tip}</span>
                     </p>
                   ) : null}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  {/* 宽屏三列用任意值变体 min-[1536px]：Tailwind 4.1.12 里数字开头的
+                      断点前缀恒不生成候选（死类），tw-variant-guard 全仓禁写。 */}
+                  <div className="grid gap-3 sm:grid-cols-2 min-[1536px]:grid-cols-3">
                     {step.sites.map((site) => (
                       <article
                         key={site.siteId}

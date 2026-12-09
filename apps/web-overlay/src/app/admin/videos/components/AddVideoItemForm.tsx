@@ -16,6 +16,9 @@ export interface AddVideoItemFormProps {
   onCancel: () => void
 }
 
+/**
+ * 添加/编辑视频条目的表单：可解析 B 站/YouTube 链接自动填充；提交前拼 videoConfig。
+ */
 export function AddVideoItemForm({
   defaultValues,
   onSubmit,
@@ -44,6 +47,7 @@ export function AddVideoItemForm({
   const [pinned, setPinned] = useState(defaultValues?.videoConfig?.pinned ?? true)
   const [submitting, setSubmitting] = useState(false)
 
+  // 调 /api/videos/resolve 解析视频链接，自动填充标题与视频信息
   const handleResolve = async () => {
     const targetUrl = (resolveUrl || href).trim()
     if (!targetUrl) {
@@ -101,6 +105,7 @@ export function AddVideoItemForm({
     }
   }
 
+  // 拼好 videoConfig 后调 onSubmit 提交，分数缺失不编造默认值
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !href.trim()) return

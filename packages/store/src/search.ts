@@ -60,10 +60,10 @@ export interface SearchEngineDeps {
     setSystemState(key: string, value: unknown): Promise<void>;
     /** W106：逐事件落库反馈。完整 Repository 已实现；可选以保持旧调用方兼容。 */
     recordEvent?(kind: string, payload: {
-      siteId?: string;
+      siteId?: string | undefined;
       query?: string;
       categoryId?: string;
-      identity?: string;
+      identity?: string | undefined;
       meta?: unknown;
     }): Promise<boolean>;
   };
@@ -253,6 +253,7 @@ export class SearchEngine {
   /** 最近一次检索的通道耗时（供 /api/search 透出与 Prometheus 采集） */
   private lastTimings: ChannelTimings | null = null;
 
+// 每通道默认 50 条；exact 命中 5 条即提前退出；语义阈值默认 0、严格通道默认 0.55
   constructor(deps: SearchEngineDeps, opts: SearchEngineOptions = {}) {
     this.deps = deps;
     this.perChannel = opts.perChannel ?? 50;
@@ -281,7 +282,7 @@ export class SearchEngine {
     reward: number,
     identity: string,
     siteId?: string,
-    interactionType?: string,
+    interactionType?: string | undefined,
   ): Promise<boolean> {
     const recordEvent = this.deps.repo?.recordEvent;
     if (!recordEvent || !identity) return false;
@@ -429,16 +430,16 @@ export class SearchEngine {
     channel: RetrievalChannel,
     query: string,
     rewardOrDwell?: {
-      reward?: number;
-      dwellSeconds?: number;
-      interactionType?: "click" | "copy" | "bounce";
+      reward?: number | undefined;
+      dwellSeconds?: number | undefined;
+      interactionType?: "click" | "copy" | "bounce" | undefined;
       /**
        * W106：逐事件落库所需身份，**必须由调用方按当前请求显式传入**。
        * 没有实例级兜底：SearchEngine 是进程级单例，实例级身份会跨用户串号。
        * 未传 identity 时本方法只更新内存模型，不落库（生产 apps/api 当前未接线传此参数）。
        */
-      identity?: string;
-      siteId?: string;
+      identity?: string | undefined;
+      siteId?: string | undefined;
     }
   ): void {
     const q = (query ?? "").trim();
@@ -506,6 +507,7 @@ export class SearchEngine {
     };
   }
 
+// 语义通道可用当且仅当同时配了向量库与 embed 函数
   get semanticAvailable(): boolean {
     return Boolean(this.deps.vectors && this.deps.embed);
   }
@@ -565,6 +567,7 @@ export class SearchEngine {
     return terms;
   }
 
+// 查 tag_aliases 别名与类目 alt_labels 做同义词扩展；查不到或失败返回原词
   private async loadExpandedTerms(norm: string): Promise<string[]> {
     const terms = [norm];
     try {
@@ -599,6 +602,11 @@ export class SearchEngine {
     return [...new Set(terms.filter(Boolean))];
   }
 
+/**
+ * 多通道检索入口：解析查询意图与分面算子后走各通道召回并融合排序。
+ * @param q 检索请求（查询串、分面、分页）
+ * @returns 命中列表与分页信息
+ */
   async search(q: SearchQuery): Promise<SearchResult> {
     const started = Date.now();
     const limit = q.limit ?? 20;
@@ -1085,9 +1093,20 @@ export class SearchEngine {
     const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
 
     const rows = await this.rawRows(
+      // 同分决胜键（CI 基线修复批）：weight/trend/sort 全等时先比 title/url
+      // 内容键，id 只兜真重复。旧口径直接 id ASC——id 是随机 UUID，同分站
+      // 顺序随建站批次漂移，场景包零泄漏断言因此在 CI 间歇判红。
+      //
+      // 2026-12-07 perf：标签分档（2/3 档）原先是 ORDER BY 里的两条相关
+      // EXISTS，候选集每行各跑两次 site_tags 探针；改成 LEFT JOIN 一次算好
+      // 的标签集（te=标签精确，tl=标签包含），逐行只剩 IS NOT NULL 判定。
+      // 两档谓词与旧 EXISTS 逐字一致，分档语义不变；派生表各算一次，
+      // 不再随候选行数放大。LIKE 那档复用下方标签先行派生表（见 termBranches）。
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
          FROM sites
+         LEFT JOIN (SELECT DISTINCT st.site_id AS sid FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE lower(t.name) = ? OR t.slug = ?) te ON te.sid = sites.id
+         LEFT JOIN (SELECT DISTINCT st.site_id AS sid FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id) tl ON tl.sid = sites.id
         WHERE enabled = ${this.enabled}
           AND deleted_at IS NULL
           AND id IN (${branches.map((b) => b.sql).join(" UNION ")})
@@ -1095,22 +1114,20 @@ export class SearchEngine {
         ORDER BY
           CASE WHEN lower(title) = ? THEN 0
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 1
-               WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) = ? OR t.slug = ?)) THEN 2
-               WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 3
+               WHEN te.sid IS NOT NULL THEN 2
+               WHEN tl.sid IS NOT NULL THEN 3
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
                ELSE 5 END,
-          weight DESC, trend_score DESC, sort ASC, id ASC
+          popularity_score DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [
+        lowered,
+        lowered,
+        containsLike(lowered),
+        containsLike(lowered),
         ...branches.flatMap((b) => b.params),
         ...pre.params,
         lowered,
-        containsLike(lowered),
-        lowered,
-        lowered,
-        containsLike(lowered),
         containsLike(lowered),
         containsLike(tokens[0] || lowered),
         limit,
@@ -1218,10 +1235,14 @@ export class SearchEngine {
         params: [pfx, pfx],
       });
     }
+    // 2026-12-07 perf：标签先行。tags 表小（百级）、site_tags 大（万级）；
+    // 直接 JOIN 时 SQLite 规划器选 SCAN site_tags + 逐行探 tags（6000 站库
+    // 实测 5.7ms）；先由派生表在 tags 上过滤出命中标签（通常个位数），
+    // 再探 site_tags_tag_idx（实测 0.1ms）。谓词逐字不变，只换驱动顺序。
+    // 派生表写法两方言通用——CROSS JOIN 的 ON 在 PG 是语法错误，不能用。
     const tagLike = containsLike(term);
     branches.push({
-      sql: `SELECT st.site_id AS id FROM site_tags st JOIN tags t ON t.id = st.tag_id
-             WHERE lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!'`,
+      sql: `SELECT st.site_id AS id FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id`,
       params: [tagLike, tagLike],
     });
     return branches;
@@ -1233,7 +1254,8 @@ export class SearchEngine {
     const params: unknown[] = [];
     for (const tok of tokens) {
       const tagLike = containsLike(tok);
-      const tagIn = "id IN (SELECT st.site_id FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')";
+      // 标签子查询同样走标签先行派生表（见 termBranches 的 perf 注释）。
+      const tagIn = "id IN (SELECT st.site_id FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id)";
       if (trigram && trigramEligible(tok)) {
         clauses.push(`(id IN (SELECT s2.id FROM ${trigram} JOIN sites s2 ON s2.rowid = ${trigram}.rowid WHERE ${trigram} MATCH ?) OR ${tagIn})`);
         params.push(ftsPhrase(tok), tagLike, tagLike);
@@ -1335,7 +1357,7 @@ export class SearchEngine {
                WHEN pinyin_full = ? THEN 0
                WHEN pinyin_initials LIKE ? ESCAPE '!' THEN 1
                ELSE 2 END,
-          weight DESC, trend_score DESC, sort ASC, id ASC
+          popularity_score DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [pattern, initialPattern, ...pre.params, initials, full, initialPattern, limit],
     );
@@ -1436,16 +1458,16 @@ export class SearchEngine {
 
   /** 浏览模式：多取 1 条用于判断 hasMore（避免 COUNT 往返） */
   private async browse(q: SearchQuery, limit: number, offset: number): Promise<{ hits: SearchHit[]; hasMore: boolean }> {
-    // 浏览排序：编辑精选(featured) > 热度(trend_score) > 手工序(sort) > id 决胜。
-    // trend_score 由 recompute_rank 任务写入；为 0 时自然退化为旧行为，
-    // 因此这次排序升级对存量数据零影响。
+    // 浏览排序（方案 A）：pin（官方入口）> 知名度(popularity_score) >
+    // 编辑精选(featured) > 热度(trend_score) > 手工序(sort) > id 决胜。
+    // popularity 为 0（未评估）时自然退化为 featured/trend/sort 旧序，
+    // 因此这次排序升级对无分存量数据零影响。
     //
-    // weight 曾排在 trend_score 之后，但它恒为 0：INSERT 时硬编码 0（见
-    // repository/sites.ts 的两个 INSERT 站点），全仓没有任何 UPDATE 写它
-    // （recompute_rank 只写 trend_score），因此这个键从未区分过任何两行——
-    // 通道内顺序实际落在 sort/id 上，等于随机。留着它只会让人以为还有第二
-    // 个热度来源。这里统一改为只依赖真被写入的 trend_score（与通道内排序
-    // 同一口径），weight 列保留在表里供历史兼容，但不再参与排序。
+    // weight 不进键：它与 trend_score 同源——setTrendScores 每小时双写
+    // trend_score 与 weight（repository/health.ts），旧 ORDER BY 把 weight
+    // 排第一键等于热度双计且与注释矛盾（01 机制报告 §1.3 实测订正：
+    // 旧注释称 weight 恒 0、无 UPDATE 写它，与实现不符）。weight 列保留
+    // 供历史兼容，但不再参与任何排序。
     const wheres: string[] = [`enabled = ${this.enabled}`, "deleted_at IS NULL"];
     const params: unknown[] = [];
 
@@ -1511,7 +1533,7 @@ export class SearchEngine {
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
          FROM sites WHERE ${wheres.join(" AND ")}
-        ORDER BY weight DESC, featured DESC, trend_score DESC, sort ASC, id ASC LIMIT ? OFFSET ?`,
+        ORDER BY popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC, id ASC LIMIT ? OFFSET ?`,
       params,
     );
     const hasMore = rows.length > limit;
@@ -1519,6 +1541,7 @@ export class SearchEngine {
     return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore };
   }
 
+// 批量取站点的类目与标签，供个性化重排用；空 id 列表直接返回空 Map
   private async loadPersonalizable(ids: string[]): Promise<Map<string, PersonalizableSite>> {
     const map = new Map<string, PersonalizableSite>();
     if (ids.length === 0) return map;

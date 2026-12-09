@@ -9,6 +9,12 @@ import { STORAGE_KEY } from './layout-storage'
 import { registerCanvasUndoHandler } from './canvas-undo-registry'
 import type { Board, LayoutImportReport, PresetInstallInput } from './layout-import-plan'
 import { planLayoutImport, planPresetInstall } from './layout-import-plan'
+import {
+  browserWorkspaceSnapshotStorage,
+  saveInstallAutoBackup,
+  type WorkspaceSnapshot,
+} from './workspace-snapshots'
+import { decideSnapshotBeforeWrite } from './snapshot-before-write'
 
 export type { Board } from './layout-import-plan'
 
@@ -17,12 +23,25 @@ const LEGACY_STORAGE_KEY = 'navhub_modular_layout_v1'
 /** 撤销栈深度上限：一次拖拽/缩放只算一步，25 步足够回退整段编辑 */
 const HISTORY_LIMIT = 25
 
-interface StoredWorkspaceState {
+export interface StoredWorkspaceState {
   version: number
   activeBoardId: string
   boards: Board[]
 }
 
+/**
+ * 落盘形工作台状态的公开名：与 `StoredWorkspaceState` 同一类型，
+ * 绝不另定义第四份。注意 `packages/core/src/modular.ts:510` 的
+ * `ModularWorkspaceState` 是另一类型（`ModularBoardData[]`），前端不得
+ * import 它；`install-preset-direct.ts` 里的内联 `StoredWorkspace`
+ * 是旧的第三份，新增代码一律用本别名，不再复制。
+ */
+export type WorkspaceState = StoredWorkspaceState
+
+/**
+ * 多看板布局 Hook：维护看板列表、当前看板、编辑态与撤销/重做栈，自动从存储加载并跨标签同步。
+ * @returns 看板、当前看板 id、编辑态、初始化完成标志与看板操作方法
+ */
 export function useModularLayout() {
   const [boards, setBoards] = useState<Board[]>([])
   const [activeBoardId, setActiveBoardId] = useState<string>('default')
@@ -30,6 +49,17 @@ export function useModularLayout() {
   const [initialized, setInitialized] = useState(false)
   const [history, setHistory] = useState<Board[][]>([])
   const [future, setFuture] = useState<Board[][]>([])
+  /**
+   * B 线：写前快照通道。`preWriteSnapshot` 是最近一次写前刚抓的
+   * install-auto 快照 + 动作名，画布凭它展示 10 秒撤销条；
+   * `snapshotWarning` 是快照写盘失败时的如实提示（写入本身不阻断，
+   * 但这次没有写前备份可恢复），画布以 warn 浮层展示。
+   */
+  const [preWriteSnapshot, setPreWriteSnapshot] = useState<{
+    snapshot: WorkspaceSnapshot
+    label: string
+  } | null>(null)
+  const [snapshotWarning, setSnapshotWarning] = useState<string | null>(null)
 
   /**
    * boards / history / future 的 ref 镜像。
@@ -44,6 +74,9 @@ export function useModularLayout() {
   const boardsRef = useRef(boards)
   const historyRef = useRef(history)
   const futureRef = useRef(future)
+  // B 线：activeBoardId 的 ref 镜像——写前快照要在事件处理器里读最新激活看板，
+  // 与 boardsRef 同理，避免 useCallback 闭包里拿到旧值。
+  const activeBoardIdRef = useRef(activeBoardId)
   /**
    * 加载阶段发现存储损坏时置位：抑制紧随其后的「默认模板回写」。
    * 该副作用本来会把默认布局写回同一个 key，把损坏但仍有救的原始数据彻底覆盖。
@@ -53,11 +86,72 @@ export function useModularLayout() {
     boardsRef.current = boards
   }, [boards])
   useEffect(() => {
+    activeBoardIdRef.current = activeBoardId
+  }, [activeBoardId])
+  useEffect(() => {
     historyRef.current = history
   }, [history])
   useEffect(() => {
     futureRef.current = future
   }, [future])
+
+  /**
+   * B 线 Snapshot-Before-Write：状态变更前抓当前 state 深拷贝、写一份
+   * install-auto 快照。必须在 setBoards 之前调（自动持久化 effect 会在
+   * boards 变化后立即落盘，写盘后补抓就来不及了）。
+   * 快照写失败返回 null 并记一条 warning：写入本身不阻断，但这次没有
+   * 写前备份可恢复，调用方（画布浮层）须如实提示，不静默丢数据。
+   */
+  const takePreWriteSnapshot = useCallback(
+    (label: string, pluginSlug?: string): WorkspaceSnapshot | null => {
+      const storage = browserWorkspaceSnapshotStorage()
+      if (!storage) {
+        setSnapshotWarning('浏览器存储不可用，本次写入前没能自动备份工作台布局')
+        return null
+      }
+      const current: StoredWorkspaceState = {
+        version: 2,
+        activeBoardId: activeBoardIdRef.current,
+        boards: JSON.parse(JSON.stringify(boardsRef.current)) as Board[],
+      }
+      const snapshot = saveInstallAutoBackup(storage, current, pluginSlug)
+      if (!snapshot) {
+        setSnapshotWarning('本次写入前自动备份失败：浏览器存储写不进去，仍可继续，但这次没有安装前备份可恢复')
+        return null
+      }
+      setPreWriteSnapshot({ snapshot, label })
+      return snapshot
+    },
+    [],
+  )
+
+  /** B 线：读当前工作台 state 深拷贝（时光机恢复的 IO 用）。 */
+  const getCurrentWorkspaceState = useCallback((): StoredWorkspaceState => {
+    return {
+      version: 2,
+      activeBoardId: activeBoardIdRef.current,
+      boards: JSON.parse(JSON.stringify(boardsRef.current)) as Board[],
+    }
+  }, [])
+
+  /**
+   * B 线：把一份完整工作台 state 提交为当前状态（时光机恢复的提交路径）。
+   * 照 `importLayoutJson` 的 replace 分支：压一份变更前历史，恢复后
+   * Ctrl+Z 能撤回；不要用 browserWorkspaceWorkbenchIO 的直接写路径，
+   * 那条只保证画布刷新、不进撤销栈（见 workspace-snapshots.ts 文件头）。
+   */
+  const replaceWorkspaceState = useCallback((state: StoredWorkspaceState): boolean => {
+    const prevBoards = boardsRef.current
+    const newHistory = [...historyRef.current.slice(-(HISTORY_LIMIT - 1)), prevBoards]
+    historyRef.current = newHistory
+    futureRef.current = []
+    setHistory(newHistory)
+    setFuture([])
+    boardsRef.current = state.boards
+    setBoards(state.boards)
+    setActiveBoardId(state.activeBoardId)
+    return true
+  }, [])
 
   /**
    * 从 LocalStorage 读取工作台状态（初始化与外部写入刷新共用）。
@@ -158,6 +252,7 @@ export function useModularLayout() {
   // 外部写入时派发，重新加载也不会再派发，因此不会形成循环。
   useEffect(() => {
     if (!initialized) return
+    // 从存储加载工作台：外部更新回调，加载成功才更新 state
     const handleExternalUpdate = () => {
       const loaded = loadWorkspaceFromStorage()
       if (!loaded) return
@@ -165,6 +260,7 @@ export function useModularLayout() {
       setBoards(loaded.boards)
       setActiveBoardId(loaded.activeBoardId)
     }
+    // storage 事件回调：工作台存储键变化时重新加载
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) handleExternalUpdate()
     }
@@ -387,9 +483,13 @@ export function useModularLayout() {
 
   // 8. 套用预设模版
   const applyTemplate = useCallback(
-    (templateId: string) => {
+    (templateId: string, snapshotLabel = '套用模板') => {
       const tpl = PRESET_TEMPLATES.find((t) => t.id === templateId)
       if (!tpl) return
+      // B 线：整板覆盖，写前先抓 install-auto 快照。
+      // 抓不抓先问判定表（apply-template：true；reset-default 经此委托，
+      // 判定同为 true；判 false 时跳过抓快照）。
+      if (decideSnapshotBeforeWrite('apply-template').snapshot) takePreWriteSnapshot(snapshotLabel)
       const newWidgets: WidgetInstance[] = tpl.widgets.map((w, idx) => ({
         ...w,
         id: `widget-${w.type}-${Date.now()}-${idx}`,
@@ -397,12 +497,12 @@ export function useModularLayout() {
       }))
       updateCurrentWidgets(() => newWidgets)
     },
-    [updateCurrentWidgets]
+    [updateCurrentWidgets, takePreWriteSnapshot]
   )
 
   // 9. 重置为默认模版
   const resetToDefault = useCallback(() => {
-    applyTemplate(PRESET_TEMPLATES[0].id)
+    applyTemplate(PRESET_TEMPLATES[0].id, '重置工作台')
   }, [applyTemplate])
 
   // 10. 多看板管理：新建看板
@@ -489,6 +589,13 @@ export function useModularLayout() {
     // 一条都没剩下时**不动 state**：把画布清空比什么都不做更糟
     if (!plan.report.ok) return plan.report
 
+    // B 线：replace 分支整板覆盖，写前先抓 install-auto 快照；
+    // append 只追加、不丢旧板，不抓（撤销栈已覆盖）。
+    // 抓不抓问判定表：replace→import-replace（true），append→import-append（false）。
+    const shouldSnapshot = decideSnapshotBeforeWrite(
+      plan.mode === 'replace' ? 'import-replace' : 'import-append',
+    ).snapshot
+    if (shouldSnapshot) takePreWriteSnapshot('导入配置（覆盖）')
     const prevBoards = boardsRef.current
     const nextBoards = plan.mode === 'replace' ? plan.boards : [...prevBoards, ...plan.boards]
     if (plan.mode === 'replace') {
@@ -502,7 +609,7 @@ export function useModularLayout() {
     setBoards(nextBoards)
     if (plan.activeBoardId) setActiveBoardId(plan.activeBoardId)
     return plan.report
-  }, [])
+  }, [takePreWriteSnapshot])
 
   // 16. 智能紧凑网格重排
   const compactLayout = useCallback(() => {
@@ -560,6 +667,10 @@ export function useModularLayout() {
       const report = plan.report
       if (!report.ok) return report
 
+      // B 线：画布内消费暂存预设，写前先抓 install-auto 快照。
+      // 抓不抓先问判定表（install-hook：true；AI 生成布局走同一函数，
+      // ai-install 判定同为 true；判 false 时跳过抓快照）。
+      if (decideSnapshotBeforeWrite('install-hook').snapshot) takePreWriteSnapshot('安装预设')
       const prevBoards = boardsRef.current
       const nextBoards = mode === 'replace' ? plan.boards : [...prevBoards, ...plan.boards]
 
@@ -576,7 +687,7 @@ export function useModularLayout() {
       }
       return report
     },
-    []
+    [takePreWriteSnapshot]
   )
 
   return {
@@ -608,6 +719,13 @@ export function useModularLayout() {
     redo,
     canUndo: history.length > 0,
     canRedo: future.length > 0,
+    // B 线：写前快照通道（画布凭 preWriteSnapshot 展示 10 秒撤销条，
+    // 凭 snapshotWarning 如实提示快照写盘失败）与时光机恢复提交路径
+    preWriteSnapshot,
+    snapshotWarning,
+    clearSnapshotWarning: () => setSnapshotWarning(null),
+    getCurrentWorkspaceState,
+    replaceWorkspaceState,
   }
 }
 

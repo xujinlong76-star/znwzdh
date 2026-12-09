@@ -15,7 +15,7 @@
 export const SUBMIT_PREFILL_TITLE_MAX = 120
 export const SUBMIT_PREFILL_URL_MAX = 2048
 
-export interface SubmitPrefill {
+interface SubmitPrefill {
   initialTitle?: string
   initialUrl?: string
 }
@@ -23,6 +23,7 @@ export interface SubmitPrefill {
 /** 域名形查询词：`example.com`、`sub.foo.dev/path`（不含协议、不含空白） */
 const DOMAIN_LIKE = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i
 
+// 规范化投稿预填链接：带协议的校验后返回，裸域名补 https，非法值返回 null
 function normalizeUrl(raw: string): string | null {
   const value = raw.trim().slice(0, SUBMIT_PREFILL_URL_MAX)
   if (!value || /\s/.test(value)) return null
@@ -67,6 +68,11 @@ export function submitPrefillHref(query: string): string {
  */
 export const CUSTOM_SITE_TITLE_MAX = 80
 
+/**
+ * 把投稿搜索词转成标题与链接：像链接的取主机名作标题，否则整串作标题。
+ * @param query 用户输入的查询词
+ * @returns 标题与可选的规范化链接
+ */
 export function queryToTitleAndUrl(query: string): { title: string; url?: string } {
   const q = query.trim()
   if (!q) return { title: '' }

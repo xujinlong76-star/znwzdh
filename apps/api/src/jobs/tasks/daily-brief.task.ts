@@ -15,17 +15,26 @@
  */
 
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { generateDailyBrief } from "../../brief/brief.ts";
 import { refreshHotlist, type HotlistFetch } from "../../hotlist/refresh.ts";
 
+/**
+ * 每日简报任务：先补一轮热榜刷新保证素材新鲜，再强制重组当天简报落库并记事件。
+ * @param ctx 应用上下文
+ * @param opts.fetchImpl 可注入的抓取实现（测试用）
+ */
 export async function handleDailyBrief(
   ctx: AppContext,
-  opts: { fetchImpl?: HotlistFetch } = {},
+  opts: { fetchImpl?: HotlistFetch | undefined; run?: JobRunHandle } = {},
 ): Promise<void> {
-  await refreshHotlist(ctx, { fetchImpl: opts.fetchImpl }).catch((err) => {
+  await refreshHotlist(ctx, { fetchImpl: opts.fetchImpl, signal: opts.run?.signal }).catch((err) => {
     console.warn("[navhub-job] 每日简报：热榜刷新失败，用现有缓存组版", err);
   });
-  const brief = await generateDailyBrief(ctx);
+  // 阶段边界停手：热榜刷新后若已停机，不再发起简报 LLM 组版（省一次模型调用，
+  // 也避免停机窗口里落一份半成品简报覆盖当日版）。
+  if (opts.run?.shouldStop()) return;
+  const brief = await generateDailyBrief(ctx, { signal: opts.run?.signal });
   await ctx.repo
     .recordEvent("daily_brief", {
       meta: { date: brief.date, openingMode: brief.openingMode, hotPicks: brief.payload.hotPicks.length },

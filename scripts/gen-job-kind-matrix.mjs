@@ -28,6 +28,7 @@ const END = "<!-- END JOB KIND MATRIX -->";
 const argv = process.argv.slice(2);
 const checkOnly = argv.includes("--check");
 
+// 读文件全文
 function read(p) {
   return readFileSync(p, "utf8");
 }
@@ -78,6 +79,7 @@ function parseUiKinds(src) {
   return [...body.matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map((m) => m[1]);
 }
 
+// 毫秒间隔转人类可读：整周/整天/整小时用天/小时，否则显示 ms；null 显示「不排期」
 function humanMs(ms) {
   if (ms == null) return "不排期";
   if (ms % (7 * 86_400_000) === 0) return `${ms / 86_400_000} 天`;

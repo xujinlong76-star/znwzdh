@@ -39,6 +39,14 @@ const PRESET_PROMPTS = [
   },
 ]
 
+/**
+ * AI 生成工作台弹窗：一句话描述让 AI 规划工作台布局，可替换当前看板或新建看板。
+ * @param isOpen 是否打开
+ * @param onClose 关闭回调
+ * @param onApplyLayout 应用布局回调
+ * @param availableCategories 可用分类
+ * @returns AI 生成工作台弹窗；未打开时返回 null
+ */
 export function AiCanvasGeneratorModal({
   isOpen,
   onClose,
@@ -58,6 +66,7 @@ export function AiCanvasGeneratorModal({
 
   if (!isOpen) return null
 
+  // 调用 AI 生成工作台布局：空提示或生成中不重复提交
   async function handleGenerate() {
     if (!prompt.trim() || loading) return
     setLoading(true)
@@ -74,6 +83,7 @@ export function AiCanvasGeneratorModal({
     }
   }
 
+  // 应用 AI 生成的布局：替换当前看板或新建看板，随后关闭弹窗
   function handleApply(mode: 'replace' | 'new-board') {
     if (!result?.layout) return
     onApplyLayout(result.layout, mode)

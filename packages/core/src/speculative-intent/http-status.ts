@@ -48,6 +48,11 @@ const HTTP_STATUS_DICT: Record<number, HttpStatusDef> = {
   524: { code: 524, phrase: "A Timeout Occurred", nameCn: "源站处理超时 (Cloudflare)", meaning: "TCP 已连接但源站 100 秒内未返回 HTTP 响应数据", resolution: "将长时间耗时操作改为后台异步任务，或调高响应超时配额" },
 };
 
+/**
+ * 解析 HTTP 状态码查询（显式 http:/status: 前缀或裸三位数），返回字典里的含义与排查建议。
+ * @param input 查询串
+ * @returns 状态码速查结果；不在字典或格式不符返回 null
+ */
 export function tryParseHttpStatus(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   let codeNum: number | null = null;

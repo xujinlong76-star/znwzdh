@@ -2,10 +2,14 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { guardedFetch, readBodyLimited, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { extractFaviconHostname } from '@/lib/favicon-host'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 const MAX_FAVICON_BYTES = 2 * 1024 * 1024
 const SAFE_FAVICON_TYPE_REGEX = /^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon|avif)$/
 
+/**
+ * GET /api/favicon：经 Google favicon 服务取指定域名的 favicon，校验类型后回传。
+ * @returns 图标字节流；域名无效返回 400
+ */
 export async function GET(req: NextRequest) {
   const hostname = extractFaviconHostname(req.nextUrl.searchParams.get('domain'))
   if (!hostname) return NextResponse.json({ error: '缺少有效的 domain 参数' }, { status: 400 })

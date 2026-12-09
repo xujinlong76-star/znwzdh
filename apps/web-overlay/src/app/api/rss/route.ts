@@ -23,8 +23,8 @@ import { looksLikeFeed, parseFeed, type ParsedFeedItem } from '@/lib/modular/fee
  */
 
 // nodejs：SSRF 防护需要 node:dns 做解析后 IP 校验，edge runtime 不具备该能力
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const FETCH_TIMEOUT_MS = 8_000
 const MAX_BYTES = 512 * 1024
@@ -43,12 +43,14 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
 
+// 读 RSS 缓存，命中返回缓存条目
 function cacheGet(key: string): CacheEntry | undefined {
   const hit = cache.get(key)
   if (!hit) return undefined
   return hit
 }
 
+// 写 RSS 缓存，满了按 FIFO 丢最早的一条
 function cachePut(key: string, entry: CacheEntry): void {
   if (cache.size >= MAX_ENTRIES) {
     // 简单 FIFO 淘汰：Map 保持插入顺序，丢最早的一个
@@ -58,12 +60,14 @@ function cachePut(key: string, entry: CacheEntry): void {
   cache.set(key, entry)
 }
 
+// 取客户端 IP（优先 x-forwarded-for 首个），用于限流
 function clientKey(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for')
   const first = forwarded?.split(',')[0]?.trim()
   return first || request.headers.get('x-real-ip') || 'unknown'
 }
 
+// 固定窗口限流：超量返回 true，桶表满时先清过期桶
 function rateLimited(key: string): boolean {
   const now = Date.now()
   const bucket = rateBuckets.get(key)
@@ -82,10 +86,15 @@ function rateLimited(key: string): boolean {
   return bucket.used > RATE_MAX
 }
 
+// 返回统一格式的 RSS 错误 JSON
 function fail(reason: string, message: string, status: number, extra: Record<string, unknown> = {}) {
   return NextResponse.json({ ok: false, reason, message, ...extra }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
+/**
+ * GET /api/rss：代理拉取指定 RSS/Atom 订阅。
+ * SSRF 防护 + 限流 + 缓存，fresh=1 强制刷新。
+ */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams
   const raw = (sp.get('url') ?? '').trim()
@@ -174,16 +183,19 @@ function staleExtra(hit?: CacheEntry): Record<string, unknown> {
   return { stale: true, staleAt: hit.at, items, feedTitle: hit.body.feedTitle ?? null }
 }
 
+// 有陈旧缓存时上游失败仍返回 200，否则 502
 function statusForStale(hit?: CacheEntry): number {
   return staleExtra(hit).stale ? 200 : 502
 }
 
+// 按错误名区分超时与网络失败
 function staleReason(err: unknown): string {
   const name = err instanceof Error ? err.name : ''
   if (name === 'TimeoutError' || name === 'AbortError') return 'timeout'
   return 'network'
 }
 
+// 上游失败且无可用缓存时的中文原因
 function staleFailedMessage(err: unknown): string {
   if (staleReason(err) === 'timeout') return '订阅源在 8 秒内没有响应'
   return '无法连接订阅源（DNS 失败、连接被拒或 TLS 异常）'

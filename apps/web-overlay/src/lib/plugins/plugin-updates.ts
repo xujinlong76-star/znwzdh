@@ -14,7 +14,7 @@
 import { comparePluginVersions } from './plugin-manifest'
 
 /** 批量更新 / 提醒只需要这四个字段，调用方传完整条目也行。 */
-export interface PluginVersionRef {
+interface PluginVersionRef {
   slug: string
   name: string
   version: string
@@ -75,7 +75,7 @@ export function buildPluginUpdateReminder<T extends PluginVersionRef>(
   }
 }
 
-export interface BatchUpdateFailure<T> {
+interface BatchUpdateFailure<T> {
   item: T
   error: string
 }
@@ -112,7 +112,7 @@ export async function runBatchUpdate<T>(
   return { succeeded, failed }
 }
 
-export interface BatchUpdateReceipt<T> {
+interface BatchUpdateReceipt<T> {
   /** 横幅文案：成功数、失败数与失败插件名一次说清（回执）。 */
   message: string
   /** 是否全部成功（调用方据此决定横幅要不要挂「重试」）。 */

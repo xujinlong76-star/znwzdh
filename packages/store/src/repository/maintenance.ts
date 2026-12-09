@@ -1,9 +1,11 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { readWithDbGate, writeWithDbGate } from "../db-access.ts";
 import type {
   MaintenanceStatus,
 } from "./records.ts";
 
+/** 维护体检：sqlite 跑 integrity_check + 页统计，pg 只做连通探针；失败时 integrity 带 error 前缀。 */
 export async function maintenanceCheck(repo: Repository): Promise<MaintenanceStatus> {
   let integrity = "ok";
   let pageCount: number | undefined;
@@ -14,12 +16,12 @@ export async function maintenanceCheck(repo: Repository): Promise<MaintenanceSta
     const sqlite = repo.db.sqlite;
     try {
       const metrics = await readWithDbGate(repo.db, () => {
-        const check = sqlite.prepare("PRAGMA integrity_check(1)").get() as any;
+        const check = sqlite.prepare("PRAGMA integrity_check(1)").get() as DbRow | undefined;
         return {
           integrity: String(check?.["integrity_check"] ?? "ok"),
-          pageCount: Number((sqlite.prepare("PRAGMA page_count").get() as any)?.["page_count"] ?? 0),
-          pageSize: Number((sqlite.prepare("PRAGMA page_size").get() as any)?.["page_size"] ?? 4096),
-          freePages: Number((sqlite.prepare("PRAGMA freelist_count").get() as any)?.["freelist_count"] ?? 0),
+          pageCount: Number((sqlite.prepare("PRAGMA page_count").get() as DbRow | undefined)?.["page_count"] ?? 0),
+          pageSize: Number((sqlite.prepare("PRAGMA page_size").get() as DbRow | undefined)?.["page_size"] ?? 4096),
+          freePages: Number((sqlite.prepare("PRAGMA freelist_count").get() as DbRow | undefined)?.["freelist_count"] ?? 0),
         };
       });
       integrity = metrics.integrity;
@@ -52,6 +54,7 @@ export async function maintenanceCheck(repo: Repository): Promise<MaintenanceSta
   };
 }
 
+// 执行一条 sqlite 语句：兼容同步与异步两种 exec 形态
 async function execSqlite(sqlite: NonNullable<Repository["db"]["sqlite"]>, sql: string): Promise<void> {
   const maybe = sqlite.exec(sql);
   if (maybe && typeof (maybe as Promise<unknown>).then === "function") await maybe;
@@ -83,6 +86,7 @@ async function withSqliteMaintenance<T>(
   });
 }
 
+/** 整理数据库：sqlite 跑 VACUUM，pg 跑 ANALYZE；失败返回 ok:false 而不抛错。 */
 export async function vacuumDatabase(repo: Repository): Promise<{ ok: boolean; tookMs: number; message: string }> {
   const t0 = Date.now();
   try {
@@ -99,6 +103,7 @@ export async function vacuumDatabase(repo: Repository): Promise<{ ok: boolean; t
   }
 }
 
+/** 优化 FTS5 索引：无 sites_fts 表时跳过（skipped:true）；失败返回 ok:false。 */
 export async function optimizeFts(repo: Repository): Promise<{ ok: boolean; tookMs: number; skipped?: boolean }> {
   const t0 = Date.now();
   if (repo.db.dialect === "sqlite" && repo.db.sqlite) {
@@ -117,6 +122,7 @@ export async function optimizeFts(repo: Repository): Promise<{ ok: boolean; took
   return { ok: true, tookMs: Date.now() - t0 };
 }
 
+// WAL 检查点（默认 passive 模式）；非 sqlite 库直接返回 ok
 export async function checkpointWal(repo: Repository, mode: "passive" | "full" | "restart" | "truncate" = "passive"): Promise<{ ok: boolean; tookMs: number; logSize?: number }> {
   const t0 = Date.now();
   if (repo.db.dialect === "sqlite" && repo.db.sqlite) {
@@ -124,7 +130,7 @@ export async function checkpointWal(repo: Repository, mode: "passive" | "full" |
     try {
       const upper = mode.toUpperCase();
       const res = await withSqliteMaintenance(repo, () =>
-        sqlite.prepare("PRAGMA wal_checkpoint(" + upper + ")").get() as any,
+        sqlite.prepare("PRAGMA wal_checkpoint(" + upper + ")").get() as DbRow | undefined,
       );
       return {
         ok: true,

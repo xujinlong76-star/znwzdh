@@ -33,6 +33,7 @@ type ViewState = 'loading' | 'ready' | 'error'
 
 const PAGE_SIZE = 20
 
+// 通知时间格式化为中文日期时间（Asia/Shanghai）。
 function formatTime(ts: number): string {
   if (!ts) return ''
   try {
@@ -42,6 +43,11 @@ function formatTime(ts: number): string {
   }
 }
 
+/**
+ * 通知中心页：分页加载通知、未读数与插件更新提醒。
+ *
+ * 数据来源：/api/me/notifications；匿名用户无通知，直接给空列表。
+ */
 export default function NotificationsPage() {
   const { toast } = useToast()
   const identityReady = useIdentityReady()

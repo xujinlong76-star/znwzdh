@@ -8,7 +8,7 @@
  *  2. 主次 CTA 视觉层级：今天的三件事仅第一条未完成任务的按钮升级为实心强调色 Primary CTA，
  *     其余未完成任务保持浅灰描边次级按钮（Secondary Ghost），已完成项展示温和绿色徽标；
  *  3. 克制强调色点亮可领取态「全清宝箱」按钮（带微妙光泽与轻呼吸态），支持从外部
- *     `/me/growth?openChest=1` 自动触发开箱；
+ *     `/me/growth` 带 openChest=1 回流时自动触发开箱；
  *  4. 联动减负说明：明示完成同一动作自动同步推进今日、本周与新手多条进度；
  *  5. 本周任务「满格一天 X/120」补齐无障碍 ? Hover+Focus Tooltip，清晰拆解 120 XP 凑单路径。
  */
@@ -50,6 +50,7 @@ function TaskGoButton({ id, variant = 'secondary' }: { id: string; variant?: 'pr
   )
 }
 
+// 每周任务帮助气泡：问号按钮，悬停 / 点击出说明
 function WeeklyHelpTip({ label, content }: { label: string; content: ReactNode }) {
   return (
     <Tooltip delayDuration={150}>
@@ -57,7 +58,7 @@ function WeeklyHelpTip({ label, content }: { label: string; content: ReactNode }
         <button
           type="button"
           aria-label={label}
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border/80 bg-background/80 text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-amber-500/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/80 bg-background/80 text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-amber-500/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           ?
         </button>
@@ -73,6 +74,7 @@ function WeeklyHelpTip({ label, content }: { label: string; content: ReactNode }
   )
 }
 
+// 任务进度行：完成打勾、进度条与经验；满格任务附凑单路径说明
 function ProgressRow({
   id,
   title,
@@ -109,7 +111,7 @@ function ProgressRow({
                   <div className="space-y-1">
                     <p className="font-semibold text-foreground">单日 120 XP 轻松凑单路径</p>
                     <p>
-                      · 每日到访 +5 + 专注浏览 30 分钟 +30<br />
+                      · 每日到访 +5 + 专注浏览前 30 分钟 +30（之后无上限继续挂机）<br />
                       · 今天的三件事全部完成 +30<br />
                       · 开启每日全清宝箱 +20~35<br />
                       · 浏览新分类 / 收藏站点 / 首次体验功能 +20~40
@@ -146,6 +148,13 @@ function ProgressRow({
   )
 }
 
+/**
+ * 成长任务面板：今天三件事、每周任务、新手任务与回归礼包；三件做完可开每日宝箱。
+ * @param profile 成长档案
+ * @param onGoToGuide 跳转指南 Tab 回调
+ * @param autoOpenChestToken 外部回流自动开箱令牌
+ * @returns 任务面板
+ */
 export function GrowthTasks({
   profile,
   onGoToGuide,
@@ -202,6 +211,7 @@ export function GrowthTasks({
     }
   }, [autoOpenChestToken, daily.chestAvailable, openChest])
 
+  // 渲染新手任务横幅（置顶版或归档版）
   const renderRookieBanner = (isPinnedTop: boolean) => (
     <div
       data-rookie-section={isPinnedTop ? 'pinned-top' : 'archived-bottom'}
@@ -423,7 +433,7 @@ export function GrowthTasks({
                   <button
                     type="button"
                     aria-label="宝箱规则说明"
-                    className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="flex h-4 w-4 items-center justify-center rounded-full border border-border-strong text-[10px] font-semibold leading-none">
                       ?

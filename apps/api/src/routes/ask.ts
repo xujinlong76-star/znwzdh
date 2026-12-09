@@ -21,6 +21,7 @@
  *    动画，也不要让未校验的引用先行出场。
  */
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { sendError } from "../error-envelope.ts";
 import { z } from "zod";
 import { isUpstreamCancelNotice, LlmError } from "@navhub/ai";
 import type { CopilotFrame } from "@navhub/core";
@@ -125,29 +126,40 @@ export async function requireAskIdentity(
   req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<string | null> {
-  const identity = askIdentityOf(req);
+  const identity = await optionalAskIdentity(ctx, req);
   if (!identity) {
     reply.code(401);
     return null;
   }
+  return identity;
+}
+
+/**
+ * 可选身份（U-7 对比双模式）：与 requireAskIdentity 同口径判定，
+ * 但不写 reply 状态——匿名调用方拿到 null 后走公开路径，
+ * 而不是被 401 挡下。判定顺序与 require 版逐条一致：
+ * 无身份 / 身份不可信 / 鉴权开启且 kind 为 anonymous → null。
+ */
+export async function optionalAskIdentity(
+  ctx: AppContext,
+  req: FastifyRequest,
+): Promise<string | null> {
+  const identity = askIdentityOf(req);
+  if (!identity) {
+    return null;
+  }
   // 可信判定走 identityTrusted（签名/持票轴）；业务身份用 askIdentityOf。
   if (!identityTrusted(ctx, req as never)) {
-    reply.code(401);
     return null;
   }
   if (ctx.config.authRequired && (req as { auth?: { kind?: string } }).auth?.kind === "anonymous") {
-    reply.code(401);
     return null;
   }
   return resolveCanonicalIdentity(ctx, identity);
 }
 
-function unauthorizedBody() {
-  return {
-    ok: false,
-    error: "UNAUTHORIZED",
-    message: "问问我的收藏只对登录用户开放，请先登录后再提问。",
-  };
+function unauthorizedBody(reply: FastifyReply) {
+  return sendError(reply, 401, "UNAUTHORIZED", "问问我的收藏只对登录用户开放，请先登录后再提问。");
 }
 
 export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -162,7 +174,7 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = await requireAskIdentity(ctx, req, reply);
-      if (!identity) return unauthorizedBody();
+      if (!identity) return unauthorizedBody(reply);
       const favorites = await ctx.repo.listFavorites(identity);
       const sites = await ctx.repo.getSitesByIds(favorites.map((f) => f.siteId));
       const titles: string[] = [];
@@ -189,18 +201,14 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     async (req, reply) => {
       const parsed = askSchema.safeParse(req.body);
       if (!parsed.success) {
-        reply.code(400);
-        return {
-          error: "INVALID_REQUEST",
-          message: parsed.error.issues[0]?.message || "请求参数错误",
-        };
+        return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const question = parsed.data.question.trim();
       const history = sanitizeAskHistory(parsed.data.history);
       const startedAt = Date.now();
 
       const identity = await requireAskIdentity(ctx, req, reply);
-      if (!identity) return unauthorizedBody();
+      if (!identity) return unauthorizedBody(reply);
 
       const llm = await resolveLlm(ctx, identity);
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });

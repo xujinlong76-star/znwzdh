@@ -56,6 +56,11 @@ const STATUS_META: Record<
   quarantined: { label: '安全隔离', className: 'text-destructive-text border-destructive/30 bg-destructive/5', icon: ShieldAlert },
 }
 
+/**
+ * 我的插件（作者中心）页：分页取本人插件，支持加载更多。
+ *
+ * 数据来源：客户端 fetchMyPlugins（按浏览器身份取本人插件）。
+ */
 export default function MyPluginsPage() {
   const identity = useMemo(() => getIdentity(), [])
   // 列表三态共用一份快照：取数失败时不写空兜底（见 applyMarketplaceListLoad），

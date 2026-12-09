@@ -1,3 +1,4 @@
+import { cacheLife } from 'next/cache'
 /**
  * 首页影院区首张海报的服务端读取（升级第 1 条：影院区 LCP）。
  *
@@ -16,6 +17,7 @@ import { join } from 'node:path'
 
 import type { DramaPoster } from '@/lib/drama-sites'
 
+// 类型守卫：未知值是否为剧集海报文案 JSON（key/title/宽高/非空 data 齐全）
 function isDramaPoster(value: unknown): value is DramaPoster {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -39,11 +41,14 @@ const CANDIDATES = [
 let cached: Promise<DramaPoster | null> | null = null
 
 /** 首张海报（posters[0]），读不到返回 null（调用方退化为客户端 fetch）。 */
-export function getFirstDramaPoster(): Promise<DramaPoster | null> {
+export async function getFirstDramaPoster(): Promise<DramaPoster | null> {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   if (!cached) cached = readFirstPoster()
   return cached
 }
 
+// 按候选路径顺序读第一张剧集海报文案 JSON；读到文件但形状不对即返回 null，不再试下一路径
 async function readFirstPoster(): Promise<DramaPoster | null> {
   for (const rel of CANDIDATES) {
     let raw: string

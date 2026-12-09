@@ -10,9 +10,15 @@ interface SpeculativeIntentCardProps {
   result: SpeculativeIntentResult
 }
 
+/**
+ * 推测意图卡片：识别输入里的命令意图（cron/jwt/cURL 等）并展示可复制结果。
+ * @param result 推测结果
+ * @returns 推测意图卡片
+ */
 export function SpeculativeIntentCard({ result }: SpeculativeIntentCardProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
+  // 复制推测结果：先确认写入成功再显示「已复制」
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
     const textToCopy = result.copyValue || result.previewValue
@@ -23,6 +29,7 @@ export function SpeculativeIntentCard({ result }: SpeculativeIntentCardProps) {
     setTimeout(() => setCopyState('idle'), 2000)
   }
 
+  // 按意图类型渲染图标
   const getIcon = () => {
     switch (result.type) {
       case 'cron':
@@ -65,7 +72,7 @@ export function SpeculativeIntentCard({ result }: SpeculativeIntentCardProps) {
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-foreground truncate">{result.title}</span>
               <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-mono font-medium">
-                0-RTT 推测执行
+                即输即算
               </span>
             </div>
             <p className="text-xs text-muted-foreground truncate mt-0.5">{result.subtitle}</p>

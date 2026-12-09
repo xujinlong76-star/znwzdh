@@ -163,6 +163,29 @@ describe("Next-Gen 3.0: 3. 自适应推测性预渲染 (Speculative Pre-renderin
     expect(fallbacks).toContain('<link rel="prerender" href="https://react.dev" />');
     expect(fallbacks).toContain('<link rel="prefetch" href="https://vuejs.org" />');
   });
+
+  it("R17：脚本串转义 </script>，fallback 标签转义属性界定符", () => {
+    // URL 里含 </script>：裸 JSON.stringify 会让注入 <script> 的调用方越狱
+    const hostile = compileSpeculationRules([
+      { url: "https://example.com/a</script><script>alert(1)</script>", confidence: 0.95, predictedArrivalMs: 100 },
+    ]);
+    expect(hostile).toBeTruthy();
+    const scriptText = renderSpeculationRulesScript(hostile!);
+    expect(scriptText).not.toContain("</script>");
+    expect(scriptText).toContain("\\u003c/script\\u003e");
+    // JSON.parse 回来与原文一致（转义只防注入，不改语义）
+    expect(JSON.parse(scriptText)).toEqual(hostile);
+
+    // 查询串里的 " 不会被 URL 解析器百分号编码：必须转成 &quot; 否则打破 href="…"
+    const quoted = compileSpeculationRules([
+      { url: 'https://example.com/?a="><svg onload=alert(1)>', confidence: 0.95, predictedArrivalMs: 100 },
+    ]);
+    const tags = generateFallbackLinkTags(quoted!);
+    expect(tags).toHaveLength(1);
+    expect(tags[0]).not.toContain('"><svg');
+    expect(tags[0]).toContain("&quot;");
+    expect(tags[0]).toContain("&lt;svg");
+  });
 });
 
 describe("Next-Gen 3.0: 4. AI 自动嗅探与智能动态元数据守护自愈机制 (Autonomous Healing)", () => {

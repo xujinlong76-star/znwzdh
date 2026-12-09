@@ -37,6 +37,7 @@ import {
     FileText,
 } from 'lucide-react'
 
+// 视频分类子项缩略图：B 站防盗链走代理，失败显示“无图”
 function CategoryVideoThumbnail({ item }: { item: NavigationSubItem }) {
     const [hasError, setHasError] = useState(false)
     const [useProxy, setUseProxy] = useState(false)
@@ -76,6 +77,10 @@ function CategoryVideoThumbnail({ item }: { item: NavigationSubItem }) {
     )
 }
 
+/**
+ * 视频子分类条目管理页：当前子分类下的视频增删改与锁定。
+ * 数据来自 /api/videos/:id。
+ */
 export default function SubCategoryVideoItemsPage() {
     const params = useParams<{ id: string; categoryId: string }>()
     // 依赖数组里只放**简单标识符**：React Compiler 不接受 `params?.id` 这种
@@ -99,6 +104,7 @@ export default function SubCategoryVideoItemsPage() {
     const [loadError, setLoadError] = useState<unknown>(null)
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
 
+    // 拉取当前视频分类导航数据
     const fetchNavigation = async () => {
         setIsLoading(true)
         try {
@@ -173,6 +179,7 @@ export default function SubCategoryVideoItemsPage() {
         return filteredItems.slice(start, start + pageSize)
     }, [filteredItems, currentPage, pageSize])
 
+    // 向当前视频子分类新增一个视频
     const addItem = async (values: NavigationSubItem) => {
         try {
             if (!params?.id || !params?.categoryId) throw new Error('缺少必要分类标识')
@@ -202,6 +209,7 @@ export default function SubCategoryVideoItemsPage() {
         }
     }
 
+    // 更新指定下标的视频
     const updateItem = async (index: number, values: NavigationSubItem) => {
         try {
             if (!params?.id || !params?.categoryId) throw new Error('缺少必要分类标识')
@@ -232,6 +240,7 @@ export default function SubCategoryVideoItemsPage() {
         }
     }
 
+    // 删除指定下标的视频
     const deleteItem = async (index: number) => {
         try {
             if (!params?.id || !params?.categoryId) throw new Error('缺少必要分类标识')
@@ -261,6 +270,7 @@ export default function SubCategoryVideoItemsPage() {
         }
     }
 
+    // 切换视频的锁定态：锁定后免于自动轮换替换
     const toggleItemPin = async (index: number, item: NavigationSubItem) => {
         const currentlyPinned = Boolean(item.videoConfig?.pinned)
         const updatedItem: NavigationSubItem = {
@@ -296,8 +306,8 @@ export default function SubCategoryVideoItemsPage() {
         const notice = describeDegrade(loadError)
         return (
             <div role="status" className="mx-auto max-w-xl rounded-md border border-red-200 bg-red-50 px-6 py-16 text-center dark:border-red-900 dark:bg-red-950/20">
-                <h2 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h2>
-                <p className="mb-6 text-sm text-red-600 dark:text-red-400">{notice.message}</p>
+                <h1 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h1>
+                <p className="mb-6 text-sm text-destructive-text">{notice.message}</p>
                 <Button variant="outline" onClick={() => void fetchNavigation()}>重试</Button>
             </div>
         )
@@ -307,7 +317,7 @@ export default function SubCategoryVideoItemsPage() {
         return (
             <div className="p-8 text-center space-y-4">
                 <p className="text-muted-foreground">子分类不存在</p>
-                <Button variant="outline" onClick={() => router.push(`/admin/videos/${params.id}/categories`)}>
+                <Button variant="outline" onClick={() => router.push(`/admin/videos/${paramsId}/categories`)}>
                     返回二级分类列表
                 </Button>
             </div>
@@ -324,7 +334,7 @@ export default function SubCategoryVideoItemsPage() {
                             视频管理
                         </Link>
                         <span>/</span>
-                        <Link href={`/admin/videos/${navigation?.id ?? params.id}/categories`} className="hover:text-foreground transition-colors">
+                        <Link href={`/admin/videos/${navigation?.id ?? paramsId}/categories`} className="hover:text-foreground transition-colors">
                             {navigation?.title ?? '视频分类'}
                         </Link>
                         <span>/</span>
@@ -335,7 +345,7 @@ export default function SubCategoryVideoItemsPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 -ml-2"
-                            onClick={() => router.push(`/admin/videos/${navigation?.id || params.id}/categories`)}
+                            onClick={() => router.push(`/admin/videos/${navigation?.id || paramsId}/categories`)}
                             title="返回二级分类列表"
                         >
                             <ArrowLeft className="h-4 w-4" />
@@ -356,7 +366,7 @@ export default function SubCategoryVideoItemsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => router.push(`/admin/videos/${navigation?.id ?? params.id}/items`)}
+                        onClick={() => router.push(`/admin/videos/${navigation?.id ?? paramsId}/items`)}
                         className="text-xs h-9 gap-1.5"
                     >
                         <Layers className="h-3.5 w-3.5 text-primary" />

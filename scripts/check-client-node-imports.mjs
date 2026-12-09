@@ -82,6 +82,7 @@ const EXCEPTIONS = [];
  */
 export function maskTypeOnlyImports(text) {
   const lines = text.split("\n");
+  // 算一行代码的大括号净增量（{ +1，} -1）
   const braceDelta = (line) => {
     let d = 0;
     for (const ch of line) {
@@ -131,6 +132,7 @@ export function hasUseClientDirective(text) {
  * 规则只能靠真的往仓库里塞一条例外来测——那正是它会烂尾的方式。
  */
 export function analyzeSources(contents, { exceptions = EXCEPTIONS } = {}) {
+  // 判断文件内容缓存里是否有指定路径
   const has = (p) => contents.has(p);
   const roots = [];
   for (const [path, text] of contents) {
@@ -160,6 +162,7 @@ export function analyzeSources(contents, { exceptions = EXCEPTIONS } = {}) {
     }
   }
 
+  // 沿父链回溯，返回从入口到指定文件的引入链
   const chainOf = (file) => {
     const chain = [file];
     let cur = file;
@@ -208,6 +211,7 @@ function readTree(ref) {
 /** 工作区模式：递归读目录。只用于本地排查，钩子与 CI 都走 ref 模式。 */
 function readWorkingTree() {
   const contents = new Map();
+  // 递归读入源码目录下的源码文件内容（相对路径为键），不存在的目录直接返回
   const walk = (absDir, relDir) => {
     if (!existsSync(absDir)) return;
     for (const entry of readdirSync(absDir, { withFileTypes: true })) {
@@ -230,10 +234,15 @@ export function run({ ref = "HEAD", workingTree = false } = {}) {
   return { contents, result: analyzeSources(contents) };
 }
 
+// 把引入链格式化成带 'use client' 入口标注的多行文本
 function formatChain(chain) {
   return chain.map((f, i) => (i === 0 ? `${f}  ← 'use client' 入口` : f)).join("\n      →  ");
 }
 
+/**
+ * 入口：扫描 'use client' 闭包里的 node 内建引用并判红（违规或陈旧例外都算问题）。
+ * 只读扫描，不改代码；门禁本身跑不起来返回 2。
+ */
 function main(argv) {
   const asJson = argv.includes("--json");
   const refIdx = argv.indexOf("--ref");

@@ -3,7 +3,7 @@ import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
 import type { NavigationData } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 把指定导航分类移到首/末位（管理端 NavigationCard 的「置顶 / 置底」按钮）。
@@ -48,6 +48,9 @@ async function move(request: Request, args: { params: Promise<{ id: string }> },
 
 
 
+/**
+ * POST /api/navigation/[id]/move-to-top：把导航项移到首位（见 move）。
+ */
 export async function POST(request: Request, args: { params: Promise<{ id: string }> }) {
   return move(request, args, 'top')
 }

@@ -62,11 +62,21 @@ process.on("exit", () => {
   console.log("[verify] 绿灯仅表示「已计入项退出码 0」，不代表全覆盖通过。");
 });
 
+/**
+ * 命令源（R15 安全边界）：
+ * - `cmd` 恒为 `"node"`，`args` 恒为仓库内固定脚本路径：不走 shell、
+ *   不存在命令注入面（shell:true 曾只为图方便，已去掉）。
+ * - 另见 repro-ci.mjs / verify-guard.mjs / typecheck-attribution.mjs：
+ *   那三处语义上就是「执行一段 shell 命令串」，保留 shell:true，
+ *   但只接受受信来源（仓库内 workflow/配置，或操作者自己的 CLI 参数），
+ *   并对解析结果做白名单校验。
+ */
+// 跑一档门禁：子进程失败立即以其退出码结束整个 verify（不继续往下跑）。
 function run(label, cmd, args, options = {}) {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: ${label}`);
   console.log(`[verify] ----------------------------------------------------`);
-  const res = spawnSync(cmd, args, { stdio: "inherit", shell: true, env, ...options });
+  const res = spawnSync(cmd, args, { stdio: "inherit", env, ...options });
   if (res.status !== 0) {
     console.error(`\n❌ [verify] 门禁在以下步骤失败 (exit ${res.status}): ${label}`);
     console.error(`[verify] 已完成 ${passed.length} 项；本次没有「全部通过」这回事。`);
@@ -75,6 +85,7 @@ function run(label, cmd, args, options = {}) {
   passed.push(label);
 }
 
+// 记一档跳过：只打印原因并登记，不算通过也不算失败。
 function skip(label, reason) {
   console.log(`\n[verify] 跳过 ${label}：${reason}\n`);
   skipped.push({ label, reason });
@@ -120,6 +131,7 @@ function skip(label, reason) {
  * ------------------------------------------------------------------ */
 const CHANGED_MODE = process.argv.includes("--changed");
 
+// 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单：git 失败时返回空清单。
 function changedFiles() {
   try {
     const base = process.env.VERIFY_BASE || "HEAD";
@@ -131,6 +143,7 @@ function changedFiles() {
 }
 
 const CHANGED = CHANGED_MODE ? changedFiles() : null;
+// 判断改动文件里是否有人以前缀开头（供 --changed 模式的条件门禁）。
 const touches = (prefix) => (CHANGED ?? []).some((f) => f.startsWith(prefix));
 
 /** 代码或测试改动才可能影响文本不变量守卫；纯文档改动不必为它付 10 秒 */
@@ -143,6 +156,7 @@ const GUARD_INPUT_PREFIXES = [
   "packages/",
   "extensions/",
 ];
+// 判断改动是否触及文本不变量守卫的输入面（源码与测试目录）；纯文档改动不触发。
 const touchesGuardInputs = () => (CHANGED ?? []).some((f) => GUARD_INPUT_PREFIXES.some((p) => f.startsWith(p)));
 
 /**
@@ -189,6 +203,7 @@ function gate(label, cmd, args, shouldRun, options) {
   else skip(label, `--changed：本次改动未触及相关文件（${CHANGED.length} 个变更）`);
 }
 
+// 守卫档：组件 props 契约 + 全库文本不变量（GUARD_TESTS 清单）。
 function runGuardTier() {
   run("组件 props 契约", "node", ["scripts/check-component-contracts.mjs"]);
   run(`全库文本不变量（${GUARD_TESTS.length} 个文件）`, "node", [...VITEST_ARGV, ...GUARD_TESTS]);
@@ -212,6 +227,9 @@ function runStandardTier() {
   // 手写数字长期漂移（778 文件 vs 实际 1000+、654 测试文件 vs 937），没有任何脚本核对。
   // 秒级静态计数，漂移即红；数字统一由 docs/metrics.json 生成，文档只引用不手写。
   run("文档数字一致性", "node", ["scripts/gen-docs-metrics.mjs", "--check"]);
+  // 全量文件索引一致性（2026-12-04 文档对齐）：CODEBASE_FILE_INDEX.md 曾手工维护
+  // 851 条、与实物差一个数量级且无门禁；改为 git ls-files 生成物后在此兜住漂移。
+  run("文档文件索引一致性", "node", ["scripts/gen-file-index.mjs", "--check"]);
   // 任务类型 × 手动入口 × 调度档位对照表：由 jobs.ts 与 admin/jobs 页面生成，
   // 写回 docs/wiki/09-run-and-test.md 的 BEGIN/END 节。改 JOB_KINDS / KIND_CONFIG
   // 而不重跑生成器时这里判红；sha 行在 --check 里归一化，不会每 commit 假红。
@@ -241,10 +259,12 @@ function runStandardTier() {
   run("依赖边界（vendored 底座 / 分层单向）", "node", ["scripts/check-import-boundaries.mjs"]);
   run("同构副本一致性", "node", ["scripts/sync-vendored.mjs", "--check"]);
   gate("core 镜像一致", "node", ["scripts/sync-core-mirrors.mjs", "--check"], touches("packages/core/src/") || touches("apps/web-overlay/src/lib/"));
-  // 生成链第 4 条：REST 契约。CI 的 check:generated 覆盖 4 条链，而这里原本只登记了 3 条
+  // 生成链第 4 条：REST 契约。CI 的 check:generated 覆盖 6 条链，而这里原本只登记了 3 条
   // （core 镜像 / 路由策略 / overlay 镜像）——本机能一路绿，推上去才在 CI 的 REST 链红。
-  // 与 check-generated-all.mjs:25-50 的四链清单保持同口径。
+  // 与 check-generated-all.mjs 的 CHAINS 清单保持同口径：同构副本由上方的 run 覆盖，
+  // 插件清单由下方的 gate 覆盖。
   gate("REST 契约一致", "node", ["scripts/generate-rest-contract-types.mjs", "--check"], touches("apps/api/src/routes/") || touches("packages/core/src/"));
+  gate("插件清单一致", "node", ["scripts/sync-manifest-parity.mjs", "--check"], touches("packages/core/src/plugin-manifest.ts") || touches("apps/web-overlay/src/lib/plugins/plugin-manifest.ts"));
   gate("扩展校验", "node", ["scripts/check-extensions.mjs"], touches("extensions/"));
   // 后端 lint 已是硬门禁（error + --max-warnings 0），必须进这条链：
   // 只在 CI 单独跑的规则等于没有规则，本地会一路绿灯直到推上去才红。
@@ -314,7 +334,7 @@ function runFullTests() {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: 全量测试`);
   console.log(`[verify] ----------------------------------------------------`);
-  const first = spawnSync("node", VITEST_ARGV, { stdio: "pipe", shell: true, env, encoding: "utf8" });
+  const first = spawnSync("node", VITEST_ARGV, { stdio: "pipe", env, encoding: "utf8" });
   const out1 = (first.stdout ?? "") + (first.stderr ?? "");
   process.stdout.write(out1);
 
@@ -334,7 +354,7 @@ function runFullTests() {
   console.log(`\n[verify] 全量测试首轮 ${failed.length} 个文件红；只重跑这些文件判定是抖动还是真回归：`);
   for (const f of failed) console.log(`[verify]   · ${f}`);
 
-  const retryOk = failed.length > 0 && spawnSync("node", [...VITEST_ARGV, ...failed], { stdio: "inherit", shell: true, env }).status === 0;
+  const retryOk = failed.length > 0 && spawnSync("node", [...VITEST_ARGV, ...failed], { stdio: "inherit", env }).status === 0;
   const verdict = decideTestOutcome({ firstOk, failedFiles: failed, retryOk });
 
   if (verdict.kind === "flaky") {
@@ -377,6 +397,7 @@ else runStandardTier();
 
 printSummary();
 
+// 打印三态汇总：通过 / 跳过（未执行）/ 未覆盖三类分开报，不报“100% 通过”。
 function printSummary() {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 通过 ${passed.length} 项：${passed.join("、")}`);

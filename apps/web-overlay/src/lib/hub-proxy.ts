@@ -51,12 +51,14 @@ export const DEFAULT_AI_UPSTREAM_TIMEOUT_MS = 120_000
 export const MAX_UPSTREAM_RESPONSE_BYTES = 32 * 1024 * 1024
 
 export class UpstreamBodyTooLargeError extends Error {
+  // 构造响应体超限错误：消息里带字节上限
   constructor(readonly maxBytes: number) {
     super(`响应体超过上限（${maxBytes} bytes）`)
     this.name = 'UpstreamBodyTooLargeError'
   }
 }
 
+// 校验上游声明的 content-length：超过上限直接抛超限错误（流式读之前先拦）
 function assertDeclaredLength(headers: Headers, maxBytes: number): void {
   const declared = Number(headers.get('content-length'))
   if (Number.isFinite(declared) && declared > maxBytes) throw new UpstreamBodyTooLargeError(maxBytes)
@@ -98,6 +100,28 @@ export async function readBodyLimited(
   return out
 }
 
+/**
+ * 有界读 Response（SSRF-26 补丁）：首选流式有界读；无 body 流时按 arrayBuffer /
+ * json 兜底——测试 mock 与部分实现只提供 json/arrayBuffer，没有 ReadableStream。
+ * 生产路径（undici）恒走流式分支，上限始终生效；兜底分支读后按字节数卡上限，
+ * 仍抛 UpstreamBodyTooLargeError。json 兜底只对 JSON 响应有意义（调用方随后
+ * JSON.parse），非 JSON 响应不要走这条分支。
+ */
+export async function readResponseLimited(res: Response, maxBytes: number): Promise<Uint8Array> {
+  if (res.body) return readBodyLimited(res.body, maxBytes, res.headers)
+  if (typeof res.arrayBuffer === 'function') {
+    const buf = new Uint8Array(await res.arrayBuffer())
+    if (buf.byteLength > maxBytes) throw new UpstreamBodyTooLargeError(maxBytes)
+    return buf
+  }
+  if (typeof res.json === 'function') {
+    const buf = new TextEncoder().encode(JSON.stringify(await res.json()))
+    if (buf.byteLength > maxBytes) throw new UpstreamBodyTooLargeError(maxBytes)
+    return buf
+  }
+  return new Uint8Array()
+}
+
 /** SSE 有界透传：不缓冲全文，但累计字节超限时终止下游并取消上游。 */
 export function limitResponseStream(
   body: ReadableStream<Uint8Array> | null,
@@ -109,6 +133,7 @@ export function limitResponseStream(
   const reader = body.getReader()
   let total = 0
   return new ReadableStream<Uint8Array>({
+    // 限流读取上游响应体：累计超限时报错并取消上游读取，未超限时原样转发数据块
     async pull(controller) {
       try {
         const { done, value } = await reader.read()
@@ -129,12 +154,14 @@ export function limitResponseStream(
         controller.error(error)
       }
     },
+    // 取消上游响应体读取（把取消原因透传给上游 reader）
     cancel(reason) {
       return reader.cancel(reason)
     },
   })
 }
 
+// 字节数组按 UTF-8 解码为字符串
 export function decodeBody(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes)
 }
@@ -167,6 +194,12 @@ const LONG_RUNNING_PLUGIN_ACTIONS = new Set(['ai-audit', 'pre-audit', 'auto-fix'
  */
 const LONG_RUNNING_SITE_ACTIONS = new Set(['radar', 'visual', 'batch-classify'])
 
+/**
+ * 判断是否为长耗时路径：问答 POST、导入导出、批量写入、视频 Copilot 等走 120 秒超时，其余走默认 30 秒。
+ * @param path 路径段数组或路径字符串
+ * @param method 请求方法（不传时按路径收窄判断）
+ * @returns 是否长耗时
+ */
 export function isLongRunningPath(path: string[] | string, method?: string): boolean {
   const segments = (Array.isArray(path) ? path : path.split('/')).filter(Boolean)
   if (segments.length === 0) return false
@@ -219,6 +252,7 @@ export function createDeadline(timeoutMs: number): { signal: AbortSignal; clear:
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   return {
     signal: controller.signal,
+    // 清除长耗时兜底定时器
     clear: () => clearTimeout(timer),
   }
 }
@@ -309,4 +343,153 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
   }
   if (!out['cache-control']) out['cache-control'] = DEFAULT_RESPONSE_CACHE_CONTROL
   return out
+}
+
+// ---------------------------------------------------------------------------
+// CSRF：写请求的集中式 Origin / Referer 校验（R06，2026-12-05 安全审计 W3）。
+//
+// 背景：全部非认证写端点此前没有任何 Origin 校验，唯一屏障是会话 Cookie 的
+// SameSite=Lax。本校验是第一道集中防线，落点是两个 BFF 入口（`/api/hub/*` 的
+// forward 与 `/api/navigation/restore`），一次覆盖经代理可达的全部写路由与
+// 该直连高危端点；敏感写操作再叠加一次性 token（见 `csrf-token.ts`）。
+//
+// 判定规则（按强度排序，先命中的为准）：
+//   1. `Sec-Fetch-Site: cross-site` → 拒绝。现代浏览器对所有跨站请求都发这个头，
+//      是最强的信号；同站/同源请求发 `same-origin`/`same-site`，不受影响。
+//   2. `Origin` 存在 → 必须等于本次请求的源或已配置的可信源，否则拒绝。
+//      浏览器对 POST/PUT/PATCH/DELETE 一律发 Origin，跨站表单同样会发，
+//      所以「存在即校验」就能挡住经典 CSRF；`Origin: null`（沙箱 iframe 等
+//      序列化出的 null 源）不在允许集里，同样拒绝。
+//      回环等价：Next.js 会把回环 hostname（127.0.0.1 / ::1 / localhost）统一
+//      改写成 `localhost`，故 `new URL(request.url).origin` 在本地恒为 localhost，
+//      而浏览器按真实源发 Origin——比对前把回环 hostname 统一归一化（见
+//      `normalizeLoopbackOrigin`），端口仍参与比对。
+//   3. `Origin` 缺失但 `Referer` 存在 → 按 Referer 的源做同一校验。
+//   4. 两者都缺失 → 放行。非浏览器客户端（curl、服务端调用、旧客户端）不发
+//      Origin；把这类请求一律拒绝会打断合法的服务端调用。残余风险是「浏览器
+//      发起却无 Origin/Referer 的写请求」——现代浏览器对写请求必发 Origin，
+//      该口子只对刻意剥离头部的非浏览器调用开放，而那种调用本来就拿不到
+//      受害者的会话 Cookie（SameSite=Lax + HttpOnly），构不成 CSRF。
+//
+// 注意：本校验只看「来源」，不看「身份」。会话校验仍由各路由原有的
+// verifyAdminSession / readServerSession 负责，两道防线缺一不可。
+// ---------------------------------------------------------------------------
+
+/** 写方法集合：GET/HEAD/OPTIONS 是读方法，不进 Origin 校验。 */
+export const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+export function isWriteMethod(method: string | null | undefined): boolean {
+  return WRITE_METHODS.has((method ?? '').toUpperCase())
+}
+
+/**
+ * 从环境变量收可信源（除本次请求自身源之外的放行列表）：
+ *   - `NAVHUB_TRUSTED_ORIGINS`：逗号分隔的完整 origin（如 `https://www.shanyanghu.com`），
+ *     用于多域名部署；非法条目直接丢弃，不报错、不放行。
+ *   - `NAVHUB_SITE_URL`：本站 canonical origin（与 sitemap/OG 同源取值），
+ *     覆盖「反代改写 Host 导致请求源与公网源不一致」的部署。
+ * 默认只放行本次请求的源本身；不配这两个变量就是最严形态。
+ */
+export function trustedOriginsFromEnv(env: Record<string, string | undefined> = process.env): string[] {
+  const out: string[] = []
+  const pushOrigin = (raw: string | undefined): void => {
+    if (!raw) return
+    for (const part of raw.split(',')) {
+      const value = part.trim()
+      if (!value) continue
+      try {
+        out.push(new URL(value).origin)
+      } catch {
+        // 非法 origin 直接丢弃：配置写错时 fail-closed，而不是放宽校验。
+      }
+    }
+  }
+  pushOrigin(env.NAVHUB_TRUSTED_ORIGINS)
+  pushOrigin(env.NAVHUB_SITE_URL)
+  return [...new Set(out)]
+}
+
+export interface WriteOriginCheckInput {
+  /** `Origin` 请求头（可为 null，即缺失）。 */
+  origin: string | null
+  /** `Referer` 请求头（可为 null，即缺失）。 */
+  referer: string | null
+  /** `Sec-Fetch-Site` 请求头（可为 null，即缺失）。 */
+  secFetchSite: string | null
+  /** 本次请求的源（如 `new URL(request.url).origin`），即「同源」的判定基准。 */
+  requestOrigin: string
+  /** 除请求源之外的可信源（`trustedOriginsFromEnv()` 的返回值）。 */
+  trustedOrigins?: string[]
+}
+
+export interface WriteOriginCheckResult {
+  allowed: boolean
+  /** 拒绝/放行原因（写日志与 403 响应体用，不含敏感信息）。 */
+  reason: string
+}
+
+/** 把一个头部值解析成序列化 origin；解析失败返回 null（调用方按拒绝处理）。 */
+function parseOriginHeader(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed === 'null') return null
+  try {
+    return new URL(trimmed).origin
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 回环源归一化（F48-1 decision-batch 403 根因，2026-12-07 实证）：
+ * Next.js 的 NextURL 会把回环 hostname（127.0.0.1 / ::1 / localhost，见
+ * next/dist/server/web/next-url.js 的 REGEX_LOCALHOST_HOSTNAME）统一改写成
+ * `localhost`，因此路由里 `new URL(request.url).origin` 在本地/E2E 下恒为
+ * `http://localhost:3000`；而浏览器按真实源发 Origin（E2E 下是
+ * `http://127.0.0.1:3000`），字符串比对恒失败，匿名 POST 全被 403。
+ * 比对前把回环 hostname 统一成 localhost（端口保留：不同端口仍是不同源）。
+ * 安全口径不变：回环源只能由本机浏览器发出，远程站点伪造不了回环 Origin
+ * （浏览器按真实源填写）；非回环的跨站源仍一律拒绝，与中枢 R31 的回环
+ * 放行口径一致。
+ */
+export function normalizeLoopbackOrigin(origin: string): string {
+  const LOOPBACK_HOSTNAME =
+    /^(?:127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}|\[::1\]|localhost)$/i
+  try {
+    const url = new URL(origin)
+    if (LOOPBACK_HOSTNAME.test(url.hostname)) url.hostname = 'localhost'
+    return url.origin
+  } catch {
+    return origin
+  }
+}
+
+/** 写请求的 Origin/Referer 集中校验（纯函数，见本节文件头注释的判定规则）。 */
+export function checkWriteOrigin(input: WriteOriginCheckInput): WriteOriginCheckResult {
+  const secFetchSite = (input.secFetchSite ?? '').trim().toLowerCase()
+  if (secFetchSite === 'cross-site') {
+    return { allowed: false, reason: 'Sec-Fetch-Site: cross-site' }
+  }
+
+  const allowed = new Set(
+    [input.requestOrigin, ...(input.trustedOrigins ?? [])].map(normalizeLoopbackOrigin),
+  )
+
+  if (input.origin !== null && input.origin !== '') {
+    const origin = parseOriginHeader(input.origin)
+    if (origin === null || !allowed.has(normalizeLoopbackOrigin(origin))) {
+      return { allowed: false, reason: `Origin 不在可信源内: ${origin ?? '非法 Origin'}` }
+    }
+    return { allowed: true, reason: 'Origin 与请求源一致' }
+  }
+
+  if (input.referer !== null && input.referer !== '') {
+    const refererOrigin = parseOriginHeader(input.referer)
+    if (refererOrigin === null || !allowed.has(normalizeLoopbackOrigin(refererOrigin))) {
+      return { allowed: false, reason: `Referer 不在可信源内: ${refererOrigin ?? '非法 Referer'}` }
+    }
+    return { allowed: true, reason: 'Referer 与请求源一致' }
+  }
+
+  // 两个信号都没有：非浏览器客户端，按放行处理（见文件头注释第 4 条）。
+  return { allowed: true, reason: '无 Origin/Referer 信号（非浏览器客户端）' }
 }

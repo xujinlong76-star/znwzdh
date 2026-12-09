@@ -35,54 +35,57 @@ export const TASK_ACTIONS: Readonly<Record<string, TaskAction>> = {
   'sh-sites': { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛逛 →' },
   'sh-hot': { href: '/hot?from=growth_task', cta: '去逛热榜 →' },
   // 每日三件事 · 核心槽（AI 主轨）
-  'core-ai-find': { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去试试 AI 找站 →' },
+  'core-ai-find': { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去用 AI 找站 →' },
   'core-search': { href: '/?from=growth_task&focus=search&hint=ai', cta: '去搜一次 →' },
   // 每日三件事 · 核心槽（短剧主轨，仅有短剧历史的用户可见）
   'core-drama-progress': { href: '/me/watchlist?from=growth_task', cta: '去更新进度 →' },
   'core-drama-new': { href: '/me/watchlist?from=growth_task', cta: '去加入清单 →' },
   // 每日三件事 · 沉淀槽
-  'st-fav': { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏一个站 →' },
+  'st-fav': { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 1 个站 →' },
   'st-cat': { href: '/?from=growth_task&highlight=unvisited_category', cta: '去逛新分类 →' },
   'st-custom': { href: '/?from=growth_task&highlight=custom_site', cta: '去添加 →' },
-  // 本周任务
-  w1: { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛逛 →' },
+  // 本周任务（w1 与 w5 不再撞链：w1 去逛新站点；w5 锚到今日任务卡 #daily-tasks，
+  // 由 TodayAndTasksView 的每日任务区 id="daily-tasks" 承接）
+  w1: { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛新站点 →' },
   w2: { href: '/?from=growth_task&highlight=unvisited_category', cta: '去逛分类 →' },
   w3: { href: '/brief?from=growth_task', cta: '去读简报 →' },
   w4: { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛逛 →' },
-  w5: { href: '/?from=growth_task&highlight=explore_sites', cta: '去赚经验 →' },
+  w5: { href: '#daily-tasks', cta: '去做今日任务 →' },
   // 赛季任务（s1 专区常客无按钮：完成动作就是打开本页）
-  s2: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 →' },
+  s2: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 1 个站 →' },
   s3: { href: '/brief?from=growth_task', cta: '去读简报 →' },
   s4: { href: '/me/watchlist?from=growth_task', cta: '去更新进度 →' },
-  s5: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去试试 AI 找站 →' },
+  s5: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去用 AI 找站 →' },
   s6: { href: '/?from=growth_task&highlight=unvisited_category', cta: '去逛分类 →' },
   s7: { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛逛 →' },
   s8: { href: '/submit?from=growth_task', cta: '去提交收录 →' },
   // 新手一周（d3 设为首页是面板内动作，见 GrowthTasks onGoToGuide；d6/d7 无按钮）
   d1: { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛逛 →' },
-  d2: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去试试 AI 找站 →' },
+  d2: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去用 AI 找站 →' },
   d4: { href: '/me/watchlist?from=growth_task', cta: '去加入清单 →' },
-  d5: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 →' },
+  d5: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 1 个站 →' },
   // 回归包
   r1: { href: '/?from=growth_task&highlight=explore_sites', cta: '去逛逛 →' },
   r2: { href: '/brief?from=growth_task', cta: '去读简报 →' },
-  r3: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏一个站 →' },
+  r3: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 1 个站 →' },
 }
 
 /** 季中事件任务按指标映射（SeasonEventTaskDef.metric → 直达目标） */
 export const EVENT_METRIC_ACTIONS: Readonly<Record<string, TaskAction>> = {
-  fav_adds: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 →' },
+  fav_adds: { href: '/?from=growth_task&highlight=favorite_site', cta: '去收藏 1 个站 →' },
   distinct_categories: { href: '/?from=growth_task&highlight=unvisited_category', cta: '去逛分类 →' },
   brief_days: { href: '/brief?from=growth_task', cta: '去读简报 →' },
   watchlist_progress: { href: '/me/watchlist?from=growth_task', cta: '去更新进度 →' },
   drama_days: { href: '/category/duanju?from=growth_task', cta: '去逛短剧专区 →' },
-  ai_find_days: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去试试 AI 找站 →' },
+  ai_find_days: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去用 AI 找站 →' },
 }
 
+// 按任务 id 取对应的任务动作（未配置返回 undefined）
 export function taskAction(id: string): TaskAction | undefined {
   return TASK_ACTIONS[id]
 }
 
+// 按事件指标名取对应的任务动作（未配置返回 undefined）
 export function eventMetricAction(metric: string): TaskAction | undefined {
   return EVENT_METRIC_ACTIONS[metric]
 }

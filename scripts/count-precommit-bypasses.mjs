@@ -70,11 +70,13 @@ const NO_VERIFY_RE = /--no-verify/i;
 // 英文 "Skip precommit" 须紧跟 pre-commit（裸 skip/SKIPPED 不算，见上）。
 const SKIP_RE = /NAVHUB_SKIP_PRECOMMIT|跳过\s*(?:pre-?\s*commit|全量|预提交)|skip\s+pre-?\s*commit/i;
 
+// 打印错误并退出 2
 function fail(message) {
   console.error(`[count-precommit-bypasses] ${message}`);
   process.exit(2);
 }
 
+// 解析命令行参数：--from/--since（二选一）/--to/--json；未知参数退出 2
 function parseArgs(argv) {
   const opts = { from: ANCHOR, since: null, to: "HEAD", json: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -93,6 +95,7 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 取仓库根目录；不在仓库里报错退出
 function repoRoot() {
   try {
     return execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
@@ -101,6 +104,7 @@ function repoRoot() {
   }
 }
 
+// 取指定范围内的提交（sha + 提交信息，NUL 分隔防换行干扰）
 function listCommits(root, range) {
   let out;
   try {
@@ -117,6 +121,7 @@ function listCommits(root, range) {
   return commits;
 }
 
+// 取提交信息里第一行匹配正则的行（trim 后截断 120 字符）
 function firstMatchLine(message, re) {
   for (const line of message.split(/\r?\n/)) {
     if (re.test(line)) return line.trim().slice(0, 120);
@@ -134,6 +139,10 @@ function categoryOf(message) {
   return null;
 }
 
+/**
+ * 入口：统计指定范围内带 --no-verify 或 SKIP_PRECOMMIT 标记的提交。
+ * 只读 git log，不改仓库。
+ */
 function main(argv) {
   const opts = parseArgs(argv);
   const root = repoRoot();

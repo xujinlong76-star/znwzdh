@@ -12,8 +12,8 @@ import {
   readVideoHealthScheduleConfig,
 } from '@/lib/video-health-scheduler'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 /**
  * 视频健康巡检的管理端入口（管理员会话鉴权，不是 CRON_SECRET——
@@ -31,6 +31,10 @@ function clampInt(raw: number, min: number, max: number, fallback: number): numb
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
 }
 
+/**
+ * GET /api/videos/health-sweep：返回健康巡检调度器状态、断点与指标。
+ * 须管理员身份。
+ */
 export async function GET() {
   const authCheck = await verifyAdminSession()
   if (!authCheck.ok) {
@@ -48,6 +52,10 @@ export async function GET() {
   })
 }
 
+/**
+ * POST /api/videos/health-sweep：手动触发视频健康巡检（可续扫）。
+ * 须管理员身份，已在跑时 409。
+ */
 export async function POST(request: Request) {
   const authCheck = await verifyAdminSession()
   if (!authCheck.ok) {

@@ -40,6 +40,10 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data
 }
 
+/**
+ * 我的站点视图：自定义站点的增删改与排序。
+ * @returns 我的站点视图
+ */
 export function CustomSitesView() {
   const [state, setState] = useState<LoadState>('loading')
   const [items, setItems] = useState<CustomSite[]>([])
@@ -73,6 +77,7 @@ export function CustomSitesView() {
     void load()
   }, [load])
 
+  // 跑一次站点操作：忙时显示加载态，失败显示错误
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
     setError(null)
@@ -85,6 +90,7 @@ export function CustomSitesView() {
     }
   }
 
+  // 新增自定义站点：调 POST /api/me/custom-sites
   const add = () =>
     run(async () => {
       const data = await api<{ item: CustomSite }>('/api/me/custom-sites', {
@@ -101,6 +107,7 @@ export function CustomSitesView() {
       recordCustomSiteAddedAction()
     })
 
+  // 保存站点编辑：调 PATCH /api/me/custom-sites/:id
   const saveEdit = (id: string) =>
     run(async () => {
       const data = await api<{ item: CustomSite }>(`/api/me/custom-sites/${id}`, {
@@ -115,12 +122,14 @@ export function CustomSitesView() {
       setEditingId(null)
     })
 
+  // 删除自定义站点：调 DELETE，成功后从列表移除
   const remove = (id: string) =>
     run(async () => {
       await api(`/api/me/custom-sites/${id}`, { method: 'DELETE' })
       setItems((cur) => cur.filter((s) => s.id !== id))
     })
 
+  // 移动站点顺序：越界不处理，成功后同步服务端顺序
   const move = (index: number, dir: -1 | 1) =>
     run(async () => {
       const next = [...items]

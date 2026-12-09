@@ -4,7 +4,7 @@
  * 纯函数化是为了让「失败一定带原因」「墓碑删除一定告知」能被测试钉住。
  */
 
-export type WatchSyncTone = 'syncing' | 'success' | 'error' | 'hidden'
+type WatchSyncTone = 'syncing' | 'success' | 'error' | 'hidden'
 
 export interface WatchSyncBannerInput {
   syncing?: boolean
@@ -19,11 +19,16 @@ export interface WatchSyncBannerInput {
   retryable?: boolean
 }
 
-export interface WatchSyncBanner {
+interface WatchSyncBanner {
   tone: WatchSyncTone
   text: string
 }
 
+/**
+ * 描述追剧清单同步横幅：同步中、成功（含被覆盖提示）与失败三态文案。
+ * @param input 同步输入（是否同步中、是否成功、已合并/被跳过/被移除数与错误）；为空返回隐藏态
+ * @returns 横幅语气与文案
+ */
 export function describeWatchlistSyncBanner(input: WatchSyncBannerInput | null): WatchSyncBanner {
   if (!input) return { tone: 'hidden', text: '' }
   if (input.syncing) return { tone: 'syncing', text: '正在与云端同步追剧清单…' }
@@ -68,6 +73,11 @@ export function describeWatchlistSyncBanner(input: WatchSyncBannerInput | null):
   }
 }
 
+/**
+ * 是否应给追剧同步失败提供重试入口：非同步中、失败且可重试时才提供。
+ * @param input 同步输入
+ * @returns 应提供重试返回 true，否则返回 false
+ */
 export function shouldOfferWatchlistRetry(input: WatchSyncBannerInput | null): boolean {
   return Boolean(input && !input.syncing && input.ok === false && input.retryable === true)
 }

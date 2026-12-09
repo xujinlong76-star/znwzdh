@@ -43,6 +43,7 @@ export const HOME_BATCH_UNDO_SUBLABEL = '8 秒内可撤销 · Ctrl+Z 也可以'
 
 const STORE_WRITE_FAILED = '本机存储写不进去，撤销未完成'
 
+// 生成一条批量操作撤销条目的公共字段：新 id、批次 id、创建时间与 8 秒过期时间
 function baseEntry(
   kind: UndoEntry['kind'],
   label: string,

@@ -40,6 +40,14 @@ import type { LocalFavorite } from '@/hooks/useFavorites'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 
+/**
+ * 账户卡片：展示用户信息、匿名 id、收藏数与成长数据。
+ * @param user 用户
+ * @param anonId 匿名 id
+ * @param favoritesCount 收藏数
+ * @param anonymous 是否匿名
+ * @returns 账户卡片
+ */
 export function AccountCard({
   user,
   anonId,
@@ -97,6 +105,7 @@ export function AccountCard({
   // 收藏 / 成长等级 / 离线安全舱，并显示防丢失提示）。档案变化经事件广播即时刷新，
   // 与 GrowthPanel 同一数据源、同一读取范式。
   useEffect(() => {
+    // 刷新成长数据：读成长档案并算等级、经验与连胜
     const refresh = () => {
       try {
         const profile = loadGrowthProfile()
@@ -213,7 +222,7 @@ export function AccountCard({
                     type="button"
                     onClick={() => void copyAnonId()}
                     title="匿名设备标识，用于排查问题或合并"
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     ID: {anonId ? `${anonId.slice(0, 9)}…` : '…'}
                     {copied ? (
@@ -285,7 +294,7 @@ export function AccountCard({
               type="button"
               onClick={() => setE2eeOpen((v) => !v)}
               aria-expanded={e2eeOpen}
-              className="flex w-full items-center gap-1.5 rounded text-left text-[11px] font-medium text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-emerald-400"
+              className="flex min-h-9 w-full items-center gap-1.5 rounded py-1 text-left text-[11px] font-medium text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-emerald-400"
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="flex-1">仅本机可见的端到端加密（E2EE）</span>

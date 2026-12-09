@@ -114,13 +114,39 @@ declare module "fastify" {
     auth: AuthIdentity;
     identitySignature?: { mode?: "v3" | "v2" | "legacy"; purpose?: "user" | "anon" };
   }
+
+  interface FastifyContextConfig {
+    /**
+     * 路由声明的鉴权 scope（R25 启动闸门与鉴权 hook 读取；见 server.ts）。
+     * 此前未声明，app.route() 的 config: { scope } 报 TS2353（W9 复审第 8 项）。
+     */
+    scope?: RouteScope;
+  }
 }
 
-/** 开放模式的默认身份：沿用历史 actor="api" 的审计语义 */
+/**
+ * 开放模式的默认身份：沿用历史 actor="api" 的审计语义。
+ *
+ * R04（2026-12-05 安全审计）：匿名默认 scope 收窄为 []——此前是全量
+ * ["read","write","admin"]，开放模式下直连 :8787 即匿名 admin。
+ * 开放模式的操作者身份仍由 `isAdminScope`（见 routes/shared.ts）按
+ * 「未开鉴权 = 本机操作者」单独判定，不再依赖这份 scope 列表；
+ * 鉴权模式下无票调用方本来就是 scopes: []（见 server.ts onRequest），
+ * 与此处的默认值一致。
+ */
+/**
+ * 开放模式（未配 NAVHUB_AUTH_REQUIRED）下匿名操作者的有效 scope。
+ *
+ * 这是**部署选择**不是匿名天生有权限：ANONYMOUS_IDENTITY 保持 scopes: []（R04 的
+ * 安全默认不回退），只有 server.ts 在确认 !authRequired 后才把它赋给 req.auth，
+ * 让 jobs / backup / dashboard 等处理器内的 scope 判定与「开放模式无路由门槛」一致。
+ */
+export const OPEN_MODE_SCOPES: readonly ApiScope[] = ["read", "write", "admin"];
+
 export const ANONYMOUS_IDENTITY: AuthIdentity = {
   actor: "api",
   kind: "anonymous",
   tokenId: null,
-  scopes: ["read", "write", "admin"],
+  scopes: [],
   ownerIdentity: null,
 };

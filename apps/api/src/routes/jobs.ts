@@ -29,7 +29,9 @@ import {
   parsePagination,
   setupSseStream,
 } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册任务路由：任务 CRUD / 取消 / 重试 / 剪枝、通知投递与 SSE 事件流
 export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -93,7 +95,9 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       /**
        * 路由级别只能标一个 scope，而这条路由下既有常规巡检也有不可逆操作。
        * 破坏性 kind 在这里二次判权：write 令牌入队恢复/清空/真删 → 403。
-       * 开放模式下匿名身份持有全部 scope，个人/NAS 部署行为不变。
+       * 开放模式的权限由 server.ts 的 onRequest hook 在 !authRequired 时显式赋予
+       * OPEN_MODE_SCOPES（auth.ts）；ANONYMOUS_IDENTITY 本身保持 scopes: []（R04 默认安全），
+       * 本处二次判权依赖 hook 已完成该装配，个人/NAS 部署行为不变。
        */
       const requiredScope = jobEnqueueScope(parsed.data.kind, payload.payload);
       if (!scopeSatisfies(req.auth.scopes, requiredScope)) {
@@ -214,10 +218,8 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
      * 对一个已经 done 的任务也会显示「已取消」——这正是 P1-4 要治的假状态。
      */
     if (!result) {
-      reply.code(409);
       return {
-        error: "JOB_NOT_CANCELLABLE",
-        message: `任务状态为 ${job.status}，已处于终态，未做任何变更`,
+        ...sendError(reply, 409, "JOB_NOT_CANCELLABLE", `任务状态为 ${job.status}，已处于终态，未做任何变更`),
         id,
         status: job.status,
       };
@@ -279,8 +281,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     // 仓储层的 CAS 会兜住并发，但这里先给出明确原因：
     // pending/running 重试会清零 attempts 或造成双跑，done 重试会抹掉历史结果。
     if (job.status !== "failed" && job.status !== "cancelled") {
-      reply.code(409);
-      return { error: "JOB_NOT_RETRYABLE", message: `任务状态为 ${job.status}，仅失败或已取消的任务可重试` };
+      return sendError(reply, 409, "JOB_NOT_RETRYABLE", `任务状态为 ${job.status}，仅失败或已取消的任务可重试`);
     }
 
     const retried = await ctx.repo.retryJob(id);
@@ -342,6 +343,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     let cleaned = false;
     let heartbeat: NodeJS.Timeout | null = null;
+    // 清理 SSE 流：清心跳、摘事件监听（幂等）
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -352,6 +354,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off("job", onJob);
     };
 
+    // 全量任务事件下发：写 SSE 事件帧，写失败时清理流
     const onJob = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: job\ndata: ${JSON.stringify(payload)}\n\n`);
@@ -383,6 +386,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     let cleaned = false;
     let heartbeat: NodeJS.Timeout | null = null;
+    // 清理 SSE 流：清心跳、摘事件监听（幂等）
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -393,10 +397,13 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off(`job:${id}`, onJobUpdate);
     };
 
+    // 单任务事件下发：写 SSE 事件帧，终态时结束流
     const onJobUpdate = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);
-        if (payload.status === "completed" || payload.status === "failed") {
+        // 终态全集：completed/failed/cancelled。旧实现漏 cancelled——任务被
+        // 取消后流永不结束，客户端靠心跳续命直至自行断开。
+        if (payload.status === "completed" || payload.status === "failed" || payload.status === "cancelled") {
           cleanup();
           reply.raw.end();
         }

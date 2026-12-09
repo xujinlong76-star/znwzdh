@@ -81,6 +81,7 @@ interface ColdBackupDoc {
   sites: unknown[]
 }
 
+// 字节数格式化为 B/KB/MB，非数字或负数显示破折号
 function formatBytes(bytes: number | null | undefined): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—'
   if (bytes < 1024) return `${bytes} B`
@@ -88,6 +89,7 @@ function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`
 }
 
+// 日期转 YYYY-MM-DD
 function formatDate(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
@@ -98,6 +100,7 @@ const STATUS_COPY: Record<SeedStatus, { label: string; className: string }> = {
   empty: { label: '未灌入', className: 'text-destructive-text' },
 }
 
+// 种子数据状态徽章：已播种打勾，未播种警告
 function SeedBadge({ status }: { status: SeedStatus }) {
   const copy = STATUS_COPY[status]
   const Icon = status === 'seeded' ? CheckCircle2 : AlertTriangle
@@ -129,6 +132,7 @@ const BASELINE_STATUS_META: Record<BaselineStatus, { label: string; className: s
   },
 }
 
+// 基线标记状态徽章
 function BaselineBadge({ status }: { status: BaselineStatus }) {
   const meta = BASELINE_STATUS_META[status]
   return (
@@ -140,11 +144,13 @@ function BaselineBadge({ status }: { status: BaselineStatus }) {
   )
 }
 
+// 基线时间字符串转中文日期时间，解析失败原样返回
 function formatBaselineTime(at: string): string {
   const d = new Date(at)
   return Number.isNaN(d.getTime()) ? at : d.toLocaleString('zh-CN')
 }
 
+// 统计小卡片：标签 + 数值
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-md border border-border p-2.5">
@@ -154,6 +160,10 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   )
 }
 
+/**
+ * 数据管理页：站点库概览、视频库与基线标记三路取数，各自失败互不拖累。
+ * 数据分别来自 /api/admin/dashboard/overview、/api/videos 与 /api/storage。
+ */
 export default function DataManagementPage() {
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [overviewError, setOverviewError] = useState<string | null>(null)

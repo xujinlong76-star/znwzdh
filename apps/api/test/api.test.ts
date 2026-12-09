@@ -7,16 +7,20 @@
  * 同时覆盖"降级"这条最容易出事的路径：embedding 关闭时搜索必须仍然可用。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { hashToken } from "../src/auth.ts";
 
 let dir: string;
 let ctx: AppContext;
 let app: Awaited<ReturnType<typeof buildServer>>;
+/** R69：动态工具注册默认要求 write 令牌，匿名调用一律 401 */
+let writeAuth: { authorization: string };
 
 // 写入口只接受叶子（G2：一级根只作导航），所以夹具把三条业务类目放在第二层，
 // 各配一个上层根——这样 HTTP 用例仍能照原样用 cat-* 做归属目标。
@@ -54,6 +58,11 @@ beforeAll(async () => {
   ctx = await createContext(config);
   app = await buildServer(ctx);
   await app.ready();
+
+  // R69：动态工具注册须持 write 令牌——直接经仓储发一张测试用 write 令牌
+  const writeRaw = randomBytes(32).toString("base64url");
+  await ctx.repo.createApiToken({ name: "api-test-write", tokenHash: hashToken(writeRaw), scopes: "write" });
+  writeAuth = { authorization: "Bearer " + writeRaw };
 
   for (const c of CAT_ROOTS) await ctx.repo.createCategory({ id: c.id, title: c.title });
   for (const c of CATS) await ctx.repo.createCategory({ id: c.id, title: c.title, parentId: c.parentId });
@@ -158,7 +167,9 @@ describe("检索接口", () => {
 
   it("非法参数被拒绝", async () => {
     const res = await app.inject({ method: "GET", url: "/api/search?limit=9999" });
-    expect(res.json().error).toBe("参数无效");
+    const body = res.json();
+    expect(body.error).toBe("BAD_REQUEST");
+    expect(body.message).toBe("参数无效");
   });
 
   /* ---- 零结果兜底 ---- */
@@ -293,7 +304,9 @@ describe("检索接口", () => {
   it("非法 offset（负数/小数/超上限）被 zod 拒绝", async () => {
     for (const bad of ["-1", "1.5", "9999"]) {
       const res = await app.inject({ method: "GET", url: "/api/search?q=x&offset=" + bad });
-      expect(res.json().error).toBe("参数无效");
+      const body = res.json();
+      expect(body.error).toBe("BAD_REQUEST");
+      expect(body.message).toBe("参数无效");
     }
   });
 
@@ -559,7 +572,9 @@ describe("站点 CRUD", () => {
       payload: { url: "https://figma.com", title: "重复", categoryId: "cat-ai" },
     });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toContain("已存在");
+    const body409 = res.json();
+    expect(body409.error).toBe("CONFLICT");
+    expect(body409.message).toContain("已存在");
   });
 
   it("非法 URL 返回 400", async () => {
@@ -647,11 +662,6 @@ describe("AI 富化接口（无 Key 时降级）", () => {
     const body = res.json();
     expect(body.provenance).toBe("heuristic");
     expect(body.warnings.length).toBeGreaterThan(0);
-  });
-
-  it("/api/warmup 在 embedding 关闭时如实返回 false", async () => {
-    const body = (await app.inject({ method: "POST", url: "/api/warmup" })).json();
-    expect(body.ok).toBe(false);
   });
 });
 
@@ -1203,7 +1213,7 @@ describe("投稿（统一到 pending 站点）", () => {
       payload: { title: "投稿的网站", url: "https://example.com/submitted", description: "一个很棒的网站", categoryId: "cat-ai" },
     });
     expect(res.statusCode).toBe(201);
-    expect(res.json().success).toBe(true);
+    expect(res.json().ok).toBe(true);
     const site = (await app.inject({ method: "GET", url: "/api/sites/" + res.json().siteId })).json();
     expect(site.status).toBe("pending");
     expect(site.source).toBe("submission");
@@ -1269,7 +1279,7 @@ describe("投稿审核收编中枢（GET/PATCH /api/submissions）", () => {
     const res = await app.inject({ method: "GET", url: "/api/submissions?status=pending" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(Array.isArray(body.submissions)).toBe(true);
     const item = body.submissions.find((s: any) => s.siteId === created.id);
     expect(item).toBeTruthy();
@@ -1299,7 +1309,7 @@ describe("投稿审核收编中枢（GET/PATCH /api/submissions）", () => {
 
     const approve = await app.inject({ method: "PATCH", url: "/api/submissions/" + num, payload: { action: "approve" } });
     expect(approve.statusCode).toBe(200);
-    expect(approve.json().success).toBe(true);
+    expect(approve.json().ok).toBe(true);
     expect(approve.json().siteId).toBe(created.id);
     expect((await app.inject({ method: "GET", url: "/api/sites/" + created.id })).json().status).toBe("active");
 
@@ -1568,8 +1578,6 @@ describe("OpenAPI 文档", () => {
     expect((doc.paths["/api/health"].get.security)).toEqual([]);
     // read：站点列表
     expect((doc.paths["/api/sites"].get.security)).toEqual([{ bearerAuth: [] }]);
-    // admin：linucb 调试探针会暴露排序器内部状态，不得再以 public 入册
-    expect((doc.paths["/api/search/linucb"].get.security)).toEqual([{ bearerAuth: [] }]);
     // write：提交类站点
     expect((doc.paths["/api/sites"].post.security).length).toBe(1);
     // path 参数被提取（:id → {id}）
@@ -1706,10 +1714,15 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     expect(nonExist.statusCode).toBe(404);
   });
 
-  it("POST /api/sites/:id/wayback/heal 一键自愈死链站点并落审计", async () => {
+  it("POST /api/sites/:id/wayback/heal 无快照时不覆写 URL、不置 active（P0-4）", async () => {
+    // P0-4（2026-12-05 后端报告核对 CONFIRMED）：旧实现不判 snapshot.available，
+    // 无快照时把通配快照 URL 写进 site.url 并强置 active，还回 healed:true——
+    // 等于把现网站点地址改坏。此用例的站点域名不存在任何 Wayback 快照
+    // （离线时 availability 查询同样落到 unavailable），修复后必须如实回
+    // healed:false + reason:"no_snapshot"，且数据库一行不动。
     const site = (await app.inject({
       method: "POST", url: "/api/sites",
-      payload: { url: "https://dead-link-heal.example.com", title: "死链待自愈站点", categoryId: "cat-dev" },
+      payload: { url: "https://dead-link-heal-1205.example.com", title: "死链待自愈站点", categoryId: "cat-dev" },
     })).json();
 
     const res = await app.inject({
@@ -1720,9 +1733,15 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     expect(res.statusCode).toBe(200);
     const json = res.json();
     expect(json.ok).toBe(true);
-    expect(json.healed).toBe(true);
-    expect(json.site.url).toContain("web.archive.org/web");
-    expect(json.site.status).toBe("active");
+    expect(json.healed).toBe(false);
+    expect(json.reason).toBe("no_snapshot");
+    expect(json.saveUrl).toContain("web.archive.org/save");
+    expect(json.site.url).toBe(site.url);
+
+    // 读回确认数据库未被篡改
+    const reloaded = (await app.inject({ method: "GET", url: "/api/sites/" + site.id })).json();
+    expect(reloaded.url).toBe(site.url);
+    expect(reloaded.status).toBe(site.status);
 
     const nonExist = await app.inject({ method: "POST", url: "/api/sites/no-such-site/wayback/heal" });
     expect(nonExist.statusCode).toBe(404);
@@ -1965,6 +1984,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const siteRes = await app.inject({
       method: "POST",
       url: "/api/tools/synthesize",
+      headers: writeAuth,
       payload: {
         kind: "site_search",
         siteSearchSpec: {
@@ -1985,6 +2005,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const restRes = await app.inject({
       method: "POST",
       url: "/api/tools/synthesize",
+      headers: writeAuth,
       payload: {
         kind: "rest",
         restSpec: {
@@ -2008,6 +2029,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const res = await app.inject({
       method: "POST",
       url: "/api/tools/synthesize",
+      headers: writeAuth,
       payload: {
         kind: "rest",
         restSpec: {

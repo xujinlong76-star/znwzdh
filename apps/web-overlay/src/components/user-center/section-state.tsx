@@ -17,9 +17,9 @@ import { cn } from '@/lib/utils'
  * 视觉（美化批次）：错误态加琥珀警示芯片并拆出「图标 + 文本」两栏；
  * 空态图标收进圆角芯片，与统计卡/入口卡同一套语言。
  */
-export type SectionStateVariant = 'loading' | 'error' | 'empty'
+type SectionStateVariant = 'loading' | 'error' | 'empty'
 
-export interface SectionStateProps {
+interface SectionStateProps {
   variant: SectionStateVariant
   title?: string
   description?: ReactNode
@@ -38,6 +38,18 @@ export interface SectionStateProps {
   className?: string
 }
 
+/**
+ * 分区状态：加载中 / 失败重试 / 空态的统一展示。
+ * @param variant 状态形态
+ * @param title 标题
+ * @param description 描述
+ * @param icon 图标
+ * @param onRetry 重试回调
+ * @param retryLabel 重试文案（默认「重试」）
+ * @param action 操作区
+ * @param rows 骨架行数（默认 4）
+ * @returns 分区状态
+ */
 export function SectionState({
   variant,
   title,

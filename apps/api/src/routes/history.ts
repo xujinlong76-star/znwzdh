@@ -8,7 +8,9 @@ import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import {identityTrusted, parsePagination, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册搜索历史路由：搜索历史 CRUD 与批量删除
 export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -17,7 +19,7 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   app.get("/api/search-history", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) return { items: [], hasMore: false, nextOffset: 0 };
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 合并后的旧 id 仍会从扩展/旧标签页发来：读也要落到 canonical，否则看不到已合并的数据
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const { limit, offset } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 50 });
@@ -48,13 +50,13 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   app.post("/api/search-history", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { ok: false, error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { ok: false, error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { ok: false, error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const body = (req.body ?? {}) as { q?: unknown; query?: unknown; resultCount?: unknown; searchHistoryEnabled?: unknown };
     const q = typeof body.q === "string" ? body.q.trim() : typeof body.query === "string" ? body.query.trim() : "";
-    if (!q) { reply.code(400); return { ok: false, error: "缺少查询词" }; }
-    if (q.length > MAX_SEARCH_QUERY_LENGTH) { reply.code(400); return { ok: false, error: "查询词超长" }; }
+    if (!q) { return sendError(reply, 400, undefined, "缺少查询词"); }
+    if (q.length > MAX_SEARCH_QUERY_LENGTH) { return sendError(reply, 400, undefined, "查询词超长"); }
     const countRaw = Number(body.resultCount ?? 0);
     const resultCount = Number.isFinite(countRaw) ? Math.max(0, Math.trunc(countRaw)) : 0;
     const localEnabled =
@@ -71,24 +73,24 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   app.delete("/api/search-history/:id", async (req, reply) => {
     const raw = (req.params as { id: string }).id;
     const id = Number(raw);
-    if (!Number.isFinite(id) || id <= 0) { reply.code(400); return { ok: false, error: "id 无效" }; }
+    if (!Number.isFinite(id) || id <= 0) { return sendError(reply, 400, undefined, "id 无效"); }
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { ok: false, error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { ok: false, error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const removed = await ctx.repo.deleteSearchHistoryItem(identity, Math.trunc(id));
-    if (!removed) { reply.code(404); return { ok: false, error: "记录不存在" }; }
+    if (!removed) { return sendError(reply, 404, undefined, "记录不存在"); }
     return { ok: true };
   });
 
   app.delete("/api/search-history", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { ok: false, error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { ok: false, error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     await ctx.repo.clearSearchHistory(identity);
     return { ok: true };
@@ -102,9 +104,9 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   app.post("/api/search-history/batch-delete", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { ok: false, error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { ok: false, error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const body = (req.body ?? {}) as { ids?: unknown; filter?: unknown };
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     if (body.filter === "zero_results") {
@@ -112,13 +114,12 @@ export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       return { ok: true, removed };
     }
     if (Array.isArray(body.ids)) {
-      if (body.ids.length > 200) { reply.code(400); return { ok: false, error: "单次最多删除 200 条" }; }
+      if (body.ids.length > 200) { return sendError(reply, 400, undefined, "单次最多删除 200 条"); }
       const ids = body.ids.map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0);
       const removed = await ctx.repo.deleteSearchHistoryItems(identity, ids);
       return { ok: true, removed };
     }
-    reply.code(400);
-    return { ok: false, error: "需要 ids 数组或 filter=zero_results" };
+    return sendError(reply, 400, undefined, "需要 ids 数组或 filter=zero_results");
   });
 
 };

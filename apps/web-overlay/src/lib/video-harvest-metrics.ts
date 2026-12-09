@@ -46,6 +46,11 @@ const metrics: VideoHarvestRuntimeMetrics = {
   lastError: null,
 }
 
+/**
+ * 记录一次视频采集运行的指标：总次数、成功新增/替换数、降级关键词数，失败记错误。
+ * @param result 本次采集结果（是否成功与各计数）
+ * @returns 无返回值
+ */
 export function recordHarvestRun(result: {
   ok: boolean
   added?: number
@@ -65,6 +70,11 @@ export function recordHarvestRun(result: {
   metrics.harvest.degradedKeywords += result.degradedKeywords ?? 0
 }
 
+/**
+ * 记录一次健康巡检运行的指标：总次数、健康/失效/未验证/剪枝数，失败记错误。
+ * @param result 本次巡检结果（是否成功与各计数）
+ * @returns 无返回值
+ */
 export function recordSweepRun(result: {
   ok: boolean
   healthy?: number

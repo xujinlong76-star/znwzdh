@@ -35,6 +35,7 @@ const NOTE =
 
 const checkOnly = process.argv.includes("--check");
 
+// 递归收集目录下的源码文件（绝对路径），跳过 node_modules 与隐藏目录
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {

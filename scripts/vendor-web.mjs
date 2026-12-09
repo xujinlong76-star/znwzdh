@@ -61,6 +61,7 @@ const refKey = REF.replace(/[^0-9a-zA-Z._-]/g, "").slice(0, 16) || "default";
 const tgz = join(ROOT, ".vendor-ns-" + refKey + ".tgz");
 const immutableRef = /^[0-9a-f]{40}$/i.test(REF);
 
+// 下载上游 tarball：fetch 最多 3 次，失败回退系统 curl（Windows 加 --ssl-no-revoke）；成功落盘后返回。
 async function downloadTarball() {
   console.log("[vendor] downloading " + url);
   for (let i = 0; i < 3; i++) {
@@ -170,6 +171,7 @@ try {
   // 无 .git 时回退（Docker 构建上下文默认排除 .git）：用 overlay 文件列表 +
   // 已知的根级手改文件推导。目标目录初始为空时跳过逻辑自然不生效。
   console.log("[vendor] no git history; deriving owned-file list from overlay");
+  // 递归收集目录下全部文件的相对路径（无 git 历史时，从 overlay 反推自有文件清单）。
   const walk = (dir, base) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, entry.name);
@@ -206,6 +208,10 @@ console.log("[vendor] applied overlay: " + overlayCounter.count + " files");
 // 不修剪会让 vendored 产物里 middleware/proxy 并存（Next 16 直接报错）。
 // .eslintrc.json：ESLint 已迁扁平配置（eslint.config.mjs，见 next-lint-to-eslint-cli
 // codemod），上游的 eslintrc 属陈旧格式；ESLint 9+ 本身不读它，修剪只为避免歧义。
+// [...nextauth]/auth.ts、config.ts 与 components/admin/user-nav.tsx：ADR-0012 P2/P3
+// 已把 web 侧认证切到 better-auth（宿主 apps/api，[...nextauth]/route.ts 改为透明
+// 转发）并移除 next-auth 依赖；上游这三个文件仍 import next-auth，不修剪会让
+// vendored 树的 tsc/next build 以 TS2307 失败。overlay 无任何引用指向它们。
 for (const rel of [
   "_worker.js",
   "wrangler.toml",
@@ -221,6 +227,32 @@ for (const rel of [
   "functions",
   "src/middleware.ts",
   ".eslintrc.json",
+  // P2（ADR-0012）后 next-auth 已全清，上游 tarball 仍带三个 next-auth 时代孤儿
+  // （auth.ts / config.ts 挂在 [...nextauth] 路由目录、user-nav.tsx 引 next-auth/react）。
+  // 处置已改为 overlay 同名影子覆写（be79b1bff：auth/config 置空、user-nav 改走
+  // signOutCurrent），影子在第 6 步随 overlay 落地，此处不得再修剪——修剪会把
+  // 影子删掉，check:generated 判 overlay 文件缺失（#335 首跑 CI 红根因）。
+  // R58（2026-12-05 安全审计，Medium）：死代码 IconUploader——浏览器直传 GitHub，
+  // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
+  // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
+  "src/app/admin/navigation/components/IconUploader.tsx",
+  // 依赖清理（2026-12-03）：next-auth 类型残留与零引用 registry 组件/编辑器随
+  // 未用依赖一并修剪；三个 next-auth 孤儿文件不在此列（影子覆写处置，见上）。
+  "src/types/next-auth.d.ts",
+  "src/components/ui/json-editor.tsx",
+  "src/registry/new-york/ui/accordion.tsx",
+  "src/registry/new-york/ui/aspect-ratio.tsx",
+  "src/registry/new-york/ui/carousel.tsx",
+  "src/registry/new-york/ui/collapsible.tsx",
+  "src/registry/new-york/ui/context-menu.tsx",
+  "src/registry/new-york/ui/drawer.tsx",
+  "src/registry/new-york/ui/hover-card.tsx",
+  "src/registry/new-york/ui/menubar.tsx",
+  "src/registry/new-york/ui/navigation-menu.tsx",
+  "src/registry/new-york/ui/radio-group.tsx",
+  "src/registry/new-york/ui/resizable.tsx",
+  "src/registry/new-york/ui/slider.tsx",
+  "src/registry/new-york/ui/toggle-group.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

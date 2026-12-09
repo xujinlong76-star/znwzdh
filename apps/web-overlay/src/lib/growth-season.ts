@@ -25,7 +25,7 @@ export const SEASON_LEVEL_REWARD_XP = 10
 export const ROAMING_NODE_REWARD_XP = 15
 
 /** 事件任务的计数口径：全部取「窗口内天数记录」的派生量，引擎可直接核 */
-export type SeasonEventMetric =
+type SeasonEventMetric =
   | 'fav_adds' // 窗口内净增收藏（过净增锁的计数）
   | 'distinct_categories' // 窗口内到访过的不同一级分类数
   | 'brief_days' // 窗口内读过简报的不同天数
@@ -81,7 +81,7 @@ export const SEASON_EVENTS: SeasonEventDef[] = [
 ]
 
 /** 季中 SP 里程碑：只在第 30–60 天窗口内跨越才触发（季中内容的第二条腿） */
-export interface MidSeasonMilestoneDef {
+interface MidSeasonMilestoneDef {
   sp: number
   xp: number
   freezeCard: boolean

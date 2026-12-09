@@ -183,7 +183,7 @@ export function togglePinnedSiteInCategory(
  */
 export interface AdaptiveRankingOptions {
   pinnedItemIds?: string[]
-  now?: number
+  now: number
   halfLifeDays?: number
   visitStats?: Record<string, { count: number; lastVisitedAt?: number }>
 }
@@ -195,10 +195,13 @@ export function computeAdaptiveSiteRanking<
     liveMetrics?: { githubStars?: number }
     trendScore?: number
   }
->(items: T[], options: AdaptiveRankingOptions = {}): T[] {
+>(items: T[], options: AdaptiveRankingOptions): T[] {
   const {
     pinnedItemIds = [],
-    now = Date.now(),
+    // now 必填（Cache Components：预渲染期不允许 Date.now() 默认值）；
+    // 调用方挂载后传真实时刻，预渲染/首帧传 0（此时 visitStats 为空，
+    // now 不参与任何条目的衰减计算）。
+    now,
     halfLifeDays = 7,
     visitStats = {},
   } = options
@@ -380,6 +383,12 @@ export interface DIYConfigPayload {
   customCategories?: Array<{ id: string; title: string; icon?: string; items?: any[] }>
 }
 
+/**
+ * 合并本机与云端 DIY 配置：置顶/隐藏分类取并集，分类顺序本机优先，自定义分类本机覆盖云端，置顶站点按分类取并集。
+ * @param local 本机配置
+ * @param remote 云端配置
+ * @returns 合并后的配置
+ */
 export function mergeDIYLayoutConfigs(
   local: DIYConfigPayload,
   remote: DIYConfigPayload
@@ -607,7 +616,7 @@ export const BUILTIN_DIY_PRESETS: DIYPreset[] = [
   },
 ]
 
-export interface SmartAutoTuneResult {
+interface SmartAutoTuneResult {
   speedDialPinnedIds: string[]
   speedDialEnabled: boolean
   categoryOrder: string[]
@@ -649,6 +658,7 @@ export function computeSmartAutoTune<
   const catScores: Record<string, number> = {}
   for (const cat of categories) {
     let score = 0
+    // 预设推荐计分：收藏过的站点 +10 分，有访问统计的按访问次数 ×5 加分
     const checkItem = (item: any) => {
       if (!item) return
       if (favoriteSiteIds.includes(item.id)) score += 10
@@ -714,6 +724,7 @@ export function clampCardOpacity(v: unknown, fallback = 0.9): number {
   return Number.isFinite(n) ? Math.min(1, Math.max(CARD_OPACITY_MIN, n)) : fallback
 }
 
+// 清洗壁纸 URL：非字符串或超 2048 字符返回空串，不合安全白名单返回空串
 function cleanWallpaperUrl(v: unknown): string {
   if (typeof v !== 'string') return ''
   const s = v.trim().slice(0, 2048)
@@ -733,6 +744,7 @@ export function isSafeSiteHref(v: unknown): boolean {
   return SAFE_HREF_RE.test(v.trim().slice(0, 2048))
 }
 
+// 清洗站点链接：非字符串或超 2048 字符返回空串，不合安全白名单返回空串
 function cleanSiteHref(v: unknown): string {
   if (typeof v !== 'string') return ''
   const s = v.trim().slice(0, 2048)
@@ -743,6 +755,7 @@ function cleanSiteHref(v: unknown): string {
 /** 这些键即使能通过 SAFE_ID_RE，也绝不能当作普通 id 写进结果对象（否则改到原型链上） */
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
+// id 键是否安全：不在危险键黑名单且合白名单正则
 function isSafeIdKey(k: string): boolean {
   return !UNSAFE_OBJECT_KEYS.has(k) && SAFE_ID_RE.test(k)
 }
@@ -759,28 +772,39 @@ const QUICK_DIAL_DIGIT_SET: ReadonlySet<string> = new Set(['1', '2', '3', '4', '
  * 清洗台账：白名单与上限本来就会吃掉内容，重点是「吃掉多少、为什么」必须能被调用方说出来。
  * 以前的实现只返回 {valid, config}，导入方于是只能写「已全量还原」——这是假话。
  */
-export interface DropLedger {
+interface DropLedger {
   dropped: number
   notes: string[]
   claim(count: number, note: string): void
   note(text: string): void
 }
 
+// 新建丢弃台账：claim 记丢弃数与原因，note 只记提示
 function createDropLedger(): DropLedger {
   return {
     dropped: 0,
     notes: [],
+    // 台账记一笔丢弃：数量大于 0 才累计丢弃数并追加原因
     claim(count: number, note: string) {
       if (!(count > 0)) return
       this.dropped += count
       this.notes.push(note)
     },
+    // 台账记一条提示（不计丢弃数）
     note(text: string) {
       this.notes.push(text)
     },
   }
 }
 
+/**
+ * 清洗 id 列表：只留安全 id，非法 id 与超上限部分记入台账，默认上限 500。
+ * @param v 待清洗的值
+ * @param ledger 丢弃台账
+ * @param label 台账里的字段名
+ * @param max 上限，默认 500
+ * @returns 清洗后的 id 列表
+ */
 function cleanIdList(v: unknown, ledger: DropLedger, label: string, max = 500): string[] {
   if (!Array.isArray(v)) return []
   const kept = v.filter((x): x is string => typeof x === 'string' && isSafeIdKey(x))
@@ -792,6 +816,13 @@ function cleanIdList(v: unknown, ledger: DropLedger, label: string, max = 500): 
   return out
 }
 
+/**
+ * 清洗站点分类重映射表：只留键值都安全的字符串对，非法与超上限部分记入台账，默认上限 500。
+ * @param v 待清洗的值
+ * @param ledger 丢弃台账
+ * @param max 上限，默认 500
+ * @returns 清洗后的重映射表
+ */
 function cleanOverrides(v: unknown, ledger: DropLedger, max = 500): Record<string, string> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
   const entries = Object.entries(v as Record<string, unknown>)
@@ -825,6 +856,11 @@ export interface DIYSanitizeResult {
   notes: string[]
 }
 
+/**
+ * 校验并清洗一份 DIY 配置：缺 viewMode/version 直接拒收；枚举值不在白名单时回退并记提示；各字段按白名单与上限清洗，丢弃全部记台账。
+ * @param raw 待校验的原始配置
+ * @returns 清洗结果（是否有效、错误、丢弃数与提示）
+ */
 export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
   const ledger = createDropLedger()
   if (!raw || typeof raw !== 'object') {
@@ -1137,10 +1173,12 @@ export function toggleCollapsedCategory(collapsedIds: string[], id: string): str
   return [...collapsedIds, id]
 }
 
+// 全部收起分类：去重后返回全部类目 id（作为折叠列表）
 export function collapseAllCategories(allCategoryIds: string[]): string[] {
   return Array.from(new Set(allCategoryIds))
 }
 
+// 全部展开分类：返回空数组（折叠列表为空即全部展开）
 export function expandAllCategories(): string[] {
   return []
 }
@@ -1164,7 +1202,7 @@ export function expandAllCategories(): string[] {
  * 一个意图都没识别出来时 feedback 为空，调用方必须如实说没听懂，
  * 不许弹假成功。
  */
-export interface DiyShortcutMatch {
+interface DiyShortcutMatch {
   density?: 'dense' | 'comfortable' | 'spacious'
   cardDisplayMode?: CardDisplayMode
   canvasBackground?: 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'
@@ -1174,6 +1212,12 @@ export interface DiyShortcutMatch {
   feedback: string[]
 }
 
+/**
+ * 解析 DIY 快捷口令：按关键词识别密度（3 列宽松/4 列标准/5–6 列高密）、卡片样式（胶囊/磁贴/晶格等）与画布背景，并回填中文反馈。
+ * @param input 用户输入的口令
+ * @param opts 全部类目 id 与类目标题表
+ * @returns 匹配到的样式与反馈文案
+ */
 export function parseDiyShortcut(
   input: string,
   opts: { allCategoryIds: string[]; categoryTitleMap: Record<string, string> },

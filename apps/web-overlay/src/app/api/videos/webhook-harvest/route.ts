@@ -7,7 +7,7 @@ import {
   type WebhookPayload,
 } from '@/lib/video-multi-source-connector'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 未配置密钥就是「关闭」，不是「用默认密钥」。
@@ -18,6 +18,10 @@ export const runtime = 'nodejs'
 const WEBHOOK_SECRET = (process.env.NAVHUB_VIDEO_WEBHOOK_SECRET ?? '').trim()
 const connector = new MultiSourceConnector(WEBHOOK_SECRET)
 
+/**
+ * GET /api/videos/webhook-harvest：返回 Webhook 入口启用状态。
+ * 来源与签名细节只对管理员展开。
+ */
 export async function GET() {
   try {
     const configured = Boolean(WEBHOOK_SECRET)
@@ -44,7 +48,7 @@ export async function GET() {
               signatureAlgorithm:
                 'HMAC-SHA256 over raw body (Header: X-Hub-Signature-256, 必须带 sha256= 前缀)',
               description:
-                '自动接收外部自动化流 (GitHub Actions / IFTTT / RSS Poller) 触发的视频发布事件并完成 AI 审核入库',
+                '自动接收外部自动化流 (GitHub Actions / IFTTT / RSS Poller) 触发的视频发布事件并完成规则评分与入库守卫',
             }
           : {}),
       },
@@ -58,6 +62,10 @@ export async function GET() {
   }
 }
 
+/**
+ * POST /api/videos/webhook-harvest：接收外部自动化流的视频发布事件，验签后 AI 审核入库。
+ * 未配密钥且非管理员返回 503。
+ */
 export async function POST(request: Request) {
   try {
     const adminCheck = await verifyAdminSession().catch(() => ({ ok: false as const }))
@@ -195,7 +203,7 @@ export async function POST(request: Request) {
       code: 0,
       success: true,
       data: {
-        message: 'Webhook 处理成功，已通过 AI 审核与入库严标准守卫',
+        message: 'Webhook 处理成功，已通过规则评分与入库严标准守卫',
         course: {
           id: processRes.subItem.id,
           title: processRes.subItem.title,

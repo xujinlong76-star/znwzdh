@@ -63,7 +63,15 @@ const signed = (identity: string) => ({
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-canon-me-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "canon-me.db"), identitySecret: SECRET }),
+    loadConfig({
+      ...base,
+      sqlitePath: join(dir, "canon-me.db"),
+      identitySecret: SECRET,
+      // R05 收尾（2026-12-05）：STRICT 代码默认值已改为 true；本文件测的是 canonical
+      // 身份主权（v1 签名只是通行手段），故显式钉在兼容窗口。
+      // 严格模式本身由 identity-replay.test.ts（双模式参数化）覆盖。
+      identitySignatureStrict: false,
+    }),
   );
   app = await buildServer(ctx);
   await app.ready();

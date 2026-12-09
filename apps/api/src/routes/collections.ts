@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { badRequest, conflict, created, notFound } from "./shared.ts";
 
+// 注册合集路由：合集列表 / 详情与成员增删改（读公开，写需 write）
 export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

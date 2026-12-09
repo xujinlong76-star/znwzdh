@@ -14,6 +14,12 @@
 /** 结尾括注：中英文括号成对出现在字符串末尾 */
 const TRAILING_PAREN = /[（(][^（()）]*[)）]\s*$/
 
+/**
+ * 生成插件卡片上显示的标题：按码点截断到指定长度，超长时先去掉末尾括注再截断。
+ * @param name 原始名称（去首尾空白后处理，空名返回空串）
+ * @param maxChars 标题最长码点数，默认 20
+ * @returns 截断后的标题；去括注后不足 4 个码点时保留原名交由 CSS 处理
+ */
 export function cardTitle(name: string, maxChars = 20): string {
   const trimmed = (name ?? '').trim()
   if (!trimmed) return ''

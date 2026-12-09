@@ -1,9 +1,11 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import {
   bindSqlite,
   toPgSql,
 } from "./dialect.ts";
 
+// 「启用中」的 SQL 字面量：sqlite 用 1，pg 用 TRUE
 export function getEnabledLiteral(repo: Repository): string {
   return repo.db.dialect === "sqlite" ? "1" : "TRUE";
 }
@@ -53,6 +55,7 @@ interface SqliteStatementLike {
 const STATEMENT_CACHE_LIMIT = 200;
 const statementCaches = new WeakMap<object, Map<string, SqliteStatementLike>>();
 
+// SQLite prepared statement 缓存：按库实例 + SQL 文本缓存已编译语句，LRU 上限 200
 function prepareCached(db: object, sqlText: string): SqliteStatementLike {
   let cache = statementCaches.get(db);
   if (!cache) {
@@ -75,6 +78,7 @@ function prepareCached(db: object, sqlText: string): SqliteStatementLike {
   return stmt;
 }
 
+// 执行写语句并返回影响行数：sqlite 走缓存语句 + 布尔转 0/1，pg 走连接池
 export async function runCount(repo: Repository, sqlText: string, params: unknown[]): Promise<number> {
   if (repo.db.dialect === "sqlite") {
     const info = prepareCached(repo.db.sqlite!, sqlText).run(...bindSqlite(params)) as { changes?: number };
@@ -84,19 +88,22 @@ export async function runCount(repo: Repository, sqlText: string, params: unknow
   return Number(res.rowCount ?? 0);
 }
 
-export async function raw(repo: Repository, sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
+/** 查行：sqlite 走缓存语句，pg 走连接池；PG 的列名统一归一化成小写。 */
+export async function raw(repo: Repository, sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
+
   if (repo.db.dialect === "sqlite") {
-    return prepareCached(repo.db.sqlite!, sqlText).all(...bindSqlite(params)) as Record<string, any>[];
+    return prepareCached(repo.db.sqlite!, sqlText).all(...bindSqlite(params)) as DbRow[];
   }
   const res = await repo.db.pg!.query(toPgSql(sqlText), params);
   // PostgreSQL 折叠未加引号的别名为小写，这里统一归一化，读取侧用小写键
   return (res.rows as Record<string, unknown>[]).map((r) => {
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(r)) out[k.toLowerCase()] = r[k];
-    return out as Record<string, any>;
+    return out;
   });
 }
 
+// 执行一条写语句（不返回行数）：sqlite 走缓存语句，pg 走连接池
 export async function run(repo: Repository, sqlText: string, params: unknown[] = []): Promise<void> {
   if (repo.db.dialect === "sqlite") {
     prepareCached(repo.db.sqlite!, sqlText).run(...bindSqlite(params));

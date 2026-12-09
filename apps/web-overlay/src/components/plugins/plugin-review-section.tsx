@@ -45,6 +45,15 @@ interface PluginReviewSectionProps {
   initialReviews?: HubPluginReviewsResponse | null
 }
 
+/**
+ * 插件评价区：评价列表与分页排序、提交评价、作者回复、举报与「有帮助」投票。
+ * @param slug 插件 slug
+ * @param isInstalled 是否已安装
+ * @param installedVersion 已安装版本
+ * @param isOwner 是否为插件作者
+ * @param initialReviews 服务端直出的首屏评价
+ * @returns 插件评价区
+ */
 export function PluginReviewSection({
   slug,
   isInstalled,
@@ -90,6 +99,7 @@ export function PluginReviewSection({
   // 「有用」投票进行中：同一时间只许一票在途，避免连点把计数打乱
   const [helpfulPendingId, setHelpfulPendingId] = useState<string | null>(null)
 
+  // 作者回复评价：空内容不发，调真实回复路由（旧路由不存在，永远 404）
   const sendAuthorReply = async (reviewId: string) => {
     if (!replyText.trim()) return
     setReplySubmitting(true)
@@ -97,9 +107,9 @@ export function PluginReviewSection({
       // B-2：旧客户端调的 /api/plugins/reviews/:id/reply 在服务端不存在，
       // 永远 404；现按 slug 调真实路由 /api/plugins/:slug/reviews/:id/reply。
       const res = await replyPluginReview(slug, reviewId, replyText.trim())
-      // P1-1：服务端回的是 {success:true, review}（sendJson 原样返回 JSON 体，
-      // 并无 ok 字段），旧判 res.ok 恒为 undefined，作者回复永远走失败分支。
-      if (res.success) {
+      // B2 包络统一后服务端回的是 {ok:true, review}（原 {success:true} 已废止）：
+      // 判 res.success 会恒为 undefined、作者回复永远走失败分支（P1-1 旧错的新形态）。
+      if (res.ok) {
         toast.success('作者回复已发布')
         setReplyingId(null)
         setReplyText('')
@@ -174,7 +184,7 @@ export function PluginReviewSection({
     setDeleting(true)
     try {
       const res = await deletePluginReview(slug, reviewId)
-      if (res.success) {
+      if (res.ok) {
         toast.success('评价已删除')
         setDeletingId(null)
         await loadReviews()
@@ -224,8 +234,8 @@ export function PluginReviewSection({
         title: title.trim() || undefined,
         content: content.trim() || undefined,
       })
-      if (res.success) {
-        toast.success(data.myReview ? '评价已更新' : '评价发布成功，感谢您的反馈！')
+      if (res.ok) {
+        toast.success(res.created ? '评价发布成功，感谢您的反馈！' : '评价已更新')
         setShowForm(false)
         await loadReviews()
       } else {
@@ -238,11 +248,13 @@ export function PluginReviewSection({
     }
   }
 
+  // 提交评价表单：拦截默认提交后走 submitReview
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     await submitReview()
   }
 
+  // 举报评价：原因少于 2 字先提示，否则提交举报
   const handleReport = async (reviewId: string) => {
     const reason = reportReason.trim()
     if (reason.length < 2) {
@@ -263,6 +275,7 @@ export function PluginReviewSection({
     }
   }
 
+  // 星级评分键盘操作：方向键加减星、Home/End 跳两端
   const handleRatingKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, star: number) => {
     let next = star
     if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = Math.min(5, star + 1)

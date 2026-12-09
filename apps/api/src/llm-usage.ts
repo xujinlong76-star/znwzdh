@@ -16,23 +16,25 @@ import {
   type ChatMessage,
   type ChatOptions,
   type ChatResult,
+  type LlmConfig,
   type LlmProvider,
   type LlmStreamEvent,
 } from "@navhub/ai";
+import { createHash } from "node:crypto";
 import type { AppContext } from "./context.ts";
 import { llmProviderReady, type ResolvedLlm } from "./llm-config.ts";
 import { resolveLlmPrice } from "./llm-prices.ts";
 
 export interface CallLlmOptions {
   scenario: "copilot" | "ai_chat" | "canvas" | "health_audit" | "config_test" | "enrich" | "ask_collection" | string;
-  identity?: string | null;
+  identity?: string | null | undefined;
   messages: ChatMessage[];
-  temperature?: number;
-  maxTokens?: number;
-  json?: boolean;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
+  json?: boolean | undefined;
   tools?: unknown[];
   toolChoice?: unknown;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   /** 单次调用的超时时间（毫秒），未指定时使用 provider.timeoutMs */
@@ -41,7 +43,7 @@ export interface CallLlmOptions {
    * 端到端截止时间点（`Date.now()` 毫秒）。含备用池轮换在内的全部尝试
    * 共享这一个预算；耗尽即失败，见 packages/ai/src/deadline.ts 的说明。
    */
-  deadlineAt?: number;
+  deadlineAt?: number | undefined;
   /**
    * 备用池轮换退避的接缝（默认真实等待 + `Math.random` 抖动）。
    * 与 `fetchImpl` 同类的注入点，供守卫测试断言等待行为而不测墙钟。
@@ -55,6 +57,167 @@ export interface CallLlmOptions {
    * （实测第 6 次轮换被判「不可重试」，红的是测试顺序而不是代码）。生产路径不传。
    */
   retryBudget?: RetryBudget;
+  /**
+   * 响应缓存接缝（默认进程级共享的那只，见 LlmResponseCache）。
+   *
+   * 与 retryBudget 同理留注入点：缓存是跨调用状态，守卫测试必须能给每条用例
+   * 一只干净的缓存断言「命中/失效」，否则用例间互相串结果。传 null 显式禁用。
+   * 未传且注入了 fetchImpl（opts 或 ctx 配置）时默认禁用——假上游的守卫测试
+   * 靠调用计数断言轮换行为，缓存命中会让计数静默变少、把真回归盖住；
+   * 生产路径不注入 fetchImpl，缓存照常启用。
+   */
+  responseCache?: LlmResponseCache | null;
+  /**
+   * 只查缓存、不打上游：命中返回，未命中抛 LlmError("quota")。
+   *
+   * 给额度闸门已拒绝的路由用：额度到顶时真实调用被禁，但缓存命中是
+   * 零花费的免费答案，不该跟着一起被降级掉。路由在 quota blocked 时
+   * 以 cacheOnly 再试一次，命中就正常服务，未命中维持原降级。
+   */
+  cacheOnly?: boolean;
+}
+
+/**
+ * 响应缓存策略：只给「同输入必同义输出」的幂等高频场景开缓存。
+ *
+ * scope 逐场景论证（用户域数据不跨用户串缓存）：
+ *  - shared：输入是公共内容（公开视频资料、公开网页抓取文本），输出只由
+ *    输入决定；键含 provider baseUrl+model，用户自带 BYOK 模型与系统模型
+ *    天然分键，不会把 A 的模型结果喂给 B。
+ *  - identity：输入含用户自拟文本（找站需求、场景描述、配方目标），
+ *    按 identity 分键（匿名共用 "anon" 桶——匿名没有用户域数据可串）。
+ *
+ * TTL 取 10–30 分钟：够吃掉重复点击/重试/批量重跑的重复花费，
+ * 又不至于让目录变更（候选站、页面内容）长时间喂旧结果。
+ */
+export interface LlmResponseCachePolicy {
+  ttlMs: number;
+  scope: "shared" | "identity";
+}
+
+export const LLM_RESPONSE_CACHE_POLICIES: Record<string, LlmResponseCachePolicy> = {
+  // 候选站随目录变化，TTL 取下限；需求文本是用户自拟 → identity 分键
+  ai_find: { ttlMs: 10 * 60_000, scope: "identity" },
+  // 输入是公开视频的简介/章节/字幕 → 公共输入共享
+  video_summary: { ttlMs: 30 * 60_000, scope: "shared" },
+  // 输入是用户一句话场景描述 → identity 分键（场景层另有 10 分钟缓存，这里兜底）
+  scene_generate: { ttlMs: 30 * 60_000, scope: "identity" },
+  // 输入是公开网页抓取文本（标题/描述）→ 公共输入共享；页面改版由 TTL 兜底
+  enrich: { ttlMs: 15 * 60_000, scope: "shared" },
+  job_enrich: { ttlMs: 15 * 60_000, scope: "shared" },
+  // 目标场景是用户自拟文本 → identity 分键
+  recipe_scaffold: { ttlMs: 30 * 60_000, scope: "identity" },
+};
+
+export interface LlmResponseCacheStats {
+  hits: number;
+  misses: number;
+  sets: number;
+  evictions: number;
+}
+
+/**
+ * LLM 响应缓存（进程内）。
+ *
+ * 为什么进程内而不是落库：缓存的价值是省重复上游花费，命中率打折不影响
+ * 正确性；落库要多一张无界增长表 + 清理任务，收益不抵。多副本时各实例
+ * 独立缓存，语义不变。
+ *
+ * 只存成功结果；容量封顶 FIFO 淘汰（与 scene-generate 的场景缓存同口径），
+ * 过期条目在 get 时惰性删除。
+ */
+export class LlmResponseCache {
+  private readonly entries = new Map<string, { expiresAt: number; result: ChatResult }>();
+  /**
+   * 在途请求合并（single-flight）：同一键的并发未命中只打一次上游，
+   * 其余等领队结果。批量富化/重试风暴下没有它，缓存会在最需要它的
+   * 时刻被并发未命中打穿。领队失败时等待者各自回落到自己的执行路径。
+   */
+  readonly inflight = new Map<string, Promise<ChatResult>>();
+  readonly stats: LlmResponseCacheStats = { hits: 0, misses: 0, sets: 0, evictions: 0 };
+  private readonly maxEntries: number;
+  private readonly now: () => number;
+
+  constructor(opts: { maxEntries?: number; now?: () => number } = {}) {
+    this.maxEntries = opts.maxEntries ?? 500;
+    this.now = opts.now ?? Date.now;
+  }
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  get(key: string): ChatResult | null {
+    const hit = this.entries.get(key);
+    if (!hit) {
+      this.stats.misses += 1;
+      return null;
+    }
+    if (this.now() >= hit.expiresAt) {
+      this.entries.delete(key);
+      this.stats.misses += 1;
+      return null;
+    }
+    this.stats.hits += 1;
+    // 深拷贝返回：调用方可能改结果对象，缓存里的那份不能被连带改掉
+    return structuredClone(hit.result);
+  }
+
+  set(key: string, result: ChatResult, ttlMs: number): void {
+    this.entries.set(key, { expiresAt: this.now() + ttlMs, result: structuredClone(result) });
+    this.stats.sets += 1;
+    while (this.entries.size > this.maxEntries) {
+      const oldest = this.entries.keys().next().value;
+      if (typeof oldest !== "string") break;
+      this.entries.delete(oldest);
+      this.stats.evictions += 1;
+    }
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+}
+
+/** 进程级共享响应缓存（生产路径默认） */
+export const llmResponseCache = new LlmResponseCache();
+
+/**
+ * 缓存键：场景 + 应答模型身份（baseUrl+model）+ 全部影响输出的入参哈希。
+ *
+ * messages 进哈希而不是明文：键只用于相等判定，明文进键等于把用户文本
+ * 复制一份常驻内存日志面。thinking 取「实际将下发」口径（调用点显式值
+ * 优先，否则 provider 默认）——两种 thinking 的输出不是一回事，不能串。
+ */
+export function llmResponseCacheKey(input: {
+  scenario: string;
+  provider: LlmProvider;
+  opts: CallLlmOptions;
+  policy: LlmResponseCachePolicy;
+}): string {
+  const { scenario, provider, opts, policy } = input;
+  const canonical = JSON.stringify({
+    v: 1,
+    scenario,
+    baseUrl: provider.baseUrl,
+    model: provider.model,
+    // jsonMode 决定 response_format 是否下发，输出分布随之不同，必须进键
+    jsonMode: provider.jsonMode ?? null,
+    thinking: opts.thinking ?? provider.thinking ?? true,
+    temperature: opts.temperature ?? null,
+    maxTokens: opts.maxTokens ?? null,
+    json: opts.json ?? false,
+    // 内容只做首尾空白规范化：内部空白可能承载语义（代码/格式），不动；
+    // 首尾空白是用户输入的偶然差异，归一后命中率提升且不改变答案语义。
+    // system 全文进键 = 提示词版本天然进键；检索类场景的候选块进键 =
+    // 数据版本天然进键（目录变了键就变），不需要额外的版本字段。
+    messages: opts.messages.map((m) => ({
+      role: m.role,
+      content: typeof m.content === "string" ? m.content.trim() : m.content,
+    })),
+    identity: policy.scope === "identity" ? (opts.identity ?? "anon") : undefined,
+  });
+  return "llm-resp:" + createHash("sha256").update(canonical).digest("hex");
 }
 
 /**
@@ -104,10 +267,10 @@ export interface LlmRetryPlan {
  *     的请求都放不下时，等下去只会把失败推迟到用户已经离开之后。
  */
 export function planLlmRetryWait(input: {
-  retryAfterMs?: number;
+  retryAfterMs?: number | undefined;
   /** 本次请求内已失败的候选数（从 1 开始） */
   failures: number;
-  deadlineAt?: number;
+  deadlineAt?: number | undefined;
   now?: number;
   random?: () => number;
 }): LlmRetryPlan {
@@ -144,6 +307,7 @@ export async function sleepAbortable(ms: number, signal?: AbortSignal): Promise<
   if (ms <= 0) return !signal?.aborted;
   if (signal?.aborted) return false;
   return await new Promise<boolean>((resolve) => {
+    // 中断时清定时器并返回 false
     const onAbort = () => {
       clearTimeout(timer);
       resolve(false);
@@ -192,9 +356,84 @@ export async function callLlm(
   };
   const budget = opts.retryBudget ?? fallbackRetryBudget;
 
+  /**
+   * 响应缓存（策略见 LLM_RESPONSE_CACHE_POLICIES）。启用条件：
+   * 场景在白名单、无 tools（工具调用带副作用语义，不缓存）、主模型就绪
+   * （键按主模型算；主模型未就绪时真实应答来自备用池，键会算错，宁可不查）。
+   * 命中仍记一行用量（source=cache、token 0）：大盘要能看见「这次没花钱
+   * 是因为缓存」，而不是把命中伪装成一次真实模型调用。
+   */
+  const cachePolicy = LLM_RESPONSE_CACHE_POLICIES[opts.scenario];
+  const cache =
+    opts.responseCache !== undefined
+      ? opts.responseCache
+      : opts.fetchImpl || ctx.config.llm.fetchImpl
+        ? null
+        : llmResponseCache;
+  const cacheKey =
+    cache && cachePolicy && !opts.tools?.length && !opts.toolChoice && !opts.signal?.aborted && llmProviderReady(resolved.provider)
+      ? llmResponseCacheKey({ scenario: opts.scenario, provider: resolved.provider, opts, policy: cachePolicy })
+      : null;
+  // 缓存命中（含 single-flight 合并命中）的统一记账与返回
+  const serveFromCache = async (hit: ChatResult, startedAt: number): Promise<ChatResult> => {
+    const latencyMs = Date.now() - startedAt;
+    await ctx.repo.recordLlmUsage({
+      scenario: opts.scenario,
+      source: "cache",
+      model: hit.model || resolved.provider.model,
+      identity: opts.identity,
+      promptTokens: 0,
+      completionTokens: 0,
+      latencyMs,
+      ok: true,
+      thinking: hit.thinkingApplied ?? (opts.thinking ?? resolved.provider.thinking ?? true),
+      price: await resolveLlmPrice(ctx, hit.model || resolved.provider.model),
+    });
+    return { ...structuredClone(hit), latencyMs };
+  };
+
+  /**
+   * single-flight 领队登记：本调用若成为领队，成功/失败都要结算这只 deferred
+   * 并清理 inflight 槽位（见下方成功与失败出口）。deferred 预挂空 catch，
+   * 没有等待者时领队失败也不能变成未处理拒绝。
+   */
+  let leaderResolve: ((res: ChatResult) => void) | null = null;
+  let leaderReject: ((err: unknown) => void) | null = null;
+  let leaderPromise: Promise<ChatResult> | null = null;
+
+  if (cache && cacheKey) {
+    const lookupStartedAt = Date.now();
+    const hit = cache.get(cacheKey);
+    if (hit) return serveFromCache(hit, lookupStartedAt);
+
+    const existing = cache.inflight.get(cacheKey);
+    if (existing) {
+      // 等领队：与自己的 deadline/signal 竞速，超时或被取消就回落到自己的执行路径
+      const shared = await awaitCacheLeader(existing, opts);
+      if (shared) return serveFromCache(shared, lookupStartedAt);
+      if (cache.inflight.get(cacheKey) === existing) cache.inflight.delete(cacheKey);
+    }
+
+    if (opts.cacheOnly) {
+      throw new LlmError("quota", "额度受限且响应缓存未命中");
+    }
+
+    const deferred = deferredPromise<ChatResult>();
+    leaderResolve = deferred.resolve;
+    leaderReject = deferred.reject;
+    leaderPromise = deferred.promise;
+    cache.inflight.set(cacheKey, deferred.promise);
+  } else if (opts.cacheOnly) {
+    // cacheOnly 却没有可用缓存键（场景未启用/主模型未就绪/缓存被接缝禁用）：
+    // 同样不许打上游，按额度拒绝处理
+    throw new LlmError("quota", "额度受限且响应缓存未命中");
+  }
+
   let lastError: unknown = null;
   let failures = 0;
+  let candidateIndex = -1;
   for (const { provider, source } of candidates) {
+    candidateIndex += 1;
     /**
      * 总预算耗尽 ⇒ 不再发起任何请求。闸门放在最前：备用池轮换是「用户等待时间的乘法」，
      * 前一次慢调用把预算烧完后，再打下一个 provider 只会把失败推迟到用户已经离开之后。
@@ -251,6 +490,19 @@ export async function callLlm(
         price: await resolveLlmPrice(ctx, res.model || provider.model),
       });
 
+      // 只缓存主模型的应答：键按主模型算，备用池的结果存进去等于冒充主模型。
+      // single-flight 等待者拿同一份结果（备用应答也是真实答案），只是不落缓存。
+      if (cache && cacheKey && cachePolicy && candidateIndex === 0) {
+        cache.set(cacheKey, res, cachePolicy.ttlMs);
+      }
+      if (cache && cacheKey && leaderResolve) {
+        leaderResolve(res);
+        // 只删自己登记的那只槽位：等待者超时回落时可能已登记新领队，
+        // 旧领队迟到成功不能把新槽位误删（至多让第三个调用少合并一次，
+        // 但槽位所有权要明确，避免并发下合并关系被悄悄打散）。
+        if (cache.inflight.get(cacheKey) === leaderPromise) cache.inflight.delete(cacheKey);
+      }
+
       return res;
     } catch (err) {
       lastError = err;
@@ -296,15 +548,55 @@ export async function callLlm(
     }
   }
 
-  if (lastError) throw lastError;
-  throw new LlmError("config", "当前未配置有效的模型 API 密钥");
+  const finalError = lastError ?? new LlmError("config", "当前未配置有效的模型 API 密钥");
+  if (cache && cacheKey && leaderReject) {
+    leaderReject(finalError);
+    if (cache.inflight.get(cacheKey) === leaderPromise) cache.inflight.delete(cacheKey);
+  }
+  throw finalError;
+}
+
+/** 可手动结算的 Promise（single-flight 领队用）；预挂空 catch 防无等待者时未处理拒绝 */
+function deferredPromise<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void } {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  promise.catch(() => { /* 预挂拒绝处理器，防止 single-flight 无等待者时产生未处理 rejection；原始 promise 仍供实际等待者观察。 */ });
+  return { promise, resolve, reject };
+}
+
+/**
+ * 等待 single-flight 领队结果：领队成功回结果；领队失败、自己的 deadline
+ * 到期或 signal 取消都回 null（调用方回落到自己的执行路径，不把领队的
+ * 失败直接当成自己的失败——领队可能只是它自己的预算先耗尽）。
+ */
+async function awaitCacheLeader(
+  leader: Promise<ChatResult>,
+  opts: CallLlmOptions,
+): Promise<ChatResult | null> {
+  const settled = leader.then(
+    (res) => ({ res }),
+    () => null,
+  );
+  const waitMs = opts.deadlineAt !== undefined ? opts.deadlineAt - Date.now() : Number.POSITIVE_INFINITY;
+  if (waitMs <= 0) return null;
+  if (!Number.isFinite(waitMs) && !opts.signal) {
+    const r = await settled;
+    return r?.res ?? null;
+  }
+  const timeout = sleepAbortable(Number.isFinite(waitMs) ? waitMs : 2_147_483_647, opts.signal).then(() => null);
+  const r = await Promise.race([settled, timeout]);
+  return r?.res ?? null;
 }
 
 /**
  * 流式调用的选项：与 callLlm 同一套预算/身份/取消语义。
  * JSON 模式没有流式等价物（结构化生成必须看到完整文本才能校验），故不接收。
  */
-export type CallLlmStreamOptions = Omit<CallLlmOptions, "json" | "tools" | "toolChoice">;
+export type CallLlmStreamOptions = Omit<CallLlmOptions, "json" | "tools" | "toolChoice" | "responseCache" | "cacheOnly">;
 
 /**
  * 流式版 callLlm：用量、预算、轮换、取消四条语义与非流式对齐。
@@ -422,37 +714,37 @@ export async function* callLlmStream(
 }
 
 /**
- * 构造用于 enrichSiteWithLlm 的用量回调
+ * enrichUrl 的 llmCall 注入适配器：把富化调用收口到 callLlm 治理层。
+ *
+ * enrichUrl 传来的 provider 参数刻意忽略——轮换由网关按 resolved 的完整
+ * 备用池驱动（RetryBudget + 退避 + deadline 共享预算），enrichUrl 外层
+ * 不再逐家重试（见 packages/ai enrich.ts 的 llmCall 语义）。用量、思考
+ * 记账、响应缓存都由网关负责，调用方不再传 onLlmCall（两边都记会让
+ * 同一调用在大盘上出现两次，旧回调还是 fire-and-forget、失败静默丢账）。
  */
-export function createEnrichUsageCallback(
+export function createEnrichLlmCall(
   ctx: AppContext,
-  source: string,
+  resolved: ResolvedLlm,
   identity?: string | null,
   scenario = "enrich",
-) {
-  return (call: {
-    ok: boolean;
-    model: string;
-    promptTokens: number;
-    completionTokens: number;
-    latencyMs: number;
-    errorCode?: string;
-    thinking?: boolean;
-  }) => {
-    void (async () => {
-      await ctx.repo.recordLlmUsage({
-        scenario,
-        source,
-        model: call.model,
-        identity,
-        promptTokens: call.promptTokens,
-        completionTokens: call.completionTokens,
-        latencyMs: call.latencyMs,
-        ok: call.ok,
-        errorCode: call.errorCode,
-        thinking: Boolean(call.thinking),
-        price: await resolveLlmPrice(ctx, call.model),
-      });
-    })();
-  };
+  opts: { cacheOnly?: boolean; responseCache?: LlmResponseCache | null } = {},
+): (provider: LlmConfig, opts: ChatOptions) => Promise<ChatResult> {
+  return (_provider, chatOpts) =>
+    callLlm(ctx, resolved, {
+      scenario,
+      identity,
+      messages: chatOpts.messages,
+      temperature: chatOpts.temperature,
+      maxTokens: chatOpts.maxTokens,
+      json: chatOpts.json,
+      thinking: chatOpts.thinking,
+      signal: chatOpts.signal,
+      deadlineAt: chatOpts.deadlineAt,
+      fetchImpl: chatOpts.fetchImpl,
+      responseCache: opts.responseCache,
+      // 额度到顶时路由以 cacheOnly 注入：缓存命中照常富化，未命中抛 quota
+      // 错误被 enrichUrl 捕获后降级启发式（免费答案不陪额度一起被降级）
+      cacheOnly: opts.cacheOnly,
+    });
+
 }

@@ -1,12 +1,12 @@
 /**
  * P0 D 线：冷启动排序——打开现成自适应排序并接通个人频次。
  *
- * 钉住的契约（数据口径：仓库 388 站 `navigation.json`，不是实况库 4,805 站）：
+ * 钉住的契约（数据口径：仓库 1635 站 `navigation.json`，不是实况库 4,805 站）：
  *  1. 默认开启：`DEFAULT_CONFIG.enableAdaptiveRanking === true`。
  *     此前默认 false，自适应排序对新用户恒关，调用点传不传 visitStats
  *     都无人在意——这是本线要修的第一半。
  *  2. 冷启动基线：无个人数据时「对话助手」文件顺序不变，
- *     ChatGPT 1 / DeepSeek 2 / Claude 3（`navigation.json` 的真实顺序，
+ *     ChatGPT 1 / Claude 2 / Gemini 3（2026-12-02 知名度排名入库后的真实顺序，
  *     三站均无 weight / trendScore / liveMetrics，分数全 0，稳定排序保序）。
  *  3. 个人频次接通：调用点把 `navhub_visit_counts_v1`（`bumpVisitCount`
  *     的写入口，`recordOfflineVisit` 每次点击同步累加）读出来传给
@@ -31,18 +31,18 @@ import {
   readVisitStats,
 } from "../src/lib/offline-recent";
 
-/** 「对话助手」在 navigation.json 里的真实文件顺序（10 站，全部无权重字段）。 */
+/** 「对话助手」在 navigation.json 里的真实文件顺序前 10 站（2026-12-02 知名度排名入库后，全部无权重字段）。 */
 const DIALOG_ASSISTANT = [
   { id: "nav-da02af4f6414", title: "ChatGPT" },
-  { id: "nav-9336ef9971b1", title: "DeepSeek" },
   { id: "nav-b6079f993ed2", title: "Claude" },
-  { id: "nav-8a13a0d53f1b", title: "Kimi" },
-  { id: "nav-3a7b360cd001", title: "通义千问" },
-  { id: "nav-2685c645b208", title: "豆包" },
-  { id: "nav-c9117d4ee05c", title: "文心一言" },
-  { id: "nav-6599732737b8", title: "智谱清言" },
-  { id: "nav-e7027bfb74ad", title: "讯飞星火" },
   { id: "nav-0bc5477b0ff7", title: "Gemini" },
+  { id: "nav-54698ff8d9da", title: "Grok" },
+  { id: "nav-2685c645b208", title: "豆包" },
+  { id: "nav-8a13a0d53f1b", title: "Kimi" },
+  { id: "nav-3a7b360cd001", title: "千问" },
+  { id: "nav-f6ec3b7a0850", title: "HuggingChat" },
+  { id: "nav-9336ef9971b1", title: "DeepSeek" },
+  { id: "nav-743c33163cdf", title: "Meta AI助手" },
 ] as const;
 
 const TITLES = (items: readonly { title: string }[]) => items.map((i) => i.title);
@@ -72,12 +72,13 @@ describe("P0 D：自适应排序默认开启", () => {
 });
 
 describe("P0 D：冷启动基线（无个人数据）", () => {
-  it("空 visitStats 时文件顺序不变：ChatGPT 1 / DeepSeek 2 / Claude 3", () => {
+  it("空 visitStats 时文件顺序不变：ChatGPT 1 / Claude 2 / Gemini 3", () => {
     const ranked = computeAdaptiveSiteRanking([...DIALOG_ASSISTANT], {
       pinnedItemIds: [],
+      now: 0,
       visitStats: {},
     });
-    expect(TITLES(ranked).slice(0, 3)).toEqual(["ChatGPT", "DeepSeek", "Claude"]);
+    expect(TITLES(ranked).slice(0, 3)).toEqual(["ChatGPT", "Claude", "Gemini"]);
     expect(TITLES(ranked)).toEqual(TITLES(DIALOG_ASSISTANT));
   });
 
@@ -96,7 +97,7 @@ describe("P0 D：个人频次真实改变顺序", () => {
       now: NOW,
       visitStats: { "nav-b6079f993ed2": { count: 5, lastVisitedAt: NOW } },
     });
-    expect(TITLES(ranked).slice(0, 3)).toEqual(["Claude", "ChatGPT", "DeepSeek"]);
+    expect(TITLES(ranked).slice(0, 3)).toEqual(["Claude", "ChatGPT", "Gemini"]);
   });
 
   it("半衰期：Claude 30 天前点 10 次（≈5.1 分） < Gemini 刚才点 1 次（10 分）", () => {

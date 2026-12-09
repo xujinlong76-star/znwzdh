@@ -1,9 +1,12 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
+import { loadSiteDecision } from '@/lib/server/site-decision'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import type { Crumb } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -49,7 +52,7 @@ import {
  * 本路由不能加 loading.tsx（见头部说明）——ISR 也不例外：骨架屏边界
  * 会让 404 变成流式 200。
  */
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * Next 16 的硬性前提：动态段只有在存在 `generateStaticParams`（哪怕返回
@@ -60,14 +63,29 @@ export const revalidate = 60
  * 千级且持续增删，全量列举既拖慢构建又会把新站漏成动态页。
  */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const sites = await hubGet<Array<{ id: string }>>('/api/sites?status=active&limit=1', 3600)
+  const first = sites?.find((s) => s?.id)
+  return [{ id: first?.id ?? '__cc-prerender__' }]
 }
 
 const RELATED_LIMIT = 6
 
+/**
+ * 取单个站点详情（60s 缓存），附带安全解码后的 id。
+ *
+ * @param id 路由 id
+ * @returns 安全 id 与中枢探测结果（ok/miss/failed）
+ */
 async function loadSite(id: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
+  // revalidate 必须 >0：与 loadPluginDetailCached 同款——'use cache' 内探针 fetch
+  // 不进 Data Cache 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存
+  // （线上抽查 no-store）。60s 与外层 cacheLife 一致。
   const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
@@ -104,6 +122,7 @@ async function loadSimilarSitesByTags(siteId: string): Promise<HubSite[]> {
   return sites.filter((s): s is HubSite => s !== null && s.id !== siteId && s.status === 'active')
 }
 
+// 取同分类相关站点：排除自身与非活跃站，截断到 RELATED_LIMIT。
 async function loadRelatedFromCategory(categoryId: string, excludeId: string): Promise<HubSite[]> {
   const res = await loadCategorySites(categoryId, RELATED_LIMIT + 1, 0, 300)
   // search 结果保持中枢相关度排序；只做自站/非活跃过滤与截断
@@ -125,7 +144,16 @@ async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
     .slice(0, RELATED_LIMIT)
 }
 
+/**
+ * 加载站点详情上下文：相关站点、分类、分类计数与相关范围。
+ *
+ * @param site 当前站点
+ * @returns 相关站点列表、分类信息与相关范围标签
+ */
 async function loadSiteContext(site: HubSite) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const categoryId = (site.categoryId ?? '').trim()
   const empty = {
     related: [] as HubSite[],
@@ -229,16 +257,47 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
   return category ? categoryDisplayName(category, categories) : null
 }
 
+/**
+ * 元数据取数（'use cache' 一档）：generateMetadata 在 Cache Components 的
+ * __cc-prerender__ 校验里不能直接碰未缓存取数——哪怕底层是 Data Cache
+ * fetch，隔着普通 async 函数也会被判运行时数据（构建实测退出）。
+ * 与 loadCurrentYear/readSiteSettings 同口径：把整段取数包进 'use cache'，
+ * 元数据链只 await 缓存函数。300s 与正文 similar 读同档，分类表 3600s
+ * 在缓存键内由各自的 Data Cache 条目承担。
+ */
+async function loadSiteMetadataData(safeId: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
+  const [site, categories] = await Promise.all([
+    hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+    loadCategories(3600),
+  ])
+  return { site, categories }
+}
+
+/**
+ * 站点详情页元信息：标题后缀用分类名（关键词 + 消歧）。
+ *
+ * 数据来源：loadSite + loadCategories；取数失败给 noindex 降级壳。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
+  const safeId = safeDecodeParam(id)
+  if (!safeId) notFound()
+  // 元数据专用读（与页面体的 loadSite 分工）：
+  // loadSite 的 'use cache' + 探针（revalidate=0）组合在 Cache Components 的
+  // __cc-prerender__ 校验里被判为「generateMetadata 里有未缓存/运行时数据」，
+  // 整条构建退出（docker/E2E/分片 build 步实测）。元数据只需要标题级字段，
+  // 改走 hubGet 的 Data Cache 读（300s，与同页 similar 读同档）；miss 与
+  // failed 在元数据层同形（都拿不到站点名），统一走下面的降级分支——
+  // 真 404 的状态码仍由页面体的探针判定 notFound() 承担，不受影响。
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
   // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
-  const [{ safeId, probe }, categories] = await Promise.all([loadSite(id), loadCategories(3600)])
-  if (!safeId) notFound()
-  if (probe.status === 'miss') notFound()
+  const { site, categories } = await loadSiteMetadataData(safeId)
 
-  const canonical = `/site/${encodeURIComponent(probe.status === 'ok' && probe.data.id ? probe.data.id : safeId)}`
-  if (probe.status === 'failed') {
+  const canonical = `/site/${encodeURIComponent(site && site.id ? site.id : safeId)}`
+  if (!site) {
     // 降级：不编造站点名，保留通用标题与 canonical。
     //
     // `noindex, follow` 是这一份快照唯一的自我标记：中枢抖动时，降级壳会被
@@ -259,7 +318,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     }
   }
 
-  const site = probe.data
   /**
    * 标题后缀用**分类名**而不是「站点详情」。
    *
@@ -289,6 +347,23 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 }
 
+/**
+ * 站点详情服务端页：官网入口、简介、分类与相关站点。
+ *
+ * 数据来源：loadSite + loadSiteContext；id 变更时永久重定向到规范 id。
+ */
+/**
+ * 收录天数（Cache Components）：天数按日变化，'use cache' 1 小时一档
+ * 足够准；时钟只在填充时读，详情页预渲染不触碰 Date.now()。
+ */
+async function loadArchivedForDays(createdAt: number | null): Promise<number | null> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return null
+  const days = Math.floor((Date.now() - createdAt) / 86_400_000)
+  return days >= 0 ? days : null
+}
+
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { safeId, probe } = await loadSite(id)
@@ -299,17 +374,21 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   }
 
   const site = probe.status === 'ok' ? probe.data : null
-  const context = site
-    ? await loadSiteContext(site)
-    : {
-        related: [],
-        category: null,
-        canLinkCategory: false,
-        categoryCount: 0,
-        relatedScope: 'more' as RelatedScope,
-        relatedLabel: null,
-        relatedCategory: null,
-      }
+  // 决策数据与站点上下文并发取：失败回 null，详情页照常渲染、格子明说取不到
+  const [context, decision] = await Promise.all([
+    site
+      ? loadSiteContext(site)
+      : Promise.resolve({
+          related: [],
+          category: null,
+          canLinkCategory: false,
+          categoryCount: 0,
+          relatedScope: 'more' as RelatedScope,
+          relatedLabel: null,
+          relatedCategory: null,
+        }),
+    site ? loadSiteDecision(site.id) : Promise.resolve(null),
+  ])
 
   const sitePath = `/site/${encodeURIComponent(safeId)}`
   const crumbs: Crumb[] = [
@@ -326,6 +405,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     <SiteDetailView
       id={safeId}
       initialSite={site}
+      initialDecision={decision}
       initialRelated={context.related}
       category={context.category}
       canLinkCategory={context.canLinkCategory}
@@ -334,6 +414,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
       relatedLabel={context.relatedLabel}
       relatedCategory={context.relatedCategory}
       breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+      archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
     />
   )
 }

@@ -31,6 +31,10 @@ import { useToast } from '@/components/ui/use-toast'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 
+/**
+ * 合集详情视图：网格/路线图两种模式，支持收藏、订阅、复制链接与导出书签。
+ * 数据来自 /api/collections/:slug。
+ */
 export default function CollectionDetailView({
   slug,
   initialCollection = null,
@@ -63,6 +67,7 @@ export default function CollectionDetailView({
     }
   })
 
+  // 切换路线图里指定站点的打卡态，写本地存储
   const toggleSiteProgress = (siteId: string) => {
     setCompletedSiteIds((prev) => {
       const next = new Set(prev)
@@ -125,6 +130,7 @@ const isCollectionFavorite = editorial ? favoriteSlugs.includes(editorial.slug) 
 const isSubscribed = editorial ? subscribedSlugs.includes(editorial.slug) : false;
 const visitProgress = visitedProgress(visitedSiteIds.length, editorial ? orderedSites.length : 0);
 
+// 收藏/取消收藏当前合集，写本地存储
 const toggleCollectionFavorite = () => {
   if (!editorial) return;
   const target = editorial.slug;
@@ -138,6 +144,7 @@ const toggleCollectionFavorite = () => {
     return next;
   });
 };
+// 订阅/取消订阅当前合集，写本地存储
 const toggleSubscribe = () => {
   if (!editorial) return;
   const target = editorial.slug;
@@ -151,6 +158,7 @@ const toggleSubscribe = () => {
     return next;
   });
 };
+// 标记指定站点已访问，写本地存储
 const markSiteVisited = (siteId: string) => {
   setVisitedSiteIds((prev) => {
     const next = markVisited(prev, siteId);
@@ -170,6 +178,7 @@ const markSiteVisited = (siteId: string) => {
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
+  // 触发一次客户端重取（reloadToken +1）
   const reload = () => setReloadToken((n) => n + 1)
 
   useEffect(() => {
@@ -198,6 +207,7 @@ const markSiteVisited = (siteId: string) => {
     }
   }, [slug, reloadToken, initialCollection])
 
+  // 把合集全部站点链接复制为 Markdown 列表
   const handleCopyLinks = async () => {
     if (!collection || sites.length === 0) return
     const text = sites
@@ -232,6 +242,7 @@ const markSiteVisited = (siteId: string) => {
     return Math.round((completedCount / sites.length) * 100)
   }, [completedCount, sites.length])
 
+  // 批量收藏合集里尚未收藏的站点
   const handleBatchFavorite = async () => {
     if (!collection || sites.length === 0 || unfavoritedSites.length === 0) return
     setBatchFavoriting(true)
@@ -262,6 +273,7 @@ const markSiteVisited = (siteId: string) => {
     }
   }
 
+  // 把合集导出为浏览器书签 HTML 文件下载
   const handleExportBookmarks = () => {
     if (!collection || sites.length === 0) return
     const now = Math.floor(Date.now() / 1000)
@@ -385,6 +397,8 @@ ${items}
 
         {loading ? (
           <div aria-busy="true" aria-live="polite" aria-label="正在加载专题" className="space-y-6">
+            {/* 服务端首帧也须有 h1：无 h1 的收录页会被 ISR 技术面契约判红（CI 实测） */}
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{collection?.title ?? slug}</h1>
             <span className="sr-only">正在加载专题…</span>
             <div className="rounded-2xl border border-border/70 bg-card/50 p-6 sm:p-8 space-y-3 animate-pulse">
               <div className="h-5 w-24 rounded-full bg-muted" />
@@ -411,6 +425,7 @@ ${items}
           </div>
         ) : notice && !collection ? (
           <div className="py-12 space-y-4 max-w-md mx-auto text-center">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{slug}</h1>
             <p className="text-muted-foreground text-sm">暂时无法加载该专题</p>
             <HubDegradedNotice notice={notice} onRetry={reload} incompleteHint={false} />
           </div>

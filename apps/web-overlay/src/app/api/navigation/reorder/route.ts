@@ -3,8 +3,12 @@ import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
 import type { NavigationData } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * POST /api/navigation/reorder：按下标重排导航项。
+ * 须管理员身份，索引越界返回 400。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

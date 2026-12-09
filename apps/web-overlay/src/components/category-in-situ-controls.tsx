@@ -59,6 +59,22 @@ interface CategoryInSituControlsProps {
   onAddSite?: () => void
 }
 
+/**
+ * 分类就地操作栏：分类标题旁的置顶、上下移、隐藏、删除与尺寸/密度菜单。
+ * 菜单 chunk 悬停预加载，点开时未就绪先加载再开。
+ * @param categoryId 分类 id
+ * @param title 分类标题
+ * @param isPinned 是否已置顶
+ * @param isCustom 是否自定义分类
+ * @param canMoveUp 是否可上移
+ * @param canMoveDown 是否可下移
+ * @param allCategoryIds 全部类目 id（用于定位上下移）
+ * @param dragEnabled 是否启用拖拽
+ * @param dragGrip 拖拽手柄
+ * @param isSubcategory 是否子分类
+ * @param onAddSite 添加站点回调
+ * @returns 分类操作栏
+ */
 export function CategoryInSituControls({
   categoryId,
   title,
@@ -93,6 +109,7 @@ export function CategoryInSituControls({
   const [densityMenuReady, setDensityMenuReady] = useState(false)
   const [densityMenuLoading, setDensityMenuLoading] = useState(false)
 
+  // 预加载密度菜单 chunk：就绪后点开直接弹菜单，失败不阻塞
   const prefetchDensityMenu = () => {
     if (densityMenuReady) return
     void import('./category-density-menu-content').then(
@@ -103,6 +120,7 @@ export function CategoryInSituControls({
     )
   }
 
+  // 密度菜单开关：chunk 未就绪时先加载再开，关闭直接关
   const handleDensityMenuOpenChange = (open: boolean) => {
     if (!open) {
       setDensityMenuOpen(false)
@@ -132,6 +150,7 @@ export function CategoryInSituControls({
     toast({ title: `「${title}」模块宽度已设为 ${label} (${col}/12列)` })
   }
 
+  // 设分类模块窗口高度（undefined 恢复自适应）并提示
   const handleSelectHeight = (h: number | undefined, _label: string) => {
     setSize({ heightPx: h })
     toast({
@@ -141,11 +160,13 @@ export function CategoryInSituControls({
     })
   }
 
+  // 恢复分类模块默认全宽与自适应高度并提示
   const handleResetSize = () => {
     resetSize()
     toast({ title: `「${title}」已恢复默认全宽与自适应高度` })
   }
 
+  // 设分类卡片展示密度（undefined 恢复跟随全局）并提示
   const handleSelectDensity = (mode: CardDisplayMode | undefined) => {
     setCategoryDensityOverride(categoryId, mode)
     const label =
@@ -155,6 +176,7 @@ export function CategoryInSituControls({
     toast({ title: `「${title}」${label}` })
   }
 
+  // 置顶 / 取消置顶分类并提示；阻止冒泡避免触发卡片跳转
   const handlePin = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -164,6 +186,7 @@ export function CategoryInSituControls({
     })
   }
 
+  // 分类上移一位：子分类在同级内重排，首位不动
   const handleMoveUp = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -181,6 +204,7 @@ export function CategoryInSituControls({
     }
   }
 
+  // 分类下移一位：子分类在同级内重排，末位不动
   const handleMoveDown = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -198,6 +222,7 @@ export function CategoryInSituControls({
     }
   }
 
+  // 隐藏分类：移入时间轴回收站，可 Ctrl/Cmd+Z 撤销
   const handleHide = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -215,6 +240,7 @@ export function CategoryInSituControls({
     })
   }
 
+  // 删除自定义分类并提示
   const handleDelete = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()

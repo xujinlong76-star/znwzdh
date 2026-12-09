@@ -1,10 +1,14 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useModularLayout } from '@/lib/modular/use-modular-layout'
 import type { WidgetInstance } from '@/types/modular'
 import { WIDGET_REGISTRY } from '@/lib/modular/registry'
 import { ModularItem } from './modular-item'
+import { WorkspaceSnapshotDrawer } from './workspace-snapshot-drawer'
+import { WorkspaceUndoBar } from './workspace-undo-bar'
+import { useWorkspaceSnapshots } from '@/lib/modular/use-workspace-snapshots'
+import type { WorkspaceWorkbenchIO } from '@/lib/modular/workspace-snapshots'
 import { ModuleLibraryModal } from './module-library-modal'
 import { TemplateModal } from './template-modal'
 import { AiCanvasGeneratorModal } from './ai-canvas-generator-modal'
@@ -25,7 +29,8 @@ import {
   Redo2,
   Palette,
   Package,
-  AlertTriangle
+  AlertTriangle,
+  History
 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { DensityToggle } from '@/components/density-toggle'
@@ -49,6 +54,10 @@ import {
 } from '@/lib/modular/grid-layout'
 import { DIY_EMPTY_COPY } from '@/lib/empty-states'
 
+/**
+ * 模块化工作台画布：多看板小组件的编辑、拖拽、缩放、模板与导入导出。
+ * @returns 模块化工作台画布
+ */
 export function ModularCanvas() {
   const {
     boards,
@@ -78,12 +87,19 @@ export function ModularCanvas() {
     redo,
     canUndo,
     canRedo,
+    // B 线：写前快照通道与时光机恢复提交路径
+    preWriteSnapshot,
+    snapshotWarning,
+    clearSnapshotWarning,
+    getCurrentWorkspaceState,
+    replaceWorkspaceState,
   } = useModularLayout()
 
   const [isLibraryOpen, setIsLibraryOpen] = useState(false)
   const [isTemplateOpen, setIsTemplateOpen] = useState(false)
   const [isAiGenOpen, setIsAiGenOpen] = useState(false)
   const [isExportPluginOpen, setIsExportPluginOpen] = useState(false)
+  const [isTimeMachineOpen, setIsTimeMachineOpen] = useState(false)
   const [configTargetWidget, setConfigTargetWidget] = useState<any | null>(null)
   const [exportNotice, setExportNotice] = useState<{ text: string; tone: NoticeTone } | null>(null)
   const [isCreatingBoard, setIsCreatingBoard] = useState(false)
@@ -109,6 +125,36 @@ export function ModularCanvas() {
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
     }
   }, [])
+
+  /**
+   * B 线时光机：恢复走 hook 的 replace 压历史提交路径（恢复后 Ctrl+Z
+   * 能撤回），不要用 browserWorkspaceWorkbenchIO 的直接写路径（那条
+   * 只保证画布刷新、不进撤销栈）。
+   */
+  const workbenchIO = useMemo<WorkspaceWorkbenchIO>(
+    () => ({
+      readCurrentState: () => getCurrentWorkspaceState(),
+      applyState: (state) => replaceWorkspaceState(state),
+    }),
+    [getCurrentWorkspaceState, replaceWorkspaceState],
+  )
+  const timeMachine = useWorkspaceSnapshots(workbenchIO)
+  // 注意：timeMachine 每次渲染都是新对象，effect 只依赖其中稳定的
+  // useCallback（showUndoBarFor），否则每次渲染都会重置撤销条的 10 秒计时。
+  const { showUndoBarFor: showTimeMachineUndoBar } = timeMachine
+
+  // B 线：每次写前快照一落地，展示 10 秒撤销条（撤销 = 恢复那份快照）
+  useEffect(() => {
+    if (!preWriteSnapshot) return
+    showTimeMachineUndoBar(preWriteSnapshot.snapshot, preWriteSnapshot.label)
+  }, [preWriteSnapshot, showTimeMachineUndoBar])
+
+  // B 线：快照写盘失败如实提示（写入本身不阻断，但这次没有写前备份）
+  useEffect(() => {
+    if (!snapshotWarning) return
+    showNotice(snapshotWarning, 'warn', 5000)
+    clearSnapshotWarning()
+  }, [snapshotWarning, showNotice, clearSnapshotWarning])
 
   // 初始化画布背景样式偏好
   useEffect(() => {
@@ -194,6 +240,7 @@ export function ModularCanvas() {
               const prev = widgets.find((item) => item.id === w.id)
               return prev ? { ...w, colSpan: prev.colSpan, rowSpan: prev.rowSpan } : w
             })
+      // 小组件标题：自定义标题优先，其次注册表标题，最后用 id
       const widgetTitle = (w: { id: string; type: string; customTitle?: string }) =>
         w.customTitle || WIDGET_REGISTRY[w.type]?.title || w.id
       // 先顺序、后尺寸（见上：第一次 reorder 推的快照就是拖拽前状态）。
@@ -639,6 +686,24 @@ export function ModularCanvas() {
           {/* 内容排版密度矩阵切换 */}
           <DensityToggle />
 
+          {/* B 线时光机：快照列表 / 锁定 / 恢复入口。放在编辑开关之外：
+              恢复必须在不编辑时也能到达（用户往往是改坏了才想恢复），
+              且抽屉与编辑态无关。 */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 px-2.5 text-xs rounded-xl gap-1.5"
+            onClick={() => {
+              timeMachine.refresh()
+              setIsTimeMachineOpen(true)
+            }}
+            title="时光机：查看工作台快照，恢复到某个版本（回滚的是本机工作台布局，不是插件版本）"
+            aria-label="打开时光机：工作台快照"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>时光机</span>
+          </Button>
+
           {/* 切换编辑模式主按钮 */}
           <Button
             size="sm"
@@ -849,6 +914,42 @@ export function ModularCanvas() {
         }}
       />
       </DiyDragProvider>
+
+      {/* B 线时光机抽屉：放在 DragProvider 之外，避免 fixed 定位被变换祖先截断 */}
+      <WorkspaceSnapshotDrawer
+        open={isTimeMachineOpen}
+        onClose={() => setIsTimeMachineOpen(false)}
+        snapshots={timeMachine.snapshots}
+        pinnedCount={timeMachine.pinnedCount}
+        maxPinned={timeMachine.maxPinned}
+        onSaveManual={(name) => {
+          const result = timeMachine.saveManual(name || undefined)
+          showNotice(result.message, result.ok ? 'ok' : 'warn', 5000)
+        }}
+        onTogglePin={(id) => {
+          const result = timeMachine.togglePin(id)
+          showNotice(result.message, result.ok ? 'ok' : 'warn', 5000)
+        }}
+        onRestore={(id) => {
+          const result = timeMachine.restoreSnapshot(id)
+          showNotice(result.message, result.ok ? 'ok' : 'warn', 5000)
+        }}
+        onDelete={(id) => {
+          const result = timeMachine.deleteSnapshot(id)
+          showNotice(result.message, result.ok ? 'ok' : 'warn', 5000)
+        }}
+        restoringId={timeMachine.restoringId}
+      />
+
+      {/* B 线 10 秒撤销条：撤销 = 恢复写入前刚抓的那份快照 */}
+      <WorkspaceUndoBar
+        state={timeMachine.undoBar}
+        onUndo={() => {
+          const result = timeMachine.undoLastWrite()
+          showNotice(result.message, result.ok ? 'ok' : 'warn', 5000)
+        }}
+        onDismiss={timeMachine.dismissUndoBar}
+      />
     </div>
   )
 }

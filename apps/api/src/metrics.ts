@@ -55,6 +55,7 @@ const SECOND_BUCKETS = 60;
 const secondCounts = new Array(SECOND_BUCKETS).fill(0);
 const secondTimestamps = new Array(SECOND_BUCKETS).fill(0);
 
+// 耗时落到哪个直方图桶；超最大边界落 +Inf 档
 function bucketIndex(elapsedMs: number): number {
   const seconds = elapsedMs / 1000;
   for (let i = 0; i < HTTP_DURATION_BUCKETS_S.length; i++) {
@@ -63,6 +64,7 @@ function bucketIndex(elapsedMs: number): number {
   return HTTP_DURATION_BUCKETS_S.length;
 }
 
+// 记录一次耗时观测：计数、总和与桶计数
 function observe(hist: DurationHistogram, elapsedMs: number): void {
   const ms = Number.isFinite(elapsedMs) && elapsedMs >= 0 ? elapsedMs : 0;
   hist.count += 1;
@@ -140,6 +142,10 @@ export interface HttpMetricsSummary {
   };
 }
 
+/**
+ * 汇总 HTTP 指标：运行时间、QPS、延迟分位数、状态码分布、最慢 / 最热路由与内存。
+ * @returns 指标摘要
+ */
 export function getHttpMetricsSummary(): HttpMetricsSummary {
   const now = Date.now();
   const uptimeSeconds = Math.max(1, Math.round((now - metricsStartedAt) / 1000));
@@ -273,6 +279,10 @@ export function recordSearchChannels(
   channelSamples++;
 }
 
+/**
+ * 取搜索规划器统计：早退 / 全量 / 语义跳过次数与各通道平均耗时。
+ * @returns 规划器统计
+ */
 export function getSearchPlannerStats(): {
   earlyExit: number;
   full: number;
@@ -280,6 +290,7 @@ export function getSearchPlannerStats(): {
   samples: number;
   avgMs: { exact: number; fts: number; pinyin: number; semantic: number };
 } {
+  // 算通道平均耗时：无样本返回 0
   const avg = (s: number) => (channelSamples > 0 ? Math.round((s / channelSamples) * 10) / 10 : 0);
   return {
     earlyExit: plannerEarlyExit,
@@ -304,10 +315,18 @@ export type SearchWriteComponent = "event_search" | "event_zero_result" | "histo
 const SEARCH_WRITE_COMPONENTS: SearchWriteComponent[] = ["event_search", "event_zero_result", "history", "channels"];
 const searchWriteFailures = new Map<SearchWriteComponent, number>();
 
+/**
+ * 记录一次检索写入失败（按固定四类计数）。
+ * @param component 失败的写入环节
+ */
 export function recordSearchWriteFailure(component: SearchWriteComponent): void {
   searchWriteFailures.set(component, (searchWriteFailures.get(component) ?? 0) + 1);
 }
 
+/**
+ * 取四类检索写入失败的计数。
+ * @returns 按环节的失败次数
+ */
 export function getSearchWriteFailureStats(): Record<SearchWriteComponent, number> {
   return {
     event_search: searchWriteFailures.get("event_search") ?? 0,
@@ -328,10 +347,17 @@ export function getSearchWriteFailureStats(): Record<SearchWriteComponent, numbe
  */
 let searchSuggestionsDegraded = 0;
 
+/**
+ * 记录一次检索建议读失败。
+ */
 export function recordSearchSuggestionsDegraded(): void {
   searchSuggestionsDegraded++;
 }
 
+/**
+ * 取检索建议读失败总次数。
+ * @returns 失败次数
+ */
 export function getSearchSuggestionsDegradedCount(): number {
   return searchSuggestionsDegraded;
 }
@@ -354,6 +380,12 @@ let quotaRejectionsByReservation = 0;
 /** 结算失败次数（预留只能等 TTL 回收，期间白占额度） */
 let quotaSettleFailures = 0;
 
+/**
+ * 记录一次 LLM 额度拒绝：按档位与计量维度计数，在途预留造成的单独计数。
+ * @param scope 档位
+ * @param metric 计量维度
+ * @param blockedByReservation 是否完全由在途预留造成
+ */
 export function recordLlmQuotaRejected(scope: string, metric: string, blockedByReservation: boolean): void {
   const s = (QUOTA_SCOPES as readonly string[]).includes(scope) ? scope : "identity";
   const m = (QUOTA_METRICS as readonly string[]).includes(metric) ? metric : "calls";
@@ -362,10 +394,17 @@ export function recordLlmQuotaRejected(scope: string, metric: string, blockedByR
   if (blockedByReservation) quotaRejectionsByReservation++;
 }
 
+/**
+ * 记录一次额度结算失败（预留只能等 TTL 回收）。
+ */
 export function recordLlmQuotaSettleFailure(): void {
   quotaSettleFailures++;
 }
 
+/**
+ * 取各档位与计量维度的额度拒绝计数。
+ * @returns 按「档位 | 维度」的拒绝次数
+ */
 export function getLlmQuotaRejectionStats(): Record<string, number> {
   const out: Record<string, number> = {};
   for (const scope of QUOTA_SCOPES) {
@@ -383,6 +422,7 @@ export function getLlmQuotaRejectionStats(): Record<string, number> {
  * /metrics 500，那会把「进程还活着」的探针一起带走。
  */
 let quotaReservationsCache: { at: number; value: { active: number; tokens: number } } | null = null;
+// 取在途预留读数：5 秒复用，失败返回上次缓存值或 0
 async function cachedQuotaReservations(ctx: AppContext): Promise<{ active: number; tokens: number }> {
   if (quotaReservationsCache && Date.now() - quotaReservationsCache.at < 5000) return quotaReservationsCache.value;
   try {
@@ -410,6 +450,7 @@ const SNAPSHOT_HEALTH_STATES: SnapshotVersionHealth[] = ["ok", "triggers_missing
 
 /** 探针是一次目录查询（sqlite_master / pg_trigger），与 stats 同样 5s 复用，避免抓取风暴打库 */
 let versionHealthCache: { at: number; value: SnapshotVersionHealth } | null = null;
+// 取快照版本号健康态：5 秒复用，失败返回 unreadable
 async function cachedVersionHealth(ctx: AppContext): Promise<SnapshotVersionHealth> {
   if (versionHealthCache && Date.now() - versionHealthCache.at < 5000) return versionHealthCache.value;
   let value: SnapshotVersionHealth = "unreadable";
@@ -434,6 +475,7 @@ async function cachedVersionHealth(ctx: AppContext): Promise<SnapshotVersionHeal
  * `navhub_job_queue_readable` 同时导出，别让一个坏掉的 GROUP BY 伪装成清空队列。
  */
 let pendingByKindCache: { at: number; value: Map<string, number>; readable: boolean } | null = null;
+// 取待跑任务按 kind 的积压读数：5 秒复用，失败返回上次缓存或空表
 async function cachedPendingByKind(ctx: AppContext): Promise<Map<string, number>> {
   if (pendingByKindCache && Date.now() - pendingByKindCache.at < 5000) return pendingByKindCache.value;
   try {
@@ -495,6 +537,10 @@ let outboundHops = 0;
 let outboundBytes = 0;
 let outboundSecondsTotal = 0;
 
+/**
+ * 记录一次出站请求观测：结果分类、拦截原因、跳数、字节与耗时。
+ * @param observation 出站观测（结果、拦截原因、跳数、字节、耗时）
+ */
 export function recordOutbound(observation: {
   outcome: string;
   reason: string | null;
@@ -519,6 +565,10 @@ export function recordOutbound(observation: {
   outboundSecondsTotal += Math.max(0, observation.durationMs / 1000);
 }
 
+/**
+ * 取出站请求统计：请求数、按结果分类、按拦截原因、跳数与字节。
+ * @returns 出站统计
+ */
 export function getOutboundStats(): {
   requests: number;
   byOutcome: Record<OutboundOutcomeName, number>;
@@ -555,20 +605,30 @@ export function resetOutboundMetricsForTest(): void {
  * 也会加载 @navhub/ai，自动注册会让「谁在什么时候开始计数」变成隐式约定。
  */
 let outboundObserverInstalled = false;
+/**
+ * 把 guardedFetch 的观测接到本模块：只装一次，由 server.ts 在装配时调用。
+ */
 export function installOutboundObserver(): void {
   if (outboundObserverInstalled) return;
   outboundObserverInstalled = true;
   setOutboundObserver((observation) => recordOutbound(observation));
 }
 
+/**
+ * 渲染 Prometheus 文本格式的全部指标：HTTP、搜索、LLM 额度、出站、任务队列与快照健康。
+ * @param ctx 应用上下文
+ * @returns Prometheus 文本
+ */
 export async function renderMetrics(ctx: AppContext): Promise<string> {
   const out: string[] = [];
+  // 写一条指标：空序列时跳过，不输出 HELP / TYPE
   const metric = (name: string, help: string, type: "gauge" | "counter" | "summary" | "histogram", lines: string[]) => {
     if (lines.length === 0) return;
     out.push("# HELP " + name + " " + help);
     out.push("# TYPE " + name + " " + type);
     out.push(...lines);
   };
+  // 写一条 gauge 指标
   const gauge = (name: string, help: string, value: number, labels = "") =>
     metric(name, help, "gauge", [name + labels + " " + value]);
 

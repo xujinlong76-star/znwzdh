@@ -14,6 +14,12 @@ import { createContext, useContext } from 'react'
  * 客户端不必再 import 依赖中枢读取的 seo 模块。
  */
 export interface SiteViewModel {
+  /**
+   * 页脚版权年份：由根布局在服务端以 'use cache'（1 小时一档）算好注入。
+   * 客户端渲染期读 new Date() 在 Cache Components 预渲染会被判 unstable
+   * value；年份一小时粒度足够（跨年误差 ≤1 小时）。
+   */
+  currentYear?: number
   brand: string
   linkTarget: '_blank' | '_self'
   /** 收录站点外链权重策略；缺省按 nofollow 消费（见 externalLinkRelAttr） */
@@ -24,6 +30,10 @@ export interface SiteViewModel {
 
 export const SiteContext = createContext<SiteViewModel | null>(null)
 
+/**
+ * 取当前站点视图模型（SiteContext）。
+ * @returns 站点视图模型；无上下文返回 null
+ */
 export function useSiteViewModel(): SiteViewModel | null {
   return useContext(SiteContext)
 }

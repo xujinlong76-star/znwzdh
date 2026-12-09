@@ -139,7 +139,9 @@ describe('全自动自主采集深度实测试验与自愈校验 (Full Autonomou
       const cfg = item.videoConfig!
       expect(cfg.qualityScore).toBeGreaterThanOrEqual(70)
       expect(cfg.freshnessScore).toBeGreaterThan(0)
-      expect(cfg.healthStatus).toBe('healthy')
+      // U-3 排查后改写：入库时未探活，健康状态只能是 unverified；
+      // 旧断言 'healthy' 把「写死健康」当成了正确行为（编造健康状态）。
+      expect(cfg.healthStatus).toBe('unverified')
       expect(cfg.seoSlug).toBeDefined()
       expect(cfg.seoSlug).toMatch(/^[a-z0-9_-]+$/)
       expect(cfg.seoTitle).toBeDefined()
@@ -266,7 +268,9 @@ describe('全自动自主采集深度实测试验与自愈校验 (Full Autonomou
       const cfg = item.videoConfig!
       expect(cfg.qualityScore).toBeGreaterThanOrEqual(70)
       expect(cfg.freshnessScore).toBeGreaterThan(0)
-      expect(cfg.healthStatus).toBe('healthy')
+      // U-3 排查后改写：入库时未探活，健康状态只能是 unverified；
+      // 旧断言 'healthy' 把「写死健康」当成了正确行为（编造健康状态）。
+      expect(cfg.healthStatus).toBe('unverified')
       expect(cfg.seoSlug).toBeDefined()
       expect(cfg.seoSlug).toMatch(/^[a-z0-9_-]+$/)
       expect(cfg.seoTitle).toBeDefined()

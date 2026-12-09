@@ -9,6 +9,7 @@ import type { AppContext } from "../context.ts";
 import { computeTagLongTailStats } from "@navhub/store";
 import { badRequest, markCursorPaginationDeprecated, parsePagination } from "./shared.ts";
 
+// 注册分类法路由：标签提案、统计、审计与应用（admin）
 export const taxonomyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

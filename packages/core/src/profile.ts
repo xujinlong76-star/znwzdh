@@ -50,6 +50,12 @@ export interface BuiltProfile extends PersonalizationSignals {
   eventCount: number;
 }
 
+/**
+ * 从行为事件聚合个人画像：分类/标签按半衰期衰减加权（收藏加权），最近访问去重截断。
+ * @param events 行为事件
+ * @param opts 选项（半衰期、截断数、收藏权重等）
+ * @returns 聚合画像（含事件数）
+ */
 export function buildProfile(events: BehaviorEvent[], opts: BuildProfileOptions = {}): BuiltProfile {
   const now = opts.now ?? Date.now();
   const halfLife = opts.halfLifeDays ?? DEFAULT_PROFILE_OPTIONS.halfLifeDays;

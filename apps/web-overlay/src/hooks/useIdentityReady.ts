@@ -20,7 +20,7 @@
 import { useEffect, useState } from 'react'
 import { getIdentity } from '@/lib/identity'
 
-export interface IdentityReadyState {
+interface IdentityReadyState {
   /** 当前身份（登录 userId 或 anon-*）；SSR/读取失败时为 null */
   identity: string | null
   /** 是否已经收到「会话同步完成」信号（或兜底超时） */
@@ -28,6 +28,7 @@ export interface IdentityReadyState {
   isAnonymous: boolean
 }
 
+// 读当前登录身份，读不到返回 null
 function readIdentity(): string | null {
   try {
     return getIdentity() || null
@@ -36,20 +37,32 @@ function readIdentity(): string | null {
   }
 }
 
+// 从身份事件 detail 里取身份；无 detail 返回 undefined，调用方回读存储
 function detailIdentity(event: Event): string | null | undefined {
   const detail = (event as CustomEvent<{ identity?: string | null }>).detail
   if (!detail || detail.identity === undefined) return undefined
   return detail.identity || null
 }
 
+/**
+ * 等登录身份就绪：监听身份就绪/变更/合并事件，超时后仍未就绪按当前身份结算。
+ * @param timeoutMs 等待超时毫秒数（默认 3000）
+ * @returns 身份、是否已就绪与是否匿名
+ */
 export function useIdentityReady(timeoutMs = 3000): IdentityReadyState {
-  const [identity, setIdentity] = useState<string | null>(() => readIdentity())
-  const [ready, setReady] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return Boolean((window as unknown as { __navhubIdentityReady?: boolean }).__navhubIdentityReady)
-  })
+  // 首帧必须与 SSR 一致（identity=null / ready=false）：初始化器里同步读
+  // localStorage 与 __navhubIdentityReady 标记会让客户端首帧与服务端分叉，
+  // 凡按 ready/identity 分支渲染的 UI（/favorites 匿名提示等）都会 hydration
+  // mismatch（响应式验收实测）。真实值统一在 effect 里结算——若标记已置位
+  // 立即结算，不等事件/超时，SPA 内导航的体验不变。
+  const [identity, setIdentity] = useState<string | null>(null)
+  const [ready, setReady] = useState<boolean>(false)
 
   useEffect(() => {
+    if ((window as unknown as { __navhubIdentityReady?: boolean }).__navhubIdentityReady) {
+      setIdentity(readIdentity())
+      setReady(true)
+    }
     let timer: ReturnType<typeof setTimeout> | null = null
     const clear = () => {
       if (timer) {

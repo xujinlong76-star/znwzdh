@@ -13,7 +13,7 @@
  * 只看响应体无法区分「请求没到达」与「服务端关键词回退」。
  */
 
-export interface SearchChannelInput {
+interface SearchChannelInput {
   /** 站点检索结果（null = 还没返回） */
   sites: { degraded?: boolean; semanticAvailable?: boolean } | null
   /** 站点请求是否直接失败（API 层通常已折算成 degraded，这里两种都认） */
@@ -23,7 +23,7 @@ export interface SearchChannelInput {
   pluginsFailed?: boolean
 }
 
-export interface SearchChannelStatus {
+interface SearchChannelStatus {
   /** 站点通道不可用：零结果时不能说「没搜到」 */
   sitesUnavailable: boolean
   /** 站点语义未就绪：当前是关键词 / 拼音 / 全文混合召回 */
@@ -34,6 +34,11 @@ export interface SearchChannelStatus {
   pluginSemanticFallback: boolean
 }
 
+/**
+ * 汇总各搜索通道的可用状态：站点、语义与插件三路降级分别上报。
+ * @param input 各通道的失败/降级标记（站点、插件、语义可用性）
+ * @returns 三路通道的不可用标记；站点全挂时不再单独报语义未就绪
+ */
 export function searchChannelStatus(input: SearchChannelInput): SearchChannelStatus {
   const sitesUnavailable = input.sitesFailed === true || input.sites?.degraded === true
   const pluginUnavailable = input.pluginsFailed === true

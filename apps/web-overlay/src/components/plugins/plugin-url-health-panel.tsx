@@ -152,7 +152,7 @@ export interface HealthTrendPoint {
   broken: number | null
 }
 
-export interface HealthTrendResult {
+interface HealthTrendResult {
   ok: boolean
   slug: string
   points: HealthTrendPoint[]
@@ -165,7 +165,7 @@ export interface HealthTrendResult {
 }
 
 /** 单站点深度取证结果（POST /:slug/url-deep-diagnose） */
-export interface DeepDiagnoseResult {
+interface DeepDiagnoseResult {
   ok: boolean
   slug: string
   diagnosis: {
@@ -310,6 +310,7 @@ const TREND_META: Record<string, { label: string; className: string }> = {
   insufficient: { label: '点数不足', className: 'text-muted-foreground' },
 }
 
+// 把按原因统计的数量拼成「原因 N / 原因 M」摘要，空统计返回空串
 function reasonSummary(byReason?: Record<string, number>): string {
   if (!byReason) return ''
   return Object.entries(byReason)
@@ -318,6 +319,7 @@ function reasonSummary(byReason?: Record<string, number>): string {
     .join(' / ')
 }
 
+// 时间戳转相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前，无效值显示「未体检」
 function formatRelativeTime(timestamp?: number | null): string {
   if (!timestamp || timestamp <= 0) return '未体检'
   const diff = Date.now() - timestamp
@@ -368,6 +370,7 @@ function appliedUrlsOf(auto: AiHealResult['autoApplied']): string[] {
 /** 一键复制按钮组件（K13：复用 use-copy-feedback；复制失败给行内失败态 + toast，不再静默） */
 function CopyButton({ text }: { text: string }) {
   const { copyFeedback, reportCopy } = useCopyFeedback()
+  // 点复制按钮：复制文本并反馈结果，失败时弹错
   const copy = (e: React.MouseEvent) => {
     e.stopPropagation()
     void copyText(text).then((result) => {
@@ -384,7 +387,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex items-center text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/80 transition-colors shrink-0"
+      className="inline-flex items-center text-muted-foreground hover:text-foreground p-2.5 rounded hover:bg-muted/80 transition-colors shrink-0"
       title={copied ? '已复制到剪贴板' : failed ? `复制失败：${copyFeedback.reason ?? ''}` : '复制网址'}
       aria-label="复制网址"
     >
@@ -483,6 +486,7 @@ interface PackRowItemProps {
   isTrendLoading: boolean
 }
 
+// 插件包行：展示单个包的 URL 健康快照、审计结果与修复操作
 const PackRowItem = memo(function PackRowItem({
   pack,
   snap,
@@ -541,7 +545,7 @@ const PackRowItem = memo(function PackRowItem({
           <button
             type="button"
             onClick={() => onToggleSelect(pack.slug)}
-            className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
             title={isSelected ? '取消选中' : '选中此包'}
           >
             {isSelected ? (
@@ -1538,6 +1542,10 @@ const PackRowItem = memo(function PackRowItem({
   )
 })
 
+/**
+ * 插件 URL 健康面板：各插件包的 URL 体检结果、问题列表、批量替换与 AI 修复。
+ * @returns 插件 URL 健康面板
+ */
 export function PluginUrlHealthPanel() {
   const [packs, setPacks] = useState<SitePackListItem[]>([])
   const [history, setHistory] = useState<Record<string, HistoricalSummary>>({})
@@ -1608,6 +1616,7 @@ export function PluginUrlHealthPanel() {
 
   // 快捷键支持（'/' 键聚焦搜索，'Escape' 键清除）
   useEffect(() => {
+    // 面板快捷键：「/」聚焦搜索，Esc 清空搜索
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === '/' && document.activeElement !== searchInputRef.current && !['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement)?.tagName)) {
         e.preventDefault()
@@ -2774,7 +2783,7 @@ export function PluginUrlHealthPanel() {
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                   aria-label="清空搜索"
                 >
                   <X className="h-3 w-3" />
@@ -2875,7 +2884,7 @@ export function PluginUrlHealthPanel() {
             <button
               type="button"
               onClick={toggleSelectAll}
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+              className="inline-flex min-h-9 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               {selectedPacks.size === packs.length && packs.length > 0 ? (
                 <>

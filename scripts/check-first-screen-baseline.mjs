@@ -44,6 +44,7 @@ const PAGES = [
 ]
 const DEFAULT_SLACK = 1.0 // 阈值 = 基线 maxObserved × (1+slack)；冷启动上界已含在 maxObserved
 
+// 解析命令行参数：--base/--samples/--update；未知参数忽略
 function parseArgs(argv) {
   const a = { base: process.env.NAVHUB_BASE_URL || 'http://127.0.0.1:3847', samples: 3, update: false }
   for (let i = 0; i < argv.length; i++) {
@@ -53,9 +54,11 @@ function parseArgs(argv) {
   }
   return a
 }
+// 生成机器指纹：主机名 + 平台 + 架构 + Node 版本（跨机须重采基线）
 function machineFingerprint() {
   return `${os.hostname()}|${os.platform()}|${os.arch()}|node-${process.version}`
 }
+// 用无头浏览器访问一页并返回 HTML 字节数与状态码；非 2xx 抛错，页必关闭
 async function measureOnce(browser, base, pageDef) {
   const page = await browser.newPage()
   try {
@@ -65,6 +68,7 @@ async function measureOnce(browser, base, pageDef) {
     return { htmlBytes: html.length, status: res.status() }
   } finally { await page.close() }
 }
+// 对全部页面各采样多次，返回每页的采样值、中位数与最大观测值
 async function sampleAll(browser, base, samples) {
   const out = {}
   for (const p of PAGES) {
@@ -79,6 +83,10 @@ async function sampleAll(browser, base, samples) {
   return out
 }
 
+/**
+ * 入口：采样首屏 HTML 体积并与基线比对；--update 写新基线（写盘操作）。
+ * 只发本站 GET 请求；浏览器启动或采样失败返回 2。
+ */
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const fp = machineFingerprint()

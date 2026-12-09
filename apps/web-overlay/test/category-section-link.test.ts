@@ -83,18 +83,22 @@ describe('升级第 3 条：分类区标题链到分类页', () => {
     expect(SECTION).toContain('const categoryContentId = `${category.id}-content`')
   })
 
-  it('当前导航树里每个一级分类都 ≥ 门槛，所以每个内置标题都链', () => {
+  it('当前导航树里除两个薄根外每个一级分类都 ≥ 门槛，薄根标题按规则保持纯文本', () => {
     const raw = loadJson('src/navsphere/content/navigation.json')
     const items = raw.navigationItems as Array<Record<string, unknown>>
     expect(items.length).toBeGreaterThan(0)
+    const thin: string[] = []
     for (const item of items) {
       const count = countCategorySites(
         item as unknown as Parameters<typeof countCategorySites>[0],
       )
-      expect(count, `一级分类 ${item.id} 只有 ${count} 站，低于分类页门槛`).toBeGreaterThanOrEqual(
-        MIN_SITES_FOR_CATEGORY_INDEX,
-      )
+      if (count < MIN_SITES_FOR_CATEGORY_INDEX) thin.push(`${item.id}:${count}`)
     }
+    // 2026-12-02 数据入库激活金融财经（3 站）薄根：低于门槛时标题不链向分类页
+    // （上一条用例钉住的切换规则），薄根集合须与实测一致。
+    // 2026-12-07：游戏电竞根随注册表合并并入影音娱乐（game-platforms 子类
+    // 连同 2 站一并搬走），薄根只剩金融财经。
+    expect(thin).toEqual(['reg-finance-and-investing:3'])
   })
 
   it('categoryHref 兜底：无 slug 时退回 id，分类页按 id ∪ slug 匹配都能接住', () => {

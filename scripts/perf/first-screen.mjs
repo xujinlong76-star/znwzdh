@@ -29,6 +29,7 @@ import { chromium } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
+// 解析命令行参数：--base/--viewports/--json，默认 4 个桌面视口
 function parseArgs(argv) {
   const args = { base: process.env.NAVHUB_BASE_URL || 'http://127.0.0.1:3111', viewports: null, json: null }
   for (let i = 0; i < argv.length; i++) {
@@ -162,6 +163,7 @@ async function launchBrowser() {
   throw new Error(`无法启动任何浏览器：\n  ${errors.join('\n  ')}`)
 }
 
+// 入口：起浏览器逐视口测首屏卡片位置与溢出，打印汇总表
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const browser = await launchBrowser()

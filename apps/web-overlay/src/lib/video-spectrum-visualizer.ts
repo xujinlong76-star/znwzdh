@@ -100,10 +100,12 @@ export class SpectrogramWaterfallBuffer {
   private maxHistory: number
   private history: Uint8Array[] = []
 
+  // 频谱可视化器的构造：历史帧数上限默认 60
   constructor(maxHistory: number = 60) {
     this.maxHistory = maxHistory
   }
 
+  // 推入一帧频谱数据：最新帧在前，超上限丢最旧帧
   pushFrame(frequencies: Uint8Array): void {
     const copy = new Uint8Array(frequencies)
     this.history.unshift(copy)
@@ -112,10 +114,12 @@ export class SpectrogramWaterfallBuffer {
     }
   }
 
+  // 返回频谱历史帧（最新在前）
   getFrames(): Uint8Array[] {
     return this.history
   }
 
+  // 清空频谱历史帧
   clear(): void {
     this.history = []
   }

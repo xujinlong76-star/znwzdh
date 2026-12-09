@@ -490,6 +490,91 @@ describe('/api/weather 最右 XFF 与进程级全局兜底限流', () => {
   })
 })
 
+describe('/api/weather?city=auto IP 自动定位', () => {
+  it('优先读取代理地理头（贴合杭州坐标）且不外呼第三方 IP 服务', async () => {
+    stubUpstream((url) => (url.includes('air-quality') ? jsonResponse(AIR_OK) : jsonResponse(FORECAST_OK)))
+    const { status, body } = await getWeather('?city=auto', {
+      'cf-ipcity': 'Hangzhou',
+      'cf-iplatitude': '30.2741',
+      'cf-iplongitude': '120.1551',
+      'cf-region': 'Zhejiang',
+    })
+    expect(status).toBe(200)
+    expect(body.locationSource).toBe('ip')
+    expect(body.cityKey).toBe('hangzhou')
+    expect(body.cityName).toBe('杭州')
+    expect(calls.every((c) => c.url.includes('open-meteo.com'))).toBe(true)
+  })
+
+  it('公网客户端 IP 走 ipwho.is 定位并缓存，后续请求不再重复打定位服务', async () => {
+    stubUpstream((url) => {
+      if (url.startsWith('https://ipwho.is/198.51.105.10')) {
+        return jsonResponse({
+          success: true,
+          city: 'Osaka',
+          region: 'Osaka',
+          country: 'Japan',
+          latitude: 34.6937,
+          longitude: 135.5023,
+          timezone: { id: 'Asia/Tokyo' },
+        })
+      }
+      return url.includes('air-quality') ? jsonResponse(AIR_OK) : jsonResponse(FORECAST_OK)
+    })
+    const headers = { 'x-forwarded-for': '198.51.105.10' }
+    const first = await getWeather('?city=auto', headers)
+    expect(first.status).toBe(200)
+    expect(first.body.locationSource).toBe('ip')
+    expect(first.body.cityName).toBe('Osaka')
+    expect(String(first.body.cityKey)).toMatch(/^geo-ip-/)
+    const geoHits = calls.filter((c) => c.url.startsWith('https://ipwho.is/')).length
+    expect(geoHits).toBe(1)
+
+    const second = await getWeather('?city=auto', headers)
+    expect(second.status).toBe(200)
+    expect(second.body.locationSource).toBe('ip')
+    expect(second.body.cached).toBe(true)
+    expect(calls.filter((c) => c.url.startsWith('https://ipwho.is/')).length).toBe(1)
+  })
+
+  it('回环地址（127.0.0.1）绝不拼接到 ipwho.is 路径，自动走出口定位', async () => {
+    stubUpstream((url) => {
+      if (url === 'https://ipwho.is/') {
+        return jsonResponse({
+          success: true,
+          city: 'Chengdu',
+          region: 'Sichuan',
+          latitude: 30.5728,
+          longitude: 104.0668,
+          timezone: { id: 'Asia/Shanghai' },
+        })
+      }
+      return url.includes('air-quality') ? jsonResponse(AIR_OK) : jsonResponse(FORECAST_OK)
+    })
+    const { status, body } = await getWeather('?city=auto', { 'x-forwarded-for': '127.0.0.1' })
+    expect(status).toBe(200)
+    expect(body.locationSource).toBe('ip')
+    expect(body.cityKey).toBe('chengdu')
+    expect(body.cityName).toBe('成都')
+    expect(calls.some((c) => c.url === 'https://ipwho.is/')).toBe(true)
+    expect(calls.some((c) => c.url.includes('127.0.0.1'))).toBe(false)
+  })
+
+  it('主备 IP 定位源均失败时平滑回退默认城市上海并标注 locationSource=default', async () => {
+    stubUpstream((url) => {
+      if (url.startsWith('https://ipwho.is/') || url.startsWith('https://get.geojs.io/')) {
+        return jsonResponse({ success: false }, 502)
+      }
+      return url.includes('air-quality') ? jsonResponse(AIR_OK) : jsonResponse(FORECAST_OK)
+    })
+    const { status, body } = await getWeather('?city=auto', { 'x-forwarded-for': '198.51.105.99' })
+    expect(status).toBe(200)
+    expect(body.locationSource).toBe('default')
+    expect(body.cityKey).toBe('shanghai')
+    expect(body.cityName).toBe('上海')
+  })
+})
+
 // mock 卫生（D2）：清除本文件的模块 mock 缓存，避免驻留同 worker 的后续文件
 afterAll(() => {
   vi.resetModules();

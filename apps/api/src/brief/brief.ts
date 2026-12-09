@@ -15,7 +15,7 @@ import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
-import { isReservedDramaKey, normalizeDramaTitle } from "../drama/featured.ts";
+import { isReservedWatchKey, normalizeDramaTitle } from "../drama/featured.ts";
 import {
   DRAMA_CALENDAR_SNAPSHOT_KEY,
   type DramaCalendarSnapshot,
@@ -65,7 +65,7 @@ function weekdayOfDateKey(dateKey: string): number {
 export function isWatchReminderDue(entry: WatchEntryRecord, now: Date): boolean {
   // 预约态永不到期：还没开播，没有“更新日”可催；开播日提醒走
   // premieringToday（按开播日历现算），不在这里混进待看区。
-  if (isReservedDramaKey(entry.key)) return false;
+  if (isReservedWatchKey(entry.key, entry.platformSiteId)) return false;
   if (!entry.remind) return false;
   const cadence = entry.cadence;
   const today = briefDateKey(now.getTime());
@@ -108,6 +108,13 @@ export interface BriefWatchSection {
   premieringToday: BriefWatchItem[];
 }
 
+/**
+ * 组装某用户的追剧提醒分区：到期提醒、节奏未标注的待查看、今天开播的预约；预约态只进开播分区。
+ * @param ctx 应用上下文
+ * @param userId 用户 id
+ * @param now 当前时间（用于判定到期与今天开播）
+ * @returns due / check / premieringToday 三区条目
+ */
 export async function watchSectionForUser(ctx: AppContext, userId: string, now: Date): Promise<BriefWatchSection> {
   const entries = await ctx.repo.listWatchEntries(userId);
   const due: BriefWatchItem[] = [];
@@ -136,7 +143,7 @@ export async function watchSectionForUser(ctx: AppContext, userId: string, now: 
       priority: entry.priority,
     };
     // 预约态：不进 due/check；预计开播日是今天才进 premieringToday。
-    if (isReservedDramaKey(entry.key)) {
+    if (isReservedWatchKey(entry.key, entry.platformSiteId)) {
       const premiereDate = premiereByKey.get(normalizeDramaTitle(entry.title)) ?? null;
       if (premiereDate === today) {
         premieringToday.push({ ...item, premiereDate, reserved: true });
@@ -147,6 +154,7 @@ export async function watchSectionForUser(ctx: AppContext, userId: string, now: 
     if (isWatchReminderDue(entry, now)) due.push(item);
     else if (entry.cadence.kind === "unknown" && entry.remind) check.push(item);
   }
+  // 高优先级排前面
   const rank = (e: BriefWatchItem) => (e.priority === "high" ? 0 : 1);
   due.sort((a, b) => rank(a) - rank(b));
   check.sort((a, b) => rank(a) - rank(b));
@@ -188,6 +196,12 @@ export interface BriefPayload {
 const HOT_PICKS_PER_SOURCE = 5;
 const NEW_SITES_LIMIT = 8;
 
+/**
+ * 组装公共简报：每源取前 5 条热榜，附今日或最近的新收录站点（最多 8 条）。
+ * @param ctx 应用上下文
+ * @param now 当前时间（简报日期口径）
+ * @returns 热榜精选与新收录站点
+ */
 export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<BriefPayload> {
   const date = briefDateKey(now.getTime());
   const [allEntries, newest] = await Promise.all([
@@ -279,7 +293,7 @@ export function anchoredOpening(raw: string, payload: BriefPayload): string | nu
 export type OpeningCaller = (payload: BriefPayload) => Promise<string | null>;
 
 /** 生产开场白：AI 模型生成 → 锚定校验 → 不过就 null（外层用模板） */
-export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
+export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal): OpeningCaller {
   return async (payload) => {
     const llm = await resolveLlm(ctx, null);
     if (!llmProviderReadyAny(llm)) return null;
@@ -313,6 +327,8 @@ export function makeLlmOpeningCaller(ctx: AppContext): OpeningCaller {
         temperature: 0.5,
         maxTokens: 200,
         deadlineAt: Date.now() + 60_000,
+        // 停机信号透传：任务停机时开场白调用立即中止，走模板开场白收尾
+        signal,
       });
       const parsed = JSON.parse(res.content || "{}") as { opening?: unknown };
       if (typeof parsed.opening !== "string") return null;
@@ -336,11 +352,11 @@ export interface GeneratedBrief {
 /** 组版 + 开场白 + 落库。openingCaller 可注入（测试用），默认走 AI 模型 */
 export async function generateDailyBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined; signal?: AbortSignal } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const payload = await assembleBriefPayload(ctx, now);
-  const caller = opts.openingCaller ?? makeLlmOpeningCaller(ctx);
+  const caller = opts.openingCaller ?? makeLlmOpeningCaller(ctx, opts.signal);
   // 锚定校验在这里再兜一层：无论 caller 是生产模型还是注入实现，
   // 没提及当天真实条目的句子一律丢弃，不让任何路径绕过校验直接落库。
   const rawOpening = await caller(payload).catch((err) => {
@@ -363,7 +379,7 @@ export async function generateDailyBrief(
 /** 读今天的简报；没有就现生成一份（首访/任务未跑时不让页面开天窗） */
 export async function getOrGenerateTodayBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const date = briefDateKey(now.getTime());

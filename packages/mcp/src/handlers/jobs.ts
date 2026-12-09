@@ -7,6 +7,7 @@ import { ListJobsInput, RunJobInput, requireScope, type ToolContext } from "../t
 import { fail, ok, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const jobHandlers = {
+// 入队后台任务：需 admin 权限；先校验任务参数，入队后审计并返回 jobId。
   async run_job(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     // run_job 需要 admin：它会触发全站扫描（健康巡检/重算/重建索引）

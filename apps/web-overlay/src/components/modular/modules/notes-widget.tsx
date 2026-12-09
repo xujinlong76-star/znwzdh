@@ -4,6 +4,10 @@ import React, { useState, useEffect, useRef } from 'react'
 import { FileText, Eye, Edit3, Copy, Check } from 'lucide-react'
 import { copyText } from '@/lib/clipboard'
 
+/**
+ * 便签小组件：Markdown 备忘，编辑 / 预览双模式，600ms 防抖自动保存到本机。
+ * @returns 便签小组件
+ */
 export function NotesWidget() {
   const [content, setContent] = useState('')
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
@@ -35,6 +39,7 @@ export function NotesWidget() {
     []
   )
 
+  // 编辑备忘：更新内容并 600ms 防抖写盘，存失败标“未能保存”
   const handleChange = (val: string) => {
     setContent(val)
     setSaveStatus('saving')
@@ -178,7 +183,7 @@ export function NotesWidget() {
 
           <button
             onClick={handleCopy}
-            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title="复制全文内容"
           >
             {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}

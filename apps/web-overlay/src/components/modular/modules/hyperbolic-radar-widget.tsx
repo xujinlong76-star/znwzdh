@@ -40,6 +40,7 @@ type LookupState =
   | { kind: 'ready'; site: HubSite; hits: HubHyperbolicHit[]; manifold: string; semantic: boolean }
   | { kind: 'error'; message: string }
 
+// 展示条数夹到 [MIN_LIMIT, MAX_LIMIT]，非法值取默认值
 function clampLimit(raw: unknown): number {
   const n = Number(raw)
   if (!Number.isFinite(n) || n <= 0) return DEFAULT_LIMIT
@@ -63,12 +64,18 @@ export function manifoldLabel(manifold: string, semanticAvailable: boolean): str
   return '双曲推理未能完成'
 }
 
+// 从搜索结果里挑站点：标题精确匹配优先，否则取第一条
 function pickSite(hits: HubSite[], query: string): HubSite | null {
   if (!hits.length) return null
   const needle = query.trim().toLowerCase()
   return hits.find((s) => s.title.toLowerCase() === needle) ?? hits[0] ?? null
 }
 
+/**
+ * 双曲平替雷达小组件：输入站点名，推理语义相近的平替站点并展示。
+ * @param config 小组件配置
+ * @returns 平替雷达小组件
+ */
 export function HyperbolicRadarWidget({ config }: { config?: Record<string, any> }) {
   const seedQuery = typeof config?.site === 'string' ? config.site.trim() : ''
   const limit = clampLimit(config?.limit)

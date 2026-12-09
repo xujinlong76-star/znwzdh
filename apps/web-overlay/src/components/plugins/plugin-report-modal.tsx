@@ -4,18 +4,15 @@ import { useState } from 'react'
 import { reportPlugin } from '@/lib/navhub-api'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Flag } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { failureToastOptions } from '@/lib/failure-guidance'
 
-export interface PluginReportModalProps {
+interface PluginReportModalProps {
   slug: string
   pluginName: string
   identity?: string
@@ -30,6 +27,15 @@ const COMMON_REASONS = [
   '元数据与实际内容严重不符',
 ]
 
+/**
+ * 举报插件弹窗：选择举报原因并提交。
+ * @param slug 被举报插件的 slug
+ * @param pluginName 被举报插件名
+ * @param identity 当前用户身份
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @returns 举报插件弹窗
+ */
 export function PluginReportModal({
   slug,
   pluginName,
@@ -62,6 +68,7 @@ export function PluginReportModal({
     }
   }
 
+  // 提交举报表单：拦截默认提交后走 submitReport
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     await submitReport()
@@ -69,19 +76,18 @@ export function PluginReportModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-6">
+      {/* 批 F B12：标题栏收进共享封装（title 必填、焦点归还）；form 只包正文与按钮 */}
+      <AccessibleDialogContent
+        className="max-w-md p-6"
+        title={
+          <span className="flex items-center gap-2 text-amber-500">
+            <Flag className="w-5 h-5" />
+            举报插件「{pluginName}」
+          </span>
+        }
+        description="为了共同维护纯净、安全的导航社区环境，请客观描述您发现的问题。"
+      >
         <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-amber-500">
-              <Flag className="w-5 h-5" />
-              <DialogTitle className="text-base font-semibold text-foreground">
-                举报插件「{pluginName}」
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              为了共同维护纯净、安全的导航社区环境，请客观描述您发现的问题。
-            </DialogDescription>
-          </DialogHeader>
 
           <div className="py-4 space-y-3">
             <div className="space-y-1.5">
@@ -149,7 +155,7 @@ export function PluginReportModal({
             </button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

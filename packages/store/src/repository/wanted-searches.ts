@@ -32,10 +32,12 @@ export const WANTED_SEARCHES_MAX_OPEN_PER_USER = 20;
 /** 查询归一化上限，与 MAX_SEARCH_QUERY_LENGTH 同值 */
 export const WANTED_QUERY_MAX_LENGTH = 256;
 
+// 待找查询归一化：控制字符转空格、空白折叠、截断到 256 字符
 export function normalizeWantedQuery(raw: string): string {
   return (raw ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, WANTED_QUERY_MAX_LENGTH).trim();
 }
 
+/** 数据库行转待找记录：status 非 notified 一律按 open 处理。 */
 function rowToWantedSearch(row: Record<string, unknown>): WantedSearchRecord {
   return {
     id: String(row.id),
@@ -49,6 +51,7 @@ function rowToWantedSearch(row: Record<string, unknown>): WantedSearchRecord {
   };
 }
 
+// 列某身份的待找：open 在前、创建时间倒序
 export async function listWantedSearches(repo: Repository, identity: string): Promise<WantedSearchRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM wanted_searches WHERE identity = ? ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC",
@@ -57,6 +60,7 @@ export async function listWantedSearches(repo: Repository, identity: string): Pr
   return rows.map(rowToWantedSearch);
 }
 
+// 某身份未通知的待找数
 export async function countOpenWantedSearches(repo: Repository, identity: string): Promise<number> {
   const rows = await repo.raw("SELECT COUNT(*) AS c FROM wanted_searches WHERE identity = ? AND status = 'open'", [identity]);
   return Number(rows[0]?.c ?? 0);
@@ -91,6 +95,7 @@ export async function createWantedSearch(
   });
 }
 
+// 删除一条待找（仅限本人）；不存在返回 false
 export async function deleteWantedSearch(repo: Repository, identity: string, id: string): Promise<boolean> {
   const rows = await repo.raw("SELECT id FROM wanted_searches WHERE id = ? AND identity = ?", [id, identity]);
   if (!rows[0]) return false;

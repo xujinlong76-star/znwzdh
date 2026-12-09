@@ -149,6 +149,7 @@ export function codeMask(src) {
 export function collectDeps(src) {
   const deps = [];
   const mask = codeMask(src);
+  // 收一条 import 依赖：空 spec 跳过，落在字符串/注释掩码里的 import 不是真依赖
   const push = (spec, alias, inner, at) => {
     if (!spec) return;
     // 落在字符串/注释里的 "import" 是文档或测试夹具，不是依赖
@@ -208,6 +209,7 @@ function headOf(relPath) {
   }
 }
 
+// 用 git status 判断某文件是否脏；git 失败按不脏处理
 function isDirty(relPath) {
   try {
     return execFileSync("git", ["status", "--porcelain", "--", relPath], { encoding: "utf8" }).trim().length > 0;
@@ -216,6 +218,7 @@ function isDirty(relPath) {
   }
 }
 
+// 解析命令行参数：位置参数为待查文件，--paths-file 从文件读路径列表（# 开头行跳过）
 function parseArgs(argv) {
   const out = [];
   let pathsFile = null;
@@ -239,6 +242,7 @@ function parseArgs(argv) {
 
 /** 纯函数核心：给定候选集与查询函数，返回缺口列表（便于单测） */
 export function findGaps({ candidates, root, readFile, headOfFile, dirtyOf, ignoredOf }) {
+  // 把绝对路径转成仓库相对路径（斜杠统一为 /）
   const relOf = (abs) => (isAbsolute(abs) ? abs.split(sep).join("/").slice(root.length + 1) : abs.split(sep).join("/"));
   const inSet = new Set(candidates);
   const problems = [];
@@ -313,6 +317,10 @@ function makeIgnoredOf() {
   };
 }
 
+/**
+ * 入口：检查给定文件的提交闭包是否完整（依赖是否都已入库）；缺口退出 1，用法错误退出 2。
+ * 只读检查，不改代码。
+ */
 function main() {
   const candidates = parseArgs(process.argv.slice(2));
   if (candidates.length === 0) {
@@ -322,6 +330,7 @@ function main() {
   const { problems, notes, fileCount } = findGaps({
     candidates,
     root: process.cwd(),
+    // 读文件全文（utf8），供闭包检查的回调使用
     readFile: (p) => readFileSync(p, "utf8"),
     headOfFile: headOf,
     dirtyOf: isDirty,

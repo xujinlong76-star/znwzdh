@@ -46,6 +46,7 @@ const revokedSidCache = new Map<string, number>()
 /** 同参数并发 sessions/check 合并：只合并在飞 Promise，结算后即移除，不缓存 false/null。 */
 const inflightSessionChecks = new Map<string, Promise<boolean | null>>()
 
+// 该会话是否在已吊销会话缓存里（过期条目顺手清理）
 function isKnownRevoked(sid: string): boolean {
   const expiresAt = revokedSidCache.get(sid)
   if (expiresAt === undefined) return false
@@ -56,6 +57,7 @@ function isKnownRevoked(sid: string): boolean {
   return true
 }
 
+// 把会话记入吊销缓存（TTL 后过期）；缓存满 2000 条时淘汰最早到期的一条
 function rememberRevoked(sid: string): void {
   if (revokedSidCache.size >= 2000) {
     // 有界：淘汰最早到期的一条，避免长期运行下无界增长
@@ -99,11 +101,16 @@ export async function hubSessionRevoked(
     if (typeof issuedAt === 'number') payload.issuedAt = issuedAt
     if (typeof passwordVersion === 'number') payload.passwordVersion = passwordVersion
     try {
+      // 2026-12-05 R65：redirect 必须 manual——fetch 默认跟随最多 20 跳且不复验
+      // 目标 host/IP/端口；实测 undici 跨源重定向会剥离 Authorization/Cookie，
+      // 但会原样带走 x-navhub-internal-token 与自定义签名头。302 一律按核对
+      // 不可用返回 null（调用方 fail-closed），不跟随。
       const res = await fetch(HUB_BASE + '/api/me/sessions/check', {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
         cache: 'no-store',
+        redirect: 'manual',
         signal: AbortSignal.timeout(5000),
       })
       if (res.ok) {

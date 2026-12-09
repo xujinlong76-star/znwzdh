@@ -47,6 +47,7 @@ function loadDep(name) {
   return null;
 }
 
+// 打印用法：本脚本只读，预演 dedupeUserEmails 会清空哪些 users.email，不改库。
 function usage() {
   console.log(`用法: node scripts/users-email-dedupe-report.mjs [--json] [--db <path>] [--url <postgres://>]
   --json               输出机器可读 JSON（默认人类可读文本）
@@ -57,6 +58,7 @@ function usage() {
 users.email，不会修改数据库。退出码 0=成功（含无重复）、1=失败、2=库不存在。`);
 }
 
+// 解析参数：--json 输出 JSON，--db 指定 SQLite 文件，--url 指定 PostgreSQL 连接串。
 function parseArgs(argv) {
   const args = { json: false, db: null, url: null };
   for (let i = 2; i < argv.length; i++) {
@@ -81,6 +83,7 @@ const url = args.url ?? process.env.NAVHUB_DATABASE_URL ?? null;
 const sqlitePath = args.db ?? process.env.NAVHUB_SQLITE_PATH ?? path.join(ROOT, "data", "navhub.db");
 const isPg = Boolean(url && /^postgres(ql)?:\/\//.test(url));
 
+// 打印错误并按指定退出码结束（默认 1）。
 function fail(msg, code = 1) {
   console.error(msg);
   process.exit(code);
@@ -104,11 +107,14 @@ function openSqlite() {
   return {
     kind: "sqlite",
     target: sqlitePath,
+    // 关闭 SQLite 连接。
     close: () => raw.close(),
+    // 执行查询返回全部行（SQLite 同步接口）。
     select: (sql, params) => raw.prepare(sql).all(...params),
   };
 }
 
+// 打开 PostgreSQL 连接池：返回只读适配器，日志里的连接串打码口令。
 function openPg() {
   const pg = loadDep("pg");
   if (!pg) fail("缺少 pg：请先 pnpm install（它位于 packages/store 的依赖里）");
@@ -116,7 +122,9 @@ function openPg() {
   return {
     kind: "postgres",
     target: url.replace(/\/\/[^@/]*@/, "//***@"), // 连接串含口令，日志里打码
+    // 关闭 PostgreSQL 连接池。
     close: () => pool.end(),
+    // 执行查询返回全部行（PostgreSQL 异步接口）。
     select: async (sql, params) => (await pool.query(sql, params)).rows,
   };
 }
@@ -131,6 +139,7 @@ function toMs(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+// 毫秒 epoch 转 ISO 时间串；null 原样输出 "null"。
 function fmtMs(ms) {
   return ms === null ? String(ms) : new Date(ms).toISOString();
 }

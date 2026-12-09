@@ -62,12 +62,35 @@
  * · `--file` 工作区有未提交改动时**拒绝执行**（避免覆盖并行会话的改动），除非 `--allow-dirty`；
  * · 原内容备份在 `.git/verify-guard.bak`，进程被 Ctrl-C / 抛错 / 正常退出都会还原；
  * · 只替换 `--from` 那一段文本，不重写整个文件（保留原行尾）。
+ * · shell 命令串只接受受信来源（R15）：
+ *   - `afterRestore`：只来自仓库内的 `scripts/guard-recipes.json`；
+ *     执行前验首词白名单（node/pnpm/npm/npx），命中之外的直接拒掉。
+ *   - `--cmd`：操作者自己的 CLI 参数（调用者本人即是可执行命令的人，
+ *     与他在 shell 里直接敲同一条命令等价），保留 shell:true 不另设限。
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+
+/** afterRestore 白名单：还原命令只允许仓库内脚本/包管理入口（R15）。 */
+const AFTER_RESTORE_ALLOWLIST = new Set(["node", "pnpm", "npm", "npx"]);
+
+/**
+ * 校验 guard-recipes.json 里的 afterRestore 命令串：剥掉前导 VAR= 赋值后，
+ * 首词必须在白名单内，否则直接抛错、不进 shell。改动 guard-recipes.json
+ * 即改动可执行命令，走正常评审；需要新命令时先扩白名单并写明出处。
+ */
+export function assertAllowedAfterRestore(cmd) {
+  const rest = String(cmd ?? "").trim().replace(/^([A-Za-z_][A-Za-z0-9_]*=[^\s]*\s+)+/, "");
+  const first = rest.split(/\s+/)[0] ?? "";
+  if (!AFTER_RESTORE_ALLOWLIST.has(first)) {
+    throw new Error(
+      `verify-guard：afterRestore 命令不在白名单内，拒绝执行：${JSON.stringify(first)}（命令：${String(cmd).split("\n")[0]}）`,
+    );
+  }
+}
 
 /**
  * 备份落在哪。
@@ -83,15 +106,18 @@ function backupPathFor(file) {
   return join(tmpdir(), `navhub-verify-guard-${basename(file)}.bak`);
 }
 
+// 打印失败信息并按指定退出码结束（默认 1）。
 function fail(message, code = 1) {
   console.error(`\n✗ ${message}\n`);
   process.exit(code);
 }
 
+// 解析参数：--file 待验证文件、--from/--to 改动区间、--test 测试、--grep 过滤，默认期望失败。
 function parseArgs(argv) {
   const out = { expectFail: true };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
+    // 取下一个参数值：缺失即报错退出（参数与值成对出现）。
     const next = () => {
       const v = argv[i + 1];
       if (v === undefined) fail(`参数 ${key} 缺少值`);
@@ -162,7 +188,9 @@ if (args.all) {
     process.stderr.write(res.stderr ?? "");
 
     if (r.afterRestore) {
-      // 无论这条成功还是失败都执行：还原后的环境必须回到可用状态
+      // 无论这条成功还是失败都执行：还原后的环境必须回到可用状态。
+      // 只接受受信来源：仓库内 guard-recipes.json；执行前先过首词白名单。
+      assertAllowedAfterRestore(r.afterRestore);
       const fix = spawnSync(r.afterRestore, { shell: true, encoding: "utf8" });
       if (fix.status !== 0) {
         console.error(`[guards] ⚠ afterRestore 失败（${r.afterRestore}）：${(fix.stderr ?? "").trim()}`);
@@ -289,6 +317,7 @@ const mutatedWithEol = fileEol === "\r\n" ? mutated.replace(/\n/g, "\r\n") : mut
 const BAK = backupPathFor(file);
 writeFileSync(BAK, original, "utf8");
 let restored = false;
+// 还原被验证的文件：把备份的原内容写回去并删备份；幂等，退出/SIGINT/未捕获异常时都会触发。
 const restore = () => {
   if (restored) return;
   restored = true;

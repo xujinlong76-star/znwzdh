@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
 /**
  * 认证端点透明转发（ADR-0012 §4 · P2）。
@@ -45,6 +46,7 @@ const STRIPPED_REQUEST_HEADERS = new Set([
   'accept-encoding',
 ])
 
+// 转发认证请求到中枢 API：去掉逐跳头，透传 Cookie
 async function forward(
   req: NextRequest,
   path: string,
@@ -87,7 +89,19 @@ async function forward(
     if (single) outHeaders.set('set-cookie', single)
   }
 
-  const body = method === 'HEAD' ? null : await upstream.arrayBuffer()
+  // 上游响应体有界读（1MB 上限，SSRF-26）：认证响应是小 JSON，超限说明上游异常，
+  // 直接 502，不无界读入内存。
+  let body: Uint8Array | null = null
+  if (method !== 'HEAD') {
+    try {
+      body = await readResponseLimited(upstream, 1 * 1024 * 1024)
+    } catch (err) {
+      if (err instanceof UpstreamBodyTooLargeError) {
+        return new Response('upstream response too large', { status: 502, headers: outHeaders })
+      }
+      throw err
+    }
+  }
 
   // 形状适配只发生在 2xx 的 JSON 上：非 2xx 是 auth 自己的错误码，原样交给调用方
   if (adapt && upstream.ok && body) {
@@ -102,7 +116,7 @@ async function forward(
     }
   }
 
-  return new Response(body, { status: upstream.status, headers: outHeaders })
+  return new Response(body ? (body as BodyInit) : null, { status: upstream.status, headers: outHeaders })
 }
 
 type RouteContext = { params: Promise<{ nextauth: string[] }> }
@@ -157,15 +171,19 @@ async function handler(req: NextRequest, ctx: RouteContext): Promise<Response> {
   try {
     return await forward(req, upstreamPath, isLegacySession ? toLegacySessionPayload : undefined)
   } catch (err) {
-    // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug
+    // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug。
+    // R30：detail 只回固定文案；err.message 可能含内网地址与端口
+    //（如 127.0.0.1:8787），只进服务端日志，不出站。
+    const requestId = globalThis.crypto.randomUUID()
+    console.error(`Auth upstream unreachable [${requestId}]:`, err)
     return NextResponse.json(
-      { error: 'auth upstream unavailable', detail: err instanceof Error ? err.message : String(err) },
+      { error: 'auth upstream unavailable', detail: '上游认证服务不可达', requestId },
       { status: 503 },
     )
   }
 }
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 export { handler as GET, handler as POST }

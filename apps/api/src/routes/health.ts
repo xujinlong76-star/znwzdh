@@ -1,5 +1,5 @@
 /**
- * 健康检查与能力探针（/api/health /ready /metrics /warmup）
+ * 健康检查与能力探针（/api/health /ready /metrics）
  *
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
@@ -10,6 +10,7 @@ import { cachedSiteStats } from "../stats-cache.ts";
 
 import type { AppContext } from "../context.ts";
 
+// 注册健康路由：/api/health、/api/ready 与 /api/metrics（存活探针不依赖数据库）
 export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -120,16 +121,5 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
   app.get("/api/metrics", { config: { scope: "read" } }, async (_req, reply) => {
     reply.header("content-type", "text/plain; version=0.0.4; charset=utf-8");
     return renderMetrics(ctx);
-  });
-
-  /**
-   * 显式预热 embedding 模型。
-   * 默认惰性加载（不拖慢启动），需要时可主动调用（例如部署完成后预热）。
-   */
-  app.post("/api/warmup", { config: { scope: "write" } }, async () => {
-    const t0 = Date.now();
-    if (!ctx.embedding) return { ok: false, reason: "embedding 未启用" };
-    const ok = await ctx.embedding.warmup();
-    return { ok, tookMs: Date.now() - t0, model: ctx.config.embedding.model, dim: ctx.config.embedding.dim };
   });
 };

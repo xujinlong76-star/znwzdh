@@ -13,7 +13,7 @@
 import type { NavigationCategory, NavigationItem, NavigationSubItem } from '@/types/navigation'
 
 /** 自建分类（来自 use-home-diy 的 localStorage 结构） */
-export interface CustomCategoryLike {
+interface CustomCategoryLike {
   id: string
   title: string
   icon?: string
@@ -27,7 +27,7 @@ export interface CustomCategoryLike {
 }
 
 /** 站点条目形状（兼顾 NavigationSubItem 与最小测试结构） */
-export type CategoryItemNode = NavigationSubItem | (Partial<NavigationSubItem> & {
+type CategoryItemNode = NavigationSubItem | (Partial<NavigationSubItem> & {
   id: string
   title: string
   href: string
@@ -38,7 +38,7 @@ export type CategoryItemNode = NavigationSubItem | (Partial<NavigationSubItem> &
 })
 
 /** 二级分类形状 */
-export type CategorySubNode = NavigationCategory | {
+type CategorySubNode = NavigationCategory | {
   id: string
   title: string
   icon?: string
@@ -78,7 +78,7 @@ export function customCategoriesToNavigation(custom: CustomCategoryLike[]): Cate
   }))
 }
 
-export interface CombineArgs {
+interface CombineArgs {
   /** 自建分类（已转成导航形状） */
   custom: CategoryNode[]
   /** 上游导航分类 */
@@ -93,7 +93,7 @@ export interface CombineArgs {
   categoryOrder?: string[]
 }
 
-export interface CategoryView {
+interface CategoryView {
   /** 全部分类 id（含隐藏，供计数/统计用） */
   allCategoryIds: string[]
   /** id → 标题 */

@@ -21,9 +21,9 @@ import { getAnonId } from '@/lib/identity'
 import { hydrateSettingsFromCloud } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings, type UserSettingsModel } from '@/lib/user-settings'
 
-export type MeOverviewState = 'loading' | 'anonymous' | 'ready' | 'error'
+type MeOverviewState = 'loading' | 'anonymous' | 'ready' | 'error'
 
-export interface MeOverviewController {
+interface MeOverviewController {
   state: MeOverviewState
   overview: MeOverview | null
   error: string | null
@@ -39,9 +39,24 @@ export interface MeOverviewController {
   updateSettings: (settings: UserSettingsModel) => void
 }
 
-export function useMeOverview(options: { initialOverview?: MeOverview | null } = {}): MeOverviewController {
+/**
+ * 用户中心概览：加载概览数据与用户设置，云端设置落到本机前先走统一交接口径。
+ * 会话探测失败按“暂时无法确认”处理，不把故障说成匿名。
+ * @param options.initialOverview 服务端直出的初始概览，有则跳过首次加载
+ * @returns 概览数据、加载态、设置提示与 reload/updateSettings 等操作
+ */
+export function useMeOverview(
+  options: { initialOverview?: MeOverview | null; initialAnonymous?: boolean } = {},
+): MeOverviewController {
   const initialOverview = options.initialOverview ?? null
-  const [state, setState] = useState<MeOverviewState>(initialOverview ? 'ready' : 'loading')
+  // 服务端壳已用 auth() 确认无会话时注入 true：首帧直接 anonymous，
+  // 不再打 /api/auth/session——端点故障时（2026-12-03 U-1 全站 404）
+  // 已确认的匿名不该被渲染成「登录状态暂时无法确认」。服务端读不出
+  // 会话（auth() 抛错）时壳注入 false，仍走下面的探测→error 旧路径。
+  const initialAnonymous = options.initialAnonymous ?? false
+  const [state, setState] = useState<MeOverviewState>(
+    initialOverview ? 'ready' : initialAnonymous ? 'anonymous' : 'loading',
+  )
   const [overview, setOverview] = useState<MeOverview | null>(initialOverview)
   const [error, setError] = useState<string | null>(null)
   const [anonId, setAnonId] = useState('')
@@ -119,6 +134,12 @@ export function useMeOverview(options: { initialOverview?: MeOverview | null } =
         if (hydrated.handoff === 'none') return
         setOverview((prev) => (prev ? { ...prev, settings: hydrated.settings } : prev))
       })()
+      return
+    }
+    if (initialAnonymous) {
+      // 服务端已确认匿名：首帧即 anonymous，不发初始探测。用户登录/合并后
+      // 身份事件走 reload（仍真探测），不会被这条短路挡住。
+      setAnonId(getAnonId())
       return
     }
     void load()

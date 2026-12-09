@@ -1993,5 +1993,4050 @@
   "pricing": "free",
   "evidence": "创作者服务平台免费开通，不收开通服务费；投放推广另按点击/展示付费",
   "title": "快手创作者服务平台"
+ },
+ "yuanbao.tencent.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://yuanbao.tencent.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "腾讯元宝"
+ },
+ "baidu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百度搜索"
+ },
+ "bing.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "必应 Bing"
+ },
+ "azure.microsoft.com/zh-cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Microsoft Azure"
+ },
+ "sentry.io/welcome": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Sentry"
+ },
+ "adobe.com/products/photoshop.html": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Adobe Photoshop"
+ },
+ "dida365.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "滴答清单"
+ },
+ "pan.baidu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百度网盘"
+ },
+ "aliyundrive.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.aliyundrive.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "阿里云盘"
+ },
+ "weread.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "微信读书"
+ },
+ "scholar.google.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Google Scholar"
+ },
+ "xinhuanet.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "新华网"
+ },
+ "thepaper.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "澎湃新闻"
+ },
+ "y.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "QQ音乐"
+ },
+ "meituan.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "美团"
+ },
+ "taobaoshangou.ele.me": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://taobaoshangou.ele.me/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "淘宝闪购"
+ },
+ "goofish.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "闲鱼"
+ },
+ "store.steampowered.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Steam"
+ },
+ "taptap.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.taptap.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "TapTap"
+ },
+ "gjzwfw.www.gov.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "国家政务服务平台"
+ },
+ "grok.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Grok"
+ },
+ "poe.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://poe.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Poe"
+ },
+ "quark.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "夸克AI"
+ },
+ "aistudio.google.com/welcome": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Google AI Studio"
+ },
+ "lovable.dev": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://lovable.dev/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lovable"
+ },
+ "qoder.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Qoder"
+ },
+ "v0.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "v0"
+ },
+ "replit.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Replit"
+ },
+ "recraft.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Recraft"
+ },
+ "meshy.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Meshy"
+ },
+ "modao.cc": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "墨刀"
+ },
+ "gaoding.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.gaoding.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "稿定"
+ },
+ "framer.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.framer.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Framer"
+ },
+ "webflow.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Webflow"
+ },
+ "zcool.com.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.zcool.com.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "站酷"
+ },
+ "huaban.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "花瓣"
+ },
+ "shutterstock.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Shutterstock"
+ },
+ "higgsfield.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Higgsfield"
+ },
+ "synthesia.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Synthesia"
+ },
+ "gamma.app": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Gamma"
+ },
+ "monica.im": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Monica"
+ },
+ "quillbot.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "QuillBot"
+ },
+ "immersivetranslate.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://immersivetranslate.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "沉浸式翻译"
+ },
+ "manus.im": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Manus"
+ },
+ "genspark.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Genspark"
+ },
+ "arena.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Arena（原 LMArena）"
+ },
+ "tingwu.aliyun.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "通义听悟"
+ },
+ "linear.app": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://linear.app/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Linear"
+ },
+ "dingtalk.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "钉钉"
+ },
+ "zoom.com/zh-cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Zoom"
+ },
+ "codepen.io": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "CodePen"
+ },
+ "kaggle.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.kaggle.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Kaggle"
+ },
+ "xuetangx.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.xuetangx.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "学堂在线"
+ },
+ "wikipedia.org": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Wikipedia（维基百科）"
+ },
+ "researchgate.net": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ResearchGate"
+ },
+ "cqvip.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "维普"
+ },
+ "dxy.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "丁香园"
+ },
+ "maimai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://maimai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "脉脉"
+ },
+ "linkedin.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "LinkedIn"
+ },
+ "discord.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Discord"
+ },
+ "x.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://x.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "X"
+ },
+ "youtube.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.youtube.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "YouTube"
+ },
+ "open.spotify.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Spotify"
+ },
+ "ximalaya.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.ximalaya.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "喜马拉雅"
+ },
+ "hupu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "虎扑"
+ },
+ "qunar.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "去哪儿"
+ },
+ "bj.58.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "58同城"
+ },
+ "people.com.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "人民网"
+ },
+ "moji.com/zh-CN": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "墨迹天气"
+ },
+ "mail.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "QQ邮箱"
+ },
+ "mmc.cc": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.mmc.cc/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "茅茅虫"
+ },
+ "work.n.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://work.n.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "纳米Work"
+ },
+ "longcat.chat": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://longcat.chat/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "LongCat"
+ },
+ "doudou.fun": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "逗逗AI"
+ },
+ "zida.school": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.zida.school/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "知达AI"
+ },
+ "xiaoyi.huawei.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "华为小艺"
+ },
+ "lorka.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.lorka.ai:443/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lorka AI"
+ },
+ "ling.tbox.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ling.tbox.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "百灵大模型"
+ },
+ "internlm.intern-ai.org.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://internlm.intern-ai.org.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "书生大模型"
+ },
+ "stepfun.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.stepfun.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "阶跃AI"
+ },
+ "baichuan-ai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百小医"
+ },
+ "chat.sensetime.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://chat.sensetime.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "商量SenseChat"
+ },
+ "me.bot": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Me.bot"
+ },
+ "meta.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Meta AI助手"
+ },
+ "kokocares.org": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "Koko AI"
+ },
+ "xingchen.aliyun.com/character": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://xingchen.aliyun.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "通义星尘"
+ },
+ "matter.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "J1 Assistant"
+ },
+ "dola.com/chat": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.dola.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Dola"
+ },
+ "chat.mistral.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Le Chat"
+ },
+ "wanderboat.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Wanderboat"
+ },
+ "you.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "YouChat AI"
+ },
+ "pi.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Pi"
+ },
+ "ai.360.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ai.360.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "360智脑"
+ },
+ "wawawriter.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://wawawriter.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "蛙蛙写作"
+ },
+ "ibiling.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "笔灵AI写作"
+ },
+ "laper.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Laper"
+ },
+ "app.qinyanai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://app.qinyanai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "沁言学术"
+ },
+ "qiewenpaper.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "切问学术"
+ },
+ "xiaoyuxiezuo.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "小鱼AI写作"
+ },
+ "note.mowen.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://note.mowen.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "墨问"
+ },
+ "xiaoin.com.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「每月」（2026-12-02 实测）",
+  "title": "万能小in"
+ },
+ "biaodaren.manaont.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://biaodaren.manaont.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "标达人"
+ },
+ "wenyouxiaozhu.com/studio/w/default": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "文优小助"
+ },
+ "miaobi.xinhuaskl.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "新华妙笔"
+ },
+ "ai.danqingmiaobi.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "丹青妙笔"
+ },
+ "feelfish.com/en": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "FeelFish"
+ },
+ "loomiai.vercel.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Loomi"
+ },
+ "luobi.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://luobi.net/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "落笔AI写作"
+ },
+ "chuangfeiai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.chuangfeiai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "创飞写作"
+ },
+ "36ma.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "超级小说家"
+ },
+ "sheyantong.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://sheyantong.cn/plans 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "社研通"
+ },
+ "kakaxing.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "咔咔猩"
+ },
+ "gw.iflydocs.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://gw.iflydocs.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "讯飞文书"
+ },
+ "muset.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.muset.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Muset"
+ },
+ "docwrite.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "华文笔杆"
+ },
+ "huixie.iflyrec.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://huixie.iflyrec.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "讯飞写作"
+ },
+ "paperxie.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PaperXie智能写作"
+ },
+ "flowus.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://flowus.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "FlowUs AI"
+ },
+ "cp.baidu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "橙篇"
+ },
+ "shenyandayi.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.shenyandayi.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "深言达意"
+ },
+ "xiaomengai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.xiaomengai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "彩云小梦"
+ },
+ "zhangqiaokeyan.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "掌桥科研AI论文"
+ },
+ "lingxisuxie.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "灵犀速写"
+ },
+ "wenzhuangyuan.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.wenzhuangyuan.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "文状元"
+ },
+ "jenni.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Jenni"
+ },
+ "fanyi.youdao.com/aiwrite": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "有道翻译·AI写作"
+ },
+ "wordvice.ai/cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Wordvice AI"
+ },
+ "ailjyk.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "宙语Cosmos"
+ },
+ "write.youdao.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "有道写作"
+ },
+ "wensi.sodabot.cn/login": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://wensi.sodabot.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "文思助手"
+ },
+ "web.writewise.io": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "WriteWise"
+ },
+ "zuojia.baidu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://zuojia.baidu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "百度作家平台"
+ },
+ "cohesive.so": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Cohesive"
+ },
+ "novelai.net": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "NovelAI"
+ },
+ "spell.tools": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Spell.tools"
+ },
+ "hyperwriteai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "HyperWrite"
+ },
+ "typeface.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Typeface AI"
+ },
+ "mypitaya.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.mypitaya.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "火龙果写作"
+ },
+ "ai.koalaoffice.com/ai/homePage": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "树熊写作"
+ },
+ "aigaixie.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "爱改写"
+ },
+ "yizhuan5.com/app": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "易撰"
+ },
+ "giiso.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.giiso.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "智搜"
+ },
+ "bearly.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Bearly"
+ },
+ "5118.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.5118.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "5118 SEO优化精灵"
+ },
+ "contentbot.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ContentBot"
+ },
+ "pepper.inc/platform": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Peppertype.ai"
+ },
+ "composeai.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Compose AI"
+ },
+ "texta.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Texta"
+ },
+ "closerscopy.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "ClosersCopy"
+ },
+ "ai.wps.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "WPS智能写作"
+ },
+ "anyword.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Anyword"
+ },
+ "hypotenuse.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Hypotenuse AI"
+ },
+ "smodin.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Smodin AI Research Paper"
+ },
+ "paragraphai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ParagraphAI"
+ },
+ "longshot.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "LongShot"
+ },
+ "elephas.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Elephas"
+ },
+ "aiseo.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AISEO"
+ },
+ "ai.paperbetter.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ai.paperbetter.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "PaperBetter AI"
+ },
+ "writer.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Writer"
+ },
+ "bigan.net": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "笔杆论文"
+ },
+ "ailunwenjun.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.ailunwenjun.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AI论文君"
+ },
+ "surfer.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "SurferSEO"
+ },
+ "prowritingaid.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ProWritingAid"
+ },
+ "copymatic.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Copymatic"
+ },
+ "textcortex.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "TextCortex"
+ },
+ "contentatscale.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Content at Scale"
+ },
+ "markcopy.ai/en": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Mark Copy"
+ },
+ "gptzero.me": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "GPTZero"
+ },
+ "aiseo.ai/tools/ai-detector": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AISEO AI Content Detector"
+ },
+ "smodin.io/ai-content-detector": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Smodin AI Content Detector"
+ },
+ "sapling.ai/ai-content-detector": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Sapling AI Content Detector"
+ },
+ "rx.ruijianai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://rx.ruijianai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "睿信论文检测"
+ },
+ "originality.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Originality.AI"
+ },
+ "copyleaks.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "CopyLeaks"
+ },
+ "aistudio.google.com/docs/prompting-strategies": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Google AI提示词库"
+ },
+ "promptperfect.jina.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PromptPerfect"
+ },
+ "localbanana.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "LocalBanana"
+ },
+ "prompthero.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://prompthero.com/plans 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "PromptHero"
+ },
+ "generrated.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Generrated"
+ },
+ "aiprm.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AIPRM"
+ },
+ "promptfolder.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PromptFolder"
+ },
+ "aipromptgenius.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "AI Prompt Genius"
+ },
+ "promptbase.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PromptBase"
+ },
+ "aipromptlibrary.org": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "AI Prompt Library"
+ },
+ "aminer.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.aminer.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AMiner"
+ },
+ "diandian.xiaohongshu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://diandian.xiaohongshu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "点点"
+ },
+ "zhida.zhihu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "知乎直答"
+ },
+ "bocha.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "博查AI搜索"
+ },
+ "wispaper.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "WisPaper"
+ },
+ "maxaeo.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "MaxAEO"
+ },
+ "lianqiai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.lianqiai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "链企AI"
+ },
+ "so.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "360AI搜索"
+ },
+ "xiaoyuzhoufm.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "问问小宇宙"
+ },
+ "dexa.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Dexa AI"
+ },
+ "glean.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Glean"
+ },
+ "reportify.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「定价」（2026-12-02 实测）",
+  "title": "Reportify"
+ },
+ "phind.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Phind"
+ },
+ "iask.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "iAsk AI"
+ },
+ "consensus.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Consensus"
+ },
+ "komo.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://komo.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Komo Search"
+ },
+ "andisearch.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://andisearch.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Andi"
+ },
+ "songtell.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Songtell"
+ },
+ "adot.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://adot.ai/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Adot"
+ },
+ "flageval.baai.ac.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://flageval.baai.ac.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "FlagEval"
+ },
+ "superclueai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.superclueai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "SuperCLUE"
+ },
+ "agi-eval.org": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://agi-eval.org/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AGI-Eval"
+ },
+ "mmbench.opencompass.org.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://mmbench.opencompass.org.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MMBench"
+ },
+ "crfm.stanford.edu/helm": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "HELM"
+ },
+ "seko.sensetime.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://seko.sensetime.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Seko"
+ },
+ "flowith.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Flowith"
+ },
+ "jiaotuai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.jiaotuai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "椒图AI"
+ },
+ "teamily.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Teamily AI"
+ },
+ "airjelly.ai/en": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AirJelly"
+ },
+ "yuankongai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "元空AI Work"
+ },
+ "adbuddy.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "AdBuddy"
+ },
+ "aigrow.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.aigrow.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "PatX知小寻"
+ },
+ "rena.qq.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://rena.qq.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Rena览财"
+ },
+ "agent.xfyun.cn/overview": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://agent.xfyun.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AStudio"
+ },
+ "tabbit.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Tabbit"
+ },
+ "trae.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.trae.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "TraeWork"
+ },
+ "larkagent.cn/en.html": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百雀智能"
+ },
+ "skillry.dev": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Skillry"
+ },
+ "capafy.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Capafy"
+ },
+ "redskill.xiaohongshu.net/install.md": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Red Skill"
+ },
+ "agentmore.chatglm.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://agentmore.chatglm.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AgentMore"
+ },
+ "weread.qq.com/r/weread-skills": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "微信读书Skill"
+ },
+ "deepskill.market/skill": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.deepskill.market/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "DeepSkill"
+ },
+ "nashnova.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.nashnova.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "nashnova"
+ },
+ "rockflow.tech/notice/mainland": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Bobby AI"
+ },
+ "waclaw.ihuiwa.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://waclaw.ihuiwa.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "WaClaw"
+ },
+ "tezign.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.tezign.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "特赞"
+ },
+ "tokera.com.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.tokera.com.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Tokera AI"
+ },
+ "atoms.dev/zh": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Atoms"
+ },
+ "krowork.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://krowork.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "KroWork"
+ },
+ "usenile.co": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Nile"
+ },
+ "kevvee.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Kevvee"
+ },
+ "marvis.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "腾讯Marvis"
+ },
+ "d.design": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "堆友Agent"
+ },
+ "happycapy.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "happycapy"
+ },
+ "oiioii.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "OiiOii"
+ },
+ "haisnap.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "响指HaiSnap"
+ },
+ "wukong.dingtalk.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://wukong.dingtalk.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "悟空"
+ },
+ "qclaw.qq.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "QClaw"
+ },
+ "bloome.im": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://bloome.im/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Bloome"
+ },
+ "moxt.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Moxt"
+ },
+ "agent-polis.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://agent-polis.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AgentPolis"
+ },
+ "loopit.io": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Loopit"
+ },
+ "singclaw.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "SingClaw"
+ },
+ "accio.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.accio.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Accio Work"
+ },
+ "colaos.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://colaos.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "ColaOS"
+ },
+ "kukuai.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "库库AI"
+ },
+ "skywork.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://skywork.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Skywork"
+ },
+ "winclaw.cc": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "WinClaw"
+ },
+ "labs.google.com/mixboard/welcome": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Mixboard"
+ },
+ "memu.bot": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://memu.bot/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "memU Bot"
+ },
+ "yuanqiai.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://yuanqiai.net/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "元气AI Bot"
+ },
+ "anygen.io": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.anygen.io/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AnyGen"
+ },
+ "tbox.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.tbox.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Tbox"
+ },
+ "alphashop.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://alphashop.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "遨虾"
+ },
+ "yh.bdbdigital.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://yh.bdbdigital.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "亿话"
+ },
+ "flowmuse.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "FlowMuse AI"
+ },
+ "neodomain.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.neodomain.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "NeoDomain"
+ },
+ "mulerun.com/zh-CN": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "MuleRun"
+ },
+ "operaneon.com/restricted": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Opera Neon"
+ },
+ "browserinc.notion.site/unable-to-direct-to-diabrowser-com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://browserinc.notion.site/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Dia"
+ },
+ "tabtabai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://tabtabai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "TabTab"
+ },
+ "chromewebstore.google.com/detail/%E6%9C%88%E4%BA%AE%E6%A0%91%E9%80%89%E5%93%81-%E5%A5%BD%E7%94%A8%E7%9A%84%E4%BA%9A%E9%A9%AC%E9%80%8A%E9%80%89%E5%93%81%E3%80%81%E4%BE%B5%E6%9D%83%E6%A3%80%E6%B5%8B%E5%92%8C%E5%85%B3%E9%94%AE%E8%AF%8D%E5%B7%A5%E5%85%B7/ocnaeglbfbbdklpjjjhcceeaoopdkfjk": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "月亮树AI选品"
+ },
+ "scimaster.bohrium.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "SciMaster"
+ },
+ "myshell.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "MyShell"
+ },
+ "ai.hundun.cn/chat": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ai.hundun.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "混沌Deep Innovation"
+ },
+ "crepal.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "CrePal"
+ },
+ "snowflake.com/en/abm/verticals/cme/CoCo": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "CoCo"
+ },
+ "getbloom.cloud": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Bloom"
+ },
+ "autoglm.zhipuai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://autoglm.zhipuai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AutoGLM沉思"
+ },
+ "linktr.ee": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Linktree"
+ },
+ "partnerstack.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "PartnerStack"
+ },
+ "impact.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "impact.com"
+ },
+ "antom.com/cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Antom"
+ },
+ "mp.weixin.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "微信公众平台"
+ },
+ "mp.toutiao.com/profile_v4": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "头条号"
+ },
+ "newrank.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "新榜"
+ },
+ "baijiahao.baidu.com/builder/theme/bjh/login": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百家号"
+ },
+ "creator.xiaohongshu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://creator.xiaohongshu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "小红书创作服务平台"
+ },
+ "xiaobot.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://xiaobot.net/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "小报童"
+ },
+ "zsxq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "知识星球"
+ },
+ "academy.openai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "OpenAI Academy"
+ },
+ "dayofai.org": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Day of AI"
+ },
+ "dongleya.qq.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://dongleya.qq.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "懂了鸭"
+ },
+ "learningbuddy.tencent.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://learningbuddy.tencent.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "LearnBuddy"
+ },
+ "wayground.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Wayground"
+ },
+ "pangzhengboyin.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "庞征博引"
+ },
+ "elementsofai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Elements of AI"
+ },
+ "machinelearningmastery.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "MachineLearningMastery"
+ },
+ "coach.microsoft.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://coach.microsoft.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Reading Coach"
+ },
+ "coding.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "腾讯扣叮"
+ },
+ "udacity.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.udacity.com/plans 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Udacity AI学院"
+ },
+ "ai.google": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Google AI"
+ },
+ "txyz.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.txyz.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "txyz"
+ },
+ "designkit.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.designkit.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "美图设计室"
+ },
+ "autodraw.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "AutoDraw"
+ },
+ "aigc.baidu.com/welcome": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百度AI创作工具箱"
+ },
+ "luxreal.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "LuxReal"
+ },
+ "marble.worldlabs.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://marble.worldlabs.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Marble"
+ },
+ "neural4d.com/zh/home": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Neural4D"
+ },
+ "style3d.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.style3d.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Style3D"
+ },
+ "v2fun.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "V2Fun"
+ },
+ "zaohaowu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://zaohaowu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "造好物"
+ },
+ "mokker.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://mokker.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Mokker AI"
+ },
+ "pebblely.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Pebblely"
+ },
+ "photostudio.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "PhotoStudio AI"
+ },
+ "pippit.ai/zh-tw": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Pippit"
+ },
+ "poify.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Poify"
+ },
+ "skildart.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://skildart.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "SkildArt"
+ },
+ "jihegeo.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "几何AI"
+ },
+ "qianlu.net": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「定价」（2026-12-02 实测）",
+  "title": "千鹿AI"
+ },
+ "tushengsheng.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://tushengsheng.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "图生生"
+ },
+ "admuse.qq.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://admuse.qq.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "妙思"
+ },
+ "marketing.k-fashionshop.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://marketing.k-fashionshop.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "潮际好麦"
+ },
+ "meitu.com/zh": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "美图商拍"
+ },
+ "jiaodianai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.jiaodianai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "蕉点AI"
+ },
+ "fengniaoai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://fengniaoai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "蜂鸟AI"
+ },
+ "playgroundai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Playground AI"
+ },
+ "app.remini.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Remini"
+ },
+ "jpghd.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "jpgHD"
+ },
+ "transpic.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://transpic.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "transpic"
+ },
+ "pixcakeai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "像素蛋糕PixCake"
+ },
+ "aiphotos.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://aiphotos.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AI Photos"
+ },
+ "artbreeder.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.artbreeder.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Artbreeder"
+ },
+ "bing.com/images/create/ai-image-generator": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Bing Image Creator"
+ },
+ "craiyon.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Craiyon"
+ },
+ "deviantart.com/dreamup": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.deviantart.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "DreamUp"
+ },
+ "exactly.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://exactly.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Exactly.ai"
+ },
+ "freepik.com/ai/image-generator": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Freepik AI Image Generator"
+ },
+ "magicstudio.com/zh": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Imagine by Magic Studio"
+ },
+ "lexica.art": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Lexica"
+ },
+ "makemanga.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "MakeManga"
+ },
+ "nightcafe.studio": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "NightCafe"
+ },
+ "picsart.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Picsart AI"
+ },
+ "playform.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Playform"
+ },
+ "prodia.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Prodia"
+ },
+ "shutterstock.com/ai-image-generator": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ShutterStock AI图片生成"
+ },
+ "stockimg.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Stockimg AI"
+ },
+ "supermeme.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Supermeme"
+ },
+ "tiamat.world": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.tiamat.world/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Tiamat"
+ },
+ "whee.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.whee.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "WHEE"
+ },
+ "waifulabs.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Waifu Labs"
+ },
+ "wepik.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Wepik AI"
+ },
+ "neural.love": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://neural.love/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "neural.love"
+ },
+ "nijijourney.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "niji・journey"
+ },
+ "starryai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "starryai"
+ },
+ "wondershare.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "万兴爱画"
+ },
+ "youchuan.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "悠船"
+ },
+ "maliang.mthreads.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://maliang.mthreads.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "摩笔马良"
+ },
+ "wujieai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "无界AI"
+ },
+ "miaohua.sensetime.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://miaohua.sensetime.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "秒画"
+ },
+ "ai.sohu.com/pc/home": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "简单AI"
+ },
+ "douchu.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "触手AI绘画"
+ },
+ "photo.baidu.com/photasy/welcome": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://photo.baidu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "超能画布"
+ },
+ "zmrj.art": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://zmrj.art/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "造梦日记"
+ },
+ "goprod.io": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://goprod.io/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "GoProd"
+ },
+ "imglarger.com/cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Image Enlarger"
+ },
+ "magnific.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Magnific AI"
+ },
+ "mejorarimagen.org": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Mejorar Imagen"
+ },
+ "nero.com/enu": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Nero Image Upscaler"
+ },
+ "photoaid.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PhotoAid Image Upscaler"
+ },
+ "upscale.media/zh": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Upscale.media"
+ },
+ "upscalepics.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://upscalepics.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Upscalepics"
+ },
+ "bgeraser.com/zh": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Bg Eraser"
+ },
+ "hama.app": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Hama"
+ },
+ "magicstudio.com/zh/magiceraser": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Magic Eraser"
+ },
+ "snapedit.app": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://snapedit.app/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "SnapEdit"
+ },
+ "watermarkremover.io": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "WatermarkRemover"
+ },
+ "bgsub.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "BgSub"
+ },
+ "booth.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Booth.ai"
+ },
+ "clippingmagic.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ClippingMagic"
+ },
+ "erase.bg": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Erase.bg"
+ },
+ "hotpot.ai/remove-background": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://hotpot.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Hotpot AI Background Remover"
+ },
+ "photoscissors.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "PhotoScissors"
+ },
+ "pixelcut.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Pixelcut.ai"
+ },
+ "pixian.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Pixian.AI"
+ },
+ "removal.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Removal.AI"
+ },
+ "slazzer.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Slazzer"
+ },
+ "stylized.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://stylized.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Stylized"
+ },
+ "58pic.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "千图设计室AI助手"
+ },
+ "tusi.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "吐司AI抠图"
+ },
+ "d.design/toolbox/cutout": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "顽兔抠图"
+ },
+ "arc.tencent.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://arc.tencent.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "ARC"
+ },
+ "alphavow.com/zh": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AlphaVow"
+ },
+ "booltool.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Booltool"
+ },
+ "chatart.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ChatArt"
+ },
+ "diffus.me": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Graviti Diffus"
+ },
+ "hotpot.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://hotpot.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Hotpot.ai"
+ },
+ "icongen.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "IconGen"
+ },
+ "kacha.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://kacha.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Kacha AI"
+ },
+ "krene.com/design": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Krene"
+ },
+ "magicstudio.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://magicstudio.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MagicStudio"
+ },
+ "pictech.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "PicTech AI"
+ },
+ "runninghub.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "RunningHub"
+ },
+ "vmake.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Vmake AI"
+ },
+ "wuli.art": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://wuli.art/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "呜哩"
+ },
+ "katuai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.katuai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "咖图AI"
+ },
+ "ifshot.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "如果相机"
+ },
+ "imiaohua.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "妙话AI"
+ },
+ "photosir.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "悟空图像PhotoSir"
+ },
+ "factory.miguocomics.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://factory.miguocomics.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "米粿AI"
+ },
+ "avclabs.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "AVCLabs"
+ },
+ "adsturbo.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AdsTurbo AI"
+ },
+ "anishort.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "AniShort"
+ },
+ "anylang.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://anylang.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Anylang.ai"
+ },
+ "boba.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "Boba"
+ },
+ "capsule.video": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Capsule"
+ },
+ "captions.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Captions"
+ },
+ "colossyan.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "Colossyan"
+ },
+ "colourlab.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Colourlab.ai"
+ },
+ "cutout.pro/zh-CN": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Cutout.Pro"
+ },
+ "d-id.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "D-ID"
+ },
+ "decohere.co": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Decohere"
+ },
+ "dreammachine.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://dreammachine.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Dream Machine"
+ },
+ "dreamfaceapp.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "DreamFace"
+ },
+ "elai.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Elai.io"
+ },
+ "everygen.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://everygen.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "EveryGen AI"
+ },
+ "filmora.wondershare.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Filmora.TV"
+ },
+ "flova.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Flova"
+ },
+ "flowstudio.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Flow Studio"
+ },
+ "gatekeep.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Gatekeep"
+ },
+ "gencraft.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://gencraft.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Gencraft"
+ },
+ "goenhance.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "GoEnhance"
+ },
+ "hedra.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Hedra"
+ },
+ "highreach.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://highreach.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "HighReach"
+ },
+ "hotshot.co": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Hotshot"
+ },
+ "invideo.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「premium plan」（2026-12-02 实测）",
+  "title": "InVideo AI"
+ },
+ "joyai.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://joyai.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "JoyAI"
+ },
+ "joypix.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "JoyPix"
+ },
+ "kaiber.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://kaiber.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Kaiber"
+ },
+ "klap.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Klap"
+ },
+ "komiko.app": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "KomikoAI"
+ },
+ "kreadoai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "KreadoAI"
+ },
+ "liblib.tv": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "LibTV"
+ },
+ "lumenflow.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://lumenflow.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lumen Flow"
+ },
+ "lumen5.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Lumen5"
+ },
+ "lumina.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://lumina.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lumina"
+ },
+ "mvland.com/zh-cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "MVLAND"
+ },
+ "magicam.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Magicam"
+ },
+ "makefun.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Makefun"
+ },
+ "medeo.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Medeo"
+ },
+ "metadig.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://metadig.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MetaDig"
+ },
+ "mochiani.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://mochiani.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MochiAni"
+ },
+ "mootion.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Mootion"
+ },
+ "motiofy.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Motiofy"
+ },
+ "ohyesai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ohyesai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "OhYesAI"
+ },
+ "onsolo.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "OnSolo"
+ },
+ "pavo.co": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://pavo.co/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Pavo"
+ },
+ "pexo.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Pexo"
+ },
+ "pictory.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Pictory"
+ },
+ "pixtv.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PixTV"
+ },
+ "pixmax.design": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Pixmax"
+ },
+ "pollo.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Pollo AI"
+ },
+ "popvid.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PopVid"
+ },
+ "rhtv.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://rhtv.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "RHTV"
+ },
+ "rask.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Rask"
+ },
+ "reelfork.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ReelFork"
+ },
+ "renoise.tv/zh-CN": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Renoise"
+ },
+ "seedance.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Seedance"
+ },
+ "seko.com/global": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Seko"
+ },
+ "showrunner.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://showrunner.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Showrunner"
+ },
+ "stability.ai/stable-video": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Stable Video"
+ },
+ "synthesys.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Synthesys"
+ },
+ "tapvid.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://tapvid.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "TapVid"
+ },
+ "tavus.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Tavus"
+ },
+ "revid.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Typeframes"
+ },
+ "vmagic.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "VMagic"
+ },
+ "videostudio.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://videostudio.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Video Studio"
+ },
+ "vimi.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Vimi"
+ },
+ "vivix.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Vivix"
+ },
+ "vizard.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Vizard"
+ },
+ "winkstudio.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://winkstudio.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "WinkStudio"
+ },
+ "wonderdynamics.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Wonder Studio"
+ },
+ "yoco.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://yoco.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "YOCO智能制课"
+ },
+ "yoroll.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Yoroll"
+ },
+ "zorqai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "Zorq AI"
+ },
+ "likli.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://likli.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "likli"
+ },
+ "updream.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.updream.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "updream"
+ },
+ "yiqijian.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "一起剪"
+ },
+ "yuanjing.zeelin.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://yuanjing.zeelin.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "元镜"
+ },
+ "zego.im": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.zego.im/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "即构数智人"
+ },
+ "xunguang.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.xunguang.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "寻光"
+ },
+ "studio.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "必剪Studio"
+ },
+ "kuaijianji.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "快剪辑"
+ },
+ "chatglm.cn/video": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://chatglm.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "智谱清影"
+ },
+ "xiling.cloud.baidu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "曦灵数字人"
+ },
+ "youyan3d.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "有言"
+ },
+ "laihua.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.laihua.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "来画"
+ },
+ "seavideo.tv": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "海艺剧场"
+ },
+ "lingya.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "灵芽社区"
+ },
+ "aibrm.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://aibrm.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "白日梦"
+ },
+ "shenbi.maoyan.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://shenbi.maoyan.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "神笔马良"
+ },
+ "lickv.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://lickv.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "立刻成片"
+ },
+ "pro.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "纳逗Pro"
+ },
+ "huixiang.baidu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://huixiang.baidu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "绘想"
+ },
+ "huimengi.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "绘梦工坊AI"
+ },
+ "hunyuan.tencent.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://hunyuan.tencent.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "腾讯混元AI视频"
+ },
+ "huasheng.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.huasheng.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "花生AI"
+ },
+ "chanjing.cc": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.chanjing.cc/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "蝉镜"
+ },
+ "virtual-man.xfyun.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "讯飞虚拟人"
+ },
+ "zaoju.art": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "造剧"
+ },
+ "shanjian.tv": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "闪剪"
+ },
+ "jollytoday.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://jollytoday.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "鬼手剪辑GhostCut"
+ },
+ "xmov.ai/home": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "魔珐星云"
+ },
+ "aidesign.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://aidesign.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AI设计神器"
+ },
+ "appicons.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Appicons AI"
+ },
+ "ardot.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ardot.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Ardot"
+ },
+ "dzine.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Dzine"
+ },
+ "fabrie.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.fabrie.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Fabrie AI"
+ },
+ "framer.com/ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.framer.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Framer AI"
+ },
+ "huemint.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://huemint.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Huemint"
+ },
+ "iconifyai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "IconifyAI"
+ },
+ "illustroke.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://illustroke.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Illustroke"
+ },
+ "interiorize.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Interiorize"
+ },
+ "logomaster.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Logomaster.ai"
+ },
+ "looka.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Looka"
+ },
+ "magicdesign.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Magic Design"
+ },
+ "boyaslotmania.com/egames/PGSOFT": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Magician"
+ },
+ "mastergo.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://mastergo.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MasterGo AI"
+ },
+ "designer.microsoft.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Microsoft Designer"
+ },
+ "motiff.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Motiff 妙多"
+ },
+ "opendesign.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://opendesign.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Open Design"
+ },
+ "pictographic.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Pictographic"
+ },
+ "pimento.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Pimento"
+ },
+ "poly.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Poly"
+ },
+ "ribbi.ai/zh": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ribbi.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Ribbi"
+ },
+ "seede.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Seede AI"
+ },
+ "spline.design": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Spline AI"
+ },
+ "stitch.google.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://stitch.google.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Stitch"
+ },
+ "uizard.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Uizard"
+ },
+ "vectorizer.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Vectorizer.AI"
+ },
+ "vizcom.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Vizcom"
+ },
+ "wegic.ai/zh-cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Wegic"
+ },
+ "nolibox.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "图宇宙"
+ },
+ "miaoyaai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.miaoyaai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "妙呀"
+ },
+ "xmyeditor.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "小墨鹰编辑器"
+ },
+ "yiketu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.yiketu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "易可图"
+ },
+ "zhihui.qq.com/iframeDemo": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://zhihui.qq.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "智绘设计"
+ },
+ "logosc.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "标小智LOGO生成器"
+ },
+ "gaohaole.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "稿好了"
+ },
+ "meijian.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.meijian.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "美间AI"
+ },
+ "ling.jd.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ling.jd.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "羚珑"
+ },
+ "douhuiai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "豆绘AI"
+ },
+ "logo.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "阿里云智能logo设计"
+ },
+ "acestudio.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ACE Studio"
+ },
+ "assemblyai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "AssemblyAI"
+ },
+ "audiobox.metademolab.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://audiobox.metademolab.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Audiobox"
+ },
+ "audo.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Audo Studio"
+ },
+ "beatbot.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "BeatBot"
+ },
+ "clipchamp.com/zh-hans/features/ai-voice-over-generator": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Clipchamp AI旁白生成器"
+ },
+ "deepgram.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Deepgram"
+ },
+ "fakeyou.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://fakeyou.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "FakeYou"
+ },
+ "flowmusic.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://flowmusic.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Flow Music"
+ },
+ "krisp.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Krisp"
+ },
+ "lovoai.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "LOVO AI"
+ },
+ "lemonaide.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.lemonaide.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lemonaid"
+ },
+ "melolab.app": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://melolab.app/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MeloLab"
+ },
+ "metavoice.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://metavoice.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MetaVoice"
+ },
+ "noiz.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Noiz AI"
+ },
+ "optimizerai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "OptimizerAI"
+ },
+ "flowmusic.app": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.flowmusic.app/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Producer.ai"
+ },
+ "treblo.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Sonauto"
+ },
+ "stableaudio.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://stableaudio.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Stable Audio"
+ },
+ "antinodeaudio.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Supertone Shift"
+ },
+ "uberduck.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Uberduck"
+ },
+ "veed.io": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Veed AI Voice Generator"
+ },
+ "voice.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Voice.ai"
+ },
+ "voicemaker.in": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Voicemaker"
+ },
+ "voicemod.net": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Voicemod"
+ },
+ "voicenotes.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://voicenotes.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Voicenotes"
+ },
+ "wondercraft.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Wondercraft"
+ },
+ "miya.fm": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://miya.fm/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "miya.fm"
+ },
+ "qianyin123.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://qianyin123.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "千音漫语"
+ },
+ "itingnao.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "听脑AI"
+ },
+ "music.tiangong.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://music.tiangong.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "天工SkyMusic"
+ },
+ "kzzimu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.kzzimu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "快转字幕"
+ },
+ "yueyin.zhipianbang.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "悦音配音"
+ },
+ "bubbleloop.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "气泡音扒谱"
+ },
+ "lang123.top": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://lang123.top/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "琅琅配音"
+ },
+ "tingji.baidu.com/embed/listennote": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "简单听记"
+ },
+ "iflyrec.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.iflyrec.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "讯飞听见"
+ },
+ "litesight.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "轻析 LiteSight"
+ },
+ "douge.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.douge.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "逗哥配音"
+ },
+ "yinchaoyongxian.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.yinchaoyongxian.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "音潮"
+ },
+ "fireflies.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://fireflies.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Fireflies.ai"
+ },
+ "noty.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://noty.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Noty.ai"
+ },
+ "tinrec.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "秒听"
+ },
+ "feishu.cn/product/minutes": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.feishu.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "飞书妙记"
+ },
+ "work.duiopen.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "麦耳会记"
+ },
+ "aibiao.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.aibiao.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "AiBiao"
+ },
+ "chatba.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ChatBA"
+ },
+ "chroniclehq.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Chronicle"
+ },
+ "decktopus.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.decktopus.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Decktopus AI"
+ },
+ "gaippt.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.gaippt.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "GAIPPT"
+ },
+ "kimi.com/slides": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Kimi PPT助手"
+ },
+ "mindshow.vip": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "MindShow"
+ },
+ "narraland.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.narraland.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "NarraLand"
+ },
+ "picdoc.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "PicDoc"
+ },
+ "pi.deepvinci.tech": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://pi.deepvinci.tech/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Pi智能PPT"
+ },
+ "swishy.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Swishy"
+ },
+ "islide.cc": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "iSlide AIPPT"
+ },
+ "1dppt.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://1dppt.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "一点PPT"
+ },
+ "2dogppt.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "二狗PPT"
+ },
+ "ppt.quark.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "夸克PPT"
+ },
+ "e.seewo.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "希沃白板"
+ },
+ "docmee.cn/zh": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://docmee.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "文多多AiPPT"
+ },
+ "10sppt.com/pptx": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "秒出PPT"
+ },
+ "designkit.cn/ppt": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.designkit.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "美图AI PPT"
+ },
+ "zhiwen.xfyun.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://zhiwen.xfyun.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "讯飞智文"
+ },
+ "feixianglaoshi.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「/month」（2026-12-02 实测）",
+  "title": "飞象老师"
+ },
+ "mapify.so": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Mapify"
+ },
+ "taskade.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Taskade"
+ },
+ "whimsical.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Whimsical"
+ },
+ "wenku.baidu.com/pcactivity/freeBoard": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "自由画布"
+ },
+ "aimianshibang.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "AI面试帮"
+ },
+ "jobright.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Jobright"
+ },
+ "lovtalent.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "LovTalent"
+ },
+ "telehire.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "TelehireAI面试"
+ },
+ "upcv.tech": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.upcv.tech/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "UP求职"
+ },
+ "offergoose.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://offergoose.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "多面鹅"
+ },
+ "qiuzhifangzhou.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.qiuzhifangzhou.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "求职方舟"
+ },
+ "niumianoffer.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://niumianoffer.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "牛面"
+ },
+ "52cv.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "职徒简历"
+ },
+ "zdjianli.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.zdjianli.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "职得简历"
+ },
+ "lanzidian.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "蓝字典AI求职"
+ },
+ "ai.mianshiya.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "面多多"
+ },
+ "brieflyai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Briefly"
+ },
+ "easyclaw.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "EasyClaw"
+ },
+ "glif.app": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Glif"
+ },
+ "lightfield.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Lightfield"
+ },
+ "loom.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Loom"
+ },
+ "typeless.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Typeless"
+ },
+ "ima.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ima.copilot"
+ },
+ "aiask365.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://aiask365.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "奇妙问"
+ },
+ "ai.eqxiu.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "小易AI"
+ },
+ "yingdao.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "影刀AI Power"
+ },
+ "wolai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.wolai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "我来wolai"
+ },
+ "tukuppt.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "熊猫办公"
+ },
+ "mtywatch.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.mtywatch.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "猫头鹰AI网页订阅"
+ },
+ "uuyc.163.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "网易UU远程"
+ },
+ "bug.youdao.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://bug.youdao.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "网易叭哥说"
+ },
+ "api.alibabacloud.com/api-tools/cli/ContactCenterAI": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://api.alibabacloud.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "通义晓蜜"
+ },
+ "qiaowenshu.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「价格方案」（2026-12-02 实测）",
+  "title": "通答AI"
+ },
+ "feishu.cn/product/base": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.feishu.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "飞书多维表格"
+ },
+ "ask.feishu.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ask.feishu.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "飞书知识问答"
+ },
+ "adobe.com/acrobat/generative-ai-pdf.html": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Acrobat AI Assistant"
+ },
+ "docs.superhuman.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Coda"
+ },
+ "doc2x.noedgeai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Doc2X"
+ },
+ "lantay.modelbest.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://lantay.modelbest.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lantay"
+ },
+ "pdf.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://pdf.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "PDF.ai"
+ },
+ "pm-ai.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.pm-ai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "PMAI"
+ },
+ "rossum.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Rossum.ai"
+ },
+ "super.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Super AI"
+ },
+ "autohanding.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "凹凸工坊"
+ },
+ "smartread.cc": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.smartread.cc/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "司马阅"
+ },
+ "xljsci.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.xljsci.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "小绿鲸"
+ },
+ "wenzhidoc.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "文智Doc"
+ },
+ "igenflow.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.igenflow.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "智写流程"
+ },
+ "wenku.baidu.com/ndlaunch/browse/chat": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "百度文库AI助手"
+ },
+ "lexcat.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.lexcat.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Lexcat"
+ },
+ "meta.law": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "MetaLaw"
+ },
+ "ai.iterms.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ai.iterms.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "iTerms"
+ },
+ "chineselaw.com/tyjs/index": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://chineselaw.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "元典智库"
+ },
+ "contract.yoo-ai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://contract.yoo-ai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "合同嗖嗖"
+ },
+ "wulv.milvzn.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://wulv.milvzn.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "吾律AI律师"
+ },
+ "delilegal.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "得理法搜"
+ },
+ "fazhi.law": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.fazhi.law/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "法智"
+ },
+ "ailegal.baidu.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「定价」（2026-12-02 实测）",
+  "title": "法行宝"
+ },
+ "ajelix.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Ajelix"
+ },
+ "chatexcel.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.chatexcel.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "ChatExcel"
+ },
+ "chatspss.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ChatSPSS"
+ },
+ "excelformularizer.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Excel Formularizer"
+ },
+ "excelly-ai.io": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Excelly-AI"
+ },
+ "xcell.boxindx.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "XCell"
+ },
+ "beacon.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "marmos"
+ },
+ "datarc.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "北极九章"
+ },
+ "asktable.com/zh-CN": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "察言观数AskTable"
+ },
+ "aitubiao.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "爱图表"
+ },
+ "cloud.yoo-ai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://cloud.yoo-ai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "轻云图"
+ },
+ "translate.google.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Google翻译"
+ },
+ "huiyiai.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://huiyiai.net/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "会译"
+ },
+ "fanyi.caiyunapp.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://fanyi.caiyunapp.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "彩云小译"
+ },
+ "bing.com/translator": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "必应翻译"
+ },
+ "fanyi.sogou.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://fanyi.sogou.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "搜狗翻译"
+ },
+ "lingxifanyi.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "灵夕翻译"
+ },
+ "fanyi.baidu.com/mtpe-individual/multimodal": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://fanyi.baidu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "百度翻译"
+ },
+ "jianwai.youdao.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://jianwai.youdao.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "网易见外"
+ },
+ "transmart.qq.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "腾讯交互翻译"
+ },
+ "iflytranslate.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.iflytranslate.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "讯飞翻译"
+ },
+ "translate.alibaba.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "阿里翻译"
+ },
+ "apimart.ai/zh": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "APIMart"
+ },
+ "aippy.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Aippy"
+ },
+ "anakin.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Anakin.ai"
+ },
+ "b.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://b.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "B.AI"
+ },
+ "open.bigmodel.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://open.bigmodel.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "BigModel"
+ },
+ "creao.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "CREAO"
+ },
+ "eazo.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Eazo"
+ },
+ "longcat.chat/platform": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://longcat.chat/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "LongCat开放平台"
+ },
+ "ecloud.10086.cn/portal/product/MaaS": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "MoMA"
+ },
+ "nocode.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://nocode.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "NoCode"
+ },
+ "ofox.ai/zh": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "OfoxAI"
+ },
+ "qmusespace.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.qmusespace.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "QMuse"
+ },
+ "scikit-learn.org": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Scikit-learn"
+ },
+ "streamlake.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "StreamLake"
+ },
+ "tokendance.space": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://tokendance.space/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "TokenDance"
+ },
+ "trickle.so": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Trickle AI"
+ },
+ "wavespeed.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "WaveSpeedAI"
+ },
+ "wordware.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Wordware"
+ },
+ "worldclaw.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "WorldClaw"
+ },
+ "wron.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Wron"
+ },
+ "x-aio.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.x-aio.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "X-All in one"
+ },
+ "functorz.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Zion"
+ },
+ "gapp.so": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "gapp.so"
+ },
+ "wanxiaozhi.aliyun.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "万小智"
+ },
+ "open.bochaai.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "博查万象"
+ },
+ "tokenpony.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "小马算力"
+ },
+ "dakou.iflow.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "搭叩"
+ },
+ "shuyanai.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "数眼智能AI"
+ },
+ "agents.baidu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://agents.baidu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "文心智能体平台"
+ },
+ "volcengine.com/product/ark": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「定价」（2026-12-02 实测）",
+  "title": "方舟 Coding Plan"
+ },
+ "mornai.cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「定价」（2026-12-02 实测）",
+  "title": "晨涧云"
+ },
+ "agentsyun.com/marketing": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.agentsyun.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "汇智Token工场"
+ },
+ "lingguang.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.lingguang.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "灵光"
+ },
+ "miaoda.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.miaoda.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "秒哒"
+ },
+ "meoo.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://meoo.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "秒悟Meoo"
+ },
+ "shengsuanyun.com/zh": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.shengsuanyun.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "胜算云"
+ },
+ "daimax.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "袋马"
+ },
+ "yanxi.jd.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "言犀智能体平台"
+ },
+ "zaohua.qq.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://zaohua.qq.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "造化工坊"
+ },
+ "modelers.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://modelers.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "魔乐社区"
+ },
+ "agent.space": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Agent.Space"
+ },
+ "ampcode.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Amp"
+ },
+ "augmentcode.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Augment Code"
+ },
+ "blackbox.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.blackbox.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "BLACKBOX AI"
+ },
+ "catpaw.meituan.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://catpaw.meituan.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "CatPaw"
+ },
+ "clacky.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://clacky.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Clacky AI"
+ },
+ "claude.com/product/claude-code": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Claude Code"
+ },
+ "codebuddy.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "CodeBuddy"
+ },
+ "codeflicker.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "CodeFlicker"
+ },
+ "codefuse.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "CodeFuse"
+ },
+ "codesnippets.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://codesnippets.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "CodeSnippets"
+ },
+ "openai.com/codex": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Codex"
+ },
+ "ai.csdn.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ai.csdn.net/price 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "C知道"
+ },
+ "devin.ai": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Devin"
+ },
+ "code.fittentech.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://code.fittentech.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Fitten Code"
+ },
+ "cosine.sh": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Genie"
+ },
+ "antigravity.google": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Google Antigravity"
+ },
+ "x.ai/cli": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Grok Build"
+ },
+ "jam.dev": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://jam.dev/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "JamGPT"
+ },
+ "joycode.jd.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "JoyCode"
+ },
+ "kimi.com/code": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Kimi Code"
+ },
+ "locofy.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.locofy.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Locofy"
+ },
+ "quest.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Quest AI"
+ },
+ "replit.com/products/agent": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Replit Agent"
+ },
+ "tricentis.com/products": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Tabnine"
+ },
+ "zcode.z.ai/cn": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "ZCode"
+ },
+ "zread.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Zread"
+ },
+ "sky-code.singularity-ai.com/index.html": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "天工智码Skycode"
+ },
+ "codeflying.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://www.codeflying.net/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "码上飞"
+ },
+ "codewave.163.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://codewave.163.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "网易CodeWave"
+ },
+ "cohere.com": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "title": "Cohere"
+ },
+ "deepmind.google/models/gemma": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Gemma"
+ },
+ "typesafe.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Jev"
+ },
+ "deepmind.google/models/model-cards/nano-banana-2-1": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Nano Banana"
+ },
+ "scale.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Scale AI"
+ },
+ "seed.bytedance.com/en/seedance": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Seedance"
+ },
+ "aidemos.meta.com/segment-anything": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Segment Anything（SAM）"
+ },
+ "intern-ai.org.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://intern-ai.org.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "书生大模型"
+ },
+ "tianrang.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "天壤小白"
+ },
+ "openapi.mobvoi.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://openapi.mobvoi.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "序列猴子"
+ },
+ "ernie.baidu.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://ernie.baidu.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "文心大模型"
+ },
+ "vylai.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://vylai.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "无阶未来"
+ },
+ "aistudio.tencent.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://aistudio.tencent.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "腾讯混元大模型"
+ },
+ "volcengine.com/product/doubao-dy-auth": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「定价」（2026-12-02 实测）",
+  "title": "豆包大模型"
+ },
+ "6pen.art": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "6pen Art"
+ },
+ "artarchstudio.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ArtarchStudio"
+ },
+ "artssy.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://artssy.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Artssy"
+ },
+ "cliclic.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Cliclic AI"
+ },
+ "dora.run": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Dora AI"
+ },
+ "fableprism.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Fable Prism"
+ },
+ "vsco.co/features/canvas": {
+  "pricing": "paid",
+  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "title": "Facet"
+ },
+ "gemdesign.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "GemDesign"
+ },
+ "holopix.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Holopix AI"
+ },
+ "hourone.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Hour One"
+ },
+ "nextcut.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "NextCut AI"
+ },
+ "pagepop.work": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PagePop Work"
+ },
+ "sekotalk.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "SekoTalk"
+ },
+ "tagomovie.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "TagoMovie"
+ },
+ "tavafa.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Tavafa塔维法"
+ },
+ "voxcraft.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "VoxCraft"
+ },
+ "jiansheji.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "简单设计"
+ },
+ "flyworks.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "飞影数字人"
+ },
+ "qianwen.com": {
+  "pricing": "freemium",
+  "evidence": "官网设免费层与付费档",
+  "title": "通义千问"
+ },
+ "openai.com/index/dall-e-3": {
+  "pricing": "freemium",
+  "evidence": "随 ChatGPT 免费层限量可用，付费档额度更高",
+  "title": "DALL-E 3"
+ },
+ "npmmirror.com": {
+  "pricing": "free",
+  "evidence": "公共 NPM 镜像，免费使用",
+  "title": "npmmirror"
+ },
+ "dev.java": {
+  "pricing": "free",
+  "evidence": "Oracle JDK 21+ 免许可费供所有用户免费使用，OpenJDK 开源免费（GPLv2+CPE）",
+  "title": "Java"
+ },
+ "redhat.com/en/technologies/cloud-computing/openshift": {
+  "pricing": "freemium",
+  "evidence": "免费 Developer Sandbox（官网定价页：最小预配置开发测试环境即时可用）+ 付费订阅（OpenShift Container Platform / Kubernetes Engine / ROSA；另有免费 8 小时 ROSA 体验）",
+  "title": "OpenShift"
+ },
+ "developer.hashicorp.com/nomad": {
+  "pricing": "freemium",
+  "evidence": "BUSL 1.1（GitHub README 徽章 + LICENSE 原文 + 官网 CE 许可页）；免费社区版 + 付费 Nomad Enterprise（README 与官网企业版页）",
+  "title": "Nomad"
+ },
+ "ansible.com": {
+  "pricing": "open_source",
+  "evidence": "开源自动化工具",
+  "title": "Ansible Collaborative"
+ },
+ "about.gitlab.com": {
+  "pricing": "freemium",
+  "evidence": "SaaS 免费层 + 付费档，另有开源 CE",
+  "title": "GitLab"
+ },
+ "nlc.cn/web/index.shtml": {
+  "pricing": "free",
+  "evidence": "国家图书馆官方数字资源，免费",
+  "title": "国家数字图书馆"
+ },
+ "ieeexplore.ieee.org/Xplore/home.jsp": {
+  "pricing": "paid",
+  "evidence": "论文与标准以订阅/付费下载为主",
+  "title": "IEEE Xplore"
+ },
+ "thetantanapp.com": {
+  "pricing": "freemium",
+  "evidence": "社交免费 + 会员付费档",
+  "title": "探探"
+ },
+ "gjxfj.gov.cn/gjxfj/index.htm": {
+  "pricing": "free",
+  "evidence": "政府官方网站，免费",
+  "title": "国家信访局"
+ },
+ "h5.caiyunapp.com": {
+  "pricing": "freemium",
+  "evidence": "免费版可用；SVIP 连续包月 ¥9/月、包年 ¥90/年（App Store 说明），Pro 解锁专属降雨提醒与去广告",
+  "title": "彩云天气"
  }
 }

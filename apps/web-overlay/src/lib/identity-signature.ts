@@ -108,6 +108,14 @@ export async function signIdentityV2(
   return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/**
+ * 生成身份签名 v3 待签载荷：身份、时间戳、随机数与用途按固定顺序拼成 JSON 数组。
+ * @param identity 身份标识
+ * @param ts 时间戳
+ * @param nonce 随机数
+ * @param purpose 用途（登录用户或匿名）
+ * @returns 待签名的载荷字符串
+ */
 export function identitySignaturePayloadV3(
   identity: string,
   ts: number,
@@ -117,6 +125,15 @@ export function identitySignaturePayloadV3(
   return JSON.stringify([identity, ts, nonce, purpose])
 }
 
+/**
+ * 计算身份签名 v3：HMAC-SHA256 签名，返回小写十六进制。
+ * @param secret 签名密钥
+ * @param identity 身份标识
+ * @param ts 时间戳
+ * @param nonce 随机数
+ * @param purpose 用途（登录用户或匿名）
+ * @returns 十六进制签名
+ */
 export async function signIdentityV3(
   secret: string,
   identity: string,

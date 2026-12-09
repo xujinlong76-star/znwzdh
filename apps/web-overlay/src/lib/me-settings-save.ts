@@ -14,12 +14,20 @@ import {
   type UserSettingsModel,
   type UserSettingsPatch,
 } from '@/lib/user-settings'
+import { readUserPreferences } from '@/lib/user-preferences'
 import { trackSettingsHandoffEvent } from '@/lib/navhub-api'
 
-export interface SettingsSaveResult {
+interface SettingsSaveResult {
   finalSettings: UserSettingsModel
   /** 保存后的自检结论（成功路径必有） */
   notice: string
+  /**
+   * 本次 PATCH 的云端回包是否因「飞行途中本机已有更新的写盘」而跳过写回。
+   * 只在传了 baseUpdatedAt 且守卫触发时为 true；调用方（水合）据此决定
+   * 是否把最新本机值再交一次修回云端。不用回包后重读 updatedAt 来判断——
+   * 本次上传自己的写回也会打上新 updatedAt，会误判成「用户切换过」。
+   */
+  staleWriteBackSkipped?: boolean
 }
 
 /**
@@ -40,14 +48,29 @@ export function shouldUploadLocalSettingsFirst(
 export const SETTINGS_HANDOFF_NOTICE = '已把你在本机保存的偏好同步到云端，换设备登录后会跟随。'
 export const SETTINGS_HANDOFF_ERROR = '云端还没有你的设置，本机这一份没能同步上去，暂时只在这台设备生效。'
 
-export type SettingsHandoff = 'none' | 'uploaded' | 'upload_failed'
+type SettingsHandoff = 'none' | 'uploaded' | 'upload_failed'
 
-export interface SettingsHydration {
+interface SettingsHydration {
   /** 交接成功＝云端回读值；失败＝本机快照（原样保留）；无交接＝云端值（已落本机） */
   settings: UserSettingsModel
   handoff: SettingsHandoff
   notice: string | null
   error: string | null
+}
+
+/**
+ * 比较两份设置的“内容”（除 updatedAt 外）是否一致。
+ *
+ * 修补自身的回包写回也会打上新 updatedAt，所以循环修补的“是否又被改过”
+ * 不能按时间戳比（会误判成用户又切换了而空转），只能按内容比。
+ */
+function settingsContentEquals(a: UserSettingsModel, b: UserSettingsModel): boolean {
+  const strip = (s: UserSettingsModel): Record<string, unknown> => {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(s)) if (k !== 'updatedAt') out[k] = v
+    return out
+  }
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b))
 }
 
 /**
@@ -68,7 +91,45 @@ export async function hydrateSettingsFromCloud(
     return { settings: writeLocalUserSettings(cloud), handoff: 'none', notice: null, error: null }
   }
   try {
-    const migrated = await saveSettingsPatchToCloud(localSnapshot)
+    // 上交前重读一次 updatedAt（密度竞态收紧，2026-12-01 探针复现）：
+    // 调用方检查通过后、PATCH 发出前这段窗口里用户若已切换，本机
+    // updatedAt 已前进——旧快照不再上交（切换的 setDensity 自己会把
+    // 新值 PATCH 上云），避免迟到的旧快照覆盖新值。
+    const freshBeforeUpload = readUserPreferences()
+    if (freshBeforeUpload.updatedAt !== localSnapshot.updatedAt) {
+      return { settings: freshBeforeUpload, handoff: 'none', notice: null, error: null }
+    }
+    const migrated = await saveSettingsPatchToCloud(localSnapshot, {
+      baseUpdatedAt: localSnapshot.updatedAt,
+    })
+    // PATCH 飞行途中用户若切换，本机 updatedAt 已前进，回包写回已被
+    // baseUpdatedAt 守卫拦住（本机仍是新值），但迟到的旧快照已落云端
+    // （盖掉了切换的新值）——把最新本机值再交一次修回云端，否则下次
+    // 挂载云端旧值还会把本机打回去。以守卫信号为准，不重读 updatedAt
+    // 判断（本次上传自己的写回也会打新时间戳，会误判）。
+    if (migrated.staleWriteBackSkipped) {
+      // 循环修补（残余窗口收尾，2026-12-01 repair-race 探针复现）：
+      // 修补 PATCH 飞行途中用户若又切换，修补体已是切换前的值；若它比切换
+      // 的 PATCH 更晚落盘，云端会被打回切换前的值（本机仍是新值，下次挂载
+      // 云端旧值还会把本机打回去）。修补返回后重读本机：内容与刚发出的修
+      // 补体不一致，就按最新本机值再修一次，直到一致或达到上限（3 次）。
+      // 上限是防御性的：正常一次修补即收敛；上限到仍以最后一次修补为准，
+      // 不抛错（切换本身已生效，云端由下次水合继续补齐）。
+      let sent = readUserPreferences()
+      let repaired = await saveSettingsPatchToCloud(sent, {
+        baseUpdatedAt: sent.updatedAt,
+      })
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const fresh = readUserPreferences()
+        if (settingsContentEquals(fresh, sent)) break
+        sent = fresh
+        repaired = await saveSettingsPatchToCloud(sent, {
+          baseUpdatedAt: sent.updatedAt,
+        })
+      }
+      trackSettingsHandoffEvent('success')
+      return { settings: repaired.finalSettings, handoff: 'uploaded', notice: SETTINGS_HANDOFF_NOTICE, error: null }
+    }
     trackSettingsHandoffEvent('success')
     return { settings: migrated.finalSettings, handoff: 'uploaded', notice: SETTINGS_HANDOFF_NOTICE, error: null }
   } catch (err) {
@@ -78,8 +139,19 @@ export async function hydrateSettingsFromCloud(
   }
 }
 
-/** 云端路径：PATCH /api/me/settings → 回读校验。失败抛错（网络 / 非 2xx）。 */
-export async function saveSettingsPatchToCloud(patch: UserSettingsPatch): Promise<SettingsSaveResult> {
+/**
+ * 云端路径：PATCH /api/me/settings → 回读校验。失败抛错（网络 / 非 2xx）。
+ *
+ * `opts.baseUpdatedAt`（仅水合上交传）：本次 PATCH 所基于的本机快照版本。
+ * 回包写回前重读本机 updatedAt——PATCH 飞行途中本机若被改过（updatedAt
+ * 已前进到 base 之后），这份回包就是旧快照，不拿它覆盖本机新值；
+ * 调用方（水合）随后会把最新本机值再交一次修回云端。不传 base 的调用
+ * （设置页 / 天气等用户主动保存，patch 本身就是最新意图）保持原行为。
+ */
+export async function saveSettingsPatchToCloud(
+  patch: UserSettingsPatch,
+  opts?: { baseUpdatedAt?: number },
+): Promise<SettingsSaveResult> {
   const res = await fetch('/api/me/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -90,11 +162,18 @@ export async function saveSettingsPatchToCloud(patch: UserSettingsPatch): Promis
           void res.body?.cancel().catch(() => { /* 连接已断开，无需处理 */ }); throw new Error('设置保存失败') }
   const data = (await res.json()) as { settings?: unknown }
   const cloudSettings = (data.settings ?? {}) as Partial<UserSettingsModel>
+  if (opts?.baseUpdatedAt !== undefined) {
+    const localNow = readUserPreferences()
+    if (localNow.updatedAt > opts.baseUpdatedAt) {
+      return { finalSettings: localNow, notice: '本机已有更新的偏好，云端回包未覆盖本机', staleWriteBackSkipped: true }
+    }
+  }
   const localWritten = writeLocalUserSettings(normalizeUserSettings(cloudSettings))
   const check = verifySettingsConsistency(patch, cloudSettings, localWritten)
   const finalSettings = check.verified ? localWritten : writeLocalUserSettings(check.repairedSettings)
   return {
     finalSettings,
+    staleWriteBackSkipped: false,
     notice: check.verified
       ? '已保存并通过云端与本机一致性自检'
       : `已自动修复 ${check.mismatchedKeys.length} 项缓存偏差并完成同步`,

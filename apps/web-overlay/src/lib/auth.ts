@@ -57,14 +57,22 @@ class EncryptedServerTokenStore {
   private readonly records = new Map<string, EncryptedTokenRecord>()
   private keyCache: Buffer | null = null
 
+  // 取 OAuth token 加密密钥：AUTH_SECRET 经 scrypt 派生 32 字节，派生结果缓存复用
   private getEncryptionKey(): Buffer {
     if (!this.keyCache) {
-      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'navhub-token-storage-default-key'
-      this.keyCache = scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+      // R51：删除硬编码回退常量 'navhub-token-storage-default-key'——公开密钥
+      // 加密用户 token 等于没加密。有显式密钥时用它派生；缺失时生成一次性进程内
+      // 随机密钥（不抛错：P2 后本 store 已无写入点，get 恒为 undefined；将来恢复
+      // 写入点时调用方必须显式配密钥，否则 token 只在单进程内可解）。
+      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || process.env.NAVHUB_SESSION_SECRET
+      this.keyCache = secret
+        ? scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+        : randomBytes(32)
     }
     return this.keyCache
   }
 
+  // 加密保存某用户的 OAuth token（AES-256-GCM，随机 IV）：空值直接返回，超上限时按 LRU 丢弃最早条目
   set(sub: string, token: string): void {
     if (!sub || !token) return
     try {
@@ -92,6 +100,7 @@ class EncryptedServerTokenStore {
     }
   }
 
+  // 取某用户的 OAuth token 并解密：过期或解密失败时删除该条目并返回 undefined
   get(sub: string): string | undefined {
     if (!sub) return undefined
     const record = this.records.get(sub)
@@ -115,6 +124,7 @@ class EncryptedServerTokenStore {
     }
   }
 
+  // 清空内存里缓存的全部 OAuth token
   clear(): void {
     this.records.clear()
   }
@@ -163,6 +173,7 @@ interface RemoteSession {
   sid?: unknown
   issuedAt?: unknown
   passwordVersion?: unknown
+  provider?: unknown
 }
 
 /**
@@ -174,9 +185,22 @@ interface RemoteSession {
 async function readRemoteSession(cookie: string): Promise<RemoteSession | null> {
   if (!cookie) return null
   try {
-    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）：
+    // 先经 better-auth get-session 验 cookie 取 user.id，再带 subject 读治理会话。
+    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
       method: 'GET',
       headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!sessRes.ok) return null
+    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
+    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
+    if (!subject) return null
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, accept: 'application/json', 'x-navhub-subject': subject },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
@@ -190,14 +214,14 @@ async function readRemoteSession(cookie: string): Promise<RemoteSession | null> 
   }
 }
 
-export interface AdminSessionResult {
+interface AdminSessionResult {
   ok: true
-  session: { user: { id: string; email?: string | null; name?: string | null } }
-  user: { id: string; email?: string | null; name?: string | null; role?: string }
+  session: { user: { id: string; email?: string | null; name?: string | null; provider?: string | null } }
+  user: { id: string; email?: string | null; name?: string | null; role?: string; provider?: string | null }
   githubToken: string
 }
 
-export type AdminSessionFailure = { ok: false; error: string; status: number }
+type AdminSessionFailure = { ok: false; error: string; status: number }
 
 /**
  * 管理员会话校验——34 个受保护路由的唯一鉴权入口。
@@ -242,8 +266,12 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     const issuedAt = typeof remote.issuedAt === 'number' ? remote.issuedAt : undefined
     const passwordVersion = typeof remote.passwordVersion === 'number' ? remote.passwordVersion : undefined
 
-    // ④ 身份规范化
-    const identity = canonicalUserId({ id: user.id })
+    // ④ 身份规范化（provider 来自 better-auth account.provider_id：
+    //    邮箱用户 'credential' → 'credentials'；缺省会误加 github: 前缀串号）
+    const identity = canonicalUserId({
+      id: user.id,
+      provider: typeof remote.provider === 'string' ? remote.provider : null,
+    })
     if (!identity) return { ok: false as const, error: 'Unauthorized', status: 401 }
 
     // ⑤ 防串号（原 token.sub !== session.user.id 的等价断言）：api 侧已按
@@ -258,7 +286,13 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     )
     if (!alreadyChecked) {
       // ⑥ 吊销核对：异常/null 一致拒绝
-      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => null)
+      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => {
+        // 冗余兜底（不是吞错放行）：hubSessionRevoked 内部已 catch 网络/超时/解析失败并返回
+        // null，其契约就是 boolean | null（null = 核对不可用）。这里只防它意外 reject 把异常
+        // 抛进请求链路；null 与「核对不可用」同义，紧接着 `revoked !== false` 一律 401，
+        // 即 fail-closed——所以吞掉的是异常外壳，不是吊销结论，方向是拒绝而非放行。
+        return null
+      })
       if (revoked !== false) {
         return { ok: false as const, error: 'Unauthorized', status: 401 }
       }
@@ -266,13 +300,17 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     }
 
     const githubToken = getServerGithubToken(user.id) || process.env.GITHUB_PAT || ''
+    // provider 必须随会话返回：hub 代理 prechecked 分支用 canonicalUserId(user)
+    // 派生身份，缺 provider 会误加 github: 前缀，与 public 路由的 credentials:
+    // 身份分裂（插件导入归属与作者发版校验对不上，E2E 实测 403）。
+    const provider = typeof remote.provider === 'string' ? remote.provider : null
     const session = {
-      user: { id: userId, email: user.email ?? null, name: user.name ?? null },
+      user: { id: userId, email: user.email ?? null, name: user.name ?? null, provider },
     }
     return {
       ok: true as const,
       session,
-      user: { id: userId, email: user.email ?? null, name: user.name ?? null },
+      user: { id: userId, email: user.email ?? null, name: user.name ?? null, provider },
       githubToken,
     }
   })

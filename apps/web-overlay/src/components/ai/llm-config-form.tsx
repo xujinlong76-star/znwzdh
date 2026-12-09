@@ -60,9 +60,11 @@ export function LlmConfigFields({
   showEnabled?: boolean
   disabled?: boolean
 }) {
+  // 改表单某一字段并回传完整表单值
   const set = <K extends keyof LlmFormValue>(key: K, next: LlmFormValue[K]) =>
     onChange({ ...value, [key]: next })
 
+  // 数字输入框解析：解析失败时回退到默认值
   const num = (raw: string, fallback: number): number => {
     const n = Number(raw)
     return Number.isFinite(n) ? n : fallback
@@ -73,6 +75,7 @@ export function LlmConfigFields({
       (p) => p.id !== 'custom' && p.baseUrl === value.baseUrl && p.model === value.model,
     )?.id ?? 'custom'
 
+  // 选服务商预设：一键填入名称、模型、地址与 JSON 模式；选 custom 时不动
   const onSelectPreset = (presetId: string) => {
     const preset = PROVIDER_PRESETS.find((p) => p.id === presetId)
     if (!preset || preset.id === 'custom') return
@@ -123,10 +126,10 @@ export function LlmConfigFields({
       </div>
 
       {showEnabled && (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="h-4 w-4 rounded border-border-strong accent-[var(--primary)]"
+            className="h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
             checked={value.enabled}
             disabled={disabled}
             onChange={(e) => set('enabled', e.target.checked)}
@@ -272,10 +275,10 @@ export function LlmConfigFields({
 
       {/* 深度思考：部分 OpenAI 兼容端点的 chat_template_kwargs.enable_thinking。
           默认开（复杂任务质量优先），关掉可显著省 token 与延迟。 */}
-      <label className="flex items-start gap-2 text-sm">
+      <label className="flex min-h-11 items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="mt-0.5 h-4 w-4 rounded border-border-strong accent-[var(--primary)]"
+          className="mt-0.5 h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
           checked={value.thinking}
           disabled={disabled}
           onChange={(e) => set('thinking', e.target.checked)}
@@ -289,10 +292,10 @@ export function LlmConfigFields({
       </label>
 
       {showAllowPrivateNetwork && (
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex min-h-11 items-start gap-2 text-sm">
           <input
             type="checkbox"
-            className="mt-0.5 h-4 w-4 rounded border-border-strong accent-[var(--primary)]"
+            className="mt-0.5 h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
             checked={value.allowPrivateNetwork}
             disabled={disabled}
             onChange={(e) => set('allowPrivateNetwork', e.target.checked)}

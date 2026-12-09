@@ -20,6 +20,12 @@ interface VideoCardProps {
     priority?: boolean
 }
 
+/**
+ * 视频卡片：封面、标题、播放进度、稍后看与离线保存。
+ * @param item 视频条目
+ * @param priority 是否优先加载封面
+ * @returns 一张视频卡片
+ */
 export const VideoCard = React.memo(function VideoCard({ item, priority = false }: VideoCardProps) {
     const router = useRouter()
     const [imageLoaded, setImageLoaded] = useState(false)
@@ -40,6 +46,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
             setPlaybackProgress(record.progressPercent)
         }
 
+        // 同步稍后看与播放进度：监听播放列表更新事件
         const handleSync = () => {
             setInWatchLater(isInWatchLater(item.id))
             const rec = getPlaybackRecord(item.id)
@@ -53,6 +60,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
         }
     }, [item.id])
 
+    // 切换稍后看：阻止卡片跳转
     const handleToggleWatchLater = (e: React.MouseEvent) => {
         e.stopPropagation()
         e.preventDefault()
@@ -60,6 +68,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
         setInWatchLater(added)
     }
 
+    // 保存离线视频：阻止卡片跳转，保存后记已离线
     const handleSaveOffline = async (e: React.MouseEvent) => {
         e.stopPropagation()
         e.preventDefault()
@@ -92,6 +101,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
         ? item.mediaProxyIconUrl
         : rawCoverPath
 
+    // 封面加载失败：先切代理图，再失败显示错误态
     const handleCoverError = () => {
         if (!isUsingProxy && item.mediaProxyIconUrl && !isStrictAntiLeech) {
             setIsUsingProxy(true)
@@ -290,7 +300,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                         type="button"
                         onClick={handleToggleWatchLater}
                         title={inWatchLater ? '已加入稍后再看' : '稍后再看'}
-                        className={`p-1.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
+                        className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
                             inWatchLater
                                 ? 'bg-primary text-primary-foreground shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'
@@ -302,7 +312,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                         type="button"
                         onClick={handleSaveOffline}
                         title={isSavedOffline ? '已离线缓存' : '离线缓存'}
-                        className={`p-1.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
+                        className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
                             isSavedOffline
                                 ? 'bg-emerald-600 text-white shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'

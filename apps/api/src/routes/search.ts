@@ -24,6 +24,7 @@ import type { AppContext } from "../context.ts";
  */
 const SEARCH_VARY = ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"];
 
+// 注册搜索路由：GET /api/search（公开，限流 + 缓存）
 export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -117,6 +118,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     return runSearch(parsed.data, facetFilter.facets, req);
   });
 
+  // 执行一次搜索：全文检索 + 过滤 + 排序，榜单读取请求开头快照（本次写入不进榜）
   async function runSearch(
     input: z.infer<typeof searchBody>,
     facets?: Record<string, string[]>,

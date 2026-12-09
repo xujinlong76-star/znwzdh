@@ -6,6 +6,7 @@ import {
 } from '@/lib/server/similar-fallback'
 import type { HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSortBy } from '@/lib/navhub-api'
 
+// 解析相似站点查询参数：越界值夹取、非法枚举丢弃
 function parseParams(sp: URLSearchParams): HubSimilarQueryParams {
   const limitRaw = Number(sp.get('limit'))
   const scopeRaw = sp.get('scope')
@@ -26,13 +27,17 @@ function parseParams(sp: URLSearchParams): HubSimilarQueryParams {
   }
 }
 
+/**
+ * GET /api/similar：相似站点查询（lookup/suggestions/insights 三种模式）。
+ * 结果带短缓存。
+ */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams
   const mode = sp.get('mode') ?? 'lookup'
   const params = parseParams(sp)
 
   if (mode === 'suggestions') {
-    const data = await getSimilarSuggestionsServer(params.limit ?? 12)
+    const data = await getSimilarSuggestionsServer(params.limit ?? 30)
     return NextResponse.json(data, {
       headers: { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=300' },
     })

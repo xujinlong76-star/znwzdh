@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { cacheLife } from 'next/cache'
 import { AlgorithmLab } from '@/components/algorithm-lab'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -13,7 +14,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 其余 6 个概览页都带 revalidate，同一个缺陷一个周期后就转成绝对地址自愈。
  * 内容以月计，3600s 足够；真正的约束是「收录页必须能自愈」。
  */
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 标题只写页面名，站点名由根 layout 的 title.template 追加（避免品牌名重复两次） */
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,10 +27,25 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: '/algorithms' },
-    ...(await pageShareMetadata({ url: '/algorithms', title, description })),
+    ...(await algorithmsShareMetadata(title, description)),
   }
 }
 
+/**
+ * 自愈周期（原段级 revalidate=3600 的等价物）：分享元数据走 'use cache'
+ * 一小时一档——构建期缺 NAVHUB_SITE_URL 时 og:image 缺席/兜底，缓存到期
+ * 后按运行时 env 重算自愈，不再永久保留坏快照。pageShareMetadata 只读
+ * env（configuredSiteOrigin），可安全进缓存作用域。
+ */
+async function algorithmsShareMetadata(title: string, description: string) {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
+  return pageShareMetadata({ url: '/algorithms', title, description })
+}
+
+/**
+ * 算法实验室页：渲染 AlgorithmLab 与页脚。
+ */
 export default function AlgorithmsPage() {
   return (
     <div className="flex flex-col min-h-screen">

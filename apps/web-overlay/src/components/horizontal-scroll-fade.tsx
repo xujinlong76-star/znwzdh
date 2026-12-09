@@ -72,6 +72,21 @@ export interface HorizontalScrollFadeProps {
 }
 
 export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollFadeProps>(
+  /**
+   * 横向滚动容器：左右渐隐遮罩 + 箭头按钮，纵向滚轮在可横滚时转为横向滚动。
+   * @param children 滚动内容
+   * @param className 外层类名
+   * @param scrollClassName 滚动区类名
+   * @param ariaLabel 无障碍标签
+   * @param showArrows 是否显示箭头
+   * @param fadeWidth 渐隐宽度
+   * @param scrollStep 单次滚动步长
+   * @param prevAriaLabel 向左按钮标签
+   * @param nextAriaLabel 向右按钮标签
+   * @param role 角色
+   * @param onKeyDown 键盘事件回调
+   * @returns 横向滚动容器
+   */
   function HorizontalScrollFade(
     {
       children,
@@ -104,13 +119,26 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
       [ref],
     )
 
+    // 值不变时不派发 setState（2026-12-07 首页 React #185 修复的一部分）：
+    // 本组件的 effect 依赖 children，父级每次重渲染都会重跑 checkBounds；
+    // 即使 updater 返回原值，派发本身也会在 passive flush 期间调度一轮
+    // 同步更新，与父级更新环叠加后把嵌套计数推向 #185 上限。用 ref 镜像
+    // 当前值，只在真变化时派发。
+    const canScrollLeftRef = useRef(false)
+    const canScrollRightRef = useRef(false)
     const checkBounds = useCallback(() => {
       const el = innerRef.current
       if (!el) return
       const left = el.scrollLeft > 4
       const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 4
-      setCanScrollLeft((prev) => (prev === left ? prev : left))
-      setCanScrollRight((prev) => (prev === right ? prev : right))
+      if (canScrollLeftRef.current !== left) {
+        canScrollLeftRef.current = left
+        setCanScrollLeft(left)
+      }
+      if (canScrollRightRef.current !== right) {
+        canScrollRightRef.current = right
+        setCanScrollRight(right)
+      }
     }, [])
 
     useEffect(() => {
@@ -133,6 +161,7 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
     useEffect(() => {
       const el = innerRef.current
       if (!el) return
+      // 纵向滚轮在可横向滚动时转为横向滚动；到边界时放行给页面
       const onWheel = (e: WheelEvent) => {
         if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
         const canLeft = el.scrollLeft > 0
@@ -176,11 +205,18 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
          min-w-0 让 flex 子项允许收缩到容器宽，overflow 才真正生效；
          w-full 兜住块级父容器下的同等场景。 */
       <div className={cn('relative w-full min-w-0 overflow-hidden', className)} aria-label={ariaLabel}>
-        {showArrows && canScrollLeft ? (
+        {/* 箭头常驻挂载、不可滚时仅隐形+移出 Tab 序：条件卸载会在键盘焦点
+            落在箭头上时把节点换掉，焦点掉回 body（card-keyboard E2E 实测）。 */}
+        {showArrows ? (
           <button
             type="button"
             onClick={() => scrollByStep('left')}
-            className="absolute left-0 top-1/2 z-10 hidden sm:flex items-center justify-center h-7 w-7 -translate-y-1/2 rounded-full bg-background/95 border border-border shadow-xs text-muted-foreground hover:text-foreground transition-all"
+            tabIndex={canScrollLeft ? 0 : -1}
+            aria-hidden={!canScrollLeft}
+            className={cn(
+              "absolute left-0 top-1/2 z-10 hidden sm:flex items-center justify-center h-7 w-7 -translate-y-1/2 rounded-full bg-background/95 border border-border shadow-xs text-muted-foreground hover:text-foreground transition-all",
+              !canScrollLeft && "invisible pointer-events-none",
+            )}
             aria-label={prevAriaLabel}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -202,11 +238,16 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
           {children}
         </div>
 
-        {showArrows && canScrollRight ? (
+        {showArrows ? (
           <button
             type="button"
             onClick={() => scrollByStep('right')}
-            className="absolute right-0 top-1/2 z-10 hidden sm:flex items-center justify-center h-7 w-7 -translate-y-1/2 rounded-full bg-background/95 border border-border shadow-xs text-muted-foreground hover:text-foreground transition-all"
+            tabIndex={canScrollRight ? 0 : -1}
+            aria-hidden={!canScrollRight}
+            className={cn(
+              "absolute right-0 top-1/2 z-10 hidden sm:flex items-center justify-center h-7 w-7 -translate-y-1/2 rounded-full bg-background/95 border border-border shadow-xs text-muted-foreground hover:text-foreground transition-all",
+              !canScrollRight && "invisible pointer-events-none",
+            )}
             aria-label={nextAriaLabel}
           >
             <ChevronRight className="h-4 w-4" />

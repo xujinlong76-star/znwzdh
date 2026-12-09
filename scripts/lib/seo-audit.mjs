@@ -21,6 +21,7 @@ const NAMED_ENTITIES = {
   nbsp: " ",
 };
 
+// 安全地把码点转字符：非法码点返回空串
 function fromCodePointSafe(value) {
   const code = Number(value);
   if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return "";
@@ -31,6 +32,11 @@ function fromCodePointSafe(value) {
   }
 }
 
+/**
+ * 解码 HTML 实体：数字实体（十进制/十六进制）与命名实体。
+ * @param value 原始文本
+ * @returns 解码后的文本
+ */
 export function decodeHtmlEntities(value) {
   return String(value ?? "")
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => fromCodePointSafe(parseInt(hex, 16)))
@@ -109,6 +115,12 @@ export function extractAnchors(html) {
 }
 
 
+/**
+ * 解析一页 HTML 的 SEO 要素：标题、描述、canonical、robots、OG 标签、JSON-LD、锚点、h1 数与语言。
+ * @param html 页面 HTML
+ * @param url 页面 URL
+ * @returns 解析结果
+ */
 export function analyzeHtml(html, url) {
   const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(String(html ?? ""));
   const langMatch = /<html\b[^>]*\blang\s*=\s*(["'])([\s\S]*?)\1/i.exec(String(html ?? ""));
@@ -171,6 +183,7 @@ function auditJsonLdNode(node, add) {
   }
 }
 
+// 递归找 JSON-LD 里的 aggregateRating（禁止编造评分），找到记一条 issue
 function findAggregateRating(value, add) {
   if (!value || typeof value !== "object") return;
   if (!Array.isArray(value) && Object.prototype.hasOwnProperty.call(value, "aggregateRating")) {
@@ -210,9 +223,15 @@ export function declaresSchemaOrg(context) {
   return false;
 }
 
+/**
+ * 审计 JSON-LD 区块：合法 JSON、schema.org 声明、节点规则与禁编造评分。
+ * @param blocks JSON-LD 文本块
+ * @returns 去重后的 issue 列表
+ */
 export function auditJsonLd(blocks) {
   const issues = [];
   const seen = new Set();
+  // 记一条 JSON-LD issue（去重）
   const add = (message) => {
     if (seen.has(message)) return;
     seen.add(message);
@@ -276,9 +295,11 @@ export function auditInternalLinks(url, anchors) {
     match = (hrefPath) => hrefPath === "/category" || hrefPath.startsWith("/category/");
     message = "首页缺少 /category 站内链接";
   } else if (path.startsWith("/site/")) {
+    // 判断某站内链接是否为指向其他站点详情页的链接
     match = (hrefPath) => hrefPath.startsWith("/site/") && (hrefPath.replace(/\/+$/, "") || "/") !== path;
     message = "站点详情缺少相关 /site/ 站内链接";
   } else if (/^\/category\/[^/]+$/.test(path)) {
+    // 判断某站内链接是否为分类页的 /site/ 链接
     match = (hrefPath) => hrefPath.startsWith("/site/");
     message = "分类页缺少 /site/ 站内链接";
   }
@@ -325,6 +346,7 @@ export function isBogusLocalOriginAsset(assetUrl, pageUrl) {
  */
 export function auditPageDetailed(page, { expectIndexable = true } = {}) {
   const issues = [];
+  // 记一条 SEO issue（种类 + 消息）
   const push = (kind, message) => issues.push({ kind, message });
 
   if (!page.title) push("meta", "缺少 <title>");

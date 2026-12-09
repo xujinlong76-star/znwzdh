@@ -45,7 +45,15 @@ let app: Awaited<ReturnType<typeof buildServer>>;
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-identity-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "identity.db"), identitySecret: SECRET }),
+    loadConfig({
+      ...base,
+      sqlitePath: join(dir, "identity.db"),
+      identitySecret: SECRET,
+      // R05 收尾（2026-12-05）：STRICT 代码默认值已改为 true；本文件路由段测的是
+      // v1 签名本身的接受/拒绝矩阵，故显式钉在兼容窗口。严格模式（v1 → 401、
+      // v2 → 200）由 identity-replay.test.ts（双模式参数化）覆盖。
+      identitySignatureStrict: false,
+    }),
   );
   app = await buildServer(ctx);
   await app.ready();
@@ -81,7 +89,7 @@ describe("identity-signature：路由行为", () => {
   it("带身份但不带签名 → 401", async () => {
     const res = await app.inject({ method: "GET", url: "/api/favorites?userId=github:alice" });
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toBe("身份签名缺失或无效");
+    expect(res.json().message).toBe("身份签名缺失或无效");
   });
 
   it("签名错误 → 401", async () => {
@@ -145,7 +153,7 @@ describe("identity-signature：路由行为", () => {
     });
     // 修复前是 404（绕过签名后走到「站点不存在」），修复后必须是 401
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toBe("身份签名缺失或无效");
+    expect(res.json().message).toBe("身份签名缺失或无效");
   });
 
   it("请求体身份签名正确 → 通过签名关卡（后续业务校验照常）", async () => {
@@ -177,7 +185,7 @@ describe("identity-signature：路由行为", () => {
   it("插件域 identity（query）不带签名 → 401", async () => {
     const res = await app.inject({ method: "GET", url: "/api/plugins/mine?identity=github:alice" });
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toBe("身份签名缺失或无效");
+    expect(res.json().message).toBe("身份签名缺失或无效");
   });
 
   it("插件域 identity（body）不带签名 → 401", async () => {

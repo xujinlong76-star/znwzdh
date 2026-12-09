@@ -33,7 +33,7 @@ export const authClient = createAuthClient({
 })
 
 /** 登录失败的结构化结果。与 lib/signin-failure.ts 的 SignInResultLike 对齐。 */
-export interface AuthAttemptResult {
+interface AuthAttemptResult {
   ok: boolean
   error?: string | null
   status?: number
@@ -76,12 +76,20 @@ export async function signInWithGithub(callbackUrl: string): Promise<void> {
   })
 }
 
-/** 登出。跳转交给调用方（better-auth 的 signOut 没有 callbackUrl 参数）。 */
-export async function signOutCurrent(): Promise<void> {
+/**
+ * 登出。跳转交给调用方（better-auth 的 signOut 没有 callbackUrl 参数）。
+ *
+ * R54：登出失败不再静默吞掉——返回失败结果，由调用方明确提示用户“登出未完成，
+ * 请重试”（此前 try/catch 后仍跳转，用户以为已登出而服务端会话可能仍在）。
+ * 调用方忽略返回值时行为与旧版一致（仍 await，不抛）。
+ */
+export async function signOutCurrent(): Promise<AuthAttemptResult> {
   try {
     await authClient.signOut()
+    return { ok: true }
   } catch {
-    // 登出失败不该阻塞 UI：会话已在服务端吊销时，本地跳转仍应发生
+    // 网络/服务端异常：本地跳转仍由调用方决定，但必须让调用方知道登出没完成
+    return { ok: false, error: 'sign-out failed', status: 0 }
   }
 }
 

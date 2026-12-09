@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -28,6 +30,9 @@ import {
   resolveRelatedPluginLink,
 } from '@/lib/plugins/marketplace-categories'
 import type { HubSite } from '@/lib/navhub-api'
+import { findDocCategoryHitByRef, loadNavigationDoc } from '@/lib/navigation-catalog-read'
+import { REGISTRY_BY_SLUG_SNAPSHOT as REGISTRY_BY_SLUG } from '@/lib/category-registry-snapshot'
+import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import {
   categoryAltLabels,
   categoryDisplayName,
@@ -70,7 +75,7 @@ const SIBLING_LINKS = 8
 const CHILD_LINKS = 14
 const TAG_LINKS = 5
 
-export type CategoryPageData = {
+type CategoryPageData = {
   categories: HubCategory[] | null
   category: HubCategory | null
   res: { hits: Array<{ site: HubSite | null }>; hasMore?: boolean } | null
@@ -109,7 +114,139 @@ function matchCategory<T extends { id: string; slug?: string | null; enabled?: b
   )
 }
 
+/**
+ * 整包分类节点 → HubCategory（id/slug/title/icon/description/sort 与中枢行同口径，
+ * sort 与英文名取权威树，展示层据此排序与显示）。
+ */
+function docCategoryToHubCategory(
+  node: Pick<NavigationItem, 'id' | 'title' | 'description' | 'icon' | 'enabled'>,
+  parentId: string | null,
+): HubCategory {
+  const slug = node.id.replace(/^reg-/, '')
+  const reg = REGISTRY_BY_SLUG.get(slug)
+  return {
+    id: node.id,
+    slug,
+    title: node.title,
+    titleEn: reg?.titleEn ?? null,
+    description: node.description ?? null,
+    icon: node.icon ?? reg?.icon ?? null,
+    enabled: node.enabled !== false,
+    sort: reg?.sort,
+    parentId,
+    altLabels: reg?.legacyTitles?.length ? reg.legacyTitles : null,
+  }
+}
+
+/** 整包站点 → HubSite（只带分类页渲染用的字段；iconKey 沿用整包的 favicon 直链，SiteFavicon 按绝对 URL 直出）。 */
+function docSiteToHubSite(item: NavigationSubItem, leafId: string): HubSite {
+  return {
+    id: item.hubId || item.id,
+    url: item.href,
+    title: item.title,
+    description: item.description,
+    iconKey: item.icon,
+    tags: item.tags ?? [],
+    categoryId: leafId,
+    status: 'active',
+  }
+}
+
+/**
+ * 整包回落：中枢库缺某个策展分类、或中枢版太薄时，用 navigation.json 渲染该分类页。
+ *
+ * 根因（2026-11-29 实测）：中枢库由种子生成，种子只在建库时跑；权威树
+ * 2026-11-11 补进 short-drama 后库里一直没有 reg-short-drama（及其分发叶），
+ * 只有两片旧叶还挂在 reg-entertainment 下。/category/* 只读中枢，
+ * matchCategory 找不到即 404——与站点数门槛无关（22 站远超 5 站门槛）。
+ * 整包是策展事实源，22 站全在里面；回落只在「中枢可达但无此分类」时触发，
+ * 中枢不可达时仍走原有降级（degraded），不把「取不到」伪装成「有数据」。
+ * 薄叶（<5 站，如分发叶 4 站）仍按门槛 404，不靠回落放行。
+ *
+ * 太薄也回落：中枢里免费叶只有 2 站（未达 5 站门槛），整包里有 8 站。
+ * 根页按整包计数会链向免费叶，若叶页仍走中枢就是一条死链；所以中枢版
+ * 未达标时也回落到整包版，根页与叶页的口径一致。
+ */
+async function loadCategoryPageFromDoc(
+  ref: string,
+  page: number,
+  hubCategories: HubCategory[] | null,
+  hubRawCounts: Map<string, number> | null,
+): Promise<CategoryPageData | null> {
+  const doc = await loadNavigationDoc()
+  if (!doc) return null
+  const hit = findDocCategoryHitByRef(doc, ref)
+  if (!hit) return null
+  const { category: docNode, parent: docParent, root: docRoot } = hit
+  const isRoot = docParent === null
+  // 该页要列的站点：根页列子树全部（每站带其所属叶 id，供筛选条按叶计数），
+  // 叶页只列本叶。
+  const allSites: HubSite[] = []
+  if (isRoot) {
+    for (const item of docRoot.items ?? []) {
+      if (item.enabled !== false) allSites.push(docSiteToHubSite(item, docRoot.id))
+    }
+    for (const sub of docRoot.subCategories ?? []) {
+      if (sub.enabled === false) continue
+      for (const item of sub.items ?? []) {
+        if (item.enabled !== false) allSites.push(docSiteToHubSite(item, sub.id))
+      }
+    }
+  } else {
+    for (const item of hit.items) {
+      if (item.enabled !== false) allSites.push(docSiteToHubSite(item, docNode.id))
+    }
+  }
+  if (allSites.length === 0) return null
+  // 分页与中枢口径一致：第 1 页看总量是否达标，第 2 页起无站点即 404。
+  const start = (page - 1) * PAGE_SIZE
+  const sites = allSites.slice(start, start + PAGE_SIZE)
+  if (sites.length === 0) return null
+  const rootHubCat = docCategoryToHubCategory(docRoot, null)
+  const leafHubCats = (docRoot.subCategories ?? [])
+    .filter((s) => s.enabled !== false)
+    .map((s) => docCategoryToHubCategory(s, docRoot.id))
+  // 剔除中枢里同 id 的旧行（两片旧叶还挂在 reg-entertainment 下），避免同一 id
+  // 出现两次、descendantSiteCounts 把一叶算到两根下。
+  const docIds = new Set([docRoot.id, ...leafHubCats.map((c) => c.id)])
+  const categories: HubCategory[] = [
+    ...(hubCategories ?? []).filter((c) => !docIds.has(c.id)),
+    rootHubCat,
+    ...leafHubCats,
+  ]
+  // 计数：中枢原始计数 + 整包子叶计数，聚合后根 = 子树和（22）。
+  const rawCounts = new Map(hubRawCounts ?? [])
+  for (const sub of docRoot.subCategories ?? []) {
+    if (sub.enabled === false) continue
+    rawCounts.set(sub.id, (sub.items ?? []).filter((i) => i.enabled !== false).length)
+  }
+  const directCount = (docRoot.items ?? []).filter((i) => i.enabled !== false).length
+  if (directCount > 0) rawCounts.set(docRoot.id, directCount)
+  const counts = descendantSiteCounts(categories, rawCounts)
+  const category = isRoot ? rootHubCat : docCategoryToHubCategory(docNode, docRoot.id)
+  return {
+    categories,
+    category,
+    res: { hits: sites.map((site) => ({ site })), hasMore: start + PAGE_SIZE < allSites.length },
+    sites,
+    counts,
+    degraded: false,
+    qualifies: page === 1 ? allSites.length >= MIN_SITES_FOR_CATEGORY_INDEX : sites.length > 0,
+  }
+}
+
+/**
+ * 加载分类页数据：分类树、当前分类站点分页与子树计数。
+ * 并行取数，中枢失败时降级。
+ * @param ref 分类引用（slug 或 id）
+ * @param page 页码
+ * @returns 分类页数据（含是否达标收录门槛）
+ */
 export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+
   const resolvedRef = resolveCategoryAliasRef(ref)
   const [categories, res, rawCounts] = await Promise.all([
     loadCategories(300),
@@ -131,14 +268,23 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     : page === 1
       ? sites.length >= MIN_SITES_FOR_CATEGORY_INDEX || Boolean(res?.hasMore)
       : sites.length > 0
+  // 中枢可达但无此分类、或中枢版太薄（未达 5 站门槛）而整包有更全的版本：
+  // 整包回落（见 loadCategoryPageFromDoc）。中枢不可达（degraded）时不回落——
+  // 那是上游抖动，不是分类缺失。整包版仍按门槛判定（<5 站照样 404）。
+  if (categories !== null && !degraded && (!category || !qualifies)) {
+    const fromDoc = await loadCategoryPageFromDoc(resolvedRef, page, categories, rawCounts)
+    if (fromDoc) return fromDoc
+  }
   return { categories, category, res, sites, counts, degraded, qualifies }
 }
 
+// 取分类页显示名，取不到用“分类”
 export function categoryPageName(data: CategoryPageData): string {
   const { category, categories } = data
   return category && categories ? categoryDisplayName(category, categories) : '分类'
 }
 
+// 取分类页的 URL key，取不到用入参 ref
 export function categoryPageUrlKey(data: CategoryPageData, safeRef: string): string {
   return data.category ? categoryUrlKey(data.category) : safeRef
 }
@@ -149,6 +295,10 @@ export function categoryPageTotal(data: CategoryPageData): number {
   return (category && counts ? counts.get(category.id) : undefined) ?? sites.length
 }
 
+/**
+ * 分类页主体（服务端组件）：面包屑、站点列表与层级推荐。
+ * 数据由 loadCategoryPage 提供。
+ */
 export async function CategoryBoard({
   requested,
   urlKey,
@@ -266,7 +416,9 @@ export async function CategoryBoard({
   return (
     <>
       <Container as="main" id="main-content">
-        <div className="py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
+        {/* 内栏 5xl→6xl（同行设计 P0-7）：列表型页宽屏两侧各约 448px 空白收窄，行卡 2 列行宽 508→约 564px；
+            移动端纵距 py-6→py-3、space-y-6→space-y-3（P0-2），sm 起恢复原值。 */}
+        <div className="py-3 sm:py-10 max-w-6xl mx-auto space-y-3 sm:space-y-6">
           <Breadcrumbs
             jsonLd={indexable}
             items={[
@@ -346,26 +498,27 @@ export async function CategoryBoard({
                 。
               </p>
             ) : null}
-            <nav aria-label="站内目录" className="flex flex-wrap items-center gap-3 text-xs pt-1">
-              <Link href="/category" className="text-primary hover:underline">
+            {/* 移动端互链轨单行横滑（P0-2）：此前 flex-wrap 在 390 折成两行多占约 20px */}
+            <nav aria-label="站内目录" className="flex flex-nowrap items-center gap-3 overflow-x-auto text-xs pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
+              <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 全部分类
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href="/sites" className="text-primary hover:underline">
+              <Link href="/sites" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 全部站点目录
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href="/tags" className="text-primary hover:underline">
+              <Link href="/tags" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 按标签浏览
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href={MARKETPLACE_CATEGORIES_PATH} className="text-primary hover:underline">
+              <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 插件市场
               </Link>
             </nav>
@@ -409,10 +562,11 @@ export async function CategoryBoard({
               platformCount={platformDramaCount}
             />
           ) : (
-            /* 跨生态：精选技术视频推荐 */
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
+            /* 跨生态：精选技术视频推荐。移动端紧凑化（P0-2）：单行横排 + 减内边距，
+               两张推广卡此前在 390 各占约 118px，是首屏 0 卡的主因之一；桌面保持原样。 */
+            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+                <span className="hidden p-2 rounded-lg bg-primary/10 text-primary shrink-0 sm:block">
                   <MonitorPlay className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
@@ -438,19 +592,20 @@ export async function CategoryBoard({
           <section
             data-testid="category-related-plugins"
             aria-label="相关插件"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
+            className="flex flex-row items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm">
+                <span className="font-semibold text-foreground block text-sm truncate">
                   「{name}」也可以一键安装
                 </span>
-                <span className="text-muted-foreground text-xs block">
+                <span className="text-muted-foreground text-xs block truncate sm:whitespace-normal">
                   插件市场有声明式网址包、工作台预设与主题扩展，无可执行代码
                 </span>
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {/* 移动端首屏（P0-2）：动作列竖排贴右，卡高 94→~68；sm 起横排 */}
+            <div className="flex flex-col items-end gap-1 shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               {relatedPlugin && href ? (
                 <Link
                   href={href}
@@ -474,9 +629,10 @@ export async function CategoryBoard({
             <div className="space-y-2 pt-1 pb-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
-                <Link href="/category" className="text-xs text-primary hover:underline">查看全部分类</Link>
+                <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              {/* 移动端子分类轨单行横滑（P0-2）：根分类子分类多时此前折 3–4 行 */}
+              <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {related.map((sub) => (
                   <Link
                     key={sub.id}
@@ -526,12 +682,17 @@ export async function CategoryBoard({
                     href={`/site/${encodeURIComponent(site.id)}`}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
-                    <SiteFavicon
-                      title={site.title}
-                      url={site.url}
-                      icon={site.iconKey ?? undefined}
-                      className="w-6 h-6 rounded-md object-contain shrink-0"
-                    />
+                    {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，
+                        无图时首字母徽标 14px；行高由文字两行决定，图标盒不撑高行卡 */}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+                      <SiteFavicon
+                        title={site.title}
+                        url={site.url}
+                        icon={site.iconKey ?? undefined}
+                        className="w-6 h-6 rounded-md object-contain"
+                        monogramSizeClassName="text-sm"
+                      />
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 min-w-0">
                         <span className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">

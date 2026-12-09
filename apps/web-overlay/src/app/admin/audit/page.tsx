@@ -52,6 +52,10 @@ function summarize(diff: unknown): string {
   }
 }
 
+/**
+ * 管理后台审计日志页：按操作与操作人筛选、分页加载，可展开看单条 diff。
+ * 数据来自 /api/hub/admin/audit。
+ */
 export default function AdminAuditPage() {
   const [items, setItems] = useState<AuditItem[]>([])
   const [actions, setActions] = useState<string[]>([])
@@ -85,6 +89,7 @@ export default function AdminAuditPage() {
     })()
   }, [action, actor])
 
+  // 清空列表并从头重新加载审计记录
   const retry = () => {
     setLoading(true)
     setItems([])
@@ -202,7 +207,7 @@ export default function AdminAuditPage() {
                             event.stopPropagation()
                             toggleExpanded(it.id)
                           }}
-                          className="flex w-full items-center gap-1.5 rounded text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-9 w-full items-center gap-1.5 rounded py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <ChevronDown
                             className={`h-3.5 w-3.5 shrink-0 transition-transform ${expanded === it.id ? 'rotate-180' : ''}`}

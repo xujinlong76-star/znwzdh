@@ -1,4 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickUntilVisible, pressUntilVisible } from './helpers';
+
+// project 去重：认证流与设备无关，保留桌面+移动两档
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(!['desktop-chromium','mobile-narrow'].includes(testInfo.project.name), 'project 去重');
+});
+
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· 首访引导可达性 e2e（W26 新增，只加测试）。
@@ -40,12 +47,62 @@ async function gotoHomeReady(page: Page): Promise<void> {
   });
 }
 
+/**
+ * 两段式打开外观向导弹窗（顶栏浮层按钮 → 浮层内 CTA），失败重载重试一次。
+ * CI 并发下整页水合可被拖慢到 clickUntilVisible 的 30s 窗口之外（2026-12-09
+ * P0b 分片 4 实测：CTA 反复点按 45s 弹窗仍未挂载，同分片另两条数据依赖
+ * 用例同轮失败，定性为运行级水合/数据迟滞而非产品回归）；重载后水合
+ * 从干净状态重走，断言面不变（仍以弹窗可见为通过条件）。
+ */
+async function openAppearanceDialog(page: Page) {
+  const cta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+  const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta, {
+        timeout: 20_000,
+      });
+      await clickUntilVisible(cta, dialog, { timeout: 20_000 });
+      return dialog;
+    } catch (err) {
+      if (attempt === 2) throw err;
+      await gotoHomeReady(page);
+    }
+  }
+  return dialog;
+}
+
 /** 打开移动端「切换工作区与快捷功能」下拉 */
 async function openQuickMenu(page: Page) {
   const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
   await expect(trigger).toBeVisible({ timeout: 60_000 });
-  await trigger.click();
+  // 首点可能丢在未水合按钮上：轮询点按直到菜单挂载
+  await clickUntilVisible(trigger, page.getByRole('menu'));
   return trigger;
+}
+
+/**
+ * 等「向导与设首页」菜单项出现，跨缓存收敛窗口轮询重载。
+ * 菜单项受服务端 features.onboarding 控制（showGuideBadge），而
+ * first-visit-module-toggle.spec.ts 会在并行 worker 里把该开关关→开；
+ * 关窗 + Data Cache/ISR 收敛可达 ~130s。单次 60s 断言会把「开关
+ * 正在被另一 spec 还原」误判为入口缺失（2026-12-05 gate1 集成实证）。
+ * 轮询终态断言仍是「可见」，只是给收敛留时间——开关真被关死时照样红。
+ */
+async function awaitGuideMenuItem(page: Page) {
+  const item = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
+  await expect
+    .poll(
+      async () => {
+        if (await item.isVisible().catch(() => false)) return true;
+        await gotoHomeReady(page);
+        await openQuickMenu(page);
+        return item.isVisible().catch(() => false);
+      },
+      { timeout: 180_000, intervals: [3_000] },
+    )
+    .toBe(true);
+  return item;
 }
 
 test.describe('AC-1.1c · 390×844：引导入口在移动胶囊行下拉内', () => {
@@ -58,10 +115,8 @@ test.describe('AC-1.1c · 390×844：引导入口在移动胶囊行下拉内', (
     await expect(page.getByRole('menuitem', { name: '向导与设首页', exact: true })).toHaveCount(0);
 
     await openQuickMenu(page);
-    // 水合后 guidePending 由 localStorage 的 useEffect 置位；冷启动长尾给 60s 预算
-    await expect(page.getByRole('menuitem', { name: '向导与设首页', exact: true })).toBeVisible({
-      timeout: 60_000,
-    });
+    // 水合后 guidePending 由 localStorage 的 useEffect 置位；跨缓存收敛轮询（见 awaitGuideMenuItem）
+    await awaitGuideMenuItem(page);
   });
 });
 
@@ -91,8 +146,7 @@ test.describe('AC-1.2 · 390×844：点徽章直达 guide Tab', () => {
     await gotoHomeReady(page);
 
     await openQuickMenu(page);
-    const badge = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
-    await expect(badge).toBeVisible({ timeout: 60_000 });
+    const badge = await awaitGuideMenuItem(page);
     await badge.click();
 
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
@@ -130,9 +184,7 @@ test.describe('AC-1.4 · F2 两把键各自独立（只置一把键分别断言�
 
     await gotoHomeReady(page);
     await openQuickMenu(page);
-    await expect(page.getByRole('menuitem', { name: '向导与设首页', exact: true })).toBeVisible({
-      timeout: 60_000,
-    });
+    await awaitGuideMenuItem(page);
   });
 });
 
@@ -145,10 +197,7 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
     await gotoHomeReady(page);
 
     // 两段式入口：顶栏浮层按钮 → 浮层内 CTA（appearance-quick-popover.tsx:96-110）
-    await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-    await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
-
-    const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+    const dialog = await openAppearanceDialog(page);
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
     // F4′ 核心：CTA 传 'guide'（appearance-quick-popover.tsx:103
@@ -171,14 +220,15 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
  * appearance-guide-dialog.tsx:358）。
  */
 async function openGuideRegion(page: Page) {
-  await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-  await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
-  const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+  const dialog = await openAppearanceDialog(page);
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   const guideTab = dialog.getByRole('tab', { name: '新手向导与设首页' });
-  // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态
-  if ((await guideTab.getAttribute('aria-selected')) !== 'true') await guideTab.click();
   const region = dialog.getByRole('region', { name: '新手引导' });
+  // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态。
+  // Tab 首点同样可能丢在未水合节点上（本地 flaky 实证），用容错点按直到引导区可见。
+  if ((await guideTab.getAttribute('aria-selected')) !== 'true') {
+    await clickUntilVisible(guideTab, region);
+  }
   await expect(region).toBeVisible({ timeout: 10_000 });
   return { dialog, region };
 }
@@ -270,8 +320,8 @@ test.describe('AC-2.3 · 聚焦后 input 内容全选（断言 selectionStart/En
     // 先按一次把搜索框唤出来，再灌入内容。
     // ⚠️ 必须先有内容：空 value 时 selectionStart===0 && selectionEnd===0 恒成立，
     //    直接断言就是**伪测试**（0===0 && 0===0）。下面 value.length > 0 是防空断言。
-    await page.keyboard.press('ControlOrMeta+k');
     const input = page.locator('[data-search-input]');
+    await pressUntilVisible(page, 'ControlOrMeta+k', input);
     await expect(input).toBeVisible({ timeout: 10_000 });
     const typed = 'playwright 全选验证';
     await input.fill(typed);

@@ -15,7 +15,7 @@ import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import type { ManifestDiff } from '@/lib/plugins/studio-derived'
 
-export interface StudioJsonPanelProps {
+interface StudioJsonPanelProps {
   manifest: PluginManifest
   manifestDiff: ManifestDiff | null
   previousManifest: PluginManifest | null
@@ -24,6 +24,11 @@ export interface StudioJsonPanelProps {
   generating: boolean
 }
 
+/**
+ * 工作室 JSON 面板：展示插件清单源码与新旧差异（源码 / 差异两页签）。
+ * @param props 含清单、差异、当前页签与生成态
+ * @returns JSON 面板
+ */
 export function StudioJsonPanel(props: StudioJsonPanelProps) {
   const {
     manifest,

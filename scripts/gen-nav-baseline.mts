@@ -62,6 +62,7 @@ try {
   /** URL → 稳定 id：同一个站两次生成拿到同一个 id，基线文件才不会整片换血 */
   const stableId = (url: string) => "nav-" + createHash("sha1").update(url).digest("hex").slice(0, 12);
   let itemIdsRewritten = 0;
+  // 修整导航条目：href 生成稳定 id，并删掉由中枢现算的增强字段（actions/relations/liveMetrics/workspaces/health），瘦身兜底文件
   const fixItems = (items) => {
     for (const item of items ?? []) {
       if (item?.href) {

@@ -9,6 +9,7 @@ import { TagAliasInput, TagMergeInput, TagUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { safeDecodeParam, badRequest, notFound } from "./shared.ts";
 
+// 注册标签路由：标签解析、详情、合并与别名（读公开，写需 write）
 export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -26,6 +26,20 @@ import { Checkbox } from '@/registry/new-york/ui/checkbox'
 import { hubGet, hubSend } from '@/lib/navhub-api'
 import { describeDegrade } from '@/lib/degrade'
 
+/**
+ * 取一次性 CSRF token（R06）：备份恢复是敏感写操作，预演与执行各需一个 fresh token
+ * （一次一用）。失败时直接抛错——没有 token 就不发恢复请求，而不是降级成无 token 请求。
+ */
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  if (!res.ok) throw new Error('获取 CSRF token 失败，请刷新后重试')
+  const data = (await res.json()) as { csrfToken?: unknown }
+  if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+    throw new Error('获取 CSRF token 失败，请刷新后重试')
+  }
+  return data.csrfToken
+}
+
 /** 冷备包最小结构（够判断「这是不是一个 NavHub 备份」即可，完整校验在服务端） */
 interface ParsedBackup {
   version?: string
@@ -153,11 +167,13 @@ const REASON_TEXT: Record<string, string> = {
   unknown: '未知错误，请查看服务端日志',
 }
 
+// 恢复失败原因码转中文说明，未知原因码原样附在括号里
 function reasonText(reason: unknown): string {
   if (typeof reason !== 'string') return REASON_TEXT.unknown
   return REASON_TEXT[reason] ?? `未知错误（${reason}）`
 }
 
+// 字节数格式化为 B/KB/MB
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -186,6 +202,7 @@ function persistJob(job: JobState): void {
   }
 }
 
+// 清除 sessionStorage 里暂存的后台恢复任务
 function clearPersistedJob(): void {
   try {
     sessionStorage.removeItem(JOB_STORAGE_KEY)
@@ -194,6 +211,7 @@ function clearPersistedJob(): void {
   }
 }
 
+// 读 sessionStorage 里暂存的后台恢复任务，过期或损坏返回 null
 function readPersistedJob(): PersistedJob | null {
   try {
     const raw = sessionStorage.getItem(JOB_STORAGE_KEY)
@@ -219,6 +237,10 @@ function readPersistedJob(): PersistedJob | null {
 
 type Busy = 'preview' | 'restore' | null
 
+/**
+ * 冷备恢复页：选文件本地解析 → 预演 → 确认执行，大文件转后台任务。
+ * 后台任务进度来自 /api/backup/restore/status。
+ */
 export default function RestoreBackupPage() {
   const [fileName, setFileName] = useState<string>('')
   const [fileBytes, setFileBytes] = useState<number>(0)
@@ -302,7 +324,8 @@ export default function RestoreBackupPage() {
     setFailureReason(null)
     setResult(null)
     try {
-      const data = await hubSend<DryRunResult>('/api/backup/restore?dryRun=true', 'POST', backup)
+      const csrfToken = await fetchCsrfToken()
+      const data = await hubSend<DryRunResult>('/api/backup/restore?dryRun=true', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
       setPreview(data)
     } catch (err) {
       setErrorKind('preview')
@@ -329,7 +352,8 @@ export default function RestoreBackupPage() {
      */
     if (preview.wouldRestore.sites > ASYNC_THRESHOLD) {
       try {
-        const data = await hubSend<AsyncAccepted | NothingToDo>('/api/backup/restore/async', 'POST', backup)
+        const csrfToken = await fetchCsrfToken()
+        const data = await hubSend<AsyncAccepted | NothingToDo>('/api/backup/restore/async', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
         /**
          * 无事可做：端点返回 200 而不是建一个 0/0 的任务。
          * 这里直接展示服务端的说明，不进入进度卡——否则用户会盯着一个永远不动的进度条。
@@ -367,7 +391,8 @@ export default function RestoreBackupPage() {
     }
 
     try {
-      const data = await hubSend<RestoreResult>('/api/backup/restore?dryRun=false', 'POST', backup)
+      const csrfToken = await fetchCsrfToken()
+      const data = await hubSend<RestoreResult>('/api/backup/restore?dryRun=false', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
       setResult(data)
     } catch (err) {
       // 409 上带的是「类别」而不是原始报错，尽量把它翻成人话
@@ -424,6 +449,7 @@ export default function RestoreBackupPage() {
     let delay = POLL_INTERVAL_MS
     const deadline = Date.now() + POLL_DEADLINE_MS
 
+    // 轮询一次后台恢复任务状态，失败时指数退避重试，10 分钟未结束转后台
     const tick = async () => {
       if (stopped) return
       if (Date.now() > deadline) {
@@ -724,6 +750,7 @@ export default function RestoreBackupPage() {
   )
 }
 
+// 统计小卡片：标签 + 数值（主色或弱化可选）
 function Stat({
   label,
   value,

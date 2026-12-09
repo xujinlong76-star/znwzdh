@@ -1,5 +1,7 @@
+import { cacheLife, cacheTag } from 'next/cache'
 import { getFileContent } from '@/lib/github'
 import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { siteOrigin } from '@/lib/seo/origin'
 import { normalizeBrandName } from '@/lib/seo/metadata'
 import { buildSiteFeedXml } from '@/lib/seo/feed'
@@ -16,13 +18,19 @@ import type { HubSite } from '@/lib/navhub-api'
  * 未配置才回退请求头（此时路由退化为动态，可接受）。
  */
 
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 const FEED_LIMIT = 50
 
 type SiteConfig = { basic?: { title?: string; description?: string } }
 
+/**
+ * RSS 订阅 feed：输出最新上架站点列表。
+ *
+ * 数据来源：中枢 /api/rank/new（最新站点）+ site.json（标题与描述）；
+ * 无 origin 时返回 503 可重试。
+ */
 export async function GET() {
   const origin = await siteOrigin()
   if (!origin) {
@@ -33,8 +41,27 @@ export async function GET() {
     })
   }
 
+  const xml = await buildFeedXml(origin)
+  return new Response(xml, {
+    headers: {
+      'content-type': 'application/rss+xml; charset=utf-8',
+      'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+    },
+  })
+}
+
+/**
+ * feed 正文一小时一档（原段级 revalidate=3600 的等价物）：'use cache' 包住
+ * 取数+拼 XML，聚合器高频轮询不再每次打穿中枢；lastBuildDate 取缓存填充
+ * 时刻（语义即「本份 feed 的构建时间」）。origin 在缓存外解析后以参数传入
+ * （请求头兜底不许进缓存作用域）。
+ */
+async function buildFeedXml(origin: string): Promise<string> {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
+  cacheTag(HUB_CACHE_TAG)
   const [rankRes, siteConfig] = await Promise.all([
-    hubGet<{ hits: Array<{ site: HubSite }> }>('/api/rank/new?limit=' + FEED_LIMIT, 600),
+    hubGet<{ hits: Array<{ site: HubSite }> }>('/api/rank/new?limit=' + FEED_LIMIT, 0),
     getFileContent<SiteConfig>(SITE_PATH).catch(() => {
       // 站点配置只影响 feed 标题与描述，读不到时退回默认值，不该阻断订阅
       return null
@@ -45,7 +72,7 @@ export async function GET() {
     .map((hit) => hit.site)
     .filter((site): site is HubSite => Boolean(site) && site.status === 'active')
 
-  const xml = buildSiteFeedXml({
+  return buildSiteFeedXml({
     origin,
     // 品牌名必须收敛：site.json 是上游基线文件，没配中枢品牌时 basic.title
     // 会是上游旧名（实测 feed 标题输出过「NavSphere导航」），其余页面都走
@@ -55,12 +82,5 @@ export async function GET() {
     sites,
     lastBuildDate: Date.now(),
     limit: FEED_LIMIT,
-  })
-
-  return new Response(xml, {
-    headers: {
-      'content-type': 'application/rss+xml; charset=utf-8',
-      'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400',
-    },
   })
 }

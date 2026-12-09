@@ -1,24 +1,50 @@
 /**
  * CSP 策略唯一事实源：enforce 与 report-only 必须逐字一致，
  * 否则「观察到的」与「实际拦截的」不是同一套策略。新增源只改这里。
+ *
+ * 2026-12-05 安全审计 W3（R23/R33）收敛记录——每一项保留/收窄都有实测依据，
+ * 详见 W3 笔记（goals/efficiency-goal-2/hidden_files/security-fix-2026-12-05-w3.md）：
+ *   - script-src 仍含 'unsafe-inline'：全站有 5 处首屏同步内联脚本（layout.tsx 的
+ *     密度/字号/长辈/高对比预涂 + 插件隔离盾，须在水合前执行）与 Next 自身的动态
+ *     内联启动脚本（每请求内容不同，hash 不可行），去掉须走 middleware 按请求
+ *     发 nonce（proxy.ts + layout/JSON-LD 各脚本传 nonce 的联动改造），不在本轮
+ *     文件边界内；硬去会打挂首屏。过渡方案：先默认 report-only 收集违规（R22），
+ *     nonce 改造另立项再去 unsafe-inline。
+ *   - style-src 仍含 'unsafe-inline'：React 行内 style 属性与组件库运行时注入的
+ *     <style> 都走这条；去掉等于全站样式失效，无 nonce/hash 之外的可行替代。
+ *   - frame-src 保持 https:：站点即时预览（site-peek-dialog）与 iframe 小组件
+ *     嵌入的是任意站点 URL，域名不可枚举；收窄等于砍掉这两个功能。
+ *   - img-src 保持 data: https:：全站 favicon/截图本就是任意第三方地址。
+ *   - connect-src 已收窄：浏览器侧实测只连同源 API（/api/*、SSE）与 GA
+ *    （googletagmanager.com 下发 gtag.js、google-analytics.com 收 beacon），
+ *     无任何 WebSocket/第三方 API 调用，故去掉 https:/wss:/ws: 通配。
+ *     注意 GA 外链脚本本身不在 script-src 白名单里——enforce 下 GA 会被拦，
+ *     这是 report-only 观察期要分诊的已知项（见 docs/CSP-ROLLOUT.md §2），
+ *     不为清零报告往 script-src 里加 https: 通配。
  */
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   // 投机算式已改为纯递归下降求值（apps/web-overlay/src/lib/arithmetic.ts），
-  // 生产 CSP 不再需要 'unsafe-eval'；保留 'unsafe-inline' 是 Next 内联样式/脚本的边界。
+  // 生产 CSP 不再需要 'unsafe-eval'；保留 'unsafe-inline' 是 Next 内联脚本/样式的边界（见文件头注释）。
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https: wss: ws:",
+  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
   "frame-src https:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  // R33：frame-ancestors 是 X-Frame-Options 的 CSP 继任者（SAMEORIGIN 头仍保留，两道防线）；
+  // upgrade-insecure-requests 把 http 子资源升级到 https（img-src 已禁 http，本项不新增破坏面）。
+  "frame-ancestors 'self'",
+  "upgrade-insecure-requests",
 ].join("; ");
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
+  // R27：不下发 X-Powered-By: Next.js（默认会暴露技术栈）。实际响应头须运行时抓包确认，标待验证。
+  poweredByHeader: false,
   // 本地开发允许的来源：Next.js 14.2+ 默认阻断非 localhost 的 HMR WebSocket 跨源连接以防御 CSWSH。
   // 通过 127.0.0.1 访问时，Origin 会被 blockCrossSiteDEV 拦截为 403，此处放行。
   allowedDevOrigins: [
@@ -44,6 +70,18 @@ const nextConfig = {
   // 历史问题已不复现；若再引入类型错误，应修类型而不是重新关掉这个开关。
   // 自研的 packages/* 与 apps/api 由 scripts/typecheck.mjs 单独检查。
   typescript: { ignoreBuildErrors: false },
+
+  // React Compiler 分批开启（2026-12-04 试点第一批）：Next 16.4 顶层 reactCompiler
+  // 已稳定；annotation 模式只编译带 "use memo" 的组件/hook，按目录逐批推进，
+  // 批次与门禁口径见 docs/REACT-COMPILER-ROLLOUT-2026-12-04.md。
+  // enablePreserveExistingMemoizationGuarantees 显式 true：保留既有手写
+  // useMemo/useCallback/memo 的语义保证（官方建议显式设置，避免实现默认值漂移）。
+  reactCompiler: {
+    compilationMode: 'annotation',
+    environment: {
+      enablePreserveExistingMemoizationGuarantees: true,
+    },
+  },
 
   // 不在构建期跑 ESLint。Next 16 起 next build 不再内置 lint，`next lint`
   // 命令与 next.config 的 eslint 键都被移除——门禁没有因此缺失：
@@ -80,7 +118,9 @@ const nextConfig = {
   },
   // 安全响应头：Docker 自托管走 `next start`，vercel.json 里的头在那种形态下不生效，
   // 因此把头下沉到应用本身，任何部署形态都一致。
-  // 破坏性较强的两项（HSTS / CSP）默认关闭或按需开启，避免一上线就把站点打挂。
+  // HSTS 只在明确 https 时下发（http 自托管一旦下发就会被浏览器强制升级）；
+  // CSP 默认 report-only（只收集不拦截），enforce 须等观察期门槛满足后手动开
+  // （NAVHUB_CSP=1），见 docs/CSP-ROLLOUT.md §6 与本文件 CSP_DIRECTIVES 注释。
   async headers() {
     const hosts = [
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -106,29 +146,39 @@ const nextConfig = {
       // 挡住其它站点把我们的接口当图像端点白蹭。
       // 实测 CORP 不影响 Lighthouse 出分（同一组对照实验里只有 COOP 是元凶）。
       { key: "Cross-Origin-Resource-Policy", value: "same-site" },
+      // R33：X-Permitted-Cross-Domain-Policies: none——Flash 已死，禁掉跨域策略文件。
+      // COEP 刻意不加：require-corp 会拦掉本站大量无 CORP 的第三方图/嵌入
+      // （favicon 与视频嵌入均不经过我们控制的上游），credentialless 又会改
+      // 变跨源请求的凭据语义；评估结论见 W3 笔记。
+      { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
     ];
-    // HSTS：http-only 的自托管一旦下发就会被浏览器强制升级，因此只在明确 https 时开启。
+    // HSTS（R24）：统一为 max-age=31536000; includeSubDomains，与中枢
+    // apps/api/src/server.ts 的取值对齐；http-only 的自托管一旦下发就会被浏览器
+    // 强制升级，因此只在明确 https 时开启。preload 暂不加：提交后难以快速撤销，
+    // 且要求全部子域都支持 https——自托管部署形态各异，评估结论见 W3 笔记。
     const hsts = process.env.NAVHUB_HSTS === "1" || (process.env.NAVHUB_PUBLIC_URL || "").startsWith("https://");
     if (hsts) {
-      hosts.push({ key: "Strict-Transport-Security", value: "max-age=15552000" });
+      hosts.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }
-    // CSP：Next 依赖内联脚本/样式，收紧需要逐页验证，故默认关闭，用 NAVHUB_CSP=1 开启。
+    // CSP（R22，2026-12-05 改默认）：默认开启 report-only，上报端点默认走内置
+    // /api/csp-report（不配 NAVHUB_CSP_REPORT_URI 时的默认值）。
+    // 为什么不是默认 enforce：docs/CSP-ROLLOUT.md §6 要求观察期 ≥7 天、有效报告
+    // ≥200 条、核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——本次改动前没有任何
+    // 一轮满足这些门槛的观察数据，直接 enforce 等于跳过路线图。先默认 report-only
+    // 跑观察期、攒够数据再切 enforce；个人部署想彻底关掉用 NAVHUB_CSP=off
+    // （或 NAVHUB_CSP_REPORT_ONLY=0）。
     // 注意：Next 的 headers() 在 `next build` 时求值并写入 routes-manifest，
     // 因此 CSP 开关是**构建期**环境变量；运行时改 env 不会生效（Docker 用 --build-arg 传入）。
     // 两种档位共用 CSP_DIRECTIVES（唯一事实源），避免「观察策略」与「拦截策略」漂移；
     // NAVHUB_CSP_REPORT_URI 在两种档位都会追加 report-uri，enforce 后仍可持续收集违规。
-    const cspValue = process.env.NAVHUB_CSP_REPORT_URI
-      ? `${CSP_DIRECTIVES}; report-uri ${process.env.NAVHUB_CSP_REPORT_URI}`
-      : CSP_DIRECTIVES;
-    if (process.env.NAVHUB_CSP === "1") {
+    const cspReportUri = process.env.NAVHUB_CSP_REPORT_URI || "/api/csp-report";
+    const cspValue = `${CSP_DIRECTIVES}; report-uri ${cspReportUri}`;
+    const cspOff = process.env.NAVHUB_CSP === "off";
+    if (!cspOff && process.env.NAVHUB_CSP === "1") {
       hosts.push({ key: "Content-Security-Policy", value: cspValue });
-    }
-    // CSP report-only（P2-4 第一步）：与 enforce 完全同源的策略，但只收集违规
-    // 不拦截。理由见下方 enforce 分支的注释——直接 enforce 会把需要内联脚本的
-    // 页面打挂，必须先跑一周收集真实违规再决定收哪些源。
-    // 用法：NAVHUB_CSP_REPORT_ONLY=1 开启；可选 NAVHUB_CSP_REPORT_URI 指定上报地址。
-    // 两个开关同时打开时 enforce 优先：只下发 enforce，避免同源策略双份报告。
-    if (process.env.NAVHUB_CSP_REPORT_ONLY === "1" && process.env.NAVHUB_CSP !== "1") {
+    } else if (!cspOff && process.env.NAVHUB_CSP_REPORT_ONLY !== "0") {
+      // 默认 report-only（含显式 NAVHUB_CSP_REPORT_ONLY=1）；两个开关同时打开时
+      // enforce 优先：只下发 enforce，避免同源策略双份报告。
       hosts.push({ key: "Content-Security-Policy-Report-Only", value: cspValue });
     }
     return [
@@ -190,6 +240,25 @@ const nextConfig = {
         destination: "/sites/p/:n",
         permanent: true,
       },
+      {
+        // 第 1 页变体 `/sites/p/1` → `/sites`（永久）。
+        // 为什么放配置层而不只留页面 permanentRedirect：页面跳转在流式壳
+        // 之后才抛，壳已刷出 HTTP 200 就改不了状态码（CI 线上抽查实测
+        // `/sites/p/1` 回 200）。配置层跳转在渲染前执行，不受流式竞态
+        // 影响；页面里的跳转保留作兜底。
+        // 注意：不要写到 apps/web/next.config.js——vendor 步骤会把本文件
+        // （overlay）覆盖过去，那边的改动构建期即被抹掉（2026-12-07 实测）。
+        source: "/sites/p/1",
+        destination: "/sites",
+        permanent: true,
+      },
+      {
+        // 分类第 1 页变体 `/category/{slug}/p/1` → `/category/{slug}`（永久）。
+        // 同上：配置层兜底页面跳转。
+        source: "/category/:slug/p/1",
+        destination: "/category/:slug",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {
@@ -225,6 +294,12 @@ const nextConfig = {
   // dev/build 的默认打包器，且 next.config 里残留 webpack 函数会直接导致
   // next build 失败。Turbopack 的缓存机制不同，不存在该 Windows 问题，
   // 故整体移除而非迁移到 turbopack 配置项。
+  // Cache Components（Next 16 稳定模型）：显式 'use cache' 分档缓存 + 静态壳 +
+  // Suspense 流式洞，取代段级 dynamic/revalidate/fetchCache。试点范围与迁移口径见
+  // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
+  cacheComponents: true,
+  partialPrefetching: true,
+
   experimental: {
     // 限制页面构建并发 Worker 数（默认 os.cpus()-1 在多核机器拉起 7+ 个进程易导致 OOM）
     cpus: Number(process.env.NEXT_BUILD_CPUS ?? 2),
@@ -239,7 +314,7 @@ const nextConfig = {
     },
     optimizePackageImports: ["lucide-react", "date-fns", "lodash"],
     // 关闭 Windows 本地开发时 Turbopack 的持久化磁盘缓存，规避 RocksDB .sst 文件被并发删除导致的 Rust panic 中断
-    turbopackFileSystemCacheForDev: false,
+    turbopackFileSystemCacheForDev: true,
   },
 };
 

@@ -63,10 +63,12 @@ const MOBILE_FIRST_CARD_MAX_TOP = Number(process.env.UI_SIM_FIRST_CARD_MAX || 34
 
 const results = []
 
+// 收一条页面扫描结果进结果集。
 function push(row) {
   results.push(row)
 }
 
+// 扫一个视口 × 路由：开新上下文进页，收控制台错误、失败文档请求与横向溢出等，记入结果集。
 async function scanPage(browser, vp, route) {
   const ctx = await browser.newContext({
     viewport: vp.viewport,
@@ -154,6 +156,7 @@ async function scanPage(browser, vp, route) {
   await ctx.close()
 }
 
+// UI 模拟入口：对全部视口 × 路由逐个扫描，打印对照表；有问题的组合置退出码 2。
 async function main() {
   const browser = await chromium.launch({ headless: true, channel: process.env.UI_SIM_CHANNEL || 'chrome' })
   for (const vp of VIEWPORTS) {

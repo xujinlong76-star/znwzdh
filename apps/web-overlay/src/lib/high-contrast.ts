@@ -38,6 +38,7 @@ interface HighContrastRecord {
   on: boolean
 }
 
+// 解析高对比度开关记录：兼容旧版布尔字符串，解析失败时按布尔字符串再认一次
 function parseRecord(raw: string | null): HighContrastRecord {
   if (!raw) return { on: false }
   try {
@@ -52,6 +53,7 @@ function parseRecord(raw: string | null): HighContrastRecord {
   }
 }
 
+// 本机是否存过高对比度偏好：存储为空或异常时返回 false
 function hasStoredPreference(storage: Storage | null): boolean {
   if (!storage) return false
   try {
@@ -61,6 +63,7 @@ function hasStoredPreference(storage: Storage | null): boolean {
   }
 }
 
+// 用户是否手动设置过高对比度（手动标记为 true 时不跟随系统偏好）
 function hasManualFlag(storage: Storage | null): boolean {
   if (!storage) return false
   try {
@@ -103,6 +106,7 @@ export function loadHighContrast(
   }
 }
 
+// 写高对比度记录到本机存储：写失败时本次会话内仍生效
 function writeRecord(storage: Storage | null, record: HighContrastRecord): void {
   if (!storage) return
   try {
@@ -112,6 +116,7 @@ function writeRecord(storage: Storage | null, record: HighContrastRecord): void 
   }
 }
 
+// 写手动设置标记（true）：写失败时静默，本次会话内仍生效
 function writeManualFlag(storage: Storage | null): void {
   if (!storage) return
   try {

@@ -67,6 +67,7 @@ export function wilsonLowerBound(successes: number, total: number, z = 1.96): nu
 
 const KINDS: ProbeOutcomeKind[] = ["ok", "blocked", "parked", "dead", "unverified", "server-error"];
 
+// 最近秩法百分位：空样本返回 null
 function percentile(sorted: readonly number[], p: number): number | null {
   if (sorted.length === 0) return null;
   // 最近秩法（nearest-rank）：小样本下比线性插值更诚实，不会报出样本里不存在的值
@@ -74,6 +75,11 @@ function percentile(sorted: readonly number[], p: number): number | null {
   return sorted[Math.min(sorted.length - 1, Math.max(0, rank - 1))] ?? null;
 }
 
+/**
+ * 汇总一批探活样本：按结论计数、延迟分桶与 p50/p90/p99、95% 可达率下限、高频原因。
+ * @param samples 探活样本
+ * @returns 汇总指标
+ */
 export function summarizeProbeSamples(samples: readonly ProbeSample[]): ProbeMetricsSummary {
   const byKind = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<ProbeOutcomeKind, number>;
   const reasons = new Map<string, number>();
@@ -121,7 +127,7 @@ function escapeLabel(value: string): string {
 
 export interface PrometheusOptions {
   /** 实例标识（多副本时区分来源） */
-  instance?: string;
+  instance?: string | undefined;
   /** 采样窗口起点（毫秒时间戳），作为注释输出，便于判断指标新鲜度 */
   since?: number;
 }

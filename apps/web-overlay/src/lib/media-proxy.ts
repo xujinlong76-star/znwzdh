@@ -10,6 +10,10 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
 
 let _ephemeralSecret: string | null = null
+/**
+ * 取媒体代理签名密钥：优先 MEDIA_PROXY_SECRET，其次 AUTH_SECRET；非生产回退开发密钥，生产未配置时用进程级随机密钥并打安全警告。
+ * @returns 签名密钥
+ */
 function getMediaProxySecret(): string {
   if (process.env.MEDIA_PROXY_SECRET) {
     return process.env.MEDIA_PROXY_SECRET
@@ -114,6 +118,13 @@ export function generateMediaSignatureV2(rawUrl: string, ttlSeconds = 86400): st
   return `v2.${exp}.${mac}`
 }
 
+/**
+ * 校验媒体签名 v2：签名须为 v2.过期时间.HMAC 三段、未过期、HMAC 恒定时间比对通过。
+ * @param rawUrl 原始媒体 URL
+ * @param signature 待校验的签名
+ * @param nowMs 当前毫秒时间戳，默认此刻
+ * @returns 签名是否有效
+ */
 export function verifyMediaSignatureV2(rawUrl: string, signature: string, nowMs = Date.now()): boolean {
   if (!rawUrl || !signature) return false
   const parts = signature.split('.')
@@ -138,6 +149,7 @@ export function getSignedMediaProxyUrl(rawUrl: string): string {
   return `/api/media/proxy?url=${encodeURIComponent(rawUrl)}&sig=${sig}`
 }
 
+// 给站点图标补签名后的媒体代理地址：无图标或非 http(s) 时原样返回
 export function signIcon(item: NavigationSubItem): NavigationSubItem {
   const icon = item.icon
   if (!icon) return item
@@ -147,7 +159,9 @@ export function signIcon(item: NavigationSubItem): NavigationSubItem {
   return { ...item, mediaProxyIconUrl: getSignedMediaProxyUrl(raw) }
 }
 
+// 给分类及其子分类下全部站点图标补签名后的媒体代理地址
 export function signCategory(category: NavigationItem): NavigationItem {
+  // 批量给一列站点图标补签名后的媒体代理地址
   const signItems = (items: NavigationSubItem[] | undefined) =>
     items?.map(signIcon)
   return {

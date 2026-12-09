@@ -1,6 +1,16 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
+import { cosineSimilarity } from '@/lib/client-vector-search'
 
-export interface VectorDocumentChunk {
+// 余弦相似度单点实现在 core（client-vector-search，经 core 镜像机制同步到
+// @/lib/client-vector-search），此处只再导出，不再保留本地副本。
+// 旧本地版不算范数、直接 clamp 点积到 [0,1]，与 core 语义分叉
+// （2026-12-03 深度研究 P0-1 收敛）。调用方前置条件核对：本模块所有向量
+// 均由 generateSparseEmbedding 生成（32 维、L2 归一化、分量非负；空文本
+// 为零向量），归一化非负向量上真余弦与旧 clamp 点积恒等，零向量两版
+// 均返回 0，故收敛不改变 VideoLocalRagStore.search 的实际结果。
+export { cosineSimilarity }
+
+interface VectorDocumentChunk {
   id: string
   startSec: number
   endSec: number
@@ -51,23 +61,12 @@ export function generateSparseEmbedding(text: string, dimensions: number = 32): 
 }
 
 /**
- * Computes cosine similarity between two normalized vectors.
- */
-export function cosineSimilarity(vecA: number[], vecB: number[]): number {
-  if (vecA.length !== vecB.length || vecA.length === 0) return 0
-  let dot = 0
-  for (let i = 0; i < vecA.length; i++) {
-    dot += vecA[i] * vecB[i]
-  }
-  return Math.max(0, Math.min(1.0, dot))
-}
-
-/**
  * In-memory Vector RAG Store indexing video knowledge.
  */
 export class VideoLocalRagStore {
   private chunks: VectorDocumentChunk[] = []
 
+  // 给字幕建本地稀疏向量索引：每条字幕生成向量块供检索
   indexTranscripts(transcripts: VideoTranscriptItem[]): void {
     this.chunks = transcripts.map((t) => ({
       id: t.id,
@@ -79,6 +78,7 @@ export class VideoLocalRagStore {
     }))
   }
 
+  // 给字幕加一条代码片段索引：代码文本生成向量，类别记 code，时长窗口 60 秒
   addCodeSnippet(id: string, timeSec: number, codeText: string): void {
     this.chunks.push({
       id,
@@ -90,6 +90,12 @@ export class VideoLocalRagStore {
     })
   }
 
+  /**
+   * 在字幕/代码索引里检索最相关的前 N 段：余弦相似度排序，附跳转或复制建议。
+   * @param query 查询文本
+   * @param topK 返回条数，默认 3
+   * @returns 检索结果（含命中块、相似度与建议文案）
+   */
   search(query: string, topK: number = 3): RagSearchResult[] {
     const queryVec = generateSparseEmbedding(query)
     const results: Array<{ chunk: VectorDocumentChunk; sim: number }> = []

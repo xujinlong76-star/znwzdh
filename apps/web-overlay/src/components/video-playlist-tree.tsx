@@ -12,7 +12,7 @@ import type { NavigationCategory, NavigationItem, NavigationSubItem } from '@/ty
 
 /** 播放列表索引条目（/api/videos?view=index）：只含展示所需字段与 videoConfig 存在性标记。 */
 export type PlaylistIndexItem = Pick<NavigationSubItem, 'id' | 'title' | 'enabled'> & { hasVideoConfig: boolean }
-export type PlaylistIndexSubCategory = Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }
+type PlaylistIndexSubCategory = Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }
 export type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabled'> & {
   items?: PlaylistIndexItem[]
   subCategories?: PlaylistIndexSubCategory[]
@@ -20,6 +20,7 @@ export type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabl
 type TreeItem = NavigationSubItem | PlaylistIndexItem
 type TreeCategory = NavigationItem | PlaylistIndexCategory
 
+// 判断播放列表条目是否带可播视频配置
 function itemHasVideo(item: TreeItem): boolean {
   return 'hasVideoConfig' in item ? item.hasVideoConfig : !!item.videoConfig
 }
@@ -34,6 +35,17 @@ interface VideoPlaylistTreeProps {
   onToggleSubCategory: (subCategoryId: string) => void
 }
 
+/**
+ * 视频播放列表树：分类、子分类与视频条目的可折叠列表。
+ * @param navigationItems 分类与条目
+ * @param selectedVideo 当前选中视频
+ * @param onSelectVideo 选中视频回调
+ * @param expandedCategories 已展开分类
+ * @param onToggleCategory 分类展开切换回调
+ * @param expandedSubCategories 已展开子分类
+ * @param onToggleSubCategory 子分类展开切换回调
+ * @returns 播放列表树
+ */
 export function VideoPlaylistTree({
   navigationItems,
   selectedVideo,
@@ -43,6 +55,7 @@ export function VideoPlaylistTree({
   expandedSubCategories,
   onToggleSubCategory,
 }: VideoPlaylistTreeProps) {
+  // 渲染一条视频条目：无视频配置时置灰禁用
   const renderVideoItem = (item: TreeItem) => {
     const isSelected = selectedVideo?.id === item.id
     const hasVideoConfig = itemHasVideo(item)
@@ -68,6 +81,7 @@ export function VideoPlaylistTree({
     )
   }
 
+  // 渲染一个子分类：无可见视频条目时不渲染
   const renderSubCategory = (sub: NavigationCategory | PlaylistIndexSubCategory) => {
     const isExpanded = expandedSubCategories.has(sub.id)
     const videoItems = (sub.items || []).filter(item => item.enabled !== false)
@@ -97,6 +111,7 @@ export function VideoPlaylistTree({
     )
   }
 
+  // 渲染一个分类：无视频时不渲染
   const renderCategory = (category: TreeCategory) => {
     const isExpanded = expandedCategories.has(category.id)
     const hasSubCategories = category.subCategories && category.subCategories.length > 0

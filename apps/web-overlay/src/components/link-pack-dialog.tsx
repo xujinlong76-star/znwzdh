@@ -32,13 +32,20 @@ import {
 } from '@/lib/link-pack'
 import { CheckCircle2, Copy, ExternalLink, Link2 } from 'lucide-react'
 
-export interface LinkPackDialogProps {
+interface LinkPackDialogProps {
   open: boolean
   /** 已选中的收藏（调用方从 LocalFavorite 映射：purpose 默认取简介/备注） */
   items: LinkPackItemInput[]
   onClose: () => void
 }
 
+/**
+ * 链接包弹窗：把一批链接打包成一条可分享链接，附每条链接的用途说明。
+ * @param open 是否打开
+ * @param items 链接包条目
+ * @param onClose 关闭回调
+ * @returns 链接包弹窗
+ */
 export function LinkPackDialog({ open, items, onClose }: LinkPackDialogProps) {
   const [title, setTitle] = useState('我的链接包')
   const [note, setNote] = useState('')
@@ -65,6 +72,7 @@ export function LinkPackDialog({ open, items, onClose }: LinkPackDialogProps) {
     setCopyOk(false)
   }
 
+  // 生成链接包分享链接：超 20 条且未勾选只取前 20 条时不生成
   const handleGenerate = () => {
     setBuildError(null)
     setCopyNote(null)
@@ -89,6 +97,7 @@ export function LinkPackDialog({ open, items, onClose }: LinkPackDialogProps) {
     setBuildNotes(out.notes)
   }
 
+  // 复制生成的链接包链接：复制失败提示手动选中复制
   const handleCopy = async () => {
     if (!generatedUrl) return
     const result = await copyText(generatedUrl)

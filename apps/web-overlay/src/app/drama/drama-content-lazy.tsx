@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import type { DramaSite } from "@/lib/drama-sites";
-import type { DramaFeatured } from "@/lib/drama-featured";
 
 /**
  * /drama 也走“客户端岛”：DramaContent 含互动（关注按钮、弹窗菜单），
@@ -30,12 +29,13 @@ const DramaContent = dynamic(
   },
 );
 
+/**
+ * 短剧内容懒加载包装：实际内容在 DramaContent，首屏只留骨架。
+ */
 export function DramaContentLazy({
   sites,
-  dramas,
 }: {
   sites: DramaSite[];
-  dramas: DramaFeatured[];
 }) {
-  return <DramaContent sites={sites} dramas={dramas} />;
+  return <DramaContent sites={sites} />;
 }

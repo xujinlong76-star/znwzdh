@@ -17,7 +17,7 @@ import {
   type SyncEngineSnapshot,
 } from '@/lib/favorites-sync'
 
-export interface FavoritesSyncBadgeProps {
+interface FavoritesSyncBadgeProps {
   snapshot: SyncEngineSnapshot
   onLogin?: () => void
   onOpenConflicts?: () => void
@@ -26,6 +26,16 @@ export interface FavoritesSyncBadgeProps {
   onExportSnapshot?: () => void
 }
 
+/**
+ * 收藏同步徽章：按同步状态显示文案与图标，点击按状态分流（登录 / 看冲突 / 重试 / 重新登录 / 导出快照）。
+ * @param snapshot 收藏同步快照
+ * @param onLogin 登录回调
+ * @param onOpenConflicts 打开冲突列表回调
+ * @param onRetry 重试回调
+ * @param onRelogin 重新登录回调
+ * @param onExportSnapshot 导出快照回调
+ * @returns 同步徽章
+ */
 export function FavoritesSyncBadge({
   snapshot,
   onLogin,
@@ -49,6 +59,7 @@ export function FavoritesSyncBadge({
             ? CloudOff
             : Check
 
+  // 按当前同步状态分流点击动作：登录、看冲突、重试、重新登录或导出快照
   const handleClick = () => {
     if (badgeState === 'local_only' && onLogin) return onLogin()
     if (badgeState === 'conflict' && onOpenConflicts) return onOpenConflicts()

@@ -43,7 +43,12 @@ describe('getDeterministicGradient', () => {
       // 颜色值由下方「Token 定义」测试核查 globals.css。
       expect(g.from, seed).toMatch(/^var\(--gradient-brand-\d{2}-from\)$/)
       expect(g.to, seed).toMatch(/^var\(--gradient-brand-\d{2}-to\)$/)
-      expect(g.textColor, seed).toBe('var(--color-on-gradient)')
+      // P0-5（fbb9a4182）逐组实测取优字色：01–14 渐变亮，深字 ≥4.5:1；
+      // 15/16 渐变暗，白字。依据：verify-logs/peer-design-1201/contrast-check.mjs
+      // （commit message 与 globals.css:87-92 注释同口径，最差对比度 1.98→≥4.86:1）。
+      const group = Number(/--gradient-brand-(\d{2})-from/.exec(g.from)![1])
+      const expectedTextColor = group <= 14 ? 'var(--color-on-gradient-dark)' : 'var(--color-on-gradient)'
+      expect(g.textColor, seed).toBe(expectedTextColor)
     }
   })
 

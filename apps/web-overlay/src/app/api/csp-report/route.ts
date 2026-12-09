@@ -20,8 +20,8 @@ import {
   readCappedBody,
 } from '@/lib/csp-report'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const limiter = new RateLimiter()
 
@@ -37,6 +37,10 @@ export function __resetCspRateLimiter(): void {
   limiter.reset()
 }
 
+/**
+ * POST /api/csp-report：接收浏览器 CSP 违规上报并记日志。
+ * 限流返回 429，超大上报返回 413。
+ */
 export async function POST(request: Request): Promise<Response> {
   if (!limiter.allow(clientKey(request))) {
     return new Response(null, {

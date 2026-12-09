@@ -17,7 +17,7 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
-import { canonicalizeUrl, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
+import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
 import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
@@ -40,6 +40,9 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handlePluginSeedSync,
+  handlePluginTapSync,
+  handleScreenshotCapture,
   runRetentionMainPhase,
   previewRetentionSideEffects,
   applyRetentionSideEffects,
@@ -60,6 +63,8 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handlePluginSeedSync,
+  handlePluginTapSync,
   previewDataRetention,
 };
 
@@ -146,24 +151,24 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
   /** rollup = 过期明细压成日统计再删（默认）；cleanup = 原样归档后删（任务里只允许 dry-run） */
-  mode?: "cleanup" | "rollup";
+  mode?: "cleanup" | "rollup" | undefined;
   /** 默认 false。定时调度刻意不自动删除 —— 先看见，再决定。 */
   apply?: boolean;
   /** rollup：单表单轮最多处理多少天，默认 30 */
-  maxDays?: number;
+  maxDays?: number | undefined;
   /** rollup：单天分组数上限，默认 5000（超限的整天跳过） */
-  maxGroups?: number;
+  maxGroups?: number | undefined;
   /** cleanup：单表最多扫描多少行后收尾，默认 200000（别一次扫全表） */
-  maxScan?: number;
+  maxScan?: number | undefined;
   /** 内部遥测（health_checks / llm_usage）保留天数，默认 90；dry-run 只统计命中量。 */
-  telemetryDays?: number;
+  telemetryDays?: number | undefined;
 }
 
 export interface JobEventPayload {
@@ -182,6 +187,7 @@ export interface JobEventPayload {
 }
 
 export class JobEventBus extends EventEmitter {
+  // 广播任务更新：同时发给全部订阅者与该任务专属频道
   emitJobUpdate(payload: JobEventPayload): void {
     this.emit("job", payload);
     this.emit(`job:${payload.jobId}`, payload);
@@ -226,6 +232,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
+  { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
@@ -239,9 +247,11 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
  * 与 cron 表达式、`cronDue()` 都无关 —— 所以「cron: "MANUAL"」并不构成保护：
  * 把这些 kind 加进排期表，它们就会按 intervalMs 真的自动跑起来。
  * backup_restore 一旦自动执行，是按备份把库改回去，属不可逆操作。
+ * plugin_seed_sync / plugin_tap_sync 同理：两者都会向插件市场写库
+ * （种子同步改版本、订阅源同步导入新包），自动跑等于无人值守改数据。
  * 守卫在 apps/api/test/upgrade-batch1.test.ts「手动专属任务绝不被排期」。
  */
-export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore"];
+export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore", "plugin_seed_sync", "plugin_tap_sync"];
 
 /**
  * 入队所需的最低 scope：常规任务 write，破坏性任务 admin。
@@ -257,7 +267,7 @@ export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore"];
 export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "admin" {
   // scheduled_backup 会写备份文件并按保留策略删旧备份，属破坏性面，手动触发需 admin
   //（定时入队是系统行为，不经此判定）。
-  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup") return "admin";
+  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync") return "admin";
   if (kind === "data_retention") {
     const apply =
       typeof payload === "object" && payload !== null && (payload as { apply?: unknown }).apply === true;
@@ -318,6 +328,7 @@ const BACKOFF_CAP_MS = 60 * 60_000;
 export class JobBudgetExceededError extends Error {
   readonly kind: string;
   readonly budgetMs: number;
+  // 构造预算超限错误：消息含任务类型与预算毫秒数
   constructor(kind: string, budgetMs: number) {
     super("任务 " + kind + " 超出单次执行预算（" + budgetMs + "ms）");
     this.name = "JobBudgetExceededError";
@@ -382,7 +393,9 @@ export type JobAbortReason =
   /** 单次执行预算到点 */
   | "budget"
   /** Runner 租约/advisory lock 已丢失：旧执行体必须停手，不能继续与新 Runner 双跑 */
-  | "lock_lost";
+  | "lock_lost"
+  /** 进程优雅停机：stop() 中止在途任务，结算后收 cancelled（可 retryJob），不留 running 僵尸行 */
+  | "shutdown";
 
 /**
  * 交给 handler 的执行句柄。
@@ -415,6 +428,8 @@ interface InFlightRun {
   abortReason: JobAbortReason | null;
   /** 锁丢失后先尝试落 cancelling，handler 结算前等待它，避免旧 Runner 抢写终态。 */
   lockLossMarked: Promise<boolean> | null;
+  /** 停机中止后先尝试落 cancelling，handler 结算前等待它，与 lockLossMarked 同理。 */
+  shutdownMarked: Promise<boolean> | null;
 }
 
 /**
@@ -427,6 +442,7 @@ interface InFlightRun {
  */
 const inFlightRuns = new Map<string, InFlightRun>();
 
+// 执行中任务登记键：jobId + NUL + runToken
 function inFlightKey(jobId: string, runToken: string): string {
   return jobId + "\u0000" + runToken;
 }
@@ -480,6 +496,7 @@ interface JobKindStats {
 
 const jobStatsByKind = new Map<string, JobKindStats>();
 
+// 取某类任务的统计对象，不存在时新建零值对象
 function jobStatsOf(kind: string): JobKindStats {
   let s = jobStatsByKind.get(kind);
   if (!s) {
@@ -494,6 +511,9 @@ export function jobStatsSnapshot(): Array<JobKindStats & { kind: string }> {
   return [...jobStatsByKind.entries()].map(([kind, s]) => ({ kind, ...s }));
 }
 
+/**
+ * 清空本进程任务统计（仅供测试）。
+ */
 export function resetJobStatsForTest(): void {
   jobStatsByKind.clear();
 }
@@ -583,6 +603,15 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
+  /**
+   * 官方种子同步 / 订阅源同步：**手动触发，绝不自动调度**。
+   * 与 backup_restore 同款 MANUAL 声明（见其上方注释）：两者都会向插件市场
+   * 写库，误加进排期表就会真的自动跑。预算按 42 个种子 / 500 条订阅清单
+   * 的逐条写库给到 5 分钟（开发栈实测全量种子同步约 34 秒，留足余量）。
+   */
+  plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
+  plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
+  screenshot_capture: { cron: "DAILY", timeoutMs: 900_000, maxConcurrency: 1 },
 };
 
 /**
@@ -592,7 +621,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing"];
+const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 const CONCURRENT_SLOT_LIMIT = 4;
@@ -680,6 +709,11 @@ export function cronDue(cron: string, now: Date = new Date()): boolean {
   return parts.every((p, i) => match(p, vals[i] ?? 0, bounds[i]![0], bounds[i]![1]));
 }
 
+/**
+ * 计算第 attempt 次失败后的退避延迟：基数 60 秒指数增长，封顶 1 小时。
+ * @param attempt 已失败次数（第 1 次起）
+ * @returns 退避毫秒数
+ */
 export function backoffMs(attempt: number): number {
   const exp = Math.pow(2, Math.max(0, attempt - 1));
   return Math.min(BACKOFF_BASE_MS * exp, BACKOFF_CAP_MS);
@@ -718,6 +752,10 @@ export function reindexIncrementalMax(): number {
   return Math.floor(raw);
 }
 
+/**
+ * 恢复任务的分片大小：默认 1000，可用 NAVHUB_RESTORE_CHUNK 覆盖；小于 100 视为误配回落默认值。
+ * @returns 分片条数
+ */
 export function restoreChunkSize(): number {
   const raw = Number(process.env.NAVHUB_RESTORE_CHUNK ?? 1000);
   if (!Number.isFinite(raw) || raw < 100) return 1000;
@@ -733,6 +771,9 @@ export function restoreChunkSize(): number {
  */
 export function stagedUrlExists(found: ReadonlySet<string>, url: string): boolean {
   if (!url) return true; // 空 URL 属于「不该写入」，按已存在处理最安全
+  // 去重键命中（2026-12-02 去重 v4）：findExistingSiteUrls 以 `dedupe:<key>` 返回键命中
+  const key = siteDedupeKey(url);
+  if (key && found.has(`dedupe:${key}`)) return true;
   const canonical = canonicalizeUrl(url);
   if (found.has(url) || found.has(canonical)) return true;
   const alternate = canonical.endsWith("/") ? canonical.slice(0, -1) : canonical + "/";
@@ -759,7 +800,7 @@ export interface JobRunnerOptions {
    */
   jobHeartbeatMs?: number;
   /** 连续失败告警阈值（达到后 log.error 一次；测试可注入回调收集） */
-  onAlert?: (message: string, detail: { kind: string; attempts: number; error: string }) => void;
+  onAlert?: ((message: string, detail: { kind: string; attempts: number; error: string }) => void) | undefined;
   /** 覆盖单次执行预算（测试与本地演练用；生产沿用 DEFAULT_SCHEDULES） */
   budgetOverrides?: Partial<Record<JobKind, number>>;
 }
@@ -789,6 +830,11 @@ export class JobRunner {
   private pgClient: PgLockClient | null = null;
   public readonly taskRegistry: TaskRegistry;
 
+  /**
+   * 构造任务 Runner：装配轮询参数与任务注册表，14 个 kind 全部在此登记。
+   * @param ctx 应用上下文
+   * @param opts 轮询间隔、单轮上限、持有者标识等
+   */
   constructor(ctx: AppContext, opts: JobRunnerOptions = {}) {
     this.ctx = ctx;
     this.intervalMs = opts.intervalMs ?? envInterval();
@@ -801,7 +847,7 @@ export class JobRunner {
     this.budgetOverrides = opts.budgetOverrides;
     this.taskRegistry = new TaskRegistry();
     /**
-     * 执行分派的**唯一**事实源（ARC-02 收口）：14 个 kind 全部在此登记。
+     * 执行分派的**唯一**事实源（ARC-02 收口）：21 个 kind 全部在此登记。
      * 此前注册表只登记 4 个 kind，而 process() 另有一套 switch 覆盖 12 个分支——
      * 新增 kind 要改两处，漏改一处就会出现「注册了不执行」或「执行了没登记」的漂移。
      * 构造函数末尾的覆盖断言会把这种漂移变成启动即失败。
@@ -812,8 +858,8 @@ export class JobRunner {
     this.taskRegistry.register("recompute_rank", async ({ run }) => {
       await this.runRecomputeRank(run);
     });
-    this.taskRegistry.register("refetch_metadata", async ({ payload }) => {
-      await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean });
+    this.taskRegistry.register("refetch_metadata", async ({ payload, run }) => {
+      await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean }, run);
     });
     this.taskRegistry.register("reindex", async ({ payload, run }) => {
       await this.runReindex((payload ?? {}) as { siteId?: string; vectors?: boolean }, run);
@@ -821,8 +867,8 @@ export class JobRunner {
     this.taskRegistry.register("site_self_healing", async ({ payload }) => {
       await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string });
     });
-    this.taskRegistry.register("token_audit", async ({ payload }) => {
-      await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number });
+    this.taskRegistry.register("token_audit", async ({ payload, run }) => {
+      await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number }, run);
     });
     this.taskRegistry.register("purge_trash", async ({ payload }) => {
       await this.runPurgeTrash((payload ?? {}) as { olderThanDays?: number });
@@ -839,31 +885,40 @@ export class JobRunner {
     this.taskRegistry.register("plugin_url_health", async ({ run }) => {
       await this.runPluginUrlHealth(run);
     });
-    this.taskRegistry.register("user_data_audit", async () => {
-      await this.runUserDataAudit();
+    this.taskRegistry.register("screenshot_capture", async ({ payload, run }) => {
+      await this.runScreenshotCapture((payload ?? {}) as { siteId?: string; limit?: number }, run);
+    });
+    this.taskRegistry.register("user_data_audit", async ({ run }) => {
+      await this.runUserDataAudit(run);
     });
     this.taskRegistry.register("mcp_audit_reconciliation", async ({ payload }) => {
       await runMcpAuditReconciliation(this.ctx, (payload ?? {}) as { windowStart?: number; windowEnd?: number });
     });
-    this.taskRegistry.register("hotlist_refresh", async () => {
-      await this.runHotlistRefresh();
+    this.taskRegistry.register("hotlist_refresh", async ({ run }) => {
+      await this.runHotlistRefresh(run);
     });
-    this.taskRegistry.register("daily_brief", async () => {
-      await this.runDailyBrief();
+    this.taskRegistry.register("daily_brief", async ({ run }) => {
+      await this.runDailyBrief(run);
     });
-    this.taskRegistry.register("drama_update_check", async () => {
-      await this.runDramaUpdateCheck();
+    this.taskRegistry.register("drama_update_check", async ({ run }) => {
+      await this.runDramaUpdateCheck(run);
     });
-    this.taskRegistry.register("drama_calendar_refresh", async () => {
-      await this.runDramaCalendarRefresh();
+    this.taskRegistry.register("drama_calendar_refresh", async ({ run }) => {
+      await this.runDramaCalendarRefresh(run);
     });
-    this.taskRegistry.register("drama_rankings_refresh", async () => {
-      await this.runDramaRankingsRefresh();
+    this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
+      await this.runDramaRankingsRefresh(run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
       // （enqueueJob 才生成），把 id 写进 payload 必然要「入队后再改 payload」这一趟额外写。
       await this.runBackupRestore((payload ?? {}) as { stagingPath?: string }, run);
+    });
+    this.taskRegistry.register("plugin_seed_sync", async ({ run }) => {
+      await this.runPluginSeedSync(run);
+    });
+    this.taskRegistry.register("plugin_tap_sync", async ({ payload, run }) => {
+      await this.runPluginTapSync((payload ?? {}) as { tapId?: string }, run);
     });
     this.taskRegistry.register("scheduled_backup", async ({ payload, run }) => {
       if (run.shouldStop()) {
@@ -891,6 +946,7 @@ export class JobRunner {
     return this.intervalMs;
   }
 
+  // 启动轮询与排期定时器：带 ±20% 抖动，定时器不阻塞进程退出
   start(): void {
     if (this.timer) return;
     this.enableCron = true;
@@ -943,20 +999,49 @@ export class JobRunner {
   private stopTimeoutMs = 30_000;
 
 
+  // 停止轮询与排期定时器，标记停机中，并中止本 Runner 的在途任务
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);
     this.cronTimer = null;
-    // 标记停机中：tick 入口会拒绝新一轮，in-flight 的一轮正常跑完
+    // 标记停机中：tick 入口会拒绝新一轮
     this.stopping = true;
+    // 中止在途任务：旧实现只停定时器，长任务（600s/1800s 预算）会在 drain
+    // 超时后被进程强杀、留 running 僵尸行等 lease 过期回收。停机中止与
+    // 锁丢失同路：先落 cancelling 再发 AbortSignal，handler 在分片边界
+    // 停手后由 settleRun 收 cancelled 终态（可 retryJob，不算失败）。
+    for (const entry of inFlightRuns.values()) {
+      if (entry.owner !== this.runnerId) continue;
+      // 已有中止原因（用户取消/预算/锁丢失）时不覆盖：终态语义以先到者为准
+      if (entry.abortReason === null) entry.abortReason = "shutdown";
+      if (!entry.shutdownMarked && typeof this.ctx.repo.markJobCancelling === "function") {
+        entry.shutdownMarked = this.ctx.repo
+          .markJobCancelling(entry.jobId, "服务停机，任务已中止（可在任务管理重试）", entry.runToken)
+          .catch((err: unknown) => {
+            console.warn("[navhub-job] 停机后标记任务取消失败", { jobId: entry.jobId, err });
+            return false;
+          });
+      }
+      entry.controller.abort();
+    }
   }
 
-  /** 等待 in-flight tick 完成（main.ts 优雅停机用）；超时直接返回不抛错 */
+  /** 等待 in-flight tick 完成（main.ts 优雅停机用）；超时释放锁后返回不抛错 */
   async drain(timeoutMs?: number): Promise<void> {
     const deadline = Date.now() + (timeoutMs ?? this.stopTimeoutMs);
     while (this.ticking && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 50));
+    }
+    if (this.ticking) {
+      // 超时仍有 handler 未结算（不响应 AbortSignal）：主动释放 PG advisory
+      // lock / SQLite lease，让接管实例立即续跑，而不是等 lease TTL 过期。
+      // releaseLock 对未持锁情形幂等返回；tick 的 finally 随后还会再调一次，
+      // 条件释放保证不会误释放新持有者的租约。
+      // 释放租约失败不应掩盖原始停机流程；租约 TTL 仍会兜底回收，tick finally 也会再次尝试。
+      await this.releaseLock().catch(() => {
+        // 释放失败不掩盖停机流程：租约 TTL 兜底回收，tick finally 还会再试一次
+      });
     }
   }
 
@@ -1077,6 +1162,7 @@ export class JobRunner {
     return processed;
   }
 
+  // 是否仍持有全局锁（未丢失）
   private hasLock(): boolean {
     return this.lockHeld && !this.lockLost;
   }
@@ -1106,6 +1192,7 @@ export class JobRunner {
       // 现在由 mail transport 真实发送；未配 SMTP 时退化为日志投递。
       const mail = this.ctx.mail;
       await this.ctx.repo.relayNotifications(50, {
+      // 邮件发送：转发到注入的 mail transport
         send: (input) => mail.sendMail(input),
       });
     } catch (err) {
@@ -1182,6 +1269,7 @@ export class JobRunner {
     }
   }
 
+  // 释放全局锁：先等心跳结束，PG 在同一连接上解锁后归还，SQLite 按持有者条件释放租约
   private async releaseLock(): Promise<void> {
     // 心跳可能仍在途：先等它结束，避免 PG 连接在查询未完成时被归还/销毁。
     if (this.lockRenewal) {
@@ -1217,6 +1305,21 @@ export class JobRunner {
       // 释放失败等 TTL 自然过期
     }
     this.lockHeld = false;
+  }
+
+  /**
+   * 等中止标记（锁丢失/停机）落库完成；标记失败不阻止收尾，但留可诊断记录。
+   * 结算路径必须先等它：标记没落库就收终态，CAS 会因行仍是 running 而空过，
+   * 任务会停在 cancelling 无人收尾。
+   */
+  private async awaitAbortMarked(entry: InFlightRun): Promise<void> {
+    for (const marked of [entry.lockLossMarked, entry.shutdownMarked]) {
+      if (!marked) continue;
+      await marked.catch((err: unknown) => {
+        console.warn("[navhub-job] 等待中止标记失败", { jobId: entry.jobId, kind: entry.kind, err });
+        return false;
+      });
+    }
   }
 
   /** 同步停手：立即阻止新认领，并中止本 Runner 自己的所有执行体。 */
@@ -1259,6 +1362,7 @@ export class JobRunner {
     }
   }
 
+  // 续期全局锁：PG 探活独占连接，SQLite 续租约；失败即标记锁丢失
   private async performLockRenewal(): Promise<void> {
     if (this.ctx.db.dialect === "pg") {
       const client = this.pgClient;
@@ -1365,6 +1469,7 @@ export class JobRunner {
       startedAt: attemptStartedAt,
       abortReason: null,
       lockLossMarked: null,
+      shutdownMarked: null,
     };
     const key = inFlightKey(jobId, runToken);
     inFlightRuns.set(key, entry);
@@ -1378,6 +1483,7 @@ export class JobRunner {
           ? // 余量按 fetch 超时 + 2s 兑现，保证「最后一次抓取」也落在外层硬预算内
             healthCheckDeadline(attemptStartedAt, budgetMs, this.ctx.config.fetch.timeoutMs + 2_000)
           : 0,
+      // 是否应停手：取消信号已触发，或健康检查的协作截止时间已到
       shouldStop: () => controller.signal.aborted || (run.deadlineAt > 0 && Date.now() >= run.deadlineAt),
     };
     /**
@@ -1388,15 +1494,10 @@ export class JobRunner {
     let settlement: Promise<void> = Promise.resolve();
     const settleRun = (): void => {
       if (inFlightRuns.get(key) === entry) inFlightRuns.delete(key);
+    // 执行体结算链：锁丢失先等取消标记落库，再收终态
       settlement = (async () => {
-        // 锁丢失路径先等 cancelling 落库，再收终态；避免完成回写与锁丢失标记竞争。
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        // 锁丢失/停机路径先等 cancelling 落库，再收终态；避免完成回写与中止标记竞争。
+        await this.awaitAbortMarked(entry);
         await this.finalizeAbortedRun(entry, attemptStartedAt, attempts);
       })().catch((err: unknown) => {
         console.error("[navhub-job] 中止收尾失败", { jobId, kind, err });
@@ -1427,13 +1528,7 @@ export class JobRunner {
       await runWithBudget(execution, budgetMs, kind);
       executionCompleted = true;
       if (entry.abortReason === "lock_lost") {
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         console.warn("[navhub-job] 锁已丢失，放弃旧执行体的完成回写", { jobId, kind });
         return;
       }
@@ -1481,14 +1576,15 @@ export class JobRunner {
       // 终态/通知持久化故障不能伪装成任务执行失败。
       if (executionCompleted) throw err;
       if (entry.abortReason === "lock_lost") {
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         console.warn("[navhub-job] 锁已丢失，放弃旧执行体的失败回写", { jobId, kind });
+        return;
+      }
+      if (entry.abortReason === "shutdown") {
+        // 停机中止：handler 抛错多半是 AbortSignal 的连带结果，不是任务本身失败；
+        // 终态由 settleRun 收 cancelled，这里不走失败重试回写（进程正在退出，
+        // 写 retrying 只会让下一次启动误以为是普通失败）。
+        await this.awaitAbortMarked(entry);
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
@@ -1646,7 +1742,9 @@ export class JobRunner {
         ? "任务超出单次执行预算，执行体已在分片边界停手（不会自动重试）"
         : reason === "lock_lost"
           ? "JobRunner 锁已丢失，旧执行体已停止（不会自动重试）"
-          : "任务已被取消，执行体在分片边界停手";
+          : reason === "shutdown"
+            ? "服务停机，任务已中止（可在任务管理重试）"
+            : "任务已被取消，执行体在分片边界停手";
 
     /**
      * 写终态一律走 `settleCancellingJob`（CAS 要求 `cancelling`）而不是本地另写一条
@@ -1793,8 +1891,8 @@ export class JobRunner {
   // 判定逻辑只保留 health-check.task.ts 一处。
 
   /** 元数据刷新：默认只用启发式（不烧 LLM）；payload.llm=true 才走 LLM（委派给 tasks/metadata-refetch.task.ts） */
-  private async runRefetch(payload: { siteId?: string; llm?: boolean }): Promise<void> {
-    return handleRefetchMetadata(this.ctx, payload);
+  private async runRefetch(payload: { siteId?: string; llm?: boolean }, run?: JobRunHandle): Promise<void> {
+    return handleRefetchMetadata(this.ctx, payload, run);
   }
 
   /** 重算热度分：近 7 天点击 + 近 7 天收藏 − 年龄惩罚（委派给 tasks/rank-recompute.task.ts） */
@@ -1802,26 +1900,31 @@ export class JobRunner {
     return handleRecomputeRank(this.ctx, run);
   }
 
-  private async runHotlistRefresh(): Promise<void> {
-    return handleHotlistRefresh(this.ctx);
+  // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts
+  private async runHotlistRefresh(run?: JobRunHandle): Promise<void> {
+    return handleHotlistRefresh(this.ctx, run);
   }
 
-  private async runDailyBrief(): Promise<void> {
-    return handleDailyBrief(this.ctx);
+  // 每日简报组版：委派给 tasks/daily-brief.task.ts
+  private async runDailyBrief(run?: JobRunHandle): Promise<void> {
+    return handleDailyBrief(this.ctx, { run });
   }
 
-  private async runDramaUpdateCheck(): Promise<void> {
-    return handleDramaUpdateCheck(this.ctx);
+  // 短剧新集检查：委派给 tasks/drama-check.task.ts
+  private async runDramaUpdateCheck(run?: JobRunHandle): Promise<void> {
+    return handleDramaUpdateCheck(this.ctx, { run });
   }
 
-  private async runDramaCalendarRefresh(): Promise<void> {
+  // 短剧开播日历刷新：委派给 tasks/drama-calendar.task.ts，结果由 handler 内部落库
+  private async runDramaCalendarRefresh(run?: JobRunHandle): Promise<void> {
     // 任务只负责跑一轮并把结果记进事件流；summary 由 handler 内部落库，调用方不消费。
-    await handleDramaCalendarRefresh(this.ctx);
+    await handleDramaCalendarRefresh(this.ctx, { run });
   }
 
-  private async runDramaRankingsRefresh(): Promise<void> {
+  // 短剧真榜单刷新：委派给 tasks/drama-rankings.task.ts，结果由 handler 内部落库
+  private async runDramaRankingsRefresh(run?: JobRunHandle): Promise<void> {
     // 与 runDramaCalendarRefresh 同口径：summary 由 handler 内部落库，调用方不消费。
-    await handleDramaRankingsRefresh(this.ctx);
+    await handleDramaRankingsRefresh(this.ctx, { run });
   }
 
   /**
@@ -2055,7 +2158,7 @@ export class JobRunner {
    * 解决痛点：凭据过期与泄露往往是静默发生的，运维不可能天天盯列表。
    * 定期运行 token_audit 可以在凭据失效前预警、在僵尸凭据存在时提醒吊销。
    */
-  private async runTokenAudit(options: { expiringDays?: number; dormantDays?: number } = {}): Promise<void> {
+  private async runTokenAudit(options: { expiringDays?: number; dormantDays?: number } = {}, run?: JobRunHandle): Promise<void> {
     const tokens = await this.ctx.repo.listApiTokens();
     const now = Date.now();
     const DAY = 86_400_000;
@@ -2067,6 +2170,8 @@ export class JobRunner {
     const dormant: string[] = [];
 
     for (const t of tokens) {
+      // 停手边界：令牌量大时逐条查信号零成本，停机不把整表扫完才收手
+      if (run?.shouldStop()) return;
       if (t.revokedAt != null) continue; // 已吊销的不重复告警
       if (t.expiresAt != null) {
         if (t.expiresAt <= now) {
@@ -2335,11 +2440,13 @@ export class JobRunner {
           status: (site.enabled === false ? "archived" : "active") as "active" | "archived",
           createdAt: site.createdAt,
         }));
-        await this.ctx.repo.withTransaction(async () => {
-          await this.ctx.repo.insertSitesBulk(rows, { hydrate: false });
-        });
-        // 事务提交成功才记：回滚的话这些 id 在库里根本不存在
-        for (const row of rows) insertedIds.push(row.id);
+        const bulk = await this.ctx.repo.withTransaction(async () =>
+          this.ctx.repo.insertSitesBulk(rows, { hydrate: false }),
+        );
+        // 事务提交成功才记：回滚的话这些 id 在库里根本不存在；
+        // 被去重守卫跳过的行同样不在库里，必须扣掉（否则收尾补索引会对不存在的 id 建向量）
+        const skippedIds = new Set(bulk.skipped.map((s) => s.id));
+        for (const row of rows) if (!skippedIds.has(row.id)) insertedIds.push(row.id);
       }
 
       // 进度记「已处理」而不是「已写入」：续跑要对齐分片边界，而实际写入数
@@ -2441,12 +2548,39 @@ export class JobRunner {
   }
 
   /**
+   * 官方种子同步（B3 异步化，见 tasks/plugin-seed-sync.task.ts）。
+   * 执行体与旧同步路由逐字同义，只是不再绑在请求生命周期上。
+   */
+  private async runPluginSeedSync(run: JobRunHandle): Promise<void> {
+    await handlePluginSeedSync(this.ctx, run);
+  }
+
+  /**
+   * 订阅源同步（B3 异步化，见 tasks/plugin-tap-sync.task.ts）。
+   * tapId 由入队 payload 携带（路由入队前已校验订阅源存在）。
+   */
+  private async runPluginTapSync(payload: { tapId?: string }, run: JobRunHandle): Promise<void> {
+    await handlePluginTapSync(this.ctx, run, payload);
+  }
+
+  /**
+   * 站点截图采集（U-5）：按到期口径逐站截首屏，成功写 key、失败只登记
+   * （委派给 tasks/screenshot-capture.task.ts）。手动触发：POST /api/jobs
+   * { "kind": "screenshot_capture", "payload": { "limit": 100 } }。
+   */
+  private async runScreenshotCapture(payload: { siteId?: string; limit?: number }, run: JobRunHandle): Promise<void> {
+    await handleScreenshotCapture(this.ctx, payload, run);
+  }
+
+  /**
    * 用户数据质量巡检（T24）：全库统计「孤儿收藏夹引用 / 站点已不存在的收藏」，
    * 只写审计与行为事件，不修复不删除。检测逻辑与 /api/me/diagnostics 的自动修复
    * 同源；批量同步通道按设计允许站点缺失行（本地 href 兜底渲染），这里是把它们
    * 从「静默存在」变成「可被看见」。
    */
-  private async runUserDataAudit(): Promise<void> {
+  private async runUserDataAudit(run?: JobRunHandle): Promise<void> {
+    // 阶段边界停手：本审计是只读报告，停机时直接收手、不落半份报告
+    if (run?.shouldStop()) return;
     const danglingFolderRefs = Number(
       (
         await this.ctx.repo.raw(
@@ -2461,6 +2595,7 @@ export class JobRunner {
         )
       )[0]?.c ?? 0,
     );
+    if (run?.shouldStop()) return;
     const summary: Record<string, number | string> = { danglingFolderRefs, favoritesMissingSite };
 
     /**

@@ -38,10 +38,11 @@ export interface GuardOptions {
 export interface RestParameterSpec {
   name: string;
   type: 'string' | 'number' | 'boolean';
-  description?: string;
-  required?: boolean;
+  // OpenAPI 参数描述可缺失，生产侧透传 undefined，类型如实带 | undefined。
+  description?: string | undefined;
+  required?: boolean | undefined;
   in: 'query' | 'path' | 'body' | 'header';
-  default?: string | number | boolean;
+  default?: string | number | boolean | undefined;
 }
 
 /**
@@ -52,6 +53,7 @@ export interface RestParameterSpec {
  * 与 metadata.ts / highlight.ts 用的同一标准转义。
  */
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
+// 正则元字符转义：把值里的 . * + ? ^ $ { } ( ) | [ ] \ 前加反斜杠
 function escapeRegExp(value: string): string {
   return value.replace(REGEX_SPECIALS, "\\$&");
 }
@@ -61,17 +63,17 @@ export interface RestEndpointSpec {
   description: string;
   url: string; // 支持模板变量，如 "https://api.example.com/items/{id}"
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-  headers?: Record<string, string>;
-  parameters?: RestParameterSpec[];
-  bodyType?: 'json' | 'form';
+  headers?: Record<string, string> | undefined;
+  parameters?: RestParameterSpec[] | undefined;
+  bodyType?: 'json' | 'form' | undefined;
 }
 
 export interface SiteActionSpec {
   siteId: string;
   siteName: string;
-  searchUrlTemplate?: string; // 如 "https://github.com/search?q={query}"
-  apiEndpoint?: string;
-  category?: string;
+  searchUrlTemplate?: string | undefined; // 如 "https://github.com/search?q={query}"
+  apiEndpoint?: string | undefined;
+  category?: string | undefined;
 }
 
 /**
@@ -265,8 +267,10 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
           signal: controller.signal,
         };
         if (currentMethod === 'GET' || currentMethod === 'HEAD') {
-          requestInit.body = undefined;
-        } else {
+          // GET/HEAD 不得带 body：删键而非赋 undefined（exactOptional 下赋 undefined 不合法，
+          // fetch 对「无 body 键」与「body: undefined」行为一致）。
+          delete requestInit.body;
+        } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
         }
         const response = await fetchImpl(currentUrl, requestInit);
@@ -376,12 +380,14 @@ export function synthesizeRestTool(
     inputSchema: {
       type: 'object',
       properties,
-      required: required.length > 0 ? required : undefined,
+      // 无必填参数时省略 required 键（JSON Schema 口径：缺省即无必填）。
+      ...(required.length > 0 ? { required } : {}),
     },
   };
 
   const executor = createGuardedApiExecutor(options);
 
+  // 按参数位置装配请求（path/query/header/body）并发起受防护的 API 调用
   const handler: SynthesizedToolHandler = async (params: Record<string, unknown>) => {
     // 1. 参数校验与分类装配
     let url = spec.url;
@@ -467,6 +473,7 @@ export function synthesizeSiteSearchTool(site: SiteActionSpec): {
     },
   };
 
+  // 站内搜索工具处理函数：空查询报错，否则按模板/API 端点/Google site: 拼出目标 URL 并返回导航动作
   const handler: SynthesizedToolHandler = (params: Record<string, unknown>) => {
     const q = typeof params.query === 'string' ? params.query.trim() : '';
     if (!q) {
@@ -523,6 +530,12 @@ export interface MinimalOpenApiSpec {
   >;
 }
 
+/**
+ * 把极简 OpenAPI 3.0 / Swagger 规范解析为 REST 端点规格列表。
+ * @param spec OpenAPI 规范对象
+ * @param fallbackBaseUrl 无 servers 时的默认根地址
+ * @returns 端点规格数组（只含 get/post/put/delete/patch）
+ */
 export function parseOpenApiToSpecs(
   spec: MinimalOpenApiSpec,
   fallbackBaseUrl = 'https://api.example.com'

@@ -5,12 +5,15 @@ import { mutateVideoLibrary } from '@/lib/video-library-store'
 import { signCategory } from '@/lib/media-proxy'
 import type { NavigationItem, NavigationData } from '@/types/navigation'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
 
+/**
+ * GET /api/videos/[id]：返回单个视频分类。
+ */
 export async function GET(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -36,6 +39,10 @@ export async function GET(
     }
 }
 
+/**
+ * PUT /api/videos/[id]：更新视频分类（读-改-写带版本号防并发覆盖）。
+ * 须管理员身份。
+ */
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -93,6 +100,10 @@ export async function PUT(
     }
 }
 
+/**
+ * DELETE /api/videos/[id]：删除视频分类。
+ * 须管理员身份。
+ */
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> }

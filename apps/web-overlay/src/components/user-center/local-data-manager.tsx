@@ -58,7 +58,7 @@ import {
   type DiySnapshot,
 } from '@/lib/modular/diy-snapshots'
 
-export interface LocalDataBackupPayload {
+interface LocalDataBackupPayload {
   format: 'navhub-local-full-backup'
   version: 1
   exportedAt: string
@@ -75,6 +75,10 @@ export interface LocalDataBackupPayload {
   localFolders?: any[]
 }
 
+/**
+ * 本地数据管理器：最近访问、备份导出与恢复。
+ * @returns 本地数据管理器
+ */
 export function LocalDataManager() {
   const { toast } = useToast()
   const { items: favorites, importJson: importFavoritesJson, ready: favoritesReady } = useFavorites()

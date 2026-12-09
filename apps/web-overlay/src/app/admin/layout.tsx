@@ -1,11 +1,19 @@
 import { redirect } from 'next/navigation'
+
+// Cache Components 增量采纳：管理后台是登录态子树（布局读 session cookie），
+// 逐请求渲染本就是正确口径，故整棵子树退出即时导航校验（instant=false），
+// 待后台专项再逐页流式化。试点路由（/brief、/hot）禁用此写法。
+export const instant = false
 import { isAdminAccessAllowed } from '@/lib/auth.config'
 import { readServerSession } from '@/lib/auth-server-session'
 import { AdminLayoutClient } from './AdminLayoutClient'
-import { Toaster } from "@/registry/new-york/ui/toaster"
 import { readSiteSettings } from '@/lib/site-config-source'
 import { Metadata } from 'next'
 
+/**
+ * 管理后台元数据：标题模板为“%s · 管理后台”，favicon 取自站点设置。
+ * @returns 管理后台的 Metadata（全站后台 noindex）
+ */
 export async function generateMetadata(): Promise<Metadata> {
   // 后台标签页图标原来写死上游的 /assets/images/favicon.webp：
   // 管理员在站点设置里换了 favicon，前台变了、后台还是上游那张，看起来像「设置没生效」。
@@ -79,7 +87,6 @@ export default async function AdminLayout({
           {children}
         </AdminLayoutClient>
       </div>
-      <Toaster />
     </>
   )
 }

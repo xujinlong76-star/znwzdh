@@ -15,9 +15,9 @@ import { HUB_ROUTES, type HubRouteEntry } from './hub-route-policy.generated'
  * 统一标成 read；面向公众的读接口都是 public。把 read 当「登录即可」会泄露审计面。
  */
 
-export type HubAccess = 'public' | 'admin' | 'deny'
+type HubAccess = 'public' | 'admin' | 'deny'
 
-export interface HubPolicyDecision {
+interface HubPolicyDecision {
   access: HubAccess
   /** 命中的枢纽路由（未命中为 null） */
   route: HubRouteEntry | null
@@ -28,9 +28,13 @@ interface CompiledRoute extends HubRouteEntry {
   re: RegExp
 }
 
+// 路径模板编译成正则：:param 段匹配任意非斜杠段，其余段按字面转义
 function compilePath(path: string): RegExp {
   const segments = path.split('/').map((seg) => {
     if (seg.startsWith(':')) return '[^/]+'
+    // 尾随通配段（better-auth 的 /api/auth/*）：匹配任意子路径（含斜杠）。
+    // 字面量路由在 decideHubRequest 里先于正则命中，通配不会遮蔽更具体的登记。
+    if (seg === '*') return '.*'
     return seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   })
   return new RegExp('^' + segments.join('/') + '$')
@@ -71,10 +75,12 @@ export function decideHubRequest(path: readonly string[], method: string): HubPo
 }
 
 const SCOPE_RANK: Record<string, number> = { public: 0, read: 1, write: 2, admin: 3 }
+// 路由作用域排序值：未声明的作用域排最后（99）
 function rank(scope: string): number {
   return SCOPE_RANK[scope] ?? 99
 }
 
+// 按路由作用域生成访问决策：public 直接放行，其余要求管理员会话
 function fromRoute(route: CompiledRoute): HubPolicyDecision {
   if (route.scope === 'public') {
     return { access: 'public', route, reason: '枢纽声明为 public' }

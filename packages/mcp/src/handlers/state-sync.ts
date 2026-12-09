@@ -13,6 +13,7 @@ import { ExchangeP2pMeshInput, SyncCrdtOperationsInput, requireScope, type ToolC
 import { ok, requireOwnerIdentity, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const stateSyncHandlers = {
+// 合并客户端 CRDT 操作日志并写云端排版：按令牌归属人落库，版本冲突时重试最多 3 次，冲突不覆盖。
   async sync_crdt_operations(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -103,11 +104,13 @@ export const stateSyncHandlers = {
     });
   },
 
+// 处理一条 P2P 网格消息并返回出站响应与向量时钟。
   async exchange_p2p_mesh(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = ExchangeP2pMeshInput.parse(args ?? {});
     const node = new P2PMeshNode(input.nodeId);
-    const outgoing = node.handleIncomingMessage(input.message as P2PMessage<any>);
+    // zod 输出与 P2PMessage<unknown> 同形（payload: unknown），无需 any 中转。
+    const outgoing = node.handleIncomingMessage(input.message);
     return ok({
       nodeId: input.nodeId,
       receivedType: input.message.type,

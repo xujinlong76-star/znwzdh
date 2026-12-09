@@ -4,8 +4,13 @@ import { enrichVideoItemSeo, generateVideoSitemapXml } from '@/lib/video-seo'
 import { siteOrigin } from '@/lib/seo/origin'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * 视频 sitemap：输出全部视频条目 URL。
+ *
+ * 数据来源：loadVideoCatalog（分片读，失败回落整包读）；无 origin 时返回 503。
+ */
 export async function GET() {
   try {
     // 走分片读（loadVideoCatalog）：整包读是 no-store 实时打中枢，自托管无 CDN

@@ -44,10 +44,11 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { failureToastOptions } from '@/lib/failure-guidance'
+import { failureDescription, failureToastOptions } from '@/lib/failure-guidance'
+import { pushPluginUndo } from '@/lib/plugin-undo'
 import { cn } from '@/lib/utils'
 
-export interface PluginCardProps {
+interface PluginCardProps {
   plugin: HubPluginItem
   identity?: string
   onStatusChange?: (updated: HubPluginItem) => void
@@ -85,6 +86,14 @@ export function AuthorVerifiedBadge({ className }: { className?: string }) {
   )
 }
 
+/**
+ * 插件卡片：展示插件信息，支持安装 / 升级 / 卸载、星标与分享。
+ * @param plugin 插件数据
+ * @param identity 当前用户身份（用于星标与安装态）
+ * @param onStatusChange 安装状态变化后的回调
+ * @param onOpenInstallModal 打开安装弹窗的回调
+ * @returns 一张插件卡片
+ */
 export function PluginCard({
   plugin,
   identity,
@@ -166,6 +175,7 @@ export function PluginCard({
     }
   }
 
+  // 点星标：阻止卡片跳转，只切换星标态
   const handleStarToggle = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -178,6 +188,7 @@ export function PluginCard({
       ? 'uninstall'
       : 'install'
 
+  // 点主操作按钮：触屏上「已安装」先进已安装管理页，鼠标点按保持原样（弹卸载确认）
   const handleAction = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -204,6 +215,33 @@ export function PluginCard({
         const res = await uninstallPlugin(plugin.slug, identity, true)
         setInstalled(false)
         setUpgradedTo(null)
+        // 批 F B5：卡片直卸（无安装弹窗兜底的回退路径）同样接撤销条：撤销 =
+        // 重装直卸前的已装版本，并把卡片本地态（已安装/计数）恢复回来。
+        pushPluginUndo({
+          kind: 'plugin.uninstall',
+          label: `已卸载「${plugin.name}」`,
+          undo: async () => {
+            try {
+              const installedRes = await installPlugin(plugin.slug, identity, {
+                version: plugin.installedVersion ?? undefined,
+              })
+              if (!installedRes.ok) {
+                return { ok: false, message: `撤销失败：请在市场重新安装「${plugin.name}」` }
+              }
+              setInstalled(true)
+              setUpgradedTo(null)
+              onStatusChange?.({
+                ...plugin,
+                installed: true,
+                installedVersion: plugin.installedVersion,
+                installCount: (plugin.installCount ?? 0) + 1,
+              })
+              return { ok: true }
+            } catch (err) {
+              return { ok: false, message: `撤销失败：${failureDescription(err)}` }
+            }
+          },
+        })
         toast.success(`已卸载「${plugin.name}」`, {
           description: res.sitesRemoved > 0 ? `已清理 ${res.sitesRemoved} 个关联站点` : undefined,
         })
@@ -242,6 +280,7 @@ export function PluginCard({
     }
   }
 
+  // 分享插件：优先站内短链，失败回退完整安装深链，分享不因后端故障中断
   const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -286,6 +325,7 @@ export function PluginCard({
     }
   }
 
+  // 按插件类型渲染种类图标
   const renderKindIcon = () => {
     switch (plugin.kind) {
       case 'site-pack':
@@ -304,6 +344,7 @@ export function PluginCard({
   }
 
   const summary = plugin.summary
+  // 渲染插件摘要指标（站点数 / 类目数等），无摘要返回 null
   const renderSummaryMetrics = () => {
     if (!summary) return null
     if (plugin.kind === 'site-pack') {

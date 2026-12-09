@@ -21,7 +21,7 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
 import { QUICK_DIAL_DIGITS, type QuickDialDigit } from '@/lib/number-dial'
 
-export interface DiyCardMenuProps {
+interface DiyCardMenuProps {
   title: string
   /** 该卡在当前显示列表里的序号（0 起） */
   index: number
@@ -47,6 +47,19 @@ interface MenuEntry {
   danger?: boolean
 }
 
+/**
+ * 卡片操作菜单：移到顶部 / 上移 / 下移 / 移到底、复制、删除；编辑态下可绑定到 Ctrl+Shift+数字快拨位。
+ * @param title 卡片标题
+ * @param index 卡片序号
+ * @param total 卡片总数
+ * @param onMove 移动回调
+ * @param onCopy 复制回调
+ * @param onDelete 删除回调
+ * @param sizeClass 触发按钮尺寸类名
+ * @param siteId 本卡站点 id；传了才渲染快拨绑定组
+ * @param siteTitleById 全站标题索引
+ * @returns 卡片菜单
+ */
 export function DiyCardMenu({
   title,
   index,
@@ -70,6 +83,7 @@ export function DiyCardMenu({
   const { toast } = useToast()
   const [quickDialOpen, setQuickDialOpen] = useState(false)
 
+  // 绑定 / 取消快拨位：再点已绑本卡的位即取消，已有他站时直接覆盖并报出被顶掉的站名
   const handleBindQuickDial = (digit: QuickDialDigit) => {
     if (!siteId) return
     const current = quickDialSlots?.[digit]
@@ -147,6 +161,7 @@ export function DiyCardMenu({
     // 快拨位子组展开后菜单约高一倍，预留高度跟着变，否则底部会被视口裁掉
     const MENU_H = quickDialOpen ? 520 : 260
     const MENU_W = 176
+    // 按触发按钮位置算菜单落点：下方空间不够时向上展开，左右夹在视口内
     const place = () => {
       const btn = triggerRef.current
       if (!btn) return
@@ -186,6 +201,7 @@ export function DiyCardMenu({
   // 点外部关（挂载延迟一帧，避免触发那次 pointerdown 被自己关掉）
   useEffect(() => {
     if (!open) return
+    // 点到菜单与触发按钮之外时关闭菜单
     const handleOutsidePointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null
       if (!target) return
@@ -204,6 +220,7 @@ export function DiyCardMenu({
   // Esc 关菜单（捕获阶段，避免同时触发卡片的操作区 Esc）
   useEffect(() => {
     if (!open) return
+    // 按 Esc 关闭菜单并阻止冒泡
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -214,6 +231,7 @@ export function DiyCardMenu({
     return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [open])
 
+  // 菜单内键盘漫游：上下键移焦点，Home/End 跳首尾，Tab 关闭；Esc 交给 document 监听
   const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') return // 交给上面的 document 捕获监听
     const items = Array.from(
@@ -221,6 +239,7 @@ export function DiyCardMenu({
     )
     if (items.length === 0) return
     const current = items.indexOf(document.activeElement as HTMLElement)
+    // 把焦点移到指定序号的菜单项（越界环绕）
     const focusItem = (next: number) => {
       e.preventDefault()
       items[(next + items.length) % items.length]?.focus()
@@ -234,6 +253,7 @@ export function DiyCardMenu({
     }
   }
 
+  // 关闭菜单并执行所选菜单项
   const closeAndRun = (entry: MenuEntry) => {
     setOpen(false)
     entry.run()

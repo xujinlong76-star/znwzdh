@@ -125,6 +125,7 @@ beforeAll(async () => {
     bootstrapToken: BOOTSTRAP,
     adminToken: ADMIN_STATIC,
     identitySecret: SECRET,
+    identitySignatureStrict: false, // R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。
     embedding: { enabled: false },
   } as never);
   ctx = await createContext(config);
@@ -235,7 +236,7 @@ beforeAll(async () => {
     { rating: 5, title: "好用", content: "已上架包的评价" },
     { actor: INSTALLER, actorKind: "identity" },
   );
-  publishedReviewId = pubReview.id;
+  publishedReviewId = pubReview.review.id; // B7：createPluginReview 返回 { review, created }
   await ctx.repo.audit({
     actor: "test",
     actorKind: "system",
@@ -669,7 +670,9 @@ describe("A 批 R4-10：评价长度口径收敛", () => {
       payload: { rating: 5, title: longTitle, content: longContent },
       headers: signedHeaders(INSTALLER),
     });
-    expect(res.statusCode).toBe(201);
+    // B7：INSTALLER 在 beforeAll 已有该插件的评价，此次是更新 → 200 + created:false
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { created: boolean }).created).toBe(false);
     const list = await anonGet("/api/plugins/a1-published-pack/reviews");
     expect(list.statusCode).toBe(200);
     const mine = list.json().items.find((i: { identity: string }) => i.identity === INSTALLER);

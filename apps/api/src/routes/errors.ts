@@ -17,10 +17,12 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { CLIENT_ERROR_KINDS, ClientErrorStore } from "../client-errors.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 指纹格式：12 位小写十六进制（前端 SHA-256 截断） */
 const FINGERPRINT = /^[0-9a-f]{12}$/;
 
+// 注册客户端错误路由：POST /api/errors 上报，admin 查 / 清聚合视图
 export const clientErrorRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   const store = new ClientErrorStore();
@@ -42,8 +44,7 @@ export const clientErrorRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       })
       .safeParse(req.body ?? {});
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     const { kind, fingerprint, path, digest } = body.data;

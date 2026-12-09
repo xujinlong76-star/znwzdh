@@ -10,6 +10,9 @@ import {
   ToastViewport,
 } from "@/registry/new-york/ui/toast"
 
+/**
+ * 吐司容器：渲染全部 toast（标题/描述/操作按钮与关闭按钮）。
+ */
 export function Toaster() {
   const { toasts } = useToast()
 

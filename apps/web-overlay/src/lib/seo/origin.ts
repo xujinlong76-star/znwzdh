@@ -61,6 +61,10 @@ export function normalizeConfiguredOrigin(value: string | null | undefined): str
   }
 }
 
+/**
+ * 解析本站公开 origin：优先用 NAVHUB_SITE_URL 配置，非法配置生产环境直接抛错、开发环境降级为请求头推导。
+ * @returns 配置或请求头推导出的 origin；请求头不可用时返回 null
+ */
 export async function siteOrigin(): Promise<string | null> {
   const configured = normalizeConfiguredOrigin(process.env.NAVHUB_SITE_URL)
   if (configured) return configured

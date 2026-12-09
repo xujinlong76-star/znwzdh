@@ -18,6 +18,7 @@ import { Footer } from '@/components/footer'
 import {
   fetchAdminPlugins,
   reviewPlugin,
+  undoPluginReject,
   fetchPluginTelemetry,
   fetchPluginFunnel,
   fetchPluginGovernance,
@@ -44,15 +45,13 @@ import { PluginDiffView } from '@/components/plugins/plugin-diff-view'
 import { EmptyState } from '@/components/ui/empty-state'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
+import { pushPluginUndo } from '@/lib/plugin-undo'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import {
   ArrowLeft,
   Radio,
@@ -69,6 +68,7 @@ import {
   Flag,
   PackageCheck,
   RotateCcw,
+  Undo2,
   FileCode,
   Sparkles,
   Crown,
@@ -130,12 +130,14 @@ export function groupGovernanceAlerts(alerts: HubPluginGovernanceAlert[]) {
  */
 export function funnelConversionSummary(funnel: HubPluginFunnel): string | null {
   if (!Number.isFinite(funnel.totals.views) || funnel.totals.views <= 0) return null
+  // 0–1 的比率转一位小数百分比，越界值夹到 0–1
   const pct = (v: number) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`
   return `浏览→点击 ${pct(funnel.conversion.viewToClick)} · 点击→安装 ${pct(
     funnel.conversion.clickToInstall,
   )} · 浏览→安装 ${pct(funnel.conversion.viewToInstall)}`
 }
 
+// 插件市场漏斗面板：近 N 天浏览/点击/安装转化
 function FunnelPanel({ funnel }: { funnel: HubPluginFunnel }) {
   const summary = funnelConversionSummary(funnel)
   const last7 = funnel.series.slice(-7)
@@ -190,6 +192,7 @@ function FunnelPanel({ funnel }: { funnel: HubPluginFunnel }) {
   )
 }
 
+// 插件治理预警面板：超 SLA 待审与举报统计
 function GovernancePanel({
   alerts,
   failed,
@@ -265,6 +268,10 @@ const PluginTapsModal = dynamic(
   () => import('@/components/plugins/plugin-taps-modal').then((m) => m.PluginTapsModal),
   { ssr: false }
 )
+/**
+ * 插件管理页：插件列表、市场漏斗、治理预警与评价审核。
+ * 数据来自插件管理接口。
+ */
 export default function AdminPluginsPage() {
   const [plugins, setPlugins] = useState<HubPluginItem[]>([])
   const [telemetry, setTelemetry] = useState<HubPluginTelemetryMetrics | null>(null)
@@ -311,11 +318,15 @@ export default function AdminPluginsPage() {
   // 值是进行中文案（按钮文案变 + 转圈）；只有命中 key 的那一行那一个操作
   // 才禁用，同页其他行仍可点。
   const [rowBusy, setRowBusy] = useState<Record<string, string>>({})
+  // 判断指定行是否正忙（有进行中的操作）
   const isRowBusy = (key: string) => key in rowBusy
+  // 取指定行的忙碌提示文案
   const busyLabel = (key: string) => rowBusy[key]
+  // 标记指定行为忙碌并写提示文案
   const setRowBusyKey = (key: string, label: string) => {
     setRowBusy((prev) => ({ ...prev, [key]: label }))
   }
+  // 清除指定行的忙碌标记
   const clearRowBusyKey = (key: string) => {
     setRowBusy((prev) => {
       if (!(key in prev)) return prev
@@ -340,6 +351,7 @@ export default function AdminPluginsPage() {
   // 单次 60ms 与 5×100ms 的窗口都落空）。2 秒内每 200ms 试一次，直到成功。
   const refocusSoon = (el: Element | null, fallback?: () => void) => {
     let tries = 0
+    // 每 200ms 重试一次把焦点挪回原元素，最多 10 次，失败走 fallback
     const tick = () => {
       if (refocusIfAlive(el)) return
       if (++tries < 10) {
@@ -350,9 +362,11 @@ export default function AdminPluginsPage() {
     }
     setTimeout(tick, 60)
   }
+  // 把焦点移到指定状态 Tab 按钮上
   const focusStatusTab = (key: string) => {
     document.querySelector<HTMLButtonElement>(`[data-status-tab="${key}"]`)?.focus()
   }
+  // 把焦点移到指定评价 Tab 按钮上
   const focusReviewTab = (tab: 'visible' | 'hidden') => {
     document.querySelector<HTMLButtonElement>(`[data-review-tab="${tab}"]`)?.focus()
   }
@@ -376,6 +390,7 @@ export default function AdminPluginsPage() {
   // 旧代码空 catch 把失败也渲染成「暂无已发布的历史版本」，等于谎报无历史。
   const [auditFailed, setAuditFailed] = useState(false)
 
+  // 打开插件版本审计弹窗：取最新版本快照并与待审清单做 diff
   const handleOpenAudit = async (item: HubPluginItem) => {
     setAuditPluginItem(item)
     setAuditModalOpen(true)
@@ -669,6 +684,7 @@ export default function AdminPluginsPage() {
     }
   }
 
+  // 同步官方资源库，完成后提示新增/更新数并刷新列表
   const handleSyncOfficialCatalog = async () => {
     setSyncingSeed(true)
     try {
@@ -693,6 +709,26 @@ export default function AdminPluginsPage() {
     setRowBusyKey(key, '下架中…')
     try {
       await reviewPlugin(plugin.slug, 'delist')
+      // 批 F B5：下架接撤销条——撤销 = approve 恢复上架（仓库层 reviewPlugin
+      // 的 approve 接受 delisted/quarantined/rejected），须校验回 published
+      // 才算撤销成功，否则报失败让管理员手动处理。
+      pushPluginUndo({
+        kind: 'plugin.delist',
+        label: `已下架「${plugin.name}」`,
+        undo: async () => {
+          try {
+            const res = await reviewPlugin(plugin.slug, 'approve')
+            if (res.plugin?.status !== 'published') {
+              return { ok: false, message: '撤销失败：插件未恢复上架，请在管理台手动通过审核' }
+            }
+            void loadList()
+            focusStatusTab('published')
+            return { ok: true }
+          } catch (err) {
+            return { ok: false, message: `撤销失败：${err instanceof Error ? err.message : String(err)}` }
+          }
+        },
+      })
       toast.success(`已下架「${plugin.name}」`)
       void loadList()
     } catch (err) {
@@ -716,6 +752,25 @@ export default function AdminPluginsPage() {
     setRowBusyKey(key, '隔离中…')
     try {
       await reviewPlugin(plugin.slug, 'quarantine', '累计举报，管理员人工隔离')
+      // 批 F B5：隔离接撤销条——撤销 = approve 审核解封恢复上架，须校验回
+      // published 才算撤销成功（与下架同口径）。
+      pushPluginUndo({
+        kind: 'plugin.quarantine',
+        label: `已隔离「${plugin.name}」`,
+        undo: async () => {
+          try {
+            const res = await reviewPlugin(plugin.slug, 'approve')
+            if (res.plugin?.status !== 'published') {
+              return { ok: false, message: '撤销失败：插件未恢复上架，请在管理台手动通过审核' }
+            }
+            void loadList()
+            focusStatusTab('published')
+            return { ok: true }
+          } catch (err) {
+            return { ok: false, message: `撤销失败：${err instanceof Error ? err.message : String(err)}` }
+          }
+        },
+      })
       toast.success(`已隔离「${plugin.name}」`)
       void loadList()
     } catch (err) {
@@ -765,6 +820,41 @@ export default function AdminPluginsPage() {
     }
   }
 
+  // 撤销驳回（B6）：仅管理员；服务端按 rejected_* 快照恢复驳回前状态。
+  // 版本驳回 → 待审版本恢复；整插件驳回 → 状态恢复为驳回前状态。
+  // 已有新版本提交 / 状态已变时服务端回 409；按钮只在恢复点有效时渲染。
+  const handleUndoReject = async (plugin: HubPluginItem) => {
+    const isVersionUndo = plugin.status === 'published' && plugin.rejectedPrevStatus === 'published'
+    const confirmText = isVersionUndo
+      ? `确定要撤销对「${plugin.name}」v${plugin.rejectedVersion} 的驳回吗？撤销后该版本将重新进入待审。`
+      : `确定要撤销对「${plugin.name}」的驳回吗？撤销后将恢复到驳回前状态。`
+    if (!confirm(confirmText)) {
+      return
+    }
+    const key = `plugin:${plugin.slug}:undo-reject`
+    setRowBusyKey(key, '撤销中…')
+    try {
+      const res = await undoPluginReject(plugin.slug)
+      toast.success(
+        isVersionUndo
+          ? `已撤销驳回，「${plugin.name}」v${res.restoredVersion ?? plugin.rejectedVersion} 已重新进入待审`
+          : `已撤销驳回，「${plugin.name}」已恢复到驳回前状态`,
+      )
+      void loadList()
+    } catch (err) {
+      toast.error('撤销驳回失败', {
+        description: err instanceof Error ? err.message : String(err),
+      })
+    } finally {
+      clearRowBusyKey(key)
+      // 版本驳回撤销后行在 published 待审区；整插件驳回撤销后行回到驳回前状态的 Tab
+      if (isVersionUndo) focusStatusTab('published')
+      else if (plugin.rejectedPrevStatus) focusStatusTab(plugin.rejectedPrevStatus)
+    }
+  }
+
+
+  // 按资源类型渲染对应的小图标
   const renderKindIcon = (k: string) => {
     switch (k) {
       case 'site-pack':
@@ -782,7 +872,7 @@ export default function AdminPluginsPage() {
   const auditManifest = auditPluginItem ? (auditPluginItem.pendingManifest ?? auditPluginItem.manifest) : null
 
   return (
-    <Container as="main" id="main-content">
+    <Container>
       <div className="py-6 sm:py-10 space-y-6">
         {/* 顶部返回导航 */}
         <div className="flex items-center justify-between">
@@ -817,7 +907,7 @@ export default function AdminPluginsPage() {
             </button>
             <Link
               href="/marketplace"
-              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+              className="inline-flex min-h-6 items-center gap-1.5 py-1 text-xs text-primary hover:underline"
             >
               <span>访问插件市场前端</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -949,7 +1039,7 @@ export default function AdminPluginsPage() {
                   type="button"
                   aria-label="清除搜索"
                   onClick={() => setSearch('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-muted-foreground hover:text-foreground"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden />
                 </button>
@@ -1316,6 +1406,28 @@ export default function AdminPluginsPage() {
                       <span>{busyLabel(`plugin:${item.slug}:approve`) ?? (item.status === 'quarantined' ? '审核解封并上架' : '重新上架')}</span>
                     </button>
                   )}
+
+                  {/* B6：撤销驳回——仅当存在未撤销的驳回快照且恢复点仍有效时出现：
+                      整插件驳回（行在 rejected）或版本驳回（行在 published 且无新待审版）。
+                      已有新版本提交 / 状态已变时服务端回 409，此处不渲染。 */}
+                  {Boolean(item.rejectedPrevStatus) &&
+                    (item.status === 'rejected' ||
+                      (item.status === 'published' && item.rejectedPrevStatus === 'published' && !item.pendingVersion)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleUndoReject(item)}
+                      disabled={isRowBusy(`plugin:${item.slug}:undo-reject`)}
+                      title={item.rejectedNote ? `驳回备注：${item.rejectedNote}` : undefined}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-sky-700 dark:text-sky-400 hover:bg-sky-500/10 rounded-lg border border-sky-500/30 transition-colors disabled:opacity-60"
+                    >
+                      {isRowBusy(`plugin:${item.slug}:undo-reject`) ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
+                      ) : (
+                        <Undo2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{busyLabel(`plugin:${item.slug}:undo-reject`) ?? '撤销驳回'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -1375,7 +1487,7 @@ export default function AdminPluginsPage() {
                     onClick={() => setReviewStatus(tab)}
                     aria-pressed={reviewStatus === tab}
                     className={cn(
-                      'px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors',
+                      'min-h-6 px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-colors',
                       reviewStatus === tab ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -1535,20 +1647,19 @@ export default function AdminPluginsPage() {
 
         {/* 驳回理由输入弹窗 */}
         <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
-          <DialogContent className="max-w-md p-6">
-            <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-foreground">
-                {rejectPluginItem?.pendingVersion
-                  ? `驳回新版本 v${rejectPluginItem.pendingVersion}「${rejectPluginItem.name}」`
-                  : `驳回插件「${rejectPluginItem?.name}」`}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground pt-1">
-                {rejectPluginItem?.pendingVersion
-                  ? '只驳回这个待审新版本，线上已上架的当前版本不受影响。请向作者说明驳回原因。'
-                  : '请向作者说明驳回原因（如：格式错误、包含死链、类目不合理等）。'}
-              </DialogDescription>
-            </DialogHeader>
-
+          <AccessibleDialogContent
+            className="max-w-md p-6"
+            title={
+              rejectPluginItem?.pendingVersion
+                ? `驳回新版本 v${rejectPluginItem.pendingVersion}「${rejectPluginItem.name}」`
+                : `驳回插件「${rejectPluginItem?.name}」`
+            }
+            description={
+              rejectPluginItem?.pendingVersion
+                ? '只驳回这个待审新版本，线上已上架的当前版本不受影响。请向作者说明驳回原因。'
+                : '请向作者说明驳回原因（如：格式错误、包含死链、类目不合理等）。'
+            }
+          >
             <div className="py-3 space-y-1.5">
               <label htmlFor="admin-reject-note" className="text-xs font-medium text-foreground block">
                 驳回备注（可选，最多 500 字）：
@@ -1587,14 +1698,15 @@ export default function AdminPluginsPage() {
                 </span>
               </button>
             </DialogFooter>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 清单与差异审查弹窗 */}
         <Dialog open={auditModalOpen} onOpenChange={setAuditModalOpen}>
-          <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-base flex items-center gap-2">
+          <AccessibleDialogContent
+            className="sm:max-w-2xl max-h-[85vh] overflow-y-auto"
+            title={
+              <span className="flex items-center gap-2">
                 <FileCode className="w-4 h-4 text-primary" />
                 <span>
                   审查{auditPluginItem?.pendingVersion ? '待审新版本' : '待上架插件'}：
@@ -1603,12 +1715,10 @@ export default function AdminPluginsPage() {
                 <span className="text-xs font-mono text-muted-foreground px-2 py-0.5 rounded bg-muted">
                   v{auditPluginItem?.pendingVersion ?? auditPluginItem?.version}
                 </span>
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                比对该插件与此前已发布版本清单的增量差异，审查是否存在安全隐患或越权变更。
-              </DialogDescription>
-            </DialogHeader>
-
+              </span>
+            }
+            description="比对该插件与此前已发布版本清单的增量差异，审查是否存在安全隐患或越权变更。"
+          >
             {auditPluginItem && (
               <div className="space-y-4 py-2">
                 {/* 概览指标 */}
@@ -1742,22 +1852,21 @@ export default function AdminPluginsPage() {
                 </button>
               </div>
             </DialogFooter>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 官方资源同步结果弹窗 */}
         <Dialog open={syncModalOpen} onOpenChange={setSyncModalOpen}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base">
+          <AccessibleDialogContent
+            className="max-w-md"
+            title={
+              <span className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-500" />
                 <span>官方插件资源同步完成</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                山羊胡已完成与代码库最新官方资源目录的增量同步。
-              </DialogDescription>
-            </DialogHeader>
-
+              </span>
+            }
+            description="山羊胡已完成与代码库最新官方资源目录的增量同步。"
+          >
             {syncResult && (
               <div className="space-y-3 py-2 text-xs">
                 <div className="grid grid-cols-4 gap-2 text-center">
@@ -1809,7 +1918,7 @@ export default function AdminPluginsPage() {
                 知道了
               </button>
             </DialogFooter>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 底部导航 */}

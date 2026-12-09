@@ -5,7 +5,9 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { EmptyState } from '@/components/ui/empty-state'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
@@ -43,11 +45,12 @@ import {
  * test/route-state-coverage.test.ts 里 pub/compare/[slug] 的条目）。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须存在 generateStaticParams；空数组 = 全部运行时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。对比分享无列表接口，直接用哨兵参数。
+  return [{ slug: '__cc-prerender__' }]
 }
 
 interface CompareShareDetail {
@@ -56,19 +59,30 @@ interface CompareShareDetail {
   snapshot: { id: string; siteIds: string[]; items: unknown[]; createdAt: number }
 }
 
+// 对照表分享 canonical 路径（slug 编码）。
 function shareCanonical(slug: string): string {
   return `/pub/compare/${encodeURIComponent(slug)}`
 }
 
+// 取对照表分享详情（中枢 /api/compare/shares/<slug>，60s 缓存）。
 async function loadCompareShare(slug: string) {
-  return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 60)
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 0)
 }
 
+// 冻结日期格式化为中文日期（Asia/Shanghai），非法值返回「未知日期」。
 function formatFrozenDate(createdAt: number): string {
   if (!createdAt || !Number.isFinite(createdAt)) return '未知日期'
   return new Date(createdAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
 }
 
+/**
+ * 对照表分享页元信息：描述含冻结日期与站点数，失败给通用兜底。
+ *
+ * 数据来源：loadCompareShare；404 判定放 metadata 管线。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
@@ -121,6 +135,11 @@ function FrozenCellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensi
   )
 }
 
+/**
+ * 对照表分享服务端页：只读展示冻结在某一天的对照表，不再更新。
+ *
+ * 数据来源：loadCompareShare；miss 时 404，失败时给可重试的空态。
+ */
 export default async function CompareSharePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
@@ -155,7 +174,7 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
         />
         {!ok ? (
           <EmptyState
-            icon={RefreshCw}
+            icon={<RefreshCw className="w-6 h-6 text-primary" aria-hidden />}
             title="对照表暂时打不开"
             description="中枢暂时不可达，页面内容没能加载出来。请稍后刷新重试——这不是该分享被下线了。"
           />
@@ -174,7 +193,7 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
             </header>
             {items.length === 0 ? (
               <EmptyState
-                icon={Link2}
+                icon={<Link2 className="w-6 h-6 text-primary" aria-hidden />}
                 title="这里暂时没有可看的站点"
                 description="这张分享里没有可展示的站点，等发布者重新分享后再来看看。"
               />

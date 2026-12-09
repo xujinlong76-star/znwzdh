@@ -91,7 +91,8 @@ export function safeWindowOpen(value?: string | null): Window | null {
  * 与 `packages/core/src/url-host.ts` 及 `scripts/lib/url-host.mjs` 同语义实现：
  * 前端为独立 vendored 底座、不依赖 `@navhub/*`（加 workspace 依赖会炸
  * `Dockerfile.web` 的 `docker-smoke`，见 U-352 A′ 教训），故就地一份；
- * 三份共用同一套测试用例，行为必须一致。改动任一份时须同步另外两份 + 三份测试。
+ * 三份行为由 `scripts/url-host-parity.test.ts` 机械钉住等价（同一张用例表
+ * 喂三份实现），改动任一份时 parity 测试会红。
  *
  * 规则：`new URL(rawUrl)` 解析，非法 URL 返回 `false`；协议必须为
  * `http:` / `https:`；主机名严格比对 `hostname === host ||
@@ -100,11 +101,34 @@ export function safeWindowOpen(value?: string | null): Window | null {
  * 无方案裸串 `new URL` 抛错 -> `false`，不自动补方案。
  */
 function normalizeAllowedHost(host: string): string {
-  return host.trim().toLowerCase().replace(/\.$/, '')
+  const raw = String(host ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, '')
+  if (!raw) return ''
+  // IDNA/IPv6 归一到 WHATWG hostname 口径：münchen.de -> xn--mnchen-3ya.de、
+  // ::1 -> [::1]、0177.0.0.1 -> 127.0.0.1。只小写比对时，IDN 白名单条目
+  // 永远匹配不上已 punycode 的 hostname（静默 fail-closed 的配置陷阱）。
+  // 解析不了的条目（如带端口的 github.com:8080）按原样比对，保持 fail-closed。
+  const candidate = raw.includes(':') && !raw.startsWith('[') ? `[${raw}]` : raw
+  try {
+    return new URL(`https://${candidate}`).hostname.toLowerCase().replace(/\.$/, '')
+  } catch {
+    return raw
+  }
 }
 
+/**
+ * 判断链接的主机是否在白名单内（支持子域名；主机名末尾的点先去掉再比对）。
+ * @param rawUrl 待校验的链接
+ * @param allowedHosts 允许的主机白名单
+ * @returns 白名单内返回 true；非 http(s)、解析失败或空主机返回 false
+ */
 export function isAllowedHost(rawUrl: string, allowedHosts: string[]): boolean {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false
+  // 安全判定对垃圾输入必须拒绝而不是抛错：非数组白名单直接 false
+  // （2026-12-03 parity 实证：条目为 null/数字时旧实现抛 TypeError）。
+  if (!Array.isArray(allowedHosts)) return false
   let hostname: string
   try {
     const u = new URL(rawUrl.trim())
@@ -140,8 +164,8 @@ export function isAbsoluteHttpUrl(value: string): boolean {
  *   - http(s) 绝对 URL -> 原样解析返回；
  *   - 裸主机名 / 带端口裸串（如 `example.com:8080/path`，`new URL` 会误解析出
  *     `example.com:` 这种“方案”）-> 补 `https://` 再解析；
- *   - 真正的非 http(s) 绝对 URL（如 `httpx://evil.com`，补方案后仍非法）或
- *     完全非法串 -> `null`，调用方按原有回落处理。
+ *   - 真正的非 http(s) 绝对 URL（如 `httpx://evil.com`、scheme-like 的
+ *     `mailto:a@b.com`）或完全非法串 -> `null`，调用方按原有回落处理。
  */
 export function parseSiteUrl(raw: string): URL | null {
   if (typeof raw !== 'string') return null
@@ -156,6 +180,18 @@ export function parseSiteUrl(raw: string): URL | null {
     if (trimmed.includes('://')) return null
   } catch {
     // 无方案裸串，补 https:// 再试。
+  }
+  // scheme-like 前缀（mailto:、tel:、c:\ 等）是非 http(s) 绝对 URL 的形态：
+  // 直接判 null，不补 https:// 把它误解析成主机名（mailto:a@b.com 曾被
+  // 解析成 https://b.com/）。host:port 裸串（冒号后纯数字）与带点主机名
+  // （example.com:8080）不在此列，继续走补方案路径。
+  const schemeLike = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed)
+  if (
+    schemeLike &&
+    !schemeLike[1]?.includes('.') &&
+    !/^\d+([/?#]|$)/.test(trimmed.slice(schemeLike[0].length))
+  ) {
+    return null
   }
   try {
     return new URL(`https://${trimmed}`)

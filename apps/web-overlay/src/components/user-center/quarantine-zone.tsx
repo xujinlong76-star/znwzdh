@@ -30,12 +30,14 @@ import { Archive, Download, Eye, FileWarning, Loader2, RotateCcw, Trash2, X } fr
 /** 内联预览的字符上限：原文可能是几 MB，直接塞进 DOM 会把页面卡死 */
 const PREVIEW_CHARS = 4000
 
+// 存储键转中文标签：本机收藏 / 偏好设置，未知返回原键
 function baseKeyLabel(baseKey: string): string {
   if (baseKey === FAVORITES_STORAGE_KEY) return '本机收藏'
   if (baseKey === USER_SETTINGS_STORAGE_KEY) return '偏好设置'
   return baseKey
 }
 
+// 保存时间转中文日期时间（Asia/Shanghai），空值显示「时间未知」
 function formatSavedAt(savedAt: number | null): string {
   if (savedAt === null) return '时间未知'
   try {
@@ -45,6 +47,10 @@ function formatSavedAt(savedAt: number | null): string {
   }
 }
 
+/**
+ * 隔离区：损坏的本地数据副本查看、恢复与删除。
+ * @returns 隔离区
+ */
 export function QuarantineZone() {
   const { toast } = useToast()
   const favorites = useFavorites()

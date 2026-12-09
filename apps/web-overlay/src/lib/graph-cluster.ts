@@ -46,7 +46,7 @@ export interface GraphCluster {
   edgeCount: number
 }
 
-export interface ClusterSample {
+interface ClusterSample {
   /** 本次抽样的站点（簇成员按簇分组在前，其余按连接度在后——圆周布局时同簇相邻） */
   sites: ClusterSiteInput[]
   /** 抽样站点之间的诱导边（两端都在 sites 内） */
@@ -59,7 +59,7 @@ export interface ClusterSample {
   isolatedRatio: number
 }
 
-export interface SampleClusterFirstOptions {
+interface SampleClusterFirstOptions {
   /** 目标站数（默认 24） */
   target?: number
   /** 上限站数（默认 36） */
@@ -84,10 +84,12 @@ const DEFAULT_MAX_ISOLATED_RATIO = 0.15
 /** 生态边：同一子分类内，每节点最多连这么多条，避免团簇爆炸 */
 const MAX_ECO_DEGREE = 2
 
+// 标签归一化：去首尾空白并转小写（图聚类比对前统一口径）
 function normalizeTag(tag: string): string {
   return tag.trim().toLowerCase()
 }
 
+// 无向边 key：两端 id 按字典序拼成 a|b，同一条边正反方向 key 相同
 function edgeKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`
 }
@@ -196,6 +198,7 @@ export function inducedEdges(
   return edges.filter((e) => idSet.has(e.source) && idSet.has(e.target))
 }
 
+// 数诱导子图里的孤立点：给定站点中没有任何边连接的个数
 function countInducedIsolated(siteIds: readonly string[], edges: readonly ClusterEdge[]): number {
   const connected = new Set<string>()
   for (const e of edges) {
@@ -344,6 +347,7 @@ export function sampleClusterFirst(
   // 一轮修复：若诱导孤立仍超上限，用未抽样的连通节点换掉多余的孤立者
   // （换入者须与已抽样集合有边，否则换了也白换）。
   const finalIds = [...pickedOrder]
+  // 修复孤立点超限：用与簇内有边的高连通度候选站替换多余孤立点，无候选时返回 false
   const repair = () => {
     const idSet = new Set(finalIds)
     const induced = inducedEdges(edges, idSet)
@@ -581,7 +585,7 @@ export function searchGraphSites<T extends ClusterSiteInput>(
   return limit > 0 ? out.slice(0, limit) : out
 }
 
-export interface EgoSubgraph {
+interface EgoSubgraph {
   /** 中心站点 id */
   centerId: string
   /** 中心 + 一跳邻居（中心在首位，其余按连接度降序） */

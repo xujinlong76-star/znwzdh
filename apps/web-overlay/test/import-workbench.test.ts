@@ -13,8 +13,10 @@ import {
   classifyCategory,
   fingerprintUrl,
   inspectPrivacy,
+  isOutboundSafe,
   normalizeUrl,
   platformShortcut,
+  splitOutboundItems,
   type CategoryNode,
 } from '../src/lib/import-workbench'
 
@@ -145,8 +147,10 @@ describe('启发式归类与置信度', () => {
     expect(guess.rootSlug).toBe('uncategorized')
   })
 
-  it('18+ 一级大类启发式表覆盖权威一级分类', () => {
-    expect(Object.keys(ROOT_CATEGORY_HINTS).length).toBeGreaterThanOrEqual(18)
+  // 2026-12-02 分类树结构调整：注册表 19 根合并为 14 根（5 空根并入合并根），
+  // 启发式表随之 18→13 键（短剧根一向不在表内），关键词已并入合并根键、覆盖不降。
+  it('13+ 一级大类启发式表覆盖权威一级分类', () => {
+    expect(Object.keys(ROOT_CATEGORY_HINTS).length).toBeGreaterThanOrEqual(13)
   })
 })
 
@@ -280,6 +284,62 @@ describe('零门槛示例书签', () => {
     expect(html).toContain('utm_source=bookmark')
     const parsed = parseUniversalBookmarks(html)
     expect(parsed.items.some((i) => i.href.includes('utm_'))).toBe(false)
+  })
+})
+
+describe('外发隐私门 splitOutboundItems', () => {
+  it('isOutboundSafe 与 inspectPrivacy 同口径：9 类规则命中即不可出端', () => {
+    expect(isOutboundSafe('https://github.com/')).toBe(true)
+    expect(isOutboundSafe('http://192.168.1.10:8080/admin?token=xxx')).toBe(false)
+    expect(isOutboundSafe('not a url')).toBe(false)
+  })
+
+  it('报告 §4.3 的实证用例：内网后台 + token 必须进 localOnly', () => {
+    const { outbound, localOnly } = splitOutboundItems([
+      { id: 'p1', url: 'http://192.168.1.10:8080/admin?token=xxx' },
+      { id: 'ok1', url: 'https://github.com/' },
+    ])
+    expect(localOnly.map((i) => i.id)).toEqual(['p1'])
+    expect(outbound.map((i) => i.id)).toEqual(['ok1'])
+  })
+
+  it('9 类规则各至少一条进 localOnly，公开站进 outbound，顺序保持', () => {
+    const items = [
+      { id: 'intranet', url: 'http://10.0.0.8/' },
+      { id: 'pub1', url: 'https://www.rust-lang.org/' },
+      { id: 'localhost', url: 'http://localhost:3000/admin' },
+      { id: 'single-label', url: 'http://router.internal/dashboard' },
+      { id: 'pub2', url: 'https://example.com/blog/post-1' },
+      { id: 'reserved-ip', url: 'http://172.16.0.5/' },
+      { id: 'embedded-cred', url: 'https://user:pass@example.com/' },
+      { id: 'sensitive-param', url: 'https://example.com/api?api_key=secret' },
+      { id: 'admin-path', url: 'https://example.com/wp-admin/' },
+      { id: 'collab-doc', url: 'https://docs.google.com/document/d/123/edit' },
+      { id: 'nonstd-port', url: 'https://example.com:8443/' },
+    ]
+    const { outbound, localOnly } = splitOutboundItems(items)
+    expect(outbound.map((i) => i.id)).toEqual(['pub1', 'pub2'])
+    expect(localOnly.map((i) => i.id)).toEqual([
+      'intranet', 'localhost', 'single-label', 'reserved-ip', 'embedded-cred',
+      'sensitive-param', 'admin-path', 'collab-doc', 'nonstd-port',
+    ])
+  })
+
+  it('空输入两边都空；输入数组不被改动', () => {
+    const items = [{ id: 'a', url: 'https://github.com/' }]
+    const before = [...items]
+    const { outbound, localOnly } = splitOutboundItems(items)
+    expect(outbound).toHaveLength(1)
+    expect(localOnly).toHaveLength(0)
+    expect(items).toEqual(before)
+    expect(splitOutboundItems([])).toEqual({ outbound: [], localOnly: [] })
+  })
+
+  it('私密项的本地归类建议只来自 classifyCategory：门本身不改任何字段', () => {
+    const item = { id: 'p', url: 'http://192.168.1.10:8080/admin?token=xxx', suggestedCategorySlug: 'official-docs' }
+    const { localOnly } = splitOutboundItems([item])
+    expect(localOnly[0]).toBe(item)
+    expect(localOnly[0].suggestedCategorySlug).toBe('official-docs')
   })
 })
 

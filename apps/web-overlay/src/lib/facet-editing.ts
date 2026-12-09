@@ -11,7 +11,7 @@
  *    `issues[].path`），页面只负责渲染，解析放在这里可以单独回归。
  */
 
-export interface FacetVocabularyOption {
+interface FacetVocabularyOption {
   value: string
   label: string
   labelEn?: string
@@ -36,6 +36,7 @@ export interface FieldIssue {
   message: string
 }
 
+// 分面值归一化：字符串去首尾空白并转小写，非字符串返回空串（比对前统一口径）
 function normalizeValue(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }

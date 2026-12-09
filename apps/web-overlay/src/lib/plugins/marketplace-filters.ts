@@ -55,6 +55,12 @@ export const COUNT_SORTS: readonly MarketplaceSort[] = ['popular', 'stars', 'rat
  */
 export type CountSortDegenerateKind = 'install' | 'star' | 'review' | 'trending'
 
+/**
+ * 判断计数排序是否退化：全部条目在该排序的计数维度上都为 0 时，排序失去区分度。
+ * @param sort 当前排序方式；非计数排序直接返回 null
+ * @param items 待排序条目（只读安装数/星标数/评价数/举报数）
+ * @returns 退化种类（install/star/review/trending），未退化返回 null
+ */
 export function countSortDegenerateKind(
   sort: MarketplaceSort,
   items: readonly { installCount: number; starCount: number; reviewCount?: number; reportCount?: number }[],
@@ -81,6 +87,12 @@ export function countSortDegenerateKind(
   return null
 }
 
+/**
+ * 当前计数排序是否退化（全部条目在该维度上都为 0）。
+ * @param sort 当前排序方式
+ * @param items 待排序条目
+ * @returns 退化返回 true，否则返回 false
+ */
 export function isCountSortDegenerate(
   sort: MarketplaceSort,
   items: readonly { installCount: number; starCount: number; reviewCount?: number; reportCount?: number }[],

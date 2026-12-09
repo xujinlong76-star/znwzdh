@@ -22,17 +22,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/registry/new-york/ui/dropdown-menu'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { useToast } from '@/components/ui/use-toast'
 import { getHomeDiySnapshot } from '@/lib/modular/home-diy-storage'
 import { getActiveTheme, isThemeSuspended } from '@/lib/plugins/theme-runtime'
 import {
   applyScene,
+  buildFreshSceneSiteIndex,
   getRegisteredSceneSiteIndex,
   sceneSwitchSuccessText,
   type SceneSwitchResult,
 } from '@/lib/modular/scene-apply'
 import { buildLiveSceneDeps, buildLiveSceneDepsAsync } from '@/lib/modular/scene-apply-live'
+import { ensureHomeCategoriesLoaded } from '@/lib/modular/home-category-loader'
 import { SCENE_SWITCHED_EVENT } from '@/lib/route-prefetch'
 import {
   broadcastUserScenesChanged,
@@ -77,13 +79,13 @@ export function captureCurrentSceneState(
   }
 }
 
-export interface SceneSwitchToast {
+interface SceneSwitchToast {
   title: string
   description?: string
   variant?: 'destructive'
 }
 
-export interface PerformSceneSwitchOpts {
+interface PerformSceneSwitchOpts {
   theme: string | undefined
   setTheme: (mode: string) => void
   save: (doc: UserScenesDoc) => boolean
@@ -135,7 +137,16 @@ export async function performSceneSwitch(
         getMode: () => opts.theme ?? null,
         setMode: (mode) => opts.setTheme(mode),
       })
-  deps.siteIndex = getRegisteredSceneSiteIndex()
+  // flight 分片：场景应用前先取齐全部分类——置顶站点若在未下发的分类里，
+  // derivePinnedSites 会把它当成「已删除」剪掉。ensureHomeCategoriesLoaded
+  // 在非首页上下文直接 resolve，不阻塞。
+  // 用取数返回的最新分类直接建索引，不要读模块级索引：await 续体执行时
+  // React 尚未重渲染，注册表仍是取数前的旧版（与工作区折叠同根的时序竞态）。
+  // 未注册时（非首页上下文）回落到注册表。
+  const freshItems = await ensureHomeCategoriesLoaded()
+  deps.siteIndex = freshItems
+    ? buildFreshSceneSiteIndex(freshItems)
+    : getRegisteredSceneSiteIndex()
   const result = await applyScene(scene, doc, deps)
   if (flagStorage && shouldClearSwitchFlag(result)) clearSceneSwitchFlag(flagStorage)
   if (!result.ok) {
@@ -179,12 +190,18 @@ export async function performSceneSwitch(
   return true
 }
 
+/**
+ * 用户场景 Hook：读本地存储的场景文档，提供刷新与保存。
+ * @returns 场景文档、刷新与保存方法
+ */
 export function useUserScenes(): {
   doc: UserScenesDoc
   refresh: () => void
   save: (next: UserScenesDoc) => boolean
 } {
-  const [doc, setDoc] = React.useState<UserScenesDoc>(() => emptyUserScenesDoc())
+  // 占位空文档 updatedAt 取 0（从未更新）：真实文档由挂载效应 refresh
+  // 从本地存储载入；渲染期读 Date.now() 在预渲染会被判 unstable value。
+  const [doc, setDoc] = React.useState<UserScenesDoc>(() => emptyUserScenesDoc(0))
   const refresh = React.useCallback(() => {
     const storage = browserUserSceneStorage()
     if (!storage) return
@@ -224,6 +241,13 @@ export function useUserScenes(): {
   return { doc, refresh, save }
 }
 
+/**
+ * 场景切换器：下拉菜单切换用户场景，支持把当前页面存为新场景。
+ * @param activeWorkspace 当前工作区筛选
+ * @param className 追加类名
+ * @param menuSide 菜单展开方向（默认 bottom）
+ * @returns 场景切换下拉
+ */
 export function SceneSwitcher({
   activeWorkspace,
   className,
@@ -242,6 +266,7 @@ export function SceneSwitcher({
   const [incompleteSwitch, setIncompleteSwitch] = React.useState(false)
 
   React.useEffect(() => {
+    // 监听场景切换未完成事件：显示未完成提示
     const onIncomplete = () => setIncompleteSwitch(true)
     window.addEventListener('navhub:user-scenes-incomplete-switch', onIncomplete)
     return () => window.removeEventListener('navhub:user-scenes-incomplete-switch', onIncomplete)
@@ -251,6 +276,7 @@ export function SceneSwitcher({
     doc.scenes.find((s) => s.id === doc.activeSceneId) ?? null
   const suspended = isThemeSuspended()
 
+  // 切换到指定场景：切换中重复点击忽略
   const handleSwitch = async (scene: UserScene) => {
     if (applyingId !== null) return
     setApplyingId(scene.id)
@@ -270,6 +296,7 @@ export function SceneSwitcher({
     }
   }
 
+  // 把当前页面状态存为新场景：失败提示原因
   const handleSaveCurrent = () => {
     const name = defaultSceneName(doc)
     const created = createUserScene(doc, {
@@ -292,6 +319,7 @@ export function SceneSwitcher({
   }
 
   const sorted = React.useMemo(() => {
+    // 按最后使用时间倒序排场景
     const byLastUsed = (a: UserScene, b: UserScene) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)
     return [...doc.scenes].sort(byLastUsed)
   }, [doc.scenes])

@@ -51,7 +51,6 @@ export interface RouteEntry {
 /** 端点中文描述（少量人工标注；未标注的走 URL 段推断） */
 const DESCRIPTIONS: Record<string, string> = {
   "GET /api/health": "健康与能力：模式、capabilities、统计",
-  "POST /api/warmup": "预热 embedding 模型（默认惰性加载）",
   "GET /api/search": "混合检索（四路召回 + RRF）；limit/offset 分页",
   "POST /api/search": "混合检索（JSON 体，与 GET 共用 schema）",
   "GET /api/sites": "站点列表（categoryId/status/limit 过滤，含软删排除）",
@@ -86,6 +85,9 @@ const DESCRIPTIONS: Record<string, string> = {
   "POST /api/wayback": "Internet Archive Wayback 快照时间机器解析",
   "GET /api/openapi.json": "本 OpenAPI 文档",
   "GET /api/docs": "API 文档（HTML 视图）",
+  "GET /api/auth/{path}": "better-auth 认证端点（会话读取/OAuth 回调，子路径见 better-auth 文档）",
+  "POST /api/auth/{path}": "better-auth 认证端点（登录/注册/登出/验证，子路径见 better-auth 文档）",
+  "GET /api/auth-nh/session": "当前登录会话（better-auth 会话读取，匿名 401）",
 };
 
 /** 从 URL 段推断描述（取最后一段业务名 + 方法语义） */
@@ -96,13 +98,22 @@ function inferDescription(method: string, url: string): string {
   return (verb[method] ?? method) + " " + noun;
 }
 
-/** `:name` → OpenAPI path 模板与参数列表 */
+/** `:name` → OpenAPI path 模板与参数列表；尾随 `/*` 通配段映射为 `{path}` */
 function pathOf(url: string): { template: string; params: string[] } {
   const params: string[] = [];
-  const template = url.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
-    params.push(name);
-    return "{" + name + "}";
-  });
+  const template = url
+    .split("/")
+    .map((seg) => {
+      if (seg === "*") {
+        params.push("path");
+        return "{path}";
+      }
+      return seg.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
+        params.push(name);
+        return "{" + name + "}";
+      });
+    })
+    .join("/");
   return { template, params };
 }
 
@@ -112,6 +123,7 @@ function pathOf(url: string): { template: string; params: string[] } {
 
 const MCP_COMPONENT_PREFIX = "MCP_";
 
+// 生成 OpenAPI 组件 schemas：站点 body、错误信封、MCP 工具输入与 REST 绑定
 function buildComponentSchemas(): {
   schemas: Record<string, unknown>;
   refOf: Map<ZodSchemaLike, string>;
@@ -167,15 +179,25 @@ function queryParametersOf(schema: ZodSchemaLike): Array<Record<string, unknown>
   }));
 }
 
+/**
+ * 按路由表生成 OpenAPI 文档：路径参数、query 参数、请求体与错误响应都从 zod 契约生成。
+ * @param routes 路由表
+ * @returns OpenAPI 文档对象
+ */
 export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {};
   const { schemas, refOf } = buildComponentSchemas();
 
   for (const r of routes) {
-    const method = r.method.toLowerCase();
-    if (method === "head" || method === "options") continue;
+    // 多方法数组注册（app.route({ method: [...] })）在清单里是逗号拼接的
+    // "GET,POST,..."：必须展开成逐方法 operation，否则生成非法 operation 键。
+    const methods = r.method
+      .split(",")
+      .map((m) => m.trim().toLowerCase())
+      .filter((m) => m && m !== "head" && m !== "options");
+    for (const method of methods) {
     const { template, params } = pathOf(r.url);
-    const key = r.method.toUpperCase() + " " + template;
+    const key = method.toUpperCase() + " " + template;
 
     const security = r.scope === "public" ? [] : [{ bearerAuth: [] }];
     // 响应契约：有绑定就挂 $ref，没有则保持通用 object（不编造形状）
@@ -200,17 +222,21 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
           };
     }
     const operation: Record<string, unknown> = {
-      summary: DESCRIPTIONS[key] ?? inferDescription(r.method.toUpperCase(), r.url),
-      description: DESCRIPTIONS[key] ?? inferDescription(r.method.toUpperCase(), r.url),
+      summary: DESCRIPTIONS[key] ?? inferDescription(method.toUpperCase(), r.url),
+      description: DESCRIPTIONS[key] ?? inferDescription(method.toUpperCase(), r.url),
       tags: [template.split("/")[2] ?? "misc"],
-      operationId: (r.method + "_" + template.replace(/[^\w]+/g, "_")).toLowerCase(),
+      operationId: (method + "_" + template.replace(/[^\w]+/g, "_")).toLowerCase(),
       security,
       responses,
     };
     const pathParams = params.map((name) => ({
       name, in: "path", required: true,
       schema: { type: "string" },
-      description: name === "id" ? "资源 id（站点可传 URL，需 encodeURIComponent）" : name,
+      description: name === "id"
+        ? "资源 id（站点可传 URL，需 encodeURIComponent）"
+        : name === "path"
+          ? "子路径（better-auth 端点，可含斜杠，如 sign-in/email）"
+          : name,
     }));
 
     // 契约绑定：请求体 / query 参数都从 core 的 zod 契约生成，不手写
@@ -240,6 +266,7 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
     // 统一指向 ErrorResponse 组件：生成器能把失败分支产出成有类型的 union，
     // 而不是 `unknown`。`error` 字段保留为字符串以兼容存量客户端。
     const errorResponses = operation.responses as Record<string, unknown>;
+  // 生成指向统一 ErrorResponse 组件的错误响应描述
     const errorOf = (description: string) => ({
       description,
       content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
@@ -259,6 +286,7 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
 
     paths[template] = paths[template] ?? {};
     paths[template]![method] = operation;
+    }
   }
 
   return {

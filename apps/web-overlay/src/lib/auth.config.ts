@@ -28,7 +28,7 @@ type NextAuthConfig = {
  * 换成 `Record<string, unknown>` 后 `token.sub` 变成 unknown，赋值时全部报错。
  * 显式声明 = 保留原有的类型安全，而不是用 as 糊过去。
  */
-export interface AuthTokenShape {
+interface AuthTokenShape {
   sub?: string
   role?: string
   provider?: string
@@ -39,7 +39,7 @@ export interface AuthTokenShape {
 }
 
 /** 登录用户形状（替代 next-auth 的 `interface User` 模块增强）。 */
-export interface AuthUserShape {
+interface AuthUserShape {
   id?: string
   role?: string
   name?: string | null
@@ -53,7 +53,7 @@ export interface AuthSessionShape {
   user?: {
     id?: string
     role?: string
-    provider?: string
+    provider?: string | null
     name?: string | null
     email?: string | null
   } | null
@@ -75,20 +75,55 @@ import { hubSessionRevoked } from './server/hub-session-check'
  *
  * 此前只校验「是否已登录」——任何 GitHub 账号登录即可进入 /admin 增删导航、
  * 提交写仓库，属横向越权。这里改为必须命中白名单才放行。
- * 配置方式（逗号分隔，支持 GitHub 登录名或邮箱）：
- *   NAVHUB_ADMIN_IDS=your-github-login,you@example.com
- * 未配置时的策略：生产环境一律拒绝（fail-closed），仅开发环境放行以便本地调试。
+ * 配置方式（逗号分隔，只接受邮箱）：
+ *   NAVHUB_ADMIN_IDS=you@example.com,admin@example.com
+ * R56（2026-12-05 安全审计）：白名单条目只接受邮箱格式。登录名条目
+ * （如 GitHub 用户名）会被忽略——管理员判定不再用用户可控的显示名
+ * （`user.name`）做回退比对，登录名须走邮箱口径重新登记。
+ * 未配置时的策略：所有环境一律拒绝（fail-closed）；仅本地非生产开发
+ * 可用显式 NAVHUB_ALLOW_DEV_ADMIN=1 opt-in（见下）。
  */
-const ADMIN_IDS = (process.env.NAVHUB_ADMIN_IDS || '')
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const ADMIN_IDS_RAW = (process.env.NAVHUB_ADMIN_IDS || '')
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean)
+const ADMIN_IDS = ADMIN_IDS_RAW.filter((s) => EMAIL_RE.test(s))
+if (ADMIN_IDS_RAW.length > ADMIN_IDS.length) {
+  console.warn(
+    `NAVHUB_ADMIN_IDS 含 ${ADMIN_IDS_RAW.length - ADMIN_IDS.length} 条非邮箱条目，已忽略：白名单只接受邮箱格式（登录名须登记对应邮箱）`,
+  )
+}
 /**
  * 「非生产」而不是「development」：本地用 `node` 直跑时 NODE_ENV 常常是 undefined，
  * 与 verifyAdminSession 的既有豁免口径（`NODE_ENV !== 'production'`）保持一致。
  */
 const IS_NON_PRODUCTION = process.env.NODE_ENV !== 'production'
 
+/**
+ * R50（2026-12-05 安全审计）：白名单缺省在所有环境一律拒绝，
+ * 仅本地回环开发用显式 NAVHUB_ALLOW_DEV_ADMIN=1 opt-in。
+ * 生产环境即使置了该开关也一律忽略（部署期误留开关不得打开管理口）。
+ * 回环绑定本身是部署形态，本模块无法从环境变量验证，opt-in 的含义是
+ * 「操作者明确知道这台开发机在放宽管理员判定」。
+ */
+const ALLOW_DEV_ADMIN = process.env.NAVHUB_ALLOW_DEV_ADMIN === '1' && IS_NON_PRODUCTION
+if (ALLOW_DEV_ADMIN) {
+  console.warn('NAVHUB_ALLOW_DEV_ADMIN=1：未配置管理员白名单时任意登录用户即管理员（仅限本地开发，生产自动忽略）')
+} else if (process.env.NAVHUB_ALLOW_DEV_ADMIN === '1' && !IS_NON_PRODUCTION) {
+  console.warn('NAVHUB_ALLOW_DEV_ADMIN=1 在生产环境已被忽略：白名单缺省一律拒绝')
+}
+
+/**
+ * 启动期可观测告警（W334）：生产环境未配置管理员白名单时 fail-closed，
+ * 必须让运维在日志里看得见「还没配」，而不是等到后台全 403 才发现。
+ * 6a5260f29 的注释承诺了这条告警但代码从未实现，此处补回。
+ */
+if (!IS_NON_PRODUCTION && ADMIN_IDS.length === 0 && !process.env.NEXT_PHASE) {
+  console.warn('未配置 NAVHUB_ADMIN_IDS：管理员入口将拒绝全部请求（生产 fail-closed，配置后重启即可）')
+}
+
+// 身份标识是否在管理员白名单内（大小写不敏感），空值返回 false
 export function isAdminIdentity(identity?: string | null): boolean {
   if (!identity) return false
   return ADMIN_IDS.includes(identity.toLowerCase())
@@ -109,13 +144,19 @@ export interface AdminUserLike {
  * proxy 只判「已登录」，于是 API 关了、页面还进得去（P1-11）。
  *
  * 刻意**不看 role**：jwt 回调历史上把 role 默认成 'admin'，旧 session 可能仍带这个值；
- * 凭证管理员由固定 id / 固定邮箱识别（见 lib/auth.ts 的 jwt 回调）。
+ * 凭证管理员只由固定邮箱识别（`admin@navhub.local`）；固定 id 放行已删除（R57），
+ * 白名单只接受邮箱条目（R56），白名单缺省时仅本地开发 opt-in 放行（R50）。
  */
 export function isAdminAccessAllowed(user: AdminUserLike | null | undefined): boolean {
   if (!user) return false
-  if (user.id === 'admin' || user.email === 'admin@navhub.local') return true
-  if (ADMIN_IDS.length === 0) return IS_NON_PRODUCTION
-  return isAdminIdentity(user.email || user.name)
+  // R57：删除 `id === 'admin'` 固定放行。凭证管理员改走白名单邮箱；
+  // JWT 回调不再签发 sub='admin'（见下），该分支已无合法签发来源。
+  if (user.email === 'admin@navhub.local') return true
+  if (ADMIN_IDS.length === 0) return ALLOW_DEV_ADMIN
+  // R56：管理员判定只用 email，删除 `|| user.name` 回退——name 是注册时
+  // 自填的显示名，用户可控；email 为空的会话路径静态未发现可达项
+  //（user.email 列 NOT NULL，见 security-fix 笔记），仍按纵深收紧。
+  return isAdminIdentity(user.email)
 }
 
 /**
@@ -125,14 +166,17 @@ export function isAdminAccessAllowed(user: AdminUserLike | null | undefined): bo
  * 风险：生产环境如此回退 = session 签名密钥公开可查，任何人可伪造管理员
  * session cookie 直接登录后台（升级改造方案 P0-1）。
  *
- * 现在的策略：
- * - 开发环境（NODE_ENV !== 'production'）保留原回退，本地行为完全不变；
- * - `next build` 期（NEXT_PHASE=phase-production-build）不抛错——构建期
- *   不持有 secret 是常态，运行时才强制；
+ * 现在的策略（R51，2026-12-05 安全审计：DEV_FALLBACK_SECRET 已删除，
+ * 仓库里不再留任何写死密钥）：
+ * - 缺失显式 secret 时生成一次性随机密钥（当前进程有效，重启即换）——
+ *   本地开发行为仍可用，session 不跨重启保留；
+ * - `next build` 期（NEXT_PHASE=phase-production-build）同样用随机密钥，
+ *   构建期不持有 secret 是常态，运行时才强制；
  * - 生产运行期（next start / node 直跑）四个来源全部缺失时直接抛错——
  *   拒绝启动好过带着公开密钥裸奔。
+ * 随机源用 Web Crypto（globalThis.crypto），本文件会被编进 edge 运行时，
+ *   不得改用 node:crypto。
  */
-const DEV_FALLBACK_SECRET = 'navhub-session-secret-dev-default-32-chars-long-auth-key'
 const IS_PRODUCTION = process.env.NODE_ENV === 'production'
 // next build 期间 Next 会置该变量；此阶段不强制 secret（见上方注释）
 const IS_NEXT_BUILD = process.env.NEXT_PHASE === 'phase-production-build'
@@ -149,7 +193,14 @@ if (IS_PRODUCTION && !IS_NEXT_BUILD && !explicitSecret) {
   )
 }
 
-export const authSecret = explicitSecret || DEV_FALLBACK_SECRET
+/** 一次性随机密钥：32 字节 Web Crypto 随机数，hex 编码（64 字符）。 */
+function randomOneTimeSecret(): string {
+  const bytes = new Uint8Array(32)
+  globalThis.crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export const authSecret = explicitSecret || randomOneTimeSecret()
 
 if (!process.env.AUTH_SECRET) {
   process.env.AUTH_SECRET = authSecret
@@ -166,6 +217,7 @@ export interface SessionGovernance {
   passwordVersion?: number
 }
 
+// 从 JWT token 里抽出会话治理字段（sid、签发时间、密码版本），只取类型合法的字段
 export function sessionGovernanceFromToken(token: object): SessionGovernance {
   // 接受 object 而非直接依赖 JWT 类型：overlay/web 并存时 NextAuth 的模块增强
   // 可能解析到两份 JWT 声明，运行时形状则始终由本项目的 sid/issuedAt/版本字段构成。
@@ -177,14 +229,13 @@ export function sessionGovernanceFromToken(token: object): SessionGovernance {
   return governance
 }
 
-/** 对外导出的配置形状（auth-handler 的入参口径，顺带避免各处重复声明）。 */
-export type AuthConfigShape = NextAuthConfig
 
 export const authConfig = {
   secret: authSecret,
   trustHost: true,
   providers: [],
   callbacks: {
+    // 路由守卫：/admin 下按放行矩阵校验管理员身份，其余路径一律放行
     authorized({ auth, request: { nextUrl } }) {
       const isOnAdmin = nextUrl.pathname.startsWith('/admin')
 
@@ -195,6 +246,7 @@ export const authConfig = {
 
       return true
     },
+    // JWT 回调：同步 provider/角色/sub，签发 sid 与 issuedAt，校验密码版本；OAuth access_token 只留服务端，绝不写进 token
     async jwt({ token, user, account }) {
       // 不把 OAuth access_token 写进 JWT：token 只留服务端（见 lib/auth.ts 的
       // EncryptedServerTokenStore）。本 callbacks 被 proxy.ts 的 NextAuth 实例复用，
@@ -204,7 +256,9 @@ export const authConfig = {
       if (user) {
         // 与 lib/auth.ts 保持一致：不把 role 默认成 'admin'（否则等于绕过白名单）。
         token.role = (user as { role?: string }).role
-        token.sub = user.id || token.sub || 'admin'
+        // R57：删除 `|| 'admin'` 兜底。无 id 即不签发 sub（session 回调要求
+        // token.sub 存在才会放行，见下），绝不把无 id 用户变成凭证管理员。
+        token.sub = user.id || token.sub
         token.issuedAt = Date.now()
         const passwordVersion = (user as { passwordVersion?: number }).passwordVersion
         if (typeof passwordVersion === 'number' && Number.isInteger(passwordVersion) && passwordVersion >= 0) {
@@ -216,6 +270,7 @@ export const authConfig = {
       if (!token.sid) token.sid = globalThis.crypto.randomUUID()
       return token
     },
+    // Session 回调：把 token 的 id/角色/provider 同步到会话，并做 sid 与吊销核对；核对失败或无 sid 时返回无效会话（fail-closed）
     async session({ session, token }) {
       if (session?.user && token.sub) {
         ;(session.user as { id?: string }).id = token.sub

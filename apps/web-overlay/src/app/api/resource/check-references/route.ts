@@ -18,8 +18,12 @@ import { findResourceReferences } from '@/lib/resource-references'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
+/**
+ * POST /api/resource/check-references：查指定资源路径被哪些导航/站点引用。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

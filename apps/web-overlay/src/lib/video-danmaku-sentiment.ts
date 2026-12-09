@@ -1,6 +1,6 @@
 import type { VideoDanmakuItem } from '@/types/navigation'
 
-export interface DanmakuSentiment {
+interface DanmakuSentiment {
   polarity: 'positive' | 'neutral' | 'negative' | 'confusion'
   category: 'question' | 'blocked' | 'aha' | 'applause' | 'neutral'
   score: number // -1.0 to 1.0
@@ -8,7 +8,7 @@ export interface DanmakuSentiment {
   matchedKeywords: string[]
 }
 
-export interface ConfusionHotspot {
+interface ConfusionHotspot {
   timeSec: number
   startTimeSec: number
   endTimeSec: number

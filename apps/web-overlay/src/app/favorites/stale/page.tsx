@@ -32,9 +32,12 @@ import {
   type ArchivedFavoriteItem,
 } from '@/lib/favorites-archive'
 import { ResurfaceRow } from '@/components/resurface-row'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { Archive, History, Undo2 } from 'lucide-react'
 
+/**
+ * 好久没打开页：长期未访问的收藏与归档柜。
+ * 访问记录本机 + 云端合并。
+ */
 export default function StaleFavoritesPage() {
   const favorites = useFavorites()
   // 登录态（与接力卡云端同步同款判定）：只有登录用户才取云端 visits；
@@ -54,10 +57,12 @@ export default function StaleFavoritesPage() {
     [favorites, visits, visitsLoaded],
   )
 
+  // 重新打开收藏并记一次打开
   const handleReopen = (siteId: string) => {
     favorites.recordOpened(siteId)
   }
 
+  // 把收藏归档，本地写失败时提示
   const handleArchive = (item: ResurfacedFavorite) => {
     const next = archiveItems(archived, item, Date.now())
     if (!writeArchivedFavorites(next)) {
@@ -77,6 +82,7 @@ export default function StaleFavoritesPage() {
     setNotice(`已删除「${item.title}」，8 秒内可撤销，也可在回收站恢复`)
   }
 
+  // 从归档柜把收藏恢复回来（经导入链路）
   const handleRestore = (item: ArchivedFavoriteItem) => {
     const result = favorites.importJson(
       JSON.stringify({
@@ -114,7 +120,6 @@ export default function StaleFavoritesPage() {
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
-        <UserCenterNav />
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
             <History className="h-6 w-6 text-amber-500" aria-hidden />

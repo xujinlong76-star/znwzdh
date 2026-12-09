@@ -20,11 +20,13 @@ import { ok, fail, type Handler, type HandlerDeps } from "./shared.ts";
 const shanghaiDateFmt = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
 });
+// 按 Asia/Shanghai 时区把时间戳格式化为 YYYY-MM-DD 日期键。
 function briefDateKeyOf(ts: number): string {
   return shanghaiDateFmt.format(new Date(ts));
 }
 
 export const catalogHandlers = {
+// 列受控分面定义与各分面取值统计。
   async list_facets(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -39,6 +41,7 @@ export const catalogHandlers = {
     });
   },
 
+// 列类目；要计数时一条 GROUP BY 出各类的未删站点数。
   async list_categories(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -57,12 +60,14 @@ export const catalogHandlers = {
     return ok(cats.map((c) => ({ ...c, siteCount: counts.get(c.id) ?? 0 })));
   },
 
+// 返回仓储统计与宿主能力清单。
   async get_stats(deps: HandlerDeps, _args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
     return ok({ ...(await ctx.repo.stats()), capabilities: ctx.capabilities });
   },
 
+// 返回热度榜：按趋势分排序，附 7 日访问量与趋势分。
   async get_trending(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -83,6 +88,7 @@ export const catalogHandlers = {
     });
   },
 
+// 列标签及使用计数，按 minCount 过滤、按 limit 截断。
   async list_tags(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");

@@ -24,6 +24,11 @@ export const SIDEBAR_SHORT_TITLES: Record<string, string> = {
   '运维与安全': '运维安全',
 }
 
+/**
+ * 取侧栏标题的短写映射：命中映射表用短标题，否则用原标题。
+ * @param title 原始标题
+ * @returns 侧栏显示的短标题
+ */
 export function sidebarShortTitle(title: string): string {
   return SIDEBAR_SHORT_TITLES[title] ?? title
 }

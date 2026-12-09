@@ -14,6 +14,7 @@ import {
   DEFAULT_GUARD,
   SsrfBlockedError,
   assertUrlShape,
+  defineTrustedHosts,
   guardedFetch,
   isBlockedIp,
   isBlockedIpv4,
@@ -21,6 +22,8 @@ import {
   isAlwaysBlockedIp,
   isTrustedHost,
   resolveAndCheck,
+  safeFetch,
+  safeFetchStream,
 } from "../src/ssrf.ts";
 
 // 环境无关性（2026-11-24）：DNS 劫持环境（VPN/TUN 网关合成地址）会把 *.invalid
@@ -35,8 +38,8 @@ vi.mock("node:dns/promises", async (importOriginal) => {
       if (hostname.endsWith(".invalid")) {
         return Promise.reject(Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" }));
       }
-      // 私网放行回归使用受控 DNS 响应，不访问外网，也不改动 /etc/hosts。
-      if (["private.example.test", "mixed.example.test"].includes(hostname)) {
+      // 私网放行回归与受信主机回归使用受控 DNS 响应，不访问外网，也不改动 /etc/hosts。
+      if (["private.example.test", "mixed.example.test", "trusted198.example.test", "trusted127.example.test", "trusted10.example.test", "trusted-public.example.test"].includes(hostname)) {
         return Promise.resolve(answers.get(hostname) ?? []);
       }
       return actual.lookup(hostname, options as never);
@@ -107,6 +110,11 @@ describe("IPv6 网段与内嵌 IPv4", () => {
     "fd12:3456::1", // 唯一本地
     "ff02::1", // 组播
     "2001:db8::1", // 文档
+    "2001:2::1", // 基准测试 2001:2::/48（2026-12-05 R76）
+    "2001:2:0:1::1", // 同上，/48 内另一地址
+    "2001:10::1", // ORCHID 2001:10::/28（2026-12-05 R76）
+    "2001:1f::1", // 同上，/28 上边界内
+    "2001:20::1", // ORCHIDv2 2001:20::/28（RFC 7343，见 R76 注释）
     "2002:7f00:1::1", // 6to4
     "2001:0:53aa::1", // Teredo
     "64:ff9b::7f00:1", // NAT64 内嵌 127.0.0.1
@@ -124,6 +132,9 @@ describe("IPv6 网段与内嵌 IPv4", () => {
     expect(isBlockedIpv6("2606:4700:4700::1111")).toBe(false);
     expect(isBlockedIpv6("2a00:1450:4001:80f::200e")).toBe(false);
     expect(isBlockedIpv6("fe7f::1")).toBe(false);
+    // R76 边界外：2001:3::/48 与 2001:30::/28 之外均不拦
+    expect(isBlockedIpv6("2001:3::1")).toBe(false);
+    expect(isBlockedIpv6("2001:30::1")).toBe(false);
   });
 
   it("解析不了的串按 fail-closed 处理", () => {
@@ -188,6 +199,8 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
     ["64:ff9b:1::169.254.169.254", true],
     ["64:ff9b:1::a9fe:a9fe", true],
     ["64:ff9b::8.8.8.8", false],
+    ["2002:7f00:1::1", true],
+    ["2001:0:7f00:1::1", true],
     ["::ffff:8.8.8.8", false],
     ["fd12:3456::1", false],
     ["not-an-ip", true],
@@ -204,6 +217,12 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
       reason: "blocked-ip",
     });
     for (const ip of ["::a9fe:a9fe", "64:ff9b::a9fe:a9fe", "64:ff9b:1::a9fe:a9fe"]) {
+      await expect(resolveAndCheck(new URL(`http://[${ip}]/`), opts)).rejects.toMatchObject({
+        name: "SsrfBlockedError",
+        reason: "blocked-ip",
+      });
+    }
+    for (const ip of ["2002:7f00:1::1", "2001:0:7f00:1::1"]) {
       await expect(resolveAndCheck(new URL(`http://[${ip}]/`), opts)).rejects.toMatchObject({
         name: "SsrfBlockedError",
         reason: "blocked-ip",
@@ -237,30 +256,60 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
   );
 });
 
-describe("trustedHosts 精确主机名白名单（U-284）", () => {
+describe("trustedHosts 精确主机名白名单（U-284，2026-12-05 R67 改后语义）", () => {
   // 背景：本机出口网关把外域名解析到合成地址 198.18.246.x（198.18.0.0/15
-  // 基准测试段），无白名单时 resolveAndCheck 全拦。白名单只跳过 DNS-IP
-  // 校验，协议/端口/凭证/重定向逐跳校验一律保留。
-  // 环境无关写法：白名单命中时根本不做 DNS；未命中时只断言抛
-  // SsrfBlockedError，不限定 reason（本机是 blocked-ip，外网是 dns-failure）。
+  // 基准测试段），无白名单时 resolveAndCheck 全拦。R67 起白名单只豁免
+  // 198.18/15 一段：信任主机仍做 DNS 解析与 IP 校验，校验通过的解析结果
+  // 返回供连接级 pinning；其它受保护地址照常拒绝。协议/端口/凭证/重定向
+  // 逐跳校验一律保留。白名单只能经 defineTrustedHosts() 显式构造（品牌类型），
+  // 全仓唯一合法调用方是热榜刷新。
+  // 环境无关写法：受控 DNS 响应由文件顶部的 lookup 桩提供，不依赖本机 DNS；
+  // 未命中时只断言抛 SsrfBlockedError，不限定 reason。
 
   it("isTrustedHost 只认精确主机名（大小写不敏感，无后缀/通配）", () => {
-    const list = ["weibo.com"];
+    const list = defineTrustedHosts(["weibo.com"]);
     expect(isTrustedHost("weibo.com", list)).toBe(true);
     expect(isTrustedHost("WEIBO.COM", list)).toBe(true);
     expect(isTrustedHost("sub.weibo.com", list)).toBe(false);
     expect(isTrustedHost("evil-weibo.com", list)).toBe(false);
     expect(isTrustedHost("weibo.com.evil.com", list)).toBe(false);
     expect(isTrustedHost("weibo.com", undefined)).toBe(false);
-    expect(isTrustedHost("weibo.com", [])).toBe(false);
+    expect(isTrustedHost("weibo.com", defineTrustedHosts([]))).toBe(false);
   });
 
-  it("白名单主机：跳过 DNS-IP 校验，不抛错", async () => {
-    const ips = await resolveAndCheck(new URL("https://weibo.com/ajax/side/hotSearch"), {
+  it("白名单主机：仍解析校验，198.18/15 豁免并返回 IP 供钉扎", async () => {
+    answers.set("trusted198.example.test", [{ address: "198.18.246.9", family: 4 }]);
+    const ips = await resolveAndCheck(new URL("https://trusted198.example.test/ajax/side/hotSearch"), {
       ...DEFAULT_GUARD,
-      trustedHosts: ["weibo.com"],
+      trustedHosts: defineTrustedHosts(["trusted198.example.test"]),
     });
-    expect(ips).toEqual([]);
+    expect(ips).toEqual(["198.18.246.9"]);
+  });
+
+  it("白名单主机：解析到公网 IP 时同样返回该 IP（不再返回空数组不钉扎）", async () => {
+    answers.set("trusted-public.example.test", [{ address: "93.184.216.34", family: 4 }]);
+    const ips = await resolveAndCheck(new URL("https://trusted-public.example.test/"), {
+      ...DEFAULT_GUARD,
+      trustedHosts: defineTrustedHosts(["trusted-public.example.test"]),
+    });
+    expect(ips).toEqual(["93.184.216.34"]);
+  });
+
+  it("白名单主机：解析到环回/私网时照常拒绝（信任不是免检）", async () => {
+    answers.set("trusted127.example.test", [{ address: "127.0.0.1", family: 4 }]);
+    await expect(
+      resolveAndCheck(new URL("https://trusted127.example.test/"), {
+        ...DEFAULT_GUARD,
+        trustedHosts: defineTrustedHosts(["trusted127.example.test"]),
+      }),
+    ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "blocked-ip" });
+    answers.set("trusted10.example.test", [{ address: "10.0.0.8", family: 4 }]);
+    await expect(
+      resolveAndCheck(new URL("https://trusted10.example.test/"), {
+        ...DEFAULT_GUARD,
+        trustedHosts: defineTrustedHosts(["trusted10.example.test"]),
+      }),
+    ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "blocked-ip" });
   });
 
   it("未列名主机：仍走 DNS 校验，解析失败也 fail-closed", async () => {
@@ -269,7 +318,7 @@ describe("trustedHosts 精确主机名白名单（U-284）", () => {
     await expect(
       resolveAndCheck(new URL("https://nonexistent.invalid/"), {
         ...DEFAULT_GUARD,
-        trustedHosts: ["weibo.com"],
+        trustedHosts: defineTrustedHosts(["weibo.com"]),
       }),
     ).rejects.toThrow(SsrfBlockedError);
     await expect(
@@ -281,25 +330,27 @@ describe("trustedHosts 精确主机名白名单（U-284）", () => {
     await expect(
       resolveAndCheck(new URL("http://198.18.246.9/"), {
         ...DEFAULT_GUARD,
-        trustedHosts: ["198.18.246.9"],
+        trustedHosts: defineTrustedHosts(["198.18.246.9"]),
       }),
     ).rejects.toThrow(SsrfBlockedError);
   });
 
-  it("guardedFetch 全程走白名单：不做 DNS-IP 校验，响应照常返回", async () => {
-    // 用 localhost 的精确白名单验证完整调用路径；命中后不执行 dns.lookup，
-    // 由 Node 按显式信任的主机名完成连接（不再依赖可被全局桩替换的 fetch）。
+  it("guardedFetch 全程走白名单：解析校验后钉住解析 IP，响应照常返回", async () => {
+    // 受信主机解析到 127.0.0.1（受控 DNS 桩），allowPrivateNetworks 下放行，
+    // 校验通过的首个 IP 被钉到本次连接；本地服务器即在该地址上监听。
+    answers.set("trusted127.example.test", [{ address: "127.0.0.1", family: 4 }]);
     const server = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
     });
-    await new Promise<void>((resolve) => server.listen(0, resolve));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const port = (server.address() as { port: number }).port;
     try {
-      const res = await guardedFetch(`http://localhost:${port}/ajax/side/hotSearch`, {
+      const res = await guardedFetch(`http://trusted127.example.test:${port}/ajax/side/hotSearch`, {
         ...DEFAULT_GUARD,
         timeoutMs: 2000,
-        trustedHosts: new Set(["localhost"]),
+        allowPrivateNetworks: true,
+        trustedHosts: defineTrustedHosts(["trusted127.example.test"]),
       });
       expect(res.status).toBe(200);
       expect(res.body).toContain("ok");
@@ -319,5 +370,228 @@ describe("trustedHosts 精确主机名白名单（U-284）", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("guardedFetch 逐跳执行 allowedHosts 与 allowedPorts（2026-12-05 R66）", () => {
+  // 背景：此前 runGuardedFetch 全程不调 isHostAllowed，FetchGuardOptions 公开了
+  // allowedHosts 字段却静默忽略；且无 allowedPorts 概念。修复后两项都在循环头
+  // 逐跳执行，与 safeFetch 同口径（parity 由 ssrf-parity.test.ts 与本文件共守）。
+  // 端口默认：guardedFetch 不设白名单（只拦 BLOCKED_PORTS）——调用方抓任意站点
+  // URL 时 8080/8443 等合法端口必须可达（ai.test.ts 本地随机端口回归即为此作证）；
+  // 显式传入 allowedPorts 时才收紧。
+
+  it("allowedHosts 未命中时在 DNS 之前就拒绝（不发网络包）", async () => {
+    await expect(
+      guardedFetch("https://not-in-list.example/", {
+        ...DEFAULT_GUARD,
+        timeoutMs: 1500,
+        allowedHosts: ["api.github.com"],
+      }),
+    ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "host_not_allowed" });
+    await expect(
+      safeFetch("https://not-in-list.example/", {
+        timeoutMs: 1500,
+        allowedHosts: ["api.github.com"],
+      }),
+    ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "host_not_allowed" });
+  });
+
+  it("allowedHosts 命中时放行判断，本地服务器照常返回", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("hello");
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const res = await guardedFetch(`http://127.0.0.1:${port}/`, {
+        ...DEFAULT_GUARD,
+        timeoutMs: 2000,
+        allowPrivateNetworks: true,
+        allowedHosts: ["127.0.0.1"],
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toBe("hello");
+    } finally {
+      await new Promise<void>((r) => server.close(r));
+    }
+  });
+
+  it("重定向到白名单外主机时逐跳拦截（不跟随、不发包）", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(302, { location: "https://example.com/evil" });
+      res.end();
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      await expect(
+        guardedFetch(`http://127.0.0.1:${port}/start`, {
+          ...DEFAULT_GUARD,
+          timeoutMs: 2000,
+          allowPrivateNetworks: true,
+          allowedHosts: ["127.0.0.1"],
+        }),
+      ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "host_not_allowed" });
+    } finally {
+      await new Promise<void>((r) => server.close(r));
+    }
+  });
+
+  it("allowedPorts 显式传入时逐跳强制执行", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200);
+      res.end("hello");
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      // 随机端口不在 [80, 443] 内：拒绝，且 reason 与 safeFetch 默认行为一致
+      await expect(
+        guardedFetch(`http://127.0.0.1:${port}/`, {
+          ...DEFAULT_GUARD,
+          timeoutMs: 2000,
+          allowPrivateNetworks: true,
+          allowedPorts: [80, 443],
+        }),
+      ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "port_not_allowed" });
+      // 显式 null = 不设白名单：照常返回（与旧默认行为一致）
+      const res = await guardedFetch(`http://127.0.0.1:${port}/`, {
+        ...DEFAULT_GUARD,
+        timeoutMs: 2000,
+        allowPrivateNetworks: true,
+        allowedPorts: null,
+      });
+      expect(res.status).toBe(200);
+    } finally {
+      await new Promise<void>((r) => server.close(r));
+    }
+  });
+
+  it("不传 allowedPorts 时默认不设白名单（本地随机端口回归）", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200);
+      res.end("hello");
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const res = await guardedFetch(`http://127.0.0.1:${port}/`, {
+        ...DEFAULT_GUARD,
+        timeoutMs: 2000,
+        allowPrivateNetworks: true,
+      });
+      expect(res.status).toBe(200);
+    } finally {
+      await new Promise<void>((r) => server.close(r));
+    }
+  });
+});
+
+describe("重定向状态码口径（2026-12-05 R73）", () => {
+  // 只有 301/302/303/307/308 才跟随；304/305 等按终态返回，不跟随。
+  // safeFetch 与 guardedFetch 对齐；流式端点（safeFetchStream）拒绝一切 3xx。
+  async function redirectServer(): Promise<{ base: string; hits: string[]; close: () => Promise<void> }> {
+    const hits: string[] = [];
+    const server = createServer((req, res) => {
+      hits.push(req.url ?? "");
+      const path = req.url ?? "";
+      if (path === "/s301") { res.writeHead(301, { location: "/final" }); res.end(); return; }
+      if (path === "/s304") { res.writeHead(304, { location: "/final" }); res.end(); return; }
+      if (path === "/s305") { res.writeHead(305, { location: "/final" }); res.end(); return; }
+      if (path === "/s301-noloc") { res.writeHead(301); res.end(); return; }
+      if (path === "/s304-noloc") { res.writeHead(304); res.end(); return; }
+      if (path === "/final") { res.writeHead(200, { "content-type": "text/plain" }); res.end("final"); return; }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    return {
+      base: `http://127.0.0.1:${port}`,
+      hits,
+      close: () => new Promise<void>((r) => server.close(r)),
+    };
+  }
+  const guard = { ...DEFAULT_GUARD, timeoutMs: 2000, allowPrivateNetworks: true };
+
+  it("guardedFetch：301 跟随，304/305 按终态返回（不跟随）", async () => {
+    const { base, hits, close } = await redirectServer();
+    try {
+      const r301 = await guardedFetch(base + "/s301", guard);
+      expect(r301.status).toBe(200);
+      expect(r301.body).toBe("final");
+      expect(hits).toEqual(["/s301", "/final"]);
+      hits.length = 0;
+      const r304 = await guardedFetch(base + "/s304", guard);
+      expect(r304.status).toBe(304);
+      expect(hits).toEqual(["/s304"]);
+      hits.length = 0;
+      const r305 = await guardedFetch(base + "/s305", guard);
+      expect(r305.status).toBe(305);
+      expect(hits).toEqual(["/s305"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("safeFetch：301 跟随，304 按终态返回", async () => {
+    const { base, hits, close } = await redirectServer();
+    try {
+      const r301 = await safeFetch(base + "/s301", { ...guard, allowedPorts: null });
+      expect(r301.status).toBe(200);
+      expect(new TextDecoder().decode(r301.body)).toBe("final");
+      expect(hits).toEqual(["/s301", "/final"]);
+      hits.length = 0;
+      const r304 = await safeFetch(base + "/s304", { ...guard, allowedPorts: null });
+      expect(r304.status).toBe(304);
+      expect(hits).toEqual(["/s304"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("重定向状态缺 Location 时两者都抛错（不再静默按正常响应返回）", async () => {
+    const { base, close } = await redirectServer();
+    try {
+      await expect(guardedFetch(base + "/s301-noloc", guard)).rejects.toThrow(/Location/);
+      await expect(safeFetch(base + "/s301-noloc", { ...guard, allowedPorts: null })).rejects.toThrow(
+        SsrfBlockedError,
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("无 Location 的 304 按终态返回（不抛错）", async () => {
+    const { base, hits, close } = await redirectServer();
+    try {
+      const r = await guardedFetch(base + "/s304-noloc", guard);
+      expect(r.status).toBe(304);
+      expect(hits).toEqual(["/s304-noloc"]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("流式与缓冲出口的方法校验（2026-12-05 R72）", () => {
+  it("safeFetchStream 拒绝 TRACE/CONNECT 等方法（DNS 之前就拦，不发包）", async () => {
+    await expect(safeFetchStream("https://example.com/", { method: "TRACE" })).rejects.toMatchObject({
+      name: "SsrfBlockedError",
+      reason: "method",
+    });
+    await expect(safeFetchStream("https://example.com/", { method: "CONNECT" })).rejects.toMatchObject({
+      name: "SsrfBlockedError",
+      reason: "method",
+    });
+  });
+
+  it("safeFetch 同样拒绝非法方法", async () => {
+    await expect(safeFetch("https://example.com/", { method: "OPTIONS" })).rejects.toMatchObject({
+      name: "SsrfBlockedError",
+      reason: "method",
+    });
   });
 });

@@ -11,10 +11,10 @@ import type { WorkspaceId } from '@/components/workspace-filter'
 export type { WorkspaceId }
 
 /** 生活与娱乐泛类目（默认折叠、非短剧场景隐藏） */
+// 2026-12-02 分类树结构调整：公共服务空根并入消费生活，清单同步去掉 reg-public-services。
 export const LIFESTYLE_CATEGORY_IDS = [
   'reg-entertainment',
   'reg-consumer-life',
-  'reg-public-services',
 ] as const
 
 /** 短剧分类上下文（影音娱乐 / 短剧） */
@@ -30,7 +30,8 @@ export interface CategoryGroup {
   collapsible?: boolean
 }
 
-/** 侧栏分组小标题：覆盖 navigation.json 的 14 个一级类目，不重不漏 */
+/** 侧栏分组小标题：覆盖 navigation.json 的 11 个一级类目，不重不漏 */
+// 2026-12-02：运维与安全/学术科研/公共服务三空根并入合并根，分组同步去掉对应 id。
 export const CATEGORY_GROUPS: CategoryGroup[] = [
   {
     id: 'creation',
@@ -39,7 +40,6 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
       'reg-ai-tools',
       'reg-frontend-development',
       'reg-backend-and-cloud',
-      'reg-devops-and-security',
       'reg-developer-resources',
       'reg-design-and-creative',
     ],
@@ -50,7 +50,6 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     categoryIds: [
       'reg-office-productivity',
       'reg-learning-growth',
-      'reg-academic-research',
       'reg-news-and-media',
     ],
   },
@@ -63,7 +62,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
   { id: 'short-drama', label: '短剧', categoryIds: ['reg-short-drama'] },
 ]
 
-export interface WorkspacePreset {
+interface WorkspacePreset {
   featuredCategoryIds: string[]
   hiddenCategoryIds: string[]
   collapseLifestyleByDefault: boolean
@@ -74,7 +73,7 @@ export interface WorkspacePreset {
 export const WORKSPACE_PRESETS: Record<WorkspaceId, WorkspacePreset> = {
   all: { featuredCategoryIds: [], hiddenCategoryIds: [], collapseLifestyleByDefault: true },
   ai: {
-    featuredCategoryIds: ['reg-ai-tools', 'reg-academic-research'],
+    featuredCategoryIds: ['reg-ai-tools', 'reg-learning-growth'],
     hiddenCategoryIds: [...LIFESTYLE_CATEGORY_IDS, 'reg-short-drama'],
     collapseLifestyleByDefault: true,
   },
@@ -82,7 +81,6 @@ export const WORKSPACE_PRESETS: Record<WorkspaceId, WorkspacePreset> = {
     featuredCategoryIds: [
       'reg-frontend-development',
       'reg-backend-and-cloud',
-      'reg-devops-and-security',
       'reg-developer-resources',
       'reg-ai-tools',
     ],
@@ -101,6 +99,11 @@ export const WORKSPACE_PRESETS: Record<WorkspaceId, WorkspacePreset> = {
   },
 }
 
+/**
+ * 解析工作区预设：取对应工作区的预设，未知工作区用 all；定制项优先于预设默认值。
+ * @param workspace 工作区 id
+ * @returns 解析后的工作区预设
+ */
 export function resolveWorkspacePreset(workspace: WorkspaceId): WorkspacePreset {
   const base = WORKSPACE_PRESETS[workspace] ?? WORKSPACE_PRESETS.all
   const c = base.customization
@@ -111,6 +114,7 @@ export function resolveWorkspacePreset(workspace: WorkspaceId): WorkspacePreset 
   }
 }
 
+// 规范化工作区 id：只认约定的 5 个值，其余返回 'all'
 export function normalizeWorkspaceId(value: unknown): WorkspaceId {
   const ids: WorkspaceId[] = ['all', 'dev', 'design', 'ai', 'efficiency']
   return typeof value === 'string' && (ids as string[]).includes(value) ? (value as WorkspaceId) : 'all'
@@ -119,6 +123,7 @@ export function normalizeWorkspaceId(value: unknown): WorkspaceId {
 export const DEFAULT_WORKSPACE_STORAGE_KEY = 'navhub.default-workspace.v1'
 export const DRAMA_OPT_IN_STORAGE_KEY = 'navhub.drama-hotlist-optin.v1'
 
+// 读默认工作区：读不到或异常返回 'all'
 export function readDefaultWorkspace(storage: { getItem(k: string): string | null }): WorkspaceId {
   try {
     return normalizeWorkspaceId(storage.getItem(DEFAULT_WORKSPACE_STORAGE_KEY))
@@ -127,6 +132,7 @@ export function readDefaultWorkspace(storage: { getItem(k: string): string | nul
   }
 }
 
+// 写默认工作区：写失败静默
 export function writeDefaultWorkspace(
   workspace: WorkspaceId,
   storage: { setItem(k: string, v: string): void },
@@ -138,6 +144,7 @@ export function writeDefaultWorkspace(
   }
 }
 
+// 读短剧热榜是否已选择加入：存储值为 '1' 即已加入，异常返回 false
 export function readDramaHotlistOptIn(storage: { getItem(k: string): string | null }): boolean {
   try {
     return storage.getItem(DRAMA_OPT_IN_STORAGE_KEY) === '1'
@@ -146,6 +153,7 @@ export function readDramaHotlistOptIn(storage: { getItem(k: string): string | nu
   }
 }
 
+// 写短剧热榜选择加入：加入时存 '1'，退出时删键，写失败静默
 export function writeDramaHotlistOptIn(
   enabled: boolean,
   storage: { setItem(k: string, v: string): void; removeItem(k: string): void },
@@ -158,14 +166,17 @@ export function writeDramaHotlistOptIn(
   }
 }
 
+// 判断分类是否为生活类分类
 export function isLifestyleCategory(id: string): boolean {
   return (LIFESTYLE_CATEGORY_IDS as readonly string[]).includes(id)
 }
 
+// 判断分类是否为短剧语境分类
 export function isDramaContextCategory(id: string): boolean {
   return (DRAMA_CONTEXT_CATEGORY_IDS as readonly string[]).includes(id)
 }
 
+// 判断是否允许展示短剧内容：用户已选择加入，或当前处于短剧语境分类
 export function dramaExposureAllowed(input: {
   inDramaCategoryContext: boolean
   diyOptIn: boolean
@@ -186,7 +197,7 @@ export function collectDramaContextSectionIds(
   return ids
 }
 
-export interface SidebarGroupsResult {
+interface SidebarGroupsResult {
   groups: CategoryGroup[]
   featuredCategoryIds: string[]
   collapsedGroupIds: string[]

@@ -8,7 +8,7 @@
  *
  * 纯函数化之后：输入同步结果，输出语气与文案。测试直接断言五种分支。
  */
-export type SyncTone = 'syncing' | 'success' | 'error' | 'hidden'
+type SyncTone = 'syncing' | 'success' | 'error' | 'hidden'
 
 export interface SyncBannerInput {
   /** 是否正在同步。可选：调用方常常直接传同步结果（它本身没有 syncing 字段） */
@@ -28,7 +28,7 @@ export interface SyncBannerInput {
   retryable?: boolean
 }
 
-export interface SyncBanner {
+interface SyncBanner {
   tone: SyncTone
   text: string
 }

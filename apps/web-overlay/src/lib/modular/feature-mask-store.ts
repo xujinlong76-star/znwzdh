@@ -40,6 +40,10 @@ export interface CardElementsMask {
   showTags: boolean // 是否显示 #标签
   showQuickLookBadge: boolean // 是否显示 Space 速览角标
   showPinnedBadge: boolean // 是否显示 📌 已置顶 / 自适应热度角标
+  // 展示视图分层（Phase 2 新增）：是否显示健康状态。旧版掩码没有这一维，
+  // resolver 的 healthMode（badge/dot/none）是派生渲染态，偏好本身落在这里，
+  // 与 showDescription/showTags 同口径（默认 true，脏值回退 true）。
+  showHealth: boolean // 是否显示站点健康徽标 / 健康圆点
 }
 
 export interface FeatureMaskState {
@@ -53,7 +57,7 @@ export interface FeatureMaskState {
   bypassMaskTemporarily: boolean // 临时透视完整版（不丢失掩码配置）
 }
 
-export interface UserFeatureMaskStore extends FeatureMaskState {
+interface UserFeatureMaskStore extends FeatureMaskState {
   removeFeature: (item: Omit<TrashItem, 'deletedAt'> & { deletedAt?: number }) => void
   restoreFeature: (id: string) => TrashItem | null
   undoLastRemove: () => TrashItem | null
@@ -66,7 +70,7 @@ export interface UserFeatureMaskStore extends FeatureMaskState {
 export const FEATURE_MASK_STORAGE_KEY = 'navhub_feature_mask_v1'
 export const NAV_PRUNED_IDS_KEY = 'nav_pruned_ids'
 
-export interface FeatureCatalogDefinition {
+interface FeatureCatalogDefinition {
   id: string
   level: FeatureGranularityLevel
   title: string
@@ -152,6 +156,14 @@ export const L3_MICRO_CATALOG: readonly (FeatureCatalogDefinition & {
     parentTitle: 'L3 卡片内部微结构',
   },
   {
+    id: 'micro:showHealth',
+    elementKey: 'showHealth',
+    level: 'L3_MICRO',
+    title: '站点健康状态',
+    description: '显示站点巡检健康徽标（卡片/清单/社论）或健康圆点（启动台/目录）；关闭后不渲染任何健康信息',
+    parentTitle: 'L3 卡片内部微结构',
+  },
+  {
     id: 'micro:showQuickLookBadge',
     elementKey: 'showQuickLookBadge',
     level: 'L3_MICRO',
@@ -212,6 +224,7 @@ export const DEFAULT_CARD_ELEMENTS: CardElementsMask = {
   showTags: true,
   showQuickLookBadge: true,
   showPinnedBadge: true,
+  showHealth: true,
 }
 
 export const DEFAULT_FEATURE_MASK_STATE: FeatureMaskState = {
@@ -259,6 +272,7 @@ export function normalizeFeatureId(id: string, level?: FeatureGranularityLevel):
   }
 }
 
+// 去掉功能 id 的层级前缀（mod:/cat:/sub:/site:/micro:/feat:）
 export function stripFeaturePrefix(id: string): string {
   return String(id || '').replace(/^(mod|cat|sub|site|micro|feat):/, '')
 }
@@ -267,6 +281,7 @@ let currentState: FeatureMaskState = { ...DEFAULT_FEATURE_MASK_STATE }
 let isInitialized = false
 const listeners = new Set<() => void>()
 
+// 通知全部功能遮罩监听方（状态已变）
 function emitChange() {
   for (const listener of listeners) {
     listener()
@@ -301,6 +316,11 @@ function syncPrunedAttributeAndLightweightStorage(state: FeatureMaskState) {
   }
 }
 
+/**
+ * 清洗加载到的遮罩状态：非法值回默认态；隐藏列表去重并规范化 id；回收站只留字段齐全的条目并按删除时间倒序。
+ * @param raw 待清洗的原始状态
+ * @returns 清洗后的遮罩状态
+ */
 function sanitizeLoadedState(raw: unknown): FeatureMaskState {
   if (!raw || typeof raw !== 'object') {
     return {
@@ -329,6 +349,8 @@ function sanitizeLoadedState(raw: unknown): FeatureMaskState {
     showTags: typeof ce.showTags === 'boolean' ? ce.showTags : true,
     showQuickLookBadge: typeof ce.showQuickLookBadge === 'boolean' ? ce.showQuickLookBadge : true,
     showPinnedBadge: typeof ce.showPinnedBadge === 'boolean' ? ce.showPinnedBadge : true,
+    // 旧版掩码没有 showHealth：缺省/脏值一律回退 true（与 V2 字段口径一致）。
+    showHealth: typeof ce.showHealth === 'boolean' ? ce.showHealth : true,
   }
 
   const trashBin: TrashItem[] = Array.isArray(obj.trashBin)
@@ -361,6 +383,10 @@ function sanitizeLoadedState(raw: unknown): FeatureMaskState {
   }
 }
 
+/**
+ * 加载功能遮罩状态：服务端渲染返回内存态；localStorage 无记录或解析失败回默认态，并同步已裁剪 id 属性。
+ * @returns 功能遮罩状态
+ */
 export function loadFeatureMaskState(): FeatureMaskState {
   if (typeof window === 'undefined') {
     return currentState
@@ -386,6 +412,7 @@ export function loadFeatureMaskState(): FeatureMaskState {
   return currentState
 }
 
+// 持久化遮罩状态：更新内存态、写 localStorage、同步裁剪属性并通知监听方
 function persistState(next: FeatureMaskState) {
   currentState = next
   isInitialized = true
@@ -400,6 +427,7 @@ function persistState(next: FeatureMaskState) {
   emitChange()
 }
 
+// 取功能遮罩快照：未初始化时先加载一次
 export function getFeatureMaskSnapshot(): FeatureMaskState {
   if (!isInitialized && typeof window !== 'undefined') {
     return loadFeatureMaskState()
@@ -407,10 +435,16 @@ export function getFeatureMaskSnapshot(): FeatureMaskState {
   return currentState
 }
 
+// 取服务端渲染用的遮罩快照：永远返回默认态（不读浏览器存储）
 export function getServerFeatureMaskSnapshot(): FeatureMaskState {
   return DEFAULT_FEATURE_MASK_STATE
 }
 
+/**
+ * 订阅功能遮罩变化：返回取消订阅函数。
+ * @param listener 变化回调
+ * @returns 取消订阅函数
+ */
 export function subscribeFeatureMask(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
@@ -508,6 +542,7 @@ export function restoreFeatureToMask(id: string): TrashItem | null {
   const targetTrash =
     state.trashBin.find((t) => t.id === id || stripFeaturePrefix(t.id) === rawStripped) || null
 
+  // 候选 id 是否匹配目标：原值相等，或去前缀后相等
   const matchId = (candidate: string) =>
     candidate === id || stripFeaturePrefix(candidate) === rawStripped
 
@@ -636,6 +671,7 @@ export function setCompactCapsuleCardMask(enabled: boolean): void {
   }
 }
 
+// 临时绕过功能遮罩：值不变时不写不通知
 export function setBypassFeatureMaskTemporarily(bypass: boolean): void {
   const state = getFeatureMaskSnapshot()
   if (state.bypassMaskTemporarily === bypass) return
@@ -713,31 +749,35 @@ export function isModulePruned(state: FeatureMaskState, moduleId: string): boole
   return state.hiddenModules.includes(norm)
 }
 
+// 分类是否被裁剪：临时绕过时一律不算裁剪；规范化 id 与原始 id 任一命中即算
 export function isCategoryPruned(state: FeatureMaskState, categoryId: string): boolean {
   if (state.bypassMaskTemporarily) return false
   const norm = normalizeFeatureId(categoryId, 'L2_CATEGORY')
   return state.hiddenCategories.includes(norm) || state.hiddenCategories.includes(categoryId)
 }
 
+// 子分类是否被裁剪：临时绕过时一律不算裁剪；规范化 id 与原始 id 任一命中即算
 export function isSubcategoryPruned(state: FeatureMaskState, subCategoryId: string): boolean {
   if (state.bypassMaskTemporarily) return false
   const norm = normalizeFeatureId(subCategoryId, 'L2_SUBCATEGORY')
   return state.hiddenSubcategories.includes(norm) || state.hiddenSubcategories.includes(subCategoryId)
 }
 
+// 站点是否被裁剪：临时绕过时一律不算裁剪；规范化 id 与原始 id 任一命中即算
 export function isSitePruned(state: FeatureMaskState, siteId: string): boolean {
   if (state.bypassMaskTemporarily) return false
   const norm = normalizeFeatureId(siteId, 'L3_SITE')
   return state.hiddenSites.includes(norm) || state.hiddenSites.includes(siteId)
 }
 
+// 功能是否被裁剪：临时绕过时一律不算裁剪；按规范化 id 命中判定
 export function isFeaturePruned(state: FeatureMaskState, featureId: string): boolean {
   if (state.bypassMaskTemporarily) return false
   const norm = normalizeFeatureId(featureId, 'L4_FEATURE')
   return state.hiddenFeatures.includes(norm)
 }
 
-export interface PrunedSearchRecallResult {
+interface PrunedSearchRecallResult {
   count: number
   matchedTrashItems: TrashItem[]
   matchedPrunedSiteIds: string[]
@@ -829,6 +869,7 @@ interface FeatureMaskDerivedCache {
 
 let derivedCache: FeatureMaskDerivedCache | null = null
 
+// 取遮罩派生缓存：同状态直接返回缓存的 Set 索引与裁剪计数，否则重算
 function getFeatureMaskDerived(state: FeatureMaskState): FeatureMaskDerivedCache {
   if (derivedCache && derivedCache.state === state) return derivedCache
   const hiddenModuleSet = new Set(state.hiddenModules)
@@ -862,7 +903,7 @@ function getFeatureMaskDerived(state: FeatureMaskState): FeatureMaskDerivedCache
   return derivedCache
 }
 
-export interface CardFeatureMaskSnapshot {
+interface CardFeatureMaskSnapshot {
   effectiveCardElements: CardElementsMask
   tooltipsHidden: boolean
 }
@@ -874,6 +915,7 @@ const SERVER_CARD_MASK_SNAPSHOT: CardFeatureMaskSnapshot = {
 
 let cachedCardMaskSnapshot: CardFeatureMaskSnapshot = SERVER_CARD_MASK_SNAPSHOT
 
+// 取卡片级遮罩快照：仅当有效卡片元素或提示隐藏态变化时才生成新对象
 function getCardFeatureMaskSnapshot(): CardFeatureMaskSnapshot {
   const derived = getFeatureMaskDerived(getFeatureMaskSnapshot())
   if (

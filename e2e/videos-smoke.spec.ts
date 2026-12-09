@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revalidateWebCache } from './helpers';
 
 /**
  * 视频链路 E2E 冒烟（升级方案五.4——测试金字塔最大空洞的第一块砖）。
@@ -64,16 +65,44 @@ const seedDoc = {
   ],
 };
 
+async function seedVideos(req: import('@playwright/test').APIRequestContext) {
+  const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
+  {
+    // 基线播种后库内已有 2000+ 视频：整包替换 2 条会被缩水保护拦下（409）。
+    // 改为读现有文档、把种子分类并入后写回——不触发缩水，也不破坏基线数据。
+    const existing = await req.get(
+      `http://localhost:${apiPort}/api/storage?path=${encodeURIComponent(VIDEOS_PATH)}`,
+    );
+    const doc = existing.ok() ? await existing.json().catch(() => null) : null;
+    const items = Array.isArray(doc?.navigationItems) ? doc.navigationItems : [];
+    const seedItems = (seedDoc as { navigationItems: Array<{ id?: string }> }).navigationItems;
+    const merged = {
+      ...(doc && typeof doc === 'object' ? doc : {}),
+      navigationItems: [
+        // 种子分类置顶：列表默认只渲染首个分类，追加到末尾会让种子卡片不可见
+        ...seedItems,
+        ...items.filter((c: { id?: string }) => !seedItems.some((s) => s.id === c?.id)),
+      ],
+    };
+    const res = await req.put(`http://localhost:${apiPort}/api/storage`, {
+      data: { path: VIDEOS_PATH, content: JSON.stringify(merged) },
+    });
+    expect(res.status(), `种子写入失败: ${await res.text()}`).toBe(200);
+    // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
+    // （见 helpers.revalidateWebCache），否则种子卡片靠 60s 窗口才可见。
+    // /videos/player 必须一并失效：播放工作台按 id 选片读的是同一份
+    // 目录快照，只失效列表页时 player 仍可能拿旧快照选到别的视频
+    // （2026-12-09 CI 分片 3/4 实证：?id=e2e-video-1 渲染了 harvest 视频）。
+    await revalidateWebCache(req, ['/', '/videos', '/videos/player']);
+  }
+}
+
 test.beforeAll(async ({ playwright }) => {
   // 种子写进**中枢**的 /api/storage：/api/storage 是中枢路由，Web 侧没有
   // （此前打到 Web 的 404 HTML 页）。端口与 playwright.config 的 API_PORT 同源。
-  const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
   const req = await playwright.request.newContext();
   try {
-    const res = await req.put(`http://localhost:${apiPort}/api/storage`, {
-      data: { path: VIDEOS_PATH, content: JSON.stringify(seedDoc) },
-    });
-    expect(res.status(), `种子写入失败: ${await res.text()}`).toBe(200);
+    await seedVideos(req);
   } finally {
     await req.dispose();
   }
@@ -87,8 +116,35 @@ test.describe('视频链路冒烟', () => {
     await expect(page.locator('main#main-content h1').first()).toBeVisible({ timeout: 60_000 });
 
     // 数据到达才有的元素：分类统计。数字是独立 span（空格来自布局而非文本节点），
-    // 断言只能锚「门精选视频」这个不受拆分影响的子串
-    await expect(page.getByText('门精选视频').first()).toBeVisible({ timeout: 30_000 });
+    // 断言只能锚「门精选视频」这个不受拆分影响的子串。
+    // SSR 快照可能停在播种前且客户端补数迟滞（2026-12-09 P0b 分片 4 实测
+    // 30s 未出现）：与下方种子分类按钮同口径，有界重载等数据到达，断言不变。
+    await expect
+      .poll(
+        async () => {
+          if (await page.getByText('门精选视频').first().isVisible().catch(() => false)) return true;
+          await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+          return page.getByText('门精选视频').first().isVisible().catch(() => false);
+        },
+        { timeout: 90_000, intervals: [2_000] },
+      )
+      .toBe(true);
+    // 基线库已有 2000+ 视频：「全部」列表首批不含种子卡，先切到种子分类再断言。
+    // 种子分类按钮随数据到达才渲染（SSR 快照可能停在播种前）：有界重载等按钮出现
+    const catButton = page
+      .getByRole('navigation', { name: '按分类筛选视频' })
+      .getByRole('button', { name: /E2E 视频分类/ });
+    await expect
+      .poll(
+        async () => {
+          if (await catButton.isVisible().catch(() => false)) return true;
+          await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+          return catButton.isVisible().catch(() => false);
+        },
+        { timeout: 90_000, intervals: [2_000] },
+      )
+      .toBe(true);
+    await catButton.click();
     const cardButton = page.getByRole('button', { name: /MCP 实战第一课/ }).first();
     await expect(cardButton).toBeVisible({ timeout: 30_000 });
 
@@ -127,7 +183,10 @@ test.describe('视频链路冒烟', () => {
       if (!navigated && !(await cardButton.isVisible().catch(() => false))) break;
     }
     await expect(page).toHaveURL(/\/videos\/player\?id=e2e-video-1/, { timeout: 30_000 });
-    await expect(page.getByText('MCP 实战第一课', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    // 标题在 player 页多处出现（h1 + 相关推荐列表），getByText().first()
+    // 会命中推荐列表里的隐藏副本假红（2026-12-09 CI 实证 Received:
+    // hidden）。锚 h1 标题：选中种子视频的权威可见信号。
+    await expect(page.getByRole('heading', { name: 'MCP 实战第一课' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('a[href="/videos/v/e2e-video-1"]')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /B站换源:/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('link', { name: '返回视频中心' })).toBeVisible({ timeout: 30_000 });
@@ -160,17 +219,32 @@ test.describe('视频链路冒烟', () => {
   });
 
   test('/videos/player?id= 播放工作台：面板就绪且选中种子视频', async ({ page }) => {
-    await page.goto(`/videos/player?id=${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+    // 并行分片里别的用例可能在 beforeAll 之后改写视频库/顶掉快照，
+    // player 按 id 查不到种子会回落默认视频。自愈环：标题未出现就
+    // 重播种 + 再验证 + 重访，90s 内仍未出现才让下面的断言判红。
+    const seedTitle = page.getByRole('heading', { name: 'MCP 实战第一课' });
+    // 自愈预算必须小于用例 60s 超时，否则环没跑完就被用例超时截断
+    const healDeadline = Date.now() + 40_000;
+    for (;;) {
+      await page.goto(`/videos/player?id=${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+      if (await seedTitle.isVisible().catch(() => false)) break;
+      if (Date.now() > healDeadline) break;
+      await seedVideos(page.request).catch(() => {});
+      await page.waitForTimeout(1_000);
+    }
 
-    // 面板骨架：返回导航 + 快捷键指南按钮（真实 UI 文案是「快捷键指南 (?)」）
+    // 面板骨架：返回导航 + 快捷键指南按钮（真实 UI 文案是「快捷键指南 (?)」；
+    // 该按钮 max-md:hidden，移动端不渲染——按视口条件断言）
     await expect(page.getByRole('link', { name: '返回视频中心' })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: /快捷键指南/ })).toBeVisible({ timeout: 30_000 });
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      await expect(page.getByRole('button', { name: /快捷键指南/ })).toBeVisible({ timeout: 30_000 });
+    }
     // 种子视频被选中：面包屑出现标题，播放通道换源档位可读。
     // 注意：原断言等 /官方 WBI 直连/，该文案由解析接口返回的 source 决定
     // （activeEngineSource = parseResult?.source || 'auto'），本地/CI 无外网时
     // 必然回落到「自动优选 直连」，属不稳定断言。改为断言始终存在的换源档位按钮。
-    await expect(page.getByText('MCP 实战第一课', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'MCP 实战第一课' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /B站换源:/ })).toBeVisible({ timeout: 30_000 });
   });
 });

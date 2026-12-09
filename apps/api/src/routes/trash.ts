@@ -7,7 +7,9 @@ import type { FastifyPluginAsync } from "fastify";
 
 import { indexSite } from "../index-site.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册回收站路由：回收站列表、恢复与彻底删除（登录用户）
 export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -24,12 +26,11 @@ export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.post("/api/trash/:id/restore", { config: { scope: "write" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const deleted = await ctx.repo.getDeletedSite(id);
-    if (!deleted) { reply.code(404); return { error: "回收站中不存在该站点（可能已恢复或已永久删除）" }; }
+    if (!deleted) { return sendError(reply, 404, undefined, "回收站中不存在该站点（可能已恢复或已永久删除）"); }
 
     const clash = await ctx.repo.findSiteByUrl(deleted.url);
     if (clash) {
-      reply.code(409);
-      return { error: "同网址已存在新站点，无法恢复（可先删除新站点）", existingSiteId: clash.id };
+      return { ...sendError(reply, 409, undefined, "同网址已存在新站点，无法恢复（可先删除新站点）", undefined), existingSiteId: clash.id };
     }
 
     // 若原类目在软删期间已被物理删除，安全回退至未分类（防孤儿站点）
@@ -60,12 +61,10 @@ export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       });
     } catch (err) {
       req.log.error({ err, id }, "回收站恢复失败，事务已回滚");
-      reply.code(409);
-      return { error: "恢复失败：同网址或分类约束冲突，请刷新后重试" };
+      return sendError(reply, 409, undefined, "恢复失败：同网址或分类约束冲突，请刷新后重试");
     }
     if (!site) {
-      reply.code(404);
-      return { error: "站点已不存在（可能已被并发永久删除）" };
+      return sendError(reply, 404, undefined, "站点已不存在（可能已被并发永久删除）");
     }
     // 向量在软删期间保留，恢复即生效；保险起见重建一次（幂等）
     await indexSite(ctx, site.id, site.title, site.description ?? null, site.url);
@@ -77,7 +76,7 @@ export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.delete("/api/trash/:id", { config: { scope: "admin" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const deleted = await ctx.repo.getDeletedSite(id);
-    if (!deleted) { reply.code(404); return { error: "回收站中不存在该站点" }; }
+    if (!deleted) { return sendError(reply, 404, undefined, "回收站中不存在该站点"); }
 
     await ctx.repo.purgeSite(id);
     await ctx.vectors.remove([id]).catch(() => {

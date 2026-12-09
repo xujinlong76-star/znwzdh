@@ -36,11 +36,11 @@ export interface CopilotReplyBody extends CopilotChatResponse {
   code?: string
 }
 
-export type CopilotStreamOutcome =
+type CopilotStreamOutcome =
   | { mode: 'stream'; final: CopilotReplyBody }
   | { mode: 'json'; final: CopilotReplyBody }
 
-export interface CopilotStreamOptions {
+interface CopilotStreamOptions {
   thinking?: boolean
   signal?: AbortSignal
   onDelta?: (text: string) => void
@@ -109,6 +109,13 @@ function parseFrame(block: string): CopilotFrame | null {
   return parseCopilotFrame(dataLines.join('\n'))
 }
 
+/**
+ * 向 Copilot 中枢发流式对话：SSE 逐帧回调 onDelta/onReasoning，done 帧为终稿；非流式响应按 JSON 降级返回。
+ * @param message 用户消息
+ * @param history 本次携带的多轮对话历史
+ * @param options 流式回调与取消信号、thinking 开关
+ * @returns 流式结果（mode 区分 sse/json）与终稿
+ */
 export async function streamCopilotChat(
   message: string,
   history?: Array<{ role: string; content: string }>,

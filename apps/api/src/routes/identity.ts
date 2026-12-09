@@ -10,7 +10,9 @@ import type { AppContext } from "../context.ts";
 import { scopeSatisfies } from "../auth.ts";
 import { identityAllowed, isSafeAvatarUrl, resolveCanonicalIdentity } from "./shared.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
+import { sendError } from "../error-envelope.ts";
 
+// 注册身份路由：POST /api/users/sync（OAuth 登录后同步用户身份）
 export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -23,7 +25,7 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.post("/api/users/sync", async (req, reply) => {
     // 身份伪造面：开放模式保持历史行为；开启鉴权后必须带有效 token，
     // 否则任意调用方可冒用任意 provider:providerId 写入 users 表。
-    if (!identityAllowed(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!identityAllowed(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 核心键（provider/providerId）决定 users.id、avatar 是 XSS 安全边界
     //（伪协议 javascript:/data: 与协议相对 //evil 必须 400，见 auth.test 的 users/sync 头像用例），
     // 这两类走严格校验；展示字段 username/email 做幂等降级——本端点是 OAuth upsert，核心键
@@ -43,8 +45,7 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       })
       .safeParse(raw);
     if (!strict.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: strict.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", strict.error.issues);
     }
     let username = typeof raw.username === "string" ? raw.username.trim() : "";
     if (!username) username = strict.data.providerId; // 缺省回退到 providerId，保证非空
@@ -79,8 +80,7 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           target: canonicalTarget,
           diff: { reason: "owner_mismatch", tokenId: auth.tokenId ?? null },
         });
-        reply.code(403);
-        return { error: "令牌只能同步自己的身份" };
+        return sendError(reply, 403, undefined, "令牌只能同步自己的身份");
       }
       syncIdentity = canonicalOwner;
     } else if (!isAnonymous) {
@@ -93,8 +93,7 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           target: canonicalTarget,
           diff: { reason: "scope_too_low", tokenId: auth?.tokenId ?? null },
         });
-        reply.code(403);
-        return { error: "实例令牌同步用户身份需要 write 权限" };
+        return sendError(reply, 403, undefined, "实例令牌同步用户身份需要 write 权限");
       }
     }
     // 没有 owner 绑定的调用方（匿名 / 实例令牌）配了签名密钥就必须证明目标身份
@@ -106,8 +105,7 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         strict: ctx.config.identitySignatureStrict,
       });
       if (!verdict.ok) {
-        reply.code(401);
-        return { error: "身份签名缺失或无效" };
+        return sendError(reply, 401, undefined, "身份签名缺失或无效");
       }
     }
     const avatarRaw = strict.data.avatar;

@@ -2,7 +2,7 @@
  * Web 层健康探针。
  *
  * 旧实现的两处不诚实：
- *  1. `export const runtime = 'edge'` 却读 `process.uptime` —— Edge 运行时不提供
+ *  1. 旧实现声明 edge 运行时却读 `process.uptime` —— Edge 运行时不提供
  *     Node 的 `process.uptime`，访问它直接抛错，结果是这个「健康探针」自己 500。
  *     本层要读环境变量、要服务端直连中枢、要真实 uptime，本来就没有任何 edge 诉求，
  *     因此如实声明 nodejs（与 /api/rss、/api/weather 同口径）。
@@ -28,8 +28,8 @@
 import { NextResponse } from 'next/server'
 import { hubGetProbe, type HubProbe } from '@/lib/server/hub'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 /** 进程启动时刻：只作为 `process.uptime` 不可用时的回退，不参与任何业务判断 */
 const START_TIME = Date.now()
@@ -66,16 +66,19 @@ interface HubView {
 let cachedHubView: HubView | null = null
 let cachedHubViewAt = 0
 
+// 非布尔值转 null，用于健康能力位
 function boolOrNull(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null
 }
 
+// 进程运行秒数，取不到时用启动时刻估算
 function uptimeSeconds(): number {
   const raw = typeof process === 'undefined' ? NaN : process.uptime()
   if (Number.isFinite(raw) && raw >= 0) return Math.floor(raw)
   return Math.floor((Date.now() - START_TIME) / 1000)
 }
 
+// 把中枢健康探针结果转成本服务的健康视图
 function viewFromProbe(probe: HubProbe<HubHealthBody>, latencyMs: number, base: string): HubView {
   const probedAt = new Date().toISOString()
   const empty = { base, mode: null, db: null, capabilities: { semantic: null, fts: null, llm: null }, notes: [] }
@@ -122,6 +125,10 @@ function allowsDetail(request: Request): boolean {
   return (request.headers.get(INTERNAL_TOKEN_HEADER) ?? '').trim() === expected
 }
 
+/**
+ * GET /api/health：返回本服务与中枢健康状态（带缓存）。
+ * 中枢异常时降级，strict=1 时返回 503。
+ */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
 

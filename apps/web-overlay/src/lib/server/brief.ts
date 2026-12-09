@@ -1,4 +1,6 @@
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet } from './hub'
+import { HUB_CACHE_TAG } from './hub-cache'
 
 /**
  * 每日简报 + 全网热榜的服务端取数（GET /api/brief/today、GET /api/hotlist）。
@@ -9,7 +11,7 @@ import { hubGet } from './hub'
  * 由客户端岛带身份再取（见 app/brief/brief-watch.tsx）。
  */
 
-export interface HubHotlistItem {
+interface HubHotlistItem {
   rank: number
   title: string
   url: string
@@ -49,7 +51,7 @@ export interface HubBriefNewSite {
   addedOn: string
 }
 
-export interface HubBriefWatchItem {
+interface HubBriefWatchItem {
   key: string
   title: string
   platformTitle: string
@@ -81,6 +83,11 @@ export interface HubBrief {
   } | null
 }
 
+/**
+ * 拉取今日热榜（服务端直取中枢热榜接口）。
+ * @param revalidate 缓存秒数，默认 300
+ * @returns 热榜数据；取不到返回 null
+ */
 export async function loadHotlist(revalidate = 300): Promise<HubHotlist | null> {
   return hubGet<HubHotlist>('/api/hotlist', revalidate)
 }
@@ -138,8 +145,52 @@ export async function loadBriefHistory(
   return hubGet<HubBriefHistory>(`/api/brief/history?${qs.toString()}`, revalidate)
 }
 
+/**
+ * 拉取今日简报（服务端直取中枢简报接口）。
+ * @param revalidate 缓存秒数，默认 300
+ * @returns 今日简报；取不到返回 null
+ */
 export async function loadBriefToday(revalidate = 300): Promise<HubBrief | null> {
   return hubGet<HubBrief>('/api/brief/today', revalidate)
+}
+
+/**
+ * Cache Components 试点（/brief）：'use cache' 分档缓存版取数。
+ *
+ * 与上方 fetch Data Cache 版的差别只有缓存层：这里单层 'use cache'
+ * （cacheLife 后台刷新 300s、硬过期 3600s）+ cacheTag(HUB_CACHE_TAG)，
+ * 内部 hubGet 传 0 不再叠 fetch 缓存，避免双轨不一致；写侧
+ * revalidateTag(HUB_CACHE_TAG, 'max') 对 use cache 条目同样生效。
+ * 失败返回 null 与旧版一致（hubGet 语义不变），null 会被缓存至下个
+ * 刷新窗口——与迁移前页级 ISR 300s 缓存降级壳的窗口等价。
+ */
+const BRIEF_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 3600 } as const
+
+export async function loadBriefTodayCached(): Promise<HubBrief | null> {
+  'use cache'
+  cacheLife(BRIEF_CACHE_LIFE)
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<HubBrief>('/api/brief/today', 0)
+}
+
+export async function loadHotlistCached(): Promise<HubHotlist | null> {
+  'use cache'
+  cacheLife(BRIEF_CACHE_LIFE)
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<HubHotlist>('/api/hotlist', 0)
+}
+
+export async function loadBriefHistoryCached(
+  limit = BRIEF_HISTORY_DEFAULT_LIMIT,
+): Promise<HubBriefHistory | null> {
+  'use cache'
+  cacheLife(BRIEF_CACHE_LIFE)
+  cacheTag(HUB_CACHE_TAG)
+  const clamped = Math.min(
+    Math.max(Math.trunc(Number.isFinite(limit) ? limit : BRIEF_HISTORY_DEFAULT_LIMIT), 1),
+    BRIEF_HISTORY_MAX_LIMIT,
+  )
+  return hubGet<HubBriefHistory>(`/api/brief/history?limit=${clamped}`, 0)
 }
 
 /** 毫秒戳 → HH:mm（展示「更新于」） */

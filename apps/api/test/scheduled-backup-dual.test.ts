@@ -25,6 +25,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { BackupRestoreStageResponse } from "@navhub/core";
 import { createContext, type AppContext } from "../src/context.ts";
+import { buildServer } from "../src/server.ts";
 import { loadConfig } from "../src/config.ts";
 import {
   applyPendingPhysicalRestore,
@@ -317,5 +318,126 @@ describe("manifest 列表兼容", () => {
     const { manifests } = await listBackupManifests(backupDir);
     expect(manifests.every((m) => m.file.endsWith(".db") || m.file.endsWith(".dump"))).toBe(true);
     expect(manifests.some((m) => m.kind === "pre-restore")).toBe(true);
+  });
+});
+
+/**
+ * 路由层行为（stats.ts 的 restore 端点）：函数层 stagePhysicalRestore 已在上面
+ * 锁过，这里锁 HTTP 契约——入参形态分流、校验失败 400 零写入、成功 200 回执
+ * 与审计落账。失败用例排在成功用例之前，保证「零暂存写入」断言时目录干净。
+ */
+describe("物理恢复路由（POST /api/admin/maintenance/backups/restore）", () => {
+  let app: Awaited<ReturnType<typeof buildServer>>;
+  const restoreUrl = "/api/admin/maintenance/backups/restore";
+  const pendingPath = () => `${dbPath}.restore-pending`;
+  const markerPath = () => `${dbPath}.restore-pending.json`;
+
+  beforeAll(async () => {
+    app = await buildServer(ctx);
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("缺 file 的入参形态（无 body / 空对象 / 非字符串 / 空串）→ 400 且零暂存写入", async () => {
+    const cases: Array<{ name: string; payload?: unknown }> = [
+      { name: "无 body" },
+      { name: "空对象", payload: {} },
+      { name: "file 为数字", payload: { file: 123 } },
+      { name: "file 为 null", payload: { file: null } },
+      { name: "file 为空串", payload: { file: "" } },
+    ];
+    for (const c of cases) {
+      const res = await app.inject({
+        method: "POST",
+        url: restoreUrl,
+        ...(c.payload === undefined ? {} : { payload: c.payload as Record<string, unknown> }),
+      });
+      expect(res.statusCode, c.name).toBe(400);
+      const body = res.json();
+      expect(body.ok, c.name).toBe(false);
+      expect(body.code, c.name).toBe("BAD_REQUEST");
+      expect(body.message, c.name).toContain("缺少 file");
+    }
+    expect(existsSync(pendingPath())).toBe(false);
+    expect(existsSync(markerPath())).toBe(false);
+  });
+
+  it("未知文件与路径穿越 → 400「备份不存在或未登记」且零暂存写入", async () => {
+    for (const file of ["navhub-not-exist.db", "../job.db", "..%2Fjob.db"]) {
+      const res = await app.inject({ method: "POST", url: restoreUrl, payload: { file } });
+      expect(res.statusCode, file).toBe(400);
+      expect(res.json().message, file).toContain("备份不存在或未登记");
+    }
+    expect(existsSync(pendingPath())).toBe(false);
+    expect(existsSync(markerPath())).toBe(false);
+  });
+
+  it("备份文件被篡改 → 400 校验失败且零暂存写入", async () => {
+    const summary = await runScheduledBackup(ctx, {});
+    appendFileSync(join(backupDir, summary.file), Buffer.from([0xde, 0xad]));
+    const res = await app.inject({ method: "POST", url: restoreUrl, payload: { file: summary.file } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toContain("恢复目标校验失败");
+    expect(res.json().message).toContain("sha256 不符");
+    expect(existsSync(pendingPath())).toBe(false);
+    expect(existsSync(markerPath())).toBe(false);
+  });
+
+  it("仓储抛非 Error 异常 → 400 收敛为通用文案，不泄漏内部异常原文", async () => {
+    const summary = await runScheduledBackup(ctx, {});
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const origInspect = ctx.repo.inspectSqliteSnapshot.bind(ctx.repo);
+    repo.inspectSqliteSnapshot = async () => {
+      // 模拟仓储层抛字符串（非 Error）：路由必须收敛文案，不能把原文透传给客户端
+      throw "inspect-string-failure";
+    };
+    try {
+      const res = await app.inject({ method: "POST", url: restoreUrl, payload: { file: summary.file } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().message).toBe("物理恢复暂存失败");
+      expect(res.body).not.toContain("inspect-string-failure");
+    } finally {
+      repo.inspectSqliteSnapshot = origInspect;
+    }
+    expect(existsSync(pendingPath())).toBe(false);
+    expect(existsSync(markerPath())).toBe(false);
+  });
+
+  it("成功暂存 → 200 回执满足契约、暂存件与标记落盘、审计落账、状态端点复核通过", async () => {
+    const summary = await runScheduledBackup(ctx, {});
+    const res = await app.inject({ method: "POST", url: restoreUrl, payload: { file: summary.file } });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const parsed = BackupRestoreStageResponse.safeParse(body);
+    expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true);
+    expect(body.staged).toBe(true);
+    expect(body.restartRequired).toBe(true);
+    expect(body.sourceFile).toBe(summary.file);
+    expect(body.sites).toBe(3);
+
+    // 暂存件字节与清单 sha256 一致，标记指向同一来源；当前库留底在备份目录内
+    expect(existsSync(pendingPath())).toBe(true);
+    const pendingSha = createHash("sha256").update(readFileSync(pendingPath())).digest("hex");
+    expect(pendingSha).toBe(body.sha256);
+    const marker = JSON.parse(readFileSync(markerPath(), "utf8"));
+    expect(marker).toMatchObject({ sourceFile: summary.file, sha256: body.sha256, safetyFile: body.safetyFile });
+    expect(existsSync(join(backupDir, body.safetyFile))).toBe(true);
+
+    // 审计落账：动作名与 diff（来源/留底/sha 前缀）可查
+    const audit = await ctx.repo.listAuditLogs({ action: "backup.restore.stage" });
+    expect(audit.items.length).toBeGreaterThanOrEqual(1);
+    const diffText = JSON.stringify(audit.items[0]?.diff ?? "");
+    expect(diffText).toContain(summary.file);
+    expect(diffText).toContain(body.safetyFile);
+    expect(diffText).toContain(String(body.sha256).slice(0, 16));
+
+    // 状态端点对同一备份的现场复核仍为 verified
+    const status = await app.inject({ method: "GET", url: "/api/admin/maintenance/backups" });
+    expect(status.statusCode).toBe(200);
+    const entry = status.json().backups.find((b: { file: string }) => b.file === summary.file);
+    expect(entry?.verified).toBe(true);
   });
 });

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T19:08:14.557Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T21:18:23.166Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -390,7 +390,7 @@
 | `apps/api/test/copilot-rag.test.ts` | 241 |
 | `apps/api/test/copilot-stream.test.ts` | 986 |
 | `apps/api/test/coverage-batch3-enrich-category.test.ts` | 129 |
-| `apps/api/test/coverage-batch3-health-stats.test.ts` | 157 |
+| `apps/api/test/coverage-batch3-health-stats.test.ts` | 280 |
 | `apps/api/test/coverage-batch3-rank-scenes.test.ts` | 280 |
 | `apps/api/test/coverage-batch3-server-auth.test.ts` | 252 |
 | `apps/api/test/coverage-batch3-tokens-audit-storage.test.ts` | 240 |
@@ -561,7 +561,7 @@
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |
 | `apps/api/test/scenes.test.ts` | 144 |
-| `apps/api/test/scheduled-backup-dual.test.ts` | 321 |
+| `apps/api/test/scheduled-backup-dual.test.ts` | 443 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
 | `apps/api/test/schema-parity.test.ts` | 207 |
 | `apps/api/test/screenshots.test.ts` | 248 |

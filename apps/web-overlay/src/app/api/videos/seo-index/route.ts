@@ -6,7 +6,7 @@ import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import type { NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * GET /api/videos/seo-index

@@ -8,7 +8,8 @@
 import { AlertTriangle, Award, Check, Copy, Minus, ShieldCheck, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/registry/new-york/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { cn } from '@/lib/utils'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { toast } from 'sonner'
@@ -19,6 +20,11 @@ import { AuditDimensionTile } from '@/components/plugins/audit-dimension-tile'
 import type { HubPluginItem, HubPluginAuditReport } from '@/lib/navhub-api'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { formatLayoutReport } from '@/lib/modular/layout-report'
+import {
+  browserWorkspaceSnapshotStorage,
+  browserWorkspaceWorkbenchIO,
+  restoreWorkspaceSnapshot,
+} from '@/lib/modular/workspace-snapshots'
 import { AiPluginStudioModal } from '@/components/plugins/ai-plugin-studio-modal'
 
 interface DetailModalsProps {
@@ -92,14 +98,47 @@ export function DetailModals(props: DetailModalsProps) {
             // 以前忽略返回值，等于无论模块有没有下线都当「装好了」。
             void (async () => {
               const { installWidgetPresetDirect } = await import('@/lib/modular/install-preset-direct')
-              const { report, persisted } = await installWidgetPresetDirect(preset, mode)
+              const { report, persisted, snapshotBackup, snapshotBackupFailed } =
+                await installWidgetPresetDirect(preset, mode, { pluginSlug: plugin.slug })
               const notice = formatLayoutReport(report, `工作台预设「${plugin.name}」`)
               if (report.ok && !persisted) {
                 toast.warning(`${notice.text}，但看板没能保存到本地`, {
                   description: '浏览器存储不可用，请在允许本地存储的环境重试',
                 })
+              } else if (report.ok && snapshotBackupFailed) {
+                // B 线：写入成功、但写前快照没存上——如实提示，不静默丢数据
+                toast.warning(notice.text, {
+                  description: '本次安装前没能自动备份工作台布局，可到工作台「时光机」手动保存当前版本',
+                })
               } else if (notice.tone === 'warn') {
                 toast.warning(notice.text)
+              } else if (snapshotBackup) {
+                // B 线：10 秒撤销条（详情页形态：sonner 动作按钮，10 秒后消失）。
+                // 撤销 = 恢复安装前刚抓的那份快照（非破坏性，撤销前同样先备份当前态）。
+                toast.success(notice.text, {
+                  description: '到模块化工作台即可看到新看板',
+                  duration: 10_000,
+                  action: {
+                    label: '撤销安装',
+                    onClick: () => {
+                      const storage = browserWorkspaceSnapshotStorage()
+                      if (!storage) {
+                        toast.error('撤销失败：浏览器存储不可用')
+                        return
+                      }
+                      const restored = restoreWorkspaceSnapshot(
+                        storage,
+                        browserWorkspaceWorkbenchIO(storage),
+                        snapshotBackup.id,
+                      )
+                      if (restored.ok) {
+                        toast.success('已撤销本次安装，回到安装前的本机工作台布局')
+                      } else {
+                        toast.error(`撤销失败：${restored.reason}`)
+                      }
+                    },
+                  },
+                })
               } else {
                 toast.success(notice.text, { description: '到模块化工作台即可看到新看板' })
               }
@@ -117,17 +156,16 @@ export function DetailModals(props: DetailModalsProps) {
 
         {/* 动态 SVG 徽章获取弹窗 */}
         <Dialog open={badgeModalOpen} onOpenChange={setBadgeModalOpen}>
-          <DialogContent className="w-full max-w-lg p-6 space-y-5">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-base">
-                  <Award className="w-5 h-5 text-primary" />
-                  获取开源动态徽章 (Badge)
-                </DialogTitle>
-                <DialogDescription className="text-xs leading-relaxed">
-                  实时展示插件版本、累计安装量或评分。可直接嵌入 GitHub README、个人博客或文档中，支持矢量高清自适应。
-                </DialogDescription>
-              </DialogHeader>
-
+          <AccessibleDialogContent
+            className="w-full max-w-lg p-6 space-y-5"
+            title={
+              <span className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-primary" />
+                获取开源动态徽章 (Badge)
+              </span>
+            }
+            description="实时展示插件版本、累计安装量或评分。可直接嵌入 GitHub README、个人博客或文档中，支持矢量高清自适应。"
+          >
               {/* 指标切换 */}
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs text-muted-foreground">指标维度：</span>
@@ -251,26 +289,24 @@ export function DetailModals(props: DetailModalsProps) {
                   完成
                 </Button>
               </div>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 全自动代码沙盒安全审计弹窗 */}
         <Dialog open={auditModalOpen} onOpenChange={setAuditModalOpen}>
-          <DialogContent className="max-w-md p-5 glass-surface border-border/80 shadow-2xl rounded-2xl">
-            <DialogHeader className="space-y-1 pb-2 border-b border-border/50">
-              <div className="flex items-center gap-2">
-                <div className={cn('p-2 rounded-xl', auditTone?.chip)}>
+          <AccessibleDialogContent
+            className="max-w-md p-5 glass-surface border-border/80 shadow-2xl rounded-2xl"
+            headerClassName="space-y-1 pb-2 border-b border-border/50"
+            title={
+              <span className="flex items-center gap-2">
+                <span className={cn('p-2 rounded-xl', auditTone?.chip)}>
                   <ShieldCheck className={cn('w-5 h-5', auditTone?.icon)} />
-                </div>
-                <div>
-                  <DialogTitle className="text-base font-bold">全自动代码沙盒安全体检报告</DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground">
-                    由山羊胡全自动静态代码与外链沙盒审计引擎实时生成
-                  </DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-
+                </span>
+                全自动代码沙盒安全体检报告
+              </span>
+            }
+            description="由山羊胡全自动静态代码与外链沙盒审计引擎实时生成"
+          >
             {auditReport ? (
               <div className="py-2 space-y-3">
                 <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border/60">
@@ -376,7 +412,7 @@ export function DetailModals(props: DetailModalsProps) {
             ) : (
               <div className="py-6 text-center text-xs text-muted-foreground">加载安全报告中...</div>
             )}
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {studioModalOpen && plugin && (

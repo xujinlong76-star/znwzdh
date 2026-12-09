@@ -35,7 +35,7 @@
 ┌──────────────▼───────────────────────────────────────────▼────────────┐
 │                         Fastify 5 API 服务中枢                        │
 │  ┌──────────────────────┐  ┌──────────────────┐  ┌─────────────────┐  │
-│  │ 395 个 REST 路由声明  │  │ 兼容存储接缝 API  │  │ JobRunner 队列  │  │
+│  │ 419 个 REST 路由声明  │  │ 兼容存储接缝 API  │  │ JobRunner 队列  │  │
 │  │ /api/sites, search.. │  │ /api/storage/*   │  │ 可用性/权重重算 │  │
 │  └──────────┬───────────┘  └────────┬─────────┘  └────────┬────────┘  │
 │             └─────────── AppContext (全局注入) ───────────┘           │
@@ -68,7 +68,7 @@
 * `STORAGE_ADAPTER=github`：兼容原版行为，数据直接提交到用户自己的私有 GitHub 仓库。
 
 ### 2.2 核心路由分布
-中枢共挂载 395 个 REST 路由声明（59 个路由插件，数字以 `docs/metrics.json` 为准），涵盖：
+中枢共挂载 419 个 REST 路由声明（71 个路由插件，数字以 `docs/metrics.json` 为准），涵盖：
 * **公开只读**：`GET /api/sites`（支持按 source 过滤）、`GET /api/categories`、`GET /api/tags`、`GET /api/collections`、`GET /api/search`。
 * **管理写操作**：`POST /api/sites`、`POST /api/sites/batch`（批量导入）、`POST /api/sites/auto`（URL 自动抓取富化）、`DELETE /api/sites/:id`。
 * **Token 治理**：`GET /api/tokens`、`POST /api/tokens`、`DELETE /api/tokens/:id`。
@@ -110,7 +110,7 @@
   $$\langle u, v \rangle_L = -u_0 v_0 + \sum_{i=1}^{d-1} u_i v_i$$
   $$d_L(u, v) = \text{arcosh}(\max(1.0, -\langle u, v \rangle_L))$$
 
-### 4.3 端侧 0-RTT 推测执行 Micro-AST 解析器
+### 4.3 端侧即输即算 Micro-AST 解析器
 在全局搜索框输入技术文本时原地秒级解析：
 * **Cron**：解析 5/6 段表达式，输出人类可读中文执行频率与分词详情。
 * **JWT**：离线反序列化 Header/Payload，计算有效剩余时间倒计时。
@@ -129,7 +129,7 @@
 * **Standard 模式**：基于 PostgreSQL 16+ + pgvector + tsvector + pg_trgm，支持 HNSW 索引加速与多实例高并发。
 
 ### 5.2 核心数据表结构
-涵盖 `sites`、`categories`、`tags`、`site_tags`、`collections`、`collection_items`、`api_tokens`、`audit_logs`、`jobs`、`health_checks` 等 59 张表，均具备事务一致性保障与 Drizzle 幂等迁移。
+涵盖 `sites`、`categories`、`tags`、`site_tags`、`collections`、`collection_items`、`api_tokens`、`audit_logs`、`jobs`、`health_checks` 等 61 张表，均具备事务一致性保障与 Drizzle 幂等迁移。
 
 ---
 

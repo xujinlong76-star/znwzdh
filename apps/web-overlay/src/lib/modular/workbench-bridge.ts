@@ -5,6 +5,8 @@ import { STORAGE_KEY } from './layout-storage'
 import type { Board } from './use-modular-layout'
 import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
 import { addFavoritesLocal, type LocalFavorite } from '@/hooks/useFavorites'
+import { browserWorkspaceSnapshotStorage } from './workspace-snapshots'
+import { snapshotBeforeWrite, decideSnapshotBeforeWrite } from './snapshot-before-write'
 
 export interface PinSitePayload {
   siteId: string
@@ -64,11 +66,18 @@ function createFavoritesDockInstance(): WidgetInstance {
  * 收藏写走 store（addFavoritesLocal 内部做 dedup 并返回 added/skipped），
  * bridge 不再直写 navhub.favorites.v1；dock 补位逻辑原样保留。
  */
-export function pinSiteToWorkbench(site: PinSitePayload): { ok: boolean; message: string; receipt: BatchPinReceipt | null } {
+export function pinSiteToWorkbench(site: PinSitePayload): {
+  ok: boolean
+  message: string
+  receipt: BatchPinReceipt | null
+  /** B 线：补 dock 改 boards、但写前快照写盘失败。true 时调用方须如实提示 */
+  snapshotBackupFailed?: boolean
+} {
   if (typeof window === 'undefined') {
     return { ok: false, message: '浏览器环境不可用', receipt: null }
   }
 
+  let snapshotBackupFailed = false
   try {
     // 1. 收藏写走 store：dedup 在 addFavoritesLocal 内部完成。
     //    存储不可用（sharedBlocked）或写盘失败时返回 null——这次不写收藏，
@@ -98,6 +107,23 @@ export function pinSiteToWorkbench(site: PinSitePayload): { ok: boolean; message
             const board = workspace.boards[activeBoardIndex]
             const hasDock = board.widgets?.some((w: any) => w.type === 'favorites-dock')
             if (!hasDock) {
+              // B 线 Snapshot-Before-Write：只在「补 dock 改 boards」时快照，
+              // 纯收藏写不快照。快照在改 boards 之前抓，失败不阻断固定、
+              // 但要如实报给调用方（snapshotBackupFailed）。
+              // 抓不抓先问判定表（pin-dock：true；判 false 时跳过抓快照）。
+              const storage = browserWorkspaceSnapshotStorage()
+              if (decideSnapshotBeforeWrite('pin-dock').snapshot) {
+                if (storage) {
+                  const before = snapshotBeforeWrite(storage, {
+                    version: 2,
+                    activeBoardId: workspace.activeBoardId || workspace.boards[0]?.id || '',
+                    boards: JSON.parse(JSON.stringify(workspace.boards)),
+                  })
+                  snapshotBackupFailed = before === null
+                } else {
+                  snapshotBackupFailed = true
+                }
+              }
               // 自动补充一个启动坞模块到第一行
               const newDockWidget = createFavoritesDockInstance()
               createdDockWidgetId = newDockWidget.id
@@ -134,6 +160,7 @@ export function pinSiteToWorkbench(site: PinSitePayload): { ok: boolean; message
         createdDockWidgetId,
         pinnedCount: 1,
       },
+      ...(snapshotBackupFailed ? { snapshotBackupFailed: true } : {}),
     }
   } catch (error) {
     console.error('固定站点到工作台失败', error)

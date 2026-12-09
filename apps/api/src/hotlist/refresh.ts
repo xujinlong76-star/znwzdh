@@ -89,11 +89,19 @@ export async function refreshHotlistSource(
 /** 全源刷新（并行；单源最长受 guard 超时约束，整轮不会被某个源拖死） */
 export async function refreshHotlist(
   ctx: AppContext,
-  opts: { fetchImpl?: HotlistFetch; now?: number } = {},
+  opts: { fetchImpl?: HotlistFetch | undefined; now?: number; signal?: AbortSignal } = {},
 ): Promise<HotlistRefreshSummary> {
   const now = opts.now ?? Date.now();
   const fetchImpl = opts.fetchImpl ?? makeGuardedHotlistFetch(ctx);
   const covered = HOTLIST_SOURCES.filter((s) => s.covered);
-  const entries = await Promise.all(covered.map((def) => refreshHotlistSource(ctx, def, fetchImpl, now)));
+  // 停机信号已到时不再开新源：已在途的单源受 guard 超时约束会自行结束，
+  // 未开的源如实记失败（保留旧缓存），整轮快速收尾而不是等每个源超时。
+  const entries = await Promise.all(
+    covered.map((def) =>
+      opts.signal?.aborted
+        ? Promise.resolve<HotlistRefreshEntry>({ source: def.id, ok: false, error: "停机中止，未开始抓取" })
+        : refreshHotlistSource(ctx, def, fetchImpl, now),
+    ),
+  );
   return { at: now, entries, okCount: entries.filter((e) => e.ok).length };
 }

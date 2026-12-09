@@ -36,7 +36,7 @@ describe('safeFetch 五道防线', () => {
   it('权威层: 协议/端口/凭据 + DNS 后 IP 黑名单', () => {
     expect(AI).toContain('assertUrlShape')
     expect(AI).toContain('resolveAndCheck')
-    expect(AI).toContain('::ffff:')
+    expect(AI).toContain('embeddedIpv4')
   })
   it('权威层: 严格域名白名单 + 受控重定向 + 超时体积', () => {
     expect(AI).toContain('allowedHosts')
@@ -57,7 +57,7 @@ describe('safeFetch 五道防线', () => {
     expect(WEB).not.toContain("from '@navhub/ai")
     expect(WEB).toContain('export async function safeFetch')
     expect(WEB).toContain('export function isHostAllowed')
-    expect(WEB).toContain('::ffff:')
+    expect(WEB).toContain('embeddedIpv4')
   })
   it('web 层: 原生 HTTP(S) lookup 钉扎、SNI 且禁止 socket 复用', () => {
     expect(WEB).toContain("import http from 'node:http'")

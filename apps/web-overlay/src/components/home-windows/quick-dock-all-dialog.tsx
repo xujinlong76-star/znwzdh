@@ -16,6 +16,8 @@ import {
 import { SiteFavicon } from '@/components/site-favicon'
 import { safeHref } from '@/lib/safe-url'
 import { recordOfflineVisit, type RecentVisit } from '@/lib/offline-recent'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api'
 import type { SpeedDialSite } from '@/lib/speed-dial-order'
 
 interface QuickDockAllDialogProps {
@@ -77,15 +79,16 @@ export function QuickDockAllDialog({
                       href={safeHref(site.href)}
                       target={externalTarget}
                       rel="noopener noreferrer"
-                      onClick={() =>
+                      onClick={() => {
                         recordOfflineVisit({
                           id: site.id,
                           title: site.title,
                           href: site.href,
                           icon: site.icon,
                         })
-                      }
-                      className="flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
+                        reportClick(site.id, getIdentity())
+                      }}
+                      className="flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
                     >
                       <SiteFavicon
                         icon={site.icon}
@@ -120,8 +123,11 @@ export function QuickDockAllDialog({
                     href={safeHref(visit.href)}
                     target={externalTarget}
                     rel="noopener noreferrer"
-                    onClick={() => recordOfflineVisit(visit)}
-                    className="flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
+                    onClick={() => {
+                      recordOfflineVisit(visit)
+                      reportClick(visit.id, getIdentity())
+                    }}
+                    className="flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
                   >
                     <SiteFavicon
                       icon={visit.icon}
@@ -152,8 +158,11 @@ export function QuickDockAllDialog({
                     href={safeHref(visit.href)}
                     target={externalTarget}
                     rel="noopener noreferrer"
-                    onClick={() => recordOfflineVisit(visit)}
-                    className="flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
+                    onClick={() => {
+                      recordOfflineVisit(visit)
+                      reportClick(visit.id, getIdentity())
+                    }}
+                    className="flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
                   >
                     <SiteFavicon
                       icon={visit.icon}

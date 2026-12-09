@@ -155,6 +155,28 @@ describe("JSON 阈值", () => {
   });
 });
 
+describe("screenshots 阈值（U-5：截图资产单图上限与品牌图标同口径 120KB）", () => {
+  // R7 证伪记录：本组用例先于脚本规则落地时全红（旧 judge 无 screenshots 分支，
+  // 320KB 截图 exit 0 静默放行——正是 #302 图标超限那类事故的截图版）。
+  it("320 KB 截图：exit 1，报截图上限", () => {
+    const { code, out } = run(makePublic({ "screenshots/site-a-12345678.jpg": randomBytes(320 * KB) }));
+    expect(code, out).toBe(1);
+    expect(out).toContain("截图上限");
+    expect(out).toContain("120 KB");
+  });
+
+  it("40 KB 截图：在阈值内，exit 0", () => {
+    const { code, out } = run(makePublic({ "screenshots/site-a-12345678.jpg": Buffer.alloc(40 * KB, 0x41) }));
+    expect(code, out).toBe(0);
+    expect(out).toContain("0 项超限");
+  });
+
+  it("screenshots 目录外的大图不受截图规则约束（规则只管 screenshots/）", () => {
+    const { code, out } = run(makePublic({ "photos/big.jpg": Buffer.alloc(40 * KB, 0x41) }));
+    expect(code, out).toBe(0);
+  });
+});
+
 describe("根目录缺失", () => {
   it("public/ 不存在时 exit 1，明说目录不存在（不退化成「没文件=通过」）", () => {
     const cwd = tempDir();
@@ -169,16 +191,18 @@ describe("根目录缺失", () => {
 describe("阈值锁（源码级钉子）", () => {
   // 用正则锚数字而不是 toContain：本仓已有教训——toContain("brandIconSvgKb: 50")
   // 在把值改成「50 后面加后缀」时仍然绿，钉不住真正的数。
-  it("四条阈值数字与脚本里的一致", () => {
+  it("五条阈值数字与脚本里的一致", () => {
     expect(SOURCE).toMatch(/brandIconSvgKb:\s*50\b/);
     expect(SOURCE).toMatch(/brandIconAnyKb:\s*120\b/);
+    expect(SOURCE).toMatch(/screenshotKb:\s*120\b/);
     expect(SOURCE).toMatch(/minJsGzipKb:\s*50\b/);
     expect(SOURCE).toMatch(/jsonKb:\s*250\b/);
   });
 
-  it("四条判定真的引用 LIMITS（不是各写一份字面量，否则改 LIMITS 不会红）", () => {
+  it("五条判定真的引用 LIMITS（不是各写一份字面量，否则改 LIMITS 不会红）", () => {
     expect(SOURCE).toMatch(/kb > LIMITS\.brandIconSvgKb/);
     expect(SOURCE).toMatch(/kb > LIMITS\.brandIconAnyKb/);
+    expect(SOURCE).toMatch(/kb > LIMITS\.screenshotKb/);
     expect(SOURCE).toMatch(/gzKb > LIMITS\.minJsGzipKb/);
     expect(SOURCE).toMatch(/kb > LIMITS\.jsonKb/);
   });

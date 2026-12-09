@@ -29,6 +29,7 @@ import {
   nodeRadiusForDegree,
   truncateGraphLabel,
   resolveIsOpenSource,
+  shouldShowEdgeCapsule,
 } from '@/lib/graph-polish'
 import { extractFaviconMonogram, resolveSiteIcon } from '@/components/site-favicon'
 import {
@@ -182,7 +183,9 @@ export function EcosystemGraph() {
   // （客户端导航换参数时不刷新页面，一次性读会读到旧值，等于假跳转）。
   const searchParams = useSearchParams()
   const router = useRouter()
-  const categoryParam = searchParams.get('category')
+  // Next 16 类型：useSearchParams() 可能返回 null；resolveGraphCategory
+  // 接受 string | null | undefined，用 ?. 承接即可。
+  const categoryParam = searchParams?.get('category')
   /** 分类域焦点：命中时只展示该分类自己的站点；null = 全局视图 */
   const [focusedCategory, setFocusedCategory] = useState<GraphCategoryFocus | null>(null)
   const [activeCategory, setActiveCategory] = useState<'all' | 'dev' | 'design' | 'ai' | 'efficiency'>('all')
@@ -880,7 +883,7 @@ export function EcosystemGraph() {
       <div className="border-b border-border/60 glass-surface subtle-mesh z-20 shadow-xs">
         {/* 第 1 行：返回 + 标题/徽章 + 场景胶囊（分类域里也展示，点场景即切回全局场景） */}
         <div className="flex items-center gap-3 px-3 sm:px-6 pt-2 pb-1.5">
-          <div className="flex items-center gap-3 min-w-0 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs h-8 border border-border/50 hover:bg-background/80 shrink-0">
               <Link href="/">
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -892,8 +895,8 @@ export function EcosystemGraph() {
                 <Sparkles className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-bold flex items-center gap-2 flex-wrap">
-                  <span className="whitespace-nowrap">工具链关系图谱与平替雷达</span>
+                <h1 className="text-sm sm:text-base font-bold flex items-center gap-2 flex-wrap min-w-0 max-w-full max-[639px]:flex-col max-[639px]:items-start">
+                  <span className="truncate max-w-[200px] sm:max-w-none">工具链关系图谱与平替雷达</span>
                   <Badge variant="outline" className="hidden sm:inline-flex text-xs text-indigo-500 border-indigo-500/30 font-mono">
                     Poincaré Graph v5.0
                   </Badge>
@@ -905,7 +908,7 @@ export function EcosystemGraph() {
                   {dataSource === 'live' && liveCount > 0 && !radarCenter && (
                     <Badge
                       variant="outline"
-                      className="text-xs font-mono text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                      className="truncate text-[10px] sm:text-xs font-mono text-emerald-700 dark:text-emerald-400 border-emerald-500/30 leading-tight px-1.5 py-0.5 sm:px-2 sm:py-0.5"
                       title={
                         liveCount < liveTotal
                           ? `图中节点 = ${liveCount} 个站内真实站点（子簇优先抽样，非全量 ${liveTotal} 站）；连线为按共享标签推导的平替关系与同子分类的生态关联，不是人工录入的关系${clusters.length > 0 ? `；本次生态簇：${clusters.map((c) => c.label).join('、')}` : ''}`
@@ -920,7 +923,7 @@ export function EcosystemGraph() {
                   {radarCenter && (
                     <Badge
                       variant="outline"
-                      className="text-xs font-mono text-indigo-700 dark:text-indigo-300 border-indigo-500/30"
+                      className="truncate text-[10px] sm:text-xs font-mono text-indigo-700 dark:text-indigo-300 border-indigo-500/30 leading-tight px-1.5 py-0.5 sm:px-2 sm:py-0.5"
                     >
                       平替雷达 · 以「{radarCenter.title}」为中心
                     </Badge>
@@ -928,7 +931,7 @@ export function EcosystemGraph() {
                   {dataSource === 'sample' && (
                     <Badge
                       variant="outline"
-                      className="text-xs font-mono text-amber-700 dark:text-amber-400 border-amber-500/40"
+                      className="truncate text-[10px] sm:text-xs font-mono text-amber-700 dark:text-amber-400 border-amber-500/40 leading-tight px-1.5 py-0.5 sm:px-2 sm:py-0.5"
                       title="未能读取站点库，当前展示的是内置示例节点集，不代表真实收录情况"
                     >
                       示例数据（未接入站点库）
@@ -1152,7 +1155,9 @@ export function EcosystemGraph() {
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
             {/* 连线层：常态只留线条（粉色虚线=平替，靛蓝实线=生态），
                 边文字默认隐藏——hover 某条边、或 hover/选中某节点时，
-                才在关联连线中点浮现高对比胶囊，避免画布文字互相打架 */}
+                才在关联连线中点浮现高对比胶囊，避免画布文字互相打架。
+                平替雷达例外：焦点就是中心时 23 条边若全亮会挤在中点环上
+                重叠（P2-1），此时只亮 hover 的那一条边。 */}
             {visibleEdges.map((e, idx) => {
               const src = nodeMap.get(e.source)
               const tgt = nodeMap.get(e.target)
@@ -1163,7 +1168,17 @@ export function EcosystemGraph() {
                 selectedNode && (e.source === selectedNode.id || e.target === selectedNode.id)
               const isConnectedToFocus =
                 focusId !== null && (e.source === focusId || e.target === focusId)
-              const isEdgeActive = hoveredEdgeKey === edgeKey || isConnectedToFocus
+              // P2-1：雷达中心被选中时 focusId 即中心 id，23 条一跳边全连中心；
+              // 若按聚焦全亮胶囊，中点环（r≈100）上 23 条胶囊必然重叠。
+              // 只在焦点不是雷达中心时才按聚焦亮边；hover 某条边永远只亮那一条。
+              const isRadarCenterFocus =
+                radarCenter !== null && focusId === `db_${radarCenter.id}`
+              const isEdgeActive = shouldShowEdgeCapsule({
+                edgeKey,
+                hoveredEdgeKey,
+                isConnectedToFocus,
+                isRadarCenterFocus,
+              })
               const strokeColor =
                 e.type === 'alternative' ? 'rgba(236, 72, 153, 0.55)' : 'rgba(99, 102, 241, 0.55)'
               const mx = ((src.x || 0) + (tgt.x || 0)) / 2

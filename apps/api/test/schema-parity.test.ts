@@ -167,3 +167,41 @@ describe("REST 与 MCP 同源（不是两份清单）", () => {
     expect(mcp).toBeUndefined(); // UpdateSiteInput 不带 status，说明文档如实反映差异
   });
 });
+
+describe("多方法与通配路由的文档展开（DS1204-B2）", () => {
+  // better-auth catch-all 以 method 数组注册，onRoute 把方法逗号拼接成
+  // "GET,POST,PUT,PATCH,DELETE" 存入清单。文档生成必须展开成逐方法
+  // operation，且尾随 /* 必须映射成 {path} 模板——否则生成的是非法
+  // operation 键 "get,post,put,patch,delete"，客户端生成器直接报错。
+  const authDoc = buildOpenApiDoc([
+    { method: "GET,POST,PUT,PATCH,DELETE", url: "/api/auth/*", scope: "public", scopeExplicit: true },
+    { method: "GET", url: "/api/auth-nh/session", scope: "public", scopeExplicit: true },
+    { method: "HEAD", url: "/api/auth/*", scope: "public", scopeExplicit: true },
+  ]) as { paths: Record<string, Record<string, any>> };
+
+  it("多方法注册展开成逐方法 operation，无逗号拼方法键", () => {
+    const ops = authDoc.paths["/api/auth/{path}"];
+    expect(ops).toBeTruthy();
+    expect(Object.keys(ops!).sort()).toEqual(["delete", "get", "patch", "post", "put"]);
+    for (const [template, methods] of Object.entries(authDoc.paths)) {
+      for (const method of Object.keys(methods)) {
+        expect(method, `${method} ${template}`).toMatch(/^(get|put|post|delete|options|head|patch|trace)$/);
+      }
+    }
+    expect(authDoc.paths["/api/auth/*"]).toBeUndefined();
+  });
+
+  it("通配段映射成 {path} 路径参数并声明参数", () => {
+    const op = authDoc.paths["/api/auth/{path}"]!.get;
+    const pathParams = (op.parameters as Array<{ name: string; in: string }>).filter((p) => p.in === "path");
+    expect(pathParams.map((p) => p.name)).toEqual(["path"]);
+  });
+
+  it("每个 operation 的 operationId 唯一", () => {
+    const ids: string[] = [];
+    for (const methods of Object.values(authDoc.paths)) {
+      for (const op of Object.values(methods)) ids.push(op.operationId);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

@@ -26,7 +26,11 @@ export type WatchCadence =
 export type WatchPriority = 'high' | 'normal'
 
 export interface WatchEntry {
-  /** 同步键：`${platformSiteId}::${归一化剧名}`；预约态见 dramaReservedKeyFor */
+  /**
+   * 同步键：旧口径 `${platformSiteId}::${归一化剧名}`；预约态见 dramaReservedKeyFor。
+   * P1-7 起 /drama 侧新写入与已迁移的条目用统一 JSON 的 dr_ 哈希 id 作键
+   * （旧键不再新产生；云端同步把 key 当不透明字符串，不校验形状）。
+   */
   key: string
   title: string
   platformSiteId: string
@@ -96,17 +100,27 @@ export const RESERVED_KEY_PREFIX = 'reserved::'
 export const RESERVED_PLATFORM_TITLE = '平台待确认'
 
 /**
- * 生成预约剧的保留键：固定前缀 + 规范化后的剧名。
- * @param title 剧名
- * @returns 预约保留键
+ * dr_ 哈希追剧主键的形状（2026-11-30 短剧重构 P1-7）：
+ * scripts/adaptDramas.ts 的 makeStableId 产出 `dr_` + sha1(canonicalKey) 前 10 位。
+ * 这里只认形状、不重算哈希（id 的构造仍只在构建时清洗里做）。
  */
+export function isDramaIdKey(key: string): boolean {
+  return /^dr_[0-9a-f]{10}$/.test(key)
+}
+
 export function dramaReservedKeyFor(title: string): string {
   return `${RESERVED_KEY_PREFIX}${normalizeDramaTitle(title)}`
 }
 
-/** 是否预约态条目（键前缀判定，与服务端 brief.ts 同口径）。 */
+/** 是否预约态条目（键前缀判定，与服务端 brief.ts 同口径）。
+ * P1-7 补充：dr_ 键 + 无平台（platformSiteId 为空）同样是预约态——
+ * 预约键 reserved:: 迁到 dr_ 后，平台待确认的语义不变（分区、提醒、
+ * 开播日提醒都继续按预约态走）；dr_ 键 + 有平台 = 平台态在追。 */
 export function isReservedEntry(entry: WatchEntry): boolean {
-  return entry.key.startsWith(RESERVED_KEY_PREFIX)
+  return (
+    entry.key.startsWith(RESERVED_KEY_PREFIX) ||
+    (isDramaIdKey(entry.key) && entry.platformSiteId === '')
+  )
 }
 
 /** 是否预约态的键（服务端 WatchEntryRecord 同样用它判定）。 */
@@ -295,7 +309,8 @@ export function sanitizeWatchEntry(raw: unknown): WatchEntry | null {
   const keyHint = typeof r.key === 'string' ? r.key : ''
   // 预约态（U-377）：键为 reserved::归一化剧名，无平台占位——平台与播放页
   // 为空是合法形状，不丢弃；平台名固定为「平台待确认」，不编一个入口。
-  const reserved = isReservedDramaKey(keyHint)
+  // P1-7：dr_ 键 + 无平台同样是预约态（预约键迁到 dr_ 后的形态）。
+  const reserved = isReservedDramaKey(keyHint) || (isDramaIdKey(keyHint) && !platformSiteId)
   if (!title) return null
   if (!reserved && (!platformSiteId || !playUrl)) return null
   const key = keyHint ? keyHint : dramaKeyFor(platformSiteId, title)

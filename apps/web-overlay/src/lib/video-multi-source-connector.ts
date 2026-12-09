@@ -148,7 +148,7 @@ export class MultiSourceConnector {
     if (!evalResult.isApproved) {
       return {
         ok: false,
-        message: `AI 审核未通过: ${evalResult.rejectReason}`,
+        message: `规则评分未通过: ${evalResult.rejectReason}`,
         evaluation: evalResult,
       }
     }
@@ -228,14 +228,14 @@ export class MultiSourceConnector {
 
     return {
       ok: true,
-      message: 'Webhook 处理成功，已通过 AI 审核与入库严标准守卫',
+      message: 'Webhook 处理成功，已通过规则评分与入库严标准守卫',
       subItem,
       evaluation: evalResult,
     }
   }
 
   /**
-   * 管理员控制台调试通道：对已通过会话鉴权的管理员，支持在未配置或已配置外部密钥的情况下执行完整 AI 审核与结构化提取。
+   * 管理员控制台调试通道：对已通过会话鉴权的管理员，支持在未配置或已配置外部密钥的情况下执行完整规则评分与结构化提取。
    */
   processAdminTestPayload(
     payload: WebhookPayload
@@ -251,7 +251,7 @@ export class MultiSourceConnector {
     if (!evalResult.isApproved) {
       return {
         ok: false,
-        message: `AI 审核未通过: ${evalResult.rejectReason}`,
+        message: `规则评分未通过: ${evalResult.rejectReason}`,
         evaluation: evalResult,
       }
     }
@@ -319,7 +319,7 @@ export class MultiSourceConnector {
 
     return {
       ok: true,
-      message: '管理员测试 Webhook 处理成功：AI 审核、元数据清洗与入库严标准守卫均已通过',
+      message: '管理员测试 Webhook 处理成功：规则评分、元数据清洗与入库严标准守卫均已通过',
       subItem,
       evaluation: evalResult,
     }

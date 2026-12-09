@@ -18,21 +18,21 @@ import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sy
 export type WatchOp = {
   op: "add" | "update" | "remove";
   key: string;
-  title?: string;
-  platformSiteId?: string;
-  platformTitle?: string;
-  playUrl?: string;
-  icon?: string | null;
-  episode?: number;
-  priority?: "high" | "normal";
-  cadence?: WatchCadence;
-  remind?: boolean;
-  dismissedOn?: string | null;
-  lastProgressAt?: number;
+  title?: string | undefined;
+  platformSiteId?: string | undefined;
+  platformTitle?: string | undefined;
+  playUrl?: string | undefined;
+  icon?: string | null | undefined;
+  episode?: number | undefined;
+  priority?: "high" | "normal" | undefined;
+  cadence?: WatchCadence | undefined;
+  remind?: boolean | undefined;
+  dismissedOn?: string | null | undefined;
+  lastProgressAt?: number | undefined;
   /** 条目创建时间（add 时由客户端带上，让多端汇合时 created_at 一致） */
-  createdAt?: number;
+  createdAt?: number | undefined;
   /** 客户端事件时间戳；缺省为服务端 now。用于 LWW 冲突判定 */
-  at?: number;
+  at?: number | undefined;
 };
 
 export interface WatchSyncSlice {

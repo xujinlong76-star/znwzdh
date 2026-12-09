@@ -23,11 +23,11 @@ export type ExamFollowOp = {
   op: "follow" | "check" | "unfollow";
   examId: string;
   /** follow/check 时的全量勾选组（调用方发本地整组，不发增量差分） */
-  checked?: string[];
+  checked?: string[] | undefined;
   /** 关注创建时间（follow 时由客户端带上，让多端汇合时 created_at 一致） */
-  createdAt?: number;
+  createdAt?: number | undefined;
   /** 客户端事件时间戳；缺省为服务端 now。用于 LWW 冲突判定 */
-  at?: number;
+  at?: number | undefined;
 };
 
 export interface ExamFollowSyncSlice {

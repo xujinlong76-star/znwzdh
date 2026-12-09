@@ -1,0 +1,170 @@
+/**
+ * 站点决策数据接口（GET /api/sites/:id/decision）硬约束测试（U-4/U-8）：
+ *  1. 五件套与热度信号全部来自真实数据：价格=facets.pricing 受控词、
+ *     名次=分类内与列表同序（sort ASC, trend_score DESC, id ASC）、
+ *     收藏量=favorites 真实计数、巡检趋势=health_checks 真实历史；
+ *  2. 无数据必须明说：价格未标注回 null（前端渲染「暂无价格信息」）、
+ *     巡检历史不足 3 次趋势回 null（不造曲线）、收藏 0 就回 0；
+ *  3. 可见性与详情同口径（findVisibleSite）：鉴权模式下 pending/不存在
+ *     同回 404，不泄露存在性；lite 模式与详情一致放行。
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildServer } from "../src/server.ts";
+import { createContext, type AppContext } from "../src/context.ts";
+import { loadConfig } from "../src/config.ts";
+
+let dir: string;
+let ctx: AppContext;
+let app: Awaited<ReturnType<typeof buildServer>>;
+let catId: string;
+let siteA: string;
+let siteB: string;
+let siteC: string;
+let pendingId: string;
+
+interface DecisionBody {
+  pricing: { value: string; label: string } | null;
+  categoryRank: { rank: number; total: number; percentile: number | null } | null;
+  favoritesCount: number;
+  health: {
+    ok: boolean | null;
+    httpStatus: number | null;
+    latencyMs: number | null;
+    lastCheckedAt: number | null;
+    checks: number;
+    okRate: number | null;
+    trend: "stable" | "flaky" | "down" | null;
+  };
+  screenshotKey: string | null;
+  visitCount: number;
+}
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "navhub-decision-"));
+  ctx = await createContext(loadConfig({ mode: "lite", sqlitePath: join(dir, "api.db"), corsOrigins: ["*"] }));
+  app = await buildServer(ctx);
+  await app.ready();
+
+  const cat = await ctx.repo.createCategory({ title: "AI 写作", slug: "ai-writing" });
+  catId = cat.id;
+  const mk = async (title: string, sort: number, pricing?: string) => {
+    const s = await ctx.repo.createSite({
+      url: `https://${title.toLowerCase().replace(/\s+/g, "-")}.example.com`,
+      title,
+      description: `${title} 简介`,
+      categoryId: catId,
+      tags: ["写作", "AI"],
+      sort,
+    });
+    if (pricing) {
+      await ctx.repo.setSiteFacets(s.id, { pricing: [pricing] });
+    }
+    return s.id;
+  };
+  siteA = await mk("Alpha Writer", 1, "free");
+  siteB = await mk("Beta Writer", 2, "unknown");
+  siteC = await mk("Gamma Writer", 3);
+  const pending = await ctx.repo.createSite({
+    url: "https://pending.example.com",
+    title: "Pending Writer",
+    categoryId: catId,
+    sort: 0,
+  });
+  pendingId = pending.id;
+  await ctx.repo.updateSite(pendingId, { status: "pending" } as never);
+
+  // A：2 条真实收藏 + 5 次巡检（4 成功 1 失败，markBroken=false 保持 active）
+  for (const uid of ["user-1", "user-2"]) {
+    await ctx.repo.addFavorite({ userId: uid, siteId: siteA });
+  }
+  const checksA: Array<[boolean, number]> = [
+    [true, 120],
+    [true, 140],
+    [false, 0],
+    [true, 110],
+    [true, 130],
+  ];
+  for (const [ok, latency] of checksA) {
+    await ctx.repo.updateSiteHealth(siteA, {
+      httpStatus: ok ? 200 : 503,
+      ok,
+      latencyMs: latency,
+      redirectTo: null,
+      error: ok ? null : "boom",
+      markBroken: false,
+    });
+  }
+  for (let i = 0; i < 42; i++) await ctx.repo.bumpVisit(siteA);
+  // B：只有 1 次巡检（趋势不足）
+  await ctx.repo.updateSiteHealth(siteB, {
+    httpStatus: 200,
+    ok: true,
+    latencyMs: 90,
+    redirectTo: null,
+    error: null,
+    markBroken: false,
+  });
+});
+
+afterAll(async () => {
+  if (app) await app.close();
+  if (ctx) await ctx.close();
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("GET /api/sites/:id/decision", () => {
+  it("有数据站：价格/名次/收藏/趋势全部真实回填", async () => {
+    const res = await app.inject({ method: "GET", url: `/api/sites/${siteA}/decision` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as DecisionBody;
+    expect(body.pricing).toEqual({ value: "free", label: "完全免费" });
+    expect(body.categoryRank).toEqual({ rank: 1, total: 3, percentile: null });
+    expect(body.favoritesCount).toBe(2);
+    expect(body.health.ok).toBe(true);
+    expect(body.health.httpStatus).toBe(200);
+    expect(body.health.checks).toBe(5);
+    expect(body.health.okRate).toBeCloseTo(0.8, 5);
+    expect(body.health.trend).toBe("flaky");
+    expect(body.visitCount).toBe(42);
+    expect(body.screenshotKey).toBeNull();
+  });
+
+  it("价格未标注 + 巡检历史不足：明说口径（null），不编造", async () => {
+    const res = await app.inject({ method: "GET", url: `/api/sites/${siteB}/decision` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as DecisionBody;
+    expect(body.pricing).toBeNull();
+    expect(body.categoryRank?.rank).toBe(2);
+    expect(body.favoritesCount).toBe(0);
+    expect(body.health.checks).toBe(1);
+    expect(body.health.trend).toBeNull();
+    expect(body.health.okRate).toBeNull();
+  });
+
+  it("无任何信号的站：名次真实、其余全明说", async () => {
+    const res = await app.inject({ method: "GET", url: `/api/sites/${siteC}/decision` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as DecisionBody;
+    expect(body.pricing).toBeNull();
+    expect(body.categoryRank).toEqual({ rank: 3, total: 3, percentile: null });
+    expect(body.favoritesCount).toBe(0);
+    expect(body.health.ok).toBeNull();
+    expect(body.health.checks).toBe(0);
+    expect(body.health.trend).toBeNull();
+    expect(body.visitCount).toBe(0);
+  });
+
+  it("pending 可见性与详情同口径，不存在 404", async () => {
+    // lite 模式（authRequired=false）下 canSeeUnpublishedSites 为真，
+    // 详情与决策端点同口径放行；生产鉴权模式下两者同回 404。
+    // 这里断言的是「同口径」本身，而不是某个模式的写死状态码。
+    const detail = await app.inject({ method: "GET", url: `/api/sites/${pendingId}` });
+    const p = await app.inject({ method: "GET", url: `/api/sites/${pendingId}/decision` });
+    expect(p.statusCode).toBe(detail.statusCode);
+    const n = await app.inject({ method: "GET", url: "/api/sites/no-such-id/decision" });
+    expect(n.statusCode).toBe(404);
+  });
+});

@@ -19,7 +19,11 @@ import { join } from 'node:path'
 const HOT_VIEW = join(import.meta.dirname, '..', 'src', 'app', 'hot', 'hot-view.tsx')
 const NAVHUB_API = join(import.meta.dirname, '..', 'src', 'lib', 'navhub-api.ts')
 const view = readFileSync(HOT_VIEW, 'utf8')
-const api = readFileSync(NAVHUB_API, 'utf8')
+// 2026-12-04 巨型模块拆分批二：热榜/新品空兜底迁 catalog.ts、插件榜空兜底迁 plugins.ts，读入口+子模块合并源码，断言意图不变。
+const api =
+  readFileSync(NAVHUB_API, 'utf8') +
+  readFileSync(join(import.meta.dirname, '..', 'src', 'lib', 'navhub-api', 'catalog.ts'), 'utf8') +
+  readFileSync(join(import.meta.dirname, '..', 'src', 'lib', 'navhub-api', 'plugins.ts'), 'utf8')
 
 // 只取重试 effect（首帧 SSR 分支 reloadToken === 0 时直接 return，不动）
 const effect = view.slice(view.indexOf('if (reloadToken === 0) return'), view.indexOf('}, [reloadToken])'))

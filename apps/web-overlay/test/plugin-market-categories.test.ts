@@ -196,7 +196,7 @@ describe('接线：首页插件精选区（P2-12）', () => {
   it('首页挂精选微胶囊与小窗：取 featured 后传给 NavigationContent -> HomeMicroStrip / PluginSpotlightDialog', () => {
     const strip = overlayFile('src/components/home-micro-strip.tsx')
     const dialog = overlayFile('src/components/home-windows/plugin-spotlight-dialog.tsx')
-    expect(home).toContain("hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 60)")
+    expect(home).toContain("hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)")
     expect(home).toContain('pluginItems={featuredRes ? featuredRes.items : null}')
     expect(strip).toContain('href="/marketplace"')
     expect(strip).toContain('MARKETPLACE_CATEGORIES_PATH')

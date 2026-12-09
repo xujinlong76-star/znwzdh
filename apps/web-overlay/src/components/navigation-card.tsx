@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { memo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
@@ -37,7 +37,9 @@ import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
-import { healthDotClass, isFailingHealthState, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { SiteSignalMeta } from '@/components/site-signal-meta'
+import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { NumberDialBadge } from '@/components/number-dial-badge'
@@ -48,6 +50,7 @@ import {
   isDragHandleFocused,
   isEventTargetTyping,
 } from '@/lib/keyboard-guards'
+import { useMediaQueryMatch } from '@/components/initial-view-mode-context'
 
 /**
  * 视觉缩略图（P1 #9：视觉卡片——缩略图一半）。
@@ -81,13 +84,17 @@ function CardThumbnailVisual({
   imgHeight: number
   noBackdrop?: boolean
 }) {
+  "use memo"
   const [imgFailed, setImgFailed] = useState(false)
-  const prevSrcRef = useRef(thumbnail.src)
+  const [prevSrc, setPrevSrc] = useState(thumbnail.src)
   // 与 SiteFavicon 同款的换源复位：同一位置复用给另一站点时，
   // 旧图的失败态不能把新图也钉死成首字母徽标。
-  if (prevSrcRef.current !== thumbnail.src) {
-    prevSrcRef.current = thumbnail.src
-    if (imgFailed) setImgFailed(false)
+  // 用 state 存上一次 src（React 官方「渲染期调整 state」模式）而非 ref：
+  // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 试点改写，
+  // 行为等价：setImgFailed(false) 在已为 false 时为无操作）。
+  if (prevSrc !== thumbnail.src) {
+    setPrevSrc(thumbnail.src)
+    setImgFailed(false)
   }
   const gradient = getDeterministicGradient(title || 'navhub')
   const monogram = extractFaviconMonogram(title || '')
@@ -151,22 +158,25 @@ function CardHealthBadge({
   health: NavigationSubItem['health']
   state: SiteHealthState
 }) {
+  "use memo"
   const title = siteHealthTitle(health)
   const showArchive = state.state === 'dead' || state.state === 'suspect-soft404'
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground"
+      // nav-site-health-badge：展示分层窄容器规则的钩子（<640px 容器内只留圆点，
+      // 藏文案与存档链，见 display-mode.css @container 块）。
+      className="nav-site-health-badge inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground"
       title={title ?? undefined}
     >
       <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', healthDotClass(state))} />
-      <span>{state.label}</span>
+      <span className="nav-site-health-label">{state.label}</span>
       {showArchive && (
         <a
           href={buildDeadLinkWaybackUrl(href)}
           target="_blank"
           rel="noopener noreferrer nofollow"
           title="查看最近存档快照"
-          className="pointer-events-auto underline underline-offset-2 hover:text-foreground"
+          className="nav-site-health-archive pointer-events-auto underline underline-offset-2 hover:text-foreground"
         >
           看存档
         </a>
@@ -188,6 +198,7 @@ export function FailingOnlyToggle({
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
+  "use memo"
   return (
     <button
       type="button"
@@ -258,6 +269,12 @@ export interface NavigationCardProps {
   siteTitleById?: ReadonlyMap<string, string>
   /** Phase 3：单卡 Bento 异形尺寸（1x1 / 2x1 / 2x2）与切换回调 */
   bentoSpan?: SiteCardSpan
+  /**
+   * 卡片决策信号（批量端点回填：价格徽 + 分类名次分位）。健康仍走
+   * 分片 health 的 CardHealthBadge（口径更细），信号行不重复报健康。
+   * 无信号/无数据时不渲染信号行，宁缺勿假。
+   */
+  signal?: SiteCardSignal | null
   customQuickLinks?: SiteQuickLink[]
   onChangeBentoSpan?: (span: SiteCardSpan, siteId?: string, containerId?: string, title?: string) => void
   /** Phase 3：DIY 多选/框选高亮与 Cmd/Shift 点选回调 */
@@ -297,7 +314,10 @@ export interface NavigationCardProps {
  * @param onDiySelectClick DIY 选中点击回调
  * @returns 导航站点卡片
  */
-export const NavigationCard = memo(function NavigationCard({
+// React Compiler 第二批：父级 NavigationCategorySection 已编译，Compiler 对
+// JSX 元素的 memo 化接管原 memo() 外层包装的 props bailout，故移除包装。
+export const NavigationCard = function NavigationCard({
+
   item,
   onPeek,
   showFailingOnly = false,
@@ -322,16 +342,25 @@ export const NavigationCard = memo(function NavigationCard({
   quickDialDigit,
   siteTitleById,
   bentoSpan = '1x1',
+  signal,
   customQuickLinks,
   onChangeBentoSpan,
   isDiySelected: propIsDiySelected = false,
   onDiySelectClick,
 }: NavigationCardProps) {
+  "use memo"
   const effectiveEditing = propIsEditingLayout ?? isDraggable
   const storeDiySelected = useIsDiyItemSelected(effectiveEditing ? item.id : undefined)
   const isDiySelected = propIsDiySelected || storeDiySelected
   const isMergeTarget = useIsDiyMergeTarget(effectiveEditing ? item.id : undefined)
   const [engaged, setEngaged] = useState(false)
+  // 触屏默认已接合（2026-12-01 进化轮）：标准卡操作栏只在 engaged 后才挂载，
+  // 而触屏上首次点按既触发 pointerenter 接合、又命中整卡外链直接跳走，
+  // 操作栏实际不可达。口径与 globals.css 的 .nav-card-actionbar 兜底
+  // `@media (hover: none), (any-pointer: coarse)` 完全一致：CSS 负责
+  // “挂载后可见”，这里负责“触屏上挂载”。水合安全：useMediaQueryMatch
+  // 在 SSR 与首帧水合返回 false，挂载后才对齐，桌面端行为零变化。
+  const isCoarsePointer = useMediaQueryMatch('(hover: none), (any-pointer: coarse)')
   const controller = useSiteItemController({
     item,
     onPeek,
@@ -373,6 +402,10 @@ export const NavigationCard = memo(function NavigationCard({
    * 时不渲染任何徽标位、不占位、不写“检测中”——与移除前的无徽标视觉一致。
    */
   const healthState = siteHealthState(item.health)
+  const hasSignalMeta = Boolean(signal && (signal.pricing || signal.categoryRank))
+  const signalMetaNode = hasSignalMeta ? (
+    <SiteSignalMeta signal={signal!} includeHealth={false} />
+  ) : null
 
   /**
    * dnd-kit 拖拽手柄的 ref 回调（轻量 context，不 import dnd-kit）。
@@ -741,12 +774,14 @@ export const NavigationCard = memo(function NavigationCard({
                 <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
                   {bentoSpan.replace('x', '×')}
                 </span>
-                {healthState && (
+                {/* 展示分层 Phase 2：健康徽标受字段开关 showHealth 门控（关掉即不渲染，
+                    resolver 的 healthMode none）；窄容器下降级为圆点由 CSS 处理。 */}
+                {healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) && (
                   <CardHealthBadge href={item.href} health={item.health} state={healthState} />
                 )}
               </div>
               {effectiveCardElements.showDescription && item.description && (
-                <p className={cn('mt-1 text-[13px] leading-[20px] text-muted-foreground', isLarge ? 'line-clamp-3' : 'line-clamp-2')}>
+                <p className={cn('nav-site-desc mt-1 text-[13px] leading-[20px] text-muted-foreground', isLarge ? 'line-clamp-3' : 'line-clamp-2')}>
                   {item.description}
                 </p>
               )}
@@ -754,16 +789,18 @@ export const NavigationCard = memo(function NavigationCard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            {effectiveCardElements.showTags && item.tags && item.tags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
-                {item.tags.slice(0, isLarge ? 4 : 3).map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center rounded-full bg-muted/75 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
-                  >
-                    #{tag}
-                  </span>
-                ))}
+            {((effectiveCardElements.showTags && item.tags && item.tags.length > 0) || hasSignalMeta) && (
+              <div className="nav-site-tags flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                {effectiveCardElements.showTags &&
+                  item.tags?.slice(0, isLarge ? 4 : 3).map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center rounded-full bg-muted/75 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                {signalMetaNode}
               </div>
             )}
 
@@ -868,6 +905,12 @@ export const NavigationCard = memo(function NavigationCard({
         }
         iconWrapClassName="relative flex-shrink-0 w-5 h-5 flex items-center justify-center transition-transform duration-[--duration-fast] group-hover/card:scale-105"
         title={item.title}
+        // 2026-11-30 追加（William 定性：渲染层给 compact 补简介，不降 resolver）：
+        // list×minimal/compact 反向映射为旧 compact；compact 分支现向 SiteCard
+        // 传 description，SiteCard compact 变体在单行内联渲染简介（truncate
+        // 单行，与 resolver 的 list descLines 1 对齐）。showDescription 关
+        // 时不传，简介节点不渲染（字段开关仍驱动渲染）。
+        description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
         href={hasSiteDetail && !isEditingLayout ? siteDetailHref : undefined}
         onTitleClick={handleDetailClick}
         titleLinkProps={{
@@ -890,7 +933,7 @@ export const NavigationCard = memo(function NavigationCard({
                 {(item.liveMetrics.githubStars / 1000).toFixed(0)}k
               </span>
             )}
-            {healthState && (
+            {healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) && (
               <CardHealthBadge href={item.href} health={item.health} state={healthState} />
             )}
           </>
@@ -905,15 +948,6 @@ export const NavigationCard = memo(function NavigationCard({
               >
                 <Check className="h-3 w-3" strokeWidth={3} />
               </span>
-            )}
-            {!isEditingLayout && effectiveCardElements.showQuickLookBadge && (
-              <div className="absolute top-2 right-2 z-20 pointer-events-none opacity-0 peer-focus-visible:opacity-100 sm:group-hover/card:opacity-0 transition-opacity duration-[--duration-fast]">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium bg-primary text-primary-foreground rounded-sm shadow-xs">
-                  <span>Space 速览</span>
-                  <span aria-hidden="true">·</span>
-                  <span>→ 操作</span>
-                </span>
-              </div>
             )}
           </>
         }
@@ -1015,7 +1049,6 @@ export const NavigationCard = memo(function NavigationCard({
         <TooltipTrigger asChild>{compactCard}</TooltipTrigger>
         <TooltipContent side="bottom" align="center" className="max-w-[280px] max-h-40 overflow-y-auto text-xs">
           <p>{item.description || item.title}</p>
-          <p className="text-[10px] text-muted-foreground pt-1 border-t mt-1">按 Space 空格键沙箱速览</p>
         </TooltipContent>
       </Tooltip>
     )
@@ -1065,6 +1098,12 @@ export const NavigationCard = memo(function NavigationCard({
             selectionClass,
           ),
         }}
+        // 展示分层 Phase 2 裁决：editorial×glow 保留封面带——渐变封面是 rich 的
+        // 定义特征，editorial 骨架里虽无封面位置，但直接去掉会丢掉该形态的识别
+        // 特征，故封面带保留；magazine 走左侧彩带、无封面带。
+        // 展示分层 Phase 2 裁决：editorial×glow 保留封面带——渐变封面是 rich 的
+        // 定义特征，editorial 骨架里虽无封面位置，但直接去掉会丢掉该形态的识别
+        // 特征，故封面带保留；magazine 走左侧彩带、无封面带。
         banner={
           thumbnail ? (
             <CardThumbnailVisual
@@ -1098,11 +1137,14 @@ export const NavigationCard = memo(function NavigationCard({
           className: cn('line-clamp-1 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
         }}
         titleExtra={
-          healthState ? (
+          healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
             <CardHealthBadge href={item.href} health={item.health} state={healthState} />
           ) : undefined
         }
         description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
+        // 展示分层 Phase 2：editorial 简介 clamp 2→3 行（resolver 返回 descLines 3；
+        // SiteCard 的 tailwind-merge 以 descriptionClassName 为准覆盖默认 line-clamp-2）。
+        descriptionClassName="line-clamp-3"
         decorations={
           <>
             {isEditingLayout && controller.renderEditCapsule()}
@@ -1126,15 +1168,6 @@ export const NavigationCard = memo(function NavigationCard({
                 className="top-2 right-11 z-20 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
               />
             )}
-            {!isEditingLayout && effectiveCardElements.showQuickLookBadge && (
-              <div className="absolute top-2 right-2 z-20 pointer-events-none opacity-0 peer-focus-visible:opacity-100 sm:group-hover/card:opacity-0 transition-opacity duration-[--duration-fast]">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium bg-primary text-primary-foreground rounded-sm shadow-xs">
-                  <span>Space 速览</span>
-                  <span aria-hidden="true">·</span>
-                  <span>→ 操作</span>
-                </span>
-              </div>
-            )}
           </>
         }
         meta={
@@ -1149,9 +1182,9 @@ export const NavigationCard = memo(function NavigationCard({
                 )}
               </div>
             )}
-            {effectiveCardElements.showTags && (
-              <div className="pt-2.5 flex items-center gap-1.5 flex-wrap min-h-[2rem]">
-                {item.tags?.slice(0, 2).map((tag) => (
+            {(effectiveCardElements.showTags || hasSignalMeta) && (
+              <div className="nav-site-tags pt-2.5 flex items-center gap-1.5 flex-wrap min-h-[2rem] text-[11px] text-muted-foreground">
+                {effectiveCardElements.showTags && item.tags?.slice(0, 2).map((tag) => (
                   <Link
                     key={tag}
                     href={'/tags/' + encodeURIComponent(tagSlug(tag))}
@@ -1191,6 +1224,7 @@ export const NavigationCard = memo(function NavigationCard({
                     <span>深链</span>
                   </span>
                 )}
+                {signalMetaNode}
               </div>
             )}
           </>
@@ -1293,7 +1327,6 @@ export const NavigationCard = memo(function NavigationCard({
         <TooltipTrigger asChild>{richCard}</TooltipTrigger>
         <TooltipContent side="bottom" align="center" className="max-w-[280px] max-h-40 overflow-y-auto text-xs">
           <p>{item.description || item.title}</p>
-          <p className="text-[10px] text-muted-foreground pt-1 border-t mt-1">💡 按 Space 空格键呼出沙箱速览与微动作</p>
         </TooltipContent>
       </Tooltip>
     )
@@ -1400,7 +1433,7 @@ export const NavigationCard = memo(function NavigationCard({
               className: cn('line-clamp-1 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
             }}
             titleExtra={
-              healthState ? (
+              healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
                 <CardHealthBadge href={item.href} health={item.health} state={healthState} />
               ) : undefined
             }
@@ -1431,18 +1464,9 @@ export const NavigationCard = memo(function NavigationCard({
                   </div>
                 )}
 
-                {/* 键盘聚焦可见提示（P1-19）：主链接聚焦时显式给出快捷键，复用 Space 徽章样式；
-                    仅主链接聚焦时显示（peer-focus-visible，peer 由 overlayProps 传给覆盖层锚点），
-                    按 → 进操作区后自动隐去、不遮按钮。 */}
-                {!isEditingLayout && effectiveCardElements.showQuickLookBadge && (
-                  <div className="absolute top-2 right-2 z-20 pointer-events-none opacity-0 peer-focus-visible:opacity-100 sm:group-hover/card:opacity-0 transition-opacity duration-[--duration-fast]">
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium bg-primary text-primary-foreground rounded-sm shadow-xs">
-                      <span>Space 速览</span>
-                      <span aria-hidden="true">·</span>
-                      <span>→ 操作</span>
-                    </span>
-                  </div>
-                )}
+                {/* 展示分层 Phase 2：每卡 Space kbd 徽章已去掉（与 site-item-shell
+                    的聚焦提示重复）；聚焦时的快捷键提示只保留 shell 的
+                    Tooltip 一处（site-item-shell.tsx 的 `{hostname} · 按 Space 速览`）。 */}
 
                 {/* 数字快捷键角标：DIY 编辑态自动隐藏（编辑态下数字直达不激活，且避免与健康徽标/编辑胶囊视觉冲突）。 */}
                 {!isEditingLayout && (
@@ -1493,9 +1517,9 @@ export const NavigationCard = memo(function NavigationCard({
                 )}
 
                 {/* 标签栏（原样保留；原 mt-auto 锁底改由 SiteCard 统一排布接管） */}
-                {effectiveCardElements.showTags && (
-                  <div className="pt-1.5 flex items-center gap-1 flex-wrap min-h-[1.375rem]">
-                    {item.tags?.slice(0, 2).map((tag) => (
+                {(effectiveCardElements.showTags || hasSignalMeta) && (
+                  <div className="nav-site-tags pt-2.5 flex items-center gap-1 flex-wrap min-h-[1.75rem] text-[11px] text-muted-foreground">
+                    {effectiveCardElements.showTags && item.tags?.slice(0, 2).map((tag) => (
                       <Link
                         key={tag}
                         href={'/tags/' + encodeURIComponent(tagSlug(tag))}
@@ -1511,12 +1535,13 @@ export const NavigationCard = memo(function NavigationCard({
                         #{tag}
                       </Link>
                     ))}
+                    {signalMetaNode}
                   </div>
                 )}
               </>
             }
             actionBar={
-              isEditingLayout || !engaged ? undefined : (
+              isEditingLayout || (!engaged && !isCoarsePointer) ? undefined : (
               <div
                 className="nav-card-actionbar flex items-center gap-0.5 px-1.5 pt-1.5 pb-1 bg-card/98 dark:bg-card/95 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-border before:to-transparent transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
               >
@@ -1632,22 +1657,35 @@ export const NavigationCard = memo(function NavigationCard({
           />
   )
 
-  if (!engaged || isEditingLayout || tooltipsHidden) {
+  // 焦点保持：Tooltip 包裹层须常驻——此前 `!engaged` 时返回裸卡片，首次
+  // focus/pointerEnter 置 engaged 后整卡从 SiteCard 换成 Tooltip 包裹，
+  // React 在父级同位置看到元素类型变化会卸载整棵卡片 DOM 再重建，
+  // 刚聚焦的覆盖层 <a> 随之脱离文档、焦点掉回 BODY，键盘漫游（Tab 到卡
+  // 片按 Space 速览）永远到不了下一步。改成常驻 Tooltip 包裹、只懒挂
+  // TooltipContent（Portal，与卡片 DOM 无关）与 actionBar（卡内插入，
+  // 不动覆盖层 <a>），与 compact/rich 分支的无条件包裹一致。
+  // 2026-12-01 进化轮：Tooltip 包裹不得跟 engaged 挂钩。engaged 由本次点按
+  // 自身的 pointerenter/focus 置位，若翻转改变根元素类型（SiteCard → Tooltip），
+  // React 会卸载整卡重挂，落在 down→up 之间的提交会把 click 派给最近公共祖先，
+  // 速览/置顶/收藏等首击被静默吞掉（触屏首 tap 几乎必中）。与富卡/紧凑卡同口径：
+  // 只看编辑态与 tooltipsHidden，根类型在首次交互前后保持不变。
+  if (isEditingLayout || tooltipsHidden) {
     return standardSiteCard
   }
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>{standardSiteCard}</TooltipTrigger>
-      <TooltipContent
-        side="bottom"
-        align="center"
-        sideOffset={8}
-        className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
-      >
-        <p>{item.description || item.title}</p>
-        <p className="text-xs text-muted-foreground pt-1 border-t mt-1">💡 聚焦时按 Space 空格键呼出沙箱速览与微动作</p>
-      </TooltipContent>
+      {engaged ? (
+        <TooltipContent
+          side="bottom"
+          align="center"
+          sideOffset={8}
+          className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
+        >
+          <p>{item.description || item.title}</p>
+        </TooltipContent>
+      ) : null}
     </Tooltip>
   )
-})
+}

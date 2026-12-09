@@ -30,8 +30,9 @@ function stripComments(code: string): string {
 describe('/videos 走 ISR 而不是强制动态渲染', () => {
   const code = read('app/videos/page.tsx')
 
-  it('导出 revalidate = 60（与数据缓存默认值对齐）', () => {
-    expect(code).toMatch(/export\s+const\s+revalidate\s*=\s*60/)
+  it('Cache Components 口径：不再导出段级 revalidate，缓存分档由数据层承担', () => {
+    expect(stripComments(code)).not.toMatch(/export\s+const\s+revalidate\s*=/)
+    expect(code).toContain('Cache Components')
   })
 
   it('不再使用 force-dynamic', () => {

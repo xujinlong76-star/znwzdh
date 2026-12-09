@@ -29,6 +29,7 @@ import {
   parsePagination,
   setupSseStream,
 } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 // 注册任务路由：任务 CRUD / 取消 / 重试 / 剪枝、通知投递与 SSE 事件流
 export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -217,10 +218,8 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
      * 对一个已经 done 的任务也会显示「已取消」——这正是 P1-4 要治的假状态。
      */
     if (!result) {
-      reply.code(409);
       return {
-        error: "JOB_NOT_CANCELLABLE",
-        message: `任务状态为 ${job.status}，已处于终态，未做任何变更`,
+        ...sendError(reply, 409, "JOB_NOT_CANCELLABLE", `任务状态为 ${job.status}，已处于终态，未做任何变更`),
         id,
         status: job.status,
       };
@@ -282,8 +281,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     // 仓储层的 CAS 会兜住并发，但这里先给出明确原因：
     // pending/running 重试会清零 attempts 或造成双跑，done 重试会抹掉历史结果。
     if (job.status !== "failed" && job.status !== "cancelled") {
-      reply.code(409);
-      return { error: "JOB_NOT_RETRYABLE", message: `任务状态为 ${job.status}，仅失败或已取消的任务可重试` };
+      return sendError(reply, 409, "JOB_NOT_RETRYABLE", `任务状态为 ${job.status}，仅失败或已取消的任务可重试`);
     }
 
     const retried = await ctx.repo.retryJob(id);

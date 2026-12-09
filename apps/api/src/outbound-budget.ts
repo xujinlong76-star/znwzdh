@@ -71,6 +71,30 @@ export class OutboundBudget {
     return { active: this.active, used: this.used, windowStart: this.windowStart };
   }
 
+  /**
+   * B9：拒绝时向客户端交代的真实配额（limit/used/remaining/窗口重置秒数）。
+   * 窗口已滚动时（windowStart + windowMs 已过），下一次 tryAcquire 会重置计数，
+   * 这里同样按已重置算——拒绝不可能发生在已滚动的窗口里（tryAcquire 会先重置
+   * 再放行），inactive 分支只是防御，秒数仍取自配置的 windowMs 而非写死常量。
+   */
+  quotaSnapshot(now = Date.now()): {
+    limit: number;
+    used: number;
+    remaining: number;
+    resetAfterSeconds: number;
+  } {
+    const windowActive = this.windowStart !== 0 && now - this.windowStart < this.windowMs;
+    const used = windowActive ? this.used : 0;
+    return {
+      limit: this.maxPerWindow,
+      used,
+      remaining: Math.max(0, this.maxPerWindow - used),
+      resetAfterSeconds: windowActive
+        ? Math.max(1, Math.ceil((this.windowStart + this.windowMs - now) / 1000))
+        : Math.max(1, Math.ceil(this.windowMs / 1000)),
+    };
+  }
+
   /** 仅测试用：把窗口与计数恢复到初始状态 */
   reset(): void {
     this.active = 0;

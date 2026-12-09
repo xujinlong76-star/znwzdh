@@ -119,13 +119,26 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
       [ref],
     )
 
+    // 值不变时不派发 setState（2026-12-07 首页 React #185 修复的一部分）：
+    // 本组件的 effect 依赖 children，父级每次重渲染都会重跑 checkBounds；
+    // 即使 updater 返回原值，派发本身也会在 passive flush 期间调度一轮
+    // 同步更新，与父级更新环叠加后把嵌套计数推向 #185 上限。用 ref 镜像
+    // 当前值，只在真变化时派发。
+    const canScrollLeftRef = useRef(false)
+    const canScrollRightRef = useRef(false)
     const checkBounds = useCallback(() => {
       const el = innerRef.current
       if (!el) return
       const left = el.scrollLeft > 4
       const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 4
-      setCanScrollLeft((prev) => (prev === left ? prev : left))
-      setCanScrollRight((prev) => (prev === right ? prev : right))
+      if (canScrollLeftRef.current !== left) {
+        canScrollLeftRef.current = left
+        setCanScrollLeft(left)
+      }
+      if (canScrollRightRef.current !== right) {
+        canScrollRightRef.current = right
+        setCanScrollRight(right)
+      }
     }, [])
 
     useEffect(() => {

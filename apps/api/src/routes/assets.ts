@@ -17,6 +17,7 @@ import { join, resolve } from "node:path";
 // ssrf 能力从主入口导出（packages/ai/src/index.ts 有 export * from "./ssrf.ts"）
 import { isBlockedIp, safeFetch, SsrfBlockedError } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 interface CachedIcon {
   buffer: Buffer;
@@ -178,14 +179,14 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       const rawTarget = (query.url || query.domain || "").trim();
 
       if (!rawTarget) {
-        return reply.code(400).send({ error: "必须提供 url 或 domain 参数" });
+        return reply.send(sendError(reply, 400, undefined, "必须提供 url 或 domain 参数"));
       }
 
       let parsedUrl: URL;
       try {
         parsedUrl = new URL(rawTarget.startsWith("http") ? rawTarget : `https://${rawTarget}`);
       } catch {
-        return reply.code(400).send({ error: "目标地址格式无效" });
+        return reply.send(sendError(reply, 400, undefined, "目标地址格式无效"));
       }
 
       const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, "");

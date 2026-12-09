@@ -317,7 +317,7 @@ export default function SubCategoryVideoItemsPage() {
         return (
             <div className="p-8 text-center space-y-4">
                 <p className="text-muted-foreground">子分类不存在</p>
-                <Button variant="outline" onClick={() => router.push(`/admin/videos/${params.id}/categories`)}>
+                <Button variant="outline" onClick={() => router.push(`/admin/videos/${paramsId}/categories`)}>
                     返回二级分类列表
                 </Button>
             </div>
@@ -334,7 +334,7 @@ export default function SubCategoryVideoItemsPage() {
                             视频管理
                         </Link>
                         <span>/</span>
-                        <Link href={`/admin/videos/${navigation?.id ?? params.id}/categories`} className="hover:text-foreground transition-colors">
+                        <Link href={`/admin/videos/${navigation?.id ?? paramsId}/categories`} className="hover:text-foreground transition-colors">
                             {navigation?.title ?? '视频分类'}
                         </Link>
                         <span>/</span>
@@ -345,7 +345,7 @@ export default function SubCategoryVideoItemsPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 -ml-2"
-                            onClick={() => router.push(`/admin/videos/${navigation?.id || params.id}/categories`)}
+                            onClick={() => router.push(`/admin/videos/${navigation?.id || paramsId}/categories`)}
                             title="返回二级分类列表"
                         >
                             <ArrowLeft className="h-4 w-4" />
@@ -366,7 +366,7 @@ export default function SubCategoryVideoItemsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => router.push(`/admin/videos/${navigation?.id ?? params.id}/items`)}
+                        onClick={() => router.push(`/admin/videos/${navigation?.id ?? paramsId}/items`)}
                         className="text-xs h-9 gap-1.5"
                     >
                         <Layers className="h-3.5 w-3.5 text-primary" />

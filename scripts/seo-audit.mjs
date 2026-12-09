@@ -110,7 +110,29 @@ const issue = (scope, message) => {
 // 睡指定毫秒（重试退避用）。
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// 有界读响应文本：上限 maxBytes，超限截断（SSRF-27）。
+const readLimitedText = async (res, maxBytes) => {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); break; }
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+  } finally { reader.releaseLock(); }
+  return out;
+};
+
 // 单次抓取：跟随跳转、超时即断；返回状态码、最终 URL、Content-Type 与正文。
+// 重定向保持跟随是故意的：SEO 审计要的就是最终 URL（finalUrl 入报告）；
+// 正文上限 5MB，超限截断。
 async function fetchOnce(url) {
   const res = await fetch(url, {
     headers: { "user-agent": ua, accept: "text/html,application/xml,text/plain,*/*" },
@@ -121,7 +143,7 @@ async function fetchOnce(url) {
     status: res.status,
     finalUrl: res.url,
     contentType: res.headers.get("content-type") ?? "",
-    body: await res.text(),
+    body: await readLimitedText(res, 5 * 1024 * 1024),
   };
 }
 

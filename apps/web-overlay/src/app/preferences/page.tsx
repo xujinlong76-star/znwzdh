@@ -30,7 +30,6 @@ import {
 import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot, Settings2 } from 'lucide-react'
 import { UserLlmConfigCard } from '@/components/ai/user-llm-config-card'
 import { LlmUsageCard } from '@/components/ai/llm-usage-card'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { EmptyState } from '@/components/ui/empty-state'
 
@@ -208,8 +207,6 @@ export default function PreferencesPage() {
 
   return (
     <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <UserCenterNav />
-
       <CenterPageHeader
         title="我的偏好"
         icon={Sparkles}

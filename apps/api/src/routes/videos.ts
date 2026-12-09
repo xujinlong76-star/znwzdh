@@ -143,7 +143,7 @@ function rowsFromDocument(doc: unknown): VideoItemRow[] {
 // 按分类 / 平台 / 健康状态过滤视频行（空过滤条件不过滤）
 function filterRows(
   rows: VideoItemRow[],
-  filter: { categoryId?: string; platform?: string; healthStatus?: string },
+  filter: { categoryId?: string | undefined; platform?: string | undefined; healthStatus?: string | undefined },
 ): VideoItemRow[] {
   return rows.filter(
     (r) =>
@@ -242,8 +242,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.get("/api/videos/:id", { config: { scope: "read", cache: { maxAge: 30, etag: true } } }, async (req, reply) => {
     const params = z.object({ id: z.string().min(1).max(200) }).safeParse(req.params ?? {});
     if (!params.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: params.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", params.error.issues);
     }
 
     const id = params.data.id;
@@ -260,8 +259,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     const doc = await readVideosData(ctx);
     const found = rowsFromDocument(doc).find((r) => r.id === id);
     if (!found) {
-      reply.code(404);
-      return { error: "视频条目不存在", id };
+      return { ...sendError(reply, 404, undefined, "视频条目不存在", undefined), id: id };
     }
     reply.header("X-Video-Source", "kv");
     return { source: "kv", item: toApiItem(found, true) };
@@ -296,8 +294,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         : [];
 
       if (chunks.length === 0) {
-        reply.code(400);
-        return { error: "缺少视频字幕片段" };
+        return sendError(reply, 400, undefined, "缺少视频字幕片段");
       }
 
       const mode = body.mode === "summary" ? "summary" : "qa";
@@ -312,7 +309,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       // 只看主模型 apiKey 会把能工作的配置误判成未配置、降级成本地片段回答。
       if (!llmProviderReadyAny(llm)) {
         return {
-          success: true,
+          ok: true,
           answer: mode === "summary"
             ? "已为您提取全片关键节点，点击下方时间戳可直接跳转播放："
             : `围绕「${question || "当前问题"}」为您定位到以下高相关讲解段落：`,
@@ -389,7 +386,7 @@ ${transcriptContext}
           : chunks.slice(0, 3).map((c) => ({ startSec: c.startSec, point: c.text.slice(0, 60) }));
 
         return {
-          success: true,
+          ok: true,
           answer: String(parsed?.answer || "以下是结合视频字幕为您提炼的核心解答：").trim(),
           keyPoints,
           model: res.model,
@@ -397,7 +394,7 @@ ${transcriptContext}
       } catch (err) {
         req.log.warn({ err: String(err) }, "视频 AI 伴学降级");
         return {
-          success: true,
+          ok: true,
           answer: "已根据字幕语义相似度为您定位关键讲解段落：",
           keyPoints: chunks.slice(0, 3).map((c) => ({
             startSec: c.startSec,

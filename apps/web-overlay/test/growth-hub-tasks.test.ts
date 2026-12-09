@@ -3,7 +3,9 @@
  *  - 追剧分支设门：无短剧历史的档案，核心槽主选与备选均为 AI 任务且互不相同；
  *    有短剧历史的档案，短剧任务可作为主选或备选出现。
  *  - 一键直达映射完整性：每个任务 id 要么有映射，要么在明确的无按钮清单
- *    （s1/d6/d7）内；每个 href 均为已核实的站内真实路由。
+ *    （s1/d6/d7）内；每个 href 均为已核实的站内真实路由（唯一例外：w5
+ *   「满格一天」按 2026-11-30 CTA 动词分化改为页内锚点 #daily-tasks，
+ *    锚点目标由 TodayAndTasksView 的 id="daily-tasks" 承接，见下）。
  *  - 展示层守卫：挂机大段文案已弱化为注脚、宝箱概率已折叠进 Popover、
  *    新手一周为横向步骤条、GrowthHubTab 别名导出存在。
  * 时间全部用注入的 now 控制，不依赖真实时钟。
@@ -153,9 +155,21 @@ describe('一键直达映射完整性（task-actions）', () => {
   })
 
   it('每个映射的 href 均为已核实的站内真实路由（且携带 from=growth_task 语义上下文）', () => {
-    for (const [_id, a] of Object.entries(TASK_ACTIONS)) {
-      expect(REAL_PATHNAMES.has(pathnameOf(a.href))).toBe(true)
-      expect(a.href).toContain('from=growth_task')
+    for (const [id, a] of Object.entries(TASK_ACTIONS)) {
+      // 例外（2026-11-30 C 线 CTA 动词分化，按派单裁决）：w5「满格一天」不再
+      // 撞链去首页，改为页内锚点 #daily-tasks（聚焦未完成今日任务）。锚点
+      // 不是路由、不进 REAL_PATHNAMES，也不带 from=growth_task（本页内跳转
+      // 无需跨页语义上下文）；但锚点目标必须真实存在——TodayAndTasksView
+      // 的每日任务卡带 id="daily-tasks"，此处断言锁住该配对，锚点悬空即失败。
+      if (id === 'w5') {
+        expect(a.href).toBe('#daily-tasks')
+        expect(overlayFile('src/components/growth/TodayAndTasksView.tsx')).toContain(
+          'id="daily-tasks"',
+        )
+      } else {
+        expect(REAL_PATHNAMES.has(pathnameOf(a.href))).toBe(true)
+        expect(a.href).toContain('from=growth_task')
+      }
       expect(a.cta.length).toBeGreaterThan(0)
     }
     for (const [_metric, a] of Object.entries(EVENT_METRIC_ACTIONS)) {
@@ -173,10 +187,16 @@ describe('一键直达映射完整性（task-actions）', () => {
 })
 
 describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () => {
-  it('主界面无「挂机陪伴：前台浏览每分钟 +1 经验」大段文案，并配备无障碍专注浏览 Tooltip', () => {
+  // 2026-11-30 组装线：旧档案大卡（含 MetricHelpTip「专注浏览换算规则」）已由
+  // GrowthHeroBar 取代；专注规则改由两处承接——Hero 专注卡按真实倍率计满额奖励
+  // （focusRewardXp，公式与 awardIdleMinute 的每分钟 floor(1×倍率) 一致），
+  // 完整换算文字收进图鉴 Tab「成长规则」折叠区。断言按新行为改写。
+  it('主界面无「挂机陪伴：前台浏览每分钟 +1 经验」大段文案，专注规则收进图鉴 Tab 成长规则、Hero 专注卡按真实倍率计奖励', () => {
     const s = overlayFile('src/components/user-center/growth-panel.tsx')
     expect(s).not.toContain('挂机陪伴：前台浏览每分钟 +1 经验')
-    expect(s).toContain('专注浏览换算规则')
+    expect(s).toContain('挂机陪伴（无上限）：前 {IDLE_DAILY_CAP_MINUTES} 分钟每分钟')
+    expect(s).toContain('focusRewardXp')
+    expect(s).toContain('focusMinutes')
   })
 
   it('宝箱概率规则已折叠进「? 规则说明」Popover，不再是 details 大段铺开', () => {
@@ -196,17 +216,26 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     expect(s).not.toContain('sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4')
   })
 
-  it('成长面板导出 GrowthHubTab 别名（供「成长与任务」Tab 挂载）且二级 Tab 独立于档案大卡外部', () => {
+  // 2026-11-30 组装线：旧档案大卡（data-growth-profile-card）与分段控制器
+  // （data-growth-segmented-control）已按派单移除——顶部改为 GrowthHeroBar，
+  // 二级 Tab 改为下划线式；里程碑预告大卡亦已删除。断言按新行为改写。
+  it('成长面板导出 GrowthHubTab 别名，Hero 挂载在前、二级 Tab 为下划线式且在其后，里程碑预告卡已删', () => {
     const s = overlayFile('src/components/user-center/growth-panel.tsx')
     expect(s).toContain('export const GrowthHubTab = GrowthPanel')
     expect(s).toContain('export function GrowthPanel')
-    expect(s).toContain('data-growth-profile-card="true"')
-    expect(s).toContain('data-growth-segmented-control="true"')
-    // 二级 Tab 必须在顶部档案大卡的 </section> 之外
-    const profileCloseIdx = s.indexOf('</section>', s.indexOf('data-growth-profile-card="true"'))
-    const tablistIdx = s.indexOf('data-growth-segmented-control="true"')
-    expect(profileCloseIdx).toBeGreaterThan(-1)
-    expect(tablistIdx).toBeGreaterThan(profileCloseIdx)
+    expect(s).toContain('<GrowthHeroBar')
+    // 「今日与任务」Tab id 为 tasks（曾误用 today 作默认态而 Tab 列表是
+    // tasks，点回后内容空白；round9 统一为 tasks，断言随新行为改写）
+    expect(s).toContain("compact={activeTab !== 'tasks'}")
+    expect(s).toContain('border-b-2')
+    expect(s).not.toContain('data-growth-profile-card="true"')
+    expect(s).not.toContain('data-growth-segmented-control="true"')
+    expect(s).not.toContain('data-next-milestone-card')
+    // 二级 Tab 必须在 Hero 挂载之后
+    const heroIdx = s.indexOf('<GrowthHeroBar')
+    const tablistIdx = s.indexOf('role="tablist"')
+    expect(heroIdx).toBeGreaterThan(-1)
+    expect(tablistIdx).toBeGreaterThan(heroIdx)
   })
 
   it('每日三槽仅第一条未完成项使用 Primary CTA，且本周/回归任务行均接了直达按钮', () => {

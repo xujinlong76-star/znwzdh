@@ -245,6 +245,27 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
     expect(members[0]?.role).toBe("owner");
   });
 
+  it("并发添加两个成员时不会覆盖彼此的名册更新", async () => {
+    const add = (username: string) => app.inject({
+      method: "POST",
+      url: "/api/workspaces/ws-team-shared/members",
+      headers: H_USER,
+      payload: { username, role: "member" },
+    });
+    const results = await Promise.all([add("并发成员甲"), add("并发成员乙")]);
+    expect(results.map((result) => result.statusCode)).toEqual([200, 200]);
+
+    const listed = await app.inject({
+      method: "GET",
+      url: "/api/workspaces/ws-team-shared/members",
+      headers: H_USER,
+    });
+    expect(listed.statusCode).toBe(200);
+    const names = (listed.json().members as Array<{ username: string }>).map((member) => member.username);
+    expect(names).toContain("并发成员甲");
+    expect(names).toContain("并发成员乙");
+  });
+
   it("PATCH /api/workspaces/:id 与 DELETE /api/workspaces/:id 支持重命名与删除自定义空间并拦截默认空间及跨用户越权", async () => {
     const createdRes = await app.inject({
       method: "POST",

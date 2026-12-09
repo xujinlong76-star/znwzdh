@@ -14,6 +14,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  BriefHistoryResponse,
   CATEGORY_CORE_FIELDS,
   CategoryCountsResponse,
   CategoryListResponse,
@@ -33,6 +34,9 @@ import {
   FavoritesListResponse,
   FavoriteUpdateResponse,
   HealthResponse,
+  ImportHealthProbeResponse,
+  ImportVaultSyncGetResponse,
+  ImportVaultSyncResponse,
   InstalledPluginsResponse,
   LinkHealthOverviewResponse,
   LinkHealthVisibilityResponse,
@@ -57,7 +61,9 @@ import {
   RankNewResponse,
   RankTrendingResponse,
   SceneDetailResponse,
+  SceneGenerateResponse,
   SceneListResponse,
+  SceneSubmissionCreateResponse,
   SEARCH_HIT_CORE_FIELDS,
   SITE_CORE_FIELDS,
   SearchHistoryPageResponse,
@@ -77,6 +83,7 @@ import type { TagWithCount } from "@navhub/store";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { setImportHealthProbeOverride } from "../src/routes/import-health.ts";
 import { analyzeCoverage, parseAllowlist } from "../../../scripts/lib/rest-contract-coverage.mjs";
 
 let dir: string;
@@ -593,6 +600,40 @@ describe("真实响应满足契约", () => {
     expectContract(ErrorResponse, missing.json(), "GET /api/scenes/{id} 404");
   });
 
+  it("GET /api/brief/history：历史时间线真实响应满足契约（W315 漏登记补绑）", async () => {
+    // 种子一份带完整 payload 的历史简报，校验快照摘要段原样下发且形状合契约
+    await ctx.repo.upsertDailyBrief({
+      date: "2026-11-30",
+      generatedAt: Date.parse("2026-11-30T00:00:00Z"),
+      opening: "契约种子开场白",
+      openingMode: "template",
+      payload: JSON.stringify({
+        date: "2026-11-30",
+        hotPicks: [{
+          source: "weibo", sourceName: "微博", fetchedAt: 1,
+          title: "契约热点", url: "https://h.test", rank: 1,
+          hotValue: null, hotLabel: null,
+        }],
+        newSitesScope: "today",
+        newSites: [{
+          id: "seed-1", title: "契约新站", url: "https://n.test",
+          description: null, createdAt: 1, addedOn: "2026-11-30",
+        }],
+      }),
+    });
+    const res = await app.inject({ method: "GET", url: "/api/brief/history" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expectContract(BriefHistoryResponse, body, "GET /api/brief/history");
+    const seeded = (body.days as Array<{ date: string }>).find((d) => d.date === "2026-11-30");
+    expect(seeded).toBeDefined();
+    // 变异证伪：days 项丢 openingMode / hasMore 降级成字符串都必须被契约拒绝
+    const day0 = body.days[0];
+    const { openingMode: _dropped, ...withoutMode } = day0;
+    expect(BriefHistoryResponse.safeParse({ ...body, days: [withoutMode] }).success).toBe(false);
+    expect(BriefHistoryResponse.safeParse({ ...body, hasMore: "false" }).success).toBe(false);
+  });
+
   it("GET /api/plugins：列表带 summary、默认不带 manifest", async () => {
     const res = await app.inject({ method: "GET", url: "/api/plugins" });
     expect(res.statusCode).toBe(200);
@@ -845,6 +886,40 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
   const ADMIN_HEADERS = { authorization: "Bearer " + ADMIN_TOKEN };
   let writeSiteId = "";
 
+  it("POST /api/import/health-probe：注入假探活跑真实响应，死链/反爬/私密跳过都满足契约", async () => {
+    // 假探活只覆盖三档：200 正常、404 死链；私密 URL 由端点隐私门拦截，假探活收不到它。
+    setImportHealthProbeOverride(async (url) => {
+      if (url.includes("gone")) {
+        return { grade: "dead", ok: false, status: 404, latencyMs: 90, reason: "HTTP 404：页面不存在或已下线", checkedAt: 1_792_581_464_978 };
+      }
+      return { grade: "verified", ok: true, status: 200, latencyMs: 120, reason: "内容检测通过", checkedAt: 1_792_581_464_978 };
+    });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/import/health-probe",
+        payload: {
+          items: [
+            { id: "bm-ok", url: "https://ok.example/" },
+            { id: "bm-gone", url: "https://gone.example/" },
+            { id: "bm-private", url: "http://192.168.1.10:8080/admin?token=xxx" },
+          ],
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expectRoutedContract("POST /api/import/health-probe", ImportHealthProbeResponse, res.json());
+      const body = res.json() as {
+        results: Array<{ id: string; state: string; checkedAt: number | null }>;
+        summary: { accessible: number; dead: number; unchecked: number; privateSkipped: number };
+      };
+      expect(body.results.map((r) => r.state)).toEqual(["accessible", "dead", "unchecked"]);
+      expect(body.summary).toMatchObject({ accessible: 1, dead: 1, unchecked: 1, privateSkipped: 1 });
+      expect(body.results[2]!.checkedAt).toBeNull();
+    } finally {
+      setImportHealthProbeOverride(null);
+    }
+  });
+
   it("POST /api/sites（201）与 PATCH /api/sites/{id}（200）共用 SitePayload", async () => {
     const created = await app.inject({
       method: "POST",
@@ -893,6 +968,97 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(rows[0].resultCount).toBe(7);
   });
 
+  it("POST /api/scenes/generate：临时 detail 标 generated，mode/degraded 如实", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/scenes/generate",
+      payload: { query: "给宠物照片做成海报" },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expectRoutedContract("POST /api/scenes/generate", SceneGenerateResponse, body);
+    expect(body.scene.generated).toBe(true);
+  });
+
+  it("POST /api/scenes/submissions（201）：投稿落库回执 + xp", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/scenes/submissions",
+      headers: WRITE_HEADERS,
+      payload: { title: "契约投稿场景", description: "响应契约用例", steps: ["找素材", "做海报"] },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expectRoutedContract("POST /api/scenes/submissions", SceneSubmissionCreateResponse, body);
+    expect(body.submission.status).toBe("pending");
+    expect(body.xp.awarded).toBe(200);
+  });
+
+  it("POST /api/vault/import-sync：导入 E2EE 信封同步成功回执满足契约", async () => {
+    // 与追剧/收藏同步不同：本文件直接跑真实响应，所以不进豁免清单。
+    // 完整行为（409 快照/墓碑/上限）由 vault-import-sync.test.ts 覆盖，
+    // 这里只锁成功回执与 ImportVaultSyncResponse 契约一致。
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/vault/import-sync",
+      headers: { "x-navhub-anon-id": "contract-import-vault-user" },
+      payload: {
+        envelope: {
+          version: 2,
+          cipherTextBase64: "QUJD",
+          ivHex: "00112233445566778899aabb",
+          itemCount: 3,
+          updatedAt: 1700000000000,
+          dekAlg: "AES-256-GCM",
+          kdf: { name: "PBKDF2", hash: "SHA-256", iterations: 600000 },
+          wrappedDek: {
+            password: { saltHex: "00112233445566778899aabbccddeeff", ivHex: "00112233445566778899aabb", cipherTextBase64: "QUJD" },
+            recovery: { saltHex: "ffeeddccbbaa99887766554433221100", ivHex: "00112233445566778899aabb", cipherTextBase64: "REVG" },
+          },
+        },
+        expectedRevision: 0,
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expectRoutedContract("POST /api/vault/import-sync", ImportVaultSyncResponse, res.json());
+    expect(res.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+  });
+
+  it("GET /api/vault/import-sync：拉取当前导入信封成功回执满足契约", async () => {
+    // 先 POST 一份真实信封，再 GET 拉取：只锁成功回执与
+    // ImportVaultSyncGetResponse 契约一致；无信封/墓碑 404 由
+    // vault-import-sync.test.ts 的三态测试覆盖。
+    const headers = { "x-navhub-anon-id": "contract-import-vault-get-user" };
+    const saved = await app.inject({
+      method: "POST",
+      url: "/api/vault/import-sync",
+      headers,
+      payload: {
+        envelope: {
+          version: 2,
+          cipherTextBase64: "QUJD",
+          ivHex: "00112233445566778899aabb",
+          itemCount: 3,
+          updatedAt: 1700000000000,
+          dekAlg: "AES-256-GCM",
+          kdf: { name: "PBKDF2", hash: "SHA-256", iterations: 600000 },
+          wrappedDek: {
+            password: { saltHex: "00112233445566778899aabbccddeeff", ivHex: "00112233445566778899aabb", cipherTextBase64: "QUJD" },
+            recovery: { saltHex: "ffeeddccbbaa99887766554433221100", ivHex: "00112233445566778899aabb", cipherTextBase64: "REVG" },
+          },
+        },
+        expectedRevision: 0,
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    const res = await app.inject({ method: "GET", url: "/api/vault/import-sync", headers });
+    expect(res.statusCode).toBe(200);
+    expectRoutedContract("GET /api/vault/import-sync", ImportVaultSyncGetResponse, res.json());
+    expect(res.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+    expect(res.json().envelope).toMatchObject({ version: 2, itemCount: 3 });
+
+  });
+
   it("插件安装（POST）与卸载（DELETE 别名 / POST）以及星标", async () => {
     const list = (await app.inject({ method: "GET", url: "/api/plugins" })).json();
     const theme = list.items.find((p: { kind: string }) => p.kind === "theme");
@@ -903,7 +1069,7 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(installed.statusCode).toBe(200);
     const installBody = installed.json();
     expectRoutedContract("POST /api/plugins/{slug}/install", PluginInstallResponse, installBody);
-    expect(installBody.success).toBe(true);
+    expect(installBody.ok).toBe(true);
     expect(installBody.alreadyInstalled).toBe(false);
     // theme 不导入站点：这条断言同时钉住「安装结果里 applied 恒为完整对象」
     expect(installBody.applied.sitesAdded).toBe(0);

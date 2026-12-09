@@ -69,6 +69,16 @@
   ],
   "exclude": [
     "node_modules",
-    ".next*/**"
+    ".next*/**",
+    // vendor-only 残留（DS1204-C1，2026-12-04 深扫实测）：ADR-0012 P3 移除 next-auth
+    // 依赖后，vendor 树仍有 4 个上游文件 import next-auth（无 overlay 同名文件、
+    // 无任何引用方），tsc 全量 include 使其恒报 11 错。vendor 文件不改、只登记
+    // （与 eslint.config.mjs 的 VENDOR_ONLY_FILES 同口径）；登记完整性由
+    // scripts/vendor-residue.test.ts 常驻执法（vendor-only + import 已移除依赖
+    // ⇒ 必须登记在此）。
+    "src/app/api/auth/[...nextauth]/auth.ts",
+    "src/app/api/auth/[...nextauth]/config.ts",
+    "src/components/admin/user-nav.tsx",
+    "src/types/next-auth.d.ts"
   ]
 }

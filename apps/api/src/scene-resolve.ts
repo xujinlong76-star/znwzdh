@@ -58,6 +58,9 @@ export interface SceneResolution {
 export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Promise<SceneResolution> {
   const groups: SceneStepGroup[] = [];
   let retrievalFailed = false;
+  // 查询去重：同一轮展开里相同检索词只查一次（跨步骤共享结果）——
+  // 旧实现逐条直查，两个步骤共用「PPT 制作」就打两次检索（scenes-resolve-cache 守卫）。
+  const queryMemo = new Map<string, ReturnType<typeof retrieveCopilotCandidates>>();
   // 跨步骤全局去重：同一个站点只出现在它命中的第一个步骤里。
   // 只在单步内去重会出现「同一站点在 3 个步骤里各来一次」。
   const usedAcrossSteps = new Set<string>();
@@ -90,7 +93,13 @@ export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Pro
     // 2. 按 queries 召回（与 ai/find 同一套检索参数）。
     const perQuery: NavSite[][] = [];
     for (const q of step.queries) {
-      const r = await retrieveCopilotCandidates(ctx, retrievalQueryOf(q), { pinCategory: false, lexicalOnly: true });
+      const key = retrievalQueryOf(q);
+      let pending = queryMemo.get(key);
+      if (!pending) {
+        pending = retrieveCopilotCandidates(ctx, key, { pinCategory: false, lexicalOnly: true });
+        queryMemo.set(key, pending);
+      }
+      const r = await pending;
       if (r.failed) retrievalFailed = true;
       perQuery.push(r.sites);
     }
@@ -408,6 +417,50 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
     Array.from({ length: Math.min(SCENE_RESOLVE_CONCURRENCY, SCENE_PACKS.length) }, () => worker()),
   );
   return { scenes: results, retrievalFailed };
+}
+
+/**
+ * 通用 SWR 缓存工厂（scenes-resolve-cache 守卫钉的语义）：
+ * 冷启动单飞共享一轮计算；新鲜期内直回缓存；过期先回旧值、后台单飞
+ * 刷新，刷新失败保留旧值且下一次过期请求可重试。
+ */
+export function createSceneSummariesCache<T>(
+  compute: () => Promise<T>,
+  ttlMs: number,
+  now: () => number = Date.now,
+): { get(): Promise<T> } {
+  let value: T | undefined;
+  let at = 0;
+  let has = false;
+  let pending: Promise<T> | null = null;
+  const start = (): Promise<T> => {
+    if (pending) return pending;
+    const p = (async () => {
+      const v = await compute();
+      value = v;
+      at = now();
+      has = true;
+      return v;
+    })().finally(() => {
+      if (pending === p) pending = null;
+    });
+    pending = p;
+    return p;
+  };
+  return {
+    async get(): Promise<T> {
+      if (has) {
+        if (now() - at < ttlMs) return value as T;
+        // 过期：旧值先回，后台单飞刷新（失败保留旧值，下次再试）
+        void start().catch(() => {
+          // SWR 后台刷新失败可吞：旧值已返回，失败只意味着下次 get 再刷新一次，
+          // 不能让刷新错误冒泡打断已经拿到旧值的读路径。
+        });
+        return value as T;
+      }
+      return start();
+    },
+  };
 }
 
 /**

@@ -74,7 +74,12 @@ describe('读取顺序与上云路径', () => {
   it('界面那句「登录后同步到云端」有实现兜着', () => {
     expect(view).toContain('登录后会自动把本机偏好同步到云端')
     // 文案与上云调用同属一份实现，两个页面才不可能各说一句
-    expect(saveLib).toContain('saveSettingsPatchToCloud(localSnapshot)')
+    // 2026-12-01 密度竞态收紧：上交调用多了第二个参数 baseUpdatedAt
+    // （迟到快照不再覆盖切换），断言只钉「以上交本机快照」为第一参，
+    // 不钉右括号——否则每次给调用加参都会误杀这个守卫。
+    expect(saveLib).toContain('saveSettingsPatchToCloud(localSnapshot')
+    // 上交带快照版本：回包写回前以它为基线重读 updatedAt
+    expect(saveLib).toContain('baseUpdatedAt')
     expect(saveLib).toContain('已把你在本机保存的偏好同步到云端')
   })
 

@@ -1,0 +1,113 @@
+/**
+ * docs/metrics 生成器（scripts/gen-docs-metrics.mjs）的判红自测。
+ *
+ * 2026-12-03 深研 M-14/M-15 的两个真实旧错在这里回放：
+ *   1. testFiles 按磁盘计数随 vendor 状态漂移（干净检出 1,345 vs vendor 后 3,343），
+ *      干净检出触发「>10% 回退」假红 —— 修复后只数 git 已跟踪文件，
+ *      未跟踪的镜像测试（apps/web/test）不得改变计数；
+ *   2. 结构性数字漂移（tables 55→59）未同步生成物 —— --check 必须判红；
+ *   3. 规模数字真实回退 >10%（测试文件被删）—— --check 必须判红。
+ * 每个方向都用临时 git 仓库派生夹具，证明门禁「改坏就红、修好就绿」。
+ */
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const GENERATOR = join(REPO_ROOT, "scripts/gen-docs-metrics.mjs");
+
+let dir: string;
+
+function git(args: string[]) {
+  execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function write(rel: string, text: string) {
+  const p = join(dir, rel);
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, text, "utf8");
+}
+
+function runGen(args: string[] = []) {
+  try {
+    const out = execFileSync(process.execPath, [join(dir, "scripts/gen-docs-metrics.mjs"), ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { status: 0, out };
+  } catch (e) {
+    const err = e as { status?: number; stdout?: string; stderr?: string };
+    return { status: err.status ?? 1, out: `${err.stdout ?? ""}${err.stderr ?? ""}` };
+  }
+}
+
+function readMetrics() {
+  return JSON.parse(readFileSync(join(dir, "docs/metrics.json"), "utf8"));
+}
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "docs-metrics-test-"));
+  mkdirSync(join(dir, "scripts"), { recursive: true });
+  mkdirSync(join(dir, "docs"), { recursive: true });
+  copyFileSync(GENERATOR, join(dir, "scripts/gen-docs-metrics.mjs"));
+  write("packages/store/src/schema.ts", "export const a = sqliteTable('a', {});\n");
+  write("apps/web-overlay/src/app/page.tsx", "export default function Page() { return null; }\n");
+  write(".github/workflows/ci.yml", "jobs:\n  build:\n    steps:\n      - run: echo hi\n");
+  write("vitest.config.ts", "// 不收集 apps/web-overlay/test\n");
+  write("apps/api/test/one.test.ts", "import { it } from 'vitest';\nit('x', () => {});\n");
+  write("packages/core/test/two.test.ts", "import { it } from 'vitest';\nit('y', () => {});\n");
+  git(["init", "-q"]);
+  git(["add", "-A"]);
+});
+
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("gen-docs-metrics", () => {
+  it("testFiles 只数 git 已跟踪文件，未跟踪镜像测试不改变计数（M-15 旧错回放）", () => {
+    expect(runGen().status).toBe(0);
+    const before = readMetrics().testFiles;
+    expect(before).toBe(2);
+    // 模拟 vendor：apps/web/test 出现大量未跟踪镜像测试，磁盘口径会膨胀，git 口径不应动
+    for (let i = 0; i < 30; i += 1) {
+      write(`apps/web/test/mirror-${i}.test.ts`, "import { it } from 'vitest';\n");
+    }
+    expect(runGen(["--check"]).status).toBe(0);
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().testFiles).toBe(before);
+    // 清理镜像夹具，避免后续用例的 git add -A 把它们误纳入已跟踪口径
+    rmSync(join(dir, "apps/web/test"), { recursive: true, force: true });
+  });
+
+  it("结构性数字漂移（tables 新增）未同步生成物时 --check 判红（M-14 旧错回放）", () => {
+    expect(runGen().status).toBe(0);
+    write("packages/store/src/schema.ts", "export const a = sqliteTable('a', {});\nexport const b = sqliteTable('b', {});\n");
+    const red = runGen(["--check"]);
+    expect(red.status).toBe(1);
+    expect(red.out).toContain("tables");
+    // 重出生成物后恢复绿
+    expect(runGen().status).toBe(0);
+    expect(runGen(["--check"]).status).toBe(0);
+  });
+
+  it("测试文件真实回退 >10% 时 --check 判红", () => {
+    for (let i = 0; i < 20; i += 1) {
+      write(`apps/api/test/bulk-${i}.test.ts`, "import { it } from 'vitest';\n");
+    }
+    git(["add", "-A"]);
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().testFiles).toBe(22);
+    for (let i = 0; i < 20; i += 1) {
+      git(["rm", "-q", "--cached", `apps/api/test/bulk-${i}.test.ts`]);
+      rmSync(join(dir, `apps/api/test/bulk-${i}.test.ts`));
+    }
+    const red = runGen(["--check"]);
+    expect(red.status).toBe(1);
+    expect(red.out).toContain("testFiles");
+  });
+});

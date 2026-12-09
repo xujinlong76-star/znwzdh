@@ -850,7 +850,8 @@ describe("源码守卫：这套契约不许被改回去", () => {
   });
 
   it("navhub-api 暴露批量同步且失败交回调用方", () => {
-    const src = overlaySource("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/favorites.ts，读入口+子模块合并源码，断言意图不变。
+    const src = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/favorites.ts");
     expect(src).toContain("export async function syncFavoritesBatch(");
     expect(src).toContain("/api/me/favorites/sync");
     expect(src).toContain("export async function listFavorites(identity: string, onDegraded?: DegradedHandler)");

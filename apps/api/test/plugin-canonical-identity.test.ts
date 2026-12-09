@@ -128,14 +128,16 @@ describe("合并后旧身份读回（B-1）", () => {
 });
 
 describe("合并后旧身份写：落库归属 canonical，不产生孤儿行", () => {
-  it("POST 评价（旧身份头）→ 201 且行落在 canonical 身份下", async () => {
+  it("POST 评价（旧身份头）→ 200（更新）且行落在 canonical 身份下", async () => {
     const res = await app.inject({
       method: "POST",
       url: `/api/plugins/${SLUG}/reviews`,
       headers: H,
       payload: { rating: 4, title: "更新", content: "合并后更新的评价" },
     });
-    expect(res.statusCode).toBe(201);
+    // B7：合并前该身份已有评价，此次是更新 → 200 + created:false
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { created: boolean }).created).toBe(false);
     const rows = await ctx.repo.raw("SELECT identity FROM plugin_reviews WHERE plugin_id = (SELECT id FROM plugins WHERE slug = ?)", [SLUG]);
     expect(rows).toHaveLength(1);
     expect(String(rows[0]!.identity)).toBe(NEW);

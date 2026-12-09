@@ -11,7 +11,8 @@ import {
   buildRankingsSnapshot,
   extractRankingsDateModified,
   parseRankingList,
-  RANKINGS_MIN_ENTRIES,
+  rankingsMinEntries,
+  RANKINGS_MIN_ENTRIES_BY_KIND,
   type DramaRankingsSnapshot,
   type RankingEntry,
 } from "../src/drama/ranking-lists.ts";
@@ -273,6 +274,10 @@ describe("buildRankingsSnapshot", () => {
     expect(next.lists.shoucang.sourceDateModified).toBeNull();
   });
 
+  // R7 改写（2026-11-30，短剧重构 P0-1）：源站 rebo 页改版只剩 Top 8 条，
+  // rebo 疑似改版阈值从统一 20 降为分榜 5。旧用例用 rebo 5 条判“过少”，
+  // 新阈值下 5 条算成功，故把“过少”输入改为 4 条；reso 仍用 20 阈值，
+  // 另补一条 reso 5 条判过少的断言，锚定分榜差异。
   it("单榜解析过少时只保留该榜上一轮快照、记 lastError，其余榜照常更新", () => {
     const prev = buildRankingsSnapshot(
       null,
@@ -288,7 +293,7 @@ describe("buildRankingsSnapshot", () => {
     const next = buildRankingsSnapshot(
       prev,
       {
-        rebo: { entries: manyEntries(5, "rebo"), droppedTitles: 0 },
+        rebo: { entries: manyEntries(4, "rebo"), droppedTitles: 0 },
         reso: { entries: manyEntries(34, "reso"), droppedTitles: 0 },
         shoucang: { entries: manyEntries(99, "shoucang"), droppedTitles: 0 },
       },
@@ -300,6 +305,38 @@ describe("buildRankingsSnapshot", () => {
     expect(next.lists.rebo.lastError).toMatch(/解析条目过少/);
     expect(next.lists.rebo.lastOkAt).toBe(1000);
     expect(next.lists.reso.lastError).toBeNull();
+  });
+
+  it("分榜阈值：reso 5 条仍算过少（阈值 20），rebo 5 条算成功（阈值 5）", () => {
+    // 阈值定义本身也锚定：rebo 5 / reso 20 / shoucang 20。
+    expect(rankingsMinEntries("rebo")).toBe(5);
+    expect(rankingsMinEntries("reso")).toBe(20);
+    expect(RANKINGS_MIN_ENTRIES_BY_KIND.shoucang).toBe(20);
+    const prev = buildRankingsSnapshot(
+      null,
+      {
+        rebo: { entries: manyEntries(8, "rebo"), droppedTitles: 0 },
+        reso: { entries: manyEntries(34, "reso"), droppedTitles: 0 },
+        shoucang: { entries: manyEntries(99, "shoucang"), droppedTitles: 0 },
+      },
+      1000,
+      {},
+      {},
+    );
+    const next = buildRankingsSnapshot(
+      prev,
+      {
+        rebo: { entries: manyEntries(5, "rebo"), droppedTitles: 0 },
+        reso: { entries: manyEntries(5, "reso"), droppedTitles: 0 },
+      },
+      2000,
+      {},
+      {},
+    );
+    expect(next.lists.rebo.entries).toHaveLength(5);
+    expect(next.lists.rebo.lastError).toBeNull();
+    expect(next.lists.reso.entries).toHaveLength(34);
+    expect(next.lists.reso.lastError).toMatch(/解析条目过少/);
   });
 
   it("单榜抓取失败（parsed 为 null）时保留上一轮、记失败原因", () => {
@@ -327,16 +364,24 @@ describe("buildRankingsSnapshot", () => {
     expect(next.lists.shoucang.lastError).toMatch(/未抓到/);
   });
 
-  it(`阈值边界：恰好 ${RANKINGS_MIN_ENTRIES} 条算成功`, () => {
+  // R7 改写（2026-11-30，短剧重构 P0-1）：阈值改为分榜（rebo 5 / reso 20 /
+  // shoucang 20）后，旧用例“rebo 恰好 20 条算成功”不再是边界。
+  // 改为分榜边界：rebo 恰好 5 条算成功、reso 恰好 20 条算成功。
+  it("阈值边界（分榜）：rebo 恰好 5 条、reso 恰好 20 条算成功", () => {
     const next = buildRankingsSnapshot(
       null,
-      { rebo: { entries: manyEntries(20, "rebo"), droppedTitles: 0 } },
+      {
+        rebo: { entries: manyEntries(5, "rebo"), droppedTitles: 0 },
+        reso: { entries: manyEntries(20, "reso"), droppedTitles: 0 },
+      },
       1000,
       {},
       {},
     );
     expect(next.lists.rebo.lastError).toBeNull();
-    expect(next.lists.rebo.entries).toHaveLength(20);
+    expect(next.lists.rebo.entries).toHaveLength(5);
+    expect(next.lists.reso.lastError).toBeNull();
+    expect(next.lists.reso.entries).toHaveLength(20);
   });
 });
 
@@ -391,6 +436,103 @@ describe("buildDramaRankingsView", () => {
     expect(view.status).toBe("empty");
     expect(view.lists.every((l) => l.status === "empty" && l.entries.length === 0)).toBe(true);
     expect(view.fetchedAt).toBeNull();
+  });
+
+  it("视图透传 droppedTitles（契约要求，前端据此写截断行提示）", () => {
+    const view = buildDramaRankingsView(snapshotWith({ rebo: 25, reso: 34, shoucang: 99 }));
+    expect(view.lists.find((l) => l.kind === "rebo")?.droppedTitles).toBe(0);
+  });
+});
+
+/**
+ * 口径拆分（2026-11-30 短剧重构 P0-5，数值取自 2026-11-30 live 快照实测）。
+ * rebo 原始顺序：王妈 4946万热度 #1、好雨 8485万最高热度 #11、3 条热搜值
+ * （88.5 / 102 / 88.4 万）混排在 #6 / #12 / #20。
+ */
+describe("buildDramaRankingsView 口径拆分", () => {
+  function liveSnapshot(): DramaRankingsSnapshot {
+    const lists = {} as DramaRankingsSnapshot["lists"];
+    const mk = (
+      kind: "rebo" | "reso" | "shoucang",
+      rows: Array<{ title: string; metric: number; metricLabel: string }>,
+    ): void => {
+      lists[kind] = {
+        kind,
+        label: kind,
+        sourceUrl: `https://example.invalid/${kind}`,
+        sourceName: kind,
+        fetchedAt: 1000,
+        sourceDateModified: null,
+        entries: rows.map((r, i) =>
+          entry({ title: r.title, rank: i + 1, metric: r.metric, metricLabel: r.metricLabel }),
+        ),
+        droppedTitles: 0,
+        lastError: null,
+        lastOkAt: 1000,
+      };
+    };
+    mk("rebo", [
+      { title: "王妈在顾家当保姆后全家只会搞笑了", metric: 4946, metricLabel: "热度" },
+      { title: "认下混混老爹，我一路青云", metric: 4941, metricLabel: "热度" },
+      { title: "我成全嫡孙抗旨退婚，他却慌了", metric: 88.5, metricLabel: "热搜" },
+      { title: "好雨知时节", metric: 8485, metricLabel: "最高热度" },
+      { title: "都市无敌霸主", metric: 102, metricLabel: "热搜" },
+      { title: "妈咪受辱，大小姐回国掀翻全场", metric: 88.4, metricLabel: "热搜" },
+    ]);
+    mk("reso", [
+      { title: "候鸟南渡", metric: 178, metricLabel: "热搜" },
+      { title: "曼陀罗", metric: 10638, metricLabel: "最高热度" },
+    ]);
+    mk("shoucang", [
+      { title: "好一个乖乖女", metric: 13866, metricLabel: "最高热度" },
+      { title: "闪婚后，傅先生马甲藏不住了", metric: 1107, metricLabel: "收藏" },
+      { title: "家里家外", metric: 14969, metricLabel: "最高热度" },
+    ]);
+    return { version: 1, source: "soduanju-rankings", fetchedAt: 1000, lists };
+  }
+
+  it("统一口径后好雨 #1、王妈 #2；热搜值移出热播榜", () => {
+    const view = buildDramaRankingsView(liveSnapshot());
+    const rebo = view.lists.find((l) => l.kind === "rebo");
+    expect(rebo?.entries.map((e) => e.title)).toEqual([
+      "好雨知时节",
+      "王妈在顾家当保姆后全家只会搞笑了",
+      "认下混混老爹，我一路青云",
+    ]);
+    expect(rebo?.entries[0]).toMatchObject({ rank: 1, metric: 8485, metricLabel: "最高热度" });
+    expect(rebo?.entries[1]).toMatchObject({ rank: 2, metric: 4946, metricLabel: "热度" });
+    expect(rebo?.entries.some((e) => e.metricLabel === "热搜")).toBe(false);
+  });
+
+  it("热搜值拆入热搜榜视图并按数值重排；峰值行保留原文口径", () => {
+    const view = buildDramaRankingsView(liveSnapshot());
+    const reso = view.lists.find((l) => l.kind === "reso");
+    expect(reso?.entries.map((e) => e.title)).toEqual([
+      "曼陀罗",
+      "候鸟南渡",
+      "都市无敌霸主",
+      "我成全嫡孙抗旨退婚，他却慌了",
+      "妈咪受辱，大小姐回国掀翻全场",
+    ]);
+    expect(reso?.entries.map((e) => e.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(reso?.entries[0]).toMatchObject({ metric: 10638, metricLabel: "最高热度" });
+    expect(reso?.entries[2]).toMatchObject({ metric: 102, metricLabel: "热搜" });
+  });
+
+  it("收藏榜按数值重排；metric 为 null 的沉底", () => {
+    const snap = liveSnapshot();
+    snap.lists.shoucang.entries.push(
+      entry({ title: "无数字剧", rank: 99, metric: null, metricLabel: null }),
+    );
+    const view = buildDramaRankingsView(snap);
+    const shoucang = view.lists.find((l) => l.kind === "shoucang");
+    expect(shoucang?.entries.map((e) => e.title)).toEqual([
+      "家里家外",
+      "好一个乖乖女",
+      "闪婚后，傅先生马甲藏不住了",
+      "无数字剧",
+    ]);
+    expect(shoucang?.entries[3]?.rank).toBe(4);
   });
 });
 

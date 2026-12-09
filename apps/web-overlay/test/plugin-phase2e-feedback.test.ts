@@ -99,8 +99,8 @@ describe("K4 回滚确认（版本时间轴）", () => {
 
   it("回滚先 confirm，文案含版本号与将移除的站点数", () => {
     const src = timeline();
-    expect(src).toContain("window.confirm");
-    expect(src).toContain("确定要回滚到 v${targetVersion} 吗？");
+    expect(src).toContain("AccessibleConfirmDialog");
+    expect(src).toContain("确定要回滚到 v${rollbackConfirm.version} 吗？");
     expect(src).toContain("新版独有站点");
     // 站点数取自 diffAgainstCurrent.sitesAddedCount（服务端 diff(旧版, 当前) 的新增数）
     expect(src).toContain("diffAgainstCurrent");

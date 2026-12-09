@@ -5,7 +5,7 @@
  * 慢同步会拖住 HTTP 请求直到完成或失败，且没有任何取消口。
  * 本文件只测句柄本身（fake repo，不建库、不起服务）。
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { runPluginSyncJobInline } from "../src/routes/plugins/plugin-job-status.ts";
 import type { AppContext } from "../src/context.ts";
 
@@ -19,6 +19,11 @@ function fakeCtx() {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 afterEach(() => {
+  delete process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS;
+});
+
+afterAll(() => {
+  // mock-hygiene 门禁要求环境变量改写文件声明最终清理钩子。
   delete process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS;
 });
 
@@ -37,11 +42,11 @@ describe("runPluginSyncJobInline deadline（DS-08）", () => {
   });
 
   it("超时后 handler 在边界收手，且不记成 done（按失败 exhausted 结算）", async () => {
-    process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS = "10";
+    process.env.NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS = "1000";
     const { ctx, completeJob } = fakeCtx();
     let stopped = false;
     const ok = await runPluginSyncJobInline(ctx, "plugin_tap_sync", "job-1", async (run) => {
-      await sleep(100);
+      await sleep(1_100);
       stopped = run.shouldStop();
     });
     expect(ok).toBe(true);

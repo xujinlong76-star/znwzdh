@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T21:33:45.988Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T22:27:12.470Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -181,7 +181,7 @@
 | `apps/api/src/outbound-budget.ts` | 104 |
 | `apps/api/src/plugin-audit.ts` | 427 |
 | `apps/api/src/plugin-seed-sync.ts` | 183 |
-| `apps/api/src/plugin-tap-sync.ts` | 179 |
+| `apps/api/src/plugin-tap-sync.ts` | 188 |
 | `apps/api/src/plugins-search.ts` | 267 |
 | `apps/api/src/popularity-backfill-main.ts` | 135 |
 | `apps/api/src/popularity-data.json` | 46877 |
@@ -535,7 +535,7 @@
 | `apps/api/test/plugin-starred-filter.test.ts` | 125 |
 | `apps/api/test/plugin-status-gate-a1.test.ts` | 762 |
 | `apps/api/test/plugin-status-gate-open-mode.test.ts` | 232 |
-| `apps/api/test/plugin-tap-sync-async.test.ts` | 299 |
+| `apps/api/test/plugin-tap-sync-async.test.ts` | 335 |
 | `apps/api/test/plugin-url-health-jobs-b8.test.ts` | 324 |
 | `apps/api/test/plugin-url-health.test.ts` | 295 |
 | `apps/api/test/plugins-api.test.ts` | 1145 |
@@ -2259,7 +2259,7 @@
 | `apps/web-overlay/src/components/plugins/plugin-review-form.tsx` | 173 |
 | `apps/web-overlay/src/components/plugins/plugin-review-section.tsx` | 690 |
 | `apps/web-overlay/src/components/plugins/plugin-similar.tsx` | 126 |
-| `apps/web-overlay/src/components/plugins/plugin-taps-modal.tsx` | 520 |
+| `apps/web-overlay/src/components/plugins/plugin-taps-modal.tsx` | 542 |
 | `apps/web-overlay/src/components/plugins/plugin-url-audit-badge.tsx` | 81 |
 | `apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx` | 3122 |
 | `apps/web-overlay/src/components/plugins/plugin-version-timeline.tsx` | 506 |
@@ -3425,7 +3425,7 @@
 | `apps/web-overlay/test/plugin-ssot.test.ts` | 226 |
 | `apps/web-overlay/test/plugin-star-recovery-hint.test.ts` | 62 |
 | `apps/web-overlay/test/plugin-studio-derived.test.ts` | 135 |
-| `apps/web-overlay/test/plugin-tap-sync-report.test.ts` | 120 |
+| `apps/web-overlay/test/plugin-tap-sync-report.test.ts` | 140 |
 | `apps/web-overlay/test/plugin-undo-bar.test.ts` | 213 |
 | `apps/web-overlay/test/plugin-url-health-panel.test.ts` | 128 |
 | `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 108 |
@@ -4258,7 +4258,7 @@
 | `e2e/me-settings-keyboard.spec.ts` | 148 |
 | `e2e/mobile-layout.spec.ts` | 222 |
 | `e2e/plugin-market-cat-widget.spec.ts` | 417 |
-| `e2e/plugin-market-p3-11.spec.ts` | 574 |
+| `e2e/plugin-market-p3-11.spec.ts` | 582 |
 | `e2e/plugin-market-p3-5.spec.ts` | 535 |
 | `e2e/plugin-market-phase2-a.spec.ts` | 166 |
 | `e2e/plugin-market-sorting.spec.ts` | 583 |

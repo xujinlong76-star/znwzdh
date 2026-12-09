@@ -24,8 +24,9 @@ import { loginViaAdmin } from './helpers';
  *   - Taps 同步成功进目录：同步要服务端 guardedFetch 拉取远端清单，SSRF 守卫拦 127.0.0.1/
  *     内网（tap-sync-import.test.ts:13），E2E 里没有可达的公开清单宿主；导入逻辑本身由
  *     API 层单测 tap-sync-import.test.ts 覆盖。本文件只覆盖同步失败分支（example.com 对
- *     不存在的路径回 404 → 服务端报「订阅源响应异常 (HTTP 404)」；无外网时 DNS 失败才走
- *     fetch 抛错分支、toast 报「获取订阅源失败」）。
+ *     不存在的路径回非 200——404/403 随出口而变，2026-12-09 CI 实证回 403——服务端报
+ *     「订阅源响应异常 (HTTP <真实状态码>)」并进弹窗内持久错误；无外网时 DNS 失败才走
+ *     fetch 抛错分支）。
  *   - 精选推荐源（Featured Taps）：2026-11-10 审计实测三条外链全 404 后已摘除，
  *     FEATURED_TAPS 现为空数组，UI 上无该区块可点。
  *   - 真 LLM 生成：见⑤，不确定 + 耗 quota，E2E 不做。
@@ -354,19 +355,26 @@ test.describe('P3-11：短链 / 预览路由 / Taps / 防抖 / AI 生成', () =>
       .locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " rounded-xl ")][1]');
     await expect(tapRow.getByText('市场内 0 个插件')).toBeVisible();
 
-    // 同步：example.com 对不存在的路径回 404，服务端非 200 直接报
-    // 「订阅源响应异常 (HTTP 404)」并原样进 toast；只有 fetch 本身抛错才走
-    // 「获取订阅源失败」分支（无外网 DNS 失败时，见文件头未覆盖说明）
+    // 同步：example.com 对不存在的路径回非 200（404/403 随出口而变，
+    // 2026-12-09 CI 实证回 403），服务端报「订阅源响应异常 (HTTP <真实状态码>)」。
+    // 失败原因进弹窗内持久错误（行内留痕，不只靠约 4 秒就消失的瞬态 toast）：
+    // 先等同步按钮恢复可用（同步已落定），再断持久错误文本收敛到非 200 形态。
     await tapRow.getByRole('button', { name: '同步' }).click();
-    await expect(page.getByText(/订阅源响应异常 \(HTTP 404\)/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(tapRow.getByRole('button', { name: '同步' })).toBeEnabled({ timeout: 30_000 });
+    const syncError = tapRow.getByTestId('tap-sync-error');
+    await expect(syncError).toBeVisible({ timeout: 30_000 });
+    await expect(syncError).toContainText(/同步失败：订阅源响应异常 \(HTTP \d{3}\)/);
     // 失败不同步出插件：源仍在、计数仍为 0
     await expect(dialog.getByText(tapName, { exact: true })).toBeVisible();
     await expect(tapRow.getByText('市场内 0 个插件')).toBeVisible();
 
     // 两步删除：先点垃圾桶出「确认移除」，再点才真删（防误删）；
-    // 同样限定在自家行内——重试残留的旧行也有同名删除按钮
+    // 同样限定在自家行内——重试残留的旧行也有同名删除按钮。
+    // 每步等确认态出现再点：第一步后必须先看到「确认移除」才算进入第二步。
     await tapRow.locator('button[title="移除此订阅源"]').click();
-    await dialog.getByRole('button', { name: '确认移除' }).click();
+    const confirmRemove = tapRow.getByRole('button', { name: '确认移除' });
+    await expect(confirmRemove).toBeVisible({ timeout: 15_000 });
+    await confirmRemove.click();
     await expect(page.getByText(/已移除订阅源/).first()).toBeVisible({ timeout: 15_000 });
     await expect(dialog.getByText(tapName, { exact: true })).not.toBeVisible({ timeout: 15_000 });
   });

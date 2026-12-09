@@ -13063,6 +13063,38 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-mcp-ecosystem",
+          "title": "MCP 生态",
+          "description": "MCP 服务器、客户端、SDK 与注册表生态",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": []
+        },
+        {
+          "id": "reg-ai-ppt",
+          "title": "AI PPT",
+          "description": "AI 生成演示文稿与幻灯片工具",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": []
+        },
+        {
+          "id": "reg-ai-hardware-and-embodied",
+          "title": "AI 硬件与具身",
+          "description": "机器人操作系统、具身基础模型、空间智能与 AI 硬件设备",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": []
+        },
+        {
+          "id": "reg-ai-safety-and-alignment",
+          "title": "AI 安全与对齐",
+          "description": "对齐研究、红队与合规评测",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": []
         }
       ]
     },

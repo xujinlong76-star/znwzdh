@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { clickUntilVisible } from './helpers'
 import { readFileSync } from 'node:fs'
 
 // Playwright 1.65 的加载器要求 JSON 导入带 `with { type: 'json' }`；
@@ -333,7 +334,11 @@ test.describe('Case 4：切 Tab 折叠 Hero', () => {
     await gotoGrowth(page)
 
     await expect(page.getByTestId('growth-hero-bar')).toBeVisible()
-    await page.getByRole('tab', { name: '赛季进度' }).click()
+    // 首点可能丢在未水合 Tab 上：轮询点按直到精简条出现
+    await clickUntilVisible(
+      page.getByRole('tab', { name: '赛季进度' }),
+      page.getByTestId('growth-hero-compact'),
+    )
     await expect(page.getByTestId('growth-hero-bar')).toHaveCount(0)
     const compact = page.getByTestId('growth-hero-compact')
     await expect(compact).toBeVisible()
@@ -350,7 +355,10 @@ test.describe('Case 4：切 Tab 折叠 Hero', () => {
     expect(tabClass).toContain('border-b-2')
     expect(tabClass).not.toContain('bg-primary')
 
-    await page.getByRole('tab', { name: '今日与任务' }).click()
+    await clickUntilVisible(
+      page.getByRole('tab', { name: '今日与任务' }),
+      page.getByTestId('growth-hero-bar'),
+    )
     await expect(page.getByTestId('growth-hero-bar')).toBeVisible()
     await expect(page.getByTestId('growth-hero-compact')).toHaveCount(0)
   })
@@ -359,7 +367,10 @@ test.describe('Case 4：切 Tab 折叠 Hero', () => {
     test.setTimeout(180_000)
     await page.setViewportSize({ width: 1280, height: 800 })
     await gotoGrowth(page)
-    await page.getByRole('tab', { name: '成就徽章' }).click()
+    await clickUntilVisible(
+      page.getByRole('tab', { name: '成就徽章' }),
+      page.getByTestId('growth-hero-compact'),
+    )
     await expect(page.getByTestId('growth-hero-bar')).toHaveCount(0)
     const compact = page.getByTestId('growth-hero-compact')
     await expect(compact).toBeVisible()

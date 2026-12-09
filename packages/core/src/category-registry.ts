@@ -98,8 +98,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Backend & Cloud",
     icon: "cloud",
     description: "运行时、数据库与基础设施",
-    altLabels: ["后端", "云端"],
-    legacyTitles: ["运维与安全", "数据与分析"],
+
+    altLabels: ["后端", "云端", "运维与安全", "数据与分析", "运维", "DevOps", "开发运维", "开发工具", "数据分析"],
+
     sort: 2,
     leaves: [
       { slug: "cloud-and-iac", title: "云平台与部署", titleEn: "Cloud Platforms & Deployment", description: "公有云、部署平台与基础设施即代码", legacyTitles: ["IaC 与云厂商"] },
@@ -244,8 +245,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Learning & Growth",
     icon: "bookopen",
     description: "课程、考试、语言与技能",
-    altLabels: ["学习教育", "学习"],
-    legacyTitles: ["学术科研"],
+
+    altLabels: ["学习教育", "学习", "学术科研", "科研", "学术"],
+
     sort: 7,
     leaves: [
       { slug: "dictionaries-and-translators", title: "词典与翻译", titleEn: "Dictionaries & Translators", description: "词典、术语库与翻译工具", legacyTitles: ["词典与翻译工具"] },
@@ -328,8 +330,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Entertainment",
     icon: "film",
     description: "长短视频、音乐、播客与演出",
-    altLabels: ["娱乐", "影音"],
-    legacyTitles: ["游戏电竞"],
+
+    altLabels: ["娱乐", "影音", "游戏电竞", "游戏"],
+
     sort: 10,
     leaves: [
       // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
@@ -395,8 +398,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Consumer Life",
     icon: "shoppingbag",
     description: "购物、美食、出行、运动与家庭",
-    altLabels: ["生活服务"],
-    legacyTitles: ["公共服务"],
+
+    altLabels: ["生活服务", "公共服务", "政务", "民生"],
+
     sort: 12,
     leaves: [
       { slug: "social-and-dating", title: "社交与婚恋", titleEn: "Social & Dating", description: "社交平台、社区与婚恋服务", legacyTitles: ["社交社区", "婚恋与社交"] },
@@ -465,7 +469,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
   {
     // 2026-11-11：第 19 根。短剧是 William 定下的顶级专区（2026-11-10 要求），
     // 线上目录与基线早已把它当一级根（14 根之一），权威树一直没跟上，
-    // 导致基线快照测试红（根与两片叶子解析不到）。sort 19 排最后，与目录顺序一致。
+    // 导致基线快照测试红（根与两片叶子解析不到）。sort 14 排最后，与目录顺序一致。
     slug: "short-drama",
     title: "短剧",
     titleEn: "Short Drama",

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickUntilVisible, pressUntilVisible } from './helpers';
 
 // project 去重：认证流与设备无关，保留桌面+移动两档
 test.beforeEach(async ({}, testInfo) => {
@@ -50,7 +51,8 @@ async function gotoHomeReady(page: Page): Promise<void> {
 async function openQuickMenu(page: Page) {
   const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
   await expect(trigger).toBeVisible({ timeout: 60_000 });
-  await trigger.click();
+  // 首点可能丢在未水合按钮上：轮询点按直到菜单挂载
+  await clickUntilVisible(trigger, page.getByRole('menu'));
   return trigger;
 }
 
@@ -170,8 +172,9 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
     await gotoHomeReady(page);
 
     // 两段式入口：顶栏浮层按钮 → 浮层内 CTA（appearance-quick-popover.tsx:96-110）
-    await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-    await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
+    const cta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+    await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta);
+    await clickUntilVisible(cta, page.getByRole('dialog', { name: '外观排版与新手向导' }));
 
     const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
@@ -196,14 +199,18 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
  * appearance-guide-dialog.tsx:358）。
  */
 async function openGuideRegion(page: Page) {
-  await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-  await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
+  const cta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+  await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta);
+  await clickUntilVisible(cta, page.getByRole('dialog', { name: '外观排版与新手向导' }));
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   const guideTab = dialog.getByRole('tab', { name: '新手向导与设首页' });
-  // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态
-  if ((await guideTab.getAttribute('aria-selected')) !== 'true') await guideTab.click();
   const region = dialog.getByRole('region', { name: '新手引导' });
+  // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态。
+  // Tab 首点同样可能丢在未水合节点上（本地 flaky 实证），用容错点按直到引导区可见。
+  if ((await guideTab.getAttribute('aria-selected')) !== 'true') {
+    await clickUntilVisible(guideTab, region);
+  }
   await expect(region).toBeVisible({ timeout: 10_000 });
   return { dialog, region };
 }
@@ -295,8 +302,8 @@ test.describe('AC-2.3 · 聚焦后 input 内容全选（断言 selectionStart/En
     // 先按一次把搜索框唤出来，再灌入内容。
     // ⚠️ 必须先有内容：空 value 时 selectionStart===0 && selectionEnd===0 恒成立，
     //    直接断言就是**伪测试**（0===0 && 0===0）。下面 value.length > 0 是防空断言。
-    await page.keyboard.press('ControlOrMeta+k');
     const input = page.locator('[data-search-input]');
+    await pressUntilVisible(page, 'ControlOrMeta+k', input);
     await expect(input).toBeVisible({ timeout: 10_000 });
     const typed = 'playwright 全选验证';
     await input.fill(typed);

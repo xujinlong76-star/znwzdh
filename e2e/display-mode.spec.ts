@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { acquireNavWriteLock } from './helpers'
 
 /**
  * 展示视图分层 · E2E 契约（规格 6，研究报告 §7）。
@@ -389,9 +390,14 @@ async function gridColumnCounts(page: Page, scrollIntoView = true) {
 /* 种子导航：整文件共享（beforeAll 写、afterAll 还原），各用例另有自己的
    localStorage/Cookie 种子（互不干扰：服务端种子只定站点数据，浏览器种子只定视图偏好）。 */
 let originalNavigation: { present: boolean; content: unknown } | null = null
+let releaseNavWriteLock: (() => void) | null = null
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(240_000)
+  // 本文件整包改写导航数据，是导航写者：与 settings/degrade 的分片播种
+  // 共用写锁串行化，否则 fullyParallel 下对方的分片索引会让首页走分片读、
+  // 本文件的整包种子恒不可见（round9 CI：收敛窗口 150s 未生效实证）
+  releaseNavWriteLock = await acquireNavWriteLock()
   originalNavigation = await readNavigationJson(request)
   const seed = buildSeedNavigation()
   await putNavigationJson(request, seed, {
@@ -417,6 +423,8 @@ test.afterAll(async ({ request }) => {
     ) as unknown
     await putNavigationJson(request, baseline)
   }
+  releaseNavWriteLock?.()
+  releaseNavWriteLock = null
 })
 
 test.describe('display-mode: migration (V2 hydration)', () => {

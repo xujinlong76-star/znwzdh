@@ -20,3 +20,23 @@ export const CrawlSourceMutationResponse = z.object({
   ok: z.literal(true),
   item: CrawlSourceSchema,
 });
+
+export const CrawlSourceRunResponse = z.looseObject({
+  ok: z.literal(true),
+  report: z.looseObject({
+    sourceId: z.string(),
+    sourceUrl: z.string(),
+    kind: z.enum(["sitemap", "rss", "page"]),
+    dryRun: z.boolean(),
+    discoveredCount: z.number(),
+    processedCount: z.number(),
+    upsertedCount: z.number(),
+    duplicateCount: z.number(),
+    robotsBlockedCount: z.number(),
+    failedCount: z.number(),
+    aiReviewedCount: z.number(),
+    status: z.enum(["ok", "partial", "failed"]),
+    durationMs: z.number(),
+    previews: z.array(z.looseObject({})),
+  }),
+});

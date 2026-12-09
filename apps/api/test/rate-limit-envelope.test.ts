@@ -18,6 +18,9 @@
  * 登录锁定用例的包络断言已删除，现仅断言 429 状态码（锁定本身由 R43 测试守卫）。
  * LLM 额度与出站预算的包络断言分别在 llm-quota.test.ts 与
  * plugin-audit-api.test.ts 里（与各自的额度夹具同处）。
+ *
+ * 口径纠正（2026-12-08，LOG-21）：#505 标题中的“登录锁定 429 包络”未实际移植——
+ * 合入内容仅为登录改钉 + 审计钩子；包络移植仍待单独立项。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";

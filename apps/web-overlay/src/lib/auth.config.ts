@@ -151,7 +151,14 @@ export function isAdminAccessAllowed(user: AdminUserLike | null | undefined): bo
   if (!user) return false
   // R57：删除 `id === 'admin'` 固定放行。凭证管理员改走白名单邮箱；
   // JWT 回调不再签发 sub='admin'（见下），该分支已无合法签发来源。
-  if (user.email === 'admin@navhub.local') return true
+  //
+  // P0-2（2026-12-08 扫描）：这个固定邮箱是无条件放行，生产部署只要库里有
+  // 这个账号（或有人把 profile 邮箱改成它）就是管理员。现在只在非生产环境，
+  // 或显式生产构建 E2E（NAVHUB_E2E_PROD=1，与 admin-seed 的播种口径一致）
+  // 才认这个邮箱；生产部署请走 NAVHUB_ADMIN_IDS 白名单。
+  if (user.email === 'admin@navhub.local' && (IS_NON_PRODUCTION || process.env.NAVHUB_E2E_PROD === '1')) {
+    return true
+  }
   if (ADMIN_IDS.length === 0) return ALLOW_DEV_ADMIN
   // R56：管理员判定只用 email，删除 `|| user.name` 回退——name 是注册时
   // 自填的显示名，用户可控；email 为空的会话路径静态未发现可达项

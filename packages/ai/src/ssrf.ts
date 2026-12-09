@@ -80,6 +80,12 @@ export interface FetchGuardOptions {
    * 巡检传 5000：单个坏域名不拖住整轮。
    */
   dnsTimeoutMs?: number;
+  /**
+   * 允许透明出口代理（Fake-IP TUN）的基准测试合成网段（IPv4 198.18.0.0/15 与
+   * IPv6 2001:2::/48）。仅对域名 DNS 解析结果生效，绝不放行字面 IP、私网、环回、
+   * 链路本地或云元数据；默认 false，仅由管理端采集引擎等受控入口显式开启。
+   */
+  allowBenchmarkNet?: boolean;
 }
 
 /**
@@ -613,6 +619,19 @@ export function isBenchmarkTestNetIpv4(ip: string): boolean {
   return parts[0] === 198 && (parts[1] === 18 || parts[1] === 19);
 }
 
+/** 2001:2::/48 IPv6 基准测试段（RFC 5180，双栈透明出口网关合成 IPv6 地址落点） */
+export function isBenchmarkTestNetIpv6(ip: string): boolean {
+  if (isIP(ip) !== 6) return false;
+  const b = ipv6ToBytes(ip);
+  if (!b) return false;
+  return b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00;
+}
+
+/** 是否为透明出口网关允许豁免的基准测试合成段（IPv4 198.18/15 或 IPv6 2001:2::/48） */
+export function isBenchmarkTestNetIp(ip: string): boolean {
+  return isBenchmarkTestNetIpv4(ip) || isBenchmarkTestNetIpv6(ip);
+}
+
 const TrustedHostAllowlistBrand = Symbol("TrustedHostAllowlist");
 
 /**
@@ -741,10 +760,9 @@ export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promis
     const safeIps: string[] = [];
     for (const a of trustedAddrs) {
       const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(a.address) : isBlockedIp(a.address);
-      // 唯一豁免：网关合成地址段 198.18/15（U-284 的正当用途）；该段不在
-      // isAlwaysBlockedIp 内，故 allowPrivateNetworks 下本就放行，这里只
-      // 影响默认（不放行私网）路径。
-      if (blocked && !isBenchmarkTestNetIpv4(a.address)) {
+      // 唯一豁免：网关双栈合成地址段 198.18/15 与 2001:2::/48（U-284 的正当用途）；
+      // 该段不在 isAlwaysBlockedIp 内，故 allowPrivateNetworks 下本就放行，这里只影响默认路径。
+      if (blocked && !isBenchmarkTestNetIp(a.address)) {
         throw new SsrfBlockedError(host + " 解析到受保护地址 " + a.address, "blocked-ip");
       }
       safeIps.push(a.address);
@@ -766,7 +784,7 @@ export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promis
   // 云元数据/链路本地仍无条件拒绝；任一结果不安全则整次拒绝。
   for (const a of addrs) {
     const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(a.address) : isBlockedIp(a.address);
-    if (blocked) {
+    if (blocked && !(opts.allowBenchmarkNet && isBenchmarkTestNetIp(a.address))) {
       throw new SsrfBlockedError(host + " 解析到受保护地址 " + a.address, "blocked-ip");
     }
     safeIps.push(a.address);
@@ -819,6 +837,8 @@ export interface GuardedFetchResult {
   finalUrl: string;
   status: number;
   contentType: string | null;
+  /** 实际解码使用的字符集（utf-8 / gb18030），供采集诊断与元数据追踪 */
+  charset?: string;
   body: string;
   truncated: boolean;
   /** 真正读进内存的响应体字节数（触发截断时等于上限，不是对端声称的总大小） */
@@ -1130,11 +1150,14 @@ async function runGuardedFetch(
 
     const etag = res.headers.get("etag");
     const lastModified = res.headers.get("last-modified");
+    const contentType = res.headers.get("content-type");
+    const decoded = decodeTextBody(res.body, contentType);
     return {
       finalUrl: current.toString(),
       status: res.status,
-      contentType: res.headers.get("content-type"),
-      body: new TextDecoder("utf-8", { fatal: false }).decode(res.body),
+      contentType,
+      charset: decoded.charset,
+      body: decoded.text,
       truncated: res.truncated,
       bytes: res.body.byteLength,
       redirects,
@@ -1576,6 +1599,58 @@ function rawStreamRequest(args: {
   });
 }
 
+
+const GB_CHARSET_RE = /^(?:gbk|gb2312|gb18030|gb_2312(?:-\d+)?|x-gbk)$/i;
+const HEADER_CHARSET_RE = /charset\s*=\s*["']?([a-zA-Z0-9._-]+)/i;
+const META_CHARSET_RE = /<meta[^>]+charset\s*=\s*["']?\s*([a-zA-Z0-9._-]+)/i;
+
+const MAX_GUNZIP_TEXT_BYTES = 4 * 1024 * 1024;
+
+/**
+ * 探测响应文本字符集并解码（支持 UTF-8、GBK/GB2312/GB18030 中文老站，以及无 Content-Encoding
+ * 头的 .xml.gz 原始 Gzip 响应体）。
+ * 优先检查 Gzip 魔数（1f 8b，带 4MB 防 Zip Bomb 上限），再读 HTTP Content-Type charset，
+ * 缺失时嗅探前 2KB ASCII HTML `<meta charset>`；命中中文旧编码用 Node 原生 `gb18030` 解码器。
+ */
+export function decodeTextBody(
+  bytes: Uint8Array,
+  contentType: string | null,
+): { text: string; charset: string } {
+  let payload = bytes;
+  if (
+    payload.byteLength >= 2 &&
+    payload[0] === 0x1f &&
+    payload[1] === 0x8b &&
+    (!contentType || /gzip|octet-stream|xml/i.test(contentType))
+  ) {
+    try {
+      payload = zlib.gunzipSync(payload, { maxOutputLength: MAX_GUNZIP_TEXT_BYTES });
+    } catch {
+      // 超出 4MB 防炸弹上限或损坏流：保留原始字节，不抛错崩掉调用方
+    }
+  }
+  const fromHeader = contentType ? HEADER_CHARSET_RE.exec(contentType)?.[1]?.trim() : undefined;
+  let declared = fromHeader;
+  if (!declared && payload.byteLength > 0) {
+    // 仅对前 2KB 做 ASCII 嗅探，避免大页面全量扫字节
+    const headAscii = Buffer.from(payload.subarray(0, Math.min(payload.byteLength, 2048))).toString("latin1");
+    declared = META_CHARSET_RE.exec(headAscii)?.[1]?.trim();
+  }
+  if (declared && GB_CHARSET_RE.test(declared)) {
+    try {
+      return {
+        text: new TextDecoder("gb18030", { fatal: false }).decode(payload),
+        charset: "gb18030",
+      };
+    } catch {
+      // 运行时缺 ICU 数据时平滑回退 UTF-8
+    }
+  }
+  return {
+    text: new TextDecoder("utf-8", { fatal: false }).decode(payload),
+    charset: "utf-8",
+  };
+}
 
 /** rawRequest 返回的轻量响应（safeFetch 与 guardedFetch 共用）。 */
 interface RawResponse {

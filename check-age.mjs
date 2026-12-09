@@ -1,0 +1,10 @@
+import { openDb, Repository } from './packages/store/src/index.ts';
+const db = await openDb({ dialect: 'sqlite', sqlitePath: './data/navhub.db' });
+const repo = new Repository(db);
+const snap = await repo.getSystemState('scenes.summaries.v1');
+const builtAt = snap && snap.builtAt;
+console.log('builtAt: ' + builtAt);
+console.log('距今: ' + (builtAt ? Math.round((Date.now() - builtAt) / 1000) + ' 秒' : 'n/a'));
+console.log('TTL: 30 秒');
+console.log('是否过期: ' + (builtAt && Date.now() - builtAt > 30000 ? '是（会同步重算）' : '否'));
+process.exit(0);

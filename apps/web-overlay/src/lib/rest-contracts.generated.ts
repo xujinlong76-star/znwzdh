@@ -4304,6 +4304,31 @@ export interface CrawlSourceMutationResponse {
 }
 
 /**
+ * POST /api/admin/crawl-sources/{id}/run
+ */
+export interface CrawlSourceRunResponse {
+  ok: true;
+  report: {
+    sourceId: string;
+    sourceUrl: string;
+    kind: "sitemap" | "rss" | "page";
+    dryRun: boolean;
+    discoveredCount: number;
+    processedCount: number;
+    upsertedCount: number;
+    duplicateCount: number;
+    robotsBlockedCount: number;
+    failedCount: number;
+    aiReviewedCount: number;
+    status: "ok" | "partial" | "failed";
+    durationMs: number;
+    previews: Record<string, unknown>[];
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
  * POST /api/public-pages
  */
 export interface PublicPageCreateResponse {
@@ -4425,6 +4450,109 @@ export interface CrawlGoldAdjudicateResponse {
 export interface CrawlModerationPolicyResponse {
   ok: true;
   policy: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/admin/crawl/probe-preview
+ * POST /api/me/crawl/probe
+ */
+export interface CrawlProbePreviewResponse {
+  ok: true;
+  probe: {
+    ok: boolean;
+    url: string;
+    finalUrl: string | null;
+    status: number | null;
+    contentType: string | null;
+    charset: string | null;
+    durationMs: number;
+    ssrfBlocked: boolean;
+    robotsAllowed: boolean;
+    detectedKind: "sitemap" | "rss" | "page";
+    excerpt: string;
+    tokenCount: number;
+    discoveredCount: number;
+    error: string | null;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/crawl/health-summary
+ */
+export interface CrawlHealthSummaryResponse {
+  ok: true;
+  generatedAt: number;
+  siteCrawl: {
+    totalSources: number;
+    enabledSources: number;
+    failedSources: number;
+    lastRunAt: number | null;
+  };
+  hotlist: {
+    coveredCount: number;
+    okCount: number;
+    unconfiguredCount: number;
+    failedCount: number;
+    sources: Record<string, unknown>[];
+    [key: string]: unknown;
+  };
+  drama: {
+    calendarEntries: number;
+    calendarFetchedAt: number | null;
+    rankingsFetchedAt: number | null;
+    [key: string]: unknown;
+  };
+  latestJobs: Record<string, Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/me/crawl-configs
+ * POST /api/me/crawl-configs
+ */
+export interface MeCrawlConfigsResponse {
+  ok: true;
+  items: ({
+    id: string;
+    name: string;
+    url: string;
+    kind: "sitemap" | "rss" | "page";
+    maxUrls: number;
+    intervalMinutes: number;
+    enabled: boolean;
+    tags: string[];
+    includeKeywords?: string[];
+    excludeKeywords?: string[];
+    createdAt: number;
+    updatedAt: number;
+  })[];
+  updatedAt: number;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/me/crawl/run
+ */
+export interface MeCrawlRunResponse {
+  ok: true;
+  persistedOnServer: false;
+  result: {
+    sourceUrl: string;
+    kind: "sitemap" | "rss" | "page";
+    detectedKind: "sitemap" | "rss" | "page";
+    discoveredCount: number;
+    processedCount: number;
+    skippedExistingCount?: number;
+    filteredOutCount?: number;
+    robotsBlockedCount: number;
+    failedCount: number;
+    durationMs: number;
+    items: Record<string, unknown>[];
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 }
 
@@ -4704,6 +4832,7 @@ export interface RestContractRoutes {
   "DELETE /api/workspaces/{id}": WorkspaceDeleteResponse;
   "DELETE /api/workspaces/{id}/members/{userId}": WorkspaceMembersResponse;
   "GET /api/admin/ai/prices": AdminAiPricesResponse;
+  "GET /api/admin/crawl/health-summary": CrawlHealthSummaryResponse;
   "GET /api/admin/link-health": LinkHealthOverviewResponse;
   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
   "GET /api/admin/notifications": NotificationListResponse;
@@ -4734,6 +4863,7 @@ export interface RestContractRoutes {
   "GET /api/health": HealthResponse;
   "GET /api/hotlist": HotlistResponse;
   "GET /api/me": MeOverviewResponse;
+  "GET /api/me/crawl-configs": MeCrawlConfigsResponse;
   "GET /api/me/custom-sites": MeCustomSitesListResponse;
   "GET /api/me/drama-check-states": DramaCheckStatesResponse;
   "GET /api/me/favorites/trash": MeFavoriteTrashListResponse;
@@ -4802,10 +4932,12 @@ export interface RestContractRoutes {
   "POST /api/admin/audit/apply": SiteAuditApplyResponse;
   "POST /api/admin/audit/scan": SiteAuditScanResponse;
   "POST /api/admin/crawl-sources": CrawlSourceMutationResponse;
+  "POST /api/admin/crawl-sources/{id}/run": CrawlSourceRunResponse;
   "POST /api/admin/crawl/candidates/{id}/review": CrawlCandidateReviewResponse;
   "POST /api/admin/crawl/moderation-gold-cases": CrawlGoldCaseCreateResponse;
   "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": CrawlGoldAdjudicateResponse;
   "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": CrawlGoldAnnotationResponse;
+  "POST /api/admin/crawl/probe-preview": CrawlProbePreviewResponse;
   "POST /api/admin/link-health/visibility": LinkHealthVisibilityResponse;
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
@@ -4835,6 +4967,9 @@ export interface RestContractRoutes {
   "POST /api/jobs/retention/preview": RetentionPreviewResponse;
   "POST /api/jobs/{id}/cancel": JobCancelResponse;
   "POST /api/jobs/{id}/retry": JobRetryResponse;
+  "POST /api/me/crawl-configs": MeCrawlConfigsResponse;
+  "POST /api/me/crawl/probe": CrawlProbePreviewResponse;
+  "POST /api/me/crawl/run": MeCrawlRunResponse;
   "POST /api/me/custom-sites": MeCustomSiteItemResponse;
   "POST /api/me/custom-sites/reorder": MeCustomSitesReorderResponse;
   "POST /api/me/diagnostics": MeDiagnosticsResponse;

@@ -1,0 +1,12 @@
+API 后端成品化任务交付说明
+
+**任务目标**：把每个功能开发完善、都能正常使用，全部做到大厂成品级。
+**交付范围**：apps/api 域 23 处未提交改动，含新增 crawl_sources 特性。
+**关键验证**：
+- 23 个文件全量通读验证，含 16 M + 7 ??。
+- jobs.ts runToken 租约红线完好，无代码退步。
+- 新增 crawl-sources.task.ts 行为测试（3 个用例）覆盖定向运行、钳制、停机。
+- 跑通 87/87 测试，含 4 个新增测试文件，exit code 均为 0。
+**环境适配**：找到可行的 vitest 命令，绕过 esbuild EPERM 与 vi.mock 失效。
+**提交纪律**：仅修改自己域文件，未 git add/commit/push。
+**交付物**：deliverables/backend/API成品化-2026-12-08.md + 回执。

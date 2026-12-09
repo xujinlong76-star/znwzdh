@@ -67,6 +67,8 @@ type Ctx = { params: Promise<{ path?: string[] }> }
 function requiresMeCsrfToken(path: string[], method: string): boolean {
   const m = (method ?? '').toUpperCase()
   if (m === 'POST' && path.length === 1 && path[0] === 'tokens') return true
+  // P1-3：批量导入 / 定向清理会覆盖或删除用户数据，纳入一次性 token
+  if (m === 'POST' && path.length === 1 && (path[0] === 'prune' || path[0] === 'import')) return true
   if (m === 'DELETE' && path.length === 0) return true
   if (m === 'DELETE' && path.length === 2 && (path[0] === 'tokens' || path[0] === 'sessions')) return true
   return false
@@ -81,6 +83,93 @@ async function readUpstream(response: Response): Promise<string> {
 async function hashSid(sid: string): Promise<string> {
   const { createHash } = await import('node:crypto')
   return createHash('sha256').update(sid).digest('hex')
+}
+
+/**
+ * 会话吊销核对（P0-3，2026-12-08 扫描）。
+ *
+ * 旧实现把这段放在 sync 分支之后，且没有 sid 时直接跳过（fail-open）：
+ * 被踢出的设备只要打一次 /api/me/sync 就能先完成身份 upsert，无 sid 的旧会话
+ * 则完全绕过核对。现在改成独立一步、在 sync 之前执行，且无 sid 直接拒绝。
+ *
+ * 返回 null 表示通过；否则是应直接返回给浏览器的错误响应。
+ */
+async function verifySessionOrReject(
+  sessionSid: string | undefined,
+  identity: string,
+  method: string,
+  governance: {
+    sessionExpiresAt?: number | undefined
+    sessionIssuedAt?: number | undefined
+    sessionPasswordVersion?: number | undefined
+  },
+  userAgent: string | null,
+): Promise<Response | null> {
+  if (!sessionSid) {
+    return NextResponse.json(
+      { error: '会话缺少设备标识（可能来自旧会话），请重新登录', code: 'SESSION_SID_MISSING' },
+      { status: 401, headers: { 'cache-control': 'no-store' } },
+    )
+  }
+  const secret = hubIdentitySecret()
+  const headers: Record<string, string> = { 'x-navhub-user-id': identity }
+  if (secret) {
+    Object.assign(headers, await identitySignatureHeaders(secret, identity))
+  } else {
+    const token = serviceToken()
+    if (token) headers['authorization'] = 'Bearer ' + token
+  }
+  let checkFailed = false
+  try {
+    const { response: checkRes } = await guardedFetch(
+      buildPinnedHubUrl(HUB_BASE, ['me', 'sessions', 'check']).toString(),
+      { ...hubGuardOptions(HUB_BASE), timeoutMs: Math.min(TIMEOUT_MS, 5000), maxBytes: 16 * 1024 * 1024 },
+      {
+        method: 'POST',
+        headers: {
+          ...headers,
+          'content-type': 'application/json',
+          ...(INTERNAL_TOKEN ? { 'x-navhub-internal-token': INTERNAL_TOKEN } : {}),
+        },
+        body: JSON.stringify({
+          sid: sessionSid,
+          userAgent,
+          ...(governance.sessionExpiresAt ? { expiresAt: governance.sessionExpiresAt } : {}),
+          ...(governance.sessionIssuedAt ? { issuedAt: governance.sessionIssuedAt } : {}),
+          ...(governance.sessionPasswordVersion != null
+            ? { passwordVersion: governance.sessionPasswordVersion }
+            : {}),
+        }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, 5000)),
+      },
+    )
+    if (checkRes.ok) {
+      sessionCheckFailStreak = 0
+      const verdict = JSON.parse(await readUpstream(checkRes)) as { revoked?: boolean }
+      if (verdict.revoked) {
+        return NextResponse.json(
+          { error: '会话已被踢出，请重新登录', code: 'SESSION_REVOKED' },
+          { status: 401, headers: { 'cache-control': 'no-store' } },
+        )
+      }
+      return null
+    }
+    checkFailed = true
+    sessionCheckFailStreak += 1
+    console.warn('[session-check] unavailable', checkRes.status, method, sessionCheckFailStreak)
+  } catch (error) {
+    checkFailed = true
+    sessionCheckFailStreak += 1
+    console.warn('[session-check] error', method, sessionCheckFailStreak, error)
+  }
+  if (checkFailed) {
+    return NextResponse.json(
+      { error: '会话核对服务暂时不可用，请稍后重试' },
+      { status: 502, headers: { 'cache-control': 'no-store' } },
+    )
+  }
+  return null
 }
 
 // 取当前会话用户与规范化身份（含会话治理字段 sid/签发时间）
@@ -126,8 +215,26 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
         { headers: { 'cache-control': 'no-store' } },
       )
     }
+    if (method === 'GET' && path.length === 1 && path[0] === 'crawl-configs') {
+      // 匿名访问「个人采集」时回空 + anonymous:true（0 条 401 红错）；本机配置仍可照常编辑。
+      return NextResponse.json(
+        { ok: true, items: [], updatedAt: 0, anonymous: true },
+        { headers: { 'cache-control': 'no-store' } },
+      )
+    }
     return NextResponse.json({ error: '未登录' }, { status: 401, headers: { 'cache-control': 'no-store' } })
   }
+
+  // P0-3：吊销核对先于 sync——sync 会 upsert 身份行，不能让它成为被踢设备的绕过口。
+  // 没有 sid 一律拒绝（旧实现是跳过，fail-open）。
+  const sessionReject = await verifySessionOrReject(
+    sessionSid,
+    identity,
+    method,
+    { sessionExpiresAt, sessionIssuedAt, sessionPasswordVersion },
+    request.headers.get('user-agent'),
+  )
+  if (sessionReject) return sessionReject
 
   // 登录后把用户 upsert 进 users 表，返回 canonical userId
   if (path[0] === 'sync') {
@@ -259,62 +366,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
     }
   }
 
-  // 会话治理（T8）：登记活跃 + 核对吊销（一次往返）。
-  // - revoked → 401：被踢出的设备从下一个请求起失去 /api/me/* 全部能力；
-  // - 核对失败 → 502：读写都 fail-closed，不能在无法核验时继续访问用户数据；
-  // - 没有 sid（老会话 / 非会话身份）跳过；auth() 已在正常情况下提前拒绝。
-  if (sessionSid) {
-    let checkFailed = false
-    try {
-      // 2026-12-05 R65 收尾（W4b）：核对请求也改走 guardedFetch（同上）。
-      const { response: checkRes } = await guardedFetch(
-        buildPinnedHubUrl(HUB_BASE, ['me', 'sessions', 'check']).toString(),
-        { ...hubGuardOptions(HUB_BASE), timeoutMs: Math.min(TIMEOUT_MS, 5000), maxBytes: 16 * 1024 * 1024 },
-        {
-          method: 'POST',
-          // 核对固定发 JSON：GET 无体时转发头缺 content-type
-          headers: {
-            ...headers,
-            'content-type': 'application/json',
-            ...(INTERNAL_TOKEN ? { 'x-navhub-internal-token': INTERNAL_TOKEN } : {}),
-          },
-          body: JSON.stringify({
-            sid: sessionSid,
-            userAgent: request.headers.get('user-agent') ?? null,
-            ...(sessionExpiresAt ? { expiresAt: sessionExpiresAt } : {}),
-            ...(sessionIssuedAt ? { issuedAt: sessionIssuedAt } : {}),
-            ...(sessionPasswordVersion != null ? { passwordVersion: sessionPasswordVersion } : {}),
-          }),
-          cache: 'no-store',
-          signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, 5000)),
-        },
-      )
-      if (checkRes.ok) {
-        sessionCheckFailStreak = 0
-        const verdict = JSON.parse(await readUpstream(checkRes)) as { revoked?: boolean }
-        if (verdict.revoked) {
-          return NextResponse.json(
-            { error: '会话已被踢出，请重新登录' },
-            { status: 401, headers: { 'cache-control': 'no-store' } },
-          )
-        }
-      } else {
-        checkFailed = true
-        sessionCheckFailStreak += 1
-        console.warn('[session-check] unavailable', checkRes.status, method, sessionCheckFailStreak)
-      }
-    } catch (error) {
-      checkFailed = true
-      sessionCheckFailStreak += 1
-      console.warn('[session-check] error', method, sessionCheckFailStreak, error)
-    }
-    if (checkFailed) {
-      return NextResponse.json(
-        { error: '会话核对服务暂时不可用，请稍后重试' },
-        { status: 502, headers: { 'cache-control': 'no-store' } },
-      )
-    }
-  }
+  // 会话吊销核对已在 forward() 开头、sync 之前完成（P0-3）；这里不再重复核对。
 
   // v2 签名带重放守卫：同一签名在 sessions/check 验过一次后不可再用于正向转发，核对后换一套新签名。
     if (secret) {
@@ -387,9 +439,11 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   // 固定路径也不例外；本文件至此不再有任何裸 fetch。
   try {
     const target = buildPinnedHubUrl(HUB_BASE, ['me', ...path], request.nextUrl.search || '').toString()
+    // 个人无状态采集与智能探测需抓取目标页，单独放宽至 60 秒；其余 /api/me/* 保持 15 秒
+    const reqTimeoutMs = path[0] === 'crawl' && (path[1] === 'run' || path[1] === 'probe') ? 60_000 : TIMEOUT_MS
     const { response: upstream } = await guardedFetch(
       target,
-      { ...hubGuardOptions(HUB_BASE), timeoutMs: TIMEOUT_MS, maxBytes: 16 * 1024 * 1024 },
+      { ...hubGuardOptions(HUB_BASE), timeoutMs: reqTimeoutMs, maxBytes: 16 * 1024 * 1024 },
       {
         method,
         headers,

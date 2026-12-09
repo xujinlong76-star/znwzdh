@@ -186,6 +186,11 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PATCH /api/me/custom-sites/:id",
   "POST /api/me/custom-sites",
   "POST /api/me/custom-sites/reorder",
+  // 用户个人采集（配置云端同步 + 无状态执行，结果仅存用户本机）：处理器内均由
+  // identityTrusted + requestIdentityOf 双闸保护，匿名一律 401。
+  "POST /api/me/crawl-configs",
+  "POST /api/me/crawl/run",
+  "POST /api/me/crawl/probe",
   "POST /api/p2p/signal",
   "POST /api/plugins",
   "POST /api/plugins/:slug/ai-audit",

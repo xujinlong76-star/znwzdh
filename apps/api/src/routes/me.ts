@@ -30,8 +30,9 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { generateToken, hashToken, tokenPrefixOf } from "../auth.ts";
 
-import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
+import { httpUrl, MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import { EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, mapSyncErrorCode } from "@navhub/store";
+import { probeCrawlUrl, runUserStatelessCrawl, validatePublicCrawlUrl } from "../crawl-engine.ts";
 
 import type { AppContext } from "../context.ts";
 import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl } from "./shared.ts";
@@ -311,16 +312,21 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     });
 
     if (!outcome.ok) {
-      return sendError(
-        reply,
-        outcome.reason === "username_taken" || outcome.reason === "email_taken" ? 409 : 400,
-        undefined,
+      const status =
+        outcome.reason === "username_taken" || outcome.reason === "email_taken"
+          ? 409
+          : outcome.reason === "email_change_unverified"
+            ? 403
+            : 400;
+      const message =
         outcome.reason === "username_taken"
           ? "该显示昵称已被占用，请更换其它名称"
           : outcome.reason === "email_taken"
             ? "该邮箱已绑定其他账号"
-            : "个人资料参数无效",
-      );
+            : outcome.reason === "email_change_unverified"
+              ? "修改已绑定邮箱需要先完成邮箱验证，当前部署暂不支持自助改绑"
+              : "个人资料参数无效";
+      return sendError(reply, status, undefined, message);
     }
 
     await ctx.repo.audit({
@@ -1855,4 +1861,142 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
     return { ok: true, ...result };
   });
+
+  /* ------------------------- 个人采集（配置云端保存；结果严格仅存用户本机） ------------------------- */
+
+  app.get(
+    "/api/me/crawl-configs",
+    { config: { scope: "public", cache: { maxAge: 0 }, rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) {
+        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
+      }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) {
+        return sendError(reply, 401, undefined, "缺少登录身份");
+      }
+      const canonical = await ctx.repo.resolveIdentity(identity);
+      const data = await ctx.repo.getUserCrawlConfigs(canonical);
+      return { ok: true, items: data.items, updatedAt: data.updatedAt };
+    },
+  );
+
+  app.post(
+    "/api/me/crawl-configs",
+    { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) {
+        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
+      }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) {
+        return sendError(reply, 401, undefined, "缺少登录身份");
+      }
+      const configItemSchema = z.object({
+        id: z.string().trim().min(1).max(64),
+        name: z.string().trim().min(1).max(80),
+        url: httpUrl(),
+        kind: z.enum(["sitemap", "rss", "page"]).default("rss"),
+        maxUrls: z.number().int().min(1).max(15).default(10),
+        intervalMinutes: z.number().int().min(15).max(10_080).default(360),
+        enabled: z.boolean().default(true),
+        tags: z.array(z.string().trim().min(1).max(24)).max(8).default([]),
+        includeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).default([]),
+        excludeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).default([]),
+        createdAt: z.number().finite().optional(),
+        updatedAt: z.number().finite().optional(),
+      });
+      const parsed = z.object({
+        items: z.array(configItemSchema).max(20),
+      }).safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(reply, 400, undefined, "采集配置参数无效", parsed.error.issues);
+      }
+      for (const item of parsed.data.items) {
+        const unsafe = validatePublicCrawlUrl(item.url);
+        if (unsafe) {
+          return sendError(reply, 400, "UNSAFE_CRAWL_URL", `配置「${item.name}」地址不安全：${unsafe}`);
+        }
+      }
+      const canonical = await ctx.repo.resolveIdentity(identity);
+      const now = Date.now();
+      const normalized = parsed.data.items.map((item) => ({
+        ...item,
+        createdAt: item.createdAt ?? now,
+        updatedAt: item.updatedAt ?? now,
+      }));
+      const saved = await ctx.repo.saveUserCrawlConfigs(canonical, normalized);
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: canonical,
+        actorKind: "user",
+        action: "user.crawl_configs_save",
+        target: canonical,
+        diff: { count: saved.items.length },
+      }).catch(() => undefined);
+      return { ok: true, items: saved.items, updatedAt: saved.updatedAt };
+    },
+  );
+
+  app.post(
+    "/api/me/crawl/run",
+    { config: { scope: "public", rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) {
+        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
+      }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) {
+        return sendError(reply, 401, undefined, "缺少登录身份");
+      }
+      const parsed = z.object({
+        url: httpUrl(),
+        kind: z.enum(["sitemap", "rss", "page"]).default("rss"),
+        maxUrls: z.number().int().min(1).max(15).default(10),
+        includeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).optional(),
+        excludeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).optional(),
+        skipUrls: z.array(z.string().trim().min(1).max(2048)).max(300).optional(),
+      }).safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(reply, 400, undefined, "采集请求参数无效", parsed.error.issues);
+      }
+      const unsafe = validatePublicCrawlUrl(parsed.data.url);
+      if (unsafe) {
+        return sendError(reply, 400, "UNSAFE_CRAWL_URL", unsafe);
+      }
+      try {
+        const result = await runUserStatelessCrawl(ctx, parsed.data);
+        return { ok: true, persistedOnServer: false as const, result };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return sendError(reply, 400, "USER_CRAWL_BLOCKED", msg);
+      }
+    },
+  );
+
+  app.post(
+    "/api/me/crawl/probe",
+    { config: { scope: "public", rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) {
+        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
+      }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) {
+        return sendError(reply, 401, undefined, "缺少登录身份");
+      }
+      const parsed = z.object({
+        url: httpUrl(),
+      }).safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(reply, 400, undefined, "探测 URL 格式无效（只允许 http/https）", parsed.error.issues);
+      }
+      const unsafe = validatePublicCrawlUrl(parsed.data.url);
+      if (unsafe) {
+        return sendError(reply, 400, "UNSAFE_CRAWL_URL", unsafe);
+      }
+      const probe = await probeCrawlUrl(ctx, parsed.data.url);
+      return { ok: true, probe };
+    },
+  );
 };

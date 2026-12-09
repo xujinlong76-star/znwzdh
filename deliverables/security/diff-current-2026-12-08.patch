@@ -1,0 +1,2828 @@
+diff --git a/.env.example b/.env.example
+index e1798d76e..9eda90250 100644
+--- a/.env.example
++++ b/.env.example
+@@ -207,6 +207,17 @@ NAVHUB_FETCH_TIMEOUT_MS=10000
+ NAVHUB_FETCH_MAX_BYTES=2097152
+ NAVHUB_FETCH_MAX_REDIRECTS=3
+ NAVHUB_ALLOW_PRIVATE_NETWORKS=false
++# 受控采集引擎是否放行透明代理基准段（198.18.0.0/15 与 2001:2::/48，仅对域名解析生效，
++# 裸 IP/私网/环回/云元数据照常硬拦截）；设为 0 可关闭
++NAVHUB_CRAWL_ALLOW_FAKE_IP=1
++# 可选 B 站搜索会话 Cookie（留空时自动从官方匿名指纹接口拉取 buvid3/buvid4 缓存 6 小时）
++NAVHUB_BILI_COOKIE=
++# 视频自动采集进程内定时调度器（Next.js 生产进程自启，默认每 24 小时一轮）
++VIDEO_HARVEST_SCHEDULER_ENABLED=true
++VIDEO_HARVEST_INTERVAL_MS=86400000
++VIDEO_HARVEST_INITIAL_DELAY_MS=300000
++VIDEO_HARVEST_MODE=hybrid
++VIDEO_HARVEST_MAX_ADDITIONS=15
+ 
+ # ---- 邮件投递（注册验证 / 密码重置 / 通知外发）----
+ # 未配置 NAVHUB_SMTP_HOST 时退化为「日志投递」：邮件以脱敏形式打印到服务端日志，
+diff --git a/AGENTS.md b/AGENTS.md
+index dae3305bc..786661d03 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -12,7 +12,9 @@
+ - 改公共 loader（`apps/web-overlay/src/lib/data-loader.ts`）字段集必须同批更新守卫测试，裁剪字段还须在 `types/navigation.ts` 注释写明缺省语义与消费写法；守卫未更新视为未交付。原因：64e682eb 裁剪未配测试直接引出三条 CI 真红（W253 ③，双签）。
+ - 源码与测试是双份镜像（`apps/web-overlay/` 与 `apps/web/`，测试运行时读的是镜像）：改动两边同批同步、逐字节一致，验证与变异两边都要命中；只改一边会假绿，变异也抓不到。
+ - 守卫断言要两棵树皆过：提交树（`git worktree` 物化 HEAD）与主工作区（混着他人未提交的重构，源码形态可能不同），逐条各验一次再交；只验工作树形态，推上去 CI 依旧红；解冲突后还要核 import/export 在位，安全闸要覆盖 import、调用点、禁用旧写法三层，别让 `-X theirs` 留下调用点却丢掉 import。
++- 写/改守卫与 source-assertion 测试要占语义结构、不钉字面量：断的应是结构关系（父级相对定位、层级、符号/锚点在位），而不是具体类名或串字面量；用 `slice`/`indexOf` 取段前先断言锚点存在（防 -1 得出静默空串），机制化改写只动测试不动业务源码、语义不减弱、变异双向各验一次；原因：业务重构反复打穿钉死的类串/锚点，同族已多次。
+ - HTML 净化唯一入口：`apps/web-overlay/src/lib/sanitize.ts`（R12/R21，isomorphic-dompurify + CSP meta）。任何地方要把不可信 HTML 变成可渲染/可导出的 HTML，只调这里，不许各自写正则清洗、不许直接 innerHTML / Blob 导出原始 HTML；服务端快照清洗（`apps/api/src/routes/archive.ts` 的 sanitizeSnapshotHtml）是第一层，导出前净化是第二层。
++- 生成物（`docs/docs-index.json`、`docs/metrics.json` 等）只能用对应生成器重出，不许手改；手改会与生成器口径对不上，`--check` 门禁必红。原因：手改 docs-index 会漏登记新文档、手改 metrics 会改成磁盘 walk 口径而非 git 跟踪口径，均已因此返工。
+ 
+ ## 本地环境
+ 
+diff --git a/apps/api/src/drama/soduanju.ts b/apps/api/src/drama/soduanju.ts
+index cba768fb8..ecd33df7c 100644
+--- a/apps/api/src/drama/soduanju.ts
++++ b/apps/api/src/drama/soduanju.ts
+@@ -24,8 +24,8 @@ export interface SoduanjuSubjectInfo {
+   releasedAt: string | null;
+ }
+ 
+-const FINISHED_BADGE_RE =
+-  /<span class="font-medium text-primary dark:text-accent-light">已完结<\/span>/;
++// 放宽样式类名耦合：源站改 Tailwind 类名时仍可凭语义标签识别「已完结」，同时兼容原样式结构
++const FINISHED_BADGE_RE = /<span[^>]*>\s*已完结\s*<\/span>/;
+ const FULL_EPISODES_RE = /全\s*(\d+)\s*集/g;
+ /** 备用模式：连载中写法，尚未观测到真实样本（见模块注释）。 */
+ const UPDATED_EPISODES_RE = /(?:更新至第|已更新)\s*(\d+)\s*集/g;
+diff --git a/apps/api/src/hotlist/refresh.ts b/apps/api/src/hotlist/refresh.ts
+index 348460586..01f0b50d8 100644
+--- a/apps/api/src/hotlist/refresh.ts
++++ b/apps/api/src/hotlist/refresh.ts
+@@ -39,6 +39,17 @@ export interface HotlistRefreshEntry {
+   ok: boolean;
+   items?: number;
+   error?: string;
++  /** 未配置所需密钥（如知乎 Access Secret 缺失）：区分于真实网络/解析故障，不触发重试 */
++  unconfigured?: boolean;
++}
++
++function isUnconfiguredHeaderError(message: string): boolean {
++  return message.includes("未配置") || message.includes("缺失");
++}
++
++function isRetryableHotlistError(message: string): boolean {
++  if (isUnconfiguredHeaderError(message)) return false;
++  return /HTTP (?:429|5\d\d)\b|timeout|超时|ECONNRESET|ETIMEDOUT|fetch failed|network/i.test(message);
+ }
+ 
+ export interface HotlistRefreshSummary {
+@@ -60,39 +71,72 @@ export async function refreshHotlistSource(
+   def: HotlistSourceDef,
+   fetchImpl: HotlistFetch,
+   now: number,
++  opts: { retries?: number; retryDelayMs?: number } = {},
+ ): Promise<HotlistRefreshEntry> {
+-  try {
+-    if (!def.endpoint || !def.parse) throw new Error("源未配置采集端点");
+-    // headers 可能是工厂函数（知乎：每次请求现算 Bearer + 秒级时间戳）；缺密钥时
+-    // 工厂抛错，落入本函数已有的 try/catch → 记 failed、保留旧缓存，不发匿名请求。
+-    const headers = typeof def.headers === "function" ? def.headers() : (def.headers ?? {});
+-    const res = await fetchImpl(def.endpoint, headers);
+-    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+-    let json: unknown;
++  const maxRetries = Math.max(0, Math.min(2, opts.retries ?? 0));
++  let lastError = "未知错误";
++  let unconfigured = false;
++
++  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+     try {
+-      json = JSON.parse(res.body);
+-    } catch {
+-      throw new Error("响应不是合法 JSON");
++      if (!def.endpoint || !def.parse) throw new Error("源未配置采集端点");
++      let headers: Record<string, string>;
++      try {
++        // headers 可能是工厂函数（知乎：每次请求现算 Bearer + 秒级时间戳）；缺密钥时
++        // 工厂抛错，落入本函数已有的 try/catch → 记 failed/unconfigured、保留旧缓存，不发匿名请求。
++        headers = typeof def.headers === "function" ? def.headers() : (def.headers ?? {});
++      } catch (err) {
++        const m = err instanceof Error ? err.message : String(err);
++        if (isUnconfiguredHeaderError(m)) unconfigured = true;
++        throw err;
++      }
++      const mergedHeaders = {
++        Accept: "application/json, text/plain, */*",
++        "Accept-Language": "zh-CN,zh;q=0.9",
++        ...headers,
++      };
++      const res = await fetchImpl(def.endpoint, mergedHeaders);
++      if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
++      let json: unknown;
++      try {
++        json = JSON.parse(res.body);
++      } catch {
++        throw new Error("响应不是合法 JSON");
++      }
++      const items = def.parse(json);
++      await ctx.repo.replaceHotlistSource(def.id, items, now);
++      return { source: def.id, ok: true, items: items.length };
++    } catch (error) {
++      lastError = error instanceof Error ? error.message : String(error);
++      if (attempt < maxRetries && isRetryableHotlistError(lastError)) {
++        const baseDelay = opts.retryDelayMs ?? 1200;
++        const jitter = Math.floor(Math.random() * 500);
++        await new Promise((r) => setTimeout(r, baseDelay + jitter));
++        continue;
++      }
++      break;
+     }
+-    const items = def.parse(json);
+-    await ctx.repo.replaceHotlistSource(def.id, items, now);
+-    return { source: def.id, ok: true, items: items.length };
+-  } catch (error) {
+-    const message = error instanceof Error ? error.message : String(error);
+-    await ctx.repo.markHotlistSourceFailed(def.id, message, now).catch(() => {
+-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+-    });
+-    return { source: def.id, ok: false, error: message };
+   }
++
++  await ctx.repo.markHotlistSourceFailed(def.id, lastError, now).catch(() => {
++    // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
++  });
++  return {
++    source: def.id,
++    ok: false,
++    error: lastError,
++    ...(unconfigured ? { unconfigured: true } : {}),
++  };
+ }
+ 
+-/** 全源刷新（并行；单源最长受 guard 超时约束，整轮不会被某个源拖死） */
++/** 全源刷新（并行；单源最长受 guard 超时约束，生产默认对瞬态故障短退避重试 1 次） */
+ export async function refreshHotlist(
+   ctx: AppContext,
+-  opts: { fetchImpl?: HotlistFetch | undefined; now?: number; signal?: AbortSignal } = {},
++  opts: { fetchImpl?: HotlistFetch | undefined; now?: number; signal?: AbortSignal; retries?: number } = {},
+ ): Promise<HotlistRefreshSummary> {
+   const now = opts.now ?? Date.now();
+   const fetchImpl = opts.fetchImpl ?? makeGuardedHotlistFetch(ctx);
++  const retries = opts.retries ?? (opts.fetchImpl ? 0 : 1);
+   const covered = HOTLIST_SOURCES.filter((s) => s.covered);
+   // 停机信号已到时不再开新源：已在途的单源受 guard 超时约束会自行结束，
+   // 未开的源如实记失败（保留旧缓存），整轮快速收尾而不是等每个源超时。
+@@ -100,7 +144,7 @@ export async function refreshHotlist(
+     covered.map((def) =>
+       opts.signal?.aborted
+         ? Promise.resolve<HotlistRefreshEntry>({ source: def.id, ok: false, error: "停机中止，未开始抓取" })
+-        : refreshHotlistSource(ctx, def, fetchImpl, now),
++        : refreshHotlistSource(ctx, def, fetchImpl, now, { retries }),
+     ),
+   );
+   return { at: now, entries, okCount: entries.filter((e) => e.ok).length };
+diff --git a/apps/api/src/jobs.ts b/apps/api/src/jobs.ts
+index d66c36f40..bba1376c5 100644
+--- a/apps/api/src/jobs.ts
++++ b/apps/api/src/jobs.ts
+@@ -47,6 +47,8 @@ import {
+   previewRetentionSideEffects,
+   applyRetentionSideEffects,
+   previewDataRetention,
++  handleCrawlSources,
++  type CrawlSourcesPayload,
+ } from "./jobs/index.ts";
+ 
+ export {
+@@ -151,9 +153,9 @@ export interface PatrolSelection {
+   depth: { unchecked: number; checked: number };
+ }
+ 
+-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture";
++export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "crawl_sources";
+ 
+-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture"];
++export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "crawl_sources"];
+ 
+ /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
+ export interface DataRetentionPayload {
+@@ -246,6 +248,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
+   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
+   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
+   { kind: "scheduled_backup", intervalMs: 86_400_000 },
++  // 站点发现采集：每小时检查到期的 Sitemap/RSS/网页来源，遵守 robots.txt 与 SSRF，落入候选审核队列
++  { kind: "crawl_sources", intervalMs: 3600_000, payload: { maxSources: 10, maxUrlsPerSource: 30 } },
+ ];
+ 
+ /**
+@@ -620,6 +624,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
+   plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
+   plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
+   screenshot_capture: { cron: "DAILY", timeoutMs: 900_000, maxConcurrency: 1 },
++  crawl_sources: { cron: "HOURLY", timeoutMs: 600_000, maxConcurrency: 1 },
+ };
+ 
+ /**
+@@ -629,7 +634,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
+  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
+  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
+  */
+-const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync"];
++const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync", "crawl_sources"];
+ 
+ /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
+ const CONCURRENT_SLOT_LIMIT = 4;
+@@ -943,6 +948,9 @@ export class JobRunner {
+         warnings: summary.warnings.length,
+       });
+     });
++    this.taskRegistry.register("crawl_sources", async ({ payload, run }) => {
++      await handleCrawlSources(this.ctx, (payload ?? {}) as CrawlSourcesPayload, run);
++    });
+     const unregistered = JOB_KINDS.filter((k) => !this.taskRegistry.has(k));
+     if (unregistered.length > 0) {
+       throw new Error("[navhub-job] TaskRegistry 未覆盖的任务类型：" + unregistered.join("、"));
+diff --git a/apps/api/src/jobs/index.ts b/apps/api/src/jobs/index.ts
+index c1cd962f3..da867bf08 100644
+--- a/apps/api/src/jobs/index.ts
++++ b/apps/api/src/jobs/index.ts
+@@ -16,3 +16,4 @@ export * from "./tasks/plugin-url-health.task.ts";
+ export * from "./tasks/plugin-seed-sync.task.ts";
+ export * from "./tasks/plugin-tap-sync.task.ts";
+ export * from "./tasks/screenshot-capture.task.ts";
++export * from "./tasks/crawl-sources.task.ts";
+diff --git a/apps/api/src/jobs/tasks/drama-calendar.task.ts b/apps/api/src/jobs/tasks/drama-calendar.task.ts
+index 252efc4c8..99f3fd166 100644
+--- a/apps/api/src/jobs/tasks/drama-calendar.task.ts
++++ b/apps/api/src/jobs/tasks/drama-calendar.task.ts
+@@ -12,7 +12,8 @@
+  */
+ import type { AppContext } from "../../context.ts";
+ import type { JobRunHandle } from "../../jobs.ts";
+-import { makeGuardedHotlistFetch, type HotlistFetch } from "../../hotlist/refresh.ts";
++import type { HotlistFetch } from "../../hotlist/refresh.ts";
++import { makeGuardedDramaFetch } from "../../drama/trusted-hosts.ts";
+ import {
+   buildCalendarSnapshot,
+   DRAMA_CALENDAR_SNAPSHOT_KEY,
+@@ -64,7 +65,7 @@ export async function handleDramaCalendarRefresh(
+   deps: DramaCalendarDeps = {},
+ ): Promise<DramaCalendarSummary> {
+   const now = (deps.now ?? Date.now)();
+-  const fetchImpl = deps.fetchImpl ?? makeGuardedHotlistFetch(ctx);
++  const fetchImpl = deps.fetchImpl ?? makeGuardedDramaFetch(ctx);
+   const prev = await loadDramaCalendarSnapshot(ctx);
+   let summary: DramaCalendarSummary;
+   try {
+diff --git a/apps/api/src/jobs/tasks/drama-check.task.ts b/apps/api/src/jobs/tasks/drama-check.task.ts
+index 7887b4ce6..46b49ede5 100644
+--- a/apps/api/src/jobs/tasks/drama-check.task.ts
++++ b/apps/api/src/jobs/tasks/drama-check.task.ts
+@@ -28,7 +28,8 @@
+  */
+ import type { AppContext} from "../../context.ts";
+ import type { JobRunHandle} from "../../jobs.ts";
+-import { makeGuardedHotlistFetch, type HotlistFetch} from "../../hotlist/refresh.ts";
++import type { HotlistFetch } from "../../hotlist/refresh.ts";
++import { makeGuardedDramaFetch } from "../../drama/trusted-hosts.ts";
+ import { dramaKeyFor, loadDramaFeaturedForCheck, type DramaFeatured} from "../../drama/featured.ts";
+ import { parseRankingEpisode} from "../../drama/ranking.ts";
+ import { parseZongyimiSubject} from "../../drama/zongyimi.ts";
+@@ -90,7 +91,7 @@ async function recordDramaFailure(ctx: AppContext, dramaKey: string, now: number
+  */
+ export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDeps = {}): Promise<void> {
+  const now = (deps.now?? Date.now)();
+- const fetchImpl = deps.fetchImpl?? makeGuardedHotlistFetch(ctx);
++ const fetchImpl = deps.fetchImpl?? makeGuardedDramaFetch(ctx);
+  const loaded = deps.dramas? { dramas: deps.dramas, skipped: 0, path: null as string | null}: loadDramaFeaturedForCheck();
+  const summary: DramaCheckSummary = {
+  checked: 0,
+diff --git a/apps/api/src/jobs/tasks/drama-rankings.task.ts b/apps/api/src/jobs/tasks/drama-rankings.task.ts
+index 7fd248496..4b1bb8fc8 100644
+--- a/apps/api/src/jobs/tasks/drama-rankings.task.ts
++++ b/apps/api/src/jobs/tasks/drama-rankings.task.ts
+@@ -12,7 +12,8 @@
+  */
+ import type { AppContext } from "../../context.ts";
+ import type { JobRunHandle } from "../../jobs.ts";
+-import { makeGuardedHotlistFetch, type HotlistFetch } from "../../hotlist/refresh.ts";
++import type { HotlistFetch } from "../../hotlist/refresh.ts";
++import { makeGuardedDramaFetch } from "../../drama/trusted-hosts.ts";
+ import {
+   buildRankingsSnapshot,
+   DRAMA_RANKINGS_SNAPSHOT_KEY,
+@@ -69,7 +70,7 @@ export async function handleDramaRankingsRefresh(
+   deps: DramaRankingsDeps = {},
+ ): Promise<DramaRankingsSummary> {
+   const now = (deps.now ?? Date.now)();
+-  const fetchImpl = deps.fetchImpl ?? makeGuardedHotlistFetch(ctx);
++  const fetchImpl = deps.fetchImpl ?? makeGuardedDramaFetch(ctx);
+   const prev = await loadDramaRankingsSnapshot(ctx);
+   const parsed: Partial<
+     Record<RankingListKind, { entries: RankingEntry[]; droppedTitles: number } | null>
+diff --git a/apps/api/src/routes/crawl-operations.ts b/apps/api/src/routes/crawl-operations.ts
+index f2484c338..53bf638d2 100644
+--- a/apps/api/src/routes/crawl-operations.ts
++++ b/apps/api/src/routes/crawl-operations.ts
+@@ -7,9 +7,17 @@ import {
+   recordCrawlAiModerationDecision, listCrawlAiModerationDecisions,
+   createCrawlModerationGoldCase, listCrawlModerationGoldCases, getCrawlModerationGoldCase,
+   annotateCrawlModerationGoldCase, adjudicateCrawlModerationGoldCase, listCrawlModerationGoldAnnotations,
+-  listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate,
++  listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate, SiteUrlConflictError,
+ } from "@navhub/store";
++import { httpUrl } from "@navhub/core";
+ import type { AppContext } from "../context.ts";
++import { probeCrawlUrl } from "../crawl-engine.ts";
++import { indexSite } from "../index-site.ts";
++import { recordNewSiteNews } from "../news.ts";
++import { invalidateSnapshotCache } from "../storage.ts";
++import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
++import { loadDramaCalendarSnapshot } from "../jobs/tasks/drama-calendar.task.ts";
++import { loadDramaRankingsSnapshot } from "../jobs/tasks/drama-rankings.task.ts";
+ import { resolveLlm, llmProviderReady, type LlmSource } from "../llm-config.ts";
+ import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
+ import { callLlm } from "../llm-usage.ts";
+@@ -312,32 +320,154 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
+ 
+   app.post("/api/admin/crawl/candidates/:id/review", { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+     const params = z.object({ id: z.string().min(1).max(64) }).safeParse(req.params ?? {});
+-    const body = z.object({ decision: z.enum(["approve","reject"]), reason: z.string().trim().max(1000).optional() })
+-      .refine(v => v.decision !== "reject" || Boolean(v.reason?.trim()), "驳回时必须填写原因").safeParse(req.body ?? {});
+-    if (!params.success || !body.success) { return sendError(reply, 400, undefined, "审核参数无效", !params.success?params.error.issues:(body.error?.issues ?? [])); }
++    const body = z.object({
++      decision: z.enum(["approve", "reject"]),
++      reason: z.string().trim().max(1000).optional(),
++      /** 审核通过时是否同步上架正式 sites 目录（自动建索引 + 派发新收录快讯） */
++      publishToSites: z.boolean().optional(),
++      categoryId: z.string().trim().min(1).max(128).optional(),
++      title: z.string().trim().min(1).max(200).optional(),
++      description: z.string().trim().max(1000).optional(),
++      tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
++    })
++      .refine((v) => v.decision !== "reject" || Boolean(v.reason?.trim()), "驳回时必须填写原因")
++      .safeParse(req.body ?? {});
++    if (!params.success || !body.success) { return sendError(reply, 400, undefined, "审核参数无效", !params.success ? params.error.issues : (body.error?.issues ?? [])); }
++
++    const wantsPublish = body.data.decision === "approve" && body.data.publishToSites === true;
+     const reviewer = String(req.auth.actor ?? "admin");
++    let resolvedCategoryId = body.data.categoryId;
++    if (wantsPublish) {
++      if (!resolvedCategoryId) {
++        return sendError(reply, 400, "CATEGORY_REQUIRED", "发布到正式站点目录必须选择目标分类");
++      }
++      const cat = await ctx.repo.getCategory(resolvedCategoryId);
++      if (!cat) {
++        return sendError(reply, 400, "CATEGORY_NOT_FOUND", "所选目标分类不存在");
++      }
++      resolvedCategoryId = cat.id;
++    }
++
+     const result = await ctx.repo.withTransaction(async () => {
+       const current = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
+-      if (!current) return { kind:"missing" as const };
+-      if (current.status !== "pending") return { kind:"conflict" as const, status:current.status };
++      if (!current) return { kind: "missing" as const };
++      if (current.status !== "pending") return { kind: "conflict" as const, status: current.status };
++
++      let createdSite: Awaited<ReturnType<typeof ctx.repo.createSite>> | null = null;
++      if (wantsPublish && resolvedCategoryId) {
++        const siteTitle = (body.data.title ?? current.title ?? new URL(current.url).hostname).trim().slice(0, 200);
++        const siteDesc = (body.data.description ?? current.description ?? "").trim().slice(0, 1000) || undefined;
++        const iconFromEvidence = typeof current.evidence.icon === "string" && current.evidence.icon.trim()
++          ? current.evidence.icon.trim()
++          : undefined;
++        try {
++          createdSite = await ctx.repo.createSite({
++            url: current.url,
++            title: siteTitle,
++            description: siteDesc,
++            iconKey: iconFromEvidence,
++            categoryId: resolvedCategoryId,
++            tags: body.data.tags ?? current.tags,
++            status: "active",
++            enabled: true,
++            source: "crawl",
++          });
++        } catch (err) {
++          if (err instanceof SiteUrlConflictError) {
++            return {
++              kind: "url_conflict" as const,
++              existingSiteId: err.existingSiteId,
++              existingUrl: err.existingUrl,
++            };
++          }
++          throw err;
++        }
++      }
++
+       const updated = await reviewSiteDiscoveryCandidate(ctx.repo, {
+-        id: current.id, status: body.data.decision === "approve" ? "approved" : "rejected",
+-        reviewer, rejectionReason: body.data.decision === "reject" ? body.data.reason : null,
++        id: current.id,
++        status: body.data.decision === "approve" ? "approved" : "rejected",
++        reviewer,
++        siteId: createdSite?.id ?? null,
++        rejectionReason: body.data.decision === "reject" ? body.data.reason : null,
+       });
+-      if (!updated) return { kind:"conflict" as const, status:"changed" };
++      if (!updated) return { kind: "conflict" as const, status: "changed" };
+       // 审核状态与追加式决策账本必须原子提交，避免出现已审核但历史缺失。
+       await recordCrawlAiModerationDecision(ctx.repo, {
+-        id: randomUUID(), candidateId: updated.id, decisionSource: "human",
+-        mode: "manual", status: "reviewed", verdict: body.data.decision,
+-        actor: reviewer, reasons: body.data.reason ? [body.data.reason] : [],
++        id: randomUUID(),
++        candidateId: updated.id,
++        decisionSource: "human",
++        mode: "manual",
++        status: "reviewed",
++        verdict: body.data.decision,
++        actor: reviewer,
++        reasons: body.data.reason ? [body.data.reason] : createdSite ? [`已发布至站点目录 (${createdSite.id})`] : [],
+       });
+-      return { kind:"ok" as const, candidate:updated };
++      return { kind: "ok" as const, candidate: updated, publishedSite: createdSite };
+     });
++
+     if (result.kind === "missing") { return sendError(reply, 404, undefined, "候选不存在"); }
++    if (result.kind === "url_conflict") {
++      return {
++        ...sendError(reply, 409, "SITE_URL_CONFLICT", "该网址已存在于正式站点目录，无法重复上架"),
++        existingSiteId: result.existingSiteId,
++        existingUrl: result.existingUrl,
++      };
++    }
+     if (result.kind === "conflict") { return { ...sendError(reply, 409, undefined, "候选已被其他审核操作处理"), status: result.status }; }
+-    await ctx.repo.audit({ ip:req.ip,actor:reviewer,actorKind:req.auth.kind,action:"crawl.candidate_review",target:result.candidate.id,
+-      diff:{decision:body.data.decision,reason:body.data.reason ?? null,previousStatus:"pending"} });
+-    return {ok:true,candidate:{id:result.candidate.id,status:result.candidate.status,reviewedAt:result.candidate.reviewedAt}};
++
++    if (result.publishedSite) {
++      invalidateSnapshotCache();
++      await indexSite(
++        ctx,
++        result.publishedSite.id,
++        result.publishedSite.title,
++        result.publishedSite.description ?? null,
++        result.publishedSite.url,
++      ).catch(() => {
++        // 索引失败不回滚已入库站点，后续 reindex 任务可自愈
++      });
++      await recordNewSiteNews(ctx, {
++        id: result.publishedSite.id,
++        title: result.publishedSite.title,
++        url: result.publishedSite.url,
++        summary: result.publishedSite.description ?? undefined,
++      });
++    }
++
++    await ctx.repo.audit({
++      ip: req.ip,
++      actor: reviewer,
++      actorKind: req.auth.kind,
++      action: result.publishedSite ? "crawl.candidate_approve_and_publish" : "crawl.candidate_review",
++      target: result.candidate.id,
++      diff: {
++        decision: body.data.decision,
++        reason: body.data.reason ?? null,
++        previousStatus: "pending",
++        publishedSiteId: result.publishedSite?.id ?? null,
++      },
++    });
++    return {
++      ok: true,
++      candidate: {
++        id: result.candidate.id,
++        status: result.candidate.status,
++        siteId: result.candidate.siteId,
++        reviewedAt: result.candidate.reviewedAt,
++      },
++      ...(result.publishedSite
++        ? {
++            publishedSiteId: result.publishedSite.id,
++            publishedSite: {
++              id: result.publishedSite.id,
++              title: result.publishedSite.title,
++              url: result.publishedSite.url,
++              categoryId: result.publishedSite.categoryId,
++            },
++          }
++        : {}),
++    };
+   });
+   const safeGoldText = (value: string | undefined, max: number) => {
+     if (value === undefined) return undefined;
+@@ -838,4 +968,95 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
+     return { ok: true, policy };
+   });
+ 
++  /* --------------------- 一键试采诊断与全站采集健康总览 --------------------- */
++
++  app.post("/api/admin/crawl/probe-preview", { config: { scope: "admin", rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
++    const parsed = z.object({
++      url: httpUrl(),
++      skipRobots: z.boolean().optional(),
++    }).safeParse(req.body ?? {});
++    if (!parsed.success) {
++      return sendError(reply, 400, undefined, "诊断 URL 格式无效（只允许 http/https）", parsed.error.issues);
++    }
++    const result = await probeCrawlUrl(ctx, parsed.data.url, { skipRobots: parsed.data.skipRobots });
++    return { ok: true, probe: result };
++  });
++
++  app.get("/api/admin/crawl/health-summary", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
++    const [sourceRows, hotlistSources, calendarSnap, rankingsSnap, recentJobs] = await Promise.all([
++      ctx.repo.listCrawlSources(200),
++      ctx.repo.raw("SELECT source, status, last_ok_at, last_attempt_at, last_error, item_count FROM hotlist_sources"),
++      loadDramaCalendarSnapshot(ctx),
++      loadDramaRankingsSnapshot(ctx),
++      ctx.repo.raw(
++        `SELECT kind, status, error, updated_at FROM jobs
++          WHERE kind IN ('crawl_sources','hotlist_refresh','drama_calendar_refresh','drama_rankings_refresh','drama_update_check','refetch_metadata')
++          ORDER BY updated_at DESC LIMIT 30`,
++      ),
++    ]);
++
++    const hotlistById = new Map(hotlistSources.map((r) => [String(r.source), r]));
++    const hotlistSummary = HOTLIST_SOURCES.map((def) => {
++      const row = hotlistById.get(def.id);
++      const err = row?.last_error == null ? null : String(row.last_error);
++      const isUnconfigured = Boolean(err && (err.includes("未配置") || err.includes("缺失")));
++      return {
++        id: def.id,
++        name: def.name,
++        covered: def.covered,
++        status: !def.covered
++          ? "uncovered"
++          : isUnconfigured
++            ? "unconfigured"
++            : row?.status
++              ? String(row.status)
++              : "never_run",
++        itemCount: Number(row?.item_count ?? 0),
++        fetchedAt: row?.last_ok_at == null ? (row?.last_attempt_at == null ? null : Number(row.last_attempt_at)) : Number(row.last_ok_at),
++        lastError: err,
++      };
++    });
++
++    const latestJobByKind: Record<string, { status: string; error: string | null; updatedAt: number }> = {};
++    for (const j of recentJobs) {
++      const k = String(j.kind);
++      if (!latestJobByKind[k]) {
++        latestJobByKind[k] = {
++          status: String(j.status),
++          error: j.error == null ? null : String(j.error),
++          updatedAt: Number(j.updated_at ?? 0),
++        };
++      }
++    }
++
++    return {
++      ok: true,
++      generatedAt: Date.now(),
++      siteCrawl: {
++        totalSources: sourceRows.length,
++        enabledSources: sourceRows.filter((s) => s.enabled).length,
++        failedSources: sourceRows.filter((s) => s.lastStatus === "failed").length,
++        lastRunAt: sourceRows.reduce<number | null>((max, s) => (s.lastRunAt && (!max || s.lastRunAt > max) ? s.lastRunAt : max), null),
++      },
++      hotlist: {
++        coveredCount: HOTLIST_SOURCES.filter((s) => s.covered).length,
++        okCount: hotlistSummary.filter((s) => s.status === "ok").length,
++        unconfiguredCount: hotlistSummary.filter((s) => s.status === "unconfigured").length,
++        failedCount: hotlistSummary.filter((s) => s.status === "failed").length,
++        sources: hotlistSummary,
++      },
++      drama: {
++        calendarEntries: calendarSnap?.entries?.length ?? 0,
++        calendarFetchedAt: calendarSnap?.fetchedAt ?? null,
++        rankingsFetchedAt: rankingsSnap?.fetchedAt ?? null,
++        rankingsLists: rankingsSnap
++          ? Object.fromEntries(
++              Object.entries(rankingsSnap.lists ?? {}).map(([k, v]) => [k, (v as { entries?: unknown[] })?.entries?.length ?? 0]),
++            )
++          : {},
++      },
++      latestJobs: latestJobByKind,
++    };
++  });
++
+ };
+diff --git a/apps/api/src/routes/crawl-sources.ts b/apps/api/src/routes/crawl-sources.ts
+index 087a7ee84..686da20a1 100644
+--- a/apps/api/src/routes/crawl-sources.ts
++++ b/apps/api/src/routes/crawl-sources.ts
+@@ -5,14 +5,35 @@
+  * 金标路由，整只注册会把未完成的端点一起暴露。这里只开放管理台已调用的
+  * 四个端点；四条 config.scope 声明同时是 hub 网关策略的生成来源。
+  */
++import { isIP } from "node:net";
+ import type { FastifyPluginAsync } from "fastify";
+ import { z } from "zod";
++import { isBlockedIp } from "@navhub/ai";
++import { httpUrl } from "@navhub/core";
+ import type { AppContext } from "../context.ts";
++import { runCrawlSource } from "../crawl-engine.ts";
+ import { sendError } from "../error-envelope.ts";
+ 
+ const CRAWL_SOURCE_KINDS = ["sitemap", "rss", "page"] as const;
+ const MAX_INTERVAL_MS = 7 * 24 * 60 * 60_000;
+ 
++/** 来源 URL 入库前安全预检：仅允许无凭据公网 http/https，拦截内网 IP 与 localhost。 */
++function validateCrawlSourceSafety(rawUrl: string): string | null {
++  try {
++    const u = new URL(rawUrl);
++    if (u.protocol !== "http:" && u.protocol !== "https:") return "采集来源只允许 http/https 协议";
++    if (u.username || u.password) return "采集来源 URL 不允许携带用户名或密码";
++    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
++    if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
++      return "采集来源不允许指向本机或内网域名";
++    }
++    if (isIP(host) && isBlockedIp(host)) return "采集来源不允许指向私有或保留 IP 网段";
++    return null;
++  } catch {
++    return "采集来源 URL 格式无效";
++  }
++}
++
+ // 注册抓取源路由：抓取源 CRUD（admin）
+ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
+   const ctx = opts.ctx;
+@@ -28,12 +49,14 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
+ 
+   app.post("/api/admin/crawl-sources", { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+     const body = z.object({
+-      url: z.string().trim().url().max(2000),
++      url: httpUrl(),
+       kind: z.enum(CRAWL_SOURCE_KINDS).default("sitemap"),
+       priority: z.number().int().min(-100).max(100).default(0),
+       intervalMs: z.number().int().min(60_000).max(MAX_INTERVAL_MS).default(3_600_000),
+     }).safeParse(req.body ?? {});
+     if (!body.success) { return sendError(reply, 400, undefined, "采集来源数据格式无效", body.error.issues); }
++    const unsafeReason = validateCrawlSourceSafety(body.data.url);
++    if (unsafeReason) { return sendError(reply, 400, "UNSAFE_CRAWL_SOURCE_URL", unsafeReason); }
+     const duplicate = await ctx.repo.findCrawlSourceByUrl(body.data.url);
+     if (duplicate) { return sendError(reply, 409, undefined, "该采集来源 URL 已登记"); }
+     const item = await ctx.repo.createCrawlSource({
+@@ -53,7 +76,7 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
+     const params = z.object({ id: z.string().min(1).max(128) }).safeParse(req.params ?? {});
+     if (!params.success) { return sendError(reply, 400, undefined, "采集来源 ID 无效"); }
+     const body = z.object({
+-      url: z.string().trim().url().max(2000).optional(),
++      url: httpUrl().optional(),
+       kind: z.enum(CRAWL_SOURCE_KINDS).optional(),
+       enabled: z.boolean().optional(),
+       priority: z.number().int().min(-100).max(100).optional(),
+@@ -64,6 +87,8 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
+     if (!existing) { return sendError(reply, 404, undefined, "采集来源不存在"); }
+     const patch = body.data;
+     if (patch.url !== undefined) {
++      const unsafeReason = validateCrawlSourceSafety(patch.url);
++      if (unsafeReason) { return sendError(reply, 400, "UNSAFE_CRAWL_SOURCE_URL", unsafeReason); }
+       const clash = await ctx.repo.findCrawlSourceByUrl(patch.url, params.data.id);
+       if (clash) { return sendError(reply, 409, undefined, "该采集来源 URL 已登记"); }
+     }
+@@ -96,4 +121,37 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
+     });
+     return { ok: true };
+   });
++
++  /** 手动试采预览（dryRun=true）或立即采集指定来源（dryRun=false） */
++  app.post("/api/admin/crawl-sources/:id/run", { config: { scope: "admin", rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
++    const params = z.object({ id: z.string().min(1).max(128) }).safeParse(req.params ?? {});
++    if (!params.success) { return sendError(reply, 400, undefined, "采集来源 ID 无效"); }
++    const body = z.object({
++      dryRun: z.boolean().default(false),
++      maxUrls: z.coerce.number().int().min(1).max(50).default(15),
++    }).safeParse(req.body ?? {});
++    if (!body.success) { return sendError(reply, 400, undefined, "触发采集参数无效", body.error.issues); }
++    const existing = await ctx.repo.getCrawlSourceById(params.data.id);
++    if (!existing) { return sendError(reply, 404, undefined, "采集来源不存在"); }
++
++    const report = await runCrawlSource(ctx, existing, {
++      dryRun: body.data.dryRun,
++      maxUrls: body.data.maxUrls,
++    });
++    await ctx.repo.audit({
++      ip: req.ip,
++      actor: String(req.auth?.actor ?? "admin"),
++      actorKind: String(req.auth?.kind ?? "session"),
++      action: body.data.dryRun ? "crawl.source.dry_run" : "crawl.source.run",
++      target: existing.id,
++      diff: {
++        dryRun: body.data.dryRun,
++        status: report.status,
++        discovered: report.discoveredCount,
++        upserted: report.upsertedCount,
++        failed: report.failedCount,
++      },
++    });
++    return { ok: true, report };
++  });
+ };
+diff --git a/apps/api/src/routes/me.ts b/apps/api/src/routes/me.ts
+index 40b7ed760..28c4c0194 100644
+--- a/apps/api/src/routes/me.ts
++++ b/apps/api/src/routes/me.ts
+@@ -30,8 +30,9 @@ import { z } from "zod";
+ import { createHash } from "node:crypto";
+ import { generateToken, hashToken, tokenPrefixOf } from "../auth.ts";
+ 
+-import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
++import { httpUrl, MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
+ import { EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, mapSyncErrorCode } from "@navhub/store";
++import { probeCrawlUrl, runUserStatelessCrawl, validatePublicCrawlUrl } from "../crawl-engine.ts";
+ 
+ import type { AppContext } from "../context.ts";
+ import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl } from "./shared.ts";
+@@ -1855,4 +1856,142 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
+ 
+     return { ok: true, ...result };
+   });
++
++  /* ------------------------- 个人采集（配置云端保存；结果严格仅存用户本机） ------------------------- */
++
++  app.get(
++    "/api/me/crawl-configs",
++    { config: { scope: "public", cache: { maxAge: 0 }, rateLimit: { max: 60, timeWindow: "1 minute" } } },
++    async (req, reply) => {
++      if (!identityTrusted(ctx, req as never)) {
++        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
++      }
++      const identity = requestIdentityOf(req as never);
++      if (!identity) {
++        return sendError(reply, 401, undefined, "缺少登录身份");
++      }
++      const canonical = await ctx.repo.resolveIdentity(identity);
++      const data = await ctx.repo.getUserCrawlConfigs(canonical);
++      return { ok: true, items: data.items, updatedAt: data.updatedAt };
++    },
++  );
++
++  app.post(
++    "/api/me/crawl-configs",
++    { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } },
++    async (req, reply) => {
++      if (!identityTrusted(ctx, req as never)) {
++        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
++      }
++      const identity = requestIdentityOf(req as never);
++      if (!identity) {
++        return sendError(reply, 401, undefined, "缺少登录身份");
++      }
++      const configItemSchema = z.object({
++        id: z.string().trim().min(1).max(64),
++        name: z.string().trim().min(1).max(80),
++        url: httpUrl(),
++        kind: z.enum(["sitemap", "rss", "page"]).default("rss"),
++        maxUrls: z.number().int().min(1).max(15).default(10),
++        intervalMinutes: z.number().int().min(15).max(10_080).default(360),
++        enabled: z.boolean().default(true),
++        tags: z.array(z.string().trim().min(1).max(24)).max(8).default([]),
++        includeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).default([]),
++        excludeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).default([]),
++        createdAt: z.number().finite().optional(),
++        updatedAt: z.number().finite().optional(),
++      });
++      const parsed = z.object({
++        items: z.array(configItemSchema).max(20),
++      }).safeParse(req.body ?? {});
++      if (!parsed.success) {
++        return sendError(reply, 400, undefined, "采集配置参数无效", parsed.error.issues);
++      }
++      for (const item of parsed.data.items) {
++        const unsafe = validatePublicCrawlUrl(item.url);
++        if (unsafe) {
++          return sendError(reply, 400, "UNSAFE_CRAWL_URL", `配置「${item.name}」地址不安全：${unsafe}`);
++        }
++      }
++      const canonical = await ctx.repo.resolveIdentity(identity);
++      const now = Date.now();
++      const normalized = parsed.data.items.map((item) => ({
++        ...item,
++        createdAt: item.createdAt ?? now,
++        updatedAt: item.updatedAt ?? now,
++      }));
++      const saved = await ctx.repo.saveUserCrawlConfigs(canonical, normalized);
++      await ctx.repo.audit({
++        ip: req.ip,
++        actor: canonical,
++        actorKind: "user",
++        action: "user.crawl_configs_save",
++        target: canonical,
++        diff: { count: saved.items.length },
++      }).catch(() => undefined);
++      return { ok: true, items: saved.items, updatedAt: saved.updatedAt };
++    },
++  );
++
++  app.post(
++    "/api/me/crawl/run",
++    { config: { scope: "public", rateLimit: { max: 10, timeWindow: "1 minute" } } },
++    async (req, reply) => {
++      if (!identityTrusted(ctx, req as never)) {
++        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
++      }
++      const identity = requestIdentityOf(req as never);
++      if (!identity) {
++        return sendError(reply, 401, undefined, "缺少登录身份");
++      }
++      const parsed = z.object({
++        url: httpUrl(),
++        kind: z.enum(["sitemap", "rss", "page"]).default("rss"),
++        maxUrls: z.number().int().min(1).max(15).default(10),
++        includeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).optional(),
++        excludeKeywords: z.array(z.string().trim().min(1).max(32)).max(16).optional(),
++        skipUrls: z.array(z.string().trim().min(1).max(2048)).max(300).optional(),
++      }).safeParse(req.body ?? {});
++      if (!parsed.success) {
++        return sendError(reply, 400, undefined, "采集请求参数无效", parsed.error.issues);
++      }
++      const unsafe = validatePublicCrawlUrl(parsed.data.url);
++      if (unsafe) {
++        return sendError(reply, 400, "UNSAFE_CRAWL_URL", unsafe);
++      }
++      try {
++        const result = await runUserStatelessCrawl(ctx, parsed.data);
++        return { ok: true, persistedOnServer: false as const, result };
++      } catch (err) {
++        const msg = err instanceof Error ? err.message : String(err);
++        return sendError(reply, 400, "USER_CRAWL_BLOCKED", msg);
++      }
++    },
++  );
++
++  app.post(
++    "/api/me/crawl/probe",
++    { config: { scope: "public", rateLimit: { max: 20, timeWindow: "1 minute" } } },
++    async (req, reply) => {
++      if (!identityTrusted(ctx, req as never)) {
++        return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名");
++      }
++      const identity = requestIdentityOf(req as never);
++      if (!identity) {
++        return sendError(reply, 401, undefined, "缺少登录身份");
++      }
++      const parsed = z.object({
++        url: httpUrl(),
++      }).safeParse(req.body ?? {});
++      if (!parsed.success) {
++        return sendError(reply, 400, undefined, "探测 URL 格式无效（只允许 http/https）", parsed.error.issues);
++      }
++      const unsafe = validatePublicCrawlUrl(parsed.data.url);
++      if (unsafe) {
++        return sendError(reply, 400, "UNSAFE_CRAWL_URL", unsafe);
++      }
++      const probe = await probeCrawlUrl(ctx, parsed.data.url);
++      return { ok: true, probe };
++    },
++  );
+ };
+diff --git a/apps/api/test/fixtures/unbound-read-routes.txt b/apps/api/test/fixtures/unbound-read-routes.txt
+index 690e14b3d..feb603205 100644
+--- a/apps/api/test/fixtures/unbound-read-routes.txt
++++ b/apps/api/test/fixtures/unbound-read-routes.txt
+@@ -327,6 +327,10 @@ HEAD /api/admin/crawl/overview
+ # AI 审核策略：固定 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除
+ GET /api/admin/crawl-moderation/policy
+ HEAD /api/admin/crawl-moderation/policy
++# GET /api/admin/crawl/health-summary 已绑定 CrawlHealthSummaryResponse；HEAD 由 Fastify 自动生成
++HEAD /api/admin/crawl/health-summary
++# GET /api/me/crawl-configs 已绑定 MeCrawlConfigsResponse；HEAD 由 Fastify 自动生成
++HEAD /api/me/crawl-configs
+ 
+ # ---- 场景包域读路由（scene 域新增，GET 响应 {ok,items/submission}，形状随场景包结构演进，待补 schema）----
+ GET /api/admin/scene-submissions
+diff --git a/apps/api/test/fixtures/unverified-write-bindings.txt b/apps/api/test/fixtures/unverified-write-bindings.txt
+index 3b4443f2e..d391468be 100644
+--- a/apps/api/test/fixtures/unverified-write-bindings.txt
++++ b/apps/api/test/fixtures/unverified-write-bindings.txt
+@@ -126,6 +126,7 @@ PATCH /api/admin/scene-submissions/{id} | 场景投稿审核需要 pending 前
+ POST /api/admin/crawl-sources | 采集来源新增写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
+ PATCH /api/admin/crawl-sources/{id} | 采集来源更新写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
+ DELETE /api/admin/crawl-sources/{id} | 采集来源删除写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
++POST /api/admin/crawl-sources/{id}/run | 采集来源立即执行需注入隔离抓取；在 apps/api/test/crawl-operations-publish.test.ts 用 CrawlSourceRunResponse.safeParse 校验
+ POST /api/public-pages | 公开页发布需收藏夹前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
+ PATCH /api/public-pages/{slug} | 公开页状态切换需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
+ DELETE /api/public-pages/{slug} | 公开页删除需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
+@@ -148,6 +149,10 @@ POST /api/admin/crawl/moderation-gold-cases | 采集金标新建需脱敏样本
+ POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 金标双人盲标需领取租约前置；在 crawl-moderation-policy.test.ts 覆盖
+ POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 金标仲裁需待仲裁样本与独立仲裁员前置；在 crawl-moderation-policy.test.ts 覆盖
+ PUT /api/admin/crawl-moderation/policy | AI 审核策略写入需 admin 令牌；在 crawl-moderation-policy.test.ts 走真实 HTTP 校验
++POST /api/admin/crawl/probe-preview | 一键试采诊断会走 SSRF/robots 探针；在 apps/api/test/crawl-operations-publish.test.ts 用 CrawlProbePreviewResponse.safeParse 校验
++POST /api/me/crawl-configs | 用户采集配置云端保存需签名身份；在 apps/api/test/me-crawl.test.ts 用 MeCrawlConfigsResponse.safeParse 校验
++POST /api/me/crawl/run | 用户无状态个人采集需签名身份且不写服务端表；在 apps/api/test/me-crawl.test.ts 用 MeCrawlRunResponse.safeParse 校验
++POST /api/me/crawl/probe | 用户无状态源站探测与 RSS 自动发现需签名身份；在 apps/api/test/me-crawl.test.ts 用 CrawlProbePreviewResponse.safeParse 校验
+ POST /api/admin/plugins/seed-sync | 官方种子插件热同步；在 plugins-api.test.ts 覆盖
+ PATCH /api/admin/plugin-reviews/{id} | 管理端评价隐藏/恢复需评价前置；在 plugins-api.test.ts 覆盖
+ POST /api/plugins/{slug}/reviews | 插件评价 upsert 需活跃安装与签名身份；在 plugin-round2-batch-b.test.ts / plugin-reviews-helpful-sort.test.ts 覆盖 201
+diff --git a/apps/api/test/job-payload-schema.test.ts b/apps/api/test/job-payload-schema.test.ts
+index f9cb9fae6..abb0072a3 100644
+--- a/apps/api/test/job-payload-schema.test.ts
++++ b/apps/api/test/job-payload-schema.test.ts
+@@ -31,6 +31,7 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
+   plugin_tap_sync: { tapId: "tap-1" },
+   mcp_audit_reconciliation: {},
+   screenshot_capture: {},
++  crawl_sources: {},
+ };
+ 
+ describe("任务 payload 契约", () => {
+diff --git a/apps/api/test/job-tiers.test.ts b/apps/api/test/job-tiers.test.ts
+index b37fab21b..e9ca3f93d 100644
+--- a/apps/api/test/job-tiers.test.ts
++++ b/apps/api/test/job-tiers.test.ts
+@@ -156,6 +156,7 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
+     "plugin_url_health",
+     "mcp_audit_reconciliation",
+     "screenshot_capture",
++    "crawl_sources",
+   ] as const;
+ 
+   it.each(NEW_PANEL_KINDS)("新增入口 %s 裸入队返回 201 且落任务行", async (kind) => {
+diff --git a/apps/api/test/metrics-format.test.ts b/apps/api/test/metrics-format.test.ts
+index e0e546e6c..2d6b49f65 100644
+--- a/apps/api/test/metrics-format.test.ts
++++ b/apps/api/test/metrics-format.test.ts
+@@ -74,6 +74,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
+     "plugin_tap_sync",
+     "mcp_audit_reconciliation",
+     "screenshot_capture",
++    "crawl_sources",
+     "scheduled_backup",
+   ]),
+   // 出站请求（P2）：outcome 是 guardedFetch 的四种结局，reason 是 SSRF 拦截原因的
+diff --git a/apps/api/test/route-policy.test.ts b/apps/api/test/route-policy.test.ts
+index becde912d..512ba10de 100644
+--- a/apps/api/test/route-policy.test.ts
++++ b/apps/api/test/route-policy.test.ts
+@@ -186,6 +186,11 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
+   "PATCH /api/me/custom-sites/:id",
+   "POST /api/me/custom-sites",
+   "POST /api/me/custom-sites/reorder",
++  // 用户个人采集（配置云端同步 + 无状态执行，结果仅存用户本机）：处理器内均由
++  // identityTrusted + requestIdentityOf 双闸保护，匿名一律 401。
++  "POST /api/me/crawl-configs",
++  "POST /api/me/crawl/run",
++  "POST /api/me/crawl/probe",
+   "POST /api/p2p/signal",
+   "POST /api/plugins",
+   "POST /api/plugins/:slug/ai-audit",
+diff --git a/apps/web-overlay/src/app/admin/crawl-ops/page.tsx b/apps/web-overlay/src/app/admin/crawl-ops/page.tsx
+index 77b17e9c5..79670ed5f 100644
+--- a/apps/web-overlay/src/app/admin/crawl-ops/page.tsx
++++ b/apps/web-overlay/src/app/admin/crawl-ops/page.tsx
+@@ -1,9 +1,10 @@
+ 'use client'
+ 
+ import { useCallback, useEffect, useState } from 'react'
+-import { Activity, RefreshCw, ShieldCheck, ClipboardCheck, Globe2, AlertTriangle, CheckCircle2, XCircle, Plus, Pause, Play, Trash2 } from 'lucide-react'
++import { Activity, RefreshCw, ShieldCheck, ClipboardCheck, Globe2, AlertTriangle, CheckCircle2, XCircle, Plus, Pause, Play, Trash2, Rocket, Eye, Hand } from 'lucide-react'
+ import { Button } from '@/components/ui/button'
+ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
++import { CrawlProbePanel, type CrawlHealthSummary } from '@/components/admin/crawl-probe-panel'
+ import { hubGet, hubSend } from '@/lib/navhub-api'
+ import { safeHref } from '@/lib/safe-url'
+ 
+@@ -29,6 +30,23 @@ type ModerationPolicy = {enabled:boolean;mode:'shadow';autoApproveConfidence:num
+ type ModelAnalytics = {ok:boolean;days:number;models:Array<{model:string;total:number;completed:number;errors:number;quotaBlocked:number;successRate:number|null;averageConfidence:number|null;verdicts:{autoApprove:number;reject:number;manualReview:number}}>}
+ type GoldCase = {id:string;sourceFingerprint:string;title:string|null;description:string|null;category:string|null;sanitizedExcerpt:string|null;status:'pending'|'annotating'|'needs_adjudication'|'gold_ready';annotationCount:number;finalLabel:string|null;finalRisk:boolean|null;createdAt:number;updatedAt:number}
+ type GoldAnnotation = {id:string;annotatorId:string;label:'approve'|'reject'|'review';risk:boolean;evidence:string;createdAt:number}
++type CategoryOption = { id: string; title: string; parentId?: string | null }
++type SourceRunReport = {
++  sourceId: string
++  sourceUrl: string
++  dryRun: boolean
++  discoveredCount: number
++  processedCount: number
++  upsertedCount: number
++  duplicateCount: number
++  robotsBlockedCount: number
++  failedCount: number
++  aiReviewedCount: number
++  status: string
++  error?: string
++  durationMs: number
++  previews: Array<{ url: string; title: string | null; status: string; alreadyInCatalog: boolean; error?: string }>
++}
+ const DEFAULT_POLICY:ModerationPolicy={enabled:false,mode:'shadow',autoApproveConfidence:0.93,rejectConfidence:0.97,minQualityScore:70,maxExcerptChars:6000,maxAiReviewsPerRun:5,requireHttps:false}
+ 
+ // 统计小卡片：标签 + 大数字 + 可选说明
+@@ -67,34 +85,77 @@ export default function CrawlOperationsPage(){
+   const [policyBusy,setPolicyBusy]=useState(false)
+   const [sourceUrl,setSourceUrl]=useState('')
+   const [sourceKind,setSourceKind]=useState<Source['kind']>('sitemap')
++  const [sourceIntervalMin,setSourceIntervalMin]=useState(60)
++  const [sourcePriority,setSourcePriority]=useState(0)
+   const [sourceBusy,setSourceBusy]=useState<string|null>(null)
++  const [sourceReport,setSourceReport]=useState<SourceRunReport|null>(null)
++  const [healthSummary,setHealthSummary]=useState<CrawlHealthSummary|null>(null)
++  const [categories,setCategories]=useState<CategoryOption[]>([])
++  const [candidateCategory,setCandidateCategory]=useState<Record<string,string>>({})
++  const [actionNotice,setActionNotice]=useState<string|null>(null)
+   const [loading,setLoading]=useState(true)
+   const [busy,setBusy]=useState<string|null>(null)
+   const [error,setError]=useState<string|null>(null)
+   const [reasons,setReasons]=useState<Record<string,string>>({})
+   const load=useCallback(async()=>{
+     setLoading(true);setError(null)
+-    try{
+-      const [stats,queue,registry,moderation,history,analytics,goldQueue]=await Promise.all([
+-        hubGet<Overview>('/api/hub/admin/crawl/overview'),
+-        hubGet<CandidatePage>('/api/hub/admin/crawl/candidates?status=pending&limit=50&offset=0'),
+-        hubGet<{ok:boolean;items:Source[]}>('/api/hub/admin/crawl-sources?limit=100'),
+-        hubGet<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy'),
+-        hubGet<{ok:boolean;items:Array<{id:string;candidateId:string;decisionSource:string;verdict:string|null;status:string;createdAt:number;actor:string|null}>}>('/api/hub/admin/crawl/moderation-decisions?limit=10'),
+-        hubGet<ModelAnalytics>('/api/hub/admin/crawl/moderation-analytics?days=30'),
+-        hubGet<{ok:boolean;items:GoldCase[]}>('/api/hub/admin/crawl/moderation-gold-cases?limit=100&offset=0')
+-      ])
+-      setOverview(stats);setPage(queue);setSources(registry.items);setPolicy(moderation.policy);setDecisionHistory(history.items);setModelAnalytics(analytics);setGoldCases(goldQueue.items)
+-    }catch(e){setError(e instanceof Error?e.message:'采集运营数据加载失败')}
+-    finally{setLoading(false)}
++    const results=await Promise.allSettled([
++      hubGet<Overview>('/api/hub/admin/crawl/overview'),
++      hubGet<CandidatePage>('/api/hub/admin/crawl/candidates?status=pending&limit=50&offset=0'),
++      hubGet<{ok:boolean;items:Source[]}>('/api/hub/admin/crawl-sources?limit=100'),
++      hubGet<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy'),
++      hubGet<{ok:boolean;items:Array<{id:string;candidateId:string;decisionSource:string;verdict:string|null;status:string;createdAt:number;actor:string|null}>}>('/api/hub/admin/crawl/moderation-decisions?limit=10'),
++      hubGet<ModelAnalytics>('/api/hub/admin/crawl/moderation-analytics?days=30'),
++      hubGet<{ok:boolean;items:GoldCase[]}>('/api/hub/admin/crawl/moderation-gold-cases?limit=100&offset=0'),
++      hubGet<CrawlHealthSummary>('/api/hub/admin/crawl/health-summary'),
++      hubGet<{items?:CategoryOption[]}|CategoryOption[]>('/api/hub/categories')
++    ])
++    const errs:string[]=[]
++    if(results[0].status==='fulfilled') setOverview(results[0].value); else errs.push('总览')
++    if(results[1].status==='fulfilled') setPage(results[1].value); else errs.push('待审队列')
++    if(results[2].status==='fulfilled') setSources(results[2].value.items); else errs.push('采集来源')
++    if(results[3].status==='fulfilled') setPolicy(results[3].value.policy); else errs.push('审核策略')
++    if(results[4].status==='fulfilled') setDecisionHistory(results[4].value.items); else errs.push('审核历史')
++    if(results[5].status==='fulfilled') setModelAnalytics(results[5].value); else errs.push('模型分析')
++    if(results[6].status==='fulfilled') setGoldCases(results[6].value.items); else errs.push('金标队列')
++    if(results[7].status==='fulfilled') setHealthSummary(results[7].value)
++    if(results[8].status==='fulfilled'){
++      const raw=results[8].value
++      setCategories(Array.isArray(raw)?raw:(raw.items??[]))
++    }
++    if(errs.length) setError('部分模块加载失败（'+errs.join('、')+'），其余模块仍可正常操作')
++    setLoading(false)
+   },[])
+   useEffect(()=>{void load()},[load])
+   const addSource=async()=>{
+     const url=sourceUrl.trim();if(!url||sourceBusy)return
+-    setSourceBusy('new');setError(null)
+-    try{await hubSend('/api/hub/admin/crawl-sources','POST',{url,kind:sourceKind});setSourceUrl('');await load()}
++    setSourceBusy('new');setError(null);setActionNotice(null)
++    try{
++      await hubSend('/api/hub/admin/crawl-sources','POST',{
++        url,kind:sourceKind,priority:sourcePriority,
++        intervalMs:Math.max(1,Math.min(10080,sourceIntervalMin))*60_000
++      })
++      setSourceUrl('');setActionNotice('采集来源已添加');await load()
++    }
+     catch(e){setError(e instanceof Error?e.message:'添加采集来源失败')}finally{setSourceBusy(null)}
+   }
++  const runSourceNow=async(source:Source,dryRun:boolean)=>{
++    if(sourceBusy)return
++    setSourceBusy(source.id);setError(null);setActionNotice(null)
++    try{
++      const res=await hubSend<{ok:boolean;report:SourceRunReport}>(
++        '/api/hub/admin/crawl-sources/'+encodeURIComponent(source.id)+'/run',
++        'POST',
++        {dryRun,maxUrls:dryRun?10:20}
++      )
++      setSourceReport(res.report)
++      setActionNotice(dryRun
++        ? `试采预览完成：发现 ${res.report.discoveredCount} 条，成功解析 ${res.report.previews.filter(p=>p.status==='ok').length} 条`
++        : `采集完成：发现 ${res.report.discoveredCount} 条，入待审队列 ${res.report.upsertedCount} 条，重复 ${res.report.duplicateCount} 条`)
++      if(!dryRun) await load()
++    }catch(e){setError(e instanceof Error?e.message:'触发采集失败')}
++    finally{setSourceBusy(null)}
++  }
+   const updateSource=async(source:Source,patch:Partial<Source>)=>{
+     if(sourceBusy)return;setSourceBusy(source.id);setError(null)
+     try{await hubSend('/api/hub/admin/crawl-sources/'+encodeURIComponent(source.id),'PATCH',patch);await load()}
+@@ -107,22 +168,47 @@ export default function CrawlOperationsPage(){
+     catch(e){setError(e instanceof Error?e.message:'删除采集来源失败')}finally{setSourceBusy(null)}
+   }
+   const savePolicy=async()=>{
+-    if(policyBusy)return;setPolicyBusy(true);setError(null)
+-    try{const result=await hubSend<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy','PUT',policy);setPolicy(result.policy)}
++    if(policyBusy)return;setPolicyBusy(true);setError(null);setActionNotice(null)
++    try{const result=await hubSend<{ok:boolean;policy:ModerationPolicy}>('/api/hub/admin/crawl-moderation/policy','PUT',policy);setPolicy(result.policy);setActionNotice('AI 影子审核策略已保存')}
+     catch(e){setError(e instanceof Error?e.message:'保存 AI 审核规则失败')}finally{setPolicyBusy(false)}
+   }
+-  const review=async(item:Candidate,decision:'approve'|'reject')=>{
++  const review=async(item:Candidate,decision:'approve'|'reject',publishToSites=false)=>{
+     if(busy)return
+     const reason=(reasons[item.id]??'').trim()
+     if(decision==='reject'&&!reason){setError('驳回候选必须填写原因');return}
+-    setBusy(item.id);setError(null)
++    const chosenCat=candidateCategory[item.id]||(categories[0]?.id??'')
++    if(publishToSites&&!chosenCat){setError('发布到正式导航前请先选择目标分类');return}
++    setBusy(item.id);setError(null);setActionNotice(null)
+     try{
+-      await hubSend('/api/hub/admin/crawl/candidates/'+encodeURIComponent(item.id)+'/review','POST',
+-        {decision,...(decision==='reject'?{reason}:{})})
++      const res=await hubSend<{ok:boolean;publishedSiteId?:string}>('/api/hub/admin/crawl/candidates/'+encodeURIComponent(item.id)+'/review','POST',
++        {decision,...(decision==='reject'?{reason}:{}),...(publishToSites?{publishToSites:true,categoryId:chosenCat}:{})})
++      setActionNotice(res.publishedSiteId?`候选已通过并正式上架（站点 ID：${res.publishedSiteId}）`:decision==='approve'?'候选已标记通过':'候选已驳回')
+       await load()
+     }catch(e){setError(e instanceof Error?e.message:'审核操作失败')}
+     finally{setBusy(null)}
+   }
++  const sampleCandidatesToGold=async()=>{
++    if(goldBusy)return
++    setGoldBusy(true);setGoldMessage(null)
++    try{
++      const res=await hubSend<{ok:boolean;created:number;existing:number;scanned:number}>('/api/hub/admin/crawl/moderation-gold-cases/sample-from-candidates','POST',{limit:10})
++      setGoldMessage(`已从 ${res.scanned} 条待审候选中分层抽样导入 ${res.created} 条新金标样本（跳过已存在 ${res.existing} 条）`)
++      await load()
++    }catch(e){setGoldMessage(e instanceof Error?e.message:'分层抽样导入失败')}
++    finally{setGoldBusy(false)}
++  }
++  const claimGoldTask=async(caseId?:string)=>{
++    if(goldBusy)return
++    setGoldBusy(true);setGoldMessage(null)
++    try{
++      const res=await hubSend<{ok:boolean;case:{id:string};slot:number}>('/api/hub/admin/crawl/moderation-gold-cases/claim','POST',{...(caseId?{caseId}:{})})
++      setGoldMessage(`已领取标注席位 #${res.slot}（有效期 120 分钟），现在可以提交独立判断`)
++      await load()
++      const hit=goldCases.find(c=>c.id===res.case.id)
++      if(hit) await openGoldCase(hit)
++    }catch(e){setGoldMessage(e instanceof Error?e.message:'领取标注任务失败')}
++    finally{setGoldBusy(false)}
++  }
+ 
+   const activeGoldCase=goldCases.find(item=>item.id===activeGoldId)??null
+   const openGoldCase=async(item:GoldCase)=>{
+@@ -186,14 +272,59 @@ export default function CrawlOperationsPage(){
+     finally{setGoldBusy(false)}
+   }
+ 
++  const PRESET_SOURCES: ReadonlyArray<{ label: string; url: string; kind: Source['kind']; intervalMs: number; priority: number }> = [
++    { label: '阮一峰周刊/博客 Atom', url: 'https://www.ruanyifeng.com/blog/atom.xml', kind: 'rss', intervalMs: 6 * 3600_000, priority: 8 },
++    { label: 'Hacker News 官方 RSS', url: 'https://news.ycombinator.com/rss', kind: 'rss', intervalMs: 2 * 3600_000, priority: 7 },
++    { label: 'V2EX 社区 RSS', url: 'https://www.v2ex.com/index.xml', kind: 'rss', intervalMs: 3 * 3600_000, priority: 6 },
++    { label: 'GitHub Trending 目录', url: 'https://github.com/trending', kind: 'page', intervalMs: 6 * 3600_000, priority: 8 },
++  ]
++  const addPresetSource = async (preset: (typeof PRESET_SOURCES)[number]) => {
++    setSourceBusy(preset.url); setError(null); setActionNotice(null)
++    try {
++      await hubSend('/api/hub/admin/crawl-sources', 'POST', {
++        url: preset.url, kind: preset.kind, priority: preset.priority, intervalMs: preset.intervalMs,
++      })
++      setActionNotice(`已添加推荐采集源：${preset.label}（每小时定时任务会自动抓取）`)
++      await load()
++    } catch (e) {
++      setError(e instanceof Error ? e.message : '添加推荐采集源失败')
++    } finally {
++      setSourceBusy(null)
++    }
++  }
++  const dispatchBatchCrawlJob = async () => {
++    setSourceBusy('dispatch_job'); setError(null); setActionNotice(null)
++    try {
++      const res = await hubSend<{ id?: string; kind?: string }>('/api/hub/jobs', 'POST', {
++        kind: 'crawl_sources',
++        payload: { maxSources: 10, maxUrlsPerSource: 30 },
++      })
++      setActionNotice(`已派发后台全量站点采集任务（Job ID: ${res.id ?? '已入队'}），后台 Runner 将自动按到期顺序执行`)
++      await load()
++    } catch (e) {
++      setError(e instanceof Error ? e.message : '派发后台采集任务失败')
++    } finally {
++      setSourceBusy(null)
++    }
++  }
+   const tasks=overview?.tasks??{}
+   return <div className="mx-auto max-w-7xl space-y-6">
+     <div className="flex flex-wrap items-start justify-between gap-3">
+       <div><h1 className="flex items-center gap-2 text-2xl font-bold"><Activity className="h-6 w-6"/>采集运营中心</h1>
+         <p className="mt-1 text-sm text-muted-foreground">统一查看采集队列、来源运行、质量线索与人工审核。评分只用于辅助决策，不会自动发布或删除站点。</p></div>
+-      <Button variant="outline" size="sm" onClick={()=>void load()} disabled={loading}><RefreshCw className={'mr-2 h-4 w-4 '+(loading?'animate-spin':'')}/>刷新数据</Button>
++      <div className="flex flex-wrap gap-2">
++        <Button size="sm" onClick={()=>void dispatchBatchCrawlJob()} disabled={sourceBusy!==null}>派发后台全量采集</Button>
++        <Button variant="outline" size="sm" onClick={()=>void load()} disabled={loading}><RefreshCw className={'mr-2 h-4 w-4 '+(loading?'animate-spin':'')}/>刷新数据</Button>
++      </div>
+     </div>
+     {error&&<Card className="border-destructive/50"><CardContent className="flex items-center gap-2 py-4 text-sm text-destructive-text"><AlertTriangle className="h-4 w-4"/>{error}</CardContent></Card>}
++    {actionNotice&&<Card className="border-primary/40 bg-primary/5"><CardContent className="flex items-center gap-2 py-3 text-sm"><CheckCircle2 className="h-4 w-4 shrink-0"/>{actionNotice}</CardContent></Card>}
++    <CrawlProbePanel
++      health={healthSummary}
++      onRegisterSource={(url, kind) =>
++        void addPresetSource({ label: new URL(url).hostname, url, kind, intervalMs: 6 * 3600_000, priority: 5 })
++      }
++    />
+     {loading&&!overview?<p className="py-12 text-center text-sm text-muted-foreground">正在读取运营数据…</p>:<>
+       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+         <Stat label="采集任务总量" value={tasks.total??0} detail={`待处理 ${tasks.queued??0} · 重试 ${tasks.retry??0} · 执行中 ${tasks.leased??0}`}/>
+@@ -224,7 +355,7 @@ export default function CrawlOperationsPage(){
+             <label className="space-y-1 text-sm md:col-span-2"><span className="text-muted-foreground">脱敏内容摘要（不得包含 URL、邮箱、电话或个人信息）</span><textarea value={goldExcerpt} onChange={e=>setGoldExcerpt(e.target.value)} maxLength={3000} rows={3} className="w-full rounded-md border bg-background p-3 text-sm"/></label>
+           </div>
+           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">系统会根据已填写的脱敏内容生成 SHA-256 样本指纹。</p><Button size="sm" onClick={()=>void createGoldCase()} disabled={goldBusy}>加入双人标注队列</Button></div>
+-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"><div><h3 className="font-medium">金标样本队列</h3><p className="text-xs text-muted-foreground">待标注 {goldCases.filter(x=>x.status==='pending'||x.status==='annotating').length} · 待仲裁 {goldCases.filter(x=>x.status==='needs_adjudication').length} · 已形成金标 {goldCases.filter(x=>x.status==='gold_ready').length}</p></div><Button size="sm" variant="outline" onClick={()=>void exportGoldSet()} disabled={goldBusy}>导出正式金标 JSON</Button></div>
++          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"><div><h3 className="font-medium">金标样本队列</h3><p className="text-xs text-muted-foreground">待标注 {goldCases.filter(x=>x.status==='pending'||x.status==='annotating').length} · 待仲裁 {goldCases.filter(x=>x.status==='needs_adjudication').length} · 已形成金标 {goldCases.filter(x=>x.status==='gold_ready').length}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void sampleCandidatesToGold()} disabled={goldBusy}>从待审候选分层抽样</Button><Button size="sm" variant="outline" onClick={()=>void claimGoldTask()} disabled={goldBusy}><Hand className="mr-1 h-3.5 w-3.5"/>领取下一个标注</Button><Button size="sm" variant="outline" onClick={()=>void exportGoldSet()} disabled={goldBusy}>导出正式金标 JSON</Button></div></div>
+           {!goldCases.length?<p className="rounded-lg border p-5 text-center text-sm text-muted-foreground">暂无金标样本。请先添加完成脱敏的真实网站样本。</p>:<div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+             <div className="max-h-[520px] space-y-2 overflow-y-auto">{goldCases.map(item=><button type="button" key={item.id} onClick={()=>void openGoldCase(item)} className={'w-full rounded-lg border p-3 text-left transition-colors '+(activeGoldId===item.id?'border-primary bg-primary/5':'hover:bg-muted/50')}>
+               <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium">{item.title||item.id}</span><span className="shrink-0 rounded bg-muted px-2 py-1 text-[11px]">{item.status==='pending'?'待标注':item.status==='annotating'?'标注中':item.status==='needs_adjudication'?'待仲裁':'已形成金标'}</span></div>
+@@ -234,7 +365,7 @@ export default function CrawlOperationsPage(){
+               {!activeGoldCase?<p className="py-8 text-center text-sm text-muted-foreground">选择左侧样本开始标注或仲裁。</p>:<>
+                 <div><h3 className="font-semibold">{activeGoldCase.title||'未命名样本'}</h3>{activeGoldCase.description&&<p className="mt-1 text-sm text-muted-foreground">{activeGoldCase.description}</p>}{activeGoldCase.sanitizedExcerpt&&<p className="mt-2 whitespace-pre-wrap rounded bg-muted/50 p-3 text-sm">{activeGoldCase.sanitizedExcerpt}</p>}</div>
+                 <div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">独立人工标注记录</h4>{goldAnnotations.length?goldAnnotations.map(item=><div key={item.id} className="rounded-lg bg-muted/50 p-3 text-xs"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{item.label} · {item.risk?'存在风险':'未标记风险'}</span><span className="text-muted-foreground">{item.annotatorId} · {time(item.createdAt)}</span></div><p className="mt-1 whitespace-pre-wrap">{item.evidence}</p></div>):<p className="text-xs text-muted-foreground">尚无标注记录</p>}</div>
+-                {activeGoldCase.status==='pending'||activeGoldCase.status==='annotating'?<div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">提交我的独立判断</h4><div className="grid gap-2 sm:grid-cols-2"><select aria-label="独立判断结论" value={goldLabel} onChange={e=>setGoldLabel(e.target.value as 'approve'|'reject'|'review')} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="approve">适合收录</option><option value="reject">不适合收录</option><option value="review">证据不足/需复核</option></select><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-6 w-6" checked={goldRisk} onChange={e=>setGoldRisk(e.target.checked)}/>存在明确风险</label></div><textarea aria-label="判断依据（脱敏）" value={goldEvidence} onChange={e=>setGoldEvidence(e.target.value)} rows={3} maxLength={2000} placeholder="填写判断依据（至少 10 个字符）" className="w-full rounded-md border bg-background p-3 text-sm"/><Button size="sm" onClick={()=>void submitGoldAnnotation()} disabled={goldBusy||goldEvidence.trim().length<10}>提交独立标注</Button></div>:null}
++                {activeGoldCase.status==='pending'||activeGoldCase.status==='annotating'?<div className="space-y-2 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium">提交我的独立判断</h4><Button size="sm" variant="outline" onClick={()=>void claimGoldTask(activeGoldCase.id)} disabled={goldBusy}><Hand className="mr-1 h-3.5 w-3.5"/>先领取本样本任务</Button></div><div className="grid gap-2 sm:grid-cols-2"><select aria-label="独立判断结论" value={goldLabel} onChange={e=>setGoldLabel(e.target.value as 'approve'|'reject'|'review')} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="approve">适合收录</option><option value="reject">不适合收录</option><option value="review">证据不足/需复核</option></select><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-6 w-6" checked={goldRisk} onChange={e=>setGoldRisk(e.target.checked)}/>存在明确风险</label></div><textarea aria-label="判断依据（脱敏）" value={goldEvidence} onChange={e=>setGoldEvidence(e.target.value)} rows={3} maxLength={2000} placeholder="填写判断依据（至少 10 个字符）" className="w-full rounded-md border bg-background p-3 text-sm"/><Button size="sm" onClick={()=>void submitGoldAnnotation()} disabled={goldBusy||goldEvidence.trim().length<10}>提交独立标注</Button></div>:null}
+                 {activeGoldCase.status==='needs_adjudication'?<div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">分歧仲裁（必须由未参与本样本标注的管理员执行）</h4><div className="grid gap-2 sm:grid-cols-2"><select aria-label="仲裁结论" value={adjudicateLabel} onChange={e=>setAdjudicateLabel(e.target.value as 'approve'|'reject'|'review')} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="approve">仲裁：适合收录</option><option value="reject">仲裁：不适合收录</option><option value="review">仲裁：证据不足</option></select><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-6 w-6" checked={adjudicateRisk} onChange={e=>setAdjudicateRisk(e.target.checked)}/>最终判定存在风险</label></div><textarea aria-label="仲裁理由（脱敏）" value={adjudicateReason} onChange={e=>setAdjudicateReason(e.target.value)} rows={3} maxLength={2000} placeholder="填写仲裁理由（至少 10 个字符）" className="w-full rounded-md border bg-background p-3 text-sm"/><Button size="sm" onClick={()=>void adjudicateGoldCase()} disabled={goldBusy||adjudicateReason.trim().length<10}>提交仲裁</Button></div>:null}
+                 {activeGoldCase.status==='gold_ready'?<div className="rounded-lg border border-green-600/30 bg-green-600/5 p-3 text-sm"><strong>正式金标：</strong>{activeGoldCase.finalLabel} · {activeGoldCase.finalRisk?'存在风险':'未标记风险'}</div>:null}
+               </>}
+@@ -249,12 +380,24 @@ export default function CrawlOperationsPage(){
+           <div className="flex flex-col gap-2 sm:flex-row">
+             <input value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} placeholder="https://example.com/sitemap.xml" aria-label="采集来源 URL" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/>
+             <select value={sourceKind} onChange={e=>setSourceKind(e.target.value as Source['kind'])} aria-label="采集来源类型" className="h-10 rounded-md border bg-background px-3 text-sm"><option value="sitemap">Sitemap</option><option value="rss">RSS / Atom</option><option value="page">普通网页</option></select>
++            <input type="number" min={1} max={10080} value={sourceIntervalMin} onChange={e=>setSourceIntervalMin(Number(e.target.value)||60)} aria-label="调度间隔（分钟）" title="调度间隔（分钟）" className="h-10 w-24 rounded-md border bg-background px-3 text-sm"/>
++            <input type="number" min={-100} max={100} value={sourcePriority} onChange={e=>setSourcePriority(Number(e.target.value)||0)} aria-label="来源优先级" title="优先级（-100..100）" className="h-10 w-20 rounded-md border bg-background px-3 text-sm"/>
+             <Button onClick={()=>void addSource()} disabled={!sourceUrl.trim()||sourceBusy!==null}><Plus className="mr-1.5 h-4 w-4"/>添加来源</Button>
+           </div>
+-          {!sources.length?<p className="text-sm text-muted-foreground">尚未登记数据库采集来源。</p>:<div className="divide-y rounded-lg border">{sources.map(source=><div key={source.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+-            <div className="min-w-0 flex-1"><div className="break-all text-sm font-medium">{source.url}</div><div className="mt-1 text-xs text-muted-foreground">{source.kind.toUpperCase()} · 优先级 {source.priority} · 间隔 {Math.round(source.intervalMs/60000)} 分钟 · {source.lastStatus||'尚未调度'}</div>{source.lastError&&<div className="mt-1 break-all text-xs text-destructive-text">{source.lastError}</div>}</div>
+-            <div className="flex gap-2"><Button size="sm" variant="outline" disabled={sourceBusy!==null} onClick={()=>void updateSource(source,{enabled:!source.enabled})}>{source.enabled?<><Pause className="mr-1 h-3.5 w-3.5"/>暂停</>:<><Play className="mr-1 h-3.5 w-3.5"/>启用</>}</Button><Button size="sm" variant="ghost" disabled={sourceBusy!==null} onClick={()=>void removeSource(source)} aria-label="删除来源"><Trash2 className="h-4 w-4"/></Button></div>
++          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
++            <span className="text-muted-foreground">快捷推荐公开源（点击即登记，定时任务自动按间隔采集）：</span>
++            {PRESET_SOURCES.map(preset => {
++              const exists = sources.some(s => s.url === preset.url)
++              return <Button key={preset.url} size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={exists || sourceBusy !== null} onClick={() => void addPresetSource(preset)}>
++                {exists ? '已登记 · ' : '+ '}{preset.label}
++              </Button>
++            })}
++          </div>
++          {!sources.length?<p className="text-sm text-muted-foreground">尚未登记数据库采集来源。后端每小时自动采集已启用，点击上方推荐源或手动输入 URL 后即可开始自动发现新站。</p>:<div className="divide-y rounded-lg border">{sources.map(source=><div key={source.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
++            <div className="min-w-0 flex-1"><div className="break-all text-sm font-medium">{source.url}</div><div className="mt-1 text-xs text-muted-foreground">{source.kind.toUpperCase()} · 优先级 {source.priority} · 间隔 {Math.round(source.intervalMs/60000)} 分钟 · {source.lastStatus||'尚未调度'}{source.lastRunAt?' · 最近 '+time(source.lastRunAt):''}</div>{source.lastError&&<div className="mt-1 break-all text-xs text-destructive-text">{source.lastError}</div>}</div>
++            <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={sourceBusy!==null} onClick={()=>void runSourceNow(source,true)}><Eye className="mr-1 h-3.5 w-3.5"/>试采预览</Button><Button size="sm" disabled={sourceBusy!==null} onClick={()=>void runSourceNow(source,false)}><Rocket className="mr-1 h-3.5 w-3.5"/>{sourceBusy===source.id?'执行中…':'立即采集'}</Button><Button size="sm" variant="outline" disabled={sourceBusy!==null} onClick={()=>void updateSource(source,{enabled:!source.enabled})}>{source.enabled?<><Pause className="mr-1 h-3.5 w-3.5"/>暂停</>:<><Play className="mr-1 h-3.5 w-3.5"/>启用</>}</Button><Button size="sm" variant="ghost" disabled={sourceBusy!==null} onClick={()=>void removeSource(source)} aria-label="删除来源"><Trash2 className="h-4 w-4"/></Button></div>
+           </div>)}</div>}
++          {sourceReport&&<div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-xs"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{sourceReport.dryRun?'试采预览结果':'采集执行报告'}（{sourceReport.status} · {sourceReport.durationMs}ms）</span><span className="text-muted-foreground">发现 {sourceReport.discoveredCount} · 入队 {sourceReport.upsertedCount} · 重复 {sourceReport.duplicateCount} · robots跳过 {sourceReport.robotsBlockedCount} · 失败 {sourceReport.failedCount}</span></div>{sourceReport.error&&<div className="text-destructive-text">{sourceReport.error}</div>}{!!sourceReport.previews.length&&<ul className="space-y-1 text-muted-foreground">{sourceReport.previews.slice(0,8).map(p=><li key={p.url} className="truncate">[{p.status}{p.alreadyInCatalog?'·已收录':''}] {p.title||p.url} — {p.url}{p.error?`（${p.error}）`:''}</li>)}</ul>}</div>}
+         </CardContent></Card>
+       <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4"/>AI 自动审核规则</CardTitle><CardDescription>使用全局已配置的大模型。当前只允许影子模式：模型生成审核建议并记录证据，不会自动批准、驳回或发布网站。</CardDescription></CardHeader>
+         <CardContent className="space-y-4">
+@@ -291,11 +434,11 @@ export default function CrawlOperationsPage(){
+             {item.aiModeration?.status==='quota_blocked'&&<p className="text-xs text-amber-700 dark:text-amber-500">AI 审核因额度限制跳过，候选仍保持待审核。</p>}
+             <div className="flex flex-wrap gap-2 text-xs"><span className="rounded bg-muted px-2 py-1">来源：{item.source}</span><span className="rounded bg-muted px-2 py-1">完全重复：{item.duplicateEvidence.exact?'是':'否'}</span><span className="rounded bg-muted px-2 py-1">近重复候选：{item.duplicateEvidence.near}</span><span className="rounded bg-muted px-2 py-1">发现：{time(item.discoveredAt)}</span></div>
+             <ul className="list-disc pl-5 text-xs text-muted-foreground">{item.quality.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>
+-            <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row"><Button size="sm" disabled={busy!==null} onClick={()=>void review(item,'approve')}><CheckCircle2 className="mr-1.5 h-4 w-4"/>{busy===item.id?'处理中…':'标记通过'}</Button><input aria-label="驳回原因（可选）" value={reasons[item.id]??''} onChange={e=>setReasons(old=>({...old,[item.id]:e.target.value}))} placeholder="驳回原因（必填）" className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button size="sm" variant="outline" disabled={busy!==null} onClick={()=>void review(item,'reject')}><XCircle className="mr-1.5 h-4 w-4"/>驳回</Button></div>
++            <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center"><select aria-label="上架目标分类" value={candidateCategory[item.id]??categories[0]?.id??''} onChange={e=>setCandidateCategory(old=>({...old,[item.id]:e.target.value}))} className="h-9 rounded-md border bg-background px-2 text-sm">{categories.length?categories.map(c=><option key={c.id} value={c.id}>{c.title}</option>):<option value="">暂无分类</option>}</select><Button size="sm" disabled={busy!==null||!categories.length} onClick={()=>void review(item,'approve',true)}><Rocket className="mr-1.5 h-4 w-4"/>{busy===item.id?'处理中…':'通过并发布'}</Button><Button size="sm" variant="outline" disabled={busy!==null} onClick={()=>void review(item,'approve',false)}><CheckCircle2 className="mr-1.5 h-4 w-4"/>仅标记通过</Button><input aria-label="驳回原因（可选）" value={reasons[item.id]??''} onChange={e=>setReasons(old=>({...old,[item.id]:e.target.value}))} placeholder="驳回原因（必填）" className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button size="sm" variant="outline" disabled={busy!==null} onClick={()=>void review(item,'reject',false)}><XCircle className="mr-1.5 h-4 w-4"/>驳回</Button></div>
+           </div>)}
+           {page&&page.total>page.items.length&&<p className="text-center text-xs text-muted-foreground">当前展示前 {page.items.length} 条，共 {page.total} 条。可通过接口分页继续查看。</p>}
+         </CardContent></Card>
+-      <p className="text-xs text-muted-foreground">数据快照时间：{overview?time(overview.generatedAt):'—'}。批准候选仅改变审核状态；当前接口不会自动将候选写入正式站点目录。</p>
++      <p className="text-xs text-muted-foreground">数据快照时间：{overview?time(overview.generatedAt):'—'}。点击「通过并发布」会直接写入正式站点目录并建搜索索引；「仅标记通过」只变更审核状态。</p>
+     </>}
+   </div>
+ }
+diff --git a/apps/web-overlay/src/app/api/me/[[...path]]/route.ts b/apps/web-overlay/src/app/api/me/[[...path]]/route.ts
+index d7553754a..754b3f8e0 100644
+--- a/apps/web-overlay/src/app/api/me/[[...path]]/route.ts
++++ b/apps/web-overlay/src/app/api/me/[[...path]]/route.ts
+@@ -126,6 +126,13 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
+         { headers: { 'cache-control': 'no-store' } },
+       )
+     }
++    if (method === 'GET' && path.length === 1 && path[0] === 'crawl-configs') {
++      // 匿名访问「个人采集」时回空 + anonymous:true（0 条 401 红错）；本机配置仍可照常编辑。
++      return NextResponse.json(
++        { ok: true, items: [], updatedAt: 0, anonymous: true },
++        { headers: { 'cache-control': 'no-store' } },
++      )
++    }
+     return NextResponse.json({ error: '未登录' }, { status: 401, headers: { 'cache-control': 'no-store' } })
+   }
+ 
+@@ -387,9 +394,11 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
+   // 固定路径也不例外；本文件至此不再有任何裸 fetch。
+   try {
+     const target = buildPinnedHubUrl(HUB_BASE, ['me', ...path], request.nextUrl.search || '').toString()
++    // 个人无状态采集与智能探测需抓取目标页，单独放宽至 60 秒；其余 /api/me/* 保持 15 秒
++    const reqTimeoutMs = path[0] === 'crawl' && (path[1] === 'run' || path[1] === 'probe') ? 60_000 : TIMEOUT_MS
+     const { response: upstream } = await guardedFetch(
+       target,
+-      { ...hubGuardOptions(HUB_BASE), timeoutMs: TIMEOUT_MS, maxBytes: 16 * 1024 * 1024 },
++      { ...hubGuardOptions(HUB_BASE), timeoutMs: reqTimeoutMs, maxBytes: 16 * 1024 * 1024 },
+       {
+         method,
+         headers,
+diff --git a/apps/web-overlay/src/app/api/videos/harvest/route.ts b/apps/web-overlay/src/app/api/videos/harvest/route.ts
+index 05a83bad3..1bef71ca1 100644
+--- a/apps/web-overlay/src/app/api/videos/harvest/route.ts
++++ b/apps/web-overlay/src/app/api/videos/harvest/route.ts
+@@ -7,6 +7,7 @@ import {
+   clampPositiveInt,
+   sanitizePlatforms,
+ } from '@/lib/video-harvest-service'
++import { getVideoHarvestSchedulerStatus } from '@/lib/video-harvest-scheduler'
+ import { HarvestBusyError } from '@/lib/video-task-queue'
+ import { VideoShrinkBlockedError } from '@/lib/video-harvester'
+ import type { NavigationData, NavigationSubItem } from '@/types/navigation'
+@@ -107,6 +108,7 @@ export async function GET(request: Request) {
+       historyCount: (data.replacementHistory || []).length,
+       categories: categoryStats,
+       runtime: videoMetricsSnapshot(),
++      scheduler: getVideoHarvestSchedulerStatus(),
+       /**
+        * 这份统计来自哪一层：`fresh`（直连中枢）/ `cached`（进程内或 Data Cache）。
+        * 降级时必须让调用方看见 —— 否则「缓存里的旧数字」和「实时数字」长得一模一样，
+diff --git a/apps/web-overlay/src/components/user-center/dashboard/entry-groups.tsx b/apps/web-overlay/src/components/user-center/dashboard/entry-groups.tsx
+index cd5283a17..3d1d4bd0e 100644
+--- a/apps/web-overlay/src/components/user-center/dashboard/entry-groups.tsx
++++ b/apps/web-overlay/src/components/user-center/dashboard/entry-groups.tsx
+@@ -22,6 +22,7 @@ import {
+   FolderHeart,
+   KeyRound,
+   Package,
++  Radar,
+   Search,
+   Settings2,
+   ShieldCheck,
+@@ -31,6 +32,7 @@ import {
+ import { CARD_DENSITY_OPTIONS, readLocalUserSettings, type UserSettingsModel } from '@/lib/user-settings'
+ import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
+ import { WATCHLIST_STORAGE_KEY, sanitizeWatchEntry } from '@/lib/watchlist'
++import { readLocalCrawlResultsCount } from '@/lib/user-crawl-local-store'
+ import { fetchPlugins } from '@/lib/navhub-api'
+ 
+ /** U-92：插件徽章中性文案。失败 / total<=0 / 未取到数时都落这里，永不回落硬编码总数。 */
+@@ -189,6 +191,14 @@ const GROUPS: readonly GroupDefinition[] = [
+         badgeKey: 'custom',
+         defaultBadge: '自由排版',
+       },
++      {
++        href: '/me/crawl',
++        label: '个人采集',
++        hint: '云端存配置 · 结果仅存本机',
++        icon: Radar,
++        badgeKey: 'crawl',
++        defaultBadge: '本机隐私',
++      },
+     ],
+   },
+   {
+@@ -331,9 +341,12 @@ export function EntryGroups({
+       watchlistCount = 0
+     }
+ 
++    const localCrawlCount = readLocalCrawlResultsCount()
++
+     setTelemetry({
+       favorites: typeof favCount === 'number' && favCount > 0 ? `${favCount} 个站点` : 'E2EE 加密',
+       watchlist: resolveWatchlistBadge(watchlistCount),
++      crawl: localCrawlCount > 0 ? `本机 ${localCrawlCount} 条` : '本机隐私',
+       settings: `${densityLabel}密度`,
+       history: typeof searchesCount === 'number' && searchesCount > 0
+         ? `${searchesCount} 条记录`
+diff --git a/apps/web-overlay/src/components/user-center/user-center-nav.tsx b/apps/web-overlay/src/components/user-center/user-center-nav.tsx
+index 995932908..a65dfd7e4 100644
+--- a/apps/web-overlay/src/components/user-center/user-center-nav.tsx
++++ b/apps/web-overlay/src/components/user-center/user-center-nav.tsx
+@@ -50,6 +50,7 @@ const DOMAINS: readonly DomainItem[] = [
+       { href: '/favorites', label: '收藏与文件夹' },
+       { href: '/me/watchlist', label: '追剧清单' },
+       { href: '/me/sites', label: '我的站点' },
++      { href: '/me/crawl', label: '个人采集' },
+       { href: '/me/wanted', label: '我的待找' },
+       { href: '/me/feedback', label: '收录反馈' },
+       { href: '/me/history', label: '搜索历史' },
+diff --git a/apps/web-overlay/src/instrumentation.ts b/apps/web-overlay/src/instrumentation.ts
+index 99d1d975d..185a3eb7f 100644
+--- a/apps/web-overlay/src/instrumentation.ts
++++ b/apps/web-overlay/src/instrumentation.ts
+@@ -38,6 +38,15 @@ export async function register() {
+     console.error('[VideoHealthScheduler] 启动失败（巡检不会自动运行，手动入口仍可用）:', error)
+   }
+ 
++  // 视频自动采集定时调度（默认每 24 小时一轮，首轮延迟 5 分钟错开健康巡检；
++  // 环境变量见 lib/video-harvest-scheduler.ts；VIDEO_HARVEST_SCHEDULER_ENABLED=false 关闭）。
++  try {
++    const { startVideoHarvestScheduler } = await import('./lib/video-harvest-scheduler')
++    startVideoHarvestScheduler()
++  } catch (error) {
++    console.error('[VideoHarvestScheduler] 启动失败（视频自动采集不会自动运行，手动入口仍可用）:', error)
++  }
++
+   // 事件循环阻塞看门狗（2026-11-20 服务器挂死定位用）：单线程 JS 空转会把
+   // 事件循环堵死、HTTP 全灭，事后又拿不到 JS 栈（Windows 上 _debugProcess
+   // 不可用）。哨兵只检测不上报以外的事：阻塞超阈值即把“堵了多久 + 开始时间
+diff --git a/apps/web-overlay/src/lib/bilibili-wbi.ts b/apps/web-overlay/src/lib/bilibili-wbi.ts
+index 8548a91eb..7df758847 100644
+--- a/apps/web-overlay/src/lib/bilibili-wbi.ts
++++ b/apps/web-overlay/src/lib/bilibili-wbi.ts
+@@ -28,12 +28,15 @@ const MIXIN_KEY_ENC_TAB = [
+ ] as const
+ 
+ const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav'
++const SPI_URL = 'https://api.bilibili.com/x/frontend/finger/spi'
+ const KEY_TTL_MS = 6 * 60 * 60 * 1000 // 官方约每天轮换一次，6 小时刷新足够
+ 
+ export const BILI_HEADERS = {
+   'User-Agent':
+     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+   Referer: 'https://www.bilibili.com',
++  Accept: 'application/json, text/plain, */*',
++  'Accept-Language': 'zh-CN,zh;q=0.9',
+ } as const
+ 
+ /** 从 `https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png` 取 `7cd0…77c` */
+@@ -84,6 +87,13 @@ let cache: CachedMixin | null = null
+ /** 并发去重：多个关键词同时冷启动时只打一次 nav 接口 */
+ let inflight: Promise<string | null> | null = null
+ 
++interface CachedBuvid {
++  cookie: string
++  fetchedAt: number
++}
++let buvidCache: CachedBuvid | null = null
++let buvidInflight: Promise<string | null> | null = null
++
+ // 向 B 站导航接口拉取 wbi 混淆密钥：取 img/sub 两张图的 key 拼出 32 位 mixinKey 并缓存，失败返回 null
+ async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
+   try {
+@@ -93,6 +103,7 @@ async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
+       method: 'GET',
+       headers: { ...BILI_HEADERS },
+       allowedHosts: ['api.bilibili.com'],
++      allowBenchmarkNet: true,
+       maxRedirects: 0,
+       timeoutMs,
+     })
+@@ -113,11 +124,59 @@ async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
+   }
+ }
+ 
++/** 从 B 站公开匿名指纹接口拉取 buvid3/buvid4，缓解云主机 IP 触发 -352/-412 风控。 */
++async function fetchBuvidCookie(timeoutMs: number): Promise<string | null> {
++  try {
++    const result = await safeFetch(SPI_URL, {
++      method: 'GET',
++      headers: { ...BILI_HEADERS },
++      allowedHosts: ['api.bilibili.com'],
++      allowBenchmarkNet: true,
++      maxRedirects: 0,
++      timeoutMs,
++    })
++    if (!result.ok) return null
++    const json = JSON.parse(new TextDecoder('utf-8').decode(result.body)) as {
++      code?: number
++      data?: { b_3?: string; b_4?: string }
++    }
++    const b3 = typeof json?.data?.b_3 === 'string' ? json.data.b_3.trim() : ''
++    const b4 = typeof json?.data?.b_4 === 'string' ? json.data.b_4.trim() : ''
++    if (!b3) return null
++    const cookie = b4 ? `buvid3=${b3}; buvid4=${b4}` : `buvid3=${b3}`
++    buvidCache = { cookie, fetchedAt: Date.now() }
++    return cookie
++  } catch {
++    return null
++  }
++}
++
++/**
++ * 获取 B 站搜索所需的会话 Cookie：
++ * 优先读环境变量 NAVHUB_BILI_COOKIE；未配置时自动拉取匿名 buvid3/buvid4 并缓存 6 小时。
++ */
++export async function getBiliSessionCookie(options?: {
++  timeoutMs?: number
++  forceRefresh?: boolean
++}): Promise<string | null> {
++  const fromEnv = process.env.NAVHUB_BILI_COOKIE?.trim()
++  if (fromEnv) return fromEnv
++  const timeoutMs = options?.timeoutMs ?? 4000
++  const fresh = buvidCache && Date.now() - buvidCache.fetchedAt < KEY_TTL_MS
++  if (fresh && !options?.forceRefresh) return buvidCache!.cookie
++  if (!buvidInflight) {
++    buvidInflight = fetchBuvidCookie(timeoutMs).finally(() => {
++      buvidInflight = null
++    })
++  }
++  return buvidInflight
++}
++
+ /**
+  * 取当前可用的 mixinKey。
+  *
+  * 返回 `null` 表示**拿不到签名能力**（nav 接口失败 / 结构变化）。调用方应据此
+- * 降级为「无签名请求」并把原因写进报告的 degraded 字段，而不是静默当成没搜到。
++ * 短路并把原因写进报告的 degraded 字段，而不是静默当成没搜到。
+  */
+ export async function getWbiMixinKey(options?: {
+   timeoutMs?: number
+@@ -135,8 +194,15 @@ export async function getWbiMixinKey(options?: {
+   return inflight
+ }
+ 
+-/** 仅供测试：清空密钥缓存 */
+-export function resetWbiCacheForTest(): void {
++/** 遇 B 站 -352/-412/-403 风控时主动失效本地 WBI 与 buvid 缓存，供下一跳重签重试。 */
++export function invalidateWbiCache(): void {
+   cache = null
+   inflight = null
++  buvidCache = null
++  buvidInflight = null
++}
++
++/** 仅供测试：清空密钥与指纹缓存 */
++export function resetWbiCacheForTest(): void {
++  invalidateWbiCache()
+ }
+diff --git a/apps/web-overlay/src/lib/hub-proxy.ts b/apps/web-overlay/src/lib/hub-proxy.ts
+index 6ecfc39bb..fbe9e03d9 100644
+--- a/apps/web-overlay/src/lib/hub-proxy.ts
++++ b/apps/web-overlay/src/lib/hub-proxy.ts
+@@ -200,6 +200,9 @@ export function isLongRunningPath(path: string[] | string, method?: string): boo
+   if (segments[0] === 'sites' && LONG_RUNNING_SITE_ACTIONS.has(segments[segments.length - 1])) return true
+   // `/plugins/:slug/ai-audit` 的动作在末段，`/plugins/pre-audit` 在第二段 → 统一看是否命中动作名
+   if (segments[0] === 'plugins' && LONG_RUNNING_PLUGIN_ACTIONS.has(segments[segments.length - 1])) return true
++  // 站点发现采集立即执行与一键试采诊断：需串行抓取多目标并含礼貌限速（20–60 秒），不能按 30 秒提前掐断
++  if (segments[0] === 'admin' && segments[1] === 'crawl-sources' && segments[segments.length - 1] === 'run') return true
++  if (segments[0] === 'admin' && segments[1] === 'crawl' && segments[2] === 'probe-preview') return true
+   // 精确的 `ai` 段：/user/ai/config、/admin/ai/config、/user/ai/plugin/generate
+   return segments.includes('ai')
+ }
+diff --git a/apps/web-overlay/src/lib/hub-route-policy.generated.ts b/apps/web-overlay/src/lib/hub-route-policy.generated.ts
+index 8976c51de..052382c64 100644
+--- a/apps/web-overlay/src/lib/hub-route-policy.generated.ts
++++ b/apps/web-overlay/src/lib/hub-route-policy.generated.ts
+@@ -39,8 +39,10 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
+   { method: "POST", path: "/api/admin/crawl-sources", scope: "admin" },
+   { method: "DELETE", path: "/api/admin/crawl-sources/:id", scope: "admin" },
+   { method: "PATCH", path: "/api/admin/crawl-sources/:id", scope: "admin" },
++  { method: "POST", path: "/api/admin/crawl-sources/:id/run", scope: "admin" },
+   { method: "GET", path: "/api/admin/crawl/candidates", scope: "admin" },
+   { method: "POST", path: "/api/admin/crawl/candidates/:id/review", scope: "admin" },
++  { method: "GET", path: "/api/admin/crawl/health-summary", scope: "admin" },
+   { method: "GET", path: "/api/admin/crawl/moderation-analytics", scope: "admin" },
+   { method: "GET", path: "/api/admin/crawl/moderation-decisions", scope: "admin" },
+   { method: "GET", path: "/api/admin/crawl/moderation-gold-assignments/metrics", scope: "admin" },
+@@ -59,6 +61,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
+   { method: "POST", path: "/api/admin/crawl/moderation-model-evaluations/auto", scope: "admin" },
+   { method: "GET", path: "/api/admin/crawl/moderation-model-evaluations/providers", scope: "admin" },
+   { method: "GET", path: "/api/admin/crawl/overview", scope: "admin" },
++  { method: "POST", path: "/api/admin/crawl/probe-preview", scope: "admin" },
+   { method: "GET", path: "/api/admin/dashboard/overview", scope: "read" },
+   { method: "GET", path: "/api/admin/dashboard/search-ai", scope: "read" },
+   { method: "GET", path: "/api/admin/dashboard/security", scope: "read" },
+@@ -189,6 +192,10 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
+   { method: "DELETE", path: "/api/me", scope: "public" },
+   { method: "GET", path: "/api/me", scope: "public" },
+   { method: "GET", path: "/api/me/activity", scope: "public" },
++  { method: "GET", path: "/api/me/crawl-configs", scope: "public" },
++  { method: "POST", path: "/api/me/crawl-configs", scope: "public" },
++  { method: "POST", path: "/api/me/crawl/probe", scope: "public" },
++  { method: "POST", path: "/api/me/crawl/run", scope: "public" },
+   { method: "GET", path: "/api/me/custom-sites", scope: "public" },
+   { method: "POST", path: "/api/me/custom-sites", scope: "public" },
+   { method: "DELETE", path: "/api/me/custom-sites/:id", scope: "public" },
+diff --git a/apps/web-overlay/src/lib/rest-contracts.generated.ts b/apps/web-overlay/src/lib/rest-contracts.generated.ts
+index b74252bf1..4523c5b3b 100644
+--- a/apps/web-overlay/src/lib/rest-contracts.generated.ts
++++ b/apps/web-overlay/src/lib/rest-contracts.generated.ts
+@@ -4303,6 +4303,31 @@ export interface CrawlSourceMutationResponse {
+   };
+ }
+ 
++/**
++ * POST /api/admin/crawl-sources/{id}/run
++ */
++export interface CrawlSourceRunResponse {
++  ok: true;
++  report: {
++    sourceId: string;
++    sourceUrl: string;
++    kind: "sitemap" | "rss" | "page";
++    dryRun: boolean;
++    discoveredCount: number;
++    processedCount: number;
++    upsertedCount: number;
++    duplicateCount: number;
++    robotsBlockedCount: number;
++    failedCount: number;
++    aiReviewedCount: number;
++    status: "ok" | "partial" | "failed";
++    durationMs: number;
++    previews: Record<string, unknown>[];
++    [key: string]: unknown;
++  };
++  [key: string]: unknown;
++}
++
+ /**
+  * POST /api/public-pages
+  */
+@@ -4428,6 +4453,109 @@ export interface CrawlModerationPolicyResponse {
+   [key: string]: unknown;
+ }
+ 
++/**
++ * POST /api/admin/crawl/probe-preview
++ * POST /api/me/crawl/probe
++ */
++export interface CrawlProbePreviewResponse {
++  ok: true;
++  probe: {
++    ok: boolean;
++    url: string;
++    finalUrl: string | null;
++    status: number | null;
++    contentType: string | null;
++    charset: string | null;
++    durationMs: number;
++    ssrfBlocked: boolean;
++    robotsAllowed: boolean;
++    detectedKind: "sitemap" | "rss" | "page";
++    excerpt: string;
++    tokenCount: number;
++    discoveredCount: number;
++    error: string | null;
++    [key: string]: unknown;
++  };
++  [key: string]: unknown;
++}
++
++/**
++ * GET /api/admin/crawl/health-summary
++ */
++export interface CrawlHealthSummaryResponse {
++  ok: true;
++  generatedAt: number;
++  siteCrawl: {
++    totalSources: number;
++    enabledSources: number;
++    failedSources: number;
++    lastRunAt: number | null;
++  };
++  hotlist: {
++    coveredCount: number;
++    okCount: number;
++    unconfiguredCount: number;
++    failedCount: number;
++    sources: Record<string, unknown>[];
++    [key: string]: unknown;
++  };
++  drama: {
++    calendarEntries: number;
++    calendarFetchedAt: number | null;
++    rankingsFetchedAt: number | null;
++    [key: string]: unknown;
++  };
++  latestJobs: Record<string, Record<string, unknown>>;
++  [key: string]: unknown;
++}
++
++/**
++ * GET /api/me/crawl-configs
++ * POST /api/me/crawl-configs
++ */
++export interface MeCrawlConfigsResponse {
++  ok: true;
++  items: ({
++    id: string;
++    name: string;
++    url: string;
++    kind: "sitemap" | "rss" | "page";
++    maxUrls: number;
++    intervalMinutes: number;
++    enabled: boolean;
++    tags: string[];
++    includeKeywords?: string[];
++    excludeKeywords?: string[];
++    createdAt: number;
++    updatedAt: number;
++  })[];
++  updatedAt: number;
++  [key: string]: unknown;
++}
++
++/**
++ * POST /api/me/crawl/run
++ */
++export interface MeCrawlRunResponse {
++  ok: true;
++  persistedOnServer: false;
++  result: {
++    sourceUrl: string;
++    kind: "sitemap" | "rss" | "page";
++    detectedKind: "sitemap" | "rss" | "page";
++    discoveredCount: number;
++    processedCount: number;
++    skippedExistingCount?: number;
++    filteredOutCount?: number;
++    robotsBlockedCount: number;
++    failedCount: number;
++    durationMs: number;
++    items: Record<string, unknown>[];
++    [key: string]: unknown;
++  };
++  [key: string]: unknown;
++}
++
+ /**
+  * POST /api/admin/plugins/seed-sync
+  */
+@@ -4704,6 +4832,7 @@ export interface RestContractRoutes {
+   "DELETE /api/workspaces/{id}": WorkspaceDeleteResponse;
+   "DELETE /api/workspaces/{id}/members/{userId}": WorkspaceMembersResponse;
+   "GET /api/admin/ai/prices": AdminAiPricesResponse;
++  "GET /api/admin/crawl/health-summary": CrawlHealthSummaryResponse;
+   "GET /api/admin/link-health": LinkHealthOverviewResponse;
+   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
+   "GET /api/admin/notifications": NotificationListResponse;
+@@ -4734,6 +4863,7 @@ export interface RestContractRoutes {
+   "GET /api/health": HealthResponse;
+   "GET /api/hotlist": HotlistResponse;
+   "GET /api/me": MeOverviewResponse;
++  "GET /api/me/crawl-configs": MeCrawlConfigsResponse;
+   "GET /api/me/custom-sites": MeCustomSitesListResponse;
+   "GET /api/me/drama-check-states": DramaCheckStatesResponse;
+   "GET /api/me/favorites/trash": MeFavoriteTrashListResponse;
+@@ -4802,10 +4932,12 @@ export interface RestContractRoutes {
+   "POST /api/admin/audit/apply": SiteAuditApplyResponse;
+   "POST /api/admin/audit/scan": SiteAuditScanResponse;
+   "POST /api/admin/crawl-sources": CrawlSourceMutationResponse;
++  "POST /api/admin/crawl-sources/{id}/run": CrawlSourceRunResponse;
+   "POST /api/admin/crawl/candidates/{id}/review": CrawlCandidateReviewResponse;
+   "POST /api/admin/crawl/moderation-gold-cases": CrawlGoldCaseCreateResponse;
+   "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": CrawlGoldAdjudicateResponse;
+   "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": CrawlGoldAnnotationResponse;
++  "POST /api/admin/crawl/probe-preview": CrawlProbePreviewResponse;
+   "POST /api/admin/link-health/visibility": LinkHealthVisibilityResponse;
+   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
+   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
+@@ -4835,6 +4967,9 @@ export interface RestContractRoutes {
+   "POST /api/jobs/retention/preview": RetentionPreviewResponse;
+   "POST /api/jobs/{id}/cancel": JobCancelResponse;
+   "POST /api/jobs/{id}/retry": JobRetryResponse;
++  "POST /api/me/crawl-configs": MeCrawlConfigsResponse;
++  "POST /api/me/crawl/probe": CrawlProbePreviewResponse;
++  "POST /api/me/crawl/run": MeCrawlRunResponse;
+   "POST /api/me/custom-sites": MeCustomSiteItemResponse;
+   "POST /api/me/custom-sites/reorder": MeCustomSitesReorderResponse;
+   "POST /api/me/diagnostics": MeDiagnosticsResponse;
+diff --git a/apps/web-overlay/src/lib/ssrf-guard.ts b/apps/web-overlay/src/lib/ssrf-guard.ts
+index e2663ce17..275510963 100644
+--- a/apps/web-overlay/src/lib/ssrf-guard.ts
++++ b/apps/web-overlay/src/lib/ssrf-guard.ts
+@@ -49,6 +49,12 @@ export interface GuardOptions {
+    * 默认 false：总超时贯穿全程，慢速分包也不能绕过 timeoutMs。
+    */
+   headerTimeoutOnly?: boolean
++  /**
++   * 仅在与非空 `allowedHosts` 联用时生效：放行透明出口网关把固定白名单公网域名
++   * 解析到的 198.18.0.0/15 合成地址（与 packages/ai/src/ssrf.ts 的 trustedHosts
++   * R67 口径一致），绝不放行普通私网、环回、云元数据或裸 IP 字面量。
++   */
++  allowBenchmarkNet?: boolean
+ }
+ 
+ export const DEFAULT_GUARD: GuardOptions = {
+@@ -115,6 +121,20 @@ export function assertUrlShape(url: URL): void {
+   }
+ }
+ 
++// 判断是否为透明出口网关双栈合成基准段（IPv4 198.18.0.0/15 或 IPv6 2001:2::/48）
++function isBenchmarkNetIp(ip: string): boolean {
++  const ver = isIP(ip)
++  if (ver === 4) {
++    const parts = ip.split('.').map(Number)
++    return parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)
++  }
++  if (ver === 6) {
++    const b = ipv6ToBytes(ip)
++    return Boolean(b && b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00)
++  }
++  return false
++}
++
+ // 判断 IPv4 是否在受保护网段：私网、环回、CGNAT、云元数据、保留与组播段全拦
+ function isBlockedIpv4(ip: string): boolean {
+   const parts = ip.split('.').map((p) => Number(p))
+@@ -329,8 +349,11 @@ async function resolveAndCheckAddresses(url: URL, opts: GuardOptions): Promise<s
+ 
+   // 无论是否放行私网都必须检查全部 DNS 结果；混合结果中有一个不安全就整体拒绝。
+   // allowPrivateNetworks 只放宽普通私网，不放行云元数据/链路本地等永久阻断地址。
++  const benchmarkAllowed = Boolean(opts.allowBenchmarkNet && opts.allowedHosts && opts.allowedHosts.length > 0)
+   for (const record of records) {
+-    const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(record.address) : isBlockedIp(record.address)
++    const blocked = opts.allowPrivateNetworks
++      ? isAlwaysBlockedIp(record.address)
++      : isBlockedIp(record.address) && !(benchmarkAllowed && isBenchmarkNetIp(record.address))
+     if (blocked) {
+       throw new SsrfBlockedError(`${host} 解析到受保护地址: ${record.address}`)
+     }
+diff --git a/apps/web-overlay/src/lib/video-harvester.ts b/apps/web-overlay/src/lib/video-harvester.ts
+index 441659b5d..71ef8ca5b 100644
+--- a/apps/web-overlay/src/lib/video-harvester.ts
++++ b/apps/web-overlay/src/lib/video-harvester.ts
+@@ -12,7 +12,13 @@ import {
+ } from './video-harvest-guard'
+ import { recordHarvestRun } from '@/lib/video-harvest-metrics'
+ import { stripHtmlTags } from './html-text'
+-import { BILI_HEADERS, getWbiMixinKey, signWbiQuery } from '@/lib/bilibili-wbi'
++import {
++  BILI_HEADERS,
++  getBiliSessionCookie,
++  getWbiMixinKey,
++  invalidateWbiCache,
++  signWbiQuery,
++} from '@/lib/bilibili-wbi'
+ import { safeFetch } from '@/lib/ssrf-guard'
+ import type {
+   NavigationData,
+@@ -85,6 +91,7 @@ export async function resolveVideoUrl(rawUrl: string): Promise<ResolvedVideoInfo
+           'Referer': 'https://www.bilibili.com'
+         },
+         allowedHosts: ['api.bilibili.com'],
++        allowBenchmarkNet: true,
+         maxRedirects: 0,
+         timeoutMs: 8000,
+       })
+@@ -279,6 +286,10 @@ export async function harvestVideosForTopic(
+ 
+ 
+ 
++  let activeMixinKey = mixinKey
++  let activeBiliCookie = platforms.includes('bilibili') ? await getBiliSessionCookie() : null
++  let wbiRefreshedInRun = false
++
+   const harvestOne = async (kw: string): Promise<void> => {
+     if (Date.now() > deadline) {
+       failures?.push({ keyword: kw, reason: '超出本次采集时间预算，未执行' })
+@@ -305,35 +316,55 @@ export async function harvestVideosForTopic(
+ 
+     // 拿不到 mixinKey 时不发无签名请求：无签名请求必被风控挡（-352/-412），
+     // 发了也拿不到结果，只会浪费预算并把「接口挂了」伪装成「没有好稿件」。
+-    if (!platforms.includes('bilibili') || !mixinKey) return
++    if (!platforms.includes('bilibili') || !activeMixinKey) return
+ 
+-    try {
+-      // 请求 B 站综合排序搜索接口（必须带 wbi 签名，否则风控返回 -352/-412 或空结果）。
+-      // 能走到这里 mixinKey 一定存在（上面已短路）；无签名分支已删除，不许再悄悄降级。
++    const fetchBiliSearch = async (key: string, cookie: string | null) => {
+       const baseParams = {
+         search_type: 'video',
+         keyword: kw,
+         order: 'totalrank',
+         duration: 0,
+       }
+-      const query = signWbiQuery(baseParams, mixinKey, Math.floor(Date.now() / 1000)).query
++      const query = signWbiQuery(baseParams, key, Math.floor(Date.now() / 1000)).query
+       const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
+-
+-      // 2026-12-05 R71：同上，固定 host 走 safeFetch（maxRedirects: 0）。
+-      const result = await safeFetch(searchUrl, {
++      const headers: Record<string, string> = { ...BILI_HEADERS }
++      if (cookie) headers.Cookie = cookie
++      return safeFetch(searchUrl, {
+         method: 'GET',
+-        headers: { ...BILI_HEADERS },
++        headers,
+         allowedHosts: ['api.bilibili.com'],
++        allowBenchmarkNet: true,
+         maxRedirects: 0,
+         timeoutMs: 6000,
+       })
++    }
+ 
++    try {
++      // 请求 B 站综合排序搜索接口（带 wbi 签名 + buvid3/NAVHUB_BILI_COOKIE）
++      let result = await fetchBiliSearch(activeMixinKey, activeBiliCookie)
+       if (!result.ok) {
+         failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${result.status}` })
+         return
+       }
+ 
+-      const json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
++      let json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
++      // 命中 -352/-412/-403 时：自动清 WBI + buvid 缓存重签重试 1 次（每轮限刷新一次防风暴）
++      if ((json?.code === -352 || json?.code === -412 || json?.code === -403) && !wbiRefreshedInRun) {
++        wbiRefreshedInRun = true
++        invalidateWbiCache()
++        const [refreshedKey, refreshedCookie] = await Promise.all([
++          getWbiMixinKey({ forceRefresh: true }),
++          getBiliSessionCookie({ forceRefresh: true }),
++        ])
++        if (refreshedKey) {
++          activeMixinKey = refreshedKey
++          activeBiliCookie = refreshedCookie
++          result = await fetchBiliSearch(activeMixinKey, activeBiliCookie)
++          if (result.ok) {
++            json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
++          }
++        }
++      }
+       // code !== 0 是风控/签名问题，不是「没有结果」
+       if (json?.code !== 0) {
+         failures?.push({
+diff --git a/apps/web-overlay/src/lib/video-multi-platform-harvester.ts b/apps/web-overlay/src/lib/video-multi-platform-harvester.ts
+index 546544f86..0177ed29e 100644
+--- a/apps/web-overlay/src/lib/video-multi-platform-harvester.ts
++++ b/apps/web-overlay/src/lib/video-multi-platform-harvester.ts
+@@ -1030,7 +1030,151 @@ async function harvestDailymotionChannel(
+   return results
+ }
+ 
+-// 按关键词从 TED 采集演讲：先试 talks.json，失败降级解析搜索页的 __NEXT_DATA__
++const TED_CDN_RSS_URL = 'https://pa.tedcdn.com/feeds/talks.rss'
++const TED_RSS_CACHE_TTL_MS = 6 * 60 * 60 * 1000
++
++export interface TedRssTalkEntry {
++  slug: string
++  title: string
++  speaker: string
++  canonicalUrl: string
++  description: string
++  duration?: number
++  publishedAt?: string
++  thumbnail?: string
++}
++
++let tedRssCache: { items: TedRssTalkEntry[]; fetchedAt: number } | null = null
++let tedRssInflight: Promise<TedRssTalkEntry[]> | null = null
++
++/** 仅供测试清理 TED RSS 缓存。 */
++export function resetTedRssCacheForTest(): void {
++  tedRssCache = null
++  tedRssInflight = null
++}
++
++function stripRssCdata(raw: string): string {
++  return stripHtmlTags(raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
++    .replace(/&amp;/g, '&')
++    .replace(/&lt;/g, '<')
++    .replace(/&gt;/g, '>')
++    .replace(/&quot;/g, '"')
++    .replace(/&#39;/g, "'")
++    .replace(/\s+/g, ' ')
++    .trim()
++}
++
++function parseItunesDurationSec(raw: string): number | undefined {
++  const s = raw.trim()
++  if (!s) return undefined
++  if (/^\d+$/.test(s)) {
++    const n = Number(s)
++    return Number.isFinite(n) && n > 0 ? n : undefined
++  }
++  const parts = s.split(':').map((p) => Number(p))
++  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return undefined
++  if (parts.length === 2) return parts[0]! * 60 + parts[1]!
++  if (parts.length === 3) return parts[0]! * 3600 + parts[1]! * 60 + parts[2]!
++  return undefined
++}
++
++/** 解析 TED 官方 CDN RSS（`pa.tedcdn.com/feeds/talks.rss`）前 N 条演讲条目。 */
++export function parseTedRssItems(xml: string, maxItems = 400): TedRssTalkEntry[] {
++  const items: TedRssTalkEntry[] = []
++  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi
++  let m: RegExpExecArray | null
++  while ((m = itemRe.exec(xml)) !== null && items.length < maxItems) {
++    const block = m[1] ?? ''
++    const rawTitle = stripRssCdata(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(block)?.[1] ?? '')
++    if (!rawTitle) continue
++    const pipeIdx = rawTitle.lastIndexOf(' | ')
++    const title = pipeIdx > 0 ? rawTitle.slice(0, pipeIdx).trim() : rawTitle
++    const speaker =
++      (pipeIdx > 0 ? rawTitle.slice(pipeIdx + 3).trim() : '') ||
++      stripRssCdata(/<itunes:author\b[^>]*>([\s\S]*?)<\/itunes:author>/i.exec(block)?.[1] ?? '') ||
++      'TED Speaker'
++
++    const rawLink = stripRssCdata(/<link\b[^>]*>([\s\S]*?)<\/link>/i.exec(block)?.[1] ?? '')
++    const guid = stripRssCdata(/<guid\b[^>]*>([\s\S]*?)<\/guid>/i.exec(block)?.[1] ?? '')
++    const canonicalUrl = rawLink.startsWith('http://')
++      ? rawLink.replace(/^http:\/\//i, 'https://')
++      : rawLink.startsWith('https://')
++        ? rawLink
++        : guid
++          ? `https://www.ted.com/talks/${encodeURIComponent(guid)}`
++          : ''
++    if (!canonicalUrl) continue
++
++    let slug = guid
++    try {
++      const seg = new URL(canonicalUrl).pathname.split('/').filter(Boolean).pop()
++      if (seg) slug = seg
++    } catch {
++      // 保留 guid
++    }
++    if (!slug) continue
++
++    const desc = stripRssCdata(/<description\b[^>]*>([\s\S]*?)<\/description>/i.exec(block)?.[1] ?? '').slice(0, 400)
++    const durRaw = stripRssCdata(/<itunes:duration\b[^>]*>([\s\S]*?)<\/itunes:duration>/i.exec(block)?.[1] ?? '')
++    const pubRaw = stripRssCdata(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i.exec(block)?.[1] ?? '')
++    const thumb =
++      /<itunes:image\b[^>]*href=["']([^"']+)["']/i.exec(block)?.[1] ??
++      /<media:thumbnail\b[^>]*url=["']([^"']+)["']/i.exec(block)?.[1] ??
++      undefined
++
++    let publishedAt: string | undefined
++    if (pubRaw) {
++      const d = new Date(pubRaw)
++      if (!Number.isNaN(d.getTime())) publishedAt = d.toISOString()
++    }
++
++    items.push({
++      slug,
++      title,
++      speaker,
++      canonicalUrl,
++      description: desc,
++      duration: parseItunesDurationSec(durRaw),
++      publishedAt,
++      thumbnail: thumb,
++    })
++  }
++  return items
++}
++
++async function loadTedRssCatalog(fetchImpl: typeof fetch): Promise<TedRssTalkEntry[]> {
++  if (tedRssCache && Date.now() - tedRssCache.fetchedAt < TED_RSS_CACHE_TTL_MS) {
++    return tedRssCache.items
++  }
++  if (!tedRssInflight) {
++    tedRssInflight = (async () => {
++      try {
++        const res = await fetchImpl(TED_CDN_RSS_URL, {
++          headers: {
++            'User-Agent':
++              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
++            Accept: 'application/rss+xml, application/xml, text/xml, */*',
++          },
++          signal: AbortSignal.timeout(10_000),
++        })
++        if (!res.ok) return []
++        const xml = await res.text()
++        const parsed = parseTedRssItems(xml, 400)
++        if (parsed.length > 0) {
++          tedRssCache = { items: parsed, fetchedAt: Date.now() }
++        }
++        return parsed
++      } catch {
++        return []
++      }
++    })().finally(() => {
++      tedRssInflight = null
++    })
++  }
++  return tedRssInflight
++}
++
++// 按关键词从 TED 采集演讲：先试 talks.json，失败降级解析 __NEXT_DATA__，再降级官方 CDN RSS 缓存检索
+ async function harvestTedChannel(
+   kw: string,
+   options: {
+@@ -1092,6 +1236,33 @@ async function harvestTedChannel(
+       }
+     }
+ 
++    // 3. 当 www.ted.com 触发 403 反爬时，降级至官方 CDN RSS 缓存检索（pa.tedcdn.com/feeds/talks.rss）
++    if (talks.length === 0) {
++      const catalog = await loadTedRssCatalog(fetchImpl)
++      if (catalog.length > 0) {
++        const tokens = kw
++          .toLowerCase()
++          .split(/[\s,，、/+]+/)
++          .map((t) => t.trim())
++          .filter((t) => t.length >= 2)
++        const matched = catalog.filter((entry) => {
++          if (tokens.length === 0) return true
++          const hay = `${entry.title} ${entry.speaker} ${entry.description}`.toLowerCase()
++          return tokens.some((tok) => hay.includes(tok))
++        })
++        talks = matched.slice(0, Math.max(limitPerKeyword * 2, 6)).map((entry) => ({
++          slug: entry.slug,
++          title: entry.title,
++          canonicalUrl: entry.canonicalUrl,
++          description: entry.description,
++          duration: entry.duration,
++          publishedAt: entry.publishedAt,
++          presenterDisplayName: entry.speaker,
++          primary_image_tag: entry.thumbnail,
++        }))
++      }
++    }
++
+     for (const item of talks) {
+       if (results.length >= limitPerKeyword) break
+       const slug = String(item.slug || item.id || '').trim()
+diff --git a/packages/ai/src/metadata.ts b/packages/ai/src/metadata.ts
+index 898d64814..20d4f778d 100644
+--- a/packages/ai/src/metadata.ts
++++ b/packages/ai/src/metadata.ts
+@@ -22,6 +22,8 @@ export interface ExtractedMetadata {
+   siteName: string | null;
+   lang: string | null;
+   themeColor: string | null;
++  /** 页面声明的 `<link rel="canonical">`（已转绝对 URL，缺省为 null） */
++  canonicalUrl?: string | null;
+ }
+ 
+ /**
+@@ -60,12 +62,13 @@ function clean(s: string | null | undefined): string | null {
+   return t.length > 0 ? t : null;
+ }
+ 
+-/** 取 <meta> 的 content，支持 name/property 两种属性顺序 */
++/** 取 <meta> 的 content，支持 name/property 两种属性顺序及 HTML5 无引号属性 */
+ function metaContent(html: string, key: string): string | null {
+   const esc = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+   const patterns = [
+-    new RegExp('<meta[^>]+(?:property|name|itemprop)=["\']' + esc + '["\'][^>]*?content=["\']([^"\']*)', "i"),
+-    new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*?(?:property|name|itemprop)=["\']' + esc + '["\']', "i"),
++    new RegExp('<meta[^>]+(?:property|name|itemprop)=["\']?' + esc + '["\']?(?=[\\s/>])[^>]*?content=["\']([^"\']*)["\']', "i"),
++    new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*?(?:property|name|itemprop)=["\']?' + esc + '["\']?(?=[\\s/>])', "i"),
++    new RegExp('<meta[^>]+(?:property|name|itemprop)=["\']?' + esc + '["\']?(?=[\\s/>])[^>]*?content=([^\\s"\'>]+)', "i"),
+   ];
+   for (const re of patterns) {
+     const m = html.match(re);
+@@ -74,6 +77,79 @@ function metaContent(html: string, key: string): string | null {
+   return null;
+ }
+ 
++interface JsonLdHints {
++  name: string | null;
++  description: string | null;
++  inLanguage: string | null;
++}
++
++/** 从 `<script type="application/ld+json">` 轻量抽取名称/描述/语言作为 meta 缺省补充 */
++function extractJsonLdHints(head: string): JsonLdHints {
++  const hints: JsonLdHints = { name: null, description: null, inLanguage: null };
++  const re = /<script[^>]+type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
++  let m: RegExpExecArray | null;
++  let scanned = 0;
++  while ((m = re.exec(head)) !== null && scanned < 4) {
++    scanned++;
++    const raw = (m[1] ?? "").trim();
++    if (!raw || raw.length > 50_000) continue;
++    try {
++      const parsed = JSON.parse(raw) as unknown;
++      const nodes: Record<string, unknown>[] = [];
++      if (Array.isArray(parsed)) {
++        for (const item of parsed) {
++          if (item && typeof item === "object" && !Array.isArray(item)) nodes.push(item as Record<string, unknown>);
++        }
++      } else if (parsed && typeof parsed === "object") {
++        const obj = parsed as Record<string, unknown>;
++        nodes.push(obj);
++        if (Array.isArray(obj["@graph"])) {
++          for (const g of obj["@graph"]) {
++            if (g && typeof g === "object" && !Array.isArray(g)) nodes.push(g as Record<string, unknown>);
++          }
++        }
++      }
++      for (const node of nodes) {
++        if (!hints.name && typeof node.name === "string") hints.name = clean(node.name);
++        if (!hints.description && typeof node.description === "string") hints.description = clean(node.description);
++        if (!hints.inLanguage && typeof node.inLanguage === "string") hints.inLanguage = clean(node.inLanguage);
++      }
++    } catch {
++      // 第三方站点 JSON-LD 常含注释/尾逗号，解析失败静默跳过
++    }
++  }
++  return hints;
++}
++
++/**
++ * 从 HTML 剥离脚本/样式/导航后抽取干净正文摘要与词元估算数（供采集质量评分与 AI 影子审核）。
++ */
++export function extractReadableExcerpt(
++  html: string,
++  maxChars = 2000,
++): { excerpt: string; tokenCount: number } {
++  const limit = Math.max(1, Math.min(12_000, Math.floor(maxChars)));
++  const stripped = html
++    .slice(0, 300_000)
++    .replace(/<script[\s\S]*?<\/script>/gi, " ")
++    .replace(/<style[\s\S]*?<\/style>/gi, " ")
++    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
++    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
++    .replace(/<(?:nav|footer|aside)[\s\S]*?<\/(?:nav|footer|aside)>/gi, " ")
++    .replace(/<!--[\s\S]*?-->/g, " ")
++    .replace(/<[^>]+>/g, " ");
++  const text = decodeEntities(stripped).replace(/\s+/g, " ").trim();
++  if (!text) return { excerpt: "", tokenCount: 0 };
++  // 词元估算：汉字按字计、拉丁/数字连续串按词计，避免中文页面按空格切词永远偏低
++  const cjkCount = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
++  const latinWords = (text.match(/[a-zA-Z0-9]+/g) ?? []).length;
++  const tokenCount = cjkCount + latinWords;
++  return {
++    excerpt: text.slice(0, limit),
++    tokenCount,
++  };
++}
++
+ // 取正则第一个捕获组，解实体并清理后返回；无匹配返回 null。
+ function firstMatch(html: string, re: RegExp): string | null {
+   const m = html.match(re);
+@@ -94,16 +170,19 @@ export function absolutize(candidate: string | null, base: string): string | nul
+  */
+ export function extractMetadata(html: string, pageUrl: string): ExtractedMetadata {
+   const head = html.slice(0, 200_000);
++  const jsonLd = extractJsonLdHints(head);
+ 
+   const title =
+     metaContent(head, "og:title") ??
+     metaContent(head, "twitter:title") ??
+-    firstMatch(head, /<title[^>]*>([\s\S]*?)<\/title>/i);
++    firstMatch(head, /<title[^>]*>([\s\S]*?)<\/title>/i) ??
++    jsonLd.name;
+ 
+   const description =
+     metaContent(head, "og:description") ??
+     metaContent(head, "twitter:description") ??
+-    metaContent(head, "description");
++    metaContent(head, "description") ??
++    jsonLd.description;
+ 
+   // favicon 优先级：显式 link rel=icon > apple-touch-icon > og:image > /favicon.ico
+   const iconCandidate =
+@@ -111,6 +190,10 @@ export function extractMetadata(html: string, pageUrl: string): ExtractedMetadat
+     firstMatch(head, /<link[^>]+href=["\']([^"\']+)["\'][^>]*?rel=["\'][^"\']*icon[^"\']*["\']/i) ??
+     firstMatch(head, /<link[^>]+rel=["\'"]apple-touch-icon["\'"][^>]*?href=["\']([^"\']+)/i);
+ 
++  const canonicalCandidate =
++    firstMatch(head, /<link[^>]+rel=["']?canonical["']?[^>]*?href=["']([^"']+)["']/i) ??
++    firstMatch(head, /<link[^>]+href=["']([^"']+)["'][^>]*?rel=["']?canonical["']?/i);
++
+   const image = metaContent(head, "og:image") ?? metaContent(head, "twitter:image");
+ 
+   const declaredIcon = absolutize(iconCandidate, pageUrl);
+@@ -122,8 +205,9 @@ export function extractMetadata(html: string, pageUrl: string): ExtractedMetadat
+     icon: declaredIcon ?? fallbackIcon,
+     iconSource: declaredIcon ? "declared" : fallbackIcon ? "fallback" : null,
+     image: absolutize(image, pageUrl),
+-    siteName: metaContent(head, "og:site_name"),
+-    lang: firstMatch(head, /<html[^>]+lang=["\']([^"\']+)/i),
++    siteName: metaContent(head, "og:site_name") ?? jsonLd.name,
++    lang: firstMatch(head, /<html[^>]+lang=["\']?([^"\'\s>]+)/i) ?? jsonLd.inLanguage,
+     themeColor: metaContent(head, "theme-color"),
++    canonicalUrl: absolutize(canonicalCandidate, pageUrl),
+   };
+ }
+diff --git a/packages/ai/src/ssrf.ts b/packages/ai/src/ssrf.ts
+index 3db129684..a694b5430 100644
+--- a/packages/ai/src/ssrf.ts
++++ b/packages/ai/src/ssrf.ts
+@@ -80,6 +80,12 @@ export interface FetchGuardOptions {
+    * 巡检传 5000：单个坏域名不拖住整轮。
+    */
+   dnsTimeoutMs?: number;
++  /**
++   * 允许透明出口代理（Fake-IP TUN）的基准测试合成网段（IPv4 198.18.0.0/15 与
++   * IPv6 2001:2::/48）。仅对域名 DNS 解析结果生效，绝不放行字面 IP、私网、环回、
++   * 链路本地或云元数据；默认 false，仅由管理端采集引擎等受控入口显式开启。
++   */
++  allowBenchmarkNet?: boolean;
+ }
+ 
+ /**
+@@ -613,6 +619,19 @@ export function isBenchmarkTestNetIpv4(ip: string): boolean {
+   return parts[0] === 198 && (parts[1] === 18 || parts[1] === 19);
+ }
+ 
++/** 2001:2::/48 IPv6 基准测试段（RFC 5180，双栈透明出口网关合成 IPv6 地址落点） */
++export function isBenchmarkTestNetIpv6(ip: string): boolean {
++  if (isIP(ip) !== 6) return false;
++  const b = ipv6ToBytes(ip);
++  if (!b) return false;
++  return b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00;
++}
++
++/** 是否为透明出口网关允许豁免的基准测试合成段（IPv4 198.18/15 或 IPv6 2001:2::/48） */
++export function isBenchmarkTestNetIp(ip: string): boolean {
++  return isBenchmarkTestNetIpv4(ip) || isBenchmarkTestNetIpv6(ip);
++}
++
+ const TrustedHostAllowlistBrand = Symbol("TrustedHostAllowlist");
+ 
+ /**
+@@ -741,10 +760,9 @@ export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promis
+     const safeIps: string[] = [];
+     for (const a of trustedAddrs) {
+       const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(a.address) : isBlockedIp(a.address);
+-      // 唯一豁免：网关合成地址段 198.18/15（U-284 的正当用途）；该段不在
+-      // isAlwaysBlockedIp 内，故 allowPrivateNetworks 下本就放行，这里只
+-      // 影响默认（不放行私网）路径。
+-      if (blocked && !isBenchmarkTestNetIpv4(a.address)) {
++      // 唯一豁免：网关双栈合成地址段 198.18/15 与 2001:2::/48（U-284 的正当用途）；
++      // 该段不在 isAlwaysBlockedIp 内，故 allowPrivateNetworks 下本就放行，这里只影响默认路径。
++      if (blocked && !isBenchmarkTestNetIp(a.address)) {
+         throw new SsrfBlockedError(host + " 解析到受保护地址 " + a.address, "blocked-ip");
+       }
+       safeIps.push(a.address);
+@@ -766,7 +784,7 @@ export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promis
+   // 云元数据/链路本地仍无条件拒绝；任一结果不安全则整次拒绝。
+   for (const a of addrs) {
+     const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(a.address) : isBlockedIp(a.address);
+-    if (blocked) {
++    if (blocked && !(opts.allowBenchmarkNet && isBenchmarkTestNetIp(a.address))) {
+       throw new SsrfBlockedError(host + " 解析到受保护地址 " + a.address, "blocked-ip");
+     }
+     safeIps.push(a.address);
+@@ -819,6 +837,8 @@ export interface GuardedFetchResult {
+   finalUrl: string;
+   status: number;
+   contentType: string | null;
++  /** 实际解码使用的字符集（utf-8 / gb18030），供采集诊断与元数据追踪 */
++  charset?: string;
+   body: string;
+   truncated: boolean;
+   /** 真正读进内存的响应体字节数（触发截断时等于上限，不是对端声称的总大小） */
+@@ -1130,11 +1150,14 @@ async function runGuardedFetch(
+ 
+     const etag = res.headers.get("etag");
+     const lastModified = res.headers.get("last-modified");
++    const contentType = res.headers.get("content-type");
++    const decoded = decodeTextBody(res.body, contentType);
+     return {
+       finalUrl: current.toString(),
+       status: res.status,
+-      contentType: res.headers.get("content-type"),
+-      body: new TextDecoder("utf-8", { fatal: false }).decode(res.body),
++      contentType,
++      charset: decoded.charset,
++      body: decoded.text,
+       truncated: res.truncated,
+       bytes: res.body.byteLength,
+       redirects,
+@@ -1577,6 +1600,58 @@ function rawStreamRequest(args: {
+ }
+ 
+ 
++const GB_CHARSET_RE = /^(?:gbk|gb2312|gb18030|gb_2312(?:-\d+)?|x-gbk)$/i;
++const HEADER_CHARSET_RE = /charset\s*=\s*["']?([a-zA-Z0-9._-]+)/i;
++const META_CHARSET_RE = /<meta[^>]+charset\s*=\s*["']?\s*([a-zA-Z0-9._-]+)/i;
++
++const MAX_GUNZIP_TEXT_BYTES = 4 * 1024 * 1024;
++
++/**
++ * 探测响应文本字符集并解码（支持 UTF-8、GBK/GB2312/GB18030 中文老站，以及无 Content-Encoding
++ * 头的 .xml.gz 原始 Gzip 响应体）。
++ * 优先检查 Gzip 魔数（1f 8b，带 4MB 防 Zip Bomb 上限），再读 HTTP Content-Type charset，
++ * 缺失时嗅探前 2KB ASCII HTML `<meta charset>`；命中中文旧编码用 Node 原生 `gb18030` 解码器。
++ */
++export function decodeTextBody(
++  bytes: Uint8Array,
++  contentType: string | null,
++): { text: string; charset: string } {
++  let payload = bytes;
++  if (
++    payload.byteLength >= 2 &&
++    payload[0] === 0x1f &&
++    payload[1] === 0x8b &&
++    (!contentType || /gzip|octet-stream|xml/i.test(contentType))
++  ) {
++    try {
++      payload = zlib.gunzipSync(payload, { maxOutputLength: MAX_GUNZIP_TEXT_BYTES });
++    } catch {
++      // 超出 4MB 防炸弹上限或损坏流：保留原始字节，不抛错崩掉调用方
++    }
++  }
++  const fromHeader = contentType ? HEADER_CHARSET_RE.exec(contentType)?.[1]?.trim() : undefined;
++  let declared = fromHeader;
++  if (!declared && payload.byteLength > 0) {
++    // 仅对前 2KB 做 ASCII 嗅探，避免大页面全量扫字节
++    const headAscii = Buffer.from(payload.subarray(0, Math.min(payload.byteLength, 2048))).toString("latin1");
++    declared = META_CHARSET_RE.exec(headAscii)?.[1]?.trim();
++  }
++  if (declared && GB_CHARSET_RE.test(declared)) {
++    try {
++      return {
++        text: new TextDecoder("gb18030", { fatal: false }).decode(payload),
++        charset: "gb18030",
++      };
++    } catch {
++      // 运行时缺 ICU 数据时平滑回退 UTF-8
++    }
++  }
++  return {
++    text: new TextDecoder("utf-8", { fatal: false }).decode(payload),
++    charset: "utf-8",
++  };
++}
++
+ /** rawRequest 返回的轻量响应（safeFetch 与 guardedFetch 共用）。 */
+ interface RawResponse {
+   status: number;
+diff --git a/packages/core/src/contracts/crawl-ops.ts b/packages/core/src/contracts/crawl-ops.ts
+index 0c5e946f1..bcf81f166 100644
+--- a/packages/core/src/contracts/crawl-ops.ts
++++ b/packages/core/src/contracts/crawl-ops.ts
+@@ -32,3 +32,86 @@ export const CrawlModerationPolicyResponse = z.looseObject({
+   ok: z.literal(true),
+   policy: z.looseObject({}),
+ });
++
++export const CrawlProbePreviewResponse = z.looseObject({
++  ok: z.literal(true),
++  probe: z.looseObject({
++    ok: z.boolean(),
++    url: z.string(),
++    finalUrl: z.string().nullable(),
++    status: z.number().nullable(),
++    contentType: z.string().nullable(),
++    charset: z.string().nullable(),
++    durationMs: z.number(),
++    ssrfBlocked: z.boolean(),
++    robotsAllowed: z.boolean(),
++    detectedKind: z.enum(["sitemap", "rss", "page"]),
++    excerpt: z.string(),
++    tokenCount: z.number(),
++    discoveredCount: z.number(),
++    error: z.string().nullable(),
++  }),
++});
++
++export const CrawlHealthSummaryResponse = z.looseObject({
++  ok: z.literal(true),
++  generatedAt: z.number(),
++  siteCrawl: z.object({
++    totalSources: z.number(),
++    enabledSources: z.number(),
++    failedSources: z.number(),
++    lastRunAt: z.number().nullable(),
++  }),
++  hotlist: z.looseObject({
++    coveredCount: z.number(),
++    okCount: z.number(),
++    unconfiguredCount: z.number(),
++    failedCount: z.number(),
++    sources: z.array(z.looseObject({})),
++  }),
++  drama: z.looseObject({
++    calendarEntries: z.number(),
++    calendarFetchedAt: z.number().nullable(),
++    rankingsFetchedAt: z.number().nullable(),
++  }),
++  latestJobs: z.record(z.string(), z.looseObject({})),
++});
++
++export const UserCrawlConfigItemSchema = z.object({
++  id: z.string(),
++  name: z.string(),
++  url: z.string(),
++  kind: z.enum(["sitemap", "rss", "page"]),
++  maxUrls: z.number(),
++  intervalMinutes: z.number(),
++  enabled: z.boolean(),
++  tags: z.array(z.string()),
++  includeKeywords: z.array(z.string()).optional(),
++  excludeKeywords: z.array(z.string()).optional(),
++  createdAt: z.number(),
++  updatedAt: z.number(),
++});
++
++export const MeCrawlConfigsResponse = z.looseObject({
++  ok: z.literal(true),
++  items: z.array(UserCrawlConfigItemSchema),
++  updatedAt: z.number(),
++});
++
++export const MeCrawlRunResponse = z.looseObject({
++  ok: z.literal(true),
++  persistedOnServer: z.literal(false),
++  result: z.looseObject({
++    sourceUrl: z.string(),
++    kind: z.enum(["sitemap", "rss", "page"]),
++    detectedKind: z.enum(["sitemap", "rss", "page"]),
++    discoveredCount: z.number(),
++    processedCount: z.number(),
++    skippedExistingCount: z.number().optional(),
++    filteredOutCount: z.number().optional(),
++    robotsBlockedCount: z.number(),
++    failedCount: z.number(),
++    durationMs: z.number(),
++    items: z.array(z.looseObject({})),
++  }),
++});
+diff --git a/packages/core/src/contracts/crawl-sources.ts b/packages/core/src/contracts/crawl-sources.ts
+index 01eb8d041..294a31803 100644
+--- a/packages/core/src/contracts/crawl-sources.ts
++++ b/packages/core/src/contracts/crawl-sources.ts
+@@ -20,3 +20,23 @@ export const CrawlSourceMutationResponse = z.object({
+   ok: z.literal(true),
+   item: CrawlSourceSchema,
+ });
++
++export const CrawlSourceRunResponse = z.looseObject({
++  ok: z.literal(true),
++  report: z.looseObject({
++    sourceId: z.string(),
++    sourceUrl: z.string(),
++    kind: z.enum(["sitemap", "rss", "page"]),
++    dryRun: z.boolean(),
++    discoveredCount: z.number(),
++    processedCount: z.number(),
++    upsertedCount: z.number(),
++    duplicateCount: z.number(),
++    robotsBlockedCount: z.number(),
++    failedCount: z.number(),
++    aiReviewedCount: z.number(),
++    status: z.enum(["ok", "partial", "failed"]),
++    durationMs: z.number(),
++    previews: z.array(z.looseObject({})),
++  }),
++});
+diff --git a/packages/core/src/job-payloads.ts b/packages/core/src/job-payloads.ts
+index c5aa7ba56..e1632c720 100644
+--- a/packages/core/src/job-payloads.ts
++++ b/packages/core/src/job-payloads.ts
+@@ -129,6 +129,14 @@ export const JobPayloadSchemas = {
+       limit: z.number().int().min(1).max(5000).optional(),
+     })
+     .strict(),
++
++  crawl_sources: z
++    .object({
++      sourceId: z.string().min(1).max(128).optional(),
++      maxUrlsPerSource: z.number().int().min(1).max(100).optional(),
++      maxSources: z.number().int().min(1).max(20).optional(),
++    })
++    .strict(),
+ } as const;
+ 
+ export type JobPayloadKind = keyof typeof JobPayloadSchemas;
+diff --git a/packages/core/src/mcp-schemas.ts b/packages/core/src/mcp-schemas.ts
+index 4bba073c6..14817fdfa 100644
+--- a/packages/core/src/mcp-schemas.ts
++++ b/packages/core/src/mcp-schemas.ts
+@@ -253,6 +253,7 @@ export const RunJobInput = z.object({
+     "plugin_seed_sync",
+     "plugin_tap_sync",
+     "screenshot_capture",
++    "crawl_sources",
+   ]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试)"),
+   payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）"),
+ 
+diff --git a/packages/core/src/rest-responses/bindings.ts b/packages/core/src/rest-responses/bindings.ts
+index afff28217..8d22eedaf 100644
+--- a/packages/core/src/rest-responses/bindings.ts
++++ b/packages/core/src/rest-responses/bindings.ts
+@@ -19,11 +19,11 @@ import { CategoryCountsResponse, CategoryListResponse, CategoryPageResponse, Cat
+ import { VideoDetailResponse, VideoListResponse } from "./videos.ts";
+ import { ApiTokenIssueResponse, ApiTokenListResponse, ApiTokenPayload, CategoryMergeResponse, JobCancelResponse, JobEnqueuedResponse, JobPruneResponse, JobRetryResponse, NotificationReadAllResponse, SiteBatchResponse, SiteBulkResponse, SubmissionFeedbackResponse, SubmissionReviewResponse, TagMutationResponse } from "./write-receipts.ts";
+ import { SceneFavoritesMutationResponse, SceneSubmissionReviewResponse } from "../contracts/scenes-write.ts";
+-import { CrawlSourceMutationResponse } from "../contracts/crawl-sources.ts";
++import { CrawlSourceMutationResponse, CrawlSourceRunResponse } from "../contracts/crawl-sources.ts";
+ import { PublicPageCreateResponse, PublicPageUpdateResponse } from "../contracts/public-pages.ts";
+ import { VaultSyncWriteResponse, VaultSyncDeleteResponse, CrdtSyncWriteResponse } from "../contracts/sync.ts";
+ import { AdminAiConfigMutationResponse } from "../contracts/ai-admin.ts";
+-import { CrawlCandidateReviewResponse, CrawlGoldCaseCreateResponse, CrawlGoldAnnotationResponse, CrawlGoldAdjudicateResponse, CrawlModerationPolicyResponse } from "../contracts/crawl-ops.ts";
++import { CrawlCandidateReviewResponse, CrawlGoldCaseCreateResponse, CrawlGoldAnnotationResponse, CrawlGoldAdjudicateResponse, CrawlModerationPolicyResponse, CrawlProbePreviewResponse, CrawlHealthSummaryResponse, MeCrawlConfigsResponse, MeCrawlRunResponse } from "../contracts/crawl-ops.ts";
+ import { PluginSeedSyncResponse, AdminPluginReviewModerateResponse, PluginReviewUpsertResponse, PluginReviewReplyResponse, PluginReviewReportResponse, PluginReportResponse, PluginTapCreateResponse, PluginTapSyncResponse, PluginUrlHealthJobEnqueueResponse, PluginUrlHealthJobCancelResponse, PluginUrlHealthJobRetryResponse } from "../contracts/plugins-write.ts";
+ import { UserAiConfigMutationResponse, UserAiChatResponse, AiChatResponse, AiFindResponse, VideoBiliSummaryResponse, RetentionPreviewResponse } from "../contracts/ai-interactive.ts";
+ 
+@@ -419,6 +419,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+   "PATCH /api/admin/scene-submissions/{id}": { schema: SceneSubmissionReviewResponse, name: "SceneSubmissionReviewResponse" },
+   "POST /api/admin/crawl-sources": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
+   "PATCH /api/admin/crawl-sources/{id}": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
++  "POST /api/admin/crawl-sources/{id}/run": { schema: CrawlSourceRunResponse, name: "CrawlSourceRunResponse" },
+   "POST /api/public-pages": { schema: PublicPageCreateResponse, name: "PublicPageCreateResponse", status: "201" },
+   "PATCH /api/public-pages/{slug}": { schema: PublicPageUpdateResponse, name: "PublicPageUpdateResponse" },
+   "PUT /api/vault/sync": { schema: VaultSyncWriteResponse, name: "VaultSyncWriteResponse" },
+@@ -432,6 +433,12 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+   "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": { schema: CrawlGoldAnnotationResponse, name: "CrawlGoldAnnotationResponse" },
+   "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": { schema: CrawlGoldAdjudicateResponse, name: "CrawlGoldAdjudicateResponse" },
+   "PUT /api/admin/crawl-moderation/policy": { schema: CrawlModerationPolicyResponse, name: "CrawlModerationPolicyResponse" },
++  "POST /api/admin/crawl/probe-preview": { schema: CrawlProbePreviewResponse, name: "CrawlProbePreviewResponse" },
++  "GET /api/admin/crawl/health-summary": { schema: CrawlHealthSummaryResponse, name: "CrawlHealthSummaryResponse" },
++  "GET /api/me/crawl-configs": { schema: MeCrawlConfigsResponse, name: "MeCrawlConfigsResponse" },
++  "POST /api/me/crawl-configs": { schema: MeCrawlConfigsResponse, name: "MeCrawlConfigsResponse" },
++  "POST /api/me/crawl/run": { schema: MeCrawlRunResponse, name: "MeCrawlRunResponse" },
++  "POST /api/me/crawl/probe": { schema: CrawlProbePreviewResponse, name: "CrawlProbePreviewResponse" },
+   "POST /api/admin/plugins/seed-sync": { schema: PluginSeedSyncResponse, name: "PluginSeedSyncResponse" },
+   "PATCH /api/admin/plugin-reviews/{id}": { schema: AdminPluginReviewModerateResponse, name: "AdminPluginReviewModerateResponse" },
+   "POST /api/plugins/{slug}/reviews": { schema: PluginReviewUpsertResponse, name: "PluginReviewUpsertResponse", status: "201" },
+diff --git a/packages/core/src/rest-responses/local-contracts.ts b/packages/core/src/rest-responses/local-contracts.ts
+index 7446130c3..52cb7b8d6 100644
+--- a/packages/core/src/rest-responses/local-contracts.ts
++++ b/packages/core/src/rest-responses/local-contracts.ts
+@@ -3,10 +3,10 @@
+  * main 的 rest-responses/ 拆分模块未覆盖，集中在此桶导出。
+  */
+ export { SceneFavoritesMutationResponse, SceneSubmissionItemSchema, SceneSubmissionReviewResponse } from "../contracts/scenes-write.ts";
+-export { CrawlSourceSchema, CrawlSourceMutationResponse } from "../contracts/crawl-sources.ts";
++export { CrawlSourceSchema, CrawlSourceMutationResponse, CrawlSourceRunResponse } from "../contracts/crawl-sources.ts";
+ export { PublicPageViewSchema, PublicPageCreateResponse, PublicPageUpdateResponse } from "../contracts/public-pages.ts";
+ export { VaultSyncWriteResponse, VaultSyncDeleteResponse, CrdtSyncWriteResponse } from "../contracts/sync.ts";
+ export { AdminAiConfigMutationResponse } from "../contracts/ai-admin.ts";
+-export { CrawlCandidateReviewResponse, CrawlGoldCaseCreateResponse, CrawlGoldAnnotationResponse, CrawlGoldAdjudicateResponse, CrawlModerationPolicyResponse } from "../contracts/crawl-ops.ts";
++export { CrawlCandidateReviewResponse, CrawlGoldCaseCreateResponse, CrawlGoldAnnotationResponse, CrawlGoldAdjudicateResponse, CrawlModerationPolicyResponse, CrawlProbePreviewResponse, CrawlHealthSummaryResponse, UserCrawlConfigItemSchema, MeCrawlConfigsResponse, MeCrawlRunResponse } from "../contracts/crawl-ops.ts";
+ export { PluginSeedSyncResponse, AdminPluginReviewModerateResponse, PluginReviewUpsertResponse, PluginReviewReplyResponse, PluginReviewReportResponse, PluginReportResponse, PluginTapCreateResponse, PluginTapSyncResponse, PluginUrlHealthJobEnqueueResponse, PluginUrlHealthJobCancelResponse, PluginUrlHealthJobRetryResponse } from "../contracts/plugins-write.ts";
+ export { UserAiConfigMutationResponse, UserAiChatResponse, AiChatResponse, AiFindResponse, VideoBiliSummaryResponse, RetentionPreviewResponse } from "../contracts/ai-interactive.ts";
+diff --git a/packages/store/src/migrations/schema-migrations.ts b/packages/store/src/migrations/schema-migrations.ts
+index 5500b08e4..32d1bbccf 100644
+--- a/packages/store/src/migrations/schema-migrations.ts
++++ b/packages/store/src/migrations/schema-migrations.ts
+@@ -36,6 +36,7 @@ import {
+ import { migrateEventsReplayIndex } from "./events-replay.ts";
+ import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+ import { migrateNewsItems } from "./news-items.ts";
++import { migrateNewsDerivedUnique } from "./news-derived-unique.ts";
+ import { migrateSceneSubmissions } from "./scene-submissions.ts";
+ import { migrateSceneFavorites } from "./scene-favorites.ts";
+ import { migrateSceneGenerated } from "./scene-generated.ts";
+@@ -485,6 +486,17 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
+     },
+     checksum: "v1_news_items",
+   },
++  {
++    // 2026-12-08：快讯派生批次数据库级原子性（存储评审-快讯栏目-2026-12-07 裁定）。
++    // 新增迁移、不改既有历史迁移：仅补 (derived_from, site_ids[0]) 表达式唯一索引，
++    // 供 insertDerivedNewsBatch 的 INSERT ... ON CONFLICT DO NOTHING 做 DB 级幂等。
++    version: "20261208_news_derived_unique",
++    name: "快讯派生批次唯一索引 news_items_derived_uniq",
++    up: async (db: Db) => {
++      await migrateNewsDerivedUnique(db);
++    },
++    checksum: "v1_news_derived_unique",
++  },
+   {
+     // 2026-12-02 分类深审：547 站错归纠正（URL+原分类双守卫幂等）+ SEKO 标题/简介纠正。
+     // 清单与逐条理由见 migrations/category-audit-20261202-data.ts 与 docs/CATEGORY-AUDIT-2026-12-02.md。
+diff --git a/packages/store/src/repository/crawl-sources.ts b/packages/store/src/repository/crawl-sources.ts
+index b072c0a0d..92d2f044b 100644
+--- a/packages/store/src/repository/crawl-sources.ts
++++ b/packages/store/src/repository/crawl-sources.ts
+@@ -115,3 +115,32 @@ export async function deleteCrawlSource(repo: Repository, id: string): Promise<b
+   const changes = await repo.runCount("DELETE FROM crawl_sources WHERE id = ?", [id]);
+   return changes > 0;
+ }
++
++/** 列出已启用且到达下次调度时间的采集来源（优先级降序、最早到期优先）。 */
++export async function listDueCrawlSources(
++  repo: Repository,
++  now = Date.now(),
++  limit = 20,
++): Promise<CrawlSourceRecord[]> {
++  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
++  const enabledCond = repo.db.dialect === "pg" ? "(enabled = 1)" : "enabled = 1";
++  const rows = await repo.raw(
++    `SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources WHERE ${enabledCond} AND next_run_at <= ? ORDER BY priority DESC, next_run_at ASC, id ASC LIMIT ?`,
++    [now, safeLimit],
++  );
++  return rows.map(mapRow);
++}
++
++/** 记录一次来源采集执行结果并推进下一次调度时间。 */
++export async function recordCrawlSourceRun(
++  repo: Repository,
++  id: string,
++  input: { status: "ok" | "partial" | "failed"; error?: string | null; nextRunAt: number; now?: number },
++): Promise<void> {
++  const now = input.now ?? Date.now();
++  const err = input.error ? String(input.error).slice(0, 1000) : null;
++  await repo.run(
++    "UPDATE crawl_sources SET last_run_at = ?, next_run_at = ?, last_status = ?, last_error = ?, updated_at = ? WHERE id = ?",
++    [now, input.nextRunAt, input.status, err, now, id],
++  );
++}
+diff --git a/packages/store/src/repository/settings.ts b/packages/store/src/repository/settings.ts
+index 3d7d4b9dc..b8444e6b0 100644
+--- a/packages/store/src/repository/settings.ts
++++ b/packages/store/src/repository/settings.ts
+@@ -28,6 +28,22 @@ export type ThemePreference = "light" | "dark" | "system" | null;
+ 
+ export type TemperatureUnit = "celsius" | "fahrenheit";
+ 
++/** 用户个人采集配置（可云端保存；采集结果严格仅保存在用户本机浏览器） */
++export interface UserCrawlConfigItem {
++  id: string;
++  name: string;
++  url: string;
++  kind: "sitemap" | "rss" | "page";
++  maxUrls: number;
++  intervalMinutes: number;
++  enabled: boolean;
++  tags: string[];
++  includeKeywords: string[];
++  excludeKeywords: string[];
++  createdAt: number;
++  updatedAt: number;
++}
++
+ /** 天气城市偏好：/weather 选定的城市（id 为内置 key 或搜索不透明 id；坐标只用于过期后重搜匹配） */
+ export interface WeatherCityPreference {
+   id: string;
+@@ -58,6 +74,8 @@ export interface ExtendedUserPreferences {
+   weatherCity: WeatherCityPreference | null;
+   /** 账号级温度单位偏好（跨设备；缺省 °C，与 /weather 页和天气挂件同源） */
+   tempUnit: TemperatureUnit;
++  /** 账号级个人采集配置列表（仅存配置，最多 20 条；采集结果绝不存云端） */
++  crawlConfigs: UserCrawlConfigItem[];
+ }
+ 
+ export interface UserSettingsRecord extends ExtendedUserPreferences {
+@@ -84,6 +102,7 @@ export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
+   hiddenHomeModules: [],
+   weatherCity: null,
+   tempUnit: "celsius",
++  crawlConfigs: [],
+ };
+ 
+ const VALID_ENGINES = new Set<SearchEngineId>(["internal", "google", "baidu", "bing", "sogou", "duckduckgo", "github", "perplexity"]);
+@@ -154,9 +173,71 @@ export function parseExtendedPreferences(raw: unknown): ExtendedUserPreferences
+       : [],
+     weatherCity: parseWeatherCityPreference(parsed.weatherCity),
+     tempUnit: parsed.tempUnit === "fahrenheit" ? "fahrenheit" : "celsius",
++    crawlConfigs: parseUserCrawlConfigs(parsed.crawlConfigs),
+   };
+ }
+ 
++const VALID_USER_CRAWL_KINDS = new Set<UserCrawlConfigItem["kind"]>(["sitemap", "rss", "page"]);
++
++/** 个人采集配置列表形状收口：最多 20 条、按 id 去重、参数钳制、只收 http/https URL */
++export function parseUserCrawlConfigs(raw: unknown): UserCrawlConfigItem[] {
++  if (!Array.isArray(raw)) return [];
++  const out: UserCrawlConfigItem[] = [];
++  const seen = new Set<string>();
++  for (const item of raw) {
++    if (out.length >= 20) break;
++    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
++    const r = item as Record<string, unknown>;
++    const id = typeof r.id === "string" ? r.id.trim().slice(0, 64) : "";
++    const urlRaw = typeof r.url === "string" ? r.url.trim().slice(0, 2048) : "";
++    if (!id || seen.has(id) || !urlRaw) continue;
++    let parsedUrl: URL;
++    try {
++      parsedUrl = new URL(urlRaw);
++    } catch {
++      continue;
++    }
++    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") continue;
++    if (parsedUrl.username || parsedUrl.password) continue;
++    seen.add(id);
++    const kind = VALID_USER_CRAWL_KINDS.has(r.kind as UserCrawlConfigItem["kind"])
++      ? (r.kind as UserCrawlConfigItem["kind"])
++      : "rss";
++    const name = (typeof r.name === "string" ? r.name.trim() : "").slice(0, 80) || parsedUrl.hostname;
++    const maxRaw = Number(r.maxUrls);
++    const maxUrls = Number.isFinite(maxRaw) ? Math.max(1, Math.min(15, Math.floor(maxRaw))) : 10;
++    const intRaw = Number(r.intervalMinutes);
++    const intervalMinutes = Number.isFinite(intRaw) ? Math.max(15, Math.min(10080, Math.floor(intRaw))) : 360;
++    const tags = Array.isArray(r.tags)
++      ? [...new Set(r.tags.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 24)).filter(Boolean))].slice(0, 8)
++      : [];
++    const includeKeywords = Array.isArray(r.includeKeywords)
++      ? [...new Set(r.includeKeywords.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 32)).filter(Boolean))].slice(0, 16)
++      : [];
++    const excludeKeywords = Array.isArray(r.excludeKeywords)
++      ? [...new Set(r.excludeKeywords.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 32)).filter(Boolean))].slice(0, 16)
++      : [];
++    const now = Date.now();
++    const createdAt = typeof r.createdAt === "number" && Number.isFinite(r.createdAt) ? r.createdAt : now;
++    const updatedAt = typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt) ? r.updatedAt : now;
++    out.push({
++      id,
++      name,
++      url: parsedUrl.toString(),
++      kind,
++      maxUrls,
++      intervalMinutes,
++      enabled: typeof r.enabled === "boolean" ? r.enabled : true,
++      tags,
++      includeKeywords,
++      excludeKeywords,
++      createdAt,
++      updatedAt,
++    });
++  }
++  return out;
++}
++
+ /** 天气城市偏好只做形状收口：坏结构归 null（默认上海），不抛错、不猜城市 */
+ function parseWeatherCityPreference(raw: unknown): WeatherCityPreference | null {
+   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+@@ -264,6 +345,7 @@ export async function updateUserSettings(
+     // weatherCity 同理允许显式写 null（清除后回默认上海）
+     weatherCity: patch.weatherCity !== undefined ? patch.weatherCity : current.weatherCity,
+     tempUnit: patch.tempUnit ?? current.tempUnit,
++    crawlConfigs: patch.crawlConfigs !== undefined ? patch.crawlConfigs : current.crawlConfigs,
+   });
+ 
+   const next: UserSettingsRecord = {
+@@ -315,6 +397,26 @@ export async function updateUserSettings(
+   });
+ }
+ 
++/** 读取某用户的云端采集配置列表（仅配置，不含采集结果） */
++export async function getUserCrawlConfigs(
++  repo: Repository,
++  identity: string,
++): Promise<{ items: UserCrawlConfigItem[]; updatedAt: number }> {
++  const settings = await getUserSettings(repo, identity);
++  return { items: settings.crawlConfigs, updatedAt: settings.updatedAt };
++}
++
++/** 保存某用户的云端采集配置列表（仅配置，最多 20 条） */
++export async function saveUserCrawlConfigs(
++  repo: Repository,
++  identity: string,
++  items: UserCrawlConfigItem[],
++): Promise<{ items: UserCrawlConfigItem[]; updatedAt: number }> {
++  const sanitized = parseUserCrawlConfigs(items);
++  const updated = await updateUserSettings(repo, identity, { crawlConfigs: sanitized });
++  return { items: updated.crawlConfigs, updatedAt: updated.updatedAt };
++}
++
+ // 删除某身份的设置行
+ export async function deleteUserSettings(repo: Repository, identity: string): Promise<void> {
+   await repo.run("DELETE FROM user_settings WHERE identity = ?", [identity]);

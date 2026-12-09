@@ -1,0 +1,10 @@
+【性能安全师 · 深度自查】两道安全门禁全绿（实跑），改动面判黄；无 P0/P1，P2 两条。
+
+①门禁1依赖边界 exit 0（3604 文件，补扫 25 个未跟踪新文件后 3629 文件仍全绿）；裸跑被沙盒 EPERM 拦，用 deliverables/security 最小 git 垫片放行。
+②门禁2 SSRF 411 例全绿 exit 0（web 镜像 177、ai+core 190、一致性 13、新采集面 19、管理采集+本地存储 12）；镜像逐字节 SAME。
+③119处改动（1935新增行+25新文件，33条规则）：innerHTML/eval/vm/IPC/密钥/连接串 0 命中；24处命中均为同源fetch、离线脚本与测试假密钥，已逐条裁定；新增SQL全参数化。
+④.tmp-*：磁盘24个（18可见+6被忽略），10类敏感模式分块全量扫，凭据/token/cookie/内网地址 0 命中。
+
+P2：①用户采集复用默认开 allowBenchmarkNet 的fetch，与"仅管理端"注释不符（198.18/15非公网可路由，未打穿内网）；②视频24h采集与crawl_sources每小时任务默认开启，需运维签字。
+
+待办：①用户路径显式关 allowBenchmarkNet；②真终端复跑4个UI测试后再清.tmp；③门禁1补git ls-files --others。报告见 deliverables/security/深度自查-2026-12-08.md

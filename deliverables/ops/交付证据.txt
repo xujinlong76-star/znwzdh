@@ -1,0 +1,10 @@
+=== 交付证据 ===
+API 就绪：curl http://127.0.0.1:8787/api/ready → 200
+Web 修复步骤：
+1. pnpm store add babel-plugin-react-compiler@1.0.0
+2. 查找包路径：pnpm store path babel-plugin-react-compiler@1.0.0
+3. 创建软链接：ln -s "<路径>" apps/web/node_modules/babel-plugin-react-compiler
+4. 运行 Web 启动命令：node --input-type=module -e "...launcher..."
+替代方案：直接运行 in-process Next 服务器
+访问入口：http://127.0.0.1:3000/
+诊断文档：deliverables/ops/诊断报告_本地预览环境启动失败.md

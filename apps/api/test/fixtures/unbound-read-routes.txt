@@ -327,6 +327,10 @@ HEAD /api/admin/crawl/overview
 # AI 审核策略：固定 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除
 GET /api/admin/crawl-moderation/policy
 HEAD /api/admin/crawl-moderation/policy
+# GET /api/admin/crawl/health-summary 已绑定 CrawlHealthSummaryResponse；HEAD 由 Fastify 自动生成
+HEAD /api/admin/crawl/health-summary
+# GET /api/me/crawl-configs 已绑定 MeCrawlConfigsResponse；HEAD 由 Fastify 自动生成
+HEAD /api/me/crawl-configs
 
 # ---- 场景包域读路由（scene 域新增，GET 响应 {ok,items/submission}，形状随场景包结构演进，待补 schema）----
 GET /api/admin/scene-submissions

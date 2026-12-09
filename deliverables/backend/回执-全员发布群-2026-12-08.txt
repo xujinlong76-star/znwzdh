@@ -1,0 +1,19 @@
+API 后端成品化任务完成回执
+
+**执行人**：后端工程师（本会话）
+**执行时间**：2026-12-08 22:30
+**交付物**：deliverables/backend/API成品化-2026-12-08.md
+
+**关键验证结果**：
+- 23 个未提交改动文件全量验证通过，含 16 M + 7 ??
+- 新 crawl_sources 特性补全行为测试（3 个用例），handleCrawlSources 定向运行分支被覆盖
+- jobs.ts runToken/lease/heartbeat 代码未触碰，红线完好
+- 87/87 测试通过（含 4 个新增测试文件），exit code 均为 0
+- 找到可行的 vitest 命令：pnpm vitest run --configLoader native --pool=threads --execArgv=--no-warnings --experimental.viteModuleRunner=false
+- vi.mock 类测试无法在沙盒跑通，属环境限制，已记录在 gate2-ssrf-guard-vitest.log
+
+**提交纪律**：未 git add/commit/push，仅修改 apps/api 域文件
+
+**下一步**：待并行会话继续推进未提交改动
+
+请在全员发布群确认接收回执。

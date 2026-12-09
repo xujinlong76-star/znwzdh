@@ -1,5 +1,6 @@
 import { isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
 import { NextResponse, type NextRequest } from 'next/server'
+import { checkWriteOrigin, trustedOriginsFromEnv } from '@/lib/hub-proxy'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 
 /**
@@ -109,11 +110,42 @@ export function resolveHomeViewModeRewrite(req: NextRequest): NextResponse | nul
 }
 
 /**
+ * /api/* 写请求的 Origin/Referer 统一校验（P1-3，2026-12-08 扫描）。
+ *
+ * 此前只有 /api/hub、/api/me 里的少数敏感端点在路由内各自校验，Next.js 直连的
+ * ~20 条管理写路由（/api/navigation、/api/submissions、/api/videos/* 等）裸奔，
+ * 任意站点都能借管理员浏览器的 SameSite=Lax Cookie 发起写请求。放在中间件这一层
+ * 一次覆盖，规则复用 hub-proxy 的 checkWriteOrigin（同源/可信源以外 403）。
+ *
+ * 只作用于 `/api/*` 的写方法：页面路由与 Server Action 不受影响；无 Origin/Referer
+ * 的服务间调用仍按既有规则放行（CSRF 依赖浏览器自动带 Cookie 的前提）。
+ */
+function guardApiWriteOrigin(req: NextRequest): NextResponse | null {
+  const method = req.method.toUpperCase()
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return null
+  if (!req.nextUrl.pathname.startsWith('/api/')) return null
+  const result = checkWriteOrigin({
+    origin: req.headers.get('origin'),
+    referer: req.headers.get('referer'),
+    secFetchSite: req.headers.get('sec-fetch-site'),
+    requestOrigin: req.nextUrl.origin,
+    trustedOrigins: trustedOriginsFromEnv(),
+  })
+  if (result.allowed) return null
+  return NextResponse.json(
+    { error: '跨站写请求已被拒绝', code: 'WRITE_ORIGIN_REJECTED' },
+    { status: 403, headers: { 'cache-control': 'no-store' } },
+  )
+}
+
+/**
  * Edge 中间件：首页视图模式重写与 /admin 守卫，其余请求放行。
  * @param req 请求
  * @returns 重写/守卫响应或放行
  */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
+  const writeGuard = guardApiWriteOrigin(req)
+  if (writeGuard) return writeGuard
   const homeResponse = resolveHomeViewModeRewrite(req)
   if (homeResponse) return homeResponse
   if (req.nextUrl.pathname.startsWith('/admin')) {
@@ -123,5 +155,5 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/'],
+  matcher: ['/admin/:path*', '/', '/api/:path*'],
 }

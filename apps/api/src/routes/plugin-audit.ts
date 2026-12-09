@@ -37,6 +37,7 @@ import {
   type UrlProber,
 } from "../plugin-audit.ts";
 import { llmProviderReady, resolveLlm } from "../llm-config.ts";
+import { scopeSatisfies } from "../auth.ts";
 import { callLlm } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
@@ -50,7 +51,7 @@ import {
 } from "../candidate-probe.ts";
 import { probeMetricsPrometheus, probeMetricsSummary, recordProbeResults } from "../probe-metrics-buffer.ts";
 import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
-import { OutboundBudget } from "../outbound-budget.ts";
+import { AUDIT_OUTBOUND_BUDGET } from "../plugin-outbound-budget.ts";
 import { sendRateLimited } from "../error-envelope.ts";
 import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf, isAdminScope } from "./shared.ts";
 import { scanManifestStaticUrls } from "../ai-plugin-auditor.ts";
@@ -100,8 +101,9 @@ function parseJobsPage(query: unknown): { page: number; limit: number } {
  * 5 次/分钟的请求限流在 100 条抽样下仍是 500 次外部请求——出口 IP 会被目标站拉黑。
  * 并发槽位按「正在跑的体检」计（每次内部仍用 PLUGIN_AUDIT_DEFAULTS.concurrency 并行），
  * 窗口额度按实际抽样条数计。
+ *
+ * 实际实例在 `../plugin-outbound-budget.ts`：`/api/plugins/check-urls` 也共用这一份。
  */
-const AUDIT_OUTBOUND_BUDGET = new OutboundBudget({ maxConcurrent: 2, maxPerWindow: 600, windowMs: 60_000 })
 
 /**
  * 同参数体检单飞表：键 = `slug|sample|timeoutMs`。
@@ -2056,8 +2058,11 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!targetUrl) return badRequest(reply, "缺少 url")
 
       const packUrls = new Set((plugin.manifest.payload as SitePackPayload).sites.map((s) => s.url))
-      if (!packUrls.has(targetUrl) && body.allowExternal !== true) {
-        return badRequest(reply, "该 URL 不属于此插件包；如确需诊断外部地址，请显式传 allowExternal=true")
+      // P0-5：allowExternal 只给管理员。read 级令牌此前可把它当任意 URL 探活器，
+      // 绕过包 URL 白名单。
+      const allowExternal = body.allowExternal === true && scopeSatisfies(req.auth?.scopes ?? [], "admin")
+      if (!packUrls.has(targetUrl) && !allowExternal) {
+        return badRequest(reply, "该 URL 不属于此插件包；包外地址诊断仅管理员可用")
       }
 
       // 写深度诊断审计记录：slug、URL 与差异详情一并入 audit 表

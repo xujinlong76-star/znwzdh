@@ -12,7 +12,8 @@
  */
 import type { AppContext } from "../../context.ts";
 import type { JobRunHandle } from "../../jobs.ts";
-import { makeGuardedHotlistFetch, type HotlistFetch } from "../../hotlist/refresh.ts";
+import type { HotlistFetch } from "../../hotlist/refresh.ts";
+import { makeGuardedDramaFetch } from "../../drama/trusted-hosts.ts";
 import {
   buildCalendarSnapshot,
   DRAMA_CALENDAR_SNAPSHOT_KEY,
@@ -64,7 +65,7 @@ export async function handleDramaCalendarRefresh(
   deps: DramaCalendarDeps = {},
 ): Promise<DramaCalendarSummary> {
   const now = (deps.now ?? Date.now)();
-  const fetchImpl = deps.fetchImpl ?? makeGuardedHotlistFetch(ctx);
+  const fetchImpl = deps.fetchImpl ?? makeGuardedDramaFetch(ctx);
   const prev = await loadDramaCalendarSnapshot(ctx);
   let summary: DramaCalendarSummary;
   try {

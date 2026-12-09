@@ -47,6 +47,8 @@ import {
   previewRetentionSideEffects,
   applyRetentionSideEffects,
   previewDataRetention,
+  handleCrawlSources,
+  type CrawlSourcesPayload,
 } from "./jobs/index.ts";
 
 export {
@@ -151,9 +153,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "crawl_sources";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "crawl_sources"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -246,6 +248,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
   { kind: "scheduled_backup", intervalMs: 86_400_000 },
+  // 站点发现采集：每小时检查到期的 Sitemap/RSS/网页来源，遵守 robots.txt 与 SSRF，落入候选审核队列
+  { kind: "crawl_sources", intervalMs: 3600_000, payload: { maxSources: 10, maxUrlsPerSource: 30 } },
 ];
 
 /**
@@ -620,6 +624,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
   plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
   screenshot_capture: { cron: "DAILY", timeoutMs: 900_000, maxConcurrency: 1 },
+  crawl_sources: { cron: "HOURLY", timeoutMs: 600_000, maxConcurrency: 1 },
 };
 
 /**
@@ -629,7 +634,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync"];
+const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync", "crawl_sources"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 const CONCURRENT_SLOT_LIMIT = 4;
@@ -942,6 +947,9 @@ export class JobRunner {
         pruned: summary.pruned.length,
         warnings: summary.warnings.length,
       });
+    });
+    this.taskRegistry.register("crawl_sources", async ({ payload, run }) => {
+      await handleCrawlSources(this.ctx, (payload ?? {}) as CrawlSourcesPayload, run);
     });
     const unregistered = JOB_KINDS.filter((k) => !this.taskRegistry.has(k));
     if (unregistered.length > 0) {

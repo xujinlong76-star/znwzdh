@@ -36,7 +36,10 @@ describe("站点详情性能", () => {
     const page = overlayFile("src/app/site/[id]/page.tsx");
     expect(page).not.toContain("export const revalidate");
     expect(page).toContain("hubGetProbe<HubSite>('/api/sites/'");
-    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*0\)/);
+    // #496：探针 revalidate 0→60——'use cache' 内探针 fetch 不进 Data Cache
+    // 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存（线上抽查 no-store）。
+    // 60s 与外层 cacheLife 一致。
+    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*60\)/);
   });
 
   it("动态段提供非空 generateStaticParams（Cache Components 下空数组报错）", () => {

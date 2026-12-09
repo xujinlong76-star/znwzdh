@@ -10,6 +10,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { sendError } from "../../error-envelope.ts";
 import { similarPlugins } from "../../plugins-search.ts";
 import { guardedFetch } from "@navhub/ai";
+import { AUDIT_OUTBOUND_BUDGET } from "../../plugin-outbound-budget.ts";
 import {
   validateAndCleanPluginManifest,
   validatePluginManifestWithCatalog,
@@ -157,7 +158,18 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return badRequest(reply, "单次最多支持检测 30 个 URL");
       }
 
-      const tasks = rawUrls.map(async (item) => {
+      // P0-5：整笔巡检先申请出站预算（与体检共用同一份窗口额度与并发槽）。
+      // 超限立即 503，不排队——排队只会把压力转成进程内悬挂连接。
+      if (!AUDIT_OUTBOUND_BUDGET.tryAcquire(rawUrls.length)) {
+        return sendError(reply, 503, undefined, "巡检服务繁忙，请稍后重试");
+      }
+      try {
+      type CheckResult = { url: string; ok: boolean; status: number; error?: string };
+
+      // P0-5（2026-12-08 扫描）：先构造「惰性任务」，出网请求留到下面的分批循环里
+      // 才真正发出。旧写法 `rawUrls.map(async …)` 一构造就把 30 个请求全发出去，
+      // 后面的 FETCH_CONCURRENCY 分批完全没生效。
+      const tasks = rawUrls.map((item) => async (): Promise<CheckResult> => {
         const urlStr = typeof item === "string" ? item.trim() : "";
         if (!urlStr) {
           return { url: urlStr, ok: false, status: 0, error: "URL 为空" };
@@ -171,6 +183,8 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
           return { url: urlStr, ok: false, status: 0, error: "URL 格式不合法" };
         }
 
+        // 出站预算按「本次巡检的 URL 总数」整笔扣（与体检 tryAcquire(plannedProbes) 同口径），
+        // 在路由入口统一申请；逐条任务本身不再各自抢额度。
         try {
           const res = await guardedFetch(urlStr, {
             timeoutMs: 3500,
@@ -184,14 +198,9 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
             status: res.status,
             error: ok ? undefined : `HTTP ${res.status}`,
           };
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          return {
-            url: urlStr,
-            ok: false,
-            status: 0,
-            error: message,
-          };
+        } catch {
+          // 对外只回固定文案：底层错误可能带 DNS/私网校验细节，不向匿名调用方透出
+          return { url: urlStr, ok: false, status: 0, error: "请求失败（网络错误、超时或被安全策略拒绝）" };
         }
       });
 
@@ -204,9 +213,9 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
        * 背压，总耗时上限仍在 30/5 × 3.5s 的可接受区间。
        */
       const FETCH_CONCURRENCY = 5;
-      const results: Awaited<(typeof tasks)[number]>[] = [];
+      const results: CheckResult[] = [];
       for (let i = 0; i < tasks.length; i += FETCH_CONCURRENCY) {
-        results.push(...(await Promise.all(tasks.slice(i, i + FETCH_CONCURRENCY))));
+        results.push(...(await Promise.all(tasks.slice(i, i + FETCH_CONCURRENCY).map((task) => task()))));
       }
       const okCount = results.filter((r) => r.ok).length;
       return {
@@ -216,6 +225,9 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         failedCount: results.length - okCount,
         results,
       };
+      } finally {
+        AUDIT_OUTBOUND_BUDGET.release();
+      }
     }
   );
 

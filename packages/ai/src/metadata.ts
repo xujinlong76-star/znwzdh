@@ -22,6 +22,8 @@ export interface ExtractedMetadata {
   siteName: string | null;
   lang: string | null;
   themeColor: string | null;
+  /** 页面声明的 `<link rel="canonical">`（已转绝对 URL，缺省为 null） */
+  canonicalUrl?: string | null;
 }
 
 /**
@@ -60,18 +62,92 @@ function clean(s: string | null | undefined): string | null {
   return t.length > 0 ? t : null;
 }
 
-/** 取 <meta> 的 content，支持 name/property 两种属性顺序 */
+/** 取 <meta> 的 content，支持 name/property 两种属性顺序及 HTML5 无引号属性 */
 function metaContent(html: string, key: string): string | null {
   const esc = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const patterns = [
-    new RegExp('<meta[^>]+(?:property|name|itemprop)=["\']' + esc + '["\'][^>]*?content=["\']([^"\']*)', "i"),
-    new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*?(?:property|name|itemprop)=["\']' + esc + '["\']', "i"),
+    new RegExp('<meta[^>]+(?:property|name|itemprop)=["\']?' + esc + '["\']?(?=[\\s/>])[^>]*?content=["\']([^"\']*)["\']', "i"),
+    new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*?(?:property|name|itemprop)=["\']?' + esc + '["\']?(?=[\\s/>])', "i"),
+    new RegExp('<meta[^>]+(?:property|name|itemprop)=["\']?' + esc + '["\']?(?=[\\s/>])[^>]*?content=([^\\s"\'>]+)', "i"),
   ];
   for (const re of patterns) {
     const m = html.match(re);
     if (m?.[1] !== undefined) return clean(m[1]);
   }
   return null;
+}
+
+interface JsonLdHints {
+  name: string | null;
+  description: string | null;
+  inLanguage: string | null;
+}
+
+/** 从 `<script type="application/ld+json">` 轻量抽取名称/描述/语言作为 meta 缺省补充 */
+function extractJsonLdHints(head: string): JsonLdHints {
+  const hints: JsonLdHints = { name: null, description: null, inLanguage: null };
+  const re = /<script[^>]+type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null;
+  let scanned = 0;
+  while ((m = re.exec(head)) !== null && scanned < 4) {
+    scanned++;
+    const raw = (m[1] ?? "").trim();
+    if (!raw || raw.length > 50_000) continue;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      const nodes: Record<string, unknown>[] = [];
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === "object" && !Array.isArray(item)) nodes.push(item as Record<string, unknown>);
+        }
+      } else if (parsed && typeof parsed === "object") {
+        const obj = parsed as Record<string, unknown>;
+        nodes.push(obj);
+        if (Array.isArray(obj["@graph"])) {
+          for (const g of obj["@graph"]) {
+            if (g && typeof g === "object" && !Array.isArray(g)) nodes.push(g as Record<string, unknown>);
+          }
+        }
+      }
+      for (const node of nodes) {
+        if (!hints.name && typeof node.name === "string") hints.name = clean(node.name);
+        if (!hints.description && typeof node.description === "string") hints.description = clean(node.description);
+        if (!hints.inLanguage && typeof node.inLanguage === "string") hints.inLanguage = clean(node.inLanguage);
+      }
+    } catch {
+      // 第三方站点 JSON-LD 常含注释/尾逗号，解析失败静默跳过
+    }
+  }
+  return hints;
+}
+
+/**
+ * 从 HTML 剥离脚本/样式/导航后抽取干净正文摘要与词元估算数（供采集质量评分与 AI 影子审核）。
+ */
+export function extractReadableExcerpt(
+  html: string,
+  maxChars = 2000,
+): { excerpt: string; tokenCount: number } {
+  const limit = Math.max(1, Math.min(12_000, Math.floor(maxChars)));
+  const stripped = html
+    .slice(0, 300_000)
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<(?:nav|footer|aside)[\s\S]*?<\/(?:nav|footer|aside)>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ");
+  const text = decodeEntities(stripped).replace(/\s+/g, " ").trim();
+  if (!text) return { excerpt: "", tokenCount: 0 };
+  // 词元估算：汉字按字计、拉丁/数字连续串按词计，避免中文页面按空格切词永远偏低
+  const cjkCount = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  const latinWords = (text.match(/[a-zA-Z0-9]+/g) ?? []).length;
+  const tokenCount = cjkCount + latinWords;
+  return {
+    excerpt: text.slice(0, limit),
+    tokenCount,
+  };
 }
 
 // 取正则第一个捕获组，解实体并清理后返回；无匹配返回 null。
@@ -94,22 +170,29 @@ export function absolutize(candidate: string | null, base: string): string | nul
  */
 export function extractMetadata(html: string, pageUrl: string): ExtractedMetadata {
   const head = html.slice(0, 200_000);
+  const jsonLd = extractJsonLdHints(head);
 
   const title =
     metaContent(head, "og:title") ??
     metaContent(head, "twitter:title") ??
-    firstMatch(head, /<title[^>]*>([\s\S]*?)<\/title>/i);
+    firstMatch(head, /<title[^>]*>([\s\S]*?)<\/title>/i) ??
+    jsonLd.name;
 
   const description =
     metaContent(head, "og:description") ??
     metaContent(head, "twitter:description") ??
-    metaContent(head, "description");
+    metaContent(head, "description") ??
+    jsonLd.description;
 
   // favicon 优先级：显式 link rel=icon > apple-touch-icon > og:image > /favicon.ico
   const iconCandidate =
     firstMatch(head, /<link[^>]+rel=["\'][^"\']*icon[^"\']*["\'][^>]*?href=["\']([^"\']+)/i) ??
     firstMatch(head, /<link[^>]+href=["\']([^"\']+)["\'][^>]*?rel=["\'][^"\']*icon[^"\']*["\']/i) ??
     firstMatch(head, /<link[^>]+rel=["\'"]apple-touch-icon["\'"][^>]*?href=["\']([^"\']+)/i);
+
+  const canonicalCandidate =
+    firstMatch(head, /<link[^>]+rel=["']?canonical["']?[^>]*?href=["']([^"']+)["']/i) ??
+    firstMatch(head, /<link[^>]+href=["']([^"']+)["'][^>]*?rel=["']?canonical["']?/i);
 
   const image = metaContent(head, "og:image") ?? metaContent(head, "twitter:image");
 
@@ -122,8 +205,9 @@ export function extractMetadata(html: string, pageUrl: string): ExtractedMetadat
     icon: declaredIcon ?? fallbackIcon,
     iconSource: declaredIcon ? "declared" : fallbackIcon ? "fallback" : null,
     image: absolutize(image, pageUrl),
-    siteName: metaContent(head, "og:site_name"),
-    lang: firstMatch(head, /<html[^>]+lang=["\']([^"\']+)/i),
+    siteName: metaContent(head, "og:site_name") ?? jsonLd.name,
+    lang: firstMatch(head, /<html[^>]+lang=["\']?([^"\'\s>]+)/i) ?? jsonLd.inLanguage,
     themeColor: metaContent(head, "theme-color"),
+    canonicalUrl: absolutize(canonicalCandidate, pageUrl),
   };
 }

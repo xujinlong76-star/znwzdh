@@ -1,0 +1,133 @@
+ M .env.example
+ M AGENTS.md
+ M apps/api/src/drama/soduanju.ts
+ M apps/api/src/hotlist/refresh.ts
+ M apps/api/src/jobs.ts
+ M apps/api/src/jobs/index.ts
+ M apps/api/src/jobs/tasks/drama-calendar.task.ts
+ M apps/api/src/jobs/tasks/drama-check.task.ts
+ M apps/api/src/jobs/tasks/drama-rankings.task.ts
+ M apps/api/src/routes/crawl-operations.ts
+ M apps/api/src/routes/crawl-sources.ts
+ M apps/api/src/routes/me.ts
+ M apps/api/test/fixtures/unbound-read-routes.txt
+ M apps/api/test/fixtures/unverified-write-bindings.txt
+ M apps/api/test/job-payload-schema.test.ts
+ M apps/api/test/job-tiers.test.ts
+ M apps/api/test/metrics-format.test.ts
+ M apps/api/test/news-routes.test.ts
+ M apps/api/test/route-policy.test.ts
+ M apps/web-overlay/src/app/admin/crawl-ops/page.tsx
+ M apps/web-overlay/src/app/api/me/[[...path]]/route.ts
+ M apps/web-overlay/src/app/api/videos/harvest/route.ts
+ M apps/web-overlay/src/app/page.tsx
+ M apps/web-overlay/src/components/navigation-content-support.tsx
+ M apps/web-overlay/src/components/navigation-content.tsx
+ M apps/web-overlay/src/components/user-center/dashboard/entry-groups.tsx
+ M apps/web-overlay/src/components/user-center/user-center-nav.tsx
+ M apps/web-overlay/src/instrumentation.ts
+ M apps/web-overlay/src/lib/bilibili-wbi.ts
+ M apps/web-overlay/src/lib/hub-proxy.ts
+ M apps/web-overlay/src/lib/hub-route-policy.generated.ts
+ M apps/web-overlay/src/lib/rest-contracts.generated.ts
+ M apps/web-overlay/src/lib/ssrf-guard.ts
+ M apps/web-overlay/src/lib/video-harvester.ts
+ M apps/web-overlay/src/lib/video-multi-platform-harvester.ts
+ M apps/web/src/app/page.tsx
+ M apps/web/src/components/navigation-content.tsx
+A  "deliverables/backend/\346\267\261\345\272\246\350\207\252\346\237\245-2026-12-08.md"
+ M docs/INDEX.md
+ M docs/contracts/news-api-contract-2026-12-05.md
+ M docs/docs-index.json
+ M docs/metrics.json
+ M packages/ai/src/metadata.ts
+ M packages/ai/src/ssrf.ts
+ M packages/core/src/contracts/crawl-ops.ts
+ M packages/core/src/contracts/crawl-sources.ts
+ M packages/core/src/job-payloads.ts
+ M packages/core/src/mcp-schemas.ts
+ M packages/core/src/rest-responses/bindings.ts
+ M packages/core/src/rest-responses/local-contracts.ts
+ M packages/store/src/migrations/schema-migrations.ts
+ M packages/store/src/repository.ts
+ M packages/store/src/repository/crawl-sources.ts
+ M packages/store/src/repository/news.ts
+ M packages/store/src/repository/settings.ts
+ M packages/store/test/news-items.test.ts
+?? .pnpm-store/
+?? .tmp-link-root-deps.cjs
+?? .tmp-mirror-run.txt
+?? .tmp-news-ticket-diff.txt
+?? .tmp-node-import-vitest.txt
+?? .tmp-node-import-vitest2.txt
+?? .tmp-node-vitest.txt
+?? .tmp-pnpm-install-full.txt
+?? .tmp-pnpm-install.log.bak
+?? .tmp-pnpm-install.txt
+?? .tmp-probe-typescript.mjs
+?? .tmp-tsc-meta.json
+?? .tmp-tsc-out.txt
+?? .tmp-tsc-probe.mjs
+?? .tmp-tsc2-meta.json
+?? .tmp-tsc2-out.txt
+?? .tmp-tsc2-probe.mjs
+?? .tmp-vitest-calib.txt
+?? .tmp-vitest-run.txt
+?? PID
+?? apps/api/src/crawl-engine.ts
+?? apps/api/src/drama/trusted-hosts.ts
+?? apps/api/src/jobs/tasks/crawl-sources.task.ts
+?? apps/api/test/crawl-engine.test.ts
+?? apps/api/test/crawl-operations-publish.test.ts
+?? apps/api/test/drama-trusted-hosts.test.ts
+?? apps/api/test/me-crawl.test.ts
+?? apps/evidence-news-test-2026-12-07.txt
+?? apps/web-overlay/src/app/me/crawl/
+?? apps/web-overlay/src/components/admin/crawl-probe-panel.tsx
+?? apps/web-overlay/src/components/news/news-panel.tsx
+?? apps/web-overlay/src/components/user-center/user-crawl-view.tsx
+?? apps/web-overlay/src/lib/user-crawl-local-store.ts
+?? apps/web-overlay/src/lib/video-harvest-scheduler.ts
+?? apps/web-overlay/src/types/news.ts
+?? apps/web-overlay/test/bilibili-buvid-retry.test.ts
+?? apps/web-overlay/test/news-panel.test.ts
+?? apps/web-overlay/test/news-wiring-guard.test.ts
+?? apps/web-overlay/test/user-crawl-local-store.test.ts
+?? apps/web-overlay/test/video-harvest-scheduler.test.ts
+?? deliverables/chief/
+?? deliverables/content/news-feed-probe-2026-12-08.mjs
+?? deliverables/content/news-pilot-batch2-2026-12-08.json
+?? deliverables/content/news-pilot-batch2-2026-12-08.md
+?? deliverables/content/news-source-audit-2026-12-08.json
+?? deliverables/content/news-source-audit-2026-12-08.mjs
+?? deliverables/content/validate-news-batch2-2026-12-08.mjs
+?? deliverables/content/video-audit-2026-12-07.cjs
+?? "deliverables/content/\346\267\261\345\272\246\350\207\252\346\237\245-2026-12-08.md"
+?? "deliverables/content/\350\247\206\351\242\221\347\233\230\347\202\271-2026-12-07.md"
+?? "deliverables/design/\345\277\253\350\256\257\344\270\203\346\200\201\350\247\204\350\214\203-2026-12-08.md"
+?? "deliverables/design/\346\267\261\345\272\246\350\207\252\346\237\245-2026-12-08.md"
+?? "deliverables/design/\347\276\244\350\201\212\345\233\236\346\211\247-2026-12-08.md"
+?? "deliverables/design/\350\265\260\346\237\245-2026-12-07.md"
+?? deliverables/docs/
+?? deliverables/frontend/
+?? deliverables/ops/
+?? deliverables/product/
+?? deliverables/qa/tools/
+?? "deliverables/qa/\345\233\236\345\275\222\345\237\272\347\272\277-2026-12-07.md"
+?? "deliverables/qa/\345\233\236\346\211\247-\345\205\250\345\221\230\345\217\221\345\270\203\347\276\244-2026-12-08.md"
+?? "deliverables/qa/\346\200\273\347\273\223-2026-12-08.md"
+?? "deliverables/qa/\346\267\261\345\272\246\350\207\252\346\237\245-2026-12-08.md"
+?? deliverables/security/
+?? deliverables/storage/
+?? "docs/adr/2026-12-07-\345\220\210\345\271\266\345\244\215\346\240\270-baseline-1207.md"
+?? "docs/adr/2026-12-08-\345\211\215\347\253\257\347\261\273\345\236\213\351\227\250\347\246\201\346\262\273\347\220\206.md"
+?? "docs/contracts/\345\255\230\345\202\250\350\257\204\345\256\241-\345\277\253\350\256\257\346\240\217\347\233\256-2026-12-07.md"
+?? "docs/product/PRD-\346\224\266\350\227\217\345\237\213\347\202\271\346\216\245\347\272\277-2026-12-07.md"
+?? "docs/product/PRD-\350\277\255\344\273\243\346\216\222\345\272\217-2026-12-07.md"
+?? "docs/product/\350\277\255\344\273\243\347\234\213\346\235\277-2026-12-08.md"
+?? packages/ai/test/metadata-gbk-excerpt.test.ts
+?? packages/ai/test/ssrf-benchmark-opt.test.ts
+?? packages/store/src/migrations/news-derived-unique.ts
+?? packages/store/test/news-batch-concurrency.test.ts
+?? scripts/check-frontend-typecheck-impl.mjs
+?? test.ts

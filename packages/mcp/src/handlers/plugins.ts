@@ -14,6 +14,7 @@ import {
   SearchPluginsInput,
   StarPluginInput,
   UpdatePluginInput,
+  requireInstanceScope,
   requireScope,
   type ToolContext,
 } from "../tools.ts";
@@ -99,9 +100,11 @@ export const pluginHandlers = {
 // 安装插件：仅已上架可装；幂等去重，安装后为新建站点补向量索引。
   async install_plugin(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
-    requireScope(tc, "write");
+    // P0-4：安装插件会在全站目录里建站点，属实例级写，个人令牌不得执行
+    requireInstanceScope(tc, "write");
     const input = InstallPluginInput.parse(args ?? {});
-    const identity = input.identity ?? "mcp:" + tc.actor;
+    // 身份绑定：个人令牌恒用令牌归属人；实例级/管理员令牌可用显式 identity，缺省用 token 名
+    const identity = tc.ownerIdentity ?? input.identity ?? "mcp:" + tc.actor;
 
     try {
       return await deps.withIdempotency(input.idempotencyKey, async () => {
@@ -146,10 +149,12 @@ export const pluginHandlers = {
     const { ctx } = deps;
     requireScope(tc, "write");
     const input = StarPluginInput.parse(args ?? {});
+    // P0-4：收藏是用户域数据，个人令牌必须记在令牌归属人身上，不能落到 token 名
+    const identity = tc.ownerIdentity ?? ("mcp:" + tc.actor);
     try {
       const result = input.starred
-        ? await ctx.repo.starPlugin(input.slug, "mcp:" + tc.actor)
-        : await ctx.repo.unstarPlugin(input.slug, "mcp:" + tc.actor);
+        ? await ctx.repo.starPlugin(input.slug, identity)
+        : await ctx.repo.unstarPlugin(input.slug, identity);
       return ok({ slug: input.slug, starred: result.starred, starCount: result.starCount });
     } catch (err) {
       return fail(err instanceof Error ? err.message : String(err));

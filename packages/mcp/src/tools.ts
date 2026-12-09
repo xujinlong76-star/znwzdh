@@ -53,6 +53,36 @@ export function requireScope(ctx: ToolContext, scope: McpScope): void {
 }
 
 /**
+ * 实例级写工具清单（P0-4，2026-12-08 扫描）。
+ *
+ * 个人令牌（`api_tokens.owner_identity` 非空）设计上只操作用户域数据，但此前
+ * MCP 只校验 `write` scope，普通用户给自己签发 read,write 令牌就能创建/改/删
+ * 全站目录。这份名单里的工具对个人令牌一律不可见、不可调用。
+ */
+export const INSTANCE_WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  "create_site",
+  "update_site",
+  "set_status",
+  "batch_import",
+  "health_check",
+  "delete_site",
+  "refresh_site",
+  "install_plugin",
+]);
+
+/**
+ * 实例级写权限：先要求 write scope，再拒绝任何个人令牌。
+ * @param ctx 调用身份上下文
+ * @param scope 所需权限
+ */
+export function requireInstanceScope(ctx: ToolContext, scope: McpScope): void {
+  requireScope(ctx, scope);
+  if (ctx.ownerIdentity) {
+    throw new McpAuthError("个人令牌只能操作用户域数据，不能执行实例级写操作（工具：" + ctx.actor + "）", scope);
+  }
+}
+
+/**
  * 输入 schema 的单一事实源在 @navhub/core（packages/core/src/mcp-schemas.ts）。
  * 放那里的原因：apps/api 要用同一份定义生成 OpenAPI，而 @navhub/mcp 依赖 @navhub/api，
  * 反向引用会成环；下沉到 core 后两边都能取到，且不会再长出第二份字段清单。

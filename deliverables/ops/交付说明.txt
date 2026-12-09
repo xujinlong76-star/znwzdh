@@ -1,0 +1,6 @@
+=== 最终交付 ===
+- API 就绪：curl http://127.0.0.1:8787/api/ready → 200
+- Web 修复：执行 pnpm store add babel-plugin-react-compiler@1.0.0 并创建软链接
+- 替代方案：直接运行 in-process Next 服务器（无 fork）
+- 访问入口：http://127.0.0.1:3000/
+- 诊断文档已保存到 deliverables/ops/诊断报告_本地预览环境启动失败.md

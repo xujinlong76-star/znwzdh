@@ -12,7 +12,8 @@
  */
 import type { AppContext } from "../../context.ts";
 import type { JobRunHandle } from "../../jobs.ts";
-import { makeGuardedHotlistFetch, type HotlistFetch } from "../../hotlist/refresh.ts";
+import type { HotlistFetch } from "../../hotlist/refresh.ts";
+import { makeGuardedDramaFetch } from "../../drama/trusted-hosts.ts";
 import {
   buildRankingsSnapshot,
   DRAMA_RANKINGS_SNAPSHOT_KEY,
@@ -69,7 +70,7 @@ export async function handleDramaRankingsRefresh(
   deps: DramaRankingsDeps = {},
 ): Promise<DramaRankingsSummary> {
   const now = (deps.now ?? Date.now)();
-  const fetchImpl = deps.fetchImpl ?? makeGuardedHotlistFetch(ctx);
+  const fetchImpl = deps.fetchImpl ?? makeGuardedDramaFetch(ctx);
   const prev = await loadDramaRankingsSnapshot(ctx);
   const parsed: Partial<
     Record<RankingListKind, { entries: RankingEntry[]; droppedTitles: number } | null>

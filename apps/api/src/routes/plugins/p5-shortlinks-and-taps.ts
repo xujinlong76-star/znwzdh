@@ -13,7 +13,8 @@ import { extractManifestUrls } from "../../ai-plugin-auditor.ts";
 import { assertUrlShape, DEFAULT_GUARD, isBlockedIp, resolveAndCheck, SsrfBlockedError } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
-import { getPluginSyncJobStatus } from "./plugin-job-status.ts";
+import { getPluginSyncJobStatus, jobsRunnerEnabled, runPluginSyncJobInline } from "./plugin-job-status.ts";
+import { handlePluginTapSync } from "../../jobs/tasks/plugin-tap-sync.task.ts";
 import {
   httpUrl,
   isInternalShortLinkTarget,
@@ -364,6 +365,13 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
           .catch(() => {
             // 审计/遥测类写库失败即丢弃。
           });
+      }
+      // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
+      // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）
+      if (!jobsRunnerEnabled()) {
+        await runPluginSyncJobInline(ctx, "plugin_tap_sync", jobId, (run) =>
+          handlePluginTapSync(ctx, run, { tapId: id }),
+        );
       }
       const statusUrl = `/api/plugins/taps/sync/status/${jobId}`;
       reply.code(202);

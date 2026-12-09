@@ -260,3 +260,40 @@ describe("POST /api/plugins/taps/:id/sync 异步入队", () => {
     }
   });
 });
+
+describe("Runner 关闭（NAVHUB_JOBS_ENABLED=0）时请求内跑完", () => {
+  // round9 E2E 实证：Runner 关闭时入队任务无人认领，状态端点一直 pending，
+  // 前端轮询 10 分钟才报错。修复：入队后请求内认领执行并落终态。
+  it("远端 404：POST 返回后状态已是 failed，error 原文可读", async () => {
+    process.env.NAVHUB_JOBS_ENABLED = "0";
+    hoisted.status = 404;
+    hoisted.body = "";
+    try {
+      const { statusCode, body } = await postTapSync("tap-2");
+      expect(statusCode).toBe(202);
+      const st = await getTapSyncStatus(body.jobId);
+      expect(st.body.status).toBe("failed");
+      expect(String(st.body.error)).toContain("订阅源响应异常 (HTTP 404)");
+      expect(st.body.result).toBeNull();
+      expect(st.body.retryable).toBe(true);
+    } finally {
+      hoisted.status = 200;
+      delete process.env.NAVHUB_JOBS_ENABLED;
+    }
+  });
+
+  it("远端正常：POST 返回后状态已是 done，结果与异步口径一致", async () => {
+    process.env.NAVHUB_JOBS_ENABLED = "0";
+    hoisted.body = tapPayload(["内联同步甲"]);
+    try {
+      const { statusCode, body } = await postTapSync("tap-2");
+      expect(statusCode).toBe(202);
+      const st = await getTapSyncStatus(body.jobId);
+      expect(st.body.status).toBe("done");
+      expect(st.body.result.importedCount).toBe(1);
+      expect(st.body.result.tap.id).toBe("tap-2");
+    } finally {
+      delete process.env.NAVHUB_JOBS_ENABLED;
+    }
+  });
+});

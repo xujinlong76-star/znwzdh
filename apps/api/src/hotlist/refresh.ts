@@ -39,6 +39,17 @@ export interface HotlistRefreshEntry {
   ok: boolean;
   items?: number;
   error?: string;
+  /** 未配置所需密钥（如知乎 Access Secret 缺失）：区分于真实网络/解析故障，不触发重试 */
+  unconfigured?: boolean;
+}
+
+function isUnconfiguredHeaderError(message: string): boolean {
+  return message.includes("未配置") || message.includes("缺失");
+}
+
+function isRetryableHotlistError(message: string): boolean {
+  if (isUnconfiguredHeaderError(message)) return false;
+  return /HTTP (?:429|5\d\d)\b|timeout|超时|ECONNRESET|ETIMEDOUT|fetch failed|network/i.test(message);
 }
 
 export interface HotlistRefreshSummary {
@@ -60,39 +71,72 @@ export async function refreshHotlistSource(
   def: HotlistSourceDef,
   fetchImpl: HotlistFetch,
   now: number,
+  opts: { retries?: number; retryDelayMs?: number } = {},
 ): Promise<HotlistRefreshEntry> {
-  try {
-    if (!def.endpoint || !def.parse) throw new Error("源未配置采集端点");
-    // headers 可能是工厂函数（知乎：每次请求现算 Bearer + 秒级时间戳）；缺密钥时
-    // 工厂抛错，落入本函数已有的 try/catch → 记 failed、保留旧缓存，不发匿名请求。
-    const headers = typeof def.headers === "function" ? def.headers() : (def.headers ?? {});
-    const res = await fetchImpl(def.endpoint, headers);
-    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-    let json: unknown;
+  const maxRetries = Math.max(0, Math.min(2, opts.retries ?? 0));
+  let lastError = "未知错误";
+  let unconfigured = false;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      json = JSON.parse(res.body);
-    } catch {
-      throw new Error("响应不是合法 JSON");
+      if (!def.endpoint || !def.parse) throw new Error("源未配置采集端点");
+      let headers: Record<string, string>;
+      try {
+        // headers 可能是工厂函数（知乎：每次请求现算 Bearer + 秒级时间戳）；缺密钥时
+        // 工厂抛错，落入本函数已有的 try/catch → 记 failed/unconfigured、保留旧缓存，不发匿名请求。
+        headers = typeof def.headers === "function" ? def.headers() : (def.headers ?? {});
+      } catch (err) {
+        const m = err instanceof Error ? err.message : String(err);
+        if (isUnconfiguredHeaderError(m)) unconfigured = true;
+        throw err;
+      }
+      const mergedHeaders = {
+        Accept: "application/json, text/plain, */*",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+        ...headers,
+      };
+      const res = await fetchImpl(def.endpoint, mergedHeaders);
+      if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+      let json: unknown;
+      try {
+        json = JSON.parse(res.body);
+      } catch {
+        throw new Error("响应不是合法 JSON");
+      }
+      const items = def.parse(json);
+      await ctx.repo.replaceHotlistSource(def.id, items, now);
+      return { source: def.id, ok: true, items: items.length };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      if (attempt < maxRetries && isRetryableHotlistError(lastError)) {
+        const baseDelay = opts.retryDelayMs ?? 1200;
+        const jitter = Math.floor(Math.random() * 500);
+        await new Promise((r) => setTimeout(r, baseDelay + jitter));
+        continue;
+      }
+      break;
     }
-    const items = def.parse(json);
-    await ctx.repo.replaceHotlistSource(def.id, items, now);
-    return { source: def.id, ok: true, items: items.length };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await ctx.repo.markHotlistSourceFailed(def.id, message, now).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
-    return { source: def.id, ok: false, error: message };
   }
+
+  await ctx.repo.markHotlistSourceFailed(def.id, lastError, now).catch(() => {
+    // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+  });
+  return {
+    source: def.id,
+    ok: false,
+    error: lastError,
+    ...(unconfigured ? { unconfigured: true } : {}),
+  };
 }
 
-/** 全源刷新（并行；单源最长受 guard 超时约束，整轮不会被某个源拖死） */
+/** 全源刷新（并行；单源最长受 guard 超时约束，生产默认对瞬态故障短退避重试 1 次） */
 export async function refreshHotlist(
   ctx: AppContext,
-  opts: { fetchImpl?: HotlistFetch | undefined; now?: number; signal?: AbortSignal } = {},
+  opts: { fetchImpl?: HotlistFetch | undefined; now?: number; signal?: AbortSignal; retries?: number } = {},
 ): Promise<HotlistRefreshSummary> {
   const now = opts.now ?? Date.now();
   const fetchImpl = opts.fetchImpl ?? makeGuardedHotlistFetch(ctx);
+  const retries = opts.retries ?? (opts.fetchImpl ? 0 : 1);
   const covered = HOTLIST_SOURCES.filter((s) => s.covered);
   // 停机信号已到时不再开新源：已在途的单源受 guard 超时约束会自行结束，
   // 未开的源如实记失败（保留旧缓存），整轮快速收尾而不是等每个源超时。
@@ -100,7 +144,7 @@ export async function refreshHotlist(
     covered.map((def) =>
       opts.signal?.aborted
         ? Promise.resolve<HotlistRefreshEntry>({ source: def.id, ok: false, error: "停机中止，未开始抓取" })
-        : refreshHotlistSource(ctx, def, fetchImpl, now),
+        : refreshHotlistSource(ctx, def, fetchImpl, now, { retries }),
     ),
   );
   return { at: now, entries, okCount: entries.filter((e) => e.ok).length };

@@ -18,6 +18,7 @@ import {
   SearchSitesInput,
   SetStatusInput,
   UpdateSiteInput,
+  requireInstanceScope,
   requireScope,
   type ToolContext,
 } from "../tools.ts";
@@ -71,7 +72,7 @@ export const siteHandlers = {
 // 创建站点：校验 write 权限与可挂类目，URL 已存在返回已存在；幂等键去重，写后补向量索引。
   async create_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, withIdempotency, indexSite } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = CreateSiteInput.parse(args ?? {});
     // 显式给的类目必须能挂站点（存在且不是「一级根」）：REST 侧同一条规矩，
     // 否则 Agent 会把整棵树挂平。错误文案直接列出该根下的叶子，省一轮试错。
@@ -148,7 +149,7 @@ export const siteHandlers = {
 // 更新站点字段：改类目只能挂叶子；写后补索引并审计。
   async update_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, indexSite } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = UpdateSiteInput.parse(args ?? {});
     const before = await ctx.repo.getSite(input.id);
     if (!before) return fail("未找到站点：" + input.id);
@@ -175,7 +176,7 @@ export const siteHandlers = {
 // 改站点状态并审计；站点不存在返回失败。
   async set_status(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = SetStatusInput.parse(args ?? {});
     const site = await ctx.repo.updateSite(input.id, { status: input.status });
     if (!site) return fail("未找到站点：" + input.id);
@@ -186,7 +187,7 @@ export const siteHandlers = {
 // 批量导入：先去重与规划，dryRun 默认只预览；落库走幂等，写后批量补索引。
   async batch_import(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, withIdempotency, indexSite } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = BatchImportInput.parse(args ?? {});
     if (input.sites.length > MAX_BATCH_ITEMS) {
       return fail("单次导入不能超过 " + MAX_BATCH_ITEMS + " 条，收到 " + input.sites.length);
@@ -263,7 +264,7 @@ export const siteHandlers = {
 // 批量巡检站点：逐站抓取并更新健康状态，伪健康按失败记，末尾审计汇总。
   async health_check(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = HealthCheckInput.parse(args ?? {});
     // onlyUnchecked 必须"先筛后截"：limit 约束的是本次巡检几条，不是候选池几条。
     // 原实现先 listSites({ limit }) 再 filter，等于只在最前面 limit 条里找未巡检的——
@@ -316,7 +317,7 @@ export const siteHandlers = {
 // 软删站点进回收站；不存在不算错（幂等），并审计。
   async delete_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx, withIdempotency } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = DeleteSiteInput.parse(args ?? {});
     return withIdempotency(input.idempotencyKey, async () => {
       const site = await ctx.repo.getSite(input.idOrUrl);
@@ -360,7 +361,7 @@ export const siteHandlers = {
 // 刷新站点元数据：入队 refetch_metadata 任务并审计；刷新是异步的。
   async refresh_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
-    requireScope(tc, "write");
+    requireInstanceScope(tc, "write");
     const input = RefreshSiteInput.parse(args ?? {});
     const site = await ctx.repo.getSite(input.idOrUrl);
     if (!site) return fail("未找到站点：" + input.idOrUrl);

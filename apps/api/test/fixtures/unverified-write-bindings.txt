@@ -126,6 +126,7 @@ PATCH /api/admin/scene-submissions/{id} | 场景投稿审核需要 pending 前�
 POST /api/admin/crawl-sources | 采集来源新增写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
 PATCH /api/admin/crawl-sources/{id} | 采集来源更新写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
 DELETE /api/admin/crawl-sources/{id} | 采集来源删除写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
+POST /api/admin/crawl-sources/{id}/run | 采集来源立即执行需注入隔离抓取；在 apps/api/test/crawl-operations-publish.test.ts 用 CrawlSourceRunResponse.safeParse 校验
 POST /api/public-pages | 公开页发布需收藏夹前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
 PATCH /api/public-pages/{slug} | 公开页状态切换需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
 DELETE /api/public-pages/{slug} | 公开页删除需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
@@ -148,6 +149,10 @@ POST /api/admin/crawl/moderation-gold-cases | 采集金标新建需脱敏样本�
 POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 金标双人盲标需领取租约前置；在 crawl-moderation-policy.test.ts 覆盖
 POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 金标仲裁需待仲裁样本与独立仲裁员前置；在 crawl-moderation-policy.test.ts 覆盖
 PUT /api/admin/crawl-moderation/policy | AI 审核策略写入需 admin 令牌；在 crawl-moderation-policy.test.ts 走真实 HTTP 校验
+POST /api/admin/crawl/probe-preview | 一键试采诊断会走 SSRF/robots 探针；在 apps/api/test/crawl-operations-publish.test.ts 用 CrawlProbePreviewResponse.safeParse 校验
+POST /api/me/crawl-configs | 用户采集配置云端保存需签名身份；在 apps/api/test/me-crawl.test.ts 用 MeCrawlConfigsResponse.safeParse 校验
+POST /api/me/crawl/run | 用户无状态个人采集需签名身份且不写服务端表；在 apps/api/test/me-crawl.test.ts 用 MeCrawlRunResponse.safeParse 校验
+POST /api/me/crawl/probe | 用户无状态源站探测与 RSS 自动发现需签名身份；在 apps/api/test/me-crawl.test.ts 用 CrawlProbePreviewResponse.safeParse 校验
 POST /api/admin/plugins/seed-sync | 官方种子插件热同步；在 plugins-api.test.ts 覆盖
 PATCH /api/admin/plugin-reviews/{id} | 管理端评价隐藏/恢复需评价前置；在 plugins-api.test.ts 覆盖
 POST /api/plugins/{slug}/reviews | 插件评价 upsert 需活跃安装与签名身份；在 plugin-round2-batch-b.test.ts / plugin-reviews-helpful-sort.test.ts 覆盖 201

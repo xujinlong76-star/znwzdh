@@ -38,6 +38,17 @@ const BookmarkImportButton = dynamic(
   { ssr: false },
 )
 
+/**
+ * 一次性 CSRF token（P1-3）：/api/me/import 与 /api/me/prune 会覆盖/删除用户数据，
+ * BFF 现在要求携带 x-csrf-token；每次写操作都重新申领（token 一次一用）。
+ */
+async function csrfHeaders(): Promise<Record<string, string>> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  const data = (await res.json().catch(() => ({}))) as { csrfToken?: string }
+  if (!res.ok || !data.csrfToken) throw new Error('获取写操作凭据失败，请刷新页面后重试')
+  return { 'x-csrf-token': data.csrfToken }
+}
+
 // 本机数据管理只在折叠线以下（匿名态一段、登录态一段），且自带 use-home-diy
 //（751 行）与离线缓存清点：按需加载，给 /me/data 首屏预算让出 12 KB 缺口。
 const LocalDataManager = dynamic(
@@ -302,7 +313,7 @@ export default function MeDataPage() {
       try {
         const res = await fetch('/api/me/import', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
           body: JSON.stringify(offset > 0 ? { ...payload, searchHistoryOffset: offset } : payload),
           cache: 'no-store',
         })
@@ -431,7 +442,7 @@ export default function MeDataPage() {
       try {
         const res = await fetch('/api/me/prune', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
           body: JSON.stringify({ domains: [domain] }),
           cache: 'no-store',
         })

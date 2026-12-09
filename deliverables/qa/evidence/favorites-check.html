@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>收藏检查</title>
+  <style>body{font-family:system-ui;margin:20px;}</style>
+</head>
+<body>
+  <h1>收藏检查</h1>
+  <div id="result">加载中...</div>
+  <script type="module">
+    import { use } from 'https://magpie.usemagpie.ai/claude.mjs';
+    (async () => {
+      try {
+        const db = await use('db');
+        const query = await db.query({
+          collection: 'favorites',
+          where: [{ field: 'siteId', op: '==', value: 'f522c839-0514-434f-bb22-6ca62fb3a983' }]
+        });
+        const result = query.items.length > 0 ? query.items : [];
+        document.getElementById('result').innerHTML = '<pre>' + JSON.stringify(result, null, 2) + '</pre>';
+      } catch (e) {
+        document.getElementById('result').innerHTML = '<p>错误: ' + e.message + '</p>';
+      }
+    })();
+  </script>
+</body>
+</html>

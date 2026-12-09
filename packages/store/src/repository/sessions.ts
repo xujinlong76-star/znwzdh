@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Repository } from "../repository.ts";
 import { findBetterAuthUserByIdentity, findUserByIdentity, listUserIdentityAliases } from "./users.ts";
 
@@ -133,7 +134,31 @@ export async function revokeSessionDeviceForUser(repo: Repository, userId: strin
     `UPDATE sessions SET revoked_at = ? WHERE token = ? AND user_id IN (${placeholders}) AND revoked_at IS NULL`,
     [Date.now(), token, ...aliases],
   );
-  return changes > 0;
+
+  // P0-3（2026-12-08 扫描）：真正决定「能不能进后台 / 领 CSRF Token」的是
+  // better-auth 的单数 session 表；只把 legacy sessions 行标 revoked 等于没踢。
+  // 设备列表只持有 sha256(sid)，这里按用户筛出会话行、逐行比对 sid 哈希后删除
+  // （单用户会话行极少，代价可忽略）。表不存在（旧库）时静默跳过。
+  let baDeleted = 0;
+  try {
+    const sessionTable = repo.db.dialect === "pg" ? '"session"' : "session";
+    const rows = await repo.raw(
+      `SELECT id, sid FROM ${sessionTable} WHERE user_id IN (${placeholders})`,
+      aliases,
+    );
+    for (const row of rows) {
+      const sid = row.sid == null ? "" : String(row.sid);
+      if (!sid) continue;
+      const sidHash = createHash("sha256").update(sid).digest("hex");
+      if (sidHash !== token) continue;
+      await repo.run(`DELETE FROM ${sessionTable} WHERE id = ?`, [String(row.id)]);
+      baDeleted += 1;
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/no such table|does not exist/i.test(msg)) throw err;
+  }
+  return changes > 0 || baDeleted > 0;
 }
 
 /** 整体吊销（P0-2）：吊销全部已登记会话并写 revoked_users 兜底行，返回吊销数。 */

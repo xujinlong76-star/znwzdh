@@ -12,7 +12,9 @@
 - 改公共 loader（`apps/web-overlay/src/lib/data-loader.ts`）字段集必须同批更新守卫测试，裁剪字段还须在 `types/navigation.ts` 注释写明缺省语义与消费写法；守卫未更新视为未交付。原因：64e682eb 裁剪未配测试直接引出三条 CI 真红（W253 ③，双签）。
 - 源码与测试是双份镜像（`apps/web-overlay/` 与 `apps/web/`，测试运行时读的是镜像）：改动两边同批同步、逐字节一致，验证与变异两边都要命中；只改一边会假绿，变异也抓不到。
 - 守卫断言要两棵树皆过：提交树（`git worktree` 物化 HEAD）与主工作区（混着他人未提交的重构，源码形态可能不同），逐条各验一次再交；只验工作树形态，推上去 CI 依旧红；解冲突后还要核 import/export 在位，安全闸要覆盖 import、调用点、禁用旧写法三层，别让 `-X theirs` 留下调用点却丢掉 import。
+- 写/改守卫与 source-assertion 测试要占语义结构、不钉字面量：断的应是结构关系（父级相对定位、层级、符号/锚点在位），而不是具体类名或串字面量；用 `slice`/`indexOf` 取段前先断言锚点存在（防 -1 得出静默空串），机制化改写只动测试不动业务源码、语义不减弱、变异双向各验一次；原因：业务重构反复打穿钉死的类串/锚点，同族已多次。
 - HTML 净化唯一入口：`apps/web-overlay/src/lib/sanitize.ts`（R12/R21，isomorphic-dompurify + CSP meta）。任何地方要把不可信 HTML 变成可渲染/可导出的 HTML，只调这里，不许各自写正则清洗、不许直接 innerHTML / Blob 导出原始 HTML；服务端快照清洗（`apps/api/src/routes/archive.ts` 的 sanitizeSnapshotHtml）是第一层，导出前净化是第二层。
+- 生成物（`docs/docs-index.json`、`docs/metrics.json` 等）只能用对应生成器重出，不许手改；手改会与生成器口径对不上，`--check` 门禁必红。原因：手改 docs-index 会漏登记新文档、手改 metrics 会改成磁盘 walk 口径而非 git 跟踪口径，均已因此返工。
 
 ## 本地环境
 
@@ -20,4 +22,5 @@
 - 改代码或跑实验不要用 PowerShell 的 `.Replace()`、`node -e`（引号会被吞、改动可能静默不生效），用 Node fs 字节安全地改；构建、变异等临时实验只在仓库外临时目录或 `git worktree` 副本里做，绝不碰主工作区的已跟踪文件，也不要在共享树用 `git stash` 造干净树（stash 不收未跟踪文件，会让依赖错配并破坏并行会话）；误改了按实验前哈希/备份还原到实验前状态，别直接 `git checkout HEAD -- <file>` 覆盖他人改动。
 - `git worktree` 副本没有 `node_modules`，pre-push 门禁会因依赖解析不到而拒推；装好依赖重推，绝不跳钩子绕过。原因：W224 起同一坑反复出现，跳钩子等于交付未过门禁的代码。
 - 临时起的服务/实验进程只终止自己 spawn 的 PID，禁按端口或进程名匹配去杀（有过自匹配误杀宿主的教训）；被 Windows 文件锁顶住的临时目录不强制清理，`git worktree prune` 摘掉注册即可。
+- Web 本地开发若 `next dev` 编译卡死：先清 Turbopack 缓存（Windows 下旧 `.sst` 缓存损坏会永久卡在 Compiling），或用独立 `NEXT_DIST_DIR` 与备用端口启动；权限不足进程不强杀，避免误伤共享树。
 - 访问远端仓库要强制 TLSv1.2（`git -c http.version=TLSv1.2 fetch/push`），否则卡在 TLS handshake；根因是握手协议协商，不是凭据。

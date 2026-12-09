@@ -2040,6 +2040,9 @@ export function NavigationContent({
                   onOpenTodayCenter={handleOpenTodayCenter}
                   onOpenWidgetBox={handleOpenWidgetBox}
                   onOpenAppearanceGuide={handleOpenAppearanceGuide}
+                  onToggleDiyLayout={toggleEditingLayout}
+                  onPrefetchDiyChunks={handlePrefetchDiyChunks}
+                  isEditingLayout={isEditingLayout}
                   onOpenAiFinder={handleOpenAiFinder}
                   unreadNotifications={unreadNotifications}
                 />

@@ -1,0 +1,4649 @@
+{
+  "dbPath": "data/navhub.db",
+  "ts": "2026-12-08T14:38:31.164Z",
+  "pragma": {
+    "user_version": [
+      {
+        "user_version": 0
+      }
+    ],
+    "integrity_check": [
+      {
+        "integrity_check": "ok"
+      }
+    ],
+    "foreign_key_check": [],
+    "journal_mode": [
+      {
+        "journal_mode": "wal"
+      }
+    ],
+    "page_size": [
+      {
+        "page_size": 4096
+      }
+    ],
+    "freelist_count": [
+      {
+        "freelist_count": 2006
+      }
+    ],
+    "busy_timeout": [
+      {
+        "timeout": 5000
+      }
+    ]
+  },
+  "virtualTables": [
+    {
+      "name": "plugins_vec",
+      "sql": "CREATE VIRTUAL TABLE plugins_vec USING vec0(site_key INTEGER PRIMARY KEY, site_id TEXT, embedding float[512])"
+    },
+    {
+      "name": "sites_fts",
+      "sql": "CREATE VIRTUAL TABLE sites_fts USING fts5(\n         title,\n         description,\n         fts_tokens,\n         pinyin_full,\n         pinyin_initials,\n         content='sites',\n         content_rowid='rowid',\n         tokenize='unicode61 remove_diacritics 2'\n       )"
+    },
+    {
+      "name": "sites_substr",
+      "sql": "CREATE VIRTUAL TABLE sites_substr USING fts5(\n           title,\n           url,\n           description,\n           content='sites',\n           content_rowid='rowid',\n           tokenize='trigram case_sensitive 0'\n         )"
+    },
+    {
+      "name": "sites_vec",
+      "sql": "CREATE VIRTUAL TABLE sites_vec USING vec0(site_key INTEGER PRIMARY KEY, site_id TEXT, embedding float[512])"
+    }
+  ],
+  "tables": [
+    {
+      "name": "_better_auth_backfill_log",
+      "rows": 3,
+      "columns": [
+        "subject_id:TEXT PK",
+        "account_id:TEXT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex__better_auth_backfill_log_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "subject_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "_schema_migrations",
+      "rows": 33,
+      "columns": [
+        "version:TEXT PK",
+        "name:TEXT NOT NULL",
+        "applied_at:INTEGER NOT NULL",
+        "checksum:TEXT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex__schema_migrations_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "version"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "account",
+      "rows": 3,
+      "columns": [
+        "id:TEXT PK",
+        "account_id:TEXT NOT NULL",
+        "provider_id:TEXT NOT NULL",
+        "user_id:TEXT NOT NULL",
+        "access_token:TEXT",
+        "refresh_token:TEXT",
+        "id_token:TEXT",
+        "access_token_expires_at:INTEGER",
+        "refresh_token_expires_at:INTEGER",
+        "scope:TEXT",
+        "password:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "ba_account_user_id_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_account_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "user",
+          "from": "user_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "api_tokens",
+      "rows": 28,
+      "columns": [
+        "id:TEXT PK",
+        "name:TEXT NOT NULL",
+        "token_hash:TEXT NOT NULL",
+        "scopes:TEXT NOT NULL",
+        "last_used_at:INTEGER",
+        "expires_at:INTEGER",
+        "created_at:INTEGER NOT NULL",
+        "revoked_at:INTEGER",
+        "rotated_at:INTEGER",
+        "token_prefix:TEXT",
+        "owner_identity:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "api_tokens_owner_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_identity"
+          ]
+        },
+        {
+          "name": "api_tokens_hash_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_api_tokens_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "app_settings",
+      "rows": 1,
+      "columns": [
+        "key:TEXT PK",
+        "value:TEXT NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_app_settings_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "audit_logs",
+      "rows": 32105,
+      "columns": [
+        "id:INTEGER PK",
+        "actor:TEXT NOT NULL",
+        "actor_kind:TEXT NOT NULL",
+        "action:TEXT NOT NULL",
+        "target:TEXT",
+        "diff:TEXT",
+        "ip:TEXT",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "audit_logs_action_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "action",
+            "id"
+          ]
+        },
+        {
+          "name": "audit_logs_actor_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "actor"
+          ]
+        },
+        {
+          "name": "audit_logs_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "auth_tokens",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "purpose:TEXT NOT NULL",
+        "token_hash:TEXT NOT NULL",
+        "expires_at:BIGINT NOT NULL",
+        "consumed_at:BIGINT",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "auth_tokens_hash_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "auth_tokens_user_purpose_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "purpose",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_auth_tokens_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "categories",
+      "rows": 255,
+      "columns": [
+        "id:TEXT PK",
+        "anchor:TEXT NOT NULL",
+        "parent_id:TEXT",
+        "title:TEXT NOT NULL",
+        "title_en:TEXT",
+        "description:TEXT",
+        "icon:TEXT",
+        "enabled:INTEGER NOT NULL",
+        "sort:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "source:TEXT",
+        "alt_labels:TEXT NOT NULL",
+        "related_categories:TEXT NOT NULL",
+        "slug:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "idx_categories_parent_sort",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "parent_id",
+            "sort"
+          ]
+        },
+        {
+          "name": "categories_root_title_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "title"
+          ]
+        },
+        {
+          "name": "categories_child_title_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "parent_id",
+            "title"
+          ]
+        },
+        {
+          "name": "categories_slug_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "categories_parent_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "parent_id"
+          ]
+        },
+        {
+          "name": "categories_anchor_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "anchor"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_categories_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "category_remaps",
+      "rows": 1928,
+      "columns": [
+        "id:TEXT PK",
+        "batch_id:TEXT NOT NULL",
+        "site_id:TEXT NOT NULL",
+        "field:TEXT NOT NULL",
+        "old_id:TEXT",
+        "old_title:TEXT",
+        "old_parent_title:TEXT",
+        "new_leaf_id:TEXT",
+        "strategy:TEXT NOT NULL",
+        "old_deleted_at:INTEGER",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "category_remaps_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "category_remaps_batch_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "batch_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_category_remaps_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "collection_items",
+      "rows": 95,
+      "columns": [
+        "collection_id:TEXT NOT NULL",
+        "site_id:TEXT NOT NULL",
+        "sort:INTEGER NOT NULL",
+        "note:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "collection_items_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "collection_items_col_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "collection_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "collections",
+      "rows": 16,
+      "columns": [
+        "id:TEXT PK",
+        "slug:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "description:TEXT",
+        "kind:TEXT NOT NULL",
+        "icon:TEXT",
+        "sort:INTEGER NOT NULL",
+        "enabled:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "collections_slug_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_collections_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "comparison_snapshot_shares",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "snapshot_id:TEXT NOT NULL",
+        "owner_identity:TEXT NOT NULL",
+        "slug:TEXT NOT NULL",
+        "published_fields:TEXT NOT NULL",
+        "published_json:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "snapshot_shares_owner_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_identity"
+          ]
+        },
+        {
+          "name": "snapshot_shares_slug_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_comparison_snapshot_shares_3",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_comparison_snapshot_shares_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "snapshot_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_comparison_snapshot_shares_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "comparison_snapshots",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "owner_identity:TEXT NOT NULL",
+        "site_ids:TEXT NOT NULL",
+        "snapshot_json:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "comparison_snapshots_owner_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_comparison_snapshots_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "crawl_ai_moderation_decisions",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "candidate_id:TEXT NOT NULL",
+        "decision_source:TEXT NOT NULL",
+        "mode:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "verdict:TEXT",
+        "confidence:DOUBLE PRECISION",
+        "quality_score:INTEGER",
+        "risks_json:TEXT NOT NULL",
+        "reasons_json:TEXT NOT NULL",
+        "model:TEXT",
+        "policy_version:TEXT",
+        "actor:TEXT",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_ai_decisions_source_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "decision_source",
+            "created_at"
+          ]
+        },
+        {
+          "name": "crawl_ai_decisions_time_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "crawl_ai_decisions_candidate_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "candidate_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_ai_moderation_decisions_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "crawl_moderation_gold_annotations",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "case_id:TEXT NOT NULL",
+        "annotator_id:TEXT NOT NULL",
+        "label:TEXT NOT NULL",
+        "risk:BOOLEAN NOT NULL",
+        "evidence:TEXT NOT NULL",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_gold_annotations_case_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "case_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_moderation_gold_annotations_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "case_id",
+            "annotator_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_moderation_gold_annotations_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "crawl_moderation_gold_cases",
+          "from": "case_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "crawl_moderation_gold_assignments",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "case_id:TEXT NOT NULL",
+        "annotator_id:TEXT NOT NULL",
+        "slot:INTEGER NOT NULL",
+        "status:TEXT NOT NULL",
+        "lease_expires_at:BIGINT NOT NULL",
+        "created_at:BIGINT NOT NULL",
+        "claimed_at:BIGINT NOT NULL",
+        "completed_at:BIGINT"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_gold_assignments_active_annotator_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "case_id",
+            "annotator_id"
+          ]
+        },
+        {
+          "name": "crawl_gold_assignments_active_slot_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "case_id",
+            "slot"
+          ]
+        },
+        {
+          "name": "crawl_gold_assignments_case_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "case_id",
+            "status",
+            "slot"
+          ]
+        },
+        {
+          "name": "crawl_gold_assignments_annotator_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "annotator_id",
+            "status",
+            "lease_expires_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_moderation_gold_assignments_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "crawl_moderation_gold_cases",
+          "from": "case_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "crawl_moderation_gold_cases",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "source_fingerprint:TEXT NOT NULL",
+        "title:TEXT",
+        "description:TEXT",
+        "category:TEXT",
+        "sanitized_excerpt:TEXT",
+        "status:TEXT NOT NULL",
+        "final_label:TEXT",
+        "final_risk:BOOLEAN",
+        "adjudicator_id:TEXT",
+        "adjudication_reason:TEXT",
+        "created_by:TEXT NOT NULL",
+        "created_at:BIGINT NOT NULL",
+        "updated_at:BIGINT NOT NULL",
+        "adjudicated_at:BIGINT"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_gold_candidate_source_unique_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "source_fingerprint"
+          ]
+        },
+        {
+          "name": "crawl_gold_cases_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_moderation_gold_cases_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "crawl_moderation_model_evaluations",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "model:TEXT NOT NULL",
+        "dataset_version:TEXT NOT NULL",
+        "sample_size:INTEGER NOT NULL",
+        "metrics_json:TEXT NOT NULL",
+        "created_by:TEXT NOT NULL",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_moderation_model_eval_dataset_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "dataset_version",
+            "created_at"
+          ]
+        },
+        {
+          "name": "crawl_moderation_model_eval_model_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "model",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_moderation_model_evaluations_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "crawl_sources",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "url:TEXT NOT NULL",
+        "kind:TEXT NOT NULL",
+        "enabled:INTEGER NOT NULL",
+        "priority:INTEGER NOT NULL",
+        "interval_ms:INTEGER NOT NULL",
+        "next_run_at:INTEGER NOT NULL",
+        "last_run_at:INTEGER",
+        "last_status:TEXT",
+        "last_error:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_sources_enabled_next_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "enabled",
+            "next_run_at"
+          ]
+        },
+        {
+          "name": "crawl_sources_url_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "url"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_sources_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "crawl_tasks",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "url:TEXT NOT NULL",
+        "canonical_url:TEXT NOT NULL",
+        "host:TEXT NOT NULL",
+        "source:TEXT NOT NULL",
+        "payload_json:TEXT",
+        "status:TEXT NOT NULL",
+        "priority:INTEGER NOT NULL",
+        "attempts:INTEGER NOT NULL",
+        "max_attempts:INTEGER NOT NULL",
+        "next_run_at:BIGINT NOT NULL",
+        "lease_owner:TEXT",
+        "lease_expires_at:BIGINT",
+        "last_error:TEXT",
+        "created_at:BIGINT NOT NULL",
+        "updated_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "crawl_tasks_host_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "host",
+            "status"
+          ]
+        },
+        {
+          "name": "crawl_tasks_due_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "next_run_at",
+            "priority",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_tasks_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "canonical_url"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_crawl_tasks_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "daily_briefs",
+      "rows": 25,
+      "columns": [
+        "date:TEXT PK",
+        "generated_at:INTEGER NOT NULL",
+        "opening:TEXT NOT NULL",
+        "opening_mode:TEXT NOT NULL",
+        "payload:TEXT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_daily_briefs_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "date"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "data_version",
+      "rows": 1,
+      "columns": [
+        "id:INTEGER PK",
+        "version:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "drama_check_states",
+      "rows": 0,
+      "columns": [
+        "user_id:TEXT NOT NULL PK",
+        "drama_key:TEXT NOT NULL PK",
+        "latest_episode:INTEGER",
+        "last_checked_at:INTEGER NOT NULL",
+        "last_error:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "drama_check_states_drama_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "drama_key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_drama_check_states_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "user_id",
+            "drama_key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "embeddings",
+      "rows": 6082,
+      "columns": [
+        "site_id:TEXT PK",
+        "model:TEXT NOT NULL",
+        "dim:INTEGER NOT NULL",
+        "vector:BLOB",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "embeddings_model_dim_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "model",
+            "dim",
+            "site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_embeddings_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "events",
+      "rows": 5038,
+      "columns": [
+        "id:INTEGER PK",
+        "kind:TEXT NOT NULL",
+        "site_id:TEXT",
+        "query:TEXT",
+        "category_id:TEXT",
+        "meta:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "identity:TEXT",
+        "event_id:TEXT",
+        "event_day:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "events_event_id_null_site_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "kind",
+            "event_id"
+          ]
+        },
+        {
+          "name": "events_identity_query_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "query",
+            "site_id"
+          ]
+        },
+        {
+          "name": "events_event_id_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "kind",
+            "site_id",
+            "event_id",
+            "event_day"
+          ]
+        },
+        {
+          "name": "events_identity_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "events_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity"
+          ]
+        },
+        {
+          "name": "events_search_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "kind",
+            "created_at",
+            "query"
+          ]
+        },
+        {
+          "name": "events_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "events_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "events_kind_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "kind"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "exam_follows",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "exam_id:TEXT NOT NULL",
+        "checked_json:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "deleted_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "exam_follows_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "exam_follows_user_exam_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "exam_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_exam_follows_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "favorite_folders",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "name:TEXT NOT NULL",
+        "sort:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "favorite_folders_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_favorite_folders_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "favorites",
+      "rows": 66,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "site_id:TEXT NOT NULL",
+        "folder_id:TEXT",
+        "note:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "deleted_at:INTEGER",
+        "tags:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "favorites_user_folder_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "folder_id"
+          ]
+        },
+        {
+          "name": "favorites_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "favorites_user_updated_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "updated_at"
+          ]
+        },
+        {
+          "name": "favorites_user_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "favorites_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "favorites_user_site_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_favorites_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "health_checks",
+      "rows": 15024,
+      "columns": [
+        "id:INTEGER PK",
+        "site_id:TEXT NOT NULL",
+        "checked_at:INTEGER NOT NULL",
+        "ok:INTEGER NOT NULL",
+        "http_status:INTEGER",
+        "latency_ms:INTEGER",
+        "redirect_to:TEXT",
+        "error:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "health_checks_checked_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "checked_at"
+          ]
+        },
+        {
+          "name": "health_checks_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "hotlist_entries",
+      "rows": 277,
+      "columns": [
+        "source:TEXT NOT NULL PK",
+        "rank:INTEGER NOT NULL PK",
+        "title:TEXT NOT NULL",
+        "url:TEXT NOT NULL",
+        "hot_value:INTEGER",
+        "hot_label:TEXT",
+        "fetched_at:INTEGER NOT NULL",
+        "summary:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "hotlist_entries_source_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "source"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hotlist_entries_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "source",
+            "rank"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "hotlist_sources",
+      "rows": 6,
+      "columns": [
+        "source:TEXT PK",
+        "status:TEXT NOT NULL",
+        "last_ok_at:INTEGER",
+        "last_attempt_at:INTEGER",
+        "last_error:TEXT",
+        "item_count:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_hotlist_sources_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "source"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "idempotency",
+      "rows": 0,
+      "columns": [
+        "key:TEXT PK",
+        "response:TEXT",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_idempotency_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "identity_aliases",
+      "rows": 41,
+      "columns": [
+        "alias:TEXT PK",
+        "canonical:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "identity_aliases_canonical_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "canonical"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_identity_aliases_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "alias"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "identity_merges",
+      "rows": 41,
+      "columns": [
+        "id:TEXT PK",
+        "source:TEXT NOT NULL",
+        "target:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "stats:TEXT",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "identity_merges_pair_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "source",
+            "target"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_identity_merges_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "jobs",
+      "rows": 2228,
+      "columns": [
+        "id:TEXT PK",
+        "kind:TEXT NOT NULL",
+        "payload:TEXT",
+        "status:TEXT NOT NULL",
+        "attempts:INTEGER NOT NULL",
+        "error:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "next_run_at:INTEGER",
+        "progress_done:INTEGER NOT NULL",
+        "progress_total:INTEGER NOT NULL",
+        "duration_ms:INTEGER NOT NULL",
+        "run_token:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "jobs_status_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "jobs_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "jobs_next_run_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "next_run_at"
+          ]
+        },
+        {
+          "name": "jobs_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_jobs_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "llm_model_prices",
+      "rows": 0,
+      "columns": [
+        "model:TEXT PK",
+        "prompt_per_1k_rmb:REAL NOT NULL",
+        "completion_per_1k_rmb:REAL NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_llm_model_prices_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "model"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "llm_quota_reservations",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "identity:TEXT",
+        "source:TEXT NOT NULL",
+        "reserved_calls:INTEGER NOT NULL",
+        "reserved_tokens:INTEGER NOT NULL",
+        "expires_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "llm_quota_res_source_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "source",
+            "expires_at"
+          ]
+        },
+        {
+          "name": "llm_quota_res_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "expires_at"
+          ]
+        },
+        {
+          "name": "llm_quota_res_expiry_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "expires_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_llm_quota_reservations_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "llm_usage",
+      "rows": 248,
+      "columns": [
+        "id:TEXT PK",
+        "scenario:TEXT NOT NULL",
+        "source:TEXT NOT NULL",
+        "model:TEXT NOT NULL",
+        "identity:TEXT",
+        "prompt_tokens:INTEGER NOT NULL",
+        "completion_tokens:INTEGER NOT NULL",
+        "latency_ms:INTEGER NOT NULL",
+        "ok:INTEGER NOT NULL",
+        "error_code:TEXT",
+        "thinking:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "cost_rmb:REAL",
+        "prompt_price_per_1k:REAL",
+        "completion_price_per_1k:REAL",
+        "price_source:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "llm_usage_identity_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "llm_usage_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "llm_usage_source_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "source",
+            "created_at"
+          ]
+        },
+        {
+          "name": "llm_usage_scenario_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "scenario",
+            "created_at"
+          ]
+        },
+        {
+          "name": "llm_usage_time_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_llm_usage_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "migration_failures",
+      "rows": 5,
+      "columns": [
+        "id:TEXT PK",
+        "step:TEXT NOT NULL",
+        "error:TEXT NOT NULL",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_migration_failures_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "news_items",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "title:TEXT NOT NULL",
+        "summary:TEXT NOT NULL",
+        "source_url:TEXT",
+        "published_at:INTEGER NOT NULL",
+        "tags:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "derived_from:TEXT",
+        "site_ids:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "news_items_derived_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "derived_from",
+            null
+          ]
+        },
+        {
+          "name": "news_items_published_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "published_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_news_items_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "notification_outbox",
+      "rows": 136,
+      "columns": [
+        "id:TEXT PK",
+        "identity:TEXT NOT NULL",
+        "channel:TEXT NOT NULL",
+        "kind:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "body:TEXT",
+        "status:TEXT NOT NULL",
+        "attempts:INTEGER NOT NULL",
+        "next_attempt_at:BIGINT",
+        "last_error:TEXT",
+        "created_at:BIGINT NOT NULL",
+        "delivered_at:BIGINT",
+        "link:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "notification_outbox_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "notification_outbox_due_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "next_attempt_at",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notification_outbox_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "notifications",
+      "rows": 137,
+      "columns": [
+        "id:TEXT PK",
+        "identity:TEXT NOT NULL",
+        "kind:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "body:TEXT",
+        "read_at:INTEGER",
+        "created_at:INTEGER NOT NULL",
+        "link:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "notifications_identity_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notifications_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_author_profiles",
+      "rows": 0,
+      "columns": [
+        "owner_key:TEXT PK",
+        "display_name:TEXT",
+        "bio:TEXT",
+        "avatar:TEXT",
+        "links:TEXT NOT NULL",
+        "donate_url:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugin_author_profiles_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "owner_key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_embeddings",
+      "rows": 77,
+      "columns": [
+        "slug:TEXT PK",
+        "model:TEXT NOT NULL",
+        "dim:INTEGER NOT NULL",
+        "vector:BLOB",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugin_embeddings_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "slug"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_installs",
+      "rows": 50,
+      "columns": [
+        "plugin_id:TEXT NOT NULL PK",
+        "identity:TEXT NOT NULL PK",
+        "version:TEXT NOT NULL",
+        "meta:TEXT",
+        "installed_at:INTEGER NOT NULL",
+        "removed_at:INTEGER",
+        "disabled_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "plugin_installs_plugin_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "plugin_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_installs_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "plugin_id",
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_reports",
+      "rows": 0,
+      "columns": [
+        "plugin_id:TEXT NOT NULL PK",
+        "identity:TEXT NOT NULL PK",
+        "ip:TEXT",
+        "reason:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "plugin_reports_plugin_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "plugin_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_reports_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "plugin_id",
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_review_helpful_votes",
+      "rows": 0,
+      "columns": [
+        "review_id:TEXT NOT NULL PK",
+        "identity:TEXT NOT NULL PK",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "plugin_review_helpful_votes_review_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "review_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_review_helpful_votes_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "review_id",
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_review_reports",
+      "rows": 0,
+      "columns": [
+        "review_id:TEXT NOT NULL PK",
+        "identity:TEXT NOT NULL PK",
+        "ip:TEXT",
+        "reason:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "plugin_review_reports_review_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "review_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_review_reports_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "review_id",
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_reviews",
+      "rows": 1,
+      "columns": [
+        "id:TEXT PK",
+        "plugin_id:TEXT NOT NULL",
+        "identity:TEXT NOT NULL",
+        "rating:INTEGER NOT NULL",
+        "title:TEXT",
+        "content:TEXT",
+        "installed_version:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "report_count:INTEGER NOT NULL",
+        "moderation_note:TEXT",
+        "moderated_at:INTEGER",
+        "moderated_by:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "author_reply:TEXT",
+        "author_replied_at:INTEGER",
+        "helpful_count:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "plugin_reviews_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status"
+          ]
+        },
+        {
+          "name": "plugin_reviews_plugin_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "plugin_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_reviews_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "plugin_id",
+            "identity"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_reviews_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_stars",
+      "rows": 2,
+      "columns": [
+        "plugin_id:TEXT NOT NULL PK",
+        "identity:TEXT NOT NULL PK",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugin_stars_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "plugin_id",
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugin_versions",
+      "rows": 257,
+      "columns": [
+        "id:TEXT PK",
+        "plugin_id:TEXT NOT NULL",
+        "version:TEXT NOT NULL",
+        "manifest:TEXT NOT NULL",
+        "changelog:TEXT",
+        "checksum:TEXT NOT NULL",
+        "published_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "plugin_versions_plugin_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "plugin_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_versions_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "plugin_id",
+            "version"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugin_versions_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins",
+      "rows": 77,
+      "columns": [
+        "id:TEXT PK",
+        "slug:TEXT NOT NULL",
+        "kind:TEXT NOT NULL",
+        "name:TEXT NOT NULL",
+        "description:TEXT NOT NULL",
+        "icon:TEXT",
+        "tags:TEXT NOT NULL",
+        "author:TEXT",
+        "author_kind:TEXT",
+        "license:TEXT",
+        "homepage:TEXT",
+        "version:TEXT NOT NULL",
+        "manifest:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "review_note:TEXT",
+        "reviewed_at:INTEGER",
+        "source:TEXT NOT NULL",
+        "install_count:INTEGER NOT NULL",
+        "star_count:INTEGER NOT NULL",
+        "report_count:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "published_at:INTEGER",
+        "owner_identity:TEXT",
+        "owner_key:TEXT",
+        "featured:INTEGER NOT NULL",
+        "featured_rank:INTEGER NOT NULL",
+        "pending_changelog:TEXT",
+        "pending_version:TEXT",
+        "pending_manifest:TEXT",
+        "author_verified:INTEGER NOT NULL",
+        "forked_from_slug:TEXT",
+        "remix_count:INTEGER NOT NULL",
+        "rejected_version:TEXT",
+        "rejected_manifest:TEXT",
+        "rejected_changelog:TEXT",
+        "rejected_prev_status:TEXT",
+        "rejected_at:INTEGER",
+        "rejected_note:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "plugins_owner_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_identity"
+          ]
+        },
+        {
+          "name": "plugins_featured_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "featured"
+          ]
+        },
+        {
+          "name": "plugins_owner_key_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_key"
+          ]
+        },
+        {
+          "name": "plugins_kind_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "kind"
+          ]
+        },
+        {
+          "name": "plugins_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status"
+          ]
+        },
+        {
+          "name": "plugins_slug_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_plugins_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins_vec_chunks",
+      "rows": 1,
+      "columns": [
+        "chunk_id:INTEGER PK",
+        "size:INTEGER NOT NULL",
+        "validity:BLOB NOT NULL",
+        "rowids:BLOB NOT NULL"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins_vec_info",
+      "rows": 4,
+      "columns": [
+        "key:TEXT PK",
+        "value:ANY"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugins_vec_info_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins_vec_metadatachunks00",
+      "rows": 1,
+      "columns": [
+        "rowid: PK",
+        "data:BLOB NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugins_vec_metadatachunks00_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "rowid"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins_vec_metadatatext00",
+      "rows": 77,
+      "columns": [
+        "rowid: PK",
+        "data:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugins_vec_metadatatext00_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "rowid"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins_vec_rowids",
+      "rows": 77,
+      "columns": [
+        "rowid:INTEGER PK",
+        "id:",
+        "chunk_id:INTEGER",
+        "chunk_offset:INTEGER"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "plugins_vec_vector_chunks00",
+      "rows": 1,
+      "columns": [
+        "rowid: PK",
+        "vectors:BLOB NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_plugins_vec_vector_chunks00_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "rowid"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "public_pages",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "slug:TEXT NOT NULL",
+        "owner_identity:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "description:TEXT",
+        "folder_id:TEXT",
+        "status:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "public_pages_owner_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_identity"
+          ]
+        },
+        {
+          "name": "public_pages_slug_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_public_pages_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "revoked_users",
+      "rows": 0,
+      "columns": [
+        "user_id:TEXT PK",
+        "revoked_before:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_revoked_users_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "scene_favorites",
+      "rows": 0,
+      "columns": [
+        "identity:TEXT NOT NULL PK",
+        "scene_id:TEXT NOT NULL PK",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "scene_favorites_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_scene_favorites_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "identity",
+            "scene_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "scene_generated",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "query:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "description:TEXT NOT NULL",
+        "steps:TEXT NOT NULL",
+        "mode:TEXT NOT NULL",
+        "created_by:TEXT",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "scene_generated_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_scene_generated_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "scene_submissions",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "identity:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "description:TEXT",
+        "steps:TEXT NOT NULL",
+        "scene_id:TEXT",
+        "status:TEXT NOT NULL",
+        "xp_awarded:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "scene_submissions_scene_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "scene_id"
+          ]
+        },
+        {
+          "name": "scene_submissions_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_scene_submissions_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "screenshot_captures",
+      "rows": 0,
+      "columns": [
+        "site_id:TEXT PK",
+        "status:TEXT NOT NULL",
+        "asset_key:TEXT",
+        "bytes:INTEGER",
+        "width:INTEGER",
+        "height:INTEGER",
+        "error:TEXT",
+        "attempts:INTEGER NOT NULL",
+        "failures:INTEGER NOT NULL",
+        "captured_at:INTEGER",
+        "last_attempt_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "screenshot_captures_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "last_attempt_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_screenshot_captures_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "search_history",
+      "rows": 247,
+      "columns": [
+        "id:INTEGER PK",
+        "user_id:TEXT NOT NULL",
+        "query:TEXT NOT NULL",
+        "result_count:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "search_history_user_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "search_history_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "search_history_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "session",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "expires_at:INTEGER NOT NULL",
+        "token:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "ip_address:TEXT",
+        "user_agent:TEXT",
+        "user_id:TEXT NOT NULL",
+        "sid:TEXT",
+        "issued_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "ba_session_user_id_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_session_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "token"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_session_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "user",
+          "from": "user_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "sessions",
+      "rows": 37,
+      "columns": [
+        "token:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "expires_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "user_agent:TEXT",
+        "revoked_at:INTEGER",
+        "last_seen_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sessions_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "token"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "short_links",
+      "rows": 1,
+      "columns": [
+        "code:TEXT PK",
+        "target:TEXT NOT NULL",
+        "plugin_slug:TEXT",
+        "clicks:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_short_links_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "code"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_archives",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "site_id:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "url:TEXT NOT NULL",
+        "excerpt:TEXT",
+        "read_time_minutes:INTEGER NOT NULL",
+        "html_content:TEXT NOT NULL",
+        "byte_size:INTEGER NOT NULL",
+        "tags:TEXT NOT NULL",
+        "captured_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_archives_captured_at_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "captured_at"
+          ]
+        },
+        {
+          "name": "site_archives_site_id_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_archives_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_discovery_candidates",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "url:TEXT NOT NULL",
+        "canonical_url:TEXT NOT NULL",
+        "title:TEXT",
+        "description:TEXT",
+        "category_id:TEXT",
+        "tags_json:TEXT NOT NULL",
+        "source:TEXT NOT NULL",
+        "confidence:DOUBLE PRECISION",
+        "evidence_json:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "site_id:TEXT",
+        "discovered_at:BIGINT NOT NULL",
+        "last_seen_at:BIGINT NOT NULL",
+        "reviewed_at:BIGINT",
+        "reviewed_by:TEXT",
+        "rejection_reason:TEXT",
+        "updated_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_discovery_candidates_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "site_discovery_candidates_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "discovered_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_discovery_candidates_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "canonical_url"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_discovery_candidates_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_facets",
+      "rows": 9751,
+      "columns": [
+        "site_id:TEXT NOT NULL PK",
+        "facet_key:TEXT NOT NULL PK",
+        "facet_value:TEXT NOT NULL PK"
+      ],
+      "indexes": [
+        {
+          "name": "site_facets_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "site_facets_key_val_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "facet_key",
+            "facet_value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_facets_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "site_id",
+            "facet_key",
+            "facet_value"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_id_aliases",
+      "rows": 129,
+      "columns": [
+        "old_site_id:TEXT PK",
+        "canonical_site_id:TEXT NOT NULL",
+        "old_title:TEXT",
+        "old_url:TEXT",
+        "reason:TEXT",
+        "merged_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_id_aliases_canonical_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "canonical_site_id"
+          ]
+        },
+        {
+          "name": "idx_site_id_aliases_canonical",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "canonical_site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_id_aliases_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "old_site_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_prices",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "owner_identity:TEXT NOT NULL",
+        "site_id:TEXT NOT NULL",
+        "amount_minor:INTEGER NOT NULL",
+        "currency:TEXT NOT NULL",
+        "period:TEXT NOT NULL",
+        "free_tier_limit:TEXT",
+        "source_type:TEXT NOT NULL",
+        "source_url:TEXT",
+        "verified_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_prices_owner_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "owner_identity",
+            "site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_prices_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "owner_identity",
+            "site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_prices_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_radar",
+      "rows": 6,
+      "columns": [
+        "site_id:TEXT PK",
+        "payload:TEXT NOT NULL",
+        "model:TEXT NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_site_radar_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_relations",
+      "rows": 32,
+      "columns": [
+        "id:TEXT PK",
+        "source_site_id:TEXT NOT NULL",
+        "target_site_id:TEXT",
+        "target_title:TEXT NOT NULL",
+        "target_url:TEXT NOT NULL",
+        "relation_type:TEXT NOT NULL",
+        "is_free_or_open_source:INTEGER NOT NULL",
+        "note:TEXT",
+        "confidence:REAL NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_relations_type_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "relation_type"
+          ]
+        },
+        {
+          "name": "site_relations_target_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "target_site_id"
+          ]
+        },
+        {
+          "name": "site_relations_source_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "source_site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_relations_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "site_reports",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "site_id:TEXT NOT NULL",
+        "kinds:TEXT NOT NULL",
+        "detail:TEXT NOT NULL",
+        "contact:TEXT",
+        "source:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_reports_status_created_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "site_reports_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_site_reports_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "sites",
+          "from": "site_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "site_tags",
+      "rows": 8173,
+      "columns": [
+        "site_id:TEXT NOT NULL",
+        "tag_id:TEXT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "site_tags_unique_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "site_id",
+            "tag_id"
+          ]
+        },
+        {
+          "name": "site_tags_tag_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "tag_id"
+          ]
+        },
+        {
+          "name": "site_tags_site_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites",
+      "rows": 6962,
+      "columns": [
+        "id:TEXT PK",
+        "url:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "title_en:TEXT",
+        "description:TEXT",
+        "description_en:TEXT",
+        "icon_key:TEXT",
+        "screenshot_key:TEXT",
+        "category_id:TEXT NOT NULL",
+        "sub_category_id:TEXT",
+        "status:TEXT NOT NULL",
+        "enabled:INTEGER NOT NULL",
+        "sort:INTEGER NOT NULL",
+        "weight:REAL NOT NULL",
+        "featured:INTEGER NOT NULL",
+        "source:TEXT",
+        "fts_tokens:TEXT NOT NULL",
+        "pinyin_full:TEXT NOT NULL",
+        "pinyin_initials:TEXT NOT NULL",
+        "http_status:INTEGER",
+        "health_ok:INTEGER",
+        "latency_ms:INTEGER",
+        "redirect_to:TEXT",
+        "health_error:TEXT",
+        "last_checked_at:INTEGER",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "visit_count:INTEGER NOT NULL",
+        "last_visited_at:INTEGER",
+        "trend_score:REAL NOT NULL",
+        "deleted_at:INTEGER",
+        "metadata:TEXT",
+        "consecutive_failures:INTEGER NOT NULL",
+        "popularity_score:REAL NOT NULL",
+        "popularity_source:TEXT",
+        "popularity_pin:INTEGER NOT NULL",
+        "url_key:TEXT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sites_newest_active_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "sites_default_browse_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "popularity_score",
+            "sort",
+            "trend_score",
+            "id"
+          ]
+        },
+        {
+          "name": "sites_url_key_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "url_key"
+          ]
+        },
+        {
+          "name": "sites_sub_category_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "sub_category_id"
+          ]
+        },
+        {
+          "name": "sites_patrol_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "deleted_at",
+            "enabled",
+            "last_checked_at",
+            "created_at"
+          ]
+        },
+        {
+          "name": "idx_sites_cat_status",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "category_id",
+            "status"
+          ]
+        },
+        {
+          "name": "sites_enabled_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "deleted_at",
+            "enabled",
+            "status"
+          ]
+        },
+        {
+          "name": "sites_browse_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "deleted_at",
+            "enabled",
+            "featured",
+            "trend_score"
+          ]
+        },
+        {
+          "name": "sites_url_uniq_v2",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "url"
+          ]
+        },
+        {
+          "name": "sites_hot_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "enabled",
+            "trend_score"
+          ]
+        },
+        {
+          "name": "sites_source_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "source",
+            "status"
+          ]
+        },
+        {
+          "name": "sites_deleted_at_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "deleted_at"
+          ]
+        },
+        {
+          "name": "sites_pinyin_initials_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "pinyin_initials"
+          ]
+        },
+        {
+          "name": "sites_pinyin_full_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "pinyin_full"
+          ]
+        },
+        {
+          "name": "sites_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status"
+          ]
+        },
+        {
+          "name": "sites_category_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "category_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_sites_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_fts_config",
+      "rows": 1,
+      "columns": [
+        "k: NOT NULL PK",
+        "v:"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_fts_config_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "k"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_fts_data",
+      "rows": 1669,
+      "columns": [
+        "id:INTEGER PK",
+        "block:BLOB"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_fts_docsize",
+      "rows": 6962,
+      "columns": [
+        "id:INTEGER PK",
+        "sz:BLOB"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_fts_idx",
+      "rows": 1621,
+      "columns": [
+        "segid: NOT NULL PK",
+        "term: NOT NULL PK",
+        "pgno:"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_fts_idx_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "segid",
+            "term"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_substr_config",
+      "rows": 1,
+      "columns": [
+        "k: NOT NULL PK",
+        "v:"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_substr_config_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "k"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_substr_data",
+      "rows": 1517,
+      "columns": [
+        "id:INTEGER PK",
+        "block:BLOB"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_substr_docsize",
+      "rows": 6962,
+      "columns": [
+        "id:INTEGER PK",
+        "sz:BLOB"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_substr_idx",
+      "rows": 1399,
+      "columns": [
+        "segid: NOT NULL PK",
+        "term: NOT NULL PK",
+        "pgno:"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_substr_idx_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "segid",
+            "term"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_vec_chunks",
+      "rows": 9,
+      "columns": [
+        "chunk_id:INTEGER PK",
+        "size:INTEGER NOT NULL",
+        "validity:BLOB NOT NULL",
+        "rowids:BLOB NOT NULL"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_vec_info",
+      "rows": 4,
+      "columns": [
+        "key:TEXT PK",
+        "value:ANY"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_vec_info_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_vec_metadatachunks00",
+      "rows": 9,
+      "columns": [
+        "rowid: PK",
+        "data:BLOB NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_vec_metadatachunks00_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "rowid"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_vec_metadatatext00",
+      "rows": 6082,
+      "columns": [
+        "rowid: PK",
+        "data:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_vec_metadatatext00_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "rowid"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_vec_rowids",
+      "rows": 6082,
+      "columns": [
+        "rowid:INTEGER PK",
+        "id:",
+        "chunk_id:INTEGER",
+        "chunk_offset:INTEGER"
+      ],
+      "indexes": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "sites_vec_vector_chunks00",
+      "rows": 9,
+      "columns": [
+        "rowid: PK",
+        "vectors:BLOB NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_sites_vec_vector_chunks00_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "rowid"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "submission_owners",
+      "rows": 0,
+      "columns": [
+        "site_id:TEXT PK",
+        "identity:TEXT NOT NULL",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "submission_owners_identity_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_submission_owners_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "sites",
+          "from": "site_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "submission_reviews",
+      "rows": 0,
+      "columns": [
+        "site_id:TEXT PK",
+        "review_status:TEXT NOT NULL",
+        "reason:TEXT NOT NULL",
+        "reviewer_note:TEXT",
+        "reviewed_at:BIGINT NOT NULL",
+        "created_at:BIGINT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "submission_reviews_reviewed_at_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "reviewed_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_submission_reviews_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "site_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "sites",
+          "from": "site_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "system_states",
+      "rows": 36,
+      "columns": [
+        "key:TEXT PK",
+        "value:TEXT NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_system_states_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "key"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "tag_aliases",
+      "rows": 177,
+      "columns": [
+        "alias:TEXT PK",
+        "tag_id:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "tag_aliases_tag_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "tag_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tag_aliases_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "alias"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "tags",
+      "rows": 2692,
+      "columns": [
+        "id:TEXT PK",
+        "name:TEXT NOT NULL",
+        "slug:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "group_name:TEXT NOT NULL",
+        "color:TEXT",
+        "description:TEXT"
+      ],
+      "indexes": [
+        {
+          "name": "tags_name_uniq",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "name"
+          ]
+        },
+        {
+          "name": "tags_name_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "name"
+          ]
+        },
+        {
+          "name": "tags_slug_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "slug"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "taxonomy_proposals",
+      "rows": 422,
+      "columns": [
+        "id:TEXT PK",
+        "kind:TEXT NOT NULL",
+        "target_id:TEXT NOT NULL",
+        "target_title:TEXT",
+        "current_value:TEXT",
+        "suggested_value:TEXT NOT NULL",
+        "confidence:REAL NOT NULL",
+        "reason:TEXT NOT NULL",
+        "status:TEXT NOT NULL",
+        "meta:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "applied_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "taxonomy_proposals_target_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "target_id"
+          ]
+        },
+        {
+          "name": "taxonomy_proposals_kind_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "kind"
+          ]
+        },
+        {
+          "name": "taxonomy_proposals_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_taxonomy_proposals_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user",
+      "rows": 3,
+      "columns": [
+        "id:TEXT PK",
+        "name:TEXT NOT NULL",
+        "email:TEXT NOT NULL",
+        "email_verified:INTEGER NOT NULL",
+        "image:TEXT",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "password_version:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_2",
+          "unique": true,
+          "origin": "u",
+          "cols": [
+            "email"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_user_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_custom_sites",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "url:TEXT NOT NULL",
+        "note:TEXT",
+        "sort_order:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "user_custom_sites_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "sort_order",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_user_custom_sites_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_import_vault_conflict_snapshots",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "envelope:TEXT NOT NULL",
+        "revision:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "import_vault_conflict_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_user_import_vault_conflict_snapshots_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_import_vault_sync",
+      "rows": 0,
+      "columns": [
+        "user_id:TEXT PK",
+        "envelope:TEXT NOT NULL",
+        "envelope_version:INTEGER NOT NULL",
+        "revision:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "deleted_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_import_vault_sync_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_llm_configs",
+      "rows": 0,
+      "columns": [
+        "identity:TEXT PK",
+        "provider:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_llm_configs_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_profiles",
+      "rows": 185,
+      "columns": [
+        "user_id:TEXT PK",
+        "top_categories:TEXT NOT NULL",
+        "top_tags:TEXT NOT NULL",
+        "visited_site_ids:TEXT NOT NULL",
+        "favorite_site_ids:TEXT NOT NULL",
+        "search_count:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_profiles_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_settings",
+      "rows": 1,
+      "columns": [
+        "identity:TEXT PK",
+        "personalization_enabled:INTEGER NOT NULL",
+        "favorite_signal_cutoff:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "preferences_json:TEXT NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_settings_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "identity"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_sync_state",
+      "rows": 2,
+      "columns": [
+        "identity:TEXT NOT NULL PK",
+        "domain:TEXT NOT NULL PK",
+        "last_success_at:INTEGER",
+        "last_failure_at:INTEGER",
+        "last_error_code:TEXT",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_sync_state_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "identity",
+            "domain"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_vault_sync",
+      "rows": 0,
+      "columns": [
+        "user_id:TEXT PK",
+        "payload:TEXT NOT NULL",
+        "version:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_vault_sync_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "user_workspace_blobs",
+      "rows": 2,
+      "columns": [
+        "user_id:TEXT PK",
+        "payload:TEXT NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_workspace_blobs_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "users",
+      "rows": 3,
+      "columns": [
+        "id:TEXT PK",
+        "username:TEXT NOT NULL",
+        "password_hash:TEXT NOT NULL",
+        "role:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "email:TEXT",
+        "avatar:TEXT",
+        "source:TEXT NOT NULL",
+        "email_verified:INTEGER NOT NULL",
+        "password_version:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "users_email_unique_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "email"
+          ]
+        },
+        {
+          "name": "users_username_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "verification",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "identifier:TEXT NOT NULL",
+        "value:TEXT NOT NULL",
+        "expires_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "ba_verification_identifier_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identifier"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_verification_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "video_categories",
+      "rows": 12,
+      "columns": [
+        "id:TEXT PK",
+        "title:TEXT NOT NULL",
+        "description:TEXT",
+        "icon:TEXT",
+        "enabled:INTEGER NOT NULL",
+        "sort:INTEGER NOT NULL",
+        "harvest_policy:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_video_categories_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "video_items",
+      "rows": 6036,
+      "columns": [
+        "id:TEXT PK",
+        "category_id:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "href:TEXT NOT NULL",
+        "description:TEXT",
+        "icon:TEXT",
+        "enabled:INTEGER NOT NULL",
+        "sort:INTEGER NOT NULL",
+        "platform:TEXT",
+        "external_id:TEXT",
+        "author:TEXT",
+        "duration_sec:INTEGER",
+        "published_at:TEXT",
+        "quality_score:INTEGER",
+        "freshness_score:INTEGER",
+        "health_status:TEXT",
+        "source_type:TEXT",
+        "pinned:INTEGER NOT NULL",
+        "payload:TEXT NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "video_items_external_lookup_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "platform",
+            "external_id"
+          ]
+        },
+        {
+          "name": "video_items_health_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "health_status"
+          ]
+        },
+        {
+          "name": "video_items_category_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "category_id",
+            "sort"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_video_items_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "video_replacements",
+      "rows": 5,
+      "columns": [
+        "id:TEXT PK",
+        "category_id:TEXT NOT NULL",
+        "category_title:TEXT",
+        "old_item:TEXT NOT NULL",
+        "new_item:TEXT NOT NULL",
+        "reason:TEXT",
+        "score_diff:INTEGER",
+        "trend_keyword:TEXT",
+        "rolled_back:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "video_replacements_category_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "category_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_video_replacements_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "wanted_searches",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "identity:TEXT NOT NULL",
+        "query:TEXT NOT NULL",
+        "corrected_query:TEXT",
+        "status:TEXT NOT NULL",
+        "notified_site_id:TEXT",
+        "notified_at:INTEGER",
+        "created_at:INTEGER NOT NULL"
+      ],
+      "indexes": [
+        {
+          "name": "wanted_searches_identity_status_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "status",
+            "created_at"
+          ]
+        },
+        {
+          "name": "wanted_searches_identity_query_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "identity",
+            "query"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_wanted_searches_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
+      "name": "watch_entries",
+      "rows": 0,
+      "columns": [
+        "id:TEXT PK",
+        "user_id:TEXT NOT NULL",
+        "drama_key:TEXT NOT NULL",
+        "title:TEXT NOT NULL",
+        "platform_site_id:TEXT NOT NULL",
+        "platform_title:TEXT NOT NULL",
+        "play_url:TEXT NOT NULL",
+        "icon:TEXT",
+        "episode:INTEGER NOT NULL",
+        "priority:TEXT NOT NULL",
+        "cadence:TEXT NOT NULL",
+        "remind:INTEGER NOT NULL",
+        "dismissed_on:TEXT",
+        "last_progress_at:INTEGER NOT NULL",
+        "created_at:INTEGER NOT NULL",
+        "updated_at:INTEGER NOT NULL",
+        "deleted_at:INTEGER"
+      ],
+      "indexes": [
+        {
+          "name": "watch_entries_user_idx",
+          "unique": false,
+          "origin": "c",
+          "cols": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "watch_entries_user_key_idx",
+          "unique": true,
+          "origin": "c",
+          "cols": [
+            "user_id",
+            "drama_key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_watch_entries_1",
+          "unique": true,
+          "origin": "pk",
+          "cols": [
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": []
+    }
+  ],
+  "orphanFk": [
+    {
+      "table": "account",
+      "orphans": []
+    },
+    {
+      "table": "crawl_moderation_gold_annotations",
+      "orphans": []
+    },
+    {
+      "table": "crawl_moderation_gold_assignments",
+      "orphans": []
+    },
+    {
+      "table": "session",
+      "orphans": []
+    },
+    {
+      "table": "site_reports",
+      "orphans": []
+    },
+    {
+      "table": "submission_owners",
+      "orphans": []
+    },
+    {
+      "table": "submission_reviews",
+      "orphans": []
+    }
+  ],
+  "orphanImplicit": [],
+  "duplicates": [
+    {
+      "table": "sites",
+      "keys": [
+        "id"
+      ],
+      "dupGroups": 0,
+      "rowsInvolved": 0,
+      "sample": []
+    },
+    {
+      "table": "sites",
+      "keys": [
+        "url"
+      ],
+      "dupGroups": 177,
+      "rowsInvolved": 354,
+      "sample": [
+        {
+          "url": "https://zapier.com/",
+          "c": 2
+        },
+        {
+          "url": "https://yuanbao.tencent.com/",
+          "c": 2
+        },
+        {
+          "url": "https://xinghuo.xfyun.cn/",
+          "c": 2
+        },
+        {
+          "url": "https://xiezuocat.com/",
+          "c": 2
+        },
+        {
+          "url": "https://www.voicemod.net/",
+          "c": 2
+        },
+        {
+          "url": "https://www.vals.ai/",
+          "c": 2
+        },
+        {
+          "url": "https://www.unitree.com/",
+          "c": 2
+        },
+        {
+          "url": "https://www.udio.com/",
+          "c": 2
+        },
+        {
+          "url": "https://www.udacity.com/",
+          "c": 2
+        },
+        {
+          "url": "https://www.trychroma.com/",
+          "c": 2
+        }
+      ]
+    },
+    {
+      "table": "sites",
+      "keys": [
+        "title"
+      ],
+      "dupGroups": 215,
+      "rowsInvolved": 436,
+      "sample": [
+        {
+          "title": "Prodigy",
+          "c": 3
+        },
+        {
+          "title": "Luma AI",
+          "c": 3
+        },
+        {
+          "title": "Kimi",
+          "c": 3
+        },
+        {
+          "title": "Hugging Face Papers",
+          "c": 3
+        },
+        {
+          "title": "FastGPT",
+          "c": 3
+        },
+        {
+          "title": "Coze",
+          "c": 3
+        },
+        {
+          "title": "魔搭 ModelScope",
+          "c": 2
+        },
+        {
+          "title": "雷速体育",
+          "c": 2
+        },
+        {
+          "title": "阿里云天池",
+          "c": 2
+        },
+        {
+          "title": "量子位",
+          "c": 2
+        }
+      ]
+    },
+    {
+      "table": "video_items",
+      "keys": [
+        "id"
+      ],
+      "dupGroups": 0,
+      "rowsInvolved": 0,
+      "sample": []
+    },
+    {
+      "table": "news_items",
+      "keys": [
+        "id"
+      ],
+      "dupGroups": 0,
+      "rowsInvolved": 0,
+      "sample": []
+    }
+  ],
+  "newsDerivedDup": [],
+  "news": {
+    "rows": 0,
+    "byStatus": [],
+    "derived": [],
+    "migrationRan": true,
+    "indexPublished": [
+      {
+        "name": "news_items_published_idx",
+        "sql": "CREATE INDEX news_items_published_idx ON news_items(status, published_at DESC)"
+      }
+    ],
+    "indexDerivedUniq": [
+      {
+        "name": "news_items_derived_uniq",
+        "sql": "CREATE UNIQUE INDEX news_items_derived_uniq ON news_items(derived_from, json_extract(site_ids, '$[0]')) WHERE derived_from IS NOT NULL"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "version": "20261001_column_alters",
+      "name": "全量列迁移与动态列扩容",
+      "applied_at": 1793945316423,
+      "checksum": "v1_col_alters"
+    },
+    {
+      "version": "20261010_dedupe_user_emails",
+      "name": "用户唯一邮箱清洗与多账号冲突处理",
+      "applied_at": 1793945316436,
+      "checksum": "v1_dedupe_emails"
+    },
+    {
+      "version": "20261015_site_indexes",
+      "name": "站点与事件高性能索引/部分索引迁移",
+      "applied_at": 1793945316440,
+      "checksum": "v1_site_indexes"
+    },
+    {
+      "version": "20261020_event_identity",
+      "name": "事件流身份回填与物化日桶",
+      "applied_at": 1793945316569,
+      "checksum": "v1_event_identity"
+    },
+    {
+      "version": "20261025_category_slugs",
+      "name": "分类层级 Slug 历史生成与去重",
+      "applied_at": 1793945316570,
+      "checksum": "v1_cat_slugs"
+    },
+    {
+      "version": "20261028_workspace_blobs",
+      "name": "工作区数据从 Vault 安全解耦迁移",
+      "applied_at": 1793945316571,
+      "checksum": "v1_workspace_blobs"
+    },
+    {
+      "version": "20261107_clean_taxonomy_and_duplicates",
+      "name": "类目重构、错位纠偏与存量重复站点数据清洗",
+      "applied_at": 1794031313827,
+      "checksum": "v1_clean_taxonomy_and_duplicates"
+    },
+    {
+      "version": "20261108_normalize_site_created_at",
+      "name": "站点创建时间存量数据归一（TEXT 日期串 → epoch 毫秒）",
+      "applied_at": 1794122516050,
+      "checksum": "v1_normalize_site_created_at"
+    },
+    {
+      "version": "20261113_user_sync_state",
+      "name": "同步成功/失败水位表 user_sync_state 建表",
+      "applied_at": 1794880712202,
+      "checksum": "v1_user_sync_state"
+    },
+    {
+      "version": "20261113_wanted_searches",
+      "name": "待找（零结果存为待找）建表",
+      "applied_at": 1794880712202,
+      "checksum": "v1_wanted_searches"
+    },
+    {
+      "version": "20261124_crawl_governance_tables",
+      "name": "采集候选、AI 审核账本与金标标注表建表",
+      "applied_at": 1795520976643,
+      "checksum": "v1_crawl_governance_tables"
+    },
+    {
+      "version": "20261124_crawl_sources",
+      "name": "采集来源注册表 crawl_sources 建表",
+      "applied_at": 1795520976634,
+      "checksum": "v1_crawl_sources"
+    },
+    {
+      "version": "20261124_site_reports_and_reviews",
+      "name": "站点纠错上报 site_reports 与投稿汇报 submission_reviews 补建",
+      "applied_at": 1795520976645,
+      "checksum": "v1_site_reports_and_reviews"
+    },
+    {
+      "version": "20261126_sites_patrol_idx",
+      "name": "巡检索引 sites_patrol_idx 存量库补建",
+      "applied_at": 1795692748499,
+      "checksum": "v1_sites_patrol_idx"
+    },
+    {
+      "version": "20261126_taxonomy_dedup_safety_v2",
+      "name": "重复站点无损冲突报告（默认 dry-run，不自动删除）",
+      "applied_at": 1795692748660,
+      "checksum": "v2_clean_taxonomy_and_duplicates"
+    },
+    {
+      "version": "20261127_sites_sub_category_idx",
+      "name": "sub_category_id 索引 sites_sub_category_idx 存量库补建",
+      "applied_at": 1795782984617,
+      "checksum": "v1_sites_sub_category_idx"
+    },
+    {
+      "version": "20261129_events_replay_index",
+      "name": "行为事件回放复合索引 events_identity_query_site_idx",
+      "applied_at": 1795952229317,
+      "checksum": "v1_events_replay_index"
+    },
+    {
+      "version": "20261130_user_import_vault_sync",
+      "name": "导入加密信封同步表 user_import_vault_sync 与冲突快照表建表",
+      "applied_at": 1796653586651,
+      "checksum": "v1_user_import_vault_sync"
+    },
+    {
+      "version": "20261201_events_event_id_null_site_uniq",
+      "name": "site_id IS NULL 事件幂等唯一索引 events_event_id_null_site_uniq",
+      "applied_at": 1796087517940,
+      "checksum": "v1_events_null_site_idempotency"
+    },
+    {
+      "version": "20261202_category_audit_fixes",
+      "name": "分类深审错归纠正 547 站 + SEKO 计量泵定性纠正",
+      "applied_at": 1796577090733,
+      "checksum": "v1_category_audit_fixes"
+    },
+    {
+      "version": "20261202_category_tree_restructure",
+      "name": "分类树结构调整：4 新叶 + 114 站迁移 + 5 空根删除",
+      "applied_at": 1796577090742,
+      "checksum": "v1_category_tree_restructure"
+    },
+    {
+      "version": "20261202_site_dedupe_v4",
+      "name": "站点去重 v4：变体重复合并与 url_key 守卫底座",
+      "applied_at": 1796195361912,
+      "checksum": "v1_site_dedupe_v4"
+    },
+    {
+      "version": "20261203_better_auth_account_backfill",
+      "name": "better-auth 存量账号保 id 搬迁 users→user + credential account",
+      "applied_at": 1796310301973,
+      "checksum": "v1_better_auth_account_backfill"
+    },
+    {
+      "version": "20261203_better_auth_core_tables",
+      "name": "better-auth 核心会话四表 user/session/account/verification 建表",
+      "applied_at": 1796310301969,
+      "checksum": "v1_better_auth_core_tables"
+    },
+    {
+      "version": "20261204_news_items",
+      "name": "快讯条目 news_items 建表（含 status/published_at 索引）",
+      "applied_at": 1796436745884,
+      "checksum": "v1_news_items"
+    },
+    {
+      "version": "20261204_scene_favorites",
+      "name": "场景收藏 scene_favorites 建表",
+      "applied_at": 1796362013164,
+      "checksum": "v1_scene_favorites"
+    },
+    {
+      "version": "20261204_scene_generated",
+      "name": "AI 生成场景包 scene_generated 建表",
+      "applied_at": 1796362013166,
+      "checksum": "v1_scene_generated"
+    },
+    {
+      "version": "20261204_scene_submissions",
+      "name": "场景包投稿 scene_submissions 建表",
+      "applied_at": 1796353386791,
+      "checksum": "v1_scene_submissions"
+    },
+    {
+      "version": "20261205_better_auth_stranded_backfill",
+      "name": "better-auth 滞留注册用户补搬 users→user + credential account",
+      "applied_at": 1796577090745,
+      "checksum": "v1_better_auth_stranded_backfill"
+    },
+    {
+      "version": "20261206_core_hotpath_indexes",
+      "name": "补齐核心热路径复合索引（sites/embeddings/llm_usage）",
+      "applied_at": 1796577090794,
+      "checksum": "v1_core_hotpath_indexes"
+    },
+    {
+      "version": "20261206_nav_version_column_scoped",
+      "name": "sites 导航版本号触发器收敛为列级触发",
+      "applied_at": 1796577090745,
+      "checksum": "v1_nav_version_column_scoped"
+    },
+    {
+      "version": "20261206_pg_timestamp_bigint",
+      "name": "PG 毫秒时间戳列升级为 BIGINT（watch_entries/exam_follows/drama_check_states/plugin_reviews/video_categories）",
+      "applied_at": 1796571793148,
+      "checksum": "v1_pg_timestamp_bigint"
+    },
+    {
+      "version": "20261208_news_derived_unique",
+      "name": "快讯派生批次唯一索引 news_items_derived_uniq",
+      "applied_at": 1796700479928,
+      "checksum": "v1_news_derived_unique"
+    }
+  ]
+}

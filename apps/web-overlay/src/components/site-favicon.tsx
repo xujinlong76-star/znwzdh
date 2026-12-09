@@ -1859,6 +1859,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   eager = false,
   monogramSizeClassName = 'text-xs',
 }: SiteFaviconProps) {
+  "use memo"
   const [imgError, setImgError] = useState(false)
   const [imgLoaded, setImgLoaded] = useState(false)
   const imgRef = React.useRef<HTMLImageElement | null>(null)
@@ -1872,11 +1873,13 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   }
 
   // 当有效图标地址变化时重置状态（不仅仅跟踪 icon，防止同位切换 url/title 时沿用旧的 imgLoaded）
-  const prevEffectiveIconRef = React.useRef(effectiveIcon)
-  if (prevEffectiveIconRef.current !== effectiveIcon) {
-    prevEffectiveIconRef.current = effectiveIcon
-    if (imgError) setImgError(false)
-    if (imgLoaded) setImgLoaded(false)
+  // 用 state 存上一次 effectiveIcon（渲染期调整 state 模式）而非 ref：
+  // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 第二批改写，行为等价）。
+  const [prevEffectiveIcon, setPrevEffectiveIcon] = useState(effectiveIcon)
+  if (prevEffectiveIcon !== effectiveIcon) {
+    setPrevEffectiveIcon(effectiveIcon)
+    setImgError(false)
+    setImgLoaded(false)
   }
 
   // 特殊站点图标自愈：部分站点原生返回纯白/透明矢量图，在浅色底色下对比度不足（如 Cursor 官网透明白立方体）
@@ -1905,7 +1908,8 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const shouldRenderImg = !useDefaultIcon && !imgError && Boolean(effectiveIcon) && !isKnownBadIcon(effectiveIcon)
 
   // 水合与缓存即时感知：若图片已由浏览器完成解码（或来自本地/HTTP缓存），立即置为已加载，防止依赖 onLoad 漏触发
-  const handleImgRef = React.useCallback((node: HTMLImageElement | null) => {
+  // React Compiler 第二批：原 useCallback([]) 由 Compiler 自动等价 memo 化，故删除手写版。
+  const handleImgRef = (node: HTMLImageElement | null) => {
     imgRef.current = node
     if (node && node.complete) {
       if (node.naturalWidth > 1) {
@@ -1914,7 +1918,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
         // 尚未开始加载或空像素，等待 onLoad/onError
       }
     }
-  }, [])
+  }
 
   // 2. 双层渲染架构 (Dual-Layer Architecture)：
   // 底层（Layer 1）：确定性彩色首字母/汉字徽标，常驻存在，零延迟、零灰块

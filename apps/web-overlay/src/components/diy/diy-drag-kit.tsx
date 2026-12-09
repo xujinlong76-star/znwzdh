@@ -554,7 +554,22 @@ export function DiyDragProvider({
                 ? Math.max(0, targetDisplayed.indexOf(effectiveTarget.siteId))
                 : 0
             const sourceContainerMap = new Map<string, { containerId: string; displayedIds: readonly string[] }>()
+            // 源容器列表优先用拖拽锚点的全量 displayedSiteIds：DOM 查询只能拿到
+            // 折叠渲染窗口，用窗口当全量写回会丢站（1.2/3.3 同根因）。多容器选中
+            // 时只有锚点所在容器有全量，其余容器仍用 DOM 窗口（写回层会再与已存
+            // 全量顺序合并兜底）。
+            const anchorContainerId =
+              draggedSnapshot?.containerId ?? draggedSnapshot?.sourceCategoryId ?? ''
+            const anchorFullIds =
+              draggedSnapshot?.displayedSiteIds ?? draggedSnapshot?.displayedIds ?? []
             for (const sel of getHomeDiySelectionSnapshot().selectedItems) {
+              if (sel.blockId === anchorContainerId && anchorFullIds.length > 0) {
+                sourceContainerMap.set(sel.itemId, {
+                  containerId: sel.blockId,
+                  displayedIds: anchorFullIds,
+                })
+                continue
+              }
               const containerIds = Array.from(
                 document.querySelectorAll<HTMLElement>(
                   `[data-diy-container="${CSS.escape(sel.blockId)}"][data-dnd-card]`,

@@ -21,7 +21,8 @@
  *      合规与相关性维度记为 null（不补假分），加权得分按实测温权重重归一，
  *      插件状态不变（新提交留在 pending 排队），缺席原因如实写进审核备注交人工收口。
  */
-import { guardedFetch } from "@navhub/ai";
+import { guardedFetch, isBlockedIp } from "@navhub/ai";
+import { isIP } from "node:net";
 import {
   validateAndCleanPluginManifest,
   type PluginManifest,
@@ -227,17 +228,11 @@ export function scanManifestStaticUrls(manifest: PluginManifest): ManifestStatic
     }
     try {
       const parsed = new URL(u);
-      const host = parsed.hostname.toLowerCase();
-      if (
-        host === "localhost" ||
-        host === "127.0.0.1" ||
-        host === "0.0.0.0" ||
-        host === "::1" ||
-        host.startsWith("10.") ||
-        host.startsWith("192.168.") ||
-        host.startsWith("169.254.") ||
-        /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)
-      ) {
+      const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      // IP 字面量复用 SSRF 守卫的权威网段判定，覆盖 IPv4/IPv6、映射地址、
+      // CGNAT、ULA、链路本地、NAT64、6to4、Teredo 与保留网段；不能只靠
+      // 几个 IPv4 字符串前缀，否则 IPv6 写法可绕过自动上架红线。
+      if (host === "localhost" || host.endsWith(".localhost") || (isIP(host) !== 0 && isBlockedIp(host))) {
         privateIpFound = true;
       }
     } catch {
@@ -299,13 +294,13 @@ export async function probePluginUrls(urls: string[]): Promise<{
   failedCount: number;
   inconclusiveCount: number;
   survivalRate: number;
-  results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string }>;
+  results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string | undefined }>;
 }> {
   if (urls.length === 0) {
     return { total: 0, probed: 0, okCount: 0, failedCount: 0, inconclusiveCount: 0, survivalRate: 1.0, results: [] };
   }
 
-  const results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string }> =
+  const results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string | undefined }> =
     new Array(urls.length);
 
   const probeOne = async (urlStr: string): Promise<(typeof results)[number]> => {
@@ -381,15 +376,15 @@ export async function evaluatePluginAudit(
   manifest: PluginManifest,
   options: {
     slug?: string;
-    identity?: string;
-    authorKind?: string;
+    identity?: string | undefined;
+    authorKind?: string | undefined;
     /**
      * 本次审理将决定上架状态（published 裁决）。
      * P0-1：为真时只许用平台系统模型——作者 BYOK 是作者可控端点，
      * 恒回 approve+100 分即可绕过合规/相关性审理。预检（不改状态）
      * 可保留作者自己的模型与额度。
      */
-    publishDecision?: boolean;
+    publishDecision?: boolean | undefined;
   } = {},
 ): Promise<PluginAuditResult> {
   const slug = options.slug || manifest.name;
@@ -805,7 +800,7 @@ export async function executeAutoAuditAndPublish(
   plugin: PluginRecord,
   options: {
     actorIp?: string;
-    identity?: string | null;
+    identity?: string | null | undefined;
   } = {},
 ): Promise<{
   plugin: PluginRecord;
@@ -939,7 +934,7 @@ export function autoRemediatePluginManifest(manifest: PluginManifest): {
         title: string;
         description?: string;
         category?: string;
-        tags?: string[];
+        tags?: string[] | undefined;
       }>;
     };
 

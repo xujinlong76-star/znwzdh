@@ -117,7 +117,7 @@ describe("鉴权模式：拒绝未授权访问", () => {
   it("read 路由无 token 返回 401", async () => {
     const res = await as(null, "GET", "/api/sites");
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toContain("token");
+    expect(res.json().message).toContain("token");
   });
 
   it("write 路由无 token 返回 401", async () => {
@@ -128,7 +128,7 @@ describe("鉴权模式：拒绝未授权访问", () => {
   it("无效 token 返回 401", async () => {
     const res = await as("nh_totally_bogus", "GET", "/api/sites");
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toContain("无效");
+    expect(res.json().message).toContain("无效");
   });
 
   it("错误格式的 Authorization 头返回 401", async () => {
@@ -153,7 +153,7 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
   it("read token 不能写（403 且说明所需 scope）", async () => {
     const res = await as(readTok, "POST", "/api/sites", { url: "https://r.example.com", categoryId: "cat-ai-code" });
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("write");
+    expect(res.json().message).toContain("write");
   });
 
   it("write token 能创建站点", async () => {
@@ -165,7 +165,7 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
     const site = (await as(readTok, "GET", "/api/sites")).json().find((s: any) => s.url === "https://w.example.com");
     const res = await as(writeTok, "DELETE", "/api/sites/" + site.id);
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("admin");
+    expect(res.json().message).toContain("admin");
   });
 
   it("write token 不能创建 token（token 管理要求 admin）", async () => {
@@ -189,7 +189,7 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
     for (const tok of [readTok, writeTok]) {
       const res = await as(tok, "PUT", "/api/storage", { path: "src/navsphere/content/site.json", content: "{}" });
       expect(res.statusCode).toBe(403);
-      expect(res.json().error).toContain("admin");
+      expect(res.json().message).toContain("admin");
     }
   });
 
@@ -329,7 +329,7 @@ describe("鉴权模式：token 生命周期", () => {
     const farFuture = Date.now() + 367 * 86_400_000;
     const res = await as(BOOTSTRAP, "POST", "/api/tokens", { name: "过长寿命", scopes: "read", expiresAt: farFuture });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("超出最长有效期");
+    expect(res.json().message).toContain("超出最长有效期");
   });
 
   it("省略 expiresAt 时落到策略上限，而不是永久有效", async () => {
@@ -346,7 +346,7 @@ describe("鉴权模式：token 生命周期", () => {
   it("显式 expiresAt=null 在默认策略下被拒绝（禁止长期凭据）", async () => {
     const res = await as(BOOTSTRAP, "POST", "/api/tokens", { name: "请求永久", scopes: "read", expiresAt: null });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("禁止签发长期");
+    expect(res.json().message).toContain("禁止签发长期");
   });
 
   it("PATCH 显式 expiresAt=null 同样被拒绝；省略则保留原有效期", async () => {
@@ -357,7 +357,7 @@ describe("鉴权模式：token 生命周期", () => {
 
     const denied = await as(BOOTSTRAP, "PATCH", "/api/tokens/" + tok.id, { expiresAt: null });
     expect(denied.statusCode).toBe(400);
-    expect(denied.json().error).toContain("禁止签发长期");
+    expect(denied.json().message).toContain("禁止签发长期");
 
     // 只改名字：有效期原样保留（编辑名称不该顺带改期）
     const kept = await as(BOOTSTRAP, "PATCH", "/api/tokens/" + tok.id, { name: "改个名" });
@@ -371,7 +371,7 @@ describe("token 创建：输入校验与冲突拦截", () => {
     await mintToken("重名凭据", "read");
     const res = await as(BOOTSTRAP, "POST", "/api/tokens", { name: "重名凭据", scopes: "write" });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toContain("重名凭据");
+    expect(res.json().message).toContain("重名凭据");
     // 列表里仍然只有一条，没有重复落库
     const list = (await as(BOOTSTRAP, "GET", "/api/tokens")).json();
     expect(list.filter((t: any) => t.name === "重名凭据").length).toBe(1);
@@ -397,11 +397,21 @@ describe("token 创建：输入校验与冲突拦截", () => {
 
     const denied = await as(BOOTSTRAP, "PATCH", "/api/tokens/" + tok.id, { name: "占位名" });
     expect(denied.statusCode).toBe(409);
-    expect(denied.json().error).toContain("占位名");
+    expect(denied.json().message).toContain("占位名");
 
     const ok = await as(BOOTSTRAP, "PATCH", "/api/tokens/" + tok.id, { name: "全新名" });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().name).toBe("全新名");
+  });
+
+  it("并发创建同名 Token 时仅允许一个请求成功", async () => {
+    const results = await Promise.all([
+      as(BOOTSTRAP, "POST", "/api/tokens", { name: "并发唯一名称", scopes: "read" }),
+      as(BOOTSTRAP, "POST", "/api/tokens", { name: "并发唯一名称", scopes: "read" }),
+    ]);
+    expect(results.map((result) => result.statusCode).sort()).toEqual([201, 409]);
+    const list = (await as(BOOTSTRAP, "GET", "/api/tokens")).json();
+    expect(list.filter((token: { name: string }) => token.name === "并发唯一名称")).toHaveLength(1);
   });
 
   it("名称超长（>64 字符）被拒（400）", async () => {

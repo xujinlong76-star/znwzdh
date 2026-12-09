@@ -13,6 +13,7 @@ import { z } from "zod";
 import { CUSTOM_SITES_MAX_PER_USER } from "@navhub/store";
 import { identityTrusted, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 const urlField = z
   .string()
@@ -66,18 +67,18 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
   app.get("/api/me/custom-sites", { config: { scope: "public", rateLimit: { max: 240, timeWindow: "1 minute" } } }, async (req, reply) => {
     const identity = requireIdentity(req);
-    if (!identity) { reply.code(401); return { error: "身份未受信或缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const items = await ctx.repo.listCustomSites(canonical);
     return { ok: true, items };
   });
 
   app.post("/api/me/custom-sites", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
-    if (!identity) { reply.code(401); return { error: "身份未受信或缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const body = createInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const created = await ctx.repo.createCustomSite({
       userId: canonical,
@@ -85,28 +86,28 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       url: body.data.url,
       note: body.data.note ?? null,
     });
-    if (!created) { reply.code(409); return { error: `自定义站点已达上限（${CUSTOM_SITES_MAX_PER_USER} 个）` }; }
+    if (!created) { return sendError(reply, 409, undefined, `自定义站点已达上限（${CUSTOM_SITES_MAX_PER_USER} 个）`); }
     reply.code(201);
     return { ok: true, item: created };
   });
 
   app.patch("/api/me/custom-sites/:id", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
-    if (!identity) { reply.code(401); return { error: "身份未受信或缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const { id } = req.params as { id: string };
     const body = patchInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const updated = await ctx.repo.updateCustomSite(canonical, id, body.data);
-    if (!updated) { reply.code(404); return { error: "自定义站点不存在" }; }
+    if (!updated) { return sendError(reply, 404, undefined, "自定义站点不存在"); }
     return { ok: true, item: updated };
   });
 
   app.delete("/api/me/custom-sites/:id", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
-    if (!identity) { reply.code(401); return { error: "身份未受信或缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const { id } = req.params as { id: string };
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const removed = await ctx.repo.deleteCustomSite(canonical, id);
@@ -114,14 +115,14 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.post("/api/me/custom-sites/reorder", { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
-    if (!identity) { reply.code(401); return { error: "身份未受信或缺少登录身份" }; }
+    if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const body = reorderInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const items = await ctx.repo.reorderCustomSites(canonical, body.data.ids);
-    if (!items) { reply.code(400); return { error: "排序列表必须恰好包含全部自定义站点" }; }
+    if (!items) { return sendError(reply, 400, undefined, "排序列表必须恰好包含全部自定义站点"); }
     return { ok: true, items };
   });
 };

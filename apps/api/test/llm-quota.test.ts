@@ -289,6 +289,11 @@ describe("reserveLlmQuota 三档独立", () => {
     if (res.ok) throw new Error("应当被拦");
     const body = res.error.toResponseBody();
     expect(body.code).toBe("llm_quota");
+    // B9：同一份拒绝同时是统一包络（ok/error/message + quota 口径不变）
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("llm_quota");
+    expect(typeof body.message).toBe("string");
+    expect(body.message.length).toBeGreaterThan(0);
     expect(body.quota).toMatchObject({ scope: "identity", metric: "calls", limit: 1, used: 1, blockedBy: "usage" });
     expect(body.quota.retryAfterSeconds).toBeGreaterThanOrEqual(1);
     expect(res.error.statusCode).toBe(429);
@@ -447,6 +452,15 @@ describe("额度到顶后的降级响应（诚实性）", () => {
     const body = res.json();
     expect(body.code).toBe("llm_quota");
     expect(body.quota).toMatchObject({ scope: "identity", metric: "calls", limit: 1, used: 1 });
+    // B9：同一份 429 同时是统一包络（ok/message/requestId/retryable），quota 口径不变
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("llm_quota");
+    expect(typeof body.message).toBe("string");
+    expect(body.message.length).toBeGreaterThan(0);
+    expect(typeof body.requestId).toBe("string");
+    expect(body.requestId.length).toBeGreaterThan(0);
+    expect(body.retryable).toBe(true);
+    expect(body.quota.retryAfterSeconds).toBe(Number(res.headers["retry-after"]));
   });
 });
 

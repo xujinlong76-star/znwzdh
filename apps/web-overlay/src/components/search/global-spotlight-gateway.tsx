@@ -30,10 +30,21 @@ export function focusSearchInputWhenReady() {
   }
   if (tryFocus()) return
   const observer = new MutationObserver(() => {
-    if (tryFocus()) observer.disconnect()
+    if (tryFocus()) cleanup()
   })
+  // 顶栏懒挂载监听者（LazySearchPalette / 移动搜索行）可能还没注册：
+  // 首发 focus-search 若落在监听注册之前会被静默丢弃，input 永远不出现、
+  // 观察者只能干等超时。等待期间周期性重发挂载事件，直到 input 出现
+  // 或 5 秒窗口结束（round9 CI 实证：网守已 preventDefault 但输入框恒不挂载）。
+  const redispatch = window.setInterval(() => {
+    window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+  }, 250)
+  const cleanup = () => {
+    observer.disconnect()
+    window.clearInterval(redispatch)
+  }
   observer.observe(document.body, { childList: true, subtree: true })
-  window.setTimeout(() => observer.disconnect(), 5000)
+  window.setTimeout(cleanup, 5000)
 }
 
 /**

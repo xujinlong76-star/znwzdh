@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test'
 
+// project 去重：用户中心流保留桌面+移动两档
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(!['desktop-chromium','mobile-narrow'].includes(testInfo.project.name), 'project 去重');
+});
+
+
 /**
  * 用户中心三态（N6）。
  *

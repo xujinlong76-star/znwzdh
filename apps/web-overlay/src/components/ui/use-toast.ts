@@ -183,6 +183,7 @@ function toast({ ...props }: Toast) {
  * @returns toast 列表、发 toast 与关闭方法
  */
 function useToast() {
+  "use memo"
   const [state, setState] = React.useState<State>(memoryState)
 
   React.useEffect(() => {

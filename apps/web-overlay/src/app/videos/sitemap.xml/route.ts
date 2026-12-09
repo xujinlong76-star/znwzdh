@@ -4,7 +4,7 @@ import { enrichVideoItemSeo, generateVideoSitemapXml } from '@/lib/video-seo'
 import { siteOrigin } from '@/lib/seo/origin'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 视频 sitemap：输出全部视频条目 URL。

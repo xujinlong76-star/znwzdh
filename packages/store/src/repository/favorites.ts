@@ -56,12 +56,12 @@ export function parseFavoriteTagsJson(raw: unknown): string[] | null {
 export type FavoriteOp = {
   op: "add" | "update" | "remove";
   siteId: string;
-  folderId?: string | null;
-  note?: string | null;
+  folderId?: string | null | undefined;
+  note?: string | null | undefined;
   /** 标签（T22）：add = 全量覆盖；update 仅在显式传入时写；null = 清除（同步 null 语义） */
-  tags?: string[] | null;
+  tags?: string[] | null | undefined;
   /** 客户端事件时间戳；缺省为服务端 now。用于 LWW 冲突判定 */
-  at?: number;
+  at?: number | undefined;
 };
 
 export interface FavoriteSyncSlice {
@@ -69,7 +69,6 @@ export interface FavoriteSyncSlice {
   version: number;
 }
 
-// 列出某用户的全部未删除收藏（创建时间倒序）
 export async function listFavorites(repo: Repository, userId: string): Promise<FavoriteRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM favorites WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC",
@@ -81,7 +80,7 @@ export async function listFavorites(repo: Repository, userId: string): Promise<F
 /** 收藏列表的检索 / 排序 / 分页参数（N8：万级收藏可用） */
 export interface FavoriteListQuery {
   /** 关键词：匹配收藏备注、站点标题、站点地址（大小写不敏感） */
-  q?: string;
+  q?: string | undefined;
   /** 限定某个收藏夹；空串 / 缺省 = 全部 */
   folderId?: string | null;
   /** created（默认，新→旧）| title（标题升序） */
@@ -89,7 +88,7 @@ export interface FavoriteListQuery {
   limit?: number;
   offset?: number;
   /** Keyset 游标（M12）：传了就走 WHERE 键谓词，不再 OFFSET；与 offset 二选一，游标优先。 */
-  cursor?: string;
+  cursor?: string | undefined;
 }
 
 export interface FavoriteListPage {
@@ -203,7 +202,6 @@ export async function listFavoritesPage(
 export class FavoriteFolderNotOwnedError extends Error {
   readonly userId: string;
   readonly folderId: string;
-// 报错信息带 user 与 folder，便于路由层映射成 400
   constructor(userId: string, folderId: string) {
     super(`收藏夹不存在或不属于该用户：user=${userId} folder=${folderId}`);
     this.name = "FavoriteFolderNotOwnedError";
@@ -241,8 +239,7 @@ function ownedFolderIdOrNone(folderId: string | null | undefined, owned: Set<str
   return typeof folderId === "string" && folderId && owned.has(folderId) ? folderId : null;
 }
 
-/** 收藏站点：幂等写入（重复收藏返回 existed:true）；文件夹须属于本人；墓碑行复活并覆盖字段。 */
-export async function addFavorite(repo: Repository, input: { userId: string; siteId: string; folderId?: string | null; note?: string | null; tags?: string[] | null }): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+export async function addFavorite(repo: Repository, input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
   const id = randomUUID();
   const now = Date.now();
   // 归属校验（run112）：这一路此前完全不查 folder 属于谁，只有 PATCH 查——
@@ -278,7 +275,6 @@ export async function addFavorite(repo: Repository, input: { userId: string; sit
   return { favorite: rowToFavorite(row), existed: changes === 0 };
 }
 
-// 取消收藏：软删留墓碑供增量同步传播；未收藏返回 false
 export async function removeFavorite(repo: Repository, userId: string, siteId: string): Promise<boolean> {
   const now = Date.now();
   // 软删：保留 id/site_id 作为墓碑，供增量同步把「删除」传播到其它端。
@@ -423,7 +419,6 @@ export async function applyFavoriteOps(
 }
 
 
-// 列出某用户的收藏夹（sort, 创建时间排序）
 export async function listFavoriteFolders(repo: Repository, userId: string): Promise<FavoriteFolderRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM favorite_folders WHERE user_id = ? ORDER BY sort ASC, created_at ASC",
@@ -432,7 +427,6 @@ export async function listFavoriteFolders(repo: Repository, userId: string): Pro
   return rows.map(rowToFolder);
 }
 
-/** 新建收藏夹：同名（忽略大小写）直接返回已有；排序号取当前最大 +1，取号与插入同事务。 */
 export async function createFavoriteFolder(repo: Repository, userId: string, name: string): Promise<FavoriteFolderRecord> {
   const id = randomUUID();
   const now = Date.now();
@@ -442,7 +436,7 @@ export async function createFavoriteFolder(repo: Repository, userId: string, nam
     // 同名去重必须进事务：路由层「先查后建」在并发 POST 下会双双重名。
     // 放进事务后 SQLite 的 BEGIN IMMEDIATE 写锁让检查与插入串行。
     const existing = (await repo.raw("SELECT * FROM favorite_folders WHERE user_id = ?", [userId])).find(
-      (row: any) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
+      (row) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
     );
     if (existing) return rowToFolder(existing);
     // 追加到队尾而不是恒写 0：sort 是拖拽/上移下移重排的依据，
@@ -461,7 +455,6 @@ export async function createFavoriteFolder(repo: Repository, userId: string, nam
   });
 }
 
-// 删除收藏夹：先把其中收藏移出（folder_id 置空），再删夹；两写同事务
 export async function deleteFavoriteFolder(repo: Repository, userId: string, folderId: string): Promise<void> {
   const now = Date.now();
   // 两条写语句必须原子：先移出收藏再删夹，中途失败会留下"收藏仍指向已删夹"的悬空态
@@ -488,7 +481,7 @@ export async function updateFavorite(
   repo: Repository,
   userId: string,
   siteId: string,
-  patch: { folderId?: string | null; note?: string | null; tags?: string[] | null },
+  patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined},
 ): Promise<FavoriteUpdateResult> {
   const row = (await repo.raw(
     "SELECT * FROM favorites WHERE user_id = ? AND site_id = ? AND deleted_at IS NULL LIMIT 1",
@@ -617,7 +610,7 @@ export async function updateFavoriteFolder(
   repo: Repository,
   userId: string,
   folderId: string,
-  patch: { name?: string; sort?: number },
+  patch: { name?: string | undefined; sort?: number | undefined },
 ): Promise<FavoriteFolderUpdateResult> {
   const sets: string[] = [];
   const params: unknown[] = [];

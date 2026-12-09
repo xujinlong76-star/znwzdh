@@ -58,12 +58,29 @@ vi.mock('@/lib/server/categories', () => ({
 }))
 
 // 其余与 SEO 无关的重依赖一律桩掉，避免本测试变成集成测试。
+vi.mock('next/cache', () => ({
+  // Cache Components 的 cacheLife/cacheTag 只在 Next 运行时可用；vitest 直调
+  // generateMetadata/服务端函数时无该运行时，桩为无操作（缓存分档不属本测试口径）
+  cacheLife: () => {},
+  cacheTag: () => {},
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}))
 vi.mock('@/lib/server/hub', () => ({ hubGet: async () => null }))
 vi.mock('@/lib/github', () => ({
   getFileContent: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+  // page.tsx 的 loadHomeData 走新鲜读（fresh）；桩同口径返回同一站点配置
+  getFileContentFresh: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+  getFileContentFreshWithStatus: async () => ({
+    data: JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+    degraded: false,
+  }),
 }))
 vi.mock('@/lib/navigation-catalog-read', () => ({
   loadNavigationCatalog: async () => ({ data: { navigationItems: [] }, degraded: null }),
+  // 真实实现对非 shard / 已降级的 load 原样返回；桩同口径透传，不伪造修复行为
+  repairCatalogWithDoc: async (load: unknown) => load,
 }))
 vi.mock('@/lib/server/cinema-media', () => ({ getFirstDramaPoster: async () => null }))
 vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))

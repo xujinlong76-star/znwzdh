@@ -21,6 +21,9 @@ import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { hashToken } from "../src/auth.ts";
 
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 后必须重置模块注册表，防污染后续文件
+afterAll(() => { vi.resetModules(); });
+
 /** 候选探活钉为 verified：本文件测信任门，不测探活分类 */
 vi.mock("../src/candidate-probe.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/candidate-probe.ts")>();

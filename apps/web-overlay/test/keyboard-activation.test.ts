@@ -112,10 +112,11 @@ describe("点击即操作的元素必须是真按钮", () => {
     expect(text).toContain("text-left");
   });
 
-  it("首页展板的折叠胶囊是 <button>，键盘也能展开", () => {
-    const text = overlaySource("src/components/home-hero-deck.tsx");
-    expect(text).toMatch(/<button\s+type="button"\s+onClick=\{toggleHeroDeckCollapsed\}/);
-    expect(/<div\s+onClick=\{toggleHeroDeckCollapsed\}/.test(text)).toBe(false);
+  it("首页窗口盒的操作按钮是 <button>，键盘也能操作（DS1204-C2b 自 home-hero-deck 改靶）", () => {
+    const text = overlaySource("src/components/home-windows/widget-box-dialog.tsx");
+    expect(text).toMatch(/<button[^>]*type="button"/);
+    // 回归保护：不能用不可聚焦的 div 当按钮
+    expect(/<div\s+onClick=/.test(text)).toBe(false);
   });
 
   it("Base64 结果框是 <button>，键盘也能复制", () => {

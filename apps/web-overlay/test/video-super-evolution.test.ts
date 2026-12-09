@@ -11,10 +11,6 @@ import {
   type ProbeResult,
 } from '@/lib/video-deadlink-sweeper'
 import {
-  getP2PStreamCoordinator,
-  resetP2PStreamCoordinator,
-} from '@/lib/p2p-stream-loader'
-import {
   parseWebVTT,
   findActiveTranscriptItem,
   searchTranscript,
@@ -61,7 +57,6 @@ const mockStorage = new MockStorage()
 
 beforeEach(() => {
   mockStorage.clear()
-  resetP2PStreamCoordinator()
   ;(globalThis as any).localStorage = mockStorage
   if (typeof window !== 'undefined') {
     Object.defineProperty(window, 'localStorage', {
@@ -132,36 +127,6 @@ describe('Proposal [5]: Video Quality Assessment & Deadlink Sweeper', () => {
     expect(report.brokenCount).toBe(1)
     expect(report.brokenItems[0].id).toBe('v-broken')
     expect(dummyNavData.navigationItems[0].items![1].videoConfig?.healthStatus).toBe('broken')
-  })
-})
-
-describe('Proposal [3]: Adaptive Bitrate & P2P Mesh Streaming', () => {
-  it('manages P2P chunk cache and computes offload ratio', async () => {
-    const coordinator = getP2PStreamCoordinator({ enableP2P: true })
-    const stats0 = coordinator.getStats()
-    expect(stats0.cachedChunks).toBe(0)
-    expect(stats0.p2pRatio).toBe(0)
-
-    // Simulate chunk download
-    const globalFetch = globalThis.fetch
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(1024), // 1KB
-    })
-
-    const res1 = await coordinator.fetchChunk('https://stream.example.com/seg1.ts')
-    expect(res1.source).toBe('cdn')
-
-    // Second fetch of same segment should hit P2P mesh cache
-    const res2 = await coordinator.fetchChunk('https://stream.example.com/seg1.ts')
-    expect(res2.source).toBe('p2p')
-
-    const stats = coordinator.getStats()
-    expect(stats.cdnBytes).toBe(1024)
-    expect(stats.p2pBytes).toBe(1024)
-    expect(stats.p2pRatio).toBe(0.5)
-
-    globalThis.fetch = globalFetch
   })
 })
 

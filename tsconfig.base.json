@@ -6,7 +6,16 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    // strict 家族推进（类型棘轮 2026-12-04，见 docs/TYPE-RATCHET-2026-12-04.md）：
+    // noImplicitOverride / noFallthroughCasesInSwitch / noUncheckedSideEffectImports
+    // 五包量测 0 错，一次性锁定防回潮。
+    // exactOptionalPropertyTypes 曾于 2026-12-06 随棘轮开启，但开启时逐包修复并未
+    // 完整进入 main（批量替代 PR 的 union 解法丢失了调用点修复），tsc 实测 100+ 处
+    // TS2379/TS2375 全仓判红——先回退为 false 恢复门禁，逐包修复补齐后重新开启。
     "exactOptionalPropertyTypes": false,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,

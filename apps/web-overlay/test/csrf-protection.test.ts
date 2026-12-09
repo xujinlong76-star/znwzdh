@@ -118,6 +118,48 @@ describe('checkWriteOrigin', () => {
       checkWriteOrigin({ ...base, origin: 'http://web.test:3001', referer: null, secFetchSite: null }),
     ).toMatchObject({ allowed: false })
   })
+
+  it('回环源等价：请求源是 localhost 时 127.0.0.1 同端口放行（F48-1）', () => {
+    // Next.js 把 request.url 的回环 hostname 统一改写成 localhost，而浏览器
+    // 按真实源（E2E 下 127.0.0.1:3000）发 Origin；两者归一化后等价。
+    const loopback = {
+      requestOrigin: 'http://localhost:3000',
+      trustedOrigins: [] as string[],
+    }
+    expect(
+      checkWriteOrigin({ ...loopback, origin: 'http://127.0.0.1:3000', referer: null, secFetchSite: 'same-origin' }),
+    ).toMatchObject({ allowed: true })
+    expect(
+      checkWriteOrigin({ ...loopback, origin: 'http://[::1]:3000', referer: null, secFetchSite: 'same-origin' }),
+    ).toMatchObject({ allowed: true })
+    expect(
+      checkWriteOrigin({ ...loopback, origin: null, referer: 'http://127.0.0.1:3000/x', secFetchSite: null }),
+    ).toMatchObject({ allowed: true })
+  })
+
+  it('回环归一化不跨端口：127.0.0.1 不同端口仍拒绝', () => {
+    expect(
+      checkWriteOrigin({
+        requestOrigin: 'http://localhost:3000',
+        trustedOrigins: [],
+        origin: 'http://127.0.0.1:3001',
+        referer: null,
+        secFetchSite: null,
+      }),
+    ).toMatchObject({ allowed: false })
+  })
+
+  it('回环归一化不放行非回环跨站源', () => {
+    expect(
+      checkWriteOrigin({
+        requestOrigin: 'http://localhost:3000',
+        trustedOrigins: [],
+        origin: 'https://evil.example',
+        referer: null,
+        secFetchSite: null,
+      }),
+    ).toMatchObject({ allowed: false })
+  })
 })
 
 describe('一次性 CSRF token', () => {

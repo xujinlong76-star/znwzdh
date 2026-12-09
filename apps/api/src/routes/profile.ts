@@ -8,6 +8,7 @@ import {identityTrusted, resolveCanonicalIdentity, requestIdentityOf, userDomain
 import { invalidateProfileThrottle, refreshUserProfile, resetUserProfile } from "../profile-service.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 画像聚合窗口：与 profile-service 的 WINDOW_MS 保持一致（30 天） */
 const PROFILE_WINDOW_MS = 30 * 86_400_000;
@@ -25,8 +26,8 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
    */
   app.get("/api/profile", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 身份合并后旧 id 仍可能发请求：读画像也要落到 canonical，否则返回空画像
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const profile = await ctx.repo.getUserProfile(identity);
@@ -69,9 +70,9 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   app.delete("/api/profile", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { ok: false, error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { ok: false, error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const result = await resetUserProfile(ctx, identity);
     return { ok: true, ...result };
@@ -85,12 +86,12 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
    */
   app.delete("/api/profile/signals/:kind", async (req, reply) => {
     const kind = String((req.params as { kind?: string }).kind ?? "");
-    if (!SIGNAL_KINDS.has(kind)) { reply.code(400); return { ok: false, error: "kind 只支持 click/search/favorite" }; }
+    if (!SIGNAL_KINDS.has(kind)) { return sendError(reply, 400, undefined, "kind 只支持 click/search/favorite"); }
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { ok: false, error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { ok: false, error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
     let removed = 0;

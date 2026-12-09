@@ -42,8 +42,14 @@ export interface CandidateProbe {
   /** 仅 verified 为 true：blocked 无法验证内容，suspicious/dead 明确不可用 */
   ok: boolean
   status?: number
-  latencyMs?: number
+  latencyMs?: number | undefined
   reason?: string
+  /**
+   * 本次结论对应的实测时刻（毫秒 epoch）。
+   * 缓存命中时是上次实测的时刻（不是本次请求时刻），调用方据此写 checkedAt，
+   * 不许拿「请求时刻」冒充「巡检时刻」。
+   */
+  checkedAt?: number
 }
 
 /** 候选探活的超时上限：候选只需证明「能打开且内容正常」，2.5 秒足够，不必等满正式体检的时长 */
@@ -134,6 +140,7 @@ function candidateProbeOf(
   status: number | undefined,
   latencyMs: number,
   reason: string,
+  checkedAt: number,
 ): CandidateProbe {
   return {
     grade: outcomeToCandidateGrade(kind),
@@ -141,6 +148,7 @@ function candidateProbeOf(
     ...(status !== undefined ? { status } : {}),
     latencyMs,
     reason,
+    checkedAt,
   }
 }
 
@@ -166,6 +174,7 @@ export async function probeCandidateUrl(url: string): Promise<CandidateProbe> {
       cached.entry.status,
       0,
       `缓存命中（${ageMinutes} 分钟前实测）：${cached.entry.reason}`,
+      cached.entry.checkedAt,
     )
   }
 
@@ -188,13 +197,13 @@ export async function probeCandidateUrl(url: string): Promise<CandidateProbe> {
     if (res.status === 304 && cached) {
       cache.markRevalidated(url)
       scheduleProbeCacheFlush(cache)
-      return candidateProbeOf(cached.entry.kind, cached.entry.status, elapsed, `未变更（304）：${cached.entry.reason}`)
+      return candidateProbeOf(cached.entry.kind, cached.entry.status, elapsed, `未变更（304）：${cached.entry.reason}`, cached.entry.checkedAt)
     }
 
     const outcome = candidateOutcomeOf(res, url)
     cache.record(url, outcome, { etag: res.etag ?? null, lastModified: res.lastModified ?? null })
     scheduleProbeCacheFlush(cache)
-    return candidateProbeOf(outcome.kind, outcome.status, elapsed, outcome.reason)
+    return candidateProbeOf(outcome.kind, outcome.status, elapsed, outcome.reason, Date.now())
   } catch (err) {
     const elapsed = Date.now() - started
     const outcome = classifyErrorOutcome(err, {
@@ -204,7 +213,7 @@ export async function probeCandidateUrl(url: string): Promise<CandidateProbe> {
     })
     cache.record(url, outcome)
     scheduleProbeCacheFlush(cache)
-    return candidateProbeOf(outcome.kind, outcome.status, elapsed, outcome.reason)
+    return candidateProbeOf(outcome.kind, outcome.status, elapsed, outcome.reason, Date.now())
   }
 }
 
@@ -240,12 +249,18 @@ export interface StructuredReplacementCandidate {
   tag?: string
   qualityScore?: number
   verified?: boolean
-  latencyMs?: number
+  latencyMs?: number | undefined
   source?: "ai" | "catalog" | "search"
   /** 探活四档结论（未探活时缺省） */
   grade?: CandidateGrade
   /** 未通过时的原因（停放/软404/HTTP 状态/超时） */
-  gradeReason?: string
+  gradeReason?: string | undefined
+  /** 探活收到的 HTTP 状态码（有响应时才有；导入体检据此套 dead-link 旧口径） */
+  status?: number | undefined
+  /** 本次结论对应的实测时刻（毫秒 epoch；缓存命中时为上次实测时刻） */
+  checkedAt?: number | undefined
+  /** 未在总预算内给出结论：本次无 verdict，调用方按「未检」标注，不得按档位计入 */
+  probePending?: boolean | undefined
   /** 可信度分解，替代无法追溯的单一 qualityScore */
   confidence?: CandidateConfidence
   /** 领域匹配分：词典 100 / 同类目 85 / 语义 70 / 兜底 50 / 大模型 75 */
@@ -299,6 +314,10 @@ export function applyProbeResult(
     grade: probe.grade,
     gradeReason: probe.reason,
     latencyMs: probe.latencyMs ?? candidate.latencyMs,
+    // status/checkedAt 只在探活真实给出时才带出去：注入的假探活没有它们时
+    // 不许凭空补一个 undefined 键，免得严格断言（toStrictEqual）误伤。
+    ...(probe.status !== undefined ? { status: probe.status } : {}),
+    ...(probe.checkedAt !== undefined ? { checkedAt: probe.checkedAt } : {}),
     confidence,
     qualityScore: confidence.total,
   }
@@ -367,12 +386,17 @@ export async function probeCandidates(
          */
         if (budgetExhausted) {
           return {
-            candidate: applyProbeResult(candidate, {
-              grade: "unverified",
-              ok: false,
-              latencyMs: Date.now() - startedAt,
-              reason: `未在 ${Math.round(budgetMs / 1000)} 秒探活预算内给出结论（慢 ≠ 死，需人工复核）`,
-            }),
+            candidate: {
+              ...applyProbeResult(candidate, {
+                grade: "unverified",
+                ok: false,
+                latencyMs: Date.now() - startedAt,
+                reason: `未在 ${Math.round(budgetMs / 1000)} 秒探活预算内给出结论（慢 ≠ 死，需人工复核）`,
+              }),
+              // 预算用尽不是档位：调用方（导入体检）凭此键把该条标「未检」，
+              // 不得把它按 unverified 计入疑似/不可达。
+              probePending: true,
+            },
             pending: true,
           }
         }

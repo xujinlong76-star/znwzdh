@@ -63,7 +63,7 @@ describe('深度审计前端回归', () => {
   })
 
   it('插件检索接收 AbortSignal，查询变化与卸载都会取消', () => {
-    const api = overlaySource('src/lib/navhub-api.ts')
+    const api = overlaySource('src/lib/navhub-api/plugins.ts')
     const palette = overlaySource('src/components/search-palette.tsx')
     const spotlight = overlaySource('src/components/search/spotlight-modal.tsx')
     expect(api).toContain('signal?: AbortSignal')

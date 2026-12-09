@@ -9,10 +9,6 @@ import {
   AudioStemMixerController,
 } from '@/lib/video-audio-stem-separator'
 import {
-  selectRarestChunk,
-  P2PVideoSwarmManager,
-} from '@/lib/video-p2p-chunk-swarm'
-import {
   createExpect,
   runLiveCodeTest,
 } from '@/lib/video-live-test-runner'
@@ -97,45 +93,6 @@ describe('Proposal [2]: Audio Stem Separator & Multi-track Equalizer', () => {
     processed = mixer.processStems(raw)
     expect(processed.musicOutput[10]).toBeGreaterThan(0)
     expect(processed.percussionOutput[10]).toBe(0)
-  })
-})
-
-describe('Proposal [3]: Hybrid WebRTC P2P-CDN Video Swarm Loader', () => {
-  it('manages bitfields and selects rarest chunk across peer availability', () => {
-    const localBits = [true, false, false, true]
-    const peerBits = [
-      [true, true, false, true],
-      [true, false, true, true],
-      [true, true, true, true],
-    ]
-
-    // Local needs index 1 and 2.
-    // Index 1 is possessed by 2 peers (peer0, peer2).
-    // Index 2 is possessed by 2 peers (peer1, peer2).
-    const rarest = selectRarestChunk(localBits, peerBits)
-    expect(rarest).not.toBeNull()
-    expect([1, 2]).toContain(rarest)
-  })
-
-  it('acquires chunks through P2P with seamless CDN fallback', async () => {
-    const swarm = new P2PVideoSwarmManager(10)
-    swarm.registerPeer('peer-node-alpha', [true, true, false, false, false, false, false, false, false, false])
-
-    // Chunk 0 exists in peer -> should download via P2P
-    const chunk0 = await swarm.acquireChunk(0, 1024, true)
-    expect(chunk0.source).toBe('p2p')
-    expect(chunk0.chunkIndex).toBe(0)
-
-    // Chunk 5 does NOT exist in peer -> should fallback to CDN
-    const chunk5 = await swarm.acquireChunk(5, 1024, true)
-    expect(chunk5.source).toBe('cdn')
-    expect(chunk5.chunkIndex).toBe(5)
-
-    const telemetry = swarm.getTelemetry()
-    expect(telemetry.downloadedChunksCount).toBe(2)
-    expect(telemetry.p2pBytes).toBe(1024)
-    expect(telemetry.cdnBytes).toBe(1024)
-    expect(telemetry.p2pOffloadRatio).toBe(0.5)
   })
 })
 

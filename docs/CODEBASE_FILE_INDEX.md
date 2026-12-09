@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T05:13:11.781Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T05:18:46.455Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 197 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 357 | 356 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11714** | **5042** | **6671** |
+| **合计** | **11716** | **5042** | **6671** |
 
 ## `根级文件`
 
@@ -60,7 +60,7 @@
 | `coverage-thresholds.json` | 978 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
-| `package.json` | 116 |
+| `package.json` | 117 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 10655 |
@@ -3054,7 +3054,7 @@
 | `apps/web-overlay/test/category-totals.test.ts` | 98 |
 | `apps/web-overlay/test/category-url.test.ts` | 76 |
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 212 |
-| `apps/web-overlay/test/ci-gate.test.ts` | 168 |
+| `apps/web-overlay/test/ci-gate.test.ts` | 171 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
 | `apps/web-overlay/test/click-evidence.test.ts` | 464 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
@@ -4879,7 +4879,7 @@
 | `scripts/check-frontend-typecheck.mjs` | 97 |
 | `scripts/check-gates-registry.mjs` | 135 |
 | `scripts/check-gates-registry.test.ts` | 202 |
-| `scripts/check-generated-all.mjs` | 225 |
+| `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
@@ -5127,7 +5127,7 @@
 | `scripts/source-refs.test.ts` | 69 |
 | `scripts/ssrf-consistency.test.mjs` | 84 |
 | `scripts/sync-core-mirrors.mjs` | 108 |
-| `scripts/sync-manifest-parity.mjs` | 28 |
+| `scripts/sync-manifest-parity.mjs` | 62 |
 | `scripts/sync-overlay-drift.mjs` | 41 |
 | `scripts/sync-vendored.mjs` | 169 |
 | `scripts/sync-vendored.test.ts` | 144 |
@@ -5160,7 +5160,7 @@
 | `scripts/verify-guokao-return-card-labels.mts` | 132 |
 | `scripts/verify-guokao-return-card-points.mts` | 49 |
 | `scripts/verify-ui-acceptance.cjs` | 448 |
-| `scripts/verify.mjs` | 425 |
+| `scripts/verify.mjs` | 427 |
 | `scripts/video-rescore-backfill.mjs` | 139 |
 | `scripts/vitest-github-reporter.mjs` | 122 |
 | `scripts/warmup-routes.mjs` | 107 |

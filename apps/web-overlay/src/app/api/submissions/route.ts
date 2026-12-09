@@ -13,7 +13,7 @@ import {
     parseSubmissionFromIssueBody
 } from '@/types/submission'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 
 const GITHUB_API = 'https://api.github.com'
@@ -124,7 +124,7 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
 const ALLOWED_SUBMISSION_STATUS = new Set(['pending', 'approved', 'rejected', 'all'])
 
 /** 中枢回退：获取待审核/已审核投稿并转成 SubmissionIssue 形状。
- * 走中枢的 GET /api/submissions（返回与 GitHub 通道同形状 success+submissions，
+ * 走中枢的 GET /api/submissions（返回与 GitHub 通道同形状 ok+submissions，
  * 且只含 source=submission 的站点、number 由中枢按与本端一致的 hash 规则算出）。 */
 async function getSubmissionsFromHub(status: string): Promise<NextResponse> {
     try {
@@ -148,8 +148,8 @@ async function getSubmissionsFromHub(status: string): Promise<NextResponse> {
         if (!res.ok) {
             return NextResponse.json({ success: false, message: '获取投稿列表失败' }, { status: res.status })
         }
-        const body = await res.json().catch(() => ({ success: false }))
-        if (!body.success || !Array.isArray(body.submissions)) {
+        const body = await res.json().catch(() => ({ ok: false }))
+        if (!body.ok || !Array.isArray(body.submissions)) {
             return NextResponse.json({ success: false, message: '获取投稿列表失败' }, { status: 502 })
         }
         // 边界归一（2026-11-24）：中枢老进程的映射可能缺 labels（管理台 getStatusBadge 直接

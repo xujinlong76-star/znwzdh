@@ -12,7 +12,7 @@
  *  - 门只识别「工具调用」：initialize / tools/list / ping / SSE GET 一律不计数。
  */
 import { createHash } from "node:crypto";
-import { TOOL_DEFS } from "../../../packages/mcp/src/tools.ts";
+import { TOOL_DEFS } from "@navhub/mcp";
 
 /** 两道门所需的最小仓储面——用结构类型，避免 egress-gates 反向依赖 AppContext。 */
 export interface EgressRepo {

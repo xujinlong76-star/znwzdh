@@ -16,10 +16,11 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
-import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2 } from 'lucide-react'
+import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { recordLocalSearchHistory } from '@/lib/search-history-record'
 import {
@@ -30,12 +31,16 @@ import {
   deleteSearchHistoryItem,
   clearCloudSearchHistory,
   fetchCollections,
+  fetchCategories,
+  fetchTags,
   createCustomSite,
+  type HubCategoryLite,
   type HubSearchHit,
   type HubSearchResult,
   type HubSiteRelation,
   type HubPluginSearchResponse,
   type HubCollection,
+  type HubTag,
 } from '@/lib/navhub-api'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
@@ -88,6 +93,7 @@ import { useDensity, type ContentDensity } from '@/components/density-provider'
 import { BUILTIN_DIY_PRESETS } from '@/lib/modular/diy-presets'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import {
+  DIY_PALETTE_ACTION_DEFS,
   matchDiyPaletteActions,
   type DiyPaletteActionId,
   type DiyPaletteActionItem,
@@ -97,6 +103,7 @@ import { performSceneSwitch, useUserScenes } from '@/components/scene-switcher'
 import {
   altDigitFromKeyOrCode,
   altDigitTargetIndex,
+  buildPaletteActions,
   buildPaletteNavItems,
   matchPaletteActions,
   matchPaletteFavorites,
@@ -109,13 +116,31 @@ import {
   type PaletteQuicklinkItem,
   type PaletteToolEntry,
 } from '@/lib/palette-actions'
+import { InstantIntentCard, NavDigitBadge } from '@/components/search/InstantIntentCard'
+import {
+  SearchCommandPanel,
+  SearchPanelBottomBar,
+  buildAllDiyCommandItems,
+  filterCommandItems,
+  mapCommandItems,
+} from '@/components/search/SearchCommandPanel'
+import type { CommandPaletteItem, SearchCommandMode } from '@/components/search/searchPanel.types'
+
+/**
+ * 回兼容 re-export（search-command-panel-1130）：`NavDigitBadge` 与
+ * `PaletteFooterHint` 已随工具组 / 底栏搬进 `search/` 子目录，
+ * 旧导入路径（`@/components/search-palette`，如 batch1-w6-hotkey-badge
+ * 测试）仍从这里取，不改调用方。
+ */
+export { NavDigitBadge } from './search/InstantIntentCard'
+export { PaletteFooterHint } from './search/SearchCommandPanel'
 import { ensurePinyinLoaded, isLatinQuery } from '@/lib/palette-pinyin'
 import {
   matchQuicklinkCommand,
   quicklinkFromFavorite,
   type QuicklinkEntry,
 } from '@/lib/quicklinks'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import {
   ELDER_MODE_CHANGED_EVENT,
   loadElderMode,
@@ -126,24 +151,6 @@ import { suggestCategoryForSite } from '@/lib/modular/diy-presets'
 
 
 
-// 三张「命中才出现」的富卡片：只有查询触发对应意图时才需要它们的代码。
-// 静态导入会把投机解析、对比矩阵、架构配方三条知识库一起打进首屏。
-const SpeculativeIntentCard = dynamic(
-  () => import('@/components/speculative-intent-card').then((m) => m.SpeculativeIntentCard),
-  { ssr: false }
-)
-const TechComparisonCard = dynamic(
-  () => import('@/components/tech-comparison-card').then((m) => m.TechComparisonCard),
-  { ssr: false }
-)
-const ArchitectureRecipeCard = dynamic(
-  () => import('@/components/architecture-recipe-card').then((m) => m.ArchitectureRecipeCard),
-  { ssr: false }
-)
-const ActionIntentCard = dynamic(
-  () => import('@/components/action-intent-card').then((m) => m.ActionIntentCard),
-  { ssr: false }
-)
 import type { ActionIntentCardData } from '@/components/action-intent-card'
 import { AlgorithmHudBadge } from './algorithm-hud-badge'
 /** 添加自定义站点弹窗（P1 #8）：与 navigation-content 同款懒加载，Radix Dialog 不进首屏 */
@@ -196,29 +203,6 @@ const PALETTE_ACTION_ICONS: Record<Exclude<PaletteActionId, 'theme'>, typeof Pen
   density: LayoutTemplate,
 }
 
-/** 极速工具行图标（P1 #8）：装饰性图标，与抽屉各 tab 的图标同口径 */
-const PALETTE_TOOL_ICONS: Record<string, typeof PencilLine> = {
-  math: Calculator,
-  json: Braces,
-  base64: Binary,
-  uuid: Fingerprint,
-  timestamp: Clock,
-  'date-to-ts': CalendarDays,
-  color: Palette,
-  regex: Regex,
-  semver: Scale,
-  'http-status': Activity,
-  'hash-detect': Hash,
-  'hash-calc': Hash,
-  ip: Globe,
-  cidr: Network,
-  'byte-size': Ruler,
-  jwt: KeyRound,
-  cron: Timer,
-  curl: Terminal,
-  url: Link2,
-}
-
 /** 结果行文本高亮：命中片段上色，未命中原样（仅字面命中的词有高亮，拼音/语义召回本就无字面） */
 function Highlighted({ text, query }: { text: string; query: string }) {
   return (
@@ -249,23 +233,6 @@ interface SearchPaletteProps {
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }
 
-/**
- * 数字徽标（04 §4.2）：navItems 前 10 条（index 0..9）显示 1..9、0，
- * 第 11 条起不显示；行首、图标左侧，复用行内 kbd 样式；纯视觉辅助，
- * `aria-hidden="true"`（读屏器读行标题即可，Alt+数字的操作说明在底部提示行）。
- */
-export function NavDigitBadge({ index }: { index: number }) {
-  if (index < 0 || index > 9) return null
-  const digit = index === 9 ? '0' : String(index + 1)
-  return (
-    <kbd
-      aria-hidden="true"
-      className="px-1.5 py-0.5 rounded border border-border/50 bg-muted/60 font-mono text-[10px] text-muted-foreground shrink-0"
-    >
-      {digit}
-    </kbd>
-  )
-}
 
 /**
  * 检索语法常驻提示（2026-11-29）：`#标签` / `@分类` / `-词` 三件套此前只在
@@ -292,37 +259,6 @@ export function PaletteSyntaxHint() {
   )
 }
 
-/**
- * 面板底部快捷键提示（04 §7.3）：文案一字不差——
- * `↑↓ 选择 · Enter 打开 · Alt+1–0 直达前 10 条 · Esc 关闭`
- *（`·` 为分隔，`–` 为 en dash；kbd 键位芯片只影响样式，不影响文案）。
- */
-export function PaletteFooterHint() {
-  return (
-    <>
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">↑</kbd>
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">↓</kbd>
-        {' '}选择
-      </span>
-      {' · '}
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">Enter</kbd>
-        {' '}打开
-      </span>
-      {' · '}
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">Alt+1–0</kbd>
-        {' '}直达前 10 条
-      </span>
-      {' · '}
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">Esc</kbd>
-        {' '}关闭
-      </span>
-    </>
-  )
-}
 
 /**
  * 搜索面板：三合一融合搜索（站内检索 / AI 找站 / 找相似），支持键盘选择与回车打开。
@@ -335,6 +271,7 @@ export function PaletteFooterHint() {
  * @returns 搜索面板
  */
 export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
   /**
@@ -373,24 +310,41 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     inputRef.current?.focus()
   }, [])
 
-  const toggleAiMode = useCallback(() => {
-    setSimilarMode(false)
-    setAiMode((prev) => {
-      const next = !prev
-      writeSearchAiMode(next)
-      return next
-    })
-    setIsFocused(true)
-    inputRef.current?.focus()
-  }, [])
-
-  const toggleSimilarMode = useCallback(() => {
-    setAiMode(false)
-    writeSearchAiMode(false)
-    setSimilarMode((prev) => !prev)
-    setIsFocused(true)
-    inputRef.current?.focus()
-  }, [])
+  /**
+   * `>` 命令模式（search-command-panel-1130，全仓唯一新增的前缀路由）：
+   * 行首 `>` 即进命令态；`>` 后打字过滤命令；退格删空 `>` 回到此前模式
+   *（ai/similar 状态不动）；`?` / `ai ` / `sim ` / `相似 ` / `!` / `/`
+   * 前缀原样保留（onChange 里 `>` 开头直接短路，不进前缀解析）。
+   */
+  const isCommandMode = query.startsWith('>')
+  const commandFilter = isCommandMode ? query.slice(1) : ''
+  const panelMode: SearchCommandMode = isCommandMode
+    ? 'command'
+    : activeDiscoveryTab === 'search'
+      ? 'search'
+      : activeDiscoveryTab
+  const [commandActiveIndex, setCommandActiveIndex] = useState(-1)
+  /** Space 速览：高亮行上按 Space 打开的轻量浮层是否打开（内容跟随 activeIndex）。 */
+  const [previewOpen, setPreviewOpen] = useState(false)
+  /** 语法胶囊下拉：当前打开的是热门标签还是热门分类（null = 关闭）。 */
+  const [syntaxMenu, setSyntaxMenu] = useState<'tag' | 'category' | null>(null)
+  const [hotTags, setHotTags] = useState<HubTag[]>([])
+  const [hotCategories, setHotCategories] = useState<HubCategoryLite[]>([])
+  const [syntaxMenuLoaded, setSyntaxMenuLoaded] = useState(false)
+  /** 语法下拉数据只拉一次（热门标签按 count 取前 12，分类取顶级前 12）。 */
+  const ensureSyntaxMenuData = useCallback(() => {
+    if (syntaxMenuLoaded) return
+    setSyntaxMenuLoaded(true)
+    void fetchTags().then((tags) => setHotTags([...tags].sort((a, b) => b.count - a.count).slice(0, 12)))
+    void fetchCategories().then((cats) =>
+      setHotCategories((cats ?? []).filter((c) => !c.parentId).slice(0, 12)),
+    )
+  }, [syntaxMenuLoaded])
+  /** 语法下拉过滤词：光标后未完成的 #/@ token（小写），空串 = 不过滤。 */
+  const syntaxToken = useMemo(() => {
+    const m = query.match(/[#@]([^\s]*)$/)
+    return m?.[1]?.toLowerCase() ?? ''
+  }, [query])
 
   const switchToSimilarWithQuery = useCallback((targetQuery: string) => {
     const q = targetQuery.trim()
@@ -830,6 +784,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       // 只有「焦点在搜索容器内」或「没有其它模态弹窗且未落入其它表单控件」时响应 Esc，
       // 既解决点击面板 Tab/按钮后 Esc 失效，又不劫持其它模态框的 Esc。
       if (hasOpenModal) return
+      // 输入框内的 Esc 走 onSearchKeyDown 分级处理（命令态回退 / 速览关闭 /
+      // 语法下拉关闭 / 清空 / 关闭），窗口级处理器不抢占；焦点落在面板内
+      // 其它控件（Tab、按钮）时才由这里收起面板。
+      if (activeEl === inputRef.current) return
       if (!inSearch && activeEl && activeEl !== document.body && activeEl !== document.documentElement) return
       e.preventDefault()
       e.stopPropagation()
@@ -1129,7 +1087,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       return
     }
     if (actionId === 'share') {
-      const out = exportPresetToUrlHash()
+      const out = await exportPresetToUrlHash()
       if (!out.ok) {
         toast({ title: '❌ 分享链接生成失败', description: out.reason, variant: 'destructive' })
         return
@@ -1361,6 +1319,107 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     () => matchPaletteTools(query),
     [query, pinyinReady],
   )
+  /** `>` 命令模式的 DIY 全量（匹配层空查询返回 []，全量须从定义表展开）。 */
+  const allDiyCommandItems = useMemo(
+    () => buildAllDiyCommandItems(BUILTIN_DIY_PRESETS, { isEditingLayout }),
+    [isEditingLayout],
+  )
+  /** `>` 命令模式的匹配结果（按 `>` 后的过滤词算，不含 `>` 本身）。 */
+  const commandMatchedDiy = useMemo(
+    () =>
+      commandFilter.length >= 2
+        ? matchDiyPaletteActions(commandFilter, BUILTIN_DIY_PRESETS, { isEditingLayout })
+        : [],
+    [commandFilter, isEditingLayout],
+  )
+  const commandMatchedActions = useMemo(
+    () => (commandFilter.length >= 2 ? matchPaletteActions(commandFilter, paletteActionOpts) : []),
+    [commandFilter, paletteActionOpts],
+  )
+  const commandMatchedTools = useMemo(
+    () => (commandFilter.length >= 2 ? matchPaletteTools(commandFilter) : []),
+    [commandFilter],
+  )
+  /** `>` 命令模式全量（空过滤词与单字回退过滤共用同一份全量）。 */
+  const fullCommandItems: CommandPaletteItem[] = useMemo(
+    () => [
+      ...allDiyCommandItems,
+      ...mapCommandItems({
+        actions: buildPaletteActions(paletteActionOpts),
+        diyItems: [],
+        tools: ZERO_RTT_TOOLS,
+      }),
+    ],
+    [allDiyCommandItems, paletteActionOpts],
+  )
+  /**
+   * `>` 命令模式的命令列表：空过滤词列全量（31 条：DIY 4 操作 + 4 预设 +
+   * 快捷操作 4 项 + 极速工具 19 个）；≥2 字走匹配层；1 字走回退过滤
+   *（匹配层不接单字查询）。非命令态返回 []，不参与渲染与键盘导航。
+   */
+  const commandItems: CommandPaletteItem[] = useMemo(() => {
+    if (!isCommandMode) return []
+    if (!commandFilter) return fullCommandItems
+    if (commandFilter.length === 1) return filterCommandItems(fullCommandItems, commandFilter)
+    return mapCommandItems({
+      actions: commandMatchedActions,
+      diyItems: commandMatchedDiy,
+      tools: commandMatchedTools,
+    })
+  }, [isCommandMode, commandFilter, fullCommandItems, commandMatchedActions, commandMatchedDiy, commandMatchedTools])
+  /** 执行一条 `>` 命令：分发给已有 handler，不复制执行逻辑。 */
+  const runCommandItem = useCallback(
+    (item: CommandPaletteItem) => {
+      const source = item.source
+      if (source.kind === 'diy') {
+        void handleDiyAction(source.actionId, source.presetId)
+        return
+      }
+      if (source.kind === 'action') {
+        const entry = buildPaletteActions(paletteActionOpts).find((a) => a.id === source.actionId)
+        if (entry) handlePaletteAction(entry)
+        return
+      }
+      const tool = ZERO_RTT_TOOLS.find((t) => t.id === source.toolId)
+      if (tool) handlePaletteTool(tool)
+    },
+    [handleDiyAction, handlePaletteAction, handlePaletteTool, paletteActionOpts],
+  )
+  /** 语法胶囊：向输入框插入前缀（`#` / `@` / `-`），# / @ 再弹出热门下拉。 */
+  const insertSyntaxPrefix = useCallback(
+    (prefix: string, menuKind: 'tag' | 'category' | null) => {
+      if (menuKind && syntaxMenu === menuKind) {
+        setSyntaxMenu(null)
+        inputRef.current?.focus()
+        return
+      }
+      setQuery((prev) => {
+        const trimmed = prev.trimEnd()
+        // 光标后已有未完成的 #/@ token 时不再追加前缀（避免 `##`）
+        if (menuKind && /[#@][^\s]*$/.test(trimmed)) return trimmed
+        return trimmed ? `${trimmed} ${prefix}` : prefix
+      })
+      if (menuKind) {
+        setSyntaxMenu(menuKind)
+        ensureSyntaxMenuData()
+      } else {
+        setSyntaxMenu(null)
+      }
+      inputRef.current?.focus()
+    },
+    [syntaxMenu, ensureSyntaxMenuData],
+  )
+  /** 语法下拉点选：把光标后的 #/@ 未完成 token 换成完整标签 / 分类。 */
+  const applySyntaxSelection = useCallback((token: string) => {
+    setQuery((prev) => prev.replace(/[#@][^\s]*$/, `${token} `))
+    setSyntaxMenu(null)
+    inputRef.current?.focus()
+  }, [])
+  /** 底栏 `> 命令` 入口：输入 `>` 进入命令模式（不碰 ai/similar 状态）。 */
+  const enterCommandMode = useCallback(() => {
+    setQuery('>')
+    inputRef.current?.focus()
+  }, [])
   /**
    * 参数化快捷链接：收藏上挂了模板的条目即 quicklink（模板非法的不进）。
    * 命令命中时同一 siteId 不再出现在收藏分组里（去重走 excludeSiteIds）。
@@ -1416,10 +1475,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     return [...boosted, ...rest]
   }, [recentVisits])
   /** 空查询面板直接展示的四操作（matchPaletteActions('') 即全部）与收藏 */
-  const emptyPanelActions = useMemo(
-    () => matchPaletteActions('', paletteActionOpts),
-    [paletteActionOpts],
-  )
   const emptyPanelFavorites = useMemo(() => favorites.items.slice(0, 8), [favorites.items])
 
   /**
@@ -1446,6 +1501,32 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     setQuery(value)
     inputRef.current?.focus()
   }, [])
+
+  /**
+   * 过期导航守卫（B2 搜索框失焦复现的根因）：
+   * 建议行里的专题是 <Link>，点它即发起客户端导航；慢网 / 开发栈下 RSC
+   * 载荷要 2–3s 才落地，落地时整棵首页（含顶栏搜索框）卸载，目标页挂
+   * 一个全新空查询的输入框。用户若在这 2–3s 里点回输入框、清空、重打，
+   * 新输入会在打字中途被落地导航抹掉（值停在 ''、焦点丢到 body）。
+   * 解法：点专题行时记下这笔待定导航；用户重新聚焦输入框或继续打字
+   * 即视为改主意，用一次同址 replace 把路由器的最新导航指回当前页，
+   * 顶掉那笔过期导航，输入框（同一 DOM 节点、同一 query state）全程
+   * 保留。用户不回头则不触发取消，导航照常落地。
+   */
+  const pendingSuggestionNavRef = useRef<string | null>(null)
+  const cancelPendingSuggestionNav = useCallback(() => {
+    if (!pendingSuggestionNavRef.current) return
+    pendingSuggestionNavRef.current = null
+    router.replace(window.location.pathname + window.location.search, { scroll: false })
+  }, [router])
+  const handleSuggestionLinkClick = useCallback((href: string) => {
+    pendingSuggestionNavRef.current = href
+    setIsFocused(false)
+  }, [])
+  const handleInputFocus = useCallback(() => {
+    setIsFocused(true)
+    cancelPendingSuggestionNav()
+  }, [cancelPendingSuggestionNav])
 
   const openSite = useCallback((hit: HubSearchHit) => {
     const site = hit.site
@@ -1534,9 +1615,71 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     return map
   }, [navItems])
 
-  // 查询词或结果集变化后，旧高亮可能指向另一条站点：归零比「跳到第 5 条」更可预期
+  /**
+   * Space 速览内容：按扁平导航 id 取行标题 / 描述 / 链接。
+   * 只读已加载的数据（站点 / 插件 / 收藏 / 工具行都是当次结果），
+   * 不新发请求；spotlight-modal 的“功能速览”是超级搜索弹窗里的
+   * 功能入口宫格，不是逐行速览，这里新建轻量浮层（见结果面板底部）。
+   */
+  const previewInfoByNavId = useMemo(() => {
+    const map = new Map<string, { title: string; description?: string; url?: string }>()
+    for (const group of suggestionGroups) {
+      for (const item of group.items) {
+        map.set(`suggestion-${item.key}`, { title: item.label, description: item.description })
+      }
+    }
+    for (const q of matchedPaletteQuicklinks) {
+      map.set(q.key, {
+        title: `在 ${q.entry.title} 搜索：${q.arg ? `“${q.arg}”` : '(全部)'}`,
+        description: q.entry.href,
+        url: q.url,
+      })
+    }
+    for (const d of matchedDiyActions) {
+      map.set(`diy-${d.key}`, { title: d.title, description: d.description })
+    }
+    for (const s of matchedSceneActions) {
+      map.set(`scene-${s.key}`, { title: s.title, description: s.description })
+    }
+    for (const f of matchedPaletteFavorites) {
+      map.set(`favorite-${f.siteId}`, { title: f.title, description: f.description ?? f.href, url: f.href })
+    }
+    for (const a of matchedPaletteActions) {
+      map.set(`action-${a.id}`, { title: a.label, description: a.description })
+    }
+    for (const t of matchedPaletteTools) {
+      map.set(`tool-${t.id}`, { title: t.label, description: t.description, url: t.sampleQuery })
+    }
+    for (const p of pluginItems) {
+      map.set(`plugin-${p.id}`, {
+        title: p.name,
+        description: p.description ?? undefined,
+        url: `/marketplace/${p.slug}`,
+      })
+    }
+    for (const h of displayHits) {
+      if (h.site) {
+        map.set(`site-${h.siteId}`, {
+          title: h.site.title,
+          description: h.site.description ?? undefined,
+          url: h.site.url,
+        })
+      }
+    }
+    return map
+  }, [suggestionGroups, matchedPaletteQuicklinks, matchedDiyActions, matchedSceneActions, matchedPaletteFavorites, matchedPaletteActions, matchedPaletteTools, pluginItems, displayHits])
+  /** 当前速览内容：浮层打开且有高亮行时取高亮行，否则不渲染。 */
+  const activePreview =
+    previewOpen && activeIndex >= 0 && activeIndex < navItems.length
+      ? previewInfoByNavId.get(navItems[activeIndex]!.id)
+      : undefined
+
+  // 查询词或结果集变化后，旧高亮可能指向另一条站点：归零比「跳到第 5 条」更可预期；
+  // 命令高亮与 Space 速览同样归零（新查询的命令列表与速览内容都已不同）。
   useEffect(() => {
     setActiveIndex(-1)
+    setCommandActiveIndex(-1)
+    setPreviewOpen(false)
   }, [query])
 
   useEffect(() => {
@@ -1562,9 +1705,88 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       // 不 preventDefault。写法照抄 batch-keyboard.ts 与 cmdk 源码守卫
       // 的同一条件（isComposing || keyCode === 229）。
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      // Tab 切模式（search-command-panel-1130）：输入框聚焦且面板打开时，
+      // search → ai → similar 循环；Shift+Tab 反向；`>` 命令态下 Tab 是
+      // 补全首条命令（不切模式），Shift+Tab 清空补全回 `>`。
+      // 组词中不触发（顶部守卫已放行给输入法）；面板没打开时不拦截，
+      // Tab 正常移动焦点。
+      if (e.key === 'Tab') {
+        if (!isFocused) return
+        e.preventDefault()
+        if (isCommandMode) {
+          if (e.shiftKey) {
+            setQuery('>')
+          } else {
+            const first = commandItems[commandActiveIndex >= 0 ? commandActiveIndex : 0]
+            if (first) {
+              setQuery(`>${first.completion}`)
+              setCommandActiveIndex(0)
+            }
+          }
+          return
+        }
+        setPreviewOpen(false)
+        const order: SearchDiscoveryTab[] = ['search', 'ai', 'similar']
+        const idx = order.indexOf(activeDiscoveryTab)
+        const next = order[(idx + (e.shiftKey ? order.length - 1 : 1)) % order.length]!
+        selectDiscoveryTab(next)
+        return
+      }
+      // `>` 命令模式：↑↓/Enter 只走命令列表，Esc 分级退回；其余键直接放行
+      // 给输入（过滤词打字），不落到结果导航 / quicklink / omni。
+      if (isCommandMode) {
+        if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27) {
+          e.preventDefault()
+          e.stopPropagation()
+          if (query.length > 1) setQuery('>')
+          else if (query === '>') setQuery('')
+          else {
+            setIsFocused(false)
+            inputRef.current?.blur()
+          }
+          return
+        }
+        if (e.key === 'Enter') {
+          const item = commandItems[commandActiveIndex >= 0 ? commandActiveIndex : 0]
+          if (item) {
+            e.preventDefault()
+            runCommandItem(item)
+          }
+          return
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (commandItems.length === 0) return
+          e.preventDefault()
+          setCommandActiveIndex((prev) => {
+            if (e.key === 'ArrowDown') return prev < 0 ? 0 : (prev + 1) % commandItems.length
+            return prev <= 0 ? commandItems.length - 1 : prev - 1
+          })
+          return
+        }
+        return
+      }
+      // Esc 分级（search-command-panel-1130）：速览开着先关速览；语法下拉
+      // 开着先关下拉；有内容先清空；空框再关闭面板。
+      // 早按回车取词：回车用的查询词以输入框的实时 DOM 值为准
+      //（inputRef.current?.value），只在 input 未挂载时回落到 React state
+      // 的 query。state 是异步刷新的，只依赖它，回车就可能拿着上一拍的词走、
+      // 甚至在 query 仍为空时把回车当空查询吞掉。
+      const liveQ = (inputRef.current?.value ?? query).trim()
       if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27) {
         e.preventDefault()
         e.stopPropagation()
+        if (previewOpen) {
+          setPreviewOpen(false)
+          return
+        }
+        if (syntaxMenu) {
+          setSyntaxMenu(null)
+          return
+        }
+        if (query) {
+          setQuery('')
+          return
+        }
         setIsFocused(false)
         inputRef.current?.blur()
         return
@@ -1572,7 +1794,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       if (e.key === 'Enter' && aiMode) {
         // AI 模式：回车不打开站内结果，直接把整句查询发给 AI 找站。
         // 空查询不发（抽屉打开却没问题，等于白点一下）。
-        const q = query.trim()
+        const q = liveQ
         if (!q) return
         e.preventDefault()
         setIsFocused(false)
@@ -1590,11 +1812,69 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           e.preventDefault()
           return
         }
-        const q = query.trim()
+        const q = liveQ
         if (!q) return
         e.preventDefault()
         setIsFocused(true)
         setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
+        return
+      }
+      // Space 速览（search-command-panel-1130）：高亮行上按 Space 打开速览
+      // 浮层（内容跟随高亮行），再按 Space 关闭；无高亮时 Space 正常打字；
+      // 组词中已在顶部守卫放行给输入法。
+      if (e.key === ' ' && showResults && !aiMode && !similarMode && activeIndex >= 0 && navItems.length > 0) {
+        e.preventDefault()
+        setPreviewOpen((prev) => !prev)
+      }
+      // 早按回车兜底（搜索 Enter 早按复现，2026-12-01）：默认模式的 Enter
+      // 在 `if (!showResults) return` 门之前处理，且只在「结果未就绪」时接管。
+      // 根因有二：①每次键入后查询 effect 立即清空 hits、再等 200ms 防抖才发
+      // 请求，防抖 + 请求窗口内 navItems 为空，门后的 Enter 走到
+      // `if (navItems.length === 0) return` 被静默吞掉（bilibili 实测：
+      // 末次键入后 0–100ms 内回车 12/12 无反应，250ms 后 0/12）；
+      // ②showResults / navItems 是上一次提交的渲染快照，末次键入后立刻回车
+      // 时 keydown 可能先于新渲染提交到达，门把整段回车吞掉（考研实测：
+      // DOM 已有 1 条专题建议、焦点也在输入框，28 次里仍有 1 次无反应）。
+      // 本分支用 liveQ（实时 DOM 值）且不依赖 isFocused / 结果是否就绪：
+      // 结果已就绪时落到门后的既有分支（打开高亮 / 首条结果，footer
+      // 「Enter 打开」不变）；加载中、零结果或状态滞后时，快捷链接 / omni
+      // 仍优先（从 liveQ 重算），否则进 /search?q= 结果页——与面板底部
+      // 「查看全部结果」同一目的地。空查询仍 no-op。
+      if (e.key === 'Enter' && !(showResults && navItems.length > 0)) {
+        const q = liveQ
+        if (!q) return
+        // 优先级：quicklink 精确匹配 > 内置引擎 > 搜索结果页（与门后分支同序）。
+        // 前缀命中但代入失败（参数超 500 字符 / 模板已不安全）时 toast、
+        // 不开页，也不落到内置引擎或搜索结果页——否则超长参数会悄悄走另一条路。
+        const liveQuicklink = matchQuicklinkCommand(q, quicklinkEntries)
+        if (liveQuicklink.kind === 'hit') {
+          e.preventDefault()
+          if (liveQuicklink.url) {
+            openQuicklink({
+              key: `quicklink-${liveQuicklink.entry.siteId}`,
+              entry: liveQuicklink.entry,
+              arg: liveQuicklink.arg,
+              url: liveQuicklink.url,
+            })
+          } else {
+            toast({
+              title: '快捷链接打不开',
+              description: '参数超过 500 字符或模板不安全，已拦截。',
+              variant: 'destructive',
+            })
+          }
+          return
+        }
+        const liveOmni = parseOmniCommand(q)
+        if (liveOmni) {
+          e.preventDefault()
+          safeWindowOpen(liveOmni.url)
+          setIsFocused(false)
+          return
+        }
+        e.preventDefault()
+        setIsFocused(false)
+        router.push(searchHref({ q }))
         return
       }
       if (!showResults) return
@@ -1632,6 +1912,8 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         if (digit !== null) return
       }
       if (e.key === 'Enter') {
+        // 速览开着时回车先关速览，再按正常优先级打开高亮行。
+        setPreviewOpen(false)
         // 优先级：quicklink 精确匹配 > 内置引擎 > 导航第一条结果。
         // 前缀命中但代入失败（参数超 500 字符 / 模板已不安全）时 toast、
         // 不开页，也不落到内置引擎或导航首条——否则超长参数会悄悄走另一条路。
@@ -1677,12 +1959,8 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         }
         return
       }
-      if (e.key === 'Escape') {
-        setIsFocused(false)
-        inputRef.current?.blur()
-      }
     },
-    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, openQuicklink, toast],
+    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, quicklinkEntries, openQuicklink, toast, router, isFocused, isCommandMode, commandItems, commandActiveIndex, runCommandItem, activeDiscoveryTab, selectDiscoveryTab, previewOpen, syntaxMenu],
   )
 
   const panel = planSearchPanel({
@@ -1726,7 +2004,8 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     inputRef.current?.focus()
   }
 
-  const unifiedModeHeader = (
+  // 命令模式（`>`）下隐藏模式 Tab 栏：规格 01/02 字面要求；命令态内无 Tab 可点。
+  const unifiedModeHeader = isCommandMode ? null : (
     <div className="sticky top-0 z-20 flex items-center justify-between gap-1.5 border-b border-border/70 bg-popover px-2.5 py-2">
       <div
         role="tablist"
@@ -1788,10 +2067,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             }}
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border/70 bg-card px-2 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors cursor-pointer whitespace-nowrap"
             title="在宽屏独立工作台弹窗中深度探索与 VS 横评"
-            aria-label="打开宽屏独立工作台弹窗"
+            aria-label="打开沉浸检索大窗工作台"
           >
             <Maximize2 className="h-3 w-3 shrink-0" />
-            <span className="hidden sm:inline">大窗工作台</span>
+            <span className="hidden sm:inline">沉浸检索 ↗</span>
           </button>
         ) : null}
         <button
@@ -2010,6 +2289,17 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           placeholder={effectivePlaceholder}
           value={query}
           onChange={(e) => {
+            // 键盘回车点行（el.click()）不会移走焦点：用户不点输入框直接打字
+            // 同样是改主意，同样要顶掉待定导航；见 cancelPendingSuggestionNav。
+            cancelPendingSuggestionNav()
+            setPreviewOpen(false)
+            // 行首 `>` 进命令模式：不走 `?` / `ai ` / `sim ` 前缀解析，
+            // `>` 后的过滤词原样保留；其余前缀行为一字不动。
+            if (e.target.value.startsWith('>')) {
+              setQuery(e.target.value)
+              setIsFocused(true)
+              return
+            }
             // 与 Spotlight 同一约定：行首 `?` / `ai ` 自动进 AI 模式；`sim ` / `相似 ` 自动进找相似模式。
             const resolvedSimilar = resolveSimilarModeInput(e.target.value)
             if (resolvedSimilar.similarMode) {
@@ -2043,11 +2333,23 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             isComposingRef.current = false
             skipDebounceRef.current = true
           }}
-          onFocus={() => setIsFocused(true)}
+          onFocus={handleInputFocus}
           className="h-9.5 min-w-0 flex-1 border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0 text-base sm:text-sm placeholder:text-[13px] sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         <div className="flex shrink-0 items-center gap-1.5">
           {loading && !aiMode && !similarMode && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+          {/* 输入框右侧去重（search-command-panel-1130）：AI / 找相似的切换
+              已有顶栏 Tab，输入框右侧不再重复放两个图标按钮；改放 ⌘K / /
+              快捷键徽章（⌘K 聚焦本框，/ 呼出超级搜索，与全局网守一致）。 */}
+          {!query && !aiMode && !similarMode && (
+            <kbd
+              aria-hidden="true"
+              title="按 ⌘K / Ctrl+K 聚焦搜索框"
+              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden"
+            >
+              {modKey}K
+            </kbd>
+          )}
           {!query && !aiMode && !similarMode && (
             <kbd
               aria-hidden="true"
@@ -2057,30 +2359,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               /
             </kbd>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={toggleAiMode}
-            aria-pressed={aiMode}
-            aria-label={aiMode ? '退出 AI 模式' : '切换到 AI 模式'}
-            title={aiMode ? 'AI 模式开：场景找站或回车问 AI' : 'AI 找站：场景推荐或回车直接问 AI'}
-            className={`h-6 px-1.5 rounded-full text-[11px] font-semibold gap-0.5 ${aiMode ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300 ring-1 ring-violet-400/60' : 'text-muted-foreground hover:bg-muted'}`}
-          >
-            <Sparkles className="h-3 w-3 shrink-0" />
-            <span className="md:hidden xl:inline">AI</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={toggleSimilarMode}
-            aria-pressed={similarMode}
-            aria-label={similarMode ? '退出找相似模式' : '切换到找相似模式'}
-            title={similarMode ? '找相似模式开：输入网址或站名查平替' : '找相似网站：输入网址或站名查 5 维相似平替（也可输入 sim 域名）'}
-            className={`h-6 px-1.5 rounded-full text-[11px] font-semibold gap-0.5 ${similarMode ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400/60' : 'text-muted-foreground hover:bg-muted'}`}
-          >
-            <Radar className="h-3 w-3 shrink-0" />
-            <span className="md:hidden xl:inline">相似</span>
-          </Button>
           {query && (
             <Button variant="ghost" size="sm" onClick={() => { setQuery(''); inputRef.current?.focus() }} className="h-6 w-6 p-0 rounded-full hover:bg-muted" aria-label="清空搜索词" title="清空搜索词">
               <X className="h-3 w-3" />
@@ -2123,10 +2401,27 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             : ''}
       </p>
 
-      {isFocused && (aiMode || similarMode) && (
+      {isFocused && panelMode === 'command' && (
+        <div id="navhub-search-command-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
+          {unifiedModeHeader}
+          <SearchCommandPanel
+            items={commandItems}
+            activeIndex={commandActiveIndex}
+            isDark={resolvedTheme === 'dark'}
+            onActiveChange={setCommandActiveIndex}
+            onExecute={runCommandItem}
+            onClose={() => {
+              setIsFocused(false)
+              inputRef.current?.blur()
+            }}
+          />
+        </div>
+      )}
+
+      {isFocused && panelMode !== 'command' && (aiMode || similarMode) && (
         <div
           id={aiMode ? 'navhub-search-ai-panel' : 'navhub-search-similar-panel'}
-          className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(700px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(78vh,calc(100dvh-110px))] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150"
+          className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(700px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150"
         >
           {unifiedModeHeader}
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -2135,7 +2430,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                 query={query}
                 onQueryChange={setQuery}
                 autoRun={aiAutoRun}
-                onSwitchToSimilar={switchToSimilarWithQuery}
                 onAskCopilot={(q) => {
                   setIsFocused(false)
                   openCopilot({ query: q, source: 'programmatic' })
@@ -2169,144 +2463,91 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               />
             )}
           </div>
+        <SearchPanelBottomBar onEnterCommand={enterCommandMode} />
         </div>
       )}
 
-      {isFocused && !aiMode && !similarMode && !query.trim() && (
-        <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] overflow-y-auto divide-y divide-border/60 animate-in fade-in-50 zoom-in-95 duration-150">
+      {isFocused && panelMode !== 'command' && !aiMode && !similarMode && !query.trim() && (
+        <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
           <PaletteSyntaxHint />
-          {/* 融合快启条：在默认空面板顶部一键直达 AI 场景找站或热门站点找相似 */}
-          <div className="p-2.5 bg-gradient-to-r from-primary/6 via-transparent to-sky-500/6 space-y-2">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300 shrink-0">
-                <Sparkles className="h-3 w-3" />
-                <span>AI 找站：</span>
-              </span>
-              {AI_FALLBACK_SCENES.slice(0, 4).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => switchToAiWithQuery(s.query, s.id)}
-                  className="inline-flex h-6 items-center rounded-full border border-border/70 bg-background px-2 text-[11px] font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
-                >
-                  {s.title}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => selectDiscoveryTab('ai')}
-                className="inline-flex h-6 items-center rounded-full px-1.5 text-[11px] font-medium text-primary hover:underline cursor-pointer"
-              >
-                全部 24 场景 →
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 shrink-0">
-                <Radar className="h-3 w-3" />
-                <span>找相似：</span>
-              </span>
-              {SIMILAR_QUICK_SEEDS.slice(0, 5).map((seed) => (
-                <button
-                  key={seed.q}
-                  type="button"
-                  onClick={() => switchToSimilarWithQuery(seed.q)}
-                  className="inline-flex h-6 items-center rounded-full border border-border/70 bg-background px-2 text-[11px] font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
-                >
-                  {seed.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => selectDiscoveryTab('similar')}
-                className="inline-flex h-6 items-center rounded-full px-1.5 text-[11px] font-medium text-primary hover:underline cursor-pointer"
-              >
-                查任意网址 →
-              </button>
-            </div>
+          <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border/60">
+          {/* 快启条（search-command-panel-1130）：精简为一行纯提示；一键到达靠
+              顶栏 Tab（search → ai → similar）与 `>` 命令，文案不与 Tab 重复。 */}
+          <div className="px-3 py-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-muted-foreground">
+            <span className="font-medium">快启</span>
+            <span className="font-mono">?</span>
+            <span>问 AI</span>
+            <span className="text-border">·</span>
+            <span className="font-mono">sim</span>
+            <span>查平替</span>
+            <span className="text-border">·</span>
+            <span className="font-mono">&gt;</span>
+            <span>跑命令</span>
+            <span className="text-border">·</span>
+            <span>按 Tab 切换模式</span>
           </div>
-          {/* DIY 排版快捷操作（8c）：空查询时直接展示全部操作；有查询词时改走匹配行 */}
-          <div className="p-2.5">
-            <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5 mb-2 px-1">
-              <LayoutTemplate className="h-3 w-3 text-violet-500" />
-              <span>DIY 排版快捷操作</span>
+          {recentDegraded && recent.length === 0 && (
+            <div className="px-3.5 py-2 text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/40">
+              <Clock className="h-3 w-3" /> 最近搜索暂时不可用（服务未响应）
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => void handleDiyAction('edit')}
-                className="flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-background/60 hover:bg-accent/50 hover:border-primary/30 transition-all text-xs font-medium text-left cursor-pointer"
-              >
-                <PencilLine className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                <span className="flex-1 truncate">{isEditingLayout ? '退出编辑模式' : '进入编辑模式'}</span>
-                <kbd className="px-1 py-0.5 rounded border border-border/50 bg-muted/60 font-mono text-[10px] text-muted-foreground shrink-0">
-                  {isEditingLayout ? 'Esc' : 'Ctrl/⌘+E'}
-                </kbd>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDiyAction('share')}
-                className="flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-background/60 hover:bg-accent/50 hover:border-primary/30 transition-all text-xs font-medium text-left cursor-pointer"
-              >
-                <Share2 className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                <span className="flex-1 truncate">分享当前排版</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDiyAction('import')}
-                className="flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-background/60 hover:bg-accent/50 hover:border-primary/30 transition-all text-xs font-medium text-left cursor-pointer"
-              >
-                <Upload className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                <span className="flex-1 truncate">导入排版配置</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDiyAction('reset')}
-                className="flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-background/60 hover:bg-accent/50 hover:border-primary/30 transition-all text-xs font-medium text-left cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                <span className="flex-1 truncate">重置排版为默认</span>
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {BUILTIN_DIY_PRESETS.map((preset) => (
+          )}
+          {recent.length > 0 && (
+            <div>
+              <div className="px-3.5 py-2 text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5 bg-muted/40">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3 w-3" /> 最近搜索
+                </span>
+                {/* P3-13：一键清空，两步确认（同 /me/history）；确认文案按
+                    /me/history:6 的身份口径：当前身份是登录身份或本机匿名 id */}
                 <button
-                  key={preset.id}
                   type="button"
-                  onClick={() => void handleDiyAction('preset', preset.id)}
-                  className="px-2 py-1 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-400 hover:bg-violet-500/20 border border-violet-500/20 transition-colors text-xs cursor-pointer"
-                  title={preset.description}
+                  aria-label={confirmClearRecent ? '确认清空最近搜索' : '清空最近搜索'}
+                  title={
+                    confirmClearRecent
+                      ? '将删除当前身份（登录身份或本机匿名 id）下的全部最近搜索'
+                      : '清空最近搜索'
+                  }
+                  onClick={() => void handleClearRecent()}
+                  className={
+                    confirmClearRecent
+                      ? 'rounded px-1.5 py-0.5 text-xs font-medium text-destructive-text hover:bg-destructive/15'
+                      : 'rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+                  }
                 >
-                  {preset.name}
+                  {confirmClearRecent ? '确认清空' : '清空'}
                 </button>
-              ))}
+              </div>
+              <div className="p-1">
+                {/* R3：行容器是 div，点选回填区与 × 按钮并列——<button> 里
+                    不能再嵌 <button>；× 命中区 32px，触屏 44px，不进 navItems */}
+                {recent.map((item) => (
+                  <div key={item.id} className="flex items-center gap-1 rounded hover:bg-accent/50">
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left px-3 py-1.5 text-xs rounded text-muted-foreground hover:text-foreground flex items-center justify-between gap-2"
+                      onClick={() => setQuery(item.query)}
+                    >
+                      <span className="truncate min-w-0">{item.query}</span>
+                      <ArrowRight className="h-3 w-3 shrink-0 opacity-40" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`删除最近搜索“${item.query}”`}
+                      title="删除这条最近搜索"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void handleDeleteRecent(item)
+                      }}
+                      className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-
-          {/* 快捷操作（P1 #8）：空查询时直接展示全部四项，点一下就执行（主题 / 长辈 / 密度即时生效，添加站点开弹窗） */}
-          <div className="p-2.5">
-            <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5 mb-2 px-1">
-              <Zap className="h-3 w-3 text-amber-500" />
-              <span>快捷操作</span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {emptyPanelActions.map((action) => {
-                const Icon = action.id === 'theme' ? (resolvedTheme === 'dark' ? Sun : Moon) : PALETTE_ACTION_ICONS[action.id]
-                return (
-                  <button
-                    key={action.id}
-                    type="button"
-                    onClick={() => handlePaletteAction(action)}
-                    title={action.description}
-                    className="flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-background/60 hover:bg-accent/50 hover:border-primary/30 transition-all text-xs font-medium text-left cursor-pointer"
-                  >
-                    <Icon className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span className="flex-1 truncate">{action.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          )}
 
           {/* 我的收藏（P1 #8）：空查询时展示最近 8 条收藏，打字可在结果面板里筛选 */}
           {emptyPanelFavorites.length > 0 && (
@@ -2415,78 +2656,47 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             </div>
           )}
 
-          {recentDegraded && recent.length === 0 && (
-            <div className="px-3.5 py-2 text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/40">
-              <Clock className="h-3 w-3" /> 最近搜索暂时不可用（服务未响应）
-            </div>
-          )}
-          {recent.length > 0 && (
-            <div>
-              <div className="px-3.5 py-2 text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5 bg-muted/40">
-                <span className="flex items-center gap-1.5">
-                  <Clock className="h-3 w-3" /> 最近搜索
-                </span>
-                {/* P3-13：一键清空，两步确认（同 /me/history）；确认文案按
-                    /me/history:6 的身份口径：当前身份是登录身份或本机匿名 id */}
-                <button
-                  type="button"
-                  aria-label={confirmClearRecent ? '确认清空最近搜索' : '清空最近搜索'}
-                  title={
-                    confirmClearRecent
-                      ? '将删除当前身份（登录身份或本机匿名 id）下的全部最近搜索'
-                      : '清空最近搜索'
-                  }
-                  onClick={() => void handleClearRecent()}
-                  className={
-                    confirmClearRecent
-                      ? 'rounded px-1.5 py-0.5 text-xs font-medium text-destructive-text hover:bg-destructive/15'
-                      : 'rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground'
-                  }
-                >
-                  {confirmClearRecent ? '确认清空' : '清空'}
-                </button>
-              </div>
-              <div className="p-1">
-                {/* R3：行容器是 div，点选回填区与 × 按钮并列——<button> 里
-                    不能再嵌 <button>；× 命中区 32px，触屏 44px，不进 navItems */}
-                {recent.map((item) => (
-                  <div key={item.id} className="flex items-center gap-1 rounded hover:bg-accent/50">
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 text-left px-3 py-1.5 text-xs rounded text-muted-foreground hover:text-foreground flex items-center justify-between gap-2"
-                      onClick={() => setQuery(item.query)}
-                    >
-                      <span className="truncate min-w-0">{item.query}</span>
-                      <ArrowRight className="h-3 w-3 shrink-0 opacity-40" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`删除最近搜索“${item.query}”`}
-                      title="删除这条最近搜索"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void handleDeleteRecent(item)
-                      }}
-                      className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
+          {/* 语法提示（search-command-panel-1130）：算子表以 packages/core 的
+              parseFacetedQuery 为准；点击胶囊插入前缀并弹出热门下拉。 */}
+          <div className="px-3 py-2 flex flex-wrap items-center gap-1.5 border-b border-border/60">
+            <span className="text-[11px] text-muted-foreground">语法</span>
+            <button
+              type="button"
+              onClick={() => insertSyntaxPrefix('#', 'tag')}
+              aria-expanded={syntaxMenu === 'tag'}
+              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
+            >
+              #标签
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntaxPrefix('@', 'category')}
+              aria-expanded={syntaxMenu === 'category'}
+              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
+            >
+              @分类
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntaxPrefix('-', null)}
+              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
+            >
+              -排除词
+            </button>
+            <span className="text-[11px] text-muted-foreground">
+              &quot;精确短语&quot; · pricing: / platform: / form: / language:
+            </span>
+          </div>
           <div className="p-3 bg-card">
             <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
               <Sparkles className="h-3 w-3 text-pinned" />
-              下一代认知推测与架构探索（点击立即体验）
+              快捷工具与对比（点击立即体验）
             </div>
 
             <div className="space-y-2">
               <div>
                 <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                  <GitCompare className="h-2.5 w-2.5 text-info" /> 竞品选型多维判胜矩阵
+                  <GitCompare className="h-2.5 w-2.5 text-info" /> 技术选型对比
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -2507,7 +2717,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
 
               <div>
                 <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                  <Layers className="h-2.5 w-2.5 text-category" /> Graph-RAG 技术栈蓝图配方
+                  <Layers className="h-2.5 w-2.5 text-category" /> 架构方案配方
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -2525,39 +2735,77 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                 </div>
               </div>
 
-              <div>
-                <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                  <Zap className="h-2.5 w-2.5 text-success" /> 0-RTT 端侧推测执行
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { label: '2^10 * 8 (计算器)', q: '2^10 * 8' },
-                    { label: '/^[a-z0-9]+$/i (正则)', q: '/^[a-z0-9_-]+$/i' },
-                    { label: '^1.2.0 vs 1.4.0 (版本)', q: 'semver: ^1.2.0 vs 1.4.0' },
-                    { label: '418 / 502 (状态码)', q: '418' },
-                    { label: '#3b82f6 (色彩空间)', q: '#3b82f6' },
-                    { label: 'now (时间戳)', q: 'now' },
-                    { label: '@b64 Hello (编解码)', q: '@b64 Hello' },
-                  ].map((chip) => (
-                    <button
-                      key={chip.q}
-                      onClick={() => setQuery(chip.q)}
-                      className="px-2 py-0.5 rounded text-xs bg-success/10 text-success-foreground hover:bg-success/20 border border-success/25 transition-colors font-mono"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  <Zap className="h-2.5 w-2.5 text-success" /> 即输即算：
+                </span>
+                {[
+                  { label: '2^10*8', q: '2^10 * 8' },
+                  { label: '#3b82f6', q: '#3b82f6' },
+                  { label: 'now', q: 'now' },
+                  { label: 'React vs Vue', q: 'React vs Vue' },
+                ].map((chip) => (
+                  <button
+                    key={chip.q}
+                    type="button"
+                    onClick={() => setQuery(chip.q)}
+                    className="px-1.5 py-0.5 rounded font-mono text-xs bg-success/10 text-success-foreground hover:bg-success/20 border border-success/25 transition-colors"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
+          </div>
+        <SearchPanelBottomBar onEnterCommand={enterCommandMode} />
         </div>
       )}
 
-      {showResults && !aiMode && !similarMode && (
-        <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
+      {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
+        <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
           <PaletteSyntaxHint />
+          {syntaxMenu === 'tag' && /[#@][^\s]*$/.test(query) && (
+            <div className="px-3 py-2 border-b border-border/60">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门标签</div>
+              <div className="flex flex-wrap gap-1.5">
+                {hotTags
+                  .filter((tag) => !syntaxToken || tag.name.toLowerCase().includes(syntaxToken) || tag.slug.toLowerCase().includes(syntaxToken))
+                  .map((tag) => (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={() => applySyntaxSelection(`#${tag.slug || tag.name}`)}
+                      className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs text-muted-foreground transition-colors"
+                    >
+                      #{tag.name}
+                    </button>
+                  ))}
+                {hotTags.length === 0 && <span className="text-[11px] text-muted-foreground">加载中…</span>}
+              </div>
+            </div>
+          )}
+          {syntaxMenu === 'category' && /[#@][^\s]*$/.test(query) && (
+            <div className="px-3 py-2 border-b border-border/60">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门分类</div>
+              <div className="flex flex-wrap gap-1.5">
+                {hotCategories
+                  .filter((cat) => !syntaxToken || cat.title.toLowerCase().includes(syntaxToken) || (cat.slug ?? '').toLowerCase().includes(syntaxToken))
+                  .map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => applySyntaxSelection(`@${cat.slug || cat.title}`)}
+                      className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs text-muted-foreground transition-colors"
+                    >
+                      @{cat.title}
+                    </button>
+                  ))}
+                {hotCategories.length === 0 && <span className="text-[11px] text-muted-foreground">加载中…</span>}
+              </div>
+            </div>
+          )}
           {/* 智能跨模式直达微条：输网址一键查相似 / 输需求句一键 AI 找站 / 命中站点一键找同类平替 */}
           {searchIntentHint === 'similar' ? (
             <div className="px-3 py-2 bg-info/10 border-b border-info/25 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -2685,7 +2933,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             </div>
           )}
           <Command className="border-0 shadow-none flex-1 overflow-hidden" shouldFilter={false}>
-            <CommandList className="max-h-[min(75vh,calc(100dvh-120px))] overflow-y-auto">
+            <CommandList className="max-h-[min(396px,calc(100dvh-164px))] overflow-y-auto">
               {degraded && panel.mode !== 'outage' && (
                 <div className="px-3 py-2 text-xs text-amber-700 dark:text-amber-400 border-b flex items-center justify-between gap-2">
                   <span>
@@ -2759,7 +3007,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         <Link
                           key={item.key}
                           href={safeHref(item.href)}
-                          onClick={() => setIsFocused(false)}
+                          onClick={() => handleSuggestionLinkClick(safeHref(item.href))}
                           role="option"
                           id={`navhub-search-opt-${idx}`}
                           data-nav-index={idx}
@@ -3016,111 +3264,26 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                   </div>
                 </div>
               )}
-              {/* 极速工具（P1 #8）：19 个零 RTT 工具，回车把示例填回输入框，0-RTT 卡片当场算出结果 */}
-              {matchedPaletteTools.length > 0 && (
-                <div className="border-b border-border/60">
-                  <div className="px-3.5 py-2 flex items-center gap-1.5 bg-emerald-500/5">
-                    <Wrench className="h-3.5 w-3.5 text-emerald-500" />
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">极速工具 · 0-RTT</span>
-                  </div>
-                  <div className="p-1.5 space-y-0.5">
-                    {matchedPaletteTools.map((tool) => {
-                      const idx = navIndexById.get(`tool-${tool.id}`) ?? -1
-                      const Icon = PALETTE_TOOL_ICONS[tool.id] ?? Wrench
-                      return (
-                        <div
-                          key={tool.id}
-                          role="option"
-                          id={`navhub-search-opt-${idx}`}
-                          data-nav-index={idx}
-                          data-nav-item="tool"
-                          aria-selected={idx === activeIndex}
-                          onClick={() => handlePaletteTool(tool)}
-                          className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer ${
-                            idx === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
-                          }`}
-                        >
-                          <NavDigitBadge index={idx} />
-                          <span className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center shrink-0">
-                            <Icon className="h-4 w-4 text-emerald-500" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium truncate">{tool.label}</span>
-                            <span className="block text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                              {tool.description}
-                            </span>
-                          </span>
-                          <code
-                            className="max-w-[38%] truncate rounded border border-border/50 bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0"
-                            title={tool.sampleQuery}
-                          >
-                            {tool.sampleQuery}
-                          </code>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-              {actionIntentData && (
-                <div className="p-2 border-b">
-                  <ActionIntentCard data={actionIntentData} />
-                </div>
-              )}
-              {actionIntentLoading && !actionIntentData && (
-                <div className="px-3 py-2 border-b bg-amber-500/5 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>正在分析实操意图并匹配王牌工具与 3 步解决方案...</span>
-                </div>
-              )}
-              {speculativeResult && (
-                <div className="p-2 border-b">
-                  <SpeculativeIntentCard result={speculativeResult} />
-                </div>
-              )}
-              {(comparisonMatrix || aiComparisonMatrix) && (
-                <div className="p-2 border-b">
-                  <TechComparisonCard matrix={(comparisonMatrix || aiComparisonMatrix)!} />
-                </div>
-              )}
-              {aiComparisonLoading && !comparisonMatrix && !aiComparisonMatrix && (
-                <div className="px-3 py-2.5 border-b bg-primary/5 flex items-center gap-2 text-xs text-primary">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>正在调取 AI 实时生成并排选型对比矩阵...</span>
-                </div>
-              )}
-              {(architectureRecipe || aiRecipe) && (
-                <div className="p-2 border-b">
-                  <ArchitectureRecipeCard recipe={(architectureRecipe || aiRecipe)!} />
-                </div>
-              )}
-              {!architectureRecipe && !aiRecipe && query.trim().length >= 2 && !speculativeResult && !comparisonMatrix && !aiComparisonMatrix && (
-                <div className="px-3 py-2 border-b bg-gradient-to-r from-primary/10 via-primary/5 to-transparent flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground flex items-center gap-1.5 truncate">
-                    <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span className="truncate">搜场景不求人：基于馆藏定制「<strong className="text-foreground">{query.trim()}</strong>」全流程工具链</span>
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-6.5 px-2.5 text-[11px] gap-1 border-primary/30 text-primary hover:bg-primary/10 shrink-0"
-                    disabled={aiRecipeLoading}
-                    onClick={triggerAiRecipe}
-                  >
-                    {aiRecipeLoading ? (
-                      <>
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>AI 编排中...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Layers className="w-3 h-3" />
-                        <span>✨ AI 生成场景工作流</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
+              {/* 即输即算（search-command-panel-1130）：现四张卡 + 19 个极速工具
+                  收敛到 InstantIntentCard 渲染；卡片只出现在结果列表顶部，
+                  下方站点检索不受影响。 */}
+              <InstantIntentCard
+                speculativeResult={speculativeResult}
+                comparisonMatrix={comparisonMatrix}
+                aiComparisonMatrix={aiComparisonMatrix}
+                aiComparisonLoading={aiComparisonLoading}
+                architectureRecipe={architectureRecipe}
+                aiRecipe={aiRecipe}
+                aiRecipeLoading={aiRecipeLoading}
+                actionIntentData={actionIntentData}
+                actionIntentLoading={actionIntentLoading}
+                query={query}
+                onGenerateRecipe={triggerAiRecipe}
+                tools={matchedPaletteTools}
+                toolNavIndex={(toolId) => navIndexById.get(`tool-${toolId}`) ?? -1}
+                activeIndex={activeIndex}
+                onToolSelect={handlePaletteTool}
+              />
               {/* 自动识别的分面筛选与检索算子胶囊 */}
               {(Object.keys(inferredFacets).length > 0 || inferredTag || inferredCategory || excludedTerms.length > 0 || queryExpansion.length > 0) && (
                 <div className="px-3 py-1.5 bg-primary/5 border-b border-border/50 flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
@@ -3589,12 +3752,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                 })
               )}
               {exactSiteFirst ? pluginSectionNode : null}
-              {/* 键盘提示：能力存在但没人知道，等于不存在（桌面端才显示） */}
-              {(displayHits.length > 0 || pluginItems.length > 0 || matchedPaletteFavorites.length > 0 || matchedPaletteActions.length > 0 || matchedPaletteTools.length > 0) && (
-                <div className="hidden sm:flex sm:pointer-coarse:hidden items-center gap-3 border-t border-border/60 bg-muted/20 px-3 py-1.5 text-[10px] text-muted-foreground">
-                  <PaletteFooterHint />
-                </div>
-              )}
               {showResults && displayHits.length > 0 && hasMore && (
                 <div className="p-2 border-t">
                   <button
@@ -3723,6 +3880,41 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               )}
             </CommandList>
           </Command>
+          {activePreview && (
+            <div
+              data-testid="search-preview"
+              role="dialog"
+              aria-label={`速览：${activePreview.title}`}
+              onClick={() => {
+                const el = activeIndex >= 0 ? findOptionElement(activeIndex) : null
+                if (el) el.click()
+              }}
+              className="absolute inset-x-3 bottom-11 z-30 cursor-pointer rounded-xl border border-border bg-popover p-3 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{activePreview.title}</span>
+                <button
+                  type="button"
+                  aria-label="关闭速览"
+                  onClick={(ev) => {
+                    ev.stopPropagation()
+                    setPreviewOpen(false)
+                  }}
+                  className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {activePreview.description && (
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{activePreview.description}</p>
+              )}
+              {activePreview.url && (
+                <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">{activePreview.url}</p>
+              )}
+              <p className="mt-2 text-[11px] text-muted-foreground">Enter 打开 · Esc 关闭速览</p>
+            </div>
+          )}
+        <SearchPanelBottomBar onEnterCommand={enterCommandMode} />
         </div>
       )}
     </div>

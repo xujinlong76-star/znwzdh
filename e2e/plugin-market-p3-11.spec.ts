@@ -244,9 +244,13 @@ test.describe('P3-11：短链 / 预览路由 / Taps / 防抖 / AI 生成', () =>
   test('短链③：失效码 → /marketplace?shortlink=invalid 提示', async ({ page }) => {
     // 查无此码（走中枢解析 404 分支，不是码格式非法分支）
     await page.goto('/s/e2eNoSuch000');
-    await expect(page).toHaveURL(/\/marketplace\?shortlink=invalid/);
+    // 提示由服务端按 ?shortlink=invalid 渲染，客户端随后可能清理瞬态
+    // 参数（2026-12-09 CI 实证：提示已显示但 URL 参数已被清掉，
+    // 先断 URL 会假红）。用户可见契约是提示本身：先断提示，再断
+    // 落点在 /marketplace（参数可有可无）。
     const notice = page.getByTestId('shortlink-invalid-notice');
     await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/marketplace(\?shortlink=invalid)?$/);
     await expect(notice).toContainText('这个短链接打不开了');
     await expect(notice).toContainText('它可能已失效或过期');
     await expect(page.getByRole('heading', { name: '插件市场' })).toBeVisible();

@@ -159,7 +159,7 @@ export const publicPageRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.post("/api/public-pages", { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const owner = await requireOwner(req as never);
     if ("error" in owner) return sendError(reply, owner.error === "missing" ? 400 : 401, owner.error === "missing" ? "BAD_REQUEST" : "UNAUTHORIZED", owner.error === "missing" ? "缺少 userId 或 anonId" : "需要 Bearer <redacted>");
     const parsed = createBody.safeParse(req.body ?? {});
@@ -210,7 +210,7 @@ export const publicPageRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.patch("/api/public-pages/:slug", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const owner = await requireOwner(req as never);
     if ("error" in owner) return sendError(reply, owner.error === "missing" ? 400 : 401, owner.error === "missing" ? "BAD_REQUEST" : "UNAUTHORIZED", owner.error === "missing" ? "缺少 userId 或 anonId" : "需要 Bearer <redacted>");
     const parsed = statusBody.safeParse(req.body ?? {});
@@ -233,7 +233,7 @@ export const publicPageRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.delete("/api/public-pages/:slug", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const owner = await requireOwner(req as never);
     if ("error" in owner) return sendError(reply, owner.error === "missing" ? 400 : 401, owner.error === "missing" ? "BAD_REQUEST" : "UNAUTHORIZED", owner.error === "missing" ? "缺少 userId 或 anonId" : "需要 Bearer <redacted>");
     const { slug } = req.params as { slug: string };

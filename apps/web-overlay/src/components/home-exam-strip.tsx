@@ -19,9 +19,12 @@ import { HomeExamStripView } from './home-exam-strip-view'
  * 入口保留，指向 /exam；结构仿 HomeBriefStrip。
  */
 export function HomeExamStrip() {
-  const nearest = nearestExam()
+  // 本组件由 NavigationContent 以 dynamic(ssr:false) 加载，永不参与
+  // 预渲染，故可直接读客户端时钟（服务端页面走 loadNearestExam 缓存读）。
+  const now = Date.now()
+  const nearest = nearestExam(now)
   if (!nearest) return <HomeExamStripEmptyState />
-  return <HomeExamStripView exam={nearest} nextNode={nextExamNode(nearest)} />
+  return <HomeExamStripView exam={nearest} nextNode={nextExamNode(nearest, now)} />
 }
 
 /**

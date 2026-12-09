@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { guardedFetch, readBodyLimited, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { extractFaviconHostname } from '@/lib/favicon-host'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 const MAX_FAVICON_BYTES = 2 * 1024 * 1024
 
 /**

@@ -160,7 +160,7 @@ export interface PaletteActionEntry {
   hint?: string
 }
 
-interface PaletteActionOptions {
+export interface PaletteActionOptions {
   /** 当前是不是深色主题（next-themes resolvedTheme === 'dark'） */
   isDark: boolean
   /** 长辈模式当前是否开启 */
@@ -537,7 +537,7 @@ export function matchPaletteQuicklinks(
 
 /* --------------------------- 键盘导航顺序 ---------------------------- */
 
-type PaletteNavKind =
+export type PaletteNavKind =
   | 'suggestion'
   | 'quicklink'
   | 'diy'
@@ -548,7 +548,7 @@ type PaletteNavKind =
   | 'plugin'
   | 'site'
 
-interface PaletteNavEntry {
+export interface PaletteNavEntry {
   /** 渲染行 `data-nav-index` 对应的 id（如 `tool-json`） */
   id: string
   kind: PaletteNavKind

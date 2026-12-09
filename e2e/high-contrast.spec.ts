@@ -1,9 +1,27 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 import {
   calculateContrastRatio,
   getRelativeLuminance,
   type RgbColor,
 } from '../apps/web-overlay/src/lib/visual-fingerprint';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 高对比主流程 E2E（进化轮 2026-11-23 00:22，W6）。
@@ -242,8 +260,14 @@ async function readColors(page: Page, locator: Locator): Promise<{ fg: RgbColor;
   return locator.evaluate((el) => {
     const parse = (css: string): { r: number; g: number; b: number; a: number } => {
       const m = css.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
-      if (!m) throw new Error(`解析不出颜色：${css}`);
-      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+      if (m) return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+      const cv = document.createElement('canvas');
+      cv.width = 1; cv.height = 1;
+      const ctx2d = cv.getContext('2d')!;
+      ctx2d.fillStyle = css;
+      ctx2d.fillRect(0, 0, 1, 1);
+      const d = ctx2d.getImageData(0, 0, 1, 1).data;
+      return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 };
     };
     const fg = parse(getComputedStyle(el).color);
     let node: Element | null = el;

@@ -38,6 +38,15 @@ const readSrc = (rel: string): string | null => {
 }
 
 // next/link 在 node 测试环境没有 Next 运行时：替成直通 <a>，只保留 href/文案。
+vi.mock('next/cache', () => ({
+  // Cache Components 的 cacheLife/cacheTag 只在 Next 运行时可用；vitest 直调
+  // generateMetadata/服务端函数时无该运行时，桩为无操作（缓存分档不属本测试口径）
+  cacheLife: () => {},
+  cacheTag: () => {},
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}))
 vi.mock('next/link', async () => {
   const React = await import('react')
   return {
@@ -177,12 +186,17 @@ describe('服务端读取：getFirstDramaPoster 真读到 public/drama-media.jso
 describe('接线守卫：SSR 开关与服务端传参真的在代码里', () => {
   it('首页极简胶囊与迷你剧场小窗保留 cinemaInitial 服务端直传，避免首帧闪空', () => {
     const navSrc = readSrc('src/components/navigation-content.tsx')
-    const stripSrc = readSrc('src/components/home-micro-strip.tsx')
+    const stripSrc = readSrc('src/components/home-capsule-row.tsx')
     const dialogSrc = readSrc('src/components/home-windows/drama-mini-dialog.tsx')
     expect(navSrc).not.toBeNull()
     expect(stripSrc).not.toBeNull()
     expect(dialogSrc).not.toBeNull()
-    expect(navSrc).toContain('cinemaInitial?: CinemaInitialData')
+    // #487（a508c5dd）：NavigationContentProps 类型抽到 navigation-content-support.tsx，
+    // prop 本身仍由 page.tsx 传入 NavigationContent（cinemaInitial={cinemaInitial}），
+    // 类型声明改读 support 文件，传值断言仍钉 nav。
+    const propsSrc = readSrc('src/components/navigation-content-support.tsx')
+    expect(propsSrc).not.toBeNull()
+    expect(propsSrc).toContain('cinemaInitial?: CinemaInitialData')
     expect(navSrc).toContain('cinemaInitial={cinemaInitial}')
     expect(stripSrc).toContain('cinemaInitial?: CinemaInitialData')
     expect(stripSrc).toContain('initial={cinemaInitial}')

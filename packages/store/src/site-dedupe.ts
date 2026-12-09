@@ -22,7 +22,9 @@ import { buildIndexFields} from "./repository/dialect.ts";
 import { toPgSql} from "./repository/dialect.ts";
 import { recordMigrationFailure, tableColumns, withMigrationTransaction} from "./migrate.ts";
 
-type Db = { dialect: string; sqlite?: any; pg?: any};
+import type { Dialect } from "./driver.ts";
+
+type Db = { dialect: Dialect; sqlite?: any; pg?: any };
 type Row = Record<string, any>;
 type Read = (sql: string, params?: unknown[]) => Promise<Row[]>;
 type Write = (sql: string, params?: unknown[]) => Promise<void>;

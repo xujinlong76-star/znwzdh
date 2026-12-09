@@ -43,4 +43,17 @@ describe('/me/vault 云端金库', () => {
     expect(src).toContain('variant="error"')
     expect(src).toContain('这不代表金库被删除')
   })
+
+  // William 2026-12-01 14:43 定：去掉空态的「去导出金库」按钮——本地导出从不上传，
+  // 放在空态主操作区会让用户误以为导出能建立云端备份；只留「打开工作台」。
+  it('空态不再提供「去导出金库」按钮，只留「打开工作台」', () => {
+    const src = read('src/app/me/vault/page.tsx')
+    expect(src).not.toContain('去导出金库')
+    expect(src).toContain('打开工作台')
+  })
+  it('空态文案不承诺导出/保存布局会产生云端状态（P3-2）', () => {
+    const src = read('src/app/me/vault/page.tsx')
+    expect(src).not.toContain('在收藏页导出加密金库，或在首页保存布局后，这里会出现密文状态')
+    expect(src).toContain('加密同步至云端')
+  })
 })

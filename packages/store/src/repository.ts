@@ -1781,13 +1781,13 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.findBetterAuthUserByIdentity(this, identity);
   }
 
-  async createUserWithPassword(input: { username: string; email: string; password: string }) {
-    return usersRepo.createUserWithPassword(this, input);
+  async createUserWithPassword(username: string, email: string, password: string) {
+    return usersRepo.createUserWithPassword(this, username, email, password);
   }
 
   /** E2E/dev 播种专用特权建号（绕保留名/保留域校验，邮箱预验证）；调用方须已做 env 门控。 */
-  async seedPrivilegedUser(input: { username: string; email: string; password: string }) {
-    return usersRepo.seedPrivilegedUser(this, input);
+  async seedPrivilegedUser(username: string, email: string, password: string) {
+    return usersRepo.seedPrivilegedUser(this, username, email, password);
   }
 
   /** 校验口令登录；返回 null = 用户不存在或密码错误（不区分，防账号枚举） */

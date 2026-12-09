@@ -137,11 +137,11 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         return badRequest(reply, "邮箱格式不正确");
       }
 
-      const result = await ctx.repo.createUserWithPassword({
-        username: body.data.username.trim(),
+      const result = await ctx.repo.createUserWithPassword(
+        body.data.username.trim(),
         email,
-        password: body.data.password,
-      });
+        body.data.password,
+      );
       if (!result.ok) {
         // 账号枚举防护（P0-2）：409 冲突分支跳过了 scrypt 哈希（~100ms），
         // 与 201 成功分支的响应时间可区分——攻击者用全新 username + 目标邮箱注册，

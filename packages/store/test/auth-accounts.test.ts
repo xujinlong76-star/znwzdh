@@ -28,11 +28,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("注册创建用户，email_verified 默认 false，密码以哈希存储", async () => {
-    const result = await repo.createUserWithPassword({
-      username: "alice",
-      email: "alice@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const result = await repo.createUserWithPassword(
+      "alice",
+      "alice@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.user.emailVerified).toBe(false);
@@ -45,11 +45,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("注册返回值不携带凭据：逐字段公开对象，users 查询无整行读回（CodeQL 污点守卫）", async () => {
-    const result = await repo.createUserWithPassword({
-      username: "guarduser",
-      email: "guarduser@example.com",
-      password: "Guard-Passw0rd!",
-    });
+    const result = await repo.createUserWithPassword(
+      "guarduser",
+      "guarduser@example.com",
+      "Guard-Passw0rd!",
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     // 返回值只能是 UserRecord 的公开字段集，逐项与插入值一致
@@ -71,63 +71,71 @@ describe("账号生命周期仓储", () => {
     // emitNotification 的 identity（PR #574 第二轮告警的根因路径）。
     const usersSource = readFileSync(new URL("../src/repository/users.ts", import.meta.url), "utf8");
     expect(usersSource).not.toContain("SELECT * FROM users");
+    // 源码守卫（第三轮）：createUserWithPassword/seedPrivilegedUser 必须保持
+    // 分离参数签名。对象入参 {username,email,password} 时 CodeQL 按对象
+    // 内容追踪污点，password 污染 input.username/email，返回值整体污染
+    // 后 result.user.id 流进 emitNotification 的 identity 仍报告警——
+    // 零读回也救不了（PR #574 第三轮根因）。分离参数下 password 只流向
+    // validatePassword/hashPassword，与返回的 id/username/email 无数据流。
+    expect(usersSource).not.toContain("input: { username: string; email: string; password: string }");
+    expect(usersSource).toContain("usernameInput: string,\n  emailInput: string,\n  password: string,");
   });
 
   it("重复邮箱/用户名注册被拒", async () => {
-    const dupEmail = await repo.createUserWithPassword({
-      username: "bob",
-      email: "alice@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const dupEmail = await repo.createUserWithPassword(
+      "bob",
+      "alice@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(dupEmail.ok).toBe(false);
     if (dupEmail.ok) return;
     expect(dupEmail.reason).toBe("email_taken");
 
-    const dupName = await repo.createUserWithPassword({
-      username: "alice",
-      email: "bob@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const dupName = await repo.createUserWithPassword(
+      "alice",
+      "bob@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(dupName.ok).toBe(false);
     if (dupName.ok) return;
     expect(dupName.reason).toBe("username_taken");
   });
 
   it("保留用户名与系统域邮箱注册被拒（防特权冒领）", async () => {
-    const adminUser = await repo.createUserWithPassword({
-      username: "admin",
-      email: "attacker@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const adminUser = await repo.createUserWithPassword(
+      "admin",
+      "attacker@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(adminUser.ok).toBe(false);
     if (!adminUser.ok) expect(adminUser.reason).toBe("username_taken");
 
-    const reservedDomain = await repo.createUserWithPassword({
-      username: "attacker",
-      email: "admin@navhub.local",
-      password: "S3cret-Passw0rd!",
-    });
+    const reservedDomain = await repo.createUserWithPassword(
+      "attacker",
+      "admin@navhub.local",
+      "S3cret-Passw0rd!",
+    );
     expect(reservedDomain.ok).toBe(false);
     if (!reservedDomain.ok) expect(reservedDomain.reason).toBe("invalid_email");
   });
 
   it("弱密码被拒", async () => {
-    const weak = await repo.createUserWithPassword({
-      username: "weak",
-      email: "weak@example.com",
-      password: "123",
-    });
+    const weak = await repo.createUserWithPassword(
+      "weak",
+      "weak@example.com",
+      "123",
+    );
     expect(weak.ok).toBe(false);
     if (weak.ok) return;
     expect(weak.reason).toBe("invalid_password");
   });
 
   it("登录：正确口令通过，错误口令与不存在用户都返回 null", async () => {
-    const user = await repo.createUserWithPassword({
-      username: "carol",
-      email: "carol@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const user = await repo.createUserWithPassword(
+      "carol",
+      "carol@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(user.ok).toBe(true);
     if (!user.ok) return;
 
@@ -143,11 +151,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("邮箱验证令牌一次性消费：首次成功，重复使用失败", async () => {
-    const user = await repo.createUserWithPassword({
-      username: "dave",
-      email: "dave@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const user = await repo.createUserWithPassword(
+      "dave",
+      "dave@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(user.ok).toBe(true);
     if (!user.ok) return;
 
@@ -180,11 +188,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("用途隔离：邮箱验证令牌不能当密码重置用", async () => {
-    const user = await repo.createUserWithPassword({
-      username: "erin",
-      email: "erin@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const user = await repo.createUserWithPassword(
+      "erin",
+      "erin@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(user.ok).toBe(true);
     if (!user.ok) return;
 
@@ -206,11 +214,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("过期令牌不可用", async () => {
-    const user = await repo.createUserWithPassword({
-      username: "frank",
-      email: "frank@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const user = await repo.createUserWithPassword(
+      "frank",
+      "frank@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(user.ok).toBe(true);
     if (!user.ok) return;
 
@@ -230,11 +238,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("重置密码后新口令可登录、旧口令失效，旧登录版本快照同步失效", async () => {
-    const user = await repo.createUserWithPassword({
-      username: "grace",
-      email: "grace@example.com",
-      password: "OldPassw0rd!",
-    });
+    const user = await repo.createUserWithPassword(
+      "grace",
+      "grace@example.com",
+      "OldPassw0rd!",
+    );
     expect(user.ok).toBe(true);
     if (!user.ok) return;
 
@@ -287,11 +295,11 @@ describe("账号生命周期仓储", () => {
   });
 
   it("按 id 查邮箱：无邮箱用户返回 null", async () => {
-    const user = await repo.createUserWithPassword({
-      username: "noemail",
-      email: "noemail@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const user = await repo.createUserWithPassword(
+      "noemail",
+      "noemail@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(user.ok).toBe(true);
     if (!user.ok) return;
     expect(await repo.findUserEmailById(user.user.id)).toBe("noemail@example.com");

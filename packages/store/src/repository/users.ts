@@ -418,11 +418,20 @@ export type CreateUserResult =
  */
 export async function createUserWithPassword(
   repo: Repository,
-  input: { username: string; email: string; password: string },
+  usernameInput: string,
+  emailInput: string,
+  password: string,
 ): Promise<CreateUserResult> {
-  const username = input.username.trim();
-  const email = input.email.trim().toLowerCase();
-  const pwError = validatePassword(input.password);
+  // 入参分离（PR #574 CodeQL 第三轮）：username/email/password 是三个
+  // 独立字符串参数，不再装进同一个 input 对象。对象入参时 CodeQL 按
+  // 对象内容追踪污点——password 污染整个 input，input.username/email
+  // 随之带污点，返回值整体污染后经调用方 result.user.id 流进
+  // emitNotification 的 identity（HMAC sink）报「密码被不安全哈希」。
+  // 分离参数后 password 只流向 validatePassword/hashPassword，
+  // username/email/id 与它无数据流关系，污点在签名处即切断。
+  const username = usernameInput.trim();
+  const email = emailInput.trim().toLowerCase();
+  const pwError = validatePassword(password);
   if (pwError) return { ok: false, reason: "invalid_password" };
   if (username.length < 1 || username.length > 40) return { ok: false, reason: "invalid_username" };
   if (!EMAIL_RE.test(email)) return { ok: false, reason: "invalid_email" };
@@ -463,7 +472,7 @@ export async function createUserWithPassword(
   }
 
   const id = randomUUID();
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(password);
   const now = Date.now();
   try {
     // users 写入 + better-auth 投影同步必须同生共死（R45）：任一步失败整笔回滚，
@@ -526,12 +535,16 @@ export async function createUserWithPassword(
  */
 export async function seedPrivilegedUser(
   repo: Repository,
-  input: { username: string; email: string; password: string },
+  usernameInput: string,
+  emailInput: string,
+  password: string,
 ): Promise<{ id: string }> {
-  const username = input.username.trim();
-  const email = input.email.trim().toLowerCase();
+  // 入参分离与 createUserWithPassword 同口径（PR #574 CodeQL 第三轮）：
+  // 同型对象入参会让 password 污点污染返回的 id，一并切断。
+  const username = usernameInput.trim();
+  const email = emailInput.trim().toLowerCase();
   const id = randomUUID();
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(password);
   const now = Date.now();
   await repo.withTransaction(async () => {
     await repo.run(

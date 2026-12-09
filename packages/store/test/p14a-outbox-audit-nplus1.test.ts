@@ -34,11 +34,11 @@ describe("P1-4A outbox 租约", () => {
   });
 
   async function seedUser(repo: Repository, email: string) {
-    const result = await repo.createUserWithPassword({
-      username: email.split("@")[0],
+    const result = await repo.createUserWithPassword(
+      email.split("@")[0],
       email,
-      password: "p14a-test-password",
-    });
+      "p14a-test-password",
+    );
     if (!result.ok) throw new Error("seed user failed");
     return result.user.id;
   }

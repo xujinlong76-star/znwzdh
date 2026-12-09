@@ -11,7 +11,12 @@
  *   - restRoutes：apps/api/src/routes/*.ts 里 app.<verb>("...") 字面量注册数
  *   - bffRoutes / pages：apps/web-overlay/src/app 下 route.ts / page.tsx 数
  *   - testFiles：git 已跟踪 *.test.* / *.spec.*（含 e2e；index 口径，与 vendor 状态无关），另记 vitest 收集口径
- *   - tables：packages/store/src/schema.ts 的 sqliteTable/pgTable 声明数
+ *   - tables：物理表数 = driver DDL（SQLite 与 PG 取并集）∪ 迁移建表
+ *     （migrate.ts + migrations/*.ts + schema-migrations.ts 的 CREATE TABLE）。
+ *     旧口径只数 schema.ts 的 drizzle 声明（61），比物理新鲜库（94）少约 1/3，
+ *     且 DDL 与 drizzle 互有独有表；旧口径另记为 tablesDrizzle 供对照。
+ *     DS-07 另有一处纠正：DDL_PG 并不缺 user 表（双后端 DDL 各 74 张、集合
+ *     相等），“73 张”是引号表名被旧计数漏掉的误数，见 ddl-parity.test.ts。
  *   - ciJobs / ciSteps：.github/workflows/ci.yml 的顶层作业与 - name:/- run: 步骤数
  *   - docsMd：docs/ 下 .md 数
  *
@@ -67,6 +72,28 @@ function countMatches(relPath, re) {
   const p = join(ROOT, relPath);
   if (!existsSync(p)) return 0;
   return (readFileSync(p, "utf8").match(re) || []).length;
+}
+
+// DS-07：物理表数 = driver DDL（双后端取并集，正常应相等）∪ 迁移建表。
+// 扫描 CREATE TABLE IF NOT EXISTS 字面量（含引号表名，如 PG 的 "user"）；
+// 文件缺失返回 0（夹具仓库无 driver 时 tables 即 0，见 gen-docs-metrics.test.ts）。
+// 注意：sqlite_sequence 与向量/FTS 影子对象不在 CREATE TABLE 字面量里，不计。
+function countPhysicalTables() {
+  const names = new Set();
+  const scan = (rel) => {
+    const p = join(ROOT, rel);
+    if (!existsSync(p)) return;
+    const s = readFileSync(p, "utf8");
+    for (const m of s.matchAll(/CREATE TABLE IF NOT EXISTS\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/g)) names.add(m[1]);
+  };
+  scan("packages/store/src/driver.ts");
+  scan("packages/store/src/migrate.ts");
+  scan("packages/store/src/migrations/schema-migrations.ts");
+  const migDir = join(ROOT, "packages/store/src/migrations");
+  if (existsSync(migDir)) {
+    for (const f of readdirSync(migDir)) if (f.endsWith(".ts")) scan(`packages/store/src/migrations/${f}`);
+  }
+  return names.size;
 }
 
 /** 只数**顶层**文件（不递归）：scripts/ 的 .mjs 与 check-* 计数属于这一类 */
@@ -181,7 +208,9 @@ const metrics = {
   e2eSpecs: countFilesIn("e2e", (n) => n.endsWith(".spec.ts"), { includeTestDirs: true }),
 
   vitestCollected: null,
-  tables: countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g),
+  tables: countPhysicalTables(),
+  // 旧口径对照：schema.ts 的 drizzle 声明数（不含迁移建表与 DDL 独有表）。
+  tablesDrizzle: countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g),
   // 统计 CI 工作流：jobs 段下的作业数、步骤数与总行数（文件不存在全返回 0）
   ci: (() => {
     const p = join(ROOT, ".github/workflows/ci.yml");

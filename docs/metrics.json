@@ -51,7 +51,8 @@
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
     "collectedApprox": 1424
   },
-  "tables": 61,
+  "tables": 94,
+ "tablesDrizzle": 61,
   "ci": {
     "jobs": 14,
     "steps": 139,

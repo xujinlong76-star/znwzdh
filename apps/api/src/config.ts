@@ -48,6 +48,25 @@ export interface AppConfig {
   adminToken: string | null;
   sqlitePath: string;
   databaseUrl: string | null;
+  /** 站点截图资产目录（U-5）：采集产物落盘处，/api/assets/screenshots 从这里读 */
+  screenshotDir: string;
+  /** 截图采集 CDP 端点（http://host:port 或 ws://…）；为空时 screenshot_capture 任务诚实跳过，批量采集走 scripts/screenshot-capture.mjs */
+  screenshotCdpUrl: string | null;
+  /** 截图采集允许私网目标（仅本地样本验证用，生产必须为 false） */
+  screenshotAllowPrivate: boolean;
+  /**
+   * 应用内定时全量备份（scheduled_backup 任务）。
+   *
+   * dir 为 null 时按库文件同目录的 backups/ 子目录（PG 模式为 ./data/backups）。
+   * intervalMs 是排期覆盖：任务运行器按「距上次入队满 intervalMs」触发，
+   * 默认 24h；改它即改备份频率（管理端状态接口会如实展示生效值）。
+   */
+  backup: {
+    dir: string | null;
+    keepDaily: number;
+    keepWeekly: number;
+    intervalMs: number;
+  };
   embedding: {
     model: string;
     endpoint: string;
@@ -679,7 +698,7 @@ export function assertSecurityConstraints(
  * 其余顶层字段保持 Partial。这样新增配置项不会强迫所有调用点同步补齐。
  */
 export type ConfigOverrides = Partial<
-  Omit<AppConfig, "llm" | "embedding" | "fetch" | "tokenPolicy" | "llmQuota" | "search">
+  Omit<AppConfig, "llm" | "embedding" | "fetch" | "tokenPolicy" | "llmQuota" | "search" | "backup">
 > & {
   llm?: Partial<AppConfig["llm"]>;
   embedding?: Partial<AppConfig["embedding"]>;
@@ -687,6 +706,7 @@ export type ConfigOverrides = Partial<
   tokenPolicy?: Partial<AppConfig["tokenPolicy"]>;
   llmQuota?: Partial<AppConfig["llmQuota"]>;
   search?: Partial<AppConfig["search"]>;
+  backup?: Partial<AppConfig["backup"]>;
 };
 
 /**
@@ -738,6 +758,15 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     adminToken: process.env.NAVHUB_ADMIN_TOKEN?.trim() || null,
     sqlitePath: env("NAVHUB_SQLITE_PATH", env("NAVHUB_DB_PATH", "./data/navhub.db")),
     databaseUrl: process.env.NAVHUB_DATABASE_URL || null,
+    screenshotDir: env("NAVHUB_SCREENSHOT_DIR", "./data/screenshots"),
+    screenshotCdpUrl: process.env.NAVHUB_SCREENSHOT_CDP_URL?.trim() || null,
+    screenshotAllowPrivate: bool("NAVHUB_SCREENSHOT_ALLOW_PRIVATE", false),
+    backup: {
+      dir: process.env.NAVHUB_BACKUP_DIR?.trim() || null,
+      keepDaily: Math.max(0, Math.floor(num("NAVHUB_BACKUP_KEEP_DAILY", 7))),
+      keepWeekly: Math.max(0, Math.floor(num("NAVHUB_BACKUP_KEEP_WEEKLY", 4))),
+      intervalMs: Math.max(60_000, Math.floor(num("NAVHUB_BACKUP_INTERVAL_MS", 86_400_000))),
+    },
 
     embedding: {
       model: env("NAVHUB_EMBEDDING_MODEL", "Xenova/bge-small-zh-v1.5"),
@@ -842,6 +871,7 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     tokenPolicy: { ...base.tokenPolicy, ...(overrides.tokenPolicy ?? {}) },
     llmQuota: { ...base.llmQuota, ...(overrides.llmQuota ?? {}) },
     search: { ...base.search, ...(overrides.search ?? {}) },
+    backup: { ...base.backup, ...(overrides.backup ?? {}) },
   };
   // R04：单一开关 NAVHUB_ALLOW_OPEN_MODE=1 同时满足 S-2 回环承认闸门；
   // 旧开关 NAVHUB_ALLOW_INSECURE_LOCALHOST=1 仍按别名计入（已废弃）。

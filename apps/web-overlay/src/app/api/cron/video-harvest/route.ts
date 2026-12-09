@@ -12,7 +12,7 @@ import { hydrateVideoMetrics } from '@/lib/video-metrics-store'
 import type { AutonomousHarvestCycleReport } from '@/lib/video-autonomous-ai-harvester'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 定时自动化采集与过时内容轮换 Cron 端点

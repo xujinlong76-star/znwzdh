@@ -1,12 +1,18 @@
 import { test, expect, type Page } from '@playwright/test'
-import { acquireNavReadLock } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
 let releaseNavReadLock: (() => void) | undefined;
-test.beforeAll(async () => {
+test.beforeAll(async ({ playwright }) => {
   test.setTimeout(900_000);
   releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
 });
 test.afterAll(async () => {
   releaseNavReadLock?.();
@@ -44,8 +50,8 @@ async function scrollRevealAll(page: Page) {
     window.scrollTo(0, 0);
     await new Promise((r) => setTimeout(r, 200));
     for (let i = 0; i < 80; i++) {
-      window.scrollBy(0, Math.floor(window.innerHeight * 0.8));
-      await new Promise((r) => setTimeout(r, 120));
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
     }
     window.scrollTo(0, 0);
@@ -121,7 +127,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 
@@ -543,8 +549,12 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await outlineToggle.click()
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false')
 
-    const expandedBox = await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox()
-    expect(expandedBox).not.toBeNull()
-    expect(expandedBox!.height).toBeGreaterThan(180)
+    // 退出大纲后自动高度异步展开：轮询高度而非单次采样（负载下采样到 96px 中间态实证）
+    await expect
+      .poll(
+        async () => (await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox())?.height ?? 0,
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(180)
   })
 })

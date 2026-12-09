@@ -23,12 +23,12 @@ export interface LlmUsageInput {
   /** 配置来源：user / system / env / default（来自 resolveLlm().source） */
   source: string;
   model: string;
-  identity?: string | null;
+  identity?: string | null | undefined;
   promptTokens?: number;
   completionTokens?: number;
   latencyMs?: number;
   ok: boolean;
-  errorCode?: string | null;
+  errorCode?: string | null | undefined;
   /** 本次是否启用了深度思考 */
   thinking?: boolean;
   /**
@@ -473,7 +473,7 @@ export interface LlmUsageTotals {
 /** 聚合窗口内的 LLM 用量：总调用数 / token 数 / 失败数与窗口内最早一条时间。 */
 export async function sumLlmUsage(
   repo: Repository,
-  options: { since: number; until?: number; identity?: string | null; excludeUserSource?: boolean },
+  options: { since: number; until?: number; identity?: string | null | undefined; excludeUserSource?: boolean | undefined },
 ): Promise<LlmUsageTotals> {
   const since = options.since;
   const until = options.until ?? Date.now();
@@ -483,7 +483,10 @@ export async function sumLlmUsage(
   let sql =
     "SELECT COUNT(*) AS calls, COALESCE(SUM(prompt_tokens + completion_tokens), 0) AS tokens, " +
     "SUM(CASE WHEN ok THEN 0 ELSE 1 END) AS errs, MIN(created_at) AS first_at FROM llm_usage " +
-    "WHERE created_at >= ? AND created_at <= ?";
+    // 缓存命中行（source='cache'）不计入额度口径：它没有打上游、没有花费，
+    // 把它算成一次调用会让「省钱的缓存」反过来吃掉调用额度。面板聚合
+    // （aggregateLlmUsage）仍如实展示缓存行，两边口径不同是刻意的。
+    "WHERE created_at >= ? AND created_at <= ? AND source <> 'cache'";
   if (options.identity !== undefined) {
     if (options.identity === null) sql += " AND identity IS NULL";
     else {

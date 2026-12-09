@@ -20,8 +20,9 @@ export interface QuantizedVectorDoc {
   id: string;
   title: string;
   url: string;
-  categoryId?: string;
-  tags?: string[];
+  // 生产侧透传 Site 的可选字段（可能显式 undefined），类型如实带 | undefined。
+  categoryId?: string | undefined;
+  tags?: string[] | undefined;
   /** Int8 量化后的向量分量 [-128, 127] */
   quantized: Int8Array;
   /** 缩放因子：用于将 Int8 反量化计算近似点积 */
@@ -48,8 +49,8 @@ export interface VectorSearchHit {
   title: string;
   url: string;
   score: number;
-  categoryId?: string;
-  tags?: string[];
+  categoryId?: string | undefined;
+  tags?: string[] | undefined;
 }
 
 /**

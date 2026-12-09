@@ -20,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { signOutCurrent } from '@/lib/auth-client'
-import { useTheme } from "next-themes"
+import { useTheme } from "@/components/theme-provider"
 import { Moon, Sun, Monitor } from "lucide-react"
 
 interface UserNavProps {

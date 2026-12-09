@@ -141,27 +141,42 @@ describe("drama page structure", () => {
   // （爱奇艺号/优酷内容合作平台/抖音创作者中心/快手创作者服务平台），
   // 平台区 18→22 条，App-only 仍 7 家。4 站为创作者后台（分发与变现），
   // 排在短剧类目末位，首页影院前 8 条（免费短剧）不受影响。
-  it("平台区收满 22 条，7 家 App-only 文案写了需在 App 内观看", () => {
+  // 2026-11-30 E 线 R7 改写：短剧重构 P1-1 补微信短剧 1 站进
+  // 「短剧 > 平台短剧」（https://channels.weixin.qq.com/），
+  // 平台区 22→23 条；微信短剧文案写“短剧需在微信 App 内观看”，
+  // App-only 7→8 家（实测：抖音/快手/爱奇艺/腾讯视频/优酷/芒果TV/
+  // 央视频/微信短剧）。
+  it("平台区收满 23 条，8 家 App-only 文案写了需在 App 内观看", () => {
     const sites = collectDramaSites(baselineNavigation.navigationItems);
-    expect(sites).toHaveLength(22);
+    expect(sites).toHaveLength(23);
     const appOnly = sites.filter((s) =>
       (s.description ?? "").includes("需在") &&
       (s.description ?? "").includes("App 内观看"),
     );
-    expect(appOnly).toHaveLength(7);
+    expect(appOnly).toHaveLength(8);
     for (const site of sites) {
       expect(site.href).toMatch(/^https:\/\//);
     }
   });
 
-  it("专区页是服务端组件取数 + 客户端岛 + revalidate 60", () => {
+  it("专区页是服务端组件取数 + 客户端岛（缓存分档已随 Cache Components 移交数据层）", () => {
     const page = readFileSync(
       fileURLToPath(new URL("../src/app/drama/page.tsx", import.meta.url)),
       "utf-8",
     );
-    expect(page).toContain("export const revalidate = 60");
+    // Cache Components 试点后段级 revalidate 已移除（page.tsx 头注释），不再钉该字面量；
+    // 缓存口径由数据层（hubGet Data Cache / use cache）承担。
     expect(page).toContain("collectDramaSites");
-    expect(page).toContain("loadDramaFeatured");
+    // 2026-11-30 E 线 R7 改写：短剧重构 P2-4 专区页改走统一 JSON——
+    // 剧目/榜单/日历区由客户端岛经 useDramaData 拉 BFF 的 /api/hub/drama/unified，
+    // featured.json 不再是页面数据源；loadDramaFeatured 只剩 lib 层单测入口，
+    // 页面不得再引用。统一端点字面量钉在真正发请求的 hook 文件里，不钉页面注释。
+    const dramaDataHook = readFileSync(
+      fileURLToPath(new URL("../src/hooks/useDramaData.ts", import.meta.url)),
+      "utf-8",
+    );
+    expect(dramaDataHook).toContain('"/api/hub/drama/unified"');
+    expect(page).not.toContain("loadDramaFeatured");
     expect(page).toContain("DramaContentLazy");
     expect(page).toContain("getFileContent");
   });
@@ -184,6 +199,11 @@ describe("drama page structure", () => {
     const content = read("../src/components/drama-content.tsx");
     expect(content).toContain("WatchlistAddButton");
     expect(content).toContain("defaultTitle={drama.title}");
-    expect(content).toContain("featuredDramaKey");
+    // 2026-11-30 E 线 R7 改写：短剧重构 P1-7 退役 featuredDramaKey——
+    // 追剧按钮改传统一 JSON 的 drama.id（dr_ 哈希）作键
+    // （drama-content.tsx:209/215 dramaId={drama.id}），defaultTitle
+    // 预填剧名不变；旧键名不得再出现，改钉新键不断言旧名。
+    expect(content).toContain("dramaId={drama.id}");
+    expect(content).not.toContain("featuredDramaKey");
   });
 });

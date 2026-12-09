@@ -11,20 +11,25 @@ import {
   buildCompareConclusion,
   buildCompareHref,
   COMPARE_NOTES_KEY,
+  COMPARE_SELECTION_KEY,
   compareCellsDiffer,
   compareRowDiffers,
   deleteCompareNote,
   formatCellValue,
   formatVerifiedDate,
+  isInCompareSelection,
   mergeCompareCandidates,
   normalizeCellValue,
   normalizeComparisonItem,
   normalizeComparisonItems,
   parseCompareSiteIds,
   readCompareNotes,
+  readCompareSelection,
   saveCompareNote,
   toggleComparePick,
+  toggleCompareSelection,
   validateCompareSiteIds,
+  visibleCompareDimensions,
   type ComparisonCell,
   type CompareNotesStore,
   type SavedCompareNote,
@@ -77,11 +82,11 @@ describe('siteIds 解析与 2–4 校验', () => {
   it('数量不足的文案插进实际数量：0 个就是 0 个，不写死“1 个”', () => {
     expect(validateCompareSiteIds([])).toEqual({
       ok: false,
-      error: '请勾选 2–4 个已收藏站点进行对比（当前只有 0 个）。',
+      error: '请勾选 2–4 个站点进行对比（当前只有 0 个）。',
     })
     expect(validateCompareSiteIds(['a'])).toEqual({
       ok: false,
-      error: '请勾选 2–4 个已收藏站点进行对比（当前只有 1 个）。',
+      error: '请勾选 2–4 个站点进行对比（当前只有 1 个）。',
     })
   })
 
@@ -124,8 +129,13 @@ describe('格子归一化与差异判定', () => {
       pricing: cell('免费'),
       // 价格数值格（P2-2）：第七格，行差异判定同样只比值
       price: cell('¥19.9/月'),
+      // U-7 公开四格：行差异判定同样只比值
+      rank: cell('第 3 名（共 128 站）'),
+      favorites: cell('42'),
       platform: cell(['Web']),
       form: cell('saas'),
+      tags: cell(['PPT']),
+      summary: cell('在线做 PPT'),
       maintenance: cell('可达'),
       note: cell(null),
       migration: cell(null),
@@ -470,5 +480,113 @@ describe('详情页候选 pick-state 切换（第 3 项复用）', () => {
 
   it('空 id 不进入选中集合', () => {
     expect(toggleComparePick(['b'], '  ', 2).picked).toEqual(['b'])
+  })
+})
+
+describe('U-7 公开维度与空值文案', () => {
+  it('public 模式不展示备注/迁移两维，favorites 模式全维展示', () => {
+    const publicKeys = visibleCompareDimensions('public').map((d) => d.key)
+    expect(publicKeys).toEqual([
+      'pricing',
+      'price',
+      'rank',
+      'favorites',
+      'platform',
+      'form',
+      'tags',
+      'summary',
+      'maintenance',
+    ])
+    const favKeys = visibleCompareDimensions('favorites').map((d) => d.key)
+    expect(favKeys).toContain('note')
+    expect(favKeys).toContain('migration')
+    expect(favKeys).toContain('rank')
+  })
+
+  it('formatCellValue 空值文案可切换：默认未验证，公开模式暂无', () => {
+    const empty = cell(null, false, null)
+    expect(formatCellValue(empty)).toBe('未验证')
+    expect(formatCellValue(empty, '暂无')).toBe('暂无')
+    expect(formatCellValue(cell('免费'), '暂无')).toBe('免费')
+    expect(formatCellValue(null, '暂无')).toBe('暂无')
+  })
+
+  it('normalizeComparisonItem 带上新增四格；缺格落空不抛错', () => {
+    const item = normalizeComparisonItem({
+      siteId: 'a',
+      title: '甲站',
+      url: 'https://a.example',
+      rank: { value: '第 3 名（共 128 站）', source: '热度分排名', verified: true, verifiedAt: 1700000000000 },
+      favorites: { value: '42', source: '收藏记录', verified: true, verifiedAt: 1700000000000 },
+      tags: { value: ['PPT'], source: '站点标签', verified: true, verifiedAt: 1700000000000 },
+      summary: { value: '在线做 PPT', source: '站点简介', verified: true, verifiedAt: 1700000000000 },
+    })
+    expect(item?.rank.value).toBe('第 3 名（共 128 站）')
+    expect(item?.favorites.value).toBe('42')
+    expect(item?.tags.value).toEqual(['PPT'])
+    expect(item?.summary.value).toBe('在线做 PPT')
+    const bare = normalizeComparisonItem({ siteId: 'b', title: '乙站', url: '' })
+    expect(bare?.rank.value).toBeNull()
+    expect(bare?.summary.value).toBeNull()
+  })
+})
+
+describe('U-7 对比选择态本机保存（2–4 站，跨页保留）', () => {
+  const entry = (id: string) => ({ id, title: `站${id}`, url: `https://${id}.example` })
+
+  it('勾选写入本机存储，再读回顺序与内容一致', () => {
+    const store = memoryStore()
+    expect(toggleCompareSelection(entry('a'), store).selection.map((e) => e.id)).toEqual(['a'])
+    expect(toggleCompareSelection(entry('b'), store).selection.map((e) => e.id)).toEqual(['a', 'b'])
+    expect(readCompareSelection(store).map((e) => e.id)).toEqual(['a', 'b'])
+    expect(isInCompareSelection('a', store)).toBe(true)
+    expect(isInCompareSelection('c', store)).toBe(false)
+    expect(store.dump()[COMPARE_SELECTION_KEY]).toContain('"a"')
+  })
+
+  it('再点同一站取消勾选', () => {
+    const store = memoryStore()
+    toggleCompareSelection(entry('a'), store)
+    toggleCompareSelection(entry('b'), store)
+    const result = toggleCompareSelection(entry('a'), store)
+    expect(result.selection.map((e) => e.id)).toEqual(['b'])
+    expect(result.blocked).toBe(false)
+  })
+
+  it('第 5 站被拦下并给提示，选择不变', () => {
+    const store = memoryStore()
+    for (const id of ['a', 'b', 'c', 'd']) toggleCompareSelection(entry(id), store)
+    const result = toggleCompareSelection(entry('e'), store)
+    expect(result.blocked).toBe(true)
+    expect(result.selection.map((e) => e.id)).toEqual(['a', 'b', 'c', 'd'])
+    if (!result.blocked) throw new Error('unreachable')
+    expect(result.message).toContain('4')
+  })
+
+  it('坏 JSON / 结构不对 / 超量存储一律安全降级', () => {
+    const store = memoryStore()
+    store.setItem(COMPARE_SELECTION_KEY, '{broken')
+    expect(readCompareSelection(store)).toEqual([])
+    store.setItem(
+      COMPARE_SELECTION_KEY,
+      JSON.stringify([
+        entry('a'),
+        { id: 1 },
+        entry('a'),
+        entry('b'),
+        entry('c'),
+        entry('d'),
+        entry('e'),
+      ]),
+    )
+    // 去重 + 截断到 4，坏条目丢弃
+    expect(readCompareSelection(store).map((e) => e.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('空 id 不进入选择态', () => {
+    const store = memoryStore()
+    const result = toggleCompareSelection({ id: '  ', title: '', url: '' }, store)
+    expect(result.selection).toEqual([])
+    expect(result.blocked).toBe(false)
   })
 })

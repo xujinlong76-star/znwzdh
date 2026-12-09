@@ -24,6 +24,11 @@ on:
 permissions:
   contents: read
 
+# 与 ci.yml 同口径（CI-12）：同 PR 新推送取消同组旧 run，避免 lychee 全站检查重叠跑。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   links-pr:
     runs-on: ubuntu-latest

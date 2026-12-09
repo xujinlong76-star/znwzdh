@@ -60,7 +60,7 @@ function state(overrides: Partial<CurrentSceneState> = {}): CurrentSceneState {
 }
 
 function docWithScenes(count: number): UserScenesDoc {
-  let doc = emptyUserScenesDoc()
+  let doc = emptyUserScenesDoc(1_700_000_000_000)
   for (let i = 0; i < count; i += 1) {
     const created = createUserScene(doc, { name: `场景 ${i + 1}`, state: state() })
     expect(created.ok).toBe(true)
@@ -127,7 +127,7 @@ describe('校验与损坏处理', () => {
     storage.setItem = () => {
       throw new Error('QuotaExceededError')
     }
-    expect(saveUserScenes(storage, emptyUserScenesDoc())).toBe(false)
+    expect(saveUserScenes(storage, emptyUserScenesDoc(1_700_000_000_000))).toBe(false)
   })
 })
 
@@ -228,7 +228,7 @@ describe('切换未完成旗标 incomplete-switch', () => {
 
 describe('CRUD', () => {
   it('新建从当前状态捕获三件套齐全', () => {
-    const created = createUserScene(emptyUserScenesDoc(), {
+    const created = createUserScene(emptyUserScenesDoc(1_700_000_000_000), {
       name: '工作',
       state: state({
         pinnedSiteIds: ['site-a', 'site-b'],
@@ -295,7 +295,7 @@ describe('CRUD', () => {
   it('一键存为场景默认名取第一个未被占用的「场景 N」', () => {
     const doc = docWithScenes(2)
     expect(defaultSceneName(doc)).toBe('场景 3')
-    expect(defaultSceneName(emptyUserScenesDoc())).toBe('场景 1')
+    expect(defaultSceneName(emptyUserScenesDoc(1_700_000_000_000))).toBe('场景 1')
   })
 })
 
@@ -344,6 +344,6 @@ describe('内嵌快照语义', () => {
   })
 
   it('更新不存在的场景拒绝', () => {
-    expect(updateSceneFromCurrent(emptyUserScenesDoc(), 'scene_missing', state()).ok).toBe(false)
+    expect(updateSceneFromCurrent(emptyUserScenesDoc(1_700_000_000_000), 'scene_missing', state()).ok).toBe(false)
   })
 })

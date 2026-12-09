@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
 import { containsLike } from "../sql-like.ts";
 import {
@@ -18,6 +19,7 @@ import type {
   SiteKnowledgeGraph,
   MatchedSiteRelation,
   SiteInput,
+  SitePatch,
   SiteRadarRecord,
 } from "./records.ts";
 import {
@@ -96,8 +98,10 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
  * @param filter 过滤与分页条件
  * @returns 未删除的站点列表
  */
-export async function listSites(repo: Repository, filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
+export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+  // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
+
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
   const keysetValues = parseKeysetCursor(filter.cursor, SITE_KEYSET_KEYS.length);
@@ -226,7 +230,7 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
  * `facets: false` 是给快照的：快照投影里没有分面字段，而这一条聚合查询的代价
  * 与站点数成正比（见 hydrateSites 的说明）。
  */
-export async function listAllSites(repo: Repository, limit?: number, options: { facets?: boolean } = {}): Promise<Site[]> {
+export async function listAllSites(repo: Repository, limit?: number | undefined, options: { facets?: boolean | undefined} = {}): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
       " WHERE s.deleted_at IS NULL ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
@@ -328,6 +332,54 @@ export async function getSitesByIds(repo: Repository, ids: string[]): Promise<Ma
       part,
     );
     for (const r of await hydrateSites(repo, rows)) out.set(r.id, r);
+  }
+  return out;
+}
+
+/**
+ * U-7 对比公开维度：若干站点在各自分类内的热度名次。
+ *
+ * 口径：分类内可见站（未软删、enabled、非 pending/archived，与目录可见
+ * 口径一致）按 trendScore 降序、sort 升序、createdAt 降序、id 升序定序，
+ * 名次从 1 起；total 为该分类可见站总数。每个涉及的分类一次取数、
+ * 内存定序（分类规模百级），不逐站查库。目标站不在可见集合内
+ * （如已禁用）时不在 Map 里，调用方按无名次处理，不编造。
+ */
+export async function categoryRanksForSites(
+  repo: Repository,
+  sites: readonly Pick<Site, "id" | "categoryId">[],
+): Promise<Map<string, { rank: number; total: number }>> {
+  const out = new Map<string, { rank: number; total: number }>();
+  const categoryIds = [...new Set(sites.map((s) => s.categoryId).filter(Boolean))];
+  for (const categoryId of categoryIds) {
+    const rows = await repo.raw(
+      "SELECT id, trend_score AS trendscore, sort, created_at AS createdat FROM sites" +
+        " WHERE category_id = ? AND deleted_at IS NULL AND enabled = " + repo.enabledLiteral +
+        " AND status <> 'pending' AND status <> 'archived'",
+      [categoryId],
+    );
+    const ordered = rows
+      .map((r) => ({
+        id: String(r.id),
+        trendScore: Number(r.trendscore ?? 0),
+        sort: Number(r.sort ?? 0),
+        createdAt: Number(r.createdat ?? 0),
+      }))
+      .sort(
+        (a, b) =>
+          b.trendScore - a.trendScore ||
+          a.sort - b.sort ||
+          b.createdAt - a.createdAt ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+    ordered.forEach((row, index) => {
+      out.set(row.id, { rank: index + 1, total: ordered.length });
+    });
+  }
+  // 只回目标站点的名次（分类内其余站的定序只是计算过程）
+  const wanted = new Set(sites.map((s) => s.id));
+  for (const id of [...out.keys()]) {
+    if (!wanted.has(id)) out.delete(id);
   }
   return out;
 }
@@ -452,8 +504,8 @@ async function aggregateBySiteId(
  */
 export async function hydrateSites(
   repo: Repository,
-  rows: Array<Record<string, any>>,
-  options: { facets?: boolean } = {},
+  rows: DbRow[],
+  options: { facets?: boolean | undefined} = {},
 ): Promise<Site[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => String(r.id));
@@ -784,7 +836,7 @@ export async function insertSitesBulk(
      * 看不出任何异常（时间列全都一样，像是同一天批量导入的）。
      * 这里显式接住，由调用方决定是否沿用原值。
      */
-    createdAt?: number;
+    createdAt?: number | undefined;
   }>,
   options: {
     /**
@@ -934,7 +986,8 @@ export async function insertSitesBulk(
 }
 
 /** 更新站点：事务内先读后写（防丢失更新）；改 URL 时重跑去重守卫并同步 url_key，找不到返回 null。 */
-export async function updateSite(repo: Repository, id: string, patch: Partial<SiteInput>): Promise<Site | null> {
+export async function updateSite(repo: Repository, id: string, patch: SitePatch): Promise<Site | null> {
+
   return repo.withTransaction(async () => {
   // 读取放进事务内：事务外读 + 事务内写会让并发两次 PATCH 基于同一旧快照，
   // 后写者覆盖先写者（丢失更新）。
@@ -962,13 +1015,14 @@ export async function updateSite(repo: Repository, id: string, patch: Partial<Si
   if (patch.categoryId !== undefined) assign("category_id", patch.categoryId);
   if (patch.subCategoryId !== undefined) assign("sub_category_id", patch.subCategoryId);
   if (patch.iconKey !== undefined) assign("icon_key", patch.iconKey);
+  if (patch.screenshotKey !== undefined) assign("screenshot_key", patch.screenshotKey);
   if (patch.status !== undefined) assign("status", patch.status);
   if (patch.enabled !== undefined) assign("enabled", patch.enabled ? 1 : 0);
   if (patch.sort !== undefined) assign("sort", patch.sort);
   if (patch.featured !== undefined) assign("featured", patch.featured ? 1 : 0);
   if (patch.source !== undefined) assign("source", patch.source);
   if (patch.metadata !== undefined || patch.actions !== undefined || patch.relations !== undefined || patch.liveMetrics !== undefined || patch.workspaces !== undefined) {
-    const mergedMeta: Record<string, any> = {
+    const mergedMeta: DbRow = {
       actions: patch.actions !== undefined ? patch.actions : existing.actions,
       relations: patch.relations !== undefined ? patch.relations : existing.relations,
       liveMetrics: patch.liveMetrics !== undefined ? patch.liveMetrics : existing.liveMetrics,
@@ -1277,9 +1331,41 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   // 空引用，health_checks / events 无限增长。
   await repo.run("DELETE FROM site_archives WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM health_checks WHERE site_id = ?", [id]);
+  // 截图采集登记同理以 site_id 关联；资产文件在数据目录，由 API 层删除站点时
+  // 另行清理（仓储层不碰文件系统）。
+  await repo.run("DELETE FROM screenshot_captures WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM favorites WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);
+  // CTR 先验聚合行以 site_id 关联（无外键）：站点硬删后聚合行即悬空，
+  // 且同 id 站点重建会继承旧先验——与 events 同口径一并清。
+  await repo.run("DELETE FROM query_site_ctr WHERE site_id = ?", [id]);
+  // 2026-12-02 悬空引用清理复核补齐的未覆盖列（同为无外键手写 DDL）：
+  // category_remaps 是分类迁移回滚台账，站点硬删后其行永不参与回滚，残留即
+  // 悬空（实测 16 行）；site_prices 是按站的价格行；watch_entries 是用户追剧
+  // 记录（与 favorites 同属用户侧站点关联，一并清）；site_id_aliases 两向都清
+  // （canonical 被删则别名指向死 id，old 被删则别名行本身无意义）。
+  await repo.run("DELETE FROM category_remaps WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM site_prices WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM watch_entries WHERE platform_site_id = ?", [id]);
+  await repo.run("DELETE FROM site_id_aliases WHERE canonical_site_id = ? OR old_site_id = ?", [id, id]);
+  // 以下三表声明了 REFERENCES sites(id) ON DELETE CASCADE（SQLite 已开
+  // foreign_keys、PG 恒强制），显式删一遍保证双库行为一致、不依赖 FK 开关。
+  await repo.run("DELETE FROM site_reports WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM submission_owners WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM submission_reviews WHERE site_id = ?", [id]);
+  // 指针型引用不删行、只断链：发现候选是独立的发现记录（删站不等于删发现，
+  // 且不把已审核候选 resurrect 回待审队列）；寻站心愿在被通知站点消失后
+  // 重新打开，等待下一次匹配通知。
+  await repo.run("UPDATE site_discovery_candidates SET site_id = NULL WHERE site_id = ?", [id]);
+  await repo.run(
+    "UPDATE wanted_searches SET status = 'open', notified_site_id = NULL, notified_at = NULL WHERE notified_site_id = ?",
+    [id],
+  );
+  // JSON 型引用复核结论（不改）：comparison_snapshots.site_ids 是历史快照内容，
+  // 保留即历史；user_profiles 的 visited/favorite_site_ids 是可重建画像缓存
+  // （profile-service 按现存 favorites/events 重建，读路径按现存站点过滤），
+  // 硬删后残留 id 不产生悬空读错误，下次重建即收敛。
   await repo.run("DELETE FROM sites WHERE id = ?", [id]);
   });
   return true;
@@ -1421,6 +1507,81 @@ export async function getSiteFacets(repo: Repository, siteId: string): Promise<R
   return out;
 }
 
+/**
+ * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。
+ *
+ * 口径与用户所见列表逐字一致：listSites 的 ORDER BY
+ * （sort ASC, weight DESC, trend_score DESC, id ASC；weight 恒 0 仍入键，
+ * 保证与列表全序同构），集合 = 同分类、未软删、status='active'。
+ * pending/archived 是编辑中间态，不进公开列表，自然也不占名次。
+ * 名次 = 严格排在它前面的行数 + 1；total = 同集合行数。
+ * 站点不在集合内（非 active/已删/无分类）返回 null，调用方明说无名次。
+ */
+export async function categoryRankOf(
+  repo: Repository,
+  site: { id: string; categoryId: string; sort: number; trendScore?: number },
+): Promise<{ rank: number; total: number } | null> {
+  const categoryId = (site.categoryId ?? "").trim();
+  if (!categoryId) return null;
+  const trend = typeof site.trendScore === "number" && Number.isFinite(site.trendScore) ? site.trendScore : 0;
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS total," +
+      " SUM(CASE WHEN (sort < ?)" +
+      " OR (sort = ? AND trend_score > ?)" +
+      " OR (sort = ? AND trend_score = ? AND id < ?) THEN 1 ELSE 0 END) AS before_count" +
+      " FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active'",
+    [site.sort, site.sort, trend, site.sort, trend, site.id, categoryId],
+  );
+  const row = (rows as Array<{ total: unknown; before_count: unknown }>)[0];
+  const total = Number(row?.total ?? 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  const before = Number(row?.before_count ?? 0);
+  return { rank: (Number.isFinite(before) ? before : 0) + 1, total };
+}
+
+/** 名次集合的公开列表全序（与 listSites 的 ORDER BY 逐项一致） */
+const RANK_ORDER_SQL = "sort ASC, weight DESC, trend_score DESC, id ASC";
+
+/**
+ * 批量分类名次（卡片信号回填）：按分类分组、每分类一条有序 id 查询，
+ * 名次 = 在公开列表全序中的位置（与 categoryRankOf 同口径：集合 =
+ * 同分类、未软删、status='active'）。不在集合内的站点回 null。
+ */
+export async function categoryRanksOf(
+  repo: Repository,
+  sites: Array<{ id: string; categoryId: string }>,
+): Promise<Map<string, { rank: number; total: number } | null>> {
+  const out = new Map<string, { rank: number; total: number } | null>();
+  const byCategory = new Map<string, string[]>();
+  for (const s of sites) {
+    const categoryId = (s.categoryId ?? "").trim();
+    if (!categoryId) {
+      out.set(s.id, null);
+      continue;
+    }
+    const list = byCategory.get(categoryId) ?? [];
+    list.push(s.id);
+    byCategory.set(categoryId, list);
+  }
+  await Promise.all(
+    [...byCategory.entries()].map(async ([categoryId, ids]) => {
+      const rows = await repo.raw(
+        "SELECT id FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' ORDER BY " +
+          RANK_ORDER_SQL,
+        [categoryId],
+      );
+      const ordered = (rows as Array<{ id: unknown }>).map((r) => String(r.id));
+      const total = ordered.length;
+      const rankOf = new Map(ordered.map((id, i) => [id, i + 1]));
+      for (const id of ids) {
+        const rank = rankOf.get(id);
+        out.set(id, rank === undefined || total <= 0 ? null : { rank, total });
+      }
+    }),
+  );
+  return out;
+}
+
 /** 按分面过滤站点 id：各分面条件分别查后取交集；空条件返回空数组。 */
 export async function filterSiteIdsByFacets(
   repo: Repository,
@@ -1483,7 +1644,7 @@ export async function filterSiteIdsByFacets(
 /** 分面取值汇总（各分面下取值及其站点数），可按类目 / 标签过滤。 */
 export async function listFacetsSummary(
   repo: Repository,
-  filter: { categoryId?: string; tag?: string } = {},
+  filter: { categoryId?: string | undefined; tag?: string | undefined } = {},
 ): Promise<FacetGroupSummary[]> {
   const wheres = ["s.deleted_at IS NULL"];
   const params: unknown[] = [];

@@ -1,4 +1,14 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
+import { cosineSimilarity } from '@/lib/client-vector-search'
+
+// 余弦相似度单点实现在 core（client-vector-search，经 core 镜像机制同步到
+// @/lib/client-vector-search），此处只再导出，不再保留本地副本。
+// 旧本地版不算范数、直接 clamp 点积到 [0,1]，与 core 语义分叉
+// （2026-12-03 深度研究 P0-1 收敛）。调用方前置条件核对：本模块所有向量
+// 均由 generateSparseEmbedding 生成（32 维、L2 归一化、分量非负；空文本
+// 为零向量），归一化非负向量上真余弦与旧 clamp 点积恒等，零向量两版
+// 均返回 0，故收敛不改变 VideoLocalRagStore.search 的实际结果。
+export { cosineSimilarity }
 
 interface VectorDocumentChunk {
   id: string
@@ -48,18 +58,6 @@ export function generateSparseEmbedding(text: string, dimensions: number = 32): 
   }
 
   return vector
-}
-
-/**
- * Computes cosine similarity between two normalized vectors.
- */
-export function cosineSimilarity(vecA: number[], vecB: number[]): number {
-  if (vecA.length !== vecB.length || vecA.length === 0) return 0
-  let dot = 0
-  for (let i = 0; i < vecA.length; i++) {
-    dot += vecA[i] * vecB[i]
-  }
-  return Math.max(0, Math.min(1.0, dot))
 }
 
 /**

@@ -87,34 +87,9 @@ describe('今日区源码守卫（home-today-zone.tsx）', () => {
   })
 })
 
-describe('折叠区源码守卫（home-today-more.tsx）', () => {
-  const more = read('src/components/home-today-more.tsx')
-
-  it('客户端开关：默认收起，状态只记本机开关', () => {
-    expect(more).toContain("'use client'")
-    expect(more).toContain('HOME_TODAY_MORE_DEFAULT_OPEN = false')
-    expect(more).toContain("HOME_TODAY_MORE_STORAGE_KEY = 'navhub.home.todayMoreOpen.v1'")
-    expect(more).toContain('localStorage.getItem(HOME_TODAY_MORE_STORAGE_KEY)')
-    expect(more).toContain('localStorage.setItem(HOME_TODAY_MORE_STORAGE_KEY')
-  })
-
-  it('开关是带文字的真按钮，aria 完备；折叠用 hidden 切换，不卸载内容', () => {
-    expect(more).toContain('aria-expanded={open}')
-    expect(more).toContain('aria-controls="home-today-more"')
-    expect(more).toContain('id="home-today-more"')
-    expect(more).toContain('hidden={!open}')
-    expect(more).toContain('更多今日内容')
-    expect(more).toContain('min-h-11')
-  })
-
-  it('折叠区不渲染任何条带内容：只包 children，不 import 四条', () => {
-    expect(more).not.toContain('HomeBriefStrip')
-    expect(more).not.toContain('HomeExamStrip')
-    expect(more).not.toContain('HandoffCard')
-    expect(more).not.toContain('StreakBar')
-    expect(more).toContain('{children}')
-  })
-})
+// DS1204-C2b：home-today-more.tsx（U-24 折叠区）已删除——今日内容改由
+// TodayCenterDialog 小窗承载（见下方挂载顺序守卫），折叠包装行为无继承者，
+// 其源码守卫随文件一并移除。
 
 describe('今日区行为：考试倒计时与短剧榜首（只读事实源）', () => {
   it('2026-11-17 最近一场是国考，距首考日 11 天，下一步是准考证打印', () => {
@@ -146,10 +121,13 @@ describe('首页挂载顺序守卫（U-24）', () => {
     expect(home).not.toContain('import { HomeTodayMore }')
     expect(home).not.toContain('todaySlots')
     const nav = read('src/components/navigation-content.tsx')
-    expect(nav).toContain("() => import('@/components/home-today-zone')")
-    expect(nav).toContain("() => import('@/components/home-brief-strip')")
-    expect(nav).toContain("() => import('@/components/home-exam-strip')")
-    expect(nav).toContain('{ ssr: false')
+    // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
+    // 懒加载行为本身未变；动态导入锚点改读 lazy 桶，挂载顺序仍在 nav 里钉。
+    const lazy = read('src/components/navigation-content-lazy.tsx')
+    expect(lazy).toContain("() => import('@/components/home-today-zone')")
+    expect(lazy).toContain("() => import('@/components/home-brief-strip')")
+    expect(lazy).toContain("() => import('@/components/home-exam-strip')")
+    expect(lazy).toContain('{ ssr: false')
     const todayAt = nav.indexOf('todayContent={<TodayZoneContent />}')
     const briefAt = nav.indexOf('briefContent={<BriefStripContent />}')
     const examAt = nav.indexOf('examContent={<ExamStripContent />}')

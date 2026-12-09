@@ -16,7 +16,7 @@ export interface HomeTodayBadgeSummary {
 }
 
 /** 计算首页顶栏「今日」按钮角标与悬停摘要（确定性按传入时间戳算）。 */
-export function computeHomeTodayBadge(nowMs: number = Date.now()): HomeTodayBadgeSummary {
+export function computeHomeTodayBadge(nowMs: number): HomeTodayBadgeSummary {
   const nodes = todayNodes(nowMs)
   const urgentCount = nodes.filter(
     (item) => item.kind === 'today' || item.kind === 'endsToday',

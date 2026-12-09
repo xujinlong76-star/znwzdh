@@ -1,7 +1,8 @@
 /**
  * /drama「继续追」区上方的轻量统计（全部本地算、零新增请求）。
  *
- * - 在追 X 部：清单里节奏不是“已完结”的条目数（已完结的留着补看，不叫在追）。
+ * - 在追 X 部：清单里节奏不是“已完结”的条目数（含预约态——预约的剧也是已追的剧，
+ *   工具栏角标须立即反映；已完结的留着补看，不叫在追）。
  * - 本周看了 Y 集：本地进度日志里本周（周一 00:00 起）正向增量合计；
  *   日志只从本功能上线后才有数，上线前看过的不计入。
  * - 有新集 Z 部：服务端检查状态里最新集数大于“看到第几集”的在追剧数；
@@ -10,7 +11,7 @@
  * “有新集”只数在追剧：已完结的剧最新集数再大也不是“新集”。
  */
 import type { WatchEntry } from "./watchlist";
-import { isReservedEntry } from "./watchlist";
+import { dramaKeyFor, isReservedEntry } from "./watchlist";
 import {
   episodesWatchedThisWeek,
   type WatchProgressLogEntry,
@@ -24,8 +25,8 @@ export interface DramaCheckState {
   lastError: string | null;
 }
 
-interface DramaWatchStats {
-  /** 在追的部数（节奏非“已完结”）。 */
+export interface DramaWatchStats {
+  /** 在追的部数（节奏非“已完结”，含预约态）。 */
   tracking: number;
   /** 本周看了的集数（本地进度日志合计）。 */
   watchedThisWeek: number;
@@ -47,13 +48,17 @@ export function computeDramaWatchStats(
   progressLog: WatchProgressLogEntry[],
   now: Date = new Date(),
 ): DramaWatchStats {
-  // 在追的部数：已完结不算，预约态（还没开播、无平台）也不算在追。
-  const trackingEntries = entries.filter((e) => e.cadence.kind !== "finished" && !isReservedEntry(e));
+  // 在追的部数：只排除已完结；预约态（还没开播、无平台）也是已追的剧，
+  // 工具栏角标要立即反映预约（2026-11-30 真机复核 ISSUE-1：预约后角标
+  // 仍为 0 部，就是预约态被排除在 tracking 之外）。
+  const trackingEntries = entries.filter((e) => e.cadence.kind !== "finished");
+  // 有新集只数有检查基线的在追剧：预约态不进新集检查、无基线，永不计入。
+  const checkableEntries = trackingEntries.filter((e) => !isReservedEntry(e));
   const hasNew =
     checkStates.size === 0
       ? null
-      : trackingEntries.filter((e) => {
-          const state = checkStates.get(e.key);
+      : checkableEntries.filter((e) => {
+          const state = dramaCheckStateFor(e, checkStates);
           return (
             state !== undefined &&
             state.latestEpisode !== null &&
@@ -65,6 +70,22 @@ export function computeDramaWatchStats(
     watchedThisWeek: episodesWatchedThisWeek(progressLog, now),
     hasNew,
   };
+}
+
+/**
+ * 取某条目的服务端新集检查状态：先按条目 key 查；P1-7 迁移后条目 key
+ * 已是 dr_ id，而检查状态仍按旧平台键（platformSiteId::归一化剧名）
+ * 索引——有平台时按平台 + 剧名回查旧键，查不到才返回 undefined。
+ * 预约态（无平台）本来就没有检查基线，不回查。
+ */
+export function dramaCheckStateFor(
+  entry: WatchEntry,
+  checkStates: ReadonlyMap<string, DramaCheckState>,
+): DramaCheckState | undefined {
+  const direct = checkStates.get(entry.key);
+  if (direct !== undefined) return direct;
+  if (!entry.platformSiteId) return undefined;
+  return checkStates.get(dramaKeyFor(entry.platformSiteId, entry.title));
 }
 
 /** 清单行“已更至第 X 集”文案：有基线才有数；无基线时调用方按 featured 检查决定是否写“未查到最新集数”。 */

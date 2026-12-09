@@ -22,11 +22,13 @@ import {
  * 整批被判重复内容丢弃）。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须有 generateStaticParams；空数组 = 全部首次请求时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下空数组报错：页码 '2' 是真实形态参数，预渲染它即可；
+  // 其余页码请求时生成（与迁移前「全部首次请求生成」等价）。
+  return [{ n: '2' }]
 }
 
 type PageProps = {

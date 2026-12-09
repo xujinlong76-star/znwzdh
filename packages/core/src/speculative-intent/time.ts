@@ -57,6 +57,29 @@ import type { SpeculativeIntentResult } from './types.ts'
  */
 export function tryParseTimestamp(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
+  // 快捷词：`now` / `ts` / `timestamp` / `当前时间` = 此刻（空面板示例 chip
+  // 与即输即算示例条都用 `now`；此前只有纯数字能进时间戳，`now` 是死 chip）。
+  if (/^(now|ts|timestamp|当前时间)$/i.test(trimmed)) {
+    const ms = Date.now();
+    const date = new Date(ms);
+    const iso = date.toISOString();
+    const local = date.toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' });
+    return {
+      type: 'timestamp',
+      title: 'Unix 时间戳转换',
+      subtitle: '当前时间',
+      previewValue: `${local} (${iso})`,
+      actionLabel: '复制 ISO 时间',
+      copyValue: iso,
+      details: {
+        '本地时间': local,
+        'UTC 时间': iso,
+        '相对时间': '刚刚',
+        'Unix 秒': Math.floor(ms / 1000).toString(),
+        'Unix 毫秒': ms.toString(),
+      },
+    };
+  }
   const explicit = trimmed.startsWith('ts:') || trimmed.startsWith('time:');
   const numStr = explicit ? trimmed.replace(/^(ts:|time:)\s*/, '') : trimmed;
 

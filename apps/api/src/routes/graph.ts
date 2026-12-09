@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { sendError } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 import type {
   SiteKnowledgeMesh,
@@ -171,7 +172,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
       const categories = await ctx.repo.listCategories();
 
-      const nodes: Array<SiteKnowledgeNode & { label: string; category?: string; size?: number }> = [];
+      const nodes: Array<SiteKnowledgeNode & { label: string; category?: string | undefined; size?: number }> = [];
       const edges: Array<SiteKnowledgeEdge & { type?: string }> = [];
       const nodeIds = new Set<string>();
 
@@ -201,8 +202,10 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         const siteNodeId = `site_${site.id}`;
         if (!nodeIds.has(siteNodeId)) {
           nodeIds.add(siteNodeId);
-          const clickCount = Number((site as any).clickCount) || 0;
-          const val = Math.max(8, Math.min(16, clickCount + 8));
+          // 站点访问量字段是 visitCount（visit_count 列）；旧代码读不存在的
+          // clickCount 恒为 0，节点尺寸永远停在下限 8。
+          const visitCount = Number(site.visitCount) || 0;
+          const val = Math.max(8, Math.min(16, visitCount + 8));
           nodes.push({
             id: siteNodeId,
             name: site.title,
@@ -281,12 +284,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       };
     } catch (err: any) {
       app.log.error(err, "Failed to build knowledge mesh");
-      reply.code(500);
-      return {
-        ok: false,
-        error: "INTERNAL_ERROR",
-        message: "Failed to build knowledge star mesh",
-      };
+      return sendError(reply, 500, "INTERNAL_ERROR", "Failed to build knowledge star mesh");
     }
   });
 
@@ -333,12 +331,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       };
     } catch (err: any) {
       app.log.error(err, "Failed to scan site duplicates");
-      reply.code(500);
-      return {
-        ok: false,
-        error: "INTERNAL_ERROR",
-        message: "Failed to scan site duplicates",
-      };
+      return sendError(reply, 500, "INTERNAL_ERROR", "Failed to scan site duplicates");
     }
   });
 };

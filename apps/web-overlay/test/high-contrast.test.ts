@@ -423,7 +423,7 @@ describe("工具栏挂载（源码守卫）：2026-11-24 外观与阅读聚合�
   });
 
   it("移动端探索菜单仍保留 <sm 可见的「切换深色 / 浅色」条目，setTheme 三元式与 ModeToggle 一致", () => {
-    expect(toolbar).toContain("import { useTheme } from 'next-themes'");
+    expect(toolbar).toContain("import { useTheme } from '@/components/theme-provider'");
     expect(toolbar).toContain("const { resolvedTheme, setTheme } = useTheme()");
     expect(toolbar).toContain("setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')");
     expect(toolbar).toContain("切换深色 / 浅色");

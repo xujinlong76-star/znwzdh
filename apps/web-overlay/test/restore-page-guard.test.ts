@@ -219,7 +219,8 @@ describe("异步恢复：阈值、轮询与措辞", () => {
  */
 describe("错误文案：message 优先于 error", () => {
   it("hubServerMessage 先看 message，再回退 error", () => {
-    const api = overlaySource("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/core.ts，读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/core.ts");
     const start = api.indexOf("async function hubServerMessage");
     expect(start).toBeGreaterThan(-1);
     const scope = api.slice(start, start + 1600);

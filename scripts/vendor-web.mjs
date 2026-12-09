@@ -208,6 +208,10 @@ console.log("[vendor] applied overlay: " + overlayCounter.count + " files");
 // 不修剪会让 vendored 产物里 middleware/proxy 并存（Next 16 直接报错）。
 // .eslintrc.json：ESLint 已迁扁平配置（eslint.config.mjs，见 next-lint-to-eslint-cli
 // codemod），上游的 eslintrc 属陈旧格式；ESLint 9+ 本身不读它，修剪只为避免歧义。
+// [...nextauth]/auth.ts、config.ts 与 components/admin/user-nav.tsx：ADR-0012 P2/P3
+// 已把 web 侧认证切到 better-auth（宿主 apps/api，[...nextauth]/route.ts 改为透明
+// 转发）并移除 next-auth 依赖；上游这三个文件仍 import next-auth，不修剪会让
+// vendored 树的 tsc/next build 以 TS2307 失败。overlay 无任何引用指向它们。
 for (const rel of [
   "_worker.js",
   "wrangler.toml",
@@ -232,6 +236,23 @@ for (const rel of [
   // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
   // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
   "src/app/admin/navigation/components/IconUploader.tsx",
+  // 依赖清理（2026-12-03）：next-auth 类型残留与零引用 registry 组件/编辑器随
+  // 未用依赖一并修剪；三个 next-auth 孤儿文件不在此列（影子覆写处置，见上）。
+  "src/types/next-auth.d.ts",
+  "src/components/ui/json-editor.tsx",
+  "src/registry/new-york/ui/accordion.tsx",
+  "src/registry/new-york/ui/aspect-ratio.tsx",
+  "src/registry/new-york/ui/carousel.tsx",
+  "src/registry/new-york/ui/collapsible.tsx",
+  "src/registry/new-york/ui/context-menu.tsx",
+  "src/registry/new-york/ui/drawer.tsx",
+  "src/registry/new-york/ui/hover-card.tsx",
+  "src/registry/new-york/ui/menubar.tsx",
+  "src/registry/new-york/ui/navigation-menu.tsx",
+  "src/registry/new-york/ui/radio-group.tsx",
+  "src/registry/new-york/ui/resizable.tsx",
+  "src/registry/new-york/ui/slider.tsx",
+  "src/registry/new-york/ui/toggle-group.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

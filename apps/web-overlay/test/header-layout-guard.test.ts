@@ -155,18 +155,19 @@ describe('search-palette：搜索框 Flex 内布局', () => {
   // 订正（2026-11-20 复核阻塞项 ②）：1280px 档徽章 91px 会把输入框压到只剩
   // 18px，xl 改 min-[1536px]，<1536px 隐藏；触屏降噪（pointer-coarse:hidden）本身不丢。
   it('Ctrl+K 徽章 <1536px 隐藏（min-[1536px]:flex），窄档不再顶出输入框', () => {
-    const kbd = windowAround(src, '呼出超级搜索', 1200, 200)
+    const kbd = windowAround(src, '呼出超级搜索（点击打开）', 1200, 200)
     expect(kbd).toContain('min-[1536px]:flex min-[1536px]:pointer-coarse:hidden')
     expect(kbd).not.toContain('sm:flex sm:pointer-coarse:hidden')
   })
 })
 
 describe('横向胶囊条：统一走 HorizontalScrollFade', () => {
-  it('极速置顶栏、二级分类栏、快捷专题条、分类筛选行都接入统一组件', () => {
+  it('极速置顶栏、二级分类栏、分类筛选行都接入统一组件', () => {
     for (const f of [
       'src/components/home-quick-dock.tsx',
       'src/components/category-quick-jump-bar.tsx',
-      'src/components/home-micro-strip.tsx',
+      // DS1204-C2b：home-micro-strip 已删除，继承者 home-capsule-row 是下拉式
+      // 胶囊行（无横向滚动条），不再适用 HorizontalScrollFade 口径。
       'src/components/category-site-filter-bar.tsx',
     ]) {
       const s = read(f)
@@ -193,8 +194,7 @@ describe('横向胶囊条：统一走 HorizontalScrollFade', () => {
     expect(s).not.toContain('overflow-x-auto')
   })
 
-  it('快捷专题条、分类筛选行不再裸 overflow-x-auto', () => {
-    expect(read('src/components/home-micro-strip.tsx')).not.toContain('overflow-x-auto')
+  it('分类筛选行不再裸 overflow-x-auto', () => {
     expect(read('src/components/category-site-filter-bar.tsx')).not.toContain('overflow-x-auto')
   })
 })

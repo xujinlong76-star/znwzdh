@@ -10,7 +10,7 @@ import {
 } from '@/lib/stream-budget'
 import { guardedFetch, SsrfBlockedError, type GuardedFetchResult, type GuardOptions } from '@/lib/ssrf-guard'
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const UPSTREAM_HEADERS: Record<string, string> = {
   'User-Agent':

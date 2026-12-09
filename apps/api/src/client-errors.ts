@@ -31,8 +31,8 @@ export type ClientErrorKind = (typeof CLIENT_ERROR_KINDS)[number];
 export function clientErrorKey(input: {
   kind: ClientErrorKind;
   fingerprint: string;
-  path?: string;
-  digest?: string;
+  path?: string | undefined;
+  digest?: string | undefined;
 }): string {
   return [input.kind, input.fingerprint, input.path ?? "-", input.digest ?? "-"].join("|");
 }
@@ -93,7 +93,7 @@ export class ClientErrorStore {
   record(input: {
     kind: ClientErrorKind;
     fingerprint: string;
-    path?: string | null;
+    path?: string | null | undefined;
     digest?: string | null;
     now?: number;
   }): ClientErrorEntry {

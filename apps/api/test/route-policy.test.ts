@@ -237,6 +237,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/sites/:id/reports",
   "POST /api/sites/:id/verify",
   "POST /api/sites/cluster",
+  "POST /api/sites/decision-batch",
   "POST /api/speculation/rules",
   "POST /api/submissions",
   // 2026-11-06：视频/站点/投稿链路的并行改动新增了 5 个匿名可写路由，
@@ -247,6 +248,9 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/sites/:id/visual",
   "POST /api/sites/:id/video-demo",
   "POST /api/sites/batch-classify",
+  // 导入体检批量探活（2026-11-30 commit 2）：计算型（只出站探活、不写业务表；
+  // 探针缓存文件写入与 health-audit 的探针调用同款），匿名可调、20 次/分钟。
+  "POST /api/import/health-probe",
   "POST /api/submissions/prefill",
   "POST /api/tools/synthesize",
   "POST /api/user/ai/canvas/generate",
@@ -255,6 +259,10 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/user/ai/config/test",
   "POST /api/user/ai/plugin/generate",
   "POST /api/users/sync",
+  // 导入 E2EE 加密信封同步（2026-11-30 commit 6）：只写调用者自己的导入信封——
+  // 处理器内 identityTrusted + userDomainWriteAllowed 域闸，与 PUT /api/vault/sync
+  // 同级；scope public 只表示「登录前可见入口」，匿名请求在处理器内 401。
+  "POST /api/vault/import-sync",
   // B站视频 AI 摘要：计算型（调模型生成摘要，不写业务表；额度预留与
   // /api/videos/copilot 同款），匿名可调、20 次/分钟，见 video-bili-summary.ts。
   "POST /api/videos/bili-summary",
@@ -324,8 +332,6 @@ const IMPLICIT_SCOPE_BASELINE: readonly string[] = [
   "POST /api/me/favorites/sync",
   "DELETE /api/me",
   "POST /api/me/merge",
-  "PUT /api/vault/sync",
-  "DELETE /api/vault/sync",
   "POST /api/users/sync",
   "POST /api/submissions",
   "POST /api/events",

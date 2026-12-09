@@ -75,8 +75,10 @@ describe('价格行位置：pricing 之后第二行', () => {
     expect(COMPARE_DIMENSIONS[1]).toEqual({ key: 'price', label: '价格（数值）' })
   })
 
-  it('对照表按 COMPARE_DIMENSIONS 渲染行（源码守卫）', () => {
-    expect(stripComments(view)).toContain('COMPARE_DIMENSIONS.map((dim)')
+  it('对照表按 visibleCompareDimensions(mode) 渲染行（源码守卫，U-7 模式感知）', () => {
+    expect(stripComments(view)).toContain('visibleCompareDimensions(mode).map((dim)')
+    // 价格数值编辑只在 favorites 模式出现（匿名不写用户数据）
+    expect(stripComments(view)).toContain("mode === 'favorites'")
   })
 })
 
@@ -115,7 +117,8 @@ describe('价格格内联编辑：表单字段与提交回填', () => {
     const code = stripComments(view)
     expect(code).toContain("'/api/sites/' + encodeURIComponent(siteId) + '/price'")
     expect(code).toContain('fetchCompareItems(siteIds)')
-    expect(code).toContain('setItems(reloaded)')
+    // U-7：响应带 mode，取 items 后回传模式
+    expect(code).toContain('setItems(reloaded.items)')
   })
 
   it('已填有“修改 / 删除”按钮', () => {

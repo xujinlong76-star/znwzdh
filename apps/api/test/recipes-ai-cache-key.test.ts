@@ -13,7 +13,7 @@
  * 因此标记不变即串答案，标记变了即真的重算——不依赖模型文案本身。
  * 模型端点由 fetch 桩接管，测试不出网。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -344,6 +344,43 @@ describe("GET /api/comparisons 缓存判据", () => {
     } finally {
       restore();
       await ctx.repo.deleteSite(id);
+    }
+  });
+});
+
+
+/**
+ * 动态 AI 缓存 TTL（自 #387 抢救：#387 的 TTL/LRU 源码已被 #428 的版本化缓存
+ * `makeVersionedCache` 取代——同为 10 分钟 TTL + 100 条上限，另加 data_version
+ * 失效；仅本用例是新增的，锁住 10 分钟过期行为）。
+ */
+describe("动态 AI 缓存 TTL", () => {
+  it("超过 10 分钟后重新生成，不继续复用过期结果", async () => {
+    const restore = stubLlm();
+    // 必须开 shouldAdvanceTime：冻结的 fake timers 下 Fastify app.inject 永远等不到
+    // 回调而挂死（CI 实测：Test timed out in 30000ms）；自动推进让 inject 正常
+    // resolve，下面的 advanceTimersByTimeAsync 再一次性跳过 10 分钟 TTL。
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const body = { recipeTitle: "缓存过期验证", targetGoal: "验证缓存时效", layers };
+      const first = await scaffold(body);
+      expect(first.statusCode, first.body).toBe(200);
+      expect(first.json().cached).toBe(false);
+      expect(first.json().envTemplate).toBe("第1次生成的脚手架");
+
+      const hit = await scaffold(body);
+      expect(hit.json().cached).toBe(true);
+      expect(generations).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(10 * 60_000 + 1);
+      const expired = await scaffold(body);
+      expect(expired.statusCode, expired.body).toBe(200);
+      expect(expired.json().cached).toBe(false);
+      expect(expired.json().envTemplate).toBe("第2次生成的脚手架");
+      expect(generations).toHaveLength(2);
+    } finally {
+      restore();
+      vi.useRealTimers();
     }
   });
 });

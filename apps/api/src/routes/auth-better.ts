@@ -29,6 +29,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
 import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
+import { buildErrorEnvelope } from "../error-envelope.ts";
 
 export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
@@ -95,7 +96,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       // 会话读取：GET；token subject 从 X-Navhub-Subject 头取（Web 侧签名网关注入），
       // 无 cookie / 验签失败 / 字段缺失 / 串号一律 null（fail-closed，HTTP 401）。
       if (request.method !== "GET") {
-        return jsonResponse(405, { error: "Method Not Allowed" });
+        return jsonResponse(405, buildErrorEnvelope({ status: 405, message: "Method Not Allowed", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
       }
       const headers = new Headers();
       const cookie = request.headers.get("cookie");
@@ -104,7 +105,9 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       const tokenSubject = subject && subject.length > 0 ? subject : null;
       const gov = await readSessionFromHeaders(headers, tokenSubject);
       if (!gov) {
-        return jsonResponse(401, { error: "未授权：无有效会话或身份不匹配" });
+        // 401 走统一错误包络（error-envelope-coverage 守卫）：本桥接 hijack 原始
+        // 响应、绕过 server.ts 的 onSend 归一化，生产者必须自己给齐包络字段。
+        return jsonResponse(401, buildErrorEnvelope({ status: 401, message: "未授权：无有效会话或身份不匹配", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
       }
       // provider 供 Web 侧 canonicalUserId 收敛身份（better-auth 邮箱用户
       // provider_id='credential'；缺省时 Web 会误加 github: 前缀致吊销核对串号）。
@@ -127,7 +130,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       // 这里按与 socialProviders 挂载同一判定（githubOAuthConfigured）返回，
       // 形状保持 next-auth 的「provider id 为键」口径，登录页零改动。
       if (request.method !== "GET") {
-        return jsonResponse(405, { error: "Method Not Allowed" });
+        return jsonResponse(405, buildErrorEnvelope({ status: 405, message: "Method Not Allowed", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
       }
       return jsonResponse(200, {
         credentials: { id: "credentials", name: "Credentials", type: "credentials" },
@@ -168,8 +171,8 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   return { handle, handleWeb, readSessionFromHeaders };
 }
 
-/** 把 Web Response 写回 Node ServerResponse：set-cookie 逐条保真。 */
-function writeResponse(res: ServerResponse, response: Response): void {
+/** 把 Web Response 写回 Node ServerResponse：set-cookie 逐条保真。导出仅供测试直接覆盖 arrayBuffer 拒收分支（零行为变更）。 */
+export function writeResponse(res: ServerResponse, response: Response): void {
   if (res.writableEnded) return;
   const headers: Record<string, string | string[]> = {};
   response.headers.forEach((value, key) => {
@@ -195,9 +198,16 @@ function toWebRequest(req: FastifyRequest): Request {
     method !== "GET" && method !== "HEAD" && Buffer.isBuffer(rawBody) && rawBody.length > 0
       ? rawBody
       : undefined;
+  const headers = fromNodeHeaders(req.headers);
+  // 包络 requestId 与 server.ts 的 onRequest 别名同源：桥接响应绕过 onSend
+  // 归一化，请求 id 必须在这里注入，handleWeb 的错误包络才对得上日志。
+  if (!headers.get("x-request-id")) {
+    const rid = (req as { requestId?: string }).requestId ?? req.id;
+    if (rid) headers.set("x-request-id", rid);
+  }
   return new Request(url, {
     method,
-    headers: fromNodeHeaders(req.headers),
+    headers,
     body,
   });
 }

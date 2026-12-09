@@ -72,9 +72,15 @@ describe('/drama 深色模式：关键位置的 dark: 取值与站内主导模�
     expect(content).toContain('dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white')
   })
 
-  it('琥珀徽章与过期横幅深色下用 amber-950/40 底 + amber-200 字', () => {
+  // R7 改写（2026-11-30 C→集成合并）：P2-4 统一 JSON 路径没有 stale 状态
+  // （DramaUnifiedResponse.status 只有 ok|empty），旧「数据源未更新」过期横幅
+  // 已随三路 live 渲染一并移除，断言的旧横幅类名串不再存在；改档卡片与
+  // 「已改档」徽章是现存的琥珀表面，断言改为钉住它们，仍要求同一组
+  // dark:bg-amber-950/40 + dark:text-amber-200 主导 token，不删断言。
+  it('琥珀徽章与改档卡片深色下用 amber-950/40 底 + amber-200 字', () => {
     expect(content).toContain('dark:bg-amber-950/40 dark:text-amber-200')
-    expect(calendar).toContain('bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200')
+    expect(calendar).toContain('dark:bg-amber-950/40 dark:text-amber-200')
+    expect(calendar).toContain('bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40')
   })
 
   it('两文件均有足够数量的 dark: 变体（防整段被删后只剩零星变体）', () => {

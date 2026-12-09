@@ -138,7 +138,7 @@ describe("组件接线：分类域模式真的接上了", () => {
 
   it("用 useSearchParams 读参数，而不是挂载时一次性读 window.location.search", () => {
     expect(GRAPH).toContain("useSearchParams");
-    expect(GRAPH).toContain("searchParams.get('category')");
+    expect(GRAPH).toContain("searchParams?.get('category')");
     expect(GRAPH).not.toContain("new URLSearchParams(window.location.search)");
   });
 

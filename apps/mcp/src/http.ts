@@ -13,7 +13,7 @@
  */
 import { createContext, loadConfig } from "@navhub/api";
 import { createMcpHttpServer, mcpHttpOptionsFromEnv } from "./http-server.ts";
-import { TOOL_DEFS } from "../../../packages/mcp/src/tools.ts";
+import { TOOL_DEFS } from "@navhub/mcp";
 
 const HOST = process.env.NAVHUB_MCP_HTTP_HOST ?? "127.0.0.1";
 const rawPort = Number(process.env.NAVHUB_MCP_HTTP_PORT ?? 8790);

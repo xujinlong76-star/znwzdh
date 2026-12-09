@@ -2,7 +2,8 @@
  * /drama「继续追」统计口径测试（U-D8）+ 本地进度日志测试。
  *
  * 口径（lib/drama-watch-stats.ts 唯一定义）：
- * - 在追 X 部：节奏非“已完结”的条目数；
+ * - 在追 X 部：节奏非“已完结”的条目数（含预约态；2026-11-30 真机复核
+ *   ISSUE-1 改写：预约态此前不计入在追，工具栏角标预约后仍为 0 部）；
  * - 本周看了 Y 集：本地进度日志本周正向增量合计（周一 00:00 起）；
  * - 有新集 Z 部：服务端基线里最新集数大于“看到第几集”的在追剧数；
  *   无基线时为 null（不显示），已完结的剧不计入。
@@ -98,7 +99,7 @@ describe("latestEpisodeText / hasNewEpisodes", () => {
     expect(hasNewEpisodes(active, undefined)).toBe(false);
   });
 
-  it("预约态（U-377）：不计入在追、不贴有新集角标——不进新集检查，无「未查到最新集数」噪音", () => {
+  it("预约态（U-377）：计入在追、不贴有新集角标——不进新集检查，无「未查到最新集数」噪音", () => {
     const reserved: WatchEntry = {
       ...entry({ title: "待开播剧", episode: 0, cadence: { kind: "unknown" } }),
       key: "reserved::待开播剧",
@@ -108,7 +109,9 @@ describe("latestEpisodeText / hasNewEpisodes", () => {
       premiereDate: "2026-11-30",
     };
     const stats = computeDramaWatchStats([reserved], new Map(), [], new Date());
-    expect(stats.tracking).toBe(0);
+    // 2026-11-30 真机复核 ISSUE-1（R7 只改断言形状）：预约态计入在追——
+    // 工具栏“在追 X 部”须在预约后立即 +1；有新集仍不计预约态（无检查基线）。
+    expect(stats.tracking).toBe(1);
     expect(stats.hasNew).toBeNull();
     // 即使服务端误带一条基线，预约行也不贴角标、不显示已更集数
     expect(hasNewEpisodes(reserved, state(reserved.key, 99))).toBe(false);

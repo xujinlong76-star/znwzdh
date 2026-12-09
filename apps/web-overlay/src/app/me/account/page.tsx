@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 import { AccountView } from './account-view'
 
 /**
@@ -12,5 +13,9 @@ export const metadata: Metadata = {
 
 // 账户页：渲染账户视图。
 export default function MeAccountPage() {
-  return <AccountView />
+  return (
+    <AppUserCenterShell>
+      <AccountView />
+    </AppUserCenterShell>
+  )
 }

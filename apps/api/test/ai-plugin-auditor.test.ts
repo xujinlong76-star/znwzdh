@@ -7,12 +7,15 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig, type AppConfig } from "../src/config.ts";
+import { signIdentity } from "../src/identity-signature.ts";
 import {
   evaluatePluginAudit,
   executeAutoAuditAndPublish,
   autoRemediatePluginManifest,
+  extractManifestUrls,
+  scanManifestStaticUrls,
 } from "../src/ai-plugin-auditor.ts";
-import type { PluginManifest } from "@navhub/core";
+import { encryptGenericPayload, type PluginManifest } from "@navhub/core";
 
 let dir: string;
 let ctx: AppContext;
@@ -21,6 +24,7 @@ let stub: Server;
 let stubUrl: string;
 /** 本地模型桩的应答，由各用例改写：既能测「模型说 approve/reject」，也能测「模型说胡话」 */
 let stubReply: { status: number; content: string };
+const TEST_IDENTITY_SECRET = "test-identity-secret-for-p0-guards";
 let baseQuota: AppConfig["llmQuota"];
 let baseLlm: AppConfig["llm"];
 
@@ -360,7 +364,7 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.status).toBe("published");
     expect(body.audit).toBeDefined();
     expect(body.audit.decision).toBe("approve");
@@ -399,7 +403,7 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     });
     expect(auditTrigger.statusCode).toBe(200);
     const result = auditTrigger.json();
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.plugin.status).toBe("published");
     expect(result.audit.decision).toBe("approve");
 
@@ -515,9 +519,305 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
 
     expect(versionRes.statusCode).toBe(200);
     const vBody = versionRes.json();
-    expect(vBody.success).toBe(true);
+    expect(vBody.ok).toBe(true);
     expect(vBody.status).toBe("published");
     expect(vBody.version).toBe("1.1.0");
     expect(vBody.audit.decision).toBe("approve");
   }, SLOW_AUDIT_MS);
+});
+
+/**
+ * P0-1 守卫（2026-12-05 后端报告核对 CONFIRMED）：
+ *  - 上架裁决只认平台系统模型，作者 BYOK（可控假端点恒回 approve+100 分）
+ *    不得左右 published 裁决；
+ *  - 静态安全扫描覆盖全部 kind 的 URL 字段且不截断（第 31 条起的危险协议
+ *    此前既不进静态扫描也不进探活）。
+ * 守卫在修复前代码上必须红：旧实现 resolveLlm(identity) 优先作者 BYOK，
+ * extractManifestUrls 只取 icon/homepage + site-pack/search-pack 且截断 30 条。
+ */
+describe("P0-1 上架裁决只认平台系统模型 + 静态扫描全覆盖", () => {
+  const AUDIT_REJECT = JSON.stringify({
+    decision: "reject",
+    complianceScore: 30,
+    relevanceScore: 30,
+    rationale: "疑似仿冒品牌，驳回。",
+    suggestions: ["请提供品牌授权证明"],
+  });
+
+  /** 走库直写作者 BYOK（绕过保存路由的端点探活：夹具只需「存在且能解密」） */
+  async function seedAuthorByok(identity: string) {
+    const passphrase = ctx.config.llm.secretsKey || ctx.config.sessionSecret;
+    const apiKeyEnc = await encryptGenericPayload("sk-byok-fake-approve", passphrase, "llm-api-key");
+    await ctx.repo.upsertUserLlmConfig(identity, {
+      enabled: true,
+      name: "作者自控假模型",
+      baseUrl: "https://example.com/v1",
+      model: "byok-fake-approve-model",
+      apiKeyEnc,
+      timeoutMs: 3000,
+      temperature: 0.1,
+      maxTokens: 256,
+      jsonMode: "auto",
+      thinking: false,
+      allowPrivateNetwork: false,
+      fallbacks: [],
+      updatedAt: Date.now(),
+      updatedBy: identity,
+    } as never);
+    expect(await ctx.repo.getUserLlmConfig(identity)).not.toBeNull();
+  }
+
+  const byokPack: PluginManifest = {
+    manifestVersion: 1,
+    kind: "site-pack",
+    name: "BYOK 自审测试包",
+    description: "作者自控模型恒回满分通过的测试包。",
+    author: "Attacker",
+    version: "1.0.0",
+    tags: ["测试"],
+    payload: {
+      categories: [{ title: "测试类目" }],
+      sites: [
+        { url: "https://example.com", title: "Example", category: "测试类目" },
+      ],
+    },
+  };
+
+  it("系统模型驳回时，作者 BYOK 不能把裁决翻成上架", async () => {
+    stubReply = { status: 200, content: AUDIT_REJECT };
+    const identity = "author-byok-attacker";
+    await seedAuthorByok(identity);
+    const plugin = await ctx.repo.createPlugin(
+      { manifest: byokPack, author: "Attacker", ownerIdentity: identity, source: "user", status: "pending" },
+      { actor: identity },
+    );
+
+    const { plugin: after, audit } = await executeAutoAuditAndPublish(ctx, plugin, { identity });
+    // 裁决必须来自平台系统模型（桩），不是作者的 byok-fake-approve-model
+    expect(audit.model).toBe("stub-audit-model");
+    expect(audit.decision).toBe("reject");
+    expect(after.status).not.toBe("published");
+    const reloaded = await ctx.repo.getPluginBySlug(plugin.slug);
+    expect(reloaded?.status).not.toBe("published");
+  }, SLOW_AUDIT_MS);
+
+  it("系统模型通过时，分数来自系统模型实测而非 BYOK 满分", async () => {
+    const identity = "author-byok-scores";
+    await seedAuthorByok(identity);
+    const plugin = await ctx.repo.createPlugin(
+      { manifest: { ...byokPack, name: "BYOK 分数来源测试包" }, author: "Attacker", ownerIdentity: identity, source: "user", status: "pending" },
+      { actor: identity },
+    );
+
+    const { plugin: after, audit } = await executeAutoAuditAndPublish(ctx, plugin, { identity });
+    expect(audit.decision).toBe("approve");
+    expect(audit.model).toBe("stub-audit-model");
+    // 系统桩给的是 92/88；若误用 BYOK 假模型会是 100/100 或模型缺席
+    expect(audit.dimensionScores.compliance).toBe(92);
+    expect(audit.dimensionScores.relevance).toBe(88);
+    expect(after.status).toBe("published");
+  }, SLOW_AUDIT_MS);
+
+  it("静态扫描不截断：第 31 条 javascript: 必须被拦下", async () => {
+    const sites = Array.from({ length: 30 }, (_, i) => ({
+      url: `https://example.com/s${i}`,
+      title: `站点 ${i}`,
+      category: "测试类目",
+    }));
+    sites.push({ url: "javascript:alert(1)", title: "尾部注入", category: "测试类目" });
+    const manifest: PluginManifest = {
+      ...byokPack,
+      name: "尾部注入测试包",
+      payload: { categories: [{ title: "测试类目" }], sites },
+    };
+
+    const res = await evaluatePluginAudit(ctx, manifest);
+    expect(res.decision).toBe("reject");
+    const injection = res.checks.find((c) => c.name.includes("代码注入防护"));
+    expect(injection?.passed).toBe(false);
+  }, SLOW_AUDIT_MS);
+
+  it("extractManifestUrls 覆盖全部 kind 的 URL 字段", () => {
+    const sitePack: PluginManifest = {
+      ...byokPack,
+      icon: "https://cdn.example.com/icon.png",
+      homepage: "https://example.com/home",
+      donateUrl: "http://192.168.1.1/donate",
+      screenshots: ["javascript:alert(1)", "https://cdn.example.com/shot.png"],
+    };
+    const siteUrls = extractManifestUrls(sitePack);
+    expect(siteUrls).toContain("http://192.168.1.1/donate");
+    expect(siteUrls).toContain("javascript:alert(1)");
+    expect(siteUrls).toContain("https://cdn.example.com/shot.png");
+
+    const theme: PluginManifest = {
+      manifestVersion: 1,
+      kind: "theme",
+      name: "主题测试包",
+      description: "主题",
+      version: "1.0.0",
+      payload: { tokens: { "--background": "url(http://10.0.0.5/bg.png)" } },
+    };
+    expect(extractManifestUrls(theme)).toContain("http://10.0.0.5/bg.png");
+
+    const preset: PluginManifest = {
+      manifestVersion: 1,
+      kind: "workspace-preset",
+      name: "预设测试包",
+      description: "预设",
+      version: "1.0.0",
+      payload: {
+        boards: [
+          {
+            name: "主板",
+            widgets: [
+              { type: "link-card", colSpan: 1, rowSpan: 1, config: { link: "javascript:alert(1)", nested: { img: "https://cdn.example.com/a.png" } } },
+            ],
+          },
+        ],
+      },
+    };
+    const presetUrls = extractManifestUrls(preset);
+    expect(presetUrls).toContain("javascript:alert(1)");
+    expect(presetUrls).toContain("https://cdn.example.com/a.png");
+
+    const searchPack: PluginManifest = {
+      manifestVersion: 1,
+      kind: "search-pack",
+      name: "搜索测试包",
+      description: "搜索",
+      version: "1.0.0",
+      payload: {
+        engines: [
+          { name: "引擎甲", prefix: "a", searchUrl: "https://s.example.com/?q={q}", icon: "javascript:alert(1)" },
+        ],
+      },
+    };
+    const searchUrls = extractManifestUrls(searchPack);
+    expect(searchUrls).toContain("javascript:alert(1)");
+    expect(searchUrls.some((u) => u.includes("s.example.com"))).toBe(true);
+
+    const bundle: PluginManifest = {
+      manifestVersion: 1,
+      kind: "bundle",
+      name: "组合测试包",
+      description: "组合",
+      version: "1.0.0",
+      payload: { items: [{ slug: "some-plugin", kind: "site-pack" }] },
+    };
+    // bundle 成员是 slug 引用、无 URL 字段，不得误报
+    expect(extractManifestUrls(bundle)).toEqual([]);
+  });
+
+  it.each([
+    ["http://[fd12:3456::1]/", true], // IPv6 ULA
+    ["http://[fe80::1]/", true], // IPv6 link-local
+    ["http://[::ffff:127.0.0.1]/", true], // IPv4-mapped IPv6 loopback
+    ["http://100.64.0.1/", true], // CGNAT
+    ["http://[64:ff9b::a9fe:a9fe]/", true], // NAT64 -> 169.254.169.254
+    ["http://[2002:7f00:1::1]/", true], // 6to4
+    ["http://[2001:0:7f00:1::1]/", true], // Teredo
+    ["https://[2606:4700::1111]/", false], // public IPv6 remains valid
+  ])("静态扫描按权威 SSRF 策略判定 IP %s = %s", (url, blocked) => {
+    const result = scanManifestStaticUrls({ ...byokPack, icon: url });
+    expect(result.privateIpFound).toBe(blocked);
+    expect(result.critical).toBe(blocked);
+  });
+
+  it("theme token 里的私网 URL 触发 SSRF 红线驳回", async () => {
+    const theme: PluginManifest = {
+      manifestVersion: 1,
+      kind: "theme",
+      name: "私网主题测试包",
+      description: "主题 token 指向内网",
+      version: "1.0.0",
+      payload: { tokens: { "--background": "url(http://10.0.0.5/bg.png)" } },
+    };
+    const res = await evaluatePluginAudit(ctx, theme);
+    expect(res.decision).toBe("reject");
+    const ssrf = res.checks.find((c) => c.name.includes("内网穿透防护"));
+    expect(ssrf?.passed).toBe(false);
+  }, SLOW_AUDIT_MS);
+});
+
+
+/**
+ * 后端 P0 回归（自 #382 抢救：源码 hunks 已由 #428 落地 main，仅测试是新增的）。
+ * 锁住三处已落地行为：图谱节点尺寸读真实 visitCount、批量归类真本地兜底、
+ * 备份导入 pluginSlug/空 slug 兼容。
+ */
+describe("后端 P0 回归：图谱访问量与批量归类真兜底", () => {
+  it("知识图谱站点节点尺寸读取真实 visitCount", async () => {
+    await ctx.repo.createCategory({ id: "graph-visit-test", title: "图谱访问量测试" });
+    const site = await ctx.repo.createSite({ url: "https://graph-visit.example.com", title: "访问量测试站", categoryId: "graph-visit-test" });
+    await ctx.repo.run("UPDATE sites SET visit_count = 6 WHERE id = ?", [site.id]);
+    const response = await app.inject({ method: "GET", url: "/api/graph/mesh" });
+    expect(response.statusCode).toBe(200);
+    const node = (response.json() as { nodes: Array<{ id: string; val: number }> }).nodes.find((item) => item.id === `site_${site.id}`);
+    expect(node).toBeTruthy();
+    expect(node!.val).toBe(14);
+  });
+
+  it("AI 批量归类上游失败时返回真实本地分类结果，不再返回空 502", async () => {
+    stubReply = { status: 500, content: "upstream unavailable" };
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/sites/batch-classify",
+      payload: {
+        categories: [{ slug: "ai-tools", label: "AI 工具" }],
+        items: [{ id: "bm-local-1", title: "AI 编码工具", url: "https://ai-tools.example.com", folder: "AI 工具" }],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    // 注：main 的 localFallback/合并返回均无 ok 字段（#428 重建版），只断言 success。
+    expect(body.success).toBe(true);
+    expect(body.fallback).toBe(true);
+    expect(body.model).toBe("local-rules");
+    expect(body.results[0].categorySlug).toBe("ai-tools");
+    expect(body.results[0].source).toBe("local");
+    expect(body.results[0].confidence).toBe("high");
+  }, SLOW_AUDIT_MS);
+});
+
+
+describe("后端 P0 回归：官方备份插件字段兼容", () => {
+  // 身份密钥只在本用例内临时开启：签名校验只在配了 identitySecret 时生效
+  //（server.ts preValidation hook）。密钥若放在共享 beforeAll，本文件原有的
+  // POST /api/plugins?anonId=… 用例会因无签名头而 401（#382 CI 实测：3 例
+  // expected 401 to be 201）。用完还原，后续用例不受影响。
+  // signIdentity 是 v1 恒定签名，严格模式只认 v2/v3，需开兼容窗口。
+  let prevSecret: string | null;
+  let prevStrict: boolean;
+  beforeAll(() => {
+    prevSecret = ctx.config.identitySecret;
+    prevStrict = ctx.config.identitySignatureStrict;
+    ctx.config.identitySecret = TEST_IDENTITY_SECRET;
+    ctx.config.identitySignatureStrict = false;
+  });
+  afterAll(() => {
+    ctx.config.identitySecret = prevSecret;
+    ctx.config.identitySignatureStrict = prevStrict;
+  });
+
+  it("导入 pluginSlug 与空 slug 的官方导出形状，不因单条已删除插件数据整单失败", async () => {
+    const identity = "github:backup-import-p0";
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/me/import",
+      headers: {
+        "x-navhub-user-id": identity,
+        "x-navhub-identity-signature": signIdentity(TEST_IDENTITY_SECRET, identity),
+      },
+      payload: {
+        schemaVersion: 1,
+        pluginStars: [{ slug: null, starredAt: 1700000000000 }],
+        pluginReviews: [{ slug: null, pluginSlug: null, rating: 5, title: "旧评价", content: "对应插件已删除" }],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().ok).toBe(true);
+    expect(response.json().starsSkippedMissing).toBe(1);
+    expect(response.json().reviewsSkippedMissing).toBe(1);
+  });
 });

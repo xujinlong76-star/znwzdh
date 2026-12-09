@@ -12,10 +12,16 @@
  *  1. 找出测试里由**原始读取**赋值的变量：const X = readFileSync(...) / overlayFile(...) /
  *     read(...) / overlaySource(...) / src(...)（排除 stripComments/code()/maskNonCode() 等剥注释 helper）。
  *  2. 找出 expect(X).toContain("字面量") / toMatch(/.../)。
- *  3. 解析 X 读取的源码文件；把源码**只去注释**（保留字符串与 JSX 文本）。
+ *  3. 按断言位置之前**最近一次** `const X = read('...')` 赋值，把 X 绑定到它自己
+ *     的源文件再比对（同名变量在不同 describe 里各自声明时互不串——2026-12-07
+ *     错配修复：旧版扫整文件收集全部源文件、断言对每个源文件都比，把 SEC-04
+ *     读 self-healing-agent.mjs 的 guardedFetch 断言错配到 SEC-10 的 taps 文件
+ *     注释上而判红；且旧版 Map 只留同名变量最后一次声明）。
+ *     把源码**只去注释**（保留字符串与 JSX 文本）。
  *  4. 若字面量出现在完整源码、但不出现在去注释源码里 → 该断言靠注释通过 → 假绿 → 判红。
  *
  * 棘轮：baseline 记录当前已知的命中（技术债），只许减不许增；新增命中即红。
+ * 错配的 key 不登记进基线（会把错误配对合法化）。
  *
  * 用法：
  *   node scripts/check-comment-only-assertions.mjs            # CI 检查
@@ -90,6 +96,7 @@ const STRIP_HELPER = /\b(stripComments|maskNonCode|codeOnly|rawCode)\s*\(|(?<![.
 const RAW_VAR_RE = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*([^;\n]+)/g;
 const ASSERT_RE = /expect\s*\(\s*([A-Za-z_$][\w$]*)\s*!\s*\)\s*\.\s*toContain\s*\(\s*['"`]([^'"`]{2,120})['"`/]/g;
 const ASSERT_RE2 = /expect\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\.\s*toContain\s*\(\s*['"`]([^'"`]{2,120})['"`/]/g;
+const PATH_LIT_RE = /['"`]([^'"`]*\.(?:tsx|ts|mjs|js|css|md|json))['"`]/g;
 
 // 从测试源码里提取它读过的源文件路径，逐个解析为仓库内真实存在的文件
 function sourceFilesReadBy(testFile, src) {
@@ -105,6 +112,91 @@ function sourceFilesReadBy(testFile, src) {
   return out;
 }
 
+// 把一条引用路径解析为仓库内真实文件（与 sourceFilesReadBy 同一套候选顺序）
+function resolveSourcePath(testFile, rel) {
+  const testDir = dirname(join(ROOT, testFile));
+  const cands = [join(testDir, rel), join(ROOT, "apps", "web-overlay", rel), join(ROOT, "apps", "web", rel), join(ROOT, rel)];
+  const hit = cands.find((p) => existsSync(p));
+  return hit ? { p: hit, rel } : null;
+}
+
+// CodeQL 不完全转义告警（#500）：id 虽由标识符正则约束（仅 $ 为正则元字符），
+// 仍全量转义正则特殊字符，防后续调用方放宽输入时注入。
+export const escId = (id) => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * 从一次原始读取赋值的右侧解析它读的源文件（2026-12-07 错配修复）：
+ *  - 直接字面量：const src = read('scripts/a.mjs')
+ *  - 循环变量：const src = read(rel)，且文件里有 for (const rel of ['a.ts', 'b.ts'])
+ *    或 const ARR = [...] + for (const rel of ARR)
+ *  - 别名字符串：const p = 'scripts/a.mjs'; const src = read(p)
+ * 解析不到返回 null（调用方回退到全文件源列表，不漏检）。
+ */
+export function resolveVarSources(testFile, src, rhs) {
+  const lits = [...rhs.matchAll(PATH_LIT_RE)].map((x) => x[1]).filter((r) => !/\.test\./.test(r));
+  if (lits.length) {
+    const out = [];
+    for (const rel of lits) {
+      const h = resolveSourcePath(testFile, rel);
+      if (h && !out.some((o) => o.p === h.p)) out.push(h);
+    }
+    if (out.length) return out;
+    return null;
+  }
+  const idm = rhs.match(/\(\s*([A-Za-z_$][\w$]*)\s*\)/);
+  if (!idm) return null;
+  const id = idm[1];
+  const forM = src.match(new RegExp(`for\\s*\\(\\s*(?:const|let|var)\\s+${escId(id)}\\s+of\\s+(\\[[^\\]]*\\]|([A-Za-z_$][\\w$]*))`));
+  if (forM) {
+    let arrText = forM[1];
+    if (!arrText.startsWith("[")) {
+      const cm = src.match(new RegExp(`(?:const|let|var)\\s+${escId(forM[2])}\\s*=\\s*(\\[[^\\]]*\\])`));
+      if (cm) arrText = cm[1];
+    }
+    if (arrText && arrText.startsWith("[")) {
+      const arrLits = [...arrText.matchAll(PATH_LIT_RE)].map((x) => x[1]).filter((r) => !/\.test\./.test(r));
+      const out = [];
+      for (const rel of arrLits) {
+        const h = resolveSourcePath(testFile, rel);
+        if (h && !out.some((o) => o.p === h.p)) out.push(h);
+      }
+      if (out.length) return out;
+    }
+  }
+  const alias = src.match(new RegExp(`(?:const|let|var)\\s+${escId(id)}\\s*=\\s*['"\`]([^'"\`]+)['"\`]`));
+  if (alias) {
+    const h = resolveSourcePath(testFile, alias[1]);
+    if (h) return [h];
+  }
+  return null;
+}
+
+/**
+ * 找到断言位置之前最近一次对该变量的赋值。同名变量在不同 describe 里
+ * 各自声明时，只认最近一次——旧版用 Map 只留最后一次声明，全文件断言
+ * 都按最后一次的源文件比对，是本次错配的另一半根因。
+ * @returns { name, rhs, index } 或 null
+ */
+export function nearestAssignment(src, varName, assertIndex) {
+  let best = null;
+  for (const m of src.matchAll(RAW_VAR_RE)) {
+    if (m.index >= assertIndex) break;
+    if (m[1] === varName) best = { name: m[1], rhs: m[2].trim(), index: m.index };
+  }
+  return best;
+}
+
+/**
+ * 断言绑定的源文件：最近一次赋值的 RHS 解析结果；不是原始读取、
+ * 或解析不到时返回 null（前者=跳过该断言，后者=调用方回退全文件源列表）。
+ */
+export function sourcesForAssertion(testFile, src, varName, assertIndex) {
+  const asg = nearestAssignment(src, varName, assertIndex);
+  if (!asg) return null;
+  if (!RAW_READ.test(asg.rhs) || STRIP_HELPER.test(asg.rhs)) return null;
+  return resolveVarSources(testFile, src, asg.rhs);
+}
+
 /**
  * 全仓扫描测试文件，找出断言字面量只存在于源文件注释里的「注释常量假绿」命中。
  * @returns 去重后的命中列表
@@ -115,28 +207,39 @@ export function scan() {
   for (const f of files) {
     let src;
     try { src = readFileSync(join(ROOT, f), "utf8"); } catch { continue; }
-    // 只收集"原始读取"变量
-    const rawVars = new Map();
+    // 只处理含原始读取赋值的测试文件
+    let hasRaw = false;
     for (const m of src.matchAll(RAW_VAR_RE)) {
-      if (RAW_READ.test(m[2]) && !STRIP_HELPER.test(m[2])) rawVars.set(m[1], m[2].trim());
+      if (RAW_READ.test(m[2]) && !STRIP_HELPER.test(m[2])) { hasRaw = true; break; }
     }
-    if (!rawVars.size) continue;
+    if (!hasRaw) continue;
     const sources = sourceFilesReadBy(f, src).map((s) => {
       const full = readFileSync(s.p, "utf8");
-      return { rel: s.rel, full, stripped: stripCommentsOnly(full) };
+      return { p: s.p, rel: s.rel, full, stripped: stripCommentsOnly(full) };
     });
     if (!sources.length) continue;
 
-    // 检查一条断言：字面量只在源文件全文里、不在去注释版里出现时记一命中
+    // 检查一条断言：字面量只在它自己变量的源文件全文里、不在去注释版里出现时记一命中
     const check = (m) => {
       const varName = m[1], lit = m[2];
-      if (!rawVars.has(varName)) return;
       // 跳过纯空白/常见短 token，降低噪声（字面量至少 4 字符且含字母）
       if (lit.length < 4 || !/[A-Za-z]/.test(lit)) return;
-      for (const s of sources) {
+      const asg = nearestAssignment(src, varName, m.index);
+      if (!asg) return;
+      if (!RAW_READ.test(asg.rhs) || STRIP_HELPER.test(asg.rhs)) return;
+      const bound = resolveVarSources(f, src, asg.rhs);
+      let pool = sources;
+      if (bound) {
+        const mapped = bound.map((b) => sources.find((s) => s.p === b.p)).filter(Boolean);
+        pool = mapped.length ? mapped : bound.map((b) => {
+          const full = readFileSync(b.p, "utf8");
+          return { p: b.p, rel: b.rel, full, stripped: stripCommentsOnly(full) };
+        });
+      }
+      for (const s of pool) {
         if (s.full.includes(lit) && !s.stripped.includes(lit)) {
           const line = src.slice(0, m.index).split("\n").length;
-          hits.push({ file: f, line, lit, source: s.rel, rhs: rawVars.get(varName).slice(0, 80) });
+          hits.push({ file: f, line, lit, source: s.rel, rhs: asg.rhs.slice(0, 80) });
           break;
         }
       }

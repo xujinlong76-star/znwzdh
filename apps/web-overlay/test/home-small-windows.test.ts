@@ -122,7 +122,7 @@ describe('首页极简结构与小窗懒加载边界', () => {
   it('navigation-content.tsx 采用 HomeCapsuleRow + HomeQuickDock 与 dynamic({ ssr: false }) 小窗', () => {
     const src = readOverlay('src/components/navigation-content.tsx')
     // 29489f4c 首屏瘦身：运营胶囊行 HomeMicroStrip 已内联进 HomeCapsuleRow（合并行），
-    // navigation-content 只挂载 <HomeCapsuleRow；旧文件 home-micro-strip.tsx 保留但不再挂载。
+    // navigation-content 只挂载 <HomeCapsuleRow；旧文件 home-micro-strip.tsx 已于 DS1204-C2b 删除。
     expect(src).toContain('<HomeCapsuleRow')
     expect(readOverlay('src/components/home-capsule-row.tsx')).toContain('运营胶囊')
     expect(src).toContain('<HomeQuickDock')

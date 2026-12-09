@@ -25,6 +25,11 @@ permissions:
   contents: read
   issues: write
 
+# 与 ci.yml 同口径（CI-12）：周一定时任务，该分组实际即固定单组；重叠时取消旧 run。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   links-weekly:
     runs-on: ubuntu-latest

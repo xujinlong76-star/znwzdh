@@ -1,0 +1,198 @@
+/**
+ * 详情页决策五件套的纯逻辑（U-4/U-8）：把中枢决策数据
+ * （GET /api/sites/:id/decision）翻成首屏文案。
+ *
+ * 红线（与 site-decision.ts 服务端同口径）：每一句都指得回真实字段——
+ * 价格只报 facets.pricing 受控档位、名次只报真实计算值、适合谁只拼
+ * 真实标签/分类/平台、FAQ 答案只用字段值。字段缺失一律明说
+ * 「暂无…」，绝不猜测、不写营销话术。
+ */
+
+export interface SiteDecision {
+  pricing: { value: string; label: string } | null
+  categoryRank: { rank: number; total: number; percentile: number | null } | null
+  favoritesCount: number
+  health: {
+    ok: boolean | null
+    httpStatus: number | null
+    latencyMs: number | null
+    lastCheckedAt: number | null
+    checks: number
+    okRate: number | null
+    trend: 'stable' | 'flaky' | 'down' | null
+  }
+  screenshotKey: string | null
+  visitCount: number
+}
+
+/** 价格格：有档位显示档位，未标注明说 */
+export function pricingDisplay(pricing: SiteDecision['pricing']): { label: string; known: boolean } {
+  if (!pricing) return { label: '暂无价格信息', known: false }
+  return { label: pricing.label, known: true }
+}
+
+/** 付费模式受控词标签（与 core CONTROLLED_FACETS.pricing 同口径；unknown 不入表=未标注） */
+export const PRICING_LABELS: Record<string, string> = {
+  free: '完全免费',
+  freemium: '免费增值',
+  paid: '商业付费',
+  open_source: '开源免费',
+}
+
+/** 从站点 facets 取价格展示（列表卡与详情同口径） */
+export function pricingDisplayOfFacets(
+  facets: Record<string, string[]> | undefined,
+): { label: string; known: boolean } {
+  const value = (facets?.pricing?.[0] ?? '').trim().toLowerCase()
+  const label = PRICING_LABELS[value]
+  return label ? { label, known: true } : { label: '暂无价格信息', known: false }
+}
+
+export interface RankableSite {
+  id: string
+  categoryId: string
+  sort?: number
+  trendScore?: number
+}
+
+/**
+ * 分类内名次（与中枢 categoryRankOf 同口径）：同分类内按
+ * （sort ASC, trend_score DESC, id ASC）排序——即公开列表的展示顺序。
+ * 目录页服务端已有全量清单，直接本地算，零额外请求。
+ */
+export function computeCategoryRanks(
+  sites: RankableSite[],
+): Map<string, { rank: number; total: number }> {
+  const byCategory = new Map<string, RankableSite[]>()
+  for (const s of sites) {
+    const list = byCategory.get(s.categoryId) ?? []
+    list.push(s)
+    byCategory.set(s.categoryId, list)
+  }
+  const out = new Map<string, { rank: number; total: number }>()
+  for (const list of byCategory.values()) {
+    const sorted = [...list].sort(
+      (a, b) =>
+        (a.sort ?? 0) - (b.sort ?? 0) ||
+        (b.trendScore ?? 0) - (a.trendScore ?? 0) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    sorted.forEach((s, i) => out.set(s.id, { rank: i + 1, total: sorted.length }))
+  }
+  return out
+}
+
+/** 名次格：名次+总数；分位只在服务端给了（total>=10）时才拼 */
+export function rankDisplay(
+  rank: SiteDecision['categoryRank'],
+): { text: string; percentileText: string | null } | null {
+  if (!rank) return null
+  const base = `本分类第 ${rank.rank} 名 · 共 ${rank.total} 站`
+  if (rank.percentile === null) return { text: base, percentileText: null }
+  const pct = `超过本分类 ${rank.percentile.toFixed(1)}% 的站点`
+  return { text: `${base} · ${pct}`, percentileText: pct }
+}
+
+/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理 */
+export function trendDisplay(health: SiteDecision['health']): string | null {
+  if (health.trend === null || health.okRate === null) return null
+  const rate = Math.round(health.okRate * 100)
+  const word = health.trend === 'stable' ? '稳定可达' : health.trend === 'flaky' ? '时好时坏' : '持续不可达'
+  return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}`
+}
+
+/**
+ * 「适合谁」一句话：只拼真实标签（最多 2 个）/ 分类 / 平台。
+ * 三者全缺时明说信息不足——宁可不答，不编人群画像。
+ */
+export function buildSuitabilityLine(input: {
+  tags: string[]
+  categoryTitle: string | null
+  platformLabels: string[]
+}): string {
+  const tags = input.tags.map((t) => t.trim()).filter(Boolean).slice(0, 2)
+  const category = (input.categoryTitle ?? '').trim()
+  const platforms = input.platformLabels.map((p) => p.trim()).filter(Boolean)
+
+  if (tags.length > 0) {
+    const tagPart = tags.map((t) => `「${t}」`).join('、')
+    const catPart = category ? `，归在「${category}」分类` : ''
+    const platPart = platforms.length > 0 ? `，支持 ${platforms.join('、')}` : ''
+    return `适合关注 ${tagPart} 的用户${catPart}${platPart}`
+  }
+  if (category) {
+    const platPart = platforms.length > 0 ? `，支持 ${platforms.join('、')}` : ''
+    return `适合需要「${category}」类工具的用户${platPart}`
+  }
+  if (platforms.length > 0) {
+    return `可在 ${platforms.join('、')} 使用`
+  }
+  return '暂无足够信息判断适合人群'
+}
+
+export interface DecisionFaqItem {
+  q: string
+  a: string
+}
+
+/** 平台分面受控词标签（与 core CONTROLLED_FACETS.platform 同口径） */
+export const PLATFORM_LABELS: Record<string, string> = {
+  web: 'Web 网页端',
+  ios: 'iOS / iPadOS',
+  android: 'Android',
+  macos: 'macOS',
+  windows: 'Windows',
+  linux: 'Linux',
+  extension: '浏览器插件',
+}
+
+/** 从站点 facets 取平台标签（未知值原样保留，不猜） */
+export function platformLabelsOf(facets: Record<string, string[]> | undefined): string[] {
+  const values = facets?.platform ?? []
+  return values.map((v) => PLATFORM_LABELS[v.trim().toLowerCase()] ?? v)
+}
+
+/**
+ * 决策 FAQ：三问固定（收费/可用性/热度），答案全部由真实字段拼出；
+ * 字段缺失时答案明说暂无信息。这是「决策正文」的问答形态——
+ * 不写无依据的优缺点，不引用站外评价。
+ */
+export function buildDecisionFaq(decision: SiteDecision, input: { title: string }): DecisionFaqItem[] {
+  const title = input.title
+  const pricing = pricingDisplay(decision.pricing)
+  const priceAnswer = pricing.known
+    ? `本站的付费模式标注为「${pricing.label}」。具体套餐与价格请以官网定价页为准。`
+    : '本站暂无价格信息：付费模式尚未核实标注，请以官网定价页为准。'
+
+  const h = decision.health
+  let healthAnswer: string
+  if (h.ok === null) {
+    healthAnswer = '本站尚未巡检，暂时没有可达性记录。'
+  } else if (h.ok) {
+    const trend = trendDisplay(h)
+    healthAnswer =
+      `最近一次巡检可正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}` +
+      `${h.latencyMs !== null ? `，响应约 ${Math.round(h.latencyMs)}ms` : ''}。` +
+      (trend ? `${trend}。` : '')
+  } else {
+    const trend = trendDisplay(h)
+    healthAnswer =
+      `最近一次巡检未能正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}。` +
+      (trend ? `${trend}。` : '建议稍后再试，或看看下方同类替代站点。')
+  }
+
+  const rank = rankDisplay(decision.categoryRank)
+  const heatParts: string[] = []
+  if (rank) heatParts.push(rank.text)
+  heatParts.push(
+    decision.favoritesCount > 0 ? `已被 ${decision.favoritesCount} 位用户收藏` : '暂无收藏记录',
+  )
+  if (decision.visitCount > 0) heatParts.push(`站内累计访问 ${decision.visitCount} 次`)
+  const heatAnswer = `${heatParts.join('；')}。`
+
+  return [
+    { q: `${title}收费吗？`, a: priceAnswer },
+    { q: `${title}现在能打开吗？`, a: healthAnswer },
+    { q: `${title}有多少人用？`, a: heatAnswer },
+  ]
+}

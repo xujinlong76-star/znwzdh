@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T13:34:18.059Z（--check 比对时忽略本行）
+> 生成时间：2026-12-09T16:24:22.344Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 555 | 552 | 3 |
+| `apps/api` | 556 | 553 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9607 | 3046 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 219 | 219 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11716** | **5044** | **6671** |
+| **合计** | **11717** | **5045** | **6671** |
 
 ## `根级文件`
 
@@ -126,8 +126,8 @@
 | `apps/api/src/candidate-probe.ts` | 438 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
-| `apps/api/src/config.ts` | 895 |
-| `apps/api/src/context.ts` | 249 |
+| `apps/api/src/config.ts` | 923 |
+| `apps/api/src/context.ts` | 258 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/drama/calendar.ts` | 600 |
@@ -165,7 +165,7 @@
 | `apps/api/src/jobs/tasks/plugin-tap-sync.task.ts` | 55 |
 | `apps/api/src/jobs/tasks/plugin-url-health.task.ts` | 314 |
 | `apps/api/src/jobs/tasks/rank-recompute.task.ts` | 70 |
-| `apps/api/src/jobs/tasks/scheduled-backup.task.ts` | 454 |
+| `apps/api/src/jobs/tasks/scheduled-backup.task.ts` | 955 |
 | `apps/api/src/jobs/tasks/screenshot-capture.task.ts` | 100 |
 | `apps/api/src/llm-config.ts` | 1193 |
 | `apps/api/src/llm-prices.ts` | 47 |
@@ -256,7 +256,7 @@
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 250 |
 | `apps/api/src/routes/sites.ts` | 1165 |
-| `apps/api/src/routes/stats.ts` | 314 |
+| `apps/api/src/routes/stats.ts` | 340 |
 | `apps/api/src/routes/submissions.ts` | 801 |
 | `apps/api/src/routes/tags.ts` | 213 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
@@ -561,6 +561,7 @@
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |
 | `apps/api/test/scenes.test.ts` | 144 |
+| `apps/api/test/scheduled-backup-dual.test.ts` | 316 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
 | `apps/api/test/schema-parity.test.ts` | 207 |
 | `apps/api/test/screenshots.test.ts` | 248 |
@@ -2586,7 +2587,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 442 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
@@ -4200,7 +4201,7 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
-| `docs/wiki/09-run-and-test.md` | 456 |
+| `docs/wiki/09-run-and-test.md` | 460 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
 | `docs/wiki/12-user-center.md` | 97 |
@@ -4383,7 +4384,7 @@
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 74 |
-| `packages/core/src/job-payloads.ts` | 168 |
+| `packages/core/src/job-payloads.ts` | 170 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
 | `packages/core/src/knowledge-graph.ts` | 398 |

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { JobRunner, planJobLanes } from "../src/jobs.ts";
+import { DEFAULT_CRON_SCHEDULES, JOB_KINDS, JobRunner, planJobLanes } from "../src/jobs.ts";
 
 const dirs: string[] = [];
 const contexts: AppContext[] = [];
@@ -76,6 +76,21 @@ describe("cron 独立定时器", () => {
     // 其它 kind 不受影响，照常排期
     expect(pending.get("purge_trash")).toBeGreaterThanOrEqual(1);
   });
+
+  it("自动采集来源属于合法任务类型并由独立排期器入队", async () => {
+    expect(JOB_KINDS).toContain("crawl_sources");
+    expect(DEFAULT_CRON_SCHEDULES.some((item) => item.kind === "crawl_sources")).toBe(true);
+    const ctx = await makeCtx();
+    const runner = new JobRunner(ctx);
+    runner.startCronTimer(10);
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      expect((await ctx.repo.pendingJobsByKind()).get("crawl_sources")).toBeGreaterThanOrEqual(1);
+    } finally {
+      runner.stop();
+    }
+  });
+
 });
 
 describe("planJobLanes（PG 按 kind 并发）", () => {

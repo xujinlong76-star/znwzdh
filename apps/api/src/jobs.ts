@@ -151,9 +151,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "crawl_sources";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "crawl_sources"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -234,6 +234,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
   // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
   { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
+  // 自动采集来源：每小时检查一次到期来源，单轮最多抓取 10 个来源；与下方 HOURLY 声明一致。
+  { kind: "crawl_sources", intervalMs: 3600_000 },
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
@@ -612,6 +614,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
   plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
   screenshot_capture: { cron: "DAILY", timeoutMs: 900_000, maxConcurrency: 1 },
+  crawl_sources: { cron: "HOURLY", timeoutMs: 300_000, maxConcurrency: 1 },
 };
 
 /**
@@ -884,6 +887,10 @@ export class JobRunner {
     });
     this.taskRegistry.register("plugin_url_health", async ({ run }) => {
       await this.runPluginUrlHealth(run);
+    });
+    this.taskRegistry.register("crawl_sources", async ({ run }) => {
+      const { handleCrawlSources } = await import("./jobs/tasks/crawl-sources.task.ts");
+      await handleCrawlSources(this.ctx, run);
     });
     this.taskRegistry.register("screenshot_capture", async ({ payload, run }) => {
       await this.runScreenshotCapture((payload ?? {}) as { siteId?: string; limit?: number }, run);

@@ -5,7 +5,17 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
-import type { PluginDiffResult, PluginManifest } from '../plugins/plugin-manifest'
+import type {
+  BundleItem,
+  PluginDiffResult,
+  PluginManifest,
+  PluginSummary,
+  SearchEngineItem,
+  SitePackCategory,
+  SitePackSite,
+  ThemeAccent,
+  WorkspacePresetBoard,
+} from '../plugins/plugin-manifest'
 import type { SearchResponse, SitePayload } from '../rest-contracts.generated'
 
 export interface HubSiteRelation {
@@ -157,6 +167,19 @@ export interface HubPluginBundleMember {
   } | null
 }
 
+/** HubPluginItem.manifest.payload 的合并形状：字段按 kind 二选一出现，类型与 plugin-manifest 同源。 */
+export interface HubPluginManifestPayload {
+  sites?: SitePackSite[]
+  categories?: SitePackCategory[]
+  boards?: WorkspacePresetBoard[]
+  /** 旧版工作台布局标记（仅真值判定，结构由工作台模块自理） */
+  layout?: unknown
+  tokens?: Record<string, string>
+  accent?: ThemeAccent
+  engines?: SearchEngineItem[]
+  items?: BundleItem[]
+}
+
 export interface HubPluginItem {
   id: string
   slug: string
@@ -172,8 +195,16 @@ export interface HubPluginItem {
   tags?: string[]
   homepage?: string | null
   license?: string | null
-  manifest: any
-  summary?: any
+  /**
+   * 服务端落库前已校验的清单。载荷按 kind 只带其中一类字段，消费方普遍以
+   * 可选链探字段（sites/boards/tokens…），故载荷用全可选的合并形状而非
+   * PluginManifest 的判别联合——字段类型逐个取自 plugin-manifest 的真实
+   * 载荷定义，不用 any；需要完整 PluginManifest 的入口（如 AI 工坊弹窗）
+   * 在边界处显式收窄，服务端发布时仍会全量校验。
+   */
+  manifest: Omit<PluginManifest, 'payload'> & { payload: HubPluginManifestPayload }
+  /** 服务端 summarizePluginManifest 派生的影响摘要（列表/详情响应附带） */
+  summary?: PluginSummary
   source: string
   status: 'pending' | 'published' | 'rejected' | 'delisted' | 'quarantined'
   installCount: number
@@ -205,7 +236,8 @@ export interface HubPluginItem {
   remixCount?: number
   pendingVersion?: string | null
   /** 待审新版完整清单（仅作者/管理员视图返回，公开接口已剥离，C-2） */
-  pendingManifest?: PluginManifest
+  /** 待审版本清单（与 manifest 同口径：载荷字段按 kind 可选出现） */
+  pendingManifest?: Omit<PluginManifest, 'payload'> & { payload: HubPluginManifestPayload }
   /** 驳回快照（B6，仅 ownerView 返回）：被驳回的版本/驳回前状态/时间/备注；
    * 全为 null = 无待撤销的驳回。快照清单（rejectedManifest）永不返回。 */
   rejectedVersion?: string | null

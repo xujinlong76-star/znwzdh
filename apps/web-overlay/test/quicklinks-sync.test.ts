@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { mergeThreeWay } from "@/lib/favorites-sync";
 import { diffFavoritesToMutations } from "@/hooks/useFavoritesSyncBridge";
@@ -142,5 +145,43 @@ describe("云端行合并：quicklink 对权威语义", () => {
     const merged = mergeCloudRows("a", [cloud({})], local({ ...GH }));
     expect(merged?.quickPrefix).toBe("gh");
     expect(merged?.templateUrl).toBe(GH.templateUrl);
+  });
+});
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+/** 定位并读取 overlay 里的文件；镜像副本（apps/web/test）不会被误当成源 */
+function overlaySource(rel: string): string {
+  const candidates = [resolve(HERE, "..", rel), resolve(HERE, "..", "..", "web-overlay", rel)];
+  const hit = candidates.find((p) => p.replace(/\\/g, "/").includes("/web-overlay/") && existsSync(p));
+  if (!hit) throw new Error("无法定位 overlay 文件 " + rel + "（候选：" + candidates.join(" | ") + "）");
+  return readFileSync(hit, "utf8");
+}
+
+describe("回归守卫：冲突字段展示名与种子站 URL 匹配（PR #616 CI 红项）", () => {
+  it("冲突抽屉 FIELD_LABEL 覆盖 ConflictFieldKey 全部成员（含 quickPrefix/templateUrl）", () => {
+    // 根因：ConflictFieldKey 新增 quickPrefix/templateUrl 后，conflict-drawer 的
+    // Record<ConflictFieldKey, string> 漏两键，next build 类型检查 TS2739 致
+    // ISR 抽查 / E2E 分片 3/4 / mobile-narrow 三红同源。Record 类型本应拦住，
+    // 此守卫在 vitest 层先行失败，避免再靠构建期才暴露。
+    const syncSrc = overlaySource("src/lib/favorites-sync.ts");
+    const unionBlock = syncSrc.match(/export type ConflictFieldKey =([\s\S]*?);/)?.[1] ?? "";
+    const unionKeys = [...unionBlock.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort();
+    expect(unionKeys).toContain("quickPrefix");
+    expect(unionKeys).toContain("templateUrl");
+
+    const drawerSrc = overlaySource("src/components/favorites/conflict-drawer.tsx");
+    const labelBlock = drawerSrc.match(/const FIELD_LABEL: Record<ConflictFieldKey, string> = \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const labelKeys = [...labelBlock.matchAll(/^\s*([A-Za-z]+):/gm)].map((m) => m[1]).sort();
+    expect(labelKeys).toEqual(unionKeys);
+    expect(labelBlock).toContain("quickPrefix: '快捷链接前缀'");
+    expect(labelBlock).toContain("templateUrl: '快捷链接模板'");
+  });
+
+  it("E2E 种子站匹配按 origin 精确比对，不用 URL 字符串前缀（CodeQL Incomplete URL substring sanitization）", () => {
+    const spec = readFileSync(resolve(HERE, "..", "..", "..", "e2e", "quicklinks-sync.spec.ts"), "utf8");
+    expect(spec).not.toContain("startsWith(SITE_URL)");
+    expect(spec).toContain("new URL(url).origin === SITE_ORIGIN");
+    expect(spec).toContain("isSeedSiteUrl(i.site?.url)");
   });
 });

@@ -13,6 +13,17 @@ import { signInAsAdmin } from './helpers'
  */
 const SITE_TITLE = 'E2E Quicklinks 同步测试站'
 const SITE_URL = 'https://e2e-quicklinks-sync.example.com'
+const SITE_ORIGIN = new URL(SITE_URL).origin
+
+/** 站点 URL 是否属于种子站：按 origin 精确比对，不用字符串前缀（防 example.com.evil 型误配） */
+function isSeedSiteUrl(url: string | undefined): boolean {
+  if (!url) return false
+  try {
+    return new URL(url).origin === SITE_ORIGIN
+  } catch {
+    return false
+  }
+}
 const TEMPLATE = 'https://github.com/search?q={q}'
 
 function apiBase(): string {
@@ -107,7 +118,7 @@ async function cloudQuicklink(page: Page): Promise<{ quickPrefix: string | null;
   }
   const items = body.items ?? []
   const item =
-    items.find((i) => i.site?.title === SITE_TITLE || i.site?.url?.startsWith(SITE_URL)) ??
+    items.find((i) => i.site?.title === SITE_TITLE || isSeedSiteUrl(i.site?.url)) ??
     (items.length === 1 ? items[0] : undefined)
   if (!item) return undefined
   return { quickPrefix: item.quickPrefix ?? null, templateUrl: item.templateUrl ?? null }

@@ -5018,7 +5018,7 @@
 | `scripts/dom-budget.json` | 1 |
 | `scripts/dump-bundle-chunks.mjs` | 190 |
 | `scripts/e2e-local.mjs` | 113 |
-| `scripts/e2e-prod-server.mjs` | 276 |
+| `scripts/e2e-prod-server.mjs` | 279 |
 | `scripts/e2e-web-server.mjs` | 93 |
 | `scripts/e2e-web-supervisor.mjs` | 118 |
 | `scripts/ensure-cat-media.mjs` | 72 |

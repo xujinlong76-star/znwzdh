@@ -3,8 +3,8 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T20:38:21.418Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
+> 生成时间：2026-12-10T21:14:57.529Z（--check 比对时忽略本行）
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -14,23 +14,23 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 577 | 574 | 3 |
+| `apps/api` | 578 | 575 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9618 | 3057 | 6561 |
+| `apps/web-overlay` | 9622 | 3061 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
 | `docs` | 195 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
-| `packages/ai` | 42 | 42 | 0 |
+| `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11766** | **5094** | **6671** |
+| **合计** | **11772** | **5100** | **6671** |
 
 ## `根级文件`
 
@@ -63,7 +63,7 @@
 | `package.json` | 117 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10739 |
+| `pnpm-lock.yaml` | 10853 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
@@ -464,7 +464,7 @@
 | `apps/api/test/health-layered-probe.test.ts` | 221 |
 | `apps/api/test/health-patrol-dns.test.ts` | 144 |
 | `apps/api/test/health-threshold.test.ts` | 145 |
-| `apps/api/test/health-tls-unverified.test.ts` | 220 |
+| `apps/api/test/health-tls-unverified.test.ts` | 175 |
 | `apps/api/test/hotlist-brief.test.ts` | 430 |
 | `apps/api/test/hotlist-refresh-task.test.ts` | 77 |
 | `apps/api/test/hotlist-refresh.test.ts` | 196 |
@@ -611,6 +611,7 @@
 | `apps/api/test/seed-ecosystem-relations.test.ts` | 306 |
 | `apps/api/test/seed-homepage-p3-3.test.ts` | 78 |
 | `apps/api/test/seed-plugins.test.ts` | 664 |
+| `apps/api/test/self-signed-cert.ts` | 162 |
 | `apps/api/test/semantic-api.test.ts` | 261 |
 | `apps/api/test/server-coverage.test.ts` | 88 |
 | `apps/api/test/silent-catch-guard.test.ts` | 366 |
@@ -3396,6 +3397,7 @@
 | `apps/web-overlay/test/og-metadata.test.ts` | 105 |
 | `apps/web-overlay/test/og-share-image.test.ts` | 154 |
 | `apps/web-overlay/test/omni-command-router.test.ts` | 128 |
+| `apps/web-overlay/test/omnibar-extensions.test.ts` | 242 |
 | `apps/web-overlay/test/onboarding-replay.test.ts` | 119 |
 | `apps/web-overlay/test/opaque-code-sandbox-guard.test.ts` | 530 |
 | `apps/web-overlay/test/origin-headers.test.ts` | 34 |
@@ -3509,6 +3511,7 @@
 | `apps/web-overlay/test/search-page.test.ts` | 402 |
 | `apps/web-overlay/test/search-pagination-scope.test.ts` | 247 |
 | `apps/web-overlay/test/search-palette-actions.test.ts` | 377 |
+| `apps/web-overlay/test/search-palette-presentation.test.ts` | 654 |
 | `apps/web-overlay/test/search-palette-syntax-hint.test.ts` | 71 |
 | `apps/web-overlay/test/search-palette-undefined-chip.test.ts` | 128 |
 | `apps/web-overlay/test/search-panel.test.ts` | 259 |
@@ -3520,6 +3523,7 @@
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
 | `apps/web-overlay/test/secure-random.test.ts` | 111 |
 | `apps/web-overlay/test/security-headers.test.ts` | 224 |
+| `apps/web-overlay/test/self-signed-cert.ts` | 162 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 197 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 104 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
@@ -3628,8 +3632,9 @@
 | `apps/web-overlay/test/speculative-arithmetic.test.ts` | 37 |
 | `apps/web-overlay/test/speculative-hash-calc.test.ts` | 43 |
 | `apps/web-overlay/test/spotlight-external-search.test.ts` | 137 |
+| `apps/web-overlay/test/spotlight-presentation.test.ts` | 506 |
 | `apps/web-overlay/test/spotlight-video-cover-proxy.test.ts` | 29 |
-| `apps/web-overlay/test/ssrf-connection-pinning.test.ts` | 679 |
+| `apps/web-overlay/test/ssrf-connection-pinning.test.ts` | 618 |
 | `apps/web-overlay/test/ssrf-guard.test.ts` | 59 |
 | `apps/web-overlay/test/ssrf-guarded-stream.test.ts` | 90 |
 | `apps/web-overlay/test/ssrf-hub-proxy-guard.test.ts` | 472 |
@@ -4364,11 +4369,12 @@
 | `packages/ai/test/outbound-observer.test.ts` | 173 |
 | `packages/ai/test/outbound-profile.test.ts` | 42 |
 | `packages/ai/test/safe-fetch.test.ts` | 116 |
-| `packages/ai/test/ssrf-connection-pinning.test.ts` | 727 |
+| `packages/ai/test/self-signed-cert.ts` | 162 |
+| `packages/ai/test/ssrf-connection-pinning.test.ts` | 668 |
 | `packages/ai/test/ssrf-decode-timeout.test.ts` | 125 |
 | `packages/ai/test/ssrf-dns-resolver.test.ts` | 128 |
 | `packages/ai/test/ssrf-policy.test.ts` | 597 |
-| `packages/ai/test/ssrf-tls-reset.test.ts` | 184 |
+| `packages/ai/test/ssrf-tls-reset.test.ts` | 139 |
 | `packages/ai/test/with-timeout.test.ts` | 47 |
 | `packages/ai/tsconfig.json` | 10 |
 
@@ -4942,8 +4948,8 @@
 | `scripts/check-icon-coverage.test.ts` | 148 |
 | `scripts/check-import-boundaries.mjs` | 229 |
 | `scripts/check-import-boundaries.test.ts` | 102 |
-| `scripts/check-isr-routes.mjs` | 871 |
-| `scripts/check-isr-routes.test.ts` | 1108 |
+| `scripts/check-isr-routes.mjs` | 878 |
+| `scripts/check-isr-routes.test.ts` | 1127 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
 | `scripts/check-navigation-health.mjs` | 130 |
@@ -5028,7 +5034,7 @@
 | `scripts/dom-budget.json` | 1 |
 | `scripts/dump-bundle-chunks.mjs` | 190 |
 | `scripts/e2e-local.mjs` | 113 |
-| `scripts/e2e-prod-server.mjs` | 276 |
+| `scripts/e2e-prod-server.mjs` | 279 |
 | `scripts/e2e-web-server.mjs` | 93 |
 | `scripts/e2e-web-supervisor.mjs` | 118 |
 | `scripts/ensure-cat-media.mjs` | 72 |

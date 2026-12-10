@@ -21,3 +21,4 @@ export function isWriteStatement(sqlText: string): boolean {
   if (WRITE_SQL_RE.test(sqlText)) return true;
   return !READ_SQL_RE.test(sqlText);
 }
+

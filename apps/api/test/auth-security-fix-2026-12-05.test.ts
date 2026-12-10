@@ -237,7 +237,7 @@ describe("R42 lazy rehash 与 90 天硬期限", () => {
   it("legacy 哈希登录成功后立即升级为现代格式；再登录仍 200", async () => {
     const email = "w1-rehash@example.com";
     const password = "W1-Rehash-Pass-123456";
-    const created = await ctx.repo.createUserWithPassword({ username: "w1rehash", email, password });
+    const created = await ctx.repo.createUserWithPassword("w1rehash", email, password);
     expect(created.ok).toBe(true);
     const userId = (created as { user: { id: string } }).user.id;
     await ctx.repo.setUserEmailVerified(userId);
@@ -257,7 +257,7 @@ describe("R42 lazy rehash 与 90 天硬期限", () => {
   it("legacy 哈希超过 90 天 → 403 LEGACY_PASSWORD_EXPIRED（区别于口令错的 401）", async () => {
     const email = "w1-expired@example.com";
     const password = "W1-Expired-Pass-123456";
-    const created = await ctx.repo.createUserWithPassword({ username: "w1expired", email, password });
+    const created = await ctx.repo.createUserWithPassword("w1expired", email, password);
     expect(created.ok).toBe(true);
     const userId = (created as { user: { id: string } }).user.id;
     await ctx.repo.setUserEmailVerified(userId);

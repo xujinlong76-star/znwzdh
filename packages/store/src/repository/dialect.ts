@@ -496,7 +496,13 @@ export function rowToJob(row: DbRow): JobRecord {
   };
 }
 
-/** 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。 */
+/**
+ * 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。
+ *
+ * 只逐字段映射公开列，password_hash 永不进 UserRecord（类型里也没有
+ * 该字段）。调用方查询必须只取公开列（users.ts 的 USER_PUBLIC_COLUMNS），
+ * 不得 SELECT * 后整行喂进来——行对象携带哈希会让密码污点扩散到返回值。
+ */
 export function rowToUser(row: DbRow): UserRecord {
 
   return {

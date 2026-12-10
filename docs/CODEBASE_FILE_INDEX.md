@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T05:46:21.919Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T19:16:45.109Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 577 | 574 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9608 | 3047 | 6561 |
+| `apps/web-overlay` | 9615 | 3054 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -28,9 +28,9 @@
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
-| `scripts` | 358 | 357 | 1 |
+| `scripts` | 359 | 358 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11756** | **5084** | **6671** |
+| **合计** | **11764** | **5092** | **6671** |
 
 ## `根级文件`
 
@@ -695,7 +695,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `apps/web/UPSTREAM.md` | 15 |
-| `apps/web/next.config.js` | 321 |
+| `apps/web/next.config.js` | 387 |
 | `apps/web/package.json` | 83 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
@@ -725,7 +725,7 @@
 | :--- | ---: |
 | `apps/web-overlay/UPSTREAM.md` | 15 |
 | `apps/web-overlay/eslint.config.mjs` | 111 |
-| `apps/web-overlay/next.config.js` | 321 |
+| `apps/web-overlay/next.config.js` | 387 |
 | `apps/web-overlay/package.json` | 83 |
 | `apps/web-overlay/postcss.config.js` | 6 |
 | `apps/web-overlay/public/brand-icons/1f4fe6e7.svg` | 25 |
@@ -1782,7 +1782,7 @@
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 189 |
 | `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 132 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
-| `apps/web-overlay/src/app/api/csp-report/route.ts` | 64 |
+| `apps/web-overlay/src/app/api/csp-report/route.ts` | 67 |
 | `apps/web-overlay/src/app/api/csrf-token/route.ts` | 56 |
 | `apps/web-overlay/src/app/api/extension/[id]/route.ts` | 75 |
 | `apps/web-overlay/src/app/api/favicon-im/route.ts` | 40 |
@@ -1918,7 +1918,7 @@
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/import/page.tsx` | 77 |
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 49 |
-| `apps/web-overlay/src/app/layout.tsx` | 374 |
+| `apps/web-overlay/src/app/layout.tsx` | 382 |
 | `apps/web-overlay/src/app/manifest.ts` | 42 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-header.tsx` | 46 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-modals.tsx` | 432 |
@@ -2039,7 +2039,7 @@
 | `apps/web-overlay/src/app/videos/player/page.tsx` | 116 |
 | `apps/web-overlay/src/app/videos/player/video-player-lazy.tsx` | 48 |
 | `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 58 |
-| `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 530 |
+| `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 533 |
 | `apps/web-overlay/src/app/videos/video-content-lazy.tsx` | 43 |
 | `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 66 |
 | `apps/web-overlay/src/app/vm/error.tsx` | 97 |
@@ -2203,7 +2203,7 @@
 | `apps/web-overlay/src/components/icons.tsx` | 168 |
 | `apps/web-overlay/src/components/initial-view-mode-context.tsx` | 76 |
 | `apps/web-overlay/src/components/install-prompt.tsx` | 132 |
-| `apps/web-overlay/src/components/json-ld.tsx` | 23 |
+| `apps/web-overlay/src/components/json-ld.tsx` | 27 |
 | `apps/web-overlay/src/components/keyboard-shortcuts-dialog-content.tsx` | 77 |
 | `apps/web-overlay/src/components/keyboard-shortcuts-dialog.tsx` | 232 |
 | `apps/web-overlay/src/components/lazy-mount-section.tsx` | 209 |
@@ -2330,7 +2330,7 @@
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1014 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2015 |
 | `apps/web-overlay/src/components/site-card.tsx` | 412 |
-| `apps/web-overlay/src/components/site-decision-kit.tsx` | 228 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 231 |
 | `apps/web-overlay/src/components/site-detail-view.tsx` | 1781 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 40 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 1989 |
@@ -2422,7 +2422,7 @@
 | `apps/web-overlay/src/components/video-card.tsx` | 327 |
 | `apps/web-overlay/src/components/video-clip-maker-dialog.tsx` | 166 |
 | `apps/web-overlay/src/components/video-code-diff-viewer.tsx` | 172 |
-| `apps/web-overlay/src/components/video-code-sandbox.tsx` | 266 |
+| `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
 | `apps/web-overlay/src/components/video-confusion-radar.tsx` | 108 |
 | `apps/web-overlay/src/components/video-content.tsx` | 1673 |
@@ -2437,7 +2437,7 @@
 | `apps/web-overlay/src/components/video-offline-manager.tsx` | 221 |
 | `apps/web-overlay/src/components/video-pip-window-renderer.tsx` | 62 |
 | `apps/web-overlay/src/components/video-player-control-bar.tsx` | 470 |
-| `apps/web-overlay/src/components/video-player-page.tsx` | 1798 |
+| `apps/web-overlay/src/components/video-player-page.tsx` | 1801 |
 | `apps/web-overlay/src/components/video-player-side-panel.tsx` | 480 |
 | `apps/web-overlay/src/components/video-playlist-tree.tsx` | 157 |
 | `apps/web-overlay/src/components/video-pomodoro-overlay.tsx` | 148 |
@@ -2454,7 +2454,7 @@
 | `apps/web-overlay/src/components/workspace/workspace-switcher-dialogs.tsx` | 607 |
 | `apps/web-overlay/src/components/workspace/workspace-switcher-menu.tsx` | 278 |
 | `apps/web-overlay/src/components/workspace/workspace-switcher.tsx` | 145 |
-| `apps/web-overlay/src/components/xiaomaomao-loader.tsx` | 69 |
+| `apps/web-overlay/src/components/xiaomaomao-loader.tsx` | 74 |
 | `apps/web-overlay/src/config/levelConfigs.json` | 194 |
 | `apps/web-overlay/src/config/userCenterNav.ts` | 68 |
 | `apps/web-overlay/src/contexts/VideoPlayerContext.tsx` | 327 |
@@ -2521,7 +2521,12 @@
 | `apps/web-overlay/src/lib/crdt-presence.ts` | 79 |
 | `apps/web-overlay/src/lib/crdt-sync.ts` | 808 |
 | `apps/web-overlay/src/lib/cron-auth.ts` | 53 |
-| `apps/web-overlay/src/lib/csp-report.ts` | 155 |
+| `apps/web-overlay/src/lib/csp-nonce-client.ts` | 23 |
+| `apps/web-overlay/src/lib/csp-nonce-hook.ts` | 15 |
+| `apps/web-overlay/src/lib/csp-nonce.ts` | 17 |
+| `apps/web-overlay/src/lib/csp-policy.ts` | 143 |
+| `apps/web-overlay/src/lib/csp-report.ts` | 177 |
+| `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
 | `apps/web-overlay/src/lib/data-loader.ts` | 178 |
@@ -2736,6 +2741,7 @@
 | `apps/web-overlay/src/lib/pinyin-syllables.ts` | 83 |
 | `apps/web-overlay/src/lib/platform.ts` | 80 |
 | `apps/web-overlay/src/lib/plugin-import-errors.ts` | 71 |
+| `apps/web-overlay/src/lib/plugin-shield-script.ts` | 43 |
 | `apps/web-overlay/src/lib/plugin-undo.ts` | 110 |
 | `apps/web-overlay/src/lib/plugins/audit-report-view.ts` | 212 |
 | `apps/web-overlay/src/lib/plugins/bundle-builder.ts` | 170 |
@@ -2912,7 +2918,7 @@
 | `apps/web-overlay/src/lib/video-multilingual-translator.ts` | 82 |
 | `apps/web-overlay/src/lib/video-neural-denoiser.ts` | 144 |
 | `apps/web-overlay/src/lib/video-offline-storage.ts` | 235 |
-| `apps/web-overlay/src/lib/video-opaque-sandbox.ts` | 470 |
+| `apps/web-overlay/src/lib/video-opaque-sandbox.ts` | 481 |
 | `apps/web-overlay/src/lib/video-p2p-danmaku-mesh.ts` | 170 |
 | `apps/web-overlay/src/lib/video-pagination.ts` | 79 |
 | `apps/web-overlay/src/lib/video-pip-content.ts` | 86 |
@@ -2964,7 +2970,7 @@
 | `apps/web-overlay/src/navsphere/content/site.json` | 15 |
 | `apps/web-overlay/src/navsphere/content/video-topics.json` | 1512 |
 | `apps/web-overlay/src/navsphere/content/videos.json` | 67469 |
-| `apps/web-overlay/src/proxy.ts` | 127 |
+| `apps/web-overlay/src/proxy.ts` | 219 |
 | `apps/web-overlay/src/registry/new-york/hooks/use-toast.ts` | 8 |
 | `apps/web-overlay/src/registry/new-york/ui/alert-dialog.tsx` | 141 |
 | `apps/web-overlay/src/registry/new-york/ui/alert.tsx` | 59 |
@@ -3106,7 +3112,8 @@
 | `apps/web-overlay/test/crdt-presence.test.ts` | 121 |
 | `apps/web-overlay/test/crdt-roaming-sync.test.ts` | 621 |
 | `apps/web-overlay/test/cron-auth.test.ts` | 95 |
-| `apps/web-overlay/test/csp-report.test.ts` | 141 |
+| `apps/web-overlay/test/csp-policy.test.ts` | 143 |
+| `apps/web-overlay/test/csp-report.test.ts` | 181 |
 | `apps/web-overlay/test/csrf-protection.test.ts` | 217 |
 | `apps/web-overlay/test/csrf-token-route.test.ts` | 92 |
 | `apps/web-overlay/test/custom-site-input.test.ts` | 126 |
@@ -3388,7 +3395,7 @@
 | `apps/web-overlay/test/og-metadata.test.ts` | 105 |
 | `apps/web-overlay/test/og-share-image.test.ts` | 154 |
 | `apps/web-overlay/test/onboarding-replay.test.ts` | 119 |
-| `apps/web-overlay/test/opaque-code-sandbox-guard.test.ts` | 530 |
+| `apps/web-overlay/test/opaque-code-sandbox-guard.test.ts` | 534 |
 | `apps/web-overlay/test/origin-headers.test.ts` | 34 |
 | `apps/web-overlay/test/overlay-drift-gate.test.ts` | 46 |
 | `apps/web-overlay/test/overview-types.test.ts` | 93 |
@@ -3510,7 +3517,7 @@
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 289 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
 | `apps/web-overlay/test/secure-random.test.ts` | 111 |
-| `apps/web-overlay/test/security-headers.test.ts` | 224 |
+| `apps/web-overlay/test/security-headers.test.ts` | 374 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 197 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 104 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
@@ -4029,10 +4036,10 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `docker/Dockerfile.api` | 132 |
-| `docker/Dockerfile.web` | 104 |
+| `docker/Dockerfile.web` | 109 |
 | `docker/Dockerfile.web.slim` | 80 |
 | `docker/docker-compose.standard.yml` | 138 |
-| `docker/docker-compose.yml` | 375 |
+| `docker/docker-compose.yml` | 388 |
 | `docker/entrypoint-web-standalone.sh` | 15 |
 | `docker/entrypoint-web.sh` | 29 |
 | `docker/entrypoint.sh` | 57 |
@@ -4061,7 +4068,7 @@
 | `docs/CODE-REVIEW.md` | 300 |
 | `docs/CODEBASE_OVERVIEW.md` | 574 |
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
-| `docs/CSP-ROLLOUT.md` | 216 |
+| `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
@@ -4901,8 +4908,8 @@
 | `scripts/check-core-mirrors.test.ts` | 356 |
 | `scripts/check-coverage.mjs` | 539 |
 | `scripts/check-coverage.test.ts` | 285 |
-| `scripts/check-csp-headers.mjs` | 134 |
-| `scripts/check-csp-headers.test.ts` | 117 |
+| `scripts/check-csp-headers.mjs` | 189 |
+| `scripts/check-csp-headers.test.ts` | 136 |
 | `scripts/check-db-integrity.mjs` | 212 |
 | `scripts/check-dead-modules.mjs` | 328 |
 | `scripts/check-defused-thickness.mjs` | 159 |
@@ -4932,8 +4939,8 @@
 | `scripts/check-icon-coverage.test.ts` | 148 |
 | `scripts/check-import-boundaries.mjs` | 229 |
 | `scripts/check-import-boundaries.test.ts` | 102 |
-| `scripts/check-isr-routes.mjs` | 871 |
-| `scripts/check-isr-routes.test.ts` | 1108 |
+| `scripts/check-isr-routes.mjs` | 953 |
+| `scripts/check-isr-routes.test.ts` | 1182 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
 | `scripts/check-navigation-health.mjs` | 130 |
@@ -4993,6 +5000,7 @@
 | `scripts/core-mirrors.json` | 129 |
 | `scripts/count-precommit-bypasses.mjs` | 188 |
 | `scripts/count-precommit-bypasses.test.ts` | 244 |
+| `scripts/csp-report-aggregate.mjs` | 108 |
 | `scripts/curated-leaves-part1.mjs` | 356 |
 | `scripts/curated-leaves-part2.mjs` | 402 |
 | `scripts/curated-leaves-part3.mjs` | 369 |

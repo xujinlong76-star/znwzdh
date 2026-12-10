@@ -505,11 +505,16 @@ describe("check-isr-routes.mjs --live 抽查", () => {
       duplicateLocation?: boolean;
       stripContract?: boolean;
       lastmod?: boolean;
+      /** CSP nonce 档夹具：unique=每请求新 nonce；static=写死同一 nonce；unsafe-inline=nonce 与 unsafe-inline 并存；mixed=只有 /sites 走 nonce 档 */
+      cspNonce?: "unique" | "static" | "unsafe-inline" | "mixed";
+      /** 分页族软 404 夹具：200 + 壳 + NEXT_HTTP_ERROR_FALLBACK;404 标记（nonce 档流式渲染的未找到形态） */
+      soft404Pages?: boolean;
       /** 直接往 <urlset> 里追加原始 <loc>，用来造「不可收录形态也进了 sitemap」 */
       extraLocs?: string[];
     } = {},
   ): Promise<{ base: string; close: () => Promise<void> }> {
     return new Promise((resolvePromise) => {
+      let nonceCounter = 0;
       const server = createServer((req, res) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
         if (url.pathname === "/sitemap.xml") {
@@ -561,12 +566,36 @@ describe("check-isr-routes.mjs --live 抽查", () => {
         }
         const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
         const canonical = opts.canonicalKeepsQuery ? `${origin}${url.pathname}${url.search}` : `${origin}${url.pathname}`;
+        // CSP nonce 档夹具：按请求渲染的形态是 private/no-store + 每请求 nonce，
+        // 与生产 nonce 档（docs/CSP-ROLLOUT.md §7）同形；mixed 只让 /sites 带 nonce。
+        const nonceThisPage =
+          opts.cspNonce && (opts.cspNonce !== "mixed" || url.pathname === "/sites");
+        const nonceValue = opts.cspNonce === "static" ? "staticnonce" : `n${(nonceCounter += 1)}`;
+        const pageHeaders: Record<string, string> = nonceThisPage
+          ? {
+              "content-type": "text/html",
+              "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+              "content-security-policy":
+                `default-src 'self'; script-src 'self' 'nonce-${nonceValue}'` +
+                (opts.cspNonce === "unsafe-inline" ? " 'unsafe-inline'" : ""),
+            }
+          : { "content-type": "text/html", "cache-control": "s-maxage=60, stale-while-revalidate=31535940" };
         // 缺 NAVHUB_SITE_URL 时 Next 用 http://localhost:3000 兜底解析 og:image；
         // 假站用随机端口，所以这个地址必然与当前 base 不同端口。
         const og = opts.bakeLocalAsset
           ? '<meta property="og:image" content="http://localhost:3000/og-default.png"/>'
           : `<meta property="og:image" content="${origin}/og-default.png"/>`;
-        res.writeHead(200, { "content-type": "text/html", "cache-control": "s-maxage=60, stale-while-revalidate=31535940" });
+        if (opts.soft404Pages && url.pathname.startsWith("/category/") && /\/p\/[^/]+$/.test(url.pathname)) {
+          // nonce 档流式渲染下洞内 notFound 的落地形态：状态码已锁 200，
+          // 正文是壳 + flight 标记（生产实测同形，见 check-isr-routes.mjs 注释）。
+          res.writeHead(200, pageHeaders);
+          res.end(
+            `<html lang="zh-CN"><head><title>门禁夹具页</title><meta name="robots" content="noindex"/></head>` +
+              `<body><template data-dgst="NEXT_HTTP_ERROR_FALLBACK;404"></template></body></html>`,
+          );
+          return;
+        }
+        res.writeHead(200, pageHeaders);
         // 分页族按设计是 noindex、且不配结构化数据：夹具专门发一份
         // 「有标题与 canonical、没有 og/JSON-LD」的页，验证门禁不把它判红。
         if (opts.barePaged && /\/p\/[^/]+$/.test(url.pathname)) {
@@ -619,6 +648,8 @@ describe("check-isr-routes.mjs --live 抽查", () => {
       duplicateLocation?: boolean;
       stripContract?: boolean;
       lastmod?: boolean;
+      cspNonce?: "unique" | "static" | "unsafe-inline" | "mixed";
+      soft404Pages?: boolean;
     } = {},
   ) {
     const { base, close } = await serve(paths, opts);
@@ -668,6 +699,49 @@ describe("check-isr-routes.mjs --live 抽查", () => {
     const { code, out } = await runLive(["/sites"]);
     expect(out, out).toContain("✓ 线上 ISR 抽查通过：2 页");
     expect(code).toBe(0);
+  });
+
+  /**
+   * CSP nonce 档（默认档，docs/CSP-ROLLOUT.md §7）：带 nonce 的 HTML 不可
+   * 静态缓存，页面按请求渲染，s-maxage 断言换成 nonce 契约——每请求唯一、
+   * script-src 无 'unsafe-inline'。下面四条钉住这一档的两面：合规形态绿灯，
+   * 写死 nonce / nonce 与 unsafe-inline 并存 / 两档混杂都红灯。
+   */
+  it("nonce 档：每请求 nonce 唯一且无 unsafe-inline 时绿灯（不要求 s-maxage）", async () => {
+    const { code, out } = await runLive(["/sites"], [], { cspNonce: "unique" });
+    expect(out, out).toContain("档=nonce");
+    expect(out, out).toContain("✓ 线上 ISR 抽查通过：2 页");
+    expect(code).toBe(0);
+  });
+
+  it("nonce 档：两次探活拿到同一个 nonce 就红灯（静态 nonce 可预测）", async () => {
+    const { code, out } = await runLive(["/sites"], [], { cspNonce: "static" });
+    expect(code, out).toBe(1);
+    expect(out).toContain("同一个 nonce");
+  });
+
+  it("nonce 档：script-src 仍含 unsafe-inline 就红灯（nonce 形同虚设）", async () => {
+    const { code, out } = await runLive(["/sites"], [], { cspNonce: "unsafe-inline" });
+    expect(code, out).toBe(1);
+    expect(out).toContain("unsafe-inline");
+  });
+
+  it("同一站混档（有的页 nonce、有的页 ISR）就红灯", async () => {
+    const { code, out } = await runLive(["/sites"], [], { cspNonce: "mixed" });
+    expect(code, out).toBe(1);
+    expect(out).toContain("混档");
+  });
+
+  it("nonce 档：分页族软 404（200 + NEXT_HTTP_ERROR_FALLBACK;404）按 404 裁决绿灯", async () => {
+    const { code, out } = await runLive(["/sites", "/category/demo"], [], { cspNonce: "unique", soft404Pages: true });
+    expect(out, out).toContain("软404");
+    expect(code, out).toBe(0);
+  });
+
+  it("ISR 档：同样的软 404 形态红灯（生成退化成软 404 不放行）", async () => {
+    const { code, out } = await runLive(["/sites", "/category/demo"], [], { soft404Pages: true });
+    expect(code, out).toBe(1);
+    expect(out).toContain("技术面契约不达标");
   });
 
   /**

@@ -153,15 +153,18 @@ check("§6.1 补全指令在列（media/frame/worker/manifest/blob/GA/report-to�
   const csp = enforce["content-security-policy"] || "";
   const directive = (name) =>
     csp.split(";").map((d) => d.trim()).find((d) => d === name || d.startsWith(name + " ")) || "";
+  const tokens = (name) => directive(name).split(/\s+/).filter(Boolean);
   assert.equal(directive("media-src"), "media-src 'self' https: blob:");
-  assert.ok(directive("frame-src").includes("'self'"), "frame-src 缺 'self'");
+  assert.ok(tokens("frame-src").includes("'self'"), "frame-src 缺 'self'");
   assert.equal(directive("worker-src"), "worker-src 'self'");
   assert.equal(directive("manifest-src"), "manifest-src 'self'");
-  assert.ok(directive("img-src").includes("blob:"), "img-src 缺 blob:");
-  assert.ok(directive("script-src").includes("https://www.googletagmanager.com"), "script-src 缺 GA 精确域名");
-  assert.ok(!directive("script-src").split(/\s+/).includes("https:"), "script-src 不许 https: 通配");
-  assert.ok(directive("connect-src").includes("https://region1.google-analytics.com"), "connect-src 缺 GA 区域端点");
-  assert.ok(directive("connect-src").includes("https://us.i.posthog.com"), "connect-src 缺 PostHog 端点");
+  assert.ok(tokens("img-src").includes("blob:"), "img-src 缺 blob:");
+  // 主机来源一律按 token 精确匹配：子串匹配会让 evil 前后缀域名蒙混过关
+  //（CodeQL js/incomplete-url-substring-sanitization 亦拦此写法）。
+  assert.ok(tokens("script-src").includes("https://www.googletagmanager.com"), "script-src 缺 GA 精确域名");
+  assert.ok(!tokens("script-src").includes("https:"), "script-src 不许 https: 通配");
+  assert.ok(tokens("connect-src").includes("https://region1.google-analytics.com"), "connect-src 缺 GA 区域端点");
+  assert.ok(tokens("connect-src").includes("https://us.i.posthog.com"), "connect-src 缺 PostHog 端点");
   assert.equal(directive("style-src-attr"), "style-src-attr 'unsafe-inline'");
   assert.match(csp, /report-to csp-endpoint/);
   assert.match(enforce["reporting-endpoints"] || "", /csp-endpoint="\/api\/csp-report"/);

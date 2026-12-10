@@ -198,8 +198,8 @@ describe('全仓 API 路由：不许把请求体整体序列化进日志', () =>
   const SANCTIONED: Array<{ file: string; why: string; evidence: string[] }> = [
     {
       file: 'src/app/api/csp-report/route.ts',
-      why: '打的是 parseCspReport 收敛出的摘要，且请求体先过 readCappedBody 的字节上限',
-      evidence: ['const summary = parseCspReport(text)', 'readCappedBody(request, MAX_REPORT_BODY_BYTES)'],
+      why: '打的是 parseCspReports 收敛出的脱敏摘要（URI 去 query/hash 并截断、单请求条数封顶），且请求体先过 readCappedBody 的字节上限',
+      evidence: ['const summaries = parseCspReports(text)', 'readCappedBody(request, MAX_REPORT_BODY_BYTES)'],
     },
   ]
 

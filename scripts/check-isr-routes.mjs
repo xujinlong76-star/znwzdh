@@ -13,8 +13,14 @@
  *   node scripts/check-isr-routes.mjs                 # 构建产物门禁（CI test-web 用）
  *   node scripts/check-isr-routes.mjs --live --base=https://…   # 线上形态抽查
  *
- * --live 校验的是「产物跑起来之后」的表现：ISR 族页面必须带
- * `cache-control: s-maxage`，且不得 5xx；
+ * --live 校验的是「产物跑起来之后」的表现。默认档（CSP nonce 路线，
+ * docs/CSP-ROLLOUT.md §7 的已拍板取舍）下带 nonce 的 HTML 不可静态缓存，
+ * 页面按请求渲染：这一档断言的是 nonce 契约——每请求 nonce 唯一、
+ * script-src 不含 'unsafe-inline'、状态码与技术面契约照旧。非 nonce 档
+ * （NAVHUB_CSP_NONCE=0）下 ISR 族页面必须带 `cache-control: s-maxage`。
+ * 两档都不得 5xx；同一预览站两档混杂（有的页带 nonce、有的页走 ISR）
+ * 说明档位配置自相矛盾，同样判失败。档位按响应头逐页判定，不靠 env 猜：
+ * 探到的页面什么样，门禁就按什么样断言。
  * `/category/{slug}?page=N` 必须被配置层 308 到 `/p/{N}`（旧形态是已收录 URL）。
  *
  * 取数模型（2026-12-07 三轮实测后修正）：按需生成（未预渲染）的首个响应
@@ -409,6 +415,31 @@ function checkBuild() {
 const TIMEOUT_MS = Number(valueOf('timeout', '15000')) || 15000;
 
 // 探查一个 URL：取状态码、缓存头与跳转地址；body=true 且为 2xx/3xx HTML 时才读正文（带超时）
+/** 取 CSP 里某条指令的 token 列表（按空白切，精确匹配用，不做子串判断）。 */
+function cspDirectiveTokens(csp, name) {
+  for (const part of String(csp ?? '').split(';')) {
+    const tokens = part.trim().split(/\s+/).filter(Boolean);
+    if (tokens[0] === name) return tokens.slice(1);
+  }
+  return [];
+}
+
+/**
+ * 从一次探活结果判定 CSP 档位并抽 nonce：
+ * script-src 里有 'nonce-…' token 即 nonce 档（enforce 头优先，report-only 亦算）。
+ * 返回 { nonceMode, nonce, unsafeInline }；非 nonce 档 nonce=null。
+ */
+function cspModeOf(probeResult) {
+  const csp = probeResult.csp || probeResult.cspReportOnly || '';
+  const tokens = cspDirectiveTokens(csp, 'script-src');
+  const nonceToken = tokens.find((t) => t.startsWith("'nonce-") && t.endsWith("'"));
+  return {
+    nonceMode: Boolean(nonceToken),
+    nonce: nonceToken ? nonceToken.slice("'nonce-".length, -1) : null,
+    unsafeInline: tokens.includes("'unsafe-inline'"),
+  };
+}
+
 async function probe(base, path, { body = false } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -423,6 +454,10 @@ async function probe(base, path, { body = false } = {}) {
       cacheControl: res.headers.get('cache-control') ?? '',
       location: res.headers.get('location') ?? '',
       contentType: res.headers.get('content-type') ?? '',
+      // CSP 双头都取：nonce 档在 enforce 与 report-only 下都按请求下发，
+      // 档位判定看 script-src 里有没有 'nonce-…'，不看头名猜。
+      csp: res.headers.get('content-security-policy') ?? '',
+      cspReportOnly: res.headers.get('content-security-policy-report-only') ?? '',
       body: '',
     };
     // 只在真要取证时读体：2xx/3xx 的 HTML 才有元信息可读，其余状态码没有正文可言
@@ -609,6 +644,8 @@ async function checkLive() {
   const perFamily = Math.max(1, Number(valueOf('sample', '2')) || 1);
   const failures = [];
   let checked = 0;
+  // 200 页探到的 CSP 档位集合：nonce 与 isr 两档同时出现 = 档位配置自相矛盾。
+  const modesSeen = new Set();
   const contractOn = !flags.has('--no-contract');
   const contractKinds = new Set(
     (valueOf('contract-kinds', CONTRACT_KINDS_DEFAULT.join(',')) || '')
@@ -664,10 +701,18 @@ async function checkLive() {
       checked += 1;
       // 先暖后断言：按需生成的首探是生成响应（不带 s-maxage），第二探才是
       // 缓存命中。首探已带 s-maxage（预渲染快照）时不再多探；5xx 不重探。
+      // nonce 档同理要探两次：两次 nonce 必须不同，才算「每请求唯一」，
+      // 静态写死的 nonce 等于没有 nonce（攻击者可预测），这一档就靠它守。
       let r = await probe(base, path, { body: true });
-      if (!/s-maxage=\d+/.test(r.cacheControl) && r.status < 500) {
+      const firstMode = cspModeOf(r);
+      if (r.status < 500 && (firstMode.nonceMode || !/s-maxage=\d+/.test(r.cacheControl))) {
         r = await probe(base, path, { body: true });
       }
+      const mode = cspModeOf(r);
+      if (r.status === 200) modesSeen.add(mode.nonceMode ? 'nonce' : 'isr');
+      const nonceUnique =
+        mode.nonceMode && firstMode.nonceMode && firstMode.nonce && mode.nonce && firstMode.nonce !== mode.nonce;
+      const nonceOk = nonceUnique && !mode.unsafeInline;
       const allow = paged ? [200, 404] : [200];
       // 分页族还有第三种合法裁决：页码归一后不是本页时，页面自己 permanentRedirect
       // 回归一后的 URL。seed 数据不足一页时（实测：新库 57 个站点、每页 60 个 ⇒
@@ -677,23 +722,43 @@ async function checkLive() {
       const target = paged ? redirectTarget(r.location, base) : null;
       const normalizedBack =
         (r.status === 301 || r.status === 308) && target !== null && pathOf(target) === familyBase;
-      const okStatus = allow.includes(r.status) || normalizedBack;
+      // nonce 档软 404：根布局 connection() 后整页按请求流式渲染，壳先流出
+      // 把状态码锁在 200，洞内 notFound 只能以 flight 标记
+      // NEXT_HTTP_ERROR_FALLBACK;404 落地（2026-12-11 本地预览实测）。
+      // 分页族本就允许 404 裁决，这一形态与真 404 同义（页不存在），
+      // 按 404 判；非 nonce 档出现此标记说明 ISR 生成退化成软 404，照旧红。
+      const soft404 =
+        paged &&
+        mode.nonceMode &&
+        r.status === 200 &&
+        r.body.includes('NEXT_HTTP_ERROR_FALLBACK;404');
+      const okStatus = allow.includes(r.status) || normalizedBack || soft404;
       const cached = /s-maxage=\d+/.test(r.cacheControl);
-      // 只有拿到正文才有资格谈元信息：404（薄分页的正常裁决）与重定向没有快照可言
-      const badAssets = r.status === 200 && r.body ? localOriginAssetFindings(r.body, `${base}${path}`) : [];
+      // 档位契约：nonce 档断言 nonce 唯一且无 unsafe-inline（这一档按 §7
+      // 取舍本就不走整页 HTML 缓存）；非 nonce 档断言 s-maxage（ISR 缓存）。
+      // 分页族 404/归一跳转没有正文可谈档位，只在 200 上断言；软 404 同理。
+      const modeOk = r.status !== 200 || soft404 || (mode.nonceMode ? nonceOk : cached);
+      // 只有拿到正文才有资格谈元信息：404（薄分页的正常裁决）与重定向没有快照可言；
+      // 软 404 的正文是壳 + flight 标记，同样没有可断言的元信息。
+      const badAssets =
+        r.status === 200 && !soft404 && r.body ? localOriginAssetFindings(r.body, `${base}${path}`) : [];
       // 分页族（`/p/{n}`）按设计是 noindex：契约照查（标题/canonical/描述），
       // 但「可索引页才有的东西」（og 全套、JSON-LD、不得 noindex）不能要求它。
       const expectIndexable = !paged;
       const contract =
-        contractOn && r.status === 200 && r.body
+        contractOn && r.status === 200 && !soft404 && r.body
           ? contractFindings(r.body, `${base}${path}`, contractKinds, { expectIndexable })
           : [];
       console.log(
-        `${okStatus && cached && !badAssets.length && !contract.length ? '✓' : '✖'} ${(paged ? 'ISR 分页' : 'ISR 页面').padEnd(9)} ${path.padEnd(44)} ${r.status}${normalizedBack ? ` → ${pathOf(target)}` : ''} cc=${r.cacheControl || '—'}${r.status === 200 && contractOn ? ` 契约=${contract.length ? `${contract.length} 项` : '通过'}${expectIndexable ? '' : '·非索引'}` : ''}`,
+        `${okStatus && modeOk && !badAssets.length && !contract.length ? '✓' : '✖'} ${(paged ? 'ISR 分页' : 'ISR 页面').padEnd(9)} ${path.padEnd(44)} ${r.status}${soft404 ? '（软404）' : ''}${normalizedBack ? ` → ${pathOf(target)}` : ''} cc=${r.cacheControl || '—'} 档=${mode.nonceMode ? 'nonce' : 'ISR'}${r.status === 200 && contractOn ? ` 契约=${contract.length ? `${contract.length} 项` : '通过'}${expectIndexable ? '' : '·非索引'}` : ''}`,
       );
       if (r.status >= 500) failures.push(`${path}：HTTP ${r.status}（5xx 通常是 DYNAMIC_SERVER_USAGE）`);
       else if (!okStatus) failures.push(`${path}：HTTP ${r.status}，期望 ${allow.join('/')}`);
-      else if (!cached) failures.push(`${path}：没有 s-maxage，说明这一页没走 ISR 缓存`);
+      else if (!modeOk && mode.nonceMode) {
+        failures.push(
+          `${path}：nonce 档契约不达标 —— ${mode.unsafeInline ? "script-src 仍含 'unsafe-inline'，nonce 形同虚设" : '两次探活拿到同一个 nonce，nonce 不是每请求唯一（静态写死的 nonce 可被预测）'}`,
+        );
+      } else if (!modeOk) failures.push(`${path}：没有 s-maxage，说明这一页没走 ISR 缓存`);
       else if (badAssets.length) {
         failures.push(
           `${path}：线上响应里带着构建期兜底的本机地址（${badAssets.slice(0, 3).join(' | ')}）——缺 NAVHUB_SITE_URL 时 metadataBase 用 http://localhost:3000 解析，分享图在别人的机器上打不开，canonical/og:url 还会多出一个错域名；配好变量后按需生成一次即可洗掉，永久快照那一族则要靠下一次构建`,
@@ -705,6 +770,12 @@ async function checkLive() {
         );
       }
     }
+  }
+
+  if (modesSeen.size > 1) {
+    failures.push(
+      '同一预览站混档：有的 200 页带 CSP nonce（按请求渲染）、有的走 ISR 缓存——档位配置自相矛盾（proxy 与构建期 CSP 没对齐），先统一档位再谈缓存或 nonce 契约',
+    );
   }
 
   // 旧形态 ?page=N 与第 1 页变体的归一：必须被配置层/路由 30x 到路径段形态，
@@ -760,6 +831,17 @@ async function checkLive() {
     if (!final || final.page.status !== 200) {
       console.log(
         `– ${'跳转页 canonical'.padEnd(9)} 落地页不是 200（${final ? final.page.status : '链上没有 200'}），不可收录形态不断言 canonical`,
+      );
+      continue;
+    }
+    // nonce 档软 404 落地（薄分类的 p/2）：页不存在的裁决已由 flight 标记
+    // 给出，与真 404 落地同义——没有 canonical 可断言，按不可收录形态跳过。
+    if (
+      cspModeOf(final.page).nonceMode &&
+      final.page.body.includes('NEXT_HTTP_ERROR_FALLBACK;404')
+    ) {
+      console.log(
+        `– ${'跳转页 canonical'.padEnd(9)} 落地页是 nonce 档软 404（页不存在），不断言 canonical`,
       );
       continue;
     }
@@ -841,7 +923,7 @@ async function checkLive() {
     return 1;
   }
   console.log(
-    `\n✓ 线上 ISR 抽查通过：${checked} 页形态正确、都带 s-maxage，200 页的响应体里没有兜底的本机地址${contractOn ? `，技术面契约（${[...contractKinds].join('/')}）齐备` : ''}`,
+    `\n✓ 线上 ISR 抽查通过：${checked} 页形态正确、${modesSeen.has('nonce') ? 'nonce 档每请求 nonce 唯一且 script-src 无 unsafe-inline' : '都带 s-maxage'}，200 页的响应体里没有兜底的本机地址${contractOn ? `，技术面契约（${[...contractKinds].join('/')}）齐备` : ''}`,
   );
   return 0;
 }

@@ -10,6 +10,7 @@ import {
   rowToFolder,
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
+import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
 
 /**
  * 收藏同步（M1）：批量 ops + 版本游标 + 墓碑软删。
@@ -56,20 +57,22 @@ export function parseFavoriteTagsJson(raw: unknown): string[] | null {
 export type FavoriteOp = {
   op: "add" | "update" | "remove";
   siteId: string;
-  folderId?: string | null;
-  note?: string | null;
+  folderId?: string | null | undefined;
+  note?: string | null | undefined;
   /** 标签（T22）：add = 全量覆盖；update 仅在显式传入时写；null = 清除（同步 null 语义） */
-  tags?: string[] | null;
+  tags?: string[] | null | undefined;
   /** 客户端事件时间戳；缺省为服务端 now。用于 LWW 冲突判定 */
-  at?: number;
+  at?: number | undefined;
 };
 
 export interface FavoriteSyncSlice {
   items: FavoriteRecord[];
   version: number;
+  /** 3d 分页：true 表示还有下一页，续拉只认 nextCursor（version 此时只是本页进度） */
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 
-// 列出某用户的全部未删除收藏（创建时间倒序）
 export async function listFavorites(repo: Repository, userId: string): Promise<FavoriteRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM favorites WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC",
@@ -81,7 +84,7 @@ export async function listFavorites(repo: Repository, userId: string): Promise<F
 /** 收藏列表的检索 / 排序 / 分页参数（N8：万级收藏可用） */
 export interface FavoriteListQuery {
   /** 关键词：匹配收藏备注、站点标题、站点地址（大小写不敏感） */
-  q?: string;
+  q?: string | undefined;
   /** 限定某个收藏夹；空串 / 缺省 = 全部 */
   folderId?: string | null;
   /** created（默认，新→旧）| title（标题升序） */
@@ -89,7 +92,7 @@ export interface FavoriteListQuery {
   limit?: number;
   offset?: number;
   /** Keyset 游标（M12）：传了就走 WHERE 键谓词，不再 OFFSET；与 offset 二选一，游标优先。 */
-  cursor?: string;
+  cursor?: string | undefined;
 }
 
 export interface FavoriteListPage {
@@ -203,7 +206,6 @@ export async function listFavoritesPage(
 export class FavoriteFolderNotOwnedError extends Error {
   readonly userId: string;
   readonly folderId: string;
-// 报错信息带 user 与 folder，便于路由层映射成 400
   constructor(userId: string, folderId: string) {
     super(`收藏夹不存在或不属于该用户：user=${userId} folder=${folderId}`);
     this.name = "FavoriteFolderNotOwnedError";
@@ -241,8 +243,7 @@ function ownedFolderIdOrNone(folderId: string | null | undefined, owned: Set<str
   return typeof folderId === "string" && folderId && owned.has(folderId) ? folderId : null;
 }
 
-/** 收藏站点：幂等写入（重复收藏返回 existed:true）；文件夹须属于本人；墓碑行复活并覆盖字段。 */
-export async function addFavorite(repo: Repository, input: { userId: string; siteId: string; folderId?: string | null; note?: string | null; tags?: string[] | null }): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+export async function addFavorite(repo: Repository, input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
   const id = randomUUID();
   const now = Date.now();
   // 归属校验（run112）：这一路此前完全不查 folder 属于谁，只有 PATCH 查——
@@ -278,7 +279,6 @@ export async function addFavorite(repo: Repository, input: { userId: string; sit
   return { favorite: rowToFavorite(row), existed: changes === 0 };
 }
 
-// 取消收藏：软删留墓碑供增量同步传播；未收藏返回 false
 export async function removeFavorite(repo: Repository, userId: string, siteId: string): Promise<boolean> {
   const now = Date.now();
   // 软删：保留 id/site_id 作为墓碑，供增量同步把「删除」传播到其它端。
@@ -289,19 +289,31 @@ export async function removeFavorite(repo: Repository, userId: string, siteId: s
   return changes > 0;
 }
 
-/** 增量拉取：updated_at > since 的行（含墓碑），version 为当前水位 */
+/**
+ * 增量拉取：updated_at > since 的行（含墓碑）。
+ * 不传 page = 旧协议全量返回、version 为全量水位；传 page 进入分页模式
+ * （limit + (updated_at,id) 复合游标，见 sync-protocol.ts 的兼容口径）。
+ */
 export async function listFavoritesSince(
   repo: Repository,
   userId: string,
   since: number,
+  page?: SyncPageRequest,
 ): Promise<FavoriteSyncSlice> {
-  const rows = await repo.raw(
-    "SELECT * FROM favorites WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC",
-    [userId, since],
+  const { rows, meta, pageEndUpdatedAt } = await fetchSyncPageRows(
+    (sql, params) => repo.raw(sql, params),
+    "favorites",
+    userId,
+    since,
+    page,
   );
   const items = rows.map(rowToFavorite);
-  const version = await currentVersion(repo, userId, since);
-  return { items, version };
+  // 分页未拉完时 version 只报本页进度（末行 updated_at），不许客户端据此
+  // 推进持久游标跳过未拉页；末页/旧协议报全量水位。
+  const version = meta.hasMore
+    ? Math.max(pageEndUpdatedAt ?? since, since)
+    : await currentVersion(repo, userId, since);
+  return { items, version, hasMore: meta.hasMore, nextCursor: meta.nextCursor };
 }
 
 /** 轻量水位查询（B3 多端一致性轮询）：只取 MAX(updated_at)，不拉行 */
@@ -327,7 +339,9 @@ async function currentVersion(repo: Repository, userId: string, since: number): 
 /**
  * 批量应用客户端 ops（LWW）。
  *
- * 逐条按 `at` 与该行 updated_at 比较：不大于存量就跳过（旧事件不能覆盖新状态）。
+ * 逐条按 `at` 与该行 updated_at 比较：小于存量才跳过（旧事件不能覆盖新状态）；
+ * 同 at 按到达序判后到胜出——3c 钳制会把不同到达时刻的未来 at 压到同一
+ * now+5min 值，平局判旧会吞掉同毫秒到达的真实后续 op。
  * 全部包在一个事务里：批量同步要么整体生效，要么整体回滚，避免客户端重放时
  * 看到「一半已应用、水位却已推进」的中间态。
  *
@@ -340,20 +354,25 @@ export async function applyFavoriteOps(
   repo: Repository,
   userId: string,
   ops: FavoriteOp[],
-): Promise<{ applied: number; version: number; skippedSiteIds: string[] }> {
+): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
   return repo.withTransaction(async () => {
     let applied = 0;
+    let clampedOps = 0;
     const skippedSiteIds: string[] = [];
     const ownedFolders = await ownedFolderIds(repo, userId, ops.map((op) => op.folderId));
     for (const op of ops) {
-      const at = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : Date.now();
+      // 3c：at 先钳进 [now−30d, now+5min] 再参与 LWW——未来 at 原样落库
+      // 会把该行 updated_at 顶到未来，永久拒绝真实后续 op（见 sync-protocol.ts）。
+      const clamped = clampOpTimestamp(op.at, Date.now());
+      if (clamped.clamped) clampedOps += 1;
+      const at = clamped.value;
       const row = (await repo.raw(
         "SELECT id, updated_at, deleted_at FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
         [userId, op.siteId],
       ))[0];
       // LWW 跳过：op 比云端存量旧（U-371：客户端必须知道哪些 op 被跳过，
       // 否则会把「提交数」当成「成功数」报给用户，还会清掉它们的脏标记）。
-      if (row && at <= Number(row.updated_at ?? 0)) {
+      if (row && at < Number(row.updated_at ?? 0)) {
         skippedSiteIds.push(op.siteId);
         continue;
       }
@@ -418,12 +437,11 @@ export async function applyFavoriteOps(
     }
 
     const version = await currentVersion(repo, userId, 0);
-    return { applied, version, skippedSiteIds };
+    return { applied, version, skippedSiteIds, clampedOps };
   });
 }
 
 
-// 列出某用户的收藏夹（sort, 创建时间排序）
 export async function listFavoriteFolders(repo: Repository, userId: string): Promise<FavoriteFolderRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM favorite_folders WHERE user_id = ? ORDER BY sort ASC, created_at ASC",
@@ -432,7 +450,6 @@ export async function listFavoriteFolders(repo: Repository, userId: string): Pro
   return rows.map(rowToFolder);
 }
 
-/** 新建收藏夹：同名（忽略大小写）直接返回已有；排序号取当前最大 +1，取号与插入同事务。 */
 export async function createFavoriteFolder(repo: Repository, userId: string, name: string): Promise<FavoriteFolderRecord> {
   const id = randomUUID();
   const now = Date.now();
@@ -442,7 +459,7 @@ export async function createFavoriteFolder(repo: Repository, userId: string, nam
     // 同名去重必须进事务：路由层「先查后建」在并发 POST 下会双双重名。
     // 放进事务后 SQLite 的 BEGIN IMMEDIATE 写锁让检查与插入串行。
     const existing = (await repo.raw("SELECT * FROM favorite_folders WHERE user_id = ?", [userId])).find(
-      (row: any) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
+      (row) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
     );
     if (existing) return rowToFolder(existing);
     // 追加到队尾而不是恒写 0：sort 是拖拽/上移下移重排的依据，
@@ -461,7 +478,6 @@ export async function createFavoriteFolder(repo: Repository, userId: string, nam
   });
 }
 
-// 删除收藏夹：先把其中收藏移出（folder_id 置空），再删夹；两写同事务
 export async function deleteFavoriteFolder(repo: Repository, userId: string, folderId: string): Promise<void> {
   const now = Date.now();
   // 两条写语句必须原子：先移出收藏再删夹，中途失败会留下"收藏仍指向已删夹"的悬空态
@@ -488,7 +504,7 @@ export async function updateFavorite(
   repo: Repository,
   userId: string,
   siteId: string,
-  patch: { folderId?: string | null; note?: string | null; tags?: string[] | null },
+  patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined},
 ): Promise<FavoriteUpdateResult> {
   const row = (await repo.raw(
     "SELECT * FROM favorites WHERE user_id = ? AND site_id = ? AND deleted_at IS NULL LIMIT 1",
@@ -590,11 +606,11 @@ export async function clearTrashedFavorites(repo: Repository, userId: string): P
 }
 
 /**
- * 物理清理过期墓碑（30 天）。
+ * 物理清理过期墓碑。
  *
- * D6：方法写好并测好，但 v1 不接进 purge_trash 定时任务，也不在前端/
- * 路由里提供自动清理入口——这是新产生的数据丢失，必须 Ryan 明确点头
- * 才能启用。调用方（将来的定时任务）按 olderThanMs 传 30 天。
+ * D6 门禁已解除：William 2026-12-06 明确批准收藏墓碑 90 天自动清理
+ * （P1-4 线C1），本方法已接进 purge_trash 定时任务（olderThanMs=90 天）。
+ * 90 天内墓碑仍可恢复；超期物理删除不可逆，批准依据记录在此。
  */
 export async function purgeExpiredDeletedFavorites(
   repo: Repository,
@@ -617,7 +633,7 @@ export async function updateFavoriteFolder(
   repo: Repository,
   userId: string,
   folderId: string,
-  patch: { name?: string; sort?: number },
+  patch: { name?: string | undefined; sort?: number | undefined },
 ): Promise<FavoriteFolderUpdateResult> {
   const sets: string[] = [];
   const params: unknown[] = [];

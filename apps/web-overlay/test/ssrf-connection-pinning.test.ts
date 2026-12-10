@@ -596,6 +596,17 @@ describe('overlay SSRF 响应限制与超时', () => {
     }
   })
 
+  it('钉扎 IPv6 不可达时以请求失败收尾，不以 socket 未处理 error 打崩进程', async () => {
+    // 与 packages/ai 同口径（CI 实锤）：同步 lookup 回调让连接同步失败的
+    // error 在 socket 监听挂上前发出；deferredPinnedLookup + socket error
+    // 监听后应以普通请求失败 reject，进程存活到断言处本身即证据。
+    dns.byHost.set('v6-unreachable.local.test', [{ address: '2001:db8::1', family: 6 }])
+    await expect(safeFetch('https://v6-unreachable.local.test/', {
+      allowPrivateNetworks: true,
+      timeoutMs: 3000,
+    })).rejects.toBeInstanceOf(Error)
+  })
+
   it.each(['safeFetch', 'guardedFetch'] as const)('%s 的总超时不会被持续分包重置', async (kind) => {
     const server = http.createServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'text/plain' })

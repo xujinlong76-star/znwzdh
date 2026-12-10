@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { readWithDbGate } from "../db-access.ts";
 import type {
   CategoryDistributionItem,
@@ -197,8 +198,8 @@ export async function dbStorageMetrics(repo: Repository): Promise<{ dbSizeBytes:
     const sqlite = repo.db.sqlite;
     try {
       dbSizeBytes = await readWithDbGate(repo.db, () => {
-        const pageCount = Number((sqlite.prepare("PRAGMA page_count").get() as any)?.["page_count"] ?? 0);
-        const pageSize = Number((sqlite.prepare("PRAGMA page_size").get() as any)?.["page_size"] ?? 4096);
+        const pageCount = Number((sqlite.prepare("PRAGMA page_count").get() as DbRow | undefined)?.["page_count"] ?? 0);
+        const pageSize = Number((sqlite.prepare("PRAGMA page_size").get() as DbRow | undefined)?.["page_size"] ?? 4096);
         return pageCount * pageSize;
       });
     } catch {

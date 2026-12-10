@@ -41,7 +41,7 @@ export interface SiteHealthInput extends SiteHealthLike {
   consecutiveFailures?: number
 }
 
-type SiteHealthStateName =
+export type SiteHealthStateName =
   | 'accessible'
   | 'suspect-bot'
   | 'suspect-parked'

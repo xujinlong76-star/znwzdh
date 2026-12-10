@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-06T16:38:51.614Z",
+  "generatedAt": "2026-12-09T05:19:26.877Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 174,
+    "docsMdDisk": 177,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 61
+    "scriptsCheckMjs": 63
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -90,6 +90,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "CACHE-COMPONENTS-PILOT-2026-12-03.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "CATEGORY-AUDIT-2026-12-02.md",
@@ -330,6 +336,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "TYPE-RATCHET-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "UPGRADE-EXECUTION-2026-10-18.md",
@@ -651,6 +663,12 @@
     },
     {
       "path": "audits/codeql-notes.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "category-registry-placement-2026-12-07.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1265,7 +1283,7 @@
       },
       {
         "file": "check-generated-all.mjs",
-        "purpose": "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web 四条链一次跑完，任一退出非 0 即整体判红"
+        "purpose": "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web / 同构副本 / 插件清单六条链一次跑完，任一退出非 0 即整体判红"
       },
       {
         "file": "check-health-coverage.mjs",
@@ -1350,6 +1368,14 @@
       {
         "file": "check-first-screen-baseline.mjs",
         "purpose": "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
+      },
+      {
+        "file": "check-pr-test-evidence.mjs",
+        "purpose": "PR 正文测试证据检查：PR 上下文里判正文含「## 测试证据」一节且节内有真实围栏代码块输出（≥20 非空白字符、非模板占位），非 PR 上下文跳过；把 PR 模板的测试证据要求落成机器可判"
+      },
+      {
+        "file": "check-sites-budget.mjs",
+        "purpose": "/sites 首屏 JS 预算复核薄壳：prod 构建后按 Turbopack 口径静态复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内，只读不改预算与产物"
       }
     ]
   }

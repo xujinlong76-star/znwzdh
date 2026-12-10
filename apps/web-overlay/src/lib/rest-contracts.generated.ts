@@ -69,31 +69,6 @@ export interface HealthResponse {
 }
 
 /**
- * GET /api/admin/maintenance/backups
- */
-export interface AdminMaintenanceBackupsResponse {
-  dir: string;
-  dialect: "sqlite" | "pg";
-  effectiveIntervalMs: number;
-  keepDaily: number;
-  keepWeekly: number;
-  backups: {
-    file: string;
-    createdAt: number;
-    sizeBytes: number;
-    sha256: string;
-    integrity: string;
-    sites?: number;
-    verified: boolean;
-    verifyReason?: string;
-    [key: string]: unknown;
-  }[];
-  lastBackupAt: number | null;
-  warnings: string[];
-  [key: string]: unknown;
-}
-
-/**
  * GET /api/search
  * POST /api/search
  */
@@ -531,6 +506,88 @@ export interface SceneDetailResponse {
     updatedAt: number | null;
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/scenes/generate
+ */
+export interface SceneGenerateResponse {
+  ok: true;
+  mode: "ai" | "local";
+  degraded: "unconfigured" | "quota" | "error" | null;
+  scene: {
+    id: string;
+    title: string;
+    description: string;
+    intro: string;
+    steps: ({
+      label: string;
+      queries: string[];
+      sites: ({
+        siteId: string;
+        title: string;
+        url: string;
+        description: string | null;
+        categoryId: string;
+        reason: string;
+        [key: string]: unknown;
+      })[];
+      [key: string]: unknown;
+    })[];
+    siteCount: number;
+    updatedAt: number | null;
+    generated: true;
+    [key: string]: unknown;
+  };
+  notice: string;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/scenes/submissions
+ */
+export interface SceneSubmissionCreateResponse {
+  ok: true;
+  submission: {
+    id: string;
+    identity: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+    [key: string]: unknown;
+  };
+  xp: {
+    awarded: number;
+    total: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/scenes/submissions/mine
+ */
+export interface SceneSubmissionsMineResponse {
+  ok: true;
+  identity: string;
+  items: ({
+    id: string;
+    identity: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+    [key: string]: unknown;
+  })[];
+  xpTotal: number;
   [key: string]: unknown;
 }
 
@@ -3118,6 +3175,54 @@ export interface TaxonomyBatchResponse {
 }
 
 /**
+ * POST /api/admin/crawl/moderation-gold-cases/{id}/claim
+ */
+export interface CrawlModerationGoldClaimResponse {
+  ok: true;
+  assignment: {
+    id: string;
+    slot: number;
+    leaseExpiresAt: number;
+  };
+  case: {
+    id: string;
+    title: string | null;
+    description: string | null;
+    category: string | null;
+    sanitizedExcerpt: string | null;
+    status: string;
+  } | null;
+}
+
+/**
+ * POST /api/admin/crawl/moderation-evaluate
+ */
+export interface CrawlModerationEvaluateResponse {
+  ok: true;
+  evaluationId: string;
+  model: string;
+  sampleSize: number;
+  exactMatchRate: number | null;
+  coverage: number | null;
+  riskDetection: {
+    precision: number | null;
+    recall: number | null;
+    falseNegatives: number;
+    falsePositives: number;
+    support: number;
+  } | null;
+}
+
+/**
+ * POST /api/admin/crawl/moderation-run
+ */
+export interface CrawlModerationRunResponse {
+  ok: true;
+  jobId: string | null;
+  queued: boolean;
+}
+
+/**
  * POST /api/jobs
  */
 export interface JobEnqueuedResponse {
@@ -3367,6 +3472,47 @@ export interface MaintenanceStatusResponse {
 }
 
 /**
+ * GET /api/admin/maintenance/backups
+ */
+export interface AdminMaintenanceBackupsResponse {
+  dir: string;
+  dialect: "sqlite" | "pg";
+  effectiveIntervalMs: number;
+  keepDaily: number;
+  keepWeekly: number;
+  logicalEnabled: boolean;
+  sink: {
+    type: "local" | "s3";
+    configured: boolean;
+    partial: boolean;
+    [key: string]: unknown;
+  };
+  backups: ({
+    file: string;
+    createdAt: number;
+    sizeBytes: number;
+    sha256: string;
+    integrity: string;
+    sites?: number;
+    kind?: "scheduled" | "pre-restore";
+    verified: boolean;
+    verifyReason?: string;
+    logicalFile?: string;
+    logicalVerified?: boolean;
+    logicalReason?: string;
+    counts?: {
+      categories: number;
+      sites: number;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  })[];
+  lastBackupAt: number | null;
+  warnings: string[];
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/admin/link-health
  */
 export interface LinkHealthOverviewResponse {
@@ -3427,6 +3573,18 @@ export interface MaintenanceActionResult {
   skipped?: boolean;
   logSize?: number;
   [key: string]: unknown;
+}
+
+/**
+ * POST /api/admin/maintenance/backups/restore
+ */
+export interface BackupRestoreStageResponse {
+  staged: true;
+  restartRequired: true;
+  sourceFile: string;
+  safetyFile: string;
+  sha256: string;
+  sites?: number;
 }
 
 /**
@@ -4282,6 +4440,7 @@ export interface RestContractRoutes {
   "GET /api/rank/new": RankNewResponse;
   "GET /api/rank/trending": RankTrendingResponse;
   "GET /api/scenes": SceneListResponse;
+  "GET /api/scenes/submissions/mine": SceneSubmissionsMineResponse;
   "GET /api/scenes/{id}": SceneDetailResponse;
   "GET /api/search": SearchResponse;
   "GET /api/search-history": SearchHistoryPageResponse;
@@ -4324,7 +4483,11 @@ export interface RestContractRoutes {
   "POST /api/account/verify-email": OkMessageResponse;
   "POST /api/admin/audit/apply": SiteAuditApplyResponse;
   "POST /api/admin/audit/scan": SiteAuditScanResponse;
+  "POST /api/admin/crawl/moderation-evaluate": CrawlModerationEvaluateResponse;
+  "POST /api/admin/crawl/moderation-gold-cases/{id}/claim": CrawlModerationGoldClaimResponse;
+  "POST /api/admin/crawl/moderation-run": CrawlModerationRunResponse;
   "POST /api/admin/link-health/visibility": LinkHealthVisibilityResponse;
+  "POST /api/admin/maintenance/backups/restore": BackupRestoreStageResponse;
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;
@@ -4373,6 +4536,8 @@ export interface RestContractRoutes {
   "POST /api/plugins/{slug}/rollback": PluginRollbackResponse;
   "POST /api/plugins/{slug}/star": PluginStarResponse;
   "POST /api/plugins/{slug}/uninstall": PluginUninstallResponse;
+  "POST /api/scenes/generate": SceneGenerateResponse;
+  "POST /api/scenes/submissions": SceneSubmissionCreateResponse;
   "POST /api/search": SearchResponse;
   "POST /api/search-history": SearchHistoryRecordResponse;
   "POST /api/search-history/batch-delete": SearchHistoryBatchDeleteResponse;

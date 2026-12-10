@@ -267,12 +267,12 @@ function createGuardedProber(): UrlProber {
  */
 interface UrlEvidence {
   source: "live-probe" | "client-claimed"
-  status?: number
-  failureKind?: ProbeFailureKind
-  error?: string
+  status?: number | undefined
+  failureKind?: ProbeFailureKind | undefined
+  error?: string | undefined
   latencyMs?: number
   /** 疑似停放/软404 的具体判据（来自 auditPageHealth） */
-  note?: string
+  note?: string | undefined
 }
 
 /** 由证据推导诊断；无实测证据时明确返回 UNVERIFIED，而不是硬编码 404 */
@@ -314,8 +314,8 @@ function parseLlmJsonOutput(raw: string): {
       title: string
       url: string
       reason: string
-      tag?: string
-      qualityScore?: number
+      tag?: string | undefined
+      qualityScore?: number | undefined
     }>
   }>
 } | null {
@@ -681,25 +681,28 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         seen.set(slug, row)
       }
 
-      // 状态门禁（A-1 口径，R4-5）：逐 slug 查插件，不可见的按“从未体检过”的
-      // 无记录形态返回（与从未体检的 slug 同形，不泄漏存在性），而不是 404。
-      const items = await Promise.all(
-        slugs.map(async (slug) => {
-          const plugin = await ctx.repo.getPluginBySlug(slug)
-          if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
-            return { slug, state: deriveHealthPanelState(null), auditedAt: null }
-          }
-          const row = seen.get(slug)
-          if (!row) return { slug, state: deriveHealthPanelState(null), auditedAt: null }
-          let diff: Record<string, unknown> = {}
-          try {
-            diff = (typeof row.diff === "string" ? JSON.parse(row.diff) : row.diff) as Record<string, unknown> || {}
-          } catch {
-            diff = {}
-          }
-          return { slug, state: deriveHealthPanelState(diff as never), auditedAt: row.created_at ?? null }
-        }),
+      // 状态门禁（A-1 口径，R4-5）：不可见的按“从未体检过”的无记录形态
+      // 返回（与从未体检的 slug 同形，不泄漏存在性），而不是 404。
+      // P1-4A：批量取插件建 Map，消除逐 slug getPluginBySlug 的 N+1
+      // （扩展轮询 50 包的 ETag 高频路径）。
+      const pluginsBySlug = new Map(
+        (await ctx.repo.getPluginsBySlugs(slugs)).map((p) => [p.slug, p]),
       )
+      const items = slugs.map((slug) => {
+        const plugin = pluginsBySlug.get(slug)
+        if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
+          return { slug, state: deriveHealthPanelState(null), auditedAt: null }
+        }
+        const row = seen.get(slug)
+        if (!row) return { slug, state: deriveHealthPanelState(null), auditedAt: null }
+        let diff: Record<string, unknown> = {}
+        try {
+          diff = (typeof row.diff === "string" ? JSON.parse(row.diff) : row.diff) as Record<string, unknown> || {}
+        } catch {
+          diff = {}
+        }
+        return { slug, state: deriveHealthPanelState(diff as never), auditedAt: row.created_at ?? null }
+      })
       // 批量版同样支持条件请求：ETag 由「各 slug 的 auditedAt + state.kind」拼成摘要，
       // 任一包结论变化即失效。扩展轮询 50 个包时，命中 304 可省掉整份响应。
       const etag = 'W/"' + createHash('sha1').update(items.map((i) => i.slug + ':' + (i.auditedAt ?? 0) + ':' + i.state.kind).join('|')).digest('hex').slice(0, 16) + '"'
@@ -867,9 +870,13 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       // 可见性过滤（A-1 口径，与 url-health/summary 同口径）：只留调用方可见的
       // 包的任务；缺失/未上架包的任务按「不存在」处理，不泄漏存在性。
       // 先过滤再分页，免得不可见任务占掉可见任务的名额；total 只计可见任务。
+      // P1-4A：批量取插件建 Map，消除逐任务 getPluginBySlug 的 N+1
+      const pluginsBySlug = new Map(
+        (await ctx.repo.getPluginsBySlugs(jobs.map((j) => j.slug))).map((p) => [p.slug, p]),
+      )
       const visible: typeof jobs = []
       for (const j of jobs) {
-        const plugin = await ctx.repo.getPluginBySlug(j.slug)
+        const plugin = pluginsBySlug.get(j.slug)
         if (plugin && isPluginVisibleToCaller(ctx, request, plugin)) visible.push(j)
       }
       const total = visible.length
@@ -1002,8 +1009,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       // 状态门禁（A-1 口径，R4-5）：过滤掉调用方不可见的非 published slug。
       // 缺失与从未体检无法区分，故过滤不泄漏存在性。
+      // P1-4A：批量取插件建 Map，消除逐 slug getPluginBySlug 的 N+1。
+      const pluginsBySlug = new Map(
+        (await ctx.repo.getPluginsBySlugs(Object.keys(summaries))).map((p) => [p.slug, p]),
+      )
       for (const slug of Object.keys(summaries)) {
-        const plugin = await ctx.repo.getPluginBySlug(slug)
+        const plugin = pluginsBySlug.get(slug)
         if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
           delete summaries[slug]
         }
@@ -1337,10 +1348,10 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             oldUrl: string
             newUrl: string
             newTitle: string
-            tag?: string
-            qualityScore?: number
-            verified?: boolean
-            confidence?: CandidateConfidence
+            tag?: string | undefined
+            qualityScore?: number | undefined
+            verified?: boolean | undefined
+            confidence?: CandidateConfidence | undefined
           }
         >()
         const toRemove = new Set<string>()
@@ -1656,7 +1667,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         })
 
         const parsed = parseLlmJsonOutput(response.content)
-        const llmMap = new Map<string, Array<{ title: string; url: string; reason: string; tag?: string; qualityScore?: number }>>()
+        const llmMap = new Map<string, Array<{ title: string; url: string; reason: string; tag?: string | undefined; qualityScore?: number | undefined}>>()
         if (parsed?.replacements && Array.isArray(parsed.replacements)) {
           for (const item of parsed.replacements) {
             if (item && item.brokenUrl && Array.isArray(item.alternatives)) {

@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * 卡片决策信号（首页/分类卡 + /sites 目录卡回填）：按站点 id 批量取
  * 价格分面 + 分类名次分位 + 健康趋势摘要（POST /api/sites/decision-batch），
@@ -9,7 +11,8 @@
  * 无数据诚实无信号：signals 里没有的 id、为 null 的字段一律不渲染。
  */
 import { useEffect, useState } from 'react'
-import { hubUrl } from './navhub-api'
+import { anonHeaders, hubUrl } from './navhub-api'
+import { getAnonId } from './identity'
 import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
 
 export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]
@@ -23,11 +26,14 @@ const inflight = new Map<string, Promise<void>>()
 async function fetchChunk(ids: string[]): Promise<void> {
   const res = await fetch(hubUrl('/api/sites/decision-batch'), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...anonHeaders(getAnonId()) },
     body: JSON.stringify({ ids }),
   })
   if (!res.ok) return
-  const body = (await res.json().catch(() => null)) as SiteDecisionBatchResponse | null
+  const body = (await res.json().catch(() => {
+    // 响应体不是合法 JSON 时按无信号处理：与下方 body 为空的回落同路
+    return null
+  })) as SiteDecisionBatchResponse | null
   if (!body || typeof body !== 'object' || !body.signals) return
   for (const [id, signal] of Object.entries(body.signals)) {
     cache.set(id, signal)
@@ -51,7 +57,10 @@ export async function fetchSiteSignals(ids: string[]): Promise<void> {
       let p = inflight.get(key)
       if (!p) {
         p = fetchChunk(chunk)
-          .catch(() => undefined)
+          .catch(() => {
+            // 取数失败静默：卡片照常渲染、只是没有信号行（见函数头注释）
+            return undefined
+          })
           .finally(() => inflight.delete(key))
         inflight.set(key, p)
       }

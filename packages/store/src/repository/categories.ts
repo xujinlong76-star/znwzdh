@@ -48,7 +48,7 @@ const CATEGORY_KEYSET_KEYS: KeysetKey[] = [
 /** 有界分页读类目：parentId=null 只要根、字符串只要直接子级；传 cursor 走 keyset 分页。 */
 export async function listCategoriesPage(
   repo: Repository,
-  filter: { limit?: number; offset?: number; parentId?: string | null; level?: number; cursor?: string } = {}
+  filter: { limit?: number | undefined; offset?: number | undefined; parentId?: string | null | undefined; level?: number | undefined; cursor?: string | undefined} = {}
 ): Promise<{ items: Category[]; total: number; limit: number; offset: number; nextCursor: string | null }> {
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 200), 1), 500);
   const offset = Math.max(Math.trunc(filter.offset ?? 0), 0);
@@ -167,22 +167,26 @@ async function assertNoSiblingTitleClash(
   if (rows[0]) throw new Error(`同级下已存在名为「${norm}」的类目，请换名或改放不同父级`);
 }
 
+/** 新建类目入参（类型随实现放本模块，repository.ts 只留委托签名）。 */
+export interface CreateCategoryInput {
+  id?: string;
+  title: string;
+  titleEn?: string | null | undefined;
+  /** 省略则由 titleEn/title 生成并自动避让全局冲突 */
+  slug?: string | null | undefined;
+  parentId?: string | null | undefined;
+  icon?: string | null | undefined;
+  description?: string | null | undefined;
+  sort?: number | undefined;
+  source?: string | null | undefined;
+  altLabels?: string[] | undefined;
+  relatedCategories?: string[] | undefined;
+}
+
 /** 新建类目：父类目不存在抛错；同级标题重名抛错；显式 slug 撞名抛错（不自动改名）；slug 缺省时自动生成。 */
 export async function createCategory(
   repo: Repository,
-  input: {
-    id?: string;
-    title: string;
-    titleEn?: string | null;
-    slug?: string | null;
-    parentId?: string | null;
-    icon?: string | null;
-    description?: string | null;
-    sort?: number;
-    source?: string | null;
-    altLabels?: string[];
-    relatedCategories?: string[];
-  }
+  input: CreateCategoryInput
 ): Promise<Category> {
   const id = input.id ?? randomUUID();
   let anchor = id;
@@ -388,7 +392,7 @@ export async function mergeCategories(repo: Repository, sourceId: string, target
 export async function updateCategory(
   repo: Repository,
   id: string,
-  patch: Partial<Pick<Category, "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories">>
+  patch: { [K in "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories"]?: Category[K] | undefined }
 ): Promise<Category | null> {
   const existing = await repo.getCategory(id);
   if (!existing) return null;

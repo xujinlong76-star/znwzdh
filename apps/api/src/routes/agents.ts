@@ -161,9 +161,9 @@ const guardedToolFetch: typeof fetch = async (input, init = {}) => {
 
   // Response 构造器禁止 204/205/304 携带 body。
   if (result.status === 204 || result.status === 205 || result.status === 304) {
-    return new Response(null, { status: result.status, headers });
+    return new Response(null, headers ? { status: result.status, headers } : { status: result.status });
   }
-  return new Response(result.body, { status: result.status, headers });
+  return new Response(result.body, headers ? { status: result.status, headers } : { status: result.status });
 };
 
 // 注册 Agent 路由：推测规则、动态工具合成、P2P 信令（SSRF 守卫）

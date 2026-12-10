@@ -13,7 +13,7 @@ import {
     parseSubmissionFromIssueBody
 } from '@/types/submission'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 
 const GITHUB_API = 'https://api.github.com'

@@ -26,9 +26,53 @@ import type {
   WatchCadence,
   WatchEntryRecord,
 } from "./records.ts";
+import type { DbRow } from "../driver.ts";
+
+/** 行值 → string|null：NULL 保持 null，非空按字符串收窄（TEXT 列本就是 string）。 */
+function strOrNull(value: unknown): string | null {
+  return value == null ? null : String(value);
+}
+
+/** 行值 → number|null：NULL 保持 null；PG 的 BIGINT 以字符串返回，Number() 一并归一。 */
+function numOrNull(value: unknown): number | null {
+  return value == null ? null : Number(value);
+}
 
 /** 把站点转成可索引形态：标题+描述+标签一起进语料 */
-export function buildIndexFields(input: { title: string; description?: string | null; url: string; tags?: string[] }) {
+/**
+ * 写入边界的 created_at 归一。
+ *
+ * 背景（2026-11-08 实测）：`sites.created_at` 声明为 `INTEGER NOT NULL`，
+ * 但 SQLite 的动态类型允许把 TEXT 日期串塞进去——批量写入用的是
+ * `input.createdAt ?? now`，**调用方给什么存什么**。库里因此出现过 3 行
+ * `"2026-11-07 06:47:11"`，进而把 recompute_rank 打挂（NaN → NULL → 撞
+ * `sites.weight NOT NULL`，每小时整任务失败）。
+ *
+ * 归一规则：能当数字用的就用，其次按日期串解析，都不行才回落 fallback。
+ * 迁移只修存量，这里负责**不再产生新的脏值**——两道一起才算根治。
+ */
+export function normalizeCreatedAt(value: unknown, fallback: number): number {
+  // 分支一：数值（含"看起来像数字的串"）。
+  //
+  // 关键点：只要 `Number()` 能给出有限值，就**不再往下走 Date.parse**。
+  // 反例：`Date.parse("-1")` 返回 946656000000（被当成 1969 年的某天），
+  // 一个明显的无效数字会因此伪装成合理时间戳。数值分支只接受 > 0。
+  //
+  // 空串/null 要排除：`Number("") === 0`、`Number(null) === 0`，
+  // 它们是"没给"，不是"给了 0"。
+  const isAbsent = value === null || value === undefined || value === "";
+  const asNumber = isAbsent ? Number.NaN : Number(value);
+  if (Number.isFinite(asNumber)) {
+    return asNumber > 0 ? Math.trunc(asNumber) : fallback;
+  }
+
+  // 分支二：日期串。SQLite 的 datetime() 默认格式是 "YYYY-MM-DD HH:mm:ss"，
+  // 标准 Date.parse 不认（要 ISO 的 T 分隔），所以先替换分隔符。
+  const parsed = Date.parse(String(value).replace(" ", "T"));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export function buildIndexFields(input: { title: string; description?: string | null | undefined; url: string; tags?: string[] | undefined }) {
   const corpus = [input.title, input.description ?? "", ...(input.tags ?? [])].join(" ");
   return {
     ftsTokens: buildFtsTokens([input.title, input.description, input.url, ...(input.tags ?? [])]),
@@ -39,7 +83,7 @@ export function buildIndexFields(input: { title: string; description?: string | 
 
 /** 把 actions / relations / liveMetrics / workspaces 打包成 metadata JSON 串；四者都缺时返回 null（不写空对象）。 */
 export function packMetadata(input: Partial<SiteInput>): string | null {
-  const metaObj: Record<string, any> = { ...(input.metadata ?? {}) };
+  const metaObj: DbRow = { ...(input.metadata ?? {}) };
   if (input.actions !== undefined) metaObj.actions = input.actions;
   if (input.relations !== undefined) metaObj.relations = input.relations;
   if (input.liveMetrics !== undefined) metaObj.liveMetrics = input.liveMetrics;
@@ -85,8 +129,9 @@ export function normalizeTokenScopes(raw: string | null | undefined): string {
 /**
  * 数据库行转 Site：解析 metadata JSON；标签与分面来自聚合列，actions / relations / liveMetrics 缺失时用增强数据兜底。
  */
-export function rowToSite(row: Record<string, any>): Site {
-  let metaParsed: Record<string, any> = {};
+export function rowToSite(row: DbRow): Site {
+  let metaParsed: DbRow = {};
+
   if (row.metadata) {
     try {
       metaParsed = typeof row.metadata === "string" ? JSON.parse(row.metadata) : row.metadata;
@@ -99,13 +144,13 @@ export function rowToSite(row: Record<string, any>): Site {
     id: String(row.id),
     url: String(row.url),
     title: String(row.title),
-    titleEn: row.title_en ?? null,
-    description: row.description ?? null,
-    descriptionEn: row.description_en ?? null,
-    iconKey: row.icon_key ?? null,
-    screenshotKey: row.screenshot_key ?? null,
+    titleEn: strOrNull(row.title_en),
+    description: strOrNull(row.description),
+    descriptionEn: strOrNull(row.description_en),
+    iconKey: strOrNull(row.icon_key),
+    screenshotKey: strOrNull(row.screenshot_key),
     categoryId: String(row.category_id),
-    subCategoryId: row.sub_category_id ?? null,
+    subCategoryId: strOrNull(row.sub_category_id),
     // 标签由 selectSitesSql 聚合而来（group_concat / string_agg），按 slug 存储
     tags: row.tag_slugs ? String(row.tag_slugs).split(",").filter(Boolean) : [],
     status: (row.status ?? "active") as SiteStatus,
@@ -113,29 +158,29 @@ export function rowToSite(row: Record<string, any>): Site {
     sort: Number(row.sort ?? 0),
     weight: Number(row.weight ?? 0),
     featured: Boolean(row.featured),
-    source: row.source ?? null,
+    source: strOrNull(row.source),
     visitCount: Number(row.visit_count ?? 0),
-    lastVisitedAt: row.last_visited_at ?? null,
+    lastVisitedAt: numOrNull(row.last_visited_at),
     trendScore: Number(row.trend_score ?? 0),
     popularityScore: Number(row.popularity_score ?? 0),
-    popularitySource: row.popularity_source ?? null,
+    popularitySource: strOrNull(row.popularity_source),
     popularityPin: Boolean(row.popularity_pin),
     deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),
     health: {
       ok: row.health_ok === null || row.health_ok === undefined ? false : Boolean(row.health_ok),
-      httpStatus: row.http_status ?? null,
-      latencyMs: row.latency_ms ?? null,
-      redirectTo: row.redirect_to ?? null,
-      error: row.health_error ?? null,
-      lastCheckedAt: row.last_checked_at ?? null,
+      httpStatus: numOrNull(row.http_status),
+      latencyMs: numOrNull(row.latency_ms),
+      redirectTo: strOrNull(row.redirect_to),
+      error: strOrNull(row.health_error),
+      lastCheckedAt: numOrNull(row.last_checked_at),
     },
-    actions: metaParsed.actions ?? enhanced.actions,
-    relations: metaParsed.relations ?? enhanced.relations,
+    actions: Array.isArray(metaParsed.actions) ? (metaParsed.actions as Site["actions"]) : enhanced.actions,
+    relations: Array.isArray(metaParsed.relations) ? (metaParsed.relations as Site["relations"]) : enhanced.relations,
     liveMetrics: metaParsed.liveMetrics ?? enhanced.liveMetrics,
 // workspaces：metadata 优先，缺失时用 URL 增强数据兜底
     workspaces: (() => {
       const ws = metaParsed.workspaces ?? enhanced.workspaces;
-      return ws;
+      return Array.isArray(ws) ? (ws as Site["workspaces"]) : enhanced.workspaces;
     })(),
 // facets：facet_pairs 聚合串优先，否则读 metadata；scene 分面缺失时由 workspaces 补
     facets: (() => {
@@ -174,7 +219,8 @@ export function rowToSite(row: Record<string, any>): Site {
 /**
  * 数据库行转 Category：alt_labels 与 related_categories 解析 JSON 数组，坏值按空数组处理。
  */
-export function rowToCategory(row: Record<string, any>): Category {
+export function rowToCategory(row: DbRow): Category {
+
   const parseJsonList = (val: unknown): string[] => {
     if (Array.isArray(val)) return val.map(String).filter(Boolean);
     if (typeof val === "string" && val.trim()) {
@@ -190,15 +236,15 @@ export function rowToCategory(row: Record<string, any>): Category {
   return {
     id: String(row.id),
     anchor: String(row.anchor),
-    parentId: row.parent_id ?? null,
+    parentId: strOrNull(row.parent_id),
     title: String(row.title),
-    titleEn: row.title_en ?? null,
-    slug: row.slug ?? null,
-    description: row.description ?? null,
-    icon: row.icon ?? null,
+    titleEn: strOrNull(row.title_en),
+    slug: strOrNull(row.slug),
+    description: strOrNull(row.description),
+    icon: strOrNull(row.icon),
     enabled: Boolean(row.enabled),
     sort: Number(row.sort ?? 0),
-    source: row.source ?? null,
+    source: strOrNull(row.source),
     altLabels: parseJsonList(row.alt_labels),
     relatedCategories: parseJsonList(row.related_categories),
     createdAt: Number(row.created_at ?? 0),
@@ -207,7 +253,8 @@ export function rowToCategory(row: Record<string, any>): Category {
 }
 
 /** 数据库行转站点关系记录。 */
-export function rowToSiteRelation(row: Record<string, any>): SiteRelation {
+export function rowToSiteRelation(row: DbRow): SiteRelation {
+
   return {
     id: String(row.id),
     sourceSiteId: String(row.source_site_id),
@@ -216,7 +263,7 @@ export function rowToSiteRelation(row: Record<string, any>): SiteRelation {
     targetUrl: String(row.target_url),
     relationType: (row.relation_type ?? "related") as SiteRelationType,
     isFreeOrOpenSource: Boolean(row.is_free_or_open_source),
-    note: row.note ?? undefined,
+    note: strOrNull(row.note) ?? undefined,
     confidence: Number(row.confidence ?? 1.0),
     createdAt: Number(row.created_at ?? 0),
     updatedAt: Number(row.updated_at ?? 0),
@@ -224,13 +271,14 @@ export function rowToSiteRelation(row: Record<string, any>): SiteRelation {
 }
 
 /** 数据库行转收藏记录：tags 为 JSON 数组，坏数据按未打标签处理。 */
-export function rowToFavorite(row: Record<string, any>): FavoriteRecord {
+export function rowToFavorite(row: DbRow): FavoriteRecord {
+
   return {
     id: String(row.id),
     userId: String(row.user_id),
     siteId: String(row.site_id),
-    folderId: row.folder_id ?? null,
-    note: row.note ?? null,
+    folderId: strOrNull(row.folder_id),
+    note: strOrNull(row.note),
     // 标签（T22）：JSON 数组；坏数据按「未打标签」处理（不因一行坏 JSON 打不开列表）
     tags: parseFavoriteTags(row.tags),
     createdAt: Number(row.created_at ?? 0),
@@ -300,7 +348,8 @@ export function parseExamChecked(raw: unknown): string[] {
 }
 
 /** 数据库行转考试关注记录：checked_json 坏值收敛成空数组。 */
-export function rowToExamFollow(row: Record<string, any>): ExamFollowRecord {
+export function rowToExamFollow(row: DbRow): ExamFollowRecord {
+
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -313,7 +362,8 @@ export function rowToExamFollow(row: Record<string, any>): ExamFollowRecord {
 }
 
 /** 数据库行转追剧记录：集数取非负整数，节奏 JSON 坏值收敛成 unknown。 */
-export function rowToWatchEntry(row: Record<string, any>): WatchEntryRecord {
+export function rowToWatchEntry(row: DbRow): WatchEntryRecord {
+
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -322,12 +372,12 @@ export function rowToWatchEntry(row: Record<string, any>): WatchEntryRecord {
     platformSiteId: String(row.platform_site_id),
     platformTitle: String(row.platform_title),
     playUrl: String(row.play_url),
-    icon: row.icon ?? null,
+    icon: strOrNull(row.icon),
     episode: Math.max(0, Math.trunc(Number(row.episode ?? 0)) || 0),
     priority: row.priority === "high" ? "high" : "normal",
     cadence: parseWatchCadence(row.cadence),
     remind: Number(row.remind ?? 1) !== 0,
-    dismissedOn: row.dismissed_on ?? null,
+    dismissedOn: strOrNull(row.dismissed_on),
     lastProgressAt: Number(row.last_progress_at ?? 0),
     createdAt: Number(row.created_at ?? 0),
     updatedAt: Number(row.updated_at ?? 0),
@@ -336,34 +386,37 @@ export function rowToWatchEntry(row: Record<string, any>): WatchEntryRecord {
 }
 
 /** 数据库行转热榜条目记录。 */
-export function rowToHotlistEntry(row: Record<string, any>): HotlistEntryRecord {
+export function rowToHotlistEntry(row: DbRow): HotlistEntryRecord {
+
   return {
     source: String(row.source),
     rank: Math.trunc(Number(row.rank ?? 0)),
     title: String(row.title),
     url: String(row.url),
     hotValue: row.hot_value == null ? null : Number(row.hot_value),
-    hotLabel: row.hot_label ?? null,
-    summary: row.summary ?? null,
+    hotLabel: strOrNull(row.hot_label),
+    summary: strOrNull(row.summary),
     fetchedAt: Number(row.fetched_at ?? 0),
   };
 }
 
 /** 数据库行转热榜源记录：status 非 ok / failed 时收敛成 pending。 */
-export function rowToHotlistSource(row: Record<string, any>): HotlistSourceRecord {
+export function rowToHotlistSource(row: DbRow): HotlistSourceRecord {
+
   const status = row.status === "ok" || row.status === "failed" ? row.status : "pending";
   return {
     source: String(row.source),
     status,
     lastOkAt: row.last_ok_at == null ? null : Number(row.last_ok_at),
     lastAttemptAt: row.last_attempt_at == null ? null : Number(row.last_attempt_at),
-    lastError: row.last_error ?? null,
+    lastError: strOrNull(row.last_error),
     itemCount: Math.max(0, Math.trunc(Number(row.item_count ?? 0)) || 0),
   };
 }
 
 /** 数据库行转日报记录：opening_mode 非 ai 时按 template 处理。 */
-export function rowToDailyBrief(row: Record<string, any>): DailyBriefRecord {
+export function rowToDailyBrief(row: DbRow): DailyBriefRecord {
+
   return {
     date: String(row.date),
     generatedAt: Number(row.generated_at ?? 0),
@@ -387,7 +440,8 @@ function parseFavoriteTags(raw: unknown): string[] | null {
 }
 
 /** 数据库行转收藏夹记录。 */
-export function rowToFolder(row: Record<string, any>): FavoriteFolderRecord {
+export function rowToFolder(row: DbRow): FavoriteFolderRecord {
+
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -398,7 +452,8 @@ export function rowToFolder(row: Record<string, any>): FavoriteFolderRecord {
 }
 
 /** 数据库行转用户画像记录：JSON 数组列坏值按空数组处理。 */
-export function rowToProfile(row: Record<string, any>): UserProfileRecord {
+export function rowToProfile(row: DbRow): UserProfileRecord {
+
   const parse = (v: unknown): string[] => {
     if (typeof v !== "string" || !v) return [];
     try {
@@ -420,7 +475,8 @@ export function rowToProfile(row: Record<string, any>): UserProfileRecord {
 }
 
 /** 数据库行转任务记录：payload JSON 解析失败时保留原字符串。 */
-export function rowToJob(row: Record<string, any>): JobRecord {
+export function rowToJob(row: DbRow): JobRecord {
+
   let payload: unknown = null;
   if (typeof row.payload === "string" && row.payload) {
     try { payload = JSON.parse(row.payload); } catch { payload = row.payload; }
@@ -431,7 +487,7 @@ export function rowToJob(row: Record<string, any>): JobRecord {
     payload,
     status: String(row.status ?? "pending"),
     attempts: Number(row.attempts ?? 0),
-    error: row.error ?? null,
+    error: strOrNull(row.error),
     createdAt: Number(row.created_at ?? 0),
     updatedAt: Number(row.updated_at ?? 0),
     nextRunAt: row.next_run_at === null || row.next_run_at === undefined ? null : Number(row.next_run_at),
@@ -440,14 +496,21 @@ export function rowToJob(row: Record<string, any>): JobRecord {
   };
 }
 
-/** 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。 */
-export function rowToUser(row: Record<string, any>): UserRecord {
+/**
+ * 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。
+ *
+ * 只逐字段映射公开列，password_hash 永不进 UserRecord（类型里也没有
+ * 该字段）。调用方查询必须只取公开列（users.ts 的 USER_PUBLIC_COLUMNS），
+ * 不得 SELECT * 后整行喂进来——行对象携带哈希会让密码污点扩散到返回值。
+ */
+export function rowToUser(row: DbRow): UserRecord {
+
   return {
     id: String(row.id),
     username: String(row.username),
     role: String(row.role ?? "user"),
-    email: row.email ?? null,
-    avatar: row.avatar ?? null,
+    email: strOrNull(row.email),
+    avatar: strOrNull(row.avatar),
     source: String(row.source ?? "local"),
     emailVerified: row.email_verified === 1 || row.email_verified === true,
     passwordVersion: Number(row.password_version ?? 0),
@@ -455,7 +518,7 @@ export function rowToUser(row: Record<string, any>): UserRecord {
 }
 
 /** token_hash 列刻意不映射进记录——哈希只用于查询，不进返回值 */
-export function rowToApiToken(row: Record<string, any>): ApiTokenRecord {
+export function rowToApiToken(row: DbRow): ApiTokenRecord {
   return {
     id: String(row.id),
     name: String(row.name),
@@ -472,7 +535,7 @@ export function rowToApiToken(row: Record<string, any>): ApiTokenRecord {
 }
 
 /** diff 列在库里是 JSON 文本，读出时解析；损坏则保留原字符串（不让整页查询挂掉） */
-export function rowToAuditLog(row: Record<string, any>): AuditLogRecord {
+export function rowToAuditLog(row: DbRow): AuditLogRecord {
   let diff: unknown = null;
   if (typeof row.diff === "string" && row.diff) {
     try { diff = JSON.parse(row.diff); } catch { diff = row.diff; }
@@ -489,14 +552,15 @@ export function rowToAuditLog(row: Record<string, any>): AuditLogRecord {
   };
 }
 /** 数据库行转合集记录。 */
-export function rowToCollection(row: Record<string, any>): Collection {
+export function rowToCollection(row: DbRow): Collection {
+
   return {
     id: String(row.id),
     slug: String(row.slug),
     title: String(row.title),
-    description: row.description ?? null,
+    description: strOrNull(row.description),
     kind: (row.kind ?? "topic") as Collection["kind"],
-    icon: row.icon ?? null,
+    icon: strOrNull(row.icon),
     sort: Number(row.sort ?? 0),
     enabled: Boolean(row.enabled),
     siteCount: row.site_count !== undefined && row.site_count !== null ? Number(row.site_count) : undefined,
@@ -506,21 +570,22 @@ export function rowToCollection(row: Record<string, any>): Collection {
 }
 
 /** 数据库行转分类治理提案记录：meta JSON 解析失败时按缺失处理。 */
-export function rowToTaxonomyProposal(row: Record<string, any>): TaxonomyProposal {
+export function rowToTaxonomyProposal(row: DbRow): TaxonomyProposal {
+
   let meta: Record<string, unknown> | undefined = undefined;
   if (typeof row.meta === "string" && row.meta) {
     try { meta = JSON.parse(row.meta); } catch { /* ignore */ }
   }
   return {
     id: String(row.id),
-    kind: row.kind as any,
+    kind: row.kind as TaxonomyProposal["kind"],
     targetId: String(row.target_id),
     targetTitle: row.target_title == null ? undefined : String(row.target_title),
     currentValue: row.current_value == null ? undefined : String(row.current_value),
     suggestedValue: String(row.suggested_value),
     confidence: Number(row.confidence ?? 0.8),
     reason: String(row.reason),
-    status: (row.status ?? "pending") as any,
+    status: (row.status ?? "pending") as TaxonomyProposal["status"],
     meta,
     createdAt: Number(row.created_at ?? 0),
     appliedAt: row.applied_at == null ? null : Number(row.applied_at),

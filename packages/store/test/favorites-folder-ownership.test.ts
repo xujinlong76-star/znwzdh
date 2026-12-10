@@ -16,6 +16,8 @@ import { FavoriteFolderNotOwnedError } from "../src/repository/favorites.ts";
  */
 describe("收藏夹归属：三条写路径", () => {
   let db: Db;
+  // 3c 钳制窗口 [now−30d, now+5min]：显式 at 须落在窗口内，用 T0 相对偏移保持原相对序
+  const T0 = Date.now() - 120_000;
   let repo: Repository;
 
   beforeAll(async () => {
@@ -117,8 +119,8 @@ describe("收藏夹归属：三条写路径", () => {
 
     it("add 带外夹：降级成未归档，整批不失败（同批合法 op 照常生效）", async () => {
       const res = await repo.applyFavoriteOps(me, [
-        { op: "add", siteId: "site-b-steal", folderId: theirFolder, at: 1000 },
-        { op: "add", siteId: "site-b-own", folderId: myFolder, at: 1001 },
+        { op: "add", siteId: "site-b-steal", folderId: theirFolder, at: T0 + 1000 },
+        { op: "add", siteId: "site-b-own", folderId: myFolder, at: T0 + 1001 },
       ]);
       expect(res.applied).toBe(2);
       const items = await repo.listFavorites(me);
@@ -130,10 +132,10 @@ describe("收藏夹归属：三条写路径", () => {
     });
 
     it("已存在的行上 add 带外夹：同样降级为未归档并清墓碑", async () => {
-      await repo.applyFavoriteOps(me, [{ op: "add", siteId: "site-b-exist", folderId: myFolder, at: 2000 }]);
-      await repo.applyFavoriteOps(me, [{ op: "remove", siteId: "site-b-exist", at: 2001 }]);
+      await repo.applyFavoriteOps(me, [{ op: "add", siteId: "site-b-exist", folderId: myFolder, at: T0 + 2000 }]);
+      await repo.applyFavoriteOps(me, [{ op: "remove", siteId: "site-b-exist", at: T0 + 2001 }]);
       const res = await repo.applyFavoriteOps(me, [
-        { op: "add", siteId: "site-b-exist", folderId: theirFolder, at: 2002 },
+        { op: "add", siteId: "site-b-exist", folderId: theirFolder, at: T0 + 2002 },
       ]);
       expect(res.applied).toBe(1);
       const back = (await repo.listFavorites(me)).find((f) => f.siteId === "site-b-exist");
@@ -143,10 +145,10 @@ describe("收藏夹归属：三条写路径", () => {
 
     it("update 带外夹：跳过 folder_id（保持原值），其余字段照常生效", async () => {
       await repo.applyFavoriteOps(me, [
-        { op: "add", siteId: "site-b-patch", folderId: myFolder, note: "原备注", at: 3000 },
+        { op: "add", siteId: "site-b-patch", folderId: myFolder, note: "原备注", at: T0 + 3000 },
       ]);
       const res = await repo.applyFavoriteOps(me, [
-        { op: "update", siteId: "site-b-patch", folderId: theirFolder, note: "新备注", tags: ["补丁"], at: 3001 },
+        { op: "update", siteId: "site-b-patch", folderId: theirFolder, note: "新备注", tags: ["补丁"], at: T0 + 3001 },
       ]);
       expect(res.applied).toBe(1);
       const row = (await repo.listFavorites(me)).find((f) => f.siteId === "site-b-patch");
@@ -157,8 +159,8 @@ describe("收藏夹归属：三条写路径", () => {
 
     it("update folderId:null：仍能移出文件夹（null 是合法语义，不是外夹）", async () => {
       await repo.applyFavoriteOps(me, [
-        { op: "add", siteId: "site-b-unfile", folderId: myFolder, at: 4000 },
-        { op: "update", siteId: "site-b-unfile", folderId: null, at: 4001 },
+        { op: "add", siteId: "site-b-unfile", folderId: myFolder, at: T0 + 4000 },
+        { op: "update", siteId: "site-b-unfile", folderId: null, at: T0 + 4001 },
       ]);
       const row = (await repo.listFavorites(me)).find((f) => f.siteId === "site-b-unfile");
       expect(row?.folderId).toBeNull();
@@ -166,8 +168,8 @@ describe("收藏夹归属：三条写路径", () => {
 
     it("update 不传 folderId：不碰 folder_id（未传 = 保持原值）", async () => {
       await repo.applyFavoriteOps(me, [
-        { op: "add", siteId: "site-b-keep", folderId: myFolder, at: 5000 },
-        { op: "update", siteId: "site-b-keep", note: "只改备注", at: 5001 },
+        { op: "add", siteId: "site-b-keep", folderId: myFolder, at: T0 + 5000 },
+        { op: "update", siteId: "site-b-keep", note: "只改备注", at: T0 + 5001 },
       ]);
       const row = (await repo.listFavorites(me)).find((f) => f.siteId === "site-b-keep");
       expect(row?.folderId).toBe(myFolder);
@@ -176,7 +178,7 @@ describe("收藏夹归属：三条写路径", () => {
 
     it("自己的夹子照常写通（新校验不改变合法批量）", async () => {
       const res = await repo.applyFavoriteOps(me, [
-        { op: "add", siteId: "site-b-ok", folderId: myFolder, note: "合法", at: 6000 },
+        { op: "add", siteId: "site-b-ok", folderId: myFolder, note: "合法", at: T0 + 6000 },
       ]);
       expect(res.applied).toBe(1);
       expect((await repo.listFavorites(me)).find((f) => f.siteId === "site-b-ok")?.folderId).toBe(myFolder);

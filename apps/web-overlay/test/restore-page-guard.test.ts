@@ -211,6 +211,41 @@ describe("异步恢复：阈值、轮询与措辞", () => {
 });
 
 /**
+ * v2 信封适配（P1-5）：恢复页对线缆形态的承诺。
+ *
+ * PR #582 的 E2E 红项（run 48372673939）根因是线缆形态从裸包变成包装体
+ * `{ backup: 原包 }` 后，断言仍按裸包读顶层——形态本身没人锁。这里锁住
+ * 三件事：v2 本地解析读明文头 counts、v1 旧包仍走数组判据、预演/执行/
+ * 异步三处都发包装体且原包原样（raw），不许挑字段重组丢信封头。
+ */
+describe("v2 信封适配：解析与包装体线缆形态", () => {
+  it("v2 本地解析读明文头 counts（加密包不解密也能看条数）", () => {
+    expect(PAGE).toContain("parsed.schemaVersion === 2");
+    expect(PAGE).toContain("Number(counts.categories)");
+    expect(PAGE).toContain("Number(counts.sites)");
+  });
+
+  it("v1 旧包仍可预演：版本判据与数组判据都在", () => {
+    expect(PAGE).toContain("parsed.version === '1.0'");
+    expect(PAGE).toContain("缺少 categories 或 sites 数组");
+  });
+
+  it("预演/执行/异步三处都发包装体 { backup: raw }，不发裸包", () => {
+    expect(PAGE).toContain("{ backup: backup.raw, passphrase }");
+    expect(PAGE).toContain("{ backup: backup.raw }");
+    // 三个调用点（dryRun=true / async / dryRun=false）共用 restoreBody()
+    expect(PAGE.match(/restoreBody\(\)/g)?.length).toBe(3);
+    // 裸包旧形态（直接把 backup 状态对象当请求体）不许回来
+    expect(PAGE).not.toContain("'POST', backup,");
+  });
+
+  it("加密包未填口令不能预演，且预演结果展示完整性申报", () => {
+    expect(PAGE).toContain("!backup?.encrypted || passphrase.length > 0");
+    expect(PAGE).toContain("preview.integrity === 'verified'");
+  });
+});
+
+/**
  * 错误文案来源：共享客户端必须「人话优先」。
  *
  * 恢复页的 409 曾经显示成 `CONFLICT_RESTORE_RUNNING`——中枢明明回了
@@ -219,7 +254,8 @@ describe("异步恢复：阈值、轮询与措辞", () => {
  */
 describe("错误文案：message 优先于 error", () => {
   it("hubServerMessage 先看 message，再回退 error", () => {
-    const api = overlaySource("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/core.ts，读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/core.ts");
     const start = api.indexOf("async function hubServerMessage");
     expect(start).toBeGreaterThan(-1);
     const scope = api.slice(start, start + 1600);

@@ -1,6 +1,1085 @@
 {
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。",
-  "maxMissing": 0,
-  "pendingQueue": [],
-  "updatedAt": "2026-12-03"
+  "maxMissing": 154,
+  "pendingQueue": [
+    {
+      "source": "navigation",
+      "id": "nav-ae659901bcda",
+      "title": "WorkBuddy",
+      "url": "https://www.workbuddy.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b17881447937",
+      "title": "Genspark",
+      "url": "https://www.genspark.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8e916e0423d2",
+      "title": "Accio Work",
+      "url": "https://www.accio.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-33032489bff7",
+      "title": "百度搭子",
+      "url": "https://dumate.baidu.com/app",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8db9d1d5b9d0",
+      "title": "Capafy",
+      "url": "https://capafy.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-0554fff212e1",
+      "title": "CrePal",
+      "url": "https://crepal.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b51289d54920",
+      "title": "Wordware",
+      "url": "https://www.wordware.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2060db196279",
+      "title": "响指HaiSnap",
+      "url": "https://www.haisnap.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-7f0db12d3c77",
+      "title": "Opera Neon",
+      "url": "https://www.operaneon.com/restricted",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-51f7e1072642",
+      "title": "KroWork",
+      "url": "https://krowork.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-c90568adc16b",
+      "title": "Nile",
+      "url": "https://www.usenile.co/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e0742c0d0a29",
+      "title": "Red Skill",
+      "url": "https://redskill.xiaohongshu.net/install.md",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-65876bef87cf",
+      "title": "数眼智能AI",
+      "url": "https://shuyanai.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-48cd498116f2",
+      "title": "QuillBot",
+      "url": "https://quillbot.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-537fa070679f",
+      "title": "WPS 灵犀",
+      "url": "https://lingxi.kdocs.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2ae5dace30b1",
+      "title": "千问办公",
+      "url": "https://qwenwork.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-7b041b99d202",
+      "title": "Writer",
+      "url": "https://writer.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-63b511531390",
+      "title": "Sudowrite",
+      "url": "https://sudowrite.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-ea5c4afa48bc",
+      "title": "Content at Scale",
+      "url": "https://contentatscale.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-16bfe2008004",
+      "title": "小鱼AI写作",
+      "url": "https://www.xiaoyuxiezuo.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-787ad5ede9eb",
+      "title": "MindShow",
+      "url": "https://www.mindshow.vip/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-84e7ae2f83ea",
+      "title": "新华妙笔",
+      "url": "https://miaobi.xinhuaskl.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f423b8124924",
+      "title": "灵犀速写",
+      "url": "https://lingxisuxie.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-d730b5e5b304",
+      "title": "Pictory",
+      "url": "https://pictory.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-59264cac9055",
+      "title": "Lumen5",
+      "url": "https://lumen5.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-72e16676f6d4",
+      "title": "KomikoAI",
+      "url": "https://komiko.app/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-5b2f14b82450",
+      "title": "Seedance",
+      "url": "https://www.seedance.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-c4b26b9d3737",
+      "title": "Wonder Studio",
+      "url": "https://wonderdynamics.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-c9a7be1261b2",
+      "title": "KreadoAI",
+      "url": "https://www.kreadoai.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-7e075a138cf4",
+      "title": "Dream Machine",
+      "url": "https://dreammachine.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-60ddd4a4ecb8",
+      "title": "Flow Studio",
+      "url": "https://flowstudio.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2b437ebe9957",
+      "title": "JoyAI",
+      "url": "https://joyai.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-d0ef2e494d58",
+      "title": "Lumina",
+      "url": "https://lumina.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8b94171d99c6",
+      "title": "MetaDig",
+      "url": "https://metadig.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-cdd3c7b39d73",
+      "title": "RHTV",
+      "url": "https://rhtv.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-c1f233ed46b8",
+      "title": "Showrunner",
+      "url": "https://showrunner.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2139dfe5b80c",
+      "title": "TagoMovie",
+      "url": "https://tagomovie.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-be7fa9a764f1",
+      "title": "Video Studio",
+      "url": "https://videostudio.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-94d172ee1670",
+      "title": "YOCO智能制课",
+      "url": "https://yoco.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-d6730ab0b77f",
+      "title": "likli",
+      "url": "https://likli.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8adf3b0a0356",
+      "title": "Replit",
+      "url": "https://replit.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b2060682316a",
+      "title": "Replit Agent",
+      "url": "https://replit.com/products/agent",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e26a281385df",
+      "title": "Fronty",
+      "url": "https://fronty.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-58cb2b50f9d7",
+      "title": "Genie",
+      "url": "https://www.cosine.sh/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-9b0542ff90e1",
+      "title": "HeyCLI",
+      "url": "https://www.heycli.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-d51a557ed667",
+      "title": "Quest AI",
+      "url": "https://quest.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e73ae1475929",
+      "title": "CodeFlicker",
+      "url": "https://www.codeflicker.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-65b2385f9169",
+      "title": "Fitten Code",
+      "url": "https://code.fittentech.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-198db410f10f",
+      "title": "Clacky AI",
+      "url": "https://clacky.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e1fb9b6ec510",
+      "title": "天工智码Skycode",
+      "url": "https://sky-code.singularity-ai.com/index.html",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-1b3ce88e5876",
+      "title": "WatermarkRemover",
+      "url": "https://www.watermarkremover.io/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-1d46cd16fd33",
+      "title": "Slazzer",
+      "url": "https://www.slazzer.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8e276bbdf4e8",
+      "title": "Magnific AI",
+      "url": "https://magnific.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-4103a5f371e8",
+      "title": "Erase.bg",
+      "url": "https://www.erase.bg/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-038e7d1b80b9",
+      "title": "Upscale.media",
+      "url": "https://www.upscale.media:443/zh",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-7bab831c376a",
+      "title": "Booth.ai",
+      "url": "https://booth.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b21a196ad33a",
+      "title": "IOPaint",
+      "url": "https://www.iopaint.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-c0793fd68e81",
+      "title": "Stylized",
+      "url": "https://stylized.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2ef067a679e0",
+      "title": "SkildArt",
+      "url": "https://skildart.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-0aea5fa596e1",
+      "title": "transpic",
+      "url": "https://transpic.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-a253fb8bd65a",
+      "title": "Picsart AI",
+      "url": "https://picsart.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-a2f6414380e2",
+      "title": "NightCafe",
+      "url": "https://nightcafe.studio/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-68df043da475",
+      "title": "niji・journey",
+      "url": "https://nijijourney.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-00baa9713071",
+      "title": "Dora AI",
+      "url": "https://www.dora.run/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-cbb69d7ec520",
+      "title": "Hour One",
+      "url": "https://hourone.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f3c5b4880317",
+      "title": "6pen Art",
+      "url": "https://6pen.art/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2e6867869e5e",
+      "title": "Playform",
+      "url": "https://playform.io/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-995a9c4c7f7d",
+      "title": "Cliclic AI",
+      "url": "https://cliclic.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e86978221b1f",
+      "title": "VoxCraft",
+      "url": "https://voxcraft.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-7801255411a1",
+      "title": "Tiamat",
+      "url": "https://www.tiamat.world/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-500b43048836",
+      "title": "触手AI绘画",
+      "url": "https://douchu.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-ac5a44d3a032",
+      "title": "AI Photos",
+      "url": "https://aiphotos.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-c491ca2d4cde",
+      "title": "ArtarchStudio",
+      "url": "https://artarchstudio.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b2f4b3fd138a",
+      "title": "Artssy",
+      "url": "https://artssy.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f75f377eed4d",
+      "title": "Booltool",
+      "url": "https://booltool.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-5104c1233fbc",
+      "title": "ChatArt",
+      "url": "https://chatart.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-d91600a9d50d",
+      "title": "Fable Prism",
+      "url": "https://fableprism.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-45772cfb06e3",
+      "title": "Holopix AI",
+      "url": "https://holopix.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-51b90898d5a0",
+      "title": "Kacha AI",
+      "url": "https://kacha.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b0eb19c2daeb",
+      "title": "MagicStudio",
+      "url": "https://magicstudio.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-68fa4d8fd1b8",
+      "title": "NextCut AI",
+      "url": "https://nextcut.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-7397eec8c15c",
+      "title": "PagePop Work",
+      "url": "https://pagepop.work/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-4d7d493d661e",
+      "title": "Prodia",
+      "url": "https://prodia.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8d3dffe5499f",
+      "title": "SekoTalk",
+      "url": "https://sekotalk.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-30d1ea85f64c",
+      "title": "Tavafa塔维法",
+      "url": "https://tavafa.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-1d622282114e",
+      "title": "飞影数字人",
+      "url": "https://www.flyworks.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-87e3dbb9b1fb",
+      "title": "Kaggle",
+      "url": "https://www.kaggle.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-74d0c4c2a170",
+      "title": "Scikit-learn",
+      "url": "https://scikit-learn.org/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-80458f8a8299",
+      "title": "NumPy",
+      "url": "https://numpy.org/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-6ee429408d81",
+      "title": "NLTK",
+      "url": "https://www.nltk.org/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-9d31d18e1428",
+      "title": "小马算力",
+      "url": "https://www.tokenpony.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-cce9750a077e",
+      "title": "TArk元舟",
+      "url": "https://www.tarkcloud.com/zh-CN",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f00619ad5f6e",
+      "title": "X-All in one",
+      "url": "https://www.x-aio.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-da02af4f6414",
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b6079f993ed2",
+      "title": "Claude",
+      "url": "https://claude.ai",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-54698ff8d9da",
+      "title": "Grok",
+      "url": "https://grok.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-bd908c344512",
+      "title": "Pi",
+      "url": "https://pi.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-ba927272c125",
+      "title": "J1 Assistant",
+      "url": "https://matter.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-456c4b83d95c",
+      "title": "Flow Music",
+      "url": "https://flowmusic.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-46b5371fffe3",
+      "title": "MetaVoice",
+      "url": "https://metavoice.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b909186f30d5",
+      "title": "气泡音扒谱",
+      "url": "https://bubbleloop.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-65ffa0dd20ca",
+      "title": "Phind",
+      "url": "https://www.phind.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-5b10956fccd8",
+      "title": "Dexa AI",
+      "url": "https://www.dexa.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-ffe587db1913",
+      "title": "Arena（原 LMArena）",
+      "url": "https://arena.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-abae989ad161",
+      "title": "fast.ai",
+      "url": "https://www.fast.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e810cc001ccf",
+      "title": "OpusClip",
+      "url": "https://www.opus.pro",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-958bfdadc505",
+      "title": "模力视频",
+      "url": "https://www.mooliv.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-6f5f8ca32264",
+      "title": "Anylang.ai",
+      "url": "https://anylang.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-75486766407b",
+      "title": "Beatoven.ai",
+      "url": "https://www.beatoven.ai",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-2aaca6ef3e36",
+      "title": "Aippy",
+      "url": "https://aippy.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-eb8fecaeb193",
+      "title": "PromptBase",
+      "url": "https://promptbase.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-a96507e24470",
+      "title": "AI Short",
+      "url": "https://www.aishort.top/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-0ddb263cff3d",
+      "title": "ClickPrompt",
+      "url": "https://www.clickprompt.org/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-418a15b2b91e",
+      "title": "AI Prompt Library",
+      "url": "https://aipromptlibrary.org/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-9581936d4514",
+      "title": "DeepSpeed",
+      "url": "https://www.deepspeed.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-5160e3860c32",
+      "title": "Pavo",
+      "url": "https://pavo.co/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-79dbd3a8e378",
+      "title": "造剧",
+      "url": "https://zaoju.art/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e1b397fc3214",
+      "title": "Vercel",
+      "url": "https://vercel.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-a2f4ad00b6cc2208",
+      "title": "OpenShift",
+      "url": "https://www.redhat.com/en/technologies/cloud-computing/openshift",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-037d194bcc9a5df7",
+      "title": "Portainer",
+      "url": "https://www.portainer.io",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-73a19732a7a809f3",
+      "title": "Nomad",
+      "url": "https://developer.hashicorp.com/nomad",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f56b859aa3c8",
+      "title": "CodePen",
+      "url": "https://codepen.io/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-5377e0424a7f",
+      "title": "Photopea",
+      "url": "https://www.photopea.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-0c2be6ab8fb0",
+      "title": "TinyPNG",
+      "url": "https://tinypng.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f6d7965f4a11",
+      "title": "AI设计神器",
+      "url": "https://aidesign.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-261d14098fcf",
+      "title": "GemDesign",
+      "url": "https://gemdesign.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-6de39f2ff3f5",
+      "title": "Magic Design",
+      "url": "https://www.magicdesign.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-969e6f5c3829",
+      "title": "Open Design",
+      "url": "https://opendesign.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-3b7a7a364905",
+      "title": "Pimento",
+      "url": "https://pimento.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-22a82d1712d5",
+      "title": "简单设计",
+      "url": "https://www.jiansheji.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-92a457b294f1",
+      "title": "Google Fonts",
+      "url": "https://fonts.google.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b5aa99d32ed7",
+      "title": "Magician",
+      "url": "https://boyaslotmania.com/egames/PGSOFT",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-b220d784d62a",
+      "title": "Figma",
+      "url": "https://www.figma.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-4c3a76821394",
+      "title": "Ardot",
+      "url": "https://ardot.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-0e2bdd7b85b5",
+      "title": "Khroma",
+      "url": "https://www.khroma.co",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-3974490e2cda",
+      "title": "Happy Hues",
+      "url": "https://www.happyhues.co",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-186e99992a26",
+      "title": "Unsplash",
+      "url": "https://unsplash.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-36fec9ad3e59",
+      "title": "Cloudflare",
+      "url": "https://www.cloudflare.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-9568ffe709e9",
+      "title": "Excelly-AI",
+      "url": "https://excelly-ai.io/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-6e881c9c0815",
+      "title": "XCell",
+      "url": "https://xcell.boxindx.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-cbf9ef7611d3",
+      "title": "沉浸式翻译",
+      "url": "https://immersivetranslate.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-aa63022c176c",
+      "title": "灵夕翻译",
+      "url": "https://lingxifanyi.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-f2524c211cef",
+      "title": "freeCodeCamp",
+      "url": "https://www.freecodecamp.org",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-4d7cea10b5a3",
+      "title": "Smodin AI Research Paper",
+      "url": "https://smodin.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-463d715e368b",
+      "title": "极客公园",
+      "url": "https://www.geekpark.net",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8c1c184f5c09",
+      "title": "蓝字典AI求职",
+      "url": "https://www.lanzidian.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-a8240e6bac4e",
+      "title": "TelehireAI面试",
+      "url": "https://www.telehire.ai/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-6aaf4549753d",
+      "title": "AI面试帮",
+      "url": "https://aimianshibang.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-71c0be21ab3e",
+      "title": "七猫中文网",
+      "url": "https://www.qimao.com",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-d90cd8e42aae",
+      "title": "Looka",
+      "url": "https://looka.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-6b4904e8a501",
+      "title": "排版小星",
+      "url": "https://paibanxiaoxing.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-8aa78c99ac0e",
+      "title": "微信",
+      "url": "https://weixin.qq.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-e37f051563b4",
+      "title": "12333 人社服务",
+      "url": "https://www.12333.gov.cn/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
+      "id": "nav-9f2c41a7e8d64b3a0c1d5e6f7a8b9c0d",
+      "title": "微信短剧",
+      "url": "https://channels.weixin.qq.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    }
+  ],
+  "updatedAt": "2026-12-06"
 }

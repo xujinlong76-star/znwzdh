@@ -56,7 +56,7 @@ describe('AccessibleDialogContent：统一封装', () => {
 
   it('Esc 与焦点陷阱沿用 Radix 模态默认，不另造（只包一层，不改语义）', () => {
     expect(wrapper).toContain('DialogPrimitive.Content')
-    expect(wrapper).toContain('Radix')
+    expect(wrapper).toContain('@radix-ui/react-dialog')
   })
 
   it('关闭按钮中文无障碍名，不用英文 sr-only "Close"', () => {

@@ -68,7 +68,7 @@ export interface FetchGuardOptions {
    * 从「任意公网 URL」压到「几个确定域名」——这也是 CodeQL 静态数据流
    * 唯一能彻底消除污点告警的形态。
    */
-  allowedHosts?: readonly string[];
+  allowedHosts?: readonly string[] | undefined;
   /**
    * 可注入的 DNS 解析器（B 方案：健康巡检专用）。
    * 传入时 resolveAndCheck 用它解析域名，不用系统解析器；不传时保持系统解析器。
@@ -860,15 +860,15 @@ const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 
 export interface GuardedFetchRequest {
   /** HTTP 方法，默认 GET；仅允许 GET/HEAD/POST/PUT/PATCH/DELETE。 */
-  method?: string;
+  method?: string | undefined;
   /** 请求头。Host/Content-Length/Connection 等逐跳头会被丢弃。 */
   headers?: Record<string, string>;
   /** 请求体，仅支持字符串或 URLSearchParams；GET/HEAD 不得携带。 */
-  body?: string | URLSearchParams;
+  body?: string | URLSearchParams | undefined;
   /** 未显式提供 Accept 时的默认值。 */
   accept?: string;
   /** 外部传入的取消信号（如任务队列超时或主动中止） */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 // 归一化并校验请求方法：只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
@@ -1204,6 +1204,23 @@ export function pinnedLookup(pinned: PinnedAddress) {
   };
 }
 
+/**
+ * 延迟一拍的钉扎 lookup（建连路径专用）。
+ *
+ * 同步回调会在 tls.connect 内部立即触发 connect：连接同步失败
+ * （如 IPv6 ENETUNREACH）时 error 发在 TLSSocket 上，而此时
+ * ClientRequest 还没把 socket 交出来、req.on("socket") 的监听
+ * 尚未挂上，error 无人接听会以 unhandled 'error' 打崩进程
+ * （CI 实锤，PR #580）。延迟到 nextTick 后 socket 先被分配、
+ * 监听先挂上，失败才走正常 fail 路径。
+ */
+function deferredPinnedLookup(pinned: PinnedAddress) {
+  const lookup = pinnedLookup(pinned);
+  return (hostname: string, options: unknown, callback: LookupCallback): void => {
+    process.nextTick(() => lookup(hostname, options, callback));
+  };
+}
+
 /** safeFetch 的返回：只暴露调用方真正需要的字段。 */
 export interface SafeFetchResult {
   ok: boolean;
@@ -1221,7 +1238,7 @@ export interface SafeFetchResult {
 }
 
 export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
-  method?: string;
+  method?: string | undefined;
   headers?: Record<string, string>;
   body?: string | URLSearchParams | undefined;
   /**
@@ -1232,7 +1249,7 @@ export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
   /** 达到 maxBytes 时返回截断结果而非抛 body_too_large；默认抛错。 */
   truncateOnLimit?: boolean;
   /** 外部取消信号。 */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -1424,7 +1441,7 @@ function rawStreamRequest(args: {
   hostname: string;
   timeoutMs: number;
   maxBytes: number;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }): Promise<Response> {
   const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal } = args;
   const isHttps = url.protocol === "https:";
@@ -1537,7 +1554,7 @@ function rawStreamRequest(args: {
       method,
       headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
       ...(pinnedIp
-        ? { lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname }
+        ? { lookup: deferredPinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname, autoSelectFamily: false }
         : {}),
     };
     const requestOptions = {
@@ -1550,13 +1567,17 @@ function rawStreamRequest(args: {
     req = isHttps
       ? https.request(requestOptions, onResponse)
       : http.request(requestOptions, onResponse);
-    if (isHttps) {
-      req.on("socket", (socket) => {
+    req.on("socket", (socket) => {
+      // socket 级 error 必须有监听：连接失败（如 IPv6 ENETUNREACH）在
+      // autoSelectFamily/销毁竞态下可能只发在 socket 上、不转发 req，
+      // 无监听会以 unhandled 'error' 事件打崩整个进程（CI 实锤）。
+      socket.on("error", fail);
+      if (isHttps) {
         socket.once("secureConnect", () => {
           tlsEstablished = true;
         });
-      });
-    }
+      }
+    });
     req.on("error", fail);
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
@@ -1715,7 +1736,7 @@ function rawRequest(args: {
   hostname: string;
   timeoutMs: number;
   maxBytes: number;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   truncateOnLimit: boolean;
 }): Promise<RawResponse> {
   const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal, truncateOnLimit } = args;
@@ -1784,11 +1805,14 @@ function rawRequest(args: {
     const common = {
       method,
       headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
-      // 钉扎：已验证的 IP 直接作为连接目标地址。
+      // 钉扎：已验证的 IP 直接作为连接目标地址。autoSelectFamily 关掉：
+      // 钉扎只有一个已校验地址，Happy Eyeballs 多路建连既无收益，
+      // 其失败路径还会把 error 发在 socket 上不转发 req（CI 实锤崩进程）。
       ...(pinnedIp
         ? {
-            lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
+            lookup: deferredPinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
             servername: hostname,
+            autoSelectFamily: false,
           }
         : {}),
     };
@@ -1860,13 +1884,17 @@ function rawRequest(args: {
       ? https.request(requestOptions, onResponse)
       : http.request(requestOptions, onResponse);
 
-    if (isHttps) {
-      req.on("socket", (socket) => {
+    req.on("socket", (socket) => {
+      // socket 级 error 必须有监听：连接失败（如 IPv6 ENETUNREACH）在
+      // autoSelectFamily/销毁竞态下可能只发在 socket 上、不转发 req，
+      // 无监听会以 unhandled 'error' 事件打崩整个进程（CI 实锤）。
+      socket.on("error", fail);
+      if (isHttps) {
         socket.once("secureConnect", () => {
           tlsEstablished = true;
         });
-      });
-    }
+      }
+    });
     req.on("error", fail);
     // 总时限（而非 socket 空闲时限）：慢速分包也不能绕过 timeoutMs。
     timer = setTimeout(() => {

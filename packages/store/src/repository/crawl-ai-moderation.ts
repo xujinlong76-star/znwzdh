@@ -41,7 +41,7 @@ export async function recordCrawlAiModerationDecision(
 // 列 AI 审核账本（可按候选过滤）；上限 5000，默认 50
 export async function listCrawlAiModerationDecisions(
   repo: Repository,
-  options: { candidateId?: string; limit?: number; offset?: number } = {},
+  options: { candidateId?: string | undefined; limit?: number; offset?: number } = {},
 ): Promise<Array<Record<string, unknown>>> {
   const limit = Math.min(5000, Math.max(1, Math.floor(options.limit ?? 50)));
   const offset = Math.max(0, Math.floor(options.offset ?? 0));
@@ -61,8 +61,8 @@ const goldRiskParam = (repo: Repository, value: boolean): boolean | number =>
 
 export type CrawlModerationGoldLabel = "approve" | "reject" | "review";
 export interface CreateCrawlModerationGoldCaseInput {
-  id: string; sourceFingerprint: string; title?: string | null;
-  description?: string | null; category?: string | null; sanitizedExcerpt?: string | null;
+  id: string; sourceFingerprint: string; title?: string | null | undefined;
+  description?: string | null | undefined; category?: string | null | undefined; sanitizedExcerpt?: string | null | undefined;
   createdBy: string; createdAt?: number;
 }
 export interface CrawlModerationGoldAnnotationInput {
@@ -86,7 +86,7 @@ export async function createCrawlModerationGoldCase(
 
 // 列金标样本（可按状态过滤），附每案标注数；创建时间升序
 export async function listCrawlModerationGoldCases(
-  repo: Repository, options: { status?: "pending" | "annotating" | "needs_adjudication" | "gold_ready"; limit?: number; offset?: number } = {},
+  repo: Repository, options: { status?: "pending" | "annotating" | "needs_adjudication" | "gold_ready" | undefined; limit?: number; offset?: number } = {},
 ): Promise<Array<Record<string, unknown>>> {
   const limit = Math.min(5000, Math.max(1, Math.floor(options.limit ?? 50)));
   const offset = Math.max(0, Math.floor(options.offset ?? 0));
@@ -166,5 +166,134 @@ export async function listCrawlModerationGoldAnnotations(
   return repo.raw(
     "SELECT id,case_id,annotator_id,label,risk,evidence,created_at FROM crawl_moderation_gold_annotations WHERE case_id=? ORDER BY created_at ASC,id ASC",
     [caseId],
+  );
+}
+
+/** 金标标注领取租约：30 分钟（标注需读证据+写 10–2000 字，平衡占用与从容）。 */
+export const GOLD_CLAIM_LEASE_MS = 30 * 60_000;
+
+export interface CrawlModerationGoldAssignment {
+  id: string;
+  caseId: string;
+  annotatorId: string;
+  slot: 1 | 2;
+  status: "claimed" | "completed" | "expired";
+  leaseExpiresAt: number;
+  claimedAt: number;
+}
+
+export type ClaimCrawlModerationGoldCaseResult =
+  | { kind: "ok"; assignment: CrawlModerationGoldAssignment }
+  | { kind: "already_claimed"; assignment: CrawlModerationGoldAssignment }
+  | { kind: "missing" }
+  | { kind: "closed"; status: string }
+  | { kind: "duplicate" }
+  | { kind: "full" };
+
+// assignment 行转结构化记录
+function rowToGoldAssignment(row: Record<string, unknown>): CrawlModerationGoldAssignment {
+  return {
+    id: String(row.id),
+    caseId: String(row.case_id),
+    annotatorId: String(row.annotator_id),
+    slot: Number(row.slot) === 2 ? 2 : 1,
+    status: String(row.status) as CrawlModerationGoldAssignment["status"],
+    leaseExpiresAt: Number(row.lease_expires_at),
+    claimedAt: Number(row.claimed_at),
+  };
+}
+
+/**
+ * 领取金标标注任务（P1-2 线B：此前 assignments 零 INSERT，标注恒 409）。
+ *
+ * 事务内顺序：回收本 case 已过期租约（置 expired）→ 校验 case 状态
+ * pending/annotating → 已标过者 duplicate → 本人已有有效租约幂等返回 →
+ * slot 空位判定（completed 与有效 claimed 占位，expired 释放）→ 插入。
+ * 并发竞态由部分唯一索引（active_slot / active_annotator）兜底：插入撞索引时
+ * 回读重判（本人已有→already_claimed，否则 full），不把唯一冲突抛给调用方。
+ */
+export async function claimCrawlModerationGoldCase(
+  repo: Repository,
+  input: { id: string; caseId: string; annotatorId: string; now?: number; leaseMs?: number },
+): Promise<ClaimCrawlModerationGoldCaseResult> {
+  const now = input.now ?? Date.now();
+  const leaseMs = input.leaseMs ?? GOLD_CLAIM_LEASE_MS;
+  return repo.withTransaction(async () => {
+    const caseRows = await repo.raw(
+      "SELECT status FROM crawl_moderation_gold_cases WHERE id = ? LIMIT 1" +
+        (repo.db.dialect === "pg" ? " FOR UPDATE" : ""),
+      [input.caseId],
+    );
+    if (!caseRows[0]) return { kind: "missing" as const };
+    const caseStatus = String(caseRows[0].status);
+    if (caseStatus !== "pending" && caseStatus !== "annotating") {
+      return { kind: "closed" as const, status: caseStatus };
+    }
+    // 顺带回收过期租约：过期槽位释放给后来者，过期行留账可查。
+    await repo.run(
+      "UPDATE crawl_moderation_gold_assignments SET status='expired' WHERE case_id=? AND status='claimed' AND lease_expires_at<=?",
+      [input.caseId, now],
+    );
+    const annotations = await repo.raw(
+      "SELECT annotator_id FROM crawl_moderation_gold_annotations WHERE case_id=?",
+      [input.caseId],
+    );
+    if (annotations.some((row) => String(row.annotator_id) === input.annotatorId)) {
+      return { kind: "duplicate" as const };
+    }
+    if (annotations.length >= 2) return { kind: "closed" as const, status: caseStatus };
+    const assignments = await repo.raw(
+      "SELECT * FROM crawl_moderation_gold_assignments WHERE case_id=? AND status IN ('claimed','completed') ORDER BY slot ASC",
+      [input.caseId],
+    );
+    const mine = assignments.find(
+      (row) => String(row.annotator_id) === input.annotatorId && String(row.status) === "claimed",
+    );
+    if (mine) return { kind: "already_claimed" as const, assignment: rowToGoldAssignment(mine) };
+    const occupied = new Set(assignments.map((row) => Number(row.slot)));
+    const slot = !occupied.has(1) ? 1 : !occupied.has(2) ? 2 : null;
+    if (slot === null) return { kind: "full" as const };
+    try {
+      await repo.run(
+        `INSERT INTO crawl_moderation_gold_assignments
+          (id,case_id,annotator_id,slot,status,lease_expires_at,created_at,claimed_at)
+         VALUES (?,?,?,?,'claimed',?,?,?)`,
+        [input.id, input.caseId, input.annotatorId, slot, now + leaseMs, now, now],
+      );
+    } catch (err) {
+      // 并发下部分唯一索引先行拦截：回读重判，不把竞态当 500 抛给运营。
+      const raced = await repo.raw(
+        "SELECT * FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' LIMIT 1",
+        [input.caseId, input.annotatorId],
+      );
+      if (raced[0]) return { kind: "already_claimed" as const, assignment: rowToGoldAssignment(raced[0]) };
+      if (/unique|duplicate/i.test(err instanceof Error ? err.message : String(err))) {
+        return { kind: "full" as const };
+      }
+      throw err;
+    }
+    const inserted = await repo.raw(
+      "SELECT * FROM crawl_moderation_gold_assignments WHERE id=? LIMIT 1",
+      [input.id],
+    );
+    if (!inserted[0]) throw new Error("金标领取写入后无法读取");
+    return { kind: "ok" as const, assignment: rowToGoldAssignment(inserted[0]) };
+  });
+}
+
+/** 写入一次金标离线评测结果（model_evaluations 账本，enforce 的前置证据）。 */
+export async function recordCrawlModerationModelEvaluation(
+  repo: Repository,
+  input: {
+    id: string; model: string; datasetVersion: string; sampleSize: number;
+    metrics: Record<string, unknown>; createdBy: string; createdAt?: number;
+  },
+): Promise<void> {
+  await repo.run(
+    `INSERT INTO crawl_moderation_model_evaluations
+      (id,model,dataset_version,sample_size,metrics_json,created_by,created_at)
+     VALUES (?,?,?,?,?,?,?)`,
+    [input.id, input.model, input.datasetVersion, input.sampleSize,
+     JSON.stringify(input.metrics), input.createdBy, input.createdAt ?? Date.now()],
   );
 }

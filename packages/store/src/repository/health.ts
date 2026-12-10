@@ -9,7 +9,7 @@ export async function updateSiteHealth(repo: Repository, siteId: string, health:
     redirectTo: string | null
     error: string | null
     /** 失败时是否把 status 置为 broken */
-    markBroken?: boolean
+    markBroken?: boolean | undefined
     currentStatus?: string
   }): Promise<void> {
   const now = Date.now();
@@ -107,6 +107,105 @@ export async function recentHealthChecks(
     checkedAt: Number(r.checked_at ?? 0),
     error: r.error === null || r.error === undefined ? null : String(r.error),
   }));
+}
+
+/** 不健康站点清单行（link-health 运营清单的取数形状）。 */
+export interface UnhealthySiteRow {
+  siteId: string;
+  title: string;
+  url: string;
+  categoryId: string;
+  status: string;
+  enabled: boolean;
+  consecutiveFailures: number;
+  lastCheckedAt: number | null;
+  httpStatus: number | null;
+  error: string | null;
+}
+
+/**
+ * 不健康站点的 WHERE（link-health 清单口径，P1-2 线C 去截断版）：
+ * 已确认 broken，或最近一次巡检失败且连续失败计数 > 0（bot-blocked 行
+ * 计数被清零、属「未测准」不入列，与旧逐站扫 streak 的口径一致）。
+ * health_ok 的 false 字面量按方言分支（PG BOOLEAN / SQLite INTEGER），
+ * 与 enabledLiteral 同一模式，不靠参数绑定布尔。
+ */
+function unhealthyWhere(repo: Repository): string {
+  const healthFalse = repo.db.dialect === "pg" ? "s.health_ok = false" : "s.health_ok = 0";
+  return (
+    "s.deleted_at IS NULL AND s.status <> 'archived' AND s.status <> 'pending'" +
+    ` AND (s.status = 'broken' OR (${healthFalse} AND s.last_checked_at IS NOT NULL AND s.consecutive_failures > 0))`
+  );
+}
+
+/**
+ * 不健康站点分页清单：broken 优先、连续失败降序、最近巡检降序。
+ * 连续失败读持久列 consecutive_failures（事实源），不再逐站现扫
+ * health_checks（旧实现 1000 站上限 + 每站一条 recentHealthChecks 查询）。
+ * limit 钳在 1..5000；总数由 countUnhealthySites 单独给出，不静默截断。
+ */
+export async function listUnhealthySites(
+  repo: Repository,
+  filter: { limit?: number; offset?: number } = {},
+): Promise<UnhealthySiteRow[]> {
+  const limit = Math.min(Math.max(Math.floor(filter.limit ?? 500) || 500, 1), 5000);
+  const offset = Math.max(0, Math.floor(filter.offset ?? 0) || 0);
+  const rows = await repo.raw(
+    "SELECT s.id, s.title, s.url, s.category_id, s.status, s.enabled, s.consecutive_failures," +
+      " s.last_checked_at, s.http_status, s.health_error" +
+      " FROM sites s WHERE " + unhealthyWhere(repo) +
+      " ORDER BY CASE WHEN s.status = 'broken' THEN 0 ELSE 1 END ASC," +
+      " s.consecutive_failures DESC, s.last_checked_at DESC, s.id ASC LIMIT ? OFFSET ?",
+    [limit, offset],
+  );
+  return rows.map((r) => ({
+    siteId: String(r.id),
+    title: String(r.title ?? ""),
+    url: String(r.url),
+    categoryId: String(r.category_id),
+    status: String(r.status),
+    enabled: r.enabled === null || r.enabled === undefined ? true : Boolean(r.enabled),
+    consecutiveFailures: Number(r.consecutive_failures ?? 0) || 0,
+    lastCheckedAt: r.last_checked_at === null || r.last_checked_at === undefined ? null : Number(r.last_checked_at),
+    httpStatus: r.http_status === null || r.http_status === undefined ? null : Number(r.http_status),
+    error: r.health_error === null || r.health_error === undefined ? null : String(r.health_error),
+  }));
+}
+
+/** 不健康站点总数（与 listUnhealthySites 同一 WHERE）。 */
+export async function countUnhealthySites(repo: Repository): Promise<number> {
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS n FROM sites s WHERE " + unhealthyWhere(repo),
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * 健康总览基数（单条聚合）：存活站点总数（非 archived/pending）、
+ * active/broken 计数、最近一次巡检时间。link-health 与 health-audit
+ * 共用，替代旧实现「listSites 拉 500/1000 条在 JS 里数」的截断口径。
+ */
+export async function siteHealthTotals(repo: Repository): Promise<{
+  totalLive: number;
+  activeCount: number;
+  brokenCount: number;
+  lastPatrolAt: number | null;
+}> {
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS total_live," +
+      " SUM(CASE WHEN s.status = 'active' THEN 1 ELSE 0 END) AS active_count," +
+      " SUM(CASE WHEN s.status = 'broken' THEN 1 ELSE 0 END) AS broken_count," +
+      " MAX(s.last_checked_at) AS last_patrol_at" +
+      " FROM sites s WHERE s.deleted_at IS NULL AND s.status <> 'archived' AND s.status <> 'pending'",
+  );
+  const row = rows[0] ?? {};
+  return {
+    totalLive: Number(row.total_live ?? 0),
+    activeCount: Number(row.active_count ?? 0),
+    brokenCount: Number(row.broken_count ?? 0),
+    lastPatrolAt:
+      row.last_patrol_at === null || row.last_patrol_at === undefined ? null : Number(row.last_patrol_at),
+  };
 }
 
 /**

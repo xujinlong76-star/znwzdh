@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
 import { useState, useEffect, Suspense } from 'react'
+import { useSiteViewModel } from '@/components/site-view-context'
 import Link from 'next/link'
 import {
   Card,
@@ -16,12 +17,13 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card"
-import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User, Sparkles } from 'lucide-react'
+import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
+  const currentYear = useSiteViewModel()?.currentYear
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -33,7 +35,6 @@ function SignInContent() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [isBypassLoading, setIsBypassLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [availableProviders, setAvailableProviders] = useState<string[]>([])
@@ -98,39 +99,13 @@ function SignInContent() {
     }
   }
 
-  // 2. E2E/dev 播种管理员快捷进入（仅构建期注入 NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED=1 时存在；
-  // 生产构建无此 env，按钮不渲染、口令不进包，守 R49「生产无快捷通道」）。
-  const e2eAdminSeedEnabled = process.env.NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED === '1'
-  const handleBypassSignIn = async () => {
-    setErrorMessage(null)
-    setIsBypassLoading(true)
-    try {
-      // 旁路账号只在服务端显式开启 E2E/dev 播种时存在（NAVHUB_E2E_ADMIN_SEED=1，
-      // 生产不开启，见 apps/api/src/admin-seed.ts）；口令经构建期 env 注入，
-      // 与 playwright.config.ts 的 NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD 对齐。
-      const res = await signInWithPassword({
-        identifier: 'admin@navhub.local',
-        password: process.env.NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD ?? '',
-      })
+  // SEC-02：一键进入旁路已删除。旁路须把 E2E 管理员口令经 NEXT_PUBLIC_ 打进客户端包
+  // （playwright.config.ts 曾硬编码字面量口令并镜像进包），与 R49「生产无快捷通道」
+  // 及 client-hardcoded-credentials 守卫相违。E2E 管理员登录改走正常密码表单
+  // （e2e/helpers.ts signInAsAdmin），口令只从用例进程 env 取、不进包；
+  // 服务端播种见 apps/api/src/admin-seed.ts（只认 NAVHUB_E2E_ADMIN_PASSWORD）。
 
-      if (isSignInSuccess(res)) {
-        // 同上：软导航 + 刷新 RSC，避免硬导航白屏
-        router.push(callbackUrl)
-        router.refresh()
-      } else {
-        setIsBypassLoading(false)
-        const notice = describeSignInFailure(res)
-        // 快捷登录被拒 = 本机没开免密；其它原因（服务端配置/网络）照原样说清楚
-        setErrorMessage(notice.userInput ? '本地快捷登录未启用，请输入管理密码' : notice.message)
-      }
-    } catch (err) {
-      setIsBypassLoading(false)
-      setErrorMessage(describeSignInFailure({ status: NETWORK_FAILURE_STATUS }).message)
-      console.error('Bypass login error:', err)
-    }
-  }
-
-  // 3. GitHub OAuth 登录
+  // 2. GitHub OAuth 登录
   const handleGithubSignIn = async () => {
     setErrorMessage(null)
     setIsLoading(true)
@@ -186,7 +161,7 @@ function SignInContent() {
           {/* 年份由客户端时钟计算：客户端组件在 SSR 与 hydrate 各算一次，
               跨年边界（或时区差）会得到不同文本 → 水合文本不一致告警。
               年份是装饰性内容，单点抑制即可（改为挂载后计算会闪一下）。 */}
-          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
+          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 山羊胡 Team</span>
           <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
@@ -305,42 +280,6 @@ function SignInContent() {
                       )}
                     </Button>
                   </form>
-                  {/* E2E/dev 播种管理员快捷进入：仅构建期 env 开启时渲染，生产包无此入口（R49） */}
-                  {e2eAdminSeedEnabled && (
-                    <>
-                  <div className="relative my-3">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t border-border/60" />
-                    </div>
-                    <div className="relative flex justify-center text-[10px] uppercase">
-                      <span className="bg-card px-2 text-muted-foreground">
-                        本地单机 / 开发调试通道
-                      </span>
-                    </div>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleBypassSignIn}
-                    className="w-full h-11 text-xs border-dashed border-primary/40 text-primary hover:bg-primary/10 gap-1.5"
-                    disabled={isLoading || isBypassLoading}
-                  >
-                    {isBypassLoading ? (
-                      <>
-                        <Icons.spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        正在进入...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-3.5 w-3.5 text-primary" />
-                        以管理员身份一键进入 (快捷通道)
-                      </>
-                    )}
-                  </Button>
-                    </>
-                  )}
-
 
                 </TabsContent>
 

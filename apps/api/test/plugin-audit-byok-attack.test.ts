@@ -31,6 +31,9 @@ import { loadConfig } from "../src/config.ts";
 import { hashToken } from "../src/auth.ts";
 import { encryptGenericPayload, type PluginManifest } from "@navhub/core";
 
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 后必须重置模块注册表，防污染后续文件
+afterAll(() => { vi.resetModules(); });
+
 /** 攻击者端点命中计数：上架裁决中必须恒为 0 */
 let attackerHits = 0;
 let attackerBase = "";

@@ -106,8 +106,9 @@ export function consumeCsrfToken(token: string | null | undefined, identity: str
  * 哪些写操作必须叠加一次性 token（R06 敏感写操作清单）。
  *
  * 当前覆盖经 `/api/hub/*` 可达的备份恢复（`POST /api/backup/restore` 与
- * `/api/backup/restore/async`，scope=admin，全库覆盖）与直连端点
- * `POST /api/navigation/restore`（覆盖 navigation.json 并提交 GitHub）。
+ * `/api/backup/restore/async`，scope=admin，全库覆盖）、加密导出与密钥轮换
+ * （`POST /api/backup/export` 全库导出、`POST /api/backup/rewrap` 口令轮换）
+ * 与直连端点 `POST /api/navigation/restore`（覆盖 navigation.json 并提交 GitHub）。
  * 预演（`?dryRun=true`）同样要 token：它与真恢复走同一条 handler，
  * 只靠 query 区分，不值得为「读多写少」留一个同路径的例外口子。
  *
@@ -121,6 +122,7 @@ export function requiresCsrfToken(cleanPath: string[], method: string): boolean 
   if (m !== 'POST' && m !== 'PUT' && m !== 'PATCH' && m !== 'DELETE') return false
   if (cleanPath.length < 2) return false
   if (cleanPath[0] === 'backup' && cleanPath[1] === 'restore') return true
+  if (cleanPath[0] === 'backup' && (cleanPath[1] === 'export' || cleanPath[1] === 'rewrap')) return true
   if (cleanPath[0] === 'navigation' && cleanPath[1] === 'restore') return true
   return false
 }

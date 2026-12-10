@@ -17,6 +17,7 @@ DELETE /api/trash/{id} | 回收站彻底清除；破坏性且依赖前置状态�
 POST /api/admin/maintenance/checkpoint | 运维动作（WAL 检查点），契约测试不触碰存储引擎
 POST /api/admin/maintenance/optimize | 运维动作（索引重建），契约测试不执行
 POST /api/admin/maintenance/vacuum | 全库 VACUUM，契约测试严禁执行
+POST /api/admin/maintenance/backups/restore | 物理恢复暂存需真实备份清单前置且会写 .restore-pending 暂存件；scheduled-backup-dual.test.ts 用 BackupRestoreStageResponse.safeParse 校验真实暂存回执
 PUT /api/storage | 存储写入需要真实对象存储与资产二进制，在 storage 路由用例覆盖
 DELETE /api/storage | 存储删除同上，且不可回滚
 POST /api/site/asset | 品牌资产上传需真实图片二进制与服务端复验，在 retention-admin 用例覆盖（真 PNG 上传全链路）
@@ -121,7 +122,13 @@ POST /api/news | 快讯人工投稿需签名身份前置且写 news_items 表；
 POST /api/admin/news/{id}/review | 审核流需 pending 前置与 admin 令牌；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 approve/reject/幂等响应
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
+POST /api/sites/decision-batch | 批量站点决策回执；由 site-decision-batch.test.ts 走真实 HTTP 校验，在本文件执行会改变站点决策状态
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活
 POST /api/admin/sites/{id}/screenshot | screenshots.test.ts 上传真 JPEG 校验回执（screenshotKey/bytes/宽高）并读回资产字节；需构造图片前置状态
 POST /api/admin/sites/{id}/screenshot/failure | screenshots.test.ts 校验失败登记回执（failures/attempts）且 screenshotKey 保持 null
 DELETE /api/admin/sites/{id}/screenshot | screenshots.test.ts 校验删除后 key 清空、资产 404、登记行删除；破坏性且依赖上传前置状态
+
+# —— 采集审核（P1-2 线B：crawl-p12b.test.ts 已用 zod schema 校验真实响应）——
+POST /api/admin/crawl/moderation-gold-cases/{id}/claim | crawl-p12b.test.ts 用 CrawlModerationGoldClaimResponse.safeParse 校验真实领取回执；需双标注身份与金标样本前置状态
+POST /api/admin/crawl/moderation-evaluate | crawl-p12b.test.ts 用 CrawlModerationEvaluateResponse.safeParse 校验真实评测回执；需 gold_ready 金标与模型桩，契约测试不跑模型调用
+POST /api/admin/crawl/moderation-run | crawl-p12b.test.ts 用 CrawlModerationRunResponse.safeParse 校验 202 入队回执；入队会写 jobs 表并可能被执行器消费

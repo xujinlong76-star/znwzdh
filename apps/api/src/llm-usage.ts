@@ -27,14 +27,14 @@ import { resolveLlmPrice } from "./llm-prices.ts";
 
 export interface CallLlmOptions {
   scenario: "copilot" | "ai_chat" | "canvas" | "health_audit" | "config_test" | "enrich" | "ask_collection" | string;
-  identity?: string | null;
+  identity?: string | null | undefined;
   messages: ChatMessage[];
-  temperature?: number;
-  maxTokens?: number;
-  json?: boolean;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
+  json?: boolean | undefined;
   tools?: unknown[];
   toolChoice?: unknown;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   /** 单次调用的超时时间（毫秒），未指定时使用 provider.timeoutMs */
@@ -43,7 +43,7 @@ export interface CallLlmOptions {
    * 端到端截止时间点（`Date.now()` 毫秒）。含备用池轮换在内的全部尝试
    * 共享这一个预算；耗尽即失败，见 packages/ai/src/deadline.ts 的说明。
    */
-  deadlineAt?: number;
+  deadlineAt?: number | undefined;
   /**
    * 备用池轮换退避的接缝（默认真实等待 + `Math.random` 抖动）。
    * 与 `fetchImpl` 同类的注入点，供守卫测试断言等待行为而不测墙钟。
@@ -95,6 +95,16 @@ export interface LlmResponseCachePolicy {
   scope: "shared" | "identity";
 }
 
+/**
+ * ask_collection（问问我的收藏）刻意不在此表登记（P1-1 线A 1a 缓存策略登记）：
+ * 它走 callLlmStream 流式路径，流式调用不查响应缓存（CallLlmStreamOptions
+ * 已在类型层剔除 responseCache）；且输入含用户收藏候选块与备注，是强用户域
+ * 数据。若将来给它开缓存，必须 identity 分键（scope: "identity"）且候选块
+ * 哈希进键——候选块在 system 消息里，llmResponseCacheKey 的 messages 哈希
+ * 天然覆盖，但开缓存前须有测试证明「收藏变更后不喂旧答案、不同用户不串」。
+ * 此登记由 llm-response-cache.test.ts 的守卫锁定：ask_collection 出现在此表
+ * 即红，防无意间给流式场景开缓存。
+ */
 export const LLM_RESPONSE_CACHE_POLICIES: Record<string, LlmResponseCachePolicy> = {
   // 候选站随目录变化，TTL 取下限；需求文本是用户自拟 → identity 分键
   ai_find: { ttlMs: 10 * 60_000, scope: "identity" },
@@ -267,10 +277,10 @@ export interface LlmRetryPlan {
  *     的请求都放不下时，等下去只会把失败推迟到用户已经离开之后。
  */
 export function planLlmRetryWait(input: {
-  retryAfterMs?: number;
+  retryAfterMs?: number | undefined;
   /** 本次请求内已失败的候选数（从 1 开始） */
   failures: number;
-  deadlineAt?: number;
+  deadlineAt?: number | undefined;
   now?: number;
   random?: () => number;
 }): LlmRetryPlan {
@@ -746,4 +756,5 @@ export function createEnrichLlmCall(
       // 错误被 enrichUrl 捕获后降级启发式（免费答案不陪额度一起被降级）
       cacheOnly: opts.cacheOnly,
     });
+
 }

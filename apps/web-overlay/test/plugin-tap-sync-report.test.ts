@@ -64,7 +64,8 @@ const route = [
 ]
   .map((f) => repoFile(f))
   .join('\n')
-const client = overlayFile('src/lib/navhub-api.ts')
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/ecosystem.ts，读入口+子模块合并源码，断言意图不变。
+const client = overlayFile('src/lib/navhub-api.ts') + overlayFile('src/lib/navhub-api/ecosystem.ts')
 const modal = overlayFile('src/components/plugins/plugin-taps-modal.tsx')
 
 /** 服务端在 sync 响应里回传的台账字段 */
@@ -109,6 +110,26 @@ describe('订阅源同步台账：服务端报了，客户端与界面都得接�
     // 已存在同名只是跳过：市场里的旧条目内容不会被本源覆盖
     expect(route).toContain('skippedDuplicate += 1')
     expect(route).not.toContain('updatePlugin(manifest')
+  })
+
+  it('同步失败进弹窗内持久错误，不只靠瞬态 toast', () => {
+    // toast 约 4 秒就消失：失败原因必须留在对应订阅源行内（与 addError 同范式）。
+    // 2026-12-09 CI 实证：只靠 toast 时断言窗口错过即整链路假红，管理员同理看不到失败原因。
+    expect(modal).toContain('const [syncError, setSyncError]')
+    const handler = modal.slice(modal.indexOf('const handleSync'))
+    // 两条失败路径（ok:false 防御分支 + catch）都必须落持久错误：
+    // 只查「出现过」会被另一条顶替（变异验证实证），故按 catch 段单独断言。
+    const catchBlock = handler.slice(handler.indexOf('} catch (err) {'))
+    expect(catchBlock).toContain('setSyncError({ tapId: id, message: reason })')
+    expect(handler.split('setSyncError({ tapId: id, message: reason })').length - 1).toBeGreaterThanOrEqual(2)
+    expect(modal).toContain('data-testid="tap-sync-error"')
+    expect(modal).toContain('同步失败：{syncError.message}')
+    // 200 + ok:false 不许静默：防御分支同样落持久错误
+    expect(handler).toContain('同步订阅源失败：${reason}')
+  })
+
+  it('远端 200 但清单不是 JSON 时报人话原因，不漏引擎 SyntaxError', () => {
+    expect(route).toContain('订阅源清单不是有效的 JSON')
   })
 
   it('徽标的 N 是「本源在市场里可见的条数」，不是抓到的条数', () => {

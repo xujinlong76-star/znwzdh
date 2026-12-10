@@ -12,6 +12,9 @@
  *
  * 现在服务端逐因回传（searchesTruncated / searchesSkippedDuplicate / nextHistoryOffset /
  * favoritesSkippedMissingSite / settingsError / backupHistoryTruncated / 两个上限）。
+ * 导入实现已下沉 store 层（packages/store/src/repository/user-data-import.ts），
+ * 路由 me.ts 只做校验与回传；本文件的语义锚点随之分工：窗口/计数/上限钉实现文件，
+ * 字段回传与参数透传钉路由。
  * 本文件钉住的是**接线**：界面必须读这些字段、必须渲染出来、必须按它们切换语气，
  * 并且「继续导入剩余」真的把 offset 回填进请求——闸门代码不许没人调用。
  */
@@ -53,6 +56,10 @@ function codeOnly(source: string): string {
 
 const page = overlayFile('src/app/me/data/page.tsx')
 const route = repoFile('apps/api/src/routes/me.ts')
+/** 导入实现（窗口 clamp / 跳过计数 / 截断标记 / 导入上限的语义落点） */
+const importImpl = repoFile('packages/store/src/repository/user-data-import.ts')
+/** 导出上限常量落点（与导入上限做数值对比用） */
+const exportLimits = repoFile('packages/store/src/repository/user-data.ts')
 
 /** 服务端为「恢复了多少 / 为什么没恢复全」回传的字段 */
 const REPORT_FIELDS = [
@@ -102,8 +109,9 @@ describe('「继续导入剩余」必须真的接着上一窗口往下导', () =
 
   it('服务端用 searchHistoryOffset 决定窗口，并 clamp 到备份长度', () => {
     expect(route).toContain('searchHistoryOffset: z.number().int().min(0)')
-    expect(route).toContain('Math.min(parsed.data.searchHistoryOffset ?? 0, rawHistoryList.length)')
-    expect(route).toContain('rawHistoryList.slice(windowStart, windowStart + HISTORY_IMPORT_CAP)')
+    expect(route).toContain('searchHistoryOffset: parsed.data.searchHistoryOffset')
+    expect(importImpl).toContain('Math.min(payload.searchHistoryOffset ?? 0, rawHistoryList.length)')
+    expect(importImpl).toContain('rawHistoryList.slice(windowStart, windowStart + HISTORY_IMPORT_CAP)')
   })
 })
 
@@ -114,12 +122,12 @@ describe('语气随台账切换，不再保证无法验证的结果', () => {
   })
 
   it('站点已下架与已收藏分开说', () => {
-    expect(route).toContain('favoritesSkippedMissingSite += 1')
+    expect(importImpl).toMatch(/if \(!validSites\.has\(fav\.siteId\)\) \{\s*result\.favoritesSkipped \+= 1;\s*result\.favoritesSkippedMissingSite \+= 1;/)
     expect(page).toContain('importResult.favoritesSkipped - importResult.favoritesSkippedMissingSite')
   })
 
   it('0 条导入要能解释成「账户里已有」，而不是让人以为备份是空的', () => {
-    expect(route).toContain('searchesSkippedDuplicate += 1')
+    expect(importImpl).toMatch(/if \(!q \|\| existingQueries\.has\(q\.toLowerCase\(\)\)\) \{\s*result\.searchesSkippedDuplicate \+= 1;/)
     expect(page).toContain('importResult.searchesSkippedDuplicate')
   })
 
@@ -139,7 +147,7 @@ describe('语气随台账切换，不再保证无法验证的结果', () => {
   })
 
   it('备份本身被导出侧截断过时，界面把这句话带到', () => {
-    expect(route).toContain('const backupHistoryTruncated =')
+    expect(importImpl).toMatch(/result\.backupHistoryTruncated =\s*!Array\.isArray\(payload\.searchHistory\) && Boolean\(payload\.searchHistory\?\.truncated\);/)
     expect(page).toContain('importResult.backupHistoryTruncated')
     expect(page).toContain('importResult.historyExportLimit')
   })
@@ -154,9 +162,11 @@ describe('语气随台账切换，不再保证无法验证的结果', () => {
 
 describe('上限口径：导入侧必须容得下导出侧产出的备份', () => {
   it('历史导入上限不高于导出上限，且由服务端回传', () => {
-    expect(route).toMatch(/const HISTORY_IMPORT_CAP = (\d+);/)
-    const cap = Number(route.match(/const HISTORY_IMPORT_CAP = (\d+);/)![1])
+    expect(importImpl).toMatch(/export const HISTORY_IMPORT_CAP = (\d+);/)
+    const cap = Number(importImpl.match(/export const HISTORY_IMPORT_CAP = (\d+);/)![1])
+    const exportLimit = Number(exportLimits.match(/export const EXPORT_HISTORY_LIMIT = (\d+);/)![1])
     expect(cap).toBeGreaterThan(0)
+    expect(cap).toBeLessThanOrEqual(exportLimit)
     expect(route).toContain('historyImportCap: HISTORY_IMPORT_CAP')
     expect(route).toContain('.max(EXPORT_HISTORY_LIMIT)')
   })

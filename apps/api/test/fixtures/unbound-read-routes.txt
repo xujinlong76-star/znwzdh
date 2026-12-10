@@ -26,6 +26,8 @@ GET /api/assets/icon
 GET /api/assets/screenshots/{file}
 # DS1204-B9：better-auth 通配处理器，响应形状随子路径（sign-in/sign-up/get-session…）变化，
 # 无法用单份 JSON schema 承诺；会话读取已单独绑定 GET /api/auth-nh/session
+HEAD /api/auth-nh/session
+HEAD /api/auth/*
 GET /api/backup/restore/status/{jobId}
 GET /api/categories/skos
 GET /api/categories/{id}/related
@@ -134,7 +136,6 @@ HEAD /api/admin/dashboard/security
 HEAD /api/admin/dashboard/stream
 HEAD /api/admin/health/trend
 HEAD /api/admin/link-health
-HEAD /api/admin/maintenance/backups
 HEAD /api/admin/maintenance/status
 HEAD /api/admin/notifications
 HEAD /api/admin/notifications/deliveries
@@ -152,8 +153,6 @@ HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
 HEAD /api/assets/screenshots/{file}
-HEAD /api/auth-nh/session
-HEAD /api/auth/*
 HEAD /api/backup/restore/status/{jobId}
 HEAD /api/brief/history
 HEAD /api/brief/today
@@ -265,7 +264,6 @@ HEAD /api/sites/duplicates
 HEAD /api/sites/{id}
 HEAD /api/sites/{id}/archive
 HEAD /api/sites/{id}/collections
-HEAD /api/sites/{id}/decision
 HEAD /api/sites/{id}/facets
 HEAD /api/sites/{id}/graph
 HEAD /api/sites/{id}/relations
@@ -337,7 +335,7 @@ GET /api/me/scene-favorites
 HEAD /api/me/scene-favorites
 GET /api/scenes/g/{id}
 HEAD /api/scenes/g/{id}
-GET /api/scenes/submissions/mine
-HEAD /api/scenes/submissions/mine
 
-# ---- better-auth 会话端点（ADR-0012 P2）：治理字段形状已由 apps/api/test/auth-better-http.test.ts 逐字段锁定，无独立响应契约，待补 schema 后删除 ----
+HEAD /api/admin/maintenance/backups
+HEAD /api/scenes/submissions/mine
+HEAD /api/sites/{id}/decision

@@ -3,7 +3,7 @@
  *
  * 业务路由已按域拆分至 ./routes/*.ts（升级改造方案 P1-3：原 2600+ 行单体按域拆为
  * 24 个路由插件 + shared/metrics，行为逐字节一致，OpenAPI 由 onRoute hook 同源收集，
- * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 59 个路由插件，截至 2026-11-14）。
+ * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -241,8 +241,6 @@ const SCOPE_DEFAULT_ALLOWLIST: ReadonlySet<string> = new Set([
   "GET /api/vault/sync",
   "PUT /api/vault/sync",
   "DELETE /api/vault/sync",
-  // 导入信封拉取：handler 内 identityTrusted 闸（与 GET /api/vault/sync 同口径）
-  "GET /api/vault/import-sync",
 ]);
 
 /**

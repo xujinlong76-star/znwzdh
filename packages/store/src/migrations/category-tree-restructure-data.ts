@@ -256,3 +256,76 @@ export const CATEGORY_TREE_REMOVED_ROOT_SLUGS: readonly string[] = [
   "public-services",
   "gaming-and-esports",
 ];
+
+/**
+ * 47 叶安置表（2026-12-07，19→14 合并的执行口径）。
+ *
+ * 来源：docs/SITE-CATEGORY-TREE-2026-12-02.md §1.3 的搬运规则（整根搬运，
+ * 唯 `ai-safety-and-alignment` 例外挂 AI 工具）+ 本文件逐叶展开。
+ * 逐叶依据见 docs/category-registry-placement-2026-12-07.md。
+ * 迁移用它在删根之前先把 47 叶改 parent_id（否则删根守卫恒不命中）；
+ * 播种用注册表本身收敛，不依赖本表。
+ */
+export interface CategoryLeafMove {
+  /** 被并根下的叶子 slug */
+  leaf: string;
+  /** 现父级（被并根） */
+  from: string;
+  /** 目标父级（合并根） */
+  to: string;
+}
+
+export const CATEGORY_TREE_LEAF_MOVES: readonly CategoryLeafMove[] = [
+  // 运维与安全 10 叶：9 叶 → 后端与云，AI 安全与对齐 → AI 工具
+  { leaf: "gateway-and-traffic", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "observability-and-monitoring", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "ci-cd-and-releases", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "app-and-key-security", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "ai-safety-and-alignment", from: "devops-and-security", to: "ai-tools" },
+  { leaf: "testing-and-load", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "network-and-speedtest", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "backup-and-recovery", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "passwords-and-privacy", from: "devops-and-security", to: "backend-and-cloud" },
+  { leaf: "sre-and-postmortem", from: "devops-and-security", to: "backend-and-cloud" },
+  // 数据与分析 6 叶 → 后端与云
+  { leaf: "bi-and-reporting", from: "data-and-analytics", to: "backend-and-cloud" },
+  { leaf: "data-visualization", from: "data-and-analytics", to: "backend-and-cloud" },
+  { leaf: "product-analytics", from: "data-and-analytics", to: "backend-and-cloud" },
+  { leaf: "data-collection", from: "data-and-analytics", to: "backend-and-cloud" },
+  { leaf: "data-integration-etl", from: "data-and-analytics", to: "backend-and-cloud" },
+  { leaf: "seo-and-growth", from: "data-and-analytics", to: "backend-and-cloud" },
+  // 学术科研 7 叶 → 学习成长
+  { leaf: "literature-search", from: "academic-research", to: "learning-growth" },
+  { leaf: "fact-checking", from: "academic-research", to: "learning-growth" },
+  { leaf: "paper-writing", from: "academic-research", to: "learning-growth" },
+  { leaf: "academic-community", from: "academic-research", to: "learning-growth" },
+  { leaf: "research-management", from: "academic-research", to: "learning-growth" },
+  { leaf: "open-access", from: "academic-research", to: "learning-growth" },
+  { leaf: "academic-conferences", from: "academic-research", to: "learning-growth" },
+  // 游戏电竞 11 叶 → 影音娱乐
+  { leaf: "game-platforms", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "console-and-cloud-gaming", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "mobile-game-channels", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "esports-events", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "gaming-media", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "game-wikis-and-data", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "gaming-community", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "engines-and-tools", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "game-art-assets", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "indie-games", from: "gaming-and-esports", to: "entertainment" },
+  { leaf: "game-conventions", from: "gaming-and-esports", to: "entertainment" },
+  // 公共服务 13 叶 → 消费生活
+  { leaf: "government-affairs", from: "public-services", to: "consumer-life" },
+  { leaf: "weather-and-environment", from: "public-services", to: "consumer-life" },
+  { leaf: "justice-and-law", from: "public-services", to: "consumer-life" },
+  { leaf: "healthcare", from: "public-services", to: "consumer-life" },
+  { leaf: "social-security-and-housing-fund", from: "public-services", to: "consumer-life" },
+  { leaf: "household-and-entry-exit", from: "public-services", to: "consumer-life" },
+  { leaf: "market-regulation", from: "public-services", to: "consumer-life" },
+  { leaf: "mental-health", from: "public-services", to: "consumer-life" },
+  { leaf: "elderly-care", from: "public-services", to: "consumer-life" },
+  { leaf: "end-of-life-care", from: "public-services", to: "consumer-life" },
+  { leaf: "agriculture-and-rural", from: "public-services", to: "consumer-life" },
+  { leaf: "education-and-civic-services", from: "public-services", to: "consumer-life" },
+  { leaf: "charity-and-volunteering", from: "public-services", to: "consumer-life" },
+];

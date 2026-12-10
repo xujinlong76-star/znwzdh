@@ -17,14 +17,16 @@ export interface NavHubColdBackup {
     id: string;
     title: string;
     slug?: string;
-    description?: string | null;
+    // exactOptionalPropertyTypes 下显式带 undefined：导出侧直接透传
+    // Category.description（string | null | undefined），不做缺省省略。
+    description?: string | null | undefined;
     sort?: number;
   }>;
   sites: Array<{
     id: string;
     title: string;
     url: string;
-    description?: string | null;
+    description?: string | null | undefined;
     categoryId?: string | null;
     tags?: string[];
     icon?: string | null;
@@ -86,7 +88,7 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
     for (const site of catSites) {
       if (!site.url || !/^https?:\/\//i.test(site.url)) continue;
       const siteAddDate = Math.floor((site.createdAt || Date.now()) / 1000);
-      const siteIcon = (site as any).icon || site.iconKey || "";
+      const siteIcon = site.icon || site.iconKey || "";
       const iconAttr = siteIcon ? ` ICON="${escapeHtml(siteIcon)}"` : "";
       const tagsAttr = site.tags && site.tags.length > 0 ? ` TAGS="${escapeHtml(site.tags.join(","))}"` : "";
       lines.push(`        <DT><A HREF="${escapeHtml(site.url)}" ADD_DATE="${siteAddDate}"${iconAttr}${tagsAttr}>${escapeHtml(site.title)}</A>`);
@@ -104,7 +106,7 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
     for (const site of uncategorized) {
       if (!site.url || !/^https?:\/\//i.test(site.url)) continue;
       const siteAddDate = Math.floor((site.createdAt || Date.now()) / 1000);
-      const siteIcon = (site as any).icon || site.iconKey || "";
+      const siteIcon = site.icon || site.iconKey || "";
       const iconAttr = siteIcon ? ` ICON="${escapeHtml(siteIcon)}"` : "";
       const tagsAttr = site.tags && site.tags.length > 0 ? ` TAGS="${escapeHtml(site.tags.join(","))}"` : "";
       lines.push(`        <DT><A HREF="${escapeHtml(site.url)}" ADD_DATE="${siteAddDate}"${iconAttr}${tagsAttr}>${escapeHtml(site.title)}</A>`);
@@ -120,17 +122,20 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
 }
 
 /**
- * 打包 NavHub 全量冷备 JSON 字符串
+ * 冷备载荷（信封 v2 的 payload / v1 包的 categories+sites 本体）。
+ *
+ * 抽出来是为了让 v1 打包与 v2 信封共用同一份字段映射：两处各写一份
+ * map，字段口径迟早分叉（v1 带了某字段、v2 没带，恢复结果就不同）。
  */
-export function exportNavHubBackup(categories: Category[], sites: Site[]): string {
-  const backup: NavHubColdBackup = {
-    version: "1.0",
-    generator: "山羊胡 2026 Sovereign Backup Engine",
-    exportedAt: Date.now(),
+export function buildColdBackupPayload(
+  categories: Category[],
+  sites: Site[],
+): { categories: NavHubColdBackup["categories"]; sites: NavHubColdBackup["sites"] } {
+  return {
     categories: categories.map((c) => ({
       id: c.id,
       title: c.title,
-      slug: (c as any).slug || c.id,
+      slug: c.slug || c.id,
       description: c.description,
       sort: c.sort,
     })),
@@ -141,10 +146,27 @@ export function exportNavHubBackup(categories: Category[], sites: Site[]): strin
       description: s.description,
       categoryId: s.categoryId,
       tags: s.tags,
-      icon: (s as any).icon || s.iconKey || null,
+      icon: s.icon || s.iconKey || null,
       enabled: s.enabled,
       createdAt: s.createdAt,
     })),
+  };
+}
+
+/**
+ * 打包 NavHub 全量冷备 JSON 字符串（v1 旧格式）。
+ *
+ * 保留给兼容场景（旧工具链/测试夹具）；新导出走 backup-envelope.ts 的
+ * v2 信封（带完整性哈希与可选加密），恢复端双版本兼容。
+ */
+export function exportNavHubBackup(categories: Category[], sites: Site[]): string {
+  const payload = buildColdBackupPayload(categories, sites);
+  const backup: NavHubColdBackup = {
+    version: "1.0",
+    generator: "山羊胡 2026 Sovereign Backup Engine",
+    exportedAt: Date.now(),
+    categories: payload.categories,
+    sites: payload.sites,
     stats: {
       categoryCount: categories.length,
       siteCount: sites.length,

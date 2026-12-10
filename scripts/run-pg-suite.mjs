@@ -174,11 +174,21 @@ try {
 }
 if (provisionOnly) process.exit(0);
 
+/**
+ * 套件文件必须串行跑（--no-file-parallelism）：四个文件共用同一个 PG 库的
+ * public schema，而 pg-dialect 的 beforeAll 会全表 DELETE FROM events 等表
+ * 做干净起点。文件并行时这条清理可能落在 pg-null-site 的两投之间——第一投
+ * 落库后被清掉、第二投重新插入成功，幂等断言以「expected true to be false」
+ * 假红（PR #582 run 48372673939 实测；索引与 recordEvent 实现均无误，SQLite
+ * 同款用例 event-null-site-idempotency.test.ts 全绿）。共享可变库 + 全表清理
+ * 的套件没有并行资格，串行是根治，耗时仍在秒级。
+ */
 const res = spawnSync(
   process.execPath,
   [
     "node_modules/vitest/vitest.mjs",
     "run",
+    "--no-file-parallelism",
     "packages/store/test/pg-dialect.e2e.test.ts",
     "packages/store/test/rollup-pg.e2e.test.ts",
     "packages/store/test/llm-quota-reservation-pg.e2e.test.ts",

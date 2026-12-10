@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import AskView from './ask-view'
 
@@ -17,7 +18,19 @@ export const metadata: Metadata = {
 /**
  * 站内问答页：取 query 里的 q（最多 500 字）作初始问题。
  */
-export default async function AskPage({
+export default function AskPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  return (
+    <Suspense fallback={null}>
+      <AskBody searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function AskBody({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>

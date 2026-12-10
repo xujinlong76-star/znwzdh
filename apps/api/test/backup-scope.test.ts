@@ -73,6 +73,7 @@ describe("冷备导出权限", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("application/json");
-    expect(JSON.parse(res.body).version).toBe("1.0");
+    // P1-5 线A：导出为 v2 信封
+    expect(JSON.parse(res.body).schemaVersion).toBe(2);
   });
 });

@@ -149,6 +149,7 @@ export async function acquireNavShardLock(): Promise<() => void> {
 /** 首访播种分类（单分类短剧，三个工作区都 0 命中，见 settings spec 头注释） */
 export const FIRST_VISIT_SHORT_DRAMA_ID = 'reg-short-drama';
 const NAV_INDEX_PATH = 'src/navsphere/content/navigation-index.json';
+const NAV_DOC_PATH = 'src/navsphere/content/navigation.json';
 const navShardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}.json`;
 
 /**
@@ -157,6 +158,35 @@ const navShardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}
  * settings spec 的 beforeAll 与 degrade spec 的 afterAll（恢复）共用；
  * 写入幂等，可重复调用（自愈重播）。
  */
+/**
+ * 中枢直写后的 Web 缓存主动失效（2026-12-09 门槛①）。
+ *
+ * E2E 造数走中枢 `PUT /api/storage` 直写，不经 Web 写路径的
+ * `revalidateTag(HUB_CACHE_TAG)`；首页 'use cache' 的 60s 窗口
+ * 加再生成耗时会顶穿播种 45s 自证预算（CI 分片 4/4 实证：
+ * 种子导航在收敛窗口内未生效）。生产口径里中枢写库完成后由
+ * `/api/revalidate` 主动失效（该路由头注释即此用途），播种按
+ * 同一口径写后调用；断言与预算一字不改，收敛仍由首页 HTML
+ * 轮询自证。密钥只从环境读（playwright.config 每轮随机注入），
+ * 未配置时跳过（本地手起栈的旧行为，靠 60s 窗口收敛）。
+ */
+export async function revalidateWebCache(
+  req: APIRequestContext,
+  paths: string[] = ['/'],
+): Promise<void> {
+  const secret = (process.env.NAVHUB_REVALIDATE_SECRET || '').trim();
+  if (!secret) return;
+  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
+  const res = await req.post(`http://127.0.0.1:${webPort}/api/revalidate`, {
+    headers: { 'x-revalidate-secret': secret },
+    data: { paths },
+    // 慢机器上再验证触发的再生成可超默认 10s 请求超时（本地实证），
+    // 给足 30s 避免播种被请求超时直接打断。
+    timeout: 30_000,
+  });
+  expect(res.status(), `Web 缓存再验证失败: ${await res.text()}`).toBe(200);
+}
+
 export async function seedValidNavigation(req: APIRequestContext): Promise<void> {
   const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
   const base = `http://127.0.0.1:${apiPort}`;
@@ -174,7 +204,29 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
     return m ? Number(m[1]) : 424242;
   }
-  async function writeSeed(version: number) {
+  async function writeSeed(): Promise<number> {
+    // 整包文档与分片同写同一份单分类数据：并行站点写持续递增
+    // data_version 时，分片索引版本瞬间落后、目录读回落整包——整包
+    // 若仍是基线，首页恒含基线分类、120s 轮询永不收敛（2026-12-09
+    // CI 分片 4/4 实证）。整包先写（整包写会失效旧索引）、分片与
+    // 索引随后，任一读路径都只看到单分类。
+    const rd = await req.put(`${base}/api/storage`, {
+      data: {
+        path: NAV_DOC_PATH,
+        content: JSON.stringify({ navigationItems: [cat], replacementHistory: [] }),
+        // 单分类整包是合法的大规模缩水：带二阶段确认参数过缩水守卫
+        // （守卫的 retryWith 口径；expectedCount 必须等于本次真实站点数，
+        // 2026-12-09 CI 分片 4/4 实证未带参数被 409 拦下）。
+        confirmLargeDeletion: true,
+        expectedCount: itemCount,
+      },
+    });
+    expect(rd.status(), `整包种子写入失败: ${await rd.text()}`).toBe(200);
+    // 整包写同步站点表会递增 data_version：分片版本必须在整包写
+    // 之后取，且索引必须与分片用同一版本——分开取会撕裂
+    // （index v2 / shard v1），目录读校验不过恒回落整包
+    // （2026-12-09 CI 分片 4/4 实证：整包同写后仍不收敛）。
+    const version = await currentNavVersion();
     const shard = {
       kind: 'navhub-navigation-cat',
       sourceVersion: version,
@@ -187,11 +239,12 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
       data: { path: navShardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
     });
     expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
+    return version;
   }
-  await writeSeed(await currentNavVersion());
+  const seedVersion = await writeSeed();
   const idx = {
     kind: 'navhub-navigation-index',
-    sourceVersion: await currentNavVersion(),
+    sourceVersion: seedVersion,
     totalItems: itemCount,
     categories: [
       { id: SHORT_DRAMA_ID, title: cat.title, shardPaths: [navShardPath(SHORT_DRAMA_ID)], itemCount },
@@ -202,6 +255,7 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
     data: { path: NAV_INDEX_PATH, content: JSON.stringify(idx) },
   });
   expect(ri.status(), `索引写入失败: ${await ri.text()}`).toBe(200);
+  await revalidateWebCache(req);
   const back = await req.get(`${base}/api/storage?path=${encodeURIComponent(NAV_INDEX_PATH)}`);
   expect(back.status()).toBe(200);
   expect(await back.text()).toContain('navhub-navigation-index');
@@ -212,34 +266,70 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   expect(await backShard.text()).toContain('navhub-navigation-cat');
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const homeUrl = `http://127.0.0.1:${webPort}/`;
-  const deadline = Date.now() + 120_000;
+  // 收敛预算 240s（与下方断言文案一致）：并行整包写会反复失效分片
+  // 索引并把基线快照写回 DB（丢失更新复活），120s 内可能等不到
+  // 写者间隙（2026-12-09 CI 分片 4/4 实证：120s 超限、beforeAll
+  // 整体失败）。重播间隔 5s，写者间隙一出现即收敛；超限仍早报真因。
+  const deadline = Date.now() + 240_000;
   let homeHtml = '';
   let lastReassert = 0;
   for (;;) {
-    const home = await req.get(homeUrl);
+    // 首页再生成在慢机器上可超默认 10s 请求超时，超时会直接抛错中断
+    // 播种轮询（本地实证）；给足 30s，轮询总预算仍由 deadline 控制。
+    const home = await req.get(homeUrl, { timeout: 30_000 });
     homeHtml = await home.text();
     if (
       home.status() === 200 &&
       homeHtml.includes(`id="${SHORT_DRAMA_ID}"`) &&
+      // 单分类种子生效的硬证据：基线独有分类必须不在场。只查短剧在场
+      // 不够——分片索引被并行整包写失效后首页回落整包读，整包基线同样
+      // 含短剧且非 degraded，旧判据会误判种子已生效（2026-12-09 CI
+      // 分片 1/2、2/4 实证：种子「成功」但首页满是基线分类，AC-3.2/3.3
+      // 空态分支进不去）。
+      !homeHtml.includes('id="reg-ai-tools"') &&
       !homeHtml.includes('导航数据暂时取不到')
     ) {
       break;
     }
     if (Date.now() >= deadline) break;
-    if (Date.now() - lastReassert >= 10_000) {
+    if (Date.now() - lastReassert >= 5_000) {
       lastReassert = Date.now();
-      const v = await currentNavVersion();
-      await writeSeed(v);
-      await req.put(`${base}/api/storage`, {
-        data: { path: NAV_INDEX_PATH, content: JSON.stringify({ ...idx, sourceVersion: v }) },
+      // 重断言只重写分片+索引，不再整包写：整包写会先删索引再同步
+      // 站点表（1600+ 站点的全量对齐耗时数秒），Data Cache 的后台
+      // 再验证 fetch 恰落在这个「索引缺失」窗口时条目被写成 null，
+      // 目录读回落整包读到写前基线快照——5s 周期与窗口同频共振，
+      // 收敛永不发生（2026-12-09 本地探针实证：索引/分片/整包三面
+      // 均为单分类时首页仍恒基线）。分片+索引是 KV 直写、无删除
+      // 窗口，后台再验证任何时刻取到的都是单分类索引。
+      const rs = await req.put(`${base}/api/storage`, {
+        data: {
+          path: navShardPath(SHORT_DRAMA_ID),
+          content: JSON.stringify({
+            kind: 'navhub-navigation-cat',
+            sourceVersion: seedVersion,
+            categoryId: SHORT_DRAMA_ID,
+            page: 1,
+            pageCount: 1,
+            category: cat,
+          }),
+        },
       });
+      expect(rs.status(), `分片重断言失败: ${await rs.text()}`).toBe(200);
+      await req.put(`${base}/api/storage`, {
+        data: { path: NAV_INDEX_PATH, content: JSON.stringify(idx) },
+      });
+      await revalidateWebCache(req);
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
   expect(
     homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
-    '播种后 120 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
+    '播种后 240 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
   ).toBe(true);
+  expect(
+    homeHtml.includes('id="reg-ai-tools"'),
+    '播种后首页仍含基线分类 reg-ai-tools（单分类索引未生效，首页在回落整包读）',
+  ).toBe(false);
   expect(
     homeHtml.includes('导航数据暂时取不到'),
     '播种后首页仍是 degraded 态（导航读仍在回退构建期基线）',
@@ -261,46 +351,61 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
     const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
     return m ? Number(m[1]) : 424242;
   }
-  const version = await currentNavVersion();
-  const categories = [];
-  let totalItems = 0;
-  for (const cat of baseline.navigationItems) {
-    const itemCount =
-      (cat.items?.length || 0) +
-      (cat.subCategories || []).reduce((n, s) => n + (s.items?.length || 0), 0);
-    totalItems += itemCount;
-    const rs = await req.put(`${base}/api/storage`, {
+  // 写一整套基线分片+索引（sourceVersion 与写入时刻的 data_version 对齐）。
+  // 并行用例写站点/整包会持续递增 data_version：版本一前进，本套分片
+  // 即整体落后，读路径回 null 回落整包（整包此时可能是别的播种），
+  // 基线 section 永不出现（2026-12-09 CI 分片 3/4 实证）。与
+  // seedValidNavigation 同口径：轮询中每 10s 以新版本重写整套自愈。
+  async function writeBaseline(version: number): Promise<void> {
+    // 与 seedValidNavigation 对称：整包基线先写回，任一读路径
+    // （分片或整包回落）都看到完整基线，不给后续用例留单分类整包。
+    const rd = await req.put(`${base}/api/storage`, {
+      data: { path: NAV_DOC_PATH, content: JSON.stringify(baseline) },
+    });
+    expect(rd.status(), `基线整包写入失败: ${await rd.text()}`).toBe(200);
+    const categories = [];
+    let totalItems = 0;
+    for (const cat of baseline.navigationItems) {
+      const itemCount =
+        (cat.items?.length || 0) +
+        (cat.subCategories || []).reduce((n, s) => n + (s.items?.length || 0), 0);
+      totalItems += itemCount;
+      const rs = await req.put(`${base}/api/storage`, {
+        data: {
+          path: navShardPath(cat.id),
+          content: JSON.stringify({
+            kind: 'navhub-navigation-cat',
+            sourceVersion: version,
+            categoryId: cat.id,
+            page: 1,
+            pageCount: 1,
+            category: cat,
+          }),
+        },
+      });
+      expect(rs.status(), `基线分片写入失败 ${cat.id}: ${await rs.text()}`).toBe(200);
+      categories.push({ id: cat.id, title: cat.title, shardPaths: [navShardPath(cat.id)], itemCount });
+    }
+    const ri = await req.put(`${base}/api/storage`, {
       data: {
-        path: navShardPath(cat.id),
+        path: NAV_INDEX_PATH,
         content: JSON.stringify({
-          kind: 'navhub-navigation-cat',
+          kind: 'navhub-navigation-index',
           sourceVersion: version,
-          categoryId: cat.id,
-          page: 1,
-          pageCount: 1,
-          category: cat,
+          totalItems,
+          categories,
+          replacementHistory: [],
         }),
       },
     });
-    expect(rs.status(), `基线分片写入失败 ${cat.id}: ${await rs.text()}`).toBe(200);
-    categories.push({ id: cat.id, title: cat.title, shardPaths: [navShardPath(cat.id)], itemCount });
+    expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
+    await revalidateWebCache(req);
   }
-  const ri = await req.put(`${base}/api/storage`, {
-    data: {
-      path: NAV_INDEX_PATH,
-      content: JSON.stringify({
-        kind: 'navhub-navigation-index',
-        sourceVersion: version,
-        totalItems,
-        categories,
-        replacementHistory: [],
-      }),
-    },
-  });
-  expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
+  await writeBaseline(await currentNavVersion());
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 45_000; // round25：收敛正常远快于此，超限早报真因
   let homeHtml = '';
+  let lastReassert = 0;
   for (;;) {
     const home = await req.get(`http://127.0.0.1:${webPort}/`);
     homeHtml = await home.text();
@@ -312,6 +417,10 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
       break;
     }
     if (Date.now() >= deadline) break;
+    if (Date.now() - lastReassert >= 10_000) {
+      lastReassert = Date.now();
+      await writeBaseline(await currentNavVersion());
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
   expect(
@@ -352,25 +461,50 @@ export async function restoreBaselineWithRetry(req: APIRequestContext): Promise<
   console.error('基线恢复重试 3 次仍失败，读者侧 ensureBaselineHome 将兜底:', lastErr);
 }
 
-export async function loginViaAdmin(page: Page): Promise<void> {
-  await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
-  // 首访冷编译预热：宽预算、失败不致命（可能已编译过）
-  await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
-  if (page.url().includes('/auth/signin')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
-    await expect(bypassBtn).toBeVisible({ timeout: 30_000 });
-    await bypassBtn.click();
-    /**
-     * 冷编译时服务端 action 会排队：点下去之后 URL 可能几十秒不动，
-     * 只等标题会把「点了没反应」和「还在编译」混为一谈。先等 URL 离开
-     * signin，确实没动再点一次——避免全量套件里那一两次偶发失败。
-     */
-    const navigated = await page
-      .waitForURL((url) => !url.pathname.startsWith('/auth/signin'), { timeout: 60_000 })
+/**
+ * 管理员表单登录（SEC-02）：登录页一键进入旁路已删除（旁路须把口令打进客户端包）。
+ * 口令只从用例进程 env 取（playwright.config.ts：CI secret / 本地 env，未提供时
+ * 每轮随机生成并与服务端播种共用同一值）；口令只在表单内填写、不进客户端包。
+ * 邮箱为播种管理员固定身份（apps/api/src/admin-seed.ts E2E_ADMIN_EMAIL）。
+ */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  const password = process.env.NAVHUB_E2E_ADMIN_PASSWORD;
+  if (!password) {
+    throw new Error(
+      'NAVHUB_E2E_ADMIN_PASSWORD 未提供：E2E 管理员播种与表单登录共用此口令（见 playwright.config.ts）',
+    );
+  }
+  await page.locator('#username').fill('admin@navhub.local');
+  await page.locator('#password').fill(password);
+  // 冷编译/水合竞态下提交点击可能被吞（按钮仍显示「登 录」），此时再点一次；
+  // 已在验证中（按钮变「验证凭证中...」）则只等 URL，避免重复提交。
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const submit = page.getByRole('button', { name: '登 录' });
+    if (await submit.isEnabled({ timeout: 5_000 }).catch(() => false)) {
+      await submit.click({ timeout: 10_000 }).catch(() => {});
+    }
+    const left = await page
+      .waitForURL(
+        (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
+        { timeout: 60_000 },
+      )
       .then(() => true)
       .catch(() => false);
-    if (!navigated && (await bypassBtn.isVisible().catch(() => false))) {
-      await bypassBtn.click();
+    if (left) return;
+  }
+  throw new Error('管理员表单登录提交后仍未离开登录页（口令错或服务端未播种，见 admin-seed.ts）');
+}
+
+export async function loginViaAdmin(page: Page): Promise<void> {
+  await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
+  // 首访冷编译预热：宽预算、失败不致命（可能已编译过）。load 事件可能被
+  // SSE 长连接拖住不触发，预算压到 15s 避免烧穿用例超时（本地 prod 实证）
+  await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => {});
+  if (page.url().includes('/auth/signin')) {
+    await signInAsAdmin(page);
+    // 管理后台登录默认回 /admin 仪表盘（不带 callback）：显式回 tokens 页再验标题
+    if (!page.url().includes('/admin/tokens')) {
+      await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
     }
     await expect(
       page.locator('main#main-content h1').filter({ hasText: 'API Token 访问凭据管理' }),
@@ -395,11 +529,12 @@ export async function awaitContentReady(
 }
 
 /**
- * 进入管理区（登录旁路 + 回跳等待），不等待任何页面内容。
+ * 进入管理区（表单登录 + 回跳等待），不等待任何页面内容。
  * admin-token / admin-dashboard / admin-jobs / plugin-market 四个 spec 此前
  * 各写一份内联副本，D3 收口统一到这里。
  *
- * 与 loginViaAdmin 同源的强化：bypass 按钮给足冷编译预算——
+ * SEC-02：一键进入旁路已删除，登录改走正常密码表单（signInAsAdmin）。
+ * 与 loginViaAdmin 同源的强化：提交按钮给足冷编译预算——
  * 10s/15s 在本机 dev 首编译时不够，报错完全不指因。
  */
 export async function enterAdminArea(
@@ -409,29 +544,16 @@ export async function enterAdminArea(
 ): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   if (page.url().includes('/auth/signin') || page.url().includes('/login')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
-    await expect(bypassBtn).toBeVisible({ timeout: 30_000 });
-    // 水合竞态：domcontentloaded 后按钮已由 SSR 渲染可见，但 React 尚未挂载
-    // 点击行为——点了等于没点（实测 waitForURL 只观察到一条「跳去 signin」的
-    // 导航后静止）。短窗探测 + 二次点击兜底；跳转确认用 commit 而非 load
-    // （重载机器上完整 load 会吞测试预算）。
-    // 2026-12-05 gate1 集成补记：点击后按钮变「正在进入...」且 disabled，
-    // sign-in + /admin 首编译在慢机上可超过 15s；此时按原名再 click 必然
-    // 10s 超时（按钮已改名）。改为：单次等待给足 90s；仍未离开且按钮已
-    // 恢复原名（说明上次点击被水合吞掉）才二次点击。
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const enabled = await bypassBtn.isEnabled().catch(() => false);
-      if (enabled) await bypassBtn.click().catch(() => {});
-      const left = await page
-        .waitForURL(
-          (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
-          { timeout: 60_000, waitUntil: 'commit' },
-        )
-        .then(() => true)
-        .catch(() => false);
-      if (left) return;
+    // 表单登录（SEC-02）：一键进入旁路已删除，见 signInAsAdmin。
+    await signInAsAdmin(page);
+    await page.waitForURL(
+      (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
+      { timeout, waitUntil: 'commit' },
+    );
+    // 管理后台登录默认回 /admin 仪表盘（不带 callback）：显式回目标页
+    if (!page.url().includes(path)) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
     }
-    throw new Error(`登录旁路两次点击后仍未离开登录页：${path}`);
   }
 }
 
@@ -457,7 +579,7 @@ export async function gotoAdminPage(
  * 下纯等待不滚动时揭示可能长时间不推进，固定等待会假红——滚动是真实
  * 用户行为，不改变任何断言面。
  */
-export async function revealHomeSections(page: Page, timeout = 40_000): Promise<void> {
+export async function revealHomeSections(page: Page, timeout = 25_000): Promise<void> {
   const deadline = Date.now() + timeout;
   let bottomHits = 0;
   for (;;) {
@@ -477,4 +599,55 @@ export async function revealHomeSections(page: Page, timeout = 40_000): Promise<
     await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.8)));
     await page.waitForTimeout(400);
   }
+}
+
+/**
+ * 水合容错点按：点按目标直到探针可见（首点可能丢在未水合的 SSR 节点上，
+ * round9 CI 实证：点击事件到达 DOM 但 React 未接管、状态不翻转）。
+ * 每轮点按前先看探针，避免把刚打开的开关又点关；断言面不变——最终仍
+ * 以探针可见为通过条件，超时后按原口径抛错。真实用户在加载期点按无
+ * 响应时也会再点一次，本 helper 只复刻该行为，不放宽任何断言。
+ */
+export async function clickUntilVisible(
+  clickTarget: Locator,
+  probe: Locator,
+  { timeout = 30_000, probeTimeout = 2_000 }: { timeout?: number; probeTimeout?: number } = {},
+): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await probe.isVisible().catch(() => false)) return;
+    await clickTarget.click({ timeout: 5_000 }).catch(() => {});
+    try {
+      await expect(probe).toBeVisible({ timeout: probeTimeout });
+      return;
+    } catch {
+      // 未出现：首点丢了或目标仍在加载；继续轮询点按
+    }
+  }
+  await expect(probe).toBeVisible({ timeout: 15_000 });
+}
+
+/**
+ * 水合容错快捷键：重复派发按键直到探针可见（全局 keydown 监听在水合
+ * 效应里注册，冷启动首按可能落在监听挂上之前而静默失灵）。
+ * 只在探针未可见时重按，避免开关型快捷键被二次触发关掉。
+ */
+export async function pressUntilVisible(
+  page: Page,
+  key: string,
+  probe: Locator,
+  { timeout = 30_000, probeTimeout = 2_000 }: { timeout?: number; probeTimeout?: number } = {},
+): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await probe.isVisible().catch(() => false)) return;
+    await page.keyboard.press(key);
+    try {
+      await expect(probe).toBeVisible({ timeout: probeTimeout });
+      return;
+    } catch {
+      // 监听未挂上或面板仍在懒加载；继续重按
+    }
+  }
+  await expect(probe).toBeVisible({ timeout: 15_000 });
 }

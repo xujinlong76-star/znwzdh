@@ -40,13 +40,21 @@ async function fetchCsrfToken(): Promise<string> {
   return data.csrfToken
 }
 
-/** 冷备包最小结构（够判断「这是不是一个 NavHub 备份」即可，完整校验在服务端） */
+/**
+ * 冷备包本地解析结果（完整校验在服务端，这里只做形状判断与计数展示）。
+ *
+ * v2 信封：计数读明文头 counts（加密包不解密也能看条数），raw 保存
+ * 解析出的完整对象原样发给服务端——绝不能像旧实现那样只挑几个字段
+ * 重组，信封的哈希/计数/加密头丢了任何一个，服务端都会（正确地）拒绝。
+ * v1 旧包：顶层 categories/sites 数组，同样原样发送。
+ */
 interface ParsedBackup {
-  version?: string
-  generator?: string
+  raw: Record<string, unknown>
+  schemaVersion: 1 | 2
+  encrypted: boolean
   exportedAt?: number
-  categories: unknown[]
-  sites: unknown[]
+  categoryCount: number
+  siteCount: number
 }
 
 interface DryRunResult {
@@ -54,6 +62,9 @@ interface DryRunResult {
   skipped: { duplicateCategories: number; invalidUrls: number; duplicateUrls: number }
   sample: { categories: string[]; sites: string[] }
   message: string
+  /** 服务端完整性申报：verified=v2 哈希已验，unverified-legacy=v1 旧包无校验 */
+  integrity?: string
+  encrypted?: boolean
 }
 
 interface RestoreResult {
@@ -61,6 +72,8 @@ interface RestoreResult {
   restored: { categories: number; sites: number }
   durationMs?: number
   reindexQueued?: boolean
+  integrity?: string
+  encrypted?: boolean
 }
 
 /** POST /api/backup/restore/async 的 202 响应 */
@@ -71,6 +84,8 @@ interface AsyncAccepted {
   statusUrl: string
   retryAfterMs?: number
   message: string
+  integrity?: string
+  encrypted?: boolean
 }
 
 /**
@@ -81,6 +96,8 @@ interface NothingToDo {
   nothingToDo: true
   skipped: DryRunResult['skipped']
   message: string
+  integrity?: string
+  encrypted?: boolean
 }
 
 /**
@@ -245,6 +262,12 @@ export default function RestoreBackupPage() {
   const [fileName, setFileName] = useState<string>('')
   const [fileBytes, setFileBytes] = useState<number>(0)
   const [backup, setBackup] = useState<ParsedBackup | null>(null)
+  /** 加密包的恢复口令（只随请求体发给服务端，不落盘、不进 URL） */
+  const [passphrase, setPassphrase] = useState('')
+  /** 轮换口令：新口令与轮换状态（仅加密包显示） */
+  const [newPassphrase, setNewPassphrase] = useState('')
+  const [rewrapBusy, setRewrapBusy] = useState(false)
+  const [rewrapNotice, setRewrapNotice] = useState<string | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
   const [preview, setPreview] = useState<DryRunResult | null>(null)
   const [result, setResult] = useState<RestoreResult | null>(null)
@@ -281,7 +304,18 @@ export default function RestoreBackupPage() {
     setWatching(false)
     setPollError(null)
     setPollNotice(null)
+    setPassphrase('')
+    setNewPassphrase('')
+    setRewrapNotice(null)
   }, [])
+
+  /** 恢复请求体：备份包原样 + 口令（加密包才带）；服务端先跑校验链再预演 */
+  const restoreBody = useCallback(() => {
+    if (!backup) return null
+    return backup.encrypted
+      ? { backup: backup.raw, passphrase }
+      : { backup: backup.raw }
+  }, [backup, passphrase])
 
   const handleFile = useCallback(
     async (file: File | undefined) => {
@@ -298,17 +332,39 @@ export default function RestoreBackupPage() {
         const text = await file.text()
         const parsed = JSON.parse(text) as Record<string, unknown>
         if (!parsed || typeof parsed !== 'object') throw new Error('不是有效的 JSON 对象')
-        if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.sites)) {
-          // 与服务端同一条判据：缺数组就是错的包，别让它走到预演
-          throw new Error('缺少 categories 或 sites 数组，可能不是山羊胡冷备包')
+        const exportedAt = typeof parsed.exportedAt === 'number' ? parsed.exportedAt : undefined
+        if (parsed.schemaVersion === 2) {
+          // v2 信封：计数读明文头（加密包不解密也能看条数），完整性由服务端验
+          const counts = (parsed.counts ?? {}) as Record<string, unknown>
+          const categoryCount = Number(counts.categories)
+          const siteCount = Number(counts.sites)
+          if (!Number.isInteger(categoryCount) || !Number.isInteger(siteCount)) {
+            throw new Error('信封计数头不完整，可能不是山羊胡冷备包')
+          }
+          setBackup({
+            raw: parsed,
+            schemaVersion: 2,
+            encrypted: parsed.encryption !== null && parsed.encryption !== undefined,
+            exportedAt,
+            categoryCount,
+            siteCount,
+          })
+        } else if (parsed.version === '1.0') {
+          if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.sites)) {
+            // 与服务端同一条判据：缺数组就是错的包，别让它走到预演
+            throw new Error('缺少 categories 或 sites 数组，可能不是山羊胡冷备包')
+          }
+          setBackup({
+            raw: parsed,
+            schemaVersion: 1,
+            encrypted: false,
+            exportedAt,
+            categoryCount: parsed.categories.length,
+            siteCount: parsed.sites.length,
+          })
+        } else {
+          throw new Error('无法识别的备份版本，可能不是山羊胡冷备包')
         }
-        setBackup({
-          version: typeof parsed.version === 'string' ? parsed.version : undefined,
-          generator: typeof parsed.generator === 'string' ? parsed.generator : undefined,
-          exportedAt: typeof parsed.exportedAt === 'number' ? parsed.exportedAt : undefined,
-          categories: parsed.categories as unknown[],
-          sites: parsed.sites as unknown[],
-        })
       } catch (err) {
         setParseError(err instanceof Error ? err.message : '文件读取失败')
       }
@@ -325,7 +381,7 @@ export default function RestoreBackupPage() {
     setResult(null)
     try {
       const csrfToken = await fetchCsrfToken()
-      const data = await hubSend<DryRunResult>('/api/backup/restore?dryRun=true', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
+      const data = await hubSend<DryRunResult>('/api/backup/restore?dryRun=true', 'POST', restoreBody(), undefined, { 'x-csrf-token': csrfToken })
       setPreview(data)
     } catch (err) {
       setErrorKind('preview')
@@ -333,7 +389,42 @@ export default function RestoreBackupPage() {
     } finally {
       setBusy(null)
     }
-  }, [backup])
+  }, [backup, restoreBody])
+
+  /**
+   * 密钥轮换：验当前口令 → 服务端重加密 → 下载新包。
+   * 轮换前生成的其它旧包不受影响（仍可凭旧口令恢复）。
+   */
+  const runRewrap = useCallback(async () => {
+    if (!backup?.encrypted) return
+    setRewrapBusy(true)
+    setRewrapNotice(null)
+    try {
+      const csrfToken = await fetchCsrfToken()
+      const doc = await hubSend<Record<string, unknown>>(
+        '/api/backup/rewrap',
+        'POST',
+        { backup: backup.raw, oldPassphrase: passphrase, newPassphrase },
+        undefined,
+        { 'x-csrf-token': csrfToken },
+      )
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `navhub-backup-rewrapped-${Date.now()}.nhbak.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      setNewPassphrase('')
+      setRewrapNotice('已生成新口令的备份包并下载；旧包文件仍可凭旧口令恢复，请妥善保管新口令。')
+    } catch (err) {
+      setRewrapNotice(`轮换失败：${describeDegrade(err).message}`)
+    } finally {
+      setRewrapBusy(false)
+    }
+  }, [backup, passphrase, newPassphrase])
 
   const runRestore = useCallback(async () => {
     if (!backup || !preview || !confirmed) return
@@ -353,7 +444,7 @@ export default function RestoreBackupPage() {
     if (preview.wouldRestore.sites > ASYNC_THRESHOLD) {
       try {
         const csrfToken = await fetchCsrfToken()
-        const data = await hubSend<AsyncAccepted | NothingToDo>('/api/backup/restore/async', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
+        const data = await hubSend<AsyncAccepted | NothingToDo>('/api/backup/restore/async', 'POST', restoreBody(), undefined, { 'x-csrf-token': csrfToken })
         /**
          * 无事可做：端点返回 200 而不是建一个 0/0 的任务。
          * 这里直接展示服务端的说明，不进入进度卡——否则用户会盯着一个永远不动的进度条。
@@ -392,7 +483,7 @@ export default function RestoreBackupPage() {
 
     try {
       const csrfToken = await fetchCsrfToken()
-      const data = await hubSend<RestoreResult>('/api/backup/restore?dryRun=false', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
+      const data = await hubSend<RestoreResult>('/api/backup/restore?dryRun=false', 'POST', restoreBody(), undefined, { 'x-csrf-token': csrfToken })
       setResult(data)
     } catch (err) {
       // 409 上带的是「类别」而不是原始报错，尽量把它翻成人话
@@ -404,7 +495,7 @@ export default function RestoreBackupPage() {
     } finally {
       setBusy(null)
     }
-  }, [backup, preview, confirmed])
+  }, [backup, preview, confirmed, restoreBody])
 
   const jobActive = job !== null && !TERMINAL_STATUS.has(job.status)
 
@@ -521,7 +612,9 @@ export default function RestoreBackupPage() {
   }, [backup])
 
   // 后台任务未结束时禁止开新恢复：两个恢复并发写同一个库，谁赢谁输说不清
-  const canPreview = Boolean(backup) && busy === null && !jobActive
+  // 加密包必须先填口令才能预演（服务端解密后才谈得上校验与预演）
+  const canPreview =
+    Boolean(backup) && busy === null && !jobActive && (!backup?.encrypted || passphrase.length > 0)
   const canRestore = Boolean(backup && preview && confirmed) && busy === null && !jobActive
   const willUseAsync = Boolean(preview && preview.wouldRestore.sites > ASYNC_THRESHOLD)
 
@@ -598,14 +691,74 @@ export default function RestoreBackupPage() {
               <div>
                 <dt className="text-xs text-muted-foreground">分类 / 站点</dt>
                 <dd className="font-medium">
-                  {backup.categories.length} / {backup.sites.length}
+                  {backup.categoryCount} / {backup.siteCount}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">导出时间</dt>
                 <dd className="font-medium">{exportedAtText ?? '未标注'}</dd>
               </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">完整性</dt>
+                <dd className="font-medium">
+                  {backup.schemaVersion === 2
+                    ? backup.encrypted
+                      ? 'v2 信封 · 已加密（预演时验口令与哈希）'
+                      : 'v2 信封 · 明文（预演时验哈希）'
+                    : 'v1 旧包 · 无完整性校验'}
+                </dd>
+              </div>
             </dl>
+          )}
+
+          {backup?.encrypted && (
+            <div className="space-y-3 rounded-md border border-border p-3">
+              <div className="space-y-1.5">
+                <label htmlFor="restore-passphrase" className="text-sm font-medium">
+                  备份口令
+                </label>
+                <input
+                  id="restore-passphrase"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passphrase}
+                  onChange={(event) => setPassphrase(event.target.value)}
+                  placeholder="导出时设置的口令"
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                />
+                <p className="text-xs text-muted-foreground">
+                  口令只随请求发给服务端解密，不会保存；口令错误会被拒绝且不写任何数据。
+                </p>
+              </div>
+              <div className="space-y-1.5 border-t border-border pt-3">
+                <label htmlFor="rewrap-passphrase" className="text-sm font-medium">
+                  轮换口令（可选）
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    id="rewrap-passphrase"
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassphrase}
+                    onChange={(event) => setNewPassphrase(event.target.value)}
+                    placeholder="新口令（至少 8 位）"
+                    className="w-64 rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  />
+                  <Button
+                    variant="outline"
+                    onClick={() => void runRewrap()}
+                    disabled={rewrapBusy || passphrase.length === 0 || newPassphrase.length < 8}
+                  >
+                    {rewrapBusy ? '轮换中…' : '生成新口令备份包'}
+                  </Button>
+                </div>
+                {rewrapNotice && (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    {rewrapNotice}
+                  </p>
+                )}
+              </div>
+            </div>
           )}
 
           <Button onClick={() => void runPreview()} disabled={!canPreview}>
@@ -620,6 +773,14 @@ export default function RestoreBackupPage() {
           <CardHeader>
             <CardTitle className="text-base">2 · 预演结果</CardTitle>
             <CardDescription>{preview.message}</CardDescription>
+            {preview.integrity && (
+              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <ShieldCheck className="h-4 w-4" aria-hidden />
+                {preview.integrity === 'verified'
+                  ? `完整性已校验（v2 信封哈希通过${preview.encrypted ? '，加密包已解密' : ''}）`
+                  : '旧版 v1 包：无完整性哈希，仅做结构与计数校验'}
+              </p>
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

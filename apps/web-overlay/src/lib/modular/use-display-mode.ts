@@ -46,8 +46,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import {
   DEFAULT_DISPLAY_CONFIG,
-  migrateDisplayConfig,
-  resolveEffectiveView,
   type DensityId,
   type DisplayConfigPatch,
   type DisplayConfigV2,
@@ -56,7 +54,9 @@ import {
   type LayoutId,
   type ResolvedView,
   type SurfaceId,
-} from '@navhub/core'
+} from '@/lib/display-mode/types'
+import { migrateDisplayConfig } from '@/lib/display-mode/migrate'
+import { resolveEffectiveView } from '@/lib/display-mode/resolver'
 import { contentDensityOf } from '@/lib/content-density'
 import { readUserPreferences } from '@/lib/user-preferences'
 import { setHomeDiyPreview, STORAGE_KEY as DIY_STORAGE_KEY } from './home-diy-storage'

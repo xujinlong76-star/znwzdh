@@ -404,6 +404,16 @@ describe("token 创建：输入校验与冲突拦截", () => {
     expect(ok.json().name).toBe("全新名");
   });
 
+  it("并发创建同名 Token 时仅允许一个请求成功", async () => {
+    const results = await Promise.all([
+      as(BOOTSTRAP, "POST", "/api/tokens", { name: "并发唯一名称", scopes: "read" }),
+      as(BOOTSTRAP, "POST", "/api/tokens", { name: "并发唯一名称", scopes: "read" }),
+    ]);
+    expect(results.map((result) => result.statusCode).sort()).toEqual([201, 409]);
+    const list = (await as(BOOTSTRAP, "GET", "/api/tokens")).json();
+    expect(list.filter((token: { name: string }) => token.name === "并发唯一名称")).toHaveLength(1);
+  });
+
   it("名称超长（>64 字符）被拒（400）", async () => {
     const res = await as(BOOTSTRAP, "POST", "/api/tokens", { name: "x".repeat(65), scopes: "read" });
     expect(res.statusCode).toBe(400);

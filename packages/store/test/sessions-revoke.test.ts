@@ -87,11 +87,11 @@ describe("会话吊销整体兜底（P0-2）", () => {
   });
 
   it("legacy OAuth 认领后，按 users.id 吊销 raw / credentials / provider 全部会话", async () => {
-    const created = await repo.createUserWithPassword({
-      username: "legacy-oauth-reset",
-      email: "legacy-oauth-reset@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const created = await repo.createUserWithPassword(
+      "legacy-oauth-reset",
+      "legacy-oauth-reset@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     const rawId = created.user.id;
@@ -129,11 +129,11 @@ describe("会话吊销整体兜底（P0-2）", () => {
   });
 
   it("无行会话的 revoked_users 兜底跨 raw / credentials / provider 别名", async () => {
-    const created = await repo.createUserWithPassword({
-      username: "legacy-oauth-tombstone",
-      email: "legacy-oauth-tombstone@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const created = await repo.createUserWithPassword(
+      "legacy-oauth-tombstone",
+      "legacy-oauth-tombstone@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     const rawId = created.user.id;
@@ -156,11 +156,11 @@ describe("会话吊销整体兜底（P0-2）", () => {
   });
 
   it("口令版本不匹配时即使会话行存在或 issuedAt 很新也视为吊销", async () => {
-    const created = await repo.createUserWithPassword({
-      username: "password-version-session",
-      email: "password-version-session@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const created = await repo.createUserWithPassword(
+      "password-version-session",
+      "password-version-session@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     const identity = "credentials:" + created.user.id;

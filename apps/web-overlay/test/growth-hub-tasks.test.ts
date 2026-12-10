@@ -224,7 +224,9 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     expect(s).toContain('export const GrowthHubTab = GrowthPanel')
     expect(s).toContain('export function GrowthPanel')
     expect(s).toContain('<GrowthHeroBar')
-    expect(s).toContain("compact={activeTab !== 'today'}")
+    // 「今日与任务」Tab id 为 tasks（曾误用 today 作默认态而 Tab 列表是
+    // tasks，点回后内容空白；round9 统一为 tasks，断言随新行为改写）
+    expect(s).toContain("compact={activeTab !== 'tasks'}")
     expect(s).toContain('border-b-2')
     expect(s).not.toContain('data-growth-profile-card="true"')
     expect(s).not.toContain('data-growth-segmented-control="true"')

@@ -6,12 +6,35 @@
  *  - 价格：未标注（pricing=null）不渲染徽章，不显示「暂无价格信息」
  *    占位抢卡面（详情页才明说，卡片宁缺勿假）。
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  fetchSiteSignals,
   rankSignalText,
   signalHealthDisplay,
   type SiteCardSignal,
 } from '@/lib/site-signals'
+
+describe('fetchSiteSignals identity', () => {
+  it('通过 /api/hub 代理发送匿名身份头，避免被身份边界拒绝', async () => {
+    const anonId = 'anon-site-signals-test-20261207'
+    const values = new Map<string, string>([['navhub.anonId', anonId]])
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+      },
+    })
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ signals: {} }) })
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await fetchSiteSignals(['site-signals-identity-regression-20261207'])
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(new Headers(init.headers).get('X-Navhub-Anon-Id')).toBe(anonId)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
 
 function signal(over: Partial<SiteCardSignal>): SiteCardSignal {
   return {

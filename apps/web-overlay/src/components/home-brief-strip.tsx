@@ -88,7 +88,7 @@ export function HomeBriefStrip() {
                   </Link>
                   {/* 热度展示与 /brief 热榜行同口径：源站标签 + 格式化数值并列，无数值不编造 */}
                   {pick.hotLabel ? (
-                    <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{pick.hotLabel}</span>
+                    <span className="shrink-0 text-[10px] text-pinned-foreground">{pick.hotLabel}</span>
                   ) : null}
                   {hot ? <span className="shrink-0">{hot}</span> : null}
                 </li>

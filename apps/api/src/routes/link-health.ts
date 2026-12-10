@@ -105,19 +105,14 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const { siteIds, visible } = parsed.data;
     const uniqueIds = [...new Set(siteIds)];
 
-    const results = [];
-    for (const siteId of uniqueIds) {
-      const site = await ctx.repo.getSite(siteId).catch(() => {
-        // 可选读取：读不到按缺省值处理，调用方已处理空值。
-        return null;
-      });
-      if (!site) {
-        results.push({ siteId, ok: false, reason: "not_found" });
-        continue;
-      }
-      await ctx.repo.updateSite(siteId, { enabled: visible });
-      results.push({ siteId, ok: true, enabled: visible });
-    }
+    // P1-4A：存在性 IN 一次查 + 单条 UPDATE 批量启停，逐行结果由存在性
+    // 集合推导（别名 id 解析到 canonical 真正更新，见 batchSetSitesEnabled）。
+    const resolved = await ctx.repo.batchSetSitesEnabled(uniqueIds, visible);
+    const results = uniqueIds.map((siteId) =>
+      resolved.has(siteId)
+        ? { siteId, ok: true, enabled: visible }
+        : { siteId, ok: false, reason: "not_found" },
+    );
 
     const updated = results.filter((r) => r.ok).length;
     await ctx.repo

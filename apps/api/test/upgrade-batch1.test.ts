@@ -178,7 +178,8 @@ describe("手动专属任务绝不被排期", () => {
     /**
      * 第三类「按需」指只能由调用方入队、不走 intervalMs 的 kind：
      * refetch_metadata 需要 siteId（payload 校验见 core/job-payloads.ts），
-     * reindex 由备份导入等流程触发（routes/backup.ts、jobs.ts 的 manifest 写回）。
+     * reindex 由备份导入等流程触发（routes/backup.ts、jobs.ts 的 manifest 写回），
+     * favorite_ask_backfill 需要 userId，由问答检索发现向量缺失时入队（ask-retrieval.ts）。
      * 走的是同一条 POST /api/jobs → repo.enqueueJob；这里把它们显式列出来，
      * 是为了让「新加一个 kind 却没有任何入队路径」在测试里立刻暴露。
      *
@@ -190,6 +191,7 @@ describe("手动专属任务绝不被排期", () => {
     const ON_DEMAND_KINDS: Array<(typeof JOB_KINDS)[number]> = [
       "refetch_metadata",
       "reindex",
+      "favorite_ask_backfill",
     ];
     for (const kind of JOB_KINDS) {
       const times = DEFAULT_CRON_SCHEDULES.filter((s) => s.kind === kind).length;

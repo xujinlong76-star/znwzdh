@@ -171,3 +171,26 @@ describe("取消边界：执行中途停手", () => {
     expect(meta.details).toEqual([]);
   });
 });
+
+describe("Runner 关闭（NAVHUB_JOBS_ENABLED=0）时请求内跑完", () => {
+  // 与 tap-sync 同因：Runner 关闭时入队任务无人认领，状态恒 pending；
+  // 修复后 POST 返回时任务已落终态（round10 覆盖率门禁实证此分支未覆盖）
+  it("POST 返回后状态已是 done，结果与异步口径一致", async () => {
+    // 上一用例手动置了 running 的停手任务未落终态：先清掉在途行，
+    // 否则 enqueueJobIfAbsent 会去重到它、内联认领不到 pending 行
+    await ctx.repo.run(
+      "UPDATE jobs SET status = 'cancelled' WHERE kind = 'plugin_seed_sync' AND status IN ('pending', 'running', 'retrying', 'cancelling')",
+    );
+    process.env.NAVHUB_JOBS_ENABLED = "0";
+    try {
+      const { statusCode, body } = await postSeedSync();
+      expect(statusCode).toBe(202);
+      const st = await getSeedSyncStatus(body.jobId);
+      expect(st.body.status).toBe("done");
+      expect(st.body.result.summary.total).toBe(seedPluginDefs().length);
+      expect(st.body.result.summary.failed).toBe(0);
+    } finally {
+      delete process.env.NAVHUB_JOBS_ENABLED;
+    }
+  });
+});

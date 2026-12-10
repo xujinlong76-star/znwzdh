@@ -43,7 +43,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { hubGet } from '@/lib/navhub-api/core';
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import {
   BASELINE_SITES,
@@ -75,10 +75,29 @@ interface VideosSummary {
   total: number
 }
 
-/** 冷备包的最小形状：hubGet 会把它解析成对象，导出时再序列化回去 */
+/**
+ * 冷备包 v2 信封的展示用形状：hubGet 把它解析成对象，导出时再序列化回去。
+ * 完整性哈希对规范化载荷计算，重新序列化（键序变化）不影响恢复端校验。
+ */
 interface ColdBackupDoc {
-  categories: unknown[]
-  sites: unknown[]
+  schemaVersion?: number
+  counts?: { categories?: number; sites?: number }
+  payloadSha256?: string
+  encryption?: unknown
+  payload?: unknown
+  categories?: unknown[]
+  sites?: unknown[]
+}
+
+/** 取一次性 CSRF token（加密导出是敏感写操作，与恢复页同口径） */
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  if (!res.ok) throw new Error('获取 CSRF token 失败，请刷新后重试')
+  const data = (await res.json()) as { csrfToken?: unknown }
+  if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+    throw new Error('获取 CSRF token 失败，请刷新后重试')
+  }
+  return data.csrfToken
 }
 
 // 字节数格式化为 B/KB/MB，非数字或负数显示破折号
@@ -175,6 +194,7 @@ export default function DataManagementPage() {
   const [loading, setLoading] = useState(true)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [exportPassphrase, setExportPassphrase] = useState('')
 
   /**
    * 三路取数各自 try/catch：站点库读不到不该连累视频库也显示失败，
@@ -232,29 +252,59 @@ export default function DataManagementPage() {
    * 冷备导出：不能用普通 <a href>——/api/export/backup.json 是 admin
    * 作用域，浏览器直接点链接带不上 localStorage 里的 API token。
    * 走 hubGet（自带 token）拿到解析后的包，再拼成文件下载；
-   * 重新序列化后的包与服务端吐出的字节未必相同，但结构与内容一致，
-   * 恢复端点照常认（validateNavHubBackup 只校验结构）。
+   * v2 信封的完整性哈希对规范化载荷计算，重新序列化（键序变化）
+   * 不影响恢复端校验，篡改载荷内容才会被拒。
    */
   const exportColdBackup = useCallback(async () => {
     setExportBusy(true)
     setExportError(null)
     try {
       const doc = await hubGet<ColdBackupDoc>('/api/export/backup.json')
-      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `navhub-backup-${formatDate(new Date())}.nhbak.json`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      downloadBackupDoc(doc)
     } catch (err) {
       setExportError(describeDegrade(err).message)
     } finally {
       setExportBusy(false)
     }
   }, [])
+
+  /** 把信封对象拼成 .nhbak.json 文件下载（明文/加密导出共用） */
+  const downloadBackupDoc = useCallback((doc: ColdBackupDoc) => {
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `navhub-backup-${formatDate(new Date())}.nhbak.json`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }, [])
+
+  /**
+   * 加密冷备导出：口令经请求体传给服务端派生密钥（AES-256-GCM），
+   * 服务端不保存口令。口令丢失 = 包不可恢复，导出前必须说清。
+   */
+  const exportEncryptedBackup = useCallback(async () => {
+    setExportBusy(true)
+    setExportError(null)
+    try {
+      const csrfToken = await fetchCsrfToken()
+      const doc = await hubSend<ColdBackupDoc>(
+        '/api/backup/export',
+        'POST',
+        { passphrase: exportPassphrase },
+        undefined,
+        { 'x-csrf-token': csrfToken },
+      )
+      downloadBackupDoc(doc)
+      setExportPassphrase('')
+    } catch (err) {
+      setExportError(describeDegrade(err).message)
+    } finally {
+      setExportBusy(false)
+    }
+  }, [downloadBackupDoc, exportPassphrase])
 
   const sitesStatus: SeedStatus | null = overview
     ? seedStatus(overview.overview.totalSites, BASELINE_SITES)
@@ -489,6 +539,34 @@ export default function DataManagementPage() {
               冷备导出失败：{exportError}
             </p>
           )}
+          <div className="space-y-2 border-t border-border pt-4">
+            <label htmlFor="export-passphrase" className="text-sm font-medium">
+              加密冷备（可选）
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                id="export-passphrase"
+                type="password"
+                autoComplete="new-password"
+                value={exportPassphrase}
+                onChange={(event) => setExportPassphrase(event.target.value)}
+                placeholder="口令（至少 8 位）"
+                className="w-64 rounded-md border border-border bg-background px-3 py-2 text-sm"
+              />
+              <Button
+                variant="outline"
+                onClick={() => void exportEncryptedBackup()}
+                disabled={exportBusy || exportPassphrase.length < 8}
+              >
+                {exportBusy ? '导出中…' : '导出加密冷备包'}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              加密包用口令派生密钥（AES-256-GCM），恢复时必须输入同一口令；
+              服务端不保存口令，<strong>口令丢失则备份无法恢复</strong>，请把口令与备份分开存放。
+              明文冷备包带完整性哈希，篡改或截断会在恢复时被拒绝。
+            </p>
+          </div>
           <p className="text-sm text-muted-foreground">
             冷备包含未发布（待审/已归档/已停用）的站点，恢复时才能原样回来，仅管理员可下载；
             书签 HTML 只含公开站点，任何浏览器都能导入。恢复之前，先在这里留一份冷备。

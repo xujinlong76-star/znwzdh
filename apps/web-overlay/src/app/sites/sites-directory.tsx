@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -105,6 +107,9 @@ export type SitesPageData = {
  * @returns 全量站点、总页数、是否截断与是否取数失败
  */
 export async function loadSitesPage(): Promise<SitesPageData> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   // 按块循环取到「不满一块」为止（见 lib/server/sites-catalog 的契约与残留风险）。
   // 旧写法是写死两块 1000，站点数超过 2000 会静默截断。
   // revalidate=60：目录页是爬虫面，全量列表每次渲染都要取一遍；带 60s Data Cache

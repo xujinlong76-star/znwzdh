@@ -157,7 +157,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         undo: async () => {
           try {
             const back = await installPlugin(slug, undefined, { version: prevVersion })
-            if (!back.success) {
+            if (!back.ok) {
               return { ok: false, message: `撤销失败：请手动重装 v${prevVersion}` }
             }
             await reapplyVersionManifest(prevVersion)
@@ -177,7 +177,9 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         !!installedVersion && comparePluginVersions(targetVersion, installedVersion) < 0
       if (isRollback) {
         const res = await rollbackPlugin(slug, targetVersion)
-        if (res.success) {
+        // B2 包络：服务端回 {ok:true,...}，判 res.success 恒为 undefined，
+        // 回滚明明成功却报失败（2026-12-09 门槛①复现），判式按 ok 对齐。
+        if (res.ok) {
           await reapplyVersionManifest(targetVersion)
           pushVersionUndo('plugin.rollback', `已回滚到 v${targetVersion}`)
           toast.success(`已回滚到 v${targetVersion}${res.sitesRemoved > 0 ? `，移除了 ${res.sitesRemoved} 个新版独有站点` : ''}`)
@@ -188,7 +190,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
         }
       } else {
         const res = await installPlugin(slug, undefined, { version: targetVersion })
-        if (res.success) {
+        if (res.ok) {
           await reapplyVersionManifest(targetVersion)
           if (prevVersion && prevVersion !== targetVersion) {
             pushVersionUndo('plugin.version-install', `已安装版本 v${targetVersion}`)

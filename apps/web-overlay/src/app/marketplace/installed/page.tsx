@@ -327,7 +327,7 @@ export default function InstalledPluginsPage() {
             const res = await installPlugin(item.slug, getIdentity(), {
               version: item.installedVersion,
             })
-            if (!res.success) {
+            if (!res.ok) {
               return { ok: false, message: `撤销失败：请在市场重新安装「${item.name}」` }
             }
             if (item.kind === 'search-pack') {

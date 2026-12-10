@@ -13,7 +13,7 @@ import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/ca
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
-import { getFileContent } from "@/lib/github";
+import { getFileContentFresh } from "@/lib/github";
 import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
@@ -80,7 +80,13 @@ const getData = cache(async () => {
 
 async function loadHomeData() {
   'use cache'
-  cacheLife({ stale: 60, revalidate: 300, expire: 3600 })
+  // revalidate 60 与上方 ISR 60s 契约一致（后台改导航 ≤60s 全站可见）。
+  // 写后秒级生效靠写路径的 revalidateTag（/api/hub 代理）与中枢写库
+  // 完成后的 /api/revalidate 主动失效；60s 窗口只是无失效时的兜底。
+  // 曾被 Cache Components 试点改到 300 致直写收敛超窗（2026-12-09
+  // 门槛①复现）；也勿再缩小——15s 时构建期预渲染会撞动态数据
+  // bailout（同轮实证），收敛问题走失效路径解决，不靠缩窗口。
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
@@ -89,9 +95,12 @@ async function loadHomeData() {
   // 分片缺根修复：中枢库种子只在建库时跑，权威树后加的根（如短剧）不会自动
   // 进库、分片里也没有，侧边栏与首页目录会缺它；repairCatalogWithDoc 只在
   // 缺根时读整包补回，齐备时不碰整包。
+  // 读中枢走实时链路（fresh）：本函数已有 'use cache' 60 秒一层缓存，
+  // 再叠 getFileContent 的 60 秒 Data Cache 会把直写收敛拉到 120 秒以上
+  // （2026-12-09 门槛①复现），再生成时读实时值才守得住 60 秒契约。
   const [navigationLoad, siteRaw] = await Promise.all([
-    loadNavigationCatalog(),
-    getFileContent(SITE_PATH),
+    loadNavigationCatalog({ fresh: true }),
+    getFileContentFresh(SITE_PATH),
   ]);
   const repaired = await repairCatalogWithDoc(navigationLoad);
   // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型

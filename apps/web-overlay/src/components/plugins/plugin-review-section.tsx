@@ -174,7 +174,7 @@ export function PluginReviewSection({
     setDeleting(true)
     try {
       const res = await deletePluginReview(slug, reviewId)
-      if (res.success) {
+      if (res.ok) {
         toast.success('评价已删除')
         setDeletingId(null)
         await loadReviews()

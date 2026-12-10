@@ -271,9 +271,9 @@ export async function publishPlugin(
 export async function runAiPluginAudit(
   slug: string,
   identity?: string
-): Promise<{ success: boolean; plugin: HubPluginItem; audit: HubPluginAuditReport }> {
+): Promise<{ ok: true; plugin: HubPluginItem; audit: HubPluginAuditReport }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
-  return sendJson<{ success: boolean; plugin: HubPluginItem; audit: HubPluginAuditReport }>(
+  return sendJson<{ ok: true; plugin: HubPluginItem; audit: HubPluginAuditReport }>(
     `/api/plugins/${encodeURIComponent(slug)}/ai-audit`,
     'POST',
     {},
@@ -470,7 +470,7 @@ export async function importPlugin(
   manifest: unknown,
   explicitSlug?: string,
   identity?: string,
-): Promise<{ success: boolean; plugin: HubPluginItem; alreadyExisted: boolean }> {
+): Promise<{ ok: true; plugin: HubPluginItem; alreadyExisted: boolean }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     '/api/plugins/import',
@@ -492,7 +492,7 @@ export async function updatePlugin(
   slug: string,
   manifest: unknown,
   identity?: string,
-): Promise<{ success: boolean; plugin: HubPluginItem }> {
+): Promise<{ ok: true; plugin: HubPluginItem }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}`,
@@ -514,7 +514,7 @@ export async function reviewPlugin(
   slug: string,
   action: 'approve' | 'reject' | 'delist' | 'quarantine',
   note?: string,
-): Promise<{ success: boolean; plugin: HubPluginItem; action: string }> {
+): Promise<{ ok: true; plugin: HubPluginItem; action: string }> {
   return sendJson(`/api/plugins/${encodeURIComponent(slug)}/review`, 'POST', { action, note })
 }
 
@@ -624,7 +624,7 @@ export async function uninstallPlugin(
 export async function disablePlugin(
   slug: string,
   identity?: string,
-): Promise<{ success: boolean; slug: string; version: string; disabled: boolean; disabledAt: number | null; changed: boolean }> {
+): Promise<{ ok: true; slug: string; version: string; disabled: boolean; disabledAt: number | null; changed: boolean }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/disable`,
@@ -644,7 +644,7 @@ export async function disablePlugin(
 export async function enablePlugin(
   slug: string,
   identity?: string,
-): Promise<{ success: boolean; slug: string; version: string; disabled: boolean; disabledAt: number | null; changed: boolean }> {
+): Promise<{ ok: true; slug: string; version: string; disabled: boolean; disabledAt: number | null; changed: boolean }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/enable`,
@@ -706,7 +706,7 @@ export async function reportPlugin(
   slug: string,
   reason: string,
   identity?: string,
-): Promise<{ success: boolean; reportCount: number; deduplicated?: boolean; message?: string }> {
+): Promise<{ ok: true; reportCount: number; deduplicated?: boolean; message?: string }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/report`,
@@ -884,7 +884,7 @@ export async function deletePluginReview(
   slug: string,
   reviewId: string,
   identity?: string,
-): Promise<{ success: boolean; deleted: boolean; review: HubPluginReviewItem }> {
+): Promise<{ ok: true; deleted: boolean; review: HubPluginReviewItem }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/reviews/${encodeURIComponent(reviewId)}`,

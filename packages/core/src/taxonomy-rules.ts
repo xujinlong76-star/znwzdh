@@ -124,17 +124,32 @@ export function assertAttachableLeaf(category: { id: string; title?: string; par
   }
 }
 
+/**
+ * 去掉首尾 '-'（下标扫描，线性时间）。
+ *
+ * 不用 /^-+|-+$/ 这类正则：'-+$' 分支对「长 '-' 串后跟非 '-'」会逐起点
+ * 回溯，是二次时间（CodeQL js/redos 实测：4 万个 '-' 约 1.4s、8 万约 4.8s）。
+ * 语义与旧正则逐例一致：全 '-' 串返回空串，中间的 '-' 原样保留。
+ */
+function trimDashes(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && s.charCodeAt(start) === 0x2d) start++;
+  while (end > start && s.charCodeAt(end - 1) === 0x2d) end--;
+  return start === 0 && end === s.length ? s : s.slice(start, end);
+}
+
 /** ASCII slug 化（与存储层 slugify 分开：那边锁死了中文原样保留的行为） */
 function asciiSlug(input: string): string {
-  return (input ?? "")
+  const collapsed = (input ?? "")
     .normalize("NFKD")
     .toLowerCase()
     .replace(/['’`]/g, "")
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, CATEGORY_SLUG_MAX)
-    .replace(/-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  // 先去首尾 '-'，截断后再去一次尾 '-'（截断可能切出新的尾 '-'；
+  // 首 '-' 已不存在，trimDashes 对首端是无操作，与旧 /-+$/ 等价）
+  return trimDashes(trimDashes(collapsed).slice(0, CATEGORY_SLUG_MAX));
 }
 
 /**

@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -241,6 +243,10 @@ async function loadCategoryPageFromDoc(
  * @returns 分类页数据（含是否达标收录门槛）
  */
 export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+
   const resolvedRef = resolveCategoryAliasRef(ref)
   const [categories, res, rawCounts] = await Promise.all([
     loadCategories(300),

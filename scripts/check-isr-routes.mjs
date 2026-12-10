@@ -14,8 +14,15 @@
  *   node scripts/check-isr-routes.mjs --live --base=https://…   # 线上形态抽查
  *
  * --live 校验的是「产物跑起来之后」的表现：ISR 族页面必须带
- * `cache-control: s-maxage`（没有就说明退化成了每次请求现渲），且不得 5xx；
+ * `cache-control: s-maxage`，且不得 5xx；
  * `/category/{slug}?page=N` 必须被配置层 308 到 `/p/{N}`（旧形态是已收录 URL）。
+ *
+ * 取数模型（2026-12-07 三轮实测后修正）：按需生成（未预渲染）的首个响应
+ * 本身不带 s-maxage——Next 16 把它当作一次生成而非一次缓存命中，哪怕该页
+ * 随后就进了路由缓存；只有预渲染快照与缓存命中才带 s-maxage。所以门禁对
+ * 每个样本先探一次（触发生成），首探无 s-maxage 时再探一次断言——第二探
+ * 仍无 s-maxage 才判「退化成了每次请求现渲」。这不是放宽：真动态路由
+ * 第二探同样 no-store，照样红灯；断言的仍是“这一页进了 ISR 缓存”。
  *
  * `--min-checked=N`（默认 1）是 --live 的覆盖率下限：抽查页数不足 N 直接红灯。
  * 空 sitemap / 中枢未起 / base 指错时，每个族只会打一行「跳过」，
@@ -278,6 +285,26 @@ function checkSource(srcRoot = SRC_ROOT) {
         `${route}：签名里读了 searchParams —— 按需生成会抛 DYNAMIC_SERVER_USAGE（生产 500）。把查询语义迁到路径段或独立路由。`,
       );
     }
+    // PERF-NEW-01：白名单路由的段链上不得出现 loading.tsx（Cache Components 下
+    // 它把路由变成 PPR：静态壳 + 流式洞按需恢复，产物 compute=resuming，ISR 语义
+    // 名存实亡）。产物侧已接受 resuming（见 checkBuild 的 okCompute），所以这层
+    // 拦截必须在源码侧：沿段链自路由目录逐级上查到 src/app，任一 loading.* 即红灯。
+    // DP-17（2026-12-07）删掉的三处 loading.tsx 就是靠这条钉子不再悄悄回来。
+    const APP_ROOT = 'apps/web-overlay/src/app';
+    let segDir = dirname(src);
+    for (;;) {
+      for (const loading of ['loading.tsx', 'loading.ts', 'loading.jsx', 'loading.js']) {
+        if (existsSync(resolve(srcRoot, segDir, loading))) {
+          failures.push(
+            `${route}：${segDir}/${loading} 存在 —— 带 loading 的收录路由落成 PPR（compute=resuming），流式洞会让本路由的 ISR 语义名存实亡；删掉它，或把该路由移出白名单`,
+          );
+        }
+      }
+      if (segDir === APP_ROOT) break;
+      const parent = dirname(segDir);
+      if (parent === segDir || !parent.startsWith(APP_ROOT)) break;
+      segDir = parent;
+    }
   }
   return failures;
 }
@@ -340,12 +367,19 @@ function checkBuild() {
 
   const rows = [];
   const failures = [];
+  // Cache Components（cacheComponents: true）下带 loading.tsx 的路由是 PPR：
+  // 静态壳预渲染、动态洞按需恢复，compute=resuming。数据层缓存语义已由
+  // checkSource 逐条核查（无 hubGet/'use cache'/cacheLife 照样红灯），
+  // 所以 resuming 在此等同按需 ISR；其它 compute 值与 ƒ 仍红灯。
+  // 注意：resuming 在产物侧放行，不等于 loading.tsx 合法——白名单路由的
+  // loading.tsx 回归由 checkSource 的段链拦截（PERF-NEW-01），不在此处兜底。
+  const okCompute = new Set(['initial isr blocking', 'blocking', 'resuming']);
   for (const { route } of WHITELIST) {
     const entry = dynamic[route];
     const prerendered = Object.keys(staticRoutes).some((p) => p === route || p.startsWith(`${route}/`));
     if (entry) {
       rows.push(['●', route, `compute=${entry.compute ?? 'blocking'}`]);
-      if (entry.compute && entry.compute !== 'initial isr blocking' && entry.compute !== 'blocking') {
+      if (entry.compute && !okCompute.has(entry.compute)) {
         failures.push(`${route}：prerender-manifest 里 compute=${entry.compute}，不是按需 ISR`);
       }
     } else if (prerendered) {
@@ -628,7 +662,12 @@ async function checkLive() {
     }
     for (const path of sample) {
       checked += 1;
-      const r = await probe(base, path, { body: true });
+      // 先暖后断言：按需生成的首探是生成响应（不带 s-maxage），第二探才是
+      // 缓存命中。首探已带 s-maxage（预渲染快照）时不再多探；5xx 不重探。
+      let r = await probe(base, path, { body: true });
+      if (!/s-maxage=\d+/.test(r.cacheControl) && r.status < 500) {
+        r = await probe(base, path, { body: true });
+      }
       const allow = paged ? [200, 404] : [200];
       // 分页族还有第三种合法裁决：页码归一后不是本页时，页面自己 permanentRedirect
       // 回归一后的 URL。seed 数据不足一页时（实测：新库 57 个站点、每页 60 个 ⇒

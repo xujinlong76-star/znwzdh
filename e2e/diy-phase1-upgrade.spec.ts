@@ -279,10 +279,13 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const sourceCards = sourceGrid.locator('[data-diy-draggable]')
     const targetCards = targetGrid.locator('[data-diy-draggable]')
     await expect(sourceCards.last()).toBeVisible()
-    await expect(targetCards.nth(1)).toBeVisible()
+    await expect(targetCards.nth(0)).toBeVisible()
 
     const sourceCard = sourceCards.last()
-    const targetCard = targetCards.nth(1)
+    // 目标取目标组首卡：与源组末卡相邻，纵向距离最小——取第二张时
+    // 双卡距离可超视口安全带（900-240），对齐轮询恒不收敛
+    // （2026-12-09 CI 分片 1/2 实证 20s 超时）。落位索引断言 ≤2 不变。
+    const targetCard = targetCards.nth(0)
 
     // 滚动到源组末尾与目标组头部交界处，确保源卡片和目标卡片同时处于视口内：
     // 先把目标卡滚入视口，再按源卡实测框把页面滚到源卡底缘贴视口底
@@ -347,7 +350,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       const tr = tgt.getBoundingClientRect()
       const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
       window.scrollBy(0, mid - window.innerHeight / 2)
-    }, [movedId, 1])
+    }, [movedId, 0])
     await page.waitForTimeout(300)
     // 双卡必须同时落在视口内（移动端项目实证：目标卡在视口外时指针落点
     // 不命中目标网格，拖拽静默回弹）：轮询对齐直至双框都在视口内
@@ -369,7 +372,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
             const tr = tgt.getBoundingClientRect()
             const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
             window.scrollBy(0, mid - window.innerHeight / 2)
-          }, [movedId, 1])
+          }, [movedId, 0])
           return false
         },
         { timeout: 20_000 },
@@ -393,7 +396,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
             const tb2 = await targetCard.boundingBox()
             if (!fb2 || !tb2) return false
             const vh = page.viewportSize()?.height ?? 900
-            const inBand = (b: { y: number; height: number }) => b.y >= 120 && b.y + b.height <= vh - 120
+            const inBand = (b: { y: number; height: number }) => b.y >= 64 && b.y + b.height <= vh - 64
             if (inBand(fb2) && inBand(tb2)) return true
             await page.evaluate(([srcId, tgtIdx]) => {
               const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
@@ -404,7 +407,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
               const tr = tgt.getBoundingClientRect()
               const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
               window.scrollBy(0, mid - window.innerHeight / 2)
-            }, [movedId, 1])
+            }, [movedId, 0])
             return false
           },
           { timeout: 20_000 },

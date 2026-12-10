@@ -20,6 +20,8 @@ describe('收藏回收站：墓碑即回收站', () => {
   let db: Db
   let repo: Repository
   const user = 'github:u-trash'
+  // 3c 钳制窗口 [now−30d, now+5min]：显式 at 用 T0 相对偏移保持原相对序
+  const T0 = Date.now() - 120_000
 
   beforeAll(async () => {
     db = await openDb({ dialect: 'sqlite', sqlitePath: ':memory:' })
@@ -53,14 +55,14 @@ describe('收藏回收站：墓碑即回收站', () => {
   it('listTrashedFavorites 按 deletedAt 倒序、limit 钳制', async () => {
     const u = user + '-order'
     await repo.applyFavoriteOps(u, [
-      { op: 'add', siteId: 's1', at: 1000 },
-      { op: 'add', siteId: 's2', at: 2000 },
-      { op: 'add', siteId: 's3', at: 3000 },
+      { op: 'add', siteId: 's1', at: T0 + 1000 },
+      { op: 'add', siteId: 's2', at: T0 + 2000 },
+      { op: 'add', siteId: 's3', at: T0 + 3000 },
     ])
     await repo.applyFavoriteOps(u, [
-      { op: 'remove', siteId: 's1', at: 4000 },
-      { op: 'remove', siteId: 's2', at: 5000 },
-      { op: 'remove', siteId: 's3', at: 6000 },
+      { op: 'remove', siteId: 's1', at: T0 + 4000 },
+      { op: 'remove', siteId: 's2', at: T0 + 5000 },
+      { op: 'remove', siteId: 's3', at: T0 + 6000 },
     ])
     const all = await repo.listTrashedFavorites(u)
     expect(all.map((f) => f.siteId)).toEqual(['s3', 's2', 's1'])
@@ -113,17 +115,17 @@ describe('收藏回收站：墓碑即回收站', () => {
 
   it('applyFavoriteOps：remove 后 add（at 更晚）复活、at 更早被 LWW 挡掉', async () => {
     const u = user + '-lww'
-    await repo.applyFavoriteOps(u, [{ op: 'add', siteId: 'w', at: 1000 }])
-    await repo.applyFavoriteOps(u, [{ op: 'remove', siteId: 'w', at: 2000 }])
+    await repo.applyFavoriteOps(u, [{ op: 'add', siteId: 'w', at: T0 + 1000 }])
+    await repo.applyFavoriteOps(u, [{ op: 'remove', siteId: 'w', at: T0 + 2000 }])
     expect((await repo.listTrashedFavorites(u)).map((f) => f.siteId)).toEqual(['w'])
 
     // at 更早的 add 被墓碑 updated_at 挡掉：不复活
-    const blocked = await repo.applyFavoriteOps(u, [{ op: 'add', siteId: 'w', at: 1500 }])
+    const blocked = await repo.applyFavoriteOps(u, [{ op: 'add', siteId: 'w', at: T0 + 1500 }])
     expect(blocked.applied).toBe(0)
     expect((await repo.listTrashedFavorites(u)).map((f) => f.siteId)).toEqual(['w'])
 
     // at 更晚的 add 复活（撤销推 add op 时 at 必须用撤销时刻，否则会被挡掉）
-    const revived = await repo.applyFavoriteOps(u, [{ op: 'add', siteId: 'w', at: 3000 }])
+    const revived = await repo.applyFavoriteOps(u, [{ op: 'add', siteId: 'w', at: T0 + 3000 }])
     expect(revived.applied).toBe(1)
     expect(await repo.listTrashedFavorites(u)).toHaveLength(0)
     expect((await repo.listFavorites(u)).map((f) => f.siteId)).toEqual(['w'])
@@ -153,23 +155,37 @@ describe('purgeExpiredDeletedFavorites(30d)：只清过期、不过期不动', (
     const u = 'github:u-trash-expire'
     const other = 'github:u-trash-expire-other'
     const now = Date.now()
+    // 3c 钳制后 op 造不出 30 天前的行（at 下限 now−30d）——生产中老墓碑
+    // 来自时间流逝，测试里先按真实路径建行再回拨 deleted_at/updated_at
+    // 模拟流逝（回拨只动测试数据，不经同步写路径）。
+    const backdate = async (userId: string, siteId: string, deletedAt: number) => {
+      await repo.run('UPDATE favorites SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND site_id = ?', [
+        deletedAt,
+        deletedAt,
+        userId,
+        siteId,
+      ])
+    }
     await repo.applyFavoriteOps(u, [
-      { op: 'add', siteId: 'old', at: now - 40 * DAY },
-      { op: 'add', siteId: 'edge', at: now - 30 * DAY },
-      { op: 'add', siteId: 'fresh', at: now - 1 * DAY },
+      { op: 'add', siteId: 'old', at: now - 4000 },
+      { op: 'add', siteId: 'edge', at: now - 3000 },
+      { op: 'add', siteId: 'fresh', at: now - 2000 },
       { op: 'add', siteId: 'alive', at: now },
     ])
-    await repo.applyFavoriteOps(other, [{ op: 'add', siteId: 'other-old', at: now - 50 * DAY }])
-    // remove 的 at 必须严格大于 add 的 at（LWW：at <= updated_at 跳过）；
+    await repo.applyFavoriteOps(other, [{ op: 'add', siteId: 'other-old', at: now - 4000 }])
+    await repo.applyFavoriteOps(u, [
+      { op: 'remove', siteId: 'old', at: now - 1000 },
+      { op: 'remove', siteId: 'edge', at: now - 1000 },
+      { op: 'remove', siteId: 'fresh', at: now - 1000 },
+    ])
+    await repo.applyFavoriteOps(other, [{ op: 'remove', siteId: 'other-old', at: now - 1000 }])
     // edge 的删除时刻取「30 天整 + 60 秒」：它只钉死了「窗口内侧 60 秒
     // 不清理」，恰好整点的严格 < 语义由下面 fake-timer 的用例单独钉死
     // （真实时钟下恰好整点会被几毫秒的推进误判，测不准）。
-    await repo.applyFavoriteOps(u, [
-      { op: 'remove', siteId: 'old', at: now - 40 * DAY + 1 },
-      { op: 'remove', siteId: 'edge', at: now - 30 * DAY + 60_000 },
-      { op: 'remove', siteId: 'fresh', at: now - 1 * DAY + 1 },
-    ])
-    await repo.applyFavoriteOps(other, [{ op: 'remove', siteId: 'other-old', at: now - 50 * DAY + 1 }])
+    await backdate(u, 'old', now - 40 * DAY + 1)
+    await backdate(u, 'edge', now - 30 * DAY + 60_000)
+    await backdate(u, 'fresh', now - 1 * DAY + 1)
+    await backdate(other, 'other-old', now - 50 * DAY + 1)
     expect((await repo.listTrashedFavorites(u)).map((f) => f.siteId).sort()).toEqual([
       'edge',
       'fresh',
@@ -198,13 +214,27 @@ describe('purgeExpiredDeletedFavorites(30d)：只清过期、不过期不动', (
     try {
       vi.setSystemTime(T0)
       const u = 'github:u-trash-expire-exact'
+      // 3c 钳制后 op 造不出 30 天前的行：先建行再回拨 deleted_at 到
+      // 边界值（模拟时间流逝；回拨只动测试数据）。
       await repo.applyFavoriteOps(u, [
-        { op: 'add', siteId: 'exact', at: T0 - 40 * DAY },
-        { op: 'add', siteId: 'over', at: T0 - 40 * DAY },
+        { op: 'add', siteId: 'exact', at: T0 - 2000 },
+        { op: 'add', siteId: 'over', at: T0 - 2000 },
       ])
       await repo.applyFavoriteOps(u, [
-        { op: 'remove', siteId: 'exact', at: T0 - 30 * DAY },
-        { op: 'remove', siteId: 'over', at: T0 - 30 * DAY - 1 },
+        { op: 'remove', siteId: 'exact', at: T0 - 1000 },
+        { op: 'remove', siteId: 'over', at: T0 - 1000 },
+      ])
+      await repo.run('UPDATE favorites SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND site_id = ?', [
+        T0 - 30 * DAY,
+        T0 - 30 * DAY,
+        u,
+        'exact',
+      ])
+      await repo.run('UPDATE favorites SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND site_id = ?', [
+        T0 - 30 * DAY - 1,
+        T0 - 30 * DAY - 1,
+        u,
+        'over',
       ])
       const res = await repo.purgeExpiredDeletedFavorites(30 * DAY)
       expect(res.purged).toBe(1)

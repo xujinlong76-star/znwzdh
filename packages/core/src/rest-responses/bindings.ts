@@ -4,7 +4,7 @@ import { AskStatusResponse, CompareResponse, ComparisonSharePublishResponse, Com
 import { MeCustomSiteDeleteResponse, MeCustomSiteItemResponse, MeCustomSitesListResponse, MeCustomSitesReorderResponse, MeDeleteResponse, MeDiagnosticsResponse, MeExamsSyncResponse, MeFavoriteTrashClearResponse, MeFavoriteTrashListResponse, MeFavoriteTrashPurgeResponse, MeFavoriteTrashRestoreBatchResponse, MeFavoriteTrashRestoreResponse, MeFavoritesSyncResponse, MeImportResponse, MeMergeResponse, MeOverviewResponse, MeProfileUpdateResponse, MePruneResponse, MeSafetyResponse, MeSessionCheckResponse, MeSettingsResponse, MeTokenCreateResponse, MeWantedSearchDeleteResponse, MeWantedSearchItemResponse, MeWantedSearchesListResponse, MeWatchlistSyncResponse, OauthUserSyncResponse, ProfileResetResponse, ProfileSignalClearResponse, SearchHistoryBatchDeleteResponse, SearchHistoryRecordResponse, SpeculationRulesResponse, WorkspaceCreateResponse, WorkspaceDeleteResponse, WorkspaceMembersResponse, WorkspaceUpdateResponse } from "./me.ts";
 import { AdminAiPricesResponse, AuthSessionResponse, ImportHealthProbeResponse, ImportVaultSyncGetResponse, ImportVaultSyncResponse, NewsCreateResponse, NewsDetailResponse, NewsListResponse, NewsReviewResponse, SceneGenerateResponse, SceneSubmissionCreateResponse, SceneSubmissionsMineResponse, ScreenshotDueResponse, ScreenshotFailureResponse, ScreenshotStatsResponse, ScreenshotUploadResponse, SiteDecisionBatchResponse, SiteDecisionResponse } from "./misc.ts";
 import { CategoryImpactResponse, NotificationDeliveryListResponse, NotificationListResponse, NotificationUnreadCountResponse } from "./notifications.ts";
-import { LinkHealthOverviewResponse, LinkHealthVisibilityResponse, MaintenanceActionResult, MaintenanceStatusResponse, SiteAssetUploadResponse, SiteAuditApplyResponse, SiteAuditScanResponse, StorageAssetListResponse, StorageDeleteResponse, StorageWriteResponse } from "./ops.ts";
+import { BackupRestoreStageResponse, LinkHealthOverviewResponse, LinkHealthVisibilityResponse, MaintenanceActionResult, MaintenanceStatusResponse, SiteAssetUploadResponse, SiteAuditApplyResponse, SiteAuditScanResponse, StorageAssetListResponse, StorageDeleteResponse, StorageWriteResponse } from "./ops.ts";
 import { AccountRegisterResponse, OkMessageResponse, OkResponse, PluginAuthorProfileResponse, PluginDisableResponse, PluginFeaturedResponse, PluginInstallResponse, PluginInstallTrendResponse, PluginReviewDeleteResponse, PluginReviewHelpfulResponse, PluginRollbackResponse, PluginStarResponse, PluginUninstallResponse } from "./plugin-lifecycle.ts";
 import { InstalledPluginsResponse, PluginListResponse, PluginTapsResponse, PublicPluginTapsResponse } from "./plugin-market.ts";
 import { FacetsResponse, PluginDetailResponse, RelatedTagsResponse, RelationsUpdateResponse, ResolveTagResponse, SiteFacetsResponse } from "./public-read.ts";
@@ -17,7 +17,7 @@ import { ShortlinkCreateResponse, SiteReportCreateResponse, SiteReportReviewResp
 import { TaxonomyAuditResponse, TaxonomyBatchResponse, TaxonomyProposalMutationResponse } from "./taxonomy-admin.ts";
 import { CategoryCountsResponse, CategoryListResponse, CategoryPageResponse, CategoryPayload, TagListResponse } from "./taxonomy.ts";
 import { VideoDetailResponse, VideoListResponse } from "./videos.ts";
-import { ApiTokenIssueResponse, ApiTokenListResponse, ApiTokenPayload, CategoryMergeResponse, JobCancelResponse, JobEnqueuedResponse, JobPruneResponse, JobRetryResponse, NotificationReadAllResponse, SiteBatchResponse, SiteBulkResponse, SubmissionFeedbackResponse, SubmissionReviewResponse, TagMutationResponse } from "./write-receipts.ts";
+import { ApiTokenIssueResponse, ApiTokenListResponse, ApiTokenPayload, CategoryMergeResponse, CrawlModerationEvaluateResponse, CrawlModerationGoldClaimResponse, CrawlModerationRunResponse, JobCancelResponse, JobEnqueuedResponse, JobPruneResponse, JobRetryResponse, NotificationReadAllResponse, SiteBatchResponse, SiteBulkResponse, SubmissionFeedbackResponse, SubmissionReviewResponse, TagMutationResponse } from "./write-receipts.ts";
 
 /* ------------------------------------------------------------------ *
  * 绑定表
@@ -266,6 +266,21 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   },
   "POST /api/taxonomy/proposals/batch": { schema: TaxonomyBatchResponse, name: "TaxonomyBatchResponse" },
 
+  /* 采集审核（P1-2 线B）：金标领取、离线评测与 shadow 审核入队 */
+  "POST /api/admin/crawl/moderation-gold-cases/{id}/claim": {
+    schema: CrawlModerationGoldClaimResponse,
+    name: "CrawlModerationGoldClaimResponse",
+  },
+  "POST /api/admin/crawl/moderation-evaluate": {
+    schema: CrawlModerationEvaluateResponse,
+    name: "CrawlModerationEvaluateResponse",
+  },
+  "POST /api/admin/crawl/moderation-run": {
+    schema: CrawlModerationRunResponse,
+    name: "CrawlModerationRunResponse",
+    status: "202",
+  },
+
   /* 任务队列 */
   "POST /api/jobs": { schema: JobEnqueuedResponse, name: "JobEnqueuedResponse", status: "201" },
   "POST /api/jobs/{id}/cancel": { schema: JobCancelResponse, name: "JobCancelResponse" },
@@ -313,6 +328,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/admin/maintenance/checkpoint": { schema: MaintenanceActionResult, name: "MaintenanceActionResult" },
   "POST /api/admin/maintenance/optimize": { schema: MaintenanceActionResult, name: "MaintenanceActionResult" },
   "POST /api/admin/maintenance/vacuum": { schema: MaintenanceActionResult, name: "MaintenanceActionResult" },
+  "POST /api/admin/maintenance/backups/restore": { schema: BackupRestoreStageResponse, name: "BackupRestoreStageResponse" },
   "GET /api/storage/list": { schema: StorageAssetListResponse, name: "StorageAssetListResponse" },
   "PUT /api/storage": { schema: StorageWriteResponse, name: "StorageWriteResponse" },
   "DELETE /api/storage": { schema: StorageDeleteResponse, name: "StorageDeleteResponse" },

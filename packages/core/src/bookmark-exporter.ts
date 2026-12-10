@@ -229,13 +229,27 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
 }
 
 /**
- * 打包 NavHub 全量冷备 JSON 字符串
+ * 冷备载荷（信封 v2 的 payload / 1.1 明文包的本体）：分类、站点与
+ * 扩展域（关系/标签/合集/插件/白名单配置）同一份字段映射。
+ *
+ * 抽出来是为了让明文打包与 v2 信封共用同一份映射：两处各写一份
+ * map，字段口径迟早分叉（一边带了某字段、另一边没带，恢复结果就不同）。
  */
-export function exportNavHubBackup(categories: Category[], sites: Site[], domains: NavHubBackupDomains = {}): string {
-  const backup: NavHubColdBackup = {
-    version: "1.1",
-    generator: "山羊胡 2026 Sovereign Backup Engine",
-    exportedAt: Date.now(),
+export function buildColdBackupPayload(
+  categories: Category[],
+  sites: Site[],
+  domains: NavHubBackupDomains = {},
+): {
+  categories: NavHubColdBackup["categories"];
+  sites: NavHubColdBackup["sites"];
+  relations: NonNullable<NavHubColdBackup["relations"]>;
+  tags: NonNullable<NavHubColdBackup["tags"]>;
+  tagAliases: NonNullable<NavHubColdBackup["tagAliases"]>;
+  collections: NonNullable<NavHubColdBackup["collections"]>;
+  plugins: NonNullable<NavHubColdBackup["plugins"]>;
+  systemStates: NonNullable<NavHubColdBackup["systemStates"]>;
+} {
+  return {
     categories: categories.map((c) => ({
       id: c.id,
       title: c.title,
@@ -286,14 +300,38 @@ export function exportNavHubBackup(categories: Category[], sites: Site[], domain
     collections: domains.collections ?? [],
     plugins: domains.plugins ?? [],
     systemStates: domains.systemStates ?? [],
+  };
+}
+
+/**
+ * 打包 NavHub 全量冷备 JSON 字符串（1.1 明文格式）。
+ *
+ * 新导出走 backup-envelope.ts 的 v2 信封（带完整性哈希与可选加密）；
+ * 本函数保留给 replace 留底与旧工具链/测试夹具，恢复端对 1.0/1.1
+ * 旧包与 v2 信封三路兼容（1.1 包 stats 计数不一致即拒，见校验端）。
+ */
+export function exportNavHubBackup(categories: Category[], sites: Site[], domains: NavHubBackupDomains = {}): string {
+  const payload = buildColdBackupPayload(categories, sites, domains);
+  const backup: NavHubColdBackup = {
+    version: "1.1",
+    generator: "山羊胡 2026 Sovereign Backup Engine",
+    exportedAt: Date.now(),
+    categories: payload.categories,
+    sites: payload.sites,
+    relations: payload.relations,
+    tags: payload.tags,
+    tagAliases: payload.tagAliases,
+    collections: payload.collections,
+    plugins: payload.plugins,
+    systemStates: payload.systemStates,
     stats: {
       categoryCount: categories.length,
       siteCount: sites.length,
-      relationCount: domains.relations?.length ?? 0,
-      tagCount: domains.tags?.length ?? 0,
-      collectionCount: domains.collections?.length ?? 0,
-      pluginCount: domains.plugins?.length ?? 0,
-      systemStateCount: domains.systemStates?.length ?? 0,
+      relationCount: payload.relations.length,
+      tagCount: payload.tags.length,
+      collectionCount: payload.collections.length,
+      pluginCount: payload.plugins.length,
+      systemStateCount: payload.systemStates.length,
     },
   };
 

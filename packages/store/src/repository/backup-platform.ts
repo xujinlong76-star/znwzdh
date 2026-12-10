@@ -172,7 +172,9 @@ export interface BackupRestoreDomainCounts {
  */
 export async function restoreBackupDomains(
   repo: Repository,
-  backup: NavHubColdBackup,
+  // 只消费扩展域：v2 信封恢复侧手里是载荷域而非整包，放宽到域形状
+  // （NavHubColdBackup 本身满足此形状，旧调用方不受影响）
+  backup: NavHubBackupDomains,
   siteIdMap: ReadonlyMap<string, string>,
 ): Promise<BackupRestoreDomainCounts> {
   const counts: BackupRestoreDomainCounts = {

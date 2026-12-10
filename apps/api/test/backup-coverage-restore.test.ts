@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { createBackupEnvelope } from "@navhub/core";
 
 /**
  * P1-5 线B：冷备覆盖扩展与恢复语义（真实路径）。
@@ -88,7 +89,13 @@ describe("P1-5 冷备覆盖扩展与恢复语义", () => {
   });
 
   it("导出包携带层级/知名度/关系/合集/插件/白名单配置，且不含密钥信封", () => {
-    const backup = JSON.parse(backupJson);
+    // 合并口径（线A 信封 + 线B 覆盖面）：导出为 v2 信封，域数据在 payload 内，
+    // 明文头 counts 随域记账；断言意图不变，只随新包形改读法
+    const envelope = JSON.parse(backupJson);
+    expect(envelope.schemaVersion).toBe(2);
+    expect(envelope.counts.relations).toBeGreaterThanOrEqual(1);
+    expect(envelope.counts.plugins).toBeGreaterThanOrEqual(1);
+    const backup = envelope.payload;
     const childCat = backup.categories.find((c: any) => c.id === ids.child);
     expect(childCat.parentId).toBe(ids.root);
     const siteA = backup.sites.find((s: any) => s.url === "https://github.com");
@@ -193,14 +200,16 @@ describe("P1-5 冷备覆盖扩展与恢复语义", () => {
   });
 
   it("伪造包注入密钥键被拒绝恢复（白名单双侧过滤）", async () => {
-    const forged = JSON.parse(backupJson);
-    forged.systemStates = [...(forged.systemStates ?? []), { key: "ai.llm.config.v1", value: { apiKeyEnc: "FORGED" } }];
-    // 计数也改自洽：绕过 1.1 截断校验后，恢复侧白名单过滤仍须挡住密钥键
-    forged.stats.systemStateCount = forged.systemStates.length;
+    const envelope = JSON.parse(backupJson);
+    const payload = envelope.payload;
+    payload.systemStates = [...(payload.systemStates ?? []), { key: "ai.llm.config.v1", value: { apiKeyEnc: "FORGED" } }];
+    // 信封哈希只防损坏不防伪造（能改载荷的人也能重算哈希）：按攻击者
+    // 口径重打信封（哈希/counts 自洽）后，恢复侧白名单过滤仍须挡住密钥键
+    const forgedJson = await createBackupEnvelope(payload);
     const res = await app.inject({
       method: "POST",
       url: "/api/backup/restore?dryRun=false",
-      payload: JSON.stringify(forged),
+      payload: forgedJson,
       headers: { "content-type": "application/json" },
     });
     expect(res.statusCode).toBe(200);

@@ -185,8 +185,8 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   return { handle, handleWeb, readSessionFromHeaders };
 }
 
-/** 把 Web Response 写回 Node ServerResponse：set-cookie 逐条保真。 */
-function writeResponse(res: ServerResponse, response: Response): void {
+/** 把 Web Response 写回 Node ServerResponse：set-cookie 逐条保真。导出仅供测试直接覆盖 arrayBuffer 拒收分支（零行为变更）。 */
+export function writeResponse(res: ServerResponse, response: Response): void {
   if (res.writableEnded) return;
   const headers: Record<string, string | string[]> = {};
   response.headers.forEach((value, key) => {

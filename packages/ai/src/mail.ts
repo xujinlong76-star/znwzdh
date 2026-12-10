@@ -24,6 +24,11 @@ export interface MailMessage {
   html?: string;
   /** 回复地址 */
   replyTo?: string;
+  /**
+   * P1-4A 确定性幂等键（outbox id）：落为确定性 Message-ID，
+   * 使崩溃重发可被下游按 Message-ID 去重。
+   */
+  idempotencyKey?: string;
 }
 
 export interface MailResult {
@@ -128,6 +133,8 @@ export class SmtpMailTransport implements MailTransport {
         text: message.text,
         html: message.html,
         replyTo: message.replyTo ?? this.config.replyTo ?? undefined,
+        // P1-4A：确定性 Message-ID（同幂等键重发同 ID，下游可去重）
+        messageId: message.idempotencyKey ? `<navhub-outbox-${message.idempotencyKey}@navhub>` : undefined,
       });
       this.transportError = null;
       return { ok: true, messageId: info.messageId };

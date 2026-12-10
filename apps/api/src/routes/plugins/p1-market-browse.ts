@@ -9,7 +9,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { seedPluginDefs } from "../../seed-plugins.ts";
 import { searchPluginsSemantic } from "../../plugins-search.ts";
-import { getPluginSyncJobStatus } from "./plugin-job-status.ts";
+import { getPluginSyncJobStatus, jobsRunnerEnabled, runPluginSyncJobInline } from "./plugin-job-status.ts";
+import { handlePluginSeedSync } from "../../jobs/tasks/plugin-seed-sync.task.ts";
 import {
   summarizePluginManifest,
   comparePluginVersions,
@@ -333,8 +334,12 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       let missingCount = 0;
       let upToDateCount = 0;
 
+      // P1-4A：批量取插件建 Map，消除逐种子 getPluginBySlug 的 N+1
+      const existingBySlug = new Map(
+        (await ctx.repo.getPluginsBySlugs(defs.map((d) => d.slug))).map((p) => [p.slug, p]),
+      );
       for (const def of defs) {
-        const existing = await ctx.repo.getPluginBySlug(def.slug);
+        const existing = existingBySlug.get(def.slug);
         const manifest = def.manifest as { version?: string };
         if (!existing) {
           missingCount++;
@@ -403,6 +408,11 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           .catch(() => {
             // 审计/遥测类写库失败即丢弃。
           });
+      }
+      // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
+      // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）
+      if (!jobsRunnerEnabled()) {
+        await runPluginSyncJobInline(ctx, "plugin_seed_sync", id, (run) => handlePluginSeedSync(ctx, run));
       }
       const statusUrl = `/api/admin/plugins/seed-sync/status/${id}`;
       reply.code(202);

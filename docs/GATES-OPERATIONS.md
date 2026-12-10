@@ -325,7 +325,7 @@ CI 侧验收：故意让新作业红一次，确认 `ci-passed` 红、PR Merge �
 
 ## 3. 当前门禁全景
 
-`ci.yml` 共 **13 个作业定义**：
+`ci.yml` 共 **14 个作业定义**：
 
 | 作业 | 是否进聚合 | 作用 |
 |---|---|---|
@@ -338,12 +338,13 @@ CI 侧验收：故意让新作业红一次，确认 `ci-passed` 红、PR Merge �
 | `test-responsive-pr` | ✅ | 响应式布局验收（PR 档） |
 | `coverage` | ✅ | 覆盖率门禁（W1 ratchet） |
 | `mcp-http-smoke` | ✅ | MCP HTTP 生产入口冒烟（真进程 + /health） |
+| `verify-gates` | ✅ | 门禁接线：check-import-boundaries + 三份文档生成物 --check（行数棘轮暂不接线，见 ci.yml 注释） |
 | `docker-smoke` | ✅ | api / web 镜像构建 |
 | `audit` | ✅ | `pnpm audit` 高危硬门禁（含 `--prod`） |
 | `seo-audit-prod` | ❌（故意） | 仅 `workflow_dispatch` + 有 `NAVHUB_SITE_URL` 时跑 |
 | `ci-passed` | — | 聚合闸门，分支保护唯一必经项 |
 
-`ci-passed.needs` 目前 **11 个作业**（上表前 11 个）；`REQUIRED_JOBS` 硬编码数组已随动态解析下线，
+`ci-passed.needs` 目前 **12 个作业**（上表前 12 个）；`REQUIRED_JOBS` 硬编码数组已随动态解析下线，
 现在由 `scripts/check-ci-gate.mjs` 直接读 `needs` 与作业清单比对，`scripts/gates.json` 负责登记
 「每个作业该不该拦合并」。增删作业仍须走 §2 全套。
 

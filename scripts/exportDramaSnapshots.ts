@@ -63,9 +63,40 @@ function getArg(args: string[], flag: string, def: string): string {
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  // 只读本地 API（见文件头口径）：30s 超时 + 不跟随重定向 + 16MB 上限（SSRF-27）。
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(30_000),
+    redirect: 'manual',
+  });
   if (!res.ok) throw new Error(`GET ${url} 返回 HTTP ${res.status}`);
-  return (await res.json()) as T;
+  const text = await readLimitedText(res, 16 * 1024 * 1024);
+  return JSON.parse(text) as T;
+}
+
+/** 有界读响应文本：上限 maxBytes，超限抛错（不无界读入内存）。 */
+async function readLimitedText(res: Response, maxBytes: number): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error(`响应体超过上限（${maxBytes} bytes）`);
+      }
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  return out;
 }
 
 function dateKeyFromMs(ms: number): string {

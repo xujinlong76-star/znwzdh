@@ -20,7 +20,15 @@ import { getSearchHistoryAll, type SearchHistoryItem } from "./history.ts";
 import type { UserSettingsRecord } from "./settings.ts";
 import type { UserLlmConfigRecord } from "./llm-config.ts";
 import { genericDeleteDomains } from "../data-inventory.ts";
-import { pluginOwnerKey } from "./plugins.ts";
+import { listWatchEntries } from "./watchlist.ts";
+import { listExamFollows } from "./exam-follows.ts";
+import { listCustomSites, type CustomSiteRecord } from "./custom-sites.ts";
+import { listWantedSearches, type WantedSearchRecord } from "./wanted-searches.ts";
+import { listPublicPagesByOwner, type PublicPage } from "./public-pages.ts";
+// pluginOwnerKey 同时供导出（作者档案按哈希读取）与注销（P0-2 按哈希删档案）使用
+import { getPluginAuthorProfile, pluginOwnerKey, type PluginAuthorProfile } from "./plugins.ts";
+import type { ComparisonSnapshotShare } from "./compare-snapshot-shares.ts";
+import type { ExamFollowRecord, WatchEntryRecord } from "./records.ts";
 
 /**
  * LIKE 前缀转义：identity 里可能出现 `_`（GitHub 用户名）或 `%`，
@@ -40,8 +48,35 @@ export const EXPORT_HISTORY_LIMIT = 5000;
  */
 export const EXPORT_FAVORITES_LIMIT = 20000;
 
-/** 当前导出格式版本。导入端据此判别「备份比服务新」的向前兼容场景。 */
-export const EXPORT_SCHEMA_VERSION = 1;
+/**
+ * 当前导出格式版本。导入端据此判别「备份比服务新」的向前兼容场景。
+ * v2（P1-3）：补齐 watchEntries/examFollows/customSites/wantedSearches/
+ * publicPages/sceneSubmissions/sceneFavorites/comparisonSnapshotShares/
+ * pluginAuthorProfile/pluginReviewHelpfulVotes/submissionOwners 等域，
+ * pluginInstalls 带 removedAt/disabledAt、pluginReviews 带作者回复与有用数。
+ * 升版使旧服务导入新备份时明确拒绝（而不是静默剥离新域假装恢复成功）。
+ */
+export const EXPORT_SCHEMA_VERSION = 2;
+
+/**
+ * P1-3 新增域的导出条数上限，与导入端 zod 上限同源（防「导出无上限、
+ * 导入有上限」的往返不对称）；超限的域记入 truncatedDomains 如实申报。
+ */
+export const EXPORT_DOMAIN_LIMITS = {
+  watchEntries: 10000,
+  examFollows: 5000,
+  customSites: 5000,
+  wantedSearches: 5000,
+  publicPages: 1000,
+  sceneSubmissions: 5000,
+  sceneFavorites: 5000,
+  comparisonSnapshots: 1000,
+  comparisonSnapshotShares: 1000,
+  sitePrices: 5000,
+  pluginInstalls: 5000,
+  pluginReviewHelpfulVotes: 10000,
+  workspaces: 1000,
+} as const;
 
 export interface ExportedLlmConfig {
   model: string;
@@ -107,20 +142,66 @@ export interface UserDataExport {
     content: string | null;
     installedVersion: string;
     status: string;
+    /** 作者对本人评价的回复与有用数：用户有权看到自己评价的互动（导入不恢复互动，申报） */
+    authorReply: string | null;
+    authorRepliedAt: number | null;
+    helpfulCount: number;
     createdAt: number;
     updatedAt: number;
   }>;
+  /** 本人投出的「有用」票（P1-3 补齐：票是用户自己的行为记录） */
+  pluginReviewHelpfulVotes: Array<{
+    reviewId: string;
+    pluginSlug: string | null;
+    createdAt: number;
+  }>;
   /** 本人名下的工作区原始记录（workspaces:<identity> 与 ws_members:<identity>:*） */
-  workspaces: Array<{ key: string; payload: string | null }>;
+  workspaces: Array<{ key: string; payload: string | null; updatedAt: number }>;
   /** 行为事件按 kind 聚合（不导出逐条明细：events 180 天自动过期，聚合同等可用且体积可控） */
   eventsSummary: Array<{ kind: string; count: number; lastAt: number }>;
   pluginInstalls: Array<{
     pluginId: string;
-    slug: string;
-    name: string;
+    slug: string | null;
+    name: string | null;
     version: string;
     installedAt: number;
+    /** 已卸载/已停用状态（P1-3 保真：导出不再把停用洗成启用） */
+    removedAt: number | null;
+    disabledAt: number | null;
+    /** 安装元信息（已卸载记录直写恢复时原样带回；活跃安装由安装路径重建） */
+    meta: unknown;
   }>;
+  /** 追剧清单（活行；墓碑是同步信号不是资产，不导出） */
+  watchEntries: WatchEntryRecord[];
+  /** 考试关注（活行） */
+  examFollows: ExamFollowRecord[];
+  /** 用户自定义站点 */
+  customSites: CustomSiteRecord[];
+  /** 待找（含通知状态） */
+  wantedSearches: WantedSearchRecord[];
+  /** 公开导航页（含未发布） */
+  publicPages: PublicPage[];
+  /** 场景包投稿 */
+  sceneSubmissions: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+  }>;
+  /** 场景收藏 */
+  sceneFavorites: Array<{ sceneId: string; createdAt: number }>;
+  /** 对照分享（冻结公开副本） */
+  comparisonSnapshotShares: ComparisonSnapshotShare[];
+  /** 作者档案（P1-3 修复清单声明 exportField 却未发出的漂移） */
+  pluginAuthorProfile: PluginAuthorProfile | null;
+  /** 本人投稿过的站点 id（归属映射；导入不恢复——归属不可由备份自证） */
+  submissionOwners: string[];
+  /** 导出时被条数上限截断的域名单（与 favoritesTruncated 同语义，导入端如实带回） */
+  truncatedDomains: string[];
   vault: Pick<UserVaultRecord, "version" | "updatedAt"> & { exists: boolean };
   /**
    * CRDT 编辑日志（`crdt:<identity>` 行）。
@@ -171,7 +252,7 @@ function safeLlmConfig(config: UserLlmConfigRecord | null): ExportedLlmConfig | 
 
 /** 导出某身份的全部用户数据：用户、收藏、文件夹、历史、画像、设置、LLM 配置、插件安装、金库、快照、价格、星标、评价、工作区与事件。 */
 export async function exportUserData(repo: Repository, identity: string): Promise<UserDataExport> {
-  const [user, favorites, folders, history, profile, settings, llm, installs, vault, crdtVault, snapshots, prices] = await Promise.all([
+  const [user, favorites, folders, history, profile, settings, llm, vault, crdtVault, snapshots, prices] = await Promise.all([
     repo.getUser(identity),
     repo.listFavorites(identity),
     repo.listFavoriteFolders(identity),
@@ -179,7 +260,6 @@ export async function exportUserData(repo: Repository, identity: string): Promis
     repo.getUserProfile(identity),
     repo.getUserSettings(identity),
     repo.getUserLlmConfig(identity),
-    repo.listPluginInstallsByIdentity(identity),
     repo.getUserVault(identity),
     // 编辑日志是该身份的独立 vault 行（`crdt:<id>`），不属于默认 vault
     repo.getUserVault("crdt:" + identity),
@@ -193,11 +273,11 @@ export async function exportUserData(repo: Repository, identity: string): Promis
       [identity],
     ),
     repo.raw(
-      "SELECT r.id, p.slug AS plugin_slug, p.name AS plugin_name, r.rating, r.title, r.content, r.installed_version, r.status, r.created_at, r.updated_at FROM plugin_reviews r LEFT JOIN plugins p ON p.id = r.plugin_id WHERE r.identity = ? ORDER BY r.created_at DESC LIMIT 1000",
+      "SELECT r.id, p.slug AS plugin_slug, p.name AS plugin_name, r.rating, r.title, r.content, r.installed_version, r.status, r.author_reply, r.author_replied_at, r.helpful_count, r.created_at, r.updated_at FROM plugin_reviews r LEFT JOIN plugins p ON p.id = r.plugin_id WHERE r.identity = ? ORDER BY r.created_at DESC LIMIT 1000",
       [identity],
     ),
     repo.raw(
-      "SELECT user_id, payload FROM user_workspace_blobs WHERE user_id = ? OR user_id = ? OR user_id LIKE ? ESCAPE '\\'",
+      "SELECT user_id, payload, updated_at FROM user_workspace_blobs WHERE user_id = ? OR user_id = ? OR user_id LIKE ? ESCAPE '\\'",
       [identity, "workspaces:" + identity, escapeLikePrefix("ws_members:" + identity + ":") + "%"],
     ),
     repo.raw(
@@ -205,10 +285,65 @@ export async function exportUserData(repo: Repository, identity: string): Promis
       [identity],
     ),
   ]);
+  // P1-3 补齐域：追剧/考试/自定义站点/待找/公开页/场景投稿与收藏/对照分享/
+  // 作者档案/有用票/投稿归属/安装全状态。此前这些域要么不在导出包、要么
+  // 清单声明了却没发出（pluginAuthorProfile 漂移），导出「全部数据」名不副实。
+  const [watchEntries, examFollows, customSites, wantedSearches, publicPages, authorProfile] = await Promise.all([
+    listWatchEntries(repo, identity),
+    listExamFollows(repo, identity),
+    listCustomSites(repo, identity),
+    listWantedSearches(repo, identity),
+    listPublicPagesByOwner(repo, identity),
+    getPluginAuthorProfile(repo, pluginOwnerKey(identity)),
+  ]);
+  const [installRows, shareRows, submissionRows, sceneFavRows, voteRows, ownerRows] = await Promise.all([
+    // 安装全状态（含已卸载行）：listPluginInstallsByIdentity 只给活跃安装，
+    // 导出要带 removedAt/disabledAt 才不把「已停用」洗成启用
+    repo.raw(
+      "SELECT i.plugin_id, p.slug, p.name, i.version, i.meta, i.installed_at, i.removed_at, i.disabled_at FROM plugin_installs i LEFT JOIN plugins p ON p.id = i.plugin_id WHERE i.identity = ? ORDER BY i.installed_at DESC",
+      [identity],
+    ),
+    repo.raw(
+      "SELECT * FROM comparison_snapshot_shares WHERE owner_identity = ? ORDER BY created_at DESC",
+      [identity],
+    ),
+    repo.raw(
+      "SELECT id, title, description, steps, scene_id, status, xp_awarded, created_at FROM scene_submissions WHERE identity = ? ORDER BY created_at DESC",
+      [identity],
+    ),
+    repo.raw("SELECT scene_id, created_at FROM scene_favorites WHERE identity = ? ORDER BY created_at DESC", [
+      identity,
+    ]),
+    repo.raw(
+      "SELECT v.review_id, p.slug AS plugin_slug, v.created_at FROM plugin_review_helpful_votes v LEFT JOIN plugin_reviews r ON r.id = v.review_id LEFT JOIN plugins p ON p.id = r.plugin_id WHERE v.identity = ? ORDER BY v.created_at DESC",
+      [identity],
+    ),
+    repo.raw("SELECT site_id FROM submission_owners WHERE identity = ? ORDER BY created_at ASC", [identity]),
+  ]);
 
   // 收藏截断与历史同语义：导出端先声明上限，导入端的 zod 上限与之同源
   const favoritesTruncated = favorites.length > EXPORT_FAVORITES_LIMIT;
   const favoritesCapped = favoritesTruncated ? favorites.slice(0, EXPORT_FAVORITES_LIMIT) : favorites;
+
+  // P1-3 新增域统一截断口径：超限域记入 truncatedDomains，导入端如实带回
+  const truncatedDomains: string[] = [];
+  const cap = <T>(domain: keyof typeof EXPORT_DOMAIN_LIMITS, items: T[]): T[] => {
+    const limit = EXPORT_DOMAIN_LIMITS[domain];
+    if (items.length > limit) {
+      truncatedDomains.push(domain);
+      return items.slice(0, limit);
+    }
+    return items;
+  };
+  const parseJsonArray = (raw: unknown): unknown[] => {
+    if (typeof raw !== "string") return [];
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
 
   return {
     schemaVersion: EXPORT_SCHEMA_VERSION,
@@ -240,56 +375,134 @@ export async function exportUserData(repo: Repository, identity: string): Promis
       content: row.content == null ? null : String(row.content),
       installedVersion: String(row.installed_version),
       status: String(row.status),
+      authorReply: row.author_reply == null ? null : String(row.author_reply),
+      authorRepliedAt: row.author_replied_at == null ? null : Number(row.author_replied_at),
+      helpfulCount: Number(row.helpful_count ?? 0),
       createdAt: Number(row.created_at),
       updatedAt: Number(row.updated_at),
     })),
-    workspaces: workspaceRows.map((row) => ({
-      key: String(row.user_id),
-      payload: row.payload == null ? null : String(row.payload),
-    })),
+    pluginReviewHelpfulVotes: cap(
+      "pluginReviewHelpfulVotes",
+      voteRows.map((row) => ({
+        reviewId: String(row.review_id),
+        pluginSlug: row.plugin_slug == null ? null : String(row.plugin_slug),
+        createdAt: Number(row.created_at),
+      })),
+    ),
+    workspaces: cap(
+      "workspaces",
+      workspaceRows.map((row) => ({
+        key: String(row.user_id),
+        payload: row.payload == null ? null : String(row.payload),
+        updatedAt: Number(row.updated_at ?? 0),
+      })),
+    ),
     eventsSummary: eventRows.map((row) => ({
       kind: String(row.kind),
       count: Number(row.c),
       lastAt: Number(row.last),
     })),
-    pluginInstalls: installs.map((item) => ({
-      pluginId: item.install.pluginId,
-      slug: item.plugin.slug,
-      name: item.plugin.name,
-      version: item.install.version,
-      installedAt: item.install.installedAt,
-    })),
+    pluginInstalls: cap(
+      "pluginInstalls",
+      installRows.map((row) => ({
+        pluginId: String(row.plugin_id),
+        slug: row.slug == null ? null : String(row.slug),
+        name: row.name == null ? null : String(row.name),
+        version: String(row.version),
+        installedAt: Number(row.installed_at),
+        removedAt: row.removed_at == null ? null : Number(row.removed_at),
+        disabledAt: row.disabled_at == null ? null : Number(row.disabled_at),
+        meta: (() => {
+          if (typeof row.meta !== "string") return null;
+          try {
+            return JSON.parse(row.meta) as unknown;
+          } catch {
+            return null;
+          }
+        })(),
+      })),
+    ),
+    watchEntries: cap("watchEntries", watchEntries),
+    examFollows: cap("examFollows", examFollows),
+    customSites: cap("customSites", customSites),
+    wantedSearches: cap("wantedSearches", wantedSearches),
+    publicPages: cap("publicPages", publicPages),
+    sceneSubmissions: cap(
+      "sceneSubmissions",
+      submissionRows.map((row) => ({
+        id: String(row.id),
+        title: String(row.title),
+        description: row.description == null ? null : String(row.description),
+        steps: parseJsonArray(row.steps).map((s) => String(s)),
+        sceneId: row.scene_id == null ? null : String(row.scene_id),
+        status: String(row.status),
+        xpAwarded: Number(row.xp_awarded ?? 0),
+        createdAt: Number(row.created_at),
+      })),
+    ),
+    sceneFavorites: cap(
+      "sceneFavorites",
+      sceneFavRows.map((row) => ({
+        sceneId: String(row.scene_id),
+        createdAt: Number(row.created_at),
+      })),
+    ),
+    comparisonSnapshotShares: cap(
+      "comparisonSnapshotShares",
+      shareRows.map((row) => ({
+        id: String(row.id),
+        snapshotId: String(row.snapshot_id),
+        ownerIdentity: String(row.owner_identity),
+        slug: String(row.slug),
+        publishedFields: parseJsonArray(row.published_fields).map((f) => String(f)),
+        publishedJson: parseJsonArray(row.published_json) as ComparisonSnapshotShare["publishedJson"],
+        status: String(row.status) === "unpublished" ? ("unpublished" as const) : ("published" as const),
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      })),
+    ),
+    pluginAuthorProfile: authorProfile,
+    submissionOwners: ownerRows.map((row) => String(row.site_id)),
+    truncatedDomains,
     vault: vault
       ? { exists: true, version: vault.version, updatedAt: vault.updatedAt }
       : { exists: false, version: 0, updatedAt: 0 },
     crdt: crdtVault
       ? { exists: true, payload: crdtVault.payload, updatedAt: crdtVault.updatedAt }
       : { exists: false, payload: null, updatedAt: 0 },
-    comparisonSnapshots: snapshots.map((s) => ({
-      id: s.id,
-      siteIds: [...s.siteIds],
-      items: s.items,
-      createdAt: s.createdAt,
-    })),
-    sitePrices: prices.map((p) => ({
-      id: p.id,
-      siteId: p.siteId,
-      amountMinor: p.amountMinor,
-      currency: p.currency,
-      period: p.period,
-      freeTierLimit: p.freeTierLimit,
-      sourceType: p.sourceType,
-      sourceUrl: p.sourceUrl,
-      verifiedAt: p.verifiedAt,
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
-    })),
+    comparisonSnapshots: cap(
+      "comparisonSnapshots",
+      snapshots.map((s) => ({
+        id: s.id,
+        siteIds: [...s.siteIds],
+        items: s.items,
+        createdAt: s.createdAt,
+      })),
+    ),
+    sitePrices: cap(
+      "sitePrices",
+      prices.map((p) => ({
+        id: p.id,
+        siteId: p.siteId,
+        amountMinor: p.amountMinor,
+        currency: p.currency,
+        period: p.period,
+        freeTierLimit: p.freeTierLimit,
+        sourceType: p.sourceType,
+        sourceUrl: p.sourceUrl,
+        verifiedAt: p.verifiedAt,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+      })),
+    ),
   };
 }
 
 export interface UserDataDeletionCounts {
   favorites: number;
   favoriteFolders: number;
+  /** 收藏问答向量行数（P1-1 线A 1b 派生数据）：通用删除循环按 user_id 精确删除 */
+  favoriteAskEmbeddings: number;
   watchEntries: number;
   /** 考试关注行数（U-379） */
   examFollows: number;
@@ -365,6 +578,7 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     const counts: UserDataDeletionCounts = {
       favorites: await count("SELECT COUNT(*) AS c FROM favorites WHERE user_id = ?", [identity]),
       favoriteFolders: await count("SELECT COUNT(*) AS c FROM favorite_folders WHERE user_id = ?", [identity]),
+      favoriteAskEmbeddings: await count("SELECT COUNT(*) AS c FROM favorite_ask_embeddings WHERE user_id = ?", [identity]),
       watchEntries: await count("SELECT COUNT(*) AS c FROM watch_entries WHERE user_id = ?", [identity]),
       examFollows: await count("SELECT COUNT(*) AS c FROM exam_follows WHERE user_id = ?", [identity]),
       searchHistory: await count("SELECT COUNT(*) AS c FROM search_history WHERE user_id = ?", [identity]),

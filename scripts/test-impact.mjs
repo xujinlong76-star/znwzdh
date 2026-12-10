@@ -37,7 +37,10 @@ const SELECTOR = ".git/hooks/navhub-precommit-tests.mjs";
 
 // 跑 git 命令并返回 stdout（不继承 stdio，静默执行）。
 function git(args, opts = {}) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts });
+  // 同步子进程必须带 timeout：execFileSync 阻塞事件循环，vitest 的 testTimeout
+  // 靠定时器触发、救不了同步挂起；无超时时一次子进程卡死会静默吃满整个
+  // CI 作业上限（2026-12-10 #578 覆盖率作业实证：19 分钟无输出后被取消）。
+  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60_000, ...opts });
 }
 
 // 解析参数：--why 查某测试为何被选中、--diff 回放某基线后的提交、--stats 打测试分布，--limit 控回放条数。
@@ -140,6 +143,7 @@ function runWhy(graph, opts) {
 function runSelector(changed, extraEnv = {}) {
   const out = execFileSync(process.execPath, [SELECTOR], {
     encoding: "utf8",
+    timeout: 120_000,
     env: {
       ...process.env,
       NAVHUB_PRECOMMIT_FILES: changed.join(","),

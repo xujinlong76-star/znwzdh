@@ -72,11 +72,11 @@ export async function ensureE2eAdminSeeded(
   if (existing.length > 0) {
     return { seeded: false, reason: "admin 账号已存在，跳过" };
   }
-  await ctx.repo.seedPrivilegedUser({
-    username: "admin",
-    email: plan.email,
-    password: plan.password,
-  });
+  await ctx.repo.seedPrivilegedUser(
+    "admin",
+    plan.email,
+    plan.password,
+  );
   const accounts = await ctx.repo.raw(
     'SELECT a.provider_id AS pid FROM account a JOIN "user" u ON u.id = a.user_id WHERE u.email = ?',
     [plan.email],

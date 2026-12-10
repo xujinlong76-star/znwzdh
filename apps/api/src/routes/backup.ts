@@ -9,10 +9,12 @@ import { restoreStagingDir } from "../restore-staging.ts";
 import { jobEnqueueScope } from "../jobs.ts";
 import { forbidden } from "./shared.ts";
 import {
+  buildColdBackupPayload,
   canonicalizeUrl,
+  createBackupEnvelope,
   exportNetscapeBookmarks,
-  exportNavHubBackup,
-  validateNavHubBackup,
+  openBackupEnvelope,
+  rewrapBackupEnvelope,
   type NavHubColdBackup,
 } from "@navhub/core";
 import { sendError } from "../error-envelope.ts";
@@ -224,6 +226,51 @@ export async function sweepStaleStaging(
 /** 僵尸判定与 `reapStaleJobs` 同口径：超过这么久没有心跳，视为执行者已死 */
 const ACTIVE_JOB_STALE_MS = 15 * 60 * 1000;
 
+/** 加密导出口令下限：太短的口令对离线爆破没有意义，导出端直接拒绝 */
+const MIN_BACKUP_PASSPHRASE_LENGTH = 8;
+const MAX_BACKUP_PASSPHRASE_LENGTH = 1024;
+
+/**
+ * 从恢复请求体里拆出「备份包 JSON」与「口令」。
+ *
+ * 三种入参形态（兼容面刻意留宽，老客户端与 curl 习惯都不该被新信封打断）：
+ *  1. 字符串体：整段就是备份包 JSON 文本（无口令通道，加密包走形态 2）；
+ *  2. 包装对象 `{ backup, passphrase?, dryRun? }`：backup 可为对象或 JSON 文本；
+ *  3. 裸备份对象（旧形态）：口令若以 `passphrase` 字段随包传入，在此剥离
+ *     ——它不是备份内容的一部分，不能进校验链的 JSON。
+ *
+ * 口令只经请求体传入、只在本函数与 openBackupEnvelope 的内存里出现，
+ * 不进日志、不进审计、不进 staging。
+ */
+function extractRestoreInput(body: unknown): { jsonStr: string; passphrase?: string } {
+  if (typeof body === "string") return { jsonStr: body };
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    const record = body as Record<string, unknown>;
+    const passphrase = typeof record.passphrase === "string" ? record.passphrase : undefined;
+    if ("backup" in record) {
+      const inner = record.backup;
+      return {
+        jsonStr: typeof inner === "string" ? inner : JSON.stringify(inner),
+        passphrase,
+      };
+    }
+    const { passphrase: _stripped, dryRun: _dryRun, ...rest } = record;
+    return { jsonStr: JSON.stringify(rest), passphrase };
+  }
+  return { jsonStr: JSON.stringify(body) };
+}
+
+/** 校验导出/轮换口令强度；返回错误文案或 null */
+function passphraseProblem(passphrase: unknown): string | null {
+  if (typeof passphrase !== "string" || passphrase.length < MIN_BACKUP_PASSPHRASE_LENGTH) {
+    return `口令至少 ${MIN_BACKUP_PASSPHRASE_LENGTH} 位`;
+  }
+  if (passphrase.length > MAX_BACKUP_PASSPHRASE_LENGTH) {
+    return `口令至多 ${MAX_BACKUP_PASSPHRASE_LENGTH} 位`;
+  }
+  return null;
+}
+
 interface ActiveRestoreJob {
   jobId: string;
   status: string;
@@ -322,12 +369,109 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       ctx.repo.listAllSites(),
     ]);
 
-    const json = exportNavHubBackup(categories, sites);
+    // v2 信封（明文）：带 counts 与载荷哈希，恢复端先验完整性再预演。
+    // 哈希对规范化载荷计算，前端解析后重新拼文件（键序变化）不影响校验。
+    const json = await createBackupEnvelope(buildColdBackupPayload(categories, sites));
 
     reply.header("Content-Type", "application/json; charset=utf-8");
     reply.header("Content-Disposition", `attachment; filename="navhub-backup-${Date.now()}.nhbak.json"`);
     return json;
   });
+
+  /**
+   * 导出加密冷备（v2 信封 + AES-256-GCM）。
+   *
+   * 与 GET 导出的区别只在加密：口令经请求体传入（不走 query，避免进
+   * 访问日志），PBKDF2 派生后加密载荷；明文头仍可读 counts/导出时间。
+   * 口令丢失 = 包不可恢复，服务端不保存口令、也无法找回——这是加密
+   * 备份的固有语义，前端文案须说清。
+   */
+  app.post("/api/backup/export", { config: { scope: "admin", rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { passphrase?: unknown };
+    const problem = passphraseProblem(body.passphrase);
+    if (problem) {
+      reply.code(400);
+      return { error: "INVALID_PASSPHRASE", message: problem };
+    }
+    const [categories, sites] = await Promise.all([
+      ctx.repo.listCategories(),
+      ctx.repo.listAllSites(),
+    ]);
+    const json = await createBackupEnvelope(buildColdBackupPayload(categories, sites), {
+      passphrase: body.passphrase as string,
+    });
+    await ctx.repo.audit({
+      ip: req.ip,
+      actor: req.auth.actor,
+      actorKind: req.auth.kind,
+      action: "backup.export_encrypted",
+      target: "backup",
+      diff: { categories: categories.length, sites: sites.length },
+    }).catch(() => {
+      // 审计尽力而为：失败不阻断导出（与恢复侧同口径）
+    });
+    reply.header("Content-Type", "application/json; charset=utf-8");
+    reply.header("Content-Disposition", `attachment; filename="navhub-backup-${Date.now()}.nhbak.json"`);
+    return json;
+  });
+
+  /**
+   * 密钥轮换：验旧口令 → 解密 → 新口令重加密，返回新信封文件。
+   *
+   * 轮换只换加密层，不改载荷与导出时间；轮换前生成的其它旧包不受
+   * 影响（仍可凭旧口令恢复）。旧口令错误与包损坏同报 decrypt_failed，
+   * 不给枚举试探留区分面。
+   */
+  app.post(
+    "/api/backup/rewrap",
+    {
+      config: { scope: "admin", rateLimit: { max: 10, timeWindow: "1 minute" } },
+      bodyLimit: RESTORE_BODY_LIMIT_BYTES,
+    },
+    async (req, reply) => {
+      const body = (req.body ?? {}) as {
+        backup?: unknown;
+        oldPassphrase?: unknown;
+        newPassphrase?: unknown;
+      };
+      const problem = passphraseProblem(body.newPassphrase);
+      if (problem) {
+        reply.code(400);
+        return { error: "INVALID_PASSPHRASE", message: problem };
+      }
+      if (body.backup === undefined) {
+        reply.code(400);
+        return { error: "INVALID_BACKUP", code: "invalid_structure", message: "缺少 backup 备份包" };
+      }
+      const jsonStr = typeof body.backup === "string" ? body.backup : JSON.stringify(body.backup);
+      const rewrapped = await rewrapBackupEnvelope(
+        jsonStr,
+        typeof body.oldPassphrase === "string" ? body.oldPassphrase : undefined,
+        body.newPassphrase as string,
+      );
+      if (!rewrapped.valid || !rewrapped.json) {
+        reply.code(400);
+        return {
+          error: "INVALID_BACKUP",
+          code: rewrapped.code ?? "invalid_structure",
+          message: rewrapped.error || "备份包轮换失败",
+        };
+      }
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: req.auth.actor,
+        actorKind: req.auth.kind,
+        action: "backup.rewrap",
+        target: "backup",
+        diff: {},
+      }).catch(() => {
+        // 审计尽力而为：失败不阻断轮换
+      });
+      reply.header("Content-Type", "application/json; charset=utf-8");
+      reply.header("Content-Disposition", `attachment; filename="navhub-backup-${Date.now()}.nhbak.json"`);
+      return rewrapped.json;
+    },
+  );
 
   /**
    * 校验并还原冷备灾备数据包。
@@ -347,7 +491,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     },
     async (req, reply) => {
     const body = req.body as any;
-    const jsonStr = typeof body === "string" ? body : JSON.stringify(body);
+    const { jsonStr, passphrase } = extractRestoreInput(body);
     /** 只有显式 false / "false" / 0 才落库；缺省、true、乱填一律按预演处理（安全侧默认）。 */
     const flagFromQuery = (req.query as Record<string, unknown> | undefined)?.dryRun;
     const flagFromBody = body && typeof body === "object" && !Array.isArray(body)
@@ -356,11 +500,21 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const rawFlag = flagFromQuery ?? flagFromBody;
     const dryRun = !(rawFlag === false || rawFlag === "false" || rawFlag === "0" || rawFlag === 0);
     const startedAt = Date.now();
-    const validation = validateNavHubBackup(jsonStr);
+    /**
+     * 恢复前校验链（P1-5 线A）：结构 → 版本兼容 → 哈希/GCM 解密 →
+     * counts 比对，任一失败 400 且零写入；通过后才进 planRestore 预演。
+     * v1 旧包走兼容路径并申报 unverified-legacy，不冒充已校验。
+     */
+    const validation = await openBackupEnvelope(jsonStr, { passphrase });
 
     if (!validation.valid || !validation.backup) {
-      return sendError(reply, 400, "INVALID_BACKUP", validation.error || "无效的备份文件");
+      // 包络取 main 的 sendError（ok/message/requestId 齐全）；code 保留信封校验的
+      // 细粒度机器码（hash_mismatch/decrypt_failed/…），error 恒为 INVALID_BACKUP，
+      // 与恢复页与 backup-envelope-api 的既有契约一致。
+      return { ...sendError(reply, 400, "INVALID_BACKUP", validation.error || "无效的备份文件"), code: validation.code ?? "invalid_structure" };
     }
+    const integrity = validation.integrity ?? "unverified-legacy";
+    const encrypted = validation.encrypted ?? false;
 
     const { categories, sites } = validation.backup;
     if (categories.length > RESTORE_MAX_CATEGORIES || sites.length > RESTORE_MAX_SITES) {
@@ -384,6 +538,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       return {
         ok: true,
         dryRun: true,
+        integrity,
+        encrypted,
         wouldRestore: {
           categories: plannedCategories.length,
           sites: plannedSites.length,
@@ -492,6 +648,9 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       diff: {
         categories: restoredCategories,
         sites: restoredSites,
+        // 完整性口径：v2 已校验 / v1 旧包未校验，事后追溯恢复可信度
+        integrity,
+        encrypted,
         // 耗时与跳过项：判断「恢复变慢了」还是「备份里本来就有重复」的依据
         durationMs: Date.now() - startedAt,
         skipped: { duplicateCategories, invalidUrls, duplicateUrls },
@@ -523,6 +682,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
     return {
       ok: true,
+      integrity,
+      encrypted,
       message: `成功恢复 ${restoredCategories} 个分类与 ${restoredSites} 个站点`,
       restored: {
         categories: restoredCategories,
@@ -549,7 +710,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
    * （用户以为失败、数据已变）。异步化之后请求本身只做校验与落盘，耗时与条目数无关。
    *
    * 请求内**必须**完成的四件事（不能推给任务）：
-   *   1. 备份包结构校验——非法包要立刻 400，而不是让用户等任务跑起来才看到错；
+   *   1. 备份包校验链（结构/版本/哈希/counts）——非法包要立刻 400，而不是让用户等任务跑起来才看到错；
    *   2. 条目上限检查——同同步端点；
    *   3. 计划计算（planRestore）——异步任务要按同一套判定写库，否则预演与真写会分叉；
    *   4. staging 落盘——任务只读文件，不碰原始上传体。
@@ -568,11 +729,14 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         return forbidden(reply, `任务 backup_restore 需要 ${requiredScope} 权限（当前令牌不足）`);
       }
       const body = req.body as any;
-      const jsonStr = typeof body === "string" ? body : JSON.stringify(body);
-      const validation = validateNavHubBackup(jsonStr);
+      const { jsonStr, passphrase } = extractRestoreInput(body);
+      // 与同步端点同一条校验链：篡改/截断/口令问题在请求内就 400，不入队
+      const validation = await openBackupEnvelope(jsonStr, { passphrase });
       if (!validation.valid || !validation.backup) {
-        return sendError(reply, 400, "INVALID_BACKUP", validation.error || "无效的备份文件");
+        return { ...sendError(reply, 400, "INVALID_BACKUP", validation.error || "无效的备份文件"), code: validation.code ?? "invalid_structure" };
       }
+      const integrity = validation.integrity ?? "unverified-legacy";
+      const encrypted = validation.encrypted ?? false;
 
       const { categories, sites } = validation.backup;
       if (categories.length > RESTORE_MAX_CATEGORIES || sites.length > RESTORE_MAX_SITES) {
@@ -593,6 +757,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         return {
           ok: true,
           nothingToDo: true,
+          integrity,
+          encrypted,
           skipped: plan.skipped,
           message: `无需恢复：${plan.skipped.duplicateCategories} 个分类与 ${plan.skipped.duplicateUrls} 条已存在的站点全部命中跳过`,
         };
@@ -674,6 +840,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           target: "backup",
           diff: {
             jobId,
+            integrity,
+            encrypted,
             plannedCategories: plan.plannedCategories.length,
             plannedSites: plan.plannedSites.length,
             skipped: plan.skipped,
@@ -696,6 +864,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       return {
         ok: true,
         jobId,
+        integrity,
+        encrypted,
         accepted: { categories: plan.plannedCategories.length, sites: plan.plannedSites.length },
         skipped: plan.skipped,
         statusUrl,

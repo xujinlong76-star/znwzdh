@@ -13,7 +13,7 @@
 #    - pg-dialect 跨方言 E2E（12 项断言）+ pg-check.mts 标准模式 12 项基准检验
 # 3. test-web（前端门禁，升级改造方案 P1-2）:
 #    - vendor 重建 apps/web 后：tsc --noEmit + eslint（flat 配置）+ next build
-#    - 覆盖 NavHub 自研的 overlay 文件（apps/web-overlay/src 下 1,291 个文件，2026-12-07 实测；此前零门禁）
+#    - 覆盖 NavHub 自研的 overlay 文件（规模见 docs/metrics.json 的 source.apps/web-overlay/src，文件数以生成器为准，不再手写；此前零门禁）
 #    - check-isr-routes：收录型路由必须是 ISR（●），页面签名不得读 searchParams
 # 4. check-isr-live（2026-10-22 新增）:
 #    - CI 内自建预览（migrate + seed 的中枢 + next start 产物）跑 --live 抽查，
@@ -742,7 +742,7 @@ jobs:
       # overlay 覆写优先，之后比对即为真；顺带也 smoke test 了 Docker/vendor 这条路径。
       - run: node scripts/vendor-web.mjs
         id: overlay-vendor
-      # 聚合入口覆盖 core 镜像、路由策略、REST 契约与 overlay→web 四条生成链。
+      # 聚合入口覆盖 core 镜像、路由策略、REST 契约、overlay→web、同构副本与插件清单六条生成链。
       # 纯校验、不自修；漂移必须在源目录修复后显式重跑生成/校验。
       - run: pnpm check:generated
         id: gate-generated
@@ -1205,10 +1205,41 @@ jobs:
           fi
           echo 'MCP HTTP /health = 200'
 
+  verify-gates:
+    timeout-minutes: 10
+    name: 门禁接线（boundaries / 文档生成物）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      # R-06：本地 verify 门禁进 CI。行数棘轮暂不接线——接线时仍有 29 项违规未修，
+      # 接入即红灯锁死全部 PR；三个最大文件已拆（rest-responses / navigation-content /
+      # bookmark-importer），其余按“本地建议”分批修，见 deep-scan-fix-log。
+      - name: 依赖边界（vendored 底座 / 分层单向）
+        id: boundaries
+        run: node scripts/check-import-boundaries.mjs
+      - name: 文档数字一致性
+        id: docs-metrics
+        run: node scripts/gen-docs-metrics.mjs --check
+      - name: 文档文件索引一致性
+        id: file-index
+        run: node scripts/gen-file-index.mjs --check
+      - name: 文档索引一致性
+        id: docs-index
+        run: node scripts/gen-docs-index.mjs --check
+      - name: 撤防账（没跑成的门禁要点名）
+        id: defused-gates
+        if: ${{ always() }}
+        env:
+          NAVHUB_STEP_CONCLUSIONS: ${{ toJSON(steps) }}
+        run: node scripts/ci-defused-gates.mjs --job verify-gates
+
   ci-passed:
     name: CI 整体通过 (All Checks Passed)
     runs-on: ubuntu-latest
-    needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke]
+    needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
     if: always()
     steps:
       - name: 评估检查结果
@@ -1223,7 +1254,8 @@ jobs:
              [ "${{ needs.docker-smoke.result }}" != "success" ] || \
              [ "${{ needs.audit.result }}" != "success" ] || \
              [ "${{ needs.coverage.result }}" != "success" ] || \
-             [ "${{ needs.mcp-http-smoke.result }}" != "success" ]; then
+             [ "${{ needs.mcp-http-smoke.result }}" != "success" ] || \
+             [ "${{ needs.verify-gates.result }}" != "success" ]; then
             echo "CI 检查未全部通过！"
             echo "SQLite:   ${{ needs.test-sqlite.result }}"
             echo "PG:       ${{ needs.test-postgres.result }}"
@@ -1236,6 +1268,7 @@ jobs:
             echo "Audit:    ${{ needs.audit.result }}"
             echo "Coverage: ${{ needs.coverage.result }}"
             echo "MCP HTTP: ${{ needs.mcp-http-smoke.result }}"
+            echo "Verify gates: ${{ needs.verify-gates.result }}"
             exit 1
           fi
           echo "🎉 所有 CI 检查均已顺利通过！"

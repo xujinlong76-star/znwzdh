@@ -21,16 +21,12 @@
       "lines": 3122,
       "batch": "批四（面板级巨石拆分）"
     },
-    "packages/core/src/rest-responses.ts": {
-      "lines": 3014,
-      "batch": "批六（ADR-0010 契约拆分）"
-    },
     "packages/store/src/repository.ts": {
       "lines": 2795,
       "batch": "批三（Repository 接口抽取断环）"
     },
     "apps/web-overlay/src/components/navigation-content.tsx": {
-      "lines": 2752,
+      "lines": 2721,
       "batch": "批五（首页内容巨石拆分）"
     },
     "apps/web-overlay/src/lib/growth.ts": {
@@ -58,7 +54,7 @@
       "batch": "批五（搜索控制台拆分）"
     },
     "apps/web-overlay/src/components/bookmark-importer.tsx": {
-      "lines": 2234,
+      "lines": 2232,
       "batch": "批五（导入器拆分）"
     },
     "apps/api/src/routes/plugin-audit.ts": {

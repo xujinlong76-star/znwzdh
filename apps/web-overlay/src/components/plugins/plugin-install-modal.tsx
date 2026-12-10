@@ -638,7 +638,7 @@ export function PluginInstallModal({
               const installedRes = await installPlugin(plugin.slug, effectiveIdentity, {
                 version: plugin.installedVersion ?? plugin.version,
               })
-              if (!installedRes.success) {
+              if (!installedRes.ok) {
                 return { ok: false, message: `撤销失败：请在市场重新安装「${plugin.name}」` }
               }
               if (plugin.kind === 'search-pack') {

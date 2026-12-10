@@ -61,6 +61,37 @@ export function mergeSilentSync<T extends PluginIdentityFields>(prev: T[], fresh
   return changed ? next : prev
 }
 
+/** 市场筛选四元组（kind/q/sort/starred）：首载静默同步的适用性判定用。 */
+export interface MarketplaceFilterSet {
+  kind: string
+  q: string
+  sort: string
+  starred: boolean
+}
+
+/**
+ * 首载是否可走静默同步（只补身份态、不替换列表）。
+ *
+ * 静默同步的前提是 SSR 已按当前筛选种了列表；用户在水合效应跑完前
+ * 就改了筛选（移动端冷启动实测：SSR 列表已可见、首载 effect 尚未
+ * 消费时点选类型），首载若仍走静默合并，筛选结果会被合并语义吞掉
+ * ——列表停在未筛选的 SSR 种子上（round10 CI kind 筛选实证：接口
+ * 返回 total=1，界面仍显示 4 个）。筛选与首帧不一致时必须走正常
+ * 替换加载。
+ */
+export function shouldSilentSyncFirstLoad(
+  initial: MarketplaceFilterSet | null,
+  current: MarketplaceFilterSet,
+): boolean {
+  if (!initial) return false
+  return (
+    initial.kind === current.kind &&
+    initial.q === current.q &&
+    initial.sort === current.sort &&
+    initial.starred === current.starred
+  )
+}
+
 export function applyMarketplaceListLoad<T>(
   prev: MarketplaceListSnapshot<T>,
   res: { items: T[]; total: number },

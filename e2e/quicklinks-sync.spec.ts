@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
-import { signInAsAdmin } from './helpers'
+import { clickUntilVisible, signInAsAdmin } from './helpers'
 
 /**
  * Quicklinks 跨设备同步真实旅程（契约扩展守卫）：
@@ -204,23 +204,34 @@ test.describe('Quicklinks 跨设备同步', () => {
         await route.fulfill({ status: 200, contentType: 'text/html', body: '<title>gh</title>' })
       })
       await pageB.goto('/', { waitUntil: 'domcontentloaded' })
-      // 顶栏搜索是懒挂载：点占位按钮挂载真实搜索框。水合未完成时点击会被吞，
-      // 轮询重点击直到 data-search-input 出现。
+      // 顶栏搜索是懒挂载：点占位按钮挂载真实搜索框。移动端（<640）搜索
+      // 收为图标钮「打开搜索」，先点它展开搜索行，placeholder 触发钮才进
+      // 无障碍树（与 search.spec.ts 的 openSearch 同口径）；桌面端图标钮
+      // sm:hidden 不在树里。两入口互斥，等任一可见再分流，水合未完成时
+      // 首点会被吞，用 clickUntilVisible 轮询点按直到输入框出现。
       const paletteInput = pageB.locator('[data-search-input]').first()
-      await expect
-        .poll(
-          async () => {
-            if (await paletteInput.isVisible().catch(() => false)) return true
-            await pageB
-              .getByRole('button', { name: /搜索站点/ })
-              .first()
-              .click({ timeout: 5_000 })
-              .catch(() => {})
-            return paletteInput.isVisible().catch(() => false)
-          },
-          { timeout: 60_000, message: '搜索框应挂载' },
-        )
-        .toBe(true)
+      const mobileEntry = pageB.getByRole('button', { name: '打开搜索' })
+      const trigger = pageB.getByRole('button', { name: /搜索站点、标签或拼音/ })
+      const entry = await Promise.race([
+        mobileEntry.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'mobile' as const),
+        trigger.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'desktop' as const),
+        paletteInput.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'input' as const),
+      ])
+      if (entry === 'mobile') {
+        // 点图标会连发 focus-search，面板可能直接挂载（触发钮一闪而过
+        // 甚至不出现）：探针取触发钮与输入框的并集。
+        await clickUntilVisible(mobileEntry, trigger.or(paletteInput), { timeout: 60_000 })
+      }
+      if (entry !== 'input') {
+        const mounted = await Promise.race([
+          trigger.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'trigger' as const),
+          paletteInput.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'input' as const),
+        ])
+        if (mounted === 'trigger') {
+          await clickUntilVisible(trigger, paletteInput, { timeout: 60_000 })
+        }
+      }
+      await expect(paletteInput, '搜索框应挂载').toBeVisible({ timeout: 60_000 })
       await paletteInput.fill('!gh react')
       const hit = pageB.getByText(/github\.com\/search\?q=react|!gh/).first()
       await expect(hit).toBeVisible({ timeout: 30_000 })

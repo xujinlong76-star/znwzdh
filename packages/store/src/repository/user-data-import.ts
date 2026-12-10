@@ -30,6 +30,8 @@ export interface ImportFavoriteItem {
   folderId?: string | null;
   note?: string | null;
   tags?: string[] | null;
+  quickPrefix?: string | null;
+  templateUrl?: string | null;
 }
 
 export interface ImportPluginInstallItem {
@@ -344,6 +346,8 @@ export async function importUserData(
         folderId: mappedFolderId,
         note: fav.note ?? null,
         tags: fav.tags ?? null,
+        quickPrefix: fav.quickPrefix ?? null,
+        templateUrl: fav.templateUrl ?? null,
       });
       if (res.existed) result.favoritesSkipped += 1;
       else result.favoritesImported += 1;

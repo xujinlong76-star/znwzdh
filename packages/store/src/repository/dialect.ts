@@ -33,6 +33,17 @@ function strOrNull(value: unknown): string | null {
   return value == null ? null : String(value);
 }
 
+/**
+ * Quicklinks 对读取收敛：两列同有非空才成对返回，半对/空串一律双 null。
+ * 旧库缺列时 row 上是 undefined，同样收敛双 null，不因缺列打不开列表。
+ */
+function quicklinkPairFromRow(row: DbRow): { quickPrefix: string | null; templateUrl: string | null } {
+  const quickPrefix = strOrNull(row.quick_prefix);
+  const templateUrl = strOrNull(row.template_url);
+  if (!quickPrefix || !templateUrl) return { quickPrefix: null, templateUrl: null };
+  return { quickPrefix, templateUrl };
+}
+
 /** 行值 → number|null：NULL 保持 null；PG 的 BIGINT 以字符串返回，Number() 一并归一。 */
 function numOrNull(value: unknown): number | null {
   return value == null ? null : Number(value);
@@ -281,6 +292,8 @@ export function rowToFavorite(row: DbRow): FavoriteRecord {
     note: strOrNull(row.note),
     // 标签（T22）：JSON 数组；坏数据按「未打标签」处理（不因一行坏 JSON 打不开列表）
     tags: parseFavoriteTags(row.tags),
+    // Quicklinks 对：旧库/旧行可能缺列或半对，读取侧收敛为成对形态
+    ...quicklinkPairFromRow(row),
     createdAt: Number(row.created_at ?? 0),
     updatedAt: Number(row.updated_at ?? 0),
     deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),

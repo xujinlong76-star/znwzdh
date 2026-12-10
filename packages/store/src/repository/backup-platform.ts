@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Repository } from "../repository.ts";
-import type { NavHubBackupDomains, NavHubColdBackup } from "@navhub/core";
+import type { NavHubBackupDomains } from "@navhub/core";
 import { isBackupWhitelistedSystemKey, BACKUP_SYSTEM_STATE_WHITELIST } from "../backup-inventory.ts";
 import { packMetadata } from "./dialect.ts";
 

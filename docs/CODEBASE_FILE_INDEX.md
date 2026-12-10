@@ -4617,7 +4617,7 @@
 | :--- | ---: |
 | `packages/store/eslint.config.mjs` | 34 |
 | `packages/store/package.json` | 33 |
-| `packages/store/src/backup-inventory.ts` | 215 |
+| `packages/store/src/backup-inventory.ts` | 217 |
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 739 |
 | `packages/store/src/db-access.ts` | 187 |
@@ -4643,7 +4643,7 @@
 | `packages/store/src/repository.ts` | 2883 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
-| `packages/store/src/repository/backup-platform.ts` | 597 |
+| `packages/store/src/repository/backup-platform.ts` | 599 |
 | `packages/store/src/repository/behavior.ts` | 106 |
 | `packages/store/src/repository/categories.ts` | 530 |
 | `packages/store/src/repository/category-align.ts` | 236 |

@@ -347,9 +347,15 @@ export function timeoutSignal(timeoutMs: number, external?: AbortSignal): { sign
   let timedOut = false;
   // 非有限/负数按 0（立即超时）处理，与 setTimeout 的既有语义一致；
   // 超上限钳到上限。钳制在本函数内做，调用方传什么都不直达定时器。
-  let boundedTimeoutMs = Math.floor(timeoutMs);
-  if (!Number.isFinite(boundedTimeoutMs) || boundedTimeoutMs < 0) boundedTimeoutMs = 0;
-  if (boundedTimeoutMs > MAX_REQUEST_TIMEOUT_MS) boundedTimeoutMs = MAX_REQUEST_TIMEOUT_MS;
+  // 钳制写成条件表达式而非重赋值/Math.min：CodeQL js/resource-exhaustion
+  // 2.20.2 起不把 `if (x > MAX) x = MAX` 与 Math.min 认作上限守卫
+  // （github/codeql#22848/#23219），上一轮重赋值钳制行为正确却仍被报
+  // （PR #604 check-run 149406753153）；条件表达式的守卫分支才被认账。
+  const flooredTimeoutMs = Math.floor(timeoutMs);
+  const boundedTimeoutMs =
+    !Number.isFinite(flooredTimeoutMs) || flooredTimeoutMs < 0
+      ? 0
+      : flooredTimeoutMs > MAX_REQUEST_TIMEOUT_MS ? MAX_REQUEST_TIMEOUT_MS : flooredTimeoutMs;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();

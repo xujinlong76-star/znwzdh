@@ -4255,7 +4255,7 @@
 | `e2e/display-mode.spec.ts` | 1109 |
 | `e2e/diy-layout.spec.ts` | 1472 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 517 |
-| `e2e/diy-phase2-bento.spec.ts` | 560 |
+| `e2e/diy-phase2-bento.spec.ts` | 586 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 550 |
 | `e2e/diy-shared-state.spec.ts` | 255 |
 | `e2e/diy-workshop-acceptance.spec.ts` | 886 |
@@ -4289,7 +4289,7 @@
 | `e2e/plugin-market.spec.ts` | 689 |
 | `e2e/plugin-studio.spec.ts` | 122 |
 | `e2e/plugin-uninstall-rollback.spec.ts` | 370 |
-| `e2e/responsive-matrix.spec.ts` | 541 |
+| `e2e/responsive-matrix.spec.ts` | 619 |
 | `e2e/search.spec.ts` | 269 |
 | `e2e/toolbar-360-overflow.spec.ts` | 275 |
 | `e2e/user-center-audit.spec.ts` | 241 |

@@ -3,7 +3,7 @@
  * 任务类型 × 手动触发入口 × 调度档位 对照表的单一事实源生成器（零依赖，Node >= 20）。
  *
  * 事实源（全部读工作树中与 HEAD 一致的源码，不抄回执、不猜）：
- *   - apps/api/src/jobs.ts
+ *   - apps/api/src/jobs.ts + apps/api/src/jobs/schedules.ts（常量拆分后两处合并解析）
  *       JOB_KINDS / DEFAULT_CRON_SCHEDULES / DEFAULT_SCHEDULES / MANUAL_ONLY_KINDS
  *   - apps/web-overlay/src/app/admin/jobs/page.tsx
  *       KIND_CONFIG 的键（真实可触发 kind）；STATUS_MAP 的 7 个键是状态名，必须排除。
@@ -14,13 +14,14 @@
  *
  * 写回范围仅限 docs/wiki/09-run-and-test.md 中 BEGIN/END 标记之间的一节。
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const JOBS_TS = join(ROOT, "apps", "api", "src", "jobs.ts");
+const SCHEDULES_TS = join(ROOT, "apps", "api", "src", "jobs", "schedules.ts");
 const PAGE_TSX = join(ROOT, "apps", "web-overlay", "src", "app", "admin", "jobs", "page.tsx");
 const DOC = join(ROOT, "docs", "wiki", "09-run-and-test.md");
 const BEGIN = "<!-- BEGIN JOB KIND MATRIX -->";
@@ -88,7 +89,9 @@ function humanMs(ms) {
   return `${ms} ms`;
 }
 
-const jobsSrc = read(JOBS_TS);
+// jobs 常量已拆分到 jobs/schedules.ts（JOB_KINDS / DEFAULT_SCHEDULES），其余仍在 jobs.ts；
+// 两处源码合并解析，按 export const 定位与文件归属无关。
+const jobsSrc = read(JOBS_TS) + (existsSync(SCHEDULES_TS) ? "\n" + read(SCHEDULES_TS) : "");
 const pageSrc = read(PAGE_TSX);
 const jobKinds = parseStringArray(jobsSrc, "JOB_KINDS");
 const manualOnly = new Set(parseStringArray(jobsSrc, "MANUAL_ONLY_KINDS"));

@@ -1096,9 +1096,17 @@ export class SearchEngine {
       // 同分决胜键（CI 基线修复批）：weight/trend/sort 全等时先比 title/url
       // 内容键，id 只兜真重复。旧口径直接 id ASC——id 是随机 UUID，同分站
       // 顺序随建站批次漂移，场景包零泄漏断言因此在 CI 间歇判红。
+      //
+      // 2026-12-07 perf：标签分档（2/3 档）原先是 ORDER BY 里的两条相关
+      // EXISTS，候选集每行各跑两次 site_tags 探针；改成 LEFT JOIN 一次算好
+      // 的标签集（te=标签精确，tl=标签包含），逐行只剩 IS NOT NULL 判定。
+      // 两档谓词与旧 EXISTS 逐字一致，分档语义不变；派生表各算一次，
+      // 不再随候选行数放大。LIKE 那档复用下方标签先行派生表（见 termBranches）。
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
          FROM sites
+         LEFT JOIN (SELECT DISTINCT st.site_id AS sid FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE lower(t.name) = ? OR t.slug = ?) te ON te.sid = sites.id
+         LEFT JOIN (SELECT DISTINCT st.site_id AS sid FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id) tl ON tl.sid = sites.id
         WHERE enabled = ${this.enabled}
           AND deleted_at IS NULL
           AND id IN (${branches.map((b) => b.sql).join(" UNION ")})
@@ -1106,22 +1114,20 @@ export class SearchEngine {
         ORDER BY
           CASE WHEN lower(title) = ? THEN 0
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 1
-               WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) = ? OR t.slug = ?)) THEN 2
-               WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 3
+               WHEN te.sid IS NOT NULL THEN 2
+               WHEN tl.sid IS NOT NULL THEN 3
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
                ELSE 5 END,
           popularity_score DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [
+        lowered,
+        lowered,
+        containsLike(lowered),
+        containsLike(lowered),
         ...branches.flatMap((b) => b.params),
         ...pre.params,
         lowered,
-        containsLike(lowered),
-        lowered,
-        lowered,
-        containsLike(lowered),
         containsLike(lowered),
         containsLike(tokens[0] || lowered),
         limit,
@@ -1229,10 +1235,14 @@ export class SearchEngine {
         params: [pfx, pfx],
       });
     }
+    // 2026-12-07 perf：标签先行。tags 表小（百级）、site_tags 大（万级）；
+    // 直接 JOIN 时 SQLite 规划器选 SCAN site_tags + 逐行探 tags（6000 站库
+    // 实测 5.7ms）；先由派生表在 tags 上过滤出命中标签（通常个位数），
+    // 再探 site_tags_tag_idx（实测 0.1ms）。谓词逐字不变，只换驱动顺序。
+    // 派生表写法两方言通用——CROSS JOIN 的 ON 在 PG 是语法错误，不能用。
     const tagLike = containsLike(term);
     branches.push({
-      sql: `SELECT st.site_id AS id FROM site_tags st JOIN tags t ON t.id = st.tag_id
-             WHERE lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!'`,
+      sql: `SELECT st.site_id AS id FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id`,
       params: [tagLike, tagLike],
     });
     return branches;
@@ -1244,7 +1254,8 @@ export class SearchEngine {
     const params: unknown[] = [];
     for (const tok of tokens) {
       const tagLike = containsLike(tok);
-      const tagIn = "id IN (SELECT st.site_id FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')";
+      // 标签子查询同样走标签先行派生表（见 termBranches 的 perf 注释）。
+      const tagIn = "id IN (SELECT st.site_id FROM (SELECT id FROM tags WHERE lower(name) LIKE ? ESCAPE '!' OR lower(slug) LIKE ? ESCAPE '!') AS m JOIN site_tags st ON st.tag_id = m.id)";
       if (trigram && trigramEligible(tok)) {
         clauses.push(`(id IN (SELECT s2.id FROM ${trigram} JOIN sites s2 ON s2.rowid = ${trigram}.rowid WHERE ${trigram} MATCH ?) OR ${tagIn})`);
         params.push(ftsPhrase(tok), tagLike, tagLike);

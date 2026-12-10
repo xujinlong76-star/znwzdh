@@ -23,6 +23,21 @@ export const MaintenanceActionResult = z.looseObject({
   logSize: z.number().optional(),
 });
 
+/**
+ * POST /api/admin/maintenance/backups/restore：物理恢复暂存回执。
+ * 与 StagedRestore（scheduled-backup.task.ts）同形：暂存成功恒为
+ * staged/restartRequired 双 true，换文件在下次启动开库前执行；
+ * sites 是目标快照体检出的站点数（体检未给出时缺省）。
+ */
+export const BackupRestoreStageResponse = z.object({
+  staged: z.literal(true),
+  restartRequired: z.literal(true),
+  sourceFile: z.string(),
+  safetyFile: z.string(),
+  sha256: z.string(),
+  sites: z.number().int().optional(),
+});
+
 /* ------------------------------------------------------------------ *
  * 链接巡检后台（A10）：坏站清单与可见性处置回执
  * ------------------------------------------------------------------ */

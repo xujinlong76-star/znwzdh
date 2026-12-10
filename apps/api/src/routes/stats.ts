@@ -11,8 +11,8 @@ import type { AppContext } from "../context.ts";
 import { getHttpMetricsSummary } from "../metrics.ts";
 import { getUserCenterMetrics } from "../user-center-metrics.ts";
 import { cachedDashboardOverview, cachedSiteStats } from "../stats-cache.ts";
-import { parseTimeWindow, setupSseStream } from "./shared.ts";
-import { backupStatus } from "../jobs/tasks/scheduled-backup.task.ts";
+import { badRequest, parseTimeWindow, setupSseStream } from "./shared.ts";
+import { backupStatus, stagePhysicalRestore } from "../jobs/tasks/scheduled-backup.task.ts";
 
 // 注册统计路由：站点统计与 SSE 事件流（公开）
 export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -295,6 +295,32 @@ export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    */
   app.get("/api/admin/maintenance/backups", { config: { scope: "admin" } }, async () => {
     return backupStatus(ctx);
+  });
+
+  /**
+   * 暂存物理恢复（P1-5 线C）：验 manifest+完整性 → 当前库留底（pre-restore
+   * 快照）→ 写 .restore-pending 暂存。换文件在下次启动开库前执行（SQLite
+   * 换文件必须停服，不做热替换）；响应 restartRequired=true 诚实申报。
+   * 目标文件必须命中备份清单（防路径穿越），校验失败 400 且零写入。
+   */
+  app.post("/api/admin/maintenance/backups/restore", { config: { scope: "admin" } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { file?: unknown };
+    if (typeof body.file !== "string" || !body.file) {
+      return badRequest(reply, "缺少 file（备份文件名，须命中备份清单）");
+    }
+    try {
+      const staged = await stagePhysicalRestore(ctx, body.file);
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: req.auth.actor,
+        actorKind: req.auth.kind,
+        action: "backup.restore.stage",
+        diff: { sourceFile: staged.sourceFile, safetyFile: staged.safetyFile, sha256: staged.sha256.slice(0, 16) },
+      });
+      return staged;
+    } catch (err) {
+      return badRequest(reply, err instanceof Error ? err.message : "物理恢复暂存失败");
+    }
   });
 
   /**

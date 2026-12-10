@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Locator } from '@playwright/test';
+import { clickUntilVisible } from './helpers';
 
 /**
  * 核心旅程 6：对话框必须出现在视口里（Tailwind v4 源扫描的真实回归）。
@@ -50,7 +51,9 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
 
     // 入口：工具栏 DIY 一键开关（data-testid 稳定，双态 aria-label 会随编辑态变化，不用名字定位）。
     const diyToggle = page.getByTestId('diy-toggle-btn').first();
-    await diyToggle.click();
+    // 首点可能丢在未水合按钮上（round9 实证 aria-pressed 恒 false）：
+    // 轮询点按直到编辑态工具栏出现（探针先行，不会把已打开的编辑态点关）
+    await clickUntilVisible(diyToggle, page.getByTestId('diy-btn-done'));
     await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('diy-btn-done')).toBeVisible();
     await openDiyTool(page, '新建专属分类', '新建专属分类');
@@ -89,7 +92,9 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
 
     // 入口：工具栏 DIY 一键开关（同上，直达编辑态）。
     const diyToggle = page.getByTestId('diy-toggle-btn').first();
-    await diyToggle.click();
+    // 首点可能丢在未水合按钮上（round9 实证 aria-pressed 恒 false）：
+    // 轮询点按直到编辑态工具栏出现（探针先行，不会把已打开的编辑态点关）
+    await clickUntilVisible(diyToggle, page.getByTestId('diy-btn-done'));
     await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('diy-btn-done')).toBeVisible();
     await openDiyTool(page, '排版蓝图 JSON 导入与导出', '布局 JSON 备份与导入');

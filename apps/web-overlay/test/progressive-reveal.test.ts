@@ -125,4 +125,21 @@ describe("源码守卫：展开路径必须走渐进逻辑，减弱动态效果�
     expect(src).toContain("data-reveal-count");
     expect(src).toContain("data-reveal-total");
   });
+
+  it("gridColumnRef 必须恒定身份（React #185，2026-12-07）：useCallback 包裹，禁止裸函数", () => {
+    const src = overlaySource("src/components/navigation-category-section.tsx");
+    // 裸函数每渲染新建身份，React 19 每轮都调旧回调(null)+新回调(el)，
+    // 每次都 dispatch setGridEl；露出 transition 未落盘时 eager bailout 被跳过，
+    // 每次 dispatch 都成同步更新，渲染循环直至 #185（本地复现回调 88 次）。
+    expect(src).toContain("const gridColumnRef = useCallback((el: HTMLDivElement | null) => {");
+    expect(src).not.toContain("const gridColumnRef = (el: HTMLDivElement | null) => {");
+    // gridColumnRef 附近不得再以“Compiler 会 memo 化”为由删掉手写版（实测编译产物无 compiler-runtime）
+    const at = src.indexOf("const gridColumnRef = useCallback");
+    expect(src.slice(Math.max(0, at - 600), at)).not.toContain("故删除手写版");
+  });
+
+  it("露出 updater 无进展时返回同一引用（bail out），陈旧 targets 不得每帧产新对象", () => {
+    const src = overlaySource("src/components/navigation-category-section.tsx");
+    expect(src).toContain("return changed ? next : prev");
+  });
 });

@@ -1,5 +1,5 @@
 {
-  "_note": "覆盖率阈值单一事实源（docs/TESTING-STRATEGY.md §3.2）。2026-12-03 全量实测重钉，stage=W5：W3 的 patch 覆盖 + criticalFiles enforced 与 W5 的新增文件拦截同批补课上线（W3/W5 均已逾期未动）。每两周的收紧必须是独立 PR，禁止在功能 PR 里悄悄调低；连续 3 个功能 PR 因同一阈值红灯 → 回退 1pp 并留痕（文档 §3.3）。",
+  "_note": "覆盖率阈值单一事实源（docs/TESTING-STRATEGY.md §3.2）。2026-12-03 全量实测重钉，stage=W5：W3 的 patch 覆盖 + criticalFiles enforced 与 W5 的新增文件拦截同批补课上线（W3/W5 均已逾期未动）。每两周的收紧必须是独立 PR，禁止在功能 PR 里悄悄调低；连续 3 个功能 PR 因同一阈值红灯 → 回退 1pp 并留痕（文档 §3.3）。2026-12-08 仅 baseline.areas.files 按 tree 重钉（main be564fec；口径：非测试 .ts/.tsx，overlay 排除 .d.ts，与 check-coverage.mjs overlayRelSet 一致）：api 186→211、core 93→115、store 79→93、web 1168→1279；floor、zeroFiles 与百分比仍为 12-03 快照，全量实测重生成待 CI 覆盖率产物可下载后补。注：三轮扫描报告的 web 1289 系口径误计（含 next.config.js 等 8 个非 src 的 .js/.mjs），覆盖口径实测为 1279。",
   "stage": "W5",
   "generatedAt": "2026-12-03T20:24:00+08:00",
   "baseline": {
@@ -12,21 +12,21 @@
     },
     "areas": {
       "apps/api": {
-        "files": 186,
+        "files": 211,
         "zeroFiles": 5,
         "lines": 84.25,
         "functions": 83.22,
         "branches": 68.63
       },
       "packages/core": {
-        "files": 93,
+        "files": 115,
         "zeroFiles": 0,
         "lines": 93.65,
         "functions": 93.34,
         "branches": 81.15
       },
       "packages/store": {
-        "files": 79,
+        "files": 93,
         "zeroFiles": 0,
         "lines": 91.91,
         "functions": 92.08,
@@ -47,7 +47,7 @@
         "branches": 65
       },
       "apps/web": {
-        "files": 1168,
+        "files": 1279,
         "zeroFiles": 662,
         "lines": 34.49,
         "functions": 24.85,

@@ -398,9 +398,12 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     expect(releaseErrors[0]).toBeInstanceOf(Error);
   });
 
-  it("分类树结构调整：建 4 新叶、双守卫迁站、删空根（有子类的根不删）、幂等", async () => {
+  it("分类树结构调整：建 4 新叶、双守卫迁站、47 叶按安置表改父级、删空根（表外子类的根不删）、幂等", async () => {
     // 2026-12-02：旧库升级路径——库里是调整前形态（无新叶、5 空根还在、
     // 目标站挂原叶）。迁移须建叶、按 URL+原分类双守卫迁站、只删真空根。
+    // 2026-12-07：补第 3 步——47 叶按安置表先改父级再删根，否则删根守卫
+    // 被子类挡住恒不命中（DP-05）；夹具里 gaming 的唯一子类在安置表里，
+    // 应被搬走、根随之删除，守卫用例改由表外子类 academic/custom-leaf 承担。
     const { CATEGORY_TREE_MOVE_PAIRS } = await import(
       "../src/migrations/category-tree-restructure-data.ts"
     );
@@ -424,8 +427,11 @@ describe("版本化数据库迁移台账（DB-01）", () => {
       cat("reg-office-suites", "office-suites", "office-productivity", 601);
       cat("reg-devops-and-security", "devops-and-security", null, 4);
       cat("reg-gaming-and-esports", "gaming-and-esports", null, 16);
-      // gaming 根留一个子类：删根守卫必须拦下它
+      // gaming 根留一个子类（在安置表里）：迁移先把它搬到影音娱乐，根随之变空删除
       cat("reg-game-platforms", "game-platforms", "gaming-and-esports", 1601);
+      cat("reg-academic-research", "academic-research", null, 10);
+      // 不在安置表里的子类：删根守卫必须拦下它
+      cat("reg-custom-leaf", "custom-leaf", "academic-research", 1001);
 
       const pair = CATEGORY_TREE_MOVE_PAIRS.find(
         (p) => p.from === "agents-and-automation" && p.to === "mcp-ecosystem",
@@ -472,7 +478,13 @@ describe("版本化数据库迁移台账（DB-01）", () => {
       expect(siteById("s-deleted").category_id).toBe("reg-agents-and-automation");
 
       expect(catBySlug("devops-and-security")).toBeUndefined();
-      expect(catBySlug("gaming-and-esports"), "有子类的根不得删").toBeDefined();
+      // gaming 的唯一子类在安置表里：先搬到影音娱乐（parent_id + anchor 一并改），根随之变空删除
+      expect(catBySlug("game-platforms")?.parent_id).toBe("reg-entertainment");
+      expect(catBySlug("game-platforms")?.anchor).toBe("reg-entertainment/reg-game-platforms");
+      expect(catBySlug("gaming-and-esports")).toBeUndefined();
+      // 表外子类仍在：删根守卫必须拦下 academic 根
+      expect(catBySlug("academic-research"), "有表外子类的根不得删").toBeDefined();
+      expect(catBySlug("custom-leaf")?.parent_id).toBe("reg-academic-research");
 
       const second = await runVersionedMigrations(fresh, { migrations: [mig!] });
       expect(second.applied).toEqual([]);

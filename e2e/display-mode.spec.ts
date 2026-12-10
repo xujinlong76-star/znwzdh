@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { acquireNavWriteLock, revalidateWebCache } from './helpers'
 
 /**
  * 展示视图分层 · E2E 契约（规格 6，研究报告 §7）。
@@ -135,6 +136,9 @@ async function putNavigationJson(
     },
   })
   expect(res.status(), `导航数据写入失败: ${await res.text()}`).toBe(200)
+  // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
+  // （见 helpers.revalidateWebCache），否则收敛靠 60s 窗口顶穿预算。
+  await revalidateWebCache(req)
 }
 
 function countSeedSites(seed: Record<string, unknown>): number {
@@ -314,10 +318,21 @@ async function openWithStorage(
     )
   }
   if (seed.cookies) {
-    // 主机取 baseURL（配置里 PLAYWRIGHT_BASE_URL 优先于 TEST_BASE_URL）。
-    const host = new URL(
-      process.env.PLAYWRIGHT_BASE_URL || process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
-    ).hostname
+    // 主机取实际页面 origin：prod E2E 的 baseURL 是 127.0.0.1，而
+    // PLAYWRIGHT_TEST_BASE_URL 在 worker 里未必有值，误用 localhost 会让
+    // Cookie 落到错误主机、页面读不到（2026-12-09 门槛①复现）。
+    const pageHost = (() => {
+      try {
+        return new URL(page.url()).hostname
+      } catch {
+        return ''
+      }
+    })()
+    const host =
+      pageHost ||
+      new URL(
+        process.env.PLAYWRIGHT_BASE_URL || process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
+      ).hostname
     await page.context().addCookies(
       seed.cookies.map((c) => ({ ...c, domain: host, path: '/' })),
     )
@@ -389,9 +404,14 @@ async function gridColumnCounts(page: Page, scrollIntoView = true) {
 /* 种子导航：整文件共享（beforeAll 写、afterAll 还原），各用例另有自己的
    localStorage/Cookie 种子（互不干扰：服务端种子只定站点数据，浏览器种子只定视图偏好）。 */
 let originalNavigation: { present: boolean; content: unknown } | null = null
+let releaseNavWriteLock: (() => void) | null = null
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(240_000)
+  // 本文件整包改写导航数据，是导航写者：与 settings/degrade 的分片播种
+  // 共用写锁串行化，否则 fullyParallel 下对方的分片索引会让首页走分片读、
+  // 本文件的整包种子恒不可见（round9 CI：收敛窗口 150s 未生效实证）
+  releaseNavWriteLock = await acquireNavWriteLock()
   originalNavigation = await readNavigationJson(request)
   const seed = buildSeedNavigation()
   await putNavigationJson(request, seed, {
@@ -417,6 +437,8 @@ test.afterAll(async ({ request }) => {
     ) as unknown
     await putNavigationJson(request, baseline)
   }
+  releaseNavWriteLock?.()
+  releaseNavWriteLock = null
 })
 
 test.describe('display-mode: migration (V2 hydration)', () => {
@@ -823,6 +845,29 @@ test.describe('display-mode: narrow container + columns', () => {
   })
 })
 
+
+/** 触屏开抽屉：与 openPanel 同口径轮询点按——触发器是懒加载占位，
+ * 首 tap 可能丢在未水合的占位按钮上（点击无响应），单 tap 后等 15s
+ * 会假红（2026-12-09 CI 分片 4/4 实证：892 首 tap 丢、重试同丢）。
+ * 每次 tap 前先看面板是否已出现，避免把刚打开的抽屉又点关；
+ * 30s 兜底后仍按原口径断言可见，断言不放宽。 */
+async function tapTriggerUntilPanel(page: Page) {
+  const panel = page.getByTestId('display-panel')
+  const trigger = page.locator('[data-testid="site-display-mode-trigger"]:visible').first()
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (await panel.isVisible().catch(() => false)) return
+    await trigger.tap({ timeout: 5_000 }).catch(() => {})
+    try {
+      await expect(panel).toBeVisible({ timeout: 2_000 })
+      return
+    } catch {
+      // 未出现：首 tap 丢了或切换器仍在加载；继续轮询。
+    }
+  }
+  await expect(panel).toBeVisible({ timeout: 15_000 })
+}
+
 test.describe('display-mode: bottom sheet @touch', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
@@ -839,7 +884,7 @@ test.describe('display-mode: bottom sheet @touch', () => {
     expect(viewport?.width).toBe(390)
     expect(viewport?.height).toBe(844)
 
-    await page.getByTestId('site-display-mode-trigger').tap()
+    await tapTriggerUntilPanel(page)
     const panel = page.getByTestId('display-panel')
     await expect(panel).toBeVisible({ timeout: 15_000 })
 
@@ -868,7 +913,7 @@ test.describe('display-mode: bottom sheet @touch', () => {
   })
 
   test('触屏点选骨架提交：点 layout-opt-list 即切换并收起抽屉', async ({ page }) => {
-    await page.getByTestId('site-display-mode-trigger').tap()
+    await tapTriggerUntilPanel(page)
     await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
     await page.getByTestId('layout-opt-list').tap()
     await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })

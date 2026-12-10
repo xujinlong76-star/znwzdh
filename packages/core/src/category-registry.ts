@@ -30,7 +30,7 @@ export interface RegistryLeafInput {
 }
 
 export interface RegistryRootInput extends RegistryLeafInput {
-  /** 首页目录带按此排序（1–19），不再按站点数降序，避免哪 8 个随数据漂移 */
+  /** 首页目录带按此排序（1–14），不再按站点数降序，避免哪 8 个随数据漂移 */
   sort: number;
   leaves: RegistryLeafInput[];
 }
@@ -42,7 +42,7 @@ export interface RegistryCategory {
   icon: string | null;
   description: string;
   parentSlug?: string;
-  /** 同级内排序：根用声明的 1–18，叶用声明顺序（1 起）——播种进 DB 后前台顺序不再随数据漂移 */
+  /** 同级内排序：根用声明的 1–14，叶用声明顺序（1 起）——播种进 DB 后前台顺序不再随数据漂移 */
   sort: number;
   altLabels: string[];
   legacyTitles: string[];
@@ -88,6 +88,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "ai-drama-creation", title: "AI 短剧创作", titleEn: "AI Drama Creation", description: "从剧本到成片的 AI 短剧、AI 漫剧一站式创作平台", legacyTitles: ["AI 短剧与漫剧创作"] },
       { slug: "vector-db-and-rag", title: "向量库与 RAG", titleEn: "Vector DB & RAG", description: "向量数据库、嵌入与检索增强应用", legacyTitles: ["向量库与 RAG 应用"] },
       { slug: "ai-hardware-and-embodied", title: "AI 硬件与具身", titleEn: "AI Hardware & Embodied AI", description: "机器人操作系统、具身基础模型、空间智能与 AI 硬件设备", altLabels: ["AI硬件", "具身智能", "机器人"], legacyTitles: ["具身智能与硬件", "具身智能与机器人", "embodied-ai-and-robotics"] },
+      { slug: "ai-safety-and-alignment", title: "AI 安全与对齐", titleEn: "AI Safety & Alignment", description: "对齐研究、红队与合规评测", legacyTitles: ["AI 安全与对齐研究"] },
     ],
   },
   {
@@ -96,7 +97,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Backend & Cloud",
     icon: "cloud",
     description: "运行时、数据库与基础设施",
-    altLabels: ["后端", "云端"],
+    altLabels: ["后端", "云端", "运维与安全", "数据与分析", "运维", "DevOps", "开发运维", "开发工具", "数据分析"],
     sort: 2,
     leaves: [
       { slug: "cloud-and-iac", title: "云平台与部署", titleEn: "Cloud Platforms & Deployment", description: "公有云、部署平台与基础设施即代码", legacyTitles: ["IaC 与云厂商"] },
@@ -112,6 +113,21 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "caching-and-search", title: "缓存与搜索", titleEn: "Caching & Search", description: "缓存中间件、搜索引擎与索引服务", legacyTitles: ["缓存与搜索中间件"] },
       { slug: "distributed-and-ratelimit", title: "分布式与限流", titleEn: "Distributed & Rate Limiting", description: "协调服务、限流熔断与架构资料", legacyTitles: ["分布式协调与限流", "架构学习与社区"] },
       { slug: "xinchuang-and-private-cloud", title: "信创与私有云", titleEn: "Domestic Stack & Private Cloud", description: "国产化替代与私有化部署方案", legacyTitles: ["国产化信创与私有云"] },
+      { slug: "gateway-and-traffic", title: "网关与流量", titleEn: "Gateway & Traffic", description: "负载均衡、服务网格与流量治理", legacyTitles: ["网关与流量治理"] },
+      { slug: "observability-and-monitoring", title: "可观测与监控", titleEn: "Observability & Monitoring", description: "指标、日志、链路与告警平台", legacyTitles: ["可观测性与监控"] },
+      { slug: "ci-cd-and-releases", title: "持续交付", titleEn: "CI/CD & Releases", description: "流水线、制品库与发布管理", legacyTitles: ["CI/CD 与发布"] },
+      { slug: "app-and-key-security", title: "应用与密钥安全", titleEn: "App & Secret Security", description: "应用防护、密钥管理与供应链合规", legacyTitles: ["安全与密钥管理", "供应链与安全合规", "安全与合规"] },
+      { slug: "testing-and-load", title: "测试与压测", titleEn: "Testing & Load", description: "自动化测试、性能压测与质量平台", legacyTitles: ["测试与性能压测"] },
+      { slug: "network-and-speedtest", title: "网络与测速", titleEn: "Network & Speedtest", description: "网络诊断、测速与协议资料", legacyTitles: ["网络诊断与测速"] },
+      { slug: "backup-and-recovery", title: "备份与恢复", titleEn: "Backup & Recovery", description: "数据备份、灾难恢复与取证", legacyTitles: ["备份与数据恢复"] },
+      { slug: "passwords-and-privacy", title: "密码与隐私", titleEn: "Passwords & Privacy", description: "密码管理器、匿名化与隐私工具", legacyTitles: ["密码与隐私安全"] },
+      { slug: "sre-and-postmortem", title: "SRE 与复盘", titleEn: "SRE & Postmortem", description: "站点可靠性手册与故障复盘库", legacyTitles: ["SRE 手册与故障复盘库"] },
+      { slug: "bi-and-reporting", title: "BI 与报表", titleEn: "BI & Reporting", description: "商业智能、仪表盘与报表平台" },
+      { slug: "data-visualization", title: "数据可视化", titleEn: "Data Visualization", description: "图表库、可视化叙事与图形语法", legacyTitles: ["数据可视化与图表工具"] },
+      { slug: "product-analytics", title: "埋点与分析", titleEn: "Product Analytics", description: "埋点SDK、用户分析与 CRM 数据", legacyTitles: ["数据分析与埋点", "客户数据与 CRM 平台"] },
+      { slug: "data-collection", title: "数据采集与清洗", titleEn: "Data Collection & Cleaning", description: "爬虫、抽取与数据质量工具" },
+      { slug: "data-integration-etl", title: "数据集成 ETL", titleEn: "Data Integration & ETL", description: "数据管道、仓库与湖仓一体" },
+      { slug: "seo-and-growth", title: "SEO 与增长", titleEn: "SEO & Growth", description: "关键词、收录诊断与转化实验", legacyTitles: ["SEO 与关键词工具", "A/B 测试与转化优化"] },
     ],
   },
   {
@@ -187,34 +203,13 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     ],
   },
   {
-    slug: "devops-and-security",
-    title: "运维与安全",
-    titleEn: "DevOps & Security",
-    icon: "shield",
-    description: "发布、监控与防护",
-    altLabels: ["运维", "DevOps", "开发运维", "开发工具"],
-    sort: 6,
-    leaves: [
-      { slug: "gateway-and-traffic", title: "网关与流量", titleEn: "Gateway & Traffic", description: "负载均衡、服务网格与流量治理", legacyTitles: ["网关与流量治理"] },
-      { slug: "observability-and-monitoring", title: "可观测与监控", titleEn: "Observability & Monitoring", description: "指标、日志、链路与告警平台", legacyTitles: ["可观测性与监控"] },
-      { slug: "ci-cd-and-releases", title: "持续交付", titleEn: "CI/CD & Releases", description: "流水线、制品库与发布管理", legacyTitles: ["CI/CD 与发布"] },
-      { slug: "app-and-key-security", title: "应用与密钥安全", titleEn: "App & Secret Security", description: "应用防护、密钥管理与供应链合规", legacyTitles: ["安全与密钥管理", "供应链与安全合规", "安全与合规"] },
-      { slug: "ai-safety-and-alignment", title: "AI 安全与对齐", titleEn: "AI Safety & Alignment", description: "对齐研究、红队与合规评测", legacyTitles: ["AI 安全与对齐研究"] },
-      { slug: "testing-and-load", title: "测试与压测", titleEn: "Testing & Load", description: "自动化测试、性能压测与质量平台", legacyTitles: ["测试与性能压测"] },
-      { slug: "network-and-speedtest", title: "网络与测速", titleEn: "Network & Speedtest", description: "网络诊断、测速与协议资料", legacyTitles: ["网络诊断与测速"] },
-      { slug: "backup-and-recovery", title: "备份与恢复", titleEn: "Backup & Recovery", description: "数据备份、灾难恢复与取证", legacyTitles: ["备份与数据恢复"] },
-      { slug: "passwords-and-privacy", title: "密码与隐私", titleEn: "Passwords & Privacy", description: "密码管理器、匿名化与隐私工具", legacyTitles: ["密码与隐私安全"] },
-      { slug: "sre-and-postmortem", title: "SRE 与复盘", titleEn: "SRE & Postmortem", description: "站点可靠性手册与故障复盘库", legacyTitles: ["SRE 手册与故障复盘库"] },
-    ],
-  },
-  {
     slug: "office-productivity",
     title: "效率办公",
     titleEn: "Office Productivity",
     icon: "briefcase",
     description: "文档协作、笔记与桌面工具",
     altLabels: ["常用工具"],
-    sort: 7,
+    sort: 6,
     leaves: [
       { slug: "online-docs", title: "在线文档与表格", titleEn: "Online Docs", description: "多人协作的在线文档、表格与知识库" },
       { slug: "whiteboards-and-diagrams", title: "白板与流程图", titleEn: "Whiteboards & Diagrams", description: "在线白板、流程图与协作画布", altLabels: ["在线白板", "流程图"] },
@@ -241,30 +236,13 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     ],
   },
   {
-    slug: "data-and-analytics",
-    title: "数据与分析",
-    titleEn: "Data & Analytics",
-    icon: "database",
-    description: "BI、埋点与可视化",
-    altLabels: ["数据分析"],
-    sort: 8,
-    leaves: [
-      { slug: "bi-and-reporting", title: "BI 与报表", titleEn: "BI & Reporting", description: "商业智能、仪表盘与报表平台" },
-      { slug: "data-visualization", title: "数据可视化", titleEn: "Data Visualization", description: "图表库、可视化叙事与图形语法", legacyTitles: ["数据可视化与图表工具"] },
-      { slug: "product-analytics", title: "埋点与分析", titleEn: "Product Analytics", description: "埋点SDK、用户分析与 CRM 数据", legacyTitles: ["数据分析与埋点", "客户数据与 CRM 平台"] },
-      { slug: "data-collection", title: "数据采集与清洗", titleEn: "Data Collection & Cleaning", description: "爬虫、抽取与数据质量工具" },
-      { slug: "data-integration-etl", title: "数据集成 ETL", titleEn: "Data Integration & ETL", description: "数据管道、仓库与湖仓一体" },
-      { slug: "seo-and-growth", title: "SEO 与增长", titleEn: "SEO & Growth", description: "关键词、收录诊断与转化实验", legacyTitles: ["SEO 与关键词工具", "A/B 测试与转化优化"] },
-    ],
-  },
-  {
     slug: "learning-growth",
     title: "学习成长",
     titleEn: "Learning & Growth",
     icon: "bookopen",
     description: "课程、考试、语言与技能",
-    altLabels: ["学习教育", "学习"],
-    sort: 9,
+    altLabels: ["学习教育", "学习", "学术科研", "科研", "学术"],
+    sort: 7,
     leaves: [
       { slug: "dictionaries-and-translators", title: "词典与翻译", titleEn: "Dictionaries & Translators", description: "词典、术语库与翻译工具", legacyTitles: ["词典与翻译工具"] },
       { slug: "online-courses", title: "在线课程", titleEn: "Online Courses", description: "MOOC 与综合课程平台", legacyTitles: ["在线课程平台（MOOC）", "综合课程平台"] },
@@ -281,17 +259,6 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "kids-and-hobbies", title: "儿童与兴趣", titleEn: "Kids & Hobbies", description: "儿童教育、兴趣培养与亲子学习", legacyTitles: ["兴趣与儿童教育", "早教与启蒙", "儿童读物与绘本"] },
       { slug: "popular-science", title: "科普与通识", titleEn: "Popular Science", description: "科普媒体、科学视频与通识内容", legacyTitles: ["科普媒体", "科普与通识教育", "科学视频与播客"] },
       { slug: "school-subjects", title: "学科基础", titleEn: "School Subjects", description: "数理、生命科学与人文社科学科站", legacyTitles: ["天文与航天", "物理与化学", "生命科学与医学", "地球与环境", "数学", "历史与考古", "哲学", "心理学", "经济与社会", "博物馆与文博"] },
-    ],
-  },
-  {
-    slug: "academic-research",
-    title: "学术科研",
-    titleEn: "Academic Research",
-    icon: "book",
-    description: "文献、检索与学术出版",
-    altLabels: ["科研", "学术"],
-    sort: 10,
-    leaves: [
       { slug: "literature-search", title: "文献检索", titleEn: "Literature Search", description: "数据库、索引与全文检索入口", legacyTitles: ["学术文献与科研工具", "学术检索与论文写作", "海外医疗与学术文献"] },
       { slug: "fact-checking", title: "事实核查", titleEn: "Fact Checking", description: "论文打假、学术诚信与辟谣平台", legacyTitles: ["事实核查与学术诚信", "事实核查"] },
       { slug: "paper-writing", title: "论文写作", titleEn: "Paper Writing", description: "写作辅助、排版与引用格式" },
@@ -308,7 +275,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "filetext",
     description: "权威媒体、垂类资讯与核查",
     altLabels: ["媒体资讯", "资讯"],
-    sort: 11,
+    sort: 8,
     leaves: [
       { slug: "tech-news", title: "科技资讯", titleEn: "Tech News", description: "科技媒体、行业观察与开发者新闻", legacyTitles: ["科技资讯"] },
       { slug: "general-search", title: "通用搜索", titleEn: "General Search", description: "综合搜索引擎与网页检索入口", altLabels: ["搜索引擎", "网页搜索"] },
@@ -332,7 +299,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "users",
     description: "招聘、简历、面试与劳动权益",
     altLabels: ["招聘", "求职"],
-    sort: 12,
+    sort: 9,
     leaves: [
       { slug: "resume-tools", title: "简历工具", titleEn: "Resume Tools", description: "简历制作、模板与在线主页", legacyTitles: ["简历制作与在线工具"] },
       { slug: "general-job-boards", title: "综合招聘", titleEn: "General Job Boards", description: "全行业招聘平台、求职服务与垂直岗位", legacyTitles: ["综合招聘平台", "教师招聘与教育人才", "行业垂直招聘平台"] },
@@ -356,8 +323,8 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Entertainment",
     icon: "film",
     description: "长短视频、音乐、播客与演出",
-    altLabels: ["娱乐", "影音"],
-    sort: 13,
+    altLabels: ["娱乐", "影音", "游戏电竞", "游戏"],
+    sort: 10,
     leaves: [
       // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
       { slug: "web-novels-reading", title: "网络小说与阅读", titleEn: "Web Novels Reading", description: "网络小说阅读、投稿、连载平台" },
@@ -377,6 +344,17 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "overseas-streaming", title: "海外流媒体", titleEn: "Overseas Streaming", description: "境外流媒体与区域片库", legacyTitles: ["海外流媒体"] },
       { slug: "film-criticism", title: "影评媒体", titleEn: "Film Criticism", description: "影评刊物、行业观察与影史资料", legacyTitles: ["影视行业与影评媒体"] },
       { slug: "video-platforms", title: "视频平台", titleEn: "Video Platforms", description: "综合视频社区与中长视频平台" },
+      { slug: "game-platforms", title: "游戏平台", titleEn: "Game Platforms", description: "PC 与主机商店、折扣比价", legacyTitles: ["游戏平台与商店", "购买比价与折扣追踪", "游戏交易与电竞陪玩"] },
+      { slug: "console-and-cloud-gaming", title: "主机与云游戏", titleEn: "Console & Cloud Gaming", description: "主机生态、云游戏与外设硬件", legacyTitles: ["主机与云游戏", "游戏硬件与电竞外设"] },
+      { slug: "mobile-game-channels", title: "手游渠道", titleEn: "Mobile Game Channels", description: "手游分发、加速器与官方渠道", legacyTitles: ["手游与分发渠道"] },
+      { slug: "esports-events", title: "电竞赛事", titleEn: "Esports Events", description: "赛事、战队与战绩数据", legacyTitles: ["电竞赛事与战队", "电竞数据与战绩查询"] },
+      { slug: "gaming-media", title: "游戏媒体", titleEn: "Gaming Media", description: "游戏资讯、评测与发行媒体", legacyTitles: ["游戏媒体与评测"] },
+      { slug: "game-wikis-and-data", title: "攻略与数据", titleEn: "Game Wikis & Data", description: "攻略站、数据库与统计平台", legacyTitles: ["攻略与数据库", "游戏数据与销量统计"] },
+      { slug: "gaming-community", title: "游戏社区", titleEn: "Gaming Community", description: "玩家论坛、模组与创作社区", legacyTitles: ["游戏社区与论坛", "模组与玩家创作"] },
+      { slug: "engines-and-tools", title: "引擎与工具", titleEn: "Engines & Tools", description: "游戏引擎、中间件与开发工具", legacyTitles: ["游戏开发引擎与工具"] },
+      { slug: "game-art-assets", title: "美术素材", titleEn: "Game Art Assets", description: "模型、贴图与音频素材资源", legacyTitles: ["游戏美术与素材资源"] },
+      { slug: "indie-games", title: "独立游戏", titleEn: "Indie Games", description: "独立游戏、发行与展区", legacyTitles: ["独立游戏与发行"] },
+      { slug: "game-conventions", title: "游戏展会", titleEn: "Game Conventions", description: "展会、奖项与行业活动", legacyTitles: ["游戏展会与行业活动"] },
     ],
   },
   {
@@ -386,7 +364,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "edit",
     description: "自媒体、排版与音视频制作",
     altLabels: ["自媒体工具包", "创作"],
-    sort: 14,
+    sort: 11,
     leaves: [
       { slug: "social-and-growth-ops", title: "社媒与增长", titleEn: "Social & Growth Ops", description: "社媒矩阵、排期与投放增长", legacyTitles: ["社交媒体运营与排期", "流量平台与广告投放"] },
       { slug: "monetization-and-mcn", title: "变现与 MCN", titleEn: "Monetization & MCN", description: "内容平台变现、带货与达人对接", legacyTitles: ["变现与内容平台", "电商与带货", "广告投放与增长", "达人营销与 MCN 对接"] },
@@ -410,8 +388,8 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Consumer Life",
     icon: "shoppingbag",
     description: "购物、美食、出行、运动与家庭",
-    altLabels: ["生活服务"],
-    sort: 15,
+    altLabels: ["生活服务", "公共服务", "政务", "民生"],
+    sort: 12,
     leaves: [
       { slug: "social-and-dating", title: "社交与婚恋", titleEn: "Social & Dating", description: "社交平台、社区与婚恋服务", legacyTitles: ["社交社区", "婚恋与社交"] },
       { slug: "transit-and-mobility", title: "交通与出行", titleEn: "Transit & Mobility", description: "票务、地图导航、通勤出行与快递物流查询", legacyTitles: ["机票与航班服务", "火车票与长途客运", "地图导航与实时路况", "打车与租车", "通勤与公共交通查询", "机场与口岸服务", "出行交通", "快递与物流查询", "物流快递查询"] },
@@ -435,6 +413,19 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "travel-and-lodging", title: "旅行与住宿", titleEn: "Travel & Lodging", description: "OTA、酒店民宿与目的地服务", legacyTitles: ["综合在线旅行平台", "酒店预订", "民宿与短租", "海外旅行预订平台", "目的地官方旅游机构", "邮轮与海岛度假", "目的地玩乐与门票预订", "旅行工具与实用查询", "旅游攻略与社区", "旅游"] },
       { slug: "car-and-driving", title: "汽车与驾驶", titleEn: "Car & Driving", description: "购车、用车、赛事与汽车产业", legacyTitles: ["购车平台与报价", "汽车媒体与评测", "自主品牌与新势力", "国际车企", "新能源与充电", "维修保养", "用品与配件", "摩托车与骑行", "驾培与安全评测", "车险与理赔", "二手车与交易", "改装与性能", "赛车与赛事", "自动驾驶与智能网联", "轮胎与耗材", "汽车金融与租赁", "车友社区与行业组织", "行业数据与政策", "汽车与驾考"] },
       { slug: "pets-and-family", title: "宠物与家庭", titleEn: "Pets & Family", description: "宠物养护、母婴育儿与家校服务", legacyTitles: ["宠物综合社区与媒体", "宠物医疗与健康", "宠物领养与救助", "宠物用品与电商", "宠物训练与行为", "宠物品种与百科", "宠物保险与出行服务", "母婴综合平台", "孕期与产后", "婴幼儿护理", "儿童健康与医疗", "育儿知识科普", "亲子活动与场馆", "家校衔接与家庭教育", "儿童安全与保护", "家庭关系与心理", "母婴与育儿"] },
+      { slug: "government-affairs", title: "政务办事", titleEn: "Government Affairs", description: "部委、地方门户与一网通办", legacyTitles: ["中央政府与部委", "地方政府门户", "政务服务与一网通办", "公共数据与统计", "政务办事", "政府法制与监管", "交通管理与车辆业务"] },
+      { slug: "weather-and-environment", title: "气象与环境", titleEn: "Weather & Environment", description: "天气预报、空气质量与环境监测", legacyTitles: ["天气与空气质量", "气象与环境"] },
+      { slug: "justice-and-law", title: "司法法律", titleEn: "Justice & Law", description: "法规库、裁判文书、律师与合规", legacyTitles: ["法律法规数据库", "司法案例与裁判文书", "法院与检察院", "司法与法律服务", "律师与律所", "法律咨询平台", "合同模板与电子签署", "知识产权", "商标与专利检索", "知识产权与版权服务", "劳动人事合规", "数据隐私与网络安全合规", "企业工商与信用", "破产重整与强制执行", "仲裁与替代争议解决", "公证与司法鉴定", "法律学习与职业考试", "涉外法律与贸易合规", "司法法律"] },
+      { slug: "healthcare", title: "医疗健康", titleEn: "Healthcare", description: "就医、问诊、药事与公共卫生", legacyTitles: ["预约挂号与就医服务", "在线问诊与互联网医院", "医药电商与用药查询", "权威医学机构与政策", "健康科普与医学百科", "体检与检验报告解读", "慢病管理与健康档案", "中医与养生", "医疗从业者专业资源", "口腔与眼科专科", "疫苗与免疫接种", "医疗健康", "营养饮食与热量管理", "母婴与儿童健康"] },
+      { slug: "social-security-and-housing-fund", title: "社保公积金", titleEn: "Social Security & Housing Fund", description: "社保、医保与住房公积金", legacyTitles: ["社保与医保", "公积金与住房保障"] },
+      { slug: "household-and-entry-exit", title: "户籍与出入境", titleEn: "Household & Entry-Exit", description: "户籍、护照签证与出入境口岸", legacyTitles: ["户政与出入境", "签证与出入境服务"] },
+      { slug: "market-regulation", title: "市场监管", titleEn: "Market Regulation", description: "市场监管、标准计量与消费者维权", legacyTitles: ["市场监管与消费者维权", "有机与绿色认证"] },
+      { slug: "mental-health", title: "心理健康", titleEn: "Mental Health", description: "心理咨询、危机干预与自助资源", legacyTitles: ["心理健康与咨询", "心理健康"] },
+      { slug: "elderly-care", title: "养老照护", titleEn: "Elderly Care", description: "养老政策、机构与居家适老化", legacyTitles: ["养老政策与主管", "养老机构与照护服务", "居家照护与适老化", "长期护理保险与养老金融", "老年健康与慢病管理", "认知症与失智照护", "行业组织与职业教育", "养老与适老服务"] },
+      { slug: "end-of-life-care", title: "生命关怀", titleEn: "End-of-Life Care", description: "安宁疗护、捐献殡葬与哀伤支持", legacyTitles: ["安宁疗护与临终关怀", "生前预嘱与医疗决策", "器官与遗体捐献", "殡葬管理与政策", "殡仪服务与礼仪", "公墓陵园与生态葬", "祭祀文化与家族纪念", "遗嘱与遗产继承", "哀伤辅导与丧亲支持", "生命教育与死亡素养", "数字纪念与数字遗产"] },
+      { slug: "agriculture-and-rural", title: "三农服务", titleEn: "Agriculture & Rural", description: "农业农村政策、产销与数字乡村", legacyTitles: ["农业农村政策与主管", "农业科研与院校", "种植技术与农艺", "种业与品种", "畜牧与养殖", "水产与渔业", "农机与智能装备", "农资与化肥农药", "农业金融与保险", "农业气象与土壤", "农业展会与商贸", "农业数据与行情", "林业与生态", "农业国际合作", "农业科普与媒体", "数字农业与智慧乡村"] },
+      { slug: "education-and-civic-services", title: "教育民生服务", titleEn: "Education & Civic Services", description: "学历认证、教育考试与人才服务", legacyTitles: ["教育与学历服务", "就业与人才服务", "文化旅游与文物保护"] },
+      { slug: "charity-and-volunteering", title: "公益志愿", titleEn: "Charity & Volunteering", description: "公益组织、捐赠与志愿服务", legacyTitles: ["民政与公益服务", "公益志愿"] },
     ],
   },
   {
@@ -444,7 +435,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "layers",
     description: "银行、证券、基金与个人财务",
     altLabels: ["投资者工具包", "金融"],
-    sort: 16,
+    sort: 13,
     leaves: [
       { slug: "securities-and-quotes", title: "证券与行情", titleEn: "Securities & Quotes", description: "券商、行情软件与投资社区", legacyTitles: ["证券公司与行情软件", "投资社区与财商学习", "海外券商与全球市场"] },
       { slug: "payments-and-wallets", title: "支付与钱包", titleEn: "Payments & Wallets", description: "第三方支付、钱包与收单", legacyTitles: ["第三方支付与钱包", "支付与钱包"] },
@@ -463,61 +454,15 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     ],
   },
   {
-    slug: "public-services",
-    title: "公共服务",
-    titleEn: "Public Services",
-    icon: "building",
-    description: "政务、法律、医疗、三农与生命关怀",
-    altLabels: ["政务", "民生"],
-    sort: 17,
-    leaves: [
-      { slug: "government-affairs", title: "政务办事", titleEn: "Government Affairs", description: "部委、地方门户与一网通办", legacyTitles: ["中央政府与部委", "地方政府门户", "政务服务与一网通办", "公共数据与统计", "政务办事", "政府法制与监管", "交通管理与车辆业务"] },
-      { slug: "weather-and-environment", title: "气象与环境", titleEn: "Weather & Environment", description: "天气预报、空气质量与环境监测", legacyTitles: ["天气与空气质量", "气象与环境"] },
-      { slug: "justice-and-law", title: "司法法律", titleEn: "Justice & Law", description: "法规库、裁判文书、律师与合规", legacyTitles: ["法律法规数据库", "司法案例与裁判文书", "法院与检察院", "司法与法律服务", "律师与律所", "法律咨询平台", "合同模板与电子签署", "知识产权", "商标与专利检索", "知识产权与版权服务", "劳动人事合规", "数据隐私与网络安全合规", "企业工商与信用", "破产重整与强制执行", "仲裁与替代争议解决", "公证与司法鉴定", "法律学习与职业考试", "涉外法律与贸易合规", "司法法律"] },
-      { slug: "healthcare", title: "医疗健康", titleEn: "Healthcare", description: "就医、问诊、药事与公共卫生", legacyTitles: ["预约挂号与就医服务", "在线问诊与互联网医院", "医药电商与用药查询", "权威医学机构与政策", "健康科普与医学百科", "体检与检验报告解读", "慢病管理与健康档案", "中医与养生", "医疗从业者专业资源", "口腔与眼科专科", "疫苗与免疫接种", "医疗健康", "营养饮食与热量管理", "母婴与儿童健康"] },
-      { slug: "social-security-and-housing-fund", title: "社保公积金", titleEn: "Social Security & Housing Fund", description: "社保、医保与住房公积金", legacyTitles: ["社保与医保", "公积金与住房保障"] },
-      { slug: "household-and-entry-exit", title: "户籍与出入境", titleEn: "Household & Entry-Exit", description: "户籍、护照签证与出入境口岸", legacyTitles: ["户政与出入境", "签证与出入境服务"] },
-      { slug: "market-regulation", title: "市场监管", titleEn: "Market Regulation", description: "市场监管、标准计量与消费者维权", legacyTitles: ["市场监管与消费者维权", "有机与绿色认证"] },
-      { slug: "mental-health", title: "心理健康", titleEn: "Mental Health", description: "心理咨询、危机干预与自助资源", legacyTitles: ["心理健康与咨询", "心理健康"] },
-      { slug: "elderly-care", title: "养老照护", titleEn: "Elderly Care", description: "养老政策、机构与居家适老化", legacyTitles: ["养老政策与主管", "养老机构与照护服务", "居家照护与适老化", "长期护理保险与养老金融", "老年健康与慢病管理", "认知症与失智照护", "行业组织与职业教育", "养老与适老服务"] },
-      { slug: "end-of-life-care", title: "生命关怀", titleEn: "End-of-Life Care", description: "安宁疗护、捐献殡葬与哀伤支持", legacyTitles: ["安宁疗护与临终关怀", "生前预嘱与医疗决策", "器官与遗体捐献", "殡葬管理与政策", "殡仪服务与礼仪", "公墓陵园与生态葬", "祭祀文化与家族纪念", "遗嘱与遗产继承", "哀伤辅导与丧亲支持", "生命教育与死亡素养", "数字纪念与数字遗产"] },
-      { slug: "agriculture-and-rural", title: "三农服务", titleEn: "Agriculture & Rural", description: "农业农村政策、产销与数字乡村", legacyTitles: ["农业农村政策与主管", "农业科研与院校", "种植技术与农艺", "种业与品种", "畜牧与养殖", "水产与渔业", "农机与智能装备", "农资与化肥农药", "农业金融与保险", "农业气象与土壤", "农业展会与商贸", "农业数据与行情", "林业与生态", "农业国际合作", "农业科普与媒体", "数字农业与智慧乡村"] },
-      { slug: "education-and-civic-services", title: "教育民生服务", titleEn: "Education & Civic Services", description: "学历认证、教育考试与人才服务", legacyTitles: ["教育与学历服务", "就业与人才服务", "文化旅游与文物保护"] },
-      { slug: "charity-and-volunteering", title: "公益志愿", titleEn: "Charity & Volunteering", description: "公益组织、捐赠与志愿服务", legacyTitles: ["民政与公益服务", "公益志愿"] },
-    ],
-  },
-  {
-    slug: "gaming-and-esports",
-    title: "游戏电竞",
-    titleEn: "Gaming & Esports",
-    icon: "gamepad2",
-    description: "游戏、赛事、攻略与开发",
-    altLabels: ["游戏"],
-    sort: 18,
-    leaves: [
-      { slug: "game-platforms", title: "游戏平台", titleEn: "Game Platforms", description: "PC 与主机商店、折扣比价", legacyTitles: ["游戏平台与商店", "购买比价与折扣追踪", "游戏交易与电竞陪玩"] },
-      { slug: "console-and-cloud-gaming", title: "主机与云游戏", titleEn: "Console & Cloud Gaming", description: "主机生态、云游戏与外设硬件", legacyTitles: ["主机与云游戏", "游戏硬件与电竞外设"] },
-      { slug: "mobile-game-channels", title: "手游渠道", titleEn: "Mobile Game Channels", description: "手游分发、加速器与官方渠道", legacyTitles: ["手游与分发渠道"] },
-      { slug: "esports-events", title: "电竞赛事", titleEn: "Esports Events", description: "赛事、战队与战绩数据", legacyTitles: ["电竞赛事与战队", "电竞数据与战绩查询"] },
-      { slug: "gaming-media", title: "游戏媒体", titleEn: "Gaming Media", description: "游戏资讯、评测与发行媒体", legacyTitles: ["游戏媒体与评测"] },
-      { slug: "game-wikis-and-data", title: "攻略与数据", titleEn: "Game Wikis & Data", description: "攻略站、数据库与统计平台", legacyTitles: ["攻略与数据库", "游戏数据与销量统计"] },
-      { slug: "gaming-community", title: "游戏社区", titleEn: "Gaming Community", description: "玩家论坛、模组与创作社区", legacyTitles: ["游戏社区与论坛", "模组与玩家创作"] },
-      { slug: "engines-and-tools", title: "引擎与工具", titleEn: "Engines & Tools", description: "游戏引擎、中间件与开发工具", legacyTitles: ["游戏开发引擎与工具"] },
-      { slug: "game-art-assets", title: "美术素材", titleEn: "Game Art Assets", description: "模型、贴图与音频素材资源", legacyTitles: ["游戏美术与素材资源"] },
-      { slug: "indie-games", title: "独立游戏", titleEn: "Indie Games", description: "独立游戏、发行与展区", legacyTitles: ["独立游戏与发行"] },
-      { slug: "game-conventions", title: "游戏展会", titleEn: "Game Conventions", description: "展会、奖项与行业活动", legacyTitles: ["游戏展会与行业活动"] },
-    ],
-  },
-  {
-    // 2026-11-11：第 19 根。短剧是 William 定下的顶级专区（2026-11-10 要求），
+    // 2026-11-11：第 14 根。短剧是 William 定下的顶级专区（2026-11-10 要求），
     // 线上目录与基线早已把它当一级根（14 根之一），权威树一直没跟上，
-    // 导致基线快照测试红（根与两片叶子解析不到）。sort 19 排最后，与目录顺序一致。
+    // 导致基线快照测试红（根与两片叶子解析不到）。sort 14 排最后，与目录顺序一致。
     slug: "short-drama",
     title: "短剧",
     titleEn: "Short Drama",
     icon: "clapperboard",
     description: "热门免费短剧与各平台短剧入口",
-    sort: 19,
+    sort: 14,
     leaves: [
       // 注册标题取合规短名「畅看短剧」：「免费」是定价轴禁词（taxonomy-rules BANNED_CATEGORY_AXES），
       // 不能进注册标题；线上标题「免费短剧」走 legacyTitles 继续解析，不改用户已见的目录名。

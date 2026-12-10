@@ -10,6 +10,7 @@
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { buildHubUrl } from '@/lib/ssrf-guard'
+import { decodeBody, MAX_UPSTREAM_RESPONSE_BYTES, readResponseLimited } from '@/lib/hub-proxy'
 
 const HUB_BASE = (
   process.env.NAVHUB_STORAGE_BASE_URL ??
@@ -87,7 +88,10 @@ export async function hubGet<T>(
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
     const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
     if (!res.ok) return null
-    return (await res.json()) as T
+    // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
+    // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
+    const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
+    return JSON.parse(decodeBody(bytes)) as T
   } catch {
     return null
   }
@@ -127,7 +131,10 @@ export async function hubGetProbe<T>(
     const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
     if (res.status === 404) return { status: 'miss' }
     if (!res.ok) return { status: 'failed' }
-    return { status: 'ok', data: (await res.json()) as T }
+    // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
+    // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
+    const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
+    return { status: 'ok', data: JSON.parse(decodeBody(bytes)) as T }
   } catch {
     return { status: 'failed' }
   }

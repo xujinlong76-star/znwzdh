@@ -291,8 +291,11 @@ describe("站点详情服务端壳：降级快照的收录语义", () => {
     // 2026-12-06 #466：generateMetadata 不再走 loadSite 探针——miss 与 failed
     // 在元数据层同形（都拿不到站点名），统一走 `if (!site)` 降级分支；
     // noindex 必须落在这个分支内（在正常标题拼装之前）。
-    const meta = shell.slice(shell.indexOf("export async function generateMetadata"));
-    const failedBranch = meta.slice(0, meta.indexOf("const categoryName = categoryNameOf"));
+    const metaStart = shell.indexOf("export async function generateMetadata");
+    const meta = metaStart >= 0 ? shell.slice(metaStart) : "";
+    // Match the failed metadata branch itself; do not rely on fragile source offsets.
+    const branchEnd = meta.indexOf("const categoryName = categoryNameOf");
+    const failedBranch = branchEnd >= 0 ? meta.slice(0, branchEnd) : "";
     expect(failedBranch).toContain("if (!site) {");
     expect(failedBranch).toContain("noindex");
     expect(failedBranch).toContain("robots: 'noindex, follow'");

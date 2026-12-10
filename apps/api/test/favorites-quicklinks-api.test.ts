@@ -227,6 +227,19 @@ describe('PATCH /api/favorites/:siteId：quicklink 对局部结算', () => {
     expect(res.statusCode).toBe(400)
     expect(res.body).toContain('quickPrefix')
   })
+
+  it('收藏不存在 → 404「收藏不存在」（不误报成功也不落库）', async () => {
+    const siteId = await makeSite('https://ql-patch-missing.example.com')
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/favorites/${siteId}`,
+      headers,
+      payload: { quickPrefix: 'gh', templateUrl: TEMPLATE },
+    })
+    expect(res.statusCode).toBe(404)
+    expect(res.body).toContain('收藏不存在')
+    expect(await favoriteOf(siteId)).toBeUndefined()
+  })
 })
 
 describe('回收站恢复：quicklink 对随墓碑复活', () => {

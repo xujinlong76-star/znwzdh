@@ -2720,7 +2720,7 @@
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
-| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 428 |
+| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 435 |
 | `apps/web-overlay/src/lib/navigation-tree.ts` | 132 |
 | `apps/web-overlay/src/lib/notification-badge.ts` | 16 |
 | `apps/web-overlay/src/lib/number-dial.ts` | 228 |
@@ -3367,7 +3367,7 @@
 | `apps/web-overlay/test/navigation-bundle-guard.test.ts` | 45 |
 | `apps/web-overlay/test/navigation-card-health.test.ts` | 254 |
 | `apps/web-overlay/test/navigation-card-thumbnail.test.ts` | 299 |
-| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 446 |
+| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 472 |
 | `apps/web-overlay/test/navigation-category-api.test.ts` | 203 |
 | `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 348 |

@@ -32,7 +32,6 @@ import type {
     DashboardOverview,
     FavoriteFolderRecord,
     FavoriteRecord,
-    JobRecord,
     MaintenanceStatus,
     SecurityOverview,
     SiteInput,

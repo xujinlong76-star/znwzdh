@@ -9,7 +9,13 @@
  *  - useCspNonce：SSR 首帧无 document 返回 undefined，meta 在场时
  *    渲染期即取到值（水合补挂的依据）。
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock('next/headers') 的模块缓存
+// 须在文件结束时清掉，防 isolate:false 下跨文件驻留
+afterAll(() => {
+  vi.resetModules()
+})
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { injectNonceIntoSrcDoc, readCspNonceFromMeta } from '../src/lib/csp-nonce-client'

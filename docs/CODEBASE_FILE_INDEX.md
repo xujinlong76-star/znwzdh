@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T08:00:00.921Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T09:01:43.950Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -151,7 +151,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2658 |
+| `apps/api/src/jobs.ts` | 2642 |
 | `apps/api/src/jobs/index.ts` | 20 |
 | `apps/api/src/jobs/schedules.ts` | 118 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
@@ -240,7 +240,7 @@
 | `apps/api/src/routes/me.ts` | 2071 |
 | `apps/api/src/routes/navsphere.ts` | 304 |
 | `apps/api/src/routes/news.ts` | 130 |
-| `apps/api/src/routes/plugin-audit.ts` | 2202 |
+| `apps/api/src/routes/plugin-audit.ts` | 2033 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 200 |
@@ -4416,7 +4416,7 @@
 | `packages/core/src/linucb.ts` | 568 |
 | `packages/core/src/llm-utils.ts` | 69 |
 | `packages/core/src/mcp-host.ts` | 28 |
-| `packages/core/src/mcp-schemas.ts` | 1086 |
+| `packages/core/src/mcp-schemas.ts` | 1061 |
 | `packages/core/src/modular.ts` | 954 |
 | `packages/core/src/p2p-mesh-sync.ts` | 353 |
 | `packages/core/src/password.ts` | 213 |
@@ -4620,12 +4620,12 @@
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 742 |
 | `packages/store/src/db-access.ts` | 187 |
-| `packages/store/src/driver.ts` | 2098 |
+| `packages/store/src/driver.ts` | 2068 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 55 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2248 |
+| `packages/store/src/migrate.ts` | 2238 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
@@ -4639,7 +4639,7 @@
 | `packages/store/src/migrations/schema-migrations.ts` | 587 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2884 |
+| `packages/store/src/repository.ts` | 2727 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4667,7 +4667,7 @@
 | `packages/store/src/repository/hotlist.ts` | 134 |
 | `packages/store/src/repository/identity.ts` | 963 |
 | `packages/store/src/repository/io.ts` | 113 |
-| `packages/store/src/repository/jobs.ts` | 737 |
+| `packages/store/src/repository/jobs.ts` | 903 |
 | `packages/store/src/repository/llm-config.ts` | 69 |
 | `packages/store/src/repository/llm-prices.ts` | 106 |
 | `packages/store/src/repository/llm-quota.ts` | 320 |

@@ -23,6 +23,7 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
+import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
 import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
 import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
@@ -484,23 +485,6 @@ export function isJobInFlight(jobId: string): boolean {
  * 与库状态改写（`repo.cancelJob`）刻意分开：「别的实例按了取消」这条路径根本没有
  * 本地执行体可中止，它靠任务心跳读到 `cancelling` 后自行中止（见 process 里的心跳）。
  */
-/**
- * 本进程已启动的 Runner 登记（入队后立即消费用）。
- *
- * 路由入队后不必等下一轮 30s tick：nudgeActiveJobRunner 触发一轮 tick。
- * tick 自带串行防重入与锁检查，多次 nudge 安全。无 Runner（测试/关队列部署）
- * 时静默无-op，任务留在 pending 等 Runner 出现。
- */
-let activeJobRunner: JobRunner | null = null;
-
-/** 触发本进程 Runner 立即跑一轮（入队路由用）；无 Runner 时无-op。 */
-export function nudgeActiveJobRunner(): void {
-  if (!activeJobRunner) return;
-  void activeJobRunner.tick().catch(() => {
-    console.error("[navhub-job] nudge 触发的 tick 失败，将在后续周期恢复");
-  });
-}
-
 export function requestJobAbort(jobId: string, reason: JobAbortReason, runToken?: string): boolean {
   let matched = false;
   for (const run of inFlightRuns.values()) {
@@ -888,7 +872,7 @@ export class JobRunner {
   // 启动轮询与排期定时器：带 ±20% 抖动，定时器不阻塞进程退出
   start(): void {
     if (this.timer) return;
-    activeJobRunner = this;
+    registerActiveJobRunner(this);
     this.enableCron = true;
     // 引入 ±20% 抖动（jitter）：多实例部署时错开唤醒峰值，避免同时抢锁打满 DB
     const jitterMs = Math.max(200, Math.round(this.intervalMs * (0.8 + Math.random() * 0.4)));
@@ -942,7 +926,7 @@ export class JobRunner {
 
   // 停止轮询与排期定时器，标记停机中，并中止本 Runner 的在途任务
   stop(): void {
-    if (activeJobRunner === this) activeJobRunner = null;
+    clearActiveJobRunner(this);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);

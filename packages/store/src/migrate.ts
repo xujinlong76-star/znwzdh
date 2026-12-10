@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { toPgSql } from "./repository/dialect.ts";
 import type { DbRow, Dialect, PgRunner, SqliteRunner } from "./driver.ts";
+import { JOBS_DEDUPE_COLUMN_ALTER, JOBS_INDEX_STATEMENTS } from "./migrations/jobs-indexes.ts";
 
 /**
  * 迁移函数实际需要的 PG 句柄面：连接池与独占 client 都满足
@@ -99,9 +100,7 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   { table: "jobs", column: "duration_ms", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   // 执行代次 fencing：回收后重新认领会换 token，旧执行体不能再心跳或覆盖终态。
   { table: "jobs", column: "run_token", sqlite: "TEXT", pg: "TEXT" },
-  // 业务幂等键（P14-B 审计队列迁 jobs）：活状态部分唯一索引在 migrateSiteIndexes 建；
-  // 存量行全为 NULL，建索引不会撞存量冲突。
-  { table: "jobs", column: "dedupe_key", sqlite: "TEXT", pg: "TEXT" },
+  JOBS_DEDUPE_COLUMN_ALTER,
   { table: "categories", column: "source", sqlite: "TEXT", pg: "TEXT" },
   // 类目 URL 标识（/category/{slug}）。可空：历史行由 migrateCategorySlugs 回填，
   // 回填失败时读路径退回 id，不影响可用性。
@@ -1035,16 +1034,7 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     "CREATE INDEX IF NOT EXISTS plugins_owner_identity_idx ON plugins(owner_identity)",
     "CREATE INDEX IF NOT EXISTS health_checks_checked_idx ON health_checks(checked_at)",
     "CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC)",
-    // 任务历史翻页（P1-7）：GET /api/jobs 的 ORDER BY created_at DESC, id DESC
-    // 此前没有匹配索引，全表读 + 临时排序；两个键与排序逐列同向，可顺序扫描到
-    // LIMIT/OFFSET 即停。带 status 的查询走复合索引，避免先按时间扫再丢弃非目标状态。
-    "CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC)",
-    "CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC)",
-    // 业务幂等键硬约束（P14-B）：同 (kind, dedupe_key) 至多一条活任务。
-    // 部分索引只罩活状态——终态行不互斥，任务跑完后同键可再次入队（重跑是有意的）。
-    // dedupe_key 属新列（COLUMN_ALTERS 补齐），只能在此建；存量行全 NULL 不会撞冲突。
-    // 双副本并发入队的竞态由这条索引兜底，仓储层捕获唯一冲突后回读胜者行。
-    "CREATE UNIQUE INDEX IF NOT EXISTS jobs_dedupe_live_idx ON jobs(kind, dedupe_key) WHERE dedupe_key IS NOT NULL AND status IN ('pending', 'running', 'cancelling', 'retrying')",
+    ...JOBS_INDEX_STATEMENTS,
     "CREATE INDEX IF NOT EXISTS collection_items_site_idx ON collection_items(site_id)",
     "CREATE UNIQUE INDEX IF NOT EXISTS site_tags_unique_idx ON site_tags(site_id, tag_id)",
     // 用户中心设置（画像开关 / 收藏信号清理水位）：旧库补齐，新库由 driver.ts DDL 建

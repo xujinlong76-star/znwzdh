@@ -18,6 +18,7 @@
  *   - 证书错误：自签 HTTPS 服务，真实失败对照。
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createSelfSignedCert } from "./self-signed-cert.ts";
 import https from "node:https";
 import net from "node:net";
 import type { AddressInfo } from "node:net";
@@ -29,59 +30,13 @@ import { loadConfig } from "../src/config.ts";
 import { handleHealthCheck } from "../src/jobs/tasks/health-check.task.ts";
 import type { JobRunHandle } from "../src/jobs.ts";
 
-// 自签证书（CN=localhost，SAN=DNS:localhost,IP:127.0.0.1）；与
-// ssrf-connection-pinning.test.ts 同源内联常量，仅本地回环测试用。
-const TLS_TEST_KEY = `-----BEGIN PRIVATE KEY-----
-MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDTE2INdUsP1514
-okwOyJLY7rytZ46ACEwjMmL8WJHtHrZtjD5b3gK4/z3YbH2WXh7gkLcQQgDCLYcl
-wS6M+prFs+NI1SHD1LLPSqymBewaH3D13lSI/5l7TPV6kyFtu1cIV4ODKLfqAthF
-/unPujy/ocusjRxCXT6joYNp9mLckBwdQhCTWMtI7ilnVTn3gVID7uw1q6cWhmD0
-xQpCxYEngdjfKLrmua1oVMxUTVuIwhpsLs74tqgNVIOddXBYLQjgBO3R1jT9U58e
-mjRTjh/eiGW2eA0O11zFi/UtK3j24eNJij8xmc8OysHgulYW8FOloUnBQcnOfm0I
-ceQJ1sV/AgMBAAECggEABa5r4TjbAF4pWunjajJz4WrroS88Yq3WfswIZgpsQxmk
-h2ZS914ObLRSEdU5vCZkZl7+zm04YAGhtZ5xhlHogJHK+FbkRcUf2vyDkSRvqnRW
-Mgf99oIKu4riwJ3dNHrqaMsSOyGJcb8J2zh1SqYUpIPSW56guBiSaw0Z4GxFVPJv
-imZSiZDVMVRpktSSQn5o+KpoyySPZPNxZQHvT06jkckZBwUe2TQSeHv97rzBOAbD
-w/Kug3Pq4vdQX7Acp7tVU+P2KLDA+b5mHXQygQ4QNFgvqFq/xgUodkBKMRSYoUe3
-f0r9yQvEPjPbm6ytfe77hSieCjilI3dL2cqbOmA5oQKBgQDvWN84IbV04eFB/Chq
-zIqDfLYI5tYlLItQ7AbCqsqZB6CdqucGE8p1NGY04RHNWi24QCMOSGl5g8sC9tbM
-4R22YCzbdGPNnMhg0ltTLaeSvMbEqrFfF2ZPvctjy8yYpsjwE6CaUBcR3LbPMKzC
-9rj4kGLptkn7pryo79YbTbmjAwKBgQDhwvRqKlP9Rbqh3mIOk+/rG1bcsnu+EQr5
-6OnFYbX9iphCu8gcZWB20OPKt+wIjciomWex3c7fwF16/Z+/7qTv7V8H0kjyVZrv
-86yZkKFKBmqNz6KriG5eYsgM0+egL4oI1TBO9i71zHnaX+cXrl6eZn5YqjcsLhRL
-xmbPjuoM1QKBgQDJlpK7Vjjc7vqodtcbzJbFVB6FtNacjL3yNDklcHAfH7t50F2w
-Uq7stGt5Ei/KQ6/KRcrA1uBvRj+QiZI1EU3TM4HUfF0q6mgilEny7rr67iCDuDiY
-HL9BXluV/CqgT6lh+0YDcn1bwAgAzcBUnTUBtap5qdz6JV808nvklzxJPQKBgQCB
-dzqQ82ss8GLh1tTmxUGt0wTSFWzPB5kCzeXZsnoaRvOgOW29kwlpucsYArdSBHUQ
-8sA7iRbMy9UP5ghJmgJuMPLxWk9I4XyzpErT2dQUzm8mme8QbXHVoNJWQOMwwnJn
-NFK6xYUSoksyxxKQSwep0N8d26c+J8Kt3b4xwyRHbQKBgQCcLikwZFQYPOOdQfjv
-0/sSX3K/IwJf+L6asPvFZIQZkJ/J6zwLr74Ar0OypQRcNWmC71KmxW1tTEWrRmsp
-1fJ9Qpl8URHrmwFMrUZlp6qKfN3O5njEbebhHi9Kod8hyl+HfAMNTklmTSqN1PDU
-AjOaVspGh6G/nQgiLl06Ztl9ZQ==
------END PRIVATE KEY-----
-`;
-
-const TLS_TEST_CERT = `-----BEGIN CERTIFICATE-----
-MIIDNzCCAh+gAwIBAgIUdeUyukVveMVu8MHxvPVtJ1vSryowDQYJKoZIhvcNAQEL
-BQAwFDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTEyNzE4MjMyN1oYDzIxMjYx
-MTAzMTgyMzI3WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwggEiMA0GCSqGSIb3DQEB
-AQUAA4IBDwAwggEKAoIBAQDTE2INdUsP1514okwOyJLY7rytZ46ACEwjMmL8WJHt
-HrZtjD5b3gK4/z3YbH2WXh7gkLcQQgDCLYclwS6M+prFs+NI1SHD1LLPSqymBewa
-H3D13lSI/5l7TPV6kyFtu1cIV4ODKLfqAthF/unPujy/ocusjRxCXT6joYNp9mLc
-kBwdQhCTWMtI7ilnVTn3gVID7uw1q6cWhmD0xQpCxYEngdjfKLrmua1oVMxUTVuI
-whpsLs74tqgNVIOddXBYLQjgBO3R1jT9U58emjRTjh/eiGW2eA0O11zFi/UtK3j2
-4eNJij8xmc8OysHgulYW8FOloUnBQcnOfm0IceQJ1sV/AgMBAAGjfzB9MB0GA1Ud
-DgQWBBSODfqxkU9kqDDL4QH75WigQw2DwjAfBgNVHSMEGDAWgBSODfqxkU9kqDDL
-4QH75WigQw2DwjAaBgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDwYDVR0TAQH/
-BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAqQwDQYJKoZIhvcNAQELBQADggEBAHDAh8VE
-4cTVg8eyJbnlf7I5ayiampz+PH8yqTr+F2hIrCa1u1WrB0cI7vcKJluH4iepwhzT
-0dntdFhhbbC+ftDI53PEOUBD+/VQZHE9bt7zPjtAbuZZTVFpMTrbRf0nTJVHd5mo
-6PoZ3uCHv09RgJBg/VGuK5i3cwtRQ5w/tpFW2aGP4rbkMoGr88sjR7nj/Gd2kaQG
-kMbxeAWc09KQlGEF/pnswBt9BoySJQzSp1CkgcLSKVpDaVe7AF6+xF+1PF40VyID
-hpSz8k90TFh9t2T7IjjtggeGo2Fd01J8jmHwW4kUjjV6c9Bv2hgeGYRt1TGkiKXI
-WBRTPU5gBOZ4P8Y=
------END CERTIFICATE-----
-`;
+// 自签证书（CN=localhost，SAN 见下）测试时现生成（SEC-23）：旧内联常量把私钥
+// 明文提交进仓库；现用纯 Node 生成（./self-signed-cert.ts，不调 openssl
+// 二进制、不新增依赖），密钥与证书每轮测试全新，仅本地回环测试用。
+const { key: TLS_TEST_KEY, cert: TLS_TEST_CERT } = createSelfSignedCert({
+  dnsNames: ["localhost"],
+  ipAddresses: ["127.0.0.1"],
+});
 
 let dir: string;
 let ctx: AppContext;

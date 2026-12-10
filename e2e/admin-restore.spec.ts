@@ -12,6 +12,7 @@
  * 只 mock 传输层，断言的是**实际发出的请求**（URL 的 query 与请求体），
  * 不去断言 toast 文案——那属于另一层，且 toast 有两份 DOM 容易 strict 冲突。
  */
+import { createHash } from 'node:crypto'
 import { test, expect, type Page } from '@playwright/test'
 import { loginViaAdmin } from './helpers'
 
@@ -26,6 +27,42 @@ const BACKUP = {
     { id: 'e2e-s3', title: 'E2E 恢复站点三', url: 'https://e2e-restore-3.example.com', categoryId: 'e2e-c1' },
   ],
   stats: { categoryCount: 1, siteCount: 3 },
+}
+
+/**
+ * v2 信封夹具（P1-5）：明文头 counts + 规范化载荷 sha256 + payload。
+ * 哈希按 core 的 canonicalJsonStringify 口径现算（对象键递归排序），
+ * 夹具是服务端 openBackupEnvelope 能真验过的包，不是形状摆设——
+ * mock 层不验哈希，但夹具本身保持可验，契约漂移时单测层先红。
+ */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']'
+  const record = value as Record<string, unknown>
+  const parts = Object.keys(record)
+    .sort()
+    .filter((key) => record[key] !== undefined)
+    .map((key) => JSON.stringify(key) + ':' + canonicalJson(record[key]))
+  return '{' + parts.join(',') + '}'
+}
+
+const V2_PAYLOAD = {
+  categories: [{ id: 'e2e-v2c1', title: 'E2E v2 分类', slug: 'e2e-v2-cat' }],
+  sites: [
+    { id: 'e2e-v2s1', title: 'E2E v2 站点一', url: 'https://e2e-v2-1.example.com', categoryId: 'e2e-v2c1' },
+    { id: 'e2e-v2s2', title: 'E2E v2 站点二', url: 'https://e2e-v2-2.example.com', categoryId: 'e2e-v2c1' },
+    { id: 'e2e-v2s3', title: 'E2E v2 站点三', url: 'https://e2e-v2-3.example.com', categoryId: 'e2e-v2c1' },
+  ],
+}
+
+const V2_BACKUP = {
+  schemaVersion: 2,
+  generator: 'NavHub 2026 Sovereign Backup Engine',
+  exportedAt: Date.now(),
+  counts: { categories: 1, sites: 3 },
+  payloadSha256: createHash('sha256').update(canonicalJson(V2_PAYLOAD)).digest('hex'),
+  encryption: null,
+  payload: V2_PAYLOAD,
 }
 
 interface Captured {
@@ -67,10 +104,14 @@ async function mockRestore(page: Page): Promise<() => Captured[]> {
       })
       return
     }
+    // 完整性申报按请求体里的包版本走，与服务端契约一致（v2 已验 / v1 未验）
+    const sentPack = (body as { backup?: { schemaVersion?: number } } | null)?.backup
     await route.fulfill({
       json: {
         ok: true,
         dryRun: true,
+        integrity: sentPack?.schemaVersion === 2 ? 'verified' : 'unverified-legacy',
+        encrypted: false,
         wouldRestore: { categories: 1, sites: 3 },
         skipped: { duplicateCategories: 0, invalidUrls: 0, duplicateUrls: 0 },
         sample: { categories: ['E2E 恢复分类'], sites: ['https://e2e-restore-1.example.com'] },
@@ -96,16 +137,16 @@ async function gotoPage(page: Page) {
  * loginViaAdmin 后登录更快，这个窗口从偶发变成了必现。显式重试比 waitForTimeout
  * 赌一个毫秒数更可靠。
  */
-async function pickBackup(page: Page) {
+async function pickBackup(page: Page, pack: unknown = BACKUP, fileName = 'e2e-backup.nhbak.json') {
   const input = page.locator('#backup-file')
   for (let attempt = 0; attempt < 5; attempt++) {
     await input.setInputFiles({
-      name: 'e2e-backup.nhbak.json',
+      name: fileName,
       mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(BACKUP), 'utf8'),
+      buffer: Buffer.from(JSON.stringify(pack), 'utf8'),
     })
     const ok = await page
-      .getByText('e2e-backup.nhbak.json')
+      .getByText(fileName)
       .waitFor({ state: 'visible', timeout: 3_000 })
       .then(() => true)
       .catch(() => false)
@@ -146,10 +187,58 @@ test.describe('恢复冷备：真实交互', () => {
     expect(recorded).toHaveLength(2)
     expect(recorded[0]!.url).toContain('dryRun=true')
     expect(recorded[1]!.url).toContain('dryRun=false')
-    // 请求体必须是完整备份包（不是摘要），否则服务端会 400
-    const sent = recorded[1]!.body as { sites?: unknown[]; categories?: unknown[] }
-    expect(sent.sites).toHaveLength(3)
-    expect(sent.categories).toHaveLength(1)
+    // 请求体必须是完整备份包（不是摘要），否则服务端会 400。
+    // P1-5 起线缆形态是包装体 { backup: 原包 }（口令通道随包走），
+    // 完整包在 backup 字段里原样发送——旧断言读顶层 sites 已失效。
+    type SentBody = { backup?: { sites?: unknown[]; categories?: unknown[] } }
+    const previewSent = recorded[0]!.body as SentBody
+    expect(previewSent.backup?.sites).toHaveLength(3)
+    expect(previewSent.backup?.categories).toHaveLength(1)
+    const sent = recorded[1]!.body as SentBody
+    expect(sent.backup?.sites).toHaveLength(3)
+    expect(sent.backup?.categories).toHaveLength(1)
+  })
+
+  test('v2 信封冷备：本地读明文头计数，预演申报已校验，执行发送完整信封', async ({ page }) => {
+    const calls = await mockRestore(page)
+    await gotoPage(page)
+    await pickBackup(page, V2_BACKUP, 'e2e-backup-v2.nhbak.json')
+
+    // 本地摘要的计数来自信封明文头 counts，不解密、不读 payload 数组
+    await expect(page.getByText('1 / 3')).toBeVisible()
+    await expect(page.getByText(/v2 信封 · 明文/)).toBeVisible()
+
+    await page.getByRole('button', { name: /预演（不写库）/ }).click()
+    await expect(page.getByText('预演结果')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText(/完整性已校验/)).toBeVisible()
+
+    // 勾选硬门槛对 v2 同样成立
+    const runBtn = page.getByRole('button', { name: '执行恢复' })
+    await expect(runBtn).toBeDisabled()
+    await page.locator('#confirm-restore').click()
+    await expect(runBtn).toBeEnabled()
+    await runBtn.click()
+    await expect(page.getByText('成功恢复 1 个分类与 3 个站点')).toBeVisible({ timeout: 15_000 })
+
+    const recorded = calls()
+    expect(recorded).toHaveLength(2)
+    // 预演与执行发的都是完整信封原样（哈希/计数头一个字段都不能丢）
+    type SentV2 = {
+      backup?: {
+        schemaVersion?: number
+        counts?: { categories?: number; sites?: number }
+        payloadSha256?: string
+        payload?: { sites?: unknown[]; categories?: unknown[] }
+      }
+    }
+    for (const call of recorded) {
+      const sent = call.body as SentV2
+      expect(sent.backup?.schemaVersion).toBe(2)
+      expect(sent.backup?.counts).toEqual({ categories: 1, sites: 3 })
+      expect(sent.backup?.payloadSha256).toBe(V2_BACKUP.payloadSha256)
+      expect(sent.backup?.payload?.sites).toHaveLength(3)
+      expect(sent.backup?.payload?.categories).toHaveLength(1)
+    }
   })
 
   test('预演结果里的跳过项如实展示（非法 URL 会单独提示）', async ({ page }) => {

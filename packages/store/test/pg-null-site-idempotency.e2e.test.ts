@@ -5,6 +5,7 @@
  * 的 postgres service 注入连接串（ci.yml:176）。本文件必须登记进 scripts/run-pg-suite.mjs
  * 的入口清单，否则本地 skip、CI 也不跑（伪绿）。
  */
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "../../../apps/api/src/config.ts";
 import { createContext, type AppContext } from "../../../apps/api/src/context.ts";
@@ -32,7 +33,9 @@ afterAll(async () => {
 });
 
 describe.skipIf(!ctx)("PG：site_id IS NULL 事件幂等唯一索引", () => {
-  const eventId = "pg-null-site-1";
+  // 每轮唯一事件键：套件共用同一 PG 库，固定键会让上一轮残留/并行清理的
+  // 时序渗进断言；唯一键把本文件的行与任何残留隔离（键形态仍过 EVENT_ID_RE）。
+  const eventId = `pg-null-${randomUUID().slice(0, 8)}`;
 
   beforeAll(async () => {
     if (!ctx) return;
@@ -47,6 +50,15 @@ describe.skipIf(!ctx)("PG：site_id IS NULL 事件幂等唯一索引", () => {
       "SELECT indexname FROM pg_indexes WHERE tablename = 'events' AND indexname = 'events_event_id_null_site_uniq'",
     );
     expect(res.rows).toHaveLength(1);
+    // pg_indexes 也列无效索引：再钉 indisvalid/indisunique，排除「索引在册
+    // 但不生效」时第二投假绿/假红的歧义（PR #582 定性时需区分的候选根因）。
+    const validity = await pg.query(
+      "SELECT i.indisvalid, i.indisunique FROM pg_index i " +
+        "JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = 'events_event_id_null_site_uniq'",
+    ) as { rows: Array<{ indisvalid: boolean; indisunique: boolean }> };
+    expect(validity.rows).toHaveLength(1);
+    expect(validity.rows[0]?.indisvalid).toBe(true);
+    expect(validity.rows[0]?.indisunique).toBe(true);
   });
 
   it("同 (kind,event_id,event_day)、site_id NULL 第二投被唯一索引拦为幂等命中", async () => {

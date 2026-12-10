@@ -45,9 +45,14 @@ export const JobPayloadSchemas = {
 
   site_self_healing: z
     .object({
-      siteId: SiteId,
+      siteId: SiteId.optional(),
+      // sweep=true 时不带 siteId：每日兜底扫 broken 且无活跃提案的站点逐站入队
+      sweep: z.boolean().optional(),
     })
-    .strict(),
+    .strict()
+    .refine((v) => Boolean(v.siteId) || v.sweep === true, {
+      message: "site_self_healing 需要 siteId 或 sweep=true",
+    }),
 
   token_audit: z
     .object({
@@ -106,6 +111,8 @@ export const JobPayloadSchemas = {
       dir: z.string().min(1).max(4096).optional(),
       keepDaily: z.number().int().min(0).max(365).optional(),
       keepWeekly: z.number().int().min(0).max(260).optional(),
+      // 双产出逻辑冷备开关（P1-5 线C）：缺省走 NAVHUB_BACKUP_LOGICAL
+      logical: z.boolean().optional(),
     })
     .strict(),
 
@@ -126,12 +133,21 @@ export const JobPayloadSchemas = {
   // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
   search_ctr_aggregate: z.object({}).strict(),
 
+  favorite_ask_backfill: z
+    .object({
+      userId: z.string().min(1).max(256),
+    })
+    .strict(),
+
   screenshot_capture: z
     .object({
       siteId: SiteId.optional(),
       limit: z.number().int().min(1).max(5000).optional(),
     })
     .strict(),
+
+  // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
+  crawl_moderate: z.object({}).strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

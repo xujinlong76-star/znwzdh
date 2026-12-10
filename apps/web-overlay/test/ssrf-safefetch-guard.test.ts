@@ -30,7 +30,9 @@ describe('safeFetch 五道防线', () => {
    */
   it('权威层: 连接级 IP 钉扎（lookup 回调）', () => {
     expect(AI).toContain('pinnedLookup')
-    expect(AI).toContain('lookup: pinnedLookup')
+    // 建连路径走 deferredPinnedLookup：同步 lookup 回调会让连接同步失败
+    // （IPv6 ENETUNREACH）的 error 在 socket 监听挂上前发出并打崩进程。
+    expect(AI).toContain('lookup: deferredPinnedLookup')
     expect(AI).toContain('servername:')
   })
   it('权威层: 协议/端口/凭据 + DNS 后 IP 黑名单', () => {
@@ -63,7 +65,7 @@ describe('safeFetch 五道防线', () => {
     expect(WEB).toContain("import http from 'node:http'")
     expect(WEB).toContain("import https from 'node:https'")
     expect(WEB).toContain('export function pinnedLookup')
-    expect(WEB).toContain('lookup: pinnedLookup')
+    expect(WEB).toContain('lookup: deferredPinnedLookup')
     expect(WEB).toContain('servername: hostname')
     expect(WEB).toContain('agent: false')
     expect(WEB).not.toMatch(/await fetch\(/)

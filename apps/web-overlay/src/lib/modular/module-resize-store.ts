@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { getBrowserStorage, listKeys, readRaw, removeRaw, writeRaw } from '../browser-storage'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from '../browser-storage'
 
 
 interface ModuleWindowSize {
@@ -150,7 +150,7 @@ function scheduleDiskPersist(sizes: ModuleWindowSizeMap) {
   diskPersistTimer = setTimeout(() => {
     diskPersistTimer = null
     try {
-      if (listKeys().length === 0) {
+      if (Object.keys(sizes).length === 0) {
         removeRaw(MODULE_SIZES_STORAGE_KEY)
       } else {
         writeRaw(MODULE_SIZES_STORAGE_KEY, JSON.stringify(sizes))
@@ -334,7 +334,7 @@ export function useAllModuleWindowSizes() {
 
   return {
     sizes,
-    customSizedCount: listKeys().length,
+    customSizedCount: Object.keys(sizes).length,
     setModuleWindowSize,
     resetModuleWindowSize,
     resetAllModuleWindowSizes,

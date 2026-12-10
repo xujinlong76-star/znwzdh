@@ -74,7 +74,11 @@ describe('SearchPalette 接线（源码守卫）', () => {
     expect(src).not.toContain('切换到 AI 模式')
     expect(src).not.toContain('toggleAiMode')
     expect(src).toContain("selectDiscoveryTab('ai')")
-    expect(src).toContain('AI 找站')
+    // 「AI 找站」Tab 文案的真实渲染点在呈现层 ModeHeader（壳文件里只有
+    // JSDoc 提及，断言对着壳读会靠注释假绿——comment-only 门禁实测判红）；
+    // 行为级断言见 search-palette-presentation.test.ts 的模式头用例。
+    const presentation = overlaySource('src/components/search/search-palette-presentation.tsx')
+    expect(presentation).toContain('<span>AI 找站</span>')
   })
 
   it('AI 模式下回车问 AI 找站（整句查询发给 openCopilot），空查询不发', () => {

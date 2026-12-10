@@ -31,7 +31,11 @@ describe("搜索面板键盘导航", () => {
 
   it("输入框绑定键盘处理并声明 active descendant", () => {
     expect(src).toContain("onKeyDown={onSearchKeyDown}");
-    expect(src).toContain("aria-activedescendant");
+    // aria-activedescendant 的真实声明点在呈现层 InputBar（控制器里只有
+    // 注释提及，断言对着控制器读会靠注释假绿——comment-only 门禁实测判红）；
+    // 行为级断言见 search-palette-presentation.test.ts 的高亮项用例。
+    const presentation = overlaySource("src/components/search/search-palette-presentation.tsx");
+    expect(presentation).toContain("aria-activedescendant={");
     expect(src).toContain("navhub-search-opt-");
   });
 

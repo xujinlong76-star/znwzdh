@@ -7,9 +7,13 @@
  *  - NavigationList：把 AdminSortableList 与 NavigationCard 拼起来，
  *    首行不给「移到顶部」、末行不给「移到底部」。
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 的模块缓存须在文件结束时清掉，防 isolate:false 下跨文件驻留
+afterAll(() => {
+  vi.resetModules()
+})
 
 // NavigationCard 用 useRouter 做卡内跳转：node 渲染没有 app router，
 // 给一个最小替身（只记录 push 调用面，渲染路径不触发）。

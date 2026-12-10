@@ -39,6 +39,39 @@ function numOrNull(value: unknown): number | null {
 }
 
 /** 把站点转成可索引形态：标题+描述+标签一起进语料 */
+/**
+ * 写入边界的 created_at 归一。
+ *
+ * 背景（2026-11-08 实测）：`sites.created_at` 声明为 `INTEGER NOT NULL`，
+ * 但 SQLite 的动态类型允许把 TEXT 日期串塞进去——批量写入用的是
+ * `input.createdAt ?? now`，**调用方给什么存什么**。库里因此出现过 3 行
+ * `"2026-11-07 06:47:11"`，进而把 recompute_rank 打挂（NaN → NULL → 撞
+ * `sites.weight NOT NULL`，每小时整任务失败）。
+ *
+ * 归一规则：能当数字用的就用，其次按日期串解析，都不行才回落 fallback。
+ * 迁移只修存量，这里负责**不再产生新的脏值**——两道一起才算根治。
+ */
+export function normalizeCreatedAt(value: unknown, fallback: number): number {
+  // 分支一：数值（含"看起来像数字的串"）。
+  //
+  // 关键点：只要 `Number()` 能给出有限值，就**不再往下走 Date.parse**。
+  // 反例：`Date.parse("-1")` 返回 946656000000（被当成 1969 年的某天），
+  // 一个明显的无效数字会因此伪装成合理时间戳。数值分支只接受 > 0。
+  //
+  // 空串/null 要排除：`Number("") === 0`、`Number(null) === 0`，
+  // 它们是"没给"，不是"给了 0"。
+  const isAbsent = value === null || value === undefined || value === "";
+  const asNumber = isAbsent ? Number.NaN : Number(value);
+  if (Number.isFinite(asNumber)) {
+    return asNumber > 0 ? Math.trunc(asNumber) : fallback;
+  }
+
+  // 分支二：日期串。SQLite 的 datetime() 默认格式是 "YYYY-MM-DD HH:mm:ss"，
+  // 标准 Date.parse 不认（要 ISO 的 T 分隔），所以先替换分隔符。
+  const parsed = Date.parse(String(value).replace(" ", "T"));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export function buildIndexFields(input: { title: string; description?: string | null | undefined; url: string; tags?: string[] | undefined }) {
   const corpus = [input.title, input.description ?? "", ...(input.tags ?? [])].join(" ");
   return {
@@ -463,7 +496,13 @@ export function rowToJob(row: DbRow): JobRecord {
   };
 }
 
-/** 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。 */
+/**
+ * 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。
+ *
+ * 只逐字段映射公开列，password_hash 永不进 UserRecord（类型里也没有
+ * 该字段）。调用方查询必须只取公开列（users.ts 的 USER_PUBLIC_COLUMNS），
+ * 不得 SELECT * 后整行喂进来——行对象携带哈希会让密码污点扩散到返回值。
+ */
 export function rowToUser(row: DbRow): UserRecord {
 
   return {

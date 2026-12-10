@@ -253,8 +253,10 @@ export const RunJobInput = z.object({
     "plugin_seed_sync",
     "plugin_tap_sync",
     "screenshot_capture",
-  ]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试)"),
-  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）"),
+    "favorite_ask_backfill",
+    "crawl_moderate",
+  ]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试), favorite_ask_backfill (收藏问答向量回填：补齐某用户缺失/过期的收藏 embedding 并落库，通常由问答检索自动入队), crawl_moderate (采集候选 AI 审核 shadow 标注：只写决策与证据、不自动放行候选)"),
+  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly/logical（logical=false 时只产物理快照）；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）；favorite_ask_backfill 必填 userId"),
 
   /**
    * 破坏性任务（backup_restore / purge_trash / scheduled_backup / data_retention apply）的确认位。
@@ -752,9 +754,12 @@ export const MaintenanceCheckpointInput = z.object({
 
 export const SiteAuditApplyInput = z.object({
   siteId: z.string().min(1),
-  action: z.enum(["wayback", "replacement", "dismiss"]),
+  // dismiss = 驳回提案（站点保持 broken）；archive = 采纳归档提案（站点归档）
+  action: z.enum(["wayback", "replacement", "dismiss", "archive"]),
   targetUrl: httpUrl().optional(),
   targetTitle: z.string().min(1).optional(),
+  /** P1-2 线C：被裁决的落库提案 id；缺省时按 siteId 定位活跃提案 */
+  proposalId: z.string().min(1).optional(),
 });
 
 export const TaxonomyAuditInput = z.object({

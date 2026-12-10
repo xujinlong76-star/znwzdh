@@ -181,6 +181,30 @@ describe('坏收藏：原文留档，绝不写空', () => {
     expect(report.repairedCount).toBe(0)
   })
 
+  it('存储探测即被拒（window.localStorage 访问抛错）：三项如实报不可用，不假装检查过', () => {
+    // 不注入替身、走真实探测路径：统一层 getBrowserStorage 探测失败返回
+    // null，巡检必须报「没检查」而不是对空存储报全绿。
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        get localStorage() {
+          throw new Error('SecurityError')
+        },
+      },
+      configurable: true,
+    })
+    try {
+      const report = runClientStorageDiagnostics()
+      expect(report.checks.map((c) => c.id)).toEqual(['settings-unavailable', 'fav-unavailable', 'anon-id'])
+      for (const item of report.checks) {
+        expect(item.status).toBe('failed')
+        expect(item.detail).toContain('没有')
+      }
+      expect(report.repairedCount).toBe(0)
+    } finally {
+      Reflect.deleteProperty(globalThis, 'window')
+    }
+  })
+
   it('同一份坏数据反复自检只留档一次（否则每点一次就吃掉一份配额）', () => {
     const store = new FakeStore()
     store.seed(FAVORITES_STORAGE_KEY, broken)

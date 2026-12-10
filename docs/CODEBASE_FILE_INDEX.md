@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T15:32:30.843Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T17:50:57.696Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -3059,7 +3059,7 @@
 | `apps/web-overlay/test/brief-overflow-minw0-guard.test.ts` | 48 |
 | `apps/web-overlay/test/brief-page.test.ts` | 182 |
 | `apps/web-overlay/test/brief-timeline.test.ts` | 179 |
-| `apps/web-overlay/test/browser-storage-layer.test.ts` | 220 |
+| `apps/web-overlay/test/browser-storage-layer.test.ts` | 492 |
 | `apps/web-overlay/test/canonical-coverage.test.ts` | 104 |
 | `apps/web-overlay/test/card-keyboard-access-guard.test.ts` | 77 |
 | `apps/web-overlay/test/card-single-tab-stop.test.ts` | 109 |
@@ -3403,7 +3403,7 @@
 | `apps/web-overlay/test/p3-13-recent-search.test.ts` | 226 |
 | `apps/web-overlay/test/p3-13-search-result-row.test.ts` | 192 |
 | `apps/web-overlay/test/p3-8-anon-builtin.test.ts` | 133 |
-| `apps/web-overlay/test/page-shell.test.ts` | 116 |
+| `apps/web-overlay/test/page-shell.test.ts` | 119 |
 | `apps/web-overlay/test/peek-action-parity.test.ts` | 55 |
 | `apps/web-overlay/test/peek-speed-dial-pin.test.ts` | 72 |
 | `apps/web-overlay/test/perf-optimizations.test.ts` | 45 |
@@ -3634,7 +3634,7 @@
 | `apps/web-overlay/test/starter-preset-packs.test.ts` | 489 |
 | `apps/web-overlay/test/stats-honesty.test.ts` | 115 |
 | `apps/web-overlay/test/storage-adapter.test.ts` | 532 |
-| `apps/web-overlay/test/storage-diagnostics.test.ts` | 363 |
+| `apps/web-overlay/test/storage-diagnostics.test.ts` | 387 |
 | `apps/web-overlay/test/storage-revalidate-env.test.ts` | 49 |
 | `apps/web-overlay/test/submission-feedback-view.test.ts` | 82 |
 | `apps/web-overlay/test/submission-form-ai-flow.test.ts` | 128 |

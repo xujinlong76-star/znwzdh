@@ -4,7 +4,7 @@
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
 > 生成时间：2026-12-10T05:46:21.919Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -63,7 +63,7 @@
 | `package.json` | 117 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10739 |
+| `pnpm-lock.yaml` | 10853 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
@@ -4932,8 +4932,8 @@
 | `scripts/check-icon-coverage.test.ts` | 148 |
 | `scripts/check-import-boundaries.mjs` | 229 |
 | `scripts/check-import-boundaries.test.ts` | 102 |
-| `scripts/check-isr-routes.mjs` | 871 |
-| `scripts/check-isr-routes.test.ts` | 1108 |
+| `scripts/check-isr-routes.mjs` | 878 |
+| `scripts/check-isr-routes.test.ts` | 1127 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
 | `scripts/check-navigation-health.mjs` | 130 |

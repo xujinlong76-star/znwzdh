@@ -420,7 +420,7 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 
 > 本节由 `node scripts/gen-job-kind-matrix.mjs` 从代码生成，勿手写；校验 `node scripts/gen-job-kind-matrix.mjs --check`。
 > 事实源：`apps/api/src/jobs.ts`（JOB_KINDS / DEFAULT_CRON_SCHEDULES / DEFAULT_SCHEDULES / MANUAL_ONLY_KINDS）与 `apps/web-overlay/src/app/admin/jobs/page.tsx`（KIND_CONFIG）。
-> 生成时点 HEAD `831bb0840`：JOB_KINDS **25** 项；KIND_CONFIG 真实 kind **23** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **2** 项。
+> 生成时点 HEAD `58c12206a`：JOB_KINDS **26** 项；KIND_CONFIG 真实 kind **23** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **3** 项。
 > `POST /api/jobs` 的入队 scope 见 `apps/api/src/jobs.ts` 的 `jobEnqueueScope()`（backup_restore / purge_trash 为 admin，data_retention apply:true 提级 admin，其余 write）；MCP `run_job` 一律 admin。
 
 | # | kind | 手动触发入口 | 触发路径 | 调度档位（cron / intervalMs） |
@@ -429,7 +429,7 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 | 2 | `refetch_metadata` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
 | 3 | `recompute_rank` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
 | 4 | `reindex` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
-| 5 | `site_self_healing` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
+| 5 | `site_self_healing` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
 | 6 | `token_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `WEEKLY` / 7 天 |
 | 7 | `purge_trash` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY3AM` / 1 天 |
 | 8 | `taxonomy_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY3AM` / 1 天 |
@@ -448,10 +448,11 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 | 21 | `plugin_seed_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
 | 22 | `plugin_tap_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
 | 23 | `screenshot_capture` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 24 | `plugin_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
-| 25 | `crawl_fetch` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 24 | `favorite_ask_backfill` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
+| 25 | `crawl_moderate` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 26 | `plugin_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
 
-无 UI 入口的 2 项（由代码比对得出，不是手写清单）：`plugin_seed_sync`、`plugin_tap_sync`。
+无 UI 入口的 3 项（由代码比对得出，不是手写清单）：`plugin_seed_sync`、`plugin_tap_sync`、`crawl_moderate`。
 <!-- END JOB KIND MATRIX -->
 
 ## 9. 相关文档

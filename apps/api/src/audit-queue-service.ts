@@ -177,7 +177,8 @@ export function getAuditQueue(repo: Repository): AuditQueue {
         idempotencyKey,
       };
       const { id, deduplicated } = await repo.enqueueJobWithDedupeKey(PLUGIN_AUDIT_KIND, payload, idempotencyKey);
-      await repo.pruneTerminalJobsByKind(PLUGIN_AUDIT_KIND, MAX_KEPT_TERMINAL).catch(() => 0);
+      // 终态任务修剪只是保留上限的卫生清理，失败不影响本次入队结果，下次入队会再修剪
+      await repo.pruneTerminalJobsByKind(PLUGIN_AUDIT_KIND, MAX_KEPT_TERMINAL).catch(() => { /* 修剪失败可吞：入队已成功，保留上限下轮再收 */ });
       const row = await repo.getJob(id);
       const job = row ? rowToAuditJob(row) : null;
       if (!job) throw new Error("审计任务入队后读不回: " + id);

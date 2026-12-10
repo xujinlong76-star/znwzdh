@@ -70,6 +70,9 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
   const [adding, setAdding] = useState(false)
   // Phase 2 批 C：添加失败的持久行内错误（toast 约 4 秒就消失，弹窗内必须留痕）
   const [addError, setAddError] = useState<string | null>(null)
+  // 同步失败同样留痕：此前只发瞬态 toast，4 秒后管理员无从知道哪条源同步失败、
+  // 失败原因是什么（2026-12-09 CI 实证 toast 窗口错过即整链路假红）。
+  const [syncError, setSyncError] = useState<{ tapId: string; message: string } | null>(null)
   // Phase 2 批 C：移除两步确认 + 删除中禁用（防误删、防重复点）
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -125,6 +128,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     if (open) {
       // Phase 2 批 C：每次打开清掉上一次的添加错误与删除确认态
       setAddError(null)
+      setSyncError(null)
       setConfirmDeleteId(null)
       loadTaps()
     }
@@ -213,6 +217,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
   // 同步指定订阅源：逐项报新增 / 更新 / 不合规 / 重名等数量，不藏进总数差里
   const handleSync = async (id: string) => {
     setSyncingId(id)
+    setSyncError(null)
     try {
       const res = await syncPluginTap(id)
       if (res.ok) {
@@ -234,9 +239,17 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
         }
         loadTaps()
         onSynced?.()
+      } else {
+        // 200 + ok:false（现行服务端不产生，防御性处理）——此前静默无反馈，
+        // 管理员只看到转圈结束、不知道同步成没成。
+        const reason = tapErrorText(res)
+        setSyncError({ tapId: id, message: reason })
+        toast.error(`同步订阅源失败：${reason}`)
       }
     } catch (err) {
-      toast.error((err as Error)?.message || '同步订阅源失败')
+      const reason = (err as Error)?.message || '同步订阅源失败'
+      setSyncError({ tapId: id, message: reason })
+      toast.error(reason)
     } finally {
       setSyncingId(null)
     }
@@ -384,6 +397,15 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
                     {tap.description && (
                       <div className="text-[11px] text-muted-foreground leading-relaxed">
                         {tap.description}
+                      </div>
+                    )}
+                    {syncError?.tapId === tap.id && (
+                      <div
+                        role="alert"
+                        data-testid="tap-sync-error"
+                        className="text-[11px] text-destructive-text bg-destructive/15 border border-destructive/20 rounded-lg px-2.5 py-1.5"
+                      >
+                        同步失败：{syncError.message}
                       </div>
                     )}
                   </div>

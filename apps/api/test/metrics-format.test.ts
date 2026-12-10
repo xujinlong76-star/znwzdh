@@ -28,6 +28,7 @@ import {
   renderMetrics,
   resetOutboundMetricsForTest,
 } from "../src/metrics.ts";
+import { JOB_KINDS } from "../src/jobs.ts";
 import type { AppContext } from "../src/context.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -48,8 +49,9 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   result: new Set(["hit", "miss", "shared"]),
   // 版本号健康度（P1-1）：三态固定，缺序列等于状态未知
   state: new Set(["ok", "triggers_missing", "unreadable"]),
-  // 任务队列（P1-4）：kind 必须与 JOB_KINDS 逐字一致（25 个固定值），
-  // 任何新增 kind 都会在这里被拦下来——否则新任务的指标会静默缺席。
+  // 任务队列（P1-4）：kind 必须与生产枚举 JOB_KINDS（jobs/schedules.ts 单一事实源）逐字一致
+  //（27 个固定值，含 crawl_fetch、crawl_moderate、favorite_ask_backfill 与 plugin_audit），任何新增 kind 都必须先在
+  // JOB_KINDS 登记、再同步到这里——下方的双向相等断言保证两处口径不漂移。
   kind: new Set([
     "health_check",
     "refetch_metadata",
@@ -75,6 +77,8 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     "screenshot_capture",
     "scheduled_backup",
     "plugin_audit",
+    "crawl_moderate",
+    "favorite_ask_backfill",
     "crawl_fetch",
   ]),
   // 出站请求（P2）：outcome 是 guardedFetch 的四种结局，reason 是 SSRF 拦截原因的
@@ -328,6 +332,12 @@ describe("Prometheus 指标格式", () => {
   });
 
   it("标签只允许有界维度白名单，route 必须是路由模板", () => {
+    // kind 白名单与生产枚举 JOB_KINDS 双向相等：生产新增 kind 未同步登记、
+    // 或白名单多写未登记的值，都会在这里转红（指标按 JOB_KINDS 逐 kind 导出）。
+    expect(
+      [...(ALLOWED_LABEL_VALUES.kind ?? [])].sort(),
+      "kind 白名单与 JOB_KINDS 不一致：新增任务种类须先在 jobs.ts 登记再同步本清单",
+    ).toEqual([...JOB_KINDS].sort());
     for (const s of parsed.samples) {
       for (const [key, value] of Object.entries(s.labels)) {
         expect(ALLOWED_LABELS.has(key), "出现未登记标签 " + key).toBe(true);

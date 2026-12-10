@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T17:17:11.596Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T20:44:33.427Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 577 | 574 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9610 | 3049 | 6561 |
+| `apps/web-overlay` | 9611 | 3050 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11758** | **5086** | **6671** |
+| **合计** | **11759** | **5087** | **6671** |
 
 ## `根级文件`
 
@@ -3527,6 +3527,7 @@
 | `apps/web-overlay/test/site-alternative-honesty.test.ts` | 212 |
 | `apps/web-overlay/test/site-asset-route.test.ts` | 43 |
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
+| `apps/web-overlay/test/site-card-edit-tier.test.ts` | 325 |
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 153 |
 | `apps/web-overlay/test/site-description.test.ts` | 200 |

@@ -15,7 +15,7 @@ import type { HubSite } from './types'
 export type HubJsonMode = 'auto' | 'response_format' | 'prompt'
 
 /** 备用模型视图（密钥只回显掩码） */
-interface HubLlmFallbackView {
+export interface HubLlmFallbackView {
   id: string
   enabled: boolean
   name: string
@@ -32,7 +32,7 @@ interface HubLlmFallbackView {
 }
 
 /** 系统级模型配置视图（密钥只回显掩码） */
-interface HubLlmConfigView {
+export interface HubLlmConfigView {
   configured: boolean
   source: 'db' | 'env' | 'default'
   enabled: boolean
@@ -74,7 +74,7 @@ export interface HubUserLlmConfigView {
   effective?: { source: 'user' | 'system' | 'env' | 'default'; name: string; model: string; baseUrl: string }
 }
 
-interface HubLlmFallbackInput {
+export interface HubLlmFallbackInput {
   /** 沿用已存密钥时必传（与后端 fallbacks[].id 对应） */
   id?: string
   enabled?: boolean
@@ -89,7 +89,7 @@ interface HubLlmFallbackInput {
   allowPrivateNetwork?: boolean
 }
 
-interface HubLlmConfigInput {
+export interface HubLlmConfigInput {
   enabled?: boolean
   name?: string
   baseUrl: string
@@ -182,7 +182,7 @@ export async function enrichSitePreview(url: string): Promise<HubEnrichPreview> 
   return sendJson('/api/enrich', 'POST', { url })
 }
 
-interface ReviewedSiteDraft {
+export interface ReviewedSiteDraft {
   url: string
   title: string
   categoryId: string
@@ -294,7 +294,7 @@ export async function testUserLlmConfig(
   )
 }
 
-interface HubAiChatMessage {
+export interface HubAiChatMessage {
   role: 'user' | 'assistant'
   content: string
 }
@@ -466,7 +466,7 @@ export async function sendCopilotChat(
   return res
 }
 
-interface AiPluginGenerateParams {
+export interface AiPluginGenerateParams {
   prompt: string
   kind?: PluginKind | 'auto'
   thinking?: boolean
@@ -474,7 +474,7 @@ interface AiPluginGenerateParams {
   changelogNote?: string
 }
 
-interface AiPluginGenerateResponse {
+export interface AiPluginGenerateResponse {
   success: boolean
   manifest?: PluginManifest
   summary?: any

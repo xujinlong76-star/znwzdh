@@ -4,6 +4,12 @@ import { notFound } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import PluginDetailView from '../plugin-detail-view'
 
+/** Cache Components 要求动态段至少有一个静态参数作为预渲染种子。 */
+export async function generateStaticParams() {
+  // 预览页不公开收录；哨兵只用于构建期生成安全的 noindex 壳，真实 slug 仍按请求解析。
+  return [{ slug: '__cc-preview-prerender__' }]
+}
+
 /**
  * 插件预览通道（作者/管理员）。
  *

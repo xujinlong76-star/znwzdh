@@ -85,6 +85,24 @@
       "name": "arithmetic",
       "source": "packages/core/src/speculative-intent/arithmetic.ts",
       "why": "算术表达式求值纯函数，core 推测意图与前端推测终端共用同一份实现（2026-12-03 补登记：此前双份同导出集仅格式漂移未登记）"
+    },
+    {
+      "name": "display-mode-types",
+      "source": "packages/core/src/display-mode/types.ts",
+      "target": "apps/web-overlay/src/lib/display-mode/types.ts",
+      "why": "展示视图分层核心类型（LayoutId/SurfaceId/DensityId/DisplayFields/DisplayConfigV2/ResolvedView/DEFAULT_DISPLAY_CONFIG），纯类型与常量，零依赖；前端展示面板与 useDisplayMode 直接消费（ARCH-01：此前 7 文件直接 import @navhub/core 越界，改走镜像）"
+    },
+    {
+      "name": "display-mode-resolver",
+      "source": "packages/core/src/display-mode/resolver.ts",
+      "target": "apps/web-overlay/src/lib/display-mode/resolver.ts",
+      "why": "展示有效视图解析（resolveEffectiveView），纯函数，只依赖同目录 types.ts；前端 DisplayModeController / useDisplayMode 直接消费（ARCH-01）"
+    },
+    {
+      "name": "display-mode-migrate",
+      "source": "packages/core/src/display-mode/migrate.ts",
+      "target": "apps/web-overlay/src/lib/display-mode/migrate.ts",
+      "why": "旧版展示配置 → DisplayConfigV2 迁移（migrateDisplayConfig），纯函数，只依赖同目录 types.ts；前端 useDisplayMode 直接消费（ARCH-01）"
     }
   ],
   "adapter": [

@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { COPILOT_FRAME_TYPES, isCopilotFrameType, parseCopilotFrame } from "../src/copilot-frame.ts";
 
 describe("Copilot 帧类型白名单", () => {
-  it("恰好三种且顺序稳定：新增帧必须同步两端", () => {
-    expect([...COPILOT_FRAME_TYPES]).toEqual(["delta", "reasoning", "done"]);
+  it("恰好四种且顺序稳定：新增帧必须同步两端", () => {
+    expect([...COPILOT_FRAME_TYPES]).toEqual(["delta", "reasoning", "segment", "done"]);
   });
 
   it("isCopilotFrameType 只认白名单里的字符串", () => {
     expect(isCopilotFrameType("delta")).toBe(true);
+    expect(isCopilotFrameType("segment")).toBe(true);
     expect(isCopilotFrameType("done")).toBe(true);
     expect(isCopilotFrameType("status")).toBe(false);
     expect(isCopilotFrameType("")).toBe(false);
@@ -39,7 +40,39 @@ describe("parseCopilotFrame：运行时解析", () => {
     expect(parseCopilotFrame(JSON.stringify(done))).toMatchObject(done);
   });
 
-  it("未知 type 一律丢弃：静默降级也好过把第四种帧当正文", () => {
+  it("segment 保留段序号、结论句与引用卡片", () => {
+    const seg = {
+      type: "segment",
+      index: 0,
+      segment: { text: "用 Gamma 做演示。", citations: ["s1"] },
+      citations: [{ siteId: "s1", title: "Gamma", url: "https://gamma.example" }],
+    };
+    expect(parseCopilotFrame(JSON.stringify(seg))).toMatchObject(seg);
+    // citations 卡片可省略（引用只以 id 形式给出）
+    expect(
+      parseCopilotFrame(JSON.stringify({ type: "segment", index: 1, segment: { text: "一句。", citations: [] } })),
+    ).toMatchObject({ type: "segment", index: 1 });
+  });
+
+  it("segment 形状不对就整帧丢弃：坏段不进渲染管线", () => {
+    expect(parseCopilotFrame(JSON.stringify({ type: "segment", segment: { text: "x", citations: [] } }))).toBeNull();
+    expect(
+      parseCopilotFrame(JSON.stringify({ type: "segment", index: -1, segment: { text: "x", citations: [] } })),
+    ).toBeNull();
+    expect(
+      parseCopilotFrame(JSON.stringify({ type: "segment", index: 0, segment: { text: "", citations: [] } })),
+    ).toBeNull();
+    expect(
+      parseCopilotFrame(JSON.stringify({ type: "segment", index: 0, segment: { text: "x", citations: [1] } })),
+    ).toBeNull();
+    expect(
+      parseCopilotFrame(
+        JSON.stringify({ type: "segment", index: 0, segment: { text: "x", citations: [] }, citations: "nope" }),
+      ),
+    ).toBeNull();
+  });
+
+  it("未知 type 一律丢弃：静默降级也好过把未知帧当正文", () => {
     expect(parseCopilotFrame(JSON.stringify({ type: "status", text: "内部状态" }))).toBeNull();
     expect(parseCopilotFrame(JSON.stringify({ type: "tool_call", name: "x" }))).toBeNull();
   });

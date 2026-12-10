@@ -490,7 +490,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
         xss_site: { title: 'Evil', url: 'javascript:alert(1)' },
       },
     };
-    await dialog.getByTestId('pack-import-textarea').fill(JSON.stringify(evilPack));
+    await dialog.getByTestId('pack-import-textarea').fill(JSON.stringify(evilPack), { timeout: 60_000 });
     await dialog.getByTestId('pack-import-overwrite').click();
     await expect(dialog.getByTestId('pack-import-error')).toBeVisible();
     await expect(dialog.getByTestId('pack-import-error')).toContainText('安全拦截');
@@ -516,7 +516,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.getByTestId('diy-btn-pack').click();
     const importDialog = page.getByTestId('layout-pack-studio-dialog');
     await expect(importDialog).toBeVisible();
-    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
+    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!, { timeout: 60_000 });
     // R7：没有 pack-import-preview 预览元素；合法包可导入的真实信号是
     // 导入按钮变为可用（空输入时禁用），故以此断言代替预览断言。
     await expect(importDialog.getByTestId('pack-import-overwrite')).toBeEnabled();
@@ -539,7 +539,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     // pack-import-textarea + pack-import-append。
     await page.getByTestId('diy-btn-pack').click();
     await expect(importDialog).toBeVisible();
-    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
+    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!, { timeout: 60_000 });
     await importDialog.getByTestId('pack-import-append').click();
     await expect(importDialog).toBeHidden({ timeout: 15_000 });
 

@@ -3,6 +3,7 @@
 // 事实源：packages/core/src/wayback-resolver.ts
 // 同步命令：node scripts/sync-core-mirrors.mjs
 // 一致性守门：node scripts/sync-core-mirrors.mjs --check（CI 可加）
+// @core-mirror:parity-ignore-end
 /**
  * 坏链自愈与时间机器历史镜像解析引擎 (Wayback Machine & Dead Link Sentinel)
  * 纯算法实现，0 DOM 依赖，跨 Node.js 和浏览器通用。

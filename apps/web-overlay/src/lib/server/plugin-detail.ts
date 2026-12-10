@@ -31,7 +31,9 @@ export async function loadPluginDetail(slug: string, revalidate = 60): Promise<H
   // 使详情页/布局/OG 可预渲染；内部探针传 0 不叠 Data Cache，写侧经
   // HUB_CACHE_TAG 失效。revalidate<=0 时退化为实时探针（预览类调用方）。
   if (revalidate <= 0) {
-    return hubGetProbe<PluginDetail>('/api/plugins/' + encodeURIComponent(slug), 0)
+    return hubGetProbe<PluginDetail>('/api/plugins/' + encodeURIComponent(slug), 60)
+    // revalidate 必须 >0：本函数在 'use cache' 内，探针 fetch 不进 Data Cache
+    // 会被 Cache Components 判为运行时数据，预渲染被拦（同 site/[id] 口径）。
   }
   return loadPluginDetailCached(slug, revalidate)
 }
@@ -40,5 +42,7 @@ async function loadPluginDetailCached(slug: string, revalidate: number): Promise
   'use cache'
   cacheLife({ stale: Math.min(30, revalidate), revalidate, expire: revalidate * 10 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGetProbe<PluginDetail>('/api/plugins/' + encodeURIComponent(slug), 0)
+  return hubGetProbe<PluginDetail>('/api/plugins/' + encodeURIComponent(slug), 60)
+    // revalidate 必须 >0：本函数在 'use cache' 内，探针 fetch 不进 Data Cache
+    // 会被 Cache Components 判为运行时数据，预渲染被拦（同 site/[id] 口径）。
 }

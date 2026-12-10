@@ -45,7 +45,7 @@ export async function migrateCategoryAudit20261202(
           : (maybe as Array<Record<string, any>>);
       }
       if (!txDb.pg) return [];
-      return (await txDb.pg.query(toPgSql(sql), params)).rows;
+      return (await txDb.pg.query(toPgSql(sql), params)).rows as Array<Record<string, any>>;
     };
     const write = async (sql: string, params: unknown[] = []): Promise<number> => {
       if (isSqlite) {

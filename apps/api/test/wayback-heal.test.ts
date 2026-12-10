@@ -21,6 +21,9 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 后必须重置模块注册表，防污染后续文件
+afterAll(() => { vi.resetModules(); });
+
 /** Availability API 应答桩：按目标 URL 返回不同快照情形 */
 const availabilityByUrl = new Map<string, unknown>();
 

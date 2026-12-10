@@ -207,8 +207,15 @@ describe("插件卡片：父级刷新后本地安装态必须跟 prop 走", () =
   })
 
   it("SSR 首帧没有身份：挂载后静默重取一次补已装/星标态，不闪骨架、不抹首帧", () => {
-    // 挂载仍取数（不是跳过），但走静默分支
-    expect(board).toContain("void load(0, false, true)")
+    // 挂载仍取数（不是跳过），筛选未变时走静默分支。
+    // 接线变更（round11 首载竞态修复，行为收紧、断言跟随接线）：首载
+    // 不再无条件 `load(0, false, true)`——用户抢在首载 effect 前改了
+    // 筛选时，静默合并会把筛选结果吞回未筛选种子（kind 筛选实证）。
+    // 现在先过 shouldSilentSyncFirstLoad 筛选一致性判定：一致才静默，
+    // 不一致改走替换加载；静默补身份态的意图不变。
+    expect(board).toContain("const silent = shouldSilentSyncFirstLoad(initialFiltersRef.current, {")
+    expect(board).toContain("void load(0, false, silent)")
+    expect(board).not.toContain("void load(0, false, true)")
     expect(board).toContain("async (offset: number, append: boolean, silent = false)")
     // 静默失败不覆盖 SSR 数据、不亮失败提示
     // 接线变更（P1-2 重构进 helper，行为未变、断言跟随接线）：内联守卫

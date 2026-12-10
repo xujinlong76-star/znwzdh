@@ -902,7 +902,7 @@ export const EXAMS: ExamInfo[] = [
  * 单点过滤，所有消费点（/exam 页、首页条带等）只读派生结果，不直接
  * 读 EXAM_REMINDERS 原数组，避免提醒在撞期过后仍展示到 12-20。
  */
-interface ExamReminder {
+export interface ExamReminder {
   title: string
   body: string
   /** 提醒有效期至该日（含当日）：省考撞期到 12-06，考研衔接到 12-19 */

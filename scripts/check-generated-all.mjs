@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * 生成/镜像链**聚合校验入口**（一条命令覆盖 4 条链）。
+ * 生成/镜像链**聚合校验入口**（一条命令覆盖 6 条链）。
  *
- * 为什么需要：本仓有 4 条「生成物必须与源同源」的链，各自有 --check，但没有统一入口——
+ * 为什么需要：本仓有 6 条「生成物必须与源同源」的链，各自有 --check，但没有统一入口——
  * 漏跑任意一条都会出现「本地绿、镜像红」或反向静默分叉：
  *   1. core 镜像      core 纯算法 → 前端运行时副本（sync-core-mirrors --check）
  *   2. 路由策略       路由声明 → hub-route-policy（gen-hub-route-policy --check）
  *   3. REST 契约      后端路由 → rest-contracts.generated（generate-rest-contract-types --check）
  *   4. overlay→web    前端事实源 → 构建目录镜像（check-web-overlay）
+ *   5. 同构副本       vendored 清单登记的三处副本（sync-vendored --check）
+ *   6. 插件清单       core 插件契约 → overlay/web 运行时镜像（sync-manifest-parity --check）
  *
  * 状态口径（2026-12-03 副本治理：区分「未装配」与「漂移」）：
  *   新 worktree 在 vendor+install 之前跑本脚本必然全红，红的信号被环境噪声
@@ -75,6 +77,21 @@ export const CHAINS = [
     fix: "node scripts/generate-web-mirror.mjs",
     args: ["scripts/check-web-overlay.mjs"],
     needs: "web",
+  },
+  {
+    id: "vendored",
+    name: "同构副本（vendored 清单）",
+    fix: "node scripts/sync-vendored.mjs --write",
+    args: ["scripts/sync-vendored.mjs", "--check"],
+    needs: null,
+  },
+  {
+    id: "manifest-parity",
+    name: "插件清单（plugin-manifest 镜像）",
+    fix: "node scripts/sync-manifest-parity.mjs",
+    args: ["scripts/sync-manifest-parity.mjs", "--check"],
+    generated: "apps/web-overlay/src/lib/plugins/plugin-manifest.ts",
+    needs: null,
   },
 ];
 

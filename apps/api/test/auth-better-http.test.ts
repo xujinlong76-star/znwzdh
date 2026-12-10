@@ -38,7 +38,7 @@ beforeAll(async () => {
   handler = await createAuthHttpHandler(ctx);
   // R01/R45：原生注册已禁，播种走站内注册同款写路径（repo 双写 user/account 行），
   // 再标记邮箱已验证（R46：未验证登录 403）。
-  const created = await ctx.repo.createUserWithPassword({ username: "P2 Verify", email: EMAIL, password: PASSWORD });
+  const created = await ctx.repo.createUserWithPassword("P2 Verify", EMAIL, PASSWORD);
   expect(created.ok).toBe(true);
   expect(await ctx.repo.setUserEmailVerified((created as { user: { id: string } }).user.id)).toBe(true);
   server = createServer((req, res) => {

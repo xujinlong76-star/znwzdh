@@ -189,9 +189,9 @@ export async function enqueueJob(repo: Repository, kind: string, payload: unknow
  * 去掉锁依赖的代价必须由这里补回来：多实例各自有定时器，没有去重就是每个周期
  * 每个实例投一条同样的任务（重复抓取、重复重算）。
  *
- * 「查重 + 插入」在同一事务里：SQLite 的写锁保证同进程内不交错，PG 靠
- * `NOT EXISTS` 的子查询在同一语句内完成（两个实例仍可能同时判定「没有」，
- * 最多多一条重复任务——与引入定时器之前的行为一致，不会更差）。
+ * 「查重 + 插入」在同一事务里：SQLite 的 BEGIN IMMEDIATE 写锁保证跨进程串行；
+ * PostgreSQL 用事务级 advisory lock 按 kind 串行化跨实例的周期任务入队，再用
+ * INSERT ... WHERE NOT EXISTS 作为单语句条件写入。锁随事务提交/回滚自动释放。
  */
 export async function enqueueJobIfAbsent(repo: Repository, kind: string, payload: unknown): Promise<string | null> {
   const id = randomUUID();
@@ -199,13 +199,16 @@ export async function enqueueJobIfAbsent(repo: Repository, kind: string, payload
   const payloadJson = payload === undefined ? null : JSON.stringify(payload);
   const live = "('pending', 'running', 'retrying', 'cancelling')";
   if (repo.db.dialect === "pg") {
-    const rows = await repo.raw(
-      "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at, next_run_at) " +
-        "SELECT ?, ?, ?, 'pending', 0, ?, ?, NULL " +
-        "WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN " + live + ") RETURNING id",
-      [id, kind, payloadJson, now, now, kind],
-    );
-    return rows[0]?.id ? String(rows[0].id) : null;
+    return repo.withTransaction(async () => {
+      await repo.raw("SELECT pg_advisory_xact_lock(hashtext(?))", ["navhub:jobs:enqueue:" + kind]);
+      const rows = await repo.raw(
+        "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at, next_run_at) " +
+          "SELECT ?, ?, ?, 'pending', 0, ?, ?, NULL " +
+          "WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN " + live + ") RETURNING id",
+        [id, kind, payloadJson, now, now, kind],
+      );
+      return rows[0]?.id ? String(rows[0].id) : null;
+    });
   }
   return repo.withTransaction(async () => {
     const existing = await repo.raw(

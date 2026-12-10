@@ -133,7 +133,7 @@ export async function fetchTrending(limit = 20, onDegraded?: DegradedHandler): P
 }
 
 /** 热度榜 + 上次重算时刻。返回形状与 fetchTrending 的 HubSite[] 不同，调用方按需取用。 */
-interface TrendingMeta {
+export interface TrendingMeta {
   sites: HubSite[]
   /** 上次热度重算时刻（epoch 毫秒）；无事件行时 null，不编造 */
   recomputedAt: number | null
@@ -186,7 +186,7 @@ export interface HubHyperbolicHit {
   sameCategory: boolean
 }
 
-interface HubHyperbolicPayload {
+export interface HubHyperbolicPayload {
   hits: HubHyperbolicHit[]
   /**
    * 口径声明，不是装饰：

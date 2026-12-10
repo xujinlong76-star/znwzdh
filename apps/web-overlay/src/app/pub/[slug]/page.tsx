@@ -58,7 +58,9 @@ async function loadPublicPage(slug: string) {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGetProbe<PublicPageDetail>('/api/public-pages/' + encodeURIComponent(slug), 0)
+  return hubGetProbe<PublicPageDetail>('/api/public-pages/' + encodeURIComponent(slug), 60)
+  // revalidate 必须 >0：同 site/[id]——'use cache' 内探针 fetch 不进 Data Cache
+  // 会被 Cache Components 判为运行时数据，预渲染被拦。
 }
 
 /**

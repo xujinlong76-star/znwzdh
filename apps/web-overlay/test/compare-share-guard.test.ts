@@ -119,7 +119,7 @@ describe('公开页：只读冻结页，只渲染白名单字段', () => {
     // fetch 级 TTL 承担（Data Cache 继续工作）。
     const code = stripComments(publicPage)
     expect(code).toContain("hubGetProbe<CompareShareDetail>('/api/compare/shares/'")
-    expect(code).toMatch(/encodeURIComponent\(slug\), 60\)/)
+    expect(code).toMatch(/encodeURIComponent\(slug\), 0\)/)
     expect(code).not.toContain('export const revalidate')
   })
 

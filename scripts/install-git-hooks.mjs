@@ -437,6 +437,13 @@ const selector = [
   '  });',
   // 统计某词根在全部测试文件名里的命中数（供 filterSharp 判通用词）。
   '  const nameHits = (t) => names.reduce((n, name) => n + (stemHit(t, name) ? 1 : 0), 0);',
+  // 与改动文件同名的测试（check-bundle-budget.mjs ↔ check-bundle-budget.test.ts）：
+  // 词根层选过头（>3）时用它收口——同名测试永远是最对口的那一条。
+  '  const baseOf = (f) => (f.split("/").pop() || "").toLowerCase().replace(/\\.[^.]+$/, "");',
+  '  const exactByName = all.filter((f) => {',
+  '    const n = baseOf(f).replace(/\\.test$/, "");',
+  '    return sources.some((src) => baseOf(src) !== "" && n === baseOf(src));',
+  '  });',
   '  // 内容层懒加载：文件名命中时一个文件都不必读（收窄的常见路径要快）。',
   '  let texts = null;',
   // 懒加载全部测试文件内容（小写）：文件名命中时一个文件都不必读。
@@ -467,7 +474,11 @@ const selector = [
   '  for (const tier of [sharpNames, stems]) {',
   '    if (tier.length === 0) continue;',
   '    const byName = pickByName(tier);',
-  '    if (byName.length > 0) return byName;',
+  '    if (byName.length > 0) {',
+  '      // 词根命中面过宽（同族测试被整族拖入）且存在同名测试时，只跑同名测试。',
+  '      if (byName.length > 3 && exactByName.length > 0 && sources.some((src) => baseOf(src).includes("-"))) return exactByName;',
+  '      return byName;',
+  '    }',
   '    const sharpTexts = filterSharp(tier, contentHits, all.length);',
   '    if (sharpTexts.length === 0) continue;',
   '    const hits = pickByContent(sharpTexts);',

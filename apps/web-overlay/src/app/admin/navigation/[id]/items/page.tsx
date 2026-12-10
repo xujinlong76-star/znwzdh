@@ -23,6 +23,7 @@ import {
 import { AddItemForm } from '../../components/AddItemForm'
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
+import { safeWindowOpen } from '@/lib/safe-url'
 
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/registry/new-york/ui/select"
 import { Badge } from "@/registry/new-york/ui/badge"
@@ -386,7 +387,8 @@ export default function ItemsPage() {
           </div>
           <div className="relative flex-1 max-w-sm">
             <Icons.search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+                        <Input
+              aria-label="搜索站点"
               placeholder="搜索站点..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -407,7 +409,7 @@ export default function ItemsPage() {
             value={enabledFilter}
             onValueChange={(value: 'all' | 'enabled' | 'disabled') => setEnabledFilter(value)}
           >
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-[140px]" aria-label="按状态筛选">
               <SelectValue placeholder="按状态筛选" />
             </SelectTrigger>
             <SelectContent>
@@ -480,7 +482,7 @@ export default function ItemsPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
-                            onClick={() => window.open(item.href, '_blank')}
+                            onClick={() => safeWindowOpen(item.href)}
                             title="访问链接"
                           >
                             <Icons.globe className="h-4 w-4" />

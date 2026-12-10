@@ -438,6 +438,12 @@ async function requestLlmEndpoint(
   stream = false,
 ): Promise<Response> {
   if (fetchImpl) {
+    // SSRF-28：注入式 fetch 绕过连接钉扎——先 assertLlmEndpoint 做一次性
+    // DNS 检查，再走原生 fetch，校验与连接之间存在 TOCTOU 窗口。只允许测试
+    // 注入：非测试运行时传入即抛错，不让未钉扎的 fetch 被带进线上调用。
+    if (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test") {
+      throw new LlmError("network", "fetchImpl 仅测试注入可用");
+    }
     await assertLlmEndpoint(url, allowPrivateNetwork);
     return fetchImpl(url, { ...init, redirect: "error" });
   }

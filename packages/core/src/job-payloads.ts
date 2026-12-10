@@ -45,9 +45,14 @@ export const JobPayloadSchemas = {
 
   site_self_healing: z
     .object({
-      siteId: SiteId,
+      siteId: SiteId.optional(),
+      // sweep=true 时不带 siteId：每日兜底扫 broken 且无活跃提案的站点逐站入队
+      sweep: z.boolean().optional(),
     })
-    .strict(),
+    .strict()
+    .refine((v) => Boolean(v.siteId) || v.sweep === true, {
+      message: "site_self_healing 需要 siteId 或 sweep=true",
+    }),
 
   token_audit: z
     .object({
@@ -123,12 +128,21 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  favorite_ask_backfill: z
+    .object({
+      userId: z.string().min(1).max(256),
+    })
+    .strict(),
+
   screenshot_capture: z
     .object({
       siteId: SiteId.optional(),
       limit: z.number().int().min(1).max(5000).optional(),
     })
     .strict(),
+
+  // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
+  crawl_moderate: z.object({}).strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

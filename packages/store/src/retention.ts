@@ -20,17 +20,31 @@
 /**
  * 支持保留策略的表。白名单也是 SQL 拼接的安全边界（见 assertTable）。
  *
- * 入选条件：必须有 `id` 主键与毫秒时间戳列（分批与游标都依赖这两列）。
+ * 入选条件：必须有主键列（默认 `id`，异名主键用 `keyColumn` 声明）与
+ * 毫秒时间戳列（分批与游标都依赖这两列）。
  * 时间列默认 `created_at`；列口径不同的表用 `timeColumn` 声明
- * （`health_checks` 是 `checked_at`），时间列名也走字面量联合类型，
- * 不接受运行时注入。
+ * （`health_checks` 是 `checked_at`、`auth_tokens`/`sessions` 是 `expires_at`），
+ * 时间列名也走字面量联合类型，不接受运行时注入。
+ *
+ * 两类目标：
+ *   - 用户资产（events/audit_logs/search_history/site_archives/health_checks/
+ *     notifications/comparison_snapshots）：进 DEFAULT_RETENTION_TARGETS，
+ *     真删走 CLI 归档先行，任务侧只预览计数；
+ *   - 运营耗材（notification_outbox/idempotency/sessions/session）：
+ *     进 OPERATIONAL_RETENTION_TARGETS，由任务 side-effects 直删（无用户可见价值）。
  */
 export type RetentionTable =
   | "events"
   | "audit_logs"
   | "search_history"
   | "site_archives"
-  | "health_checks";
+  | "health_checks"
+  | "notifications"
+  | "comparison_snapshots"
+  | "notification_outbox"
+  | "idempotency"
+  | "sessions"
+  | "session";
 
 const TABLES: readonly RetentionTable[] = [
   "events",
@@ -38,12 +52,49 @@ const TABLES: readonly RetentionTable[] = [
   "search_history",
   "site_archives",
   "health_checks",
+  "notifications",
+  "comparison_snapshots",
+  "notification_outbox",
+  "idempotency",
+  "sessions",
+  "session",
 ];
 
 /** 允许进 SQL 的时间列（白名单内的表至少有其中一列） */
-export type RetentionTimeColumn = "created_at" | "checked_at";
+export type RetentionTimeColumn = "created_at" | "checked_at" | "read_at" | "expires_at";
 
-const TIME_COLUMNS: readonly RetentionTimeColumn[] = ["created_at", "checked_at"];
+const TIME_COLUMNS: readonly RetentionTimeColumn[] = [
+  "created_at",
+  "checked_at",
+  "read_at",
+  "expires_at",
+];
+
+/** 允许进 SQL 的主键列（分批游标与 IN 删除都按此列） */
+export type RetentionKeyColumn = "id" | "key" | "token";
+
+const KEY_COLUMNS: readonly RetentionKeyColumn[] = ["id", "key", "token"];
+
+/**
+ * 附加谓词闭集：只允许下面几个字面量谓词，绝不开放任意 SQL。
+ * 每个谓词的 SQL 形态写死在 CONDITION_SQL 里，cutoff 占位符由框架注入。
+ *
+ * - `read`：已读行（read_at 非空）。与 timeColumn=read_at 配合时冗余但显式，
+ *   避免 NULL 比较语义被误读。
+ * - `unread`：未读行（read_at 为空）。
+ * - `outbox_terminal`：outbox 终态行（delivered/failed）；pending/deferred 永不清。
+ * - `expired_or_revoked`：sessions 专用——过期或已吊销任一超过宽限即清，
+ *   谓词自带两个 cutoff 占位（expires_at / revoked_at 各一），
+ *   此时不再叠加 timeColumn 谓词（timeColumn 仍须声明为 expires_at 供结果回显）。
+ */
+export type RetentionCondition = "read" | "unread" | "outbox_terminal" | "expired_or_revoked";
+
+const CONDITIONS: readonly RetentionCondition[] = [
+  "read",
+  "unread",
+  "outbox_terminal",
+  "expired_or_revoked",
+];
 
 /** 行数据（列名 → 值），由 adapter 原样返回。 */
 export type RetentionRow = Record<string, unknown>;
@@ -78,6 +129,13 @@ export interface RetentionTarget {
    * 硬补一列再回填百万行得不偿失，这里按列名参数化，列名仍是编译期字面量。
    */
   timeColumn?: RetentionTimeColumn;
+  /**
+   * 主键列，默认 `id`。`idempotency` 的主键是 `key`、`sessions` 是 `token`；
+   * 分批游标与 IN 删除都按此列，列名仍是编译期字面量。
+   */
+  keyColumn?: RetentionKeyColumn;
+  /** 附加谓词（闭集，见 RetentionCondition）。不传则只有时间谓词。 */
+  condition?: RetentionCondition;
 }
 
 export interface RetentionOptions {
@@ -157,7 +215,34 @@ export async function runRetention(
     if (!TIME_COLUMNS.includes(timeColumn)) {
       throw new Error(`不支持的保留时间列: ${timeColumn}（仅支持 ${TIME_COLUMNS.join(" / ")}）`);
     }
+    // 主键列名同样拼进 SQL（游标与 IN 删除）：只接受闭集字面量
+    const keyColumn = target.keyColumn ?? "id";
+    if (!KEY_COLUMNS.includes(keyColumn)) {
+      throw new Error(`不支持的保留主键列: ${keyColumn}（仅支持 ${KEY_COLUMNS.join(" / ")}）`);
+    }
+    // 附加谓词只接受闭集：谓词 SQL 写死在下面，运行时注入一律拒绝
+    const condition = target.condition;
+    if (condition !== undefined && !CONDITIONS.includes(condition)) {
+      throw new Error(`不支持的保留谓词: ${condition}（仅支持 ${CONDITIONS.join(" / ")}）`);
+    }
     const cutoff = now - target.keepDays * DAY_MS;
+
+    // 谓词拼装：参数顺序与占位符序号严格对应。
+    // expired_or_revoked 自带两个 cutoff 占位（expires_at / revoked_at），
+    // 不再叠加 timeColumn 谓词；其余谓词是无参数的字面量片段。
+    const buildPredicate = (adapter: RetentionAdapter): { sql: string; params: unknown[] } => {
+      if (condition === "expired_or_revoked") {
+        return {
+          sql: `(expires_at < ${adapter.placeholder(1)} OR revoked_at < ${adapter.placeholder(2)})`,
+          params: [cutoff, cutoff],
+        };
+      }
+      let sql = `${timeColumn} < ${adapter.placeholder(1)}`;
+      if (condition === "read") sql += " AND read_at IS NOT NULL";
+      else if (condition === "unread") sql += " AND read_at IS NULL";
+      else if (condition === "outbox_terminal") sql += " AND status IN ('delivered', 'failed')";
+      return { sql, params: [cutoff] };
+    };
 
     const result: RetentionTableResult = {
       table: target.table,
@@ -177,7 +262,7 @@ export async function runRetention(
     // 更糟的是 archive 回调会把同一批行反复写进冷归档文件，
     // 下一次真删时再归档一遍 → 归档里出现重复行。
     // apply 模式不需要游标：DELETE 本身就是推进。
-    let afterId: number | string | null = null;
+    let afterKey: number | string | null = null;
     for (;;) {
       const remaining = maxScan - result.scanned;
       if (remaining <= 0) {
@@ -185,15 +270,16 @@ export async function runRetention(
         break;
       }
       const take = Math.min(batchSize, remaining);
-      const cursorOn = dryRun && afterId !== null;
+      const predicate = buildPredicate(adapter);
+      const cursorOn = dryRun && afterKey !== null;
       const rows = await adapter.select(
-        `SELECT * FROM ${target.table} WHERE ${timeColumn} < ${adapter.placeholder(1)}` +
-          (cursorOn ? ` AND id > ${adapter.placeholder(2)}` : "") +
-          ` ORDER BY id LIMIT ${take}`,
-        cursorOn ? [cutoff, afterId] : [cutoff],
+        `SELECT * FROM ${target.table} WHERE ${predicate.sql}` +
+          (cursorOn ? ` AND ${keyColumn} > ${adapter.placeholder(predicate.params.length + 1)}` : "") +
+          ` ORDER BY ${keyColumn} LIMIT ${take}`,
+        cursorOn ? [...predicate.params, afterKey] : predicate.params,
       );
       if (!rows.length) break;
-      if (dryRun) afterId = rows[rows.length - 1]!.id as number | string;
+      if (dryRun) afterKey = rows[rows.length - 1]![keyColumn] as number | string;
 
       result.batches++;
       result.scanned += rows.length;
@@ -210,10 +296,10 @@ export async function runRetention(
 
       let deleted = 0;
       if (!dryRun) {
-        const ids = rows.map((r) => r.id);
+        const keys = rows.map((r) => r[keyColumn]);
         deleted = await adapter.execute(
-          `DELETE FROM ${target.table} WHERE id IN (${ids.map((_, i) => adapter.placeholder(i + 1)).join(", ")})`,
-          ids,
+          `DELETE FROM ${target.table} WHERE ${keyColumn} IN (${keys.map((_, i) => adapter.placeholder(i + 1)).join(", ")})`,
+          keys,
         );
         result.deleted += deleted;
       }
@@ -247,4 +333,30 @@ export const DEFAULT_RETENTION_TARGETS: RetentionTarget[] = [
   { table: "search_history", keepDays: 180 },
   { table: "site_archives", keepDays: 365 },
   { table: "health_checks", keepDays: 180, timeColumn: "checked_at" },
+  // 站内通知是用户资产：已读 90 天后清理（读过的信息价值已兑现）；
+  // 未读保留 365 天（William 2026-12-06 已批未读 365 天删除）。
+  // 两条 target 分开走 read_at / created_at 口径，互不重叠。
+  { table: "notifications", keepDays: 90, timeColumn: "read_at", condition: "read" },
+  { table: "notifications", keepDays: 365, condition: "unread" },
+  // 对照快照是冻结副本（分享表另存 published_json，删原快照不破分享），
+  // 365 天 TTL（William 2026-12-06 已批），归档先行。
+  { table: "comparison_snapshots", keepDays: 365 },
+];
+
+/**
+ * 运营耗材保留目标：无用户可见价值的行，由 data_retention 任务的
+ * side-effects 在 apply 时直删（不归档），预览时只计数。
+ *
+ * - notification_outbox：终态行保留 30 天足够排障；pending/deferred 永不清。
+ *   时间口径用 created_at：delivered_at 与 created_at 之差被重试上限
+ *   （attempts ≤ 3）锁在小时级，30 天窗口下误差可忽略。
+ * - idempotency：幂等键回放窗口远短于 30 天，超期删不影响语义。
+ * - sessions（遗留自定义）：过期或吊销后 7 天宽限（审计窗口），之后删。
+ * - session（better-auth）：过期行靠 BA 惰性删除，弃置行累积，过期 7 天后删。
+ */
+export const OPERATIONAL_RETENTION_TARGETS: RetentionTarget[] = [
+  { table: "notification_outbox", keepDays: 30, condition: "outbox_terminal" },
+  { table: "idempotency", keepDays: 30, keyColumn: "key" },
+  { table: "sessions", keepDays: 7, timeColumn: "expires_at", keyColumn: "token", condition: "expired_or_revoked" },
+  { table: "session", keepDays: 7, timeColumn: "expires_at" },
 ];

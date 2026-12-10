@@ -606,11 +606,11 @@ export async function clearTrashedFavorites(repo: Repository, userId: string): P
 }
 
 /**
- * 物理清理过期墓碑（30 天）。
+ * 物理清理过期墓碑。
  *
- * D6：方法写好并测好，但 v1 不接进 purge_trash 定时任务，也不在前端/
- * 路由里提供自动清理入口——这是新产生的数据丢失，必须 Ryan 明确点头
- * 才能启用。调用方（将来的定时任务）按 olderThanMs 传 30 天。
+ * D6 门禁已解除：William 2026-12-06 明确批准收藏墓碑 90 天自动清理
+ * （P1-4 线C1），本方法已接进 purge_trash 定时任务（olderThanMs=90 天）。
+ * 90 天内墓碑仍可恢复；超期物理删除不可逆，批准依据记录在此。
  */
 export async function purgeExpiredDeletedFavorites(
   repo: Repository,

@@ -31,7 +31,7 @@ import { createHash } from "node:crypto";
 import { generateToken, hashToken, tokenPrefixOf } from "../auth.ts";
 
 import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
-import { EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, InvalidKeysetCursorError, mapSyncErrorCode, type SyncPageRequest } from "@navhub/store";
+import { EXPORT_DOMAIN_LIMITS, EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, HISTORY_IMPORT_CAP, InvalidKeysetCursorError, mapSyncErrorCode, type SyncPageRequest, type UserDataImportPayload } from "@navhub/store";
 
 import type { AppContext } from "../context.ts";
 import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl } from "./shared.ts";
@@ -64,12 +64,8 @@ function recordSessionActivityWritten(key: string, now: number): void {
   sessionActivityWrittenAt.set(key, now);
 }
 
-/**
- * 单次导入的搜索历史上限：历史是逐条写入的，条数直接放大请求耗时。
- * 超出部分不会被偷偷丢掉——接口回传 searchesTruncated 与续导用的 nextHistoryOffset，
- * 界面按它回填 offset 再导一次，剩下的条目是真的能导完的。
- */
-const HISTORY_IMPORT_CAP = 200;
+// 单次导入的搜索历史上限与恢复逻辑同在 store 层（user-data-import.ts 的
+// HISTORY_IMPORT_CAP），这里只引用同一常量回传给界面。
 
 const settingsPatchSchema = z
   .object({
@@ -594,9 +590,15 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 上限必须 ≥ 导出侧能产出的条数：否则用户拿一份合法备份来恢复，
       // 会因为某一个数组超长而整份被拒（收藏、收藏夹、偏好全都没导进来）。
       // 体积另有 4MB bodyLimit 兜底，这里的条数只用于拦「十万条超短记录」那种形状。
+      // P1-3：schema 覆盖导出包的全部域。条数上限与导出侧同源
+      // （EXPORT_DOMAIN_LIMITS / EXPORT_FAVORITES_LIMIT / EXPORT_HISTORY_LIMIT），
+      // 合法备份不会被自己的上限整份拒掉；体积另有 4MB bodyLimit 兜底。
+      // 恢复语义全部在 store 层 importUserData，这里只做形状校验、
+      // 设置校验、未知字段申报与版本判别。
       const schema = z.object({
-        // 导出格式版本：备份比当前服务新时，明确告知而不是抛 zod 报错堆
         schemaVersion: z.number().int().min(1).optional(),
+        identity: z.string().max(200).optional(),
+        exportedAt: z.number().optional(),
         favoriteFolders: z
           .array(
             z.object({
@@ -615,9 +617,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
               tags: z.array(z.string().max(24)).max(8).nullable().optional(),
             }),
           )
-          // 与导出侧截断上限同源（T2）：超两万条的合法导出备份不再整份 400
           .max(EXPORT_FAVORITES_LIMIT)
           .optional(),
+        favoritesTruncated: z.boolean().optional(),
         // 导出/导入同源口径：导出侧 pluginReviews 写 pluginSlug、pluginStars
         // 的 slug 在插件已删时为 null。旧导入 schema 只认必填 slug，含评价的
         // 官方备份整单 400。导入接受两种字段名并归一化，slug 缺失的条目
@@ -634,30 +636,239 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         pluginReviews: z
           .array(
             z.object({
+              // 导出字段名是 pluginSlug，早期手写备份可能用 slug：两者都接受，
+              // 否则真实导出包会整份 400（P1-3 修复的往返断点）；插件已删时
+              // 导出写 null，导入按「插件不存在」计数跳过（与 main 口径一致）
               slug: z.string().trim().min(1).max(160).nullable().optional(),
               pluginSlug: z.string().trim().min(1).max(160).nullable().optional(),
               rating: z.number().int().min(1).max(5),
-              title: z.string().max(100).nullable().optional(),
-              content: z.string().max(1000).nullable().optional(),
+              title: z.string().max(200).nullable().optional(),
+              content: z.string().max(4000).nullable().optional(),
+              authorReply: z.string().max(4000).nullable().optional(),
+              helpfulCount: z.number().int().min(0).optional(),
             }),
           )
           .max(1000)
           .optional(),
+        pluginInstalls: z
+          .array(
+            z.object({
+              pluginId: z.string().max(64).optional(),
+              slug: z.string().trim().max(160).nullable().optional(),
+              version: z.string().max(64).optional(),
+              installedAt: z.number().optional(),
+              removedAt: z.number().nullable().optional(),
+              disabledAt: z.number().nullable().optional(),
+              meta: z.unknown().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.pluginInstalls)
+          .optional(),
+        pluginReviewHelpfulVotes: z
+          .array(
+            z.object({
+              reviewId: z.string().min(1).max(64),
+              createdAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.pluginReviewHelpfulVotes)
+          .optional(),
+        watchEntries: z
+          .array(
+            z.object({
+              key: z.string().min(1).max(200),
+              title: z.string().max(200).optional(),
+              platformSiteId: z.string().max(64).optional(),
+              platformTitle: z.string().max(200).optional(),
+              playUrl: z.string().max(2048).optional(),
+              icon: z.string().max(2048).nullable().optional(),
+              episode: z.number().int().min(0).optional(),
+              priority: z.enum(["high", "normal"]).optional(),
+              cadence: z
+                .object({
+                  kind: z.enum(["daily", "weekly", "finished", "unknown"]),
+                  weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+                })
+                .optional(),
+              remind: z.boolean().optional(),
+              dismissedOn: z.string().max(16).nullable().optional(),
+              lastProgressAt: z.number().optional(),
+              createdAt: z.number().optional(),
+              updatedAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.watchEntries)
+          .optional(),
+        examFollows: z
+          .array(
+            z.object({
+              examId: z.string().min(1).max(64),
+              checked: z.array(z.string().max(64)).max(64).optional(),
+              createdAt: z.number().optional(),
+              updatedAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.examFollows)
+          .optional(),
+        customSites: z
+          .array(
+            z.object({
+              title: z.string().trim().min(1).max(120),
+              url: z.string().trim().min(1).max(2048),
+              note: z.string().max(500).nullable().optional(),
+              sortOrder: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.customSites)
+          .optional(),
+        wantedSearches: z
+          .array(
+            z.object({
+              query: z.string().trim().min(1).max(MAX_SEARCH_QUERY_LENGTH),
+              correctedQuery: z.string().max(MAX_SEARCH_QUERY_LENGTH).nullable().optional(),
+              status: z.string().max(16).optional(),
+              notifiedSiteId: z.string().max(64).nullable().optional(),
+              notifiedAt: z.number().nullable().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.wantedSearches)
+          .optional(),
+        publicPages: z
+          .array(
+            z.object({
+              slug: z.string().trim().min(1).max(64),
+              title: z.string().trim().min(1).max(120),
+              description: z.string().max(500).nullable().optional(),
+              folderId: z.string().max(64).nullable().optional(),
+              status: z.string().max(16).optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.publicPages)
+          .optional(),
+        sceneSubmissions: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(64),
+              title: z.string().trim().min(1).max(120),
+              description: z.string().max(1000).nullable().optional(),
+              steps: z.array(z.string().max(500)).max(64).optional(),
+              sceneId: z.string().max(64).nullable().optional(),
+              status: z.string().max(16).optional(),
+              xpAwarded: z.number().int().min(0).optional(),
+              createdAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.sceneSubmissions)
+          .optional(),
+        sceneFavorites: z
+          .array(
+            z.object({
+              sceneId: z.string().min(1).max(64),
+              createdAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.sceneFavorites)
+          .optional(),
+        comparisonSnapshots: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(64),
+              siteIds: z.array(z.string().max(64)).max(64).optional(),
+              items: z.unknown().optional(),
+              createdAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.comparisonSnapshots)
+          .optional(),
+        comparisonSnapshotShares: z
+          .array(
+            z.object({
+              id: z.string().max(64).optional(),
+              snapshotId: z.string().min(1).max(64),
+              slug: z.string().trim().min(1).max(64),
+              publishedFields: z.array(z.string().max(64)).max(32).optional(),
+              publishedJson: z.unknown().optional(),
+              status: z.string().max(16).optional(),
+              createdAt: z.number().optional(),
+              updatedAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.comparisonSnapshotShares)
+          .optional(),
+        sitePrices: z
+          .array(
+            z.object({
+              siteId: z.string().min(1).max(64),
+              amountMinor: z.number().int().min(0),
+              currency: z.string().min(1).max(8),
+              period: z.string().min(1).max(16),
+              freeTierLimit: z.string().max(200).nullable().optional(),
+              sourceType: z.string().min(1).max(16),
+              sourceUrl: z.string().max(2048).nullable().optional(),
+              verifiedAt: z.number().optional(),
+              updatedAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.sitePrices)
+          .optional(),
+        workspaces: z
+          .array(
+            z.object({
+              key: z.string().min(1).max(300),
+              payload: z.string().max(1_000_000).nullable().optional(),
+              updatedAt: z.number().optional(),
+            }),
+          )
+          .max(EXPORT_DOMAIN_LIMITS.workspaces)
+          .optional(),
+        crdt: z
+          .object({
+            exists: z.boolean().optional(),
+            payload: z.string().max(2_000_000).nullable().optional(),
+            updatedAt: z.number().optional(),
+          })
+          .nullable()
+          .optional(),
+        llmConfig: z
+          .object({
+            model: z.string().max(200),
+            baseUrl: z.string().max(2048),
+            timeoutMs: z.number().nullable().optional(),
+            jsonMode: z.string().max(64).nullable().optional(),
+            allowPrivateNetwork: z.boolean().nullable().optional(),
+            updatedAt: z.number().optional(),
+          })
+          .nullable()
+          .optional(),
+        pluginAuthorProfile: z
+          .object({
+            displayName: z.string().max(80).nullable().optional(),
+            bio: z.string().max(500).nullable().optional(),
+            avatar: z.string().max(2048).nullable().optional(),
+            links: z
+              .object({
+                homepage: z.string().max(2048).optional(),
+                github: z.string().max(2048).optional(),
+                x: z.string().max(2048).optional(),
+              })
+              .optional(),
+            donateUrl: z.string().max(2048).nullable().optional(),
+          })
+          .nullable()
+          .optional(),
+        truncatedDomains: z.array(z.string().max(64)).max(32).optional(),
         searchHistory: z
           .union([
             z.object({
               items: z
                 .array(
                   z.object({
-                    // 与 /api/search、导出侧同口径：导出能产出的最长查询词必须能导回来，
-                    // 否则一条 201~256 字的历史会让整份备份 400（收藏、设置连坐）
                     query: z.string().trim().min(1).max(MAX_SEARCH_QUERY_LENGTH),
                     resultCount: z.number().int().min(0).optional(),
                   }),
                 )
                 .max(EXPORT_HISTORY_LIMIT)
                 .optional(),
-              // 导出侧写下的「这份备份的历史本身就被截断过」标记，恢复时必须如实带出
               truncated: z.boolean().optional(),
             }),
             z
@@ -671,13 +882,15 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           ])
           .optional(),
         settings: z.record(z.string(), z.unknown()).optional(),
-        // 本机成长快照（U-372 诚实化小步）：导出时浏览器把本机档案打包进备份，
-        // 但成长档案只存本机 localStorage、服务端从不持有——这里只显式接住、
-        // 绝不回写，响应里 growthSnapshotIgnored 如实回传，别让用户以为它已恢复。
         growthSnapshot: z.unknown().optional(),
-        // 分批续导的窗口起点：界面用响应里的 nextHistoryOffset 回填，
-        // 这样「再导一次」推进的是剩下的条目，而不是永远重复同一批。
         searchHistoryOffset: z.number().int().min(0).max(1_000_000).optional(),
+        // 以下为「只申报不恢复」的导出域：接住它们是为了进 ignoredFields
+        // 申报，而不是被 zod 静默剥离假装不存在
+        profile: z.unknown().optional(),
+        eventsSummary: z.unknown().optional(),
+        user: z.unknown().optional(),
+        vault: z.unknown().optional(),
+        submissionOwners: z.unknown().optional(),
       });
 
       const parsed = schema.safeParse(req.body ?? {});
@@ -700,159 +913,92 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         return sendError(reply, 400, undefined, `备份格式版本较新（v${backupVersion}），当前服务只支持 v${EXPORT_SCHEMA_VERSION}；请先升级山羊胡再导入这份备份。`);
       }
 
-      let foldersImported = 0;
-      let favoritesImported = 0;
-      let favoritesSkipped = 0;
-      let favoritesSkippedMissingSite = 0;
-      let searchesImported = 0;
-      let searchesSkippedDuplicate = 0;
-      let searchesTruncated = 0;
-      let nextHistoryOffset: number | null = null;
+      // 设置先过 settingsPatchSchema：校验结果（补丁或错误）交给 store 恢复
+      let settingsPatch: UserDataImportPayload["settingsPatch"] = null;
       let settingsError: string | null = null;
-      let settingsRestored = false;
-
-      // 1. 恢复收藏夹（按名称去重并建立旧 folderId -> 新/现存 folderId 映射）
-      const existingFolders = await ctx.repo.listFavoriteFolders(canonical);
-      const folderByName = new Map(existingFolders.map((f) => [f.name.trim().toLowerCase(), f.id]));
-      const folderIdMap = new Map<string, string>();
-      for (const f of existingFolders) folderIdMap.set(f.id, f.id);
-
-      for (const incomingFolder of parsed.data.favoriteFolders ?? []) {
-        const key = incomingFolder.name.trim().toLowerCase();
-        let targetFolderId = folderByName.get(key);
-        if (!targetFolderId) {
-          const created = await ctx.repo.createFavoriteFolder(canonical, incomingFolder.name.trim());
-          targetFolderId = created.id;
-          folderByName.set(key, targetFolderId);
-          foldersImported += 1;
-        }
-        if (incomingFolder.id) {
-          folderIdMap.set(incomingFolder.id, targetFolderId);
-        }
-      }
-
-      // 2. 恢复收藏（仅导入数据库中存在的合法站点 ID，防止悬空外键）
-      const incomingFavs = parsed.data.favorites ?? [];
-      if (incomingFavs.length > 0) {
-        const siteIds = [...new Set(incomingFavs.map((f) => f.siteId))];
-        const validSites = await ctx.repo.getSitesByIds(siteIds);
-        for (const fav of incomingFavs) {
-          if (!validSites.has(fav.siteId)) {
-            // 「站点已不在库里」和「你已经收藏过了」是两件事，混成一个数用户没法判断
-            favoritesSkipped += 1;
-            favoritesSkippedMissingSite += 1;
-            continue;
-          }
-          const mappedFolderId = fav.folderId ? (folderIdMap.get(fav.folderId) ?? null) : null;
-          const res = await ctx.repo.addFavorite({
-            userId: canonical,
-            siteId: fav.siteId,
-            folderId: mappedFolderId,
-            note: fav.note ?? null,
-            tags: fav.tags ?? null,
-          });
-          if (res.existed) favoritesSkipped += 1;
-          else favoritesImported += 1;
-        }
-      }
-
-      // 3. 恢复搜索历史（跳过已存在的相同搜索词）
-      const rawHistoryList = Array.isArray(parsed.data.searchHistory)
-        ? parsed.data.searchHistory
-        : (parsed.data.searchHistory?.items ?? []);
-      // 导出侧写下的截断标记：备份本身就不全，恢复回来的更不可能是「全部历史」
-      const backupHistoryTruncated =
-        !Array.isArray(parsed.data.searchHistory) && Boolean(parsed.data.searchHistory?.truncated);
-      if (rawHistoryList.length > 0) {
-        // 逐条写入，成本随条数线性涨：单次最多恢复 HISTORY_IMPORT_CAP 条，
-        // 但被截断的条数必须回传，不能让用户以为「备份里的一整份历史都回来了」。
-        // 窗口起点由请求侧的 offset 决定：界面按 nextHistoryOffset 续导，
-        // 「再导一次」才是真能推进的动作，而不是永远重复同一批。
-        const windowStart = Math.min(parsed.data.searchHistoryOffset ?? 0, rawHistoryList.length);
-        const batch = rawHistoryList.slice(windowStart, windowStart + HISTORY_IMPORT_CAP);
-        const windowEnd = windowStart + HISTORY_IMPORT_CAP;
-        searchesTruncated = Math.max(0, rawHistoryList.length - windowEnd);
-        // 去重集合要覆盖到导出上限的规模：只看最近 200 条会让老账号重复写入同一条历史
-        const existingHist = await ctx.repo.listSearchHistory(canonical, EXPORT_HISTORY_LIMIT);
-        const existingQueries = new Set(existingHist.map((h) => h.query.trim().toLowerCase()));
-        for (const item of batch) {
-          const q = item.query.trim();
-          if (!q || existingQueries.has(q.toLowerCase())) {
-            searchesSkippedDuplicate += 1;
-            continue;
-          }
-          await ctx.repo.recordSearch(canonical, q, Number(item.resultCount ?? 0));
-          existingQueries.add(q.toLowerCase());
-          searchesImported += 1;
-        }
-        if (searchesTruncated > 0) nextHistoryOffset = windowEnd;
-      }
-
-      // 4. 恢复个人设置
       if (parsed.data.settings && typeof parsed.data.settings === "object") {
         const candidate = settingsPatchSchema.safeParse(parsed.data.settings);
-        if (candidate.success) {
-          await ctx.repo.updateUserSettings(canonical, candidate.data);
-          settingsRestored = true;
-        } else {
-          settingsError = candidate.error.issues[0]?.message ?? "设置字段不符合当前格式";
-        }
+        if (candidate.success) settingsPatch = candidate.data;
+        else settingsError = candidate.error.issues[0]?.message ?? "设置字段不符合当前格式";
       }
 
-      // 5. 恢复插件星标与评价（T2 导入导出对称化）：导出了就必须能恢复。
-      // 唯独本机成长快照不在此列：它只存浏览器 localStorage，服务端没有
-      // 对应的写入口，收到也只忽略，响应里 growthSnapshotIgnored 如实回传。
-      const growthSnapshotIgnored =
-        parsed.data.growthSnapshot !== undefined && parsed.data.growthSnapshot !== null;
-      // 重放语义与正常用户动作一致——star 走幂等插入并守恒 star_count，
-      // 评价要求「已安装该插件」的既有门禁（未安装 = 如实跳过，不绕过门禁）。
-      let starsImported = 0;
-      let starsSkippedDuplicate = 0;
-      let starsSkippedMissing = 0;
-      for (const star of parsed.data.pluginStars ?? []) {
-        if (!star.slug) {
-          // 导出时插件已删（slug=null）：无从恢复，如实计入缺失跳过
-          starsSkippedMissing += 1;
-          continue;
-        }
-        const state = await ctx.repo.isPluginStarredBySlug(star.slug, canonical);
-        if (state === null) {
-          starsSkippedMissing += 1;
-          continue;
-        }
-        if (state) {
-          starsSkippedDuplicate += 1;
-          continue;
-        }
-        await ctx.repo.starPlugin(star.slug, canonical);
-        starsImported += 1;
-      }
+      // 未知顶层键不静默吞掉：备份里有、schema 不认识的字段逐个申报
+      const knownKeys = new Set(Object.keys(schema.shape));
+      const rawBody = (req.body ?? {}) as Record<string, unknown>;
+      const unknownFields = Object.keys(rawBody).filter((k) => !knownKeys.has(k));
 
-      let reviewsImported = 0;
-      let reviewsSkippedMissing = 0;
-      let reviewsSkippedNotInstalled = 0;
-      let reviewsSkippedInvalid = 0;
-      for (const review of parsed.data.pluginReviews ?? []) {
-        const reviewSlug = review.slug ?? review.pluginSlug ?? "";
-        if (!reviewSlug) {
-          reviewsSkippedMissing += 1;
-          continue;
-        }
-        try {
-          await ctx.repo.createPluginReview(reviewSlug, canonical, {
-            rating: review.rating,
-            title: review.title ?? null,
-            content: review.content ?? null,
-          });
-          reviewsImported += 1;
-        } catch (err) {
-          const message = String((err as Error)?.message ?? "");
-          if (message.includes("不存在")) reviewsSkippedMissing += 1;
-          else if (message.includes("已安装")) reviewsSkippedNotInstalled += 1;
-          else reviewsSkippedInvalid += 1;
-        }
-      }
+      const payload: UserDataImportPayload = {
+        identity: parsed.data.identity,
+        favoriteFolders: parsed.data.favoriteFolders,
+        favorites: parsed.data.favorites,
+        favoritesTruncated: parsed.data.favoritesTruncated,
+        searchHistory: parsed.data.searchHistory,
+        searchHistoryOffset: parsed.data.searchHistoryOffset,
+        settingsPatch,
+        settingsError,
+        growthSnapshot: parsed.data.growthSnapshot,
+        pluginStars: (parsed.data.pluginStars ?? []).map((s) => ({
+          slug: (s.slug ?? "").trim(),
+          starredAt: s.starredAt,
+        })),
+        pluginReviews: (parsed.data.pluginReviews ?? []).map((r) => ({
+          slug: (r.slug ?? r.pluginSlug ?? "").trim(),
+          rating: r.rating,
+          title: r.title ?? null,
+          content: r.content ?? null,
+          authorReply: r.authorReply ?? null,
+          helpfulCount: r.helpfulCount,
+        })),
+        pluginInstalls: parsed.data.pluginInstalls,
+        pluginReviewHelpfulVotes: parsed.data.pluginReviewHelpfulVotes,
+        watchEntries: (parsed.data.watchEntries ?? []).map((w) => ({
+          ...w,
+          // cadence 归一到 store 的 WatchCadence 联合形态（weekly 必带 weekdays）
+          cadence:
+            w.cadence?.kind === "weekly"
+              ? { kind: "weekly" as const, weekdays: w.cadence.weekdays ?? [] }
+              : w.cadence
+                ? { kind: w.cadence.kind }
+                : undefined,
+        })),
+        examFollows: parsed.data.examFollows,
+        customSites: parsed.data.customSites,
+        wantedSearches: parsed.data.wantedSearches,
+        publicPages: parsed.data.publicPages,
+        sceneSubmissions: parsed.data.sceneSubmissions,
+        sceneFavorites: parsed.data.sceneFavorites,
+        comparisonSnapshots: parsed.data.comparisonSnapshots,
+        comparisonSnapshotShares: parsed.data.comparisonSnapshotShares,
+        sitePrices: parsed.data.sitePrices,
+        workspaces: parsed.data.workspaces,
+        crdt: parsed.data.crdt
+          ? {
+              exists: parsed.data.crdt.exists,
+              payload: parsed.data.crdt.payload ?? null,
+              updatedAt: parsed.data.crdt.updatedAt,
+            }
+          : null,
+        llmConfig: parsed.data.llmConfig
+          ? {
+              model: parsed.data.llmConfig.model,
+              baseUrl: parsed.data.llmConfig.baseUrl,
+              timeoutMs: parsed.data.llmConfig.timeoutMs ?? null,
+              jsonMode: parsed.data.llmConfig.jsonMode ?? null,
+              allowPrivateNetwork: parsed.data.llmConfig.allowPrivateNetwork ?? null,
+              updatedAt: parsed.data.llmConfig.updatedAt ?? 0,
+            }
+          : null,
+        pluginAuthorProfile: parsed.data.pluginAuthorProfile,
+        truncatedDomains: parsed.data.truncatedDomains,
+        profile: parsed.data.profile,
+        eventsSummary: parsed.data.eventsSummary,
+        user: parsed.data.user,
+        vault: parsed.data.vault,
+        submissionOwners: parsed.data.submissionOwners,
+      };
 
+      const result = await ctx.repo.importUserData(canonical, payload);
+      const ignoredFields = [...result.ignoredFields, ...unknownFields];
       await ctx.repo.audit({
         ip: req.ip,
         actor: canonical,
@@ -860,17 +1006,20 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         action: "user.import",
         target: canonical,
         diff: {
-          foldersImported,
-          favoritesImported,
-          favoritesSkipped,
-          favoritesSkippedMissingSite,
-          searchesImported,
-          searchesSkippedDuplicate,
-          searchesTruncated,
-          settingsRestored,
-          settingsError,
-          starsImported,
-          reviewsImported,
+          foldersImported: result.foldersImported,
+          favoritesImported: result.favoritesImported,
+          favoritesSkipped: result.favoritesSkipped,
+          favoritesSkippedMissingSite: result.favoritesSkippedMissingSite,
+          searchesImported: result.searchesImported,
+          searchesSkippedDuplicate: result.searchesSkippedDuplicate,
+          searchesTruncated: result.searchesTruncated,
+          settingsRestored: result.settingsRestored,
+          settingsError: result.settingsError,
+          starsImported: result.starsImported,
+          reviewsImported: result.reviewsImported,
+          installsImported: result.installsImported,
+          watchImported: result.watchImported,
+          ignoredFields,
         },
       }).catch(() => {
         // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
@@ -879,36 +1028,76 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       return {
         ok: true,
         identity: canonical,
-        foldersImported,
-        favoritesImported,
-        favoritesSkipped,
-        favoritesSkippedMissingSite,
-        searchesImported,
-        /** 本次窗口里「账户中已存在同一条历史」被跳过的条数：0 条导入到底是为什么，界面要能说清 */
-        searchesSkippedDuplicate,
-        searchesTruncated,
-        settingsRestored,
-        settingsError,
-        /** 备份文件在导出时就已经截断过历史（上限见 EXPORT_HISTORY_LIMIT） */
-        backupHistoryTruncated,
+        foldersImported: result.foldersImported,
+        favoritesImported: result.favoritesImported,
+        favoritesSkipped: result.favoritesSkipped,
+        favoritesSkippedMissingSite: result.favoritesSkippedMissingSite,
+        searchesImported: result.searchesImported,
+        searchesSkippedDuplicate: result.searchesSkippedDuplicate,
+        searchesTruncated: result.searchesTruncated,
+        settingsRestored: result.settingsRestored,
+        settingsError: result.settingsError,
+        backupHistoryTruncated: result.backupHistoryTruncated,
+        backupFavoritesTruncated: result.backupFavoritesTruncated,
+        backupTruncatedDomains: result.backupTruncatedDomains,
         historyExportLimit: EXPORT_HISTORY_LIMIT,
-        /** 前端要按这个数告诉用户「再多分几次导入」，别把它写死在界面里 */
         historyImportCap: HISTORY_IMPORT_CAP,
-        /** 续导这一批时该用的 offset；为 null 表示备份里的历史已经导完 */
-        nextHistoryOffset,
-        /** 插件星标重放（T2）：三种结果分开计数，别让用户猜「为什么少了几个」 */
-        starsImported,
-        starsSkippedDuplicate,
-        starsSkippedMissing,
-        /** 插件评价重放（T2）：未安装的插件按既有门禁跳过 */
-        reviewsImported,
-        reviewsSkippedMissing,
-        reviewsSkippedNotInstalled,
-        reviewsSkippedInvalid,
-        /** 导出端也带上收藏截断口径，界面提示「备份不止这些」 */
+        nextHistoryOffset: result.nextHistoryOffset,
+        starsImported: result.starsImported,
+        starsSkippedDuplicate: result.starsSkippedDuplicate,
+        starsSkippedMissing: result.starsSkippedMissing,
+        reviewsImported: result.reviewsImported,
+        reviewsSkippedMissing: result.reviewsSkippedMissing,
+        reviewsSkippedNotInstalled: result.reviewsSkippedNotInstalled,
+        reviewsSkippedInvalid: result.reviewsSkippedInvalid,
+        installsImported: result.installsImported,
+        installsRemovedRestored: result.installsRemovedRestored,
+        installsSkippedDuplicate: result.installsSkippedDuplicate,
+        installsSkippedMissing: result.installsSkippedMissing,
+        installsSkippedVersion: result.installsSkippedVersion,
+        votesImported: result.votesImported,
+        votesSkippedDuplicate: result.votesSkippedDuplicate,
+        votesSkippedMissing: result.votesSkippedMissing,
+        votesSkippedSelf: result.votesSkippedSelf,
+        watchImported: result.watchImported,
+        watchSkipped: result.watchSkipped,
+        examFollowsImported: result.examFollowsImported,
+        examFollowsSkipped: result.examFollowsSkipped,
+        customSitesImported: result.customSitesImported,
+        customSitesSkippedDuplicate: result.customSitesSkippedDuplicate,
+        customSitesSkippedCap: result.customSitesSkippedCap,
+        wantedSearchesImported: result.wantedSearchesImported,
+        wantedSearchesSkippedDuplicate: result.wantedSearchesSkippedDuplicate,
+        wantedSearchesSkippedCap: result.wantedSearchesSkippedCap,
+        publicPagesImported: result.publicPagesImported,
+        publicPagesSkippedDuplicate: result.publicPagesSkippedDuplicate,
+        publicPagesSkippedSlugTaken: result.publicPagesSkippedSlugTaken,
+        sceneSubmissionsImported: result.sceneSubmissionsImported,
+        sceneSubmissionsSkippedDuplicate: result.sceneSubmissionsSkippedDuplicate,
+        sceneFavoritesImported: result.sceneFavoritesImported,
+        sceneFavoritesSkippedDuplicate: result.sceneFavoritesSkippedDuplicate,
+        snapshotsImported: result.snapshotsImported,
+        snapshotsRebuilt: result.snapshotsRebuilt,
+        snapshotsSkippedDuplicate: result.snapshotsSkippedDuplicate,
+        snapshotSharesImported: result.snapshotSharesImported,
+        snapshotSharesSkippedDuplicate: result.snapshotSharesSkippedDuplicate,
+        snapshotSharesSkippedSlugTaken: result.snapshotSharesSkippedSlugTaken,
+        snapshotSharesSkippedMissingSnapshot: result.snapshotSharesSkippedMissingSnapshot,
+        sitePricesImported: result.sitePricesImported,
+        sitePricesSkippedNewer: result.sitePricesSkippedNewer,
+        sitePricesSkippedMissingSite: result.sitePricesSkippedMissingSite,
+        workspacesRestored: result.workspacesRestored,
+        workspacesSkippedNewer: result.workspacesSkippedNewer,
+        crdtRestored: result.crdtRestored,
+        crdtSkippedNewer: result.crdtSkippedNewer,
+        llmConfigRestored: result.llmConfigRestored,
+        llmConfigNeedsKey: result.llmConfigNeedsKey,
+        authorProfileRestored: result.authorProfileRestored,
+        authorProfileError: result.authorProfileError,
         favoritesExportLimit: EXPORT_FAVORITES_LIMIT,
-        /** 备份里带本机成长快照：只作存档，未写回服务端（U-372） */
-        growthSnapshotIgnored,
+        growthSnapshotIgnored: result.growthSnapshotIgnored,
+        /** 备份里存在但未恢复的字段/域（含未知顶层键）：如实申报，绝不静默剥离 */
+        ignoredFields,
       };
     },
   );

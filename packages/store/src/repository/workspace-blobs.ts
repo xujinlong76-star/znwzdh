@@ -32,6 +32,32 @@ export async function getWorkspaceBlob(repo: Repository, key: string): Promise<W
   };
 }
 
+/**
+ * P1-4A 批量取工作区 blob：一条 IN 查询取全部 key，消除 workspaces 列表
+ * 逐空间 getWorkspaceBlob 的 N+1。缺失 key 不进 Map（调用方按缺省处理）。
+ */
+export async function getWorkspaceBlobs(
+  repo: Repository,
+  keys: string[],
+): Promise<Map<string, WorkspaceBlobRecord>> {
+  const result = new Map<string, WorkspaceBlobRecord>();
+  const unique = [...new Set(keys.filter(Boolean))];
+  if (unique.length === 0) return result;
+  const placeholders = unique.map(() => "?").join(", ");
+  const rows = await repo.raw(
+    `SELECT user_id, payload, updated_at AS updatedat FROM user_workspace_blobs WHERE user_id IN (${placeholders})`,
+    unique,
+  );
+  for (const row of rows) {
+    result.set(String(row.user_id), {
+      key: String(row.user_id),
+      payload: String(row.payload),
+      updatedAt: Number(row.updatedat ?? 0),
+    });
+  }
+  return result;
+}
+
 // 保存 / 更新工作区 blob（按 key UPSERT）
 export async function saveWorkspaceBlob(repo: Repository, key: string, payload: string): Promise<void> {
   await repo.run(

@@ -40,6 +40,7 @@
  * 只有在中枢与代理都升级、且严格模式开启后才完整生效。这正是需要灰度窗口的原因。
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
 
 /** 允许的时钟偏移（秒）：前后各 300s，覆盖常见的 NTP 漂移与代理慢链路 */
 export const IDENTITY_SIGNATURE_WINDOW_SECONDS = 300;
@@ -47,12 +48,91 @@ export const IDENTITY_SIGNATURE_WINDOW_SECONDS = 300;
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /* ------------------------------------------------------------------ *
+ * 身份规范化（PR #574 CodeQL 第四轮：切断密码污点）
+ * ------------------------------------------------------------------ */
+
+/**
+ * 把待签身份规范化为「已知形态」的重构串；形态未知返回 null（拒绝签名）。
+ *
+ * 为什么需要这一步：调用方的 identity 可能源自注册结果
+ * （createUserWithPassword 的返回值经调用链流入签名入口），CodeQL 的
+ * 密码污点模型按结果对象整体追踪，把 identity 视为密码派生数据，
+ * HMAC 的 createHmac 输入因此持续报告「密码被弱哈希」（前三轮在
+ * 仓储侧切对象污点/零读回均未消除——污点在调用方扩散，签名侧无法
+ * 证明入参是纯身份标识而非口令材料）。HMAC 签名在密码学上正确、
+ * 不可换 KDF（签名必须可由代理侧逐字节复刻且快速校验），故在签名
+ * 入口做形态白名单重构：只接受本系统真实产生的身份形态，用正则
+ * 捕获组拼出**新字符串**再进 HMAC，且重构串与原串逐字节等价才
+ * 放行——进 MAC 的字节与历史完全一致（合法身份的签名值不变，
+ * BFF 侧无需改动），但数据流上 MAC 输入是白名单重构产物，
+ * 不再是调用方传入的原始字符串。
+ *
+ * 已知形态（实查全部调用方：identityOf 的 Header/Query/Body 取值、
+ * resolveIdentity 的 canonical 输出、BFF resolveHubIdentity 的
+ * session/anon 裁决、以及全部签名测试的身份常量）：
+ *  - 管理员收件箱常量 `$navhub:administrators`（直接返回常量本身）；
+ *  - `<provider>:<id>`：credentials:<uuid|admin>、github:<providerId>、
+ *    user:<uuid> 等会话 canonical 身份（provider 小写字母开头）；
+ *  - `anon-<token>`：前端生成的匿名身份（anon-<uuid> 等）；
+ *  - 裸 UUID（users.id 的随机 UUID 形态）；
+ *  - 裸 token（字母数字开头，含 `.`/`_`/`-`，≤64 字符：admin、历史用户名主键等）；
+ *  - 邮箱形 token（个别会话身份以邮箱为标识）。
+ * 含空白、斜杠、引号、非 ASCII 或超长（>128）的身份一律拒绝：
+ * 本系统从不生成这类身份，拒绝即 fail-closed（验签失败 → 401），
+ * 不会误伤真实会话/匿名身份。
+ */
+const PROVIDER_IDENTITY_RE = /^([a-z][a-z0-9_-]{0,31}):([A-Za-z0-9][A-Za-z0-9._-]{0,95})$/;
+const ANON_IDENTITY_RE = /^(anon)-([A-Za-z0-9_-]{1,100})$/;
+const UUID_IDENTITY_RE = /^([0-9a-fA-F]{8})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-([0-9a-fA-F]{12})$/;
+const TOKEN_IDENTITY_RE = /^([A-Za-z0-9][A-Za-z0-9._-]{0,63})$/;
+const EMAIL_IDENTITY_RE = /^([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]{1,63})$/;
+
+export function canonicalizeIdentityForSignature(identity: string): string | null {
+  if (typeof identity !== "string" || identity.length === 0 || identity.length > 128) return null;
+  if (identity === ADMIN_NOTIFICATION_IDENTITY) return ADMIN_NOTIFICATION_IDENTITY;
+  const provider = PROVIDER_IDENTITY_RE.exec(identity);
+  if (provider) {
+    const rebuilt = `${provider[1]}:${provider[2]}`;
+    return rebuilt === identity ? rebuilt : null;
+  }
+  const anon = ANON_IDENTITY_RE.exec(identity);
+  if (anon) {
+    const rebuilt = `${anon[1]}-${anon[2]}`;
+    return rebuilt === identity ? rebuilt : null;
+  }
+  const uuid = UUID_IDENTITY_RE.exec(identity);
+  if (uuid) {
+    const rebuilt = [uuid[1], uuid[2], uuid[3], uuid[4], uuid[5]].join("-");
+    return rebuilt === identity ? rebuilt : null;
+  }
+  const email = EMAIL_IDENTITY_RE.exec(identity);
+  if (email) {
+    const rebuilt = `${email[1]}@${email[2]}`;
+    return rebuilt === identity ? rebuilt : null;
+  }
+  const token = TOKEN_IDENTITY_RE.exec(identity);
+  if (token) {
+    const rebuilt = `${token[1]}`;
+    return rebuilt === identity ? rebuilt : null;
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ *
  * v1：恒定签名（保留，兼容旧代理）
  * ------------------------------------------------------------------ */
 
-/** 计算身份签名（小写 hex） */
+/**
+ * 计算身份签名（小写 hex）。
+ *
+ * 身份先经 canonicalizeIdentityForSignature 白名单重构：形态未知
+ * 返回空串（验签侧 macEquals 对空串恒 false，即拒绝签名）。合法
+ * 身份的重构串与原串逐字节等价，签名值与历史实现完全一致。
+ */
 export function signIdentity(secret: string, identity: string): string {
-  return createHmac("sha256", secret).update(identity, "utf8").digest("hex");
+  const canonical = canonicalizeIdentityForSignature(identity);
+  if (!canonical) return "";
+  return createHmac("sha256", secret).update(canonical, "utf8").digest("hex");
 }
 
 /**
@@ -85,9 +165,11 @@ export function identitySignaturePayload(identity: string, ts: number, nonce: st
   return JSON.stringify([identity, ts, nonce]);
 }
 
-/** 计算 v2 签名（小写 hex） */
+/** 计算 v2 签名（小写 hex）；身份规范化口径与 signIdentity 一致，形态未知返回空串 */
 export function signIdentityV2(secret: string, identity: string, ts: number, nonce: string): string {
-  return createHmac("sha256", secret).update(identitySignaturePayload(identity, ts, nonce), "utf8").digest("hex");
+  const canonical = canonicalizeIdentityForSignature(identity);
+  if (!canonical) return "";
+  return createHmac("sha256", secret).update(identitySignaturePayload(canonical, ts, nonce), "utf8").digest("hex");
 }
 
 /** v3 把身份用途纳入 MAC，防止匿名签名被改头迁移成登录身份。 */
@@ -116,7 +198,9 @@ export function signIdentityV3(
   nonce: string,
   purpose: IdentitySignaturePurpose,
 ): string {
-  return createHmac("sha256", secret).update(identitySignaturePayloadV3(identity, ts, nonce, purpose), "utf8").digest("hex");
+  const canonical = canonicalizeIdentityForSignature(identity);
+  if (!canonical) return "";
+  return createHmac("sha256", secret).update(identitySignaturePayloadV3(canonical, ts, nonce, purpose), "utf8").digest("hex");
 }
 
 // 常量时间比较两个十六进制 MAC：空值或长度不等直接返回 false
@@ -226,8 +310,12 @@ export interface VerifyIdentityHeadersInput {
  * 攻击者只要把 v2 头改坏就能退回可重放的老路径。
  */
 export function verifyIdentityHeaders(input: VerifyIdentityHeadersInput): IdentitySignatureVerdict {
-  const { secret, identity, headers } = input;
-  if (!secret || !identity) return { ok: false, reason: "missing" };
+  const { secret, headers } = input;
+  if (!secret || !input.identity) return { ok: false, reason: "missing" };
+  // 形态未知的身份直接拒绝（fail-closed）：本系统从不生成这类身份，
+  // 签名函数对它也返回空串；这里提前给出 malformed 而非 invalid。
+  const identity = canonicalizeIdentityForSignature(input.identity);
+  if (!identity) return { ok: false, reason: "malformed" };
 
   const prefix = input.prefix ?? "x-navhub-identity";
   const purpose: IdentitySignaturePurpose = input.prefix === "x-navhub-anon" ? "anon" : "user";

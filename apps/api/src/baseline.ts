@@ -233,17 +233,30 @@ interface FileSite {
   sort: number;
 }
 
+/** 导航文档里的类目/站点原始条目（递归：items/subCategories 与自身同形）。 */
+interface FileNavItem {
+  id?: string;
+  title?: string;
+  href?: string;
+  description?: string | null;
+  icon?: string;
+  enabled?: boolean;
+  tags?: unknown;
+  items?: FileNavItem[];
+  subCategories?: FileNavItem[];
+}
+
 /**
  * 从一份导航文档抽出类目与站点（含归属与站内序，与 writeNavigationData
  * 的遍历口径一致：类目 sort 是顶级与二级共用的递增计数，站点 sort 是
  * 所在列表内的下标）。
  */
 export function collectFileCatalog(data: unknown): { categories: FileCategory[]; sites: FileSite[] } {
-  const items = (data as { navigationItems?: any[] })?.navigationItems || [];
+  const items = (data as { navigationItems?: FileNavItem[] })?.navigationItems || [];
   const categories: FileCategory[] = [];
   const sites: FileSite[] = [];
   let catSort = 0;
-  const pushSites = (list: any[] | undefined, categoryId: string) => {
+  const pushSites = (list: FileNavItem[] | undefined, categoryId: string) => {
     let itemSort = 0;
     for (const item of list ?? []) {
       if (!item?.id || !item?.href) continue;

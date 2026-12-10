@@ -1537,7 +1537,7 @@ function rawStreamRequest(args: {
       method,
       headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
       ...(pinnedIp
-        ? { lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname }
+        ? { lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname, autoSelectFamily: false }
         : {}),
     };
     const requestOptions = {
@@ -1550,13 +1550,17 @@ function rawStreamRequest(args: {
     req = isHttps
       ? https.request(requestOptions, onResponse)
       : http.request(requestOptions, onResponse);
-    if (isHttps) {
-      req.on("socket", (socket) => {
+    req.on("socket", (socket) => {
+      // socket 级 error 必须有监听：连接失败（如 IPv6 ENETUNREACH）在
+      // autoSelectFamily/销毁竞态下可能只发在 socket 上、不转发 req，
+      // 无监听会以 unhandled 'error' 事件打崩整个进程（CI 实锤）。
+      socket.on("error", fail);
+      if (isHttps) {
         socket.once("secureConnect", () => {
           tlsEstablished = true;
         });
-      });
-    }
+      }
+    });
     req.on("error", fail);
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
@@ -1784,11 +1788,14 @@ function rawRequest(args: {
     const common = {
       method,
       headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
-      // 钉扎：已验证的 IP 直接作为连接目标地址。
+      // 钉扎：已验证的 IP 直接作为连接目标地址。autoSelectFamily 关掉：
+      // 钉扎只有一个已校验地址，Happy Eyeballs 多路建连既无收益，
+      // 其失败路径还会把 error 发在 socket 上不转发 req（CI 实锤崩进程）。
       ...(pinnedIp
         ? {
             lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
             servername: hostname,
+            autoSelectFamily: false,
           }
         : {}),
     };
@@ -1860,13 +1867,17 @@ function rawRequest(args: {
       ? https.request(requestOptions, onResponse)
       : http.request(requestOptions, onResponse);
 
-    if (isHttps) {
-      req.on("socket", (socket) => {
+    req.on("socket", (socket) => {
+      // socket 级 error 必须有监听：连接失败（如 IPv6 ENETUNREACH）在
+      // autoSelectFamily/销毁竞态下可能只发在 socket 上、不转发 req，
+      // 无监听会以 unhandled 'error' 事件打崩整个进程（CI 实锤）。
+      socket.on("error", fail);
+      if (isHttps) {
         socket.once("secureConnect", () => {
           tlsEstablished = true;
         });
-      });
-    }
+      }
+    });
     req.on("error", fail);
     // 总时限（而非 socket 空闲时限）：慢速分包也不能绕过 timeoutMs。
     timer = setTimeout(() => {

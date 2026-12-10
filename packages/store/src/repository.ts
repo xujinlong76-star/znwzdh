@@ -2927,17 +2927,16 @@ async revokeAllSessions(userId: string): Promise<number> {
   async raw(sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
     if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
     const write = isWriteStatement(sqlText);
-    if (
+    // 只读语句在读门内走独立只读连接（WAL 并发读）；必须经 dbGate.read 排队，
+    // 否则会绕过进行中的写事务、读到事务外快照并提前结算（隔离契约）。
+    const useReadConn =
       !write &&
       this.db.dialect === "sqlite" &&
       this.db.sqliteRead &&
       !/^\s*PRAGMA\b/i.test(sqlText) &&
-      !/\bsites_vec\b/i.test(sqlText)
-    ) {
-      return ioRepo.rawOnSqliteRead(this, sqlText, params);
-    }
-    // 事务内直跑，否则按语句类型走写队列 / 读路径。
-    const exec = () => ioRepo.raw(this, sqlText, params);
+      !/\bsites_vec\b/i.test(sqlText);
+    const exec = () =>
+      useReadConn ? ioRepo.rawOnSqliteRead(this, sqlText, params) : ioRepo.raw(this, sqlText, params);
     return write ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
 

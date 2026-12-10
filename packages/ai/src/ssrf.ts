@@ -814,7 +814,10 @@ export async function verifyPatrolDnsResolver(
   }
   if (addrs.length === 0) return { ok: false, reason: "DNS 无结果: " + host };
   for (const a of addrs) {
-    if (isBlockedIp(a.address)) {
+    // 基准测试合成段（198.18/15、2001:2::/48）是透明出口网关（Fake-IP TUN）
+    // 的正常落点，与 resolveAndCheck 受信路径的豁免口径一致，不算解析器不可信；
+    // 其余受保护网段（私网/回环/云元数据等）仍判不可信。
+    if (isBlockedIp(a.address) && !isBenchmarkTestNetIp(a.address)) {
       return { ok: false, reason: host + " 解析到受保护网段 " + a.address + "（解析器不可信）" };
     }
   }

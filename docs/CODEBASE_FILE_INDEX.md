@@ -3367,7 +3367,7 @@
 | `apps/web-overlay/test/navigation-bundle-guard.test.ts` | 45 |
 | `apps/web-overlay/test/navigation-card-health.test.ts` | 254 |
 | `apps/web-overlay/test/navigation-card-thumbnail.test.ts` | 299 |
-| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 472 |
+| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 477 |
 | `apps/web-overlay/test/navigation-category-api.test.ts` | 203 |
 | `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 348 |

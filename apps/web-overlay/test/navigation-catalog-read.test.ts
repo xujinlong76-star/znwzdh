@@ -413,7 +413,12 @@ describe("repairCatalogWithDoc（2026-11-30 短剧分支：分片缺根时整包
     const prev = process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
     delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
     try {
-      const load = shardLoad([{ id: "cat-a", title: "分类A" }], false);
+      // 健康分片缺恰好 1 根（照抄 L372 写法）：缺 1 根 ≤ 2，通过子集守卫走真实补回路径
+      const items = CATEGORY_REGISTRY_ROOTS.filter((r) => r.slug !== "short-drama").map((r) => ({
+        id: registryId(r.slug),
+        title: r.slug,
+      }));
+      const load = shardLoad(items, false);
       const out = await repairCatalogWithDoc(load);
       expect(out).not.toBe(load);
       expect(out.data.navigationItems.map((c) => c.id)).toContain("reg-short-drama");

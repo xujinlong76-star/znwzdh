@@ -9,6 +9,7 @@
     "packages/mcp/src",
     "packages/store/src"
   ],
+  "generatedAt": "2026-12-08T22:24:09+08:00",
   "total": 367,
   "files": {
     "apps/api/src/ai-plugin-auditor.ts": 2,
@@ -121,5 +122,25 @@
     "packages/store/src/migrations/scene-generated.ts": 2,
     "packages/store/src/repository/maintenance.ts": 2,
     "packages/store/src/site-dedupe.ts": 5
-  }
+  },
+  "changelog": [
+    {
+      "date": "2026-11-10",
+      "commit": "23af69ec",
+      "total": "280→255",
+      "reason": "修不可达保护分支、补 13 条测试，any 减少"
+    },
+    {
+      "date": "2026-12-06",
+      "commit": "a9f0b0cb",
+      "total": "313→367",
+      "reason": "补登记 #487 拆分后未登记的 10 个存量文件（计数取 CI 实测），非静默抬基线"
+    },
+    {
+      "date": "2026-12-08",
+      "commit": "R3-107",
+      "total": 367,
+      "reason": "加 generatedAt/changelog 注记（R3-107/N11）；总数未变"
+    }
+  ]
 }

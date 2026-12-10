@@ -975,15 +975,10 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
        * 「正在准备恢复计划…」→ 最后报「成功恢复 0 个站点」，用户不知道发生了什么。
        */
       // replace 即使计划为空也要执行（清空平台域本身是工作）；merge 无事可做才短路。
-      // 扩展域有条目时即使分类/站点全命中跳过也要入队（关系/合集/插件重建是真工作）。
+      // 扩展域按真实工作量探针判（与恢复跳过逻辑同口径）：站点全在但关系被删光
+      // 时仍要入队重建；同库导出的包域条目全已存在时不建空跑任务。
       if (mode === "merge" && plan.plannedCategories.length === 0 && plan.plannedSites.length === 0) {
-        const domainWork =
-          (validation.backup.relations?.length ?? 0) +
-          (validation.backup.tags?.length ?? 0) +
-          (validation.backup.tagAliases?.length ?? 0) +
-          (validation.backup.collections?.length ?? 0) +
-          (validation.backup.plugins?.length ?? 0) +
-          (validation.backup.systemStates?.length ?? 0);
+        const domainWork = await ctx.repo.countBackupDomainWork(validation.backup, plan.siteIdMap);
         if (domainWork === 0) {
           return {
             ok: true,

@@ -6,6 +6,7 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { createBackupEnvelope } from "@navhub/core";
+import { JobRunner } from "../src/jobs.ts";
 
 /**
  * P1-5 线B：冷备覆盖扩展与恢复语义（真实路径）。
@@ -154,6 +155,32 @@ describe("P1-5 冷备覆盖扩展与恢复语义", () => {
       await app2.close();
       await ctx2.close();
       rmSync(dir2, { recursive: true, force: true });
+    }
+  });
+
+  it("异步恢复：站点全在但关系被删时不短路，入队重建扩展域", async () => {
+    // nothingToDo 探针的可证伪守卫：分类/站点计划为空时，若只数包内域条目
+    // 会空跑建任务、若只看站点计划会误报无事可做；真实工作量探针须判出
+    // 「关系缺失」并入队，任务执行后关系回来。
+    await ctx.repo.run("DELETE FROM site_relations");
+    const staging = mkdtempSync(join(tmpdir(), "navhub-test-backup-p15b-staging-"));
+    process.env.NAVHUB_RESTORE_STAGING_DIR = staging;
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/backup/restore/async",
+        payload: backupJson,
+        headers: { "content-type": "application/json" },
+      });
+      expect(res.statusCode).toBe(202);
+      expect(res.json().jobId).toBeTruthy();
+      await new JobRunner(ctx, { enableCron: false }).tick();
+      const rels = await ctx.repo.raw("SELECT * FROM site_relations");
+      expect(rels.length).toBeGreaterThanOrEqual(1);
+      expect(String(rels[0].target_url)).toBe("https://gitlab.com");
+    } finally {
+      delete process.env.NAVHUB_RESTORE_STAGING_DIR;
+      rmSync(staging, { recursive: true, force: true });
     }
   });
 

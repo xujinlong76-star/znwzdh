@@ -2410,6 +2410,13 @@ async revokeAllSessions(userId: string): Promise<number> {
     return backupPlatformRepo.restoreBackupDomains(this, backup, siteIdMap);
   }
 
+  async countBackupDomainWork(
+    backup: Parameters<typeof backupPlatformRepo.countBackupDomainWork>[1],
+    siteIdMap: ReadonlyMap<string, string>,
+  ) {
+    return backupPlatformRepo.countBackupDomainWork(this, backup, siteIdMap);
+  }
+
   async applyRestoredSiteFields(rows: backupPlatformRepo.RestoredSiteFields[]) {
     return backupPlatformRepo.applyRestoredSiteFields(this, rows);
   }

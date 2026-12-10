@@ -311,6 +311,141 @@ export async function restoreBackupDomains(
   return counts;
 }
 
+/** 稳定序列化（键排序）：系统配置值比对用，键序差异不算变更 */
+function stableStringifyValue(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stableStringifyValue).join(",")}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${stableStringifyValue(obj[k])}`).join(",")}}`;
+}
+
+/**
+ * 数扩展域的真实工作量：恢复后会发生变更的条目数（只读探针，不写入）。
+ *
+ * 异步恢复的 nothingToDo 短路靠它：分类/站点计划为空不等于无事可做
+ * （站点全在、关系却被删光的库仍要重建关系），但「包里有域条目」
+ * 也不等于有工作（同库导出的包域条目全已存在，建任务只会空跑）。
+ * 判据与 restoreBackupDomains 的跳过逻辑逐条对齐：恢复会跳过的
+ * 条目这里不计数，恢复会写入/更新的才计数。
+ */
+export async function countBackupDomainWork(
+  repo: Repository,
+  backup: NavHubBackupDomains,
+  siteIdMap: ReadonlyMap<string, string>,
+): Promise<number> {
+  let work = 0;
+
+  // 标签：slug 缺失或元数据（分组/颜色/简介）不一致
+  const tagIdBySlug = new Map<string, string>();
+  for (const tag of backup.tags ?? []) {
+    const rows = await repo.raw("SELECT id, group_name, color, description FROM tags WHERE slug = ? LIMIT 1", [tag.slug]);
+    const row = rows[0];
+    if (!row) {
+      work++;
+      continue;
+    }
+    tagIdBySlug.set(tag.slug, String(row.id));
+    if (
+      String(row.group_name ?? "topic") !== (tag.groupName ?? "topic") ||
+      (row.color == null ? null : String(row.color)) !== (tag.color ?? null) ||
+      (row.description == null ? null : String(row.description)) !== (tag.description ?? null)
+    ) {
+      work++;
+    }
+  }
+
+  // 标签别名：别名缺失或指向的标签不同（标签不可解析时恢复会跳过，不计数）
+  for (const alias of backup.tagAliases ?? []) {
+    let tagId = tagIdBySlug.get(alias.tagSlug);
+    if (!tagId) {
+      const rows = await repo.raw("SELECT id FROM tags WHERE slug = ? LIMIT 1", [alias.tagSlug]);
+      if (!rows[0]) continue;
+      tagId = String(rows[0].id);
+    }
+    const existing = await repo.raw("SELECT tag_id FROM tag_aliases WHERE alias = ? LIMIT 1", [alias.alias]);
+    if (!existing[0] || String(existing[0].tag_id) !== tagId) work++;
+  }
+
+  // 关系：源站可映射且同 (源站, 目标URL, 类型) 不存在
+  for (const rel of backup.relations ?? []) {
+    const sourceId = siteIdMap.get(rel.sourceSiteId);
+    if (!sourceId || !rel.targetUrl) continue;
+    const dup = await repo.raw(
+      "SELECT id FROM site_relations WHERE source_site_id = ? AND target_url = ? AND relation_type = ? LIMIT 1",
+      [sourceId, rel.targetUrl, rel.relationType],
+    );
+    if (!dup[0]) work++;
+  }
+
+  // 合集：slug 缺失、字段不一致、或任一可映射成员缺失/注记排序不一致
+  for (const col of backup.collections ?? []) {
+    const existing = await repo.getCollectionBySlug(col.slug);
+    if (!existing) {
+      work++;
+      continue;
+    }
+    if (
+      existing.title !== col.title ||
+      (existing.description ?? null) !== (col.description ?? null) ||
+      existing.kind !== (col.kind ?? "topic") ||
+      (existing.icon ?? null) !== (col.icon ?? null) ||
+      existing.sort !== (col.sort ?? 0) ||
+      existing.enabled !== (col.enabled !== false)
+    ) {
+      work++;
+      continue;
+    }
+    for (const item of col.items ?? []) {
+      const siteId = siteIdMap.get(item.siteId);
+      if (!siteId) continue;
+      const rows = await repo.raw(
+        "SELECT sort, note FROM collection_items WHERE collection_id = ? AND site_id = ? LIMIT 1",
+        [existing.id, siteId],
+      );
+      const row = rows[0];
+      if (!row) {
+        work++;
+        break;
+      }
+      const noteMismatch = (row.note == null ? null : String(row.note)) !== (item.note ?? null);
+      const sortMismatch = item.sort !== undefined && Number(row.sort) !== item.sort;
+      if (noteMismatch || sortMismatch) {
+        work++;
+        break;
+      }
+    }
+  }
+
+  // 插件：清单不合法恢复会跳过；插件缺失或任一版本缺失才有工作
+  for (const plugin of backup.plugins ?? []) {
+    const manifest = plugin.manifest as { kind?: unknown; name?: unknown; version?: unknown; payload?: unknown } | null;
+    if (!manifest || typeof manifest !== "object" || typeof manifest.kind !== "string" || typeof manifest.name !== "string" || typeof manifest.version !== "string" || manifest.payload == null) {
+      continue;
+    }
+    const existing = await repo.getPluginBySlug(plugin.slug);
+    if (!existing) {
+      work++;
+      continue;
+    }
+    for (const v of plugin.versions ?? []) {
+      const dup = await repo.raw("SELECT id FROM plugin_versions WHERE plugin_id = ? AND version = ? LIMIT 1", [existing.id, v.version]);
+      if (!dup[0]) {
+        work++;
+        break;
+      }
+    }
+  }
+
+  // 白名单系统配置：键缺失或值不一致
+  for (const state of backup.systemStates ?? []) {
+    if (!isBackupWhitelistedSystemKey(state.key)) continue;
+    const current = await repo.getSystemState(state.key);
+    if (current === null || stableStringifyValue(current) !== stableStringifyValue(state.value)) work++;
+  }
+
+  return work;
+}
+
 export interface RestoredSiteFields {
   id: string;
   titleEn?: string | null;

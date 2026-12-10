@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T07:29:43.700Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T08:03:34.019Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -151,7 +151,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2767 |
+| `apps/api/src/jobs.ts` | 2761 |
 | `apps/api/src/jobs/index.ts` | 20 |
 | `apps/api/src/jobs/schedules.ts` | 112 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
@@ -208,7 +208,7 @@
 | `apps/api/src/routes/assets.ts` | 404 |
 | `apps/api/src/routes/audit.ts` | 100 |
 | `apps/api/src/routes/auth-better.ts` | 270 |
-| `apps/api/src/routes/backup.ts` | 1177 |
+| `apps/api/src/routes/backup.ts` | 1172 |
 | `apps/api/src/routes/categories.ts` | 365 |
 | `apps/api/src/routes/collections.ts` | 251 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
@@ -369,7 +369,7 @@
 | `apps/api/test/backend-p0c-1205.test.ts` | 471 |
 | `apps/api/test/backup-api.test.ts` | 172 |
 | `apps/api/test/backup-async-api.test.ts` | 488 |
-| `apps/api/test/backup-coverage-restore.test.ts` | 239 |
+| `apps/api/test/backup-coverage-restore.test.ts` | 266 |
 | `apps/api/test/backup-dry-run.test.ts` | 255 |
 | `apps/api/test/backup-envelope-api.test.ts` | 583 |
 | `apps/api/test/backup-envelope-branches.test.ts` | 543 |
@@ -4640,10 +4640,10 @@
 | `packages/store/src/migrations/schema-migrations.ts` | 587 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2876 |
+| `packages/store/src/repository.ts` | 2883 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
-| `packages/store/src/repository/backup-platform.ts` | 462 |
+| `packages/store/src/repository/backup-platform.ts` | 597 |
 | `packages/store/src/repository/behavior.ts` | 106 |
 | `packages/store/src/repository/categories.ts` | 530 |
 | `packages/store/src/repository/category-align.ts` | 236 |

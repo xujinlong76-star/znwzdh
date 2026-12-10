@@ -5120,7 +5120,7 @@
 | `scripts/load-baseline.test.ts` | 177 |
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
-| `scripts/no-explicit-any-baseline.json` | 125 |
+| `scripts/no-explicit-any-baseline.json` | 126 |
 | `scripts/no-raw-palette-baseline.json` | 319 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/perf/api-bench.mjs` | 205 |

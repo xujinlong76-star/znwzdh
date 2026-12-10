@@ -31,7 +31,7 @@ import { createHash } from "node:crypto";
 import { generateToken, hashToken, tokenPrefixOf } from "../auth.ts";
 
 import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
-import { EXPORT_DOMAIN_LIMITS, EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, HISTORY_IMPORT_CAP, mapSyncErrorCode, type UserDataImportPayload } from "@navhub/store";
+import { EXPORT_DOMAIN_LIMITS, EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, HISTORY_IMPORT_CAP, InvalidKeysetCursorError, mapSyncErrorCode, type SyncPageRequest, type UserDataImportPayload } from "@navhub/store";
 
 import type { AppContext } from "../context.ts";
 import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl } from "./shared.ts";
@@ -1553,6 +1553,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),
+        // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
+        limit: z.number().int().min(1).max(5000).optional(),
+        cursor: z.string().max(4096).optional(),
       }).safeParse(req.body ?? {});
       if (!parsed.success) {
         recordUserCenterMetric("favoritesSync.failure");
@@ -1573,19 +1576,29 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         }
         return op;
       });
-      let applied: { applied: number; version: number; skippedSiteIds: string[] };
+      let applied: { applied: number; version: number; skippedSiteIds: string[]; clampedOps: number };
       let slice: Awaited<ReturnType<typeof ctx.repo.listFavoritesSince>>;
       let folders: Awaited<ReturnType<typeof ctx.repo.listFavoriteFolders>>;
       let siteMap: Map<string, unknown>;
+      const page: SyncPageRequest | undefined =
+        parsed.data.limit !== undefined || parsed.data.cursor !== undefined
+          ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
+          : undefined;
       try {
         applied = await ctx.repo.applyFavoriteOps(canonical, ops);
         recordUserCenterMetric("favoritesSync.opsSubmitted", parsed.data.ops.length);
         [slice, folders] = await Promise.all([
-          ctx.repo.listFavoritesSince(canonical, parsed.data.since ?? 0),
+          ctx.repo.listFavoritesSince(canonical, parsed.data.since ?? 0, page),
           ctx.repo.listFavoriteFolders(canonical),
         ]);
         siteMap = await ctx.repo.getSitesByIds(slice.items.map((item) => item.siteId));
       } catch (err) {
+        // 分页游标无效是客户端参数错误（400），不是可重试故障——
+        // 不记同步失败水位、不发失败通知，客户端丢弃游标从 since 重拉即可。
+        if (err instanceof InvalidKeysetCursorError) {
+          reply.code(400);
+          return { error: "分页游标无效" };
+        }
         // 瞬时故障（锁竞争 / 磁盘忙）与 400 的参数错误不同：客户端重试是有意义的。
         // 失败同时落一条审计——进程内计数重启清零，持久存储里只有这里能追溯。
         recordUserCenterMetric("favoritesSync.failureRetryable");
@@ -1628,7 +1641,13 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         // 冒充成功数，跳过的改动还会被静默清脏丢掉。
         skipped: applied.skippedSiteIds.length,
         skippedSiteIds: applied.skippedSiteIds,
-        version: Math.max(applied.version, slice.version),
+        // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
+        clampedOps: applied.clampedOps,
+        // 分页模式未拉完时 version 只报本页进度（slice.version），
+        // 全量水位只在末页/旧协议回——否则客户端提前推进游标会漏页。
+        version: page ? slice.version : Math.max(applied.version, slice.version),
+        hasMore: slice.hasMore,
+        nextCursor: slice.nextCursor,
         items: slice.items.map((item) => ({ ...item, site: siteMap.get(item.siteId) ?? null })),
         folders,
         truncatedNotes,
@@ -1683,6 +1702,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),
+        // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
+        limit: z.number().int().min(1).max(5000).optional(),
+        cursor: z.string().max(4096).optional(),
       }).safeParse(req.body ?? {});
       if (!parsed.success) {
         return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
@@ -1707,10 +1729,18 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 用户无感知（第 15 项补齐，与收藏同步同口径：审计 + 60 分钟去重通知 + 水位）。
       let applied: Awaited<ReturnType<typeof ctx.repo.applyWatchOps>>;
       let slice: Awaited<ReturnType<typeof ctx.repo.listWatchSince>>;
+      const page: SyncPageRequest | undefined =
+        parsed.data.limit !== undefined || parsed.data.cursor !== undefined
+          ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
+          : undefined;
       try {
         applied = await ctx.repo.applyWatchOps(canonical, ops);
-        slice = await ctx.repo.listWatchSince(canonical, parsed.data.since ?? 0);
+        slice = await ctx.repo.listWatchSince(canonical, parsed.data.since ?? 0, page);
       } catch (err) {
+        if (err instanceof InvalidKeysetCursorError) {
+          reply.code(400);
+          return { error: "分页游标无效" };
+        }
         await ctx.repo.audit({
           ip: req.ip,
           actor: canonical,
@@ -1739,7 +1769,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       return {
         ok: true,
         applied: applied.applied,
-        version: Math.max(applied.version, slice.version),
+        // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
+        clampedOps: applied.clampedOps,
+        version: page ? slice.version : Math.max(applied.version, slice.version),
+        hasMore: slice.hasMore,
+        nextCursor: slice.nextCursor,
         items: slice.items,
         truncatedTitles,
       };
@@ -1777,6 +1811,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),
+        // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
+        limit: z.number().int().min(1).max(5000).optional(),
+        cursor: z.string().max(4096).optional(),
       }).safeParse(req.body ?? {});
       if (!parsed.success) {
         return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
@@ -1785,10 +1822,18 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 与追剧同步同口径：审计 + 60 分钟去重通知 + 水位（domain "exams"）。
       let applied: Awaited<ReturnType<typeof ctx.repo.applyExamFollowOps>>;
       let slice: Awaited<ReturnType<typeof ctx.repo.listExamFollowsSince>>;
+      const page: SyncPageRequest | undefined =
+        parsed.data.limit !== undefined || parsed.data.cursor !== undefined
+          ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
+          : undefined;
       try {
         applied = await ctx.repo.applyExamFollowOps(canonical, parsed.data.ops);
-        slice = await ctx.repo.listExamFollowsSince(canonical, parsed.data.since ?? 0);
+        slice = await ctx.repo.listExamFollowsSince(canonical, parsed.data.since ?? 0, page);
       } catch (err) {
+        if (err instanceof InvalidKeysetCursorError) {
+          reply.code(400);
+          return { error: "分页游标无效" };
+        }
         await ctx.repo.audit({
           ip: req.ip,
           actor: canonical,
@@ -1817,7 +1862,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       return {
         ok: true,
         applied: applied.applied,
-        version: Math.max(applied.version, slice.version),
+        // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
+        clampedOps: applied.clampedOps,
+        version: page ? slice.version : Math.max(applied.version, slice.version),
+        hasMore: slice.hasMore,
+        nextCursor: slice.nextCursor,
         items: slice.items,
       };
     },

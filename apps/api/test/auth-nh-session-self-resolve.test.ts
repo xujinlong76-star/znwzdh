@@ -62,7 +62,8 @@ beforeAll(async () => {
   }));
   handler = await createAuthHttpHandler(ctx);
   for (const u of [USER_A, USER_B]) {
-    const created = await ctx.repo.createUserWithPassword(u);
+    // PR #574 入参分离后签名为 (username, email, password) 三个独立字符串
+    const created = await ctx.repo.createUserWithPassword(u.username, u.email, u.password);
     expect(created.ok).toBe(true);
     const id = (created as { user: { id: string } }).user.id;
     expect(await ctx.repo.setUserEmailVerified(id)).toBe(true);

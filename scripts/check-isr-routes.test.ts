@@ -229,6 +229,25 @@ describe("check-isr-routes.mjs", () => {
     expect(code).toBe(0);
   });
 
+  it("Next 16.5.0 起 compute=dynamic 也属 ISR 族（上游 #101511 改了分类口径）", () => {
+    // #585（next 16.4.6→16.5.0）实测：7 条动态路由的 compute 全由
+    // blocking/resuming 改标 dynamic，但构建路由表仍为 ◐、线上 --live
+    // 二探 s-maxage 照样绿灯；数据层缓存语义仍由源码门禁逐条核查。
+    // 真退化（掉出 prerender-manifest）仍由“退化为动态渲染”兜底（见下两单）。
+    writeManifest(ALL_ROUTES, {
+      "/category/[slug]": "dynamic",
+      "/category/[slug]/p/[n]": "dynamic",
+      "/sites/p/[n]": "dynamic",
+      "/marketplace/[slug]": "dynamic",
+      "/site/[id]": "dynamic",
+      "/tags/[slug]": "dynamic",
+      "/collections/[slug]": "dynamic",
+    });
+    const { code, out } = run();
+    expect(out, out).toContain("9 条收录型路由的产物与源码门禁都通过");
+    expect(code).toBe(0);
+  });
+
   it("首页不在 prerender.routes 里就红灯（它带 revalidate=60，落成 ƒ 是静默作废）", () => {
     // 与 /sites 同一条约束的最后一处：page.tsx 曾经 await siteOrigin()，CI/Docker
     // 的 build 阶段没有 NAVHUB_SITE_URL → 产物 ƒ → 全站被爬最多的一条每次现渲。

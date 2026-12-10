@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-09T18:30:35.805Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T00:19:49.895Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 61 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 556 | 553 | 3 |
+| `apps/api` | 560 | 557 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9607 | 3046 | 6561 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 42 | 42 | 0 |
 | `packages/core` | 204 | 204 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 221 | 221 | 0 |
+| `packages/store` | 224 | 224 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11719** | **5047** | **6671** |
+| **合计** | **11726** | **5054** | **6671** |
 
 ## `根级文件`
 
@@ -144,16 +144,17 @@
 | `apps/api/src/hotlist/sources.ts` | 347 |
 | `apps/api/src/http-compression.ts` | 115 |
 | `apps/api/src/idempotency.ts` | 230 |
-| `apps/api/src/identity-signature.ts` | 299 |
+| `apps/api/src/identity-signature.ts` | 387 |
 | `apps/api/src/index-plugin.ts` | 127 |
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2811 |
+| `apps/api/src/jobs.ts` | 2794 |
 | `apps/api/src/jobs/index.ts` | 18 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
+| `apps/api/src/jobs/tasks/audit-scrub.task.ts` | 40 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
-| `apps/api/src/jobs/tasks/data-retention.task.ts` | 279 |
+| `apps/api/src/jobs/tasks/data-retention.task.ts` | 364 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
 | `apps/api/src/jobs/tasks/drama-check.task.ts` | 187 |
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 155 |
@@ -164,6 +165,7 @@
 | `apps/api/src/jobs/tasks/plugin-seed-sync.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/plugin-tap-sync.task.ts` | 55 |
 | `apps/api/src/jobs/tasks/plugin-url-health.task.ts` | 314 |
+| `apps/api/src/jobs/tasks/purge-trash.task.ts` | 46 |
 | `apps/api/src/jobs/tasks/rank-recompute.task.ts` | 70 |
 | `apps/api/src/jobs/tasks/scheduled-backup.task.ts` | 454 |
 | `apps/api/src/jobs/tasks/screenshot-capture.task.ts` | 100 |
@@ -189,7 +191,7 @@
 | `apps/api/src/probe-metrics-buffer.ts` | 81 |
 | `apps/api/src/profile-service.ts` | 136 |
 | `apps/api/src/restore-staging.ts` | 37 |
-| `apps/api/src/routes/account.ts` | 464 |
+| `apps/api/src/routes/account.ts` | 500 |
 | `apps/api/src/routes/agents.ts` | 473 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
 | `apps/api/src/routes/ai-config.ts` | 943 |
@@ -216,7 +218,7 @@
 | `apps/api/src/routes/enrich.ts` | 200 |
 | `apps/api/src/routes/errors.ts` | 93 |
 | `apps/api/src/routes/facets.ts` | 76 |
-| `apps/api/src/routes/favorites.ts` | 431 |
+| `apps/api/src/routes/favorites.ts` | 432 |
 | `apps/api/src/routes/graph.ts` | 337 |
 | `apps/api/src/routes/health-audit.ts` | 493 |
 | `apps/api/src/routes/health.ts` | 125 |
@@ -226,17 +228,17 @@
 | `apps/api/src/routes/import-health.ts` | 310 |
 | `apps/api/src/routes/import-privacy-gate.ts` | 92 |
 | `apps/api/src/routes/jobs.ts` | 427 |
-| `apps/api/src/routes/link-health.ts` | 150 |
+| `apps/api/src/routes/link-health.ts` | 145 |
 | `apps/api/src/routes/me-scenes.ts` | 83 |
 | `apps/api/src/routes/me.ts` | 2022 |
 | `apps/api/src/routes/navsphere.ts` | 304 |
 | `apps/api/src/routes/news.ts` | 130 |
-| `apps/api/src/routes/plugin-audit.ts` | 2186 |
+| `apps/api/src/routes/plugin-audit.ts` | 2197 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 200 |
 | `apps/api/src/routes/plugins.ts` | 38 |
-| `apps/api/src/routes/plugins/p1-market-browse.ts` | 503 |
+| `apps/api/src/routes/plugins/p1-market-browse.ts` | 507 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 425 |
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 674 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 839 |
@@ -254,7 +256,7 @@
 | `apps/api/src/routes/shared.ts` | 675 |
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
-| `apps/api/src/routes/site-reports.ts` | 250 |
+| `apps/api/src/routes/site-reports.ts` | 249 |
 | `apps/api/src/routes/sites.ts` | 1165 |
 | `apps/api/src/routes/stats.ts` | 314 |
 | `apps/api/src/routes/submissions.ts` | 801 |
@@ -269,7 +271,7 @@
 | `apps/api/src/routes/videos.ts` | 410 |
 | `apps/api/src/routes/visual.ts` | 330 |
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
-| `apps/api/src/routes/workspaces.ts` | 614 |
+| `apps/api/src/routes/workspaces.ts` | 616 |
 | `apps/api/src/scene-favorites.ts` | 103 |
 | `apps/api/src/scene-generate.ts` | 220 |
 | `apps/api/src/scene-generated.ts` | 131 |
@@ -324,7 +326,7 @@
 | `apps/api/src/video-catalog.ts` | 672 |
 | `apps/api/src/video-shards.ts` | 191 |
 | `apps/api/src/vision.ts` | 179 |
-| `apps/api/test/account-api.test.ts` | 673 |
+| `apps/api/test/account-api.test.ts` | 703 |
 | `apps/api/test/admin-seed-guard.test.ts` | 210 |
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
@@ -408,6 +410,7 @@
 | `apps/api/test/dashboard.test.ts` | 211 |
 | `apps/api/test/data-retention-rollup-dialect.test.ts` | 133 |
 | `apps/api/test/data-retention-scene-cleanup.test.ts` | 80 |
+| `apps/api/test/data-retention-ttl.test.ts` | 229 |
 | `apps/api/test/drama-calendar.test.ts` | 486 |
 | `apps/api/test/drama-check.test.ts` | 539 |
 | `apps/api/test/drama-rankings.test.ts` | 664 |
@@ -458,7 +461,7 @@
 | `apps/api/test/identity-plane-extensions.test.ts` | 268 |
 | `apps/api/test/identity-plugin-impersonation.test.ts` | 152 |
 | `apps/api/test/identity-replay.test.ts` | 295 |
-| `apps/api/test/identity-signature.test.ts` | 210 |
+| `apps/api/test/identity-signature.test.ts` | 268 |
 | `apps/api/test/identity-sync-binding.test.ts` | 203 |
 | `apps/api/test/import-health-probe.test.ts` | 308 |
 | `apps/api/test/internal-rate-limit.test.ts` | 170 |
@@ -510,6 +513,7 @@
 | `apps/api/test/numeric-env-nan.test.ts` | 31 |
 | `apps/api/test/outbound-budget.test.ts` | 72 |
 | `apps/api/test/p0-4-public-writes.test.ts` | 194 |
+| `apps/api/test/p14a-nplus1-routes.test.ts` | 148 |
 | `apps/api/test/personal-token-boundary.test.ts` | 139 |
 | `apps/api/test/plugin-audit-api.test.ts` | 581 |
 | `apps/api/test/plugin-audit-byok-attack.test.ts` | 287 |
@@ -4304,7 +4308,7 @@
 | `packages/ai/src/enrich.ts` | 744 |
 | `packages/ai/src/index.ts` | 10 |
 | `packages/ai/src/llm.ts` | 1488 |
-| `packages/ai/src/mail.ts` | 224 |
+| `packages/ai/src/mail.ts` | 231 |
 | `packages/ai/src/metadata.ts` | 129 |
 | `packages/ai/src/moderation.ts` | 269 |
 | `packages/ai/src/outbound.ts` | 48 |
@@ -4599,7 +4603,7 @@
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 53 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2235 |
+| `packages/store/src/migrate.ts` | 2240 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
@@ -4612,9 +4616,9 @@
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
 | `packages/store/src/migrations/schema-migrations.ts` | 575 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2902 |
+| `packages/store/src/repository.ts` | 2891 |
 | `packages/store/src/repository/analytics.ts` | 207 |
-| `packages/store/src/repository/auth-tokens.ts` | 80 |
+| `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/behavior.ts` | 106 |
 | `packages/store/src/repository/categories.ts` | 530 |
 | `packages/store/src/repository/category-align.ts` | 236 |
@@ -4626,11 +4630,11 @@
 | `packages/store/src/repository/crawl-ai-moderation.ts` | 170 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 303 |
-| `packages/store/src/repository/dialect.ts` | 705 |
+| `packages/store/src/repository/dialect.ts` | 711 |
 | `packages/store/src/repository/discovery-candidates.ts` | 202 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 206 |
-| `packages/store/src/repository/events.ts` | 492 |
+| `packages/store/src/repository/events.ts` | 628 |
 | `packages/store/src/repository/exam-follows.ts` | 154 |
 | `packages/store/src/repository/favorites.ts` | 643 |
 | `packages/store/src/repository/health.ts` | 200 |
@@ -4646,7 +4650,7 @@
 | `packages/store/src/repository/maintenance.ts` | 210 |
 | `packages/store/src/repository/nav-version.ts` | 65 |
 | `packages/store/src/repository/news.ts` | 184 |
-| `packages/store/src/repository/notifications.ts` | 435 |
+| `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugins.ts` | 3164 |
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
@@ -4657,7 +4661,8 @@
 | `packages/store/src/repository/sessions.ts` | 161 |
 | `packages/store/src/repository/settings.ts` | 321 |
 | `packages/store/src/repository/site-prices.ts` | 191 |
-| `packages/store/src/repository/sites.ts` | 2148 |
+| `packages/store/src/repository/sites-batch.ts` | 149 |
+| `packages/store/src/repository/sites.ts` | 2146 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |
@@ -4666,19 +4671,20 @@
 | `packages/store/src/repository/tokens.ts` | 134 |
 | `packages/store/src/repository/user-data-import.ts` | 907 |
 | `packages/store/src/repository/user-data.ts` | 738 |
-| `packages/store/src/repository/users.ts` | 578 |
+| `packages/store/src/repository/users.ts` | 678 |
 | `packages/store/src/repository/vault.ts` | 245 |
 | `packages/store/src/repository/videos.ts` | 505 |
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
 | `packages/store/src/repository/watchlist.ts` | 214 |
-| `packages/store/src/repository/workspace-blobs.ts` | 45 |
-| `packages/store/src/retention.ts` | 250 |
+| `packages/store/src/repository/workspace-blobs.ts` | 71 |
+| `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
 | `packages/store/src/schema.ts` | 1097 |
 | `packages/store/src/search.ts` | 1768 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
+| `packages/store/src/sql-statement.ts` | 24 |
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
@@ -4686,8 +4692,8 @@
 | `packages/store/src/vector/sqlite-vec.ts` | 248 |
 | `packages/store/src/vector/types.ts` | 136 |
 | `packages/store/test/audit-resilience.test.ts` | 68 |
-| `packages/store/test/auth-accounts.test.ts` | 270 |
-| `packages/store/test/auth-tokens-behavior.test.ts` | 126 |
+| `packages/store/test/auth-accounts.test.ts` | 349 |
+| `packages/store/test/auth-tokens-behavior.test.ts` | 143 |
 | `packages/store/test/better-auth-backfill.test.ts` | 237 |
 | `packages/store/test/better-auth-orm-accessor.test.ts` | 75 |
 | `packages/store/test/better-auth-tables.test.ts` | 212 |
@@ -4741,7 +4747,8 @@
 | `packages/store/test/news-items.test.ts` | 401 |
 | `packages/store/test/notification-email-relay.test.ts` | 110 |
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
-| `packages/store/test/notification-outbox.test.ts` | 402 |
+| `packages/store/test/notification-outbox.test.ts` | 418 |
+| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
 | `packages/store/test/pg-dialect.e2e.test.ts` | 561 |
 | `packages/store/test/pg-guard.ts` | 31 |
@@ -4756,7 +4763,7 @@
 | `packages/store/test/popularity-backfill.test.ts` | 168 |
 | `packages/store/test/purge-completeness-guard.test.ts` | 449 |
 | `packages/store/test/purge-site-cascade.test.ts` | 142 |
-| `packages/store/test/retention.test.ts` | 372 |
+| `packages/store/test/retention.test.ts` | 412 |
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
@@ -4962,7 +4969,7 @@
 | `scripts/curated-leaves-part4.mjs` | 440 |
 | `scripts/curated-leaves-part5.mjs` | 548 |
 | `scripts/d1-regression.mjs` | 119 |
-| `scripts/data-retention.mjs` | 452 |
+| `scripts/data-retention.mjs` | 460 |
 | `scripts/db-apply-migrations.mts` | 21 |
 | `scripts/db-backup-verify.mjs` | 265 |
 | `scripts/db-backup-verify.test.ts` | 211 |

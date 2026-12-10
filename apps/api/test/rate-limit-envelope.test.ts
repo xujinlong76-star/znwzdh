@@ -140,11 +140,11 @@ describe("登录锁定 429：统一包络 + 真实剩余锁定时长", () => {
     // 登录已迁 better-auth（/api/account/login 已下线）：播种走站内注册同款
     // 双写路径并标记邮箱已验证，锁定计数在 verify 回调（R43）。
     resetLoginFailureStateForTests();
-    const created = await ctx.repo.createUserWithPassword({
-      username: "b9locky",
-      email: "b9locky@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const created = await ctx.repo.createUserWithPassword(
+      "b9locky",
+      "b9locky@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(created.ok).toBe(true);
     expect(await ctx.repo.setUserEmailVerified((created as { user: { id: string } }).user.id)).toBe(true);
     for (let i = 0; i < 5; i++) {

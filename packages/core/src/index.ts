@@ -65,6 +65,7 @@ export * from "./site-aliases.ts";
 export * from "./query-correction.ts";
 export * from "./plugin-manifest.ts";
 export * from "./bookmark-exporter.ts";
+export * from "./backup-envelope.ts";
 export * from "./canonical-json.ts";
 export * from "./rest-responses.ts";
 export * from "./contracts/telemetry.ts";

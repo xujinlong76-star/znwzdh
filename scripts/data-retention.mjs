@@ -298,7 +298,15 @@ const targets = DEFAULT_RETENTION_TARGETS.map((t) => {
   // W343 接线附带修复：原映射丢掉 timeColumn，health_checks 用 checked_at，
   // 被默认 created_at 覆盖后 CLI 一启动就 "no such column: created_at"，
   // 连带匿名场景清理（本单新增）也永远走不到。保留原字段即可。
-  return { table: t.table, keepDays: override && override > 0 ? override : t.keepDays, timeColumn: t.timeColumn };
+  // P1-4 线C1：keyColumn/condition 同理必须透传——notifications 的
+  // read/unread 双 target 靠 condition 区分，丢掉会把两条口径并成一条误清。
+  return {
+    table: t.table,
+    keepDays: override && override > 0 ? override : t.keepDays,
+    timeColumn: t.timeColumn,
+    keyColumn: t.keyColumn,
+    condition: t.condition,
+  };
 });
 
 // ---------- 聚合模式：过期明细 → 日统计 ----------

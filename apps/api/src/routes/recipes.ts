@@ -23,7 +23,7 @@ import {
   parseTechComparisonQuery,
   PRESET_RECIPES,
   PRESET_TECH_GRAPH,
-  runAutonomousHealing,
+  diagnoseBrokenCause,
   type ArchitectureRecipe,
   type TechComparisonMatrix,
 } from "@navhub/core";
@@ -565,36 +565,88 @@ ${candidateContext}
 
   /**
    * AI 自动自愈端点：对故障/失效站点诊断、提取 Wayback 快照并在同生态推荐最佳替代品
+   *
+   * P1-2 线C 收敛：不再现算 runAutonomousHealing（通配 wayback URL 恒真、
+   * peers 未探活、结果不落库），改走落库提案服务——broken 站当场生成/刷新
+   * 提案（真查快照 + 平替实测），响应报告由提案证据组装；非 broken 站返回
+   * 已恢复口径并顺手失效残留提案。报告形状保留旧字段（waybackFallbackUrl
+   * 只给真快照、无快照为空串），新增 proposal 字段带落库提案。
    */
   app.post("/api/sites/:id/heal", { config: { scope: "write" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
 
-    const peers = await ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
-    const report = runAutonomousHealing({
+    const diagnosis = diagnoseBrokenCause(site.health?.httpStatus, site.health?.error ?? undefined);
+
+    if (site.status !== "broken") {
+      await ctx.repo.expireHealingProposalsForSite(site.id);
+      const report = {
+        siteId: site.id,
+        diagnosis,
+        diagnosedAt: Date.now(),
+        waybackFallbackUrl: "",
+        suggestedReplacements: [],
+        recommendedAction: "none" as const,
+        autoResolvable: false,
+        recovered: true,
+      };
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: req.auth.actor,
+        actorKind: req.auth.kind,
+        action: "site.heal",
+        target: site.id,
+        diff: { diagnosis, recommendedAction: "none", recovered: true },
+      });
+      return { ok: true, report, proposal: null };
+    }
+
+    const { generateHealingProposal } = await import("../healing-proposals.ts");
+    const proposal = await generateHealingProposal(ctx, site);
+    const evidence = (proposal?.evidence ?? {}) as {
+      alternatives?: Array<{ id: string; title: string; url: string; reason: string; matchScore: number; grade: string }>;
+      saveUrl?: string;
+    };
+    const report = {
       siteId: site.id,
-      url: site.url,
-      title: site.title,
-      categoryId: site.categoryId,
-      tags: site.tags,
-      availablePeers: peers,
-    });
+      diagnosis,
+      diagnosedAt: proposal?.updatedAt ?? Date.now(),
+      // 只给真快照 URL；旧实现无快照时拼通配链接充当「可恢复」是假自愈
+      waybackFallbackUrl: proposal?.kind === "wayback" ? (proposal.targetUrl ?? "") : "",
+      suggestedReplacements: (evidence.alternatives ?? []).map((alt) => ({
+        id: alt.id,
+        title: alt.title,
+        url: alt.url,
+        reason: alt.grade === "verified" ? alt.reason : `${alt.reason}（实测档位 ${alt.grade}，未验证）`,
+        matchScore: alt.matchScore,
+      })),
+      recommendedAction:
+        proposal?.kind === "wayback"
+          ? ("wayback_fallback" as const)
+          : proposal?.kind === "replacement"
+            ? ("redirect_to_alternative" as const)
+            : ("archive_and_notify" as const),
+      autoResolvable: proposal != null && proposal.kind !== "archive",
+      ...(evidence.saveUrl ? { saveUrl: evidence.saveUrl } : {}),
+    };
 
     await ctx.repo.audit({
       ip: req.ip,
       actor: req.auth.actor,
       actorKind: req.auth.kind,
-      action: "site.heal", 
+      action: "site.heal",
       target: site.id,
       diff: {
-        diagnosis: report.diagnosis,
+        diagnosis,
         recommendedAction: report.recommendedAction,
+        proposalId: proposal?.id ?? null,
+        proposalKind: proposal?.kind ?? null,
         topReplacement: report.suggestedReplacements[0]?.url,
       },
     });
 
-    return { ok: true, report };
+    return { ok: true, report, proposal };
   });
 
   /**

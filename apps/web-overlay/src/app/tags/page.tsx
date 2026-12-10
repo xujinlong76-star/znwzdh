@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import type { HubTag } from '@/lib/navhub-api'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud } from '@/components/tag-cloud'
@@ -50,8 +52,18 @@ export async function generateMetadata(): Promise<Metadata> {
  * metadata 在本页导出（2026-10-21 从 layout 迁来，见上方说明）——
  * route-titles 测试按 page→layout 顺序找标题来源，仍然命中本页。
  */
+async function loadTags(): Promise<HubTag[] | null> {
+  // Cache Components：页面顶层直接 await hubGet 属未缓存数据，预渲染直接报错
+  // （2026-12-07 CI 镜像构建实测 /tags prerender 失败）；取数收进 'use cache'
+  // 一档（60s + 中枢标签），与 sites 目录 loadSitesPage 同形。
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<HubTag[]>('/api/tags?minCount=1', 60)
+}
+
 export default async function TagsPage() {
-  const tags = await hubGet<HubTag[]>('/api/tags?minCount=1', 60)
+  const tags = await loadTags()
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">

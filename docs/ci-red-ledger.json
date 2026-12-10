@@ -1,5 +1,379 @@
 {
- "version": 1,
- "updatedAt": "2026-11-06",
- "entries": []
+  "version": 1,
+  "updatedAt": "2026-12-10",
+  "source": "junit artifacts downloaded via ghapi.py --raw-out (302-follow fix, round 99); parsed from runs 48123884716 (main 9191fffa) and 48231387729 (main 253cb1b2, shard 4 only, run in progress at write time). See maintenance/thread10-e2e-ledger-1209.md.",
+  "coverage": {
+    "mainRuns": [
+      48123884716,
+      48231387729
+    ],
+    "shardsWithJunit": [
+      3,
+      4
+    ],
+    "shardsMissingJunit": [
+      1,
+      2
+    ],
+    "note": "Partial ledger: main shards 1/2 have no junit in either run (48123884716 cancelled before upload; 48231387729 still in progress). #565 head 87c56ae4 CI run 48235953497 still queued, no junit yet. Refresh when run 48231387729 concludes."
+  },
+  "entries": [
+    {
+      "id": "first-visit-module-toggle.spec.ts:127",
+      "spec": "first-visit-module-toggle.spec.ts",
+      "line": 127,
+      "title": "AC-1.6b 还原后引导菜单 150s/27轮询未收敛",
+      "shards": [
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "plugin-uninstall-rollback.spec.ts:280",
+      "spec": "plugin-uninstall-rollback.spec.ts",
+      "line": 280,
+      "title": "v2→v1 回滚后「已回滚到 v1.0.0」不可见",
+      "shards": [
+        3,
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "rollback",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "user-center-audit.spec.ts:107",
+      "spec": "user-center-audit.spec.ts",
+      "line": 107,
+      "title": "Case 1 全量遍历 6 路由（CONN-REFUSED localhost:3005）",
+      "shards": [
+        3,
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "conn-refused",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "user-center-audit.spec.ts:177",
+      "spec": "user-center-audit.spec.ts",
+      "line": 177,
+      "title": "Case 2 连续点击顶栏切换 6 页（CONN-REFUSED）",
+      "shards": [
+        3,
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "conn-refused",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "user-center-audit.spec.ts:210",
+      "spec": "user-center-audit.spec.ts",
+      "line": 210,
+      "title": "Case 4 跨页职责边界抽检（CONN-REFUSED）",
+      "shards": [
+        3,
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "conn-refused",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "user-center-audit.spec.ts:220",
+      "spec": "user-center-audit.spec.ts",
+      "line": 220,
+      "title": "Case 3 移动端全站防横向溢出（CONN-REFUSED）",
+      "shards": [
+        3,
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "conn-refused",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "view-modes-matrix.spec.ts:549",
+      "spec": "view-modes-matrix.spec.ts",
+      "line": 549,
+      "title": "390x844 遍历 7 种展示模式 NOT-VISIBLE",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "view-modes",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:439",
+      "spec": "display-mode.spec.ts",
+      "line": 439,
+      "title": "migration V2 hydration：种子导航在收敛窗口内未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:453",
+      "spec": "display-mode.spec.ts",
+      "line": 453,
+      "title": "migration V2 hydration：种子导航在收敛窗口内未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:465",
+      "spec": "display-mode.spec.ts",
+      "line": 465,
+      "title": "migration V2 hydration：种子导航在收敛窗口内未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:479",
+      "spec": "display-mode.spec.ts",
+      "line": 479,
+      "title": "migration V2 hydration：种子导航在收敛窗口内未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:493",
+      "spec": "display-mode.spec.ts",
+      "line": 493,
+      "title": "migration V2 hydration：种子导航在收敛窗口内未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:540",
+      "spec": "display-mode.spec.ts",
+      "line": 540,
+      "title": "migration V2 hydration：种子导航在收敛窗口内未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:563",
+      "spec": "display-mode.spec.ts",
+      "line": 563,
+      "title": "beforeAll hook 240s 超时",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:730",
+      "spec": "display-mode.spec.ts",
+      "line": 730,
+      "title": "beforeAll hook 240s 超时",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:746",
+      "spec": "display-mode.spec.ts",
+      "line": 746,
+      "title": "beforeAll hook 240s 超时",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:843",
+      "spec": "display-mode.spec.ts",
+      "line": 843,
+      "title": "bottom sheet @touch 抽屉几何 46vh（种子导航未生效）",
+      "shards": [
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:878",
+      "spec": "display-mode.spec.ts",
+      "line": 878,
+      "title": "bottom sheet @touch 触屏点选骨架提交（种子导航未生效）",
+      "shards": [
+        4
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48231387729,
+      "observedRuns": 2,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:1013",
+      "spec": "display-mode.spec.ts",
+      "line": 1013,
+      "title": "density/surface/keyboard/persistence：种子导航未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:1028",
+      "spec": "display-mode.spec.ts",
+      "line": 1028,
+      "title": "density/surface/keyboard/persistence：种子导航未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:1048",
+      "spec": "display-mode.spec.ts",
+      "line": 1048,
+      "title": "density/surface/keyboard/persistence：种子导航未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    },
+    {
+      "id": "display-mode.spec.ts:1064",
+      "spec": "display-mode.spec.ts",
+      "line": 1064,
+      "title": "density/surface/keyboard/persistence：种子导航未生效",
+      "shards": [
+        3
+      ],
+      "firstSeenRun": 48123884716,
+      "lastSeenRun": 48123884716,
+      "observedRuns": 1,
+      "signature": "seed-race",
+      "status": "open",
+      "owner": "xujinlong76-star",
+      "expiresAt": "2026-12-24"
+    }
+  ]
 }

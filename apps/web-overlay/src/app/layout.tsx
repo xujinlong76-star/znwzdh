@@ -12,6 +12,7 @@ import {
   GlobalFloatingDock,
   GrowthTracker,
   InstallPrompt,
+  MobileNav,
   OfflineBanner,
   PwaRegister,
   SessionSync,
@@ -21,8 +22,6 @@ import {
   WebVitalsReporter,
   XiaomaomaoLoader,
 } from '@/components/shell-background'
-import MobileNav from '@/components/mobile-nav'
-import { Suspense } from 'react'
 import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
@@ -345,11 +344,12 @@ export default async function RootLayout({
           {/* 账号级偏好落地：登录后把云端主题/首页模块隐藏同步到本机运行时 */}
           <UserPrefsSync />
           {/* 移动端底部导航（sm 以下可见；footer 已预留安全区，勿再加负 margin） */}
-          {/* MobileNav 读 usePathname（运行时 URL 数据）：包 Suspense 使其
-              流式补齐，不阻塞全站静态壳预渲染。 */}
-          <Suspense fallback={null}>
-            <MobileNav />
-          </Suspense>
+          {/* MobileNav 现走 shell-background 的 ssr:false 挂载（见该文件注释）：
+              它读 usePathname，服务端渲染时该 hook 要求包 Suspense，否则构建期
+              missing-suspense-with-csr-bailout（317eb97f 裸去 Suspense 的教训）；
+              而 Suspense 洞又会让全站路由落成 compute=resuming。ssr:false 后服务端
+              恒为 null，水合后挂载，底栏角标本就依赖客户端状态，无可见回归。 */}
+          <MobileNav />
           {/* 网络状态提示：全站可见。离线时告诉用户「是你的网络断了，不是站点没数据」 */}
           <OfflineBanner />
           <Toaster />
@@ -361,12 +361,12 @@ export default async function RootLayout({
           <GlobalFloatingDock />
           {settings.features.xiaomaomao ? <XiaomaomaoLoader /> : null}
           {/* 成长档案感知层（挂机/路由/点击计数，无可见 UI）。
-              GrowthTracker 用了 useSearchParams，必须包 Suspense，否则静态生成
-              /404 时报 missing-suspense-with-csr-bailout（2026-11-10 构建实测）。
+              GrowthTracker 已是 ssr:false 的 dynamic 组件（见 shell-background），
+              服务端恒为 null，根本不会触发 missing-suspense-with-csr-bailout
+              （2026-11-10 那条实测针对的是服务端渲染的版本）；这里的 Suspense 包裹
+              纯属多余，却同样在产物里留一个流式洞。去掉包裹，行为不变（水合后照常挂载）。
               首页「设为首页」引导条已移到 {children} 之前（见上），不在此处。 */}
-          <Suspense fallback={null}>
-            <GrowthTracker />
-          </Suspense>
+          <GrowthTracker />
         </ThemeProvider>
       </body>
     </html>

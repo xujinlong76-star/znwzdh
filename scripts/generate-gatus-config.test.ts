@@ -285,7 +285,8 @@ describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
       expect(report.total).toBe(1636);
       expect(report.https).toBe(1632);
       expect(report.http).toBe(4);
-      expect(report.groups).toBe(18);
+      // 2026-12-07 注册表重构 19 根→14 根：导航一级组 18→14
+      expect(report.groups).toBe(14);
       expect(report.withCertificateCondition).toBe(1632);
       expect(report.withDomainCondition).toBe(1636);
       expect(report.loose).toBe(0);

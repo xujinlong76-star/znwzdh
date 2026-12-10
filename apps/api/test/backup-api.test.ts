@@ -75,12 +75,15 @@ describe("Dimension 2: Data Sovereignty & Backup API", () => {
     expect(res.headers["content-disposition"]).toContain(".nhbak.json");
 
     const backup = JSON.parse(res.body);
-    expect(backup.version).toBe("1.0");
+    // P1-5 线A：导出升级为 v2 信封（明文头 counts + 载荷哈希），断言随新行为改写
+    expect(backup.schemaVersion).toBe(2);
     expect(backup.generator).toContain("山羊胡");
-    expect(backup.stats.categoryCount).toBeGreaterThanOrEqual(1);
-    expect(backup.stats.siteCount).toBeGreaterThanOrEqual(1);
-    expect(backup.categories.some((c: any) => c.title === "云原生与架构")).toBe(true);
-    expect(backup.sites.some((s: any) => s.title === "Kubernetes 官方文档")).toBe(true);
+    expect(backup.payloadSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(backup.counts.categories).toBeGreaterThanOrEqual(1);
+    expect(backup.counts.sites).toBeGreaterThanOrEqual(1);
+    expect(backup.counts.sites).toBe(backup.payload.sites.length);
+    expect(backup.payload.categories.some((c: any) => c.title === "云原生与架构")).toBe(true);
+    expect(backup.payload.sites.some((s: any) => s.title === "Kubernetes 官方文档")).toBe(true);
   });
 
   it("POST /api/backup/restore 应支持从冷备包幂等恢复数据", async () => {

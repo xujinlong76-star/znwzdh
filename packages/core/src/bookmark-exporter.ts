@@ -122,13 +122,16 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
 }
 
 /**
- * 打包 NavHub 全量冷备 JSON 字符串
+ * 冷备载荷（信封 v2 的 payload / v1 包的 categories+sites 本体）。
+ *
+ * 抽出来是为了让 v1 打包与 v2 信封共用同一份字段映射：两处各写一份
+ * map，字段口径迟早分叉（v1 带了某字段、v2 没带，恢复结果就不同）。
  */
-export function exportNavHubBackup(categories: Category[], sites: Site[]): string {
-  const backup: NavHubColdBackup = {
-    version: "1.0",
-    generator: "山羊胡 2026 Sovereign Backup Engine",
-    exportedAt: Date.now(),
+export function buildColdBackupPayload(
+  categories: Category[],
+  sites: Site[],
+): { categories: NavHubColdBackup["categories"]; sites: NavHubColdBackup["sites"] } {
+  return {
     categories: categories.map((c) => ({
       id: c.id,
       title: c.title,
@@ -147,6 +150,23 @@ export function exportNavHubBackup(categories: Category[], sites: Site[]): strin
       enabled: s.enabled,
       createdAt: s.createdAt,
     })),
+  };
+}
+
+/**
+ * 打包 NavHub 全量冷备 JSON 字符串（v1 旧格式）。
+ *
+ * 保留给兼容场景（旧工具链/测试夹具）；新导出走 backup-envelope.ts 的
+ * v2 信封（带完整性哈希与可选加密），恢复端双版本兼容。
+ */
+export function exportNavHubBackup(categories: Category[], sites: Site[]): string {
+  const payload = buildColdBackupPayload(categories, sites);
+  const backup: NavHubColdBackup = {
+    version: "1.0",
+    generator: "山羊胡 2026 Sovereign Backup Engine",
+    exportedAt: Date.now(),
+    categories: payload.categories,
+    sites: payload.sites,
     stats: {
       categoryCount: categories.length,
       siteCount: sites.length,

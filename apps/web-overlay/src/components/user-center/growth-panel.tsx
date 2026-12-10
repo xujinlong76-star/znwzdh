@@ -103,7 +103,9 @@ export type IdlePlaygroundComponent = ComponentType<{
 
 const TIER_ICONS = { paw: PawPrint, bell: Bell, fish: Fish, crown: Crown } as const
 
-type GrowthTabId = 'today' | 'tasks' | 'idle' | 'season' | 'badges' | 'guide'
+// 「今日与任务」Tab 的 id 是 tasks（内容区与 compact 判定同用）：曾误用 today
+// 作默认态而 Tab 列表里是 tasks，点回该 Tab 后内容区空白、Hero 不恢复（round9 实证）
+type GrowthTabId = 'tasks' | 'idle' | 'season' | 'badges' | 'guide'
 type BadgeFilter = 'all' | 'earned' | 'locked'
 
 /** 按累计 XP 从 levelConfigs.json 解析当前/下一级（唯一等级数据源，不另抄阈值与头衔）。 */
@@ -220,7 +222,7 @@ function MetricHelpTip({
 export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlaygroundComponent }) {
   const searchParams = useSearchParams()
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
-  const [activeTab, setActiveTab] = useState<GrowthTabId>('today')
+  const [activeTab, setActiveTab] = useState<GrowthTabId>('tasks')
   const [badgeFilter, setBadgeFilter] = useState<BadgeFilter>('all')
   const [autoOpenChestToken, setAutoOpenChestToken] = useState<number>(0)
   const [chestMsg, setChestMsg] = useState<string | null>(null)
@@ -301,7 +303,7 @@ export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlayground
 
   // Hero 展开热力图：热力图只在 today Tab 渲染，先切 Tab、等一帧后再滚动定位
   const handleExpandHeatmap = useCallback(() => {
-    setActiveTab('today')
+    setActiveTab('tasks')
     window.setTimeout(() => {
       heatmapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }, 60)
@@ -434,9 +436,12 @@ export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlayground
   ]
 
   return (
-    <div className="space-y-4">
+    // 首屏压缩（round9 E2E Case1 实证：新手卡 y=376.8 > 360 上限）：
+    // 根间距 space-y-4→3、挂机注脚与 Tab 纵向留白各收 4px、Hero lg 纵向
+    // 留白收 4px，合计上移约 24px；内容与字号一字不删
+    <div className="space-y-3">
       <GrowthHeroBar
-        compact={activeTab !== 'today'}
+        compact={activeTab !== 'tasks'}
         currentLevel={currentLevel}
         nextLevel={nextLevel}
         currentXp={profile.totalXp}
@@ -446,7 +451,7 @@ export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlayground
       />
 
             {/* 右侧无上限专注挂机微注脚 + 直达挂机乐园 + 无障碍 ? Tooltip */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-background/70 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-background/70 px-2.5 py-1 text-[11px] text-muted-foreground">
               <button
                 type="button"
                 onClick={() => setActiveTab('idle')}
@@ -517,7 +522,7 @@ export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlayground
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveTab(id)}
               className={cn(
-                'inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors',
+                'inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-1.5 text-xs font-medium transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected
                   ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
@@ -544,7 +549,7 @@ export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlayground
       </div>
 
       {/* 标签内容区 */}
-      {activeTab === 'today' && (
+      {activeTab === 'tasks' && (
         <div className="space-y-4">
           <TodayAndTasksView
             currentOnboardingDay={rookie.chainDay}

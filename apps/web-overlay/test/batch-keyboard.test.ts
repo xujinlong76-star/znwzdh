@@ -417,7 +417,8 @@ describe('源码守卫：只挂首页与收藏页，别处不动', () => {
     expect(card).toContain("action?.kind === 'toggle-focused'")
     // 11b：Delete/Backspace 在多选态已是批量移除（带撤销），卡片级不再吞掉、不再 toast；
     // 非 toggle-focused 的 kind 一律直接 return，不拦冒泡，window 层执行批量移除。
-    expect(card).toContain('batch-remove')
+    // 'batch-remove' 字面量只在卡片注释里（假绿）；改钉批量态解析调用。
+    expect(card).toContain("inBatchMode: true")
     expect(card).not.toContain("action?.kind === 'ignore'")
     expect(card).not.toContain('多选模式下键盘移除暂不支持')
     expect(card).toContain('选择站点：${item.title}，按空格切换选中')

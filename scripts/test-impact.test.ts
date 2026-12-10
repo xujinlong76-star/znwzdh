@@ -282,6 +282,10 @@ describe("CLI：--why / --diff", () => {
       const out = execFileSync(process.execPath, ["scripts/test-impact.mjs", ...args], {
         cwd: ROOT,
         encoding: "utf8",
+        // 同步子进程带超时：execFileSync 阻塞事件循环，vitest testTimeout 的
+        // 定时器救不了同步挂起；无超时时子进程卡死会静默吃满 CI 作业上限
+        // （2026-12-10 #578 覆盖率作业实证）。超时抛错走下方 catch 记 status。
+        timeout: 120_000,
         stdio: ["ignore", "pipe", "pipe"],
       });
       return { status: 0, out };

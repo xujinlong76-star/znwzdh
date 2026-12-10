@@ -38,12 +38,14 @@ import {
  */
 
 function resolveBaseUrl(): string | undefined {
+  // 无显式覆盖时返回 undefined，走 Playwright 配置的 baseURL（相对路径）。
+  // 曾回落写死 http://localhost:3005：CI 与本地 E2E 栈都在 :3000，
+  // goto 直接 ERR_CONNECTION_REFUSED（2026-12-09 门槛①复现）。
   return (
     process.env.BASE_URL ||
     process.env.PLAYWRIGHT_TEST_BASE_URL ||
     process.env.PLAYWRIGHT_BASE_URL ||
-    (process.env.NAVHUB_WEB_PORT ? `http://localhost:${process.env.NAVHUB_WEB_PORT}` : undefined) ||
-    'http://localhost:3005'
+    (process.env.NAVHUB_WEB_PORT ? `http://localhost:${process.env.NAVHUB_WEB_PORT}` : undefined)
   )
 }
 
@@ -80,8 +82,14 @@ const TRAVERSAL_TIMEOUT_MS = 180_000
 
 /** 可见 + boundingBox 非空，否则后续几何断言无意义。 */
 async function requireBox(locator: Locator) {
-  await expect(locator).toBeVisible()
-  const box = await locator.boundingBox()
+  // 客户端导航后 Next 会把旧页保留在 DOM 里（display:none 的离屏树，
+  // 2026-12-09 门槛①实测：旧 uc-topbar 高度 0、display:none 长期驻留），
+  // 同名锚点 DOM 数恒为 2。巡检要验的是「用户只看到一条顶栏」：
+  // 先等可见匹配收敛为 1 再量框，断言面不变（单可见顶栏 + 框稳定）。
+  const visible = locator.filter({ visible: true })
+  await expect(visible).toHaveCount(1)
+  await expect(visible).toBeVisible()
+  const box = await visible.boundingBox()
   expect(box).not.toBeNull()
   return box!
 }
@@ -135,10 +143,9 @@ test.describe('用户中心跨页一致性巡检', () => {
 
         // B. 一级导航激活态精准：顶栏 nav 内 aria-current="page" 唯一，且命中当前项
         await expect(topbar.locator('nav [aria-current="page"]')).toHaveCount(1)
-        await expect(page.getByTestId(`uc-nav-${item.key}`)).toHaveAttribute(
-          'aria-current',
-          'page',
-        )
+        await expect(
+          page.getByTestId(`uc-nav-${item.key}`).filter({ visible: true }),
+        ).toHaveAttribute('aria-current', 'page')
 
         // C. 无冗余返回链接：全页 uc-back-home 恰好 1 个，主容器内「返回用户中心」链接为 0
         await expect(page.getByTestId('uc-back-home')).toHaveCount(1)
@@ -185,16 +192,16 @@ test.describe('用户中心跨页一致性巡检', () => {
       const initialTopbarBox = await requireBox(page.getByTestId('uc-topbar'))
 
       for (const item of USER_CENTER_NAV_ITEMS) {
-        await page.getByTestId(`uc-nav-${item.key}`).click()
+        await page.getByTestId(`uc-nav-${item.key}`).filter({ visible: true }).click()
         await page.waitForURL(
           (url) => stripTrailingSlash(url.pathname) === item.href,
           { timeout: 30_000 },
         )
-        await expect(page.getByTestId('uc-topbar')).toBeVisible()
-        await expect(page.getByTestId(`uc-nav-${item.key}`)).toHaveAttribute(
-          'aria-current',
-          'page',
-        )
+        await expect(page.getByTestId('uc-topbar').filter({ visible: true })).toHaveCount(1)
+        await expect(page.getByTestId('uc-topbar').filter({ visible: true })).toBeVisible()
+        await expect(
+          page.getByTestId(`uc-nav-${item.key}`).filter({ visible: true }),
+        ).toHaveAttribute('aria-current', 'page')
         const topbarBox = await requireBox(page.getByTestId('uc-topbar'))
         expect(Math.abs(topbarBox.height - initialTopbarBox.height)).toBeLessThanOrEqual(
           TOPBAR_HEIGHT_TOLERANCE,

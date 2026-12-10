@@ -8,7 +8,10 @@
  * 改动成本高于收益；这里只 import 它的导出，不修改它。
  *
  * 与中枢的分工（见 apps/api/src/routes/copilot.ts streamCopilotReply）：
- *   - 帧只有三种：delta / reasoning / done；
+ *   - 帧协议共四种（core 单一事实源 COPILOT_FRAME_TYPES）：delta /
+ *     reasoning / segment / done；Copilot 中枢只下发 delta / reasoning /
+ *     done，segment 是 ask（问问我的收藏）专属的已校验段帧，本客户端
+ *     显式忽略（见分发处），终稿仍以 done 为准；
  *   - `done` 带的是**引用校验之后的权威终稿**：模型编造的链接会在服务端被降级成
  *     纯文本，逐段拼出来的草稿并没有经过这一道，所以草稿永远以 done 为准整体覆盖；
  *   - 额度用尽 / 未配置模型这两类降级**不开流**（没有逐段内容可推），回一次性 JSON，
@@ -175,6 +178,11 @@ export async function streamCopilotChat(
           options.onDelta?.(frame.text)
         } else if (frame?.type === 'reasoning' && typeof frame.text === 'string') {
           options.onReasoning?.(frame.text)
+        } else if (frame?.type === 'segment') {
+          // segment 是 ask 专属帧（服务端已校验的答案段，ask-client 消费）：
+          // Copilot 中枢不下发、抽屉不渲染。显式忽略而不是当未知帧静默
+          // 吞掉——协议新增类型必须在每个消费端有明确处置，终稿仍以
+          // done 为准（与旧客户端丢弃 segment 退化为「只等 done」一致）。
         } else if (frame?.type === 'done') {
           // 第一个 done 即权威终稿：同一缓冲里后续再出现的 delta / 第二个 done
           // 一律丢弃（协议上服务端只发一个；重复只可能是代理或上游串帧）

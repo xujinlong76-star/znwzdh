@@ -73,11 +73,34 @@ function redact(text) {
   return key ? String(text).split(key).join("<key>") : String(text);
 }
 
+// 有界读响应文本：上限 maxBytes，超限截断（SSRF-27）。
+async function readLimitedText(res, maxBytes) {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); break; }
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+  } finally { reader.releaseLock(); }
+  return out;
+}
+
 // 抓 URL 文本：带超时，超时或连接失败抛错并说明原因；非 2xx 抛错
 async function fetchText(url, init) {
   let res;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    // 默认不跟随重定向：key 在 URL 路径里（{base}/{key}.txt），跟随会把凭据原文
+    // 送到重定向目标；key 校验必须用规范 URL 直取，3xx 直接按失败报。调用方
+    // 可在 init 里显式传 redirect: 'follow' 覆盖（如 sitemap，无凭据在 URL 里）。
+    res = await fetch(url, { redirect: 'manual', ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     // 超时/连接失败原本只报 "This operation was aborted"，读不出是慢还是断
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
@@ -86,7 +109,7 @@ async function fetchText(url, init) {
     throw error;
   }
   if (!res.ok) throw new Error(`${redact(url)} → HTTP ${res.status}`);
-  return res.text();
+  return readLimitedText(res, 64 * 1024);
 }
 
 console.log(`IndexNow · host=${host} · endpoint=${endpoint}${dryRun ? " · DRY RUN" : ""}`);
@@ -109,7 +132,7 @@ if (!dryRun && !skipKeyCheck) {
 
 let urls;
 try {
-  const sitemap = await fetchText(sitemapUrl);
+  const sitemap = await fetchText(sitemapUrl, { redirect: 'follow' });
   urls = [...sitemap.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)]
     .map((m) => decodeXml(m[1]).trim())
     .filter((raw) => {

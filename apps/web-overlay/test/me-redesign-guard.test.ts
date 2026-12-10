@@ -76,16 +76,21 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(entries).toContain('grid gap-3 md:grid-cols-2')
   })
 
-  // 2026-11-30 组装线：分段控制器改下划线式、默认 Tab id 由 'tasks' 改为 'today'、
-  // 里程碑预告大卡已删（升级提示只剩 Hero 内一行）；徽章网格与热力图断言不变。
+  // 2026-11-30 组装线：分段控制器改下划线式、里程碑预告大卡已删
+  // （升级提示只剩 Hero 内一行）；徽章网格与热力图断言不变。
+  // 2026-12-07 round9：默认 Tab id 与 Tab 列表统一为 'tasks'（'today'
+  // 默认态与列表 id 不一致致点回后内容空白，属产品 bug 修复）。
   it('成长中心采用下划线式 4 标签、Hero 折叠、3 列 33 徽章零孤儿卡、筛选置顶与自适应 4/16 周热力图', () => {
     const panel = read('src/components/user-center/growth-panel.tsx')
     expect(panel).toContain('role="tablist"')
     expect(panel).toContain('border-b-2')
-    expect(panel).toContain("compact={activeTab !== 'today'}")
+    // 「今日与任务」Tab id 为 tasks（曾误用 today 作默认态而 Tab 列表是
+    // tasks，点回后内容空白；round9 统一为 tasks，断言随新行为改写）
+    expect(panel).toContain("compact={activeTab !== 'tasks'}")
     expect(panel).not.toContain('data-growth-segmented-control="true"')
     expect(panel).not.toContain('data-next-milestone-card')
-    expect(panel).toContain("activeTab === 'today'")
+    expect(panel).toContain("activeTab === 'tasks'")
+    expect(panel).not.toContain("activeTab === 'today'")
     expect(panel).toContain("activeTab === 'season'")
     expect(panel).toContain("activeTab === 'badges'")
     expect(panel).toContain("activeTab === 'guide'")

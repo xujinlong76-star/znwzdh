@@ -1,7 +1,7 @@
 /**
  * 分类排序回填（分类与知名度数据线，2026-12-02）。
  *
- * 背景：categories.sort 历史上混着三套量纲——注册表播种写叶子 1..n/根 1..19、
+ * 背景：categories.sort 历史上混着三套量纲——注册表播种写叶子 1..n/根 1..14、
  * 基线导入写全局递增计数、手工调整写任意值；快照投影按 sort ASC 排，
  * 量纲不一致时根与叶、叶与叶之间的相对顺序全靠巧合。
  *
@@ -46,7 +46,7 @@ export interface CategorySortApplyResult {
   rollback: CategorySortRollbackRow[];
 }
 
-/** 非注册表类目尾量纲基数：注册表量纲上限为根 sort×1000+叶序（≤约 19025），
+/** 非注册表类目尾量纲基数：注册表量纲上限为根 sort×1000+叶序（≤约 14031），
  *  尾量纲取 1,000,001 起，与注册表量纲留足间隔。 */
 export const NON_REGISTRY_TAIL_BASE = 1_000_000;
 

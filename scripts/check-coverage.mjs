@@ -5,6 +5,7 @@
  * 定位：覆盖率棘轮的判定者。阈值单一事实源为仓库根 coverage-thresholds.json
  * （docs/TESTING-STRATEGY.md §3.2）。2026-12-03 棘轮重启（W3/W5 逾期补课）后
  * 判定面共四层，任一层低于阈值即 exit 1 并逐条打 ::error::：
+ * 另：A/B/C 层余量 <1pp 的项打 ::warning:: 近线预警（只打印不 fail，N3）：
  *   A. 全局 floor（api+packages 口径，与 W1 基线可比）；
  *   B. 分区域 floor（api/core/store/ai/mcp + web=overlay 自研前端）；
  *   C. criticalFiles 逐文件 floor（安全/数据边界文件，enforced 后单独设防）；
@@ -267,12 +268,23 @@ if (thresholdsPath) {
   const keymap = { lines: "lines", functions: "functions", branches: "branches", statements: "lines" };
   const fail = (name, actual, min) => failures.push(`${name} ${pct(actual)} < floor ${pct(min)}`);
 
+  // 近线预警（N3/R3-31）：A/B/C 层余量 <1pp 的项只打印 ::warning::，绝不进
+  // failures、绝不改判定。先跑 2 周观察噪音；scenes.ts 行 floor 100% 时任何
+  // 新增未覆盖行即红，预警无缓冲，改动前请先看本行输出。
+  const NEAR_PP = 1;
+  const near = [];
+  const nearCheck = (name, actual, min) => {
+    const margin = actual - min;
+    if (margin >= 0 && margin < NEAR_PP) near.push(`${name} ${pct(actual)} 距 floor ${pct(min)} 仅 ${margin.toFixed(2)}pp`);
+  };
+
   // A. 全局 floor（api+packages 口径）
   if (t.global) {
     for (const [k, min] of Object.entries(t.global)) {
       if (typeof min !== "number" || !keymap[k]) continue;
       const actual = ratio(globalOf(keymap[k]));
       if (actual < min) fail(`全局 ${k}`, actual, min);
+      else nearCheck(`全局 ${k}`, actual, min);
     }
   }
   // B. 分区域 floor
@@ -284,6 +296,7 @@ if (thresholdsPath) {
         if (typeof min !== "number" || !keymap[k]) continue;
         const actual = ratio(row[keymap[k]]);
         if (actual < min) fail(`区域 ${area} ${k}`, actual, min);
+        else nearCheck(`区域 ${area} ${k}`, actual, min);
       }
     }
   }
@@ -299,12 +312,17 @@ if (thresholdsPath) {
         if (typeof min !== "number" || !keymap[k]) continue;
         const actual = ratio(data[keymap[k]] ?? { total: 0, covered: 0 });
         if (actual < min) fail(`criticalFiles ${p} ${k}`, actual, min);
+        else nearCheck(`criticalFiles ${p} ${k}`, actual, min);
       }
     }
   }
   // D. patch 覆盖 + 新增零覆盖文件拦截
   if (t.patch?.enabled || t.requireCoveredNew?.enabled) {
     runPatchLayer(t, fail);
+  }
+  if (near.length > 0) {
+    for (const w of near) console.log(`::warning::[coverage] 近线预警：${w}`);
+    console.log(`[coverage] 近线预警 ${near.length} 项（余量 <${NEAR_PP}pp，只打印不 fail）`);
   }
   console.log(`[coverage] 阈值来源：${thresholdsPath}（stage=${t.stage ?? "未标注"}）`);
 }

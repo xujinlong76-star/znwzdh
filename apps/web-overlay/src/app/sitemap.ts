@@ -195,7 +195,13 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
 
   // 四路内容数据全线失败：抛错让 ISR 保留上次的好版本（文件头第 4 条），
   // 不把「只有静态页」的降级清单缓存下来冒充全站地图。
+  // 例外：生产构建期预渲染没有「上次的好版本」，抛错会直接杀掉整个
+  // build（round19 ISR 抽查实证：CI 自建预览时中枢未就绪）。构建期
+  // 先产出静态页清单占位，cacheLife 300s 后运行时后台刷新自愈补全。
   if (sites === null && tags === null && categories === null && collections === null) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      return staticEntries(origin)
+    }
     throw new Error('sitemap: 中枢四路内容数据全部取数失败，保留上次生成的版本')
   }
 

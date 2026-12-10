@@ -18,7 +18,14 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { signIdentity, verifyIdentitySignature } from "../src/identity-signature.ts";
+import {
+  canonicalizeIdentityForSignature,
+  signIdentity,
+  signIdentityV2,
+  signIdentityV3,
+  verifyIdentitySignature,
+} from "../src/identity-signature.ts";
+import { createHmac } from "node:crypto";
 
 const SECRET = "test-secret-please-rotate";
 /** 与 apps/web-overlay/test/hub-identity-signature.test.ts 共用同一向量：两侧实现必须一致 */
@@ -74,6 +81,57 @@ describe("identity-signature：纯函数", () => {
     expect(verifyIdentitySignature(SECRET, "github:alice", VECTOR_ALICE)).toBe(true);
     expect(verifyIdentitySignature(SECRET, "github:alice", VECTOR_ALICE.toUpperCase())).toBe(true);
     expect(verifyIdentitySignature(SECRET, "github:alice", "  " + VECTOR_ALICE + " ")).toBe(true);
+  });
+
+  it("规范化：已知形态逐字节等价放行，签名值与历史 HMAC 一致（CodeQL 第四轮）", () => {
+    const known = [
+      "$navhub:administrators",
+      "credentials:123e4567-e89b-12d3-a456-426614174000",
+      "credentials:admin",
+      "github:424242",
+      "github:alice",
+      "user:123e4567-e89b-12d3-a456-426614174000",
+      "anon-42",
+      "anon-22222222-2222-2222-2222-222222222222",
+      "123e4567-e89b-12d3-a456-426614174000",
+      "admin",
+      "user-1",
+      "u".repeat(64),
+      "alice@example.com",
+    ];
+    for (const identity of known) {
+      expect(canonicalizeIdentityForSignature(identity), identity).toBe(identity);
+      // 合法身份的签名与规范化前的历史实现逐字节一致（BFF 无需改动）
+      const legacy = createHmac("sha256", SECRET).update(identity, "utf8").digest("hex");
+      expect(signIdentity(SECRET, identity), identity).toBe(legacy);
+      expect(verifyIdentitySignature(SECRET, identity, legacy), identity).toBe(true);
+    }
+  });
+
+  it("规范化：形态未知拒绝签名（空串）且验签恒 false", () => {
+    const unknown = [
+      "",
+      "a b",
+      "github:alice\n",
+      "a/b",
+      "张三",
+      "github:",
+      ":alice",
+      "GitHub:alice",
+      "a'b",
+      'a"b',
+      "a".repeat(129),
+      "credentials:bad id",
+      "$navhub:other",
+    ];
+    for (const identity of unknown) {
+      expect(canonicalizeIdentityForSignature(identity), JSON.stringify(identity)).toBeNull();
+      expect(signIdentity(SECRET, identity), JSON.stringify(identity)).toBe("");
+      expect(signIdentityV2(SECRET, identity, 1_700_000_000, "nonce-0123456789abcdef"), JSON.stringify(identity)).toBe("");
+      expect(signIdentityV3(SECRET, identity, 1_700_000_000, "nonce-0123456789abcdef", "user"), JSON.stringify(identity)).toBe("");
+      const forged = createHmac("sha256", SECRET).update(identity, "utf8").digest("hex");
+      expect(verifyIdentitySignature(SECRET, identity, forged), JSON.stringify(identity)).toBe(false);
+    }
   });
 
   it("拒绝：换密钥 / 换身份 / 空值 / 截断值", () => {

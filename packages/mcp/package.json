@@ -7,6 +7,14 @@
     ".": {
       "types": "./src/tools.ts",
       "default": "./src/tools.ts"
+    },
+    "./handlers": {
+      "types": "./src/handlers.ts",
+      "default": "./src/handlers.ts"
+    },
+    "./mcp-server": {
+      "types": "./src/mcp-server.ts",
+      "default": "./src/mcp-server.ts"
     }
   },
   "scripts": {
@@ -20,6 +28,7 @@
     "@navhub/ai": "workspace:*",
     "zod": "^4.6.7"
   },
+  "//devDependencies:@navhub/api": "仅测试用：packages/mcp/test/*.test.ts 用 createContext/loadConfig 搭真实 AppContext 做工具端到端；运行时无反向依赖（src 只 import @navhub/store/@navhub/ai/@navhub/core，见 src/host-context.ts McpHostContext 注入；边界门禁 no-reverse-dependency 亦禁 packages→@navhub/api）。",
   "devDependencies": {
     "@navhub/api": "workspace:*",
     "typescript": "5.9.3"

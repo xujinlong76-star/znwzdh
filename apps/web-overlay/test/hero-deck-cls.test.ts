@@ -23,10 +23,13 @@ describe("首屏展板已小窗化：必须按需懒加载，零首屏水合跳�
   it("WidgetBoxDialog 与 PinnedCornerWidgets 均为 ssr: false 按需懒加载", () => {
     const src = overlaySource("src/components/navigation-content.tsx");
     expect(src).not.toContain("<HomeHeroDeck />");
+    // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
+    // 懒加载行为本身未变；定义锚点改读 lazy 桶。
+    const lazy = overlaySource("src/components/navigation-content-lazy.tsx");
     for (const sym of ["const WidgetBoxDialog = dynamic(", "const PinnedCornerWidgets = dynamic("]) {
-      const start = src.indexOf(sym);
+      const start = lazy.indexOf(sym);
       expect(start, `缺少 ${sym}`).toBeGreaterThan(-1);
-      const block = src.slice(start, src.indexOf("\n)", start) + 2);
+      const block = lazy.slice(start, lazy.indexOf("\n)", start) + 2);
       expect(block).toContain("ssr: false");
     }
   });

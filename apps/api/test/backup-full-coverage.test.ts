@@ -68,10 +68,11 @@ describe("备份/书签导出必须覆盖全库（不受 listSites 默认 100 �
     const res = await app.inject({ method: "GET", url: "/api/export/backup.json" });
     expect(res.statusCode).toBe(200);
     const backup = res.json();
-    expect(backup.sites).toHaveLength(TOTAL_SITES);
-    expect(backup.stats.siteCount).toBe(TOTAL_SITES);
+    // P1-5 线A：v2 信封，站点在 payload.sites，计数在明文头 counts
+    expect(backup.payload.sites).toHaveLength(TOTAL_SITES);
+    expect(backup.counts.sites).toBe(TOTAL_SITES);
     // 第 101 条之后的站点必须在（按 sort 排序时它们正是被截掉的那批）
-    expect(backup.sites.some((s: any) => s.url === "https://cover-129.example.com")).toBe(true);
+    expect(backup.payload.sites.some((s: any) => s.url === "https://cover-129.example.com")).toBe(true);
   });
 
   it("GET /api/export/bookmarks.html 导出全部书签", async () => {

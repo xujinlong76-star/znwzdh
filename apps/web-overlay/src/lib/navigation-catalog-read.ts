@@ -41,7 +41,12 @@
  *     revalidateFromEnv 的纪律一致）。
  */
 
-import { getFileContent, getFileContentWithStatus } from "@/lib/github";
+import {
+  getFileContent,
+  getFileContentFresh,
+  getFileContentFreshWithStatus,
+  getFileContentWithStatus,
+} from "@/lib/github";
 import {
   NAVIGATION_DOC_PATH,
   NAVIGATION_INDEX_PATH,
@@ -153,8 +158,9 @@ async function readShardPage(
   shardPath: string,
   categoryId: string,
   sourceVersion: number,
+  fresh = false,
 ): Promise<NavigationItem | null> {
-  const raw = (await getFileContent(shardPath)) as {
+  const raw = (await (fresh ? getFileContentFresh(shardPath) : getFileContent(shardPath))) as {
     kind?: unknown;
     sourceVersion?: unknown;
     categoryId?: unknown;
@@ -174,10 +180,11 @@ async function readShardPage(
 async function readCategory(
   entry: NavigationIndexCategory,
   sourceVersion: number,
+  fresh = false,
 ): Promise<NavigationItem | null> {
   const pages: NavigationItem[] = [];
   for (const shardPath of entry.shardPaths) {
-    const page = await readShardPage(shardPath, entry.id, sourceVersion);
+    const page = await readShardPage(shardPath, entry.id, sourceVersion, fresh);
     if (!page) return null;
     pages.push(page);
   }
@@ -218,16 +225,18 @@ export interface NavigationCatalogLoad {
 }
 
 // 整包读导航文档：返回整包模式与是否降级
-async function loadWholeDoc(): Promise<NavigationCatalogLoad> {
-  const { data, degraded } = await getFileContentWithStatus<NavigationData>(NAVIGATION_DOC_PATH);
+async function loadWholeDoc(fresh = false): Promise<NavigationCatalogLoad> {
+  const { data, degraded } = fresh
+    ? await getFileContentFreshWithStatus<NavigationData>(NAVIGATION_DOC_PATH)
+    : await getFileContentWithStatus<NavigationData>(NAVIGATION_DOC_PATH);
   const usable = !!data && Array.isArray((data as NavigationData).navigationItems);
   return { data, mode: "doc", sourceVersion: null, degraded: degraded || !usable };
 }
 
 // 回落整包读：记一条原因日志后整包读并标记降级
-function fallback(reason: string): Promise<NavigationCatalogLoad> {
+function fallback(reason: string, fresh = false): Promise<NavigationCatalogLoad> {
   console.info("[navigation-read] 回落整包读：" + reason);
-  return loadWholeDoc().then((load) => ({ ...load, degraded: true }));
+  return loadWholeDoc(fresh).then((load) => ({ ...load, degraded: true }));
 }
 
 /**
@@ -235,23 +244,28 @@ function fallback(reason: string): Promise<NavigationCatalogLoad> {
  * （分片里存的是瘦身后的分类对象本体，replacementHistory 随 index 走）；
  * 任何校验不过回落整包并标记 degraded。
  */
-export async function loadNavigationCatalog(): Promise<NavigationCatalogLoad> {
-  if (navigationReadMode() === "doc") return loadWholeDoc();
+export async function loadNavigationCatalog(
+  opts: { fresh?: boolean } = {},
+): Promise<NavigationCatalogLoad> {
+  const fresh = opts.fresh === true;
+  if (navigationReadMode() === "doc") return loadWholeDoc(fresh);
 
-  const index = parseIndex(await getFileContent(NAVIGATION_INDEX_PATH));
-  if (!index) return fallback("分片索引缺失或形状不对（中枢尚未派生/已删除）");
+  const index = parseIndex(
+    await (fresh ? getFileContentFresh(NAVIGATION_INDEX_PATH) : getFileContent(NAVIGATION_INDEX_PATH)),
+  );
+  if (!index) return fallback("分片索引缺失或形状不对（中枢尚未派生/已删除）", fresh);
 
   const categories = await Promise.all(
-    index.categories.map((entry) => readCategory(entry, index.sourceVersion)),
+    index.categories.map((entry) => readCategory(entry, index.sourceVersion, fresh)),
   );
   const badAt = categories.findIndex((c) => c === null);
   if (badAt >= 0) {
-    return fallback("分片校验未过（分类 " + index.categories[badAt].id + "：缺失/版本或条数不一致）");
+    return fallback("分片校验未过（分类 " + index.categories[badAt].id + "：缺失/版本或条数不一致）", fresh);
   }
   const assembled = categories as NavigationItem[];
   const total = assembled.reduce((acc, c) => acc + countCategoryItems(c), 0);
   if (total !== index.totalItems) {
-    return fallback("分片总条数 " + total + " 与索引登记 " + index.totalItems + " 不一致");
+    return fallback("分片总条数 " + total + " 与索引登记 " + index.totalItems + " 不一致", fresh);
   }
   return {
     data: {
@@ -382,6 +396,12 @@ export async function repairCatalogWithDoc(
   const present = new Set(load.data.navigationItems.map((c) => c.id));
   const missingRoots = CATEGORY_REGISTRY_ROOT_SLUGS.filter((slug) => !present.has(registryId(slug)));
   if (missingRoots.length === 0) return load;
+  // 补回只针对「权威树新加了个把根、库种子还没跟上」的滞后（短剧分支
+  // 实证缺 1 根）。缺根过半说明这份分片目录本身就是子集目录（如测试
+  // 单分类播种、运营刻意下线的精简目录），整包补回会把已下线分类
+  // 全部复活、与目录意图相悖（2026-12-09 CI 实证：单分类播种被补回
+  // 全量基线，空态分支永不触发）。子集目录原样返回。
+  if (missingRoots.length > 2) return load;
   const doc = await loadNavigationDoc();
   if (!doc) return load;
   const merged = [...load.data.navigationItems];

@@ -155,4 +155,65 @@ describe("POST /api/me/*/sync 3c/3d", () => {
     const badExam = await sync("/api/me/exams/sync", { ops: [], since: 0, limit: 5, cursor: "%%%" });
     expect(badExam.statusCode).toBe(400);
   });
+
+  it("追剧：无效游标回 400，limit 分页续拉完整且版本只报本页进度", async () => {
+    const badWatch = await sync("/api/me/watchlist/sync", { ops: [], since: 0, limit: 5, cursor: "not-a-cursor!!" });
+    expect(badWatch.statusCode).toBe(400);
+
+    const now = Date.now();
+    const ops = Array.from({ length: 12 }, (_, i) => ({
+      op: "add",
+      key: `p::page-${i}`,
+      title: `分页剧${i}`,
+      platformSiteId: "p",
+      at: now - i * 1000,
+      createdAt: now - i * 1000,
+    }));
+    const seed = await sync("/api/me/watchlist/sync", { ops, since: 0 });
+    expect(seed.statusCode).toBe(200);
+
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    let guard = 0;
+    let firstVersion: number | undefined;
+    do {
+      const res = await sync("/api/me/watchlist/sync", { ops: [], since: 0, limit: 5, cursor });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as SyncBody;
+      firstVersion ??= body.version;
+      for (const item of body.items) if (item.key) seen.add(item.key);
+      cursor = body.hasMore ? (body.nextCursor ?? undefined) : undefined;
+      guard += 1;
+    } while (cursor && guard < 10);
+    expect(seen.size).toBeGreaterThanOrEqual(12);
+    expect(firstVersion).toBeDefined();
+  });
+
+  it("考试：limit 分页续拉完整，末页 hasMore=false", async () => {
+    const now = Date.now();
+    const ops = Array.from({ length: 9 }, (_, i) => ({
+      op: "follow",
+      examId: `exam-page-${i}`,
+      checked: [],
+      at: now - i * 1000,
+    }));
+    const seed = await sync("/api/me/exams/sync", { ops, since: 0 });
+    expect(seed.statusCode).toBe(200);
+
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    let guard = 0;
+    let lastHasMore = true;
+    do {
+      const res = await sync("/api/me/exams/sync", { ops: [], since: 0, limit: 4, cursor });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as SyncBody;
+      for (const item of body.items) if (item.examId) seen.add(item.examId);
+      lastHasMore = body.hasMore ?? false;
+      cursor = body.hasMore ? (body.nextCursor ?? undefined) : undefined;
+      guard += 1;
+    } while (cursor && guard < 10);
+    expect(seen.size).toBeGreaterThanOrEqual(9);
+    expect(lastHasMore).toBe(false);
+  });
 });

@@ -2424,18 +2424,12 @@ export class JobRunner {
     if (plan.domains) {
       domainCounts = await this.ctx.repo.restoreBackupDomains(
         {
-          version: "1.1",
-          generator: "山羊胡 2026 Sovereign Backup Engine",
-          exportedAt: 0,
-          categories: [],
-          sites: [],
           relations: (plan.domains.relations ?? []) as never,
           tags: (plan.domains.tags ?? []) as never,
           tagAliases: (plan.domains.tagAliases ?? []) as never,
           collections: (plan.domains.collections ?? []) as never,
           plugins: (plan.domains.plugins ?? []) as never,
           systemStates: (plan.domains.systemStates ?? []) as never,
-          stats: { categoryCount: 0, siteCount: 0 },
         },
         siteIdMap,
       );

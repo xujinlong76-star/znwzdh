@@ -19,7 +19,12 @@
  */
 import { createElement, type ReactElement, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 的模块缓存须在文件结束时清掉，防 isolate:false 下跨文件驻留
+afterAll(() => {
+  vi.resetModules()
+})
+
 
 import type { NavigationSubItem } from '@/types/navigation'
 import type { SiteItemController, UseSiteItemControllerParams } from '@/components/site-item-shell'

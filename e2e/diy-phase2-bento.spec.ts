@@ -330,11 +330,25 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
       .toBe('6')
     await expect(page.locator(`[data-bento-block-id="${blockBId}"]`)).toHaveAttribute('data-bento-w', '6')
 
+    // y 对齐用 poll 等布局落定：断点切换/刷新后网格重排是异步的，一次性读
+    // boundingBox 会读到重排中的中间值——main 2bfabb41 同测此处读到 Δy=177
+    //（retry1 为 143），而 trace 终态存储布局正确（B x=6,y=0,w=6），属测
+    // 试时序问题非产品回归；布局若永不落定，poll 超时仍会如实红灯。
+    await expect
+      .poll(
+        async () => {
+          const a = await page.locator(`[data-bento-block-id="${blockAId}"]`).boundingBox()
+          const b = await page.locator(`[data-bento-block-id="${blockBId}"]`).boundingBox()
+          if (!a || !b) return Number.POSITIVE_INFINITY
+          return Math.abs(a.y - b.y)
+        },
+        { timeout: 10_000 },
+      )
+      .toBeLessThan(20)
     const staticBoxA = await page.locator(`[data-bento-block-id="${blockAId}"]`).boundingBox()
     const staticBoxB = await page.locator(`[data-bento-block-id="${blockBId}"]`).boundingBox()
     expect(staticBoxA).not.toBeNull()
     expect(staticBoxB).not.toBeNull()
-    expect(Math.abs(staticBoxA!.y - staticBoxB!.y)).toBeLessThan(20)
     expect(staticBoxB!.x).toBeGreaterThan(staticBoxA!.x + 100)
 
     // 4) 多断点隔离：切到 390x844 自动降级为 sm 单列无溢出，切回 1440x900 双列完好无损
@@ -357,9 +371,21 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
         timeout: 8_000,
       })
       .toBe('lg')
+    // 同上：390→1440 断点切回后用 poll 等 lg 布局落定（main b08ed264
+    // 同测此处读到 Δy=177，retry1 为 143；终态存储布局正确）。
+    await expect
+      .poll(
+        async () => {
+          const a = await page.locator(`[data-bento-block-id="${blockAId}"]`).boundingBox()
+          const b = await page.locator(`[data-bento-block-id="${blockBId}"]`).boundingBox()
+          if (!a || !b) return Number.POSITIVE_INFINITY
+          return Math.abs(a.y - b.y)
+        },
+        { timeout: 10_000 },
+      )
+      .toBeLessThan(20)
     const restoredBoxA = await page.locator(`[data-bento-block-id="${blockAId}"]`).boundingBox()
     const restoredBoxB = await page.locator(`[data-bento-block-id="${blockBId}"]`).boundingBox()
-    expect(Math.abs(restoredBoxA!.y - restoredBoxB!.y)).toBeLessThan(20)
     expect(restoredBoxB!.x).toBeGreaterThan(restoredBoxA!.x + 100)
   })
 

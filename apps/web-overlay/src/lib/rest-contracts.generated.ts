@@ -3535,6 +3535,18 @@ export interface MaintenanceActionResult {
 }
 
 /**
+ * POST /api/admin/maintenance/backups/restore
+ */
+export interface BackupRestoreStageResponse {
+  staged: true;
+  restartRequired: true;
+  sourceFile: string;
+  safetyFile: string;
+  sha256: string;
+  sites?: number;
+}
+
+/**
  * GET /api/storage/list
  */
 export interface StorageAssetListResponse {
@@ -4433,6 +4445,7 @@ export interface RestContractRoutes {
   "POST /api/admin/crawl/moderation-gold-cases/{id}/claim": CrawlModerationGoldClaimResponse;
   "POST /api/admin/crawl/moderation-run": CrawlModerationRunResponse;
   "POST /api/admin/link-health/visibility": LinkHealthVisibilityResponse;
+  "POST /api/admin/maintenance/backups/restore": BackupRestoreStageResponse;
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;

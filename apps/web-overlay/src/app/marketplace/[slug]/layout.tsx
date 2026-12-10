@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { softwareApplicationLd } from '@/lib/seo/json-ld'
 import { safeDecodeParam } from '@/lib/server/route-params'
@@ -35,10 +34,12 @@ export default function MarketplaceDetailLayout({
   children: React.ReactNode
   params: Promise<{ slug: string }>
 }) {
+  // 不包 Suspense：流式洞会让本路由落成 compute=resuming（部分预渲染），
+  // 首请求流式 200、整页 no-store；直接渲染走 blocking 按需 ISR（与
+  // /site/[id] 不用 loading.tsx 的实测铁律同款）。面包屑/JSON-LD 的取数
+  // 走 loadPluginDetail（'use cache'），阻塞成本只有一个缓存读。
   return (
-    <Suspense fallback={null}>
-      <MarketplaceDetailChrome params={params}>{children}</MarketplaceDetailChrome>
-    </Suspense>
+    <MarketplaceDetailChrome params={params}>{children}</MarketplaceDetailChrome>
   )
 }
 

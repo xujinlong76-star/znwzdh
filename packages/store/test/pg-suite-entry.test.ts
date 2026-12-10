@@ -41,6 +41,14 @@ describe("PG 套件入口：不允许静默跳过", () => {
     expect(ci).toContain("pnpm test:pg:suite");
   });
 
+  it("入口串行跑套件文件（共享同一 PG 库，pg-dialect 全表清理与并行文件竞态）", () => {
+    const entry = readFileSync(resolve(ROOT, "scripts/run-pg-suite.mjs"), "utf8");
+    // PR #582 run 48372673939 实测：文件并行时 pg-dialect 的 DELETE FROM events
+    // 落在 pg-null-site 两投之间，第二投重新插入成功、幂等断言假红。
+    // 旧入口无此参数，本断言在旧入口上必红（证伪点即该次 CI 红）。
+    expect(entry).toContain("--no-file-parallelism");
+  });
+
   it("每个 e2e 套件都登记在入口清单里，且清单里没有已删除的文件", () => {
     const entry = readFileSync(resolve(ROOT, "scripts/run-pg-suite.mjs"), "utf8");
     const onDisk = readdirSync(STORE_TEST_DIR)

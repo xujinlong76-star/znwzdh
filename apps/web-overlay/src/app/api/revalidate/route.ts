@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { invalidateContentCache } from '@/lib/github'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
@@ -56,6 +57,13 @@ export async function POST(req: NextRequest) {
       revalidatedTags.push(tag)
     }
   }
+  // 进程内 contentCache（getFileContent 的 Map 缓存）不随 revalidatePath
+  // 失效：中枢直写（不经 Web commitFile）后，播放器 ?id= 选片等读路径
+  // 仍会拿到写前快照（2026-12-09 CI 实证：种子已入目录，player 仍选
+  // 旧视频）。按需再验证的语义是「下一次读必须是新数据」，故一并清
+  // 进程内缓存；下一次 getFileContent 会实时回源中枢。
+  invalidateContentCache()
+
   const revalidatedPaths: string[] = []
   for (const p of rawPaths) {
     if (typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') && p.length <= 128) {

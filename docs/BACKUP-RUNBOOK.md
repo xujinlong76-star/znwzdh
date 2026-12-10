@@ -112,6 +112,14 @@ sqlite3 data/navhub.db "pragma integrity_check;"
 - 管理端 `/admin/data/restore`：选文件 → 预演（不写库）→ 勾选确认 → 执行
 - API：`POST /api/backup/restore?dryRun=true`（预演）/ `?dryRun=false`（写库）
 
+包格式（v2 信封，2026-12-06 P1-5 线A）：导出为明文头（`schemaVersion/exportedAt/counts`）+
+规范化载荷 `payloadSha256` + 载荷的信封；可选口令加密（AES-256-GCM，PBKDF2 派生，
+`POST /api/backup/export`）。恢复前校验链：结构 → 版本 → 哈希（或 GCM 解密）→ counts
+与数组长度比对，任一失败 400 且零写入——篡改/截断的包进不了预演。旧 v1 包仍可恢复，
+响应申报 `integrity: "unverified-legacy"`（无哈希，不冒充已校验）；v1 的 stats 与数组
+不一致同样拒绝。密钥轮换走 `POST /api/backup/rewrap`（验旧口令重加密，旧包仍可凭
+旧口令恢复）。**加密口令服务端不保存，丢失即包不可恢复**，口令须与备份分开存放。
+
 语义（与实现一致，勿凭印象）：
 
 | 行为 | 说明 |

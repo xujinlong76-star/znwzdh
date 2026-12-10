@@ -52,10 +52,12 @@ async function loadCollection(slug: string) {
   // 会被 Cache Components 判为运行时数据，预渲染被拦。
   if (probe.status !== 'failed') return probe
   // 中枢冷启动/瞬时抖动会让首探失败：降级壳没有 h1/JSON-LD，会被 ISR
-  // 收录契约判红（CI 实测）。隔 300ms 直连重试一次（缓存由外层 use cache
-  // 承担，内层不叠 Data Cache），仍失败才走降级——真故障时降级语义不变。
+  // 收录契约判红（CI 实测）。隔 300ms 重试一次，仍失败才走降级——真故障时
+  // 降级语义不变。重试同样走 revalidate=60：失败的探针不会进 Data Cache，
+  // 本次仍是实时读；用 0 会把整页钉成运行时数据（与 site/[id] 的 loadSite
+  // 同款），'use cache' 失效。
   await new Promise((resolve) => setTimeout(resolve, 300))
-  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 0)
+  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
 }
 
 /**

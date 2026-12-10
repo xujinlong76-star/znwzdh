@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { acquireNavWriteLock, restoreBaselineWithRetry } from './helpers';
+import { acquireNavWriteLock, restoreBaselineWithRetry, revalidateWebCache } from './helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-3.1b 降级条位置 e2e（W26 新增，只加测试）。
@@ -67,6 +67,9 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
       },
     });
     expect(res.status(), `降级索引桩写入失败: ${await res.text()}`).toBe(200);
+    // 中枢直写不经 Web 写路径失效：按生产口径写后主动再验证
+    // （见 helpers.revalidateWebCache），否则降级态靠 60s 窗口才可见。
+    await revalidateWebCache(req);
   }
 
   let releaseShardLock: (() => void) | undefined;

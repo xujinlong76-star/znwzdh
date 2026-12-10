@@ -89,6 +89,34 @@ export async function shouldBreak(ctx: AppContext, siteId: string): Promise<bool
   }
 }
 
+/**
+ * 死链提案生命周期与巡检转态同步（P1-2 线C）：
+ *  - 首次转 broken（willBreak 且原状态非 broken）→ 入队 site_self_healing
+ *    生成修复提案（转态触发，提案当天就绪，不等每日 sweep）；
+ *  - broken 站巡检恢复（healthy）→ 活跃提案置 expired（不留僵尸提案）。
+ * 入队/失效都是提案层的尽力而为动作：失败只告警不阻断巡检——每日 sweep
+ * 兜底补生成，任务侧执行时也会对非 broken 站做 expire。
+ */
+async function syncHealingProposalLifecycle(
+  ctx: AppContext,
+  site: SiteRow,
+  healthy: boolean,
+  willBreak: boolean,
+): Promise<void> {
+  try {
+    if (healthy && site.status === "broken") {
+      await ctx.repo.expireHealingProposalsForSite(site.id);
+    } else if (!healthy && willBreak && site.status !== "broken") {
+      await ctx.repo.enqueueJob("site_self_healing", { siteId: site.id });
+    }
+  } catch (err) {
+    console.warn("[navhub-job] 死链提案生命周期同步失败（sweep 兜底）", {
+      siteId: site.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 export interface HealthCheckOptions {
   /**
    * 启用巡检专用 DNS（B 方案）：用 8.8.8.8 解析器 + 金丝雀自检。
@@ -317,6 +345,7 @@ export async function handleHealthCheck(
           // 仍按现有口径计入连续失败；但 error 写明两层都试过，避免复核时重走一遍。
           reason = `HTTP ${res.status}：服务端暂时不可用（第 1 层 ${item.layer1Status}，第 2 层桌面 UA 仍 ${res.status}），未能确认可用性（不等于站点已死）`;
         }
+        const willBreak = healthy ? false : await shouldBreak(ctx, site.id);
         await ctx.repo.updateSiteHealth(site.id, {
           httpStatus: res.status,
           ok: healthy,
@@ -324,9 +353,11 @@ export async function handleHealthCheck(
           redirectTo: res.redirects?.at(-1) ?? null,
           error: reason,
           currentStatus: nextStatus,
-          markBroken: healthy ? undefined : await shouldBreak(ctx, site.id),
+          markBroken: healthy ? undefined : willBreak,
         });
+        await syncHealingProposalLifecycle(ctx, site, healthy, willBreak);
       } else {
+        const willBreak = await shouldBreak(ctx, site.id);
         await ctx.repo.updateSiteHealth(site.id, {
           httpStatus: null,
           ok: false,
@@ -334,8 +365,9 @@ export async function handleHealthCheck(
           redirectTo: null,
           error: item.error instanceof Error ? item.error.message : String(item.error),
           currentStatus: site.status,
-          markBroken: await shouldBreak(ctx, site.id),
+          markBroken: willBreak,
         });
+        await syncHealingProposalLifecycle(ctx, site, false, willBreak);
       }
     }
   }

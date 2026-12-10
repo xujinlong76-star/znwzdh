@@ -29,7 +29,7 @@ import { getIdentity } from '@/lib/identity'
 import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
-import { applyMarketplaceListLoad, mergeSilentSync, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
+import { applyMarketplaceListLoad, mergeSilentSync, shouldSilentSyncFirstLoad, type MarketplaceFilterSet, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
 import dynamic from 'next/dynamic'
 
 const PluginInstallModal = dynamic(
@@ -280,12 +280,31 @@ export function PluginMarketBoard({
   // 取数失败静默为空，不挡主空态。
   const [related, setRelated] = useState<HubPluginItem[]>([])
 
+  // 首帧筛选快照（地址栏解析值）：首载静默同步只在筛选未变时成立，
+  // 用户抢在首载 effect 前改了筛选就必须走替换加载（见
+  // shouldSilentSyncFirstLoad）。popstate 不更新快照——后退/前进是
+  // 新的筛选意图，同样不该被静默合并吞掉。
+  const initialFiltersRef = useRef<MarketplaceFilterSet | null>(null)
+  // 最新筛选（每次渲染刷新）：在途静默同步落地时凭此识别筛选是否已变，
+  // 变了就丢弃静默结果——否则它会把总数改回未筛选口径（列表已是筛选
+  // 结果、计数却说「共 4 个」）。
+  const latestFiltersRef = useRef<MarketplaceFilterSet>({ kind, q, sort, starred: starredOnly })
+  latestFiltersRef.current = { kind, q, sort, starred: starredOnly }
+
   // 统一搜索会深链到 /marketplace?q=...，首次进入必须先从地址栏恢复筛选；
   // 监听 popstate 让浏览器前进/后退也能回到同一组条件。
   useEffect(() => {
     // 把地址栏筛选条件同步到 state；首次挂载认领水合前用户已敲进搜索框的文字
     const syncFromUrl = (adoptDomValue: boolean) => {
       const parsed = parseMarketplaceFilters(window.location.search)
+      if (adoptDomValue && initialFiltersRef.current === null) {
+        initialFiltersRef.current = {
+          kind: parsed.kind,
+          q: parsed.q,
+          sort: parsed.sort,
+          starred: parsed.starred,
+        }
+      }
       // 先读 DOM 再覆盖：水合前用户敲的字还留在框里，setSearchInput 会按
       // 地址栏把它覆盖掉，读晚了就再也拿不回来（实测：读在覆盖后恒为 ''）。
       const domValue = adoptDomValue ? (searchInputRef.current?.value.trim() ?? '') : ''
@@ -365,6 +384,17 @@ export function PluginMarketBoard({
       // 静默成功走合并（silentMerge）而非替换：SSR 已种全量，替换会把列表
       // 闪成一页（83→30 张卡），且与水合抢跑会抛 React #418。
       setList((prev) => {
+        // 静默同步在途时筛选已变：这份结果是旧筛选口径，丢弃（筛选
+        // 变化自己会触发替换加载），否则总数会被改回未筛选口径。
+        if (
+          silent &&
+          !shouldSilentSyncFirstLoad(
+            { kind, q, sort, starred: starredOnly },
+            latestFiltersRef.current,
+          )
+        ) {
+          return prev
+        }
         const next = applyMarketplaceListLoad(prev, res, { failed, append, silent, silentMerge: mergeSilentSync })
         const items = overlayPatched(next.items, patchSeqAtIssue)
         return items === next.items ? next : { ...next, items }
@@ -384,7 +414,16 @@ export function PluginMarketBoard({
     if (!filtersReady) return
     if (skipFirstLoad.current) {
       skipFirstLoad.current = false
-      void load(0, false, true)
+      // 静默同步只补身份态，前提是 SSR 种子与当前筛选一致；用户抢在
+      // 首载前改了筛选（移动端冷启动点选类型实测），合并语义会把
+      // 筛选结果吞掉、列表停在未筛选种子上，必须改走替换加载。
+      const silent = shouldSilentSyncFirstLoad(initialFiltersRef.current, {
+        kind,
+        q,
+        sort,
+        starred: starredOnly,
+      })
+      void load(0, false, silent)
       return
     }
     void load(0, false)

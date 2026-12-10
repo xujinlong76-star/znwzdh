@@ -198,8 +198,8 @@ export async function seedEcosystemRelations(
 
 export interface SeedResult {
   categories: number;
-  /** 权威树播种结果（19 根 + 全部叶子）；total 是树规模，不是本次写入数 */
-  registry: { total: number; created: number; patched: number; failed: string[] };
+  /** 权威树播种结果（14 根 + 全部叶子）；total 是树规模，不是本次写入数 */
+  registry: { total: number; created: number; patched: number; failed: string[]; moved: number; removedRoots: string[] };
   sites: number;
   collections: number;
   plugins: number;
@@ -382,6 +382,9 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
   const registry = await ctx.repo.seedCategoryRegistry();
   if (registry.failed.length > 0) {
     console.warn(`[seed] 权威树有 ${registry.failed.length} 条没落进库：${registry.failed.join("、")}`);
+  }
+  if (registry.moved > 0 || registry.removedRoots.length > 0) {
+    console.info(`[seed] 权威树收敛：搬叶 ${registry.moved}、删陈根 [${registry.removedRoots.join("、")}]`);
   }
 
   let categories = 0;

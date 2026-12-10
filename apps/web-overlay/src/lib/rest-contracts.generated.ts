@@ -3175,6 +3175,54 @@ export interface TaxonomyBatchResponse {
 }
 
 /**
+ * POST /api/admin/crawl/moderation-gold-cases/{id}/claim
+ */
+export interface CrawlModerationGoldClaimResponse {
+  ok: true;
+  assignment: {
+    id: string;
+    slot: number;
+    leaseExpiresAt: number;
+  };
+  case: {
+    id: string;
+    title: string | null;
+    description: string | null;
+    category: string | null;
+    sanitizedExcerpt: string | null;
+    status: string;
+  } | null;
+}
+
+/**
+ * POST /api/admin/crawl/moderation-evaluate
+ */
+export interface CrawlModerationEvaluateResponse {
+  ok: true;
+  evaluationId: string;
+  model: string;
+  sampleSize: number;
+  exactMatchRate: number | null;
+  coverage: number | null;
+  riskDetection: {
+    precision: number | null;
+    recall: number | null;
+    falseNegatives: number;
+    falsePositives: number;
+    support: number;
+  } | null;
+}
+
+/**
+ * POST /api/admin/crawl/moderation-run
+ */
+export interface CrawlModerationRunResponse {
+  ok: true;
+  jobId: string | null;
+  queued: boolean;
+}
+
+/**
  * POST /api/jobs
  */
 export interface JobEnqueuedResponse {
@@ -4393,6 +4441,9 @@ export interface RestContractRoutes {
   "POST /api/account/verify-email": OkMessageResponse;
   "POST /api/admin/audit/apply": SiteAuditApplyResponse;
   "POST /api/admin/audit/scan": SiteAuditScanResponse;
+  "POST /api/admin/crawl/moderation-evaluate": CrawlModerationEvaluateResponse;
+  "POST /api/admin/crawl/moderation-gold-cases/{id}/claim": CrawlModerationGoldClaimResponse;
+  "POST /api/admin/crawl/moderation-run": CrawlModerationRunResponse;
   "POST /api/admin/link-health/visibility": LinkHealthVisibilityResponse;
   "POST /api/admin/maintenance/backups/restore": BackupRestoreStageResponse;
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;

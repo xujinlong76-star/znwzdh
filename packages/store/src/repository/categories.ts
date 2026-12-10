@@ -167,22 +167,26 @@ async function assertNoSiblingTitleClash(
   if (rows[0]) throw new Error(`同级下已存在名为「${norm}」的类目，请换名或改放不同父级`);
 }
 
+/** 新建类目入参（类型随实现放本模块，repository.ts 只留委托签名）。 */
+export interface CreateCategoryInput {
+  id?: string;
+  title: string;
+  titleEn?: string | null | undefined;
+  /** 省略则由 titleEn/title 生成并自动避让全局冲突 */
+  slug?: string | null | undefined;
+  parentId?: string | null | undefined;
+  icon?: string | null | undefined;
+  description?: string | null | undefined;
+  sort?: number | undefined;
+  source?: string | null | undefined;
+  altLabels?: string[] | undefined;
+  relatedCategories?: string[] | undefined;
+}
+
 /** 新建类目：父类目不存在抛错；同级标题重名抛错；显式 slug 撞名抛错（不自动改名）；slug 缺省时自动生成。 */
 export async function createCategory(
   repo: Repository,
-  input: {
-    id?: string;
-    title: string;
-    titleEn?: string | null | undefined;
-    slug?: string | null | undefined;
-    parentId?: string | null | undefined;
-    icon?: string | null | undefined;
-    description?: string | null | undefined;
-    sort?: number | undefined;
-    source?: string | null | undefined;
-    altLabels?: string[] | undefined;
-    relatedCategories?: string[] | undefined;
-  }
+  input: CreateCategoryInput
 ): Promise<Category> {
   const id = input.id ?? randomUUID();
   let anchor = id;

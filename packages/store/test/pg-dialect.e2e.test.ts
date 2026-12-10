@@ -236,20 +236,22 @@ describe.skipIf(!ctx)("跨方言：PostgreSQL 核心行为与 SQLite 一致", ()
 
   it("收藏：批量 ops 的 LWW 与墓碑传播（增量同步的服务端语义）", async () => {
     const user = "pg-e2e-sync-user";
+    // 3c 钳制窗口 [now−30d, now+5min]：显式 at 用 T0 相对偏移
+    const T0 = Date.now() - 120_000;
     const site = await ctx!.repo.createSite({ url: "https://example.com/pg-sync", title: "PG 同步站", categoryId: catId });
 
-    const added = await ctx!.repo.applyFavoriteOps(user, [{ op: "add", siteId: site.id, note: "来自批量", at: 1_000 }]);
+    const added = await ctx!.repo.applyFavoriteOps(user, [{ op: "add", siteId: site.id, note: "来自批量", at: T0 + 1_000 }]);
     expect(added.applied).toBe(1);
-    expect(added.version).toBeGreaterThanOrEqual(1_000);
+    expect(added.version).toBeGreaterThanOrEqual(T0 + 1_000);
 
     // at 不大于 updated_at → LWW 跳过（同一端的旧请求重放不能覆盖新状态）
-    const stale = await ctx!.repo.applyFavoriteOps(user, [{ op: "add", siteId: site.id, note: "旧请求", at: 500 }]);
+    const stale = await ctx!.repo.applyFavoriteOps(user, [{ op: "add", siteId: site.id, note: "旧请求", at: T0 + 500 }]);
     expect(stale.applied).toBe(0);
     expect((await ctx!.repo.listFavorites(user))[0].note).toBe("来自批量");
 
     // remove 落墓碑，增量拉取必须能看到它（否则另一端永远不知道被删了）
-    await ctx!.repo.applyFavoriteOps(user, [{ op: "remove", siteId: site.id, at: 2_000 }]);
-    const since = await ctx!.repo.listFavoritesSince(user, 1_500);
+    await ctx!.repo.applyFavoriteOps(user, [{ op: "remove", siteId: site.id, at: T0 + 2_000 }]);
+    const since = await ctx!.repo.listFavoritesSince(user, T0 + 1_500);
     expect(since.items.length).toBe(1);
     expect(since.items[0].deletedAt).not.toBeNull();
     expect((await ctx!.repo.listFavorites(user)).length).toBe(0);

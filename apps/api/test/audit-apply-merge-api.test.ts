@@ -147,7 +147,10 @@ describe("POST /api/admin/audit/apply · 平替目标已在站内", () => {
     expect(reportAfter.summary.healthScore).toBeGreaterThanOrEqual(reportBefore.summary.healthScore);
   });
 
-  it("dismiss 是「别再烦我」，归档后同样退出巡检队列", async () => {
+  // P1-2 线C：dismiss 不再归档站点（归档是独立的 archive 动作），改走提案
+  // dismissed 裁决屏障——运营意图「别再烦我」不变：该站退出报告队列，
+  // 但站点状态保持 broken（仍计入 brokenCount，不再被误读成「站不要了」）。
+  it("dismiss 是「别再烦我」：提案被驳回后退出巡检队列，站点不归档", async () => {
     const { broken } = await seedPair("dismiss");
 
     const res = await app.inject({
@@ -159,5 +162,8 @@ describe("POST /api/admin/audit/apply · 平替目标已在站内", () => {
 
     const report = (await app.inject({ method: "GET", url: "/api/admin/audit/report" })).json();
     expect(report.summary.issues.some((i: { siteId: string }) => i.siteId === broken.id)).toBe(false);
+    // 站点本身不归档：仍是 broken、仍计入 brokenCount
+    expect((await ctx.repo.getSite(broken.id))?.status).toBe("broken");
+    expect(report.summary.brokenCount).toBeGreaterThanOrEqual(1);
   });
 });

@@ -17,7 +17,7 @@ import { ShortlinkCreateResponse, SiteReportCreateResponse, SiteReportReviewResp
 import { TaxonomyAuditResponse, TaxonomyBatchResponse, TaxonomyProposalMutationResponse } from "./taxonomy-admin.ts";
 import { CategoryCountsResponse, CategoryListResponse, CategoryPageResponse, CategoryPayload, TagListResponse } from "./taxonomy.ts";
 import { VideoDetailResponse, VideoListResponse } from "./videos.ts";
-import { ApiTokenIssueResponse, ApiTokenListResponse, ApiTokenPayload, CategoryMergeResponse, JobCancelResponse, JobEnqueuedResponse, JobPruneResponse, JobRetryResponse, NotificationReadAllResponse, SiteBatchResponse, SiteBulkResponse, SubmissionFeedbackResponse, SubmissionReviewResponse, TagMutationResponse } from "./write-receipts.ts";
+import { ApiTokenIssueResponse, ApiTokenListResponse, ApiTokenPayload, CategoryMergeResponse, CrawlModerationEvaluateResponse, CrawlModerationGoldClaimResponse, CrawlModerationRunResponse, JobCancelResponse, JobEnqueuedResponse, JobPruneResponse, JobRetryResponse, NotificationReadAllResponse, SiteBatchResponse, SiteBulkResponse, SubmissionFeedbackResponse, SubmissionReviewResponse, TagMutationResponse } from "./write-receipts.ts";
 
 /* ------------------------------------------------------------------ *
  * 绑定表
@@ -265,6 +265,21 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
     name: "TaxonomyProposalMutationResponse",
   },
   "POST /api/taxonomy/proposals/batch": { schema: TaxonomyBatchResponse, name: "TaxonomyBatchResponse" },
+
+  /* 采集审核（P1-2 线B）：金标领取、离线评测与 shadow 审核入队 */
+  "POST /api/admin/crawl/moderation-gold-cases/{id}/claim": {
+    schema: CrawlModerationGoldClaimResponse,
+    name: "CrawlModerationGoldClaimResponse",
+  },
+  "POST /api/admin/crawl/moderation-evaluate": {
+    schema: CrawlModerationEvaluateResponse,
+    name: "CrawlModerationEvaluateResponse",
+  },
+  "POST /api/admin/crawl/moderation-run": {
+    schema: CrawlModerationRunResponse,
+    name: "CrawlModerationRunResponse",
+    status: "202",
+  },
 
   /* 任务队列 */
   "POST /api/jobs": { schema: JobEnqueuedResponse, name: "JobEnqueuedResponse", status: "201" },

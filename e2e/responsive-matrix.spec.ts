@@ -161,6 +161,8 @@ async function pageOverflow(page: Page): Promise<number> {
 }
 interface HomeGridMetrics {
   containerWidth: number
+  queryContainerWidth: number
+  gridClassName: string
   columns: number
   cardsPerGroup: number
   fullCardsInView: number
@@ -196,6 +198,20 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
     const cs = getComputedStyle(grid)
     const columns = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     const gridRect = grid.getBoundingClientRect()
+    // 查询容器宽度：列数由容器查询驱动，查询容器是最近的 container-type
+    // 非 normal 祖先（首页为 <main id="main-content">），其宽度 ≠ 网格自身
+    // 宽度（差侧栏/内边距）≠ 视口宽。盒模型口径（content-box 还是 border-box）
+    // 不确定时，网格宽与查询容器宽构成上下界，见断言处。
+    let queryContainer: Element | null = grid.parentElement
+    let queryContainerWidth: number | null = null
+    while (queryContainer) {
+      const ct = getComputedStyle(queryContainer).getPropertyValue('container-type') || 'normal'
+      if (ct !== 'normal') {
+        queryContainerWidth = Math.round(queryContainer.getBoundingClientRect().width)
+        break
+      }
+      queryContainer = queryContainer.parentElement
+    }
     const cards = Array.from(grid.querySelectorAll('a[href^="/site/"]'))
     const fullCardsInView = cards.filter((c) => {
       const r = c.getBoundingClientRect()
@@ -205,6 +221,10 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
     const cardAreaRatio = (gridRect.width * visibleGridHeight) / (window.innerWidth * window.innerHeight)
     return {
       containerWidth: Math.round(gridRect.width),
+      // 未找到查询容器时退回网格宽（区间坍缩为单点；若主区真丢了 @container，
+      // 列数会退回 1 列，断言随即失败，不会静默放过）。
+      queryContainerWidth: queryContainerWidth ?? Math.round(gridRect.width),
+      gridClassName: (grid as HTMLElement).className || '',
       columns,
       cardsPerGroup: cards.length,
       fullCardsInView,
@@ -427,6 +447,44 @@ for (const vp of ACTIVE_VIEWPORTS) {
  * 断言 5：首页网格列数与首屏露出基线（量测报告）
  * ========================================================================== */
 
+/*
+ * Tailwind v4 容器断点（rem → px，按 16px 根字号；与 responsive-grid.ts 同源）。
+ * 网格类名在运行时解析，见 expectedColumnsForWidth。
+ */
+const CONTAINER_BP_PX: Record<string, number> = {
+  '3xs': 256, '2xs': 288, xs: 320, sm: 384, md: 448, lg: 512, xl: 576,
+  '2xl': 672, '3xl': 768, '4xl': 896, '5xl': 1024, '6xl': 1152, '7xl': 1280,
+}
+
+/**
+ * 按网格实际应用的类名推导指定容器宽度下的列数。
+ *
+ * 为什么不写死断点：实测网格的类名随展示模式/嵌入方式而变——标准模式嵌
+ * Bento 时为 `grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3
+ * @[960px]:grid-cols-4`，其余走 CARD_GRID 系（@xl 576 / @4xl 896 /
+ * @6xl 1152）。2026-12-05 的 1366=3 列与 12-08 起稳定的 4 列并存，
+ * 说明断点随类名/种子状态而变；写死任一阈值都会在另一状态下误报。
+ * 无法解析的类名返回 null，调用方必须 loud fail（不要静默放过）。
+ */
+function expectedColumnsForWidth(gridClass: string, width: number): number | null {
+  const steps: Array<[number, number]> = []
+  const re = /@\[(\d+)px\]:grid-cols-(\d+)|@([0-9a-z]+):grid-cols-(\d+)/g
+  let mm: RegExpExecArray | null
+  while ((mm = re.exec(gridClass)) !== null) {
+    if (mm[1] !== undefined) steps.push([Number(mm[1]), Number(mm[2])])
+    else if (mm[3] !== undefined && CONTAINER_BP_PX[mm[3]] !== undefined) {
+      steps.push([CONTAINER_BP_PX[mm[3]], Number(mm[4])])
+    }
+  }
+  const base = /(?:^|\s)grid-cols-(\d+)(?:\s|$)/.exec(gridClass)
+  if (steps.length === 0 && !base) return null
+  let cols = base ? Number(base[1]) : 1
+  for (const [w, c] of steps.sort((a, b) => a[0] - b[0])) {
+    if (width >= w) cols = c
+  }
+  return cols
+}
+
 const MEASURE_VIEWPORTS = ['390x844', '1024x768', '1366x768', '1440x900'] as const
 
 test.describe('grid-metrics', () => {
@@ -502,6 +560,8 @@ test.describe('grid-metrics', () => {
         page: '/',
         viewport: vpName,
         containerWidth: m.containerWidth,
+        queryContainerWidth: m.queryContainerWidth,
+        gridClass: m.gridClassName,
         columns: m.columns,
         cardsPerGroup: m.cardsPerGroup,
         fullCardsInView: m.fullCardsInView,
@@ -515,20 +575,38 @@ test.describe('grid-metrics', () => {
       /*
        * 列数硬约束：用**区间**而不是精确值。
        *
-       * 为什么不写死具体列数：容器断点由 Tailwind 的 --container-* 变量决定，
-       * 版本升级或主题覆盖都可能微调；写死会在无害的边界漂移上误报。
-       * 但「小屏不能多列、大屏不能少列」这条业务底线必须守——
-       * 那才是历史上真正出问题的地方（修好大屏压坏小屏）。
+       * 2026-12-10 两次修正：
+       * 1) 旧断言按视口宽分档（≤1100 → [2,2]）是错的量：列数由容器查询驱动，
+       *    查询容器是 <main>，1024 视口实测网格 852px 但主区 ≥896px → 3 列，
+       *    截图视觉健康，是设计行为而非破版（夜间 run 48367011799）。
+       * 2) 第一版修正按 CARD_GRID（576/896/1152）推导仍是错的：PR #584 实测
+       *    1366 视口主区 1068px 渲染 4 列（<1152 却 4 列），CARD_GRID 假设被
+       *    证伪。实测网格的类名是标准模式嵌 Bento 的
+       *    `@[420px]:2 @[680px]:3 @[960px]:4`（navigation-category-section
+       *    embeddedInBento 分支），1068 ≥ 960 → 4 列正确。
+       *    因此断点不写死：运行时从网格实际类名解析（expectedColumnsForWidth），
+       *    类名/种子状态再变也不误报；解析失败则 loud fail。
+       * 区间取 [网格宽推导值, 查询容器宽推导值]：真实列数必落其间（查询容器
+       * 是网格祖先，盒模型口径差异也被区间吸收）；区间外的列数（小屏多列/
+       * 大屏少列）仍是硬失败。「小屏不能多列、大屏不能少列」这条业务底线不变，
+       * 那才是历史上真正出问题的地方。
        */
-      const minCols = vp.width <= 430 ? 1 : vp.width <= 1100 ? 2 : 3
-      const maxCols = vp.width <= 430 ? 1 : vp.width <= 1100 ? 2 : 4
+      const colsFromGrid = expectedColumnsForWidth(m.gridClassName, m.containerWidth)
+      const colsFromContainer = expectedColumnsForWidth(m.gridClassName, m.queryContainerWidth)
+      if (colsFromGrid === null || colsFromContainer === null) {
+        throw new Error(
+          vpName + ' 网格类名无法解析列数断点，需更新 expectedColumnsForWidth: ' + m.gridClassName,
+        )
+      }
+      const minCols = Math.min(colsFromGrid, colsFromContainer)
+      const maxCols = Math.max(colsFromGrid, colsFromContainer)
       expect(
         m.columns,
-        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（主区 ' + m.containerWidth + 'px）',
+        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（网格 ' + m.containerWidth + 'px / 查询容器 ' + m.queryContainerWidth + 'px / 类名 ' + m.gridClassName + '）',
       ).toBeGreaterThanOrEqual(minCols)
       expect(
         m.columns,
-        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（主区 ' + m.containerWidth + 'px）',
+        vpName + ' 列数 ' + m.columns + ' 不在允许区间 [' + minCols + ',' + maxCols + ']（网格 ' + m.containerWidth + 'px / 查询容器 ' + m.queryContainerWidth + 'px / 类名 ' + m.gridClassName + '）',
       ).toBeLessThanOrEqual(maxCols)
 
       // 首屏至少要露出一整行卡片，否则等于「打开页面看不到内容」

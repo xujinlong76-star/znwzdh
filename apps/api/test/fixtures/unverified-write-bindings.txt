@@ -17,6 +17,7 @@ DELETE /api/trash/{id} | 回收站彻底清除；破坏性且依赖前置状态�
 POST /api/admin/maintenance/checkpoint | 运维动作（WAL 检查点），契约测试不触碰存储引擎
 POST /api/admin/maintenance/optimize | 运维动作（索引重建），契约测试不执行
 POST /api/admin/maintenance/vacuum | 全库 VACUUM，契约测试严禁执行
+POST /api/admin/maintenance/backups/restore | 物理恢复暂存需真实备份清单前置且会写 .restore-pending 暂存件；scheduled-backup-dual.test.ts 用 BackupRestoreStageResponse.safeParse 校验真实暂存回执
 PUT /api/storage | 存储写入需要真实对象存储与资产二进制，在 storage 路由用例覆盖
 DELETE /api/storage | 存储删除同上，且不可回滚
 POST /api/site/asset | 品牌资产上传需真实图片二进制与服务端复验，在 retention-admin 用例覆盖（真 PNG 上传全链路）

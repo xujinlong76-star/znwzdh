@@ -29,6 +29,13 @@
  * 文件值（与全新部署直接导文件一致）；想关掉它设
  * NAVHUB_BASELINE_URL_SYNC=0。每次结论写进 urlSync 段，随标记落库。
  *
+ * 已有库的文件新增站点同步（58q8 巡检 ②）：URL 同步只修已有行，
+ * 文件里新增的站点此前永远进不了已有库，「最新收录」停在建库日期。
+ * skipped_existing 时再跑 syncNewBaselineSites：只插入文件有、库里
+ * 无活行且不在回收站的站点（软删不复活、去重守卫照常），缺失类目
+ * 随新站补建，已有站点一律不动；想关掉它设
+ * NAVHUB_BASELINE_NEW_SITES_SYNC=0。结论写进 newSitesSync 段。
+ *
  * 结果标记：每次种子运行结束都把本次基线检查的结论写成一份普通存储文档
  * `baseline-import.json`（kv:doc:），后台「数据管理」页据此展示灌入状态；
  * 标记只是账本，不是闸门——闸门永远只看真实数据（站点数 / KV 是否存在），
@@ -90,8 +97,33 @@ export interface BaselineImportResult {
   videos: BaselineSectionResult;
   /** 已有库的 URL 漂移修复结论（见 syncMovedSiteUrls） */
   urlSync: UrlSyncResult;
+  /** 已有库的文件新增站点同步结论（见 syncNewBaselineSites） */
+  newSitesSync: NewSitesSyncResult;
   /** 结论标记是否成功落库（A9 后台页靠它展示；落不了不影响数据本身） */
   markerWritten: boolean;
+}
+
+/** 文件新增站点同步的结论状态 */
+export type NewSitesSyncStatus =
+  | "synced" // 已比对（inserted 可能为 0，即文件无新增）
+  | "skipped_fresh" // 本次刚导入基线，文件站点已全量进库
+  | "skipped_disabled" // NAVHUB_BASELINE_IMPORT=0 或 NAVHUB_BASELINE_NEW_SITES_SYNC=0
+  | "missing_file" // 读不到 navigation.json
+  | "failed"; // 比对/写库出错，或导航基线导入失败导致本次跳过
+
+export interface NewSitesSyncResult {
+  status: NewSitesSyncStatus;
+  /** 本次比对的文件站点数 */
+  checked: number;
+  /** 本次新插入的站点数（created_at = 同步时刻，进「最新收录」） */
+  inserted: number;
+  /** 文件有、库里是软删行而跳过的站点数（管理员删站不复活） */
+  skippedDeleted: number;
+  /** 因 url_key 去重守卫跳过的站点数（与存量同键的变体重复） */
+  skippedDedupe: number;
+  /** 本次新建的类目数（文件新增类目随新站一起补） */
+  categoriesCreated: number;
+  error?: string;
 }
 
 /** URL 同步修复的结论状态 */
@@ -177,6 +209,200 @@ export async function syncMovedSiteUrls(
     log(`[baseline] URL 同步修复：${site.title} ${row.url} → ${site.href}`);
   }
   return { status: "synced", checked: fileSites.length, updated: repairs.length, repairs };
+}
+
+interface FileCategory {
+  id: string;
+  title: string;
+  icon: string | null;
+  description: string | null;
+  enabled: boolean;
+  parentId: string | null;
+  sort: number;
+}
+
+interface FileSite {
+  id: string;
+  title: string;
+  href: string;
+  description: string | null;
+  icon?: string;
+  enabled: boolean;
+  tags: string[];
+  categoryId: string;
+  sort: number;
+}
+
+/** 导航文档里的类目/站点原始条目（递归：items/subCategories 与自身同形）。 */
+interface FileNavItem {
+  id?: string;
+  title?: string;
+  href?: string;
+  description?: string | null;
+  icon?: string;
+  enabled?: boolean;
+  tags?: unknown;
+  items?: FileNavItem[];
+  subCategories?: FileNavItem[];
+}
+
+/**
+ * 从一份导航文档抽出类目与站点（含归属与站内序，与 writeNavigationData
+ * 的遍历口径一致：类目 sort 是顶级与二级共用的递增计数，站点 sort 是
+ * 所在列表内的下标）。
+ */
+export function collectFileCatalog(data: unknown): { categories: FileCategory[]; sites: FileSite[] } {
+  const items = (data as { navigationItems?: FileNavItem[] })?.navigationItems || [];
+  const categories: FileCategory[] = [];
+  const sites: FileSite[] = [];
+  let catSort = 0;
+  const pushSites = (list: FileNavItem[] | undefined, categoryId: string) => {
+    let itemSort = 0;
+    for (const item of list ?? []) {
+      if (!item?.id || !item?.href) continue;
+      sites.push({
+        id: item.id,
+        title: item.title ?? item.href,
+        href: item.href,
+        description: item.description ?? null,
+        icon: item.icon,
+        enabled: item.enabled !== false,
+        tags: Array.isArray(item.tags) ? item.tags.filter((t: unknown) => typeof t === "string") : [],
+        categoryId,
+        sort: itemSort++,
+      });
+    }
+  };
+  for (const top of items) {
+    if (!top?.id) continue;
+    categories.push({
+      id: top.id,
+      title: top.title ?? top.id,
+      icon: top.icon ?? null,
+      description: top.description ?? null,
+      enabled: top.enabled !== false,
+      parentId: null,
+      sort: catSort++,
+    });
+    pushSites(top.items, top.id);
+    for (const sub of top.subCategories ?? []) {
+      if (!sub?.id) continue;
+      categories.push({
+        id: sub.id,
+        title: sub.title ?? sub.id,
+        icon: sub.icon ?? null,
+        description: sub.description ?? null,
+        enabled: sub.enabled !== false,
+        parentId: top.id,
+        sort: catSort++,
+      });
+      pushSites(sub.items, sub.id);
+    }
+  }
+  return { categories, sites };
+}
+
+/**
+ * 已有库的文件新增站点同步（58q8 巡检 ②）：把 navigation.json 里
+ * 新增的站点（与它们的新类目）补进已有库。
+ *
+ * 为什么需要它：基线整包导入只在空库跑，已有库只跑 URL 漂移修复——
+ * 策展侧在文件里新增的站点永远进不了库，「最新收录」于是停在上次
+ * 建库/恢复的日期（巡检实测停在 12-08），文件与库越走越远。
+ *
+ * 纪律（只增不改不删）：
+ *   - 已有站点（同 id 活行）一律不动——标题/分类/排序的运营修改不被
+ *     文件覆盖，URL 漂移仍归 syncMovedSiteUrls；
+ *   - 软删行（同 id 在回收站）不复活——那是管理员删站的决定，
+ *     文件里还留着只是策展侧没同步删，不构成复活理由；
+ *   - url_key 与存量同键的变体重复走 insertSitesBulk 的去重守卫跳过；
+ *   - 新站 created_at = 同步时刻（不传 createdAt），同步完即进
+ *     newestSites 的「最新收录」；source='seed' 与基线导入同源，
+ *     后台保存导航时按托管口径照常管理；
+ *   - 类目只补缺失的（createCategory 口径与写回通道一致），
+ *     已有类目不动；建类目失败（同级标题/slug 撞名）则该类目下的
+ *     新站整批跳过并记账，不硬塞进错类目。
+ */
+export async function syncNewBaselineSites(
+  ctx: AppContext,
+  navData: unknown,
+  // 默认日志输出到控制台
+  log: (line: string) => void = (line) => console.info(line),
+): Promise<NewSitesSyncResult> {
+  const { categories, sites } = collectFileCatalog(navData);
+  const result: NewSitesSyncResult = {
+    status: "synced",
+    checked: sites.length,
+    inserted: 0,
+    skippedDeleted: 0,
+    skippedDedupe: 0,
+    categoriesCreated: 0,
+  };
+  if (sites.length === 0) return result;
+
+  const aliveRows = (await ctx.repo.raw(
+    "SELECT id FROM sites WHERE deleted_at IS NULL",
+  )) as unknown as Array<{ id: string }>;
+  const aliveIds = new Set(aliveRows.map((r) => r.id));
+  const candidates = sites.filter((s) => !aliveIds.has(s.id));
+  if (candidates.length === 0) return result;
+  const deletedIds = await ctx.repo.listDeletedSiteIds(candidates.map((s) => s.id));
+  const fresh = candidates.filter((s) => !deletedIds.has(s.id));
+  result.skippedDeleted = candidates.length - fresh.length;
+  if (fresh.length === 0) return result;
+
+  // 类目补缺：只建 fresh 站点实际需要的类目链（父级在前，collect 顺序已保证）
+  const catRows = (await ctx.repo.raw("SELECT id FROM categories")) as unknown as Array<{ id: string }>;
+  const knownCatIds = new Set(catRows.map((r) => r.id));
+  const neededCatIds = new Set(fresh.map((s) => s.categoryId));
+  const failedCatIds = new Set<string>();
+  for (const cat of categories) {
+    if (knownCatIds.has(cat.id)) continue;
+    const needed = neededCatIds.has(cat.id) || categories.some((c) => c.parentId === cat.id && neededCatIds.has(c.id));
+    if (!needed) continue;
+    try {
+      await ctx.repo.createCategory({
+        id: cat.id,
+        title: cat.title,
+        icon: cat.icon,
+        description: cat.description,
+        parentId: cat.parentId ?? undefined,
+        sort: cat.sort,
+        source: "seed",
+      });
+      // createCategory 恒启用；文件里停用的类目补建后立即停用，保持文件口径
+      if (!cat.enabled) await ctx.repo.updateCategory(cat.id, { enabled: false });
+      knownCatIds.add(cat.id);
+      result.categoriesCreated++;
+    } catch (err) {
+      failedCatIds.add(cat.id);
+      log(`[baseline] 新增类目同步失败（跳过该类目新站）：${cat.id} ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const insertable = fresh.filter((s) => knownCatIds.has(s.categoryId) && !failedCatIds.has(s.categoryId));
+  if (insertable.length === 0) return result;
+  const bulk = await ctx.repo.insertSitesBulk(
+    insertable.map((s) => ({
+      id: s.id,
+      url: s.href,
+      title: s.title,
+      description: s.description,
+      categoryId: s.categoryId,
+      iconKey: resolveSiteIcon(s.href, s.title, s.icon ?? null) || null,
+      enabled: s.enabled,
+      sort: s.sort,
+      tags: s.tags,
+      source: "seed",
+    })),
+    { hydrate: false },
+  );
+  result.inserted = bulk.count;
+  result.skippedDedupe = bulk.skipped.length;
+  if (bulk.count > 0) {
+    log(`[baseline] 文件新增站点已同步：插入 ${bulk.count} 站（新建类目 ${result.categoriesCreated}，软删跳过 ${result.skippedDeleted}，去重跳过 ${bulk.skipped.length}）`);
+  }
+  return result;
 }
 
 /** 数一份导航文档的类目与站点（与 writeNavigationData 的遍历口径一致） */
@@ -330,6 +556,43 @@ export async function runBaselineImport(
     }
   }
 
+  /* ---------------- 文件新增站点同步 ---------------- */
+  // 与 URL 同步同一道闸（已有库才跑）：整包导入过的库文件站点已全量
+  // 进库，无可同步；导入失败时库状态不明，不拿文件值乱写。
+  let newSitesSync: NewSitesSyncResult;
+  const emptyNewSites: NewSitesSyncResult = {
+    status: "synced",
+    checked: 0,
+    inserted: 0,
+    skippedDeleted: 0,
+    skippedDedupe: 0,
+    categoriesCreated: 0,
+  };
+  if (disabled || process.env.NAVHUB_BASELINE_NEW_SITES_SYNC === "0") {
+    newSitesSync = { ...emptyNewSites, status: "skipped_disabled" };
+  } else if (navigation.status === "imported") {
+    newSitesSync = { ...emptyNewSites, status: "skipped_fresh" };
+  } else if (navigation.status !== "skipped_existing") {
+    newSitesSync = {
+      ...emptyNewSites,
+      status: "failed",
+      error: `导航基线导入失败（${navigation.status}），本次跳过新增站点同步`,
+    };
+  } else if (!navFile || !navFileCounts) {
+    newSitesSync = { ...emptyNewSites, status: "missing_file" };
+  } else {
+    try {
+      newSitesSync = await syncNewBaselineSites(ctx, readJsonFile(navFile), log);
+      if (newSitesSync.inserted === 0) {
+        log(`[baseline] 新增站点同步检查：无新增（共比对 ${newSitesSync.checked} 站）`);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      newSitesSync = { ...emptyNewSites, status: "failed", error: message };
+      console.error(`[baseline] 错误：新增站点同步失败（不影响种子主流程）：${message}`);
+    }
+  }
+
   /* ---------------- 视频 ---------------- */
   const videoFile = resolveBaselineFile("videos.json", dirs);
   let videoFileCount: number | null = null;
@@ -372,7 +635,7 @@ export async function runBaselineImport(
   /* ---------------- 结论标记 ---------------- */
   // 落库的标记不含 markerWritten 字段：文档能被读到本身就是「已写入」的证据，
   // 把结论写进返回值即可，没必要让标记自证。
-  const marker = { version: 1 as const, at, navigation, videos, urlSync };
+  const marker = { version: 1 as const, at, navigation, videos, urlSync, newSitesSync };
   let markerWritten = false;
   try {
     await writeStoragePath(ctx, BASELINE_MARKER_PATH, JSON.stringify(marker));

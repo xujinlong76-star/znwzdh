@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from 'next/cache'
-import { hubGet } from './hub'
+import { hubGet, hubGetWithRetry } from './hub'
 import { HUB_CACHE_TAG } from './hub-cache'
 
 /**
@@ -161,36 +161,76 @@ export async function loadBriefToday(revalidate = 300): Promise<HubBrief | null>
  * （cacheLife 后台刷新 300s、硬过期 3600s）+ cacheTag(HUB_CACHE_TAG)，
  * 内部 hubGet 传 0 不再叠 fetch 缓存，避免双轨不一致；写侧
  * revalidateTag(HUB_CACHE_TAG, 'max') 对 use cache 条目同样生效。
- * 失败返回 null 与旧版一致（hubGet 语义不变），null 会被缓存至下个
- * 刷新窗口——与迁移前页级 ISR 300s 缓存降级壳的窗口等价。
+ *
+ * 失败绝不进缓存（58q8 ④）：旧口径把 hubGet 的 null 当正常返回值缓存
+ * 到刷新窗口——中枢一次抖动/冷启动超时，/brief 就持续显示「简报服务
+ * 未启动」直到窗口过期。现口径：缓存函数内取数失败抛错（Next 不缓存
+ * 抛错的 'use cache' 结果），外层 catch 后做一次不缓存的直取重试
+ * （hubGetWithRetry 再吸收一枪瞬时抖动）；仍失败才返回 null 给页面
+ * 降级壳，但下一次请求会重新直取，不再被失败缓存钉住。
+ *
+ * 调用方约束：抛错的 'use cache' 若在构建期预渲染被填充，会让整个
+ * next build 失败（构建期无中枢，取数必失败）。故 /brief 的数据段与
+ * generateMetadata 先 await connection() 推迟到请求时渲染，缓存只在
+ * 运行时填充（PR #615 E2E 构建失败修复）。
  */
 const BRIEF_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 3600 } as const
 
-export async function loadBriefTodayCached(): Promise<HubBrief | null> {
+async function loadBriefTodayCachedInner(): Promise<HubBrief> {
   'use cache'
   cacheLife(BRIEF_CACHE_LIFE)
   cacheTag(HUB_CACHE_TAG)
-  return hubGet<HubBrief>('/api/brief/today', 0)
+  const result = await hubGetWithRetry<HubBrief>('/api/brief/today', 0)
+  if (!result) throw new Error('brief-today-unavailable')
+  return result
+}
+
+export async function loadBriefTodayCached(): Promise<HubBrief | null> {
+  try {
+    return await loadBriefTodayCachedInner()
+  } catch {
+    return hubGetWithRetry<HubBrief>('/api/brief/today', 0)
+  }
+}
+
+async function loadHotlistCachedInner(): Promise<HubHotlist> {
+  'use cache'
+  cacheLife(BRIEF_CACHE_LIFE)
+  cacheTag(HUB_CACHE_TAG)
+  const result = await hubGetWithRetry<HubHotlist>('/api/hotlist', 0)
+  if (!result) throw new Error('hotlist-unavailable')
+  return result
 }
 
 export async function loadHotlistCached(): Promise<HubHotlist | null> {
+  try {
+    return await loadHotlistCachedInner()
+  } catch {
+    return hubGetWithRetry<HubHotlist>('/api/hotlist', 0)
+  }
+}
+
+async function loadBriefHistoryCachedInner(limit: number): Promise<HubBriefHistory> {
   'use cache'
   cacheLife(BRIEF_CACHE_LIFE)
   cacheTag(HUB_CACHE_TAG)
-  return hubGet<HubHotlist>('/api/hotlist', 0)
+  const result = await hubGetWithRetry<HubBriefHistory>(`/api/brief/history?limit=${limit}`, 0)
+  if (!result) throw new Error('brief-history-unavailable')
+  return result
 }
 
 export async function loadBriefHistoryCached(
   limit = BRIEF_HISTORY_DEFAULT_LIMIT,
 ): Promise<HubBriefHistory | null> {
-  'use cache'
-  cacheLife(BRIEF_CACHE_LIFE)
-  cacheTag(HUB_CACHE_TAG)
   const clamped = Math.min(
     Math.max(Math.trunc(Number.isFinite(limit) ? limit : BRIEF_HISTORY_DEFAULT_LIMIT), 1),
     BRIEF_HISTORY_MAX_LIMIT,
   )
-  return hubGet<HubBriefHistory>(`/api/brief/history?limit=${clamped}`, 0)
+  try {
+    return await loadBriefHistoryCachedInner(clamped)
+  } catch {
+    return hubGetWithRetry<HubBriefHistory>(`/api/brief/history?limit=${clamped}`, 0)
+  }
 }
 
 /** 毫秒戳 → HH:mm（展示「更新于」） */

@@ -69,6 +69,15 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
   if (config.mode === "lite") {
     const dir = dirname(config.sqlitePath);
     if (dir && dir !== "." && dir !== "/") mkdirSync(dir, { recursive: true });
+    // 物理恢复暂存（P1-5 线C）：开库前换文件。校验失败拒绝换文件并以当前库
+    // 启动，结果如实进 notes（能力面可见），不静默吞掉。
+    const { applyPendingPhysicalRestore } = await import("./jobs/tasks/scheduled-backup.task.ts");
+    const restored = applyPendingPhysicalRestore(config.sqlitePath);
+    if (restored.applied) {
+      notes.push(`已应用物理恢复暂存：来源 ${restored.sourceFile ?? "?"}，旧库留底 ${restored.previousDb ?? "（无旧库）"}`);
+    } else if (restored.rejected) {
+      notes.push(`物理恢复暂存被拒绝：${restored.reason ?? "未知原因"}（已以当前库启动）`);
+    }
   }
   const db = await openDb({
     dialect: config.mode === "lite" ? "sqlite" : "pg",

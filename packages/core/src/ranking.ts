@@ -15,6 +15,8 @@
  * 年龄惩罚线性：新站点有曝光机会，但不会仅凭新就压过高热站点。
  */
 
+import { siteDedupeKey } from "./types.ts";
+
 export interface TrendInput {
   /** 近 7 天点击次数 */
   visits7d: number
@@ -135,4 +137,98 @@ export function ageInDays(createdAt: number, now: number = Date.now()): number {
   if (!Number.isFinite(created)) return 0;
   const days = (now - created) / 86_400_000;
   return Number.isFinite(days) ? Math.max(0, days) : 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * 榜单组装去重
+ * ------------------------------------------------------------------ */
+
+export interface RankedSiteLike {
+  id: string;
+  title: string;
+  url: string;
+}
+
+/** 标题归一化：小写、折叠空白、去首尾标点——「Devin」与「 devin 」同名 */
+function normalizeRankedTitle(title: string): string {
+  const lowered = String(title ?? "").toLowerCase();
+  // 线性逐码点扫描，不用正则替换：原 /^[\s\p{P}]+|[\s\p{P}]+$/ 对大量
+  // \t/标点重复串是多项式回溯（CodeQL js/polynomial-redos，PR #615 新
+  // 告警）；标题来自库内站点数据（不可控输入），逐码点判定保证 O(n)。
+  // 语义与原链式 replace 等价：折叠空白串为单个空格、去首尾空白、再剥
+  // 首尾的空白/标点码点。
+  const isSpace = (cp: string): boolean => /\s/u.test(cp);
+  const isStrip = (cp: string): boolean => /[\s\p{P}]/u.test(cp);
+  const collapsed: string[] = [];
+  let pendingSpace = false;
+  for (const cp of lowered) {
+    if (isSpace(cp)) {
+      pendingSpace = collapsed.length > 0;
+      continue;
+    }
+    if (pendingSpace) {
+      collapsed.push(" ");
+      pendingSpace = false;
+    }
+    collapsed.push(cp);
+  }
+  let start = 0;
+  let end = collapsed.length;
+  while (start < end) {
+    const cp = collapsed[start];
+    if (cp === undefined || !isStrip(cp)) break;
+    start++;
+  }
+  while (end > start) {
+    const cp = collapsed[end - 1];
+    if (cp === undefined || !isStrip(cp)) break;
+    end--;
+  }
+  return collapsed.slice(start, end).join("");
+}
+
+/** 主机归一化：小写、剥 www.；不可解析返回 ""（不参与同名判定） */
+function rankedHost(rawUrl: string): string {
+  try {
+    const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    const host = new URL(withScheme).hostname.toLowerCase();
+    return host.startsWith("www.") ? host.slice(4) : host;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 榜单组装去重：同一站点在榜单里只出现一次。
+ *
+ * 为什么组装层还要去重：入库守卫（siteDedupeKey 唯一键）挡的是新写入，
+ * 但存量表里仍有历史重复行——URL 变体（www/http/尾斜杠/跟踪参数，
+ * 规范化键相同）与同名同主机不同路径（如 codeium.com 与
+ * codeium.com/windsurf 都叫 Codeium，键不同）都会让同一站点在热度榜
+ * 出现两次。组装层按三重键合并：站点 id、规范化 URL 键
+ * （siteDedupeKey）、归一化标题+主机；只登记**保留行**的键，被合并
+ * 行的 URL 键不误伤后续真正的子页面条目（如定价页）。
+ *
+ * 入参须已按榜单序排好（热度降序/创建时间降序）：保留首次出现者，
+ * 即热度最高（或最新）的那一行，输出相对顺序不变。同名不同主机、
+ * 同主机不同标题都是不同站点，绝不误合并。
+ */
+export function dedupeRankedSites<T extends RankedSiteLike>(sites: readonly T[]): T[] {
+  const seenIds = new Set<string>();
+  const seenUrlKeys = new Set<string>();
+  const seenTitleHosts = new Set<string>();
+  const out: T[] = [];
+  for (const site of sites) {
+    const urlKey = siteDedupeKey(site.url);
+    const host = rankedHost(site.url);
+    const titleHost = host ? `${normalizeRankedTitle(site.title)}@${host}` : "";
+    if (seenIds.has(site.id)) continue;
+    if (urlKey && seenUrlKeys.has(urlKey)) continue;
+    if (titleHost && seenTitleHosts.has(titleHost)) continue;
+    seenIds.add(site.id);
+    if (urlKey) seenUrlKeys.add(urlKey);
+    if (titleHost) seenTitleHosts.add(titleHost);
+    out.push(site);
+  }
+  return out;
 }

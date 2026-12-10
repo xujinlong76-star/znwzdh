@@ -110,7 +110,8 @@ function render(unified: { kind: "ready"; data: DramaUnifiedResponse } | { kind:
   // React SSR 在文本与 {expr} 边界插 <!-- -->，断言前先去掉，否则
   // “第 2 季”“热播榜（41）”这类拼出来的文案永远匹配不上。
   return renderToString(
-    createElement(DramaRankingsSection, { unified, onSequelNavigate: () => {} }),
+    // 2026-12-10 重试修复：DramaDataState 类型层强制 reload，测试注入空实现。
+    createElement(DramaRankingsSection, { unified: { ...unified, reload: () => {} }, onSequelNavigate: () => {} }),
   ).replace(/<!-- -->/g, "");
 }
 

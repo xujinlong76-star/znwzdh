@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
 import { useState, useEffect, Suspense } from 'react'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { useCurrentYear } from '@/lib/use-current-year'
 import Link from 'next/link'
 import {
   Card,
@@ -23,7 +24,7 @@ import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
-  const currentYear = useSiteViewModel()?.currentYear
+  const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(

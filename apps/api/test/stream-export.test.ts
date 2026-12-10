@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openBackupEnvelope } from "@navhub/core";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -62,14 +63,40 @@ describe("导出端点", () => {
     expect(res.body).toContain("导出测试站点");
   });
 
-  it("冷备 JSON：attachment + application/json，内容可解析且包含站点", async () => {
+  it("冷备 JSON：attachment + application/json，v2 信封可解包且包含站点", async () => {
     const res = await app.inject({ method: "GET", url: "/api/export/backup.json" });
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("application/json");
     expect(res.headers["content-disposition"]).toContain(".nhbak.json");
-    const parsed = JSON.parse(res.body) as { sites?: Array<{ url?: string }>; version?: unknown };
-    expect(Array.isArray(parsed.sites)).toBe(true);
-    expect(parsed.sites?.some((s) => String(s.url ?? "").includes("export.example.com/one"))).toBe(true);
+    // P1-5 起冷备是 v2 信封：顶层只有明文头 + payload，站点在 payload.sites，
+    // 顶层不再有 sites 数组（v1 旧形态）。断言信封头齐全且计数与载荷一致，
+    // 再用恢复侧同一解包器打开——导出包必须能被恢复端读回且完整性已校验。
+    const parsed = JSON.parse(res.body) as {
+      schemaVersion?: unknown;
+      encryption?: unknown;
+      payloadSha256?: unknown;
+      exportedAt?: unknown;
+      counts?: { categories?: number; sites?: number };
+      payload?: {
+        categories?: Array<{ id?: string }>;
+        sites?: Array<{ url?: string }>;
+      };
+    };
+    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.encryption).toBeNull();
+    expect(parsed.payloadSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(typeof parsed.exportedAt).toBe("number");
+    expect(Array.isArray(parsed.payload?.sites)).toBe(true);
+    expect(parsed.counts?.sites).toBe(parsed.payload?.sites?.length);
+    expect(parsed.counts?.categories).toBe(parsed.payload?.categories?.length);
+    expect(parsed.payload?.sites?.some((s) => String(s.url ?? "").includes("export.example.com/one"))).toBe(true);
+
+    const opened = await openBackupEnvelope(res.body);
+    expect(opened.valid).toBe(true);
+    expect(opened.integrity).toBe("verified");
+    expect(opened.schemaVersion).toBe(2);
+    expect(opened.backup?.sites.some((s) => String(s.url ?? "").includes("export.example.com/one"))).toBe(true);
+    expect(opened.backup?.categories.some((c) => c.id === "cat-export")).toBe(true);
   });
 
   it("个人数据导出：attachment + JSON，含收藏/设置等字段", async () => {

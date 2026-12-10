@@ -9,13 +9,26 @@ import {
 } from "./dialect.ts";
 
 /**
+ * UserRecord 的公开列清单（与 rowToUser 映射的字段逐一对应）。
+ *
+ * 凡是产出 UserRecord 的查询一律只取这些列，绝不用 `SELECT *`：
+ * users 行里还有 password_hash，整行读回会让凭据哈希进入行对象，
+ * 再经 rowToUser 扩散到返回值——CodeQL 的密码污点正是沿这条路径
+ * 从 createUserWithPassword 的返回值流进 emitNotification 的
+ * identity（PR #574 第二轮告警）。唯一允许读 password_hash 的是
+ * syncBetterAuthUser（凭据投影同步，返回值 void，不产出用户记录）。
+ */
+const USER_PUBLIC_COLUMNS = "id, username, role, email, avatar, source, email_verified, password_version";
+
+/**
  * OAuth 身份 → users 行的唯一入口。
  *
  * **绑定策略：只认 provider 身份（`id` = `provider:providerId`）与 username 精确匹配，
  * 不再按 email 兜底绑定。**
  */
 export async function upsertOauthUser(repo: Repository, input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined}): Promise<UserRecord> {
-  const byId = input.id ? (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [input.id]))[0] : undefined;
+  // 认领判定只需要 id，不整行读回（含 password_hash 的行对象不进本函数）。
+  const byId = input.id ? (await repo.raw("SELECT id FROM users WHERE id = ? LIMIT 1", [input.id]))[0] : undefined;
   // username 兜底的认领边界（T7-1）：
   //  - 带规范 id 的调用（现行唯一生产调用方 /api/users/sync）：只允许认领「未绑定
   //    provider 身份」的历史行（随机 UUID / 旧用户名主键）。已绑定 github:<id> 等
@@ -24,8 +37,8 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
   //  - 不带 id 的旧式调用（存量测试 / 遗留客户端）：保持历史行为，按 username 认领。
   //    冒领攻击者必然持有自己的 provider id（即走带 id 分支），此放宽不构成新风险面。
   const usernameClaimSql = input.id
-    ? "SELECT * FROM users WHERE username = ? AND id NOT LIKE '%:%' LIMIT 1"
-    : "SELECT * FROM users WHERE username = ? LIMIT 1";
+    ? "SELECT id FROM users WHERE username = ? AND id NOT LIKE '%:%' LIMIT 1"
+    : "SELECT id FROM users WHERE username = ? LIMIT 1";
   const byUsername = byId ? undefined
     : (await repo.raw(usernameClaimSql, [input.username]))[0];
   const row = byId ?? byUsername;
@@ -52,7 +65,7 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
         [String(row.id), input.id, Date.now()],
       );
     }
-    const updated = (await repo.raw("SELECT * FROM users WHERE id = ?", [String(row.id)]))[0];
+    const updated = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ?`, [String(row.id)]))[0];
     if (!updated) throw new Error("更新用户后无法读回");
     return rowToUser(updated);
   }
@@ -93,7 +106,7 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
 
 // 按 id 或用户名取用户；找不到返回 null
 export async function getUser(repo: Repository, idOrUsername: string): Promise<UserRecord | null> {
-  const row = (await repo.raw("SELECT * FROM users WHERE id = ? OR username = ? LIMIT 1", [idOrUsername, idOrUsername]))[0];
+  const row = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ? OR username = ? LIMIT 1`, [idOrUsername, idOrUsername]))[0];
   return row ? rowToUser(row) : null;
 }
 
@@ -132,7 +145,8 @@ export async function updateUserProfileInfo(
     }
   }
 
-  const existing = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [identity]))[0];
+  // 更新分支只需要现有 username/avatar/email 三个公开字段，不整行读回。
+  const existing = (await repo.raw("SELECT username, avatar, email FROM users WHERE id = ? LIMIT 1", [identity]))[0];
   if (!existing) {
     const source = identity.includes(":") ? identity.split(":")[0]! : "local";
     const defaultName = cleanUsername || (identity.includes(":") ? identity.split(":").slice(1).join(":") : identity);
@@ -151,7 +165,7 @@ export async function updateUserProfileInfo(
     );
   }
 
-  const updated = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [identity]))[0];
+  const updated = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ? LIMIT 1`, [identity]))[0];
   if (!updated) return { ok: false, reason: "invalid_input" };
   return { ok: true, user: rowToUser(updated) };
 }
@@ -206,7 +220,14 @@ async function betterAuthTablesReady(repo: Repository): Promise<boolean> {
 }
 
 export async function syncBetterAuthUser(repo: Repository, userId: string): Promise<void> {
-  const row = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [userId]))[0];
+  // 本函数是全仓唯一允许读 password_hash 的用户查询：凭据投影同步的本职
+  // 就是把 scrypt 哈希搬进 better-auth account.password。显式列出所需
+  // 列（含 password_hash），哈希只进 account 写入参数，函数返回 void，
+  // 不产出任何用户记录，污点不出本函数。
+  const row = (await repo.raw(
+    "SELECT username, email, avatar, email_verified, password_version, created_at, password_hash FROM users WHERE id = ? LIMIT 1",
+    [userId],
+  ))[0];
   if (!row) return;
   const userTable = betterAuthUserTableName(repo);
   const email =
@@ -242,8 +263,44 @@ export async function syncBetterAuthUser(repo: Repository, userId: string): Prom
 
 /* ------------------------- 账号生命周期（注册/登录/找回） ------------------------- */
 
-/** 邮箱格式的宽松校验：只挡明显非法，不追求 RFC 完备（注册转化率优先） */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * 邮箱格式的宽松校验：只挡明显非法，不追求 RFC 完备（注册转化率优先）。
+ *
+ * 线性实现（PR #574 CodeQL 第四轮）：旧正则 `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`
+ * 在对抗串（`!@!.` + `!.` 重复）上多项式回溯（ReDoS）。本函数单趟扫描 +
+ * indexOf 定位，复杂度 O(n)，且接受/拒绝语义与旧正则逐项等价
+ * （等价对照见 auth-accounts.test.ts，含对抗串耗时量测）：
+ *  - 恰好一个 `@`，本地段与域名段均非空；
+ *  - 全串无空白（`\s` 的 JS 字符集，逐字核对）；
+ *  - 域名含一个不在首尾的 `.`（等价于旧正则 `[^\s@]+\.[^\s@]+`：
+ *    点前、点后各至少一个非空白非 `@` 字符；`a@b..c`、`a@.b.c` 仍合法）。
+ * 长度上限 254（RFC 5321 路径上限）：旧正则无上限，但注册路由的 zod
+ * 已先行限制 200，生产路径无可见变化；仓储直调的超长输入改为拒绝。
+ */
+const EMAIL_WHITESPACE: ReadonlySet<string> = new Set([
+  "\t", "\n", "\v", "\f", "\r", " ", "\u00a0", "\u1680",
+  "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005", "\u2006",
+  "\u2007", "\u2008", "\u2009", "\u200a", "\u2028", "\u2029", "\u202f",
+  "\u205f", "\u3000", "\ufeff",
+]);
+
+export function isValidEmailShape(email: string): boolean {
+  if (typeof email !== "string" || email.length < 5 || email.length > 254) return false;
+  let atIndex = -1;
+  for (let i = 0; i < email.length; i++) {
+    const ch = email[i]!;
+    if (EMAIL_WHITESPACE.has(ch)) return false;
+    if (ch === "@") {
+      if (atIndex !== -1) return false;
+      atIndex = i;
+    }
+  }
+  if (atIndex <= 0) return false;
+  const domainStart = atIndex + 1;
+  if (email.length - domainStart < 3) return false;
+  const dot = email.indexOf(".", domainStart + 1);
+  return dot !== -1 && dot < email.length - 1;
+}
 
 /** 系统保留用户名（禁止普通注册或修改资料占用） */
 export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
@@ -268,7 +325,7 @@ export const RESERVED_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
 /** 按邮箱查用户（邮箱非唯一索引，这里做应用层查重） */
 export async function findUserByEmail(repo: Repository, email: string): Promise<UserRecord | null> {
   const row = (
-    await repo.raw("SELECT * FROM users WHERE email = ? LIMIT 1", [email])
+    await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE email = ? LIMIT 1`, [email])
   )[0];
   return row ? rowToUser(row) : null;
 }
@@ -291,9 +348,9 @@ export async function findUserByIdentifier(
 ): Promise<UserRecord | null> {
   const id = identifier.trim();
   if (!id) return null;
-  const byEmail = (await repo.raw("SELECT * FROM users WHERE email = ? LIMIT 1", [id]))[0];
+  const byEmail = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE email = ? LIMIT 1`, [id]))[0];
   if (byEmail) return rowToUser(byEmail);
-  const byName = (await repo.raw("SELECT * FROM users WHERE username = ? LIMIT 1", [id]))[0];
+  const byName = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE username = ? LIMIT 1`, [id]))[0];
   return byName ? rowToUser(byName) : null;
 }
 
@@ -379,7 +436,7 @@ export async function findBetterAuthUserByIdentity(repo: Repository, identity: s
 /** 按会话身份查用户：兼容 raw UUID、credentials:<uuid> 与 legacy OAuth 别名。 */
 export async function findUserByIdentity(repo: Repository, identity: string): Promise<UserRecord | null> {
   for (const alias of await listUserIdentityAliases(repo, identity)) {
-    const row = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [alias]))[0];
+    const row = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ? LIMIT 1`, [alias]))[0];
     if (row) return rowToUser(row);
   }
   return null;
@@ -397,14 +454,23 @@ export type CreateUserResult =
  */
 export async function createUserWithPassword(
   repo: Repository,
-  input: { username: string; email: string; password: string },
+  usernameInput: string,
+  emailInput: string,
+  password: string,
 ): Promise<CreateUserResult> {
-  const username = input.username.trim();
-  const email = input.email.trim().toLowerCase();
-  const pwError = validatePassword(input.password);
+  // 入参分离（PR #574 CodeQL 第三轮）：username/email/password 是三个
+  // 独立字符串参数，不再装进同一个 input 对象。对象入参时 CodeQL 按
+  // 对象内容追踪污点——password 污染整个 input，input.username/email
+  // 随之带污点，返回值整体污染后经调用方 result.user.id 流进
+  // emitNotification 的 identity（HMAC sink）报「密码被不安全哈希」。
+  // 分离参数后 password 只流向 validatePassword/hashPassword，
+  // username/email/id 与它无数据流关系，污点在签名处即切断。
+  const username = usernameInput.trim();
+  const email = emailInput.trim().toLowerCase();
+  const pwError = validatePassword(password);
   if (pwError) return { ok: false, reason: "invalid_password" };
   if (username.length < 1 || username.length > 40) return { ok: false, reason: "invalid_username" };
-  if (!EMAIL_RE.test(email)) return { ok: false, reason: "invalid_email" };
+  if (!isValidEmailShape(email)) return { ok: false, reason: "invalid_email" };
 
   // 1. 保留用户名与保留邮箱阻断
   if (RESERVED_USERNAMES.has(username.toLowerCase())) {
@@ -442,7 +508,7 @@ export async function createUserWithPassword(
   }
 
   const id = randomUUID();
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(password);
   const now = Date.now();
   try {
     // users 写入 + better-auth 投影同步必须同生共死（R45）：任一步失败整笔回滚，
@@ -450,9 +516,9 @@ export async function createUserWithPassword(
     // （baTablesReady 探针已判定），迁移补建后由 20261205 补搬迁移兜底。
     await repo.withTransaction(async () => {
       await repo.run(
-        "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) " +
-          "VALUES (?,?,?,?,?,?,?,?,?)",
-        [id, username, passwordHash, "user", email, null, "local", 0, now],
+        "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, password_version, created_at) " +
+          "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        [id, username, passwordHash, "user", email, null, "local", 0, 0, now],
       );
       if (baTablesReady) await syncBetterAuthUser(repo, id);
     });
@@ -462,9 +528,27 @@ export async function createUserWithPassword(
     if (/users_username_idx|UNIQUE/i.test(msg)) return { ok: false, reason: "username_taken" };
     throw err;
   }
-  const created = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [id]))[0];
-  if (!created) throw new Error("注册后无法读回用户行");
-  return { ok: true, user: rowToUser(created) };
+  // 污点切断点（PR #574 CodeQL 第二轮）：不读回刚插入的行。事务成功即
+  // 证明行已按下面这些本地值落库（失败已在上方 catch 转可读原因或抛出），
+  // 返回值逐字段由本地变量构造——id 是 randomUUID()、username/email 是
+  // 校验后的公开输入、其余是插入时写死的字面量（passwordVersion=0 与
+  // 插入语句显式写入的 password_version 一致，不依赖列默认值）。返回值不经
+  // 任何含 password_hash 的行对象，密码污点无从流入调用方再进
+  // emitNotification 的 identity。上一轮的「显式列读回」仍经行对象
+  // 扩散（CodeQL 按行对象整体追踪污点），故本轮改为零读回。
+  return {
+    ok: true,
+    user: {
+      id,
+      username,
+      role: "user",
+      email,
+      avatar: null,
+      source: "local",
+      emailVerified: false,
+      passwordVersion: 0,
+    },
+  };
 }
 
 /**
@@ -487,12 +571,16 @@ export async function createUserWithPassword(
  */
 export async function seedPrivilegedUser(
   repo: Repository,
-  input: { username: string; email: string; password: string },
+  usernameInput: string,
+  emailInput: string,
+  password: string,
 ): Promise<{ id: string }> {
-  const username = input.username.trim();
-  const email = input.email.trim().toLowerCase();
+  // 入参分离与 createUserWithPassword 同口径（PR #574 CodeQL 第三轮）：
+  // 同型对象入参会让 password 污点污染返回的 id，一并切断。
+  const username = usernameInput.trim();
+  const email = emailInput.trim().toLowerCase();
   const id = randomUUID();
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(password);
   const now = Date.now();
   await repo.withTransaction(async () => {
     await repo.run(
@@ -524,7 +612,19 @@ export async function verifyUserPassword(
   const hash = row?.password_hash;
   if (!hash) return null;
   const ok = await verifyPassword(password, String(hash));
-  return ok ? { ...user, passwordVersion: Number(row.password_version ?? 0) } : null;
+  if (!ok) return null;
+  // 逐字段构造（不用整对象展开）：哈希只进 verifyPassword 的入参，
+  // 返回值只带公开字段与同行快照的 passwordVersion。
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    email: user.email,
+    avatar: user.avatar,
+    source: user.source,
+    emailVerified: user.emailVerified,
+    passwordVersion: Number(row.password_version ?? 0),
+  };
 }
 
 /** 更新密码（找回密码流程用）：先哈希再写，明文不落库。

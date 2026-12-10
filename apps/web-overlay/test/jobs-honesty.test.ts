@@ -131,7 +131,7 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance",
     "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief",
     "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh",
-    "plugin_url_health", "mcp_audit_reconciliation", "plugin_audit", "screenshot_capture",
+    "plugin_url_health", "mcp_audit_reconciliation", "plugin_audit", "favorite_ask_backfill", "screenshot_capture",
   ] as const;
 
   /** 取 KIND_CONFIG 的键（真实任务入口，不靠文本 grep 命中注释） */

@@ -17,13 +17,18 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
-import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
+import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
 import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
+import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
+import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
+import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
+import { runCrawlModerateTask } from "./jobs/tasks/crawl-moderate.task.ts";
+import { runTokenAuditTask } from "./jobs/tasks/token-audit.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -41,6 +46,7 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleFavoriteAskBackfill,
   handlePluginSeedSync,
   handlePluginTapSync,
   handleScreenshotCapture,
@@ -48,6 +54,12 @@ import {
   previewRetentionSideEffects,
   applyRetentionSideEffects,
   previewDataRetention,
+  DEFAULT_SCHEDULES,
+  DEFERRED_KINDS,
+  CONCURRENT_SLOT_LIMIT,
+  JOB_KINDS,
+  type JobKind,
+  type JobSchedulePolicy,
 } from "./jobs/index.ts";
 
 export {
@@ -67,6 +79,10 @@ export {
   handlePluginSeedSync,
   handlePluginTapSync,
   previewDataRetention,
+  DEFAULT_SCHEDULES,
+  JOB_KINDS,
+  type JobKind,
+  type JobSchedulePolicy,
 };
 
 /** 仓储返回的站点行类型：显式取一次，避免重构期返回类型退化时回调参数变成隐式 any */
@@ -94,13 +110,8 @@ export const HEALTH_FAIL_THRESHOLD = Math.max(1, Number(process.env.NAVHUB_HEALT
  * @param ok 本次探测是否健康
  * @param priorConsecutiveFailures 本次之前已连续失败次数（不含本次）
  */
-export function shouldMarkBroken(
-  ok: boolean,
-  priorConsecutiveFailures: number,
-  threshold: number = HEALTH_FAIL_THRESHOLD,
-): boolean {
-  if (ok) return false;
-  return priorConsecutiveFailures + 1 >= threshold;
+export function shouldMarkBroken(ok: boolean, priorConsecutiveFailures: number, threshold: number = HEALTH_FAIL_THRESHOLD): boolean {
+  return !ok && priorConsecutiveFailures + 1 >= threshold;
 }
 
 /**
@@ -151,10 +162,6 @@ export interface PatrolSelection {
   /** 选站前的整库基数 */
   depth: { unchecked: number; checked: number };
 }
-
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "plugin_audit";
-
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "plugin_audit"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -207,6 +214,8 @@ export interface CronScheduleConfig {
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
+  // 死链提案 sweep：扫 broken 且无活跃提案的站点逐站入队生成（转态入队的兜底）
+  { kind: "site_self_healing", intervalMs: 86_400_000, payload: { sweep: true } },
   { kind: "purge_trash", intervalMs: 86_400_000, payload: { olderThanDays: 30 } },
   { kind: "token_audit", intervalMs: 7 * 86_400_000 },
   { kind: "taxonomy_audit", intervalMs: 86_400_000 },
@@ -239,6 +248,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
   { kind: "scheduled_backup", intervalMs: 86_400_000 },
+  // 采集候选 AI shadow 审核：每小时对未审核候选打标注，只写决策与证据、不自动放行
+  { kind: "crawl_moderate", intervalMs: 3600_000 },
 ];
 
 /**
@@ -545,111 +556,6 @@ function envInterval(): number {
   return Number.isFinite(raw) && raw >= 1000 ? raw : 30_000;
 }
 
-/**
- * 计算第 attempt 次失败后的退避延迟（毫秒）。
- * 纯函数便于测试：1min → 2min → 4min，封顶 1h。
- */
-export interface JobSchedulePolicy {
-  /**
-   * cron 别名（对应 CRON_EXPRS 的 5 段标准式）。
-   *
-   * 声明值，必须与 `DEFAULT_CRON_SCHEDULES.intervalMs` 一致：Runner 实际按 intervalMs
-   * 到期入队，cronDue/scheduleCronOf 只用于管理端展示与测试。不在排期表里的 kind
-   * 必须写 `NOT_SCHEDULED`（绝不自动入队）；手动专属（如 backup_restore）写 `MANUAL`。
-   * 一致性由 upgrade-batch1.test.ts 的守卫锁定——别再写「声明 A、实际 B」的两套口径。
-   */
-  cron?: string;
-  /**
-   * 单次执行的预算（毫秒）。**自 2026-10-27 起由 Runner 强制执行**：
-   * `process()` 在预算到点时把任务标成 `cancelling` 并通知执行体停手，等执行体
-   * 在分片边界结算后才落 failed 终态（不自动重试，见 finalizeAbortedRun）。
-   * 各 handler 内部的网络/LLM 调用仍各自带超时；这一层是兜底，不是替代。
-   */
-  timeoutMs?: number;
-  /**
-   * 按 kind 的最大并发数。**当前只在 PG 生效**（SKIP LOCKED + per-kind lane）；
-   * SQLite 单写者，保持串行并把长任务排到队尾（见 DEFERRED_KINDS）。
-   */
-  maxConcurrency?: number;
-}
-
-/**
- * 各任务默认调度策略。
- *
- * `cron` 是**声明值**，必须与 `DEFAULT_CRON_SCHEDULES.intervalMs` 一致——实际到期判定
- * 只走 intervalMs，cronDue/scheduleCronOf 仅用于管理端展示与测试。此前两者长期矛盾
- * （health_check 声明 X5MIN、实际按天；token_audit 声明 HOURLY、实际 7 天；另有 3 个
- * kind 声明得像已排期、实际根本不在排期表），读声明会得到与运行时相反的结论。
- *
- * 一致性规则由 `test/upgrade-batch1.test.ts` 的「排期声明与实际间隔一致」守卫锁定：
- *   1h→HOURLY、4h→X4H、1d→DAILY（或 DAILY3AM / DAILY4AM / DAILY5AM）、7d→WEEKLY；
- *   不在排期表里的 kind 必须写 NOT_SCHEDULED（= 绝不自动入队），手动专属写 MANUAL。
- * 注意：DAILY3AM/4AM/5AM 里的小时是**名义值**——运行时按「距上次入队满 24h」触发，
- * 并不在固定时刻，保留别名只是为了管理端展示的可读性。
- */
-export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
-  health_check: { cron: "DAILY", timeoutMs: 240_000, maxConcurrency: 2 },
-  refetch_metadata: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
-  recompute_rank: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
-  reindex: { cron: "NOT_SCHEDULED", timeoutMs: 600_000, maxConcurrency: 1 },
-  site_self_healing: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
-  token_audit: { cron: "WEEKLY", timeoutMs: 60_000, maxConcurrency: 1 },
-  purge_trash: { cron: "DAILY3AM", timeoutMs: 120_000, maxConcurrency: 1 },
-  taxonomy_audit: { cron: "DAILY3AM", timeoutMs: 300_000, maxConcurrency: 1 },
-  data_retention: { cron: "DAILY4AM", timeoutMs: 600_000, maxConcurrency: 1 },
-  plugin_governance: { cron: "X4H", timeoutMs: 120_000, maxConcurrency: 1 },
-  plugin_url_health: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
-  user_data_audit: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
-  /**
-   * 备份恢复：**手动触发，绝不自动调度**。
-   *
-   * cron 只是声明值，真正入队看 DEFAULT_CRON_SCHEDULES 的 intervalMs —— 本 kind
-   * 刻意不在那张表里，且由 MANUAL_ONLY_KINDS 与守卫测试双保险。注意「误加进
-   * 排期表也不会触发」的说法是错的：入队不查 cronDue，加进去就会真跑。
-   * 预算按 5 万条 + 分片写锁给到 30 分钟。
-   */
-  backup_restore: { cron: "MANUAL", timeoutMs: 1_800_000, maxConcurrency: 1 },
-  /**
-   * 定时全量备份：每日一份物理快照（VACUUM INTO / pg_dump）+ 校验 + 保留轮换。
-   * 预算 10 分钟覆盖大库快照 + integrity_check 全量 + sha256；长任务排队尾。
-   * 实际间隔可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖，DAILY 是默认声明口径。
-   */
-  scheduled_backup: { cron: "DAILY", timeoutMs: 600_000, maxConcurrency: 1 },
-  hotlist_refresh: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
-  daily_brief: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
-  drama_update_check: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
-  drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
-  drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
-  mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
-  /**
-   * 官方种子同步 / 订阅源同步：**手动触发，绝不自动调度**。
-   * 与 backup_restore 同款 MANUAL 声明（见其上方注释）：两者都会向插件市场
-   * 写库，误加进排期表就会真的自动跑。预算按 42 个种子 / 500 条订阅清单
-   * 的逐条写库给到 5 分钟（开发栈实测全量种子同步约 34 秒，留足余量）。
-   */
-  plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
-  plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
-  screenshot_capture: { cron: "DAILY", timeoutMs: 900_000, maxConcurrency: 1 },
-  /**
-   * 插件包 URL 体检（P14-B 自文件队列迁入）：手动入队、绝不自动调度。
-   * 预算按 200 条 × 探活超时上限给到 30 分钟；预算到点收 failed 后
-   * 手动重试从 payload 的 cursor 续跑，不重测已测 URL。
-   */
-  plugin_audit: { cron: "NOT_SCHEDULED", timeoutMs: 1_800_000, maxConcurrency: 1 },
-};
-
-/**
- * 串行消费时排到队尾的长任务（见 ClaimJobOptions.deferKinds）。
- *
- * 被认领的任务会占满整个执行体：一条 reindex 默认预算 10 分钟，若它排在队首，
- * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
- * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
- */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync", "plugin_audit"];
-
-/** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
-const CONCURRENT_SLOT_LIMIT = 4;
-
 export interface JobLane {
   kind: string;
   lanes: number;
@@ -889,7 +795,7 @@ export class JobRunner {
       await this.runReindex((payload ?? {}) as { siteId?: string; vectors?: boolean }, run);
     });
     this.taskRegistry.register("site_self_healing", async ({ payload }) => {
-      await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string });
+      await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string; sweep?: boolean });
     });
     this.taskRegistry.register("token_audit", async ({ payload, run }) => {
       await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number }, run);
@@ -935,6 +841,12 @@ export class JobRunner {
     });
     this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
       await runPluginAuditJob(this.ctx.repo, run, payload);
+    });
+    this.taskRegistry.register("favorite_ask_backfill", async ({ payload }) => {
+      await handleFavoriteAskBackfill(this.ctx, (payload ?? {}) as { userId?: string });
+    });
+    this.taskRegistry.register("crawl_moderate", async ({ run }) => {
+      await runCrawlModerateTask(this.ctx, run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
@@ -986,6 +898,7 @@ export class JobRunner {
     // 不阻塞启动：首个周期也交给定时器
     if (typeof this.timer.unref === "function") this.timer.unref();
     this.startCronTimer();
+    void scrubAuditDiffsOnce(this.ctx); // P1-4A：启动时存量审计脱敏（幂等：无命中时只做一次预筛扫描）
   }
 
   /**
@@ -2144,41 +2057,9 @@ export class JobRunner {
       });
   }
 
-  /** AI 自动自愈：对 broken/失效站点执行 Wayback 归档解析与同图谱健康替代推荐 */
-  private async runSiteSelfHealing(payload: { siteId?: string }): Promise<void> {
-    if (!payload.siteId) throw new Error("site_self_healing 需要 siteId");
-    const site = await this.ctx.repo.getSite(payload.siteId);
-    if (!site) throw new Error("站点不存在: " + payload.siteId);
-
-    const peers = await this.ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
-    const report = runAutonomousHealing({
-      siteId: site.id,
-      url: site.url,
-      title: site.title,
-      categoryId: site.categoryId,
-      tags: site.tags,
-      availablePeers: peers,
-    });
-
-    await this.ctx.repo.audit({
-      actor: "system:job-runner",
-      actorKind: "job",
-      action: "site.heal",
-      target: site.id,
-      diff: {
-        diagnosis: report.diagnosis,
-        recommendedAction: report.recommendedAction,
-        waybackFallbackUrl: report.waybackFallbackUrl,
-        topReplacement: report.suggestedReplacements[0]?.url,
-      },
-    });
-
-    await this.ctx.repo.recordEvent("site_healing", {
-      siteId: site.id,
-      meta: { action: report.recommendedAction, autoResolvable: report.autoResolvable },
-    }).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
+  /** 死链修复提案生成（委派 tasks/site-self-healing.task.ts）。 */
+  private async runSiteSelfHealing(payload: { siteId?: string; sweep?: boolean }): Promise<void> {
+    await runSiteSelfHealingTask(this.ctx, payload);
   }
 
   /**
@@ -2188,75 +2069,12 @@ export class JobRunner {
    * 定期运行 token_audit 可以在凭据失效前预警、在僵尸凭据存在时提醒吊销。
    */
   private async runTokenAudit(options: { expiringDays?: number; dormantDays?: number } = {}, run?: JobRunHandle): Promise<void> {
-    const tokens = await this.ctx.repo.listApiTokens();
-    const now = Date.now();
-    const DAY = 86_400_000;
-    const expiringThresholdMs = (options.expiringDays ?? 14) * DAY;
-    const dormantThresholdMs = (options.dormantDays ?? 90) * DAY;
-
-    const expired: string[] = [];
-    const expiring: string[] = [];
-    const dormant: string[] = [];
-
-    for (const t of tokens) {
-      // 停手边界：令牌量大时逐条查信号零成本，停机不把整表扫完才收手
-      if (run?.shouldStop()) return;
-      if (t.revokedAt != null) continue; // 已吊销的不重复告警
-      if (t.expiresAt != null) {
-        if (t.expiresAt <= now) {
-          expired.push(t.id);
-        } else if (t.expiresAt - now <= expiringThresholdMs) {
-          expiring.push(t.id);
-        }
-      }
-      const lastActive = t.lastUsedAt ?? t.createdAt;
-      if (now - lastActive >= dormantThresholdMs) {
-        dormant.push(t.id);
-      }
-    }
-
-    if (expired.length > 0 || expiring.length > 0 || dormant.length > 0) {
-      await this.ctx.repo.audit({
-        actor: "system:job-runner",
-        actorKind: "job",
-        action: "token.audit",
-        diff: {
-          totalChecked: tokens.length,
-          expiredCount: expired.length,
-          expiringCount: expiring.length,
-          dormantCount: dormant.length,
-          expiredIds: expired,
-          expiringIds: expiring,
-          dormantIds: dormant,
-        },
-      });
-      if (expiring.length > 0) {
-        console.warn(`[navhub-token-audit] 发现 ${expiring.length} 条凭据即将过期`);
-      }
-      if (expired.length > 0) {
-        console.warn(`[navhub-token-audit] 发现 ${expired.length} 条凭据已过期且尚未吊销`);
-      }
-    }
+    await runTokenAuditTask(this.ctx, options, run);
   }
 
-  /** 回收站定时清除：彻底物理清理超过指定天数（默认 30 天）的软删除站点及关联索引 */
+  /** 回收站定时清除：实现见 jobs/tasks/purge-trash.task.ts（ARCH-07 冻结，Runner 只留委托） */
   private async runPurgeTrash(payload: { olderThanDays?: number } = {}): Promise<void> {
-    const days = Math.max(1, payload.olderThanDays ?? 30);
-    const ms = days * 86_400_000;
-    // 仓储返回被物理清掉的站点 id：向量表由 API 层的 vector store 持有，
-    // 不在 purgeSite 的事务里，因此这里按 id 同步删除，避免向量继续占 KNN 的 top-N 名额。
-    const { purged, ids } = await this.ctx.repo.purgeExpiredDeletedSites(ms);
-    if (ids.length > 0 && this.ctx.vectors) {
-      await this.ctx.vectors.remove(ids).catch((err) => {
-        console.warn("[navhub-job] 回收站清理后同步删除向量失败", {
-          count: ids.length,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      });
-    }
-    await this.ctx.repo.recordEvent("purge_trash", { meta: { days, purged } }).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
+    return runPurgeTrashTask(this.ctx, payload);
   }
 
   /**

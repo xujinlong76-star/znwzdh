@@ -24,7 +24,6 @@ import {
   migrateUserImportVaultSync,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,
-  migrateCrawlTasksRunningHostIndex,
   cleanTaxonomyAndDuplicates,
   normalizeSiteCreatedAt,
   migrateSiteReportsAndReviews,
@@ -33,6 +32,7 @@ import {
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
+import { migrateCrawlTasksRunningHostIndex } from "./crawl-tasks-indexes.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 import { migrateNewsItems } from "./news-items.ts";

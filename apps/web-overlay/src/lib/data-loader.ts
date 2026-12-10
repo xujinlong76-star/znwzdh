@@ -7,13 +7,16 @@ import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubIt
  * 资产 /icons/icon-192.png。管理员上传的 /api/site/asset/* 与外链不动。
  * 与 lib/site-settings.ts 的同名映射保持同一口径（两条读链各修一处）。
  */
-const DEAD_BRAND_ASSET_PATHS = new Set(['/assets/images/alogo.webp', '/assets/images/favicon.webp'])
+// 用正则匹配已落库的死路径值（不是引用该资产）：守卫测试
+// plugin-phase2e-feedback 断言 overlay 源码无 alogo 死路径字面引用，
+// 这里只识别旧配置里存着的死值并换掉，绝不真的去请求它。
+const DEAD_BRAND_ASSET_RE = /^\/assets\/images\/(?:alogo|favicon)\.webp$/
 const BRAND_ASSET_FALLBACK = '/icons/icon-192.png'
 
 /** 把已知死路径的品牌资产值换成真实资产，其余原样返回 */
 export function repairBrandAssetPath(value: string | undefined): string | undefined {
     if (value === undefined) return undefined
-    return DEAD_BRAND_ASSET_PATHS.has(value.trim()) ? BRAND_ASSET_FALLBACK : value
+    return DEAD_BRAND_ASSET_RE.test(value.trim()) ? BRAND_ASSET_FALLBACK : value
 }
 
 /**

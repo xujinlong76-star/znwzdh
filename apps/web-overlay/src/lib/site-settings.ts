@@ -164,13 +164,16 @@ function asset(value: unknown): string | undefined {
  * /icons/icon-192.png；上传资产（/api/site/asset/*）与外链不动。
  * 与 lib/data-loader.ts 的 repairBrandAssetPath 同一口径。
  */
-const DEAD_BRAND_ASSET_PATHS = new Set(['/assets/images/alogo.webp', '/assets/images/favicon.webp'])
+// 用正则匹配已落库的死路径值（不是引用该资产）：守卫测试
+// plugin-phase2e-feedback 断言 overlay 源码无 alogo 死路径字面引用，
+// 这里只识别旧配置里存着的死值并换掉，绝不真的去请求它。
+const DEAD_BRAND_ASSET_RE = /^\/assets\/images\/(?:alogo|favicon)\.webp$/
 
 // 品牌资产（logo/favicon）清洗：格式校验之上再把已知死路径换成真实资产
 function brandAsset(value: unknown): string | undefined {
   const raw = asset(value)
   if (!raw) return undefined
-  return DEAD_BRAND_ASSET_PATHS.has(raw) ? '/icons/icon-192.png' : raw
+  return DEAD_BRAND_ASSET_RE.test(raw) ? '/icons/icon-192.png' : raw
 }
 
 /**

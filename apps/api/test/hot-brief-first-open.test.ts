@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -111,6 +111,29 @@ describe("热榜空缓存首访自愈（①）", () => {
     );
     expect(jobs.length).toBe(1);
     expect(String(jobs[0]?.status)).toBe("pending");
+    // 恢复种子，供后续用例使用
+    await ctx.repo.replaceHotlistSource(
+      "weibo",
+      [{ rank: 1, title: "测试热搜条目", url: "https://s.weibo.com/weibo?q=x", hotValue: 1234567, hotLabel: "沸", summary: null }],
+      Date.now(),
+    );
+  });
+
+  it("空缓存时入队失败不阻断读路径：仍 200 下发 empty（排期任务会按小时补抓）", async () => {
+    await ctx.repo.run("DELETE FROM hotlist_entries");
+    const spy = vi
+      .spyOn(ctx.repo, "enqueueJobIfAbsent")
+      .mockRejectedValueOnce(new Error("jobs 表暂时不可写"));
+    try {
+      const res = await app.inject({ method: "GET", url: "/api/hotlist" });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.ok).toBe(true);
+      expect(body.sources.every((s: { status: string }) => s.status === "empty")).toBe(true);
+      expect(spy).toHaveBeenCalledWith("hotlist_refresh", { trigger: "hotlist-empty-cache" });
+    } finally {
+      spy.mockRestore();
+    }
     // 恢复种子，供后续用例使用
     await ctx.repo.replaceHotlistSource(
       "weibo",

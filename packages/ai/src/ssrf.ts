@@ -1204,6 +1204,23 @@ export function pinnedLookup(pinned: PinnedAddress) {
   };
 }
 
+/**
+ * 延迟一拍的钉扎 lookup（建连路径专用）。
+ *
+ * 同步回调会在 tls.connect 内部立即触发 connect：连接同步失败
+ * （如 IPv6 ENETUNREACH）时 error 发在 TLSSocket 上，而此时
+ * ClientRequest 还没把 socket 交出来、req.on("socket") 的监听
+ * 尚未挂上，error 无人接听会以 unhandled 'error' 打崩进程
+ * （CI 实锤，PR #580）。延迟到 nextTick 后 socket 先被分配、
+ * 监听先挂上，失败才走正常 fail 路径。
+ */
+function deferredPinnedLookup(pinned: PinnedAddress) {
+  const lookup = pinnedLookup(pinned);
+  return (hostname: string, options: unknown, callback: LookupCallback): void => {
+    process.nextTick(() => lookup(hostname, options, callback));
+  };
+}
+
 /** safeFetch 的返回：只暴露调用方真正需要的字段。 */
 export interface SafeFetchResult {
   ok: boolean;
@@ -1537,7 +1554,7 @@ function rawStreamRequest(args: {
       method,
       headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
       ...(pinnedIp
-        ? { lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname, autoSelectFamily: false }
+        ? { lookup: deferredPinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname, autoSelectFamily: false }
         : {}),
     };
     const requestOptions = {
@@ -1793,7 +1810,7 @@ function rawRequest(args: {
       // 其失败路径还会把 error 发在 socket 上不转发 req（CI 实锤崩进程）。
       ...(pinnedIp
         ? {
-            lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
+            lookup: deferredPinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
             servername: hostname,
             autoSelectFamily: false,
           }

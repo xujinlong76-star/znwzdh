@@ -139,14 +139,17 @@ function mockRequestConnection(transport: typeof http | typeof https = http) {
         opts: unknown,
         cb: (err: null, address: string, family: number) => void,
       ) => void;
+      // 真实 Node 里响应只会在 lookup→建连之后到达；lookup 现为 nextTick
+      // 延迟回调（防连接同步失败打崩进程），mock 必须在回调里再给响应，
+      // 否则 connected 断言会在建连前读到 undefined。
       lookup(String(options.hostname), {}, (_err, address, family) => {
         connected = { address, family };
+        const res = PassThrough() as PassThrough & { statusCode: number; headers: Record<string, string> };
+        res.statusCode = 200;
+        res.headers = { "content-type": "text/plain" };
+        callback(res);
+        res.end("pinned-ok");
       });
-      const res = PassThrough() as PassThrough & { statusCode: number; headers: Record<string, string> };
-      res.statusCode = 200;
-      res.headers = { "content-type": "text/plain" };
-      callback(res);
-      res.end("pinned-ok");
     });
     return req;
   }) as unknown as typeof http.request);

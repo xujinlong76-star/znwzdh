@@ -50,6 +50,7 @@ import * as sitesBatchRepo from "./repository/sites-batch.ts";
 import * as categoriesRepo from "./repository/categories.ts";
 import * as registrySeedRepo from "./repository/category-registry.ts";
 import * as embeddingsRepo from "./repository/embeddings.ts";
+import * as favoriteAskEmbeddingsRepo from "./repository/favorite-ask-embeddings.ts";
 import * as statsRepo from "./repository/stats.ts";
 import * as dashboardRepo from "./repository/dashboard.ts";
 import * as eventsRepo from "./repository/events.ts";
@@ -803,6 +804,20 @@ async savedPluginEmbeddings(filter?: {
     return embeddingsRepo.deletePluginEmbedding(this, slug);
   }
 
+  /** 读某用户全部收藏问答向量（P1-1 线A 1b 持久层）。 */
+  async getFavoriteAskEmbeddings(userId: string): Promise<Map<string, favoriteAskEmbeddingsRepo.FavoriteAskEmbeddingRow>> {
+    return favoriteAskEmbeddingsRepo.getFavoriteAskEmbeddings(this, userId);
+  }
+
+  /** 批量写入收藏问答向量（按 user_id+site_id UPSERT）。 */
+  async saveFavoriteAskEmbeddingsBatch(userId: string, records: Array<{ siteId: string; model: string; vector: Float32Array; textHash: string }>): Promise<void> {
+    return favoriteAskEmbeddingsRepo.saveFavoriteAskEmbeddingsBatch(this, userId, records);
+  }
+
+  /** 删除某用户全部收藏问答向量。 */
+  async deleteFavoriteAskEmbeddings(userId: string): Promise<void> {
+    return favoriteAskEmbeddingsRepo.deleteFavoriteAskEmbeddings(this, userId);
+  }
 
   /* ------------------------- 统计 ------------------------- */
 

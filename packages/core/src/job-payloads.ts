@@ -123,6 +123,12 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  favorite_ask_backfill: z
+    .object({
+      userId: z.string().min(1).max(256),
+    })
+    .strict(),
+
   screenshot_capture: z
     .object({
       siteId: SiteId.optional(),

@@ -501,6 +501,8 @@ export async function exportUserData(repo: Repository, identity: string): Promis
 export interface UserDataDeletionCounts {
   favorites: number;
   favoriteFolders: number;
+  /** 收藏问答向量行数（P1-1 线A 1b 派生数据）：通用删除循环按 user_id 精确删除 */
+  favoriteAskEmbeddings: number;
   watchEntries: number;
   /** 考试关注行数（U-379） */
   examFollows: number;
@@ -576,6 +578,7 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     const counts: UserDataDeletionCounts = {
       favorites: await count("SELECT COUNT(*) AS c FROM favorites WHERE user_id = ?", [identity]),
       favoriteFolders: await count("SELECT COUNT(*) AS c FROM favorite_folders WHERE user_id = ?", [identity]),
+      favoriteAskEmbeddings: await count("SELECT COUNT(*) AS c FROM favorite_ask_embeddings WHERE user_id = ?", [identity]),
       watchEntries: await count("SELECT COUNT(*) AS c FROM watch_entries WHERE user_id = ?", [identity]),
       examFollows: await count("SELECT COUNT(*) AS c FROM exam_follows WHERE user_id = ?", [identity]),
       searchHistory: await count("SELECT COUNT(*) AS c FROM search_history WHERE user_id = ?", [identity]),

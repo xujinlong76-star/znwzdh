@@ -244,8 +244,8 @@ describe("仓储故障容忍：巡检统计/读站/审计写失败不阻断处�
 
   it("visibility 读站失败 → 按 not_found 回执，不抛 500", async () => {
     const repo = ctx.repo as unknown as Record<string, unknown>;
-    const original = ctx.repo.getSite.bind(ctx.repo);
-    repo.getSite = async () => {
+    const original = ctx.repo.batchSetSitesEnabled.bind(ctx.repo);
+    repo.batchSetSitesEnabled = async () => {
       throw new Error("site read down");
     };
     try {
@@ -258,7 +258,7 @@ describe("仓储故障容忍：巡检统计/读站/审计写失败不阻断处�
       expect(res.json().updated).toBe(0);
       expect(res.json().results).toEqual([{ siteId: ids.failing, ok: false, reason: "not_found" }]);
     } finally {
-      repo.getSite = original;
+      repo.batchSetSitesEnabled = original;
     }
     // 读失败期间没有误改可见性
     expect((await ctx.repo.getSite(ids.failing))?.enabled).toBe(true);

@@ -107,7 +107,9 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     // P1-4A：存在性 IN 一次查 + 单条 UPDATE 批量启停，逐行结果由存在性
     // 集合推导（别名 id 解析到 canonical 真正更新，见 batchSetSitesEnabled）。
-    const resolved = await ctx.repo.batchSetSitesEnabled(uniqueIds, visible);
+    // 仓储读/写失败不抛 500：批量写在事务内，抛错即整体回滚无误改，
+    // 全部按 not_found 回执（与逐行版读站失败同口径）。
+    const resolved = await ctx.repo.batchSetSitesEnabled(uniqueIds, visible).catch(() => new Set<string>());
     const results = uniqueIds.map((siteId) =>
       resolved.has(siteId)
         ? { siteId, ok: true, enabled: visible }

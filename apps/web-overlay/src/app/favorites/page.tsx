@@ -1508,7 +1508,7 @@ export default function FavoritesPage() {
               {/* AC-A1（收藏可达性 SPEC/CHECK，2026-11-30 冻结）：/favorites 页必须有
                   一处指向 /ask 的入口，链接可访问名含「问问我的收藏」，href === '/ask'。
                   放操作区首位：收藏行为发生地 → 直接进「问问我的收藏」，与 brief 页卡片同语义。 */}
-              <Button asChild variant="outline" size="sm" className="h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
+              <Button asChild variant="outline" size="sm" className="min-h-11 h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
                 <Link href="/ask">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden />
                   问问我的收藏
@@ -1546,7 +1546,7 @@ export default function FavoritesPage() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
+                  <Button variant="outline" size="sm" className="min-h-11 h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
                     <FileUp className="w-3.5 h-3.5" aria-hidden />
                     导入
                     <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
@@ -1788,7 +1788,7 @@ export default function FavoritesPage() {
                 >
                   先备份原数据，再重置本地收藏
                 </Button>
-                <Button asChild variant="ghost" size="sm" className="h-7 text-xs rounded-lg">
+                <Button asChild variant="ghost" size="sm" className="min-h-11 h-7 text-xs rounded-lg">
                   <Link href="/me/data">查看本机隔离区</Link>
                 </Button>
               </div>
@@ -2107,7 +2107,7 @@ export default function FavoritesPage() {
                             className="h-7 flex-1 text-[11px]"
                             autoFocus
                           />
-                          <Button size="sm" variant="ghost" className="h-7 px-1.5" onClick={() => void saveFolderName(folder.id)} aria-label="保存名称">
+                          <Button size="sm" variant="ghost" className="min-h-11 h-7 px-1.5" onClick={() => void saveFolderName(folder.id)} aria-label="保存名称">
                             <Check className="h-3 w-3" />
                           </Button>
                         </div>
@@ -2798,7 +2798,7 @@ export default function FavoritesPage() {
                           className="h-7 text-[11px]"
                           autoFocus
                         />
-                        <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存备注" onClick={() => void saveNote(f.siteId)}>
+                        <Button size="sm" variant="ghost" className="min-h-11 h-7 px-1" aria-label="保存备注" onClick={() => void saveNote(f.siteId)}>
                           <Check className="h-3.5 w-3.5" />
                         </Button>
                       </span>
@@ -2833,7 +2833,7 @@ export default function FavoritesPage() {
                           className="h-7 text-[11px]"
                           autoFocus
                         />
-                        <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存标签" onClick={() => void saveTags(f.siteId)}>
+                        <Button size="sm" variant="ghost" className="min-h-11 h-7 px-1" aria-label="保存标签" onClick={() => void saveTags(f.siteId)}>
                           <Check className="h-3.5 w-3.5" />
                         </Button>
                       </span>
@@ -2889,15 +2889,15 @@ export default function FavoritesPage() {
                             aria-label="快捷链接模板"
                             className="h-7 min-w-0 flex-1 text-[11px]"
                           />
-                          <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存快捷链接" onClick={() => saveQuicklink(f.siteId)}>
+                          <Button size="sm" variant="ghost" className="min-h-11 h-7 px-1" aria-label="保存快捷链接" onClick={() => saveQuicklink(f.siteId)}>
                             <Check className="h-3.5 w-3.5" />
                           </Button>
                           {(f.quickPrefix || f.templateUrl) && (
-                            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => clearQuicklink(f.siteId)}>
+                            <Button size="sm" variant="ghost" className="min-h-11 h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => clearQuicklink(f.siteId)}>
                               清除
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => setQuicklinkEditor(null)}>
+                          <Button size="sm" variant="ghost" className="min-h-11 h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => setQuicklinkEditor(null)}>
                             取消
                           </Button>
                         </span>

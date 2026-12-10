@@ -40,9 +40,12 @@ interface AuthAttemptResult {
 }
 
 /** better-auth 的 { data, error } 收敛成 signin-failure 认识的形状 */
-function toAttemptResult(res: { data?: unknown; error?: { message?: string; status?: number } | null } | null | undefined): AuthAttemptResult {
+function toAttemptResult(res: { data?: unknown; error?: { code?: string; message?: string; status?: number } | null } | null | undefined): AuthAttemptResult {
   if (res?.error) {
-    return { ok: false, error: res.error.message ?? 'CredentialsSignin', status: res.error.status }
+    // 优先取错误码（EMAIL_NOT_VERIFIED / LEGACY_PASSWORD_EXPIRED / INVALID_EMAIL_OR_PASSWORD …），
+    // 没有码再回退到 message。signin-failure 靠 error 段区分「未验证邮箱 / 密码过期 / 白名单」。
+    const error = res.error.code ?? res.error.message ?? 'CredentialsSignin'
+    return { ok: false, error, status: res.error.status }
   }
   if (res?.data === undefined || res?.data === null) {
     // 什么都没返回：与 next-auth「点了没反应」同构，交给 signin-failure 归到 UNKNOWN_FAILURE

@@ -60,8 +60,16 @@ const searchCache = new Map<string, SearchCacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
 const globalRateBucket = { windowStart: 0, used: 0 }
 
+// 可信代理开关：仅当显式开启时才读取客户端可伪造的 IP 头（与 weather/route.ts 同口径）。
+function trustProxyEnabled(): boolean {
+  const raw = process.env.NAVHUB_WEATHER_TRUST_PROXY?.trim().toLowerCase()
+  return raw === '1' || raw === 'true' || raw === 'yes'
+}
+
 // 取客户端 IP（优先 x-real-ip），用于限流
 function clientKey(request: Request): string {
+  // 未开启可信代理：不接受客户端自报头，一律走同一个 unknown 桶（伪造头换假桶被关死）
+  if (!trustProxyEnabled()) return 'unknown'
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp.slice(0, 64)
   const forwarded = request.headers.get('x-forwarded-for')

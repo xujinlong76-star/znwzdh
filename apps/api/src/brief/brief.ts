@@ -187,13 +187,35 @@ export interface BriefPayload {
   date: string;
   /** 参与精选的源（注册顺序）与其缓存时间，整版溯源 */
   hotPicks: BriefHotPick[];
-  /** 新收录口径：today = 今天真有新增；recent = 没有今日新增、给最近收录 */
+  /** 新收录口径：today = 今日真有新增；recent = 无今日新增、给近 7 天窗口内未展示过的收录
+   *  （空态仍用 recent 字面量 + newSites=[] 表达，保持已冻结的 z.enum(["today","recent"]) 线契约不变）。 */
   newSitesScope: "today" | "recent";
   newSites: BriefNewSite[];
+  /** 今日（Asia/Shanghai [D 00:00, D+1 00:00)）是否真有新增站点；false 时开场白禁「新收录/新加/今天上新」。 */
+  fresh: boolean;
+  /** 候选池里最新一条的收录日期（YYYY-MM-DD，Asia/Shanghai，取去重前）；无候选为空串。 */
+  newestAddedOn: string;
 }
 
 const HOT_PICKS_PER_SOURCE = 5;
 const NEW_SITES_LIMIT = 8;
+/** 近期新增窗口天数：近 7 天 [D-6, D)，不含今日；今日真新增单列 fresh 口径。 */
+export const NEW_SITES_RECENT_DAYS = 6;
+/** 去重复活窗口：排除近 14 天已展示过的站点 id（杜绝跨期复读）。 */
+export const NEW_SITES_DEDUPE_DAYS = 14;
+/** 取数上限：覆盖 14 天去重轮转所需候选池（daily 任务，非请求热路径）。 */
+const NEW_SITES_FETCH_LIMIT = 200;
+/** 空态阈值：recent 回落池去重后不足 3 条视为无新内容，走空态、不拿旧站凑数。 */
+const NEW_SITES_EMPTY_MIN = 3;
+
+/** 某个 Shanghai 日期键的 00:00（UTC+8 无夏令时）epoch ms。 */
+export function briefDayStartMs(date: string): number {
+  const parts = date.split("-").map(Number);
+  const y = parts[0] ?? 1970;
+  const m = parts[1] ?? 1;
+  const d = parts[2] ?? 1;
+  return Date.UTC(y, m - 1, d, -8, 0, 0, 0);
+}
 
 /**
  * 组装公共简报：每源取前 5 条热榜，附今日或最近的新收录站点（最多 8 条）。
@@ -237,13 +259,47 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
     url: s.url,
     description: s.description ?? null,
     createdAt: s.createdAt,
+    // addedOn 只是由 created_at 派生的展示字段，不是业务事实源（禁另立 addedOn 字段）。
     addedOn: briefDateKey(s.createdAt),
   }));
-  const todays = mapped.filter((s) => s.addedOn === date);
-  const newSitesScope = todays.length > 0 ? "today" : "recent";
-  const newSites = (todays.length > 0 ? todays : mapped).slice(0, NEW_SITES_LIMIT);
 
-  return { date, hotPicks, newSitesScope, newSites };
+  // 今日窗口 [D 00:00, D+1 00:00) 与近期窗口 [D-6, D)：全部锚定 sites.created_at。
+  const dayStart = briefDayStartMs(date);
+  const nextDayStart = dayStart + 86_400_000;
+  const recentStart = dayStart - NEW_SITES_RECENT_DAYS * 86_400_000;
+
+  const todays = mapped.filter((s) => s.createdAt >= dayStart && s.createdAt < nextDayStart);
+  const fresh = todays.length > 0;
+  // 有今日真新增就用今日窗口；否则用近 7 天窗口——绝不无限回落到全量 newest（复读根因）。
+  const pool = fresh
+    ? todays
+    : mapped.filter((s) => s.createdAt >= recentStart && s.createdAt < dayStart);
+
+  // 去重守卫：读近 14 天已展示过的 newSites id，本期候选排除这些 id。
+  const shown = new Set<string>();
+  const prior = await ctx.repo.listDailyBriefs({ limit: NEW_SITES_DEDUPE_DAYS, beforeDate: date });
+  for (const row of prior) {
+    let parsed: Partial<BriefPayload>;
+    try {
+      parsed = JSON.parse(row.payload) as Partial<BriefPayload>;
+    } catch {
+      continue;
+    }
+    for (const s of parsed.newSites ?? []) {
+      if (s && typeof s.id === "string") shown.add(s.id);
+    }
+  }
+  const unseen = pool.filter((s) => !shown.has(s.id));
+  // 今日真新增如实展示（哪怕只有 1 条）；空态阈值只作用于 recent 回落池，
+  // 防止拿零星旧站冒充「新收录」。去重后不足 8 允许少于 8，不补旧站凑数。
+  const newSites = fresh
+    ? unseen.slice(0, NEW_SITES_LIMIT)
+    : unseen.length >= NEW_SITES_EMPTY_MIN ? unseen.slice(0, NEW_SITES_LIMIT) : [];
+  // newestAddedOn 取实际展示条目；空态时回落到候选池最新一条，断供期仍如实给出最后收录日。
+  const newestAddedOn = newSites[0]?.addedOn ?? pool[0]?.addedOn ?? "";
+  const newSitesScope: "today" | "recent" = fresh ? "today" : "recent";
+
+  return { date, hotPicks, newSitesScope, newSites, fresh, newestAddedOn };
 }
 
 /* ------------------------------ 开场白 -------------------------------- */
@@ -251,17 +307,26 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
 /** 模板开场白：只拼真实条目，没有素材就如实说没有 */
 export function templateOpening(payload: BriefPayload): string {
   const top = payload.hotPicks[0];
-  const fresh = payload.newSites[0];
-  if (top && fresh) {
-    return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），站里还收录了「${fresh.title}」，都帮你整理好啦。`;
+  const site = payload.newSites[0];
+  // fresh=false 一律中性措辞，禁「新收录/新加/今天上新」，改「站内最近收录于 newestAddedOn 的 X」。
+  const neutral = payload.fresh !== true;
+  if (top && site) {
+    const tail = neutral
+      ? `站内最近收录于 ${payload.newestAddedOn} 的「${site.title}」也一并整理好啦。`
+      : `站里今天还新收录了「${site.title}」，都帮你整理好啦。`;
+    return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），${tail}`;
   }
   if (top) {
     return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），各平台的热榜都帮你汇总到这一页啦。`;
   }
-  if (fresh) {
-    return `早上好喵～热榜还在刷新中，先看看站里新收录的「${fresh.title}」吧。`;
+  if (site) {
+    return neutral
+      ? `早上好喵～热榜还在刷新中，站内最近收录于 ${payload.newestAddedOn} 的「${site.title}」可以先看看。`
+      : `早上好喵～热榜还在刷新中，先看看站里新收录的「${site.title}」吧。`;
   }
-  return "早上好喵～今天的热榜和新收录还在路上，过会儿再来看看。";
+  return neutral
+    ? "早上好喵～今天的热榜还在路上，站内最近收录也还没更新，过会儿再来看看。"
+    : "早上好喵～今天的热榜和新收录还在路上，过会儿再来看看。";
 }
 
 /**
@@ -275,6 +340,8 @@ export function anchoredOpening(raw: string, payload: BriefPayload): string | nu
   const text = raw.trim().replace(/\s+/g, " ");
   if (text.length < 10 || text.length > 90) return null;
   if (/https?:\/\//.test(text) || /[*#`>]/.test(text)) return null;
+  // fresh=false 时禁「新收录/新加/今天上新」：模型若编出这些字样，丢弃回落中性模板。
+  if (payload.fresh !== true && /新收录|新加|今天上新/.test(text)) return null;
   const anchors = [
     ...payload.hotPicks.map((p) => p.title),
     ...payload.newSites.map((s) => s.title),
@@ -313,11 +380,12 @@ export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal): Ope
             content:
               "你是网址导航站的小猫猫，为「每日简报」写一句话开场白。口吻亲切简短（20-60字），" +
               "只能提及下面给出的真实条目，不许编造任何新条目、新事实或数字，不许带链接与 markdown。" +
+              (payload.fresh === true ? "" : `这些站点不是今日新增，禁说「新收录」「新加」「今天上新」，只能说「站内最近收录于 ${payload.newestAddedOn}」。`) +
               '只输出 JSON：{"opening": "..."}',
           },
           {
             role: "user",
-            content: `日期：${payload.date}\n今日热榜条目：\n${hotBlock || "（暂无）"}\n站内新收录：\n${freshBlock || "（暂无）"}`,
+            content: `日期：${payload.date}\n今日热榜条目：\n${hotBlock || "（暂无）"}\n${payload.fresh === true ? "站内今日新收录" : "站内最近收录（非今日新增）"}：\n${freshBlock || "（暂无）"}`,
           },
         ],
         json: true,

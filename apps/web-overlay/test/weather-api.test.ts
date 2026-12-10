@@ -90,6 +90,10 @@ async function getWeather(query: string, headers?: Record<string, string>) {
 
 beforeEach(() => {
   calls.length = 0;
+  // 本套件用伪造的 X-Forwarded-For / X-Real-IP 模拟不同客户端、用 cf-*/x-vercel-*
+  // 代理地理头测 IP 定位。这些头只有「可信代理」模式下才被读取（见 weather/route.ts
+  // trustProxyEnabled，默认关），因此套件显式开启，等价于「测试经可信反代接入」。
+  process.env.NAVHUB_WEATHER_TRUST_PROXY = "1";
   // qweatherConfigured 的断言必须与环境无关：测试里 key 一律视为未配
   delete process.env.QWEATHER_API_HOST;
   delete process.env.QWEATHER_API_KEY;

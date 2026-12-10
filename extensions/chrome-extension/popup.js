@@ -50,11 +50,11 @@ async function getApiBase() {
   }
 }
 
-// 读插件配置的网站地址，失败用默认生产域
+// 读插件配置的网站地址，失败或非法时用默认生产域
 async function getWebBase() {
   try {
     const store = await chrome.storage.local.get(["webUrl"]);
-    return (store.webUrl || DEFAULT_WEB_BASE).replace(/\/$/, "");
+    return safeWebUrl(store.webUrl);
   } catch {
     return DEFAULT_WEB_BASE;
   }
@@ -87,6 +87,25 @@ function safeHttpUrl(raw) {
     return null;
   } catch {
     return null;
+  }
+}
+
+/** 配置里的 Web 基址只放行无凭据的 http/https；其它一律回退默认生产站。 */
+function safeWebUrl(raw) {
+  const candidate = String(raw || DEFAULT_WEB_BASE).trim().replace(/\/$/, "");
+  const checked = /^[a-z][a-z0-9+.-]*:\/\//i.test(candidate) ? safeHttpUrl(candidate) : null;
+  if (!checked) {
+    console.warn("[navhub-ext] webUrl 不是可渲染的 http(s) 基址，已回退默认地址：" + candidate);
+    return DEFAULT_WEB_BASE;
+  }
+  try {
+    const u = new URL(checked);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return DEFAULT_WEB_BASE;
+    if (u.username || u.password) return DEFAULT_WEB_BASE;
+    return checked.replace(/\/$/, "");
+  } catch {
+    console.warn("[navhub-ext] webUrl 解析失败，已回退默认地址：" + candidate);
+    return DEFAULT_WEB_BASE;
   }
 }
 
@@ -164,8 +183,13 @@ async function checkHealth() {
   try {
     const res = await fetch(`${apiBase}/api/health`, { signal: AbortSignal.timeout(2000) });
     if (res.status === 401) {
-      saveBtn.textContent = "❌ 401 未授权：请在下方填入有效 API Token";
+      saveBtn.textContent = "❌ 401 未授权：请检查 Token";
       saveBtn.style.background = "#ef4444";
+      setTimeout(() => {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "AI 富化并收录到 山羊胡";
+        saveBtn.style.background = "";
+      }, 3000);
       return;
     }
     if (res.ok) {
@@ -302,8 +326,13 @@ saveBtn.addEventListener("click", async () => {
     });
 
     if (res.status === 401) {
-      saveBtn.textContent = "❌ 401 未授权：请在下方填入有效 API Token";
+      saveBtn.textContent = "❌ 401 未授权：请检查 Token";
       saveBtn.style.background = "#ef4444";
+      setTimeout(() => {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "AI 富化并收录到 山羊胡";
+        saveBtn.style.background = "";
+      }, 3000);
       return;
     }
     if (res.ok) {

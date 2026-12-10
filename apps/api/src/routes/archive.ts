@@ -144,7 +144,11 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     }
 
     // 尝试拉取远程轻量网页文本或使用高保真离线模板
+    // captured 标记这次是否真的拿到并清洗了原站正文：false 即「降级壳」，
+    // 必须打 SYNTHETIC_ARCHIVE_MARKER，否则 24h 复用窗口会把它当真实抓取
+    // 永久复用，「重新捕获」对抓不到/降级的站点就再也拿不到真实网页。
     let bodyText = escapeHtml(site.description || "");
+    let captured = false;
     try {
       /**
        * 必须走 safeFetch，不能直接 fetch(site.url)：
@@ -168,6 +172,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         if (bodyMatch && bodyMatch[1]) {
           // 严格清洗 HTML 标签与属性（防存储型/导出型 XSS）
           bodyText = sanitizeSnapshotHtml(bodyMatch[1]);
+          captured = true;
         }
       }
     } catch {
@@ -177,7 +182,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
 
     const htmlContent = `
-      <article class="prose max-w-none">
+      <article class="prose max-w-none"${captured ? "" : ` ${SYNTHETIC_ARCHIVE_MARKER}`}>
         <h1>${escapeHtml(site.title)}</h1>
         <p class="lead">${escapeHtml(site.description || "")}</p>
         <hr/>

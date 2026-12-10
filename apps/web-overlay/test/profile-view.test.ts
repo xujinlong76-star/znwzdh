@@ -133,4 +133,16 @@ describe("页面接线（防止回退成「失败即空」）", () => {
     expect(body.indexOf("setLoading(true)")).toBeGreaterThan(-1);
     expect(body.indexOf("setLoadError(null)")).toBeLessThan(body.indexOf("void load(identity)"));
   });
+
+  // /api/sites?ids= 是枢纽的 read 面：匿名访客经 /api/hub 会被 403。
+  // 标题补全必须走公开的 /api/sites/:id，且失败不能拖垮整页。
+  it("站点标题补全不再调管理员面的 /api/sites?ids=", () => {
+    const src = pageSource();
+    expect(src).toContain("loadProfileSiteTitles");
+    expect(src).not.toContain("'/api/sites?'");
+    const helper = readFileSync(join(ROOT, "src/lib/profile-site-titles.ts"), "utf8");
+    expect(helper).not.toContain("'/api/sites?'");
+    expect(helper).toContain("'/api/sites/'");
+    expect(helper).toContain("Promise.allSettled");
+  });
 });

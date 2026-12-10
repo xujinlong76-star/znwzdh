@@ -15,12 +15,17 @@
  *   - frame-src 保持 https:：站点即时预览（site-peek-dialog）与 iframe 小组件
  *     嵌入的是任意站点 URL，域名不可枚举；收窄等于砍掉这两个功能。
  *   - img-src 保持 data: https:：全站 favicon/截图本就是任意第三方地址。
- *   - connect-src 已收窄：浏览器侧实测只连同源 API（/api/*、SSE）与 GA
- *    （googletagmanager.com 下发 gtag.js、google-analytics.com 收 beacon），
- *     无任何 WebSocket/第三方 API 调用，故去掉 https:/wss:/ws: 通配。
- *     注意 GA 外链脚本本身不在 script-src 白名单里——enforce 下 GA 会被拦，
- *     这是 report-only 观察期要分诊的已知项（见 docs/CSP-ROLLOUT.md §2），
- *     不为清零报告往 script-src 里加 https: 通配。
+ *   - connect-src 只留同源 + GA：浏览器侧实测只连同源 API（/api/*、SSE）与
+ *     GA（googletagmanager.com 下发 gtag.js、google-analytics.com 收 beacon），
+ *     无任何 WebSocket/第三方 API 调用，故不加 https:/wss:/ws: 通配。
+ *   - GA 源按 GA_ID 条件放行：layout 只在 GA_ID 通过 /^G-[A-Z0-9]+$/ 白名单时
+ *     才注入 gtag.js；CSP 用同一判据，配置了才把 googletagmanager.com 加进
+ *     script-src、把两个 GA 端点加进 connect-src，未配置/非法值一律不放行。
+ *     GA_ID 与 CSP 同为构建期变量，Docker 部署经 build-arg 透传（见 Dockerfile.web）。
+ *   - media-src 补 'self' https:：视频播放器的原生 <video> 直链来自任意第三方
+ *     CDN（B 站解析出的 MP4 直链），域名不可枚举，与 img-src 同口径。
+ *   - upgrade-insecure-requests 只在明确 https 的部署下发（与 HSTS 同一判据），
+ *     避免 http 自托管被强制把子资源升级到不可达的 https。
  */
 const CSP_DIRECTIVES = [
   "default-src 'self'",
@@ -29,17 +34,50 @@ const CSP_DIRECTIVES = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
+  // 原生 <video> 的直链来自任意第三方 CDN（B 站解析结果），域名不可枚举，与 img-src 同口径。
+  "media-src 'self' https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
+  "connect-src 'self'",
   "frame-src https:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  // R33：frame-ancestors 是 X-Frame-Options 的 CSP 继任者（SAMEORIGIN 头仍保留，两道防线）；
-  // upgrade-insecure-requests 把 http 子资源升级到 https（img-src 已禁 http，本项不新增破坏面）。
+  // R33：frame-ancestors 是 X-Frame-Options 的 CSP 继任者（SAMEORIGIN 头仍保留，两道防线）。
   "frame-ancestors 'self'",
-  "upgrade-insecure-requests",
-].join("; ");
+];
+
+/**
+ * GA 测量 ID 白名单：与 layout.tsx 注入 gtag.js 的判据逐字一致。
+ * 非法值不注入脚本，CSP 也不放行——两边必须同判据，否则会「放了源却没有脚本」。
+ */
+const GA_MEASUREMENT_ID = /^G-[A-Z0-9]+$/;
+const GA_SCRIPT_ORIGIN = "https://www.googletagmanager.com";
+const GA_COLLECT_ORIGINS = "https://www.googletagmanager.com https://www.google-analytics.com";
+
+function isGaEnabled() {
+  return GA_MEASUREMENT_ID.test(process.env.GA_ID || "");
+}
+
+/** https 部署判据：HSTS 与 upgrade-insecure-requests 共用，避免两套口径。 */
+function isHttpsDeployment() {
+  return process.env.NAVHUB_HSTS === "1" || (process.env.NAVHUB_PUBLIC_URL || "").startsWith("https://");
+}
+
+/**
+ * 组装实际下发的指令：CSP_DIRECTIVES 是唯一事实源，条件项只在这里追加；
+ * enforce 与 report-only 都调用本函数，保证「观察策略」与「拦截策略」逐字同源。
+ */
+function buildCspDirectives() {
+  const gaEnabled = isGaEnabled();
+  const directives = CSP_DIRECTIVES.map((directive) => {
+    if (!gaEnabled) return directive;
+    if (directive.startsWith("script-src ")) return `${directive} ${GA_SCRIPT_ORIGIN}`;
+    if (directive.startsWith("connect-src ")) return `${directive} ${GA_COLLECT_ORIGINS}`;
+    return directive;
+  });
+  if (isHttpsDeployment()) directives.push("upgrade-insecure-requests");
+  return directives;
+}
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
@@ -156,7 +194,7 @@ const nextConfig = {
     // apps/api/src/server.ts 的取值对齐；http-only 的自托管一旦下发就会被浏览器
     // 强制升级，因此只在明确 https 时开启。preload 暂不加：提交后难以快速撤销，
     // 且要求全部子域都支持 https——自托管部署形态各异，评估结论见 W3 笔记。
-    const hsts = process.env.NAVHUB_HSTS === "1" || (process.env.NAVHUB_PUBLIC_URL || "").startsWith("https://");
+    const hsts = isHttpsDeployment();
     if (hsts) {
       hosts.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }
@@ -170,9 +208,11 @@ const nextConfig = {
     // 注意：Next 的 headers() 在 `next build` 时求值并写入 routes-manifest，
     // 因此 CSP 开关是**构建期**环境变量；运行时改 env 不会生效（Docker 用 --build-arg 传入）。
     // 两种档位共用 CSP_DIRECTIVES（唯一事实源），避免「观察策略」与「拦截策略」漂移；
+    // GA 源按 GA_ID、upgrade-insecure-requests 按 https 由 buildCspDirectives() 条件追加，
+    // 两档走同一函数，条件差异不会造成策略分叉。
     // NAVHUB_CSP_REPORT_URI 在两种档位都会追加 report-uri，enforce 后仍可持续收集违规。
     const cspReportUri = process.env.NAVHUB_CSP_REPORT_URI || "/api/csp-report";
-    const cspValue = `${CSP_DIRECTIVES}; report-uri ${cspReportUri}`;
+    const cspValue = `${buildCspDirectives().join("; ")}; report-uri ${cspReportUri}`;
     const cspOff = process.env.NAVHUB_CSP === "off";
     if (!cspOff && process.env.NAVHUB_CSP === "1") {
       hosts.push({ key: "Content-Security-Policy", value: cspValue });

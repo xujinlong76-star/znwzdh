@@ -44,13 +44,19 @@ export interface SignInFailureNotice {
 export const NETWORK_FAILURE_STATUS = 0
 
 export const PASSWORD_MISMATCH =
-  "管理员账号密码或 Token 不匹配。请重新输入。";
+  "管理员账号密码不匹配。请重新输入。";
 
 export const ACCESS_DENIED =
   "该账号不在管理员白名单 (NAVHUB_ADMIN_IDS) 中，因此无法访问后台。请换用白名单内的账号。";
 
+export const EMAIL_NOT_VERIFIED =
+  "账号邮箱尚未验证。请查收验证邮件完成激活，或前往注册页申请重新发送。";
+
+export const LEGACY_PASSWORD_EXPIRED =
+  "旧口令已超过 90 天有效期，请使用忘记密码功能重置。";
+
 export const OAUTH_BROKEN =
-  "GitHub 授权登录未能完成（可能是 OAuth 应用配置或回调地址不对）。可以改用管理密码登录。";
+  "GitHub 授权登录未能完成（可能是 OAuth 应用配置或回调地址不对）。可以改用密码登录。";
 
 const SERVER_BROKEN_HINT = "这不是你的密码问题";
 
@@ -112,27 +118,37 @@ export function describeSignInFailure(result?: SignInResultLike | null): SignInF
     };
   }
 
-  // ④ 被白名单拒绝：与密码无关，换账号才能解决，重试没意义
+  // ④ 未验证邮箱：密码正确，但账号未激活（403 + EMAIL_NOT_VERIFIED，区分白名单）
+  if (error === "EMAIL_NOT_VERIFIED") {
+    return { message: EMAIL_NOT_VERIFIED, userInput: true, retryable: true };
+  }
+
+  // ⑤ 旧密码过期：legacy 哈希超过 90 天（403 + LEGACY_PASSWORD_EXPIRED，区分白名单）
+  if (error === "LEGACY_PASSWORD_EXPIRED") {
+    return { message: LEGACY_PASSWORD_EXPIRED, userInput: true, retryable: true };
+  }
+
+  // ⑥ 被白名单拒绝：与密码无关，换账号才能解决，重试没意义
   if (error === "AccessDenied" || status === 403) {
     return { message: ACCESS_DENIED, userInput: true, retryable: false };
   }
 
-  // ⑤ OAuth 相关：本地密码登录仍然可用，所以给一条备选路径
+  // ⑦ OAuth 相关：本地密码登录仍然可用，所以给一条备选路径
   if (error === "OAuthSignin" || error === "OAuthCallback" || error === "OAuthCallbackError") {
     return { message: OAUTH_BROKEN, userInput: false, retryable: true };
   }
 
-  // ⑥ 凭证不对（401 / CredentialsSignin）—— 这才是「密码问题」
+  // ⑧ 凭证不对（401 / CredentialsSignin）—— 这才是「密码问题」
   if (error === "CredentialsSignin" || status === 401) {
     return { message: PASSWORD_MISMATCH, userInput: true, retryable: true };
   }
 
-  // ⑦ 收到失败但没有任何原因码：**不猜**是密码错，也不静默
+  // ⑨ 收到失败但没有任何原因码：**不猜**是密码错，也不静默
   if (!error) {
     return { message: UNKNOWN_FAILURE, userInput: false, retryable: true };
   }
 
-  // ⑧ 其它未知错误码：带上原始码，别把它伪装成已知原因
+  // ⑩ 其它未知错误码：带上原始码，别把它伪装成已知原因
   return {
     message: `登录失败（${error}）。请重试；若持续出现，请检查后台认证配置。`,
     userInput: false,

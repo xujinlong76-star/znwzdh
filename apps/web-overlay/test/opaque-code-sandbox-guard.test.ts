@@ -77,7 +77,10 @@ const SCRIPT_INJECTION = {
 function cspDirective(name: string): string {
   const config = read('next.config.js')
   const start = config.indexOf('const CSP_DIRECTIVES')
-  const block = config.slice(start, config.indexOf('].join', start))
+  if (start < 0) return ''
+  const end = config.indexOf('\n];', start)
+  if (end < 0) return ''
+  const block = config.slice(start, end)
   // 值里就带单引号（'self'），所以只能按「整行一条指令、首尾同种引号」来切；
   // 读不到就返回空串，让上层判据红，而不是猜一个。
   for (const raw of block.split(/\r?\n/)) {

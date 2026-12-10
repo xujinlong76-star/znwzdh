@@ -88,6 +88,11 @@ async function getSearch(query: string, headers?: Record<string, string>) {
 
 beforeEach(() => {
   calls.length = 0;
+  // 本套件用伪造的 x-real-ip / x-forwarded-for 模拟不同客户端。这些头在
+  // weather 路由里只有「可信代理开关」开启时才被读取（默认关，fail-closed），
+  // 因此套件显式开启，等价于「测试经可信反代接入」；否则所有请求共享一个
+  // unknown 限流桶，模拟独立客户端的用例会互相挤兑。
+  process.env.NAVHUB_WEATHER_TRUST_PROXY = "1";
 });
 
 describe("/api/weather/search：关键词进，候选出", () => {

@@ -5,7 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { safeWindowOpen } from '@/lib/safe-url'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { ExternalLink, Sparkles, Zap, ArrowLeft, Search, ZoomIn, ZoomOut, RefreshCw } from 'lucide-react'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ExternalLink, Sparkles, Zap, ArrowLeft, Search, ZoomIn, ZoomOut, RefreshCw, Network } from 'lucide-react'
 import Link from 'next/link'
 import { Input } from '@/components/ui/input'
 import {
@@ -210,6 +211,11 @@ export function EcosystemGraph() {
   const [liveTotal, setLiveTotal] = useState(0)
   /** 图谱数据来源：'live' = 真实站点库；'sample' = 内置示例集（必须在界面上如实标注） */
   const [dataSource, setDataSource] = useState<'live' | 'sample' | 'loading'>('loading')
+  // live 0 数据（站点库为空）与降级（取数失败）都退回示例态，但语义不同：
+  // liveZero 走真·空态（示例图不再冒充真实收录），降级保留示例图并给重试出口。
+  const [liveZero, setLiveZero] = useState(false)
+  // 重试 nonce：降级空态「重试加载」自增后重新拉网（fetch effect 依赖它）。
+  const [fetchNonce, setFetchNonce] = useState(0)
   /** 全站展平数据（navigation.json 392 站）：抽样母体 + 全站检索池，取到后常驻 */
   const [allSites, setAllSites] = useState<FlatSite[]>([])
   /** 换一批生态簇的轮次：同一 round 输出完全确定 */
@@ -321,6 +327,7 @@ export function EcosystemGraph() {
    * 兜底（dataSource='sample'，角标明示）。
    */
   useEffect(() => {
+    setLiveZero(false)
     let cancelled = false
     fetch('/api/home/navigation')
       .then((r) => (r.ok ? r.json() : null))
@@ -329,6 +336,7 @@ export function EcosystemGraph() {
         if (!data) {
           setLiveTotal(0)
           setDataSource('sample')
+          setLiveZero(true)
           return
         }
 
@@ -369,6 +377,7 @@ export function EcosystemGraph() {
           setLiveTotal(0)
           setFocusedCategory(null)
           setDataSource('sample')
+          setLiveZero(true)
           return
         }
 
@@ -388,7 +397,7 @@ export function EcosystemGraph() {
     return () => {
       cancelled = true
     }
-  }, [categoryParam])
+  }, [categoryParam, fetchNonce])
 
   /**
    * 抽样 effect（Cluster-First，算法见 lib/graph-cluster.ts）：
@@ -942,6 +951,23 @@ export function EcosystemGraph() {
             </div>
           </div>
 
+          {/* 降级空态：取数失败时保留示例图，但给重试出口（示例数据角标仍在，诚实不冒充） */}
+          {dataSource === 'sample' && !liveZero && (
+            <div className="px-1 pb-2" role="status" aria-live="polite">
+              <EmptyState
+                icon={Network}
+                iconTone="muted"
+                title="暂时读不到站点库"
+                description="当前显示的是内置示例节点，不代表真实收录。"
+                action={
+                  <Button size="sm" variant="outline" className="min-h-11" onClick={() => setFetchNonce((n) => (n + 1))}>
+                    重试加载
+                  </Button>
+                }
+              />
+            </div>
+          )}
+
           {/* 场景胶囊：全部 / 研发全栈 / UI & 设计 / AI 实验室 / 效率创作。
               分类域里也展示（旧实现只在全局展示，?category= 进来就看不到，等于功能缺失）；
               点场景即重新抽样该场景子集，分类域里点场景先切回全局。 */}
@@ -1374,18 +1400,49 @@ export function EcosystemGraph() {
           </g>
         </svg>
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-sm text-muted-foreground">
-            图谱加载中…
+          <div
+            className="w-full h-full flex items-center justify-center"
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <div className="flex flex-col items-center gap-3" aria-hidden="true">
+              <div className="h-8 w-8 rounded-full border-2 border-border/60 border-t-primary animate-spin" />
+              <div className="h-3 w-32 rounded bg-muted animate-pulse" />
+            </div>
           </div>
         )}
 
-        {/* 图例过滤空态：当前过滤下没有符合条件的节点（诚实提示，不假装有数据） */}
+        {/* 图例过滤空态：EmptyState 三件套 + role=status 容器（空态是路口不是墙） */}
         {graphMounted && dataSource === 'live' && displayNodes.length === 0 && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-muted-foreground z-10">
-            <p>当前过滤下没有符合条件的节点</p>
-            <Button size="sm" variant="outline" onClick={() => setLegendFilter('all')}>
-              清除过滤
-            </Button>
+          <div className="absolute inset-0 flex items-center justify-center z-10" role="status" aria-live="polite">
+            <EmptyState
+              icon={Network}
+              iconTone="muted"
+              title="这张图谱没有匹配的节点"
+              description="当前筛选条件下没有符合条件的站点，清除筛选即可查看全部。"
+              action={
+                <Button size="sm" variant="outline" className="min-h-11" onClick={() => setLegendFilter('all')}>
+                  清除筛选
+                </Button>
+              }
+            />
+          </div>
+        )}
+        {/* live 0 数据真·空态：站点库为空时不拿示例图冒充真实收录 */}
+        {graphMounted && dataSource === 'sample' && liveZero && (
+          <div className="absolute inset-0 flex items-center justify-center z-10" role="status" aria-live="polite">
+            <EmptyState
+              icon={Network}
+              iconTone="muted"
+              title="站点库暂无可展示的收录"
+              description="稍后再来看看，或先逛逛站点目录。"
+              action={
+                <Link href="/sites" className="inline-flex min-h-11 items-center justify-center rounded-md border border-border-strong bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                  去站点目录
+                </Link>
+              }
+            />
           </div>
         )}
 

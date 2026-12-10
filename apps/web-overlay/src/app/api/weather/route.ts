@@ -109,8 +109,18 @@ function normalizeCandidateIp(raw: string): string | null {
   return s
 }
 
+// 可信代理开关：仅当显式开启时才读取客户端可伪造的反代/CDN 头（cf-*、x-real-ip、
+// x-vercel-* 与 XFF）。自托管直连公网时这些头可被任意伪造——开着 = 接受客户端改
+// IP 定位/地理头（绕过限流、篡改定位城市），因此默认关闭、fail closed。
+function trustProxyEnabled(): boolean {
+  const raw = process.env.NAVHUB_WEATHER_TRUST_PROXY?.trim().toLowerCase()
+  return raw === '1' || raw === 'true' || raw === 'yes'
+}
+
 /** 提取可路由的公网客户端 IP；回环或内网地址返回 null（触发服务端自主出口定位） */
 function extractPublicClientIp(request: Request): string | null {
+  // 未开启可信代理：拒绝一切客户端自报头，直接走服务端出口定位（__self__）
+  if (!trustProxyEnabled()) return null
   const candidates: string[] = []
   const cfIp = request.headers.get('cf-connecting-ip')
   if (cfIp) candidates.push(cfIp)
@@ -177,6 +187,8 @@ function buildGeoResolvedCity(
 
 /** 反向代理 / CDN 注入的地理头快路径（0ms，不额外出网） */
 function resolveCityFromProxyHeaders(request: Request): { city: WeatherCity; id: string; searched: boolean } | null {
+  // 地理头（cf-ipcity / x-vercel-ip-city）与 IP 头同源可伪造：仅可信代理开启时采信
+  if (!trustProxyEnabled()) return null
   const cfCity = safeDecodeHeader(request.headers.get('cf-ipcity'))
   const cfLat = numOrNull(request.headers.get('cf-iplatitude'))
   const cfLon = numOrNull(request.headers.get('cf-iplongitude'))
@@ -290,6 +302,9 @@ function cachePut(key: string, entry: CacheEntry): void {
 
 // 取客户端 IP（优先 x-real-ip），用于限流
 function clientKey(request: Request): string {
+  // 未开启可信代理：不接受客户端自报头，一律走同一个 unknown 桶
+  // （伪造 X-Real-IP / XFF 换假桶的窗口被关死，滥用由全局兜底预算拦）。
+  if (!trustProxyEnabled()) return 'unknown'
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp.slice(0, 64)
   const forwarded = request.headers.get('x-forwarded-for')

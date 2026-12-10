@@ -196,7 +196,7 @@ export function DetailModals(props: DetailModalsProps) {
               <div className="p-4 rounded-xl border border-border/60 bg-muted/20 flex flex-col items-center justify-center gap-2">
                 <span className="text-xs text-muted-foreground">实时矢量预览：</span>
                 <img
-                  src={`/api/plugins/${encodeURIComponent(plugin.slug)}/badge.svg?metric=${badgeMetric}`}
+                  src={`/api/hub/plugins/${encodeURIComponent(plugin.slug)}/badge.svg?metric=${badgeMetric}`}
                   alt={`${plugin.name} badge`}
                   width={160}
                   height={20}
@@ -216,7 +216,7 @@ export function DetailModals(props: DetailModalsProps) {
                       aria-label="复制 Markdown 徽章代码"
                       onClick={async () => {
                         const origin = typeof window !== 'undefined' ? window.location.origin : ''
-                        const md = `[![山羊胡 Plugin](${origin}/api/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric})](${origin}/marketplace/${plugin.slug})`
+                        const md = `[![山羊胡 Plugin](${origin}/api/hub/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric})](${origin}/marketplace/${plugin.slug})`
                         const result = await copyText(md)
                         mdCopy.reportCopy(result)
                         if (result.ok) toast.success('已复制 Markdown 徽章代码')
@@ -236,7 +236,7 @@ export function DetailModals(props: DetailModalsProps) {
                     </button>
                   </div>
                   <pre className="p-2.5 rounded-lg bg-muted text-[11px] font-mono text-muted-foreground overflow-x-auto whitespace-pre-wrap break-all">
-                    {`[![山羊胡 Plugin](https://.../api/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric})](...)`}
+                    {`[![山羊胡 Plugin](https://.../api/hub/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric})](...)`}
                   </pre>
                   {mdCopy.copyFeedback.state === 'failed' && mdCopy.copyFeedback.reason ? (
                     <p role="status" className="text-[11px] text-destructive-text">
@@ -254,7 +254,7 @@ export function DetailModals(props: DetailModalsProps) {
                       onClick={async () => {
                         const origin = typeof window !== 'undefined' ? window.location.origin : ''
                         const result = await copyText(
-                          `${origin}/api/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric}`,
+                          `${origin}/api/hub/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric}`,
                         )
                         svgCopy.reportCopy(result)
                         if (result.ok) toast.success('已复制 SVG 链接')
@@ -274,7 +274,7 @@ export function DetailModals(props: DetailModalsProps) {
                     </button>
                   </div>
                   <pre className="p-2.5 rounded-lg bg-muted text-[11px] font-mono text-muted-foreground overflow-x-auto whitespace-pre-wrap break-all">
-                    {`/api/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric}`}
+                    {`/api/hub/plugins/${plugin.slug}/badge.svg?metric=${badgeMetric}`}
                   </pre>
                   {svgCopy.copyFeedback.state === 'failed' && svgCopy.copyFeedback.reason ? (
                     <p role="status" className="text-[11px] text-destructive-text">

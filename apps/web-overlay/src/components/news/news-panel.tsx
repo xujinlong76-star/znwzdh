@@ -95,7 +95,14 @@ export function NewsPanel({
         className="mb-1"
       />
       <NewsStream
-        state={degraded ? { status: 'degraded' } : { status: 'ready', items: activeItems }}
+        state={
+          // loading 最高：首屏取数期间先给骨架，不能先按「空/降级」下结论。
+          loading
+            ? { status: 'loading' }
+            : degraded
+              ? { status: 'degraded' }
+              : { status: 'ready', items: activeItems }
+        }
         emptyHref={emptyHref}
         now={now}
         className="-mt-1"

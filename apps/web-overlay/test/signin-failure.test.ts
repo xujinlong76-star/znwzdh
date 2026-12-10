@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   ACCESS_DENIED,
+  EMAIL_NOT_VERIFIED,
+  LEGACY_PASSWORD_EXPIRED,
   NETWORK_FAILURE_STATUS,
   OAUTH_BROKEN,
   PASSWORD_MISMATCH,
@@ -96,8 +98,36 @@ describe("凭证问题才指向输入", () => {
     for (const code of ["OAuthSignin", "OAuthCallback", "OAuthCallbackError"]) {
       const notice = describeSignInFailure({ error: code });
       expect(notice.message).toBe(OAUTH_BROKEN);
-      expect(notice.message).toContain("管理密码登录");
+      expect(notice.message).toContain("密码登录");
     }
+  });
+});
+
+describe("403 的三个原因要分开说（EMAIL_NOT_VERIFIED / LEGACY_PASSWORD_EXPIRED / 白名单）", () => {
+  it("EMAIL_NOT_VERIFIED：说清是邮箱未验证，而不是白名单拒绝", () => {
+    const notice = describeSignInFailure({ error: "EMAIL_NOT_VERIFIED", status: 403 });
+    expect(notice.message).toBe(EMAIL_NOT_VERIFIED);
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.message).not.toContain("不匹配");
+    expect(notice.userInput).toBe(true);
+  });
+
+  it("LEGACY_PASSWORD_EXPIRED：说清是旧口令过期，引导重置，而不是白名单拒绝", () => {
+    const notice = describeSignInFailure({ error: "LEGACY_PASSWORD_EXPIRED", status: 403 });
+    expect(notice.message).toBe(LEGACY_PASSWORD_EXPIRED);
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.message).not.toContain("不匹配");
+    expect(notice.message).toContain("重置");
+    expect(notice.userInput).toBe(true);
+  });
+
+  it("白名单（AccessDenied / 裸 403）仍归 ACCESS_DENIED，不与上面两种混淆", () => {
+    const byCode = describeSignInFailure({ error: "AccessDenied", status: 403 });
+    const byStatus = describeSignInFailure({ status: 403 });
+    expect(byCode.message).toBe(ACCESS_DENIED);
+    expect(byStatus.message).toBe(ACCESS_DENIED);
+    expect(byCode.message).not.toContain("未验证");
+    expect(byCode.message).not.toContain("过期");
   });
 });
 
@@ -188,6 +218,17 @@ describe("登录页接线", () => {
     expect(src).not.toContain("密码或 Token 凭证错误");
     expect(src).not.toContain("登录服务连接失败");
     expect(src).not.toContain("GitHub OAuth 登录遇到错误");
+  });
+
+  it("表单文案反映底层是邮箱+密码登录，不再写「管理身份 / API Token」", () => {
+    const src = pageSource();
+    expect(src).toContain("管理员邮箱");
+    expect(src).toContain("登录密码");
+    // 底层 authClient.signIn.email({ email, password }) 是邮箱凭证登录，
+    // 标签不再误导为「管理身份 / API Token」。
+    expect(src).not.toContain("管理身份");
+    expect(src).not.toContain("API Token");
+    expect(src).not.toContain("支持管理密码 / API Token");
   });
 
   it("兜底分支不再「只停止加载、不说话」", () => {

@@ -42,6 +42,11 @@ function find(headers: HeaderEntry[], key: string): HeaderEntry | undefined {
   return headers.find((h) => h.key === key);
 }
 
+/** 按指令名读取完整指令值（含名字），读不到返回空串让断言红。 */
+function cspDirective(csp: string, name: string): string {
+  return csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) || "";
+}
+
 describe("安全响应头：默认档", () => {
   it("基础四件套 + COOP/CORP 常开", async () => {
     delete process.env.NAVHUB_CSP;
@@ -122,25 +127,55 @@ describe("CSP 三档开关", () => {
     expect(ro!.value).toContain("report-uri https://csp.example.com/report");
   });
 
-  it("R23/R33 收敛：frame-ancestors + upgrade-insecure-requests 在列，connect-src 已收窄", async () => {
+  it("R23/R33 收敛：frame-ancestors 在列、connect-src 默认仅同源、media-src 放行 https 直链", async () => {
     process.env.NAVHUB_CSP = "1";
+    delete process.env.GA_ID;
+    delete process.env.NAVHUB_PUBLIC_URL;
+    delete process.env.NAVHUB_HSTS;
     const headers = await loadHeaders();
     const csp = find(headers, "Content-Security-Policy");
     expect(csp).toBeDefined();
     expect(csp!.value).toContain("frame-ancestors 'self'");
-    expect(csp!.value).toContain("upgrade-insecure-requests");
-    // connect-src 不再是 https:/wss:/ws: 通配：只剩同源 + 两个 GA 端点（按指令精确比对，
-    // 不能用子串匹配——"https://www.googletagmanager.com" 本身就含 "https:" 前缀）
-    const connectSrc = csp!.value
-      .split(";")
-      .map((d) => d.trim())
-      .find((d) => d.startsWith("connect-src"));
-    expect(connectSrc).toBe(
-      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
-    );
+    // media-src：原生 <video> 直链是任意第三方 CDN，与 img-src 同口径放行 https
+    expect(cspDirective(csp!.value, "media-src")).toBe("media-src 'self' https:");
+    // 未配置 GA_ID 时不放行任何 GA 源（脚本与 beacon 都不放）
+    expect(cspDirective(csp!.value, "connect-src")).toBe("connect-src 'self'");
+    // http 部署不下发 upgrade-insecure-requests：把子资源升到不可达的 https 只会打挂页面
+    expect(csp!.value).not.toContain("upgrade-insecure-requests");
     // script-src 的 unsafe-inline 仍在：首屏预涂脚本 + Next 动态内联脚本须走
     // middleware nonce 改造才能去掉（见 next.config.js 注释与 W3 笔记），硬去会打挂首屏
-    expect(csp!.value).toContain("script-src 'self' 'unsafe-inline'");
+    expect(cspDirective(csp!.value, "script-src")).toBe("script-src 'self' 'unsafe-inline'");
+  });
+
+  it("https 部署（NAVHUB_PUBLIC_URL 或 NAVHUB_HSTS）才下发 upgrade-insecure-requests", async () => {
+    process.env.NAVHUB_CSP = "1";
+    delete process.env.NAVHUB_HSTS;
+    process.env.NAVHUB_PUBLIC_URL = "https://nav.example.com";
+    const byUrl = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(byUrl).toContain("upgrade-insecure-requests");
+
+    delete process.env.NAVHUB_PUBLIC_URL;
+    process.env.NAVHUB_HSTS = "1";
+    const byFlag = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(byFlag).toContain("upgrade-insecure-requests");
+  });
+
+  it("GA_ID 合法才放行 GA：script-src 与 connect-src 同判据，非法值一律不放", async () => {
+    process.env.NAVHUB_CSP = "1";
+    process.env.GA_ID = "G-TEST123";
+    const withGa = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(cspDirective(withGa, "script-src")).toBe(
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+    );
+    expect(cspDirective(withGa, "connect-src")).toBe(
+      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
+    );
+
+    // 非法值：layout 不会注入 gtag.js，CSP 也不该放行（否则等于白开一条脚本源）
+    process.env.GA_ID = "G-<script>";
+    const bad = find(await loadHeaders(), "Content-Security-Policy")!.value;
+    expect(cspDirective(bad, "script-src")).toBe("script-src 'self' 'unsafe-inline'");
+    expect(cspDirective(bad, "connect-src")).toBe("connect-src 'self'");
   });
 
   it("enforce 档同样支持 report-uri（上线后继续收集违规）", async () => {
@@ -220,5 +255,7 @@ afterAll(() => {
   delete process.env.NAVHUB_CSP_REPORT_ONLY;
   delete process.env.NAVHUB_CSP_REPORT_URI;
   delete process.env.NAVHUB_PUBLIC_URL;
+  delete process.env.NAVHUB_HSTS;
   delete process.env.NAVHUB_COOP;
+  delete process.env.GA_ID;
 });

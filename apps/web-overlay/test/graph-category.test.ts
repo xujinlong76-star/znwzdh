@@ -142,8 +142,9 @@ describe("组件接线：分类域模式真的接上了", () => {
     expect(GRAPH).not.toContain("new URLSearchParams(window.location.search)");
   });
 
-  it("参数变化重拉重算：effect 依赖 categoryParam", () => {
-    expect(GRAPH).toContain("}, [categoryParam])");
+  it("参数变化重拉重算：effect 依赖 categoryParam（重试 nonce 同列，重试也重拉）", () => {
+    expect(GRAPH).toContain("}, [categoryParam, fetchNonce])");
+    expect(GRAPH).toContain("setFetchNonce((n) => (n + 1))");
   });
 
   it("命中分类时只抽样该分类的站点并记下 focusedCategory（Cluster-First）", () => {

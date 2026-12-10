@@ -38,11 +38,35 @@ export function resolveDramaUnifiedPath(): string | null {
   return null;
 }
 
-export const dramaUnifiedRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, _opts) => {
+export const dramaUnifiedRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
+  const ctx = opts.ctx;
   app.get(
     "/api/drama/unified",
     { config: { scope: "public", cache: { maxAge: 300, etag: true } } },
     async () => {
+      // 1. 优先尝试从 system_states 读取最新快照 (P1-1 修复)
+      const DRAMA_UNIFIED_SNAPSHOT_KEY = "drama:unified:snapshot";
+      try {
+        const snapshot = await ctx.repo.getSystemState<{
+          snapshotDate?: string;
+          total?: number;
+          items?: unknown[];
+        }>(DRAMA_UNIFIED_SNAPSHOT_KEY);
+
+        if (snapshot && Array.isArray(snapshot.items)) {
+          return {
+            ok: true as const,
+            status: "ok" as const,
+            snapshotDate: snapshot.snapshotDate || null,
+            total: snapshot.total ?? snapshot.items.length,
+            items: snapshot.items,
+          };
+        }
+      } catch (err) {
+        // 容错：读取 DB 失败时不阻塞，继续尝试读取文件
+      }
+
+      // 2. 回退到读取构建产物静态文件
       const filePath = resolveDramaUnifiedPath();
       if (!filePath) {
         return {

@@ -18,10 +18,9 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
-import { hubGet, hubSend, type HubSite,
-  anonHeaders,
-} from '@/lib/navhub-api'
+import { hubGet, hubSend, anonHeaders } from '@/lib/navhub-api'
 import { getIdentity } from '@/lib/identity'
+import { loadProfileSiteTitles } from '@/lib/profile-site-titles'
 import {
   PROFILE_EMPTY_MESSAGE,
   profileDegradeNotice,
@@ -57,32 +56,6 @@ async function loadCategoryTitles(ids: string[]): Promise<Record<string, string>
 }
 
 const RAW_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * 批量取站点标题（最多前 20 个）：预取命中直接用，缺失的调接口补齐。
- *
- * @param ids 站点 id 列表
- * @param prefetched 已预取的标题映射
- * @returns id 到标题的映射；取不到的项留空由展示层过滤
- */
-async function loadSiteTitles(
-  ids: string[],
-  prefetched?: Record<string, string>,
-): Promise<Record<string, string>> {
-  const selected = ids.slice(0, 20)
-  const out: Record<string, string> = { ...(prefetched ?? {}) }
-  const missing = selected.filter((id) => !out[id])
-  if (missing.length === 0) return out
-  try {
-    const query = new URLSearchParams()
-    for (const id of missing) query.append('ids', id)
-    const sites = await hubGet<HubSite[]>('/api/sites?' + query.toString())
-    for (const site of sites) out[site.id] = site.title
-  } catch {
-    // 非管理员调 /api/sites 可能 403 或包含已删站点；缺失项由展示层过滤掉原始 UUID
-  }
-  return out
-}
 
 /**
  * 偏好画像页：展示用户画像（常访分类/站点），可重置画像。
@@ -122,7 +95,7 @@ export default function PreferencesPage() {
         // 类目名与站点名互不依赖：串行 await 让画像页多等一个完整往返
         const [cats, sites] = await Promise.all([
           loadCategoryTitles(data.profile.topCategories),
-          loadSiteTitles(data.profile.visitedSiteIds, data.visitedSiteTitles),
+          loadProfileSiteTitles(data.profile.visitedSiteIds, data.visitedSiteTitles),
         ])
         if (latestIdRef.current !== id) return
         setCatTitles(cats)

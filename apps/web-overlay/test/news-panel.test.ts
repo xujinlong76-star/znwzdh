@@ -110,4 +110,16 @@ describe('快讯面板：tab 条接线与数据分面', () => {
     const noLink = renderPanel({ rawItems: [newsItem({ siteIds: [] })], degraded: false })
     expect(noLink).not.toContain('<a ')
   })
+
+  it('P1-9：loading=true 时优先展示 loading 状态机骨架，忽略数据与 degraded', () => {
+    const html = renderPanel({
+      rawItems: [newsItem()],
+      degraded: true,
+      loading: true,
+    })
+    expect(html).toContain('aria-busy="true"')
+    expect(html).toContain('快讯加载中')
+    expect(html).not.toContain('暂时不可用')
+    expect(html).not.toContain('本周新增三个工具站')
+  })
 })

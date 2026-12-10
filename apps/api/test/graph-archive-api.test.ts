@@ -201,8 +201,26 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
   });
 
   it("POST /api/sites/:id/archive 24h 内复用真实快照（reused=true，不再出站）", async () => {
+    // 直接种一条「真实抓取」的快照（不带合成标记），测路由的 24h 复用分支。
+    // 不依赖 github.com 外网可达（离线/受限 CI 下旧实现会因超时拿不到真实正文，
+    // 复用路径根本测不到；2026-12-09 起降级壳带合成标记，超时只会测出「不复用」）。
+    const anchor = await ctx.repo.getSite(createdSiteId);
+    expect(anchor).not.toBeNull();
+    await ctx.repo.saveSiteArchive({
+      siteId: createdSiteId,
+      title: "GitHub Official",
+      url: "https://github.com",
+      capturedAt: Date.now(),
+      excerpt: "真实抓取快照",
+      readTimeMinutes: 1,
+      htmlContent: '<article class="prose max-w-none"><h1>GitHub Official</h1><div class="archive-body">真实抓取正文</div></article>',
+      byteSize: 100,
+      tags: ["git", "devops"],
+    });
+
     const first = await app.inject({ method: "POST", url: `/api/sites/${createdSiteId}/archive` });
-    // 上一条用例刚捕获过 → 这里应当直接复用
+    expect(first.statusCode).toBe(200);
+    // 真实快照 → 24h 窗口内直接复用，不再出站
     const res = await app.inject({ method: "POST", url: `/api/sites/${createdSiteId}/archive` });
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -237,6 +255,39 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
       // 私网目标被守卫拦下 → 只能走描述降级，金丝雀内容绝不能进快照
       expect(body.htmlContent).not.toContain("SSRF-CANARY-INTERNAL");
       expect(body.htmlContent).toContain("本应作为降级描述的公开信息");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("抓取降级的降级壳必须打合成标记，且不被 24h 复用窗口吞掉（重新捕获仍会再出站）", async () => {
+    // 造一个抓不到的站点（守卫拦截私网目标 → 走描述降级）：降级壳从未拿到真实正文，
+    // 必须带 SYNTHETIC_ARCHIVE_MARKER 排除在复用之外，否则「重新捕获」会永久复用壳。
+    const server = createServer((_req, res) => {
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      res.end("<html><body>PRIVATE-CANARY</body></html>");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      const cat = await ctx.repo.createCategory({ title: "归档降级壳测试", slug: "archive-degraded-test" });
+      const site = await ctx.repo.createSite({
+        title: "降级壳目标",
+        url: `http://127.0.0.1:${port}/`,
+        description: "降级壳描述",
+        categoryId: cat.id,
+      });
+
+      const first = await app.inject({ method: "POST", url: `/api/sites/${site.id}/archive` });
+      expect(first.statusCode).toBe(200);
+      expect(first.json().htmlContent).toContain('data-snapshot-origin="metadata"');
+
+      // 第二次 POST 若被当作真实快照复用，会返回 reused=true——降级壳不应命中
+      const second = await app.inject({ method: "POST", url: `/api/sites/${site.id}/archive` });
+      expect(second.statusCode).toBe(200);
+      expect(second.json().reused).toBeUndefined();
+      // 且降级壳正文仍带合成标记（不是把真实抓取当降级）
+      expect(second.json().htmlContent).toContain('data-snapshot-origin="metadata"');
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

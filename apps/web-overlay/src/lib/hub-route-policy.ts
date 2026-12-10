@@ -45,11 +45,24 @@ const COMPILED: readonly CompiledRoute[] = HUB_ROUTES.map((r) => ({ ...r, re: co
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 /**
+ * 把参数段还原成中枢实际收到的单段路径。
+ *
+ * Next 的动态段（`[...path]`）在 params 里已经过 `decodeURIComponent`：
+ * 请求 `/api/hub/api/sites/https%3A%2F%2Fexample.com` 拿到的是
+ * `['sites', 'https://example.com']` —— URL 里的 `/` 仍属于同一个 `:id` 值。
+ * 直接 join 会把它拼成多段路径，策略表误判为未登记（HUB_ROUTE_UNCLASSIFIED 403）。
+ * `buildPinnedHubUrl` 转发时也会逐段 encodeURIComponent，这里按同一形态匹配。
+ */
+function policyPath(path: readonly string[]): string {
+  return '/api/' + path.map((seg) => seg.replace(/\//g, '%2F')).join('/')
+}
+
+/**
  * @param path 代理已剥离 `/api/hub` 前缀后的路径段（如 ['admin','audit']）
  */
 export function decideHubRequest(path: readonly string[], method: string): HubPolicyDecision {
   const upper = method.toUpperCase()
-  const full = '/api/' + path.join('/')
+  const full = policyPath(path)
 
   // 字面量路由优先于参数路由：`/api/plugins/taps`（admin）必须压过
   // `/api/plugins/:slug`（public），否则同名 slug 会把管理面读接口放成匿名。

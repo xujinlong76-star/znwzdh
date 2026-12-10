@@ -88,6 +88,17 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
     expect(decideHubRequest(['sites', 'abc'], 'DELETE').access).toBe('admin')
   })
 
+  // Next 的 [...path] 参数已 decodeURIComponent：URL 形态的 :id 会以
+  // `https://example.com` 这样的单段（内含斜杠）出现。策略表必须按转发形态
+  // （段内斜杠已编码）匹配，否则管理端「按完整 URL 加站」恒吃 403。
+  it('URL 形态的 :id 不被多段化：GET 公开、DELETE 仍要管理员', () => {
+    expect(decideHubRequest(['sites', 'https://example.com'], 'GET').access).toBe('public')
+    expect(decideHubRequest(['sites', 'https://example.com/path'], 'GET').access).toBe('public')
+    expect(decideHubRequest(['sites', 'https://example.com'], 'DELETE').access).toBe('admin')
+    // 编码不改变其它路由的判决
+    expect(decideHubRequest(['plugins', 'sample', 'badge.svg'], 'GET').access).toBe('public')
+  })
+
   it('清单外路径默认拒绝（新增接口必须先重新生成）', () => {
     expect(decideHubRequest(['not-a-real-endpoint'], 'GET').access).toBe('deny')
     expect(decideHubRequest(['not-a-real-endpoint'], 'POST').access).toBe('deny')

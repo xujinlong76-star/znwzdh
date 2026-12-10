@@ -154,7 +154,7 @@ function SignInContent() {
             统一导航架构与中枢管理
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            支持基于密码凭证、API Token 以及 GitHub 账号的统一多模态身份认证，保障站点配置、数据审计与资产运维安全。
+            支持基于邮箱凭证与 GitHub 账号的身份认证，保障站点配置、数据审计与资产运维安全。
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
@@ -228,12 +228,12 @@ function SignInContent() {
                     <div className="space-y-1.5">
                       <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        管理身份
+                        管理员邮箱
                       </Label>
                       <Input
                         id="username"
                         type="text"
-                        placeholder="admin"
+                        placeholder="admin@example.com"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={isLoading}
@@ -245,10 +245,10 @@ function SignInContent() {
                       <div className="flex items-center justify-between">
                         <Label htmlFor="password" className="text-xs font-medium flex items-center gap-1.5">
                           <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                          密码或 Token
+                          登录密码
                         </Label>
                         <span className="text-[11px] text-muted-foreground">
-                          支持管理密码 / API Token
+                          凭证管理员登录
                         </span>
                       </div>
                       <Input

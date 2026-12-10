@@ -78,6 +78,13 @@ function context(path?: string[]) {
 
 beforeAll(async () => {
   hubServer = createServer((req: IncomingMessage, res: ServerResponse) => {
+    // P0-3：/api/me/* 每次先做一次会话吊销核对；它是路由内部的网守请求，
+    // 不是被测业务请求，不记入 hubRequests，否则每条断言都会多算一条。
+    if (req.method === "POST" && req.url === "/api/me/sessions/check") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ revoked: false }));
+      return;
+    }
     hubRequests.push({ method: req.method ?? "", url: req.url ?? "" });
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
@@ -99,8 +106,8 @@ beforeEach(() => {
   hubRequests = [];
   __clearCsrfTokens();
   mocks.readServerSession.mockReset().mockImplementation(async () => session);
-  // 无 sid：跳过会话吊销核对，只测 CSRF 门禁本身。
-  mocks.readGovernance.mockReset().mockResolvedValue({});
+  // 有 sid：通过会话吊销核对，只测 CSRF 门禁本身。
+  mocks.readGovernance.mockReset().mockResolvedValue({ sid: "sid-123" });
 });
 
 afterEach(() => {
@@ -251,6 +258,85 @@ describe("DELETE /api/me/sessions/:id CSRF（踢出设备）", () => {
     expect(response.status).toBe(200);
     expect(hubRequests).toHaveLength(1);
     expect(hubRequests[0]).toEqual({ method: "DELETE", url: "/api/me/sessions/abc123" });
+  });
+});
+
+describe("POST /api/me/prune CSRF（定向清理）", () => {
+  const body = JSON.stringify({ domains: ["search_history"] });
+
+  it("无 token 返回 403 CSRF_TOKEN_REQUIRED，上游 0 请求", async () => {
+    const response = await route.POST(
+      request("POST", "/prune", {
+        headers: { "content-type": "application/json" },
+        body,
+      }),
+      context(["prune"]),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "CSRF_TOKEN_REQUIRED" });
+    expect(hubRequests).toHaveLength(0);
+  });
+
+  it("有效 token 放行：上游收到 1 个 POST /api/me/prune", async () => {
+    const token = issueCsrfToken("github:user-1");
+
+    const response = await route.POST(
+      request("POST", "/prune", {
+        headers: { "content-type": "application/json", "x-csrf-token": token! },
+        body,
+      }),
+      context(["prune"]),
+    );
+
+    expect(response.status).toBe(200);
+    expect(hubRequests).toEqual([{ method: "POST", url: "/api/me/prune" }]);
+  });
+
+  it("同一 token 复用返回 403 CSRF_TOKEN_INVALID，上游不再新增请求", async () => {
+    const token = issueCsrfToken("github:user-1");
+    const headers = { "content-type": "application/json", "x-csrf-token": token! };
+
+    expect(
+      (await route.POST(request("POST", "/prune", { headers, body }), context(["prune"]))).status,
+    ).toBe(200);
+    const replay = await route.POST(request("POST", "/prune", { headers, body }), context(["prune"]));
+    expect(replay.status).toBe(403);
+    expect(await replay.json()).toMatchObject({ code: "CSRF_TOKEN_INVALID" });
+    expect(hubRequests).toHaveLength(1);
+  });
+});
+
+describe("POST /api/me/import CSRF（备份导入）", () => {
+  const body = JSON.stringify({ version: 1, favorites: [], searches: [] });
+
+  it("无 token 返回 403 CSRF_TOKEN_REQUIRED，上游 0 请求", async () => {
+    const response = await route.POST(
+      request("POST", "/import", {
+        headers: { "content-type": "application/json" },
+        body,
+      }),
+      context(["import"]),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "CSRF_TOKEN_REQUIRED" });
+    expect(hubRequests).toHaveLength(0);
+  });
+
+  it("有效 token 放行：上游收到 1 个 POST /api/me/import", async () => {
+    const token = issueCsrfToken("github:user-1");
+
+    const response = await route.POST(
+      request("POST", "/import", {
+        headers: { "content-type": "application/json", "x-csrf-token": token! },
+        body,
+      }),
+      context(["import"]),
+    );
+
+    expect(response.status).toBe(200);
+    expect(hubRequests).toEqual([{ method: "POST", url: "/api/me/import" }]);
   });
 });
 

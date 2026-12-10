@@ -46,6 +46,20 @@ export function resolveAdminSeedPlan(env: NodeJS.ProcessEnv): AdminSeedPlan {
   if (isProd && !isProdE2e) {
     return { enabled: false, reason: "生产环境拒绝播种（NODE_ENV=production）", email: E2E_ADMIN_EMAIL, password: null };
   }
+  // P2-5：非回环域名下拒绝播种（防止 NAVHUB_E2E_ADMIN_SEED 被误开启后通过公网 seeding）
+  const publicUrl = env.NAVHUB_PUBLIC_URL;
+  if (publicUrl) {
+    try {
+      const u = new URL(publicUrl);
+      const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      const isLoopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+      if (!isLoopback && !isProdE2e) {
+        return { enabled: false, reason: "非回环域名拒绝播种", email: E2E_ADMIN_EMAIL, password: null };
+      }
+    } catch {
+      return { enabled: false, reason: "NAVHUB_PUBLIC_URL 解析失败", email: E2E_ADMIN_EMAIL, password: null };
+    }
+  }
   return { enabled: true, reason: "显式开启", email: E2E_ADMIN_EMAIL, password };
 }
 

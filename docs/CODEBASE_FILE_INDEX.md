@@ -28,9 +28,9 @@
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
-| `scripts` | 358 | 357 | 1 |
+| `scripts` | 361 | 360 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11756** | **5084** | **6671** |
+| **合计** | **11759** | **5087** | **6671** |
 
 ## `根级文件`
 
@@ -60,7 +60,7 @@
 | `coverage-thresholds.json` | 978 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
-| `package.json` | 117 |
+| `package.json` | 118 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 10739 |
@@ -4619,7 +4619,7 @@
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 739 |
 | `packages/store/src/db-access.ts` | 187 |
-| `packages/store/src/driver.ts` | 2092 |
+| `packages/store/src/driver.ts` | 2094 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 55 |
@@ -4706,7 +4706,7 @@
 | `packages/store/src/repository/workspace-blobs.ts` | 71 |
 | `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
-| `packages/store/src/schema.ts` | 1122 |
+| `packages/store/src/schema.ts` | 1139 |
 | `packages/store/src/search.ts` | 1768 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
@@ -4959,6 +4959,8 @@
 | `scripts/check-rest-contract-coverage.test.ts` | 115 |
 | `scripts/check-root-hygiene.mjs` | 115 |
 | `scripts/check-root-hygiene.test.mjs` | 53 |
+| `scripts/check-schema-parity.mjs` | 430 |
+| `scripts/check-schema-parity.test.ts` | 143 |
 | `scripts/check-search-recall.mjs` | 186 |
 | `scripts/check-site-metadata-quality.mjs` | 243 |
 | `scripts/check-site-search-index.mjs` | 90 |
@@ -5156,6 +5158,7 @@
 | `scripts/run.ps1` | 27 |
 | `scripts/safe-commit.mjs` | 449 |
 | `scripts/safe-commit.test.ts` | 322 |
+| `scripts/schema-parity-exemptions.json` | 1 |
 | `scripts/screenshot-capture.mjs` | 392 |
 | `scripts/search-eval.mts` | 130 |
 | `scripts/seed-isr-fixtures.mjs` | 86 |

@@ -87,10 +87,10 @@ describe("health_check 任务", () => {
     const site = await ctx.repo.createSite({ url: "http://127.0.0.1:9/", title: "内网站", categoryId: "rc" });
     const runner = new JobRunner(ctx);
 
-    const runOnce = async () => {
+    const runOnce = async (expectedProcessed = 1) => {
       await ctx.repo.enqueueJob("health_check", { siteId: site.id });
       const result = await runner.tick();
-      expect(result.processed).toBe(1);
+      expect(result.processed).toBe(expectedProcessed);
     };
 
     await runOnce();
@@ -99,7 +99,9 @@ describe("health_check 任务", () => {
     expect(afterFirst!.health!.error).toBeTruthy();
     expect(afterFirst!.health!.lastCheckedAt).toBeGreaterThan(0);
 
-    await runOnce();
+    // 第 2 次首次转 broken：巡检同轮转态入队 site_self_healing 生成修复提案
+    // （P1-2 线C），同 tick 一并消费，故 processed=2 而非 1。
+    await runOnce(2);
     const afterSecond = await ctx.repo.getSite(site.id);
     expect(afterSecond!.status).toBe("broken"); // 连续第 2 次即 broken（阈值 2，03 §3.3）
 

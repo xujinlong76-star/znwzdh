@@ -178,6 +178,11 @@ const KIND_CONFIG: Record<
     desc: '聚合搜索点击与曝光为 query→site 先验分（只存聚合计数）',
     icon: Activity,
   },
+  favorite_ask_backfill: {
+    label: '收藏向量回填',
+    desc: '补齐问问我的收藏缺失或过期的收藏向量',
+    icon: Activity,
+  },
   screenshot_capture: {
     label: '站点截图采集',
     desc: '按到期口径截站点首屏图，回填详情页截图槽',

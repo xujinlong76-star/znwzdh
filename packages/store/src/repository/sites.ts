@@ -1,23 +1,17 @@
 import type { Repository } from "../repository.ts";
 import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
-import { containsLike } from "../sql-like.ts";
 import {
   canonicalizeUrl,
   siteDedupeKey,
   type Site,
-  type SiteRelation,
   type SiteStatus,
   CONTROLLED_FACETS,
-  CONTROLLED_RELATION_TYPES,
-  normalizeSiteRelation,
   type FacetGroupSummary,
   type FacetOptionCount,
   type SiteOfflineArchive,
 } from "@navhub/core";
 import type {
-  SiteKnowledgeGraph,
-  MatchedSiteRelation,
   SiteInput,
   SitePatch,
   SiteRadarRecord,
@@ -26,7 +20,7 @@ import {
   buildIndexFields,
   packMetadata,
   rowToSite,
-  rowToSiteRelation,
+  normalizeCreatedAt,
   slugify,
 } from "./dialect.ts";
 import { chunkList, inPredicate, SQL_IN_CHUNK } from "../sql-in.ts";
@@ -36,38 +30,21 @@ import {
   type KeysetKey,
 } from "../keyset.ts";
 
+/** created_at 写入归一已随关系簇抽分迁至 dialect.ts；转出保持既有导入口径。 */
+export { normalizeCreatedAt };
 /**
- * 写入边界的 created_at 归一。
- *
- * 背景（2026-11-08 实测）：`sites.created_at` 声明为 `INTEGER NOT NULL`，
- * 但 SQLite 的动态类型允许把 TEXT 日期串塞进去——批量写入用的是
- * `input.createdAt ?? now`，**调用方给什么存什么**。库里因此出现过 3 行
- * `"2026-11-07 06:47:11"`，进而把 recompute_rank 打挂（NaN → NULL → 撞
- * `sites.weight NOT NULL`，每小时整任务失败）。
- *
- * 归一规则：能当数字用的就用，其次按日期串解析，都不行才回落 fallback。
- * 迁移只修存量，这里负责**不再产生新的脏值**——两道一起才算根治。
+ * 站点关系簇（setSiteRelations / getDetailedSiteRelations / getSiteRelations /
+ * getSiteKnowledgeGraph / findRelationsByQuery）已抽到 site-relations.ts，
+ * 原因：本文件受 file-freeze-guard 冻结上限约束。此处转出，
+ * repository.ts 的 sitesRepo 命名空间口径不变。
  */
-export function normalizeCreatedAt(value: unknown, fallback: number): number {
-  // 分支一：数值（含"看起来像数字的串"）。
-  //
-  // 关键点：只要 `Number()` 能给出有限值，就**不再往下走 Date.parse**。
-  // 反例：`Date.parse("-1")` 返回 946656000000（被当成 1969 年的某天），
-  // 一个明显的无效数字会因此伪装成合理时间戳。数值分支只接受 > 0。
-  //
-  // 空串/null 要排除：`Number("") === 0`、`Number(null) === 0`，
-  // 它们是"没给"，不是"给了 0"。
-  const isAbsent = value === null || value === undefined || value === "";
-  const asNumber = isAbsent ? Number.NaN : Number(value);
-  if (Number.isFinite(asNumber)) {
-    return asNumber > 0 ? Math.trunc(asNumber) : fallback;
-  }
-
-  // 分支二：日期串。SQLite 的 datetime() 默认格式是 "YYYY-MM-DD HH:mm:ss"，
-  // 标准 Date.parse 不认（要 ISO 的 T 分隔），所以先替换分隔符。
-  const parsed = Date.parse(String(value).replace(" ", "T"));
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
+export {
+  setSiteRelations,
+  getDetailedSiteRelations,
+  getSiteRelations,
+  getSiteKnowledgeGraph,
+  findRelationsByQuery,
+} from "./site-relations.ts";
 
 /**
  * 列表排序键（M12 keyset）：必须与 listSites 的 ORDER BY 逐项一致
@@ -87,9 +64,7 @@ export const SITE_KEYSET_KEYS: KeysetKey[] = [
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */
-export function siteKeysetValues(site: Site): [number, number, number, string] {
-  return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id];
-}
+export function siteKeysetValues(site: Site): [number, number, number, string] { return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id]; }
 
 /**
  * 按过滤条件列站点：支持类目 / 状态 / 来源 / 分面过滤；默认 limit 100、上限 1000。
@@ -1331,10 +1306,16 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   // 空引用，health_checks / events 无限增长。
   await repo.run("DELETE FROM site_archives WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM health_checks WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM site_healing_proposals WHERE site_id = ?", [id]);
   // 截图采集登记同理以 site_id 关联；资产文件在数据目录，由 API 层删除站点时
   // 另行清理（仓储层不碰文件系统）。
   await repo.run("DELETE FROM screenshot_captures WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM favorites WHERE site_id = ?", [id]);
+  // favorite_ask_embeddings 是由收藏本体（标题/描述/备注/标签）派生的检索
+  // 向量（P1-1 线A 1b 新表，键 (user_id, site_id)、无真实 FK）：站点硬删后
+  // 收藏行已清，向量行若残留既是悬空引用、又留着备注语义，必须随站一并
+  // 删净（跨全部用户按 site_id 清，不按 user_id）。
+  await repo.run("DELETE FROM favorite_ask_embeddings WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);
   // CTR 先验聚合行以 site_id 关联（无外键）：站点硬删后聚合行即悬空，
@@ -1391,121 +1372,8 @@ export async function reorderSites(repo: Repository, order: Array<{ id: string; 
   });
 }
 
-/**
- * 重写站点的标签关联。
- *
- * 这里**必须按解析后的 tag_id 去重**：一次请求里传两个等价标签名（"AI" 与 "ai"、
- * trim 后同值、或 slugify 同值）时，upsertTag 会把它们解析到同一个 tag_id，
- * 逐条 INSERT 就撞上 site_tags_unique_idx(site_id, tag_id)，整个事务回滚 ——
- * 表现为 PATCH /api/sites 直接 500。按 tag_id 去重同时也让「标签是集合」的
- * 语义成立（与 insertSitesBulk 的处理一致；那里曾专门注释过本函数不去重）。
- */
-export async function setSiteTags(repo: Repository, siteId: string, tagNames: string[]): Promise<void> {
-  return repo.withTransaction(async () => {
-    await repo.run("DELETE FROM site_tags WHERE site_id = ?", [siteId]);
-    const seen = new Set<string>();
-    for (const raw of tagNames) {
-      const name = raw.trim();
-      if (!name) continue;
-      const slug = slugify(name);
-      const tagId = await repo.upsertTag(name, slug);
-      if (seen.has(tagId)) continue;
-      seen.add(tagId);
-      await repo.run("INSERT INTO site_tags (site_id, tag_id) VALUES (?, ?)", [siteId, tagId]);
-    }
-  });
-}
-
-/** 取标签 id：先按名称 / 别名解析，已存在直接返回；不存在则新建并返回新 id。 */
-export async function upsertTag(repo: Repository, name: string, slug: string, group = "topic"): Promise<string> {
-  // 1. 尝试别名或已存在规范标签解析 (SKOS altLabel 归一化)
-  const resolved = await repo.resolveTag(name);
-  if (resolved) return resolved.id;
-  const resolvedBySlug = await repo.resolveTag(slug);
-  if (resolvedBySlug) return resolvedBySlug.id;
-
-  const found = await repo.raw("SELECT id FROM tags WHERE slug = ? LIMIT 1", [slug]);
-  if (found[0]) return String(found[0].id);
-  const id = randomUUID();
-  await repo.run(
-    "INSERT INTO tags (id, name, slug, group_name, created_at) VALUES (?,?,?,?,?)",
-    [id, name, slug, group, Date.now()],
-  );
-  return id;
-}
-
-/* ------------------------------------------------------------------ *
- * 分面属性维护与检索 (Faceted Taxonomy Operations)
- * ------------------------------------------------------------------ */
-
-export async function setSiteFacets(
-  repo: Repository,
-  siteId: string,
-  rawFacets: Record<string, string[] | string | null | undefined>,
-): Promise<void> {
-  return repo.withTransaction(async () => {
-    await repo.run("DELETE FROM site_facets WHERE site_id = ?", [siteId]);
-    for (const [rawKey, rawVals] of Object.entries(rawFacets)) {
-      const key = rawKey.trim().toLowerCase();
-      if (!key) continue;
-      const values = Array.isArray(rawVals)
-        ? rawVals.map((v) => String(v).trim().toLowerCase()).filter(Boolean)
-        : typeof rawVals === "string" && rawVals.trim()
-          ? [rawVals.trim().toLowerCase()]
-          : [];
-      const deduped = [...new Set(values)];
-      for (const val of deduped) {
-        await repo.run(
-          "INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)",
-          [siteId, key, val],
-        );
-      }
-    }
-  });
-}
-
-/**
- * A3 回填专用：仅当站点在该 facet_key 下**一行都没有**时才插入一个值。
- *
- * 与 setSiteFacets（全量替换）的分工：setSiteFacets 是管理员编辑语义；
- * 本函数是自动推导回填语义——推导结果可信度低于人工标注，绝不能覆盖
- * 已有值（包括管理员把 pricing 改成确定值、或种子数据自带的分面）。
- * 单条 INSERT ... WHERE NOT EXISTS 完成判断+写入，SQLite/PG 通用，
- * 并发下也不会重复插（site_facets 有唯一约束兜底时更稳）。
- */
-export async function fillSiteFacetIfAbsent(
-  repo: Repository,
-  siteId: string,
-  facetKey: string,
-  facetValue: string,
-): Promise<void> {
-  const key = facetKey.trim().toLowerCase();
-  const val = facetValue.trim().toLowerCase();
-  if (!key || !val) return;
-  await repo.run(
-    `INSERT INTO site_facets (site_id, facet_key, facet_value)
-     SELECT ?, ?, ? WHERE NOT EXISTS (
-       SELECT 1 FROM site_facets WHERE site_id = ? AND facet_key = ?
-     )`,
-    [siteId, key, val, siteId, key],
-  );
-}
-
-// 取某站点的全部分面（facet_key → 取值列表）
-export async function getSiteFacets(repo: Repository, siteId: string): Promise<Record<string, string[]>> {
-  const rows = await repo.raw(
-    "SELECT facet_key, facet_value FROM site_facets WHERE site_id = ? ORDER BY facet_key ASC, facet_value ASC",
-    [siteId],
-  );
-  const out: Record<string, string[]> = {};
-  for (const r of rows as Array<{ facet_key: string; facet_value: string }>) {
-    const k = String(r.facet_key);
-    const v = String(r.facet_value);
-    if (!out[k]) out[k] = [];
-    out[k].push(v);
-  }
-  return out;
-}
+// 标签与分面维护实现已抽到 site-tags-facets.ts（ARCH-07 冻结止血），此处转出保持 sitesRepo 命名空间不变。
+export { fillSiteFacetIfAbsent, getSiteFacets, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
 
 /**
  * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。
@@ -1742,265 +1610,6 @@ export async function listFacetsSummary(
   return result;
 }
 
-/**
- * 覆盖保存站点的实体关系边（Site Relations），自动解析 targetSiteId
- */
-export async function setSiteRelations(
-  repo: Repository,
-  siteId: string,
-  relations: SiteRelation[]
-): Promise<void> {
-  await repo.withTransaction(async () => {
-    await repo.run("DELETE FROM site_relations WHERE source_site_id = ?", [siteId]);
-    const now = Date.now();
-    for (const raw of relations) {
-      const norm = normalizeSiteRelation(raw);
-      if (!norm) continue;
-      const id = norm.id ?? randomUUID();
-      let targetSiteId = norm.targetSiteId ?? null;
-      if (!targetSiteId) {
-        const targetRows = await repo.raw(
-          "SELECT id FROM sites WHERE url = ? AND deleted_at IS NULL LIMIT 1",
-          [norm.targetUrl]
-        );
-        if (targetRows[0]) targetSiteId = String(targetRows[0].id);
-      }
-      await repo.run(
-        `INSERT INTO site_relations (
-           id, source_site_id, target_site_id, target_title, target_url, relation_type,
-           is_free_or_open_source, note, confidence, created_at, updated_at
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          id,
-          siteId,
-          targetSiteId,
-          norm.targetTitle,
-          norm.targetUrl,
-          norm.relationType,
-          norm.isFreeOrOpenSource ? 1 : 0,
-          norm.note ?? null,
-          norm.confidence ?? 1.0,
-          normalizeCreatedAt(norm.createdAt, now),
-          now,
-        ]
-      );
-    }
-  });
-}
-
-/**
- * 获取站点的完整关联详情（含出边、入边及对称反向推导）
- */
-export async function getDetailedSiteRelations(
-  repo: Repository,
-  siteId: string
-): Promise<{ outgoing: SiteRelation[]; incoming: SiteRelation[]; all: SiteRelation[] }> {
-  const outRows = await repo.raw(
-    "SELECT * FROM site_relations WHERE source_site_id = ? ORDER BY relation_type ASC, confidence DESC",
-    [siteId]
-  );
-  const inRows = await repo.raw(
-    "SELECT * FROM site_relations WHERE target_site_id = ? ORDER BY relation_type ASC, confidence DESC",
-    [siteId]
-  );
-
-  let outgoing = outRows.map(rowToSiteRelation);
-  const incoming = inRows.map(rowToSiteRelation);
-
-  // 如果关系表尚无数据，兜底从现有 site.relations 补齐
-  if (outgoing.length === 0) {
-    const site = await repo.getSite(siteId);
-    if (site?.relations?.length) {
-      outgoing = site.relations.map((r) => ({
-        ...r,
-        sourceSiteId: siteId,
-      }));
-    }
-  }
-
-  const seen = new Set<string>();
-  const all: SiteRelation[] = [];
-
-  for (const r of outgoing) {
-    const key = `${r.relationType}:${r.targetUrl.toLowerCase()}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      all.push(r);
-    }
-  }
-
-  for (const r of incoming) {
-    const meta = CONTROLLED_RELATION_TYPES[r.relationType];
-    // 对称关系（alternative, complementary, mirror, related），自然可作为反向关联呈现
-    if (meta?.symmetric && r.sourceSiteId) {
-      const sourceSite = await repo.getSite(r.sourceSiteId);
-      if (sourceSite) {
-        const key = `${r.relationType}:${sourceSite.url.toLowerCase()}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          all.push({
-            id: r.id ? `inv-${r.id}` : undefined,
-            sourceSiteId: siteId,
-            targetSiteId: sourceSite.id,
-            targetTitle: sourceSite.title,
-            targetUrl: sourceSite.url,
-            relationType: r.relationType,
-            isFreeOrOpenSource: false,
-            note: "互为同类平替",
-            confidence: r.confidence,
-            createdAt: r.createdAt,
-            updatedAt: r.updatedAt,
-          });
-        }
-      }
-    }
-  }
-
-  return { outgoing, incoming, all };
-}
-
-/**
- * 获取站点的全部关联集合（平铺，兼容原有 Site.relations 消费者）
- */
-export async function getSiteRelations(
-  repo: Repository,
-  siteId: string
-): Promise<SiteRelation[]> {
-  const detailed = await getDetailedSiteRelations(repo, siteId);
-  return detailed.all;
-}
-
-/**
- * 获取以目标站点为中心的局部知识图谱（Ego-Graph，供 /graph 与可视化组件渲染）
- */
-export async function getSiteKnowledgeGraph(
-  repo: Repository,
-  siteId: string,
-  maxNeighbors = 15
-): Promise<SiteKnowledgeGraph | null> {
-  const center = await repo.getSite(siteId);
-  if (!center) return null;
-
-  const centerCat = center.categoryId ? await repo.getCategory(center.categoryId) : null;
-  const detailed = await getDetailedSiteRelations(repo, siteId);
-
-  const nodesMap = new Map<string, SiteKnowledgeGraph["nodes"][number]>();
-  nodesMap.set(center.id, {
-    id: center.id,
-    title: center.title,
-    url: center.url,
-    iconKey: center.iconKey ?? null,
-    categoryId: center.categoryId,
-    categoryTitle: centerCat?.title,
-    isCenter: true,
-  });
-
-  const edges: SiteKnowledgeGraph["edges"] = [];
-  const seenEdges = new Set<string>();
-
-  const slice = detailed.all.slice(0, maxNeighbors);
-  // 批量取邻居与类目，避免「每个邻居 2 次串行查询」的 N+1（最多 15×2 = 30 次往返）。
-  const targetIds = [...new Set(slice.map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)))];
-  const targetSites = await repo.getSitesByIds(targetIds);
-  const categoryTitles = new Map((await repo.listCategories()).map((c) => [c.id, c.title] as const));
-  for (const rel of slice) {
-    const meta = CONTROLLED_RELATION_TYPES[rel.relationType] ?? CONTROLLED_RELATION_TYPES.related;
-    const targetId = rel.targetSiteId ?? `ext-${Buffer.from(rel.targetUrl).toString("base64url").slice(0, 12)}`;
-    if (!nodesMap.has(targetId)) {
-      let catTitle: string | undefined;
-      let iconKey: string | null = null;
-      if (rel.targetSiteId) {
-        const targetSite = targetSites.get(rel.targetSiteId);
-        if (targetSite) {
-          iconKey = targetSite.iconKey ?? null;
-          if (targetSite.categoryId) catTitle = categoryTitles.get(targetSite.categoryId);
-        }
-      }
-      nodesMap.set(targetId, {
-        id: targetId,
-        title: rel.targetTitle,
-        url: rel.targetUrl,
-        iconKey,
-        categoryTitle: catTitle,
-        isCenter: false,
-      });
-    }
-
-    const edgeKey = `${center.id}->${targetId}:${rel.relationType}`;
-    if (!seenEdges.has(edgeKey)) {
-      seenEdges.add(edgeKey);
-      edges.push({
-        source: center.id,
-        target: targetId,
-        relationType: rel.relationType,
-        labelZh: meta.labelZh,
-        symmetric: meta.symmetric,
-        note: rel.note,
-      });
-    }
-  }
-
-  return {
-    centerSiteId: center.id,
-    nodes: [...nodesMap.values()],
-    edges,
-  };
-}
-
-/**
- * 根据查询词智能匹配实体关系（如用户搜索 "figma"，召回作为其对标开源平替的站点 "Penpot"）
- */
-export async function findRelationsByQuery(
-  repo: Repository,
-  query: string,
-  limit = 5
-): Promise<MatchedSiteRelation[]> {
-  const norm = query.trim().toLowerCase();
-  // U-85：长度 1 时仅限 CJK 单字走 relation，与 apps/api/src/routes/search.ts
-  // 的调用侧护栏成对出现，两处必须同改，单改一处对单字查询无效。单拉丁字母 /
-  // 数字 / 符号（如 'e'）对 target_url 做 LIKE '%e%' 会全表命中、返回无关
-  // alternative，比无结果更伤信任。长度 ≥2 行为不变；'%' / '_' 仍经
-  // containsLike 转义，不会命中全表。
-  if (!norm || (norm.length < 2 && !/[\u4e00-\u9fff]/.test(norm))) return [];
-  const pattern = containsLike(norm);
-
-  // 形状：从 site_relations 出发扫（真库只有 33 行），再用 EXISTS 逐行判来源站点未删除。
-  // 此前写成 `site_relations JOIN sites` + WHERE s.deleted_at IS NULL：优化器会拿
-  // sites_patrol_idx(deleted_at) 当驱动表，把 4807 个存活站点逐个回查 site_relations，
-  // 只为在一张 33 行的表里找 LIKE 命中——实测 18–22ms/次，全浪费在 4807 次索引探测上。
-  // 改成「小表驱动 + EXISTS(PK 探测)」后 0.2–0.6ms/次（同一批查询词，全量命中集逐行比对一致）。
-  // 末尾补 sr.id 兜底排序：confidence 大量并列（真库 33 行里 31 行命中 %o% 且 confidence 全等），
-  // 原来的并列顺序由执行计划决定，换计划会换掉「取哪 3 条」；固定 tiebreak 让结果稳定、可缓存。
-  const rows = await repo.raw(
-    `SELECT sr.*
-       FROM site_relations sr
-      WHERE (lower(sr.target_title) LIKE ? ESCAPE '!' OR lower(sr.target_url) LIKE ? ESCAPE '!')
-        AND EXISTS (SELECT 1 FROM sites s WHERE s.id = sr.source_site_id AND s.deleted_at IS NULL)
-      ORDER BY (CASE WHEN sr.relation_type = 'alternative' THEN 1 ELSE 2 END) ASC,
-               sr.confidence DESC,
-               sr.id ASC
-      LIMIT ?`,
-    [pattern, pattern, limit]
-  );
-
-  const out: MatchedSiteRelation[] = [];
-  const siteIds = [...new Set(rows.map((r) => String(r.source_site_id)))];
-  const sitesMap = await repo.getSitesByIds(siteIds);
-
-  for (const r of rows) {
-    const rel = rowToSiteRelation(r);
-    if (!rel.sourceSiteId) continue;
-    const sourceSite = sitesMap.get(rel.sourceSiteId) ?? null;
-    if (!sourceSite || !sourceSite.enabled) continue;
-    out.push({
-      ...rel,
-      sourceSite,
-    });
-  }
-  return out;
-}
-
-// 存一条站点离线归档（整页 HTML 快照）：新 id，字节数缺失时按内容实算
 export async function saveSiteArchive(repo: Repository, archive: SiteOfflineArchive): Promise<void> {
   const id = randomUUID();
   const tagsJson = JSON.stringify(archive.tags || []);

@@ -196,7 +196,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   let healthy = false
   while (Date.now() - startWait < 60_000) {
     try {
-      const res = await fetch(`${hubUrl}/api/health`)
+      // SEC-32：单次探活 5 秒超时 + 消费响应体。无信号 fetch 在 API 只建连
+      // 不回包时会把循环拖过 60 秒外层墙钟；不消费 body 会挂住 keep-alive 连接。
+      const res = await fetch(`${hubUrl}/api/health`, { signal: AbortSignal.timeout(5_000) })
+      await res.arrayBuffer().catch(() => {})
       if (res.ok) {
         healthy = true
         break

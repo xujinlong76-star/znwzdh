@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T14:33:01.989Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T15:32:30.843Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -5198,7 +5198,7 @@
 | `scripts/url-host-parity.test.ts` | 205 |
 | `scripts/users-email-dedupe-report.mjs` | 241 |
 | `scripts/vendor-residue.test.ts` | 110 |
-| `scripts/vendor-web.mjs` | 286 |
+| `scripts/vendor-web.mjs` | 290 |
 | `scripts/verify-guard.mjs` | 410 |
 | `scripts/verify-guard.test.ts` | 197 |
 | `scripts/verify-guokao-return-card-labels.mts` | 132 |

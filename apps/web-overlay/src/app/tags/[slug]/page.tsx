@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import type { HubSite } from '@/lib/navhub-api'
 import { TagResultsBoard } from '@/components/tag-results-board'
@@ -56,6 +58,12 @@ type TagMeta = { ok: boolean; tag: { name: string; slug: string; description: st
  * - resolve：标签规范名与描述（82 条由 scripts/tag-descriptions.mjs 回填）。
  */
 async function loadTagPage(slug: string) {
+  // Cache Components：页面/metadata 顶层直接 await hubGet 属未缓存数据，预渲染
+  // 直接报错（2026-12-07 CI 构建实测 /tags/[slug] prerender 失败）；取数收进
+  // 'use cache' 一档（60s + 中枢标签），与 /tags 列表页 loadTags 同形。
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [res, tagRes, rawRelated] = await Promise.all([
     // status=active 必须下推到中枢：标签页只展示存活站点，而 limit=100 是硬上限。
     // 不带这个参数时，broken/pending 会先占掉名额，页面再过滤就可能把本来达标的

@@ -160,6 +160,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
         siteId: issue.siteId,
         action: 'wayback',
         targetUrl: issue.waybackRecoveryUrl,
+        proposalId: issue.proposalId,
       })
       if (res.ok) {
         toast.success(`已成功采纳 Wayback 历史快照自愈站点：${issue.title}`)
@@ -187,6 +188,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
         action: 'replacement',
         targetUrl: alt.url,
         targetTitle: alt.title,
+        proposalId: issue.proposalId,
       })
       if (res.ok) {
         // 兜底候选本来就来自站内，目标 URL 大概率已被收录：中枢会把原站点归档并关联既有条目。
@@ -200,6 +202,46 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
       }
     } catch {
       toast.error('平替替换失败')
+    } finally {
+      setHealingId(null)
+    }
+  }
+
+  // 驳回落库提案：只裁决提案、站点保持 broken（与「归档站点」严格区分）
+  const handleDismissProposal = async (issue: HubSiteHealthIssue) => {
+    setHealingId(issue.siteId)
+    try {
+      const res = await applySiteHealingAction({
+        siteId: issue.siteId,
+        action: 'dismiss',
+        proposalId: issue.proposalId,
+      })
+      if (res.ok) {
+        toast.success(`已驳回该站的修复提案（站点仍标记失效）：${issue.title}`)
+        loadReport()
+      }
+    } catch {
+      toast.error('驳回提案失败')
+    } finally {
+      setHealingId(null)
+    }
+  }
+
+  // 采纳 archive 提案（无真快照、无实测可用平替）：归档该失效站点
+  const handleArchiveSite = async (issue: HubSiteHealthIssue) => {
+    setHealingId(issue.siteId)
+    try {
+      const res = await applySiteHealingAction({
+        siteId: issue.siteId,
+        action: 'archive',
+        proposalId: issue.proposalId,
+      })
+      if (res.ok) {
+        toast.success(`已归档失效站点：${issue.title}`)
+        loadReport()
+      }
+    } catch {
+      toast.error('归档站点失败')
     } finally {
       setHealingId(null)
     }
@@ -402,8 +444,35 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
                           )}
                           <span>AI 平替推荐</span>
                         </Button>
+                        {issue.proposalKind === 'archive' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={healingId === issue.siteId}
+                            className="h-7 text-xs gap-1 flex-1 sm:flex-initial"
+                            onClick={() => handleArchiveSite(issue)}
+                          >
+                            <span>归档站点</span>
+                          </Button>
+                        )}
+                        {issue.proposalId && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={healingId === issue.siteId}
+                            className="h-7 text-xs gap-1 flex-1 sm:flex-initial"
+                            onClick={() => handleDismissProposal(issue)}
+                          >
+                            <span>驳回提案</span>
+                          </Button>
+                        )}
                       </div>
                     </div>
+                    {!issue.proposalId && (
+                      <div className="text-[10px] text-muted-foreground">
+                        修复提案生成中（真查快照与平替实测），稍后刷新可见；点「重新扫描」可当场生成。
+                      </div>
+                    )}
 
                     {/* 推荐平替列表 */}
                     {currentAlts.length > 0 && (

@@ -205,7 +205,8 @@ describe("POST /api/me/favorites/sync", () => {
 describe("U-371：LWW 跳过必须显式回传（计数 + siteId），不再只回 applied", () => {
   // 与复现同一场景，但用独立身份 + 固定时间戳钉死契约（复现临时文件已删）。
   const U371 = "github:u-sync-u371";
-  const T0 = 1700000000000;
+  // 3c 钳制窗口 [now−30d, now+5min]：T0 取窗内相对基准（原 2023 年绝对值会被钳到下限、相对序塌陷）
+  const T0 = Date.now() - 120_000;
 
   it("R1：离线改备注 op at=t0 遇云端 t0+60000 → 200 ok:true，但 applied=0、skipped=1、云端仍是 B 版", async () => {
     const first = await sync(U371, { ops: [{ op: "add", siteId: siteA, note: "A版备注", at: T0 }] });

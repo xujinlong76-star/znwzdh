@@ -70,6 +70,12 @@ vi.mock('next/cache', () => ({
 vi.mock('@/lib/server/hub', () => ({ hubGet: async () => null }))
 vi.mock('@/lib/github', () => ({
   getFileContent: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+  // page.tsx 的 loadHomeData 走新鲜读（fresh）；桩同口径返回同一站点配置
+  getFileContentFresh: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+  getFileContentFreshWithStatus: async () => ({
+    data: JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+    degraded: false,
+  }),
 }))
 vi.mock('@/lib/navigation-catalog-read', () => ({
   loadNavigationCatalog: async () => ({ data: { navigationItems: [] }, degraded: null }),

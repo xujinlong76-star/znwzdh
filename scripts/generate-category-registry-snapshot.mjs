@@ -7,7 +7,7 @@
 // lib/ssrf-guard.ts 的注释；Dockerfile.web 只拷 packages/core/package.json）。
 // 分支直接 import @navhub/core 会让 docker build 在 Turbopack 阶段报
 // "Module not found: Can't resolve '@navhub/core'"（2026-11-30 C 线实测）。
-// 快照是本仓既有口径（ssrf-guard 的"数值副本"、category-url 的"重复一份"）。
+// 快照是本仓既有口径（ssrf-guard 的"数值副本"、category-url 的常量复用口径）。
 //
 // 用法：node scripts/generate-category-registry-snapshot.mjs
 // 漂移守卫：apps/web-overlay/test/category-registry-snapshot.test.ts
@@ -59,7 +59,7 @@ try {
  * 其 exports 指向的 ./src/index.ts 在镜像里不存在）。运行时 import
  * @navhub/core 会让 docker build 在 Turbopack 阶段报
  * "Module not found: Can't resolve '@navhub/core'"（2026-11-30 实测）。
- * 本仓既有口径：ssrf-guard 的"数值副本"、category-url 的"重复一份"。
+ * 本仓既有口径：ssrf-guard 的"数值副本"、category-url 的常量复用口径。
  * 漂移守卫：test/category-registry-snapshot.test.ts 逐项核对快照与 core 一致。
  */
 export interface RegistrySnapshotEntry {

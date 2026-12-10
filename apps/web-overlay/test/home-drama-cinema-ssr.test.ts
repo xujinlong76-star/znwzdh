@@ -191,7 +191,12 @@ describe('接线守卫：SSR 开关与服务端传参真的在代码里', () => 
     expect(navSrc).not.toBeNull()
     expect(stripSrc).not.toBeNull()
     expect(dialogSrc).not.toBeNull()
-    expect(navSrc).toContain('cinemaInitial?: CinemaInitialData')
+    // #487（a508c5dd）：NavigationContentProps 类型抽到 navigation-content-support.tsx，
+    // prop 本身仍由 page.tsx 传入 NavigationContent（cinemaInitial={cinemaInitial}），
+    // 类型声明改读 support 文件，传值断言仍钉 nav。
+    const propsSrc = readSrc('src/components/navigation-content-support.tsx')
+    expect(propsSrc).not.toBeNull()
+    expect(propsSrc).toContain('cinemaInitial?: CinemaInitialData')
     expect(navSrc).toContain('cinemaInitial={cinemaInitial}')
     expect(stripSrc).toContain('cinemaInitial?: CinemaInitialData')
     expect(stripSrc).toContain('initial={cinemaInitial}')

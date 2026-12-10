@@ -74,7 +74,14 @@ export async function hasActiveAuthToken(
   return Boolean(row);
 }
 
-/** 清理过期/已消费的历史令牌（保留少量近期行用于审计即可） */
+/**
+ * 清理过期历史令牌：按 expires_at 判（before = now - 宽限期）。
+ *
+ * P1-4 线C1 修正口径：旧实现按 created_at 删，会把「创建久但未过期」的
+ * 长效令牌误判为可删（且与本函数名义「过期清理」不符）；recon-p14 §6
+ * 定版为 expires_at 口径——未过期行永不清，已过期行过宽限期后清，
+ * 已消费行随过期一并清。调用方：data_retention side-effects（过期+7d）。
+ */
 export async function pruneAuthTokens(repo: Repository, before: number): Promise<number> {
-  return repo.runCount("DELETE FROM auth_tokens WHERE created_at < ?", [before]);
+  return repo.runCount("DELETE FROM auth_tokens WHERE expires_at < ?", [before]);
 }

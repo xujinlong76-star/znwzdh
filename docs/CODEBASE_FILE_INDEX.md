@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T17:39:07.202Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T20:54:35.466Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 577 | 574 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9622 | 3061 | 6561 |
+| `apps/web-overlay` | 9623 | 3062 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11770** | **5098** | **6671** |
+| **合计** | **11771** | **5099** | **6671** |
 
 ## `根级文件`
 
@@ -3460,6 +3460,7 @@
 | `apps/web-overlay/test/plugin-studio-derived.test.ts` | 135 |
 | `apps/web-overlay/test/plugin-tap-sync-report.test.ts` | 140 |
 | `apps/web-overlay/test/plugin-undo-bar.test.ts` | 213 |
+| `apps/web-overlay/test/plugin-url-health-behavior.test.ts` | 809 |
 | `apps/web-overlay/test/plugin-url-health-panel.test.ts` | 144 |
 | `apps/web-overlay/test/plugin-url-health-split.test.ts` | 130 |
 | `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 108 |
@@ -3696,7 +3697,7 @@
 | `apps/web-overlay/test/video-autonomous-harvest-enhanced.test.ts` | 301 |
 | `apps/web-overlay/test/video-bilibili-hd-parser.test.ts` | 470 |
 | `apps/web-overlay/test/video-caption-search.test.ts` | 347 |
-| `apps/web-overlay/test/video-card-on-demand.test.ts` | 253 |
+| `apps/web-overlay/test/video-card-on-demand.test.ts` | 255 |
 | `apps/web-overlay/test/video-catalog-read.test.ts` | 276 |
 | `apps/web-overlay/test/video-category-filter.test.ts` | 64 |
 | `apps/web-overlay/test/video-code-learning-two.test.ts` | 116 |
@@ -3731,7 +3732,7 @@
 | `apps/web-overlay/test/video-player-lazy-guard.test.ts` | 101 |
 | `apps/web-overlay/test/video-player-page-bundle-guard.test.ts` | 126 |
 | `apps/web-overlay/test/video-player-props-guard.test.ts` | 78 |
-| `apps/web-overlay/test/video-player-url-params.test.ts` | 323 |
+| `apps/web-overlay/test/video-player-url-params.test.ts` | 325 |
 | `apps/web-overlay/test/video-quiz-deleted.test.ts` | 66 |
 | `apps/web-overlay/test/video-remediation.test.ts` | 94 |
 | `apps/web-overlay/test/video-rescore.test.ts` | 126 |

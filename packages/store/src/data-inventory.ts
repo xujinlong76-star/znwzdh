@@ -125,6 +125,9 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     ownerColumns: ["user_id"],
     disposition: "delete",
     note: "问问我的收藏的收藏向量（P1-1 线A 1b）：由收藏本体派生的检索向量，可随时重算，派生数据不进导出包；注销必须删净（向量含备注语义，不得残留）",
+    merge: { mode: "dedupe-lww", dedupeKeys: ["site_id"], updatedAtColumn: "updated_at", note: "向量按 (user_id, site_id) 决胜负；读路径以 text_hash 校验复用，收藏合并后文本变化的过期向量会被识别并重算" },
+    export: { mode: "never-machine", note: "派生向量可由收藏本体经 favorite_ask_backfill 重算，不进导出包" },
+    import: { mode: "ignore-declared", note: "向量不恢复，导入后由 backfill 按恢复的收藏重建" },
   },
   {
     id: "publicPages",

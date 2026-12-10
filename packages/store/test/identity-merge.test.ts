@@ -37,6 +37,11 @@ describe("身份合并：匿名数据并入登录身份", () => {
     await repo.addFavorite({ userId: anon, siteId: s1.id });
     await repo.addFavorite({ userId: anon, siteId: s2.id });
     await repo.addFavorite({ userId: anon, siteId: s3.id, folderId: folder.id });
+    // P1-3 起收藏冲突按 updated_at 决胜负（源较新时带 note/tags 覆盖）；
+    // 本用例测的是「目标已有不重复搬运」，故钉目标 s1 更新、源 s1 较旧，
+    // 冲突应保留目标行（moved=2 / skipped=1）。源胜覆盖另见契约测试。
+    await repo.run("UPDATE favorites SET updated_at = 2000 WHERE user_id = ? AND site_id = ?", [user, s1.id]);
+    await repo.run("UPDATE favorites SET updated_at = 1000 WHERE user_id = ? AND site_id = ?", [anon, s1.id]);
 
     await repo.recordSearch(anon, "合并前搜索", 2);
     await repo.recordSearch(user, "目标已有搜索", 1);

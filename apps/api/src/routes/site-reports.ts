@@ -11,11 +11,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import type { SiteReportRow } from "@navhub/store";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
-
-export type { SiteReportRow };
 
 export const SITE_REPORT_KINDS = [
   "wrong-description",
@@ -68,6 +65,16 @@ const ReviewBody = z.object({
   status: z.enum(SITE_REPORT_STATUSES),
 });
 
+export interface SiteReportRow {
+  id: string;
+  site_id: string;
+  kinds: string;
+  detail: string;
+  contact: string | null;
+  source: string;
+  status: string;
+  created_at: number;
+}
 
 /** DbRow（列值 unknown）→ SiteReportRow：按列语义逐个收窄，不整表断言。 */
 function toSiteReportRow(row: Record<string, unknown>): SiteReportRow {
@@ -111,6 +118,7 @@ function toReport(row: SiteReportRow, site: { title: string; url: string } | nul
   };
 }
 
+// 注册站点举报路由：举报提交与处理（公开提交，admin 处理）
 export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -140,16 +148,19 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         return { ...sendError(reply, 400, undefined, body.error.issues[0]?.message ?? "请填写完整的上报信息"), success: false };
       }
       const reportId = randomUUID();
-      await ctx.repo.insertSiteReport({
-        id: reportId,
-        siteId: site.id,
-        kindsJson: JSON.stringify(body.data.kinds),
-        detail: body.data.detail,
-        contact: body.data.contact,
-        source: body.data.source,
-        status: "open",
-        createdAt: Date.now(),
-      });
+      await ctx.repo.run(
+        "INSERT INTO site_reports (id, site_id, kinds, detail, contact, source, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
+        [
+          reportId,
+          site.id,
+          JSON.stringify(body.data.kinds),
+          body.data.detail,
+          body.data.contact,
+          body.data.source,
+          "open",
+          Date.now(),
+        ],
+      );
       await ctx.repo.audit({
         ip: req.ip,
         actor: "anonymous",
@@ -186,19 +197,17 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         `SELECT COUNT(*) AS n FROM site_reports ${where}`,
         params,
       );
-      const total = Number(totalRows[0]?.n ?? 0);
       const rows = (
         await ctx.repo.raw(
           `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
           [...params, limit, offset],
         )
       ).map(toSiteReportRow);
-      const items = [];
-      for (const row of rows) {
-        const site = await ctx.repo.getSite(row.site_id);
-        items.push(toReport(row, site ? { title: site.title, url: site.url } : null));
-      }
-      return { ok: true, items, total, limit, offset };
+      // P1-4A：批量取站点摘要（一条 IN 查询），消除逐行 getSite 的 N+1；
+      // 软删/不存在保持 site=null，别名兜底在仓储内完成。
+      const summaries = await ctx.repo.getSiteSummariesByIds(rows.map((row) => row.site_id));
+      const items = rows.map((row) => toReport(row, summaries.get(row.site_id) ?? null));
+      return { ok: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
     },
   );
 
@@ -221,7 +230,10 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         return { ...sendError(reply, 404, undefined, "上报不存在"), success: false };
       }
       if (row.status !== body.data.status) {
-        await ctx.repo.updateSiteReportStatus(id, body.data.status);
+        await ctx.repo.run("UPDATE site_reports SET status = ? WHERE id = ?", [
+          body.data.status,
+          id,
+        ]);
         await ctx.repo.audit({
           ip: req.ip,
           actor: req.auth.actor,

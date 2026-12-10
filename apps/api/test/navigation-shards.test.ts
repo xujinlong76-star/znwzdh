@@ -354,4 +354,42 @@ describe("writeNavigationData 分片挂钩", () => {
     expect(shard.sourceVersion).toBe(afterVersion);
     expect(shard.category.items.map((i) => i.title)).toContain("自愈新增站");
   });
+
+  it("派生未成时整包写失效索引（读回落整包）；关闭派生时站点写不失效播种分片", async () => {
+    process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = "1";
+    try {
+      // 站点写顶高 data_version：关闭派生时播种分片仍可读
+      // （E2E 播种语义：版本漂移不作废直写分片）
+      const beforeVersion = await ctx.repo.readNavDataVersion();
+      await ctx.repo.createSite({
+        url: "https://example.com/stale-shard",
+        title: "落后分片新增站",
+        categoryId: "cat-x",
+      });
+      expect(await ctx.repo.readNavDataVersion()).not.toBe(beforeVersion);
+      const staleIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
+        sourceVersion: number;
+      } | null;
+      expect(staleIndex).not.toBeNull();
+      expect(staleIndex!.sourceVersion).toBe(beforeVersion);
+
+      // 整包写且派生未成：索引被失效，读索引回 null（Web 回落整包
+      // 读到新数据），不让旧分片继续冒充新导航
+      const docV4 = structuredClone(docV1);
+      docV4.navigationItems[0].items[0].title = "标题一·整包改";
+      await writeNavigationData(ctx, docV4 as never);
+      expect(await readStoragePath(ctx, NAVIGATION_INDEX_PATH)).toBeNull();
+    } finally {
+      delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+    }
+    // 自愈恢复后读分片重新派生并对齐新版本（生产路径不变）
+    const healedIndex = (await readStoragePath(ctx, NAVIGATION_INDEX_PATH)) as {
+      sourceVersion: number;
+    };
+    expect(healedIndex.sourceVersion).toBe(await ctx.repo.readNavDataVersion());
+    const healedShard = (await readStoragePath(ctx, navigationShardPath("cat-x"))) as {
+      category: { items: Array<{ title: string }> };
+    };
+    expect(healedShard.category.items.map((i) => i.title)).toContain("标题一·整包改");
+  });
 });

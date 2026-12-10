@@ -11,9 +11,9 @@
 import {
   DEFAULT_RETENTION_TARGETS,
   DEFAULT_ROLLUP_TARGETS,
+  OPERATIONAL_RETENTION_TARGETS,
   runRetention,
   runRollup,
-
   cleanExpiredAnonymousGeneratedScenes,
   cleanExpiredDerivedNewsItems,
   cleanOverflowDerivedNewsItems,
@@ -75,7 +75,6 @@ export async function runRetentionMainPhase(
 ): Promise<Record<string, unknown>> {
   const adapter = createRetentionAdapter(ctx);
   const mode = payload.mode === "cleanup" ? "cleanup" : "rollup";
-
   // W342-S2 接线：匿名生成清单的过期行（created_by IS NULL 且 >30 天）随保留任务回收。
   // dryRun:!apply —— preview 接口与 cleanup 模式任务（apply 恒 false）只统计不删，
   // 只有显式 apply=true 的真实执行才实删（与 rollup 分支同款形态）。
@@ -97,7 +96,6 @@ export async function runRetentionMainPhase(
     return {
       mode,
       apply,
-
       sceneGenerated,
       derivedNews,
       derivedNewsOverflow,
@@ -118,7 +116,6 @@ export async function runRetentionMainPhase(
   return {
     mode,
     apply: false,
-
     sceneGenerated,
     derivedNews,
     derivedNewsOverflow,
@@ -126,6 +123,80 @@ export async function runRetentionMainPhase(
     scanned: res.tables.reduce((sum, table) => sum + table.scanned, 0),
     truncated: res.tables.map((table) => table.truncated),
   };
+}
+
+/**
+ * 运营耗材 TTL 的宽限天数（与 OPERATIONAL_RETENTION_TARGETS 的 keepDays 对齐的
+ * 两项走仓储专用 prune：auth_tokens 按 expires_at 过期+7d、jobs 终态 7d）。
+ */
+const AUTH_TOKEN_GRACE_DAYS = 7;
+const JOBS_PRUNE_DAYS = 7;
+/** 运营耗材分批删除的批大小：切碎锁粒度，避免单条大 DELETE 长事务锁库。 */
+const OPERATIONAL_BATCH_SIZE = 500;
+
+/**
+ * 预览运营耗材清理：将删行数逐表计数（dry-run 游标扫描，不删不归档）。
+ * auth_tokens/jobs 走各自 prune 的同口径 COUNT，与 apply 删除集合一致。
+ */
+async function previewOperationalRetention(ctx: AppContext): Promise<Record<string, unknown>> {
+  const adapter = createRetentionAdapter(ctx);
+  const res = await runRetention(adapter, {
+    targets: OPERATIONAL_RETENTION_TARGETS,
+    batchSize: OPERATIONAL_BATCH_SIZE,
+    dryRun: true,
+  });
+  const tables: Record<string, number> = {};
+  for (const t of res.tables) tables[t.table] = (tables[t.table] ?? 0) + t.scanned;
+  const authCutoff = Date.now() - AUTH_TOKEN_GRACE_DAYS * 86_400_000;
+  const authTokens = await adapter.select(
+    `SELECT COUNT(*) AS count FROM auth_tokens WHERE expires_at < ${adapter.placeholder(1)}`,
+    [authCutoff],
+  );
+  const jobsCutoff = Date.now() - JOBS_PRUNE_DAYS * 86_400_000;
+  const jobs = await adapter.select(
+    `SELECT COUNT(*) AS count FROM jobs WHERE status IN ('done', 'failed', 'cancelled') AND updated_at <= ${adapter.placeholder(1)} AND kind <> 'kv'`,
+    [jobsCutoff],
+  );
+  return {
+    dryRun: true,
+    tables,
+    authTokens: Number(authTokens[0]?.count ?? 0),
+    jobs: Number(jobs[0]?.count ?? 0),
+  };
+}
+
+/**
+ * 执行运营耗材清理：runRetention 分批直删（无归档——运营耗材无用户可见价值），
+ * auth_tokens 接 pruneAuthTokens（expires_at 口径）、jobs 接 pruneJobs(7)。
+ * 返回逐表删除数；单项失败不阻断其余项，失败记入 errors 供运维看见。
+ */
+async function applyOperationalRetention(ctx: AppContext): Promise<Record<string, unknown>> {
+  const adapter = createRetentionAdapter(ctx);
+  const tables: Record<string, number> = {};
+  const errors: Record<string, string> = {};
+  try {
+    const res = await runRetention(adapter, {
+      targets: OPERATIONAL_RETENTION_TARGETS,
+      batchSize: OPERATIONAL_BATCH_SIZE,
+      dryRun: false,
+    });
+    for (const t of res.tables) tables[t.table] = (tables[t.table] ?? 0) + t.deleted;
+  } catch (err) {
+    errors.retention = String((err as Error)?.message ?? "unknown");
+  }
+  let authTokens = 0;
+  try {
+    authTokens = await ctx.repo.pruneAuthTokens(Date.now() - AUTH_TOKEN_GRACE_DAYS * 86_400_000);
+  } catch (err) {
+    errors.authTokens = String((err as Error)?.message ?? "unknown");
+  }
+  let jobs = 0;
+  try {
+    jobs = (await ctx.repo.pruneJobs(JOBS_PRUNE_DAYS)).pruned;
+  } catch (err) {
+    errors.jobs = String((err as Error)?.message ?? "unknown");
+  }
+  return { dryRun: false, tables, authTokens, jobs, ...(Object.keys(errors).length ? { errors } : {}) };
 }
 
 /**
@@ -149,6 +220,7 @@ export async function previewRetentionSideEffects(
     `SELECT COUNT(*) AS count FROM llm_usage WHERE created_at < ${adapter.placeholder(1)}`,
     [since]
   );
+  const operational = await previewOperationalRetention(ctx);
 
   let usersAffected = 0;
   let rowsDeleted = 0;
@@ -173,6 +245,7 @@ export async function previewRetentionSideEffects(
         healthChecks: Number(health[0]?.count ?? 0),
         llmUsage: Number(usage[0]?.count ?? 0),
       },
+      operational,
       userRetention: { usersAffected, rowsDeleted },
     };
   } catch (err) {
@@ -182,6 +255,7 @@ export async function previewRetentionSideEffects(
         healthChecks: Number(health[0]?.count ?? 0),
         llmUsage: Number(usage[0]?.count ?? 0),
       },
+      operational,
       userRetention: { error: String((err as Error)?.message ?? "unknown") },
     };
   }
@@ -204,6 +278,7 @@ export async function applyRetentionSideEffects(
     healthChecks: await ctx.repo.pruneHealthChecks(since),
     llmUsage: await ctx.repo.pruneLlmUsage(since),
   };
+  const operational = await applyOperationalRetention(ctx);
 
   try {
     const custom = await ctx.repo.listCustomHistoryRetention();
@@ -227,9 +302,9 @@ export async function applyRetentionSideEffects(
         });
       }
     }
-    return { telemetry, userRetention: { usersAffected, rowsDeleted } };
+    return { telemetry, operational, userRetention: { usersAffected, rowsDeleted } };
   } catch (err) {
-    return { telemetry, userRetention: { error: String((err as Error)?.message ?? "unknown") } };
+    return { telemetry, operational, userRetention: { error: String((err as Error)?.message ?? "unknown") } };
   }
 }
 
@@ -261,13 +336,11 @@ export async function handleDataRetention(
     ? await applyRetentionSideEffects(ctx, payload)
     : await previewRetentionSideEffects(ctx, payload);
   Object.assign(summary, sideEffects);
-  if (apply && ctx.db.dialect === "sqlite" && ctx.db.sqlite) {
-    try {
-      ctx.db.sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-      summary.walCheckpointed = true;
-    } catch {
-      summary.walCheckpointed = false;
-    }
+  if (apply) {
+    // 删行只把页放进 freelist，-wal 不回收会持续膨胀（recon-p14 §7）：
+    // apply 后做 TRUNCATE checkpoint 把 wal 截回，结果并入 summary 供运维核对。
+    // checkpointWal 本身不抛错（失败回 ok:false），失败不阻断任务收尾。
+    summary.walCheckpoint = await ctx.repo.checkpointWal("truncate");
   }
   await ctx.repo.recordEvent("data_retention", { meta: summary }).catch(() => {
     // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。

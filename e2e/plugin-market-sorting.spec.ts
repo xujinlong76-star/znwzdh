@@ -354,6 +354,7 @@ test.describe('插件市场 P1-8：排序 / 筛选 / 分页（非零数据）', 
   });
 
   test('榜单一致：安装榜 / 口碑榜首行是 A，新作榜首行是 D', async ({ page, request }) => {
+    test.setTimeout(240_000);
     await page.goto('/marketplace');
     await expect(page.getByRole('heading', { name: '插件市场' })).toBeVisible();
     // 榜单区是无筛选时才渲染的 grid section（精选区是 space-y-3，不会误取）。
@@ -395,11 +396,15 @@ test.describe('插件市场 P1-8：排序 / 筛选 / 分页（非零数据）', 
     await expect
       .poll(
         async () => {
+          // 榜单是 goto 时刻的 SSR 快照，API 是实时读：并行用例持续发布
+          // 新插件时两者恒错位（2026-12-09 CI 实证 board/api 首行各异
+          // 60s 不收敛）。每轮先重载页面刷新榜单快照再比，发布间隙即收敛。
+          await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
           const apiNew = await apiSlugs(request, { sort: 'new' });
           const boardFirst = await firstHref(2);
           return boardFirst === `/marketplace/${apiNew[0]}` ? 'match' : `board=${boardFirst} api=${apiNew[0]}`;
         },
-        { timeout: 60_000 },
+        { timeout: 90_000, intervals: [2_000] },
       )
       .toBe('match');
     void firstHref;

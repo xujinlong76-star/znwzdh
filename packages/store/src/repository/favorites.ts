@@ -10,6 +10,7 @@ import {
   rowToFolder,
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
+import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
 
 /**
  * 收藏同步（M1）：批量 ops + 版本游标 + 墓碑软删。
@@ -67,6 +68,9 @@ export type FavoriteOp = {
 export interface FavoriteSyncSlice {
   items: FavoriteRecord[];
   version: number;
+  /** 3d 分页：true 表示还有下一页，续拉只认 nextCursor（version 此时只是本页进度） */
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 
 export async function listFavorites(repo: Repository, userId: string): Promise<FavoriteRecord[]> {
@@ -285,19 +289,31 @@ export async function removeFavorite(repo: Repository, userId: string, siteId: s
   return changes > 0;
 }
 
-/** 增量拉取：updated_at > since 的行（含墓碑），version 为当前水位 */
+/**
+ * 增量拉取：updated_at > since 的行（含墓碑）。
+ * 不传 page = 旧协议全量返回、version 为全量水位；传 page 进入分页模式
+ * （limit + (updated_at,id) 复合游标，见 sync-protocol.ts 的兼容口径）。
+ */
 export async function listFavoritesSince(
   repo: Repository,
   userId: string,
   since: number,
+  page?: SyncPageRequest,
 ): Promise<FavoriteSyncSlice> {
-  const rows = await repo.raw(
-    "SELECT * FROM favorites WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC",
-    [userId, since],
+  const { rows, meta, pageEndUpdatedAt } = await fetchSyncPageRows(
+    (sql, params) => repo.raw(sql, params),
+    "favorites",
+    userId,
+    since,
+    page,
   );
   const items = rows.map(rowToFavorite);
-  const version = await currentVersion(repo, userId, since);
-  return { items, version };
+  // 分页未拉完时 version 只报本页进度（末行 updated_at），不许客户端据此
+  // 推进持久游标跳过未拉页；末页/旧协议报全量水位。
+  const version = meta.hasMore
+    ? Math.max(pageEndUpdatedAt ?? since, since)
+    : await currentVersion(repo, userId, since);
+  return { items, version, hasMore: meta.hasMore, nextCursor: meta.nextCursor };
 }
 
 /** 轻量水位查询（B3 多端一致性轮询）：只取 MAX(updated_at)，不拉行 */
@@ -323,7 +339,9 @@ async function currentVersion(repo: Repository, userId: string, since: number): 
 /**
  * 批量应用客户端 ops（LWW）。
  *
- * 逐条按 `at` 与该行 updated_at 比较：不大于存量就跳过（旧事件不能覆盖新状态）。
+ * 逐条按 `at` 与该行 updated_at 比较：小于存量才跳过（旧事件不能覆盖新状态）；
+ * 同 at 按到达序判后到胜出——3c 钳制会把不同到达时刻的未来 at 压到同一
+ * now+5min 值，平局判旧会吞掉同毫秒到达的真实后续 op。
  * 全部包在一个事务里：批量同步要么整体生效，要么整体回滚，避免客户端重放时
  * 看到「一半已应用、水位却已推进」的中间态。
  *
@@ -336,24 +354,25 @@ export async function applyFavoriteOps(
   repo: Repository,
   userId: string,
   ops: FavoriteOp[],
-): Promise<{ applied: number; version: number; skippedSiteIds: string[] }> {
+): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
   return repo.withTransaction(async () => {
     let applied = 0;
+    let clampedOps = 0;
     const skippedSiteIds: string[] = [];
     const ownedFolders = await ownedFolderIds(repo, userId, ops.map((op) => op.folderId));
-    const serverNow = Date.now();
-    const maxAllowedAt = serverNow + 60_000;
     for (const op of ops) {
-      const rawAt = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : serverNow;
-      // Phase C：钳制客户端未来时钟上界（<= serverNow + 60s），杜绝 2099 年时钟投毒永久锁死 MAX(updated_at) 同步水位
-      const at = Math.min(rawAt, maxAllowedAt);
+      // 3c：at 先钳进 [now−30d, now+5min] 再参与 LWW——未来 at 原样落库
+      // 会把该行 updated_at 顶到未来，永久拒绝真实后续 op（见 sync-protocol.ts）。
+      const clamped = clampOpTimestamp(op.at, Date.now());
+      if (clamped.clamped) clampedOps += 1;
+      const at = clamped.value;
       const row = (await repo.raw(
         "SELECT id, updated_at, deleted_at FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
         [userId, op.siteId],
       ))[0];
       // LWW 跳过：op 比云端存量旧（U-371：客户端必须知道哪些 op 被跳过，
       // 否则会把「提交数」当成「成功数」报给用户，还会清掉它们的脏标记）。
-      if (row && at <= Number(row.updated_at ?? 0)) {
+      if (row && at < Number(row.updated_at ?? 0)) {
         skippedSiteIds.push(op.siteId);
         continue;
       }
@@ -418,7 +437,7 @@ export async function applyFavoriteOps(
     }
 
     const version = await currentVersion(repo, userId, 0);
-    return { applied, version, skippedSiteIds };
+    return { applied, version, skippedSiteIds, clampedOps };
   });
 }
 
@@ -587,11 +606,11 @@ export async function clearTrashedFavorites(repo: Repository, userId: string): P
 }
 
 /**
- * 物理清理过期墓碑（30 天）。
+ * 物理清理过期墓碑。
  *
- * D6：方法写好并测好，但 v1 不接进 purge_trash 定时任务，也不在前端/
- * 路由里提供自动清理入口——这是新产生的数据丢失，必须 Ryan 明确点头
- * 才能启用。调用方（将来的定时任务）按 olderThanMs 传 30 天。
+ * D6 门禁已解除：William 2026-12-06 明确批准收藏墓碑 90 天自动清理
+ * （P1-4 线C1），本方法已接进 purge_trash 定时任务（olderThanMs=90 天）。
+ * 90 天内墓碑仍可恢复；超期物理删除不可逆，批准依据记录在此。
  */
 export async function purgeExpiredDeletedFavorites(
   repo: Repository,
@@ -644,42 +663,4 @@ export async function updateFavoriteFolder(
   const row = (await repo.raw("SELECT * FROM favorite_folders WHERE id = ? LIMIT 1", [folderId]))[0];
   if (!row) return { ok: false, reason: "not_found" };
   return { ok: true, folder: rowToFolder(row) };
-}
-
-/** 真实受众共现信号（同收藏夹共现）：返回目标站点与其他站点的重合度（0..1） */
-export async function getAudienceOverlapForSite(
-  repo: Repository,
-  siteId: string,
-  limit = 40,
-): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  const totalRows = await repo.raw(
-    "SELECT COUNT(DISTINCT user_id) AS cnt FROM favorites WHERE site_id = ? AND deleted_at IS NULL",
-    [siteId],
-  );
-  const baseUsers = Number(totalRows?.[0]?.cnt ?? 0);
-  if (baseUsers < 1) return out;
-
-  const coRows = await repo.raw(
-    `SELECT f2.site_id AS site_id, COUNT(DISTINCT f2.user_id) AS co_users
-       FROM favorites f1
-       JOIN favorites f2
-         ON f2.user_id = f1.user_id
-        AND f2.site_id <> f1.site_id
-        AND f2.deleted_at IS NULL
-      WHERE f1.site_id = ?
-        AND f1.deleted_at IS NULL
-      GROUP BY f2.site_id
-      ORDER BY co_users DESC
-      LIMIT ?`,
-    [siteId, Math.max(1, Math.min(100, Math.floor(limit)))],
-  );
-  for (const r of coRows ?? []) {
-    const sid = String(r.site_id ?? "");
-    const co = Number(r.co_users ?? 0);
-    if (sid && co > 0) {
-      out.set(sid, Math.min(1, co / Math.max(baseUsers, 2)));
-    }
-  }
-  return out;
 }

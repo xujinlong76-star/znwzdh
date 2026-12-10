@@ -20,6 +20,7 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import type { MailMessage, MailResult, MailTransport } from "@navhub/ai";
+import { isValidRegisterEmail } from "../src/routes/account.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "navhub-account-"));
 const base = {
@@ -669,5 +670,34 @@ describe("未配置邮件发送（isConfigured: () => false）", () => {
     });
     expect(res.json().message).not.toContain("已发送");
     expect(unconfiguredCaptured).toHaveLength(0);
+  });
+});
+
+describe("注册邮箱线性校验与旧正则等价（PR #574 CodeQL 第四轮）", () => {
+  // 旧实现 oracle：/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/（多项式回溯，已退役）
+  const OLD_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
+  it("合法/非法清单与旧正则零不一致（含对抗串与边界形态）", () => {
+    const cases = [
+      "alice@example.com", "a@b.co", "a@b.c", "a@b..com", "a@.b.com",
+      "a@b.com.", "a@b.c1", "a@b.1c", "a@b.co1", "first.last+tag@sub.domain.example",
+      "a@@b.com", "a@b@c.com", "@b.com", "a@", "a@b", "a b@c.com",
+      "a@b.com ", "a@b.c\u00a0om", "a@b.c\u3000om", "!@!.", "!@!..ab",
+      "a@..ab", "a@b..", "ü@b.com", "a@ü.com", "a@b.COM", "a@1.23",
+      "", "ab@cd.ef", "a@b-c.d_e", "a@b.c\ufeffom",
+      // 对抗串（CodeQL 报告形态）：新实现线性，旧正则在此长度仍可作 oracle
+      "!@!." + "!.".repeat(60) + "ab",
+      "!@!." + "!.".repeat(60),
+    ];
+    for (const c of cases) {
+      expect(isValidRegisterEmail(c), JSON.stringify(c)).toBe(OLD_EMAIL_RE.test(c));
+    }
+  });
+
+  it("对抗串耗时线性：超长输入被长度上限直接拒绝", () => {
+    const adversarial = "!@!." + "!.".repeat(50_000);
+    const started = performance.now();
+    expect(isValidRegisterEmail(adversarial)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });

@@ -5,9 +5,12 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, userDomainWriteAllowed } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
 import {
+  clampCrdtOperation,
   compactOperationLogs,
+  CRDT_OP_PAYLOAD_MAX_BYTES,
+  crdtPayloadBytes,
   mergeOperationLogs,
   reduceOperationsToState,
   type CRDTOperation,
@@ -37,7 +40,9 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       try {
         const parsed = JSON.parse(crdtRecord.payload) as { operations?: CRDTOperation[] };
         if (Array.isArray(parsed.operations)) {
-          serverOps = parsed.operations;
+          // 读出时同钳：存量未来时间戳 op 若原样下发，会在客户端折叠中
+          // 同样毒化 LWW；钳制后下发，下一次 POST 合流时写回定版。
+          serverOps = parsed.operations.map((op) => clampCrdtOperation(op).op);
         }
       } catch { /* 容错 */ }
     }
@@ -60,7 +65,6 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
-    if (!userDomainWriteAllowed(req as never, "write")) { return sendError(reply, 403, "READONLY_TOKEN", "当前令牌为只读，无法写入 CRDT 同步日志"); }
     // 写入落 canonical：否则会在 `crdt:<旧id>` 另起一行孤儿日志
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const body = z.object({
@@ -89,6 +93,34 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
+    // 单 op payload 体积上限（16KB）：payload 形态各异无法用 zod 逐字段限长，
+    // 以 JSON 序列化字节数（落库形态）统一量。超限整批 413 并申报超限 op id
+    // 与字节数——客户端据此拆批重推限内 op、显式报错超限 op，不静默丢。
+    const oversizedOps = body.data.operations
+      .map((op) => ({ id: op.id, bytes: crdtPayloadBytes(op.payload) }))
+      .filter((o) => o.bytes > CRDT_OP_PAYLOAD_MAX_BYTES);
+    if (oversizedOps.length > 0) {
+      reply.code(413);
+      return {
+        ok: false,
+        error: "单条操作 payload 超过体积上限",
+        code: "op_payload_too_large",
+        limitBytes: CRDT_OP_PAYLOAD_MAX_BYTES,
+        oversizedOps,
+      };
+    }
+
+    // 时间戳钳制（与同步三域 op.at 同窗口 [now−30d, now+5min]）：未来
+    // 时间戳原样落库会在 LWW 折叠中永久压制同实体真实 op。入库前钳制
+    // 并计数申报，客户端据此校时；钳制后的 op 随合并日志回传定版。
+    const clampNow = Date.now();
+    let clampedOps = 0;
+    const incomingOps = (body.data.operations as CRDTOperation[]).map((op) => {
+      const r = clampCrdtOperation(op, clampNow);
+      if (r.clamped) clampedOps++;
+      return r.op;
+    });
+
     const crdtKey = "crdt:" + identity;
     let finalOps: CRDTOperation[] = [];
     let reduced: ReturnType<typeof reduceOperationsToState> = {
@@ -100,15 +132,12 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       videoProgress: {},
     };
 
-    const MAX_CRDT_PAYLOAD_BYTES = 512 * 1024;
-    const maxAllowedTs = Date.now() + 60_000;
-    const clampedIncoming: CRDTOperation[] = (body.data.operations as CRDTOperation[]).map((op) => ({
-      ...op,
-      timestamp: Math.min(op.timestamp, maxAllowedTs),
-    }));
-
-    const maxRetries = 3;
-    let saved = false;
+    // CAS 乐观锁：每轮重读最新日志再合流。重试耗尽绝不无条件覆盖——
+    // 旧兜底写会把并发写者在最后一次读与兜底写之间合入的 op 覆盖丢失。
+    // 耗尽时回 409 带最新 operations/state，客户端合并后重推（CRDT 标准解法，
+    // 与 MCP state-sync 的冲突口径一致）。重试 5 次压低 409 频率。
+    const maxRetries = 5;
+    let savedOk = false;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       const existing = await ctx.repo.getUserVault(crdtKey);
       let serverOps: CRDTOperation[] = [];
@@ -116,12 +145,15 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         try {
           const parsed = JSON.parse(existing.payload) as { operations?: CRDTOperation[] };
           if (Array.isArray(parsed.operations)) {
-            serverOps = parsed.operations;
+            // 存量日志里的历史未来时间戳一并钳制自愈：否则旧毒化 op
+            // 在每次折叠中继续压制真实 op。钳制是 (ts, now) 的纯函数，
+            // 本轮写回后定版，不会逐轮漂移（窗口内值原样保留）。
+            serverOps = parsed.operations.map((op) => clampCrdtOperation(op, clampNow).op);
           }
         } catch { /* 容错 */ }
       }
 
-      const merged = mergeOperationLogs(serverOps, clampedIncoming);
+      const merged = mergeOperationLogs(serverOps, incomingOps);
       finalOps = merged.length > 100 ? compactOperationLogs(merged) : merged;
       reduced = reduceOperationsToState(finalOps);
 
@@ -131,31 +163,46 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         state: reduced,
         updatedAt: Date.now(),
       });
-      const payloadBytes = Buffer.byteLength(payloadStr, "utf8");
-      if (payloadBytes > MAX_CRDT_PAYLOAD_BYTES) {
-        reply.code(413);
-        return { error: `CRDT 日志体积超过上限（${payloadBytes} > ${MAX_CRDT_PAYLOAD_BYTES} 字节）` };
-      }
 
       const expectedVersion = existing?.version ?? 0;
       const saveRes = await ctx.repo.saveUserVaultIfUnchanged(crdtKey, payloadStr, expectedVersion);
       if (saveRes.ok) {
-        saved = true;
+        savedOk = true;
         break;
       }
     }
-    if (!saved) {
-      // Phase C：CAS 重试耗尽返回 409 由客户端拉新重放，绝不再无条件覆写抹掉并发编辑
+
+    if (!savedOk) {
+      // 重试耗尽：重读最新日志原样回给客户端合并重放，本次 op 未落库。
+      const latest = await ctx.repo.getUserVault(crdtKey);
+      let latestOps: CRDTOperation[] = [];
+      if (latest?.payload) {
+        try {
+          const parsed = JSON.parse(latest.payload) as { operations?: CRDTOperation[] };
+          if (Array.isArray(parsed.operations)) {
+            latestOps = parsed.operations.map((op) => clampCrdtOperation(op, clampNow).op);
+          }
+        } catch { /* 容错 */ }
+      }
       reply.code(409);
-      return { ok: false, error: "CONFLICT", message: "CRDT 并发同步冲突，请稍后重试" };
+      return {
+        ok: false,
+        error: "并发写入冲突：云端日志已被其它端推进，本次操作未落库，请合并最新日志后重推",
+        code: "crdt_cas_conflict",
+        operations: latestOps,
+        state: reduceOperationsToState(latestOps),
+        version: latest?.version ?? 0,
+        clampedOps,
+      };
     }
 
     return {
       ok: true,
       operations: finalOps,
       state: reduced,
-      mergedCount: body.data.operations.length,
+      mergedCount: incomingOps.length,
       totalCount: finalOps.length,
+      clampedOps,
     };
   });
 
@@ -166,7 +213,6 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
-    if (!userDomainWriteAllowed(req as never, "write")) { return sendError(reply, 403, "READONLY_TOKEN", "当前令牌为只读，无法清空 CRDT 同步日志"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const crdtKey = "crdt:" + identity;
     // 删除前先读现状：审计记录要能区分「删掉了 N 条操作」与「本来就没有日志」。

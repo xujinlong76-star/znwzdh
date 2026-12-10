@@ -23,6 +23,8 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
+import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
+import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -95,13 +97,8 @@ export const HEALTH_FAIL_THRESHOLD = Math.max(1, Number(process.env.NAVHUB_HEALT
  * @param ok 本次探测是否健康
  * @param priorConsecutiveFailures 本次之前已连续失败次数（不含本次）
  */
-export function shouldMarkBroken(
-  ok: boolean,
-  priorConsecutiveFailures: number,
-  threshold: number = HEALTH_FAIL_THRESHOLD,
-): boolean {
-  if (ok) return false;
-  return priorConsecutiveFailures + 1 >= threshold;
+export function shouldMarkBroken(ok: boolean, priorConsecutiveFailures: number, threshold: number = HEALTH_FAIL_THRESHOLD): boolean {
+  return !ok && priorConsecutiveFailures + 1 >= threshold;
 }
 
 /**
@@ -974,6 +971,7 @@ export class JobRunner {
     // 不阻塞启动：首个周期也交给定时器
     if (typeof this.timer.unref === "function") this.timer.unref();
     this.startCronTimer();
+    void scrubAuditDiffsOnce(this.ctx); // P1-4A：启动时存量审计脱敏（幂等：无命中时只做一次预筛扫描）
   }
 
   /**
@@ -2226,24 +2224,9 @@ export class JobRunner {
     }
   }
 
-  /** 回收站定时清除：彻底物理清理超过指定天数（默认 30 天）的软删除站点及关联索引 */
+  /** 回收站定时清除：实现见 jobs/tasks/purge-trash.task.ts（ARCH-07 冻结，Runner 只留委托） */
   private async runPurgeTrash(payload: { olderThanDays?: number } = {}): Promise<void> {
-    const days = Math.max(1, payload.olderThanDays ?? 30);
-    const ms = days * 86_400_000;
-    // 仓储返回被物理清掉的站点 id：向量表由 API 层的 vector store 持有，
-    // 不在 purgeSite 的事务里，因此这里按 id 同步删除，避免向量继续占 KNN 的 top-N 名额。
-    const { purged, ids } = await this.ctx.repo.purgeExpiredDeletedSites(ms);
-    if (ids.length > 0 && this.ctx.vectors) {
-      await this.ctx.vectors.remove(ids).catch((err) => {
-        console.warn("[navhub-job] 回收站清理后同步删除向量失败", {
-          count: ids.length,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      });
-    }
-    await this.ctx.repo.recordEvent("purge_trash", { meta: { days, purged } }).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
+    return runPurgeTrashTask(this.ctx, payload);
   }
 
   /**

@@ -270,8 +270,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * 恢复 = addFavorite 复活分支（清墓碑并覆盖字段）；彻底删除 = 物理 DELETE 行。
    * scope 显式声明 public：用户域写面，真正的闸是处理器里的 identityTrusted
    * + userDomainWriteAllowed（读令牌 403、未登录 401），与 /api/favorites 同口径。
-   * 30 天物理清理 v1 不做（D6）：purgeExpiredDeletedFavorites 已写好并测好，
-   * 但不接进 purge_trash 定时任务，也不在此提供自动清理入口。
+   * 墓碑 90 天物理清理已启用（D6 门禁经 William 2026-12-06 批准解除）：
+   * purgeExpiredDeletedFavorites 由 purge_trash 定时任务自动执行；
+   * 本路由不提供手动自动清理入口，90 天内仍可恢复。
    */
   app.get(
     "/api/me/favorites/trash",

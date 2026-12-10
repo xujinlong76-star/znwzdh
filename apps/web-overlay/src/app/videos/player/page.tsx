@@ -4,6 +4,7 @@ import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
+import { loadVideoCatalog } from '@/lib/video-catalog-read'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -11,15 +12,20 @@ import { getFileContent } from '@/lib/github'
  */
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
-const VIDEOS_PATH = 'src/navsphere/content/videos.json'
 const SITE_PATH = 'src/navsphere/content/site.json'
 
 // 取播放器页数据：视频目录 + 站点配置并行取。
 async function getData() {
-    const [videosRaw, siteRaw] = await Promise.all([
-        getFileContent(VIDEOS_PATH),
+    const [catalog, siteRaw] = await Promise.all([
+        // 与 /videos 列表页同走分片目录读：整包读 videos.json（7MB+）
+        // 在静态/缓存上下文里取不到会退到构建期基线，基线不含刚写入的
+        // 新条目，locateInitial 按 ?id= 查不到就回落旧视频（2026-12-09
+        // CI 实证：列表页有种子卡片、player 仍选 harvest 视频）。分片读
+        // 与列表页同源同口径，选片与列表永远一致。
+        loadVideoCatalog(),
         getFileContent(SITE_PATH),
     ])
+    const videosRaw = catalog.data
     return getProcessedData(videosRaw as never, siteRaw as never)
 }
 

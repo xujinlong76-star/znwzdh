@@ -1,5 +1,7 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
+import { USER_DATA_DOMAINS, type UserDataDomain } from "../data-inventory.ts";
+import { pluginOwnerKey } from "./plugins.ts";
 import {
   compactOperationLogs,
   mergeOperationLogs,
@@ -23,7 +25,16 @@ function escapeLikePrefix(value: string): string {
  *  - 合并必须幂等：同一 source/target 只执行一次，重复调用返回首次统计；
  *  - 全部在一个事务里完成，失败不留半合并状态；
  *  - 合并后写 identity_aliases，旧 anonId 仍能解析到新身份（旧标签页不丢数据）；
- *  - E2EE 金库**不做服务端合并**（服务端没有明文），返回 vaultNeedsChoice 由前端引导。
+ *  - E2EE 金库**不做服务端合并**（服务端没有明文），返回 vaultNeedsChoice 由前端引导；
+ *  - 合并从不凭源墓碑删除目标数据（删除意图只在同身份内传播，跨身份合并以
+ *    「活数据汇合」为准，墓碑 LWW 只决定活行是否复活）。
+ *
+ * P1-3 清单驱动：merge 策略声明在 data-inventory.ts。move / dedupe-lww /
+ * drop 三类由本文件通用搬迁器执行；custom 类在下方逐域手写且必须登记在
+ * MERGE_CUSTOM_DOMAIN_IDS（契约测试交叉核对，防「声明了没实现」）。
+ * 此前手写清单漏搬 8 张匿名可写表、冲突丢 favorites.tags、plugin_installs
+ * 两路径丢 disabled_at、reviews 重建 UUID 使 votes/reports 悬空——都是
+ * 靠人记清单的事故，清单驱动后新增表未声明策略即测试红。
  */
 
 export interface IdentityMergeStats {
@@ -31,6 +42,7 @@ export interface IdentityMergeStats {
   favoritesSkipped: number;
   /** 考试关注搬迁行数（U-379）：源身份的活关注行并入目标身份的行数 */
   examFollowsMoved: number;
+  examFollowsSkipped: number;
   foldersMoved: number;
   searchesMoved: number;
   eventsMoved: number;
@@ -41,6 +53,23 @@ export interface IdentityMergeStats {
   settingsMoved: boolean;
   workspacesMoved: boolean;
   vaultNeedsChoice: boolean;
+  /** P1-3 补齐域的搬迁计数 */
+  watchEntriesMoved: number;
+  watchEntriesSkipped: number;
+  customSitesMoved: number;
+  wantedSearchesMoved: number;
+  wantedSearchesSkipped: number;
+  publicPagesMoved: number;
+  sceneSubmissionsMoved: number;
+  sceneFavoritesMoved: number;
+  syncStatesMoved: number;
+  dramaCheckStatesMoved: number;
+  snapshotsMoved: number;
+  snapshotSharesMoved: number;
+  sitePricesMoved: number;
+  /** 源身份投出的有用票改归属到目标的行数（去重后） */
+  helpfulVotesMoved: number;
+  authorProfileMoved: boolean;
 }
 
 export interface IdentityMergeResult extends IdentityMergeStats {
@@ -48,6 +77,32 @@ export interface IdentityMergeResult extends IdentityMergeStats {
   target: string;
   alreadyMerged: boolean;
 }
+
+/**
+ * merge=custom 的已实现域清单（与 data-inventory.ts 声明交叉核对）。
+ * 新增 custom 域必须在此登记并实现，契约测试会拦下「声明未实现」。
+ */
+export const MERGE_CUSTOM_DOMAIN_IDS: readonly string[] = [
+  "favorites",
+  "wantedSearches",
+  "profile",
+  "llmConfig",
+  "settings",
+  "pluginReviews",
+  "pluginReviewHelpfulVotes",
+  "pluginReviewReports",
+  "pluginReports",
+  "pluginInstalls",
+  "pluginStars",
+  "pluginAuthorProfile",
+  "vault",
+  "importVault",
+  "crdt",
+  "workspaces",
+  "identityAliases",
+  "identityMerges",
+  "userRow",
+];
 
 export interface UserCenterOverview {
   identity: string;
@@ -86,20 +141,37 @@ function parseStats(raw: unknown): IdentityMergeStats | null {
   if (typeof raw !== "string") return null;
   try {
     const parsed = JSON.parse(raw) as Partial<IdentityMergeStats>;
+    const num = (v: unknown): number => Number(v ?? 0);
     return {
-      favoritesMoved: Number(parsed.favoritesMoved ?? 0),
-      favoritesSkipped: Number(parsed.favoritesSkipped ?? 0),
-      examFollowsMoved: Number(parsed.examFollowsMoved ?? 0),
-      foldersMoved: Number(parsed.foldersMoved ?? 0),
-      searchesMoved: Number(parsed.searchesMoved ?? 0),
-      eventsMoved: Number(parsed.eventsMoved ?? 0),
-      pluginsMoved: Number(parsed.pluginsMoved ?? 0),
-      starsMoved: Number(parsed.starsMoved ?? 0),
-      reviewsMoved: Number(parsed.reviewsMoved ?? 0),
+      favoritesMoved: num(parsed.favoritesMoved),
+      favoritesSkipped: num(parsed.favoritesSkipped),
+      examFollowsMoved: num(parsed.examFollowsMoved),
+      examFollowsSkipped: num(parsed.examFollowsSkipped),
+      foldersMoved: num(parsed.foldersMoved),
+      searchesMoved: num(parsed.searchesMoved),
+      eventsMoved: num(parsed.eventsMoved),
+      pluginsMoved: num(parsed.pluginsMoved),
+      starsMoved: num(parsed.starsMoved),
+      reviewsMoved: num(parsed.reviewsMoved),
       llmConfigMoved: Boolean(parsed.llmConfigMoved),
       settingsMoved: Boolean(parsed.settingsMoved),
       workspacesMoved: Boolean(parsed.workspacesMoved),
       vaultNeedsChoice: Boolean(parsed.vaultNeedsChoice),
+      watchEntriesMoved: num(parsed.watchEntriesMoved),
+      watchEntriesSkipped: num(parsed.watchEntriesSkipped),
+      customSitesMoved: num(parsed.customSitesMoved),
+      wantedSearchesMoved: num(parsed.wantedSearchesMoved),
+      wantedSearchesSkipped: num(parsed.wantedSearchesSkipped),
+      publicPagesMoved: num(parsed.publicPagesMoved),
+      sceneSubmissionsMoved: num(parsed.sceneSubmissionsMoved),
+      sceneFavoritesMoved: num(parsed.sceneFavoritesMoved),
+      syncStatesMoved: num(parsed.syncStatesMoved),
+      dramaCheckStatesMoved: num(parsed.dramaCheckStatesMoved),
+      snapshotsMoved: num(parsed.snapshotsMoved),
+      snapshotSharesMoved: num(parsed.snapshotSharesMoved),
+      sitePricesMoved: num(parsed.sitePricesMoved),
+      helpfulVotesMoved: num(parsed.helpfulVotesMoved),
+      authorProfileMoved: Boolean(parsed.authorProfileMoved),
     };
   } catch {
     return null;
@@ -117,6 +189,137 @@ async function findMerge(repo: Repository, source: string, target: string): Prom
   const stats = parseStats(row.stats);
   if (!stats) return null;
   return { ...stats, source, target, alreadyMerged: true };
+}
+
+/* ---------------- 通用搬迁器（清单驱动） ----------------
+ * 表名/列名全部来自 data-inventory.ts 的冻结常量（不是用户输入），
+ * 与 deleteUserData 通用删除循环同理不构成 SQL 注入面；标识符加双引号
+ * 兼容 PG 的保留字表名（如 better-auth 的 "user"）。
+ */
+
+interface DomainMoveResult {
+  moved: number;
+  skipped: number;
+}
+
+// move：直接改归属
+async function moveDomain(repo: Repository, domain: UserDataDomain, source: string, target: string): Promise<DomainMoveResult> {
+  const col = domain.ownerColumns[0]!;
+  const moved = await repo.runCount(`UPDATE "${domain.table}" SET "${col}" = ? WHERE "${col}" = ?`, [target, source]);
+  return { moved, skipped: 0 };
+}
+
+// drop：源行删除不迁移（凭据/会话/令牌绝不跨身份迁移）
+async function dropDomain(repo: Repository, domain: UserDataDomain, source: string): Promise<DomainMoveResult> {
+  const col = domain.ownerColumns[0]!;
+  const dropped = await repo.runCount(`DELETE FROM "${domain.table}" WHERE "${col}" = ?`, [source]);
+  return { moved: 0, skipped: dropped };
+}
+
+// dedupe-lww：按去重键与目标行冲突时以 updatedAtColumn 决胜负。
+// 源墓碑不搬迁（合并从不凭源墓碑删目标数据）；源行最后统一删除，不留孤儿。
+async function dedupeLwwDomain(
+  repo: Repository,
+  domain: UserDataDomain,
+  source: string,
+  target: string,
+): Promise<DomainMoveResult> {
+  const col = domain.ownerColumns[0]!;
+  const keys = domain.merge.dedupeKeys ?? [];
+  const updCol = domain.merge.updatedAtColumn!;
+  const tombCol = domain.merge.tombstoneColumn;
+  const keyWhere = keys.map((k) => `"${k}" = ?`).join(" AND ");
+  const rows = await repo.raw(`SELECT * FROM "${domain.table}" WHERE "${col}" = ?`, [source]);
+  let moved = 0;
+  let skipped = 0;
+  for (const row of rows) {
+    if (tombCol && row[tombCol] != null) {
+      skipped++;
+      continue;
+    }
+    const keyParams = keys.map((k) => row[k]);
+    const targetRow = (
+      await repo.raw(`SELECT * FROM "${domain.table}" WHERE "${col}" = ? AND ${keyWhere} LIMIT 1`, [
+        target,
+        ...keyParams,
+      ])
+    )[0];
+    if (!targetRow) {
+      await repo.run(`UPDATE "${domain.table}" SET "${col}" = ? WHERE "${col}" = ? AND ${keyWhere}`, [
+        target,
+        source,
+        ...keyParams,
+      ]);
+      moved++;
+    } else if (Number(row[updCol] ?? 0) > Number(targetRow[updCol] ?? 0)) {
+      // 源行更新：全字段覆盖目标行（归属列、去重键、id 除外；id 不被外部
+      // 引用，保留目标 id 更稳），墓碑列随源活行清零（复活语义与考试域一致）
+      const cols = Object.keys(row).filter((c) => c !== col && c !== "id" && !keys.includes(c));
+      const sets = cols.map((c) => `"${c}" = ?`).join(", ");
+      await repo.run(`UPDATE "${domain.table}" SET ${sets} WHERE "${col}" = ? AND ${keyWhere}`, [
+        ...cols.map((c) => row[c]),
+        target,
+        ...keyParams,
+      ]);
+      moved++;
+    } else {
+      skipped++;
+    }
+  }
+  await repo.run(`DELETE FROM "${domain.table}" WHERE "${col}" = ?`, [source]);
+  return { moved, skipped };
+}
+
+// 通用搬迁结果落到统计字段（无对应统计字段的域只搬不计数）
+function assignGenericStats(stats: IdentityMergeStats, domainId: string, result: DomainMoveResult): void {
+  switch (domainId) {
+    case "favoriteFolders":
+      stats.foldersMoved = result.moved;
+      break;
+    case "searchHistory":
+      stats.searchesMoved = result.moved;
+      break;
+    case "events":
+      stats.eventsMoved = result.moved;
+      break;
+    case "customSites":
+      stats.customSitesMoved = result.moved;
+      break;
+    case "publicPages":
+      stats.publicPagesMoved = result.moved;
+      break;
+    case "sceneSubmissions":
+      stats.sceneSubmissionsMoved = result.moved;
+      break;
+    case "sceneFavorites":
+      stats.sceneFavoritesMoved = result.moved;
+      break;
+    case "comparisonSnapshots":
+      stats.snapshotsMoved = result.moved;
+      break;
+    case "comparisonSnapshotShares":
+      stats.snapshotSharesMoved = result.moved;
+      break;
+    case "sitePrices":
+      stats.sitePricesMoved = result.moved;
+      break;
+    case "watchEntries":
+      stats.watchEntriesMoved = result.moved;
+      stats.watchEntriesSkipped = result.skipped;
+      break;
+    case "examFollows":
+      stats.examFollowsMoved = result.moved;
+      stats.examFollowsSkipped = result.skipped;
+      break;
+    case "userSyncState":
+      stats.syncStatesMoved = result.moved;
+      break;
+    case "dramaCheckStates":
+      stats.dramaCheckStatesMoved = result.moved;
+      break;
+    default:
+      break;
+  }
 }
 
 /**
@@ -142,6 +345,7 @@ export async function mergeIdentity(
       favoritesMoved: 0,
       favoritesSkipped: 0,
       examFollowsMoved: 0,
+      examFollowsSkipped: 0,
       foldersMoved: 0,
       searchesMoved: 0,
       eventsMoved: 0,
@@ -152,108 +356,122 @@ export async function mergeIdentity(
       settingsMoved: false,
       workspacesMoved: false,
       vaultNeedsChoice: false,
+      watchEntriesMoved: 0,
+      watchEntriesSkipped: 0,
+      customSitesMoved: 0,
+      wantedSearchesMoved: 0,
+      wantedSearchesSkipped: 0,
+      publicPagesMoved: 0,
+      sceneSubmissionsMoved: 0,
+      sceneFavoritesMoved: 0,
+      syncStatesMoved: 0,
+      dramaCheckStatesMoved: 0,
+      snapshotsMoved: 0,
+      snapshotSharesMoved: 0,
+      sitePricesMoved: 0,
+      helpfulVotesMoved: 0,
+      authorProfileMoved: false,
     };
 
-    // 1) 收藏：按 (user_id, site_id) 去重；目标已有则跳过，源行最后统一删除。
-    //    墓碑（deleted_at 非空）不搬迁：它只是「删除」的同步信号，搬过去会被当成
-    //    一条新增的活收藏（INSERT 不带 deleted_at），等于把用户删掉的收藏复活。
+    // 0) 通用搬迁器：清单里 move / dedupe-lww / drop 三类域按声明执行
+    //    （收藏夹、历史、事件、通知、投稿归属、追剧、考试、自定义站点、
+    //    公开页、场景投稿/收藏、同步水位、检查状态、快照/分享/价格、
+    //    用量与预留，以及凭据类 drop 域）。custom 域在下方逐域处理。
+    for (const domain of USER_DATA_DOMAINS) {
+      if (domain.merge.mode === "move") {
+        assignGenericStats(stats, domain.id, await moveDomain(repo, domain, source, target));
+      } else if (domain.merge.mode === "dedupe-lww") {
+        assignGenericStats(stats, domain.id, await dedupeLwwDomain(repo, domain, source, target));
+      } else if (domain.merge.mode === "drop") {
+        await dropDomain(repo, domain, source);
+      }
+    }
+
+    // 1) 收藏（custom）：按 (user_id, site_id) 冲突时以 updated_at 决胜负
+    //    （与考试域同口径）。源胜则 note/tags/folder 全带（旧实现 INSERT 不带
+    //    tags 且冲突 DO NOTHING，源行字段全丢——P1-3 修复）；目标墓碑与源活行
+    //    同 LWW：源更新则复活，墓碑更新则保持删除。源墓碑不搬迁：它只是
+    //    「删除」的同步信号，合并从不凭它删目标数据。created_at 取两行较早者
+    //    （「何时收藏的」以第一次为准）。源行最后统一删除。
     const favorites = await repo.raw("SELECT * FROM favorites WHERE user_id = ? AND deleted_at IS NULL", [source]);
     for (const row of favorites) {
-      const changes = await repo.runCount(
-        `INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?)
-         ON CONFLICT (user_id, site_id) DO NOTHING`,
-        [
-          randomUUID(),
+      const targetRow = (
+        await repo.raw("SELECT * FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1", [
           target,
           String(row.site_id),
-          row.folder_id ?? null,
-          row.note ?? null,
-          row.tags ?? null,
-          Number(row.created_at ?? Date.now()),
-          Number(row.updated_at ?? row.created_at ?? Date.now()),
-        ],
-      );
-      if (changes > 0) stats.favoritesMoved++;
-      else stats.favoritesSkipped++;
-    }
-    await repo.run("DELETE FROM favorites WHERE user_id = ?", [source]);
-
-    // 1.5) 考试关注（U-379）：按 (user_id, exam_id) 去重；目标已有则以 updated_at
-    //      决胜负（源行更新则覆盖目标行，否则丢弃源行），墓碑不搬迁（与收藏同口径：
-    //      搬过去会被当成一条新增的活关注，等于把用户取消的关注复活）。
-    //      源行最后统一删除，不留孤儿行（插件市场 B 批同构问题在考试域的解法）。
-    const examRows = await repo.raw(
-      "SELECT * FROM exam_follows WHERE user_id = ? AND deleted_at IS NULL",
-      [source],
-    );
-    for (const row of examRows) {
-      const targetRow = (
-        await repo.raw(
-          "SELECT updated_at FROM exam_follows WHERE user_id = ? AND exam_id = ? LIMIT 1",
-          [target, String(row.exam_id)],
-        )
+        ])
       )[0];
       if (!targetRow) {
-        const inserted = await repo.runCount(
-          `INSERT INTO exam_follows (id, user_id, exam_id, checked_json, created_at, updated_at, deleted_at)
-           VALUES (?,?,?,?,?,?,NULL)
-           ON CONFLICT (user_id, exam_id) DO NOTHING`,
+        await repo.run(
+          `INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?)`,
           [
             randomUUID(),
             target,
-            String(row.exam_id),
-            String(row.checked_json ?? "[]"),
+            String(row.site_id),
+            row.folder_id ?? null,
+            row.note ?? null,
+            row.tags ?? null,
             Number(row.created_at ?? Date.now()),
             Number(row.updated_at ?? row.created_at ?? Date.now()),
           ],
         );
-        if (inserted > 0) stats.examFollowsMoved++;
+        stats.favoritesMoved++;
       } else if (Number(row.updated_at ?? 0) > Number(targetRow.updated_at ?? 0)) {
         await repo.run(
-          "UPDATE exam_follows SET checked_json = ?, created_at = ?, updated_at = ?, deleted_at = NULL WHERE user_id = ? AND exam_id = ?",
+          "UPDATE favorites SET folder_id = ?, note = ?, tags = ?, created_at = ?, updated_at = ?, deleted_at = NULL WHERE user_id = ? AND site_id = ?",
           [
-            String(row.checked_json ?? "[]"),
-            Number(row.created_at ?? Date.now()),
+            row.folder_id ?? null,
+            row.note ?? null,
+            row.tags ?? null,
+            Math.min(Number(targetRow.created_at ?? row.created_at ?? Date.now()), Number(row.created_at ?? Date.now())),
             Number(row.updated_at ?? Date.now()),
             target,
-            String(row.exam_id),
+            String(row.site_id),
           ],
         );
-        stats.examFollowsMoved++;
+        stats.favoritesMoved++;
+      } else {
+        stats.favoritesSkipped++;
       }
-      // 目标行更新时：源行丢弃，不计数（目标的关注本来就在，不算「搬过来」）
     }
-    await repo.run("DELETE FROM exam_follows WHERE user_id = ?", [source]);
+    await repo.run("DELETE FROM favorites WHERE user_id = ?", [source]);
 
-    // 2) 文件夹：id 全局唯一，直接改归属；收藏里的 folder_id 引用仍然有效
-    stats.foldersMoved = await repo.runCount(
-      "UPDATE favorite_folders SET user_id = ? WHERE user_id = ?",
-      [target, source],
-    );
+    // 1.5) 待找（custom）：(identity, query) 去重；状态更「靠后」者胜——
+    //      已通知（notified）的待找是已兑现的承诺，合并时不能退回 open。
+    const wantedRows = await repo.raw("SELECT * FROM wanted_searches WHERE identity = ?", [source]);
+    for (const row of wantedRows) {
+      const targetRow = (
+        await repo.raw("SELECT * FROM wanted_searches WHERE identity = ? AND query = ? LIMIT 1", [
+          target,
+          String(row.query),
+        ])
+      )[0];
+      if (!targetRow) {
+        await repo.run("UPDATE wanted_searches SET identity = ? WHERE id = ?", [target, String(row.id)]);
+        stats.wantedSearchesMoved++;
+      } else if (String(row.status) === "notified" && String(targetRow.status) !== "notified") {
+        await repo.run(
+          "UPDATE wanted_searches SET status = ?, notified_site_id = ?, notified_at = ?, corrected_query = ? WHERE id = ?",
+          [
+            "notified",
+            row.notified_site_id ?? null,
+            row.notified_at ?? null,
+            targetRow.corrected_query ?? row.corrected_query ?? null,
+            String(targetRow.id),
+          ],
+        );
+        stats.wantedSearchesMoved++;
+      } else {
+        stats.wantedSearchesSkipped++;
+      }
+    }
+    await repo.run("DELETE FROM wanted_searches WHERE identity = ?", [source]);
 
-    // 3) 搜索历史 / 行为事件：直接改写归属，画像随后由聚合重建
-    stats.searchesMoved = await repo.runCount(
-      "UPDATE search_history SET user_id = ? WHERE user_id = ?",
-      [target, source],
-    );
-    stats.eventsMoved = await repo.runCount(
-      "UPDATE events SET identity = ? WHERE identity = ?",
-      [target, source],
-    );
-
-    // 3.5) 通知与未投递的 outbox：别名解析后只按 canonical 身份读取/投递，
-    //      源身份的行不改归属就会永远读不到、邮件/推送也会继续发往旧地址。
-    await repo.run("UPDATE notifications SET identity = ? WHERE identity = ?", [target, source]);
-    await repo.run("UPDATE notification_outbox SET identity = ? WHERE identity = ?", [target, source]);
-    // 投稿归属：审核通知与注销都按 canonical 身份查它。site_id 是主键，
-    // 同一站点只会有一行，改 identity 不会冲突。
-    await repo.run("UPDATE submission_owners SET identity = ? WHERE identity = ?", [target, source]);
-
-    // 4) 画像：源画像删除；目标画像保留，后续用合并后的事件刷新
+    // 2) 画像（custom）：源画像删除；目标画像保留，后续用合并后的事件刷新
     await repo.run("DELETE FROM user_profiles WHERE user_id = ?", [source]);
 
-    // 5) 个人 AI 配置：目标已有则保留目标的，否则接管源的
+    // 3) 个人 AI 配置（custom）：目标已有则保留目标的，否则接管源的
     const targetLlm = await repo.raw("SELECT 1 AS ok FROM user_llm_configs WHERE identity = ? LIMIT 1", [target]);
     if (targetLlm[0]) {
       await repo.run("DELETE FROM user_llm_configs WHERE identity = ?", [source]);
@@ -264,8 +482,9 @@ export async function mergeIdentity(
       )) > 0;
     }
 
-    // 5.5) 个人设置：目标没有就接管；两边都有时保留目标、只把 favoriteSignalCutoff
-    //      取更晚的值（保守：不把源账号已忽略的收藏信号重新算进来），并合并扩展偏好（目标优先）。
+    // 3.5) 个人设置（custom）：目标没有就接管；两边都有时保留目标、只把
+    //      favoriteSignalCutoff 取更晚的值（保守：不把源账号已忽略的收藏信号
+    //      重新算进来），并合并扩展偏好（目标优先）。
     //      源行必须删除，否则别名已指向 target，这行永远读不到，成为孤儿。
     const sourceSettings = await repo.raw(
       "SELECT favorite_signal_cutoff, preferences_json FROM user_settings WHERE identity = ? LIMIT 1",
@@ -305,8 +524,9 @@ export async function mergeIdentity(
       stats.settingsMoved = true;
     }
 
-    // 6) 工作空间：同时覆盖专用表 user_workspace_blobs（workspaces:<id> 与 ws_members:<id>:*）
-    //    及旧表 user_vault_sync 中的历史残留记录。目标没有才接管，避免孤儿数据丢失。
+    // 4) 工作空间（custom）：同时覆盖专用表 user_workspace_blobs（workspaces:<id>
+    //    与 ws_members:<id>:*）及旧表 user_vault_sync 中的历史残留记录。
+    //    目标没有才接管，避免孤儿数据丢失。
     const sourceWsBlob = await repo.raw(
       "SELECT payload FROM user_workspace_blobs WHERE user_id = ? LIMIT 1",
       ["workspaces:" + source],
@@ -370,7 +590,7 @@ export async function mergeIdentity(
       stats.workspacesMoved = true;
     }
 
-    // 6.5) CRDT 排版编辑日志（crdt:<identity>）：目标未有时直接迁入；目标已有时按 CRDT 无损合流，不再直接丢弃匿名自定义排版
+    // 4.5) CRDT 排版编辑日志（custom）：目标未有时直接迁入，避免登录后匿名自定义分类丢失
     const sourceCrdt = await repo.raw(
       "SELECT payload FROM user_vault_sync WHERE user_id = ? LIMIT 1",
       ["crdt:" + source],
@@ -413,114 +633,55 @@ export async function mergeIdentity(
       }
     }
 
-    // 6.6) Phase C：补齐历史漏迁的用户域表（追剧清单、短剧检查状态、自定义站点、待找、场景收藏、公开页、对照快照/分享、站点价格、评价有用票、同步水位）
-    const safeMigrate = async (fn: () => Promise<void>) => {
-      try {
-        await fn();
-      } catch {
-        // 兼容极简测试库缺表场景
-      }
-    };
-    await safeMigrate(async () => {
-      const watchRows = await repo.raw("SELECT * FROM watch_entries WHERE user_id = ? AND deleted_at IS NULL", [source]);
-      for (const w of watchRows) {
-        const exist = (await repo.raw(
-          "SELECT updated_at FROM watch_entries WHERE user_id = ? AND drama_key = ? LIMIT 1",
-          [target, String(w.drama_key)],
-        ))[0];
-        if (!exist) {
-          await repo.run(
-            `INSERT INTO watch_entries
-              (id, user_id, drama_key, title, platform_site_id, platform_title, play_url, icon,
-               episode, priority, cadence, remind, dismissed_on, last_progress_at, created_at, updated_at, deleted_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)
-             ON CONFLICT (user_id, drama_key) DO NOTHING`,
-            [
-              randomUUID(), target, w.drama_key, w.title, w.platform_site_id, w.platform_title,
-              w.play_url, w.icon ?? null, w.episode ?? 0, w.priority ?? "normal",
-              w.cadence ?? '{"kind":"unknown"}', w.remind ?? 1, w.dismissed_on ?? null,
-              w.last_progress_at ?? 0, w.created_at ?? Date.now(), w.updated_at ?? Date.now(),
-            ],
-          );
-        } else if (Number(w.updated_at ?? 0) > Number(exist.updated_at ?? 0)) {
-          await repo.run(
-            "UPDATE watch_entries SET episode = ?, priority = ?, remind = ?, last_progress_at = ?, updated_at = ?, deleted_at = NULL WHERE user_id = ? AND drama_key = ?",
-            [w.episode ?? 0, w.priority ?? "normal", w.remind ?? 1, w.last_progress_at ?? 0, w.updated_at ?? Date.now(), target, w.drama_key],
-          );
-        }
-      }
-      await repo.run("DELETE FROM watch_entries WHERE user_id = ?", [source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run(
-        `INSERT INTO drama_check_states (user_id, drama_key, latest_episode, last_checked_at, last_error, created_at, updated_at)
-         SELECT ?, drama_key, latest_episode, last_checked_at, last_error, created_at, updated_at
-           FROM drama_check_states WHERE user_id = ?
-         ON CONFLICT (user_id, drama_key) DO NOTHING`,
-        [target, source],
-      );
-      await repo.run("DELETE FROM drama_check_states WHERE user_id = ?", [source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run("UPDATE user_custom_sites SET user_id = ? WHERE user_id = ?", [target, source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run("UPDATE wanted_searches SET identity = ? WHERE identity = ?", [target, source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run(
-        `INSERT INTO scene_favorites (identity, scene_id, created_at)
-         SELECT ?, scene_id, created_at FROM scene_favorites WHERE identity = ?
-         ON CONFLICT (identity, scene_id) DO NOTHING`,
-        [target, source],
-      );
-      await repo.run("DELETE FROM scene_favorites WHERE identity = ?", [source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run("UPDATE public_pages SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
-      await repo.run("UPDATE comparison_snapshots SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
-      await repo.run("UPDATE comparison_snapshot_shares SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
-    });
-    await safeMigrate(async () => {
-      const priceRows = await repo.raw("SELECT * FROM site_prices WHERE owner_identity = ?", [source]);
-      for (const pr of priceRows) {
-        await repo.run(
-          `INSERT INTO site_prices (id, owner_identity, site_id, currency, amount_cents, billing_cycle, source_url, source_kind, verified_at, created_at, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT (owner_identity, site_id) DO NOTHING`,
-          [
-            randomUUID(), target, pr.site_id, pr.currency, pr.amount_cents, pr.billing_cycle,
-            pr.source_url ?? null, pr.source_kind ?? "manual", pr.verified_at ?? null,
-            pr.created_at ?? Date.now(), pr.updated_at ?? Date.now(),
-          ],
-        );
-      }
-      await repo.run("DELETE FROM site_prices WHERE owner_identity = ?", [source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run(
-        `INSERT INTO plugin_review_helpful_votes (review_id, identity, created_at)
-         SELECT review_id, ?, created_at FROM plugin_review_helpful_votes WHERE identity = ?
-         ON CONFLICT (review_id, identity) DO NOTHING`,
-        [target, source],
-      );
-      await repo.run("DELETE FROM plugin_review_helpful_votes WHERE identity = ?", [source]);
-    });
-    await safeMigrate(async () => {
-      await repo.run("DELETE FROM user_sync_state WHERE identity = ?", [source]);
-    });
-
-    // 7) E2EE 金库：服务端无明文，无法合并；保留源密文并交由前端二选一
+    // 5) E2EE 金库（custom）：服务端无明文，无法合并；保留源密文并交由前端二选一
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
     stats.vaultNeedsChoice = Boolean(sourceVault[0]);
 
-    // 8) 插件安装/星标/评价：按复合主键去重，并精确维护 plugins.install_count / star_count 守恒：
-    //    - 源身份当初安装/星标时已对 plugins 表执行过 +1；
-    //    - 若目标尚无该记录（changes > 0）：直接迁入，随后源行删除，活跃总数一增一减保持不变；
-    //    - 若目标已有该记录（changes === 0）：
-    //        * 源与目标均为活跃安装（removed_at IS NULL）：两份活跃安装合并为一份，install_count 减 1；
-    //        * 源为活跃安装、目标曾卸载（removed_at IS NOT NULL）：恢复目标为活跃安装，活跃总数不变；
-    //        * 星标同理：源与目标均已点星时合并为一份，star_count 减 1。
+    // 5b) 导入 E2EE 信封（custom）：user_id 主键单行槽位，直接 move 会在双有行时
+    //     撞主键。写入路由登录专属且落 canonical，匿名源行通常不存在；有行则：
+    //     目标无行 → 整行改归属（墓碑行一并搬，保 revision 连续性供客户端识别删除）；
+    //     双有行 → 按 updated_at LWW（同刻目标胜），胜者成为目标行且 revision
+    //     递增信号更新，败者的活信封转存冲突快照供恢复（与同步冲突同一恢复通道），
+    //     源墓碑不凭墓碑删目标活行（删除意图只在同身份内传播，与合并总原则一致）。
+    const srcImportVault = (
+      await repo.raw("SELECT * FROM user_import_vault_sync WHERE user_id = ? LIMIT 1", [source])
+    )[0];
+    if (srcImportVault) {
+      const tgtImportVault = (
+        await repo.raw("SELECT * FROM user_import_vault_sync WHERE user_id = ? LIMIT 1", [target])
+      )[0];
+      if (!tgtImportVault) {
+        await repo.run("UPDATE user_import_vault_sync SET user_id = ? WHERE user_id = ?", [target, source]);
+      } else {
+        const srcLive = srcImportVault.deleted_at == null;
+        const tgtLive = tgtImportVault.deleted_at == null;
+        const srcWins = srcLive && Number(srcImportVault.updated_at ?? 0) > Number(tgtImportVault.updated_at ?? 0);
+        const loser = srcWins ? tgtImportVault : srcImportVault;
+        const loserLive = srcWins ? tgtLive : srcLive;
+        if (loserLive) {
+          await repo.run(
+            "INSERT INTO user_import_vault_conflict_snapshots (id, user_id, envelope, revision, created_at) VALUES (?,?,?,?,?)",
+            [randomUUID(), target, String(loser.envelope), Number(loser.revision ?? 1), Date.now()],
+          );
+        }
+        if (srcWins) {
+          await repo.run(
+            "UPDATE user_import_vault_sync SET envelope = ?, envelope_version = ?, revision = revision + 1, updated_at = ?, deleted_at = NULL WHERE user_id = ?",
+            [String(srcImportVault.envelope), Number(srcImportVault.envelope_version ?? 2), Date.now(), target],
+          );
+        }
+        await repo.run("DELETE FROM user_import_vault_sync WHERE user_id = ?", [source]);
+      }
+    }
+
+    // 6) 插件安装（custom）：按复合主键去重，并精确维护 plugins.install_count 守恒：
+    //    - 源身份当初安装时已对 plugins 表执行过 +1；
+    //    - 目标尚无记录：直接迁入（含 disabled_at），源行删除，活跃总数不变；
+    //    - 源活跃、目标曾卸载：恢复目标为活跃并带源的 disabled_at（源当时
+    //      已停用则恢复后仍停用——旧实现两条路径都把停用洗成启用，P1-3 修复）；
+    //    - 双活跃：两份合并为一份，install_count 减 1；停用状态取「停用胜」
+    //      （任一身份停用过即停用，停用是保护性状态；双停用取较晚的停用时刻）；
+    //    - 源已卸载、目标活跃：源卸载不传播（合并从不删目标数据）。
     const installs = await repo.raw("SELECT * FROM plugin_installs WHERE identity = ?", [source]);
     for (const row of installs) {
       const changes = await repo.runCount(
@@ -534,14 +695,14 @@ export async function mergeIdentity(
       } else if (row.removed_at == null) {
         const targetInstall = (
           await repo.raw(
-            "SELECT removed_at FROM plugin_installs WHERE plugin_id = ? AND identity = ? LIMIT 1",
+            "SELECT removed_at, disabled_at FROM plugin_installs WHERE plugin_id = ? AND identity = ? LIMIT 1",
             [row.plugin_id, target],
           )
         )[0];
         if (targetInstall && targetInstall.removed_at != null) {
           await repo.run(
-            "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = ?, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
-            [row.version, row.meta ?? null, row.installed_at, row.plugin_id, target],
+            "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = ?, removed_at = NULL, disabled_at = ? WHERE plugin_id = ? AND identity = ?",
+            [row.version, row.meta ?? null, row.installed_at, row.disabled_at ?? null, row.plugin_id, target],
           );
           stats.pluginsMoved++;
         } else {
@@ -549,11 +710,24 @@ export async function mergeIdentity(
             "UPDATE plugins SET install_count = CASE WHEN install_count > 0 THEN install_count - 1 ELSE 0 END WHERE id = ?",
             [row.plugin_id],
           );
+          const srcDisabled = row.disabled_at == null ? null : Number(row.disabled_at);
+          const tgtDisabled =
+            targetInstall?.disabled_at == null ? null : Number(targetInstall.disabled_at);
+          const mergedDisabled =
+            srcDisabled == null ? tgtDisabled : tgtDisabled == null ? srcDisabled : Math.max(srcDisabled, tgtDisabled);
+          if (mergedDisabled !== tgtDisabled) {
+            await repo.run("UPDATE plugin_installs SET disabled_at = ? WHERE plugin_id = ? AND identity = ?", [
+              mergedDisabled,
+              row.plugin_id,
+              target,
+            ]);
+          }
         }
       }
     }
     await repo.run("DELETE FROM plugin_installs WHERE identity = ?", [source]);
 
+    // 6.5) 插件星标（custom）：复合主键去重 + star_count 守恒（同安装口径）
     const stars = await repo.raw("SELECT * FROM plugin_stars WHERE identity = ?", [source]);
     for (const row of stars) {
       const changes = await repo.runCount(
@@ -573,34 +747,160 @@ export async function mergeIdentity(
     }
     await repo.run("DELETE FROM plugin_stars WHERE identity = ?", [source]);
 
+    // 7) 插件评价 + 有用票 + 评价举报（custom，P1-3 保真修复）：
+    //    - 评价保原 id 迁入（旧实现 randomUUID 重建 id，使 votes/reports 的
+    //      review_id 引用悬空、helpful_count 归零）；
+    //    - 目标已有同插件评价时保留目标评价，源评价的票与举报改指目标 id，
+    //      目标评价无作者回复而源评价有时把作者回复带过去（作者回复的是
+    //      源评价文本，目标评价无回复时保留互动不丢）；
+    //    - 源身份投出的票/举报改归属到目标并去重；
+    //    - helpful_count / report_count 按票行/举报行重算（自愈，不靠增减算术）。
+    const reviewIdMap = new Map<string, string>();
+    const touchedReviewIds = new Set<string>();
     const reviews = await repo.raw("SELECT * FROM plugin_reviews WHERE identity = ?", [source]);
     for (const row of reviews) {
-      const changes = await repo.runCount(
-        `INSERT INTO plugin_reviews (
-           id, plugin_id, identity, rating, title, content, installed_version, status,
-           report_count, moderation_note, moderated_at, moderated_by, created_at, updated_at
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-         ON CONFLICT (plugin_id, identity) DO NOTHING`,
-        [
-          randomUUID(),
+      const sourceReviewId = String(row.id);
+      const targetReview = (
+        await repo.raw("SELECT id, author_reply FROM plugin_reviews WHERE plugin_id = ? AND identity = ? LIMIT 1", [
           row.plugin_id,
           target,
-          row.rating,
-          row.title ?? null,
-          row.content ?? null,
-          row.installed_version,
-          row.status ?? "visible",
-          row.report_count ?? 0,
-          row.moderation_note ?? null,
-          row.moderated_at ?? null,
-          row.moderated_by ?? null,
-          row.created_at,
-          row.updated_at ?? row.created_at,
-        ],
-      );
-      if (changes > 0) stats.reviewsMoved++;
+        ])
+      )[0];
+      if (!targetReview) {
+        // 直接改归属：id 与全部字段（author_reply / helpful_count 等）原样保留，
+        // votes/reports 的 review_id 引用不断
+        await repo.run("UPDATE plugin_reviews SET identity = ? WHERE id = ?", [target, sourceReviewId]);
+        reviewIdMap.set(sourceReviewId, sourceReviewId);
+        touchedReviewIds.add(sourceReviewId);
+        stats.reviewsMoved++;
+      } else {
+        const targetReviewId = String(targetReview.id);
+        reviewIdMap.set(sourceReviewId, targetReviewId);
+        touchedReviewIds.add(targetReviewId);
+        if (targetReview.author_reply == null && row.author_reply != null) {
+          await repo.run("UPDATE plugin_reviews SET author_reply = ?, author_replied_at = ? WHERE id = ?", [
+            row.author_reply,
+            row.author_replied_at ?? null,
+            targetReviewId,
+          ]);
+        }
+      }
     }
     await repo.run("DELETE FROM plugin_reviews WHERE identity = ?", [source]);
+
+    // 指向被合并评价的票/举报改指存活评价 id（保 id 的评价无需改指）
+    for (const [oldId, newId] of reviewIdMap) {
+      if (oldId === newId) continue;
+      const remapVotes = await repo.raw(
+        "SELECT identity, created_at FROM plugin_review_helpful_votes WHERE review_id = ?",
+        [oldId],
+      );
+      for (const v of remapVotes) {
+        await repo.run(
+          "INSERT INTO plugin_review_helpful_votes (review_id, identity, created_at) VALUES (?,?,?) ON CONFLICT (review_id, identity) DO NOTHING",
+          [newId, v.identity, v.created_at],
+        );
+      }
+      await repo.run("DELETE FROM plugin_review_helpful_votes WHERE review_id = ?", [oldId]);
+      const remapReports = await repo.raw(
+        "SELECT identity, ip, reason, created_at FROM plugin_review_reports WHERE review_id = ?",
+        [oldId],
+      );
+      for (const r of remapReports) {
+        await repo.run(
+          "INSERT INTO plugin_review_reports (review_id, identity, ip, reason, created_at) VALUES (?,?,?,?,?) ON CONFLICT (review_id, identity) DO NOTHING",
+          [newId, r.identity, r.ip ?? null, r.reason ?? "", r.created_at],
+        );
+      }
+      await repo.run("DELETE FROM plugin_review_reports WHERE review_id = ?", [oldId]);
+    }
+
+    // 源身份投出的票改归属（与目标已有票去重，防合并后重复投票）
+    const sourceVotes = await repo.raw(
+      "SELECT review_id, created_at FROM plugin_review_helpful_votes WHERE identity = ?",
+      [source],
+    );
+    for (const v of sourceVotes) {
+      const changes = await repo.runCount(
+        "INSERT INTO plugin_review_helpful_votes (review_id, identity, created_at) VALUES (?,?,?) ON CONFLICT (review_id, identity) DO NOTHING",
+        [v.review_id, target, v.created_at],
+      );
+      if (changes > 0) stats.helpfulVotesMoved++;
+      touchedReviewIds.add(String(v.review_id));
+    }
+    await repo.run("DELETE FROM plugin_review_helpful_votes WHERE identity = ?", [source]);
+
+    // 源身份的评价举报改归属去重
+    const sourceReviewReports = await repo.raw(
+      "SELECT review_id, ip, reason, created_at FROM plugin_review_reports WHERE identity = ?",
+      [source],
+    );
+    for (const r of sourceReviewReports) {
+      await repo.run(
+        "INSERT INTO plugin_review_reports (review_id, identity, ip, reason, created_at) VALUES (?,?,?,?,?) ON CONFLICT (review_id, identity) DO NOTHING",
+        [r.review_id, target, r.ip ?? null, r.reason ?? "", r.created_at],
+      );
+      touchedReviewIds.add(String(r.review_id));
+    }
+    await repo.run("DELETE FROM plugin_review_reports WHERE identity = ?", [source]);
+
+    // 受影响评价的计数按行重算
+    for (const reviewId of touchedReviewIds) {
+      await repo.run(
+        `UPDATE plugin_reviews SET
+           helpful_count = (SELECT COUNT(*) FROM plugin_review_helpful_votes WHERE review_id = ?),
+           report_count = (SELECT COUNT(*) FROM plugin_review_reports WHERE review_id = ?)
+         WHERE id = ?`,
+        [reviewId, reviewId, reviewId],
+      );
+    }
+
+    // 7.5) 插件举报（custom）：举报人改归属去重，plugins.report_count 按行重算
+    const touchedPluginIds = new Set<string>();
+    const sourcePluginReports = await repo.raw(
+      "SELECT plugin_id, ip, reason, created_at FROM plugin_reports WHERE identity = ?",
+      [source],
+    );
+    for (const r of sourcePluginReports) {
+      await repo.run(
+        "INSERT INTO plugin_reports (plugin_id, identity, ip, reason, created_at) VALUES (?,?,?,?,?) ON CONFLICT (plugin_id, identity) DO NOTHING",
+        [r.plugin_id, target, r.ip ?? null, r.reason ?? "", r.created_at],
+      );
+      touchedPluginIds.add(String(r.plugin_id));
+    }
+    await repo.run("DELETE FROM plugin_reports WHERE identity = ?", [source]);
+    for (const pluginId of touchedPluginIds) {
+      await repo.run(
+        "UPDATE plugins SET report_count = (SELECT COUNT(*) FROM plugin_reports WHERE plugin_id = ?) WHERE id = ?",
+        [pluginId, pluginId],
+      );
+    }
+
+    // 8) 作者档案 + 已发布插件归属（custom）：owner_key 是身份的不可逆哈希，
+    //    合并时必须重键到目标哈希，否则作者页与「我发布的」计数在合并后丢失。
+    //    双有档案保留目标（目标是登录身份的公开资料）；插件行改归属并重键，
+    //    author 展示串是公开署名文本、不随身份合并改写。
+    const sourceKey = pluginOwnerKey(source);
+    const targetKey = pluginOwnerKey(target);
+    const sourceProfile = await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ? LIMIT 1", [
+      sourceKey,
+    ]);
+    if (sourceProfile[0]) {
+      const targetProfile = await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ? LIMIT 1", [
+        targetKey,
+      ]);
+      if (targetProfile[0]) {
+        await repo.run("DELETE FROM plugin_author_profiles WHERE owner_key = ?", [sourceKey]);
+      } else {
+        await repo.run("UPDATE plugin_author_profiles SET owner_key = ? WHERE owner_key = ?", [targetKey, sourceKey]);
+        stats.authorProfileMoved = true;
+      }
+    }
+    await repo.run("UPDATE plugins SET owner_identity = ?, owner_key = ? WHERE owner_identity = ?", [
+      target,
+      targetKey,
+      source,
+    ]);
 
     // 9) 写别名与合并记录（同一 source/target 只有一条）
     await repo.run(

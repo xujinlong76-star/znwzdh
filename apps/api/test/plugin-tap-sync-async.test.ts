@@ -284,6 +284,42 @@ describe("Runner 关闭（NAVHUB_JOBS_ENABLED=0）时请求内跑完", () => {
     }
   });
 
+  it("远端 403：error 带真实状态码（不写死 404，出口不同状态码不同）", async () => {
+    // 2026-12-09 CI 实证：example.com 对 CI 出口回 403 而非 404，
+    // 服务端如实报 HTTP 403 是正确行为；写死 404 的断言在 E2E 侧假红。
+    process.env.NAVHUB_JOBS_ENABLED = "0";
+    hoisted.status = 403;
+    hoisted.body = "";
+    try {
+      const { statusCode, body } = await postTapSync("tap-2");
+      expect(statusCode).toBe(202);
+      const st = await getTapSyncStatus(body.jobId);
+      expect(st.body.status).toBe("failed");
+      expect(String(st.body.error)).toContain("订阅源响应异常 (HTTP 403)");
+      expect(st.body.result).toBeNull();
+    } finally {
+      hoisted.status = 200;
+      delete process.env.NAVHUB_JOBS_ENABLED;
+    }
+  });
+
+  it("远端 200 但清单不是 JSON：failed 且 error 是人话原因", async () => {
+    process.env.NAVHUB_JOBS_ENABLED = "0";
+    hoisted.status = 200;
+    hoisted.body = "<!doctype html><html><body>portal</body></html>";
+    try {
+      const { statusCode, body } = await postTapSync("tap-2");
+      expect(statusCode).toBe(202);
+      const st = await getTapSyncStatus(body.jobId);
+      expect(st.body.status).toBe("failed");
+      expect(String(st.body.error)).toContain("订阅源清单不是有效的 JSON");
+      expect(String(st.body.error)).not.toContain("Unexpected token");
+      expect(st.body.result).toBeNull();
+    } finally {
+      delete process.env.NAVHUB_JOBS_ENABLED;
+    }
+  });
+
   it("远端正常：POST 返回后状态已是 done，结果与异步口径一致", async () => {
     process.env.NAVHUB_JOBS_ENABLED = "0";
     hoisted.body = tapPayload(["内联同步甲"]);

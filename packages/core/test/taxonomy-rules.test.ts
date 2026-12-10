@@ -138,6 +138,15 @@ describe("categorySlug", () => {
   it("纯符号标题走拼音兜底，兜底也空时用 category", () => {
     expect(categorySlug("", "！")).toBe("category");
   });
+
+  // 首尾 '-' 修剪改下标扫描（线性）替代 /^-+|-+$/ 正则（二次时间，CodeQL js/redos）；
+  // 以下边界逐例锁旧正则语义：全 '-' 串为空、中间 '-' 保留、截断切出的尾 '-' 也去掉
+  it("首尾连字符修剪的边界与旧正则一致", () => {
+    expect(categorySlug("---", "x")).toBe("x"); // 英文名全 '-' → 空 → 退标题
+    expect(categorySlug("--AI--Tools--", "x")).toBe("ai-tools"); // 首尾连串去掉、中间折叠为单个
+    expect(categorySlug("a".repeat(59) + " b", "x")).toBe("a".repeat(59)); // 60 截断正好切出尾 '-'
+    expect(categorySlug("-".repeat(100000) + "ai" + "-".repeat(100000), "x")).toBe("ai"); // 长 '-' 串不慢也不错
+  });
 });
 
 describe("looksLikeUuid", () => {

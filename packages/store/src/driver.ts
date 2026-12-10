@@ -426,6 +426,13 @@ CREATE TABLE IF NOT EXISTS plugin_embeddings (
   vector BLOB, updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS favorite_ask_embeddings (
+  user_id TEXT NOT NULL, site_id TEXT NOT NULL, model TEXT NOT NULL, dim INTEGER NOT NULL,
+  vector BLOB, text_hash TEXT NOT NULL, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, site_id)
+);
+CREATE INDEX IF NOT EXISTS favorite_ask_embeddings_user_idx ON favorite_ask_embeddings(user_id);
+
 CREATE TABLE IF NOT EXISTS site_radar (
   site_id TEXT PRIMARY KEY, payload TEXT NOT NULL, model TEXT NOT NULL,
   updated_at INTEGER NOT NULL
@@ -1374,6 +1381,13 @@ CREATE TABLE IF NOT EXISTS plugin_embeddings (
   slug TEXT PRIMARY KEY, model TEXT NOT NULL, dim INTEGER NOT NULL,
   vector BYTEA, updated_at BIGINT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS favorite_ask_embeddings (
+  user_id TEXT NOT NULL, site_id TEXT NOT NULL, model TEXT NOT NULL, dim INTEGER NOT NULL,
+  vector BYTEA, text_hash TEXT NOT NULL, updated_at BIGINT NOT NULL,
+  PRIMARY KEY (user_id, site_id)
+);
+CREATE INDEX IF NOT EXISTS favorite_ask_embeddings_user_idx ON favorite_ask_embeddings(user_id);
 
 CREATE TABLE IF NOT EXISTS site_radar (
   site_id TEXT PRIMARY KEY, payload TEXT NOT NULL, model TEXT NOT NULL,

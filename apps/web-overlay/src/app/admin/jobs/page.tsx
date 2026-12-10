@@ -178,6 +178,11 @@ const KIND_CONFIG: Record<
     desc: '按包抽样探活 URL，可断点续跑（批量净网）',
     icon: Activity,
   },
+  favorite_ask_backfill: {
+    label: '收藏向量回填',
+    desc: '补齐问问我的收藏缺失或过期的收藏向量',
+    icon: Activity,
+  },
   screenshot_capture: {
     label: '站点截图采集',
     desc: '按到期口径截站点首屏图，回填详情页截图槽',

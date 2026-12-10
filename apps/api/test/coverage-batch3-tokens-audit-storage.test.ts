@@ -16,7 +16,7 @@ import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { ASSET_DOC_DIR } from "../src/storage.ts";
 
-let llmMode: "invalid-items" | "not-json" = "invalid-items";
+let llmMode: "invalid-items" | "not-json" | "valid" | "empty-content" | "empty-array" = "invalid-items";
 let llmServer: Server;
 let llmBase = "";
 
@@ -24,7 +24,16 @@ async function startLlmStub(): Promise<void> {
   llmServer = createServer((req, res) => {
     req.on("data", () => {});
     req.on("end", () => {
-      const content = llmMode === "not-json" ? "这不是 JSON" : JSON.stringify([{ title: "", url: "not-a-url", reason: "" }]);
+      const content =
+        llmMode === "not-json"
+          ? "这不是 JSON"
+          : llmMode === "empty-content"
+            ? ""
+            : llmMode === "empty-array"
+              ? "[]"
+              : llmMode === "valid"
+                ? JSON.stringify([{ title: "模型平替站", url: "https://model-alt.example.com", reason: "功能相近且稳定" }])
+                : JSON.stringify([{ title: "", url: "not-a-url", reason: "" }]);
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({
         id: "chatcmpl-stub", object: "chat.completion", model: "stub-model",
@@ -150,11 +159,80 @@ describe("health-audit apply 自愈分支", () => {
     return site.id;
   }
 
-  it("dismiss：归档站点", async () => {
+  // P1-2 线C 新语义（断言按新行为改写）：dismiss 只驳回提案、站点保持 broken；
+  // 旧断言「dismiss 归档站点」与新口径冲突。归档走独立的 archive 动作（下一用例）。
+  it("dismiss：只驳回提案不归档站点；无提案时落 dismissed 裁决记录且报告不再带回占位", async () => {
     const id = await seedSite("https://dismiss-fixture.example.com", "broken");
     const res = await app.inject({ method: "POST", url: "/api/admin/audit/apply", payload: { siteId: id, action: "dismiss" } });
     expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.action).toBe("dismiss");
+    expect(body.proposal?.status).toBe("dismissed");
+    expect(body.proposal?.kind).toBe("archive");
+    // 站点保持 broken 可见（驳回建议 ≠ 不要这个站）
+    expect((await ctx.repo.getSite(id))?.status).toBe("broken");
+    // 裁决已落库：报告里该站不再以「无提案占位」出现
+    const report = await app.inject({ method: "GET", url: "/api/admin/audit/report" });
+    expect(report.statusCode).toBe(200);
+    expect(report.json().summary.issues.map((i: { siteId: string }) => i.siteId)).not.toContain(id);
+  });
+
+  it("dismiss 带 proposalId：驳回指定 pending 提案，站点保持 broken", async () => {
+    const id = await seedSite("https://dismiss-proposal.example.com", "broken");
+    const proposal = await ctx.repo.upsertHealingProposal({
+      siteId: id,
+      kind: "replacement",
+      targetUrl: "https://dismiss-peer.example.com",
+      evidence: { siteUrl: "https://dismiss-proposal.example.com" },
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/admin/audit/apply",
+      payload: { siteId: id, action: "dismiss", proposalId: proposal.id },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().proposal?.id).toBe(proposal.id);
+    expect(res.json().proposal?.status).toBe("dismissed");
+    expect((await ctx.repo.getSite(id))?.status).toBe("broken");
+    expect(await ctx.repo.getActiveHealingProposal(id)).toBeNull();
+  });
+
+  it("archive：采纳 archive 提案归档站点且提案 adopted", async () => {
+    const id = await seedSite("https://archive-proposal.example.com", "broken");
+    const proposal = await ctx.repo.upsertHealingProposal({
+      siteId: id,
+      kind: "archive",
+      targetUrl: null,
+      evidence: { siteUrl: "https://archive-proposal.example.com" },
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/admin/audit/apply",
+      payload: { siteId: id, action: "archive", proposalId: proposal.id },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().action).toBe("archive");
+    expect(res.json().proposal?.id).toBe(proposal.id);
+    expect(res.json().proposal?.status).toBe("adopted");
     expect((await ctx.repo.getSite(id))?.status).toBe("archived");
+  });
+
+  it("archive 无提案（带失效 proposalId / 不带）：照样归档，proposal 如实为 null", async () => {
+    const withBogus = await seedSite("https://archive-bogus.example.com", "broken");
+    const bogus = await app.inject({
+      method: "POST",
+      url: "/api/admin/audit/apply",
+      payload: { siteId: withBogus, action: "archive", proposalId: "no-such-proposal" },
+    });
+    expect(bogus.statusCode).toBe(200);
+    expect(bogus.json().proposal).toBeNull();
+    expect((await ctx.repo.getSite(withBogus))?.status).toBe("archived");
+
+    const plain = await seedSite("https://archive-plain.example.com", "broken");
+    const res = await app.inject({ method: "POST", url: "/api/admin/audit/apply", payload: { siteId: plain, action: "archive" } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().proposal).toBeNull();
+    expect((await ctx.repo.getSite(plain))?.status).toBe("archived");
   });
 
   it("wayback 幂等：已是快照地址的坏站恢复 active 并审计；活跃快照站直接 alreadyHealed", async () => {
@@ -195,6 +273,35 @@ describe("health-audit apply 自愈分支", () => {
     expect(notJson.statusCode).toBe(200);
     expect(notJson.json().degradedReason).toBe("syntaxerror");
   });
+
+  it("recommend-alternative：模型回空内容 → empty-model-output；回空数组 → invalid-model-output", async () => {
+    const brokenId = await seedSite("https://rec-empty.example.com", "broken");
+    llmMode = "empty-content";
+    const empty = await app.inject({ method: "POST", url: `/api/sites/${brokenId}/recommend-alternative`, payload: {} });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json().model).toBe("fallback-heuristics");
+    expect(empty.json().aiDegraded).toBe("error");
+    expect(empty.json().degradedReason).toBe("empty-model-output");
+    llmMode = "empty-array";
+    const emptyArray = await app.inject({ method: "POST", url: `/api/sites/${brokenId}/recommend-alternative`, payload: {} });
+    expect(emptyArray.statusCode).toBe(200);
+    expect(emptyArray.json().degradedReason).toBe("invalid-model-output");
+  });
+
+  // 显式超时：推荐前要真探活模型候选（candidate-probe），与 health-audit-api 同款放宽
+  it("recommend-alternative：模型回合法 JSON → 用模型候选并如实带回 model", async () => {
+    const brokenId = await seedSite("https://rec-valid.example.com", "broken");
+    llmMode = "valid";
+    const res = await app.inject({ method: "POST", url: `/api/sites/${brokenId}/recommend-alternative`, payload: {} });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.model).toBe("stub-model");
+    expect(body.aiDegraded).toBeUndefined();
+    expect(body.recommendations).toHaveLength(1);
+    expect(body.recommendations[0].title).toBe("模型平替站");
+    expect(body.recommendations[0].url).toBe("https://model-alt.example.com");
+    expect(body.recommendations[0].source).toBe("ai");
+  }, 30_000);
 });
 
 describe("navsphere storage 文档面", () => {

@@ -31,6 +31,17 @@ export interface HubSiteHealthIssue {
   }>
   recommendedAction: 'wayback_fallback' | 'redirect_to_alternative' | 'archive_and_notify'
   autoResolvable: boolean
+  /** 落库修复提案（P1-2 线C）：无提案的 broken 站为占位条目，三字段缺省 */
+  proposalId?: string
+  proposalKind?: 'wayback' | 'replacement' | 'archive'
+  proposalEvidence?: {
+    snapshotTimestamp?: string
+    snapshotStatus?: string
+    probeGrade?: string
+    probeReason?: string
+    saveUrl?: string
+    consecutiveFailures?: number
+  }
 }
 
 export interface HubSiteHealthSummary {
@@ -40,6 +51,9 @@ export interface HubSiteHealthSummary {
   brokenCount: number
   healthScore: number
   issues: HubSiteHealthIssue[]
+  /** 待处理问题总数；issuesTruncated=true 表示列表被返回上限截断 */
+  issuesTotal?: number
+  issuesTruncated?: boolean
 }
 
 /**
@@ -65,9 +79,11 @@ export async function runSiteHealthScan(): Promise<{ ok: boolean; scanned: numbe
  */
 export async function applySiteHealingAction(data: {
   siteId: string
-  action: 'wayback' | 'replacement' | 'dismiss'
+  /** dismiss=驳回提案（站点保持 broken）；archive=采纳归档提案（站点归档） */
+  action: 'wayback' | 'replacement' | 'dismiss' | 'archive'
   targetUrl?: string
   targetTitle?: string
+  proposalId?: string
 }): Promise<{
   ok: boolean
   action: string

@@ -175,6 +175,29 @@ export async function countSiteDiscoveryCandidates(
   return Number(rows[0]?.total ?? 0);
 }
 
+/**
+ * 回写候选的 AI 审核证据（evidence.aiModeration，shadow 标注面）。
+ * 只合并 aiModeration 键、不动其余证据；候选已审核时不覆盖（人工结论后
+ * AI 标注无意义且会污染已审证据）。返回是否实际写入。
+ */
+export async function setSiteDiscoveryCandidateAiModeration(
+  repo: Repository,
+  candidateId: string,
+  aiModeration: Record<string, unknown>,
+  now: number = Date.now(),
+): Promise<boolean> {
+  return repo.withTransaction(async () => {
+    const current = await getSiteDiscoveryCandidateForUpdate(repo, candidateId);
+    if (!current || current.status !== "pending") return false;
+    const evidence = { ...current.evidence, aiModeration };
+    await repo.run(
+      "UPDATE site_discovery_candidates SET evidence_json=?, updated_at=? WHERE id=? AND status='pending'",
+      [JSON.stringify(evidence), now, candidateId],
+    );
+    return true;
+  });
+}
+
 /** 只允许 pending 记录完成一次审核；调用方随后回读以检测并发审核冲突。 */
 export async function reviewSiteDiscoveryCandidate(
   repo: Repository,

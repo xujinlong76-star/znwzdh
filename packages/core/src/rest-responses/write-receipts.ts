@@ -149,3 +149,50 @@ export const SubmissionFeedbackResponse = z.object({
   ok: z.literal(true),
   items: z.array(SubmissionFeedbackItem),
 });
+
+/** POST /api/admin/crawl/moderation-gold-cases/{id}/claim：金标标注任务领取回执（P1-2 线B） */
+export const CrawlModerationGoldClaimResponse = z.object({
+  ok: z.literal(true),
+  assignment: z.object({
+    id: z.string(),
+    /** 双标槽位（1 / 2） */
+    slot: z.number().int().min(1).max(2),
+    leaseExpiresAt: z.number(),
+  }),
+  /** 领取后回读的样本快照；样本在领取后被并发删除等极端情况下为 null */
+  case: z.object({
+    id: z.string(),
+    title: z.string().nullable(),
+    description: z.string().nullable(),
+    category: z.string().nullable(),
+    sanitizedExcerpt: z.string().nullable(),
+    status: z.string(),
+  }).nullable(),
+});
+
+/** 金标评测的风险检测汇总（与 @navhub/ai evaluateSiteModerationGoldSet 同口径） */
+export const CrawlModerationRiskDetection = z.object({
+  precision: z.number().nullable(),
+  recall: z.number().nullable(),
+  falseNegatives: z.number().int(),
+  falsePositives: z.number().int(),
+  support: z.number().int(),
+});
+
+/** POST /api/admin/crawl/moderation-evaluate：金标离线评测回执（指标缺失时为 null，不伪造 0） */
+export const CrawlModerationEvaluateResponse = z.object({
+  ok: z.literal(true),
+  evaluationId: z.string(),
+  model: z.string(),
+  sampleSize: z.number().int(),
+  exactMatchRate: z.number().nullable(),
+  coverage: z.number().nullable(),
+  riskDetection: CrawlModerationRiskDetection.nullable(),
+});
+
+/** POST /api/admin/crawl/moderation-run：crawl_moderate 入队回执（202；已有在途任务时 jobId 为 null） */
+export const CrawlModerationRunResponse = z.object({
+  ok: z.literal(true),
+  jobId: z.string().nullable(),
+  queued: z.boolean(),
+});

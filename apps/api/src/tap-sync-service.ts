@@ -107,11 +107,20 @@ export async function syncPluginTap(
     if (res.status !== 200) {
       throw new TapSyncError("fetch_failed", `订阅源响应异常 (HTTP ${res.status})`);
     }
-    const data = JSON.parse(res.body);
+    let data: unknown;
+    try {
+      data = JSON.parse(res.body);
+    } catch {
+      // 200 但正文不是 JSON（远端回了 HTML 错误页/门户页等）：原始 SyntaxError
+      // 是英文引擎文案，进状态端点与 toast 后管理员无从判断，换成人话原因。
+      throw new TapSyncError("fetch_failed", "订阅源清单不是有效的 JSON（远端返回了非 JSON 内容，请检查订阅源链接）");
+    }
+    const dataRecord =
+      data && typeof data === "object" && !Array.isArray(data) ? (data as { plugins?: unknown }) : null;
     const pluginList: unknown[] = Array.isArray(data)
       ? data
-      : Array.isArray(data?.plugins)
-        ? data.plugins
+      : Array.isArray(dataRecord?.plugins)
+        ? dataRecord.plugins
         : [];
 
     fetchedCount = pluginList.length;

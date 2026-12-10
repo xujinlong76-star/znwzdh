@@ -267,6 +267,26 @@ describe("event-stream 分支：逐段回调、done 为权威终稿", () => {
     expect(out.final.reply).toBe("终稿");
   });
 
+  it("segment 帧在 Copilot 流里被显式忽略：不当草稿不当终稿，done 仍是唯一权威", async () => {
+    // segment 是 ask 专属的已校验段帧（core 四帧之一）：Copilot 抽屉不
+    // 消费它。形状合法的 segment 必须既不进草稿回调、也不冒充终稿，
+    // 否则 ask 的段文本会串进 Copilot 草稿气泡。
+    const deltas: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        sseResponse([
+          frame({ type: "segment", index: 0, segment: { text: "已校验的一句。", citations: ["s1"] }, citations: [{ siteId: "s1" }] }),
+          frame({ type: "delta", text: "草稿" }),
+          frame({ type: "done", ok: true, reply: "终稿" }),
+        ]),
+      ),
+    );
+    const out = await streamCopilotChat("a", undefined, { onDelta: (t) => deltas.push(t) });
+    expect(deltas).toEqual(["草稿"]);
+    expect(out.final.reply).toBe("终稿");
+  });
+
   it("done 形状非法（reply 非字符串）不算终稿：宁可报失败也不把坏形状交给抽屉", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => sseResponse([frame({ type: "done", ok: true, reply: 123 })])));
     await expect(streamCopilotChat("a")).rejects.toThrow(/终稿/);
@@ -348,17 +368,36 @@ describe("降级不开流：按 content-type 分流回一次性 JSON", () => {
 describe("与中枢的帧契约逐字对齐", () => {
   it("帧类型以 core 单一事实源为准，服务端写入与客户端解析共用同一份", () => {
     const coreFrame = readFileSync(join(repoRoot(), "packages", "core", "src", "copilot-frame.ts"), "utf8");
-    // 白名单只有三种；新增第四种必须先改这里，客户端解析才会认
-    expect(coreFrame).toMatch(/export const COPILOT_FRAME_TYPES = \["delta", "reasoning", "done"\] as const/);
+    // 白名单共四种：delta / reasoning / segment / done。segment 是 P1-1
+    // 线A 1a 新增的第四种帧（ask 的已校验答案段增量），按本守卫的设计
+    // 路径「新增帧类型必须先改这里」于 2026-12-10 登记；新增第五种仍
+    // 必须先改这条钉子，并给每个消费端明确处置（见下 segment 分发断言）。
+    expect(coreFrame).toMatch(/export const COPILOT_FRAME_TYPES = \["delta", "reasoning", "segment", "done"\] as const/);
+    // segment 的运行时解析也在事实源里（形状不合规整帧丢弃），不许客户端自判
+    expect(coreFrame).toMatch(/if \(record\.type === "segment"\)/);
 
     // 服务端：写入函数受共享类型约束，不接受 payload: unknown 式的自由形状
     expect(route).toMatch(/import type \{ CopilotFrame,/);
     expect(route).toMatch(/const write = \(payload: CopilotFrame\)/);
+    // ask 服务端下发 segment 同样走共享类型写入（两处服务端共用一份帧契约）
+    const askRoute = readFileSync(join(repoRoot(), "apps", "api", "src", "routes", "ask.ts"), "utf8");
+    expect(askRoute).toMatch(/import type \{ CopilotFrame \} from "@navhub\/core"/);
+    expect(askRoute).toMatch(/const write = \(payload: CopilotFrame\)/);
+    expect(askRoute).toMatch(/type: "segment",/);
 
     // 客户端：解析必须经过共享 schema，不许自己 JSON.parse + 字面量类型判断
     const client = readFileSync(join(ROOT, "src/lib/copilot-stream.ts"), "utf8");
     expect(client).toMatch(/import \{ parseCopilotFrame, type CopilotFrame \} from '\.\/copilot-frame'/);
     expect(client).toMatch(/return parseCopilotFrame\(dataLines\.join\('\\n'\)\)/);
+    // Copilot 客户端对 segment 有显式处置（ask 专属帧，抽屉忽略、done 为准），
+    // 不许靠「未知帧静默吞掉」蒙混过关
+    expect(client).toMatch(/frame\?\.type === 'segment'/);
+
+    // ask 客户端同样经共享解析认 segment 并分发给 onSegment（渐进渲染草稿段）
+    const askClient = readFileSync(join(ROOT, "src/lib/ask-client.ts"), "utf8");
+    expect(askClient).toMatch(/import \{ parseCopilotFrame \} from '\.\/copilot-frame'/);
+    expect(askClient).toMatch(/parsed\.frame\?\.type === 'segment'/);
+    expect(askClient).toMatch(/callbacks\.onSegment\?\.\(/);
   });
 
   it("流式只在模型真能跑时开启：额度/未配置仍回一次性 JSON（判定收敛为一个纯函数）", () => {

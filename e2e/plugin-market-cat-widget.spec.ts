@@ -150,6 +150,28 @@ test('首页 390px：招呼遵守遮挡门控，主动气泡 5 秒内消失且�
   test.setTimeout(120_000)
   await page.addInitScript(() => {
     window.localStorage.setItem('navhub.xiaomaomao.v1', JSON.stringify({ closed: false }))
+    // 气泡出现/消失时刻在页面内打点（performance.now）：Playwright 侧
+    // Date.now() 测的是「检测到消失」的时刻，CI 并发下轮询往返延迟
+    // 可超 500ms 余量（气泡 4.5s 自消失 vs 5s 断言界），造成假红
+    // （2026-12-09 P0b/P0d 四 PR 并发实测同测双红、另两绿）。
+    const timing: { seenAt: number | null; goneAt: number | null } = { seenAt: null, goneAt: null }
+    ;(window as unknown as { __xmBubbleTiming: typeof timing }).__xmBubbleTiming = timing
+    const check = () => {
+      const el = document.querySelector('#xiaomaomao .xm-bubble')
+      if (!el) return
+      const shown = el.classList.contains('xm-show')
+      if (shown && timing.seenAt === null) timing.seenAt = performance.now()
+      if (!shown && timing.seenAt !== null && timing.goneAt === null) timing.goneAt = performance.now()
+    }
+    // 观察 document 本身（init 时刻 documentElement 可能尚不存在，观察它会静默失效）；
+    // 再加 50ms 页内轮询兜底，双路打点取先到者
+    new MutationObserver(check).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class'],
+      childList: true,
+    })
+    setInterval(check, 50)
   })
   await page.goto('/')
   await page.waitForLoadState('domcontentloaded')
@@ -188,9 +210,8 @@ test('首页 390px：招呼遵守遮挡门控，主动气泡 5 秒内消失且�
   // 门控几何由产品内部计算，测试侧重构的候选集与产品口径差一线时会在
   // 0.25 边界误判（CI 实测 0.248）。只断言行为一致性：显示时气泡在场，
   // 被拦时手动点猫能打开——遮挡数值本身由产品门控单测覆盖。
-  // 气泡 4.5s 自动消失：gate 采样到 shown 后断言前它可能已退场，
-  // 以采样时刻为 seenAt 起算消失时限，不再二次断言 xm-show 在场
-  let seenAt = Date.now()
+  // 气泡 4.5s 自动消失：出现/消失时刻以页面内打点为准（见上方
+  // addInitScript），断言界仍为出现起 5 秒，不因检测延迟误判。
   if (!gate.shown) {
     // 点猫开坞：force 点击偶被视频层吞掉，有界重试到 xm-ctl 出现
     for (let i = 0; i < 4; i++) {
@@ -211,11 +232,17 @@ test('首页 390px：招呼遵守遮挡门控，主动气泡 5 秒内消失且�
     }
     await petBtn.click()
     await expect(bubble).toHaveClass(/xm-show/)
-    seenAt = Date.now()
   }
 
   await expect(bubble).not.toHaveClass(/xm-show/, { timeout: 6000 })
-  expect(Date.now() - seenAt, '单次气泡应自出现起 5 秒内消失').toBeLessThan(5000)
+  const timing = await page.evaluate(
+    () =>
+      (window as unknown as { __xmBubbleTiming?: { seenAt: number | null; goneAt: number | null } })
+        .__xmBubbleTiming ?? null,
+  )
+  expect(timing?.seenAt, '页面内应记录到气泡出现时刻').not.toBeNull()
+  expect(timing?.goneAt, '页面内应记录到气泡消失时刻').not.toBeNull()
+  expect(timing!.goneAt! - timing!.seenAt!, '单次气泡应自出现起 5 秒内消失').toBeLessThan(5000)
   await page.waitForTimeout(8000)
   await expect(bubble).not.toHaveClass(/xm-show/)
   await expect(page.locator('#xiaomaomao')).toBeVisible()

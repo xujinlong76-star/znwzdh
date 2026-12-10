@@ -206,10 +206,11 @@ test.describe('恢复冷备：后台任务路径', () => {
 
     const recorded = calls()
     expect(recorded.asyncPosts).toHaveLength(1)
-    // 提交的必须是完整备份包，不是摘要，也不是 6000 条占位数据
-    const sent = recorded.asyncPosts[0]!.body as { sites?: unknown[]; categories?: unknown[] }
-    expect(sent.sites).toHaveLength(3)
-    expect(sent.categories).toHaveLength(1)
+    // 提交的必须是完整备份包，不是摘要，也不是 6000 条占位数据。
+    // P1-5 起线缆形态是包装体 { backup: 原包 }，完整包在 backup 字段里
+    const sent = recorded.asyncPosts[0]!.body as { backup?: { sites?: unknown[]; categories?: unknown[] } }
+    expect(sent.backup?.sites).toHaveLength(3)
+    expect(sent.backup?.categories).toHaveLength(1)
     // 终态后不应再轮询
     const hitsAtDone = recorded.statusHits
     await page.waitForTimeout(3500)

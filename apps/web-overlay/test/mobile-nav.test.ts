@@ -97,8 +97,17 @@ describe('mobile-nav 组件本体', () => {
 describe('根布局挂载', () => {
   it('app/layout.tsx 引入并渲染 MobileNav', () => {
     const layout = read(LAYOUT)
-    expect(layout).toContain("import MobileNav from '@/components/mobile-nav'")
+    // #496 起 MobileNav 走 shell-background 的 ssr:false dynamic 挂载
+    // （读 usePathname，服务端恒 null；裸挂报 missing-suspense，Suspense
+    // 包裹又会让全站路由落成 compute=resuming）——layout 不再直接 import
+    // 组件文件，挂载事实改由两处合钉：layout 引入名 + 壳的 dynamic 导出。
+    expect(layout).toContain('MobileNav,')
+    expect(layout).toContain("} from '@/components/shell-background'")
     expect(layout).toContain('<MobileNav />')
+    const shell = read('src/components/shell-background.tsx')
+    expect(shell).toContain('export const MobileNav = dynamic(')
+    expect(shell).toContain("() => import('@/components/mobile-nav')")
+    expect(shell).toContain('ssr: false')
   })
 })
 

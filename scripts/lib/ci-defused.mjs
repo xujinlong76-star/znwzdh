@@ -323,7 +323,7 @@ export const DEFUSED_GATES = [
       { id: "gate-hub-id", label: "check-hub-id（hubId = id 且内唯一）" },
       { id: "gate-deps-integrity", label: "check-deps-integrity（依赖入口可解析）" },
       { id: "gate-video-scope", label: "typecheck-video-scope（视频作用域类型）" },
-      { id: "gate-generated", label: "check:generated（四条生成链聚合，纯校验）" },
+      { id: "gate-generated", label: "check:generated（六条生成链聚合，纯校验）" },
       { id: "gate-overlay", label: "check-web-overlay（覆写层与镜像同源）" },
       // 2026-11-07 九维评审 1-2：四条构建路径的配置事实源一致性。
       // 排在 vendor / check-web-overlay 之后，前一步红会把它整步 skipped，
@@ -355,6 +355,18 @@ export const DEFUSED_GATES = [
     gates: [
       { id: "audit-full", label: "全量依赖审计（含 dev，--audit-level high 阻断）" },
       { id: "audit-prod", label: "生产面依赖审计（--prod）" },
+    ],
+  },
+  {
+    job: "verify-gates",
+    reporterStepId: "defused-gates",
+    // R-06：无 pnpm install（四步皆纯 node 脚本，零依赖）；行数棘轮暂不接线（见 ci.yml 注释）。
+    env: [],
+    gates: [
+      { id: "boundaries", label: "依赖边界（check-import-boundaries）" },
+      { id: "docs-metrics", label: "文档数字一致性（gen-docs-metrics --check）" },
+      { id: "file-index", label: "文档文件索引一致性（gen-file-index --check）" },
+      { id: "docs-index", label: "文档索引一致性（gen-docs-index --check）" },
     ],
   },
 ];

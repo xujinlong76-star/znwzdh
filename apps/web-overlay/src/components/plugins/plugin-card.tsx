@@ -225,7 +225,7 @@ export function PluginCard({
               const installedRes = await installPlugin(plugin.slug, identity, {
                 version: plugin.installedVersion ?? undefined,
               })
-              if (!installedRes.success) {
+              if (!installedRes.ok) {
                 return { ok: false, message: `撤销失败：请在市场重新安装「${plugin.name}」` }
               }
               setInstalled(true)

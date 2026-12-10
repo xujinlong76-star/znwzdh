@@ -72,6 +72,14 @@ function build() {
   lines.push("> 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。");
   lines.push("> 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。");
   lines.push(`> 生成时间：${new Date().toISOString()}（--check 比对时忽略本行）`);
+  // 规模速览（B13 文档数字守卫）：三项数字生成时实测，docs-truth 测试钉死漂移。
+  // 路由插件 = server.ts 内 `await app.register(<X>Routes, ...)` 的行数（不含 cors / rateLimit 横切插件）。
+  const webPkg = JSON.parse(readFileSync(join(ROOT, "apps/web-overlay/package.json"), "utf8"));
+  const nextMajor = String(webPkg.dependencies?.next ?? "").split(".")[0];
+  const serverSrc = readFileSync(join(ROOT, "apps/api/src/server.ts"), "utf8");
+  const routePlugins = [...serverSrc.matchAll(/^\s*await app\.register\(\w+Routes,/gm)].length;
+  const metrics = JSON.parse(readFileSync(join(ROOT, "docs/metrics.json"), "utf8"));
+  lines.push(`> 规模速览（生成时实测）：前端 Next.js ${nextMajor}（\`apps/web-overlay/package.json\`：next ${webPkg.dependencies?.next} / React ${webPkg.dependencies?.react}）；后端 \`apps/api/src/server.ts\` 注册 ${routePlugins} 个路由插件；数据 共 ${metrics.tables} 张表（口径见 \`docs/metrics.json\`）。`);
   lines.push("");
   lines.push("## 总览");
   lines.push("");

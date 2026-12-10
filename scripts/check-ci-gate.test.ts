@@ -286,7 +286,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     return [...lines.slice(0, start), ...fn(lines.slice(start, end)), ...lines.slice(end)].join("\n");
   }
 
-  it("仓库现状：9 个接入作业各有读数步骤 ⇒ 绿，✅ 行把记账范围说出来", () => {
+  it("仓库现状：10 个接入作业各有读数步骤 ⇒ 绿，✅ 行把记账范围说出来", () => {
     const res = runGate(REAL_CI, GATE_TEST);
     expect(res.status, res.out).toBe(0);
     // 29 道：数字是「有读数步骤盯着的门禁」，加一道就要同步这里，否则范围被夸大/缩小都没人看见。
@@ -301,8 +301,10 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35。
     // W199：test-web 再加 web-pseudo-guards、web-comment-only 两道（+2）⇒ 37。
-    expect(res.out).toContain("撤防账已接线（9 个作业 / 37 道门禁");
-    expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(9);
+    // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
+    // file-index / docs-index）⇒ 41。
+    expect(res.out).toContain("撤防账已接线（10 个作业 / 41 道门禁");
+    expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });
 
   it("删掉 test-web 的读数步骤 ⇒ 红：登记表只是愿望", () => {

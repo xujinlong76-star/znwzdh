@@ -56,7 +56,7 @@ build-pilot*.log）。
 - **GSP 空数组**：CC 下 `generateStaticParams` 返回空数组报错。统一口径：取到数据返回
   1 个真实参数，未列路径请求时生成；取不到返回哨兵 `'__cc-prerender__'`，页面对不存在
   条目走 notFound 预渲染 404 壳（site/[id]、collections/[slug]、marketplace/[slug]、
-  tags/[slug]、category/[slug](/p/[n])、scenes/[id]、pub/[slug]、pub/compare/[slug]、
+  tags/[slug]、category/[slug]（`/p/[n]`）、scenes/[id]、pub/[slug]、pub/compare/[slug]、
   videos/v/[id]、sites/p/[n]）。
 - **params/searchParams**：一律 Suspense 洞内 await（ask、search、submit、marketplace、
   videos/player、marketplace 作者/详情布局、vm/[mode] 非法模式守卫）。

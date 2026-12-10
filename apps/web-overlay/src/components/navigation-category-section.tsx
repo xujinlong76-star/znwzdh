@@ -26,7 +26,7 @@ const ModuleResizeHandles = dynamic(
   { ssr: false, loading: () => null },
 )
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
-import { viewForLegacyMode } from '@/lib/modular/use-display-mode'
+import { useDisplayMode } from '@/lib/modular/use-display-mode'
 import { ChevronDown, GripVertical, Lock, Pin, Plus, SlidersHorizontal, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw, Check } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -412,19 +412,23 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     : normalizeCardDisplayMode(rawCategoryCardMode)
   const effectiveCardMode = normalizedCardMode
   const effectiveCardModeMeta = getCardDisplayModeMeta(effectiveCardMode)
-  // 网格 data-layout/surface/density 的 V2 解析值（与卡片同一映射，不另立口径）
-  const displayResolved = viewForLegacyMode(effectiveCardMode)
-  /**
-   * 把网格的**真实列数**写成 data-grid-cols，供 previewLimit 按当前展示模式整行切片。
-   * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，
-   * 避免被末尾视口外子分组反复覆盖。
-   */
-  // React Compiler 第二批：原 useCallback([]) 回调 ref 由 Compiler 自动等价 memo 化（恒定身份），故删除手写版。
-  const gridColumnRef = (el: HTMLDivElement | null) => {
+  // 展示分层视图（Phase 2）：V2 解析值（global+分类覆盖+预览补丁）落到网格
+  // data-* 与 .nav-site-grid；列数仍归 effectiveGridClass/Bento，两层不互覆。
+  // 曾被 #320 误改 viewForLegacyMode 致 V2 水合不落网格（门槛①复现），勿回退。
+  const { resolved: displayResolved } = useDisplayMode(category.id)
+  // 把网格真实列数写成 data-grid-cols 供 previewLimit 整行切片；仅未绑定
+  // 或旧节点已卸载时更新 gridEl，锚定首个可见网格，防末尾子分组覆盖。
+  // 回调 ref 必须恒定身份：React 19 在回调身份变化时每轮都先调旧回调(null)再调新回调(el)，
+  // 每次调用都会 dispatch setGridEl；渐进露出期间 transition 未落盘时 eager bailout 被跳过，
+  // 每次 dispatch 都变成同步更新，触发渲染循环直至 React #185（2026-12-07 实测）。
+  // 这里曾被改成裸函数并指望 React Compiler memo 化，但实测编译产物无 compiler-runtime、
+  // 回调每渲染新建（本地复现 88 次调用），故恢复手写 useCallback([])。
+  // 只闭包 setGridEl（稳定）与模块级 observeGridColumns，空依赖安全。
+  const gridColumnRef = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
     setGridEl((prev) => (prev && prev.isConnected ? prev : el))
     return observeGridColumns(el)
-  }
+  }, [])
 
   /**
    * 折叠态预览张数（统一 19 大类同口径）：由真实列数 + 当前展示模式配置统一算出，
@@ -855,12 +859,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       if (cancelled) return
       startTransition(() => {
         setRevealCounts((prev) => {
+          // 无进展时返回同一引用，让 React bail out：陈旧 targets 闭包（计数已到终点）
+          // 否则每帧都产新对象，effect 依赖随之翻动，rAF 永远停不下来。
+          let changed = false
           const next = { ...prev }
           for (const [key, total] of targets) {
             const current = next[key] ?? initialRevealCount(total, limit, gridCols)
-            next[key] = nextRevealCount(current, total, gridCols)
+            const nextCount = nextRevealCount(current, total, gridCols)
+            if (nextCount !== current) {
+              next[key] = nextCount
+              changed = true
+            }
           }
-          return next
+          return changed ? next : prev
         })
       })
     })
@@ -1451,7 +1462,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <button
                                   type="button"
                                   aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
-                                  className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2 py-0.5 text-[11px] font-mono font-medium text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
+                                  className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono font-medium text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
                                 >
                                   <Sparkles className="h-2.5 w-2.5" />
                                   {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚
@@ -1904,7 +1915,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 data-reveal-total={directGroup.revealTotal}
                                 data-grid-folded={directGroup.items.length < filteredDirectItems.length ? '' : undefined}
                                 data-grid-expanded={directGroup.items.length >= filteredDirectItems.length ? '' : undefined}
-                                className={effectiveGridClass}
+                                className={cn(effectiveGridClass, 'nav-site-grid')}
                                 style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                               >
                                 {renderBlockItemsGrid(directGroup.items, {
@@ -2010,7 +2021,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       data-reveal-total={revealTotal}
                                       data-grid-folded={items.length < sortedSubItems.length ? '' : undefined}
                                       data-grid-expanded={items.length >= sortedSubItems.length ? '' : undefined}
-                                      className={cn(effectiveGridClass, "transition-all duration-200")}
+                                      className={cn(effectiveGridClass, 'nav-site-grid', "transition-all duration-200")}
                                       style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                                     >
                                       {renderBlockItemsGrid(items, {

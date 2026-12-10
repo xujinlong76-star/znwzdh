@@ -409,16 +409,29 @@ describe("P0-6④ 深化：导出→导入真实往返", () => {
     expect(imp.json().reviewsImported).toBe(1);
     expect(imp.json().starsSkippedDuplicate).toBe(1);
 
-    // 未安装该插件的新用户导回：评价按门禁跳过、星标可恢复，不整单 400
+    // 未安装该插件的新用户导回（备份不带安装记录）：评价按门禁跳过、星标可恢复，不整单 400。
+    // P1-3 起导入逐域恢复且安装先于评价：完整备份会先恢复安装、评价随之过门禁
+    // （见下一腿）；要验证「未安装门禁不绕过」须用不带 pluginInstalls 的备份。
     const imp2 = await app.inject({
       method: "POST",
       url: "/api/me/import",
       headers: signedHeaders("github:u-p0c-new"),
-      payload: backup,
+      payload: { ...backup, pluginInstalls: [] },
     });
     expect(imp2.statusCode).toBe(200);
     expect(imp2.json().reviewsSkippedNotInstalled).toBe(1);
     expect(imp2.json().starsImported).toBe(1);
+
+    // 完整备份导回另一新用户：安装先恢复（走正常安装路径），评价随之恢复
+    const imp3 = await app.inject({
+      method: "POST",
+      url: "/api/me/import",
+      headers: signedHeaders("github:u-p0c-new2"),
+      payload: backup,
+    });
+    expect(imp3.statusCode).toBe(200);
+    expect(imp3.json().installsImported).toBe(1);
+    expect(imp3.json().reviewsImported).toBe(1);
   });
 });
 

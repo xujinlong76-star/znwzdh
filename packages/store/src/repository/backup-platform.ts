@@ -565,6 +565,8 @@ export async function clearPlatformDomain(repo: Repository): Promise<void> {
     "site_facets",
     "site_tags",
     "site_archives",
+    // 自愈提案证据绑定旧探活状态：站点重建后证据失效，随 health_checks 一并清
+    "site_healing_proposals",
     "health_checks",
     "site_radar",
     "site_id_aliases",

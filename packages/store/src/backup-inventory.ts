@@ -81,6 +81,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   // ---- 派生数据：恢复后重算 ----
   DERIVED("embeddings", "向量索引派生数据，恢复后由 reindex 任务重建"),
   DERIVED("plugin_embeddings", "插件向量派生数据，恢复后由 reindex 任务重建"),
+  DERIVED("favorite_ask_embeddings", "收藏问答向量派生数据（底数据收藏走 P1-3 用户导出），恢复后由 favorite_ask_backfill 任务按 text_hash 重算"),
   DERIVED("health_checks", "探活历史派生数据，恢复后由健康巡检任务重新探活刷新"),
   DERIVED("screenshot_captures", "截图采集过程遥测派生状态（与 health_checks 同类），恢复后由截图采集任务按到期口径重新采集刷新；展示事实源 sites.screenshot_key 随站点字段恢复"),
   DERIVED("site_archives", "站点快照派生数据，恢复后由自愈/归档任务重新生成"),
@@ -139,6 +140,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   NEVER("crawl_tasks", GOVERNANCE),
   NEVER("site_discovery_candidates", GOVERNANCE),
   NEVER("site_reports", GOVERNANCE),
+  NEVER("site_healing_proposals", "死链自愈提案治理队列，物理快照覆盖；逻辑恢复不重建治理历史，replace 清空后由巡检按新探活重新生成"),
   NEVER("crawl_ai_moderation_decisions", GOVERNANCE),
   NEVER("crawl_moderation_gold_cases", GOVERNANCE),
   NEVER("crawl_moderation_gold_assignments", GOVERNANCE),

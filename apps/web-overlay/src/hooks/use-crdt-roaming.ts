@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CrdtStore,
   createCRDTOperation,
+  planCrdtReplay,
   reduceOperationsToState,
   type CRDTOperation,
   type CRDTOpType,
@@ -45,6 +46,10 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
   // 挂载时引擎尚未完成首次云端合流；初始 'synced' 会在 chunk 到达后的
   // 一瞬间谎报“已同步”，随后又被 syncWithServer 翻回 'syncing'。
   const [status, setStatus] = useState<CrdtSyncStatus>('syncing')
+  // 最近一次同步失败的可读原因（409 重放耗尽 / 超限 op 被拒等）：
+  // 失败必须显式可见，绝不静默丢 op——status='error' 只说「坏了」，
+  // 这里说清「哪条 op 为什么没同步」，供胶囊 tooltip / 设置页展示。
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null)
   const [peerCount, setPeerCount] = useState(1)
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
   const [reducedState, setReducedState] = useState<CRDTReducedState>({
@@ -64,6 +69,8 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
   const storeRef = useRef<CrdtStore | null>(null)
   const channelRef = useRef<BroadcastChannel | null>(null)
   const pendingOpsRef = useRef<CRDTOperation[]>([])
+  // flushPending 定义在 syncWithServer 之后，用 ref 让拉取成功路径也能触发补推
+  const flushPendingRef = useRef<(() => Promise<void>) | null>(null)
 
   // 初始化 ClientId 与 CrdtStore
   useEffect(() => {
@@ -161,6 +168,9 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
         }
         setLastSyncedAt(Date.now())
         setStatus('synced')
+        // 拉取成功说明网络已通：此前失败保留的待推队列顺势补推，
+        // 否则「已同步」会掩盖队列里还没落库的 op。
+        if (pendingOpsRef.current.length > 0) void flushPendingRef.current?.()
       } else {
         setStatus('offline')
       }
@@ -173,6 +183,101 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
     if (!enabled) return
     void syncWithServer()
   }, [syncWithServer, enabled])
+
+  // 把服务端回传的日志合入本地 Store 并刷新规约状态（成功与 409 都走这里，
+  // 保证本端最终看到与服务端一致的收敛状态，而不是只清队列假装同步完）。
+  const applyServerOps = useCallback((ops: CRDTOperation[]) => {
+    if (!storeRef.current) return
+    storeRef.current.applyRemoteBatch(ops)
+    setReducedState(reduceOperationsToState(storeRef.current.getOperations()))
+  }, [])
+
+  const flushInFlightRef = useRef<Promise<void> | null>(null)
+
+  // 推送待同步队列：409 合并重放（有界 3 轮）、413 拆批、其余失败保留队列。
+  // 并发 dispatch 只排队不并行推：同一队列两个在途推送会互相把对方的
+  // 成功当成自己的，串行化后每轮推送的都是「当前全部待同步 op」。
+  const flushPending = useCallback(async () => {
+    if (flushInFlightRef.current) return flushInFlightRef.current
+    const run = (async () => {
+      const identity = getIdentity()
+      // 409 重放轮次上限：冲突本就罕见（同账号双端并发推），3 轮仍撞
+      // 说明竞争异常激烈——保留队列显式报错，等下一次 dispatch/同步再试，
+      // 绝不无限重试、绝不丢 op。
+      const MAX_REPLAY_ROUNDS = 3
+      for (let round = 0; round <= MAX_REPLAY_ROUNDS; round++) {
+        if (pendingOpsRef.current.length === 0) return
+        setStatus('syncing')
+        try {
+          const res = await pushCrdtSync([...pendingOpsRef.current], identity)
+          if (res.ok) {
+            pendingOpsRef.current = []
+            if (Array.isArray(res.operations)) applyServerOps(res.operations as CRDTOperation[])
+            setLastSyncedAt(Date.now())
+            setLastSyncError(null)
+            setStatus('synced')
+            return
+          }
+          // sendJson 对非 2xx 抛错，走到这里说明响应形态异常：保留队列报错
+          setLastSyncError('云端同步响应异常，操作已保留待重试')
+          setStatus('error')
+          return
+        } catch (err) {
+          const e = err as Error & { status?: number; payload?: Record<string, unknown> }
+          if (e.status === 409 && e.payload?.code === 'crdt_cas_conflict') {
+            // 合并服务端最新日志后重放仍未落库的 op
+            const serverOps = Array.isArray(e.payload.operations)
+              ? (e.payload.operations as CRDTOperation[])
+              : []
+            applyServerOps(serverOps)
+            pendingOpsRef.current = planCrdtReplay(pendingOpsRef.current, serverOps)
+            if (pendingOpsRef.current.length === 0) {
+              setLastSyncedAt(Date.now())
+              setLastSyncError(null)
+              setStatus('synced')
+              return
+            }
+            if (round === MAX_REPLAY_ROUNDS) {
+              setLastSyncError(`并发冲突重放 ${MAX_REPLAY_ROUNDS} 轮仍未成功，${pendingOpsRef.current.length} 条操作已保留待重试`)
+              setStatus('error')
+              return
+            }
+            continue
+          }
+          if (e.status === 413 && e.payload?.code === 'op_payload_too_large') {
+            // 超限 op 永远推不上去：移出待推队列（本地状态仍保留在 Store 里），
+            // 显式报错点名条数，其余 op 继续推——不让一条坏 op 卡死整队，
+            // 也不假装它同步成功了。
+            const oversized = Array.isArray(e.payload.oversizedOps)
+              ? (e.payload.oversizedOps as Array<{ id?: string }>)
+              : []
+            const oversizedIds = new Set(oversized.map((o) => o.id).filter(Boolean))
+            const rejectedCount = pendingOpsRef.current.filter((o) => oversizedIds.has(o.id)).length
+            pendingOpsRef.current = pendingOpsRef.current.filter((o) => !oversizedIds.has(o.id))
+            setLastSyncError(
+              `${rejectedCount} 条操作超过单条体积上限，未能同步到云端（本机状态已保留）`
+            )
+            if (pendingOpsRef.current.length === 0) {
+              setStatus('error')
+              return
+            }
+            // 拆批后继续推剩余 op（与 409 重放共用轮次上限，防异常响应死循环）
+            continue
+          }
+          // 网络类失败：队列原样保留，下一次 dispatch 会再推
+          setStatus('offline')
+          return
+        }
+      }
+    })()
+    flushInFlightRef.current = run
+    try {
+      await run
+    } finally {
+      if (flushInFlightRef.current === run) flushInFlightRef.current = null
+    }
+  }, [applyServerOps])
+  flushPendingRef.current = flushPending
 
   // 提交并广播原子操作（未启用时直接丢弃：未登录不产生任何云端写入）
   const dispatchOp = useCallback(
@@ -197,26 +302,16 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
         instanceId: instanceIdRef.current,
       })
 
-      // 3. 异步回写云端服务端合流
+      // 3. 异步回写云端服务端合流（409 重放 / 413 拆批在 flushPending 内）
       pendingOpsRef.current.push(op)
-      setStatus('syncing')
-      try {
-        const identity = getIdentity()
-        const res = await pushCrdtSync(pendingOpsRef.current, identity)
-        if (res.ok) {
-          pendingOpsRef.current = []
-          setLastSyncedAt(Date.now())
-          setStatus('synced')
-        }
-      } catch {
-        setStatus('offline')
-      }
+      await flushPending()
     },
-    [enabled]
+    [enabled, flushPending]
   )
 
   return {
     status,
+    lastSyncError,
     peerCount,
     lastSyncedAt,
     reducedState,

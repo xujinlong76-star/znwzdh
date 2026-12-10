@@ -3,10 +3,11 @@
  *
  * 与中枢的分工（见 apps/api/src/routes/ask.ts）：
  *  - GET /api/ask/status：收藏条数、够不够 5 条开问、模型是否就绪、3 条动态示例标题；
- *  - POST /api/ask：SSE 流式。模型输出是严格 JSON，没有可渲染的逐字正文，
- *    所以流里只有 `: progress` 注释帧（retrieved/generating 两段）与终稿 done；
- *    done 是唯一权威终稿：引用校验可能改写答案，前端必须以 done 的 answer
- *    为准，绝不渲染流式草稿。降级（未配置/额度/0 命中）不开流，回一次性 JSON，
+ *  - POST /api/ask：SSE 流式。模型输出是严格 JSON，没有可渲染的逐字正文；
+ *    流里有 `: progress` 注释帧（retrieved/generating 两段）、segment 段帧与
+ *    终稿 done。segment 是服务端已过引用白名单校验的一句结论（候选外引用
+ *    已删、外链已降级），可渐进渲染；但 done 仍是唯一权威终稿：前端必须以
+ *    done 的 answer 校准（覆盖）已渲染的草稿段。降级（未配置/额度/0 命中）不开流，回一次性 JSON，
  *    前端按 content-type 分流，降级横幅的口径与 Copilot 一致。
  *  - 引用只渲染服务端返回的引用表（citations），不渲染模型原文里的任何链接；
  *    引用点击第一跳站内站点页（/site/:id），卡片上再给「打开原站」外链。
@@ -80,8 +81,17 @@ interface AskProgress {
   matched?: number
 }
 
+/** 增量段帧（服务端已校验）：段序号 + 结论句 + 本段引用卡片。 */
+export interface AskStreamSegment {
+  index: number
+  segment: AskAnswerSegment
+  citations: AskCitationCard[]
+}
+
 interface AskStreamCallbacks {
   onProgress?: (progress: AskProgress) => void
+  /** 已校验的答案段增量（草稿）：done 到达后必须以 done.answer 校准覆盖。 */
+  onSegment?: (segment: AskStreamSegment) => void
   signal?: AbortSignal
 }
 
@@ -199,6 +209,12 @@ export async function streamAskQuestion(
         buffer = buffer.slice(boundary.index + boundary.length)
         if (parsed && 'progress' in parsed) {
           callbacks.onProgress?.(parsed.progress)
+        } else if (parsed && 'frame' in parsed && parsed.frame?.type === 'segment') {
+          callbacks.onSegment?.({
+            index: parsed.frame.index,
+            segment: parsed.frame.segment,
+            citations: (parsed.frame.citations ?? []) as AskCitationCard[],
+          })
         } else if (parsed && 'frame' in parsed && parsed.frame?.type === 'done') {
           final = parsed.frame as unknown as AskFinalBody
           break

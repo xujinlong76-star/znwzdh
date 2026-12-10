@@ -128,182 +128,30 @@ import {
   type SocialPlatformId,
 } from '@/lib/social-saves-import'
 import { readRaw, readSessionRaw, removeSessionRaw, writeRaw, writeRawOrThrow, writeSessionRaw } from '@/lib/browser-storage'
-
+import {
+  collectPreservedOverrides,
+  CONFIDENCE_META,
+  STATUS_META,
+  syncReportSelection,
+  syncStagingFromReport,
+  UNCLASSIFIED,
+  VERDICT_META,
+  WIZARD_STEPS,
+  type BookmarkImporterProps,
+  type FileError,
+  type ImportResult,
+  type InputTab,
+  type ParseMeta,
+  type StatusFilter,
+  type VaultLockPhase,
+  type WizardStep,
+} from './bookmark-importer-meta'
+import { BookmarkModeStep } from './bookmark-importer-mode'
+import { BookmarkInputCard } from './bookmark-importer-input'
+import { BookmarkLockPanel } from './bookmark-importer-lock'
+import { BookmarkImportSummary } from './bookmark-importer-summary'
 
 /** 社交导入失败行下载文件名（与失败行同一份内容，可改后重新导入） */
-const SOCIAL_FAILURES_FILENAME = 'social-import-failures.txt'
-
-/** 「暂不分类」在 select 里的值：提交时直接省略 categoryId */
-const UNCLASSIFIED = ''
-
-interface BookmarkImporterProps {
-  /** 由服务端从实时导航树派生的规范化 URL 指纹 */
-  publicIndex: string[]
-  /** 公共库里的真实 URL，用于生成「已收录」示例 */
-  publicSampleUrls: string[]
-  /** 公共库站点总数（实时派生，禁止写死） */
-  publicSiteCount: number
-  categories: CategoryNode[]
-  /** 中枢取数失败时为 false：UI 必须明说「去重未生效」 */
-  indexReady: boolean
-}
-
-type InputTab = 'file' | 'paste'
-type StatusFilter = 'all' | StagingStatus
-
-interface ParseMeta {
-  format: string
-  skipped: number
-  duplicates: number
-  folders: number
-  dedupeUnavailable: boolean
-  truncated: boolean
-  totalMatched?: number
-}
-
-/** 单个失败文件的点名条（多文件其中一个失败时成功文件保留） */
-interface FileError {
-  name: string
-  reason: string
-}
-
-type WizardStep = 1 | 2 | 3 | 4
-
-const WIZARD_STEPS: Array<{ step: WizardStep; title: string; hint: string }> = [
-  { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
-  { step: 2, title: '解析预览', hint: '解析结果一览' },
-  { step: 3, title: '去重与选择', hint: '去重报告与改判' },
-  { step: 4, title: '加密上锁', hint: '口令 + 恢复密钥，信封进云端金库' },
-]
-
-const VERDICT_META: Record<DedupVerdict, { label: string; className: string }> = {
-  new: { label: '新增', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25' },
-  'exists-local': { label: '已在收藏夹', className: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/25' },
-  'exists-public': { label: '已在公共库', className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25' },
-  'intra-file-dup': { label: '文件内重复', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25' },
-  'title-conflict': { label: '标题冲突', className: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/25' },
-  'folder-conflict': { label: '文件夹冲突', className: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/25' },
-  'private-blocked': { label: '隐私拦截', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25' },
-  invalid: { label: '无效', className: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/25' },
-}
-
-interface ImportResult {
-  success: number
-  failed: number
-  duplicate: number
-  degraded: number
-  /** 服务端返回 2xx 但正文读不出条数：既不能算成功也不能算失败 */
-  unconfirmed: number
-  privateImported: number
-  privateUpdated: number
-  privateAlreadyExisted: number
-  privateSkippedInvalid: number
-  privateError: string | null
-  /** 本次新增的 siteId（撤销用）；公共库部分不可撤销，不进这里 */
-  addedSiteIds: string[]
-  /** 取消导入时为 true：汇总文案写“已取消，未导入”，不说“导入完成” */
-  cancelled: boolean
-  cancelledCount: number
-  /** 执行失败 / 取消后未执行的私有条目（可重试 / 下载，报告行） */
-  remainingPrivate: DedupVerdictItem[]
-  /** 执行失败 / 取消后未提交的公共条目（可重试，报告行） */
-  remainingPublic: DedupVerdictItem[]
-  /** 执行计划快照（汇总数字与 Step 4 确认文案同源） */
-  plan: ExecutionPlan | null
-  /** 汇总“跳过”数：totalParsed - totalSelected，从冻结 plan / 报告派生，
-   *  不许再拿 writePrivate 的 alreadyExisted（正常流程里它恒为 0） */
-  skippedCount: number
-  /** 跳过清单（已存在 / 重复 / 无效 / 用户取消勾选），汇总页给示例用 */
-  skippedItems: DedupVerdictItem[]
-  /** 匿名回退到投稿审核后的台账 */
-  reviewSubmitted: number
-  reviewDuplicate: number
-  reviewRateLimited: number
-  reviewSkippedNoCategory: number
-  reviewFailed: number
-  usedReviewFallback: boolean
-  remaining: StagingItem[]
-}
-
-const MODE_META: Array<{ key: ImportMode; label: string; hint: string; icon: typeof Layers }> = [
-  { key: 'split', label: '双轨智能分流', hint: '一次解析，私有收藏与公共投稿同页勾选', icon: Layers },
-  { key: 'private', label: '仅个人收藏夹', hint: '全部留在本地，隐私链接也一并保留', icon: Bookmark },
-  { key: 'public', label: '仅贡献公共库', hint: '只提交公开且未收录的优质站点', icon: Globe },
-]
-
-const STATUS_META: Record<StagingStatus, { label: string; className: string }> = {
-  ready: { label: '可投稿', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25' },
-  duplicate: { label: '公共库已收录', className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25' },
-  private: { label: '隐私内网已拦截', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25' },
-}
-
-const CONFIDENCE_META: Record<Confidence, string> = {
-  high: '高置信', medium: '中置信', low: '低置信', none: '待归类',
-}
-
-/**
- * 把 Staging Table 的勾选同步回 DedupReport（同一份报告是数字的唯一来源，
- * 表格只是它的视图；改判走 applyOverride，勾选走这里）。
- * 按条目 id 对应：表格行 id 就是报告里保留条的 id（stage 里对齐过）；
- * 同一指纹的保留条与 dup 条各有独立 id，绝不能再按指纹查——后出现的 dup
- * 会覆盖保留条，行徽标错显、勾选还把两者同时置选中。
- * 行勾选作用在“生效条目”上（有 dup 被改判选中时是 dup，否则是保留条），
- * 同一指纹的另一条同时清零：同一 URL 同时只能有一条生效。
- */
-function syncReportSelection(report: DedupReport, items: StagingItem[]): DedupReport {
-  const groups = { ...report.groups } as Record<DedupVerdict, DedupReport['groups']['new']>
-  for (const key of Object.keys(groups) as DedupVerdict[]) {
-    groups[key] = groups[key].map((item) => ({ ...item }))
-  }
-  const all = (Object.values(groups) as DedupVerdictItem[][]).flat()
-  const byId = new Map(all.map((item) => [item.id, item]))
-  for (const row of items) {
-    const kept = byId.get(row.id)
-    if (!kept) continue
-    const active = activeVariantForKept(report, kept.id) ?? kept
-    const activeCopy = byId.get(active.id)
-    if (!activeCopy) continue
-    activeCopy.selectedPrivate = row.toPrivate
-    activeCopy.selectedPublic = row.toPublic
-    // 同一指纹的另一条同时清零：行勾选只代表“这条 URL 选没选”，不许两条同时生效
-    for (const other of all) {
-      if (other.fingerprint !== kept.fingerprint || other.id === active.id) continue
-      other.selectedPrivate = false
-      other.selectedPublic = false
-    }
-  }
-  return { ...report, groups }
-}
-
-/**
- * 把报告的选中态与生效条目同步回表格行（改判 / 模式切换 / 勾选后调用）。
- * 行勾选跟生效条目走；行标题/文件夹也跟生效条目走——改判“改用这一条”后，
- * 行上显示的就是将要导入的那条的标题/文件夹，而不是保留条的旧值。
- * 标签/描述不跟报告走：它们是表格侧的编辑态（AI 归类/批量改标签只改行）。
- */
-function syncStagingFromReport(report: DedupReport, items: StagingItem[]): StagingItem[] {
-  return items.map((row) => {
-    const active = activeVariantForKept(report, row.id)
-    if (!active) return row
-    return {
-      ...row,
-      toPrivate: active.selectedPrivate,
-      toPublic: active.selectedPublic,
-      title: active.title,
-      folder: active.folder,
-    }
-  })
-}
-
-/** 切模式 / 追文件时保留已有改判：按条目 id + 指纹重放（指纹对不上就跳过，
- *  防止追加文件后位置 id 漂移、把旧改判错 apply 到新条目上） */
-function collectPreservedOverrides(report: DedupReport | null): Array<{ id: string; fingerprint: string; override: 'keep-existing' | 'use-imported' | 'move-folder' }> {
-  if (!report) return []
-  return (Object.values(report.groups) as DedupVerdictItem[][])
-    .flat()
-    .filter((item): item is DedupVerdictItem & { override: 'keep-existing' | 'use-imported' | 'move-folder' } => item.override != null)
-    .map((item) => ({ id: item.id, fingerprint: item.fingerprint, override: item.override }))
-}
 
 /**
  * 书签导入器：解析浏览器书签或社交平台导出文件，逐条去重、分类与勾选后批量导入收藏。
@@ -381,7 +229,6 @@ export function BookmarkImporter({
   /* ---- Step 4 加密上锁（commit 6）：口令 → 恢复密钥 → 信封 → POST 落库 ----
    * 上锁与本地导入相互独立：上锁失败/跳过都不拦本地导入；本地导入也不等上锁。
    * 恢复密钥只在生成时全文显示，同步成功后立即隐藏全文（只留前 4 位备查）。 */
-  type VaultLockPhase = 'idle' | 'encrypting' | 'awaiting-save' | 'syncing' | 'locked' | 'conflict' | 'tooLarge' | 'error' | 'skipped'
   const [lockPassphrase, setLockPassphrase] = useState('')
   const [lockPassphraseConfirm, setLockPassphraseConfirm] = useState('')
   const [lockPhase, setLockPhase] = useState<VaultLockPhase>('idle')
@@ -1969,263 +1816,51 @@ export function BookmarkImporter({
         </div>
       </nav>
 
-      {step === 1 && (<>
-      {/* 双目标模式：单一 Segmented Switcher，彻底移除强制跳往 /favorites 的中断式设计 */}
-      <section aria-labelledby="mode-heading" className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="mode-heading" className="text-sm font-bold text-foreground">选择导入目标</h2>
-          <Link href="/favorites" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-primary transition-colors">
-            查看我的收藏夹 <ArrowRight className="w-3 h-3" aria-hidden="true" />
-          </Link>
-        </div>
-        <div role="tablist" aria-label="导入目标模式" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {MODE_META.map(({ key, label, hint, icon: Icon }) => {
-            const active = mode === key
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => changeMode(key)}
-                className={`text-left rounded-xl border p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  active ? 'border-primary/50 bg-primary/5 shadow-xs' : 'border-border/70 bg-background/40 hover:border-primary/30'
-                }`}
-              >
-                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${active ? 'text-primary' : 'text-foreground'}`}>
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />{label}
-                </span>
-                <span className="block text-[11px] text-muted-foreground leading-relaxed mt-1">{hint}</span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* 第 3 批第 1 项：社交收藏归集——来源切换。社交是「本地导入式归集」：
-          只认用户自己从平台导出的文件/粘贴，不登录、不调平台 API、不联网抓取。 */}
-      <section aria-labelledby="source-heading" className="space-y-2.5">
-        <h2 id="source-heading" className="text-sm font-bold text-foreground">选择收藏来源</h2>
-        <div role="tablist" aria-label="收藏来源" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {([
-            { key: 'browser', label: '浏览器书签', hint: 'Chrome / Edge / Safari 等导出的 HTML、Markdown、OneTab、JSON' },
-            { key: 'social', label: '社交平台收藏', hint: 'X、Reddit、GitHub Stars、Hacker News、Instagram、TikTok 的导出文件或链接粘贴' },
-          ] as const).map(({ key, label, hint }) => {
-            const active = sourceKind === key
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => { setSourceKind(key); setSocialFailures([]); setError(null) }}
-                className={`min-h-[44px] text-left rounded-xl border p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  active ? 'border-primary/50 bg-primary/5 shadow-xs' : 'border-border/70 bg-background/40 hover:border-primary/30'
-                }`}
-              >
-                <span className={`text-xs font-semibold ${active ? 'text-primary' : 'text-foreground'}`}>{label}</span>
-                <span className="block text-[11px] text-muted-foreground leading-relaxed mt-1">{hint}</span>
-              </button>
-            )
-          })}
-        </div>
-        {sourceKind === 'social' && (
-          <div className="space-y-2">
-            <label htmlFor="social-platform" className="text-xs font-semibold text-foreground">平台（自动识别失败时请手动选）</label>
-            <select
-              id="social-platform"
-              value={socialPlatform}
-              onChange={(e) => setSocialPlatform(e.target.value as SocialPlatformId | 'auto')}
-              className="w-full sm:w-auto min-h-[44px] rounded-xl border border-border/70 bg-background px-3 text-xs font-medium outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="auto">自动识别（按文件名与内容判断）</option>
-              {SOCIAL_PLATFORMS.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}（{p.acceptHint}）</option>
-              ))}
-            </select>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              {socialPlatform === 'auto'
-                ? '自动识别看文件名与内容：tweet.js / like.js → X，saved_posts.json → Instagram，含 news.ycombinator.com → Hacker News，含 html_url + full_name → GitHub Stars，含 subreddit → Reddit。认不出时会请你手动选，不猜。'
-                : SOCIAL_PLATFORM_BY_ID[socialPlatform].howTo}
-            </p>
-            {items.length === 0 && (
-              <div className="p-3 rounded-xl bg-muted/40 border border-border/60 text-[11px] text-muted-foreground leading-relaxed space-y-1" role="status">
-                <p className="font-semibold text-foreground text-xs">还没有导入过社交收藏</p>
-                {SOCIAL_PLATFORMS.map((p) => (
-                  <p key={p.id}>· {p.label}：{p.howTo}支持 {p.acceptHint}。</p>
-                ))}
-                <p>导入后统一进你的网址库：自动按链接去重（与已有收藏按规范化 URL 比对）、自动归类与打标签建议，导入完成给一份去重报告（新增 / 重复 / 失败各多少）。TikTok 结构化导出暂不支持，请粘贴视频链接。导入全程在本地完成，不登录任何平台。</p>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-      </>)}
+      {step === 1 && (
+        <BookmarkModeStep
+          changeMode={changeMode}
+          items={items}
+          mode={mode}
+          setError={setError}
+          setSocialFailures={setSocialFailures}
+          setSocialPlatform={setSocialPlatform}
+          setSourceKind={setSourceKind}
+          socialPlatform={socialPlatform}
+          sourceKind={sourceKind}
+        />
+      )}
 
       <Card className="glass-surface rounded-2xl border-border/80 shadow-xs overflow-hidden">
         <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-5">
-          {step === 1 && (<>
-          {/* 多格式输入：文件 + 直接粘贴，隐藏原生 input 用 sr-only + label 关联 */}
-          <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-3">
-            <div role="tablist" aria-label="输入方式" className="inline-flex rounded-lg bg-muted/60 p-0.5">
-              {([['file', '文件上传'], ['paste', '直接粘贴文本 / URL']] as const).map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={inputTab === key}
-                  onClick={() => setInputTab(key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    inputTab === key ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                  }`}>{label}</button>
-              ))}
-            </div>
-            {items.length > 0 && (
-              <button type="button" onClick={resetAll} aria-label="清空当前解析结果"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1">
-                <X className="w-3.5 h-3.5" aria-hidden="true" />清空
-              </button>
-            )}
-          </div>
 
-          {inputTab === 'file' ? (
-            <div
-              onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
-              onDragLeave={() => setIsDragging(false)}
+          {step === 1 && (
+            <BookmarkInputCard
+              error={error}
+              fileErrors={fileErrors}
+              fileInputRef={fileInputRef}
+              ingest={ingest}
+              inputTab={inputTab}
+              isParsing={isParsing}
+              isDragging={isDragging}
+              items={items}
+              loadSample={loadSample}
               onDrop={onDrop}
-              className={`rounded-2xl border-2 border-dashed p-4 sm:p-6 transition-all ${isDragging ? 'border-primary bg-primary/10' : 'border-border/80 bg-muted/20'}`}
-            >
-              <input
-                ref={fileInputRef}
-                id="bookmark-file-input"
-                type="file"
-                accept={sourceKind === 'social' ? '.html,.htm,.md,.json,.txt,.csv,.js' : '.html,.htm,.md,.json,.txt'}
-                multiple
-                aria-labelledby="dropzone-title"
-                onChange={(e) => { if (e.target.files?.length) void readFiles(e.target.files) }}
-                className="sr-only peer"
-              />
-              <label htmlFor="bookmark-file-input" id="dropzone-title"
-                className="flex flex-col items-center gap-2 text-center cursor-pointer rounded-xl p-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
-                <span className="w-11 h-11 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 border border-indigo-500/20 flex items-center justify-center text-indigo-700 dark:text-indigo-400">
-                  <FileUp className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <span className="text-sm font-semibold text-foreground">{sourceKind === 'social' ? '点击选择或拖拽社交导出文件至此' : '点击选择或拖拽书签文件至此'}</span>
-                <span className="text-xs text-muted-foreground">{sourceKind === 'social' ? '支持 .html / .md / .json / .txt / .csv / .js（X 归档 .js、Reddit/GitHub 的 .csv），可一次拖入多个文件累加解析' : '支持 .html / .md / .json / .txt（OneTab），可一次拖入多个文件累加解析'}</span>
-                {selectedFileNames.length > 0 && (
-                  <span className="text-xs text-muted-foreground">已选文件：{selectedFileNames.join('、')}</span>
-                )}
-              </label>
-              <div className="mt-3 pt-3 border-t border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                {sourceKind === 'social' ? (
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    {socialPlatform === 'auto' ? '先选平台（或留空自动识别），再拖入该平台的导出文件。' : SOCIAL_PLATFORM_BY_ID[socialPlatform].howTo}
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    <kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">{shortcut.keys}</kbd>{' '}
-                    {shortcut.hint}
-                  </p>
-                )}
-                {sourceKind === 'browser' && (
-                  <Button type="button" size="sm" variant="outline" onClick={loadSample}
-                    className="h-8 text-xs gap-1.5 rounded-lg shrink-0 border-primary/40 text-primary hover:bg-primary/10">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />加载示例书签体验解析
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              <label htmlFor="bookmark-paste" className="text-xs font-semibold text-foreground">
-                {sourceKind === 'social' ? '粘贴社交收藏文本 / URL 列表' : '粘贴书签文本 / URL 列表'}
-              </label>
-              <textarea
-                id="bookmark-paste"
-                value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                rows={7}
-                placeholder={sourceKind === 'social'
-                  ? '支持：\nhttps://www.tiktok.com/@someone/video/123\nhttps://github.com/vercel/next.js\n或直接粘贴 JSON 数组 / CSV 导出内容'
-                  : '支持：\nhttps://example.com | 站点标题\n- [标题](https://example.com)\n或者直接粘贴 bookmarks.html 内容'}
-                className="w-full rounded-xl border border-border/70 bg-background/60 p-3 text-xs font-mono outline-none focus:ring-2 focus:ring-primary resize-y"
-              />
-              {pasteText.length > IMPORT_MAX_PASTE_CHARS && (
-                <p className="text-[11px] text-red-600 dark:text-red-400">粘贴内容超过 10 MB 上限，请改用文件导入。</p>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" onClick={() => {
-                  if (pasteText.length > IMPORT_MAX_PASTE_CHARS) { setError('粘贴内容超过 10 MB 上限，请改用文件导入。'); return }
-                  if (ingest(pasteText, '粘贴内容', true)) setStep(2)
-                }} disabled={!pasteText.trim() || pasteText.length > IMPORT_MAX_PASTE_CHARS}
-                  className="h-8 text-xs gap-1.5 rounded-lg"><Layers className="w-3.5 h-3.5" aria-hidden="true" />解析粘贴内容</Button>
-                {sourceKind === 'browser' && (
-                  <Button type="button" size="sm" variant="outline" onClick={loadSample}
-                    className="h-8 text-xs gap-1.5 rounded-lg"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />加载示例书签</Button>
-                )}
-              </div>
-            </div>
-          )}
-          </>)}
-
-          {isParsing && (
-            <div className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground" role="status">
-              <Loader2 className="w-4 h-4 animate-spin text-primary" aria-hidden="true" />正在本地解析、脱敏与去重...
-            </div>
-          )}
-
-          {error && (
-            <div role="alert" className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-400 text-xs flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /><span>{error}</span>
-            </div>
-          )}
-
-          {resumeNotice && (
-            <div role="status" className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 text-xs">
-              {resumeNotice}
-            </div>
-          )}
-
-          {/* 多文件其中一个失败：成功文件保留，失败文件逐个点名 */}
-          {fileErrors.length > 0 && (
-            <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs space-y-1">
-              {fileErrors.map((f, i) => (
-                <p key={`${f.name}-${i}`}>「{f.name}」：{f.reason}</p>
-              ))}
-            </div>
-          )}
-
-          {/* 社交导入失败行：逐行点名（行号 + 原因 + 原文），可下载后修改重试；
-              成功解析的条目不受影响，继续走去重与导入流程 */}
-          {socialFailures.length > 0 && (
-            <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs space-y-2">
-              <p className="font-semibold">有 {socialFailures.length} 行未能解析成收藏（已解析成功的条目不受影响）：</p>
-              <ul className="space-y-1 max-h-40 overflow-y-auto">
-                {socialFailures.slice(0, 20).map((f, i) => (
-                  <li key={`${f.line}-${i}`}>第 {f.line} 行：{f.reason}{f.excerpt ? `（${f.excerpt}）` : ''}</li>
-                ))}
-                {socialFailures.length > 20 && <li>……其余 {socialFailures.length - 20} 行见下载文件。</li>}
-              </ul>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button" size="sm" variant="outline"
-                  onClick={() => triggerFileDownload(
-                    socialFailures.map((f) => `第 ${f.line} 行：${f.reason}${f.excerpt ? `（${f.excerpt}）` : ''}`).join('\n'),
-                    SOCIAL_FAILURES_FILENAME,
-                    'text/plain;charset=utf-8',
-                  )}
-                  className="min-h-[44px] text-xs gap-1.5 rounded-lg"
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />下载失败行（{SOCIAL_FAILURES_FILENAME}）
-                </Button>
-                <span className="self-center">改好后重新选择文件或粘贴导入即可重试。</span>
-              </div>
-            </div>
-          )}
-
-          {/* 超限诚实文案：totalMatched 是真实命中总数，拿不到就写“可能还有更多” */}
-          {parseMeta?.truncated && (
-            <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs">
-              {parseMeta.totalMatched !== undefined
-                ? `文件共约 ${parseMeta.totalMatched} 条链接，仅处理前 ${IMPORT_MAX_ITEMS} 条，剩余未解析。`
-                : `已达 ${IMPORT_MAX_ITEMS} 条上限，文件可能还有更多。`}
-            </div>
+              parseMeta={parseMeta}
+              pasteText={pasteText}
+              readFiles={readFiles}
+              resetAll={resetAll}
+              resumeNotice={resumeNotice}
+              selectedFileNames={selectedFileNames}
+              setError={setError}
+              setInputTab={setInputTab}
+              setIsDragging={setIsDragging}
+              setPasteText={setPasteText}
+              setStep={setStep}
+              shortcut={shortcut}
+              socialFailures={socialFailures}
+              socialPlatform={socialPlatform}
+              sourceKind={sourceKind}
+            />
           )}
 
           {!indexReady && (
@@ -2234,217 +1869,38 @@ export function BookmarkImporter({
             </div>
           )}
 
-          {/* Step 4：加密上锁 —— 口令 → 恢复密钥 → 信封 → 云端落库；与本地导入相互独立 */}
           {step === 4 && !importResult && !isImporting && confirmPlan && (
-            <div className="p-4 rounded-xl border border-border/80 bg-background/50 text-xs space-y-3" role="status">
-              <p className="font-bold text-sm text-foreground flex items-center gap-2">
-                <Lock className="w-4 h-4" aria-hidden="true" />加密上锁
-              </p>
-              <p className="leading-relaxed text-muted-foreground">{IMPORT_VAULT_LOCK_BOUNDARY_COPY}</p>
-              {confirmPlan.privateCount === 0 ? (
-                <p className="leading-relaxed text-muted-foreground">本次没有个人收藏条目，无需上锁：可直接点下方「确认导入」完成本地导入。</p>
-              ) : lockPhase === 'locked' ? (
-                <div className="space-y-2">
-                  <p className="leading-relaxed font-semibold text-foreground">
-                    已上锁并同步到云端金库：revision {lockRevision ?? '—'}
-                  </p>
-                  <p className="leading-relaxed text-muted-foreground">
-                    {lockVerifying
-                      ? '正在拉取验证：用恢复密钥解密云端信封…'
-                      : lockVerified === true
-                        ? `已验证：云端拉取的信封可用恢复密钥解密，${lockVerifiedCount ?? lockEnvelope?.itemCount ?? 0} 条与本机一致。`
-                        : lockVerified === false
-                          ? '拉取验证未通过：云端 revision 与本机不一致或解密失败，请点「重新上锁」重试。'
-                          : '拉取验证未完成。'}
-                  </p>
-                  {lockRecoveryKey && (
-                    <p className="leading-relaxed text-muted-foreground">
-                      恢复密钥：{lockRecoveryKey.slice(0, 4)}••••••••••••••••••••（已隐藏全文，请以你保存的那份为准）
-                    </p>
-                  )}
-                  <p className="leading-relaxed text-muted-foreground">本地导入尚未执行：点下方「确认导入」完成本地写入。</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">重新上锁</Button>
-                  </div>
-                </div>
-              ) : lockPhase === 'skipped' ? (
-                <div className="space-y-2">
-                  <p className="leading-relaxed text-muted-foreground">已跳过加密上锁：本次只做本地导入，云端不存信封。</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">重新上锁</Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label htmlFor="import-lock-passphrase" className="font-semibold text-foreground">金库口令（至少 6 位）</label>
-                    <input
-                      id="import-lock-passphrase"
-                      type="password"
-                      autoComplete="new-password"
-                      value={lockPassphrase}
-                      onChange={(e) => setLockPassphrase(e.target.value)}
-                      disabled={lockPhase === 'encrypting' || lockPhase === 'syncing' || lockPhase === 'awaiting-save'}
-                      placeholder="设置本次导入信封的口令"
-                      className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
-                    />
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      value={lockPassphraseConfirm}
-                      onChange={(e) => setLockPassphraseConfirm(e.target.value)}
-                      disabled={lockPhase === 'encrypting' || lockPhase === 'syncing' || lockPhase === 'awaiting-save'}
-                      placeholder="再输一次口令确认"
-                      aria-label="再输一次口令确认"
-                      className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
-                    />
-                    <p className="leading-relaxed text-muted-foreground">
-                      口令强度：{lockStrength.label}（{lockStrength.score}/4）；建议 12 位以上、大小写 + 数字 + 符号。口令只在本地用，绝不上传。
-                    </p>
-                  </div>
-                  {lockPhase === 'idle' && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" size="sm" onClick={handleLockGenerate} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
-                        <Lock className="w-3.5 h-3.5" aria-hidden="true" />生成信封与恢复密钥（{confirmPlan.privateCount} 条个人收藏）
-                      </Button>
-                      <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁</Button>
-                    </div>
-                  )}
-                  {lockPhase === 'encrypting' && (
-                    <p className="leading-relaxed text-muted-foreground flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin text-primary" aria-hidden="true" />正在生成信封（口令派生约 600k 次，请稍候）…
-                    </p>
-                  )}
-                  {lockPhase === 'awaiting-save' && lockRecoveryKey && (
-                    <div className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-2.5">
-                      <p className="leading-relaxed font-semibold text-foreground">恢复密钥（只显示一次）</p>
-                      <p className="font-mono text-base tracking-widest break-all text-foreground">{formatRecoveryKey(lockRecoveryKey)}</p>
-                      <p className="leading-relaxed text-muted-foreground">恢复密钥共 24 个字符（当前实现口径，待确认）。{IMPORT_RECOVERY_KEY_ONCE_COPY}</p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockDownloadKey} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
-                          <Download className="w-3.5 h-3.5" aria-hidden="true" />下载恢复密钥
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockPrintKey} className="h-9 text-xs rounded-lg w-full sm:w-auto">打印恢复密钥</Button>
-                      </div>
-                      <label className="flex items-start gap-2 leading-relaxed text-foreground">
-                        <input
-                          type="checkbox"
-                          checked={lockRecoverySaved}
-                          onChange={(e) => setLockRecoverySaved(e.target.checked)}
-                          className="mt-0.5"
-                        />
-                        <span>我已下载或抄存恢复密钥</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" onClick={() => handleLockSync()} disabled={!lockRecoverySaved} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
-                          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />同步到云端金库
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">放弃重设口令</Button>
-                      </div>
-                    </div>
-                  )}
-                  {lockPhase === 'syncing' && (
-                    <p className="leading-relaxed text-muted-foreground flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin text-primary" aria-hidden="true" />正在同步到云端金库…
-                    </p>
-                  )}
-                  {lockPhase === 'conflict' && lockConflict && (
-                    <div className="space-y-2 rounded-lg border border-pinned/25 bg-pinned/10 p-2.5 text-pinned-foreground">
-                      <p className="leading-relaxed font-semibold">云端导入信封已被其它设备更新</p>
-                      <p className="leading-relaxed">{IMPORT_VAULT_CONFLICT_COPY}</p>
-                      <p className="leading-relaxed">
-                        云端 revision {lockConflict.revision} · {lockConflict.itemCount} 条 · 更新于 {new Date(lockConflict.updatedAt).toLocaleString()}
-                        {lockConflict.conflictSnapshotId ? ` · 冲突快照 id：${lockConflict.conflictSnapshotId}` : ''}
-                        {lockConflict.hint ? ` · ${lockConflict.hint}` : ''}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" onClick={() => handleLockSync(lockConflict.revision)} className="h-9 text-xs rounded-lg w-full sm:w-auto">以本机为准覆盖云端</Button>
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁</Button>
-                      </div>
-                    </div>
-                  )}
-                  {lockPhase === 'tooLarge' && lockTooLarge && (
-                    <div className="space-y-2 rounded-lg border border-pinned/25 bg-pinned/10 p-2.5 text-pinned-foreground">
-                      <p className="leading-relaxed font-semibold">导入信封超过 512KB 上限</p>
-                      <p className="leading-relaxed">{IMPORT_VAULT_TOO_LARGE_COPY}</p>
-                      {lockTooLarge.sizeBytes !== undefined && (
-                        <p className="leading-relaxed">本次信封 {lockTooLarge.sizeBytes} B，上限 {lockTooLarge.limitBytes ?? 524288} B。</p>
-                      )}
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁，继续本地导入</Button>
-                      </div>
-                    </div>
-                  )}
-                  {lockPhase === 'error' && lockError && (
-                    <div className="space-y-2 rounded-lg border border-destructive/25 bg-destructive/15 p-2.5 text-destructive-text">
-                      <p className="leading-relaxed font-semibold">上锁失败：{lockError}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {lockCleared && (
-                          <Button type="button" size="sm" onClick={() => handleLockSync(0)} className="h-9 text-xs rounded-lg w-full sm:w-auto">以本机为准重建</Button>
-                        )}
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">重新上锁</Button>
-                        <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁</Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Step 4：加密上锁 —— 数字全部来自冻结清单 / 同一份 DedupReport，不另算 */}
-          {step === 4 && !importResult && !isImporting && confirmPlan && (
-            <div className="p-4 rounded-xl border border-border/80 bg-background/50 text-xs space-y-3" role="status">
-              <p className="font-bold text-sm text-foreground">确认导入</p>
-              <p className="leading-relaxed text-muted-foreground">
-                将导入个人收藏 {confirmPlan.privateCount} 条、投稿公共库 {confirmPlan.publicCount} 条
-                {confirmPlan.updatedItems.length > 0 ? `，其中 ${confirmPlan.updatedItems.length} 条为更新已存条目` : ''}
-                {dedupReport ? `，${dedupReport.totalParsed - confirmPlan.totalSelected} 条将被跳过（已存在 / 重复 / 无效）` : ''}
-                {publicNoCategoryItems.length > 0 ? `，其中 ${publicNoCategoryItems.length} 条缺少可挂载分类，公开投稿审核将跳过它们（见下方清单）` : ''}。
-                执行开始后不可再改选择；取消只停在 chunk 边界，不回滚已写入。
-              </p>
-              {publicNoCategoryItems.length > 0 && (
-                <div className="p-3 rounded-lg bg-pinned/10 border border-pinned/25 text-pinned-foreground space-y-2" role="alert">
-                  <p className="font-semibold">
-                    以下 {publicNoCategoryItems.length} 条缺少可挂载分类，公开投稿审核将跳过它们（未分类不可投稿）：
-                  </p>
-                  <ul className="space-y-1 max-h-40 overflow-y-auto">
-                    {publicNoCategoryItems.map((b) => (
-                      <li key={b.id} className="truncate">
-                        {b.title} · <span className="font-mono">{b.url}</span> — 缺少可挂载分类
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="leading-relaxed">
-                    确认后它们仍会进入个人收藏，但不会提交到公共库。请返回第 3 步在预览表批量改绑分类后再确认，或先只导入个人收藏。
-                  </p>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setStep(3)} className="h-8 text-xs rounded-lg">
-                    返回第 3 步改绑分类
-                  </Button>
-                </div>
-              )}
-              <p className="leading-relaxed text-muted-foreground">
-                {isImportRollbackProviderAvailable() ? IMPORT_ROLLBACK_WORKSPACE_NOTICE : IMPORT_ROLLBACK_BASELINE_NOTICE}
-              </p>
-              {confirmPlan.totalSelected === 0 && dedupReport && (
-                <p className="leading-relaxed font-semibold text-foreground">
-                  没有新增内容：{dedupReport.totalParsed} 条均已存在。确认后直接出全跳过汇总，不执行导入。
-                </p>
-              )}
-              {confirmPlan.folderMoves.length > 0 && (
-                <p className="leading-relaxed text-muted-foreground">其中 {confirmPlan.folderMoves.length} 条将把已存条目移到新文件夹。</p>
-              )}
-              {confirmPlan.titleOverrides.length > 0 && (
-                <p className="leading-relaxed text-muted-foreground">其中 {confirmPlan.titleOverrides.length} 条将采用导入标题更新已存条目。</p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={handleImport} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  {confirmPlan.totalSelected === 0 ? '查看汇总（没有新增内容）' : `确认导入（私有 ${confirmPlan.privateCount} / 公共 ${confirmPlan.publicCount}）`}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => setStep(3)} className="h-9 text-xs rounded-lg w-full sm:w-auto">返回修改选择</Button>
-              </div>
-            </div>
+            <BookmarkLockPanel
+              confirmPlan={confirmPlan}
+              dedupReport={dedupReport}
+              publicNoCategoryItems={publicNoCategoryItems}
+              lockPhase={lockPhase}
+              lockPassphrase={lockPassphrase}
+              setLockPassphrase={setLockPassphrase}
+              lockPassphraseConfirm={lockPassphraseConfirm}
+              setLockPassphraseConfirm={setLockPassphraseConfirm}
+              lockStrength={lockStrength}
+              lockRecoveryKey={lockRecoveryKey}
+              lockRecoverySaved={lockRecoverySaved}
+              setLockRecoverySaved={setLockRecoverySaved}
+              lockRevision={lockRevision}
+              lockError={lockError}
+              lockCleared={lockCleared}
+              lockConflict={lockConflict}
+              lockTooLarge={lockTooLarge}
+              lockVerified={lockVerified}
+              lockVerifiedCount={lockVerifiedCount}
+              lockEnvelopeItemCount={lockEnvelope?.itemCount ?? null}
+              lockVerifying={lockVerifying}
+              handleLockGenerate={handleLockGenerate}
+              handleLockDownloadKey={handleLockDownloadKey}
+              handleLockPrintKey={handleLockPrintKey}
+              handleLockSync={handleLockSync}
+              handleLockSkip={handleLockSkip}
+              handleLockReset={handleLockReset}
+              handleImport={handleImport}
+              setStep={setStep}
+            />
           )}
 
           {/* 执行进度：两段进度（个人 a/b 条、公共 c/d 批），不做假进度条 */}
@@ -2468,158 +1924,29 @@ export function BookmarkImporter({
           )}
 
           {/* 汇总页：成功 / 失败 / 未确认 / 已取消分开报，绝不把假成功说成导入完成 */}
+
           {step === 4 && importResult && (
-            <div className={`p-4 rounded-xl text-xs space-y-3 ${
-              importResult.failed + importResult.unconfirmed + importResult.reviewFailed > 0 || importResult.privateError || importResult.cancelled
-                ? 'bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300'
-                : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-            }`} role="status">
-              <div className="flex items-center gap-2 font-bold text-sm">
-                {importResult.failed + importResult.unconfirmed > 0 || importResult.cancelled ? <AlertCircle className="w-4 h-4" aria-hidden="true" /> : <CheckCircle className="w-4 h-4" aria-hidden="true" />}
-                <span>{importResult.cancelled
-                  ? '导入已取消'
-                  : importResult.plan && isAllSkippedSummary(importResult.plan, importResult.privateImported) && importResult.privateUpdated === 0 && importResult.success === 0 && importResult.reviewSubmitted === 0 && importResult.skippedCount > 0
-                    ? `没有新增内容：${importResult.skippedCount} 条均已存在`
-                    : importResult.failed + importResult.unconfirmed > 0
-                      ? '导入结束，但有内容没确认收录'
-                      : '导入完成！'}</span>
-              </div>
-              <p className="leading-relaxed">
-                个人收藏新增 {importResult.privateImported} 条、更新 {importResult.privateUpdated} 条、跳过 {importResult.skippedCount + importResult.privateAlreadyExisted} 条{skippedBreakdown ? `（${skippedBreakdown}）` : ''}
-                {importResult.privateSkippedInvalid > 0 ? `，格式不合法跳过 ${importResult.privateSkippedInvalid} 条` : ''}
-                {importResult.privateError ? `（失败：${importResult.privateError}）` : ''}；
-                {importResult.usedReviewFallback
-                  ? `公共库投稿审核：成功 ${importResult.reviewSubmitted} 条、已存在 ${importResult.reviewDuplicate} 条`
-                  : `公共库成功收录 ${importResult.success} 个站点`}
-                {importResult.duplicate > 0 ? `，已存在跳过 ${importResult.duplicate} 个` : ''}
-                {importResult.failed > 0 ? `，失败 ${importResult.failed} 个` : ''}
-                {importResult.unconfirmed > 0 ? `，${importResult.unconfirmed} 个未能确认（服务端返回异常，可重新导入这批）` : ''}
-                {importResult.degraded > 0 ? `；其中 ${importResult.degraded} 个所选分类不存在或是一级分类，已落到「未分类」` : ''}。
-                {importResult.cancelled ? ` 已取消，未导入 ${importResult.cancelledCount} 条（已写入的不回滚）。` : ''}
-              </p>
-              <p className="leading-relaxed">
-                个人收藏 {importResult.addedSiteIds.length} 条可撤销；公共库 {importResult.success + importResult.reviewSubmitted} 条已提交，不可撤销。
-              </p>
-              {lockPhase === 'locked' && lockRevision !== null && (
-                <p className="leading-relaxed">
-                  导入信封已加密上锁并同步到云端金库（revision {lockRevision}
-                  {lockVerified === true ? `，已用恢复密钥解密验证，${lockVerifiedCount ?? lockEnvelope?.itemCount ?? 0} 条与本机一致` : lockVerified === false ? '，拉取验证未通过' : ''}）。
-                  本地收藏本身仍为明文。
-                </p>
-              )}
-              {importResult.usedReviewFallback && (
-                <p className="leading-relaxed">
-                  当前为匿名访客，批量直入接口需要管理员授权，已自动改走公开投稿审核队列。
-                  {importResult.reviewRateLimited > 0 ? ` 投稿接口触发限流，本次剩余 ${importResult.remaining.length} 条未提交。` : ''}
-                  {importResult.reviewSkippedNoCategory > 0 ? ` 另有 ${importResult.reviewSkippedNoCategory} 条缺少可挂载分类，请在预览表批量改绑后重试。` : ''}
-                  {importResult.reviewFailed > 0 ? ` ${importResult.reviewFailed} 条投稿失败。` : ''}
-                </p>
-              )}
-              {/* 每组 3 条示例 + 查看全部（清单来自冻结清单与逐条执行结果的 join） */}
-              {importResult.plan && (
-                <div className="space-y-2">
-                  <details className="rounded-lg border border-border/60 bg-background/40 p-2">
-                    <summary className="cursor-pointer font-semibold">个人收藏新增示例（{summaryAddedItems.length} 条）</summary>
-                    <ul className="mt-1.5 space-y-1">
-                      {summaryAddedItems.slice(0, 3).map((b) => (
-                        <li key={b.id} className="truncate">{b.title} · <span className="font-mono">{b.url}</span></li>
-                      ))}
-                      {summaryAddedItems.length > 3 && (
-                        <li className="text-muted-foreground">…其余 {summaryAddedItems.length - 3} 条见“查看导入结果”</li>
-                      )}
-                    </ul>
-                  </details>
-                  {importResult.plan.updatedItems.length > 0 && (
-                    <details className="rounded-lg border border-border/60 bg-background/40 p-2">
-                      <summary className="cursor-pointer font-semibold">个人收藏更新示例（{importResult.plan.updatedItems.length} 条）</summary>
-                      <ul className="mt-1.5 space-y-1">
-                        {importResult.plan.updatedItems.slice(0, 3).map((b) => (
-                          <li key={b.id} className="truncate">{b.title} · <span className="font-mono">{b.url}</span> — 已更新已存条目</li>
-                        ))}
-                        {importResult.plan.updatedItems.length > 3 && (
-                          <li className="text-muted-foreground">…其余 {importResult.plan.updatedItems.length - 3} 条</li>
-                        )}
-                      </ul>
-                    </details>
-                  )}
-                  {importResult.skippedItems.length > 0 && (
-                    <details className="rounded-lg border border-border/60 bg-background/40 p-2">
-                      <summary className="cursor-pointer font-semibold">跳过示例（{importResult.skippedItems.length} 条）</summary>
-                      <ul className="mt-1.5 space-y-1">
-                        {importResult.skippedItems.slice(0, 3).map((b) => (
-                          <li key={b.id} className="truncate">{b.title} · <span className="font-mono">{b.url}</span> — {b.reason}</li>
-                        ))}
-                        {importResult.skippedItems.length > 3 && (
-                          <li className="text-muted-foreground">…其余 {importResult.skippedItems.length - 3} 条</li>
-                        )}
-                      </ul>
-                    </details>
-                  )}
-                  <details className="rounded-lg border border-border/60 bg-background/40 p-2">
-                    <summary className="cursor-pointer font-semibold">公共库投稿示例（{importResult.plan.publicItems.length} 条）</summary>
-                    <ul className="mt-1.5 space-y-1">
-                      {importResult.plan.publicItems.slice(0, 3).map((b) => (
-                        <li key={b.id} className="truncate">{b.title} · <span className="font-mono">{b.url}</span></li>
-                      ))}
-                      {importResult.plan.publicItems.length > 3 && (
-                        <li className="text-muted-foreground">…其余 {importResult.plan.publicItems.length - 3} 条</li>
-                      )}
-                    </ul>
-                  </details>
-                </div>
-              )}
-              {/* 失败 / 未确认 / 已取消逐条原因 + 重试 / 下载 */}
-              {(importResult.remaining.length > 0 || importResult.remainingPrivate.length > 0) && (
-                <div className="space-y-2">
-                  <p className="font-semibold">未完成条目（逐条原因）：</p>
-                  <ul className="space-y-1 max-h-40 overflow-y-auto">
-                    {importResult.remaining.map((b) => (
-                      <li key={`pub-${b.id}`} className="truncate">{b.title} · <span className="font-mono">{b.url}</span> — 本次未成功提交，可重试</li>
-                    ))}
-                    {importResult.remainingPrivate.map((b) => (
-                      <li key={`pri-${b.id}`} className="truncate">{b.title} · <span className="font-mono">{b.url}</span> — {importResult.cancelled ? '已取消，未导入' : '未写入个人收藏'}，可重试</li>
-                    ))}
-                  </ul>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={retryRemaining} disabled={isImporting} className="h-8 text-xs gap-1.5 rounded-lg">重试剩余</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={downloadRemaining} className="h-8 text-xs gap-1.5 rounded-lg">
-                      <Download className="w-3.5 h-3.5" aria-hidden="true" />下载剩余清单
-                    </Button>
-                  </div>
-                </div>
-              )}
-              {/* 落库前回滚快照：只有真实写过个人收藏才有回滚点；已撤销过的不再展示 */}
-              {rollbackPoint && !undoDone && (importResult.privateImported > 0 || importResult.privateUpdated > 0) && (
-                <div className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-2.5">
-                  <p className="leading-relaxed">{describeImportRollbackTier(rollbackPoint.tier)}</p>
-                  {!rollbackRestoreMessage && (
-                    <Button type="button" size="sm" variant="outline" onClick={restoreImportRollback} className="h-9 text-xs rounded-lg w-full sm:w-auto">
-                      恢复到导入前（回滚快照）
-                    </Button>
-                  )}
-                  {rollbackRestoreMessage && (
-                    <p className="leading-relaxed font-semibold">{rollbackRestoreMessage}</p>
-                  )}
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button asChild size="sm" className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
-                  <Link href="/favorites">查看导入结果</Link>
-                </Button>
-                {importUndo && !undoDone && (
-                  <Button type="button" size="sm" variant="outline" onClick={undoImportFromSummary} className="h-9 text-xs rounded-lg w-full sm:w-auto">
-                    撤销本次导入
-                  </Button>
-                )}
-                {undoDone && undoDoneText && (
-                  <span className="inline-flex items-center text-xs font-semibold">{undoDoneText}</span>
-                )}
-                <Button type="button" size="sm" variant="outline" onClick={resetAll} className="h-9 text-xs rounded-lg w-full sm:w-auto">再导一份</Button>
-              </div>
-              {importUndo && (
-                <p className="text-[11px] leading-relaxed opacity-80">{importUndo.label}</p>
-              )}
-            </div>
+            <BookmarkImportSummary
+              importResult={importResult}
+              importUndo={importUndo}
+              isImporting={isImporting}
+              lockPhase={lockPhase}
+              lockRevision={lockRevision}
+              lockVerified={lockVerified}
+              lockVerifiedCount={lockVerifiedCount}
+              lockEnvelopeItemCount={lockEnvelope?.itemCount ?? null}
+              resetAll={resetAll}
+              restoreImportRollback={restoreImportRollback}
+              retryRemaining={retryRemaining}
+              rollbackPoint={rollbackPoint}
+              rollbackRestoreMessage={rollbackRestoreMessage}
+              skippedBreakdown={skippedBreakdown}
+              summaryAddedItems={summaryAddedItems}
+              undoDone={undoDone}
+              undoDoneText={undoDoneText}
+              undoImportFromSummary={undoImportFromSummary}
+              downloadRemaining={downloadRemaining}
+            />
           )}
 
           {/* Staging Table：Step 2 只读预览，Step 3 可勾选/改判 */}

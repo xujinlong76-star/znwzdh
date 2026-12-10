@@ -25,8 +25,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createContext } from "@navhub/api";
 import { loadConfig } from "@navhub/api";
 import { scopeSatisfies } from "@navhub/api";
-import { TOOL_DEFS, type McpScope, type ToolContext } from "../../../packages/mcp/src/tools.ts";
-import { createMcpServer } from "../../../packages/mcp/src/mcp-server.ts";
+import { TOOL_DEFS, type McpScope, type ToolContext } from "@navhub/mcp";
+import { createMcpServer } from "@navhub/mcp/mcp-server";
 
 // 从环境变量拼 ToolContext：scopes 默认 read，层级鉴权 admin ⊇ write ⊇ read。
 function makeContext(): ToolContext {

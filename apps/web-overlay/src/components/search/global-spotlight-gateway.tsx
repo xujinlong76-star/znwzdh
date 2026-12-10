@@ -20,20 +20,71 @@ const SpotlightModal = dynamic(
  * input 出现再聚焦，不用、也不应再触发一次挂载。
  */
 export function focusSearchInputWhenReady() {
-  // 尝试聚焦顶栏搜索框：不存在返回 false，调用方等 DOM 就绪后重试
+  // 尝试聚焦顶栏搜索框：仅当焦点**真的落进**该 input 才算成功。
+  // input 已在 DOM 不等于 focus() 生效——懒挂载面板首帧可能把 input
+  // 挂在尚未可见的容器里（focus() 对不可见元素静默无效），或 input
+  // 在聚焦后被面板重渲染换掉（新节点接管、焦点回落 body）；两种情况
+  // 旧实现都会误报成功并停掉观察者，焦点再也回不来（2026-12-09
+  // #581 分片 4/4 mobile-narrow 实证的竞态面之一）。
   const tryFocus = () => {
     const input = document.querySelector<HTMLInputElement>('[data-search-input]')
     if (!input) return false
     input.focus()
+    if (document.activeElement !== input) return false
     input.select()
     return true
   }
-  if (tryFocus()) return
+  // 落点恢复（2026-12-10 #581）：聚焦成功不等于窗口内一直稳——input
+  // 被面板重渲染换成新节点时焦点回落 body，若成功即 cleanup 停掉观察者
+  // 就再也回不来（上一轮只验了「focus() 是否真的落点」，没覆盖落点后
+  // 换节点这一半竞态）。窗口内持续守落点：仅当「落点过的 input 被换成
+  // 新节点且焦点回落 body」时才重新聚焦新节点；焦点移到其他元素（用户
+  // Tab/点击主动离开）、同一节点上焦点回落 body（用户点空白离开）或
+  // input 整体消失时立即收工，绝不跟用户抢焦点。窗口上限仍是 AC-2.1
+  // 的 5000ms（SPEC B-4 源码层护栏），加固靠窗口内重试，不靠拉长窗口；
+  // chunk 加载超过 5s 本身即契约未达，e2e 侧以宽超时 + 重跑新窗口覆盖。
+  let landedInput: HTMLInputElement | null = null
+  const recoverFocus = () => {
+    const input = document.querySelector<HTMLInputElement>('[data-search-input]')
+    const active = document.activeElement
+    if (input && active === input) {
+      landedInput = input
+      return true
+    }
+    if (landedInput) {
+      const replaced = input !== null && input !== landedInput
+      if (!replaced || (active !== null && active !== document.body)) {
+        cleanup()
+        return true
+      }
+    }
+    if (tryFocus()) {
+      landedInput = document.querySelector<HTMLInputElement>('[data-search-input]')
+      return true
+    }
+    return false
+  }
   const observer = new MutationObserver(() => {
-    if (tryFocus()) observer.disconnect()
+    recoverFocus()
   })
+  // 顶栏懒挂载监听者（LazySearchPalette / 移动搜索行）可能还没注册：
+  // 首发 focus-search 若落在监听注册之前会被静默丢弃，input 永远不出现、
+  // 观察者只能干等超时。等待期间周期性重发挂载事件，直到 input 出现
+  // 或窗口结束（round9 CI 实证：网守已 preventDefault 但输入框恒不挂载）。
+  // 焦点被后续渲染夺走时 DOM 未必再变（移动搜索行展开是 class 变化、
+  // 观察者只看 childList 不触发），所以间隔里同时重试聚焦本身，
+  // 不只重发事件——5000ms 窗口内 250ms 一档共约 20 次重试。
+  const redispatch = window.setInterval(() => {
+    if (recoverFocus()) return
+    window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+  }, 250)
+  const cleanup = () => {
+    observer.disconnect()
+    window.clearInterval(redispatch)
+  }
   observer.observe(document.body, { childList: true, subtree: true })
-  window.setTimeout(() => observer.disconnect(), 5000)
+  recoverFocus()
+  window.setTimeout(cleanup, 5000)
 }
 
 /**

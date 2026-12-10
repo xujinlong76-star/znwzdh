@@ -6,7 +6,7 @@
  * 拆分边界：这里不依赖 React，也不认识 hook；use-home-diy.ts 通过
  * `export * from './home-diy-storage'` 保持既有导入路径可用。
  */
-import type { DisplayFields, LayoutId, SurfaceId } from '@navhub/core'
+import type { DisplayFields, LayoutId, SurfaceId } from '@/lib/display-mode/types'
 import { decodeShareLinkPayload, parseSharePayload } from '@/lib/diy-share-link'
 import type { QuickDialDigit } from '@/lib/number-dial'
 import {

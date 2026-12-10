@@ -174,6 +174,12 @@ export default function MeDataPage() {
     reviewsSkippedInvalid: number
     /** 备份里带本机成长快照：服务端已明确忽略、不回写 */
     growthSnapshotIgnored: boolean
+    /** P1-3：备份里存在但未恢复的字段/域（服务端如实申报，界面逐项展示） */
+    ignoredFields: string[]
+    /** P1-3：LLM 配置已恢复但缺密钥（导出不带密钥，需重新填） */
+    llmConfigNeedsKey: boolean
+    /** P1-3：其余资产域恢复总数（安装/追剧/考试/自定义站点/待找/公开页/场景/快照/价格/工作区等） */
+    otherAssetsImported: number
   } | null>(null)
   // 续导要把同一份备份再发一次，所以原文得留在内存里（不进 state 免得触发重渲染）。
   // T2 起同时落一份到 sessionStorage（会话级）：刷新页面不再丢续导进度，
@@ -332,6 +338,24 @@ export default function MeDataPage() {
           reviewsSkippedInvalid?: number
           /** 备份里带本机成长快照：只作存档，服务端不回写（U-372） */
           growthSnapshotIgnored?: boolean
+          ignoredFields?: string[]
+          llmConfigNeedsKey?: boolean
+          installsImported?: number
+          watchImported?: number
+          examFollowsImported?: number
+          customSitesImported?: number
+          wantedSearchesImported?: number
+          publicPagesImported?: number
+          sceneSubmissionsImported?: number
+          sceneFavoritesImported?: number
+          snapshotsImported?: number
+          snapshotSharesImported?: number
+          sitePricesImported?: number
+          votesImported?: number
+          workspacesRestored?: number
+          crdtRestored?: boolean
+          llmConfigRestored?: boolean
+          authorProfileRestored?: boolean
           error?: string
         }
         if (!res.ok || !data.ok) {
@@ -362,6 +386,25 @@ export default function MeDataPage() {
           reviewsSkippedMissing: Number(data.reviewsSkippedMissing ?? 0),
           reviewsSkippedInvalid: Number(data.reviewsSkippedInvalid ?? 0),
           growthSnapshotIgnored: Boolean(data.growthSnapshotIgnored),
+          ignoredFields: Array.isArray(data.ignoredFields) ? data.ignoredFields.filter((f) => typeof f === 'string') : [],
+          llmConfigNeedsKey: Boolean(data.llmConfigNeedsKey),
+          otherAssetsImported:
+            Number(data.installsImported ?? 0) +
+            Number(data.watchImported ?? 0) +
+            Number(data.examFollowsImported ?? 0) +
+            Number(data.customSitesImported ?? 0) +
+            Number(data.wantedSearchesImported ?? 0) +
+            Number(data.publicPagesImported ?? 0) +
+            Number(data.sceneSubmissionsImported ?? 0) +
+            Number(data.sceneFavoritesImported ?? 0) +
+            Number(data.snapshotsImported ?? 0) +
+            Number(data.snapshotSharesImported ?? 0) +
+            Number(data.sitePricesImported ?? 0) +
+            Number(data.votesImported ?? 0) +
+            Number(data.workspacesRestored ?? 0) +
+            (data.crdtRestored ? 1 : 0) +
+            (data.llmConfigRestored ? 1 : 0) +
+            (data.authorProfileRestored ? 1 : 0),
         }
         setImportResult(result)
         // 续导上下文按结果刷新：导完即清，没导完则更新剩余数与起点（sessionStorage 兜刷新）
@@ -386,6 +429,11 @@ export default function MeDataPage() {
             (result.settingsError ? `；偏好设置未能恢复：${result.settingsError}` : '') +
             (result.backupHistoryTruncated
               ? `；提醒：这份备份在导出时历史就已截断（上限 ${result.historyExportLimit} 条），更早的记录不在文件里`
+              : '') +
+            (result.otherAssetsImported > 0 ? `；其余资产（插件安装、追剧、公开页等）恢复 ${result.otherAssetsImported} 项` : '') +
+            (result.llmConfigNeedsKey ? '；AI 配置已恢复但导出不带密钥，请重新填写 API 密钥' : '') +
+            (result.ignoredFields.length > 0
+              ? `；以下内容未恢复（服务端已申报）：${result.ignoredFields.join('、')}`
               : ''),
           variant: lost > 0 ? 'destructive' : 'default',
         })
@@ -632,6 +680,15 @@ export default function MeDataPage() {
                     : ''}
                   {importResult.growthSnapshotIgnored
                     ? ' · 备份里的本机成长快照只作存档，未写回服务端（成长档案只存在这台设备的浏览器里）'
+                    : ''}
+                  {importResult.otherAssetsImported > 0
+                    ? ` · 其余资产（插件安装、追剧清单、考试关注、自定义站点、待找、公开页、场景、对照快照与分享、价格、工作区、AI 配置、作者档案等）恢复 ${importResult.otherAssetsImported} 项`
+                    : ''}
+                  {importResult.llmConfigNeedsKey
+                    ? ' · AI 配置已恢复但导出文件不带密钥，请到 AI 设置里重新填写 API 密钥'
+                    : ''}
+                  {importResult.ignoredFields.length > 0
+                    ? ` · 以下内容未恢复（服务端如实申报）：${importResult.ignoredFields.join('、')}`
                     : ''}
                 </p>
                 {importResult.nextHistoryOffset !== null && (

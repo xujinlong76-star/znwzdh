@@ -91,7 +91,10 @@ describe('AC-3.1a · NavigationContent：降级 + 空分类时只保留降级条
   const src = stripComments(read(FILE))
 
   it('degradedCatalog 是可选 prop，缺省 false（缺省 = 不渲染）', () => {
-    expect(src).toContain('degradedCatalog?: boolean')
+    // #487（a508c5dd）：NavigationContentProps 类型抽到 navigation-content-support.tsx，
+    // 类型声明改读 support 文件；缺省值与降级块仍在 navigation-content.tsx 里钉。
+    const propsSrc = stripComments(read('src/components/navigation-content-support.tsx'))
+    expect(propsSrc).toContain('degradedCatalog?: boolean')
     expect(src).toMatch(/degradedCatalog\s*=\s*false/)
   })
 

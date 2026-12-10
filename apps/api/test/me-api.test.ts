@@ -224,11 +224,11 @@ describe("/api/me/sessions（T8 会话治理）", () => {
   });
 
   it("设备列表、单设备撤销与注销覆盖 raw / credentials / provider 全部别名", async () => {
-    const created = await ctx.repo.createUserWithPassword({
-      username: "me-alias-sessions",
-      email: "me-alias-sessions@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const created = await ctx.repo.createUserWithPassword(
+      "me-alias-sessions",
+      "me-alias-sessions@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     const rawId = created.user.id;
@@ -293,11 +293,11 @@ describe("/api/me/sessions（T8 会话治理）", () => {
   });
 
   it("check 消费 passwordVersion：旧版本拒绝登记，新版本放行", async () => {
-    const created = await ctx.repo.createUserWithPassword({
-      username: "me-password-version",
-      email: "me-password-version@example.com",
-      password: "S3cret-Passw0rd!",
-    });
+    const created = await ctx.repo.createUserWithPassword(
+      "me-password-version",
+      "me-password-version@example.com",
+      "S3cret-Passw0rd!",
+    );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     const identity = "credentials:" + created.user.id;

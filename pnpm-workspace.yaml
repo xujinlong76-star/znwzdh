@@ -98,8 +98,11 @@ overrides:
   #   保留 CJS 入口，@ts-morph/common 仅用 minimatch(path, pattern)，不碰 11.0 移除的
   #   makeRe/AST/regexp 等 API。3.1.5 不在受影响区间，严禁覆盖。
   #   11.x 分支（eslint ^11.0.5）范围本就放行 11.0.9，这里显式钉死避免锁回落。
-  minimatch@>=10.0.0 <11.0.0: 11.0.9
-  minimatch@>=11.0.0 <12.0.0: 11.0.9
+  #   2026-12-07 再抬到 11.0.10：GHSA-3924-r96c-gp9w / CVE-2026-141514
+  #   （Proto Key 绕过共享 matcher 缓存权重，low），影响 >=11.0.6 <=11.0.9，
+  #   修复版 11.0.10；对应 Dependabot 告警 #75（全仓唯一开放告警）。
+  minimatch@>=10.0.0 <11.0.0: 11.0.10
+  minimatch@>=11.0.0 <12.0.0: 11.0.10
   undici: '>=7.29.1'
   # body-parser <2.4.0 的高危 DoS（生产依赖）：express@5.3.0（经 MCP SDK）仍解析到
   # 2.3.0，而 ci.yml 的 `audit --prod --audit-level high` 因此变红。统一到修复版。

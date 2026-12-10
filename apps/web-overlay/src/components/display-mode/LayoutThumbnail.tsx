@@ -11,7 +11,7 @@
  * 只在缩略图下画成 4 段填充条，不参与布局计算。
  */
 import { cn } from '@/lib/utils'
-import type { LayoutId, SurfaceId } from '@navhub/core'
+import type { LayoutId, SurfaceId } from '@/lib/display-mode/types'
 import { LAYOUT_META } from './display-mode-meta'
 import './layout-thumbnail.css'
 

@@ -379,7 +379,14 @@ function checkBuild() {
   // 所以 resuming 在此等同按需 ISR；其它 compute 值与 ƒ 仍红灯。
   // 注意：resuming 在产物侧放行，不等于 loading.tsx 合法——白名单路由的
   // loading.tsx 回归由 checkSource 的段链拦截（PERF-NEW-01），不在此处兜底。
-  const okCompute = new Set(['initial isr blocking', 'blocking', 'resuming']);
+  // Next 16.5.0 起 compute=dynamic 也属 ISR 族（上游 #101511“区分动态渲染与
+  // 强制预渲染”改了分类口径）：#585（next 16.4.6→16.5.0）实测 7 条动态路由
+  // 全由 blocking/resuming 改标 dynamic，但构建路由表仍为 ◐（部分预渲染）、
+  // 线上 ISR 抽查（--live 二探 s-maxage）在 #585 head 上照样绿灯，缓存语义
+  // 未变。真退化（路由掉出 prerender-manifest）仍由下面的 else 支判
+  // “退化为动态渲染”；源码门禁（缓存语义/无 force-dynamic/无 searchParams/
+  // 无 loading.tsx）与 --live 探查亦不受影响。
+  const okCompute = new Set(['initial isr blocking', 'blocking', 'resuming', 'dynamic']);
   for (const { route } of WHITELIST) {
     const entry = dynamic[route];
     const prerendered = Object.keys(staticRoutes).some((p) => p === route || p.startsWith(`${route}/`));

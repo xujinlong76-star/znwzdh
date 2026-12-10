@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T03:41:51.177Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T03:52:57.599Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2843,7 +2843,7 @@
 | `apps/web-overlay/src/lib/speculative-prerender.ts` | 193 |
 | `apps/web-overlay/src/lib/speculative.ts` | 1601 |
 | `apps/web-overlay/src/lib/speed-dial-order.ts` | 107 |
-| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1147 |
+| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1173 |
 | `apps/web-overlay/src/lib/storage-adapter.ts` | 669 |
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
@@ -3613,7 +3613,7 @@
 | `apps/web-overlay/test/speculative-hash-calc.test.ts` | 43 |
 | `apps/web-overlay/test/spotlight-external-search.test.ts` | 136 |
 | `apps/web-overlay/test/spotlight-video-cover-proxy.test.ts` | 28 |
-| `apps/web-overlay/test/ssrf-connection-pinning.test.ts` | 668 |
+| `apps/web-overlay/test/ssrf-connection-pinning.test.ts` | 679 |
 | `apps/web-overlay/test/ssrf-guard.test.ts` | 59 |
 | `apps/web-overlay/test/ssrf-guarded-stream.test.ts` | 90 |
 | `apps/web-overlay/test/ssrf-hub-proxy-guard.test.ts` | 472 |
@@ -3621,7 +3621,7 @@
 | `apps/web-overlay/test/ssrf-ports-drift.test.ts` | 112 |
 | `apps/web-overlay/test/ssrf-redirect-headers.test.ts` | 56 |
 | `apps/web-overlay/test/ssrf-redirect-policy.test.ts` | 199 |
-| `apps/web-overlay/test/ssrf-safefetch-guard.test.ts` | 120 |
+| `apps/web-overlay/test/ssrf-safefetch-guard.test.ts` | 122 |
 | `apps/web-overlay/test/starter-preset-packs.test.ts` | 489 |
 | `apps/web-overlay/test/stats-honesty.test.ts` | 115 |
 | `apps/web-overlay/test/storage-adapter.test.ts` | 532 |
@@ -4323,7 +4323,7 @@
 | `packages/ai/src/metadata.ts` | 129 |
 | `packages/ai/src/moderation.ts` | 269 |
 | `packages/ai/src/outbound.ts` | 48 |
-| `packages/ai/src/ssrf.ts` | 1897 |
+| `packages/ai/src/ssrf.ts` | 1914 |
 | `packages/ai/src/with-timeout.ts` | 29 |
 | `packages/ai/test/ai.test.ts` | 366 |
 | `packages/ai/test/deadline.test.ts` | 104 |
@@ -4347,7 +4347,7 @@
 | `packages/ai/test/outbound-observer.test.ts` | 173 |
 | `packages/ai/test/outbound-profile.test.ts` | 42 |
 | `packages/ai/test/safe-fetch.test.ts` | 116 |
-| `packages/ai/test/ssrf-connection-pinning.test.ts` | 724 |
+| `packages/ai/test/ssrf-connection-pinning.test.ts` | 727 |
 | `packages/ai/test/ssrf-decode-timeout.test.ts` | 125 |
 | `packages/ai/test/ssrf-dns-resolver.test.ts` | 128 |
 | `packages/ai/test/ssrf-policy.test.ts` | 597 |

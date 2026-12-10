@@ -151,21 +151,23 @@ export function extractManifestUrls(manifest: PluginManifest): string[] {
 
   const payload = manifest.payload as Record<string, unknown> | undefined;
   if (manifest.kind === "site-pack") {
-    const sites = (payload as any)?.sites;
+    const sites = payload?.sites;
     if (Array.isArray(sites)) {
       for (const s of sites) {
-        if (s?.url) urls.push(String(s.url));
-        if (s?.icon) urls.push(String(s.icon));
+        const rec = s !== null && typeof s === "object" ? (s as Record<string, unknown>) : null;
+        if (rec?.url) urls.push(String(rec.url));
+        if (rec?.icon) urls.push(String(rec.icon));
       }
     }
   } else if (manifest.kind === "search-pack") {
-    const engines = (payload as any)?.engines;
+    const engines = payload?.engines;
     if (Array.isArray(engines)) {
       for (const e of engines) {
-        if (e?.searchUrl) {
-          urls.push(String(e.searchUrl).replace(/\{q\}/g, "navhub"));
+        const rec = e !== null && typeof e === "object" ? (e as Record<string, unknown>) : null;
+        if (rec?.searchUrl) {
+          urls.push(String(rec.searchUrl).replace(/\{q\}/g, "navhub"));
         }
-        if (e?.icon) urls.push(String(e.icon));
+        if (rec?.icon) urls.push(String(rec.icon));
       }
     }
   }

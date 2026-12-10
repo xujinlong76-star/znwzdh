@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-vi.mock('@/lib/navhub-api', () => ({ reportClick: vi.fn() }))
+vi.mock('@/lib/navhub-api/search', () => ({ reportClick: vi.fn() }))
 vi.mock('@/lib/offline-recent', () => ({ recordOfflineVisit: vi.fn() }))
 vi.mock('@/lib/identity', () => ({ getIdentity: () => 'test-identity' }))
 

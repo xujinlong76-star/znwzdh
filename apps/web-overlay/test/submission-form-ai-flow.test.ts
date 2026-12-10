@@ -91,7 +91,7 @@ describe('投稿表单 AI 自动流守卫', () => {
 
   it('身份传递：AI 识别与投稿提交都显式带身份（额度按真实身份、投稿可归属）', () => {
     expect(form).toContain("import { getAnonId, getIdentity } from '@/lib/identity'")
-    expect(form).toContain("import { anonHeaders } from '@/lib/navhub-api'")
+    expect(form).toContain("import { anonHeaders } from '@/lib/navhub-api/core'")
     const prefillFetch = form.slice(form.indexOf("fetch('/api/hub/submissions/prefill'"), form.indexOf("fetch('/api/hub/submissions/prefill'") + 520)
     // public 端点用 anonId：有会话代理会用会话身份覆盖，无会话走匿名合池；
     // 不用 getIdentity()，避免登录态过期后的旧 userId 触发 403。

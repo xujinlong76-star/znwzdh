@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T06:44:47.874Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T07:25:28.003Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 576 | 573 | 3 |
+| `apps/api` | 578 | 575 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9608 | 3047 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 359 | 358 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11756** | **5084** | **6671** |
+| **合计** | **11758** | **5086** | **6671** |
 
 ## `根级文件`
 
@@ -126,8 +126,8 @@
 | `apps/api/src/candidate-probe.ts` | 438 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
-| `apps/api/src/config.ts` | 895 |
-| `apps/api/src/context.ts` | 249 |
+| `apps/api/src/config.ts` | 923 |
+| `apps/api/src/context.ts` | 258 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 274 |
@@ -172,7 +172,7 @@
 | `apps/api/src/jobs/tasks/plugin-url-health.task.ts` | 314 |
 | `apps/api/src/jobs/tasks/purge-trash.task.ts` | 46 |
 | `apps/api/src/jobs/tasks/rank-recompute.task.ts` | 70 |
-| `apps/api/src/jobs/tasks/scheduled-backup.task.ts` | 454 |
+| `apps/api/src/jobs/tasks/scheduled-backup.task.ts` | 955 |
 | `apps/api/src/jobs/tasks/screenshot-capture.task.ts` | 100 |
 | `apps/api/src/jobs/tasks/site-self-healing.task.ts` | 61 |
 | `apps/api/src/jobs/tasks/token-audit.task.ts` | 65 |
@@ -265,7 +265,7 @@
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 249 |
 | `apps/api/src/routes/sites.ts` | 1165 |
-| `apps/api/src/routes/stats.ts` | 314 |
+| `apps/api/src/routes/stats.ts` | 340 |
 | `apps/api/src/routes/submissions.ts` | 801 |
 | `apps/api/src/routes/tags.ts` | 213 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
@@ -373,6 +373,7 @@
 | `apps/api/test/backup-envelope-api.test.ts` | 583 |
 | `apps/api/test/backup-envelope-branches.test.ts` | 543 |
 | `apps/api/test/backup-full-coverage.test.ts` | 99 |
+| `apps/api/test/backup-logical-restore-journey.test.ts` | 110 |
 | `apps/api/test/backup-observability.test.ts` | 164 |
 | `apps/api/test/backup-restore-enabled.test.ts` | 61 |
 | `apps/api/test/backup-restore-job.test.ts` | 491 |
@@ -403,7 +404,7 @@
 | `apps/api/test/copilot-rag.test.ts` | 241 |
 | `apps/api/test/copilot-stream.test.ts` | 986 |
 | `apps/api/test/coverage-batch3-enrich-category.test.ts` | 129 |
-| `apps/api/test/coverage-batch3-health-stats.test.ts` | 157 |
+| `apps/api/test/coverage-batch3-health-stats.test.ts` | 280 |
 | `apps/api/test/coverage-batch3-rank-scenes.test.ts` | 280 |
 | `apps/api/test/coverage-batch3-server-auth.test.ts` | 252 |
 | `apps/api/test/coverage-batch3-tokens-audit-storage.test.ts` | 347 |
@@ -452,7 +453,7 @@
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
 | `apps/api/test/fixtures/unbound-read-routes.txt` | 342 |
 | `apps/api/test/fixtures/unbound-write-routes.txt` | 124 |
-| `apps/api/test/fixtures/unverified-write-bindings.txt` | 133 |
+| `apps/api/test/fixtures/unverified-write-bindings.txt` | 134 |
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/healing-proposals.test.ts` | 681 |
@@ -582,6 +583,7 @@
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |
 | `apps/api/test/scenes.test.ts` | 144 |
+| `apps/api/test/scheduled-backup-dual.test.ts` | 443 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
 | `apps/api/test/schema-parity.test.ts` | 207 |
 | `apps/api/test/screenshots.test.ts` | 248 |
@@ -2607,7 +2609,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 446 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 447 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
@@ -2774,7 +2776,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 84 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 98 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4519 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4532 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4406,7 +4408,7 @@
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 75 |
-| `packages/core/src/job-payloads.ts` | 211 |
+| `packages/core/src/job-payloads.ts` | 213 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
 | `packages/core/src/knowledge-graph.ts` | 398 |
@@ -4433,13 +4435,13 @@
 | `packages/core/src/ranking.ts` | 138 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
-| `packages/core/src/rest-responses/bindings.ts` | 424 |
+| `packages/core/src/rest-responses/bindings.ts` | 425 |
 | `packages/core/src/rest-responses/collections.ts` | 51 |
 | `packages/core/src/rest-responses/favorites.ts` | 346 |
 | `packages/core/src/rest-responses/me.ts` | 510 |
 | `packages/core/src/rest-responses/misc.ts` | 317 |
 | `packages/core/src/rest-responses/notifications.ts` | 76 |
-| `packages/core/src/rest-responses/ops.ts` | 134 |
+| `packages/core/src/rest-responses/ops.ts` | 149 |
 | `packages/core/src/rest-responses/plugin-lifecycle.ts` | 221 |
 | `packages/core/src/rest-responses/plugin-market.ts` | 169 |
 | `packages/core/src/rest-responses/public-read.ts` | 93 |

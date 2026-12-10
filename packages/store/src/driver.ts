@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { migrateColumns, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
+import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
+import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin-taps-schema.ts";
 
 /**
  * 数据库驱动抽象。
@@ -392,25 +394,7 @@ CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC);
 
-CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-  next_run_at INTEGER, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  -- 本次执行的耗时（毫秒）。created_at→updated_at 含排队等待，用它算「跑了多久」会把
-  -- 「在队列里等了 3 分钟」也算进执行时间；这一列只记 handler 本身的耗时。
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  -- 每次认领生成；心跳、进度与终态回写必须匹配，隔离被回收后重新认领的执行代次。
-  run_token TEXT,
-  -- 业务幂等键（P14-B）：plugin_audit 用 sha256(slug+排序 URL) 去重；NULL = 不去重。
-  -- 活状态部分唯一索引 jobs_dedupe_live_idx 由 migrateSiteIndexes 在列迁移后创建
-  -- （旧库还没有这一列，DDL 先行会 "no such column" 使整个 exec 失败）。
-  dedupe_key TEXT
-);
-CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
--- 任务历史翻页（P1-7）：与 GET /api/jobs 的 ORDER BY created_at DESC, id DESC 同向
-CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC);
+${JOBS_TABLE_DDL_SQLITE}
 
 CREATE TABLE IF NOT EXISTS idempotency (
   key TEXT PRIMARY KEY, response TEXT, created_at INTEGER NOT NULL
@@ -823,22 +807,7 @@ CREATE TABLE IF NOT EXISTS short_links (
   created_at INTEGER NOT NULL
 );
 
--- 远程插件订阅源（P14-C2）：原 system_states['plugins:taps'] 整包 Blob 拆行级表。
--- url_normalized 唯一约束承担判重；sync_locked_until 是同步行租约（CAS 认领/释放）。
-CREATE TABLE IF NOT EXISTS plugin_taps (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  url TEXT NOT NULL,
-  url_normalized TEXT NOT NULL UNIQUE,
-  description TEXT,
-  enabled INTEGER NOT NULL DEFAULT 1,
-  plugin_count INTEGER NOT NULL DEFAULT 0,
-  last_synced_at INTEGER,
-  sync_locked_until INTEGER,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS plugin_taps_enabled_idx ON plugin_taps(enabled);
+${PLUGIN_TAPS_TABLE_DDL_SQLITE}
 
 CREATE TABLE IF NOT EXISTS site_archives (
   id TEXT PRIMARY KEY,
@@ -1353,20 +1322,7 @@ CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC);
 
-CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
-  next_run_at BIGINT, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  run_token TEXT,
-  -- 业务幂等键（P14-B）：同 SQLite 分支；部分唯一索引由 migrateSiteIndexes 创建。
-  dedupe_key TEXT
-);
-CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
--- 任务历史翻页（P1-7）：与 GET /api/jobs 的 ORDER BY created_at DESC, id DESC 同向
-CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC);
+${JOBS_TABLE_DDL_PG}
 
 CREATE TABLE IF NOT EXISTS idempotency (
   key TEXT PRIMARY KEY, response TEXT, created_at BIGINT NOT NULL
@@ -1779,22 +1735,7 @@ CREATE TABLE IF NOT EXISTS short_links (
   created_at BIGINT NOT NULL
 );
 
--- 远程插件订阅源（P14-C2）：原 system_states['plugins:taps'] 整包 Blob 拆行级表。
--- url_normalized 唯一约束承担判重；sync_locked_until 是同步行租约（CAS 认领/释放）。
-CREATE TABLE IF NOT EXISTS plugin_taps (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  url TEXT NOT NULL,
-  url_normalized TEXT NOT NULL UNIQUE,
-  description TEXT,
-  enabled BOOLEAN NOT NULL DEFAULT TRUE,
-  plugin_count INTEGER NOT NULL DEFAULT 0,
-  last_synced_at BIGINT,
-  sync_locked_until BIGINT,
-  created_at BIGINT NOT NULL,
-  updated_at BIGINT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS plugin_taps_enabled_idx ON plugin_taps(enabled);
+${PLUGIN_TAPS_TABLE_DDL_PG}
 
 CREATE TABLE IF NOT EXISTS site_archives (
   id TEXT PRIMARY KEY,

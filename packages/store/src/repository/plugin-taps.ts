@@ -306,3 +306,73 @@ export async function finishPluginTapSync(
   );
   return changes > 0;
 }
+
+/**
+ * Repository 的插件订阅源（Taps）委托面（P14-C2 接线迁入新结构，巨石棘轮 delta 归零）。
+ *
+ * 与 repository/jobs.ts 的 JobsDelegations 同款：Repository 经 extends 链继承
+ * 本类，对外方法签名与原 repository.ts 内委托逐字一致；方法体仍是本模块同名
+ * 函数的薄委托。`this: Repository` 标注让委托目标的 repo 参数保持完整类型——
+ * 本类本身不持有状态，也不单独实例化。
+ */
+export class PluginTapsDelegations {
+  /* ------------------------- 插件订阅源（Taps） ------------------------- */
+
+  async listPluginTaps(this: Repository): Promise<PluginTapRecord[]> {
+    return listPluginTaps(this);
+  }
+
+  async listEnabledPluginTaps(this: Repository): Promise<PluginTapRecord[]> {
+    return listEnabledPluginTaps(this);
+  }
+
+  async getPluginTap(this: Repository, id: string): Promise<PluginTapRecord | null> {
+    return getPluginTap(this, id);
+  }
+
+  /** 新增订阅源；URL 已存在返回 null（路由层映射冲突） */
+  async createPluginTap(this: Repository, input: {
+    name: string;
+    url: string;
+    description?: string | null;
+  }): Promise<PluginTapRecord | null> {
+    return createPluginTap(this, input);
+  }
+
+  async deletePluginTap(this: Repository, id: string): Promise<boolean> {
+    return deletePluginTap(this, id);
+  }
+
+  /** 认领同步行租约；成功返回到期时刻（CAS 凭证），被占返回 null */
+  async claimPluginTapSync(this: Repository, id: string, leaseMs: number, now = Date.now()): Promise<number | null> {
+    return claimPluginTapSync(this, id, leaseMs, now);
+  }
+
+  async renewPluginTapSync(this: Repository, id: string, leaseExpiry: number, leaseMs: number, now = Date.now()): Promise<number | null> {
+    return renewPluginTapSync(this, id, leaseExpiry, leaseMs, now);
+  }
+
+  async releasePluginTapSync(this: Repository, id: string, leaseExpiry: number): Promise<void> {
+    return releasePluginTapSync(this, id, leaseExpiry);
+  }
+
+  /** 同步收尾写计数并释放租约；租约已易手返回 false */
+  async finishPluginTapSync(
+    this: Repository,
+    id: string,
+    leaseExpiry: number,
+    result: { pluginCount: number; lastSyncedAt: number },
+  ): Promise<boolean> {
+    return finishPluginTapSync(this, id, leaseExpiry, result);
+  }
+
+  /** 存量迁移：system_states['plugins:taps'] Blob → plugin_taps 表（启动/首访双入口） */
+  async migratePluginTapsBlob(this: Repository): Promise<PluginTapMigrationResult> {
+    return migratePluginTapsBlob(this);
+  }
+
+  /** 回滚：从表重建 Blob 写回原 key，供切回旧代码 */
+  async rollbackPluginTapsToBlob(this: Repository): Promise<{ count: number }> {
+    return rollbackPluginTapsToBlob(this);
+  }
+}

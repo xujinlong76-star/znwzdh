@@ -1,4 +1,5 @@
 export * from "./schema.ts";
+export * from "./plugin-taps-table.ts";
 export * from "./driver.ts";
 export * from "./migrate.ts";
 export * from "./migrations/schema-migrations.ts";

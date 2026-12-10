@@ -125,7 +125,8 @@ export async function syncPluginTap(
 
     fetchedCount = pluginList.length;
     const items = pluginList.slice(0, MAX_TAP_IMPORT_ITEMS);
-    truncated = pluginList.length > items.length;
+    // 截断判定与 MAX 上限比（items 是 slice(0, MAX) 的结果，与按条数选源无关）
+    truncated = pluginList.length > MAX_TAP_IMPORT_ITEMS;
 
     // 已存在插件按名字建索引（plugins.name 无唯一约束，同名多行时优先 Tap 来源那条）
     const existingRows = await ctx.repo.raw("SELECT slug, name, version, kind, source FROM plugins");

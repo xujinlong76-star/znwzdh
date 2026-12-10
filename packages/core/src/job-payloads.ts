@@ -132,6 +132,7 @@ export const JobPayloadSchemas = {
 
   // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
   search_ctr_aggregate: z.object({}).strict(),
+
   favorite_ask_backfill: z
     .object({
       userId: z.string().min(1).max(256),

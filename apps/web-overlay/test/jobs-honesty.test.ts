@@ -132,7 +132,7 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief",
     "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh",
     "plugin_url_health", "mcp_audit_reconciliation",
-    // P1-1 1e 新增：CTR 先验聚合（断言按新行为改写，守卫语义不变：全部 kind 有入口）
+    // P1-1 1e 新增 CTR 先验聚合 + main 新增收藏向量回填（断言按合并后新行为改写，守卫语义不变：全部 kind 有入口）
     "search_ctr_aggregate", "favorite_ask_backfill", "screenshot_capture",
   ] as const;
 
@@ -147,7 +147,7 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
   it("23 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
     const keys = kindEntries();
     expect(keys).toEqual([...EXPECTED_KINDS]);
-    expect(keys).toHaveLength(22);
+    expect(keys).toHaveLength(23);
   });
 
   it("backup_restore 不裸入队，改走冷备恢复向导", () => {

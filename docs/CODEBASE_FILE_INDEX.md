@@ -17,7 +17,7 @@
 | `apps/api` | 577 | 574 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9608 | 3047 | 6561 |
+| `apps/web-overlay` | 9609 | 3048 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11758** | **5086** | **6671** |
+| **合计** | **11759** | **5087** | **6671** |
 
 ## `根级文件`
 
@@ -2856,6 +2856,7 @@
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
 | `apps/web-overlay/src/lib/submit-prefill.ts` | 109 |
 | `apps/web-overlay/src/lib/tag-hygiene.ts` | 360 |
+| `apps/web-overlay/src/lib/telemetry-contract.ts` | 39 |
 | `apps/web-overlay/src/lib/telemetry-status.ts` | 77 |
 | `apps/web-overlay/src/lib/theme-bootstrap.ts` | 43 |
 | `apps/web-overlay/src/lib/theme-icon.ts` | 18 |

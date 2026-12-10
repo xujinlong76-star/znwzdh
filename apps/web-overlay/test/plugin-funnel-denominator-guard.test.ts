@@ -237,11 +237,17 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
     expect(offenders, '组件自行 fetch 安装接口会绕开分母').toEqual([]);
   });
 
+  // 词表定义处（telemetry-contract.ts）：kind 名字必须在字典里出现，
+  // 它只定义词表、不发任何事件（内容由 parity 守卫与 core 契约钉死），
+  // 与「组件手工发 click」是两回事，故只在 click 扫描里豁免这一处定义。
+  const isVocabularyDefinition = (p: string) =>
+    p.replace(/\\/g, '/').endsWith('/src/lib/telemetry-contract.ts');
+
   it('组件不再手工发 install/uninstall click（唯一发分母的地方是包装函数）', () => {
     // 扫的是「出现这两个 kind」本身：旧实现把 kind 写在三元表达式里，
     // 只匹配 trackPluginEvent('plugin_install_click' 这种字面首参会漏掉整个三元分支。
     const offenders = files
-      .filter((p) => !isApiWrapper(p))
+      .filter((p) => !isApiWrapper(p) && !isVocabularyDefinition(p))
       .filter((p) => /plugin_(install|uninstall)_click/.test(readFileSync(p, 'utf8')))
       .map((p) => p.replace(/\\/g, '/'));
     expect(offenders, '重复发 click 会让分母翻倍，转化率虚低').toEqual([]);

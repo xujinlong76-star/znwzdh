@@ -5,7 +5,7 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
-import type { TelemetryEventKind, TelemetryEventOutcome } from '@navhub/core'
+import type { TelemetryEventKind, TelemetryEventOutcome } from '../telemetry-contract'
 import { enqueueClickReport, readClickOutbox, removeClickReports } from '../offline-recent'
 import type { ClickOutboxEntry } from '../offline-recent'
 import { readLocalUserSettings } from '../user-settings'

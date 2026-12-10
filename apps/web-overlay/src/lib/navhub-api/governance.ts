@@ -5,7 +5,7 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
-import type { TelemetryEventKind, TelemetryEventOutcome } from '@navhub/core'
+import type { TelemetryEventKind, TelemetryEventOutcome } from '../telemetry-contract'
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
 import { anonHeaders, degrade, getJson, hubUrl, sendJson } from './core'
@@ -157,8 +157,9 @@ export async function createShortLinkForTarget(
 
 /** 插件漏斗埋点：浏览 / 安装点击 / 卸载点击 / 分享（fire-and-forget，不阻塞 UI） */
 export function trackPluginEvent(
-  // kind 词表单源在 core 契约（ADR-0010）：这里只取插件漏斗子集，
-  // 契约里改名/删值会在编译期直接报错，不再靠守卫刮源码兜底
+  // kind 词表与 core 契约逐字对齐（ADR-0010）：客户端走本地镜像
+  // telemetry-contract（vendored 底座不能 import workspace 包），
+  // 两侧相等由 parity 守卫测试钉死；这里只取插件漏斗子集
   kind: Extract<
     TelemetryEventKind,
     'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share'

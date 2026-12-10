@@ -1,6 +1,6 @@
 'use client'
 
-import type { TelemetryEventKind } from '@navhub/core'
+import type { TelemetryEventKind } from './telemetry-contract'
 import { getIdentity } from './identity'
 import { readLocalUserSettings } from './user-settings'
 

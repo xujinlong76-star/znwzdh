@@ -6,8 +6,11 @@
  * 前端类型里有、服务端白名单没有的 kind 会被静默 400 丢弃，守卫测试只能靠
  * 正则刮服务端源码字符串（改名/注释掉一行都发现不了，注释里写个 kind 名还会假绿）。
  * 现在字典与请求体 schema 只在这里定义一次：服务端从这里 import 做校验，
- * 前端从这里 import 类型（编译期单源），OpenAPI 的 requestBody 从同一份
- * schema 生成（REST_SCHEMA_BINDINGS），守卫测试直接 import 契约跑 schema 断言。
+ * OpenAPI 的 requestBody 从同一份 schema 生成（REST_SCHEMA_BINDINGS），
+ * 守卫测试直接 import 契约跑 schema 断言。前端是 vendored 底座、生产镜像
+ * 不含 packages/*，不能直接 import 本文件（vendored-no-workspace-pkg 门禁），
+ * 故客户端在 apps/web-overlay/src/lib/telemetry-contract.ts 持一份逐字镜像，
+ * 两侧相等由 home-diy-vault-telemetry-guard 的 parity 断言机械钉死。
  *
  * 语义与迁移前逐字一致：本文件只是把 telemetry.ts 路由内的定义搬了位置，
  * 不收紧、不放宽任何校验（ADR-0010 不做清单第 2 条）。

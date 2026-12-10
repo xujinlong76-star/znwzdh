@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-10T05:46:21.919Z（--check 比对时忽略本行）
+> 生成时间：2026-12-10T17:36:31.136Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.4.6 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -25,12 +25,12 @@
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 42 | 42 | 0 |
-| `packages/core` | 207 | 207 | 0 |
+| `packages/core` | 209 | 209 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11756** | **5084** | **6671** |
+| **合计** | **11758** | **5086** | **6671** |
 
 ## `根级文件`
 
@@ -269,7 +269,7 @@
 | `apps/api/src/routes/submissions.ts` | 801 |
 | `apps/api/src/routes/tags.ts` | 213 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
-| `apps/api/src/routes/telemetry.ts` | 221 |
+| `apps/api/src/routes/telemetry.ts` | 137 |
 | `apps/api/src/routes/tokens.ts` | 244 |
 | `apps/api/src/routes/trash.ts` | 90 |
 | `apps/api/src/routes/vault.ts` | 281 |
@@ -584,7 +584,7 @@
 | `apps/api/test/scenes.test.ts` | 144 |
 | `apps/api/test/scheduled-backup-dual.test.ts` | 443 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
-| `apps/api/test/schema-parity.test.ts` | 207 |
+| `apps/api/test/schema-parity.test.ts` | 225 |
 | `apps/api/test/screenshots.test.ts` | 248 |
 | `apps/api/test/search-cache-vary.test.ts` | 97 |
 | `apps/api/test/search-conditional-request-telemetry.test.ts` | 171 |
@@ -2534,7 +2534,7 @@
 | `apps/web-overlay/src/lib/display-mode/resolver.ts` | 148 |
 | `apps/web-overlay/src/lib/display-mode/types.ts` | 108 |
 | `apps/web-overlay/src/lib/diy-share-link.ts` | 251 |
-| `apps/web-overlay/src/lib/diy-telemetry.ts` | 67 |
+| `apps/web-overlay/src/lib/diy-telemetry.ts` | 70 |
 | `apps/web-overlay/src/lib/drama-featured.ts` | 194 |
 | `apps/web-overlay/src/lib/drama-search.ts` | 131 |
 | `apps/web-overlay/src/lib/drama-sites.ts` | 196 |
@@ -2710,11 +2710,11 @@
 | `apps/web-overlay/src/lib/navhub-api/core.ts` | 296 |
 | `apps/web-overlay/src/lib/navhub-api/ecosystem.ts` | 260 |
 | `apps/web-overlay/src/lib/navhub-api/favorites.ts` | 668 |
-| `apps/web-overlay/src/lib/navhub-api/governance.ts` | 343 |
+| `apps/web-overlay/src/lib/navhub-api/governance.ts` | 351 |
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 392 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
 | `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 1035 |
-| `apps/web-overlay/src/lib/navhub-api/search.ts` | 300 |
+| `apps/web-overlay/src/lib/navhub-api/search.ts` | 305 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 233 |
 | `apps/web-overlay/src/lib/navhub-api/types.ts` | 132 |
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
@@ -3255,7 +3255,7 @@
 | `apps/web-overlay/test/home-diy-store.test.ts` | 1742 |
 | `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 197 |
 | `apps/web-overlay/test/home-diy-vault-delete-guard.test.ts` | 140 |
-| `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 529 |
+| `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 536 |
 | `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 220 |
 | `apps/web-overlay/test/home-exam-entry.test.ts` | 297 |
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 190 |
@@ -3339,7 +3339,7 @@
 | `apps/web-overlay/test/me-growth-panel-lazy-guard.test.ts` | 74 |
 | `apps/web-overlay/test/me-identity.test.ts` | 37 |
 | `apps/web-overlay/test/me-import-honesty.test.ts` | 178 |
-| `apps/web-overlay/test/me-overview-settings-parity-guard.test.ts` | 291 |
+| `apps/web-overlay/test/me-overview-settings-parity-guard.test.ts` | 285 |
 | `apps/web-overlay/test/me-pages.test.ts` | 197 |
 | `apps/web-overlay/test/me-plugins.test.ts` | 45 |
 | `apps/web-overlay/test/me-redesign-guard.test.ts` | 123 |
@@ -3423,7 +3423,7 @@
 | `apps/web-overlay/test/plugin-detail-structure.test.ts` | 72 |
 | `apps/web-overlay/test/plugin-detail-updated-p3-4.test.ts` | 71 |
 | `apps/web-overlay/test/plugin-fake-features.test.ts` | 168 |
-| `apps/web-overlay/test/plugin-funnel-denominator-guard.test.ts` | 272 |
+| `apps/web-overlay/test/plugin-funnel-denominator-guard.test.ts` | 287 |
 | `apps/web-overlay/test/plugin-import-errors.test.ts` | 63 |
 | `apps/web-overlay/test/plugin-install-modal-selection.test.ts` | 63 |
 | `apps/web-overlay/test/plugin-install-ux.test.ts` | 235 |
@@ -4381,6 +4381,7 @@
 | `packages/core/src/cjk.ts` | 211 |
 | `packages/core/src/client-vector-search.ts` | 218 |
 | `packages/core/src/comparison.ts` | 744 |
+| `packages/core/src/contracts/telemetry.ts` | 131 |
 | `packages/core/src/copilot-frame.ts` | 125 |
 | `packages/core/src/crdt-sync.ts` | 802 |
 | `packages/core/src/deterministic-favicon.ts` | 327 |
@@ -4406,7 +4407,7 @@
 | `packages/core/src/health-sentinel.ts` | 540 |
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
-| `packages/core/src/index.ts` | 75 |
+| `packages/core/src/index.ts` | 76 |
 | `packages/core/src/job-payloads.ts` | 184 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
@@ -4415,7 +4416,7 @@
 | `packages/core/src/linucb.ts` | 568 |
 | `packages/core/src/llm-utils.ts` | 69 |
 | `packages/core/src/mcp-host.ts` | 28 |
-| `packages/core/src/mcp-schemas.ts` | 1085 |
+| `packages/core/src/mcp-schemas.ts` | 1090 |
 | `packages/core/src/modular.ts` | 954 |
 | `packages/core/src/p2p-mesh-sync.ts` | 353 |
 | `packages/core/src/password.ts` | 213 |
@@ -4563,6 +4564,7 @@
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 304 |
 | `packages/core/test/taxonomy-rules.test.ts` | 160 |
+| `packages/core/test/telemetry-contract.test.ts` | 130 |
 | `packages/core/test/term-coverage.test.ts` | 73 |
 | `packages/core/test/types-workspace.test.ts` | 83 |
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |

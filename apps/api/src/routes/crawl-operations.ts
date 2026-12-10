@@ -15,7 +15,6 @@ import { indexSite } from "../index-site.ts";
 import { runModerationEvaluation } from "../crawl-moderation-run.ts";
 import type { AppContext } from "../context.ts";
 import { probeCrawlUrl } from "../crawl-engine.ts";
-import { indexSite } from "../index-site.ts";
 import { recordNewSiteNews } from "../news.ts";
 import { invalidateSnapshotCache } from "../storage.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";

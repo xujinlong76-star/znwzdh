@@ -396,6 +396,32 @@ describe("repairCatalogWithDoc（2026-11-30 短剧分支：分片缺根时整包
     const load = shardLoad(items, false);
     await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
   });
+
+  it("E2E 开关开（NAVHUB_E2E_DISABLE_NAV_DERIVE=1）→ 缺根也不补回（播种是有意单分类）", async () => {
+    const prev = process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+    process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = "1";
+    try {
+      const load = shardLoad([{ id: "reg-short-drama", title: "短剧" }], false);
+      await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+    } finally {
+      if (prev === undefined) delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+      else process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = prev;
+    }
+  });
+
+  it("E2E 开关关 → 缺根照常整包补回（生产行为不变）", async () => {
+    const prev = process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+    delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+    try {
+      const load = shardLoad([{ id: "cat-a", title: "分类A" }], false);
+      const out = await repairCatalogWithDoc(load);
+      expect(out).not.toBe(load);
+      expect(out.data.navigationItems.map((c) => c.id)).toContain("reg-short-drama");
+    } finally {
+      if (prev === undefined) delete process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE;
+      else process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE = prev;
+    }
+  });
 });
 
 describe("路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致）", () => {

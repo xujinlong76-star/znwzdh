@@ -56,6 +56,20 @@ describe("dedupeRankedSites", () => {
     expect(out.map((s) => s.id)).toEqual(["a1", "b1"]);
   });
 
+  it("病态标题（大量 \\t 与标点重复）仍正确归一化去重（ReDoS 守卫）", () => {
+    // CodeQL js/polynomial-redos（PR #615）：标题归一化对不可控输入
+    // 必须线性完成；这里只断言归一化结果正确（与正常标题同名合并），
+    // 完成本身即证明没有多项式回溯卡死。
+    const pathological = `${"\t".repeat(5000)}Devin${"! ".repeat(5000)}`;
+    const out = dedupeRankedSites([
+      site("a1", "Devin", "https://devin.ai/", 9),
+      site("a2", pathological, "https://devin.ai/pricing", 8),
+      site("b1", "「 Codeium 」", "https://codeium.com/", 7),
+      site("b2", "codeium", "https://codeium.com/windsurf", 6),
+    ]);
+    expect(out.map((s) => s.id)).toEqual(["a1", "b1"]);
+  });
+
   it("保持原排序（热度降序输入，输出相对顺序不变）", () => {
     const out = dedupeRankedSites([
       site("c", "丙", "https://c.example.com/", 3),

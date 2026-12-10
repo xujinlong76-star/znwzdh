@@ -168,6 +168,11 @@ export async function loadBriefToday(revalidate = 300): Promise<HubBrief | null>
  * 抛错的 'use cache' 结果），外层 catch 后做一次不缓存的直取重试
  * （hubGetWithRetry 再吸收一枪瞬时抖动）；仍失败才返回 null 给页面
  * 降级壳，但下一次请求会重新直取，不再被失败缓存钉住。
+ *
+ * 调用方约束：抛错的 'use cache' 若在构建期预渲染被填充，会让整个
+ * next build 失败（构建期无中枢，取数必失败）。故 /brief 的数据段与
+ * generateMetadata 先 await connection() 推迟到请求时渲染，缓存只在
+ * 运行时填充（PR #615 E2E 构建失败修复）。
  */
 const BRIEF_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 3600 } as const
 

@@ -151,11 +151,40 @@ export interface RankedSiteLike {
 
 /** 标题归一化：小写、折叠空白、去首尾标点——「Devin」与「 devin 」同名 */
 function normalizeRankedTitle(title: string): string {
-  return String(title ?? "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, "");
+  const lowered = String(title ?? "").toLowerCase();
+  // 线性逐码点扫描，不用正则替换：原 /^[\s\p{P}]+|[\s\p{P}]+$/ 对大量
+  // \t/标点重复串是多项式回溯（CodeQL js/polynomial-redos，PR #615 新
+  // 告警）；标题来自库内站点数据（不可控输入），逐码点判定保证 O(n)。
+  // 语义与原链式 replace 等价：折叠空白串为单个空格、去首尾空白、再剥
+  // 首尾的空白/标点码点。
+  const isSpace = (cp: string): boolean => /\s/u.test(cp);
+  const isStrip = (cp: string): boolean => /[\s\p{P}]/u.test(cp);
+  const collapsed: string[] = [];
+  let pendingSpace = false;
+  for (const cp of lowered) {
+    if (isSpace(cp)) {
+      pendingSpace = collapsed.length > 0;
+      continue;
+    }
+    if (pendingSpace) {
+      collapsed.push(" ");
+      pendingSpace = false;
+    }
+    collapsed.push(cp);
+  }
+  let start = 0;
+  let end = collapsed.length;
+  while (start < end) {
+    const cp = collapsed[start];
+    if (cp === undefined || !isStrip(cp)) break;
+    start++;
+  }
+  while (end > start) {
+    const cp = collapsed[end - 1];
+    if (cp === undefined || !isStrip(cp)) break;
+    end--;
+  }
+  return collapsed.slice(start, end).join("");
 }
 
 /** 主机归一化：小写、剥 www.；不可解析返回 ""（不参与同名判定） */

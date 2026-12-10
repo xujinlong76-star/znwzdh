@@ -420,7 +420,7 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 
 > 本节由 `node scripts/gen-job-kind-matrix.mjs` 从代码生成，勿手写；校验 `node scripts/gen-job-kind-matrix.mjs --check`。
 > 事实源：`apps/api/src/jobs.ts`（JOB_KINDS / DEFAULT_CRON_SCHEDULES / DEFAULT_SCHEDULES / MANUAL_ONLY_KINDS）与 `apps/web-overlay/src/app/admin/jobs/page.tsx`（KIND_CONFIG）。
-> 生成时点 HEAD `b181f4a65`：JOB_KINDS **23** 项；KIND_CONFIG 真实 kind **21** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **2** 项。
+> 生成时点 HEAD `cff22cf95`：JOB_KINDS **24** 项；KIND_CONFIG 真实 kind **22** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **2** 项。
 > `POST /api/jobs` 的入队 scope 见 `apps/api/src/jobs.ts` 的 `jobEnqueueScope()`（backup_restore / purge_trash 为 admin，data_retention apply:true 提级 admin，其余 write）；MCP `run_job` 一律 admin。
 
 | # | kind | 手动触发入口 | 触发路径 | 调度档位（cron / intervalMs） |
@@ -448,6 +448,7 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 | 21 | `plugin_seed_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
 | 22 | `plugin_tap_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
 | 23 | `screenshot_capture` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 24 | `favorite_ask_backfill` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
 
 无 UI 入口的 2 项（由代码比对得出，不是手写清单）：`plugin_seed_sync`、`plugin_tap_sync`。
 <!-- END JOB KIND MATRIX -->

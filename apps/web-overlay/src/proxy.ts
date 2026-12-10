@@ -75,15 +75,17 @@ async function fetchAdminUser(req: NextRequest): Promise<AdminUserLike | null> {
 async function guardAdmin(req: NextRequest): Promise<NextResponse> {
   const user = await fetchAdminUser(req)
 
+  // 回跳地址只用站内相对路径：反代后面 req.url 的 origin 可能是容器内地址
+  // （http://localhost:3000），绝对地址既通不过登录页同源校验，也会丢深层路径。
+  const callbackUrl = `${req.nextUrl.pathname}${req.nextUrl.search}`
+
   if (!user) {
-    const callbackUrl = req.url
     return NextResponse.redirect(
       new URL(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`, req.url),
     )
   }
 
   if (!isAdminAccessAllowed(user)) {
-    const callbackUrl = req.url
     return NextResponse.redirect(
       new URL(
         `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}&error=AccessDenied`,

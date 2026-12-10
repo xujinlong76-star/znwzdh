@@ -139,14 +139,17 @@ function mockRequestConnection(transport: typeof http | typeof https = http) {
         opts: unknown,
         cb: (err: null, address: string, family: number) => void,
       ) => void;
+      // 真实 Node 里响应只会在 lookup→建连之后到达；lookup 现为 nextTick
+      // 延迟回调（防连接同步失败打崩进程），mock 必须在回调里再给响应，
+      // 否则 connected 断言会在建连前读到 undefined。
       lookup(String(options.hostname), {}, (_err, address, family) => {
         connected = { address, family };
+        const res = PassThrough() as PassThrough & { statusCode: number; headers: Record<string, string> };
+        res.statusCode = 200;
+        res.headers = { "content-type": "text/plain" };
+        callback(res);
+        res.end("pinned-ok");
       });
-      const res = PassThrough() as PassThrough & { statusCode: number; headers: Record<string, string> };
-      res.statusCode = 200;
-      res.headers = { "content-type": "text/plain" };
-      callback(res);
-      res.end("pinned-ok");
     });
     return req;
   }) as unknown as typeof http.request);
@@ -368,6 +371,18 @@ describe("连接级 IP pinning", () => {
     } finally {
       await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
     }
+  });
+
+  it("钉扎 IPv6 不可达时以请求失败收尾，不以 socket 未处理 error 打崩进程", async () => {
+    // CI 实锤（PR #580 ISR 门禁）：钉扎地址为不可达 IPv6 时，连接失败的
+    // error 可能只发在 TLSSocket 上而不转发 ClientRequest；socket 无
+    // error 监听会变成 unhandled 'error' 事件直接打崩 API 进程。
+    // 这里断言 safeFetch 以普通请求失败 reject（进程存活到断言处本身即证据）。
+    dns.byHost.set("v6-unreachable.local.test", [{ address: "2001:db8::1", family: 6 }]);
+    await expect(safeFetch("https://v6-unreachable.local.test/", {
+      allowPrivateNetworks: true,
+      timeoutMs: 3000,
+    })).rejects.toBeInstanceOf(Error);
   });
 
   it("总超时不会被持续分包重置", async () => {

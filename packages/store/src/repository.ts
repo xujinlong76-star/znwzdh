@@ -20,6 +20,7 @@ import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { betterAuthSchema } from "./schema.ts";
 import { collectionInPredicate } from "./sql-in.ts";
+import { isWriteStatement } from "./sql-statement.ts";
 import type {
     ApiTokenRecord,
     AuditLogRecord,
@@ -44,6 +45,7 @@ import type {
 } from "./repository/records.ts";
 
 import * as sitesRepo from "./repository/sites.ts";
+import * as sitesBatchRepo from "./repository/sites-batch.ts";
 import * as categoriesRepo from "./repository/categories.ts";
 import * as registrySeedRepo from "./repository/category-registry.ts";
 import * as embeddingsRepo from "./repository/embeddings.ts";
@@ -148,30 +150,6 @@ export { siteKeysetValues, SITE_KEYSET_KEYS, SiteUrlConflictError } from "./repo
 export { jobKeysetValues, JOB_KEYSET_KEYS } from "./repository/jobs.ts";
 export { videoItemKeysetValues, VIDEO_ITEM_KEYSET_KEYS } from "./repository/videos.ts";
 export type { NotificationRecord } from "./repository/notifications.ts";
-/**
- * 语句类型判定：写语句必须走写队列串行化，只读语句走零阻塞读路径。
- *
- * 为什么不能靠方法名区分读写：`runCount`（返回影响行数）与 `raw`（返回行集）
- * 都被写路径复用——例如 `repository/jobs.ts` 用 `raw` 跑
- * `INSERT/UPDATE ... RETURNING`。此前 `runCount`/`raw` 一律走 `read()`
- * （空实现、不加锁），这些写在 SQLite 单连接下会落到他人事务的连接上，
- * 事务回滚即静默丢写；写锁保护对此路径不成立。
- * 这里按 SQL 首关键字路由，杜绝「方法名与闸门语义不符」。
- */
-const WRITE_SQL_RE = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|VACUUM|REINDEX|ANALYZE|TRUNCATE|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|PRAGMA)\b/i;
-const READ_SQL_RE = /^\s*(SELECT|WITH|EXPLAIN|VALUES)\b/i;
-
-/**
- * 是否为写语句。
- *
- * 保守判定：既不是已知写、也不是已知读的一律按**写**处理（串行化，宁慢勿丢）——
- * 漏判一条写的代价是静默数据丢失，误判一条读的代价只是多排一次队。
- */
-function isWriteStatement(sqlText: string): boolean {
-  if (WRITE_SQL_RE.test(sqlText)) return true;
-  return !READ_SQL_RE.test(sqlText);
-}
-
 /**
  * 数据仓储。
  *
@@ -467,6 +445,11 @@ export class Repository {
   async getSite(idOrUrl: string): Promise<Site | null> {
     return sitesRepo.getSite(this, idOrUrl);
   }
+
+  /** P1-4A 批量站点摘要（id→{title,url}）：一条 IN 查询 + 别名兜底，消除列表 N+1。 */
+  async getSiteSummariesByIds(ids: string[]) { return sitesBatchRepo.getSiteSummariesByIds(this, ids); }
+  /** P1-4A 批量启停站点：存在性 IN + 单条 UPDATE，返回成功解析的输入 id 集合。 */
+  async batchSetSitesEnabled(ids: string[], enabled: boolean) { return sitesBatchRepo.batchSetSitesEnabled(this, ids, enabled); }
 
 /** 取已软删的站点；找不到或未删除返回 null。 */
   async getDeletedSite(id: string): Promise<Site | null> {
@@ -959,6 +942,9 @@ async savedPluginEmbeddings(filter?: {
   async audit(entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
     return eventsRepo.audit(this, entry);
   }
+
+  /** P1-4A 存量审计脱敏：apply 必须先经 archive 导出原 diff（脱敏不可逆）。 */
+  async scrubAuditLogDiffs(options: eventsRepo.ScrubAuditLogDiffsOptions = {}) { return eventsRepo.scrubAuditLogDiffs(this, options); }
 
   async listAuditLogs(filter: {
     limit?: number | undefined;
@@ -1533,6 +1519,9 @@ async savedPluginEmbeddings(filter?: {
     return workspaceBlobRepo.getWorkspaceBlob(this, key);
   }
 
+  /** P1-4A 批量取工作区 blob：一条 IN 查询，消除 workspaces 列表 N+1。 */
+  async getWorkspaceBlobs(keys: string[]) { return workspaceBlobRepo.getWorkspaceBlobs(this, keys); }
+
 /** 保存 / 更新工作区 blob（按 key UPSERT）。 */
   async saveWorkspaceBlob(key: string, payload: string): Promise<void> {
     return workspaceBlobRepo.saveWorkspaceBlob(this, key, payload);
@@ -1781,13 +1770,13 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.findBetterAuthUserByIdentity(this, identity);
   }
 
-  async createUserWithPassword(input: { username: string; email: string; password: string }) {
-    return usersRepo.createUserWithPassword(this, input);
+  async createUserWithPassword(username: string, email: string, password: string) {
+    return usersRepo.createUserWithPassword(this, username, email, password);
   }
 
   /** E2E/dev 播种专用特权建号（绕保留名/保留域校验，邮箱预验证）；调用方须已做 env 门控。 */
-  async seedPrivilegedUser(input: { username: string; email: string; password: string }) {
-    return usersRepo.seedPrivilegedUser(this, input);
+  async seedPrivilegedUser(username: string, email: string, password: string) {
+    return usersRepo.seedPrivilegedUser(this, username, email, password);
   }
 
   /** 校验口令登录；返回 null = 用户不存在或密码错误（不区分，防账号枚举） */

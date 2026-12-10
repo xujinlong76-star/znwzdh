@@ -87,9 +87,7 @@ export const SITE_KEYSET_KEYS: KeysetKey[] = [
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */
-export function siteKeysetValues(site: Site): [number, number, number, string] {
-  return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id];
-}
+export function siteKeysetValues(site: Site): [number, number, number, string] { return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id]; }
 
 /**
  * 按过滤条件列站点：支持类目 / 状态 / 来源 / 分面过滤；默认 limit 100、上限 1000。

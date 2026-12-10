@@ -4253,7 +4253,7 @@
 | `e2e/display-mode.spec.ts` | 1109 |
 | `e2e/diy-layout.spec.ts` | 1472 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 517 |
-| `e2e/diy-phase2-bento.spec.ts` | 560 |
+| `e2e/diy-phase2-bento.spec.ts` | 586 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 550 |
 | `e2e/diy-shared-state.spec.ts` | 255 |
 | `e2e/diy-workshop-acceptance.spec.ts` | 886 |

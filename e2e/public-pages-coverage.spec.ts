@@ -23,6 +23,32 @@ let seededCategoryId = '';
 let seededSiteId = '';
 let seededSiteTitle = '';
 
+// 同一分片内其它 spec 先耗尽了建站配额时，种子 POST 会吃 429（CI 实测
+// resetAfterSeconds≈49）。按服务端给的等待时长退避重试，而不是把限流
+// 当种子失败——限流是共享配额的正常状态，不是被测页面的故障。
+async function postWithRateLimitRetry(
+  req: APIRequestContext,
+  url: string,
+  data: Record<string, unknown>,
+): Promise<{ status: number; json: () => Promise<unknown>; text: () => Promise<string> }> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const r = await req.post(url, { data });
+    if (r.status() !== 429) {
+      return { status: r.status(), json: () => r.json(), text: () => r.text() };
+    }
+    const body = (await r.json().catch(() => null)) as {
+      quota?: { retryAfterSeconds?: number; resetAfterSeconds?: number };
+    } | null;
+    const waitSec = Math.min(
+      70,
+      Math.max(5, body?.quota?.retryAfterSeconds ?? body?.quota?.resetAfterSeconds ?? 30),
+    );
+    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000 + 1000));
+  }
+  const last = await req.post(url, { data });
+  return { status: last.status(), json: () => last.json(), text: () => last.text() };
+}
+
 async function seed(req: APIRequestContext): Promise<void> {
   const base = apiBase();
   const catsRes = await req.get(`${base}/api/categories`);
@@ -45,12 +71,12 @@ async function seed(req: APIRequestContext): Promise<void> {
   for (let i = 0; i < SITE_COUNT; i++) {
     const url = `https://e2e-r2-${i}.example.com/`;
     const title = `E2E深扫站点${i}`;
-    const r = await req.post(`${base}/api/sites`, {
-      data: { url, title, description: '深扫轮二 E2E 种子站点', categoryId: seededCategoryId, tags: [TAG] },
+    const r = await postWithRateLimitRetry(req, `${base}/api/sites`, {
+      url, title, description: '深扫轮二 E2E 种子站点', categoryId: seededCategoryId, tags: [TAG],
     });
     // 409 网址已存在也算种子就绪（幂等）
-    expect([201, 409], `建站点失败: ${await r.text()}`).toContain(r.status());
-    if (r.status() === 201 && i === 0) {
+    expect([201, 409], `建站点失败: ${await r.text()}`).toContain(r.status);
+    if (r.status === 201 && i === 0) {
       const site = (await r.json()) as { id: string };
       seededSiteId = site.id;
       seededSiteTitle = title;
@@ -84,6 +110,13 @@ test.describe('深扫轮二：核心公共页覆盖补齐', () => {
   });
 
   test('分类详情页：不存在的分类如实 404，不白屏不 500', async ({ page }) => {
+    // 冷编译/ISR 回退壳首访可能先回 200 壳再收敛到真 404（CI 实测 flaky）：
+    // 先轮询到服务端真 404 再进页断言可见文案，断言强度不变、只去时序抖动。
+    await expect
+      .poll(async () => (await page.request.get('/category/e2e-r2-no-such-category')).status(), {
+        timeout: 60_000,
+      })
+      .toBe(404);
     const res = await page.goto('/category/e2e-r2-no-such-category');
     expect(res?.status()).toBe(404);
     await expect(page.getByText(/404|不存在|未找到/).first()).toBeVisible();
@@ -130,7 +163,8 @@ test.describe('深扫轮二：核心公共页覆盖补齐', () => {
 
   test('简报页 (/brief)：渲染每日简报标题', async ({ page }) => {
     await page.goto('/brief');
-    await expect(page.getByRole('heading', { name: '每日简报' })).toBeVisible({ timeout: 60_000 });
+    // exact：简报不可用时还有 h2「每日简报暂时不可用」，非 exact 会撞 strict mode
+    await expect(page.getByRole('heading', { name: '每日简报', exact: true })).toBeVisible({ timeout: 60_000 });
   });
 
   test('横向对比页 (/compare)：渲染标题', async ({ page }) => {

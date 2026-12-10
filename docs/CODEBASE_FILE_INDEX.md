@@ -3431,9 +3431,9 @@
 | `apps/web-overlay/test/plugin-install-ux.test.ts` | 235 |
 | `apps/web-overlay/test/plugin-kind.test.ts` | 73 |
 | `apps/web-overlay/test/plugin-manifest-parity.test.ts` | 53 |
-| `apps/web-overlay/test/plugin-market-board-batch2.test.ts` | 271 |
+| `apps/web-overlay/test/plugin-market-board-batch2.test.ts` | 279 |
 | `apps/web-overlay/test/plugin-market-categories.test.ts` | 242 |
-| `apps/web-overlay/test/plugin-market-load-failure.test.ts` | 616 |
+| `apps/web-overlay/test/plugin-market-load-failure.test.ts` | 624 |
 | `apps/web-overlay/test/plugin-market-phase2-d-admin.test.ts` | 225 |
 | `apps/web-overlay/test/plugin-market-touch-footer.test.ts` | 155 |
 | `apps/web-overlay/test/plugin-ok-envelope.test.ts` | 41 |
@@ -3505,7 +3505,7 @@
 | `apps/web-overlay/test/search-palette-syntax-hint.test.ts` | 70 |
 | `apps/web-overlay/test/search-palette-undefined-chip.test.ts` | 127 |
 | `apps/web-overlay/test/search-panel.test.ts` | 253 |
-| `apps/web-overlay/test/search-plugin-results.test.ts` | 414 |
+| `apps/web-overlay/test/search-plugin-results.test.ts` | 422 |
 | `apps/web-overlay/test/search-recent-search-chips.test.ts` | 194 |
 | `apps/web-overlay/test/search-rerank.test.ts` | 171 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |

@@ -30,8 +30,10 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   plugin_seed_sync: {},
   plugin_tap_sync: { tapId: "tap-1" },
   mcp_audit_reconciliation: {},
+  favorite_ask_backfill: { userId: "user-1" },
   screenshot_capture: {},
   crawl_sources: {},
+  crawl_moderate: {},
 };
 
 describe("任务 payload 契约", () => {

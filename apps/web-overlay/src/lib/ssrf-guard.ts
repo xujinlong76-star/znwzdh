@@ -397,6 +397,20 @@ export function pinnedLookup(pinned: PinnedAddress): LookupFunction {
   }) as LookupFunction
 }
 
+/**
+ * 延迟一拍的钉扎 lookup（建连路径专用，与 packages/ai/src/ssrf.ts 同口径）：
+ * 同步回调会在 tls.connect 内部立即触发 connect，连接同步失败
+ * （如 IPv6 ENETUNREACH）时 error 发在 TLSSocket 上而 req 的
+ * socket 监听尚未挂上，会以 unhandled 'error' 打崩进程（CI 实锤）。
+ * 延迟到 nextTick 后 socket 先分配、监听先挂上，失败走正常 fail。
+ */
+function deferredPinnedLookup(pinned: PinnedAddress): LookupFunction {
+  const lookup = pinnedLookup(pinned)
+  return ((_hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
+    process.nextTick(() => (lookup as (h: string, o: { all?: boolean }, cb: LookupCallback) => void)(_hostname, options, callback))
+  }) as LookupFunction
+}
+
 const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization'])
 const NO_RESPONSE_BODY_STATUS = new Set([204, 205, 304])
 
@@ -659,9 +673,13 @@ function requestOnce(args: {
       method,
       headers: requestHeaders,
       agent: false,
-      lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
+      lookup: deferredPinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
       ...(isHttps && isIP(hostname) === 0 ? { servername: hostname } : {}),
     }
+    // 钉扎只有一个已校验地址，关 Happy Eyeballs 多路建连（其失败路径会把
+    // error 发在 socket 上不转发 req）。web 侧 @types/node 的 RequestOptions
+    // 未声明该 net 连接项，故以索引赋值绕过字面量检查（运行时 Node 24 支持）。
+    ;(requestOptions as Record<string, unknown>).autoSelectFamily = false
 
     // 收到响应后分流：无体响应直接放行，流式返回 Response，缓冲模式收完体再结算；声明超限直接拦截
     const onResponse = (res: http.IncomingMessage) => {
@@ -717,6 +735,14 @@ function requestOnce(args: {
 
     reqRef.current = isHttps ? https.request(requestOptions, onResponse) : http.request(requestOptions, onResponse)
     const req = reqRef.current
+    // socket 级 error 必须有监听：连接失败可能只发在 socket 上不转发 req，
+    // 无监听会以 unhandled 'error' 打崩进程（与权威层同口径）。
+    req.on('socket', (socket) => {
+      socket.on('error', (error) => {
+        if (incoming) incoming.destroy(error)
+        else fail(error)
+      })
+    })
     req.on('error', (error) => {
       if (incoming) incoming.destroy(error)
       else fail(error)

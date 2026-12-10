@@ -521,6 +521,13 @@ describe("enrich 经 callLlm 治理层：备用池轮换与用量记账", () => 
     expect(calls.length).toBe(upstreamAfterFirst);
   });
 
+  it("ask_collection 不登记响应缓存（流式场景，开缓存须先过 identity 分键守卫）", () => {
+    // P1-1 线A 1a 缓存策略登记：ask 走 callLlmStream，流式不查缓存；
+    // 输入含用户收藏候选块，将来开缓存必须 identity 分键 + 候选块哈希进键，
+    // 且要有「收藏变更不喂旧答案、不同用户不串」的测试——在此之前登记即红。
+    expect(LLM_RESPONSE_CACHE_POLICIES.ask_collection).toBeUndefined();
+  });
+
   it("schema 不合格时保留内容重试（attempt2 温度归零再问一次）", async () => {
     const resolved = pool("enschema", 0);
     let n = 0;

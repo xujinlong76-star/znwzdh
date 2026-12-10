@@ -99,6 +99,16 @@ export interface LlmResponseCachePolicy {
   scope: "shared" | "identity";
 }
 
+/**
+ * ask_collection（问问我的收藏）刻意不在此表登记（P1-1 线A 1a 缓存策略登记）：
+ * 它走 callLlmStream 流式路径，流式调用不查响应缓存（CallLlmStreamOptions
+ * 已在类型层剔除 responseCache）；且输入含用户收藏候选块与备注，是强用户域
+ * 数据。若将来给它开缓存，必须 identity 分键（scope: "identity"）且候选块
+ * 哈希进键——候选块在 system 消息里，llmResponseCacheKey 的 messages 哈希
+ * 天然覆盖，但开缓存前须有测试证明「收藏变更后不喂旧答案、不同用户不串」。
+ * 此登记由 llm-response-cache.test.ts 的守卫锁定：ask_collection 出现在此表
+ * 即红，防无意间给流式场景开缓存。
+ */
 export const LLM_RESPONSE_CACHE_POLICIES: Record<string, LlmResponseCachePolicy> = {
   // 候选站随目录变化，TTL 取下限；需求文本是用户自拟 → identity 分键
   ai_find: { ttlMs: 10 * 60_000, scope: "identity" },

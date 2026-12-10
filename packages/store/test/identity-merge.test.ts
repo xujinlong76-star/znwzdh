@@ -133,3 +133,70 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(await repo.listFavorites(user)).toHaveLength(3);
   });
 });
+
+/**
+ * favorite_ask_embeddings 合并策略（P1-1 向量域补声明）：dedupe-lww 按
+ * (user_id, site_id) 以 updated_at 决胜负。向量是派生数据：目标胜时源行
+ * 删除不残留，源胜时整行搬迁（text_hash 随行走，读路径校验不过会重算），
+ * 源独有行直接改归属。源身份合并后不得残留任何向量行（注销口径同理）。
+ */
+describe("身份合并：favorite_ask_embeddings dedupe-lww", () => {
+  let db: Db;
+  let repo: Repository;
+  const anon = "anon-22222222-2222-2222-2222-222222222222";
+  const user = "github:u-merge-emb";
+  let sTargetWins = "";
+  let sSourceWins = "";
+  let sSourceOnly = "";
+
+  async function putEmbedding(userId: string, siteId: string, textHash: string, updatedAt: number): Promise<void> {
+    await repo.run(
+      "INSERT INTO favorite_ask_embeddings (user_id, site_id, model, dim, vector, text_hash, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [userId, siteId, "test-model", 4, null, textHash, updatedAt],
+    );
+  }
+
+  beforeAll(async () => {
+    db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    repo = new Repository(db);
+    const cat = await repo.createCategory({ title: "向量合并测试" });
+    sTargetWins = (await repo.createSite({ url: "https://emb-1.example.com", title: "E1", categoryId: cat.id })).id;
+    sSourceWins = (await repo.createSite({ url: "https://emb-2.example.com", title: "E2", categoryId: cat.id })).id;
+    sSourceOnly = (await repo.createSite({ url: "https://emb-3.example.com", title: "E3", categoryId: cat.id })).id;
+
+    for (const siteId of [sTargetWins, sSourceWins, sSourceOnly]) {
+      await repo.addFavorite({ userId: anon, siteId });
+    }
+    await repo.addFavorite({ userId: user, siteId: sTargetWins });
+    await repo.addFavorite({ userId: user, siteId: sSourceWins });
+
+    // 冲突一：目标向量较新 → 目标胜；冲突二：源向量较新 → 源胜；源独有 → 直接搬
+    await putEmbedding(user, sTargetWins, "hash-target-new", 2000);
+    await putEmbedding(anon, sTargetWins, "hash-source-old", 1000);
+    await putEmbedding(user, sSourceWins, "hash-target-old", 1500);
+    await putEmbedding(anon, sSourceWins, "hash-source-new", 3000);
+    await putEmbedding(anon, sSourceOnly, "hash-source-only", 1200);
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it("按 updated_at 决胜负搬迁向量，源身份零残留", async () => {
+    const result = await repo.mergeIdentity(anon, user);
+    expect(result.alreadyMerged).toBe(false);
+
+    const rows = await repo.raw(
+      "SELECT site_id, text_hash, updated_at FROM favorite_ask_embeddings WHERE user_id = ? ORDER BY site_id",
+      [user],
+    );
+    const bySite = new Map(rows.map((r) => [String(r.site_id), { hash: String(r.text_hash), at: Number(r.updated_at) }]));
+    expect(bySite.get(sTargetWins)).toEqual({ hash: "hash-target-new", at: 2000 });
+    expect(bySite.get(sSourceWins)).toEqual({ hash: "hash-source-new", at: 3000 });
+    expect(bySite.get(sSourceOnly)).toEqual({ hash: "hash-source-only", at: 1200 });
+    expect(rows).toHaveLength(3);
+
+    const sourceRows = await repo.raw("SELECT COUNT(*) AS c FROM favorite_ask_embeddings WHERE user_id = ?", [anon]);
+    expect(Number(sourceRows[0]?.c ?? 0)).toBe(0);
+  });
+});

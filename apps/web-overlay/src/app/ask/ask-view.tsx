@@ -33,6 +33,7 @@ import {
   loadAskHistory,
   saveAskHistoryEntry,
   streamAskQuestion,
+  type AskAnswerSegment,
   type AskCitationCard,
   type AskFinalBody,
   type AskHistoryEntry,
@@ -128,6 +129,9 @@ export default function AskView({ initialQ }: { initialQ?: string }) {
   const [asking, setAsking] = useState(false)
   const [stage, setStage] = useState<string | null>(null)
   const [result, setResult] = useState<AskFinalBody | null>(null)
+  // 增量草稿：已校验的段渐进渲染；done 到达后以终稿校准覆盖并清空草稿
+  const [draftSegments, setDraftSegments] = useState<AskAnswerSegment[]>([])
+  const [draftCitations, setDraftCitations] = useState<AskCitationCard[]>([])
   const [error, setError] = useState<string | null>(null)
   const [history, setHistory] = useState<AskHistoryEntry[]>([])
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
@@ -161,6 +165,8 @@ export default function AskView({ initialQ }: { initialQ?: string }) {
       setAsking(true)
       setError(null)
       setResult(null)
+      setDraftSegments([])
+      setDraftCitations([])
       setHighlightedId(null)
       setStage(`正在翻你的 ${status?.favoritesCount ?? ''} 条收藏…`)
       try {
@@ -173,7 +179,25 @@ export default function AskView({ initialQ }: { initialQ?: string }) {
               setStage('AI 正在整理答案…')
             }
           },
+          onSegment: (seg) => {
+            setStage('AI 正在整理答案…')
+            setDraftSegments((prev) => {
+              const next = [...prev]
+              next[seg.index] = seg.segment
+              return next
+            })
+            setDraftCitations((prev) => {
+              const merged = [...prev]
+              for (const card of seg.citations) {
+                if (!merged.some((c) => c.siteId === card.siteId)) merged.push(card)
+              }
+              return merged
+            })
+          },
         })
+        // done 校准：终稿覆盖草稿（段序/引用编号以 done 为准）
+        setDraftSegments([])
+        setDraftCitations([])
         setResult(final)
         if (final.ok !== false) {
           const summary =
@@ -190,6 +214,9 @@ export default function AskView({ initialQ }: { initialQ?: string }) {
           }
         }
       } catch (err) {
+        // 失败/中断时草稿作废：没有 done 就没有答案，不拿草稿冒充结果
+        setDraftSegments([])
+        setDraftCitations([])
         if ((err as { name?: string })?.name === 'AbortError') return
         setError(err instanceof Error ? err.message : '提问失败，请重试。')
       } finally {
@@ -299,6 +326,37 @@ export default function AskView({ initialQ }: { initialQ?: string }) {
         <p role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
           {error}
         </p>
+      ) : null}
+
+      {asking && draftSegments.length > 0 ? (
+        <section aria-label="正在生成的回答" aria-live="polite" className="mb-6 space-y-4">
+          {draftSegments.map((seg, i) =>
+            seg ? (
+              <p key={i} className="text-base leading-relaxed">
+                {seg.text}{' '}
+                {seg.citations.map((siteId) => {
+                  const idx = draftCitations.findIndex((c) => c.siteId === siteId)
+                  if (idx < 0) return null
+                  return (
+                    <span
+                      key={siteId}
+                      className="mx-0.5 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded bg-primary/10 px-1 align-super text-xs font-semibold text-primary"
+                    >
+                      [{idx + 1}]
+                    </span>
+                  )
+                })}
+              </p>
+            ) : null,
+          )}
+          {draftCitations.length > 0 ? (
+            <div className="space-y-3">
+              {draftCitations.map((card, i) => (
+                <CitationCard key={card.siteId} card={card} index={i} highlighted={false} />
+              ))}
+            </div>
+          ) : null}
+        </section>
       ) : null}
 
       {result && result.ok !== false ? (

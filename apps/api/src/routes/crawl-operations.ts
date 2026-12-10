@@ -7,9 +7,12 @@ import {
   recordCrawlAiModerationDecision, listCrawlAiModerationDecisions,
   createCrawlModerationGoldCase, listCrawlModerationGoldCases, getCrawlModerationGoldCase,
   annotateCrawlModerationGoldCase, adjudicateCrawlModerationGoldCase, listCrawlModerationGoldAnnotations,
-  listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate, SiteUrlConflictError,
+  claimCrawlModerationGoldCase,
+  listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate,
 } from "@navhub/store";
-import { httpUrl } from "@navhub/core";
+import { canonicalizeUrl, httpUrl } from "@navhub/core";
+import { indexSite } from "../index-site.ts";
+import { runModerationEvaluation } from "../crawl-moderation-run.ts";
 import type { AppContext } from "../context.ts";
 import { probeCrawlUrl } from "../crawl-engine.ts";
 import { indexSite } from "../index-site.ts";
@@ -19,7 +22,7 @@ import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
 import { loadDramaCalendarSnapshot } from "../jobs/tasks/drama-calendar.task.ts";
 import { loadDramaRankingsSnapshot } from "../jobs/tasks/drama-rankings.task.ts";
 import { resolveLlm, llmProviderReady, type LlmSource } from "../llm-config.ts";
-import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
+import { LlmQuotaError, reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { callLlm } from "../llm-usage.ts";
 import {
   loadCrawlAiModerationPolicy,
@@ -352,44 +355,55 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       const current = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
       if (!current) return { kind: "missing" as const };
       if (current.status !== "pending") return { kind: "conflict" as const, status: current.status };
-
-      let createdSite: Awaited<ReturnType<typeof ctx.repo.createSite>> | null = null;
-      if (wantsPublish && resolvedCategoryId) {
-        const siteTitle = (body.data.title ?? current.title ?? new URL(current.url).hostname).trim().slice(0, 200);
-        const siteDesc = (body.data.description ?? current.description ?? "").trim().slice(0, 1000) || undefined;
-        const iconFromEvidence = typeof current.evidence.icon === "string" && current.evidence.icon.trim()
-          ? current.evidence.icon.trim()
-          : undefined;
-        try {
-          createdSite = await ctx.repo.createSite({
-            url: current.url,
-            title: siteTitle,
-            description: siteDesc,
-            iconKey: iconFromEvidence,
-            categoryId: resolvedCategoryId,
-            tags: body.data.tags ?? current.tags,
-            status: "active",
-            enabled: true,
-            source: "crawl",
-          });
-        } catch (err) {
-          if (err instanceof SiteUrlConflictError) {
-            return {
-              kind: "url_conflict" as const,
-              existingSiteId: err.existingSiteId,
-              existingUrl: err.existingUrl,
-            };
+      let siteId: string | null = null;
+      let siteCreated = false;
+      let siteStatus: string | null = null;
+      let createdSite: { id: string; title: string; description: string | null; url: string; categoryId: string } | null = null;
+      if (body.data.decision === "approve") {
+        // 入站与审核同事务：建站/关联/回写 siteId/决策账本任一步失败整单回滚，
+        // 候选保持 pending，不出现「已批准无站」中间态（P1-2 线C）。
+        const urlCheck = httpUrl().safeParse(current.url);
+        if (!urlCheck.success) return { kind: "invalid_url" as const };
+        const canonicalUrl = canonicalizeUrl(urlCheck.data);
+        const existing = await ctx.repo.findSiteByUrl(canonicalUrl);
+        if (existing) {
+          siteId = existing.id; siteStatus = existing.status;
+        } else {
+          // publishToSites 时用审核人选定的目标分类（已在事务外校验存在）；
+          // 否则沿用候选自带分类，无分类落 pending 待运营补分类（公开投影排除 pending）。
+          const category = wantsPublish && resolvedCategoryId
+            ? await ctx.repo.getCategory(resolvedCategoryId)
+            : current.categoryId ? await ctx.repo.getCategory(current.categoryId) : null;
+          const categoryId = category ? category.id : await ctx.repo.ensureUncategorized();
+          const status = category ? "active" as const : "pending" as const;
+          const siteTitle = (body.data.title ?? current.title ?? new URL(canonicalUrl).hostname).trim().slice(0, 200) || canonicalUrl;
+          const siteDesc = (body.data.description ?? current.description ?? "").trim().slice(0, 1000) || undefined;
+          const iconFromEvidence = typeof current.evidence.icon === "string" && current.evidence.icon.trim()
+            ? current.evidence.icon.trim()
+            : undefined;
+          try {
+            const created = await ctx.repo.createSiteWithId({
+              id: randomUUID(), url: canonicalUrl,
+              title: siteTitle,
+              description: siteDesc ?? null, categoryId,
+              iconKey: iconFromEvidence,
+              tags: body.data.tags ?? current.tags, status, source: "crawl",
+            });
+            siteId = created.id; siteCreated = true; siteStatus = created.status;
+            createdSite = { id: created.id, title: created.title, description: created.description ?? null, url: created.url, categoryId };
+          } catch (err) {
+            // 去重守卫竞态（并发入站同 URL）：关联既有站，不重复建站、不整单失败
+            const conflictId = (err as { existingSiteId?: unknown })?.existingSiteId;
+            if (typeof conflictId !== "string" || !conflictId) throw err;
+            const occupant = await ctx.repo.getSite(conflictId);
+            if (!occupant) throw err;
+            siteId = occupant.id; siteStatus = occupant.status;
           }
-          throw err;
         }
       }
-
       const updated = await reviewSiteDiscoveryCandidate(ctx.repo, {
-        id: current.id,
-        status: body.data.decision === "approve" ? "approved" : "rejected",
-        reviewer,
-        siteId: createdSite?.id ?? null,
-        rejectionReason: body.data.decision === "reject" ? body.data.reason : null,
+        id: current.id, status: body.data.decision === "approve" ? "approved" : "rejected",
+        reviewer, siteId, rejectionReason: body.data.decision === "reject" ? body.data.reason : null,
       });
       if (!updated) return { kind: "conflict" as const, status: "changed" };
       // 审核状态与追加式决策账本必须原子提交，避免出现已审核但历史缺失。
@@ -403,49 +417,39 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
         actor: reviewer,
         reasons: body.data.reason ? [body.data.reason] : createdSite ? [`已发布至站点目录 (${createdSite.id})`] : [],
       });
-      return { kind: "ok" as const, candidate: updated, publishedSite: createdSite };
+      return { kind: "ok" as const, candidate: updated, siteId, siteCreated, siteStatus, createdSite, publishedSite: createdSite };
     });
 
     if (result.kind === "missing") { return sendError(reply, 404, undefined, "候选不存在"); }
-    if (result.kind === "url_conflict") {
-      return {
-        ...sendError(reply, 409, "SITE_URL_CONFLICT", "该网址已存在于正式站点目录，无法重复上架"),
-        existingSiteId: result.existingSiteId,
-        existingUrl: result.existingUrl,
-      };
-    }
     if (result.kind === "conflict") { return { ...sendError(reply, 409, undefined, "候选已被其他审核操作处理"), status: result.status }; }
-
-    if (result.publishedSite) {
+    if (result.kind === "invalid_url") { return sendError(reply, 422, undefined, "候选 URL 不是 http(s) 绝对地址，无法入站，候选保持待审核"); }
+    // 向量索引在事务外（与投稿入站同口径）：索引失败不回滚已入库的站点
+    if (result.createdSite) {
       invalidateSnapshotCache();
-      await indexSite(
-        ctx,
-        result.publishedSite.id,
-        result.publishedSite.title,
-        result.publishedSite.description ?? null,
-        result.publishedSite.url,
-      ).catch(() => {
+      await indexSite(ctx, result.createdSite.id, result.createdSite.title, result.createdSite.description, result.createdSite.url).catch(() => {
         // 索引失败不回滚已入库站点，后续 reindex 任务可自愈
       });
       await recordNewSiteNews(ctx, {
-        id: result.publishedSite.id,
-        title: result.publishedSite.title,
-        url: result.publishedSite.url,
-        summary: result.publishedSite.description ?? undefined,
+        id: result.createdSite.id,
+        title: result.createdSite.title,
+        url: result.createdSite.url,
+        summary: result.createdSite.description ?? undefined,
       });
     }
-
     await ctx.repo.audit({
       ip: req.ip,
       actor: reviewer,
       actorKind: req.auth.kind,
-      action: result.publishedSite ? "crawl.candidate_approve_and_publish" : "crawl.candidate_review",
+      action: result.siteCreated ? "crawl.candidate_approve_and_publish" : "crawl.candidate_review",
       target: result.candidate.id,
       diff: {
         decision: body.data.decision,
         reason: body.data.reason ?? null,
         previousStatus: "pending",
-        publishedSiteId: result.publishedSite?.id ?? null,
+        siteId: result.siteId,
+        siteCreated: result.siteCreated,
+        siteStatus: result.siteStatus,
+        publishedSiteId: result.createdSite?.id ?? null,
       },
     });
     return {
@@ -456,14 +460,17 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
         siteId: result.candidate.siteId,
         reviewedAt: result.candidate.reviewedAt,
       },
-      ...(result.publishedSite
+      siteId: result.siteId,
+      siteCreated: result.siteCreated,
+      siteStatus: result.siteStatus,
+      ...(result.createdSite
         ? {
-            publishedSiteId: result.publishedSite.id,
+            publishedSiteId: result.createdSite.id,
             publishedSite: {
-              id: result.publishedSite.id,
-              title: result.publishedSite.title,
-              url: result.publishedSite.url,
-              categoryId: result.publishedSite.categoryId,
+              id: result.createdSite.id,
+              title: result.createdSite.title,
+              url: result.createdSite.url,
+              categoryId: result.createdSite.categoryId,
             },
           }
         : {}),
@@ -693,6 +700,26 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const items=await listCrawlModerationGoldAnnotations(ctx.repo,parsed.data.id);
     return {ok:true,items:items.map(row=>({id:String(row.id),annotatorId:String(row.annotator_id),label:String(row.label),
       risk:Boolean(row.risk),evidence:String(row.evidence),createdAt:Number(row.created_at)}))};
+  });
+
+  app.post("/api/admin/crawl/moderation-gold-cases/:id/claim", {config:{scope:"admin",rateLimit:{max:60,timeWindow:"1 minute"}}}, async(req,reply)=>{
+    const params=z.object({id:z.string().uuid()}).safeParse(req.params??{});
+    if(!params.success){reply.code(400);return {ok:false,error:"样本 ID 无效"};}
+    const actor=String(req.auth.actor??"admin");
+    const result=await claimCrawlModerationGoldCase(ctx.repo,{id:randomUUID(),caseId:params.data.id,annotatorId:actor});
+    if(result.kind==="missing"){reply.code(404);return {ok:false,error:"金标样本不存在"};}
+    if(result.kind==="closed"){reply.code(409);return {ok:false,error:"该样本已完成双标或等待仲裁",status:result.status};}
+    if(result.kind==="duplicate"){reply.code(409);return {ok:false,error:"同一管理员不能对同一样本重复标注"};}
+    if(result.kind==="full"){reply.code(409);return {ok:false,error:"该样本两个标注槽位均已被领取"};}
+    const current=await getCrawlModerationGoldCase(ctx.repo,params.data.id);
+    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_claim",target:params.data.id,
+      diff:{slot:result.assignment.slot,leaseExpiresAt:result.assignment.leaseExpiresAt,reused:result.kind==="already_claimed"}});
+    return {ok:true,assignment:{id:result.assignment.id,slot:result.assignment.slot,leaseExpiresAt:result.assignment.leaseExpiresAt},
+      case: current ? {id:String(current.id),title:current.title==null?null:String(current.title),
+        description:current.description==null?null:String(current.description),
+        category:current.category==null?null:String(current.category),
+        sanitizedExcerpt:current.sanitized_excerpt==null?null:String(current.sanitized_excerpt),
+        status:String(current.status)} : null};
   });
 
   app.post("/api/admin/crawl/moderation-gold-cases/:id/annotations", {config:{scope:"admin",rateLimit:{max:60,timeWindow:"1 minute"}}}, async(req,reply)=>{
@@ -951,6 +978,34 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return {ok:true,id,model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,metrics:evaluation,alerts,createdAt};
   });
 
+
+  app.post("/api/admin/crawl/moderation-evaluate", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
+    const body=z.object({limit:z.number().int().min(1).max(20).optional()}).safeParse(req.body??{});
+    if(!body.success){return sendError(reply, 400, undefined, "评测参数无效");}
+    const actor=String(req.auth.actor??"admin");
+    let result;
+    try {
+      result=await runModerationEvaluation(ctx,{actor,limit:body.data.limit});
+    } catch (err) {
+      if (err instanceof LlmQuotaError) return replyQuotaBlocked(reply, err);
+      throw err;
+    }
+    if(!result){return sendError(reply, 409, undefined, "暂无 gold_ready 金标样本或模型不可用，评测未执行");}
+    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_evaluate",target:result.evaluationId,
+      diff:{model:result.model,sampleSize:result.sampleSize}});
+    const evaluation=(result.metrics.evaluation??{}) as Record<string,unknown>;
+    return {ok:true,evaluationId:result.evaluationId,model:result.model,sampleSize:result.sampleSize,
+      exactMatchRate:evaluation.exactMatchRate??null,coverage:evaluation.coverage??null,
+      riskDetection:evaluation.riskDetection??null};
+  });
+
+  app.post("/api/admin/crawl/moderation-run", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
+    const actor=String(req.auth.actor??"admin");
+    const jobId=await ctx.repo.enqueueJobIfAbsent("crawl_moderate",{trigger:"manual",actor});
+    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_run_enqueue",target:jobId??"already-queued",diff:{}});
+    reply.code(202);
+    return {ok:true,jobId,queued:jobId!==null};
+  });
 
   /* ------------------------- AI 审核策略（管理端） ------------------------- */
   // 前端 /admin/crawl-ops 通过 hub 网关 GET/PUT 本路径；持久化走 system_states KV。

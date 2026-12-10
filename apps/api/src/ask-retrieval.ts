@@ -17,7 +17,8 @@
  * 截断进提示词最多 12 条。召回为 0 时调用方不调模型，直接走「不知道」分支。
  */
 
-import { siteEmbeddingText } from "@navhub/ai";
+import { createHash } from "node:crypto";
+import { normalizeEmbeddingKey, siteEmbeddingText } from "@navhub/ai";
 import { cosineSimilarity } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import type { AskCandidate } from "./ask.ts";
@@ -33,6 +34,9 @@ export { cosineSimilarity };
 export interface AskEmbedder {
   encode(text: string): Promise<Float32Array>;
   encodeBatch(texts: string[]): Promise<Float32Array[]>;
+  /** 模型标识与维度：持久层校验键的一部分；缺失时不走持久层（纯进程内编码）。 */
+  model?: string;
+  dim?: number;
 }
 
 export interface AskRetrieval {
@@ -295,6 +299,116 @@ export async function semanticAskCandidates(
   }
 }
 
+/**
+ * 检索文本哈希：归一化文本（与编码实际输入同口径）的 sha256。
+ * 校验键与编码输入同源——仅空白/大小写差异的备注编辑不误判过期。
+ */
+export function askRetrievalTextHash(candidate: AskCandidate): string {
+  return createHash("sha256").update(normalizeEmbeddingKey(askRetrievalText(candidate))).digest("hex");
+}
+
+/** 单次问答内联编码上限：超出的过期条目本轮不进语义路，交给回填任务补齐。 */
+export const ASK_INLINE_ENCODE_LIMIT = 64;
+
+/**
+ * 语义路（持久层版，P1-1 线A 1b）：优先复用落库向量，冷实例不重复编码。
+ *
+ *  - 按 text_hash + model + dim 三重校验复用 favorite_ask_embeddings；
+ *  - 失配/缺失条目只编码这些条目并同步回写（内联上限 ASK_INLINE_ENCODE_LIMIT，
+ *    超出部分本轮跳过语义并入队回填任务——收藏几千条的用户首问不该被
+ *    全量编码拖住，词法路仍在）；
+ *  - 持久层不与全站 embedding LRU 共享逐出：复用路径根本不进 LRU，
+ *    落库向量不受进程内缓存容量影响；
+ *  - 持久层任何失败（读/写抛错）回落纯编码路径，问答永不因缓存层挂掉；
+ *  - 编码器缺 model/dim（替身/降级）时不走持久层，保持旧行为。
+ */
+export async function semanticAskCandidatesPersisted(
+  ctx: Pick<AppContext, "repo">,
+  identity: string,
+  embed: AskEmbedder | null | undefined,
+  query: string,
+  corpus: readonly AskCandidate[],
+  threshold: number,
+): Promise<{ candidates: AskCandidate[]; available: boolean }> {
+  if (!embed || corpus.length === 0 || !query.trim()) return { candidates: [], available: false };
+  if (!embed.model || !embed.dim) return semanticAskCandidates(embed, query, corpus, threshold);
+  try {
+    const qVec = await embed.encode(query);
+    const persisted = await ctx.repo.getFavoriteAskEmbeddings(identity);
+    const vectors = new Map<string, Float32Array>();
+    const stale: Array<{ candidate: AskCandidate; text: string; textHash: string }> = [];
+    for (const c of corpus) {
+      const textHash = askRetrievalTextHash(c);
+      const row = persisted.get(c.siteId);
+      if (row && row.model === embed.model && row.dim === embed.dim && row.textHash === textHash && row.vector.length === embed.dim) {
+        vectors.set(c.siteId, row.vector);
+      } else {
+        stale.push({ candidate: c, text: askRetrievalText(c), textHash });
+      }
+    }
+    const inline = stale.slice(0, ASK_INLINE_ENCODE_LIMIT);
+    if (inline.length > 0) {
+      const vecs = await embed.encodeBatch(inline.map((s) => s.text));
+      const records: Array<{ siteId: string; model: string; vector: Float32Array; textHash: string }> = [];
+      for (let i = 0; i < inline.length; i += 1) {
+        const vec = vecs[i];
+        if (!vec) continue;
+        vectors.set(inline[i]!.candidate.siteId, vec);
+        records.push({
+          siteId: inline[i]!.candidate.siteId,
+          model: embed.model,
+          vector: vec,
+          textHash: inline[i]!.textHash,
+        });
+      }
+      await ctx.repo.saveFavoriteAskEmbeddingsBatch(identity, records);
+    }
+    if (stale.length > inline.length) {
+      // 超出内联上限的过期条目：入队回填（单飞、限速在任务侧），本轮语义路先缺席
+      await enqueueFavoriteAskBackfill(ctx, identity).catch(() => {
+        // 入队失败不拖垮问答：下次提问会再试
+      });
+    }
+    const scored: Array<AskCandidate & { similarity: number }> = [];
+    for (const c of corpus) {
+      const vec = vectors.get(c.siteId);
+      if (!vec) continue;
+      const sim = cosineSimilarity(qVec, vec);
+      if (sim >= threshold) scored.push({ ...c, similarity: sim });
+    }
+    scored.sort((a, b) => b.similarity - a.similarity || b.createdAt - a.createdAt);
+    return { candidates: scored.slice(0, SEMANTIC_POOL), available: true };
+  } catch {
+    // 持久层失败回落纯编码：宁可多编码一次，也不让问答挂在缓存层上
+    return semanticAskCandidates(embed, query, corpus, threshold);
+  }
+}
+
+/**
+ * 入队收藏向量回填任务（单飞：同用户已有未终态回填任务时跳过）。
+ *
+ * enqueueJobIfAbsent 只按 kind 去重，这里按 payload 的 userId 查重：
+ * 不同用户的回填互不阻塞，同用户并发提问只投一条。
+ */
+export async function enqueueFavoriteAskBackfill(
+  ctx: Pick<AppContext, "repo">,
+  identity: string,
+): Promise<string | null> {
+  const live = await ctx.repo.raw(
+    "SELECT payload FROM jobs WHERE kind = ? AND status IN ('pending', 'running', 'retrying', 'cancelling')",
+    ["favorite_ask_backfill"],
+  );
+  for (const row of live) {
+    try {
+      const payload = JSON.parse(String(row.payload ?? "{}")) as { userId?: unknown };
+      if (payload.userId === identity) return null;
+    } catch {
+      // 坏 payload 不参与查重，继续
+    }
+  }
+  return ctx.repo.enqueueJob("favorite_ask_backfill", { userId: identity });
+}
+
 /** 两路合并：词法优先、语义相似度次之、收藏时间新者次之；去重后截断到 12 条。 */
 export function mergeAskCandidates(
   lexical: readonly AskCandidate[],
@@ -353,16 +467,7 @@ export async function retrieveAskCandidates(
   const hasLexical = lexical.length > 0;
   const threshold = hasLexical ? 0.4 : 0.55;
   const embed = opts.embed !== undefined ? opts.embed : ctx.embedding;
-  let precomputed: Map<string, Float32Array> | undefined;
-  if (embed && corpus.length > 0 && typeof ctx.repo.getEmbeddingsBySiteIds === "function") {
-    const reusableIds = corpus
-      .filter((c) => !(c.note && c.note.trim()) && !(c.tags && c.tags.length > 0))
-      .map((c) => c.siteId);
-    if (reusableIds.length > 0) {
-      precomputed = await ctx.repo.getEmbeddingsBySiteIds(reusableIds).catch(() => undefined);
-    }
-  }
-  const semantic = await semanticAskCandidates(embed, effectiveQuery, corpus, threshold, precomputed);
+  const semantic = await semanticAskCandidatesPersisted(ctx, identity, embed, effectiveQuery, corpus, threshold);
 
   const candidates = mergeAskCandidates(lexical, semantic.candidates);
   // 「最接近」卡片的两档来源（不要混成一档）：

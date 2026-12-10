@@ -10,19 +10,21 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
-  runAutonomousHealing,
+  diagnoseBrokenCause,
   httpUrl,
   SiteAuditApplyInput,
   resolveWaybackHealTarget,
   buildWaybackSaveUrl,
   normalizeTargetUrl,
   parseWaybackAvailabilityResponse,
+  type BrokenDiagnosis,
   type WaybackSnapshotInfo,
   type SiteHealthAuditSummary,
   type SiteHealthAuditIssue,
 } from "@navhub/core";
 import { guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
+import { sweepHealingProposals, type HealingProposalEvidence } from "../healing-proposals.ts";
 import { llmProviderReady, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
@@ -36,140 +38,145 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
   const ctx = opts.ctx;
 
   /**
+   * 报告组装（report 与 scan 共用同一口径）：
+   *  - 总数/健康分走单聚合（siteHealthTotals），不再 listSites(limit) 截断后数数组
+   *    ——旧实现 limit 500/100 把 6,677 站截成 500，broken 计数与健康分全是假的；
+   *  - issues 读落库提案（真证据），不再现算 runAutonomousHealing（通配 URL 恒真、
+   *    peers 未探活）；提案对应站已非 broken 的顺手置 expired 不再展示；
+   *  - broken 但暂无提案的站以占位 issue 出现（autoResolvable=false），并触发
+   *    sweep 补生成——运营看到的是「待生成」而不是「没有问题」。
+   * 归档站不计入（运营已决定不要了，见旧注释口径，聚合 WHERE 已排除）。
+   */
+  const ISSUES_RETURN_LIMIT = 1000;
+  const buildAuditSummary = async (): Promise<SiteHealthAuditSummary> => {
+    const totals = await ctx.repo.siteHealthTotals();
+    const { items: proposals, total: proposalTotal } = await ctx.repo.listHealingProposals({
+      status: "pending",
+      limit: ISSUES_RETURN_LIMIT,
+    });
+    const siteById = await ctx.repo.getSitesByIds(proposals.map((p) => p.siteId));
+
+    const issues: SiteHealthAuditIssue[] = [];
+    for (const proposal of proposals) {
+      const site = siteById.get(proposal.siteId);
+      if (!site || site.status !== "broken") {
+        // 提案生成后站点已恢复/被删：提案随之失效，不再展示僵尸提案
+        if (site) await ctx.repo.expireHealingProposalsForSite(site.id);
+        continue;
+      }
+      const evidence = (proposal.evidence ?? {}) as Partial<HealingProposalEvidence>;
+      const diagnosis: BrokenDiagnosis =
+        evidence.diagnosis ?? diagnoseBrokenCause(site.health?.httpStatus, site.health?.error ?? undefined);
+      issues.push({
+        siteId: site.id,
+        url: site.url,
+        title: site.title,
+        status: site.status as SiteHealthAuditIssue["status"],
+        cause: diagnosis.cause,
+        severity: diagnosis.severity,
+        description: diagnosis.description,
+        diagnosedAt: proposal.updatedAt,
+        // 只有真快照提案才给 waybackRecoveryUrl；通配拼接 URL 永不出现
+        waybackRecoveryUrl: proposal.kind === "wayback" ? (proposal.targetUrl ?? undefined) : undefined,
+        suggestedReplacements: (evidence.alternatives ?? []).map((alt) => ({
+          id: alt.id,
+          title: alt.title,
+          url: alt.url,
+          reason: alt.grade === "verified" ? alt.reason : `${alt.reason}（实测档位 ${alt.grade}，未验证）`,
+          matchScore: alt.matchScore,
+        })),
+        recommendedAction:
+          proposal.kind === "wayback"
+            ? "wayback_fallback"
+            : proposal.kind === "replacement"
+              ? "redirect_to_alternative"
+              : "archive_and_notify",
+        autoResolvable: proposal.kind !== "archive",
+        proposalId: proposal.id,
+        proposalKind: proposal.kind,
+        proposalEvidence: {
+          snapshotTimestamp: evidence.snapshotTimestamp,
+          snapshotStatus: evidence.snapshotStatus,
+          probeGrade: evidence.probeGrade,
+          probeReason: evidence.probeReason,
+          saveUrl: evidence.saveUrl,
+          consecutiveFailures: evidence.consecutiveFailures,
+        },
+      });
+    }
+
+    // broken 无提案占位（上限与提案共用一个返回预算；总数另行如实上报）
+    const missing = await ctx.repo.listBrokenSitesWithoutProposal(ISSUES_RETURN_LIMIT);
+    if (missing.length > 0) {
+      // 触发 sweep 补生成（去重入队）；report 本身只读，不等生成完成
+      await ctx.repo.enqueueJobIfAbsent("site_self_healing", { sweep: true }).catch(() => {
+        // 入队失败不阻断报告：每日 sweep 排期兜底
+      });
+    }
+    const placeholderById = await ctx.repo.getSitesByIds(missing.map((m) => m.id));
+    for (const candidate of missing) {
+      if (issues.length >= ISSUES_RETURN_LIMIT) break;
+      const site = placeholderById.get(candidate.id);
+      if (!site) continue;
+      const diagnosis = diagnoseBrokenCause(site.health?.httpStatus, site.health?.error ?? undefined);
+      issues.push({
+        siteId: site.id,
+        url: site.url,
+        title: site.title,
+        status: site.status as SiteHealthAuditIssue["status"],
+        cause: diagnosis.cause,
+        severity: diagnosis.severity,
+        description: diagnosis.description,
+        diagnosedAt: site.health?.lastCheckedAt ?? Date.now(),
+        suggestedReplacements: [],
+        recommendedAction: "archive_and_notify",
+        autoResolvable: false,
+      });
+    }
+
+    const issuesTotal = proposalTotal + missing.length;
+    const healthScore =
+      totals.totalLive === 0 ? 100 : Math.round((totals.activeCount / totals.totalLive) * 100);
+    return {
+      scannedAt: Date.now(),
+      totalSites: totals.totalLive,
+      activeCount: totals.activeCount,
+      brokenCount: totals.brokenCount,
+      healthScore,
+      issues,
+      issuesTotal,
+      issuesTruncated: issuesTotal > issues.length,
+    };
+  };
+
+  /**
    * 1. 获取全站健康度评分与自愈提案
    */
   app.get("/api/admin/audit/report", { config: { scope: "read" } }, async () => {
-    // P1-7（2026-12-09 全站扫描）：原 limit:500 硬截断，6962 站漏检 93%。
-    // 分页循环取全量（listSites 默认 limit 100、上限 1000，用 offset 逐页拼齐）。
-    const allSites: Awaited<ReturnType<typeof ctx.repo.listSites>> = [];
-    for (let offset = 0; ; offset += 1000) {
-      const page = await ctx.repo.listSites({ limit: 1000, offset });
-      if (page.length === 0) break;
-      allSites.push(...page);
-      if (page.length < 1000) break;
-    }
-    // 归档 = 运营已经决定不要了（dismiss、或平替到站内既有条目）：它既不该继续占着
-    // 「待治愈」，也不该把健康分永久压住。此前把 archived 也算作异常，导致 dismiss
-    // 点了等于没点、健康分永远上不去。
-    const sites = allSites.filter((s) => s.status !== "archived");
-    const totalSites = sites.length;
-    const activeSites = sites.filter((s) => s.status === "active");
-    const brokenSites = sites.filter((s) => s.status === "broken");
-
-    const issues: SiteHealthAuditIssue[] = [];
-
-    for (const site of brokenSites) {
-      const peers = sites.filter(
-        (p) => p.categoryId === site.categoryId && p.id !== site.id && p.status === "active"
-      );
-      const healing = runAutonomousHealing({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        categoryId: site.categoryId,
-        tags: site.tags,
-        availablePeers: peers,
-      });
-
-      issues.push({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        status: site.status as any,
-        cause: healing.diagnosis.cause,
-        severity: healing.diagnosis.severity,
-        description: healing.diagnosis.description,
-        diagnosedAt: healing.diagnosedAt,
-        waybackRecoveryUrl: healing.waybackFallbackUrl,
-        suggestedReplacements: healing.suggestedReplacements,
-        recommendedAction: healing.recommendedAction,
-        autoResolvable: healing.autoResolvable,
-      });
-    }
-
-    const healthScore = totalSites === 0 ? 100 : Math.round((activeSites.length / totalSites) * 100);
-
-    const summary: SiteHealthAuditSummary = {
-      scannedAt: Date.now(),
-      totalSites,
-      activeCount: activeSites.length,
-      brokenCount: brokenSites.length,
-      healthScore,
-      issues,
-    };
-
-    return { ok: true, summary };
+    return { ok: true, summary: await buildAuditSummary() };
   });
 
   /**
-   * 2. 触发一次站点自治巡检
+   * 2. 触发一次站点自治巡检：当场为无提案 broken 站生成提案（inline sweep），
+   * 再按同一口径返回报告。生成上限 50 站/次，避免单请求无限外呼。
    */
   app.post("/api/admin/audit/scan", { config: { scope: "write" } }, async (req) => {
-    // P1-7：同 report 口径，分页取全量（原 limit:100 漏检 99%）。
-    const allSites: Awaited<ReturnType<typeof ctx.repo.listSites>> = [];
-    for (let offset = 0; ; offset += 1000) {
-      const page = await ctx.repo.listSites({ limit: 1000, offset });
-      if (page.length === 0) break;
-      allSites.push(...page);
-      if (page.length < 1000) break;
-    }
-    // 与报告同一口径：已归档的不参与巡检（见 GET /api/admin/audit/report 的说明）
-    const sites = allSites.filter((s) => s.status !== "archived");
-    const totalSites = sites.length;
-    const activeSites = sites.filter((s) => s.status === "active");
-    const brokenSites = sites.filter((s) => s.status === "broken");
-
-    const issues: SiteHealthAuditIssue[] = [];
-    for (const site of brokenSites) {
-      const peers = sites.filter(
-        (p) => p.categoryId === site.categoryId && p.id !== site.id && p.status === "active"
-      );
-      const healing = runAutonomousHealing({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        categoryId: site.categoryId,
-        tags: site.tags,
-        availablePeers: peers,
-      });
-
-      issues.push({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        status: site.status as any,
-        cause: healing.diagnosis.cause,
-        severity: healing.diagnosis.severity,
-        description: healing.diagnosis.description,
-        diagnosedAt: healing.diagnosedAt,
-        waybackRecoveryUrl: healing.waybackFallbackUrl,
-        suggestedReplacements: healing.suggestedReplacements,
-        recommendedAction: healing.recommendedAction,
-        autoResolvable: healing.autoResolvable,
-      });
-    }
+    const sweep = await sweepHealingProposals(ctx, { mode: "inline", limit: 50 });
+    const summary = await buildAuditSummary();
 
     await ctx.repo.audit({
       ip: req.ip,
       actor: req.auth.actor,
       actorKind: req.auth.kind,
       action: "audit.site_health_scan",
-      diff: { totalSites, brokenFound: brokenSites.length },
+      diff: { totalSites: summary.totalSites, brokenFound: summary.brokenCount, proposalsGenerated: sweep.generated },
     });
-
-    const healthScore = totalSites === 0 ? 100 : Math.round((activeSites.length / totalSites) * 100);
 
     return {
       ok: true,
-      scanned: totalSites,
-      summary: {
-        scannedAt: Date.now(),
-        totalSites,
-        activeCount: activeSites.length,
-        brokenCount: brokenSites.length,
-        healthScore,
-        issues,
-      },
+      scanned: summary.totalSites,
+      generated: sweep.generated,
+      summary,
     };
   });
 
@@ -183,23 +190,70 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
-    const { siteId, action, targetUrl, targetTitle } = body.data;
+    const { siteId, action, targetUrl, targetTitle, proposalId } = body.data;
     const site = await ctx.repo.getSite(siteId);
     if (!site) {
       return sendError(reply, 404, undefined, "站点不存在");
     }
 
     if (action === "dismiss") {
-      // 仅标记归档或已审校
-      await ctx.repo.updateSite(site.id, { status: "archived" });
+      // 驳回提案 ≠ 归档站点（P1-2 线C）：dismiss 只裁决提案，站点保持 broken
+      // 可见；旧实现把 dismiss 做成 archive，「不想采纳这个建议」被误读成
+      // 「这个站不要了」。被驳回的同一 URL 不再生（仓储层按 evidence.siteUrl
+      // 屏障），站点 URL 变化或下一次 sweep 前的巡检恢复都会让裁决失效。
+      let resolved = await ctx.repo.resolveHealingProposal({
+        siteId: site.id,
+        id: proposalId,
+        status: "dismissed",
+        actor: req.auth.actor,
+      });
+      if (!resolved) {
+        // 尚无提案就 dismiss（运营在提案生成前先点了「别再烦我」）：落一条
+        // dismissed 提案作为裁决记录，否则占位 issue 会立刻把该站带回来。
+        const created = await ctx.repo.upsertHealingProposal({
+          siteId: site.id,
+          kind: "archive",
+          targetUrl: null,
+          targetTitle: null,
+          evidence: { siteUrl: site.url, dismissedWithoutProposal: true },
+        });
+        resolved = await ctx.repo.resolveHealingProposal({
+          siteId: site.id,
+          id: created.id,
+          status: "dismissed",
+          actor: req.auth.actor,
+        });
+      }
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
         actorKind: req.auth.kind,
         action: "audit.site_dismiss",
         target: site.id,
+        diff: { proposalId: resolved?.id ?? proposalId ?? null },
       });
-      return { ok: true, action: "dismiss", siteId: site.id };
+      return { ok: true, action: "dismiss", siteId: site.id, proposal: resolved };
+    }
+
+    if (action === "archive") {
+      // 采纳 archive 提案（无真快照、无 verified 平替）：归档站点 + 提案 adopted。
+      // 这是运营对「这个站确实不要了」的明确裁决，与 dismiss 严格区分。
+      await ctx.repo.updateSite(site.id, { status: "archived" });
+      const resolved = await ctx.repo.resolveHealingProposal({
+        siteId: site.id,
+        id: proposalId,
+        status: "adopted",
+        actor: req.auth.actor,
+      });
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: req.auth.actor,
+        actorKind: req.auth.kind,
+        action: "audit.site_archive",
+        target: site.id,
+        diff: { proposalId: resolved?.id ?? proposalId ?? null },
+      });
+      return { ok: true, action: "archive", siteId: site.id, proposal: resolved };
     }
 
     /**
@@ -225,6 +279,7 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       if (alreadyWayback) {
         // 幂等：URL 已经是快照地址，重复 apply 不得再套一层归档
+        await ctx.repo.resolveHealingProposal({ siteId: site.id, id: proposalId, status: "adopted", actor: req.auth.actor });
         const updated = site.status === "active" ? site : await ctx.repo.updateSite(site.id, { status: "active" });
         if (updated && site.status !== "active") {
           await ctx.repo.audit({
@@ -253,6 +308,12 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const healTarget = resolveWaybackHealTarget(snapshot, cleanUrl);
       if (!healTarget.healed) {
+        // 提案生成时有快照、采纳时查不到（快照被删/证据过期）：旧提案失效，
+        // 入队按最新证据重新生成（可能降级为平替/archive 提案）
+        await ctx.repo.expireHealingProposalsForSite(site.id);
+        await ctx.repo.enqueueJob("site_self_healing", { siteId: site.id }).catch(() => {
+          // 入队失败由每日 sweep 兜底，不阻断本次响应
+        });
         return {
           ok: true,
           action,
@@ -322,6 +383,7 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           };
         }
         await ctx.repo.updateSite(site.id, { status: "archived" });
+        await ctx.repo.resolveHealingProposal({ siteId: site.id, id: proposalId, status: "adopted", actor: req.auth.actor });
         await ctx.repo.audit({
           ip: req.ip,
           actor: req.auth.actor,
@@ -332,6 +394,7 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             before: { url: site.url, status: site.status },
             archivedFor: { siteId: occupant.id, url: occupant.url, title: occupant.title },
             action,
+            proposalId: proposalId ?? null,
           },
         });
         return {
@@ -346,6 +409,8 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
     const updated = await ctx.repo.updateSite(site.id, updates);
     if (updated) {
+      // 采纳成功：提案置 adopted（提案证据与写前验证结论一并进审计）
+      await ctx.repo.resolveHealingProposal({ siteId: site.id, id: proposalId, status: "adopted", actor: req.auth.actor });
       await indexSite(ctx, updated.id, updated.title, updated.description ?? null, updated.url);
       await ctx.repo.audit({
         ip: req.ip,
@@ -353,7 +418,7 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         actorKind: req.auth.kind,
         action: "audit.site_healed",
         target: site.id,
-        diff: { before: { url: site.url, status: site.status }, after: updates, action, verification },
+        diff: { before: { url: site.url, status: site.status }, after: updates, action, verification, proposalId: proposalId ?? null },
       });
     }
 

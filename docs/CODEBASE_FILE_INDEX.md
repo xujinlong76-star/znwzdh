@@ -14,23 +14,23 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 577 | 574 | 3 |
+| `apps/api` | 578 | 575 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9608 | 3047 | 6561 |
+| `apps/web-overlay` | 9609 | 3048 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
 | `docs` | 195 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
-| `packages/ai` | 42 | 42 | 0 |
+| `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 358 | 357 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11756** | **5084** | **6671** |
+| **合计** | **11759** | **5087** | **6671** |
 
 ## `根级文件`
 
@@ -464,7 +464,7 @@
 | `apps/api/test/health-layered-probe.test.ts` | 221 |
 | `apps/api/test/health-patrol-dns.test.ts` | 144 |
 | `apps/api/test/health-threshold.test.ts` | 145 |
-| `apps/api/test/health-tls-unverified.test.ts` | 220 |
+| `apps/api/test/health-tls-unverified.test.ts` | 175 |
 | `apps/api/test/hotlist-brief.test.ts` | 430 |
 | `apps/api/test/hotlist-refresh-task.test.ts` | 77 |
 | `apps/api/test/hotlist-refresh.test.ts` | 196 |
@@ -611,6 +611,7 @@
 | `apps/api/test/seed-ecosystem-relations.test.ts` | 306 |
 | `apps/api/test/seed-homepage-p3-3.test.ts` | 78 |
 | `apps/api/test/seed-plugins.test.ts` | 664 |
+| `apps/api/test/self-signed-cert.ts` | 162 |
 | `apps/api/test/semantic-api.test.ts` | 261 |
 | `apps/api/test/server-coverage.test.ts` | 88 |
 | `apps/api/test/silent-catch-guard.test.ts` | 366 |
@@ -3511,6 +3512,7 @@
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
 | `apps/web-overlay/test/secure-random.test.ts` | 111 |
 | `apps/web-overlay/test/security-headers.test.ts` | 224 |
+| `apps/web-overlay/test/self-signed-cert.ts` | 162 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 197 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 104 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
@@ -3620,7 +3622,7 @@
 | `apps/web-overlay/test/speculative-hash-calc.test.ts` | 43 |
 | `apps/web-overlay/test/spotlight-external-search.test.ts` | 136 |
 | `apps/web-overlay/test/spotlight-video-cover-proxy.test.ts` | 28 |
-| `apps/web-overlay/test/ssrf-connection-pinning.test.ts` | 679 |
+| `apps/web-overlay/test/ssrf-connection-pinning.test.ts` | 618 |
 | `apps/web-overlay/test/ssrf-guard.test.ts` | 59 |
 | `apps/web-overlay/test/ssrf-guarded-stream.test.ts` | 90 |
 | `apps/web-overlay/test/ssrf-hub-proxy-guard.test.ts` | 472 |
@@ -4354,11 +4356,12 @@
 | `packages/ai/test/outbound-observer.test.ts` | 173 |
 | `packages/ai/test/outbound-profile.test.ts` | 42 |
 | `packages/ai/test/safe-fetch.test.ts` | 116 |
-| `packages/ai/test/ssrf-connection-pinning.test.ts` | 727 |
+| `packages/ai/test/self-signed-cert.ts` | 162 |
+| `packages/ai/test/ssrf-connection-pinning.test.ts` | 668 |
 | `packages/ai/test/ssrf-decode-timeout.test.ts` | 125 |
 | `packages/ai/test/ssrf-dns-resolver.test.ts` | 128 |
 | `packages/ai/test/ssrf-policy.test.ts` | 597 |
-| `packages/ai/test/ssrf-tls-reset.test.ts` | 184 |
+| `packages/ai/test/ssrf-tls-reset.test.ts` | 139 |
 | `packages/ai/test/with-timeout.test.ts` | 47 |
 | `packages/ai/tsconfig.json` | 10 |
 

@@ -30,7 +30,7 @@
  * 词法同义」用例——同一批夹具上，两边的词法命中集合必须一致；改任一边都要
  * 跑它。
  */
-import { siteEmbeddingText } from "@navhub/ai";
+import { siteEmbeddingText, type EncodeOptions } from "@navhub/ai";
 import { cosineSimilarity } from "@navhub/core";
 import type { McpHostContext } from "../host-context.ts";
 
@@ -53,9 +53,9 @@ export interface FavoriteCandidate {
   /** 收藏时间（毫秒时间戳） */
   createdAt: number;
   /** 词法得分（命中时才有） */
-  lexicalScore?: number;
+  lexicalScore?: number | undefined;
   /** 语义相似度（命中时才有） */
-  similarity?: number;
+  similarity?: number | undefined;
 }
 
 /** 对外返回的一条命中：候选 + 可解释的分数与分路名次。 */
@@ -273,8 +273,8 @@ export function correctQueryAgainstFavorites(
 }
 
 export interface FavoriteEmbedder {
-  encode(text: string): Promise<Float32Array>;
-  encodeBatch(texts: string[]): Promise<Float32Array[]>;
+  encode(text: string, opts?: EncodeOptions): Promise<Float32Array>;
+  encodeBatch(texts: string[], opts?: EncodeOptions): Promise<Float32Array[]>;
 }
 
 /**
@@ -291,8 +291,12 @@ export async function semanticFavoriteCandidates(
 ): Promise<{ candidates: FavoriteCandidate[]; available: boolean }> {
   if (!embed || corpus.length === 0 || !query.trim()) return { candidates: [], available: false };
   try {
-    const qVec = await embed.encode(query);
-    const vecs = await embed.encodeBatch(corpus.map((c) => favoriteRetrievalText(c)));
+    // 工具调用内编码：调用方正在等结果，走 interactive，不被离线重索引挤占
+    const qVec = await embed.encode(query, { priority: "interactive" });
+    const vecs = await embed.encodeBatch(
+      corpus.map((c) => favoriteRetrievalText(c)),
+      { priority: "interactive" },
+    );
     const scored: Array<FavoriteCandidate & { similarity: number }> = [];
     for (let i = 0; i < corpus.length; i += 1) {
       const vec = vecs[i];
@@ -335,7 +339,7 @@ export async function retrieveFavoriteCandidates(
   ctx: Pick<McpHostContext, "repo" | "embedding">,
   identity: string,
   query: string,
-  opts: { folder?: string; tag?: string; limit?: number; embed?: FavoriteEmbedder | null } = {},
+  opts: { folder?: string | undefined; tag?: string | undefined; limit?: number; embed?: FavoriteEmbedder | null } = {},
 ): Promise<FavoriteSearchResult> {
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 10), 1), 50);
   const corpusAll = await loadFavoritesCorpus(ctx, identity);

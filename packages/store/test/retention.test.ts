@@ -286,6 +286,9 @@ describe("runRetention", () => {
     ).rejects.toThrow(/保留天数必须为正数/);
   });
 
+  // P1-4 线C1 扩面（recon-p14 §6）：默认策略新增 notifications 已读 90d /
+  // 未读 365d 与 comparison_snapshots 365d（William 2026-12-06 已批），
+  // 快照断言按新行为改写，旧五表口径不变。
   it("默认策略：行为/搜索/巡检 180 天、审计/归档 365 天（审计与归档留得更久）", async () => {
     expect(DEFAULT_RETENTION_TARGETS).toEqual([
       { table: "events", keepDays: 180 },
@@ -293,6 +296,9 @@ describe("runRetention", () => {
       { table: "search_history", keepDays: 180 },
       { table: "site_archives", keepDays: 365 },
       { table: "health_checks", keepDays: 180, timeColumn: "checked_at" },
+      { table: "notifications", keepDays: 90, timeColumn: "read_at", condition: "read" },
+      { table: "notifications", keepDays: 365, condition: "unread" },
+      { table: "comparison_snapshots", keepDays: 365 },
     ]);
 
     // 200 天前的审计日志在 365 天策略下要留下；同期的搜索历史按 180 天应被清掉
@@ -304,6 +310,8 @@ describe("runRetention", () => {
       search_history: searchHistory,
       site_archives: makeTable([]),
       health_checks: makeTable([]),
+      notifications: makeTable([]),
+      comparison_snapshots: makeTable([]),
     });
     const result = await runRetention(adapter, {
       targets: DEFAULT_RETENTION_TARGETS,
@@ -350,6 +358,38 @@ describe("runRetention", () => {
       }),
     ).rejects.toThrow(/不支持的保留时间列/);
     expect(healthChecks.size).toBe(1);
+  });
+
+  it("非法主键列被拒绝：keyColumn 会拼进 SQL，运行时同样要拦", async () => {
+    const events = makeTable([row(1, 100)]);
+    const { adapter } = makeAdapter({ events });
+
+    await expect(
+      runRetention(adapter, {
+        targets: [
+          // @ts-expect-error 故意传非法主键列，验证运行时同样会拦（列名会拼进 SQL）
+          { table: "events", keepDays: 30, keyColumn: "id; DROP TABLE events" },
+        ],
+        now: NOW,
+      }),
+    ).rejects.toThrow(/不支持的保留主键列/);
+    expect(events.size).toBe(1);
+  });
+
+  it("非法谓词被拒绝：condition 只接受闭集，不开放任意 SQL", async () => {
+    const events = makeTable([row(1, 100)]);
+    const { adapter } = makeAdapter({ events });
+
+    await expect(
+      runRetention(adapter, {
+        targets: [
+          // @ts-expect-error 故意传任意 SQL 谓词，验证闭集拒绝
+          { table: "events", keepDays: 30, condition: "1=1 OR id > 0" },
+        ],
+        now: NOW,
+      }),
+    ).rejects.toThrow(/不支持的保留谓词/);
+    expect(events.size).toBe(1);
   });
 
   it("表里没有过期数据时没有任何 SQL 写操作", async () => {

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { PageShell, PageHeader } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -33,7 +35,7 @@ import {
 // 300s：本页只负责「哪些类目值得给入口」，而详情页的达标判定按 60s 的
 // active 搜索结果执行。整页缓存若拿 3600s，巡检把某类目打到 12 站以下后，
 // 总览页会在最长 1 小时内继续链向一个已经 404 的详情页。
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 权威树展示序：根 sort 1–18、叶 sort 1–14；0/缺失是脏行，沉到末尾而不是抢首位 */
 function treeRank(c: HubCategory): number {
@@ -95,8 +97,17 @@ export async function generateMetadata(): Promise<Metadata> {
  * 分类总览页：一级分类分组、子分类可展开。
  * 数据来自 loadCategories 与 loadActiveCategoryCounts。
  */
+async function loadCategoryIndexData() {
+  'use cache'
+  // Cache Components 要求预渲染期的上游取数位于显式缓存作用域；
+  // 与首页目录带同一缓存档位，并由中枢写操作通过 HUB_CACHE_TAG 失效。
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return Promise.all([loadCategories(3600), loadActiveCategoryCounts(60)])
+}
+
 export default async function CategoryIndexPage() {
-  const [categories, rawCounts] = await Promise.all([loadCategories(3600), loadActiveCategoryCounts(60)])
+  const [categories, rawCounts] = await loadCategoryIndexData()
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   const groups = categories && counts ? buildGroups(categories, counts) : []
   const leafTotal = groups.reduce((n, g) => n + g.leaves.length, 0)

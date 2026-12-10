@@ -36,29 +36,29 @@ interface NsItem {
   id: string;
   title: string;
   href: string;
-  description?: string;
-  icon?: string;
-  useDefaultIcon?: boolean;
+  description?: string | undefined;
+  icon?: string | undefined;
+  useDefaultIcon?: boolean | undefined;
   enabled: boolean;
   /** 站点状态（A10）：前台展示面靠它把 broken 站挡在精选/推荐位之外；分类列表仍保留展示并标失效。 */
-  status?: string;
+  status?: string | undefined;
   /** 中枢站点 id（03 §2.3 步骤 5）：情况一 hubId = id（W1 实测），读回时由站点行 id 派生。 */
-  hubId?: string;
-  weight?: number;
-  trendScore?: number;
-  tags?: string[];
-  actions?: SiteAction[];
-  relations?: SiteRelation[];
-  liveMetrics?: SiteLiveMetrics;
-  workspaces?: string[];
-  health?: SiteHealth;
+  hubId?: string | undefined;
+  weight?: number | undefined;
+  trendScore?: number | undefined;
+  tags?: string[] | undefined;
+  actions?: SiteAction[] | undefined;
+  relations?: SiteRelation[] | undefined;
+  liveMetrics?: SiteLiveMetrics | undefined;
+  workspaces?: string[] | undefined;
+  health?: SiteHealth | undefined;
 }
 
 interface NsSubCategory {
   id: string;
   title: string;
-  icon?: string;
-  description?: string;
+  icon?: string | undefined;
+  description?: string | undefined;
   parentId?: string;
   enabled?: boolean;
   items?: NsItem[];
@@ -67,8 +67,8 @@ interface NsSubCategory {
 interface NsCategory {
   id: string;
   title: string;
-  description?: string;
-  icon?: string;
+  description?: string | undefined;
+  icon?: string | undefined;
   enabled?: boolean;
   items?: NsItem[];
   subCategories?: NsSubCategory[];
@@ -457,6 +457,8 @@ export async function writeNavigationData(
   // 库外，都不能嵌套进主事务）：事务内只收集待办，提交后逐项落实。
   const pendingTagSync: Array<{ id: string; tags: string[] }> = [];
   const pendingReindexIds = new Set<string>();
+  // DS-02：事务内只收集待删站点的向量清理，提交后才执行（见下方）。
+  const pendingVectorRemovals: string[] = [];
   // 本轮被快照复活的站点：复活语义是「按 createSiteWithId 分支清零关联数据」，
   // post-commit 的分面回填若在同一轮把 pricing/platform 又补回去，复活就不再
   // 等价于重建（回填会把刚清掉的 site_facets 重新写出 2 行）。这批站点与
@@ -696,9 +698,10 @@ export async function writeNavigationData(
       .map((s) => s.id);
     if (removedSiteIds.length > 0) {
       await ctx.repo.softDeleteSites(removedSiteIds);
-      await ctx.vectors.remove(removedSiteIds).catch(() => {
-        // 尽力而为的附带操作：失败不影响主流程。
-      });
+      // DS-02：向量库在主事务之外，不能嵌套进事务——remove 只收集、提交后才
+      // 执行。事务内调会在回滚/死锁重试后让 DB 恢复而向量已删，站点在语义
+      // 检索里静默消失（与本文件设计注释“向量只在提交后”自相矛盾）。
+      pendingVectorRemovals.push(...removedSiteIds);
     }
     for (const c of existingCats) {
       // 同上：不可见的类目缺席 ≠ 删除
@@ -715,8 +718,14 @@ export async function writeNavigationData(
     return { categories: categoryCount, sites: siteCount };
   });
 
-  // 主事务已提交：落实标签同步与向量回填。单站失败不回滚已提交的导航数据
-  // （与上方 vectors.remove 的处理一致），下一次整包导入会再次比对补齐。
+  // 主事务已提交：落实标签同步、向量回填与已删站点的向量清理（DS-02：
+  // remove 必须在提交后，见上方 pendingVectorRemovals）。单站失败不回滚
+  // 已提交的导航数据，下一次整包导入会再次比对补齐。
+  if (pendingVectorRemovals.length > 0) {
+    await ctx.vectors.remove(pendingVectorRemovals).catch(() => {
+      // 尽力而为的附带操作：失败不影响主流程。
+    });
+  }
   for (const t of pendingTagSync) {
     await ctx.repo.setSiteTags(t.id, t.tags).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
@@ -753,7 +762,21 @@ export async function writeNavigationData(
   // 源数据已经落库，读路径靠 sourceVersion 校验发现分片缺失/不一致时自动
   // 回落整包读。派生源是提交后重建的 public 快照（不是本次提交的输入文档：
   // 输入可能含停用站，public 投影才是首页真实读到的内容）。
-  await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  const shardsFresh = await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  if (!shardsFresh) {
+    // 派生未成（失败或 E2E 关闭派生）：旧索引/分片与新整包已不一致，
+    // 失效索引让读路径回落整包读到新数据，而不是继续渲染旧分片
+    // （2026-12-09 门槛① CI 分片 4/4 实证）。下一次读分片时自愈
+    // 派生会重建索引（派生开启时）；E2E 播种直写分片不经此路径，
+    // 其索引不受影响。
+    try {
+      await ctx.repo.runCount("DELETE FROM jobs WHERE id = ?", [
+        "kv:" + pathToKey("src/navsphere/content/navigation-index.json"),
+      ]);
+    } catch (err) {
+      console.warn("[storage] 失效导航分片索引失败（读路径将靠版本校验回落）:", err);
+    }
+  }
   return result;
 }
 
@@ -1007,16 +1030,16 @@ export class VideoShrinkError extends Error {
 /** 两阶段确认的参数：视频库与导航快照写回共用 */
 export interface ShrinkGuardOptions {
   /** 二阶段确认的第一段：调用方明确知道这是一次大规模删除 */
-  confirmLargeDeletion?: boolean;
+  confirmLargeDeletion?: boolean | undefined;
   /**
    * 二阶段确认的第二段：调用方声明「我这次就是要写这么多条」。
    *
    * 必须与真实条数逐字相等，确认才有效——否则一个陈旧的确认框（或者一个
    * 无脑带 confirm=true 的脚本）可以把任意内容盖掉，保护就退化成了摆设。
    */
-  expectedCount?: number;
+  expectedCount?: number | undefined;
   /** 确认放行后回调：身份与 IP 只有调用方知道，审计由它落笔 */
-  onLargeDeletionConfirmed?: (verdict: ShrinkVerdict) => void | Promise<void>;
+  onLargeDeletionConfirmed?: ((verdict: ShrinkVerdict) => void | Promise<void>) | undefined;
 }
 
 /* ------------------------- 导航快照写回的缩水保护 ------------------------- */
@@ -1719,6 +1742,18 @@ export async function readStoragePath(
     if (healed) {
       return readKv(ctx, pathToKey(path));
     }
+    // 版本已确认落后且自愈未成：派生开启时回 null，让 Web 读路径按
+    // 既定口径回落整包读（见 writeNavigationData 处注释「读路径靠
+    // sourceVersion 校验发现分片缺失/不一致时自动回落整包读」）。
+    // 回旧分片会让 Web 的 index↔shard 一致性校验误判通过，首页长期
+    // 渲染旧导航、整包新数据永不可见（2026-12-09 门槛① CI 分片
+    // 4/4 实证：种子导航在收敛窗口内未生效）。
+    // E2E 关闭派生时例外：测试播种直写分片/索引，版本被并行站点写
+    // 顶落后仍须回播种分片（回 null 会回落到别的播种整包，基线
+    // 恢复永不收敛，同轮分片 3/4 实证）；整包播种的生效改由
+    // writeNavigationData 在派生未成时失效索引保证（见该处）。
+    // version 取不到（null）时无从判定新旧，维持回既有分片的旧行为。
+    if (version !== null && process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE !== "1") return null;
     return existing;
   }
   // 其余内容文件走通用 JSON 文档。从未写入过时返回 null（与"保存了空对象"区分开），
@@ -1754,8 +1789,8 @@ export async function writeStoragePath(
   ctx: AppContext,
   path: string,
   content: string,
-  opts?: { ifVersion?: number } & ShrinkGuardOptions,
-): Promise<{ ok: true; note: string; version?: number }> {
+  opts?: { ifVersion?: number | undefined } & ShrinkGuardOptions,
+): Promise<{ ok: true; note: string; version?: number | undefined }> {
   // R61：先验 path（拒绝 .. 段、绝对路径、反斜杠），再做任何分发。
   const norm = assertSafeStoragePath(path);
   // R11：品牌资产文档只允许经 POST /api/site/asset（U1：magic bytes + sharp

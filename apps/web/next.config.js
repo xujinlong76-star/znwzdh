@@ -240,6 +240,25 @@ const nextConfig = {
         destination: "/sites/p/:n",
         permanent: true,
       },
+      {
+        // 第 1 页变体 `/sites/p/1` → `/sites`（永久）。
+        // 为什么放配置层而不只留页面 permanentRedirect：页面跳转在流式壳
+        // 之后才抛，壳已刷出 HTTP 200 就改不了状态码（CI 线上抽查实测
+        // `/sites/p/1` 回 200）。配置层跳转在渲染前执行，不受流式竞态
+        // 影响；页面里的跳转保留作兜底。
+        // 注意：不要写到 apps/web/next.config.js——vendor 步骤会把本文件
+        // （overlay）覆盖过去，那边的改动构建期即被抹掉（2026-12-07 实测）。
+        source: "/sites/p/1",
+        destination: "/sites",
+        permanent: true,
+      },
+      {
+        // 分类第 1 页变体 `/category/{slug}/p/1` → `/category/{slug}`（永久）。
+        // 同上：配置层兜底页面跳转。
+        source: "/category/:slug/p/1",
+        destination: "/category/:slug",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {
@@ -275,6 +294,12 @@ const nextConfig = {
   // dev/build 的默认打包器，且 next.config 里残留 webpack 函数会直接导致
   // next build 失败。Turbopack 的缓存机制不同，不存在该 Windows 问题，
   // 故整体移除而非迁移到 turbopack 配置项。
+  // Cache Components（Next 16 稳定模型）：显式 'use cache' 分档缓存 + 静态壳 +
+  // Suspense 流式洞，取代段级 dynamic/revalidate/fetchCache。试点范围与迁移口径见
+  // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
+  cacheComponents: true,
+  partialPrefetching: true,
+
   experimental: {
     // 限制页面构建并发 Worker 数（默认 os.cpus()-1 在多核机器拉起 7+ 个进程易导致 OOM）
     cpus: Number(process.env.NEXT_BUILD_CPUS ?? 2),

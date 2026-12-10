@@ -6,7 +6,7 @@
  * 实测一屏站数排序 minimal 45 > directory 27 > … 与 densityScore 排序
  * 并不对应），只在缩略图里画成 4 段示意条，不参与任何布局计算。
  */
-import type { DensityId, LayoutId, SurfaceId } from '@navhub/core'
+import type { DensityId, LayoutId, SurfaceId } from '@/lib/display-mode/types'
 
 export interface LayoutMeta {
   id: LayoutId

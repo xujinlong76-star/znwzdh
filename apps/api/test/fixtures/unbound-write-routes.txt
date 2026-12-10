@@ -11,8 +11,7 @@
 # AI 生成与 provider 探测、插件治理动态报告、站点智能与运维统计。
 
 # —— 协议/流式：响应不是单个 JSON 文档，或载荷由传输协议决定 ——
-# DS1204-B9：better-auth 通配处理器（/api/auth/* 五方法合并登记）不在写路由枚举内，
-# 响应形状随子路径变化由第三方库决定，无法用单份 JSON schema 承诺；覆盖见 auth-better-http.test.ts
+# （sign-in/sign-up/sign-out/verify-email…），由第三方库决定，无法用单份 JSON schema 承诺
 DELETE /api/crdt/sync | CRDT 同步协议：清空回执是客户端文档树合并结果，形状由 Yjs/CRDT 载荷决定
 POST /api/admin/crawl/moderation-gold-cases/claim | 认领回执含分配状态与认领人信息，随并发认领结果变化，待补 schema
 POST /api/admin/crawl/moderation-gold-cases/from-candidate/{id} | 由候选建金标的回执逐字段回显，待补 schema
@@ -91,6 +90,8 @@ POST /api/jobs/retention/preview | 保留策略预览是逐表统计（随数据
 # —— 运维动作：回执描述本次操作的实际影响面 ——
 POST /api/backup/restore | 备份恢复回执逐表行数统计（随备份内容变化）
 POST /api/backup/restore/async | 同上，异步模式回执含作业 id 与动态统计
+POST /api/backup/export | 加密冷备导出返回信封文件本体（附件下载，非 JSON 回执）
+POST /api/backup/rewrap | 密钥轮换返回重加密后的信封文件本体（附件下载，非 JSON 回执）
 
 # ---- 站点/投稿/视频链路（2026-11-06 新增，待补 schema）----
 POST /api/sites/{id}/visual | 场景视觉预览：返回按目标 URL 抓取的候选图与置信度（随页面内容变化）
@@ -120,6 +121,4 @@ PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形�
 # ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
 POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
 DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
-POST /api/scenes/generate | AI 场景生成：正文与步骤由模型按提示生成，降级分支切换可选字段，形状随模型输出变化
-POST /api/scenes/submissions | 场景包投稿回执含投稿状态与账本结果，随审核链路变化，待补 schema
 PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行

@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
 import {
   type Collection,
@@ -25,12 +26,12 @@ export async function upsertCollection(repo: Repository, input: {
   id?: string;
   slug: string;
   title: string;
-  description?: string | null;
-  kind?: CollectionKind;
-  icon?: string | null;
-  sort?: number;
-  enabled?: boolean;
-  sites?: Array<string | { site: string; note?: string | null; sort?: number }>;
+  description?: string | null | undefined;
+  kind?: CollectionKind | undefined;
+  icon?: string | null | undefined;
+  sort?: number | undefined;
+  enabled?: boolean | undefined;
+  sites?: Array<string | { site: string; note?: string | null | undefined; sort?: number | undefined }> | undefined;
 }): Promise<Collection> {
   const slug = input.slug.trim();
   if (!slug) throw new Error("专题 slug 不能为空");
@@ -125,19 +126,22 @@ export async function getCollectionById(repo: Repository, id: string): Promise<C
   return row ? rowToCollection(row) : null;
 }
 
+/** 更新专题入参（类型随实现放本模块，repository.ts 只留委托签名）。 */
+export interface CollectionPatch {
+  slug?: string | undefined;
+  title?: string | undefined;
+  description?: string | null | undefined;
+  kind?: CollectionKind | undefined;
+  icon?: string | null | undefined;
+  sort?: number | undefined;
+  enabled?: boolean | undefined;
+}
+
 /** 更新专题：slug 改名冲突抛错；无字段可改时直接返回原记录，找不到返回 null。 */
 export async function updateCollection(
   repo: Repository,
   id: string,
-  patch: {
-    slug?: string;
-    title?: string;
-    description?: string | null;
-    kind?: CollectionKind;
-    icon?: string | null;
-    sort?: number;
-    enabled?: boolean;
-  },
+  patch: CollectionPatch,
 ): Promise<Collection | null> {
   const current = await getCollectionById(repo, id);
   if (!current) return null;
@@ -221,7 +225,7 @@ export async function listCollectionSites(repo: Repository, slug: string): Promi
     " WHERE ci.collection_id = ? AND s.enabled = " + repo.enabledLiteral + " AND s.deleted_at IS NULL" +
     " GROUP BY s.id ORDER BY MIN(ci.sort) ASC, s.title ASC";
   const rows = await repo.raw(sql, [col.id]);
-  return rows.map((row: Record<string, any>) => {
+  return rows.map((row: DbRow) => {
     const site = rowToSite(row);
     return {
       ...site,
@@ -241,7 +245,7 @@ export async function listCollectionItemsDetail(repo: Repository, collectionId: 
       "ORDER BY ci.sort ASC, ci.site_id ASC",
     [collectionId],
   );
-  return rows.map((r: Record<string, any>) => ({
+  return rows.map((r: DbRow) => ({
     siteId: String(r.site_id),
     sort: Number(r.sort ?? 0),
     note: r.note != null ? String(r.note) : null,
@@ -258,7 +262,7 @@ export async function addCollectionItem(
   collectionId: string,
   siteId: string,
   note?: string | null,
-  sort?: number,
+  sort?: number | undefined,
 ): Promise<void> {
   // SELECT 判在否 + MAX(sort) 取号 + INSERT 必须原子：裸跑时并发双写会
   // ① 都读到「不存在」都走 INSERT → 同 (collection,site) 插两行/撞约束
@@ -301,7 +305,7 @@ export async function updateCollectionItem(
   repo: Repository,
   collectionId: string,
   siteId: string,
-  patch: { note?: string | null; sort?: number },
+  patch: { note?: string | null | undefined; sort?: number | undefined },
 ): Promise<boolean> {
   const existing = (await repo.raw(
     "SELECT sort, note FROM collection_items WHERE collection_id = ? AND site_id = ? LIMIT 1",
@@ -339,7 +343,7 @@ export async function listSiteCollections(
     `WHERE ci.site_id = ? ${where} ` +
     `ORDER BY c.sort ASC, c.title ASC`;
   const rows = await repo.raw(sql, [siteId]);
-  return rows.map((r: Record<string, any>) => ({
+  return rows.map((r: DbRow) => ({
     ...rowToCollection(r),
     collectionNote: r.collection_note != null ? String(r.collection_note) : null,
     collectionSort: Number(r.collection_sort ?? 0),

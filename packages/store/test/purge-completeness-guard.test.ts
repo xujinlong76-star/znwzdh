@@ -184,7 +184,12 @@ const REGISTRY: Record<string, RegistryEntry> = {
   "site_radar.site_id": { disposition: "purge-delete", reason: "purgeSite 手写删除" },
   "site_archives.site_id": { disposition: "purge-delete", reason: "整页 HTML 存档，purgeSite 手写删除" },
   "health_checks.site_id": { disposition: "purge-delete", reason: "巡检历史，purgeSite 手写删除" },
+  "screenshot_captures.site_id": { disposition: "purge-delete", reason: "站点截图捕获记录，purgeSite 手写删除（截图管线 #319 带入的新表，2026-12-07 补登记）" },
   "favorites.site_id": { disposition: "purge-delete", reason: "用户收藏，purgeSite 手写删除" },
+  "favorite_ask_embeddings.site_id": {
+    disposition: "purge-delete",
+    reason: "问问我的收藏的派生检索向量（P1-1 线A 1b 新表，键 (user_id, site_id)、无真实 FK）：站点硬删后收藏行已清，向量残留既悬空又留备注语义，purgeSite 按 site_id 跨用户手写删除（2026-12-10 补登记）",
+  },
   "collection_items.site_id": { disposition: "purge-delete", reason: "合集条目，purgeSite 手写删除（无真实 FK）" },
   "events.site_id": { disposition: "purge-delete", reason: "行为事件，purgeSite 手写删除" },
   "site_reports.site_id": {
@@ -380,14 +385,22 @@ describe("purge 完整性 schema 驱动守卫", () => {
 
   it("枚举完整性：站点引用对数量与逐项清单钉住（防枚举静默缩水）", () => {
     const keys = realPairs().map((p) => `${p.table}.${p.column}`);
+    // 清单变更记录（逐项更新须写明原因，不许只改数字凑绿）：
+    // 2026-12-10 新增 favorite_ask_embeddings.site_id —— P1-1 线A 1b 新增
+    // 收藏向量表 favorite_ask_embeddings（driver 双 DDL + schema.ts 声明，
+    // site_id 为站点引用列），枚举由 25 对增至 26 对；处置已登记
+    // purge-delete 且 purgeSite 真实 DELETE 覆盖（见 REGISTRY 与
+    // purge-site-cascade.test.ts 的行为断言）。
     expect(keys).toEqual([
       "category_remaps.site_id",
       "collection_items.site_id",
       "comparison_snapshots.site_ids",
       "embeddings.site_id",
       "events.site_id",
+      "favorite_ask_embeddings.site_id",
       "favorites.site_id",
       "health_checks.site_id",
+      "screenshot_captures.site_id",
       "site_archives.site_id",
       "site_discovery_candidates.site_id",
       "site_facets.site_id",

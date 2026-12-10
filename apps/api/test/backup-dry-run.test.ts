@@ -151,6 +151,8 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
       ...backupPack(),
       categories: [{ id: "cat-query-1", title: "query 分类", slug: "query-cat" }],
       sites: [{ id: "sq1", title: "query 站点", url: "https://dry-query.example.com", categoryId: "cat-query-1" }],
+      // P1-5 线A：v1 stats 必须与数组一致（截断包会被 counts 校验拒绝），夹具同步修正
+      stats: { categoryCount: 1, siteCount: 1 },
     };
     const jsonBody = JSON.stringify(payload);
 

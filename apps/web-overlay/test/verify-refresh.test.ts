@@ -95,10 +95,10 @@ describe('刷新验证接线：POST 触发一次，轮询状态后重拉对照�
   })
 
   it('刷新验证路径不写“已停更”：失败文案只说“未能确认可用性”', () => {
-    // “已停更”在文件里只允许出现一次——既有的对照表脚注免责句
-    // （“不代表站点已停更或不可用”）；刷新验证的文案走 verifyOutcomeMessage，
-    // 失败只说“未能确认可用性”。
-    expect(viewCode.split('已停更').length - 1).toBe(1)
+    // “已停更”只允许出现在对照表脚注免责句里——现在有两条变体（“暂无”/
+    // “未验证”），都以“不代表站点已停更或不可用”收尾；刷新验证的文案走
+    // verifyOutcomeMessage，失败只说“未能确认可用性”。
+    expect(viewCode.split('已停更').length - 1).toBe(2)
     expect(viewCode).toContain('不代表站点已停更或不可用')
     expect(viewCode).toContain('verifyOutcomeMessage')
     expect(viewCode).toContain('验证还在后台跑，格子仍显示上次验证时间')

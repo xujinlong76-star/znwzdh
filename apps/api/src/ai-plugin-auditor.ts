@@ -294,13 +294,13 @@ export async function probePluginUrls(urls: string[]): Promise<{
   failedCount: number;
   inconclusiveCount: number;
   survivalRate: number;
-  results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string }>;
+  results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string | undefined }>;
 }> {
   if (urls.length === 0) {
     return { total: 0, probed: 0, okCount: 0, failedCount: 0, inconclusiveCount: 0, survivalRate: 1.0, results: [] };
   }
 
-  const results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string }> =
+  const results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string | undefined }> =
     new Array(urls.length);
 
   const probeOne = async (urlStr: string): Promise<(typeof results)[number]> => {
@@ -376,15 +376,15 @@ export async function evaluatePluginAudit(
   manifest: PluginManifest,
   options: {
     slug?: string;
-    identity?: string;
-    authorKind?: string;
+    identity?: string | undefined;
+    authorKind?: string | undefined;
     /**
      * 本次审理将决定上架状态（published 裁决）。
      * P0-1：为真时只许用平台系统模型——作者 BYOK 是作者可控端点，
      * 恒回 approve+100 分即可绕过合规/相关性审理。预检（不改状态）
      * 可保留作者自己的模型与额度。
      */
-    publishDecision?: boolean;
+    publishDecision?: boolean | undefined;
   } = {},
 ): Promise<PluginAuditResult> {
   const slug = options.slug || manifest.name;
@@ -800,7 +800,7 @@ export async function executeAutoAuditAndPublish(
   plugin: PluginRecord,
   options: {
     actorIp?: string;
-    identity?: string | null;
+    identity?: string | null | undefined;
   } = {},
 ): Promise<{
   plugin: PluginRecord;
@@ -934,7 +934,7 @@ export function autoRemediatePluginManifest(manifest: PluginManifest): {
         title: string;
         description?: string;
         category?: string;
-        tags?: string[];
+        tags?: string[] | undefined;
       }>;
     };
 

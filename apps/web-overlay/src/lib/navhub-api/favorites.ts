@@ -29,7 +29,7 @@ export type HubFavorite = LiteralKeys<FavoritesListResponse['items'][number]> & 
 /** 云端收藏接口的返回形状（listFavorites / 同步结果共用） */
 export type HubFavoriteFolder = FavoritesListResponse['folders'][number]
 
-interface HubFavoritesPayload {
+export interface HubFavoritesPayload {
   items: HubFavorite[]
   folders: HubFavoriteFolder[]
 }
@@ -69,9 +69,50 @@ export interface HubFavoritesSyncPayload {
   skippedSiteIds?: string[]
   /** 超长备注被服务端截断的条数（此前类型未声明，回了也被丢弃） */
   truncatedNotes?: number
+  /** 3c：本批 op 时间戳被服务端钳进 [now−30d, now+5min] 的条数（>0 说明本机时钟漂移） */
+  clampedOps?: number
+  /** 3d 分页：服务端单页响应字段；syncFavoritesBatch 内部已循环拉完，合并回执恒为 false */
+  hasMore?: boolean
+  nextCursor?: string | null
   version: number
   items: HubFavoriteSyncItem[]
   folders: HubFavoriteFolder[]
+}
+
+/**
+ * 3d 分页拉取循环（三域共用）：首请求带 ops，后续页 ops=[] + cursor 续拉，
+ * 直到 hasMore=false。合并口径：items 跨页拼接；applied/skipped 等计数取
+ * 首响应（只有首请求带 ops）；version 取末页（全量水位）。
+ * 任一页失败整批抛错——调用方重试会重推 ops（LWW 同 at 重推幂等跳过），
+ * 且持久游标只在整批成功后才推进，不会漏页。
+ * 老服务端不回 hasMore 时单页即终态，行为与分页上线前一致。
+ */
+const SYNC_PAGE_LIMIT = 1000
+const SYNC_PAGE_MAX_PAGES = 200
+
+async function pullAllSyncPages<T extends { items: unknown[]; version: number; hasMore?: boolean; nextCursor?: string | null }>(
+  fetchPage: (cursor: string | undefined, first: boolean) => Promise<T>,
+): Promise<T> {
+  let merged: T | null = null
+  let cursor: string | undefined
+  for (let page = 0; page < SYNC_PAGE_MAX_PAGES; page++) {
+    const payload = await fetchPage(cursor, page === 0)
+    if (!merged) {
+      merged = { ...payload, items: [...payload.items] }
+    } else {
+      merged.items.push(...payload.items)
+      merged.version = payload.version
+    }
+    if (!payload.hasMore || !payload.nextCursor) {
+      merged.hasMore = false
+      merged.nextCursor = null
+      return merged
+    }
+    if (payload.nextCursor === cursor) break
+    cursor = payload.nextCursor
+  }
+  // 页数触顶或游标不推进：按失败处理，宁可整批重试也不许拿半截增量落库
+  throw hubError(502, '同步分页未收敛，请稍后重试')
 }
 
 export interface FavoriteSyncOp {
@@ -98,20 +139,21 @@ export async function syncFavoritesBatch(
 ): Promise<HubFavoritesSyncPayload | null> {
   return degrade<HubFavoritesSyncPayload | null>(
     null,
-    async () => {
-      const res = await fetch('/api/me/favorites/sync', {
-        method: 'POST',
-        signal: readSignal(undefined),
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ops, since }),
-      })
+    async () =>
+      pullAllSyncPages<HubFavoritesSyncPayload>(async (cursor, first) => {
+        const res = await fetch('/api/me/favorites/sync', {
+          method: 'POST',
+          signal: readSignal(undefined),
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ops: first ? ops : [], since, limit: SYNC_PAGE_LIMIT, ...(cursor ? { cursor } : {}) }),
+        })
         if (!res.ok) {
           const detail = await hubServerMessage(res)
           throw hubError(res.status, detail.message, detail.payload)
         }
         const text = await res.text()
         return (text ? JSON.parse(text) : {}) as HubFavoritesSyncPayload
-    },
+      }),
     onDegraded,
   )
 }
@@ -148,6 +190,11 @@ export interface HubWatchSyncPayload {
   skipped?: number
   /** U-460：被 LWW 跳过的 op 对应的 key（服务端补齐后直接用，现由客户端推导） */
   skippedKeys?: string[]
+  /** 3c：本批 op 时间戳被服务端钳进 [now−30d, now+5min] 的条数 */
+  clampedOps?: number
+  /** 3d 分页：服务端单页响应字段；syncWatchlistBatch 内部已循环拉完，合并回执恒为 false */
+  hasMore?: boolean
+  nextCursor?: string | null
   version: number
   items: HubWatchEntry[]
   truncatedTitles: number
@@ -165,20 +212,21 @@ export async function syncWatchlistBatch(
 ): Promise<HubWatchSyncPayload | null> {
   return degrade<HubWatchSyncPayload | null>(
     null,
-    async () => {
-      const res = await fetch('/api/me/watchlist/sync', {
-        method: 'POST',
-        signal: readSignal(undefined),
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ops, since }),
-      })
-      if (!res.ok) {
-        const detail = await hubServerMessage(res)
-        throw hubError(res.status, detail.message, detail.payload)
-      }
-      const text = await res.text()
-      return (text ? JSON.parse(text) : {}) as HubWatchSyncPayload
-    },
+    async () =>
+      pullAllSyncPages<HubWatchSyncPayload>(async (cursor, first) => {
+        const res = await fetch('/api/me/watchlist/sync', {
+          method: 'POST',
+          signal: readSignal(undefined),
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ops: first ? ops : [], since, limit: SYNC_PAGE_LIMIT, ...(cursor ? { cursor } : {}) }),
+        })
+        if (!res.ok) {
+          const detail = await hubServerMessage(res)
+          throw hubError(res.status, detail.message, detail.payload)
+        }
+        const text = await res.text()
+        return (text ? JSON.parse(text) : {}) as HubWatchSyncPayload
+      }),
     onDegraded,
   )
 }
@@ -195,7 +243,7 @@ export interface MyExamSyncOp {
   at?: number
 }
 
-interface HubExamFollowItem {
+export interface HubExamFollowItem {
   examId: string
   checked: string[]
   createdAt: number
@@ -206,6 +254,11 @@ interface HubExamFollowItem {
 export interface HubMyExamsSyncPayload {
   ok: boolean
   applied: number
+  /** 3c：本批 op 时间戳被服务端钳进 [now−30d, now+5min] 的条数 */
+  clampedOps?: number
+  /** 3d 分页：服务端单页响应字段；syncMyExamsBatch 内部已循环拉完，合并回执恒为 false */
+  hasMore?: boolean
+  nextCursor?: string | null
   version: number
   items: HubExamFollowItem[]
 }
@@ -222,20 +275,21 @@ export async function syncMyExamsBatch(
 ): Promise<HubMyExamsSyncPayload | null> {
   return degrade<HubMyExamsSyncPayload | null>(
     null,
-    async () => {
-      const res = await fetch('/api/me/exams/sync', {
-        method: 'POST',
-        signal: readSignal(undefined),
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ops, since }),
-      })
-      if (!res.ok) {
-        const detail = await hubServerMessage(res)
-        throw hubError(res.status, detail.message, detail.payload)
-      }
-      const text = await res.text()
-      return (text ? JSON.parse(text) : {}) as HubMyExamsSyncPayload
-    },
+    async () =>
+      pullAllSyncPages<HubMyExamsSyncPayload>(async (cursor, first) => {
+        const res = await fetch('/api/me/exams/sync', {
+          method: 'POST',
+          signal: readSignal(undefined),
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ops: first ? ops : [], since, limit: SYNC_PAGE_LIMIT, ...(cursor ? { cursor } : {}) }),
+        })
+        if (!res.ok) {
+          const detail = await hubServerMessage(res)
+          throw hubError(res.status, detail.message, detail.payload)
+        }
+        const text = await res.text()
+        return (text ? JSON.parse(text) : {}) as HubMyExamsSyncPayload
+      }),
     onDegraded,
   )
 }
@@ -498,7 +552,7 @@ export interface HubFavoriteTrashItem {
   folderName: string | null
 }
 
-interface HubFavoriteTrashList {
+export interface HubFavoriteTrashList {
   items: HubFavoriteTrashItem[]
   total: number
 }
@@ -522,7 +576,7 @@ export async function listFavoriteTrash(
   }, onDegraded)
 }
 
-type RestoreFavoriteTrashResult =
+export type RestoreFavoriteTrashResult =
   | { ok: true; folderLost: boolean }
   | { ok: false; message: string; siteGone: boolean }
 
@@ -547,7 +601,7 @@ export async function restoreFavoriteTrash(siteId: string): Promise<RestoreFavor
   }
 }
 
-interface RestoreFavoriteTrashBatchResult {
+export interface RestoreFavoriteTrashBatchResult {
   restored: string[]
   failed: Array<{ siteId: string; error: string }>
 }

@@ -21,7 +21,7 @@ export interface IndexPluginItem {
   kind: string;
   tags: string[];
   /** site-pack 的站点标题样例（强语义信号；取前 12 个） */
-  sampleTitles?: string[];
+  sampleTitles?: string[] | undefined;
 }
 
 /** 从已校验清单构造索引条目（审核 / 导入 / 种子 / reindex 共用，避免多份漂移） */

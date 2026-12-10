@@ -9,6 +9,9 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 
+// mock 卫生（mock-hygiene 守卫）：跨模块 vi.mock 后必须重置模块注册表，防污染后续文件
+afterAll(() => { vi.resetModules(); });
+
 /**
  * P0-4 同型修复后 apply(wayback) 由服务端实查 Availability API，
  * 只认真有可用快照时才写入快照地址（客户端传的通配链接不再算证据）。
@@ -121,7 +124,15 @@ describe("站点自治巡检与无感自愈 API (/api/admin/audit/*)", () => {
 
     const issue = body.summary.issues[0];
     expect(issue.siteId).toBe(testBrokenSiteId);
-    expect(issue.waybackRecoveryUrl).toContain("web.archive.org");
+    // P1-2 线C 新行为（断言按新行为改写）：提案落库生成，report 不再现算
+    // 通配 wayback URL。直接造的 broken 站尚无提案 → 占位 issue：
+    // waybackRecoveryUrl 缺省、autoResolvable=false、总数如实上报；
+    // 真快照提案由 scan 当场生成后在下一用例断言。
+    expect(issue.waybackRecoveryUrl).toBeUndefined();
+    expect(issue.proposalId).toBeUndefined();
+    expect(issue.autoResolvable).toBe(false);
+    expect(body.summary.issuesTotal).toBe(1);
+    expect(body.summary.issuesTruncated).toBe(false);
     expect(issue.recommendedAction).toBeDefined();
   });
 
@@ -135,6 +146,13 @@ describe("站点自治巡检与无感自愈 API (/api/admin/audit/*)", () => {
     expect(body.ok).toBe(true);
     expect(body.scanned).toBe(3);
     expect(body.summary.brokenCount).toBe(1);
+    // scan 当场生成落库提案（Availability 桩返回真快照）→ wayback 提案带真证据
+    expect(body.generated).toBe(1);
+    const issue = body.summary.issues[0];
+    expect(issue.proposalKind).toBe("wayback");
+    expect(issue.waybackRecoveryUrl).toContain("web.archive.org/web/20260101000000/");
+    expect(issue.waybackRecoveryUrl).not.toContain("/web/*/");
+    expect(issue.proposalEvidence.snapshotTimestamp).toBe("20260101000000");
   });
 
   it("POST /api/admin/audit/apply 参数校验拦截", async () => {

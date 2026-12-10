@@ -16,7 +16,59 @@
  *    取消 ≠ 完成，不拿部分结果冒充终态（与 backup 口径一致）。
  */
 import type { FastifyReply } from "fastify";
+import { randomUUID } from "node:crypto";
 import type { AppContext } from "../../context.ts";
+import type { JobKind, JobRunHandle } from "../../jobs.ts";
+
+/**
+ * 任务 Runner 是否启用（与 main.ts 同口径：NAVHUB_JOBS_ENABLED=0/false 关闭）。
+ * 关闭时入队的同步任务永远不会被认领，状态端点会一直报 pending、前端轮询
+ * 到 10 分钟上限才报错（round9 E2E 实证：Taps 同步按钮禁用 30 秒无结果）。
+ */
+export function jobsRunnerEnabled(): boolean {
+  return process.env.NAVHUB_JOBS_ENABLED !== "0" && process.env.NAVHUB_JOBS_ENABLED !== "false";
+}
+
+/**
+ * Runner 关闭时在请求内把刚入队的同步任务跑完：按 id 认领（CAS pending→
+ * running + runToken，与 claimNextJob 同语义）→ 执行任务体 → completeJob
+ * 落终态。状态端点与事件落盘口径不变，调用方轮询到的仍是 done/failed +
+ * result/error。认领失败（已被认领/已终态）返回 false，不重复执行。
+ */
+export async function runPluginSyncJobInline(
+  ctx: AppContext,
+  kind: "plugin_seed_sync" | "plugin_tap_sync",
+  jobId: string,
+  execute: (run: JobRunHandle) => Promise<void>,
+): Promise<boolean> {
+  const runToken = randomUUID();
+  const claimed = await ctx.repo.raw(
+    "UPDATE jobs SET status = 'running', attempts = attempts + 1, run_token = ?, next_run_at = NULL, updated_at = ? WHERE id = ? AND kind = ? AND status = 'pending' RETURNING id",
+    [runToken, Date.now(), jobId, kind],
+  );
+  if (claimed.length === 0) return false;
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const run: JobRunHandle = {
+    jobId,
+    runToken,
+    kind: kind as JobKind,
+    signal: controller.signal,
+    deadlineAt: 0,
+    shouldStop: () => false,
+  };
+  try {
+    await execute(run);
+    await ctx.repo.completeJob(jobId, null, { runToken, durationMs: Date.now() - startedAt });
+  } catch (err) {
+    await ctx.repo.completeJob(jobId, err instanceof Error ? err.message : String(err), {
+      runToken,
+      exhausted: true,
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return true;
+}
 
 /** 在事件流里找某次任务落盘的结果行（最新 50 行内按 jobId 匹配）。 */
 async function findSyncResultEvent(

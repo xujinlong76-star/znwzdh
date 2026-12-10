@@ -22,7 +22,7 @@ export interface HubSiteRelation {
   sourceSite?: HubSite | null
 }
 
-interface HubSiteRelationsPayload {
+export interface HubSiteRelationsPayload {
   siteId: string
   siteTitle: string
   outgoing: HubSiteRelation[]
@@ -56,6 +56,8 @@ export interface HubSite {
   description?: ContractSite['description']
   descriptionEn?: ContractSite['descriptionEn']
   iconKey?: ContractSite['iconKey']
+  // 截图键不在 SitePayload 契约里：详情/决策接口会随站点对象带回，列表不带，UI 按可能缺失处理
+  screenshotKey?: string | null
   tags: ContractSite['tags']
   categoryId: ContractSite['categoryId']
   status: ContractSite['status']

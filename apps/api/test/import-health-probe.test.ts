@@ -303,6 +303,6 @@ describe("POST /api/import/health-probe（注入端到端）", () => {
       payload: { items: Array.from({ length: IMPORT_HEALTH_PROBE_MAX_ITEMS + 1 }, (_, i) => ({ id: `bm-${i}`, url: `https://ok${i}.example/` })) },
     });
     expect(over.statusCode).toBe(400);
-    expect(over.json().error).toContain("30");
+    expect(over.json().message).toContain("30");
   });
 });

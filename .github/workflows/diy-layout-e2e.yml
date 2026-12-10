@@ -94,12 +94,12 @@ jobs:
         run: pnpm --filter navsphere build
         env:
           NODE_ENV: production
-          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
       - name: Run DIY Layout Playwright tests
         id: e2e
         env:
-          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
         run: |
           PHASE_FILTER="${{ inputs.phase || 'all' }}"
           GREP_ARGS=""
@@ -111,8 +111,10 @@ jobs:
             --project="${{ matrix.project }}" \
             ${GREP_ARGS:+"$GREP_ARGS"}
 
+      # 超时取消（job 级 timeout-minutes）时 failure() 为假，trace 会随 job 一起丢；
+      # 改 always()：超时/取消也上传，下次超时不用只靠 annotation 猜。
       - name: Upload failure traces, screenshots & HTML report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: diy-e2e-debug-${{ matrix.project }}-attempt-${{ github.run_attempt }}

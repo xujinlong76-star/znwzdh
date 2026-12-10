@@ -56,6 +56,15 @@ describe("purgeSite 级联清理补漏（category_remaps 等未覆盖列）", ()
       )
       .run("price-1", "user-1", site.id, 999, "USD", "month", null, "official", null, now, now, now);
 
+    // favorite_ask_embeddings 收藏向量行（P1-1 线A 1b 新表）：被删站两名
+    // 用户各一行（purge 须按 site_id 跨用户清净），对照站一行不受影响
+    const insertAskEmbedding = db2.prepare(
+      "INSERT INTO favorite_ask_embeddings (user_id, site_id, model, dim, vector, text_hash, updated_at) VALUES (?,?,?,?,?,?,?)",
+    );
+    insertAskEmbedding.run("user-1", site.id, "test-model", 2, Buffer.from([0, 0, 0, 0]), "hash-1", now);
+    insertAskEmbedding.run("user-2", site.id, "test-model", 2, Buffer.from([0, 0, 0, 0]), "hash-2", now);
+    insertAskEmbedding.run("user-1", keep.id, "test-model", 2, Buffer.from([0, 0, 0, 0]), "hash-3", now);
+
     // watch_entries 追剧行（platform_site_id 指向被删站）
     db2
       .prepare(
@@ -96,6 +105,7 @@ describe("purgeSite 级联清理补漏（category_remaps 等未覆盖列）", ()
       Number((db2.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE ${col} = ?`).get(site.id) as { c: number }).c);
 
     expect(countOf("category_remaps")).toBe(1);
+    expect(countOf("favorite_ask_embeddings")).toBe(2);
     expect(countOf("site_prices")).toBe(1);
     expect(countOf("watch_entries", "platform_site_id")).toBe(1);
     expect(countOf("site_reports")).toBe(1);
@@ -106,6 +116,7 @@ describe("purgeSite 级联清理补漏（category_remaps 等未覆盖列）", ()
 
     // 物理清理：任何一张漏删都会让对应断言变成 1
     expect(countOf("category_remaps")).toBe(0);
+    expect(countOf("favorite_ask_embeddings")).toBe(0);
     expect(countOf("site_prices")).toBe(0);
     expect(countOf("watch_entries", "platform_site_id")).toBe(0);
     expect(countOf("site_reports")).toBe(0);
@@ -120,6 +131,12 @@ describe("purgeSite 级联清理补漏（category_remaps 等未覆盖列）", ()
       (db2.prepare("SELECT COUNT(*) AS c FROM category_remaps WHERE site_id = ?").get(keep.id) as { c: number }).c,
     );
     expect(keepRemaps).toBe(1);
+
+    // 对照站的收藏向量行不受影响（purge 只按被删 site_id 清）
+    const keepAskEmbeddings = Number(
+      (db2.prepare("SELECT COUNT(*) AS c FROM favorite_ask_embeddings WHERE site_id = ?").get(keep.id) as { c: number }).c,
+    );
+    expect(keepAskEmbeddings).toBe(1);
 
     // 指针型只断链：候选行保留、site_id 置空、审核状态不回滚
     const cand = db2.prepare("SELECT status, site_id FROM site_discovery_candidates WHERE id = ?").get("cand-1") as {

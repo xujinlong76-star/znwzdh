@@ -22,7 +22,7 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   /**
    * 读云端密文金库。服务端零知识存储，永不触碰明文。
    */
-  app.get("/api/vault/sync", async (req, reply) => {
+  app.get("/api/vault/sync", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
@@ -43,7 +43,7 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    * 最大 512KB，一个客户端可以无限制地刷写（写放大 + 审计/版本膨胀）。
    * 30/min 对正常多端同步绰绰有余（客户端只在内容变化时推送）。
    */
-  app.put("/api/vault/sync", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+  app.put("/api/vault/sync", { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
     if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
@@ -253,7 +253,7 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   /**
    * 清除云端金库。
    */
-  app.delete("/api/vault/sync", async (req, reply) => {
+  app.delete("/api/vault/sync", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
     if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }

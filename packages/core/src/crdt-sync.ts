@@ -38,6 +38,87 @@ export interface VideoProgress {
 
 export const VIDEO_PROGRESS_FUTURE_SKEW_MS = 5 * 60 * 1000
 
+/** 单条 CRDT op 的 payload 体积上限（JSON 序列化字节数）：超限整批显式拒绝，不静默截断。 */
+export const CRDT_OP_PAYLOAD_MAX_BYTES = 16 * 1024
+
+/** op 时间戳钳制窗口：未来容忍 5 分钟（时钟漂移），过去容忍 30 天（长离线队列）。 */
+export const CRDT_OP_FUTURE_SKEW_MS = 5 * 60 * 1000
+export const CRDT_OP_PAST_WINDOW_MS = 30 * 24 * 3600 * 1000
+
+/**
+ * 把 op 时间戳钳进 [now−30d, now+5min]。
+ *
+ * 语义与同步三域（收藏/追剧/考试）的 op.at 钳制同口径（P1-3 线2 的共享
+ * 钳制函数；本分支先行实现同语义，合并时与线2 对齐为同一实现）：
+ * 未来时间戳若原样落库，会在 LWW 折叠中永久压制同实体的真实后续 op；
+ * 钳制后相对序至多微偏，但数据不丢、后续真实 op 仍可覆盖。
+ * @param timestamp op 原始时间戳（毫秒）
+ * @param now 服务端当前时间（毫秒）
+ * @returns 钳制后的时间戳；非有限数返回 now（调用方已先做 finite 校验）
+ */
+export function clampCrdtTimestamp(timestamp: number, now: number = Date.now()): number {
+  if (!Number.isFinite(timestamp)) return now
+  return Math.min(Math.max(timestamp, now - CRDT_OP_PAST_WINDOW_MS), now + CRDT_OP_FUTURE_SKEW_MS)
+}
+
+/**
+ * 钳制一条 op 的时间戳（op.timestamp 与视频断点的 payload.updatedAt 同钳，
+ * 两者都是 LWW 键）。不改 id/clientId：合并去重按 id，钳制值由服务端在
+ * 入库时定版并随日志回传，客户端以回传值为准，不会同 id 双版本。
+ * @param op 原始 op
+ * @param now 服务端当前时间（毫秒）
+ * @returns { op: 钳制后 op（未钳制时为原对象）, clamped: 是否发生钳制 }
+ */
+export function clampCrdtOperation(
+  op: CRDTOperation,
+  now: number = Date.now()
+): { op: CRDTOperation; clamped: boolean } {
+  const ts = clampCrdtTimestamp(op.timestamp, now)
+  let clamped = ts !== op.timestamp
+  let payload = op.payload
+  const rawUpdatedAt = (payload as { updatedAt?: unknown } | null | undefined)?.updatedAt
+  if (typeof rawUpdatedAt === 'number' && Number.isFinite(rawUpdatedAt)) {
+    const clampedUpdatedAt = clampCrdtTimestamp(rawUpdatedAt, now)
+    if (clampedUpdatedAt !== rawUpdatedAt) {
+      clamped = true
+      payload = { ...(payload as Record<string, unknown>), updatedAt: clampedUpdatedAt }
+    }
+  }
+  return clamped ? { op: { ...op, timestamp: ts, payload }, clamped } : { op, clamped }
+}
+
+/**
+ * 量一条 op 的 payload 体积（JSON 序列化 UTF-8 字节数，与落库形态一致）。
+ * 不可序列化（循环引用等）返回 Infinity，按超限处理——落库时 JSON.stringify
+ * 同样会失败，提前显式拒绝好过 500。
+ * @param payload op 的 payload
+ * @returns 字节数
+ */
+export function crdtPayloadBytes(payload: unknown): number {
+  try {
+    const text = JSON.stringify(payload ?? null)
+    return new TextEncoder().encode(text).length
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
+}
+
+/**
+ * 409 重放规划：服务端 409 带回最新日志后，算出仍需重推的本地 op
+ * （服务端日志里还没有的）。已在服务端日志中的 op 不重推（幂等去重
+ * 本来也会吞掉，但显式规划让客户端能准确判断「还剩多少没同步」）。
+ * @param pending 本地待推送 op
+ * @param serverOps 服务端最新日志
+ * @returns 仍需重推的 op（保持原序）
+ */
+export function planCrdtReplay(
+  pending: CRDTOperation[],
+  serverOps: CRDTOperation[]
+): CRDTOperation[] {
+  const serverIds = new Set(serverOps.map((o) => o.id))
+  return pending.filter((o) => !serverIds.has(o.id))
+}
+
 const VIDEO_PLATFORMS: ReadonlySet<string> = new Set(['bilibili', 'youtube', 'other'])
 
 export interface CRDTOperation<T = any> {
@@ -397,7 +478,6 @@ export function compactOperationLog(
    */
   type LatestWrite = { op: CRDTOperation; orderTs: number }
   const latestByKey = new Map<string, LatestWrite>()
-  // 记下某 LWW 键的最后一条有效写入（压缩时只保留它）；无效写入不记
   const remember = (key: string, op: CRDTOperation, valid = true, orderTs = op.timestamp) => {
     if (!valid) return
     const prev = latestByKey.get(key)
@@ -410,7 +490,6 @@ export function compactOperationLog(
   // 分类删除还会清除该分类的 pin/site。即使分类随后重建，也必须保留最新删除屏障，
   // 否则与老 peer 合流时，删除时间点之前的跨键正值会重新挂到重建分类下。
   const latestCategoryDelete = new Map<string, LatestWrite>()
-  // 记下某分类的最新删除（跨 pin/site 键的屏障，防止合流时旧正值复活）
   const rememberCategoryDelete = (categoryId: string, op: CRDTOperation) => {
     const prev = latestCategoryDelete.get(categoryId)
     if (!prev || op.timestamp >= prev.orderTs) {
@@ -599,11 +678,18 @@ export type CrdtOperation<T = any> = CRDTOperation<T>
 export type VectorClock = Record<string, number>
 
 /**
- * 比较两个向量时钟的因果关系。
- * @param a 向量时钟 A（clientId → 已见序号）
- * @param b 向量时钟 B（clientId → 已见序号）
- * @returns EQUAL 相等；GREATER A 更新；LESS B 更新；CONCURRENT 互有大小（并发）
+ * 从操作载荷里安全读取 seq：载荷是跨端 JSON，seq 缺失或非数字时返回 undefined，
+ * 调用方走本地时钟兜底（旧写法 `(payload as any)?.seq` 在 seq 为字符串时会把
+ * Math.max 毒成 NaN，这里收紧为仅数字才认）。
  */
+function payloadSeq(payload: unknown): number | undefined {
+  if (payload && typeof payload === 'object' && 'seq' in payload) {
+    const seq = (payload as { seq?: unknown }).seq
+    return typeof seq === 'number' ? seq : undefined
+  }
+  return undefined
+}
+
 export function compareVectorClocks(
   a: VectorClock,
   b: VectorClock
@@ -634,23 +720,19 @@ export class CrdtStore {
     { id: string; url: string; title: string; categoryId: string; deleted?: boolean; updatedAt: number }
   >()
 
-  // 新建本地 CRDT 存储：初始化本端时钟（序号从 0 起）
   constructor(clientId: string) {
     this.clientId = clientId
     this.clock[clientId] = 0
   }
 
-  // 返回本端向量时钟的副本（调用方改了不影响内部状态）
   getVectorClock(): VectorClock {
     return { ...this.clock }
   }
 
-  // 返回本地操作日志的副本
   getOperations(): CRDTOperation[] {
     return [...this.operations]
   }
 
-  // 本地新增站点：生成 UPSERT_CUSTOM_SITE 操作记入日志与本地索引，返回站点 id
   addSite(site: { url: string; title: string; categoryId: string; id?: string }): string {
     const id = site.id || `site_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const nextSeq = (this.clock[this.clientId] ?? 0) + 1
@@ -673,23 +755,20 @@ export class CrdtStore {
     return id
   }
 
-  // 按 URL 查本地站点；不存在或已删除返回 undefined
   getSiteByUrl(url: string) {
     const s = this.sites.get(url)
     if (!s || s.deleted) return undefined
     return s
   }
 
-  // 列出本地未删除的全部站点
   getActiveSites() {
     return Array.from(this.sites.values()).filter((s) => !s.deleted)
   }
 
-  // 取远端时钟之后的新操作（增量同步用）：有 seq 按 seq 比，否则按本端计数比
   getDeltaSince(remoteClock: VectorClock): CRDTOperation[] {
     return this.operations.filter((op) => {
       const remoteCount = remoteClock[op.clientId] ?? 0
-      const opSeq = (op.payload as any)?.seq
+      const opSeq = payloadSeq(op.payload)
       if (typeof opSeq === 'number') {
         return opSeq > remoteCount
       }
@@ -698,13 +777,12 @@ export class CrdtStore {
     })
   }
 
-  // 应用一批远端操作：去重后记入日志并推进向量时钟，更新本地站点索引；返回实际应用条数
   applyRemoteBatch(ops: CRDTOperation[]): number {
     let applied = 0
     for (const op of ops) {
       if (this.operations.some((existing) => existing.id === op.id)) continue
       this.operations.push(op)
-      const opSeq = (op.payload as any)?.seq ?? ((this.clock[op.clientId] ?? 0) + 1)
+      const opSeq = payloadSeq(op.payload) ?? ((this.clock[op.clientId] ?? 0) + 1)
       this.clock[op.clientId] = Math.max(this.clock[op.clientId] ?? 0, opSeq)
       if (op.type === 'UPSERT_CUSTOM_SITE' && op.payload?.site) {
         const s = op.payload.site

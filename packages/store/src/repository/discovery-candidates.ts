@@ -38,6 +38,27 @@ export interface UpsertSiteDiscoveryCandidateInput {
 }
 
 /** 数据库行转采集候选记录：tags / evidence JSON 解析。 */
+/** 坏 JSON 容错：脏行只丢证据、不炸整条队列（总览端已同口径 try/catch）。 */
+function safeJsonObject(raw: unknown): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(String(raw ?? "{}"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function safeJsonArray(raw: unknown): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(raw ?? "[]"));
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
   return {
     id: String(row.id),
@@ -46,10 +67,10 @@ function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
     title: row.title == null ? null : String(row.title),
     description: row.description == null ? null : String(row.description),
     categoryId: row.category_id == null ? null : String(row.category_id),
-    tags: JSON.parse(String(row.tags_json ?? "[]")) as string[],
+    tags: safeJsonArray(row.tags_json),
     source: String(row.source),
     confidence: row.confidence == null ? null : Number(row.confidence),
-    evidence: JSON.parse(String(row.evidence_json ?? "{}")) as Record<string, unknown>,
+    evidence: safeJsonObject(row.evidence_json),
     status: String(row.status) as DiscoveryCandidateStatus,
     siteId: row.site_id == null ? null : String(row.site_id),
     discoveredAt: Number(row.discovered_at),
@@ -154,6 +175,29 @@ export async function countSiteDiscoveryCandidates(
   return Number(rows[0]?.total ?? 0);
 }
 
+/**
+ * 回写候选的 AI 审核证据（evidence.aiModeration，shadow 标注面）。
+ * 只合并 aiModeration 键、不动其余证据；候选已审核时不覆盖（人工结论后
+ * AI 标注无意义且会污染已审证据）。返回是否实际写入。
+ */
+export async function setSiteDiscoveryCandidateAiModeration(
+  repo: Repository,
+  candidateId: string,
+  aiModeration: Record<string, unknown>,
+  now: number = Date.now(),
+): Promise<boolean> {
+  return repo.withTransaction(async () => {
+    const current = await getSiteDiscoveryCandidateForUpdate(repo, candidateId);
+    if (!current || current.status !== "pending") return false;
+    const evidence = { ...current.evidence, aiModeration };
+    await repo.run(
+      "UPDATE site_discovery_candidates SET evidence_json=?, updated_at=? WHERE id=? AND status='pending'",
+      [JSON.stringify(evidence), now, candidateId],
+    );
+    return true;
+  });
+}
+
 /** 只允许 pending 记录完成一次审核；调用方随后回读以检测并发审核冲突。 */
 export async function reviewSiteDiscoveryCandidate(
   repo: Repository,
@@ -162,7 +206,7 @@ export async function reviewSiteDiscoveryCandidate(
     status: "approved" | "rejected";
     reviewer: string;
     siteId?: string | null;
-    rejectionReason?: string | null;
+    rejectionReason?: string | null | undefined;
     now?: number;
   },
 ): Promise<SiteDiscoveryCandidate | null> {

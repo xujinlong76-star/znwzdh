@@ -260,7 +260,7 @@ describe("F-06：离线入口改名“离线缓存”（第 84 轮 D 线）", ()
 describe("F-09：非管理员隐藏采集按钮（第 84 轮 D 线）", () => {
   it("探针走服务端唯一口径：GET /api/videos/harvest，失败按非管理员处理", () => {
     const src = overlaySource(CLIENT_AUTO_AUTH);
-    expect(src).toContain("export async function hasAdminAccess()");
+    expect(src).toContain("export async function hasAdminAccess(signal?: AbortSignal)");
     // 2026-12-01 probe=1 修复：消除访客打开 /videos 时的红色 401；鉴权口径未放宽。
     expect(src).toContain("fetch('/api/videos/harvest?probe=1'");
     // 语义加强：新实现「body.admin === true 才算管理员」比旧「HTTP 200 即管理员」更严。

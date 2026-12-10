@@ -47,10 +47,10 @@ function overlayRoot(): string {
   return hit
 }
 
-const paletteSrc = readFileSync(
-  join(overlayRoot(), 'src/components/search-palette.tsx'),
-  'utf8',
-)
+// 壳拆分后直达区条数（recentVisitsLimit: 8）在控制器：壳+控制器合并读
+const paletteSrc =
+  readFileSync(join(overlayRoot(), 'src/components/search-palette.tsx'), 'utf8') +
+  readFileSync(join(overlayRoot(), 'src/hooks/use-search-palette-controller.ts'), 'utf8')
 // 2026-12-07 合体后 MRU 全量读取在共享引擎（直达区条数参数化：内联 8）
 const engineSrc = readFileSync(
   join(overlayRoot(), 'src/hooks/use-unified-omnibar.ts'),

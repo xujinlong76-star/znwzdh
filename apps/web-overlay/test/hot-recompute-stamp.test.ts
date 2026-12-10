@@ -24,7 +24,9 @@ const page = readFileSync(HOT_PAGE, 'utf8')
 
 describe('/hot 热度重算时间戳接线', () => {
   it('page.tsx：loadHot 取 trending 响应的 recomputedAt 并透传给 HotView', () => {
-    expect(page).toContain("hubGet<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0)")
+    // 58q8 ①：取数改走 hubGetWithRetry（失败重试一次，首开不降级），
+    // 类型与端点不变，recomputedAt 透传口径不变
+    expect(page).toContain("hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0)")
     expect(page).toContain('recomputedAt: trendingRes?.recomputedAt ?? null')
     // P2-10 起 HotView 多了插件排行两个 prop，JSX 随之换行；U-239+U-240
     // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变

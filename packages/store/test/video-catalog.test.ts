@@ -6,6 +6,7 @@ import { openDb, type Db } from '../src/driver.ts'
 import { Repository } from '../src/repository.ts'
 import {
   countVideoItems,
+  countVisibleVideoItems,
   getVideoItem,
   listVideoReplacements,
   listVideoItems,
@@ -76,6 +77,30 @@ describe('replaceVideoCatalog', () => {
 
     expect(await countVideoItems(repo)).toBe(1)
     expect(await getVideoItem(repo, 'a2')).toBeNull()
+  })
+
+  it('countVisibleVideoItems 只数可见条目（58q8 ③ 与 web 可见口径一致）', async () => {
+    await replaceVideoCatalog(
+      repo,
+      [
+        { id: 'cat_ai', title: 'AI 与大模型', enabled: true },
+        { id: 'cat_off', title: '停用分类', enabled: false },
+      ],
+      [
+        item({ id: 'a1', categoryId: 'cat_ai' }),
+        item({ id: 'a2', categoryId: 'cat_ai', enabled: false }),
+        item({
+          id: 'a3',
+          categoryId: 'cat_ai',
+          payload: { item: { id: 'a3' }, sub: { id: 'sub_off', title: '停用子分类', enabled: false } },
+        }),
+        item({ id: 'o1', categoryId: 'cat_off' }),
+        item({ id: 'x1', categoryId: 'cat_ghost' }),
+      ],
+    )
+    // 全量口径含停用与孤儿；可见口径只剩 a1
+    expect(await countVideoItems(repo)).toBe(5)
+    expect(await countVisibleVideoItems(repo)).toBe(1)
   })
 
   it('允许同一外部 ID 出现在多个分类：文档模型支持「一处视频、多处挂载」', async () => {

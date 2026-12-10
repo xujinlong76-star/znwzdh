@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useCurrentYear } from '@/lib/use-current-year'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { HOMEPAGE_CLAIM_XP } from '@/lib/growth-constants'
 import type { SiteConfig } from '@/types/site'
@@ -21,7 +22,10 @@ export function Footer({ siteInfo }: FooterProps) {
   // 版权年份同样走站点视图（服务端 'use cache' 算好）：客户端渲染期读
   // new Date() 在 Cache Components 预渲染会被判 unstable value。
   const site = useSiteViewModel()
-  const currentYear = site?.currentYear
+  // 年份以访客本机年份为准：服务端 'use cache' 年份在跨年/旧构建缓存下
+  // 会滞留旧年（58q8 巡检实测 ©2025）。SSR 先用站点视图年份占位，
+  // 挂载后校正为本机年份，suppressHydrationWarning 已在渲染处声明。
+  const currentYear = useCurrentYear(site?.currentYear)
   const title = site?.brand || siteInfo?.basic?.title || '山羊胡'
   const footerText = site?.footerText
   const icp = site?.icp

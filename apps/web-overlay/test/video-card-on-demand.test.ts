@@ -209,9 +209,11 @@ describe('view=card 运行时契约', () => {
 describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
   it('先 signCategory 再 projectCardCategory，反序会静默破图', () => {
     expect(routeSource).toContain('signCategory(target)')
-    expect(routeSource).toContain('projectCardCategory(signed)')
+    // 58q8 ③：签名后先补 totalCount（applyVideoTotalCounts）再投影，
+    // 顺序纪律不变——签名仍在投影之前，计数只是中间一步。
+    expect(routeSource).toContain('projectCardCategory(counted)')
     const signAt = routeSource.indexOf('signCategory(target)')
-    const projectAt = routeSource.indexOf('projectCardCategory(signed)')
+    const projectAt = routeSource.indexOf('projectCardCategory(counted)')
     expect(signAt).toBeGreaterThan(-1)
     expect(projectAt).toBeGreaterThan(signAt)
   })

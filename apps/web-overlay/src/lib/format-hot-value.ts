@@ -6,10 +6,32 @@
  * 纯函数抽到这里，服务端页与客户端岛各自 import，行为逐字一致。
  */
 
-/** 热度数值展示：12345 → 1.2万；源站没给数值时返回 null（不编造） */
+/**
+ * 热度数值展示：12345 → 1.2万；源站没给数值时返回 null（不编造）。
+ *
+ * 统一口径（58q8 ②）：
+ *  - 空值：null/undefined/非有限/≤0 一律 null，与 API 侧 toHotValue
+ *    「正数才有热度」同一口径，调用方据此不渲染热度位；
+ *  - 万/亿两档同写法：一位小数、整数省小数点（1万 / 1.2万 / 1亿）；
+ *  - 四舍五入跨档必须进位：9999.5 万写「1亿」而不是「10000万」，
+ *    同量级永远同一种写法；
+ *  - 万以下原样整数：小数截断（源站热度本就是整数，展示层不漏出
+ *    源站没给过的小数位）。
+ */
 export function formatHotValue(value: number | null | undefined): string | null {
   if (value == null || !Number.isFinite(value) || value <= 0) return null
-  if (value >= 100_000_000) return `${(value / 100_000_000).toFixed(1).replace(/\.0$/, '')}亿`
-  if (value >= 10_000) return `${(value / 10_000).toFixed(1).replace(/\.0$/, '')}万`
-  return String(value)
+  const n = Math.trunc(value)
+  if (n < 10_000) return String(n)
+  // 整数十分位算术（不用浮点 toFixed）：万档十分位 = round(n/1000)，
+  // 达到 100000（即 10000.0 万）时进位亿档，永不出现「10000万」。
+  const wanTenths = Math.round(n / 1000)
+  if (wanTenths < 100_000) return `${formatTenths(wanTenths)}万`
+  return `${formatTenths(Math.round(n / 10_000_000))}亿`
+}
+
+/** 十分位整数 → 一位小数字符串（整数省小数点：20 → "2"，12 → "1.2"） */
+function formatTenths(tenths: number): string {
+  const whole = Math.trunc(tenths / 10)
+  const frac = tenths % 10
+  return frac === 0 ? String(whole) : `${whole}.${frac}`
 }

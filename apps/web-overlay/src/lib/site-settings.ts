@@ -159,6 +159,21 @@ function asset(value: unknown): string | undefined {
 }
 
 /**
+ * 已知死路径的品牌资产（58q8 巡检 ④）：上游默认图从未进过仓库，
+ * 已落库的旧配置里仍可能存着这两个值。读侧映射到站内真实资产
+ * /icons/icon-192.png；上传资产（/api/site/asset/*）与外链不动。
+ * 与 lib/data-loader.ts 的 repairBrandAssetPath 同一口径。
+ */
+const DEAD_BRAND_ASSET_PATHS = new Set(['/assets/images/alogo.webp', '/assets/images/favicon.webp'])
+
+// 品牌资产（logo/favicon）清洗：格式校验之上再把已知死路径换成真实资产
+function brandAsset(value: unknown): string | undefined {
+  const raw = asset(value)
+  if (!raw) return undefined
+  return DEAD_BRAND_ASSET_PATHS.has(raw) ? '/icons/icon-192.png' : raw
+}
+
+/**
  * PWA 图标读侧归一化：等价于「trim → 长度 ≤ 500 → 命中该 kind 的上传命名」。
  *
  * 原先走 `pwaAssetField(kind).safeParse()`，把 zod 拽进了读侧（进而拽进 RSC 与
@@ -243,8 +258,8 @@ export function normalizeSettings(raw: unknown): SiteSettings {
     features,
     home: { order },
     appearance: {
-      logo: asset(appearance.logo) ?? '',
-      favicon: asset(appearance.favicon) ?? '',
+      logo: brandAsset(appearance.logo) ?? '',
+      favicon: brandAsset(appearance.favicon) ?? '',
       appleTouchIcon: asset(appearance.appleTouchIcon) ?? '',
       pwaIcon192: pwaAsset(appearance.pwaIcon192, 'pwaIcon192'),
       pwaIcon512: pwaAsset(appearance.pwaIcon512, 'pwaIcon512'),

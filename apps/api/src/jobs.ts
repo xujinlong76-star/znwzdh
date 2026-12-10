@@ -17,12 +17,13 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
-import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
+import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
 import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
+import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
 import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
 import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
 import { runCrawlModerateTask } from "./jobs/tasks/crawl-moderate.task.ts";
@@ -212,6 +213,8 @@ export interface CronScheduleConfig {
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
+  // 死链提案 sweep：扫 broken 且无活跃提案的站点逐站入队生成（转态入队的兜底）
+  { kind: "site_self_healing", intervalMs: 86_400_000, payload: { sweep: true } },
   { kind: "purge_trash", intervalMs: 86_400_000, payload: { olderThanDays: 30 } },
   { kind: "token_audit", intervalMs: 7 * 86_400_000 },
   { kind: "taxonomy_audit", intervalMs: 86_400_000 },
@@ -774,7 +777,7 @@ export class JobRunner {
       await this.runReindex((payload ?? {}) as { siteId?: string; vectors?: boolean }, run);
     });
     this.taskRegistry.register("site_self_healing", async ({ payload }) => {
-      await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string });
+      await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string; sweep?: boolean });
     });
     this.taskRegistry.register("token_audit", async ({ payload, run }) => {
       await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number }, run);
@@ -2031,41 +2034,9 @@ export class JobRunner {
       });
   }
 
-  /** AI 自动自愈：对 broken/失效站点执行 Wayback 归档解析与同图谱健康替代推荐 */
-  private async runSiteSelfHealing(payload: { siteId?: string }): Promise<void> {
-    if (!payload.siteId) throw new Error("site_self_healing 需要 siteId");
-    const site = await this.ctx.repo.getSite(payload.siteId);
-    if (!site) throw new Error("站点不存在: " + payload.siteId);
-
-    const peers = await this.ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
-    const report = runAutonomousHealing({
-      siteId: site.id,
-      url: site.url,
-      title: site.title,
-      categoryId: site.categoryId,
-      tags: site.tags,
-      availablePeers: peers,
-    });
-
-    await this.ctx.repo.audit({
-      actor: "system:job-runner",
-      actorKind: "job",
-      action: "site.heal",
-      target: site.id,
-      diff: {
-        diagnosis: report.diagnosis,
-        recommendedAction: report.recommendedAction,
-        waybackFallbackUrl: report.waybackFallbackUrl,
-        topReplacement: report.suggestedReplacements[0]?.url,
-      },
-    });
-
-    await this.ctx.repo.recordEvent("site_healing", {
-      siteId: site.id,
-      meta: { action: report.recommendedAction, autoResolvable: report.autoResolvable },
-    }).catch(() => {
-      // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-    });
+  /** 死链修复提案生成（委派 tasks/site-self-healing.task.ts）。 */
+  private async runSiteSelfHealing(payload: { siteId?: string; sweep?: boolean }): Promise<void> {
+    await runSiteSelfHealingTask(this.ctx, payload);
   }
 
   /**

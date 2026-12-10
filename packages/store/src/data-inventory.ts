@@ -695,6 +695,10 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
   "site_discovery_candidates",
   "crawl_tasks",
+  // 死链修复提案（P1-2 线C）：按 site_id 归属的治理数据（与 health_checks
+  // 同类），resolved_by 只是裁决者标识的审计字段；站点物理删除时由
+  // purgeSite 按 site_id 级联清理，不随账号注销处理。
+  "site_healing_proposals",
   // 采集审核治理（P0-2 残留盘点补登记）：AI/人工审核决策、金标标注与分配、
   // 模型评估、采集源配置均属运营治理数据；annotator_id/actor 是运营者标识，
   // 与 plugin_reports 同口径随治理留存，不随普通账号注销删除。

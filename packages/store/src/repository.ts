@@ -59,6 +59,7 @@ import * as llmPriceRepo from "./repository/llm-prices.ts";
 import * as llmQuotaRepo from "./repository/llm-quota.ts";
 import * as navVersionRepo from "./repository/nav-version.ts";
 import * as healthRepo from "./repository/health.ts";
+import * as healingProposalsRepo from "./repository/healing-proposals.ts";
 import * as popularityRepo from "./repository/popularity.ts";
 import * as categorySortRepo from "./repository/category-sort.ts";
 import * as categoryAlignRepo from "./repository/category-align.ts";
@@ -117,6 +118,7 @@ import * as wantedSearchesRepo from "./repository/wanted-searches.ts";
 import * as userDataRepo from "./repository/user-data.ts";
 import * as userDataImportRepo from "./repository/user-data-import.ts";
 import * as safetyRepo from "./repository/safety.ts";
+import * as txRepo from "./repository/transaction.ts";
 export * from "./repository/records.ts";
 export { bindSqlite, normalizeTokenScopes, slugify, toPgSql } from "./repository/dialect.ts";
 export { TOKEN_TOUCH_THROTTLE_MS } from "./repository/tokens.ts";
@@ -270,115 +272,7 @@ export class Repository {
   }
 
   async withTransaction<T>(action: () => Promise<T>): Promise<T> {
-    // 真嵌套（同一异步调用链、外层事务仍活跃）：复用外层事务，不重复 BEGIN
-    if (isActiveTransaction(this.txContext.getStore())) return action();
-
-    // 写锁覆盖整个 BEGIN ... COMMIT，普通查询在此期间排队
-    return this.dbGate.write(() => this.runTransaction(action));
-  }
-
-  /**
-   * 只重试单条语句（BEGIN / COMMIT），绝不重跑整个 action。
-   *
-   * 历史缺陷：把 BEGIN + action + COMMIT 包在同一个循环里遇到 BUSY 就整体重试，
-   * 导致 action 的副作用（外部写、发消息）被执行多次。BEGIN 失败时 action 还没跑，
-   * 可以重试；COMMIT 失败时 action 已经产生副作用，只能重试 COMMIT 本身。
-   */
-  private async execWithBusyRetry(exec: () => void): Promise<void> {
-    let lastErr: unknown = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        exec();
-        return;
-      } catch (err) {
-        lastErr = err;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (!/BUSY|LOCKED/i.test(msg) || attempt === 3) throw err;
-        await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
-      }
-    }
-    throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
-  }
-
-  private async runTransaction<T>(action: () => Promise<T>): Promise<T> {
-    if (this.db.dialect === "sqlite" && this.db.sqlite) {
-      try { this.db.sqlite.exec("PRAGMA busy_timeout = 5000"); } catch { /* ignore */ }
-      // BEGIN 可重试：此刻 action 尚未执行。
-      await this.execWithBusyRetry(() => this.db.sqlite!.exec("BEGIN IMMEDIATE"));
-      // 事务上下文对象按引用被子异步链捕获；事务结束必须翻转 active，
-      // 否则延迟回调仍持有旧 context 绕过闸门，读到回滚掉的数据。
-      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
-      let result: T;
-      try {
-        result = await this.txContext.run(ctx, action);
-      } catch (err) {
-        try { this.db.sqlite.exec("ROLLBACK"); } catch { /* ignore */ }
-        throw err;
-      } finally {
-        ctx.active = false;
-      }
-      // COMMIT 只重试 COMMIT 本身；BUSY 不回滚（事务已生效，回滚反而丢失提交）。
-      await this.execWithBusyRetry(() => this.db.sqlite!.exec("COMMIT"));
-      return result;
-    } else if (this.db.dialect === "pg" && this.db.pg) {
-      // PG 死锁（40P01）/序列化失败（40001）：受害事务已被 PG 整体
-      // 回滚，DB 副作用未生效，按 PG 官方建议整体重试（上限 3 次、
-      // 指数退避）。与 SQLite BUSY 的 COMMIT 只重试不同：死锁发生在
-      // 事务中途，COMMIT 尚未发出，重放 action 不会重复已提交写。
-      // round22 跨方言测试实证：mergeIdentity 并发下死锁偶发。
-      for (let attempt = 1; ; attempt++) {
-        try {
-          return await this.runPgTransactionOnce(action);
-        } catch (err) {
-          const code = (err as { code?: string } | null)?.code;
-          if ((code !== "40P01" && code !== "40001") || attempt >= 3) throw err;
-          await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
-        }
-      }
-    }
-    const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
-    try {
-      return await this.txContext.run(ctx, action);
-    } finally {
-      ctx.active = false;
-    }
-  }
-
-  /** PG 单次事务尝试（死锁重试由 runTransaction 外层循环负责）。 */
-  private async runPgTransactionOnce<T>(action: () => Promise<T>): Promise<T> {
-    // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
-    const poolAny = this.db.pg as unknown as {
-      query(sql: string, params?: unknown[]): Promise<unknown>;
-      connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<unknown>; release(): void }>;
-    };
-    if (typeof poolAny.connect === "function") {
-      const client = await poolAny.connect();
-      const ctx = { inTx: true, active: true, pgClient: client as unknown };
-      try {
-        await client.query("BEGIN", []);
-        const result = await this.txContext.run(ctx, action);
-        await client.query("COMMIT", []);
-        return result;
-      } catch (err) {
-        try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
-        throw err;
-      } finally {
-        ctx.active = false;
-        client.release();
-      }
-    }
-    const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
-    try {
-      await this.db.pg!.query("BEGIN");
-      const result = await this.txContext.run(ctx, action);
-      await this.db.pg!.query("COMMIT");
-      return result;
-    } catch (err) {
-      try { await this.db.pg!.query("ROLLBACK"); } catch { /* ignore */ }
-      throw err;
-    } finally {
-      ctx.active = false;
-    }
+    return txRepo.withTransaction({ db: this.db, txContext: this.txContext, dbGate: this.dbGate }, action);
   }
 
   /* ------------------------- 站点 ------------------------- */
@@ -1010,6 +904,58 @@ async savedPluginEmbeddings(filter?: {
   /** 某站点持久连续失败计数（sites.consecutive_failures，事实源） */
   async getConsecutiveFailures(siteId: string): Promise<number> {
     return healthRepo.getSiteConsecutiveFailures(this, siteId);
+  }
+
+  /** 不健康站点分页清单（broken + 连续失败中；读持久计数，常数批查询） */
+  async listUnhealthySites(filter: { limit?: number; offset?: number } = {}): Promise<healthRepo.UnhealthySiteRow[]> {
+    return healthRepo.listUnhealthySites(this, filter);
+  }
+
+  /** 不健康站点总数（与 listUnhealthySites 同一口径） */
+  async countUnhealthySites(): Promise<number> {
+    return healthRepo.countUnhealthySites(this);
+  }
+
+  /** 健康总览基数：存活总数 / active / broken / 最近巡检时间（单条聚合） */
+  async siteHealthTotals(): Promise<{ totalLive: number; activeCount: number; brokenCount: number; lastPatrolAt: number | null }> {
+    return healthRepo.siteHealthTotals(this);
+  }
+
+  /* ------------------------- 死链修复提案 ------------------------- */
+
+  /** 写入/刷新某站的活跃修复提案（每站至多一条 pending） */
+  async upsertHealingProposal(input: Parameters<typeof healingProposalsRepo.upsertHealingProposal>[1]): Promise<healingProposalsRepo.HealingProposal> {
+    return healingProposalsRepo.upsertHealingProposal(this, input);
+  }
+
+  /** 某站的活跃（pending）修复提案 */
+  async getActiveHealingProposal(siteId: string): Promise<healingProposalsRepo.HealingProposal | null> {
+    return healingProposalsRepo.getActiveHealingProposal(this, siteId);
+  }
+
+  /** 按 id 取修复提案 */
+  async getHealingProposal(id: string): Promise<healingProposalsRepo.HealingProposal | null> {
+    return healingProposalsRepo.getHealingProposal(this, id);
+  }
+
+  /** 按状态分页列修复提案（带总数） */
+  async listHealingProposals(filter: { status?: healingProposalsRepo.HealingProposalStatus; limit?: number; offset?: number } = {}): Promise<{ items: healingProposalsRepo.HealingProposal[]; total: number }> {
+    return healingProposalsRepo.listHealingProposals(this, filter);
+  }
+
+  /** 裁决修复提案（pending → adopted/dismissed/expired） */
+  async resolveHealingProposal(input: Parameters<typeof healingProposalsRepo.resolveHealingProposal>[1]): Promise<healingProposalsRepo.HealingProposal | null> {
+    return healingProposalsRepo.resolveHealingProposal(this, input);
+  }
+
+  /** 站点恢复时把活跃提案置 expired */
+  async expireHealingProposalsForSite(siteId: string): Promise<number> {
+    return healingProposalsRepo.expireHealingProposalsForSite(this, siteId);
+  }
+
+  /** sweep 候选：broken 且无活跃提案、未被运营驳回同一 URL 的站点 */
+  async listBrokenSitesWithoutProposal(limit = 200): Promise<Array<{ id: string; url: string }>> {
+    return healingProposalsRepo.listBrokenSitesWithoutProposal(this, limit);
   }
 
   /* ------------------------- 站点截图采集（U-5） ------------------------- */

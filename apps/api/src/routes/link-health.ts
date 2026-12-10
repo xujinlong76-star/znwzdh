@@ -20,9 +20,6 @@ import { HEALTH_FAIL_THRESHOLD } from "../jobs.ts";
 import { badRequest } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 
-/** 连续失败次数的统计上限：取最近 N 次巡检往前数，够区分「抖动」与「真死」。 */
-const STREAK_SCAN_LIMIT = 30;
-
 const VisibilityBody = z.object({
   siteIds: z.array(z.string().min(1)).min(1).max(200),
   visible: z.boolean(),
@@ -42,75 +39,61 @@ function classifyError(error: string | null, httpStatus: number | null): string 
 export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
-  app.get("/api/admin/link-health", { config: { scope: "admin" } }, async () => {
-    const [sites, patrol] = await Promise.all([
-      ctx.repo.listSites({ limit: 1000 }),
+  app.get("/api/admin/link-health", { config: { scope: "admin" } }, async (req) => {
+    // 分页参数：默认一次返回 1000、上限 5000；total 如实上报，截断可翻页取全，
+    // 不再是旧实现 listSites(limit:1000) 静默截断后「看起来只有这些」。
+    const query = (req.query ?? {}) as { limit?: string; offset?: string };
+    const limitRaw = Number(query.limit);
+    const offsetRaw = Number(query.offset);
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(5000, Math.floor(limitRaw)) : 1000;
+    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
+
+    // 坏站清单与总数走仓储 SQL（listUnhealthySites/countUnhealthySites）：
+    // 连续失败读持久列 consecutive_failures，不再逐站 recentHealthChecks 数历史
+    // （旧实现 1000 站截断 + 逐站 N+1 查询，6,677 站时清单只剩前 1000 站的坏站）。
+    const [rows, total, totals, patrol] = await Promise.all([
+      ctx.repo.listUnhealthySites({ limit, offset }),
+      ctx.repo.countUnhealthySites(),
+      ctx.repo.siteHealthTotals(),
       ctx.repo.countSitesByPatrolState().catch(() => ({ unchecked: 0, checked: 0 })),
     ]);
 
-    const live = sites.filter((s) => s.status !== "archived" && s.status !== "pending");
-    const brokenCount = live.filter((s) => s.status === "broken").length;
-
-    // 候选 = 已确认 broken，或最近一次巡检失败（health_ok=false 且真被查过）。
-    // 注意 health.ok 在从未巡检时默认 false，必须用 lastCheckedAt 区分「没查过」。
-    const candidates = live.filter(
-      (s) => s.status === "broken" || (s.health?.lastCheckedAt != null && s.health?.ok === false),
-    );
-
-    const items = [];
-    for (const site of candidates) {
-      const recent = await ctx.repo.recentHealthChecks(site.id, STREAK_SCAN_LIMIT).catch(() => []);
-      let consecutiveFailures = 0;
-      for (const r of recent) {
-        if (r.ok) break;
-        consecutiveFailures++;
-      }
-      // 历史被保留策略清过时 recent 可能为空：broken 站至少按阈值计，不报 0。
-      if (consecutiveFailures === 0 && site.status === "broken") {
-        consecutiveFailures = HEALTH_FAIL_THRESHOLD;
-      }
-      if (consecutiveFailures === 0) continue;
-      items.push({
-        siteId: site.id,
-        title: site.title,
-        url: site.url,
-        categoryId: site.categoryId,
-        status: site.status,
-        enabled: site.enabled !== false,
-        consecutiveFailures,
-        lastCheckedAt: site.health?.lastCheckedAt ?? null,
-        httpStatus: site.health?.httpStatus ?? null,
-        error: site.health?.error ?? null,
-        errorKind: classifyError(site.health?.error ?? null, site.health?.httpStatus ?? null),
-      });
-    }
-
-    items.sort((a, b) => {
-      const brokenDiff = Number(b.status === "broken") - Number(a.status === "broken");
-      if (brokenDiff !== 0) return brokenDiff;
-      if (b.consecutiveFailures !== a.consecutiveFailures) return b.consecutiveFailures - a.consecutiveFailures;
-      return (b.lastCheckedAt ?? 0) - (a.lastCheckedAt ?? 0);
-    });
+    const items = rows.map((site) => ({
+      siteId: site.siteId,
+      title: site.title,
+      url: site.url,
+      categoryId: site.categoryId,
+      status: site.status,
+      enabled: site.enabled !== false,
+      // 持久计数为 0 的 broken 站（历史被保留策略清过/老数据）至少按阈值计，不报 0
+      consecutiveFailures:
+        site.consecutiveFailures === 0 && site.status === "broken"
+          ? HEALTH_FAIL_THRESHOLD
+          : site.consecutiveFailures,
+      lastCheckedAt: site.lastCheckedAt ?? null,
+      httpStatus: site.httpStatus ?? null,
+      error: site.error ?? null,
+      errorKind: classifyError(site.error ?? null, site.httpStatus ?? null),
+    }));
 
     const checkedTotal = patrol.checked + patrol.unchecked;
-    const lastPatrolAt = live.reduce<number | null>((max, s) => {
-      const t = s.health?.lastCheckedAt ?? null;
-      return t !== null && (max === null || t > max) ? t : max;
-    }, null);
 
     return {
       ok: true,
       summary: {
-        totalSites: live.length,
+        totalSites: totals.totalLive,
         checkedSites: patrol.checked,
         uncheckedSites: patrol.unchecked,
         coveragePct: checkedTotal > 0 ? Number(((patrol.checked / checkedTotal) * 100).toFixed(2)) : 100,
-        brokenCount,
-        failingCount: items.filter((i) => i.status !== "broken").length,
+        brokenCount: totals.brokenCount,
+        failingCount: total - totals.brokenCount,
         failThreshold: HEALTH_FAIL_THRESHOLD,
-        lastPatrolAt,
+        lastPatrolAt: totals.lastPatrolAt,
       },
       items,
+      total,
+      limit,
+      offset,
     };
   });
 
@@ -124,7 +107,9 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     // P1-4A：存在性 IN 一次查 + 单条 UPDATE 批量启停，逐行结果由存在性
     // 集合推导（别名 id 解析到 canonical 真正更新，见 batchSetSitesEnabled）。
-    const resolved = await ctx.repo.batchSetSitesEnabled(uniqueIds, visible);
+    // 仓储读/写失败不抛 500：批量写在事务内，抛错即整体回滚无误改，
+    // 全部按 not_found 回执（与逐行版读站失败同口径）。
+    const resolved = await ctx.repo.batchSetSitesEnabled(uniqueIds, visible).catch(() => new Set<string>());
     const results = uniqueIds.map((siteId) =>
       resolved.has(siteId)
         ? { siteId, ok: true, enabled: visible }

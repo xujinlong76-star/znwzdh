@@ -177,16 +177,20 @@ describe("手动专属任务绝不被排期", () => {
   it("每个 JobKind 的归属明确：排期 / 手动 / 按需各一次（新增 kind 不会静默永不运行）", () => {
     /**
      * 第三类「按需」指只能由调用方入队、不走 intervalMs 的 kind：
-     * refetch_metadata / site_self_healing 需要 siteId（payload 校验见 core/job-payloads.ts），
+     * refetch_metadata 需要 siteId（payload 校验见 core/job-payloads.ts），
      * reindex 由备份导入等流程触发（routes/backup.ts、jobs.ts 的 manifest 写回），
      * favorite_ask_backfill 需要 userId，由问答检索发现向量缺失时入队（ask-retrieval.ts）。
      * 走的是同一条 POST /api/jobs → repo.enqueueJob；这里把它们显式列出来，
      * 是为了让「新加一个 kind 却没有任何入队路径」在测试里立刻暴露。
+     *
+     * P1-2 线C 起 site_self_healing 归入「排期」类：每日 sweep 兜底入队
+     * （payload {sweep:true}），同时保留 health_check 转态入队的单站路径
+     * （{siteId}）——双路径是设计而非重复归属，故从按需名单移除，
+     * 恰一次归属断言本身不变。
      */
     const ON_DEMAND_KINDS: Array<(typeof JOB_KINDS)[number]> = [
       "refetch_metadata",
       "reindex",
-      "site_self_healing",
       "favorite_ask_backfill",
     ];
     for (const kind of JOB_KINDS) {

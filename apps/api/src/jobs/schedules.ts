@@ -54,7 +54,8 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   refetch_metadata: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   recompute_rank: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
   reindex: { cron: "NOT_SCHEDULED", timeoutMs: 600_000, maxConcurrency: 1 },
-  site_self_healing: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
+  // 每日 sweep 兜底入队（单站生成靠 health_check 转态入队）；声明与排期表 1d 一致
+  site_self_healing: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   token_audit: { cron: "WEEKLY", timeoutMs: 60_000, maxConcurrency: 1 },
   purge_trash: { cron: "DAILY3AM", timeoutMs: 120_000, maxConcurrency: 1 },
   taxonomy_audit: { cron: "DAILY3AM", timeoutMs: 300_000, maxConcurrency: 1 },

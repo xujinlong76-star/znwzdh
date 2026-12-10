@@ -63,9 +63,25 @@ const UPSTREAM_CANCEL_NOTICES = new Set([
   "operation canceled",
 ]);
 
-/** 判断一段模型输出是否只是上游的「取消」提示（整段相等才算） */
+/**
+ * 判断一段模型输出是否只是上游的「取消」提示（整段相等才算）。
+ *
+ * 尾部标点/空白剥离不用带 `+$` 的正则：`[。.!！?？\s]+$` 对「长串 \t 后接
+ * 非空白字符」的模型输出要在每个起始位置回溯量词长度，总步数 O(N²)
+ *（CodeQL js/polynomial-redos，PR #604 注解 client.ts:68；与 llm-redos
+ * 既有处置同型）。改为倒序单遍扫描：从末尾逐字剥掉标点与空白、遇第一个
+ * 非剥离字符即停，O(n) 无回溯，与旧正则逐字符等价（等价用例见
+ * llm-redos.test.ts）。
+ */
 export function isUpstreamCancelNotice(content: string): boolean {
-  const normalized = content.trim().replace(/[。.!！?？\s]+$/g, "").toLowerCase();
+  const trimmed = content.trim();
+  let end = trimmed.length;
+  while (end > 0) {
+    const ch = trimmed[end - 1]!;
+    if (!"。.!！?？".includes(ch) && !/\s/.test(ch)) break;
+    end -= 1;
+  }
+  const normalized = trimmed.slice(0, end).toLowerCase();
   if (!normalized || normalized.length > 32) return false;
   return UPSTREAM_CANCEL_NOTICES.has(normalized);
 }

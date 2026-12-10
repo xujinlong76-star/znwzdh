@@ -330,14 +330,30 @@ export function httpError(res: Response, detail: string, now: number = Date.now(
   return new LlmError("http", "模型返回 HTTP " + status, status, detail, retryAfterMs);
 }
 
+/**
+ * 单次模型调用的定时器时长上限（10 分钟）。
+ *
+ * timeoutMs 的来源是 provider 配置（管理员可填的 timeoutMs），直通
+ * setTimeout 时一个天文数字就能把定时器与在途连接钉住数周
+ * （CodeQL js/resource-exhaustion，PR #604 注解 http.ts:340）。
+ * 10 分钟远在思考态下限 60s 与默认 20s 之上，端到端总预算另有
+ * Deadline 钳制；超限按上限执行，不改变任何正常配置的行为。
+ */
+export const MAX_REQUEST_TIMEOUT_MS = 600_000;
+
 /** 合并外部 AbortSignal 与内部超时 */
 export function timeoutSignal(timeoutMs: number, external?: AbortSignal): { signal: AbortSignal; cleanup: () => void; timedOut: () => boolean } {
   const controller = new AbortController();
   let timedOut = false;
+  // 非有限/负数按 0（立即超时）处理，与 setTimeout 的既有语义一致；
+  // 超上限钳到上限。钳制在本函数内做，调用方传什么都不直达定时器。
+  let boundedTimeoutMs = Math.floor(timeoutMs);
+  if (!Number.isFinite(boundedTimeoutMs) || boundedTimeoutMs < 0) boundedTimeoutMs = 0;
+  if (boundedTimeoutMs > MAX_REQUEST_TIMEOUT_MS) boundedTimeoutMs = MAX_REQUEST_TIMEOUT_MS;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, timeoutMs);
+  }, boundedTimeoutMs);
 // 外部取消时一并取消内部控制器。
   const onAbort = () => controller.abort();
   if (external) {

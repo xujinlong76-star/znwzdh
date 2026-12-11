@@ -1,0 +1,54 @@
+# bundle 归因诊断（手动入口，CI-39 收口：恢复为 workflow_dispatch）
+#
+# 来源：fix/bundle-budget-1207 分支上的临时诊断工作流（6 次运行，最新 run 47763113283
+# success）；分支删除后文件不在 main，Actions 里只剩永远跑不了的孤儿注册（id 443598270）。
+# 本文件把它恢复为 main 常驻的手动诊断入口：仅 workflow_dispatch，不挂 pull_request
+#（归因已完成，诊断不需要在每个 PR 上跑；修复本身的验证走 test-web 的 bundle-budget 门禁）。
+# 做法：复刻 ci.yml test-web 的构建前置（checkout → pnpm → vendor-web →
+# navsphere build），然后跑 scripts/dump-bundle-chunks.mjs 输出 / 与
+# /vm/[mode] 的首屏 chunk 明细 + 内容指纹，再跑 check-bundle-budget --report
+# 出路由总账。
+name: bundle-diagnose
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: bundle-diagnose-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    timeout-minutes: 30
+    name: bundle 归因诊断
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/vendor-web.mjs
+      - run: pnpm --filter navsphere build
+        id: web-build
+      - name: 首屏 chunk 明细（/ 与 /vm/[mode]）
+        if: ${{ steps.web-build.outcome == 'success' }}
+        run: node scripts/dump-bundle-chunks.mjs / "/vm/[mode]" --copy-top "$RUNNER_TEMP/bundle-top-chunks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ steps.web-build.outcome == 'success' }}
+        with:
+          name: bundle-top-chunks
+          path: ${{ runner.temp }}/bundle-top-chunks
+          if-no-files-found: error
+          retention-days: 7
+      - name: 路由总账（--report）
+        if: ${{ steps.web-build.outcome == 'success' }}
+        run: node scripts/check-bundle-budget.mjs --report
+      - name: 门禁复核（check-bundle-budget，出口码即门禁结果）
+        if: ${{ steps.web-build.outcome == 'success' }}
+        run: node scripts/check-bundle-budget.mjs

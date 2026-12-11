@@ -417,7 +417,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             <Link
               href={searchHref({ category: inferredCategory })}
-              className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+              className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
             </Link>
@@ -439,7 +439,7 @@ function EmptyResults({
               <Link
                 key={item}
                 href={searchHref({ q: item, category, facets })}
-                className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
               </Link>

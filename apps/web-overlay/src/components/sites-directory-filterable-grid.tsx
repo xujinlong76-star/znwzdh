@@ -202,7 +202,7 @@ export function SitesDirectoryFilterableGrid({
                       rel="noopener noreferrer"
                       title={`新窗口直达 ${site.title} 官网`}
                       aria-label={`新窗口直达 ${site.title} 官网`}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+                      className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </a>

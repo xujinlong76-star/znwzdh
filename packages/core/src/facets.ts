@@ -318,3 +318,96 @@ export function clampFacetFilter(input: unknown): FacetFilterResult {
   }
   return { facets };
 }
+
+/* ------------------------------------------------------------------ */
+/* 分面推导（A15）：language / form / scene 的强信号规则                 */
+/* 纪律与 pricing 同源：只认无歧义信号，宁缺毋滥；推导不出就留空        */
+/* （前台走 __missing「未标注」桶），绝不按弱信号猜。                    */
+/* ------------------------------------------------------------------ */
+
+export interface FacetSignalInput {
+  url: string;
+  title?: string | undefined;
+  tags?: string[] | undefined;
+}
+
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
+
+function tagSet(tags: string[] | undefined): Set<string> {
+  return new Set((tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean));
+}
+
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 语言支持推导（强信号）：
+ * - zh：站名本身是中文（站点以中文名示人）、.cn 域名、或标签明示中文/汉化/国产；
+ * - en：标签明示英文/English；
+ * - multilingual：标签明示多语言/多国语言/国际化/i18n。
+ * 描述文本不作信号（站内简介由编辑统一用中文撰写，与站点界面语言无关）。
+ */
+export function deriveLanguageFacets(input: FacetSignalInput): string[] {
+  const tags = tagSet(input.tags);
+  const out: string[] = [];
+  const title = input.title ?? "";
+  const host = hostnameOf(input.url);
+  const zhSignals = ["中文", "中文版", "中文界面", "汉化", "国产", "中文友好", "支持中文"];
+  if (CJK_RE.test(title) || host.endsWith(".cn") || zhSignals.some((s) => tags.has(s))) {
+    out.push("zh");
+  }
+  if (["英文", "英文版", "英文界面", "english"].some((s) => tags.has(s))) {
+    out.push("en");
+  }
+  if (["多语言", "多国语言", "多语种", "国际化", "i18n", "multilingual"].some((s) => tags.has(s))) {
+    out.push("multilingual");
+  }
+  return out;
+}
+
+/**
+ * 产品形态推导（强信号，只认标签明示）：
+ * CLI/命令行 → cli；API/SDK → api；自托管/私有部署 → self_hosted；
+ * 桌面应用/桌面软件 → desktop；框架/组件库/代码库 → library；SaaS → saas。
+ * 「开源」「在线」这类弱信号不作数（开源不等于代码库形态）。
+ */
+export function deriveFormFacets(input: FacetSignalInput): string[] {
+  const tags = tagSet(input.tags);
+  const out: string[] = [];
+  const has = (...names: string[]) => names.some((n) => tags.has(n.toLowerCase()));
+  if (has("cli", "命令行", "命令行工具", "终端工具")) out.push("cli");
+  if (has("api", "sdk", "开发者api", "开放api", "api接口")) out.push("api");
+  if (has("自托管", "私有部署", "自建部署", "docker部署", "可自建", "self-hosted", "self_hosted")) out.push("self_hosted");
+  if (has("桌面应用", "桌面软件", "桌面客户端", "desktop")) out.push("desktop");
+  if (has("框架", "组件库", "代码库", "函数库", "library", "framework")) out.push("library");
+  if (has("saas", "在线saas")) out.push("saas");
+  return out;
+}
+
+/**
+ * 应用场景推导：按站点所属一级类目 slug 映射。
+ * 类目是编辑定版的归属事实，场景语义（适用的工作流）与之同源；
+ * 无对应场景的一级类目（学习/资讯/职业/影音/生活/金融/短剧）不硬凑，留空。
+ */
+export const SCENE_BY_ROOT_CATEGORY_SLUG: Readonly<Record<string, string>> = {
+  "ai-tools": "ai",
+  "backend-cloud": "ops",
+  "developer-resources": "dev",
+  "frontend-development": "dev",
+  "design-and-creative": "design",
+  "content-creation": "content",
+  "office-productivity": "productivity",
+};
+
+export function deriveSceneFacet(rootCategorySlug: string | null | undefined): string[] {
+  if (!rootCategorySlug) return [];
+  const scene = Object.hasOwn(SCENE_BY_ROOT_CATEGORY_SLUG, rootCategorySlug)
+    ? SCENE_BY_ROOT_CATEGORY_SLUG[rootCategorySlug]
+    : undefined;
+  return scene ? [scene] : [];
+}

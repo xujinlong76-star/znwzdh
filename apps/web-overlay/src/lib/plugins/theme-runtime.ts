@@ -15,7 +15,7 @@
  * `[data-accent]` 规则深浅两用，暂停主题不应误伤它。
  */
 
-import { THEME_COLOR_VARS, type ThemeAccent } from './plugin-manifest'
+import { isValidThemeTokenValue, THEME_COLOR_VARS, type ThemeAccent } from './plugin-manifest'
 
 export const THEME_STORAGE_KEY = 'navhub_active_theme_v1'
 
@@ -67,7 +67,8 @@ export function applyThemeTokens(
   // 1. 注入 CSS 变量（深色模式下跳过，见上）
   if (!isDarkMode() && tokens && typeof tokens === 'object') {
     for (const [key, val] of Object.entries(tokens)) {
-      if (VALID_VARS_SET.has(key) && typeof val === 'string') {
+      // 注入前按清单口径复验值形态：持久化的旧主题可能带非法值（如 --radius 被写成 hsl()），跳过不注入
+      if (VALID_VARS_SET.has(key) && typeof val === 'string' && isValidThemeTokenValue(key, val)) {
         root.style.setProperty(key, val.trim())
       }
     }

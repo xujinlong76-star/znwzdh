@@ -477,6 +477,10 @@ export class Repository extends JobsDelegations {
     return sitesRepo.fillSiteFacetIfAbsent(this, siteId, facetKey, facetValue);
   }
 
+  async fillSiteFacetsIfAbsent(siteId: string, facetKey: string, facetValues: string[]): Promise<number> {
+    return sitesRepo.fillSiteFacetsIfAbsent(this, siteId, facetKey, facetValues);
+  }
+
 /** 取某站点的全部分面属性。 */
   async getSiteFacets(siteId: string): Promise<Record<string, string[]>> {
     return sitesRepo.getSiteFacets(this, siteId);

@@ -389,7 +389,7 @@ export async function CategoryBoard({
   // 向前渲染未来页码会把用户/爬虫送到尚未确认存在的第 N 页（404）。
   const from = Math.max(1, requested - MAX_PAGE_LINKS + 1)
 
-  // 中枢 /api/search 的 offset 上限决定了「最深能翻到第几页」（PAGE_SIZE=60 时是 17 页）。
+  // 中枢 /api/search 浏览模式 offset 上限 10000 决定了「最深能翻到第几页」（PAGE_SIZE=60 时是 167 页）。
   // 再往后的页码在 `/category/{slug}/p/{n}` 里已被硬挡成 404，所以这里既不能把
   // 「下一页」链过去（等于造一个死链），也要如实告诉用户剩下的站点走哪条路。
   const deepestPage = maxReachableCategoryPage(PAGE_SIZE)

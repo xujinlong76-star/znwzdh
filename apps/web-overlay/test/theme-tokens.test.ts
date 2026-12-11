@@ -28,3 +28,21 @@ describe('themeTokenEntries', () => {
     ])
   })
 })
+
+
+describe("isValidThemeTokenValue 运行时复验（A17）", () => {
+  it("--radius 只认 0..2rem，hsl() 包裹的坏值拒绝", async () => {
+    const { isValidThemeTokenValue } = await import("@/lib/plugins/plugin-manifest");
+    expect(isValidThemeTokenValue("--radius", "0.5rem")).toBe(true);
+    expect(isValidThemeTokenValue("--radius", "hsl(0.5rem)")).toBe(false);
+    expect(isValidThemeTokenValue("--radius", "3rem")).toBe(false);
+    expect(isValidThemeTokenValue("--radius", "8px")).toBe(false);
+  });
+
+  it("颜色变量只认 HSL 三段式，未知变量拒绝", async () => {
+    const { isValidThemeTokenValue } = await import("@/lib/plugins/plugin-manifest");
+    expect(isValidThemeTokenValue("--primary", "262 83% 58%")).toBe(true);
+    expect(isValidThemeTokenValue("--primary", "hsl(262 83% 58%)")).toBe(false);
+    expect(isValidThemeTokenValue("--evil", "262 83% 58%")).toBe(false);
+  });
+});

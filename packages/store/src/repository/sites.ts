@@ -1416,7 +1416,7 @@ export async function reorderSites(repo: Repository, order: Array<{ id: string; 
 }
 
 // 标签与分面维护实现已抽到 site-tags-facets.ts（ARCH-07 冻结止血），此处转出保持 sitesRepo 命名空间不变。
-export { fillSiteFacetIfAbsent, getSiteFacets, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
+export { fillSiteFacetIfAbsent, fillSiteFacetsIfAbsent, getSiteFacets, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
 
 /**
  * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。

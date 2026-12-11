@@ -113,6 +113,29 @@ export async function fillSiteFacetIfAbsent(
   );
 }
 
+/** 多值版 fill-if-absent：分面键整体缺失时一次写入全部推导值，已有任一值则整键跳过（人工标注不被推导稀释）。 */
+export async function fillSiteFacetsIfAbsent(
+  repo: Repository,
+  siteId: string,
+  facetKey: string,
+  facetValues: string[],
+): Promise<number> {
+  const key = facetKey.trim().toLowerCase();
+  const values = [...new Set(facetValues.map((v) => v.trim().toLowerCase()).filter((v) => v && !isFacetMissingSentinel(v)))];
+  if (!key || values.length === 0) return 0;
+  return repo.withTransaction(async () => {
+    const existing = await repo.raw(
+      "SELECT facet_value FROM site_facets WHERE site_id = ? AND facet_key = ? LIMIT 1",
+      [siteId, key],
+    );
+    if (existing.length > 0) return 0;
+    for (const val of values) {
+      await repo.run("INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)", [siteId, key, val]);
+    }
+    return values.length;
+  });
+}
+
 // 取某站点的全部分面（facet_key → 取值列表）
 export async function getSiteFacets(repo: Repository, siteId: string): Promise<Record<string, string[]>> {
   const rows = await repo.raw(

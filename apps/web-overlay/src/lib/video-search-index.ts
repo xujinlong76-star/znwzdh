@@ -90,8 +90,8 @@ export function tokenizeText(text: string): string[] {
     if (w.length >= 2) {
       tokens.add(w)
       // 同义词注入
-      const synonyms = SYNONYM_MAP[w]
-      if (synonyms) {
+      const synonyms = Object.hasOwn(SYNONYM_MAP, w) ? SYNONYM_MAP[w] : undefined
+      if (Array.isArray(synonyms)) {
         synonyms.forEach(syn => tokens.add(syn))
       }
     }

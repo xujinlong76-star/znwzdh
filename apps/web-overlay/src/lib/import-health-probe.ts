@@ -98,7 +98,7 @@ export function summarizeImportHealth(
   let checked = 0
   for (const item of items) {
     const fp = fingerprintUrl(item.url) || item.url
-    const bucket = importHealthBucket(healthByFingerprint[fp])
+    const bucket = importHealthBucket(Object.hasOwn(healthByFingerprint, fp) ? healthByFingerprint[fp] : undefined)
     counts[bucket] += 1
     if (bucket !== 'unchecked') checked += 1
   }

@@ -114,7 +114,7 @@ export function extractVideoSeoKeywords(
   if (config?.author && config.author !== '未知UP主') {
     keywords.add(config.author.trim())
   }
-  const platformName = PLATFORM_DISPLAY_NAMES[config?.type || '']
+  const platformName = Object.hasOwn(PLATFORM_DISPLAY_NAMES, config?.type || '') ? PLATFORM_DISPLAY_NAMES[config?.type || ''] : undefined
   if (platformName) {
     keywords.add(platformName.split(' ')[0])
   }

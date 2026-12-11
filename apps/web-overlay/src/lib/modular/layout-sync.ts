@@ -19,6 +19,7 @@
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
+/** 插槽 -> 逻辑时钟 */
 export type LayoutSlotClocks = Record<string, number>
 
 

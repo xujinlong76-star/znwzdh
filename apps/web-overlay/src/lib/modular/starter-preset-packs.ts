@@ -264,7 +264,7 @@ export function presetSearchPluginSlug(preset: StarterPresetPack): string {
 }
 
 export function resolvePresetSiteMeta(siteId: string): PresetSiteMeta | null {
-  return PRESET_SITE_META[siteId] ?? LOCAL_PORT_META[siteId] ?? null
+  return (Object.hasOwn(PRESET_SITE_META, siteId) ? PRESET_SITE_META[siteId] : undefined) ?? (Object.hasOwn(LOCAL_PORT_META, siteId) ? LOCAL_PORT_META[siteId] : undefined) ?? null
 }
 
 /* ------------------------------------------------------------------ *

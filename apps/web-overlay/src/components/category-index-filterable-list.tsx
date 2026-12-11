@@ -7,6 +7,11 @@ import { Button } from '@/components/ui/button'
 import { FilterBar } from '@/components/filter-bar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { safeHref } from '@/lib/safe-url'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface FormattedCategoryLeaf {
   id: string
@@ -35,13 +40,6 @@ interface CategoryIndexFilterableListProps {
  * @param totalLeaves 子分类总数
  * @returns 可筛选的分类索引列表
  */
-
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
 export function CategoryIndexFilterableList({
   groups,
   totalLeaves,
@@ -110,7 +108,7 @@ export function CategoryIndexFilterableList({
   const toggleGroup = (groupId: string) => {
     setOpenStates((prev) => {
       // 正在搜索时，未记录的默认为 true
-      const current = isFiltering ? (prev[groupId] !== false) : !!prev[groupId]
+      const current = isFiltering ? !(Object.hasOwn(prev, groupId) && prev[groupId] === false) : !!(Object.hasOwn(prev, groupId) && prev[groupId])
       return {
         ...prev,
         [groupId]: !current,
@@ -194,7 +192,7 @@ export function CategoryIndexFilterableList({
         <div className="space-y-3">
           {filteredGroups.map(({ id, title, href, rootCount, leaves }) => {
             // 搜索状态下默认全部展开，除非用户手动折叠；非搜索状态读 openStates
-            const isOpen = isFiltering ? (openStates[id] !== false) : !!openStates[id]
+            const isOpen = isFiltering ? !(Object.hasOwn(openStates, id) && openStates[id] === false) : !!(Object.hasOwn(openStates, id) && openStates[id])
 
             return (
               <div

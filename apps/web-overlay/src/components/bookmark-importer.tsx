@@ -724,7 +724,8 @@ export function BookmarkImporter({
       if (folderFilter !== 'all' && (b.folder ?? '未分组') !== folderFilter) return false
       if (statusFilter !== 'all' && b.status !== statusFilter) return false
       if (healthFilter !== 'all') {
-        const health = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+        const fpKey = fingerprintUrl(b.url) || b.url
+        const health = Object.hasOwn(healthByFingerprint, fpKey) ? healthByFingerprint[fpKey] : undefined
         if (importHealthBucket(health) !== healthFilter) return false
       }
       return true
@@ -2155,7 +2156,8 @@ export function BookmarkImporter({
                           </span>
                           {(() => { const v = reportItemById.get(b.id); return v ? (<span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${VERDICT_META[v.verdict].className}`}>{VERDICT_META[v.verdict].label}</span>) : null })()}
                           {(() => {
-                            const h = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+                            const fpKey = fingerprintUrl(b.url) || b.url
+                            const h = Object.hasOwn(healthByFingerprint, fpKey) ? healthByFingerprint[fpKey] : undefined
                             if (!h) return null
                             const bucket = importHealthBucket(h)
                             const meta = IMPORT_HEALTH_BUCKET_META[bucket]

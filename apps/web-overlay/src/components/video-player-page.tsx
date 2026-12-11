@@ -235,6 +235,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
 
     // QoE 观看时长按真实播放进度差累计：暂停/切后台/进度未推进时不编造观看时长
     const qoeLastTimeRef = useRef(0)
+    const qoeRateRef = useRef(1)
     useEffect(() => {
         if (!selectedVideo) return
         const tracker = createQoETracker(selectedVideo.id, activeMirror?.id || 'mirror-primary')
@@ -246,8 +247,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             const nowSec = currentTimeSecRef.current
             const wallMs = Date.now()
             const deltaMs = Math.round((nowSec - qoeLastTimeRef.current) * 1000)
-            // 墙钟上限×2.5 覆盖 2 倍速正常推进；超上限视为快进/跳播，不计入观看时长
-            const capMs = Math.max(0, wallMs - lastWallMs) * 2.5 + 1000
+            // 墙钟上限按当前倍速动态折算（倍速+0.5 抖动余量）；超上限视为快进/跳播，不计入观看时长
+            const capMs = Math.max(0, wallMs - lastWallMs) * (qoeRateRef.current + 0.5) + 500
             if (typeof document === 'undefined' || !document.hidden) {
                 if (deltaMs > 0 && deltaMs <= capMs) tracker.recordPlaybackTick(deltaMs)
             }
@@ -696,6 +697,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 const el = directVideo()
                 if (!el) return noMedia
                 el.playbackRate = Math.min(2, Math.max(0.5, rate))
+                qoeRateRef.current = el.playbackRate
                 return { ok: true }
             },
             setVolume: (volume01: number) => {

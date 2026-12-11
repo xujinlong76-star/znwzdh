@@ -701,11 +701,12 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   const dayStates: Record<string, DayState> = {}
   if (p.dayStates && typeof p.dayStates === 'object' && !Array.isArray(p.dayStates)) {
     for (const [k, v] of Object.entries(p.dayStates as Record<string, unknown>)) {
-      if (v === 'lit' || v === 'frozen' || v === 'rest' || v === 'rescued') dayStates[k] = v
+      // 日期键先验格式：存储 JSON 的任意键不落表（原型名键亦然）
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && (v === 'lit' || v === 'frozen' || v === 'rest' || v === 'rescued')) dayStates[k] = v
     }
   }
   if (isV1) {
-    for (const k of activeDates) if (!dayStates[k]) dayStates[k] = 'lit'
+    for (const k of activeDates) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && !Object.hasOwn(dayStates, k)) dayStates[k] = 'lit'
   }
   const totalXp = num(p.totalXp)
   const seasonRaw = (p.season && typeof p.season === 'object' ? p.season : {}) as Record<string, unknown>

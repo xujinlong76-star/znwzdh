@@ -256,13 +256,13 @@ interface SelectedFacetChip {
 export function describeSelectedFacets(facets: Record<string, string[]>): SelectedFacetChip[] {
   const out: SelectedFacetChip[] = []
   for (const [key, values] of Object.entries(facets)) {
-    const keyLabel = FACET_KEY_LABELS[key] ?? key
+    const keyLabel = (Object.hasOwn(FACET_KEY_LABELS, key) ? FACET_KEY_LABELS[key] : undefined) ?? key
     for (const value of values ?? []) {
       const valueLabel =
         value === '__missing' || value === 'unknown'
           ? '未标注'
           : key === 'pricing'
-            ? (PRICING_VALUE_LABELS[value] ?? value)
+            ? ((Object.hasOwn(PRICING_VALUE_LABELS, value) ? PRICING_VALUE_LABELS[value] : undefined) ?? value)
             : value
       out.push({ key, keyLabel, value, valueLabel })
     }
@@ -282,7 +282,7 @@ export function describeSelectedFacets(facets: Record<string, string[]>): Select
 export function relaxedPricingNotice(relaxedFacets?: Record<string, string[]>): string | null {
   const values = relaxedFacets?.pricing ?? []
   if (values.length === 0) return null
-  const labels = values.map((v) => PRICING_VALUE_LABELS[v] ?? v)
+  const labels = values.map((v) => (Object.hasOwn(PRICING_VALUE_LABELS, v) ? PRICING_VALUE_LABELS[v] : undefined) ?? v)
   return `暂无已标注为「${labels.join('、')}」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。`
 }
 
@@ -302,7 +302,7 @@ export function inferredConditionLabels(input: {
   for (const [key, values] of Object.entries(input.inferredFacets ?? {})) {
     if (values.length > 0) {
       const labels = values.map((v) => (v === '__missing' || v === 'unknown' ? '未标注' : v))
-      out.push(`${FACET_KEY_LABELS[key] ?? key}「${labels.join(' / ')}」`)
+      out.push(`${(Object.hasOwn(FACET_KEY_LABELS, key) ? FACET_KEY_LABELS[key] : undefined) ?? key}「${labels.join(' / ')}」`)
     }
   }
   return out

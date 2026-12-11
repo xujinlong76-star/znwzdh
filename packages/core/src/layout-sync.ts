@@ -30,8 +30,6 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 export type LayoutSlotClocks = Record<string, number>;
 
 /** 元素级插槽的分隔符（避免与字段名的其它字符冲突） */
-
-
 export const LAYOUT_SLOT_SEP = '::'
 
 /** 需要按元素（而非整字段）做 LWW 的容器字段 */

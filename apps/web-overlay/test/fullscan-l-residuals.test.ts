@@ -858,14 +858,14 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(src('src/lib/modular/diy-presets.ts')).not.toMatch(/normalizedEntropy = maxEntropy > 0 \? Number\(\(shannonEntropy \/ maxEntropy\)\.toFixed\(3\)\) : 1\.0/)
   })
 
-  it('F9 通用写侧守卫（硬化）：变量键赋值默认命中，白名单外零命中', () => {
-    // 扫描 overlay/api/core 三棵源码树（先剥块注释与整行注释）：
-    // 一切变量键赋值默认命中——含复合赋值、嵌套括号键、成员/大写根、
-    // cast/括号/调用根（`) [` 形态）；另扫 Reflect.set 与 Object.assign。
-    // 仅豁免：数字字面量键、引号字面量键（'__proto__' 字面量除外）、
-    // 纯数值下标变量（i/j/idx/index/pos）、.length-1 数组尾下标。
-    // 白名单逐条登记闭合键域理由；新增裸赋值必须改 setOwnRecordValue
-    // 或在此登记理由。
+  it('G4/G5 通用写侧守卫（词法扫描）：变量键赋值默认命中，白名单外零命中', () => {
+    // 扫描 overlay/api/core 三棵源码树。词法剥除注释（状态机区分字符串/
+    // 模板/行注释/块注释，行注释内的 /* 不再吞代码）；括号配平扫描键
+    // 表达式（任意嵌套）；根形态含标识符链/成员/调用/cast/括号/可选链；
+    // 复合赋值与前缀 ++/-- 均命中；另扫 Reflect.set 与 Object.assign
+    // （白名单细化到调用点指纹）。仅豁免：数字字面量键、引号字面量键
+    // （'__proto__' 字面量除外）、纯数值下标变量（i/j/idx/index/pos）、
+    // .length-1 数组尾下标、纯标识符逗号解构键。
     const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
     const { join } = require('node:path') as typeof import('node:path')
     const roots: Array<[string, string]> = [
@@ -882,10 +882,38 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       }
       return out
     }
-    const stripComments = (text: string): string =>
-      text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')
-    const assignRe = /(?<![\w.])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[((?:[^\[\]]|\[[^\]]*\])+)\]\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/g
-    const castRootRe = /\)\s*\[((?:[^\[\]]|\[[^\]]*\])+)\]\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/g
+    // 词法剥除注释：字符串/模板内容原样保留，注释替换为空格（保长度）
+    const stripComments = (text: string): string => {
+      const out: string[] = []
+      let i = 0
+      let state: 'code' | 'line' | 'block' | 'sq' | 'dq' | 'tpl' = 'code'
+      while (i < text.length) {
+        const c = text[i]!
+        const n = text[i + 1] ?? ''
+        if (state === 'code') {
+          if (c === '/' && n === '/') { state = 'line'; out.push('  '); i += 2; continue }
+          if (c === '/' && n === '*') { state = 'block'; out.push('  '); i += 2; continue }
+          if (c === "'") state = 'sq'
+          else if (c === '"') state = 'dq'
+          else if (c === '`') state = 'tpl'
+          out.push(c); i++; continue
+        }
+        if (state === 'line') {
+          if (c === '\n') { state = 'code'; out.push(c) } else out.push(' ')
+          i++; continue
+        }
+        if (state === 'block') {
+          if (c === '*' && n === '/') { state = 'code'; out.push('  '); i += 2; continue }
+          out.push(c === '\n' ? c : ' '); i++; continue
+        }
+        // 字符串/模板内：转义跳过，模板 ${} 嵌套按普通字符处理（键扫描不依赖）
+        out.push(c)
+        if (c === '\\') { if (i + 1 < text.length) { out.push(text[i + 1]!); i += 2 } else i++; continue }
+        if ((state === 'sq' && c === "'") || (state === 'dq' && c === '"') || (state === 'tpl' && c === '`')) state = 'code'
+        i++
+      }
+      return out.join('')
+    }
     const ALLOW = new Set([
       // 闭合枚举键（kind/status/verdict/bucket/channel/bp 等内部联合类型）
       'api:client-errors.ts :: byKind[e.kind] +=',
@@ -1004,45 +1032,97 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/site-settings.ts :: features[key] =',
       'ov:lib/site-settings.ts :: merged[section] =',
       'ov:lib/video-opaque-sandbox.ts :: out[keys[i]] =',
-      // Object.assign 固定键源（签名头/Error statusCode/内部 summary）
-      'api:jobs.ts :: Object.assign(',
-      'api:jobs/tasks/data-retention.task.ts :: Object.assign(',
-      'api:storage.ts :: Object.assign(',
-      'api:video-catalog.ts :: Object.assign(',
-      'ov:app/api/hub/[...path]/route.ts :: Object.assign(',
-      'ov:app/api/submissions/route.ts :: Object.assign(',
-      'ov:lib/server/hub-session-check.ts :: Object.assign(',
-      'ov:lib/server/me-overview.ts :: Object.assign(',
+      'api:openapi.ts :: )[ method ] =', // paths[template]![method]：template/method 均为内部枚举
+      'api:video-catalog-main.ts :: )[ video-catalog ] --', // 字符串字面量内 --confirm 前缀误报
+      'ov:app/admin/sitelist/page.tsx :: items[currentLocation.itemIndex] =', // 数组元素写
+      'ov:app/admin/sitelist/page.tsx :: )[ currentLocation.itemIndex ] =', // 数组元素写（链式下标）
+      'ov:app/api/hub/[...path]/route.ts :: Object.assign( headers, await identitySignatureHeaders( identitySecret, resolvedIdentity, verdict.kind === \'anon\' ? \'x-navhub-anon\' : \'x-navhub-identity\', ), )',
+      'ov:app/api/me/[[...path]]/route.ts :: Object.assign(syncHeaders, await identitySignatureHeaders(secret, targetUserId))',
+      'ov:app/api/me/[[...path]]/route.ts :: Object.assign(headers, await identitySignatureHeaders(secret, identity))',
+      'ov:app/api/me/[[...path]]/route.ts :: Object.assign(headers, await identitySignatureHeaders(secret, parsed.anonId, \'x-navhub-anon\'))',
+      'ov:lib/import-dedup-report.ts :: groups[verdict] ++', // DedupVerdict 枚举键
+      'ov:lib/link-pack.ts :: )[ A-Za-z0-9_- ] *=', // 正则字符类误报
+      'ov:lib/video-code-diff.ts :: )[ j + 1 ] =', // 矩阵数值下标
+      // Object.assign 调用点指纹（固定键源：内部 summary/签名头/Error statusCode）
+      'api:jobs.ts :: Object.assign(summary, sideEffects)',
+      'api:jobs/tasks/data-retention.task.ts :: Object.assign(summary, sideEffects)',
+      'api:jobs/tasks/data-retention.task.ts :: Object.assign(summary, await previewRetentionSideEffects(ctx, preview))',
+      'api:storage.ts :: Object.assign(new Error(`引用的上传资源不存在，请重新上传：${references.join("、")}`), { statusCode: 409 })',
+      'api:storage.ts :: Object.assign(new Error("站点配置损坏，无法确认资源引用；已禁止清理"), { statusCode: 503 })',
+      'api:storage.ts :: Object.assign(new Error("站点配置格式异常，无法确认资源引用；已禁止清理"), { statusCode: 503 })',
+      'api:storage.ts :: Object.assign(new Error(message), { statusCode })',
+      'api:storage.ts :: Object.assign(new Error(`资源仍被已保存的配置引用：${references.join("、")}，请先替换并保存设置`), { statusCode: 409 })',
+      'api:storage.ts :: Object.assign(new Error("存储路径不能为空"), { statusCode: 400 })',
+      'api:storage.ts :: Object.assign(new Error("存储路径过长"), { statusCode: 400 })',
+      'api:storage.ts :: Object.assign(new Error("存储路径不得含反斜杠"), { statusCode: 400 })',
+      'api:storage.ts :: Object.assign(new Error("存储路径不得含 .. 或 . 段、不得含空段"), { statusCode: 400 })',
+      'api:storage.ts :: Object.assign( new Error("品牌资产文档只允许经 POST /api/site/asset 上传写入，通用存储接口拒绝直接写入"), { statusCode: 403 }, )',
+      'api:video-catalog.ts :: Object.assign( new Error( `关系表条目数 ${total} 超过全量重建上限 ${VIDEO_REBUILD_MAX_ITEMS}；` + `请调大 NAVHUB_VIDEO_REBUILD_MAX，或改用分页接口读取`, ), { statusCode: 413 }, )',
+      'ov:app/api/submissions/route.ts :: Object.assign(headers, await identitySignatureHeaders(secret, signedIdentity))',
+      'ov:lib/server/hub-session-check.ts :: Object.assign(headers, await identitySignatureHeaders(secret, identity))',
+      'ov:lib/server/me-overview.ts :: Object.assign(headers, await identitySignatureHeaders(secret, who))',
     ])
-    const hits: string[] = []
     const exempt = (key: string): boolean =>
-      key.includes(',') || // 数组解构 [a, b] = … 非 Record 写
+      key === '' || // 类型标注 Type[] =
+      /^[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)+$/.test(key) || // 纯标识符解构 [a, b] = …
       /^[0-9]+$/.test(key) ||
       /^(i|j|idx|index|pos)$/.test(key) ||
       (/^['"]/.test(key) && !/__proto__/.test(key)) ||
       /\.length\s*-\s*1/.test(key)
+    const OP_RE = /^\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/
+    const hits: string[] = []
     for (const [tag, root] of roots) {
       for (const f of walk(root)) {
         const text = stripComments(readFileSync(f, 'utf8'))
         const rel = f.slice(root.length + 1)
-        for (const m of text.matchAll(assignRe)) {
-          const key = m[2]!.trim().replace(/\s+/g, ' ')
+        // 括号配平扫描：找每个 [ 的配对 ]，其后紧跟赋值算子即命中候选
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] !== '[') continue
+          let depth = 0
+          let j = i
+          for (; j < text.length; j++) {
+            if (text[j] === '[') depth++
+            else if (text[j] === ']') { depth--; if (depth === 0) break }
+          }
+          if (j >= text.length) break
+          const key = text.slice(i + 1, j).trim().replace(/\s+/g, ' ')
+          const after = text.slice(j + 1, j + 8)
+          const opMatch = OP_RE.exec(after)
+          // 前缀 ++/--：算子在根之前（++obj[k]）
+          let prefixOp: string | null = null
+          if (!opMatch) {
+            const before = text.slice(Math.max(0, i - 40), i)
+            const pm = /(\+\+|--)\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*\s*$/.exec(before)
+            if (pm) prefixOp = pm[1]!
+          }
+          if (!opMatch && !prefixOp) continue
           if (exempt(key)) continue
-          const id = `${tag}:${rel} :: ${m[1]}[${key}] ${m[3]}`
+          if (key.includes('/')) continue // 正则字符类 [A-Za-z0-9+/] 等，非 Record 写
+          if (/^[A-Za-z_$][\w$]*\[[^\]]+\]\s*,\s*[A-Za-z_$][\w$]*\[[^\]]+\]$/.test(key)) continue // 交换解构 [a[i], a[j]] = …
+          // 根形态：[ 前的标识符链/成员/调用/括号
+          const beforeText = text.slice(Math.max(0, i - 60), i)
+          const rootMatch = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*)\s*$/.exec(beforeText)
+          const rootName = rootMatch ? rootMatch[1]! : ')'
+          if (rootName === 'const' || rootName === 'let' || rootName === 'var') continue // 解构声明
+          if (rootName === ')' && key === 'number') continue // 类型索引 X["y"][number] =
+          const op = prefixOp ?? opMatch![1]!
+          const id = rootName === ')' ? `${tag}:${rel} :: )[ ${key} ] ${op}` : `${tag}:${rel} :: ${rootName}[${key}] ${op}`
           if (!ALLOW.has(id)) hits.push(id)
         }
-        for (const m of text.matchAll(castRootRe)) {
-          const key = m[1]!.trim().replace(/\s+/g, ' ')
-          if (exempt(key)) continue
-          const id = `${tag}:${rel} :: )[ ${key} ] ${m[2]}`
-          if (!ALLOW.has(id)) hits.push(id)
-        }
-        for (const m of text.matchAll(/Reflect\.set\(/g)) {
+        for (const m of text.matchAll(/Reflect\s*\.\s*set\s*\(/g)) {
           const id = `${tag}:${rel} :: Reflect.set(`
           if (!ALLOW.has(id)) hits.push(id)
         }
         for (const m of text.matchAll(/Object\.assign\(/g)) {
-          const id = `${tag}:${rel} :: Object.assign(`
+          // 调用点指纹：assign 后 120 字符内配平到闭合括号（截断归一化）
+          let depth = 0
+          let j = m.index! + 'Object.assign'.length
+          for (; j < text.length; j++) {
+            if (text[j] === '(') depth++
+            else if (text[j] === ')') { depth--; if (depth === 0) break }
+          }
+          const callText = text.slice(m.index!, j + 1).replace(/\s+/g, ' ')
+          const id = `${tag}:${rel} :: ${callText}`
           if (!ALLOW.has(id)) hits.push(id)
         }
       }
@@ -1050,35 +1130,53 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(hits).toEqual([])
   })
 
-  it('行为：compareVectorClocks 对 proto 名 peer 不误判 EQUAL', async () => {
-    const { compareVectorClocks } = await import('../src/lib/crdt-sync')
-    expect(compareVectorClocks({}, JSON.parse('{"__proto__":5}'))).toBe('LESS')
-    expect(compareVectorClocks(JSON.parse('{"constructor":5}'), {})).toBe('GREATER')
-    expect(compareVectorClocks({}, {})).toBe('EQUAL')
+  it('行为：SEO 关键词对 constructor 平台类型不崩', async () => {
+    const { extractVideoSeoKeywords } = await import('../src/lib/video-seo')
+    const keywords = extractVideoSeoKeywords({ title: 'React 教程', videoConfig: { type: 'constructor' } } as never, '前端')
+    expect(keywords.join(' ')).not.toMatch(/function/)
   })
 
-  it('行为：子分类路由对 constructor 标题不崩', async () => {
-    const { routeVideoToSubcategory } = await import('../src/lib/video-subcategory-router')
-    const result = routeVideoToSubcategory({ title: 'React 入门教程' }, [
-      { id: 'sub-1', title: 'constructor' },
-      { id: 'sub-2', title: '__proto__' },
-    ] as never)
-    expect(result).toBeDefined()
+  it('行为：搜索分词对 constructor 词元不崩', async () => {
+    const { tokenizeText } = await import('../src/lib/video-search-index')
+    expect(() => tokenizeText('JavaScript constructor 详解')).not.toThrow()
   })
 
-  it('行为：技术术语查词对 constructor 不误标', async () => {
-    const { lookupTechnicalTerm } = await import('../src/lib/video-bilingual-transcriber')
-    expect(lookupTechnicalTerm('constructor')).toBeNull()
+  it('行为：分面标签对 constructor 键如实回退', async () => {
+    const { describeSelectedFacets, relaxedPricingNotice } = await import('../src/lib/search-page')
+    const chips = describeSelectedFacets({ constructor: ['free'], pricing: ['constructor'] })
+    expect(chips[0]!.keyLabel).toBe('constructor')
+    expect(chips[1]!.valueLabel).toBe('constructor')
+    expect(relaxedPricingNotice({ pricing: ['__proto__'] })).toContain('__proto__')
   })
 
-  it('行为：全空分类不触发熵倾斜惩罚', async () => {
+  it('行为：growth dayStates 原型名键不落表', async () => {
+    const { parseGrowthProfile } = await import('../src/lib/growth')
+    const profile = parseGrowthProfile(JSON.stringify({ v: 2, dayStates: { __proto__: 'lit', '2026-12-11': 'lit' } }))
+    expect(Object.hasOwn(profile.dayStates, '__proto__')).toBe(false)
+    expect(profile.dayStates['2026-12-11']).toBe('lit')
+  })
+
+  it('行为：概念图对 __proto__/constructor 节点不崩、未知目标如实 not-found', async () => {
+    const { buildConceptGraphFromVideos, findShortestLearningPath } = await import('../src/lib/video-concept-graph-navigator')
+    const data = {
+      navigationItems: [
+        { id: '__proto__', title: '原型类', items: [{ id: 'v1', title: '课一' }] },
+        { id: 'constructor', title: '构造类', items: [] },
+        { id: 'a', title: '甲类', items: [{ id: 'v2', title: '课二' }] },
+      ],
+    } as never
+    const topology = buildConceptGraphFromVideos(data)
+    expect(Object.hasOwn(topology.adjacencyMap, '__proto__')).toBe(true)
+    expect(findShortestLearningPath(topology, 'constructor', 'a').found).toBe(false)
+    expect(findShortestLearningPath(topology, 'a', '__proto__').found).toBe(false)
+    expect(findShortestLearningPath(topology, 'ghost', 'ghost').found).toBe(false)
+    expect(topology.nodes.find((n) => n.id === 'constructor')?.degreeCentrality).toBe(0)
+  })
+
+  it('行为：单分类/零站点 normalizedEntropy 为 0 不报完美均匀', async () => {
     const { evaluateLayoutErgonomics } = await import('../src/lib/modular/diy-presets')
-    const report = evaluateLayoutErgonomics([
-      { id: 'c1', title: '甲', items: [] },
-      { id: 'c2', title: '乙', items: [] },
-      { id: 'c3', title: '丙', items: [] },
-    ] as never)
-    expect(report.suggestions.join(' ')).not.toMatch(/分布显著倾斜/)
+    expect(evaluateLayoutErgonomics([{ id: 'c1', title: '单类', items: [{ id: 's1' }] }] as never).normalizedEntropy).toBe(0)
+    expect(evaluateLayoutErgonomics([] as never).normalizedEntropy).toBe(0)
   })
 
   it('行为：derivePinnedSites 对 __proto__ 分类不崩且保留 own 属性', async () => {

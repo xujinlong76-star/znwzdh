@@ -308,8 +308,8 @@ export function githubOAuthConfigured(env: NodeJS.ProcessEnv = process.env): boo
  *    流程投递（/api/account/resend-verification），better-auth 侧不另起一套
  *    验证邮件系统（避免两套 token 表漂移）。
  *  - R47：会话有效期显式配置（7 天 + 每日滑动刷新，与 me.ts 的 7 天兜底同口径）。
- *    30 天绝对上限：better-auth 1.7 的 session 选项无绝对上限配置，须另做
- *    自定义 enforcement（见修复笔记，待定）。
+ *    30 天绝对上限（SEC-07）：better-auth 1.7 的 session 选项无绝对上限配置，
+ *    readSessionGovernance 优先按 issuedAt 判定，老会话回退标准 createdAt；两者都缺失则拒绝。
  *  - R26：`trustedOrigins` 显式写死为站点 Web 源（不再默认只跟 baseURL）。
  *  - R44：GitHub OAuth 有凭证才注册 provider（与 Web 侧同一 env 口径）。
  */
@@ -402,7 +402,8 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
       session: {
         create: {
           // 治理字段在会话创建时落库：无 sid 的会话过不了 verifyAdminSession
-          // 的吊销核对（③ 无 sid → 拒绝），issuedAt 供 90 天硬期限与吊销点比对。
+          // 的吊销核对（③ 无 sid → 拒绝），issuedAt 供 30 天绝对上限（SEC-07）
+          // 与吊销点比对。注：90 天是 LEGACY_GRACE_MS（老口令哈希宽限），与会话无关。
           before: async (session) => ({
             data: {
               ...session,
@@ -489,6 +490,11 @@ export interface SessionGovernance {
   passwordVersion: number;
 }
 
+/** 会话绝对上限：签发满 30 天即失效（SEC-07）。better-auth 的 expiresIn（7 天）
+ * 是滑动刷新（updateAge 24h），持续活跃的会话永不过期；这里按签发时间硬切，
+ * 与 7 天滑动过期取更严者。 */
+const SESSION_ABSOLUTE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 /**
  * 会话读取（fail-closed）：校验 token 主体与 session 用户一致后返回治理字段，任一缺失返回 null。
  * @param session better-auth 会话对象
@@ -498,7 +504,12 @@ export interface SessionGovernance {
 export function readSessionGovernance(
   session: {
     user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
-    session?: { sid?: string | null; issuedAt?: number | Date | string | null };
+    session?: {
+      sid?: string | null;
+      issuedAt?: number | Date | string | null;
+      /** Better Auth 标准列，老会话没有 issuedAt 时作为稳定的签发时间回退。 */
+      createdAt?: number | Date | string | null;
+    };
   } | null,
   tokenSubject: string | null | undefined,
 ): SessionGovernance | null {
@@ -513,14 +524,17 @@ export function readSessionGovernance(
   const pv = pvRaw == null ? 0 : pvRaw;
   if (typeof pv !== "number" || !Number.isFinite(pv)) return null;
   const sid = session.session.sid;
-  const issuedRaw = session.session.issuedAt;
-  // issued_at 是 timestamp_ms 列：getSession 可能回 Date 或毫秒数，统一成毫秒数
-  const issued =
-    issuedRaw instanceof Date
-      ? issuedRaw.getTime()
-      : typeof issuedRaw === "string"
-        ? Date.parse(issuedRaw)
-        : issuedRaw;
+  const toTimestampMs = (raw: number | Date | string | null | undefined): number | null => {
+    const value = raw instanceof Date ? raw.getTime() : typeof raw === "string" ? Date.parse(raw) : raw;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  // 新会话优先使用治理字段；旧会话回退 Better Auth 不会滑动更新的 createdAt。
+  // 两者都缺失/损坏时 fail-closed，不能让缺字段成为绕过绝对上限的通道。
+  const issued = toTimestampMs(session.session.issuedAt) ?? toTimestampMs(session.session.createdAt);
+  if (issued === null) return null;
+  const ageMs = Date.now() - issued;
+  // SEC-07：30 天绝对上限；未来时间戳超过 5 分钟也拒绝，避免异常时钟/脏数据绕过。
+  if (ageMs < -5 * 60_000 || ageMs >= SESSION_ABSOLUTE_MAX_AGE_MS) return null;
   const email = session.user.email;
   const name = session.user.name;
   return {
@@ -530,8 +544,7 @@ export function readSessionGovernance(
     sid: typeof sid === "string" && sid.length > 0 ? sid : null,
     // issued_at 列是 timestamp_ms：drizzle 读回 Date，JSON 层是 ISO 串，
     // 旧客户端也可能直接传毫秒数——三者都归一化成毫秒数。
-    issuedAt:
-      typeof issued === "number" && Number.isFinite(issued) ? issued : null,
+    issuedAt: issued,
     passwordVersion: pv,
   };
 }

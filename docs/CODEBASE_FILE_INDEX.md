@@ -27,10 +27,10 @@
 | `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 235 | 235 | 0 |
+| `packages/store` | 236 | 236 | 0 |
 | `scripts` | 362 | 361 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11769** | **5097** | **6671** |
 
 ## `根级文件`
 
@@ -4696,7 +4696,7 @@
 | `packages/store/src/repository/site-relations.ts` | 276 |
 | `packages/store/src/repository/site-tags-facets.ts` | 127 |
 | `packages/store/src/repository/sites-batch.ts` | 149 |
-| `packages/store/src/repository/sites.ts` | 1757 |
+| `packages/store/src/repository/sites.ts` | 1778 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |
@@ -4829,6 +4829,7 @@
 | `packages/store/test/site-search-reindex.test.ts` | 85 |
 | `packages/store/test/site-similar-tags.test.ts` | 107 |
 | `packages/store/test/sites-bulk-insert.test.ts` | 131 |
+| `packages/store/test/sites-reorder.test.ts` | 79 |
 | `packages/store/test/sql-in-budget.test.ts` | 217 |
 | `packages/store/test/sql-like.test.ts` | 18 |
 | `packages/store/test/store.test.ts` | 1276 |

@@ -10,6 +10,7 @@ import { useMemo, useState, useCallback, useEffect, useRef, memo, startTransitio
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { NavigationCard } from '@/components/navigation-card'
+import { FolderCardWithMergeHighlight } from '@/components/folder-card-with-merge-highlight'
 import { useSiteSignals } from '@/lib/site-signals'
 import { CategoryInSituControls } from '@/components/category-in-situ-controls'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
@@ -53,11 +54,7 @@ import {
   type SiteCardSpan,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
-const BentoFolderCard = dynamic(
-  () => import('@/components/diy/bento-folder-card').then((m) => m.BentoFolderCard),
-  { ssr: false, loading: () => null },
-)
-import { useIsDiyMergeTarget, useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
+import { useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
 import { sortItemsByVisitFrequency, type VisitStats } from '@/lib/offline-recent'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
@@ -205,45 +202,6 @@ export function sortCategoryItemsByMode<T extends { id: string }>(
   return sortCategoryItemsWithPinned(items, pinnedItemIds)
 }
 
-
-function FolderCardWithMergeHighlight({
-  folder,
-  containerId,
-  sites,
-  isEditingLayout,
-  onRename,
-  onExtractSite,
-  onTrashFolder,
-  linkTarget,
-  externalRel,
-}: {
-  folder: FolderItemNode
-  containerId: string
-  sites: NavigationSubItem[]
-  isEditingLayout: boolean
-  onRename: (folderId: string, nextTitle: string) => void
-  onExtractSite: (folderId: string, siteId: string) => void
-  onTrashFolder: (folderId: string) => void
-  linkTarget: '_blank' | '_self'
-  externalRel: string
-}) {
-  "use memo"
-  const isMergeTarget = useIsDiyMergeTarget(isEditingLayout ? folder.id : undefined)
-  return (
-    <BentoFolderCard
-      folder={folder}
-      containerId={containerId}
-      sites={sites}
-      isEditingLayout={isEditingLayout}
-      isMergeTarget={isMergeTarget}
-      onRename={onRename}
-      onExtractSite={onExtractSite}
-      onTrashFolder={onTrashFolder}
-      linkTarget={linkTarget}
-      externalRel={externalRel}
-    />
-  )
-}
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
@@ -962,16 +920,28 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }
   }
 
-  // React Compiler 第二批：以下稳定回调原手写 useCallback 由 Compiler 按相同依赖
-  // 自动 memo 化（卡片 memo 浅比较依赖的回调身份稳定性不变），故删除手写版。
-  const handlePeekDirect = (item: NavigationSubItem) => setPeekItem(item, category.id)
-  const handleTogglePinDirect = (siteId: string) => togglePinSiteInCategory(category.id, siteId)
+  // React Compiler 第二批：以下三处曾删除手写 useCallback、指望 Compiler 按相同依赖
+  // 自动 memo 化，但实测编译产物无 compiler-runtime、回调每渲染新建（#506 同款实测），
+  // 故恢复手写版。setPeekItem / togglePinSiteInCategory / moveCard 均为稳定引用
+  // （见 :804 注释与 :813 依赖数组），category.id 与 memo 化的 directDisplayedIds
+  // 按实际变化进依赖数组。
+  const handlePeekDirect = useCallback(
+    (item: NavigationSubItem) => setPeekItem(item, category.id),
+    [setPeekItem, category.id],
+  )
+  const handleTogglePinDirect = useCallback(
+    (siteId: string) => togglePinSiteInCategory(category.id, siteId),
+    [togglePinSiteInCategory, category.id],
+  )
   /**
    * P0-2：直属组的稳定移动回调——卡片把自己的 id 带上（onMoveCard(cardId, direction)），
    * 这里只依赖 memo 化的 directDisplayedIds 与稳定的 moveCard，不再每轮新建闭包。
    */
-  const handleMoveCardDirect = (cardId: string, direction: CardMoveDirection) =>
-    moveCard(category.id, directDisplayedIds, cardId, direction)
+  const handleMoveCardDirect = useCallback(
+    (cardId: string, direction: CardMoveDirection) =>
+      moveCard(category.id, directDisplayedIds, cardId, direction),
+    [moveCard, category.id, directDisplayedIds],
+  )
 
   /** Phase 3：回收站文件夹站点排除集 */
   const trashedFolderSiteIds = useMemo(

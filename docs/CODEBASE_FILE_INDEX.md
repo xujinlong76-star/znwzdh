@@ -151,7 +151,7 @@
 | `apps/api/src/index-site.ts` | 84 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2642 |
+| `apps/api/src/jobs.ts` | 2691 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/index.ts` | 20 |
 | `apps/api/src/jobs/schedules.ts` | 118 |
@@ -209,7 +209,7 @@
 | `apps/api/src/routes/assets.ts` | 404 |
 | `apps/api/src/routes/audit.ts` | 100 |
 | `apps/api/src/routes/auth-better.ts` | 270 |
-| `apps/api/src/routes/backup.ts` | 927 |
+| `apps/api/src/routes/backup.ts` | 966 |
 | `apps/api/src/routes/categories.ts` | 365 |
 | `apps/api/src/routes/collections.ts` | 251 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
@@ -371,14 +371,14 @@
 | `apps/api/test/backend-p0c-1205.test.ts` | 471 |
 | `apps/api/test/backup-api.test.ts` | 171 |
 | `apps/api/test/backup-async-api.test.ts` | 488 |
-| `apps/api/test/backup-dry-run.test.ts` | 228 |
+| `apps/api/test/backup-dry-run.test.ts` | 297 |
 | `apps/api/test/backup-envelope-api.test.ts` | 583 |
 | `apps/api/test/backup-envelope-branches.test.ts` | 543 |
 | `apps/api/test/backup-full-coverage.test.ts` | 99 |
 | `apps/api/test/backup-logical-restore-journey.test.ts` | 110 |
 | `apps/api/test/backup-observability.test.ts` | 164 |
 | `apps/api/test/backup-restore-enabled.test.ts` | 61 |
-| `apps/api/test/backup-restore-job.test.ts` | 491 |
+| `apps/api/test/backup-restore-job.test.ts` | 562 |
 | `apps/api/test/backup-scope.test.ts` | 79 |
 | `apps/api/test/baseline.test.ts` | 385 |
 | `apps/api/test/brief-history-api.test.ts` | 125 |
@@ -4056,7 +4056,7 @@
 | `docs/AUDIT-2026-10-20.md` | 81 |
 | `docs/AUDIT_VERIFICATION_2026-10-16.md` | 136 |
 | `docs/BACKEND-OPTIMIZATION-PLAN-2026-10-30.md` | 517 |
-| `docs/BACKUP-RUNBOOK.md` | 282 |
+| `docs/BACKUP-RUNBOOK.md` | 283 |
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
@@ -4646,7 +4646,7 @@
 | `packages/store/src/migrations/schema-migrations.ts` | 587 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2726 |
+| `packages/store/src/repository.ts` | 2731 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4687,7 +4687,7 @@
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |
-| `packages/store/src/repository/records.ts` | 677 |
+| `packages/store/src/repository/records.ts` | 679 |
 | `packages/store/src/repository/safety.ts` | 460 |
 | `packages/store/src/repository/screenshots.ts` | 207 |
 | `packages/store/src/repository/sessions.ts` | 161 |
@@ -4696,7 +4696,7 @@
 | `packages/store/src/repository/site-relations.ts` | 276 |
 | `packages/store/src/repository/site-tags-facets.ts` | 127 |
 | `packages/store/src/repository/sites-batch.ts` | 149 |
-| `packages/store/src/repository/sites.ts` | 1757 |
+| `packages/store/src/repository/sites.ts` | 1794 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |

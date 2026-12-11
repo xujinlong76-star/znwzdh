@@ -131,6 +131,7 @@ sqlite3 data/navhub.db "pragma integrity_check;"
 | 耗时 | 实测 1 万条约 7.4 秒（SQLite，本地），随条目线性增长 |
 | 检索 | 恢复只写 `sites` / `site_tags`，**不建向量**；完成时会自动入队 `reindex` 补齐语义索引（此前要等 4 小时的定时任务） |
 | 幂等 | 可安全重跑：第二次全部命中「已存在」而被跳过 |
+| 原 id（DS-03） | 恢复沿用备份包里的原 id；软删站点原位复活，不物理删除，避免 ON DELETE CASCADE 连带删除纠错上报、投稿审核与归属记录；事件 meta 记 `idsPreserved` / `idsRevived` |
 
 ### 2c. 大备份：自动转后台任务（>5000 条）
 

@@ -2085,6 +2085,8 @@ export class JobRunner {
     }
 
     interface StagedSite {
+      /** 备份包里的原 id（NavHubColdBackup.sites[].id）：恢复沿用它，见 DS-03。 */
+      id?: string;
       url: string;
       title?: string;
       description?: string | null;
@@ -2202,6 +2204,9 @@ export class JobRunner {
      * 而 id 本来就是这里生成的，顺手记下来比让仓储层回查便宜。
      */
     const insertedIds: string[] = [];
+    // DS-03 诊断计数：沿用原 id 写入的条数 / 为腾原 id 清掉的软删行数。
+    let idsPreserved = 0;
+    let idsRevived = 0;
 
     /**
      * 断点续跑：`progress_done` 记的是「已处理的计划条数」，按分片对齐后从这里继续。
@@ -2257,27 +2262,71 @@ export class JobRunner {
         existingUrls.size === 0 ? slice : slice.filter((site) => !stagedUrlExists(existingUrls, site.url));
 
       if (fresh.length > 0) {
-        const rows = fresh.map((site) => ({
-          // 新 UUID：恢复不保留原 id（原 id 可能已被软删行占用，撞主键会让整片失败）
-          id: randomUUID(),
-          url: site.url,
-          title: site.title,
-          description: site.description ?? null,
-          categoryId: site.categoryId as string,
-          tags: site.tags ?? [],
-          iconKey: site.iconKey ?? null,
-          // 停用态必须原样恢复，否则恢复会把隐藏内容批量上线
-          enabled: site.enabled !== false,
-          status: (site.enabled === false ? "archived" : "active") as "active" | "archived",
-          createdAt: site.createdAt,
-        }));
-        const bulk = await this.ctx.repo.withTransaction(async () =>
-          this.ctx.repo.insertSitesBulk(rows, { hydrate: false }),
+        // DS-03：保留原 id，但不物理删除软删站点。site_reports /
+        // submission_reviews / submission_owners 对 sites 有 ON DELETE CASCADE；
+        // DELETE sites 会丢失用户上报、审核与归属记录。命中的旧 id 原位复活，
+        // 其余仍走批量 INSERT，避免把 5 万条恢复退化为逐条写入。
+        const originalIds = new Set(
+          fresh
+            .map((site) => (typeof site.id === "string" && site.id.length > 0 ? site.id : null))
+            .filter((id): id is string => id !== null),
         );
-        // 事务提交成功才记：回滚的话这些 id 在库里根本不存在；
-        // 被去重守卫跳过的行同样不在库里，必须扣掉（否则收尾补索引会对不存在的 id 建向量）
-        const skippedIds = new Set(bulk.skipped.map((s) => s.id));
-        for (const row of rows) if (!skippedIds.has(row.id)) insertedIds.push(row.id);
+        // 一个分片的复活 + 批量插入必须共用事务，避免一部分软删站点已复活、
+        // 后续批量插入失败时留下半个分片。
+        const restoredChunk = await this.ctx.repo.withTransaction(async () => {
+          const softDeletedIds = await this.ctx.repo.findSoftDeletedSiteIds([...originalIds]);
+          const revivedIds = new Set<string>();
+          for (const site of fresh) {
+            if (typeof site.id !== "string" || !softDeletedIds.has(site.id)) continue;
+            const deleted = await this.ctx.repo.getDeletedSite(site.id);
+            if (!deleted) throw new Error(`待复活站点状态已变化：${site.id}`);
+            await this.ctx.repo.createSiteWithId({
+              id: site.id,
+              url: site.url,
+              title: site.title,
+              description: site.description ?? null,
+              categoryId: site.categoryId as string,
+              tags: site.tags ?? [],
+              iconKey: site.iconKey ?? null,
+              enabled: site.enabled !== false,
+              status: site.enabled === false ? "archived" : "active",
+              createdAt: site.createdAt,
+              facets: deleted.facets,
+              relations: deleted.relations,
+              workspaces: deleted.workspaces,
+            });
+            revivedIds.add(site.id);
+          }
+          const newSites = fresh.filter(
+            (site) => typeof site.id !== "string" || !revivedIds.has(site.id),
+          );
+          const rows = newSites.map((site) => ({
+            id: typeof site.id === "string" && site.id.length > 0 ? site.id : randomUUID(),
+            url: site.url,
+            title: site.title,
+            description: site.description ?? null,
+            categoryId: site.categoryId as string,
+            tags: site.tags ?? [],
+            iconKey: site.iconKey ?? null,
+            enabled: site.enabled !== false,
+            status: (site.enabled === false ? "archived" : "active") as "active" | "archived",
+            createdAt: site.createdAt,
+          }));
+          const bulk = await this.ctx.repo.insertSitesBulk(rows, { hydrate: false });
+          return { revivedIds: [...revivedIds], rows, bulk };
+        });
+        // 只有分片事务提交成功才记数：回滚时复活与插入都不会残留。
+        idsRevived += restoredChunk.revivedIds.length;
+        for (const id of restoredChunk.revivedIds) {
+          insertedIds.push(id);
+          idsPreserved++;
+        }
+        const skippedIds = new Set(restoredChunk.bulk.skipped.map((s) => s.id));
+        for (const row of restoredChunk.rows) {
+          if (skippedIds.has(row.id)) continue;
+          insertedIds.push(row.id);
+          if (originalIds.has(row.id)) idsPreserved++;
+        }
       }
 
       // 进度记「已处理」而不是「已写入」：续跑要对齐分片边界，而实际写入数
@@ -2331,7 +2380,7 @@ export class JobRunner {
       // 尽力而为的附带操作：失败不影响主流程。
     });
     await this.ctx.repo
-      .recordEvent("backup_restore", { meta: { categories: categories.length, sites: sites.length } })
+      .recordEvent("backup_restore", { meta: { categories: categories.length, sites: sites.length, idsPreserved, idsRevived } })
       .catch(() => {
         // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
       });

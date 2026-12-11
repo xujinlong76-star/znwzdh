@@ -35,6 +35,8 @@ export interface SiteInput {
   liveMetrics?: SiteLiveMetrics | undefined;
   workspaces?: string[] | undefined;
   facets?: Record<string, string[]> | undefined;
+  /** 原始创建时间（毫秒），仅导入/恢复场景传入。 */
+  createdAt?: number | undefined;
   metadata?: Record<string, unknown> | undefined;
 }
 

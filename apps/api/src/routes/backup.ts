@@ -523,6 +523,9 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
     let restoredCategories = 0;
     let restoredSites = 0;
+    // DS-03 诊断计数（事务内赋值、事务外上报；回滚时事务内赋值随之作废不取用）。
+    let idsPreserved = 0;
+    let softDeletedRevived = 0;
 
     /**
      * 计划计算：dryRun 与真写共用同一份「会不会新增」的判定（见 planRestore），
@@ -581,30 +584,62 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
          * insertSitesBulk 把往返降到「唯一标签数 + ceil(N/40) + ceil(N/500)」。
          * 事务边界仍在外层：任一批失败都整体回滚，与既有 409 语义一致。
          */
-        const inserted = await ctx.repo.insertSitesBulk(
-          plannedSites.map(({ site, targetCatId }) => ({
-            id: randomUUID(),
+        // DS-03：保留原 id，但不能物理删除软删站点。site_reports /
+        // submission_reviews / submission_owners 对 sites 有 ON DELETE CASCADE；
+        // DELETE sites 会把用户上报、审核与归属记录一并销毁。软删行改为原位复活，
+        // 仅对命中的旧 id 走 createSiteWithId，其余仍走批量 INSERT。
+        const sourceIds = plannedSites
+          .map(({ site }) => site.id)
+          .filter((id): id is string => typeof id === "string" && id.length > 0);
+        const softDeletedIds = await ctx.repo.findSoftDeletedSiteIds(sourceIds);
+        const revivedIds = new Set<string>();
+        for (const { site, targetCatId } of plannedSites) {
+          if (typeof site.id !== "string" || !softDeletedIds.has(site.id)) continue;
+          const deleted = await ctx.repo.getDeletedSite(site.id);
+          if (!deleted) throw new Error(`待复活站点状态已变化：${site.id}`);
+          await ctx.repo.createSiteWithId({
+            id: site.id,
             title: site.title,
             url: site.url,
             description: site.description || "",
             categoryId: targetCatId,
             tags: site.tags || [],
             iconKey: site.icon || null,
-            /**
-             * 停用态必须原样恢复。
-             *
-             * 原实现只传 7 个字段，insertSitesBulk 的缺省值是 enabled=true / status=active，
-             * 于是一份含「停用/待上线」站点的冷备恢复后，它们全部变成公开可见——
-             * 备份恢复反而成了把隐藏内容批量上线的通道。冷备里没有 status 字段，
-             * 用 enabled=false 映射为 archived，语义与「停用即不对外」一致。
-             */
             enabled: site.enabled !== false,
             status: site.enabled === false ? "archived" : "active",
+            createdAt: site.createdAt,
+            // 备份格式不含这两组关联时，保留软删行已有数据；避免复活时无意清空。
+            facets: deleted.facets,
+            relations: deleted.relations,
+            workspaces: deleted.workspaces,
+          });
+          revivedIds.add(site.id);
+        }
+        softDeletedRevived = revivedIds.size;
+        const newSites = plannedSites.filter(
+          ({ site }) => typeof site.id !== "string" || !revivedIds.has(site.id),
+        );
+        const inserted = await ctx.repo.insertSitesBulk(
+          newSites.map(({ site, targetCatId }) => ({
+            id: typeof site.id === "string" && site.id.length > 0 ? site.id : randomUUID(),
+            title: site.title,
+            url: site.url,
+            description: site.description || "",
+            categoryId: targetCatId,
+            tags: site.tags || [],
+            iconKey: site.icon || null,
+            enabled: site.enabled !== false,
+            status: site.enabled === false ? "archived" : "active",
+            createdAt: site.createdAt,
           })),
-          // 恢复只需要条数：不回读 5 万条完整 Site 记录
           { hydrate: false },
         );
-        restoredSites = inserted.count;
+        restoredSites = softDeletedRevived + inserted.count;
+        // 去重守卫跳过的行不在库里，从保留计数里扣掉（否则计数虚高）。
+        const skippedIds = new Set(inserted.skipped.map((row) => row.id));
+        idsPreserved = softDeletedRevived + newSites.filter(
+          ({ site }) => typeof site.id === "string" && site.id.length > 0 && !skippedIds.has(site.id),
+        ).length;
       });
     } catch (err) {
       /**
@@ -648,6 +683,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       diff: {
         categories: restoredCategories,
         sites: restoredSites,
+        idsPreserved,
+        softDeletedRevived,
         // 完整性口径：v2 已校验 / v1 旧包未校验，事后追溯恢复可信度
         integrity,
         encrypted,
@@ -688,6 +725,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       restored: {
         categories: restoredCategories,
         sites: restoredSites,
+        idsPreserved,
+        softDeletedRevived,
       },
       /**
        * 实测耗时随条目线性增长（1 万条约 7.4 秒，SQLite 本地）。

@@ -117,7 +117,9 @@ import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorit
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
 import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
-import { searchSites } from '@/lib/navhub-api/search'
+import { reportClick, searchSites } from '@/lib/navhub-api/search'
+import { getIdentity } from '@/lib/identity'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,
@@ -2669,6 +2671,8 @@ export default function FavoritesPage() {
                           // 与「好久没打开」提示都只能按残缺的本机记录算。写本机即可，
                           // 同步写是 localStorage，导航前已落盘；批量模式下点选不是
                           // 打开，不记。失败返回 false 也不拦导航（recordOpened 语义）。
+                          recordOfflineVisit({ id: f.siteId, title: f.title, href: f.href, icon: f.icon ?? undefined })
+                          reportClick(f.siteId, getIdentity())
                           favorites.recordOpened(f.siteId)
                         }
                   }
@@ -2678,7 +2682,11 @@ export default function FavoritesPage() {
                       : (e) => {
                           // 中键点击（auxclick，不触发 click）同样是打开：只记中键
                           // （button === 1），右键菜单不记。
-                          if (e.button === 1) favorites.recordOpened(f.siteId)
+                          if (e.button === 1) {
+                            recordOfflineVisit({ id: f.siteId, title: f.title, href: f.href, icon: f.icon ?? undefined })
+                            reportClick(f.siteId, getIdentity())
+                            favorites.recordOpened(f.siteId)
+                          }
                         }
                   }
                   onKeyDown={

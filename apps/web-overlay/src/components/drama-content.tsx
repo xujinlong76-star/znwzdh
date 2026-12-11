@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DramaSite } from "@/lib/drama-sites";
@@ -519,12 +520,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
               key={site.id}
               className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
             >
-              <a
-                href={safeHref(site.href)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-              >
+              <SiteOutboundLink siteId={site.id} title={site.title} href={safeHref(site.href)} className="block" rel="noopener noreferrer">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-base font-semibold">{site.title}</span>
                   {site.region === "海外" && (
@@ -548,7 +544,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
                     统一快照中有 {(unifiedCounts.get(site.id) ?? 0)} 部剧
                   </span>
                 )}
-              </a>
+              </SiteOutboundLink>
             </li>
           ))}
         </ul>
@@ -563,12 +559,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
                 key={site.id}
                 className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
               >
-                <a
-                  href={safeHref(site.href)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block"
-                >
+                <SiteOutboundLink siteId={site.id} title={site.title} href={safeHref(site.href)} className="block" rel="noopener noreferrer">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-base font-semibold">{site.title}</span>
                     {site.region === "海外" && (
@@ -582,7 +573,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
                       {site.description}
                     </span>
                   )}
-                </a>
+                </SiteOutboundLink>
               </li>
             ))}
           </ul>

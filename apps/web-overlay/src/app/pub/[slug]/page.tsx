@@ -22,6 +22,7 @@ import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import type { PublicPageDetail } from '@/lib/public-pages'
 import PublicPageCopyLink from './public-page-copy-link'
 
@@ -188,12 +189,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
                   const href = safeHref(item.url)
                   return (
                     <li key={item.siteId} className="rounded-lg border bg-card">
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="flex min-h-11 items-center gap-3 px-3 py-2.5"
-                      >
+                      <SiteOutboundLink siteId={item.siteId} title={item.title} href={href} className="flex min-h-11 items-center gap-3 px-3 py-2.5" rel="noreferrer noopener">
                         <SiteFavicon url={item.url} title={item.title} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5 font-medium">
@@ -205,7 +201,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
                           ) : null}
                         </span>
                         <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                      </a>
+                      </SiteOutboundLink>
                     </li>
                   )
                 })}

@@ -16,6 +16,7 @@ import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { cn } from '@/lib/utils'
 import {
   COMPARE_DIMENSIONS,
@@ -210,15 +211,10 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
                 {items.map((item) => (
                   <article key={item.siteId} className="rounded-xl border border-border/70 bg-card p-5 space-y-3">
                     <h2 className="text-base font-semibold text-foreground">
-                      <a
-                        href={safeHref(item.url)}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1.5 break-words"
-                      >
+                      <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="inline-flex items-center gap-1.5 break-words" rel="noreferrer noopener">
                         <span className="break-words">{item.title}</span>
                         <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                      </a>
+                      </SiteOutboundLink>
                     </h2>
                     <dl className="space-y-3">
                       {fields.map((dim) => (

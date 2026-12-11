@@ -22,6 +22,7 @@ import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
 import { loadExamPrepSites } from '@/lib/exam-prep-sites'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -272,12 +273,7 @@ export default async function ExamPage() {
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {prepSites.sites.map((site) => (
                 <li key={site.id} className="min-w-0 rounded-xl border border-border bg-card">
-                  <a
-                    href={safeHref(site.href)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:bg-accent/40"
-                  >
+                  <SiteOutboundLink siteId={site.id} title={site.title} href={safeHref(site.href)} className="flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:bg-accent/40" rel="noopener noreferrer">
                     <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg">
                       <SiteFavicon title={site.title} url={site.href} icon={site.icon} />
                     </span>
@@ -290,7 +286,7 @@ export default async function ExamPage() {
                       </span>
                     </span>
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                  </a>
+                  </SiteOutboundLink>
                 </li>
               ))}
             </ul>

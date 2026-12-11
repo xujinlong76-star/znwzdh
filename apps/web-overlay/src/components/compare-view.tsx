@@ -29,6 +29,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { getApiToken, hubUrl } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -704,14 +705,9 @@ export function CompareView({
             <header className="min-w-0 border-b border-border/60 pb-2">
               <h2 className="text-sm font-semibold truncate" title={item.title}>
                 {item.url ? (
-                  <a
-                    href={safeHref(item.url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-primary hover:underline"
-                  >
+                  <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="hover:text-primary hover:underline" rel="noreferrer">
                     {item.title}
-                  </a>
+                  </SiteOutboundLink>
                 ) : (
                   item.title
                 )}

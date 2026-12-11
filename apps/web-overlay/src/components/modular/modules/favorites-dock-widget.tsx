@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { Bookmark, ExternalLink, Clock, Copy, Plus } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SiteFavicon } from '@/components/site-favicon'
 import Link from 'next/link'
 import { useFavorites } from '@/hooks/useFavorites'
@@ -137,15 +138,9 @@ export function FavoritesDockWidget() {
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <a
-                    href={safeHref(site.href)}
-                    target={linkTarget}
-                    rel="noopener noreferrer nofollow"
-                    className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0"
-                    title={site.title}
-                  >
+                  <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.href)} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0" rel="noopener noreferrer nofollow" linkTitle={site.title}>
                     {site.title}
-                  </a>
+                  </SiteOutboundLink>
                   <button
                     type="button"
                     onClick={(e) => handleCopy(e, site.href, site.title)}
@@ -180,15 +175,9 @@ export function FavoritesDockWidget() {
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <a
-                    href={safeHref(visit.href)}
-                    target={linkTarget}
-                    rel="noopener noreferrer nofollow"
-                    className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0"
-                    title={visit.title}
-                  >
+                  <SiteOutboundLink siteId={visit.id} title={visit.title} href={safeHref(visit.href)} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0" rel="noopener noreferrer nofollow" linkTitle={visit.title}>
                     {visit.title}
-                  </a>
+                  </SiteOutboundLink>
                   <button
                     type="button"
                     onClick={(e) => handleCopy(e, visit.href, visit.title)}

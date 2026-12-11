@@ -59,6 +59,7 @@ import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -1790,15 +1791,10 @@ export function SimilarSitesExplorer({
 
                     <div className="flex flex-wrap items-center justify-end gap-1">
                       <Button asChild size="sm" variant="default" className="h-7 px-2 text-[11px] gap-1">
-                        <a
-                          href={safeHref(item.site.url)}
-                          target="_blank"
-                          rel={externalRel}
-                          aria-label={`访问 ${item.site.title} 官网`}
-                        >
+                        <SiteOutboundLink siteId={item.site.id} title={item.site.title} href={safeHref(item.site.url)} rel={externalRel} ariaLabel={`访问 ${item.site.title} 官网`}>
                           <span>访问</span>
                           <ExternalLink className="h-3 w-3" />
-                        </a>
+                        </SiteOutboundLink>
                       </Button>
 
                       <button

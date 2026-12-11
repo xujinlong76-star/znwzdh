@@ -1,6 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import dynamic from 'next/dynamic'
 import { useRef, useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
@@ -814,7 +817,12 @@ export const NavigationCard = function NavigationCard({
                     rel={externalRel}
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (isEditingLayout) e.preventDefault()
+                      if (isEditingLayout) {
+                        e.preventDefault()
+                        return
+                      }
+                      recordOfflineVisit({ id: item.id, title: item.title, href: item.href, icon: item.icon ?? undefined })
+                      reportClick(item.id, getIdentity())
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/8 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
                   >

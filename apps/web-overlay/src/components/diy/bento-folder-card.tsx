@@ -1,6 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { createPortal } from 'react-dom'
 import { ExternalLink, EyeOff, Folder, LogOut, Pencil, Check, X } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
@@ -269,7 +272,12 @@ export function BentoFolderCard({
                     target={linkTarget}
                     rel={externalRel}
                     onClick={(e) => {
-                      if (isEditingLayout) e.preventDefault()
+                      if (isEditingLayout) {
+                        e.preventDefault()
+                        return
+                      }
+                      recordOfflineVisit({ id: site.id, title: site.title, href: site.href, icon: site.icon ?? undefined })
+                      reportClick(site.id, getIdentity())
                     }}
                     className="flex min-w-0 flex-1 items-center gap-2"
                   >

@@ -11,6 +11,9 @@
  *   - 也保留「AI 对话追问 (Enter)」直达 Copilot 抽屉及「大窗工作台」扩展出口。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -366,7 +369,7 @@ export function SearchPaletteAiTab({
                               href={safeHref(site.url)}
                               target="_blank"
                               rel={externalRel}
-                              onClick={onClosePanel}
+                              onClick={() => { recordOfflineVisit({ id: site.siteId, title: site.title, href: site.url }); reportClick(site.siteId, getIdentity()); onClosePanel() }}
                               className="inline-flex max-w-full items-center gap-1 text-xs sm:text-sm font-semibold text-foreground hover:text-primary"
                             >
                               <span className="truncate">{site.title}</span>
@@ -406,7 +409,7 @@ export function SearchPaletteAiTab({
                         href={safeHref(site.url)}
                         target="_blank"
                         rel={externalRel}
-                        onClick={onClosePanel}
+                        onClick={() => { recordOfflineVisit({ id: site.siteId, title: site.title, href: site.url }); reportClick(site.siteId, getIdentity()); onClosePanel() }}
                         className="inline-flex max-w-full items-center gap-1 text-xs sm:text-sm font-semibold text-foreground hover:text-primary"
                       >
                         <span className="truncate">{site.title}</span>

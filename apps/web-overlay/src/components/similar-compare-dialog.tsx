@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import {
   buildObjectiveFitHint,
   deriveClientDecisionFallback,
@@ -252,28 +253,18 @@ export function SimilarCompareDialog({
                 <td className="p-2.5 font-medium text-muted-foreground">直达入口</td>
                 {target && (
                   <td className="p-2.5 bg-primary/[0.03]">
-                    <a
-                      href={safeHref(target.site.url)}
-                      target="_blank"
-                      rel={externalRel}
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
+                    <SiteOutboundLink siteId={target.site.id} title={target.site.title} href={safeHref(target.site.url)} className="inline-flex items-center gap-1 text-primary hover:underline" rel={externalRel}>
                       <span>官网</span>
                       <ExternalLink className="h-3 w-3" />
-                    </a>
+                    </SiteOutboundLink>
                   </td>
                 )}
                 {vsItems.map((item) => (
                   <td key={item.site.id} className="p-2.5">
-                    <a
-                      href={safeHref(item.site.url)}
-                      target="_blank"
-                      rel={externalRel}
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
+                    <SiteOutboundLink siteId={item.site.id} title={item.site.title} href={safeHref(item.site.url)} className="inline-flex items-center gap-1 text-primary hover:underline" rel={externalRel}>
                       <span>官网</span>
                       <ExternalLink className="h-3 w-3" />
-                    </a>
+                    </SiteOutboundLink>
                   </td>
                 ))}
               </tr>

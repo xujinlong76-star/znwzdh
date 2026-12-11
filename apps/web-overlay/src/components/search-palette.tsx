@@ -3375,7 +3375,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                           )}
                           {rel.sourceSite && (
                             <Button asChild size="sm" variant="default" className="h-7 text-xs px-2.5">
-                              <a href={safeHref(rel.sourceSite.url)} target="_blank" rel="noopener noreferrer">
+                              <a href={safeHref(rel.sourceSite.url)} target="_blank" rel="noopener noreferrer" onClick={() => { const s = rel.sourceSite; if (!s) return; recordOfflineVisit({ id: s.id, title: s.title, href: s.url }); reportClick(s.id, getIdentity()) }}>
                                 直达
                               </a>
                             </Button>

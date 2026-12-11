@@ -1435,9 +1435,9 @@ export function SiteDetailView({
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.color}`}>
                           {badge.label}
                         </span>
-                        <a href={safeHref(eco.targetUrl)} target="_blank" rel={externalRel} className="text-muted-foreground hover:text-primary">
+                        <SiteOutboundLink siteId={eco.targetSiteId} title={eco.targetTitle} href={safeHref(eco.targetUrl)} className="text-muted-foreground hover:text-primary" rel={externalRel}>
                           <ExternalLink className="w-3 h-3" />
-                        </a>
+                        </SiteOutboundLink>
                       </div>
                       <div className="font-semibold text-xs sm:text-sm truncate">
                         {eco.targetSiteId ? (
@@ -1596,15 +1596,9 @@ export function SiteDetailView({
                           <Square className="w-4 h-4 text-muted-foreground" />
                         )}
                       </button>
-                      <a
-                        href={safeHref(s.url)}
-                        target="_blank"
-                        rel={externalRel}
-                        aria-label={`访问 ${s.title} 官网`}
-                        className="text-muted-foreground hover:text-primary p-1"
-                      >
+                      <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </SiteOutboundLink>
                     </div>
                   </li>
                 ))}
@@ -1686,15 +1680,9 @@ export function SiteDetailView({
                         )}
                       </div>
                     </Link>
-                    <a
-                      href={safeHref(s.url)}
-                      target="_blank"
-                      rel={externalRel}
-                      aria-label={`访问 ${s.title} 官网`}
-                      className="text-muted-foreground hover:text-primary p-1 shrink-0"
-                    >
+                    <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1 shrink-0" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                       <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    </SiteOutboundLink>
                   </div>
                 </div>
               ))}

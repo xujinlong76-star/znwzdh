@@ -10,6 +10,9 @@
  *   - 支持一键拉起「大窗深度横评（VS 对比表 + 5 维信号拆解 + Markdown 导出）」或跳转 `/similar?q=...`。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -678,7 +681,7 @@ export function SearchPaletteSimilarTab({
                           href={safeHref(item.site.url)}
                           target="_blank"
                           rel={externalRel}
-                          onClick={onClosePanel}
+                          onClick={() => { recordOfflineVisit({ id: item.site.id, title: item.site.title, href: item.site.url, icon: item.site.iconKey ?? undefined }); reportClick(item.site.id, getIdentity()); onClosePanel() }}
                           className="inline-flex items-center gap-0.5 font-medium text-foreground hover:text-primary"
                         >
                           <span>直达</span>

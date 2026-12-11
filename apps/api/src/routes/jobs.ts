@@ -210,13 +210,17 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
     const rows = await ctx.repo.listJobs(q.status, limit + 1, offset, { cursor });
+    // 先按原始行截断到 limit 再做可见性过滤（第 35 轮 N2）：探行
+    // （第 limit+1 行）只判 hasMore，绝不进本页——旧写法把探行纳入
+    // 过滤结果，首页有不可见行时探行会在本页与下一页重复出现。
+    const pageRows = rows.slice(0, limit);
     // plugin_audit 任务按逐包可见性过滤（第 34 轮 F5）：不可见包的体检
     // 任务（含完整 URL 清单）不进通用列表。批量取插件建 Map 避免 N+1；
-    // 分页游标仍按原始行推进（nextOffset 基于 offset+items.length 的
-    // 原始口径），过滤只影响本页可见行数，不改变翻页终止条件。
+    // 分页游标仍按原始行推进，过滤只影响本页可见行数（可少于 limit），
+    // 不改变翻页终止条件。
     const auditSlugs = [
       ...new Set(
-        rows
+        pageRows
           .filter((j) => j.kind === PLUGIN_AUDIT_KIND)
           .map((j) => {
             const p = typeof j.payload === "string" ? safeParseJson(j.payload) : j.payload;
@@ -231,7 +235,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       auditSlugs.length > 0
         ? new Map((await ctx.repo.getPluginsBySlugs(auditSlugs)).map((p) => [p.slug, p]))
         : new Map();
-    const visibleRows = rows.filter((j) => {
+    const items = pageRows.filter((j) => {
       if (j.kind !== PLUGIN_AUDIT_KIND) return true;
       const p = typeof j.payload === "string" ? safeParseJson(j.payload) : j.payload;
       const slug =
@@ -241,7 +245,6 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       const plugin = slug ? auditPlugins.get(slug) : undefined;
       return Boolean(plugin && isPluginVisibleToCaller(ctx, req, plugin));
     });
-    const items = visibleRows.slice(0, limit);
     const hasMore = rows.length > limit;
     // 有余行就给 nextCursor（offset 页也给，客户端可以从第 1 页直接切到游标翻页）。
     const last = hasMore ? rows[limit - 1] : undefined;
@@ -448,13 +451,39 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off("job", onJob);
     };
 
-    // 全量任务事件下发：写 SSE 事件帧，写失败时清理流
-    const onJob = (payload: JobEventPayload) => {
-      try {
-        reply.raw.write(`event: job\ndata: ${JSON.stringify(payload)}\n\n`);
-      } catch {
-        cleanup();
+    // plugin_audit 事件按逐包可见性过滤（第 35 轮 N4）：不可见包的
+    // 体检任务存在与状态变化不下发给当前调用方，与详情面掩码同口径。
+    // 可见性按 jobId 缓存（包状态在流生命周期内极少变化，事件量大时
+    // 避免逐事件查库）。
+    const auditVisibility = new Map<string, Promise<boolean>>();
+    const auditEventVisible = (jobId: string): Promise<boolean> => {
+      let cached = auditVisibility.get(jobId);
+      if (!cached) {
+        cached = (async () => {
+          const job = await ctx.repo.getJob(jobId);
+          return job ? pluginAuditJobVisible(ctx, req, job) : false;
+        })();
+        auditVisibility.set(jobId, cached);
       }
+      return cached;
+    };
+
+    // 任务事件下发：写 SSE 事件帧，写失败时清理流
+    const onJob = (payload: JobEventPayload) => {
+      const write = () => {
+        try {
+          reply.raw.write(`event: job\ndata: ${JSON.stringify(payload)}\n\n`);
+        } catch {
+          cleanup();
+        }
+      };
+      if (payload.kind === PLUGIN_AUDIT_KIND) {
+        void auditEventVisible(payload.jobId).then((visible) => {
+          if (visible && !cleaned) write();
+        });
+        return;
+      }
+      write();
     };
 
     jobEventBus.on("job", onJob);
@@ -478,7 +507,10 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     // plugin_audit 逐包可见性（第 34 轮 F5）：不可见任务不开事件流，
     // 避免借流确认任务存在与状态变化。
     const job = await ctx.repo.getJob(id);
-    if (job && !(await pluginAuditJobVisible(ctx, req, job))) {
+    // 不存在与不可见统一 404（第 35 轮 N4）：旧写法对不存在任务开流
+    // 200，两者可区分，任务存在性可探。任务 id 由服务端生成并在入队
+    // 回执返回，无「先订阅后建任务」的合法调用方。
+    if (!job || !(await pluginAuditJobVisible(ctx, req, job))) {
       return notFound(reply, "任务不存在");
     }
     setupSseStream(reply);

@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
@@ -319,15 +320,10 @@ export default function LinkPackPage() {
                           {!linkable ? (
                             <span className="text-sm font-semibold break-words">{item.title}</span>
                           ) : (
-                            <a
-                              href={safeHref(item.href, '')}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm font-semibold break-words hover:underline underline-offset-2 inline-flex items-center gap-1 min-h-11"
-                            >
+                            <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.href, '')} className="text-sm font-semibold break-words hover:underline underline-offset-2 inline-flex items-center gap-1 min-h-11" rel="noopener noreferrer">
                               {item.title}
                               <ExternalLink className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
-                            </a>
+                            </SiteOutboundLink>
                           )}
                           {item.purpose && (
                             <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed break-words">

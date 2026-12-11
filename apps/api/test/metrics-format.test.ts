@@ -50,7 +50,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   // 版本号健康度（P1-1）：三态固定，缺序列等于状态未知
   state: new Set(["ok", "triggers_missing", "unreadable"]),
   // 任务队列（P1-4）：kind 必须与生产枚举 JOB_KINDS（jobs/schedules.ts 单一事实源）逐字一致
-  //（26 个固定值，含 crawl_moderate、favorite_ask_backfill 与 search_ctr_aggregate），任何新增
+  //（29 个固定值，含 crawl_fetch、tap_sync、crawl_moderate、favorite_ask_backfill、search_ctr_aggregate 与 plugin_audit），任何新增
   // kind 都必须先在 JOB_KINDS 登记、再同步到这里——下方的双向相等断言保证两处口径不漂移。
   kind: new Set([
     "health_check",
@@ -78,8 +78,11 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     "search_ctr_aggregate",
     "screenshot_capture",
     "scheduled_backup",
+    "plugin_audit",
+    "tap_sync",
     "crawl_moderate",
     "favorite_ask_backfill",
+    "crawl_fetch",
   ]),
   // 出站请求（P2）：outcome 是 guardedFetch 的四种结局，reason 是 SSRF 拦截原因的
   // 有界枚举。这两组值由 @navhub/ai 传进来（不是本包的常量），正是「外部输入借道

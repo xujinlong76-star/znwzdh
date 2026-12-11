@@ -492,7 +492,7 @@ JobRunner.tick()（定时）
 | :--- | :--- | :--- |
 | 「62 条 REST 路由」 | **425 个端点**（71 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
 | MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
-| 「19 张核心表」 | **62 张** | `wiki.md` §5.2 |
+| 「19 张核心表」 | **63 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |
 | 「web 与 web-overlay 保持 100% 同步」 | **该说法现行文档已无出处**；`apps/web` 由 `vendor:web` / `mirror:web` 从 overlay 生成，CI 先 vendor 再跑 `check:generated` 与 `check:overlay`。两者都是纯校验，不自修；历史文件数快照不再作为当前规模 | `docs/CODEBASE_OVERVIEW.md` §10 P0、`wiki.md` §3.1 |
 | 「24 个路由插件」 | **71 个**（`server.ts` 的 register 调用） | `server.ts` 头注释 |

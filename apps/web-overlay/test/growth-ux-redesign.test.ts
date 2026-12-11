@@ -36,7 +36,7 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     // 768–1280px 截断的根因之一是固定宽度，这里锁住「不许出现 w-[NNpx]」
     expect(homeClass, `首页入口不得使用固定宽度（会在 768–1280px 截断）：${homeClass}`).not.toMatch(/(?:^|\s)w-\[[^\]]*px\]/)
 
-    const cat = read('public/xiaomaomao/xiaomaomao.js')
+    const cat = read('public/xiaomaomao/xiaomaomao.min.js')
     expect(cat).toContain('#xiaomaomao.xm-me-safe')
     expect(cat).toContain('syncMeRouteSafeAnchor')
   })

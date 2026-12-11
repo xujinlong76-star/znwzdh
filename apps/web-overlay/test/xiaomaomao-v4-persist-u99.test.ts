@@ -45,44 +45,42 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 describe("U-99 v4 成长见证 reload 两次不丢失", () => {
   it("v4 恢复后立即把 v4 挂到 store 上（在首个加载期裸 persist() 可达点之前）", () => {
-    // 按行定位：修复行必须是加载期直接执行的独立语句（不能是 persistV4()
-    // 定义行里那句——它只在被调用时才跑，加载期的裸 persist() 走不到它）。
-    const lines = WIDGET.split("\n");
-    const satAtLine = lines.findIndex((l) => l.includes("if (!v4.satAt) v4.satAt = Date.now();"));
-    expect(satAtLine).toBeGreaterThan(-1);
+    // 按字符位置定位（压缩版只有 1 行，按行定位失效）：修复行必须是加载期直接
+    // 执行的独立语句（不能是 persistV4() 定义里那句——它只在被调用时才跑，
+    // 加载期的裸 persist() 走不到它；故 satAt 必须在 persistV4() 定义之前）。
+    const satAt = WIDGET.indexOf("if(!v4.satAt)v4.satAt=Date.now();");
+    expect(satAt).toBeGreaterThan(-1);
+    expect(satAt).toBeLessThan(WIDGET.indexOf("function persistV4(){"));
     // K2 收起态恢复 IIFE：加载期第一个可达的裸 persist()（TTL 过期分支）。
     // 订正（2026-11-20 首屏瘦身）：默认收起（closedAt === 0）不再在启动时补写
     // closedAt，旧「closedAt 未设分支」已删除；K2 首个 persist() 改为过期分支
     // 里的「store.closed = false; store.closedAt = 0; persist();」。
-    const k2Line = lines.findIndex((l) =>
-      l.includes("store.closed = false; store.closedAt = 0; persist();"),
-    );
-    expect(k2Line).toBeGreaterThan(-1);
-    expect(k2Line).toBeGreaterThan(satAtLine);
-    const attachLine = lines.findIndex(
-      (l, i) => i > satAtLine && i < k2Line && l.trim().startsWith("store.v4 = v4;"),
-    );
-    expect(attachLine).toBeGreaterThan(-1);
+    const k2 = WIDGET.indexOf("store.closed=false;store.closedAt=0;persist();");
+    expect(k2).toBeGreaterThan(-1);
+    expect(k2).toBeGreaterThan(satAt);
+    const attach = WIDGET.indexOf("store.v4=v4;", satAt);
+    expect(attach).toBeGreaterThan(-1);
+    expect(attach).toBeLessThan(k2);
   });
 
   it("persistV4() 仍挂 v4 再写盘（原有行为保留）", () => {
-    expect(WIDGET).toContain("function persistV4() { store.v4 = v4; persist(); }");
+    expect(WIDGET).toContain("function persistV4(){store.v4=v4;persist()}");
   });
 
   it("init 的 checkGrowth(false) 仍在：见证静默初始化分支只在 seenBadges 为 null 时走", () => {
     // 该分支是丢失链条的最后一环；修复靠的不是改它，而是让 saved.v4 不再变 null。
-    const at = WIDGET.indexOf("if (v4.seenBadges === null) {");
+    const at = WIDGET.indexOf("if(v4.seenBadges===null){");
     expect(at).toBeGreaterThan(-1);
     const body = WIDGET.slice(at, at + 200);
-    expect(body).toContain("v4.seenLevel = lv.level;");
-    expect(body).toContain("v4.seenBadges = ids;");
+    expect(body).toContain("v4.seenLevel=lv.level");
+    expect(body).toContain("v4.seenBadges=ids");
   });
 
   it("v4 恢复仍从 saved.v4 读（加载恢复路径未被改动）", () => {
-    expect(WIDGET).toContain("var sv4 = (saved && typeof saved === 'object') ? saved.v4 : null;");
+    expect(WIDGET).toContain("var sv4=saved&&typeof saved===\"object\"?saved.v4:null;");
   });
 });

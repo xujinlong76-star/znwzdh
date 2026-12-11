@@ -27,7 +27,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取某个 CSS 规则体（选择器第一次出现处的大括号内容） */
 function cssRule(selector: string): string {
@@ -121,25 +121,25 @@ describe("A P1-4：悬浮坞改回横条药丸", () => {
 describe("B-01：减动效用户也能看到猫（静态首帧）", () => {
   it("减动效不再直接 return false：走静态首帧分支", () => {
     const start = fnBody("startAmbientVideo");
-    expect(start).toContain("showStillFrame('idle')");
-    expect(start).not.toContain("if (reducedMotion || avatarPick");
+    expect(start).toContain("showStillFrame(\"idle\")");
+    expect(start).not.toContain("if(reducedMotion||avatarPick");
   });
 
   it("静态首帧是真冻结：WebP 首帧画到 canvas 再显示（不动、不耗解码）", () => {
     expect(WIDGET).toContain("function showStillFrame(");
     const still = fnBody("showStillFrame");
     expect(still).toContain("drawImage");
-    expect(still).toContain("toDataURL('image/png')");
+    expect(still).toContain("toDataURL(\"image/png\")");
     expect(still).toContain("fallbackUrl(name");
     // 冻结失败逐级退：WebP 不行试 GIF，再不行藏猫（与兜底链同终局）
-    expect(still).toContain("'gif'");
+    expect(still).toContain("\"gif\"");
     expect(still).toContain("hideCat()");
   });
 
   it("静态首帧也挂透明舞台（不留白圆），且不建 video 元素", () => {
     const still = fnBody("showStillFrame");
     expect(still).toContain("xm-has-video");
-    expect(still).not.toContain("createElement('video')");
+    expect(still).not.toContain("createElement(\"video\")");
   });
 
   it("减动效 CSS 熄火开关仍在（浮动/呼吸动画停）", () => {
@@ -150,51 +150,51 @@ describe("B-01：减动效用户也能看到猫（静态首帧）", () => {
 
 describe("B-02：扑视频播满扑跃弧线（不再 1.6 秒切断）", () => {
   it("扑收尾定时器改到 5 秒（抽帧时序：1s 下蹲、4s 扑跃、5s 坐回）", () => {
-    expect(WIDGET).toContain("var PLAY_POUNCE_MS = 5000;");
+    expect(WIDGET).toContain("var PLAY_POUNCE_MS=5e3");
   });
 
   it("playPounce 用该常量收尾，旧 1600 已清", () => {
     const pounce = fnBody("playPounce");
     expect(pounce).toContain("PLAY_POUNCE_MS");
-    expect(pounce).not.toContain(", 1600)");
+    expect(pounce).not.toContain(",1600)");
   });
 });
 
 describe("B-03：走路循环接缝交叉淡化", () => {
   it("clip 元素监听 timeupdate，近循环点时换路重播", () => {
-    expect(WIDGET).toContain("addEventListener('timeupdate'");
-    expect(WIDGET).toContain("var WALK_SEAM_LEAD = 0.35;");
+    expect(WIDGET).toContain("addEventListener(\"timeupdate\"");
+    expect(WIDGET).toContain("var WALK_SEAM_LEAD=.35");
   });
 
   it("接缝换路只发生在走路循环上（不碰待机/扑）", () => {
     const ensure = fnBody("ensureClipEls");
-    expect(ensure).toContain("clipCurrent === 'walk'");
-    expect(ensure).toContain("playClip('walk', { forceSwap: true })");
+    expect(ensure).toContain("clipCurrent===\"walk\"");
+    expect(ensure).toContain("playClip(\"walk\",{forceSwap:true})");
   });
 
   it("playClip 支持 forceSwap：同名快路径可被接缝换路绕过", () => {
     const play = fnBody("playClip");
     expect(play).toContain("opts.forceSwap");
-    expect(play).toContain("next.currentTime = 0");
+    expect(play).toContain("next.currentTime=0");
   });
 });
 
 describe("B-04：WebP 兜底只在需要时加载", () => {
   it("启动时不再给面板头像与收起圆标设 WebP src（首屏不拉 3.7MB）", () => {
     const boot = sliceBetween(
-      "var imgB = root.querySelector('.xm-img-b');",
-      "/* ---------- 姿势状态机",
+      "var imgB=root.querySelector(\".xm-img-b\")",
+      "var currentPose=\"main\";",
     );
     expect(boot).not.toContain("setIconImg(");
   });
 
   it("面板头像懒加载：打开面板时才设 src", () => {
     const open = fnBody("openPanel");
-    expect(open).toContain("setIconImg(root.querySelector('.xm-p-head img'))");
+    expect(open).toContain("setIconImg(root.querySelector(\".xm-p-head img\"))");
   });
 
   it("收起入口改为内联 SVG 箭头：启动、收起与恢复收起都不加载图片", () => {
-    const sk = sliceBetween("root.innerHTML =", "document.body.appendChild(root)");
+    const sk = sliceBetween("root.innerHTML=", "document.body.appendChild(root)");
     const tabAt = sk.indexOf('<button class="xm-tab"');
     expect(tabAt).toBeGreaterThan(-1);
     const tab = sk.slice(tabAt, sk.indexOf("</button>", tabAt) + "</button>".length);
@@ -206,7 +206,7 @@ describe("B-04：WebP 兜底只在需要时加载", () => {
 
   it("主题切换刷新只动已加载过的图标（没加载过的不提前拉取）", () => {
     const refresh = fnBody("refreshAvatarImages");
-    expect(refresh).toContain("hasAttribute('src')");
+    expect(refresh).toContain("hasAttribute(\"src\")");
   });
 
   it("兜底图本身仍懒创建：ensureFallbackImg 不设 src，只 showFallback 设", () => {
@@ -215,19 +215,19 @@ describe("B-04：WebP 兜底只在需要时加载", () => {
     // fallbackImg.src = fallbackUrl(fallbackCurrent, 'gif') 是 WebP 失败后的
     // 合法重试（加载已开始才触发），不在此断言范围内；旧断言用裸 ".src = "
     // 会把重试也算进来，在旧代码上就是假红。
-    const creation = ensure.slice(0, ensure.indexOf("addEventListener('error'"));
-    expect(creation).not.toContain(".src = ");
+    const creation = ensure.slice(0, ensure.indexOf("addEventListener(\"error\""));
+    expect(creation).not.toContain(".src=");
     const show = fnBody("showFallback");
-    expect(show).toContain("fallbackImg.src = fallbackUrl(name, 'webp')");
+    expect(show).toContain("fallbackImg.src=fallbackUrl(name,\"webp\")");
   });
 });
 
 describe("B-08：聊天面板/游戏焦点陷阱 + Esc", () => {
   it("面板是模态对话框（aria-modal），游戏同样", () => {
     expect(WIDGET).toContain('<div class="xm-panel" role="dialog" aria-modal="true"');
-    const game = sliceBetween("gameEl.className = 'xm-game';", "var gBig = ");
-    expect(game).toContain("setAttribute('role', 'dialog')");
-    expect(game).toContain("setAttribute('aria-modal', 'true')");
+    const game = sliceBetween("gameEl.className=\"xm-game\"", "var gBig=");
+    expect(game).toContain("setAttribute(\"role\",\"dialog\")");
+    expect(game).toContain("setAttribute(\"aria-modal\",\"true\")");
   });
 
   it("Tab 有焦点陷阱：面板/游戏开着时 Tab 不漏到页面背后", () => {
@@ -236,18 +236,18 @@ describe("B-08：聊天面板/游戏焦点陷阱 + Esc", () => {
     expect(trap).toContain("getClientRects()");
     expect(trap).toContain("ev.preventDefault()");
     const keydown = sliceBetween(
-      "document.addEventListener('keydown', function (ev) {",
-      "/* 坞内有动静",
+      "document.addEventListener(\"keydown\",function(ev){",
+      "dockEl.addEventListener(\"pointermove\",function(){if(ctlShown)scheduleCtlHide()});",
     );
-    expect(keydown).toContain("ev.key === 'Tab'");
-    expect(keydown).toContain("trapTabIn(gameEl, ev)");
-    expect(keydown).toContain("trapTabIn(panelEl, ev)");
+    expect(keydown).toContain("ev.key===\"Tab\"");
+    expect(keydown).toContain("trapTabIn(gameEl,ev)");
+    expect(keydown).toContain("trapTabIn(panelEl,ev)");
   });
 
   it("Esc 按游戏 > 面板 > 坞的优先级关闭（不再只收坞）", () => {
     const keydown = sliceBetween(
-      "document.addEventListener('keydown', function (ev) {",
-      "/* 坞内有动静",
+      "document.addEventListener(\"keydown\",function(ev){",
+      "dockEl.addEventListener(\"pointermove\",function(){if(ctlShown)scheduleCtlHide()});",
     );
     expect(keydown).toContain("closeGame()");
     expect(keydown).toContain("closePanel()");

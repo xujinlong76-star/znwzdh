@@ -30,7 +30,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 const TRACKER = readFileSync(join(overlayRoot(), "src/components/growth/growth-tracker.tsx"), "utf8");
 const GROWTH_LAZY = readFileSync(join(overlayRoot(), "src/lib/growth-lazy.ts"), "utf8");
 
@@ -44,9 +44,9 @@ function cssRule(selector: string): string {
 
 describe("Top 1 追鼠标 + 扑光标：视频三段", () => {
   it("透明视频三段声明齐全（待机/走路/扑，VP9 WebM）", () => {
-    expect(WIDGET).toContain("var PLAY_CLIPS = { idle: 'play-idle.webm', walk: 'play-walk.webm', pounce: 'play-pounce.webm' };");
-    expect(WIDGET).toContain("function playClip(name, opts)");
-    expect(WIDGET).toContain("var clipA = null, clipB = null");
+    expect(WIDGET).toContain("var PLAY_CLIPS={idle:\"play-idle.webm\",walk:\"play-walk.webm\",pounce:\"play-pounce.webm\"}");
+    expect(WIDGET).toContain("function playClip(name,opts)");
+    expect(WIDGET).toContain("var clipA=null,clipB=null");
     expect(WIDGET).toContain("xm-video xm-clip");
   });
 
@@ -63,19 +63,19 @@ describe("Top 1 追鼠标 + 扑光标：视频三段", () => {
   it("追鼠标状态机齐全：走路追、限速扑、抓到三段收尾", () => {
     expect(WIDGET).toContain("PLAY_CHASE_SPEED");
     expect(WIDGET).toContain("PLAY_POUNCE_VELOCITY");
-    expect(WIDGET).toContain("playClip('walk')");
-    expect(WIDGET).toContain("playClip('pounce', { loop: false })");
+    expect(WIDGET).toContain("playClip(\"walk\")");
+    expect(WIDGET).toContain("playClip(\"pounce\",{loop:false})");
     expect(WIDGET).toContain("function playPounce()");
     expect(WIDGET).toContain("function playCatch()");
-    expect(WIDGET).toContain("document.addEventListener('pointermove', playOnPointerMove");
+    expect(WIDGET).toContain("document.addEventListener(\"pointermove\",playOnPointerMove");
   });
 
   it("扑要让人看得见：扑的收尾定时器单独放（不进 playCatchTimers，否则下次移动就清掉），扑到后停住等 1.6 秒再抓", () => {
-    expect(WIDGET).toContain("play.pounceT = window.setTimeout(function ()");
+    expect(WIDGET).toContain("play.pounceT=window.setTimeout(function()");
     expect(WIDGET).toContain("function playCancelPounce()");
-    expect(WIDGET).toContain("play.mode !== 'pounce') return;");
+    expect(WIDGET).toContain("play.mode!==\"pounce\")return");
     // 到点分支只停住、不立刻 playCatch（否则 700px/s 扑 150px 只要 0.25 秒，扑视频一闪而过）
-    const arrival = WIDGET.slice(WIDGET.indexOf("else if (play.mode === 'pounce') {"), WIDGET.indexOf("else if (play.mode === 'pounce') {") + 260);
+    const arrival = WIDGET.slice(WIDGET.indexOf("else if(play.mode===\"pounce\"){"), WIDGET.indexOf("else if(play.mode===\"pounce\"){") + 260);
     expect(arrival).not.toContain("playCatch()");
   });
 });
@@ -101,23 +101,27 @@ describe("猫绝不挡按钮", () => {
     expect(WIDGET).toContain("function playFindFreeSpot");
     expect(WIDGET).toContain("function playPointBlocked");
     expect(WIDGET).toContain("document.elementFromPoint");
-    expect(WIDGET).toContain("var PLAY_AVOID_SELECTOR = 'a,button,input,select,textarea,[role=\"button\"],[tabindex]';");
+    expect(WIDGET).toContain("var PLAY_AVOID_SELECTOR='a,button,input,select,textarea,[role=\"button\"],[tabindex]';");
   });
 
   it("游乐场模式下贴边/自动收起不打扰玩猫", () => {
-    expect(WIDGET).toContain("(typeof play === 'object' && play !== null && play.on); /* 互动玩法：游乐场模式下不贴边");
-    expect(WIDGET).toContain("(typeof play === 'object' && play !== null && play.on); /* 互动玩法：游乐场模式下不自动收起");
+    expect(WIDGET).toContain("typeof play===\"object\"&&play!==null&&play.on");
+    expect(WIDGET).toContain("typeof play===\"object\"&&play!==null&&play.on");
   });
 });
 
 describe("Top 3 点猫三级 ladder", () => {
   it("1 下抬头、2 下开心、3 下打滚三档分明", () => {
-    expect(WIDGET).toContain("petChain === 1");
-    expect(WIDGET).toContain("petChain === 2");
-    expect(WIDGET).toContain("petChain === 3");
+    expect(WIDGET).toContain("petChain===1");
+    expect(WIDGET).toContain("petChain===2");
+    expect(WIDGET).toContain("petChain===3");
     expect(WIDGET).toContain("看我打滚");
     expect(WIDGET).toContain("xm-roll");
-    expect(WIDGET).toContain("打滚视频后补");
+    // 打滚视频后补（原注释，压缩版已 strip）：第 3 下用走路视频 + 原地转圈近似，
+    // 不编专门的打滚视频——以 petChain===3 分支内调 playClip("walk") 为证。
+    const rollAt = WIDGET.indexOf("else if(petChain===3){");
+    expect(rollAt).toBeGreaterThan(-1);
+    expect(WIDGET.slice(rollAt, rollAt + 400)).toContain('playClip("walk")');
   });
 
   it("躲开分支保留（≥5 下 30% 躲开），三级不吃掉原有行为", () => {
@@ -128,26 +132,26 @@ describe("Top 3 点猫三级 ladder", () => {
 
 describe("Top 3 拖链接喂猫收藏：真实接口", () => {
   it("走 BFF 收藏接口（/api/hub/favorites），按中枢真实回包 {favorite, existed} 判定", () => {
-    expect(WIDGET).toContain("'/api/hub/favorites'");
+    expect(WIDGET).toContain("\"/api/hub/favorites\"");
     expect(WIDGET).toContain("out.body.favorite");
     expect(WIDGET).toContain("out.body.existed");
-    expect(WIDGET).toContain("out.status === 201");
+    expect(WIDGET).toContain("out.status===201");
   });
 
   it("URL 按导航数据解析 siteId（懒加载一次、本会话缓存）", () => {
-    expect(WIDGET).toContain("'/api/home/navigation'");
+    expect(WIDGET).toContain("\"/api/home/navigation\"");
     expect(WIDGET).toContain("function feedFindSiteId");
     expect(WIDGET).toContain("it.subCategories");
   });
 
   it("身份沿用站内键（userId 优先、anonId 其次），不自己造身份", () => {
-    expect(WIDGET).toContain("'navhub.userId'");
-    expect(WIDGET).toContain("'navhub.anonId'");
+    expect(WIDGET).toContain("\"navhub.userId\"");
+    expect(WIDGET).toContain("\"navhub.anonId\"");
   });
 
   it("拖放接线与事件桥齐全：先发可取消的 feed-link，成功发 favorite-added", () => {
-    expect(WIDGET).toContain("stageEl.addEventListener('dragover'");
-    expect(WIDGET).toContain("stageEl.addEventListener('drop'");
+    expect(WIDGET).toContain("stageEl.addEventListener(\"dragover\"");
+    expect(WIDGET).toContain("stageEl.addEventListener(\"drop\"");
     expect(WIDGET).toContain("navhub:feed-link");
     expect(WIDGET).toContain("navhub:favorite-added");
   });
@@ -164,7 +168,7 @@ describe("游乐场开关与 v7 不回归", () => {
     expect(WIDGET).toContain("xm-play-btn");
     expect(WIDGET).toContain("ICONS.chase");
     expect(WIDGET).toContain("setPlayMode(!play.on)");
-    expect(WIDGET).toContain("closedAt: 0, play: false");
+    expect(WIDGET).toContain("closedAt:0,play:false");
     expect(WIDGET).toContain("window.XIAOMAOMAO.togglePlay");
     expect(WIDGET).toContain("window.XIAOMAOMAO_PLAY");
   });
@@ -172,6 +176,6 @@ describe("游乐场开关与 v7 不回归", () => {
   it("v7 锚点仍在：摸猫本体与触摸轻点分支", () => {
     expect(WIDGET).toContain("function petCat()");
     expect(WIDGET).toContain("function dockBlocked()");
-    expect(WIDGET).toContain("window.matchMedia('(pointer: coarse)')");
+    expect(WIDGET).toContain("window.matchMedia(\"(pointer: coarse)\")");
   });
 });

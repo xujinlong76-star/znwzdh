@@ -43,7 +43,7 @@ test.beforeEach(async ({}, testInfo) => {
  * 工具栏外观按钮可见。旧遮挡源 pill 已消失；hitTest 增加 inQuickDock 断言，
  * 直接回答新加的 HomeQuickDock（页内流式 section）是否遮挡 × 或热度榜。
  *
- * 猫底距现行值（xiaomaomao.js，与四边界期望逐字对齐；K1 2026-11-17 修正，
+ * 猫底距现行值（xiaomaomao.min.js，与四边界期望逐字对齐；K1 2026-11-17 修正，
  * f0283bb8：猫底边 96px→112px，640–1023px 档与桌面同值；旧值 640/1023→90px、
  * 1024→96px 是 K1 前的过期期望）：<640px 为 88px
  *（c9955d7f 2026-11-22：为让开 56px 移动端底部导航，≤640px 规则由 68px 改为
@@ -268,7 +268,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
     // U-260 前置（2026-11-20）：首屏默认收起后，全新 profile 下挂件默认是收起态
     // （closed: true），dockBlocked() 把 xm-closed 列为守门条件，doDock() 一进就
     // return，translateX 永不写入——收起态不贴边是既定设计
-    // （xiaomaomao.js:2321 dockBlocked、2358 行注释「聊天/游戏/收起态不缩」），不是 bug。
+    // （xiaomaomao.min.js 的 dockBlocked，收起态不缩），不是 bug。
     // 故先点收起徽标（.xm-tab，aria-label「叫出小猫猫」）把猫展开，等 xm-closed 摘掉、
     // 入场动画落定后再开始 60 秒闲置计时，测「展开态贴边」；其余断言一字不动。
     // 点徽标本身会调 markActive() 重置闲置计时，60 秒从展开后算起。

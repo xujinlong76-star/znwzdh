@@ -27,7 +27,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取某个 CSS 规则体（选择器第一次出现处的大括号内容） */
 function cssRule(selector: string): string {
@@ -65,13 +65,13 @@ describe("删静态图：源码零静态图引用", () => {
 
 describe("兜底链：视频 → WebP → GIF → 藏猫", () => {
   it("三段兜底全有（idle/walk/pounce 各有 WebP 与 GIF 文件约定）", () => {
-    expect(WIDGET).toContain("var PLAY_FALLBACKS = { idle: 'play-idle.webp', walk: 'play-walk.webp', pounce: 'play-pounce.webp' };");
-    expect(WIDGET).toContain("var PLAY_FALLBACK_GIFS = { idle: 'play-idle.gif', walk: 'play-walk.gif', pounce: 'play-pounce.gif' };");
+    expect(WIDGET).toContain("var PLAY_FALLBACKS={idle:\"play-idle.webp\",walk:\"play-walk.webp\",pounce:\"play-pounce.webp\"}");
+    expect(WIDGET).toContain("var PLAY_FALLBACK_GIFS={idle:\"play-idle.gif\",walk:\"play-walk.gif\",pounce:\"play-pounce.gif\"}");
   });
 
   it("playClip 视频路已死时直接走兜底（三段共用一条链）", () => {
     const play = fnBody("playClip");
-    expect(play).toContain("if (videoDead)");
+    expect(play).toContain("if(videoDead)");
     expect(play).toContain("showFallback(name)");
   });
 
@@ -79,9 +79,9 @@ describe("兜底链：视频 → WebP → GIF → 藏猫", () => {
     expect(WIDGET).toContain("function showFallback(");
     expect(WIDGET).toContain("function hideCat(");
     const ensure = fnBody("ensureFallbackImg");
-    expect(ensure).toContain("fallbackTier === 'webp'");
-    expect(ensure).toContain("fallbackUrl(fallbackCurrent, 'gif')");
-    expect(ensure).toContain("fallbackDead = true");
+    expect(ensure).toContain("fallbackTier===\"webp\"");
+    expect(ensure).toContain("fallbackUrl(fallbackCurrent,\"gif\")");
+    expect(ensure).toContain("fallbackDead=true");
     expect(ensure).toContain("hideCat()");
   });
 
@@ -98,22 +98,22 @@ describe("兜底链：视频 → WebP → GIF → 藏猫", () => {
   it("stopClips 藏兜底图、摘透明类", () => {
     const stop = fnBody("stopClips");
     expect(stop).toContain("hideFallback()");
-    expect(stop).toContain("root.classList.remove('xm-has-video')");
+    expect(stop).toContain("root.classList.remove(\"xm-has-video\")");
   });
 
   it("视频首帧就绪时兜底图让位（markVideoReady 藏兜底）", () => {
     const mark = fnBody("markVideoReady");
     expect(mark).toContain("hideFallback()");
-    expect(mark).toContain("root.classList.add('xm-has-video')");
+    expect(mark).toContain("root.classList.add(\"xm-has-video\")");
   });
 
   // 2026-11-18 C-01 改写：VP9 不支持的判死点改走 markVideoDead('capability')（带原因，
   // 能力原因永不自动重试）；原“videoDead = true”断言按新行为改写，未删除。
   it("VP9 不支持时直接判死走 WebP（Safari 路）", () => {
     const start = fnBody("startAmbientVideo");
-    expect(start).toContain("markVideoDead('capability')");
-    expect(start).toContain("showFallback('idle')");
-    expect(start).toContain("playClip('idle')");
+    expect(start).toContain("markVideoDead(\"capability\")");
+    expect(start).toContain("showFallback(\"idle\")");
+    expect(start).toContain("playClip(\"idle\")");
   });
 
   it("贴边/离屏暂停与续播也管兜底图", () => {
@@ -154,14 +154,14 @@ describe("兜底态舞台透明、整只猫不裁", () => {
 
 describe("自改形象（上传）不受影响", () => {
   it("上传形象加载在位（只认 upload，旧内置选择不再接受）", () => {
-    expect(WIDGET).toContain("savA.kind === 'upload'");
+    expect(WIDGET).toContain("savA.kind===\"upload\"");
     expect(WIDGET).toContain("data:image/");
     expect(WIDGET).not.toContain("avatarPick = { kind: 'builtin'");
   });
 
   it("setPose 只服务上传形象，没有时是空操作", () => {
     const set = fnBody("setPose");
-    expect(set).toContain("avatarPick.kind !== 'upload'");
+    expect(set).toContain("avatarPick.kind!==\"upload\"");
     expect(set).toContain("return;");
   });
 
@@ -173,8 +173,8 @@ describe("自改形象（上传）不受影响", () => {
   });
 
   it("图库只剩默认视频与我的上传", () => {
-    expect(WIDGET).toContain("label: '默认视频'");
-    expect(WIDGET).toContain("label: '我的上传'");
+    expect(WIDGET).toContain("label:\"默认视频\"");
+    expect(WIDGET).toContain("label:\"我的上传\"");
     expect(WIDGET).not.toContain("POSE_LABELS");
     expect(WIDGET).not.toContain("POSE_KEYS");
     expect(WIDGET).not.toContain("CLASSIC_LABELS");

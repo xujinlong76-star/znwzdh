@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OVERLAY_ROOT = join(HERE, '..')
-const WIDGET = readFileSync(join(OVERLAY_ROOT, 'public/xiaomaomao/xiaomaomao.js'), 'utf8')
+const WIDGET = readFileSync(join(OVERLAY_ROOT, 'public/xiaomaomao/xiaomaomao.min.js'), 'utf8')
 const APPEARANCE_DIALOG = readFileSync(
   join(OVERLAY_ROOT, 'src/components/home-windows/appearance-guide-dialog.tsx'),
   'utf8',
@@ -24,7 +24,7 @@ const PINNED_WIDGETS = readFileSync(
 )
 
 function skeleton(): string {
-  const start = WIDGET.indexOf('root.innerHTML =')
+  const start = WIDGET.indexOf('root.innerHTML=')
   const end = WIDGET.indexOf('document.body.appendChild(root)', start)
   expect(start).toBeGreaterThan(-1)
   expect(end).toBeGreaterThan(start)
@@ -33,7 +33,7 @@ function skeleton(): string {
 
 describe('小猫猫挂件一直动态与性能/布局优化守卫', () => {
   it('默认关闭 alwaysDynamic 全时动态：60 秒闲置贴边仍可生效（U-260）', () => {
-    expect(WIDGET).toContain('alwaysDynamic: false')
+    expect(WIDGET).toContain('alwaysDynamic:false')
     expect(WIDGET).toContain('window.XIAOMAOMAO.setAlwaysDynamic')
     expect(WIDGET).toContain('window.XIAOMAOMAO.getState')
     expect(WIDGET).toContain('window.XIAOMAOMAO.setCollapsed')
@@ -58,15 +58,15 @@ describe('小猫猫挂件一直动态与性能/布局优化守卫', () => {
   it('视频态支持光标靠近探头跟随，且在隐藏/收起/贴边态提前返回省电', () => {
     expect(WIDGET).toContain('stageEl.style.translate')
     expect(WIDGET).toContain('stageEl.style.rotate')
-    const moveAt = WIDGET.indexOf("document.addEventListener('mousemove'")
+    const moveAt = WIDGET.indexOf("document.addEventListener(\"mousemove\"")
     const moveSlice = WIDGET.slice(moveAt, moveAt + 320)
-    expect(moveSlice).toContain("root.classList.contains('xm-closed')")
+    expect(moveSlice).toContain("root.classList.contains(\"xm-closed\")")
     expect(moveSlice).toContain('document.hidden')
   })
 
   it('弹窗 MutationObserver 去除了高频 data-state 噪声并用 RAF 合批', () => {
     expect(WIDGET).toContain('function scheduleSyncModalDim()')
-    expect(WIDGET).toContain("attributeFilter: ['aria-modal', 'role']")
+    expect(WIDGET).toContain("attributeFilter:[\"aria-modal\",\"role\"]")
     expect(WIDGET).not.toContain("attributeFilter: ['aria-modal', 'data-state']")
   })
 
@@ -167,7 +167,7 @@ describe('小猫猫挂件一直动态与性能/布局优化守卫', () => {
     expect(WIDGET).toContain('#xiaomaomao .xm-dock::before{content:""')
     expect(WIDGET).toContain('#xiaomaomao .xm-dock:not(.xm-dock-more) .xm-dock-sec{display:none}')
     expect(WIDGET).toContain('#xiaomaomao .xm-dock .xm-close-btn{display:none}')
-    expect(WIDGET).toContain('moreBtn.className = \'xm-btn xm-more-btn\'')
+    expect(WIDGET).toContain('moreBtn.className="xm-btn xm-more-btn"')
     expect(WIDGET).toContain('function syncFabAvoid()')
     expect(WIDGET).toContain('#xiaomaomao.xm-avoid-fab .xm-dock{')
     expect(WIDGET).toContain('bottom:calc(68px + 88px + 10px + env(safe-area-inset-bottom,0px))')
@@ -182,18 +182,18 @@ describe('小猫猫挂件一直动态与性能/布局优化守卫', () => {
 
   it('第三轮细节：气泡左缘翻向、键盘可达、Esc 关窗、状态可见、iOS 输入不缩放、防选字与长按菜单', () => {
     // 猫拖到左缘时气泡与坞一样向右展开，不被视口裁掉
-    expect(WIDGET).toContain("bubbleEl.classList.add('xm-fan-r')")
+    expect(WIDGET).toContain("bubbleEl.classList.add(\"xm-fan-r\")")
     expect(WIDGET).toContain('#xiaomaomao .xm-bubble.xm-fan-r{right:auto;left:-4px}')
     // 键盘：Esc 关聊天/游戏并还焦点；:focus-visible 聚焦猫/坞自动唤出操作条
-    expect(WIDGET).toContain("if (gameEl && gameEl.classList.contains('xm-on')) { closeGame(); return; }")
-    expect(WIDGET).toContain("if (root.classList.contains('xm-open')) { closePanel(); return; }")
-    expect(WIDGET).toContain("t.matches(':focus-visible')")
-    expect(WIDGET).toContain("root.addEventListener('focusin'")
+    expect(WIDGET).toContain("if(gameEl&&gameEl.classList.contains(\"xm-on\")){closeGame();return}")
+    expect(WIDGET).toContain("if(root.classList.contains(\"xm-open\")){closePanel();return}")
+    expect(WIDGET).toContain("t.matches(\":focus-visible\")")
+    expect(WIDGET).toContain("root.addEventListener(\"focusin\"")
     // 对话区读屏友好
     expect(WIDGET).toContain('role="log" aria-live="polite"')
     // 状态可见：陪玩按下态、小鱼干用完置灰
     expect(WIDGET).toContain('.xm-play-btn[aria-pressed="true"]{background:var(--xm-accent)')
-    expect(WIDGET).toContain("fishBtn.classList.toggle('xm-fish-out', left <= 0)")
+    expect(WIDGET).toContain("fishBtn.classList.toggle(\"xm-fish-out\",left<=0)")
     // 长标题不撑破卡片
     expect(WIDGET).toContain('#xiaomaomao .xm-card>span:nth-child(2){flex:1;min-width:0}')
     // iOS Safari 输入框字号 <16px 会聚焦缩放页面，移动端抬到 16px 且触控高度 44px
@@ -201,19 +201,19 @@ describe('小猫猫挂件一直动态与性能/布局优化守卫', () => {
     // 防拖猫时误选字 / iOS 长按唤出图片菜单（长按摸猫要用）
     expect(WIDGET).toContain('-webkit-touch-callout:none')
     // 第四轮错误修复：Radix 弹窗（[role="dialog"][data-state="open"]）降层、Esc 关窗不反弹出坞、更多展开不跳键、换形象可切换、圆标不裁猫耳、靠顶气泡下翻
-    // Radix 弹窗降层选择器实际覆盖 dialog + menu（xiaomaomao.js:2585），比旧断言
+    // Radix 弹窗降层选择器实际覆盖 dialog + menu（见下行 document.querySelectorAll 字面量），比旧断言
     // 只匹配 dialog 更强；按真实源码同步字面量，保留「降层逻辑存在」的核心意图。
     expect(WIDGET).toContain('document.querySelectorAll(\'[role="dialog"][data-state="open"], [role="menu"][data-state="open"]\')')
-    expect(WIDGET).toContain('var suppressFocusCtl = false;')
+    expect(WIDGET).toContain('var suppressFocusCtl=false')
     expect(WIDGET).toContain('#xiaomaomao .xm-dock .xm-chat-btn{order:1}#xiaomaomao .xm-dock .xm-fish-btn{order:2}#xiaomaomao .xm-dock .xm-game-btn{order:3}#xiaomaomao .xm-dock .xm-more-btn{order:4}#xiaomaomao .xm-dock .xm-dock-sec{order:5}')
-    expect(WIDGET).toContain("if (panelEl.classList.contains('xm-looking')) closeLook();")
+    expect(WIDGET).toContain("if(panelEl.classList.contains(\"xm-looking\"))closeLook();")
     expect(WIDGET).toContain('#xiaomaomao .xm-tab svg{width:16px;height:16px;display:block;pointer-events:none}')
     expect(WIDGET).toContain('#xiaomaomao .xm-bubble.xm-bubble-below{bottom:auto;top:calc(100% + 10px)}')
     // 第五轮易用性深度优化：气泡可点直达聊天、面板一键清空对话、分页场景智能推荐词、上键召回上条输入、接星星按下即判中
     expect(WIDGET).toContain('#xiaomaomao .xm-bubble.xm-show{opacity:1;pointer-events:auto;cursor:pointer}')
     expect(WIDGET).toContain('xm-p-clear')
     expect(WIDGET).toContain('function syncPageChips()')
-    expect(WIDGET).toContain("ev.key === 'ArrowUp' && !inputEl.value && lastUserQuery")
-    expect(WIDGET).toContain("s.addEventListener('pointerdown'")
+    expect(WIDGET).toContain("ev.key===\"ArrowUp\"&&!inputEl.value&&lastUserQuery")
+    expect(WIDGET).toContain("s.addEventListener(\"pointerdown\"")
   })
 })

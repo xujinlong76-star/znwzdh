@@ -5,7 +5,7 @@
  * ## 为什么收口
  *
  * 重构前右下角有两套彼此独立的悬浮实现：
- *   - 小猫挂件（public/xiaomaomao/xiaomaomao.js，自带 fixed 定位）
+ *   - 小猫挂件（public/xiaomaomao/xiaomaomao.min.js，自带 fixed 定位）
  *   - ScrollToTop（fixed bottom-8 right-8，z-50）
  * 两者各自算位置，互相不知道对方存在——挂件展开时正好盖住回顶按钮，
  * 且都贴着页面右下角与页脚版权打架。

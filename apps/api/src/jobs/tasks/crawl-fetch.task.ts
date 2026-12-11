@@ -197,7 +197,11 @@ export async function runCrawlFetch(
 
   const persistProgress = async (): Promise<void> => {
     if (ownershipLost) return;
-    const remaining = await countDueCrawlTasks(repo).catch(() => 0);
+    const remaining = await countDueCrawlTasks(repo).catch(() => {
+      /* 计数失败按 0 处理：进度 total 暂时少算，下一轮 persist 会重算；
+         为一次计数失败拖垮整个抓取轮次不值得。 */
+      return 0;
+    });
     const ok = await repo.updateJobPayloadProgress(
       run.jobId,
       { ...parsed, stats: { ...stats } },
@@ -616,7 +620,11 @@ export async function runCrawlFetch(
     !run.signal.aborted &&
     (stats.stopReason === "task_cap" || stats.stopReason === "budget")
   ) {
-    const remaining = await countDueCrawlTasks(repo).catch(() => 0);
+    const remaining = await countDueCrawlTasks(repo).catch(() => {
+      /* 计数失败按 0 处理：本轮不续排，下一班定时 tick 会重新计数续排，
+         不会丢任务（到期任务仍在队列表里）。 */
+      return 0;
+    });
     if (remaining > 0) {
       // dedupe 键带本 run 的 jobId：与本轮自身（仍 running）不撞键，
       // 同一轮重复续排只留一条；下一轮有自己的 jobId 可再续排。

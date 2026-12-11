@@ -239,7 +239,7 @@ describe("crawl_fetch 真实路径", () => {
     expect(candUrls).toEqual([`${origin}/list`, `${origin}/listed1`, `${origin}/listed2`]);
     expect(hits.some((h) => h.path === "/deep")).toBe(false);
     const tasks = await taskRows();
-    expect(tasks.some((t) => String(t.url).includes("other.example.com"))).toBe(false);
+    expect(tasks.some((t) => new URL(String(t.url)).hostname === "other.example.com")).toBe(false);
   });
 
   it("中止信号：剩余任务留 queued，第二轮续跑候选不重复", async () => {

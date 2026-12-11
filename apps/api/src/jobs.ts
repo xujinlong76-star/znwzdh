@@ -22,6 +22,8 @@ import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
+import { runPluginAuditJob } from "./audit-queue-service.ts";
+import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
 import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
 import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
@@ -821,6 +823,9 @@ export class JobRunner {
     this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
       await this.runDramaRankingsRefresh(run);
     });
+    this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
+      await runPluginAuditJob(this.ctx.repo, run, payload);
+    });
     this.taskRegistry.register("favorite_ask_backfill", async ({ payload }) => {
       await handleFavoriteAskBackfill(this.ctx, (payload ?? {}) as { userId?: string });
     });
@@ -867,6 +872,7 @@ export class JobRunner {
   // 启动轮询与排期定时器：带 ±20% 抖动，定时器不阻塞进程退出
   start(): void {
     if (this.timer) return;
+    registerActiveJobRunner(this);
     this.enableCron = true;
     // 引入 ±20% 抖动（jitter）：多实例部署时错开唤醒峰值，避免同时抢锁打满 DB
     const jitterMs = Math.max(200, Math.round(this.intervalMs * (0.8 + Math.random() * 0.4)));
@@ -920,6 +926,7 @@ export class JobRunner {
 
   // 停止轮询与排期定时器，标记停机中，并中止本 Runner 的在途任务
   stop(): void {
+    clearActiveJobRunner(this);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);

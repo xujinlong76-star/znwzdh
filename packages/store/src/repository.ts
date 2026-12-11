@@ -32,7 +32,6 @@ import type {
     DashboardOverview,
     FavoriteFolderRecord,
     FavoriteRecord,
-    JobRecord,
     MaintenanceStatus,
     SecurityOverview,
     SiteInput,
@@ -105,7 +104,7 @@ export type {
   UpsertSitePriceInput,
 } from "./repository/site-prices.ts";
 import * as analyticsRepo from "./repository/analytics.ts";
-import * as jobsRepo from "./repository/jobs.ts";
+import { JobsDelegations } from "./repository/jobs.ts";
 import * as systemRepo from "./repository/system.ts";
 import * as llmConfigRepo from "./repository/llm-config.ts";
 import * as maintenanceRepo from "./repository/maintenance.ts";
@@ -198,7 +197,7 @@ type _AssertOrmNotAny = IsAny<BetterAuthOrmHandle["orm"]> extends false ? true :
 const _ormTypeGuard: _AssertOrmNotAny = true;
 void _ormTypeGuard;
 
-export class Repository {
+export class Repository extends JobsDelegations {
   /** @internal 仓储上下文：供 repository/* 域函数使用，对外视为内部 API */
   readonly db: Db;
   /** @internal token 触点节流表：供 repository/tokens 使用 */
@@ -228,6 +227,7 @@ export class Repository {
 
 /** 构造仓储：用 Proxy 包装 db，使事务内 db.pg 路由到事务独占的 PG 连接，事务外回落到连接池。 */
   constructor(db: Db) {
+    super();
     // 代理 db 对象：当处于事务作用域且存在事务独占 PG 连接时，db.pg 自动安全路由到该连接，
     // 彻底解耦对全局共享 db.pg 单例属性的破坏性重写，保证并发只读查询不受阻塞且避免连接池引用损坏。
     this.db = new Proxy(db, {
@@ -2273,118 +2273,6 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
 
-  /* ------------------------- 任务队列 ------------------------- */
-
-  async enqueueJob(kind: string, payload: unknown): Promise<string> {
-    return jobsRepo.enqueueJob(this, kind, payload);
-  }
-
-  /** 幂等入队：同 kind 已有未跑完的行则跳过（独立 cron 定时器用） */
-  async enqueueJobIfAbsent(kind: string, payload: unknown): Promise<string | null> {
-    return jobsRepo.enqueueJobIfAbsent(this, kind, payload);
-  }
-
-  /**
-   * 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定）。
-   * `runToken` 是认领时拿到的执行令牌：进度写回按令牌 CAS，只写自己的那次执行，
-   * 迟到的旧执行体写不进别人重跑后的行。
-   */
-  async updateJobProgress(id: string, progress: { done: number; total: number }, runToken: string): Promise<void> {
-    return jobsRepo.updateJobProgress(this, id, progress, runToken);
-  }
-
-/** 领一个待处理任务（写领取标记）；无可领任务返回 null。 */
-  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<jobsRepo.ClaimedJob | null> {
-    return jobsRepo.claimNextJob(this, opts);
-  }
-
-/** 完成一个任务（成功或记错），返回是否改到行。 */
-  async completeJob(id: string, error: string | null, opts: jobsRepo.JobCompletionOptions): Promise<boolean> {
-    return jobsRepo.completeJob(this, id, error, opts);
-  }
-
-  /**
-   * 执行心跳：续期并回报当前执行态。
-   * `running` = 正常；`cancelling` = 已要求停手；`null` = 行已离开执行态，必须停手。
-   * `runToken` 是认领时拿到的执行令牌：只给自己的那次执行续期。
-   */
-  async heartbeatJob(id: string, runToken: string): Promise<"running" | "cancelling" | null> {
-    return jobsRepo.heartbeatJob(this, id, runToken);
-  }
-
-/** 列任务（可按状态过滤，游标分页，默认 50 条）。 */
-  async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string | undefined } = {}): Promise<JobRecord[]> {
-
-    return jobsRepo.listJobs(this, status, limit, offset, options);
-  }
-
-  /** 按 kind 的待跑任务数（/metrics 的 jobs_pending） */
-  async pendingJobsByKind(): Promise<Map<string, number>> {
-    return jobsRepo.pendingJobsByKind(this);
-  }
-
-/** 按 id 取任务；找不到返回 null。 */
-  async getJob(id: string): Promise<JobRecord | null> {
-    return jobsRepo.getJob(this, id);
-  }
-
-  /** 取消请求：running 只到 `cancelling`（等 Runner 收尾），其余直接 `cancelled` */
-  async cancelJob(id: string): Promise<"cancelled" | "cancelling" | null> {
-    return jobsRepo.cancelJob(this, id);
-  }
-
-  /** 预算到点：由 Runner 把 running 标成「已要求停手、尚未确认」 */
-  async markJobCancelling(id: string, note: string, runToken: string): Promise<boolean> {
-    return jobsRepo.markJobCancelling(this, id, note, runToken);
-  }
-
-  /** handler 确认停手后，把 `cancelling` 收成 cancelled / failed 终态 */
-  async settleCancellingJob(
-    id: string,
-    terminal: "cancelled" | "failed",
-    opts: { error?: string | null; durationMs?: number; runToken: string },
-  ): Promise<boolean> {
-    return jobsRepo.settleCancellingJob(this, id, terminal, opts);
-  }
-
-/** 重试一个失败 / 已取消的任务；其他状态原样返回该任务，仅不存在的 id 返回 null。 */
-  async retryJob(id: string): Promise<JobRecord | null> {
-    return jobsRepo.retryJob(this, id);
-  }
-
-/** 清理指定天数前的终态任务，返回 { pruned }，pruned 为清理数。 */
-  async pruneJobs(olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
-    return jobsRepo.pruneJobs(this, olderThanDays, statuses);
-  }
-
-/** 回收超时的运行中任务（默认 15 分钟），返回回收数。 */
-  async reapStaleJobs(timeoutMs = 15 * 60 * 1000): Promise<number> {
-    return jobsRepo.reapStaleJobs(this, timeoutMs);
-  }
-
-  /**
-   * 抢 JobRunner 单例租约（同一 Db 上多个 Runner 只一个能跑任务消费）。
-   * 返回 true = 拿到租约；false = 已有别人持有且未过期，TTL 到点可被接管。
-   */
-  async acquireJobRunnerLease(holder: string, ttlMs: number): Promise<boolean> {
-    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs);
-  }
-
-  /** holder 条件续期：返回续到的行数，0 = 租约已被夺，旧 Runner 必须立即停手。 */
-  async renewJobRunnerLease(holder: string): Promise<number> {
-    return jobsRepo.renewJobRunnerLease(this, holder);
-  }
-
-  /** 只释放自己的租约，迟到的旧持有者不能删掉新持有者的锁。 */
-  async releaseJobRunnerLease(holder: string): Promise<void> {
-    jobsRepo.releaseJobRunnerLease(this, holder);
-  }
-
-  /** 协调租约读数，用于运维观测与 fencing 回归测试。 */
-  async getJobRunnerLease(): Promise<jobsRepo.JobRunnerLease | null> {
-    return jobsRepo.getJobRunnerLease(this);
-  }
-
 
   /* ------------------------- 系统状态 ------------------------- */
 
@@ -2440,12 +2328,6 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
   }
 
-
-  /* ------------------------- 任务队列 ------------------------- */
-
-  async purgeExpiredDeletedSites(olderThanMs: number): Promise<{ purged: number; ids: string[] }> {
-    return jobsRepo.purgeExpiredDeletedSites(this, olderThanMs);
-  }
 
 
   /* ------------------------- 分类与标签体系治理 (Taxonomy Governance) ------------------------- */

@@ -122,15 +122,25 @@ beforeAll(async () => {
   ghostJobId = ghost.json().id as string;
 
   // 把 5 个已上架任务跑完（探活 example.com 即败，但整条 URL 探完即 finish → done），
-  // 供「已完成取消 / 不可重试」的 409 分码用。直接调 worker，不依赖 POST 的异步触发。
-  const { runAuditWorker } = await import("../src/audit-queue-service.ts");
-  await runAuditWorker(10);
+  // 供「已完成取消 / 不可重试」的 409 分码用。P14-B 后体检任务落在 jobs 表，
+  // 直接认领并调执行体跑完，不依赖 POST 的异步触发。
+  const { PLUGIN_AUDIT_KIND, runPluginAuditJob } = await import("../src/audit-queue-service.ts");
+  for (let i = 0; i < 20; i++) {
+    const claimed = await ctx.repo.claimNextJob({ kinds: [PLUGIN_AUDIT_KIND] });
+    if (!claimed) break;
+    await runPluginAuditJob(ctx.repo, {
+      jobId: claimed.id,
+      runToken: claimed.runToken,
+      shouldStop: () => false,
+    }, claimed.payload);
+    await ctx.repo.completeJob(claimed.id, null, { runToken: claimed.runToken });
+  }
 }, 120_000);
 
 afterAll(async () => {
   // 等后台 worker 落盘停稳再删临时目录（与 A-1 文件同理：删早了 save 会抛未处理异常）。
   const { getAuditQueue } = await import("../src/audit-queue-service.ts");
-  const queue = await getAuditQueue();
+  const queue = getAuditQueue(ctx.repo);
   const deadline = Date.now() + 60_000;
   for (;;) {
     const jobs = await queue.list();
@@ -274,18 +284,25 @@ describe("B8：url-health 404 分码", () => {
   });
 
   it("已完成任务：取消 409 JOB_NOT_CANCELLABLE，重试 409 JOB_NOT_RETRYABLE", async () => {
-    // beforeAll 已尝试把 5 个任务跑完；但 POST 触发的 worker 与 beforeAll 的
-    // runAuditWorker 可能单飞互斥，个别任务仍可能停在 pending——这里轮询补跑，
-    // 直到至少一个任务 done（超过 30 秒仍无 done 说明 worker 出问题，测试应失败）。
-    const { getAuditQueue, runAuditWorker } = await import("../src/audit-queue-service.ts");
-    const queue = await getAuditQueue();
+    // beforeAll 已尝试把 5 个任务跑完；个别任务仍可能停在 pending——这里轮询补跑，
+    // 直到至少一个任务 done（超过 30 秒仍无 done 说明执行体出问题，测试应失败）。
+    const { getAuditQueue, PLUGIN_AUDIT_KIND, runPluginAuditJob } = await import("../src/audit-queue-service.ts");
+    const queue = getAuditQueue(ctx.repo);
     let done: { id: string } | undefined;
     const deadline = Date.now() + 30_000;
     for (;;) {
       const jobs = await queue.list();
       done = jobs.find((j) => j.slug === PUBLISHED_SLUG && j.state === "done");
       if (done || Date.now() > deadline) break;
-      await runAuditWorker(10);
+      const claimed = await ctx.repo.claimNextJob({ kinds: [PLUGIN_AUDIT_KIND] });
+      if (claimed) {
+        await runPluginAuditJob(ctx.repo, {
+          jobId: claimed.id,
+          runToken: claimed.runToken,
+          shouldStop: () => false,
+        }, claimed.payload);
+        await ctx.repo.completeJob(claimed.id, null, { runToken: claimed.runToken });
+      }
       await new Promise((r) => setTimeout(r, 200));
     }
     expect(done).toBeDefined();
@@ -309,7 +326,7 @@ describe("B8：url-health 404 分码", () => {
   it("取消/重试仍可用：直接入队的新任务取消 200，再重试 200 回到 pending", async () => {
     // 直接入队不经过 POST，不触发 worker，任务稳定停在 pending，可断言取消成功。
     const { getAuditQueue } = await import("../src/audit-queue-service.ts");
-    const queue = await getAuditQueue();
+    const queue = getAuditQueue(ctx.repo);
     const fresh = await queue.enqueue({ slug: PUBLISHED_SLUG, urls: ["https://b8-fresh.example.com/x"] });
     expect(fresh.state).toBe("pending");
 

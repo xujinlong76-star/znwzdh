@@ -18,17 +18,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { toast } from 'sonner'
-import {
-  fetchSiteHealthAuditReport,
-  runSiteHealthScan,
-  applySiteHealingAction,
-  recommendSiteAlternatives,
-  type HubSiteHealthSummary,
-  type HubSiteHealthIssue,
-  type HubSiteAlternative,
-  type HubCandidateGrade,
-  type HubCandidateProbeSummary,
-} from '@/lib/navhub-api'
+import { fetchSiteHealthAuditReport, runSiteHealthScan, applySiteHealingAction, recommendSiteAlternatives, type HubSiteHealthSummary, type HubSiteHealthIssue, type HubSiteAlternative, type HubCandidateGrade, type HubCandidateProbeSummary } from '@/lib/navhub-api/health'
 import { describeDegrade } from '@/lib/degrade'
 
 /**

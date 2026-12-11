@@ -19,7 +19,10 @@ import { useEffect, useState, useMemo } from 'react'
 import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
-import { fetchNewSites, fetchTrendingMeta, fetchPlugins, reportClick, type HubSite, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
+import { reportClick } from '@/lib/navhub-api/search';
+import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { type HubSite } from '@/lib/navhub-api/types';
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import {
   RANK_DOMAINS,

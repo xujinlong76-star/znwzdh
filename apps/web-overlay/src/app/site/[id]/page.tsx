@@ -21,7 +21,7 @@ import { siteMetaDescription } from '@/lib/seo/site-description'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 import {
   categoryDisplayName,
   loadActiveCategoryCounts,

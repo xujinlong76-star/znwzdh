@@ -9,7 +9,7 @@ import { FilterBar } from '@/components/filter-bar'
 import { SiteCard } from '@/components/site-card'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 /** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
 export type SearchableSite = Pick<HubSite, 'id' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
 import { useLocalSearchRecorder } from '@/lib/local-search-record'

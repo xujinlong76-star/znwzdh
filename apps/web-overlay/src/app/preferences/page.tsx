@@ -18,9 +18,8 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
-import { hubGet, hubSend, type HubSite,
-  anonHeaders,
-} from '@/lib/navhub-api'
+import { hubGet, hubSend, anonHeaders } from '@/lib/navhub-api/core';
+import { type HubSite } from '@/lib/navhub-api/types';
 import { getIdentity } from '@/lib/identity'
 import {
   PROFILE_EMPTY_MESSAGE,

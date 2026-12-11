@@ -7,7 +7,7 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 import { PageShell, PageHeader } from '@/components/page-shell'
 import { PromoBanner } from '@/components/promo-banner'
 import { Footer } from '@/components/footer'

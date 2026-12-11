@@ -60,7 +60,7 @@ import { copyText, copyFailureToast } from '@/lib/clipboard'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { toast } from 'sonner'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
 
 /** Record 安全读：hasOwn 防 slug='constructor' 等原型键返回函数冒充审计结果 */

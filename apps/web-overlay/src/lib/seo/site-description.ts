@@ -1,4 +1,4 @@
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 
 export const SITE_DESCRIPTION_MIN = 20
 export const SITE_DESCRIPTION_MAX = 160

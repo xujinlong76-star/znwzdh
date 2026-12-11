@@ -1,4 +1,4 @@
-import type { HubPluginAuditReport } from '@/lib/navhub-api'
+import type { HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
 
 /**
  * AI 严审弹窗的视图模型：把审计报告翻译成“能说什么、不能说什么”。

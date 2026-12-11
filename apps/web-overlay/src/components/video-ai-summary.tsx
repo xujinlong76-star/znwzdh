@@ -14,7 +14,7 @@
  */
 import { useCallback, useState } from 'react'
 import { Sparkles, Loader2 } from 'lucide-react'
-import { hubUrl } from '@/lib/navhub-api'
+import { hubUrl } from '@/lib/navhub-api/core';
 
 interface VideoAiSummaryChapter {
   title: string

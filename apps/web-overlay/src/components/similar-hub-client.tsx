@@ -30,13 +30,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import {
-  fetchSimilarSuggestions,
-  lookupSimilarSites,
-  type HubSimilarScenarioGroup,
-  type HubSimilarSitesReport,
-  type HubSimilarSuggestion,
-} from '@/lib/navhub-api'
+import { fetchSimilarSuggestions, lookupSimilarSites, type HubSimilarScenarioGroup, type HubSimilarSitesReport, type HubSimilarSuggestion } from '@/lib/navhub-api/similar'
 import {
   SimilarSitesExplorer,
   type SimilarInitialFilters,

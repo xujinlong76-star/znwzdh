@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Badge } from '@/components/ui/badge'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-request'
 import { describeDegrade } from '@/lib/degrade'
 

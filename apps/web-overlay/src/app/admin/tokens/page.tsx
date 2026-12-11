@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { useToast } from '@/components/ui/use-toast'
 import {
   KeyRound, Plus, Trash2, Copy, Check, AlertTriangle, ShieldCheck,

@@ -92,7 +92,9 @@ export function fuse(
   // 只兜真重复的最后决胜。
   const tieKey = new Map<string, { bestRank: number; coverage: number }>();
   for (const hit of hits) {
-    const coverage = [...(channelsPerDoc.get(hit.siteId) ?? [])].filter((c) => c !== "personal").length || 1;
+    // coverage 只统计"相关性"通道 —— 偏好/先验通道（personal、ctr）不该抬高共识度
+    const coverage =
+      [...(channelsPerDoc.get(hit.siteId) ?? [])].filter((c) => c !== "personal" && c !== "ctr").length || 1;
     hit.score *= 1 + weights.coverageStrength * Math.log2(coverage);
     const ranks = Object.values(hit.contributions).flatMap((c) => (c ? [c.rank] : []));
     tieKey.set(hit.siteId, { bestRank: Math.min(...ranks), coverage });
@@ -163,6 +165,52 @@ export function personalCandidates(
     channel: "personal" as const,
     rank: i + 1,
     rawScore: s.affinity,
+  }));
+}
+
+/* ------------------------------------------------------------------ *
+ * CTR 先验：query→site 点击份额对已召回站点的有界 rerank 信号
+ * ------------------------------------------------------------------ */
+
+/** CTR 先验行（聚合层 query_site_ctr 的读面投影；score 为 null = 无先验） */
+export interface CtrPriorRow {
+  siteId: string;
+  /** 贝叶斯平滑分（0~1）；null = clicks 未达门槛，无先验 */
+  score: number | null;
+}
+
+/**
+ * 把 CTR 先验转成 "ctr" rerank 候选（按先验分排名）。
+ *
+ * 与 personal 同立场：只给已召回站点加分、不做独立召回——
+ * 热门站不能凭点击史绕过相关性召回进结果（防「热门压相关」）。
+ * 翻转能力由通道权重（默认 0.5）限界：顶格贡献 0.5/61≈0.0082，
+ * 只够在相关性接近的站之间换位，顶不过 exact 强命中（1.4/61≈0.023）。
+ *
+ * score 为 null（clicks<3 或衰减跌破门槛）的行直接丢弃：
+ * 无先验 = 无此信号，不得当 0 分参与——0 分排名会把冷启动站
+ * 压到已验证站之下，与「无先验 = 现状行为」冲突（见 ctr-prior.ts）。
+ * 同站多行（多 query 键合并）取最高分。
+ */
+export function ctrCandidates(
+  rows: CtrPriorRow[],
+  recalledSiteIds: ReadonlySet<string>,
+): SearchCandidate[] {
+  const best = new Map<string, number>();
+  for (const row of rows) {
+    if (row.score === null || !Number.isFinite(row.score) || row.score <= 0) continue;
+    if (!recalledSiteIds.has(row.siteId)) continue;
+    const prev = best.get(row.siteId);
+    if (prev === undefined || row.score > prev) best.set(row.siteId, row.score);
+  }
+  if (best.size === 0) return [];
+  const scored = [...best.entries()].map(([siteId, score]) => ({ siteId, score }));
+  scored.sort((a, b) => b.score - a.score || a.siteId.localeCompare(b.siteId));
+  return scored.map((s, i) => ({
+    siteId: s.siteId,
+    channel: "ctr" as const,
+    rank: i + 1,
+    rawScore: s.score,
   }));
 }
 

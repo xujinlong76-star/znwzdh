@@ -13,11 +13,7 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import {
-  syncWatchlistBatch,
-  type HubWatchSyncPayload,
-  type WatchSyncOp,
-} from '@/lib/navhub-api'
+import { syncWatchlistBatch, type HubWatchSyncPayload, type WatchSyncOp } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
 import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { getIdentity } from '@/lib/identity'

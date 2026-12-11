@@ -1,5 +1,5 @@
 import { hubGetProbe, type HubProbe } from './hub'
-import type { HubPluginAuthorResponse } from '@/lib/navhub-api'
+import type { HubPluginAuthorResponse } from '@/lib/navhub-api/plugins'
 import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
 
 export { AUTHOR_KEY_RE }

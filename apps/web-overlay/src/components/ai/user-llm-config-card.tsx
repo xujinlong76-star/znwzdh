@@ -15,16 +15,7 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
 import { LlmConfigFields, type LlmFormValue } from './llm-config-form'
 import { getIdentity } from '@/lib/identity'
-import {
-  chatWithUserLlm,
-  deleteUserLlmConfig,
-  fetchUserLlmConfig,
-  saveUserLlmConfig,
-  testUserLlmConfig,
-  type HubAiChatResult,
-  type HubLlmTestResult,
-  type HubUserLlmConfigView,
-} from '@/lib/navhub-api'
+import { chatWithUserLlm, deleteUserLlmConfig, fetchUserLlmConfig, saveUserLlmConfig, testUserLlmConfig, type HubAiChatResult, type HubLlmTestResult, type HubUserLlmConfigView } from '@/lib/navhub-api/ai';
 
 const SOURCE_LABEL: Record<string, string> = {
   db: '管理端配置',

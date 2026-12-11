@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { useToast } from '@/components/ui/use-toast'
 import { Trash2, Undo2, Loader2 } from 'lucide-react'
 

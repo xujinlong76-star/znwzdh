@@ -11,7 +11,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChevronDown, ScrollText } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 
 interface AuditItem {

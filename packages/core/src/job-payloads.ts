@@ -131,9 +131,58 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
+  search_ctr_aggregate: z.object({}).strict(),
+
+  /**
+   * 插件包 URL 体检（P14-B）：正常入队走 POST /api/plugins/url-health/jobs
+   * （带 dedupe_key 去重）；这里的 schema 只为奇偶校验与手动入队兜底——
+   * results/progress/attempt 是 handler 的续跑状态，手动入队可省略，
+   * handler 会按空进度归一化。手动入队不去重（管理端专属面，已知取舍）。
+   */
+  plugin_audit: z
+    .object({
+      slug: z.string().min(1).max(200),
+      urls: z.array(z.string().min(1).max(4096)).min(1).max(200),
+      results: z
+        .array(z.object({ kind: z.string().min(1), status: z.number().int().optional() }).strict().nullable())
+        .optional(),
+      progress: z
+        .object({
+          cursor: z.number().int().min(0),
+          total: z.number().int().min(0),
+          ok: z.number().int().min(0),
+          blocked: z.number().int().min(0),
+          suspicious: z.number().int().min(0),
+          broken: z.number().int().min(0),
+        })
+        .strict()
+        .optional(),
+      attempt: z.number().int().min(0).optional(),
+      idempotencyKey: z.string().min(1).max(128).optional(),
+    })
+    .strict(),
+
   favorite_ask_backfill: z
     .object({
       userId: z.string().min(1).max(256),
+    })
+    .strict(),
+
+  /**
+   * 采集执行器（P1-2 线A）：空 payload = 小时 tick（扫到期源 + 消费队列）。
+   * sourceId 单源触发；maxTasks/maxSources 钳制单轮规模。
+   * stats 是 handler 的进度落盘（updateJobPayloadProgress 写回），
+   * 手动入队可省略；数值口径见 crawl-fetch.task.ts 的 CrawlFetchStats。
+   */
+  crawl_fetch: z
+    .object({
+      sourceId: z.string().min(1).max(200).optional(),
+      maxTasks: z.number().int().min(1).max(10_000).optional(),
+      maxSources: z.number().int().min(1).max(100).optional(),
+      stats: z
+        .record(z.string(), z.union([z.number(), z.boolean(), z.string()]))
+        .optional(),
     })
     .strict(),
 
@@ -144,6 +193,8 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  /** 订阅源每日增量同步（P14-C2）：无参数，遍历全部启用源逐个同步 */
+  tap_sync: z.object({}).strict(),
   // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
   crawl_moderate: z.object({}).strict(),
 } as const;

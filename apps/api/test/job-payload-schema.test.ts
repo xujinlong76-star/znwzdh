@@ -31,9 +31,16 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   plugin_seed_sync: {},
   plugin_tap_sync: { tapId: "tap-1" },
   mcp_audit_reconciliation: {},
-  favorite_ask_backfill: { userId: "user-1" },
+  // P1-1 1e 新增：CTR 先验聚合无参数（窗口/半衰期是口径常量）
+  search_ctr_aggregate: {},
+  // P14-B：体检任务最小入队形态（续跑状态由 handler 归一化补齐）
+  plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },  favorite_ask_backfill: { userId: "user-1" },
   screenshot_capture: {},
+  // P14-C2：订阅源每日同步无参数
+  tap_sync: {},
   crawl_moderate: {},
+  // P1-2 线A：采集执行器空 payload = 小时 tick
+  crawl_fetch: {},
 };
 
 describe("任务 payload 契约", () => {

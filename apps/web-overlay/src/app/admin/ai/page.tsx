@@ -17,14 +17,7 @@ import { LlmConfigFields, type LlmFormValue } from '@/components/ai/llm-config-f
 import { AiObservabilityPanel } from '@/components/ai/ai-observability-panel'
 import { AiPriceBookPanel } from '@/components/ai/ai-price-book-panel'
 import { EnrichmentReviewPanel } from '@/components/ai/enrichment-review-panel'
-import {
-  fetchAdminLlmConfig,
-  resetAdminLlmConfig,
-  saveAdminLlmConfig,
-  testAdminLlmConfig,
-  type HubAdminLlmConfigResponse,
-  type HubLlmTestResult,
-} from '@/lib/navhub-api'
+import { fetchAdminLlmConfig, resetAdminLlmConfig, saveAdminLlmConfig, testAdminLlmConfig, type HubAdminLlmConfigResponse, type HubLlmTestResult } from '@/lib/navhub-api/ai';
 
 
 const SOURCE_LABEL: Record<string, string> = {

@@ -79,7 +79,7 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
  * @returns 未删除的站点列表
  */
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
-export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined} = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
 
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
@@ -136,7 +136,9 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
       sqlText,
       keyset ? [...baseParams, ...keyset.params, limit] : [...baseParams, limit, offset],
     );
-    return hydrateSites(repo, rows);
+    // includeFacets:false 省掉分面聚合查询（与 listAllSites 同口径）：不读分面的
+    // 调用方（如星图）不该为每行分面聚合付同步查询的钱。
+    return hydrateSites(repo, rows, { facets: filter.includeFacets });
   }
 
   // 回退路径（仅当集合谓词探测失败：老 SQLite 没有 JSON1）：候选 id 装不进
@@ -196,6 +198,42 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
   return pageIds
     .map((id) => siteMap.get(id))
     .filter((s): s is Site => Boolean(s));
+}
+
+/** 重复检测的最小输入行（与 graph 路由的 DuplicateInputSite 同形） */
+export interface SiteDuplicateInput {
+  id: string;
+  url: string;
+  title: string;
+  categoryId: string;
+}
+
+/**
+ * 重复站点扫描的瘦身取数：只取 id/url/title/category_id 四列，一条语句。
+ *
+ * 为什么单独开：/api/sites/duplicates 是 scope=public 的匿名可达端点，原先走
+ * listSites 全量水合——每行还要付标签+分面两条聚合查询与 rowToSite 的
+ * metadata 解析，而重复比对只用四列。1000 站时这是纯浪费的同步 DB 往返，
+ * 在磁盘/CPU 争抢下会把单次请求拖过超时（graph-archive-api 偶发 30s 超时
+ * 即此形态）。排序键与 listSites 逐字一致（popularity>sort>trend>id），
+ * 因为 analyzeDuplicates 的配对输出顺序按输入下标定序，换序即换契约。
+ * status 固定 active、deleted_at IS NULL、limit 钳制 1..1000，与原调用
+ * listSites({limit:1000, status:"active"}) 的扫描口径等价。
+ */
+export async function listSiteDuplicateInputs(repo: Repository, limit = 1000): Promise<SiteDuplicateInput[]> {
+  const clamped = Math.min(Math.max(Math.floor(limit) || 1, 1), 1000);
+  const rows = await repo.raw(
+    "SELECT s.id AS id, s.url AS url, s.title AS title, s.category_id AS category_id FROM sites s" +
+      " WHERE s.deleted_at IS NULL AND s.status = 'active'" +
+      " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC LIMIT ?",
+    [clamped],
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    url: String(r.url),
+    title: String(r.title ?? ""),
+    categoryId: String(r.category_id ?? ""),
+  }));
 }
 
 /**
@@ -1323,6 +1361,9 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   await repo.run("DELETE FROM favorite_ask_embeddings WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);
+  // CTR 先验聚合行以 site_id 关联（无外键）：站点硬删后聚合行即悬空，
+  // 且同 id 站点重建会继承旧先验——与 events 同口径一并清。
+  await repo.run("DELETE FROM query_site_ctr WHERE site_id = ?", [id]);
   // 2026-12-02 悬空引用清理复核补齐的未覆盖列（同为无外键手写 DDL）：
   // category_remaps 是分类迁移回滚台账，站点硬删后其行永不参与回滚，残留即
   // 悬空（实测 16 行）；site_prices 是按站的价格行；watch_entries 是用户追剧

@@ -1,4 +1,4 @@
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
  * 榜单冷启动判定与展示策略（2026-11-21）。

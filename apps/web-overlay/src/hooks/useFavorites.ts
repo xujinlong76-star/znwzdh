@@ -9,17 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  addFavorite,
-  listFavorites,
-  removeFavorite,
-  syncFavoritesBatch,
-  type FavoriteSyncOp,
-  type HubFavorite,
-  type HubFavoriteFolder,
-  type HubFavoriteSyncItem,
-  type HubFavoritesSyncPayload,
-} from '@/lib/navhub-api'
+import { addFavorite, listFavorites, removeFavorite, syncFavoritesBatch, type FavoriteSyncOp, type HubFavorite, type HubFavoriteFolder, type HubFavoriteSyncItem, type HubFavoritesSyncPayload } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
 import { recordGrowthEvent } from '@/lib/growth-lazy'
 import {

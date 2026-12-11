@@ -23,7 +23,7 @@ import { AlertTriangle, CheckCircle2, DatabaseBackup, FileJson, Loader2, ShieldC
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/registry/new-york/ui/checkbox'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core'
 import { describeDegrade } from '@/lib/degrade'
 
 /**

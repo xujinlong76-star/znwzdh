@@ -25,11 +25,7 @@ import {
   ShieldCheck,
   Check,
 } from 'lucide-react'
-import {
-  fetchSiteArchive,
-  createSiteArchive,
-  type SiteOfflineArchive,
-} from '@/lib/navhub-api'
+import { fetchSiteArchive, createSiteArchive, type SiteOfflineArchive } from '@/lib/navhub-api/health'
 import { Button } from '@/registry/new-york/ui/button'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Badge } from '@/components/ui/badge'

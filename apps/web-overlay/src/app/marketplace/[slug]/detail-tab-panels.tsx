@@ -17,7 +17,7 @@ import { PluginDiffView } from '@/components/plugins/plugin-diff-view'
 import { PluginInstallTrendChart } from '@/components/plugins/plugin-install-trend'
 import { PluginReviewSection } from '@/components/plugins/plugin-review-section'
 import { PluginVersionTimeline } from '@/components/plugins/plugin-version-timeline'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX } from '@/lib/plugins/plugin-manifest'
 import { KIND_ICONS, KIND_TONES } from '@/lib/plugins/kind-meta'
 import { themeTokenEntries } from '@/lib/plugins/theme-tokens'

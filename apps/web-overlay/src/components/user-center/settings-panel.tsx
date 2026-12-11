@@ -40,12 +40,8 @@ import {
 import type { FeatureKey } from '@/lib/site-settings'
 import { Settings2, Zap, ChevronDown, Command, Inbox, Moon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
-import {
-  fetchInstalledPlugins,
-  fetchPluginDetail,
-  fetchSite,
-  type HubPluginInstalledItem,
-} from '@/lib/navhub-api'
+import { fetchInstalledPlugins, fetchPluginDetail, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins'
+import { fetchSite } from '@/lib/navhub-api/catalog'
 import {
   getActiveTheme,
   isThemeSuspended,

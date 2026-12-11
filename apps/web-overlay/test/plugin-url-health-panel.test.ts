@@ -37,7 +37,23 @@ function readOverlay(rel: string): string {
 }
 
 describe("PluginUrlHealthPanel 智能体检指挥台组件契约", () => {
-  const code = readOverlay("src/components/plugins/plugin-url-health-panel.tsx");
+  // Wave 3 §6.3 拆分：面板已拆为 plugin-url-health/ 下多模块，契约断言改读拆分后文件并集（断言强度不变）
+  const code = [
+    "plugin-url-health-panel.tsx",
+    "plugin-url-health/types.ts",
+    "plugin-url-health/pack-row-parts.tsx",
+    "plugin-url-health/pack-deep-panel.tsx",
+    "plugin-url-health/pack-tab-lists.tsx",
+    "plugin-url-health/pack-ai-heal.tsx",
+    "plugin-url-health/pack-row-item.tsx",
+    "plugin-url-health/panel-derivations.ts",
+    "plugin-url-health/use-url-health-data.ts",
+    "plugin-url-health/use-url-health-actions.ts",
+    "plugin-url-health/use-url-health-batch.ts",
+    "plugin-url-health/panel-toolbar.tsx",
+  ]
+    .map((f) => readOverlay("src/components/plugins/" + f))
+    .join("\n");
 
   it("声明为 use client 客户端组件并正确导出主要接口与组件", () => {
     expect(code).toMatch(/^['"]use client['"]/);

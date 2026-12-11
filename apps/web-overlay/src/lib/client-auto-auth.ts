@@ -42,9 +42,9 @@ export async function ensureAdminSession(): Promise<boolean> {
  * （2026-12-01 实测四视口一致），看起来像坏接口。鉴权口径没有放宽：probe 只回答
  * 「是不是管理员」，不返回任何运营数据、不触发采集；失败按「不是」处理（fail-closed）。
  */
-export async function hasAdminAccess(): Promise<boolean> {
+export async function hasAdminAccess(signal?: AbortSignal): Promise<boolean> {
   try {
-    const res = await fetch('/api/videos/harvest?probe=1', { cache: 'no-store' })
+    const res = await fetch('/api/videos/harvest?probe=1', { cache: 'no-store', signal })
     if (!res.ok) return false
     const body = (await res.json()) as { admin?: boolean } | null
     return body?.admin === true

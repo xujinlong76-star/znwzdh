@@ -760,10 +760,14 @@ describe("U-371：离线编辑不再静默丢失", () => {
     expect(after.note).toBe("新备注")
     expect(after.createdAt).toBe(1000)
     expect(after.updatedAt).toBeGreaterThanOrEqual(before)
-    // 备注没变只改 quicklink（本机私有、不推云端）时不记更新时刻
+    // 改 quicklink 同样记更新时刻：quicklink 已进云端同步契约（quick_prefix/
+    // template_url 成对落库），不记 at 的话 LWW 会把这次改动当旧事件吞掉，
+    // 另一台设备永远拿不到新模板。（原断言是 v1 本地 only 时代的「不记」，
+    // 契约扩展后按新行为改写，守卫意图不变：同步字段改动必须记 at。）
     const stampBeforeQuicklink = after.updatedAt!
+    await new Promise((r) => setTimeout(r, 5))
     mod.applyMetaUpdate("a", { quickPrefix: "gh", templateUrl: "https://github.com/search?q={q}" })
-    expect(mod.__getSharedFavoritesForTests()[0]!.updatedAt).toBe(stampBeforeQuicklink)
+    expect(mod.__getSharedFavoritesForTests()[0]!.updatedAt).toBeGreaterThan(stampBeforeQuicklink)
   })
 
   it("⑧ 源码守卫：op.at 口径与按条清脏不许改回去", () => {

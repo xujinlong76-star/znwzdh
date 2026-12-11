@@ -72,8 +72,11 @@ interface RestoreResult {
   restored: { categories: number; sites: number }
   durationMs?: number
   reindexQueued?: boolean
+  reindexQueued?: boolean
   integrity?: string
   encrypted?: boolean
+  /** DS-04：恢复只写库，navigation.json 文件未同步，需提示重新保存一次导航。 */
+  navigationSync?: { required: boolean; message: string }
 }
 
 /** POST /api/backup/restore/async 的 202 响应 */
@@ -904,6 +907,12 @@ export default function RestoreBackupPage() {
                 语义索引正在后台重建；在此之前，新恢复的站点可通过全文与拼音检索命中。
               </p>
             )}
+            {result.navigationSync?.required && (
+              <p className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-500">
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                {result.navigationSync.message}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
@@ -1048,6 +1057,10 @@ function JobProgress({
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
               语义索引正在后台重建；在此之前，新恢复的站点可通过全文与拼音检索命中。
+            </p>
+            <p className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-500">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+              导航文件未同步：本次恢复只写了数据库，navigation.json 仍是恢复前的状态。请先在管理端重新保存一次导航（以恢复后的库为准），再做其他改动，否则下一次保存会把旧文件状态推回库里。
             </p>
           </div>
         )}

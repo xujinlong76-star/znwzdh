@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 581 | 578 | 3 |
+| `apps/api` | 580 | 577 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9609 | 3048 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 235 | 235 | 0 |
 | `scripts` | 362 | 361 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11767** | **5095** | **6671** |
 
 ## `根级文件`
 
@@ -68,7 +68,7 @@
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
 | `vendored.manifest.json` | 31 |
-| `vitest.config.ts` | 173 |
+| `vitest.config.ts` | 174 |
 | `wiki.md` | 184 |
 
 ## `.devcontainer`
@@ -115,7 +115,7 @@
 | `apps/api/src/ai-finder.ts` | 661 |
 | `apps/api/src/ai-plugin-auditor.ts` | 1026 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
-| `apps/api/src/alerts.ts` | 208 |
+| `apps/api/src/alerts.ts` | 239 |
 | `apps/api/src/ask-retrieval.ts` | 469 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 474 |
@@ -334,7 +334,6 @@
 | `apps/api/src/video-catalog-main.ts` | 222 |
 | `apps/api/src/video-catalog.ts` | 672 |
 | `apps/api/src/video-shards.ts` | 191 |
-| `apps/api/src/vision.ts` | 179 |
 | `apps/api/test/account-api.test.ts` | 703 |
 | `apps/api/test/admin-seed-guard.test.ts` | 210 |
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
@@ -348,7 +347,7 @@
 | `apps/api/test/ai-plugin-auditor.test.ts` | 823 |
 | `apps/api/test/ai-plugin-generate.test.ts` | 331 |
 | `apps/api/test/ai-plugin-probe-classify.test.ts` | 40 |
-| `apps/api/test/alerts-dedupe.test.ts` | 167 |
+| `apps/api/test/alerts-dedupe.test.ts` | 195 |
 | `apps/api/test/api-version-alias.test.ts` | 77 |
 | `apps/api/test/api.test.ts` | 2076 |
 | `apps/api/test/array-caps.test.ts` | 166 |
@@ -2545,7 +2544,7 @@
 | `apps/web-overlay/src/lib/drama-unified.ts` | 317 |
 | `apps/web-overlay/src/lib/drama-watch-migration.ts` | 87 |
 | `apps/web-overlay/src/lib/drama-watch-stats.ts` | 115 |
-| `apps/web-overlay/src/lib/dynamic-tool-synthesizer.ts` | 589 |
+| `apps/web-overlay/src/lib/dynamic-tool-synthesizer.ts` | 605 |
 | `apps/web-overlay/src/lib/elder-mode.ts` | 167 |
 | `apps/web-overlay/src/lib/empty-states.ts` | 207 |
 | `apps/web-overlay/src/lib/enrich-review.ts` | 283 |
@@ -2854,7 +2853,7 @@
 | `apps/web-overlay/src/lib/speculative-prerender.ts` | 193 |
 | `apps/web-overlay/src/lib/speculative.ts` | 1601 |
 | `apps/web-overlay/src/lib/speed-dial-order.ts` | 107 |
-| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1173 |
+| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1183 |
 | `apps/web-overlay/src/lib/storage-adapter.ts` | 669 |
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
@@ -3029,7 +3028,7 @@
 | `apps/web-overlay/test/admin-tags.test.ts` | 55 |
 | `apps/web-overlay/test/admin-taxonomy-kinds.test.ts` | 47 |
 | `apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts` | 136 |
-| `apps/web-overlay/test/algo-numbers-verify.test.ts` | 793 |
+| `apps/web-overlay/test/algo-numbers-verify.test.ts` | 802 |
 | `apps/web-overlay/test/algorithm-hud.test.ts` | 104 |
 | `apps/web-overlay/test/algorithm-lab-structure.test.ts` | 468 |
 | `apps/web-overlay/test/api-shape-tolerance.test.ts` | 52 |
@@ -3629,7 +3628,7 @@
 | `apps/web-overlay/test/ssrf-guard.test.ts` | 59 |
 | `apps/web-overlay/test/ssrf-guarded-stream.test.ts` | 90 |
 | `apps/web-overlay/test/ssrf-hub-proxy-guard.test.ts` | 472 |
-| `apps/web-overlay/test/ssrf-parity.test.ts` | 119 |
+| `apps/web-overlay/test/ssrf-parity.test.ts` | 128 |
 | `apps/web-overlay/test/ssrf-ports-drift.test.ts` | 112 |
 | `apps/web-overlay/test/ssrf-redirect-headers.test.ts` | 56 |
 | `apps/web-overlay/test/ssrf-redirect-policy.test.ts` | 199 |
@@ -4335,7 +4334,7 @@
 | `packages/ai/src/metadata.ts` | 129 |
 | `packages/ai/src/moderation.ts` | 269 |
 | `packages/ai/src/outbound.ts` | 48 |
-| `packages/ai/src/ssrf.ts` | 1914 |
+| `packages/ai/src/ssrf.ts` | 1926 |
 | `packages/ai/src/with-timeout.ts` | 29 |
 | `packages/ai/test/ai.test.ts` | 366 |
 | `packages/ai/test/deadline.test.ts` | 104 |
@@ -4363,7 +4362,7 @@
 | `packages/ai/test/ssrf-connection-pinning.test.ts` | 668 |
 | `packages/ai/test/ssrf-decode-timeout.test.ts` | 125 |
 | `packages/ai/test/ssrf-dns-resolver.test.ts` | 128 |
-| `packages/ai/test/ssrf-policy.test.ts` | 597 |
+| `packages/ai/test/ssrf-policy.test.ts` | 610 |
 | `packages/ai/test/ssrf-tls-reset.test.ts` | 139 |
 | `packages/ai/test/with-timeout.test.ts` | 47 |
 | `packages/ai/tsconfig.json` | 10 |
@@ -4403,7 +4402,7 @@
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
 | `packages/core/src/diy-layout/sanitize.ts` | 220 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
-| `packages/core/src/dynamic-tool-synthesizer.ts` | 583 |
+| `packages/core/src/dynamic-tool-synthesizer.ts` | 599 |
 | `packages/core/src/ecosystem.ts` | 288 |
 | `packages/core/src/facets.ts` | 287 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
@@ -4564,7 +4563,7 @@
 | `packages/core/test/speculative-date-to-ts.test.ts` | 30 |
 | `packages/core/test/speculative-intent.test.ts` | 201 |
 | `packages/core/test/speculative-url-encoding.test.ts` | 32 |
-| `packages/core/test/ssrf-guard.test.ts` | 157 |
+| `packages/core/test/ssrf-guard.test.ts` | 162 |
 | `packages/core/test/ssrf-ports.test.ts` | 94 |
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 304 |
@@ -5158,7 +5157,7 @@
 | `scripts/push-to-github-safety.test.ts` | 42 |
 | `scripts/push-to-github.bat` | 80 |
 | `scripts/push-to-github.sh` | 70 |
-| `scripts/qualityGuard.ts` | 428 |
+| `scripts/qualityGuard.ts` | 458 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/run-e2e-batches.mjs` | 76 |
 | `scripts/run-pg-suite.mjs` | 200 |
@@ -5179,7 +5178,7 @@
 | `scripts/seo-scale-bench.mts` | 133 |
 | `scripts/seo-short-descriptions.mjs` | 101 |
 | `scripts/source-refs.test.ts` | 69 |
-| `scripts/ssrf-consistency.test.mjs` | 84 |
+| `scripts/ssrf-consistency.test.mjs` | 87 |
 | `scripts/sync-core-mirrors.mjs` | 108 |
 | `scripts/sync-manifest-parity.mjs` | 62 |
 | `scripts/sync-overlay-drift.mjs` | 41 |

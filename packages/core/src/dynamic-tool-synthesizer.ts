@@ -192,13 +192,29 @@ export function isSafeUrl(rawUrl: string, allowPrivate = false): { safe: boolean
     if (ipv6 === '::' || ipv6 === '::1' || /^(0{1,4}:){7}0{0,3}1$/.test(ipv6)) {
       return { safe: false, reason: 'IPv6 loopback/unspecified forbidden' };
     }
+    // 链路本地 fe80::/10 与已废弃的站点本地 fec0::/10（SEC-21，与 ai 的
+    // isBlockedIpv6 一致；2001:db8 等特殊段见下方的过渡/文档段阻断）
     if (
       ipv6.startsWith('fe80') ||
+      ipv6.startsWith('fec0') ||
       ipv6.startsWith('fc') ||
       ipv6.startsWith('fd') ||
       ipv6.startsWith('ff')
     ) {
       return { safe: false, reason: 'IPv6 link-local/private/multicast range forbidden' };
+    }
+    // 特殊用途 IPv6 段（字符串层纵深防御；服务端真实抓取走 guardedFetch 的 DNS
+    // 逐跳校验，这里只拦字面量）：6to4 2002::/16、Teredo 2001:0000::/32、NAT64
+    // 64:ff9b::/96（前三者都内嵌 IPv4）、文档网段 2001:db8::/32。注意 WHATWG
+    // 归一化：[2001:0000::1] 会变成 2001::1，因此 Teredo 要同时认 2001:0: 与 2001::。
+    if (
+      ipv6.startsWith('2002:') ||
+      ipv6.startsWith('2001:0:') ||
+      ipv6.startsWith('2001::') ||
+      ipv6.startsWith('64:ff9b:') ||
+      ipv6.startsWith('2001:db8:')
+    ) {
+      return { safe: false, reason: 'IPv6 transition/documentation range forbidden' };
     }
   }
 

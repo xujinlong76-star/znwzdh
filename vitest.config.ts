@@ -53,9 +53,10 @@ export default defineConfig({
         find: /^@navhub\/core$/,
         replacement: fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)).replace(/\\/g, "/"),
       },
-      // 2026-11-21：SSRF 出口收口到 packages/ai，web 层 ssrf-guard 改为薄壳
-      // re-export。与 @navhub/core 同理需要测试期 alias，否则 overlay 里
-      // import '@navhub/ai/ssrf' 解析不到（该包同样不在 workspace 内）。
+      // 2026-12-07 订正（SSRF-29）：2026-11-21 的「web 层 ssrf-guard 改为薄壳
+      // re-export」已过期——web 层 ssrf-guard 现为独立实现（2026-11-22 起与 ai
+      // 分离，见 ssrf-safefetch-guard.test.ts:55）。alias 仍保留：overlay 里
+      // import '@navhub/ai/ssrf' 在测试期仍需它解析到源码（该包不在 workspace 内）。
       {
         find: /^@navhub\/ai\/ssrf$/,
         replacement: fileURLToPath(new URL("./packages/ai/src/ssrf.ts", import.meta.url)).replace(/\\/g, "/"),

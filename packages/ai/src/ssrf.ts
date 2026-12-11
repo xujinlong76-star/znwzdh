@@ -428,6 +428,8 @@ export function isBlockedIpv4(ip: string): boolean {
   // 这类正常公网地址一起拦了；同时 192.0.2.0/24（TEST-NET-1）反而漏拦。
   if (a === 192 && b === 0 && c === 0) return true;  // 192.0.0.0/24   IETF 协议保留
   if (a === 192 && b === 0 && c === 2) return true;  // 192.0.2.0/24   TEST-NET-1 文档
+  if (a === 192 && b === 31 && c === 196) return true; // 192.31.196.0/24 AS112 sinkhole
+  if (a === 192 && b === 175 && c === 48) return true; // 192.175.48.0/24 AS112 sinkhole
   if (a === 192 && b === 88 && c === 99) return true; // 192.88.99.0/24 6to4 中继
   if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 基准测试
   if (a === 198 && b === 51 && c === 100) return true;  // 198.51.100.0/24 文档
@@ -516,10 +518,19 @@ export function isBlockedIpv6(ip: string): boolean {
   }
   // IPv4 兼容 ::a.b.c.d（已废弃，但 Linux 上仍可路由到内网）
   if (bytesAllZero(b, 0, 12)) return isBlockedIpv4(embeddedIpv4(b));
-  // NAT64 64:ff9b::/96 —— 内嵌 v4，在 NAT64 网络里等价于直连该 v4
-  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b) {
+  // NAT64 well-known prefix 64:ff9b::/96 —— 内嵌 v4，在 NAT64 网络里等价于直连该 v4
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b &&
+      bytesAllZero(b, 4, 12)) {
     return isBlockedIpv4(embeddedIpv4(b));
   }
+  // NAT64 local-use prefix 64:ff9b:1::/48：运营方可定义映射，不能把公网尾段当作安全证明。
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b &&
+      b[4] === 0x00 && b[5] === 0x01) return true;
+  // AS112 anycast/sinkhole 特殊用途前缀（IPv6）。
+  if (b[0] === 0x26 && b[1] === 0x20 && b[2] === 0x00 && b[3] === 0x4f &&
+      b[4] === 0x80 && b[5] === 0x00) return true; // 2620:4f:8000::/48
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x04 &&
+      b[4] === 0x01 && b[5] === 0x12) return true; // 2001:4:112::/48
   // 6to4 2002::/16（内嵌 v4）
   if (b[0] === 0x20 && b[1] === 0x02) return true;
   // Teredo 2001:0000::/32（内嵌 v4，混淆编码）
@@ -689,11 +700,12 @@ export function isAlwaysBlockedIp(ip: string): boolean {
     const nat64WellKnown = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
       && bytesAllZero(bytes, 4, 12);
     const nat64LocalUse = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
-      && bytes[4] === 0x00 && bytes[5] === 0x01 && bytesAllZero(bytes, 6, 8);
+      && bytes[4] === 0x00 && bytes[5] === 0x01; // /48 由前 6 字节定：尾段任意（SSRF-21）
     // 6to4 / Teredo 会把 IPv4 地址编码进 IPv6；内网放行开关不能放行隧道地址。
     if ((bytes[0] === 0x20 && bytes[1] === 0x02) ||
         (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00)) return true;
-    if (ipv4Mapped || ipv4Compatible || nat64WellKnown || nat64LocalUse) {
+    if (nat64LocalUse) return true; // local-use /48 映射由运营方定义，内嵌 IPv4 布局不可安全推断。
+    if (ipv4Mapped || ipv4Compatible || nat64WellKnown) {
       return isAlwaysBlockedIp(embeddedIpv4(bytes));
     }
     return false;

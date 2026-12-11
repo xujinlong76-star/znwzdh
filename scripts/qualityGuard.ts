@@ -329,6 +329,34 @@ export function renderMarkdownBrief(
   return lines.join('\n');
 }
 
+/**
+ * 有界读错误体：上限 maxBytes，超限截断——只为把状态码/简短原因写进报错，
+ * 不无界读 body（SSRF-23）。超限的 chunk 直接丢弃，不拼半个 chunk。
+ */
+async function readLimitedText(res: Response, maxBytes: number): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        break;
+      }
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  return out;
+}
+
 /** 3. 自动识别渠道并发送 Webhook 通知 */
 function detectProvider(url: string): WebhookProvider {
   if (/qyapi\.weixin\.qq\.com/i.test(url)) return 'wecom';
@@ -417,10 +445,12 @@ export async function sendWebhookNotification(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(config.timeoutMs ?? 8000),
+    // 不跟随重定向：3xx 直接按失败处理，不把告警内容送到重定向目标（SSRF-23）。
+    redirect: 'manual',
   });
 
   if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
+    const errBody = await readLimitedText(res, 16 * 1024).catch(() => '');
     throw new Error(`Webhook 推送失败 (${provider} HTTP ${res.status}): ${errBody}`);
   }
 

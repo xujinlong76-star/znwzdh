@@ -645,6 +645,15 @@ describe('合成器面板：SSRF 四 payload 与三类合成工具定义', () =>
     expect(isSafeUrl('https://api.github.com/zen').safe).toBe(true)
   })
 
+  it('IPv6 特殊用途段阻断：6to4/Teredo/NAT64/文档/站点本地（SEC-21）', () => {
+    // Teredo 写 [2001:0000::1] 经 WHATWG 归一化为 2001::1，也必须拦。
+    expect(isSafeUrl('http://[2002:7f00:1::1]/').safe).toBe(false)
+    expect(isSafeUrl('http://[2001:0000::1]/').safe).toBe(false)
+    expect(isSafeUrl('http://[64:ff9b::7f00:1]/').safe).toBe(false)
+    expect(isSafeUrl('http://[2001:db8::1]/').safe).toBe(false)
+    expect(isSafeUrl('http://[fec0::1]/').safe).toBe(false)
+  })
+
   it('默认 REST 样本：github_get_repo，owner/repo 必填 path 参数', () => {
     const { definition } = synthesizeRestTool({
       name: 'github_get_repo',

@@ -2401,6 +2401,16 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
   }
 
+  /** system_states 总行数（§6.3 防膨胀哨兵指标的数据源） */
+  async countSystemStates(): Promise<number> {
+    return systemRepo.countSystemStates(this);
+  }
+
+  /** 旧 scrypt 哈希未迁移的凭据账号数（§6.3 指标，ADR-0012 迁移进度） */
+  async countLegacyHashAccounts(): Promise<number> {
+    return systemRepo.countLegacyHashAccounts(this);
+  }
+
 
   /* ------------------------- 任务队列 ------------------------- */
 

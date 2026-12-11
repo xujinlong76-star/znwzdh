@@ -1,10 +1,10 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-11T07:49:31.068Z",
+  "generatedAt": "2026-12-11T11:37:39.000Z",
   "source": {
     "apps/api/src": {
-      "files": 222,
-      "lines": 63846
+      "files": 223,
+      "lines": 64012
     },
     "apps/web-overlay/src": {
       "files": 1273,
@@ -16,7 +16,7 @@
     },
     "packages/store/src": {
       "files": 105,
-      "lines": 40473
+      "lines": 40569
     },
     "packages/ai/src": {
       "files": 12,
@@ -39,7 +39,7 @@
   "restRoutes": 425,
   "bffRoutes": 60,
   "pages": 104,
-  "testFiles": 1541,
+  "testFiles": 1544,
   "mcpTools": {
     "total": 47,
     "read": 34,
@@ -49,7 +49,7 @@
   "e2eSpecs": 59,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1473
+    "collectedApprox": 1476
   },
   "tables": 62,
   "ci": {

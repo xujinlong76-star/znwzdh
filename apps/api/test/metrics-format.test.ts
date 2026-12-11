@@ -410,12 +410,19 @@ describe("Prometheus 指标格式", () => {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, f]) => name + " " + f.type)
       .join("\n");
+    // §6.3 可观测性补齐新增 5 族（auth_legacy_hash_accounts / db_write_gate_queued /
+    // db_write_gate_wait_seconds / storage_counts_readable / system_states_rows），
+    // 快照按新行为更新；PG 池族 navhub_pg_pool_connections 仅 PG 模式导出，
+    // 本快照走假 ctx（无 db）故不出现，其存在性由 observability-metrics.test.ts 断言。
     expect(schema).toMatchInlineSnapshot(`
-      "navhub_build_info gauge
+      "navhub_auth_legacy_hash_accounts gauge
+      navhub_build_info gauge
       navhub_capability gauge
       navhub_categories_total gauge
       navhub_dashboard_cache_total counter
       navhub_dashboard_refresh_seconds gauge
+      navhub_db_write_gate_queued gauge
+      navhub_db_write_gate_wait_seconds histogram
       navhub_embedding_ready gauge
       navhub_http_request_duration_seconds histogram
       navhub_http_requests_total counter
@@ -457,6 +464,8 @@ describe("Prometheus 指标格式", () => {
       navhub_snapshot_version_health gauge
       navhub_stats_cache_total counter
       navhub_stats_refresh_seconds gauge
+      navhub_storage_counts_readable gauge
+      navhub_system_states_rows gauge
       navhub_tags_total gauge
       navhub_up gauge"
     `);

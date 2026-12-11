@@ -7,14 +7,8 @@
  * 落盘/共享状态由调用方注入 persist，避免这个文件反过来依赖存储单例。
  */
 import { getIdentity } from '@/lib/identity'
-import {
-  createShortLinkForTarget,
-  deleteCloudVault,
-  fetchCloudVault,
-  saveCloudVault,
-  type VaultResultCode,
-  type VaultTelemetryOutcome,
-} from '@/lib/navhub-api'
+import { deleteCloudVault, fetchCloudVault, saveCloudVault } from '@/lib/navhub-api/vault'
+import { createShortLinkForTarget, type VaultResultCode, type VaultTelemetryOutcome } from '@/lib/navhub-api/governance';
 import { diyShareUrlToShortlinkTarget } from '@/lib/diy-share-link'
 import { validateAndCleanDIYConfig } from '@/lib/modular/diy-presets'
 import { DIY_IMPORT_MAX_BYTES } from '@/lib/modular/diy-layout-schema'

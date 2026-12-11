@@ -32,7 +32,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { telemetryState } from '@/lib/telemetry-status'
 import { NotificationDeliveryPanel } from '@/components/admin/notification-delivery-panel'

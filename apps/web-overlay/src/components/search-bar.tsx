@@ -21,7 +21,7 @@ import { useFavorites } from '@/hooks/useFavorites'
 import { useToast } from '@/components/ui/use-toast'
 import { getIdentity } from '@/lib/identity'
 import { recordOfflineVisit } from '@/lib/offline-recent'
-import { reportClick } from '@/lib/navhub-api'
+import { reportClick } from '@/lib/navhub-api/search';
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 
 interface SearchBarProps {

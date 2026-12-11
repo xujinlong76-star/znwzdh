@@ -81,24 +81,36 @@ export async function signInWithPassword(input: {
 }
 
 /**
- * 登录态修改密码（fullscan-1211 F6：better-auth change-password 接口现成，
- * 此前用户中心无入口，改密只能走忘记密码邮件流）。成功后吊销其它会话，
- * 当前会话保持登录。
+ * 登录态修改密码（fullscan-1211 F6 入口 + C2-F9 改道）：走站内
+ * POST /api/me/password（验当前密码 + 版本递增 + 投影同步同事务），
+ * 不走 better-auth 原生 change-password——原生端点只改 account.password，
+ * 后续投影同步会把旧密码写回（已停用）。版本递增使全部旧会话失效，
+ * 成功后用新密码重新登录刷新当前会话；重登失败时密码已改、请手动登录。
  */
 export async function changePassword(input: {
+  email: string
   currentPassword: string
   newPassword: string
 }): Promise<AuthAttemptResult> {
+  let res: Response
   try {
-    const res = await authClient.changePassword({
-      currentPassword: input.currentPassword,
-      newPassword: input.newPassword,
-      revokeOtherSessions: true,
+    res = await fetch('/api/me/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: input.currentPassword, newPassword: input.newPassword }),
     })
-    return toAttemptResult(res as never)
   } catch {
     return { ok: false, error: null, status: 0 }
   }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { message?: string } | null
+    return { ok: false, error: data?.message ?? '修改密码失败', status: res.status }
+  }
+  const relogin = await signInWithPassword({ identifier: input.email, password: input.newPassword })
+  if (!relogin.ok) {
+    return { ok: false, error: '密码已修改，但自动重新登录失败，请用新密码手动登录', status: relogin.status }
+  }
+  return { ok: true }
 }
 
 /** GitHub OAuth 登录：整页跳转，不返回结果（与 next-auth redirect:true 同构） */

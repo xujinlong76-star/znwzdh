@@ -2070,6 +2070,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!packUrls.has(targetUrl) && body.allowExternal !== true) {
         return badRequest(reply, "该 URL 不属于此插件包；如确需诊断外部地址，请显式传 allowExternal=true")
       }
+      // 包外任意 URL 深度诊断是探活预言机 + 审计写入面（C2-F2 残余）：
+      // allowExternal 只对 write/admin 凭据开放，read 档（含个人只读令牌）
+      // 只能诊断包内站点。
+      if (!packUrls.has(targetUrl)) {
+        const scopes = req.auth?.scopes ?? []
+        if (!scopes.includes("write") && !scopes.includes("admin")) {
+          return badRequest(reply, "诊断包外地址需要 write 或 admin 凭据")
+        }
+      }
 
       // 写深度诊断审计记录：slug、URL 与差异详情一并入 audit 表
       const audit = (diff: Record<string, unknown>) =>

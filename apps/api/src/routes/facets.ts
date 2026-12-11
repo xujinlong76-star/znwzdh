@@ -7,7 +7,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CONTROLLED_FACETS, FacetsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
-import { badRequest, notFound } from "./shared.ts";
+import { badRequest, notFound, siteVisibleToCaller } from "./shared.ts";
 
 // 注册分面路由：分面定义与取值分布、站点分面读写
 export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -39,7 +39,8 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.get("/api/sites/:id/facets", { config: { scope: "public" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    if (!site) return notFound(reply, "站点不存在");
+    // 可见性闸（C2-F4）：未发布站点分面不公开，按不存在处理。
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) return notFound(reply, "站点不存在");
 
     const facets = await ctx.repo.getSiteFacets(id);
     return { ok: true, siteId: id, facets };

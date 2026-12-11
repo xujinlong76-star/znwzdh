@@ -136,10 +136,10 @@ export function removeWorkspaceViewFilter(wsId: string): void {
 }
 
 /**
- * 判断是否为内置预设工作区 id（个人/团队共享）。
+ * 判断是否为内置预设工作区 id（仅个人空间；团队空间为真实共享的自建空间）。
  * @param wsId 工作区 id
  * @returns 是预设工作区返回 true，否则返回 false
  */
 export function isPresetWorkspaceId(wsId: string): boolean {
-  return wsId === 'ws-personal' || wsId === 'ws-team-shared'
+  return wsId === 'ws-personal'
 }

@@ -125,7 +125,7 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "/api/vault/sync", // handler 内守卫
     "/api/profile", // handler 内守卫
     "/api/search-history", // handler 内守卫
-    "/api/public-pages", // handler 内 favorites 域守卫
+    "/api/public-pages", // handler 内 write 域守卫（C2-F7：favorites 档不再可写公开页）
   ];
   const HANDLER_GUARDED_EXACT = new Set([
     "POST /api/scenes/submissions", // handler 内守卫

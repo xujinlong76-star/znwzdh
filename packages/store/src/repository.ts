@@ -1742,6 +1742,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.updateUserPassword(this, userId, newPassword);
   }
 
+  /** 登录态改密：验当前密码后更新并递增版本（C2-F9，勿走 better-auth 原生端点）。 */
+  async changeUserPassword(userId: string, currentPassword: string, newPassword: string) {
+    return usersRepo.changeUserPassword(this, userId, currentPassword, newPassword);
+  }
+
 /** 标用户邮箱已验证，返回是否改到行。 */
   async setUserEmailVerified(userId: string): Promise<boolean> {
     return usersRepo.setUserEmailVerified(this, userId);

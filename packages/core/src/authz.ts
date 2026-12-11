@@ -13,7 +13,7 @@
  * 把这条规则写成纯函数而不是散落在路由里：路由会新增，规则只有一份；
  * 单测可以枚举「路径 × 令牌类型 × 要求等级」的矩阵，漏判即红。
  */
-import { isPersonalUserWritePath } from "./route-policy.ts";
+import { isPersonalTokenReadRoute, isPersonalUserWritePath } from "./route-policy.ts";
 
 export { PERSONAL_TOKEN_WRITE_ROUTES } from "./route-policy.ts";
 
@@ -27,6 +27,8 @@ export interface InstanceWriteContext {
   required: AuthzRequirement;
   /** 原始请求路径（含 query 也无妨，只取 pathname 部分） */
   path: string;
+  /** 请求方法（读面白名单按方法+路径匹配；缺省按 GET 处理） */
+  method?: string;
 }
 
 export interface AuthzDecision {
@@ -73,10 +75,11 @@ export function evaluateInstanceWrite(ctx: InstanceWriteContext): AuthzDecision 
 }
 
 /**
- * 实例运维读面路径（fullscan-1211 F2）：管理台仪表盘、审计摘要、任务、
- * 指标、待审投稿队列、分类提案——这些路由声明 scope=read，但内容是
- * 实例级运维数据（审计条目、用户搜索词聚合、他人投稿），不是个人令牌
- * 「读公开目录」的用途。个人令牌（任何注册用户可自建）不得触达。
+ * 实例运维读面路径（fullscan-1211 F2 首版前缀口径，保留导出供既有
+ * 断言与审计文案引用）：管理台仪表盘、审计摘要、任务、指标、待审投稿
+ * 队列、分类提案。判定已改默认拒绝 + 白名单（C2-F2 残余：前缀清单
+ * 漏了 /api/storage、/api/trash、/api/stats、插件健康巡检等，黑名单
+ * 永远追不上新路由），本函数不再是判定依据。
  */
 const INSTANCE_READ_PREFIXES = [
   "/api/admin/",
@@ -98,13 +101,16 @@ export interface InstanceReadDecision {
 }
 
 /**
- * 实例读面的判定入口（与写面同构）：个人令牌的 read 只覆盖公开目录类
- * 读面（站点/分类/插件列表等 scope=read 的目录路由），运维读面一律拒绝。
- * 实例级令牌（owner 为空）与 admin 不受影响。
+ * 实例读面的判定入口（与写面同构，默认拒绝）：个人令牌的 read 只覆盖
+ * route-policy 白名单里的公开目录读面（站点/视频目录、专题详情、API
+ * 文档）；其余 scope=read 路由（管理台、任务、指标、存储、回收站、
+ * 插件健康巡检、待审队列、成本面推荐/深检等）一律拒绝。实例级令牌
+ * （owner 为空）与 admin 不受影响。
  */
 export function evaluateInstanceRead(ctx: InstanceWriteContext): InstanceReadDecision {
   if (ctx.required !== "read") return { allowed: true, reason: null };
   if (!ctx.ownerScoped) return { allowed: true, reason: null };
-  if (!isInstanceReadPath(ctx.path)) return { allowed: true, reason: null };
+  const path = pathnameOf(ctx.path);
+  if (path && isPersonalTokenReadRoute(ctx.method ?? "GET", path)) return { allowed: true, reason: null };
   return { allowed: false, reason: "personal_token_instance_read" };
 }

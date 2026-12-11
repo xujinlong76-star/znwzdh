@@ -140,6 +140,21 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       });
     }
     if (url.pathname.startsWith("/api/auth/")) {
+      // 原生账号变更端点停用（fullscan-1211 C2-F9）：change-password 只改
+      // account.password、不写 users.password_hash、不 bump password_version，
+      // 后续投影同步会把旧密码写回；update-user/change-email 绕过资料改绑
+      // 的保留域与验证流；delete-user 绕过 DELETE /api/me 的完整清理。
+      // 这些操作一律走站内入口（/api/me/password、PATCH /api/me/profile、
+      // DELETE /api/me），原生端点直接 404。
+      const disabledNative = new Set([
+        "/api/auth/change-password",
+        "/api/auth/update-user",
+        "/api/auth/change-email",
+        "/api/auth/delete-user",
+      ]);
+      if (disabledNative.has(url.pathname)) {
+        return jsonResponse(404, buildErrorEnvelope({ status: 404, message: "该入口已停用，请在账号设置中操作", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
+      }
       // better-auth 原生 handler：吃 Web Request，Set-Cookie 原样透传
       return host.auth.handler(request);
     }

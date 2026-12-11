@@ -75,9 +75,26 @@ function isTest(): boolean {
   return process.env.NODE_ENV === "test";
 }
 
-/** 路由级限流：测试环境放开，真实环境限制为「小时级若干次」 */
+/**
+ * 路由级限流：测试环境放开，真实环境限制为「小时级若干次」。
+ * 分桶键 = IP + 邮箱（fullscan-1211 C2-F3）：trustProxy=false 的反代部署下
+ * 全部访客共用 BFF 出口 IP 一个桶，一人打满注册/找回额度即全站锁死；
+ * 按邮箱复合分桶后，攻击者只能锁死自己填的邮箱，正常用户互不影响。
+ * 无邮箱字段的请求回退纯 IP（与改造前同口径）。
+ */
 function accountRateLimit(max: number) {
-  return { rateLimit: { max: isTest() ? 10_000 : max, timeWindow: "1 hour" } };
+  return {
+    rateLimit: {
+      max: isTest() ? 10_000 : max,
+      timeWindow: "1 hour",
+      keyGenerator: (req: { ip: string; body?: unknown }) => {
+        const email = (req.body as { email?: unknown } | null | undefined)?.email;
+        return typeof email === "string" && email.length > 0
+          ? `${req.ip}|${email.trim().toLowerCase()}`
+          : req.ip;
+      },
+    },
+  };
 }
 
 export function buildVerifyUrl(ctx: AppContext, token: string): string {

@@ -118,6 +118,7 @@ POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 仲裁回执固定
 PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除本行
 
 # ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
+POST /api/me/password | 登录态改密回执固定形状 {ok,message}（C2-F9 新增），待补 ChangePasswordResponse schema 后删除本行
 POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
 DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
 PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行

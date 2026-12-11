@@ -41,7 +41,7 @@ afterAll(async () => {
 describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
   const H_USER = { "x-navhub-user-id": "usr-test-owner" };
 
-  it("GET /api/workspaces 返回默认个人空间与团队公共空间", async () => {
+  it("GET /api/workspaces 只返回个人预设空间（无虚构团队预设，C2-F6）", async () => {
     const res = await app.inject({
       method: "GET",
       url: "/api/workspaces",
@@ -51,15 +51,14 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
     const body = res.json();
     expect(body.ok).toBe(true);
     expect(Array.isArray(body.items)).toBe(true);
-    expect(body.items.length).toBeGreaterThanOrEqual(2);
 
     const personal = body.items.find((w: any) => w.type === "personal");
     expect(personal).toBeDefined();
     expect(personal.isDefault).toBe(true);
     expect(personal.role).toBe("owner");
 
-    const team = body.items.find((w: any) => w.type === "team");
-    expect(team).toBeDefined();
+    // 旧版对所有人发放的虚构「团队空间」预设已下线
+    expect(body.items.find((w: any) => w.id === "ws-team-shared")).toBeUndefined();
   });
 
   it("POST /api/workspaces 创建新团队空间并落库与审计", async () => {
@@ -93,72 +92,93 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
     expect(created.name).toBe("技术研发协同中心");
   });
 
-  it("GET /api/workspaces/:id/members 返回成员列表与 RBAC 权限矩阵", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/workspaces/ws-team-shared/members",
-      headers: H_USER,
-    });
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.ok).toBe(true);
-    expect(Array.isArray(body.members)).toBe(true);
-    expect(body.members.length).toBeGreaterThan(0);
-    expect(body.permissions.canEditSites).toBe(true);
-  });
+  it("成员管理绑定真实账号并真实共享（C2-F6）", async () => {
+    // 建真实成员账号
+    const member = await ctx.repo.createUserWithPassword("qa-member", "qa-member@example.com", "S3cret-Passw0rd!");
+    if (!member.ok) throw new Error("seed member failed");
+    const memberId = member.user.id;
+    const H_MEMBER = { "x-navhub-user-id": memberId };
 
-  it("POST /api/workspaces/:id/members 添加/更新成员角色", async () => {
+    // 取上一用例创建的团队空间
+    const listRes = await app.inject({ method: "GET", url: "/api/workspaces", headers: H_USER });
+    const ws = listRes.json().items.find((w: any) => w.slug === "tech-rnd");
+    expect(ws).toBeDefined();
+    const wsId = ws.id as string;
+
+    // 名册只有真实 owner，无虚构成员
+    const membersRes = await app.inject({ method: "GET", url: `/api/workspaces/${wsId}/members`, headers: H_USER });
+    expect(membersRes.statusCode).toBe(200);
+    const membersBody = membersRes.json();
+    expect(membersBody.members).toHaveLength(1);
+    expect(membersBody.members[0].role).toBe("owner");
+    expect(membersBody.permissions.canManageMembers).toBe(true);
+
+    // 未注册用户不得加入（不再生成虚构成员）
+    const ghostRes = await app.inject({
+      method: "POST",
+      url: `/api/workspaces/${wsId}/members`,
+      headers: H_USER,
+      payload: { username: "ghost-not-registered", role: "member" },
+    });
+    expect(ghostRes.statusCode).toBe(400);
+
+    // 添加真实成员
     const addRes = await app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-team-shared/members",
+      url: `/api/workspaces/${wsId}/members`,
       headers: H_USER,
-      payload: {
-        username: "NewQAEngineer",
-        role: "member",
-        email: "qa@navhub.internal",
-      },
+      payload: { username: "qa-member", role: "member" },
     });
     expect(addRes.statusCode).toBe(200);
-    const addBody = addRes.json();
-    const added = addBody.members.find((m: any) => m.username === "NewQAEngineer");
+    const added = addRes.json().members.find((m: any) => m.userId === memberId);
     expect(added).toBeDefined();
     expect(added.role).toBe("member");
+
+    // 成员在自己的列表里看到共享空间
+    const memberList = await app.inject({ method: "GET", url: "/api/workspaces", headers: H_MEMBER });
+    const shared = memberList.json().items.find((w: any) => w.id === wsId);
+    expect(shared).toBeDefined();
+    expect(shared.role).toBe("member");
 
     // 更新角色为 maintainer
     const updateRes = await app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-team-shared/members",
+      url: `/api/workspaces/${wsId}/members`,
       headers: H_USER,
-      payload: {
-        username: "NewQAEngineer",
-        role: "maintainer",
-      },
+      payload: { username: "qa-member", role: "maintainer" },
     });
     expect(updateRes.statusCode).toBe(200);
-    const updateBody = updateRes.json();
-    const updated = updateBody.members.find((m: any) => m.username === "NewQAEngineer");
-    expect(updated.role).toBe("maintainer");
-  });
+    expect(updateRes.json().members.find((m: any) => m.userId === memberId).role).toBe("maintainer");
 
-  it("DELETE /api/workspaces/:id/members/:userId 移除空间成员（保护 owner）", async () => {
     // 保护 owner
+    const ownerId = membersBody.members[0].userId as string;
     const removeOwnerRes = await app.inject({
       method: "DELETE",
-      url: "/api/workspaces/ws-team-shared/members/usr-admin",
+      url: `/api/workspaces/${wsId}/members/${ownerId}`,
       headers: H_USER,
     });
     expect(removeOwnerRes.statusCode).toBe(400);
 
-    // 移除普通成员
+    // 移除成员后其列表不再有该空间
     const removeRes = await app.inject({
       method: "DELETE",
-      url: "/api/workspaces/ws-team-shared/members/usr-member-2",
+      url: `/api/workspaces/${wsId}/members/${memberId}`,
       headers: H_USER,
     });
     expect(removeRes.statusCode).toBe(200);
-    const body = removeRes.json();
-    const removed = body.members.find((m: any) => m.userId === "usr-member-2");
-    expect(removed).toBeUndefined();
+    expect(removeRes.json().members.find((m: any) => m.userId === memberId)).toBeUndefined();
+    const afterList = await app.inject({ method: "GET", url: "/api/workspaces", headers: H_MEMBER });
+    expect(afterList.json().items.find((w: any) => w.id === wsId)).toBeUndefined();
+  });
+
+  it("个人空间不支持成员管理", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/workspaces/ws-personal/members",
+      headers: H_USER,
+      payload: { username: "qa-member", role: "member" },
+    });
+    expect(res.statusCode).toBe(400);
   });
 
   it("成员接口拒绝匿名与非空间成员（自定义空间 IDOR 防护）", async () => {
@@ -202,19 +222,43 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
   });
 
   it("成员角色变更不能触碰 Owner，maintainer 不能授予 Owner", async () => {
+    // 真实 owner 账号建空间
+    const owner = await ctx.repo.createUserWithPassword("ws-owner", "ws-owner@example.com", "S3cret-Passw0rd!");
+    const mate = await ctx.repo.createUserWithPassword("ws-mate", "ws-mate@example.com", "S3cret-Passw0rd!");
+    if (!owner.ok || !mate.ok) throw new Error("seed users failed");
+    const H_OWNER = { "x-navhub-user-id": owner.user.id };
+    const H_MATE = { "x-navhub-user-id": mate.user.id };
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: H_OWNER,
+      payload: { name: "Owner Guard", slug: "owner-guard", type: "team" },
+    });
+    expect(created.statusCode).toBe(201);
+    const wsId = created.json().workspace.id as string;
+
+    // 降级 Owner 被拒
     const demote = await app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-team-shared/members",
-      headers: H_USER,
-      payload: { username: "Admin (系统管理员)", role: "viewer" },
+      url: `/api/workspaces/${wsId}/members`,
+      headers: H_OWNER,
+      payload: { username: "ws-owner", role: "viewer" },
     });
     expect(demote.statusCode).toBe(403);
 
+    // maintainer 不能授予 Owner
+    const addMate = await app.inject({
+      method: "POST",
+      url: `/api/workspaces/${wsId}/members`,
+      headers: H_OWNER,
+      payload: { username: "ws-mate", role: "maintainer" },
+    });
+    expect(addMate.statusCode).toBe(200);
     const grant = await app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-team-shared/members",
-      headers: H_USER,
-      payload: { username: "NewOwner", role: "owner" },
+      url: `/api/workspaces/${wsId}/members`,
+      headers: H_MATE,
+      payload: { username: "qa-member", role: "owner" },
     });
     expect(grant.statusCode).toBe(403);
   });
@@ -228,10 +272,9 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
     expect(listRes.statusCode).toBe(200);
     const items = listRes.json().items as Array<Record<string, any>>;
     const personal = items.find((w) => w.id === "ws-personal");
-    const team = items.find((w) => w.id === "ws-team-shared");
     expect(personal?.name).toBe("个人空间");
     expect(personal?.memberCount).toBe(1);
-    expect(team?.name).toBe("团队空间");
+    expect(items.find((w) => w.id === "ws-team-shared")).toBeUndefined();
 
     const membersRes = await app.inject({
       method: "GET",
@@ -246,24 +289,29 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
   });
 
   it("并发添加两个成员时不会覆盖彼此的名册更新", async () => {
+    const a = await ctx.repo.createUserWithPassword("conc-a", "conc-a@example.com", "S3cret-Passw0rd!");
+    const b = await ctx.repo.createUserWithPassword("conc-b", "conc-b@example.com", "S3cret-Passw0rd!");
+    if (!a.ok || !b.ok) throw new Error("seed users failed");
+    const listRes = await app.inject({ method: "GET", url: "/api/workspaces", headers: H_USER });
+    const wsId = listRes.json().items.find((w: any) => w.slug === "tech-rnd").id as string;
     const add = (username: string) => app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-team-shared/members",
+      url: `/api/workspaces/${wsId}/members`,
       headers: H_USER,
       payload: { username, role: "member" },
     });
-    const results = await Promise.all([add("并发成员甲"), add("并发成员乙")]);
+    const results = await Promise.all([add("conc-a"), add("conc-b")]);
     expect(results.map((result) => result.statusCode)).toEqual([200, 200]);
 
     const listed = await app.inject({
       method: "GET",
-      url: "/api/workspaces/ws-team-shared/members",
+      url: `/api/workspaces/${wsId}/members`,
       headers: H_USER,
     });
     expect(listed.statusCode).toBe(200);
     const names = (listed.json().members as Array<{ username: string }>).map((member) => member.username);
-    expect(names).toContain("并发成员甲");
-    expect(names).toContain("并发成员乙");
+    expect(names).toContain("conc-a");
+    expect(names).toContain("conc-b");
   });
 
   it("PATCH /api/workspaces/:id 与 DELETE /api/workspaces/:id 支持重命名与删除自定义空间并拦截默认空间及跨用户越权", async () => {

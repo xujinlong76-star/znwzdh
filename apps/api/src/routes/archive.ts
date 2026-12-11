@@ -3,6 +3,7 @@ import { sendError } from "../error-envelope.ts";
 import { safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import type { SiteOfflineArchive } from "@navhub/core";
+import { siteVisibleToCaller } from "./shared.ts";
 
 /**
  * 快照复用窗口（24h）。
@@ -50,6 +51,12 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     },
     async (req, reply) => {
     const { id } = req.params as { id: string };
+    // 可见性闸先行（C2-F4）：未发布站点的快照（含已生成的）对公众按不存在
+    // 处理，不能因为已有快照就绕过详情页的 pending/archived 过滤。
+    const site = await ctx.repo.getSite(id);
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
+      return sendError(reply, 404, "NOT_FOUND", "Site not found");
+    }
     const existing = await ctx.repo.getLatestSiteArchive(id);
 
     if (existing) {
@@ -59,11 +66,6 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         archive: enriched,
         ...enriched,
       };
-    }
-
-    const site = await ctx.repo.getSite(id);
-    if (!site) {
-      return sendError(reply, 404, "NOT_FOUND", "Site not found");
     }
 
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
@@ -123,7 +125,8 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
 
-    if (!site) {
+    // 可见性闸（C2-F4）：未发布站点不得被匿名触发出站抓取归档。
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return sendError(reply, 404, "NOT_FOUND", "Site not found");
     }
 

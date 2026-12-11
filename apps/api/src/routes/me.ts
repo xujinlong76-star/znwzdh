@@ -362,6 +362,62 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     };
   });
 
+  // 登录态改密（fullscan-1211 C2-F9）：走本仓 changeUserPassword（验当前
+  // 密码 + 版本递增 + 投影同步同事务），不走 better-auth 原生
+  // change-password（只改 account.password 会被后续投影同步回退旧密码，
+  // 原生端点已停用）。版本递增使全部旧会话失效，前端改密成功后用新密码
+  // 重新登录刷新当前会话。
+  app.post(
+    "/api/me/password",
+    { config: { scope: "public", rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer <redacted> 或有效的身份签名"); }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
+      if (identity.startsWith("anon-")) {
+        return sendError(reply, 403, undefined, "匿名身份不支持修改密码");
+      }
+      const parsed = z
+        .object({
+          currentPassword: z.string().min(1).max(256),
+          newPassword: z.string().min(8).max(256),
+        })
+        .safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
+      }
+      const canonical = await ctx.repo.resolveIdentity(identity);
+      const candidates = [canonical, canonical.replace(/^credentials:/, "")];
+      let userId: string | null = null;
+      for (const candidate of candidates) {
+        const user = await ctx.repo.getUser(candidate);
+        if (user) {
+          userId = user.id;
+          break;
+        }
+      }
+      if (!userId) {
+        return sendError(reply, 400, undefined, "该账号没有可修改的登录密码（第三方登录账号请在对应平台修改）");
+      }
+      const outcome = await ctx.repo.changeUserPassword(userId, parsed.data.currentPassword, parsed.data.newPassword);
+      if (!outcome.ok) {
+        if (outcome.reason === "wrong_current") return sendError(reply, 400, undefined, "当前密码不正确");
+        if (outcome.reason === "weak_password") return sendError(reply, 400, undefined, "新密码不符合强度要求（至少 8 位且不能是常见弱密码）");
+        return sendError(reply, 400, undefined, "该账号没有可修改的登录密码");
+      }
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: canonical,
+        actorKind: "user",
+        action: "user.password_change",
+        target: canonical,
+      }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+      return { ok: true, message: "密码已修改，全部旧会话已失效" };
+    },
+  );
+
   app.post(
     "/api/me/diagnostics",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },

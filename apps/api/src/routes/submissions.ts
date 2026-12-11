@@ -447,7 +447,14 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
    * 比全局限流（300/min）严格得多：5 次/小时/IP，防垃圾提交。
    * 重复 URL 返回 409（与 create_site 一致的去重语义）。
    */
-  app.post("/api/submissions", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
+  app.post("/api/submissions", { config: { rateLimit: {
+    max: 5,
+    timeWindow: "1 hour",
+    // 分桶键 = 身份 + IP（C2-F3）：trustProxy=false 时全站共用出口 IP 桶，
+    // 一人投稿 5 次即锁死全站投稿；带身份（含匿名 id）复合分桶后互不影响，
+    // 无身份回退纯 IP。匿名 id 可轮换的残余风险由全局限流与人工审核兜底。
+    keyGenerator: (req) => `${requestIdentityOf(req as never) ?? ""}|${req.ip}`,
+  } } }, async (req, reply) => {
     const body = z.object({
       title: z.string().min(1).max(120),
       url: httpUrl(),

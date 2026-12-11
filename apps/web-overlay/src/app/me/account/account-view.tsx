@@ -97,11 +97,11 @@ export function AccountView() {
     }
     setPwSaving(true)
     try {
-      const res = await changePassword({ currentPassword, newPassword })
+      const res = await changePassword({ email: overview?.user?.email ?? '', currentPassword, newPassword })
       if (!res.ok) {
         toast({
           title: '修改密码失败',
-          description: res.status === 0 ? '无法连接登录服务，请稍后重试' : '当前密码不正确或新密码不符合要求',
+          description: res.status === 0 ? '无法连接登录服务，请稍后重试' : (res.error ?? '当前密码不正确或新密码不符合要求'),
           variant: 'destructive',
         })
         return
@@ -113,7 +113,7 @@ export function AccountView() {
     } finally {
       setPwSaving(false)
     }
-  }, [confirmPassword, currentPassword, newPassword, pwSaving, toast])
+  }, [confirmPassword, currentPassword, newPassword, overview?.user?.email, pwSaving, toast])
   const [diagChecks, setDiagChecks] = useState<DiagnosticCheckItem[] | null>(null)
   const [diagRepaired, setDiagRepaired] = useState(0)
 

@@ -13,7 +13,7 @@ import {
 } from "@navhub/core";
 
 import { privatizeVector, rankItemsWithPrivacy } from "@navhub/core";
-import { parsePagination } from "./shared.ts";
+import { parsePagination, siteVisibleToCaller } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -85,7 +85,8 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const { limit } = parsePagination(q, { defaultLimit: 6, maxLimit: 20 });
 
     const targetSite = await ctx.repo.getSite(siteId);
-    if (!targetSite) {
+    // 可见性闸（C2-F4）：未发布站点不作为平替推理的公开入口。
+    if (!targetSite || !siteVisibleToCaller(ctx, req as never, targetSite)) {
       return sendError(reply, 404, undefined, "站点不存在");
     }
 

@@ -63,4 +63,23 @@ describe("updateUserProfileInfo 邮箱校验（F1）", () => {
     const r = await repo.updateUserProfileInfo(bobId, { email: "not-an-email" });
     expect(r.ok).toBe(false);
   });
+
+  it("C2-F1 残余：credentials: 身份更新裸 UUID 注册行，不产生幻影行", async () => {
+    const r = await repo.updateUserProfileInfo(`credentials:${bobId}`, { username: "bob-renamed" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.user.id).toBe(bobId);
+    expect(r.user.username).toBe("bob-renamed");
+    const phantom = (await repo.raw("SELECT id FROM users WHERE id = ? LIMIT 1", [`credentials:${bobId}`]))[0];
+    expect(phantom).toBeUndefined();
+  });
+
+  it("C2-F1 残余：只存在于 better-auth user 表的邮箱也算占用", async () => {
+    await repo.run(
+      "INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+      ["ba-only-1", "ba-only", "ba-only@example.com", 1, Date.now(), Date.now()],
+    );
+    const r = await repo.updateUserProfileInfo(aliceId, { email: "BA-Only@Example.com" });
+    expect(r).toEqual({ ok: false, reason: "email_taken" });
+  });
 });

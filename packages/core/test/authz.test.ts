@@ -96,8 +96,28 @@ describe("evaluateInstanceRead：个人令牌不得触达实例运维读面（F2
     }
   });
 
-  it("个人令牌读公开目录放行", () => {
-    for (const path of ["/api/sites", "/api/sites/abc", "/api/categories", "/api/plugins", "/api/hotlist"]) {
+  it("C2-F2 残余：前缀清单漏掉的运维读面同样被拒（默认拒绝+白名单）", () => {
+    for (const path of [
+      "/api/storage",
+      "/api/storage/version",
+      "/api/trash",
+      "/api/stats",
+      "/api/plugins/health",
+      "/api/plugins/url-health/summary",
+      "/api/plugins/abc/health",
+      "/api/plugins/abc/url-deep-diagnose",
+      "/api/sites/abc/recommend-alternative",
+    ]) {
+      const d = evaluateInstanceRead({ ownerScoped: true, required: "read", path });
+      expect(d.allowed, path).toBe(false);
+      expect(d.reason).toBe("personal_token_instance_read");
+    }
+    // 方法不符同样不放行：白名单只有 GET 目录读
+    expect(evaluateInstanceRead({ ownerScoped: true, required: "read", method: "POST", path: "/api/sites" }).allowed).toBe(false);
+  });
+
+  it("个人令牌读公开目录白名单放行", () => {
+    for (const path of ["/api/sites", "/api/videos", "/api/videos/abc", "/api/collections/by-id/abc", "/api/docs", "/api/openapi.json"]) {
       expect(evaluateInstanceRead({ ownerScoped: true, required: "read", path }).allowed, path).toBe(true);
     }
   });

@@ -169,6 +169,9 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/me/merge",
   "POST /api/me/notifications/:id/read",
   "POST /api/me/notifications/read-all",
+  // 登录态改密（C2-F9）：只改调用者自己的密码，handler 内 identityTrusted
+  // + me 插件级写守卫（read/favorites 令牌 403），显式 scope=public。
+  "POST /api/me/password",
   "POST /api/me/prune",
   "POST /api/me/sessions/check",
   "POST /api/me/tokens",

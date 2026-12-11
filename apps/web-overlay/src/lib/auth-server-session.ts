@@ -22,6 +22,10 @@ interface ServerSessionUser {
 }
 interface ServerSession {
   user: ServerSessionUser
+  /** 会话治理字段（auth-nh/session 返回）：供管理台布局做吊销核对（C2-F8） */
+  sid: string | null
+  issuedAt: number | null
+  passwordVersion: number | null
 }
 
 // 取中枢 API 根地址：优先 NAVHUB_STORAGE_BASE_URL，其次 NAVHUB_API_BASE_URL，默认本机 8787，并去掉末尾斜杠
@@ -69,7 +73,15 @@ export async function readServerSession(): Promise<ServerSession | null> {
     })
     if (!res.ok) return null
 
-    const data = (await res.json()) as { userId?: unknown; email?: unknown; name?: unknown; provider?: unknown }
+    const data = (await res.json()) as {
+      userId?: unknown
+      email?: unknown
+      name?: unknown
+      provider?: unknown
+      sid?: unknown
+      issuedAt?: unknown
+      passwordVersion?: unknown
+    }
     if (typeof data.userId !== 'string' || !data.userId) return null
 
     return {
@@ -81,6 +93,10 @@ export async function readServerSession(): Promise<ServerSession | null> {
         image: null,
         provider: typeof data.provider === 'string' && data.provider ? data.provider : null,
       },
+      sid: typeof data.sid === 'string' && data.sid ? data.sid : null,
+      issuedAt: typeof data.issuedAt === 'number' && Number.isFinite(data.issuedAt) ? data.issuedAt : null,
+      passwordVersion:
+        typeof data.passwordVersion === 'number' && Number.isFinite(data.passwordVersion) ? data.passwordVersion : null,
     }
   } catch {
     return null

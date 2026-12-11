@@ -218,6 +218,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/me/notifications/:id/read", scope: "public" },
   { method: "POST", path: "/api/me/notifications/read-all", scope: "public" },
   { method: "GET", path: "/api/me/notifications/unread-count", scope: "public" },
+  { method: "POST", path: "/api/me/password", scope: "public" },
   { method: "GET", path: "/api/me/plugins", scope: "public" },
   { method: "PATCH", path: "/api/me/profile", scope: "public" },
   { method: "POST", path: "/api/me/prune", scope: "public" },

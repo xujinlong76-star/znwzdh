@@ -43,6 +43,14 @@ function blobTooLarge(reply: FastifyReply, bytes: number): { bytes: number; maxB
   }
 }
 
+/**
+ * 预设空间只保留个人空间（fullscan-1211 C2-F6）：旧版另有一个对所有人
+ * 发放的「团队空间」预设 + 五名虚构成员（admin@navhub.internal 等），
+ * 名册按调用方隔离存储、加成员不绑定真实账号——用户看到的是假团队、
+ * 假共享。团队空间改为真实共享：自建 team 空间后按已注册用户的
+ * 用户名/邮箱加成员，名册与空间元数据共享存储，被加成员能在自己的
+ * 空间列表里看到该空间并按角色访问。
+ */
 const DEFAULT_WORKSPACES: Workspace[] = [
   {
     id: "ws-personal",
@@ -56,57 +64,6 @@ const DEFAULT_WORKSPACES: Workspace[] = [
     isDefault: true,
     createdAt: 1760000000000,
     updatedAt: 1760000000000,
-  },
-  {
-    id: "ws-team-shared",
-    name: "团队空间",
-    slug: "team-shared",
-    description: "团队成员共享的站点与知识导航",
-    type: "team",
-    role: "maintainer",
-    icon: "users",
-    memberCount: 5,
-    isDefault: false,
-    createdAt: 1760000000000,
-    updatedAt: 1760000000000,
-  },
-];
-
-const DEFAULT_MEMBERS: WorkspaceMember[] = [
-  {
-    userId: "usr-admin",
-    username: "Admin (系统管理员)",
-    role: "owner",
-    joinedAt: 1760000000000,
-    email: "admin@navhub.internal",
-  },
-  {
-    userId: "usr-maintainer",
-    username: "TechLead (架构组)",
-    role: "maintainer",
-    joinedAt: 1760100000000,
-    email: "lead@navhub.internal",
-  },
-  {
-    userId: "usr-member-1",
-    username: "ProductOps (产品运维)",
-    role: "member",
-    joinedAt: 1760200000000,
-    email: "ops@navhub.internal",
-  },
-  {
-    userId: "usr-member-2",
-    username: "FrontendDev (前端研发)",
-    role: "member",
-    joinedAt: 1760300000000,
-    email: "fe@navhub.internal",
-  },
-  {
-    userId: "usr-viewer-1",
-    username: "SecurityAuditor (安全审计员)",
-    role: "viewer",
-    joinedAt: 1760400000000,
-    email: "audit@navhub.internal",
   },
 ];
 
@@ -133,19 +90,80 @@ async function loadCustomWorkspaces(ctx: AppContext, identity: string): Promise<
 }
 
 /**
- * 成员名册的存储键必须带上调用方身份，不能只带空间 id。
- *
- * 旧键 `ws_members:<wsId>` 是全库单行共享的，而 `resolveWorkspaceRole` 对两个预设
- * 空间（`ws-personal`、`ws-team-shared`）无条件发给每个调用方 owner / maintainer——
- * 于是任何登录用户都能改写「别人的个人私有空间」的名册，同名键最后写入者胜出，
- * 读侧再把这份被污染的名单回给所有空间相同的人。自定义空间的 id 随机、且只有创建者
- * 能解析出角色，本来没有这个口；把名册按调用方隔离后，共享写入面整体消失。
- *
- * 代价：历史上通过旧键写进去的名册不再可见（那些行本来就是任意用户越权写出来的），
- * 读不到时回落到 DEFAULT_MEMBERS。
+ * 共享存储键（C2-F6 真实共享）：自定义空间的元数据与名册按空间 id 共享
+ * 存储，写权限由 resolveWorkspaceMeta 的角色判定把关（空间 id 随机、
+ * 非成员解析不出角色 → 404）。旧版按调用方隔离的名册键
+ * （`ws_members:<identity>:<wsId>`）里存的是未绑定真实账号的名单，
+ * 不再读取；个人预设空间名册恒为调用方本人，不落共享键。
  */
-function membersKey(identity: string, wsId: string): string {
-  return `ws_members:${identity}:${wsId}`;
+function sharedMembersKey(wsId: string): string {
+  return `ws_members:shared:${wsId}`;
+}
+function sharedMetaKey(wsId: string): string {
+  return `ws_meta:${wsId}`;
+}
+function sharedIndexKey(userId: string): string {
+  return `ws_shared:${userId}`;
+}
+
+/** 身份别名候选：裸 id 与 credentials:<id> 两种形态都认（与仓储别名口径一致）。 */
+function identityCandidates(identity: string): string[] {
+  const out = new Set<string>([identity]);
+  if (identity.startsWith("credentials:")) out.add(identity.slice("credentials:".length));
+  else if (!identity.includes(":")) out.add(`credentials:${identity}`);
+  return [...out];
+}
+
+interface SharedWorkspaceMeta {
+  workspace: Workspace;
+  ownerIdentity: string;
+}
+
+async function loadSharedMeta(ctx: AppContext, wsId: string): Promise<SharedWorkspaceMeta | null> {
+  const stored = await ctx.repo.getWorkspaceBlob(sharedMetaKey(wsId));
+  if (!stored?.payload) return null;
+  try {
+    const parsed = JSON.parse(stored.payload) as Partial<SharedWorkspaceMeta>;
+    if (parsed.workspace && typeof parsed.ownerIdentity === "string") {
+      return { workspace: parsed.workspace, ownerIdentity: parsed.ownerIdentity };
+    }
+  } catch {
+    // 存量 payload 非法 JSON：按不存在处理（后续写入会覆盖）
+  }
+  return null;
+}
+
+async function loadRoster(ctx: AppContext, wsId: string): Promise<WorkspaceMember[] | null> {
+  const stored = await ctx.repo.getWorkspaceBlob(sharedMembersKey(wsId));
+  if (!stored?.payload) return null;
+  try {
+    const parsed = JSON.parse(stored.payload);
+    if (Array.isArray(parsed)) return parsed as WorkspaceMember[];
+  } catch {
+    // 存量 payload 非法 JSON：按无名册处理（后续写入会覆盖）
+  }
+  return null;
+}
+
+async function loadSharedIndex(ctx: AppContext, identity: string): Promise<string[]> {
+  const ids = new Set<string>();
+  for (const candidate of identityCandidates(identity)) {
+    const stored = await ctx.repo.getWorkspaceBlob(sharedIndexKey(candidate));
+    if (!stored?.payload) continue;
+    try {
+      const parsed = JSON.parse(stored.payload);
+      if (Array.isArray(parsed)) for (const v of parsed) if (typeof v === "string") ids.add(v);
+    } catch {
+      // 索引损坏按空处理：成员仍可经名册判定，列表少一条不误放行
+    }
+  }
+  return [...ids];
+}
+
+async function updateSharedIndex(ctx: AppContext, userId: string, wsId: string, add: boolean): Promise<void> {
+  const current = await loadSharedIndex(ctx, userId);
+  const next = add ? [...new Set([...current, wsId])] : current.filter((id) => id !== wsId);
+  await ctx.repo.saveWorkspaceBlob(sharedIndexKey(userId), JSON.stringify(next));
 }
 
 // 对同一身份的工作空间文档读改写加事务锁，避免两个 API 实例读到相同旧快照后互相覆盖。
@@ -164,35 +182,45 @@ async function withWorkspaceWriteLock<T>(
   });
 }
 
-// 取空间默认成员：团队共享空间用预设名册，其余空间当前用户为 owner
-function defaultMembersForWorkspace(
-  wsId: string,
-  identity: string,
-  createdAt: number,
-): WorkspaceMember[] {
-  if (wsId === "ws-team-shared") return [...DEFAULT_MEMBERS];
+// 个人预设空间名册：恒为调用方本人（真实身份，不编造姓名）
+async function personalMembers(ctx: AppContext, identity: string, createdAt: number): Promise<WorkspaceMember[]> {
+  const user = await ctx.repo.getUser(identity.replace(/^credentials:/, "")).catch(() => null);
   return [
     {
-      userId: identity || "usr-owner",
-      username: "当前用户",
+      userId: user?.id ?? identity,
+      username: user?.username ?? "当前用户",
       role: "owner",
       joinedAt: createdAt,
+      ...(user?.email ? { email: user.email } : {}),
     },
   ];
 }
 
-// 解析空间元数据：预设空间直接取角色，自定义空间按身份查
+// 解析空间元数据：个人预设直接 owner；自定义空间走共享元数据 + 名册判定
 async function resolveWorkspaceMeta(
   ctx: AppContext,
   identity: string,
   wsId: string,
-): Promise<{ role: WorkspaceRole; createdAt: number } | null> {
+): Promise<{ role: WorkspaceRole; createdAt: number; meta: SharedWorkspaceMeta | null } | null> {
   const preset = DEFAULT_WORKSPACES.find((workspace) => workspace.id === wsId);
-  if (preset) return { role: preset.role, createdAt: preset.createdAt };
+  if (preset) return { role: preset.role, createdAt: preset.createdAt, meta: null };
 
-  const custom = await loadCustomWorkspaces(ctx, identity);
-  const found = custom.find((workspace) => workspace.id === wsId);
-  return found ? { role: found.role, createdAt: found.createdAt } : null;
+  const meta = await loadSharedMeta(ctx, wsId);
+  if (!meta) {
+    // 旧数据兼容：共享元数据上线前创建的空间只在创建者列表里——创建者本人
+    // 仍可访问（角色 owner），首次成员写入时补建共享元数据。
+    const custom = await loadCustomWorkspaces(ctx, identity);
+    const found = custom.find((workspace) => workspace.id === wsId);
+    return found ? { role: "owner", createdAt: found.createdAt, meta: null } : null;
+  }
+  const candidates = identityCandidates(identity);
+  if (candidates.includes(meta.ownerIdentity) || identityCandidates(meta.ownerIdentity).some((c) => candidates.includes(c))) {
+    return { role: "owner", createdAt: meta.workspace.createdAt, meta };
+  }
+  const roster = (await loadRoster(ctx, wsId)) ?? [];
+  const member = roster.find((m) => candidates.includes(m.userId));
+  if (!member) return null;
+  return { role: member.role, createdAt: meta.workspace.createdAt, meta };
 }
 
 // 注册工作空间路由：工作空间 CRUD、成员与同步（登录用户）
@@ -214,13 +242,28 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     }
 
     const baseItems = [...DEFAULT_WORKSPACES, ...customWorkspaces];
-    // P1-4A：一条 IN 查询批量取名册，消除逐空间 getWorkspaceBlob 的 N+1
+    // 共享给我的空间（C2-F6）：经共享索引取元数据，角色以名册为准；
+    // 名册里已无本人（被移除但索引未清）时不展示。
+    if (identity) {
+      const ownIds = new Set(baseItems.map((ws) => ws.id));
+      const candidates = identityCandidates(identity);
+      for (const wsId of await loadSharedIndex(ctx, identity)) {
+        if (ownIds.has(wsId)) continue;
+        const meta = await loadSharedMeta(ctx, wsId);
+        if (!meta) continue;
+        const roster = (await loadRoster(ctx, wsId)) ?? [];
+        const member = roster.find((m) => candidates.includes(m.userId));
+        if (!member) continue;
+        baseItems.push({ ...meta.workspace, role: member.role, memberCount: roster.length });
+      }
+    }
+    // 一条 IN 查询批量取共享名册，消除逐空间 getWorkspaceBlob 的 N+1
     const memberBlobs = identity
-      ? await ctx.repo.getWorkspaceBlobs(baseItems.map((ws) => membersKey(identity, ws.id)))
+      ? await ctx.repo.getWorkspaceBlobs(baseItems.map((ws) => sharedMembersKey(ws.id)))
       : new Map<string, { payload: string }>();
     const items = baseItems.map((ws) => {
       if (!identity) return ws;
-      const stored = memberBlobs.get(membersKey(identity, ws.id));
+      const stored = memberBlobs.get(sharedMembersKey(ws.id));
       if (!stored?.payload) return ws;
       try {
         const parsed = JSON.parse(stored.payload);
@@ -296,6 +339,20 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const payloadBytes = Buffer.byteLength(payload);
     if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
     await ctx.repo.saveWorkspaceBlob("workspaces:" + identity, payload);
+    // 共享元数据 + 名册（C2-F6）：成员经名册判定访问，owner 以真实账号落册
+    const ownerUser = await ctx.repo.getUser(identity.replace(/^credentials:/, "")).catch(() => null);
+    const ownerMember: WorkspaceMember = {
+      userId: ownerUser?.id ?? identity,
+      username: ownerUser?.username ?? identity,
+      role: "owner",
+      joinedAt: now,
+      ...(ownerUser?.email ? { email: ownerUser.email } : {}),
+    };
+    await ctx.repo.saveWorkspaceBlob(
+      sharedMetaKey(newWs.id),
+      JSON.stringify({ workspace: newWs, ownerIdentity: ownerMember.userId } satisfies SharedWorkspaceMeta),
+    );
+    await ctx.repo.saveWorkspaceBlob(sharedMembersKey(newWs.id), JSON.stringify([ownerMember]));
 
     await ctx.repo.audit({
       actor: identity || "anonymous",
@@ -367,6 +424,14 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const payloadBytes = Buffer.byteLength(payload);
     if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
     await ctx.repo.saveWorkspaceBlob("workspaces:" + identity, payload);
+    // 同步共享元数据，成员侧列表看到新名称/说明
+    const sharedMeta = await loadSharedMeta(ctx, wsId);
+    if (sharedMeta) {
+      await ctx.repo.saveWorkspaceBlob(
+        sharedMetaKey(wsId),
+        JSON.stringify({ workspace: updated, ownerIdentity: sharedMeta.ownerIdentity } satisfies SharedWorkspaceMeta),
+      );
+    }
 
     await ctx.repo.audit({
       actor: identity || "anonymous",
@@ -415,7 +480,13 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const payloadBytes = Buffer.byteLength(payload);
       if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
       await ctx.repo.saveWorkspaceBlob("workspaces:" + identity, payload);
-      await ctx.repo.saveWorkspaceBlob(membersKey(identity, wsId), "[]");
+      // 清共享面：元数据与名册置空、成员共享索引逐个移除（C2-F6）
+      const roster = (await loadRoster(ctx, wsId)) ?? [];
+      await ctx.repo.saveWorkspaceBlob(sharedMetaKey(wsId), "");
+      await ctx.repo.saveWorkspaceBlob(sharedMembersKey(wsId), "[]");
+      for (const member of roster) {
+        await updateSharedIndex(ctx, member.userId, wsId, false);
+      }
   
       await ctx.repo.audit({
         actor: identity || "anonymous",
@@ -445,17 +516,10 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     if (!meta) return notFound(reply, "工作空间不存在或无权访问");
     const role = meta.role;
 
-    let members = defaultMembersForWorkspace(wsId, identity, meta.createdAt);
-    const customKey = membersKey(identity, wsId);
-    const stored = await ctx.repo.getWorkspaceBlob(customKey);
-    if (stored?.payload) {
-      try {
-        const parsed = JSON.parse(stored.payload);
-        if (Array.isArray(parsed)) members = parsed;
-      } catch {
-        // 显式降级（非静默）：存量 payload 非法 JSON：按空成员表处理（后续写入会覆盖）
-      }
-    }
+    const members =
+      wsId === "ws-personal"
+        ? await personalMembers(ctx, identity, meta.createdAt)
+        : ((await loadRoster(ctx, wsId)) ?? (await personalMembers(ctx, identity, meta.createdAt)));
 
     return {
       ok: true,
@@ -483,13 +547,16 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
           const params = req.params as { id: string };
       const wsId = params.id;
+      if (wsId === "ws-personal") {
+        return sendError(reply, 400, undefined, "个人空间仅本人可见，不支持成员管理；请创建团队空间后再添加成员");
+      }
       const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
       if (!meta) return notFound(reply, "工作空间不存在或无权访问");
       const actorRole = meta.role;
       if (!checkWorkspacePermission(actorRole, "manage_members")) {
         return forbidden(reply, "无权管理该空间成员");
       }
-  
+
       const schema = z.object({
         username: z.string().min(1).max(64),
         role: z.enum(["owner", "maintainer", "member", "viewer"]),
@@ -501,20 +568,19 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
     }
 
-    const customKey = membersKey(identity, wsId);
-    let members = defaultMembersForWorkspace(wsId, identity, meta.createdAt);
-    const stored = await ctx.repo.getWorkspaceBlob(customKey);
-    if (stored?.payload) {
-      try {
-        const parsedList = JSON.parse(stored.payload);
-        if (Array.isArray(parsedList)) members = parsedList;
-      } catch {
-        // 显式降级（非静默）：存量 payload 非法 JSON：按空成员表处理（后续写入会覆盖）
-      }
+    // 成员必须绑定真实注册账号（C2-F6）：按用户名或邮箱解析，未找到直接
+    // 拒绝——不再生成 usr-<随机> 的虚构成员。
+    const targetName = parsed.data.username.trim();
+    const target =
+      (await ctx.repo.findUserByIdentifier(targetName).catch(() => null)) ??
+      (parsed.data.email ? await ctx.repo.findUserByEmail(parsed.data.email).catch(() => null) : null) ??
+      (targetName.includes("@") ? await ctx.repo.findUserByEmail(targetName).catch(() => null) : null);
+    if (!target) {
+      return sendError(reply, 400, undefined, "未找到该用户：请填写已注册用户的用户名或邮箱");
     }
 
-    const targetUser = parsed.data.username.trim();
-    const existingIdx = members.findIndex((m) => m.username.toLowerCase() === targetUser.toLowerCase());
+    let members = (await loadRoster(ctx, wsId)) ?? (await personalMembers(ctx, identity, meta.createdAt));
+    const existingIdx = members.findIndex((m) => m.userId === target.id);
     const now = Date.now();
 
     if (existingIdx >= 0 && members[existingIdx]!.role === "owner") {
@@ -528,14 +594,15 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       members[existingIdx] = {
         ...members[existingIdx]!,
         role: parsed.data.role as WorkspaceRole,
-        email: parsed.data.email ?? members[existingIdx]!.email,
+        username: target.username,
+        email: target.email ?? members[existingIdx]!.email,
       };
     } else {
       members.push({
-        userId: `usr-${now}-${randomBytes(4).toString("hex")}`,
-        username: targetUser,
+        userId: target.id,
+        username: target.username,
         role: parsed.data.role as WorkspaceRole,
-        email: parsed.data.email,
+        ...(target.email ? { email: target.email } : {}),
         joinedAt: now,
       });
     }
@@ -543,14 +610,25 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const payload = JSON.stringify(members);
     const payloadBytes = Buffer.byteLength(payload);
     if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
-    await ctx.repo.saveWorkspaceBlob(customKey, payload);
+    await ctx.repo.saveWorkspaceBlob(sharedMembersKey(wsId), payload);
+    // 旧空间首次成员写入时补建共享元数据（resolveWorkspaceMeta 的兼容分支）
+    if (!meta.meta) {
+      const own = (await loadCustomWorkspaces(ctx, identity)).find((w) => w.id === wsId);
+      if (own) {
+        await ctx.repo.saveWorkspaceBlob(
+          sharedMetaKey(wsId),
+          JSON.stringify({ workspace: own, ownerIdentity: identity.replace(/^credentials:/, "") } satisfies SharedWorkspaceMeta),
+        );
+      }
+    }
+    await updateSharedIndex(ctx, target.id, wsId, true);
 
     await ctx.repo.audit({
       actor: identity || "anonymous",
       actorKind: "user",
       action: "workspace:member_update",
       target: wsId,
-      diff: { username: targetUser, role: parsed.data.role },
+      diff: { username: target.username, userId: target.id, role: parsed.data.role },
       ip: req.ip,
     });
 
@@ -571,35 +649,29 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
           const params = req.params as { id: string; userId: string };
       const { id: wsId, userId } = params;
+      if (wsId === "ws-personal") {
+        return sendError(reply, 400, undefined, "个人空间仅本人可见，不支持成员管理");
+      }
       const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
       if (!meta) return notFound(reply, "工作空间不存在或无权访问");
       const actorRole = meta.role;
       if (!checkWorkspacePermission(actorRole, "manage_members")) {
         return forbidden(reply, "无权管理该空间成员");
       }
-  
-      const customKey = membersKey(identity, wsId);
-      let members = defaultMembersForWorkspace(wsId, identity, meta.createdAt);
-      const stored = await ctx.repo.getWorkspaceBlob(customKey);
-      if (stored?.payload) {
-        try {
-          const parsedList = JSON.parse(stored.payload);
-          if (Array.isArray(parsedList)) members = parsedList;
-        } catch {
-          // 显式降级（非静默）：存量 payload 非法 JSON：按空成员表处理（后续写入会覆盖）
-        }
-      }
-  
+
+      let members = (await loadRoster(ctx, wsId)) ?? (await personalMembers(ctx, identity, meta.createdAt));
+
       const targetMember = members.find((m) => m.userId === userId);
       if (targetMember?.role === "owner") {
         return sendError(reply, 400, undefined, "空间所有者 (Owner) 不可被移除");
       }
-  
+
       members = members.filter((m) => m.userId !== userId);
       const payload = JSON.stringify(members);
       const payloadBytes = Buffer.byteLength(payload);
       if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
-      await ctx.repo.saveWorkspaceBlob(customKey, payload);
+      await ctx.repo.saveWorkspaceBlob(sharedMembersKey(wsId), payload);
+      await updateSharedIndex(ctx, userId, wsId, false);
   
       await ctx.repo.audit({
         actor: identity || "anonymous",

@@ -816,6 +816,7 @@ export async function buildServer(ctx: AppContext) {
             ownerScoped: Boolean(auth.ownerIdentity),
             required: required as AuthzRequirement,
             path: req.url,
+            method: req.method,
           });
           if (!openDecision.allowed) {
             void ctx.repo
@@ -831,6 +832,30 @@ export async function buildServer(ctx: AppContext) {
                 // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
               });
             reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
+            return;
+          }
+          // 开放模式同等适用实例读面守卫（C2-F2 残余：此前开放模式个人
+          // 令牌分支只拦写、不拦读，read 档可读全部运维面）。
+          const openReadDecision = evaluateInstanceRead({
+            ownerScoped: Boolean(auth.ownerIdentity),
+            required: required as AuthzRequirement,
+            path: req.url,
+            method: req.method,
+          });
+          if (!openReadDecision.allowed) {
+            void ctx.repo
+              .audit({
+                ip: req.ip,
+                actor: auth.actor,
+                actorKind: "user",
+                action: "auth.personal_token_instance_read",
+                target: openRecord.id,
+                diff: { path: req.url, required },
+              })
+              .catch(() => {
+                // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+              });
+            reply.send(sendError(reply, 403, undefined, "个人令牌只能读取公开目录数据，管理台与运维数据需要管理员凭据"));
             return;
           }
           void ctx.repo.touchApiToken(openRecord.id).catch(() => {
@@ -961,6 +986,7 @@ export async function buildServer(ctx: AppContext) {
       ownerScoped: Boolean(auth.ownerIdentity),
       required: required as AuthzRequirement,
       path: req.url,
+      method: req.method,
     });
     if (!instanceWrite.allowed) {
       void auditAuthFailure(
@@ -978,6 +1004,7 @@ export async function buildServer(ctx: AppContext) {
       ownerScoped: Boolean(auth.ownerIdentity),
       required: required as AuthzRequirement,
       path: req.url,
+      method: req.method,
     });
     if (!instanceRead.allowed) {
       void auditAuthFailure(

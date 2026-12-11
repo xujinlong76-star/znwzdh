@@ -54,6 +54,28 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export const PERSONAL_TOKEN_WRITE_ROUTES: readonly string[] = [];
 
 /**
+ * 个人令牌 read 档可触达的读路由白名单（fullscan-1211 C2-F2 残余）：
+ * 只含公开目录类读面（站点/视频目录、专题详情、API 文档）。scope=read
+ * 的其余路由（管理台仪表盘、审计、任务、指标、存储、回收站、插件
+ * 健康巡检、待审队列等）是实例运维面，个人令牌一律拒绝——默认拒绝 +
+ * 白名单，新增 read 路由不会因漏登记前缀而被个人令牌读走。
+ */
+export const PERSONAL_TOKEN_READ_ROUTES: readonly string[] = [
+  "GET /api/sites",
+  "GET /api/videos",
+  "GET /api/videos/:id",
+  "GET /api/collections/by-id/:id",
+  "GET /api/docs",
+  "GET /api/openapi.json",
+];
+
+/** 个人令牌 read 是否允许落在该（方法, 路径）上（白名单按段匹配）。 */
+export function isPersonalTokenReadRoute(method: string, pathname: string): boolean {
+  if (!pathname.startsWith("/")) return false;
+  return PERSONAL_TOKEN_READ_ROUTES.some((key) => routeMatches(key, method.toUpperCase(), pathname));
+}
+
+/**
  * 声明为 public、但实际会改**共享实例数据**的路由（匿名写面审计账本）。
  *
  * 与 `PERSONAL_TOKEN_WRITE_ROUTES` 不是一类东西：账本里的路由匿名即可调用，

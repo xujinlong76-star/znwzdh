@@ -6,7 +6,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { FavoriteFolderNotOwnedError } from "@navhub/store";
-import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
+import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, siteVisibleToCaller, userDomainWriteAllowed } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 
 import type { AppContext } from "../context.ts";
@@ -125,7 +125,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const body = favoriteInput.safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const site = await ctx.repo.getSite(body.data.siteId);
-    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
+    // 可见性闸（C2-F4）：未发布站点不得被收藏（否则投稿者可提前探知
+    // 审核中站点并在收藏列表读回其标题/URL）。
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) { return sendError(reply, 404, undefined, "站点不存在"); }
     const added = await ctx.repo.addFavorite({
       userId: canonical,
       siteId: body.data.siteId,

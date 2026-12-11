@@ -246,6 +246,22 @@ describe("每日简报组版", () => {
     expect(body.watch).toBeNull();
   });
 
+  it("源缓存超过 48 小时未刷新时整源不进简报精选（A11 知乎旧缓存连日重复）", async () => {
+    const { assembleBriefPayload, isBriefSourceFresh } = await import("../src/brief/brief.ts");
+    const now = Date.now();
+    expect(isBriefSourceFresh(now - 47 * 3600_000, now)).toBe(true);
+    expect(isBriefSourceFresh(now - 49 * 3600_000, now)).toBe(false);
+    expect(isBriefSourceFresh(0, now)).toBe(false);
+
+    // 把 weibo 条目的 fetchedAt 拨回 72 小时前（模拟源长期抓取失败）
+    await ctx.repo.run("UPDATE hotlist_entries SET fetched_at = ? WHERE source = 'weibo'", [now - 72 * 3600_000]);
+    const payload = await assembleBriefPayload(ctx, new Date(now));
+    expect(payload.hotPicks.some((p) => p.source === "weibo")).toBe(false);
+    expect(payload.hotPicks.length).toBeGreaterThan(0);
+    // 恢复新鲜度，后续用例不受影响
+    await ctx.repo.run("UPDATE hotlist_entries SET fetched_at = ? WHERE source = 'weibo'", [now]);
+  });
+
   it("简报落库后重复请求不重生成（generatedAt 不变）", async () => {
     const first = (await app.inject({ method: "GET", url: "/api/brief/today" })).json();
     const second = (await app.inject({ method: "GET", url: "/api/brief/today" })).json();

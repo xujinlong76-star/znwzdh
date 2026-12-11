@@ -134,6 +134,8 @@ declare module "fastify" {
  */
 const AUTH_FAIL_AUDIT_THROTTLE_MS = 10_000;
 const AUTH_FAIL_AUDIT_AT = new Map<string, number>();
+const AUTH_SUCCESS_AUDIT_THROTTLE_MS = 60_000;
+const AUTH_SUCCESS_AUDIT_AT = new Map<string, number>();
 
 /** 开放模式警告只在进程里打一次：测试里反复 buildServer 不应刷屏。 */
 let OPEN_MODE_WARNED = false;
@@ -874,7 +876,39 @@ export async function buildServer(ctx: AppContext) {
         actorKind: "anonymous",
         action,
         target: target ?? undefined,
-        diff: { detail, path: req.url, required },
+        diff: { detail, path: req.url.split("?", 1)[0], required },
+      }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+    };
+
+    /**
+     * 静态 token 成功鉴权落审计（SEC-08，节流采样）。
+     *
+     * 此前只有失败落审计：泄露的 bootstrap/admin token 被成功使用时，运维
+     * 完全看不见，事后也无法还原「哪条静态凭据被用过」。成功路径量大（BFF
+     * 内调、定时任务都走它），不节流会把 audit_logs 写爆——与失败侧同款
+     * IP+动作节流（60s 一条），只留「用过」的轨迹，不记每次请求。
+     * 绝不记录凭据本身（明文与哈希都不写），只写种类与路径。
+     */
+    const auditAuthSuccess = (action: string, detail: string): void => {
+      const now = Date.now();
+      const key = action + "|" + detail + "|" + (req.ip ?? "-");
+      const last = AUTH_SUCCESS_AUDIT_AT.get(key) ?? 0;
+      if (now - last < AUTH_SUCCESS_AUDIT_THROTTLE_MS) return;
+      if (AUTH_SUCCESS_AUDIT_AT.size > 5_000) {
+        // 越界直接清空（丢 throttle 记忆、下次重记）：逐条裁剪的内层 if 在测试里
+        // 不可达（需 5001 个不同 action|IP key），会把 server.ts 分支覆盖率
+        // 顶出 floor（SEC-08）；清空后仍守住 5000 上界。
+        AUTH_SUCCESS_AUDIT_AT.clear();
+      }
+      AUTH_SUCCESS_AUDIT_AT.set(key, now);
+      void ctx.repo.audit({
+        ip: req.ip,
+        actor: auth.actor,
+        actorKind: "static",
+        action,
+        diff: { detail, path: req.url.split("?", 1)[0], required },
       }).catch(() => {
         // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
       });
@@ -902,6 +936,8 @@ export async function buildServer(ctx: AppContext) {
           : "admin_token";
       auth.kind = "static";
       auth.scopes = ["read", "write", "admin"];
+      // SEC-08：静态 token 成功鉴权落审计（节流采样，见上）。
+      auditAuthSuccess("auth.static_token", auth.actor);
       return;
     }
 

@@ -12,6 +12,7 @@ import {
   LEGACY_PREFIX,
   isLegacyExpired,
   isLegacyHash,
+  readSessionGovernance,
   rehashToModern,
   sameIdentity,
   verifyBridged,
@@ -104,5 +105,26 @@ describe("防串号：sameIdentity 复用 secureEqual 常量时间比较", () =>
   it("非字符串/缺失一律 false", () => {
     expect(sameIdentity(null, "user-123")).toBe(false);
     expect(sameIdentity("user-123", undefined)).toBe(false);
+  });
+});
+
+describe("readSessionGovernance：30 天绝对上限（SEC-07）", () => {
+  const base = (issuedAt: number | null, createdAt: number | null = Date.now() - 1_000) => ({
+    user: { id: "u1", email: "a@b.c", name: "A", passwordVersion: 0 },
+    session: { sid: "s1", issuedAt, createdAt },
+  });
+  it("29 天仍有效", () => {
+    expect(readSessionGovernance(base(Date.now() - 29 * 86_400_000), "u1")).not.toBeNull();
+  });
+  it("达到 30 天即失效", () => {
+    expect(readSessionGovernance(base(Date.now() - 30 * 86_400_000), "u1")).toBeNull();
+  });
+  it("旧会话缺 issuedAt 时使用不滑动的 createdAt 计算绝对年龄", () => {
+    expect(readSessionGovernance(base(null, Date.now() - 29 * 86_400_000), "u1")).not.toBeNull();
+    expect(readSessionGovernance(base(null, Date.now() - 31 * 86_400_000), "u1")).toBeNull();
+  });
+  it("issuedAt 与 createdAt 都缺失或未来时间异常时 fail-closed", () => {
+    expect(readSessionGovernance(base(null, null), "u1")).toBeNull();
+    expect(readSessionGovernance(base(Date.now() + 10 * 60_000), "u1")).toBeNull();
   });
 });

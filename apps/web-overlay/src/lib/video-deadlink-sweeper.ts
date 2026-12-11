@@ -9,10 +9,15 @@ import {
   type HealthSweepCoverage,
 } from '@/lib/video-health-cursor'
 
-/** B 站业务码回包（只取判定需要的两个字段；其余字段按需扩展） */
+/** B 站业务码回包（只取判定需要的字段；其余字段按需扩展） */
 interface BiliApiResponse {
   code: number
   message?: string
+  data?: {
+    cid?: number
+    duration?: number
+    pages?: Array<{ cid?: number }>
+  }
 }
 
 /** safeFetch 返回的是字节体（无 .json()），B 站业务码判定前先解码 */

@@ -895,16 +895,22 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       let prevWord = ''
       let braceDepth = 0
       const exprStack: Array<{ depth: number; ret: St }> = []
+      const jsxStack: Array<{ name: string; from: St }> = []
       let tagNamePhase = false
+      let tagName = ''
+      let tagClosing = false
+      let tagFrom: St = 'code'
+      let tagPrevChar = ''
       const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
       const regexAllowed = (): boolean =>
-        prevSig === '' || '(,=:[]!&|?{};+-*%^~<>'.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
+        prevSig === '' || prevSig === '=>' || '(,=:!&|?{};+-*%^~<>['.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
       const tagAllowed = (): boolean =>
-        prevSig === '' || '(,=:!&|?{;'.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
+        prevSig === '' || prevSig === '=>' || '(,=:!&|?{;['.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
       const updSig = (c: string) => {
         if (/\s/.test(c)) return
         // 后缀 ++/-- 后是值语境：其后 / 是除法不是正则（b++ / c、arr[0]++ / c 误判修正）
         if ((c === '+' || c === '-') && prevSig === c && /[\w$)\]]/.test(prevPrevSig)) prevSig = ')'
+        else if (c === '>' && prevSig === '=') { prevPrevSig = prevSig; prevSig = '=>' }
         else { prevPrevSig = prevSig; prevSig = c }
         prevWord = /[\w$]/.test(c) ? prevWord + c : ''
       }
@@ -914,7 +920,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         if (state === 'jsxText') {
           // JSX 文本：引号/注释符均为字面文本；< 起标签、{ 起表达式
           if (c === '<' && (/[A-Za-z]/.test(n) || (n === '/' && /[A-Za-z>]/.test(text[i + 2] ?? '')) || n === '>')) {
-            state = 'jsxTag'; tagNamePhase = true; out.push(c); i++; continue
+            state = 'jsxTag'; tagNamePhase = true; tagName = ''; tagClosing = n === '/'; tagFrom = 'jsxText'; tagPrevChar = ''; out.push(c); i++; continue
           }
           if (c === '{') { exprStack.push({ depth: braceDepth, ret: 'jsxText' }); braceDepth++; state = 'code'; out.push(c); updSig(c); i++; continue }
           out.push(c); i++; continue
@@ -923,18 +929,34 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           if (c === '"' || c === "'") { strReturn = 'jsxTag'; state = c === '"' ? 'dq' : 'sq'; out.push(c); i++; continue }
           if (c === '{') { exprStack.push({ depth: braceDepth, ret: 'jsxTag' }); braceDepth++; state = 'code'; out.push(c); updSig(c); i++; continue }
           if (tagNamePhase) {
-            if (/[A-Za-z0-9._-]/.test(c)) { out.push(c); i++; continue }
+            if (/[A-Za-z0-9._-]/.test(c)) { tagName += c; out.push(c); i++; continue }
             tagNamePhase = false
-            if (c === ',') { state = 'code'; out.push(c); updSig(c); i++; continue } // 泛型 <T,> 非标签
+            // 泛型回退：<T,> / <T extends X> / <Array<string>> / <T = string> 非标签
+            if (c === ',' || c === '<' || c === '=' || /^[A-Za-z_$][\w$]*/.exec(text.slice(i, i + 8))?.[0] === 'extends') {
+              state = 'code'; out.push(c); updSig(c); i++; continue
+            }
           }
-          if (c === '>') { state = 'jsxText'; out.push(c); i++; continue }
+          if (c === '>') {
+            if (tagPrevChar === '/') {
+              state = tagFrom === 'code' || jsxStack.length === 0 ? 'code' : 'jsxText'
+            } else if (tagClosing) {
+              const popped = jsxStack.pop()
+              state = popped && popped.from === 'code' ? 'code' : jsxStack.length === 0 ? 'code' : 'jsxText'
+            } else {
+              jsxStack.push({ name: tagName, from: tagFrom })
+              state = 'jsxText'
+            }
+            tagPrevChar = ''
+            out.push(c); i++; continue
+          }
+          if (!/\s/.test(c)) tagPrevChar = c
           out.push(c); i++; continue
         }
         if (state === 'code') {
           if (c === '/' && n === '/') { state = 'line'; out.push('  '); i += 2; continue }
           if (c === '/' && n === '*') { state = 'block'; out.push('  '); i += 2; continue }
           if (isTsx && c === '<' && (/[A-Za-z]/.test(n) || n === '>' || (n === '/' && /[A-Za-z>]/.test(text[i + 2] ?? ''))) && tagAllowed()) {
-            state = 'jsxTag'; tagNamePhase = true; out.push(c); i++; continue
+            state = 'jsxTag'; tagNamePhase = true; tagName = ''; tagClosing = n === '/'; tagFrom = 'code'; tagPrevChar = ''; out.push(c); i++; continue
           }
           if (c === '/' && n === '>') { out.push('/>'); prevSig = '>'; prevWord = ''; i += 2; continue }
           if (c === '/' && regexAllowed()) { state = 'regex'; out.push(c); prevSig = '/'; prevWord = ''; i++; continue }
@@ -1174,8 +1196,13 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         let scanState: SSt = 'code'
         let strRet: SSt = 'code'
         const exprStack: Array<{ depth: number; ret: SSt }> = []
+        const jsxStack: Array<{ name: string; from: SSt }> = []
         let braceDepth = 0
         let tagNamePhase = false
+        let tagName = ''
+        let tagClosing = false
+        let tagFrom: SSt = 'code'
+        let tagPrevChar = ''
         let sig = ''
         let sigPrev = ''
         let sigWord = ''
@@ -1183,6 +1210,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         const updSig2 = (c: string) => {
           if (/\s/.test(c)) return
           if ((c === '+' || c === '-') && sig === c && /[\w$)\]]/.test(sigPrev)) sig = ')'
+          else if (c === '>' && sig === '=') { sigPrev = sig; sig = '=>' }
           else { sigPrev = sig; sig = c }
           sigWord = /[\w$]/.test(c) ? sigWord + c : ''
         }
@@ -1209,7 +1237,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           }
           if (scanState === 'jsxText') {
             if (ch0 === '<' && (/[A-Za-z]/.test(text[i + 1] ?? '') || (text[i + 1] === '/' && /[A-Za-z>]/.test(text[i + 2] ?? '')) || text[i + 1] === '>')) {
-              scanState = 'jsxTag'; tagNamePhase = true; continue
+              scanState = 'jsxTag'; tagNamePhase = true; tagName = ''; tagClosing = text[i + 1] === '/'; tagFrom = 'jsxText'; tagPrevChar = ''; continue
             }
             if (ch0 === '{') { exprStack.push({ depth: braceDepth, ret: 'jsxText' }); braceDepth++; scanState = 'code'; updSig2(ch0); continue }
             continue
@@ -1218,22 +1246,37 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             if (ch0 === '"' || ch0 === "'") { strRet = 'jsxTag'; scanState = ch0 === '"' ? 'dq' : 'sq'; continue }
             if (ch0 === '{') { exprStack.push({ depth: braceDepth, ret: 'jsxTag' }); braceDepth++; scanState = 'code'; updSig2(ch0); continue }
             if (tagNamePhase) {
-              if (/[A-Za-z0-9._-]/.test(ch0)) continue
+              if (/[A-Za-z0-9._-]/.test(ch0)) { tagName += ch0; continue }
               tagNamePhase = false
-              if (ch0 === ',') { scanState = 'code'; updSig2(ch0); continue } // 泛型 <T,> 非标签
+              if (ch0 === ',' || ch0 === '<' || ch0 === '=' || /^[A-Za-z_$][\w$]*/.exec(text.slice(i, i + 8))?.[0] === 'extends') {
+                scanState = 'code'; updSig2(ch0); continue
+              }
             }
-            if (ch0 === '>') { scanState = 'jsxText'; continue }
+            if (ch0 === '>') {
+              if (tagPrevChar === '/') {
+                scanState = tagFrom === 'code' || jsxStack.length === 0 ? 'code' : 'jsxText'
+              } else if (tagClosing) {
+                const popped = jsxStack.pop()
+                scanState = popped && popped.from === 'code' ? 'code' : jsxStack.length === 0 ? 'code' : 'jsxText'
+              } else {
+                jsxStack.push({ name: tagName, from: tagFrom })
+                scanState = 'jsxText'
+              }
+              tagPrevChar = ''
+              continue
+            }
+            if (!/\s/.test(ch0)) tagPrevChar = ch0
             continue
           }
           // code 态
           if (ch0 === "'" && !(/[A-Za-z]/.test(text[i - 1] ?? '') && /[A-Za-z]/.test(text[i + 1] ?? ''))) { strRet = 'code'; scanState = 'sq'; continue }
           if (ch0 === '"') { strRet = 'code'; scanState = 'dq'; continue }
           if (ch0 === '`') { scanState = 'tpl'; continue }
-          if (isTsx && ch0 === '<' && (/[A-Za-z]/.test(text[i + 1] ?? '') || text[i + 1] === '>' || (text[i + 1] === '/' && /[A-Za-z>]/.test(text[i + 2] ?? ''))) && (sig === '' || '(,=:!&|?{;'.includes(sig) || REGEX_WORDS.has(sigWord))) {
-            scanState = 'jsxTag'; tagNamePhase = true; continue
+          if (isTsx && ch0 === '<' && (/[A-Za-z]/.test(text[i + 1] ?? '') || text[i + 1] === '>' || (text[i + 1] === '/' && /[A-Za-z>]/.test(text[i + 2] ?? ''))) && (sig === '' || sig === '=>' || '(,=:!&|?{;['.includes(sig) || REGEX_WORDS.has(sigWord))) {
+            scanState = 'jsxTag'; tagNamePhase = true; tagName = ''; tagClosing = text[i + 1] === '/'; tagFrom = 'code'; tagPrevChar = ''; continue
           }
           if (ch0 === '/' && text[i + 1] === '>') { sig = '>'; sigWord = ''; i++; continue }
-          if (ch0 === '/' && (sig === '' || '(,=:[]!&|?{};+-*%^~<>'.includes(sig) || REGEX_WORDS.has(sigWord))) { scanState = 'regex'; continue }
+          if (ch0 === '/' && (sig === '' || '(,=:!&|?{};+-*%^~<>['.includes(sig) || REGEX_WORDS.has(sigWord))) { scanState = 'regex'; continue }
           if (ch0 === '{') braceDepth++
           else if (ch0 === '}') {
             braceDepth--
@@ -1314,7 +1357,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                     const beforeWord = wm ? beforeParen.slice(0, wm.index) : beforeParen
                     const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
                     const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
-                    if (word === 'catch' || wordBefore === 'function' || (word !== '' && '{,}'.includes(sigBefore))) destructureHit = true
+                    if (word === 'catch' || wordBefore === 'function' || (word !== '' && (sigBefore === '{' || sigBefore === ',') && !['if', 'while', 'switch', 'for', 'with'].includes(word))) destructureHit = true
                   }
                   break
                 }
@@ -1354,7 +1397,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                         word === 'catch' ||
                         wordBefore === 'function' ||
                         (c2 === '=' && (sigBefore === '' || '(,=:!&|?{;'.includes(sigBefore))) ||
-                        (word !== '' && '{,}'.includes(sigBefore))
+                        (word !== '' && (sigBefore === '{' || sigBefore === ',') && !['if', 'while', 'switch', 'for', 'with'].includes(word))
                       ) destructureHit = true
                     }
                   }
@@ -1371,10 +1414,16 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                   else if (c0 === '(') { if (bd === 0) { isTarget = false; break } bd-- }
                   else if (c0 === '[') {
                     if (bd === 0) {
-                      // 计算键位：[ 前为 { 或 , 且配对 ] 后为 :
+                      // 计算键位：[ 前为 { 或 , 且该 [ 配平后的 ] 后为 :
                       let r0 = q0 - 1
                       while (r0 >= 0 && /\s/.test(text[r0]!)) r0--
-                      let r1 = j + 1
+                      let dd = 0
+                      let r1 = q0
+                      for (; r1 < text.length; r1++) {
+                        if (text[r1] === '[') dd++
+                        else if (text[r1] === ']') { dd--; if (dd === 0) break }
+                      }
+                      r1++
                       while (r1 < text.length && /\s/.test(text[r1]!)) r1++
                       isTarget = !(text[r1] === ':' && (text[r0] === '{' || text[r0] === ','))
                       break
@@ -1393,7 +1442,26 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           let prefixOp: string | null = null
           if (!opMatch) {
             const before = text.slice(Math.max(0, i - 400), i)
-            const opIdx = Math.max(before.lastIndexOf('++'), before.lastIndexOf('--'))
+            // 候选算子逐个回退：跳过字符串内的 ++/--（++f("++")[k]）
+            const opCandidates: number[] = []
+            for (let s0 = 0; s0 + 1 < before.length; s0++) {
+              if ((before[s0] === '+' && before[s0 + 1] === '+') || (before[s0] === '-' && before[s0 + 1] === '-')) opCandidates.push(s0)
+            }
+            const inStringAt = (pos: number): boolean => {
+              let ss: '' | "'" | '"' | '`' = ''
+              for (let s0 = 0; s0 < pos; s0++) {
+                const ch = before[s0]!
+                if (ss) {
+                  if (ch === '\\') s0++
+                  else if (ch === ss) ss = ''
+                } else if (ch === "'" || ch === '"' || ch === '`') ss = ch
+              }
+              return ss !== ''
+            }
+            let opIdx = -1
+            for (let ci = opCandidates.length - 1; ci >= 0; ci--) {
+              if (!inStringAt(opCandidates[ci]!)) { opIdx = opCandidates[ci]!; break }
+            }
             if (opIdx >= 0) {
               let q = opIdx + 2
               const skipWs = () => { while (q < before.length && /\s/.test(before[q]!)) q++ }

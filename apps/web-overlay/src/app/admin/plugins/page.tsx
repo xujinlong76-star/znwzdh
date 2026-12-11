@@ -588,7 +588,7 @@ export default function AdminPluginsPage() {
     if (action === 'hide' && !confirm(`确定要隐藏「${review.pluginName}」的这条评价吗？隐藏后不再计入公开评分与评价列表。`)) {
       return
     }
-    const note = reviewNoteDrafts[review.id]?.trim()
+    const note = (Object.hasOwn(reviewNoteDrafts, review.id) ? reviewNoteDrafts[review.id] : undefined)?.trim()
     const key = `review:${review.id}:${action}`
     setRowBusyKey(key, action === 'hide' ? '隐藏中…' : '恢复中…')
     try {
@@ -1582,7 +1582,7 @@ export default function AdminPluginsPage() {
                       {review.status !== 'hidden' && (
                         <input
                           aria-label={`隐藏「${review.pluginName}」这条评价的理由`}
-                          value={reviewNoteDrafts[review.id] ?? ''}
+                          value={(Object.hasOwn(reviewNoteDrafts, review.id) ? reviewNoteDrafts[review.id] : undefined) ?? ''}
                           onChange={(e) => setReviewNoteDrafts((prev) => ({ ...prev, [review.id]: e.target.value }))}
                           placeholder="隐藏理由（可选，留痕用）"
                           maxLength={200}

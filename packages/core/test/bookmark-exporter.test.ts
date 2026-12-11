@@ -134,7 +134,7 @@ describe("exportNavHubBackup / validateNavHubBackup", () => {
     expect(parsed.generator).toContain("Sovereign Backup Engine");
     expect(parsed.stats).toEqual({
       categoryCount: 2, siteCount: 1, relationCount: 0, tagCount: 0,
-      collectionCount: 0, pluginCount: 0, systemStateCount: 0,
+      collectionCount: 0, pluginCount: 0, systemStateCount: 0, pluginTapCount: 0,
     });
     expect(parsed.categories[0].slug).toBe("dev-tools");
     expect(parsed.categories[1].slug).toBe("c2");

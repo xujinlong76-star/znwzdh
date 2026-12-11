@@ -125,7 +125,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
       categories: 2, sites: 1,
       domains: {
         relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
-        plugins: 0, pluginVersions: 0, systemStates: 0,
+        plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
         skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
       },
     });
@@ -188,7 +188,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
       categories: 1, sites: 1,
       domains: {
         relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
-        plugins: 0, pluginVersions: 0, systemStates: 0,
+        plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
         skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
       },
     });
@@ -235,7 +235,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
         categories: 1, sites: 1,
         domains: {
           relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
-          plugins: 0, pluginVersions: 0, systemStates: 0,
+          plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
           skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
         },
       });

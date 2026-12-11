@@ -74,10 +74,13 @@ const KIND_CONFIG: Record<
   { label: string; desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   // 有意不设入口的 kind（第 33 轮 F3 登记）：plugin_tap_sync 需 tapId，
-  // 走订阅源专用面 POST /api/plugins/taps/:id/sync；crawl_moderate 需
-  // 候选上下文，由采集管线内部入队；plugin_audit 需 slug/urls 且通用
-  // 入队面已拒绝该 kind（第 34 轮 F5），走体检专用面
-  // POST /api/plugins/url-health/jobs。任务行仍按 cfg?.label ?? kind 渲染。
+  // 走订阅源专用面 POST /api/plugins/taps/:id/sync；crawl_moderate 的
+  // schema 是严格空对象、裸入队技术上可跑，但已有采集运维专用手动
+  // 触发面（crawl-operations），不在此重复设入口；plugin_audit 需
+  // slug/urls 且通用入队面已拒绝该 kind（第 34 轮 F5），走体检专用面
+  // POST /api/plugins/url-health/jobs；favorite_ask_backfill 需 userId，
+  // 由问答检索按需自动入队，管理台无按用户裸触发的正规面。任务行
+  // 仍按 cfg?.label ?? kind 渲染。
   health_check: {
     label: '健康巡检',
     desc: '基于 Weibull 寿命衰减模型，优先巡检老旧及高危失效站点',
@@ -186,11 +189,6 @@ const KIND_CONFIG: Record<
   search_ctr_aggregate: {
     label: 'CTR 先验聚合',
     desc: '聚合搜索点击与曝光为 query→site 先验分（只存聚合计数）',
-    icon: Activity,
-  },
-  favorite_ask_backfill: {
-    label: '收藏向量回填',
-    desc: '补齐问问我的收藏缺失或过期的收藏向量',
     icon: Activity,
   },
   screenshot_capture: {
@@ -454,6 +452,8 @@ export default function AdminJobsPage() {
     try {
       await hubSend('/api/hub/jobs', 'POST', {
         kind: 'data_retention',
+        // apply:true 属 admin 档破坏性任务，后端强制 confirm:true（第 34 轮 R3）
+        confirm: true,
         payload: { mode: 'rollup', apply: true, maxDays: 30, telemetryDays },
       })
       setRetentionPreview(null)

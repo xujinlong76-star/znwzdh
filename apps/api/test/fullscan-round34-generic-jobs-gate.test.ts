@@ -76,4 +76,41 @@ describe("第34轮 F3 管理台入口与 admin 门槛对齐", () => {
     expect(body).toContain("plugin_audit");
     expect(body).toContain("/api/plugins/url-health/jobs");
   });
+
+  it("R3：favorite_ask_backfill 无裸入口（需 userId，自动入队），applyRetention 带 confirm", () => {
+    const start = page.indexOf("const KIND_CONFIG");
+    const body = page.slice(start, page.indexOf("const STATUS_MAP", start));
+    expect(body).not.toMatch(/^  favorite_ask_backfill: \{$/m);
+    expect(body).toContain("favorite_ask_backfill");
+    const applyAt = page.indexOf("const applyRetention");
+    expect(applyAt).toBeGreaterThan(-1);
+    const applyBlock = page.slice(applyAt, applyAt + 1200);
+    expect(applyBlock).toContain("confirm: true");
+  });
+
+  it("R4：crawl_moderate 排除理由写真实依据（采集运维专用触发面）", () => {
+    const start = page.indexOf("const KIND_CONFIG");
+    const body = page.slice(start, page.indexOf("const STATUS_MAP", start));
+    expect(body).toContain("crawl_moderate");
+    expect(body).toContain("采集运维");
+  });
+});
+
+describe("第34轮 R1 MCP 任务面同口径门禁", () => {
+  const mcpJobs = src("packages/mcp/src/handlers/jobs.ts");
+
+  it("run_job 拒绝 plugin_audit 并指路专用面", () => {
+    expect(mcpJobs).toContain("plugin_audit");
+    expect(mcpJobs).toContain("/api/plugins/url-health/jobs");
+    expect(mcpJobs.indexOf("plugin_audit")).toBeLessThan(mcpJobs.indexOf("enqueueJob"));
+  });
+
+  it("list_jobs 对 plugin_audit 任务按逐包可见性过滤", () => {
+    const start = mcpJobs.indexOf("async list_jobs");
+    expect(start).toBeGreaterThan(-1);
+    const block = mcpJobs.slice(start);
+    expect(block).toContain("plugin_audit");
+    expect(block).toContain("ownerIdentity");
+    expect(block).toContain("published");
+  });
 });

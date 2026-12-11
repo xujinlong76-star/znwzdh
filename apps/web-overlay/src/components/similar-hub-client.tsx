@@ -4,7 +4,7 @@
  * SimilarSites.com 级「相似网站发现中心」客户端工作台（/similar & /similar/[domain]）。
  *
  * P0 / P1 / P2 升级特性：
- *   - 主 CTA 品牌强调色提权 + Hero 5 维可拆解透明权重微缩条（直连 /algorithms）
+ *   - 主 CTA 品牌强调色提权 + Hero 5 维可拆解透明权重微缩条
  *   - 搜索前高频过滤胶囊（仅看免费 / 国内直连 / 开源 / 免登录 / 原生中文）
  *   - 实时联想下拉（支持子产品路径粒度、分类标签、键盘漫游）
  *   - 热门入口 6 大场景分组 Tab（精选标杆 / AI 与编程 / 办公效率 / 影音内容 / 云与商业 / 跨境电商）+ 卡片底部高分平替剧透
@@ -25,7 +25,6 @@ import {
   Radar,
   Route,
   Search,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
@@ -452,13 +451,6 @@ export function SimilarHubClient({
                 <span className="font-mono text-[10px]">{d.weight}</span>
               </span>
             ))}
-            <Link
-              href="/algorithms"
-              className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-semibold text-primary hover:bg-primary/15 transition-colors"
-            >
-              <SlidersHorizontal className="h-3 w-3" aria-hidden />
-              <span>算法实验室</span>
-            </Link>
           </div>
 
           <div ref={searchBoxRef} className="relative mx-auto max-w-xl text-left">

@@ -94,10 +94,13 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // aria-label=\"打开今日中心小窗\"」直接冲突——u155 是更新的设计
     // （C-W7-5/U-382 宽度账 + e2e toolbar-360-overflow 共同锁定），旧断言按
     // 现行设计对齐。核心意图不变：入口存在 + 受 onOpenTodayCenter 守卫 + 有可读文案。
+    // 2026-12-11：今日徽标数据源（考试节点）随考试专区删除，可读文案改静态
+    // 「今日效率」标签；断言按新行为改写。
     const src = overlayFile("src/components/navigation-toolbar.tsx");
     expect(src, "行内应有今日中心小窗入口").toContain('aria-label="打开今日中心小窗"');
     expect(src, "今日中心应受 onOpenTodayCenter 守卫").toContain("onOpenTodayCenter");
-    expect(src, "今日中心应有可读说明").toContain("今日 ${todayBadge.todayCount}");
+    expect(src, "今日中心应有可读说明").toContain("今日效率");
+    expect(src, "今日徽标已随考试专区删除").not.toContain("todayBadge");
   });
 
   it("「全选」文本按钮（size=\"sm\"）也是 36px 高（h-9 w-auto，F3 尾项裁决）", () => {

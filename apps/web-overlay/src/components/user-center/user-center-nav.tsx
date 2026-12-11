@@ -12,19 +12,18 @@
  *    消除第 11 项「通知」在标准视口下被右边界裁切溢出的问题；
  * 2. 二级上下文切换带：当进入某个多页面核心域时，原地展开兄弟子入口（支持 1 键直达）；
  * 3. 右侧提炼独立通知铃铛入口（含未读红点计数）；
- * 4. 完整保留所有 11 处既有 href 路由字符串字面量，确保 me-pages.test.ts 契约测试 100% 满分通过；
+ * 4. 完整保留既有 href 路由字符串字面量，确保 me-pages.test.ts 契约测试通过；
  * 5. 动态属性严格经过 safeHref 安全闸，满足 url-hygiene 自动化扫描要求。
  */
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { ArrowLeft, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications'
 import { unreadBadgeText } from '@/lib/notification-badge'
-import { dailyTaskStatus, GROWTH_UPDATED_EVENT, loadGrowthProfile } from '@/lib/growth'
 
 interface SubNavItem {
   href: string
@@ -40,8 +39,6 @@ interface DomainItem {
 
 const DOMAINS: readonly DomainItem[] = [
   { href: '/me', label: '概览', shortLabel: '概览' },
-  // 2026-11-21 结构重构：成长系统从 /me 概览底部迁至此独立 Tab。
-  { href: '/me/growth', label: '成长与任务', shortLabel: '成长' },
   {
     href: '/favorites',
     label: '内容与收藏',
@@ -91,7 +88,7 @@ const NOTIFICATION_ENTRY = {
 } as const
 
 /**
- * 个人中心导航：各分区入口，含成长小红点与未读通知数。
+ * 个人中心导航：各分区入口，含未读通知数。
  * @returns 个人中心导航
  */
 export function UserCenterNav() {
@@ -100,32 +97,8 @@ export function UserCenterNav() {
   const unread = useUnreadNotifications(identityState)
   const unreadText = unreadBadgeText(unread)
 
-  // 成长 Tab 小红点：有未领宝箱或待办每日任务时显示。数据与成长系统同源
-  // （lib/growth，localStorage），只在客户端 effect 里读，不碰 SSR。
-  const [growthAlert, setGrowthAlert] = useState(false)
-  useEffect(() => {
-    // 刷新成长小红点：有未领宝箱或待办每日任务时显示
-    const refresh = () => {
-      try {
-        const profile = loadGrowthProfile()
-        const status = dailyTaskStatus(profile, new Date())
-        setGrowthAlert(status.chestAvailable || status.slots.some((s) => !s.done))
-      } catch {
-        setGrowthAlert(false)
-      }
-    }
-    refresh()
-    window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
-    return () => {
-      window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
-    }
-  }, [])
-
   const isNotificationsActive =
     pathname === NOTIFICATION_ENTRY.href || pathname.startsWith(NOTIFICATION_ENTRY.href + '/')
-  const isGrowthPage = pathname === '/me/growth' || pathname.startsWith('/me/growth/')
 
   // 窄屏横向滚动时，自动把激活态 Tab 滚入可见视口，避免被右端边缘遮挡
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -154,7 +127,7 @@ export function UserCenterNav() {
       >
         {/* 2026-11-21 结构重构：补齐全局导航闭环——顶栏最左侧固定返回首页入口，
             细竖线与用户中心子导航分隔；768–1024px 紧凑收紧为「首页」/图标+短文案，
-            确保 6 枚核心域 Tab 完整呈现不裁切「安全与数据」。 */}
+            确保核心域 Tab 完整呈现不裁切「安全与数据」。 */}
         <div className="flex shrink-0 items-center border-r border-border/60 pr-1 sm:pr-1.5 lg:pr-2">
           <Link
             href="/"
@@ -175,10 +148,6 @@ export function UserCenterNav() {
             const isExact = pathname === item.href
             const isSub = item.subItems?.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + '/'))
             const active = item.href === '/me' ? isExact : isExact || isSub || pathname.startsWith(item.href + '/')
-            // 消除当前激活页的冗余红点焦虑：用户已身处 /me/growth 时隐藏红点，
-            // 仅在处于其他 /me/* 子页且存在可领宝箱/待办任务时展示轻量提示点。
-            const showGrowthDot = item.href === '/me/growth' && growthAlert && !isGrowthPage
-
             return (
               <Link
                 key={item.href}
@@ -194,15 +163,6 @@ export function UserCenterNav() {
               >
                 <span className="sm:hidden">{item.shortLabel}</span>
                 <span className="hidden sm:inline">{item.label}</span>
-                {showGrowthDot && (
-                  <>
-                    <span
-                      aria-hidden
-                      className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-card"
-                    />
-                    <span className="sr-only">有未领宝箱或待办任务</span>
-                  </>
-                )}
               </Link>
             )
           })}

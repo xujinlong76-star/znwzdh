@@ -266,7 +266,7 @@ async function addDbUniverse(add) {
   }
   const db = new DatabaseSync(resolve(FROM_DB))
   add('/')
-  for (const t of ['/tags', '/collections', '/marketplace', '/hot', '/graph', '/algorithms', '/custom', '/import', '/videos', '/submit']) add(t)
+  for (const t of ['/tags', '/collections', '/marketplace', '/hot', '/graph', '/custom', '/import', '/videos', '/submit']) add(t)
 
   for (const r of db.prepare("select id from sites where status = 'active' and deleted_at is null").all()) add(`/site/${r.id}`)
   for (const r of db.prepare('select slug from collections where enabled = 1').all()) add(`/collections/${r.slug}`)

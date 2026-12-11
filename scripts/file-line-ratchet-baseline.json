@@ -29,10 +29,6 @@
       "lines": 2721,
       "batch": "批五（首页内容巨石拆分）"
     },
-    "apps/web-overlay/src/lib/growth.ts": {
-      "lines": 2745,
-      "batch": "批六（与 growth-lazy 互引一并治理）"
-    },
     "apps/api/src/jobs.ts": {
       "lines": 2719,
       "batch": "批六（与 jobs/ 子目录职责切分）"
@@ -127,10 +123,6 @@
     },
     "apps/web-overlay/src/lib/modular/home-diy-storage.ts": {
       "lines": 1639,
-      "batch": "未排期"
-    },
-    "apps/web-overlay/src/lib/exam-calendar.ts": {
-      "lines": 1625,
       "batch": "未排期"
     },
     "apps/web-overlay/src/lib/speculative.ts": {

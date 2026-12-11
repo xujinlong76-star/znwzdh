@@ -41,7 +41,7 @@ export interface UserCenterShellProps {
   homeHref?: string
   /** 顶栏右侧扩展槽，如全局「已保存 ✓」轻提示或用户头像。 */
   headerExtra?: React.ReactNode
-  /** 位于二级 Tab 上方的紧凑概览区，如 GrowthHeroBar。 */
+  /** 位于二级 Tab 上方的紧凑概览区。 */
   hero?: React.ReactNode
   /** 下划线式二级导航。 */
   subTabs?: readonly SubTabItem[]

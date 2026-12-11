@@ -17,6 +17,14 @@ interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>
 }
+
+// beforeinstallprompt 事件的跨组件暂存位（原声明在已删除的 growth-tracker，
+// 2026-12-11 随成长系统删除迁至唯一剩余消费者本文件）。
+declare global {
+  interface Window {
+    __navhubInstallPrompt?: Event & { prompt: () => Promise<void> }
+  }
+}
 /**
  * PWA 安装提示：首页访问达阈值且未安装时弹出安装横幅，支持稍后提醒。
  * @returns 安装提示横幅；不满足展示条件时返回 null

@@ -106,12 +106,15 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     // 判定记录（2026-11-24）：与 u155-diy-entry-guard「360px 行内应有
     // aria-label="打开今日中心小窗"」直接冲突——u155 是更新的设计
     // （C-W7-5/U-382 宽度账 + e2e toolbar-360-overflow 共同锁定），旧断言按
-    // 现行设计对齐。核心意图不变：入口存在、受 onOpenTodayCenter 守卫、
-    // 带可读的今日项数说明与紧急红点。
+    // 现行设计对齐。核心意图不变：入口存在、受 onOpenTodayCenter 守卫。
+    // 2026-12-11：今日徽标（todayBadge）的数据源是考试节点，考试专区删除后
+    // 徽标与紧急红点一并移除，入口改静态「今日效率」标签 + 已钉微件绿点；
+    // 断言按新行为改写（不得再引用 todayBadge）。
     expect(src).toContain('aria-label="打开今日中心小窗"')
     expect(src).toContain('onOpenTodayCenter')
-    expect(src).toContain('todayBadge.todayCount')
-    expect(src).toContain('hasTodayAlert')
+    expect(src).toContain('今日效率')
+    expect(src).toContain('pinnedWidgetCount > 0')
+    expect(src).not.toContain('todayBadge')
   })
 
   it('热榜直达入口在顶栏常驻可见（M-02：不只在探索下拉与页脚）', () => {

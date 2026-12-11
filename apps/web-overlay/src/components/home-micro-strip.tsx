@@ -25,7 +25,9 @@ import { useDramaHotlistOptIn } from '@/hooks/useDramaHotlistOptIn'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { MARKETPLACE_CATEGORIES_PATH } from '@/lib/plugins/marketplace-categories'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
-import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'
+// 「已设为首页」标记键：沿用成长系统时期的键名，保住老用户的已领取状态；
+// 成长系统已于 2026-12-11 删除，本键只剩向导完成标记语义。
+const HOMEPAGE_BANNER_DISMISSED_KEY = 'navhub.growth.homepageBannerDismissed.v1'
 
 const DramaMiniDialog = dynamic(
   () => import('@/components/home-windows/drama-mini-dialog').then((m) => m.DramaMiniDialog),

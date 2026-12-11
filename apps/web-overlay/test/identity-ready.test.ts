@@ -64,18 +64,7 @@ describe('身份就绪：事件是唯一信号', () => {
     expect(page).toMatch(/identityReady\.ready[\s\S]*identityReady\.identity/)
   })
 
-  it('useMyExams 仅在会话身份就绪且非匿名时同步', () => {
-    const hook = overlaySource('src/hooks/useMyExams.ts')
-    const mountSync = hook.slice(
-      hook.indexOf('export function useMyExams'),
-      hook.indexOf('/* ------------------------------ 云端同步'),
-    )
-    expect(hook).toContain('useIdentityReady()')
-    expect(hook).toContain('if (!identityReady || !identity || isAnonymous) return')
-    expect(mountSync).not.toContain('getIdentity()')
-  })
-
-  it('偏好页批量解析站点标题，不再逐个请求失效 id', () => {
+it('偏好页批量解析站点标题，不再逐个请求失效 id', () => {
     const page = overlaySource('src/app/preferences/page.tsx')
     expect(page).toContain("query.append('ids', id)")
     expect(page).toContain("hubGet<HubSite[]>('/api/sites?'")

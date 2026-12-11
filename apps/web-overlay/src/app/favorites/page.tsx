@@ -89,7 +89,6 @@ import {
 } from '@/lib/favorites-hibernation'
 import { useTriageSettings } from '@/hooks/useTriageSettings'
 import { useHibernationSettings } from '@/hooks/useHibernationSettings'
-import { recordCustomSiteAddedAction, recordGrowthEvent } from '@/lib/growth-lazy'
 import { toast } from '@/components/ui/use-toast'
 import { VaultSecurityPopover } from '@/components/vault-security-popover'
 import {
@@ -1223,10 +1222,7 @@ export default function FavoritesPage() {
           (skipped > 0 ? `，跳过 ${skipped} 条重复项` : ''),
       )
       setSyncStatus('success')
-      // 成长记账：逐条收藏事件（净增锁防重复刷分），并给首次导入里程碑提示
-      for (const id of result.addedSiteIds ?? []) {
-        recordGrowthEvent('favorite_add', { siteId: id })
-      }
+      // 首次导入里程碑提示
       if ((result.imported ?? 0) > 0) {
         celebrateFirstMilestone(
           'navhub.favorites.firstImportCelebrated.v1',
@@ -1253,7 +1249,7 @@ export default function FavoritesPage() {
   /**
    * 手动新建自定义收藏（0 收藏破冰空态第三卡）。
    * 与星标按钮同一落库入口（favorites.toggle），Schema 兼容 LocalFavorite；
-   * 首次手动新建触发成长事件（数字方舟 / 自定义站同口径），并给克制 Toast。
+   * 首次手动新建给克制 Toast。
    */
   const handleManualAdd = async (item: {
     siteId: string
@@ -1268,9 +1264,6 @@ export default function FavoritesPage() {
       folderId: item.folderId,
     })
     if (!ok) return false
-    // 成长记账：自定义站新增（与站内「自定义站」同一事件，净增锁防重复刷分）
-    recordCustomSiteAddedAction()
-    recordGrowthEvent('favorite_add', { siteId: item.siteId })
     toast({
       title: '已收进私密书签',
       description: `「${item.title}」已保存在本机金库${item.folderId ? '，已归入收藏夹' : ''}。`,

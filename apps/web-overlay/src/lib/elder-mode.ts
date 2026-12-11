@@ -7,8 +7,7 @@
  *   2. 宽松间距（<html data-elder-mode="on">，globals.css 按 spacious 同值
  *      覆盖密度变量，不碰用户存的密度偏好，关闭即还原）；
  *   3. 44px 最小触控目标（同上，CSS 限定主内容与导航内的控件）；
- *   4. 隐藏连胜条（StreakBar 本来就按 xlarge 档隐藏；本模块发事件让它在
- *      不刷新页面的情况下即时重判）。
+ *   4. 切换时发事件，让监听字号/适老状态的组件在不刷新页面的情况下即时重判。
  *
  * 只存本机 localStorage（与字号、密度同一纪律，不进账号同步）：
  * 开启时记住此前的字号档，关闭时还原——不开长辈模式的人不受任何影响。
@@ -107,7 +106,7 @@ export function applyElderMode(on: boolean, root: HTMLElement | null): void {
  * 不覆盖记住的档位，避免把特大字本身记成「开启前档位」）；关闭：还原
  * 记住的字号（没记住过就回标准档），但开着期间用户手动改过字号时以
  * 当前档为准（见文件头注释），不让关闭动作丢掉那次手动改档。
- * 调用后发事件，StreakBar 等监听者即时重判。
+ * 调用后发事件，监听者即时重判。
  */
 export function setElderMode(on: boolean, storage: Storage | null = null): boolean {
   const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)

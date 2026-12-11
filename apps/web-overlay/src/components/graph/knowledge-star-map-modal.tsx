@@ -28,15 +28,7 @@ import {
   X,
   RefreshCw,
 } from 'lucide-react'
-import {
-  fetchKnowledgeMesh,
-  findTechGraphPath,
-  fetchSiteDuplicates,
-  type SiteKnowledgeMesh,
-  type SiteKnowledgeNode,
-  type TechGraphPath,
-  type SiteDuplicateReport,
-} from '@/lib/navhub-api'
+import { fetchKnowledgeMesh, findTechGraphPath, fetchSiteDuplicates, type SiteKnowledgeMesh, type SiteKnowledgeNode, type TechGraphPath, type SiteDuplicateReport } from '@/lib/navhub-api/health'
 import { Button } from '@/registry/new-york/ui/button'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Input } from '@/registry/new-york/ui/input'

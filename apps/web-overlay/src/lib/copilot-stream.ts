@@ -17,7 +17,8 @@
  *   - 额度用尽 / 未配置模型这两类降级**不开流**（没有逐段内容可推），回一次性 JSON，
  *     前端按 content-type 分流，降级横幅的口径与旧版完全一致。
  */
-import { getApiToken, hubUrl, type CopilotChatResponse } from './navhub-api'
+import { type CopilotChatResponse } from './navhub-api/ai';
+import { getApiToken, hubUrl } from './navhub-api/core';
 import { parseCopilotFrame, type CopilotFrame } from './copilot-frame'
 
 export interface CopilotCitation {

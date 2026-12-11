@@ -14,7 +14,8 @@ import {
   searchPageWindow,
 } from '@/lib/search-page'
 import { removeFacetValue } from '@/lib/facet-editing'
-import type { HubPluginSearchResponse, HubSearchHit, HubSearchResult, HubSite } from '@/lib/navhub-api'
+import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
+import type { HubSearchHit, HubSearchResult, HubSite } from '@/lib/navhub-api/types';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { Fragment } from 'react'
 import { highlightParts } from '@/lib/highlight'
@@ -70,6 +71,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   pinyin: '拼音',
   semantic: '语义',
   personal: '个性化',
+  ctr: '点击偏好',
 }
 
 // 取站点 URL 的域名（去 www. 前缀），非法 URL 返回 null。

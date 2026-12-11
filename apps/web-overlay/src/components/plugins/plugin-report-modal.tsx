@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { reportPlugin } from '@/lib/navhub-api'
+import { reportPlugin } from '@/lib/navhub-api/plugins';
 import {
   Dialog,
   DialogFooter,

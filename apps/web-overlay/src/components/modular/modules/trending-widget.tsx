@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Eye, RefreshCw, TrendingUp, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 
-import { fetchTrending } from '@/lib/navhub-api'
+import { fetchTrending } from '@/lib/navhub-api/catalog';
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { safeHref } from '@/lib/safe-url'
 

@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-request'
 import { describeDegrade } from '@/lib/degrade'
 import {

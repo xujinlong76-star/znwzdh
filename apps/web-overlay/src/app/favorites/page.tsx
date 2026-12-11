@@ -116,12 +116,8 @@ import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
-import {
-  clearCloudFavorites,
-  searchSites,
-  updateFavoriteMeta,
-  type HubFavoriteFolder,
-} from '@/lib/navhub-api'
+import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
+import { searchSites } from '@/lib/navhub-api/search'
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,

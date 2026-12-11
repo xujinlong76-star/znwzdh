@@ -36,7 +36,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { describeTelemetry, type TelemetryState } from '@/lib/telemetry-status'
 import { DashboardSparkline } from '@/components/admin/dashboard/dashboard-sparkline'
@@ -222,6 +222,11 @@ const CHANNEL_STYLES: Record<string, { label: string; barClass: string; badgeCla
     label: '个性化偏置 (personal)',
     barClass: 'bg-gradient-to-r from-rose-500 to-pink-500',
     badgeClass: 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/30',
+  },
+  ctr: {
+    label: '点击偏好 (ctr)',
+    barClass: 'bg-gradient-to-r from-sky-info to-info',
+    badgeClass: 'text-sky-info-foreground bg-sky-info/10 border-sky-info/30',
   },
 }
 

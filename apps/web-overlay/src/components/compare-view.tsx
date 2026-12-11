@@ -27,7 +27,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'

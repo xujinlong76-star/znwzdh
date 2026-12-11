@@ -23,7 +23,8 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
-import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
+import { runCrawlFetch } from "./jobs/tasks/crawl-fetch.task.ts";
+import { runTapSyncJob } from "./tap-sync-service.ts";import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
 import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
 import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
@@ -47,6 +48,7 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   handleFavoriteAskBackfill,
   handlePluginSeedSync,
   handlePluginTapSync,
@@ -77,6 +79,7 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   handlePluginSeedSync,
   handlePluginTapSync,
   previewDataRetention,
@@ -214,6 +217,8 @@ export interface CronScheduleConfig {
 
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
+  // CTR 先验聚合：与热度重算同为小时级（先验是慢变量，小时粒度足够）
+  { kind: "search_ctr_aggregate", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
   // 死链提案 sweep：扫 broken 且无活跃提案的站点逐站入队生成（转态入队的兜底）
   { kind: "site_self_healing", intervalMs: 86_400_000, payload: { sweep: true } },
@@ -243,12 +248,18 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 采集执行器（P1-2 线A）：每小时 tick 扫到期采集源并消费 URL 队列；
+  // 队列积压时 handler 以软预算/任务上限收手并自续排接力，不靠提高 tick 频率
+  { kind: "crawl_fetch", intervalMs: 3600_000 },
   // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
   { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
   { kind: "scheduled_backup", intervalMs: 86_400_000 },
+  // 订阅源每日同步（P14-C2）：遍历 enabled taps 走与手动同步同一路径（行租约防相撞），
+  // 新导入/版本更新一律回 pending 并入队 plugin_audit 复检，不静默上架
+  { kind: "tap_sync", intervalMs: 86_400_000 },
   // 采集候选 AI shadow 审核：每小时对未审核候选打标注，只写决策与证据、不自动放行
   { kind: "crawl_moderate", intervalMs: 3600_000 },
 ];
@@ -279,8 +290,9 @@ export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore", "plugin_seed_sync
  */
 export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "admin" {
   // scheduled_backup 会写备份文件并按保留策略删旧备份，属破坏性面，手动触发需 admin
-  //（定时入队是系统行为，不经此判定）。
-  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync") return "admin";
+  //（定时入队是系统行为，不经此判定）。tap_sync 会真实导入/更新插件
+  //（回 pending 待审），与手动同步路由同为 admin 门槛。
+  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync" || kind === "tap_sync") return "admin";
   if (kind === "data_retention") {
     const apply =
       typeof payload === "object" && payload !== null && (payload as { apply?: unknown }).apply === true;
@@ -772,6 +784,9 @@ export class JobRunner {
     this.taskRegistry.register("recompute_rank", async ({ run }) => {
       await this.runRecomputeRank(run);
     });
+    this.taskRegistry.register("search_ctr_aggregate", async ({ run }) => {
+      await this.runSearchCtrAggregate(run);
+    });
     this.taskRegistry.register("refetch_metadata", async ({ payload, run }) => {
       await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean }, run);
     });
@@ -826,11 +841,17 @@ export class JobRunner {
     this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
       await runPluginAuditJob(this.ctx.repo, run, payload);
     });
+    this.taskRegistry.register("tap_sync", async ({ run }) => {
+      await runTapSyncJob(this.ctx, run);
+    });
     this.taskRegistry.register("favorite_ask_backfill", async ({ payload }) => {
       await handleFavoriteAskBackfill(this.ctx, (payload ?? {}) as { userId?: string });
     });
     this.taskRegistry.register("crawl_moderate", async ({ run }) => {
       await runCrawlModerateTask(this.ctx, run);
+    });
+    this.taskRegistry.register("crawl_fetch", async ({ payload, run }) => {
+      await runCrawlFetch(this.ctx, payload, run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
@@ -1826,6 +1847,11 @@ export class JobRunner {
     return handleRecomputeRank(this.ctx, run);
   }
 
+  /** CTR 先验聚合：click/impression/search 增量聚合（委派给 tasks/search-ctr-aggregate.task.ts） */
+  private async runSearchCtrAggregate(run?: JobRunHandle): Promise<void> {
+    return handleSearchCtrAggregate(this.ctx, run);
+  }
+
   // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts
   private async runHotlistRefresh(run?: JobRunHandle): Promise<void> {
     return handleHotlistRefresh(this.ctx, run);
@@ -2085,18 +2111,50 @@ export class JobRunner {
     }
 
     interface StagedSite {
+      id?: string;
+      newId?: string;
       url: string;
       title?: string;
       description?: string | null;
       categoryId?: string | null;
+      subCategoryId?: string | null;
       tags?: string[];
+      icon?: string | null;
       iconKey?: string | null;
       enabled?: boolean;
+      status?: string;
+      sort?: number;
+      featured?: boolean;
+      source?: string | null;
+      titleEn?: string | null;
+      descriptionEn?: string | null;
+      screenshotKey?: string | null;
+      popularityScore?: number;
+      popularitySource?: string | null;
+      popularityPin?: boolean;
+      actions?: unknown[];
+      facets?: Record<string, string[]>;
+      workspaces?: string[];
       createdAt?: number;
     }
     interface StagedPlan {
-      categories?: Array<{ id: string; title: string; description?: string | null; sort?: number }>;
+      mode?: "merge" | "replace";
+      categories?: Array<{
+        id: string; title: string; description?: string | null; sort?: number;
+        targetParentId?: string | null; slug?: string; titleEn?: string | null;
+        icon?: string | null; enabled?: boolean; altLabels?: string[];
+        relatedCategories?: string[]; source?: string | null;
+      }>;
       sites?: StagedSite[];
+      siteIdMap?: Array<[string, string]>;
+      domains?: {
+        relations?: unknown[];
+        tags?: unknown[];
+        tagAliases?: unknown[];
+        collections?: unknown[];
+        plugins?: unknown[];
+        systemStates?: unknown[];
+      };
     }
 
     // 只读 staging 目录内的文件：入队来源不止端点，payload 里的路径不可信。
@@ -2122,6 +2180,11 @@ export class JobRunner {
 
     const categories = plan.categories ?? [];
     const sites = plan.sites ?? [];
+    /** 包内站点 id → 落库 id（关系/合集改指用）；旧 staging 无映射时由 newId 兜底 */
+    const siteIdMap = new Map<string, string>(plan.siteIdMap ?? []);
+    for (const site of sites) {
+      if (site.id && site.newId && !siteIdMap.has(site.id)) siteIdMap.set(site.id, site.newId);
+    }
 
     /**
      * 取消检查：只在分片边界做。
@@ -2177,16 +2240,43 @@ export class JobRunner {
      * 失败之后，剩下两次自动重试都会卡在第一步**，根本没机会走到站点写入。
      * 这也是为什么「重试幂等」必须先于「站点去重」修，否则改了后者也验证不到。
      */
-    const existingCategoryIds = new Set((await this.ctx.repo.listCategories()).map((c) => c.id));
-    for (const category of categories) {
-      if (existingCategoryIds.has(category.id)) continue;
-      await this.ctx.repo.createCategory({
+    /**
+     * replace：先留底再清空。留底失败即中止（没有回滚路径的覆盖还原不许执行）；
+     * 留底在执行时刻生成（不是提交时刻），覆盖的正是将被清掉的状态。
+     * 断点续跑时不再重复清空：startIndex>0 说明前置尝试已清空并写过一部分，
+     * 再次清空会把已写入的分片一并抹掉。
+     */
+    let preRestoreSnapshotPath: string | null = null;
+    const progressBefore = await this.ctx.repo.raw(
+      "SELECT progress_done FROM jobs WHERE id = ? AND run_token = ? LIMIT 1",
+      [jobId, run.runToken],
+    );
+    const alreadyStarted = Number(progressBefore[0]?.progress_done ?? 0) > 0;
+    if (plan.mode === "replace" && !alreadyStarted) {
+      const { writePreReplaceSnapshot } = await import("./routes/backup.ts");
+      preRestoreSnapshotPath = await writePreReplaceSnapshot(this.ctx);
+      await this.ctx.repo.withTransaction(async () => {
+        await this.ctx.repo.clearPlatformDomain();
+      });
+      console.info("[navhub-job] replace 恢复：已留底并清空平台域", { jobId, preRestoreSnapshotPath });
+    }
+
+    await this.ctx.repo.restoreBackupCategories(
+      categories.map((category) => ({
         id: category.id,
         title: category.title,
+        slug: category.slug,
         description: category.description ?? null,
         sort: category.sort ?? 0,
-      });
-    }
+        targetParentId: category.targetParentId ?? null,
+        titleEn: category.titleEn ?? null,
+        icon: category.icon ?? null,
+        enabled: category.enabled,
+        altLabels: category.altLabels ?? [],
+        relatedCategories: category.relatedCategories ?? [],
+        source: category.source ?? null,
+      })),
+    );
 
     const CHUNK = restoreChunkSize();
 
@@ -2258,17 +2348,28 @@ export class JobRunner {
 
       if (fresh.length > 0) {
         const rows = fresh.map((site) => ({
-          // 新 UUID：恢复不保留原 id（原 id 可能已被软删行占用，撞主键会让整片失败）
-          id: randomUUID(),
+          // 落库 id 由计划层分配（merge 为新 UUID，replace 保包内 id）；
+          // 旧 staging 无 newId 时回退随机 UUID（merge 旧语义）
+          id: site.newId ?? randomUUID(),
           url: site.url,
           title: site.title,
           description: site.description ?? null,
           categoryId: site.categoryId as string,
+          subCategoryId: site.subCategoryId ?? null,
           tags: site.tags ?? [],
-          iconKey: site.iconKey ?? null,
+          iconKey: site.iconKey ?? site.icon ?? null,
           // 停用态必须原样恢复，否则恢复会把隐藏内容批量上线
           enabled: site.enabled !== false,
-          status: (site.enabled === false ? "archived" : "active") as "active" | "archived",
+          status: (["active", "pending", "broken", "archived"].includes(site.status ?? "")
+            ? site.status
+            : site.enabled === false
+              ? "archived"
+              : "active") as "active" | "pending" | "broken" | "archived",
+          sort: site.sort ?? 0,
+          featured: site.featured ?? false,
+          source: site.source ?? "import",
+          actions: site.actions as never,
+          workspaces: site.workspaces,
           createdAt: site.createdAt,
         }));
         const bulk = await this.ctx.repo.withTransaction(async () =>
@@ -2278,6 +2379,32 @@ export class JobRunner {
         // 被去重守卫跳过的行同样不在库里，必须扣掉（否则收尾补索引会对不存在的 id 建向量）
         const skippedIds = new Set(bulk.skipped.map((s) => s.id));
         for (const row of rows) if (!skippedIds.has(row.id)) insertedIds.push(row.id);
+        // 资产字段补写（titleEn/popularity/facets…）：与分片同事务边界外执行，
+        // 失败只影响字段保真不影响站点存在性；续跑重放时幂等覆盖。
+        await this.ctx.repo.applyRestoredSiteFields(
+          fresh
+            .filter((site) => !skippedIds.has(site.newId ?? ""))
+            .map((site) => ({
+              id: site.newId as string,
+              titleEn: site.titleEn ?? null,
+              descriptionEn: site.descriptionEn ?? null,
+              screenshotKey: site.screenshotKey ?? null,
+              popularityScore: site.popularityScore ?? 0,
+              popularitySource: site.popularitySource ?? null,
+              popularityPin: site.popularityPin ?? false,
+              actions: site.actions,
+              facets: site.facets,
+              workspaces: site.workspaces,
+            }))
+            .filter((row) => row.id),
+        );
+        // 去重跳过的行：id 映射改指已存在行，关系/合集才不会指向不存在的 id
+        for (const skip of bulk.skipped) {
+          if (!skip.existingSiteId) continue;
+          for (const [backupId, mapped] of siteIdMap) {
+            if (mapped === skip.id) siteIdMap.set(backupId, skip.existingSiteId);
+          }
+        }
       }
 
       // 进度记「已处理」而不是「已写入」：续跑要对齐分片边界，而实际写入数
@@ -2306,9 +2433,9 @@ export class JobRunner {
      * fts_tokens/拼音过期的那批）。增量不做这件事，因为它不是恢复的职责。
      * 需要全库修复时显式入队：`POST /api/jobs {kind:"reindex", payload:{vectors:true}}`。
      */
-    if (sites.length > 0) {
+    if (sites.length > 0 || plan.mode === "replace") {
       const resuming = startIndex > 0;
-      if (insertedIds.length === 0) {
+      if (insertedIds.length === 0 && plan.mode !== "replace") {
         console.info("[navhub-job] 本次恢复没有新增站点，跳过 reindex", { jobId });
       } else if (resuming) {
         console.info("[navhub-job] 断点续跑，改为全量 reindex（前置尝试写入的站点 id 已丢失）", {
@@ -2324,6 +2451,23 @@ export class JobRunner {
       }
     }
 
+    // 扩展域（关系/标签/合集/插件/白名单配置）：站点全部落库后重建，
+    // 关系与合集成员靠 siteIdMap 改指；域内写入幂等，续跑重放安全。
+    let domainCounts: Awaited<ReturnType<AppContext["repo"]["restoreBackupDomains"]>> | null = null;
+    if (plan.domains) {
+      domainCounts = await this.ctx.repo.restoreBackupDomains(
+        {
+          relations: (plan.domains.relations ?? []) as never,
+          tags: (plan.domains.tags ?? []) as never,
+          tagAliases: (plan.domains.tagAliases ?? []) as never,
+          collections: (plan.domains.collections ?? []) as never,
+          plugins: (plan.domains.plugins ?? []) as never,
+          systemStates: (plan.domains.systemStates ?? []) as never,
+        },
+        siteIdMap,
+      );
+    }
+
     // 成功才删 staging（失败保留供重跑/复盘）。
     // 删的是归一化后的 stagingFile（assertRestoreStagingPath），不是 payload
     // 原始路径——payload 可携带 ../ 变体，原样 unlink 会错删（P2-4）。
@@ -2331,7 +2475,15 @@ export class JobRunner {
       // 尽力而为的附带操作：失败不影响主流程。
     });
     await this.ctx.repo
-      .recordEvent("backup_restore", { meta: { categories: categories.length, sites: sites.length } })
+      .recordEvent("backup_restore", {
+        meta: {
+          categories: categories.length,
+          sites: sites.length,
+          mode: plan.mode ?? "merge",
+          ...(preRestoreSnapshotPath ? { preRestoreSnapshotPath } : {}),
+          ...(domainCounts ? { domains: domainCounts } : {}),
+        },
+      })
       .catch(() => {
         // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
       });

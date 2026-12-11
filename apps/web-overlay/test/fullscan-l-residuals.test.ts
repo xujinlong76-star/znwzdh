@@ -277,6 +277,8 @@ describe("第五轮复扫新发现（N1-N9）", () => {
     const harvester = src("src/lib/video-multi-platform-harvester.ts");
     expect(harvester).not.toContain("创作者`");
     expect(harvester).not.toContain("YouTube Creator");
+    expect(harvester).not.toContain("Creator'");
+    expect(harvester).not.toContain("TED Speaker");
     expect(src("src/app/videos/v/[id]/page.tsx")).not.toContain("vc.author || platformMeta.shortName");
     expect(src("src/components/site-detail-view.tsx")).not.toContain("'技术精选'");
   });

@@ -527,7 +527,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'dailymotion',
               videoId: externalId,
-              author: d['owner.screenname'] || 'Dailymotion Creator',
+              author: d['owner.screenname'] || undefined,
               authorUrl: d['owner.url'] || undefined,
               durationSec,
               ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -568,7 +568,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'vimeo',
               videoId: externalId,
-              author: d.author_name || 'Vimeo Creator',
+              author: d.author_name || undefined,
               authorUrl: d.author_url || undefined,
               durationSec,
               ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -604,7 +604,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'ted',
               videoId: externalId,
-              author: d.author_name || 'TED Speaker',
+              author: d.author_name || undefined,
               authorUrl: d.author_url || 'https://www.ted.com',
               // TED oEmbed 不返回时长与任何统计：不猜 900 秒、不编 90 分。
               // 无数据就是 0 分（qualityScore/freshnessScore 都由公式算出，不写死）。
@@ -660,7 +660,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'peertube',
               videoId: externalId,
-              author: d.account?.displayName || d.channel?.displayName || 'PeerTube Creator',
+              author: d.account?.displayName || d.channel?.displayName || undefined,
               authorUrl: d.account?.url || d.channel?.url || instanceOrigin,
               durationSec,
               ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -1023,7 +1023,7 @@ async function harvestDailymotionChannel(
         videoConfig: {
           type: 'dailymotion',
           videoId,
-          author: item['owner.screenname'] || 'Dailymotion Creator',
+          author: item['owner.screenname'] || undefined,
           authorUrl: item['owner.url'] || undefined,
           durationSec: durationSec || undefined,
           ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -1129,7 +1129,7 @@ async function harvestTedChannel(
       const rawPub = item.publishedAt || item.published_at
       const pubDate = rawPub ? new Date(rawPub).toISOString() : undefined
       const freshnessScore = calculateFreshnessScore(pubDate, qualityScore, 90, cleanTitle)
-      const speaker = item.presenterDisplayName || item.speaker_name || item.speakers?.[0]?.name || 'TED Speaker'
+      const speaker = item.presenterDisplayName || item.speaker_name || item.speakers?.[0]?.name || undefined
       const thumb = item.primaryImageSet?.[0]?.url || item.primary_image_tag || item.image_16x9 || undefined
 
       results.push(

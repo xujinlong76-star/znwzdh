@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContentFreshWithStatus, getStorageVersion } from '@/lib/github'
@@ -168,13 +169,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Failed to save navigation data:', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to save navigation data',
-        details: (error as Error).message
-      },
-      { status: 500 }
-    )
+    return apiInternalError('navigation/route.ts', error, 'Failed to save navigation data')
   }
 }
 
@@ -198,12 +193,6 @@ export async function PUT(request: Request) {
   } catch (error) {
     if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Failed to update navigation data:', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to update navigation data',
-        details: (error as Error).message
-      },
-      { status: 500 }
-    )
+    return apiInternalError('navigation/route.ts', error, 'Failed to update navigation data')
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { apiErrorResponse } from '@/lib/api-error'
 import { commitFile, getFileContentFreshWithStatus, getStorageVersion } from '@/lib/github'
 import { StorageError } from '@/lib/storage-adapter'
 import type { NavigationData } from '@/types/navigation'
@@ -8,18 +9,12 @@ export const NAVIGATION_FILE_PATH = 'src/navsphere/content/navigation.json'
 
 /** 存储降级期间拒绝整树写的统一响应（D-02：降级基线不得成为写回源） */
 export function navigationDegradedResponse(): NextResponse {
-  return NextResponse.json(
-    { error: '导航数据存储暂时不可用（降级中），已拒绝保存以免覆盖真实数据，请稍后重试' },
-    { status: 503 },
-  )
+  return apiErrorResponse(503, 'STORAGE_DEGRADED', '导航数据存储暂时不可用（降级中），已拒绝保存以免覆盖真实数据，请稍后重试')
 }
 
 /** 版本冲突（乐观并发）的统一响应 */
 export function navigationConflictResponse(): NextResponse {
-  return NextResponse.json(
-    { error: '导航数据已被他人更新，请刷新页面后重新编辑' },
-    { status: 409 },
-  )
+  return apiErrorResponse(409, 'VERSION_CONFLICT', '导航数据已被他人更新，请刷新页面后重新编辑')
 }
 
 /**

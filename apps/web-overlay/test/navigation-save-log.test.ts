@@ -152,7 +152,8 @@ describe('结构不合法：仍然拒收，但日志只给可定位的 id', () =
     delete (data.navigationItems[1] as { title?: string }).title
     const res = await post(data)
     expect(res.status).toBe(500)
-    expect(await res.json()).toMatchObject({ error: 'Failed to save navigation data' })
+    // D-08 包络：error 是机器码，人话在 message
+    expect(await res.json()).toMatchObject({ ok: false, code: 'INTERNAL', message: 'Failed to save navigation data' })
     expect(commitFile).not.toHaveBeenCalled()
     expect(logs, '校验没过就不该记一次“保存”').toEqual([])
     const all = [...logs, ...errors].join('\n')

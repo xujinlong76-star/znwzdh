@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContentWithStatus } from '@/lib/github'
@@ -47,7 +48,7 @@ async function move(request: Request, args: { params: Promise<{ id: string }> },
   } catch (error) {
     if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('移动导航项失败:', error)
-    return NextResponse.json({ error: '移动导航项失败', details: (error as Error).message }, { status: 500 })
+    return apiInternalError('navigation/[id]/move-to-bottom/route.ts', error, '移动导航项失败')
   }
 }
 

@@ -16,8 +16,9 @@ export interface LoadedNavigation {
 
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
-    const body = (await res.json()) as { error?: string }
-    return body.error || fallback
+    const body = (await res.json()) as { error?: string; message?: string }
+    // D-08 包络：message 是人话，error 是机器码——优先 message
+    return body.message || body.error || fallback
   } catch {
     return fallback
   }

@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
@@ -433,13 +434,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true })
     } catch (error) {
         console.error('Failed to save videos data:', error)
-        return NextResponse.json(
-            {
-                error: 'Failed to save videos data',
-                details: (error as Error).message
-            },
-            { status: 500 }
-        )
+        return apiInternalError('videos/route.ts', error, 'Failed to save videos data')
     }
 }
 

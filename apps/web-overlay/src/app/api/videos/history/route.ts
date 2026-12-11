@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { rollbackReplacement } from '@/lib/video-harvester'
@@ -22,13 +23,7 @@ export async function GET() {
     })
   } catch (error) {
     console.error('Failed to get replacement history:', error)
-    return NextResponse.json(
-      {
-        error: '获取替换历史失败',
-        details: (error as Error).message
-      },
-      { status: 500 }
-    )
+    return apiInternalError('videos/history/route.ts', error, '获取替换历史失败')
   }
 }
 
@@ -54,12 +49,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: '无效的操作指令' }, { status: 400 })
   } catch (error) {
     console.error('Failed to execute history action:', error)
-    return NextResponse.json(
-      {
-        error: '操作执行失败',
-        details: (error as Error).message
-      },
-      { status: 500 }
-    )
+    return apiInternalError('videos/history/route.ts', error, '操作执行失败')
   }
 }

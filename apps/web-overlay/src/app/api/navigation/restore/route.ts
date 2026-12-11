@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContentWithStatus } from '@/lib/github'
@@ -98,12 +99,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Failed to restore navigation data:', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to restore navigation data',
-        details: (error as Error).message
-      },
-      { status: 500 }
-    )
+    return apiInternalError('navigation/restore/route.ts', error, 'Failed to restore navigation data')
   }
 }

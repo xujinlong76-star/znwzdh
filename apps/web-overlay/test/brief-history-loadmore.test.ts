@@ -60,7 +60,9 @@ describe('BFF /api/brief/history', () => {
     const res = await GET(new Request('http://localhost/api/brief/history?beforeDate=2026-12-05'))
     expect(res.status).toBe(502)
     const body = await res.json()
-    expect(body.error).toContain('暂时不可用')
+    // D-08 包络：人话在 message，error 是机器码
+    expect(body.message).toContain('暂时不可用')
+    expect(body.code).toBe('UPSTREAM_UNAVAILABLE')
   })
 })
 

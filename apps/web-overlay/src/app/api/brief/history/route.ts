@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { apiErrorResponse } from '@/lib/api-error'
 import { loadBriefHistory } from '@/lib/server/brief'
 
 /**
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const beforeDate = searchParams.get('beforeDate') ?? undefined
   if (beforeDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
-    return NextResponse.json({ error: 'beforeDate 格式无效（应为 YYYY-MM-DD）' }, { status: 400 })
+    return apiErrorResponse(400, 'BAD_REQUEST', 'beforeDate 格式无效（应为 YYYY-MM-DD）')
   }
   const rawLimit = Number(searchParams.get('limit'))
   const history = await loadBriefHistory({
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
     beforeDate,
   })
   if (history === null) {
-    return NextResponse.json({ error: '历史简报暂时不可用，请稍后重试' }, { status: 502 })
+    return apiErrorResponse(502, 'UPSTREAM_UNAVAILABLE', '历史简报暂时不可用，请稍后重试')
   }
   return NextResponse.json(history)
 }

@@ -155,9 +155,9 @@ export function BriefTimeline({ history }: { history: HubBriefHistory | null }) 
     setLoadError(null)
     try {
       const res = await fetch(`/api/brief/history?beforeDate=${encodeURIComponent(last.date)}&limit=14`)
-      const body = (await res.json().catch(() => null)) as HubBriefHistory | { error?: string } | null
+      const body = (await res.json().catch(() => null)) as HubBriefHistory | { error?: string; message?: string } | null
       if (!res.ok || !body || !('days' in body)) {
-        throw new Error((body && 'error' in body && body.error) || '加载失败，请稍后重试')
+        throw new Error((body && 'message' in body && body.message) || (body && 'error' in body && body.error) || '加载失败，请稍后重试')
       }
       setDays((prev) => mergeHistoryDays(prev, body.days ?? []))
       setHasMore(body.hasMore ?? false)

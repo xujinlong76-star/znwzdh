@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContentWithStatus } from '@/lib/github'
@@ -72,9 +73,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('重新排序导航项错误:', error)
-    return NextResponse.json({
-      error: '重新排序导航项失败',
-      details: (error as Error).message
-    }, { status: 500 })
+    return apiInternalError('navigation/reorder/route.ts', error, '重新排序导航项失败')
   }
 }

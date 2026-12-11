@@ -62,7 +62,10 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
         {/* 计数由数组长度实算；为 0 时整段不渲染（AC-M2） */}
         {newCount > 0 || pickCount > 0 ? (
           <p className="text-[11px] text-muted-foreground">
-            {newCount > 0 ? `新收录 ${newCount} 个` : null}
+            {/* 口径与下方分区一致（fullscan-1211 ⑨）：recent 档是同一批
+                最近收录在多日简报里重复出现，日期头写「新收录」会误读成
+                每天真有新增。 */}
+            {newCount > 0 ? `${day.newSitesScope === 'today' ? '新收录' : '最近收录'} ${newCount} 个` : null}
             {newCount > 0 && pickCount > 0 ? ' · ' : null}
             {pickCount > 0 ? `热榜精选 ${pickCount} 条` : null}
           </p>

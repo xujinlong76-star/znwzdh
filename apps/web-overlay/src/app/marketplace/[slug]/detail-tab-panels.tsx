@@ -20,6 +20,7 @@ import { PluginVersionTimeline } from '@/components/plugins/plugin-version-timel
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX } from '@/lib/plugins/plugin-manifest'
 import { KIND_ICONS, KIND_TONES } from '@/lib/plugins/kind-meta'
+import { themeTokenEntries } from '@/lib/plugins/theme-tokens'
 import type { DetailTab } from './detail-shared'
 
 /**
@@ -304,7 +305,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
 
                   {payload.tokens && Object.keys(payload.tokens).length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {Object.entries(payload.tokens).map(([k, v]) => (
+                      {themeTokenEntries(payload.tokens).map(({ key: k, value, colorCss }) => (
                         <div
                           key={k}
                           className="rounded-xl border border-border/60 bg-card/60 p-3.5 space-y-2 flex items-center justify-between"
@@ -312,13 +313,27 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                           <div className="space-y-0.5">
                             <span className="font-mono text-xs text-foreground block">{k}</span>
                             <span className="font-mono text-[10px] text-muted-foreground block">
-                              hsl({String(v)})
+                              {colorCss ?? value}
                             </span>
                           </div>
-                          <div
-                            className="w-8 h-8 rounded-lg border border-border/80 shadow-2xs shrink-0"
-                            style={{ backgroundColor: `hsl(${String(v)})` }}
-                          />
+                          {colorCss ? (
+                            <div
+                              className="w-8 h-8 rounded-lg border border-border/80 shadow-2xs shrink-0"
+                              style={{ backgroundColor: colorCss }}
+                            />
+                          ) : k === '--radius' ? (
+                            // 长度类变量不伪装成颜色：圆角变量就用圆角本身预览
+                            <div
+                              aria-hidden="true"
+                              className="w-8 h-8 border border-border/80 bg-muted/60 shadow-2xs shrink-0"
+                              style={{ borderRadius: value }}
+                            />
+                          ) : (
+                            <div
+                              aria-hidden="true"
+                              className="w-8 h-8 rounded-lg border border-dashed border-border/80 bg-muted/40 shadow-2xs shrink-0"
+                            />
+                          )}
                         </div>
                       ))}
                     </div>

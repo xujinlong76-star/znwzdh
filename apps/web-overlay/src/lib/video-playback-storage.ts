@@ -134,6 +134,10 @@ export function getResumePosition(videoId: string): number {
   if (!found) return 0
   // 如果已看超过 95%，则从头开始
   if (found.progressPercent >= 95) return 0
+  // 绝对尾部守卫（fullscan-1211）：时长口径不一致时百分比会失真（存的是
+  // 默认 600、真实 680），续播点落在结尾 10 秒内等于已看完——从头开始，
+  // 别让用户一进页面就停在片尾。
+  if (found.durationSec > 0 && found.timestampSec >= found.durationSec - 10) return 0
   return found.timestampSec
 }
 

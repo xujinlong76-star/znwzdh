@@ -2765,7 +2765,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
         <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
-          <PaletteSyntaxHint />
+          {/* 零结果引导区自带可点语法行（下方「换个写法试试」），此时再叠
+              常驻提示就是同一句话说两遍（fullscan-1211 ⑥）：引导可见时
+              隐藏常驻行，有结果时保留。 */}
+          {panel.mode === 'hidden' ? <PaletteSyntaxHint /> : null}
           {syntaxMenu === 'tag' && /[#@][^\s]*$/.test(query) && (
             <div className="px-3 py-2 border-b border-border/60">
               <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门标签</div>

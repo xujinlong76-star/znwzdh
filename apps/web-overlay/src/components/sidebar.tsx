@@ -576,6 +576,13 @@ export const Sidebar = memo(function Sidebar({
               width={24}
               height={24}
               className="h-6 w-6 rounded-md object-contain shrink-0"
+              onError={(e) => {
+                // 配置的 logo 路径失效时回退站内图标，再不行隐藏图片只留
+                // 品牌文字——绝不把破图图标摆在页眉（fullscan-1211 ⑦）。
+                const img = e.currentTarget
+                if (!img.src.endsWith('/icons/icon-192.png')) img.src = '/icons/icon-192.png'
+                else img.style.display = 'none'
+              }}
             />
           ) : (
             <Image
@@ -584,6 +591,11 @@ export const Sidebar = memo(function Sidebar({
               width={24}
               height={24}
               className="h-6 w-6 rounded-md object-contain shrink-0"
+              onError={(e) => {
+                const img = e.currentTarget
+                if (!img.src.endsWith('/icons/icon-192.png')) img.src = '/icons/icon-192.png'
+                else img.style.display = 'none'
+              }}
             />
           )}
           <div className={cn("min-w-0 flex-col", collapsed ? "sr-only" : "flex")}>

@@ -259,6 +259,19 @@ const nextConfig = {
         destination: "/category/:slug",
         permanent: true,
       },
+      {
+        // /plugins 是用户与外部链接最自然的叫法，实际市场在 /marketplace。
+        // 此前直达 /plugins 回 404（fullscan-1211 现网实测）；永久跳转把
+        // 权重与书签一并交给正址。子路径（/plugins/{slug} 等）同样映射。
+        source: "/plugins",
+        destination: "/marketplace",
+        permanent: true,
+      },
+      {
+        source: "/plugins/:path*",
+        destination: "/marketplace/:path*",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

@@ -9,6 +9,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { DramaContentLazy } from "./drama-content-lazy";
+import { Footer } from "@/components/footer";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
 import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
@@ -33,9 +34,16 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
   } catch {
     // Hub 读不到时回退到构建期基线（与 /videos 的口径一致），页面不挂。
   }
-  return {
-    sites: collectDramaSites(navigationItems),
-  };
+  const sites = collectDramaSites(navigationItems);
+  // Hub 导航读到了但观众入口为 0（分类结构漂移/站点被批量标失效时实测过）：
+  // 与「读不到」同等对待，回退基线收集——宁可展示基线平台，也不要整区空白。
+  if (sites.every((s) => s.group === "creators")) {
+    const baselineSites = collectDramaSites(baselineNavigation.navigationItems);
+    if (baselineSites.some((s) => s.group !== "creators")) {
+      return { sites: baselineSites };
+    }
+  }
+  return { sites };
 });
 
 /**
@@ -62,8 +70,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DramaPage() {
   const { sites } = await getDramaData();
   return (
-    <main id="main-content">
-      <DramaContentLazy sites={sites} />
-    </main>
+    <>
+      <main id="main-content">
+        <DramaContentLazy sites={sites} />
+      </main>
+      <Footer />
+    </>
   );
 }

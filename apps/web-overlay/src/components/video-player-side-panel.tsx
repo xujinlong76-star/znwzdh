@@ -100,10 +100,10 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
   return (
                 <div className="hidden md:block w-80 lg:w-96 border-l bg-muted/30">
                     <div className="sticky top-0 p-3 border-b bg-background/95 backdrop-blur flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg text-[11px] w-full overflow-x-auto">
+                        <div className="flex flex-wrap items-center gap-1 bg-muted p-0.5 rounded-lg text-[11px] w-full">
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'playlist' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('playlist')}
@@ -112,7 +112,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'chapters' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('chapters')}
@@ -121,7 +121,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'slides' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('slides')}
@@ -131,7 +131,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             {hasMindmap && (
                                 <button
                                     className={cn(
-                                        "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                        "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                         activeTab === 'mindmap' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                     )}
                                     onClick={() => setActiveTab('mindmap')}
@@ -141,7 +141,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             )}
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'diff' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('diff')}
@@ -150,7 +150,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'radar' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('radar')}
@@ -159,7 +159,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'transcript' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('transcript')}
@@ -168,7 +168,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'notes' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('notes')}
@@ -177,7 +177,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'history' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('history')}

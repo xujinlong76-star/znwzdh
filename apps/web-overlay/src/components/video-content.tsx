@@ -999,7 +999,8 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 ? "bg-black/15 text-primary-foreground font-bold"
                                                 : "opacity-75"
                                         )}>
-                                            {chip.count}
+                                            {/* 带单位：裸数字会被误读成子方向数（fullscan-1211 ⑦） */}
+                                            {chip.count} 部
                                         </span>
                                     </button>
                                 )
@@ -1342,8 +1343,15 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                             </section>
                         )}
 
-                        {/* 猜你想学 / 协同推荐专区 */}
-                        {recommendedVideos.length > 0 && (
+                        {/* 猜你想学 / 协同推荐专区：筛选激活时推荐同样过平台/时长
+                            谓词（fullscan-1211 ⑦：选了 B站+<10分 仍推 YouTube
+                            长视频，推荐区与筛选结果自相矛盾）；过滤后为空则整区隐藏。 */}
+                        {(() => {
+                            const filteringRecs = durationFilter !== 'all' || platformFilter !== 'all'
+                            const visibleRecs = filteringRecs
+                                ? recommendedVideos.filter((item) => matchesDuration(item.videoConfig?.durationSec) && matchesPlatform(item))
+                                : recommendedVideos
+                            return visibleRecs.length > 0 ? (
                             <section className="scroll-m-16 rounded-xl border border-violet-500/20 bg-gradient-to-r from-violet-500/5 via-transparent to-sky-500/5 p-4 backdrop-blur-xs">
                                 <div className="space-y-3">
                                     <div className="flex items-center justify-between">
@@ -1359,13 +1367,14 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
                                         style={{ gap: 'var(--density-grid-gap, 1rem)' }}
                                     >
-                                        {recommendedVideos.map((item) => (
+                                        {visibleRecs.map((item) => (
                                             <VideoCard key={`rec-${item.id}`} item={item} siteConfig={siteData} />
                                         ))}
                                     </div>
                                 </div>
                             </section>
-                        )}
+                            ) : null
+                        })()}
 
                         {visibleCategories.length === 0 && !hasQuery && (
                             <div className="py-16 text-center rounded-2xl border border-dashed border-border/80 bg-muted/20 p-8 space-y-4">

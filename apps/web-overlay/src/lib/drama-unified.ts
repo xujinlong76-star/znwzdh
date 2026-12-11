@@ -182,14 +182,17 @@ function dayLabel(date: string): string {
 
 /**
  * 排播情报站重组（展示层）：只按 schedule 既有字段分组。
- * referenceDate 取快照的 snapshotDate（统一 JSON 是每日快照，时间轴以快照日为准，
- * 不拿客户端今天去套快照——快照日之后才看页的用户看到的仍是快照当日的 14 天窗）。
+ * referenceDate 取 max(snapshotDate, 今天)：快照新鲜时与旧口径一致（以快照日
+ * 为准）；快照陈旧时（实测 11 天未更新，fullscan-1211 M1），窗口若仍锚快照日，
+ * 已开播的剧会被列成「即将开播」误导用户——改为锚今天，releaseDate 已过的
+ * upcoming 剧归入 justLaunched（已开播），不再冒充待播。
  */
 export function deriveUnifiedCalendar(
   items: readonly UnifiedDrama[],
   snapshotDate: string | null,
+  todayISO: string = new Date().toISOString().slice(0, 10),
 ): UnifiedCalendar {
-  const reference = snapshotDate ?? new Date().toISOString().slice(0, 10);
+  const reference = snapshotDate && snapshotDate > todayISO ? snapshotDate : todayISO;
   const windowEnd = addDaysISO(reference, 13);
   const currentMonth = reference.slice(0, 7);
 
@@ -212,6 +215,11 @@ export function deriveUnifiedCalendar(
       continue;
     }
     if (s.status !== "upcoming") continue;
+    // 快照后已到开播日：归「刚开播」，不再列进待播时间轴冒充即将开播。
+    if (s.releaseDate && s.releaseDate < reference) {
+      justLaunched.push(item);
+      continue;
+    }
     if (s.releaseDate && s.releaseDate >= reference && s.releaseDate <= windowEnd) {
       const list = timelineByDate.get(s.releaseDate) ?? [];
       list.push(item);

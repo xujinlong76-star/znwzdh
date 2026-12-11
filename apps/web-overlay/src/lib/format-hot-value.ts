@@ -6,10 +6,16 @@
  * 纯函数抽到这里，服务端页与客户端岛各自 import，行为逐字一致。
  */
 
-/** 热度数值展示：12345 → 1.2万；源站没给数值时返回 null（不编造） */
+/** 热度数值展示：12345 → 1.23万；源站没给数值时返回 null（不编造）。
+ * 万/亿档保留两位小数（fullscan-1211 ⑨）：一位小数会把 B 站相邻名次的
+ * 13.38万/13.42万 全压成「13.4万」，看起来像默认值填充。 */
 export function formatHotValue(value: number | null | undefined): string | null {
   if (value == null || !Number.isFinite(value) || value <= 0) return null
-  if (value >= 100_000_000) return `${(value / 100_000_000).toFixed(1).replace(/\.0$/, '')}亿`
-  if (value >= 10_000) return `${(value / 10_000).toFixed(1).replace(/\.0$/, '')}万`
+  if (value >= 100_000_000) return `${trimZeros((value / 100_000_000).toFixed(2))}亿`
+  if (value >= 10_000) return `${trimZeros((value / 10_000).toFixed(2))}万`
   return String(value)
+}
+
+function trimZeros(s: string): string {
+  return s.replace(/\.?0+$/, '')
 }

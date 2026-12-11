@@ -207,7 +207,13 @@ export async function GET(request: Request) {
         // 播放器 opt-in：精确 id 详情 / view=index 树骨架。默认响应形状逐字不变。
         const videoId = searchParams.get('id')
         if (videoId) {
-            return NextResponse.json({ item: findVideoById(categories, videoId) })
+            const item = findVideoById(categories, videoId)
+            // 查不到是 404 不是 200 {item:null}（fullscan-1211 M6）：调用方
+            // 凭状态码区分「视频不存在」与「取数成功但为空」。
+            if (!item) {
+                return NextResponse.json({ error: 'video not found', id: videoId }, { status: 404 })
+            }
+            return NextResponse.json({ item })
         }
         if (searchParams.get('view') === 'index') {
             return NextResponse.json({ navigationItems: toPlaylistIndex(categories) })
@@ -286,7 +292,8 @@ export async function GET(request: Request) {
             const pagedMatches = matches.slice(offset, offset + (limit ?? 20)).map((it) => signIcon(stripHeavyFields(it)))
             return NextResponse.json(
                 {
-                    ...data,
+                    // 不 spread 原始 data：replacementHistory 是运维侧替换
+                    // 记录（fullscan-1211 M6），公开响应只给消费方要的字段。
                     videos: pagedMatches,
                     total: matches.length,
                     navigationItems: []
@@ -320,7 +327,8 @@ export async function GET(request: Request) {
         }
 
         return NextResponse.json(
-            { ...data, navigationItems: selected },
+            // 同上：不带 replacementHistory 等运维字段进公开响应。
+            { navigationItems: selected },
             {
                 headers: {
                     'X-Total-Items': String(totalItems),
@@ -331,9 +339,13 @@ export async function GET(request: Request) {
         )
     } catch (error) {
         console.error('Failed to fetch videos data:', error)
-        return NextResponse.json({
-            navigationItems: []
-        })
+        // 故障与空库必须可区分（fullscan-1211 M6）：此前 catch 返回 200 +
+        // 空数组，监控与调用方都把故障当「没有视频」。502 + 错误体，
+        // 调用方的降级路径（!res.ok）本就存在。
+        return NextResponse.json(
+            { error: 'videos data unavailable', navigationItems: [] },
+            { status: 502 },
+        )
     }
 }
 

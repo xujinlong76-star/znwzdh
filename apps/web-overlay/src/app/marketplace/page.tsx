@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
+import MarketplaceLoading from './loading'
 import { hubGet } from '@/lib/server/hub'
 import { PluginMarketBoard } from '@/components/plugin-market-board'
 import {
@@ -149,7 +150,7 @@ export default function MarketplacePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<MarketplaceLoading />}>
       <MarketplaceBody searchParams={searchParams} />
     </Suspense>
   )

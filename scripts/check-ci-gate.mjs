@@ -28,6 +28,10 @@
  *     上游一红就会连带多处红，真根因被淹没。与上面「不再维护硬编码作业清单」不矛盾：
  *     聚合关系能从 YAML 推出来，而「这一步读的是哪个步骤的产物」推不出来，
  *     所以级联规则按作业登记。
+ *     例外（R3-04/CI-32，2026-12-08）：test-e2e 的取证步骤用 `if: always()`。
+ *     E2E 生产者可能被 job 级超时取消杀死（不是被上游跳过），outcome 守卫在取消时
+ *     恒为假，junit/trace 会丢；安装/构建失败时缺 junit 的连带红由撤防账点名。
+ *     例外只开给 test-e2e（登记表 `allowAlways: true`），其余作业照旧。
  *     登记表的**覆盖面**是可推出来的（2026-10-30 补）：带 `if-no-files-found: error`
  *     上传的作业就是自己声明了「产物缺失我会判红」，这类作业没登记 ⇒ 直接红。
  *     此前这句只写在注释里（「漏登记会在那一步的红里显出来」），实际要靠事故才发现。
@@ -138,7 +142,8 @@ if (lintStepSuppressed && !existsSync(LINT_GATE_TEST)) {
 // 它当场变成级联源、必须挂守卫。
 const CASCADE_RULES = [
   { job: "test-sqlite", anchor: "vitest", products: [/junit-summary\.mjs/, /ci-red-ledger\.mjs/, /junit-sqlite-/] },
-  { job: "test-e2e", anchor: "e2e", products: [/junit-summary\.mjs/, /ci-red-ledger\.mjs/, /junit-e2e-/, /playwright-report/] },
+  // allowAlways（R3-04/CI-32）：E2E 取证步骤用 always()，见文件头注释的例外说明。
+  { job: "test-e2e", anchor: "e2e", products: [/junit-summary\.mjs/, /ci-red-ledger\.mjs/, /junit-e2e-/, /playwright-report/], allowAlways: true },
   // coverage 作业的阈值判定读 coverage-summary.json：产物缺失时它自己会红（exit 2），
   // 但「测试红导致 summary 没产出」时必须让根因留在 vitest-coverage 上游。
   { job: "coverage", anchor: "vitest-coverage", products: [/coverage-summary\.json/] },

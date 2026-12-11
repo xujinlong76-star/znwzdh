@@ -19,7 +19,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { applyMarketplaceListLoad, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
-import { fetchMyPlugins, type HubMyPluginStats, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchMyPlugins, type HubMyPluginStats, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { getIdentity } from '@/lib/identity'
 import {

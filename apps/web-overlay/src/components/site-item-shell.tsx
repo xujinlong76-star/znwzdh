@@ -38,7 +38,7 @@ import {
 } from '@/lib/keyboard-guards'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { getIdentity } from '@/lib/identity'
-import { reportClick } from '@/lib/navhub-api'
+import { reportClick } from '@/lib/navhub-api/search'
 import { copyText } from '@/lib/clipboard'
 import { safeHref } from '@/lib/safe-url'
 import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modular/workspace-layout-v2'

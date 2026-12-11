@@ -1,4 +1,4 @@
-import type { PluginUpgradeDiff } from '@/lib/navhub-api'
+import type { PluginUpgradeDiff } from '@/lib/navhub-api/plugins';
 
 /**
  * 版本升级变动明细视图（已安装版本 → 市场最新版本）。

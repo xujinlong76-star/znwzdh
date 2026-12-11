@@ -31,11 +31,7 @@ import { describeDegrade } from '@/lib/degrade'
 import { corruptKeyFor } from '@/lib/favorites-storage'
 import { getIdentity } from '@/lib/identity'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
-import {
-  syncMyExamsBatch,
-  type HubMyExamsSyncPayload,
-  type MyExamSyncOp,
-} from '@/lib/navhub-api'
+import { syncMyExamsBatch, type HubMyExamsSyncPayload, type MyExamSyncOp } from '@/lib/navhub-api/favorites'
 import {
   EMPTY_MY_EXAMS,
   MY_EXAMS_STORAGE_KEY,

@@ -14,7 +14,7 @@
 import { useEffect, useState } from 'react'
 import { Gauge } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 import { reachabilityTone, relativeTime } from '@/lib/plugins/url-audit-badge'
 
 interface AuditSnapshot {

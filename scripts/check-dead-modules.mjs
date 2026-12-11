@@ -101,6 +101,8 @@ let BASELINE = [
   "apps/web-overlay/src/lib/import-pipeline-state.ts",
   "apps/web-overlay/src/components/news/news-stream.tsx",
   "apps/web-overlay/src/components/news/news-tab-strip.tsx",
+  // --- 2026-12-12 合并登记（#598 子模块拆分后 barrel 仅测试面引用，结论见 BASELINE_NOTES）---
+  "apps/web-overlay/src/lib/navhub-api.ts",
   // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
 ];
 
@@ -133,6 +135,8 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
+  "apps/web-overlay/src/lib/navhub-api.ts":
+    "keep（C 测试面 barrel）：#598 把 src 引用迁到 navhub-api/* 子模块后，本文件只剩转出口；测试套件仍以 '@/lib/navhub-api' 为导入面（algo-numbers-verify/audit-regressions/enrich-review/export-plugin-modal-validation/home-diy-vault-* 等直接 import 或动态 import），删了测试先红；待测试导入面迁完子模块后可删（2026-12-12 合并登记）",
   "apps/web-overlay/src/lib/lazy-dnd.tsx":
     "keep（A 别名目标）：package.json 把 @hello-pangea/dnd 指向本文件，构建期解析；另有 types/hello-pangea-dnd-deep.d.ts 与 test/lazy-dnd-guard.test.ts 依赖",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx":

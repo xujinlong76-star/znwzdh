@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 581 | 578 | 3 |
+| `apps/api` | 582 | 579 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9609 | 3048 | 6561 |
@@ -24,13 +24,13 @@
 | `docs` | 195 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
-| `packages/ai` | 43 | 43 | 0 |
+| `packages/ai` | 44 | 44 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 235 | 235 | 0 |
 | `scripts` | 362 | 361 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11770** | **5098** | **6671** |
 
 ## `根级文件`
 
@@ -116,10 +116,10 @@
 | `apps/api/src/ai-plugin-auditor.ts` | 1026 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
 | `apps/api/src/alerts.ts` | 208 |
-| `apps/api/src/ask-retrieval.ts` | 469 |
+| `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 474 |
-| `apps/api/src/auth-better.ts` | 545 |
+| `apps/api/src/auth-better.ts` | 570 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 386 |
 | `apps/api/src/brief/brief.ts` | 404 |
@@ -127,7 +127,7 @@
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
 | `apps/api/src/config.ts` | 923 |
-| `apps/api/src/context.ts` | 258 |
+| `apps/api/src/context.ts` | 259 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 274 |
@@ -147,8 +147,8 @@
 | `apps/api/src/http-compression.ts` | 115 |
 | `apps/api/src/idempotency.ts` | 230 |
 | `apps/api/src/identity-signature.ts` | 387 |
-| `apps/api/src/index-plugin.ts` | 127 |
-| `apps/api/src/index-site.ts` | 84 |
+| `apps/api/src/index-plugin.ts` | 129 |
+| `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
 | `apps/api/src/jobs.ts` | 2642 |
@@ -163,7 +163,7 @@
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
 | `apps/api/src/jobs/tasks/drama-check.task.ts` | 187 |
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 155 |
-| `apps/api/src/jobs/tasks/favorite-ask-backfill.task.ts` | 60 |
+| `apps/api/src/jobs/tasks/favorite-ask-backfill.task.ts` | 64 |
 | `apps/api/src/jobs/tasks/health-check.task.ts` | 422 |
 | `apps/api/src/jobs/tasks/hotlist-refresh.task.ts` | 30 |
 | `apps/api/src/jobs/tasks/mcp-audit-reconciliation.task.ts` | 175 |
@@ -180,7 +180,7 @@
 | `apps/api/src/llm-config.ts` | 1193 |
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
-| `apps/api/src/llm-usage.ts` | 760 |
+| `apps/api/src/llm-usage.ts` | 769 |
 | `apps/api/src/main.ts` | 145 |
 | `apps/api/src/metrics.ts` | 918 |
 | `apps/api/src/migrate.ts` | 33 |
@@ -205,17 +205,17 @@
 | `apps/api/src/routes/ai-config.ts` | 943 |
 | `apps/api/src/routes/ai-find.ts` | 226 |
 | `apps/api/src/routes/archive.ts` | 326 |
-| `apps/api/src/routes/ask.ts` | 494 |
+| `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 404 |
 | `apps/api/src/routes/audit.ts` | 100 |
-| `apps/api/src/routes/auth-better.ts` | 270 |
+| `apps/api/src/routes/auth-better.ts` | 351 |
 | `apps/api/src/routes/backup.ts` | 927 |
 | `apps/api/src/routes/categories.ts` | 365 |
 | `apps/api/src/routes/collections.ts` | 251 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
 | `apps/api/src/routes/compare-snapshots.ts` | 278 |
 | `apps/api/src/routes/compare.ts` | 112 |
-| `apps/api/src/routes/copilot.ts` | 869 |
+| `apps/api/src/routes/copilot.ts` | 876 |
 | `apps/api/src/routes/crawl-operations.ts` | 934 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
 | `apps/api/src/routes/crdt.ts` | 242 |
@@ -501,6 +501,7 @@
 | `apps/api/test/llm-quota.test.ts` | 508 |
 | `apps/api/test/llm-response-cache.test.ts` | 544 |
 | `apps/api/test/llm-retry-backoff.test.ts` | 386 |
+| `apps/api/test/llm-stream-fastjudge.test.ts` | 259 |
 | `apps/api/test/llm-test-no-key-fallback.test.ts` | 61 |
 | `apps/api/test/llm-timeout-explicit.test.ts` | 280 |
 | `apps/api/test/llm-usage.test.ts` | 299 |
@@ -566,7 +567,7 @@
 | `apps/api/test/price-api.test.ts` | 698 |
 | `apps/api/test/public-pages-api.test.ts` | 276 |
 | `apps/api/test/rank-recompute-audit-log.test.ts` | 58 |
-| `apps/api/test/rate-limit-envelope.test.ts` | 180 |
+| `apps/api/test/rate-limit-envelope.test.ts` | 174 |
 | `apps/api/test/readonly-token-write-gate.test.ts` | 268 |
 | `apps/api/test/recipes-ai-cache-key.test.ts` | 386 |
 | `apps/api/test/recipes-validation.test.ts` | 191 |
@@ -574,7 +575,7 @@
 | `apps/api/test/response-cache-headers.test.ts` | 261 |
 | `apps/api/test/response-contracts.test.ts` | 1500 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
-| `apps/api/test/route-policy.test.ts` | 524 |
+| `apps/api/test/route-policy.test.ts` | 527 |
 | `apps/api/test/route-scope-gate.test.ts` | 89 |
 | `apps/api/test/scene-generate-save-auth.test.ts` | 74 |
 | `apps/api/test/scene-generate.test.ts` | 75 |
@@ -4327,7 +4328,7 @@
 | `packages/ai/package.json` | 26 |
 | `packages/ai/src/deadline.ts` | 152 |
 | `packages/ai/src/embedding-worker.ts` | 101 |
-| `packages/ai/src/embedding.ts` | 393 |
+| `packages/ai/src/embedding.ts` | 512 |
 | `packages/ai/src/enrich.ts` | 744 |
 | `packages/ai/src/index.ts` | 10 |
 | `packages/ai/src/llm.ts` | 1488 |
@@ -4341,6 +4342,7 @@
 | `packages/ai/test/deadline.test.ts` | 104 |
 | `packages/ai/test/embedding-cache.test.ts` | 126 |
 | `packages/ai/test/embedding-extra.test.ts` | 198 |
+| `packages/ai/test/embedding-priority.test.ts` | 301 |
 | `packages/ai/test/embedding-worker-import.test.ts` | 14 |
 | `packages/ai/test/embedding-worker.test.ts` | 74 |
 | `packages/ai/test/enrich-heuristics.test.ts` | 187 |
@@ -4590,10 +4592,10 @@
 | `packages/mcp/src/handlers/catalog.ts` | 191 |
 | `packages/mcp/src/handlers/developer-tools.ts` | 136 |
 | `packages/mcp/src/handlers/discovery.ts` | 156 |
-| `packages/mcp/src/handlers/favorites-retrieval.ts` | 408 |
+| `packages/mcp/src/handlers/favorites-retrieval.ts` | 412 |
 | `packages/mcp/src/handlers/jobs.ts` | 39 |
 | `packages/mcp/src/handlers/plugins.ts` | 210 |
-| `packages/mcp/src/handlers/shared.ts` | 215 |
+| `packages/mcp/src/handlers/shared.ts` | 216 |
 | `packages/mcp/src/handlers/sites.ts` | 371 |
 | `packages/mcp/src/handlers/state-sync.ts` | 122 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |

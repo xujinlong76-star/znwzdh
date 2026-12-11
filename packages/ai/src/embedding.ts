@@ -47,15 +47,121 @@ export const DEFAULT_EMBEDDING_CONFIG: EmbeddingConfig = {
   useWorker: defaultUseWorker,
 };
 
+/**
+ * 编码优先级：interactive 是用户正在等的在线请求（搜索/问答/相似发现），
+ * background 是离线批任务（reindex/导入/播种）。调度器保证 interactive
+ * 先于排队中的 background 被派发进推理，background 长批次不再把在线
+ * 搜索的 P95 顶到秒级。
+ */
+export type EmbeddingPriority = "interactive" | "background";
+
+export interface EncodeOptions {
+  /** 缺省 interactive：与加优先级之前的「提交即派发」行为一致，老调用方零感知。 */
+  priority?: EmbeddingPriority;
+}
+
 export interface EmbeddingService {
   readonly dim: number;
   readonly model: string;
-  encode(text: string): Promise<Float32Array>;
-  encodeBatch(texts: string[]): Promise<Float32Array[]>;
+  encode(text: string, opts?: EncodeOptions): Promise<Float32Array>;
+  encodeBatch(texts: string[], opts?: EncodeOptions): Promise<Float32Array[]>;
   ready(): boolean;
   warmup(): Promise<boolean>;
   stats?: () => { size: number; hits: number; misses: number };
   close?: () => Promise<void>;
+}
+
+export interface EmbeddingPrioritySchedulerSnapshot {
+  interactiveQueued: number;
+  backgroundQueued: number;
+  inFlight: number;
+}
+
+export interface EmbeddingPriorityScheduler {
+  submit<T>(priority: EmbeddingPriority, run: () => Promise<T>): Promise<T>;
+  snapshot(): EmbeddingPrioritySchedulerSnapshot;
+}
+
+interface QueuedEmbeddingJob {
+  priority: EmbeddingPriority;
+  enqueuedAt: number;
+  run: () => Promise<unknown>;
+  resolve: (value: never) => void;
+  reject: (err: unknown) => void;
+}
+
+/**
+ * 双优先级派发调度器（主线程侧）：推理本身在 Worker/进程内执行，调度器只决定
+ * 「谁先被派发进推理」。
+ *
+ * 语义：
+ *  - 在途上限 maxInFlight（默认 4，与 encodeBatch 原有 4 路并发一致，不降吞吐）；
+ *  - 槽位释放时先派发 interactive 队列，再派发 background；同优先级内 FIFO；
+ *  - background 队首等待超过 agingMs（默认 3s）时先行派发，防止持续的
+ *    interactive 流量把离线批次无限推迟（防饿死）；
+ *  - 已派发进推理的任务不可抢占（ONNX 推理不可取消），interactive 的等待
+ *    上界是「当前在途任务里最先完成的那一个」。
+ *
+ * @param options maxInFlight 在途上限；agingMs background 老化阈值；now 时钟注入（测试用）
+ * @returns submit / snapshot
+ */
+export function createEmbeddingPriorityScheduler(
+  options: { maxInFlight?: number; agingMs?: number; now?: () => number } = {},
+): EmbeddingPriorityScheduler {
+  const maxInFlight = Math.max(1, Math.floor(options.maxInFlight ?? 4));
+  const agingMs = options.agingMs ?? 3_000;
+  const now = options.now ?? Date.now;
+  const interactiveQueue: QueuedEmbeddingJob[] = [];
+  const backgroundQueue: QueuedEmbeddingJob[] = [];
+  let inFlight = 0;
+
+  // 取下一个待派发任务：老化的 background 队首优先，其次 interactive，最后 background。
+  function pickNext(): QueuedEmbeddingJob | undefined {
+    const bgHead = backgroundQueue[0];
+    if (bgHead && now() - bgHead.enqueuedAt >= agingMs) return backgroundQueue.shift();
+    return interactiveQueue.shift() ?? backgroundQueue.shift();
+  }
+
+  // 派发循环：有空槽就按优先级取任务执行；任务收尾后先派发再让等待者续跑，
+  // 保证 interactive 抢在批次生产者补交的下一个 background 之前拿到槽位。
+  function pump() {
+    while (inFlight < maxInFlight) {
+      const job = pickNext();
+      if (!job) return;
+      inFlight += 1;
+      void (async () => {
+        try {
+          job.resolve((await job.run()) as never);
+        } catch (err) {
+          job.reject(err);
+        } finally {
+          inFlight -= 1;
+          pump();
+        }
+      })();
+    }
+  }
+
+  return {
+    submit<T>(priority: EmbeddingPriority, run: () => Promise<T>): Promise<T> {
+      return new Promise<T>((resolve, reject) => {
+        const job: QueuedEmbeddingJob = {
+          priority,
+          enqueuedAt: now(),
+          run: run as () => Promise<unknown>,
+          resolve: resolve as (value: never) => void,
+          reject,
+        };
+        (priority === "interactive" ? interactiveQueue : backgroundQueue).push(job);
+        pump();
+      });
+    },
+    snapshot: () => ({
+      interactiveQueued: interactiveQueue.length,
+      backgroundQueued: backgroundQueue.length,
+      inFlight,
+    }),
+  };
 }
 
 type Extractor = (
@@ -239,39 +345,51 @@ export function createEmbeddingService(
   }
 
   const vecCache = createEmbeddingCache(2048);
+  // 双优先级派发：推理执行（Worker/进程内）统一过调度器，interactive 先于
+  // 排队中的 background 派发；缓存命中不进队列（见 encodeOne）。
+  const scheduler = createEmbeddingPriorityScheduler();
 
-// 编码单条文本：走缓存；Worker 失败且尚未就绪时回退进程内推理。
-  async function encodeOne(text: string): Promise<Float32Array> {
+// 执行一次推理：Worker 失败且尚未就绪时回退进程内推理。
+  async function runInference(sliced: string): Promise<Float32Array> {
+    if (!fallbackInProcess) {
+      try {
+        const w = getWorker();
+        const id = reqId++;
+        const task = new Promise<EmbeddingWorkerResponse>((resolve, reject) => {
+          pendingRequests.set(id, { resolve, reject });
+        });
+        w.postMessage({ id, type: "encode", text: sliced, config: cfg });
+        const res = await withTimeout(task, 30_000, "embedding 编码超时", () =>
+          pendingRequests.delete(id)
+        );
+        workerReady = true;
+        // ok=true 却缺 buffer 时按空向量处理，下面的维度校验会如实报错（与旧行为一致）。
+        const vec = new Float32Array(res.buffer ?? new ArrayBuffer(0));
+        if (vec.length !== cfg.dim) {
+          throw new Error(`embedding 维度不符：期望 ${cfg.dim}，实际 ${vec.length}`);
+        }
+        return vec;
+      } catch (err) {
+        if (!workerReady) {
+          fallbackInProcess = true;
+          return encodeInProcess(sliced);
+        }
+        throw err;
+      }
+    }
+    return encodeInProcess(sliced);
+  }
+
+// 编码单条文本：走缓存（命中/在途合并都不占调度槽位）；未命中时按优先级派发推理。
+// 同文本并发合并时以先到者的优先级为准——工作已在途，后到者等的是同一份推理。
+  async function encodeOne(
+    text: string,
+    priority: EmbeddingPriority = "interactive",
+  ): Promise<Float32Array> {
     return vecCache.getOrCompute(text, async (normalized) => {
       const sliced = normalized.slice(0, 2000);
       if (!sliced.trim()) throw new Error("embedding 输入为空");
-      if (!fallbackInProcess) {
-        try {
-          const w = getWorker();
-          const id = reqId++;
-          const task = new Promise<EmbeddingWorkerResponse>((resolve, reject) => {
-            pendingRequests.set(id, { resolve, reject });
-          });
-          w.postMessage({ id, type: "encode", text: sliced, config: cfg });
-          const res = await withTimeout(task, 30_000, "embedding 编码超时", () =>
-            pendingRequests.delete(id)
-          );
-          workerReady = true;
-          // ok=true 却缺 buffer 时按空向量处理，下面的维度校验会如实报错（与旧行为一致）。
-          const vec = new Float32Array(res.buffer ?? new ArrayBuffer(0));
-          if (vec.length !== cfg.dim) {
-            throw new Error(`embedding 维度不符：期望 ${cfg.dim}，实际 ${vec.length}`);
-          }
-          return vec;
-        } catch (err) {
-          if (!workerReady) {
-            fallbackInProcess = true;
-            return encodeInProcess(sliced);
-          }
-          throw err;
-        }
-      }
-      return encodeInProcess(sliced);
+      return scheduler.submit(priority, () => runInference(sliced));
     });
   }
 
@@ -319,9 +437,10 @@ export function createEmbeddingService(
         return false;
       }
     },
-    encode: encodeOne,
-// 批量编码：4 路并发编码，保持输入顺序返回。
-    async encodeBatch(texts: string[]) {
+    encode: (text, opts) => encodeOne(text, opts?.priority ?? "interactive"),
+// 批量编码：4 路生产者逐条提交（派发顺序由优先级调度器决定），保持输入顺序返回。
+    async encodeBatch(texts: string[], opts?: EncodeOptions) {
+      const priority = opts?.priority ?? "interactive";
       const concurrency = 4;
       const out: Float32Array[] = new Array(texts.length);
       let cursor = 0;
@@ -329,7 +448,7 @@ export function createEmbeddingService(
       async function workerRunner() {
         while (cursor < texts.length) {
           const i = cursor++;
-          out[i] = await encodeOne(texts[i] ?? "");
+          out[i] = await encodeOne(texts[i] ?? "", priority);
         }
       }
       await Promise.all(

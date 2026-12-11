@@ -292,6 +292,13 @@ describe("每日简报组版", () => {
     expect(premiering.premiereDate).toBe(briefDateKey(Date.now()));
   });
 
+  it("非法 date 参数如实 400，不静默回退今日简报（L12）", async () => {
+    for (const bad of ["2026-13-40", "2026/01/01", "yesterday", "2026-02-30"]) {
+      const res = await app.inject({ method: "GET", url: `/api/brief/today?date=${bad}` });
+      expect(res.statusCode, bad).toBe(400);
+    }
+  });
+
   it("往期回看：不存在的日期如实 404；生成过的日期可取回", async () => {
     const missing = await app.inject({ method: "GET", url: "/api/brief/today?date=2020-01-01" });
     expect(missing.statusCode).toBe(404);

@@ -125,19 +125,25 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
         }
     }
 
-    // 获取平台标识
+    // 获取平台标识：没有 videoConfig.type 就不标平台——
+    // 此前默认 'bilibili'，无配置的卡片也被标成 B 站（L7）。
     const getPlatformBadge = () => {
-        const platform = videoConfig?.type || 'bilibili'
-        const platformMeta = VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+        const platform = videoConfig?.type
+        const platformMeta = platform
+            ? VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+            : null
+        if (!platformMeta && videoConfig?.sourceType !== 'auto_trend') return null
 
         return (
             <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                <span
-                    className="px-2 py-0.5 text-[11px] font-semibold text-white rounded-md shadow-xs backdrop-blur-md tracking-tight"
-                    style={{ backgroundColor: platformMeta.badgeColor }}
-                >
-                    {platformMeta.shortName}
-                </span>
+                {platformMeta && (
+                    <span
+                        className="px-2 py-0.5 text-[11px] font-semibold text-white rounded-md shadow-xs backdrop-blur-md tracking-tight"
+                        style={{ backgroundColor: platformMeta.badgeColor }}
+                    >
+                        {platformMeta.shortName}
+                    </span>
+                )}
                 {videoConfig?.sourceType === 'auto_trend' && (
                     <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-amber-500/95 text-amber-950 dark:text-amber-100 rounded-md shadow-xs backdrop-blur-md">
                         🔥 热门

@@ -1,0 +1,143 @@
+/**
+ * fullscan-1211 切片 B 的 L 残余守卫（L1/L6/L7/L8/L10/L11）。
+ *
+ * 每条断言对应一个真实旧错：
+ *  - L1：video-seo 缺时长编 600s/PT10M、缺发布日编「现在」、默认
+ *    缩略图指向不存在的 /assets/cover/default-video.jpg；
+ *  - L6：BriefWatch 请求失败被渲染成「未登录」引导；
+ *  - L7：视频卡无 videoConfig 时徽章默认标 Bilibili；
+ *  - L8：播放器 generateMetadata 不用 ?id=，标题恒为通用文案；
+ *  - L10：弹幕纯本地保存却未明示，用户以为发出去大家都看得到；
+ *  - L11：AI 摘要 Gemini 浏览器端路径不可达（process.env 在浏览器
+ *    恒 undefined）且 key 进 URL query，属死代码+暴露面。
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  formatIso8601Duration,
+  generateVideoObjectSchema,
+  generateVideoRssFeed,
+  generateVideoSitemapXml,
+} from "../src/lib/video-seo";
+import type { NavigationSubItem } from "../src/types/navigation";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+function overlayRoot(): string {
+  const candidates = [resolve(HERE, ".."), resolve(HERE, "..", "..", "web-overlay")];
+  const hit = candidates.find((p) => existsSync(join(p, "src", "lib", "video-seo.ts")));
+  if (!hit) throw new Error("无法定位 web-overlay 根目录");
+  return hit;
+}
+
+const ROOT = overlayRoot();
+const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+function videoItem(overrides: Partial<NavigationSubItem> = {}): NavigationSubItem {
+  return {
+    id: "v-l1",
+    title: "L1 测试视频",
+    description: "用于验证 SEO 默认值不再编造",
+    href: "https://example.com/watch/v-l1",
+    videoConfig: { type: "custom", url: "https://example.com/watch/v-l1" },
+    ...overrides,
+  } as NavigationSubItem;
+}
+
+describe("L1 video-seo 不编造默认值", () => {
+  it("缺时长时 formatIso8601Duration 返回 undefined，不编 PT10M", () => {
+    expect(formatIso8601Duration(undefined)).toBeUndefined();
+    expect(formatIso8601Duration(0)).toBeUndefined();
+    expect(formatIso8601Duration(90)).toBe("PT1M30S");
+  });
+
+  it("VideoObject 缺时长/发布日时省略字段，缩略图回退到存在的 og-default.png", () => {
+    const schema = generateVideoObjectSchema(videoItem(), "https://example.com");
+    expect(schema).not.toHaveProperty("duration");
+    expect(schema).not.toHaveProperty("uploadDate");
+    expect(schema.thumbnailUrl).toEqual(["https://example.com/og-default.png"]);
+    expect(existsSync(join(ROOT, "public", "og-default.png"))).toBe(true);
+  });
+
+  it("VideoObject 有时长/发布日时如实输出", () => {
+    const schema = generateVideoObjectSchema(
+      videoItem({
+        videoConfig: {
+          type: "custom",
+          url: "https://example.com/watch/v-l1",
+          durationSec: 125,
+          publishedAt: "2026-01-02T03:04:05.000Z",
+        },
+      } as Partial<NavigationSubItem>),
+      "https://example.com",
+    );
+    expect(schema.duration).toBe("PT2M5S");
+    expect(schema.uploadDate).toBe("2026-01-02T03:04:05.000Z");
+  });
+
+  it("视频 sitemap 缺时长/发布日时省略对应标签，不编 600s 与当前时间", () => {
+    const xml = generateVideoSitemapXml([videoItem()], "https://example.com");
+    expect(xml).toContain("<video:thumbnail_loc>https://example.com/og-default.png</video:thumbnail_loc>");
+    expect(xml).not.toContain("<video:duration>");
+    expect(xml).not.toContain("<video:publication_date>");
+  });
+
+  it("视频 RSS 缺发布日时省略 pubDate，不编当前时间", () => {
+    const rss = generateVideoRssFeed([videoItem()], "https://example.com");
+    expect(rss).not.toContain("<pubDate>");
+  });
+});
+
+describe("L6 BriefWatch 失败与未登录分开", () => {
+  const code = src("src/app/brief/brief-watch.tsx");
+
+  it("请求失败有独立错误态与重试，不再落入未登录引导", () => {
+    expect(code).toContain("setLoadError");
+    expect(code).toContain("if (loadError)");
+    expect(code).toContain("重试");
+    expect(code).not.toContain("取不到简报（含未登录被拒）时岛保持安静");
+  });
+});
+
+describe("L7 视频卡徽章不默认 Bilibili", () => {
+  const code = src("src/components/video-card.tsx");
+
+  it("无 videoConfig.type 时不渲染平台徽章", () => {
+    expect(code).not.toContain("videoConfig?.type || 'bilibili'");
+    expect(code).toContain("videoConfig?.type");
+  });
+});
+
+describe("L8 播放器元信息按 ?id= 取标题", () => {
+  const code = src("src/app/videos/player/page.tsx");
+
+  it("generateMetadata 读取 searchParams 并定位视频", () => {
+    expect(code).toContain("generateMetadata({");
+    expect(code).toContain("locateInitial(navigationData, requestedId)");
+    expect(code).toContain("initialVideo.title");
+  });
+});
+
+describe("L10 弹幕明示仅本机可见", () => {
+  it("播放器弹幕区写明弹幕只保存在本机浏览器", () => {
+    const code = src("src/components/video-player-page.tsx");
+    expect(code).toContain("弹幕仅保存在本机浏览器");
+  });
+});
+
+describe("L11 AI 摘要删除 Gemini 浏览器死路径", () => {
+  it("video-ai-summary 不再直连 Gemini、不再读浏览器端 key", () => {
+    const code = src("src/lib/video-ai-summary.ts");
+    expect(code).not.toContain("generativelanguage.googleapis.com");
+    expect(code).not.toContain("GEMINI_API_KEY");
+    expect(code).not.toContain("ai-gemini");
+  });
+
+  it("侧栏不再宣称 AI 核心摘要（启发式如实标注）", () => {
+    const code = src("src/components/video-player-side-panel.tsx");
+    expect(code).not.toContain("AI 核心摘要");
+    expect(code).toContain("本地启发式摘要");
+  });
+});

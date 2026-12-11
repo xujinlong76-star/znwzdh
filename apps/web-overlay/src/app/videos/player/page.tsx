@@ -66,14 +66,23 @@ function locateInitial(navigationData: NavigationData, requestedId?: string): {
     return { initialVideo: null }
 }
 
-// 视频播放器页元信息（不收录）。
-export async function generateMetadata(): Promise<Metadata> {
-    const { siteData } = await getData()
+// 视频播放器页元信息（不收录）：按 ?id= 取当前视频标题，
+// 分享/收藏时能分清是哪条视频（L8：此前恒为通用「视频播放器」）。
+export async function generateMetadata({
+    searchParams,
+}: {
+    searchParams?: Promise<{ id?: string }>
+}): Promise<Metadata> {
+    const { navigationData, siteData } = await getData()
+    const requestedId = (await searchParams)?.id
+    const { initialVideo, notFound } = locateInitial(navigationData, requestedId)
 
     return {
         // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        title: '视频播放器',
-        description: '视频播放中心',
+        title: initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器',
+        description: initialVideo?.description?.trim()
+            ? initialVideo.description.trim().slice(0, 160)
+            : '视频播放中心',
         keywords: 'Bilibili, YouTube, Videos, Player',
         robots: { index: false, follow: true },
         icons: {

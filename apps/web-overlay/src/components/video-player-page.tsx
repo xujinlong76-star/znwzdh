@@ -1429,6 +1429,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                 发送
                             </Button>
                         </form>
+                        <p className="px-1 text-[11px] text-muted-foreground">
+                            弹幕仅保存在本机浏览器，不会同步到服务器，其他观众看不到。
+                        </p>
 
                         {/* 嵌入式演练沙箱 */}
                         {showSandbox && (

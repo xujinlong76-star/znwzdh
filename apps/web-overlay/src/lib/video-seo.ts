@@ -41,10 +41,11 @@ const TECH_KEYWORD_DICTIONARY = [
 /**
  * 将秒数转换为符合 Schema.org / Google Video Object 标准的 ISO 8601 Duration。
  * 小于 3600 秒时保持 `PT{M}M{S}S` 格式（如 1540s -> `PT25M40S`）。
+ * 时长缺失/非法时返回 undefined——结构化数据宁可缺字段，不编造 10 分钟。
  */
-export function formatIso8601Duration(durationSec?: number): string {
+export function formatIso8601Duration(durationSec?: number): string | undefined {
   if (!durationSec || !Number.isFinite(durationSec) || durationSec <= 0) {
-    return 'PT10M'
+    return undefined
   }
   const total = Math.max(1, Math.floor(durationSec))
   if (total < 3600) {
@@ -225,15 +226,19 @@ export function generateVideoObjectSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const config = item.videoConfig
-  const uploadDate = config?.publishedAt
-    ? new Date(config.publishedAt).toISOString()
-    : new Date().toISOString()
+  // 发布日缺失/非法时省略 uploadDate，不拿当前时间冒充发布时间
+  const parsedPublishedAt = config?.publishedAt ? new Date(config.publishedAt) : null
+  const uploadDate =
+    parsedPublishedAt && Number.isFinite(parsedPublishedAt.getTime())
+      ? parsedPublishedAt.toISOString()
+      : undefined
 
   const embedUrl = buildVideoEmbedUrlForSeo(item)
   const durationIso = formatIso8601Duration(config?.durationSec)
   const canonicalVideoUrl = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
-  let thumbUrl = `${cleanSiteUrl}/assets/cover/default-video.jpg`
+  // 默认缩略图必须指向真实存在的资产（旧 /assets/cover/default-video.jpg 不存在，恒 404）
+  let thumbUrl = `${cleanSiteUrl}/og-default.png`
   if (item.icon) {
     if (item.icon.startsWith('//')) {
       thumbUrl = `https:${item.icon}`
@@ -294,19 +299,24 @@ export function generateVideoObjectSchema(
     'name': item.title,
     'description': item.description || config?.seoDescription || `${item.title} 核心技术教程与实战演示`,
     'thumbnailUrl': [thumbUrl],
-    'uploadDate': uploadDate,
-    'duration': durationIso,
+    ...(uploadDate ? { 'uploadDate': uploadDate } : {}),
+    ...(durationIso ? { 'duration': durationIso } : {}),
     'embedUrl': embedUrl,
     'contentUrl': item.href,
     'url': canonicalVideoUrl,
     'inLanguage': 'zh-CN',
     'isFamilyFriendly': true,
     'keywords': keywords.join(', '),
-    'author': {
-      '@type': 'Person',
-      'name': config?.author || '技术导师',
-      ...(config?.authorUrl ? { 'url': config.authorUrl } : {}),
-    },
+    // 作者缺失时省略，不编造「技术导师」
+    ...(config?.author
+      ? {
+          'author': {
+            '@type': 'Person',
+            'name': config.author,
+            ...(config.authorUrl ? { 'url': config.authorUrl } : {}),
+          },
+        }
+      : {}),
     'potentialAction': {
       '@type': 'SeekToAction',
       'target': `${canonicalVideoUrl}?t={seek_to_second_number}`,
@@ -429,17 +439,23 @@ export function generateVideoSitemapXml(
     const config = item.videoConfig
     const loc = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
-    let thumb = `${cleanSiteUrl}/assets/cover/default-video.jpg`
+    let thumb = `${cleanSiteUrl}/og-default.png`
     if (item.icon) {
       if (item.icon.startsWith('//')) thumb = `https:${item.icon}`
       else if (item.icon.startsWith('http://')) thumb = `https://${item.icon.slice('http://'.length)}`
       else if (item.icon.startsWith('https://')) thumb = item.icon
     }
 
-    const duration = Math.max(1, Math.min(28800, Math.floor(config.durationSec || 600)))
-    const pubDate = config.publishedAt
-      ? new Date(config.publishedAt).toISOString()
-      : new Date().toISOString()
+    // 时长/发布日缺失或非法时省略对应标签，不编造 600s 与当前时间
+    const duration =
+      typeof config.durationSec === 'number' && Number.isFinite(config.durationSec) && config.durationSec > 0
+        ? Math.max(1, Math.min(28800, Math.floor(config.durationSec)))
+        : null
+    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
+    const pubDate =
+      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
+        ? parsedPubDate.toISOString()
+        : null
     const embedUrl = buildVideoEmbedUrlForSeo(item)
     const desc = (item.description || config.seoDescription || item.title).slice(0, 2000)
     const tags = (config.seoKeywords || item.tags || []).slice(0, 32)
@@ -453,8 +469,12 @@ export function generateVideoSitemapXml(
     if (embedUrl && embedUrl.startsWith('http')) {
       xml += `      <video:player_loc allow_embed="yes">${escapeXml(embedUrl)}</video:player_loc>\n`
     }
-    xml += `      <video:duration>${duration}</video:duration>\n`
-    xml += `      <video:publication_date>${pubDate}</video:publication_date>\n`
+    if (duration !== null) {
+      xml += `      <video:duration>${duration}</video:duration>\n`
+    }
+    if (pubDate !== null) {
+      xml += `      <video:publication_date>${pubDate}</video:publication_date>\n`
+    }
     xml += `      <video:family_friendly>yes</video:family_friendly>\n`
     xml += `      <video:live>no</video:live>\n`
     xml += `      <video:platform relationship="allow">web mobile tv</video:platform>\n`
@@ -503,16 +523,20 @@ export function generateVideoRssFeed(
     if (item.enabled === false || item.videoConfig.healthStatus === 'broken') continue
 
     const config = item.videoConfig
-    const pubDate = config.publishedAt
-      ? new Date(config.publishedAt).toUTCString()
-      : new Date().toUTCString()
+    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
+    const pubDate =
+      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
+        ? parsedPubDate.toUTCString()
+        : null
     const itemUrl = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
     rss += `    <item>\n`
     rss += `      <title>${escapeXml(item.title)}</title>\n`
     rss += `      <link>${escapeXml(itemUrl)}</link>\n`
     rss += `      <description>${escapeXml(item.description || config.seoDescription || item.title)}</description>\n`
-    rss += `      <pubDate>${pubDate}</pubDate>\n`
+    if (pubDate !== null) {
+      rss += `      <pubDate>${pubDate}</pubDate>\n`
+    }
     rss += `      <guid isPermaLink="false">${escapeXml(item.id)}</guid>\n`
     if (item.icon) {
       const httpsIcon = item.icon.startsWith('//')

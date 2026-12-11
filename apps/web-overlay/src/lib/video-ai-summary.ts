@@ -8,7 +8,7 @@ export interface VideoAISummary {
   keyTakeaways: string[]
   chapters: VideoChapter[]
   generatedAt: string
-  source: 'ai-gemini' | 'heuristic-extractor' | 'cache'
+  source: 'heuristic-extractor' | 'cache'
   /** 章节为按时长均分的估算大纲（非视频真实章节）时为 true，UI 须显式标注 */
   estimatedChapters?: boolean
 }
@@ -191,85 +191,27 @@ export function saveAISummaryToCache(summary: VideoAISummary): void {
 }
 
 /**
- * Generate or fetch structured AI summary for a video.
+ * 生成视频结构化摘要：只走本地启发式提取（标题/简介时间戳与代码块解析）。
+ *
+ * 此前这里有一条浏览器端直连 Gemini 的路径：process.env 在浏览器恒
+ * undefined、调用方从不传 apiKey，实际不可达；且 key 拼进 URL query
+ * 有暴露面。已删除（L11）——真要模型摘要应走中枢服务端接口，
+ * 不在浏览器端拼 key。UI 如实标注「本地启发式摘要」。
  */
 export async function getVideoAISummary(params: {
   videoId: string
   title: string
   description?: string
   durationSec?: number
-  apiKey?: string
 }): Promise<VideoAISummary> {
-  const { videoId, title, description = '', durationSec = 600, apiKey } = params
+  const { videoId, title, description = '', durationSec = 600 } = params
 
   const cached = getCachedAISummary(videoId)
   if (cached) {
     return { ...cached, source: 'cache' }
   }
 
-  const effectiveApiKey = apiKey || (typeof process !== 'undefined' ? process.env?.GEMINI_API_KEY : undefined)
-
-  // Try Gemini API if key is present
-  if (effectiveApiKey) {
-    try {
-      const prompt = `你是一个资深全栈与 DevOps 架构师。请分析以下技术视频信息并返回结构化章节目录与代码摘要：
-视频标题: ${title}
-视频简介与内容: ${description.slice(0, 1500)}
-视频时长: ${durationSec}秒
-
-请直接返回合法 JSON 对象，不要添加任何 markdown 引号或额外解释，格式严格如下：
-{
-  "overview": "视频核心概要一句话总结",
-  "keyTakeaways": ["要点1", "要点2", "要点3"],
-  "chapters": [
-    {
-      "id": "ch-1-0",
-      "title": "章节名称",
-      "startTime": 0,
-      "endTime": 120,
-      "codeSnippet": "可选的代码段示例",
-      "codeLanguage": "bash|yaml|typescript|go|python",
-      "summary": "本章节核心解析"
-    }
-  ]
-}`
-
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${effectiveApiKey}`
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-        }),
-      })
-
-      if (resp.ok) {
-        const data = await resp.json()
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text
-        if (text) {
-          const parsed = JSON.parse(text)
-          if (Array.isArray(parsed.chapters) && parsed.chapters.length > 0) {
-            const summary: VideoAISummary = {
-              videoId,
-              title,
-              overview: parsed.overview || `${title} 核心技术指南`,
-              keyTakeaways: Array.isArray(parsed.keyTakeaways) ? parsed.keyTakeaways : [],
-              chapters: parsed.chapters,
-              generatedAt: new Date().toISOString(),
-              source: 'ai-gemini',
-            }
-            saveAISummaryToCache(summary)
-            return summary
-          }
-        }
-      }
-    } catch {
-      // Fallback to heuristic parser on Gemini API error
-    }
-  }
-
-  // Fallback to Heuristic Extractor
+  // Heuristic Extractor（本地解析，不联网、不编造模型结论）
   const heuristic = extractHeuristicChapters(title, description, durationSec)
   const summary: VideoAISummary = {
     videoId,

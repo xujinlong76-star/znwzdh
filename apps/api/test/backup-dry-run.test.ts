@@ -46,6 +46,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
   let dir: string;
   let ctx: AppContext;
   let app: Awaited<ReturnType<typeof buildServer>>;
+  let existingCategoryId: string;
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "navhub-backup-dry-"));
@@ -59,6 +60,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
     await app.ready();
 
     const cat = await ctx.repo.createCategory({ title: "已有分类", slug: "existing" });
+    existingCategoryId = cat.id;
     await ctx.repo.createSite({
       title: "已存在",
       url: "https://existing.example.com",
@@ -120,7 +122,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.dryRun).toBeUndefined();
-    expect(body.restored).toEqual({ categories: 2, sites: 1 });
+    expect(body.restored).toEqual({ categories: 2, sites: 1, idsPreserved: 1, softDeletedRevived: 0 });
 
     const cats = await ctx.repo.listCategories();
     expect(cats.filter((c) => c.title.startsWith("预演分类")).length).toBe(2);
@@ -173,7 +175,74 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
       payload: jsonBody,
     });
     expect(applied.statusCode).toBe(200);
-    expect(applied.json().restored).toEqual({ categories: 1, sites: 1 });
+    expect(applied.json().restored).toEqual({ categories: 1, sites: 1, idsPreserved: 1, softDeletedRevived: 0 });
+  });
+
+  it("同 id 软删站点原位复活，保留 ON DELETE CASCADE 子表", async () => {
+    const createdAt = 1_700_000_000_000;
+    await ctx.repo.createSiteWithId({
+      id: "soft-restore-site",
+      title: "待复活站点",
+      url: "https://soft-restore.example.com",
+      categoryId: existingCategoryId,
+      createdAt,
+      tags: ["before-restore"],
+    });
+    const now = Date.now();
+    await ctx.repo.run(
+      "INSERT INTO site_reports (id, site_id, kinds, detail, contact, source, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ["soft-restore-report", "soft-restore-site", '["wrong_category"]', "keep report", null, "user", "open", now],
+    );
+    await ctx.repo.run(
+      "INSERT INTO submission_reviews (site_id, review_status, reason, reviewer_note, reviewed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ["soft-restore-site", "approved", "keep review", null, now, now],
+    );
+    await ctx.repo.run(
+      "INSERT INTO submission_owners (site_id, identity, created_at) VALUES (?, ?, ?)",
+      ["soft-restore-site", "soft-restore-owner", now],
+    );
+    await ctx.repo.deleteSite("soft-restore-site");
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/backup/restore?dryRun=false",
+      payload: {
+        version: "1.0",
+        categories: [{ id: existingCategoryId, title: "已有分类", slug: "existing" }],
+        sites: [{
+          id: "soft-restore-site",
+          title: "恢复后的站点",
+          url: "https://soft-restore.example.com",
+          categoryId: existingCategoryId,
+          createdAt,
+          tags: ["after-restore"],
+        }],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().restored).toEqual({
+      categories: 0,
+      sites: 1,
+      idsPreserved: 1,
+      softDeletedRevived: 1,
+    });
+    const siteRows = await ctx.repo.raw(
+      "SELECT deleted_at, created_at FROM sites WHERE id = ?",
+      ["soft-restore-site"],
+    );
+    expect(siteRows).toHaveLength(1);
+    expect(siteRows[0].deleted_at).toBeNull();
+    expect(Number(siteRows[0].created_at)).toBe(createdAt);
+    const children = await ctx.repo.raw(
+      `SELECT
+         (SELECT COUNT(*) FROM site_reports WHERE site_id = ?) AS reports,
+         (SELECT COUNT(*) FROM submission_reviews WHERE site_id = ?) AS reviews,
+         (SELECT COUNT(*) FROM submission_owners WHERE site_id = ?) AS owners`,
+      ["soft-restore-site", "soft-restore-site", "soft-restore-site"],
+    );
+    expect(Number(children[0].reports)).toBe(1);
+    expect(Number(children[0].reviews)).toBe(1);
+    expect(Number(children[0].owners)).toBe(1);
   });
 
   it("空库恢复：未知分类 ID 落到本次恢复的第一条分类（与旧事务口径一致）", async () => {
@@ -211,7 +280,7 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
           ],
         },
       });
-      expect(applied.json().restored).toEqual({ categories: 1, sites: 1 });
+      expect(applied.json().restored).toEqual({ categories: 1, sites: 1, idsPreserved: 1, softDeletedRevived: 0 });
       const site = await freshCtx.repo.findSiteByUrl("https://dry-empty.example.com");
       expect(site?.categoryId).toBe("cat-empty-1");
     } finally {

@@ -436,6 +436,11 @@ export class Repository extends JobsDelegations {
     return sitesRepo.softDeleteSites(this, ids);
   }
 
+  /** 冷备恢复：查出需要原位复活的软删站点 id，保留 ON DELETE CASCADE 子表（DS-03）。 */
+  async findSoftDeletedSiteIds(ids: string[]): Promise<Set<string>> {
+    return sitesRepo.findSoftDeletedSiteIds(this, ids);
+  }
+
 /** 恢复已软删的站点；找不到返回 null。 */
   async restoreSite(id: string): Promise<Site | null> {
     return sitesRepo.restoreSite(this, id);

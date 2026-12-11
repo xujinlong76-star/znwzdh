@@ -730,14 +730,16 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
     await repo.run(
       `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
          icon_key = ?, status = ?, enabled = ?, sort = ?, featured = ?, source = ?,
-         fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = ?, deleted_at = NULL, updated_at = ?
+         fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = ?${input.createdAt !== undefined ? ", created_at = ?" : ""}, deleted_at = NULL, updated_at = ?
        WHERE id = ?`,
       [
         input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
-        metaStr, now, id,
+        metaStr,
+        ...(input.createdAt !== undefined ? [normalizeCreatedAt(input.createdAt, now)] : []),
+        now, id,
       ],
     );
     // 复活语义等价于「用新数据重建」：旧行的 tags/facets/relations 必须清空后重写，
@@ -765,7 +767,7 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
       input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
       input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
       input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
-      metaStr, now, now,
+      metaStr, normalizeCreatedAt(input.createdAt, now), now,
     ],
   );
   if (input.tags?.length) await repo.setSiteTags(id, input.tags);
@@ -1281,6 +1283,41 @@ export async function softDeleteSites(repo: Repository, ids: string[]): Promise<
     );
   }
   return ids.length;
+}
+
+/**
+ * 冷备恢复保留原 id 的前置清理（DS-03）。
+ *
+ * 恢复沿用备份里的原 id 时，若库里已有同 id 的软删行，裸 INSERT 会撞主键、
+ * 整片回滚——这正是旧实现一律发新 UUID 的原因。但新 UUID 会让 favorites /
+ * site_facets / site_prices / embeddings / health_checks / screenshot_captures /
+ * site_relations 里指向旧 id 的行全部悬空。改为：先把同 id 的软删行连同它的
+ * site_tags 关联物理删掉（只删软删行：回收站里的行本来就可被 purge，且恢复
+ * 的就是同一 URL 的同一站点；其余引用表——收藏 / 刻面 / 价格 / 向量 / 巡检 /
+ * 截图 / 关系——故意保留，它们随原 id 复活而自动重新接线），再插原 id。
+ * 活跃行不受影响：同 URL 的活跃行已在恢复入口按 URL 去重；撞活跃 id 只可能
+ * 是“同 id 不同 URL”的 UUID 复用，撞上时 INSERT 仍按主键失败、任务整体失败
+ * 并保留 staging 供复盘，不静默写坏数据。
+ */
+/**
+ * 查找备份恢复时需要原位复活的软删站点 id（DS-03）。
+ *
+ * 不物理删除软删站点：site_reports / submission_reviews / submission_owners
+ * 带有 ON DELETE CASCADE，DELETE sites 会连带销毁上报、审核和归属记录。
+ * 这里只读出命中 id，由调用方通过 createSiteWithId 原位更新，保留这些 FK 子表。
+ */
+export async function findSoftDeletedSiteIds(repo: Repository, ids: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  for (const part of chunkList(unique)) {
+    const placeholders = part.map(() => "?").join(", ");
+    const rows = await repo.raw(
+      `SELECT id FROM sites WHERE id IN (${placeholders}) AND deleted_at IS NOT NULL`,
+      part,
+    );
+    for (const row of rows) found.add(String(row.id));
+  }
+  return found;
 }
 
 // 从回收站恢复站点：先过 URL 去重守卫（同键可能已被新建），再清 deleted_at

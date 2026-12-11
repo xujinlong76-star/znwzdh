@@ -51,6 +51,7 @@ afterAll(async () => {
 });
 
 interface StagedSite {
+  id?: string;
   url: string;
   title?: string;
   description?: string | null;
@@ -129,6 +130,76 @@ describe("backup_restore 任务", () => {
     );
     expect(Number(progress[0]!.done)).toBe(5);
     expect(Number(progress[0]!.total)).toBe(5);
+  });
+
+  it("DS-03：恢复原位复活软删站点，保留原 id 与级联子表", async () => {
+    await ctx.repo.run("DELETE FROM jobs WHERE kind IN ('backup_restore', 'reindex')");
+    // 先建一个站点并收藏，再软删：模拟“库里只剩引用、站点行已删”的恢复现场。
+    const catId = "ds03-cat";
+    await ctx.repo.createCategory({ id: catId, title: "DS-03 分类" });
+    const site = await ctx.repo.createSiteWithId({
+      id: "ds03-site-1",
+      url: "https://ds03.example.com",
+      title: "DS-03 站点",
+      categoryId: catId,
+      tags: ["ds03"],
+    });
+    const now = Date.now();
+    await ctx.repo.run(
+      "INSERT INTO favorites (id, user_id, site_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+      ["ds03-fav-1", "ds03-user", site.id, now, now],
+    );
+    // 这些子表有 ON DELETE CASCADE；恢复同一 id 时必须保留，不允许先物理删父站点。
+    await ctx.repo.run(
+      "INSERT INTO site_reports (id, site_id, kinds, detail, contact, source, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ["ds03-report-1", site.id, '["wrong_category"]', "report detail", null, "user", "open", now],
+    );
+    await ctx.repo.run(
+      "INSERT INTO submission_reviews (site_id, review_status, reason, reviewer_note, reviewed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [site.id, "approved", "approved reason", null, now, now],
+    );
+    await ctx.repo.run(
+      "INSERT INTO submission_owners (site_id, identity, created_at) VALUES (?, ?, ?)",
+      [site.id, "ds03-owner", now],
+    );
+    await ctx.repo.deleteSite(site.id);
+    const gone = await ctx.repo.raw("SELECT id FROM sites WHERE id = ? AND deleted_at IS NULL", [site.id]);
+    expect(gone).toHaveLength(0);
+
+    const stagingPath = await writeStaging("ds03", {
+      categories: [],
+      sites: [{ id: "ds03-site-1", url: "https://ds03.example.com", title: "DS-03 站点", categoryId: catId, tags: ["ds03"], createdAt: 1_700_000_000_000 }],
+    });
+    const result = await runJob(stagingPath);
+    expect(result.status).toBe("done");
+
+    // 原 id 被沿用（不是新 UUID），软删行已腾位，收藏重新接线。
+    const rows = await ctx.repo.raw("SELECT id, deleted_at, created_at FROM sites WHERE id = ?", ["ds03-site-1"]);
+    expect(rows).toHaveLength(1);
+    expect((rows[0] as { deleted_at: unknown }).deleted_at).toBeNull();
+    expect(Number((rows[0] as { created_at: unknown }).created_at)).toBe(1_700_000_000_000);
+    const favJoin = await ctx.repo.raw(
+      "SELECT COUNT(*) AS c FROM favorites f JOIN sites s ON s.id = f.site_id WHERE f.site_id = ? AND s.deleted_at IS NULL",
+      ["ds03-site-1"],
+    );
+    expect(Number((favJoin[0] as { c: unknown }).c)).toBe(1);
+    const retainedChildren = await ctx.repo.raw(
+      `SELECT
+         (SELECT COUNT(*) FROM site_reports WHERE site_id = ?) AS reports,
+         (SELECT COUNT(*) FROM submission_reviews WHERE site_id = ?) AS reviews,
+         (SELECT COUNT(*) FROM submission_owners WHERE site_id = ?) AS owners`,
+      ["ds03-site-1", "ds03-site-1", "ds03-site-1"],
+    );
+    expect(Number((retainedChildren[0] as { reports: unknown }).reports)).toBe(1);
+    expect(Number((retainedChildren[0] as { reviews: unknown }).reviews)).toBe(1);
+    expect(Number((retainedChildren[0] as { owners: unknown }).owners)).toBe(1);
+    // 恢复事件 meta 记下保留计数。
+    const events = await ctx.repo.raw(
+      "SELECT meta FROM events WHERE kind = 'backup_restore' ORDER BY id DESC LIMIT 1",
+    );
+    const meta = JSON.parse(String((events[0] as { meta: unknown } | undefined)?.meta ?? "{}")) as Record<string, unknown>;
+    expect(meta.idsPreserved).toBe(1);
+    expect(meta.idsRevived).toBe(1);
   });
 
   it("staging 文件不存在 → 任务失败，不能当成功", async () => {

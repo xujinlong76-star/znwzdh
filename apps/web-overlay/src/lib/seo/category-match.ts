@@ -7,7 +7,27 @@
 
 /** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug） */
 export function resolveCategoryAliasRef(ref: string): string {
-  return ref === 'duanju' ? 'short-drama' : ref
+  return CATEGORY_SLUG_ALIASES[ref] ?? ref
+}
+
+/**
+ * 历史 slug → 中枢现行 slug（A2 实测：9 个一级分类旧 slug 直达 404）。
+ * 旧形态来自导航整包/注册表的 reg-* 派生 slug（design-creative 等），
+ * 中枢 categories.slug 已是另一套现行 slug（design-and-creative 等）；
+ * 首页目录带与已发出的外链仍可能带旧形态。别名只做解析层归一：
+ * 页面、proxy 存在性闸、站点取数共用这一处口径，canonical 仍写现行 slug。
+ */
+export const CATEGORY_SLUG_ALIASES: Record<string, string> = {
+  duanju: 'short-drama',
+  'design-creative': 'design-and-creative',
+  'productivity-office': 'office-productivity',
+  'learning-and-research': 'learning-growth',
+  'news-media': 'news-and-media',
+  'jobs-and-careers': 'jobs-and-career',
+  'media-entertainment': 'entertainment',
+  'news-creation': 'content-creation',
+  'lifestyle-consumption': 'consumer-life',
+  'finance-investing': 'finance-and-investing',
 }
 
 /** 在中枢分类列表里按 slug→id 顺序匹配 ref（停用类目不算命中） */

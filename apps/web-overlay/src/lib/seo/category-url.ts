@@ -9,6 +9,8 @@
  * 改 `packages/core/src/taxonomy-governance.ts` 时必须同步。
  */
 
+import { resolveCategoryAliasRef } from './category-match'
+
 export const UNCATEGORIZED_CATEGORY_ID = 'cat-uncategorized'
 
 /** UUID 形态：老链接 `/category/{uuid}` 要 301 到 slug 形态 */
@@ -28,10 +30,10 @@ export function isCategoryUuidRef(ref: string): boolean {
   return UUID_SHAPE.test((ref ?? '').trim())
 }
 
-/** 类目在 URL 里的那一段 */
+/** 类目在 URL 里的那一段（历史 slug 先归一到现行 slug，见 category-match 别名表） */
 export function categoryUrlKey(category: CategoryUrlRef): string {
   const slug = typeof category?.slug === 'string' ? category.slug.trim() : ''
-  return slug || category.id
+  return resolveCategoryAliasRef(slug || category.id)
 }
 
 /**

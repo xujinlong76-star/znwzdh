@@ -21,7 +21,7 @@
  */
 import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { matchCategory } from '@/lib/seo/category-match'
+import { matchCategory, resolveCategoryAliasRef } from '@/lib/seo/category-match'
 import {
   categoryPageHasSites,
   categoryPageOffsetIsReachable,
@@ -307,7 +307,7 @@ async function gateCategory(ref: string, page: number): Promise<GateVerdict> {
     hubFetch('/api/categories'),
     hubFetch('/api/categories/counts'),
     hubFetch(
-      `/api/search?q=&status=active&categoryId=${encodeURIComponent(ref)}&limit=${CATEGORY_PAGE_SIZE}&offset=${offset}`,
+      `/api/search?q=&status=active&categoryId=${encodeURIComponent(resolveCategoryAliasRef(ref))}&limit=${CATEGORY_PAGE_SIZE}&offset=${offset}`,
     ),
   ])
 

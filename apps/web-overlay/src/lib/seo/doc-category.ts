@@ -12,6 +12,7 @@ import type {
   NavigationItem,
   NavigationSubItem,
 } from "@/types/navigation";
+import { CATEGORY_SLUG_ALIASES, resolveCategoryAliasRef } from "./category-match";
 
 /**
  * 在整包里按 id 或 slug 找一级分类。
@@ -19,10 +20,23 @@ import type {
  * 旧别名（与 category-match 的 resolveCategoryAliasRef 同口径）。
  */
 export function findDocCategoryByRef(doc: NavigationData, ref: string): NavigationItem | null {
-  const resolved = ref === "duanju" ? "short-drama" : ref;
   const byId = (id: string): NavigationItem | null =>
     doc.navigationItems.find((c) => c.id === id) ?? null;
-  return byId(ref) ?? byId(resolved) ?? byId(`reg-${resolved}`) ?? byId(`reg-${ref}`) ?? null;
+  for (const variant of refVariants(ref)) {
+    const hit = byId(variant);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** ref 的全部等价形态（现行 slug / 历史 slug / reg- 前缀 id），整包定位逐一尝试 */
+function refVariants(ref: string): string[] {
+  const resolved = resolveCategoryAliasRef(ref);
+  const legacy = Object.entries(CATEGORY_SLUG_ALIASES)
+    .filter(([, canonical]) => canonical === resolved)
+    .map(([old]) => old);
+  const bases = [ref, resolved, ...legacy];
+  return [...new Set([...bases, ...bases.map((b) => `reg-${b}`)])];
 }
 
 /** 整包里一次定位的结果：根或叶 + 其父级根（叶时）。 */
@@ -51,8 +65,7 @@ export function findDocCategoryHitByRef(doc: NavigationData, ref: string): DocCa
     ];
     return { category: root, parent: null, items, root };
   }
-  const resolved = ref === "duanju" ? "short-drama" : ref;
-  const ids = [ref, resolved, `reg-${resolved}`, `reg-${ref}`];
+  const ids = refVariants(ref);
   for (const top of doc.navigationItems) {
     for (const sub of top.subCategories ?? []) {
       if (sub.enabled === false) continue;

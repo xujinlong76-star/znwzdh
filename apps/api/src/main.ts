@@ -13,6 +13,7 @@ import { createContext } from "./context.ts";
 import { buildServer } from "./server.ts";
 import { registerCompression } from "./http-compression.ts";
 import { JobRunner, MAX_JOB_ATTEMPTS } from "./jobs.ts";
+import { migrateLegacyAuditQueue, requeueShutdownCancelledAuditJobs } from "./audit-queue-service.ts";
 import { sendWebhookAlert, validateAlertWebhookUrl, ALERT_DEDUPE_WINDOW_MS } from "./alerts.ts";
 import { createStoreAlertDeduper } from "./alert-dedupe.ts";
 import { reconcileVideoCatalogOnBoot } from "./video-catalog-boot.ts";
@@ -59,6 +60,22 @@ if (config.alertWebhook) {
     console.warn("[navhub-alert] NAVHUB_ALERT_WEBHOOK 未通过校验，任务告警投递将被拒绝", { reason: checked.reason });
   }
 }
+// P14-B：审计队列存量迁移与停机续跑清扫，必须在 Runner 开始认领之前完成。
+// 迁移失败不阻断启动（旧文件留底、下次启动重试），但要大声记日志——
+// 静默失败会让未终态审计任务无声消失。
+try {
+  const migrated = await migrateLegacyAuditQueue(ctx.repo);
+  if (migrated.renamedTo) {
+    console.info("[navhub-audit] 旧文件队列已迁移", migrated);
+  }
+  const requeued = await requeueShutdownCancelledAuditJobs(ctx.repo);
+  if (requeued > 0) {
+    console.info(`[navhub-audit] 停机中止的审计任务已重新排队续跑：${requeued} 个`);
+  }
+} catch (err) {
+  console.error("[navhub-audit] 审计队列迁移/清扫失败，旧文件保留待下次启动重试", err);
+}
+
 const runner = jobsEnabled
   ? new JobRunner(ctx, {
       onAlert: config.alertWebhook

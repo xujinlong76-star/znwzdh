@@ -453,6 +453,7 @@ export function rowToJob(row: DbRow): JobRecord {
     nextRunAt: row.next_run_at === null || row.next_run_at === undefined ? null : Number(row.next_run_at),
     progressDone: Number(row.progress_done ?? 0),
     progressTotal: Number(row.progress_total ?? 0),
+    dedupeKey: row.dedupe_key === null || row.dedupe_key === undefined ? null : String(row.dedupe_key),
   };
 }
 

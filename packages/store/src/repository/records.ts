@@ -359,6 +359,8 @@ export interface JobRecord {
    */
   progressDone: number;
   progressTotal: number;
+  /** 业务幂等键（P14-B）；null = 该任务不参与去重 */
+  dedupeKey: string | null;
 }
 
 export interface TagWithCount {

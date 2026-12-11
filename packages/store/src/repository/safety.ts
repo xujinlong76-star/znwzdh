@@ -19,7 +19,7 @@ export type SafetyStatus = "ok" | "warning" | "critical" | "unknown";
 /** 同步失败错误码：有限枚举，映射不到一律 unknown，绝不猜具体原因。 */
 export type SyncErrorCode = "timeout" | "network" | "server_5xx" | "validation_4xx" | "unknown";
 
-export type SyncDomain = "favorites" | "watchlist" | "exams";
+export type SyncDomain = "favorites" | "watchlist";
 
 export interface SyncState {
   lastSuccessAt: number | null;
@@ -55,8 +55,6 @@ export interface DataSafety {
   sync: {
     favorites: SyncState;
     watchlist: SyncState;
-    /** 考试关注同步水位（U-379）：与追剧同口径；安全卡暂只展示收藏/追剧两行 */
-    exams: SyncState;
     vault: { exists: boolean; version: number | null; updatedAt: number | null };
     crdt: { exists: boolean; updatedAt: number | null };
     unreadSyncFailures: number;
@@ -384,7 +382,7 @@ export async function getUserSafetyStatus(
   identity: string,
   now = Date.now(),
 ): Promise<DataSafety> {
-  const [overview, exportLogs, importLogs, syncFailedLogs, favState, watchState, examState, crdtRow, unread] =
+  const [overview, exportLogs, importLogs, syncFailedLogs, favState, watchState, crdtRow, unread] =
     await Promise.all([
       getUserCenterOverview(repo, identity),
       listAuditLogs(repo, { actor: identity, action: "user.export", limit: 1 }),
@@ -392,7 +390,6 @@ export async function getUserSafetyStatus(
       listAuditLogs(repo, { actor: identity, action: "user.sync_failed", limit: 1 }),
       getUserSyncState(repo, identity, "favorites"),
       getUserSyncState(repo, identity, "watchlist"),
-      getUserSyncState(repo, identity, "exams"),
       repo.raw("SELECT version, updated_at FROM user_vault_sync WHERE user_id = ? LIMIT 1", [
         "crdt:" + identity,
       ]),
@@ -412,7 +409,6 @@ export async function getUserSafetyStatus(
   };
   const favorites = fillFailure(favState, "favorites");
   const watchlist = fillFailure(watchState, "watchlist");
-  const exams = fillFailure(examState, "exams");
 
   const lastExport = parseExportAudit(exportLogs.items[0]);
   const lastImport = parseImportAudit(importLogs.items[0]);
@@ -426,7 +422,6 @@ export async function getUserSafetyStatus(
     sync: {
       favorites,
       watchlist,
-      exams,
       vault: overview.vault,
       crdt: {
         exists: Boolean(crdt),

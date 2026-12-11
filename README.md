@@ -111,7 +111,7 @@
 │   ├── core/            # 纯算法零 IO：检索融合、LinUCB、拼音、CJK、双曲、0-RTT、CRDT、金库
 │   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，59 张业务表（docs/metrics.json tables）
 │   ├── ai/              # AI 能力：ONNX embedding、SSRF 防护、LLM、富化抓取、邮件
-│   └── mcp/             # MCP Server：47 个工具（34 read / 12 write / 1 admin，docs/metrics.json mcpTools）
+│   └── mcp/             # MCP Server：42 个工具（29 read / 12 write / 1 admin，docs/metrics.json mcpTools）
 ├── docker/              # 生产级 Dockerfile 与多模式 Compose 编排（以此为准）
 ├── scripts/             # 工程脚本：校验、验证、上游同步、备份、SEO 等（当前值见 docs/metrics.json）
 └── docs/                # 架构文档 + wiki + ADR / 契约 / SEO（当前值见 docs/metrics.json）
@@ -231,7 +231,7 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## MCP 与扩展
 
-- **MCP Server**：工具清单单一来源 `packages/core/src/mcp-schemas.ts`，共 **47 个**（34 read / 12 write / 1 admin，如 `search_sites`、`get_site`、`list_categories`、`create_site`、`batch_import`、`install_plugin`、`get_hotlist`、`get_today_brief`、`run_job`）。权限 `read | write | admin`，写操作入 `audit_logs`、支持幂等键、批量导入默认 `dryRun`。
+- **MCP Server**：工具清单单一来源 `packages/core/src/mcp-schemas.ts`，共 **42 个**（29 read / 12 write / 1 admin，如 `search_sites`、`get_site`、`list_categories`、`create_site`、`batch_import`、`install_plugin`、`get_hotlist`、`get_today_brief`、`run_job`）。权限 `read | write | admin`，写操作入 `audit_logs`、支持幂等键、批量导入默认 `dryRun`。
   - stdio：`apps/mcp/src/stdio.ts`（默认仅 `read`）
   - Streamable HTTP：`apps/mcp/src/http-server.ts`（默认 `127.0.0.1:8790`，端点 `/mcp`、健康检查 `/health`），每请求重校验 Bearer token、会话绑定 token 指纹 / scope / owner、Origin 白名单
   - 供 Claude Desktop、Cursor 等 Agent 直接调度。

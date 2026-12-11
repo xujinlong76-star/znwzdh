@@ -26,7 +26,6 @@ const ROUTES: RouteEntry[] = [
   { method: "GET", url: "/api/tags", scope: "public", scopeExplicit: true },
   { method: "GET", url: "/api/rank/trending", scope: "public", scopeExplicit: true },
   { method: "POST", url: "/api/crdt/sync", scope: "write", scopeExplicit: true },
-  { method: "POST", url: "/api/design/harmony", scope: "public", scopeExplicit: true },
 ];
 
 const doc = buildOpenApiDoc(ROUTES) as {

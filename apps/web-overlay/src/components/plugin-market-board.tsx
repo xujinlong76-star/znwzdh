@@ -105,7 +105,6 @@ const TOPIC_COLLECTIONS = [
   { id: 'search', title: '🔍 快捷直达引擎', kind: 'search-pack' },
   { id: 'devops', title: '📊 生产力工作台', kind: 'workspace-preset' },
   { id: 'theme', title: '🎨 赛博与暗黑美学', kind: 'theme' },
-  { id: 'bundle', title: '🧩 精选组合包', kind: 'bundle' },
 ] as const
 
 /**

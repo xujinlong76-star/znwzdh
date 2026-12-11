@@ -1,15 +1,14 @@
 /**
- * 状态同步域工具：CRDT 操作日志合并与 P2P 网格节点消息交换。
+ * 状态同步域工具：CRDT 操作日志合并。
+ * （P2P 网格消息交换工具已于 2026-12-11 随无用功能整删 #49 删除。）
  */
 import {
   compactOperationLogs,
   mergeOperationLogs,
-  P2PMeshNode,
   reduceOperationsToState,
   type CRDTOperation,
-  type P2PMessage,
 } from "@navhub/core";
-import { ExchangeP2pMeshInput, SyncCrdtOperationsInput, requireScope, type ToolContext } from "../tools.ts";
+import { SyncCrdtOperationsInput, requireScope, type ToolContext } from "../tools.ts";
 import { ok, requireOwnerIdentity, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const stateSyncHandlers = {
@@ -104,19 +103,4 @@ export const stateSyncHandlers = {
     });
   },
 
-// 处理一条 P2P 网格消息并返回出站响应与向量时钟。
-  async exchange_p2p_mesh(deps: HandlerDeps, args: unknown, tc: ToolContext) {
-    requireScope(tc, "read");
-    const input = ExchangeP2pMeshInput.parse(args ?? {});
-    const node = new P2PMeshNode(input.nodeId);
-    // zod 输出与 P2PMessage<unknown> 同形（payload: unknown），无需 any 中转。
-    const outgoing = node.handleIncomingMessage(input.message);
-    return ok({
-      nodeId: input.nodeId,
-      receivedType: input.message.type,
-      peerState: node.getPeer(input.message.senderId)?.state ?? "READY",
-      outgoingResponse: outgoing,
-      vectorClock: node.store.getVectorClock(),
-    });
-  },
 } satisfies Record<string, Handler>;

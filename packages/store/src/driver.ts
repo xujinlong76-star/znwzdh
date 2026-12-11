@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { migrateColumns, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
+import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
 
 /**
  * 数据库驱动抽象。
@@ -393,21 +394,7 @@ CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC);
 
-CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-  next_run_at INTEGER, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  -- 本次执行的耗时（毫秒）。created_at→updated_at 含排队等待，用它算「跑了多久」会把
-  -- 「在队列里等了 3 分钟」也算进执行时间；这一列只记 handler 本身的耗时。
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  -- 每次认领生成；心跳、进度与终态回写必须匹配，隔离被回收后重新认领的执行代次。
-  run_token TEXT
-);
-CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
--- 任务历史翻页（P1-7）：与 GET /api/jobs 的 ORDER BY created_at DESC, id DESC 同向
-CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC);
+${JOBS_TABLE_DDL_SQLITE}
 
 CREATE TABLE IF NOT EXISTS idempotency (
   key TEXT PRIMARY KEY, response TEXT, created_at INTEGER NOT NULL
@@ -1334,18 +1321,7 @@ CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC);
 
-CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
-  next_run_at BIGINT, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  run_token TEXT
-);
-CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
--- 任务历史翻页（P1-7）：与 GET /api/jobs 的 ORDER BY created_at DESC, id DESC 同向
-CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC);
+${JOBS_TABLE_DDL_PG}
 
 CREATE TABLE IF NOT EXISTS idempotency (
   key TEXT PRIMARY KEY, response TEXT, created_at BIGINT NOT NULL

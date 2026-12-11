@@ -76,6 +76,31 @@ function extractTemplateLiteral(src, name) {
   throw new ParseError(`${name} 模板字面量未闭合`);
 }
 
+/**
+ * 展开 DDL 模板里的 ${IDENT} 插值：IDENT 须为 driver.ts 本地或其相对导入模块
+ * 中的模板字面量常量（如 jobs-schema.ts 的 JOBS_TABLE_DDL_SQLITE，P14-B 搬移）。
+ * 复杂表达式或找不到定义 → ParseError（fail-closed，不把「展开不了」当没问题）。
+ */
+function resolveInterpolations(sql, driverSrc, storeDir, depth = 0) {
+  if (depth > 4) throw new ParseError("DDL 模板插值嵌套过深");
+  return sql.replace(/\$\{([^}]*)\}/g, (whole, expr) => {
+    const name = expr.trim();
+    if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+      throw new ParseError(`DDL 模板插值不是简单常量引用：\${${expr}}`);
+    }
+    if (driverSrc.includes(`const ${name} = \``)) {
+      return resolveInterpolations(extractTemplateLiteral(driverSrc, name), driverSrc, storeDir, depth + 1);
+    }
+    const importRe = new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*["'](\\.[^"']+)["']`);
+    const im = driverSrc.match(importRe);
+    if (!im) {
+      throw new ParseError(`DDL 模板插值 ${name} 在 driver.ts 及其相对导入中找不到模板字面量定义`);
+    }
+    const modSrc = readOrFail(join(storeDir, im[1]), `插值常量 ${name} 的来源模块 ${im[1]}`);
+    return resolveInterpolations(extractTemplateLiteral(modSrc, name), modSrc, storeDir, depth + 1);
+  });
+}
+
 /** 去掉 SQL 行注释（-- ...），但保留字符串字面量内的 --。 */
 function stripSqlComments(sql) {
   let out = "";
@@ -263,8 +288,8 @@ function main() {
   const migrateSrc = readOrFail(join(storeDir, "migrate.ts"), "migrate.ts");
   const schemaSrc = readOrFail(join(storeDir, "schema.ts"), "schema.ts");
 
-  const ddlSqlite = parseCreateTables(extractTemplateLiteral(driverSrc, "DDL_SQLITE"), "DDL_SQLITE");
-  const ddlPg = parseCreateTables(extractTemplateLiteral(driverSrc, "DDL_PG"), "DDL_PG");
+  const ddlSqlite = parseCreateTables(resolveInterpolations(extractTemplateLiteral(driverSrc, "DDL_SQLITE"), driverSrc, storeDir), "DDL_SQLITE");
+  const ddlPg = parseCreateTables(resolveInterpolations(extractTemplateLiteral(driverSrc, "DDL_PG"), driverSrc, storeDir), "DDL_PG");
   const alters = parseColumnAlters(migrateSrc);
   const drizzle = parseDrizzleSchema(schemaSrc);
 

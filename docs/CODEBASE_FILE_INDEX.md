@@ -2173,7 +2173,7 @@
 | `apps/web-overlay/src/components/handoff-card.tsx` | 299 |
 | `apps/web-overlay/src/components/hibernation-row.tsx` | 89 |
 | `apps/web-overlay/src/components/high-contrast-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/home-brief-strip.tsx` | 98 |
+| `apps/web-overlay/src/components/home-brief-strip.tsx` | 111 |
 | `apps/web-overlay/src/components/home-capsule-row.tsx` | 351 |
 | `apps/web-overlay/src/components/home-diy-backup-dialog.tsx` | 1130 |
 | `apps/web-overlay/src/components/home-diy-create-category-dialog.tsx` | 75 |
@@ -2249,9 +2249,9 @@
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2724 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 780 |
-| `apps/web-overlay/src/components/news/news-feed.ts` | 80 |
+| `apps/web-overlay/src/components/news/news-feed.ts` | 108 |
 | `apps/web-overlay/src/components/news/news-item-card.tsx` | 77 |
-| `apps/web-overlay/src/components/news/news-stream.tsx` | 76 |
+| `apps/web-overlay/src/components/news/news-stream.tsx` | 101 |
 | `apps/web-overlay/src/components/news/news-tab-strip.tsx` | 92 |
 | `apps/web-overlay/src/components/number-dial-badge.tsx` | 49 |
 | `apps/web-overlay/src/components/offline-banner.tsx` | 116 |
@@ -3376,7 +3376,7 @@
 | `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 121 |
 | `apps/web-overlay/test/navigation-save-log.test.ts` | 233 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |
-| `apps/web-overlay/test/news-column-skeleton.test.ts` | 141 |
+| `apps/web-overlay/test/news-column-skeleton.test.ts` | 185 |
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
 | `apps/web-overlay/test/not-found.test.ts` | 151 |
 | `apps/web-overlay/test/notification-badge.test.ts` | 20 |

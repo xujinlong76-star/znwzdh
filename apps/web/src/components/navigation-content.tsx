@@ -1031,17 +1031,27 @@ export function NavigationContent({
   }, [mounted, siteCategoryOverrides, loadAllCategories])
 
   /**
-   * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts）。
+   * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts），
+   * 供区块头报「本页有几张卡」。
    *
-   * 站内目录带的链接由服务端按中枢权威类目树生成，它自带的数字是中枢的 active 计数，
-   * 与本页区块头的「树口径」差着坏链与快照新鲜度两件事——同屏并排就是数字打架。
-   * 目录带的数字改用这份映射；`link.count` 只留给树里找不到对应分类时的回退
-   * （自定义分类、被隐藏的分类）。
+   * A-10 后目录带胶囊不再用这份映射：胶囊数字与分类页并排可比，必须走中枢
+   * active 口径（见 pillCounts）；树口径只作中枢计数缺失时的回退。
    */
   const treeSiteCounts = useMemo(
     () => new Map(sortedCategories.map((cat) => [cat.id, countCategorySites(cat)] as const)),
     [sortedCategories],
   )
+
+  // A-10：目录带胶囊计数走中枢 active 口径（directoryLinks 自带，与分类页
+  // 同源），树口径只作中枢计数缺失（0）时的回退——此前胶囊用树口径覆盖，
+  // 同名分类首页 182 vs 分类页 177 系统性漂移。区块头仍报本页渲染数。
+  const pillCounts = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const link of directoryLinks) {
+      map.set(link.id, link.count > 0 ? link.count : (treeSiteCounts.get(link.id) ?? 0))
+    }
+    return map
+  }, [directoryLinks, treeSiteCounts])
 
   /* ------------------------- 多选批量操作 -------------------------
    *
@@ -2432,7 +2442,7 @@ export function NavigationContent({
                 按标签浏览
               </Link>
               {directoryLinks.length > 0 && (
-                <DirectoryPillToolbar links={directoryLinks} counts={treeSiteCounts} />
+                <DirectoryPillToolbar links={directoryLinks} counts={pillCounts} />
               )}
             </div>
           </nav>

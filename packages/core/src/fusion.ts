@@ -99,6 +99,13 @@ export function fuse(
   }
 
   hits.sort((a, b) => {
+    // A-07：exact 通道第 1 名钉首位。exact 通道内部按标题分档排序（标题全等
+    // 为第 0 档），其第 1 名是导航型查询的精确名；RRF 总分 + coverage 乘子
+    // 会让多路语义近邻（如搜 chatgpt 时的 Claude）压过它，违背「搜什么
+    // 得什么」。钉位只影响首位，其余顺序仍按融合分。
+    const aExactTop = a.contributions.exact?.rank === 1 ? 1 : 0;
+    const bExactTop = b.contributions.exact?.rank === 1 ? 1 : 0;
+    if (bExactTop !== aExactTop) return bExactTop - aExactTop;
     if (b.score !== a.score) return b.score - a.score;
     const ka = tieKey.get(a.siteId)!;
     const kb = tieKey.get(b.siteId)!;

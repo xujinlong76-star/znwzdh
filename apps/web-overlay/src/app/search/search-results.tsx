@@ -847,6 +847,14 @@ export function SearchResults({
       const channels = Object.keys(hit.contributions ?? {})
       return channels.length > 0 && channels.every((channel) => channel === 'semantic')
     })
+  // A-07：混合态（部分语义近邻混在关键词命中里）也要在状态行声明——
+  // 逐条虽有「语义命中」徽章，状态行不说，用户会把近邻当匹配项。
+  const hasSemanticNeighbors =
+    !semanticOnly &&
+    hits.some((hit) => {
+      const channels = Object.keys(hit.contributions ?? {})
+      return channels.length > 0 && channels.every((channel) => channel === 'semantic')
+    })
   // 中枢在「带筛选却零命中」时会自动放宽筛选重试并标记 fallback=filter。
   // 此时结果已不满足筛选条件（显式 tag 或查询里的 #/@ 算子），不能再把它们
   // 说成「在标签 X 下」——那是错误归因。
@@ -1102,7 +1110,7 @@ export function SearchResults({
                   {failed
                     ? '检索服务本次没有响应'
                     : hits.length > 0
-                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
+                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : hasSemanticNeighbors ? '（含语义近似结果，已逐条标注）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
                         ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
                         : page > 1

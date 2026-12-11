@@ -126,8 +126,8 @@ export function SiteDecisionKit({
         />
         <KitCell
           icon={<Trophy className="w-3.5 h-3.5" aria-hidden />}
-          label="分类名次"
-          value={rank ? `第 ${decision!.categoryRank!.rank} 名` : decision ? '暂无名次' : '暂时取不到'}
+          label="分类排序"
+          value={rank ? `第 ${decision!.categoryRank!.rank} 位` : decision ? '暂无排序' : '暂时取不到'}
           sub={rank ? rank.text : decision ? '分类数据不足' : null}
           muted={!rank}
         />

@@ -273,6 +273,21 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           .slice(0, 8)
           .map(([name, count]) => ({ name, slug: name.toLowerCase(), count }));
       }
+      if (result.hits.length > 0 && isFirstPage && !isProbe) {
+        // A-08：只有语义近邻、没有任何关键词通道（exact/fts/pinyin）命中的查询，
+        // 对热词口径等同零结果——「zzzz不存在的站」正是靠语义近邻躲过 zero_result
+        // 记录、混进热词榜的。语义近邻是未满足的需求信号，记 zero_result 让
+        // 热词排除与分类治理都看得见它。
+        const keywordChannels = new Set(["exact", "fts", "pinyin"]);
+        const hasKeywordHit = result.hits.some((h) =>
+          Object.keys(h.contributions ?? {}).some((c) => keywordChannels.has(c)),
+        );
+        if (!hasKeywordHit) {
+          await ctx.repo
+            .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined })
+            .catch(() => recordSearchWriteFailure("event_zero_result"));
+        }
+      }
       if (result.hits.length === 0 && isFirstPage) {
         // 只关掉「写零结果行」这一段；建议/热门仍照算，
         // 否则 HEAD 与 GET 的 payload 不同 → 同一 URL 的 ETag 会不一致（RFC 9110 §9.3.2 要求 HEAD 的头与 GET 相同）。
@@ -296,7 +311,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         suggestions = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 5).map((t) => t.query);
         // popular 同样排除本次 q：suggestions 一直排着，两条并列的口径不一致时，
         // 用户会在「大家都在搜」里看到自己刚搜过、并且什么都没搜到的那个词。
-        popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 8).map((t) => t.query);
+        // A-08：popular 还要排除 suggestions 已展示的词——零结果页两区并列时
+        // 前 5 词完全相同等于把同一批词说两遍。
+        const suggestionSet = new Set(suggestions);
+        popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q && !suggestionSet.has(t.query)).slice(0, 8).map((t) => t.query);
       }
       if (identity && isFirstPage && searchHistoryEnabled && !isProbe) {
         await ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));

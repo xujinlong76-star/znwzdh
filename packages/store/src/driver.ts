@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { migrateColumns, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
 import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
+import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin-taps-schema.ts";
 
 /**
  * 数据库驱动抽象。
@@ -806,6 +807,8 @@ CREATE TABLE IF NOT EXISTS short_links (
   clicks INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+
+${PLUGIN_TAPS_TABLE_DDL_SQLITE}
 
 CREATE TABLE IF NOT EXISTS site_archives (
   id TEXT PRIMARY KEY,
@@ -1733,6 +1736,8 @@ CREATE TABLE IF NOT EXISTS short_links (
   clicks INTEGER NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL
 );
+
+${PLUGIN_TAPS_TABLE_DDL_PG}
 
 CREATE TABLE IF NOT EXISTS site_archives (
   id TEXT PRIMARY KEY,

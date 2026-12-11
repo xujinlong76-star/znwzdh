@@ -227,8 +227,8 @@ export interface PluginTapSyncResult {
   /** 真正进入处理流程的条数（被 importCap 截断时小于 fetchedCount） */
   processedCount: number
   importedCount: number
-  /** 远程版本更新同步条数 */
-  updatedCount?: number
+  /** 远程版本更新同步条数（P14-C2 起服务端恒回传） */
+  updatedCount: number
   /** 市场里已有同名插件：本源这次没有新增 */
   skippedDuplicate: number
   /** 清单校验不通过被拒收 */

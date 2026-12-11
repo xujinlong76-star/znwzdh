@@ -6,9 +6,9 @@
  * jobs.ts 的再导出拿到这些符号，口径不变。
  */
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate" | "plugin_audit";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate" | "plugin_audit" | "tap_sync";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate", "plugin_audit"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate", "plugin_audit", "tap_sync"];
 
 /** 单个任务种类的调度策略：cron 声明、执行预算与 PG 并发上限。 */
 export interface JobSchedulePolicy {
@@ -103,6 +103,11 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
    * 手动重试从 payload 的 cursor 续跑，不重测已测 URL。
    */
   plugin_audit: { cron: "NOT_SCHEDULED", timeoutMs: 1_800_000, maxConcurrency: 1 },
+  /**
+   * 订阅源每日同步（P14-C2）：预算按多源 ×（抓取 8s + 500 条导入）给到 30 分钟；
+   * 单源失败只计数不中断整批，租约被手动同步占住的源本轮跳过。
+   */
+  tap_sync: { cron: "DAILY", timeoutMs: 1_800_000, maxConcurrency: 1 },
 };
 
 /**
@@ -112,7 +117,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-export const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync", "favorite_ask_backfill", "crawl_moderate", "plugin_audit"];
+export const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync", "favorite_ask_backfill", "crawl_moderate", "plugin_audit", "tap_sync"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 export const CONCURRENT_SLOT_LIMIT = 4;

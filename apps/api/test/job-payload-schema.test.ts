@@ -34,6 +34,8 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },
   favorite_ask_backfill: { userId: "user-1" },
   screenshot_capture: {},
+  // P14-C2：订阅源每日同步无参数
+  tap_sync: {},
   crawl_moderate: {},
 };
 

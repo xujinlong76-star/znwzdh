@@ -19,6 +19,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { toPgSql } from "./repository/dialect.ts";
 import type { DbRow, Dialect, PgRunner, SqliteRunner } from "./driver.ts";
 import { JOBS_DEDUPE_COLUMN_ALTER, JOBS_INDEX_STATEMENTS } from "./migrations/jobs-indexes.ts";
+import { pluginTapsCreateStatements } from "./migrations/plugin-taps.ts";
 
 /**
  * 迁移函数实际需要的 PG 句柄面：连接池与独占 client 都满足
@@ -1212,6 +1213,7 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     db.dialect === "pg"
       ? "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)"
       : "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)",
+    ...pluginTapsCreateStatements(db.dialect),
   ];
   for (const sqlText of statements) {
     // 所有 schema 语句都是关键迁移；失败必须中止并由外层事务整体回滚，

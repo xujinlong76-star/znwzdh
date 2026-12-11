@@ -12,7 +12,6 @@ import { removePluginIndex } from "../../index-plugin.ts";
 import { extractManifestUrls } from "../../ai-plugin-auditor.ts";
 import { assertUrlShape, DEFAULT_GUARD, isBlockedIp, resolveAndCheck, SsrfBlockedError } from "@navhub/ai";
 import { isIP } from "node:net";
-import { randomBytes } from "node:crypto";
 import { getPluginSyncJobStatus, jobsRunnerEnabled, runPluginSyncJobInline } from "./plugin-job-status.ts";
 import { handlePluginTapSync } from "../../jobs/tasks/plugin-tap-sync.task.ts";
 import {
@@ -164,17 +163,31 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 这一个管理面弹窗——市场列表本身读的是已导入的插件，不会实时拉取订阅清单——
    * 而这些 URL 常带访问凭据（GitHub raw 的 `?token=` 一类），属于不该外发的配置。
    */
+  // 响应契约（PluginTapPayload）：description/lastSyncedAt 是 optional 不是 nullable——
+  // 无值时必须省略键，写 null 会被契约拒。仓储层用 null 表示无值，序列化在此收口。
+  const serializeTap = (t: Awaited<ReturnType<typeof ctx.repo.listPluginTaps>>[number]) => ({
+    id: t.id,
+    name: t.name,
+    url: t.url,
+    ...(t.description ? { description: t.description } : {}),
+    enabled: t.enabled,
+    pluginCount: t.pluginCount,
+    ...(t.lastSyncedAt !== null ? { lastSyncedAt: t.lastSyncedAt } : {}),
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+  });
+
   app.get(
     "/api/plugins/taps/public",
     { config: { scope: "public" } },
     async () => {
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
+      const taps = await ctx.repo.listPluginTaps();
       const publicItems = taps.map((t) => ({
         id: t.id,
         name: t.name,
-        description: t.description,
-        pluginCount: t.pluginCount ?? 0,
-        lastSyncedAt: t.lastSyncedAt ?? null,
+        ...(t.description ? { description: t.description } : {}),
+        pluginCount: t.pluginCount,
+        lastSyncedAt: t.lastSyncedAt,
       }));
       return { ok: true, items: publicItems, featuredTaps: FEATURED_TAPS };
     }
@@ -184,8 +197,8 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/taps",
     { config: { scope: "admin" } },
     async () => {
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      return { ok: true, items: taps, featuredTaps: FEATURED_TAPS };
+      const taps = await ctx.repo.listPluginTaps();
+      return { ok: true, items: taps.map(serializeTap), featuredTaps: FEATURED_TAPS };
     }
   );
 
@@ -243,24 +256,15 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // DNS 失败不是放行信号：不同步即无取数，取数时仍过 guardedFetch。
       }
 
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      if (taps.some((t) => t.url.toLowerCase() === cleanUrl.toLowerCase())) {
-        return conflict(reply, "已存在相同 URL 的 Taps 订阅源");
-      }
-
-      const newTap = {
-        id: `tap-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`,
+      // 判重只靠 plugin_taps.url_normalized 唯一约束：先查后插在并发下有竞态窗口
+      const newTap = await ctx.repo.createPluginTap({
         name: body.data.name.trim(),
         url: cleanUrl,
-        description: body.data.description?.trim(),
-        enabled: true,
-        pluginCount: 0,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-
-      taps.push(newTap);
-      await ctx.repo.setSystemState("plugins:taps", taps);
+        description: body.data.description?.trim() || null,
+      });
+      if (!newTap) {
+        return conflict(reply, "已存在相同 URL 的 Taps 订阅源");
+      }
       const redactedUrl = (() => {
         try {
           const u = new URL(newTap.url);
@@ -278,7 +282,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         diff: { ...newTap, url: redactedUrl },
       });
 
-      return { ok: true, tap: newTap };
+      return { ok: true, tap: serializeTap(newTap) };
     }
   );
 
@@ -288,12 +292,10 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      const filtered = taps.filter((t) => t.id !== id);
-      if (filtered.length === taps.length) {
+      const deleted = await ctx.repo.deletePluginTap(id);
+      if (!deleted) {
         return notFound(reply, "订阅源不存在");
       }
-      await ctx.repo.setSystemState("plugins:taps", filtered);
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -309,9 +311,9 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 同步远程插件订阅源并更新本地索引
    *
    * B3 异步化：请求内只校验订阅源存在并入队（202 + jobId），真正的同步由
-   * `plugin_tap_sync` 任务在 Runner 里执行（apps/api/src/jobs/tasks/plugin-tap-sync.task.ts）。
-   * 旧实现在请求内拉一次远端清单、逐条校验导入（上限 500 条）、批量入索引、
-   * 回写订阅源状态——清单长度来自远端，单次请求能拖成几分钟，超时/中断会丢一半进度。
+   * `plugin_tap_sync` 任务在 Runner 里执行（apps/api/src/jobs/tasks/plugin-tap-sync.task.ts），
+   * 执行体与 tap_sync 每日任务共用 tap-sync-service（P14-C2 拆表路径：
+   * 版本增量更新回 pending 并入队 plugin_audit 复检）。
    * 在途去重按 (kind, tapId)：同一订阅源的二次提交返回同一个 jobId，
    * 不同订阅源可并行。进度与结果见 GET /api/plugins/taps/sync/status/:jobId；
    * 取消 / 重试复用通用 POST /api/jobs/:id/cancel|retry。
@@ -323,8 +325,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      const targetTap = taps.find((t) => t.id === id);
+      const targetTap = await ctx.repo.getPluginTap(id);
       if (!targetTap) {
         return notFound(reply, "订阅源不存在");
       }

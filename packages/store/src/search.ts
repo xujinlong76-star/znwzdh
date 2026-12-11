@@ -13,6 +13,7 @@ import {
   looksLikeLatinQuery,
   normalizeQueryPinyin,
   personalCandidates,
+  ctrCandidates,
   type FusionWeights,
   type PersonalizableSite,
   type SearchCandidate,
@@ -21,6 +22,7 @@ import {
   type SearchQuery,
   type SearchResult,
   buildCorrectionKeys,
+  type CorrectionSiteKeys,
   resolveQueryCorrection,
   resolveSiteAlias,
   resolveSiteAliasesPerToken,
@@ -66,6 +68,10 @@ export interface SearchEngineDeps {
       identity?: string | undefined;
       meta?: unknown;
     }): Promise<boolean>;
+    /** P1-1 线B：搜索相关表写通知订阅（Repository 写漏斗）；缺省时缓存只靠 TTL 兜底。 */
+    onSearchDataChanged?(listener: (table: string) => void): () => void;
+    /** P1-1 线C2：CTR 先验读面（Repository 已实现）；缺省时 ctr 通道无先验、排序不变。 */
+    listQuerySiteCtr?(query: string): Promise<Array<{ siteId: string; score: number | null }>>;
   };
 }
 
@@ -265,6 +271,17 @@ export class SearchEngine {
       ? Math.min(1, Math.max(0, strictGate))
       : 0.55;
     this.linucbModel = createLinUCBModel(0.15);
+    // 写失效订阅：sites/site_tags 写 → 纠错词典标脏；tags/tag_aliases/categories
+    // 写 → 别名图与纠错词典（标签名进拼写词典）双标脏。重建懒触发+单飞，
+    // 通知只翻代次与脏标志。无订阅能力时靠各自 TTL 兜底（旧调用方兼容）。
+    this.deps.repo?.onSearchDataChanged?.((table) => {
+      if (table === "sites" || table === "site_tags") {
+        this.invalidateCorrectionDictionary();
+      } else {
+        this.invalidateAliasGraph();
+        this.invalidateCorrectionDictionary();
+      }
+    });
   }
 
   /** 最近一次 search() 的通道耗时明细；search 前为 null */
@@ -520,163 +537,13 @@ export class SearchEngine {
   /**
    * 同义词/别名扩展结果的短 TTL 缓存。
    *
-   * `expandQueryTerms` 在**每次**检索前串行跑 2 条查询，是召回开始前的固定延迟。
-   * 别名表与类目 alt_labels 变动极少（管理端手工维护），60 秒的新鲜度足够，
-   * 却能把热门查询的这部分往返直接省掉。缓存按查询词分桶并设上限，
-   * 避免高基数查询把内存撑爆。
+   * 扩展本身已改走内存别名图（见 aliasGraph），这层按查询词分桶的结果缓存
+   * 省掉热门查询的重复匹配计算；别名图失效时同步清空（invalidateAliasGraph）。
+   * 60 秒 TTL + 上限 FIFO，避免高基数查询把内存撑爆。
    */
   private expansionCache = new Map<string, { at: number; terms: string[] }>();
   private static readonly EXPANSION_TTL_MS = 60_000;
   private static readonly EXPANSION_CACHE_MAX = 512;
-
-  /**
-   * Phase A：按 data_version 懒刷新的常驻内存同义词倒排（tag_aliases + categories.alt_labels）。
-   * 消灭冷查时的 2 次 SQL 与 categories.alt_labels LIKE '%...%' 全表扫描，同时支持多词查询按 token 局部扩展。
-   */
-  private synonymIndexCache: {
-    version: number | null;
-    at: number;
-    map: Map<string, Set<string>>;
-  } | null = null;
-  private static readonly DICT_FALLBACK_TTL_MS = 60_000;
-
-  /**
-   * Phase A：按 data_version 懒刷新的常驻内存纠错与拼写词典（覆盖全量启用站点与标签，解除 LIMIT 5000 截断）。
-   */
-  private correctionDictCache: {
-    version: number | null;
-    at: number;
-    siteKeys: Parameters<typeof resolveQueryCorrection>[1];
-    spellDict: string[];
-    pinyinDisplay: Map<string, string>;
-  } | null = null;
-
-  private async readDataVersionSafe(): Promise<number | null> {
-    try {
-      const rows = (await this.rawRows("SELECT version FROM data_version WHERE id = 1", [])) as unknown as Array<{
-        version?: unknown;
-      }>;
-      const v = rows[0]?.version;
-      return v == null ? null : Number(v);
-    } catch {
-      return null;
-    }
-  }
-
-  private async getSynonymIndex(): Promise<Map<string, Set<string>>> {
-    const version = await this.readDataVersionSafe();
-    const now = Date.now();
-    if (
-      this.synonymIndexCache &&
-      (version !== null
-        ? this.synonymIndexCache.version === version
-        : now - this.synonymIndexCache.at < SearchEngine.DICT_FALLBACK_TTL_MS)
-    ) {
-      return this.synonymIndexCache.map;
-    }
-    const map = new Map<string, Set<string>>();
-    const addEdge = (k: string, vals: string[]) => {
-      const key = k.trim().toLowerCase();
-      if (!key) return;
-      let set = map.get(key);
-      if (!set) {
-        set = new Set<string>();
-        map.set(key, set);
-      }
-      for (const v of vals) {
-        const nv = v.trim().toLowerCase();
-        if (nv && nv !== key) set.add(nv);
-      }
-    };
-    try {
-      const aliasRows = (await this.rawRows(
-        `SELECT t.name, t.slug, ta.alias FROM tag_aliases ta JOIN tags t ON t.id = ta.tag_id`,
-        [],
-      )) as unknown as Array<{ name?: string; slug?: string; alias?: string }>;
-      for (const r of aliasRows) {
-        const group = [r.name ?? "", r.slug ?? "", r.alias ?? ""].filter(Boolean);
-        for (const g of group) addEdge(g, group);
-      }
-      const catRows = (await this.rawRows(
-        `SELECT title, alt_labels FROM categories WHERE alt_labels IS NOT NULL AND alt_labels <> '[]' AND alt_labels <> ''`,
-        [],
-      )) as unknown as Array<{ title?: string; alt_labels?: string }>;
-      for (const c of catRows) {
-        const title = (c.title ?? "").trim();
-        if (!title || !c.alt_labels) continue;
-        try {
-          const parsed = JSON.parse(c.alt_labels);
-          if (Array.isArray(parsed)) {
-            for (const label of parsed) {
-              if (typeof label === "string" && label.trim()) {
-                addEdge(label, [title]);
-              }
-            }
-          }
-        } catch {
-          // 忽略损坏 JSON
-        }
-      }
-    } catch {
-      // 容错降级
-    }
-    this.synonymIndexCache = { version, at: now, map };
-    this.expansionCache.clear();
-    return map;
-  }
-
-  private async getCorrectionDictionary(): Promise<{
-    siteKeys: Parameters<typeof resolveQueryCorrection>[1];
-    spellDict: string[];
-    pinyinDisplay: Map<string, string>;
-  }> {
-    const version = await this.readDataVersionSafe();
-    const now = Date.now();
-    if (
-      this.correctionDictCache &&
-      (version !== null
-        ? this.correctionDictCache.version === version
-        : now - this.correctionDictCache.at < SearchEngine.DICT_FALLBACK_TTL_MS)
-    ) {
-      return this.correctionDictCache;
-    }
-    const [siteRows, tagRows] = await Promise.all([
-      this.rawRows(
-        `SELECT id, title, url, pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled}`,
-        [],
-      ) as unknown as Promise<
-        Array<{ id?: string; title?: string; url?: string; pinyinfull?: string; pinyininitials?: string }>
-      >,
-      this.rawRows(`SELECT name FROM tags`, []) as unknown as Promise<Array<{ name?: string }>>,
-    ]);
-    const siteKeys: Parameters<typeof resolveQueryCorrection>[1] = [];
-    const pinyinDisplay = new Map<string, string>();
-    const rawTitles: string[] = [];
-    for (const r of siteRows) {
-      const title = (r.title || "").trim();
-      if (title) rawTitles.push(title);
-      siteKeys.push({
-        siteId: r.id,
-        title: r.title || "",
-        keys: buildCorrectionKeys({
-          title: r.title || "",
-          url: r.url || "",
-          pinyinFull: r.pinyinfull || "",
-          pinyinInitials: r.pinyininitials || "",
-        }),
-      });
-      if (title) {
-        for (const k of [r.pinyinfull, r.pinyininitials]) {
-          const norm = (k || "").trim().toLowerCase();
-          if (norm && norm !== title.toLowerCase()) pinyinDisplay.set(norm, title);
-        }
-      }
-    }
-    const spellDict = buildSpellingDictionary([...rawTitles, ...tagRows.map((t) => t.name || "")]);
-    const built = { version, at: now, siteKeys, spellDict, pinyinDisplay };
-    this.correctionDictCache = built;
-    return built;
-  }
 
   /**
    * 类目子树解析结果的短 TTL 缓存。
@@ -693,44 +560,274 @@ export class SearchEngine {
   private static readonly CATEGORY_TREE_TTL_MS = 60_000;
   private static readonly CATEGORY_TREE_CACHE_MAX = 512;
 
-  /** 类目写路径调用：类目增删改后清空子树与词典缓存，避免最长 60s 的陈旧解析。 */
+  /** 类目写路径调用：类目增删改后清空子树缓存，避免最长 60s 的陈旧解析。 */
   invalidateCategoryTree(): void {
     this.categoryTreeCache.clear();
-    this.synonymIndexCache = null;
-    this.correctionDictCache = null;
-    this.expansionCache.clear();
   }
 
   /**
-   * 基于常驻内存 tag_aliases 与 categories.alt_labels 倒排的同义词查询扩展（支持整句 + 多词按 token 扩展）
+   * 纠错词典整包缓存（P1-1 线B 1d）：纠正键集 + didYouMean 建议词表 +
+   * 拼音→标题映射，三件套一次构建、原子替换。
+   *
+   * 旧实现在零结果/纯语义路径（用户体验最差的时刻）每次扫 sites LIMIT 5000
+   * 现场建键、didYouMean 再扫 titles+tags 各 LIMIT 5000；现库 6,677 站已超
+   * 5000，截断外的站永远纠不到。现改为全量分页构建（id 游标，每页 2000），
+   * 进程内缓存：站点/标签写经 Repository 写漏斗标脏，10 分钟 TTL 兜底
+   * （覆盖多副本与直写 db 的路径）；重建 single-flight——并发零结果请求
+   * 只触发一次重建并共享结果，构建失败保留旧词典降级，代次校验防
+   * 「构建中途的写被误清脏标志」。
+   */
+  private correctionDict: {
+    keys: CorrectionSiteKeys[];
+    suggestionVocab: string[];
+    pinyinDisplay: Map<string, string>;
+    sites: number;
+    builtAt: number;
+  } | null = null;
+  private correctionDictPromise: Promise<void> | null = null;
+  private correctionDictDirty = true;
+  private correctionDictGeneration = 0;
+  private correctionDictBuilds = 0;
+  private static readonly CORRECTION_DICT_TTL_MS = 600_000;
+  private static readonly CORRECTION_DICT_PAGE = 2000;
+
+  /** 站点/标签写路径调用（经 Repository 写漏斗自动触发）：纠错词典标脏，下次需要时单飞重建。 */
+  invalidateCorrectionDictionary(): void {
+    this.correctionDictDirty = true;
+    this.correctionDictGeneration += 1;
+  }
+
+  /** 纠错词典构建统计（可观测性与测试守卫用）：累计成功构建次数、覆盖站数、构建时刻。 */
+  getCorrectionDictionaryStats(): { builds: number; sites: number; builtAt: number | null } {
+    return {
+      builds: this.correctionDictBuilds,
+      sites: this.correctionDict?.sites ?? 0,
+      builtAt: this.correctionDict?.builtAt ?? null,
+    };
+  }
+
+  private async ensureCorrectionDictionary(): Promise<void> {
+    const fresh =
+      this.correctionDict &&
+      !this.correctionDictDirty &&
+      Date.now() - this.correctionDict.builtAt < SearchEngine.CORRECTION_DICT_TTL_MS;
+    if (fresh) return;
+    if (this.correctionDictPromise) return this.correctionDictPromise;
+    const generation = this.correctionDictGeneration;
+    this.correctionDictPromise = (async () => {
+      try {
+        type SiteDictRow = { id?: string; title?: string; url?: string; pinyinfull?: string; pinyininitials?: string };
+        const siteRows: SiteDictRow[] = [];
+        let cursor = "";
+        for (;;) {
+          const page = (await this.rawRows(
+            `SELECT id, title, url, pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials
+               FROM sites
+              WHERE deleted_at IS NULL AND enabled = ${this.enabled} AND id > ?
+              ORDER BY id ASC LIMIT ?`,
+            [cursor, SearchEngine.CORRECTION_DICT_PAGE]
+          )) as unknown as SiteDictRow[];
+          if (page.length === 0) break;
+          siteRows.push(...page);
+          cursor = page[page.length - 1]!.id ?? cursor;
+          if (page.length < SearchEngine.CORRECTION_DICT_PAGE) break;
+        }
+        const tagNames: string[] = [];
+        let tagCursor = "";
+        for (;;) {
+          const page = (await this.rawRows(
+            `SELECT id, name FROM tags WHERE id > ? ORDER BY id ASC LIMIT ?`,
+            [tagCursor, SearchEngine.CORRECTION_DICT_PAGE]
+          )) as unknown as Array<{ id?: string; name?: string }>;
+          if (page.length === 0) break;
+          for (const r of page) if (r.name) tagNames.push(r.name);
+          tagCursor = page[page.length - 1]!.id ?? tagCursor;
+          if (page.length < SearchEngine.CORRECTION_DICT_PAGE) break;
+        }
+        const keys = siteRows.map((r) => ({
+          siteId: r.id,
+          title: r.title || "",
+          keys: buildCorrectionKeys({
+            title: r.title || "",
+            url: r.url || "",
+            pinyinFull: r.pinyinfull || "",
+            pinyinInitials: r.pinyininitials || "",
+          }),
+        }));
+        // 拼音键 → 标题映射：建议算在拼音键上时（如 zhihhu→zhihu），
+        // 前端要看到标题「知乎」而不是拼音串；拼音键本身也要进词典。
+        const pinyinDisplay = new Map<string, string>();
+        for (const r of siteRows) {
+          const title = (r.title || "").trim();
+          if (!title) continue;
+          for (const k of [r.pinyinfull, r.pinyininitials]) {
+            const norm = (k || "").trim().toLowerCase();
+            if (norm && norm !== title.toLowerCase()) pinyinDisplay.set(norm, title);
+          }
+        }
+        const suggestionVocab = [
+          ...buildSpellingDictionary([...siteRows.map((r) => r.title || ""), ...tagNames]),
+          ...pinyinDisplay.keys(),
+        ];
+        this.correctionDict = { keys, suggestionVocab, pinyinDisplay, sites: siteRows.length, builtAt: Date.now() };
+        this.correctionDictBuilds += 1;
+        if (this.correctionDictGeneration === generation) this.correctionDictDirty = false;
+      } catch {
+        // 容错降级：构建失败保留旧词典（无旧词典则本次跳过纠错，与旧实现失败口径一致）
+      } finally {
+        this.correctionDictPromise = null;
+      }
+    })();
+    return this.correctionDictPromise;
+  }
+
+  /**
+   * 别名图（P1-1 线B 1c）：tag_aliases 全表 + tags 名/slug + categories.alt_labels
+   * 整包入内存，按「键 → 扩展词集」索引。
+   *
+   * 旧实现每查询跑 2 条整句精确匹配 SQL，多词查询中单个词命中别名时零扩展
+   * （「代理 工具 推荐」里的 代理 永远扩展不到 代理工具）。别名是管理端手工
+   * 维护的小表，全量入内存后匹配改走内存：整句命中优先（旧行为），未命中时
+   * 拉丁/数字 token 等值查图、中文键在查询串上最长子串匹配（别名是词组级，
+   * 不用二字 shingle）。扩展词进 exact 通道后每词展开 UNION 分支，总数
+   *（含原词）封顶 EXPANSION_MAX_TERMS，防分支爆炸。
+   *
+   * 失效：Repository 写漏斗通知（tags/tag_aliases/categories 写）标脏，
+   * 60s TTL 兜底（与 expansionCache 同档）；重建单飞，失败保留旧图降级。
+   */
+  private aliasGraph: { byKey: Map<string, string[]>; cjkKeysByLengthDesc: string[]; builtAt: number } | null = null;
+  private aliasGraphPromise: Promise<void> | null = null;
+  private aliasGraphDirty = true;
+  private aliasGraphGeneration = 0;
+  private static readonly EXPANSION_MAX_TERMS = 8;
+
+  /** 标签/别名/类目写路径调用（经 Repository 写漏斗自动触发）：别名图标脏并清扩展结果缓存。 */
+  invalidateAliasGraph(): void {
+    this.aliasGraphDirty = true;
+    this.aliasGraphGeneration += 1;
+    this.expansionCache.clear();
+  }
+
+  private async ensureAliasGraph(): Promise<void> {
+    const fresh =
+      this.aliasGraph && !this.aliasGraphDirty && Date.now() - this.aliasGraph.builtAt < SearchEngine.EXPANSION_TTL_MS;
+    if (fresh) return;
+    if (this.aliasGraphPromise) return this.aliasGraphPromise;
+    const generation = this.aliasGraphGeneration;
+    this.aliasGraphPromise = (async () => {
+      try {
+        const byKey = new Map<string, Set<string>>();
+        const addEdge = (key: string, expansions: string[]) => {
+          const k = key.trim().toLowerCase();
+          if (!k) return;
+          let set = byKey.get(k);
+          if (!set) byKey.set(k, (set = new Set()));
+          for (const e of expansions) {
+            const v = e.trim().toLowerCase();
+            // 键本身也进扩展集：子串命中的键（如 代理工具）正是 exact 通道
+            // 要拿去匹配标签名的词；与原词相同的一份在组装 terms 时再滤掉。
+            if (v) set.add(v);
+          }
+        };
+        // 标签面：每标签的键集 = {name, slug, 全部别名}，互为扩展
+        const tagRows = (await this.rawRows(`SELECT id, name, slug FROM tags`, [])) as unknown as Array<{
+          id?: string;
+          name?: string;
+          slug?: string;
+        }>;
+        const aliasRows = (await this.rawRows(`SELECT alias, tag_id AS tagid FROM tag_aliases`, [])) as unknown as Array<{
+          alias?: string;
+          tagid?: string;
+        }>;
+        const aliasesByTag = new Map<string, string[]>();
+        for (const r of aliasRows) {
+          if (!r.tagid || !r.alias) continue;
+          const list = aliasesByTag.get(r.tagid) ?? [];
+          list.push(r.alias);
+          aliasesByTag.set(r.tagid, list);
+        }
+        for (const t of tagRows) {
+          if (!t.id) continue;
+          const group = [t.name ?? "", t.slug ?? "", ...(aliasesByTag.get(t.id) ?? [])].filter(Boolean);
+          for (const key of group) addEdge(key, group);
+        }
+        // 类目面：键集 = {title, alt_labels[]}，互为扩展（旧实现只加 title，
+        // alt label 本身也是同义词，一并进扩展集对召回只有增益）
+        const catRows = (await this.rawRows(
+          `SELECT title, alt_labels FROM categories WHERE alt_labels IS NOT NULL AND alt_labels <> '[]'`,
+          []
+        )) as unknown as Array<{ title?: string; alt_labels?: string }>;
+        for (const c of catRows) {
+          if (!c.title) continue;
+          let labels: string[] = [];
+          try {
+            const parsed = JSON.parse(c.alt_labels ?? "[]") as unknown;
+            if (Array.isArray(parsed)) labels = parsed.filter((x): x is string => typeof x === "string");
+          } catch {
+            // alt_labels 非法 JSON 时只保留 title 自身，不阻断整图构建
+          }
+          const group = [c.title, ...labels];
+          for (const key of group) addEdge(key, group);
+        }
+        const frozen = new Map<string, string[]>();
+        for (const [k, set] of byKey) frozen.set(k, [...set]);
+        const cjkKeysByLengthDesc = [...frozen.keys()]
+          .filter((k) => /[\u4e00-\u9fa5]/.test(k))
+          .sort((a, b) => b.length - a.length);
+        this.aliasGraph = { byKey: frozen, cjkKeysByLengthDesc, builtAt: Date.now() };
+        // 构建期间又有写通知（代次变化）：图可能已旧，保持脏标志下轮重建
+        if (this.aliasGraphGeneration === generation) this.aliasGraphDirty = false;
+      } catch {
+        // 容错降级：构建失败保留旧图（无旧图则本次无扩展，与旧实现失败口径一致）
+      } finally {
+        this.aliasGraphPromise = null;
+      }
+    })();
+    return this.aliasGraphPromise;
+  }
+
+  /**
+   * 基于 tag_aliases 与 categories.alt_labels 的同义词/知识图谱查询扩展
    */
   private async expandQueryTerms(raw: string): Promise<string[]> {
     const norm = raw.trim().toLowerCase();
     if (!norm) return [];
-    const map = await this.getSynonymIndex();
     const cached = this.expansionCache.get(norm);
     if (cached && Date.now() - cached.at < SearchEngine.EXPANSION_TTL_MS) return cached.terms;
-    const out = new Set<string>([norm]);
-    const whole = map.get(norm);
-    if (whole) {
-      for (const t of whole) out.add(t);
-    }
-    const tokens = norm.split(/\s+/).filter(Boolean);
-    if (tokens.length > 1) {
-      for (const tok of tokens) {
-        const hit = map.get(tok);
-        if (hit) {
-          for (const t of hit) out.add(t);
-        }
-      }
-    }
-    const terms = [...out].slice(0, 12);
+    const terms = await this.loadExpandedTerms(norm);
     if (this.expansionCache.size >= SearchEngine.EXPANSION_CACHE_MAX) {
+      // 简单的 FIFO 淘汰：Map 保持插入顺序，删最早的即可
       const oldest = this.expansionCache.keys().next();
       if (!oldest.done) this.expansionCache.delete(oldest.value);
     }
     this.expansionCache.set(norm, { at: Date.now(), terms });
     return terms;
+  }
+
+  // 内存别名图匹配：整句优先，其次分词（拉丁 token 等值 + 中文键最长子串）；上限 8 含原词
+  private async loadExpandedTerms(norm: string): Promise<string[]> {
+    await this.ensureAliasGraph();
+    const graph = this.aliasGraph;
+    if (!graph) return [norm];
+    const expansions: string[] = [];
+    const pushAll = (list: string[] | undefined) => {
+      if (!list) return;
+      for (const v of list) if (!expansions.includes(v)) expansions.push(v);
+    };
+    const whole = graph.byKey.get(norm);
+    if (whole) {
+      pushAll(whole);
+    } else {
+      // 拉丁/数字 token 等值查图（与 channelExact 的切分口径一致）
+      const tokens = norm.split(/[\s,;|/]+/).map((t) => t.trim()).filter(Boolean);
+      for (const token of tokens) pushAll(graph.byKey.get(token));
+      // 中文键最长子串匹配：长键优先，避免短键抢先占满上限
+      for (const key of graph.cjkKeysByLengthDesc) {
+        if (expansions.length >= SearchEngine.EXPANSION_MAX_TERMS - 1) break;
+        if (key.length >= 2 && norm.includes(key)) pushAll(graph.byKey.get(key));
+      }
+    }
+    return [norm, ...expansions.filter((v) => v !== norm)].slice(0, SearchEngine.EXPANSION_MAX_TERMS);
   }
 
 /**
@@ -953,16 +1050,20 @@ export class SearchEngine {
     // 自动查询纠正（搜索容错纠错 · 第 5 项）：只在「本来就零结果 / 纯语义」
     // 时跑，原查询有词法命中绝不改写；纠正只跑一次，不递归纠正第二次。
     // 词典取数扩展为 title/pinyin_full/pinyin_initials/url（+ 标签名）：
-    // Phase A：常驻内存纠错词典（按 data_version 自动刷新，全量覆盖无 LIMIT 5000 截断）。
+    // 拼音打错（zhihhu）只能对拼音键算距离，旧词典只有标题原文时永远纠不到。
+    // pinyin_full 是标题+描述整串连写（无分隔符），做键时退回整串——
+    // 标题部分的拼音由 pinyin_initials（写入期只取标题）兜底。
+    // 词典走整包缓存（ensureCorrectionDictionary）：全量分页构建、写失效、
+    // 单飞重建——旧 LIMIT 5000 截断缺口已修，库超 5000 站也全覆盖。
     let correction: SearchResult["correction"];
-    let cachedDict: Awaited<ReturnType<SearchEngine["getCorrectionDictionary"]>> | null = null;
     // 别名（gh/bili 这类 2 字母简称）绕过最小长度门：core 内别名本就先于
     // 长度护栏判定，store 层若先卡长度，别名路径永远不可达。
     const aliasHit = resolveSiteAlias(effectiveQuery) ?? resolveSiteAliasesPerToken(effectiveQuery);
     if ((candidates.length === 0 || semanticOnly) && !q.disableCorrection && (effectiveQuery.length >= suggestMinLen || aliasHit)) {
       try {
-        cachedDict = await this.getCorrectionDictionary();
-        const resolved = resolveQueryCorrection(effectiveQuery, cachedDict.siteKeys);
+        await this.ensureCorrectionDictionary();
+        const keys = this.correctionDict?.keys ?? [];
+        const resolved = resolveQueryCorrection(effectiveQuery, keys);
         if (resolved) {
           correction = { original: raw, corrected: resolved.corrected, reason: resolved.reason };
           // 用纠正后查询再跑一次（复用本次 filterCache；fallback 按第二次结果重算）
@@ -1020,13 +1121,15 @@ export class SearchEngine {
     // 不看纠正重跑后的 candidates/semanticOnly（见上）。
     if (suggestionNeeded && effectiveQuery.length >= suggestMinLen) {
       try {
-        const dictEntry = cachedDict ?? (await this.getCorrectionDictionary());
-        const suggestion = findDidYouMeanSuggestion(
-          effectiveQuery,
-          [...dictEntry.spellDict, ...dictEntry.pinyinDisplay.keys()],
-          2,
-        );
-        if (suggestion) didYouMean = dictEntry.pinyinDisplay.get(suggestion.toLowerCase()) ?? suggestion;
+        // 与纠正共用同一份整包词典：建议词表与拼音→标题映射构建期已备好，
+        // 不再每请求扫 titles+tags。拼音映射恒可用（旧实现仅纠正路径跑过时才有，
+        // disableCorrection 时建议丢拼音键——现统一，语义只增不减）。
+        await this.ensureCorrectionDictionary();
+        const dict = this.correctionDict;
+        if (dict) {
+          const suggestion = findDidYouMeanSuggestion(effectiveQuery, dict.suggestionVocab, 2);
+          if (suggestion) didYouMean = dict.pinyinDisplay.get(suggestion.toLowerCase()) ?? suggestion;
+        }
       } catch {
         // 容错降级
       }
@@ -1038,6 +1141,22 @@ export class SearchEngine {
       const recalled = [...new Set(candidates.map((c) => c.siteId))];
       const sites = await this.loadPersonalizable(recalled);
       candidates.push(...personalCandidates(sites, effectiveOpt.personalize));
+    }
+
+    // CTR 先验 rerank：query→site 点击份额只给已召回站加分（权重 0.5 限界，
+    // 见 core ctrCandidates）。先验键是用户实际键入的词（点击事件按原词落库），
+    // 故以 raw 为主、effective/corrected 为辅多键合并（同站取最高分）；
+    // 无先验行（冷启动/新词）时零候选、排序逐字不变。聚合表读失败降级为无先验，
+    // 不让先验面故障拖垮搜索主路径。
+    if (!effectiveOpt.disableCtr && candidates.length > 0 && this.deps.repo?.listQuerySiteCtr) {
+      try {
+        const recalled = new Set(candidates.map((c) => c.siteId));
+        const keys = [...new Set([raw, effectiveQuery, correction?.corrected].filter((k): k is string => Boolean(k)))];
+        const rows = (await Promise.all(keys.map((k) => this.deps.repo!.listQuerySiteCtr!(k)))).flat();
+        candidates.push(...ctrCandidates(rows, recalled));
+      } catch {
+        // 容错降级：CTR 先验不可用时按无先验排序
+      }
     }
 
     const hits: SearchHit[] = fuse(candidates, weights, pool);
@@ -1270,18 +1389,6 @@ export class SearchEngine {
         params.push(...ids);
       } else {
         return { wheres: [], params: [], empty: true };
-      }
-    }
-
-    // Phase B：将分面筛选下推至 SQL EXISTS，避免窄分面查询被 Top-K 召回后过滤掏空
-    if (opt.facets) {
-      for (const [key, values] of Object.entries(opt.facets)) {
-        const cleaned = (values ?? []).map((v) => String(v).trim()).filter(Boolean);
-        if (cleaned.length === 0) continue;
-        wheres.push(
-          `EXISTS (SELECT 1 FROM site_facets sf WHERE sf.site_id = sites.id AND sf.facet_key = ? AND sf.facet_value IN (${cleaned.map(() => "?").join(",")}))`,
-        );
-        params.push(key, ...cleaned);
       }
     }
 

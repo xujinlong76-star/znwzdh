@@ -308,21 +308,16 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     });
 
     if (!outcome.ok) {
-      const status =
-        outcome.reason === "username_taken" || outcome.reason === "email_taken"
-          ? 409
-          : outcome.reason === "email_change_unverified"
-            ? 403
-            : 400;
-      const message =
+      return sendError(
+        reply,
+        outcome.reason === "username_taken" || outcome.reason === "email_taken" ? 409 : 400,
+        undefined,
         outcome.reason === "username_taken"
           ? "该显示昵称已被占用，请更换其它名称"
           : outcome.reason === "email_taken"
             ? "该邮箱已绑定其他账号"
-            : outcome.reason === "email_change_unverified"
-              ? "修改已绑定邮箱需要先完成邮箱验证，当前部署暂不支持自助改绑"
-              : "个人资料参数无效";
-      return sendError(reply, status, undefined, message);
+            : "个人资料参数无效",
+      );
     }
 
     await ctx.repo.audit({

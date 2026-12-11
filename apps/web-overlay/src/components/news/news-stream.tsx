@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { NewsItemCard } from './news-item-card'
 import type { NewsCardModel } from './news-feed'
+import { formatRelativeTime } from '@/lib/format-relative-time'
+import { splitNewsByFreshness } from './news-feed'
 import { cn } from '@/lib/utils'
 
 /**
@@ -51,7 +53,7 @@ export function NewsStream({ state, emptyHref = '/', now, className }: NewsStrea
 
       {state.status === 'degraded' ? (
         <p role="status" className="rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
-          快讯暂时不可用{state.message ? `：${state.message}` : '（中枢未响应）'}。稍后会自动恢复，不会显示过期条目。
+          快讯暂时不可用{state.message ? `：${state.message}` : '（中枢未响应）'}。稍后会自动恢复；恢复后过期条目会单独标注，不会当作新鲜内容展示。
         </p>
       ) : null}
 
@@ -65,9 +67,32 @@ export function NewsStream({ state, emptyHref = '/', now, className }: NewsStrea
       ) : null}
 
       {state.status === 'ready' && state.items.length > 0 ? (
-        <div className="space-y-3">
-          {state.items.map((item) => (
-            <NewsItemCard key={item.id} item={item} now={now} />
+        <NewsStreamReady items={state.items} now={now} />
+      ) : null}
+    </div>
+  )
+}
+
+/** ready 态：新鲜条目正常渲染；过期条目单独分区 + 顶部横幅，绝不混进新鲜流。 */
+function NewsStreamReady({ items, now }: { items: readonly NewsCardModel[]; now?: number }) {
+  const at = now ?? Date.now()
+  const { fresh, stale } = splitNewsByFreshness(items, at)
+  return (
+    <div className="space-y-3">
+      {stale.length > 0 ? (
+        <p role="status" className="rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+          {fresh.length === 0
+            ? `快讯数据截至 ${formatRelativeTime(stale[0].publishedAt, at)}，未更新，下面是过期内容。`
+            : `以下快讯已过期（最新一条为 ${formatRelativeTime(stale[0].publishedAt, at)}），单独列在下方。`}
+        </p>
+      ) : null}
+      {fresh.map((item) => (
+        <NewsItemCard key={item.id} item={item} now={at} />
+      ))}
+      {stale.length > 0 ? (
+        <div className="space-y-3 opacity-80" aria-label="过期快讯">
+          {stale.map((item) => (
+            <NewsItemCard key={item.id} item={item} now={at} />
           ))}
         </div>
       ) : null}

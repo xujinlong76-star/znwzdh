@@ -22,6 +22,9 @@ import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
+import { runPluginAuditJob } from "./audit-queue-service.ts";
+import { runCrawlFetch } from "./jobs/tasks/crawl-fetch.task.ts";
+import { runTapSyncJob } from "./tap-sync-service.ts";import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
 import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
 import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
@@ -45,6 +48,7 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   handleFavoriteAskBackfill,
   handlePluginSeedSync,
   handlePluginTapSync,
@@ -77,6 +81,7 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   handlePluginSeedSync,
   handlePluginTapSync,
   previewDataRetention,
@@ -215,6 +220,8 @@ export interface CronScheduleConfig {
 
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
+  // CTR 先验聚合：与热度重算同为小时级（先验是慢变量，小时粒度足够）
+  { kind: "search_ctr_aggregate", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
   // 死链提案 sweep：扫 broken 且无活跃提案的站点逐站入队生成（转态入队的兜底）
   { kind: "site_self_healing", intervalMs: 86_400_000, payload: { sweep: true } },
@@ -252,6 +259,9 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 采集执行器（P1-2 线A）：每小时 tick 扫到期采集源并消费 URL 队列；
+  // 队列积压时 handler 以软预算/任务上限收手并自续排接力，不靠提高 tick 频率
+  { kind: "crawl_fetch", intervalMs: 3600_000 },
   // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
   { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
@@ -260,6 +270,9 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "scheduled_backup", intervalMs: 86_400_000 },
   // 站点发现采集：每小时检查到期的 Sitemap/RSS/网页来源，遵守 robots.txt 与 SSRF，落入候选审核队列
   { kind: "crawl_sources", intervalMs: 3600_000, payload: { maxSources: 10, maxUrlsPerSource: 30 } },
+  // 订阅源每日同步（P14-C2）：遍历 enabled taps 走与手动同步同一路径（行租约防相撞），
+  // 新导入/版本更新一律回 pending 并入队 plugin_audit 复检，不静默上架
+  { kind: "tap_sync", intervalMs: 86_400_000 },
   // 采集候选 AI shadow 审核：每小时对未审核候选打标注，只写决策与证据、不自动放行
   { kind: "crawl_moderate", intervalMs: 3600_000 },
 ];
@@ -290,8 +303,9 @@ export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore", "plugin_seed_sync
  */
 export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "admin" {
   // scheduled_backup 会写备份文件并按保留策略删旧备份，属破坏性面，手动触发需 admin
-  //（定时入队是系统行为，不经此判定）。
-  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync") return "admin";
+  //（定时入队是系统行为，不经此判定）。tap_sync 会真实导入/更新插件
+  //（回 pending 待审），与手动同步路由同为 admin 门槛。
+  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync" || kind === "tap_sync") return "admin";
   if (kind === "data_retention") {
     const apply =
       typeof payload === "object" && payload !== null && (payload as { apply?: unknown }).apply === true;
@@ -784,6 +798,9 @@ export class JobRunner {
     this.taskRegistry.register("recompute_rank", async ({ run }) => {
       await this.runRecomputeRank(run);
     });
+    this.taskRegistry.register("search_ctr_aggregate", async ({ run }) => {
+      await this.runSearchCtrAggregate(run);
+    });
     this.taskRegistry.register("refetch_metadata", async ({ payload, run }) => {
       await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean }, run);
     });
@@ -835,11 +852,20 @@ export class JobRunner {
     this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
       await this.runDramaRankingsRefresh(run);
     });
+    this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
+      await runPluginAuditJob(this.ctx.repo, run, payload);
+    });
+    this.taskRegistry.register("tap_sync", async ({ run }) => {
+      await runTapSyncJob(this.ctx, run);
+    });
     this.taskRegistry.register("favorite_ask_backfill", async ({ payload }) => {
       await handleFavoriteAskBackfill(this.ctx, (payload ?? {}) as { userId?: string });
     });
     this.taskRegistry.register("crawl_moderate", async ({ run }) => {
       await runCrawlModerateTask(this.ctx, run);
+    });
+    this.taskRegistry.register("crawl_fetch", async ({ payload, run }) => {
+      await runCrawlFetch(this.ctx, payload, run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
@@ -884,6 +910,7 @@ export class JobRunner {
   // 启动轮询与排期定时器：带 ±20% 抖动，定时器不阻塞进程退出
   start(): void {
     if (this.timer) return;
+    registerActiveJobRunner(this);
     this.enableCron = true;
     // 引入 ±20% 抖动（jitter）：多实例部署时错开唤醒峰值，避免同时抢锁打满 DB
     const jitterMs = Math.max(200, Math.round(this.intervalMs * (0.8 + Math.random() * 0.4)));
@@ -937,6 +964,7 @@ export class JobRunner {
 
   // 停止轮询与排期定时器，标记停机中，并中止本 Runner 的在途任务
   stop(): void {
+    clearActiveJobRunner(this);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);
@@ -1834,6 +1862,11 @@ export class JobRunner {
   /** 重算热度分：近 7 天点击 + 近 7 天收藏 − 年龄惩罚（委派给 tasks/rank-recompute.task.ts） */
   private async runRecomputeRank(run?: JobRunHandle): Promise<void> {
     return handleRecomputeRank(this.ctx, run);
+  }
+
+  /** CTR 先验聚合：click/impression/search 增量聚合（委派给 tasks/search-ctr-aggregate.task.ts） */
+  private async runSearchCtrAggregate(run?: JobRunHandle): Promise<void> {
+    return handleSearchCtrAggregate(this.ctx, run);
   }
 
   // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts

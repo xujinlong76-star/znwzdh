@@ -25,6 +25,7 @@ import { isIP } from "node:net";
 import { PassThrough, Readable, Transform } from "node:stream";
 import zlib from "node:zlib";
 import { BLOCKED_PORTS_UNION } from "@navhub/core";
+import type { GuardedFetchRequest, GuardedFetchResult } from "./ssrf-types.ts";
 
 export interface FetchGuardOptions {
   timeoutMs: number;
@@ -836,25 +837,9 @@ export function isDnsResolverFailure(error: unknown): boolean {
   );
 }
 
-export interface GuardedFetchResult {
-  finalUrl: string;
-  status: number;
-  contentType: string | null;
-  /** 实际解码使用的字符集（utf-8 / gb18030），供采集诊断与元数据追踪 */
-  charset?: string;
-  body: string;
-  truncated: boolean;
-  /** 真正读进内存的响应体字节数（触发截断时等于上限，不是对端声称的总大小） */
-  bytes: number;
-  redirects: string[];
-  /**
-   * 对端给的缓存校验器。调用方存起来，下次带 `If-None-Match` /
-   * `If-Modified-Since` 做条件请求，回 304 就复用上次判定——
-   * 这是链接检查器（lychee 等）避免重复抓取的通用做法。
-   */
-  etag?: string;
-  lastModified?: string;
-}
+// GuardedFetchResult / GuardedFetchRequest 已移入 ssrf-types.ts（棘轮 delta 归零）；
+// 此处再导出保持 @navhub/ai 公开面不变。
+export type { GuardedFetchRequest, GuardedFetchResult } from "./ssrf-types.ts";
 
 /** `guardedFetch` 允许的请求方法。GET/HEAD 不允许携带请求体。 */
 const GUARDED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
@@ -880,19 +865,6 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 const SENSITIVE_REDIRECT_HEADERS = new Set(["authorization", "cookie", "proxy-authorization"]);
 const MAX_REQUEST_BODY_BYTES = 256 * 1024;
-
-export interface GuardedFetchRequest {
-  /** HTTP 方法，默认 GET；仅允许 GET/HEAD/POST/PUT/PATCH/DELETE。 */
-  method?: string | undefined;
-  /** 请求头。Host/Content-Length/Connection 等逐跳头会被丢弃。 */
-  headers?: Record<string, string>;
-  /** 请求体，仅支持字符串或 URLSearchParams；GET/HEAD 不得携带。 */
-  body?: string | URLSearchParams | undefined;
-  /** 未显式提供 Accept 时的默认值。 */
-  accept?: string;
-  /** 外部传入的取消信号（如任务队列超时或主动中止） */
-  signal?: AbortSignal | undefined;
-}
 
 // 归一化并校验请求方法：只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
 function normalizeMethod(input?: string): string {
@@ -1161,6 +1133,7 @@ async function runGuardedFetch(
       contentType,
       charset: decoded.charset,
       body: decoded.text,
+      bodyBytes: res.body,
       truncated: res.truncated,
       bytes: res.body.byteLength,
       redirects,

@@ -32,7 +32,6 @@ import type {
     DashboardOverview,
     FavoriteFolderRecord,
     FavoriteRecord,
-    JobRecord,
     MaintenanceStatus,
     SecurityOverview,
     SiteInput,
@@ -70,8 +69,10 @@ import * as watchlistRepo from "./repository/watchlist.ts";
 import * as examFollowsRepo from "./repository/exam-follows.ts";
 import * as hotlistRepo from "./repository/hotlist.ts";
 import * as behaviorRepo from "./repository/behavior.ts";
-
 import * as siteReportsRepo from "./repository/site-reports.ts";
+import * as crawlSourcesRepo from "./repository/crawl-sources.ts";
+export type { CrawlSourceKind, CrawlSourceRecord } from "./repository/crawl-sources.ts";
+import * as searchCtrRepo from "./repository/search-ctr.ts";
 import * as newsRepo from "./repository/news.ts";
 import * as profilesRepo from "./repository/profiles.ts";
 import * as vaultRepo from "./repository/vault.ts";
@@ -106,7 +107,7 @@ export type {
   UpsertSitePriceInput,
 } from "./repository/site-prices.ts";
 import * as analyticsRepo from "./repository/analytics.ts";
-import * as jobsRepo from "./repository/jobs.ts";
+import { JobsDelegations } from "./repository/jobs.ts";
 import * as systemRepo from "./repository/system.ts";
 import * as llmConfigRepo from "./repository/llm-config.ts";
 import * as maintenanceRepo from "./repository/maintenance.ts";
@@ -120,8 +121,6 @@ import * as wantedSearchesRepo from "./repository/wanted-searches.ts";
 import * as userDataRepo from "./repository/user-data.ts";
 import * as userDataImportRepo from "./repository/user-data-import.ts";
 import * as safetyRepo from "./repository/safety.ts";
-import * as crawlSourcesRepo from "./repository/crawl-sources.ts";
-export type { CrawlSourceKind, CrawlSourceRecord } from "./repository/crawl-sources.ts";
 import * as txRepo from "./repository/transaction.ts";
 export * from "./repository/records.ts";
 export { bindSqlite, normalizeTokenScopes, slugify, toPgSql } from "./repository/dialect.ts";
@@ -201,7 +200,7 @@ type _AssertOrmNotAny = IsAny<BetterAuthOrmHandle["orm"]> extends false ? true :
 const _ormTypeGuard: _AssertOrmNotAny = true;
 void _ormTypeGuard;
 
-export class Repository {
+export class Repository extends JobsDelegations {
   /** @internal 仓储上下文：供 repository/* 域函数使用，对外视为内部 API */
   readonly db: Db;
   /** @internal token 触点节流表：供 repository/tokens 使用 */
@@ -231,6 +230,7 @@ export class Repository {
 
 /** 构造仓储：用 Proxy 包装 db，使事务内 db.pg 路由到事务独占的 PG 连接，事务外回落到连接池。 */
   constructor(db: Db) {
+    super();
     // 代理 db 对象：当处于事务作用域且存在事务独占 PG 连接时，db.pg 自动安全路由到该连接，
     // 彻底解耦对全局共享 db.pg 单例属性的破坏性重写，保证并发只读查询不受阻塞且避免连接池引用损坏。
     this.db = new Proxy(db, {
@@ -785,7 +785,6 @@ async savedPluginEmbeddings(filter?: {
   }
 
 
-
   /* ------------------------- 快讯（SPEC-NEWS §2/§5） ------------------------- */
 
   /** A 管道：人工撰写，默认 pending 待审 */
@@ -820,11 +819,6 @@ async savedPluginEmbeddings(filter?: {
     now = Date.now(),
   ): Promise<{ changed: boolean; item: newsRepo.NewsItem | null }> {
     return newsRepo.reviewNewsItem(this, id, decision, now);
-  }
-
-  /** 真实受众共现信号（同收藏夹共现）：返回关联站点重合度（0..1） */
-  async getAudienceOverlapForSite(siteId: string, limit = 40): Promise<Map<string, number>> {
-    return favoritesRepo.getAudienceOverlapForSite(this, siteId, limit);
   }
 
   /* ------------------------- 事件与审计 ------------------------- */
@@ -1432,6 +1426,21 @@ async savedPluginEmbeddings(filter?: {
     return behaviorRepo.favoriteCountsSince(this, since);
   }
 
+  /** query→site CTR 先验增量聚合一轮（水位线 + 半衰期衰减，见 repository/search-ctr.ts）。 */
+  async aggregateSearchCtr(now: number = Date.now()): Promise<searchCtrRepo.CtrAggregateResult> {
+    return searchCtrRepo.aggregateSearchCtr(this, now);
+  }
+
+  /** 读一条 query→site CTR 聚合行（无行返回 null）。 */
+  async getQuerySiteCtr(query: string, siteId: string): Promise<searchCtrRepo.QuerySiteCtrRow | null> {
+    return searchCtrRepo.getQuerySiteCtr(this, query, siteId);
+  }
+
+  /** 读某 query 的全部 CTR 聚合行（融合接入线取先验用）。 */
+  async listQuerySiteCtr(query: string): Promise<searchCtrRepo.QuerySiteCtrRow[]> {
+    return searchCtrRepo.listQuerySiteCtr(this, query);
+  }
+
   async favoriteCountOf(siteId: string): Promise<number> {
     return behaviorRepo.favoriteCountOf(this, siteId);
   }
@@ -1705,13 +1714,7 @@ async revokeAllSessions(userId: string): Promise<number> {
   async updateUserProfileInfo(
     identity: string,
     patch: { username?: string | undefined; avatar?: string | null | undefined; email?: string | null | undefined},
-  ): Promise<{
-    ok: true;
-    user: UserRecord;
-  } | {
-    ok: false;
-    reason: "username_taken" | "email_taken" | "email_change_unverified" | "invalid_input";
-  }> {
+  ): Promise<{ ok: true; user: UserRecord } | { ok: false; reason: "username_taken" | "email_taken" | "invalid_input" }> {
     return usersRepo.updateUserProfileInfo(this, identity, patch);
   }
 
@@ -1796,52 +1799,6 @@ async revokeAllSessions(userId: string): Promise<number> {
     return submissionReviewsRepo.listSubmissionFeedback(this, identity, limit);
   }
 
-  /** 列出未删除投稿站点 id */
-  async listSubmissionSiteIds(): Promise<string[]> {
-    return submissionReviewsRepo.listSubmissionSiteIds(this);
-  }
-
-  /** 事务内锁定站点行 */
-  async lockSiteRow(siteId: string): Promise<void> {
-    return submissionReviewsRepo.lockSiteRow(this, siteId);
-  }
-
-  /** 查询投稿站点归属身份 */
-  async getSubmissionOwnerIdentity(siteId: string): Promise<string | null> {
-    return submissionReviewsRepo.getSubmissionOwnerIdentity(this, siteId);
-  }
-
-  /* ------------------------- 站点纠错上报 ------------------------- */
-
-  async insertSiteReport(input: {
-    id: string;
-    siteId: string;
-    kindsJson: string;
-    detail: string;
-    contact: string | null;
-    source: string;
-    status?: string;
-    createdAt?: number;
-  }): Promise<void> {
-    return siteReportsRepo.insertSiteReport(this, input);
-  }
-
-  async listSiteReports(options: {
-    status?: string;
-    limit: number;
-    offset: number;
-  }): Promise<{ items: siteReportsRepo.SiteReportRow[]; total: number }> {
-    return siteReportsRepo.listSiteReports(this, options);
-  }
-
-  async getSiteReportById(id: string): Promise<siteReportsRepo.SiteReportRow | null> {
-    return siteReportsRepo.getSiteReportById(this, id);
-  }
-
-  async updateSiteReportStatus(id: string, status: string): Promise<void> {
-    return siteReportsRepo.updateSiteReportStatus(this, id, status);
-  }
-
   /* ------------------------- 身份合并 / 用户中心 ------------------------- */
 
   /** 解析旧 anonId 到合并后的 canonical userId */
@@ -1870,17 +1827,6 @@ async revokeAllSessions(userId: string): Promise<number> {
     patch: settingsRepo.UserSettingsPatch,
   ): Promise<settingsRepo.UserSettingsRecord> {
     return settingsRepo.updateUserSettings(this, identity, patch);
-  }
-
-  async getUserCrawlConfigs(identity: string): Promise<{ items: settingsRepo.UserCrawlConfigItem[]; updatedAt: number }> {
-    return settingsRepo.getUserCrawlConfigs(this, identity);
-  }
-
-  async saveUserCrawlConfigs(
-    identity: string,
-    items: settingsRepo.UserCrawlConfigItem[],
-  ): Promise<{ items: settingsRepo.UserCrawlConfigItem[]; updatedAt: number }> {
-    return settingsRepo.saveUserCrawlConfigs(this, identity, items);
   }
 
 /** 删除某身份的设置行。 */
@@ -2344,124 +2290,126 @@ async revokeAllSessions(userId: string): Promise<number> {
     return analyticsRepo.getEmbedding(this, siteId);
   }
 
+
+
+
+  /* ------------------------- 本地线并入：采集来源 / 站点举报 / 爬取配置 ------------------------- */
+
+  async createCrawlSource(input: {
+    url: string;
+    kind: crawlSourcesRepo.CrawlSourceKind;
+    priority: number;
+    intervalMs: number;
+    now?: number;
+  }): Promise<crawlSourcesRepo.CrawlSourceRecord> {
+    return crawlSourcesRepo.createCrawlSource(this, input);
+  }
+
+  async deleteCrawlSource(id: string): Promise<boolean> {
+    return crawlSourcesRepo.deleteCrawlSource(this, id);
+  }
+
+  async findCrawlSourceByUrl(url: string, excludeId?: string): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
+    return crawlSourcesRepo.findCrawlSourceByUrl(this, url, excludeId);
+  }
+
+  /** 真实受众共现信号（同收藏夹共现）：返回关联站点重合度（0..1） */
+  async getAudienceOverlapForSite(siteId: string, limit = 40): Promise<Map<string, number>> {
+    return favoritesRepo.getAudienceOverlapForSite(this, siteId, limit);
+  }
+
+  async getCrawlSourceById(id: string): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
+    return crawlSourcesRepo.getCrawlSourceById(this, id);
+  }
+
+  async getSiteReportById(id: string): Promise<siteReportsRepo.SiteReportRow | null> {
+    return siteReportsRepo.getSiteReportById(this, id);
+  }
+
+  /** 查询投稿站点归属身份 */
+  async getSubmissionOwnerIdentity(siteId: string): Promise<string | null> {
+    return submissionReviewsRepo.getSubmissionOwnerIdentity(this, siteId);
+  }
+
+  async getUserCrawlConfigs(identity: string): Promise<{ items: settingsRepo.UserCrawlConfigItem[]; updatedAt: number }> {
+    return settingsRepo.getUserCrawlConfigs(this, identity);
+  }
+
+  async insertSiteReport(input: {
+    id: string;
+    siteId: string;
+    kindsJson: string;
+    detail: string;
+    contact: string | null;
+    source: string;
+    status?: string;
+    createdAt?: number;
+  }): Promise<void> {
+    return siteReportsRepo.insertSiteReport(this, input);
+  }
+
+  async listCrawlSources(limit = 100): Promise<crawlSourcesRepo.CrawlSourceRecord[]> {
+    return crawlSourcesRepo.listCrawlSources(this, limit);
+  }
+
+  async listDueCrawlSources(now = Date.now(), limit = 20): Promise<crawlSourcesRepo.CrawlSourceRecord[]> {
+    return crawlSourcesRepo.listDueCrawlSources(this, now, limit);
+  }
+
+  async listSiteReports(options: {
+    status?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: siteReportsRepo.SiteReportRow[]; total: number }> {
+    return siteReportsRepo.listSiteReports(this, options);
+  }
+
+  /** 列出未删除投稿站点 id */
+  async listSubmissionSiteIds(): Promise<string[]> {
+    return submissionReviewsRepo.listSubmissionSiteIds(this);
+  }
+
+  /** 事务内锁定站点行 */
+  async lockSiteRow(siteId: string): Promise<void> {
+    return submissionReviewsRepo.lockSiteRow(this, siteId);
+  }
+
+  async recordCrawlSourceRun(
+    id: string,
+    input: { status: "ok" | "partial" | "failed"; error?: string | null; nextRunAt: number; now?: number },
+  ): Promise<void> {
+    return crawlSourcesRepo.recordCrawlSourceRun(this, id, input);
+  }
+
+
+  async saveUserCrawlConfigs(
+    identity: string,
+    items: settingsRepo.UserCrawlConfigItem[],
+  ): Promise<{ items: settingsRepo.UserCrawlConfigItem[]; updatedAt: number }> {
+    return settingsRepo.saveUserCrawlConfigs(this, identity, items);
+  }
+
+  async updateCrawlSource(
+    id: string,
+    patch: {
+      url?: string;
+      kind?: crawlSourcesRepo.CrawlSourceKind;
+      enabled?: boolean;
+      priority?: number;
+      intervalMs?: number;
+    },
+  ): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
+    return crawlSourcesRepo.updateCrawlSource(this, id, patch);
+  }
+
+  async updateSiteReportStatus(id: string, status: string): Promise<void> {
+    return siteReportsRepo.updateSiteReportStatus(this, id, status);
+  }
+
   /** 批量取多站点持久化向量（Phase B：供 /api/ask 复用与消除单站循环查） */
   async getEmbeddingsBySiteIds(siteIds: readonly string[]): Promise<Map<string, Float32Array>> {
     return analyticsRepo.getEmbeddingsBySiteIds(this, siteIds);
   }
-
-
-  /* ------------------------- 任务队列 ------------------------- */
-
-  async enqueueJob(kind: string, payload: unknown): Promise<string> {
-    return jobsRepo.enqueueJob(this, kind, payload);
-  }
-
-  /** 幂等入队：同 kind 已有未跑完的行则跳过（独立 cron 定时器用） */
-  async enqueueJobIfAbsent(kind: string, payload: unknown): Promise<string | null> {
-    return jobsRepo.enqueueJobIfAbsent(this, kind, payload);
-  }
-
-  /**
-   * 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定）。
-   * `runToken` 是认领时拿到的执行令牌：进度写回按令牌 CAS，只写自己的那次执行，
-   * 迟到的旧执行体写不进别人重跑后的行。
-   */
-  async updateJobProgress(id: string, progress: { done: number; total: number }, runToken: string): Promise<void> {
-    return jobsRepo.updateJobProgress(this, id, progress, runToken);
-  }
-
-/** 领一个待处理任务（写领取标记）；无可领任务返回 null。 */
-  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<jobsRepo.ClaimedJob | null> {
-    return jobsRepo.claimNextJob(this, opts);
-  }
-
-/** 完成一个任务（成功或记错），返回是否改到行。 */
-  async completeJob(id: string, error: string | null, opts: jobsRepo.JobCompletionOptions): Promise<boolean> {
-    return jobsRepo.completeJob(this, id, error, opts);
-  }
-
-  /**
-   * 执行心跳：续期并回报当前执行态。
-   * `running` = 正常；`cancelling` = 已要求停手；`null` = 行已离开执行态，必须停手。
-   * `runToken` 是认领时拿到的执行令牌：只给自己的那次执行续期。
-   */
-  async heartbeatJob(id: string, runToken: string): Promise<"running" | "cancelling" | null> {
-    return jobsRepo.heartbeatJob(this, id, runToken);
-  }
-
-/** 列任务（可按状态过滤，游标分页，默认 50 条）。 */
-  async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string | undefined } = {}): Promise<JobRecord[]> {
-
-    return jobsRepo.listJobs(this, status, limit, offset, options);
-  }
-
-  /** 按 kind 的待跑任务数（/metrics 的 jobs_pending） */
-  async pendingJobsByKind(): Promise<Map<string, number>> {
-    return jobsRepo.pendingJobsByKind(this);
-  }
-
-/** 按 id 取任务；找不到返回 null。 */
-  async getJob(id: string): Promise<JobRecord | null> {
-    return jobsRepo.getJob(this, id);
-  }
-
-  /** 取消请求：running 只到 `cancelling`（等 Runner 收尾），其余直接 `cancelled` */
-  async cancelJob(id: string): Promise<"cancelled" | "cancelling" | null> {
-    return jobsRepo.cancelJob(this, id);
-  }
-
-  /** 预算到点：由 Runner 把 running 标成「已要求停手、尚未确认」 */
-  async markJobCancelling(id: string, note: string, runToken: string): Promise<boolean> {
-    return jobsRepo.markJobCancelling(this, id, note, runToken);
-  }
-
-  /** handler 确认停手后，把 `cancelling` 收成 cancelled / failed 终态 */
-  async settleCancellingJob(
-    id: string,
-    terminal: "cancelled" | "failed",
-    opts: { error?: string | null; durationMs?: number; runToken: string },
-  ): Promise<boolean> {
-    return jobsRepo.settleCancellingJob(this, id, terminal, opts);
-  }
-
-/** 重试一个失败 / 已取消的任务；其他状态原样返回该任务，仅不存在的 id 返回 null。 */
-  async retryJob(id: string): Promise<JobRecord | null> {
-    return jobsRepo.retryJob(this, id);
-  }
-
-/** 清理指定天数前的终态任务，返回 { pruned }，pruned 为清理数。 */
-  async pruneJobs(olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
-    return jobsRepo.pruneJobs(this, olderThanDays, statuses);
-  }
-
-/** 回收超时的运行中任务（默认 15 分钟），返回回收数。 */
-  async reapStaleJobs(timeoutMs = 15 * 60 * 1000): Promise<number> {
-    return jobsRepo.reapStaleJobs(this, timeoutMs);
-  }
-
-  /**
-   * 抢 JobRunner 单例租约（同一 Db 上多个 Runner 只一个能跑任务消费）。
-   * 返回 true = 拿到租约；false = 已有别人持有且未过期，TTL 到点可被接管。
-   */
-  async acquireJobRunnerLease(holder: string, ttlMs: number): Promise<boolean> {
-    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs);
-  }
-
-  /** holder 条件续期：返回续到的行数，0 = 租约已被夺，旧 Runner 必须立即停手。 */
-  async renewJobRunnerLease(holder: string): Promise<number> {
-    return jobsRepo.renewJobRunnerLease(this, holder);
-  }
-
-  /** 只释放自己的租约，迟到的旧持有者不能删掉新持有者的锁。 */
-  async releaseJobRunnerLease(holder: string): Promise<void> {
-    jobsRepo.releaseJobRunnerLease(this, holder);
-  }
-
-  /** 协调租约读数，用于运维观测与 fencing 回归测试。 */
-  async getJobRunnerLease(): Promise<jobsRepo.JobRunnerLease | null> {
-    return jobsRepo.getJobRunnerLease(this);
-  }
-
 
   /* ------------------------- 系统状态 ------------------------- */
 
@@ -2479,12 +2427,6 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
   }
 
-
-  /* ------------------------- 任务队列 ------------------------- */
-
-  async purgeExpiredDeletedSites(olderThanMs: number): Promise<{ purged: number; ids: string[] }> {
-    return jobsRepo.purgeExpiredDeletedSites(this, olderThanMs);
-  }
 
 
   /* ------------------------- 分类与标签体系治理 (Taxonomy Governance) ------------------------- */
@@ -2832,58 +2774,6 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.deleteSystemState(this, key);
   }
 
-  /* ---------------------- 采集来源注册表（P1-3 收口） ---------------------- */
-
-  async listCrawlSources(limit = 100): Promise<crawlSourcesRepo.CrawlSourceRecord[]> {
-    return crawlSourcesRepo.listCrawlSources(this, limit);
-  }
-
-  async getCrawlSourceById(id: string): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
-    return crawlSourcesRepo.getCrawlSourceById(this, id);
-  }
-
-  async findCrawlSourceByUrl(url: string, excludeId?: string): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
-    return crawlSourcesRepo.findCrawlSourceByUrl(this, url, excludeId);
-  }
-
-  async createCrawlSource(input: {
-    url: string;
-    kind: crawlSourcesRepo.CrawlSourceKind;
-    priority: number;
-    intervalMs: number;
-    now?: number;
-  }): Promise<crawlSourcesRepo.CrawlSourceRecord> {
-    return crawlSourcesRepo.createCrawlSource(this, input);
-  }
-
-  async updateCrawlSource(
-    id: string,
-    patch: {
-      url?: string;
-      kind?: crawlSourcesRepo.CrawlSourceKind;
-      enabled?: boolean;
-      priority?: number;
-      intervalMs?: number;
-    },
-  ): Promise<crawlSourcesRepo.CrawlSourceRecord | null> {
-    return crawlSourcesRepo.updateCrawlSource(this, id, patch);
-  }
-
-  async deleteCrawlSource(id: string): Promise<boolean> {
-    return crawlSourcesRepo.deleteCrawlSource(this, id);
-  }
-
-  async listDueCrawlSources(now = Date.now(), limit = 20): Promise<crawlSourcesRepo.CrawlSourceRecord[]> {
-    return crawlSourcesRepo.listDueCrawlSources(this, now, limit);
-  }
-
-  async recordCrawlSourceRun(
-    id: string,
-    input: { status: "ok" | "partial" | "failed"; error?: string | null; nextRunAt: number; now?: number },
-  ): Promise<void> {
-    return crawlSourcesRepo.recordCrawlSourceRun(this, id, input);
-  }
-
 
   /* ------------------------- 底层执行 ------------------------- */
 
@@ -2917,15 +2807,25 @@ async revokeAllSessions(userId: string): Promise<number> {
    * 只读语句才走零阻塞读路径。`runCount` 名字看着像读，实际几乎都是写（DELETE/UPDATE）。
    */
   async runCount(sqlText: string, params: unknown[]): Promise<number> {
-    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.runCount(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) {
+      const n = await ioRepo.runCount(this, sqlText, params);
+      this.notifySearchDataChanged(sqlText);
+      return n;
+    }
 // 事务内直跑，否则按语句类型走写队列 / 读路径。
     const exec = () => ioRepo.runCount(this, sqlText, params);
-    return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
+    const n = await (isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec));
+    this.notifySearchDataChanged(sqlText);
+    return n;
   }
 
   /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
   async raw(sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
-    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) {
+      const rows = await ioRepo.raw(this, sqlText, params);
+      this.notifySearchDataChanged(sqlText);
+      return rows;
+    }
     const write = isWriteStatement(sqlText);
     // 只读语句在读门内走独立只读连接（WAL 并发读）；必须经 dbGate.read 排队，
     // 否则会绕过进行中的写事务、读到事务外快照并提前结算（隔离契约）。
@@ -2937,7 +2837,9 @@ async revokeAllSessions(userId: string): Promise<number> {
       !/\bsites_vec\b/i.test(sqlText);
     const exec = () =>
       useReadConn ? ioRepo.rawOnSqliteRead(this, sqlText, params) : ioRepo.raw(this, sqlText, params);
-    return write ? this.dbGate.write(exec) : this.dbGate.read(exec);
+    const rows = await (write ? this.dbGate.write(exec) : this.dbGate.read(exec));
+    this.notifySearchDataChanged(sqlText);
+    return rows;
   }
 
   /**
@@ -2976,8 +2878,46 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /** @internal repository/* 域函数使用 */
   async run(sqlText: string, params: unknown[] = []): Promise<void> {
-    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.run(this, sqlText, params);
-    return this.dbGate.write(() => ioRepo.run(this, sqlText, params));
+    if (isActiveTransaction(this.txContext.getStore())) {
+      await ioRepo.run(this, sqlText, params);
+    } else {
+      await this.dbGate.write(() => ioRepo.run(this, sqlText, params));
+    }
+    this.notifySearchDataChanged(sqlText);
+  }
+
+  /**
+   * 搜索数据写失效通知（P1-1 线B）。
+   *
+   * SearchEngine 的别名图与纠错词典是进程内整包缓存，失效靠这里的写漏斗：
+   * run/runCount/raw 是仓储层全部写语句的唯一出口，写成功后按 SQL 命中的
+   * 表名通知订阅者标脏（重建是懒触发+单飞，通知本身只翻脏标志，零查询成本）。
+   * 事务内写入在提交前就通知——订阅者的重建带代次校验，事务中途的重建
+   * 读到旧快照也不会把脏标志误清（见 search.ts 代次逻辑）。
+   * 直写 db 的路径（迁移/维护脚本）不走漏斗，由订阅者的 TTL 兜底。
+   */
+  private readonly searchDataListeners = new Set<(table: string) => void>();
+
+  /** 订阅搜索相关表（sites/tags/tag_aliases/categories/site_tags）的写通知；返回退订函数。 */
+  onSearchDataChanged(listener: (table: string) => void): () => void {
+    this.searchDataListeners.add(listener);
+    return () => {
+      this.searchDataListeners.delete(listener);
+    };
+  }
+
+  private notifySearchDataChanged(sqlText: string): void {
+    if (this.searchDataListeners.size === 0) return;
+    const m = /\b(?:insert\s+into|update|delete\s+from|replace\s+into)\s+"?(sites|tags|tag_aliases|categories|site_tags)\b/i.exec(sqlText);
+    if (!m) return;
+    const table = m[1]!.toLowerCase();
+    for (const listener of this.searchDataListeners) {
+      try {
+        listener(table);
+      } catch {
+        // 订阅者异常不得影响写路径本身
+      }
+    }
   }
 
 }

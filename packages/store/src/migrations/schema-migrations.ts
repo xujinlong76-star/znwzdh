@@ -33,6 +33,7 @@ import {
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
+import { migrateCrawlTasksRunningHostIndex } from "./crawl-tasks-indexes.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 import { migrateNewsItems } from "./news-items.ts";
@@ -609,6 +610,19 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateSiteHealingProposals(db);
     },
     checksum: "v1_site_healing_proposals",
+  },
+  {
+    // 2026-12-06（P1-2 线A）：采集执行器落地，crawl_tasks 首次有生产写入。
+    // host 串行硬约束：同 host 至多一条 running 任务（部分唯一索引兜底
+    // 双副本认领竞态）。存量 crawl_tasks 此前零写入、无 running 行，不撞冲突。
+    // 不能放进 migrate.ts 主 DDL 语句表：该表在 crawl_tasks 建表（本文件
+    // 20261124_crawl_governance_tables）之前执行，新库会因表不存在而失败。
+    version: "20261206_crawl_tasks_running_host_idx",
+    name: "采集任务 host 串行部分唯一索引 crawl_tasks_running_host_idx",
+    up: async (db: Db) => {
+      await migrateCrawlTasksRunningHostIndex(db);
+    },
+    checksum: "v1_crawl_tasks_running_host_idx",
   },
 ];
 

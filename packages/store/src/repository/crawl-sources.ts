@@ -116,12 +116,14 @@ export async function deleteCrawlSource(repo: Repository, id: string): Promise<b
   return changes > 0;
 }
 
-/** 列出已启用且到达下次调度时间的采集来源（优先级降序、最早到期优先）。 */
+/** 列出已启用且到达下次调度时间的采集来源（优先级降序、最早到期优先）。兼容 (now, limit) 与 ({ now, limit }) 两种调用形态。 */
 export async function listDueCrawlSources(
   repo: Repository,
-  now = Date.now(),
-  limit = 20,
+  nowOrOptions: number | { limit?: number; now?: number } = Date.now(),
+  limitArg = 20,
 ): Promise<CrawlSourceRecord[]> {
+  const now = typeof nowOrOptions === "number" ? nowOrOptions : (nowOrOptions.now ?? Date.now());
+  const limit = typeof nowOrOptions === "number" ? limitArg : (nowOrOptions.limit ?? 20);
   const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
   const enabledCond = repo.db.dialect === "pg" ? "(enabled = 1)" : "enabled = 1";
   const rows = await repo.raw(
@@ -142,5 +144,30 @@ export async function recordCrawlSourceRun(
   await repo.run(
     "UPDATE crawl_sources SET last_run_at = ?, next_run_at = ?, last_status = ?, last_error = ?, updated_at = ? WHERE id = ?",
     [now, input.nextRunAt, input.status, err, now, id],
+  );
+}
+
+/** 执行器侧类型别名（与 CrawlSourceRecord 同形）。 */
+export type CrawlSource = CrawlSourceRecord;
+
+/** 按 id 取采集源（手动单源触发用）；找不到返回 null。 */
+export async function getCrawlSource(repo: Repository, id: string): Promise<CrawlSource | null> {
+  return getCrawlSourceById(repo, id);
+}
+
+/**
+ * 回写一次源运行结果：last_run_at/last_status/last_error/next_run_at 同批落盘。
+ * nextRunAt 由执行器按成功/失败/跳过口径计算，仓储只负责写。
+ */
+export async function markCrawlSourceRun(
+  repo: Repository,
+  id: string,
+  result: { lastRunAt: number; lastStatus: string; lastError: string | null; nextRunAt: number },
+): Promise<void> {
+  await repo.run(
+    `UPDATE crawl_sources
+        SET last_run_at = ?, last_status = ?, last_error = ?, next_run_at = ?, updated_at = ?
+      WHERE id = ?`,
+    [result.lastRunAt, result.lastStatus, result.lastError, result.nextRunAt, result.lastRunAt, id],
   );
 }

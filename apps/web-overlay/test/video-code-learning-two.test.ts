@@ -5,7 +5,7 @@
  * wasm-terminal-pane、live-test-pane 四个 pane，剩余的代码学习组件正好是
  * 两个——video-code-sandbox（演练沙箱）与 video-code-diff-viewer（代码演进
  * 单步调试器）。本簇无件可删：合并目标已经达成，这里把该状态钉死——
- * 四个 pane 不许回来、不许冒出第三个代码学习 pane、lib 一律保留、
+ * 四个 pane 不许回来、不许冒出第三个代码学习 pane、生产在用的 lib 保留、
  * 两个入口（控制条沙箱开关、侧栏「演进」tab）保持接线。
  * （check-dead-modules.mjs 基线里四条 keep 记录指的就是本守卫测试。）
  */
@@ -42,12 +42,13 @@ const KEPT_COMPONENTS = [
   "src/components/video-code-diff-viewer.tsx",
 ];
 
-/** 一律保留的 lib（有的只有测试引用，也勿当死代码删除） */
+/**
+ * 保留的 lib。2026-12-11 D3 删除（William 已批准）：video-code-sandbox-runtime /
+ * video-breakpoint-debugger / video-live-test-runner 三个实验库只有测试引用、
+ * 生产沙箱组件不经它们运行，已删；下表只剩生产在用的两个。
+ */
 const KEPT_LIBS = [
   "src/lib/video-code-diff.ts",
-  "src/lib/video-code-sandbox-runtime.ts",
-  "src/lib/video-breakpoint-debugger.ts",
-  "src/lib/video-live-test-runner.ts",
   "src/lib/video-opaque-sandbox.ts",
 ];
 

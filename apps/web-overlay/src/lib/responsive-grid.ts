@@ -71,7 +71,7 @@ export const CARD_GRID_TERMINAL =
 export const CARD_GRID_COMPACT =
   'grid grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-4'
 
-/** 面板网格：用于 /me、/algorithms 这类内容面板 */
+/** 面板网格：用于 /me 这类内容面板 */
 export const PANEL_GRID = 'grid grid-cols-1 gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3'
 
 /**

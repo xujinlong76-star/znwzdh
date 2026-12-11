@@ -23,14 +23,12 @@ import type { OverviewPageData } from '@/components/overview/overview.types'
 import {
   buildOverviewPageData,
   formatShanghaiMinute,
-  readGrowthProfileSafe,
   readWorkspaceWidgetCount,
 } from '@/components/overview/overview-adapter'
 import { useMeOverview } from '@/hooks/use-me-overview'
 import type { MeOverview } from '@/lib/me-types'
 import { shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings } from '@/lib/user-settings'
-import { GROWTH_UPDATED_EVENT, type GrowthProfile } from '@/lib/growth'
 import { readSearchAiMode } from '@/lib/search-ai-mode'
 
 interface SecurityExtras {
@@ -79,7 +77,6 @@ export function MeOverviewView({
 }) {
   const { state, overview, reload } = useMeOverview({ initialOverview, initialAnonymous })
   const [userNullReloads, setUserNullReloads] = useState(0)
-  const [growth, setGrowth] = useState<GrowthProfile | null>(null)
   const [widgetsCount, setWidgetsCount] = useState(0)
   const [aiSearch, setAiSearch] = useState(false)
   const [security, setSecurity] = useState<SecurityExtras | null>(null)
@@ -129,20 +126,16 @@ export function MeOverviewView({
     return () => window.clearTimeout(timer)
   }, [awaitingUser, userNullReloads, triggerUserReload])
 
-  // 本机成长档案 + 工作台模块数 + AI 模式记忆：与 GrowthBanner 同一刷新范式
-  // （GROWTH_UPDATED_EVENT / storage / 工作台更新事件即时刷新）。
+  // 工作台模块数 + AI 模式记忆：storage / 工作台更新事件即时刷新。
   useEffect(() => {
     const refresh = () => {
-      setGrowth(readGrowthProfileSafe())
       setWidgetsCount(readWorkspaceWidgetCount())
       setAiSearch(readSearchAiMode())
     }
     refresh()
-    window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
     window.addEventListener('storage', refresh)
     window.addEventListener('navhub_workbench_updated', refresh)
     return () => {
-      window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
       window.removeEventListener('storage', refresh)
       window.removeEventListener('navhub_workbench_updated', refresh)
     }
@@ -160,7 +153,6 @@ export function MeOverviewView({
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, overviewIdentity])
 
   // 正在等用户行出现（补取飞行中或等合并事件）：给壳内骨架，不挂旧 MeView，
@@ -191,7 +183,6 @@ export function MeOverviewView({
     })()
     const data: OverviewPageData | null = buildOverviewPageData({
       overview,
-      growth,
       workspaceWidgetsCount: widgetsCount,
       aiSearchEnabled: aiSearch,
       themePreference: effectiveSettings.themePreference,

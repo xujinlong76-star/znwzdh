@@ -216,7 +216,7 @@ describe("失败提取与退出码", () => {
 
 describe("检查计划 planChecks", () => {
   const baseMapping = {
-    tests: ["apps/web/test/exam-page.test.ts"],
+    tests: ["apps/web/test/sitemap-entries.test.ts"],
     reasons: new Map(),
     e2e: [],
     e2eConfig: false,
@@ -229,7 +229,7 @@ describe("检查计划 planChecks", () => {
   const changedOf = (pushed) => ({ pushed, staged: [], unstaged: [], untracked: [], renames: [], base: "x" });
 
   it("overlay 源码改动：mirror/overlay/any/vitest/前端 typecheck/前端 lint 都跑；后端相关跳过", () => {
-    const steps = planChecks(baseMapping, changedOf(["apps/web-overlay/src/lib/exam-calendar.ts"]), { root: ROOT });
+    const steps = planChecks(baseMapping, changedOf(["apps/web-overlay/src/lib/featured-collections.ts"]), { root: ROOT });
     const byId = new Map(steps.map((s) => [s.id, s]));
     for (const id of ["mirror", "overlay-check", "syntax", "no-explicit-any", "vitest", "frontend-typecheck", "frontend-lint"]) {
       expect(byId.get(id).run).toBe(true);
@@ -269,18 +269,16 @@ describe("检查计划 planChecks", () => {
 });
 
 describe("端到端映射（--dry-run，含模块图）", { timeout: 180_000 }, () => {
-  it("改 exam-calendar：命中设计 §2.4 的 7 个最小集 + 两枚全局守卫", () => {
-    const { code, tests } = dryRun(["apps/web-overlay/src/lib/exam-calendar.ts"]);
+  it("改 featured-collections：图命中自己的测试 + 消费方测试 + 两枚全局守卫", () => {
+    // 原 §2.4 exam-calendar 最小集用例已随考试专区删除（2026-12-11）改指
+    // featured-collections：断言口径不变（改 lib 必须命中它自己的测试与
+    // 全局守卫），具名最小集机制由下方 site-favicon 用例继续覆盖。
+    const { code, tests } = dryRun(["apps/web-overlay/src/lib/featured-collections.ts"]);
     expect(code).toBe(0);
     expect(tests).not.toBeNull();
     for (const t of [
-      "apps/web/test/exam-page.test.ts",
-      "apps/web/test/exam-admission-reminder.test.ts",
-      "apps/web/test/exam-urgency.test.ts",
-      "apps/web/test/home-exam-entry.test.ts",
-      "apps/web/test/home-today-zone.test.ts",
-      "apps/web/test/my-exams.test.ts",
-      "apps/web/test/use-my-exams.test.ts",
+      "apps/web/test/featured-collections.test.ts",
+      "apps/web/test/collection-detail.test.ts",
     ]) {
       expect(tests).toContain(t);
     }
@@ -298,9 +296,9 @@ describe("端到端映射（--dry-run，含模块图）", { timeout: 180_000 }, 
   });
 
   it("改 overlay 测试自身：跑它自己的镜像，不跑整棵", () => {
-    const { code, tests } = dryRun(["apps/web-overlay/test/exam-page.test.ts"]);
+    const { code, tests } = dryRun(["apps/web-overlay/test/sitemap-entries.test.ts"]);
     expect(code).toBe(0);
-    expect(tests).toContain("apps/web/test/exam-page.test.ts");
+    expect(tests).toContain("apps/web/test/sitemap-entries.test.ts");
     expect(tests.length).toBeLessThan(20);
   });
 
@@ -324,7 +322,7 @@ describe("端到端映射（--dry-run，含模块图）", { timeout: 180_000 }, 
     expect(mapping.graphAvailable).toBe(false);
     const total = readdirSync(join(ROOT, "apps/web/test")).filter((f) => f.endsWith(".test.ts")).length;
     expect(mapping.tests.length).toBe(total);
-    expect(mapping.tests).toContain("apps/web/test/exam-page.test.ts");
+    expect(mapping.tests).toContain("apps/web/test/sitemap-entries.test.ts");
   });
 
   it("有图时同一文件不走 M4：目录扫描型守卫经 dir 边命中，小集合而非整棵", () => {

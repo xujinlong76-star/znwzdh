@@ -84,21 +84,8 @@ const EXCEPTIONS = [
     spec: "../apps/web-overlay/src/lib/seo/thresholds.ts",
     reason: "压测必须与线上用同一组 SEO 阈值，否则量出来的规模没有意义；阈值模块是纯常量，无运行时依赖",
   },
-  // 国考回流卡一次性核对脚本（2026-11-24 登记）：对照 exam-calendar 数据生成
-  // 文案/分值核对清单，只读纯数据模块（exam-calendar.ts 无运行时依赖）。
-  // 待作者把核对逻辑并入 test/ 后移除这两条例外。
-  {
-    file: "scripts/verify-guokao-return-card-labels.mts",
-    rule: "scripts-no-app-src",
-    spec: "../apps/web-overlay/src/lib/exam-calendar.ts",
-    reason: "国考回流卡文案核对脚本，需与前端同一份 exam-calendar 数据源；纯常量数据模块，无运行时依赖（2026-11-24 登记，待并入 test/）",
-  },
-  {
-    file: "scripts/verify-guokao-return-card-points.mts",
-    rule: "scripts-no-app-src",
-    spec: "../apps/web-overlay/src/lib/exam-calendar.ts",
-    reason: "国考回流卡分值核对脚本，需与前端同一份 exam-calendar 数据源；纯常量数据模块，无运行时依赖（2026-11-24 登记，待并入 test/）",
-  },
+  // 国考回流卡核对脚本两条例外已于 2026-12-11 随考试专区删除一并移除
+  // （verify-guokao-return-card-*.mts 与 exam-calendar.ts 均已删除）。
   {
     file: "scripts/check-hub-id.mjs",
     rule: "scripts-no-app-src",

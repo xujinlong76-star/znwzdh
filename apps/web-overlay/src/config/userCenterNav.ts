@@ -6,11 +6,11 @@
  *
  * 匹配语义（与 UserCenterShell 共用）：
  * - 概览 /me 仅精确匹配，避免子路由误亮；
- * - 其余 5 项前缀匹配：自身 + 任意嵌套子路径；
+ * - 其余 4 项前缀匹配：自身 + 任意嵌套子路径；
  * - 相似前缀不误匹配：/favorites-archive 不是 /favorites，
- *   /me/growth2 不是 /me/growth（以后缀 `/` 分隔判断）。
+ *   /me/plugins2 不是 /me/plugins（以后缀 `/` 分隔判断）。
  */
-export type PrimaryNavKey = 'overview' | 'growth' | 'favorites' | 'plugins' | 'preferences' | 'account'
+export type PrimaryNavKey = 'overview' | 'favorites' | 'plugins' | 'preferences' | 'account'
 
 export interface PrimaryNavItem {
   key: PrimaryNavKey
@@ -30,7 +30,6 @@ export interface SubTabItem {
 
 export const USER_CENTER_NAV_ITEMS: readonly PrimaryNavItem[] = [
   { key: 'overview', label: '概览', href: '/me', exact: true },
-  { key: 'growth', label: '成长与任务', href: '/me/growth' },
   { key: 'favorites', label: '内容与收藏', href: '/favorites' },
   { key: 'plugins', label: '扩展与工作台', href: '/me/plugins' },
   // 2026-12-11 双设置面合并：偏好与 AI 落在 /me/settings（画像/AI 分区在页内），
@@ -42,8 +41,8 @@ export const USER_CENTER_NAV_ITEMS: readonly PrimaryNavItem[] = [
 
 /**
  * 路径归一化：剥离 query/hash，并统一去除尾部斜杠。
- * - '/me/growth?tab=season#top' → '/me/growth'
- * - '/me/growth///' → '/me/growth'
+ * - '/me/plugins?tab=installed#top' → '/me/plugins'
+ * - '/me/plugins///' → '/me/plugins'
  * - '' / '?from=home' → '/'
  */
 export function normalizePathname(rawPath: string): string {

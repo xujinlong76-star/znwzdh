@@ -1,7 +1,7 @@
 /**
  * 我的场景（UserScene）——用户个人的首页呈现状态打包。
  *
- * 与公开策展场景包（/api/scenes、SCENE_PACKS、growth.ts 的 scenes 字段）
+ * 与公开策展场景包（/api/scenes、SCENE_PACKS）
  * 完全无关：那三处是只读内容策展，这里是「置顶 + 主题 + DIY 布局」
  * 三件套的一次打包。命名上一律叫「我的场景」，代码侧 UserScene /
  * user-scenes，存储键 navhub_user_scenes_v1。

@@ -39,7 +39,7 @@ import { createHash, createHmac } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { exportNavHubBackup } from "@navhub/core";
+import { buildColdBackupPayload } from "@navhub/core";
 import type { AppContext } from "../../context.ts";
 
 export interface ScheduledBackupPayload {
@@ -263,13 +263,19 @@ export interface LogicalEnvelope {
 }
 
 /**
- * 产出逻辑冷备信封（v2）：载荷沿用现行冷备映射（exportNavHubBackup 全量，
- * 不套公开可见性过滤）；counts 由载荷数组实算，payloadSha256 对规范化载荷计算。
- * 覆盖扩展（relations/tags/plugins 等）归线B，本线只定信封与产出链路。
+ * 产出逻辑冷备信封（v2）：载荷沿用现行冷备映射（buildColdBackupPayload 全量，
+ * 不套公开可见性过滤；含线B 扩展域 relations/tags/plugins 等，覆盖面与
+ * 手动导出端点一致）；counts 由载荷数组实算，payloadSha256 对规范化载荷计算。
  */
 export async function buildLogicalEnvelope(ctx: AppContext, now: number): Promise<string> {
-  const [categories, sites] = await Promise.all([ctx.repo.listCategories(), ctx.repo.listAllSites()]);
-  const payload = JSON.parse(exportNavHubBackup(categories, sites)) as LogicalEnvelope["payload"];
+  const [categories, sites, domains] = await Promise.all([
+    ctx.repo.listCategories(),
+    ctx.repo.listAllSites(undefined, { facets: true }),
+    ctx.repo.collectBackupDomains(),
+  ]);
+  // JSON 往返归一：与落盘再读回的形状一致（undefined 字段按 JSON 口径消失），
+  // 哈希才与恢复端对解析后载荷的复算同口径
+  const payload = JSON.parse(JSON.stringify(buildColdBackupPayload(categories, sites, domains))) as LogicalEnvelope["payload"];
   const envelope: LogicalEnvelope = {
     schemaVersion: 2,
     exportedAt: now,

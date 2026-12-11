@@ -77,6 +77,14 @@ export interface OpenBackupResult {
     categories: NavHubColdBackup["categories"];
     sites: NavHubColdBackup["sites"];
     exportedAt?: number;
+    /** 扩展域（线B 覆盖面）；v2 取自载荷、1.0/1.1 旧包取自包体，恢复侧按域消费 */
+    relations?: NavHubColdBackup["relations"];
+    tags?: NavHubColdBackup["tags"];
+    tagAliases?: NavHubColdBackup["tagAliases"];
+    collections?: NavHubColdBackup["collections"];
+    plugins?: NavHubColdBackup["plugins"];
+    systemStates?: NavHubColdBackup["systemStates"];
+    pluginTaps?: NavHubColdBackup["pluginTaps"];
     /** 载荷原文（含线B 扩展域）；恢复侧按域消费 */
     payload: BackupPayload;
   };
@@ -272,26 +280,63 @@ function countsMismatch(payload: BackupPayload, counts: Record<string, unknown>)
   return null;
 }
 
-/** v1 旧包路径：结构校验 + stats 一致性（有 stats 才比），申报 unverified-legacy */
+/** 扩展域键（线B 覆盖面）：载荷/包体里出现时必须是数组，否则结构不合法 */
+const BACKUP_DOMAIN_KEYS = ["relations", "tags", "tagAliases", "collections", "plugins", "systemStates", "pluginTaps"] as const;
+
+type BackupDomains = Pick<
+  NonNullable<OpenBackupResult["backup"]>,
+  "relations" | "tags" | "tagAliases" | "collections" | "plugins" | "systemStates" | "pluginTaps"
+>;
+
+/** 从载荷/包体提取扩展域；任一域非数组返回错误文案 */
+function extractDomains(source: Record<string, unknown>): { domains: BackupDomains } | { error: string } {
+  const domains: Record<string, unknown> = {};
+  for (const key of BACKUP_DOMAIN_KEYS) {
+    const value = source[key];
+    if (value === undefined) continue;
+    if (!Array.isArray(value)) return { error: `备份域 ${key} 不是数组` };
+    domains[key] = value;
+  }
+  return { domains: domains as BackupDomains };
+}
+
+/** v1 旧包路径（1.0 与线B 1.1）：结构校验 + stats 一致性（有 stats 才比），申报 unverified-legacy */
 function openLegacyV1(parsed: Record<string, unknown>): OpenBackupResult {
   if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.sites)) {
     return fail("invalid_structure", "缺少 categories 或 sites 数组");
   }
+  const extracted = extractDomains(parsed);
+  if ("error" in extracted) return fail("invalid_structure", extracted.error);
   const payload: BackupPayload = {
     categories: parsed.categories as NavHubColdBackup["categories"],
     sites: parsed.sites as NavHubColdBackup["sites"],
+    ...extracted.domains,
   };
-  // stats 是 v1 唯一的计数面：导出端恒写一致值，不一致只可能是截断/篡改
+  // stats 是 v1 唯一的计数面：导出端恒写一致值，不一致只可能是截断/篡改。
+  // 1.1 包另带扩展域计数，逐项比对（与 validateNavHubBackup 同口径）。
   if (isPlainObject(parsed.stats)) {
-    const { categoryCount, siteCount } = parsed.stats as Record<string, unknown>;
-    if (
-      (categoryCount !== undefined && categoryCount !== payload.categories.length) ||
-      (siteCount !== undefined && siteCount !== payload.sites.length)
-    ) {
-      return fail(
-        "counts_mismatch",
-        `备份计数与载荷不一致：stats 声称分类 ${String(categoryCount)} / 站点 ${String(siteCount)}，实际 ${payload.categories.length} / ${payload.sites.length}（包可能被截断）`,
+    const stats = parsed.stats as Record<string, unknown>;
+    const checks: Array<[string, unknown, number]> = [
+      ["categoryCount", stats.categoryCount, payload.categories.length],
+      ["siteCount", stats.siteCount, payload.sites.length],
+    ];
+    if (parsed.version === "1.1") {
+      checks.push(
+        ["relationCount", stats.relationCount ?? 0, extracted.domains.relations?.length ?? 0],
+        ["tagCount", stats.tagCount ?? 0, extracted.domains.tags?.length ?? 0],
+        ["collectionCount", stats.collectionCount ?? 0, extracted.domains.collections?.length ?? 0],
+        ["pluginCount", stats.pluginCount ?? 0, extracted.domains.plugins?.length ?? 0],
+        ["systemStateCount", stats.systemStateCount ?? 0, extracted.domains.systemStates?.length ?? 0],
+        ["pluginTapCount", stats.pluginTapCount ?? 0, extracted.domains.pluginTaps?.length ?? 0],
       );
+    }
+    for (const [name, declared, actual] of checks) {
+      if (declared !== undefined && declared !== actual) {
+        return fail(
+          "counts_mismatch",
+          `备份计数与载荷不一致：stats 声称 ${name} ${String(declared)}，实际 ${actual}（包可能被截断）`,
+        );
+      }
     }
   }
   return {
@@ -302,6 +347,7 @@ function openLegacyV1(parsed: Record<string, unknown>): OpenBackupResult {
     backup: {
       categories: payload.categories,
       sites: payload.sites,
+      ...extracted.domains,
       exportedAt: typeof parsed.exportedAt === "number" ? parsed.exportedAt : undefined,
       payload,
     },
@@ -392,6 +438,9 @@ async function openV2(
   const mismatch = countsMismatch(payload, parsed.counts);
   if (mismatch) return fail("counts_mismatch", mismatch);
 
+  const extracted = extractDomains(payload);
+  if ("error" in extracted) return fail("invalid_structure", extracted.error);
+
   return {
     valid: true,
     integrity: "verified",
@@ -400,6 +449,7 @@ async function openV2(
     backup: {
       categories: payload.categories,
       sites: payload.sites,
+      ...extracted.domains,
       exportedAt,
       payload,
     },
@@ -429,7 +479,7 @@ export async function openBackupEnvelope(
     }
     return openV2(parsed, opts.passphrase?.length ? opts.passphrase : undefined);
   }
-  if (parsed.version === "1.0") {
+  if (parsed.version === "1.0" || parsed.version === "1.1") {
     return openLegacyV1(parsed);
   }
   return fail("unsupported_version", `不支持的备份版本: ${String(parsed.version)}`);
@@ -494,11 +544,15 @@ export function inspectBackupEnvelopeHeader(jsonStr: string): BackupEnvelopeHead
       payloadSha256: typeof parsed.payloadSha256 === "string" ? parsed.payloadSha256 : undefined,
     };
   }
-  if (parsed.version === "1.0" && Array.isArray(parsed.categories) && Array.isArray(parsed.sites)) {
+  if ((parsed.version === "1.0" || parsed.version === "1.1") && Array.isArray(parsed.categories) && Array.isArray(parsed.sites)) {
+    const counts: Record<string, number> = { categories: parsed.categories.length, sites: parsed.sites.length };
+    for (const key of BACKUP_DOMAIN_KEYS) {
+      if (Array.isArray(parsed[key])) counts[key] = parsed[key].length;
+    }
     return {
       schemaVersion: 1,
       exportedAt: typeof parsed.exportedAt === "number" ? parsed.exportedAt : undefined,
-      counts: { categories: parsed.categories.length, sites: parsed.sites.length },
+      counts,
       encrypted: false,
     };
   }

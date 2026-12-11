@@ -935,31 +935,81 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             // （跳空白判定；extends 后紧跟 = 是 JSX 属性、非泛型）
             let pk = i
             while (pk < text.length && /\s/.test(text[pk]!)) pk++
-            const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 8))?.[0] ?? ''
+            const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 64))?.[0] ?? ''
             let pk2 = pk + pkWord.length
             while (pk2 < text.length && /\s/.test(text[pk2]!)) pk2++
             const pk3Word = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk2, pk2 + 8))?.[0] ?? ''
             let pk3 = pk2 + 1
             while (pk3 < text.length && /\s/.test(text[pk3]!)) pk3++
-            // = 后 { 区分：类型字面量（空/顶层 : 或 ;）是泛型默认，表达式是 JSX 属性
+            // = 后 { 区分：类型字面量（空/顶层 : 或 ;，跳字符串与三元冒号）是泛型默认，表达式是 JSX 属性
             let eqBraceGeneric = false
             if (text[pk2] === '=' && text[pk3] === '{') {
               let bd3 = 0
-              let inner = ''
+              let br3 = 0
+              let pa3 = 0
+              let qu3 = 0
+              let hasInner = false
+              let st3: 'code' | 'sq' | 'dq' | 'tpl' = 'code'
               for (let q3 = pk3; q3 < Math.min(text.length, pk3 + 400); q3++) {
                 const c3 = text[q3]!
-                if (c3 === '{') { if (bd3 === 1) inner += c3; bd3++ }
+                if (st3 !== 'code') {
+                  if (c3 === '\\') { q3++; continue }
+                  if ((st3 === 'sq' && c3 === "'") || (st3 === 'dq' && c3 === '"') || (st3 === 'tpl' && c3 === '`')) st3 = 'code'
+                  continue
+                }
+                if (c3 === "'") { st3 = 'sq'; if (bd3 === 1) hasInner = true; continue }
+                if (c3 === '"') { st3 = 'dq'; if (bd3 === 1) hasInner = true; continue }
+                if (c3 === '`') { st3 = 'tpl'; if (bd3 === 1) hasInner = true; continue }
+                if (c3 === '{') { if (bd3 === 1) hasInner = true; bd3++ }
                 else if (c3 === '}') { bd3--; if (bd3 === 0) break }
-                else if (bd3 === 1) inner += c3
+                else if (bd3 === 1) {
+                  if (!/\s/.test(c3)) hasInner = true
+                  if (c3 === '[') br3++
+                  else if (c3 === ']') br3 = Math.max(0, br3 - 1)
+                  else if (c3 === '(') pa3++
+                  else if (c3 === ')') pa3 = Math.max(0, pa3 - 1)
+                  else if (c3 === '?' && text[q3 + 1] !== '.' && text[q3 + 1] !== '?') qu3++
+                  else if (c3 === ':' && br3 === 0 && pa3 === 0) { if (qu3 > 0) qu3--; else eqBraceGeneric = true }
+                  else if (c3 === ';' && br3 === 0 && pa3 === 0) eqBraceGeneric = true
+                }
               }
-              eqBraceGeneric = inner.trim() === '' || /[:;]/.test(inner)
+              if (!hasInner) eqBraceGeneric = true
             }
+            // P9b：字符串字面量默认时前向看闭合 > 后是否为 (（泛型箭头参数表）
+            let eqQuoteGeneric = false
+            if (text[pk2] === '=' && (text[pk3] === '"' || text[pk3] === "'")) {
+              let ad3 = 0
+              let st4: 'code' | 'sq' | 'dq' = 'code'
+              for (let q3 = pk2; q3 < Math.min(text.length, pk2 + 400); q3++) {
+                const c3 = text[q3]!
+                if (st4 !== 'code') {
+                  if (c3 === '\\') { q3++; continue }
+                  if ((st4 === 'sq' && c3 === "'") || (st4 === 'dq' && c3 === '"')) st4 = 'code'
+                  continue
+                }
+                if (c3 === "'") { st4 = 'sq'; continue }
+                if (c3 === '"') { st4 = 'dq'; continue }
+                if (c3 === '<') ad3++
+                else if (c3 === '>') {
+                  if (ad3 === 0) {
+                    let q4 = q3 + 1
+                    while (q4 < text.length && /\s/.test(text[q4]!)) q4++
+                    eqQuoteGeneric = text[q4] === '('
+                    break
+                  }
+                  ad3--
+                }
+              }
+            }
+            // P10b：extends 词后为 > 或 / 是布尔属性，非泛型
+            let pk4 = pk2 + pk3Word.length
+            while (pk4 < text.length && /\s/.test(text[pk4]!)) pk4++
             if (
               c === ',' || c === '<' || text[pk] === '=' ||
               (pkWord === 'extends' && text[pk2] !== '=' && text[pk2] !== '>' && text[pk2] !== '/') ||
-              ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? '') &&
-                (text[pk2] === '>' || text[pk2] === ',' || pk3Word === 'extends' ||
-                  (text[pk2] === '=' && text[pk3] !== '"' && text[pk3] !== "'" && (text[pk3] !== '{' || eqBraceGeneric))))
+              ((tagName === 'in' || tagName === 'const' || tagName === 'out') && /[A-Za-z_$]/.test(text[pk] ?? '') &&
+                (text[pk2] === '>' || text[pk2] === ',' || (pk3Word === 'extends' && text[pk4] !== '>' && text[pk4] !== '/') ||
+                  (text[pk2] === '=' && ((text[pk3] !== '"' && text[pk3] !== "'" && (text[pk3] !== '{' || eqBraceGeneric)) || eqQuoteGeneric))))
             ) {
               state = 'code'; out.push(c); updSig(c); i++; continue
             }
@@ -1278,7 +1328,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               tagNamePhase = false
               let pk = i
               while (pk < text.length && /\s/.test(text[pk]!)) pk++
-              const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 8))?.[0] ?? ''
+              const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 64))?.[0] ?? ''
               let pk2 = pk + pkWord.length
               while (pk2 < text.length && /\s/.test(text[pk2]!)) pk2++
               const pk3Word = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk2, pk2 + 8))?.[0] ?? ''
@@ -1287,21 +1337,69 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               let eqBraceGeneric = false
               if (text[pk2] === '=' && text[pk3] === '{') {
                 let bd3 = 0
-                let inner = ''
+                let br3 = 0
+                let pa3 = 0
+                let qu3 = 0
+                let hasInner = false
+                let st3: 'code' | 'sq' | 'dq' | 'tpl' = 'code'
                 for (let q3 = pk3; q3 < Math.min(text.length, pk3 + 400); q3++) {
                   const c3 = text[q3]!
-                  if (c3 === '{') { if (bd3 === 1) inner += c3; bd3++ }
+                  if (st3 !== 'code') {
+                    if (c3 === '\\') { q3++; continue }
+                    if ((st3 === 'sq' && c3 === "'") || (st3 === 'dq' && c3 === '"') || (st3 === 'tpl' && c3 === '`')) st3 = 'code'
+                    continue
+                  }
+                  if (c3 === "'") { st3 = 'sq'; if (bd3 === 1) hasInner = true; continue }
+                  if (c3 === '"') { st3 = 'dq'; if (bd3 === 1) hasInner = true; continue }
+                  if (c3 === '`') { st3 = 'tpl'; if (bd3 === 1) hasInner = true; continue }
+                  if (c3 === '{') { if (bd3 === 1) hasInner = true; bd3++ }
                   else if (c3 === '}') { bd3--; if (bd3 === 0) break }
-                  else if (bd3 === 1) inner += c3
+                  else if (bd3 === 1) {
+                    if (!/\s/.test(c3)) hasInner = true
+                    if (c3 === '[') br3++
+                    else if (c3 === ']') br3 = Math.max(0, br3 - 1)
+                    else if (c3 === '(') pa3++
+                    else if (c3 === ')') pa3 = Math.max(0, pa3 - 1)
+                    else if (c3 === '?' && text[q3 + 1] !== '.' && text[q3 + 1] !== '?') qu3++
+                    else if (c3 === ':' && br3 === 0 && pa3 === 0) { if (qu3 > 0) qu3--; else eqBraceGeneric = true }
+                    else if (c3 === ';' && br3 === 0 && pa3 === 0) eqBraceGeneric = true
+                  }
                 }
-                eqBraceGeneric = inner.trim() === '' || /[:;]/.test(inner)
+                if (!hasInner) eqBraceGeneric = true
               }
+              let eqQuoteGeneric = false
+              if (text[pk2] === '=' && (text[pk3] === '"' || text[pk3] === "'")) {
+                let ad3 = 0
+                let st4: 'code' | 'sq' | 'dq' = 'code'
+                for (let q3 = pk2; q3 < Math.min(text.length, pk2 + 400); q3++) {
+                  const c3 = text[q3]!
+                  if (st4 !== 'code') {
+                    if (c3 === '\\') { q3++; continue }
+                    if ((st4 === 'sq' && c3 === "'") || (st4 === 'dq' && c3 === '"')) st4 = 'code'
+                    continue
+                  }
+                  if (c3 === "'") { st4 = 'sq'; continue }
+                  if (c3 === '"') { st4 = 'dq'; continue }
+                  if (c3 === '<') ad3++
+                  else if (c3 === '>') {
+                    if (ad3 === 0) {
+                      let q4 = q3 + 1
+                      while (q4 < text.length && /\s/.test(text[q4]!)) q4++
+                      eqQuoteGeneric = text[q4] === '('
+                      break
+                    }
+                    ad3--
+                  }
+                }
+              }
+              let pk4 = pk2 + pk3Word.length
+              while (pk4 < text.length && /\s/.test(text[pk4]!)) pk4++
               if (
                 ch0 === ',' || ch0 === '<' || text[pk] === '=' ||
                 (pkWord === 'extends' && text[pk2] !== '=' && text[pk2] !== '>' && text[pk2] !== '/') ||
-                ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? '') &&
-                  (text[pk2] === '>' || text[pk2] === ',' || pk3Word === 'extends' ||
-                    (text[pk2] === '=' && text[pk3] !== '"' && text[pk3] !== "'" && (text[pk3] !== '{' || eqBraceGeneric))))
+                ((tagName === 'in' || tagName === 'const' || tagName === 'out') && /[A-Za-z_$]/.test(text[pk] ?? '') &&
+                  (text[pk2] === '>' || text[pk2] === ',' || (pk3Word === 'extends' && text[pk4] !== '>' && text[pk4] !== '/') ||
+                    (text[pk2] === '=' && ((text[pk3] !== '"' && text[pk3] !== "'" && (text[pk3] !== '{' || eqBraceGeneric)) || eqQuoteGeneric))))
               ) {
                 scanState = 'code'; updSig2(ch0); continue
               }
@@ -1385,9 +1483,90 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               let d = 0
               let lastWasCloser = false
               let closedParenAt = -1
+              // 参数头判定（P2 泛型跳过/P3 匿名 function/P6 字符串数字名/P7 extends 排除）
+              const isParamHead = (cpAt: number, arrow: boolean): boolean => {
+                let bd = 0
+                let parenAt = -1
+                for (let q0 = cpAt - 1; q0 >= Math.max(0, cpAt - 4000); q0--) {
+                  const c0 = text[q0]!
+                  if (c0 === ')' || c0 === ']' || c0 === '}') bd++
+                  else if (c0 === '(') { if (bd === 0) { parenAt = q0; break } bd-- }
+                  else if (c0 === '[' || c0 === '{') bd--
+                }
+                if (parenAt < 0 || parenAt >= i) return false
+                let beforeParen = text.slice(Math.max(0, parenAt - 400), parenAt)
+                // P2：泛型参数表 <...> 向后配平跳过，取泛型名前词
+                if (beforeParen.replace(/\s+$/, '').endsWith('>')) {
+                  let ad = 0
+                  let ltAt = -1
+                  for (let q0 = beforeParen.length - 1; q0 >= 0; q0--) {
+                    const c0 = beforeParen[q0]!
+                    if (c0 === '>') ad++
+                    else if (c0 === '<') { ad--; if (ad === 0) { ltAt = q0; break } }
+                  }
+                  if (ltAt >= 0) beforeParen = beforeParen.slice(0, ltAt)
+                }
+                const wm = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeParen)
+                const word = wm ? wm[1]! : ''
+                const beforeWord = wm ? beforeParen.slice(0, wm.index) : beforeParen
+                const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
+                const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
+                if (word === 'extends' || wordBefore === 'extends' || /extends\s+[\w$]+(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])*\s*$/.test(beforeParen)) return false // P7
+                if (word === 'catch' || wordBefore === 'function') return true
+                if (word === 'function' && sigBefore !== '.') return true // P3
+                if (arrow && (sigBefore === '' || '(,=:!&|?{;'.includes(sigBefore))) return true
+                if (word === '' && beforeParen.replace(/\s+$/, '').endsWith(']')) return true
+                if (word === '') {
+                  // P6：字符串/数字方法名（其前为成员位分隔符）
+                  const bp = beforeParen.replace(/\s+$/, '')
+                  const lastCh = bp.slice(-1)
+                  if (lastCh === '"' || lastCh === "'" || /\d/.test(lastCh)) {
+                    let s0 = bp.length - 1
+                    if (lastCh === '"' || lastCh === "'") { s0--; while (s0 >= 0 && bp[s0] !== lastCh) s0-- }
+                    else while (s0 >= 0 && /[\w.]/.test(bp[s0]!)) s0--
+                    const sig2 = bp.slice(0, Math.max(0, s0)).replace(/\s+$/, '').slice(-1)
+                    if (sig2 === '{' || sig2 === ',' || sig2 === '}' || sig2 === ';') return true
+                  }
+                  return false
+                }
+                if (['if', 'while', 'switch', 'for', 'with'].includes(word)) return false // P5 已知限制：关键字方法名与控制头词法同形，误报安全侧优先保留排除
+                if (word === 'await' && wordBefore === 'for') return false
+                if (['async', 'static', 'get', 'set', 'public', 'private', 'protected', 'readonly', 'abstract', 'override'].includes(wordBefore)) return true
+                return sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*' || sigBefore === '#' || sigBefore === ')' || sigBefore === ']' || sigBefore === '"' || sigBefore === "'" || sigBefore === '`' || sigBefore === '/' || sigBefore === '+' || sigBefore === '-' || sigBefore === '!' || /[\w$]/.test(sigBefore)
+              }
+              // P1 返回类型标注跳过状态
+              let inReturnType = false
+              let rtAngle = 0
+              let rtBrace = 0
+              let rtParen = 0
+              let rtBracket = 0
               for (; q < text.length; q++) {
                 const c2 = text[q]!
-                if (c2 === ';' || q - p > 2000) break
+                if (q - p > 2000) break
+                if (inReturnType) {
+                  if (c2 === '=' && text[q + 1] === '>' && rtAngle === 0 && rtBrace === 0 && rtParen === 0 && rtBracket === 0) {
+                    if (closedParenAt >= 0 && isParamHead(closedParenAt, true)) destructureHit = true
+                    break
+                  }
+                  if (c2 === '{' && rtAngle === 0 && rtBrace === 0 && rtParen === 0 && rtBracket === 0) {
+                    if (closedParenAt >= 0 && isParamHead(closedParenAt, false)) destructureHit = true
+                    break
+                  }
+                  if (c2 === ';' && rtAngle === 0 && rtBrace === 0 && rtParen === 0 && rtBracket === 0) break
+                  if (c2 === '<') rtAngle++
+                  else if (c2 === '>') rtAngle = Math.max(0, rtAngle - 1)
+                  else if (c2 === '{') rtBrace++
+                  else if (c2 === '}') rtBrace = Math.max(0, rtBrace - 1)
+                  else if (c2 === '(') rtParen++
+                  else if (c2 === ')') rtParen = Math.max(0, rtParen - 1)
+                  else if (c2 === '[') rtBracket++
+                  else if (c2 === ']') rtBracket = Math.max(0, rtBracket - 1)
+                  continue
+                }
+                if (c2 === ';') break
+                if (c2 === ':' && d < 0 && lastWasCloser && closedParenAt >= 0) { inReturnType = true; continue }
+                if (c2 === '>' && d < 0) break // P10c：JSX 标签闭合/语句边界，前向扫描不跨界
+                if (c2 === '}' && d < 0 && closedParenAt >= 0) closedParenAt = -1 // P8：) 与 { 之间出现 } 非函数体
                 if (c2 === '\n' && d < 0) {
                   // ASI 边界：换行后非 = 即语句结束（括号内 = 续行是解构赋值，放行）
                   let r2 = q + 1
@@ -1395,24 +1574,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                   if (text[r2] !== '=') break
                 }
                 if (c2 === '{' && d < 0 && lastWasCloser && closedParenAt >= 0) {
-                  // 参数/catch 头的函数体 {: 取 closedParenAt 的配对 ( 核对参数上下文
-                  let bd = 0
-                  let parenAt = -1
-                  for (let q0 = closedParenAt - 1; q0 >= Math.max(0, closedParenAt - 4000); q0--) {
-                    const c0 = text[q0]!
-                    if (c0 === ')' || c0 === ']' || c0 === '}') bd++
-                    else if (c0 === '(') { if (bd === 0) { parenAt = q0; break } bd-- }
-                    else if (c0 === '[' || c0 === '{') bd--
-                  }
-                  if (parenAt >= 0 && parenAt < i) {
-                    const beforeParen = text.slice(Math.max(0, parenAt - 60), parenAt)
-                    const wm = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeParen)
-                    const word = wm ? wm[1]! : ''
-                    const beforeWord = wm ? beforeParen.slice(0, wm.index) : beforeParen
-                    const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
-                    const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
-                    if (word === 'catch' || wordBefore === 'function' || ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*' || sigBefore === '#' || sigBefore === ')' || sigBefore === ']' || sigBefore === '"' || sigBefore === "'" || /[\w$]/.test(sigBefore)) && !['if', 'while', 'switch', 'for', 'with'].includes(word) && !(word === 'await' && wordBefore === 'for')) || ['async', 'static', 'get', 'set', 'public', 'private', 'protected', 'readonly', 'abstract', 'override'].includes(wordBefore) || (word === '' && beforeParen.replace(/\s+$/, '').endsWith(']')))) destructureHit = true
-                  }
+                  if (isParamHead(closedParenAt, false)) destructureHit = true
                   break
                 }
                 if (c2 === '{' || c2 === '[' || c2 === '(') { d++; lastWasCloser = false }
@@ -1429,32 +1591,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                   if (word === 'of' || word === 'in') { destructureHit = true; break }
                   lastWasCloser = false
                 } else if (d < 0 && lastWasCloser && (c2 === '{' || (c2 === '=' && text[q + 1] === '>'))) {
-                  // 参数/catch 头：) 后 { 或 =>，向后核对参数上下文
-                  if (closedParenAt >= 0) {
-                    // 取 closedParenAt 的配对 ( 并核对前置词
-                    let bd = 0
-                    let parenAt = -1
-                    for (let q0 = closedParenAt - 1; q0 >= Math.max(0, closedParenAt - 4000); q0--) {
-                      const c0 = text[q0]!
-                      if (c0 === ')' || c0 === ']' || c0 === '}') bd++
-                      else if (c0 === '(') { if (bd === 0) { parenAt = q0; break } bd-- }
-                      else if (c0 === '[' || c0 === '{') bd--
-                    }
-                    if (parenAt >= 0 && parenAt < i) {
-                      const beforeParen = text.slice(Math.max(0, parenAt - 60), parenAt)
-                      const wm = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeParen)
-                      const word = wm ? wm[1]! : ''
-                      const beforeWord = wm ? beforeParen.slice(0, wm.index) : beforeParen
-                      const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
-                      const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
-                      if (
-                        word === 'catch' ||
-                        wordBefore === 'function' ||
-                        (c2 === '=' && (sigBefore === '' || '(,=:!&|?{;'.includes(sigBefore))) ||
-                        ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*' || sigBefore === '#' || sigBefore === ')' || sigBefore === ']' || sigBefore === '"' || sigBefore === "'" || /[\w$]/.test(sigBefore)) && !['if', 'while', 'switch', 'for', 'with'].includes(word) && !(word === 'await' && wordBefore === 'for')) || ['async', 'static', 'get', 'set', 'public', 'private', 'protected', 'readonly', 'abstract', 'override'].includes(wordBefore) || (word === '' && beforeParen.replace(/\s+$/, '').endsWith(']')))
-                      ) destructureHit = true
-                    }
-                  }
+                  if (closedParenAt >= 0 && isParamHead(closedParenAt, c2 === '=')) destructureHit = true
                   break
                 } else if (!/\s/.test(c2)) lastWasCloser = false
               }

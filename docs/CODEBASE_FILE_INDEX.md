@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 578 | 575 | 3 |
+| `apps/api` | 579 | 576 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9609 | 3048 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 233 | 233 | 0 |
 | `scripts` | 361 | 360 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11762** | **5090** | **6671** |
+| **合计** | **11763** | **5091** | **6671** |
 
 ## `根级文件`
 
@@ -266,7 +266,7 @@
 | `apps/api/src/routes/site-reports.ts` | 249 |
 | `apps/api/src/routes/sites.ts` | 1165 |
 | `apps/api/src/routes/stats.ts` | 340 |
-| `apps/api/src/routes/submissions.ts` | 801 |
+| `apps/api/src/routes/submissions.ts` | 806 |
 | `apps/api/src/routes/tags.ts` | 213 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
 | `apps/api/src/routes/telemetry.ts` | 221 |
@@ -645,6 +645,7 @@
 | `apps/api/test/submission-review-reason-guard.test.ts` | 142 |
 | `apps/api/test/submission-review-separation.test.ts` | 132 |
 | `apps/api/test/submissions-html-extract.test.ts` | 54 |
+| `apps/api/test/submissions-llm-ready.test.ts` | 218 |
 | `apps/api/test/submissions-prefill.test.ts` | 150 |
 | `apps/api/test/tag-related-route.test.ts` | 94 |
 | `apps/api/test/tap-sync-import.test.ts` | 265 |

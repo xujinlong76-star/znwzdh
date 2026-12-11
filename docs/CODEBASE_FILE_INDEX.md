@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T01:56:50.666Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T02:38:03.582Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -27,9 +27,9 @@
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 231 | 231 | 0 |
-| `scripts` | 354 | 353 | 1 |
+| `scripts` | 355 | 354 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11557** | **4889** | **6667** |
+| **合计** | **11558** | **4890** | **6667** |
 
 ## `根级文件`
 
@@ -84,7 +84,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1271 |
+| `.github/workflows/ci.yml` | 1274 |
 | `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
@@ -2103,7 +2103,7 @@
 | `apps/web-overlay/src/components/handoff-card.tsx` | 299 |
 | `apps/web-overlay/src/components/hibernation-row.tsx` | 89 |
 | `apps/web-overlay/src/components/high-contrast-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/home-brief-strip.tsx` | 98 |
+| `apps/web-overlay/src/components/home-brief-strip.tsx` | 111 |
 | `apps/web-overlay/src/components/home-capsule-row.tsx` | 351 |
 | `apps/web-overlay/src/components/home-diy-backup-dialog.tsx` | 1130 |
 | `apps/web-overlay/src/components/home-diy-create-category-dialog.tsx` | 75 |
@@ -3171,7 +3171,7 @@
 | `apps/web-overlay/test/me-csrf.test.ts` | 279 |
 | `apps/web-overlay/test/me-data-delete-confirm.test.ts` | 116 |
 | `apps/web-overlay/test/me-data-prune-events-profile-copy.test.ts` | 78 |
-| `apps/web-overlay/test/me-data-safety.test.ts` | 292 |
+| `apps/web-overlay/test/me-data-safety.test.ts` | 289 |
 | `apps/web-overlay/test/me-degrade-states.test.ts` | 142 |
 | `apps/web-overlay/test/me-identity.test.ts` | 37 |
 | `apps/web-overlay/test/me-import-honesty.test.ts` | 178 |
@@ -3994,7 +3994,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1378 |
+| `docs/docs-index.json` | 1382 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4410,7 +4410,7 @@
 | `packages/mcp/test/mcp-session-binding.test.ts` | 111 |
 | `packages/mcp/test/mcp-vault-owner-guard.test.ts` | 72 |
 | `packages/mcp/test/mcp.test.ts` | 864 |
-| `packages/mcp/test/read-only-tools-list.test.ts` | 154 |
+| `packages/mcp/test/read-only-tools-list.test.ts` | 155 |
 | `packages/mcp/test/tool-contract.test.ts` | 422 |
 | `packages/mcp/test/user-center-tools.test.ts` | 105 |
 | `packages/mcp/tsconfig.json` | 9 |
@@ -4716,6 +4716,7 @@
 | `scripts/check-dom-budget.test.ts` | 118 |
 | `scripts/check-env-surface.mjs` | 90 |
 | `scripts/check-env-surface.test.ts` | 103 |
+| `scripts/check-extensions.mjs` | 16 |
 | `scripts/check-file-line-ratchet.mjs` | 246 |
 | `scripts/check-file-line-ratchet.test.mjs` | 178 |
 | `scripts/check-first-screen-baseline.mjs` | 154 |
@@ -4850,7 +4851,7 @@
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/gates.json` | 424 |
-| `scripts/gen-docs-index.mjs` | 500 |
+| `scripts/gen-docs-index.mjs` | 501 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 283 |
 | `scripts/gen-docs-metrics.test.ts` | 113 |

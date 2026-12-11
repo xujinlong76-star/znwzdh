@@ -1,7 +1,7 @@
 {
   "$comment": "按文件基线的 raw palette 棘轮（bg-emerald-500 等彩色调色板类）。只允许减少；新增文件/回增会被 node scripts/check-no-raw-palette.mjs 拦下。色彩一律走 globals.css 的语义 Token。",
   "scope": "apps/web-overlay/src（跳过 registry/ 上游副本）",
-  "total": 4912,
+  "total": 4900,
   "files": {
     "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": 236,
     "apps/web-overlay/src/app/admin/AdminLayoutClient.tsx": 3,
@@ -48,7 +48,6 @@
     "apps/web-overlay/src/app/category/[slug]/category-board.tsx": 5,
     "apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx": 76,
     "apps/web-overlay/src/app/custom/page.tsx": 12,
-    "apps/web-overlay/src/app/extension/page.tsx": 12,
     "apps/web-overlay/src/app/favorites/page.tsx": 61,
     "apps/web-overlay/src/app/favorites/shelved/page.tsx": 1,
     "apps/web-overlay/src/app/favorites/stale/page.tsx": 1,

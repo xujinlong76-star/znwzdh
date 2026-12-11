@@ -42,7 +42,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       .transform((v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20) : v)),
     status: z.enum(["active", "pending", "broken", "archived"]).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
-    offset: z.coerce.number().int().min(0).max(1000).optional(),
+    // A-09：浏览模式（空 q + categoryId/tag）允许深 offset 到 10000——大分类
+    // 翻页不是相关性检索，1000 上限会让尾部站点无浏览路径；关键词检索仍守
+    // 1000（见下方 superRefine），防相关性扫描放大。
+    offset: z.coerce.number().int().min(0).max(10000).optional(),
     mode: z.enum(["hybrid", "keyword", "semantic"]).optional(),
     // 对象形态（POST body / qs）与整段 JSON 字符串（GET query；Fastify 默认
     // query parser 不解析 facets[pricing] 的方括号嵌套）都收，预算由 clampFacets 统一。
@@ -75,6 +78,15 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 画像侧「收藏站点参与重排」（T17）就永远进不了排序器。
       favoriteSiteIds: z.array(z.string()).max(200).optional(),
     }).optional(),
+  }).superRefine((v, ctx) => {
+    // A-09：深 offset 只给浏览模式（空 q 且带 categoryId/tag/tags）；关键词
+    // 检索 offset>1000 拒绝，与此前 1000 硬上限同口径。
+    const offset = v.offset ?? 0;
+    if (offset <= 1000) return;
+    const browse = !v.q.trim() && Boolean(v.categoryId || v.tag || (v.tags && v.tags.length > 0));
+    if (!browse) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offset"], message: "关键词检索 offset 上限 1000" });
+    }
   });
 
   /**

@@ -37,7 +37,7 @@ describe("planDetailGate：路径分诊与语法闸", () => {
 
   it("分类深分页：语法非法与 offset 不可达直接 404", () => {
     expect(planDetailGate("/category/ai/p/abc")).toEqual({ kind: "notfound" });
-    expect(planDetailGate("/category/ai/p/18")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/category/ai/p/168")).toEqual({ kind: "notfound" });
     expect(planDetailGate("/category/ai/p/999")).toEqual({ kind: "notfound" });
     expect(planDetailGate("/category/ai/p/2")).toEqual({
       kind: "category",
@@ -238,7 +238,7 @@ describe("decideCategoryGate：与 loadCategoryPage 同口径（含 doc 回落�
         search: null,
         doc: { total: 5000 },
         ref: "ai",
-        page: 18,
+        page: 168,
       }),
     ).toBe("notfound");
   });

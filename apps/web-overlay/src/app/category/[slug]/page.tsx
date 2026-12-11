@@ -3,10 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
-import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
-import { categoryHref, categoryUrlKey, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
-import { descendantSiteCounts } from '@/lib/seo/category-totals'
-import { loadActiveCategoryCounts, loadCategories } from '@/lib/server/categories'
+import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryMetaDescription, categoryMetaTitle } from '@/lib/seo/site-description'
 import {
   CategoryBoard,
@@ -52,21 +49,11 @@ type PageProps = {
  * 渲染并缓存，所以构建时中枢没起来只是少了预渲染，不是丢页面。
  */
 export async function generateStaticParams() {
-  const [categories, rawCounts] = await Promise.all([loadCategories(3600), loadActiveCategoryCounts(3600)])
-  const counts = descendantSiteCounts(categories ?? [], rawCounts)
-  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
-  if (!categories || !counts) return [{ slug: '__cc-prerender__' }]
-  const qualified = categories
-    .filter(
-      (c) =>
-        c.enabled !== false &&
-        Boolean(c.slug) &&
-        !isHiddenCategory(c) &&
-        (counts.get(c.id) ?? 0) >= MIN_SITES_FOR_CATEGORY_INDEX,
-    )
-    .map((c) => ({ slug: categoryUrlKey(c) }))
-  // 达标类目为空时同样不能返回空数组（见上哨兵口径）。
-  return qualified.length > 0 ? qualified : [{ slug: '__cc-prerender__' }]
+  // 临时恢复措施（2026-12-11）：中枢 /api/search 对部分类目响应 50-120s，
+  // 达标类目全量预渲染触发 'use cache' 预渲染超时，next build 失败、Web 无法启动。
+  // 构建期只预渲染哨兵参数：dynamicParams 默认 true，未预渲染 slug 请求时生成并
+  // 缓存，页面不丢失；中枢搜索性能修复后恢复达标类目预渲染（原逻辑见 git 历史）。
+  return [{ slug: '__cc-prerender__' }]
 }
 
 /**

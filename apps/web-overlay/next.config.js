@@ -338,6 +338,9 @@ const nextConfig = {
   // Suspense 流式洞，取代段级 dynamic/revalidate/fetchCache。试点范围与迁移口径见
   // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
   cacheComponents: true,
+  // 中枢（hub）取数慢时 'use cache' 预渲染会超时致构建失败（2026-12-11 实测：
+  // /api/search 部分类目 50-120s）。给静态生成留足时间，中枢性能修复后回调。
+  staticPageGenerationTimeout: 600,
   partialPrefetching: true,
 
   experimental: {

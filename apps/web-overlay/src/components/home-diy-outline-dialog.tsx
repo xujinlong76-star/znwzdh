@@ -999,7 +999,7 @@ export function HomeDIYOutlineDialog({
                   </div>
                 ))}
                 {trashBin.map((item) => {
-                  const badge = LEVEL_BADGE_META[item.level] || LEVEL_BADGE_META.L1_MODULE
+                  const badge = (Object.hasOwn(LEVEL_BADGE_META, item.level) ? LEVEL_BADGE_META[item.level] : undefined) || LEVEL_BADGE_META.L1_MODULE
                   // 把旧版 `所属分类 (reg-xxx)` 中的原始 slug 翻译为人类可读分类名
                   const prettyParent = item.parentTitle
                     ? item.parentTitle.replace(/所属分类\s*\(([^)]+)\)/, (_, slug: string) => {

@@ -999,8 +999,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       for (const n of override.itemOrder) {
         const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
         for (const sid of ids) {
-          if (!siteById.has(sid) && inlineMap[sid]) {
-            const meta = inlineMap[sid]
+          // hasOwn+字符串校验防原型键合成 title/href 全 undefined 的幻影卡片
+          const meta = Object.hasOwn(inlineMap, sid) ? inlineMap[sid] : undefined
+          if (!siteById.has(sid) && meta && typeof meta.title === 'string' && typeof meta.url === 'string') {
             siteById.set(sid, {
               id: sid,
               title: meta.title,

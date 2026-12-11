@@ -235,7 +235,7 @@ function GovernancePanel({
         <>
           <ul className="space-y-1.5">
             {alerts.slice(0, 12).map((alert, idx) => {
-              const meta = GOVERNANCE_KIND_META[alert.kind] ?? { label: alert.kind, chip: 'bg-muted text-muted-foreground border-border/40' }
+              const meta = (Object.hasOwn(GOVERNANCE_KIND_META, alert.kind) ? GOVERNANCE_KIND_META[alert.kind] : undefined) ?? { label: alert.kind, chip: 'bg-muted text-muted-foreground border-border/40' }
               return (
                 <li
                   key={`${alert.kind}:${alert.slug}:${idx}`}

@@ -60,7 +60,7 @@ export function DashboardSparkline({
   className = '',
 }: DashboardSparklineProps) {
   const gradientId = useId()
-  const c = COLOR_MAP[color] || COLOR_MAP.indigo
+  const c = (Object.hasOwn(COLOR_MAP, color) ? COLOR_MAP[color] : undefined) || COLOR_MAP.indigo
 
   if (data.length < 2) {
     return (

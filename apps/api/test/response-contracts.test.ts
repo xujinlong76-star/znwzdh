@@ -70,6 +70,7 @@ import {
   SearchHistoryRecordResponse,
   SearchHotwordsResponse,
   SearchResponse,
+  SiteAuditScanResponse,
   SiteListResponse,
   SitePayload,
   SiteReportCreateResponse,
@@ -1424,6 +1425,39 @@ describe("链接巡检真实响应满足契约（A10）", () => {
     });
     expect(post.statusCode).toBe(200);
     expectRoutedContract("POST /api/admin/link-health/visibility", LinkHealthVisibilityResponse, post.json());
+  });
+
+  it("空集 null 覆盖率/健康度满足契约（F2：生产方空库回 null，schema 不得拒绝）", () => {
+    const emptyOverview = LinkHealthOverviewResponse.safeParse({
+      ok: true,
+      summary: {
+        totalSites: 0,
+        checkedSites: 0,
+        uncheckedSites: 0,
+        coveragePct: null,
+        brokenCount: 0,
+        failingCount: 0,
+        failThreshold: 3,
+        lastPatrolAt: null,
+      },
+      items: [],
+      total: 0,
+      limit: 50,
+    });
+    expect(emptyOverview.success).toBe(true);
+    const emptyScan = SiteAuditScanResponse.safeParse({
+      ok: true,
+      scanned: 0,
+      summary: {
+        scannedAt: 0,
+        totalSites: 0,
+        activeCount: 0,
+        brokenCount: 0,
+        healthScore: null,
+        issues: [],
+      },
+    });
+    expect(emptyScan.success).toBe(true);
   });
 });
 

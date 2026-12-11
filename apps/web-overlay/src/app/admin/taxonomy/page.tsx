@@ -623,7 +623,7 @@ export default function AdminTaxonomyPage() {
 
           <div className="grid grid-cols-1 gap-3">
             {filteredProposals.map((proposal) => {
-              const meta = KIND_META[proposal.kind] || {
+              const meta = (Object.hasOwn(KIND_META, proposal.kind) ? KIND_META[proposal.kind] : undefined) || {
                 label: proposal.kind,
                 icon: AlertCircle,
                 color: 'text-muted-foreground',

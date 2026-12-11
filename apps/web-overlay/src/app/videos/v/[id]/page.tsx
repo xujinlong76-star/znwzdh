@@ -19,7 +19,6 @@ import {
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
 } from '@/lib/video-seo'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
 import { lookupVideoPlatform } from '@/lib/video-platform-registry'
 import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'

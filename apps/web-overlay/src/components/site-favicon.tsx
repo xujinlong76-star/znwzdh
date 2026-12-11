@@ -1764,7 +1764,7 @@ function resolveSiteIconUncached(
     // 按内容解码落盘 gov.png，原样不放大，见 C12 测试事实钉死）。
     if (lowerTitle.includes('中国政府网')) return '/brand-icons/gov.png'
 
-    if (LOCAL_LOGO_MAP[hostname]) {
+    if (Object.hasOwn(LOCAL_LOGO_MAP, hostname)) {
       return LOCAL_LOGO_MAP[hostname]!
     }
 

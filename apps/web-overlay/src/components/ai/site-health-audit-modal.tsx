@@ -373,7 +373,21 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
               <span>正在拉取最新自治巡检报告...</span>
             </div>
-          ) : !summary || summary.issues.length === 0 ? (
+          ) : !summary ? (
+            <div className="py-16 text-center space-y-2">
+              <div className="text-sm font-medium text-foreground">巡检报告尚未加载</div>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                报告拉取失败或尚未返回，无法判断站点健康状况，请稍后重试。
+              </p>
+            </div>
+          ) : summary.totalSites === 0 ? (
+            <div className="py-16 text-center space-y-2">
+              <div className="text-sm font-medium text-foreground">暂无站点可巡检</div>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                当前没有收录站点，健康度无从计算。
+              </p>
+            </div>
+          ) : summary.issues.length === 0 ? (
             <div className="py-16 text-center space-y-2">
               <div className="inline-flex p-3 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                 <CheckCircle2 className="w-6 h-6" />

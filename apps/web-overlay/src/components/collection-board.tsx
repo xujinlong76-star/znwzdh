@@ -293,7 +293,7 @@ export function CollectionBoard({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {filteredCols.map((c) => {
-            const meta = KIND_META[c.kind] ?? KIND_META.topic!
+            const meta = (Object.hasOwn(KIND_META, c.kind) ? KIND_META[c.kind] : undefined) ?? KIND_META.topic!
             const Icon = meta.icon
             return (
               <Link

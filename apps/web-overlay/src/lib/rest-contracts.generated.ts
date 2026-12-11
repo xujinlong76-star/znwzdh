@@ -3480,7 +3480,7 @@ export interface LinkHealthOverviewResponse {
     totalSites: number;
     checkedSites: number;
     uncheckedSites: number;
-    coveragePct: number;
+    coveragePct: number | null;
     brokenCount: number;
     failingCount: number;
     failThreshold: number;
@@ -3611,7 +3611,7 @@ export interface SiteAuditScanResponse {
     totalSites: number;
     activeCount: number;
     brokenCount: number;
-    healthScore: number;
+    healthScore: number | null;
     issues: {
       siteId: string;
       url: string;

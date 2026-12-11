@@ -28,7 +28,7 @@ interface SeoIndexResponse {
         withHttpsThumbnail: number
         withKeyMomentsChapters: number
         withSeoKeywords: number
-        seoScore: number
+        seoScore: number | null
         platformBreakdown: Record<string, number>
         recommendations: string[]
     }

@@ -1395,7 +1395,7 @@ const PackRowItem = memo(function PackRowItem({
                                   <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
                                     <span className="flex items-center gap-1.5">
                                       <Sparkles className="h-3.5 w-3.5 text-primary" />
-                                      精选高可用平替候选（已自动探活筛选与质检评分，点击即刻替换）：
+                                      平替候选（已自动探活筛选；参考分与可信度为按召回来源分档的启发式估算，非逐站实测，点击即刻替换）：
                                     </span>
                                   </div>
                                   <ul className="space-y-2 text-[11px]">
@@ -1407,7 +1407,7 @@ const PackRowItem = memo(function PackRowItem({
                                         key={rep.url}
                                         title={
                                           rep.confidence
-                                            ? `合成可信度：可达性 ${rep.confidence.reachability} × 0.5 + 内容健康 ${rep.confidence.contentHealth} × 0.3 + 领域匹配 ${rep.confidence.domainFit} × 0.2 = ${rep.confidence.total}`
+                                            ? `启发式估算可信度：可达性 ${rep.confidence.reachability} × 0.5 + 内容健康 ${rep.confidence.contentHealth} × 0.3 + 领域匹配 ${rep.confidence.domainFit} × 0.2 = ${rep.confidence.total}`
                                             : undefined
                                         }
                                         className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg bg-background p-2.5 border shadow-2xs transition-colors ${
@@ -1438,12 +1438,12 @@ const PackRowItem = memo(function PackRowItem({
                                                 className="text-[10px] font-bold border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 py-0"
                                                 title={
                                                   rep.confidence
-                                                    ? `合成可信度：可达性 ${rep.confidence.reachability} × 0.5 + 内容健康 ${rep.confidence.contentHealth} × 0.3 + 领域匹配 ${rep.confidence.domainFit} × 0.2`
+                                                    ? `启发式估算可信度：可达性 ${rep.confidence.reachability} × 0.5 + 内容健康 ${rep.confidence.contentHealth} × 0.3 + 领域匹配 ${rep.confidence.domainFit} × 0.2`
                                                     : undefined
                                                 }
                                               >
                                                 <Sparkles className="h-2.5 w-2.5 mr-0.5 inline text-emerald-500" />
-                                                {rep.qualityScore}分 {rep.qualityScore >= 95 ? '卓越' : '优质'}
+                                                参考分 {rep.qualityScore}（启发式）
                                               </Badge>
                                             )}
                                             {rep.grade && CANDIDATE_GRADE_META[rep.grade] ? (

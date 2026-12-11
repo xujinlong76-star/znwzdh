@@ -480,7 +480,8 @@ export function findUnknownWorkspaceWidgetTypes(input: unknown): string[] {
       const type = typeof (widget as { type?: unknown } | undefined)?.type === 'string'
         ? String((widget as { type: string }).type).trim()
         : ''
-      if (!type || BUILTIN_WIDGET_CATALOG[type]) continue
+      // hasOwn 防原型链键（constructor/toString/__proto__）穿透目录校验
+      if (!type || Object.hasOwn(BUILTIN_WIDGET_CATALOG, type)) continue
       if (!unknown.includes(type)) unknown.push(type)
     }
   }
@@ -610,7 +611,7 @@ export function clampWidgetSpan(span: number, min: number, max: number): number 
  * 创建新实例数据
  */
 export function createWidgetInstanceData(type: string): WidgetInstanceData {
-  const meta = BUILTIN_WIDGET_CATALOG[type]
+  const meta = Object.hasOwn(BUILTIN_WIDGET_CATALOG, type) ? BUILTIN_WIDGET_CATALOG[type] : undefined
   if (!meta) {
     throw new Error(`未知模块类型: ${type}`)
   }
@@ -902,7 +903,7 @@ export function validateCanvasWidgets(input: unknown, opts: { idPrefix: string }
       return
     }
     const type = String(candidate.type ?? '').trim()
-    const meta = BUILTIN_WIDGET_CATALOG[type]
+    const meta = Object.hasOwn(BUILTIN_WIDGET_CATALOG, type) ? BUILTIN_WIDGET_CATALOG[type] : undefined
     if (!meta) {
       const label = type || '(空类型)'
       if (!droppedTypes.includes(label)) droppedTypes.push(label)

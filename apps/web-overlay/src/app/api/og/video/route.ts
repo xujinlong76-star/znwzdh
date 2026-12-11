@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
@@ -94,13 +95,13 @@ export async function GET(request: NextRequest) {
       ${safeAuthor}
     </text>` : ''}
     <text x="76" y="48" fill="#71717a" font-family="system-ui, -apple-system, sans-serif" font-size="14">
-      DevOps Platform · 实时同步自习室
+      山羊胡网 · 视频分享
     </text>
   </g>
 
   <!-- Live Link -->
   <text x="1080" y="520" fill="#10b981" font-family="monospace" font-size="18" text-anchor="end">
-    https://devops.hub/videos
+    ${escapeXml(`${configuredSiteOrigin() || ''}/videos`)}
   </text>
 </svg>
 `

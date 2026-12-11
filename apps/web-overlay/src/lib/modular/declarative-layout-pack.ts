@@ -386,7 +386,8 @@ function collectMissingSiteCount(
     return { cleanedOverrides: overrides, ignoredCount: 0 }
   }
   // 站点是否已知：在线索 id 集合里，或在内联自定义站点里
-  const hasSite = (sid: string) => knownSiteIds.has(sid) || Boolean(inlineCustomSites?.[sid])
+  const hasSite = (sid: string) =>
+    knownSiteIds.has(sid) || (inlineCustomSites ? Object.hasOwn(inlineCustomSites, sid) : false)
   let ignoredCount = 0
   const cleanedOverrides: Record<string, BlockContentConfig> = {}
 

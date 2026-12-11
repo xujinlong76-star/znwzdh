@@ -317,6 +317,27 @@ describe("第六轮复扫新发现（M1-M5）", () => {
   });
 });
 
+describe("第七轮复扫新发现（N1-N9）", () => {
+  it("N2/N3/N4/N5 布局包穿透、峰值编造、留存满分、搜索兜底 75", () => {
+    expect(src("src/lib/modular/declarative-layout-pack.ts")).toContain("Object.hasOwn(inlineCustomSites, sid)");
+    expect(src("src/app/admin/stats/page.tsx")).toContain("peakLat === null ? '—'");
+    expect(src("src/app/admin/plugins/page.tsx")).not.toContain(": 100}%");
+    expect(src("src/lib/video-search-index.ts")).not.toContain("?? 75");
+  });
+
+  it("N7/N8 OG 页脚品牌与审计评分呈现诚实化", () => {
+    const og = src("src/app/api/og/video/route.ts");
+    expect(og).not.toContain("devops.hub");
+    expect(og).not.toContain("DevOps Platform");
+    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("启发式估算");
+  });
+
+  it("N9 null 契约类型同步", () => {
+    expect(src("src/app/admin/videos/page.tsx")).toContain("averageFreshness: number | null");
+    expect(src("src/app/admin/videos/components/VideoSeoGovernancePanel.tsx")).toContain("seoScore: number | null");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

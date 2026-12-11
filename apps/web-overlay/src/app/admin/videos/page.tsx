@@ -29,7 +29,7 @@ async function fetcher(url: string): Promise<NavigationItem[]> {
 interface HarvestOverview {
     totalVideos: number
     autoHarvestCategories: number
-    averageFreshness: number
+    averageFreshness: number | null
     outdatedCount: number
     historyCount: number
 }

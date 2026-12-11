@@ -1078,7 +1078,7 @@ export default function AdminPluginsPage() {
                   {telemetry.totalInstalls}
                 </div>
                 <div className="text-[11px] text-muted-foreground pt-0.5">
-                  活跃留存率: {telemetry.totalInstalls > 0 ? Math.round((telemetry.activeInstalls / telemetry.totalInstalls) * 100) : 100}%
+                  活跃留存率: {telemetry.totalInstalls > 0 ? `${Math.round((telemetry.activeInstalls / telemetry.totalInstalls) * 100)}%` : '—'}
                 </div>
               </div>
 

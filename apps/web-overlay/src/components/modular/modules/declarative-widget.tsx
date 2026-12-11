@@ -182,7 +182,15 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  const dataList = Array.isArray(data) ? data : []
+  // 包装形态 {status, items:[...]}：items 作数据列，顶层 status 供 status-badge 读取
+  const wrapperStatus = !Array.isArray(data) && typeof (data as { status?: unknown })?.status === 'string'
+    ? ((data as { status: string }).status)
+    : undefined
+  const dataList = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { items?: unknown })?.items)
+      ? ((data as { items: unknown[] }).items)
+      : []
   // 空态门控：无数据、非加载中、无错误时才显示空态（取数中不闪烁）
   const isEmpty = !loading && !errorMsg && dataList.length === 0
 
@@ -407,10 +415,12 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
           // status 字段；degraded/maintenance 如实呈现，未知/缺失显中性态，
           // 绝不因「有数据」就断言运行正常
           (() => {
-            const payloadStatus = typeof (dataList[0] as { status?: unknown })?.status === 'string'
+            // 实时 payload 优先于静态配置；包装形态 {status, items} 的顶层 status
+            // 在取数层已并入 dataList 首项时同样可读，缺失则回退 config.status
+            const payloadStatus = wrapperStatus ?? (typeof (dataList[0] as { status?: unknown })?.status === 'string'
               ? ((dataList[0] as { status: string }).status)
-              : undefined
-            const effectiveStatus = config?.status ?? payloadStatus
+              : undefined)
+            const effectiveStatus = payloadStatus ?? config?.status
             const view = effectiveStatus === 'operational'
               ? { title: '系统运行正常', desc: '数据源报告状态正常', cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' }
               : effectiveStatus === 'degraded'

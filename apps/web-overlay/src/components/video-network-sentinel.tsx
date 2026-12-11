@@ -41,6 +41,11 @@ export function VideoNetworkSentinel({
       dot: 'bg-amber-500 animate-pulse',
       text: '网络轻微抖动',
     },
+    unknown: {
+      badge: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20 hover:bg-zinc-500/20',
+      dot: 'bg-zinc-500',
+      text: '暂无样本',
+    },
     critical: {
       badge: 'bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/20',
       dot: 'bg-red-500 animate-ping',
@@ -59,11 +64,11 @@ export function VideoNetworkSentinel({
             currentStyle.badge,
             className
           )}
-          title={metrics.sampled ? '查看实时流媒体传输质量 (QoE)' : '暂无真实网络样本：分数为初始估算，不是实时测量'}
+          title={metrics.sampled ? '查看实时流媒体传输质量 (QoE)' : '暂无真实网络样本，播放后开始统计'}
         >
           <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", currentStyle.dot)} />
           <Activity className="w-3 h-3" />
-          <span>{metrics.healthScore}分{metrics.sampled ? '' : '（估算）'}</span>
+          <span>{metrics.healthScore !== null ? `${metrics.healthScore}分` : '暂无样本'}</span>
         </button>
       </PopoverTrigger>
 

@@ -10,8 +10,9 @@ export interface QoEMetrics {
   /** 无真实带宽样本时为 null，不编造种子样本 */
   estimatedBandwidthMbps: number | null
   networkType: string
-  healthScore: number // 0 - 100
-  status: 'excellent' | 'good' | 'degraded' | 'critical'
+  /** 无真实样本时为 null：无样本不得编造 100 分「网络极佳」 */
+  healthScore: number | null // 0 - 100
+  status: 'excellent' | 'good' | 'degraded' | 'critical' | 'unknown'
   /**
    * 是否收到过真实网络样本（TTFB/带宽/卡顿任一）。无样本时 TTFB 与带宽
    * 为 null、健康分不含 TTFB 罚分，UI 必须显中性「暂无样本」态，
@@ -40,11 +41,11 @@ export function createQoETracker(
   let ttfb: number | null = null
   let rebufferCount = 0
   let totalStallDurationMs = 0
-  let watchTimeMs = 1000
+  let watchTimeMs = 0
   let currentStallStart: number | null = null
   const bandwidthSamples: number[] = []
 
-  let networkType = 'wifi'
+  let networkType = 'unknown'
   if (typeof navigator !== 'undefined' && 'connection' in navigator) {
     const conn = (navigator as any).connection
     if (conn && conn.effectiveType) {
@@ -53,7 +54,9 @@ export function createQoETracker(
   }
 
   // 按卡顿占比、重缓冲次数与首字节耗时算健康分：100 起扣，钳制到 10–100，并定档位
-  function calculateHealthScore(): { score: number; status: QoEMetrics['status'] } {
+  function calculateHealthScore(): { score: number | null; status: QoEMetrics['status'] } {
+    // 无真实样本：不给分、不定档，UI 显中性「暂无样本」
+    if (!hasRealSample) return { score: null, status: 'unknown' }
     const ratio = totalStallDurationMs / Math.max(1000, watchTimeMs)
 
     // Formula: 100 - (stall ratio * 150) - (rebuffer count * 8) - (TTFB / 80)

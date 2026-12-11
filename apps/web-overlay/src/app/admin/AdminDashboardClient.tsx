@@ -225,8 +225,8 @@ const CHANNEL_STYLES: Record<string, { label: string; barClass: string; badgeCla
   },
   ctr: {
     label: '点击偏好 (ctr)',
-    barClass: 'bg-gradient-to-r from-teal-500 to-cyan-500',
-    badgeClass: 'text-teal-700 dark:text-teal-400 bg-teal-500/10 border-teal-500/30',
+    barClass: 'bg-gradient-to-r from-sky-info to-info',
+    badgeClass: 'text-sky-info-foreground bg-sky-info/10 border-sky-info/30',
   },
 }
 

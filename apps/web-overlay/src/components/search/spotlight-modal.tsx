@@ -144,7 +144,7 @@ const CHANNEL_BADGES: Record<string, { label: string; className: string }> = {
   pinyin: { label: '拼音', className: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30' },
   semantic: { label: '语义', className: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30' },
   personal: { label: '个性化', className: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30' },
-  ctr: { label: '点击偏好', className: 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30' },
+  ctr: { label: '点击偏好', className: 'bg-sky-info/10 text-sky-info-foreground border-sky-info/30' },
 }
 
 interface CommandAction {

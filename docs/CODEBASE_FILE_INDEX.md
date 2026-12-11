@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T13:36:21.421Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T14:17:39.219Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -27,10 +27,10 @@
 | `packages/ai` | 44 | 44 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 243 | 243 | 0 |
+| `packages/store` | 244 | 244 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11786** | **5114** | **6671** |
+| **合计** | **11787** | **5115** | **6671** |
 
 ## `根级文件`
 
@@ -4659,7 +4659,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2726 |
+| `packages/store/src/repository.ts` | 2776 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4731,7 +4731,7 @@
 | `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
 | `packages/store/src/schema.ts` | 1141 |
-| `packages/store/src/search.ts` | 1768 |
+| `packages/store/src/search.ts` | 1947 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
@@ -4824,6 +4824,7 @@
 | `packages/store/test/schema-migrations.test.ts` | 496 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
+| `packages/store/test/search-expansion-correction-cache.test.ts` | 175 |
 | `packages/store/test/search-feedback-replay.test.ts` | 134 |
 | `packages/store/test/search-filter-cache.test.ts` | 129 |
 | `packages/store/test/search-intelligence.test.ts` | 221 |

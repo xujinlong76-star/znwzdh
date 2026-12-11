@@ -241,6 +241,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         const tracker = createQoETracker(selectedVideo.id, activeMirror?.id || 'mirror-primary')
         // 切视频后以当前进度为基线：旧视频位置不计入新视频（防一次性多计）
         qoeLastTimeRef.current = currentTimeSecRef.current
+        qoeRateRef.current = mp4VideoRef.current?.playbackRate ?? biliPlayerRef.current?.getRate() ?? 1
         let lastWallMs = Date.now()
         setQoEMetrics(tracker.getMetrics())
         const timer = setInterval(() => {

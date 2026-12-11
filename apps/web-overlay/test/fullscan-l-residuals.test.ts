@@ -893,15 +893,16 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       let prevWord = ''
       const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
       const regexAllowed = (): boolean =>
-        prevSig === '' || '(,=:[]!&|?{};+-*%^~<>'.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
+        prevSig === '' || '(,=:!&|?{};+-*%^~<>'.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
       while (i < text.length) {
         const c = text[i]!
         const n = text[i + 1] ?? ''
         if (state === 'code') {
           if (c === '/' && n === '/') { state = 'line'; out.push('  '); i += 2; continue }
           if (c === '/' && n === '*') { state = 'block'; out.push('  '); i += 2; continue }
+          if (c === '<' && n === '/' && /[A-Za-z>]/.test(text[i + 2] ?? '')) { out.push(c); prevSig = '<'; prevWord = ''; i++; continue }
           if (c === '/' && regexAllowed()) { state = 'regex'; out.push(c); prevSig = '/'; prevWord = ''; i++; continue }
-          if (c === "'") state = 'sq'
+          if (c === "'" && !(/[A-Za-z]/.test(text[i - 1] ?? '') && /[A-Za-z]/.test(n))) state = 'sq'
           else if (c === '"') state = 'dq'
           else if (c === '`') state = 'tpl'
           if (!/\s/.test(c)) {
@@ -1134,6 +1135,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         const tplStack: number[] = []
         let braceDepth = 0
         let sig = ''
+        let sigPrev = ''
         let sigWord = ''
         const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
         for (let i = 0; i < text.length; i++) {
@@ -1158,17 +1160,19 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             continue
           }
           // code 态
-          if (ch0 === "'") { scanState = 'sq'; continue }
+          if (ch0 === "'" && !(/[A-Za-z]/.test(text[i - 1] ?? '') && /[A-Za-z]/.test(text[i + 1] ?? ''))) { scanState = 'sq'; continue }
           if (ch0 === '"') { scanState = 'dq'; continue }
           if (ch0 === '`') { scanState = 'tpl'; continue }
-          if (ch0 === '/' && (sig === '' || '(,=:[]!&|?{};+-*%^~<>'.includes(sig) || REGEX_WORDS.has(sigWord))) { scanState = 'regex'; continue }
+          if (ch0 === '<' && text[i + 1] === '/' && /[A-Za-z>]/.test(text[i + 2] ?? '')) { sig = '>'; sigWord = ''; i++; continue }
+          if (ch0 === '/' && (sig === '' || '(,=:!&|?{};+-*%^~<>'.includes(sig) || REGEX_WORDS.has(sigWord))) { scanState = 'regex'; continue }
           if (ch0 === '{') braceDepth++
           else if (ch0 === '}') {
             braceDepth--
             if (tplStack.length > 0 && braceDepth === tplStack[tplStack.length - 1]) { tplStack.pop(); scanState = 'tpl'; continue }
           }
           if (!/\s/.test(ch0)) {
-            sig = ch0
+            if ((ch0 === '+' || ch0 === '-') && sig === ch0 && /[\w$)]/.test(sigPrev)) sig = ')'
+            else { sigPrev = sig; sig = ch0 }
             sigWord = /[\w$]/.test(ch0) ? sigWord + ch0 : ''
           }
           if (ch0 !== '[') continue
@@ -1192,30 +1196,73 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           let p = j + 1
           while (p < text.length && /\s/.test(text[p]!)) p++
           let opMatch = OP_RE.exec(text.slice(p, p + 4))
-          // 解构写 ({a: obj[k], b: 1} = src / [obj[k], x] = src)：] 后为 , 或 } 时
-          // 配平到模式闭合再判 =（; 处止步，普通表达式逗号不误伤）
-          if (!opMatch && (text[p] === ',' || text[p] === '}')) {
-            let q = p
-            let d = 1
-            let closed = false
-            for (; q < text.length; q++) {
-              const c2 = text[q]!
-              if (c2 === ';') break
-              if (c2 === '{' || c2 === '[' || c2 === '(') d++
-              else if (c2 === '}' || c2 === ']' || c2 === ')') { d--; if (d === 0) { closed = true; break } }
+          // 解构写（嵌套形态含 ({a:{b:obj[k]}}=src) / [[obj[k]],x]=src）：
+          // ] 后为 ,/}/] 时以 d=0 前向配平；= 在 d<0 且紧跟闭合符时才算解构写
+          // （逗号表达式 arr[obj[k]],y=2 与 ASI 后续语句赋值不误伤；d>=0 的 = 是默认值）；
+          // ] 后紧跟 = 的普通嵌套成员写（arr[obj[k]]=v）由外层 [ 检出，不重复
+          if (!opMatch && (text[p] === ',' || text[p] === '}' || text[p] === ']')) {
+            let plainNested = false
+            if (text[p] === ']') {
+              let r0 = p + 1
+              while (r0 < text.length && /\s/.test(text[r0]!)) r0++
+              plainNested = text[r0] === '=' && text[r0 + 1] !== '=' && text[r0 + 1] !== '>'
             }
-            if (closed) {
-              let r = q + 1
-              while (r < text.length && /\s/.test(text[r]!)) r++
-              if (text[r] === '=' && text[r + 1] !== '=' && text[r + 1] !== '>') opMatch = ['='] as unknown as RegExpExecArray
+            if (!plainNested) {
+              let q = p
+              let d = 0
+              let lastWasCloser = false
+              for (; q < text.length; q++) {
+                const c2 = text[q]!
+                if (c2 === ';') break
+                if (c2 === '\n' && d < 0) break // ASI 语句边界
+                if (c2 === '{' || c2 === '[' || c2 === '(') { d++; lastWasCloser = false }
+                else if (c2 === '}' || c2 === ']' || c2 === ')') { d--; lastWasCloser = true }
+                else if (c2 === '=' && d < 0 && lastWasCloser && text[q + 1] !== '=' && text[q + 1] !== '>') {
+                  opMatch = ['='] as unknown as RegExpExecArray
+                  break
+                } else if (!/\s/.test(c2)) lastWasCloser = false
+              }
             }
           }
-          // 前缀 ++/--：算子在根之前（++obj[k] / ++(obj)[k] / ++obj?.[k] / ++getObj()[k] / ++arr[0][k]）
+          // 前缀 ++/--：算子在根之前；根形态平衡扫描（标识符/成员/调用/下标段可嵌套组合）
           let prefixOp: string | null = null
           if (!opMatch) {
             const before = text.slice(Math.max(0, i - 400), i)
-            const pm = /(\+\+|--)\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*|\([^()]*\)|\[[^\[\]]*\])*(?:\?\.)?\s*$/.exec(before)
-            if (pm) prefixOp = pm[1]!
+            const opIdx = Math.max(before.lastIndexOf('++'), before.lastIndexOf('--'))
+            if (opIdx >= 0) {
+              let q = opIdx + 2
+              const skipWs = () => { while (q < before.length && /\s/.test(before[q]!)) q++ }
+              const scanBalanced = (open: string, close: string): boolean => {
+                let dd = 0
+                for (; q < before.length; q++) {
+                  if (before[q] === open) dd++
+                  else if (before[q] === close) { dd--; if (dd === 0) { q++; return true } }
+                }
+                return false
+              }
+              skipWs()
+              let okRoot = false
+              if (before[q] === '(') okRoot = scanBalanced('(', ')')
+              else if (/[A-Za-z_$]/.test(before[q] ?? '')) {
+                while (q < before.length && /[\w$]/.test(before[q]!)) q++
+                okRoot = true
+              }
+              while (okRoot) {
+                skipWs()
+                if (before[q] === '(') { if (!scanBalanced('(', ')')) { okRoot = false; break } }
+                else if (before[q] === '[') { if (!scanBalanced('[', ']')) { okRoot = false; break } }
+                else if (before[q] === '?' && before[q + 1] === '.') {
+                  q += 2
+                  if (/[A-Za-z_$]/.test(before[q] ?? '')) { while (q < before.length && /[\w$]/.test(before[q]!)) q++ }
+                } else if (before[q] === '.') {
+                  q++
+                  if (/[A-Za-z_$]/.test(before[q] ?? '')) { while (q < before.length && /[\w$]/.test(before[q]!)) q++ }
+                  else { okRoot = false; break }
+                } else break
+              }
+              skipWs()
+              if (okRoot && q >= before.length) prefixOp = before.slice(opIdx, opIdx + 2)
+            }
           }
           if (!opMatch && !prefixOp) continue
           // 根形态：[ 前的标识符链/成员/调用/括号

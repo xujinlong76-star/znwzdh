@@ -72,7 +72,6 @@ interface RestoreResult {
   restored: { categories: number; sites: number }
   durationMs?: number
   reindexQueued?: boolean
-  reindexQueued?: boolean
   integrity?: string
   encrypted?: boolean
   /** DS-04：恢复只写库，navigation.json 文件未同步，需提示重新保存一次导航。 */

@@ -1718,7 +1718,7 @@
 | `apps/web-overlay/src/app/admin/crawl-ops/page.tsx` | 301 |
 | `apps/web-overlay/src/app/admin/data/link-health/page.tsx` | 361 |
 | `apps/web-overlay/src/app/admin/data/page.tsx` | 602 |
-| `apps/web-overlay/src/app/admin/data/restore/page.impl.tsx` | 1137 |
+| `apps/web-overlay/src/app/admin/data/restore/page.impl.tsx` | 1136 |
 | `apps/web-overlay/src/app/admin/data/restore/page.tsx` | 29 |
 | `apps/web-overlay/src/app/admin/error.tsx` | 18 |
 | `apps/web-overlay/src/app/admin/facets/page.tsx` | 664 |

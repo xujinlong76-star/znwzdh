@@ -253,6 +253,15 @@ for (const rel of [
   "src/registry/new-york/ui/resizable.tsx",
   "src/registry/new-york/ui/slider.tsx",
   "src/registry/new-york/ui/toggle-group.tsx",
+  // D-03/D-07（2026-12-11 全站深扫）：site-config 死消费链与误导性空壳。
+  // site-provider/dynamic-metadata 全仓零引用（真实站点配置走 readSiteSettings）；
+  // src/app/middleware.ts 位于 app/ 下 Next 不加载，是误导性死代码（真入口 proxy.ts）；
+  // admin/user-nav.tsx 的 overlay 影子已随本批删除（AdminLayoutClient 自带用户菜单，
+  // 全仓无人 import），上游版引 next-auth/react 须修剪防复活。
+  "src/components/site-provider.tsx",
+  "src/components/dynamic-metadata.tsx",
+  "src/app/middleware.ts",
+  "src/components/admin/user-nav.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

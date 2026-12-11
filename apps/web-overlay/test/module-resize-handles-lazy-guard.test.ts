@@ -16,7 +16,7 @@
 //  - home-hero-deck 的静态 import 不动：它已在 dynamic 边界之后，
 //    本刀不碰。
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -31,11 +31,8 @@ const CALL_SITES = [
     gate: 'isEditingLayout && (',
     importPath: '@/components/modular/module-resize-handles',
   },
-  {
-    file: 'src/components/speed-dial-dock.tsx',
-    gate: 'isEditingLayout && (',
-    importPath: '@/components/modular/module-resize-handles',
-  },
+  // D-07（2026-12-11）：speed-dial-dock 已删（HomeQuickDock 不渲染缩放手柄），
+  // 其调用点条目随之移除；活调用点只剩分类区与 modular-item。
   {
     file: 'src/components/modular/modular-item.tsx',
     gate: 'isEditing && (',
@@ -67,19 +64,16 @@ describe('模块缩放手柄按需加载（Bundle 第三刀 a）', () => {
 
   it('module-resize-store 仍静态 import，store 本身零改动', () => {
     const navCat = read('src/components/navigation-category-section.tsx')
-    const dock = read('src/components/speed-dial-dock.tsx')
     const controls = read('src/components/category-in-situ-controls.tsx')
-    for (const src of [navCat, dock, controls]) {
+    // D-07：speed-dial-dock 已删，store 静态 import 只剩分类区与就地控件两处
+    for (const src of [navCat, controls]) {
       expect(src).toContain("from '@/lib/modular/module-resize-store'")
     }
     expect(navCat).toContain('useModuleWindowSize(')
-    expect(dock).toContain('useModuleWindowSize(')
   })
 
-  it('home-hero-deck 的静态 import 不动（已在 dynamic 边界之后，本刀不碰）', () => {
-    const hero = read('src/components/home-hero-deck.tsx')
-    expect(hero).toContain(
-      "import { ModuleResizeHandles } from '@/components/modular/module-resize-handles'",
-    )
+  it('home-hero-deck 已删除（D-07），不得从旧快照复活', () => {
+    expect(existsSync(resolve(ROOT, 'src/components/home-hero-deck.tsx'))).toBe(false)
+    expect(existsSync(resolve(ROOT, 'src/components/speed-dial-dock.tsx'))).toBe(false)
   })
 })

@@ -43,11 +43,10 @@ const KEPT_COMPONENTS = [
 ];
 
 /** 一律保留的 lib（有的只有测试引用，也勿当死代码删除） */
+// D-07（2026-12-11）：video-code-sandbox-runtime / video-breakpoint-debugger /
+// video-live-test-runner 生产零引用已删（沙盒组件自包含、不依赖它们），移出保留清单。
 const KEPT_LIBS = [
   "src/lib/video-code-diff.ts",
-  "src/lib/video-code-sandbox-runtime.ts",
-  "src/lib/video-breakpoint-debugger.ts",
-  "src/lib/video-live-test-runner.ts",
   "src/lib/video-opaque-sandbox.ts",
 ];
 

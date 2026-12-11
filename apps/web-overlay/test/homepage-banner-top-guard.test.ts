@@ -31,7 +31,9 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 const LAYOUT = 'src/app/layout.tsx'
 const BANNER_TAG = '<HomepageBanner />'
 const GUIDE_DIALOG = 'src/components/home-windows/appearance-guide-dialog.tsx'
-const MICRO_STRIP = 'src/components/home-micro-strip.tsx'
+// D-07（2026-12-11）：home-micro-strip 已删，轻量徽章由 home-capsule-row 承接，
+// 已领取退场判据落在向导小窗 appearance-guide-dialog。
+const CAPSULE_ROW = 'src/components/home-capsule-row.tsx'
 
 describe('首页「设为首页」引导已收拢进向导小窗（不再 fixed top-0 遮挡正文）', () => {
   it('layout 不再顶部固定渲染遮挡正文的 <HomepageBanner />', () => {
@@ -50,10 +52,11 @@ describe('首页「设为首页」引导已收拢进向导小窗（不再 fixed 
     expect(src).not.toContain("from '@/lib/growth'")
   })
 
-  it('HomeMicroStrip 保留轻量非阻断徽章直达向导小窗，且已领取后自动退场', () => {
-    const src = read(MICRO_STRIP)
-    expect(src).toContain('HOMEPAGE_BANNER_DISMISSED_KEY')
-    expect(src).toContain('向导与设首页')
+  it('HomeCapsuleRow 保留轻量非阻断徽章直达向导小窗，已领取退场判据在向导小窗（D-07 自 HomeMicroStrip 改靶）', () => {
+    const capsule = read(CAPSULE_ROW)
+    expect(capsule).toContain('向导与设首页')
+    const dialog = read(GUIDE_DIALOG)
+    expect(dialog).toContain('HOMEPAGE_BANNER_DISMISSED_KEY')
   })
 
   it('layout 主题与 Providers 结构仍保持完整', () => {

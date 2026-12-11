@@ -409,7 +409,7 @@ export function SitePeekDialog({
   // 提交站点快捷操作：按模板拼目标地址，仅允许 http/https 深链
   const handleActionSubmit = (action: SiteAction, e?: React.FormEvent) => {
     e?.preventDefault()
-    const val = actionInputs[action.id] || ''
+    const val = (Object.hasOwn(actionInputs, action.id) ? actionInputs[action.id] : undefined) || ''
     const targetUrl = action.urlTemplate.includes('{q}')
       ? action.urlTemplate.replace('{q}', encodeURIComponent(val))
       : action.urlTemplate
@@ -613,7 +613,7 @@ export function SitePeekDialog({
                           <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
                           <Input aria-label={act.placeholder || `快速执行 ${act.label}`}
                             placeholder={act.placeholder || `快速执行 ${act.label}...`}
-                            value={actionInputs[act.id] || ''}
+                            value={(Object.hasOwn(actionInputs, act.id) ? actionInputs[act.id] : undefined) || ''}
                             onChange={(e) => setActionInputs({ ...actionInputs, [act.id]: e.target.value })}
                             className="h-11 pl-8 text-xs bg-background border-border/70 focus-visible:ring-primary/40"
                           />

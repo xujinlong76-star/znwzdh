@@ -931,17 +931,27 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           if (tagNamePhase) {
             if (/[A-Za-z0-9._-]/.test(c)) { tagName += c; out.push(c); i++; continue }
             tagNamePhase = false
-            // 泛型回退：<T,> / <T extends X> / <Array<string>> / <T = string> 非标签
-            if (c === ',' || c === '<' || c === '=' || /^[A-Za-z_$][\w$]*/.exec(text.slice(i, i + 8))?.[0] === 'extends') {
+            // 泛型回退：<T,> / <T extends X> / <Array<string>> / <T = string> / 方差前缀非标签
+            // （跳空白判定；extends 后紧跟 = 是 JSX 属性、非泛型）
+            let pk = i
+            while (pk < text.length && /\s/.test(text[pk]!)) pk++
+            const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 8))?.[0] ?? ''
+            let pk2 = pk + pkWord.length
+            while (pk2 < text.length && /\s/.test(text[pk2]!)) pk2++
+            if (
+              c === ',' || c === '<' || text[pk] === '=' ||
+              (pkWord === 'extends' && text[pk2] !== '=') ||
+              ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? ''))
+            ) {
               state = 'code'; out.push(c); updSig(c); i++; continue
             }
           }
           if (c === '>') {
-            if (tagPrevChar === '/') {
-              state = tagFrom === 'code' || jsxStack.length === 0 ? 'code' : 'jsxText'
-            } else if (tagClosing) {
+            if (tagClosing) {
               const popped = jsxStack.pop()
               state = popped && popped.from === 'code' ? 'code' : jsxStack.length === 0 ? 'code' : 'jsxText'
+            } else if (tagPrevChar === '/') {
+              state = tagFrom === 'code' || jsxStack.length === 0 ? 'code' : 'jsxText'
             } else {
               jsxStack.push({ name: tagName, from: tagFrom })
               state = 'jsxText'
@@ -1248,16 +1258,25 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             if (tagNamePhase) {
               if (/[A-Za-z0-9._-]/.test(ch0)) { tagName += ch0; continue }
               tagNamePhase = false
-              if (ch0 === ',' || ch0 === '<' || ch0 === '=' || /^[A-Za-z_$][\w$]*/.exec(text.slice(i, i + 8))?.[0] === 'extends') {
+              let pk = i
+              while (pk < text.length && /\s/.test(text[pk]!)) pk++
+              const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 8))?.[0] ?? ''
+              let pk2 = pk + pkWord.length
+              while (pk2 < text.length && /\s/.test(text[pk2]!)) pk2++
+              if (
+                ch0 === ',' || ch0 === '<' || text[pk] === '=' ||
+                (pkWord === 'extends' && text[pk2] !== '=') ||
+                ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? ''))
+              ) {
                 scanState = 'code'; updSig2(ch0); continue
               }
             }
             if (ch0 === '>') {
-              if (tagPrevChar === '/') {
-                scanState = tagFrom === 'code' || jsxStack.length === 0 ? 'code' : 'jsxText'
-              } else if (tagClosing) {
+              if (tagClosing) {
                 const popped = jsxStack.pop()
                 scanState = popped && popped.from === 'code' ? 'code' : jsxStack.length === 0 ? 'code' : 'jsxText'
+              } else if (tagPrevChar === '/') {
+                scanState = tagFrom === 'code' || jsxStack.length === 0 ? 'code' : 'jsxText'
               } else {
                 jsxStack.push({ name: tagName, from: tagFrom })
                 scanState = 'jsxText'
@@ -1357,7 +1376,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                     const beforeWord = wm ? beforeParen.slice(0, wm.index) : beforeParen
                     const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
                     const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
-                    if (word === 'catch' || wordBefore === 'function' || (word !== '' && (sigBefore === '{' || sigBefore === ',') && !['if', 'while', 'switch', 'for', 'with'].includes(word))) destructureHit = true
+                    if (word === 'catch' || wordBefore === 'function' || ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*') && !['if', 'while', 'switch', 'for', 'with'].includes(word)) || ['async', 'static', 'get', 'set'].includes(wordBefore))) destructureHit = true
                   }
                   break
                 }
@@ -1397,7 +1416,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                         word === 'catch' ||
                         wordBefore === 'function' ||
                         (c2 === '=' && (sigBefore === '' || '(,=:!&|?{;'.includes(sigBefore))) ||
-                        (word !== '' && (sigBefore === '{' || sigBefore === ',') && !['if', 'while', 'switch', 'for', 'with'].includes(word))
+                        ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*') && !['if', 'while', 'switch', 'for', 'with'].includes(word)) || ['async', 'static', 'get', 'set'].includes(wordBefore))
                       ) destructureHit = true
                     }
                   }
@@ -1555,6 +1574,20 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     // 远端时钟含 constructor:5 时本机缺该键：旧裸读拿到 Object 函数参与比较误判 EQUAL
     expect(compareVectorClocks({}, { constructor: 5 })).toBe('LESS')
     expect(compareVectorClocks({ constructor: 5 }, {})).toBe('GREATER')
+  })
+
+  it('行为：智能调优对 constructor 分类零分折叠且原型访问统计不污染分数', async () => {
+    const { computeSmartAutoTune } = await import('../src/lib/modular/diy-presets')
+    const cats = [
+      ...Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, title: `类${i}`, items: [{ id: `s${i}` }] })),
+      { id: 'constructor', title: '构造器类', items: [] },
+    ] as never
+    const sites = [{ id: 'constructor', title: '构造器站' }] as never
+    const result = computeSmartAutoTune(sites, cats, {}, [])
+    // 旧裸读 (catScores[id] || 0) 对 constructor 拿到 Object 函数不折叠；新 hasOwn 零分折叠
+    expect(result.collapsedCategoryIds).toContain('constructor')
+    // visitStats 原型键不得把 Object 函数当统计（旧写法分数变 NaN 排序污染）
+    expect(result.speedDialPinnedIds).toContain('constructor')
   })
 
   it('行为：子分类路由对 constructor 子分类标题不崩且不产幻影关键词', async () => {

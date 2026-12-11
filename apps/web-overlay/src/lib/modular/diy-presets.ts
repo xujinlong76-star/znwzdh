@@ -654,7 +654,7 @@ export function computeSmartAutoTune<
   const scoredSites = sites.map((site) => {
     let score = 0
     if (favoriteSiteIds.includes(site.id)) score += 50
-    const stat = visitStats[site.id]
+    const stat = Object.hasOwn(visitStats, site.id) ? visitStats[site.id] : undefined
     if (stat) score += stat.count * 10
     if (site.featured) score += 20
     if (site.weight) score += site.weight
@@ -671,7 +671,7 @@ export function computeSmartAutoTune<
     const checkItem = (item: any) => {
       if (!item) return
       if (favoriteSiteIds.includes(item.id)) score += 10
-      const stat = visitStats[item.id]
+      const stat = Object.hasOwn(visitStats, item.id) ? visitStats[item.id] : undefined
       if (stat) score += stat.count * 5
     }
     if (Array.isArray(cat.items)) cat.items.forEach(checkItem)
@@ -690,7 +690,7 @@ export function computeSmartAutoTune<
   const collapsedIds: string[] = []
   for (let i = 8; i < sortedCatIds.length; i++) {
     const id = sortedCatIds[i]!
-    if ((catScores[id] || 0) === 0) {
+    if (((Object.hasOwn(catScores, id) ? catScores[id] : undefined) || 0) === 0) {
       collapsedIds.push(id)
     }
   }

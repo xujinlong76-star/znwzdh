@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -346,7 +347,7 @@ describe("表单控件边界（border-border-strong，禁 border-input）", () =
     ).toEqual([]);
   }, 120_000);
   it("搜索面板输入框（原 border-border/70 盲区，实测 ≈1.2:1）必须用 border-border-strong", () => {
-    const src = readFileSync(overlayPath("src/components/search-palette.tsx"), "utf8");
+    const src = readFileSync(overlayPath("src/components/search-palette.tsx"), "utf8") + readFileSync(overlayPath("src/hooks/use-search-palette-controller.ts"), "utf8") + readFileSync(overlayPath("src/components/search/search-palette-presentation.tsx"), "utf8");
     // header-scroll-refactor-1222：输入框改 Flex 内布局后，边框从 Input 本体移到
     // 外层 flex 容器（focus-within:ring-2 的那一行）；对比度要求不变，仍锁该行。
     const inputLine = src.split("\n").find((l) => l.includes("focus-within:ring-2") && l.includes("rounded-xl"));

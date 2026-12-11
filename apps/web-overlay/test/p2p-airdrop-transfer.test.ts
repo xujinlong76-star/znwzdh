@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * F4 档 3：NavDrop 快传的条数台账必须算得出来，也必须被界面说出来。
  *
@@ -658,7 +659,7 @@ describe('发送／接收／合并的措辞只能照台账走', () => {
 
 describe('接线守则：台账必须真的被界面调用', () => {
   const modal = codeOnly(overlayFile('src/components/p2p/p2p-airdrop-modal.tsx'))
-  const spotlight = codeOnly(overlayFile('src/components/search/spotlight-modal.tsx'))
+  const spotlight = codeOnly((overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')))
   const lib = codeOnly(overlayFile('src/lib/p2p/airdrop-transfer.ts'))
 
   it('跨端进出全走纯函数，不再手写上限与 slice', () => {

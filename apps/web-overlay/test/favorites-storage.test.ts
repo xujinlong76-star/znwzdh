@@ -156,7 +156,8 @@ describe("接线守则：读不出来就拒绝写入，并且要让用户知道"
         reason: "description: storageBlocked",
       },
       {
-        rel: "src/components/search-palette.tsx",
+        // OmniBar 拆分后：搜索面板的收藏写入入口在呈现层（检查在 toggle 之前）。
+        rel: "src/components/search/search-palette-presentation.tsx",
         check: "favorites.storageBlocked",
         writes: ["favorites.toggle("],
         reason: "description: favorites.storageBlocked",

@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
-import MarketplaceLoading from './loading'
+import MarketplaceLoading from './marketplace-loading'
 import { hubGet } from '@/lib/server/hub'
 import { PluginMarketBoard } from '@/components/plugin-market-board'
 import {

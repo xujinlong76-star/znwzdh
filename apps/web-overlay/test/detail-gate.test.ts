@@ -1,0 +1,303 @@
+/**
+ * A-03 v2：proxy 存在性闸的判定逻辑（lib/detail-gate.ts 纯函数层）。
+ *
+ * 纪律与页面 probe 逐字同口径：只有 hub 明确确认不存在（HTTP 404 /
+ * 搜索成功但 0 命中 / 计数确认越界）才判 404；取数失败、超时、形状
+ * 异常一律放行（pass），让页面走既有降级渲染，绝不把上游抖动误杀
+ * 成 404。分类判定须与 loadCategoryPage 同口径（含整包 doc 回落：
+ * 中枢缺类目但整包达标时放行，如 short-drama 22 站）。
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  decideCategoryGate,
+  decideProbeGate,
+  decideTagsGate,
+  decideVideoGate,
+  planDetailGate,
+} from "../src/lib/detail-gate";
+import { notFoundHtml } from "../src/lib/not-found-html";
+
+describe("planDetailGate：路径分诊与语法闸", () => {
+  it("非详情路径放行", () => {
+    expect(planDetailGate("/")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/sites")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/marketplace")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/videos")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/hot")).toEqual({ kind: "pass" });
+  });
+
+  it("分页段语法非法直接 404，合法放行给页面跳转归一", () => {
+    expect(planDetailGate("/sites/p/abc")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/sites/p/0")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/sites/p/01")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/sites/p/2")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/sites/p/9999")).toEqual({ kind: "pass" });
+  });
+
+  it("分类深分页：语法非法与 offset 不可达直接 404", () => {
+    expect(planDetailGate("/category/ai/p/abc")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/category/ai/p/18")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/category/ai/p/999")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/category/ai/p/2")).toEqual({
+      kind: "category",
+      ref: "ai",
+      page: 2,
+    });
+    expect(planDetailGate("/category/ai")).toEqual({
+      kind: "category",
+      ref: "ai",
+      page: 1,
+    });
+  });
+
+  it("作者 key 格式非法直接 404", () => {
+    expect(planDetailGate("/marketplace/author/bad-key!")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/marketplace/author/abc12345")).toEqual({
+      kind: "probe",
+      path: "/api/plugins/author/abc12345?limit=1",
+    });
+  });
+
+  it("畸形百分号编码直接 404（坏 URL 不是 500）", () => {
+    expect(planDetailGate("/site/%E0%A4%A")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/tags/%")).toEqual({ kind: "notfound" });
+  });
+
+  it("probe 路径与页面 hubGetProbe 同源", () => {
+    expect(planDetailGate("/site/abc")).toEqual({ kind: "probe", path: "/api/sites/abc" });
+    expect(planDetailGate("/collections/foo")).toEqual({
+      kind: "probe",
+      path: "/api/collections/foo",
+    });
+    expect(planDetailGate("/marketplace/foo")).toEqual({
+      kind: "probe",
+      path: "/api/plugins/foo",
+    });
+    expect(planDetailGate("/marketplace/foo/preview")).toEqual({
+      kind: "probe",
+      path: "/api/plugins/foo",
+    });
+    expect(planDetailGate("/pub/foo")).toEqual({
+      kind: "probe",
+      path: "/api/public-pages/foo",
+    });
+    expect(planDetailGate("/pub/compare/foo")).toEqual({
+      kind: "probe",
+      path: "/api/compare/shares/foo",
+    });
+    expect(planDetailGate("/scenes/make-ppt")).toEqual({
+      kind: "probe",
+      path: "/api/scenes/make-ppt",
+    });
+    expect(planDetailGate("/scenes/gen-123")).toEqual({
+      kind: "probe",
+      path: "/api/scenes/g/gen-123",
+    });
+    expect(planDetailGate("/tags/ai")).toEqual({ kind: "tags", slug: "ai" });
+    expect(planDetailGate("/videos/v/BV123")).toEqual({ kind: "video", id: "BV123" });
+  });
+});
+
+describe("decideProbeGate：只有 hub 明确 404 才拦", () => {
+  it("404 拦、其余放行", () => {
+    expect(decideProbeGate(404)).toBe("notfound");
+    expect(decideProbeGate(200)).toBe("pass");
+    expect(decideProbeGate(401)).toBe("pass");
+    expect(decideProbeGate(500)).toBe("pass");
+    expect(decideProbeGate(null)).toBe("pass");
+  });
+});
+
+describe("decideCategoryGate：与 loadCategoryPage 同口径（含 doc 回落）", () => {
+  const cats = [
+    { id: "reg-ai", slug: "ai", title: "AI", enabled: true, parentId: null },
+    { id: "reg-thin", slug: "thin", title: "薄", enabled: true, parentId: null },
+    { id: "cat-uncategorized", slug: "uncategorized", title: "未分类", enabled: true, parentId: null },
+  ];
+
+  it("分类列表取不到（中枢故障）放行降级", () => {
+    expect(
+      decideCategoryGate({
+        categories: null,
+        counts: null,
+        search: null,
+        doc: null,
+        ref: "ai",
+        page: 1,
+      }),
+    ).toBe("pass");
+  });
+
+  it("隐藏类目（未分类）404", () => {
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map([["cat-uncategorized", 50]]),
+        search: { activeSites: 50, hasMore: false },
+        doc: null,
+        ref: "uncategorized",
+        page: 1,
+      }),
+    ).toBe("notfound");
+  });
+
+  it("中枢无此分类且整包也无 → 404", () => {
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map(),
+        search: { activeSites: 0, hasMore: false },
+        doc: null,
+        ref: "nope",
+        page: 1,
+      }),
+    ).toBe("notfound");
+  });
+
+  it("中枢无此分类但整包达标（short-drama 22 站）→ 放行走 doc 回落", () => {
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map(),
+        search: { activeSites: 0, hasMore: false },
+        doc: { total: 22 },
+        ref: "short-drama",
+        page: 1,
+      }),
+    ).toBe("pass");
+  });
+
+  it("中枢版太薄（2 站）但整包达标（8 站）→ 放行", () => {
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map([["reg-thin", 2]]),
+        search: { activeSites: 2, hasMore: false },
+        doc: { total: 8 },
+        ref: "thin",
+        page: 1,
+      }),
+    ).toBe("pass");
+  });
+
+  it("中枢与整包都太薄 → 404", () => {
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map([["reg-thin", 2]]),
+        search: { activeSites: 2, hasMore: false },
+        doc: { total: 3 },
+        ref: "thin",
+        page: 1,
+      }),
+    ).toBe("notfound");
+  });
+
+  it("达标分类放行；搜索抖动（degraded）时已知分类放行", () => {
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map([["reg-ai", 120]]),
+        search: { activeSites: 60, hasMore: true },
+        doc: null,
+        ref: "ai",
+        page: 1,
+      }),
+    ).toBe("pass");
+    expect(
+      decideCategoryGate({
+        categories: cats,
+        counts: new Map([["reg-ai", 120]]),
+        search: null,
+        doc: null,
+        ref: "ai",
+        page: 1,
+      }),
+    ).toBe("pass");
+  });
+
+  it("深分页越界：计数确认无站点且整包也无 → 404；整包有 → 放行", () => {
+    const base = {
+      categories: cats,
+      counts: new Map([["reg-ai", 100]]),
+      search: { activeSites: 0, hasMore: false },
+      ref: "ai",
+      page: 3,
+    };
+    expect(decideCategoryGate({ ...base, doc: { total: 100 } })).toBe("notfound");
+    expect(decideCategoryGate({ ...base, doc: { total: 200 } })).toBe("pass");
+    expect(decideCategoryGate({ ...base, doc: null })).toBe("notfound");
+  });
+
+  it("offset 不可达的页码任何情况下 404", () => {
+    expect(
+      decideCategoryGate({
+        categories: null,
+        counts: null,
+        search: null,
+        doc: { total: 5000 },
+        ref: "ai",
+        page: 18,
+      }),
+    ).toBe("notfound");
+  });
+});
+
+describe("decideTagsGate：搜索成功 0 命中才拦，别名放行给页面 308", () => {
+  it("搜索失败放行；有命中放行", () => {
+    expect(
+      decideTagsGate({ searchOk: false, activeHits: 0, resolveTagSlug: null, isSynonymAlias: false, slug: "ai" }),
+    ).toBe("pass");
+    expect(
+      decideTagsGate({ searchOk: true, activeHits: 3, resolveTagSlug: "ai", isSynonymAlias: false, slug: "ai" }),
+    ).toBe("pass");
+  });
+
+  it("0 命中且无规范标签 → 404；同义词别名 → 放行", () => {
+    expect(
+      decideTagsGate({ searchOk: true, activeHits: 0, resolveTagSlug: null, isSynonymAlias: false, slug: "nope" }),
+    ).toBe("notfound");
+    expect(
+      decideTagsGate({ searchOk: true, activeHits: 0, resolveTagSlug: "ai", isSynonymAlias: false, slug: "ai" }),
+    ).toBe("notfound");
+    expect(
+      decideTagsGate({ searchOk: true, activeHits: 0, resolveTagSlug: "ai-coding", isSynonymAlias: true, slug: "ai编程" }),
+    ).toBe("pass");
+  });
+});
+
+describe("decideVideoGate：idmap 与索引版本一致时 miss 才拦", () => {
+  it("doc 模式 / idmap 不可用 / 版本撕裂一律放行", () => {
+    expect(decideVideoGate({ mode: "doc", idmapOk: true, versionsMatch: true, found: false })).toBe("pass");
+    expect(decideVideoGate({ mode: "shard", idmapOk: false, versionsMatch: true, found: false })).toBe("pass");
+    expect(decideVideoGate({ mode: "shard", idmapOk: true, versionsMatch: false, found: false })).toBe("pass");
+  });
+
+  it("版本一致：命中放行、未命中 404", () => {
+    expect(decideVideoGate({ mode: "shard", idmapOk: true, versionsMatch: true, found: true })).toBe("pass");
+    expect(decideVideoGate({ mode: "shard", idmapOk: true, versionsMatch: true, found: false })).toBe("notfound");
+  });
+});
+
+describe("notFoundHtml：真 404 响应体", () => {
+  it("路径转义后展示（防路径注入 HTML）", () => {
+    const html = notFoundHtml('/site/<script>alert(1)</script>');
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("含 noindex、搜索表单与恢复链接", () => {
+    const html = notFoundHtml("/site/nope");
+    expect(html).toContain('content="noindex, follow"');
+    expect(html).toContain('action="/search"');
+    expect(html).toContain('name="q"');
+    expect(html).toContain('href="/marketplace"');
+    expect(html).toContain("页面未找到");
+  });
+
+  it("分类路径附薄分类说明、其他路径不附", () => {
+    expect(notFoundHtml("/category/nope")).toContain("分类总览");
+    expect(notFoundHtml("/site/nope")).not.toContain("分类页只对站点数达标");
+  });
+});

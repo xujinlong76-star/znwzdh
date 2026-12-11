@@ -4,6 +4,10 @@ import { Container } from '@/components/ui/container'
  * 插件市场加载骨架（fullscan-1211）：此前首屏 Suspense fallback=null，
  * 中枢取数慢时整页白屏 30s+，用户以为页面坏了。骨架与真实布局同形
  * （标题条 + 筛选条 + 卡片网格），取数完成直接替换，不跳版。
+ *
+ * 文件名不用 loading.tsx：段级 loading 边界会罩住 [slug] 详情子路由，
+ * 先刷 200 壳致详情软 404（P2-7 回归锁 + A-03）。骨架只作列表页
+ * Suspense fallback，详情段不进任何流式边界。
  */
 export default function MarketplaceLoading() {
   return (

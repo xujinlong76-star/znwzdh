@@ -52,6 +52,13 @@ import {
   NAVIGATION_INDEX_PATH,
 } from "@/lib/navigation-catalog-paths";
 import type { NavigationCategory, NavigationData, NavigationItem, NavigationSubItem } from "@/types/navigation";
+import {
+  findDocCategoryByRef,
+  findDocCategoryHitByRef,
+  type DocCategoryHit,
+} from "@/lib/seo/doc-category";
+
+export { findDocCategoryByRef, findDocCategoryHitByRef, type DocCategoryHit };
 import { CATEGORY_REGISTRY_ROOT_SLUGS, registryId } from "@/lib/category-registry-snapshot";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
@@ -324,57 +331,6 @@ export async function loadNavigationDoc(): Promise<NavigationData | null> {
   const data = baselineNavigation as unknown as NavigationData;
   if (!data || !Array.isArray(data.navigationItems)) return null;
   return data;
-}
-
-/**
- * 在整包里按 id 或 slug 找一级分类。
- * ref 可能是 id（reg-short-drama）或 slug（short-drama）；duanju 是短剧的
- * 旧别名（与 category-board 的 resolveCategoryAliasRef 同口径）。
- */
-export function findDocCategoryByRef(doc: NavigationData, ref: string): NavigationItem | null {
-  const resolved = ref === "duanju" ? "short-drama" : ref;
-  const byId = (id: string): NavigationItem | null =>
-    doc.navigationItems.find((c) => c.id === id) ?? null;
-  return byId(ref) ?? byId(resolved) ?? byId(`reg-${resolved}`) ?? byId(`reg-${ref}`) ?? null;
-}
-
-/** 整包里一次定位的结果：根或叶 + 其父级根（叶时）。 */
-export interface DocCategoryHit {
-  /** 匹配到的分类节点（根为 NavigationItem，叶为 NavigationCategory） */
-  category: NavigationItem | NavigationCategory;
-  /** 父级根：叶时为其所属一级分类；根时为 null */
-  parent: NavigationItem | null;
-  /** 该分类直属的站点条目（根不含子叶的，叶即本叶的） */
-  items: NavigationSubItem[];
-  /** 该分类所属的一级根（含其全部子叶；叶页用来拼 siblings 与面包屑） */
-  root: NavigationItem;
-}
-
-/**
- * 在整包里按 id 或 slug 找分类：先找一级，找不到再找子叶。
- * 叶页也可能走整包回落（中枢里该叶只有 2 站、未达 5 站门槛，整包里有 8 站）：
- * 根页链过来的子分类不能是个 404，否则根页的「包含子分类目录」就是死链。
- */
-export function findDocCategoryHitByRef(doc: NavigationData, ref: string): DocCategoryHit | null {
-  const root = findDocCategoryByRef(doc, ref);
-  if (root) {
-    const items: NavigationSubItem[] = [
-      ...(root.items ?? []),
-      ...(root.subCategories ?? []).flatMap((s) => s.items ?? []),
-    ];
-    return { category: root, parent: null, items, root };
-  }
-  const resolved = ref === "duanju" ? "short-drama" : ref;
-  const ids = [ref, resolved, `reg-${resolved}`, `reg-${ref}`];
-  for (const top of doc.navigationItems) {
-    for (const sub of top.subCategories ?? []) {
-      if (sub.enabled === false) continue;
-      if (ids.includes(sub.id)) {
-        return { category: sub, parent: top, items: [...(sub.items ?? [])], root: top };
-      }
-    }
-  }
-  return null;
 }
 
 /**

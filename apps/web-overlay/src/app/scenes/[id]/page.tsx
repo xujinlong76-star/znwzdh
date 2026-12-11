@@ -1,6 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Sparkles, Star } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
@@ -52,6 +58,7 @@ function sceneCanonical(id: string): string {
  * 数据来源：loadSceneDetail；用户生成清单不进搜索索引。
  */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+
   const { id } = await params
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()
@@ -92,6 +99,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  * 数据来源：loadSceneDetail（场景详情）+ loadScenes（同类场景）。
  */
 export default async function SceneDetailPage({ params }: { params: Promise<{ id: string }> }) {
+
   const { id } = await params
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()

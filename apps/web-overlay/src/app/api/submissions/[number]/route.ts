@@ -1,3 +1,4 @@
+import { fetchWithTimeout, readJsonLimited } from '@/lib/outbound-fetch'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerGithubToken } from '@/lib/auth'
 import { readServerSession } from '@/lib/auth-server-session'
@@ -127,7 +128,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
         // 获取 Issue 详情
         // SSRF-26：单个 Issue 很小，10s 超时 + 1MB 上限；超限按上游故障 502。
-        const issueResponse = await fetch(
+        const issueResponse = await fetchWithTimeout(
             `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${issueNumber}`,
             {
                 headers: {
@@ -329,7 +330,7 @@ async function updateIssueLabels(issueNumber: string, addLabel: string, removeLa
         throw new Error('无效的投稿编号')
     }
     // 先获取当前标签
-    const issueResponse = await fetch(
+    const issueResponse = await fetchWithTimeout(
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}`,
         {
             headers: {
@@ -340,16 +341,22 @@ async function updateIssueLabels(issueNumber: string, addLabel: string, removeLa
         }
     )
 
-    const issue = await issueResponse.json()
-     
-    const currentLabels = issue.labels.map((l: any) => l.name)
+    if (!issueResponse.ok) {
+        throw new Error('获取投稿标签失败')
+    }
+    const issue = (await readJsonLimited(issueResponse)) as { labels?: Array<{ name: string }> } | null
+    if (!issue || !Array.isArray(issue.labels)) {
+        throw new Error('获取投稿标签失败')
+    }
+
+    const currentLabels = issue.labels.map((l) => l.name)
 
     // 移除旧标签，添加新标签
     const newLabels = currentLabels
         .filter((l: string) => l !== removeLabel)
         .concat(addLabel)
 
-    await fetch(
+    await fetchWithTimeout(
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}`,
         {
             method: 'PATCH',
@@ -370,7 +377,7 @@ async function addIssueComment(issueNumber: string, body: string) {
     if (!/^\d+$/.test(issueNumber)) {
         throw new Error('无效的投稿编号')
     }
-    await fetch(
+    await fetchWithTimeout(
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}/comments`,
         {
             method: 'POST',
@@ -391,7 +398,7 @@ async function closeIssue(issueNumber: string) {
     if (!/^\d+$/.test(issueNumber)) {
         throw new Error('无效的投稿编号')
     }
-    await fetch(
+    await fetchWithTimeout(
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}`,
         {
             method: 'PATCH',

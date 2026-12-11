@@ -17,6 +17,8 @@
  */
 import { getApiToken, hubGet, hubUrl } from './navhub-api'
 import { parseCopilotFrame } from './copilot-frame'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from './browser-storage'
+
 
 export interface AskStatus {
   favoritesCount: number
@@ -251,8 +253,8 @@ export interface AskHistoryEntry {
 // 读 localStorage 里的问答历史：解析失败或结构不对返回空数组，不抛错
 function readStorage(): AskHistoryEntry[] {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return []
-    const raw = window.localStorage.getItem(ASK_HISTORY_STORAGE_KEY)
+    if (typeof window === 'undefined' || !getBrowserStorage()) return []
+    const raw = readRaw(ASK_HISTORY_STORAGE_KEY)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -281,7 +283,7 @@ export function saveAskHistoryEntry(entry: AskHistoryEntry): AskHistoryEntry[] {
     ...readStorage().filter((e) => e.question !== entry.question),
   ].slice(0, ASK_HISTORY_LIMIT)
   try {
-    window.localStorage.setItem(ASK_HISTORY_STORAGE_KEY, JSON.stringify(next))
+    writeRaw(ASK_HISTORY_STORAGE_KEY, JSON.stringify(next))
   } catch {
     /* 存储满/被禁时静默丢弃：历史只是本机便利，不阻断问答 */
   }
@@ -291,7 +293,7 @@ export function saveAskHistoryEntry(entry: AskHistoryEntry): AskHistoryEntry[] {
 // 清空本机问答历史；删除失败也静默，下次读取仍以现有内容为准
 export function clearAskHistory(): void {
   try {
-    window.localStorage.removeItem(ASK_HISTORY_STORAGE_KEY)
+    removeRaw(ASK_HISTORY_STORAGE_KEY)
   } catch {
     /* 清空失败也静默：下次读取仍以现有内容为准 */
   }

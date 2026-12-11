@@ -21,6 +21,8 @@ import {
   type GrowthProfile,
 } from '@/lib/growth-lazy'
 import { FONT_SIZE_STORAGE_KEY, parseFontSizeLevel } from '@/lib/font-size'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 const DISMISS_KEY = 'navhub.growth.streakBarDismissedSeason.v1'
 
@@ -52,7 +54,7 @@ export function StreakBar() {
     const check = () => {
       let fontOk = true
       try {
-        fontOk = parseFontSizeLevel(window.localStorage.getItem(FONT_SIZE_STORAGE_KEY)) !== 'xlarge'
+        fontOk = parseFontSizeLevel(readRaw(FONT_SIZE_STORAGE_KEY)) !== 'xlarge'
       } catch {
         fontOk = true
       }
@@ -75,7 +77,7 @@ export function StreakBar() {
   // ②③类：本次事件关掉后不再出现（按事件 id 记）；①类：本赛季不再出现
   let dismissed = false
   try {
-    const raw = window.localStorage.getItem(DISMISS_KEY)
+    const raw = readRaw(DISMISS_KEY)
     if (raw) {
       const rec = JSON.parse(raw) as { season?: number; events?: string[] }
       if (kind === 'daily') dismissed = rec.season === seasonCalendar().index
@@ -94,11 +96,11 @@ export function StreakBar() {
   // 关闭连胜条并记入本机（按事件 id 或本赛季记）
   const dismiss = () => {
     try {
-      const raw = window.localStorage.getItem(DISMISS_KEY)
+      const raw = readRaw(DISMISS_KEY)
       const rec = raw ? (JSON.parse(raw) as { season?: number; events?: string[] }) : {}
       if (kind === 'daily' || (!kind && showDaily)) rec.season = seasonCalendar().index
       if (eventId) rec.events = [...(rec.events ?? []), eventId]
-      window.localStorage.setItem(DISMISS_KEY, JSON.stringify(rec))
+      writeRaw(DISMISS_KEY, JSON.stringify(rec))
     } catch {
       /* 存不下就只关这一次渲染 */
     }

@@ -51,6 +51,8 @@ import {
   type HubExamFollow,
   type MyExamsState,
 } from '@/lib/my-exams'
+import { onStorageChange, readRaw, readRawOrThrow, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 const KEY = MY_EXAMS_STORAGE_KEY
 const DIRTY_KEY = 'navhub.my-exams.dirty.v1'
@@ -86,7 +88,7 @@ export function loadMyExamsLocal(): { state: MyExamsState; blocked: string | nul
   if (typeof window === 'undefined') return { state: EMPTY_MY_EXAMS, blocked: null }
   let raw: string | null
   try {
-    raw = window.localStorage.getItem(KEY)
+    raw = readRawOrThrow(KEY)
   } catch {
     return {
       state: EMPTY_MY_EXAMS,
@@ -114,7 +116,7 @@ export function loadMyExamsLocal(): { state: MyExamsState; blocked: string | nul
  */
 export function saveMyExamsLocal(state: MyExamsState): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(state))
+    writeRaw(KEY, JSON.stringify(state))
   } catch {
     // 存储满 / 隐私模式：内存态仍然有效，刷新丢失
   }
@@ -176,7 +178,7 @@ function readDirty(): Set<string> {
   if (memoryDirty) return memoryDirty
   let keys: string[] = []
   try {
-    const raw = window.localStorage.getItem(DIRTY_KEY)
+    const raw = readRaw(DIRTY_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
       if (Array.isArray(parsed)) keys = parsed.filter((x): x is string => typeof x === 'string')
@@ -192,7 +194,7 @@ function readDirty(): Set<string> {
 function writeDirty(keys: Set<string>): void {
   memoryDirty = new Set(keys)
   try {
-    window.localStorage.setItem(DIRTY_KEY, JSON.stringify([...memoryDirty]))
+    writeRaw(DIRTY_KEY, JSON.stringify([...memoryDirty]))
   } catch {
     // 配额满 / 隐私模式：内存态仍然生效，刷新后标记丢失——代价是下次多推几条，不会推错
   }
@@ -237,7 +239,7 @@ function readUpdated(): Record<string, number> {
   if (memoryUpdated) return memoryUpdated
   const map: Record<string, number> = {}
   try {
-    const raw = window.localStorage.getItem(UPDATED_KEY)
+    const raw = readRaw(UPDATED_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
       if (parsed && typeof parsed === 'object') {
@@ -257,7 +259,7 @@ function readUpdated(): Record<string, number> {
 function writeUpdated(map: Record<string, number>): void {
   memoryUpdated = { ...map }
   try {
-    window.localStorage.setItem(UPDATED_KEY, JSON.stringify(memoryUpdated))
+    writeRaw(UPDATED_KEY, JSON.stringify(memoryUpdated))
   } catch {
     // 配额满 / 隐私模式：内存态仍然生效，刷新后时间戳丢失——代价是下次
     // 同步用同步时刻当 at，LWW 仍以服务端 updated_at 为准，不会推错
@@ -326,11 +328,11 @@ export function replaceMyExamsAll(next: MyExamsState): boolean {
 export function resetMyExamsLocal(): { backedUp: boolean } {
   let backedUp = false
   try {
-    const raw = window.localStorage.getItem(KEY)
+    const raw = readRaw(KEY)
     if (raw) {
       const backupKey = corruptKeyFor(KEY, Date.now())
-      window.localStorage.setItem(backupKey, raw)
-      backedUp = window.localStorage.getItem(backupKey) === raw
+      writeRawOrThrow(backupKey, raw)
+      backedUp = readRaw(backupKey) === raw
     } else {
       backedUp = true
     }
@@ -368,10 +370,10 @@ export function useMyExams(): MyExamsApi {
     setReady(true)
     const refresh = () => refreshMyExamsFromStorage()
     window.addEventListener('navhub_workbench_updated', refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener('navhub_workbench_updated', refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
 
@@ -458,7 +460,7 @@ interface MyExamsSyncStatus {
 // 写最近一次考试同步状态到 localStorage 供提示条读取
 function writeSyncStatus(status: MyExamsSyncStatus): void {
   try {
-    window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
+    writeRaw(SYNC_STATUS_KEY, JSON.stringify(status))
   } catch {
     // 写不进状态只是少一行提示，不影响同步本身
   }
@@ -471,7 +473,7 @@ function writeSyncStatus(status: MyExamsSyncStatus): void {
  */
 export function readMyExamsSyncStatus(): MyExamsSyncStatus | null {
   try {
-    const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
+    const raw = readRaw(SYNC_STATUS_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<MyExamsSyncStatus>
     return {
@@ -489,7 +491,7 @@ export function readMyExamsSyncStatus(): MyExamsSyncStatus | null {
 // 脏标记键是否曾经写过（读不到按写过处理，避免首启误判）
 function dirtyKeyEverWritten(): boolean {
   try {
-    return window.localStorage.getItem(DIRTY_KEY) !== null
+    return readRaw(DIRTY_KEY) !== null
   } catch {
     return true
   }
@@ -498,7 +500,7 @@ function dirtyKeyEverWritten(): boolean {
 // 读考试同步游标，读不到按 0（全量）处理
 function readSyncCursor(identity: string): number {
   try {
-    const n = Number(window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity))
+    const n = Number(readRaw(SYNC_CURSOR_PREFIX + identity))
     return Number.isFinite(n) && n > 0 ? n : 0
   } catch {
     return 0
@@ -509,7 +511,7 @@ function readSyncCursor(identity: string): number {
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
-    window.localStorage.setItem(SYNC_CURSOR_PREFIX + identity, String(version))
+    writeRaw(SYNC_CURSOR_PREFIX + identity, String(version))
   } catch {
     // 写不进游标不影响本次结果，只是下次仍走全量（全量是幂等的）
   }

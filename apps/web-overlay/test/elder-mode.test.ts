@@ -324,8 +324,9 @@ describe("ELDER_MODE_LABEL 与事件名：开关文案与监听常量一致", ()
 describe("长辈模式开关接线（源码守卫：组件需 DOM，无法挂载，见文件头）", () => {
   it("挂载读 localStorage、点按取反并写回、状态驱动 aria-pressed 与文案", () => {
     const toggle = readFileSync(join(ROOT, "src/components/elder-mode-toggle.tsx"), "utf8");
-    expect(toggle).toContain("setOn(loadElderMode(window.localStorage))");
-    expect(toggle).toContain("setOn(setElderMode(!on, window.localStorage))");
+    // §4.2 收敛后存储经统一层探测（getBrowserStorage），断言按新行为改写、意图不变
+    expect(toggle).toContain("setOn(loadElderMode(getBrowserStorage()))");
+    expect(toggle).toContain("setOn(setElderMode(!on, getBrowserStorage()))");
     expect(toggle).toContain("onClick={toggle}");
     expect(toggle).toContain("aria-pressed={on}");
     expect(toggle).toContain("aria-label={on ? ELDER_MODE_LABEL.on : ELDER_MODE_LABEL.off}");

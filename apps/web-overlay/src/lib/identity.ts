@@ -10,6 +10,8 @@
  */
 
 import { ANON_ID_STORAGE_KEY, USER_ID_STORAGE_KEY } from './identity-keys'
+import { readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 const ANON_KEY = ANON_ID_STORAGE_KEY
 
@@ -17,10 +19,10 @@ const ANON_KEY = ANON_ID_STORAGE_KEY
 export function getAnonId(): string {
   if (typeof window === 'undefined') return ''
   try {
-    let id = window.localStorage.getItem(ANON_KEY)
+    let id = readRaw(ANON_KEY)
     if (!id) {
       id = 'anon-' + randomId()
-      window.localStorage.setItem(ANON_KEY, id)
+      writeRawOrThrow(ANON_KEY, id)
     }
     return id
   } catch {
@@ -33,7 +35,7 @@ export function getAnonId(): string {
 export function getIdentity(): string {
   if (typeof window === 'undefined') return ''
   try {
-    const user = window.localStorage.getItem(USER_ID_STORAGE_KEY)
+    const user = readRaw(USER_ID_STORAGE_KEY)
     if (user) return user
   } catch {
     // ignore
@@ -48,7 +50,7 @@ export function getIdentity(): string {
 export function isLoggedIn(): boolean {
   if (typeof window === 'undefined') return false
   try {
-    return Boolean(window.localStorage.getItem(USER_ID_STORAGE_KEY))
+    return Boolean(readRaw(USER_ID_STORAGE_KEY))
   } catch {
     return false
   }
@@ -61,7 +63,7 @@ export function setIdentity(userId: string): void {
   // 云端同步/作者中心/合并全部按错误归属读写。
   if (!value || value.startsWith('anon-')) return
   try {
-    window.localStorage.setItem(USER_ID_STORAGE_KEY, value)
+    writeRaw(USER_ID_STORAGE_KEY, value)
   } catch {
     // ignore
   }
@@ -70,7 +72,7 @@ export function setIdentity(userId: string): void {
 /** 退出登录时清掉登录身份，回落到匿名 id（匿名数据仍然保留） */
 export function clearIdentity(): void {
   try {
-    window.localStorage.removeItem(USER_ID_STORAGE_KEY)
+    removeRaw(USER_ID_STORAGE_KEY)
   } catch {
     // ignore
   }

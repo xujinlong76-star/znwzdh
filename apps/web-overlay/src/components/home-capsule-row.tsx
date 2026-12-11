@@ -42,6 +42,8 @@ import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
 import { cn } from '@/lib/utils'
+import { readRaw } from '@/lib/browser-storage'
+
 
 const DramaMiniDialog = dynamic(
   () => import('@/components/home-windows/drama-mini-dialog').then((m) => m.DramaMiniDialog),
@@ -124,7 +126,7 @@ export function HomeCapsuleRow({
       // （旧的 `!(onboardingDismissed && homepageClaimed)` 让「已设首页但没关引导」
       // 的人看不到徽章，两键 AND 且语义相反）。
       const onboardingDismissed =
-        window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
+        readRaw(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
       setGuidePending(!onboardingDismissed)
     } catch {
       // fail-open（不得倒退成静默隐藏）：localStorage 读失败时照常显示徽章

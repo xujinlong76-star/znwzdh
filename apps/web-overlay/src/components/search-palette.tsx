@@ -159,6 +159,8 @@ const AddSiteDialog = dynamic(
   { ssr: false }
 )
 import type { CategorySuggestion } from '@/components/add-site-dialog'
+import { getBrowserStorage } from '@/lib/browser-storage'
+
 
 /**
  * 04 §2.1：`parseOmniCommand` 是薄壳（写死）——签名与返回值保持不变，
@@ -541,9 +543,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    */
   const [elderOn, setElderOnState] = useState(false)
   useEffect(() => {
-    setElderOnState(loadElderMode(window.localStorage))
+    setElderOnState(loadElderMode(getBrowserStorage()))
     // 同步长辈模式开关态
-    const sync = () => setElderOnState(loadElderMode(window.localStorage))
+    const sync = () => setElderOnState(loadElderMode(getBrowserStorage()))
     window.addEventListener(ELDER_MODE_CHANGED_EVENT, sync)
     return () => window.removeEventListener(ELDER_MODE_CHANGED_EVENT, sync)
   }, [])
@@ -1155,7 +1157,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       return
     }
     if (action.id === 'elder') {
-      const next = setElderMode(!elderOn, window.localStorage)
+      const next = setElderMode(!elderOn, getBrowserStorage())
       setElderOnState(next)
       toast({
         title: next ? '长辈模式已开启' : '长辈模式已关闭',

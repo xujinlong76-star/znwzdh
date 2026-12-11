@@ -57,6 +57,8 @@ import {
   saveDiySnapshot,
   type DiySnapshot,
 } from '@/lib/modular/diy-snapshots'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 interface LocalDataBackupPayload {
   format: 'navhub-local-full-backup'
@@ -332,7 +334,7 @@ export function LocalDataManager() {
     try {
       const settings = readLocalUserSettings()
       const localFolders = typeof window !== 'undefined'
-        ? parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY))
+        ? parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY))
         : []
       const payload: LocalDataBackupPayload = {
         format: 'navhub-local-full-backup',
@@ -463,7 +465,7 @@ export function LocalDataManager() {
       // 5. 恢复本地收藏夹分组
       if (Array.isArray(data.localFolders) && data.localFolders.length > 0) {
         try {
-          window.localStorage.setItem(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(data.localFolders))
+          writeRawOrThrow(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(data.localFolders))
         } catch {
           /* 忽略本地存储写入异常 */
         }

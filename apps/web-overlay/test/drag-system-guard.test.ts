@@ -86,12 +86,15 @@ describe('新拖拽系统在位', () => {
     expect(section).not.toContain("import('@/components/diy/diy-drag-kit')")
   })
 
-  it('画布走 RGL v2 外层网格 + dnd-kit 内层排序', () => {
+  it('画布走 CSS 网格 + dnd-kit sortable 单通道排序', () => {
     const canvas = read('src/components/modular/modular-canvas.tsx')
-    expect(canvas).toContain('DiyRglGrid')
+    // §4.2：RGL 外层网格退役（DiyCssGrid 流式放置 + sortable 索引移动提交），
+    // 断言按新行为改写、意图不变（画布拖拽仍是 dnd-kit 单栈）
+    expect(canvas).toContain('DiyCssGrid')
     expect(canvas).toContain('DiySortableWidget')
     expect(canvas).toContain('DiyDragProvider')
-    expect(canvas).toContain('commitGridLayout')
+    expect(canvas).toContain('handleWidgetDragEnd')
+    expect(canvas).not.toContain('react-grid-layout')
     // ModularItem 的原生拖拽 props 已从接口删除，画布不再传任何原生
     // 拖拽处理函数（此前靠 preventDefault 中和的空处理已随之删除）：
     // 下面三条断言锁定“画布不向 ModularItem 传原生拖拽处理”。
@@ -116,14 +119,16 @@ describe('新拖拽系统在位', () => {
     expect(kit).toContain('buildDragAnnouncement')
   })
 
-  it('RGL 层用 v2 配置对象（gridConfig/dragConfig/resizeConfig）', () => {
-    const grid = read('src/components/diy/diy-rgl-grid.tsx')
-    expect(grid).toContain('GridLayout')
-    expect(grid).toContain('useContainerWidth')
-    expect(grid).toContain('gridConfig')
-    expect(grid).toContain('dragConfig')
-    expect(grid).toContain('resizeConfig')
-    expect(grid).toContain('react-grid-layout/css/styles.css')
+  it('CSS 网格层流式放置且不依赖 RGL（bento 自由布局画布除外）', () => {
+    // §4.2：模块化画布网格改 CSS grid（顺序+span 派生放置）；
+    // 首页 bento 画布存显式 x/y/w/h 自由布局，RGL 保留（见 bento-workspace-canvas）
+    const grid = read('src/components/diy/diy-css-grid.tsx')
+    expect(grid).toContain('gridAutoFlow')
+    expect(grid).toContain('colsForWidth')
+    expect(grid).toContain('clampWidgetSize')
+    expect(grid).not.toContain('react-grid-layout')
+    const bento = read('src/components/diy/bento-workspace-canvas.tsx')
+    expect(bento).toContain('react-grid-layout')
   })
 
   it('⋯ 菜单不依赖拖拽库：移动/复制/隐藏齐全', () => {
@@ -154,40 +159,34 @@ describe('W4：拖拽 + 键盘 a11y 修复（源码守卫，node 环境无 jsdom
     expect(kit).toContain('data: { kind: \'category\', categoryId, isCustom, title }')
   })
 
-  it('RGL 拖拽排除缩放手柄，且不再有自己的 se 手柄与 ModularItem 重叠', () => {
-    const grid = read('src/components/diy/diy-rgl-grid.tsx')
-    // ModuleResizeHandles 的手柄只 stop 掉 pointerdown，RGL 监听 mousedown，
-    // 必须进 cancel 才能拦住「抓缩放手柄同时启动 RGL 拖拽」
-    expect(grid).toContain('[data-resize-handle]')
-    // RGL 自己的 se 手柄已关（ModularItem 的 8 方向手柄是权威入口），
-    // 右下角只剩一个 se 手柄
-    expect(grid).not.toContain("handles: ['se']")
-    expect(grid).toContain('enabled: false')
+  it('整卡拖拽排除缩放手柄，缩放只剩 ModularItem 的 8 方向手柄', () => {
+    // §4.2：RGL cancel 列表退役，排除逻辑收进 provider 的
+    // preventActivation（widget 分支）；断言按新行为改写、意图不变
+    const kit = read('src/components/diy/diy-drag-kit.tsx')
+    expect(kit).toContain("[data-resize-handle]")
+    expect(kit).toContain("source.type === 'widget'")
     const handles = read('src/components/modular/module-resize-handles.tsx')
     expect(handles).toContain('data-resize-handle="se"')
   })
 
-  it('RGL 网格按容器宽度响应式收窄列数', () => {
-    const grid = read('src/components/diy/diy-rgl-grid.tsx')
-    expect(grid).toContain('colsForWidth')
-    expect(grid).toContain('widgetsToGrid(widgets, cols)')
-    expect(grid).toContain('cols,')
+  it('CSS 网格按容器宽度响应式收窄列数', () => {
+    const grid = read('src/components/diy/diy-css-grid.tsx')
+    expect(grid).toContain('colsForWidth(width)')
+    expect(grid).toContain('ResizeObserver')
+    expect(grid).toContain('gridTemplateColumns')
   })
 
-  it('画布拖拽开始压快照、提交先顺序后尺寸（一步撤销）', () => {
+  it('画布拖拽松手单步提交顺序（一步撤销），不再有 RGL 多步提交', () => {
     const canvas = read('src/components/modular/modular-canvas.tsx')
-    expect(canvas).toContain('onDragStart={handleGridDragStart}')
-    expect(canvas).toContain('handleGridDragStart')
-    // 先 reorder、后 resize：第一次 reorder 推的快照就是拖拽前状态
-    const commit = canvas.slice(canvas.indexOf('const commitGridLayout'))
-    const reorderAt = commit.indexOf('reorderWidgets(from, to, false)')
-    const resizeAt = commit.indexOf('resizeWidget(w.id, w.colSpan, w.rowSpan, false)')
-    expect(reorderAt).toBeGreaterThan(-1)
-    expect(resizeAt).toBeGreaterThan(-1)
-    expect(reorderAt).toBeLessThan(resizeAt)
+    // §4.2：sortable 落点单步 reorderWidgets 自带一步历史；
+    // 旧 RGL 的 beginInteraction 快照 + 多步 planOrderMoves 提交已退役
+    const end = canvas.slice(canvas.indexOf('const handleWidgetDragEnd'))
+    expect(end).toContain('reorderWidgets(from, to)')
+    expect(canvas).not.toContain('commitGridLayout')
+    expect(canvas).not.toContain('planOrderMoves')
   })
 
-  it('W5：多步顺序移动只记一步撤销——reorderWidgets 默认记历史，提交显式传 false', () => {
+  it('W5：顺序移动只记一步撤销——reorderWidgets 默认记历史', () => {
     const layout = read('src/lib/modular/use-modular-layout.ts')
     // 签名带 recordHistory = true 默认值，透传给 updateCurrentWidgets
     expect(layout).toContain('(sourceIndex: number, destinationIndex: number, recordHistory = true)')
@@ -196,12 +195,10 @@ describe('W4：拖拽 + 键盘 a11y 修复（源码守卫，node 环境无 jsdom
     // 单步移动仍走默认 true：移位按钮与 dnd-kit 落点都不传第三个参数
     expect(layout).toContain('reorderWidgets(index, targetIndex)')
     const canvas = read('src/components/modular/modular-canvas.tsx')
-    expect(canvas).toContain('reorderWidgets(source.index, target.index)')
-    // 只有 RGL 提交（多步 planOrderMoves）显式关历史：beginInteraction 那份
-    // 拖拽前快照是唯一的一步，撤销一次即回到拖拽前
-    const commit = canvas.slice(canvas.indexOf('const commitGridLayout'))
-    expect(commit).toContain('reorderWidgets(from, to, false)')
-    expect(commit).not.toContain('reorderWidgets(from, to)\n')
+    // §4.2：画布落点单步 reorderWidgets(from, to) 一步撤销，
+    // 旧 RGL 多步提交的显式关历史已退役，断言按新行为改写、意图不变
+    expect(canvas).toContain('reorderWidgets(from, to)')
+    expect(canvas).not.toContain('reorderWidgets(from, to, false)')
   })
 
   it('拖拽播报念分类名、无变化报 nochange 而不是取消', () => {

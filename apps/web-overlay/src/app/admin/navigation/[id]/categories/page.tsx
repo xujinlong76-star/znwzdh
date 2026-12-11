@@ -33,7 +33,14 @@ import {
 } from "@/registry/new-york/ui/dialog"
 import { AddCategoryForm } from '../../components/AddCategoryForm'
 import { Input } from "@/registry/new-york/ui/input"
-import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
+import dynamic from 'next/dynamic'
+import type { AdminSortableListProps } from '../../components/AdminSortableList'
+
+// §4.2：拖拽收敛到 @dnd-kit 单栈；排序列表懒加载，首屏不背拖拽库
+const AdminSortableList = dynamic(
+  () => import('../../components/AdminSortableList').then((m) => m.AdminSortableList),
+  { ssr: false },
+) as <T>(props: AdminSortableListProps<T>) => React.ReactNode
 
 import { Badge } from "@/registry/new-york/ui/badge"
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
@@ -267,12 +274,11 @@ export default function CategoriesPage() {
     }
   }
 
-  const handleDragEnd = (result: DropResult) => {
-    const { destination, source } = result
+  // 拖拽松手：源/目标索引口径与 pangea 版一致（目标为移动后最终槽位）
+  const handleReorder = (sourceIndex: number, destinationIndex: number) => {
+    if (destinationIndex === sourceIndex || !navigation?.subCategories) return
 
-    if (!destination || destination.index === source.index || !navigation?.subCategories) return
-
-    moveCategory(source.index, destination.index)
+    moveCategory(sourceIndex, destinationIndex)
   }
 
   const moveToTop = async (id: string) => {
@@ -443,19 +449,15 @@ export default function CategoriesPage() {
           ))}
         </div>
       ) : (
-        <DragDropContext onDragEnd={handleDragEnd}>
-          <Droppable droppableId="droppable">
-            {(provided) => (
-              <div {...provided.droppableProps} ref={provided.innerRef} className="grid gap-2">
-                {filteredCategories.map((category, index) => (
-                  <Draggable key={category.id} draggableId={category.id} index={index}>
-                    {(provided) => (
-                      <div
-                        {...provided.draggableProps}
-                        {...provided.dragHandleProps}
-                        ref={provided.innerRef}
-                        className="group relative"
-                      >
+        <>
+        <AdminSortableList
+          items={filteredCategories}
+          getId={(category) => category.id}
+          onReorder={handleReorder}
+          className="grid gap-2"
+          rowClassName="group relative"
+          itemLabel="分类"
+          renderItem={(category, index) => (
                         <div
                           className="flex items-center justify-between py-2 px-4 bg-card rounded-lg border shadow-sm transition-colors hover:bg-accent/10"
                         >
@@ -555,24 +557,18 @@ export default function CategoriesPage() {
                             </Button>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </Draggable>
-                ))}
-                {filteredCategories.length === 0 && (
-                  <div className="text-center py-10 text-muted-foreground">
-                    {navigation?.subCategories?.length === 0 ? (
-                      <p>暂无分类</p>
-                    ) : (
-                      <p>未找到匹配的分类</p>
-                    )}
-                  </div>
-                )}
-                {provided.placeholder}
-              </div>
+          )}
+        />
+        {filteredCategories.length === 0 && (
+          <div className="text-center py-10 text-muted-foreground">
+            {navigation?.subCategories?.length === 0 ? (
+              <p>暂无分类</p>
+            ) : (
+              <p>未找到匹配的分类</p>
             )}
-          </Droppable>
-        </DragDropContext>
+          </div>
+        )}
+        </>
       )}
 
       <Dialog open={!!editingCategory} onOpenChange={(open) => !open && setEditingCategory(null)}>

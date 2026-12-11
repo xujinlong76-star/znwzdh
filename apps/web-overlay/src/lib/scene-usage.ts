@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, writeRaw } from './browser-storage'
 /**
  * AI 找站场景包的本地使用习惯（纯客户端，不回传服务端）。
  *
@@ -22,7 +23,7 @@ interface SceneLike {
 // 取场景用量存储：浏览器取 localStorage，取不到或受限返回 null
 function defaultStorage(): Storage | null {
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null
+    return typeof window !== 'undefined' ? getBrowserStorage() : null
   } catch {
     return null
   }
@@ -54,7 +55,7 @@ export function parseSceneUsage(raw: string | null): SceneUsage {
 export function loadSceneUsage(storage: Storage | null = defaultStorage()): SceneUsage {
   if (!storage) return {}
   try {
-    return parseSceneUsage(storage.getItem(SCENE_USAGE_STORAGE_KEY))
+    return parseSceneUsage(readRaw(SCENE_USAGE_STORAGE_KEY, storage))
   } catch {
     return {}
   }
@@ -66,7 +67,7 @@ export function recordSceneUse(id: string, storage: Storage | null = defaultStor
   usage[id] = (usage[id] ?? 0) + 1
   if (storage) {
     try {
-      storage.setItem(SCENE_USAGE_STORAGE_KEY, JSON.stringify(usage))
+      writeRaw(SCENE_USAGE_STORAGE_KEY, JSON.stringify(usage), storage)
     } catch {
       // 隐私模式/配额满时写不进去就算了，推荐退化为默认顺序，不报错
     }

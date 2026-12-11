@@ -20,6 +20,8 @@
 
 import type { HubSearchHistoryItem } from '@/lib/navhub-api' // 仅类型（编译期擦除，零包体；recent-search.ts 同款）
 import { toRecentSearchItems } from './recent-search'
+import { hasBrowserStorage, readRaw } from '@/lib/browser-storage'
+
 
 /** 与 navhub-api.ts 的 API_TOKEN_KEY 同值（轻量复制，不 import 那个大模块）。 */
 const API_TOKEN_KEY = 'navhub_api_token'
@@ -27,8 +29,8 @@ const API_TOKEN_KEY = 'navhub_api_token'
 // 从 localStorage 取 API 令牌拼 Authorization 请求头；无令牌返回空对象
 function bearerHeader(): Record<string, string> {
   try {
-    if (typeof localStorage === 'undefined') return {}
-    const t = localStorage.getItem(API_TOKEN_KEY)
+    if (!hasBrowserStorage()) return {}
+    const t = readRaw(API_TOKEN_KEY)
     return t && t.trim() ? { Authorization: 'Bearer ' + t.trim() } : {}
   } catch {
     return {}

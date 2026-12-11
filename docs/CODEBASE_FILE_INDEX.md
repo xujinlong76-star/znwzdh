@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T23:00:06.455Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T23:38:56.685Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2343,7 +2343,7 @@
 | `apps/web-overlay/src/components/search/searchPanel.types.ts` | 99 |
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 57 |
 | `apps/web-overlay/src/components/search/spotlight-presentation.tsx` | 1043 |
-| `apps/web-overlay/src/components/search/spotlight-results.tsx` | 369 |
+| `apps/web-overlay/src/components/search/spotlight-results.tsx` | 370 |
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 85 |
@@ -2490,9 +2490,9 @@
 | `apps/web-overlay/src/hooks/use-me-overview.ts` | 176 |
 | `apps/web-overlay/src/hooks/use-me-settings.ts` | 217 |
 | `apps/web-overlay/src/hooks/use-number-dial.ts` | 97 |
-| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1730 |
-| `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 511 |
-| `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 609 |
+| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1723 |
+| `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 512 |
+| `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 600 |
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
 | `apps/web-overlay/src/hooks/useDramaData.ts` | 86 |
 | `apps/web-overlay/src/hooks/useDramaHotlistOptIn.ts` | 40 |

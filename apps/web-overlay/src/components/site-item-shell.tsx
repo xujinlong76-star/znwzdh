@@ -1,9 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import { useRef, type ReactNode, type RefObject } from 'react'
-import { Check, EyeOff, GripVertical, Info } from 'lucide-react'
+import { Info } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
 import {
@@ -12,12 +11,7 @@ import {
   type CanonicalCardDisplayMode,
   type ViewModeDiyHandleStyle,
 } from '@/lib/modular/card-display-modes'
-import { DIY_DRAG_INSTRUCTIONS_ID, type CardMoveDirection } from '@/lib/modular/diy-drag'
-import { useDiyDragActive, useDiyDragHandleRef } from '@/components/diy/diy-drag-context'
-const DiyCardMenu = dynamic(
-  () => import('@/components/diy/diy-card-menu').then((m) => m.DiyCardMenu),
-  { ssr: false, loading: () => null },
-)
+import type { CardMoveDirection } from '@/lib/modular/diy-drag'
 import {
   removeFeatureFromMask,
   useCardFeatureMask,
@@ -41,10 +35,10 @@ import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api'
 import { copyText } from '@/lib/clipboard'
 import { safeHref } from '@/lib/safe-url'
-import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
+import type { SiteCardSpan, SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
-interface UseSiteItemControllerParams {
+export interface UseSiteItemControllerParams {
   item: NavigationSubItem
   onPeek?: (item: NavigationSubItem) => void
   isPinnedInCategory?: boolean
@@ -97,7 +91,7 @@ export interface SiteItemController {
   dialKeyshortcuts: string
   keyboardHintId?: string
   showDragHandle: boolean
-  dragHandleRef: ReturnType<typeof useDiyDragHandleRef>
+  dragHandleRef: ((element: Element | null) => void) | null
   keyboardDragActive: boolean
   effectiveCardElements: CardElementsMask
   tooltipsHidden: boolean
@@ -125,17 +119,49 @@ export interface SiteItemController {
 }
 
 /**
- * 7 大网址展示模式共享的无头交互控制器（Headless Controller Hook）。
+ * 编辑层注入状态（Wave 2 §2.2 卡片分层）：DIY 拖拽手柄 ref 与键盘拖拽活跃态
+ * 只在编辑层（site-card-edit-tier.tsx）订阅 diy-drag-context 后注入；
+ * 浏览层不传，控制器按「无拖拽」语义运行（与改前非编辑态逐字等价）。
+ */
+export interface SiteItemEditState {
+  dragHandleRef: ((element: Element | null) => void) | null
+  keyboardDragActive: boolean
+}
+
+/**
+ * 7 大网址展示模式共享的无头交互控制器基座（Headless Controller Hook）。
  *
  * 集中承载：
  *  1. 键盘无障碍模型（整卡单一 Tab 停留点：Space 速览、→ 进操作区、←/→ 漫游、Esc 返回、Delete 隐藏）；
  *  2. 点击统计埋点与离线最近访问记录；
  *  3. 收藏/分类置顶/速览坞钉选/固定工作台/复制链接/移入回收站/多选批量切换；
- *  4. 速拨位快捷键声明（`dialKeyshortcuts`）与 DIY dnd-kit 拖拽/菜单等效替代。
+ *  4. 速拨位快捷键声明（`dialKeyshortcuts`）。
  *
  * 表现层渲染器只消费本 Hook 返回的语义回调与派生状态，彻底消除 7 套模式之间的交互漂移。
+ *
+ * 分层口径（§2.2）：本基座不订阅任何 DIY Context、不引入编辑菜单——
+ * 编辑专属渲染（编辑胶囊、拖拽手柄、⋯ 菜单移动）由编辑层的
+ * useEditableSiteItemController 在基座之上覆写；浏览层经
+ * useBrowseSiteItemController 直接使用基座，编辑成员为惰性空实现。
  */
-export function useSiteItemController({
+export function useSiteItemControllerBase(
+  params: UseSiteItemControllerParams,
+  editState?: SiteItemEditState,
+): SiteItemController {
+  return useSiteItemControllerImpl(params, editState)
+}
+
+/**
+ * 浏览层控制器：零 DIY 订阅、零编辑件引入。编辑成员（renderEditCapsule /
+ * renderDragControls / handleMenuMove）为惰性空实现——浏览态下改前实现
+ * 本就返回 null / 不可达（编辑胶囊与菜单只在 isEditingLayout 时渲染，
+ * 拖拽手柄只在 isDraggable 时渲染，两者都归编辑层），行为等价。
+ */
+export function useBrowseSiteItemController(params: UseSiteItemControllerParams): SiteItemController {
+  return useSiteItemControllerImpl(params, undefined)
+}
+
+function useSiteItemControllerImpl({
   item,
   onPeek,
   isPinnedInCategory = false,
@@ -163,13 +189,24 @@ export function useSiteItemController({
   dialDigit,
   quickDialDigit,
   siteTitleById,
-}: UseSiteItemControllerParams): SiteItemController {
+}: UseSiteItemControllerParams, editState?: SiteItemEditState): SiteItemController {
+  void bentoSpan
+  void customQuickLinks
+  void onChangeBentoSpan
+  void onDiySelectClick
+  void onMoveCard
+  void cardIndex
+  void cardTotal
+  void siteTitleById
   const linkTarget = useExternalLinkTarget(propLinkTarget)
   const isEditingLayout = propIsEditingLayout ?? isDraggable
   const { effectiveCardElements, tooltipsHidden } = useCardFeatureMask()
-  const dragHandleRef = useDiyDragHandleRef()
+  // §2.2 分层：拖拽手柄 ref 与键盘拖拽活跃态由编辑层注入；浏览层恒为
+  // null / false（改前非编辑态下 useDiyDragHandleRef 无 provider 时同为
+  // null、键盘拖拽不可能发生，语义等价）。
+  const dragHandleRef = editState?.dragHandleRef ?? null
   const showDragHandle = isDraggable && dragHandleRef !== null
-  const keyboardDragActive = useDiyDragActive()
+  const keyboardDragActive = editState?.keyboardDragActive ?? false
   const linkRef = useRef<HTMLAnchorElement>(null)
 
   const hostname = extractDisplayHostname(item.href)
@@ -193,17 +230,10 @@ export function useSiteItemController({
     isEditingLayout && isMergeTarget && 'scale-[1.03] ring-2 ring-info border-solid border-info bg-info/10 shadow-lg z-20',
   )
 
-  // 移动卡片位置：调 onMoveCard 并提示移动后是第几个
-  const handleMenuMove = (direction: CardMoveDirection) => {
-    onMoveCard?.(item.id, direction)
-    const directionLabel =
-      direction === 'up' ? '上移' : direction === 'down' ? '下移' : direction === 'top' ? '移到顶部' : '移到末尾'
-    const toPosition =
-      direction === 'up' ? cardIndex : direction === 'down' ? cardIndex + 2 : direction === 'top' ? 1 : cardTotal
-    toast({
-      title: `已将「${item.title}」${directionLabel}，现在是第 ${toPosition} 个，共 ${cardTotal} 个`,
-    })
-  }
+  // §2.2 分层：菜单移动是编辑专属动作，真实实现归编辑层覆写
+  // （site-card-edit-tier.tsx 的 useEditableSiteItemController）；基座为
+  // 惰性空实现——浏览态没有菜单入口，此回调不可达。
+  const handleMenuMove = (_direction: CardMoveDirection) => {}
 
   // 隐藏该站点：从特性遮罩里移除
   const handlePruneSite = (e?: React.MouseEvent | React.KeyboardEvent) => {
@@ -412,140 +442,14 @@ export function useSiteItemController({
       linkRef.current?.focus()
     }
   }
+  // §2.2 分层：拖拽手柄与编辑胶囊是编辑专属渲染，真实实现归编辑层覆写
+  // （site-card-edit-tier.tsx）；基座为惰性空实现——改前浏览态下拖拽手柄
+  // 因 showDragHandle=false 不渲染、编辑胶囊因 isEditingLayout=false 返回
+  // null，逐字等价。Phase 1 编辑态净化口径（整卡可拖 + 悬停浮现迷你胶囊）
+  // 在编辑层原样保留。
+  const renderDragControls = (_sizeClass: string) => null
 
-  // Phase 1 卡片编辑态净化：不再在卡片内部常驻挤占标题的拖拽手柄/更多图标，
-  // 改为整卡直接可拖 + 悬停/聚焦时右上角浮现轻量迷你胶囊条（见 SiteItemShell）。
-  const renderDragControls = (sizeClass: string) =>
-    isEditingLayout ? null : (
-      <>
-        {showDragHandle && dragHandleRef && (
-          <button
-            type="button"
-            tabIndex={-1}
-            data-card-action=""
-            data-diy-drag-handle=""
-            ref={dragHandleRef}
-            style={{ touchAction: 'none' }}
-            className={cn(
-              sizeClass,
-              'inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-            )}
-            title="拖动排序（按住拖动；键盘：聚焦后按空格开始，方向键移动，回车放下，Esc 取消）"
-            aria-label={`拖动排序：${item.title}`}
-            aria-describedby={DIY_DRAG_INSTRUCTIONS_ID}
-          >
-            <GripVertical className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </>
-    )
-
-  // 渲染编辑态胶囊：合并目标提示等
-  const renderEditCapsule = () =>
-    isEditingLayout ? (
-      <>
-        {isMergeTarget && (
-          <div
-            data-testid="merge-intent-badge"
-            className="pointer-events-none absolute -top-3.5 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-lg ring-2 ring-background animate-in zoom-in-95 duration-150"
-          >
-            松手合并为文件夹
-          </div>
-        )}
-        <div
-          data-diy-card-capsule="true"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          className="pointer-events-none absolute bottom-[calc(100%-3px)] right-1.5 z-40 flex items-center gap-0.5 rounded-full border border-border bg-popover px-1 py-0.5 shadow-lg opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
-        >
-          {onDiySelectClick && (
-            <button
-              type="button"
-              tabIndex={-1}
-              data-card-action=""
-              data-testid="card-action-select"
-              aria-pressed={isDiySelected}
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                onDiySelectClick(e, item.id, sourceCategoryId)
-              }}
-              title={isDiySelected ? '取消选中此卡片' : '选中卡片（也可 Ctrl+单击 或 按住 Alt 拖框批量选）'}
-              aria-label={isDiySelected ? `取消选中：${item.title}` : `选中站点：${item.title}`}
-              className={cn(
-                'inline-flex h-5 w-5 items-center justify-center rounded-full border transition-colors cursor-pointer mr-0.5',
-                isDiySelected
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border/80 bg-background text-muted-foreground hover:border-info hover:text-info-foreground',
-              )}
-            >
-              <Check className="h-3 w-3" strokeWidth={3} />
-            </button>
-          )}
-          {onChangeBentoSpan && (
-            <div
-              role="group"
-              aria-label="切换卡片尺寸"
-              className="flex items-center gap-0.5 border-r border-border/60 pr-1 mr-0.5"
-            >
-              {(['1x1', '2x1', '2x2'] as const).map((spanOpt) => (
-                <button
-                  key={spanOpt}
-                  type="button"
-                  tabIndex={-1}
-                  data-card-action=""
-                  data-testid={`card-span-${spanOpt}`}
-                  aria-pressed={bentoSpan === spanOpt}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    onChangeBentoSpan(spanOpt, item.id, sourceCategoryId, item.title)
-                  }}
-                  title={`切换为 ${spanOpt.replace('x', '×')} Bento 形态`}
-                  className={cn(
-                    'inline-flex h-5 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer',
-                    bentoSpan === spanOpt
-                      ? 'bg-primary text-primary-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  {spanOpt.replace('x', '×')}
-                </button>
-              ))}
-            </div>
-          )}
-          {onMoveCard && (
-            <DiyCardMenu
-              title={item.title}
-              index={cardIndex}
-              total={cardTotal}
-              onMove={handleMenuMove}
-              onCopy={() => void handleCopyLink()}
-              onDelete={() => handlePruneSite()}
-              sizeClass="h-6 w-6 rounded-full"
-              siteId={item.id}
-              siteTitleById={siteTitleById}
-            />
-          )}
-          <button
-            type="button"
-            tabIndex={-1}
-            data-card-action=""
-            data-testid="card-action-hide"
-            onClick={handlePruneSite}
-            title="隐藏至回收站（可 Ctrl+Z 撤销或随时还原）"
-            aria-label={`隐藏站点：${item.title}`}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-destructive-text transition-colors hover:bg-destructive/15 cursor-pointer"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </>
-    ) : null
-
-  // 过滤安全的自定义直达子链（仅 http/https，最多 3 条）
-  const safeCustomQuickLinks = (customQuickLinks || []).filter((l) => isSafeHttpUrl(l.url)).slice(0, 3)
-  void safeCustomQuickLinks
+  const renderEditCapsule = () => null
 
   // 渲染详情操作按钮：无详情页返回空
   const detailAction = (sizeClass: string) =>

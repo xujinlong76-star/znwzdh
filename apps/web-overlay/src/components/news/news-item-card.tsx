@@ -1,3 +1,6 @@
+'use client'
+
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format-relative-time'
@@ -22,8 +25,15 @@ export interface NewsItemCardProps {
   className?: string
 }
 
-export function NewsItemCard({ item, siteName, now = Date.now(), className }: NewsItemCardProps) {
-  const publishedLabel = formatRelativeTime(item.publishedAt, now)
+export function NewsItemCard({ item, siteName, now, className }: NewsItemCardProps) {
+  // 相对时间依赖当前时刻：渲染期读 Date.now() 会被 Next 预渲染拒绝（unstable value）。
+  // 未注入 now 时首帧（SSR/预渲染）显绝对时间，挂载后再切相对时间；注入 now（测试）保持确定性。
+  const [mountedNow, setMountedNow] = useState<number | undefined>(now)
+  useEffect(() => {
+    if (now == null) setMountedNow(Date.now())
+  }, [now])
+  const publishedLabel =
+    mountedNow != null ? formatRelativeTime(item.publishedAt, mountedNow) : formatAbsoluteTime(item.publishedAt)
   const publishedTitle = formatAbsoluteTime(item.publishedAt)
   const overlayLabel = item.siteHref
     ? `查看关联站点：${siteName ?? item.title}`

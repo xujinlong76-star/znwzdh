@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { signOutCurrent } from '@/lib/auth-client'
+import { useToast } from "@/registry/new-york/hooks/use-toast"
 import { Button } from "@/registry/new-york/ui/button"
 import { Separator } from "@/registry/new-york/ui/separator"
 import {
@@ -231,6 +232,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
   const pathname = usePathname()
   // better-auth 的 signOut 无 callbackUrl，跳转由调用方负责（见 lib/auth-client）
   const router = useRouter()
+  const { toast } = useToast()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expandedItems, setExpandedItems] = useState<string[]>([])
@@ -408,7 +410,16 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
         <DropdownMenuItem
           className="cursor-pointer flex items-center text-red-600 focus:text-red-600 focus:bg-red-100 text-xs"
           onClick={async () => {
-            await signOutCurrent()
+            const result = await signOutCurrent()
+            if (!result.ok) {
+              // D-04：登出失败不跳转——用户以为已登出而会话可能仍在是最坏结果
+              toast({
+                title: "登出未完成",
+                description: "服务端会话可能仍在，请重试",
+                variant: "destructive",
+              })
+              return
+            }
             router.push('/')
           }}
         >

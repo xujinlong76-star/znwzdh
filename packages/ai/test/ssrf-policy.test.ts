@@ -69,6 +69,8 @@ describe("IPv4 网段", () => {
     "192.168.1.1",
     "192.0.0.1", // IETF 保留
     "192.0.2.5", // TEST-NET-1
+    "192.31.196.1", // AS112 sinkhole
+    "192.175.48.1", // AS112 sinkhole
     "192.88.99.1", // 6to4 中继
     "198.18.0.1", // 基准测试
     "198.18.246.9", // 基准测试：本机网关合成地址（U-284 实测 weibo.com 所落地址）
@@ -115,6 +117,9 @@ describe("IPv6 网段与内嵌 IPv4", () => {
     "2001:10::1", // ORCHID 2001:10::/28（2026-12-05 R76）
     "2001:1f::1", // 同上，/28 上边界内
     "2001:20::1", // ORCHIDv2 2001:20::/28（RFC 7343，见 R76 注释）
+    "2001:4:112::1", // AS112-v6
+    "2620:4f:8000::1", // AS112-v6
+    "64:ff9b:1::8.8.8.8", // local-use NAT64 即使尾部是公网 IPv4 也必须拒绝
     "2002:7f00:1::1", // 6to4
     "2001:0:53aa::1", // Teredo
     "64:ff9b::7f00:1", // NAT64 内嵌 127.0.0.1
@@ -130,6 +135,7 @@ describe("IPv6 网段与内嵌 IPv4", () => {
 
   it("公网 IPv6 不误杀", () => {
     expect(isBlockedIpv6("2606:4700:4700::1111")).toBe(false);
+    expect(isBlockedIpv6("64:ff9b::8.8.8.8")).toBe(false);
     expect(isBlockedIpv6("2a00:1450:4001:80f::200e")).toBe(false);
     expect(isBlockedIpv6("fe7f::1")).toBe(false);
     // R76 边界外：2001:3::/48 与 2001:30::/28 之外均不拦
@@ -140,6 +146,13 @@ describe("IPv6 网段与内嵌 IPv4", () => {
   it("解析不了的串按 fail-closed 处理", () => {
     expect(isBlockedIpv6("not-an-ip")).toBe(true);
     expect(isBlockedIp("not-an-ip")).toBe(true);
+  });
+});
+
+describe("isAlwaysBlockedIp：私网放行也不能绕过过渡网段保护", () => {
+  it("拒绝整个 local-use NAT64 /48，不依赖错误的 IPv4 尾段解析", () => {
+    expect(isAlwaysBlockedIp("64:ff9b:1::8.8.8.8")).toBe(true);
+    expect(isAlwaysBlockedIp("64:ff9b:1:abcd::8.8.8.8")).toBe(true);
   });
 });
 

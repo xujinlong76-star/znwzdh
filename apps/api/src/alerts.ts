@@ -11,6 +11,9 @@
  *    只在“URL 完全来自运维配置”时成立。
  *  - URL（含机器人 token）永不记入日志与返回的错误串，只记 kind。
  *  - 永不抛错：投递失败返回 false，Runner 本体不受影响。
+ *  - 不跟随重定向（`redirect: 'manual'`）：3xx 直接按未送达处理；自动跟随会把
+ *    机器人 token 送到重定向目标，且 302 到 169.254 即 SSRF（SEC-22，2026-12-07）。
+ *  - 响应体有界消费（64KB 上限，超限取消流）：不断开半开连接，但不无界读 body。
  *  - 超时钳制在 1s~30s：太短内网抖动误杀，太长拖住 tick（虽然调用方 fire-and-forget）。
  */
 
@@ -122,6 +125,29 @@ export class MemoryAlertDeduper implements AlertDeduper {
 const defaultDeduper = new MemoryAlertDeduper();
 
 // 单次 webhook 投递：超时可中断，2xx 才算送达，任何失败都返回 false 不抛错
+/**
+ * 有界消费响应体：读满上限即取消流。用于“只想把连接消费完、不关心内容”
+ * 的 webhook 场景，防超大响应无界读入内存（SEC-22）。
+ */
+async function drainBounded(res: Response, maxBytes: number): Promise<void> {
+  const reader = res.body?.getReader();
+  if (!reader) return;
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        break;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function postOnce(
   url: string,
   message: string,
@@ -141,9 +167,14 @@ async function postOnce(
         at: Date.now(),
       } satisfies WebhookAlertPayload),
       signal: controller.signal,
+      // 不跟随重定向：3xx 直接按未送达处理（见文件头契约）。目标虽来自运维
+      // 配置、允许内网机器人，但自动跟随会把机器人 token 送到重定向目标，
+      // 且 302 到 169.254.169.254 即 SSRF。
+      redirect: "manual",
     });
-    // 消费掉 body 再判断：不断开半开连接，且 2xx 才算送达
-    await res.arrayBuffer().catch(() => {
+    // 有界消费 body 再判断：不断开半开连接，且 2xx 才算送达；上限 64KB，
+    // 超限取消流——响应体再大也不拖住 tick / 撑爆内存。
+    await drainBounded(res, 64 * 1024).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
     });
     return res.ok;

@@ -76,12 +76,12 @@ export const ALLOWED_PROTOCOLS = new Set(['http:', 'https:'])
  *
  * 2026-11-06 深扫 P2-2：本表此前与 packages/ai/src/ssrf.ts 各维护一份，
  * 口径已漂移（40 vs 37，仅 28 共有）——同一个 URL 在两套实现里可能得到相反判定。
- * 现两侧统一为 packages/core/src/ssrf-ports.ts 的 BLOCKED_PORTS_UNION（并集 48 个）。
+ * 现两侧统一为 packages/core/src/ssrf-ports.ts 的 BLOCKED_PORTS_UNION（并集 49 个）。
  *
  * 为什么这里是**数值副本**而不是 `import from "@navhub/core"`：
  * apps/web 是 vendored 底座、不在 pnpm workspace 内，Next 构建期无法解析 @navhub/core
  * （vitest 有别名，但 next build 没有）。所以必须复制；一致性由
- * apps/web/test/ssrf-ports-drift.test.ts 守住（它会比对两侧与 core 的三方一致）。
+ * apps/web-overlay/test/ssrf-ports-drift.test.ts 守住（它会比对两侧与 core 的三方一致；执行的副本在 apps/web/test 下）。
  */
 export const BLOCKED_PORTS = new Set([
   21, 22, 23, 25, 110, 111, 135, 139, 143, 445,
@@ -131,6 +131,8 @@ function isBlockedIpv4(ip: string): boolean {
   // 同时漏掉 192.0.2.0/24（TEST-NET-1）。两处实现（core 与本镜像）保持一致。
   if (a === 192 && b === 0 && c === 0) return true      // 192.0.0.0/24 IETF 保留
   if (a === 192 && b === 0 && c === 2) return true      // 192.0.2.0/24 TEST-NET-1
+  if (a === 192 && b === 31 && c === 196) return true   // 192.31.196.0/24 AS112 sinkhole
+  if (a === 192 && b === 175 && c === 48) return true   // 192.175.48.0/24 AS112 sinkhole
   if (a === 192 && b === 88 && c === 99) return true    // 192.88.99.0/24 6to4 中继
   if (a === 198 && (b === 18 || b === 19)) return true  // 198.18.0.0/15
   if (a === 198 && b === 51 && c === 100) return true   // 198.51.100.0/24 文档
@@ -216,9 +218,15 @@ export function isBlockedIp(ip: string): boolean {
     return isBlockedIpv4(embeddedIpv4(b))
   }
   if (allZero(b, 0, 12)) return isBlockedIpv4(embeddedIpv4(b))        // ::v4（IPv4 兼容）
-  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b) {
-    return isBlockedIpv4(embeddedIpv4(b))                             // NAT64 64:ff9b::/96
+  // well-known NAT64 64:ff9b::/96：前 96 位必须完整匹配，不能只比前 32 位。
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && allZero(b, 4, 12)) {
+    return isBlockedIpv4(embeddedIpv4(b))
   }
+  // local-use NAT64 64:ff9b:1::/48：运营方可定义映射，尾部公网 IPv4 不能证明安全。
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && b[4] === 0x00 && b[5] === 0x01) return true
+  // AS112 anycast/sinkhole 特殊用途前缀（IPv6）。
+  if (b[0] === 0x26 && b[1] === 0x20 && b[2] === 0x00 && b[3] === 0x4f && b[4] === 0x80 && b[5] === 0x00) return true
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x04 && b[4] === 0x01 && b[5] === 0x12) return true
   if (b[0] === 0x20 && b[1] === 0x02) return true                      // 6to4 2002::/16
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true // Teredo
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true // 2001:db8::/32
@@ -230,7 +238,7 @@ export function isBlockedIp(ip: string): boolean {
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x10) return true
   // ORCHIDv2 2001:20::/28（RFC 7343，同上）
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x20) return true
-  if (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) return true           // fe80::/10
+  if (b[0] === 0xfe && ((b[1]! & 0xc0) === 0x80 || (b[1]! & 0xc0) === 0xc0)) return true // fe80::/10 与已废弃的站点本地 fec0::/10（与 ai isBlockedIpv6 一致，SSRF-21）
   if ((b[0]! & 0xfe) === 0xfc) return true                            // fc00::/7
   if (b[0] === 0xff) return true                                      // ff00::/8
   if (b[0] === 0x01 && b[1] === 0x00 && allZero(b, 2, 8)) return true // 100::/64 丢弃前缀
@@ -266,9 +274,11 @@ export function isAlwaysBlockedIp(ip: string): boolean {
     if (bytes[15] === 1) return false
     return isAlwaysBlockedIp(embeddedIpv4(bytes))
   }
-  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b) {
-    return isAlwaysBlockedIp(embeddedIpv4(bytes))         // NAT64
+  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && allZero(bytes, 4, 12)) {
+    return isAlwaysBlockedIp(embeddedIpv4(bytes))         // well-known NAT64 /96
   }
+  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b &&
+      bytes[4] === 0x00 && bytes[5] === 0x01) return true // local-use NAT64 /48 has operator-defined mapping
   // 6to4 / Teredo 可能封装受保护 IPv4，内网放行时也必须 fail-closed。
   if (bytes[0] === 0x20 && bytes[1] === 0x02) return true // 6to4
   if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00) return true // Teredo

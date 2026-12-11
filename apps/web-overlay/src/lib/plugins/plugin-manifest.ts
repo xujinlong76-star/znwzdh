@@ -1162,7 +1162,8 @@ export function comparePluginVersions(a: string, b: string): number {
  * 服务端安装与前端安装按钮共用同一判定，不许两边各写一套。
  */
 export function checkPluginCompat(
-  manifest: PluginManifest,
+  // 只读 compat 声明：参数收窄到 Pick，调用方不必为此凑齐完整清单
+  manifest: Pick<PluginManifest, 'compat'>,
   appVersion: string = NAVHUB_APP_VERSION,
 ): string | null {
   const required = manifest.compat?.minAppVersion

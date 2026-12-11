@@ -23,7 +23,7 @@ import {
   trendDisplay,
   type SiteDecision,
 } from '@/lib/site-decision'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types'
 
 function KitCell({
   icon,

@@ -30,11 +30,7 @@ import { useMeOverview } from '@/hooks/use-me-overview'
 import { getAnonId } from '@/lib/identity'
 import { saveSettingsPatchLocal, saveSettingsPatchToCloud, shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 import type { MeOverview } from '@/lib/me-types'
-import {
-  clearProfileSignals,
-  fetchProfileExplain,
-  type HubProfileExplain,
-} from '@/lib/navhub-api'
+import { clearProfileSignals, fetchProfileExplain, type HubProfileExplain } from '@/lib/navhub-api/history'
 import {
   normalizeUserSettings,
   readLocalUserSettings,

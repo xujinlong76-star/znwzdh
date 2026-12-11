@@ -26,6 +26,7 @@ import type {
   HubSearchResult,
   HubSite,
 } from '../src/lib/navhub-api'
+import { PLUGIN_MANIFEST_VERSION } from '../src/lib/plugins/plugin-manifest'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -91,7 +92,14 @@ function pluginItem(over: Partial<HubPluginItem> & { slug: string; name: string 
     name,
     description: `${name} 的简介`,
     version: '1.2.0',
-    manifest: {},
+    manifest: {
+      manifestVersion: PLUGIN_MANIFEST_VERSION,
+      kind: 'theme',
+      name,
+      description: `${name} 的简介`,
+      version: '1.2.0',
+      payload: {},
+    },
     source: 'seed',
     status: 'published',
     installCount: 0,

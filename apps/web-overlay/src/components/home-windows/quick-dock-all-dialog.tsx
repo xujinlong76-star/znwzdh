@@ -17,7 +17,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { safeHref } from '@/lib/safe-url'
 import { recordOfflineVisit, type RecentVisit } from '@/lib/offline-recent'
 import { getIdentity } from '@/lib/identity'
-import { reportClick } from '@/lib/navhub-api'
+import { reportClick } from '@/lib/navhub-api/search';
 import type { SpeedDialSite } from '@/lib/speed-dial-order'
 
 interface QuickDockAllDialogProps {

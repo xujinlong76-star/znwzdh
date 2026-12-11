@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { Star, UserCheck } from 'lucide-react'
-import type { HubPluginReviewsResponse } from '@/lib/navhub-api'
+import type { HubPluginReviewsResponse } from '@/lib/navhub-api/plugins';
 
 /**
  * 撰写/修改评价表单（按需加载）。

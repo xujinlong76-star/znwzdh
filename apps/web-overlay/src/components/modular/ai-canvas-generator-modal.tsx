@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { X, Sparkles, Wand2, Loader2, Check, Layers, Info } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { useOverlayBehavior } from '@/components/ui/overlay'
-import { generateAiCanvas, type HubAiCanvasGenerateResult } from '@/lib/navhub-api'
+import { generateAiCanvas, type HubAiCanvasGenerateResult } from '@/lib/navhub-api/ai';
 import { getIdentity } from '@/lib/identity'
 import { WIDGET_REGISTRY } from '@/lib/modular/registry'
 import type { ModularPageLayout } from '@/types/modular'

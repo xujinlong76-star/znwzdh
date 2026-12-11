@@ -10,7 +10,7 @@
  * 本文件只做「存/列/删 + 匿名回退」的判定；UI 在
  * components/search/wanted-actions.tsx。
  */
-import { deleteWanted, listWanted, saveWanted, type WantedSearchItem } from './navhub-api'
+import { deleteWanted, listWanted, saveWanted, type WantedSearchItem } from './navhub-api/favorites'
 
 export const WANTED_STORAGE_KEY = 'navhub.wanted.v1'
 export const WANTED_QUERY_MAX_LENGTH = 256

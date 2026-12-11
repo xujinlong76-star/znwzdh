@@ -16,7 +16,7 @@ import { categoryDisplayName, loadCategories, type HubCategory } from '@/lib/ser
 import type { FacetGroup } from '@/components/search-facet-bar'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { externalLinkRelAttr } from '@/lib/site-settings'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 import { SearchResults } from './search-results'
 
 type RankHit = { site: HubSite }

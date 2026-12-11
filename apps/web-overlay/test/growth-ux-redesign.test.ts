@@ -72,13 +72,15 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     const tablistIdx = panel.indexOf('role="tablist"')
     expect(tablistIdx).toBeGreaterThan(heroIdx)
 
-    const heatmap = read('src/components/growth/growth-heatmap.tsx')
-    expect(heatmap).toContain('const isNewUser = activeDays < 7')
+    // 深扫轮二（2026-12-10）：growth-heatmap.tsx 自 11-30 组装线起已被
+    // TodayAndTasksView 的热力区取代且零引用，旧断言只在钉死代码；断言改指
+    // 现行实现（4/16 周切换钮 + 7 列格子 + 移动端折叠），死组件已删除。
+    const heatmap = read('src/components/growth/TodayAndTasksView.tsx')
     expect(heatmap).toContain('近 4 周活跃日历')
-    expect(heatmap).toContain('展开近 16 周')
-    // 2026-11-21 移动端横滚：16 周格子需保可点尺寸，窄屏不再 w-full 压缩
-    expect(heatmap).toContain('grid-flow-col grid-rows-7 gap-1')
-    expect(heatmap).toContain('max-sm:min-w-[340px]')
+    expect(heatmap).toContain('近 16 周活跃日历')
+    expect(heatmap).toContain('data-testid="heatmap-weeks-toggle"')
+    expect(heatmap).toContain('grid grid-cols-7 gap-1.5')
+    expect(heatmap).toContain('heatmapOpenMobile')
   })
 
   // 2026-11-30 组装线：旧档案大卡的 4 胶囊 MetricHelpTip 已随重组移除；倍率 /
@@ -92,12 +94,15 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     expect(panel).toContain('focusRewardXp')
     expect(panel).toContain('倍率只放大使用类经验与专注浏览')
 
-    const tasks = read('src/components/growth/growth-tasks.tsx')
-    expect(tasks).toContain('满格一天 120 经验凑单路径说明')
-    expect(tasks).toContain('firstPendingDailyId')
-    expect(tasks).toContain('data-task-cta={variant}')
-    expect(tasks).toContain('data-chest-ready={daily.chestAvailable')
-    expect(tasks).toContain('const pinRookieTop = rookie.active && !rookieAllDone')
+    // 深扫轮二（2026-12-10）：growth-tasks.tsx 已被 TodayAndTasksView +
+    // growth-panel 宝箱区取代且零引用，旧断言（凑单路径说明/CTA variant/
+    // pinRookieTop）只在钉死代码；断言改指现行实现，死组件已删除。
+    const tasks = read('src/components/growth/TodayAndTasksView.tsx')
+    expect(tasks).toContain('今天的三件事')
+    expect(tasks).toContain('sortedDailyTasks')
+    expect(tasks).toContain('safeHref(task.href)')
+    expect(panel).toContain("data-chest-ready={daily.chestAvailable ? 'true' : 'false'}")
+    expect(panel).toContain('打开宝箱')
   })
 
   it('任务五：带语义上下文跨页跳转 + 首页微引导清理 URL + 跨页全清宝箱 Toast 原地开箱', () => {

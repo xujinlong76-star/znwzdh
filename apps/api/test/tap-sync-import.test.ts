@@ -209,9 +209,9 @@ describe("订阅源同步导入默认待审（P0-1）", () => {
 describe("订阅源同步的条数台账", () => {
   /** 每条被处理的清单都必须落到某一个去向，不许有「凭空消失」的条目 */
   function expectLedgerBalances(body: any) {
-    expect(body.importedCount + body.skippedDuplicate + body.rejectedInvalid + body.failedWrite).toBe(
-      body.processedCount,
-    );
+    expect(
+      body.importedCount + body.updatedCount + body.skippedDuplicate + body.rejectedInvalid + body.failedWrite,
+    ).toBe(body.processedCount);
     expect(body.processedCount).toBeLessThanOrEqual(body.fetchedCount);
   }
 
@@ -258,8 +258,10 @@ describe("订阅源同步的条数台账", () => {
     expect(second.tap.pluginCount).toBe(second.importedCount + second.skippedDuplicate);
     expectLedgerBalances(second);
 
-    // 落盘的订阅源记录与响应一致（列表接口读的就是这份）
-    const taps = await ctx.repo.getSystemState<any[]>("plugins:taps");
+    // 落盘的订阅源记录与响应一致（列表接口读的就是这份；P14-C2 起落 plugin_taps 表）
+    const taps = await ctx.repo.listPluginTaps();
     expect(taps.find((t) => t.id === "tap-1").pluginCount).toBe(4);
+    const listRes = await app.inject({ method: "GET", url: "/api/plugins/taps" });
+    expect(listRes.json().items.find((t: any) => t.id === "tap-1").pluginCount).toBe(4);
   });
 });

@@ -28,7 +28,7 @@ import {
 } from '@/lib/modular/declarative-layout-pack'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 
 interface PluginSpotlightDialogProps {
   open: boolean

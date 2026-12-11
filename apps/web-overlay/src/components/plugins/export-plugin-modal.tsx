@@ -11,10 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import {
-  validatePlugin,
-  publishPlugin,
-} from '@/lib/navhub-api'
+import { validatePlugin, publishPlugin } from '@/lib/navhub-api/plugins';
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { copyText } from '@/lib/clipboard'

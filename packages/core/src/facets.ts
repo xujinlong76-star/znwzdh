@@ -8,6 +8,11 @@
  * 3. 渐进式披露：支持与主分类树 (Categories) 及领域标签 (Tags) 自由交叉叠加。
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export type BuiltinFacetKey = "pricing" | "platform" | "form" | "language" | "scene";
 export type FacetKey = BuiltinFacetKey | (string & {});
 
@@ -50,11 +55,6 @@ export interface FacetGroupSummary {
  * 已标注子集（实测 4574/6640，2066 站无分面行时合计对不上）。
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export const FACET_MISSING_VALUE = "__missing";
 export const FACET_MISSING_LABEL = "未标注";

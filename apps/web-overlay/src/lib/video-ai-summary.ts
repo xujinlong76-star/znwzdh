@@ -1,5 +1,10 @@
 import type { VideoChapter } from '@/types/navigation'
 import { getBrowserStorage } from '@/lib/browser-storage'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export interface VideoAISummary {
   videoId: string
@@ -21,11 +26,6 @@ const memoryCache = new Map<string, VideoAISummary>()
  * Converts a timestamp string (HH:MM:SS or MM:SS) to total seconds.
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export function parseTimestampToSeconds(ts: string): number {
   const parts = ts.trim().split(':').map(part => parseInt(part, 10))

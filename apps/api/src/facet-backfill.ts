@@ -18,6 +18,11 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { derivePricing, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
 import type { AppContext } from "./context.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /**
  * 人工核实覆盖表：进程启动时读一次（core 零 IO，覆盖表由宿主注入）。
@@ -28,6 +33,8 @@ import type { AppContext } from "./context.ts";
  * "." 子路径。读不到/解析失败时响亮失败：绝不静默降级为空表，否则回填
  * 会把应命中覆盖表的站写成 unknown，而 fill-if-absent 会让错误值永久粘住。
  */
+
+
 function loadPricingOverrides(): PricingOverrides {
   const coreRequire = createRequire(import.meta.url);
   const coreEntry = coreRequire.resolve("@navhub/core");
@@ -98,8 +105,8 @@ export async function backfillDerivedFacets(
       );
       await ctx.repo.fillSiteFacetIfAbsent(site.id, "pricing", derived.value);
       report.filledPricing += 1;
-      report.byValue[derived.value] = (report.byValue[derived.value] ?? 0) + 1;
-      report.bySource[derived.source] += 1;
+      setOwnRecordValue(report.byValue, derived.value, ((Object.hasOwn(report.byValue, derived.value) ? report.byValue[derived.value] : undefined) ?? 0) + 1);
+      setOwnRecordValue(report.bySource, derived.source, ((Object.hasOwn(report.bySource, derived.source) ? report.bySource[derived.source] : undefined) ?? 0) + 1);
     }
     if ((facets.platform?.length ?? 0) === 0) {
       await ctx.repo.fillSiteFacetIfAbsent(site.id, "platform", "web");

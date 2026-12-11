@@ -21,14 +21,14 @@ import {
   type ExamInfo,
   type ExamNode,
 } from './exam-calendar'
-
-/** 本地存储键。改键 = 老用户的关注与勾选凭空消失，不许改。 */
-
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
+
+/** 本地存储键。改键 = 老用户的关注与勾选凭空消失，不许改。 */
+
 
 export const MY_EXAMS_STORAGE_KEY = 'navhub.my-exams.v1'
 
@@ -134,12 +134,12 @@ export function toggleNodeCheck(
 
 /** 某场考试已勾选的节点数（进度「已完成 x / y」的分子）。 */
 export function checkedCount(state: MyExamsState, exam: ExamInfo): number {
-  return (state.checked[exam.id] ?? []).length
+  return ((Object.hasOwn(state.checked, exam.id) ? state.checked[exam.id] : undefined) ?? []).length
 }
 
 /** 某场考试按开始日排序的第一个未勾选节点；全部勾完则 undefined。 */
 export function nextUncheckedNode(state: MyExamsState, exam: ExamInfo): ExamNode | undefined {
-  const done = new Set(state.checked[exam.id] ?? [])
+  const done = new Set((Object.hasOwn(state.checked, exam.id) ? state.checked[exam.id] : undefined) ?? [])
   return [...exam.nodes]
     .sort((a, b) => a.startISO.localeCompare(b.startISO))
     .find((n) => !done.has(n.label))
@@ -236,7 +236,7 @@ export function nextTodoNode(
   exam: ExamInfo,
   nowMs: number = Date.now(),
 ): ExamNode | undefined {
-  const done = new Set(state.checked[exam.id] ?? [])
+  const done = new Set((Object.hasOwn(state.checked, exam.id) ? state.checked[exam.id] : undefined) ?? [])
   return [...exam.nodes]
     .sort((a, b) => a.startISO.localeCompare(b.startISO))
     .find((n) => !done.has(n.label) && isNodeActionable(n, exam, nowMs))

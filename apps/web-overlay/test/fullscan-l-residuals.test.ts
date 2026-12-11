@@ -858,11 +858,12 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(src('src/lib/modular/diy-presets.ts')).not.toMatch(/normalizedEntropy = maxEntropy > 0 \? Number\(\(shannonEntropy \/ maxEntropy\)\.toFixed\(3\)\) : 1\.0/)
   })
 
-  it('F10 通用写侧守卫：外部键裸赋值全仓扫描，白名单外零命中', () => {
-    // 扫描 overlay/api/core 三棵源码树：变量键赋值且键表达式属外部键形态
-    // （.id/.key/.slug 等成员、*Id/key/slug 标识符、trim/toLowerCase 等）。
-    // 白名单逐条注明安全理由（闭合枚举/白名单/内部常量/数组下标），
-    // 新增裸赋值必须改 setOwnRecordValue 或在此登记理由。
+  it('N6 通用写侧守卫（反转逻辑）：变量键赋值默认命中，白名单外零命中', () => {
+    // 扫描 overlay/api/core 三棵源码树：一切变量键赋值（含 +=/++/??=/||= 等
+    // 复合赋值与多行键）默认视为命中，仅豁免：数字字面量键、引号字面量键、
+    // 纯循环下标变量（i/j/k/idx/index/n/pos）、.length-1 数组尾下标、大写根
+    // （类型索引）。白名单逐条登记闭合键域理由（枚举/数值下标/内部常量/
+    // 白名单字段/复合键），新增裸赋值必须改 setOwnRecordValue 或在此登记。
     const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
     const { join } = require('node:path') as typeof import('node:path')
     const roots: Array<[string, string]> = [
@@ -879,59 +880,159 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       }
       return out
     }
-    const assignRe = /(?<![\w.])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[([^\]\n]+)\]\s*=(?![=>])/g
-    const dangerRe = /(\.(id|key|slug|name|categoryId|entityId|clientId|examId|siteId|videoId|category|title|url|path|host|hostname|type|status|kind|field|header|code)\b|\b(id|key|slug|name|categoryId|entityId|clientId|examId|siteId|videoId|catId|resourcePath|headerName|fieldKey|facetKey|paramName|tokenKey|settingKey|widgetId|itemId|nodeId|groupId|tabId|pageId)\b|\.trim\(\)|toLowerCase\(\)|String\(|\bchar\b)/
+    const assignRe = /(?<![\w.])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[([^\]]+)\]\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/g
     const ALLOW = new Set([
-      // 闭合键域：白名单/枚举/固定字段/日期键/单字符/数组下标，__proto__ 不可达
-      'ov:app/admin/site/page.impl.tsx :: out[key]', // spec 固定设置键
-      'ov:app/api/auth/[...nextauth]/route.ts :: picked[key]', // name/email/image 白名单
-      'ov:app/api/hub/[...path]/route.ts :: headers[h]', // FORWARD_REQUEST_HEADERS 固定表
-      'ov:app/hot/hot-view.tsx :: failed[key]', // keyof typeof failed
-      'ov:components/algorithm-lab/linucb-panel.tsx :: out[ch]', // CHANNELS 固定通道
-      'ov:components/bookmark-importer-meta.ts :: groups[key]', // DedupVerdict 枚举键
-      'ov:components/modular/widget-config-modal.tsx :: defaults[s.key]', // schema 内部键
-      'ov:lib/enrich-review.ts :: selection[row.key]', // EnrichReviewKey 枚举
-      'ov:lib/growth.ts :: profile.days[key]', // 日期键 YYYY-MM-DD
-      'ov:lib/growth.ts :: profile.dayStates[key]', // 日期键
-      'ov:lib/health-sentinel.ts :: freqMap[char]', // 单字符
-      'ov:lib/import-dedup-report.ts :: groups[key]', // DedupVerdict 枚举键
-      'ov:lib/modular/diy-layout-schema.ts :: next[key]', // stripDeep 已剔危险键
-      'ov:lib/modular/use-display-mode.ts :: fields[key]', // MaskFieldKey 枚举
-      'ov:lib/personal-home-modules.ts :: features[key]', // 固定功能键
-      'ov:lib/plugins/plugin-manifest.ts :: tokens[key]', // FORBIDDEN 三键已剔除
-      'ov:lib/site-settings.ts :: features[key]', // 固定功能键
-      'ov:lib/site-settings.ts :: before[key]', // 固定功能键
-      'ov:lib/undo-stack.ts :: this.entries[this.entries.length - 1]', // 数组下标
-      'api:jobs/tasks/drama-rankings.task.ts :: errors[config.kind]', // 榜单 kind 闭合枚举
-      'api:jobs/tasks/drama-rankings.task.ts :: parsed[config.kind]',
-      'api:jobs/tasks/drama-rankings.task.ts :: listSummaries[config.kind]',
-      'api:jobs/tasks/drama-rankings.task.ts :: dateModified[config.kind]',
-      'api:openapi.ts :: schemas[key]', // 内部 schema 名
-      'api:openapi.ts :: schemas[item.name]', // 内部 schema 名
-      'core:backup-envelope.ts :: counts[key]', // 类型化载荷固定域
-      'core:health-sentinel.ts :: freqMap[char]', // 单字符
-      'core:plugin-manifest.ts :: tokens[key]', // FORBIDDEN 三键已剔除
-      'core:probe-metrics.ts :: byKind[sample.kind]', // kind 闭合枚举
-      'core:query-intent.ts :: inferredFacets[rule.facetKey]', // 内部规则表键
+      // 闭合枚举键（kind/status/verdict/bucket/channel/bp 等内部联合类型）
+      'api:client-errors.ts :: byKind[e.kind] +=',
+      'api:drama/ranking-lists.ts :: lists[kind] =',
+      'api:jobs/tasks/drama-rankings.task.ts :: dateModified[config.kind] =',
+      'api:jobs/tasks/drama-rankings.task.ts :: errors[config.kind] =',
+      'api:jobs/tasks/drama-rankings.task.ts :: listSummaries[config.kind] =',
+      'api:jobs/tasks/drama-rankings.task.ts :: parsed[config.kind] =',
+      'api:metrics.ts :: blockedByReason[reason] =',
+      'api:metrics.ts :: byOutcome[outcome] =',
+      'api:plugin-audit.ts :: brokenByReason[kind] =',
+      'api:routes/crawl-operations.ts :: aiModeration.verdicts[ai.verdict] ++',
+      'core:audit-queue.ts :: job.progress[bucket] +=',
+      'core:channels.ts :: out[c] =',
+      'core:fusion.ts :: hit.contributions[c.channel] =',
+      'core:linucb.ts :: out[channel] =',
+      'core:linucb.ts :: weights[channel] =',
+      'core:probe-metrics.ts :: byKind[sample.kind] =',
+      'core:query-intent.ts :: inferredFacets[rule.facetKey] =',
+      'ov:app/admin/plugins/page.tsx :: counts[alert.kind] +=',
+      'ov:app/admin/site/page.impl.tsx :: fileRefs.current[kind] =',
+      'ov:app/hot/hot-view.tsx :: failed[key] =',
+      'ov:components/algorithm-lab/linucb-panel.tsx :: out[ch] =',
+      'ov:components/bookmark-importer-meta.ts :: groups[key] =',
+      'ov:components/bookmark-importer.tsx :: byStatus[item.status] ++',
+      'ov:components/modular/widget-config-modal.tsx :: defaults[s.key] =',
+      'ov:components/similar-hub-client.tsx :: counts[s.scenarioGroup] +=',
+      'ov:lib/enrich-review.ts :: selection[row.key] =',
+      'ov:lib/growth.ts :: counts[k as GrowthFeature] =',
+      'ov:lib/growth.ts :: day.counts[kind] =',
+      'ov:lib/growth.ts :: profile.features[kind] =',
+      'ov:lib/import-dedup-report.ts :: counts[verdict] ++',
+      'ov:lib/import-dedup-report.ts :: groups[key] =',
+      'ov:lib/import-health-probe.ts :: counts[bucket] +=',
+      'ov:lib/linucb.ts :: out[channel] =',
+      'ov:lib/linucb.ts :: weights[channel] =',
+      'ov:lib/modular/declarative-layout-pack.ts :: nextBreakpoints[bp] =',
+      'ov:lib/modular/use-display-mode.ts :: fields[key] =',
+      'ov:lib/modular/workspace-layout-v2.ts :: nextBreakpoints[bp] =',
+      'ov:lib/modular/workspace-layout-v2.ts :: prev[bp] =',
+      'ov:lib/modular/workspace-layout-v2.ts :: previousLayout[bp] =',
+      // 数值下标/数组元素写（键为算术或索引变量，__proto__ 不可达）
+      'api:metrics.ts :: secondCounts[slot] ++',
+      'api:metrics.ts :: secondCounts[slot] =',
+      'api:metrics.ts :: secondTimestamps[slot] =',
+      'api:routes/workspaces.ts :: members[existingIdx] =',
+      'core:crdt-sync.ts :: targetCat.items[itemIdx] =',
+      'core:linucb.ts :: augmented[col] =',
+      'core:linucb.ts :: augmented[maxRow] =',
+      'core:linucb.ts :: dp[i + L] =',
+      'core:linucb.ts :: prev[i + L] =',
+      'core:linucb.ts :: pure[i + L] =',
+      'core:semantic-clustering.ts :: counts[c] =',
+      'core:semantic-clustering.ts :: targetCentroid[d] =',
+      'core:speculative-intent/hash-calc.ts :: padded[len] =',
+      'ov:app/api/videos/[id]/items/route.ts :: updatedSubs[subIndex] =',
+      'ov:app/ask/ask-view.tsx :: next[seg.index] =',
+      'ov:components/video-flashcard-deck.tsx :: copy[currentIndex] =',
+      'ov:hooks/use-favorites-folder-manager.ts :: list[target] =',
+      'ov:hooks/use-favorites-folder-manager.ts :: reordered[target] =',
+      'ov:hooks/useFavorites.ts :: merged[at] =',
+      'ov:lib/crdt-sync.ts :: targetCat.items[itemIdx] =',
+      'ov:lib/favorites-sync-outbox.ts :: list[prevIdx] =',
+      'ov:lib/favorites-sync.ts :: merged[f] =',
+      'ov:lib/lab-ldp.ts :: buckets[bucket] +=',
+      'ov:lib/linucb.ts :: augmented[col] =',
+      'ov:lib/linucb.ts :: augmented[maxRow] =',
+      'ov:lib/linucb.ts :: dp[i + L] =',
+      'ov:lib/linucb.ts :: prev[i + L] =',
+      'ov:lib/linucb.ts :: pure[i + L] =',
+      'ov:lib/modular/use-home-diy.ts :: current[digit] =',
+      'ov:lib/speculative.ts :: padded[len] =',
+      'ov:lib/ssrf-guard.ts :: bytes[i * 2 + 1] =',
+      'ov:lib/ssrf-guard.ts :: bytes[i * 2] =',
+      'ov:lib/video-danmaku-engine.ts :: this.trackLastX[bestTrack] =',
+      'ov:lib/video-harvester.ts :: worst.container[worst.index] =',
+      // 内部常量/白名单字段/固定表/复合键/日期键/单字符
+      'api:jobs/tasks/data-retention.task.ts :: tables[t.table] =',
+      'api:metrics.ts :: out[`${scope}|${metric}`] =',
+      'api:navigation-shards.ts :: out[f] =',
+      'api:openapi.ts :: paths[template] =',
+      'api:openapi.ts :: responses[status] =',
+      'api:openapi.ts :: schemas[item.name] =',
+      'api:openapi.ts :: schemas[key] =',
+      'api:routes/compare-share.ts :: projected[field] =',
+      'api:routes/plugin-presentation.ts :: base[field] =',
+      'core:backup-envelope.ts :: counts[key] =',
+      'core:diy-layout/sanitize.ts :: out[k.slice(0, 128)] =',
+      'core:health-sentinel.ts :: freqMap[char] =',
+      'core:plugin-manifest.ts :: tokens[key] =',
+      'ov:app/admin/site/page.impl.tsx :: out[key] =',
+      'ov:app/api/auth/[...nextauth]/route.ts :: picked[key] =',
+      'ov:app/api/hub/[...path]/route.ts :: headers[h] =',
+      'ov:components/similar-sites-explorer.tsx :: next[fbKey] =',
+      'ov:lib/growth.ts :: profile.dayStates[cursor] =',
+      'ov:lib/growth.ts :: profile.dayStates[key] =',
+      'ov:lib/growth.ts :: profile.days[key] =',
+      'ov:lib/growth.ts :: profile.weeks[monday] ??=',
+      'ov:lib/health-sentinel.ts :: freqMap[char] =',
+      'ov:lib/modular/diy-layout-schema.ts :: next[key] =',
+      'ov:lib/modular/diy-layout-schema.ts :: out[long] =',
+      'ov:lib/personal-home-modules.ts :: features[key] =',
+      'ov:lib/plugins/plugin-manifest.ts :: tokens[key] =',
+      'ov:lib/site-settings.ts :: before[key] =',
+      'ov:lib/site-settings.ts :: features[key] =',
+      'ov:lib/site-settings.ts :: merged[section] =',
     ])
     const hits: string[] = []
     for (const [tag, root] of roots) {
       for (const f of walk(root)) {
         const text = readFileSync(f, 'utf8')
         for (const m of text.matchAll(assignRe)) {
-          const key = m[2]!.trim()
+          const key = m[2]!.trim().replace(/\s+/g, ' ')
           if (/^[0-9]+$/.test(key)) continue
           if (/^(i|j|k|idx|index|n|pos)$/.test(key)) continue
           if (/^['"]/.test(key)) continue
           if (/^[A-Z]/.test(m[1]!)) continue
-          if (!dangerRe.test(key)) continue
+          if (/\.length\s*-\s*1/.test(key)) continue
           const rel = f.slice(root.length + 1)
-          const id = `${tag}:${rel} :: ${m[1]}[${key}]`
+          const id = `${tag}:${rel} :: ${m[1]}[${key}] ${m[3]}`
           if (!ALLOW.has(id)) hits.push(id)
         }
       }
     }
     expect(hits).toEqual([])
+  })
+
+  it('行为：概念图对 __proto__/constructor 节点不崩、未知目标如实 not-found', async () => {
+    const { buildConceptGraphFromVideos, findShortestLearningPath } = await import('../src/lib/video-concept-graph-navigator')
+    const data = {
+      navigationItems: [
+        { id: '__proto__', title: '原型类', items: [{ id: 'v1', title: '课一' }] },
+        { id: 'constructor', title: '构造类', items: [] },
+        { id: 'a', title: '甲类', items: [{ id: 'v2', title: '课二' }] },
+      ],
+    } as never
+    const topology = buildConceptGraphFromVideos(data)
+    expect(Object.hasOwn(topology.adjacencyMap, '__proto__')).toBe(true)
+    const isolated = findShortestLearningPath(topology, 'constructor', 'a')
+    expect(isolated.found).toBe(false)
+    const unknown = findShortestLearningPath(topology, 'a', '__proto__')
+    expect(unknown.found).toBe(false)
+    const degreeNode = topology.nodes.find((n) => n.id === 'constructor')
+    expect(degreeNode?.degreeCentrality).toBe(0)
+  })
+
+  it('行为：单分类/零站点 normalizedEntropy 为 0 不报完美均匀', async () => {
+    const { evaluateLayoutErgonomics } = await import('../src/lib/modular/diy-presets')
+    const single = evaluateLayoutErgonomics([{ id: 'c1', title: '单类', items: [{ id: 's1' }] }] as never)
+    expect(single.normalizedEntropy).toBe(0)
+    const empty = evaluateLayoutErgonomics([] as never)
+    expect(empty.normalizedEntropy).toBe(0)
   })
 
   it('行为：derivePinnedSites 对 __proto__ 分类不崩且保留 own 属性', async () => {

@@ -12,8 +12,15 @@
 import { createUncheckedHealth, fingerprintUrl, inspectPrivacy, type ImportBookmarkHealth } from './import-workbench'
 import { importHealthBucket, type ImportHealthBucket } from './site-health'
 import type { ImportHealthProbeResponse } from './rest-contracts.generated'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /** 体检端点（经 web 网关代理到中枢 /api/import/health-probe） */
+
+
 export const IMPORT_HEALTH_PROBE_ENDPOINT = '/api/hub/import/health-probe'
 /** 单批上限：与服务端 IMPORT_HEALTH_PROBE_MAX_ITEMS（30 条）一致 */
 export const IMPORT_HEALTH_PROBE_CHUNK_SIZE = 30
@@ -70,7 +77,7 @@ export function applyImportHealthResults(
   const next = { ...prev }
   for (const r of results) {
     const fp = fingerprintUrl(r.url) || r.url
-    next[fp] = { state: r.state, httpStatus: r.httpStatus, latencyMs: r.latencyMs, checkedAt: r.checkedAt, reason: r.reason }
+    setOwnRecordValue(next, fp, { state: r.state, httpStatus: r.httpStatus, latencyMs: r.latencyMs, checkedAt: r.checkedAt, reason: r.reason })
   }
   return next
 }

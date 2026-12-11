@@ -69,6 +69,11 @@ import {
   saveUserScenes,
   type UserSceneWorkspaceFilter,
 } from '@/lib/modular/user-scenes'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface HomeDIYToolbarProps {
   allCategoryIds: string[]
@@ -96,11 +101,6 @@ const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
  * @returns DIY 工具栏
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export function HomeDIYToolbar({
   allCategoryIds,

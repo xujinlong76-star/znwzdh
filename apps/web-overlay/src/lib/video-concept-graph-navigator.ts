@@ -7,6 +7,11 @@
 
 import type { NavigationData } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface ConceptGraphNode {
   id: string
@@ -40,11 +45,6 @@ export interface ConceptGraphTopology {
  * Builds the complete concept topology from navigation video items.
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphTopology {
   const nodesMap = new Map<string, ConceptGraphNode>()
@@ -166,7 +166,7 @@ export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphT
 
   // Calculate degree centrality
   const nodes = Array.from(nodesMap.values()).map(n => {
-    const degree = (adjacencyMap[n.id] || []).length
+    const degree = (Object.hasOwn(adjacencyMap, n.id) ? adjacencyMap[n.id] : []).length
     return {
       ...n,
       degreeCentrality: degree,
@@ -220,7 +220,7 @@ export function findShortestLearningPath(
 
     unvisited.delete(current)
 
-    const neighbors = topology.adjacencyMap[current] || []
+    const neighbors = Object.hasOwn(topology.adjacencyMap, current) ? topology.adjacencyMap[current] : []
     for (const edge of neighbors) {
       if (!unvisited.has(edge.target)) continue
       const alt = distances[current] + edge.weight
@@ -231,7 +231,7 @@ export function findShortestLearningPath(
     }
   }
 
-  if (distances[targetNodeId] === Infinity) {
+  if (!Object.hasOwn(distances, targetNodeId) || distances[targetNodeId] === Infinity) {
     return { path: [], totalWeight: Infinity, found: false }
   }
 
@@ -239,7 +239,7 @@ export function findShortestLearningPath(
   let curr: string | null = targetNodeId
   while (curr) {
     path.unshift(curr)
-    curr = previous[curr]
+    curr = Object.hasOwn(previous, curr) ? previous[curr] : null
   }
 
   return {

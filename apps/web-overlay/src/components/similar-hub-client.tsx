@@ -396,7 +396,7 @@ export function SimilarHubClient({
       commerce: 0,
     }
     for (const s of suggestions) {
-      if (s.scenarioGroup && counts[s.scenarioGroup] !== undefined) {
+      if (s.scenarioGroup && Object.hasOwn(counts, s.scenarioGroup)) {
         counts[s.scenarioGroup] += 1
       }
     }

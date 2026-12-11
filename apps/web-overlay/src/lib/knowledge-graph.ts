@@ -15,6 +15,11 @@
  * 3. 架构方案兼容性与补齐推断 (Stack Compatibility & Gap Inference)
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export interface GraphNode {
   id: string;
   name: string;
@@ -66,11 +71,6 @@ export interface StackCompatibilityReport {
 }
 
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export const PRESET_TECH_GRAPH: KnowledgeGraphData = {
   nodes: [
@@ -140,7 +140,7 @@ const TECH_ID_ALIASES: Record<string, string> = {
 function resolveGraphNode(raw: string, graph: KnowledgeGraphData): GraphNode | undefined {
   const cleaned = raw.trim().toLowerCase();
   if (!cleaned) return undefined;
-  const canonical = TECH_ID_ALIASES[cleaned] ?? cleaned;
+  const canonical = (Object.hasOwn(TECH_ID_ALIASES, cleaned) ? TECH_ID_ALIASES[cleaned] : undefined) ?? cleaned;
   for (const n of graph.nodes) {
     if (n.id.toLowerCase() === canonical || n.name.toLowerCase() === cleaned || n.name.toLowerCase() === canonical) {
       return n;

@@ -238,14 +238,20 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     useEffect(() => {
         if (!selectedVideo) return
         const tracker = createQoETracker(selectedVideo.id, activeMirror?.id || 'mirror-primary')
-        qoeLastTimeRef.current = 0
+        // 切视频后以当前进度为基线：旧视频位置不计入新视频（防一次性多计）
+        qoeLastTimeRef.current = currentTimeSecRef.current
+        let lastWallMs = Date.now()
         setQoEMetrics(tracker.getMetrics())
         const timer = setInterval(() => {
             const nowSec = currentTimeSecRef.current
+            const wallMs = Date.now()
             const deltaMs = Math.round((nowSec - qoeLastTimeRef.current) * 1000)
+            // 墙钟上限×5 覆盖 4 倍速正常推进；超上限视为快进/跳播，不计入观看时长
+            const capMs = Math.max(0, wallMs - lastWallMs) * 5 + 1000
             if (typeof document === 'undefined' || !document.hidden) {
-                if (deltaMs > 0 && deltaMs <= 10_000) tracker.recordPlaybackTick(deltaMs)
+                if (deltaMs > 0 && deltaMs <= capMs) tracker.recordPlaybackTick(deltaMs)
             }
+            lastWallMs = wallMs
             qoeLastTimeRef.current = nowSec
             setQoEMetrics(tracker.getMetrics())
         }, 3000)

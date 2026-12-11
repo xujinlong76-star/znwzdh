@@ -9,6 +9,11 @@ import { invalidateProfileThrottle, refreshUserProfile, resetUserProfile } from 
 
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /** 画像聚合窗口：与 profile-service 的 WINDOW_MS 保持一致（30 天） */
 const PROFILE_WINDOW_MS = 30 * 86_400_000;
@@ -16,11 +21,6 @@ const SIGNAL_KINDS = new Set(["click", "search", "favorite"]);
 
 // 注册画像路由：GET /api/profile 与信号上报（登录用户）
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;

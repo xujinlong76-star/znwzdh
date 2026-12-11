@@ -312,7 +312,8 @@ export function evaluateLayoutErgonomics<
   }
 
   let shannonEntropy = 0
-  let normalizedEntropy = 1.0
+  // 无样本/单分类时熵口径无从谈起，初值 0 不报「完美均匀」
+  let normalizedEntropy = 0
 
   if (totalSites > 0 && visibleCategories > 1) {
     for (const c of categoryCounts) {

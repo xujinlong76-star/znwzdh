@@ -17,6 +17,11 @@
  */
 import { CONTROLLED_FACETS, type Site } from "@navhub/core";
 import type { AppContext } from "./context.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export interface SiteDecision {
   pricing: { value: string; label: string } | null;
@@ -43,11 +48,6 @@ const PRICING_LABELS: Record<string, string> = Object.fromEntries(
 
 /** 趋势判定需要的最少巡检次数：少于此数只报当前状态，不报趋势 */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export const TREND_MIN_CHECKS = 3;
 /** 分位需要的最少分类站数 */

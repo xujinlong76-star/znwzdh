@@ -56,6 +56,11 @@ import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentity
 import { scanManifestStaticUrls } from "../ai-plugin-auditor.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
 import { sendError } from "../error-envelope.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /** 单次体检抽样上限（防滥用：一次打几百条外部请求会伤人也伤己） */
 const MAX_SAMPLE = 100
@@ -84,11 +89,6 @@ const URL_HEALTH_JOBS_MAX_LIMIT = 100
 
 /** page/limit 分页：page 从 1 开始；非法值钳制为默认值，不 400（与 parsePagination 同口径） */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 function parseJobsPage(query: unknown): { page: number; limit: number } {
   const q = (query && typeof query === "object" ? query : {}) as Record<string, unknown>

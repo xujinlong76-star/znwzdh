@@ -5,6 +5,11 @@ import { auditVideoSeoReadiness, enrichVideoItemSeo, submitUrlsToIndexNow } from
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import type { NavigationSubItem } from '@/types/navigation'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
@@ -12,6 +17,7 @@ import type { NavigationSubItem } from '@/types/navigation'
  * GET /api/videos/seo-index
  * 返回全库视频的 SEO 收录就绪度审计报告、多平台分布统计与可索引落地页清单
  */
+
 export async function GET() {
   try {
     const authCheck = await verifyAdminSession()
@@ -29,14 +35,14 @@ export async function GET() {
         items.push(enriched)
         // 无 videoConfig.type 计 unknown，不默认算 B 站（审计数字须真实）
         const p = enriched.videoConfig?.type || 'unknown'
-        platformCounts[p] = (platformCounts[p] || 0) + 1
+        setOwnRecordValue(platformCounts, p, ((Object.hasOwn(platformCounts, p) ? platformCounts[p] : undefined) || 0) + 1)
       }
       for (const sub of cat.subCategories || []) {
         for (const it of sub.items || []) {
           const enriched = enrichVideoItemSeo(it, `${cat.title} ${sub.title}`)
           items.push(enriched)
           const p = enriched.videoConfig?.type || 'unknown'
-          platformCounts[p] = (platformCounts[p] || 0) + 1
+          setOwnRecordValue(platformCounts, p, ((Object.hasOwn(platformCounts, p) ? platformCounts[p] : undefined) || 0) + 1)
         }
       }
     }

@@ -2,6 +2,8 @@ import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types
 import { chapterStartSec } from '@/types/navigation'
 
 // 解析章节秒数：time 字段合法用它，否则用章节起始秒
+
+
 function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   if (typeof ch.time === 'number' && Number.isFinite(ch.time)) return Math.max(0, Math.floor(ch.time))
   return chapterStartSec(ch)
@@ -60,6 +62,11 @@ export function formatIso8601Duration(durationSec?: number): string | undefined 
 }
 
 import { buildVideoEmbedUrlForSeo } from './video-embed-url'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export { buildVideoEmbedUrlForSeo }
 
 /**
@@ -578,7 +585,7 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
     totalVideos++
     const cfg = item.videoConfig
     const platform = cfg.type || 'custom'
-    platformBreakdown[platform] = (platformBreakdown[platform] || 0) + 1
+    setOwnRecordValue(platformBreakdown, platform, ((Object.hasOwn(platformBreakdown, platform) ? platformBreakdown[platform] : undefined) || 0) + 1)
 
     if (item.enabled === false || cfg.healthStatus === 'broken') {
       excludedBrokenOrDisabled++

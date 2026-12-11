@@ -20,6 +20,11 @@
  * 2 个月算次年远期；与 calendar.ts 的 resolveYear 同一规则。
  */
 import crypto from "node:crypto";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 // ============================================================================
 // 1. 目标统一模型
 // ============================================================================
@@ -140,6 +145,8 @@ export interface CleaningReport {
 // ============================================================================
 // 4. 字典与基础解析工具（唯一实现，前端不得自带副本）
 // ============================================================================
+
+
 
 export const GENRE_ALIAS_MAP: Record<string, string> = {
   恋爱: '爱情',
@@ -589,7 +596,7 @@ export function adaptAndCleanDramas(params: {
     if (d.monetization === 'unknown') missingMonetizationCount++;
     if (d.genres.length === 0) missingGenresCount++;
     for (const g of d.genres) {
-      genreCounts[g] = (genreCounts[g] ?? 0) + 1;
+      setOwnRecordValue(genreCounts, g, ((Object.hasOwn(genreCounts, g) ? genreCounts[g] : undefined) ?? 0) + 1);
     }
   }
 

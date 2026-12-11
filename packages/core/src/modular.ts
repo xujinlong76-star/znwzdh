@@ -4,6 +4,11 @@
 
 import { z } from 'zod'
 import { validateAndCleanPluginManifest, type PluginManifestValidation } from './plugin-manifest.ts'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export type WidgetCategory = 'tools' | 'efficiency' | 'analytics' | 'content' | 'ai'
 
@@ -55,11 +60,6 @@ export interface ModularPresetTemplateData {
  * 的键必须与这里一一对应，API 侧的合法类型、AI 规划提示词都由这里派生。
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export const BUILTIN_WIDGET_CATALOG: Record<string, ModularWidgetMeta> = {
   'clock-pomodoro': {

@@ -39,6 +39,11 @@ import {
 import { getPersonalizedRecommendations } from '@/lib/video-recommendation'
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface VideoContentProps {
     navigationData: NavigationData
@@ -66,11 +71,6 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
  * @returns 视频内容页
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
@@ -1501,7 +1501,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                     }}
                                                     className="text-xs text-primary hover:text-primary/90 font-medium inline-flex items-center gap-1 transition-colors px-2.5 py-1 rounded-md bg-primary/10 hover:bg-primary/15 border border-primary/20"
                                                 >
-                                                    {category.subCategories.every(s => expandedSubCats[s.id]) ? (
+                                                    {category.subCategories.every(s => Object.hasOwn(expandedSubCats, s.id) && expandedSubCats[s.id]) ? (
                                                         <>
                                                             <ChevronUp className="w-3.5 h-3.5" />
                                                             <span>全部收起</span>
@@ -1565,7 +1565,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                     allSubItems = sortVideoItems(allSubItems)
                                                 }
                                                 const totalSubCount = subCategory.totalCount ?? allSubItems.length
-                                                const isExpanded = !!expandedSubCats[subCategory.id] || activeSubCategoryId === subCategory.id
+                                                const isExpanded = !!(Object.hasOwn(expandedSubCats, subCategory.id) && expandedSubCats[subCategory.id]) || activeSubCategoryId === subCategory.id
                                                 const displayedItems = isExpanded || allSubItems.length <= INITIAL_VISIBLE_PER_SUBCAT
                                                     ? allSubItems
                                                     : allSubItems.slice(0, INITIAL_VISIBLE_PER_SUBCAT)
@@ -1652,7 +1652,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                             if (sortOrder !== 'default') {
                                                 allCatItems = sortVideoItems(allCatItems)
                                             }
-                                            const isCatExpanded = !!expandedSubCats[category.id]
+                                            const isCatExpanded = !!(Object.hasOwn(expandedSubCats, category.id) && expandedSubCats[category.id])
                                             const displayedCatItems = isCatExpanded || allCatItems.length <= INITIAL_VISIBLE_PER_SUBCAT
                                                 ? allCatItems
                                                 : allCatItems.slice(0, INITIAL_VISIBLE_PER_SUBCAT)

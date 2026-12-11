@@ -16,6 +16,11 @@ import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filte
 import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
 import type { SiteCardSignal } from '@/lib/site-signals'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /**
  * 全站站点目录（`/sites`）的服务端取数与主体视图，由第 1 页与 `/sites/p/{n}` 共用。
@@ -39,11 +44,6 @@ import type { SiteCardSignal } from '@/lib/site-signals'
  * 本地投影，不改契约、不改 HubSite 定义，条数不变（totalSites 仍用 all.length）。
  */
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
 
 function projectSearchableSites(all: HubSite[]): SearchableSite[] {
   return all.map((site) => ({

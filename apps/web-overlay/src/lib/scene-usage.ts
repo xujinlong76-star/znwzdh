@@ -87,7 +87,7 @@ export function recordSceneUse(id: string, storage: Storage | null = defaultStor
  */
 export function orderScenesByUsage<T extends SceneLike>(scenes: readonly T[], usage: SceneUsage): T[] {
   return scenes
-    .map((scene, index) => ({ scene, index, count: usage[scene.id] ?? 0 }))
+    .map((scene, index) => ({ scene, index, count: (Object.hasOwn(usage, scene.id) ? usage[scene.id] : undefined) ?? 0 }))
     .sort((a, b) => b.count - a.count || a.index - b.index)
     .map((entry) => entry.scene)
 }

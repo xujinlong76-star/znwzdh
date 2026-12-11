@@ -68,6 +68,11 @@ import {
   seasonCalendar,
   todayKey,
 } from './growth-lazy'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export {
   AI_CHAT_USED_EVENT,
@@ -101,6 +106,8 @@ export type GrowthFeature =
   | 'favorite_add'
   | 'watchlist_progress'
   | 'brief_read'
+
+
 
 export const FEATURE_META: Record<GrowthFeature, { title: string; desc: string; href: string }> = {
   ai_find: { title: 'AI 智能找站', desc: '在首页用一句话描述想找的网站', href: '/' },
@@ -641,23 +648,23 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   const isV1 = p.v !== 2
   const days: Record<string, GrowthDay> = {}
   if (p.days && typeof p.days === 'object' && !Array.isArray(p.days)) {
-    for (const [k, v] of Object.entries(p.days as Record<string, unknown>)) days[k] = parseDay(v)
+    for (const [k, v] of Object.entries(p.days as Record<string, unknown>)) setOwnRecordValue(days, k, parseDay(v))
   }
   const features: GrowthProfile['features'] = {}
   if (p.features && typeof p.features === 'object' && !Array.isArray(p.features)) {
     for (const [k, v] of Object.entries(p.features as Record<string, unknown>)) {
       const f = v as { count?: unknown; firstDate?: unknown }
-      features[k as GrowthFeature] = {
+      setOwnRecordValue(features as Record<string, { count: number; firstDate: string }>, k, {
         count: num(f?.count),
         firstDate: typeof f?.firstDate === 'string' ? f.firstDate : growthDayKey(now),
-      }
+      })
     }
   }
   const weeks: GrowthProfile['weeks'] = {}
   if (p.weeks && typeof p.weeks === 'object' && !Array.isArray(p.weeks)) {
     for (const [k, v] of Object.entries(p.weeks as Record<string, unknown>)) {
       const w = v as { granted?: unknown }
-      weeks[k] = { granted: strArr(w?.granted) }
+      setOwnRecordValue(weeks, k, { granted: strArr(w?.granted) })
     }
   }
   const seasonHistory: SeasonFootprint[] = []

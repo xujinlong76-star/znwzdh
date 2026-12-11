@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T19:33:17.718Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T20:00:48.334Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 203 | 193 | 7 |
 | `e2e` | 73 | 64 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 45 | 45 | 0 |
 | `packages/core` | 209 | 209 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 251 | 251 | 0 |
+| `packages/store` | 252 | 252 | 0 |
 | `scripts` | 364 | 363 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11809** | **5137** | **6671** |
+| **合计** | **11818** | **5144** | **6671** |
 
 ## `根级文件`
 
@@ -127,7 +127,7 @@
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
 | `apps/api/src/config.ts` | 923 |
-| `apps/api/src/context.ts` | 259 |
+| `apps/api/src/context.ts` | 269 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 274 |
@@ -461,9 +461,9 @@
 | `apps/api/test/fixtures/hotlist/toutiao.json` | 353 |
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
-| `apps/api/test/fixtures/unbound-read-routes.txt` | 342 |
+| `apps/api/test/fixtures/unbound-read-routes.txt` | 341 |
 | `apps/api/test/fixtures/unbound-write-routes.txt` | 124 |
-| `apps/api/test/fixtures/unverified-write-bindings.txt` | 134 |
+| `apps/api/test/fixtures/unverified-write-bindings.txt` | 133 |
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/healing-proposals.test.ts` | 681 |
@@ -582,7 +582,7 @@
 | `apps/api/test/recipes-validation.test.ts` | 191 |
 | `apps/api/test/request-id-correlation.test.ts` | 95 |
 | `apps/api/test/response-cache-headers.test.ts` | 261 |
-| `apps/api/test/response-contracts.test.ts` | 1500 |
+| `apps/api/test/response-contracts.test.ts` | 1511 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/route-policy.test.ts` | 527 |
 | `apps/api/test/route-scope-gate.test.ts` | 89 |
@@ -2791,7 +2791,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 84 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 98 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4532 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4574 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4191,8 +4191,12 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
 | `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
@@ -4246,6 +4250,8 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
+| `docs/wiki/09-run-and-test.md` | 466 |
+| `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
@@ -4462,13 +4468,13 @@
 | `packages/core/src/ranking.ts` | 138 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
-| `packages/core/src/rest-responses/bindings.ts` | 425 |
+| `packages/core/src/rest-responses/bindings.ts` | 426 |
 | `packages/core/src/rest-responses/collections.ts` | 51 |
 | `packages/core/src/rest-responses/favorites.ts` | 346 |
 | `packages/core/src/rest-responses/me.ts` | 510 |
 | `packages/core/src/rest-responses/misc.ts` | 317 |
 | `packages/core/src/rest-responses/notifications.ts` | 76 |
-| `packages/core/src/rest-responses/ops.ts` | 149 |
+| `packages/core/src/rest-responses/ops.ts` | 189 |
 | `packages/core/src/rest-responses/plugin-lifecycle.ts` | 221 |
 | `packages/core/src/rest-responses/plugin-market.ts` | 169 |
 | `packages/core/src/rest-responses/public-read.ts` | 93 |
@@ -4690,11 +4696,11 @@
 | `packages/store/src/repository/crawl-sources.ts` | 80 |
 | `packages/store/src/repository/crawl-tasks.ts` | 316 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
-| `packages/store/src/repository/dashboard.ts` | 303 |
+| `packages/store/src/repository/dashboard.ts` | 304 |
 | `packages/store/src/repository/dialect.ts` | 745 |
 | `packages/store/src/repository/discovery-candidates.ts` | 225 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
-| `packages/store/src/repository/embeddings.ts` | 206 |
+| `packages/store/src/repository/embeddings.ts` | 207 |
 | `packages/store/src/repository/events.ts` | 628 |
 | `packages/store/src/repository/exam-follows.ts` | 180 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
@@ -4757,9 +4763,9 @@
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
-| `packages/store/src/vector/pgvector.ts` | 127 |
+| `packages/store/src/vector/pgvector.ts` | 283 |
 | `packages/store/src/vector/sqlite-vec.ts` | 248 |
-| `packages/store/src/vector/types.ts` | 136 |
+| `packages/store/src/vector/types.ts` | 155 |
 | `packages/store/test/audit-resilience.test.ts` | 68 |
 | `packages/store/test/auth-accounts.test.ts` | 349 |
 | `packages/store/test/auth-tokens-behavior.test.ts` | 143 |
@@ -4826,7 +4832,8 @@
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 99 |
 | `packages/store/test/pg-suite-entry.test.ts` | 62 |
-| `packages/store/test/pgvector-store.test.ts` | 113 |
+| `packages/store/test/pg-vector-rehydrate.e2e.test.ts` | 214 |
+| `packages/store/test/pgvector-store.test.ts` | 245 |
 | `packages/store/test/plugin-category-orphan-cleanup.test.ts` | 55 |
 | `packages/store/test/plugin-embeddings.test.ts` | 127 |
 | `packages/store/test/plugin-install-count-atomicity.test.ts` | 147 |
@@ -5202,7 +5209,7 @@
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
 | `scripts/run-e2e-batches.mjs` | 76 |
-| `scripts/run-pg-suite.mjs` | 200 |
+| `scripts/run-pg-suite.mjs` | 201 |
 | `scripts/run-responsive.mjs` | 35 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |

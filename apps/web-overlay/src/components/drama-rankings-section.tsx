@@ -46,11 +46,12 @@ type RankingKind = (typeof TABS)[number]["kind"];
 /** 一行的副数字：只拼快照里有的，缺失的跳过、不凑数。 */
 function secondaryText(drama: UnifiedDrama): string {
   const parts: string[] = [];
+  // chart.favorites/likes 在统一快照里是万单位（榜单原值），展示须补「万」
   if (drama.chart?.favorites !== undefined && drama.chart.favorites !== null) {
-    parts.push(`${drama.chart.favorites}收藏`);
+    parts.push(`${drama.chart.favorites}万收藏`);
   }
   if (drama.chart?.likes !== undefined && drama.chart.likes !== null) {
-    parts.push(`${drama.chart.likes}次点赞`);
+    parts.push(`${drama.chart.likes}万次点赞`);
   }
   if (drama.totalEpisodes !== undefined && drama.totalEpisodes !== null) {
     parts.push(`共 ${drama.totalEpisodes} 集`);
@@ -80,7 +81,7 @@ function RankingRow({
   const mainMetric =
     kind === "favorites"
       ? drama.chart?.favorites !== undefined && drama.chart.favorites !== null
-        ? `${drama.chart.favorites}${metricLabel}`
+        ? `${drama.chart.favorites}万${metricLabel}`
         : "收藏未公布"
       : drama.chart
         ? `${formatDramaMetricValue(drama.chart.metricValue)}${metricLabel}`

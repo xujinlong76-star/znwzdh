@@ -6,9 +6,9 @@
  * jobs.ts 的再导出拿到这些符号，口径不变。
  */
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "drama_unified_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "drama_unified_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate"];
 
 /** 单个任务种类的调度策略：cron 声明、执行预算与 PG 并发上限。 */
 export interface JobSchedulePolicy {
@@ -83,6 +83,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   drama_update_check: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
+  drama_unified_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
   /**
    * 官方种子同步 / 订阅源同步：**手动触发，绝不自动调度**。

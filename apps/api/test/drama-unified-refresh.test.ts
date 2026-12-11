@@ -1,0 +1,262 @@
+/**
+ * 短剧统一快照自动刷新（M1）守卫。
+ *
+ * 背景：/drama 只读 data/dist/dramas.unified.json，但此前只有手工 CLI
+ * （exportDramaSnapshots + adaptDramas）能重生成它；每日的
+ * drama_calendar_refresh / drama_rankings_refresh 只更新 DB 快照，
+ * 页面数据因此停在 2026-11-30。drama_unified_refresh 必须把两路
+ * DB 快照 + 热门剧静态文件重新清洗成统一快照并原子落盘。
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadConfig } from "../src/config.ts";
+import { createContext, type AppContext } from "../src/context.ts";
+import {
+  DRAMA_CALENDAR_SNAPSHOT_KEY,
+  type DramaCalendarSnapshot,
+} from "../src/drama/calendar.ts";
+import {
+  DRAMA_RANKINGS_SNAPSHOT_KEY,
+  RANKING_LISTS,
+  type DramaRankingsSnapshot,
+  type RankingEntry,
+  type RankingListKind,
+} from "../src/drama/ranking-lists.ts";
+import { handleDramaUnifiedRefresh } from "../src/jobs/tasks/drama-unified.task.ts";
+import { DEFAULT_CRON_SCHEDULES, JOB_KINDS } from "../src/jobs.ts";
+import { DEFAULT_SCHEDULES } from "../src/jobs/schedules.ts";
+
+/** 2026-12-11 01:30 上海时间（UTC 仍是 12-10，snapshotDate 必须按上海日）。 */
+const NOW = Date.parse("2026-12-10T17:30:00Z");
+
+function rankingEntry(overrides: Partial<RankingEntry> & { title: string }): RankingEntry {
+  return {
+    rank: 1,
+    key: overrides.title.trim().toLowerCase(),
+    detailUrl: "https://www.soduanju.com/duanju/test.html",
+    metric: null,
+    metricLabel: null,
+    rating: null,
+    favorites: null,
+    shares: null,
+    likes: null,
+    totalEpisodes: null,
+    genre: null,
+    actors: [],
+    ...overrides,
+  };
+}
+
+function rankingsSnapshot(): DramaRankingsSnapshot {
+  const lists = {} as DramaRankingsSnapshot["lists"];
+  for (const config of RANKING_LISTS) {
+    lists[config.kind] = {
+      kind: config.kind,
+      label: config.label,
+      sourceUrl: config.url,
+      sourceName: config.sourceName,
+      fetchedAt: NOW,
+      sourceDateModified: null,
+      entries: [],
+      droppedTitles: 0,
+      lastError: null,
+      lastOkAt: NOW,
+    };
+  }
+  lists.rebo.entries = [
+    rankingEntry({
+      title: "榜单新剧",
+      metric: 1234,
+      metricLabel: "热度",
+      favorites: 56,
+      likes: 78,
+      totalEpisodes: 60,
+      genre: "甜宠",
+    }),
+  ];
+  return { version: 1, source: "soduanju-rankings", fetchedAt: NOW, lists };
+}
+
+function calendarSnapshot(): DramaCalendarSnapshot {
+  return {
+    version: 1,
+    source: "soduanju-yuyue",
+    sourceUrl: "https://www.soduanju.com/paihang/yuyue.html",
+    sourceName: "搜短剧预约榜",
+    fetchedAt: NOW,
+    sourceDateModified: null,
+    entries: [
+      {
+        title: "日历新剧",
+        key: "日历新剧",
+        dateKind: "day",
+        month: 12,
+        year: 2026,
+        day: 15,
+        premiereDate: "2026-12-15",
+        reservations: 12.3,
+        rawLabel: "预计12月15日上线",
+      },
+      {
+        title: "超期未播剧",
+        key: "超期未播剧",
+        dateKind: "day",
+        month: 12,
+        year: 2026,
+        day: 1,
+        premiereDate: "2026-12-01",
+        reservations: 3.2,
+        rawLabel: "预计12月1日上线",
+      },
+    ],
+    changes: [],
+    dropped: [],
+    lastError: null,
+    lastOkAt: NOW,
+  };
+}
+
+describe("drama_unified_refresh", () => {
+  let dir: string;
+  let ctx: AppContext;
+  let outputPath: string;
+  let featuredPath: string;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "navhub-drama-unified-"));
+    outputPath = join(dir, "dist", "dramas.unified.json");
+    featuredPath = join(dir, "drama-featured.json");
+    writeFileSync(
+      featuredPath,
+      JSON.stringify({
+        dramas: [
+          {
+            title: "热门精选剧",
+            platformSiteId: "hongguo",
+            platformTitle: "红果短剧",
+            url: "https://example.com/drama/hot",
+            linkNote: "剧目页",
+            episodesKnown: 20,
+            totalEpisodes: 80,
+            genres: ["古装"],
+            check: { kind: "none", reason: "测试夹具" },
+          },
+        ],
+      }),
+      "utf8",
+    );
+    const config = loadConfig({
+      mode: "lite",
+      sqlitePath: join(dir, "drama-unified.db"),
+      embedding: {
+        model: "Xenova/bge-small-zh-v1.5",
+        endpoint: "https://hf-mirror.com",
+        dtype: "q8",
+        cacheDir: join(dir, "models"),
+        dim: 512,
+        enabled: false,
+      },
+      llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
+      fetch: {
+        timeoutMs: 2000,
+        maxBytes: 262144,
+        maxRedirects: 2,
+        allowPrivateNetworks: false,
+        userAgent: "NavHubTest/0.1",
+      },
+      corsOrigins: ["*"],
+    });
+    ctx = await createContext(config);
+  });
+
+  afterAll(async () => {
+    await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("任务种类已登记为每日排期", () => {
+    expect(JOB_KINDS).toContain("drama_unified_refresh");
+    expect(DEFAULT_SCHEDULES.drama_unified_refresh.cron).toBe("DAILY");
+    expect(
+      DEFAULT_CRON_SCHEDULES.filter((s) => s.kind === "drama_unified_refresh"),
+    ).toEqual([{ kind: "drama_unified_refresh", intervalMs: 86_400_000 }]);
+  });
+
+  it("快照尚未就绪时不写空文件、不覆盖现有统一快照", async () => {
+    writeFileSync(join(dir, "sentinel.txt"), "keep", "utf8");
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath,
+      featuredPath,
+    });
+    expect(summary.ok).toBe(false);
+    expect(summary.error).toContain("快照尚未就绪");
+    expect(existsSync(outputPath)).toBe(false);
+  });
+
+  it("由 DB 快照 + 热门剧重生成统一快照并记事件", async () => {
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, rankingsSnapshot());
+
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath,
+      featuredPath,
+    });
+
+    expect(summary.ok).toBe(true);
+    expect(summary.snapshotDate).toBe("2026-12-11");
+    expect(summary.total).toBe(4);
+    expect(summary.rawCounts).toEqual({ charts: 1, calendar: 2, hot: 1 });
+    expect(summary.outputPath).toBe(outputPath);
+
+    const parsed = JSON.parse(readFileSync(outputPath, "utf8")) as {
+      snapshotDate: string;
+      total: number;
+      items: Array<Record<string, unknown>>;
+    };
+    expect(parsed.snapshotDate).toBe("2026-12-11");
+    expect(parsed.total).toBe(4);
+    const byTitle = new Map(parsed.items.map((item) => [item.title, item]));
+    expect(byTitle.get("榜单新剧")).toMatchObject({
+      totalEpisodes: 60,
+      genres: ["爱情"],
+      // metricValue 为绝对值；favorites/likes 沿用榜单万单位（见 raw-inputs 注释）
+      chart: { rank: 1, metricType: "heat", metricValue: 12340000, favorites: 56, likes: 78 },
+    });
+    expect(byTitle.get("日历新剧")).toMatchObject({
+      schedule: { status: "upcoming", releaseDate: "2026-12-15", expectedMonth: "2026-12" },
+    });
+    expect(byTitle.get("超期未播剧")).toMatchObject({
+      schedule: { status: "delayed", releaseDate: "2026-12-01", expectedMonth: "2026-12" },
+    });
+    expect(byTitle.get("热门精选剧")).toMatchObject({
+      platforms: ["红果"],
+      totalEpisodes: 80,
+      genres: ["古风"],
+      externalUrl: "https://example.com/drama/hot",
+    });
+
+    const rows = await ctx.repo.raw(
+      "SELECT meta FROM events WHERE kind =? ORDER BY id DESC LIMIT 1",
+      ["drama_unified_refresh"],
+    );
+    expect(rows.length).toBe(1);
+    expect(JSON.parse(String(rows[0]?.meta))).toMatchObject({ ok: true, total: 4 });
+  });
+
+  it("停机信号下不覆盖已生成的统一快照", async () => {
+    const before = readFileSync(outputPath, "utf8");
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW + 86_400_000,
+      outputPath,
+      featuredPath,
+      run: { shouldStop: () => true } as never,
+    });
+    expect(summary.ok).toBe(false);
+    expect(summary.error).toContain("停机中止");
+    expect(readFileSync(outputPath, "utf8")).toBe(before);
+  });
+});

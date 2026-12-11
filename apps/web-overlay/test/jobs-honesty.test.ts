@@ -130,7 +130,7 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     "health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing",
     "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance",
     "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief",
-    "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh",
+    "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "drama_unified_refresh",
     "plugin_url_health", "mcp_audit_reconciliation", "favorite_ask_backfill", "screenshot_capture",
   ] as const;
 
@@ -142,10 +142,10 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     return [...body.matchAll(/^  ([a-z_]+): \{$/gm)].map((m) => m[1]);
   }
 
-  it("22 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
+  it("23 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
     const keys = kindEntries();
     expect(keys).toEqual([...EXPECTED_KINDS]);
-    expect(keys).toHaveLength(22);
+    expect(keys).toHaveLength(23);
   });
 
   it("backup_restore 不裸入队，改走冷备恢复向导", () => {

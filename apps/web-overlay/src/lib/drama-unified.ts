@@ -38,7 +38,9 @@ export interface UnifiedDrama {
     metricValue: number;
     /** 历史峰值标记：原始 metric 文本含“最高热度”时为 true（见 scripts/adaptDramas.ts）。 */
     isPeakMetric?: boolean;
+    /** 收藏数，万单位（与 metricValue 的绝对值口径不同，展示时补「万」）。 */
     favorites?: number;
+    /** 点赞数，万单位（同 favorites）。 */
     likes?: number;
   };
   schedule?: {

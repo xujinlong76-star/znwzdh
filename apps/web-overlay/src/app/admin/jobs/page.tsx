@@ -163,6 +163,11 @@ const KIND_CONFIG: Record<
     desc: '刷新剧集热度榜单与排名',
     icon: Zap,
   },
+  drama_unified_refresh: {
+    label: '剧集统一快照',
+    desc: '由日历与榜单快照重生成短剧页统一数据',
+    icon: RefreshCw,
+  },
   plugin_url_health: {
     label: '插件链接健康',
     desc: '巡检插件官网与下载链接的可用性',

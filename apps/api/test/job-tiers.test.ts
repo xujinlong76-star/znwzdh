@@ -153,6 +153,7 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
     "drama_update_check",
     "drama_calendar_refresh",
     "drama_rankings_refresh",
+    "drama_unified_refresh",
     "plugin_url_health",
     "mcp_audit_reconciliation",
     "screenshot_capture",

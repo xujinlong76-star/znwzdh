@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { toPgSql } from "./repository/dialect.ts";
 import type { DbRow, Dialect, PgRunner, SqliteRunner } from "./driver.ts";
+import { JOBS_DEDUPE_COLUMN_ALTER, JOBS_INDEX_STATEMENTS } from "./migrations/jobs-indexes.ts";
 
 /**
  * 迁移函数实际需要的 PG 句柄面：连接池与独占 client 都满足
@@ -99,6 +100,7 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   { table: "jobs", column: "duration_ms", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   // 执行代次 fencing：回收后重新认领会换 token，旧执行体不能再心跳或覆盖终态。
   { table: "jobs", column: "run_token", sqlite: "TEXT", pg: "TEXT" },
+  JOBS_DEDUPE_COLUMN_ALTER,
   { table: "categories", column: "source", sqlite: "TEXT", pg: "TEXT" },
   // 类目 URL 标识（/category/{slug}）。可空：历史行由 migrateCategorySlugs 回填，
   // 回填失败时读路径退回 id，不影响可用性。
@@ -1032,11 +1034,7 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     "CREATE INDEX IF NOT EXISTS plugins_owner_identity_idx ON plugins(owner_identity)",
     "CREATE INDEX IF NOT EXISTS health_checks_checked_idx ON health_checks(checked_at)",
     "CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC)",
-    // 任务历史翻页（P1-7）：GET /api/jobs 的 ORDER BY created_at DESC, id DESC
-    // 此前没有匹配索引，全表读 + 临时排序；两个键与排序逐列同向，可顺序扫描到
-    // LIMIT/OFFSET 即停。带 status 的查询走复合索引，避免先按时间扫再丢弃非目标状态。
-    "CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC)",
-    "CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC)",
+    ...JOBS_INDEX_STATEMENTS,
     "CREATE INDEX IF NOT EXISTS collection_items_site_idx ON collection_items(site_id)",
     "CREATE UNIQUE INDEX IF NOT EXISTS site_tags_unique_idx ON site_tags(site_id, tag_id)",
     // 用户中心设置（画像开关 / 收藏信号清理水位）：旧库补齐，新库由 driver.ts DDL 建

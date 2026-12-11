@@ -26,11 +26,11 @@
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
-| `packages/mcp` | 31 | 31 | 0 |
+| `packages/mcp` | 32 | 32 | 0 |
 | `packages/store` | 235 | 235 | 0 |
 | `scripts` | 362 | 361 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11769** | **5097** | **6671** |
 
 ## `根级文件`
 
@@ -4593,7 +4593,7 @@
 | `packages/mcp/src/handlers/favorites-retrieval.ts` | 408 |
 | `packages/mcp/src/handlers/jobs.ts` | 39 |
 | `packages/mcp/src/handlers/plugins.ts` | 210 |
-| `packages/mcp/src/handlers/shared.ts` | 215 |
+| `packages/mcp/src/handlers/shared.ts` | 222 |
 | `packages/mcp/src/handlers/sites.ts` | 371 |
 | `packages/mcp/src/handlers/state-sync.ts` | 122 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |
@@ -4604,6 +4604,7 @@
 | `packages/mcp/test/favorites-search.test.ts` | 240 |
 | `packages/mcp/test/hotlist-brief-tools.test.ts` | 112 |
 | `packages/mcp/test/http-body-encoding.test.ts` | 88 |
+| `packages/mcp/test/idempotency-compute-guard.test.ts` | 105 |
 | `packages/mcp/test/idempotency-handler-phases.test.ts` | 213 |
 | `packages/mcp/test/list-facets-tool.test.ts` | 68 |
 | `packages/mcp/test/mcp-egress-gates.test.ts` | 244 |

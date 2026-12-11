@@ -4330,7 +4330,7 @@
 | `packages/ai/src/embedding.ts` | 393 |
 | `packages/ai/src/enrich.ts` | 744 |
 | `packages/ai/src/index.ts` | 10 |
-| `packages/ai/src/llm.ts` | 1488 |
+| `packages/ai/src/llm.ts` | 1494 |
 | `packages/ai/src/mail.ts` | 231 |
 | `packages/ai/src/metadata.ts` | 129 |
 | `packages/ai/src/moderation.ts` | 269 |
@@ -4352,7 +4352,7 @@
 | `packages/ai/test/llm-response-limits.test.ts` | 140 |
 | `packages/ai/test/llm-thinking-timeout.test.ts` | 167 |
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
-| `packages/ai/test/llm.test.ts` | 513 |
+| `packages/ai/test/llm.test.ts` | 525 |
 | `packages/ai/test/mail.test.ts` | 340 |
 | `packages/ai/test/metadata-entities.test.ts` | 76 |
 | `packages/ai/test/moderation.test.ts` | 258 |

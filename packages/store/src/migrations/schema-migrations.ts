@@ -507,6 +507,23 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     checksum: "v1_category_tree_restructure",
   },
   {
+    // DS-01（R3-18）：20261202_category_tree_restructure 在 #480 里被原地追加了
+    // 47 叶搬移，版本号与 checksum 都没变；2026-12-02→12-07 间建库/升级的存量库
+    // 已把旧版本记为 applied，runVersionedMigrations 只按版本判重，搬叶步骤在
+    // 这些库上永远不会再跑，DP-05 在存量库上并未真正闭合。正确先例是
+    // 20261126_taxonomy_dedup_safety_v2（原地改旧版本后另发新版本），这里照做：
+    // 新版本只重跑同一组幂等步骤（47 叶搬移 + 删 5 空根；4 新叶与 114 站迁移
+    // 同样幂等，重跑零改动）。已合入该修复的新库：各守卫全部不命中，重跑零改动。
+    // 各部署另需核查一次 _schema_migrations：旧版本已记账且本版本未记账的库，
+    // 下次启动即由本版本补跑（见 PR 说明的核查清单）。
+    version: "20261208_category_tree_leaf_moves_repair",
+    name: "分类树 47 叶搬移补跑：存量库 19 根→14 根（DS-01）",
+    up: async (db: Db) => {
+      await migrateCategoryTreeRestructure(db);
+    },
+    checksum: "v1_category_tree_leaf_moves_repair",
+  },
+  {
     // DS1204-A7：20261203 回填之后、注册双写修复之前经 /api/account/register
     // 注册的用户只落在旧 users 表，better-auth 登录恒 401（滞留用户）。重跑
     // 幂等回填补搬这批行；回填函数 ON CONFLICT DO NOTHING + log 表，重跑安全。

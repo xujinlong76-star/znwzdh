@@ -1379,6 +1379,7 @@ export default function SiteListPage() {
             </div>
           </div>
         ) : filteredSites.length > 0 ? (
+          <>
           <div className="min-h-[50vh] rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
             <Table>
               <TableHeader>
@@ -1491,6 +1492,7 @@ export default function SiteListPage() {
               </div>
             </div>
           )}
+          </>
         ) : degradeNotice && sites.length === 0 ? (
           <div
             role="status"

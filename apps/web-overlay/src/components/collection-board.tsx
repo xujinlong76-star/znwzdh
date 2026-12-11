@@ -74,15 +74,22 @@ export function CollectionBoard({
     }
   }, [reloadToken, initialCollections])
 
+  // A17：空合集（0 站，如「AI 视频创作工具箱」）不在前台展示——
+  // 点进去只有空页等于给用户一条死路；计数未知（非数字）的合集保留。
+  const visibleCols = useMemo(
+    () => cols.filter((c) => !(typeof c.siteCount === 'number' && c.siteCount === 0)),
+    [cols],
+  )
+
   const stats = useMemo(() => {
-    const counted = cols.filter((c) => typeof c.siteCount === 'number')
+    const counted = visibleCols.filter((c) => typeof c.siteCount === 'number')
     const coveredSites = counted.reduce((sum, c) => sum + (c.siteCount ?? 0), 0)
-    const kinds = new Set(cols.map((c) => c.kind)).size
+    const kinds = new Set(visibleCols.map((c) => c.kind)).size
     return { coveredSites, kinds, hasCounts: counted.length > 0 }
-  }, [cols])
+  }, [visibleCols])
 
   const filteredCols = useMemo(() => {
-    return cols.filter((c) => {
+    return visibleCols.filter((c) => {
       if (activeKind !== 'all' && c.kind !== activeKind) return false
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase()
@@ -93,13 +100,13 @@ export function CollectionBoard({
       }
       return true
     })
-  }, [cols, activeKind, searchQuery])
+  }, [visibleCols, activeKind, searchQuery])
   const featured = useMemo(() => {
     return FEATURED_COLLECTION_EDITORIALS.map((editorial) => {
-      const collection = cols.find((c) => c.slug === editorial.slug);
+      const collection = visibleCols.find((c) => c.slug === editorial.slug);
       return collection ? { editorial, collection } : null;
     }).filter((x): x is { editorial: (typeof FEATURED_COLLECTION_EDITORIALS)[number]; collection: HubCollection } => x !== null);
-  }, [cols]);
+  }, [visibleCols]);
   const hero = featured[0] ?? null;
   const showFeatured = !loading && activeKind === "all" && searchQuery.trim() === "";
 
@@ -136,13 +143,13 @@ export function CollectionBoard({
               <span>精选专题</span>
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              由站长人工策划的主题合集：AI 智能体、AI 编码、前端入门与设计工具四个方向。
+              由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，按任务与领域整理常用网站。
             </p>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-500/25 bg-violet-500/5 text-xs text-violet-700 dark:text-violet-400">
               <Layers className="w-3 h-3" />
-              {loading ? '—' : cols.length} 个专题
+              {loading ? '—' : visibleCols.length} 个专题
             </span>
             {stats.hasCounts ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
@@ -166,7 +173,7 @@ export function CollectionBoard({
       {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
       {/* 筛选与快速检索栏 */}
-      {!loading && cols.length > 0 && (
+      {!loading && visibleCols.length > 0 && (
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             <button
@@ -177,11 +184,11 @@ export function CollectionBoard({
                   ? 'bg-violet-500 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted')}
             >
-              全部 ({cols.length})
+              全部 ({visibleCols.length})
             </button>
             {(['topic', 'roadmap', 'geo'] as const).map((kind) => {
               const meta = KIND_META[kind]
-              const count = cols.filter((c) => c.kind === kind).length
+              const count = visibleCols.filter((c) => c.kind === kind).length
               if (count === 0) return null
               const Icon = meta.icon
               return (
@@ -267,7 +274,7 @@ export function CollectionBoard({
             </div>
           ))}
         </div>
-      ) : cols.length === 0 ? (
+      ) : visibleCols.length === 0 ? (
         <EmptyState
           icon={Layers}
           iconTone="muted"

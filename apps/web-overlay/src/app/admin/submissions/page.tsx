@@ -220,6 +220,7 @@ export default function SubmissionsPage() {
                                     <p>暂无投稿</p>
                                 </div>
                             ) : (
+                                <div className="overflow-x-auto">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -238,7 +239,7 @@ export default function SubmissionsPage() {
                                                 <TableCell className="font-medium">
                                                     {submission.number}
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="min-w-[160px] break-words">
                                                     {submission.submissionData?.title || submission.title.replace('[投稿] ', '')}
                                                 </TableCell>
                                                 <TableCell>
@@ -291,6 +292,7 @@ export default function SubmissionsPage() {
                                         ))}
                                     </TableBody>
                                 </Table>
+                                </div>
                             )}
                         </CardContent>
                     </Card>

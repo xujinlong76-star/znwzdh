@@ -155,13 +155,14 @@ function clusterIsConnected(
 
 describe("buildGraphEdges：边只从真实数据推导", () => {
   it("共享标签 → 平替边，label 为共享:tag", () => {
+    // A17 后口径：单个泛标签（免费/开源…）不再单独成边，本用例改用特异标签验证同一意图。
     const edges = buildGraphEdges([
-      mkSite("a", ["视频", "免费"]),
+      mkSite("a", ["视频", "字幕"]),
       mkSite("b", ["视频"]),
-      mkSite("c", ["免费"]),
+      mkSite("c", ["字幕"]),
     ]);
     expect(edges).toContainEqual({ source: "a", target: "b", type: "alternative", label: "共享:视频" });
-    expect(edges).toContainEqual({ source: "a", target: "c", type: "alternative", label: "共享:免费" });
+    expect(edges).toContainEqual({ source: "a", target: "c", type: "alternative", label: "共享:字幕" });
   });
 
   it("同一子分类 → 生态边；已有平替边的不重复连", () => {
@@ -184,6 +185,30 @@ describe("buildGraphEdges：边只从真实数据推导", () => {
       degree.set(e.target, (degree.get(e.target) || 0) + 1);
     }
     expect(Math.max(...degree.values())).toBeLessThanOrEqual(2);
+  });
+
+  it("只共享泛标签（开源）不构成平替边（A17：Netlify/Watson 误连 FastGPT）", () => {
+    const edges = buildGraphEdges([
+      mkSite("fastgpt", ["开源", "知识库"]),
+      mkSite("netlify", ["开源", "部署"]),
+      mkSite("watson", ["开源", "企业ai"]),
+      mkSite("dify", ["开源", "知识库"]),
+    ]);
+    const alt = edges.filter((e) => e.type === "alternative");
+    expect(alt).toContainEqual({ source: "fastgpt", target: "dify", type: "alternative", label: "共享:知识库" });
+    expect(alt.some((e) => e.target === "netlify" || e.target === "watson")).toBe(false);
+  });
+
+  it("共享两个标签可成边，label 按特异度排序列至多两个", () => {
+    const edges = buildGraphEdges([
+      mkSite("a", ["开源", "向量数据库", "rag"]),
+      mkSite("b", ["开源", "向量数据库", "rag"]),
+      mkSite("c", ["开源"]),
+      mkSite("d", ["开源"]),
+    ]);
+    const ab = edges.find((e) => e.source === "a" && e.target === "b");
+    expect(ab?.type).toBe("alternative");
+    expect(ab?.label).toBe("共享:向量数据库、rag");
   });
 
   it("同一输入永远同一输出", () => {

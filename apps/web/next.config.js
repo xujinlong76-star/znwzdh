@@ -272,6 +272,13 @@ const nextConfig = {
         destination: "/marketplace/:path*",
         permanent: true,
       },
+      {
+        // /auth/register 是注册页最自然的叫法，实际注册页在 /auth/signup
+        // （2026-12-12 全站实测直达 404）；永久跳转把书签与外链交给正址。
+        source: "/auth/register",
+        destination: "/auth/signup",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

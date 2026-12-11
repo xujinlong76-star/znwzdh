@@ -556,6 +556,14 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       status: siteStatus as never,
       limit: 1000,
     });
+    // A17：审核表分类列此前直出 categoryId（reg-developer-resources 之类），
+    // 管理员看不出是哪个分类。解析为分类标题下发，id 另行保留供前端回退。
+    const categoryTitles = new Map<string, string>();
+    try {
+      for (const c of await ctx.repo.listCategories()) categoryTitles.set(c.id, c.title);
+    } catch {
+      // 分类表读不到时回退 id 展示，不阻断审核队列
+    }
     const submissions = sites
       .map((site) => {
         const isPending = site.status === "pending";
@@ -577,8 +585,9 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
             title: site.title,
             url: site.url,
             description: site.description ?? "",
-            category: site.categoryId,
-            subcategory: site.subCategoryId ?? undefined,
+            category: categoryTitles.get(site.categoryId) ?? site.categoryId,
+            categoryId: site.categoryId,
+            subcategory: site.subCategoryId ? (categoryTitles.get(site.subCategoryId) ?? site.subCategoryId) : undefined,
           },
           _status: site.status,
           _label: label,

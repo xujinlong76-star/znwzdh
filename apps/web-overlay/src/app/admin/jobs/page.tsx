@@ -781,16 +781,16 @@ export default function AdminJobsPage() {
                   key={kind}
                   variant="outline"
                   size="sm"
-                  className="h-auto py-2 px-2.5 flex flex-col items-start text-left justify-center hover:border-primary/50 transition-all"
+                  className="h-auto min-w-0 whitespace-normal py-2 px-2.5 flex flex-col items-start text-left justify-center hover:border-primary/50 transition-all"
                   disabled={Boolean(enqueuing) || (needsSite && !targetSiteId.trim())}
                   title={needsSite && !targetSiteId.trim() ? '请先填写目标站点 ID' : undefined}
                   onClick={() => void enqueue(kind)}
                 >
                   <div className="flex items-center gap-1.5 w-full mb-1">
                     <Icon className={`w-3.5 h-3.5 text-primary ${isEnqueuingThis ? 'animate-spin' : ''}`} />
-                    <span className="font-medium text-xs truncate">{cfg.label}</span>
+                    <span className="font-medium text-xs break-words">{cfg.label}</span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground line-clamp-2 leading-tight">
+                  <span className="text-[10px] text-muted-foreground line-clamp-2 leading-tight break-words">
                     {cfg.desc}
                   </span>
                 </Button>

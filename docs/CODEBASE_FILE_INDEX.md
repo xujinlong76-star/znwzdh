@@ -24,13 +24,13 @@
 | `docs` | 195 | 187 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
-| `packages/ai` | 43 | 43 | 0 |
+| `packages/ai` | 48 | 48 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 235 | 235 | 0 |
 | `scripts` | 362 | 361 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11773** | **5101** | **6671** |
 
 ## `根级文件`
 
@@ -496,7 +496,7 @@
 | `apps/api/test/keyset-pagination-api.test.ts` | 276 |
 | `apps/api/test/link-health.test.ts` | 437 |
 | `apps/api/test/llm-config-thinking.test.ts` | 77 |
-| `apps/api/test/llm-gateway-guard.test.ts` | 65 |
+| `apps/api/test/llm-gateway-guard.test.ts` | 75 |
 | `apps/api/test/llm-prices-api.test.ts` | 256 |
 | `apps/api/test/llm-quota.test.ts` | 508 |
 | `apps/api/test/llm-response-cache.test.ts` | 544 |
@@ -4298,7 +4298,7 @@
 | `e2e/user-center-audit.spec.ts` | 241 |
 | `e2e/user-center-authed.spec.ts` | 70 |
 | `e2e/user-center.spec.ts` | 216 |
-| `e2e/videos-smoke.spec.ts` | 250 |
+| `e2e/videos-smoke.spec.ts` | 268 |
 | `e2e/view-modes-matrix.spec.ts` | 648 |
 | `e2e/workbench.spec.ts` | 47 |
 
@@ -4330,7 +4330,12 @@
 | `packages/ai/src/embedding.ts` | 393 |
 | `packages/ai/src/enrich.ts` | 744 |
 | `packages/ai/src/index.ts` | 10 |
-| `packages/ai/src/llm.ts` | 1488 |
+| `packages/ai/src/llm.ts` | 73 |
+| `packages/ai/src/llm/client.ts` | 650 |
+| `packages/ai/src/llm/http.ts` | 379 |
+| `packages/ai/src/llm/keypool.ts` | 59 |
+| `packages/ai/src/llm/stream.ts` | 299 |
+| `packages/ai/src/llm/types.ts` | 223 |
 | `packages/ai/src/mail.ts` | 231 |
 | `packages/ai/src/metadata.ts` | 129 |
 | `packages/ai/src/moderation.ts` | 269 |
@@ -4348,9 +4353,9 @@
 | `packages/ai/test/llm-keypool.test.ts` | 79 |
 | `packages/ai/test/llm-media-ssrf.test.ts` | 122 |
 | `packages/ai/test/llm-media.test.ts` | 459 |
-| `packages/ai/test/llm-redos.test.ts` | 214 |
+| `packages/ai/test/llm-redos.test.ts` | 259 |
 | `packages/ai/test/llm-response-limits.test.ts` | 140 |
-| `packages/ai/test/llm-thinking-timeout.test.ts` | 167 |
+| `packages/ai/test/llm-thinking-timeout.test.ts` | 248 |
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
 | `packages/ai/test/llm.test.ts` | 513 |
 | `packages/ai/test/mail.test.ts` | 340 |
@@ -5040,7 +5045,7 @@
 | `scripts/export-hub-list.mts` | 56 |
 | `scripts/exportDramaSnapshots.ts` | 236 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 293 |
+| `scripts/file-line-ratchet-baseline.json` | 289 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |

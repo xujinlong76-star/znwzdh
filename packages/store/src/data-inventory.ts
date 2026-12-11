@@ -703,6 +703,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 同属公共流水线、无用户归属列。
   "site_discovery_candidates",
   "crawl_tasks",
+  // query→site CTR 聚合（P1-1 1e）：只有归一化查询词与衰减计数，不存 identity、
+  // 无用户归属列；聚合行无法映射回单个用户，注销无需处理（原始事件在 events 域内删除）。
+  "query_site_ctr",
   // 死链修复提案（P1-2 线C）：按 site_id 归属的治理数据（与 health_checks
   // 同类），resolved_by 只是裁决者标识的审计字段；站点物理删除时由
   // purgeSite 按 site_id 级联清理，不随账号注销处理。

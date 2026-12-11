@@ -32,6 +32,8 @@ describe("validateJobPayload", () => {
       "reindex",
       "scheduled_backup",
       "screenshot_capture",
+      // P1-1 1e 新增：CTR 先验聚合（断言按新行为改写，奇偶语义不变）
+      "search_ctr_aggregate",
       "site_self_healing",
       "tap_sync",
       "taxonomy_audit",

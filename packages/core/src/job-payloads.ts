@@ -130,6 +130,9 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
+  search_ctr_aggregate: z.object({}).strict(),
+
   /**
    * 插件包 URL 体检（P14-B）：正常入队走 POST /api/plugins/url-health/jobs
    * （带 dedupe_key 去重）；这里的 schema 只为奇偶校验与手动入队兜底——

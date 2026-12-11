@@ -48,6 +48,7 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   handleFavoriteAskBackfill,
   handlePluginSeedSync,
   handlePluginTapSync,
@@ -78,6 +79,7 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   handlePluginSeedSync,
   handlePluginTapSync,
   previewDataRetention,
@@ -215,6 +217,8 @@ export interface CronScheduleConfig {
 
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
+  // CTR 先验聚合：与热度重算同为小时级（先验是慢变量，小时粒度足够）
+  { kind: "search_ctr_aggregate", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
   // 死链提案 sweep：扫 broken 且无活跃提案的站点逐站入队生成（转态入队的兜底）
   { kind: "site_self_healing", intervalMs: 86_400_000, payload: { sweep: true } },
@@ -779,6 +783,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("recompute_rank", async ({ run }) => {
       await this.runRecomputeRank(run);
+    });
+    this.taskRegistry.register("search_ctr_aggregate", async ({ run }) => {
+      await this.runSearchCtrAggregate(run);
     });
     this.taskRegistry.register("refetch_metadata", async ({ payload, run }) => {
       await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean }, run);
@@ -1838,6 +1845,11 @@ export class JobRunner {
   /** 重算热度分：近 7 天点击 + 近 7 天收藏 − 年龄惩罚（委派给 tasks/rank-recompute.task.ts） */
   private async runRecomputeRank(run?: JobRunHandle): Promise<void> {
     return handleRecomputeRank(this.ctx, run);
+  }
+
+  /** CTR 先验聚合：click/impression/search 增量聚合（委派给 tasks/search-ctr-aggregate.task.ts） */
+  private async runSearchCtrAggregate(run?: JobRunHandle): Promise<void> {
+    return handleSearchCtrAggregate(this.ctx, run);
   }
 
   // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts

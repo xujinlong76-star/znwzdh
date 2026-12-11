@@ -884,7 +884,12 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       return out
     }
     // 词法剥除注释：字符串/模板内容原样保留，注释替换为空格（保长度）
-    const stripComments = (text: string, isTsx: boolean): string => {
+    const isWsFast = (c: string): boolean => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v' || (c > '\u007f' && /\s/.test(c))
+  const isWordFast = (c: string): boolean => {
+    const code = c.charCodeAt(0)
+    return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || c === '_' || c === '$'
+  }
+  const stripComments = (text: string, isTsx: boolean): string => {
       const out: string[] = []
       let i = 0
       type St = 'code' | 'line' | 'block' | 'sq' | 'dq' | 'tpl' | 'regex' | 'regexClass' | 'jsxTag' | 'jsxText'
@@ -908,12 +913,12 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       const tagAllowed = (): boolean =>
         prevSig === '' || prevSig === '=>' || '(,=:!&|?{;['.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
       const updSig = (c: string) => {
-        if (/\s/.test(c)) return
+        if (isWsFast(c)) return
         // 后缀 ++/-- 后是值语境：其后 / 是除法不是正则（b++ / c、arr[0]++ / c 误判修正）
-        if ((c === '+' || c === '-') && prevSig === c && /[\w$)\]]/.test(prevPrevSig)) prevSig = ')'
+        if ((c === '+' || c === '-') && prevSig === c && (isWordFast(prevPrevSig) || prevPrevSig === '$' || prevPrevSig === ')' || prevPrevSig === ']')) prevSig = ')'
         else if (c === '>' && prevSig === '=') { prevPrevSig = prevSig; prevSig = '=>' }
         else { prevPrevSig = prevSig; prevSig = c }
-        prevWord = /[\w$]/.test(c) ? prevWord + c : ''
+        prevWord = isWordFast(c) ? prevWord + c : ''
       }
       while (i < text.length) {
         const c = text[i]!
@@ -1016,6 +1021,20 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                         let r9 = close9 + 1
                         while (r9 < text.length && /\s/.test(text[r9]!)) r9++
                         eqQuoteGeneric = (text[r9] === '=' && text[r9 + 1] === '>') || text[r9] === ':'
+                      if (eqQuoteGeneric) {
+                        // R3：括号内容顶层出现成员写左值 ]= 时非参数表（JSX 文本同形）
+                        let bd9 = 0
+                        for (let s9 = q4 + 1; s9 < close9; s9++) {
+                          const c9 = text[s9]!
+                          if (c9 === '{' || c9 === '[' || c9 === '(') bd9++
+                          else if (c9 === '}' || c9 === ']' || c9 === ')') bd9--
+                          else if (c9 === '=' && bd9 === 0 && text[s9 + 1] !== '=' && text[s9 + 1] !== '>') {
+                            let b9 = s9 - 1
+                            while (b9 > q4 && /\s/.test(text[b9]!)) b9--
+                            if (text[b9] === ']') { eqQuoteGeneric = false; break }
+                          }
+                        }
+                      }
                       }
                     }
                     break
@@ -1316,11 +1335,11 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         let sigWord = ''
         const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
         const updSig2 = (c: string) => {
-          if (/\s/.test(c)) return
-          if ((c === '+' || c === '-') && sig === c && /[\w$)\]]/.test(sigPrev)) sig = ')'
+          if (isWsFast(c)) return
+          if ((c === '+' || c === '-') && sig === c && (isWordFast(sigPrev) || sigPrev === '$' || sigPrev === ')' || sigPrev === ']')) sig = ')'
           else if (c === '>' && sig === '=') { sigPrev = sig; sig = '=>' }
           else { sigPrev = sig; sig = c }
-          sigWord = /[\w$]/.test(c) ? sigWord + c : ''
+          sigWord = isWordFast(c) ? sigWord + c : ''
         }
         for (let i = 0; i < text.length; i++) {
           const ch0 = text[i]!
@@ -1436,6 +1455,20 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                           let r9 = close9 + 1
                           while (r9 < text.length && /\s/.test(text[r9]!)) r9++
                           eqQuoteGeneric = (text[r9] === '=' && text[r9 + 1] === '>') || text[r9] === ':'
+                          if (eqQuoteGeneric) {
+                            // R3：括号内容顶层出现成员写左值 ]= 时非参数表（JSX 文本同形）
+                            let bd9 = 0
+                            for (let s9 = q4 + 1; s9 < close9; s9++) {
+                              const c9 = text[s9]!
+                              if (c9 === '{' || c9 === '[' || c9 === '(') bd9++
+                              else if (c9 === '}' || c9 === ']' || c9 === ')') bd9--
+                              else if (c9 === '=' && bd9 === 0 && text[s9 + 1] !== '=' && text[s9 + 1] !== '>') {
+                                let b9 = s9 - 1
+                                while (b9 > q4 && /\s/.test(text[b9]!)) b9--
+                                if (text[b9] === ']') { eqQuoteGeneric = false; break }
+                              }
+                            }
+                          }
                         }
                       }
                       break
@@ -1510,12 +1543,13 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           while (p < text.length && /\s/.test(text[p]!)) p++
           let opMatch = OP_RE.exec(text.slice(p, p + 4))
           if (!opMatch) {
-            // Q12 链式成员写：] 后成员链（.ident / [..]）末端赋值算子或后缀 ++/--
+            // Q12/R4 链式成员写：] 后成员链（.ident / [..] / ! 段 / 括号包裹 / as 断言）末端赋值算子或后缀 ++/--
             let q12 = p
             let chained = false
             for (;;) {
               let r12 = q12
               while (r12 < text.length && /\s/.test(text[r12]!)) r12++
+              if (text[r12] === '!' && text[r12 + 1] !== '=') { q12 = r12 + 1; chained = true; continue }
               if (text[r12] === '.' && /[A-Za-z_$]/.test(text[r12 + 1] ?? '')) {
                 r12++
                 while (r12 < text.length && /[\w$]/.test(text[r12]!)) r12++
@@ -1531,6 +1565,37 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                   else if (text[s12] === ']') { bd12--; if (bd12 === 0) { q12 = s12 + 1; ok12 = true; break } }
                 }
                 if (ok12) { chained = true; continue }
+              }
+              if (text[r12] === ')') {
+                // 括号包裹目标：向后配平确认 ( 在根之前（包裹当前目标）
+                let bd12 = 0
+                let open12 = -1
+                for (let s12 = r12; s12 >= Math.max(0, r12 - 800); s12--) {
+                  if (text[s12] === ')') bd12++
+                  else if (text[s12] === '(') { bd12--; if (bd12 <= 0) { open12 = s12; break } }
+                }
+                if (open12 >= 0 && open12 < i && i - open12 <= 300 && /^[\s(]*[\w$.]*$/.test(text.slice(open12 + 1, i))) { q12 = r12 + 1; chained = true; continue }
+                break
+              }
+              const w12 = /^[A-Za-z_$][\w$]*/.exec(text.slice(r12, r12 + 12))?.[0] ?? ''
+              if (w12 === 'as' || w12 === 'satisfies') {
+                // (obj[k] as T).x：跳到包裹括号的 ) 后继续链
+                let bd12 = 0
+                let open12 = -1
+                for (let s12 = r12; s12 >= Math.max(0, r12 - 800); s12--) {
+                  if (text[s12] === ')') bd12++
+                  else if (text[s12] === '(') { bd12--; if (bd12 <= 0) { open12 = s12; break } }
+                }
+                if (open12 >= 0 && open12 < i) {
+                  let pd12 = 0
+                  let close12 = -1
+                  for (let s12 = open12; s12 < Math.min(text.length, open12 + 4000); s12++) {
+                    if (text[s12] === '(') pd12++
+                    else if (text[s12] === ')') { pd12--; if (pd12 === 0) { close12 = s12; break } }
+                  }
+                  if (close12 >= 0) { q12 = close12 + 1; chained = true; continue }
+                }
+                break
               }
               break
             }
@@ -1627,7 +1692,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                 const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
                 const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
                 // Q8：名为 extends 的方法（成员位）按方法名处理；extends 后成员链（括号配平）排除
-                if (word === 'extends' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';')) return true
+                if (word === 'extends' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*' || ['async', 'static', 'get', 'set', 'public', 'private', 'protected', 'readonly', 'abstract', 'override'].includes(wordBefore))) return true
                 if (word === 'extends' || wordBefore === 'extends') return false
                 {
                   const exIdx = beforeParen.lastIndexOf('extends')
@@ -1734,7 +1799,38 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                       after1 = text[r1] ?? ''
                       after1At = r1
                     }
-                    if (after1 === '{' || after1 === ';' || after1 === ':' || after1 === '|' || after1 === '&' || after1 === ')' || after1 === ']' || after1 === '>' || after1 === ',' || (after1 === '=' && text[after1At + 1] === '>')) {
+                    let isTypeBrace = after1 === '{' || after1 === ';' || after1 === ':' || after1 === '|' || after1 === '&' || after1 === ')' || after1 === ']' || after1 === '>' || after1 === ',' || after1 === '[' || (after1 === '=' && text[after1At + 1] === '>')
+                    if (!isTypeBrace && (after1 === '}' || /[A-Za-z_$]/.test(after1)) && close1 >= 0) {
+                      // R1：} 后为 } 或标识符（成员结束/ASI 下一成员）时按内容形态判：
+                      // 顶层成员型 : 且无语句特征（赋值/语句关键字/冒号后调用）为类型段
+                      let bd1b = 0
+                      let top1 = ''
+                      let st1: '' | "'" | '"' | '`' = ''
+                      for (let s1 = q; s1 <= close1; s1++) {
+                        const c1 = text[s1]!
+                        if (st1) { if (c1 === '\\') s1++; else if (c1 === st1) st1 = ''; continue }
+                        if (c1 === "'" || c1 === '"' || c1 === '`') { st1 = c1; continue }
+                        if (c1 === '{') bd1b++
+                        else if (c1 === '}') bd1b--
+                        else if (bd1b === 1) top1 += c1
+                      }
+                      isTypeBrace = top1.includes(':') && !/=(?![=>])/.test(top1) && !/\b(return|const|let|var|if|for|while|throw|switch)\b/.test(top1)
+                      if (isTypeBrace) {
+                        const colonAt = top1.indexOf(':')
+                        const parenAt1 = top1.indexOf('(', colonAt)
+                        if (parenAt1 >= 0) {
+                          let pd1 = 0
+                          let pc1 = -1
+                          for (let s1 = parenAt1; s1 < top1.length; s1++) {
+                            if (top1[s1] === '(') pd1++
+                            else if (top1[s1] === ')') { pd1--; if (pd1 === 0) { pc1 = s1; break } }
+                          }
+                          const afterParen1 = pc1 >= 0 ? top1.slice(pc1 + 1).replace(/^\s+/, '') : ''
+                          if (!afterParen1.startsWith('=>')) isTypeBrace = false
+                        }
+                      }
+                    }
+                    if (isTypeBrace) {
                       rtBrace++
                       rtPrevSig = '{'
                       continue

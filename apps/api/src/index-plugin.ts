@@ -73,10 +73,12 @@ export async function indexPluginsBatch(
         sampleTitles: p.sampleTitles,
       })
     );
+    // 索引编码是离线批工作（reindex/种子同步/发布后建索引）：background，
+    // 给在线搜索/问答让路；无在线负载时照常全速消化。
     const vecs =
       typeof ctx.embedding.encodeBatch === "function"
-        ? await ctx.embedding.encodeBatch(texts)
-        : await Promise.all(texts.map((t) => ctx.embedding!.encode(t)));
+        ? await ctx.embedding.encodeBatch(texts, { priority: "background" })
+        : await Promise.all(texts.map((t) => ctx.embedding!.encode(t, { priority: "background" })));
 
     const vectorRecords = plugins
       .map((p, idx) => {

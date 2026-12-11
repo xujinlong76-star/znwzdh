@@ -51,7 +51,7 @@ import {
   type LinUCBModel,
   type RetrievalChannel,
 } from '@/lib/linucb'
-import { searchSites } from "@/lib/navhub-api"
+import { searchSites } from '@/lib/navhub-api/search'
 import { LAB_STATIC_WEIGHTS, labTop3, type LabScoredHit } from "@/lib/lab-ab"
 import { ResultRow } from "@/app/search/search-results"
 

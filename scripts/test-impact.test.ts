@@ -9,7 +9,7 @@
  * core↔overlay 镜像边，以及真实仓库的验收口径。
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -134,6 +134,22 @@ describe("图的三类边", () => {
     // 仓库根前缀不许被当成 overlay 相对写法（加了 apps/web-overlay/ 前缀就是死边）
     expect(pathLiteralDeps('const p = ".github/workflows/probe-ci.yml";').has(".github/workflows/probe-ci.yml")).toBe(true);
     expect(pathLiteralDeps('const p = "docker/Dockerfile.probe";').has("apps/web-overlay/docker/Dockerfile.probe")).toBe(false);
+  });
+
+  it("扫描集外的目标靠 stat 兜底：未扫描目录与 .json 说明符仍成边", () => {
+    // 建图的存在性判定走「扫描集内存索引 + 记忆化 stat」（2026-12-11 性能修复：
+    // 逐候选 statSync 把 CLI 子进程拖过 120 秒超时）。内存索引只覆盖 walk 收的
+    // 源码后缀与扫描目录，这条钉住兜底分支：目标不在扫描集时仍须被解析到，
+    // 否则省下的 stat 会变成漏选（漏选不报错，正是这张图最怕的失败方式）。
+    const root = makeRepo({
+      "apps/mcp/src/tool.ts": "export const tool = 1;\n",
+      "apps/api/test/mcp-tool.test.ts": 'import { tool } from "../../mcp/src/tool.ts";\n',
+      "packages/core/src/data.json": '{"a":1}\n',
+      "apps/api/test/json-data.test.ts": 'import data from "@navhub/core/data.json";\n',
+    });
+    const graph = buildGraph({ root });
+    expect(impactedTests(graph, ["apps/mcp/src/tool.ts"])).toEqual(["apps/api/test/mcp-tool.test.ts"]);
+    expect(impactedTests(graph, ["packages/core/src/data.json"])).toEqual(["apps/api/test/json-data.test.ts"]);
   });
 
   it("带斜杠的目录字面量仍按目录记账（改目录下任何文件都命中）", () => {
@@ -276,6 +292,53 @@ describe("真实仓库的验收口径", () => {
   });
 });
 
+describe("磁盘缓存（建图加速，失效口径）", () => {
+  // 背景：CI 覆盖率作业里同一棵树被反复建图（进程内一次 + CLI 子进程三次），
+  // 满载时子进程建图撞过 120 秒超时（2026-12-11 #591）。缓存键含每个扫描文件
+  // 的大小与 mtimeMs + 建图库源码哈希；这组测试钉住「命中一致、改动失效、
+  // 损坏重建」三件事——缓存若悄悄给出旧图，选测会漏跑且不报错，比慢更危险。
+  function cacheFixture() {
+    const root = makeRepo({
+      "apps/api/src/a.ts": "export const a = 1;\n",
+      "apps/api/test/a.test.ts": 'import { a } from "../src/a.ts";\n',
+    });
+    const cacheDir = mkdtempSync(join(tmpdir(), "navhub-impact-cache-"));
+    tempRoots.push(cacheDir);
+    return { root, cacheDir };
+  }
+
+  it("第二次建图命中缓存且结果与首建一致", () => {
+    const { root, cacheDir } = cacheFixture();
+    const first = buildGraph({ root, cache: true, cacheDir });
+    expect(first.stats.cached).toBe(false);
+    const second = buildGraph({ root, cache: true, cacheDir });
+    expect(second.stats.cached).toBe(true);
+    expect(second.stats.edges).toBe(first.stats.edges);
+    expect(impactedTests(second, ["apps/api/src/a.ts"])).toEqual(["apps/api/test/a.test.ts"]);
+  });
+
+  it("扫描集文件新增/改动后缓存失效并重建", () => {
+    const { root, cacheDir } = cacheFixture();
+    buildGraph({ root, cache: true, cacheDir });
+    writeFileSync(join(root, "apps/api/test/b.test.ts"), 'import { a } from "../src/a.ts";\n', "utf8");
+    const rebuilt = buildGraph({ root, cache: true, cacheDir });
+    expect(rebuilt.stats.cached).toBe(false);
+    expect(impactedTests(rebuilt, ["apps/api/src/a.ts"])).toEqual([
+      "apps/api/test/a.test.ts",
+      "apps/api/test/b.test.ts",
+    ]);
+  });
+
+  it("缓存文件损坏时重建而不是抛错或给旧图", () => {
+    const { root, cacheDir } = cacheFixture();
+    buildGraph({ root, cache: true, cacheDir });
+    for (const name of readdirSync(cacheDir)) writeFileSync(join(cacheDir, name), "garbage{", "utf8");
+    const rebuilt = buildGraph({ root, cache: true, cacheDir });
+    expect(rebuilt.stats.cached).toBe(false);
+    expect(impactedTests(rebuilt, ["apps/api/src/a.ts"])).toEqual(["apps/api/test/a.test.ts"]);
+  });
+});
+
 describe("CLI：--why / --diff", () => {
   function cli(args: string[]): { status: number; out: string } {
     try {
@@ -290,17 +353,40 @@ describe("CLI：--why / --diff", () => {
       });
       return { status: 0, out };
     } catch (error) {
-      const e = error as { status?: number; stdout?: string; stderr?: string };
-      return { status: e.status ?? -1, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+      const e = error as { status?: number; code?: string; signal?: string; stdout?: string; stderr?: string };
+      // status 缺席时把 spawn 层原因写进 out：超时杀（ETIMEDOUT/SIGTERM）与子进程
+      // 自己非零退出在报告里长得完全不同，旧写法一律 -1，定性时分不清
+      // （2026-12-11 #591 覆盖率作业：输出含完整链却报 -1，靠耗时 120145ms 才认出是超时）。
+      const spawnNote = e.status === undefined ? `\n[cli spawn: code=${e.code ?? "?"} signal=${e.signal ?? "?"}]` : "";
+      return { status: e.status ?? -1, out: `${e.stdout ?? ""}${e.stderr ?? ""}${spawnNote}` };
     }
   }
 
   it("--why：打印改动 → 测试的最短链（链上每一跳都能在图里核对）", () => {
-    const res = cli(["--why", "apps/api/test/plugins-api.test.ts", "--changed", "apps/api/src/routes/backup.ts"]);
+    const changed = "apps/api/src/routes/backup.ts";
+    const target = "apps/api/test/plugins-api.test.ts";
+    const res = cli(["--why", target, "--changed", changed]);
     expect(res.status, res.out).toBe(0);
-    expect(res.out).toContain("apps/api/src/routes/backup.ts");
-    expect(res.out).toContain("→ apps/api/src/server.ts");
-    expect(res.out).toContain("→ apps/api/test/plugins-api.test.ts");
+    // 中间节点随图演进，不写死：p15b 给 jobs.ts 加了对 routes/backup.ts 的
+    // 动态 import 后，BFS 首条最短链经 jobs.ts 而非 server.ts——写死中间节点
+    // 会把「图变了」误报成「链错了」。按标题原意逐跳核对（与上方库级链测试
+    // 同一口径，强度不降）：链首=改动文件、链尾=目标测试、至少一个中间节点、
+    // 每一跳都是图里的真实边，且 CLI 打印的链与库 BFS 最短链逐节点一致。
+    const lines = res.out.split("\n").map((line) => line.trim());
+    const header = lines.findIndex((line) => line.includes("←"));
+    expect(header, res.out).toBeGreaterThanOrEqual(0);
+    const chain = lines
+      .slice(header + 1)
+      .map((line) => line.replace(/^→\s*/, ""))
+      .filter((line) => line.includes("/") && line.includes("."));
+    expect(chain[0], res.out).toBe(changed);
+    expect(chain[chain.length - 1], res.out).toBe(target);
+    expect(chain.length, res.out).toBeGreaterThanOrEqual(3);
+    const graph = graphFor(ROOT);
+    for (let i = 0; i + 1 < chain.length; i += 1) {
+      expect(graph.reverse.get(chain[i])?.has(chain[i + 1]), `断链：${chain[i]} → ${chain[i + 1]}\n${res.out}`).toBe(true);
+    }
+    expect(impactedWithPaths(graph, [changed]).paths.get(target)).toEqual(chain);
   });
 
   it("--why：不可达的测试 rc1，而不是静默给个空结果", () => {

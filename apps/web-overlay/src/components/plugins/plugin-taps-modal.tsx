@@ -15,16 +15,7 @@ import { Input } from '@/registry/new-york/ui/input'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import {
-  fetchPluginTaps,
-  addPluginTap,
-  deletePluginTap,
-  syncPluginTap,
-  fetchPublicPluginTaps,
-  type HubPluginTap,
-  type HubPublicPluginTap,
-  type HubFeaturedTapItem,
-} from '@/lib/navhub-api'
+import { fetchPluginTaps, addPluginTap, deletePluginTap, syncPluginTap, fetchPublicPluginTaps, type HubPluginTap, type HubPublicPluginTap, type HubFeaturedTapItem } from '@/lib/navhub-api/ecosystem';
 import {
   Radio,
   Plus,

@@ -165,7 +165,8 @@ export function makeIndexSite(ctx: McpHostContext): HandlerDeps["indexSite"] {
   return async function indexSite(id, title, description, url) {
     if (!ctx.embedding) return;
     try {
-      const vec = await ctx.embedding.encode(siteEmbeddingText({ title, description, url }));
+      // 写后补建索引属离线批工作：background，不挤占在线查询的 interactive 槽位
+      const vec = await ctx.embedding.encode(siteEmbeddingText({ title, description, url }), { priority: "background" });
       await ctx.vectors.upsert([{ key: hashSiteId(id), siteId: id, vector: vec }]);
       await ctx.repo.saveEmbedding(id, ctx.config.embedding.model, vec);
     } catch {

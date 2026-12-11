@@ -1,4 +1,4 @@
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 
 /**
  * 插件类型微标签与价值说明（2026-11-21）。

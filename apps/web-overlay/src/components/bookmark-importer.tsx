@@ -110,10 +110,7 @@ import {
 } from '@/lib/import-vault-lock'
 import { getVaultPasswordStrength } from '@/lib/favorites-vault'
 import { getIdentity } from '@/lib/identity'
-import {
-  fetchImportVaultEnvelope,
-  saveImportVaultEnvelope,
-} from '@/lib/navhub-api'
+import { fetchImportVaultEnvelope, saveImportVaultEnvelope } from '@/lib/navhub-api/vault'
 import {
   decryptVaultV2WithRecoveryKey,
   encryptVaultV2,

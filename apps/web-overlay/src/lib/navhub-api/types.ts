@@ -5,6 +5,17 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
+import type {
+  BundleItem,
+  PluginDiffResult,
+  PluginManifest,
+  PluginSummary,
+  SearchEngineItem,
+  SitePackCategory,
+  SitePackSite,
+  ThemeAccent,
+  WorkspacePresetBoard,
+} from '../plugins/plugin-manifest'
 import type { SearchResponse, SitePayload } from '../rest-contracts.generated'
 
 export interface HubSiteRelation {
@@ -130,3 +141,145 @@ export interface HubTag {
 }
 
 // 取请求超时信号：调用方给了就用它，否则用 AbortSignal.timeout 生成默认超时
+
+/* ------------------------------ 插件共享类型（自 plugins.ts 下沉，解 plugins↔governance 环） ------------------------------ */
+
+/** 版本升级变动明细（已安装版本 → 市场最新版本；与核心 diffPluginManifests 的 PluginDiffResult 对齐，缺省表示无可对比数据） */
+export type PluginUpgradeDiff = PluginDiffResult
+
+export interface HubPluginBundleMember {
+  slug: string
+  kind: string
+  name: string | null
+  icon: string | null
+  version: string | null
+  status: string
+  available: boolean
+  reason?: string
+  summary?: {
+    siteCount?: number
+    categoryCount?: number
+    engineCount?: number
+    themeTokenCount?: number
+    boardCount?: number
+    bundleItemCount?: number
+    bundleKinds?: string[]
+  } | null
+}
+
+/** HubPluginItem.manifest.payload 的合并形状：字段按 kind 二选一出现，类型与 plugin-manifest 同源。 */
+export interface HubPluginManifestPayload {
+  sites?: SitePackSite[]
+  categories?: SitePackCategory[]
+  boards?: WorkspacePresetBoard[]
+  /** 旧版工作台布局标记（仅真值判定，结构由工作台模块自理） */
+  layout?: unknown
+  tokens?: Record<string, string>
+  accent?: ThemeAccent
+  engines?: SearchEngineItem[]
+  items?: BundleItem[]
+}
+
+export interface HubPluginItem {
+  id: string
+  slug: string
+  kind: 'site-pack' | 'workspace-preset' | 'theme' | 'search-pack' | 'bundle'
+  name: string
+  description: string
+  icon?: string | null
+  author?: string | null
+  authorKind?: string | null
+  /** 作者公开页 key（身份不可逆哈希） */
+  ownerKey?: string | null
+  version: string
+  tags?: string[]
+  homepage?: string | null
+  license?: string | null
+  /**
+   * 服务端落库前已校验的清单。载荷按 kind 只带其中一类字段，消费方普遍以
+   * 可选链探字段（sites/boards/tokens…），故载荷用全可选的合并形状而非
+   * PluginManifest 的判别联合——字段类型逐个取自 plugin-manifest 的真实
+   * 载荷定义，不用 any；需要完整 PluginManifest 的入口（如 AI 工坊弹窗）
+   * 在边界处显式收窄，服务端发布时仍会全量校验。
+   */
+  manifest: Omit<PluginManifest, 'payload'> & { payload: HubPluginManifestPayload }
+  /** 服务端 summarizePluginManifest 派生的影响摘要（列表/详情响应附带） */
+  summary?: PluginSummary
+  source: string
+  status: 'pending' | 'published' | 'rejected' | 'delisted' | 'quarantined'
+  installCount: number
+  starCount: number
+  reportCount: number
+  featured?: boolean
+  featuredRank?: number
+  ratingAvg?: number
+  reviewCount?: number
+  /** 待审版本的变更说明（仅作者中心/作者本人可见） */
+  pendingChangelog?: string | null
+  reviewNote?: string | null
+  reviewedAt?: number | null
+  publishedAt?: number | null
+  createdAt: number
+  updatedAt: number
+  installed?: boolean
+  starred?: boolean
+  installedVersion?: string | null
+  installedAt?: number | null
+  upgradeDiff?: PluginUpgradeDiff | null
+  /** 组合包成员解析结果（仅 kind=bundle 的详情响应返回） */
+  bundleItems?: HubPluginBundleMember[]
+  /** 组合包全部成员可用时为 true；任一成员失效则安装 fail closed */
+  bundleReady?: boolean
+  isOwner?: boolean
+  authorVerified?: boolean
+  forkedFromSlug?: string | null
+  remixCount?: number
+  pendingVersion?: string | null
+  /** 待审新版完整清单（仅作者/管理员视图返回，公开接口已剥离，C-2） */
+  /** 待审版本清单（与 manifest 同口径：载荷字段按 kind 可选出现） */
+  pendingManifest?: Omit<PluginManifest, 'payload'> & { payload: HubPluginManifestPayload }
+  /** 驳回快照（B6，仅 ownerView 返回）：被驳回的版本/驳回前状态/时间/备注；
+   * 全为 null = 无待撤销的驳回。快照清单（rejectedManifest）永不返回。 */
+  rejectedVersion?: string | null
+  rejectedPrevStatus?: string | null
+  rejectedAt?: number | null
+  rejectedNote?: string | null
+  aiAudit?: {
+    score: number
+    level: string
+    auditedAt: number
+  } | null
+  reviewStats?: {
+    avgRating: number
+    reviewCount: number
+    ratingDistribution: Record<number, number>
+  } | null
+  myReview?: HubPluginReviewItem | null
+}
+
+export interface HubPluginReviewItem {
+  id: string
+  pluginId: string
+  identity: string
+  rating: number
+  title?: string | null
+  content?: string | null
+  installedVersion: string
+  status?: 'visible' | 'hidden' | string
+  reportCount?: number
+  moderationNote?: string | null
+  moderatedAt?: number | null
+  moderatedBy?: string | null
+  /** 作者官方回复（仅插件作者可写；服务端按作者身份校验） */
+  authorReply?: string | null
+  authorRepliedAt?: number | null
+  /** 被投「有用」的累计次数（P2-3） */
+  helpfulCount: number
+  /** 当前请求身份是否给这条评价投过「有用」（列表带 identity 时回填） */
+  helpfulByMe?: boolean
+  /** 评价作者当前是否仍处于活跃安装状态（B-3）：false = 发表时已验证安装，现已卸载 */
+  installedNow?: boolean
+  createdAt: number
+  updatedAt: number
+}
+

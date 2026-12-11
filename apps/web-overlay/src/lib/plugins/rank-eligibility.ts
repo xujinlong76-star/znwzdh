@@ -1,4 +1,4 @@
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import type { PluginRankGroups, RankingGroupKey } from '@/lib/plugins/marketplace-rankings'
 
 /**

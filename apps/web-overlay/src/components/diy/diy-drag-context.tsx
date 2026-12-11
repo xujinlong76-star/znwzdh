@@ -75,11 +75,7 @@ export function useIsDiyMergeTarget(nodeId: string | undefined): boolean {
  * 仅在容器真实宽度 >= 420px（必为 ≥2 列网格）时才启用 col-span-2；
  * 当外层区块缩窄至 390px 移动单列或 4/12 窄区块（<420px）时，自动降级为 col-span-1，严禁撑破边框或横向溢出。
  */
-export function bentoSpanGridClass(span: '1x1' | '2x1' | '2x2' | undefined): string {
-  if (span === '2x2') return '@[420px]:col-span-2 @[420px]:row-span-2'
-  if (span === '2x1') return '@[420px]:col-span-2'
-  return ''
-}
+export { bentoSpanGridClass } from '@/lib/modular/diy-drag'
 
 /**
  * 拖拽手柄的 ref 回调：重型层（DiyDraggableCard）从 useDraggable 拿到

@@ -199,21 +199,27 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     expect(s).toContain('focusMinutes')
   })
 
-  it('宝箱概率规则已折叠进「? 规则说明」Popover，不再是 details 大段铺开', () => {
-    const s = overlayFile('src/components/growth/growth-tasks.tsx')
-    expect(s).not.toContain('查看宝箱概率与规则')
-    expect(s).toContain('规则说明')
-    expect(s).toContain('Popover')
-    // 规则正文本身一字不动
-    expect(s).toContain('连开 3 个没出卡，第 4 个必出')
+  // 深扫轮二（2026-12-10）：growth-tasks.tsx 已被 TodayAndTasksView +
+  // growth-panel 宝箱区取代且零引用，以下三条断言改指现行实现，死组件已删除。
+  it('宝箱入口在成长面板：全清后可开、已领禁用、结果消息原地展示', () => {
+    const s = overlayFile('src/components/user-center/growth-panel.tsx')
+    expect(s).toContain("data-chest-ready={daily.chestAvailable ? 'true' : 'false'}")
+    expect(s).toContain('打开宝箱')
+    expect(s).toContain('今日已领')
+    expect(s).toContain('chestMsg')
+    // 保底规则的事实源在 growth.ts（连空 3 次第 4 个必出卡），UI 不另抄一份
+    const lib = overlayFile('src/lib/growth.ts')
+    expect(lib).toContain('连空 3 次第 4 个必出卡')
   })
 
-  it('新手一周为横向 7 天圆点步骤条 + 未完成时动态置顶在今天的三件事正上方', () => {
-    const s = overlayFile('src/components/growth/growth-tasks.tsx')
-    expect(s).toContain('新手一周 7 天进度')
-    expect(s).toContain('data-rookie-section={isPinnedTop ? \'pinned-top\' : \'archived-bottom\'}')
-    expect(s).toContain('{pinRookieTop && renderRookieBanner(true)}')
-    expect(s).not.toContain('sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4')
+  it('新手一周为横向 7 天步骤条，现行实现由 TodayAndTasksView 渲染、面板供真实 rookie 状态', () => {
+    const s = overlayFile('src/components/growth/TodayAndTasksView.tsx')
+    expect(s).toContain('data-testid="onboarding-week-card"')
+    expect(s).toContain('新手一周 · 第 {currentOnboardingDay} 天')
+    expect(s).toContain('grid grid-cols-7 gap-1.5')
+    const panel = overlayFile('src/components/user-center/growth-panel.tsx')
+    expect(panel).toContain('rookieStatus(profile)')
+    expect(panel).toContain('currentOnboardingDay={rookie.chainDay}')
   })
 
   // 2026-11-30 组装线：旧档案大卡（data-growth-profile-card）与分段控制器
@@ -238,10 +244,12 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     expect(tablistIdx).toBeGreaterThan(heroIdx)
   })
 
-  it('每日三槽仅第一条未完成项使用 Primary CTA，且本周/回归任务行均接了直达按钮', () => {
-    const s = overlayFile('src/components/growth/growth-tasks.tsx')
-    expect(s).toContain('<TaskGoButton id={s.id} variant={isPrimaryAction ? \'primary\' : \'secondary\'} />')
-    expect(s).toContain('action={taskAction(t.id)}')
-    expect(s).toContain('完成同一动作将自动同步推进今日、本周与新手多条进度')
+  it('每日任务未完成在前排序、未完成行有直达 CTA、已完成行显示完成徽标，本周任务区同在', () => {
+    const s = overlayFile('src/components/growth/TodayAndTasksView.tsx')
+    expect(s).toContain('sortedDailyTasks')
+    expect(s).toContain('Number(a.completed) - Number(b.completed)')
+    expect(s).toContain('safeHref(task.href)')
+    expect(s).toContain('已完成 ✓')
+    expect(s).toContain('本周任务')
   })
 })

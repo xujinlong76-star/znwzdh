@@ -14,7 +14,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format-relative-time'
 import { safeHref } from '@/lib/safe-url'
 import { getIdentity } from '@/lib/identity'
-import { anonHeaders } from '@/lib/navhub-api'
+import { anonHeaders } from '@/lib/navhub-api/core';
 import { cn } from '@/lib/utils'
 
 interface FeedbackItem {

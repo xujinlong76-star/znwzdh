@@ -23,25 +23,13 @@ import { Command, CommandList } from '@/registry/new-york/ui/command'
 import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { recordLocalSearchHistory } from '@/lib/search-history-record'
-import {
-  searchSites,
-  searchPlugins,
-  reportClick,
-  fetchSearchHistoryPage,
-  deleteSearchHistoryItem,
-  clearCloudSearchHistory,
-  fetchCollections,
-  fetchCategories,
-  fetchTags,
-  createCustomSite,
-  type HubCategoryLite,
-  type HubSearchHit,
-  type HubSearchResult,
-  type HubSiteRelation,
-  type HubPluginSearchResponse,
-  type HubCollection,
-  type HubTag,
-} from '@/lib/navhub-api'
+import { searchSites, reportClick } from '@/lib/navhub-api/search'
+import { searchPlugins, type HubPluginSearchResponse } from '@/lib/navhub-api/plugins'
+import { fetchSearchHistoryPage, deleteSearchHistoryItem, clearCloudSearchHistory } from '@/lib/navhub-api/history'
+import { fetchCollections, type HubCollection } from '@/lib/navhub-api/collections'
+import { fetchCategories, fetchTags, type HubCategoryLite } from '@/lib/navhub-api/catalog'
+import { createCustomSite } from '@/lib/navhub-api/favorites'
+import type { HubSearchHit, HubSearchResult, HubSiteRelation, HubTag } from '@/lib/navhub-api/types'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
 import { searchChannelStatus } from '@/lib/search-degrade'

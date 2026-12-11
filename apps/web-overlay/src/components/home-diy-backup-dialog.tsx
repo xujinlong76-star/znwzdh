@@ -76,7 +76,7 @@ import {
   vaultPushRefusalNotice,
   vaultStatusOutcome,
 } from '@/lib/modular/home-diy-io'
-import { trackVaultEvent, type VaultResultCode } from '@/lib/navhub-api'
+import { trackVaultEvent, type VaultResultCode } from '@/lib/navhub-api/governance';
 import { newRequestGate, settleLatest } from '@/lib/latest-request'
 import { cn } from '@/lib/utils'
 

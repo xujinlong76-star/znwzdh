@@ -18,15 +18,9 @@ import { copyText } from '@/lib/clipboard'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { HandoffCardWithCloud } from '@/components/handoff-card-with-cloud'
 import { SectionState } from '@/components/user-center/section-state'
-import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api'
+import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api/history'
 import { safeHref } from '@/lib/safe-url'
-import {
-  batchCleanZeroResultSearchHistory,
-  clearCloudSearchHistory,
-  deleteSearchHistoryItem,
-  fetchSearchHistoryPage,
-  type HubSearchHistoryItem,
-} from '@/lib/navhub-api'
+import { batchCleanZeroResultSearchHistory, clearCloudSearchHistory, deleteSearchHistoryItem, fetchSearchHistoryPage, type HubSearchHistoryItem } from '@/lib/navhub-api/history'
 import {
   clearSearchHistorySnapshot,
   SEARCH_HISTORY_SNAPSHOT_KEY,

@@ -36,7 +36,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { describeTelemetry, type TelemetryState } from '@/lib/telemetry-status'
 import { DashboardSparkline } from '@/components/admin/dashboard/dashboard-sparkline'

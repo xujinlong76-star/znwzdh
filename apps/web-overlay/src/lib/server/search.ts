@@ -1,5 +1,6 @@
 import { hubGet } from './hub'
-import type { HubPluginSearchResponse, HubSearchHit, HubSearchResult } from '@/lib/navhub-api'
+import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
+import type { HubSearchHit, HubSearchResult } from '@/lib/navhub-api/types';
 import { searchApiPath } from '@/lib/search-page'
 
 /**

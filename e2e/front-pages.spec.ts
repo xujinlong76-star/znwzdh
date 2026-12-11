@@ -22,9 +22,13 @@ test.describe('核心旅程 4：前台多维探索与高频核心页面冒烟测
     await expect(page.getByRole('button', { name: /导入书签/ })).toBeVisible();
   });
 
-  test('偏好设置页 (/preferences)：正常加载画像与行为偏好统计面板', async ({ page }) => {
+  test('偏好设置页 (/preferences)：重定向到合并后的设置页，画像面板正常加载', async ({ page }) => {
+    // 2026-12-11 双设置面合并：/preferences 已删除并 308 重定向到 /me/settings，
+    // 个性化画像分区迁入设置页下方（#profile）。
     await page.goto('/preferences');
-    await expect(page.getByRole('heading', { name: '我的偏好' })).toBeVisible();
+    await expect(page).toHaveURL(/\/me\/settings\/?$/);
+    await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '个性化画像' })).toBeVisible();
     await expect(page.getByText('搜索会根据你的浏览与收藏做轻量个性化重排')).toBeVisible();
   });
 

@@ -2,8 +2,9 @@
  * 体检状态机的「同构副本」一致性守卫。
  *
  * 前端那份 `src/lib/health-state.ts` 是 `packages/core/src/health-state.ts` 的
- * 同步副本——因为 Web 生产镜像只拷贝 overlay，镜像里没有 packages/core，
- * 前端不能直接跨包 import（2026-10-27 main 的镜像构建因此红过）。
+ * 同步副本——历史原因是 Web 生产镜像只含 overlay、镜像里没有 packages/core
+ *（2026-10-27 main 的镜像构建因此红过）；2026-12-07 订正：Dockerfile.web 已把
+ * packages/core/src 拷入镜像，但副本仍保留（改动须双侧同步），去副本另立重构。
  *
  * 复制本身可以接受（仓库对 category-url / shortlink-target 也是这么做的），
  * 不可接受的是两份**悄悄分叉**：面板说「待复检」、只读 API 说「健康」。

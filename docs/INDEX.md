@@ -83,6 +83,10 @@
 
 | 文档 | 那一轮做了什么 |
 |---|---|
+| [`TYPE-RATCHET-2026-12-04.md`](TYPE-RATCHET-2026-12-04.md) | 类型棘轮扩面：any 棘轮扩为 7 个源码面 |
+| [`FAKE-FEATURES-SWEEP-2026-12-04.md`](FAKE-FEATURES-SWEEP-2026-12-04.md) | 假功能清零排查登记：G1/G2 两处未标注假功能修复及全站同类排查 |
+| [`CACHE-COMPONENTS-PILOT-2026-12-03.md`](CACHE-COMPONENTS-PILOT-2026-12-03.md) | Cache Components 试点：`"use cache"` 分档缓存 + Suspense 流式，/brief、/hot 试点 |
+| [`SCREENSHOT-PIPELINE-2026-12-03.md`](SCREENSHOT-PIPELINE-2026-12-03.md) | 站点截图采集管线：采集 → 验收 → 落盘 → 写 key → 详情渲染全链 |
 | [`UPGRADE-EXECUTION-2026-10-27.md`](UPGRADE-EXECUTION-2026-10-27.md) | 六方向落地：权限域 / PG 检索 / 任务执行器 / 数据主权 / 查询治理 / MCP 隔离 |
 | [`UPGRADE-EXECUTION-2026-10-24-PASS5.md`](UPGRADE-EXECUTION-2026-10-24-PASS5.md) | 审计遗留项与多会话提交协作 |
 | [`UPGRADE-EXECUTION-2026-10-24-PASS4.md`](UPGRADE-EXECUTION-2026-10-24-PASS4.md) | 执行上一轮的全部建议 |
@@ -98,6 +102,7 @@
 
 | 文档 | 主题 |
 |---|---|
+| [`REACT-COMPILER-ROLLOUT-2026-12-04.md`](REACT-COMPILER-ROLLOUT-2026-12-04.md) | React Compiler 分批开启路线（annotation 模式，只编译带 `"use memo"` 的组件） |
 | [`UPGRADE-PLAN-2026-10-27-BACKEND.md`](UPGRADE-PLAN-2026-10-27-BACKEND.md) | 后端全仓扫描（4 P0 / 8 P1 / 13 P2），**最新一份**；执行记录见同日 EXECUTION |
 | [`UPGRADE-PLAN-2026-10-23.md`](UPGRADE-PLAN-2026-10-23.md) | 四路扫描合成的全仓方案，**最完整的一份** |
 | [`NEXT-STEPS-PLAN-2026-10-24.md`](NEXT-STEPS-PLAN-2026-10-24.md) | 第五批候选（部分已执行） |

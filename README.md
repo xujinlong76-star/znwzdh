@@ -6,9 +6,9 @@
 
 **山羊胡**是一款专为开发者与技术团队打造的 AI 原生网址导航与知识工作台（Developer Knowledge OS），原名 NavHub。底座派生自开源项目 NavSphere（MIT），山羊胡在它的存储接缝上做替换与扩展，而非重写。
 
-本地库实测（`data/navhub.db` + navigation.json，2026-12-02 核查，权威双口径表）：**累计收录 6312 个站点（在架 6040 · 已下架 272）· 精选可导航 1636 个（导航目录口径，工作树快照；HEAD 393 双快照）· 分类索引可达 6040（在架、全部已挂分类、0 孤儿）· 视频 2265 条（videos.json 基线）/ 6036 条（video_items 库）· 12 个视频分类 · 16 个合集**。取数命令：`node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/navhub.db',{readOnly:true});console.log(db.prepare('SELECT COUNT(*) c FROM sites').get().c, db.prepare('SELECT COUNT(*) c FROM sites WHERE deleted_at IS NULL AND enabled=1').get().c)")` 与 `git show HEAD:apps/web-overlay/src/navsphere/content/navigation.json | node -e "..."`（递归数站点条目）。数字随库/在途导入更新而变，静态快照不承诺与实算恒等，以命令实跑为准。
+本地库实测（`data/navhub.db` + navigation.json，2026-12-02 核查，权威双口径表）：**累计收录 6312 个站点（在架 6040 · 已下架 272）· 精选可导航 1636 个（导航目录口径，2026-12-07 实测）· 分类索引可达 6040（在架、全部已挂分类、0 孤儿）· 视频 2265 条（videos.json 基线）/ 6036 条（video_items 库）· 12 个视频分类 · 16 个合集**。取数命令：`node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/navhub.db',{readOnly:true});console.log(db.prepare('SELECT COUNT(*) c FROM sites').get().c, db.prepare('SELECT COUNT(*) c FROM sites WHERE deleted_at IS NULL AND enabled=1').get().c)")` 与 `git show HEAD:apps/web-overlay/src/navsphere/content/navigation.json | node -e "..."`（递归数站点条目）。数字随库/在途导入更新而变，静态快照不承诺与实算恒等，以命令实跑为准。
 
-> 数字口径（2026-12-02 权威表裁定，取代 W291 初版）：**累计收录** = `SELECT COUNT(*) FROM sites`（sites 表全量，实测 6312）；**在架** = `deleted_at IS NULL AND enabled=1`（实测 6040——注意软删行 enabled 仍=1，「enabled=1」不是在架判据）；**在架状态拆分**（2026-12-02 实算）：在架 6040 = 活跃 6024（`status='active'`，categorySiteCounts 判据与首页 description 取数同口径）+ broken 15 + pending 1；**已下架** = 6312 − 6040 = 272（软删墓碑）；**精选可导航** = 导航目录 navigation.json 递归站点数（工作树实测 1636、HEAD blob 实测 1636，双快照以台账为准；W291 初版「精选 6312 全部可达」已撤回——那把双口径坍缩成单数、把 272 墓碑计进可导航）；**分类索引可达** = 在架且 category_id 命中 categories（实测 6040、0 孤儿，sites.category_id 6312/6312 全命中）；**视频**双轨：`videos.json` 基线 2265 条（12 类）/ `video_items` 表 6036 条（后台采集增量）；**合集** = `collections` 表 16 个；分类注册表 `categories` 256 行（20 个一级含「未分类」空桶 0 站 → 真实大类 19）。
+> 数字口径（2026-12-02 权威表裁定，取代 W291 初版）：**累计收录** = `SELECT COUNT(*) FROM sites`（sites 表全量，实测 6312）；**在架** = `deleted_at IS NULL AND enabled=1`（实测 6040——注意软删行 enabled 仍=1，「enabled=1」不是在架判据）；**在架状态拆分**（2026-12-02 实算）：在架 6040 = 活跃 6024（`status='active'`，categorySiteCounts 判据与首页 description 取数同口径）+ broken 15 + pending 1；**已下架** = 6312 − 6040 = 272（软删墓碑）；**精选可导航** = 导航目录 navigation.json 递归站点数（2026-12-07 工作树实测 1636；W291 初版「精选 6312 全部可达」已撤回——那把双口径坍缩成单数、把 272 墓碑计进可导航）；**分类索引可达** = 在架且 category_id 命中 categories（实测 6040、0 孤儿，sites.category_id 6312/6312 全命中）；**视频**双轨：`videos.json` 基线 2265 条（12 类）/ `video_items` 表 6036 条（后台采集增量）；**合集** = `collections` 表 16 个；分类注册表 `packages/core/src/category-registry.ts` 594 行，14 个一级大类（2026-12-08 实测，#480 后）。
 
 > 状态：本地开发版（`v0.1.0`），未正式上线。README 里的功能以代码实测为准，提案中、未落地的功能不会写成已上线。
 
@@ -109,7 +109,7 @@
 │   └── mcp/             # MCP App：stdio 入口
 ├── packages/
 │   ├── core/            # 纯算法零 IO：检索融合、LinUCB、拼音、CJK、双曲、0-RTT、CRDT、金库
-│   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，59 张业务表（docs/metrics.json tables）
+│   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，61 张业务表（docs/metrics.json tables）
 │   ├── ai/              # AI 能力：ONNX embedding、SSRF 防护、LLM、富化抓取、邮件
 │   └── mcp/             # MCP Server：47 个工具（34 read / 12 write / 1 admin，docs/metrics.json mcpTools）
 ├── extensions/
@@ -122,7 +122,7 @@
 
 依赖方向：`core`（底层）← `store` / `ai` ← `api` ← `mcp`；前端不 import `@navhub/*`，走 `STORAGE_ADAPTER=http` + `/api/hub/*` BFF 代理。`apps/web` 是生成目录，**不能直接构建运行**，必须先 `pnpm vendor:web` 拉上游底座并应用 overlay；该入口同时生成镜像，通常无需再单独跑 `pnpm mirror:web`。
 
-后端（`apps/api`，Fastify 5）：按域拆分路由插件，REST 路由数以 `docs/metrics.json` 的 `restRoutes` 为准；鉴权 scope 分级 `public / read / favorites / write / admin`；API token 为 `nh_` + 24 字节随机，库内只存 SHA-256；15 种排期定时任务（健康巡检、权重重算、热榜刷新、每日简报等；备份为手动触发），单实例锁（lite 用幂等表，standard 用 PG advisory lock）。
+后端（`apps/api`，Fastify 5）：按域拆分路由插件，REST 路由数以 `docs/metrics.json` 的 `restRoutes` 为准；鉴权 scope 分级 `public / read / favorites / write / admin`；API token 为 `nh_` + 24 字节随机，库内只存 SHA-256；17 种排期定时任务（JobKind 共 23 种；健康巡检、权重重算、热榜刷新、每日简报等；scheduled_backup 每日自动跑，backup_restore 等 3 种仅手动触发），单实例锁（lite 用幂等表，standard 用 PG advisory lock）。
 
 ## 技术栈
 
@@ -217,7 +217,7 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## 环境变量要点
 
-详细配置见 [`.env.example`](.env.example)（389 行，2026-12-04 实测）。关键项：
+详细配置见 [`.env.example`](.env.example)（394 行，2026-12-07 实测）。关键项：
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -243,8 +243,8 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## 测试
 
-- Vitest：覆盖 `packages/**`、`apps/api`、`apps/web/test`、`scripts/**`；已跟踪测试文件 1,365 个（`docs/metrics.json` testFiles，2026-12-04 实测）。覆盖率门禁在 `coverage-thresholds.json`（W1 阶段，基线为 2026-11-06 历史快照：641 文件 / 7,235 用例，总行覆盖 85.68%、分支 71.68%；`packages/mcp` 分支 60.96%（W1 阈值 58.96%）——快照数字不代表当前覆盖率，当前以 CI 覆盖率报告为准）。
-- Playwright：`e2e/` 56 个 spec（`docs/metrics.json` e2eSpecs）、单 worker、独立 E2E 库，覆盖搜索、工作台、管理后台 token / 恢复 / 插件等。
+- Vitest：覆盖 `packages/**`、`apps/api`、`apps/web/test`、`scripts/**`；已跟踪测试文件 1,515 个（`docs/metrics.json` testFiles，2026-12-08 实测）。覆盖率门禁在 `coverage-thresholds.json`（W1 阶段，基线为 2026-11-06 历史快照：641 文件 / 7,235 用例，总行覆盖 85.68%、分支 71.68%；`packages/mcp` 分支 60.96%（W1 阈值 58.96%）——快照数字不代表当前覆盖率，当前以 CI 覆盖率报告为准）。
+- Playwright：`e2e/` 59 个 spec（`docs/metrics.json` e2eSpecs）、单 worker、独立 E2E 库，覆盖搜索、工作台、管理后台 token / 恢复 / 插件等。
 - 安全测试：`apps/api/test/security-readiness.test.ts`（生产拒绝不安全启动、CORS 默认值等）。
 
 ## 安全要点

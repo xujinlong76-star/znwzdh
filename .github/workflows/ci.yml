@@ -1214,7 +1214,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      # R-06：本地 verify 门禁进 CI。行数棘轮暂不接线——接线时仍有 29 项违规未修，
+      # R-06：本地 verify 门禁进 CI。行数棘轮暂不接线——接线时仍有 32 项违规未修，
       # 接入即红灯锁死全部 PR；三个最大文件已拆（rest-responses / navigation-content /
       # bookmark-importer），其余按“本地建议”分批修，见 deep-scan-fix-log。
       - name: 依赖边界（vendored 底座 / 分层单向）

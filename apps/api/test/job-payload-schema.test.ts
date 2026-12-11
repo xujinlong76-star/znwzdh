@@ -30,6 +30,8 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   plugin_seed_sync: {},
   plugin_tap_sync: { tapId: "tap-1" },
   mcp_audit_reconciliation: {},
+  // P14-B：体检任务最小入队形态（续跑状态由 handler 归一化补齐）
+  plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },
   favorite_ask_backfill: { userId: "user-1" },
   screenshot_capture: {},
   crawl_moderate: {},

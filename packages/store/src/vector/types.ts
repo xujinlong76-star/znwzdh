@@ -59,6 +59,25 @@ export interface VectorStore {
    * 健康检查据此如实上报——降级不该是静默的。
    */
   readonly degraded?: boolean;
+  /**
+   * 启动自愈三件套（可选，ADR-0009）：持久层（embeddings 表）是唯一事实源，
+   * 向量索引只是它的投影。进程重启 / 换模型 / 跨进程写后，投影可能与事实源
+   * 不一致，必须能自愈而不是静默污染 KNN。
+   *
+   * - `rehydrateIndex(entries)`：只拿轻量索引（key/siteId）与索引内条数比对，
+   *   返回「是否需要在之后 rebuildVectors」。计数一致是常态，此时不读向量。
+   * - `rebuildVectors(records)`：以持久层为唯一事实源全量重灌（无条件清空，
+   *   持久层为 0 条时也必须清掉残留）。
+   * - `rehydrate(records)`：一次性组合（计数不一致才重灌），给已有全量向量的
+   *   调用方/测试用；服务端启动走两段式省内存路径。
+   *
+   * 同步实现（sqlite-vec）直接返回 boolean/void，异步实现（pgvector）返回
+   * Promise——调用方一律 `await`，两种形态都成立。内存兜底实现不提供
+   * （进程内 Map 本就随进程生灭，无跨进程残留问题）。
+   */
+  rehydrateIndex?(entries: Array<{ key: number; siteId: string }>): Promise<boolean> | boolean;
+  rebuildVectors?(records: VectorRecord[]): Promise<void> | void;
+  rehydrate?(records: VectorRecord[]): Promise<void> | void;
 }
 
 /**

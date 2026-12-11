@@ -27,10 +27,10 @@
 | `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 233 | 233 | 0 |
+| `packages/store` | 234 | 234 | 0 |
 | `scripts` | 361 | 360 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11762** | **5090** | **6671** |
+| **合计** | **11763** | **5091** | **6671** |
 
 ## `根级文件`
 
@@ -127,7 +127,7 @@
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
 | `apps/api/src/config.ts` | 923 |
-| `apps/api/src/context.ts` | 258 |
+| `apps/api/src/context.ts` | 268 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 274 |
@@ -451,9 +451,9 @@
 | `apps/api/test/fixtures/hotlist/toutiao.json` | 353 |
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
-| `apps/api/test/fixtures/unbound-read-routes.txt` | 342 |
+| `apps/api/test/fixtures/unbound-read-routes.txt` | 341 |
 | `apps/api/test/fixtures/unbound-write-routes.txt` | 124 |
-| `apps/api/test/fixtures/unverified-write-bindings.txt` | 134 |
+| `apps/api/test/fixtures/unverified-write-bindings.txt` | 133 |
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/healing-proposals.test.ts` | 681 |
@@ -569,7 +569,7 @@
 | `apps/api/test/recipes-validation.test.ts` | 191 |
 | `apps/api/test/request-id-correlation.test.ts` | 95 |
 | `apps/api/test/response-cache-headers.test.ts` | 261 |
-| `apps/api/test/response-contracts.test.ts` | 1500 |
+| `apps/api/test/response-contracts.test.ts` | 1511 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/route-policy.test.ts` | 524 |
 | `apps/api/test/route-scope-gate.test.ts` | 89 |
@@ -2776,7 +2776,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 84 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 98 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4532 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4574 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4437,13 +4437,13 @@
 | `packages/core/src/ranking.ts` | 138 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
-| `packages/core/src/rest-responses/bindings.ts` | 425 |
+| `packages/core/src/rest-responses/bindings.ts` | 426 |
 | `packages/core/src/rest-responses/collections.ts` | 51 |
 | `packages/core/src/rest-responses/favorites.ts` | 346 |
 | `packages/core/src/rest-responses/me.ts` | 510 |
 | `packages/core/src/rest-responses/misc.ts` | 317 |
 | `packages/core/src/rest-responses/notifications.ts` | 76 |
-| `packages/core/src/rest-responses/ops.ts` | 149 |
+| `packages/core/src/rest-responses/ops.ts` | 189 |
 | `packages/core/src/rest-responses/plugin-lifecycle.ts` | 221 |
 | `packages/core/src/rest-responses/plugin-market.ts` | 169 |
 | `packages/core/src/rest-responses/public-read.ts` | 93 |
@@ -4654,11 +4654,11 @@
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
 | `packages/store/src/repository/crawl-ai-moderation.ts` | 299 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
-| `packages/store/src/repository/dashboard.ts` | 303 |
+| `packages/store/src/repository/dashboard.ts` | 304 |
 | `packages/store/src/repository/dialect.ts` | 744 |
 | `packages/store/src/repository/discovery-candidates.ts` | 225 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
-| `packages/store/src/repository/embeddings.ts` | 206 |
+| `packages/store/src/repository/embeddings.ts` | 207 |
 | `packages/store/src/repository/events.ts` | 628 |
 | `packages/store/src/repository/exam-follows.ts` | 180 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
@@ -4719,9 +4719,9 @@
 | `packages/store/src/vector/codec.ts` | 117 |
 | `packages/store/src/vector/index.ts` | 5 |
 | `packages/store/src/vector/memory.ts` | 79 |
-| `packages/store/src/vector/pgvector.ts` | 127 |
+| `packages/store/src/vector/pgvector.ts` | 283 |
 | `packages/store/src/vector/sqlite-vec.ts` | 248 |
-| `packages/store/src/vector/types.ts` | 136 |
+| `packages/store/src/vector/types.ts` | 155 |
 | `packages/store/test/audit-resilience.test.ts` | 68 |
 | `packages/store/test/auth-accounts.test.ts` | 349 |
 | `packages/store/test/auth-tokens-behavior.test.ts` | 143 |
@@ -4786,7 +4786,8 @@
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 99 |
 | `packages/store/test/pg-suite-entry.test.ts` | 62 |
-| `packages/store/test/pgvector-store.test.ts` | 113 |
+| `packages/store/test/pg-vector-rehydrate.e2e.test.ts` | 214 |
+| `packages/store/test/pgvector-store.test.ts` | 245 |
 | `packages/store/test/plugin-category-orphan-cleanup.test.ts` | 55 |
 | `packages/store/test/plugin-embeddings.test.ts` | 127 |
 | `packages/store/test/plugin-install-count-atomicity.test.ts` | 147 |
@@ -5155,7 +5156,7 @@
 | `scripts/qualityGuard.ts` | 428 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/run-e2e-batches.mjs` | 76 |
-| `scripts/run-pg-suite.mjs` | 200 |
+| `scripts/run-pg-suite.mjs` | 201 |
 | `scripts/run-responsive.mjs` | 35 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |

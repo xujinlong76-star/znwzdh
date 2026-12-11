@@ -71,6 +71,7 @@ import {
   SearchHotwordsResponse,
   SearchResponse,
   SiteListResponse,
+  SiteDecisionBatchResponse,
   SitePayload,
   SiteReportCreateResponse,
   SiteReportReviewResponse,
@@ -943,6 +944,16 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     const updated = patched.json();
     expectRoutedContract("PATCH /api/sites/{id}", SitePayload, updated);
     expect(updated.title).toBe("写契约站点（改）");
+
+    const batch = await app.inject({
+      method: "POST",
+      url: "/api/sites/decision-batch",
+      payload: { ids: [writeSiteId, "不存在的站点-id"] },
+    });
+    expect(batch.statusCode).toBe(200);
+    expectRoutedContract("POST /api/sites/decision-batch", SiteDecisionBatchResponse, batch.json());
+    // 不可见/不存在的 id 不出现在 signals 里，不泄露存在性
+    expect(Object.keys(batch.json().signals)).toEqual([writeSiteId]);
   });
 
   it("POST /api/search-history：只记历史、不跑检索", async () => {

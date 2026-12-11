@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T20:49:26.450Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T21:12:42.376Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 203 | 193 | 7 |
 | `e2e` | 73 | 64 | 9 |
 | `extensions` | 17 | 13 | 4 |
-| `packages/ai` | 45 | 45 | 0 |
+| `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 211 | 211 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 252 | 252 | 0 |
 | `scripts` | 364 | 363 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11813** | **5141** | **6671** |
+| **合计** | **11826** | **5152** | **6671** |
 
 ## `根级文件`
 
@@ -504,7 +504,7 @@
 | `apps/api/test/keyset-pagination-api.test.ts` | 276 |
 | `apps/api/test/link-health.test.ts` | 437 |
 | `apps/api/test/llm-config-thinking.test.ts` | 77 |
-| `apps/api/test/llm-gateway-guard.test.ts` | 65 |
+| `apps/api/test/llm-gateway-guard.test.ts` | 75 |
 | `apps/api/test/llm-prices-api.test.ts` | 256 |
 | `apps/api/test/llm-quota.test.ts` | 508 |
 | `apps/api/test/llm-response-cache.test.ts` | 544 |
@@ -4192,8 +4192,12 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
 | `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
@@ -4247,6 +4251,8 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
+| `docs/wiki/09-run-and-test.md` | 466 |
+| `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
@@ -4318,7 +4324,7 @@
 | `e2e/user-center-audit.spec.ts` | 241 |
 | `e2e/user-center-authed.spec.ts` | 70 |
 | `e2e/user-center.spec.ts` | 216 |
-| `e2e/videos-smoke.spec.ts` | 250 |
+| `e2e/videos-smoke.spec.ts` | 268 |
 | `e2e/view-modes-matrix.spec.ts` | 648 |
 | `e2e/workbench.spec.ts` | 47 |
 
@@ -4350,7 +4356,12 @@
 | `packages/ai/src/embedding.ts` | 512 |
 | `packages/ai/src/enrich.ts` | 744 |
 | `packages/ai/src/index.ts` | 10 |
-| `packages/ai/src/llm.ts` | 1488 |
+| `packages/ai/src/llm.ts` | 73 |
+| `packages/ai/src/llm/client.ts` | 650 |
+| `packages/ai/src/llm/http.ts` | 379 |
+| `packages/ai/src/llm/keypool.ts` | 59 |
+| `packages/ai/src/llm/stream.ts` | 299 |
+| `packages/ai/src/llm/types.ts` | 223 |
 | `packages/ai/src/mail.ts` | 231 |
 | `packages/ai/src/metadata.ts` | 129 |
 | `packages/ai/src/moderation.ts` | 269 |
@@ -4370,9 +4381,9 @@
 | `packages/ai/test/llm-keypool.test.ts` | 79 |
 | `packages/ai/test/llm-media-ssrf.test.ts` | 122 |
 | `packages/ai/test/llm-media.test.ts` | 459 |
-| `packages/ai/test/llm-redos.test.ts` | 214 |
+| `packages/ai/test/llm-redos.test.ts` | 259 |
 | `packages/ai/test/llm-response-limits.test.ts` | 140 |
-| `packages/ai/test/llm-thinking-timeout.test.ts` | 167 |
+| `packages/ai/test/llm-thinking-timeout.test.ts` | 248 |
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
 | `packages/ai/test/llm.test.ts` | 513 |
 | `packages/ai/test/mail.test.ts` | 340 |
@@ -5084,7 +5095,7 @@
 | `scripts/export-hub-list.mts` | 56 |
 | `scripts/exportDramaSnapshots.ts` | 236 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 293 |
+| `scripts/file-line-ratchet-baseline.json` | 289 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |

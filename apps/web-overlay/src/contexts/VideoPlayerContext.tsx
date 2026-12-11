@@ -195,7 +195,7 @@ export function VideoPlayerProvider({ children }: { children: React.ReactNode })
             : 'other'
         ) as 'bilibili' | 'youtube' | 'other',
         timestampSec: sec,
-        durationSec: activeVideo.videoConfig.durationSec || 600,
+        durationSec: activeVideo.videoConfig.durationSec ?? 0,
       }
       void loadPlaybackStorage()
         .then((storage) => storage.savePlaybackPosition(payload))

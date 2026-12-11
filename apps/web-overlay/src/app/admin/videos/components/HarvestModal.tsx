@@ -312,10 +312,10 @@ export function HarvestModal({
                                 className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white shrink-0 shadow-2xs"
                                 style={{
                                   backgroundColor:
-                                    (VIDEO_PLATFORM_REGISTRY[item.item.videoConfig.type as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.bilibili).badgeColor,
+                                    (VIDEO_PLATFORM_REGISTRY[item.item.videoConfig.type as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.custom).badgeColor,
                                 }}
                               >
-                                {(VIDEO_PLATFORM_REGISTRY[item.item.videoConfig.type as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.bilibili).shortName}
+                                {(VIDEO_PLATFORM_REGISTRY[item.item.videoConfig.type as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.custom).shortName}
                               </span>
                             )}
                             <span className="font-semibold text-foreground truncate">

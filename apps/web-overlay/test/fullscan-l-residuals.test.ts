@@ -199,6 +199,34 @@ describe("第二轮复扫新发现（N1/N5/N6）", () => {
   });
 });
 
+describe("第三轮复扫新发现（R1-R4）", () => {
+  it("R1 data-loader 不再把非 B站/YouTube 平台改写成 bilibili", () => {
+    const code = src("src/lib/data-loader.ts");
+    expect(code).not.toContain(": 'bilibili' // default fallback");
+    expect(code).toContain("rawType in VIDEO_PLATFORM_REGISTRY");
+    expect(src("src/components/video-player-page.tsx")).not.toContain(
+      "type === 'bilibili' ? 'Bilibili' : 'YouTube'",
+    );
+  });
+
+  it("R2/R3 管理表单与采集徽章无 type 不默认 B 站", () => {
+    expect(src("src/app/admin/videos/components/AddVideoItemForm.tsx")).not.toContain("|| 'bilibili'");
+    expect(src("src/app/admin/videos/components/HarvestModal.tsx")).not.toContain(
+      "REGISTRY.bilibili",
+    );
+    expect(src("src/components/video-auto-harvest-dialog.tsx")).not.toContain("REGISTRY.bilibili");
+  });
+
+  it("R4 播放进度与采集报告不编造时长/热度/作者", () => {
+    expect(src("src/components/video-player-page.tsx")).not.toContain("durationSec || 600");
+    expect(src("src/contexts/VideoPlayerContext.tsx")).not.toContain("durationSec || 600");
+    const dialog = src("src/components/video-auto-harvest-dialog.tsx");
+    expect(dialog).not.toContain("'开发者讲师'");
+    expect(dialog).not.toContain("|| 85");
+    expect(dialog).not.toContain("durationSec || 600");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

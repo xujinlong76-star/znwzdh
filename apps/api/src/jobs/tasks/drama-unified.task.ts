@@ -259,7 +259,19 @@ export async function handleDramaUnifiedRefresh(
     }
     // 非零塌陷守卫：现有快照条目骤降过半多半是上游解析退化，
     // 拒绝覆盖好文件（F2 残留：200→1 条此前无守卫）。
-    if (existing && existing.total >= 20 && dramas.length < existing.total * 0.5) {
+    // 陈旧逃生口（R6）：现有快照数据日期已落后本轮 ≥7 天时放行——
+    // 上游真缩量（数据源下线/开播聚集过期）不应被永久阻断，
+    // 陈旧好文件不如新鲜的缩量快照。
+    const existingStaleDays =
+      existing?.snapshotDate && dataDate > existing.snapshotDate
+        ? Math.round((Date.parse(dataDate) - Date.parse(existing.snapshotDate)) / 86_400_000)
+        : 0;
+    if (
+      existing &&
+      existing.total >= 20 &&
+      dramas.length < existing.total * 0.5 &&
+      existingStaleDays < 7
+    ) {
       throw new Error(
         `统一快照条目塌陷（现有 ${existing.total} → 本轮 ${dramas.length}），保留现有统一快照`,
       );

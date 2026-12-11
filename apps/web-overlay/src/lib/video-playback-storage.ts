@@ -76,9 +76,16 @@ export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
   try {
     const history = getPlaybackHistory()
     const now = Date.now()
-    const duration = Math.max(1, item.durationSec)
-    const current = Math.max(0, Math.min(item.timestampSec, duration))
-    const progressPercent = Math.min(100, Math.round((current / duration) * 100))
+    // 时长未知（<=0）不编造分母：durationSec 存 0、进度记 0，
+    // 时间戳照常保存供续播（续播尾部守卫已按 durationSec>0 判断）。
+    const knownDuration = item.durationSec > 0 ? Math.floor(item.durationSec) : 0
+    const duration = knownDuration
+    const current = knownDuration > 0
+      ? Math.max(0, Math.min(item.timestampSec, duration))
+      : Math.max(0, item.timestampSec)
+    const progressPercent = knownDuration > 0
+      ? Math.min(100, Math.round((current / duration) * 100))
+      : 0
 
     const entry: PlaybackHistoryItem = {
       videoId: item.videoId,

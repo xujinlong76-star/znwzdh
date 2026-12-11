@@ -541,7 +541,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         if (!snapshot || snapshot.video.id !== video.id) return
         const duration = Number.isFinite(durationSec) && durationSec > 0
             ? Math.floor(durationSec)
-            : (video.videoConfig?.durationSec || 600)
+            : (video.videoConfig?.durationSec ?? 0)
         snapshot.sec = sec
         snapshot.durationSec = duration
         snapshot.hasPlayhead = true
@@ -582,7 +582,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         playbackSnapshotRef.current = {
             video: selectedVideo,
             sec: resumeSec,
-            durationSec: selectedVideo.videoConfig?.durationSec || 600,
+            durationSec: selectedVideo.videoConfig?.durationSec ?? 0,
             platform: resolvePlaybackPlatform(selectedVideo),
             hasPlayhead: false,
         }
@@ -1461,9 +1461,11 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                             "px-2 py-0.5 font-medium rounded",
                                             selectedVideo.videoConfig.type === 'bilibili'
                                                 ? "bg-pink-500/10 text-pink-500"
-                                                : "bg-red-500/10 text-red-500"
+                                                : selectedVideo.videoConfig.type === 'youtube'
+                                                    ? "bg-red-500/10 text-red-500"
+                                                    : "bg-slate-500/10 text-slate-400"
                                         )}>
-                                            {selectedVideo.videoConfig.type === 'bilibili' ? 'Bilibili' : 'YouTube'}
+                                            {VIDEO_PLATFORM_REGISTRY[selectedVideo.videoConfig.type]?.shortName ?? selectedVideo.videoConfig.type}
                                         </span>
                                         {selectedVideo.videoConfig.subCategoryTitle && (
                                             <span className="px-2 py-0.5 font-medium rounded bg-primary/10 text-primary">

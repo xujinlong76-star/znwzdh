@@ -409,6 +409,128 @@ describe("drama_unified_refresh", () => {
     ).rejects.toThrow("条目塌陷");
   });
 
+  it("单边缺失时轮询等上游落快照后成功（N8）", async () => {
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, {
+      ...calendarSnapshot(),
+      entries: [],
+    });
+    let sleeps = 0;
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath,
+      featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 30_000,
+      sleep: async () => {
+        sleeps += 1;
+        // 模拟上游在轮询期间完成刷新
+        await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+      },
+    });
+    expect(summary.ok).toBe(true);
+    expect(sleeps).toBeGreaterThan(0);
+  });
+
+  it("部分榜单失败时数据日期取陈旧榜（N2 保守口径）", async () => {
+    const snap = rankingsSnapshot();
+    snap.fetchedAt = NOW + 3 * 86_400_000;
+    snap.lists.rebo.fetchedAt = NOW + 3 * 86_400_000;
+    snap.lists.rebo.lastOkAt = NOW + 3 * 86_400_000;
+    snap.lists.reso.entries = [rankingEntry({ title: "陈旧榜剧" })];
+    snap.lists.reso.lastOkAt = NOW;
+    snap.lists.reso.lastError = "抓取失败";
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, snap);
+    const cal = calendarSnapshot();
+    cal.fetchedAt = NOW + 3 * 86_400_000;
+    cal.lastOkAt = NOW + 3 * 86_400_000;
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, cal);
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW + 3 * 86_400_000,
+      outputPath,
+      featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 0,
+    });
+    expect(summary.ok).toBe(true);
+    expect(summary.snapshotDate).toBe("2026-12-11");
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, rankingsSnapshot());
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("日历条目全在窗口外不算缺失（不连带冻结榜单）", async () => {
+    const cal = calendarSnapshot();
+    cal.entries = [
+      {
+        title: "远期开播剧",
+        key: "远期开播剧",
+        dateKind: "day",
+        month: 3,
+        year: 2027,
+        day: 1,
+        premiereDate: "2027-03-01",
+        reservations: 1,
+        rawLabel: "预计3月1日上线",
+      },
+    ];
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, cal);
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath,
+      featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 0,
+    });
+    expect(summary.ok).toBe(true);
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("两路均无可用数据时刻时抛错不崩（fetchedAts 空守卫）", async () => {
+    const cal = calendarSnapshot();
+    cal.fetchedAt = 0;
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, cal);
+    const snap = rankingsSnapshot();
+    snap.fetchedAt = 0;
+    for (const list of Object.values(snap.lists)) {
+      list.fetchedAt = 0;
+      list.lastOkAt = null;
+    }
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, snap);
+    await expect(
+      handleDramaUnifiedRefresh(ctx, {
+        now: () => NOW,
+        outputPath,
+        featuredPath,
+        readPaths: [outputPath],
+        pollWaitMs: 0,
+      }),
+    ).rejects.toThrow("无可用数据时刻");
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, rankingsSnapshot());
+  });
+
+  it("塌陷守卫陈旧逃生口：现有快照落后 ≥7 天时放行（R6）", async () => {
+    const staleBig = join(dir, "stalebig", "dramas.unified.json");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "stalebig"), { recursive: true });
+    writeFileSync(
+      staleBig,
+      JSON.stringify({
+        snapshotDate: "2026-11-20",
+        total: 100,
+        items: Array.from({ length: 100 }, (_, i) => ({ title: `旧剧${i}` })),
+      }),
+      "utf8",
+    );
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath: staleBig,
+      featuredPath,
+      readPaths: [staleBig],
+      pollWaitMs: 0,
+    });
+    expect(summary.ok).toBe(true);
+  });
+
   it("停机信号下不覆盖已生成的统一快照", async () => {
     const before = readFileSync(outputPath, "utf8");
     const summary = await handleDramaUnifiedRefresh(ctx, {

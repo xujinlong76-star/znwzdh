@@ -1352,19 +1352,40 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
 // 按删除时间倒序列出回收站站点
 export async function listDeletedSites(repo: Repository, limit = 100): Promise<Site[]> {
   const rows = await repo.raw(
-    // 同 analytics.ts 的说明：s.id 为主键、无 JOIN，GROUP BY 是空操作但触发 TEMP B-TREE 物化。
+    // 注意：本查询没有 GROUP BY（selectSitesSql() 只有 2 条相关标量子查询，无 GROUP BY）；
+    // 不要按“GROUP BY 触发 TEMP B-TREE 物化”来“优化”它——那条注释属于 analytics.ts 的
+    // hotSites（曾实测去掉 GROUP BY 后 ~70ms → ~15ms），2026-12-08 前误贴到了这里（PERF-NEW-07）。
     repo.selectSitesSql() + " WHERE s.deleted_at IS NOT NULL ORDER BY s.deleted_at DESC, s.id ASC LIMIT ?",
     [limit],
   );
   return rows.map(rowToSite);
 }
 
-// 批量改站点排序值：事务内逐条 UPDATE sort
+// 批量改站点排序值：单条 CASE WHEN 批量 UPDATE（PERF-NEW-06），不再事务内逐条写
 export async function reorderSites(repo: Repository, order: Array<{ id: string; sort: number }>): Promise<void> {
+  // 末次胜出：同一 id 出现多次时以最后一次为准，与逐条 UPDATE 的覆盖语义一致
+  const deduped = [...new Map(order.map((o) => [o.id, o.sort])).entries()].map(([id, sort]) => ({ id, sort }));
+  if (deduped.length === 0) return;
   await repo.withTransaction(async () => {
     const now = Date.now();
-    for (const o of order) {
-      await repo.run("UPDATE sites SET sort = ?, updated_at = ? WHERE id = ?", [o.sort, now, o.id]);
+    // 每行 3 个绑定参数（WHEN id / THEN sort / IN id）：按 100 行切片，
+    // 单条语句 301 个参数，低于 SQLite 999 上限（与 SEARCH_INDEX_STMT_ROWS 同口径）
+    const REORDER_STMT_ROWS = 100;
+    for (let i = 0; i < deduped.length; i += REORDER_STMT_ROWS) {
+      const slice = deduped.slice(i, i + REORDER_STMT_ROWS);
+      const params: Array<string | number> = [];
+      const branches: string[] = [];
+      for (const o of slice) {
+        params.push(o.id, o.sort);
+        branches.push("WHEN ? THEN ?");
+      }
+      params.push(now);
+      const inList = slice.map(() => "?").join(",");
+      for (const o of slice) params.push(o.id);
+      await repo.run(
+        `UPDATE sites SET sort = CASE id ${branches.join(" ")} END, updated_at = ? WHERE id IN (${inList})`,
+        params,
+      );
     }
   });
 }

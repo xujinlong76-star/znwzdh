@@ -490,7 +490,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       bodyLimit: RESTORE_BODY_LIMIT_BYTES,
     },
     async (req, reply) => {
-    const body = req.body as any;
+    const body: unknown = req.body;
     const { jsonStr, passphrase } = extractRestoreInput(body);
     /** 只有显式 false / "false" / 0 才落库；缺省、true、乱填一律按预演处理（安全侧默认）。 */
     const flagFromQuery = (req.query as Record<string, unknown> | undefined)?.dryRun;
@@ -728,7 +728,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       if (!scopeSatisfies(req.auth.scopes, requiredScope)) {
         return forbidden(reply, `任务 backup_restore 需要 ${requiredScope} 权限（当前令牌不足）`);
       }
-      const body = req.body as any;
+      const body: unknown = req.body;
       const { jsonStr, passphrase } = extractRestoreInput(body);
       // 与同步端点同一条校验链：篡改/截断/口令问题在请求内就 400，不入队
       const validation = await openBackupEnvelope(jsonStr, { passphrase });

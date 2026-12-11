@@ -18,6 +18,7 @@ import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import {
   countVideoItems,
+  countVisibleVideoItems,
   encodeKeysetCursor,
   getVideoItem,
   listVideoItems,
@@ -218,18 +219,45 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       }
     }
 
+    let kvDoc: unknown = null;
     if (source !== "db") {
       // KV 事实源（json / dual 模式）或关系表为空：回落文档，保证接口永远可用
-      const doc = await readVideosData(ctx);
-      const all = filterRows(rowsFromDocument(doc), filter);
+      kvDoc = await readVideosData(ctx);
+      const all = filterRows(rowsFromDocument(kvDoc), filter);
       total = all.length;
       rows = all.slice(offset, offset + limit);
+    }
+
+    // 可见总数（58q8 ③）：公开面展示「共 N 部」用它，与 web 侧
+    // lib/video-count 同一口径（启用分类/子分类/条目）。total 保持
+    // 分页全量口径（含停用，与返回行对齐），两者并存不互冒充。
+    // KV 回落时按文档树同口径现算（行已在内存，复用 rowsFromDocument 的
+    // enabled 与分类启用态；子分类启用态在 payload.sub 里）。
+    let visibleTotal: number;
+    if (source === "db") {
+      visibleTotal = await countVisibleVideoItems(ctx.repo).catch(() => total);
+    } else {
+      const cats = ((kvDoc as { navigationItems?: Array<Record<string, unknown>> })?.navigationItems ?? []) as Array<{
+        enabled?: unknown;
+        items?: Array<{ enabled?: unknown }>;
+        subCategories?: Array<{ enabled?: unknown; items?: Array<{ enabled?: unknown }> }>;
+      }>;
+      visibleTotal = cats.reduce((n, c) => {
+        if (c.enabled === false) return n;
+        let m = (c.items ?? []).filter((i) => i.enabled !== false).length;
+        for (const s of c.subCategories ?? []) {
+          if (s.enabled === false) continue;
+          m += (s.items ?? []).filter((i) => i.enabled !== false).length;
+        }
+        return n + m;
+      }, 0);
     }
 
     reply.header("X-Video-Source", source);
     return {
       source,
       total,
+      visibleTotal,
       limit,
       offset,
       returned: rows.length,

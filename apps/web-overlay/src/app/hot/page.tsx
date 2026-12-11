@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PageShell } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import { hubGet } from '@/lib/server/hub'
+import { hubGetWithRetry } from '@/lib/server/hub'
 import type { HubSite, HubPluginItem } from '@/lib/navhub-api'
 import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -32,8 +32,8 @@ async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: num
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const [trending, plugins] = await Promise.all([
-    hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0),
-    hubGet<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0),
+    hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0),
+    hubGetWithRetry<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0),
   ])
   if (!trending || !Array.isArray(trending.hits)) return null
   return {
@@ -80,20 +80,38 @@ const PLUGIN_RANK_LIMIT = 5
  * 两段都打 HUB_CACHE_TAG，写侧 revalidateTag 主动失效；内部 hubGet 传 0
  * 不叠 fetch Data Cache，避免双轨不一致。失败各自降级为空数组（口径不变）。
  */
-async function loadHotRanks() {
+/** 榜单段原始取数（不缓存）：每路失败自动重试一次，吸收冷启动抖动 */
+async function fetchHotRanks() {
+  const [trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes] =
+    await Promise.all([
+      hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0),
+      hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0),
+    ])
+  return { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes }
+}
+
+async function loadHotRanksCached() {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const [trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes] =
-    await Promise.all([
-      hubGet<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0),
-      hubGet<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0),
-      hubGet<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0),
-    ])
-  return { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes }
+  const ranks = await fetchHotRanks()
+  // 首开可用（58q8 ①）：核心榜（trending）失败时抛错——Next 不缓存抛错的
+  // 'use cache' 结果，降级榜不会被缓存 60s 钉住首访用户；外层 catch 后
+  // 不缓存直取再试。插件榜单路失败仍按旧口径降级为空组（不拖垮站点榜）。
+  if (!ranks.trendingRes) throw new Error('hot-ranks-unavailable')
+  return ranks
+}
+
+async function loadHotRanks() {
+  try {
+    return await loadHotRanksCached()
+  } catch {
+    return fetchHotRanks()
+  }
 }
 
 async function loadCategoryNames() {
@@ -103,7 +121,7 @@ async function loadCategoryNames() {
   // 2026-11-21：取分类表用于卡片标签清洗——/hot 的站点卡此前直接渲染
   // site.tags 原始值，于是 # ai-编程 / # 对话ai / # ai赋能 这类分类 slug
   // 和大小写失范标签直接漏到界面。清洗需要"分类名集合"做重复判定。
-  const categoriesRes = await hubGet<
+  const categoriesRes = await hubGetWithRetry<
     Array<{ title?: string; name?: string; subcategories?: Array<{ title?: string; name?: string }> }>
   >('/api/categories', 0)
   return categoriesRes

@@ -162,8 +162,8 @@ describe("runBaselineImport：已有库的 URL 漂移修复", () => {
     await ctx.close();
   });
 
-  it("文件改了 URL：只修对上 id 的那条，不增不删、不动标题/描述", async () => {
-    // v2：sync-1 换新址；另加一个文件新增站 sync-9（应不被插入）
+  it("文件改了 URL：只修对上 id 的那条，不动标题/描述（新增站走 newSitesSync 插入）", async () => {
+    // v2：sync-1 换新址；另加一个文件新增站 sync-9（58q8 ② 起由新增同步插入）
     const v2 = syncFixture("https://new-a.example.com") as any;
     v2.navigationItems[0].items.push({
       id: "sync-9",
@@ -184,8 +184,11 @@ describe("runBaselineImport：已有库的 URL 漂移修复", () => {
       { id: "sync-1", title: "搬家站", from: "https://old-a.example.com", to: "https://new-a.example.com" },
     ]);
 
+    expect(result.newSitesSync.status).toBe("synced");
+    expect(result.newSitesSync.inserted).toBe(1); // sync-9 被新增同步插入
+
     const snapshot = await buildNavigationData(ctx);
-    expect(countNavigationDoc(snapshot).sites).toBe(3); // 2 文件站 + 1 运营站，不增不删
+    expect(countNavigationDoc(snapshot).sites).toBe(4); // 2 文件站 + 1 运营站 + 1 新增站
     const moved = (snapshot.navigationItems ?? [])
       .flatMap((c: any) => [...(c.items ?? []), ...((c.subCategories ?? []).flatMap((s: any) => s.items ?? []))])
       .find((i: any) => i.id === "sync-1") as any;
@@ -195,7 +198,7 @@ describe("runBaselineImport：已有库的 URL 漂移修复", () => {
     const titles = (snapshot.navigationItems ?? [])
       .flatMap((c: any) => [...(c.items ?? []), ...((c.subCategories ?? []).flatMap((s: any) => s.items ?? []))])
       .map((i: any) => i.id);
-    expect(titles).not.toContain("sync-9"); // 文件新增站不插入
+    expect(titles).toContain("sync-9"); // 文件新增站经 newSitesSync 插入
     expect(titles).toContain("ops-9"); // 文件外运营站不删
 
     // 结论标记里有 urlSync 账
@@ -220,6 +223,112 @@ describe("runBaselineImport：已有库的 URL 漂移修复", () => {
       .flatMap((c: any) => [...(c.items ?? []), ...((c.subCategories ?? []).flatMap((s: any) => s.items ?? []))])
       .find((i: any) => i.id === "sync-2") as any;
     expect(stable.href).toBe("https://stable.example.com");
+  });
+});
+
+describe("runBaselineImport：已有库的文件新增站点同步（58q8 ②）", () => {
+  const freshDir = join(dir, "fresh-sync-content");
+  mkdirSync(freshDir, { recursive: true });
+  const freshNavPath = join(freshDir, "navigation.json");
+  writeFileSync(join(freshDir, "videos.json"), JSON.stringify(VIDEOS_FIXTURE));
+
+  const v1 = {
+    navigationItems: [
+      {
+        id: "reg-fresh",
+        title: "新增同步类目",
+        enabled: true,
+        items: [
+          { id: "fresh-old", title: "存量站", href: "https://fresh-old.example.com", description: "存量", enabled: true, tags: [] },
+          { id: "fresh-del", title: "将被删站", href: "https://fresh-del.example.com", description: "删站", enabled: true, tags: [] },
+        ],
+      },
+    ],
+  };
+
+  let ctx: AppContext;
+  beforeAll(async () => {
+    writeFileSync(freshNavPath, JSON.stringify(v1));
+    ctx = await makeCtx("fresh-sync.db");
+    await writeNavigationData(ctx, v1 as never);
+    // 管理员删掉 fresh-del（软删进回收站）
+    await ctx.repo.softDeleteSites(["fresh-del"]);
+    // 存量站改个运营标题：同步不得覆盖
+    await ctx.repo.updateSite("fresh-old", { title: "运营改名站" });
+  });
+  afterAll(async () => {
+    await ctx.close();
+  });
+
+  it("文件新增站插入且进最新收录；软删不复活；存量不覆盖；新类目补建", async () => {
+    const v2 = {
+      navigationItems: [
+        {
+          id: "reg-fresh",
+          title: "新增同步类目",
+          enabled: true,
+          items: [
+            { id: "fresh-old", title: "存量站", href: "https://fresh-old.example.com", description: "存量", enabled: true, tags: [] },
+            { id: "fresh-del", title: "将被删站", href: "https://fresh-del.example.com", description: "删站", enabled: true, tags: [] },
+            { id: "fresh-new", title: "文件新站", href: "https://fresh-new.example.com", description: "新站", enabled: true, tags: ["新站"] },
+            { id: "fresh-dup", title: "存量站变体", href: "https://www.fresh-old.example.com/", description: "变体", enabled: true, tags: [] },
+          ],
+        },
+        {
+          id: "reg-fresh-new-cat",
+          title: "文件新类目",
+          enabled: true,
+          subCategories: [
+            {
+              id: "reg-fresh-new-sub",
+              title: "文件新子类目",
+              enabled: true,
+              items: [
+                { id: "fresh-sub-new", title: "子类目新站", href: "https://fresh-sub.example.com", description: "子类目新站", enabled: true, tags: [] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    writeFileSync(freshNavPath, JSON.stringify(v2));
+
+    const before = Date.now();
+    const result = await runBaselineImport(ctx, () => undefined, { dirs: [freshDir] });
+    expect(result.newSitesSync.status).toBe("synced");
+    expect(result.newSitesSync.inserted).toBe(2); // fresh-new + fresh-sub-new
+    expect(result.newSitesSync.skippedDeleted).toBe(1); // fresh-del 不复活
+    expect(result.newSitesSync.skippedDedupe).toBe(1); // fresh-dup 与存量同键
+    expect(result.newSitesSync.categoriesCreated).toBe(2); // 新类目 + 新子类目
+
+    const newest = await ctx.repo.newestSites(2);
+    expect(newest.map((s) => s.id).sort()).toEqual(["fresh-new", "fresh-sub-new"]);
+    expect(newest[0]?.createdAt).toBeGreaterThanOrEqual(before);
+
+    const old = await ctx.repo.getSite("fresh-old");
+    expect(old?.title).toBe("运营改名站"); // 存量运营修改不被文件覆盖
+    expect(await ctx.repo.getSite("fresh-del")).toBeNull(); // 软删仍不在活行
+    const subNew = await ctx.repo.getSite("fresh-sub-new");
+    expect(subNew?.categoryId).toBe("reg-fresh-new-sub");
+    expect(subNew?.source).toBe("seed");
+
+    const marker = (await readStoragePath(ctx, "baseline-import.json")) as any;
+    expect(marker?.newSitesSync?.inserted).toBe(2);
+  });
+
+  it("再跑一次零插入（幂等）；NAVHUB_BASELINE_NEW_SITES_SYNC=0 时跳过", async () => {
+    const again = await runBaselineImport(ctx, () => undefined, { dirs: [freshDir] });
+    expect(again.newSitesSync.status).toBe("synced");
+    expect(again.newSitesSync.inserted).toBe(0);
+
+    process.env.NAVHUB_BASELINE_NEW_SITES_SYNC = "0";
+    try {
+      const off = await runBaselineImport(ctx, () => undefined, { dirs: [freshDir] });
+      expect(off.newSitesSync.status).toBe("skipped_disabled");
+      expect(off.newSitesSync.inserted).toBe(0);
+    } finally {
+      delete process.env.NAVHUB_BASELINE_NEW_SITES_SYNC;
+    }
   });
 });
 
@@ -346,17 +455,22 @@ describe("runBaselineImport：已有数据的库只跳过导航、视频照常",
     await ctx.close();
   });
 
-  it("导航 skipped_existing 且原数据不被基线覆盖", async () => {
+  it("导航 skipped_existing 且原数据不被覆盖（文件新站经新增同步补入）", async () => {
     const result = await runBaselineImport(ctx, () => undefined, { dirs: [contentDir] });
     expect(result.navigation.status).toBe("skipped_existing");
     expect(result.navigation.count).toBe(1);
     expect(result.videos.status).toBe("imported");
+    // 58q8 ②：文件里的 3 个站对已有库是新增，同步补入；运营站原样保留
+    expect(result.newSitesSync.inserted).toBe(3);
 
     const snapshot = await buildNavigationData(ctx);
     const counts = countNavigationDoc(snapshot);
-    expect(counts.sites).toBe(1);
+    expect(counts.sites).toBe(4); // 运营站 1 + 文件新增 3
     const titles = (snapshot.navigationItems ?? []).map((c: any) => c.title);
     expect(titles).toContain("运营类目");
+    expect(titles).toContain("AI 工具");
+    const ops = await ctx.repo.getSite("ops-1");
+    expect(ops?.title).toBe("运营站"); // 原数据不被基线覆盖
   });
 });
 

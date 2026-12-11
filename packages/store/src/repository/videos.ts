@@ -387,6 +387,36 @@ export async function countVideoItems(
   return Number((res.rows[0] as { n?: number } | undefined)?.n ?? 0)
 }
 
+/**
+ * 可见视频数（58q8 巡检 ③）：与 web 侧 lib/video-count 的可见口径一致——
+ * 条目启用、所属分类存在且启用、子分类（payload.sub）未停用。
+ * `countVideoItems` 是分页/缩水保护的全量口径（含停用），两者并存：
+ * 公开面展示总数用本函数，分页 total 继续用全量口径（与返回行对齐）。
+ * 子分类启用态只在 payload 里，SQL 跨方言取 JSON 容易漂移，故取
+ * 最小列集在 JS 里判（与树重建 rebuildVideoCatalog 同一判据）。
+ */
+export async function countVisibleVideoItems(repo: Repository): Promise<number> {
+  const catRows = (await repo.raw("SELECT id, enabled FROM video_categories")) as Array<{ id: string; enabled: unknown }>
+  const enabledCats = new Set(catRows.filter((c) => asBool(c.enabled)).map((c) => String(c.id)))
+  if (enabledCats.size === 0) return 0
+  const rows = (await repo.raw(
+    "SELECT category_id, enabled, payload FROM video_items",
+  )) as Array<{ category_id: string; enabled: unknown; payload: unknown }>
+  let n = 0
+  for (const row of rows) {
+    if (!asBool(row.enabled)) continue
+    if (!enabledCats.has(String(row.category_id))) continue
+    let payload: unknown = row.payload
+    if (typeof payload === "string") {
+      try { payload = JSON.parse(payload) } catch { payload = null }
+    }
+    const sub = payload && typeof payload === "object" ? (payload as { sub?: unknown }).sub : null
+    if (sub && typeof sub === "object" && (sub as { enabled?: unknown }).enabled === false) continue
+    n += 1
+  }
+  return n
+}
+
 /** 记录一条替换审计（供未来按时间/分类检索，替代文档里的 replacementHistory 数组） */
 export async function logVideoReplacement(
   repo: Repository,

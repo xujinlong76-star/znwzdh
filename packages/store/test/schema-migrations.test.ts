@@ -92,6 +92,61 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     }
   });
 
+  it("DS-01：旧版本已记账的存量库，补跑版本仍会搬 47 叶、删 5 空根", async () => {
+    // 2026-12-02→12-07 间建库/升级的库已把 20261202_category_tree_restructure
+    // 记为 applied，但 #480 原地追加的 47 叶搬移在它身上从未跑过：叶子仍挂在
+    // 被并根下，删根守卫恒不命中。补跑版本必须只看自己的版本判重，不受旧版本
+    // 已记账的影响——这里把全新库改造成那个现场再验证。
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const repair = BUILTIN_MIGRATIONS.find((m) => m.version === "20261208_category_tree_leaf_moves_repair");
+      expect(repair, "BUILTIN_MIGRATIONS 里必须有 20261208_category_tree_leaf_moves_repair").toBeDefined();
+      const old = await getAppliedMigrations(fresh);
+      expect(old.has("20261202_category_tree_restructure")).toBe(true);
+      expect(old.has("20261208_category_tree_leaf_moves_repair")).toBe(true);
+
+      const insertCat = fresh.sqlite!.prepare(
+        `INSERT INTO categories
+           (id, anchor, parent_id, title, title_en, slug, description, icon, enabled, sort, source, alt_labels, related_categories, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1, 0, 'registry', '[]', '[]', ?, ?)`,
+      );
+      const now = Date.now();
+      // 目标根 + 被并根 + 一片仍挂在被并根下的叶子（安置表第一条）。
+      insertCat.run("reg-backend-and-cloud", "reg-backend-and-cloud", null, "后端与云", "Backend & Cloud", "backend-and-cloud", "", now, now);
+      insertCat.run("reg-devops-and-security", "reg-devops-and-security", null, "运维与安全", "DevOps & Security", "devops-and-security", "", now, now);
+      insertCat.run(
+        "reg-gateway-and-traffic",
+        "reg-devops-and-security/reg-gateway-and-traffic",
+        "reg-devops-and-security",
+        "网关与流量",
+        "Gateway & Traffic",
+        "gateway-and-traffic",
+        "",
+        now,
+        now,
+      );
+      // 模拟存量库：补跑版本尚未记账（旧版本保持已记账）。
+      fresh.sqlite!.prepare("DELETE FROM _schema_migrations WHERE version = ?").run("20261208_category_tree_leaf_moves_repair");
+
+      const first = await runVersionedMigrations(fresh, { migrations: [repair!] });
+      expect(first.applied).toEqual(["20261208_category_tree_leaf_moves_repair"]);
+      const leaf = fresh.sqlite!.prepare("SELECT parent_id, anchor FROM categories WHERE slug = ?").get("gateway-and-traffic") as
+        | { parent_id: string; anchor: string }
+        | undefined;
+      expect(leaf?.parent_id).toBe("reg-backend-and-cloud");
+      expect(leaf?.anchor).toBe("reg-backend-and-cloud/reg-gateway-and-traffic");
+      const root = fresh.sqlite!.prepare("SELECT id FROM categories WHERE slug = ?").get("devops-and-security");
+      expect(root).toBeUndefined();
+
+      // 二次启动按台账跳过，不会重复执行。
+      const second = await runVersionedMigrations(fresh, { migrations: [repair!] });
+      expect(second.applied).toEqual([]);
+      expect(second.skipped).toEqual(["20261208_category_tree_leaf_moves_repair"]);
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it("台账记录包含 version, name, applied_at, checksum", async () => {
     const ledger = await getMigrationLedger(db);
     expect(ledger.length).toBeGreaterThanOrEqual(BUILTIN_MIGRATIONS.length);

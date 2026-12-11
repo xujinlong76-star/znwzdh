@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T07:30:59.537Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T07:50:21.654Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -4714,7 +4714,7 @@
 | `packages/store/src/repository/workspace-blobs.ts` | 71 |
 | `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
-| `packages/store/src/schema.ts` | 1139 |
+| `packages/store/src/schema.ts` | 1141 |
 | `packages/store/src/search.ts` | 1768 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
@@ -4967,8 +4967,8 @@
 | `scripts/check-rest-contract-coverage.test.ts` | 115 |
 | `scripts/check-root-hygiene.mjs` | 115 |
 | `scripts/check-root-hygiene.test.mjs` | 53 |
-| `scripts/check-schema-parity.mjs` | 430 |
-| `scripts/check-schema-parity.test.ts` | 143 |
+| `scripts/check-schema-parity.mjs` | 455 |
+| `scripts/check-schema-parity.test.ts` | 163 |
 | `scripts/check-search-recall.mjs` | 186 |
 | `scripts/check-site-metadata-quality.mjs` | 243 |
 | `scripts/check-site-search-index.mjs` | 90 |

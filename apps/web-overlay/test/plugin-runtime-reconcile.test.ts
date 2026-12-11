@@ -35,6 +35,15 @@ describe('planSearchPackReconcile', () => {
     expect(plan.unregister.sort()).toEqual(['pack-a', 'pack-gone'])
   })
 
+  it('L5：已下架（available=false）的搜索包注销、不补注册', () => {
+    const plan = planSearchPackReconcile(
+      [{ slug: 'pack-a', kind: 'search-pack', available: false }],
+      [{ pluginSlug: 'pack-a' }],
+    )
+    expect(plan.register).toEqual([])
+    expect(plan.unregister).toEqual(['pack-a'])
+  })
+
   it('已注册且仍启用的不动', () => {
     const plan = planSearchPackReconcile(
       [item('pack-a', 'search-pack')],

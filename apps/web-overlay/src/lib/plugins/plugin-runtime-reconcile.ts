@@ -16,6 +16,13 @@ export interface ReconcileInstalledItem {
   slug: string
   kind: string
   disabled?: boolean
+  /** L5：上架可用性（下架/待审=false）；缺省按可用处理（旧响应兼容） */
+  available?: boolean
+}
+
+/** 运行时是否应生效：已停用或未上架都不得恢复运行效果 */
+function runtimeEnabled(item: ReconcileInstalledItem): boolean {
+  return !item.disabled && item.available !== false
 }
 
 export interface SearchPackReconcilePlan {
@@ -28,7 +35,7 @@ export function planSearchPackReconcile(
   localEngines: Array<{ pluginSlug?: string }>,
 ): SearchPackReconcilePlan {
   const enabledPacks = new Set(
-    items.filter((i) => i.kind === 'search-pack' && !i.disabled).map((i) => i.slug),
+    items.filter((i) => i.kind === 'search-pack' && runtimeEnabled(i)).map((i) => i.slug),
   )
   const localSlugs = new Set(
     localEngines.map((e) => e.pluginSlug).filter((s): s is string => Boolean(s)),
@@ -52,7 +59,7 @@ export function planThemeReconcile(
   localSlug: string | null,
 ): ThemeReconcilePlan {
   const enabledThemes = new Set(
-    items.filter((i) => i.kind === 'theme' && !i.disabled).map((i) => i.slug),
+    items.filter((i) => i.kind === 'theme' && runtimeEnabled(i)).map((i) => i.slug),
   )
   if (accountSlug) {
     return enabledThemes.has(accountSlug)
@@ -122,7 +129,13 @@ export async function runPluginRuntimeReconcile(opts?: {
       const res = await fetchInstalledPlugins(getIdentity(), () => {
         failed = true
       })
-      return failed ? null : res.items
+      if (failed) return null
+      return res.items.map((i) => ({
+        slug: i.slug,
+        kind: i.kind,
+        disabled: i.disabled,
+        available: i.available === false ? false : undefined,
+      }))
     },
     fetchEngines: async (slug) => {
       const detail = await fetchPluginDetail(slug)

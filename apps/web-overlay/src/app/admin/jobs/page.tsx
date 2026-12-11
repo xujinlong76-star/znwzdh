@@ -173,6 +173,11 @@ const KIND_CONFIG: Record<
     desc: '对账 MCP 调用审计与事件账，只读核对',
     icon: ShieldAlert,
   },
+  search_ctr_aggregate: {
+    label: 'CTR 先验聚合',
+    desc: '聚合搜索点击与曝光为 query→site 先验分（只存聚合计数）',
+    icon: Activity,
+  },
   plugin_audit: {
     label: '插件包体检',
     desc: '按包抽样探活 URL，可断点续跑（批量净网）',

@@ -69,6 +69,7 @@ import * as watchlistRepo from "./repository/watchlist.ts";
 import * as examFollowsRepo from "./repository/exam-follows.ts";
 import * as hotlistRepo from "./repository/hotlist.ts";
 import * as behaviorRepo from "./repository/behavior.ts";
+import * as searchCtrRepo from "./repository/search-ctr.ts";
 import * as newsRepo from "./repository/news.ts";
 import * as profilesRepo from "./repository/profiles.ts";
 import * as vaultRepo from "./repository/vault.ts";
@@ -1420,6 +1421,21 @@ async savedPluginEmbeddings(filter?: {
 /** 自 since 起各站点的收藏次数（siteId → 次数）。 */
   async favoriteCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.favoriteCountsSince(this, since);
+  }
+
+  /** query→site CTR 先验增量聚合一轮（水位线 + 半衰期衰减，见 repository/search-ctr.ts）。 */
+  async aggregateSearchCtr(now: number = Date.now()): Promise<searchCtrRepo.CtrAggregateResult> {
+    return searchCtrRepo.aggregateSearchCtr(this, now);
+  }
+
+  /** 读一条 query→site CTR 聚合行（无行返回 null）。 */
+  async getQuerySiteCtr(query: string, siteId: string): Promise<searchCtrRepo.QuerySiteCtrRow | null> {
+    return searchCtrRepo.getQuerySiteCtr(this, query, siteId);
+  }
+
+  /** 读某 query 的全部 CTR 聚合行（融合接入线取先验用）。 */
+  async listQuerySiteCtr(query: string): Promise<searchCtrRepo.QuerySiteCtrRow[]> {
+    return searchCtrRepo.listQuerySiteCtr(this, query);
   }
 
   async favoriteCountOf(siteId: string): Promise<number> {

@@ -58,7 +58,7 @@ import {
   Radar,
 } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
+import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 import { formatDuration } from '@/lib/video-format'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { Input } from '@/registry/new-york/ui/input'

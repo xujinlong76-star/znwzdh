@@ -187,7 +187,7 @@ describe("drama_unified_refresh", () => {
   it("快照尚未就绪时抛错走任务重试，不写空文件", async () => {
     writeFileSync(join(dir, "sentinel.txt"), "keep", "utf8");
     await expect(
-      handleDramaUnifiedRefresh(ctx, { now: () => NOW, outputPath, featuredPath }),
+      handleDramaUnifiedRefresh(ctx, { now: () => NOW, outputPath, featuredPath, readPaths: [outputPath], pollWaitMs: 0 }),
     ).rejects.toThrow("快照尚未就绪");
     expect(existsSync(outputPath)).toBe(false);
   });
@@ -200,6 +200,8 @@ describe("drama_unified_refresh", () => {
       now: () => NOW,
       outputPath,
       featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 0,
     });
 
     expect(summary.ok).toBe(true);
@@ -259,7 +261,7 @@ describe("drama_unified_refresh", () => {
       entries: [],
     });
     await expect(
-      handleDramaUnifiedRefresh(ctx, { now: () => NOW, outputPath, featuredPath }),
+      handleDramaUnifiedRefresh(ctx, { now: () => NOW, outputPath, featuredPath, readPaths: [outputPath], pollWaitMs: 0 }),
     ).rejects.toThrow("单边快照缺失");
     expect(readFileSync(outputPath, "utf8")).toBe(before);
     // 恢复日历快照，供后续用例使用
@@ -272,10 +274,139 @@ describe("drama_unified_refresh", () => {
       now: () => staleNow,
       outputPath,
       featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 0,
     });
     expect(summary.ok).toBe(true);
     expect(summary.snapshotDate).toBe("2026-12-11");
     expect(summary.generatedAt).toBe(new Date(staleNow).toISOString());
+  });
+
+  it("榜单全失败时数据日期不推进（N2：顶层 fetchedAt 不当数据日期）", async () => {
+    const stale = rankingsSnapshot();
+    // 模拟今日抓取全失败：顶层 fetchedAt 推进到今日，per-list lastOkAt 停在 5 天前
+    stale.fetchedAt = NOW + 5 * 86_400_000;
+    stale.lists.rebo.fetchedAt = NOW + 5 * 86_400_000;
+    stale.lists.rebo.lastOkAt = NOW;
+    stale.lists.rebo.lastError = "抓取失败";
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, stale);
+    const cal = calendarSnapshot();
+    cal.fetchedAt = NOW + 5 * 86_400_000;
+    cal.lastOkAt = NOW + 5 * 86_400_000;
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, cal);
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW + 5 * 86_400_000,
+      outputPath,
+      featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 0,
+    });
+    expect(summary.ok).toBe(true);
+    // 榜单数据停在 2026-12-11，数据日期不得盖成今日 2026-12-16
+    expect(summary.snapshotDate).toBe("2026-12-11");
+    expect(summary.rankingsFetchedAt).toBe(NOW);
+    await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, rankingsSnapshot());
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("featured 读取失败时保留现有统一快照（F2）", async () => {
+    const before = readFileSync(outputPath, "utf8");
+    await expect(
+      handleDramaUnifiedRefresh(ctx, {
+        now: () => NOW,
+        outputPath,
+        featuredPath: join(dir, "missing-featured.json"),
+        readPaths: [outputPath],
+        pollWaitMs: 0,
+      }),
+    ).rejects.toThrow("热门剧文件读取失败");
+    expect(readFileSync(outputPath, "utf8")).toBe(before);
+  });
+
+  it("数据日期倒退时拒绝覆盖（F4）", async () => {
+    const before = readFileSync(outputPath, "utf8");
+    const old = calendarSnapshot();
+    old.fetchedAt = NOW - 10 * 86_400_000;
+    old.lastOkAt = NOW - 10 * 86_400_000;
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, old);
+    await expect(
+      handleDramaUnifiedRefresh(ctx, {
+        now: () => NOW,
+        outputPath,
+        featuredPath,
+        readPaths: [outputPath],
+        pollWaitMs: 0,
+      }),
+    ).rejects.toThrow("数据日期倒退");
+    expect(readFileSync(outputPath, "utf8")).toBe(before);
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("基线在服务时单边首写不得遮蔽基线（N3）", async () => {
+    const baselinePath = join(dir, "baseline.json");
+    writeFileSync(
+      baselinePath,
+      JSON.stringify({ snapshotDate: "2026-12-11", total: 2, items: [{ title: "基线剧一" }, { title: "基线剧二" }] }),
+      "utf8",
+    );
+    const freshOutput = join(dir, "fresh", "dramas.unified.json");
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, {
+      ...calendarSnapshot(),
+      entries: [],
+    });
+    await expect(
+      handleDramaUnifiedRefresh(ctx, {
+        now: () => NOW,
+        outputPath: freshOutput,
+        featuredPath,
+        readPaths: [freshOutput, baselinePath],
+        pollWaitMs: 0,
+      }),
+    ).rejects.toThrow("单边快照缺失");
+    expect(existsSync(freshOutput)).toBe(false);
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("无好文件时单边可用先产出（F2 首产口径）", async () => {
+    const freshOutput = join(dir, "first", "dramas.unified.json");
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, {
+      ...calendarSnapshot(),
+      entries: [],
+    });
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath: freshOutput,
+      featuredPath,
+      readPaths: [freshOutput],
+      pollWaitMs: 0,
+    });
+    expect(summary.ok).toBe(true);
+    expect(summary.total).toBeGreaterThan(0);
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("条目塌陷过半时拒绝覆盖（F2 残留）", async () => {
+    const bigOutput = join(dir, "big", "dramas.unified.json");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "big"), { recursive: true });
+    writeFileSync(
+      bigOutput,
+      JSON.stringify({
+        snapshotDate: "2026-12-11",
+        total: 100,
+        items: Array.from({ length: 100 }, (_, i) => ({ title: `旧剧${i}` })),
+      }),
+      "utf8",
+    );
+    await expect(
+      handleDramaUnifiedRefresh(ctx, {
+        now: () => NOW,
+        outputPath: bigOutput,
+        featuredPath,
+        readPaths: [bigOutput],
+        pollWaitMs: 0,
+      }),
+    ).rejects.toThrow("条目塌陷");
   });
 
   it("停机信号下不覆盖已生成的统一快照", async () => {
@@ -284,6 +415,8 @@ describe("drama_unified_refresh", () => {
       now: () => NOW + 86_400_000,
       outputPath,
       featuredPath,
+      readPaths: [outputPath],
+      pollWaitMs: 0,
       run: { shouldStop: () => true } as never,
     });
     expect(summary.ok).toBe(false);

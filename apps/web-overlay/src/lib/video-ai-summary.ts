@@ -13,7 +13,8 @@ export interface VideoAISummary {
   estimatedChapters?: boolean
 }
 
-const SUMMARY_STORAGE_KEY = 'devops_video_ai_summaries_v1'
+// v2：F9 修复后旧缓存的「按总时长均分」文案作废，换键失效旧条目
+const SUMMARY_STORAGE_KEY = 'devops_video_ai_summaries_v2'
 const memoryCache = new Map<string, VideoAISummary>()
 
 /**
@@ -136,8 +137,9 @@ export function extractHeuristicChapters(
   for (let i = 0; i < chapters.length; i++) {
     if (i < chapters.length - 1) {
       chapters[i].endTime = chapters[i + 1].startTime
-    } else {
-      chapters[i].endTime = knownDuration ?? 600
+    } else if (knownDuration) {
+      // 时长未知时末章不编 600 终点，endTime 留空
+      chapters[i].endTime = knownDuration
     }
   }
 

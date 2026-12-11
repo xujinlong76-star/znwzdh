@@ -761,9 +761,12 @@ describe("星标 / 举报 / 安装状态", () => {
     await repo.installPlugin(p2.slug, "user-hot-2");
     await repo.starPlugin(p2.slug, "user-hot-1");
 
-    // limit 取 50：同文件先行用例会在共享库里留下带 7 天内安装的插件，
-    // L2 真窗口下 0 计数的 p1 会被挤出 top 10（顺序污染，非排序回归）。
-    const list = await repo.listPlugins({ sort: "trending", limit: 50 });
+    // 用 q 收窄到本用例的两个插件：同文件先行用例会在共享库里留下
+    // 带 7 天内安装的插件，全量 trending 里 0 计数的 p1 会被挤出
+    // top N（顺序污染，非排序回归）；q 过滤后与库内其它插件无关。
+    const list = await repo.listPlugins({ sort: "trending", q: "插件", limit: 200 });
+    const scoped = list.items.filter((item) => item.slug === p1.slug || item.slug === p2.slug);
+    expect(scoped.length).toBe(2);
     const p2Idx = list.items.findIndex((item) => item.slug === p2.slug);
     const p1Idx = list.items.findIndex((item) => item.slug === p1.slug);
     expect(p2Idx).toBeGreaterThanOrEqual(0);

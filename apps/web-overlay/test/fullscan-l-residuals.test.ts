@@ -176,6 +176,29 @@ describe("复扫同型残留（F5/F6/F7/F9/F10）", () => {
   });
 });
 
+describe("第二轮复扫新发现（N1/N5/N6）", () => {
+  it("N1 客户端组件不从 harvester 导入注册表（防 node 内建进浏览器包）", () => {
+    const spotlight = src("src/components/search/spotlight-modal.tsx");
+    expect(spotlight).toContain("from '@/lib/video-platform-registry'");
+    expect(spotlight).not.toContain("video-multi-platform-harvester");
+  });
+
+  it("N5 管理侧无 type 不默认标 B 站", () => {
+    expect(src("src/app/admin/videos/[id]/items/page.tsx")).not.toContain("|| 'bilibili'");
+    expect(src("src/app/admin/videos/[id]/categories/[categoryId]/items/page.tsx")).not.toContain(
+      "|| 'bilibili'",
+    );
+    expect(src("src/lib/video-harvester.ts")).not.toContain("type: record.oldItem.videoConfig?.type || 'bilibili'");
+  });
+
+  it("N6 摘要缓存换键失效旧文案、剪辑弹窗不编 600 时长", () => {
+    expect(src("src/lib/video-ai-summary.ts")).toContain("devops_video_ai_summaries_v2");
+    expect(src("src/components/video-player-page.tsx")).not.toContain(
+      "durationSec={selectedVideo?.videoConfig?.durationSec || 600}",
+    );
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

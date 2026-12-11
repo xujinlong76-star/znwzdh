@@ -277,7 +277,8 @@ export default function SubCategoryVideoItemsPage() {
             ...item,
             videoConfig: {
                 ...item.videoConfig,
-                type: item.videoConfig?.type || 'bilibili',
+                // 无 type 的条目不默认标 B 站（会落库误标）；custom 表示平台未知
+                type: item.videoConfig?.type ?? 'custom',
                 pinned: !currentlyPinned
             }
         }
@@ -429,8 +430,10 @@ export default function SubCategoryVideoItemsPage() {
                     ) : (
                         pagedItems.map(({ item, originalIndex }) => {
                         const vc = item.videoConfig
-                        const platform = vc?.type || 'bilibili'
-                        const platformMeta = VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+                        const platform = vc?.type
+                        const platformMeta = platform
+                            ? VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+                            : null
 
                         return (
                             <div
@@ -451,12 +454,14 @@ export default function SubCategoryVideoItemsPage() {
                                     {/* 标题与多平台/SEO 元数据 */}
                                     <div className="min-w-0 flex-1 space-y-1">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                            <Badge
-                                                className="text-[10px] h-4.5 px-1.5 text-white"
-                                                style={{ backgroundColor: platformMeta.badgeColor }}
-                                            >
-                                                {platformMeta.shortName}
-                                            </Badge>
+                                            {platformMeta && (
+                                                <Badge
+                                                    className="text-[10px] h-4.5 px-1.5 text-white"
+                                                    style={{ backgroundColor: platformMeta.badgeColor }}
+                                                >
+                                                    {platformMeta.shortName}
+                                                </Badge>
+                                            )}
                                             {vc?.pinned ? (
                                                 <Badge variant="outline" className="text-[10px] h-4.5 px-1.5 text-amber-500 border-amber-500/30 bg-amber-500/5">
                                                     📌 锁定

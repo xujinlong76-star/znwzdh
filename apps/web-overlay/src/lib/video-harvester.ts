@@ -965,7 +965,8 @@ export async function rollbackReplacement(
     ...record.oldItem,
     videoConfig: {
       ...record.oldItem.videoConfig,
-      type: record.oldItem.videoConfig?.type || 'bilibili',
+      // 回滚恢复保留原平台；原条目无 type 时记 custom，不默认标 B 站
+      type: record.oldItem.videoConfig?.type ?? 'custom',
       pinned: true
     }
   }

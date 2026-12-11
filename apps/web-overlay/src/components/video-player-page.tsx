@@ -1751,7 +1751,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 open={showClipMakerDialog}
                 onOpenChange={setShowClipMakerDialog}
                 videoTitle={selectedVideo?.title || '技术实战视频'}
-                durationSec={selectedVideo?.videoConfig?.durationSec || 600}
+                durationSec={selectedVideo?.videoConfig?.durationSec}
                 currentSec={chapterSeekSec || 0}
                 transcripts={transcriptList}
             />

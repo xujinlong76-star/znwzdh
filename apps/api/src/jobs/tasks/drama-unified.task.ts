@@ -41,7 +41,10 @@ import {
 import { loadDramaFeaturedForCheck } from "../../drama/featured.ts";
 import { buildRawInputs } from "../../drama/raw-inputs.ts";
 import { adaptAndCleanDramas } from "../../drama/adapt.ts";
-import { resolveDramaUnifiedOutputPath } from "../../drama/unified-path.ts";
+import {
+  resolveDramaUnifiedOutputPath,
+  resolveDramaUnifiedReadPaths,
+} from "../../drama/unified-path.ts";
 
 export interface DramaUnifiedDeps {
   now?: () => number;
@@ -51,6 +54,12 @@ export interface DramaUnifiedDeps {
   outputPath?: string;
   /** 热门剧文件路径覆盖（测试注入）；缺省走 featured.ts 解析 */
   featuredPath?: string;
+  /** 现有好文件候选覆盖（测试注入）；缺省为输出路径 + 读侧候选 */
+  readPaths?: string[];
+  /** 单边缺失时等待上游的轮询上限 ms（测试注入 0 关闭）；缺省 40s */
+  pollWaitMs?: number;
+  /** 睡眠注入（测试用） */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface DramaUnifiedSummary {
@@ -113,6 +122,35 @@ function readExistingUnified(filePath: string): { total: number; snapshotDate: s
 }
 
 /**
+ * 「现有好文件」按读侧口径判定：输出文件与仓库基线任一在服务
+ * （条目数 > 0）即算有好文件——新卷上输出缺失而基线在服务时，
+ * 单边首写不得以退化快照遮蔽基线（N3）。
+ */
+function readExistingUnifiedAny(
+  candidates: string[],
+): { total: number; snapshotDate: string | null } | null {
+  for (const candidate of candidates) {
+    const found = readExistingUnified(candidate);
+    if (found && found.total > 0) return found;
+  }
+  return null;
+}
+
+/**
+ * 榜单数据时刻：顶层 fetchedAt 在全部榜单抓取失败时仍推进到 now，
+ * 不能当数据日期用；取有条目榜单的 lastOkAt 最小值（失败榜单的
+ * lastOkAt 停在上次成功时刻），无可用榜单时回退顶层 fetchedAt（N2）。
+ */
+function rankingsDataAt(snapshot: DramaRankingsSnapshot | null): number | null {
+  if (!snapshot) return null;
+  const okAts = Object.values(snapshot.lists)
+    .filter((list) => list.entries.length > 0)
+    .map((list) => list.lastOkAt ?? list.fetchedAt)
+    .filter((v): v is number => typeof v === "number" && v > 0);
+  return okAts.length > 0 ? Math.min(...okAts) : snapshot.fetchedAt;
+}
+
+/**
  * 短剧统一快照刷新：由 DB 快照 + 热门剧重生成 dramas.unified.json。
  * @param ctx 应用上下文
  * @param deps.now 可注入的时钟，outputPath/featuredPath 可注入的路径（测试用）
@@ -133,36 +171,56 @@ export async function handleDramaUnifiedRefresh(
       await recordSummary(ctx, summary);
       return summary;
     }
-    const calendarSnapshot = await loadSnapshot<DramaCalendarSnapshot>(
-      ctx,
-      DRAMA_CALENDAR_SNAPSHOT_KEY,
-    );
-    const rankingsSnapshot = await loadSnapshot<DramaRankingsSnapshot>(
-      ctx,
-      DRAMA_RANKINGS_SNAPSHOT_KEY,
-    );
-    const featured = loadDramaFeaturedForCheck(
-      deps.featuredPath ? { featuredPath: deps.featuredPath } : {},
-    );
-    const raw = buildRawInputs(
-      buildDramaRankingsView(rankingsSnapshot),
-      buildDramaCalendarView(calendarSnapshot, now),
-      { dramas: featured.dramas },
-    );
-    const calendarRawCount =
-      (raw.calendarPayload.upcoming?.length ?? 0) +
-      (raw.calendarPayload.rescheduled?.length ?? 0) +
-      (raw.calendarPayload.justLaunched?.length ?? 0);
-    const rawCounts = {
-      charts: raw.charts.length,
-      calendar: calendarRawCount,
-      hot: raw.hot.length,
+    const readInputs = async () => {
+      const calendarSnapshot = await loadSnapshot<DramaCalendarSnapshot>(
+        ctx,
+        DRAMA_CALENDAR_SNAPSHOT_KEY,
+      );
+      const rankingsSnapshot = await loadSnapshot<DramaRankingsSnapshot>(
+        ctx,
+        DRAMA_RANKINGS_SNAPSHOT_KEY,
+      );
+      const featured = loadDramaFeaturedForCheck(
+        deps.featuredPath ? { featuredPath: deps.featuredPath } : {},
+      );
+      const raw = buildRawInputs(
+        buildDramaRankingsView(rankingsSnapshot),
+        buildDramaCalendarView(calendarSnapshot, now),
+        { dramas: featured.dramas },
+      );
+      const calendarRawCount =
+        (raw.calendarPayload.upcoming?.length ?? 0) +
+        (raw.calendarPayload.rescheduled?.length ?? 0) +
+        (raw.calendarPayload.justLaunched?.length ?? 0);
+      const rawCounts = {
+        charts: raw.charts.length,
+        calendar: calendarRawCount,
+        hot: raw.hot.length,
+      };
+      const missingSides: string[] = [];
+      if (rawCounts.charts === 0) missingSides.push("榜单");
+      // 日历「在场」按快照条目判定，不按 14 天窗口内计数：条目全在
+      // 窗口外（远期开播）时窗口计数为 0，但日历并未缺失，不应连带
+      // 冻结榜单更新。
+      if (!calendarSnapshot || calendarSnapshot.entries.length === 0) missingSides.push("日历");
+      return { calendarSnapshot, rankingsSnapshot, featured, raw, rawCounts, missingSides };
     };
-    const existing = readExistingUnified(outputPath);
+    let inputs = await readInputs();
+    // 上游同 tick 刷新可能只差几十秒：单边缺失时先短轮询等上游落快照，
+    // 避免重试耗尽后给管理员发假警报（N8）；超时仍缺失才抛错走重试。
+    const pollWaitMs = deps.pollWaitMs ?? 40_000;
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    let waitedMs = 0;
+    while (inputs.missingSides.length > 0 && waitedMs < pollWaitMs && !deps.run?.shouldStop()) {
+      await sleep(5_000);
+      waitedMs += 5_000;
+      inputs = await readInputs();
+    }
+    const { calendarSnapshot, rankingsSnapshot, featured, raw, rawCounts, missingSides } = inputs;
+    const existing = readExistingUnifiedAny(
+      deps.readPaths ?? [outputPath, ...resolveDramaUnifiedReadPaths(ctx.config.sqlitePath)],
+    );
     const hasGoodExisting = (existing?.total ?? 0) > 0;
-    const missingSides: string[] = [];
-    if (rawCounts.charts === 0) missingSides.push("榜单");
-    if (rawCounts.calendar === 0) missingSides.push("日历");
     if (rawCounts.charts + rawCounts.calendar === 0) {
       throw new Error("短剧快照尚未就绪（榜单与日历均无可用条目），保留现有统一快照");
     }
@@ -174,11 +232,16 @@ export async function handleDramaUnifiedRefresh(
     if (hasGoodExisting && featured.error) {
       throw new Error(`热门剧文件读取失败（${featured.error}），保留现有统一快照`);
     }
-    // 数据日期 = 两路 fetchedAt 的较旧者；任一路缺失时取另一路
-    // （无好文件时的单边首产），两路都缺失已被上面的双空守卫拦下。
-    const fetchedAts = [calendarSnapshot?.fetchedAt, rankingsSnapshot?.fetchedAt].filter(
+    // 数据日期 = 两路数据时刻的较旧者；榜单侧取 per-list lastOkAt
+    // 最小值（顶层 fetchedAt 全失败时仍推进，不能当数据日期，N2）。
+    // 任一路缺失时取另一路（无好文件时的单边首产）。
+    const rankingsAt = rankingsDataAt(rankingsSnapshot);
+    const fetchedAts = [calendarSnapshot?.fetchedAt, rankingsAt].filter(
       (v): v is number => typeof v === "number" && v > 0,
     );
+    if (fetchedAts.length === 0) {
+      throw new Error("短剧快照尚未就绪（两路快照均无可用数据时刻），保留现有统一快照");
+    }
     const dataDate = shanghaiDateKey(Math.min(...fetchedAts));
     if (existing?.snapshotDate && existing.snapshotDate > dataDate) {
       throw new Error(
@@ -194,6 +257,13 @@ export async function handleDramaUnifiedRefresh(
     if (dramas.length === 0) {
       throw new Error("短剧快照尚未就绪（清洗后无可用条目），保留现有统一快照");
     }
+    // 非零塌陷守卫：现有快照条目骤降过半多半是上游解析退化，
+    // 拒绝覆盖好文件（F2 残留：200→1 条此前无守卫）。
+    if (existing && existing.total >= 20 && dramas.length < existing.total * 0.5) {
+      throw new Error(
+        `统一快照条目塌陷（现有 ${existing.total} → 本轮 ${dramas.length}），保留现有统一快照`,
+      );
+    }
     if (deps.run?.shouldStop()) {
       summary = { ok: false, outputPath, error: "停机中止，未生成统一快照" };
       await recordSummary(ctx, summary);
@@ -204,7 +274,7 @@ export async function handleDramaUnifiedRefresh(
       snapshotDate: dataDate,
       generatedAt,
       calendarFetchedAt: calendarSnapshot?.fetchedAt ?? null,
-      rankingsFetchedAt: rankingsSnapshot?.fetchedAt ?? null,
+      rankingsFetchedAt: rankingsAt,
       total: dramas.length,
       items: dramas,
     });
@@ -216,7 +286,7 @@ export async function handleDramaUnifiedRefresh(
       rawCounts,
       outputPath,
       calendarFetchedAt: calendarSnapshot?.fetchedAt ?? null,
-      rankingsFetchedAt: rankingsSnapshot?.fetchedAt ?? null,
+      rankingsFetchedAt: rankingsAt,
       featuredCount: featured.dramas.length,
       ...(featured.error ? { featuredError: featured.error } : {}),
     };

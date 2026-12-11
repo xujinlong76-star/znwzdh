@@ -136,7 +136,7 @@ export function buildCleanSeoMeta(
   const seoSlug = `${platform}-${safeId}`.toLowerCase()
 
   // 清理连续感叹号与冗余噪声，保留核心技术标题
-  const rawTitle = (item.title || '技术视频教程')
+  const rawTitle = (item.title || '未命名视频')
     .replace(/!{2,}|！{2,}/g, '！')
     .replace(/\s+/g, ' ')
     .trim()

@@ -38,10 +38,23 @@ interface UnifiedFile {
   items?: unknown;
 }
 
+/**
+ * 解析统一快照文件内容：items 必须是非空数组才算可用。
+ * 可解析但 items 为空的文件同样视为坏文件（任务永不写空文件，
+ * 空文件只可能是损坏/截断），继续回退下一候选，不遮蔽基线。
+ */
+export function parseUnifiedFileContent(text: string): UnifiedFile | null {
+  try {
+    const parsed = JSON.parse(text) as UnifiedFile;
+    return Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function readUnifiedFile(filePath: string): UnifiedFile | null {
   try {
-    const parsed = JSON.parse(readFileSync(filePath, "utf8")) as UnifiedFile;
-    return Array.isArray(parsed.items) ? parsed : null;
+    return parseUnifiedFileContent(readFileSync(filePath, "utf8"));
   } catch {
     return null;
   }

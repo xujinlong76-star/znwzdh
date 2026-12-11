@@ -187,7 +187,7 @@ const REASON_TEXT: Record<string, string> = {
 // 恢复失败原因码转中文说明，未知原因码原样附在括号里
 function reasonText(reason: unknown): string {
   if (typeof reason !== 'string') return REASON_TEXT.unknown
-  return REASON_TEXT[reason] ?? `未知错误（${reason}）`
+  return (Object.hasOwn(REASON_TEXT, reason) ? REASON_TEXT[reason] : undefined) ?? `未知错误（${reason}）`
 }
 
 // 字节数格式化为 B/KB/MB
@@ -992,7 +992,7 @@ function JobProgress({
             {job.jobId.slice(0, 8)}
           </span>
         </CardTitle>
-        <CardDescription>{STATUS_TEXT[job.status]}</CardDescription>
+        <CardDescription>{(Object.hasOwn(STATUS_TEXT, job.status) ? STATUS_TEXT[job.status] : undefined) ?? job.status}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">

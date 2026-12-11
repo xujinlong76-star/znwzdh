@@ -240,7 +240,7 @@ export function HomeDIYOutlineDialog({
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' })
       onOpenChange(false)
-      toast({ title: `已定位至分类: ${categoryTitleMap[id] || id}` })
+      toast({ title: `已定位至分类: ${(Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id}` })
     }
   }
 
@@ -768,7 +768,7 @@ export function HomeDIYOutlineDialog({
               </div>
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                 {allCategoryIds.map((catId) => {
-                  const catTitle = categoryTitleMap[catId] || catId
+                  const catTitle = (Object.hasOwn(categoryTitleMap, catId) ? categoryTitleMap[catId] : undefined) || catId
                   const catHidden = hiddenCategoryIds.includes(catId) || isCategoryHidden(catId)
                   const catObj = categories.find((c) => c.id === catId)
                   const subCats = Array.isArray(catObj?.subCategories) ? catObj.subCategories : []
@@ -1003,7 +1003,7 @@ export function HomeDIYOutlineDialog({
                   // 把旧版 `所属分类 (reg-xxx)` 中的原始 slug 翻译为人类可读分类名
                   const prettyParent = item.parentTitle
                     ? item.parentTitle.replace(/所属分类\s*\(([^)]+)\)/, (_, slug: string) => {
-                        const readable = categoryTitleMap[slug.trim()]
+                        const readable = Object.hasOwn(categoryTitleMap, slug.trim()) ? categoryTitleMap[slug.trim()] : undefined
                         return readable ? `所属分类：${readable}` : `所属分类：${slug.trim()}`
                       })
                     : undefined

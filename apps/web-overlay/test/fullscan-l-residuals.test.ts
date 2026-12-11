@@ -412,7 +412,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
 
   it("F8 管理台空集口径与 FTS 能力接线、F9 兜底原样状态串", () => {
     const dash = src("src/app/admin/AdminDashboardClient.tsx");
-    expect(dash).toContain("data?.capabilities?.fts ? 'FTS5 (CJK)' : '未启用'");
+    expect(dash).toContain("data.capabilities.fts ? 'FTS5 (CJK)' : '未启用'");
     expect(dash).not.toContain("runtime ? runtime.p95LatencyMs : 0");
     expect(src("src/app/admin/data/page.tsx")).toContain("label: status,");
     expect(src("src/app/marketplace/mine/page.tsx")).toContain("label: plugin.status,");
@@ -424,6 +424,37 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
     expect(src("src/lib/modular/workspace-layout-v2.ts")).toContain("Object.hasOwn(inlineMap, sid)");
     expect(src("src/components/admin/notification-delivery-panel.tsx")).toContain("Object.hasOwn(DELIVERY_META, d.status)");
     expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("Object.hasOwn(GRADE_META, alt.grade)");
+  });
+});
+
+describe("第十二轮复扫新发现（N1-N10）", () => {
+  it("N1/N4/N7 Record 裸索引否定守卫（裸读再现即红）", () => {
+    const panel = src("src/components/plugins/plugin-url-health-panel.tsx");
+    expect(panel).not.toMatch(/\b(results|history|aiHealResults|aiLoadingPacks|fixingPacks|fixSuccessPacks|packTabs|deepResults|trendResults)\[/);
+    expect(panel).toContain("ownGet(deepResults, pack.slug)");
+    const compare = src("src/components/compare-view.tsx");
+    expect(compare).not.toMatch(/\b(verifyingIds|savingPriceIds|scrapingPriceIds|priceCandidates|priceMessages|verifyMessages)\[/);
+    expect(src("src/lib/compare.ts")).toContain("Object.hasOwn(input.siteTitles, input.siteId)");
+  });
+
+  it("N2/N3/N4/N9 逐时 null、donut FTS、均值标注与未知态", () => {
+    expect(src("src/components/admin/dashboard/dashboard-traffic-chart.tsx")).toContain("p95Ms: number | null");
+    expect(src("src/components/admin/dashboard/dashboard-traffic-chart.tsx")).toContain("均值: ${avgLatencyMs");
+    expect(src("src/components/admin/dashboard/dashboard-status-donut.tsx")).toContain("capabilities?.fts ? 'FTS5 (CJK)' : '未启用'");
+    expect(src("src/app/admin/AdminDashboardClient.tsx")).toContain("runtime ? runtime.totalRequests : '--'");
+  });
+
+  it("N5/N8 枚举键逐处与 N10 HTTP 状态不编造", () => {
+    expect(src("src/components/home-diy-outline-dialog.tsx")).toContain("Object.hasOwn(categoryTitleMap, slug.trim())");
+    expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind)");
+    expect(src("src/app/admin/data/restore/page.impl.tsx")).toContain("Object.hasOwn(REASON_TEXT, reason)");
+    expect(src("src/app/admin/site/page.impl.tsx")).toContain("Object.hasOwn(HOME_SECTION_LABELS, key)");
+    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("HTTP {item.status ?? '—'}");
+    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).not.toContain("item.status ?? 200");
+  });
+
+  it("N6 activeModel 与生产方守卫", () => {
+    expect(src("src/lib/navhub-api/admin-ai.ts")).toContain("activeModel: string | null");
   });
 });
 

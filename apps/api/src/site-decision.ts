@@ -48,7 +48,7 @@ export const PERCENTILE_MIN_TOTAL = 10;
 
 function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
   const pricingValue = (facets.pricing?.[0] ?? "").trim().toLowerCase();
-  const pricingLabel = PRICING_LABELS[pricingValue];
+  const pricingLabel = Object.hasOwn(PRICING_LABELS, pricingValue) ? PRICING_LABELS[pricingValue] : undefined;
   return pricingLabel ? { value: pricingValue, label: pricingLabel } : null;
 }
 

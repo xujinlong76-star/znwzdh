@@ -123,9 +123,9 @@ interface DashboardData {
       hourStart: number
       requests: number
       error5xx: number
-      p50Ms: number
-      p95Ms: number
-      p99Ms: number
+      p50Ms: number | null
+      p95Ms: number | null
+      p99Ms: number | null
     }>
     memory: {
       rssMb: number
@@ -723,7 +723,7 @@ export function AdminDashboardClient() {
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 flex items-center gap-1.5 text-foreground">
             <span className={`w-2 h-2 rounded-full ${data?.capabilities?.fts ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'}`} />
-            <span className="text-sm">{data?.capabilities?.fts ? 'FTS5 (CJK)' : '未启用'}</span>
+            <span className="text-sm">{data ? (data.capabilities.fts ? 'FTS5 (CJK)' : '未启用') : '--'}</span>
           </div>
         </div>
 
@@ -835,7 +835,7 @@ export function AdminDashboardClient() {
           <CardContent>
             <div className="flex items-center justify-between gap-2">
               <div className="text-2xl font-bold font-mono tracking-tight">
-                {runtime?.totalRequests ?? 0}{' '}
+                {runtime ? runtime.totalRequests : '--'}{' '}
                 <span className="text-xs font-normal text-muted-foreground font-sans">总请求</span>
               </div>
               <DashboardSparkline
@@ -848,7 +848,7 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 flex items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                2xx 成功: {runtime?.statusCodes?.s2xx ?? 0}
+                2xx 成功: {runtime ? runtime.statusCodes.s2xx : '--'}
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium">
@@ -975,7 +975,7 @@ export function AdminDashboardClient() {
         <div className="lg:col-span-7 xl:col-span-8">
           <DashboardTrafficChart
             totalRequests={runtime?.totalRequests}
-            avgLatencyMs={runtime?.avgLatencyMs ?? metrics24h?.avgLatencyMs ?? undefined}
+            avgLatencyMs={runtime?.avgLatencyMs ?? undefined}
             p95LatencyMs={runtime?.p95LatencyMs}
             p99LatencyMs={runtime?.p99LatencyMs}
             currentQps={runtime?.qps}

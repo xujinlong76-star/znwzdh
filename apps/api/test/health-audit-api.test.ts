@@ -153,6 +153,11 @@ describe("站点自治巡检与无感自愈 API (/api/admin/audit/*)", () => {
     expect(issue.waybackRecoveryUrl).toContain("web.archive.org/web/20260101000000/");
     expect(issue.waybackRecoveryUrl).not.toContain("/web/*/");
     expect(issue.proposalEvidence.snapshotTimestamp).toBe("20260101000000");
+    // F2：平替档位结构化透传，不再折进 reason 文案
+    for (const alt of issue.suggestedReplacements ?? []) {
+      expect(alt.reason).not.toContain("实测档位");
+      expect(alt.grade === undefined || typeof alt.grade === "string").toBe(true);
+    }
   });
 
   it("POST /api/admin/audit/apply 参数校验拦截", async () => {

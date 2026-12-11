@@ -71,9 +71,9 @@ export interface HourlyPoint {
   hourStart: number;
   requests: number;
   error5xx: number;
-  p50Ms: number;
-  p95Ms: number;
-  p99Ms: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  p99Ms: number | null;
 }
 
 const HOUR_MS = 3_600_000;
@@ -102,9 +102,10 @@ export function buildHourlySeries(buckets: ReadonlyMap<number, HourBucket>, now:
       hourStart: start,
       requests: bucket?.count ?? 0,
       error5xx: bucket?.s5xx ?? 0,
-      p50Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.5) * 10) / 10 : 0,
-      p95Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.95) * 10) / 10 : 0,
-      p99Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.99) * 10) / 10 : 0,
+      // 空小时无样本记 null，不以 0ms 冒充实测
+      p50Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.5) * 10) / 10 : null,
+      p95Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.95) * 10) / 10 : null,
+      p99Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.99) * 10) / 10 : null,
     });
   }
   return series;
@@ -235,7 +236,9 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
       activeSecs++;
     }
   }
-  const qps = activeSecs > 0 ? Math.round((recentReqSum / activeSecs) * 10) / 10 : 0;
+  // QPS 分母用窗口实际秒数（60s 窗口内已流逝秒数），不用活跃秒数冒充当前速率
+  const windowSecs = Math.min(60, uptimeSeconds);
+  const qps = Math.round((recentReqSum / windowSecs) * 10) / 10;
 
   // 状态码聚合与总请求
   let totalRequests = 0;

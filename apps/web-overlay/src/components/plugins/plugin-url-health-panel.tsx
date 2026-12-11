@@ -1055,7 +1055,7 @@ const PackRowItem = memo(function PackRowItem({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <LatencyBadge ms={item.latencyMs} />
                           <Badge variant="outline" className="text-[10px] text-amber-700 dark:text-amber-400 border-amber-500/40">
-                            HTTP {item.status ?? 200}
+                            HTTP {item.status ?? '—'}
                           </Badge>
                           <Button
                             size="sm"
@@ -1683,7 +1683,7 @@ export function PluginUrlHealthPanel() {
     (slug: string, healedUrls: string[], _replacedCount: number, removedCount: number, remainingSites?: number) => {
       const healedSet = new Set(healedUrls.map((u) => u.trim().toLowerCase()))
       setResults((prev) => {
-        const cur = prev[slug]
+        const cur = Object.hasOwn(prev, slug) ? prev[slug] : undefined
         if (!cur) return prev
         return {
           ...prev,
@@ -1711,7 +1711,7 @@ export function PluginUrlHealthPanel() {
           auditedAt: null,
           stale: true,
           healedAt: Date.now(),
-          declared: remainingSites ?? prev[slug]?.declared ?? null,
+          declared: remainingSites ?? (Object.hasOwn(prev, slug) ? prev[slug]?.declared : undefined) ?? null,
           sampled: null,
           okCount: null,
           blockedCount: null,
@@ -1721,7 +1721,7 @@ export function PluginUrlHealthPanel() {
         },
       }))
       setAiHealResults((prev) => {
-        const cur = prev[slug]
+        const cur = Object.hasOwn(prev, slug) ? prev[slug] : undefined
         if (!cur || !cur.diagnoses) return prev
         return {
           ...prev,
@@ -2137,7 +2137,7 @@ export function PluginUrlHealthPanel() {
       })
       setError(null)
       try {
-        const existingHeal = aiHealResults[slug]
+        const existingHeal = ownGet(aiHealResults, slug)
         if (existingHeal && existingHeal.diagnoses && existingHeal.diagnoses.length > 0) {
           const usedUrls = new Set<string>()
           const replacements: Array<{ oldUrl: string; newUrl: string; newTitle: string }> = []
@@ -3020,11 +3020,11 @@ export function PluginUrlHealthPanel() {
                   isRunning={runningSingle === pack.slug || (batchState.isRunning && batchState.currentSlug === pack.slug)}
                   isExpanded={expandedPacks.has(pack.slug)}
                   isSelected={selectedPacks.has(pack.slug)}
-                  aiHeal={aiHealResults[pack.slug]}
-                  isAiLoading={Boolean(aiLoadingPacks[pack.slug])}
-                  isFixing={Boolean(fixingPacks[pack.slug])}
-                  fixSuccess={fixSuccessPacks[pack.slug]}
-                  activeTab={packTabs[pack.slug] || 'issues'}
+                  aiHeal={ownGet(aiHealResults, pack.slug)}
+                  isAiLoading={Boolean(ownGet(aiLoadingPacks, pack.slug))}
+                  isFixing={Boolean(ownGet(fixingPacks, pack.slug))}
+                  fixSuccess={ownGet(fixSuccessPacks, pack.slug)}
+                  activeTab={ownGet(packTabs, pack.slug) || 'issues'}
                   isBatchRunning={batchState.isRunning}
                   onToggleSelect={toggleSelect}
                   onToggleExpand={toggleExpand}
@@ -3037,11 +3037,11 @@ export function PluginUrlHealthPanel() {
                   onExecuteBatchReplacement={executeBatchReplacement}
                   onDismissFixSuccess={handleDismissFixSuccess}
                   onDeepDiagnose={runDeepDiagnose}
-                  deepResult={deepResults[pack.slug] ?? null}
+                  deepResult={ownGet(deepResults, pack.slug) ?? null}
                   deepLoadingUrl={deepLoading?.slug === pack.slug ? deepLoading.url : null}
                   onCloseDeep={handleCloseDeep}
                   onLoadTrend={loadTrend}
-                  trend={trendResults[pack.slug] ?? null}
+                  trend={ownGet(trendResults, pack.slug) ?? null}
                   isTrendLoading={trendLoading === pack.slug}
                 />
               ))}

@@ -1083,7 +1083,7 @@ export function CompareView({
                   </Button>
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  对照站点：{note.siteIds.map((id) => note.siteTitles[id] ?? id).join('、')}
+                  对照站点：{note.siteIds.map((id) => (Object.hasOwn(note.siteTitles, id) ? note.siteTitles[id] : undefined) ?? id).join('、')}
                   {note.createdAt ? ` · ${formatVerifiedDate(note.createdAt) ?? ''}` : ''}
                 </p>
               </li>

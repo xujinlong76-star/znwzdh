@@ -955,7 +955,7 @@ export default function SiteSettings() {
                       <div className="space-y-2">
                         {(watchedValues.home?.order ?? [...HOME_SECTION_KEYS]).map((key, idx, arr) => (
                           <div key={key} className="flex items-center gap-2">
-                            <span className="text-sm">{idx + 1}. {HOME_SECTION_LABELS[key as HomeSectionKey]}</span>
+                            <span className="text-sm">{idx + 1}. {(Object.hasOwn(HOME_SECTION_LABELS, key) ? HOME_SECTION_LABELS[key as HomeSectionKey] : undefined) ?? key}</span>
                             <Button
                               type="button"
                               variant="outline"

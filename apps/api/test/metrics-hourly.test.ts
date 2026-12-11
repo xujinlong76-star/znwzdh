@@ -41,7 +41,10 @@ describe("buildHourlySeries", () => {
     expect(series[23]!.p50Ms).toBeGreaterThan(0);
     expect(series[0]!.requests).toBe(0);
     expect(series[0]!.error5xx).toBe(0);
-    expect(series[0]!.p95Ms).toBe(0);
+    // 空小时延迟无样本记 null，不以 0ms 冒充实测
+    expect(series[0]!.p95Ms).toBeNull();
+    expect(series[0]!.p50Ms).toBeNull();
+    expect(series[0]!.p99Ms).toBeNull();
     // 槽位严格递增 1 小时
     for (let i = 1; i < 24; i++) {
       expect(series[i]!.hourStart - series[i - 1]!.hourStart).toBe(3_600_000);
@@ -71,6 +74,20 @@ describe("getHttpMetricsSummary.hourly", () => {
     expect(curAfter.requests).toBe(curBefore.requests + 2);
     expect(curAfter.error5xx).toBe(curBefore.error5xx + 1);
     expect(curAfter.p50Ms).toBeGreaterThan(0);
+  });
+
+  it("零请求时延迟与错误率记 null，不报 0ms/0%", async () => {
+    const { vi } = await import("vitest");
+    vi.resetModules();
+    const fresh = await import("../src/metrics.ts");
+    const summary = fresh.getHttpMetricsSummary();
+    expect(summary.totalRequests).toBe(0);
+    expect(summary.avgLatencyMs).toBeNull();
+    expect(summary.p50LatencyMs).toBeNull();
+    expect(summary.p95LatencyMs).toBeNull();
+    expect(summary.p99LatencyMs).toBeNull();
+    expect(summary.statusCodes.errorRate).toBeNull();
+    expect(summary.hourly.every((h) => h.p95Ms === null)).toBe(true);
   });
 
   it("D-09：慢路由榜只收 avgLatencyMs >= 5ms，1ms 路由不进排障榜", () => {

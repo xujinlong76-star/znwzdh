@@ -647,7 +647,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
                 <Highlight text={plugin.name} query={q} />
               </Link>
               <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
-                {PLUGIN_KIND_LABELS[plugin.kind] ?? plugin.kind}
+                {(Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind) ? PLUGIN_KIND_LABELS[plugin.kind] : undefined) ?? plugin.kind}
               </span>
               {plugin.version ? (
                 <span className="text-[11px] text-muted-foreground">v{plugin.version}</span>

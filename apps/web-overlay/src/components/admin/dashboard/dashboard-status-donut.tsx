@@ -178,8 +178,11 @@ export function DashboardStatusDonut({
                 <Database className="w-3 h-3" />
                 <span>全文检索</span>
               </div>
-              <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5">
-                FTS5 (CJK)
+              <Badge
+                variant="outline"
+                className={`text-[10px] ${capabilities?.fts ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5' : 'border-border text-muted-foreground bg-muted/40'}`}
+              >
+                {capabilities?.fts ? 'FTS5 (CJK)' : '未启用'}
               </Badge>
             </div>
 

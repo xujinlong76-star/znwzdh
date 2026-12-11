@@ -10,7 +10,12 @@
 import type { Category, Site } from "./types.ts";
 
 export interface NavHubColdBackup {
-  version: "1.0";
+  /**
+   * 1.0：旧包（仅 categories+sites 残缺字段），继续可恢复；
+   * 1.1：P1-5 线B 覆盖扩展（层级/知名度字段 + 关系/标签/合集/插件/白名单配置域），
+   * 校验端对 1.1 包做 stats 计数一致性校验（截断包拒绝）。
+   */
+  version: "1.0" | "1.1";
   generator: "山羊胡 2026 Sovereign Backup Engine";
   exportedAt: number;
   categories: Array<{
@@ -21,6 +26,15 @@ export interface NavHubColdBackup {
     // Category.description（string | null | undefined），不做缺省省略。
     description?: string | null | undefined;
     sort?: number;
+    /** 分类树层级（1.0 包缺失，恢复为根类目） */
+    parentId?: string | null;
+    anchor?: string;
+    titleEn?: string | null;
+    icon?: string | null;
+    enabled?: boolean;
+    altLabels?: string[];
+    relatedCategories?: string[];
+    source?: string | null;
   }>;
   sites: Array<{
     id: string;
@@ -32,11 +46,104 @@ export interface NavHubColdBackup {
     icon?: string | null;
     enabled?: boolean;
     createdAt?: number;
+    subCategoryId?: string | null;
+    status?: string;
+    sort?: number;
+    titleEn?: string | null;
+    descriptionEn?: string | null;
+    screenshotKey?: string | null;
+    featured?: boolean;
+    source?: string | null;
+    /** 知名度资产（外部证据分）：丢了排名整片归零，必须随包 */
+    popularityScore?: number;
+    popularitySource?: string | null;
+    popularityPin?: boolean;
+    actions?: unknown[];
+    facets?: Record<string, string[]>;
+    workspaces?: string[];
+    updatedAt?: number;
   }>;
+  /** 站点关系（平替/相关）；sourceSiteId/targetSiteId 为包内站点 id */
+  relations?: Array<{
+    id?: string;
+    sourceSiteId: string;
+    targetSiteId?: string | null;
+    targetTitle: string;
+    targetUrl: string;
+    relationType: string;
+    isFreeOrOpenSource?: boolean;
+    note?: string | null;
+    confidence?: number;
+  }>;
+  /** 标签元数据（站点 tags 只带名字，slug/分组/颜色在此） */
+  tags?: Array<{
+    name: string;
+    slug: string;
+    groupName?: string;
+    color?: string | null;
+    description?: string | null;
+  }>;
+  tagAliases?: Array<{ alias: string; tagSlug: string }>;
+  collections?: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    description?: string | null;
+    kind?: string;
+    icon?: string | null;
+    sort?: number;
+    enabled?: boolean;
+    items: Array<{ siteId: string; sort?: number; note?: string | null }>;
+  }>;
+  /** 插件定义；owner 身份不导出（恢复降级展示串），published 恢复降 pending */
+  plugins?: Array<{
+    slug: string;
+    kind: string;
+    name: string;
+    description: string;
+    icon?: string | null;
+    tags?: string[];
+    author?: string | null;
+    authorKind?: string | null;
+    license?: string | null;
+    homepage?: string | null;
+    version: string;
+    manifest: unknown;
+    status: string;
+    source?: string;
+    authorVerified?: boolean;
+    forkedFromSlug?: string | null;
+    featured?: boolean;
+    featuredRank?: number;
+    versions?: Array<{
+      version: string;
+      manifest: unknown;
+      changelog?: string | null;
+      checksum: string;
+      publishedAt: number;
+    }>;
+  }>;
+  /** 白名单系统配置键（导出/恢复双侧按 backup-inventory 白名单过滤） */
+  systemStates?: Array<{ key: string; value: unknown }>;
   stats: {
     categoryCount: number;
     siteCount: number;
+    relationCount?: number;
+    tagCount?: number;
+    collectionCount?: number;
+    pluginCount?: number;
+    systemStateCount?: number;
   };
+}
+
+/** 冷备扩展域（由仓储层采集，core 只负责打包/校验形状） */
+export interface NavHubBackupDomains {
+  relations?: NavHubColdBackup["relations"];
+  tags?: NavHubColdBackup["tags"];
+  tagAliases?: NavHubColdBackup["tagAliases"];
+  collections?: NavHubColdBackup["collections"];
+  plugins?: NavHubColdBackup["plugins"];
+  systemStates?: NavHubColdBackup["systemStates"];
 }
 
 // HTML 转义（& < > " '），导出书签文件用
@@ -122,15 +229,26 @@ export function exportNetscapeBookmarks(categories: Category[], sites: Site[]): 
 }
 
 /**
- * 冷备载荷（信封 v2 的 payload / v1 包的 categories+sites 本体）。
+ * 冷备载荷（信封 v2 的 payload / 1.1 明文包的本体）：分类、站点与
+ * 扩展域（关系/标签/合集/插件/白名单配置）同一份字段映射。
  *
- * 抽出来是为了让 v1 打包与 v2 信封共用同一份字段映射：两处各写一份
- * map，字段口径迟早分叉（v1 带了某字段、v2 没带，恢复结果就不同）。
+ * 抽出来是为了让明文打包与 v2 信封共用同一份映射：两处各写一份
+ * map，字段口径迟早分叉（一边带了某字段、另一边没带，恢复结果就不同）。
  */
 export function buildColdBackupPayload(
   categories: Category[],
   sites: Site[],
-): { categories: NavHubColdBackup["categories"]; sites: NavHubColdBackup["sites"] } {
+  domains: NavHubBackupDomains = {},
+): {
+  categories: NavHubColdBackup["categories"];
+  sites: NavHubColdBackup["sites"];
+  relations: NonNullable<NavHubColdBackup["relations"]>;
+  tags: NonNullable<NavHubColdBackup["tags"]>;
+  tagAliases: NonNullable<NavHubColdBackup["tagAliases"]>;
+  collections: NonNullable<NavHubColdBackup["collections"]>;
+  plugins: NonNullable<NavHubColdBackup["plugins"]>;
+  systemStates: NonNullable<NavHubColdBackup["systemStates"]>;
+} {
   return {
     categories: categories.map((c) => ({
       id: c.id,
@@ -138,6 +256,15 @@ export function buildColdBackupPayload(
       slug: c.slug || c.id,
       description: c.description,
       sort: c.sort,
+      // 层级与资产字段（P1-5 线B）：丢 parentId 恢复后分类树变平铺
+      parentId: c.parentId ?? null,
+      anchor: c.anchor,
+      titleEn: c.titleEn ?? null,
+      icon: c.icon ?? null,
+      enabled: c.enabled,
+      altLabels: c.altLabels ?? [],
+      relatedCategories: c.relatedCategories ?? [],
+      source: c.source ?? null,
     })),
     sites: sites.map((s) => ({
       id: s.id,
@@ -149,27 +276,62 @@ export function buildColdBackupPayload(
       icon: s.icon || s.iconKey || null,
       enabled: s.enabled,
       createdAt: s.createdAt,
+      subCategoryId: s.subCategoryId ?? null,
+      status: s.status,
+      sort: s.sort,
+      titleEn: s.titleEn ?? null,
+      descriptionEn: s.descriptionEn ?? null,
+      screenshotKey: s.screenshotKey ?? null,
+      featured: s.featured ?? false,
+      source: s.source ?? null,
+      popularityScore: s.popularityScore ?? 0,
+      popularitySource: s.popularitySource ?? null,
+      popularityPin: s.popularityPin ?? false,
+      actions: (s.actions ?? []) as unknown[],
+      facets: s.facets ?? {},
+      workspaces: s.workspaces ?? [],
+      updatedAt: s.updatedAt,
+      // 派生字段（health/liveMetrics/visitCount/trendScore/weight）显式不导出：
+      // 声明见 store backup-inventory 的 BACKUP_SITE_DERIVED_FIELDS，恢复后任务重算。
     })),
+    relations: domains.relations ?? [],
+    tags: domains.tags ?? [],
+    tagAliases: domains.tagAliases ?? [],
+    collections: domains.collections ?? [],
+    plugins: domains.plugins ?? [],
+    systemStates: domains.systemStates ?? [],
   };
 }
 
 /**
- * 打包 NavHub 全量冷备 JSON 字符串（v1 旧格式）。
+ * 打包 NavHub 全量冷备 JSON 字符串（1.1 明文格式）。
  *
- * 保留给兼容场景（旧工具链/测试夹具）；新导出走 backup-envelope.ts 的
- * v2 信封（带完整性哈希与可选加密），恢复端双版本兼容。
+ * 新导出走 backup-envelope.ts 的 v2 信封（带完整性哈希与可选加密）；
+ * 本函数保留给 replace 留底与旧工具链/测试夹具，恢复端对 1.0/1.1
+ * 旧包与 v2 信封三路兼容（1.1 包 stats 计数不一致即拒，见校验端）。
  */
-export function exportNavHubBackup(categories: Category[], sites: Site[]): string {
-  const payload = buildColdBackupPayload(categories, sites);
+export function exportNavHubBackup(categories: Category[], sites: Site[], domains: NavHubBackupDomains = {}): string {
+  const payload = buildColdBackupPayload(categories, sites, domains);
   const backup: NavHubColdBackup = {
-    version: "1.0",
+    version: "1.1",
     generator: "山羊胡 2026 Sovereign Backup Engine",
     exportedAt: Date.now(),
     categories: payload.categories,
     sites: payload.sites,
+    relations: payload.relations,
+    tags: payload.tags,
+    tagAliases: payload.tagAliases,
+    collections: payload.collections,
+    plugins: payload.plugins,
+    systemStates: payload.systemStates,
     stats: {
       categoryCount: categories.length,
       siteCount: sites.length,
+      relationCount: payload.relations.length,
+      tagCount: payload.tags.length,
+      collectionCount: payload.collections.length,
+      pluginCount: payload.plugins.length,
+      systemStateCount: payload.systemStates.length,
     },
   };
 
@@ -189,11 +351,37 @@ export function validateNavHubBackup(jsonStr: string): {
     if (!parsed || typeof parsed !== "object") {
       return { valid: false, error: "无效的 JSON 数据" };
     }
-    if (parsed.version !== "1.0") {
+    if (parsed.version !== "1.0" && parsed.version !== "1.1") {
       return { valid: false, error: `不支持的备份版本: ${parsed.version}` };
     }
     if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.sites)) {
       return { valid: false, error: "缺少 categories 或 sites 数组" };
+    }
+    for (const field of ["relations", "tags", "tagAliases", "collections", "plugins", "systemStates"] as const) {
+      if (parsed[field] !== undefined && !Array.isArray(parsed[field])) {
+        return { valid: false, error: `备份域 ${field} 不是数组` };
+      }
+    }
+    /**
+     * 1.1 包做 stats 计数一致性校验：截断包（只剩前 N 条但 JSON 闭合）此前
+     * 会被当完整包恢复。1.0 旧包不做此校验（旧导出 stats 口径未经此守卫，
+     * 强校验会误杀存量包；完整性信封归 P1-5 线A）。
+     */
+    if (parsed.version === "1.1" && parsed.stats && typeof parsed.stats === "object") {
+      const counts: Array<[string, number, number]> = [
+        ["categoryCount", parsed.stats.categoryCount, parsed.categories.length],
+        ["siteCount", parsed.stats.siteCount, parsed.sites.length],
+        ["relationCount", parsed.stats.relationCount ?? 0, (parsed.relations ?? []).length],
+        ["tagCount", parsed.stats.tagCount ?? 0, (parsed.tags ?? []).length],
+        ["collectionCount", parsed.stats.collectionCount ?? 0, (parsed.collections ?? []).length],
+        ["pluginCount", parsed.stats.pluginCount ?? 0, (parsed.plugins ?? []).length],
+        ["systemStateCount", parsed.stats.systemStateCount ?? 0, (parsed.systemStates ?? []).length],
+      ];
+      for (const [name, declared, actual] of counts) {
+        if (declared !== actual) {
+          return { valid: false, error: `备份计数不一致（${name} 声明 ${declared}，实际 ${actual}）：包可能已截断或损坏` };
+        }
+      }
     }
     return {
       valid: true,

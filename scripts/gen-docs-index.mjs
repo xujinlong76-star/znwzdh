@@ -16,7 +16,7 @@
  *     本索引以「磁盘全量」为登记口径，逐份标注 tracked / untracked。
  *   - deliverables/ 15 个顶层子目录（含 1 个空目录 code-scan-2026-11-01）、
  *     20 份 .md 报告（任务书说 19，实测 20，按真实名称全量登记，不凑数删减）。
- *   - scripts/ 下 check-*.mjs = 42 个（2026-11-08 补齐：原固定 30 份，磁盘实物 42 份），
+ *   - scripts/ 下 check-*.mjs = 64 个（2026-12-08 实测；2026-11-08 补齐时为 42 个），
  *     用途逐份读文件头注释 / 源码确认，不按文件名猜。
  *
  * 用法：
@@ -199,7 +199,9 @@ const DOC_STATUS = {
   "adr/0003-coverage-threshold-single-source.md": "decision",
   "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md": "decision",
   "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md": "decision",
-  "adr/0006-job-runner-single-writer-convergence.md": "decision"
+  "adr/0006-job-runner-single-writer-convergence.md": "decision",
+  "DOCUMENT-ANCHOR-MIGRATION.md": "current",
+  "MAINTENANCE-AGENT-SPEC.md": "current"
 };
 
 /** 15 个 deliverables 顶层子目录（Get-ChildItem -Directory 实测，含 1 个空目录）。 */
@@ -311,6 +313,7 @@ const CHECK_SCRIPTS = [
   ["check-first-screen-baseline.mjs", "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"],
   ["check-pr-test-evidence.mjs", "PR 正文测试证据检查：PR 上下文里判正文含「## 测试证据」一节且节内有真实围栏代码块输出（≥20 非空白字符、非模板占位），非 PR 上下文跳过；把 PR 模板的测试证据要求落成机器可判"],
   ["check-sites-budget.mjs", "/sites 首屏 JS 预算复核薄壳：prod 构建后按 Turbopack 口径静态复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内，只读不改预算与产物"],
+  ["check-generated-consistency.mjs", "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"],
 
 ];
 

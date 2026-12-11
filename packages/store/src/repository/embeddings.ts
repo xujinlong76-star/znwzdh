@@ -77,7 +77,8 @@ export async function savedEmbeddings(
     params.push(filter.dim);
   }
   const where = conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
-  const rows = await repo.raw(`SELECT site_id AS siteId, vector FROM embeddings${where}`, params);
+  // 别名必须全小写：PG 折叠未加引号别名且 io.raw 统一小写键，驼峰别名在 PG 上读不到（ADR-0009 实测）
+  const rows = await repo.raw(`SELECT site_id AS siteid, vector FROM embeddings${where}`, params);
   const out: Array<{ key: number; siteId: string; vector: Float32Array }> = [];
   for (const r of rows) {
     const buf = r.vector as Buffer | Uint8Array | null;
@@ -85,8 +86,8 @@ export async function savedEmbeddings(
     const bytes = buf instanceof Uint8Array ? buf : Buffer.from(buf as ArrayBuffer);
     const copy = Buffer.from(bytes);
 out.push({
-      key: hashSiteId(String(r.siteId)),
-      siteId: String(r.siteId),
+      key: hashSiteId(String(r.siteid)),
+      siteId: String(r.siteid),
       vector: new Float32Array(copy.buffer, copy.byteOffset, Math.floor(copy.byteLength / 4)),
     });
   }
@@ -115,8 +116,8 @@ export async function savedEmbeddingIndex(
     conditions.push("dim = ?");
     params.push(filter.dim);
   }
-  const rows = await repo.raw(`SELECT site_id AS siteId FROM embeddings WHERE ${conditions.join(" AND ")}`, params);
-  return rows.map((r) => ({ key: hashSiteId(String(r.siteId)), siteId: String(r.siteId) }));
+  const rows = await repo.raw(`SELECT site_id AS siteid FROM embeddings WHERE ${conditions.join(" AND ")}`, params);
+  return rows.map((r) => ({ key: hashSiteId(String(r.siteid)), siteId: String(r.siteid) }));
 }
 
 /* ------------------------------------------------------------------ *

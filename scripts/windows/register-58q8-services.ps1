@@ -32,7 +32,7 @@ $webBody = @"
 Set-Location "$RepoRoot\apps\web"
 `$env:NAVHUB_STORAGE_BASE_URL = "http://127.0.0.1:8787"
 while (`$true) {
-  node ..\..\node_modules\next\dist\bin\next start -p 3000
+  node_modules\.bin\next.cmd start -p 3000
   Start-Sleep -Seconds 5
 }
 "@

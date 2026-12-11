@@ -31,7 +31,7 @@ import {
 import { CARD_DENSITY_OPTIONS, readLocalUserSettings, type UserSettingsModel } from '@/lib/user-settings'
 import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { WATCHLIST_STORAGE_KEY, sanitizeWatchEntry } from '@/lib/watchlist'
-import { fetchPlugins } from '@/lib/navhub-api'
+import { fetchPlugins } from '@/lib/navhub-api/plugins'
 
 /** U-92：插件徽章中性文案。失败 / total<=0 / 未取到数时都落这里，永不回落硬编码总数。 */
 export const PLUGIN_CATALOG_NEUTRAL_BADGE = '插件生态'

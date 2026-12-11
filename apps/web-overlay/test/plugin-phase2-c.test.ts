@@ -41,7 +41,10 @@ describe('Phase 2 批 C：详情页 remix 传值（U-23）', () => {
   it('接收端仍按 remix/升级区分 slug（未动接收逻辑）', () => {
     const modals = overlayRead('src/app/marketplace/[slug]/detail-modals.tsx')
     expect(modals).toContain('studioInitialManifest')
-    expect(modals).toContain('initialManifest={studioInitialManifest || plugin.manifest}')
+    // #598 把 HubPluginItem.manifest 从 any 收紧为合并形状后，传给工坊的
+    // PluginManifest 需一层类型 cast 桥接；运行时回落（remix 用
+    // studioInitialManifest、否则 plugin.manifest）不变，守卫字面量随之更新。
+    expect(modals).toContain('initialManifest={studioInitialManifest || (plugin.manifest as PluginManifest)}')
   })
 })
 

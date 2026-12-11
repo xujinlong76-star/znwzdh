@@ -398,7 +398,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!deduplicated) {
         void ctx.repo
           .audit({
-            actor: (req as any).auth?.actor || "admin",
+            actor: req.auth.actor || "admin",
             actorKind: "admin",
             action: "plugin.seed_sync_queued",
             target: "catalog",
@@ -474,7 +474,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           id,
           body.action,
           typeof body.note === "string" ? body.note : null,
-          { actor: (req as any).auth?.actor ?? "admin", actorKind: "admin", ip: req.ip },
+          { actor: req.auth.actor || "admin", actorKind: "admin", ip: req.ip },
         );
         return { ok: true, review };
       } catch (err) {
@@ -494,7 +494,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;
       try {
         const plugin = await ctx.repo.setPluginFeatured(slug, body.featured, rank, {
-          actor: (req as any).auth?.actor ?? "admin",
+          actor: req.auth.actor || "admin",
           actorKind: "admin",
           ip: req.ip,
         });

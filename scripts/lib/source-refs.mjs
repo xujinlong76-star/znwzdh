@@ -64,9 +64,19 @@ function regexLiteralEnd(source, start) {
   return -1;
 }
 
+// JS \s 的全集（charCode 判定与 /\s/ 等价）：热路径逐字跑正则太慢，
+// 建图时本函数要过 35MB 源码（2026-12-11 #591 覆盖率作业：建图 CPU
+// 在满载 CI 上把 CLI 子进程拖过 120 秒超时）。语义不变，只换判定方式。
+const WHITESPACE_CODES = new Set([
+  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003,
+  0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f,
+  0x205f, 0x3000, 0xfeff,
+]);
+
 /** 去掉块注释与行注释（保留换行，行号不变）；字符串、正则字面量原样保留 */
 export function stripComments(source) {
-  let out = "";
+  // 输出攒进数组再 join：逐字 `out += ch` 在长文件上反复摊平绳索字符串
+  const parts = [];
   let i = 0;
   const n = source.length;
   let state = "code"; // code | line | block | single | double | template
@@ -92,8 +102,12 @@ export function stripComments(source) {
         const end = regexLiteralEnd(source, i);
         if (end !== -1) {
           let j = end + 1;
-          while (j < n && /[a-z]/i.test(source[j])) j += 1;
-          out += source.slice(i, j);
+          while (j < n) {
+            const code = source.charCodeAt(j);
+            if (!((code >= 97 && code <= 122) || (code >= 65 && code <= 90))) break;
+            j += 1;
+          }
+          parts.push(source.slice(i, j));
           last = source[j - 1] ?? "/";
           i = j;
           continue;
@@ -101,34 +115,34 @@ export function stripComments(source) {
       }
       if (ch === "'") {
         state = "single";
-        out += ch;
+        parts.push(ch);
         last = ch;
         i += 1;
         continue;
       }
       if (ch === '"') {
         state = "double";
-        out += ch;
+        parts.push(ch);
         last = ch;
         i += 1;
         continue;
       }
       if (ch === "`") {
         state = "template";
-        out += ch;
+        parts.push(ch);
         last = ch;
         i += 1;
         continue;
       }
-      out += ch;
-      if (!/\s/.test(ch)) last = ch;
+      parts.push(ch);
+      if (!WHITESPACE_CODES.has(source.charCodeAt(i))) last = ch;
       i += 1;
       continue;
     }
     if (state === "line") {
       if (ch === "\n") {
         state = "code";
-        out += ch;
+        parts.push(ch);
       }
       i += 1;
       continue;
@@ -139,13 +153,13 @@ export function stripComments(source) {
         i += 2;
         continue;
       }
-      if (ch === "\n") out += "\n";
+      if (ch === "\n") parts.push("\n");
       i += 1;
       continue;
     }
     // 字符串内部：只关心转义与结束符
     if (ch === "\\") {
-      out += ch + (next ?? "");
+      parts.push(ch + (next ?? ""));
       i += 2;
       continue;
     }
@@ -157,10 +171,10 @@ export function stripComments(source) {
       state = "code";
       last = ch;
     }
-    out += ch;
+    parts.push(ch);
     i += 1;
   }
-  return out;
+  return parts.join("");
 }
 
 /**
@@ -268,7 +282,15 @@ const SPEC_PATTERNS = [
 
 /** 抽取文件中全部静态引用：[{ spec, line }]，行号从 1 开始 */
 export function extractSpecifiers(source) {
-  const code = stripComments(source);
+  return extractSpecifiersFromCode(stripComments(source));
+}
+
+/**
+ * 同 extractSpecifiers，但入参是**已剥注释**的代码。
+ * 调用方若还要拿剥后的文本做别的事（如选测图抽路径字面量），
+ * 用这个入口只剥一次——旧写法同一文件剥两遍（2026-12-11 建图性能修复）。
+ */
+export function extractSpecifiersFromCode(code) {
   const lineStarts = [0];
   for (let i = 0; i < code.length; i++) if (code[i] === "\n") lineStarts.push(i + 1);
   // 二分查找字符下标所在的行号（1 起）
@@ -321,7 +343,7 @@ const PATH_LIKE_PREFIX_RE = new RegExp(`^(?:${REPO_RELATIVE_PREFIXES.map(escapeR
  * @param text 源码文本
  * @returns { path, before } 列表
  */
-export function joinedPathLiterals(text) {
+export function joinedPathLiterals(text, { withBefore = true } = {}) {
   const out = [];
   for (const call of String(text ?? "").matchAll(JOIN_CALL_RE)) {
     const segments = [];
@@ -343,7 +365,9 @@ export function joinedPathLiterals(text) {
     if (!usable || segments.length < 2) continue;
     const path = segments.join("/");
     if (!PATH_LIKE_PREFIX_RE.test(path)) continue;
-    out.push({ path, before: String(text).slice(0, call.index) });
+    // before 是「调用起点之前的全部源码」：每个命中都切一份，文件越大、join 越多越贵。
+    // 不需要它的调用方（选测图）传 withBefore:false 跳过这份拷贝，path 判定不变。
+    out.push({ path, before: withBefore ? String(text).slice(0, call.index) : "" });
   }
   return out;
 }

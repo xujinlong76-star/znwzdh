@@ -42,11 +42,11 @@ import {
   type HomeDIYConfig,
 } from '@/lib/modular/home-diy-storage'
 import { validateAndCleanDIYConfig } from '@/lib/modular/diy-presets'
-import { fetchCloudVault } from '@/lib/navhub-api'
+import { fetchCloudVault } from '@/lib/navhub-api/vault'
 import { decryptGenericPayload } from '@/lib/vault'
 
 vi.mock('@/lib/identity', () => ({ getIdentity: () => 'user-1' }))
-vi.mock('@/lib/navhub-api', () => ({
+vi.mock('@/lib/navhub-api/vault', () => ({
   fetchCloudVault: vi.fn(async () => null as unknown),
   saveCloudVault: vi.fn(async () => ({ ok: true, version: 1 })),
   deleteCloudVault: vi.fn(async () => true),

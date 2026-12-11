@@ -4,7 +4,7 @@ import {
   getSiteSimilarInsightsServer,
   lookupSimilarSitesServer,
 } from '@/lib/server/similar-fallback'
-import type { HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSortBy } from '@/lib/navhub-api'
+import type { HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSortBy } from '@/lib/navhub-api/similar';
 
 // 解析相似站点查询参数：越界值夹取、非法枚举丢弃
 function parseParams(sp: URLSearchParams): HubSimilarQueryParams {

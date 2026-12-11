@@ -9,7 +9,7 @@
  * 拉取失败与徽章文案也放这里：同一个 code 只能有一种标题和一种纠正动作，
  * 分散在 JSX 里就没法逐分支做行为测试，也必然再次漂移。
  */
-import type { VaultResultCode } from '@/lib/navhub-api'
+import type { VaultResultCode } from '@/lib/navhub-api/governance';
 
 export const VAULT_REBUILD_FIRST_VERSION = 1
 

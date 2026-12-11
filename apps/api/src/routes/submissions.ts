@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { canonicalizeUrl, httpUrl, SubmissionReviewInput } from "@navhub/core";
 import { extractMetadata, guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
-import { resolveLlm } from "../llm-config.ts";
+import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, type LlmQuotaError, type LlmQuotaHold } from "../llm-quota.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
@@ -300,7 +300,10 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         coverImage: scrapedImage || "",
         duplicate,
       });
-      if (!llm?.provider.apiKey) {
+      // 判定口径与全站一致（llmProviderReadyAny）：只查主模型 apiKey 会把
+      // 本地无密钥模型（allowPrivateNetwork）与「主模型无密钥、备用池可用」
+      // 误判成未配置，永远走启发式降级。!llm 单独保留是为了让 TS 收窄。
+      if (!llm || !llmProviderReadyAny(llm)) {
         return {
           ok: true,
           prefill: heuristicPrefill("系统启发式提取", `${scrapedTitle || fallbackHost} 官方网站与生产力工具。`),
@@ -749,7 +752,9 @@ async function generateReviewReason(
   let hold: LlmQuotaHold | undefined;
   try {
     const llm = await resolveLlm(ctx, identity);
-    if (!llm.provider.apiKey) return fallback();
+    // 同 prefill：用 llmProviderReadyAny 判定，本地无密钥模型与备用池可用时
+    // 都应走 AI 生成，只查主模型 apiKey 会误判成未配置走模板。
+    if (!llmProviderReadyAny(llm)) return fallback();
     // 闸门与 callLlm 用的是同一个 identity / source：按谁取 key 就按谁记账，
     // 否则「限额的是 A、扣费的是 B」让额度形同虚设。
     const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });

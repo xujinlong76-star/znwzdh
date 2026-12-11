@@ -680,47 +680,21 @@ describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () =
   it("开放模式：identity 路由与公共写入面行为不变", async () => {
     const fav = await openApp.inject({ method: "GET", url: "/api/favorites", headers: anon });
     expect(fav.statusCode).toBe(200);
-    /**
-     * R69：开放模式下匿名注册动态工具改为 401——注册是写进程级共享状态，
-     * 匿名在开放模式下名义上持全部 scope，仅凭 scope 校验拦不住匿名，
-     * 必须持 write 令牌。开放模式的正常注册路径见下一条（write 令牌）。
-     */
+    // 动态工具合成与 P2P 信令端点已于 2026-12-11 整删（无用功能 #49）：
+    // 开放模式下也应 404（路由不存在），而不是旧行为的 401/200。
     const syn = await openApp.inject({
       method: "POST", url: "/api/tools/synthesize",
-      payload: {
-        kind: "site_search",
-        siteSearchSpec: {
-          siteId: "auth-open", siteName: "开放模式",
-          searchUrlTemplate: "https://example.com/search?q={query}",
-        },
-      },
+      payload: { kind: "site_search", siteSearchSpec: { siteId: "auth-open", siteName: "开放模式" } },
     });
-    expect(syn.statusCode).toBe(401);
+    expect(syn.statusCode).toBe(404);
     const sig = await openApp.inject({
       method: "POST", url: "/api/p2p/signal",
-      payload: { nodeId: "n-open", message: { type: "HELLO", senderId: "client-peer-open", seq: 1, timestamp: Date.now(), payload: { clock: { "client-peer-open": 2 }, siteCount: 8 } } },
+      payload: { nodeId: "n-open", message: { type: "HELLO", senderId: "client-peer-open", seq: 1, timestamp: Date.now(), payload: {} } },
     });
-    expect(sig.statusCode).toBe(200);
+    expect(sig.statusCode).toBe(404);
   });
 
-  it("开放模式：write 令牌仍可注册动态工具（R69 正例）", async () => {
-    const raw = randomBytes(32).toString("base64url");
-    await openCtx.repo.createApiToken({ name: "r69-open-write", tokenHash: hashToken(raw), scopes: "write" });
-    const syn = await openApp.inject({
-      method: "POST", url: "/api/tools/synthesize",
-      headers: { authorization: "Bearer " + raw },
-      payload: {
-        kind: "site_search",
-        siteSearchSpec: {
-          siteId: "auth-open-write", siteName: "开放模式持票",
-          searchUrlTemplate: "https://example.com/search?q={query}",
-        },
-      },
-    });
-    expect(syn.statusCode).toBe(200);
-    expect(syn.json().registered).toBe(true);
-  });
-
+  
   it("鉴权模式：identity 数据面匿名调用返回 401", async () => {
     for (const [method, url] of [
       ["GET", "/api/favorites"], ["GET", "/api/search-history"], ["GET", "/api/profile"],
@@ -733,28 +707,12 @@ describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () =
     expect(del.statusCode).toBe(401);
   });
 
-  it("鉴权模式：公共写入面（users/sync、synthesize、p2p/signal）匿名调用返回 401", async () => {
+  it("鉴权模式：公共写入面（users/sync）匿名调用返回 401", async () => {
     const u = await authApp.inject({
       method: "POST", url: "/api/users/sync",
       payload: { provider: "github", providerId: "spoof-1", username: "spoof" },
     });
     expect(u.statusCode).toBe(401);
-    const syn = await authApp.inject({
-      method: "POST", url: "/api/tools/synthesize",
-      payload: {
-        kind: "site_search",
-        siteSearchSpec: {
-          siteId: "auth-spoof", siteName: "冒用",
-          searchUrlTemplate: "https://example.com/search?q={query}",
-        },
-      },
-    });
-    expect(syn.statusCode).toBe(401);
-    const sig = await authApp.inject({
-      method: "POST", url: "/api/p2p/signal",
-      payload: { nodeId: "n-auth", message: { type: "HELLO", senderId: "client-peer-auth", seq: 1, timestamp: Date.now(), payload: {} } },
-    });
-    expect(sig.statusCode).toBe(401);
   });
 
   it("鉴权模式：无密钥时普通 token 自称身份不可信（R05），运维凭据除外", async () => {
@@ -779,31 +737,6 @@ describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () =
     });
     expect(u.statusCode).toBe(200);
 
-    /**
-     * 注册动态工具 = 写进程级共享状态：read 令牌必须被拒。
-     * 旧用例在这里用 read 令牌断言 200，等于把「只读凭据可注入任意 URL/方法」
-     * 的漏洞写成了契约——P1 工具供应链加固后改为 403，并补 write 令牌的正例。
-     */
-    const synthPayload = {
-      kind: "site_search",
-      siteSearchSpec: {
-        siteId: "auth-real", siteName: "持票",
-        searchUrlTemplate: "https://example.com/search?q={query}",
-      },
-    };
-    const denied = await authApp.inject({
-      method: "POST", url: "/api/tools/synthesize", headers: { authorization: "Bearer " + raw },
-      payload: synthPayload,
-    });
-    expect(denied.statusCode).toBe(403);
-
-    const writeRaw = await mintToken("工具注册", "write");
-    const syn = await authApp.inject({
-      method: "POST", url: "/api/tools/synthesize", headers: { authorization: "Bearer " + writeRaw },
-      payload: synthPayload,
-    });
-    expect(syn.statusCode).toBe(200);
-    expect(syn.json().registered).toBe(true);
   });
 
   it("鉴权模式：users/sync 接受站内相对头像，仍拒绝协议相对与伪协议", async () => {

@@ -65,8 +65,7 @@
 //  - 摸猫互动：点猫有反应，连摸情绪递进（卖萌→开心→撒娇），摸太急偶尔会躲开卖个萌。
 //  - 喂小鱼干：每天最多 5 条，饱食度随时间真实衰减、喂食回升，面板数字如实显示；吃够了会拒绝。
 //  - 接星星小游戏：30 秒接住掉落的星星计分（金星 3 分），最高分存本机，新纪录会庆祝。
-//  - 成长联动：只读本机成长档案（navhub.growth.v1），升级/点亮新徽章时庆祝播报；
-//    每日首访结合连续访问天数打招呼。只读不写，绝不替用户改成长数据。
+//  - 成长联动已于 2026-12-11 随站内成长系统删除一并移除（不再读成长档案）。
 //  - 分页面感知：在短剧页聊短剧、/me 聊等级、分类/搜索/收藏页各有对应招呼与小提示（基于路径，不假装读懂页面）。
 //  - 时间与节日：早中晚/深夜不同问候；春节/中秋/国庆/圣诞等节日当天有专属台词与头顶小装饰（CSS/emoji 层，不动真图）。
 //  - 表情符号层：思考「？」、开心「♪」、惊讶「！」、得意「★」用 CSS 动画浮在头顶，配合姿势切换。
@@ -167,7 +166,7 @@
     try { window.dispatchEvent(new CustomEvent('navhub:xiaomaomao-state', { detail: { alwaysDynamic: !!store.alwaysDynamic, closed: !!store.closed, play: typeof play === 'object' && play ? !!play.on : !!store.play } })); } catch (err) { /* 状态同步事件异常不阻断落盘 */ }
   }
 
-  /* ---------- v4 玩法状态（摸猫/喂食/游戏/成长见证，全存本机同一个键，向后兼容 v3） ---------- */
+  /* ---------- v4 玩法状态（摸猫/喂食/游戏，全存本机同一个键，向后兼容 v3） ---------- */
   var v4 = {
     seenLevel: 0,          // 小猫上次见证到的成长等级（0 = 还没初始化过）
     seenBadges: null,      // 小猫上次见证到的已点亮徽章 id 数组（null = 还没初始化过）
@@ -416,7 +415,6 @@
     '#xiaomaomao.xm-avoid-fab .xm-dock{right:calc(100% + 10px);bottom:14px}' +
     '#xiaomaomao.xm-avoid-fab .xm-dock::before{left:100%;right:auto;top:-6px;bottom:-6px;width:14px;height:auto}' +
     '#xiaomaomao .xm-dock.xm-fan-r{right:auto;left:-4px}' +
-    '#xiaomaomao .xm-growth-chip{flex:0 0 100%;display:none !important}' +
     '#xiaomaomao.xm-ctl .xm-dock{opacity:1;visibility:visible;transition:opacity .18s var(--xm-ease);pointer-events:auto}' +
     '#xiaomaomao .xm-btn{width:32px;height:32px;border-radius:999px;border:none;background:transparent;color:var(--xm-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:none;transition:background .12s var(--xm-ease),transform .14s var(--xm-ease)}' +
     '#xiaomaomao .xm-dock .xm-btn{opacity:0;transition:opacity .16s var(--xm-ease),background .12s var(--xm-ease),transform .14s var(--xm-ease)}' +
@@ -1118,7 +1116,6 @@
      （演示页就这么指到同目录的透明 WebM）；被显式覆盖的地址视为可信、跳过 HEAD 探活
      （file:// 演示页发不出 HEAD，但 <video> 能直接播本地文件）。 */
   var PLAY_CLIPS = { idle: 'play-idle.webm', walk: 'play-walk.webm', pounce: 'play-pounce.webm' };
-  var FAVORITE_ADDED_EVENT = 'navhub:favorite-added';
   var FEED_LINK_EVENT = 'navhub:feed-link';
   function playClipUrl(name) {
     try {
@@ -1799,8 +1796,8 @@
      （走 BFF 代理：浏览器侧只带 X-Navhub-Anon-Id，签名由服务端补；中枢回 {favorite,
      existed}，201 新收藏、200 已存在）。身份沿用站内同一套键（navhub.userId 优先、
      navhub.anonId 其次）；不自己造身份，没身份就实话实说等页面加载完。链接不在收录
-     里、接口报错、已收藏过，全部如实报，绝不假装收藏成功。收藏成功后发
-     navhub:favorite-added（成长档按统一规则落账，挂件本身不写成长数据）。 */
+     里、接口报错、已收藏过，全部如实报，绝不假装收藏成功。（收藏成功后
+     曾发收藏事件给成长系统落账，成长系统已删，事件桥一并移除。） */
   var dragLink = null;
   var feedBusy = false;
   /* C-09（2026-11-18）：navCache 阴性结果 60 秒过期——导航接口抖动一次不再禁用整会话喂猫；
@@ -1909,7 +1906,6 @@
           setPose('milestone');
           showBubble(already ? '这条已经在你的收藏里啦，不用再喂一遍～' : '啊呜～「' + (res.title || link.title || link.url) + '」已收进你的收藏！', true);
           try {
-            window.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT, { detail: { siteId: res.siteId } }));
           } catch (e) { /* 忽略 */ }
           window.setTimeout(function () { if (currentPose === 'milestone' && !sleeping) setPose('main'); }, 2600);
         } else {
@@ -2200,7 +2196,7 @@
       return { greet: '追剧时间到！我是小猫猫，免费短剧我熟，点我帮你找', tip: '想找免费短剧，跟我说一声，我带你去红果、DramaWave' };
     }
     if (p.indexOf('/me') === 0) {
-      return { greet: '来看看你的成长啦？等级和徽章都在这儿，我陪你一起攒', tip: '挂机也能涨经验，在页面多停一会儿，我陪着你' };
+      return { greet: '来用户中心啦？收藏、插件和设置都在这儿，我陪你一起管', tip: '收藏和偏好都在用户中心，点我也能帮你找站' };
     }
     if (p.indexOf('/category/') === 0) {
       return { greet: '这个分类里好东西不少，拿不准点我，我帮你挑', tip: '这个分类拿不准选哪个？点我聊天，我按你的用途帮你挑' };
@@ -2217,21 +2213,13 @@
     return null;
   }
 
-  /* 入场招呼的优先级：节日（当天一次）> 连胜（当天一次）> 分页招呼 > 时段招呼 */
+  /* 入场招呼的优先级：节日（当天一次）> 分页招呼 > 时段招呼 */
   function composeGreeting() {
     var today = todayKeyStr();
     var f = festivalToday();
     if (f && v4.greetDay !== today) {
       v4.greetDay = today; persistV4();
       return f.line;
-    }
-    var g = readGrowth();
-    if (g && v4.greetDay !== today) {
-      var st = streakOf(g);
-      if (st >= 2) {
-        v4.greetDay = today; persistV4();
-        return '你已经连续来 ' + st + ' 天啦🔥 小猫猫都记住你了，今天想找点什么？';
-      }
     }
     if (window.location.pathname !== '/') {
       var pt = pageTopic();
@@ -2254,10 +2242,8 @@
     sleeping = false;
     wrapEl.classList.remove('xm-sleep');
     setPose('main');
-    /* C-12：唤醒后补发排队的升级庆祝；已补发就不再出通用“我醒啦”，庆祝优先。 */
-    var celebrated = flushPendingCelebration();
-    if (fromUser && !celebrated) showBubble('唔……我醒啦！想找什么跟我说', true);
-    return celebrated;
+    if (fromUser) showBubble('唔……我醒啦！想找什么跟我说', true);
+    return false;
   }
   function goSleep() {
     if (sleeping || root.classList.contains('xm-open')) return;
@@ -3020,9 +3006,7 @@
     store.closedAt = 0;
     persist();
     markActive();
-    /* C-12：唤回后补发排队的升级庆祝；已补发就不再出通用“我回来啦”与
-       waking 姿势，庆祝优先（庆祝自带 milestone 姿势与气泡）。 */
-    var celebrated = wakeUp(false) || flushPendingCelebration();
+    var celebrated = wakeUp(false);
     /* 唤回：游乐场开着续播游乐场那一路，否则默认视频续上（已在播时是空操作） */
     if (play.on) resumeClips(); else { reviveVideoOnWake(); startAmbientVideo(); }
     if (!celebrated) {
@@ -3084,9 +3068,6 @@
       chatted = true;
       addCatText(WELCOME_MSG);
     }
-    /* C-12：开面板时补发排队的升级庆祝（面板开着走 addCatText，不弹气泡；
-       睡眠态已在上面 wakeUp 里补发过，这里是空操作，不重复）。 */
-    flushPendingCelebration();
     window.setTimeout(function () { try { inputEl.focus({ preventScroll: true }); } catch (e) { inputEl.focus(); } }, 120);
   }
   function closePanel() {
@@ -3272,8 +3253,6 @@
     var q = (text || '').trim();
     if (!q || busy) return;
     busy = true;
-    // 成长桥（A12）：只发事件、不碰成长档案；站内 GrowthTracker 监听后按既有规则记 ai_chat 经验。
-    try { window.dispatchEvent(new CustomEvent('navhub:ai-chat-used')); } catch (e) { /* 事件发不出不影响聊天 */ }
     sendBtn.disabled = true;
     markActive();
     noteXmAct();
@@ -3359,205 +3338,6 @@
   wrapEl.appendChild(decoEl);
   function showDeco(ch) { decoEl.textContent = ch; decoEl.style.display = 'block'; }
 
-  /* ---------- v4：成长联动（只读 navhub.growth.v1，规则与站内 growth.ts 同口径复刻） ---------- */
-  var GROWTH_KEY = 'navhub.growth.v1';
-  /* v2 起引擎落盘时顺手写只读摘要（等级/连胜/今日三槽/冻结卡），挂件优先读摘要不复刻任务逻辑 */
-  var GROWTH_SUMMARY_KEY = 'navhub.growth.summary.v1';
-  var LEVELS4 = [
-    { level: 1, title: '初来乍到小奶猫', xp: 0 }, { level: 2, title: '好奇小猫', xp: 60 },
-    { level: 3, title: '探险小猫', xp: 180 }, { level: 4, title: '铃铛收藏家', xp: 360 },
-    { level: 5, title: '夜行捕手', xp: 600 }, { level: 6, title: '云端漫游猫', xp: 950 },
-    { level: 7, title: '星空领航猫', xp: 1400 }, { level: 8, title: '传说大猫猫', xp: 2000 },
-    { level: 9, title: '浅滩试水猫', xp: 2900 }, { level: 10, title: '鱼干品鉴师', xp: 4000 },
-    { level: 11, title: '深海垂钓猫', xp: 5300 }, { level: 12, title: '月光守夜猫', xp: 6800 },
-    { level: 13, title: '云端长老猫', xp: 8500 }, { level: 14, title: '星图绘制者', xp: 10500 },
-    { level: 15, title: '银河放牧猫', xp: 13000 }, { level: 16, title: '导航守护神猫', xp: 16000 }
-  ];
-  function readGrowthSummary() {
-    try {
-      var raw = window.localStorage.getItem(GROWTH_SUMMARY_KEY);
-      if (!raw) return null;
-      var s = JSON.parse(raw);
-      if (!s || typeof s !== 'object') return null;
-      return s;
-    } catch (e) { return null; }
-  }
-  function readGrowth() {
-    var base = { totalXp: 0, features: {}, categories: [], scenes: [], activeDates: [], dramaDates: [], dayStates: {}, idleTotalMinutes: 0, homepageClaimedAt: null };
-    try {
-      var raw = window.localStorage.getItem(GROWTH_KEY);
-      if (!raw) return base;
-      var p = JSON.parse(raw);
-      if (!p || typeof p !== 'object' || Array.isArray(p)) return base;
-      var strArr = function (x) { return Array.isArray(x) ? x.filter(function (s) { return typeof s === 'string'; }) : []; };
-      return {
-        totalXp: (typeof p.totalXp === 'number' && isFinite(p.totalXp) && p.totalXp >= 0) ? Math.floor(p.totalXp) : 0,
-        features: (p.features && typeof p.features === 'object' && !Array.isArray(p.features)) ? p.features : {},
-        categories: strArr(p.categories), scenes: strArr(p.scenes),
-        activeDates: strArr(p.activeDates), dramaDates: strArr(p.dramaDates),
-        dayStates: (p.dayStates && typeof p.dayStates === 'object' && !Array.isArray(p.dayStates)) ? p.dayStates : {},
-        idleTotalMinutes: (typeof p.idleTotalMinutes === 'number' && isFinite(p.idleTotalMinutes) && p.idleTotalMinutes >= 0) ? Math.floor(p.idleTotalMinutes) : 0,
-        homepageClaimedAt: typeof p.homepageClaimedAt === 'string' ? p.homepageClaimedAt : null
-      };
-    } catch (e) { return base; }
-  }
-  function levelOf(xp) {
-    var cur = LEVELS4[0];
-    for (var i = 0; i < LEVELS4.length; i++) if (xp >= LEVELS4[i].xp) cur = LEVELS4[i];
-    return cur;
-  }
-  function streakOf(p) {
-    // v2：优先读引擎摘要（04:00 切日 + 冻结/抢救口径都在引擎里算好）
-    var sum = readGrowthSummary();
-    if (sum && typeof sum.streak === 'number') return sum.streak;
-    // 回退（档案还是 v1 或摘要未生成）：点亮日 ∪ 垫付/抢救日，休息日透明
-    var present = {};
-    p.activeDates.forEach(function (d) { present[d] = 1; });
-    Object.keys(p.dayStates || {}).forEach(function (k) {
-      var s = p.dayStates[k];
-      if (s === 'lit' || s === 'frozen' || s === 'rescued') present[k] = 1;
-      else if (s === 'rest') present[k] = 2;
-    });
-    var cursor = new Date();
-    if (!present[todayKeyStr(cursor)]) cursor.setDate(cursor.getDate() - 1);
-    var n = 0, guard = 0;
-    while (guard < 4000) {
-      var v = present[todayKeyStr(cursor)];
-      if (v === 1) n += 1;
-      else if (v === 2) { /* 休息日透明 */ }
-      else break;
-      cursor.setDate(cursor.getDate() - 1);
-      guard += 1;
-    }
-    return n;
-  }
-  function featCount(p, k) { var f = p.features[k]; return (f && typeof f.count === 'number') ? f.count : 0; }
-  function badgesOf(p) {
-    var used = Object.keys(p.features).length;
-    var st = streakOf(p);
-    var defs = [
-      { id: 'first-step', title: '第一步', icon: '🐾', ok: used >= 1 },
-      { id: 'ai-helper', title: 'AI 找站新手', icon: '🔍', ok: featCount(p, 'ai_find') >= 1 },
-      { id: 'cat-talk', title: '猫语者', icon: '💬', ok: featCount(p, 'ai_chat') >= 1 },
-      { id: 'scene-explorer', title: '场景探索者', icon: '🧭', ok: p.scenes.length >= 5 },
-      { id: 'scene-master', title: '场景大师', icon: '🎒', ok: p.scenes.length >= 12 },
-      { id: 'category-explorer', title: '分类漫游者', icon: '🗺️', ok: p.categories.length >= 5 },
-      { id: 'category-master', title: '全站通', icon: '🌏', ok: p.categories.length >= 10 },
-      { id: 'drama-fan', title: '追剧达人', icon: '🎬', ok: p.dramaDates.length >= 3 },
-      { id: 'collector', title: '收藏家', icon: '⭐', ok: featCount(p, 'favorite_add') >= 5 },
-      { id: 'streak-3', title: '三天打卡', icon: '🔥', ok: st >= 3 },
-      { id: 'streak-7', title: '一周不断档', icon: '🏆', ok: st >= 7 },
-      { id: 'idle-buddy', title: '陪伴时光', icon: '🌙', ok: p.idleTotalMinutes >= 60 },
-      { id: 'homepage-guardian', title: '首页守护者', icon: '🏠', ok: p.homepageClaimedAt !== null }
-    ];
-    return defs.filter(function (d) { return d.ok; });
-  }
-  var growthChipEl = null;
-  function refreshGrowthChip() {
-    var s = readGrowthSummary();
-    var pLvEl = root.querySelector('.xm-p-lv');
-    if (pLvEl) {
-      if (s && typeof s.level === 'number') {
-        pLvEl.textContent = 'Lv.' + s.level + (s.streak > 0 ? ' · ' + s.streak + '天' : '');
-        pLvEl.hidden = false;
-      } else {
-        pLvEl.hidden = true;
-      }
-    }
-    if (!growthChipEl) return;
-    if (!s || typeof s.level !== 'number') { growthChipEl.classList.remove('xm-on'); return; }
-    var tierIcon = s.level <= 4 ? '🐾' : s.level <= 8 ? '🔔' : s.level <= 12 ? '🐟' : '👑';
-    var dots = (s.dots || []).map(function (d) { return d ? '●' : '○'; }).join('');
-    growthChipEl.textContent =
-      tierIcon + ' Lv.' + s.level +
-      (s.streak > 0 ? ' · 连胜 ' + s.streak + ' 天' : '') +
-      (dots ? ' · 今日 ' + dots : '') +
-      (s.freezeCards > 0 ? ' · ❄' + s.freezeCards : '') +
-      (s.chestAvailable ? ' · 🎁可开' : '');
-    growthChipEl.classList.add('xm-on');
-  }
-  /* C-12/A P1-2：收起/睡眠时到的升级庆祝先排队，不写盘见证、不丢弃；
-     唤回/唤醒后由 flushPendingCelebration 补发。队列只活在内存里——
-     刷新后见证未推进，9.5 秒复查会重新算出同一批增量再排队，不丢。 */
-  var pendingCelebration = null;
-  function celebrateGrowth(text) {
-    undock();
-    setPose('milestone');
-    happyBounce();
-    burst(14);
-    celebrateVideo('levelup');
-    showEmo('★');
-    showBubble(text, true);
-    window.setTimeout(function () {
-      if (currentPose === 'milestone' && !root.classList.contains('xm-open')) setPose('main');
-    }, 4200);
-  }
-  function flushPendingCelebration() {
-    if (!pendingCelebration) return false;
-    if (root.classList.contains('xm-closed') || sleeping) return false;
-    var p = pendingCelebration;
-    pendingCelebration = null;
-    /* 见证在补发时才写盘——补发前见证不动，复查会重新算出同一批增量覆盖队列。 */
-    v4.seenLevel = Math.max(v4.seenLevel, p.level);
-    v4.seenBadges = p.ids;
-    persistV4();
-    if (root.classList.contains('xm-open')) { addCatText(p.text); return true; }
-    celebrateGrowth(p.text);
-    return true;
-  }
-  function checkGrowth(announce) {
-    var p = readGrowth();
-    refreshGrowthChip();
-    var lv = levelOf(p.totalXp);
-    var earned = badgesOf(p);
-    var ids = earned.map(function (b) { return b.id; });
-    if (v4.seenBadges === null) {
-      v4.seenLevel = lv.level;
-      v4.seenBadges = ids;
-      persistV4();
-      return;
-    }
-    if (!announce) return;
-    var newOnes = earned.filter(function (b) { return v4.seenBadges.indexOf(b.id) < 0; });
-    var leveled = lv.level > v4.seenLevel;
-    if (!leveled && !newOnes.length) return;
-    var parts = [];
-    if (leveled) parts.push('哇！你升级啦：Lv.' + lv.level + '「' + lv.title + '」🎉');
-    if (newOnes.length) {
-      parts.push('新徽章点亮：' + newOnes.slice(0, 2).map(function (b) { return b.icon + '「' + b.title + '」'; }).join('、') + (newOnes.length > 2 ? ' 等 ' + newOnes.length + ' 枚' : '') + '！');
-    }
-    var text = parts.join(' ');
-    if (root.classList.contains('xm-open')) {
-      v4.seenLevel = Math.max(v4.seenLevel, lv.level);
-      v4.seenBadges = ids;
-      persistV4();
-      addCatText(text);
-      return;
-    }
-    if (root.classList.contains('xm-closed') || sleeping) {
-      /* C-12：收起/睡眠时不写盘见证、不丢弃——排队等唤回/唤醒后补发。
-         下次复查会重新算出同一批增量覆盖队列，不重复、不丢失。 */
-      pendingCelebration = { text: text, level: lv.level, ids: ids };
-      return;
-    }
-    v4.seenLevel = Math.max(v4.seenLevel, lv.level);
-    v4.seenBadges = ids;
-    persistV4();
-    celebrateGrowth(text);
-  }
-  function initGrowthWatch() {
-    checkGrowth(false);
-    try { window.addEventListener('navhub:growth-updated', function () { checkGrowth(true); }); } catch (e) { /* 忽略 */ }
-    try {
-      window.addEventListener('storage', function (e) {
-        if (e && e.key === GROWTH_KEY) checkGrowth(true);
-      });
-    } catch (e) { /* 忽略 */ }
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) checkGrowth(true);
-    });
-  }
-
   /* ---------- v4：喂小鱼干（每日 5 条，饱食度真实衰减/回升，吃够会拒绝） ---------- */
   var FEED_LINES = ['好香！小鱼干最好吃啦', '咔哧咔哧……嗯，满足', '谢谢投喂，今天也元气满满', '一条小鱼干，快乐一整天'];
   var dockBox = root.querySelector('.xm-dock');
@@ -3566,13 +3346,6 @@
   if (dockPetEl) dockPetEl.classList.add('xm-dock-sec');
   var dockVoiceEl = dockBox.querySelector('.xm-voice-btn');
   if (dockVoiceEl) dockVoiceEl.classList.add('xm-dock-sec');
-  // 成长等级行：只保留 DOM 节点并改在面板头呈现（不再悬浮压卡片）
-  var chipEl = document.createElement('div');
-  chipEl.className = 'xm-growth-chip';
-  chipEl.setAttribute('aria-hidden', 'true');
-  dockBox.insertBefore(chipEl, dockBox.firstChild);
-  growthChipEl = chipEl;
-  refreshGrowthChip();
   var fishBtn = document.createElement('button');
   fishBtn.className = 'xm-btn xm-fish-btn';
   fishBtn.type = 'button';
@@ -4045,7 +3818,6 @@
   }
   var festToday = festivalToday();
   if (festToday) showDeco(festToday.deco);
-  initGrowthWatch();
   /* P1-1：市场页窄屏进页即自动收起（须在 850ms 招呼前生效，招呼的
      !xm-closed 守门会顺带跳过它）。 */
   syncMarketPark();
@@ -4092,8 +3864,6 @@
       window.setTimeout(function () { if (currentPose === 'waking' && !sleeping) setPose('main'); }, 3400);
     }
   }, 850);
-  /* 跨会话的升级/新徽章：等招呼说完再庆祝，不抢戏 */
-  window.setTimeout(function () { checkGrowth(true); }, 9500);
   /* 互动玩法第一批：仅在演示页显式指定 window.XIAOMAOMAO_PLAY = true 时开局自动进游乐场；
      普通页面加载默认稳驻右下角，不因历史缓存自动满屏跑挡卡片（用户可随时在更多菜单点开启）。 */
   if (!reducedMotion && window.XIAOMAOMAO_PLAY === true) {

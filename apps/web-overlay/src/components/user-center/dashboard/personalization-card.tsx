@@ -4,7 +4,7 @@
  * 个性化摘要卡：开关、近 30 天信号计数、按类型清理。
  *
  * 这些能力原先内嵌在 1238 行的 `/me` 里，拆分后保留原交互与文案；
- * 更完整的画像解释仍在 `/preferences`。
+ * 更完整的画像解释仍在 `/me/settings#profile`（原 /preferences，2026-12-11 合并）。
  */
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -91,7 +91,7 @@ export function PersonalizationCard({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[11px] font-medium text-muted-foreground">按信号类型清理（画像会按剩余行为重建）</p>
           <Link
-            href="/preferences"
+            href="/me/settings#profile"
             className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
           >
             完整画像

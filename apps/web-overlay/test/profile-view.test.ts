@@ -34,7 +34,8 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const PAGE = join(ROOT, "src/app/preferences/page.tsx");
+// 2026-12-11 双设置面合并：画像接线从 /preferences 页面迁到设置页分区组件，断言跟随新位置。
+const PAGE = join(ROOT, "src/components/user-center/preference-profile-section.tsx");
 
 function pageSource(): string {
   return readFileSync(PAGE, "utf8");

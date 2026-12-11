@@ -153,14 +153,16 @@ function unconditionalNoindexLines(file: string): number[] {
 }
 
 describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
-  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 15 条基线）', () => {
+  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 12 条基线）', () => {
     const paths = parseStaticPaths()
-    expect(paths).toHaveLength(15)
+    // 2026-12-11 删除批：/algorithms、/exam、/exam/guokao-checklist 随功能删除，
+    // 基线 15 → 12；sitemap 不得再收录已删页面。
+    expect(paths).toHaveLength(12)
     const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))
     expect(missing).toEqual([])
   })
 
-  it('15 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
+  it('12 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
     const violations: string[] = []
     for (const p of parseStaticPaths()) {
       const file = pageFileFor(p)

@@ -8,8 +8,7 @@
     "src/app/admin/navigation/[id]/",
     "src/app/api/favicon/",
     "src/app/api/favicon-im/",
-    "src/app/api/resource/check-references/",
-    "src/app/api/site-config/"
+    "src/app/api/resource/check-references/"
   ],
   "files": [
     "src/app/admin/navigation/[id]/categories/[categoryId]/items/page.tsx",
@@ -17,7 +16,6 @@
     "src/app/admin/navigation/[id]/items/page.tsx",
     "src/app/admin/navigation/[id]/page.tsx",
     "src/app/admin/navigation/[id]/subcategory/[subId]/page.tsx",
-    "src/app/admin/resources/download/page.tsx",
-    "src/app/api/site-config/route.ts"
+    "src/app/admin/resources/download/page.tsx"
   ]
 }

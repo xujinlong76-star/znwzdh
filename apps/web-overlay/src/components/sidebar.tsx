@@ -30,9 +30,8 @@ import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
  * presence）走 effect 内 await import、小药丸留静态——那样只能省
  * 5.7–7.3KB（hook 经 pill 静态 import 仍在初始 chunk 里），盖不住
  * 7KB 缺口；本刀把整棵子树（含 hook 与 pill 本体）一次 dynamic，
- * 预期省 10.7–13.6KB。引擎唯一的另一静态 import 方是算法实验室的
- * mesh-panel（algorithm-lab.tsx:104），它本身已在 dynamic 边界之后、
- * 只活在 /algorithms 路由，不影响本刀。
+ * 预期省 10.7–13.6KB。（算法实验室曾是引擎的另一静态 import 方，
+ * 已于 2026-12-11 删除，不影响本刀。）
  */
 const CrdtSyncStatusPill = dynamic(
   () =>
@@ -858,7 +857,7 @@ export const Sidebar = memo(function Sidebar({
           <Tooltip>
             <TooltipTrigger asChild>
               <Link
-                href="/preferences"
+                href="/me/settings"
                 aria-label="个性化偏好设置"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

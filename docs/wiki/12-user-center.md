@@ -1,6 +1,6 @@
 # 12 · 用户中心（/me · 收藏 · 历史 · 画像 · 数据主权）
 
-> 域文档。覆盖 `/me`、`/me/history`、`/me/data`、`/favorites`、`/preferences` 五个页面，
+> 域文档。覆盖 `/me`、`/me/history`、`/me/data`、`/favorites`、`/me/settings` 五个页面（原 `/preferences` 已于 2026-12-11 并入设置页），
 > 以及 `routes/{me,favorites,history,profile,identity,vault,workspaces,ai-config,telemetry}.ts`
 > 与用户域 13 张表。**升级方案与实施记录**见 [USER-CENTER-UPGRADE-PLAN-2026-10-22](../USER-CENTER-UPGRADE-PLAN-2026-10-22.md)。
 

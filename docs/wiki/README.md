@@ -14,7 +14,7 @@
 | 5 | [05-store.md](./05-store.md) | `packages/store` 存储层：46 张表 schema、双驱动、Repository、四通道检索引擎、向量与全文实现 | 后端开发 |
 | 6 | [06-ai.md](./06-ai.md) | `packages/ai` 能力层：本地 embedding、SSRF 防护、LLM 富化与多模型轮换池 | 后端/安全 |
 | 7 | [07-mcp.md](./07-mcp.md) | MCP Server（`packages/mcp` 库 + `apps/mcp` 入口）：44 个工具、读写权限、幂等/审计/HTTP 鉴权、只读个人令牌接入 | Agent 集成 |
-| 8 | [08-extensions-scripts-docker.md](./08-extensions-scripts-docker.md) | 浏览器/Raycast 扩展、scripts 工具集、Docker 多 profile 部署、一键推仓脚本 | 运维/集成 |
+| 8 | [08-scripts-docker.md](./08-scripts-docker.md) | scripts 工具集、Docker 多 profile 部署、一键推仓脚本 | 运维/集成 |
 | 9 | [09-run-and-test.md](./09-run-and-test.md) | 运行方式：本地开发、Docker、环境变量全表、测试套件、环境坑与排障 | 所有人 |
 | 10 | [10-bento-diy-and-advanced-algorithms.md](./10-bento-diy-and-advanced-algorithms.md) | **Bento-Flow 智能工作台与前沿算法升级**：跨分类拖拽重排、免登 URL-Hash 分享、Discounted-LinUCB、洛伦兹超曲面、0-RTT AST、卡尔曼滤波与元素审查 | 架构/全栈/算法 |
 | 11 | [11-operations.md](./11-operations.md) | 运维手册：发布与回滚流程、on-call runbook、SLO/SLI、SQLite 与 PostgreSQL 备份恢复、数据治理 | 运维/on-call |
@@ -30,8 +30,7 @@ NavHub = AI 原生网址导航系统与知识工作台
   ├── 算法领域 packages/core     （Discounted-LinUCB / 洛伦兹双曲 / 卡尔曼滤波 / 0-RTT AST）
   ├── 存储持久 packages/store    （Drizzle schema + sqlite|pg 双驱动 + 向量扩展 + FTS5）
   ├── AI 能力  packages/ai       （ONNX embedding + SSRF 防护 + 多模型 LLM 轮换池）
-  ├── Agent    packages/mcp      （MCP Server：stdio + HTTP 标准工具协议）
-  └── 终端生态 extensions/       （Chrome 扩展 + Raycast 桌面快捷扩展）
+  └── Agent    packages/mcp      （MCP Server：stdio + HTTP 标准工具协议）
 ```
 
 两种运行模式（贯穿全仓的核心分叉）：

@@ -69,7 +69,7 @@
                ▼                      ▼
 ┌──────────────┴──────────────────────┴──────────────────┐
 │ Fastify 中枢 :8787                                     │
-│ · 71 个路由插件 / REST 路由声明（当前值见 metrics.json）/ OpenAPI │
+│ · 69 个路由插件 / REST 路由声明（当前值见 metrics.json）/ OpenAPI │
 │ · AppContext 装配（能力可选、失败不致命）              │
 │ · JobRunner（9 类任务 / 6 条默认 cron）                │
 │ · 横切：CORS 限流 安全头 请求ID 指标 缓存 鉴权         │
@@ -231,7 +231,7 @@ MCP Client ──initialize/tools/list/tools/call──► mcp-server.ts
                                                      │
                                         ┌────────────┴────────────┐
                                         ▼                         ▼
-                              tools.ts（47 个定义）        handlers.ts（按域组装）
+                              tools.ts（42 个定义）        handlers.ts（按域组装）
                               scope: read 28 / write 12 / admin 1        │
                                                                         ▼
                                             handlers/{sites,catalog,jobs,algorithms,discovery,state-sync,developer-tools}
@@ -279,7 +279,7 @@ JobRunner.tick()（定时）
 | 协同与布局 | `crdt-sync.ts`、`layout-sync.ts`、`diy-layout/*`、`modular.ts` | LWW 操作日志、Lamport 插槽合并、排版算法 |
 | 体验增强 | `prefetch.ts`、`speculative-prerender.ts`、`deterministic-favicon.ts`、`keyboard-nav.ts` | 卡尔曼轨迹预取、Speculation Rules、确定性图标 |
 | 治理与安全 | `facets.ts`、`taxonomy-governance.ts`、`relations.ts`、`vault.ts`、`health-sentinel.ts` | 分面词表、治理提案、关系类型、E2EE、软 404 检测 |
-| 契约 | `mcp-schemas.ts` | 47 个 MCP 工具的 zod 入参 + 元数据（REST/OpenAPI 同源） |
+| 契约 | `mcp-schemas.ts` | 42 个 MCP 工具的 zod 入参 + 元数据（REST/OpenAPI 同源） |
 
 ### 5.2 `packages/store`：双方言 + 双索引
 
@@ -312,16 +312,16 @@ JobRunner.tick()（定时）
 | `enrich.ts` | LLM 结构化输出 + zod 校验 + 一次重试，失败降级 heuristic |
 | `with-timeout.ts` | Promise 超时，落地即清定时器 |
 
-### 5.4 `apps/api`：425 个端点 / 71 个路由插件
+### 5.4 `apps/api`：414 个端点 / 69 个路由插件
 
-按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 市场子文件合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-12-10 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
+按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 市场子文件合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-12-11 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
 
 | 路由文件 | 注册数 | 示例端点 |
 | :--- | ---: | :--- |
 | `plugins/*.ts` | 60 | GET `/api/plugins`、GET `/api/plugins/mine`、GET `/api/plugins/author/:key` |
-| `me.ts` | 30 | GET `/api/me`、GET `/api/me/safety`、GET `/api/me/drama-check-states` |
+| `me.ts` | 29 | GET `/api/me`、GET `/api/me/safety`、GET `/api/me/drama-check-states` |
 | `crawl-operations.ts` | 25 | GET `/api/admin/crawl/overview`、GET `/api/admin/crawl/moderation-analytics`、GET `/api/admin/crawl/candidates` |
-| `sites.ts` | 16 | GET `/api/sites`、GET `/api/sites/:id`、GET `/api/sites/:id/similar` |
+| `sites.ts` | 15 | GET `/api/sites`、GET `/api/sites/:id`、GET `/api/sites/:id/similar` |
 | `ai-config.ts` | 15 | GET `/api/admin/ai/config`、PUT `/api/admin/ai/config`、POST `/api/admin/ai/config/reset` |
 | `plugin-audit.ts` | 15 | POST `/api/plugins/:slug/audit`、GET `/api/plugins/health`、GET `/api/plugins/:slug/health` |
 | `favorites.ts` | 14 | GET `/api/favorites/version`、GET `/api/favorites`、POST `/api/favorites` |
@@ -342,15 +342,13 @@ JobRunner.tick()（定时）
 | `custom-sites.ts` | 5 | GET `/api/me/custom-sites`、POST `/api/me/custom-sites`、PATCH `/api/me/custom-sites/:id` |
 | `history.ts` | 5 | GET `/api/search-history`、POST `/api/search-history`、DELETE `/api/search-history/:id` |
 | `public-pages.ts` | 5 | GET `/api/public-pages/:slug`、GET `/api/public-pages`、POST `/api/public-pages` |
-| `rank.ts` | 5 | GET `/api/rank/trending`、GET `/api/rank/new`、GET `/api/rank/similar/:siteId` |
+| `rank.ts` | 4 | GET `/api/rank/trending`、GET `/api/rank/new`、GET `/api/rank/similar/:siteId` |
 | `submissions.ts` | 5 | POST `/api/submissions/prefill`、POST `/api/submissions`、GET `/api/submissions` |
 | `vault.ts` | 5 | GET `/api/vault/sync`、PUT `/api/vault/sync`、POST `/api/vault/import-sync` |
 | `compare-share.ts` | 4 | POST `/api/compare/snapshots/:id/publish`、GET `/api/compare/shares/:slug`、PATCH `/api/compare/shares/:slug` |
 | `crawl-sources.ts` | 4 | GET `/api/admin/crawl-sources`、POST `/api/admin/crawl-sources`、PATCH `/api/admin/crawl-sources/:id` |
 | `health-audit.ts` | 4 | GET `/api/admin/audit/report`、POST `/api/admin/audit/scan`、POST `/api/admin/audit/apply` |
-| `news.ts` | 4 | GET `/api/news`、GET `/api/news/:id`、POST `/api/news` |
 | `relations.ts` | 4 | GET `/api/relations/types`、GET `/api/sites/:id/relations`、PUT `/api/sites/:id/relations` |
-| `agents.ts` | 3 | POST `/api/speculation/rules`、POST `/api/tools/synthesize`、POST `/api/p2p/signal` |
 | `compare-snapshots.ts` | 3 | POST `/api/compare/snapshots`、GET `/api/compare/snapshots`、GET `/api/compare/snapshots/:id/diff` |
 | `crdt.ts` | 3 | GET `/api/crdt/sync`、POST `/api/crdt/sync`、DELETE `/api/crdt/sync` |
 | `errors.ts` | 3 | POST `/api/errors`、GET `/api/admin/client-errors`、DELETE `/api/admin/client-errors` |
@@ -375,7 +373,7 @@ JobRunner.tick()（定时）
 | `link-health.ts` | 2 | GET `/api/admin/link-health`、POST `/api/admin/link-health/visibility` |
 | `scene-reviews.ts` | 2 | GET `/api/admin/scene-submissions`、PATCH `/api/admin/scene-submissions/:id` |
 | `verify.ts` | 2 | POST `/api/sites/:id/verify`、GET `/api/sites/:id/verify` |
-| `visual.ts` | 2 | POST `/api/design/harmony`、POST `/api/mcp` |
+| `visual.ts` | 1 | POST `/api/mcp` |
 | `ai-chat.ts` | 1 | POST `/api/ai/chat` |
 | `ai-find.ts` | 1 | POST `/api/ai/find` |
 | `assets.ts` | 1 | GET `/api/assets/icon` |
@@ -388,13 +386,13 @@ JobRunner.tick()（定时）
 | `import-health.ts` | 1 | POST `/api/import/health-probe` |
 | `plugin-overlap.ts` | 1 | GET `/api/plugins/:slug/overlap` |
 | `video-bili-summary.ts` | 1 | POST `/api/videos/bili-summary` |
-| **合计** | **425** | 另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供 |
+| **合计** | **414** | 另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供 |
 
 横切关注点全部在 `server.ts`（384 行）：`onRoute` 收集 OpenAPI、`onRequest` 做请求 ID + 分级鉴权、`onSend` 做安全头 + 路由级缓存/ETag、`onResponse` 记指标、`setErrorHandler` 兜底。
 
-### 5.5 `packages/mcp`：47 个工具
+### 5.5 `packages/mcp`：42 个工具
 
-34 个 read、12 个 write、1 个 admin（其中 `run_job` 为 admin 专属，会触发全站扫描）。新增的 4 个只读工具（Batch 3 第 4 项的 3 个 + Batch 4 Phase 1 第 4 项的 `compare_sites`）全在用户域/目录域：`search_favorites`、`list_favorite_folders`、`list_facets`、`compare_sites`。。按域拆在 `handlers/`：
+29 个 read、12 个 write、1 个 admin（其中 `run_job` 为 admin 专属，会触发全站扫描）。新增的 4 个只读工具（Batch 3 第 4 项的 3 个 + Batch 4 Phase 1 第 4 项的 `compare_sites`）全在用户域/目录域：`search_favorites`、`list_favorite_folders`、`list_facets`、`compare_sites`。。按域拆在 `handlers/`：
 
 | 域 | 工具 |
 | :--- | :--- |
@@ -404,8 +402,8 @@ JobRunner.tick()（定时）
 | jobs | `run_job`、`list_jobs` |
 | algorithms | `get_architecture_recipe`、`compare_technologies`、`heal_broken_site`、`find_tech_path`、`analyze_stack_compatibility`、`cluster_sites` |
 | discovery | `get_alternatives`、`resolve_wayback` |
-| state-sync | `sync_crdt_operations`、`exchange_p2p_mesh` |
-| developer-tools | `evaluate_developer_intent`、`analyze_color_harmony`、`get_federated_recommendations`、`compile_speculation_rules`、`synthesize_agent_tool` |
+| state-sync | `sync_crdt_operations` |
+| developer-tools | `evaluate_developer_intent` |
 | user-center | `list_favorites`、`search_favorites`、`list_favorite_folders`、`list_search_history`、`get_profile_summary`、`compare_sites` |
 
 传输：`stdio.ts`（本地进程）、`http-server.ts`（标准 Streamable HTTP，有状态会话 + SSE，默认仅监听 127.0.0.1，必须 Bearer，校验 Origin）。
@@ -490,12 +488,12 @@ JobRunner.tick()（定时）
 
 | 文档说法 | 实际代码 | 位置 |
 | :--- | :--- | :--- |
-| 「62 条 REST 路由」 | **425 个端点**（71 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
-| MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
+| 「62 条 REST 路由」 | **414 个端点**（69 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
+| MCP「15 个 / 17 个工具」 | **42 个**（29 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
 | 「19 张核心表」 | **62 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |
 | 「web 与 web-overlay 保持 100% 同步」 | **该说法现行文档已无出处**；`apps/web` 由 `vendor:web` / `mirror:web` 从 overlay 生成，CI 先 vendor 再跑 `check:generated` 与 `check:overlay`。两者都是纯校验，不自修；历史文件数快照不再作为当前规模 | `docs/CODEBASE_OVERVIEW.md` §10 P0、`wiki.md` §3.1 |
-| 「24 个路由插件」 | **71 个**（`server.ts` 的 register 调用） | `server.ts` 头注释 |
+| 「24 个路由插件」 | **69 个**（`server.ts` 的 register 调用） | `server.ts` 头注释 |
 
 ---
 

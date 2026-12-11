@@ -170,13 +170,11 @@ export default function MeDataPage() {
     reviewsSkippedNotInstalled: number
     reviewsSkippedMissing: number
     reviewsSkippedInvalid: number
-    /** 备份里带本机成长快照：服务端已明确忽略、不回写 */
-    growthSnapshotIgnored: boolean
     /** P1-3：备份里存在但未恢复的字段/域（服务端如实申报，界面逐项展示） */
     ignoredFields: string[]
     /** P1-3：LLM 配置已恢复但缺密钥（导出不带密钥，需重新填） */
     llmConfigNeedsKey: boolean
-    /** P1-3：其余资产域恢复总数（安装/追剧/考试/自定义站点/待找/公开页/场景/快照/价格/工作区等） */
+    /** P1-3：其余资产域恢复总数（安装/追剧/自定义站点/待找/公开页/场景/快照/价格/工作区等） */
     otherAssetsImported: number
   } | null>(null)
   // 续导要把同一份备份再发一次，所以原文得留在内存里（不进 state 免得触发重渲染）。
@@ -268,16 +266,7 @@ export default function MeDataPage() {
         const data = (await res.json().catch(() => ({}))) as { error?: string }
         throw new Error(data.error || '导出失败')
       }
-      // 成长快照（U-372 诚实化小步）：服务端没有本机成长档案，growthSnapshot
-      // 恒为 null；下载前把本机档案读出来填进同一字段再落盘。读失败不阻断
-      // 导出——服务端那份原样下载，快照缺失时如实缺失，不伪造。
       const payload = (await res.json()) as Record<string, unknown>
-      try {
-        const { buildGrowthExportSnapshot } = await import('@/lib/growth')
-        payload.growthSnapshot = buildGrowthExportSnapshot()
-      } catch {
-        /* 本机档案不可读：导出继续，不带快照 */
-      }
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json; charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -289,9 +278,7 @@ export default function MeDataPage() {
       URL.revokeObjectURL(url)
       toast({
         title: '导出已开始下载',
-        description: payload.growthSnapshot
-          ? 'JSON 内不含 LLM 明文密钥与金库密文；已附上本机成长快照（只存这台设备）。'
-          : 'JSON 内不含 LLM 明文密钥与金库密文；本机成长档案不可读，未附快照。',
+        description: 'JSON 内不含 LLM 明文密钥与金库密文。',
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : '导出失败')
@@ -334,13 +321,10 @@ export default function MeDataPage() {
           reviewsSkippedNotInstalled?: number
           reviewsSkippedMissing?: number
           reviewsSkippedInvalid?: number
-          /** 备份里带本机成长快照：只作存档，服务端不回写（U-372） */
-          growthSnapshotIgnored?: boolean
           ignoredFields?: string[]
           llmConfigNeedsKey?: boolean
           installsImported?: number
           watchImported?: number
-          examFollowsImported?: number
           customSitesImported?: number
           wantedSearchesImported?: number
           publicPagesImported?: number
@@ -383,13 +367,11 @@ export default function MeDataPage() {
           reviewsSkippedNotInstalled: Number(data.reviewsSkippedNotInstalled ?? 0),
           reviewsSkippedMissing: Number(data.reviewsSkippedMissing ?? 0),
           reviewsSkippedInvalid: Number(data.reviewsSkippedInvalid ?? 0),
-          growthSnapshotIgnored: Boolean(data.growthSnapshotIgnored),
           ignoredFields: Array.isArray(data.ignoredFields) ? data.ignoredFields.filter((f) => typeof f === 'string') : [],
           llmConfigNeedsKey: Boolean(data.llmConfigNeedsKey),
           otherAssetsImported:
             Number(data.installsImported ?? 0) +
             Number(data.watchImported ?? 0) +
-            Number(data.examFollowsImported ?? 0) +
             Number(data.customSitesImported ?? 0) +
             Number(data.wantedSearchesImported ?? 0) +
             Number(data.publicPagesImported ?? 0) +
@@ -676,11 +658,8 @@ export default function MeDataPage() {
                   {importResult.backupHistoryTruncated
                     ? ` · 注意：这份备份导出时历史就已截断（上限 ${importResult.historyExportLimit} 条），更早的记录不在文件里`
                     : ''}
-                  {importResult.growthSnapshotIgnored
-                    ? ' · 备份里的本机成长快照只作存档，未写回服务端（成长档案只存在这台设备的浏览器里）'
-                    : ''}
                   {importResult.otherAssetsImported > 0
-                    ? ` · 其余资产（插件安装、追剧清单、考试关注、自定义站点、待找、公开页、场景、对照快照与分享、价格、工作区、AI 配置、作者档案等）恢复 ${importResult.otherAssetsImported} 项`
+                    ? ` · 其余资产（插件安装、追剧清单、自定义站点、待找、公开页、场景、对照快照与分享、价格、工作区、AI 配置、作者档案等）恢复 ${importResult.otherAssetsImported} 项`
                     : ''}
                   {importResult.llmConfigNeedsKey
                     ? ' · AI 配置已恢复但导出文件不带密钥，请到 AI 设置里重新填写 API 密钥'

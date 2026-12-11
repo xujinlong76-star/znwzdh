@@ -26,6 +26,11 @@
  *     :2550 favoriteSyncRing 调用、:2555 渲染）、favorites-sync-badge.tsx（:56 import、
  *     :1393 渲染）、favorites-sync-adapter.ts（:62 import createFavoritesPush、:599 调用）；
  *     六项 favorites 接线由 fad1140a「三方合并找回 favorites 页双线功能」恢复。
+ *     2026-12-11 无用功能删除批：14 个 video-* 实验库、home-announcement、
+ *     growth/homepage-banner-lazy（早已 stale）与两张考试卡（guangdong-zikao-
+ *     signup-card、guokao-checklist-return-card）的文件与守卫测试均已删除，
+ *     对应 BASELINE 与 BASELINE_NOTES 条目同步移除（video-p2p-chunk-swarm 不在
+ *     删除名单，保留）。
  *     核实方法：全仓 grep 引用 + check-dead-modules --json 的 stale 列表 + 引用方均为
  *     框架入口 page（非死模块）且 import 均有真实 JSX/调用使用；文件本身保留，只移出基线。
  *
@@ -53,21 +58,12 @@ let BASELINE = [
   "apps/web-overlay/src/lib/lazy-dnd.tsx",
   "apps/web-overlay/src/lib/session.ts",
   "apps/web-overlay/src/lib/p2p-stream-loader.ts",
-  "apps/web-overlay/src/lib/video-audio-stem-separator.ts",
-  "apps/web-overlay/src/lib/video-breakpoint-debugger.ts",
-  "apps/web-overlay/src/lib/video-live-test-runner.ts",
-  "apps/web-overlay/src/lib/video-wasm-runtime.ts",
-  "apps/web-overlay/src/lib/video-code-sandbox-runtime.ts",
-  "apps/web-overlay/src/lib/video-p2p-danmaku-mesh.ts",
-  "apps/web-overlay/src/lib/video-neural-denoiser.ts",
   "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts",
-  "apps/web-overlay/src/lib/video-spectrum-visualizer.ts",
-  "apps/web-overlay/src/lib/video-webgpu-sharpener.ts",
-  "apps/web-overlay/src/lib/video-terminal-recorder.ts",
-  "apps/web-overlay/src/lib/video-filmstrip-generator.ts",
-  "apps/web-overlay/src/lib/video-scrubber-filmstrip.ts",
-  "apps/web-overlay/src/lib/video-rescore.ts",
-  "apps/web-overlay/src/lib/video-doc-read.ts",
+  // 2026-12-11：video-opaque-sandbox 的两个 src 引用者（video-code-sandbox-runtime、
+  // video-live-test-runner）随 D3 实验库删除，本库是生产代码沙盒的不透明源执行层
+  // （video-code-sandbox.tsx 的执行契约），守卫测试直接 import 并断言隔离/验源
+  // 行为（盲区 C），保留并登记，理由见 BASELINE_NOTES。
+  "apps/web-overlay/src/lib/video-opaque-sandbox.ts",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx",
   // --- 2026-11-21 首屏胶囊行重构后的登记（HomeCapsuleRow 接管渲染位置）---
@@ -76,24 +72,26 @@ let BASELINE = [
   // （属于门禁盲区 C：守卫测试按源码路径 import，删了测试先红）。
   // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
   // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
-  "apps/web-overlay/src/components/growth/homepage-banner-lazy.tsx",
   "apps/web-overlay/src/components/home-hero-deck.tsx",
   "apps/web-overlay/src/components/home-micro-strip.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
   "apps/web-overlay/src/components/speed-dial-dock.tsx",
-  // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
-  // 它的消费者 home-micro-strip.tsx 已失去渲染入口，本 store 因此也 0 引用；
-  // 若决定彻底移除旧胶囊行，这两项应一并删除（连同 drama-continue-watch-time-meta 测试）。
-  "apps/web-overlay/src/lib/home-announcement.ts",
   // --- 2026-11-24 仓库合并（2aa451fe）后的登记（远程 favorites 架构接管渲染位置）---
-  // 剩余两项是「已备好、刻意未接线」的组件：守卫测试按源码路径 import/读取，
-  // 且负空间断言明确锁住「导航/简报不得引用它们」的未接线状态（删了测试先红）。
   // 同批登记的另六项（favorites-quickstart、useFavoritesSyncBridge、conflict-drawer、
   // favorite-sync-dot、favorites-sync-badge、favorites-sync-adapter）已于 2026-11-28
   // 由 fad1140a 恢复 favorites 页接线，U-473 核实后移出 BASELINE（见文件头注释）。
-  "apps/web-overlay/src/components/guangdong-zikao-signup-card.tsx",
-  "apps/web-overlay/src/components/guokao-checklist-return-card.tsx",
+  // 该批剩余两项（guangdong-zikao-signup-card、guokao-checklist-return-card）
+  // 已于 2026-12-11 随考试专区删除一并移除，基线条目同步删除。
   // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
+  // --- 2026-12-11 无用功能删除批后登记（理由见 BASELINE_NOTES）---
+  // 删除批清掉若干引用方后，以下 6 项变为 0 引用候选；逐项核对均为
+  // 盲区 C/D（上游影子 / 骨架守卫 / registry 契约），保留并登记。
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
+  "apps/web-overlay/src/app/components/theme-provider.tsx",
+  "apps/web-overlay/src/components/news/news-stream.tsx",
+  "apps/web-overlay/src/components/news/news-tab-strip.tsx",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
 ];
 
 /**
@@ -133,36 +131,10 @@ let BASELINE_NOTES = {
     "keep（D 上游占位）：上游 src/lib/session.ts 依赖已移除的 iron-session，本文件是覆盖用的空模块，删了 tsc 会 Cannot find module",
   "apps/web-overlay/src/lib/p2p-stream-loader.ts":
     "keep（C 守卫测试 + 功能待接线）：test/video-super-evolution.test.ts 直接 import 并断言 getP2PStreamCoordinator 的行为；模块是 P2P 流加载协调器，播放器尚未接线（src 内无业务 import）；删除会先让测试变红，勿当普通死代码删除（2026-11-12 复核）",
-  "apps/web-overlay/src/lib/video-audio-stem-separator.ts":
-    "keep（C 守卫测试）：test/video-evolution-v8.test.ts 直接 import；其唯一 src 引用者 video-audio-stem-mixer-dialog.tsx 于 2026-11-16 死模块清理第 1 批删除（2026-11-13 只删了 4 个 pane，该 dialog 当时未删，见 0722 D 线 §4.1），lib 本身仍有测试覆盖，勿当死代码删除",
-  "apps/web-overlay/src/lib/video-breakpoint-debugger.ts":
-    "keep（C 守卫测试）：video-code-learning-two.test.ts KEPT_LIBS 断言文件存在；v7 不 import 本文件（2026-11-16 复核）；唯一 src 引用者为 video-debugger-stepper-pane.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-live-test-runner.ts":
-    "keep（C 守卫测试）：test/video-evolution-v8.test.ts 直接 import，test/opaque-code-sandbox-guard.test.ts 直接 import runLiveCodeTest 并断言 D/E 行为；唯一 src 引用者为 video-live-test-pane.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-wasm-runtime.ts":
-    "keep（C 守卫测试）：test/video-evolution-v4.test.ts 直接 import；唯一 src 引用者为 video-wasm-terminal-pane.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-code-sandbox-runtime.ts":
-    "keep（C 守卫测试）：test/video-evolution-v10.test.ts 直接 import VirtualFileSystem/SandboxRuntime，test/opaque-code-sandbox-guard.test.ts 直接 import 并按源码路径读取断言；唯一 src 引用者为 video-sandbox-runner-pane.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-p2p-danmaku-mesh.ts":
-    "keep（C 守卫测试）：test/video-evolution-v7.test.ts 直接 import；其唯一 src 引用者 video-danmaku-mesh-monitor.tsx 于 2026-11-16 死模块清理第 2 批删除（2026-11-13 只删了 4 个 pane，该 dialog 当时未删，见 0722 D 线 §4.1），lib 本身仍有测试覆盖，勿当死代码删除",
-  "apps/web-overlay/src/lib/video-neural-denoiser.ts":
-    "keep（C 守卫测试）：test/video-evolution-v7.test.ts 直接 import；唯一 src 引用者为 video-neural-audio-controls.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
   "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts":
     "keep（C 守卫测试）：test/video-evolution-v8.test.ts 直接 import；唯一 src 引用者为 video-p2p-swarm-hud.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-spectrum-visualizer.ts":
-    "keep（C 守卫测试）：test/video-evolution-v6.test.ts 直接 import；唯一 src 引用者为 video-spectrogram-canvas.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-webgpu-sharpener.ts":
-    "keep（C 守卫测试）：test/video-evolution-v4.test.ts 直接 import；唯一 src 引用者为 video-shader-filter.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-terminal-recorder.ts":
-    "keep（C 守卫测试）：test/video-evolution-v3.test.ts 直接 import；唯一 src 引用者为 video-terminal-player.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-filmstrip-generator.ts":
-    "keep（C 守卫测试）：test/video-evolution-v6.test.ts 直接 import，test/chapter-start-sec.test.ts 的 ALLOWLIST 引用；唯一 src 引用者为 video-scrubber-preview.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-scrubber-filmstrip.ts":
-    "keep（C 守卫测试）：test/video-evolution-v3.test.ts 直接 import；唯一 src 引用者为 video-scrubber-preview.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-rescore.ts":
-    "keep（C 守卫测试 + 脚本入口）：test/video-rescore.test.ts 直接 import（7 用例）；scripts/video-rescore-backfill.mjs 用 esbuild 把它打包当全量重算回填入口；门禁只扫 src 内 import，看不见 scripts 引用，删除会先让测试与回填脚本变红（2026-11-14 复核）",
-  "apps/web-overlay/src/lib/video-doc-read.ts":
-    "keep（C 守卫测试）：test/video-doc-read.test.ts 直接 import readDocResilient 并断言新鲜优先/失败降级/错误原文；模块是内容文档可降级读取层（2ac0ccb 随 modular 不可变基线引入），src 内暂无业务 import；删除会先让测试变红，勿当普通死代码删除（2026-11-15 复核）",
+  "apps/web-overlay/src/lib/video-opaque-sandbox.ts":
+    "keep（C 守卫测试 + 生产执行层）：不透明源 iframe 沙盒执行层，生产组件 video-code-sandbox.tsx 的代码运行契约以它为准；原 src 引用者 video-code-sandbox-runtime / video-live-test-runner 已于 2026-12-11 随 D3 删除，test/opaque-code-sandbox-guard.test.ts 与 test/video-code-learning-two.test.ts 直接 import 并断言零求值/容器隔离/验源行为，删除会先让守卫变红，勿当普通死代码删除",
   "apps/web-overlay/src/components/ui/search-input.tsx":
     "keep（C 守卫测试）：a11y-token-contrast.test.ts 的 CONTROL_FILES 用 readFileSync 读取并断言 border-border-strong",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx":
@@ -175,15 +147,24 @@ let BASELINE_NOTES = {
     "delete（真死）：除基线与文档索引外无任何引用（含字符串/测试/别名）",
   "apps/web-overlay/src/components/notification-badge.tsx":
     "delete（真死）：组件级死代码；勿与活跃的 lib/notification-badge.ts（unreadBadgeText）混淆",
-  "apps/web-overlay/src/components/guangdong-zikao-signup-card.tsx":
-    "keep（C 守卫测试 + 刻意未接线）：test/guangdong-zikao-signup-card.test.ts 直接 import 并读源码断言；负空间断言（:447/:450）明确锁住「导航/简报不得引用」的未接线状态，是作者备好待上线的报名卡，删了测试先红",
-  "apps/web-overlay/src/components/guokao-checklist-return-card.tsx":
-    "keep（C 守卫测试 + 刻意未接线）：test/guokao-checklist-return-card.test.ts 直接 import；负空间断言（:268/:272）锁住 brief/layout 不得引用的未接线状态，国考清单回流卡待作者接线",
   // --- 2026-11-26 回归登记：eafc9c27 懒加载拆分 + 引用方清理后重新变 0 引用 ---
   // 这三文件在 2026-11-16 曾因「已获真实引用」移出 BASELINE（见文件头注释），
   // 但后续提交删掉了那些引用方，于是又变回候选。三者都不是可随手删的死代码：
   // 两个 Form wrapper 有 test/admin-lazy-guard.test.ts 按源码路径读取（盲区 C），
   // toggle.tsx 是 registry vendored 组件（盲区 D，toggleVariants 导出契约）。
+  // --- 2026-12-11 无用功能删除批后登记 ---
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts":
+    "keep（D 上游影子）：上游 NavSphere 同名文件的影子（ADR-0012），vendor 合并时覆写上游版；本站 route.ts 已改走 better-auth 代理、不再 import 本文件，但删影子会让 vendor 带入上游版（依赖已清的 next-auth），tsc 假红（2026-12-11 复核）",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts":
+    "keep（D 上游影子）：同 auth.ts，ADR-0012 影子覆写上游版；删影子会 resurrect 上游 next-auth 配置，勿当普通死代码删除（2026-12-11 复核）",
+  "apps/web-overlay/src/app/components/theme-provider.tsx":
+    "keep（D 上游影子）：上游同名文件的 next-themes 0.4.6 适配版（文件头注：上游 from next-themes/dist/types 在 0.4.6 下 TS2307）；本站 layout 走 @/components/theme-provider，删影子会让 vendor 带入上游版并 tsc 假红（2026-12-11 复核）",
+  "apps/web-overlay/src/components/news/news-stream.tsx":
+    "keep（C 守卫测试 + 半成品待决策）：快讯栏目骨架（盘点 #37），test/news-column-skeleton.test.ts 按源码路径读取断言；后端 /api/news 已备、前端未挂载，补齐接线或整删待 William 决策，本批删除范围未含此项（2026-12-11 复核）",
+  "apps/web-overlay/src/components/news/news-tab-strip.tsx":
+    "keep（C 守卫测试 + 半成品待决策）：同 news-stream，快讯骨架标签条，骨架测试锁定其未挂载状态；去留随 #37 决策（2026-12-11 复核）",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
+    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",
 };
 
 // ---------- 形状校验（退出码 2） ----------

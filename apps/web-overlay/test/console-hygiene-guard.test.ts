@@ -70,12 +70,7 @@ describe('控制台洁净守卫：远端裸 favicon.ico 阻断', () => {
 })
 
 describe('控制台洁净守卫：PWA beforeinstallprompt 不在子页无条件拦截', () => {
-  it('GrowthTracker 不在根布局监听 beforeinstallprompt', () => {
-    const code = stripComments(readSrc('src/components/growth/growth-tracker.tsx'))
-    expect(code).not.toContain('beforeinstallprompt')
-  })
-
-  it('InstallPrompt 仅在首页按条件接管 beforeinstallprompt', () => {
+it('InstallPrompt 仅在首页按条件接管 beforeinstallprompt', () => {
     const code = stripComments(readSrc('src/components/install-prompt.tsx'))
     expect(code).toContain('pathname === "/"')
     expect(code).toContain('if (!isHomeRoute) return')

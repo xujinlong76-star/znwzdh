@@ -11,7 +11,7 @@
  *       也拿到 role='admin'，于是 verifyAdminSession 里 `user.role === 'admin'`
  *       对任何登录用户放行，NAVHUB_ADMIN_IDS 白名单被整体绕过（页面中间件拦住了，
  *       但 API 路由全部失守）。
- *  P0-2 navigation/[id]、videos/[id]、extension/[id] 等 6 个动态子路由写操作直接调
+ *  P0-2 navigation/[id]、videos/[id] 等动态子路由写操作直接调
  *       auth() + getServerGithubToken(session.user.id)，绕过了 verifyAdminSession() 的
  *       NAVHUB_ADMIN_IDS 白名单校验，导致任何普通 GitHub 登录用户均可篡改/删除全站导航与视频数据。
  *  P1-3 投稿审核只有「通过」分支调 requireAdmin，「拒绝」分支只校验登录；
@@ -59,14 +59,16 @@ describe('P0-1：登录用户不得因 role 默认值自动成为管理员', () 
   })
 })
 
-describe('P0-2：所有导航/视频/扩展动态写路由必须统一走 verifyAdminSession 校验管理员白名单', () => {
+describe('P0-2：所有导航/视频动态写路由必须统一走 verifyAdminSession 校验管理员白名单', () => {
+  // 2026-12-11 扩展删除：api/extension/[id] 已删——它与 navigation/[id] 的 PUT
+  // 同为「更新导航项写回 navigation.json」，全仓零调用方，属重复写路由；
+  // 清单随之去掉该条，其余 5 条的白名单断言不变。
   const DYNAMIC_ADMIN_ROUTES = [
     'src/app/api/navigation/[id]/route.ts',
     'src/app/api/navigation/[id]/categories/route.ts',
     'src/app/api/navigation/[id]/items/route.ts',
     'src/app/api/videos/[id]/route.ts',
     'src/app/api/videos/[id]/items/route.ts',
-    'src/app/api/extension/[id]/route.ts',
   ]
 
   it.each(DYNAMIC_ADMIN_ROUTES)('%s 使用 verifyAdminSession 校验而非裸 getServerGithubToken', (rel) => {

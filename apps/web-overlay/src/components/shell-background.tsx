@@ -45,7 +45,7 @@ export const OfflineBanner = dynamic(
 
 // P0-2 地板瘦身：以下四件均为水合后才有意义的悬浮/感知件，移出同步集。
 // UndoBar 只在有可撤销操作时出现；浮坞回顶按钮滚动 1200px 后才显；
-// 小猫加载器是 effect 注入脚本；GrowthTracker 无可见 UI。SSR 无内容可丢。
+// 小猫加载器是 effect 注入脚本。SSR 无内容可丢。
 export const UndoBar = dynamic(
   () => import('@/components/undo-bar').then((m) => m.UndoBar),
   { ssr: false, loading: () => null },
@@ -58,11 +58,6 @@ export const GlobalFloatingDock = dynamic(
 
 export const XiaomaomaoLoader = dynamic(
   () => import('@/components/xiaomaomao-loader').then((m) => m.XiaomaomaoLoader),
-  { ssr: false, loading: () => null },
-)
-
-export const GrowthTracker = dynamic(
-  () => import('@/components/growth/growth-tracker').then((m) => m.GrowthTracker),
   { ssr: false, loading: () => null },
 )
 

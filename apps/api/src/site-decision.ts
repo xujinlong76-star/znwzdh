@@ -42,6 +42,13 @@ const PRICING_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 /** 趋势判定需要的最少巡检次数：少于此数只报当前状态，不报趋势 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const TREND_MIN_CHECKS = 3;
 /** 分位需要的最少分类站数 */
 export const PERCENTILE_MIN_TOTAL = 10;
@@ -148,11 +155,11 @@ export async function resolveSiteCardSignalsBatch(
   ]);
   const out: Record<string, SiteCardSignal> = {};
   for (const site of sites) {
-    out[site.id] = {
+    setOwnRecordValue(out, site.id, {
       pricing: pricingOf(site.facets ?? {}),
       categoryRank: rankWithPercentile(ranks.get(site.id) ?? null),
       health: healthSummary(site, checksById.get(site.id) ?? []),
-    };
+    });
   }
   return out;
 }

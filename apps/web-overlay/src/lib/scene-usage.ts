@@ -7,6 +7,13 @@
  * 所有行为数据只留在本机浏览器，服务端不接收、不统计。
  */
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const SCENE_USAGE_STORAGE_KEY = 'navhub.aiFinder.sceneUsage.v1'
 
 /** 场景区一页展示几个：与首页首屏版式协调，24 个场景正好 4 页轮换 */
@@ -37,7 +44,7 @@ export function parseSceneUsage(raw: string | null): SceneUsage {
     const usage: SceneUsage = {}
     for (const [id, count] of Object.entries(parsed as Record<string, unknown>)) {
       if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
-        usage[id] = Math.floor(count)
+        setOwnRecordValue(usage, id, Math.floor(count))
       }
     }
     return usage
@@ -63,7 +70,7 @@ export function loadSceneUsage(storage: Storage | null = defaultStorage()): Scen
 /** 记一次点开：计数 +1 并落盘，返回更新后的计数表（落盘失败也不影响本次返回） */
 export function recordSceneUse(id: string, storage: Storage | null = defaultStorage()): SceneUsage {
   const usage = loadSceneUsage(storage)
-  usage[id] = (usage[id] ?? 0) + 1
+  setOwnRecordValue(usage, id, ((Object.hasOwn(usage, id) ? usage[id] : undefined) ?? 0) + 1)
   if (storage) {
     try {
       storage.setItem(SCENE_USAGE_STORAGE_KEY, JSON.stringify(usage))

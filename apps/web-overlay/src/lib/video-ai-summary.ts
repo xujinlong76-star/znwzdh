@@ -20,6 +20,13 @@ const memoryCache = new Map<string, VideoAISummary>()
 /**
  * Converts a timestamp string (HH:MM:SS or MM:SS) to total seconds.
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function parseTimestampToSeconds(ts: string): number {
   const parts = ts.trim().split(':').map(part => parseInt(part, 10))
   if (parts.some(p => isNaN(p))) return 0
@@ -168,7 +175,7 @@ export function getCachedAISummary(videoId: string): VideoAISummary | null {
     const raw = storage.getItem(SUMMARY_STORAGE_KEY)
     if (!raw) return null
     const dict: Record<string, VideoAISummary> = JSON.parse(raw)
-    const item = dict[videoId]
+    const item = Object.hasOwn(dict, videoId) ? dict[videoId] : undefined
     if (item) {
       memoryCache.set(videoId, item)
       return item
@@ -189,7 +196,7 @@ export function saveAISummaryToCache(summary: VideoAISummary): void {
     if (!storage) return
     const raw = storage.getItem(SUMMARY_STORAGE_KEY)
     const dict: Record<string, VideoAISummary> = raw ? JSON.parse(raw) : {}
-    dict[summary.videoId] = summary
+    setOwnRecordValue(dict, summary.videoId, summary)
     storage.setItem(SUMMARY_STORAGE_KEY, JSON.stringify(dict))
   } catch {
     // Ignore

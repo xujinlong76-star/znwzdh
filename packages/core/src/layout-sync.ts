@@ -25,6 +25,13 @@
 export type LayoutSlotClocks = Record<string, number>;
 
 /** 元素级插槽的分隔符（避免与字段名的其它字符冲突） */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const LAYOUT_SLOT_SEP = '::'
 
 /** 需要按元素（而非整字段）做 LWW 的容器字段 */
@@ -236,10 +243,10 @@ function mergeElementContainer(
     const rv = remoteClocks[slot] ?? 0
     if (rv > lv) {
       clocks[slot] = rv
-      if (rMap.has(id)) result[id] = rMap.get(id)
+      if (rMap.has(id)) setOwnRecordValue(result, id, rMap.get(id))
     } else {
       clocks[slot] = lv
-      if (lMap.has(id)) result[id] = lMap.get(id)
+      if (lMap.has(id)) setOwnRecordValue(result, id, lMap.get(id))
     }
   }
   return { value: result, clocks }

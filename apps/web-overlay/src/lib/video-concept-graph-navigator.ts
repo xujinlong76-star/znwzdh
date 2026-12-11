@@ -39,6 +39,13 @@ export interface ConceptGraphTopology {
 /**
  * Builds the complete concept topology from navigation video items.
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphTopology {
   const nodesMap = new Map<string, ConceptGraphNode>()
   const edges: ConceptGraphEdge[] = []
@@ -46,8 +53,8 @@ export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphT
 
   // 在概念图邻接表里加一条双向边（无向图，两端都记）
   function ensureAdjacency(u: string, v: string, weight: number) {
-    if (!adjacencyMap[u]) adjacencyMap[u] = []
-    if (!adjacencyMap[v]) adjacencyMap[v] = []
+    if (!Array.isArray(adjacencyMap[u])) setOwnRecordValue(adjacencyMap, u, [])
+    if (!Array.isArray(adjacencyMap[v])) setOwnRecordValue(adjacencyMap, v, [])
     adjacencyMap[u].push({ target: v, weight })
     adjacencyMap[v].push({ target: u, weight })
   }
@@ -190,12 +197,12 @@ export function findShortestLearningPath(
   const unvisited = new Set<string>()
 
   topology.nodes.forEach(n => {
-    distances[n.id] = Infinity
-    previous[n.id] = null
+    setOwnRecordValue(distances, n.id, Infinity)
+    setOwnRecordValue(previous, n.id, null)
     unvisited.add(n.id)
   })
 
-  distances[startNodeId] = 0
+  setOwnRecordValue(distances, startNodeId, 0)
 
   while (unvisited.size > 0) {
     let current: string | null = null
@@ -217,9 +224,9 @@ export function findShortestLearningPath(
     for (const edge of neighbors) {
       if (!unvisited.has(edge.target)) continue
       const alt = distances[current] + edge.weight
-      if (alt < distances[edge.target]) {
-        distances[edge.target] = alt
-        previous[edge.target] = current
+      if (alt < (Object.hasOwn(distances, edge.target) ? distances[edge.target] : Infinity)) {
+        setOwnRecordValue(distances, edge.target, alt)
+        setOwnRecordValue(previous, edge.target, current)
       }
     }
   }

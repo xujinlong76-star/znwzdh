@@ -65,6 +65,13 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
  * @param siteData 站点数据
  * @returns 视频内容页
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)
@@ -1485,10 +1492,10 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        const allExpanded = category.subCategories!.every(s => expandedSubCats[s.id])
+                                                        const allExpanded = category.subCategories!.every(s => Object.hasOwn(expandedSubCats, s.id) && expandedSubCats[s.id])
                                                         const nextState = { ...expandedSubCats }
                                                         category.subCategories!.forEach(s => {
-                                                            nextState[s.id] = !allExpanded
+                                                            setOwnRecordValue(nextState, s.id, !allExpanded)
                                                         })
                                                         setExpandedSubCats(nextState)
                                                     }}

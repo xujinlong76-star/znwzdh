@@ -43,6 +43,13 @@ export interface AuthHttpHandler {
 const SESSION_PATH = "/api/auth-nh/session";
 const PROVIDERS_PATH = "/api/auth/providers";
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function jsonResponse(code: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: code,
@@ -192,7 +199,7 @@ export function writeResponse(res: ServerResponse, response: Response): void {
   const headers: Record<string, string | string[]> = {};
   response.headers.forEach((value, key) => {
     if (key.toLowerCase() === "set-cookie") return;
-    headers[key] = value;
+    setOwnRecordValue(headers, key, value);
   });
   const setCookies = response.headers.getSetCookie();
   if (setCookies.length > 0) headers["set-cookie"] = setCookies;

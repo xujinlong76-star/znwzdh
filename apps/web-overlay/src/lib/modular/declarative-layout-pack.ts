@@ -193,12 +193,12 @@ export function validateDeclarativeLayoutPackV2(raw: unknown): LayoutPackValidat
           }
         }
         const title = typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim().slice(0, 120) : siteId
-        validatedInline[siteId.trim()] = {
+        setOwnRecordValue(validatedInline, siteId.trim(), {
           title,
           url,
           ...(typeof entry.icon === 'string' && entry.icon.trim() ? { icon: entry.icon.trim() } : {}),
           ...(typeof entry.desc === 'string' && entry.desc.trim() ? { desc: entry.desc.trim().slice(0, 300) } : {}),
-        }
+        })
       }
     }
   }

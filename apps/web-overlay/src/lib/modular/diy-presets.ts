@@ -322,7 +322,8 @@ export function evaluateLayoutErgonomics<
       }
     }
     const maxEntropy = Math.log2(visibleCategories)
-    normalizedEntropy = maxEntropy > 0 ? Number((shannonEntropy / maxEntropy).toFixed(3)) : 1.0
+    // 单分类（visibleCategories=1）时 maxEntropy=0，熵口径无从谈起，归 0 不报「完美均匀」
+    normalizedEntropy = maxEntropy > 0 ? Number((shannonEntropy / maxEntropy).toFixed(3)) : 0
   }
 
   let score = 100
@@ -678,11 +679,11 @@ export function computeSmartAutoTune<
         if (Array.isArray(sub.items)) sub.items.forEach(checkItem)
       })
     }
-    catScores[cat.id] = score
+    setOwnRecordValue(catScores, cat.id, score)
   }
 
   const sortedCatIds = [...categories]
-    .sort((a, b) => (catScores[b.id] || 0) - (catScores[a.id] || 0))
+    .sort((a, b) => ((Object.hasOwn(catScores, b.id) ? catScores[b.id] : undefined) || 0) - ((Object.hasOwn(catScores, a.id) ? catScores[a.id] : undefined) || 0))
     .map((c) => c.id)
 
   const collapsedIds: string[] = []

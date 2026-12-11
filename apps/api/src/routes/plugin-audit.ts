@@ -83,6 +83,13 @@ const URL_HEALTH_JOBS_DEFAULT_LIMIT = 20
 const URL_HEALTH_JOBS_MAX_LIMIT = 100
 
 /** page/limit 分页：page 从 1 开始；非法值钳制为默认值，不 400（与 parsePagination 同口径） */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function parseJobsPage(query: unknown): { page: number; limit: number } {
   const q = (query && typeof query === "object" ? query : {}) as Record<string, unknown>
   const rawPage = Number(q.page)
@@ -969,13 +976,13 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       for (const row of rows) {
         const slug = String(row.target || "")
-        if (!slug || summaries[slug]) continue
+        if (!slug || (Object.hasOwn(summaries, slug) && summaries[slug])) continue
         try {
           const diff = typeof row.diff === "string" ? JSON.parse(row.diff) : row.diff
           if (diff && typeof diff === "object" && !Array.isArray(diff)) {
             if (diff.stale === true) {
               // 治愈后写入的「待复检」：只带清单规模，健康计数一律为 null
-              summaries[slug] = {
+              setOwnRecordValue(summaries, slug, {
                 auditedAt: null,
                 stale: true,
                 healedAt: num(diff.healedAt),
@@ -986,10 +993,10 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
                 suspiciousCount: null,
                 brokenCount: null,
                 reachability: null,
-              }
+              })
               continue
             }
-            summaries[slug] = {
+            setOwnRecordValue(summaries, slug, {
               auditedAt: Number(row.created_at ?? 0),
               stale: false,
               healedAt: null,
@@ -1000,7 +1007,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
               suspiciousCount: num(diff.suspicious) ?? 0,
               brokenCount: num(diff.broken),
               reachability: num(diff.reachability),
-            }
+            })
           }
         } catch {
           // ignore parse errors

@@ -322,7 +322,7 @@ export function reduceOperationsToState(
         if (typeof p.deviceLabel === 'string' && p.deviceLabel.length > 0) {
           progress.deviceLabel = p.deviceLabel
         }
-        state.videoProgress[videoId] = progress
+        setOwnRecordValue(state.videoProgress, videoId, progress)
         break
       }
 
@@ -671,7 +671,7 @@ export function compactOperationLog(
       continue
     }
     if (negative.type === 'DELETE_VIDEO_PROGRESS') {
-      if (reduced.videoProgress[negative.entityId]) continue
+      if (Object.hasOwn(reduced.videoProgress, negative.entityId) && reduced.videoProgress[negative.entityId]) continue
       // 视频删除的 LWW 水位仍是原始 updatedAt；op.timestamp 也保持原值，避免无关 op 抬高它。
       const payload = { ...(negative.payload || {}), updatedAt: videoOrderTsOf(negative) }
       compacted.push({ ...negative, payload })
@@ -732,7 +732,7 @@ export class CrdtStore {
 
   constructor(clientId: string) {
     this.clientId = clientId
-    this.clock[clientId] = 0
+    setOwnRecordValue(this.clock, clientId, 0)
   }
 
   getVectorClock(): VectorClock {
@@ -745,8 +745,8 @@ export class CrdtStore {
 
   addSite(site: { url: string; title: string; categoryId: string; id?: string }): string {
     const id = site.id || `site_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-    const nextSeq = (this.clock[this.clientId] ?? 0) + 1
-    this.clock[this.clientId] = nextSeq
+    const nextSeq = ((Object.hasOwn(this.clock, this.clientId) ? this.clock[this.clientId] : undefined) ?? 0) + 1
+    setOwnRecordValue(this.clock, this.clientId, nextSeq)
     const op = createCRDTOperation(
       'UPSERT_CUSTOM_SITE',
       id,
@@ -782,7 +782,7 @@ export class CrdtStore {
       if (typeof opSeq === 'number') {
         return opSeq > remoteCount
       }
-      const myCount = this.clock[op.clientId] ?? 0
+      const myCount = (Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0
       return myCount > remoteCount
     })
   }
@@ -792,8 +792,8 @@ export class CrdtStore {
     for (const op of ops) {
       if (this.operations.some((existing) => existing.id === op.id)) continue
       this.operations.push(op)
-      const opSeq = payloadSeq(op.payload) ?? ((this.clock[op.clientId] ?? 0) + 1)
-      this.clock[op.clientId] = Math.max(this.clock[op.clientId] ?? 0, opSeq)
+      const opSeq = payloadSeq(op.payload) ?? (((Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0) + 1)
+      setOwnRecordValue(this.clock, op.clientId, Math.max((Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0, opSeq))
       if (op.type === 'UPSERT_CUSTOM_SITE' && op.payload?.site) {
         const s = op.payload.site
         this.sites.set(s.href, {

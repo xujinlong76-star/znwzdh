@@ -821,3 +821,149 @@ describe('fullscan 第 18 轮行为级守卫（__proto__ 键真实调用）', ()
     }
   })
 })
+
+describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
+  it('F1/F2 图类真值初始化崩溃点已改 Array.isArray + setOwnRecordValue', () => {
+    expect(src('src/components/graph/knowledge-star-map-modal.tsx')).not.toMatch(/if \(!sitesByCategory\[catKey\]\)/)
+    expect(src('src/lib/video-concept-graph-navigator.ts')).not.toMatch(/if \(!adjacencyMap\[[uv]\]\)/)
+    expect(src('src/lib/video-concept-graph-navigator.ts')).not.toMatch(/distances\[n\.id\] = Infinity/)
+  })
+
+  it('F3 crdt-sync videoProgress/clock 写侧 setOwnRecordValue', () => {
+    expect(src('src/lib/crdt-sync.ts')).not.toMatch(/state\.videoProgress\[videoId\] = progress/)
+    expect(src('src/lib/crdt-sync.ts')).not.toMatch(/this\.clock\[(clientId|this\.clientId|op\.clientId)\] =/)
+  })
+
+  it('F4 knowledge-graph hubs/authorities 写侧 setOwnRecordValue', () => {
+    expect(src('src/lib/knowledge-graph.ts')).not.toMatch(/(hubs|authorities)\[(id|targetId|sourceId)\] =/)
+  })
+
+  it('F5–F9 点名漏修点写侧 setOwnRecordValue', () => {
+    expect(src('src/app/sites/sites-directory.tsx')).not.toMatch(/out\[site\.id\] = \{/)
+    expect(src('src/components/video-content.tsx')).not.toMatch(/nextState\[s\.id\] =/)
+    expect(src('src/lib/modular/use-display-mode.ts')).not.toMatch(/overrides\[categoryId\] = clean/)
+    expect(src('src/lib/modular/declarative-layout-pack.ts')).not.toMatch(/validatedInline\[siteId\.trim\(\)\] =/)
+    expect(src('src/lib/modular/diy-presets.ts')).not.toMatch(/catScores\[cat\.id\] =/)
+  })
+
+  it('F12 core modular 缺字段判定改 hasOwn', () => {
+    const { readFileSync } = require('node:fs') as typeof import('node:fs')
+    const { join } = require('node:path') as typeof import('node:path')
+    const core = readFileSync(join(process.cwd(), 'packages/core/src/modular.ts'), 'utf8')
+    expect(core).not.toMatch(/!\(item\.key in raw\)/)
+    expect(core).toMatch(/Object\.hasOwn\(raw, item\.key\)/)
+  })
+
+  it('F15 单分类 normalizedEntropy 归 0 不报完美均匀', () => {
+    expect(src('src/lib/modular/diy-presets.ts')).not.toMatch(/normalizedEntropy = maxEntropy > 0 \? Number\(\(shannonEntropy \/ maxEntropy\)\.toFixed\(3\)\) : 1\.0/)
+  })
+
+  it('F10 通用写侧守卫：外部键裸赋值全仓扫描，白名单外零命中', () => {
+    // 扫描 overlay/api/core 三棵源码树：变量键赋值且键表达式属外部键形态
+    // （.id/.key/.slug 等成员、*Id/key/slug 标识符、trim/toLowerCase 等）。
+    // 白名单逐条注明安全理由（闭合枚举/白名单/内部常量/数组下标），
+    // 新增裸赋值必须改 setOwnRecordValue 或在此登记理由。
+    const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
+    const { join } = require('node:path') as typeof import('node:path')
+    const roots: Array<[string, string]> = [
+      ['ov', join(process.cwd(), 'apps/web-overlay/src')],
+      ['api', join(process.cwd(), 'apps/api/src')],
+      ['core', join(process.cwd(), 'packages/core/src')],
+    ]
+    const walk = (d: string): string[] => {
+      const out: string[] = []
+      for (const e of readdirSync(d)) {
+        const p = join(d, e)
+        if (statSync(p).isDirectory()) out.push(...walk(p))
+        else if (/\.(ts|tsx)$/.test(e) && !/\.test\./.test(e)) out.push(p)
+      }
+      return out
+    }
+    const assignRe = /(?<![\w.])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[([^\]\n]+)\]\s*=(?![=>])/g
+    const dangerRe = /(\.(id|key|slug|name|categoryId|entityId|clientId|examId|siteId|videoId|category|title|url|path|host|hostname|type|status|kind|field|header|code)\b|\b(id|key|slug|name|categoryId|entityId|clientId|examId|siteId|videoId|catId|resourcePath|headerName|fieldKey|facetKey|paramName|tokenKey|settingKey|widgetId|itemId|nodeId|groupId|tabId|pageId)\b|\.trim\(\)|toLowerCase\(\)|String\(|\bchar\b)/
+    const ALLOW = new Set([
+      // 闭合键域：白名单/枚举/固定字段/日期键/单字符/数组下标，__proto__ 不可达
+      'ov:app/admin/site/page.impl.tsx :: out[key]', // spec 固定设置键
+      'ov:app/api/auth/[...nextauth]/route.ts :: picked[key]', // name/email/image 白名单
+      'ov:app/api/hub/[...path]/route.ts :: headers[h]', // FORWARD_REQUEST_HEADERS 固定表
+      'ov:app/hot/hot-view.tsx :: failed[key]', // keyof typeof failed
+      'ov:components/algorithm-lab/linucb-panel.tsx :: out[ch]', // CHANNELS 固定通道
+      'ov:components/bookmark-importer-meta.ts :: groups[key]', // DedupVerdict 枚举键
+      'ov:components/modular/widget-config-modal.tsx :: defaults[s.key]', // schema 内部键
+      'ov:lib/enrich-review.ts :: selection[row.key]', // EnrichReviewKey 枚举
+      'ov:lib/growth.ts :: profile.days[key]', // 日期键 YYYY-MM-DD
+      'ov:lib/growth.ts :: profile.dayStates[key]', // 日期键
+      'ov:lib/health-sentinel.ts :: freqMap[char]', // 单字符
+      'ov:lib/import-dedup-report.ts :: groups[key]', // DedupVerdict 枚举键
+      'ov:lib/modular/diy-layout-schema.ts :: next[key]', // stripDeep 已剔危险键
+      'ov:lib/modular/use-display-mode.ts :: fields[key]', // MaskFieldKey 枚举
+      'ov:lib/personal-home-modules.ts :: features[key]', // 固定功能键
+      'ov:lib/plugins/plugin-manifest.ts :: tokens[key]', // FORBIDDEN 三键已剔除
+      'ov:lib/site-settings.ts :: features[key]', // 固定功能键
+      'ov:lib/site-settings.ts :: before[key]', // 固定功能键
+      'ov:lib/undo-stack.ts :: this.entries[this.entries.length - 1]', // 数组下标
+      'api:jobs/tasks/drama-rankings.task.ts :: errors[config.kind]', // 榜单 kind 闭合枚举
+      'api:jobs/tasks/drama-rankings.task.ts :: parsed[config.kind]',
+      'api:jobs/tasks/drama-rankings.task.ts :: listSummaries[config.kind]',
+      'api:jobs/tasks/drama-rankings.task.ts :: dateModified[config.kind]',
+      'api:openapi.ts :: schemas[key]', // 内部 schema 名
+      'api:openapi.ts :: schemas[item.name]', // 内部 schema 名
+      'core:backup-envelope.ts :: counts[key]', // 类型化载荷固定域
+      'core:health-sentinel.ts :: freqMap[char]', // 单字符
+      'core:plugin-manifest.ts :: tokens[key]', // FORBIDDEN 三键已剔除
+      'core:probe-metrics.ts :: byKind[sample.kind]', // kind 闭合枚举
+      'core:query-intent.ts :: inferredFacets[rule.facetKey]', // 内部规则表键
+    ])
+    const hits: string[] = []
+    for (const [tag, root] of roots) {
+      for (const f of walk(root)) {
+        const text = readFileSync(f, 'utf8')
+        for (const m of text.matchAll(assignRe)) {
+          const key = m[2]!.trim()
+          if (/^[0-9]+$/.test(key)) continue
+          if (/^(i|j|k|idx|index|n|pos)$/.test(key)) continue
+          if (/^['"]/.test(key)) continue
+          if (/^[A-Z]/.test(m[1]!)) continue
+          if (!dangerRe.test(key)) continue
+          const rel = f.slice(root.length + 1)
+          const id = `${tag}:${rel} :: ${m[1]}[${key}]`
+          if (!ALLOW.has(id)) hits.push(id)
+        }
+      }
+    }
+    expect(hits).toEqual([])
+  })
+
+  it('行为：derivePinnedSites 对 __proto__ 分类不崩且保留 own 属性', async () => {
+    const { derivePinnedSites } = await import('../src/lib/modular/user-scenes')
+    const index = new Map([['site-1', { categoryId: '__proto__' } as never], ['site-2', { categoryId: '__proto__' } as never]])
+    const result = derivePinnedSites(['site-1', 'site-2'], index)
+    expect(Object.hasOwn(result.byCategory, '__proto__')).toBe(true)
+    expect(result.byCategory['__proto__']).toEqual(['site-1', 'site-2'])
+    expect(Object.getPrototypeOf(result.byCategory)).toBe(Object.prototype)
+  })
+
+  it('行为：computeGraphCentrality 对 __proto__ 节点不产 NaN', async () => {
+    const { computeGraphCentrality } = await import('../src/lib/knowledge-graph')
+    const graph = {
+      nodes: [{ id: '__proto__' }, { id: 'a' }],
+      edges: [{ source: '__proto__', target: 'a' }, { source: 'a', target: '__proto__' }],
+    } as never
+    const { hubs, authorities } = computeGraphCentrality(graph, 3)
+    expect(Object.hasOwn(hubs, '__proto__')).toBe(true)
+    expect(Number.isFinite(hubs['__proto__'])).toBe(true)
+    expect(Number.isFinite(authorities['__proto__'])).toBe(true)
+  })
+
+  it('行为：recordSceneUse 对 __proto__ 场景计数为数字', async () => {
+    const { recordSceneUse } = await import('../src/lib/scene-usage')
+    const store = new Map<string, string>()
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v) },
+      removeItem: (k: string) => { store.delete(k) },
+    } as never
+    const usage = recordSceneUse('__proto__', storage)
+    expect(usage['__proto__']).toBe(1)
+  })
+})

@@ -29,6 +29,13 @@ import { sendError } from "../error-envelope.ts";
 /** 动态 REST 工具允许的方法；HEAD/OPTIONS/TRACE 不注册，避免无意义的合成工具。 */
 const REST_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 // 判定动态 REST 工具的方法是否受支持（仅 GET / POST / PUT / PATCH / DELETE）
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function isSupportedRestSpec(spec: { method?: string }): boolean {
   return REST_METHODS.has((spec.method ?? "GET").toUpperCase());
 }
@@ -97,15 +104,15 @@ function headersToRecord(input: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!input) return out;
   if (input instanceof Headers) {
-    input.forEach((value, key) => { out[key] = value; });
+    input.forEach((value, key) => { setOwnRecordValue(out, key, value); });
     return out;
   }
   if (Array.isArray(input)) {
-    for (const [key, value] of input as Array<[string, string]>) out[key] = String(value);
+    for (const [key, value] of input as Array<[string, string]>) setOwnRecordValue(out, key, String(value));
     return out;
   }
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
-    out[key] = String(value);
+    setOwnRecordValue(out, key, String(value));
   }
   return out;
 }

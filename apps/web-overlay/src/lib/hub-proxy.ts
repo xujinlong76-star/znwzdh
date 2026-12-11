@@ -21,6 +21,13 @@
  */
 
 /** 可以转发给上游的请求头白名单（其余一律丢弃，避免把宿主头带进中枢） */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const FORWARD_REQUEST_HEADERS = [
   'content-type',
   'accept',
@@ -339,7 +346,7 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
   const out: Record<string, string> = {}
   for (const name of FORWARD_RESPONSE_HEADERS) {
     const value = upstream.get(name)
-    if (value) out[name] = value
+    if (value) setOwnRecordValue(out, name, value)
   }
   if (!out['cache-control']) out['cache-control'] = DEFAULT_RESPONSE_CACHE_CONTROL
   return out

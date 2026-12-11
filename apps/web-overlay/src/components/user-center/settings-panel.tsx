@@ -83,6 +83,13 @@ const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
  * A13：此前字号入口只有工具栏且 hidden lg:，手机上无处可改；
  * 设置页给一个带文字标签的入口，年长用户找得到、点得到。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function FontSizeField({ idPrefix }: { idPrefix: string }) {
   const [level, setLevel] = useState<FontSizeLevel>('standard')
   useEffect(() => {
@@ -686,9 +693,9 @@ function QuickDialSettingsSection({
       const titles: Record<string, string | null> = {}
       const down = new Set<string>()
       for (const { id, site, degraded } of results) {
-        if (site?.title) titles[id] = site.title
+        if (site?.title) setOwnRecordValue(titles, id, site.title)
         else if (degraded) down.add(id)
-        else titles[id] = null
+        else setOwnRecordValue(titles, id, null)
       }
       setRemoteTitles((prev) => ({ ...prev, ...titles }))
       if (down.size) setUnreachable((prev) => new Set([...prev, ...down]))

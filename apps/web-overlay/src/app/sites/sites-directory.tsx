@@ -38,6 +38,13 @@ import type { SiteCardSignal } from '@/lib/site-signals'
  * liveMetrics/health/facets…）序列化进 RSC flight 是 sites.html 4.6MB 的主因。
  * 本地投影，不改契约、不改 HubSite 定义，条数不变（totalSites 仍用 all.length）。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function projectSearchableSites(all: HubSite[]): SearchableSite[] {
   return all.map((site) => ({
     id: site.id,
@@ -66,7 +73,7 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
     const pricingLabel = Object.hasOwn(PRICING_LABELS, pricingValue) ? PRICING_LABELS[pricingValue] : undefined
     const rank = ranks.get(site.id) ?? null
     const lastCheckedAt = site.health?.lastCheckedAt ?? null
-    out[site.id] = {
+    setOwnRecordValue(out, site.id, {
       pricing: pricingLabel ? { value: pricingValue, label: pricingLabel } : null,
       categoryRank: rank
         ? {
@@ -83,7 +90,7 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
         okRate: null,
         trend: null,
       },
-    }
+    })
   }
   return out
 }

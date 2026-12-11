@@ -815,7 +815,7 @@ function normalizeCanvasConfig(
 
   const config: Record<string, unknown> = {}
   for (const item of schema) {
-    if (!(item.key in raw)) {
+    if (!Object.hasOwn(raw, item.key)) {
       // 缺字段是提示词允许的正常情形（「需要外部输入时留空」），静默回默认值
       setOwnRecordValue(config, item.key, item.defaultValue)
       continue

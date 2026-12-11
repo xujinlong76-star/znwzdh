@@ -282,7 +282,7 @@ export function hydrateDisplayMode(): void {
     if (existing.categoryOverrides !== null && typeof existing.categoryOverrides === 'object' && !Array.isArray(existing.categoryOverrides)) {
       for (const [categoryId, patch] of Object.entries(existing.categoryOverrides as Record<string, unknown>)) {
         const clean = sanitizePatch(patch)
-        if (clean) overrides[categoryId] = clean
+        if (clean) setOwnRecordValue(overrides, categoryId, clean)
       }
     }
     setStoreState({ global, categoryOverrides: overrides, previewPatch: null, hydrated: true }, false)

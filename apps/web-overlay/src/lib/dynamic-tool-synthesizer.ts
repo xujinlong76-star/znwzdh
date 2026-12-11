@@ -325,7 +325,7 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
 
       const responseHeaders: Record<string, string> = {};
       res.headers.forEach((val, key) => {
-        responseHeaders[key.toLowerCase()] = val;
+        setOwnRecordValue(responseHeaders, key.toLowerCase(), val);
       });
 
       // 读取响应体并控制尺寸
@@ -414,9 +414,9 @@ export function synthesizeRestTool(
       } else if (p.in === 'query') {
         queryParams.set(p.name, String(val));
       } else if (p.in === 'header') {
-        headerObj[p.name] = String(val);
+        setOwnRecordValue(headerObj, p.name, String(val));
       } else if (p.in === 'body') {
-        bodyObj[p.name] = val;
+        setOwnRecordValue(bodyObj, p.name, val);
       }
     }
 

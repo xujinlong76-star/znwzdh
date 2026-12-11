@@ -28,9 +28,9 @@
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 235 | 235 | 0 |
-| `scripts` | 362 | 361 | 1 |
+| `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11769** | **5097** | **6671** |
 
 ## `根级文件`
 
@@ -5021,7 +5021,8 @@
 | `scripts/db-table-counts.mjs` | 40 |
 | `scripts/dedupe-sites.mjs` | 1021 |
 | `scripts/dev-all-public-url.test.mjs` | 42 |
-| `scripts/dev-all.mjs` | 126 |
+| `scripts/dev-all-web-mirror-guard.test.mjs` | 48 |
+| `scripts/dev-all.mjs` | 143 |
 | `scripts/docker-smoke.mjs` | 241 |
 | `scripts/doctor.mjs` | 305 |
 | `scripts/doctor.test.ts` | 54 |

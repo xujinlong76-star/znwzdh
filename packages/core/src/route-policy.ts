@@ -67,6 +67,10 @@ export const PERSONAL_TOKEN_READ_ROUTES: readonly string[] = [
   "GET /api/collections/by-id/:id",
   "GET /api/docs",
   "GET /api/openapi.json",
+  // 插件 URL 体检任务读面：handler 内有逐包可见性门禁（未上架包仅作者/管理员，
+  // 其余按任务不存在 404），作者用个人令牌读自己包的任务是用户域读，不是运维面泄漏。
+  "GET /api/plugins/url-health/jobs",
+  "GET /api/plugins/url-health/jobs/:id",
 ];
 
 /** 个人令牌 read 是否允许落在该（方法, 路径）上（白名单按段匹配）。 */

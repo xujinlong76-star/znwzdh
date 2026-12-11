@@ -142,7 +142,7 @@ export class MultiSourceConnector {
       title,
       description,
       author,
-      durationSec: durationSec || 1200,
+      durationSec: durationSec || undefined,
     })
 
     if (!evalResult.isApproved) {
@@ -168,7 +168,7 @@ export class MultiSourceConnector {
     const meta = generateAISanitizedMetadata(
       title,
       description,
-      durationSec || 1200,
+      durationSec,
       evalResult.conceptTags
     )
     // 合成元数据默认关闭：模板章节/字幕不得冒充视频原文（见 video-metadata-policy.ts）
@@ -201,8 +201,8 @@ export class MultiSourceConnector {
         ...(platform === 'bilibili' ? { bvid: id } : {}),
         ...(platform !== 'bilibili' ? { videoId: id } : {}),
         p: 1,
-        author: author || 'Webhook 创作者',
-        durationSec: durationSec || 1200,
+        author: author || undefined,
+        durationSec: durationSec || undefined,
         // 发布时间未知就不写：原来一律写 now，让老内容也显示成今天发布
         ...(payload.timestamp ? { publishedAt: new Date(payload.timestamp).toISOString() } : {}),
         harvestedAt: Date.now(),
@@ -245,7 +245,7 @@ export class MultiSourceConnector {
       title,
       description,
       author,
-      durationSec: durationSec || 1200,
+      durationSec: durationSec || undefined,
     })
 
     if (!evalResult.isApproved) {
@@ -269,7 +269,7 @@ export class MultiSourceConnector {
     const meta = generateAISanitizedMetadata(
       title,
       description,
-      durationSec || 1200,
+      durationSec,
       evalResult.conceptTags
     )
     // 合成元数据默认关闭：模板章节/字幕不得冒充视频原文（见 video-metadata-policy.ts）
@@ -293,8 +293,8 @@ export class MultiSourceConnector {
         ...(platform === 'bilibili' ? { bvid: id } : {}),
         ...(platform !== 'bilibili' ? { videoId: id } : {}),
         p: 1,
-        author: author || 'Webhook 创作者',
-        durationSec: durationSec || 1200,
+        author: author || undefined,
+        durationSec: durationSec || undefined,
         ...(payload.timestamp ? { publishedAt: new Date(payload.timestamp).toISOString() } : {}),
         harvestedAt: Date.now(),
         qualityScore: evalResult.aiQualityScore,

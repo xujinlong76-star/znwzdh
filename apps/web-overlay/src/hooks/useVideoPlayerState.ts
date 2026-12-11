@@ -68,7 +68,7 @@ export function useVideoPlayerState({
       cover: video.icon,
       platform: (video.videoConfig?.type as 'bilibili' | 'youtube') || 'other',
       timestampSec: resumeSec > 0 ? resumeSec : 0,
-      durationSec: video.videoConfig?.durationSec || 600
+      durationSec: video.videoConfig?.durationSec ?? 0
     })
   }, [video, refreshHistory])
 

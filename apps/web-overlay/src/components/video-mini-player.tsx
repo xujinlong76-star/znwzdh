@@ -48,8 +48,9 @@ export function VideoMiniPlayer() {
     return null
   }
 
-  const duration = activeVideo.videoConfig.durationSec || 600
-  const progressPercent = Math.min(100, Math.max(0, (playheadSec / duration) * 100))
+  // 时长未知时不编造分母：进度条不显示百分比进度（0）
+  const duration = activeVideo.videoConfig.durationSec ?? 0
+  const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (playheadSec / duration) * 100)) : 0
 
   // Determine embed URL based on activeMirror
   const platform = activeMirror?.platform || activeVideo.videoConfig.type

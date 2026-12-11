@@ -227,6 +227,16 @@ describe("第三轮复扫新发现（R1-R4）", () => {
   });
 });
 
+describe("第四轮同型猎扫（时长编造残留）", () => {
+  it("播放/采集链不再编造 600/1200 时长", () => {
+    expect(src("src/components/video-mini-player.tsx")).not.toContain("durationSec || 600");
+    expect(src("src/hooks/useVideoPlayerState.ts")).not.toContain("durationSec || 600");
+    expect(src("src/lib/video-autonomous-ai-harvester.ts")).not.toContain("durationSec || 600");
+    expect(src("src/lib/video-multi-source-connector.ts")).not.toContain("|| 1200");
+    expect(src("src/lib/video-multi-source-connector.ts")).not.toContain("Webhook 创作者");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

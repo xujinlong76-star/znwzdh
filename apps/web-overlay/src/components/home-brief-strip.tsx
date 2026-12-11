@@ -48,6 +48,11 @@ export function HomeBriefStrip() {
   const firsts = [...new Map(brief.hotPicks.map((p) => [p.source, p])).values()].slice(0, 5)
   if (firsts.length === 0 && brief.newSites.length === 0) return null
 
+  // 简报 date 是 Asia/Shanghai 日期键；与当日比对，非当日即过期——后端返回的
+  // isToday/generatedAt 下一步（方案 B）再接线，本轮只用已有字段止血。
+  const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' })
+  const isCurrent = brief.date === todayKey
+
   return (
     <section aria-label="今日简报" className="mx-auto w-full max-w-[1600px] px-3 pt-3 sm:px-5">
       <div className="rounded-2xl border bg-gradient-to-r from-primary/10 via-card to-card px-4 py-3 sm:px-5">
@@ -56,7 +61,15 @@ export function HomeBriefStrip() {
             <Flame className="h-4 w-4 text-orange-500" aria-hidden />
             今日简报 · {brief.date.slice(5)}
           </span>
+          {isCurrent ? null : (
+            <span role="status" className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+              数据截至 {brief.date.slice(5)}，不是今日内容
+            </span>
+          )}
           <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{brief.opening}</p>
+          {isCurrent ? null : (
+            <p className="w-full text-xs text-muted-foreground">今日简报尚未更新，下面是 {brief.date} 的内容。</p>
+          )}
           <Link href="/brief" className="inline-flex min-h-6 shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
             看完整简报 <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>

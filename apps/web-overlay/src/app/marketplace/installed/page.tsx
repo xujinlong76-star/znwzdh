@@ -144,6 +144,16 @@ export default function InstalledPluginsPage() {
         setActiveThemeState(getActiveTheme())
         setThemeSuspended(isThemeSuspended())
         setSearchEngines(getAllSearchEngines())
+        // M2：以刚取到的服务端清单对账本机运行时（补注册/注销/主题应用），
+        // 对账后刷新本机状态展示；失败不影响列表本身。
+        void import('@/lib/plugins/plugin-runtime-reconcile')
+          .then(({ runPluginRuntimeReconcile }) => runPluginRuntimeReconcile({ items: res.items }))
+          .then(() => {
+            setActiveThemeState(getActiveTheme())
+            setThemeSuspended(isThemeSuspended())
+            setSearchEngines(getAllSearchEngines())
+          })
+          .catch(() => undefined)
       }
     } finally {
       setLoading(false)

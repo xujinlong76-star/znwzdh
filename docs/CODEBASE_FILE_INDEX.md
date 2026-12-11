@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T02:38:03.582Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T02:59:43.163Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -56,7 +56,7 @@
 | `README.md` | 257 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `coverage-thresholds.json` | 978 |
+| `coverage-thresholds.json` | 967 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 115 |
@@ -84,7 +84,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1274 |
+| `.github/workflows/ci.yml` | 1275 |
 | `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
@@ -249,7 +249,7 @@
 | `apps/api/src/routes/plugins/plugin-job-status.ts` | 157 |
 | `apps/api/src/routes/profile.ts` | 113 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
-| `apps/api/src/routes/rank.ts` | 179 |
+| `apps/api/src/routes/rank.ts` | 178 |
 | `apps/api/src/routes/recipes.ts` | 1192 |
 | `apps/api/src/routes/relations.ts` | 94 |
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
@@ -307,7 +307,7 @@
 | `apps/api/src/seed-data/types.ts` | 19 |
 | `apps/api/src/seed-main.ts` | 18 |
 | `apps/api/src/seed-plugins.ts` | 36 |
-| `apps/api/src/seed-retirements.ts` | 165 |
+| `apps/api/src/seed-retirements.ts` | 171 |
 | `apps/api/src/seed.ts` | 697 |
 | `apps/api/src/server.ts` | 1146 |
 | `apps/api/src/site-decision.ts` | 158 |
@@ -393,10 +393,10 @@
 | `apps/api/test/coverage-batch3-enrich-category.test.ts` | 129 |
 | `apps/api/test/coverage-batch3-health-stats.test.ts` | 280 |
 | `apps/api/test/coverage-batch3-rank-scenes.test.ts` | 259 |
-| `apps/api/test/coverage-batch3-server-auth.test.ts` | 252 |
+| `apps/api/test/coverage-batch3-server-auth.test.ts` | 249 |
 | `apps/api/test/coverage-batch3-tokens-audit-storage.test.ts` | 347 |
 | `apps/api/test/coverage-gate-1207b.test.ts` | 236 |
-| `apps/api/test/coverage-gate-1207c.test.ts` | 469 |
+| `apps/api/test/coverage-gate-1207c.test.ts` | 466 |
 | `apps/api/test/coverage-gate-1207d.test.ts` | 284 |
 | `apps/api/test/coverage-gate-1207f.test.ts` | 174 |
 | `apps/api/test/coverage-gate-1207g.test.ts` | 107 |
@@ -595,7 +595,7 @@
 | `apps/api/test/seed-content.test.ts` | 90 |
 | `apps/api/test/seed-dedupe.test.ts` | 42 |
 | `apps/api/test/seed-ecosystem-relations.test.ts` | 306 |
-| `apps/api/test/seed-homepage-p3-3.test.ts` | 78 |
+| `apps/api/test/seed-homepage-p3-3.test.ts` | 80 |
 | `apps/api/test/seed-plugins.test.ts` | 554 |
 | `apps/api/test/self-signed-cert.ts` | 162 |
 | `apps/api/test/semantic-api.test.ts` | 261 |
@@ -3343,7 +3343,7 @@
 | `apps/web-overlay/test/secure-random.test.ts` | 111 |
 | `apps/web-overlay/test/security-headers.test.ts` | 224 |
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
-| `apps/web-overlay/test/seo-index-loop.test.ts` | 197 |
+| `apps/web-overlay/test/seo-index-loop.test.ts` | 199 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
@@ -3583,7 +3583,7 @@
 | `apps/web-overlay/test/xiaomaomao-always-dynamic.test.ts` | 219 |
 | `apps/web-overlay/test/xiaomaomao-avatar-persist-u169.test.ts` | 87 |
 | `apps/web-overlay/test/xiaomaomao-interactive-play.test.ts` | 171 |
-| `apps/web-overlay/test/xiaomaomao-v4-persist-u99.test.ts` | 88 |
+| `apps/web-overlay/test/xiaomaomao-v4-persist-u99.test.ts` | 87 |
 | `apps/web-overlay/test/xiaomaomao-widget-audit-visual-p1.test.ts` | 322 |
 | `apps/web-overlay/test/xiaomaomao-widget-c3001.test.ts` | 69 |
 | `apps/web-overlay/test/xiaomaomao-widget-cat123-greet.test.ts` | 246 |
@@ -3591,7 +3591,7 @@
 | `apps/web-overlay/test/xiaomaomao-widget-k12345.test.ts` | 198 |
 | `apps/web-overlay/test/xiaomaomao-widget-no-static-fallback.test.ts` | 182 |
 | `apps/web-overlay/test/xiaomaomao-widget-request-timeout.test.ts` | 299 |
-| `apps/web-overlay/test/xiaomaomao-widget-state-audit.test.ts` | 135 |
+| `apps/web-overlay/test/xiaomaomao-widget-state-audit.test.ts` | 124 |
 | `apps/web-overlay/test/xiaomaomao-widget-v7.test.ts` | 234 |
 | `apps/web-overlay/test/xiaomaomao-widget-video-chain-p0p1.test.ts` | 324 |
 | `apps/web-overlay/test/xiaomaomao-widget-video-default.test.ts` | 173 |
@@ -4313,7 +4313,7 @@
 | `packages/core/test/domain-coverage.test.ts` | 192 |
 | `packages/core/test/facet-filter.test.ts` | 142 |
 | `packages/core/test/facets-extra.test.ts` | 84 |
-| `packages/core/test/federated-csprng.test.ts` | 65 |
+| `packages/core/test/federated-csprng.test.ts` | 64 |
 | `packages/core/test/file-store.test.ts` | 51 |
 | `packages/core/test/fixtures/search-eval-golden.json` | 523 |
 | `packages/core/test/future-algorithms.test.ts` | 493 |
@@ -4688,7 +4688,7 @@
 | `scripts/check-bundle-budget.mjs` | 830 |
 | `scripts/check-bundle-budget.test.ts` | 999 |
 | `scripts/check-ci-gate.mjs` | 236 |
-| `scripts/check-ci-gate.test.ts` | 415 |
+| `scripts/check-ci-gate.test.ts` | 416 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |
@@ -4881,7 +4881,7 @@
 | `scripts/junit-summary.test.ts` | 200 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 950 |
+| `scripts/lib/ci-defused.mjs` | 953 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
 | `scripts/lib/ci-workflow.mjs` | 182 |
 | `scripts/lib/ci-workflow.test.ts` | 176 |

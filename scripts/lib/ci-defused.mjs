@@ -330,6 +330,9 @@ export const DEFUSED_GATES = [
       // 不登记就等于「配置漂移静默撤防」——正是评审要点名的问题。
       { id: "gate-config-parity", label: "check-web-config-parity（四条构建路径配置同源）" },
       { id: "gate-upstream-ref", label: "check-upstream-ref（上游 ref 存在）" },
+      // 2026-12-11 扩展功能整体删除后，gate-extensions 步骤保留并改为
+      // check-extensions.mjs 断言已删扩展不回潮（workflow 令牌到位后连同本登记退役）。
+      { id: "gate-extensions", label: "check-extensions（扩展已删除且不回潮）" },
     ],
   },
   {

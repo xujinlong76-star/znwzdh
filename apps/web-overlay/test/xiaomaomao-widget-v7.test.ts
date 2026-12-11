@@ -224,7 +224,7 @@ describe("v7 不回归 v6 功能锚点", () => {
       "function feedFish()", // 喂鱼
       "function startGame()", // 接星星
       "function celebrateVideo(kind)", // 视频钩子
-      "new CustomEvent('navhub:ai-chat-used')", // A12 成长桥
+      // A12 成长桥 navhub:ai-chat-used 已随成长功能于 2026-12-11 删除，不再是锚点
       "#xiaomaomao .xm-stage{touch-action:none}", // 触摸拖动
       "function petCat()", // 摸猫本体
     ]) {

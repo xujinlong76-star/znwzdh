@@ -4,7 +4,6 @@
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
   computeHyperbolicAlternativeScore,
   lorentzDistance,

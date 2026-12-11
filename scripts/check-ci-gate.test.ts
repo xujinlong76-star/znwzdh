@@ -304,8 +304,9 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // W199：test-web 再加 web-pseudo-guards、web-comment-only 两道（+2）⇒ 37。
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
-    // 2026-12-11 扩展删除：check-web-overlay 的 gate-extensions 随 extensions/ 整删（-1）⇒ 40。
-    expect(res.out).toContain("撤防账已接线（10 个作业 / 40 道门禁");
+    // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions
+    // 断言已删扩展不回潮，登记表同步补登（±0）⇒ 41。
+    expect(res.out).toContain("撤防账已接线（10 个作业 / 41 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });
 

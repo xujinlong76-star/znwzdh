@@ -116,7 +116,9 @@ export async function retireSeedBundles(
             // 组合包停用中：本次新补的成员安装同步停用，保留用户停用意图；
             // 原本单独装好的成员（before 活跃）不被连带停用。
             if (row.disabled_at != null && (!before || before.removedAt !== null)) {
-              await ctx.repo.disablePluginInstall(memberSlug, identity, pluginActor).catch(() => undefined);
+              await ctx.repo.disablePluginInstall(memberSlug, identity, pluginActor).catch(() => {
+                // 同步停用失败不阻断迁移：成员安装已补齐，停用态可由用户在插件页再操作。
+              });
             }
           }
           migratedAny = true;
@@ -146,7 +148,9 @@ export async function retireSeedBundles(
       await ctx.repo.runCount("DELETE FROM short_links WHERE plugin_slug = ?", [slug]);
       await ctx.repo.runCount("DELETE FROM plugins WHERE id = ?", [plugin.id]);
     });
-    await removePluginIndex(ctx, slug).catch(() => undefined);
+    await removePluginIndex(ctx, slug).catch(() => {
+      // 索引清理失败不阻断退役：插件行已在事务内删除，索引残留由下次索引重建清掉。
+    });
 
     retired.push({ slug, installsMigrated, memberInstallsAdded, membersSkipped, reviewsRemoved });
   }
@@ -159,7 +163,9 @@ export async function retireSeedBundles(
       target: "catalog",
       diff: { retired },
       ip: actor.ip ?? undefined,
-    }).catch(() => undefined);
+    }).catch(() => {
+      // 审计写入失败不阻断退役结果返回：退役本身已落库，审计缺失不回滚已完成迁移。
+    });
   }
   return { retired, skipped };
 }

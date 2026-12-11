@@ -198,7 +198,7 @@ function ModularItemImpl({
     currentRowRef.current = widget.rowSpan || def?.defaultRowSpan || 1
   }, [widget.colSpan, widget.rowSpan, def?.defaultColSpan, def?.defaultRowSpan])
 
-  if (!def || !WIDGET_COMPONENTS[widget.type]) {
+  if (!def || !Object.hasOwn(WIDGET_COMPONENTS, widget.type)) {
     // 模块类型已不存在（多见于导入的旧版 JSON / 注册表改名）。
     // 不能直接 return null：卡片会变成没有删除入口的"僵尸占位"，
     // 用户没有任何办法把它从看板里清掉。这里渲染降级占位卡，

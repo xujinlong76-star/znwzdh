@@ -73,16 +73,16 @@ export function formatHarvestMarkdownReport(report: VideoHarvestReport): string 
   const scanned = report.categorySummaries ?? []
   const withItems = scanned.filter(c => c.currentCount > 0)
   const avgFreshness = withItems.length > 0
-    ? Math.round(withItems.reduce((sum, c) => sum + c.averageFreshness, 0) / withItems.length)
-    : 100
-  lines.push(`- **全库平均新鲜度**: ${avgFreshness} 分`)
+    ? Math.round(withItems.reduce((sum, c) => sum + (c.averageFreshness ?? 0), 0) / withItems.length)
+    : null
+  lines.push(`- **全库平均新鲜度**: ${avgFreshness === null ? '—（暂无数据）' : `${avgFreshness} 分`}`)
 
   const changed = scanned.filter(c => c.addedCount > 0 || c.replacedCount > 0)
   if (changed.length > 0) {
     lines.push('', '#### 📌 各分类变更详情:')
     for (const c of changed) {
       lines.push(
-        `- **${c.categoryTitle}**: 新增 +${c.addedCount}，替换 -${c.replacedCount}（当前均分 ${c.averageFreshness}）`
+        `- **${c.categoryTitle}**: 新增 +${c.addedCount}，替换 -${c.replacedCount}（当前均分 ${c.averageFreshness ?? '—'}）`
       )
     }
   }

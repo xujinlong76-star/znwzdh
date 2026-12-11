@@ -85,8 +85,8 @@ export async function installWidgetPresetDirect(
     }
   }
 
-  const { WIDGET_REGISTRY } = await import('./registry')
-  const plan = planPresetInstall(preset, (type) => Boolean(WIDGET_REGISTRY[type]))
+  const { isKnownWidgetType } = await import('./registry')
+  const plan = planPresetInstall(preset, (type) => isKnownWidgetType(type))
   if (!plan.report.ok)
     return { report: plan.report, persisted: false, snapshotBackup: null, snapshotBackupFailed: false }
 

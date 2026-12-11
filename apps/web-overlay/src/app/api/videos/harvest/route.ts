@@ -93,16 +93,17 @@ export async function GET(request: Request) {
         videoCount: items.length,
         subCategoriesCount: (cat.subCategories || []).length,
         harvestPolicy: cat.harvestPolicy,
+        // 空集均分无意义：返回 null 由展示层显 —，不编造满分 100
         averageScore: items.length > 0
           ? Math.round(items.reduce((sum, it) => sum + (it.videoConfig?.freshnessScore ?? 0), 0) / items.length)
-          : 100
+          : null
       }
     })
 
     return NextResponse.json({
       totalVideos,
       autoHarvestCategories,
-      averageFreshness: scoreCount > 0 ? Math.round(totalScore / scoreCount) : 100,
+      averageFreshness: scoreCount > 0 ? Math.round(totalScore / scoreCount) : null,
       outdatedCount,
       historyCount: (data.replacementHistory || []).length,
       categories: categoryStats,

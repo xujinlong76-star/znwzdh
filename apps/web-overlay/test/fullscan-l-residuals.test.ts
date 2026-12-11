@@ -290,6 +290,33 @@ describe("第五轮复扫新发现（N1-N9）", () => {
   });
 });
 
+describe("第六轮复扫新发现（M1-M5）", () => {
+  it("M1 离线续播行未知时长不显 0%", () => {
+    const code = src("src/components/offline-snapshot-sections.tsx");
+    expect(code).toContain("row.durationSec > 0");
+    expect(code).not.toContain("续播 · 已看 {row.progressPercent}%");
+  });
+
+  it("M2 分享海报无作者不印编造作者名", () => {
+    expect(src("src/components/video-share-poster-dialog.tsx")).not.toContain("技术专家");
+    expect(src("src/app/api/og/video/route.ts")).not.toContain("技术专家");
+  });
+
+  it("M3 WIDGET_REGISTRY 谓词统一 hasOwn", () => {
+    expect(src("src/lib/modular/registry.ts")).toContain("export function isKnownWidgetType");
+    expect(src("src/lib/modular/use-modular-layout.ts")).not.toContain("Boolean(WIDGET_REGISTRY[type])");
+    expect(src("src/lib/modular/install-preset-direct.ts")).not.toContain("Boolean(WIDGET_REGISTRY[type])");
+    expect(src("src/components/plugins/plugin-install-modal.tsx")).not.toContain("Boolean(WIDGET_REGISTRY[type])");
+    expect(src("src/components/modular/modular-item.tsx")).toContain("Object.hasOwn(WIDGET_COMPONENTS, widget.type)");
+  });
+
+  it("M4 空集均分不编造满分", () => {
+    expect(src("src/app/admin/videos/page.tsx")).not.toContain("averageFreshness ?? 100");
+    expect(src("src/app/api/videos/harvest/route.ts")).not.toContain(": 100");
+    expect(src("src/lib/webhook-notifier.ts")).not.toContain(": 100");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

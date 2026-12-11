@@ -141,11 +141,13 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
     // API 缺 seoScore 时如实显 —，不编造 85 分
     const seoScore = typeof audit.seoScore === 'number' ? audit.seoScore : null
     const scoreColor =
-        seoScore !== null && seoScore >= 90
-            ? 'text-emerald-500 border-emerald-500/30 bg-emerald-500/10'
-            : seoScore !== null && seoScore >= 75
-                ? 'text-amber-500 border-amber-500/30 bg-amber-500/10'
-                : 'text-rose-500 border-rose-500/30 bg-rose-500/10'
+        seoScore === null
+            ? 'text-muted-foreground border-border bg-muted/30'
+            : seoScore >= 90
+                ? 'text-emerald-500 border-emerald-500/30 bg-emerald-500/10'
+                : seoScore >= 75
+                    ? 'text-amber-500 border-amber-500/30 bg-amber-500/10'
+                    : 'text-rose-500 border-rose-500/30 bg-rose-500/10'
 
     return (
         <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">

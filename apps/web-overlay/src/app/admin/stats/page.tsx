@@ -175,7 +175,7 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   const totalChecked = points.reduce((s, p) => s + p.checked, 0)
   const totalFailed = points.reduce((s, p) => s + p.failed, 0)
   const avgOverallRate =
-    totalChecked > 0 ? Math.round(((totalChecked - totalFailed) / totalChecked) * 100) : 100
+    totalChecked > 0 ? Math.round(((totalChecked - totalFailed) / totalChecked) * 100) : null
 
   return (
     <div className="space-y-3">
@@ -183,7 +183,7 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-0.5 bg-primary inline-block rounded" />
-            成功率曲线 (可用率: <strong className="text-foreground">{avgOverallRate}%</strong>)
+            成功率曲线 (可用率: <strong className="text-foreground">{avgOverallRate === null ? '—' : `${avgOverallRate}%`}</strong>)
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-0.5 bg-amber-500 inline-block rounded stroke-dash" />

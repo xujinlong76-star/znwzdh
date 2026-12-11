@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { WidgetInstance, ModularPageLayout } from '@/types/modular'
-import { WIDGET_REGISTRY, PRESET_TEMPLATES, createWidgetInstance } from './registry'
+import { WIDGET_REGISTRY, PRESET_TEMPLATES, createWidgetInstance, isKnownWidgetType } from './registry'
 import { sanitizeWidgetInstances } from './sanitize'
 import { backupCorruptPayload } from './workspace-storage'
 import { STORAGE_KEY } from './layout-storage'
@@ -158,7 +158,7 @@ export function useModularLayout() {
    * 返回 null 表示没有可用数据，调用方应落到默认模版。
    */
   const loadWorkspaceFromStorage = useCallback((): { boards: Board[]; activeBoardId: string } | null => {
-    const isKnownType = (type: string) => Boolean(WIDGET_REGISTRY[type])
+    const isKnownType = (type: string) => isKnownWidgetType(type)
     try {
       // 优先读取 v2 多看板格式
       const savedV2 = localStorage.getItem(STORAGE_KEY)
@@ -585,7 +585,7 @@ export function useModularLayout() {
    * 而用户以为拿回了 6 个看板 40 个模块，实际画布上只剩 2 个 —— 谎报全量。
    */
   const importLayoutJson = useCallback((jsonStr: string): LayoutImportReport => {
-    const plan = planLayoutImport(jsonStr, (type) => Boolean(WIDGET_REGISTRY[type]))
+    const plan = planLayoutImport(jsonStr, (type) => isKnownWidgetType(type))
     // 一条都没剩下时**不动 state**：把画布清空比什么都不做更糟
     if (!plan.report.ok) return plan.report
 
@@ -663,7 +663,7 @@ export function useModularLayout() {
    */
   const installWidgetPreset = useCallback(
     (preset?: PresetInstallInput | null, mode: 'append' | 'replace' = 'append'): LayoutImportReport => {
-      const plan = planPresetInstall(preset, (type) => Boolean(WIDGET_REGISTRY[type]))
+      const plan = planPresetInstall(preset, (type) => isKnownWidgetType(type))
       const report = plan.report
       if (!report.ok) return report
 

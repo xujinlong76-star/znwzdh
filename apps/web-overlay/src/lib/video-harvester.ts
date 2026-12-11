@@ -470,7 +470,7 @@ export interface VideoHarvestReport {
     policyEnabled: boolean
     currentCount: number
     maxCapacity: number
-    averageFreshness: number
+    averageFreshness: number | null
     addedCount: number
     replacedCount: number
   }>
@@ -663,9 +663,10 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
     }
 
     const avgFreshness = allCategoryItems.length > 0
-      // 缺失保鲜分按 0 计，不按 70 估算（旧 `|| 70` 凭空抬高均值）
+      // 缺失保鲜分按 0 计，不按 70 估算（旧 `|| 70` 凭空抬高均值）；
+      // 空分类均分无意义记 null，不编造满分 100
       ? Math.round(allCategoryItems.reduce((acc, it) => acc + (it.videoConfig?.freshnessScore ?? 0), 0) / allCategoryItems.length)
-      : 100
+      : null
 
     const summary = {
       categoryId: cat.id,

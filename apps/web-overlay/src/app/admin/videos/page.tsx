@@ -188,7 +188,7 @@ export default function VideosAdminPage() {
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">平均内容保鲜度</span>
                         <div className="text-base font-semibold text-emerald-700 dark:text-emerald-400">
-                            {overview?.averageFreshness ?? 100} 分
+                            {typeof overview?.averageFreshness === 'number' ? `${overview.averageFreshness} 分` : '—'}
                         </div>
                     </div>
                     <div className="space-y-0.5">

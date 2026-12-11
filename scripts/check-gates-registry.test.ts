@@ -103,7 +103,8 @@ describe("门禁清单：现状与双向对照", () => {
 
   it("test 与 whyNoTest 同时写 ⇒ rc 2（要么补测试，要么删掉 test）", () => {
     const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
-    const target = registry.gates.find((g: { name: string }) => g.name === "extensions");
+    // 2026-12-11 扩展删除后 whyNoTest 样本改用 upstream-ref（同为 whyNoTest 门禁）。
+    const target = registry.gates.find((g: { name: string }) => g.name === "upstream-ref");
     target.test = "scripts/check-syntax.test.ts";
     const path = writeFixture("registry-test-and-why.json", JSON.stringify(registry, null, 2));
     const res = run({ registry: path });
@@ -120,11 +121,12 @@ describe("门禁清单：现状与双向对照", () => {
   });
 
   it("模板里多了一条未登记的命令 ⇒ 红", () => {
+    // 2026-12-11 扩展删除后锚点改用仍在模板里的 check-upstream-ref 行。
     const hooks = derive(
       "hooks-extra-command.mjs",
       REAL_HOOKS,
-      "node scripts/check-extensions.mjs || exit 1",
-      "node scripts/check-extensions.mjs || exit 1\nnode scripts/check-qq.mjs || exit 1",
+      "node scripts/check-upstream-ref.mjs || exit 1",
+      "node scripts/check-upstream-ref.mjs || exit 1\nnode scripts/check-qq.mjs || exit 1",
     );
     const res = run({ hooks });
     expect(res.status, res.out).toBe(1);

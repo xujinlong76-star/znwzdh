@@ -259,6 +259,15 @@ const nextConfig = {
         destination: "/category/:slug",
         permanent: true,
       },
+      {
+        // 双设置面合并（2026-12-11）：/preferences 的画像与 AI 配置已迁入
+        // /me/settings，旧书签/外链永久重定向过去（308），不留双入口。
+        // 放配置层：路由段已删除，页面级 redirect 无从挂起；且渲染前
+        // 执行不受流式竞态影响（同上 /sites/p/1 的教训）。
+        source: "/preferences",
+        destination: "/me/settings",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

@@ -398,7 +398,7 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 | GET | `/api/profile` | 读画像 `topCategories` / `topTags` / `visitedSiteIds` / `favoriteSiteIds` / `searchCount`；缺身份 → `{error}` | `userId` 或 `anonId` |
 | DELETE | `/api/profile` | **重置画像**：清 `user_profiles` 行 + 该身份的 `events`（click/favorite，按独立列 `events.identity` 等值删除），返回 `{ok, profileCleared, eventsRemoved}` | 同上 |
 
-**重置语义**（[profile-service.ts `resetUserProfile`](../../apps/api/src/profile-service.ts)）：两件都清——只删画像行没用，下次搜索的 `refreshUserProfile` 会从残留事件重建。**收藏夹与搜索历史不动**（用户自己的数据，不是被推断的偏好）；同时清掉节流表条目，避免新行为延迟生效。前端入口：`/preferences`（我的偏好页）。
+**重置语义**（[profile-service.ts `resetUserProfile`](../../apps/api/src/profile-service.ts)）：两件都清——只删画像行没用，下次搜索的 `refreshUserProfile` 会从残留事件重建。**收藏夹与搜索历史不动**（用户自己的数据，不是被推断的偏好）；同时清掉节流表条目，避免新行为延迟生效。前端入口：`/me/settings#profile`（设置页个性化画像分区；原 `/preferences` 已于 2026-12-11 合并重定向）。
 
 ### 3.17 响应缓存头（onSend hook）
 

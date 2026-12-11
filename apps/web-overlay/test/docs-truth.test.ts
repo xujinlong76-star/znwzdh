@@ -138,15 +138,8 @@ describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致
   });
 });
 
-describe("B13-4 扩展 README：在线检索，不承诺离线向量", () => {
-  it("两扩展 README 无离线向量/本地 BGE 承诺", () => {
-    expect(read("extensions/chrome-extension/README.md")).not.toContain("离线向量");
-    expect(read("extensions/raycast-extension/README.md")).not.toContain("离线向量");
-    expect(read("extensions/raycast-extension/README.md")).not.toContain("本地 BGE");
-    expect(read("extensions/chrome-extension/README.md")).toContain("在线混合检索");
-    expect(read("extensions/raycast-extension/README.md")).toContain("在线语义搜索");
-  });
-});
+// B13-4（扩展 README 在线检索口径）已于 2026-12-11 随 extensions/ 整删而移除：
+// 断言对象（两扩展 README）不复存在，保留断言只会读不存在的文件。
 
 describe("B13-5 网址包已卸载：种子只剩精选站", () => {
   it("seed 注释称网址包已删除，不再称 34 个专业网址包", () => {

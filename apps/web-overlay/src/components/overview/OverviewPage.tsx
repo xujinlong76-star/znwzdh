@@ -231,7 +231,7 @@ export function OverviewPage({ data, pathname = '/me', renderLink }: OverviewPag
           title="偏好与 AI"
           subtitle="界面外观与智能找站行为"
           ctaLabel="配置偏好 →"
-          ctaHref="/preferences"
+          ctaHref="/me/settings"
           renderLink={renderLink}
         >
           <dl className="space-y-2">

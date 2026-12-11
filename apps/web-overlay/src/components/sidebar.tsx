@@ -858,7 +858,7 @@ export const Sidebar = memo(function Sidebar({
           <Tooltip>
             <TooltipTrigger asChild>
               <Link
-                href="/preferences"
+                href="/me/settings"
                 aria-label="个性化偏好设置"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

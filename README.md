@@ -112,9 +112,6 @@
 │   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，59 张业务表（docs/metrics.json tables）
 │   ├── ai/              # AI 能力：ONNX embedding、SSRF 防护、LLM、富化抓取、邮件
 │   └── mcp/             # MCP Server：47 个工具（34 read / 12 write / 1 admin，docs/metrics.json mcpTools）
-├── extensions/
-│   ├── chrome-extension/# Chrome 扩展（MV3）：omnibox 搜索、一键收录
-│   └── raycast-extension/# Raycast 扩展：全局模糊检索、Markdown 链接复制
 ├── docker/              # 生产级 Dockerfile 与多模式 Compose 编排（以此为准）
 ├── scripts/             # 工程脚本：校验、验证、上游同步、备份、SEO 等（当前值见 docs/metrics.json）
 └── docs/                # 架构文档 + wiki + ADR / 契约 / SEO（当前值见 docs/metrics.json）

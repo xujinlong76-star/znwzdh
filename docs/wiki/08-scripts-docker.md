@@ -1,41 +1,8 @@
-# 08 · 扩展、脚本与 Docker
+# 08 · 脚本与 Docker
 
-## 1. 浏览器 / Raycast 扩展
+> 浏览器 / Raycast 扩展已于 2026-12-11 下线删除（`extensions/` 产物、`/extension` 介绍页与扩展规范门禁一并移除），本篇只保留脚本与 Docker。外部客户端改走个人令牌 + REST API（见 02-api）或 MCP（见 07-mcp）。
 
-### 1.1 Chrome 扩展（`extensions/chrome-extension/`）
-
-[manifest.json](../../extensions/chrome-extension/manifest.json) —— **Manifest V3**，名称「山羊胡智能导航随身助手」
-
-| 项 | 值 |
-| --- | --- |
-| 权限 | `activeTab`、`storage`（**最小权限集**） |
-| omnibox keyword | **`nh`** —— 地址栏输入 `nh` + 空格触发极速语义搜索 |
-| background | `background.js`（service worker） |
-| action popup | `popup.html` + `popup.js` |
-| 图标 | `icons/icon{16,48,128}.png` |
-
-| 文件 | 行为 |
-| --- | --- |
-| `background.js` | `DEFAULT_API_URL = "http://127.0.0.1:8787"`；omnibox 输入 → `GET /api/search?q=...&limit=6` → 回车跳 `http://localhost:3000?q=<query>` |
-| `popup.js` | `API_BASE = "http://127.0.0.1:8787"`；**健康探测** `GET /api/health`（2s `AbortSignal.timeout`）显示中枢状态；搜索 `GET /api/search?limit=5`；**收录当前网页** `POST /api/sites` |
-| `popup.html` | UI + 「打开完整网站 →」链接到 `localhost:3000` |
-
-**能力**：地址栏 `nh` 极速语义搜索、一键收录当前网页、平替雷达直达。
-
-### 1.2 Raycast 扩展（`extensions/raycast-extension/`）
-
-[package.json](../../extensions/raycast-extension/package.json) + [src/search-navhub.tsx](../../extensions/raycast-extension/src/search-navhub.tsx)
-
-| 项 | 值 |
-| --- | --- |
-| preference `apiUrl` | 默认 `http://127.0.0.1:8787`（可配置） |
-| 检索 | `GET {apiBase}/api/search?q=...&limit=12` |
-| 结果动作 | 打开站点 / 打开 `http://localhost:3000` |
-| 前置条件 | 山羊胡后端 API 处于运行状态 |
-
-两个扩展都**直连中枢 REST API**（不经过 Web 前端代理），因此需要 CORS 放行（`NAVHUB_CORS_ORIGINS` 默认 `*`）。
-
-## 2. scripts/ 工具集
+## 1. scripts/ 工具集
 
 | 脚本 | 类型 | 用途 |
 | --- | --- | --- |
@@ -48,9 +15,9 @@
 | [pg-check.mts](../../scripts/pg-check.mts) | TS | **PostgreSQL 分档验收**：`loadConfig({mode:"standard", databaseUrl:...})` + `createContext()` 跑 17 项检查（README 报告 17/17 通过）。用法 `node --experimental-strip-types scripts/pg-check.mts`（`pnpm test:pg`） |
 | [d1-regression.mjs](../../scripts/d1-regression.mjs) | Node | **D1 缺陷回归**：起临时中枢（`127.0.0.1:8791`），提交**不含 API 创建站点**的快照，验证该站点**幸存**（不被 navigation.json 全量对齐误删） |
 
-## 3. Docker
+## 2. Docker
 
-### 3.1 两套 compose
+### 2.1 两套 compose
 
 | 文件 | 服务 | 适用 |
 | --- | --- | --- |
@@ -59,7 +26,7 @@
 
 > **为什么 compose 放在 `docker/` 而不是仓库根**：compose 的相对路径相对**文件所在目录**解析，放根目录会因路径拼接产生 `C:\Users\<user>\docker` 这类解析错误。用法：`cd docker && docker compose up -d`。
 
-### 3.2 完整版的 4 个 profile
+### 2.2 完整版的 4 个 profile
 
 | profile | 服务 | 说明 |
 | --- | --- | --- |
@@ -75,7 +42,7 @@ docker compose --profile standard up -d                  # PostgreSQL + pgvector
 NAVHUB_MCP_TOKEN=xxx docker compose --profile mcp up -d  # 追加 MCP HTTP
 ```
 
-### 3.3 服务详情
+### 2.3 服务详情
 
 | 服务 | 关键配置 |
 | --- | --- |
@@ -99,7 +66,7 @@ NAVHUB_MCP_TOKEN=xxx docker compose --profile mcp up -d  # 追加 MCP HTTP
 { "registry-mirrors": ["https://docker.m.daocloud.io", "https://docker.1ms.run"] }
 ```
 
-### 3.4 `entrypoint.sh`
+### 2.4 `entrypoint.sh`
 
 ```sh
 set -e
@@ -114,7 +81,7 @@ exec node --experimental-strip-types apps/api/src/main.ts
 - `runSeed()` 按 URL **幂等去重**，重复执行不产生副本
 - embedding 失败**不会让启动失败**（降级为关键词 + 拼音检索）
 
-### 3.5 三个 Dockerfile
+### 2.5 三个 Dockerfile
 
 | 文件 | 用途 | 要点 |
 | --- | --- | --- |
@@ -129,18 +96,14 @@ exec node --experimental-strip-types apps/api/src/main.ts
 - `next.config.js` —— 构建输出目录可覆盖
 - `src/app/api/hub/[...path]/route.ts` —— **运行时读 `NAVHUB_STORAGE_BASE_URL`**，无需 Dockerfile 额外配置
 
-### 3.6 离线部署
+### 2.6 离线部署
 
 - **embedding 模型**：首次启动下载到 `/data/models`（约 **24MB**，来自 hf-mirror）。完全离线部署把模型目录**预先挂载**到 `/data/models`
 - **种子数据**：`NAVHUB_SEED_ON_START=1`（默认开）导入 50 个真实中文站点；设为 `0` 关闭
 
-## 4. 目录速查
+## 3. 目录速查
 
 ```
-extensions/
-├── chrome-extension/      manifest.json / background.js / popup.{html,js} / icons/
-└── raycast-extension/     package.json / src/search-navhub.tsx / icon.png
-
 scripts/
 ├── run.mjs  run.ps1                  pnpm 定位器（node / powershell）
 ├── vendor-web.mjs                     拉取上游底座

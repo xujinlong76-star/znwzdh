@@ -28,16 +28,14 @@
 @source '../components/plugins/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* app 路由树：一级目录（被 .gitignore 的 apps/web/src/app/* 忽略）+ 二级特殊子树。 */
-@source '../app/{actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,pub,s,scenes,search,similar,site,sites,styles,submit,tags,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
-@source '../app/api/{admin,auth,cron,csp-report,csrf-token,extension,favicon,favicon-im,health,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/{actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,pub,s,scenes,search,similar,site,sites,styles,submit,tags,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/api/{admin,auth,cron,csp-report,csrf-token,favicon,favicon-im,health,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/videos/{player,v,feed.xml,sitemap.xml}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/admin/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* `data/` 目录名被 .gitignore 的通配规则剪枝，必须指到目录内部才能扫到 */
 @source '../app/me/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* indexnow-key.txt 路由目录同为被忽略子树，父级花括号枚举够不到，单独指到目录内部 */
 @source '../app/indexnow-key.txt/**/*.{js,ts,jsx,tsx,mdx}';
-/* extension（浏览器扩展引导页）同为被忽略子树，父级花括号枚举够不到，单独指到目录内部 */
-@source '../app/extension/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* components 子树（被 apps/web/src/components/* 忽略）。 */
 @source '../components/{admin,favorites,ai,algorithm-lab,crdt,display-mode,diy,graph,home-windows,modular,news,p2p,reader,scenes,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';

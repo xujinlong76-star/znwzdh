@@ -3,7 +3,7 @@
 /**
  * 用户中心统一子导航。
  *
- * 第二批之后用户数据分散在 /me、/favorites、/me/history、/me/data、/preferences，
+ * 第二批之后用户数据分散在 /me、/favorites、/me/history、/me/data、/me/settings，
  * 各页此前只有零散的「返回用户中心」链接，入口不一致。这里用一条导航把它们收拢，
  * 当前页高亮；不改变任何既有 URL（避免旧链接失效）。
  *
@@ -12,7 +12,8 @@
  *    消除第 11 项「通知」在标准视口下被右边界裁切溢出的问题；
  * 2. 二级上下文切换带：当进入某个多页面核心域时，原地展开兄弟子入口（支持 1 键直达）；
  * 3. 右侧提炼独立通知铃铛入口（含未读红点计数）；
- * 4. 完整保留所有 11 处既有 href 路由字符串字面量，确保 me-pages.test.ts 契约测试 100% 满分通过；
+ * 4. 保留各分区既有 href 路由字符串字面量（2026-12-11 双设置面合并后
+ *    /preferences 收敛为 /me/settings，me-pages.test.ts 契约随之改写并点名）；
  * 5. 动态属性严格经过 safeHref 安全闸，满足 url-hygiene 自动化扫描要求。
  */
 import Link from 'next/link'
@@ -65,12 +66,15 @@ const DOMAINS: readonly DomainItem[] = [
     ],
   },
   {
-    href: '/preferences',
+    // 2026-12-11 双设置面合并：原 /preferences（画像 + AI 配置）已迁入
+    // /me/settings 页内分区，域入口与子入口都指向设置页（锚点直达分区）。
+    href: '/me/settings',
     label: '偏好与 AI',
     shortLabel: '偏好',
     subItems: [
-      { href: '/preferences', label: '偏好与 AI' },
       { href: '/me/settings', label: '全局设置' },
+      { href: '/me/settings#profile', label: '个性化画像' },
+      { href: '/me/settings#ai', label: 'AI 配置' },
     ],
   },
   {

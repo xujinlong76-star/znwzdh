@@ -615,7 +615,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/preferences" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/me/settings#profile" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>

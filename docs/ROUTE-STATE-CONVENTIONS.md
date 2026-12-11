@@ -85,10 +85,10 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
      状态码」；锁文件 `collection-detail.test.ts`、`site-detail-404.test.ts`、
      `site-detail-performance.test.ts`）。
 5. **错误面收口完成（2026-11-08）**：`admin/*`、`me/*`、`algorithms`、
-   `graph`、`preferences` 共 35 条「落全局 error.tsx」的豁免**已全部删除**，
-   改由 5 个族级边界承担——`admin/error.tsx`（scope「管理台」）、
+   `graph` 共 35 条「落全局 error.tsx」的豁免**已全部删除**，
+   改由族级边界承担——`admin/error.tsx`（scope「管理台」）、
    `me/error.tsx`（scope「用户中心」）、`algorithms/error.tsx`、
-   `graph/error.tsx`、`preferences/error.tsx`。
+   `graph/error.tsx`。（原 `preferences/error.tsx` 已于 2026-12-11 随双设置面合并删除，设置页错误面由 `me/error.tsx` 覆盖。）
    实测：69 个路由目录**全部**有局部错误边界（祖先继承口径），不再有页面
    因为一次渲染异常被踢出站内外壳。
 

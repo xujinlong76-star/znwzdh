@@ -236,6 +236,12 @@ for (const rel of [
   // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
   // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
   "src/app/admin/navigation/components/IconUploader.tsx",
+  // 扩展删除（2026-12-11）：api/extension/[id] 是上游 NavSphere 的导航项更新
+  // 路由（overlay 影子曾覆写为 verifyAdminSession 版），与 api/navigation/[id]
+  // 的 PUT 重复且全仓零调用方。overlay 影子已随 /extension 一并删除，上游原版
+  // 仍 import 已不存在的 `auth` 导出（next-auth 时代），不修剪会让 vendored 树
+  // tsc 以 TS2305 失败——须进修剪清单，否则每次 vendor 都会复活（同 R58 口径）。
+  "src/app/api/extension/[id]/route.ts",
   // 依赖清理（2026-12-03）：next-auth 类型残留与零引用 registry 组件/编辑器随
   // 未用依赖一并修剪；三个 next-auth 孤儿文件不在此列（影子覆写处置，见上）。
   "src/types/next-auth.d.ts",

@@ -70,7 +70,8 @@ const FROM_SITEMAP = Boolean(argv['from-sitemap'])
 const TAG_MIN = Number(argv['tag-min'] ?? 2)
 
 /** robots.ts 里显式 disallow 的路径，不参与链接图（爬虫也拿不到） */
-const DISALLOWED = [/^\/admin(\/|$)/, /^\/api\//, /^\/preferences(\/|$)/, /^\/favorites(\/|$)/, /^\/s(\/|$)/]
+// 2026-12-11 双设置面合并：/preferences 已重定向到 /me/settings，私密设置页改按新路径排除。
+const DISALLOWED = [/^\/admin(\/|$)/, /^\/api\//, /^\/me\/settings(\/|$)/, /^\/favorites(\/|$)/, /^\/s(\/|$)/]
 /** 静态资源与非页面路径 */
 const SKIP_EXT = /\.(png|jpe?g|webp|svg|ico|css|js|mjs|json|xml|txt|woff2?|ttf|map)$/i
 

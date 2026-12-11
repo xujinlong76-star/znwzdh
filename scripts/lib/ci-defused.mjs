@@ -330,7 +330,6 @@ export const DEFUSED_GATES = [
       // 不登记就等于「配置漂移静默撤防」——正是评审要点名的问题。
       { id: "gate-config-parity", label: "check-web-config-parity（四条构建路径配置同源）" },
       { id: "gate-upstream-ref", label: "check-upstream-ref（上游 ref 存在）" },
-      { id: "gate-extensions", label: "check-extensions（扩展清单 schema）" },
     ],
   },
   {

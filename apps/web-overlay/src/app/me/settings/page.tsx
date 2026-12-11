@@ -9,7 +9,7 @@ import { MeSettingsViewLazy } from './me-settings-view-lazy'
  */
 export const metadata: Metadata = {
   title: '设置 · 用户中心',
-  description: '默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关。',
+  description: '默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关，及个性化画像与 AI 配置。',
 }
 
 // 设置页：渲染设置视图（懒加载）。

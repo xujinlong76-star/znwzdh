@@ -24,7 +24,7 @@ function navItem(key: PrimaryNavItem['key']): PrimaryNavItem {
 describe('normalizePathname', () => {
   it.each([
     ['/me/growth?tab=season#top', '/me/growth'],
-    ['/preferences#ai-search', '/preferences'],
+    ['/me/settings#ai', '/me/settings'],
     ['/favorites?group=dev&sort=recent', '/favorites'],
   ])('剥离 query 与 hash：%s → %s', (raw, expected) => {
     expect(normalizePathname(raw)).toBe(expected)
@@ -63,7 +63,9 @@ describe('isPrimaryNavActive', () => {
     expect(isPrimaryNavActive(navItem('growth'), '/me/growth/achievements')).toBe(true)
     expect(isPrimaryNavActive(navItem('favorites'), '/favorites')).toBe(true)
     expect(isPrimaryNavActive(navItem('favorites'), '/favorites/group/12?view=grid')).toBe(true)
-    expect(isPrimaryNavActive(navItem('preferences'), '/preferences/ai#model')).toBe(true)
+    // 2026-12-11 双设置面合并：preferences 域落在 /me/settings，锚点与嵌套子路径都算激活
+    expect(isPrimaryNavActive(navItem('preferences'), '/me/settings#profile')).toBe(true)
+    expect(isPrimaryNavActive(navItem('preferences'), '/me/settings/advanced#model')).toBe(true)
   })
 
   it('防止相似前缀误匹配', () => {
@@ -82,8 +84,8 @@ describe('resolveActiveNavKey', () => {
     ['/favorites/uncategorized', 'favorites'],
     ['/me/plugins', 'plugins'],
     ['/me/plugins/market', 'plugins'],
-    ['/preferences', 'preferences'],
-    ['/preferences#appearance', 'preferences'],
+    ['/me/settings', 'preferences'],
+    ['/me/settings#ai', 'preferences'],
     ['/me/account', 'account'],
     ['/me/account/security', 'account'],
     ['/', null],

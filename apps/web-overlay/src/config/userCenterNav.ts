@@ -33,7 +33,10 @@ export const USER_CENTER_NAV_ITEMS: readonly PrimaryNavItem[] = [
   { key: 'growth', label: '成长与任务', href: '/me/growth' },
   { key: 'favorites', label: '内容与收藏', href: '/favorites' },
   { key: 'plugins', label: '扩展与工作台', href: '/me/plugins' },
-  { key: 'preferences', label: '偏好与 AI', href: '/preferences' },
+  // 2026-12-11 双设置面合并：偏好与 AI 落在 /me/settings（画像/AI 分区在页内），
+  // /preferences 已删除并由 next.config 配置层永久重定向过来；key 沿用 preferences，
+  // 避免 PrimaryNavKey 的消费方（壳层/巡检脚本）跟着改名。
+  { key: 'preferences', label: '偏好与 AI', href: '/me/settings' },
   { key: 'account', label: '安全与数据', href: '/me/account' },
 ]
 

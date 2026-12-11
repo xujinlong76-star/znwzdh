@@ -77,7 +77,7 @@ docker compose --profile standard up -d                  # PostgreSQL + pgvector
 NAVHUB_MCP_TOKEN=xxx docker compose --profile mcp up -d  # 追加 MCP HTTP
 ```
 
-根目录保留了一份历史简版 `docker-compose.yml`（已标记 Deprecated，请统一使用 `docker/docker-compose.yml`）。详细配置见 [08-extensions-scripts-docker.md](./08-extensions-scripts-docker.md)。
+根目录保留了一份历史简版 `docker-compose.yml`（已标记 Deprecated，请统一使用 `docker/docker-compose.yml`）。详细配置见 [08-scripts-docker.md](./08-scripts-docker.md)。
 
 ## 4. MCP 接入
 

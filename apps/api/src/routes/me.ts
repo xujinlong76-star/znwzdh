@@ -1282,7 +1282,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   /* --------------------- 用户级 API 令牌（T20） --------------------- */
 
   /**
-   * 自建个人令牌：扩展 / Raycast / MCP 等外部客户端第一次可以持「自己的」凭据
+   * 自建个人令牌：MCP 与自建脚本等外部客户端第一次可以持「自己的」凭据
    * 读写（默认只读；创建时显式勾选可获 write）自己的用户域数据——收藏/历史/画像/金库在路由层把 owner
    * 令牌解析为该用户身份（requestIdentityOf），自称头不可能覆盖真实凭据。
    * 明文只在创建响应里出现一次，库里只有 sha256。

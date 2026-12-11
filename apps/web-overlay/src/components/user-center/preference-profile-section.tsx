@@ -1,21 +1,19 @@
 'use client'
 
 /**
- * 「我的偏好」——个性化画像的终端用户视图。
+ * 「个性化画像 + AI 配置」设置分区（原 /preferences 页内容）。
  *
- * 系统据行为（点击/收藏/搜索）聚合出偏好并用于搜索重排；
- * 这里把它**显式呈现**给用户：看得见才谈得上信任与可控。
- *
- * 关键交互：
- *  - 展示 topCategories / topTags / visitedSiteIds（画像里被用于排序的部分）
- *  - 重置画像 = 清 user_profiles + 该身份的行为事件（收藏与搜索历史**不动**——
- *    它们是用户自己的数据，不是被推断的偏好）
+ * 2026-12-11 双设置面合并：/preferences 独立页删除（配置层重定向到
+ * /me/settings），本分区把它的两块内容迁入设置页——
+ *  - 个性化画像：系统据行为（点击/收藏/搜索）聚合的偏好显式呈现，
+ *    可重置（清 user_profiles + 该身份行为事件；收藏与搜索历史不动）；
+ *  - AI 配置：个人模型与密钥（UserLlmConfigCard）+ 用量（LlmUsageCard）。
+ * 存储与接口不变：画像仍走 /api/profile，AI 卡仍走各自原有存储，
+ * 用户已存偏好不因合并丢失。看得见才谈得上信任与可控。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Container } from '@/components/ui/container'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { hubGet, hubSend, type HubSite,
@@ -27,10 +25,9 @@ import {
   profileDegradeNotice,
   profileViewState,
 } from '@/lib/profile-view'
-import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot, Settings2 } from 'lucide-react'
+import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot } from 'lucide-react'
 import { UserLlmConfigCard } from '@/components/ai/user-llm-config-card'
 import { LlmUsageCard } from '@/components/ai/llm-usage-card'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { EmptyState } from '@/components/ui/empty-state'
 
 interface Profile {
@@ -85,11 +82,11 @@ async function loadSiteTitles(
 }
 
 /**
- * 偏好画像页：展示用户画像（常访分类/站点），可重置画像。
+ * 个性化画像分区：展示用户画像（常访分类/站点），可重置画像。
  *
  * 数据来源：/api/profile（画像）+ loadCategoryTitles/loadSiteTitles（标题补全）。
  */
-export default function PreferencesPage() {
+export function PreferenceProfileSection() {
   const { toast } = useToast()
   const [identity, setIdentity] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -206,29 +203,24 @@ export default function PreferencesPage() {
   const degrade = loadError === null ? null : profileDegradeNotice(loadError)
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <CenterPageHeader
-        title="我的偏好"
-        icon={Sparkles}
-        eyebrow="个性化偏好"
-        description="搜索会根据你的浏览与收藏做轻量个性化重排。这里是系统据你的行为推断出的内容——看得见，才可以控制。"
-        actions={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
-              <Link href="/me">
-                <Settings2 className="mr-2 h-4 w-4" />
-                全局导航与隐私设置
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
-              <Link href="/me/history">
-                <History className="mr-2 h-4 w-4" />
-                管理搜索历史
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+    <section id="profile" aria-label="个性化画像" className="scroll-mt-24 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            个性化画像
+          </h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            搜索会根据你的浏览与收藏做轻量个性化重排。这里是系统据你的行为推断出的内容——看得见，才可以控制。
+          </p>
+        </div>
+        <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
+          <Link href="/me/history">
+            <History className="mr-2 h-4 w-4" />
+            管理搜索历史
+          </Link>
+        </Button>
+      </div>
 
       {view === 'loading' ? (
         <div aria-busy="true" aria-live="polite" aria-label="正在加载偏好" className="space-y-4">
@@ -305,7 +297,7 @@ export default function PreferencesPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <section className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 transition-colors hover:border-primary/40 sm:p-5">
-              <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
+              <h3 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                 <span className="flex min-w-0 items-center gap-2">
                   <FolderOpen className="h-4 w-4 shrink-0 text-primary" />
                   常浏览的类目
@@ -313,7 +305,7 @@ export default function PreferencesPage() {
                 <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
                   {profile!.topCategories.length} 个
                 </span>
-              </h2>
+              </h3>
               <div className="flex flex-wrap gap-2">
                 {profile!.topCategories.map((c) => (
                   <span
@@ -331,7 +323,7 @@ export default function PreferencesPage() {
             </section>
 
             <section className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 transition-colors hover:border-primary/40 sm:p-5">
-              <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
+              <h3 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                 <span className="flex min-w-0 items-center gap-2">
                   <Tag className="h-4 w-4 shrink-0 text-primary" />
                   关注的标签
@@ -339,7 +331,7 @@ export default function PreferencesPage() {
                 <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
                   {profile!.topTags.length} 个
                 </span>
-              </h2>
+              </h3>
               <div className="flex flex-wrap gap-2">
                 {profile!.topTags.map((t) => (
                   <span
@@ -367,7 +359,7 @@ export default function PreferencesPage() {
                   })
                 return (
                   <>
-                    <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
+                    <h3 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                       <span className="flex min-w-0 items-center gap-2">
                         <History className="h-4 w-4 shrink-0 text-primary" />
                         最近访问过的站点
@@ -375,7 +367,7 @@ export default function PreferencesPage() {
                       <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
                         {resolvedVisited.length} 个
                       </span>
-                    </h2>
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       {resolvedVisited.length > 0 ? (
                         resolvedVisited.map((item) => (
@@ -402,10 +394,10 @@ export default function PreferencesPage() {
             </section>
 
             <section className="min-w-0 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-4 sm:col-span-2 sm:p-5">
-              <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-destructive-text">
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-destructive-text">
                 <ShieldAlert className="h-4 w-4" />
                 重置画像
-              </h2>
+              </h3>
               <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
                 清除以上偏好与相关行为记录。搜索结果将恢复为纯相关性排序。
                 <strong className="text-foreground"> 收藏夹与搜索历史不会被删除</strong>——那是你主动保存的数据。
@@ -424,21 +416,27 @@ export default function PreferencesPage() {
           </div>
         </div>
       )}
+    </section>
+  )
+}
 
-      <section className="space-y-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <Bot className="h-4 w-4 text-primary" />
-            AI 与扩展
-          </h2>
-          <p className="text-xs text-muted-foreground">模型与密钥配置，只影响本机的增强能力。</p>
-        </div>
-        <UserLlmConfigCard />
-        {/* T21：额度常态可见——此前只有撞上 429 才知道还剩多少 */}
-        <LlmUsageCard />
-      </section>
-
-      <Footer />
-    </Container>
+/**
+ * AI 配置分区：个人模型与密钥 + 用量（原 /preferences 页「AI 与扩展」块，
+ * 浏览器扩展已下线，分区只保留 AI 两卡，存储不变）。
+ */
+export function AiSettingsSection() {
+  return (
+    <section id="ai" aria-label="AI 配置" className="scroll-mt-24 space-y-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <Bot className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          AI 配置
+        </h2>
+        <p className="text-xs text-muted-foreground">模型与密钥配置，只影响本机的增强能力。</p>
+      </div>
+      <UserLlmConfigCard />
+      {/* T21：额度常态可见——此前只有撞上 429 才知道还剩多少 */}
+      <LlmUsageCard />
+    </section>
   )
 }

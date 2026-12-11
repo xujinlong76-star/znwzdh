@@ -760,9 +760,6 @@ jobs:
       # Dockerfile.web 与 .slim 都直接调用 vendor 脚本，不再各自复制 ref / 下载 / overlay 逻辑。
       - run: node scripts/check-upstream-ref.mjs
         id: gate-upstream-ref
-      # 验证浏览器扩展 (Chrome Manifest V3) 与桌面扩展 (Raycast) 的规范与文件完整性
-      - run: node scripts/check-extensions.mjs
-        id: gate-extensions
       # 撤防账：这个作业的门禁排成的一列，默认条件下最前面任何一道红
       # 都会把后面几道整步跳过——「overlay 与镜像同源」这种历史反复出事的判定
       # 一旦静默 skip，作业结论里根本看不出来。

@@ -75,8 +75,9 @@ describe('身份就绪：事件是唯一信号', () => {
     expect(mountSync).not.toContain('getIdentity()')
   })
 
-  it('偏好页批量解析站点标题，不再逐个请求失效 id', () => {
-    const page = overlaySource('src/app/preferences/page.tsx')
+  it('画像分区批量解析站点标题，不再逐个请求失效 id', () => {
+    // 2026-12-11 双设置面合并：原 /preferences 页面逻辑迁入设置页分区组件。
+    const page = overlaySource('src/components/user-center/preference-profile-section.tsx')
     expect(page).toContain("query.append('ids', id)")
     expect(page).toContain("hubGet<HubSite[]>('/api/sites?'")
     expect(page).not.toContain("'/api/sites/' + encodeURIComponent(id)")

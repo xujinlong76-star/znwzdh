@@ -8,7 +8,7 @@
  * 4. 协作式限时退出（run.shouldStop()）与顺延。
  */
 
-import { auditPageHealth, BOT_BLOCKED_ERROR_PREFIX, classifyCorporateTerminalRedirect, classifyProbeStatus } from "@navhub/core";
+import { auditPageHealth, BOT_BLOCKED_ERROR_PREFIX, classifyCorporateTerminalRedirect, classifyProbeStatus, classifyShutdownRedirect } from "@navhub/core";
 import type { DnsResolverLike } from "@navhub/ai";
 import type { AppContext } from "../../context.ts";
 import {
@@ -310,6 +310,16 @@ export async function handleHealthCheck(
           if (corporate) {
             healthy = false;
             reason = corporate.reason;
+          }
+        }
+
+        // A-15：重定向终点是停服公告页时，终点 200 只是一纸讣告（Sora 案例），
+        // 不得判健康——记未证实进连续失败链与治愈提案，人工确认下架/更新。
+        if (healthy && res.body) {
+          const shutdown = classifyShutdownRedirect(site.url, res.finalUrl, res.body, res.status);
+          if (shutdown) {
+            healthy = false;
+            reason = shutdown.reason;
           }
         }
 

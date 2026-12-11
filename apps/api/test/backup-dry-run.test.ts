@@ -120,7 +120,15 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.dryRun).toBeUndefined();
-    expect(body.restored).toEqual({ categories: 2, sites: 1 });
+    // P1-5 线B：restored 新增 domains 域计数（本包无扩展域，全 0）
+    expect(body.restored).toEqual({
+      categories: 2, sites: 1,
+      domains: {
+        relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
+        plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
+        skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
+      },
+    });
 
     const cats = await ctx.repo.listCategories();
     expect(cats.filter((c) => c.title.startsWith("预演分类")).length).toBe(2);
@@ -143,7 +151,8 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.dryRun).toBe(true);
-    expect(body.wouldRestore).toEqual({ categories: 0, sites: 0 });
+    // P1-5 线B：wouldRestore 新增扩展域计数（本包无扩展域，全 0）
+    expect(body.wouldRestore).toEqual({ categories: 0, sites: 0, relations: 0, collections: 0, plugins: 0, systemStates: 0 });
   });
 
   it("dryRun=false 走 query（JSON 字符串体）才会真写", async () => {
@@ -164,7 +173,8 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
     });
     expect(preview.statusCode).toBe(200);
     expect(preview.json().dryRun).toBe(true);
-    expect(preview.json().wouldRestore).toEqual({ categories: 1, sites: 1 });
+    // P1-5 线B：wouldRestore 新增扩展域计数（本包无扩展域，全 0）
+    expect(preview.json().wouldRestore).toEqual({ categories: 1, sites: 1, relations: 0, collections: 0, plugins: 0, systemStates: 0 });
 
     const applied = await app.inject({
       method: "POST",
@@ -173,7 +183,15 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
       payload: jsonBody,
     });
     expect(applied.statusCode).toBe(200);
-    expect(applied.json().restored).toEqual({ categories: 1, sites: 1 });
+    // P1-5 线B：restored 新增 domains 域计数（本包无扩展域，全 0）
+    expect(applied.json().restored).toEqual({
+      categories: 1, sites: 1,
+      domains: {
+        relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
+        plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
+        skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
+      },
+    });
   });
 
   it("空库恢复：未知分类 ID 落到本次恢复的第一条分类（与旧事务口径一致）", async () => {
@@ -198,7 +216,8 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
         },
       });
       // 第一次只预演：空库下预演数字必须与随后真写一致
-      expect(res.json().wouldRestore).toEqual({ categories: 1, sites: 1 });
+      // P1-5 线B：wouldRestore 新增扩展域计数（本包无扩展域，全 0）
+      expect(res.json().wouldRestore).toEqual({ categories: 1, sites: 1, relations: 0, collections: 0, plugins: 0, systemStates: 0 });
 
       const applied = await freshApp.inject({
         method: "POST",
@@ -211,7 +230,15 @@ describe("冷备恢复预演（dryRun 默认 true）", () => {
           ],
         },
       });
-      expect(applied.json().restored).toEqual({ categories: 1, sites: 1 });
+      // P1-5 线B：restored 新增 domains 域计数（本包无扩展域，全 0）
+      expect(applied.json().restored).toEqual({
+        categories: 1, sites: 1,
+        domains: {
+          relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
+          plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
+          skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
+        },
+      });
       const site = await freshCtx.repo.findSiteByUrl("https://dry-empty.example.com");
       expect(site?.categoryId).toBe("cat-empty-1");
     } finally {

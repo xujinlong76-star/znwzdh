@@ -1,3 +1,6 @@
+'use client'
+
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { NewsItemCard } from './news-item-card'
 import type { NewsCardModel } from './news-feed'
@@ -75,7 +78,24 @@ export function NewsStream({ state, emptyHref = '/', now, className }: NewsStrea
 
 /** ready 态：新鲜条目正常渲染；过期条目单独分区 + 顶部横幅，绝不混进新鲜流。 */
 function NewsStreamReady({ items, now }: { items: readonly NewsCardModel[]; now?: number }) {
-  const at = now ?? Date.now()
+  // 新鲜度依赖当前时刻：渲染期读 Date.now() 会被 Next 预渲染拒绝（unstable value）。
+  // 未注入 now 时首帧先按原顺序渲染（卡片显绝对时间），挂载后再分区；注入 now（测试）保持确定性。
+  const [mountedNow, setMountedNow] = useState<number | undefined>(now)
+  useEffect(() => {
+    setMountedNow(now ?? Date.now())
+  }, [now])
+
+  if (mountedNow == null) {
+    return (
+      <div className="space-y-3">
+        {items.map((item) => (
+          <NewsItemCard key={item.id} item={item} />
+        ))}
+      </div>
+    )
+  }
+
+  const at = mountedNow
   const { fresh, stale } = splitNewsByFreshness(items, at)
   return (
     <div className="space-y-3">

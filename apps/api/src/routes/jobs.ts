@@ -30,6 +30,47 @@ import {
   setupSseStream,
 } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
+import { PLUGIN_AUDIT_KIND } from "../audit-queue-service.ts";
+import { isPluginVisibleToCaller } from "./plugin-presentation.ts";
+
+/**
+ * plugin_audit 任务的逐包可见性（第 34 轮 F5 通用面补门）：
+ * 通用任务面（列表/详情/取消/重试/事件流）此前对 plugin_audit 任务
+ * 毫无门禁，绕过了 url-health 专用面的逐包可见性。口径与专用面
+ * 一致：所属包缺失或对调用方不可见 → 按「任务不存在」处理。
+ */
+function safeParseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+async function pluginAuditJobVisible(
+  ctx: AppContext,
+  req: Parameters<typeof isPluginVisibleToCaller>[1],
+  job: { kind: string; payload?: unknown },
+): Promise<boolean> {
+  if (job.kind !== PLUGIN_AUDIT_KIND) return true;
+  const payload =
+    typeof job.payload === "string"
+      ? (() => {
+          try {
+            return JSON.parse(job.payload) as unknown;
+          } catch {
+            return null;
+          }
+        })()
+      : job.payload;
+  const slug =
+    payload && typeof payload === "object" && typeof (payload as { slug?: unknown }).slug === "string"
+      ? (payload as { slug: string }).slug
+      : "";
+  if (!slug) return false;
+  const plugin = await ctx.repo.getPluginBySlug(slug);
+  return Boolean(plugin && isPluginVisibleToCaller(ctx, req, plugin));
+}
 
 // 注册任务路由：任务 CRUD / 取消 / 重试 / 剪枝、通知投递与 SSE 事件流
 export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -90,6 +131,15 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       const payload = validateJobPayload(parsed.data.kind, parsed.data.payload);
       if (!payload.ok) {
         return badRequest(reply, "任务参数无效", payload.issues);
+      }
+      // plugin_audit 只有一个合法入队口（第 34 轮 F5）：通用面接受任意
+      // payload（含 results/progress 伪造面）且无逐包可见性门禁与去重，
+      // 拒绝并指路专用面（服务端组装 payload + 可见性门禁 + 幂等去重）。
+      if (parsed.data.kind === PLUGIN_AUDIT_KIND) {
+        return badRequest(
+          reply,
+          "插件体检任务请走 POST /api/plugins/url-health/jobs（带逐包可见性门禁与去重）",
+        );
       }
 
       /**
@@ -160,13 +210,44 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
     const rows = await ctx.repo.listJobs(q.status, limit + 1, offset, { cursor });
-    const items = rows.slice(0, limit);
+    // plugin_audit 任务按逐包可见性过滤（第 34 轮 F5）：不可见包的体检
+    // 任务（含完整 URL 清单）不进通用列表。批量取插件建 Map 避免 N+1；
+    // 分页游标仍按原始行推进（nextOffset 基于 offset+items.length 的
+    // 原始口径），过滤只影响本页可见行数，不改变翻页终止条件。
+    const auditSlugs = [
+      ...new Set(
+        rows
+          .filter((j) => j.kind === PLUGIN_AUDIT_KIND)
+          .map((j) => {
+            const p = typeof j.payload === "string" ? safeParseJson(j.payload) : j.payload;
+            return p && typeof p === "object" && typeof (p as { slug?: unknown }).slug === "string"
+              ? (p as { slug: string }).slug
+              : "";
+          })
+          .filter(Boolean),
+      ),
+    ];
+    const auditPlugins =
+      auditSlugs.length > 0
+        ? new Map((await ctx.repo.getPluginsBySlugs(auditSlugs)).map((p) => [p.slug, p]))
+        : new Map();
+    const visibleRows = rows.filter((j) => {
+      if (j.kind !== PLUGIN_AUDIT_KIND) return true;
+      const p = typeof j.payload === "string" ? safeParseJson(j.payload) : j.payload;
+      const slug =
+        p && typeof p === "object" && typeof (p as { slug?: unknown }).slug === "string"
+          ? (p as { slug: string }).slug
+          : "";
+      const plugin = slug ? auditPlugins.get(slug) : undefined;
+      return Boolean(plugin && isPluginVisibleToCaller(ctx, req, plugin));
+    });
+    const items = visibleRows.slice(0, limit);
     const hasMore = rows.length > limit;
     // 有余行就给 nextCursor（offset 页也给，客户端可以从第 1 页直接切到游标翻页）。
-    const last = hasMore ? items[items.length - 1] : undefined;
+    const last = hasMore ? rows[limit - 1] : undefined;
     return {
       items,
-      nextOffset: offset + items.length,
+      nextOffset: offset + Math.min(limit, rows.length),
       hasMore,
       nextCursor: last ? encodeKeysetCursor(jobKeysetValues(last)) : null,
     };
@@ -179,6 +260,10 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const { id } = req.params as { id: string };
     const job = await ctx.repo.getJob(id);
     if (!job) {
+      return notFound(reply, "任务不存在");
+    }
+    // plugin_audit 逐包可见性（第 34 轮 F5）：不可见按不存在，不泄漏 URL 清单
+    if (!(await pluginAuditJobVisible(ctx, req, job))) {
       return notFound(reply, "任务不存在");
     }
     return job;
@@ -201,6 +286,11 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const { id } = req.params as { id: string };
     const job = await ctx.repo.getJob(id);
     if (!job) {
+      return notFound(reply, "任务不存在");
+    }
+    // plugin_audit 逐包可见性先于 scope 提级（第 34 轮 F5）：不可见按
+    // 不存在，避免 403/404 差异泄漏他人任务存在性。
+    if (!(await pluginAuditJobVisible(ctx, req, job))) {
       return notFound(reply, "任务不存在");
     }
     // 路由静态 scope 只保证 write；破坏性任务必须按库里真实 kind/payload 再次提级，
@@ -270,6 +360,10 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const { id } = req.params as { id: string };
     const job = await ctx.repo.getJob(id);
     if (!job) {
+      return notFound(reply, "任务不存在");
+    }
+    // plugin_audit 逐包可见性先于 scope 提级（第 34 轮 F5，与取消同口径）
+    if (!(await pluginAuditJobVisible(ctx, req, job))) {
       return notFound(reply, "任务不存在");
     }
     // 重试等于再次允许执行原 payload，不能复用入队时已通过的权限结论；
@@ -381,6 +475,12 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
    */
   app.get("/api/jobs/:id/events", { config: { scope: "read" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    // plugin_audit 逐包可见性（第 34 轮 F5）：不可见任务不开事件流，
+    // 避免借流确认任务存在与状态变化。
+    const job = await ctx.repo.getJob(id);
+    if (job && !(await pluginAuditJobVisible(ctx, req, job))) {
+      return notFound(reply, "任务不存在");
+    }
     setupSseStream(reply);
     reply.raw.write(": connected\n\n");
 

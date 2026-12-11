@@ -223,6 +223,7 @@ const PRICING_VALUE_LABELS: Record<string, string> = {
   paid: '商业付费',
   open_source: '开源免费',
   unknown: '未标注',
+  __missing: '未标注',
 }
 
 /**
@@ -250,7 +251,12 @@ export function describeSelectedFacets(facets: Record<string, string[]>): Select
   for (const [key, values] of Object.entries(facets)) {
     const keyLabel = FACET_KEY_LABELS[key] ?? key
     for (const value of values ?? []) {
-      const valueLabel = key === 'pricing' ? (PRICING_VALUE_LABELS[value] ?? value) : value
+      const valueLabel =
+        value === '__missing' || value === 'unknown'
+          ? '未标注'
+          : key === 'pricing'
+            ? (PRICING_VALUE_LABELS[value] ?? value)
+            : value
       out.push({ key, keyLabel, value, valueLabel })
     }
   }
@@ -287,7 +293,10 @@ export function inferredConditionLabels(input: {
   if (input.inferredTag) out.push(`标签「${input.inferredTag}」`)
   if (input.inferredCategory) out.push(`分类「${input.inferredCategory}」`)
   for (const [key, values] of Object.entries(input.inferredFacets ?? {})) {
-    if (values.length > 0) out.push(`${FACET_KEY_LABELS[key] ?? key}「${values.join(' / ')}」`)
+    if (values.length > 0) {
+      const labels = values.map((v) => (v === '__missing' || v === 'unknown' ? '未标注' : v))
+      out.push(`${FACET_KEY_LABELS[key] ?? key}「${labels.join(' / ')}」`)
+    }
   }
   return out
 }

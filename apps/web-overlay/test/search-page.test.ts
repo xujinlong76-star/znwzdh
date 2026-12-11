@@ -90,7 +90,11 @@ describe('/search 的 URL 状态', () => {
 
   it('offset 上限与中枢 zod 契约同值（改一处必须改另一处）', () => {
     const api = repoFile('apps/api/src/routes/search.ts')
-    expect(api).toContain(`offset: z.coerce.number().int().min(0).max(${SEARCH_MAX_OFFSET})`)
+    // A-09 后中枢契约分两层：zod 硬上限 10000（浏览模式深翻页），
+    // 关键词检索仍由 superRefine 夹在 SEARCH_MAX_OFFSET=1000。
+    expect(api).toContain('offset: z.coerce.number().int().min(0).max(10000)')
+    expect(api).toContain(`if (offset <= ${SEARCH_MAX_OFFSET}) return;`)
+    expect(api).toContain(`message: "关键词检索 offset 上限 ${SEARCH_MAX_OFFSET}"`)
   })
 
   it('查询词上限与 core 常量同值（web 不依赖 core，只能同构一份）', () => {
@@ -286,6 +290,9 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
     expect(facets.pricing).toEqual(['open_source'])
     expect(facets.platform).toEqual(['web', 'linux'])
     expect(facets.form).toEqual(['self_hosted', 'saas'])
+    expect(normalizeSearchFacets({ f_platform: '__missing' })).toEqual({
+      platform: ['__missing'],
+    })
     // 受控词表的值是 ASCII 标识符；中文值非法 → 全被丢弃 → 整个键不出现（不留空数组）
     expect(facets.language).toBeUndefined()
     expect(Object.keys(facets)).not.toContain('bad key')
@@ -370,6 +377,13 @@ describe('U-210：已选分面 chips 不依赖 /api/facets 分布', () => {
     expect(describeSelectedFacets({ platform: ['web', 'linux'] })).toEqual([
       { key: 'platform', keyLabel: '平台', value: 'web', valueLabel: 'web' },
       { key: 'platform', keyLabel: '平台', value: 'linux', valueLabel: 'linux' },
+    ])
+  })
+
+  it('A-13：未标注哨兵在任意轴都显示为「未标注」，不裸露 __missing', () => {
+    expect(describeSelectedFacets({ platform: ['__missing'], pricing: ['unknown'] })).toEqual([
+      { key: 'platform', keyLabel: '平台', value: '__missing', valueLabel: '未标注' },
+      { key: 'pricing', keyLabel: '付费模式', value: 'unknown', valueLabel: '未标注' },
     ])
   })
 

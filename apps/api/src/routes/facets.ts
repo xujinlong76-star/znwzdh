@@ -21,8 +21,17 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     { config: { scope: "public", cache: { maxAge: 60, etag: true } } },
     async (req) => {
       const q = (req.query ?? {}) as Record<string, string>;
-      const categoryId = q.categoryId?.trim() || undefined;
+      const rawCategoryId = q.categoryId?.trim() || undefined;
       const tag = q.tag?.trim() || undefined;
+
+      // A-13：Web 搜索页传的是分类 slug（URL 状态），仓储层按真实
+      // category_id 统计。此前 slug 直达 SQL 导致分类作用域计数恒 0；
+      // 这里与 /api/search 同口径解析 slug→id，未知值保留原样得零计数。
+      const category = rawCategoryId
+        ? (await ctx.repo.getCategory(rawCategoryId)) ??
+          (await ctx.repo.getCategoryBySlug(rawCategoryId))
+        : null;
+      const categoryId = category?.id ?? rawCategoryId;
 
       const summary = await ctx.repo.listFacetsSummary({ categoryId, tag });
       return {

@@ -7,6 +7,7 @@
  * 是自动推导回填语义（只填空缺、绝不覆盖人工值）。
  */
 import { randomUUID } from "node:crypto";
+import { isFacetMissingSentinel } from "@navhub/core";
 import type { Repository } from "../repository.ts";
 import { slugify } from "./dialect.ts";
 
@@ -68,8 +69,10 @@ export async function setSiteFacets(
       const key = rawKey.trim().toLowerCase();
       if (!key) continue;
       const values = Array.isArray(rawVals)
-        ? rawVals.map((v) => String(v).trim().toLowerCase()).filter(Boolean)
-        : typeof rawVals === "string" && rawVals.trim()
+        ? rawVals
+            .map((v) => String(v).trim().toLowerCase())
+            .filter((v) => Boolean(v) && !isFacetMissingSentinel(v))
+        : typeof rawVals === "string" && rawVals.trim() && !isFacetMissingSentinel(rawVals)
           ? [rawVals.trim().toLowerCase()]
           : [];
       const deduped = [...new Set(values)];
@@ -100,7 +103,7 @@ export async function fillSiteFacetIfAbsent(
 ): Promise<void> {
   const key = facetKey.trim().toLowerCase();
   const val = facetValue.trim().toLowerCase();
-  if (!key || !val) return;
+  if (!key || !val || isFacetMissingSentinel(val)) return;
   await repo.run(
     `INSERT INTO site_facets (site_id, facet_key, facet_value)
      SELECT ?, ?, ? WHERE NOT EXISTS (
@@ -120,6 +123,7 @@ export async function getSiteFacets(repo: Repository, siteId: string): Promise<R
   for (const r of rows as Array<{ facet_key: string; facet_value: string }>) {
     const k = String(r.facet_key);
     const v = String(r.facet_value);
+    if (isFacetMissingSentinel(v)) continue;
     if (!out[k]) out[k] = [];
     out[k].push(v);
   }

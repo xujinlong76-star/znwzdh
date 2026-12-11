@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONTROLLED_FACETS,
+  FACET_MISSING_VALUE,
   getFacetDefinition,
   getFacetOptionLabel,
   normalizeFacets,
@@ -55,6 +56,11 @@ describe("getFacetOptionLabel", () => {
     expect(getFacetOptionLabel("nope", "free")).toBe("free");
     expect(getFacetOptionLabel("pricing", "mystery")).toBe("mystery");
   });
+
+  it("A-13：未标注哨兵在任意分面都显示为「未标注」", () => {
+    expect(getFacetOptionLabel("platform", FACET_MISSING_VALUE)).toBe("未标注");
+    expect(getFacetOptionLabel("pricing", "unknown")).toBe("未标注");
+  });
 });
 
 describe("normalizeFacets", () => {
@@ -72,6 +78,16 @@ describe("normalizeFacets", () => {
     expect(normalizeFacets(undefined)).toEqual({});
     expect(normalizeFacets("pricing")).toEqual({});
     expect(normalizeFacets([])).toEqual({});
+  });
+
+  it("A-13：写入归一化剥离未标注哨兵（缺失由无行表达，不落库）", () => {
+    expect(
+      normalizeFacets({
+        pricing: [FACET_MISSING_VALUE, "free"],
+        platform: [FACET_MISSING_VALUE],
+        scene: ["unknown"],
+      }),
+    ).toEqual({ pricing: ["free"], scene: ["unknown"] });
   });
 
   it("fallbackWorkspaces：scene 未传入时注入，已传入时不覆盖", () => {

@@ -39,7 +39,30 @@ export interface FacetGroupSummary {
   label: string;
   labelEn?: string | undefined;
   description?: string | undefined;
+  multiselect?: boolean;
   options: FacetOptionCount[];
+}
+
+/**
+ * A-13 未标注桶：查询哨兵，永不落库。站点在某分面下「没有 site_facets 行」
+ * 或显式标了 unknown，都归入这个桶；计数时补齐覆盖缺口，过滤时查
+ * NOT EXISTS / unknown 并集。这样分面计数能对齐站点总数，而不是只报
+ * 已标注子集（实测 4574/6640，2066 站无分面行时合计对不上）。
+ */
+export const FACET_MISSING_VALUE = "__missing";
+export const FACET_MISSING_LABEL = "未标注";
+export const FACET_MISSING_LABEL_EN = "Not labeled";
+export const FACET_UNKNOWN_VALUE = "unknown";
+
+/** 写入侧哨兵判断：只有 __missing 永不落库，显式 unknown 是真实标注值。 */
+export function isFacetMissingSentinel(value: string): boolean {
+  return value.trim().toLowerCase() === FACET_MISSING_VALUE;
+}
+
+/** 查询/计数侧未标注桶判断：哨兵与显式 unknown 同义。 */
+export function isFacetMissingBucketValue(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return normalized === FACET_MISSING_VALUE || normalized === FACET_UNKNOWN_VALUE;
 }
 
 /**
@@ -136,6 +159,7 @@ export function getFacetDefinition(key: string): FacetDefinition | undefined {
  * 获取分面项的人类可读中文标签
  */
 export function getFacetOptionLabel(key: string, value: string): string {
+  if (isFacetMissingBucketValue(value)) return FACET_MISSING_LABEL;
   const def = getFacetDefinition(key);
   if (!def) return value;
   const opt = def.options.find((o) => o.value === value.trim().toLowerCase());
@@ -159,8 +183,10 @@ export function normalizeFacets(
       if (!key) continue;
       let values: string[] = [];
       if (Array.isArray(v)) {
-        values = v.map((item) => String(item).trim().toLowerCase()).filter(Boolean);
-      } else if (typeof v === "string" && v.trim()) {
+        values = v
+          .map((item) => String(item).trim().toLowerCase())
+          .filter((item) => Boolean(item) && !isFacetMissingSentinel(item));
+      } else if (typeof v === "string" && v.trim() && !isFacetMissingSentinel(v)) {
         values = [v.trim().toLowerCase()];
       }
       if (values.length > 0) {
@@ -173,7 +199,7 @@ export function normalizeFacets(
   if (!out.scene && Array.isArray(fallbackWorkspaces) && fallbackWorkspaces.length > 0) {
     const ws = fallbackWorkspaces
       .map((w) => String(w).trim().toLowerCase())
-      .filter(Boolean);
+      .filter((w) => Boolean(w) && !isFacetMissingSentinel(w));
     if (ws.length > 0) {
       out.scene = [...new Set(ws)];
     }

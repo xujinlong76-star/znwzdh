@@ -7,6 +7,11 @@ import {
   type Site,
   type SiteStatus,
   CONTROLLED_FACETS,
+  FACET_MISSING_LABEL,
+  FACET_MISSING_LABEL_EN,
+  FACET_MISSING_VALUE,
+  FACET_UNKNOWN_VALUE,
+  isFacetMissingBucketValue,
   type FacetGroupSummary,
   type FacetOptionCount,
   type SiteOfflineArchive,
@@ -1469,26 +1474,54 @@ export async function filterSiteIdsByFacets(
   const perCondition = await Promise.all(
     conditions.map(async ({ key, vals }) => {
       const sites = new Set<string>();
-      // 主路径：整片值绑成一个参数（json_each / ANY），一条语句查完。
-      // facet_value 是「分面取值」，热门值能覆盖上千行——与 s.id 同一预算风险。
-      const pred = await repo.collectionIn("facet_value", vals);
-      if (pred) {
-        const rows = (await repo.raw(
-          `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND ${pred.sql}`,
-          [key, ...pred.params],
-        )) as Array<{ site_id: unknown }>;
-        for (const r of rows) sites.add(String(r.site_id));
-        return sites;
+      const explicitVals = vals.filter((v) => !isFacetMissingBucketValue(v));
+      const wantsMissing = vals.some((v) => isFacetMissingBucketValue(v));
+
+      if (explicitVals.length > 0) {
+        // 主路径：整片值绑成一个参数（json_each / ANY），一条语句查完。
+        // facet_value 是「分面取值」，热门值能覆盖上千行——与 s.id 同一预算风险。
+        const pred = await repo.collectionIn("facet_value", explicitVals);
+        if (pred) {
+          const rows = (await repo.raw(
+            `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND ${pred.sql}`,
+            [key, ...pred.params],
+          )) as Array<{ site_id: unknown }>;
+          for (const r of rows) sites.add(String(r.site_id));
+        } else {
+          // 回退路径：仅 JSON1 探测失败（老 SQLite 构建）时走，分片 + 并集归并。
+          for (const part of chunkList(explicitVals)) {
+            const placeholders = part.map(() => "?").join(", ");
+            const rows = (await repo.raw(
+              `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND facet_value IN (${placeholders})`,
+              [key, ...part],
+            )) as Array<{ site_id: unknown }>;
+            for (const r of rows) sites.add(String(r.site_id));
+          }
+        }
       }
-      // 回退路径：仅 JSON1 探测失败（老 SQLite 构建）时走，分片 + 并集归并。
-      for (const part of chunkList(vals)) {
-        const placeholders = part.map(() => "?").join(", ");
-        const rows = (await repo.raw(
-          `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND facet_value IN (${placeholders})`,
-          [key, ...part],
+
+      if (wantsMissing) {
+        // A-13 未标注桶 = 显式 unknown/__missing 行 ∪ 该分面下无任何行的站点。
+        // 与同键显式值取并集（键内 OR），跨键仍在下方取交集。
+        const markedRows = (await repo.raw(
+          `SELECT DISTINCT site_id FROM site_facets
+            WHERE facet_key = ? AND LOWER(facet_value) IN (?, ?)`,
+          [key, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],
         )) as Array<{ site_id: unknown }>;
-        for (const r of rows) sites.add(String(r.site_id));
+        for (const r of markedRows) sites.add(String(r.site_id));
+
+        const missingRows = (await repo.raw(
+          `SELECT s.id AS site_id FROM sites s
+            WHERE s.deleted_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM site_facets sf
+                 WHERE sf.site_id = s.id AND sf.facet_key = ?
+              )`,
+          [key],
+        )) as Array<{ site_id: unknown }>;
+        for (const r of missingRows) sites.add(String(r.site_id));
       }
+
       return sites;
     }),
   );
@@ -1542,14 +1575,16 @@ export async function listFacetsSummary(
     wheres.push(`(${conds.join(" OR ")})`);
   }
 
+  const whereSql = wheres.join(" AND ");
   const sqlText = `
-    SELECT sf.facet_key, sf.facet_value, COUNT(DISTINCT s.id) AS cnt
+    SELECT LOWER(sf.facet_key) AS facet_key, LOWER(sf.facet_value) AS facet_value,
+           COUNT(DISTINCT s.id) AS cnt
       FROM site_facets sf
       JOIN sites s ON s.id = sf.site_id
       ${tagJoin}
-     WHERE ${wheres.join(" AND ")}
-     GROUP BY sf.facet_key, sf.facet_value
-     ORDER BY sf.facet_key ASC, cnt DESC
+     WHERE ${whereSql}
+     GROUP BY LOWER(sf.facet_key), LOWER(sf.facet_value)
+     ORDER BY facet_key ASC, cnt DESC
   `;
 
   const rows = await repo.raw(sqlText, params) as Array<{ facet_key: string; facet_value: string; cnt: number | string }>;
@@ -1562,30 +1597,66 @@ export async function listFacetsSummary(
     countMap.get(k)!.set(v, c);
   }
 
+  // A-13：分面计数必须能对齐同一过滤口径下的站点总数。此前只统计
+  // site_facets 已有行，无行站点在每个分面里都消失（4574/6640）。
+  // total = 同口径 eligible 站点数；covered = 至少有一个确定值
+  // （非 unknown/__missing）的站点数；missing = total - covered。
+  const totalRows = (await repo.raw(
+    `SELECT COUNT(DISTINCT s.id) AS cnt FROM sites s ${tagJoin} WHERE ${whereSql}`,
+    params,
+  )) as Array<{ cnt: number | string }>;
+  const totalSites = Number(totalRows[0]?.cnt ?? 0);
+
+  const coveredRows = (await repo.raw(
+    `SELECT LOWER(sf.facet_key) AS facet_key, COUNT(DISTINCT s.id) AS cnt
+       FROM site_facets sf
+       JOIN sites s ON s.id = sf.site_id
+       ${tagJoin}
+      WHERE ${whereSql}
+        AND LOWER(sf.facet_value) NOT IN (?, ?)
+      GROUP BY LOWER(sf.facet_key)`,
+    [...params, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],
+  )) as Array<{ facet_key: string; cnt: number | string }>;
+  const coveredByKey = new Map<string, number>();
+  for (const r of coveredRows) {
+    coveredByKey.set(String(r.facet_key).toLowerCase(), Number(r.cnt ?? 0));
+  }
+  const missingOptionFor = (key: string): FacetOptionCount => ({
+    value: FACET_MISSING_VALUE,
+    label: FACET_MISSING_LABEL,
+    labelEn: FACET_MISSING_LABEL_EN,
+    count: Math.max(0, totalSites - (coveredByKey.get(key) ?? 0)),
+  });
+
   const result: FacetGroupSummary[] = [];
 
   // 1. 遍历标准受控分面
   for (const def of CONTROLLED_FACETS) {
     const counts = countMap.get(def.key) ?? new Map();
-    const options: FacetOptionCount[] = def.options.map((opt) => ({
-      value: opt.value,
-      label: opt.label,
-      labelEn: opt.labelEn,
-      count: counts.get(opt.value) ?? 0,
-    }));
+    const options: FacetOptionCount[] = def.options
+      .filter((opt) => !isFacetMissingBucketValue(opt.value))
+      .map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        labelEn: opt.labelEn,
+        count: counts.get(opt.value) ?? 0,
+      }));
 
-    // 收集非受控自定候选值（如有）
+    // 收集非受控自定候选值（如有）；unknown/__missing 已并入未标注桶，不再单列。
     for (const [val, cnt] of counts.entries()) {
+      if (isFacetMissingBucketValue(val)) continue;
       if (!def.options.some((o) => o.value === val)) {
         options.push({ value: val, label: val, count: cnt });
       }
     }
+    options.push(missingOptionFor(def.key));
 
     result.push({
       key: def.key,
       label: def.label,
       labelEn: def.labelEn,
       description: def.description,
+      multiselect: def.multiselect ?? false,
       options,
     });
   }
@@ -1595,11 +1666,14 @@ export async function listFacetsSummary(
     if (CONTROLLED_FACETS.some((def) => def.key === k)) continue;
     const options: FacetOptionCount[] = [];
     for (const [val, cnt] of counts.entries()) {
+      if (isFacetMissingBucketValue(val)) continue;
       options.push({ value: val, label: val, count: cnt });
     }
+    options.push(missingOptionFor(k));
     result.push({
       key: k,
       label: k,
+      multiselect: false,
       options,
     });
   }

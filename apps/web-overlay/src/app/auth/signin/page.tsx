@@ -154,7 +154,9 @@ function SignInContent() {
             统一导航架构与中枢管理
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            支持基于密码凭证、API Token 以及 GitHub 账号的统一多模态身份认证，保障站点配置、数据审计与资产运维安全。
+            {hasGithub
+              ? '支持基于密码凭证、API Token 以及 GitHub 账号的统一多模态身份认证，保障站点配置、数据审计与资产运维安全。'
+              : '支持基于密码凭证与 API Token 的身份认证，保障站点配置、数据审计与资产运维安全。'}
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
@@ -211,15 +213,19 @@ function SignInContent() {
               )}
 
               <Tabs defaultValue="credentials" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 mb-4">
+                {/* GitHub 入口只在 providers 探针确认已配置时出现：
+                    未配置时整页不展示 GitHub 标签，也不向用户暴露内部配置细节。 */}
+                <TabsList className={`grid w-full ${hasGithub ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     管理员密码
                   </TabsTrigger>
-                  <TabsTrigger value="github" className="min-h-11 text-xs">
-                    <Icons.github className="w-3.5 h-3.5 mr-1.5" />
-                    GitHub 账号
-                  </TabsTrigger>
+                  {hasGithub && (
+                    <TabsTrigger value="github" className="min-h-11 text-xs">
+                      <Icons.github className="w-3.5 h-3.5 mr-1.5" />
+                      GitHub 账号
+                    </TabsTrigger>
+                  )}
                 </TabsList>
 
                 {/* 密码/Token 登录面板 */}
@@ -283,9 +289,9 @@ function SignInContent() {
 
                 </TabsContent>
 
-                {/* GitHub OAuth 面板 */}
-                <TabsContent value="github" className="space-y-3 mt-0">
-                  {hasGithub ? (
+                {/* GitHub OAuth 面板：未配置时不渲染（入口已在上方一并隐藏） */}
+                {hasGithub && (
+                  <TabsContent value="github" className="space-y-3 mt-0">
                     <div className="space-y-3">
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         使用经系统授权的 GitHub 账号快速登录，登录后将校验是否命中管理员白名单。
@@ -308,18 +314,8 @@ function SignInContent() {
                         )}
                       </Button>
                     </div>
-                  ) : (
-                    <div className="space-y-3 p-3.5 rounded-lg bg-muted/40 border border-border/70 text-xs">
-                      <div className="flex items-center gap-2 font-medium text-foreground">
-                        <AlertCircle className="w-4 h-4 text-amber-500" />
-                        <span>未配置 GitHub OAuth</span>
-                      </div>
-                      <p className="text-muted-foreground leading-relaxed">
-                        当前环境未配置 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_ID</code> 与 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_SECRET</code>，请切换至「管理员密码」标签登录。
-                      </p>
-                    </div>
-                  )}
-                </TabsContent>
+                  </TabsContent>
+                )}
               </Tabs>
             </CardContent>
 

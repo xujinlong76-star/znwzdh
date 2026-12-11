@@ -230,6 +230,10 @@ function runStandardTier() {
   // 全量文件索引一致性（2026-12-04 文档对齐）：CODEBASE_FILE_INDEX.md 曾手工维护
   // 851 条、与实物差一个数量级且无门禁；改为 git ls-files 生成物后在此兜住漂移。
   run("文档文件索引一致性", "node", ["scripts/gen-file-index.mjs", "--check"]);
+  // 跨生成物一致性（GOV-28/R3-97）：metrics.json / docs-index.json / FILE_INDEX
+  // 三者的公共口径（docsMd、testFiles、check 脚本数）互相矛盾时各自 --check
+  // 仍全绿；本脚本只读比对，矛盾即红。
+  run("跨生成物一致性", "node", ["scripts/check-generated-consistency.mjs"]);
   // 任务类型 × 手动入口 × 调度档位对照表：由 jobs.ts 与 admin/jobs 页面生成，
   // 写回 docs/wiki/09-run-and-test.md 的 BEGIN/END 节。改 JOB_KINDS / KIND_CONFIG
   // 而不重跑生成器时这里判红；sha 行在 --check 里归一化，不会每 commit 假红。
@@ -300,8 +304,12 @@ function runStandardTier() {
   const webDist = "apps/web/.next";
   if (existsSync(`${webDist}/build-manifest.json`) || existsSync(`${webDist}/app-build-manifest.json`)) {
     run("首屏预算", "node", ["scripts/check-bundle-budget.mjs"]);
+    // /sites 首屏预算（GOV-32）：与首屏预算同一前置条件（需构建产物），
+    // 薄壳只读复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内。
+    run("/sites 首屏预算", "node", ["scripts/check-sites-budget.mjs"]);
   } else {
     skip("首屏预算", `未找到 ${webDist} 构建产物（先运行 pnpm --filter navsphere build 才会检查）`);
+    skip("/sites 首屏预算", `未找到 ${webDist} 构建产物（与首屏预算同一前置条件）`);
   }
 
   /**

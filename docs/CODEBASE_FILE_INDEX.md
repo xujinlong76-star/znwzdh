@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 197 | 189 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
-| `scripts` | 358 | 357 | 1 |
+| `scripts` | 359 | 358 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11759** | **5087** | **6671** |
+| **合计** | **11762** | **5090** | **6671** |
 
 ## `根级文件`
 
@@ -85,7 +85,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1274 |
+| `.github/workflows/ci.yml` | 1281 |
 | `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
@@ -4067,14 +4067,16 @@
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
+| `docs/DOCUMENT-ANCHOR-MIGRATION.md` | 34 |
 | `docs/FAKE-FEATURES-SWEEP-2026-12-04.md` | 36 |
 | `docs/GATES-OPERATIONS.md` | 536 |
 | `docs/GUI-TEST-REPORT-2026-10-27.md` | 95 |
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |
 | `docs/ICON-DEEPDIVE3-2026-12-03.md` | 112 |
 | `docs/ICON-REPO-SYNC-2026-12-03.md` | 92 |
-| `docs/INDEX.md` | 144 |
+| `docs/INDEX.md` | 146 |
 | `docs/INDEXNOW-OPS.md` | 61 |
+| `docs/MAINTENANCE-AGENT-SPEC.md` | 63 |
 | `docs/NEXT-STEPS-PLAN-2026-10-24.md` | 241 |
 | `docs/OBSERVABILITY.md` | 181 |
 | `docs/P3-COMPLETION-REPORT-2026-10-16.md` | 73 |
@@ -4169,7 +4171,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1382 |
+| `docs/docs-index.json` | 1398 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4925,6 +4927,7 @@
 | `scripts/check-gates-registry.test.ts` | 202 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
+| `scripts/check-generated-consistency.mjs` | 110 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
 | `scripts/check-health-coverage.test.ts` | 268 |
@@ -5051,7 +5054,7 @@
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 501 |
+| `scripts/gen-docs-index.mjs` | 504 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 283 |
 | `scripts/gen-docs-metrics.test.ts` | 113 |
@@ -5205,7 +5208,7 @@
 | `scripts/verify-guokao-return-card-labels.mts` | 132 |
 | `scripts/verify-guokao-return-card-points.mts` | 49 |
 | `scripts/verify-ui-acceptance.cjs` | 448 |
-| `scripts/verify.mjs` | 427 |
+| `scripts/verify.mjs` | 435 |
 | `scripts/video-rescore-backfill.mjs` | 139 |
 | `scripts/vitest-github-reporter.mjs` | 122 |
 | `scripts/warmup-routes.mjs` | 107 |

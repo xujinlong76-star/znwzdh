@@ -292,6 +292,10 @@ jobs:
       # 不允许为了过门禁上调——超了先优化，再按真实产物重新定基线。
       - run: node scripts/check-bundle-budget.mjs
         id: web-budget
+      # /sites 首屏 JS 预算复核（GOV-32）：与首屏预算同一前置条件（build 产物已就绪），
+      # 薄壳只读复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内。
+      - run: node scripts/check-sites-budget.mjs
+        id: web-sites-budget
       # 首屏 HTML 预算（产物档，2026-11-07 九维评审 2-3）：此前 html-budget.mjs 只出现在
       # seo-audit-prod（workflow_dispatch + 要 NAVHUB_SITE_URL），普通 PR 一次都没量过 HTML——
       # 预算脚本齐备、退出码齐备，就是不在主链上。这里量的是 next build 落盘的 266 份预渲染
@@ -1229,6 +1233,9 @@ jobs:
       - name: 文档索引一致性
         id: docs-index
         run: node scripts/gen-docs-index.mjs --check
+      - name: 跨生成物一致性
+        id: generated-consistency
+        run: node scripts/check-generated-consistency.mjs
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates
         if: ${{ always() }}

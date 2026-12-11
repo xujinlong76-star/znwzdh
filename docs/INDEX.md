@@ -39,6 +39,8 @@
 | 代码在哪、模块怎么分 | [`CODEBASE_OVERVIEW.md`](CODEBASE_OVERVIEW.md)、[`CODEBASE_FILE_INDEX.md`](CODEBASE_FILE_INDEX.md)、[`wiki/`](wiki/) | 现行 |
 | UI 颜色/间距/组件用法 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | 现行 |
 | 大需求立项规格（PRD + 契约 + 设计冻结） | [`specs/`](specs/)（`SPEC-<功能名>-<YYYY-MM-DD>.md`） | 现行 |
+| 大拆分/重构后文档里的旧行号锚点失效了 | [`DOCUMENT-ANCHOR-MIGRATION.md`](DOCUMENT-ANCHOR-MIGRATION.md) | 现行 |
+| 自动维护轮次按什么规范跑 | [`MAINTENANCE-AGENT-SPEC.md`](MAINTENANCE-AGENT-SPEC.md) | 现行 |
 
 ## 立项规格（现行）
 

@@ -245,6 +245,20 @@ export default function SiteListPage() {
     [sites, searchQuery, categoryFilter, subCategoryFilter, categoryIndex, siteHaystacks]
   )
 
+  // A5：全量渲染数千行会把页面卡死（实测 60s+ 转圈）。渲染只挂当前页，
+  // 筛选/全选语义仍按 filteredSites 全集，分页只影响 DOM 行数。
+  const SITELIST_PAGE_SIZE = 100
+  const [sitelistPage, setSitelistPage] = useState(1)
+  const sitelistPageCount = Math.max(1, Math.ceil(filteredSites.length / SITELIST_PAGE_SIZE))
+  const sitelistPageClamped = Math.min(sitelistPage, sitelistPageCount)
+  const pagedSites = useMemo(
+    () => filteredSites.slice((sitelistPageClamped - 1) * SITELIST_PAGE_SIZE, sitelistPageClamped * SITELIST_PAGE_SIZE),
+    [filteredSites, sitelistPageClamped],
+  )
+  useEffect(() => {
+    setSitelistPage(1)
+  }, [searchQuery, categoryFilter, subCategoryFilter])
+
   // 键盘快捷键支持
   useEffect(() => {
     // 列表键盘操作：Delete 打开删除确认、Esc 取消选择、Ctrl+A 全选
@@ -1290,7 +1304,7 @@ export default function SiteListPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredSites.map((site) => (
+                  {pagedSites.map((site) => (
                     <TableRow key={site.id}>
                       <TableCell>
                         <Checkbox
@@ -1389,7 +1403,7 @@ export default function SiteListPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSites.map((site) => (
+                {pagedSites.map((site) => (
                   <TableRow key={site.id}>
                     <TableCell>
                       <Checkbox
@@ -1462,6 +1476,21 @@ export default function SiteListPage() {
               </TableBody>
             </Table>
           </div>
+          {sitelistPageCount > 1 && (
+            <div className="flex items-center justify-between gap-3 pt-3">
+              <span className="text-sm text-muted-foreground">
+                第 {sitelistPageClamped} / {sitelistPageCount} 页 · 每页 {SITELIST_PAGE_SIZE} 条 · 共 {filteredSites.length} 条
+              </span>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" disabled={sitelistPageClamped <= 1} onClick={() => setSitelistPage(sitelistPageClamped - 1)}>
+                  上一页
+                </Button>
+                <Button variant="outline" size="sm" disabled={sitelistPageClamped >= sitelistPageCount} onClick={() => setSitelistPage(sitelistPageClamped + 1)}>
+                  下一页
+                </Button>
+              </div>
+            </div>
+          )}
         ) : degradeNotice && sites.length === 0 ? (
           <div
             role="status"

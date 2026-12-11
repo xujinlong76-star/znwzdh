@@ -96,7 +96,23 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
      * health 对象，合计 527KB。siteHealthState() 对 lastCheckedAt 为空的
      * 输入直接返回 null，所以「未巡检」等价于「不存在」。
      */
-    if (item.health?.lastCheckedAt) processed.health = item.health
+    if (item.health?.lastCheckedAt) {
+        // A-12 紧凑投影（2026-12-11 量测）：全量透传时每条 health ~128B，
+        // error/redirectTo/latencyMs 的 null 占位约 35B/条。消费方
+        // （siteHealthState/siteHealthTitle/isBotBlockedHealthRecord）对
+        // null 与缺省等价；error 只在失败站有信息量（反爬判定），
+        // redirectTo 只在非空时有意义——其余省略，结论不变。
+        const h = item.health
+        const compact: NonNullable<NavigationSubItem['health']> = {
+            lastCheckedAt: h.lastCheckedAt,
+        }
+        if (typeof h.ok === 'boolean') compact.ok = h.ok
+        if (h.httpStatus != null) compact.httpStatus = h.httpStatus
+        if (h.latencyMs != null) compact.latencyMs = h.latencyMs
+        if (h.ok === false && h.error) compact.error = h.error
+        if (h.redirectTo) compact.redirectTo = h.redirectTo
+        processed.health = compact
+    }
     // 透传中枢站点 id：hubId = id（情况一，W1 实测）时不再重复写一份 36 位
     // UUID，消费方按 `hubId ?? id` 取；只有真出现「不同 id」时才带上。
     if (item.hubId && item.hubId !== item.id) processed.hubId = item.hubId

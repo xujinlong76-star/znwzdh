@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T04:36:03.005Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T07:37:16.074Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 203 | 193 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
-| `scripts` | 358 | 357 | 1 |
+| `scripts` | 361 | 360 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11762** | **5090** | **6671** |
+| **合计** | **11773** | **5099** | **6671** |
 
 ## `根级文件`
 
@@ -60,7 +60,7 @@
 | `coverage-thresholds.json` | 978 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
-| `package.json` | 117 |
+| `package.json` | 118 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 10853 |
@@ -4172,9 +4172,13 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1382 |
+| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
@@ -4228,6 +4232,8 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
+| `docs/wiki/09-run-and-test.md` | 462 |
+| `docs/wiki/09-run-and-test.md` | 462 |
 | `docs/wiki/09-run-and-test.md` | 462 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
@@ -4625,7 +4631,7 @@
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 739 |
 | `packages/store/src/db-access.ts` | 187 |
-| `packages/store/src/driver.ts` | 2092 |
+| `packages/store/src/driver.ts` | 2094 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 55 |
@@ -4712,7 +4718,7 @@
 | `packages/store/src/repository/workspace-blobs.ts` | 71 |
 | `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
-| `packages/store/src/schema.ts` | 1122 |
+| `packages/store/src/schema.ts` | 1139 |
 | `packages/store/src/search.ts` | 1768 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
@@ -4965,6 +4971,8 @@
 | `scripts/check-rest-contract-coverage.test.ts` | 115 |
 | `scripts/check-root-hygiene.mjs` | 115 |
 | `scripts/check-root-hygiene.test.mjs` | 53 |
+| `scripts/check-schema-parity.mjs` | 430 |
+| `scripts/check-schema-parity.test.ts` | 143 |
 | `scripts/check-search-recall.mjs` | 186 |
 | `scripts/check-site-metadata-quality.mjs` | 243 |
 | `scripts/check-site-search-index.mjs` | 90 |
@@ -5054,7 +5062,7 @@
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 501 |
+| `scripts/gen-docs-index.mjs` | 502 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 283 |
 | `scripts/gen-docs-metrics.test.ts` | 113 |
@@ -5162,6 +5170,7 @@
 | `scripts/run.ps1` | 27 |
 | `scripts/safe-commit.mjs` | 449 |
 | `scripts/safe-commit.test.ts` | 322 |
+| `scripts/schema-parity-exemptions.json` | 1 |
 | `scripts/screenshot-capture.mjs` | 392 |
 | `scripts/search-eval.mts` | 130 |
 | `scripts/seed-isr-fixtures.mjs` | 86 |

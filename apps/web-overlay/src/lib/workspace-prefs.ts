@@ -1,6 +1,13 @@
 /**
  * 工作区选中态与默认领域视角记忆（纯浏览器存储 + 自定义同步事件，零重型依赖）。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const ACTIVE_WORKSPACE_STORAGE_KEY = 'navhub_active_ws'
 export const WORKSPACE_VIEW_PREFS_KEY = 'navhub_ws_view_prefs_v1'
 export const ACTIVE_WORKSPACE_CHANGED_EVENT = 'navhub:active-workspace-changed'
@@ -80,7 +87,7 @@ function readPrefsMap(): Record<string, WorkspaceViewFilter> {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const result: Record<string, WorkspaceViewFilter> = {}
     for (const [k, v] of Object.entries(parsed)) {
-      if (isValidViewFilter(v)) result[k] = v
+      if (isValidViewFilter(v)) setOwnRecordValue(result, k, v)
     }
     return result
   } catch {
@@ -121,7 +128,7 @@ export function writeWorkspaceViewFilter(wsId: string, filter: WorkspaceViewFilt
     if (!Object.hasOwn(map, wsId)) return
     delete map[wsId]
   } else {
-    map[wsId] = filter
+    setOwnRecordValue(map, wsId, filter)
   }
   writePrefsMap(map)
 }

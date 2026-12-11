@@ -24,6 +24,13 @@ import type { SiteConfig } from '@/types/site'
  */
 
 /** 中枢存储路径（与 layout / api/site / metadata 共用同一常量） */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const SITE_CONTENT_PATH = 'src/navsphere/content/site.json'
 
 /** 首页可被后台编排/开关的板块键（顺序与开关共用同一组键名） */
@@ -266,7 +273,7 @@ export function normalizeSettings(raw: unknown): SiteSettings {
 function unknownSections(src: Record<string, unknown>): Record<string, unknown> {
   const known = new Set(['basic', 'appearance', 'navigation', 'footer', 'announcement', 'features', 'home'])
   const out: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(src)) if (!known.has(k)) out[k] = v
+  for (const [k, v] of Object.entries(src)) if (!known.has(k)) setOwnRecordValue(out, k, v)
   return out
 }
 

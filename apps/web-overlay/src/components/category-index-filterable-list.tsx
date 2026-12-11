@@ -35,6 +35,13 @@ interface CategoryIndexFilterableListProps {
  * @param totalLeaves 子分类总数
  * @returns 可筛选的分类索引列表
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function CategoryIndexFilterableList({
   groups,
   totalLeaves,
@@ -89,7 +96,7 @@ export function CategoryIndexFilterableList({
   const handleExpandAll = () => {
     const next: Record<string, boolean> = {}
     groups.forEach((g) => {
-      next[g.id] = true
+      setOwnRecordValue(next, g.id, true)
     })
     setOpenStates(next)
   }

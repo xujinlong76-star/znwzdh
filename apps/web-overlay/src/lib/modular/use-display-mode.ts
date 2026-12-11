@@ -70,6 +70,13 @@ import { useHomeDIY } from './use-home-diy'
 import { useDensity, type ContentDensity } from '@/components/density-provider'
 
 /** 新键：展示视图 V2（研究报告 §2.2：该键此前不存在，Phase 2 新建）。 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const DISPLAY_MODE_STORAGE_KEY = 'navhub:display-mode:v2'
 
 const LEGACY_DIY_STORAGE_KEY_V2 = 'navhub_home_diy_config_v2'
@@ -331,7 +338,7 @@ export function hydrateDisplayMode(): void {
   for (const [categoryId, rawMode] of Object.entries(rawOverrides)) {
     if (typeof rawMode !== 'string') continue
     const patch = diffPatch(migrateDisplayConfig(rawMode), global)
-    if (patch) categoryOverrides[categoryId] = patch
+    if (patch) setOwnRecordValue(categoryOverrides, categoryId, patch)
   }
 
   setStoreState({ global, categoryOverrides, previewPatch: null, hydrated: true }, true)

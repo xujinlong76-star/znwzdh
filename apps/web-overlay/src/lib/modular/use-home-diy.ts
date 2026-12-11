@@ -562,7 +562,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
       if (!mode) {
         delete current[categoryId]
       } else {
-        current[categoryId] = mode
+        setOwnRecordValue(current, categoryId, mode)
       }
       return { ...prev, categoryDensityOverrides: current, updatedAt: Date.now() }
     })
@@ -1693,7 +1693,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           for (const sid of params.siteIds) {
             const info = params.sourceContainerMap.get(sid)
             if (info && info.containerId !== params.targetContainerId) {
-              nextCategoryOverrides[sid] = params.targetCategoryId
+              setOwnRecordValue(nextCategoryOverrides, sid, params.targetCategoryId)
             }
           }
           const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
@@ -1844,7 +1844,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           changed = true
           const nextCategoryOverrides = { ...prev.siteCategoryOverrides }
           for (const sid of params.siteIds) {
-            nextCategoryOverrides[sid] = params.targetCategoryId
+            setOwnRecordValue(nextCategoryOverrides, sid, params.targetCategoryId)
           }
           const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
           for (const [cid, ov] of Object.entries(nextV2.blockOverrides)) {

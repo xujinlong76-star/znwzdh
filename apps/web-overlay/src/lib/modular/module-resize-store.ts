@@ -11,6 +11,13 @@ interface ModuleWindowSize {
 
 type ModuleWindowSizeMap = Record<string, ModuleWindowSize>
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const MODULE_SIZES_STORAGE_KEY = 'navhub_module_window_sizes_v1'
 
 const EMPTY_SIZES: ModuleWindowSizeMap = {}
@@ -129,10 +136,10 @@ function sanitizeSizeMap(raw: unknown): ModuleWindowSizeMap {
     const colSpan = clampColSpan(typeof v.colSpan === 'number' ? v.colSpan : undefined)
     const heightPx = clampHeightPx(typeof v.heightPx === 'number' ? v.heightPx : undefined)
     if (colSpan !== undefined || heightPx !== undefined) {
-      next[key] = {
+      setOwnRecordValue(next, key, {
         ...(colSpan !== undefined ? { colSpan } : {}),
         ...(heightPx !== undefined ? { heightPx } : {}),
-      }
+      })
     }
   }
   return Object.keys(next).length > 0 ? next : EMPTY_SIZES

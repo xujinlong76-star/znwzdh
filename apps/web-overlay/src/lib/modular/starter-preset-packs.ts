@@ -517,7 +517,7 @@ export function convertStarterPresetToLayout(
         flatSiteIds.push(siteId)
         categoryItems.push({ id: siteId, title: meta.title, href: meta.href, ...(meta.icon ? { icon: meta.icon } : {}) })
         if (LOCAL_PORT_IDS.has(siteId)) {
-          inlineCustomSites[siteId] = { title: meta.title, url: meta.href }
+          setOwnRecordValue(inlineCustomSites, siteId, { title: meta.title, url: meta.href })
         }
       }
     }
@@ -635,7 +635,7 @@ export function buildNextHomeDiyConfig(
   const converted = convertStarterPresetToLayout(preset, options)
   const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
   for (const [blockId, ov] of Object.entries(converted.blockOverrides)) {
-    if (ov.siteOrder) nextOrderMap[blockId] = ov.siteOrder
+    if (ov.siteOrder) setOwnRecordValue(nextOrderMap, blockId, ov.siteOrder)
   }
   // 覆盖语义：清掉旧预设包留下的自定义分类（preset-*），用户自建的分类原样保留。
   const keptCustomCategories = (prev.customCategories || []).filter((c) => !c.id.startsWith('preset-'))

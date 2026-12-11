@@ -16,6 +16,13 @@
 
 export type LayoutSlotClocks = Record<string, number>
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const LAYOUT_SLOT_SEP = '::'
 
 const ELEMENT_CONTAINER_FIELDS = new Set([
@@ -48,7 +55,7 @@ export function bumpClocks(clocks: LayoutSlotClocks, slots: string[], lamport?: 
   const next: LayoutSlotClocks = { ...clocks }
   if (slots.length === 0) return next
   const v = lamport ?? nextLamport(clocks)
-  for (const s of slots) next[s] = Math.max(next[s] ?? 0, v)
+  for (const s of slots) setOwnRecordValue(next, s, Math.max((Object.hasOwn(next, s) ? next[s] : undefined) ?? 0, v))
   return next
 }
 
@@ -198,7 +205,7 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
 
     if (ELEMENT_CONTAINER_FIELDS.has(k)) {
       const merged = mergeElementContainer(k, lc[k], rc[k], local.clocks, remote.clocks)
-      out[k] = merged.value
+      setOwnRecordValue(out, k, merged.value)
       for (const [slot, v] of Object.entries(merged.clocks)) clocks[slot] = v
       if (stableStringify(merged.value) !== stableStringify(lc[k])) changed = true
       if (merged.remoteWon.length > 0) {
@@ -213,8 +220,8 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
     const lv = local.clocks[k] ?? 0
     const rv = remote.clocks[k] ?? 0
     if (rv > lv) {
-      out[k] = rc[k]
-      clocks[k] = rv
+      setOwnRecordValue(out, k, rc[k])
+      setOwnRecordValue(clocks, k, rv)
       if (stableStringify(out[k]) !== stableStringify(lc[k])) {
         changed = true
         remoteWon.push(k)
@@ -222,8 +229,8 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
         if (lv > 0) discardedLocal.push(k)
       }
     } else {
-      out[k] = lc[k]
-      clocks[k] = lv
+      setOwnRecordValue(out, k, lc[k])
+      setOwnRecordValue(clocks, k, lv)
     }
   }
 
@@ -300,10 +307,10 @@ function mergeElementContainer(
         remoteWon.push(slot)
         if (lv > 0) discardedLocal.push(slot)
       }
-      if (rMap.has(id)) result[id] = rMap.get(id)
+      if (rMap.has(id)) setOwnRecordValue(result, id, rMap.get(id))
     } else {
       clocks[slot] = lv
-      if (lMap.has(id)) result[id] = lMap.get(id)
+      if (lMap.has(id)) setOwnRecordValue(result, id, lMap.get(id))
     }
   }
   return { value: result, clocks, remoteWon, discardedLocal }
@@ -322,7 +329,7 @@ export function readSlotClocks(storageKey: string): LayoutSlotClocks {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const out: LayoutSlotClocks = {}
     for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
+      if (typeof v === 'number' && Number.isFinite(v)) setOwnRecordValue(out, k, v)
     }
     return out
   } catch {

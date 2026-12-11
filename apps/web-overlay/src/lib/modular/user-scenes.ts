@@ -656,7 +656,9 @@ export function derivePinnedSites(
     }
     dockIds.push(id)
     if (entry.categoryId) {
-      if (!byCategory[entry.categoryId]) byCategory[entry.categoryId] = []
+      if (!Array.isArray(byCategory[entry.categoryId])) {
+        Object.defineProperty(byCategory, entry.categoryId, { value: [], enumerable: true, writable: true, configurable: true })
+      }
       byCategory[entry.categoryId].push(id)
     }
   }

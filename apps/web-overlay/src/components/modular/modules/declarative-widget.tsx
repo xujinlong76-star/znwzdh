@@ -412,7 +412,7 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
               )
             })}
           </div>
-        ) : dataList.length > 0 ? (
+        ) : dataList.length > 0 || (layout === 'status-badge' && (wrapperStatus || config?.status)) ? (
           // status-badge：状态断言必须有数据源支撑——取 config.status 或数据首项的
           // status 字段；degraded/maintenance 如实呈现，未知/缺失显中性态，
           // 绝不因「有数据」就断言运行正常

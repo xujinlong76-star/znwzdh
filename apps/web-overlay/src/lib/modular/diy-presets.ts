@@ -440,7 +440,7 @@ export function mergeDIYLayoutConfigs(
     for (const sid of siteIds) {
       existing.add(sid)
     }
-    mergedPinnedSitesMap[catId] = Array.from(existing)
+    setOwnRecordValue(mergedPinnedSitesMap, catId, Array.from(existing))
   }
 
   return {

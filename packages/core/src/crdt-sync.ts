@@ -36,6 +36,13 @@ export interface VideoProgress {
   deviceLabel?: string
 }
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const VIDEO_PROGRESS_FUTURE_SKEW_MS = 5 * 60 * 1000
 
 /** 单条 CRDT op 的 payload 体积上限（JSON 序列化字节数）：超限整批显式拒绝，不静默截断。 */
@@ -362,7 +369,7 @@ export function reduceOperationsToState(
           const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
           const current: string[] = Array.isArray(rawPinned) ? rawPinned : []
           if (!current.includes(siteId)) {
-            state.pinnedSiteIdsByCategory[op.entityId] = [...current, siteId]
+            setOwnRecordValue(state.pinnedSiteIdsByCategory, op.entityId, [...current, siteId])
           }
         }
         break
@@ -375,7 +382,7 @@ export function reduceOperationsToState(
         if (isMoreRecent(key, op)) {
           const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
           const current: string[] = Array.isArray(rawPinned) ? rawPinned : []
-          state.pinnedSiteIdsByCategory[op.entityId] = current.filter((id) => id !== siteId)
+          setOwnRecordValue(state.pinnedSiteIdsByCategory, op.entityId, current.filter((id) => id !== siteId))
         }
         break
       }

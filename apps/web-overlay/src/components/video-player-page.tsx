@@ -193,6 +193,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null)
     const [inWatchLater, setInWatchLater] = useState(false)
     const [currentTimeSec, setCurrentTimeSec] = useState<number>(0)
+    const currentTimeSecRef = useRef(0)
+    useEffect(() => { currentTimeSecRef.current = currentTimeSec }, [currentTimeSec])
     const [chapterSeekSec, setChapterSeekSec] = useState<number | null>(null)
     /** 分享海报 / 章节直达链路带进来的 ?t= 跳转秒数：初次选片时一次性交给 chapterSeekSec，之后清零 */
     const pendingSeekSecRef = useRef<number | null>(null)
@@ -231,12 +233,20 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         return tracker.getMetrics()
     })
 
+    // QoE 观看时长按真实播放进度差累计：暂停/切后台/进度未推进时不编造观看时长
+    const qoeLastTimeRef = useRef(0)
     useEffect(() => {
         if (!selectedVideo) return
         const tracker = createQoETracker(selectedVideo.id, activeMirror?.id || 'mirror-primary')
+        qoeLastTimeRef.current = 0
         setQoEMetrics(tracker.getMetrics())
         const timer = setInterval(() => {
-            tracker.recordPlaybackTick(2000)
+            const nowSec = currentTimeSecRef.current
+            const deltaMs = Math.round((nowSec - qoeLastTimeRef.current) * 1000)
+            if (typeof document === 'undefined' || !document.hidden) {
+                if (deltaMs > 0 && deltaMs <= 10_000) tracker.recordPlaybackTick(deltaMs)
+            }
+            qoeLastTimeRef.current = nowSec
             setQoEMetrics(tracker.getMetrics())
         }, 3000)
         return () => clearInterval(timer)

@@ -114,14 +114,14 @@ export function buildDeclarativeLayoutPackV2(params: {
     if (!source) continue
     for (const [sid, meta] of Object.entries(source)) {
       if (!sid.trim() || !meta.title?.trim() || !isSafeHttpUrl(meta.url)) continue
-      mergedInline[sid.trim()] = {
+      setOwnRecordValue(mergedInline, sid.trim(), {
         title: meta.title.trim().slice(0, 120),
         url: meta.url.trim(),
         ...(meta.icon && (isSafeHttpUrl(meta.icon) || (meta.icon.startsWith('/') && !meta.icon.startsWith('//')))
           ? { icon: meta.icon }
           : {}),
         ...(meta.desc ? { desc: meta.desc.trim().slice(0, 300) } : {}),
-      }
+      })
     }
   }
 
@@ -427,7 +427,7 @@ function collectMissingSiteCount(
     if (Array.isArray(ov.siteOrder)) {
       nextOv.siteOrder = ov.siteOrder.filter((sid) => hasSite(sid))
     }
-    cleanedOverrides[blockId] = nextOv
+    setOwnRecordValue(cleanedOverrides, blockId, nextOv)
   }
 
   return { cleanedOverrides, ignoredCount }
@@ -689,7 +689,7 @@ export function applyDeclarativeLayoutPackToStore(
 
       const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
       for (const [cid, ov] of Object.entries(applied.layout.blockOverrides)) {
-        if (ov.siteOrder) nextOrderMap[cid] = ov.siteOrder
+        if (ov.siteOrder) setOwnRecordValue(nextOrderMap, cid, ov.siteOrder)
       }
       const nextCategoryOrder = applied.layout.breakpoints.lg
         .filter((b) => b.type === 'category' || b.type === 'custom_group')

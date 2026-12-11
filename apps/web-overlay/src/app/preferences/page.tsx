@@ -49,7 +49,7 @@ async function loadCategoryTitles(ids: string[]): Promise<Record<string, string>
   try {
     const cats = await hubGet<Array<{ id: string; title: string }>>('/api/categories')
     const map: Record<string, string> = {}
-    for (const c of cats) map[c.id] = c.title
+    for (const c of cats) setOwnRecordValue(map, c.id, c.title)
     return map
   } catch {
     return Object.fromEntries(ids.map((id) => [id, id]))
@@ -77,7 +77,7 @@ async function loadSiteTitles(
     const query = new URLSearchParams()
     for (const id of missing) query.append('ids', id)
     const sites = await hubGet<HubSite[]>('/api/sites?' + query.toString())
-    for (const site of sites) out[site.id] = site.title
+    for (const site of sites) setOwnRecordValue(out, site.id, site.title)
   } catch {
     // 非管理员调 /api/sites 可能 403 或包含已删站点；缺失项由展示层过滤掉原始 UUID
   }
@@ -89,6 +89,13 @@ async function loadSiteTitles(
  *
  * 数据来源：/api/profile（画像）+ loadCategoryTitles/loadSiteTitles（标题补全）。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export default function PreferencesPage() {
   const { toast } = useToast()
   const [identity, setIdentity] = useState('')

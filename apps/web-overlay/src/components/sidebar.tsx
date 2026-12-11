@@ -43,6 +43,13 @@ const CrdtSyncStatusPill = dynamic(
 )
 
 /** 小药丸 chunk 到达前的静态占位：与 'syncing' 态同款式、同尺寸、无新依赖。 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function CrdtSyncStatusPillPlaceholder() {
   return (
     <button
@@ -206,7 +213,7 @@ export const Sidebar = memo(function Sidebar({
   // 使用对象存储每个分类的展开状态（默认收起）
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>(() => {
     return navigationData.navigationItems.reduce((acc, category) => {
-      acc[category.id] = false
+      setOwnRecordValue(acc, category.id, false)
       return acc
     }, {} as Record<string, boolean>)
   })

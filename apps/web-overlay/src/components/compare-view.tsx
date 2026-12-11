@@ -66,6 +66,13 @@ import {
 } from '@/lib/compare'
 
 /** Record 安全读：hasOwn 防 siteId='constructor' 等原型键返回函数冒充状态 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function ownGet<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(record, key) ? record[key] : undefined
 }
@@ -274,7 +281,7 @@ export function CompareView({
 
   const siteTitles = useMemo(() => {
     const map: Record<string, string> = {}
-    for (const item of items ?? []) map[item.siteId] = item.title
+    for (const item of items ?? []) setOwnRecordValue(map, item.siteId, item.title)
     return map
   }, [items])
 

@@ -774,3 +774,50 @@ describe('fullscan 第 17 轮 H1–H4 残留清零', () => {
     expect(manifest).not.toMatch(/\bkey in (baseTokens|targetTokens)\b/)
   })
 })
+
+describe('fullscan 第 18 轮行为级守卫（__proto__ 键真实调用）', () => {
+  it('normalizeTag/canonicalizeTag 对原型名标签返回字符串不崩溃', async () => {
+    const { normalizeTag, canonicalizeTag } = await import('../src/lib/tag-hygiene')
+    expect(normalizeTag('constructor')).toBe('constructor')
+    expect(typeof normalizeTag('__proto__')).toBe('string')
+    expect(canonicalizeTag('constructor')).toBe('constructor')
+    expect(typeof canonicalizeTag('c#')).toBe('string')
+  })
+
+  it('togglePinnedSiteInCategory 对 __proto__ 分类建 own 属性且读回正确', async () => {
+    const { togglePinnedSiteInCategory } = await import('../src/lib/modular/diy-presets')
+    const out = togglePinnedSiteInCategory({}, '__proto__', 'site-1')
+    expect(Object.hasOwn(out, '__proto__')).toBe(true)
+    expect(out['__proto__']).toEqual(['site-1'])
+    expect(JSON.parse(JSON.stringify(out))['__proto__']).toEqual(['site-1'])
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype)
+  })
+
+  it('QoE 无样本健康分为 null 且 status=unknown', async () => {
+    const { createQoETracker } = await import('../src/lib/video-qoe-telemetry')
+    const m = createQoETracker('v1', 'm1').getMetrics()
+    expect(m.healthScore).toBeNull()
+    expect(m.status).toBe('unknown')
+    expect(m.ttfbMs).toBeNull()
+    expect(m.estimatedBandwidthMbps).toBeNull()
+    expect(m.networkType).toBe('unknown')
+    expect(m.sampled).toBe(false)
+  })
+
+  it('写侧守卫模式级：已登记文件无裸 Record 变量键赋值', () => {
+    const files = [
+      'src/lib/modular/workspace-layout-v2.ts',
+      'src/lib/modular/use-home-diy.ts',
+      'src/lib/modular/diy-presets.ts',
+      'src/lib/modular/declarative-layout-pack.ts',
+      'src/lib/modular/starter-preset-packs.ts',
+      'src/lib/modular/category-combine.ts',
+      'src/lib/modular/layout-sync.ts',
+      'src/lib/modular/user-scenes.ts',
+    ]
+    for (const f of files) {
+      const s = src(f)
+      expect(s, f).not.toMatch(/\b(nextOverrides|nextOrderMap|mergedPinnedSitesMap|out|next|byCategory|mergedInline|cleanedOverrides|blockOverrides|inlineCustomSites)\[(?!i\])[^\]]+\] =/)
+    }
+  })
+})

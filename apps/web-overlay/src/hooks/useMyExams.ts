@@ -82,6 +82,13 @@ interface MyExamsApi {
 
 /* ---------------------------- 本地读写 ---------------------------- */
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function loadMyExamsLocal(): { state: MyExamsState; blocked: string | null } {
   if (typeof window === 'undefined') return { state: EMPTY_MY_EXAMS, blocked: null }
   let raw: string | null
@@ -242,7 +249,7 @@ function readUpdated(): Record<string, number> {
       const parsed: unknown = JSON.parse(raw)
       if (parsed && typeof parsed === 'object') {
         for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-          if (typeof v === 'number' && Number.isFinite(v) && v > 0) map[k] = Math.trunc(v)
+          if (typeof v === 'number' && Number.isFinite(v) && v > 0) setOwnRecordValue(map, k, Math.trunc(v))
         }
       }
     }
@@ -267,7 +274,7 @@ function writeUpdated(map: Record<string, number>): void {
 /** 记一笔改动时间并返回它（调用方把它当本次同步 op 的 at） */
 function touchUpdated(examId: string, at: number = Date.now()): number {
   const next = readUpdated()
-  next[examId] = at
+  setOwnRecordValue(next, examId, at)
   writeUpdated(next)
   return at
 }
@@ -657,7 +664,7 @@ export async function syncMyExamsToCloud(): Promise<MyExamsCloudSyncResult> {
     for (const examId of overlayIds) {
       if (currentLocal.followed.includes(examId)) {
         if (!followed.includes(examId)) followed.push(examId)
-        if ((currentLocal.checked[examId] ?? []).length > 0) checked[examId] = [...currentLocal.checked[examId]!]
+        if ((Array.isArray(currentLocal.checked[examId]) ? currentLocal.checked[examId] : []).length > 0) setOwnRecordValue(checked, examId, [...currentLocal.checked[examId]!])
         else delete checked[examId]
       } else {
         const idx = followed.indexOf(examId)

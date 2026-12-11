@@ -60,6 +60,13 @@ export interface CategoryNode {
 }
 
 /** 用户自建分类 → 导航分类形状 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function customCategoriesToNavigation(custom: CustomCategoryLike[]): CategoryNode[] {
   return custom.map((c) => ({
     id: c.id,
@@ -123,7 +130,7 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
   const categoryTitleMap: Record<string, string> = {}
   const allCategoryIds: string[] = []
   for (const cat of combined) {
-    categoryTitleMap[cat.id] = cat.title
+    setOwnRecordValue(categoryTitleMap, cat.id, cat.title)
     allCategoryIds.push(cat.id)
   }
 
@@ -135,7 +142,7 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
       items.filter((item) => {
         const targetId = Object.hasOwn(siteCategoryOverrides, item.id) ? siteCategoryOverrides[item.id] : undefined
         if (targetId && targetId !== currentContainerId) {
-          if (!Array.isArray(movedMap[targetId])) movedMap[targetId] = []
+          if (!Array.isArray(movedMap[targetId])) setOwnRecordValue(movedMap, targetId, [])
           movedMap[targetId]!.push(item)
           return false
         }

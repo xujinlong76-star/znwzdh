@@ -47,6 +47,13 @@ const DAY = 24 * 60 * 60 * 1000;
  * `ok` 给 7 天是因为「健康」最不容易变、且重测成本最高；
  * `server-error` / `unverified` 给 1 小时是因为它们只描述「某一刻没测准」。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const PROBE_CACHE_TTL_MS: Record<ProbeOutcomeKind, number> = {
   ok: 7 * DAY,
   blocked: DAY,
@@ -189,7 +196,7 @@ export async function openProbeCache(
         ...(validators?.lastModified ? { lastModified: validators.lastModified } : {}),
         checkedAt: opts.now(),
       };
-      entries[key] = entry;
+      setOwnRecordValue(entries, key, entry);
       evictIfNeeded();
       dirty = true;
       return entry;
@@ -200,7 +207,7 @@ export async function openProbeCache(
       const entry = entries[key];
       if (!entry) return;
       counters.revalidations += 1;
-      entries[key] = { ...entry, checkedAt: opts.now() };
+      setOwnRecordValue(entries, key, { ...entry, checkedAt: opts.now() });
       dirty = true;
     },
     // 脏数据落盘（原子替换）；无改动直接返回

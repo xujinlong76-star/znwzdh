@@ -351,7 +351,7 @@ export function sanitizeInlineCustomSites(raw: unknown): Record<string, InlineCu
     if (typeof val.desc === 'string' && val.desc.trim()) {
       meta.desc = val.desc.trim().slice(0, 300)
     }
-    out[cleanId] = meta
+    setOwnRecordValue(out, cleanId, meta)
     count += 1
   }
   return count > 0 ? out : undefined
@@ -579,17 +579,17 @@ function buildBlockOverridesFromPhase1(
   }
   for (const [catId, order] of Object.entries(legacy.siteOrderByCategory || {})) {
     if (!Array.isArray(order) || order.length === 0) continue
-    out[catId] = { ...(out[catId] || {}), siteOrder: [...order] }
+    setOwnRecordValue(out, catId, { ...(Object.hasOwn(out, catId) ? out[catId] : {}), siteOrder: [...order] })
   }
   for (const [catId, order] of Object.entries(legacy.customSiteOrders || {})) {
     if (!Array.isArray(order) || order.length === 0) continue
-    if (!out[catId]?.siteOrder) {
-      out[catId] = { ...(out[catId] || {}), siteOrder: [...order] }
+    if (!(Object.hasOwn(out, catId) && out[catId]?.siteOrder)) {
+      setOwnRecordValue(out, catId, { ...(Object.hasOwn(out, catId) ? out[catId] : {}), siteOrder: [...order] })
     }
   }
   for (const [catId, pinned] of Object.entries(legacy.pinnedSiteIdsByCategory || {})) {
     if (!Array.isArray(pinned) || pinned.length === 0) continue
-    out[catId] = { ...(out[catId] || {}), pinnedSiteIds: [...pinned] }
+    setOwnRecordValue(out, catId, { ...(Object.hasOwn(out, catId) ? out[catId] : {}), pinnedSiteIds: [...pinned] })
   }
   if (Array.isArray(legacy.hiddenSites) && legacy.hiddenSites.length > 0) {
     const cleanHidden = legacy.hiddenSites.filter((s): s is string => typeof s === 'string' && s.length > 0)

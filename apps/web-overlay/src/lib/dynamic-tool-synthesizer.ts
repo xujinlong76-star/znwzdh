@@ -54,6 +54,13 @@ export interface RestParameterSpec {
  */
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 // 正则元字符转义：把值里的 . * + ? ^ $ { } ( ) | [ ] \ 前加反斜杠
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(REGEX_SPECIALS, "\\$&");
 }
@@ -365,10 +372,10 @@ export function synthesizeRestTool(
   const required: string[] = [];
 
   for (const param of spec.parameters || []) {
-    properties[param.name] = {
+    setOwnRecordValue(properties, param.name, {
       type: param.type,
       description: param.description || `Parameter ${param.name} (${param.in})`,
-    };
+    });
     if (param.required) {
       required.push(param.name);
     }

@@ -40,6 +40,11 @@ import {
   type WorkspaceLayoutV2,
 } from './workspace-layout-v2'
 import { readClientViewModeCookie, writeViewModeCookie } from './view-mode-cookie'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export type HomeViewMode = 'hybrid' | 'classic' | 'workbench'
 export type { CardDisplayMode }
@@ -673,7 +678,7 @@ export function getEffectiveSlotClocks(): Record<string, number> {
   const diskClocks = readSlotClocks(STORAGE_CLOCKS_KEY)
   const effective: LayoutSlotClocks = { ...diskClocks }
   for (const [k, v] of Object.entries(lastClocks)) {
-    effective[k] = Math.max(effective[k] ?? 0, v)
+    setOwnRecordValue(effective, k, Math.max((Object.hasOwn(effective, k) ? effective[k] : undefined) ?? 0, v))
   }
   return effective
 }

@@ -156,7 +156,7 @@ export function buildCleanSeoMeta(
       : rawTitle.slice(0, 65)
 
   const durationMin = config?.durationSec ? Math.max(1, Math.round(config.durationSec / 60)) : null
-  const platformLabel = PLATFORM_DISPLAY_NAMES[platform] || '精选视频'
+  const platformLabel = (Object.hasOwn(PLATFORM_DISPLAY_NAMES, platform) ? PLATFORM_DISPLAY_NAMES[platform] : undefined) || '精选视频'
   const rawDesc = (item.description || '').replace(/\s+/g, ' ').trim()
 
   let seoDescription = rawDesc

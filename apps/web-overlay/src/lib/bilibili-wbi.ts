@@ -18,6 +18,11 @@
  */
 import { createHash } from 'node:crypto'
 import { safeFetch } from '@/lib/ssrf-guard'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /** 官方前端的置换表（顺序固定，改动即失效） */
 const MIXIN_KEY_ENC_TAB = [
@@ -62,7 +67,7 @@ export function signWbiQuery(
   const merged: Record<string, string> = {}
   for (const [k, v] of Object.entries(params)) {
     if (v === undefined || v === null || v === '') continue
-    merged[k] = String(v).replace(/[!'()*]/g, '')
+    setOwnRecordValue(merged, k, String(v).replace(/[!'()*]/g, ''))
   }
   merged.wts = String(wts)
 

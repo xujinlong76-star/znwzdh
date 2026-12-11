@@ -189,7 +189,10 @@ export function findShortestLearningPath(
   targetNodeId: string
 ): { path: string[]; totalWeight: number; found: boolean } {
   if (startNodeId === targetNodeId) {
-    return { path: [startNodeId], totalWeight: 0, found: true }
+    // 起点==目标也须节点真实存在，不存在如实 not-found
+    return topology.nodes.some((n) => n.id === startNodeId)
+      ? { path: [startNodeId], totalWeight: 0, found: true }
+      : { path: [], totalWeight: Infinity, found: false }
   }
 
   const distances: Record<string, number> = {}

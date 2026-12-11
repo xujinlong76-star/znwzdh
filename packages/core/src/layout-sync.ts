@@ -21,12 +21,12 @@
  * 纯算法、0 DOM 依赖，浏览器与 Node 通用（可在 packages/core/test 直接单测）。
  */
 
-/** 插槽 -> 逻辑时钟 */
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
+/** 插槽 -> 逻辑时钟 */
 export type LayoutSlotClocks = Record<string, number>;
 
 /** 元素级插槽的分隔符（避免与字段名的其它字符冲突） */

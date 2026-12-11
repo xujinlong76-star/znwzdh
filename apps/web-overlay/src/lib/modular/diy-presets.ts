@@ -331,7 +331,7 @@ export function evaluateLayoutErgonomics<
   score -= emptyCategoriesCount * 8
   score -= overloadedCategoriesCount * 5
 
-  if (normalizedEntropy < 0.5 && visibleCategories > 2) {
+  if (normalizedEntropy < 0.5 && visibleCategories > 2 && totalSites > 0) {
     score -= Math.round((0.5 - normalizedEntropy) * 30)
     suggestions.push('各分类站点数量分布显著倾斜，建议合理归类')
   }

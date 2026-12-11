@@ -246,8 +246,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             const nowSec = currentTimeSecRef.current
             const wallMs = Date.now()
             const deltaMs = Math.round((nowSec - qoeLastTimeRef.current) * 1000)
-            // 墙钟上限×5 覆盖 4 倍速正常推进；超上限视为快进/跳播，不计入观看时长
-            const capMs = Math.max(0, wallMs - lastWallMs) * 5 + 1000
+            // 墙钟上限×2.5 覆盖 2 倍速正常推进；超上限视为快进/跳播，不计入观看时长
+            const capMs = Math.max(0, wallMs - lastWallMs) * 2.5 + 1000
             if (typeof document === 'undefined' || !document.hidden) {
                 if (deltaMs > 0 && deltaMs <= capMs) tracker.recordPlaybackTick(deltaMs)
             }

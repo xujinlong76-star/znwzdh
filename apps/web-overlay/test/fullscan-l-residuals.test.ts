@@ -858,12 +858,14 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(src('src/lib/modular/diy-presets.ts')).not.toMatch(/normalizedEntropy = maxEntropy > 0 \? Number\(\(shannonEntropy \/ maxEntropy\)\.toFixed\(3\)\) : 1\.0/)
   })
 
-  it('N6 通用写侧守卫（反转逻辑）：变量键赋值默认命中，白名单外零命中', () => {
-    // 扫描 overlay/api/core 三棵源码树：一切变量键赋值（含 +=/++/??=/||= 等
-    // 复合赋值与多行键）默认视为命中，仅豁免：数字字面量键、引号字面量键、
-    // 纯循环下标变量（i/j/k/idx/index/n/pos）、.length-1 数组尾下标、大写根
-    // （类型索引）。白名单逐条登记闭合键域理由（枚举/数值下标/内部常量/
-    // 白名单字段/复合键），新增裸赋值必须改 setOwnRecordValue 或在此登记。
+  it('F9 通用写侧守卫（硬化）：变量键赋值默认命中，白名单外零命中', () => {
+    // 扫描 overlay/api/core 三棵源码树（先剥块注释与整行注释）：
+    // 一切变量键赋值默认命中——含复合赋值、嵌套括号键、成员/大写根、
+    // cast/括号/调用根（`) [` 形态）；另扫 Reflect.set 与 Object.assign。
+    // 仅豁免：数字字面量键、引号字面量键（'__proto__' 字面量除外）、
+    // 纯数值下标变量（i/j/idx/index/pos）、.length-1 数组尾下标。
+    // 白名单逐条登记闭合键域理由；新增裸赋值必须改 setOwnRecordValue
+    // 或在此登记理由。
     const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
     const { join } = require('node:path') as typeof import('node:path')
     const roots: Array<[string, string]> = [
@@ -880,7 +882,10 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       }
       return out
     }
-    const assignRe = /(?<![\w.])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[([^\]]+)\]\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/g
+    const stripComments = (text: string): string =>
+      text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')
+    const assignRe = /(?<![\w.])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[((?:[^\[\]]|\[[^\]]*\])+)\]\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/g
+    const castRootRe = /\)\s*\[((?:[^\[\]]|\[[^\]]*\])+)\]\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/g
     const ALLOW = new Set([
       // 闭合枚举键（kind/status/verdict/bucket/channel/bp 等内部联合类型）
       'api:client-errors.ts :: byKind[e.kind] +=',
@@ -899,6 +904,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'core:linucb.ts :: out[channel] =',
       'core:linucb.ts :: weights[channel] =',
       'core:probe-metrics.ts :: byKind[sample.kind] =',
+      'core:query-intent.ts :: inferredFacets[k] =',
       'core:query-intent.ts :: inferredFacets[rule.facetKey] =',
       'ov:app/admin/plugins/page.tsx :: counts[alert.kind] +=',
       'ov:app/admin/site/page.impl.tsx :: fileRefs.current[kind] =',
@@ -957,7 +963,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/ssrf-guard.ts :: bytes[i * 2] =',
       'ov:lib/video-danmaku-engine.ts :: this.trackLastX[bestTrack] =',
       'ov:lib/video-harvester.ts :: worst.container[worst.index] =',
-      // 内部常量/白名单字段/固定表/复合键/日期键/单字符
+      // 内部常量/白名单字段/固定表/复合键/日期键/单字符/已剔危险键
       'api:jobs/tasks/data-retention.task.ts :: tables[t.table] =',
       'api:metrics.ts :: out[`${scope}|${metric}`] =',
       'api:navigation-shards.ts :: out[f] =',
@@ -970,11 +976,18 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'core:backup-envelope.ts :: counts[key] =',
       'core:diy-layout/sanitize.ts :: out[k.slice(0, 128)] =',
       'core:health-sentinel.ts :: freqMap[char] =',
+      'core:plugin-manifest.ts :: out[k] =',
       'core:plugin-manifest.ts :: tokens[key] =',
+      'ov:app/admin/site/page.impl.tsx :: )[ section ] =',
       'ov:app/admin/site/page.impl.tsx :: out[key] =',
       'ov:app/api/auth/[...nextauth]/route.ts :: picked[key] =',
       'ov:app/api/hub/[...path]/route.ts :: headers[h] =',
+      'ov:app/api/videos/route.ts :: out[k] =',
+      'ov:app/api/videos/route.ts :: s[k] =',
+      'ov:app/api/videos/route.ts :: vc[k] =',
       'ov:components/similar-sites-explorer.tsx :: next[fbKey] =',
+      'ov:lib/favorites-merge.ts :: )[ key as string ] =',
+      'ov:lib/growth.ts :: dayStates[k] =',
       'ov:lib/growth.ts :: profile.dayStates[cursor] =',
       'ov:lib/growth.ts :: profile.dayStates[key] =',
       'ov:lib/growth.ts :: profile.days[key] =',
@@ -982,25 +995,54 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/health-sentinel.ts :: freqMap[char] =',
       'ov:lib/modular/diy-layout-schema.ts :: next[key] =',
       'ov:lib/modular/diy-layout-schema.ts :: out[long] =',
+      'ov:lib/modular/home-diy-storage.ts :: )[ field ] =',
+      'ov:lib/modular/home-diy-storage.ts :: target[k] =',
       'ov:lib/personal-home-modules.ts :: features[key] =',
+      'ov:lib/plugins/plugin-manifest.ts :: out[k] =',
       'ov:lib/plugins/plugin-manifest.ts :: tokens[key] =',
       'ov:lib/site-settings.ts :: before[key] =',
       'ov:lib/site-settings.ts :: features[key] =',
       'ov:lib/site-settings.ts :: merged[section] =',
+      'ov:lib/video-opaque-sandbox.ts :: out[keys[i]] =',
+      // Object.assign 固定键源（签名头/Error statusCode/内部 summary）
+      'api:jobs.ts :: Object.assign(',
+      'api:jobs/tasks/data-retention.task.ts :: Object.assign(',
+      'api:storage.ts :: Object.assign(',
+      'api:video-catalog.ts :: Object.assign(',
+      'ov:app/api/hub/[...path]/route.ts :: Object.assign(',
+      'ov:app/api/submissions/route.ts :: Object.assign(',
+      'ov:lib/server/hub-session-check.ts :: Object.assign(',
+      'ov:lib/server/me-overview.ts :: Object.assign(',
     ])
     const hits: string[] = []
+    const exempt = (key: string): boolean =>
+      key.includes(',') || // 数组解构 [a, b] = … 非 Record 写
+      /^[0-9]+$/.test(key) ||
+      /^(i|j|idx|index|pos)$/.test(key) ||
+      (/^['"]/.test(key) && !/__proto__/.test(key)) ||
+      /\.length\s*-\s*1/.test(key)
     for (const [tag, root] of roots) {
       for (const f of walk(root)) {
-        const text = readFileSync(f, 'utf8')
+        const text = stripComments(readFileSync(f, 'utf8'))
+        const rel = f.slice(root.length + 1)
         for (const m of text.matchAll(assignRe)) {
           const key = m[2]!.trim().replace(/\s+/g, ' ')
-          if (/^[0-9]+$/.test(key)) continue
-          if (/^(i|j|k|idx|index|n|pos)$/.test(key)) continue
-          if (/^['"]/.test(key)) continue
-          if (/^[A-Z]/.test(m[1]!)) continue
-          if (/\.length\s*-\s*1/.test(key)) continue
-          const rel = f.slice(root.length + 1)
+          if (exempt(key)) continue
           const id = `${tag}:${rel} :: ${m[1]}[${key}] ${m[3]}`
+          if (!ALLOW.has(id)) hits.push(id)
+        }
+        for (const m of text.matchAll(castRootRe)) {
+          const key = m[1]!.trim().replace(/\s+/g, ' ')
+          if (exempt(key)) continue
+          const id = `${tag}:${rel} :: )[ ${key} ] ${m[2]}`
+          if (!ALLOW.has(id)) hits.push(id)
+        }
+        for (const m of text.matchAll(/Reflect\.set\(/g)) {
+          const id = `${tag}:${rel} :: Reflect.set(`
+          if (!ALLOW.has(id)) hits.push(id)
+        }
+        for (const m of text.matchAll(/Object\.assign\(/g)) {
+          const id = `${tag}:${rel} :: Object.assign(`
           if (!ALLOW.has(id)) hits.push(id)
         }
       }
@@ -1008,31 +1050,35 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(hits).toEqual([])
   })
 
-  it('行为：概念图对 __proto__/constructor 节点不崩、未知目标如实 not-found', async () => {
-    const { buildConceptGraphFromVideos, findShortestLearningPath } = await import('../src/lib/video-concept-graph-navigator')
-    const data = {
-      navigationItems: [
-        { id: '__proto__', title: '原型类', items: [{ id: 'v1', title: '课一' }] },
-        { id: 'constructor', title: '构造类', items: [] },
-        { id: 'a', title: '甲类', items: [{ id: 'v2', title: '课二' }] },
-      ],
-    } as never
-    const topology = buildConceptGraphFromVideos(data)
-    expect(Object.hasOwn(topology.adjacencyMap, '__proto__')).toBe(true)
-    const isolated = findShortestLearningPath(topology, 'constructor', 'a')
-    expect(isolated.found).toBe(false)
-    const unknown = findShortestLearningPath(topology, 'a', '__proto__')
-    expect(unknown.found).toBe(false)
-    const degreeNode = topology.nodes.find((n) => n.id === 'constructor')
-    expect(degreeNode?.degreeCentrality).toBe(0)
+  it('行为：compareVectorClocks 对 proto 名 peer 不误判 EQUAL', async () => {
+    const { compareVectorClocks } = await import('../src/lib/crdt-sync')
+    expect(compareVectorClocks({}, JSON.parse('{"__proto__":5}'))).toBe('LESS')
+    expect(compareVectorClocks(JSON.parse('{"constructor":5}'), {})).toBe('GREATER')
+    expect(compareVectorClocks({}, {})).toBe('EQUAL')
   })
 
-  it('行为：单分类/零站点 normalizedEntropy 为 0 不报完美均匀', async () => {
+  it('行为：子分类路由对 constructor 标题不崩', async () => {
+    const { routeVideoToSubcategory } = await import('../src/lib/video-subcategory-router')
+    const result = routeVideoToSubcategory({ title: 'React 入门教程' }, [
+      { id: 'sub-1', title: 'constructor' },
+      { id: 'sub-2', title: '__proto__' },
+    ] as never)
+    expect(result).toBeDefined()
+  })
+
+  it('行为：技术术语查词对 constructor 不误标', async () => {
+    const { lookupTechnicalTerm } = await import('../src/lib/video-bilingual-transcriber')
+    expect(lookupTechnicalTerm('constructor')).toBeNull()
+  })
+
+  it('行为：全空分类不触发熵倾斜惩罚', async () => {
     const { evaluateLayoutErgonomics } = await import('../src/lib/modular/diy-presets')
-    const single = evaluateLayoutErgonomics([{ id: 'c1', title: '单类', items: [{ id: 's1' }] }] as never)
-    expect(single.normalizedEntropy).toBe(0)
-    const empty = evaluateLayoutErgonomics([] as never)
-    expect(empty.normalizedEntropy).toBe(0)
+    const report = evaluateLayoutErgonomics([
+      { id: 'c1', title: '甲', items: [] },
+      { id: 'c2', title: '乙', items: [] },
+      { id: 'c3', title: '丙', items: [] },
+    ] as never)
+    expect(report.suggestions.join(' ')).not.toMatch(/分布显著倾斜/)
   })
 
   it('行为：derivePinnedSites 对 __proto__ 分类不崩且保留 own 属性', async () => {

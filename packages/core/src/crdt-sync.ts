@@ -709,8 +709,8 @@ export function compareVectorClocks(
   const allKeys = new Set([...Object.keys(a), ...Object.keys(b)])
 
   for (const k of allKeys) {
-    const valA = a[k] ?? 0
-    const valB = b[k] ?? 0
+    const valA = (Object.hasOwn(a, k) ? a[k] : undefined) ?? 0
+    const valB = (Object.hasOwn(b, k) ? b[k] : undefined) ?? 0
     if (valA > valB) hasGreater = true
     if (valA < valB) hasLess = true
   }

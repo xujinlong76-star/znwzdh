@@ -175,7 +175,7 @@ export const Sidebar = memo(function Sidebar({
       onSelectCategory(categoryId, null)
       onClose?.()
       // 切换不同分类时自动收起其他无关分类已展开的子分类列表，保持侧栏清爽不撑高
-      setExpandedCategories((prev) => (prev[categoryId] ? { [categoryId]: true } : {}))
+      setExpandedCategories((prev) => (Object.hasOwn(prev, categoryId) && prev[categoryId] ? { [categoryId]: true } : {}))
       return
     }
     scrollToSection(categoryId)
@@ -274,7 +274,7 @@ export const Sidebar = memo(function Sidebar({
   // 展开 / 收起分类子列表：手风琴式，展开一个自动收起其他
   const toggleCategory = (categoryId: string) => {
     // 手风琴自动收起：展开某一分类子列表时，自动收起其他无关分类的子列表
-    setExpandedCategories((prev) => (prev[categoryId] ? {} : { [categoryId]: true }))
+    setExpandedCategories((prev) => (Object.hasOwn(prev, categoryId) && prev[categoryId] ? {} : { [categoryId]: true }))
   }
 
   const [sidebarWidth, setSidebarWidth] = useState<number | null>(null)
@@ -669,7 +669,7 @@ export const Sidebar = memo(function Sidebar({
               const subTotalCount = visibleSubCategories.reduce((acc, sub) => acc + (sub.items?.length || 0), 0);
               const totalSiteCount = directCount + subTotalCount;
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
-              const isExpanded = Boolean(expandedCategories[category.id]);
+              const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
               if (collapsed) {
                 return (

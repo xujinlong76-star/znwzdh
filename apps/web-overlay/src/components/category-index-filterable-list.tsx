@@ -51,7 +51,7 @@ export function CategoryIndexFilterableList({
   const [openStates, setOpenStates] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {}
     if (groups.length > 0) {
-      initial[groups[0].id] = true
+      setOwnRecordValue(initial, groups[0].id, true)
     }
     return initial
   })

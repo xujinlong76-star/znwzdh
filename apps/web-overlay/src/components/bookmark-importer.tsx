@@ -688,7 +688,11 @@ export function BookmarkImporter({
   const healthSummary = useMemo(() => summarizeImportHealth(items, healthByFingerprint), [items, healthByFingerprint])
   /** 本地标注「未检·私密」的条数（私密链接不出端，仅本地标注） */
   const healthPrivateSkipped = useMemo(
-    () => items.filter((b) => healthByFingerprint[fingerprintUrl(b.url) || b.url]?.reason.startsWith('未检·私密')).length,
+    () => items.filter((b) => {
+      const fpKey = fingerprintUrl(b.url) || b.url
+      const health = Object.hasOwn(healthByFingerprint, fpKey) ? healthByFingerprint[fpKey] : undefined
+      return health?.reason?.startsWith('未检·私密') ?? false
+    }).length,
     [items, healthByFingerprint],
   )
 

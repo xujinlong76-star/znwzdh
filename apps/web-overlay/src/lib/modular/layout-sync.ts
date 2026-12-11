@@ -148,10 +148,11 @@ export interface LayoutMergeResult<T> {
 /** 读一个插槽的值：字段级取 config[field]；元素级取容器里对应 id 的元素/条目 */
 export function slotValue(config: Record<string, unknown>, slot: string): unknown {
   const [field, id] = slot.split(LAYOUT_SLOT_SEP)
-  const v = (config ?? {})[field as string]
+  const cfg = config ?? {}
+  const v = Object.hasOwn(cfg, field as string) ? cfg[field as string] : undefined
   if (id === undefined) return v
   if (Array.isArray(v)) return v.find((e) => idOfElement(e) === id)
-  if (v && typeof v === 'object') return (v as Record<string, unknown>)[id]
+  if (v && typeof v === 'object') return Object.hasOwn(v, id) ? (v as Record<string, unknown>)[id] : undefined
   return undefined
 }
 
@@ -185,7 +186,7 @@ const LAYOUT_SLOT_LABELS: Record<string, string> = {
 /** 插槽键 → 用户能看懂的中文名（元素级插槽只取字段部分，如 customCategories::x → 专属分类） */
 export function describeLayoutSlot(slot: string): string {
   const field = slot.split(LAYOUT_SLOT_SEP)[0] as string
-  return LAYOUT_SLOT_LABELS[field] ?? field
+  return (Object.hasOwn(LAYOUT_SLOT_LABELS, field) ? LAYOUT_SLOT_LABELS[field] : undefined) ?? field
 }
 
 export function mergeLayoutSlots<T extends Record<string, any>>(
@@ -319,7 +320,6 @@ function mergeElementContainer(
 /* ------------------------------------------------------------------ *
  * 本地时钟持久化
  * ------------------------------------------------------------------ */
-
 export function readSlotClocks(storageKey: string): LayoutSlotClocks {
   if (typeof window === 'undefined') return {}
   try {
@@ -350,7 +350,6 @@ export function writeSlotClocks(storageKey: string, clocks: LayoutSlotClocks): v
 /* ------------------------------------------------------------------ *
  * 跨标签页传输
  * ------------------------------------------------------------------ */
-
 interface LayoutSyncEnvelope<T> {
   clientId: string
   config: T

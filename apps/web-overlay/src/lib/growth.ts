@@ -337,7 +337,6 @@ export function levelUnlockHint(level: number | null): LevelUnlockHint | null {
 }
 
 /* ---------------- 档案结构（v2） ---------------- */
-
 export type DayState = 'lit' | 'frozen' | 'rest' | 'rescued'
 
 export interface GrowthDay {
@@ -523,7 +522,6 @@ function emptyDay(): GrowthDay {
 }
 
 /* ---------------- 赛季历法 ---------------- */
-
 export interface SeasonCalendar {
   index: number
   /** 本季第几天（1 起） */
@@ -544,7 +542,6 @@ export function roamingNodesOf(sp: number): number {
 }
 
 /* ---------------- 档案解析与 v1→v2 迁移 ---------------- */
-
 function num(x: unknown, fallback = 0): number {
   return typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : fallback
 }
@@ -566,7 +563,8 @@ function parseDay(raw: unknown): GrowthDay {
   const counts: GrowthDay['counts'] = {}
   if (d.counts && typeof d.counts === 'object' && !Array.isArray(d.counts)) {
     for (const [k, v] of Object.entries(d.counts as Record<string, unknown>)) {
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) counts[k as GrowthFeature] = Math.floor(v)
+      // 存储 JSON 的任意键先按 FEATURES 白名单过滤，未知键不落表（原型名键亦然）
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0 && (FEATURES as string[]).includes(k)) counts[k as GrowthFeature] = Math.floor(v)
     }
   }
   const slots = d.dailySlots as GrowthDay['dailySlots']
@@ -869,7 +867,6 @@ export function isV1Raw(raw: string | null): boolean {
 }
 
 /* ---------------- 等级 ---------------- */
-
 interface LevelProgress {
   level: number
   title: string
@@ -931,7 +928,6 @@ export function currentMultiplier(profile: GrowthProfile, now: Date = new Date()
 }
 
 /* ---------------- 入账内核 ---------------- */
-
 function cloneProfile(p: GrowthProfile): GrowthProfile {
   return JSON.parse(JSON.stringify(p)) as GrowthProfile
 }
@@ -988,7 +984,6 @@ function markActive(profile: GrowthProfile, key: string): void {
 }
 
 /* ---------------- 功能曲线与入账（v2 表 2.1） ---------------- */
-
 export interface AwardOpts {
   categoryId?: string
   sceneId?: string  /** 收藏的站点 id（净增锁） */
@@ -1293,7 +1288,6 @@ export function todayIdleMinutes(profile: GrowthProfile, now: Date = new Date())
 }
 
 /* ---------------- 任务层：定义与状态派生 ---------------- */
-
 interface DailyTaskDef {
   id: string
   title: string
@@ -1612,7 +1606,6 @@ export function rebuildSeasonSp(profile: GrowthProfile, cal: SeasonCalendar): nu
 }
 
 /* ---------------- 结算引擎 ---------------- */
-
 type SettleEventType =
   | 'freeze_used'
   | 'earnback_opened'
@@ -2098,7 +2091,6 @@ export function settleProfile(input: GrowthProfile, now: Date = new Date()): { p
 }
 
 /* ---------------- 宝箱（v2 表 1.5：三重保底） ---------------- */
-
 interface ChestResult {
   ok: boolean
   /** 固定奖励（全清必得） */
@@ -2361,7 +2353,6 @@ export function returnPackStatus(profile: GrowthProfile, now: Date = new Date())
 }
 
 /* ---------------- 新手链（D1–D7，只引导不发分） ---------------- */
-
 interface RookieTaskStatus {
   day: number
   id: string
@@ -2403,7 +2394,6 @@ export function rookieStatus(profile: GrowthProfile, now: Date = new Date()): {
 }
 
 /* ---------------- 热力图与摘要 ---------------- */
-
 export interface HeatmapCell {
   key: string
   xp: number
@@ -2502,7 +2492,6 @@ export function buildGrowthExportSnapshot(now: Date = new Date()): GrowthExportS
 }
 
 /* ---------------- 存储包装（浏览器端） ---------------- */
-
 function emitSettleEvents(events: SettleEvent[]): void {
   for (const e of events) {
     if (e.type === 'freeze_used') trackGrowthEvent('streak_freeze_used', { count: e.value ?? 1 })

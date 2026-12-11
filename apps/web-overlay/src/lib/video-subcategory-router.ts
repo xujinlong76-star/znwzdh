@@ -246,7 +246,8 @@ export function routeVideoToSubcategory(
     }
 
     // 2. 专业技术特征词典匹配（权重：5 - 12分）
-    const domainKeywords = SUBCATEGORY_DOMAIN_LEXICON[sub.title] || []
+    const lexiconHit = Object.hasOwn(SUBCATEGORY_DOMAIN_LEXICON, sub.title) ? SUBCATEGORY_DOMAIN_LEXICON[sub.title] : undefined
+    const domainKeywords = Array.isArray(lexiconHit) ? lexiconHit : []
     for (const kw of domainKeywords) {
       const kwLower = kw.toLowerCase()
       if (titleLower.includes(kwLower)) {

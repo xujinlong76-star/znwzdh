@@ -17,7 +17,6 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
  * GET /api/videos/seo-index
  * 返回全库视频的 SEO 收录就绪度审计报告、多平台分布统计与可索引落地页清单
  */
-
 export async function GET() {
   try {
     const authCheck = await verifyAdminSession()

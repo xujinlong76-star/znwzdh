@@ -136,6 +136,15 @@ describe("逐字稿空态不与平台字幕矛盾", () => {
   });
 });
 
+describe("/drama 追剧角标不触发水合不一致", () => {
+  it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
+    const code = src("src/components/drama-content.tsx");
+    expect(code).toContain("const [mounted, setMounted] = useState(false)");
+    expect(code).toContain("const showWatch = mounted && ready && !storageBlocked");
+    expect(code).toContain("{showWatch");
+  });
+});
+
 describe("L11 AI 摘要删除 Gemini 浏览器死路径", () => {
   it("video-ai-summary 不再直连 Gemini、不再读浏览器端 key", () => {
     const code = src("src/lib/video-ai-summary.ts");

@@ -39,7 +39,7 @@ import {
 } from '@/lib/daypart'
 import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
 import { cn } from '@/lib/utils'
 import { readRaw } from '@/lib/browser-storage'

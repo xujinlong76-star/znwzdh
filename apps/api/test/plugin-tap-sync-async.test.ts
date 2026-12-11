@@ -73,8 +73,10 @@ function tapPayload(names: string[]): string {
 }
 
 async function getTap(id: string): Promise<any> {
-  const taps = await ctx.repo.getSystemState<any[]>("plugins:taps");
-  return taps.find((t) => t.id === id);
+  // P14-C2 拆表后订阅源落 plugin_taps 表（上方 Blob 种子在首访时迁移）；
+  // 表内无值是 null，对外契约是省略键——在此归一成 undefined 与旧断言同口径。
+  const tap = await ctx.repo.getPluginTap(id);
+  return tap ? { ...tap, lastSyncedAt: tap.lastSyncedAt ?? undefined } : tap;
 }
 
 /** 认领并跑完所有待办任务（与 backup-async-api.test.ts 同款驱动方式） */

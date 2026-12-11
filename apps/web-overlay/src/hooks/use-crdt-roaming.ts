@@ -16,7 +16,7 @@ import {
   type CRDTOpType,
   type CRDTReducedState,
 } from '@/lib/crdt-sync'
-import { fetchCrdtSync, pushCrdtSync } from '@/lib/navhub-api'
+import { fetchCrdtSync, pushCrdtSync } from '@/lib/navhub-api/workspaces'
 import { getIdentity } from '@/lib/identity'
 import { CrdtPresence, PEER_HEARTBEAT_MS } from '@/lib/crdt-presence'
 import { readSessionRaw, writeSessionRaw } from '@/lib/browser-storage'

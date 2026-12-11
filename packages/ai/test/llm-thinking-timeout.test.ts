@@ -1,4 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_REQUEST_TIMEOUT_MS, timeoutSignal } from "../src/llm/http.ts";
 import {
   LlmError,
   THINKING_TIMEOUT_FLOOR_MS,
@@ -163,5 +167,82 @@ describe("流式调用点：与非流式同口径", () => {
     const { text, error } = await drain(undefined);
     expect(error).toBe(null);
     expect(text).toBe("好");
+  });
+});
+
+// CodeQL js/resource-exhaustion（PR #604 注解 http.ts:340）：timeoutMs 来自
+// provider 配置，不钳制时天文数字能把定时器与在途连接钉住数周。
+describe("timeoutSignal：配置时长不直达定时器", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("超上限的时长钳到 MAX_REQUEST_TIMEOUT_MS，到点才超时", () => {
+    vi.useFakeTimers();
+    const gate = timeoutSignal(10 ** 12);
+    vi.advanceTimersByTime(MAX_REQUEST_TIMEOUT_MS - 1);
+    expect(gate.timedOut()).toBe(false);
+    expect(gate.signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(gate.timedOut()).toBe(true);
+    expect(gate.signal.aborted).toBe(true);
+    gate.cleanup();
+  });
+
+  it("正常时长原样生效（钳制不改变正常配置）", () => {
+    vi.useFakeTimers();
+    const gate = timeoutSignal(250);
+    vi.advanceTimersByTime(249);
+    expect(gate.timedOut()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(gate.timedOut()).toBe(true);
+    gate.cleanup();
+  });
+
+  it("非有限/负数按立即超时处理（与 setTimeout 既有语义一致）", () => {
+    vi.useFakeTimers();
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -5]) {
+      const gate = timeoutSignal(bad);
+      vi.advanceTimersByTime(0);
+      expect(gate.timedOut()).toBe(true);
+      gate.cleanup();
+    }
+  });
+
+  it("边界：恰等于上限原样生效、超上限 1ms 也钳回、小数向下取整", () => {
+    vi.useFakeTimers();
+    const atMax = timeoutSignal(MAX_REQUEST_TIMEOUT_MS);
+    vi.advanceTimersByTime(MAX_REQUEST_TIMEOUT_MS - 1);
+    expect(atMax.timedOut()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(atMax.timedOut()).toBe(true);
+    atMax.cleanup();
+
+    const overByOne = timeoutSignal(MAX_REQUEST_TIMEOUT_MS + 1);
+    vi.advanceTimersByTime(MAX_REQUEST_TIMEOUT_MS);
+    expect(overByOne.timedOut()).toBe(true);
+    overByOne.cleanup();
+
+    const fractional = timeoutSignal(250.9);
+    vi.advanceTimersByTime(249);
+    expect(fractional.timedOut()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(fractional.timedOut()).toBe(true);
+    fractional.cleanup();
+  });
+
+  // PR #604 新一轮 CodeQL（check-run 149406753153）仍报 http.ts 定时器资源耗尽：
+  // 上一轮的 `if (x > MAX) x = MAX` 重赋值钳制行为正确，但 CodeQL 2.20.2 起
+  // 不再把重赋值与 Math.min 认作 UpperBoundsCheckSanitizerGuard（github/codeql
+  // #22848/#23219），只认条件表达式、早退与守卫分支内使用。本守卫钉住源码形态，
+  // 防止有人把钳制改回 CodeQL 不认的写法、让告警无声复活。
+  it("源码守卫：钳制必须是 CodeQL 认账的条件表达式形态", () => {
+    const httpSrc = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../src/llm/http.ts"),
+      "utf8",
+    );
+    expect(httpSrc).toContain("flooredTimeoutMs > MAX_REQUEST_TIMEOUT_MS ? MAX_REQUEST_TIMEOUT_MS : flooredTimeoutMs");
+    expect(httpSrc).not.toMatch(/if \(boundedTimeoutMs > MAX_REQUEST_TIMEOUT_MS\) boundedTimeoutMs =/);
+    expect(httpSrc).not.toMatch(/Math\.min\(MAX_REQUEST_TIMEOUT_MS/);
   });
 });

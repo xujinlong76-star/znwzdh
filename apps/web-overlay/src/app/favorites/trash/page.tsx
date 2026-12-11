@@ -35,14 +35,7 @@ import {
   writeTrash,
   type TrashedFavorite,
 } from '@/lib/favorites-trash'
-import {
-  clearFavoriteTrash,
-  listFavoriteTrash,
-  purgeFavoriteTrash,
-  restoreFavoriteTrash,
-  restoreFavoriteTrashBatch,
-  type HubFavoriteTrashItem,
-} from '@/lib/navhub-api'
+import { clearFavoriteTrash, listFavoriteTrash, purgeFavoriteTrash, restoreFavoriteTrash, restoreFavoriteTrashBatch, type HubFavoriteTrashItem } from '@/lib/navhub-api/favorites'
 import { Search, Trash2, Undo2 } from 'lucide-react'
 import { onStorageChange } from '@/lib/browser-storage'
 

@@ -57,12 +57,18 @@ describe('HTML5 DnD 已从三处组件移除', () => {
 
 describe('新拖拽系统在位', () => {
   it('卡片有拖拽手柄（dnd-kit handle）与 ⋯ 菜单', () => {
+    // §2.2 分层（2026-12-07）：拖拽手柄与 ⋯ 菜单渲染归编辑层
+    // site-card-edit-tier.tsx（编辑态动态加载）；navigation-card.tsx 只保留
+    // onMoveCard 契约与动态加载开关，浏览包不再静态引入编辑件。
+    const editTier = read('src/components/site-card-edit-tier.tsx')
+    expect(editTier).toContain('useDiyDragHandleRef')
+    expect(editTier).toContain('data-diy-drag-handle')
+    expect(editTier).toContain('DiyCardMenu')
+    expect(editTier).toContain("touchAction: 'none'")
     const card = read('src/components/navigation-card.tsx')
-    expect(card).toContain('useDiyDragHandleRef')
-    expect(card).toContain('data-diy-drag-handle')
-    expect(card).toContain('DiyCardMenu')
     expect(card).toContain('onMoveCard')
-    expect(card).toContain("touchAction: 'none'")
+    expect(card).toContain("import('./site-card-edit-tier')")
+    expect(card).not.toContain("from '@/components/diy/diy-drag-context'")
   })
 
   it('分区在编辑态注册 dnd-kit 落点，卡片包上可拖拽层', () => {
@@ -234,9 +240,10 @@ describe('W4：拖拽 + 键盘 a11y 修复（源码守卫，node 环境无 jsdom
   })
 
   it('移动与撤销/重做有播报（菜单移动 / 分类移位 / 画布提交 / 撤销重做）', () => {
-    const card = read('src/components/navigation-card.tsx')
-    expect(card).toContain('handleMenuMove')
-    expect(card).toContain('现在是第')
+    // §2.2 分层：菜单移动播报归编辑层控制器。
+    const editTier = read('src/components/site-card-edit-tier.tsx')
+    expect(editTier).toContain('handleMenuMove')
+    expect(editTier).toContain('现在是第')
     const controls = read('src/components/category-in-situ-controls.tsx')
     expect(controls).toContain('已将分类「${title}」上移')
     expect(controls).toContain('已将分类「${title}」下移')
@@ -251,8 +258,9 @@ describe('W4：拖拽 + 键盘 a11y 修复（源码守卫，node 环境无 jsdom
     expect(kit).toContain('focus-visible:ring-2 focus-visible:ring-primary/60')
     const menu = read('src/components/diy/diy-card-menu.tsx')
     expect(menu).toContain('focus-visible:ring-2 focus-visible:ring-primary/60')
-    const card = read('src/components/navigation-card.tsx')
-    expect(card).toContain('focus-visible:ring-2 focus-visible:ring-primary/60')
+    // §2.2 分层：卡片拖拽手柄归编辑层，焦点环断言随之迁至编辑层文件。
+    const editTier = read('src/components/site-card-edit-tier.tsx')
+    expect(editTier).toContain('focus-visible:ring-2 focus-visible:ring-primary/60')
   })
 
   it('过时注释已更新：分类手柄不再是「旧 HTML5 实现」', () => {

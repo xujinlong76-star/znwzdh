@@ -51,7 +51,6 @@ let BASELINE = [
   "apps/web-overlay/src/components/quick-access-tray.tsx",
   "apps/web-overlay/src/components/ui/search-input.tsx",
   "apps/web-overlay/src/lib/session.ts",
-  "apps/web-overlay/src/lib/p2p-stream-loader.ts",
   "apps/web-overlay/src/lib/video-audio-stem-separator.ts",
   "apps/web-overlay/src/lib/video-breakpoint-debugger.ts",
   "apps/web-overlay/src/lib/video-live-test-runner.ts",
@@ -59,7 +58,6 @@ let BASELINE = [
   "apps/web-overlay/src/lib/video-code-sandbox-runtime.ts",
   "apps/web-overlay/src/lib/video-p2p-danmaku-mesh.ts",
   "apps/web-overlay/src/lib/video-neural-denoiser.ts",
-  "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts",
   "apps/web-overlay/src/lib/video-spectrum-visualizer.ts",
   "apps/web-overlay/src/lib/video-webgpu-sharpener.ts",
   "apps/web-overlay/src/lib/video-terminal-recorder.ts",
@@ -75,7 +73,6 @@ let BASELINE = [
   // （属于门禁盲区 C：守卫测试按源码路径 import，删了测试先红）。
   // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
   // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
-  "apps/web-overlay/src/components/growth/homepage-banner-lazy.tsx",
   "apps/web-overlay/src/components/home-hero-deck.tsx",
   "apps/web-overlay/src/components/home-micro-strip.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
@@ -92,6 +89,19 @@ let BASELINE = [
   // 由 fad1140a 恢复 favorites 页接线，U-473 核实后移出 BASELINE（见文件头注释）。
   "apps/web-overlay/src/components/guangdong-zikao-signup-card.tsx",
   "apps/web-overlay/src/components/guokao-checklist-return-card.tsx",
+  // --- 2026-12-10 深扫轮二登记（逐项 recon 结论见 BASELINE_NOTES）---
+  // 同轮已删除的真死组件（growth-heatmap / growth-tasks / admin/user-nav，
+  // 均被现行实现取代且零引用）不进基线；apps/api/src/vision.ts 同轮删除，
+  // api 侧扫描自本轮起纳入本门禁（见文件末尾 API 段）。
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
+  "apps/web-overlay/src/app/components/theme-provider.tsx",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
+  "apps/web-overlay/src/lib/import-pipeline-state.ts",
+  "apps/web-overlay/src/components/news/news-stream.tsx",
+  "apps/web-overlay/src/components/news/news-tab-strip.tsx",
+  // --- 2026-12-12 合并登记（#598 子模块拆分后 barrel 仅测试面引用，结论见 BASELINE_NOTES）---
+  "apps/web-overlay/src/lib/navhub-api.ts",
   // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
 ];
 
@@ -124,12 +134,14 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
+  "apps/web-overlay/src/lib/navhub-api.ts":
+    "keep（C 测试面 barrel）：#598 把 src 引用迁到 navhub-api/* 子模块后，本文件只剩转出口；测试套件仍以 '@/lib/navhub-api' 为导入面（algo-numbers-verify/audit-regressions/enrich-review/export-plugin-modal-validation/home-diy-vault-* 等直接 import 或动态 import），删了测试先红；待测试导入面迁完子模块后可删（2026-12-12 合并登记）",
+  "apps/web-overlay/src/lib/lazy-dnd.tsx":
+    "keep（A 别名目标）：package.json 把 @hello-pangea/dnd 指向本文件，构建期解析；另有 types/hello-pangea-dnd-deep.d.ts 与 test/lazy-dnd-guard.test.ts 依赖",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx":
     "keep（D vendored 覆盖）：为修 CI tsc 存量 recharts 类型错误刻意纳入 overlay（docs/UPGRADE-EXECUTION-2026-10-18.md 第五轮更正）；删除会被 vendored 重建覆盖回坏版本",
   "apps/web-overlay/src/lib/session.ts":
     "keep（D 上游占位）：上游 src/lib/session.ts 依赖已移除的 iron-session，本文件是覆盖用的空模块，删了 tsc 会 Cannot find module",
-  "apps/web-overlay/src/lib/p2p-stream-loader.ts":
-    "keep（C 守卫测试 + 功能待接线）：test/video-super-evolution.test.ts 直接 import 并断言 getP2PStreamCoordinator 的行为；模块是 P2P 流加载协调器，播放器尚未接线（src 内无业务 import）；删除会先让测试变红，勿当普通死代码删除（2026-11-12 复核）",
   "apps/web-overlay/src/lib/video-audio-stem-separator.ts":
     "keep（C 守卫测试）：test/video-evolution-v8.test.ts 直接 import；其唯一 src 引用者 video-audio-stem-mixer-dialog.tsx 于 2026-11-16 死模块清理第 1 批删除（2026-11-13 只删了 4 个 pane，该 dialog 当时未删，见 0722 D 线 §4.1），lib 本身仍有测试覆盖，勿当死代码删除",
   "apps/web-overlay/src/lib/video-breakpoint-debugger.ts":
@@ -144,8 +156,6 @@ let BASELINE_NOTES = {
     "keep（C 守卫测试）：test/video-evolution-v7.test.ts 直接 import；其唯一 src 引用者 video-danmaku-mesh-monitor.tsx 于 2026-11-16 死模块清理第 2 批删除（2026-11-13 只删了 4 个 pane，该 dialog 当时未删，见 0722 D 线 §4.1），lib 本身仍有测试覆盖，勿当死代码删除",
   "apps/web-overlay/src/lib/video-neural-denoiser.ts":
     "keep（C 守卫测试）：test/video-evolution-v7.test.ts 直接 import；唯一 src 引用者为 video-neural-audio-controls.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
-  "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts":
-    "keep（C 守卫测试）：test/video-evolution-v8.test.ts 直接 import；唯一 src 引用者为 video-p2p-swarm-hud.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
   "apps/web-overlay/src/lib/video-spectrum-visualizer.ts":
     "keep（C 守卫测试）：test/video-evolution-v6.test.ts 直接 import；唯一 src 引用者为 video-spectrogram-canvas.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
   "apps/web-overlay/src/lib/video-webgpu-sharpener.ts":
@@ -181,6 +191,21 @@ let BASELINE_NOTES = {
   // 但后续提交删掉了那些引用方，于是又变回候选。三者都不是可随手删的死代码：
   // 两个 Form wrapper 有 test/admin-lazy-guard.test.ts 按源码路径读取（盲区 C），
   // toggle.tsx 是 registry vendored 组件（盲区 D，toggleVariants 导出契约）。
+  // --- 2026-12-10 深扫轮二逐项结论 ---
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts":
+    "keep（D vendored 影子）：上游 tarball 的 next-auth 实现影子（文件头已注明 ADR-0012 P3）；本站认证走 better-auth + 同目录 route.ts 转发，删影子会让 vendor 重建带回引用已移除 next-auth 的上游文件、生产构建 tsc 失败",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts":
+    "keep（D vendored 影子）：同 auth.ts，上游 next-auth 配置影子，删除会被 vendor 重建覆盖回坏版本",
+  "apps/web-overlay/src/app/components/theme-provider.tsx":
+    "keep（D vendored 影子）：上游 app/components/theme-provider 的覆盖件（next-themes 0.4.6 类型导出修正，文件头已注明）；现行布局用 @/components/theme-provider，本影子防 vendor 重建带回旧写法致 tsc 假红（2026-11-19 镜像树陈旧实测同类）",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
+    "keep（D vendored registry）：shadcn registry 套件件，toggleVariants 为导出契约；overlay 删除后 vendor 重建会带回上游版，徒增漂移面（2026-11-26 回归登记已述，2026-12-10 深扫轮二补基线条目）",
+  "apps/web-overlay/src/lib/import-pipeline-state.ts":
+    "keep（C 守卫测试 + 待接线分期件）：/import 四步向导状态机的 commit 1（文件头已注明组件尚未改从这里 import、接线是后续 commit）；test/import-pipeline-state.test.ts 以源码级守卫钉住与 bookmark-importer 步骤机的一致性。接线或删除须连同向导重构一并决策，勿当普通死代码删（2026-12-10 深扫轮二复核）",
+  "apps/web-overlay/src/components/news/news-stream.tsx":
+    "keep（C 守卫测试 + 试点骨架待接线）：SPEC-NEWS-PILOT-2026-12-04 快讯栏目骨架件，后端 routes/news.ts 与 store repository/news.ts 已备，前端首页 tab 接线（AC-C1/C2）待实现；test/news-column-skeleton.test.ts 直接 import 并断言 AC-C3/C4 空态与降级。接线或下线须按 spec 决策（2026-12-10 深扫轮二复核）",
+  "apps/web-overlay/src/components/news/news-tab-strip.tsx":
+    "keep（C 守卫测试 + 试点骨架待接线）：同 news-stream.tsx，快讯栏目 tab 条骨架件，AC-C1 首页接线待实现",
 };
 
 // ---------- 形状校验（退出码 2） ----------
@@ -295,14 +320,59 @@ if (UPDATE) {
   process.exit(0);
 }
 
+// ---------- apps/api/src 死模块扫描（2026-12-10 深扫轮二扩展） ----------
+// 此前本门禁只扫 web-overlay，api 侧的 vision.ts（179 行、与 screenshot-capture.ts
+// 同名函数的旧实现）因此长期零引用无人发现（同轮已删除）。api 侧引用图口径：
+// 候选只取 apps/api/src；引用方含 src 自身、apps/api/test（盲区 C）与 scripts
+// （脚本入口）；进程入口（main / *-main / migrate / admin-seed）按约定加载不判死。
+const API_SRC = join(ROOT, "apps", "api", "src");
+const API_TEST = join(ROOT, "apps", "api", "test");
+const API_BASELINE = [];
+const API_ENTRY = /(?:^|[/\\])(?:main|seed-main|migrate|admin-seed|[^/\\]*-main)\.ts$/;
+let apiCandidates = [];
+let apiScanned = 0;
+if (existsSync(API_SRC)) {
+  const apiFiles = walk(API_SRC);
+  apiScanned = apiFiles.length;
+  const apiReferrers = [
+    ...apiFiles,
+    ...(existsSync(API_TEST) ? walk(API_TEST) : []),
+    ...walk(join(ROOT, "scripts")),
+  ];
+  const apiByRel = new Map(apiFiles.map((f) => [fwd(relative(API_SRC, f)), f]));
+  const apiRefs = new Map(apiFiles.map((f) => [fwd(f), 0]));
+  for (const f of apiReferrers) {
+    let text;
+    try { text = readFileSync(f, "utf8"); } catch { continue; }
+    for (const spec of extractSpecs(text)) {
+      if (!spec.startsWith(".")) continue;
+      const base = resolve(dirname(f), spec);
+      if (!base.startsWith(API_SRC)) continue;
+      const rel = fwd(relative(API_SRC, base));
+      for (const s of CAND_SUFFIX) {
+        const hit = apiByRel.get(rel + s);
+        if (hit) { apiRefs.set(fwd(hit), (apiRefs.get(fwd(hit)) ?? 0) + 1); break; }
+      }
+    }
+  }
+  apiCandidates = apiFiles
+    .filter((f) => !API_ENTRY.test(f) && !BARREL.test(f) && !DECLARATION.test(f) && (apiRefs.get(fwd(f)) ?? 0) === 0)
+    .map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    .sort();
+}
+const apiKnown = new Set(API_BASELINE);
+const apiBrandNew = apiCandidates.filter((c) => !apiKnown.has(c));
+
 const result = {
-  ok: brandNew.length === 0,
-  exitCode: brandNew.length ? 1 : 0,
-  scanned: { overlayFiles: overlayFiles.length, webMirrorFiles: webFiles.length, localSpecsUnresolved: unresolved.length },
+  ok: brandNew.length === 0 && apiBrandNew.length === 0,
+  exitCode: brandNew.length || apiBrandNew.length ? 1 : 0,
+  scanned: { overlayFiles: overlayFiles.length, webMirrorFiles: webFiles.length, localSpecsUnresolved: unresolved.length, apiFiles: apiScanned },
   totalCandidates: candidates.length,
   baseline: BASELINE,
   baselineNotes: BASELINE_NOTES,
   brandNew,
+  apiCandidates,
+  apiBrandNew,
   staleBaselineEntries: stale,
   candidates,
   unresolvedSample: unresolved.slice(0, 20),
@@ -319,7 +389,12 @@ if (JSON_OUT) {
   const unclassified = BASELINE.filter((b) => !BASELINE_NOTES[b]);
   if (unclassified.length) console.log(P + "ℹ 以下基线项尚无结论（请在 BASELINE_NOTES 补 keep/delete 与理由）：" + unclassified.join("、"));
   if (stale.length) console.log(P + "ℹ 以下基线项已不再命中，可移出 BASELINE：" + stale.join("、"));
+  console.log(P + "扫描 apps/api/src " + apiScanned + " 个模块，0 引用候选 " + apiCandidates.length + " 个");
+  for (const c of apiCandidates) {
+    console.log(P + (apiKnown.has(c) ? "· 基线 " : "❌ 新增 ") + c);
+  }
   if (brandNew.length) console.error(P + "❌ 出现 " + brandNew.length + " 个新增 0 引用候选（见上），请确认是死代码还是漏了引用");
-  else console.log(P + "✅ 无新增死模块候选（基线 " + BASELINE.length + " 项）");
+  if (apiBrandNew.length) console.error(P + "❌ api 侧出现 " + apiBrandNew.length + " 个新增 0 引用候选（见上），请确认是死代码还是漏了引用");
+  if (!brandNew.length && !apiBrandNew.length) console.log(P + "✅ 无新增死模块候选（基线 " + BASELINE.length + " 项）");
 }
-process.exit(brandNew.length ? 1 : 0);
+process.exit(brandNew.length || apiBrandNew.length ? 1 : 0);

@@ -52,13 +52,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import {
-  fetchSiteSimilarInsights,
-  type HubSimilarScopeFilter,
-  type HubSimilarSiteMatch,
-  type HubSimilarSitesReport,
-  type HubSimilarSortBy,
-} from '@/lib/navhub-api'
+import { fetchSiteSimilarInsights, type HubSimilarScopeFilter, type HubSimilarSiteMatch, type HubSimilarSitesReport, type HubSimilarSortBy } from '@/lib/navhub-api/similar'
 import { SiteFavicon } from '@/components/site-favicon'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'

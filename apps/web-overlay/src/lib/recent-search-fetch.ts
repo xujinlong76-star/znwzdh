@@ -18,7 +18,7 @@
  * 本模块只在浏览器里调（身份在 localStorage，服务端读不到，见下）。
  */
 
-import type { HubSearchHistoryItem } from '@/lib/navhub-api' // 仅类型（编译期擦除，零包体；recent-search.ts 同款）
+import type { HubSearchHistoryItem } from '@/lib/navhub-api/history' // 仅类型（编译期擦除，零包体；recent-search.ts 同款）
 import { toRecentSearchItems } from './recent-search'
 import { hasBrowserStorage, readRaw } from '@/lib/browser-storage'
 

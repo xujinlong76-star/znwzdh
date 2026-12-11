@@ -31,7 +31,7 @@ import {
 import { AiFinderPanel } from '@/components/ai/ai-finder-panel'
 import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
 import { SiteFavicon } from '@/components/site-favicon'
-import { lookupSimilarSites, type HubSimilarSitesReport } from '@/lib/navhub-api'
+import { lookupSimilarSites, type HubSimilarSitesReport } from '@/lib/navhub-api/similar'
 import { cn } from '@/lib/utils'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
 

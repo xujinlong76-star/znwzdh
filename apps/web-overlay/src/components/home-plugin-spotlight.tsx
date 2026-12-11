@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import {
   MARKETPLACE_CATEGORIES_PATH,
   MARKETPLACE_KIND_LABELS,

@@ -8,6 +8,7 @@ export const ALGORITHM_HUD_CHANNEL_LABELS: Record<string, string> = {
   pinyin: "拼音",
   semantic: "语义",
   personal: "个性化",
+  ctr: "点击偏好",
 };
 
 export type AlgorithmHudContributions = Record<

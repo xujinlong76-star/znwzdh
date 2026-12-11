@@ -5,7 +5,7 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { siteOrigin } from '@/lib/seo/origin'
 import { normalizeBrandName } from '@/lib/seo/metadata'
 import { buildSiteFeedXml } from '@/lib/seo/feed'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
  * RSS 2.0：最新收录站点（`/api/rank/new`，与 /hot 新品榜同源）。

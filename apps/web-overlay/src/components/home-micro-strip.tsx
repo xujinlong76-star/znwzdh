@@ -22,7 +22,7 @@ import {
   isDramaContextCategory,
 } from '@/lib/modular/workspace-presets'
 import { useDramaHotlistOptIn } from '@/hooks/useDramaHotlistOptIn'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import { MARKETPLACE_CATEGORIES_PATH } from '@/lib/plugins/marketplace-categories'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
 import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'

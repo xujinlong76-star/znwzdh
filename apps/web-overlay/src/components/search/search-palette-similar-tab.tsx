@@ -27,11 +27,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import {
-  lookupSimilarSites,
-  type HubSimilarSiteMatch,
-  type HubSimilarSitesReport,
-} from '@/lib/navhub-api'
+import { lookupSimilarSites, type HubSimilarSiteMatch, type HubSimilarSitesReport } from '@/lib/navhub-api/similar'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { SiteFavicon } from '@/components/site-favicon'

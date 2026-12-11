@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { fetchPluginInstallTrend, type PluginInstallTrend } from '@/lib/navhub-api'
+import { fetchPluginInstallTrend, type PluginInstallTrend } from '@/lib/navhub-api/plugins';
 
 /**
  * 插件安装趋势图：按 slug 拉取安装量趋势并绘图。

@@ -34,6 +34,29 @@ export async function deleteSystemState(repo: Repository, key: string): Promise<
 }
 
 /**
+ * system_states 总行数（§6.3 指标：防静默膨胀的哨兵）。
+ * 这张表混装持久配置与带日期的窗口键，后者若写入方漏了清扫会线性增长——
+ * 行数本身就是最便宜的告警信号。
+ */
+export async function countSystemStates(repo: Repository): Promise<number> {
+  const rows = await repo.raw("SELECT COUNT(*) AS n FROM system_states");
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * 旧 scrypt 哈希未迁移的凭据账号数（§6.3 指标，ADR-0012）。
+ * 判定口径与 verify 桥一致：account.password 以旧格式前缀 `scrypt$` 开头
+ * 即尚未在登录时被透明升级为 better-auth 格式；该数归零即迁移收官，
+ * 90 天窗口内持续 >0 意味着有长期未登录账号将在窗口关闭后被锁在门外。
+ */
+export async function countLegacyHashAccounts(repo: Repository): Promise<number> {
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS n FROM account WHERE password LIKE 'scrypt$%'",
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
  * 原子占坑：多实例共享的「窗口内只做一次」原语。
  *
  * 仅当 key 不存在、或已存在的记录 `updated_at` 早于 `now - windowMs` 时，

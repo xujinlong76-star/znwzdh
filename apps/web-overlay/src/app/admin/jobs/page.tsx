@@ -178,6 +178,11 @@ const KIND_CONFIG: Record<
     desc: '聚合搜索点击与曝光为 query→site 先验分（只存聚合计数）',
     icon: Activity,
   },
+  plugin_audit: {
+    label: '插件包体检',
+    desc: '按包抽样探活 URL，可断点续跑（批量净网）',
+    icon: Activity,
+  },
   favorite_ask_backfill: {
     label: '收藏向量回填',
     desc: '补齐问问我的收藏缺失或过期的收藏向量',

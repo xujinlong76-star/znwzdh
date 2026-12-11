@@ -132,9 +132,8 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief",
     "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh",
     "plugin_url_health", "mcp_audit_reconciliation",
-    // P1-1 1e 新增 CTR 先验聚合 + main 新增收藏向量回填（断言按合并后新行为改写，守卫语义不变：全部 kind 有入口）
-    "search_ctr_aggregate", "favorite_ask_backfill", "screenshot_capture",
-  ] as const;
+    // P1-1 1e 新增 CTR 先验聚合 + P14-B 新增插件包体检（断言按合并后新行为改写，守卫语义不变：全部 kind 有入口）
+    "search_ctr_aggregate", "plugin_audit", "favorite_ask_backfill", "screenshot_capture",  ] as const;
 
   /** 取 KIND_CONFIG 的键（真实任务入口，不靠文本 grep 命中注释） */
   function kindEntries(): string[] {
@@ -144,10 +143,10 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     return [...body.matchAll(/^  ([a-z_]+): \{$/gm)].map((m) => m[1]);
   }
 
-  it("23 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
+  it("24 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
     const keys = kindEntries();
     expect(keys).toEqual([...EXPECTED_KINDS]);
-    expect(keys).toHaveLength(23);
+    expect(keys).toHaveLength(24);
   });
 
   it("backup_restore 不裸入队，改走冷备恢复向导", () => {

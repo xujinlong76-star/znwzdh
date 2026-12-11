@@ -20,6 +20,7 @@ describe("validateJobPayload", () => {
       "health_check",
       "hotlist_refresh",
       "mcp_audit_reconciliation",
+      "plugin_audit",
       "plugin_governance",
       "plugin_seed_sync",
       "plugin_tap_sync",

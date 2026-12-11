@@ -133,6 +133,35 @@ export const JobPayloadSchemas = {
   // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
   search_ctr_aggregate: z.object({}).strict(),
 
+  /**
+   * 插件包 URL 体检（P14-B）：正常入队走 POST /api/plugins/url-health/jobs
+   * （带 dedupe_key 去重）；这里的 schema 只为奇偶校验与手动入队兜底——
+   * results/progress/attempt 是 handler 的续跑状态，手动入队可省略，
+   * handler 会按空进度归一化。手动入队不去重（管理端专属面，已知取舍）。
+   */
+  plugin_audit: z
+    .object({
+      slug: z.string().min(1).max(200),
+      urls: z.array(z.string().min(1).max(4096)).min(1).max(200),
+      results: z
+        .array(z.object({ kind: z.string().min(1), status: z.number().int().optional() }).strict().nullable())
+        .optional(),
+      progress: z
+        .object({
+          cursor: z.number().int().min(0),
+          total: z.number().int().min(0),
+          ok: z.number().int().min(0),
+          blocked: z.number().int().min(0),
+          suspicious: z.number().int().min(0),
+          broken: z.number().int().min(0),
+        })
+        .strict()
+        .optional(),
+      attempt: z.number().int().min(0).optional(),
+      idempotencyKey: z.string().min(1).max(128).optional(),
+    })
+    .strict(),
+
   favorite_ask_backfill: z
     .object({
       userId: z.string().min(1).max(256),

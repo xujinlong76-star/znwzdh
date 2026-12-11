@@ -1,4 +1,5 @@
 export * from "./schema.ts";
+export * from "./plugin-taps-table.ts";
 export * from "./driver.ts";
 export * from "./migrate.ts";
 export * from "./migrations/schema-migrations.ts";
@@ -14,6 +15,7 @@ export * from "./repository.ts";
 // ADR-0012 P2 段二：读单数 user 表的 additive 仓储类型（接线时才消费）
 export type { BetterAuthUser } from "./repository/users.ts";
 export { pluginOwnerKey, normalizePluginReviewSort, type PluginReviewSort } from "./repository/plugins.ts";
+export { normalizeTapUrl, type PluginTapRecord, type PluginTapMigrationResult } from "./repository/plugin-taps.ts";
 export * from "./repository/videos.ts";
 export * from "./repository/vault.ts";
 export { computeTagLongTailStats, type TagLongTailStats } from "./repository/taxonomy-governance.ts";
@@ -21,6 +23,9 @@ export type { HealingProposal, HealingProposalKind, HealingProposalStatus } from
 // 采集审核运营面：候选队列与双人金标标注的仓储函数（历史实现回归后重新导出）
 export * from "./repository/discovery-candidates.ts";
 export * from "./repository/crawl-ai-moderation.ts";
+// 采集执行器（P1-2 线A）：URL 级任务队列与采集源到期扫描/回写
+export * from "./repository/crawl-tasks.ts";
+export * from "./repository/crawl-sources.ts";
 
 // 数据治理（events / audit_logs 的保留与聚合）：被 apps/api 的 data_retention
 // 任务复用，与 scripts/data-retention.mjs 共用同一份实现（方言无关）

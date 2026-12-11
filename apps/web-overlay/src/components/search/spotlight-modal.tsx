@@ -78,6 +78,7 @@ import {
   searchSites,
   searchPlugins,
   reportClick,
+  reportImpressions,
   fetchSearchHistoryPage,
   deleteSearchHistoryItem,
   clearCloudSearchHistory,
@@ -240,6 +241,7 @@ export function SpotlightModal({
     (
       site: { id: string; title?: string | null; url: string; iconKey?: string | null },
       hit?: HubSearchHit,
+      position?: number,
     ) => {
       const url = safeHref(site.url, '')
       // 先过安全闸再上报：给一个根本打不开的脏 URL 记一次点击，会污染热度信号
@@ -247,7 +249,8 @@ export function SpotlightModal({
       const channel = hit
         ? Object.entries(hit.contributions ?? {}).sort((a, b) => b[1].value - a[1].value)[0]?.[0]
         : undefined
-      reportClick(site.id, identity, { query, channel })
+      // position 与曝光同口径（展示名次）：CTR 先验的位置偏差校正靠它
+      reportClick(site.id, identity, { query, channel, position })
       // 与首页卡片、内联搜索共用同一份离线「最近访问」：从 ⌘K 打开的站点
       // 断网后也要能在本地列表里找到，否则超级控制台这条路径就漏了快照。
       recordOfflineVisit({
@@ -964,6 +967,22 @@ export function SpotlightModal({
   const displayHits = rankedHits.ordered
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
 
+  // 搜索曝光补数（P1-1 1e，与顶栏下拉同口径）：展示列表落定后报前 10 条
+  // 曝光（带名次与通道），给 query→site CTR 提供真实分母；去重与限量在
+  // reportImpressions 内。只报数、不改排序。
+  useEffect(() => {
+    if (!open || !query.trim() || displayHits.length === 0) return
+    reportImpressions(
+      displayHits.slice(0, 10).map((hit, i) => ({
+        siteId: hit.siteId,
+        position: i + 1,
+        channel: Object.entries(hit.contributions ?? {}).sort((a, b) => b[1].value - a[1].value)[0]?.[0],
+      })),
+      identity,
+      query,
+    )
+  }, [open, displayHits, query, identity])
+
   const handleSelectCurrent = useCallback(() => {
     if (isCommandMode) {
       const cmd = filteredCommands[selectedIndex]
@@ -1006,7 +1025,7 @@ export function SpotlightModal({
     if (index < totalSiteHits) {
       const hit = displayHits[index]
       if (hit?.site?.url) {
-        openSite(hit.site, hit)
+        openSite(hit.site, hit, index + 1)
         setOpen(false)
       }
     } else if (index < totalSiteHits + totalVideoHits) {
@@ -1616,7 +1635,7 @@ export function SpotlightModal({
                         )}
                       <div
                         onClick={() => {
-                          openSite(site, hit)
+                          openSite(site, hit, idx + 1)
                           setOpen(false)
                         }}
                         id={optionIdOf(idx + quicklinkOffset)}

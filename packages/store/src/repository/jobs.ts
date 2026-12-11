@@ -7,6 +7,7 @@ import type {
 import {
   rowToJob,
 } from "./dialect.ts";
+import { PluginTapsDelegations } from "./plugin-taps.ts";
 import {
   buildKeysetPredicate,
   parseKeysetCursor,
@@ -742,8 +743,10 @@ export async function reapStaleJobs(
  * Repository 通过 extends 继承本类，对外方法签名与搬移前逐字一致；
  * 方法体仍是本模块同名函数的薄委托。`this: Repository` 标注让委托目标
  * 的 repo 参数保持完整类型——本类本身不持有状态，也不单独实例化。
+ * extends PluginTapsDelegations 是委托面继承链：Repository 只 extends 本类
+ * 即同时获得任务队列与插件订阅源两组委托面（P14-C2 接线迁入新结构）。
  */
-export class JobsDelegations {
+export class JobsDelegations extends PluginTapsDelegations {
   /* ------------------------- 任务队列 ------------------------- */
 
   async enqueueJob(this: Repository, kind: string, payload: unknown): Promise<string> {

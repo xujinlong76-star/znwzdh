@@ -44,7 +44,7 @@ export function pricingDisplayOfFacets(
   facets: Record<string, string[]> | undefined,
 ): { label: string; known: boolean } {
   const value = (facets?.pricing?.[0] ?? '').trim().toLowerCase()
-  const label = PRICING_LABELS[value]
+  const label = Object.hasOwn(PRICING_LABELS, value) ? PRICING_LABELS[value] : undefined
   return label ? { label, known: true } : { label: '暂无价格信息', known: false }
 }
 

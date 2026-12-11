@@ -63,7 +63,7 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
   const out: Record<string, SiteCardSignal> = {}
   for (const site of items) {
     const pricingValue = (site.facets?.pricing?.[0] ?? '').trim().toLowerCase()
-    const pricingLabel = PRICING_LABELS[pricingValue]
+    const pricingLabel = Object.hasOwn(PRICING_LABELS, pricingValue) ? PRICING_LABELS[pricingValue] : undefined
     const rank = ranks.get(site.id) ?? null
     const lastCheckedAt = site.health?.lastCheckedAt ?? null
     out[site.id] = {

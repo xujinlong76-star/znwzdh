@@ -842,7 +842,7 @@ export function SiteDetailView({
               {hasFacets && (
                 <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-border/40 mt-3">
                   {Object.entries(site.facets!).map(([fKey, vals]) => {
-                    const fMeta = FACET_LABELS[fKey] || { label: fKey, icon: Tag }
+                    const fMeta = (Object.hasOwn(FACET_LABELS, fKey) ? FACET_LABELS[fKey] : undefined) || { label: fKey, icon: Tag }
                     const FIcon = fMeta.icon
                     return vals.map((v) => (
                       <span

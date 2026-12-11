@@ -11,11 +11,11 @@ export interface DashboardStatusDonutProps {
     s3xx: number
     s4xx: number
     s5xx: number
-    errorRate?: number
+    errorRate?: number | null
   }
   totalRequests?: number
-  p50LatencyMs?: number
-  p99LatencyMs?: number
+  p50LatencyMs?: number | null
+  p99LatencyMs?: number | null
   capabilities?: {
     semantic: boolean
     fts: boolean

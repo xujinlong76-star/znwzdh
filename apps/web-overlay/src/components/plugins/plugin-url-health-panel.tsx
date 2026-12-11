@@ -63,6 +63,12 @@ import { toast } from 'sonner'
 import { hubGet, hubSend } from '@/lib/navhub-api'
 import { safeHref } from '@/lib/safe-url'
 
+/** Record 安全读：hasOwn 防 slug='constructor' 等原型键返回函数冒充审计结果 */
+function ownGet<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
+
+
 export interface SitePackListItem {
   slug: string
   name: string
@@ -1446,7 +1452,7 @@ const PackRowItem = memo(function PackRowItem({
                                                 参考分 {rep.qualityScore}（启发式）
                                               </Badge>
                                             )}
-                                            {rep.grade && CANDIDATE_GRADE_META[rep.grade] ? (
+                                            {rep.grade && Object.hasOwn(CANDIDATE_GRADE_META, rep.grade) ? (
                                               <Badge
                                                 variant="outline"
                                                 className={`text-[10px] py-0 ${CANDIDATE_GRADE_META[rep.grade].className}`}
@@ -1925,7 +1931,7 @@ export function PluginUrlHealthPanel() {
         })
 
         try {
-          let activeRes = results[pack.slug]
+          let activeRes = ownGet(results, pack.slug)
           if (!activeRes) {
             activeRes = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(pack.slug)}/audit`, 'POST', {
               limit: sampleLimit,
@@ -2060,25 +2066,26 @@ export function PluginUrlHealthPanel() {
       setAiLoadingPacks((prev) => ({ ...prev, [slug]: true }))
       setError(null)
       try {
-        let activeRes = results[slug]
+        let activeRes = ownGet(results, slug)
         if (!activeRes) {
-          activeRes = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
+          const fetched = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
             limit: sampleLimit,
             timeoutMs: 4000,
           })
+          activeRes = fetched
           startTransition(() => {
-            setResults((prev) => ({ ...prev, [slug]: activeRes }))
+            setResults((prev) => ({ ...prev, [slug]: fetched }))
             setHistory((prev) => ({
               ...prev,
               [slug]: {
                 auditedAt: Date.now(),
-                declared: activeRes.declared,
-                sampled: activeRes.sampled,
-                okCount: activeRes.okCount,
-                blockedCount: activeRes.blockedCount,
-                suspiciousCount: activeRes.suspiciousCount ?? 0,
-                brokenCount: activeRes.brokenCount,
-                reachability: activeRes.reachability,
+                declared: fetched.declared,
+                sampled: fetched.sampled,
+                okCount: fetched.okCount,
+                blockedCount: fetched.blockedCount,
+                suspiciousCount: fetched.suspiciousCount ?? 0,
+                brokenCount: fetched.brokenCount,
+                reachability: fetched.reachability,
               },
             }))
             setExpandedPacks((prev) => new Set(prev).add(slug))
@@ -2173,12 +2180,13 @@ export function PluginUrlHealthPanel() {
           }
         }
 
-        let activeRes = results[slug]
+        let activeRes = ownGet(results, slug)
         if (!activeRes) {
-          activeRes = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
+          const fetched = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
             limit: sampleLimit,
             timeoutMs: 4000,
           })
+          activeRes = fetched
           startTransition(() => {
             setResults((prev) => ({ ...prev, [slug]: activeRes! }))
             setHistory((prev) => ({
@@ -2429,7 +2437,7 @@ export function PluginUrlHealthPanel() {
     let totalBroken = 0
 
     for (const pack of packs) {
-      const snap = results[pack.slug] || history[pack.slug]
+      const snap = ownGet(results, pack.slug) || ownGet(history, pack.slug)
       if (snap && snap.auditedAt) {
         auditedPacks++
         totalSampled += snap.sampled ?? 0
@@ -2460,7 +2468,7 @@ export function PluginUrlHealthPanel() {
     let healthy = 0
     let untested = 0
     for (const p of packs) {
-      const snap = results[p.slug] || history[p.slug]
+      const snap = ownGet(results, p.slug) || ownGet(history, p.slug)
       if (!snap || !snap.auditedAt) {
         untested++
       } else if ((snap.brokenCount ?? 0) > 0 || (snap.suspiciousCount ?? 0) > 0) {
@@ -2476,7 +2484,7 @@ export function PluginUrlHealthPanel() {
   const filteredPacks = useMemo(() => {
     return packs
       .filter((pack) => {
-        const snap = results[pack.slug] || history[pack.slug]
+        const snap = ownGet(results, pack.slug) || ownGet(history, pack.slug)
         const hasTested = Boolean(snap && snap.auditedAt)
         const hasIssues = snap ? (snap.brokenCount ?? 0) > 0 || (snap.suspiciousCount ?? 0) > 0 : false
 
@@ -2495,8 +2503,8 @@ export function PluginUrlHealthPanel() {
         return true
       })
       .sort((a, b) => {
-        const snapA = results[a.slug] || history[a.slug]
-        const snapB = results[b.slug] || history[b.slug]
+        const snapA = ownGet(results, a.slug) || ownGet(history, a.slug)
+        const snapB = ownGet(results, b.slug) || ownGet(history, b.slug)
 
         if (sortBy === 'reachability_asc') {
           const rateA = snapA?.reachability ?? 999
@@ -2528,7 +2536,7 @@ export function PluginUrlHealthPanel() {
   // 问题包集合（用于“仅体检异常与未测”）
   const issueAndUntestedPacks = useMemo(() => {
     return packs.filter((pack) => {
-      const snap = results[pack.slug] || history[pack.slug]
+      const snap = ownGet(results, pack.slug) || ownGet(history, pack.slug)
       if (!snap || !snap.auditedAt) return true
       return (snap.brokenCount ?? 0) > 0 || (snap.suspiciousCount ?? 0) > 0 || (snap.reachability ?? 1) < 0.85
     })
@@ -2552,7 +2560,7 @@ export function PluginUrlHealthPanel() {
             slug: p.slug,
             name: p.name,
             version: p.version,
-            audit: results[p.slug] || history[p.slug] || null,
+            audit: ownGet(results, p.slug) || ownGet(history, p.slug) || null,
           })),
         }
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -2576,7 +2584,7 @@ export function PluginUrlHealthPanel() {
         md += `| 网址包名称 | Slug | 抽样条数 | 可达率 | 死链数 | 疑似停放 | 状态 |\n`
         md += `| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n`
         for (const p of packs) {
-          const s = results[p.slug] || history[p.slug]
+          const s = ownGet(results, p.slug) || ownGet(history, p.slug)
           const reach = s?.reachability !== null && s?.reachability !== undefined ? `${Math.round(s.reachability * 100)}%` : '未测'
           const broken = s?.brokenCount ?? '--'
           const susp = s?.suspiciousCount ?? '--'
@@ -3007,8 +3015,8 @@ export function PluginUrlHealthPanel() {
                 <PackRowItem
                   key={pack.slug}
                   pack={pack}
-                  snap={results[pack.slug] || history[pack.slug]}
-                  auditResult={results[pack.slug]}
+                  snap={ownGet(results, pack.slug) || ownGet(history, pack.slug)}
+                  auditResult={ownGet(results, pack.slug)}
                   isRunning={runningSingle === pack.slug || (batchState.isRunning && batchState.currentSlug === pack.slug)}
                   isExpanded={expandedPacks.has(pack.slug)}
                   isSelected={selectedPacks.has(pack.slug)}

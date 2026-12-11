@@ -105,16 +105,16 @@ interface DashboardData {
     uptimeSeconds: number
     totalRequests: number
     qps: number
-    avgLatencyMs: number
-    p50LatencyMs: number
-    p95LatencyMs: number
-    p99LatencyMs: number
+    avgLatencyMs: number | null
+    p50LatencyMs: number | null
+    p95LatencyMs: number | null
+    p99LatencyMs: number | null
     statusCodes: {
       s2xx: number
       s3xx: number
       s4xx: number
       s5xx: number
-      errorRate: number
+      errorRate: number | null
     }
     topSlowRoutes: Array<{ route: string; method: string; avgLatencyMs: number; count: number }>
     topHotRoutes: Array<{ route: string; method: string; count: number }>
@@ -692,7 +692,7 @@ export function AdminDashboardClient() {
             <Zap className="w-3.5 h-3.5 text-emerald-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 text-emerald-700 dark:text-emerald-400">
-            {runtime ? runtime.qps : 0} <span className="text-xs font-normal text-muted-foreground font-sans">r/s</span>
+            {runtime ? runtime.qps : '--'} <span className="text-xs font-normal text-muted-foreground font-sans">r/s</span>
           </div>
         </div>
 
@@ -702,7 +702,7 @@ export function AdminDashboardClient() {
             <Gauge className="w-3.5 h-3.5 text-amber-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 text-foreground">
-            {runtime ? runtime.p95LatencyMs : 0} <span className="text-xs font-normal text-muted-foreground font-sans">ms</span>
+            {runtime?.p95LatencyMs != null ? runtime.p95LatencyMs : '--'} <span className="text-xs font-normal text-muted-foreground font-sans">ms</span>
           </div>
         </div>
 
@@ -712,7 +712,7 @@ export function AdminDashboardClient() {
             <Server className="w-3.5 h-3.5 text-indigo-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 text-foreground">
-            {runtime ? runtime.memory.rssMb : 0} <span className="text-xs font-normal text-muted-foreground font-sans">MB</span>
+            {runtime ? runtime.memory.rssMb : '--'} <span className="text-xs font-normal text-muted-foreground font-sans">MB</span>
           </div>
         </div>
 
@@ -722,8 +722,8 @@ export function AdminDashboardClient() {
             <Database className="w-3.5 h-3.5 text-emerald-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 flex items-center gap-1.5 text-foreground">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-sm">FTS5 (CJK)</span>
+            <span className={`w-2 h-2 rounded-full ${data?.capabilities?.fts ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'}`} />
+            <span className="text-sm">{data?.capabilities?.fts ? 'FTS5 (CJK)' : '未启用'}</span>
           </div>
         </div>
 
@@ -818,7 +818,7 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 font-mono truncate">
               近24h 巡检 {metrics24h?.healthChecks ?? 0} 次 · 失败{' '}
               {metrics24h?.healthFailed ?? 0} 次 · 均值耗时{' '}
-              {metrics24h?.avgLatencyMs ?? 0} ms
+              {metrics24h?.avgLatencyMs != null ? `${metrics24h.avgLatencyMs} ms` : '--'}
             </div>
           </CardContent>
         </Card>
@@ -853,7 +853,7 @@ export function AdminDashboardClient() {
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                4xx/5xx 错误率: {runtime?.statusCodes?.errorRate ?? 0}%
+                4xx/5xx 错误率: {runtime?.statusCodes?.errorRate != null ? `${runtime.statusCodes.errorRate}%` : '--'}
               </span>
             </div>
           </CardContent>

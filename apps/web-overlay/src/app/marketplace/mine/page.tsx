@@ -259,7 +259,10 @@ export default function MyPluginsPage() {
         ) : (
           <div className="space-y-3">
             {list.items.map((plugin) => {
-              const meta = (Object.hasOwn(STATUS_META, plugin.status) ? STATUS_META[plugin.status] : undefined) ?? STATUS_META.pending
+              // 未知状态原样展示，不冒充「待审核」
+              const meta =
+                (Object.hasOwn(STATUS_META, plugin.status) ? STATUS_META[plugin.status] : undefined) ??
+                { label: plugin.status, className: 'text-muted-foreground border-border bg-muted/40', icon: Clock3 }
               const StatusIcon = meta.icon
               return (
                 <div

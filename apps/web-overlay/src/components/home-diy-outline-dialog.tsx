@@ -194,7 +194,7 @@ export function HomeDIYOutlineDialog({
     if (!searchQuery.trim()) return allCategoryIds
     const q = searchQuery.trim().toLowerCase()
     return allCategoryIds.filter((id) => {
-      const title = categoryTitleMap[id] || id
+      const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
       return title.toLowerCase().includes(q) || id.toLowerCase().includes(q)
     })
   }, [allCategoryIds, categoryTitleMap, searchQuery])
@@ -212,7 +212,7 @@ export function HomeDIYOutlineDialog({
     if (type === 'tech') {
       const techPattern = /前端|后端|运维|安全|开发|云|架构|Dev|Database|AI/i
       const toHide = allCategoryIds.filter((id) => {
-        const title = categoryTitleMap[id] || id
+        const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
         return !techPattern.test(title)
       })
       setHiddenCategories(toHide)
@@ -223,7 +223,7 @@ export function HomeDIYOutlineDialog({
     } else if (type === 'ai') {
       const aiPattern = /AI|智能|设计|创意|模型|Prompt|生成/i
       const toHide = allCategoryIds.filter((id) => {
-        const title = categoryTitleMap[id] || id
+        const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
         return !aiPattern.test(title)
       })
       setHiddenCategories(toHide)
@@ -480,7 +480,7 @@ export function HomeDIYOutlineDialog({
                 </div>
               )}
               {filteredCategoryIds.map((id, index) => {
-                const title = categoryTitleMap[id] || id
+                const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
                 const isPinned = pinnedCategoryIds.includes(id)
                 const isHidden = hiddenCategoryIds.includes(id) || isCategoryHidden(id)
                 const isCollapsed = collapsedCategoryIds.includes(id)

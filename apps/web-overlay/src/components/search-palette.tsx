@@ -3700,7 +3700,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                               className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground"
                               title={c === 'personal' ? '来自你近 30 天的点击与收藏偏好（可在「偏好设置」查看或清理画像）' : undefined}
                             >
-                              {CHANNEL_LABELS[c] ?? c}
+                              {(Object.hasOwn(CHANNEL_LABELS, c) ? CHANNEL_LABELS[c] : undefined) ?? c}
                             </span>
                           ))}
             <AlgorithmHudBadge contributions={hit.contributions} />

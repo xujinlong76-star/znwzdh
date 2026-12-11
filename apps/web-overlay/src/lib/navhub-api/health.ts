@@ -28,6 +28,9 @@ export interface HubSiteHealthIssue {
     url: string
     reason: string
     matchScore: number
+    /** 探活档位（verified/dead/suspicious 等）；缺省=未探活 */
+    grade?: string
+    probeReason?: string
   }>
   recommendedAction: 'wayback_fallback' | 'redirect_to_alternative' | 'archive_and_notify'
   autoResolvable: boolean

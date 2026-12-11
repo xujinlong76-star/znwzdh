@@ -57,7 +57,7 @@ export interface HubAiHourlyTrendPoint {
   time: string
   calls: number
   tokens: number
-  latencyMs: number
+  latencyMs: number | null
 }
 
 export interface HubAiInvocationLog {

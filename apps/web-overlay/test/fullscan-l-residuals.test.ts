@@ -383,6 +383,50 @@ describe("第十轮复扫新发现（N1-N5）", () => {
   });
 });
 
+describe("第十一轮复扫新发现（F1-F10）", () => {
+  it("F1/F3/F4 Record 读取走 hasOwn/ownGet", () => {
+    const modal = src("src/components/ai/site-health-audit-modal.tsx");
+    expect(modal).toContain("Object.hasOwn(altProbes, issue.siteId)");
+    expect(modal).toContain("Object.hasOwn(altNotices, issue.siteId)");
+    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("function ownGet");
+    expect(src("src/components/compare-view.tsx")).toContain("function ownGet");
+  });
+
+  it("F2 探活档位结构化透传、F5 空小时 null、F6 activeModel null", () => {
+    expect(src("src/lib/navhub-api/health.ts")).toContain("probeReason?: string");
+    expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("gradeReason: s.probeReason");
+    expect(src("src/lib/navhub-api/admin-ai.ts")).toContain("latencyMs: number | null");
+  });
+
+  it("F7 枚举键簇 hasOwn 逐处钉死", () => {
+    expect(src("src/app/admin/audit/page.tsx")).toContain("Object.hasOwn(KIND_LABELS, it.actorKind)");
+    expect(src("src/app/admin/collections/page.tsx")).toContain("Object.hasOwn(KIND_LABELS, c.kind)");
+    expect(src("src/app/me/workspaces/page.tsx")).toContain("Object.hasOwn(ROLE_META, role)");
+    expect(src("src/components/site-detail-view.tsx")).toContain("Object.hasOwn(FACET_LABELS, fKey)");
+    expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(CHANNEL_LABELS, channel)");
+    expect(src("src/components/home-plugin-spotlight.tsx")).toContain("Object.hasOwn(MARKETPLACE_KIND_LABELS, plugin.kind)");
+    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("Object.hasOwn(CANDIDATE_GRADE_META, rep.grade)");
+    expect(src("src/lib/site-decision.ts")).toContain("Object.hasOwn(PRICING_LABELS, value)");
+    expect(src("src/components/home-diy-outline-dialog.tsx")).toContain("Object.hasOwn(categoryTitleMap, id)");
+  });
+
+  it("F8 管理台空集口径与 FTS 能力接线、F9 兜底原样状态串", () => {
+    const dash = src("src/app/admin/AdminDashboardClient.tsx");
+    expect(dash).toContain("data?.capabilities?.fts ? 'FTS5 (CJK)' : '未启用'");
+    expect(dash).not.toContain("runtime ? runtime.p95LatencyMs : 0");
+    expect(src("src/app/admin/data/page.tsx")).toContain("label: status,");
+    expect(src("src/app/marketplace/mine/page.tsx")).toContain("label: plugin.status,");
+  });
+
+  it("F10 分支顺序与 hasOwn 本体守卫（删 hasOwn 留字符串校验仍须红）", () => {
+    const telemetry = src("src/app/admin/videos/components/VideoTelemetryDashboard.tsx");
+    expect(telemetry.indexOf("total === 0")).toBeLessThan(telemetry.indexOf("urgentList.length === 0"));
+    expect(src("src/lib/modular/workspace-layout-v2.ts")).toContain("Object.hasOwn(inlineMap, sid)");
+    expect(src("src/components/admin/notification-delivery-panel.tsx")).toContain("Object.hasOwn(DELIVERY_META, d.status)");
+    expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("Object.hasOwn(GRADE_META, alt.grade)");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

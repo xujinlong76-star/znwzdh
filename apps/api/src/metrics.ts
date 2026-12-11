@@ -194,16 +194,16 @@ export interface HttpMetricsSummary {
   uptimeSeconds: number;
   totalRequests: number;
   qps: number;
-  avgLatencyMs: number;
-  p50LatencyMs: number;
-  p95LatencyMs: number;
-  p99LatencyMs: number;
+  avgLatencyMs: number | null;
+  p50LatencyMs: number | null;
+  p95LatencyMs: number | null;
+  p99LatencyMs: number | null;
   statusCodes: {
     s2xx: number;
     s3xx: number;
     s4xx: number;
     s5xx: number;
-    errorRate: number;
+    errorRate: number | null;
   };
   topSlowRoutes: Array<{ route: string; method: string; avgLatencyMs: number; count: number }>;
   topHotRoutes: Array<{ route: string; method: string; count: number }>;
@@ -252,15 +252,17 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
     else if (statusStr.startsWith("4")) s4xx += count;
     else if (statusStr.startsWith("5")) s5xx += count;
   }
-  const errorRate = totalRequests > 0 ? Math.round(((s4xx + s5xx) / totalRequests) * 1000) / 10 : 0;
+  const errorRate = totalRequests > 0 ? Math.round(((s4xx + s5xx) / totalRequests) * 1000) / 10 : null;
 
   // 延迟分位数：从全局固定桶估算（与 /metrics 的 histogram 同源，重启前口径一致）
-  const avgLatencyMs = globalDurations.count > 0
+  // 零请求时延迟/分位数无样本记 null，不报 0ms
+  const hasSamples = globalDurations.count > 0;
+  const avgLatencyMs = hasSamples
     ? Math.round((globalDurations.sumMs / globalDurations.count) * 10) / 10
-    : 0;
-  const p50LatencyMs = Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.5) * 10) / 10;
-  const p95LatencyMs = Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.95) * 10) / 10;
-  const p99LatencyMs = Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.99) * 10) / 10;
+    : null;
+  const p50LatencyMs = hasSamples ? Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.5) * 10) / 10 : null;
+  const p95LatencyMs = hasSamples ? Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.95) * 10) / 10 : null;
+  const p99LatencyMs = hasSamples ? Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.99) * 10) / 10 : null;
 
   // 慢路由 Top 5 (avgLatencyMs >= 5ms, sorted by avgLatency desc)
   const routeStats: Array<{ route: string; method: string; avgLatencyMs: number; count: number }> = [];

@@ -679,7 +679,7 @@ export interface AiHourlyTrendPoint {
   time: string;
   calls: number;
   tokens: number;
-  latencyMs: number;
+  latencyMs: number | null; // 空小时无样本记 null
 }
 
 export interface AiInvocationLog {
@@ -708,7 +708,7 @@ export interface AiObservabilityMetrics {
   promptTokens: number;
   completionTokens: number;
   estimatedCostRmb: number | null; // based on configured model pricing；无定价/无数据记 null
-  activeModel: string;
+  activeModel: string | null;
   byScenario: AiScenarioStat[];
   hourlyTrend: AiHourlyTrendPoint[];
   recentLogs: AiInvocationLog[];
@@ -735,6 +735,9 @@ export interface SiteHealthAuditIssue {
     url: string;
     reason: string;
     matchScore: number;
+    /** 探活档位（verified/dead/suspicious 等）；缺省=未探活 */
+    grade?: string;
+    probeReason?: string;
   }>;
   recommendedAction: "wayback_fallback" | "redirect_to_alternative" | "archive_and_notify";
   autoResolvable: boolean;

@@ -16,9 +16,9 @@ export interface TrafficPoint {
 
 interface DashboardTrafficChartProps {
   totalRequests?: number
-  avgLatencyMs?: number
-  p95LatencyMs?: number
-  p99LatencyMs?: number
+  avgLatencyMs?: number | null
+  p95LatencyMs?: number | null
+  p99LatencyMs?: number | null
   currentQps?: number
   /** 中枢逐时采样（最近 24 小时，进程启动以来）；缺席/全零时显空态 */
   points?: TrafficPoint[]

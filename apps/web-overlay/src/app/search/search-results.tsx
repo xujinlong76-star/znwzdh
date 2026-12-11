@@ -205,7 +205,7 @@ export function ResultRow({
 
   const host = siteHost(site.url)
   const linkable = isSafeHttpUrl(site.url)
-  const channels = Object.keys(hit.contributions ?? {}).filter((channel) => CHANNEL_LABELS[channel])
+  const channels = Object.keys(hit.contributions ?? {}).filter((channel) => Object.hasOwn(CHANNEL_LABELS, channel))
 
   return (
     <li className="rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:border-border hover:bg-muted/30">

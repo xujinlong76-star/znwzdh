@@ -79,7 +79,7 @@ const ROLE_OPTIONS: HubWorkspaceRole[] = ['member', 'viewer', 'maintainer', 'own
 
 // 工作空间成员角色徽章（按角色取图标与配色）。
 function RoleBadge({ role }: { role: HubWorkspaceRole }) {
-  const meta = ROLE_META[role] ?? ROLE_META.member
+  const meta = (Object.hasOwn(ROLE_META, role) ? ROLE_META[role] : undefined) ?? ROLE_META.member
   const Icon = meta.icon
   return (
     <Badge variant="outline" className={`gap-1 whitespace-nowrap ${meta.cls}`}>

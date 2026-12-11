@@ -200,7 +200,7 @@ export function PluginSpotlightDialog({
                         {plugin.name}
                       </span>
                       <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        {MARKETPLACE_KIND_LABELS[plugin.kind]}
+                        {(Object.hasOwn(MARKETPLACE_KIND_LABELS, plugin.kind) ? MARKETPLACE_KIND_LABELS[plugin.kind] : undefined) ?? plugin.kind}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">

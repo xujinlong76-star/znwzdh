@@ -411,9 +411,17 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
                 const currentAlts: HubSiteAlternative[] =
                   aiAlts && aiAlts.length > 0
                     ? aiAlts
-                    : (issue.suggestedReplacements ?? []).map((s) => ({ title: s.title, url: s.url, reason: s.reason }))
+                    : (issue.suggestedReplacements ?? []).map((s) => ({
+                        title: s.title,
+                        url: s.url,
+                        reason: s.reason,
+                        // 报告自带探活档位结构化保留：dead/suspicious 不得渲染成可采纳的「未实测」
+                        grade:
+                          s.grade && Object.hasOwn(GRADE_META, s.grade) ? (s.grade as HubCandidateGrade) : undefined,
+                        gradeReason: s.probeReason,
+                      }))
                 // 与 currentAlts 同源：只有本轮实测过才有读数，报告自带的建议替换不配借用别轮的结论
-                const currentProbe = altProbes[issue.siteId]
+                const currentProbe = Object.hasOwn(altProbes, issue.siteId) ? altProbes[issue.siteId] : undefined
                 return (
                   <div
                     key={issue.siteId}
@@ -499,7 +507,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
                           <Sparkles className="w-3 h-3 text-purple-500" />
                           <span>候选平替方案：</span>
                         </div>
-                        {altNotices[issue.siteId] && (
+                        {Object.hasOwn(altNotices, issue.siteId) && altNotices[issue.siteId] && (
                           <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-400">
                             <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>{altNotices[issue.siteId]}</span>

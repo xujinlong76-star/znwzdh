@@ -181,7 +181,7 @@ export function WorkspaceSwitcherMenu({
             {filteredWorkspaces.length > 0 ? (
               filteredWorkspaces.map((ws) => {
                 const isSelected = ws.id === activeWs.id
-                const wsRole = ROLE_BADGES[ws.role] || ROLE_BADGES.viewer
+                const wsRole = (Object.hasOwn(ROLE_BADGES, ws.role) ? ROLE_BADGES[ws.role] : undefined) || ROLE_BADGES.viewer
                 const wsViewLabel = labelForWorkspaceViewFilter(readWorkspaceViewFilter(ws.id))
                 const subtitleBase = ws.type === 'personal' ? '仅本人可见' : `${ws.memberCount} 位成员`
                 return (

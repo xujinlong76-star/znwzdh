@@ -635,6 +635,8 @@ export function scanStreakExtremes(profile: Pick<GrowthProfile, 'dayStates' | 'a
 /** 真实日期键校验：格式 + Date 回读比对（2026-13-99/2026-02-30 不落表） */
 function isRealDayKey(k: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return false
+  const year = Number(k.slice(0, 4))
+  if (year < 2000 || year > 2100) return false
   const d = new Date(`${k}T00:00:00Z`)
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === k
 }
@@ -653,7 +655,7 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   const isV1 = p.v !== 2
   const days: Record<string, GrowthDay> = {}
   if (p.days && typeof p.days === 'object' && !Array.isArray(p.days)) {
-    for (const [k, v] of Object.entries(p.days as Record<string, unknown>)) setOwnRecordValue(days, k, parseDay(v))
+    for (const [k, v] of Object.entries(p.days as Record<string, unknown>)) if (isRealDayKey(k)) setOwnRecordValue(days, k, parseDay(v))
   }
   const features: GrowthProfile['features'] = {}
   if (p.features && typeof p.features === 'object' && !Array.isArray(p.features)) {

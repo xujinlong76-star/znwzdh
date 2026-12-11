@@ -419,6 +419,21 @@ export const WEATHER_CITY_STORAGE_KEY = 'navhub_weather_city_v1'
  * @param raw 原始偏好数据
  * @returns 规范化后的城市偏好或 null
  */
+/** 内置城市 key 转城市偏好对象（国家按 key 推断）；原型名键如实返回 null */
+export function builtinCityPreference(key: string): WeatherCityPreference | null {
+  const city = cityByKey(key)
+  if (!city) return null
+  return {
+    id: city.key,
+    name: city.name,
+    region: city.region,
+    country: city.key === 'tokyo' ? '日本' : city.key === 'sf' ? '美国' : '中国',
+    timezone: city.timezone,
+    latitude: city.latitude,
+    longitude: city.longitude,
+  }
+}
+
 export function normalizeWeatherCityPreference(raw: unknown): WeatherCityPreference | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const r = raw as Record<string, unknown>

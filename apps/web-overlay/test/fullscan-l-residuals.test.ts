@@ -889,6 +889,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       let state: 'code' | 'line' | 'block' | 'sq' | 'dq' | 'tpl' | 'regex' | 'regexClass' = 'code'
       // 正则 vs 除法：按前一显著 token 判定（正则字面量内的 // 不得误判行注释）
       let prevSig = ''
+      let prevPrevSig = ''
       let prevWord = ''
       const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
       const regexAllowed = (): boolean =>
@@ -904,7 +905,9 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           else if (c === '"') state = 'dq'
           else if (c === '`') state = 'tpl'
           if (!/\s/.test(c)) {
-            prevSig = c
+            // 后缀 ++/-- 后是值语境：其后 / 是除法不是正则（b++ / c 误判修正）
+            if ((c === '+' || c === '-') && prevSig === c && /[\w$)]/.test(prevPrevSig)) prevSig = ')'
+            else { prevPrevSig = prevSig; prevSig = c }
             prevWord = /[A-Za-z_$]/.test(c) ? prevWord + c : /[\w$]/.test(c) ? prevWord + c : ''
           }
           out.push(c); i++; continue
@@ -1072,6 +1075,8 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:hooks/use-favorites-folder-manager.ts :: reordered[index] =',
       'ov:hooks/use-favorites-folder-manager.ts :: list[index] =',
       'core:audit-queue.ts :: job.results[index] =',
+      'ov:components/user-center/custom-sites-view.tsx :: )[ next[index], next[target] ] =', // 数组交换（target=index+dir 数值）
+      'ov:components/user-center/custom-sites-view.tsx :: next[index] =', // 同上交换的内层解构检出
       // Object.assign 调用点指纹（固定键源：内部 summary/签名头/Error statusCode）
       'api:jobs.ts :: Object.assign(summary, sideEffects)',
       'api:jobs/tasks/data-retention.task.ts :: Object.assign(summary, sideEffects)',
@@ -1091,26 +1096,82 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/server/hub-session-check.ts :: Object.assign(headers, await identitySignatureHeaders(secret, identity))',
       'ov:lib/server/me-overview.ts :: Object.assign(headers, await identitySignatureHeaders(secret, who))',
     ])
+    // 数值算术键：操作数仅计数器/数字字面量，且 + 两侧不得同为变量
+    // （a+b 字符串拼接可达 __proto__；a+1/a-1 等数值强制转换不可达）
+    const isNumericKey = (key: string): boolean => {
+      if (!/^[\w$\s+\-*/%().]+$/.test(key)) return false
+      const parts = key.split(/(\+|-|\*|\/|%)/).map((s) => s.trim()).filter(Boolean)
+      const isNum = (s: string) => /^[0-9]+(\.[0-9]+)?$/.test(s)
+      const isVar = (s: string) => /^(i|j|idx|index|pos)$/.test(s)
+      for (let n = 0; n < parts.length; n++) {
+        const part = parts[n]!
+        if (part === '+' || part === '-' || part === '*' || part === '/' || part === '%') {
+          if (part === '+' && !isNum(parts[n - 1] ?? '') && !isNum(parts[n + 1] ?? '')) return false
+        } else if (!isNum(part) && !isVar(part)) return false
+      }
+      return parts.length > 0
+    }
     const exempt = (key: string, rootName: string): boolean =>
       key === '' || // 类型标注 Type[] =
       // 纯标识符解构仅在无成员根时豁免（obj[a,b]= 是逗号运算符写，键实为 b）
       (rootName === ')' && /^[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)+$/.test(key)) ||
-      /^[0-9]+$/.test(key) ||
-      /^(i|j|idx)$/.test(key) || // 循环计数器（数值下标）；index/pos 不再按名豁免
-      // 引号键仅「整体为单个字符串字面量」豁免（"x"+k 拼接不豁免；'__proto__' 字面量不豁免）
-      (/^(['"])((?:(?!\1)[^\\]|\\.)*)\1$/.test(key) && !/__proto__/.test(key)) ||
+      isNumericKey(key) ||
+      // 引号键仅「整体为单个字符串字面量」豁免（"x"+k 拼接不豁免；'__proto__' 字面量
+      // 不豁免；含反斜杠转义不豁免——'__pro\x74o__' 可编码出 __proto__）
+      (/^(['"])((?:(?!\1)[^\\]|\\.)*)\1$/.test(key) && !/__proto__/.test(key) && !key.includes('\\')) ||
       /\.length\s*-\s*1/.test(key) ||
-      // 正则字符类（须含范围 - 或 +，且无引号/变量拼接）：k/2、k+"/x" 不豁免
-      (/^[\w^+\-/\\]+$/.test(key) && (key.includes('-') || key.includes('+')))
+      // 正则字符类（仅含范围 - 的类豁免）：a+b 无空格拼接、k/2、k+"/x" 均不豁免
+      (/^[\w^+\-/\\]+$/.test(key) && key.includes('-'))
     const OP_RE = /^(\+\+|--|\*\*=|>>>=|>>=|<<=|\+=|-=|\*=|\/=|%=|&=|\^=|\|=|\?\?=|\|\|=|&&=|=(?![=>]))/
     const hits: string[] = []
     for (const [tag, root] of roots) {
       for (const f of walk(root)) {
         const text = stripComments(readFileSync(f, 'utf8'))
         const rel = f.slice(root.length + 1)
-        // 括号配平扫描：找每个 [ 的配对 ]（跳过字符串内 ]），其后跳空白找赋值算子
+        // 外层状态机跳过字符串/正则内容（正则内 [ 不触发扫描，失衡不关守卫）；
+        // 括号配平找每个 [ 的配对 ]（跳过字符串内 ]），其后跳空白找赋值算子
+        let scanState: 'code' | 'sq' | 'dq' | 'tpl' | 'regex' | 'regexClass' = 'code'
+        const tplStack: number[] = []
+        let braceDepth = 0
+        let sig = ''
+        let sigWord = ''
+        const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
         for (let i = 0; i < text.length; i++) {
-          if (text[i] !== '[') continue
+          const ch0 = text[i]!
+          if (scanState === 'sq' || scanState === 'dq') {
+            if (ch0 === '\\') i++
+            else if (ch0 === (scanState === 'sq' ? "'" : '"')) scanState = 'code'
+            continue
+          }
+          if (scanState === 'tpl') {
+            if (ch0 === '\\') i++
+            else if (ch0 === '`') scanState = 'code'
+            else if (ch0 === '$' && text[i + 1] === '{') { tplStack.push(braceDepth); braceDepth++; scanState = 'code'; i++ }
+            continue
+          }
+          if (scanState === 'regex' || scanState === 'regexClass') {
+            if (ch0 === '\\') i++
+            else if (scanState === 'regex' && ch0 === '[') scanState = 'regexClass'
+            else if (scanState === 'regexClass' && ch0 === ']') scanState = 'regex'
+            else if (scanState === 'regex' && ch0 === '/') { scanState = 'code'; sig = '/'; sigWord = '' }
+            else if (ch0 === '\n') scanState = 'code'
+            continue
+          }
+          // code 态
+          if (ch0 === "'") { scanState = 'sq'; continue }
+          if (ch0 === '"') { scanState = 'dq'; continue }
+          if (ch0 === '`') { scanState = 'tpl'; continue }
+          if (ch0 === '/' && (sig === '' || '(,=:[]!&|?{};+-*%^~<>'.includes(sig) || REGEX_WORDS.has(sigWord))) { scanState = 'regex'; continue }
+          if (ch0 === '{') braceDepth++
+          else if (ch0 === '}') {
+            braceDepth--
+            if (tplStack.length > 0 && braceDepth === tplStack[tplStack.length - 1]) { tplStack.pop(); scanState = 'tpl'; continue }
+          }
+          if (!/\s/.test(ch0)) {
+            sig = ch0
+            sigWord = /[\w$]/.test(ch0) ? sigWord + ch0 : ''
+          }
+          if (ch0 !== '[') continue
           let depth = 0
           let j = i
           let strState: '' | "'" | '"' | '`' = ''
@@ -1125,23 +1186,35 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             if (ch === '[') depth++
             else if (ch === ']') { depth--; if (depth === 0) break }
           }
-          if (j >= text.length) break
+          if (j >= text.length) continue // 失衡只跳过该 [，不放弃整文件
           const key = text.slice(i + 1, j).trim().replace(/\s+/g, ' ')
           // 算子：跳过任意空白（注释已被剥为空格）后无界匹配
           let p = j + 1
           while (p < text.length && /\s/.test(text[p]!)) p++
           let opMatch = OP_RE.exec(text.slice(p, p + 4))
-          // 对象解构写 ({k: obj[k]} = src)：] 后闭合 } 链再跟 = 亦为写
-          if (!opMatch && text[p] === '}') {
+          // 解构写 ({a: obj[k], b: 1} = src / [obj[k], x] = src)：] 后为 , 或 } 时
+          // 配平到模式闭合再判 =（; 处止步，普通表达式逗号不误伤）
+          if (!opMatch && (text[p] === ',' || text[p] === '}')) {
             let q = p
-            while (q < text.length && (text[q] === '}' || /\s/.test(text[q]!))) q++
-            if (text[q] === '=' && text[q + 1] !== '=' && text[q + 1] !== '>') opMatch = ['='] as unknown as RegExpExecArray
+            let d = 1
+            let closed = false
+            for (; q < text.length; q++) {
+              const c2 = text[q]!
+              if (c2 === ';') break
+              if (c2 === '{' || c2 === '[' || c2 === '(') d++
+              else if (c2 === '}' || c2 === ']' || c2 === ')') { d--; if (d === 0) { closed = true; break } }
+            }
+            if (closed) {
+              let r = q + 1
+              while (r < text.length && /\s/.test(text[r]!)) r++
+              if (text[r] === '=' && text[r + 1] !== '=' && text[r + 1] !== '>') opMatch = ['='] as unknown as RegExpExecArray
+            }
           }
-          // 前缀 ++/--：算子在根之前（++obj[k] / ++(obj)[k] / ++obj?.[k]）
+          // 前缀 ++/--：算子在根之前（++obj[k] / ++(obj)[k] / ++obj?.[k] / ++getObj()[k] / ++arr[0][k]）
           let prefixOp: string | null = null
           if (!opMatch) {
-            const before = text.slice(Math.max(0, i - 160), i)
-            const pm = /(\+\+|--)\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*)(?:\?\.)?\s*$/.exec(before)
+            const before = text.slice(Math.max(0, i - 400), i)
+            const pm = /(\+\+|--)\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*|\([^()]*\)|\[[^\[\]]*\])*(?:\?\.)?\s*$/.exec(before)
             if (pm) prefixOp = pm[1]!
           }
           if (!opMatch && !prefixOp) continue
@@ -1149,9 +1222,19 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           const beforeText = text.slice(Math.max(0, i - 60), i)
           const rootMatch = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*)\s*$/.exec(beforeText)
           const rootName = rootMatch ? rootMatch[1]! : ')'
-          if (exempt(key, rootName)) continue
-          if (rootName === ')' && /^[A-Za-z_$][\w$]*\[[^\]]+\]\s*,\s*[A-Za-z_$][\w$]*\[[^\]]+\]$/.test(key)) continue // 交换解构 [a[i], a[j]] = …
-          if (rootName === 'const' || rootName === 'let' || rootName === 'var' || rootName === 'else' || rootName === 'do') continue // 解构声明/语句首解构赋值
+          // else/do 语句首解构与无根同待遇：纯标识符解构豁免、成员写照常命中
+          const effRoot = rootName === 'else' || rootName === 'do' ? ')' : rootName
+          if (exempt(key, effRoot)) continue
+          // 交换解构 [a[i], a[j]] = …：每个目标内键本身可豁免才跳过（成员写不被掩盖）
+          if (effRoot === ')') {
+            const sides = key.split(/\s*,\s*/)
+            const swapOk = sides.length >= 2 && sides.every((s) => {
+              const m2 = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\[(.+)\]$/.exec(s)
+              return m2 ? exempt(m2[1]!.trim(), ')') : false
+            })
+            if (swapOk) continue
+          }
+          if (rootName === 'const' || rootName === 'let' || rootName === 'var') continue // 解构声明
           if (rootName === ')' && key === 'number') continue // 类型索引 X["y"][number] =
           const op = prefixOp ?? opMatch![1] ?? opMatch![0]!
           const id = rootName === ')' ? `${tag}:${rel} :: )[ ${key} ] ${op}` : `${tag}:${rel} :: ${rootName}[${key}] ${op}`
@@ -1185,22 +1268,43 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(compareVectorClocks({ constructor: 5 }, {})).toBe('GREATER')
   })
 
-  it('行为：子分类路由对 constructor 词元不崩', async () => {
+  it('行为：子分类路由对 constructor 子分类标题不崩且不产幻影关键词', async () => {
     const { routeVideoToSubcategory } = await import('../src/lib/video-subcategory-router')
-    const subs = [{ id: 's1', title: '编程', items: [] }] as never
-    expect(() => routeVideoToSubcategory({ title: 'JavaScript constructor 详解' }, subs)).not.toThrow()
+    // 子分类标题为 constructor 时旧裸读词典拿到 Object 函数参与迭代抛错；
+    // 新 hasOwn+Array.isArray 只按标题词元计分（15 分），无幻影词典命中
+    const subs = [
+      { id: 's1', title: 'constructor', items: [] },
+      { id: 's2', title: '编程', items: [] },
+    ] as never
+    const result = routeVideoToSubcategory({ title: 'constructor 详解' }, subs)
+    expect(result.targetSub.title).toBe('constructor')
+    expect(result.score).toBe(15)
+    expect(result.matchedKeywords).toEqual(['constructor'])
   })
 
-  it('行为：技术术语查词对 constructor 不误标', async () => {
+  it('行为：技术术语查词按 id 命中 constructor 节点（旧别名裸读误判未找到）', async () => {
     const { findShortestTechPath } = await import('../src/lib/knowledge-graph')
-    const graph = { nodes: [{ id: 'react', name: 'React' }], edges: [] } as never
-    expect(findShortestTechPath('constructor', 'react', graph).found).toBe(false)
+    // 节点 id=constructor、name=构造器：旧别名裸读把 canonical 变成 Object 函数，
+    // id 匹配落空误报未找到；新 hasOwn 后 canonical='constructor' 按 id 命中
+    const graph = {
+      nodes: [
+        { id: 'constructor', name: '构造器', category: 'x', layer: 'backend' },
+        { id: 'react', name: 'React', category: 'x', layer: 'frontend' },
+      ],
+      edges: [{ source: 'constructor', target: 'react', relation: 'integrates_with', weight: 0.5 }],
+    } as never
+    expect(findShortestTechPath('constructor', 'react', graph).found).toBe(true)
+    expect(findShortestTechPath('tostring', 'react', graph).found).toBe(false)
   })
 
-  it('行为：天气内置城市对 constructor 键如实不存在', async () => {
-    const { resolveCityKey } = await import('../src/lib/modular/weather')
+  it('行为：天气内置城市对 constructor 键如实不存在（页面层同口径）', async () => {
+    const { resolveCityKey, builtinCityPreference } = await import('../src/lib/modular/weather')
     expect(resolveCityKey('constructor').unknown).toBe(true)
     expect(resolveCityKey('__proto__').unknown).toBe(true)
+    // 页面层 builtinCityPreference 与 lib 同一实现：原型名键返回 null，不构造伪偏好
+    expect(builtinCityPreference('constructor')).toBeNull()
+    expect(builtinCityPreference('__proto__')).toBeNull()
+    expect(builtinCityPreference('shanghai')?.id).toBe('shanghai')
   })
 
   it('行为：站点平台标签对 constructor 值如实保留不崩', async () => {
@@ -1216,6 +1320,10 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(Object.hasOwn(profile.dayStates, '2026-13-99')).toBe(false)
     expect(Object.hasOwn(profile.dayStates, '2026-02-30')).toBe(false)
     expect(profile.dayStates['2026-12-11']).toBe('lit')
+    const withDays = parseGrowthProfile(JSON.stringify({ v: 2, days: { '2026-02-30': { xp: 5 }, '1999-12-31': { xp: 5 }, '2026-12-11': { xp: 5 } } }))
+    expect(Object.hasOwn(withDays.days, '2026-02-30')).toBe(false)
+    expect(Object.hasOwn(withDays.days, '1999-12-31')).toBe(false)
+    expect(Object.hasOwn(withDays.days, '2026-12-11')).toBe(true)
   })
 
   it('行为：SEO 关键词对 constructor 平台类型不崩', async () => {

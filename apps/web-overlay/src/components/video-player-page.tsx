@@ -247,8 +247,10 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             const nowSec = currentTimeSecRef.current
             const wallMs = Date.now()
             const deltaMs = Math.round((nowSec - qoeLastTimeRef.current) * 1000)
-            // 墙钟上限按当前倍速动态折算（倍速+0.5 抖动余量）；超上限视为快进/跳播，不计入观看时长
-            const capMs = Math.max(0, wallMs - lastWallMs) * (qoeRateRef.current + 0.5) + 500
+            // 墙钟上限按真实倍速动态折算（倍速+0.5 抖动余量）；原生控件改速不走语音
+            // setRate，tick 时直接读播放器真实倍速（直链/Bili），无播放器时回退语音记录值
+            const effectiveRate = mp4VideoRef.current?.playbackRate ?? biliPlayerRef.current?.getRate() ?? qoeRateRef.current
+            const capMs = Math.max(0, wallMs - lastWallMs) * (effectiveRate + 0.5) + 500
             if (typeof document === 'undefined' || !document.hidden) {
                 if (deltaMs > 0 && deltaMs <= capMs) tracker.recordPlaybackTick(deltaMs)
             }
@@ -694,8 +696,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             setRate: (rate: number) => {
                 if (kind === 'iframe') return noControl
                 if (isBili) {
-                    qoeRateRef.current = Math.min(2, Math.max(0.5, rate))
-                    return biliPlayerRef.current?.setRate(rate) ?? noMedia
+                    const result = biliPlayerRef.current?.setRate(rate) ?? noMedia
+                    if (result.ok) qoeRateRef.current = Math.min(2, Math.max(0.5, rate))
+                    return result
                 }
                 const el = directVideo()
                 if (!el) return noMedia

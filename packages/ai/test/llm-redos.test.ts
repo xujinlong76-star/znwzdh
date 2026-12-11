@@ -16,6 +16,7 @@ import {
   chatCompletionsUrl,
   createVideoTask,
   generateImage,
+  isUpstreamCancelNotice,
   LlmError,
   MAX_BASE_URL_LENGTH,
   normalizeBaseUrl,
@@ -210,5 +211,49 @@ describe("行为不变：三处被告函数的 endpoint 拼接", () => {
       pollVideoTask({ taskId: "t", apiKey: "k1", baseUrl: evil, model: "m", fetchImpl }),
     ).rejects.toMatchObject({ code: "config" });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+// CodeQL js/polynomial-redos（PR #604 注解 client.ts:68）：取消提示判定原用
+// 带 `+$` 的尾部剥离正则，对「长串 \t 后接非空白字符」的模型输出 O(N²)
+// 回溯。现为倒序单遍扫描；以下用例以硬编码期望值作等价性 oracle。
+describe("isUpstreamCancelNotice：与旧尾部剥离正则逐字符等价", () => {
+  it("提示词本体与尾部标点/空白组合的判定不变", () => {
+    const cases: Array<[input: string, expected: boolean]> = [
+      ["用户已取消", true],
+      ["用户已取消。", true],
+      ["用户已取消！", true],
+      ["用户已取消？！", true],
+      ["  用户已取消  ", true],
+      ["用户已取消 ! ", true],
+      ["User Cancelled", true],
+      ["request canceled...", true],
+      ["operation cancelled。！？", true],
+      ["用户已取消了", false],
+      ["用户取消了请求", false],
+      ["cancelled by user!", true],
+      ["cancelled by users", false],
+      ["", false],
+      ["   ", false],
+      ["。", false],
+      ["好的，用户已取消", false],
+      ["用户已取消\n请重试", false],
+    ];
+    for (const [input, expected] of cases) {
+      expect(isUpstreamCancelNotice(input)).toBe(expected);
+    }
+  });
+
+  it("对抗串：长串 \\t 后接非空白字符线性完成（旧正则在此 O(N²) 回溯）", () => {
+    const adversarial = "a" + "\t".repeat(30000) + "x";
+    const start = Date.now();
+    expect(isUpstreamCancelNotice(adversarial)).toBe(false);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it("对抗串：提示词后接 3 万个标点仍判为取消提示且瞬时完成", () => {
+    const start = Date.now();
+    expect(isUpstreamCancelNotice("用户已取消" + "!".repeat(30000))).toBe(true);
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 });

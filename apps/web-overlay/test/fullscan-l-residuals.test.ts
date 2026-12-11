@@ -203,7 +203,8 @@ describe("第三轮复扫新发现（R1-R4）", () => {
   it("R1 data-loader 不再把非 B站/YouTube 平台改写成 bilibili", () => {
     const code = src("src/lib/data-loader.ts");
     expect(code).not.toContain(": 'bilibili' // default fallback");
-    expect(code).toContain("rawType in VIDEO_PLATFORM_REGISTRY");
+    // S6 后改用 Object.hasOwn（in 会被原型链键穿透），断言随新口径更新
+    expect(code).toContain("Object.hasOwn(VIDEO_PLATFORM_REGISTRY, rawType)");
     expect(src("src/components/video-player-page.tsx")).not.toContain(
       "type === 'bilibili' ? 'Bilibili' : 'YouTube'",
     );
@@ -234,6 +235,31 @@ describe("第四轮同型猎扫（时长编造残留）", () => {
     expect(src("src/lib/video-autonomous-ai-harvester.ts")).not.toContain("durationSec || 600");
     expect(src("src/lib/video-multi-source-connector.ts")).not.toContain("|| 1200");
     expect(src("src/lib/video-multi-source-connector.ts")).not.toContain("Webhook 创作者");
+  });
+});
+
+describe("第四轮复扫新发现（S1-S8）", () => {
+  it("S1 云端 payload 时长未知不编造成已看完", () => {
+    const code = src("src/lib/handoff-sync.ts");
+    expect(code).not.toContain("Math.max(1, Math.floor(input.durationSec))");
+    expect(code).toContain("input.durationSec > 0");
+  });
+
+  it("S2/S3 custom 与迷你播放器嵌入走 safeSrc/统一嵌入函数", () => {
+    expect(src("src/components/video-player-page.tsx")).toContain("safeSrc(sourceId || selectedVideo.href)");
+    const mini = src("src/components/video-mini-player.tsx");
+    expect(mini).toContain("buildVideoEmbedUrlForSeo");
+    expect(mini).not.toContain("embedUrl = sourceId");
+  });
+
+  it("S4/S8 评分与作者兜底不编造", () => {
+    expect(src("src/app/admin/videos/components/HarvestModal.tsx")).not.toContain("freshnessScore || 80");
+    expect(src("src/lib/video-playback-storage.ts")).not.toContain("未知讲师");
+    expect(src("src/hooks/useVideoPlayerState.ts")).not.toContain("NavHub 开发者");
+  });
+
+  it("S6 平台校验用 hasOwn 防原型链穿透", () => {
+    expect(src("src/lib/data-loader.ts")).toContain("Object.hasOwn(VIDEO_PLATFORM_REGISTRY, rawType)");
   });
 });
 

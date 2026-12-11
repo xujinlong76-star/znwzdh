@@ -114,7 +114,7 @@ export function AddVideoItemForm({
     setSubmitting(true)
     try {
       const normalizedPlatform: VideoPlatformType =
-        videoType in VIDEO_PLATFORM_REGISTRY
+        Object.hasOwn(VIDEO_PLATFORM_REGISTRY, videoType)
           ? (videoType as VideoPlatformType)
           : 'custom'
 

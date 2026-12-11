@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { safeHref } from '@/lib/safe-url'
+import { safeHref, safeSrc } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
@@ -396,7 +396,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 ...selectedVideo.videoConfig,
                 type: platform,
                 videoId: sourceId,
-            }) || (platform === 'custom' ? safeHref(sourceId || selectedVideo.href) : undefined)
+            // custom 只认真实 http(s) 地址作嵌入源：裸 id 经 safeHref 会变成 '#'
+            // 真值并渲染空白 iframe；safeSrc 不安全时返回 undefined → 落原站回退卡。
+            }) || (platform === 'custom' ? safeSrc(sourceId || selectedVideo.href) : undefined)
         const isMp4Direct = !!embedUrl && /\.(mp4|webm|ogg)(\?.*)?$/i.test(embedUrl)
         return { platform, sourceId, embedUrl, isMp4Direct }
     }, [selectedVideo, activeMirror])

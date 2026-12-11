@@ -90,7 +90,7 @@ export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
     const entry: PlaybackHistoryItem = {
       videoId: item.videoId,
       title: item.title,
-      author: item.author || '未知讲师',
+      author: item.author || '未知作者',
       cover: item.cover,
       platform: item.platform,
       timestampSec: Math.floor(current),

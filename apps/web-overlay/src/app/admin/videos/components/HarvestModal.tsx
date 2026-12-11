@@ -339,7 +339,7 @@ export function HarvestModal({
                           </div>
                         </div>
                         <Badge variant="outline" className="text-[11px] shrink-0 text-emerald-700 dark:text-emerald-400 font-mono">
-                          评分: {item.item.videoConfig?.freshnessScore || 80}
+                          评分: {typeof item.item.videoConfig?.freshnessScore === 'number' ? item.item.videoConfig.freshnessScore : '—'}
                         </Badge>
                       </div>
                     ))}

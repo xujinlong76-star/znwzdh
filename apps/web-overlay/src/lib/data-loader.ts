@@ -40,7 +40,7 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     if (item.videoConfig) {
         const rawType = item.videoConfig.type
         const validType: VideoPlatformType =
-            rawType && rawType in VIDEO_PLATFORM_REGISTRY ? (rawType as VideoPlatformType) : 'custom'
+            rawType && Object.hasOwn(VIDEO_PLATFORM_REGISTRY, rawType) ? (rawType as VideoPlatformType) : 'custom'
 
         videoConfig = {
             type: validType,

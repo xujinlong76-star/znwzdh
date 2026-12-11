@@ -521,7 +521,7 @@ export function VideoAutoHarvestDialog({
                           <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                             {v.category}
                           </span>
-                          <span>讲师: {v.author}</span>
+                          <span>作者: {v.author}</span>
                           {v.difficulty && (
                             <span className="px-1.5 py-0.5 rounded bg-muted font-medium text-foreground">
                               {v.difficulty === 'beginner' ? '入门' : v.difficulty === 'intermediate' ? '进阶' : '高阶'}

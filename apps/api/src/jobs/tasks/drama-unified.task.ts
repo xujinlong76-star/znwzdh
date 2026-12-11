@@ -262,10 +262,16 @@ export async function handleDramaUnifiedRefresh(
     // 陈旧逃生口（R6）：现有快照数据日期已落后本轮 ≥7 天时放行——
     // 上游真缩量（数据源下线/开播聚集过期）不应被永久阻断，
     // 陈旧好文件不如新鲜的缩量快照。
+    // 现有快照无日期或日期畸形时无法证明其新鲜度，按陈旧处理放行，
+    // 避免遗留/损坏文件永久阻断真缩量（S7）；畸形日期也不得绕过守卫。
+    const existingMs = existing?.snapshotDate ? Date.parse(existing.snapshotDate) : NaN;
+    const dataMs = Date.parse(dataDate);
     const existingStaleDays =
-      existing?.snapshotDate && dataDate > existing.snapshotDate
-        ? Math.round((Date.parse(dataDate) - Date.parse(existing.snapshotDate)) / 86_400_000)
-        : 0;
+      existing && (!Number.isFinite(existingMs) || !Number.isFinite(dataMs))
+        ? Number.POSITIVE_INFINITY
+        : existing && dataMs > existingMs
+          ? Math.round((dataMs - existingMs) / 86_400_000)
+          : 0;
     if (
       existing &&
       existing.total >= 20 &&

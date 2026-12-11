@@ -90,13 +90,15 @@ describe('buildVideoProgressPayload：与本机写入同一百分比口径', () 
         timestampSec: -5, durationSec: 600, updatedAt: NOW,
       }).timestampSec,
     ).toBe(0)
+    // 时长未知不再编造成 1s/100%（S1：云端会把断点误判为已看完）：
+    // durationSec 存 0、时间戳原样保留、进度记 0。
     const zero = buildVideoProgressPayload({
       videoId: 'v1', title: 't', platform: 'other',
-      timestampSec: 3, durationSec: 0, updatedAt: NOW,
+      timestampSec: 300, durationSec: 0, updatedAt: NOW,
     })
-    expect(zero.durationSec).toBe(1)
-    expect(zero.timestampSec).toBe(1)
-    expect(zero.progressPercent).toBe(100)
+    expect(zero.durationSec).toBe(0)
+    expect(zero.timestampSec).toBe(300)
+    expect(zero.progressPercent).toBe(0)
   })
 
   it('空 author / cover 不进 payload；不带 deviceId（规约层回落到 op.clientId）', () => {

@@ -15,19 +15,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  clearCloudSearchHistory,
-  deleteSearchHistoryItem,
-  fetchSearchHistoryPage,
-  searchPlugins,
-  searchSites,
-} from '@/lib/navhub-api'
-import type {
-  HubPluginSearchResponse,
-  HubSearchHit,
-  HubSearchResult,
-  HubSiteRelation,
-} from '@/lib/navhub-api'
+import { searchSites } from '@/lib/navhub-api/search'
+import { searchPlugins, type HubPluginSearchResponse } from '@/lib/navhub-api/plugins'
+import { clearCloudSearchHistory, deleteSearchHistoryItem, fetchSearchHistoryPage } from '@/lib/navhub-api/history'
+import type { HubSearchHit, HubSearchResult, HubSiteRelation } from '@/lib/navhub-api/types'
 import {
   OFFLINE_RECENT_LIMIT,
   buildMruNormBySiteId,

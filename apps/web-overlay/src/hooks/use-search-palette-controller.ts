@@ -11,18 +11,11 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { recordLocalSearchHistory } from '@/lib/search-history-record'
-import {
-  reportClick,
-  reportImpressions,
-  fetchCollections,
-  fetchCategories,
-  fetchTags,
-  createCustomSite,
-  type HubCategoryLite,
-  type HubSearchHit,
-  type HubCollection,
-  type HubTag,
-} from '@/lib/navhub-api'
+import { reportClick, reportImpressions } from '@/lib/navhub-api/search'
+import { fetchCollections, type HubCollection } from '@/lib/navhub-api/collections'
+import { fetchCategories, fetchTags, type HubCategoryLite } from '@/lib/navhub-api/catalog'
+import { createCustomSite } from '@/lib/navhub-api/favorites'
+import type { HubSearchHit, HubTag } from '@/lib/navhub-api/types'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
 import { buildSearchSuggestions, matchSuggestionText } from '@/lib/search-suggestions'

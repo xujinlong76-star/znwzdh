@@ -15,7 +15,8 @@ import { WaybackHealAction } from '@/components/search/omnibar-extensions'
 import { formatDuration } from '@/lib/video-format'
 import { safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { searchHref } from '@/lib/search-page'
-import type { HubPluginSearchResponse, HubSearchHit } from '@/lib/navhub-api'
+import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins'
+import type { HubSearchHit } from '@/lib/navhub-api/types'
 import type { NavigationSubItem } from '@/types/navigation'
 
 const CHANNEL_BADGES: Record<string, { label: string; className: string }> = {

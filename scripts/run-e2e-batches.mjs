@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env zx
 /**
- * 分批跑全量 E2E（2026-11-22）。
+ * 分批跑全量 E2E（2026-11-22；2026-12-10 由 zx 迁移：spawnSync → $ + sleep）。
  *
  * ## 为什么要分批
  *
@@ -21,8 +21,18 @@
  *
  * 额外参数透传给 playwright（如 --grep）：
  *   node scripts/run-e2e-batches.mjs 8 -- --grep hot
+ *
+ * ## zx 迁移说明
+ *
+ * - 之前两处 Windows 分支（`npx.cmd` / `cmd.exe timeout`）由 zx 消除：
+ *   `$` 本身走 shell，`sleep()` 跨平台。`shell: win32` 不再需要。
+ * - 冷却原先在 Windows 上是 `timeout /t <向上取整秒>`，现在是精确毫秒
+ *   （`sleep(cooldown)`）；POSIX 原先是 `sleep <秒>`（支持小数），
+ *   现在同样是精确毫秒。行为只在 Windows 的取整上更精确。
+ * - 批失败判定与原来一致：`nothrow()` 后 `exitCode !== 0` 即失败；
+ *   npx 起不来（exitCode 为 null）同样算失败，与原来 `status !== 0` 同口径。
  */
-import { spawnSync } from 'node:child_process'
+import { $, sleep } from 'zx'
 import { readdirSync } from 'node:fs'
 
 const batchSize = Number(process.argv[2]) || 8
@@ -55,20 +65,13 @@ for (let i = 0; i < batches.length; i++) {
   console.log('\n[e2e-batch] === 第 ' + (i + 1) + '/' + batches.length + ' 批 ===')
   console.log('[e2e-batch] ' + batch.map((f) => f.split(/[\\/]/).pop()).join(', '))
 
-  const r = spawnSync(
-    process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    ['playwright', 'test', ...batch, '--reporter=line', ...extra],
-    { stdio: 'inherit', env: process.env, shell: process.platform === 'win32' },
-  )
-  if (r.status !== 0) {
+  const r = await $({ stdio: 'inherit' })`npx playwright test ${batch} --reporter=line ${extra}`.nothrow()
+  if (r.exitCode !== 0) {
     failedBatches++
-    console.error('[e2e-batch] 第 ' + (i + 1) + ' 批失败（exit ' + r.status + '）')
+    console.error('[e2e-batch] 第 ' + (i + 1) + ' 批失败（exit ' + r.exitCode + '）')
   }
   if (i < batches.length - 1 && cooldown > 0) {
-    spawnSync(process.platform === 'win32' ? 'cmd.exe' : 'sleep',
-      process.platform === 'win32' ? ['/c', 'timeout /t ' + Math.ceil(cooldown / 1000) + ' /nobreak']
-        : [String(cooldown / 1000)],
-      { stdio: 'ignore' })
+    await sleep(cooldown)
   }
 }
 

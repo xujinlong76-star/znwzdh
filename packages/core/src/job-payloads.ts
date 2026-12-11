@@ -175,6 +175,8 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  /** 订阅源每日增量同步（P14-C2）：无参数，遍历全部启用源逐个同步 */
+  tap_sync: z.object({}).strict(),
   // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
   crawl_moderate: z.object({}).strict(),
 } as const;

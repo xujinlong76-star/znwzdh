@@ -1,4 +1,5 @@
 export * from "./schema.ts";
+export * from "./plugin-taps-table.ts";
 export * from "./driver.ts";
 export * from "./migrate.ts";
 export * from "./migrations/schema-migrations.ts";
@@ -14,6 +15,7 @@ export * from "./repository.ts";
 // ADR-0012 P2 段二：读单数 user 表的 additive 仓储类型（接线时才消费）
 export type { BetterAuthUser } from "./repository/users.ts";
 export { pluginOwnerKey, normalizePluginReviewSort, type PluginReviewSort } from "./repository/plugins.ts";
+export { normalizeTapUrl, type PluginTapRecord, type PluginTapMigrationResult } from "./repository/plugin-taps.ts";
 export * from "./repository/videos.ts";
 export * from "./repository/vault.ts";
 export { computeTagLongTailStats, type TagLongTailStats } from "./repository/taxonomy-governance.ts";

@@ -12,9 +12,13 @@ import {
   parseOpenApiToSpecs,
   P2PMeshNode,
   WebMcpBridge,
+  type CandidateItem,
   type JsonRpcRequest,
   type MinimalOpenApiSpec,
   type P2PMessage,
+  type RestEndpointSpec,
+  type SiteActionSpec,
+  type SpeculationCandidate,
 } from "@navhub/core";
 import {
   analyzeColorPalette,
@@ -38,6 +42,76 @@ import { sendError } from "../error-envelope.ts";
  * 共享同一实例——原 server.ts 单体闭包内的局部实例，拆分后提升为模块级导出。
  */
 export const webMcp = new WebMcpBridge();
+
+/** WebMCP 工具入参是外部 JSON：逐字段收窄成领域类型，不用 as any 绕过校验。 */
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v !== null && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+function toCandidateItems(v: unknown): CandidateItem[] {
+  if (!Array.isArray(v)) return [];
+  const out: CandidateItem[] = [];
+  for (const item of v) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    out.push({
+      id: typeof rec.id === "string" ? rec.id : String(rec.id ?? ""),
+      name: typeof rec.name === "string" ? rec.name : String(rec.name ?? ""),
+      featureVector: Array.isArray(rec.featureVector) ? rec.featureVector.map(Number) : [],
+    });
+  }
+  return out;
+}
+
+function toSpeculationCandidates(v: unknown): SpeculationCandidate[] {
+  if (!Array.isArray(v)) return [];
+  const out: SpeculationCandidate[] = [];
+  for (const item of v) {
+    const rec = asRecord(item);
+    if (!rec || typeof rec.url !== "string") continue;
+    out.push({
+      url: rec.url,
+      confidence: typeof rec.confidence === "number" ? rec.confidence : 0,
+      predictedArrivalMs: typeof rec.predictedArrivalMs === "number" ? rec.predictedArrivalMs : 0,
+    });
+  }
+  return out;
+}
+
+function toRestEndpointSpec(v: unknown): RestEndpointSpec | null {
+  const rec = asRecord(v);
+  if (!rec || typeof rec.name !== "string" || typeof rec.url !== "string") return null;
+  const method = typeof rec.method === "string" ? rec.method.toUpperCase() : "GET";
+  return {
+    name: rec.name,
+    description: typeof rec.description === "string" ? rec.description : "",
+    url: rec.url,
+    method: (["GET", "POST", "PUT", "DELETE", "PATCH"].includes(method)
+      ? method
+      : "GET") as RestEndpointSpec["method"],
+    ...(Array.isArray(rec.parameters)
+      ? { parameters: rec.parameters as RestEndpointSpec["parameters"] }
+      : {}),
+    ...(asRecord(rec.headers) ? { headers: rec.headers as Record<string, string> } : {}),
+    ...(rec.bodyType === "json" || rec.bodyType === "form" ? { bodyType: rec.bodyType } : {}),
+  };
+}
+
+function toSiteActionSpec(v: unknown): SiteActionSpec | null {
+  const rec = asRecord(v);
+  if (!rec || typeof rec.siteId !== "string" || typeof rec.siteName !== "string") return null;
+  return {
+    siteId: rec.siteId,
+    siteName: rec.siteName,
+    ...(typeof rec.searchUrlTemplate === "string"
+      ? { searchUrlTemplate: rec.searchUrlTemplate }
+      : {}),
+    ...(typeof rec.apiEndpoint === "string" ? { apiEndpoint: rec.apiEndpoint } : {}),
+    ...(typeof rec.category === "string" ? { category: rec.category } : {}),
+  };
+}
 
 webMcp.registerTool({
   name: "get_architecture_recipe",
@@ -145,7 +219,7 @@ webMcp.registerTool({
 }, (args) => {
   const localVec = Array.isArray(args.localVector) ? (args.localVector as unknown[]).map(Number) : [1, 0];
   const globalVec = Array.isArray(args.globalVector) ? (args.globalVector as unknown[]).map(Number) : localVec.map(() => 0);
-  const candidates = Array.isArray(args.candidates) ? args.candidates as any[] : [];
+  const candidates = toCandidateItems(args.candidates);
   const personalWeight = typeof args.personalWeight === "number" ? args.personalWeight : 0.6;
   const privatize = Boolean(args.privatize);
   const epsilon = typeof args.epsilon === "number" && args.epsilon > 0 ? args.epsilon : 1.0;
@@ -184,7 +258,7 @@ webMcp.registerTool({
     required: ["candidates"],
   },
 }, (args) => {
-  const candidates = Array.isArray(args.candidates) ? args.candidates as any[] : [];
+  const candidates = toSpeculationCandidates(args.candidates);
   const payload = compileSpeculationRules(candidates, {
     prerenderConfidenceThreshold: typeof args.prerenderConfidenceThreshold === "number" ? args.prerenderConfidenceThreshold : 0.82,
     prefetchConfidenceThreshold: typeof args.prefetchConfidenceThreshold === "number" ? args.prefetchConfidenceThreshold : 0.45,
@@ -214,7 +288,9 @@ webMcp.registerTool({
 }, (args) => {
   const kind = args.kind ?? "rest";
   if (kind === "site_search" && args.siteSearchSpec) {
-    const syn = synthesizeSiteSearchTool(args.siteSearchSpec as any);
+    const spec = toSiteActionSpec(args.siteSearchSpec);
+    if (!spec) return { kind: "unknown", message: "siteSearchSpec 缺少 siteId/siteName" };
+    const syn = synthesizeSiteSearchTool(spec);
     return { kind: "site_search", tool: syn.definition };
   }
   if (kind === "openapi" && args.openApiSpec) {
@@ -222,7 +298,9 @@ webMcp.registerTool({
     return { kind: "openapi", count: specs.length, tools: specs.map((s) => synthesizeRestTool(s).definition) };
   }
   if (args.restSpec) {
-    const syn = synthesizeRestTool(args.restSpec as any);
+    const spec = toRestEndpointSpec(args.restSpec);
+    if (!spec) return { kind: "unknown", message: "restSpec 缺少 name/url" };
+    const syn = synthesizeRestTool(spec);
     return { kind: "rest", tool: syn.definition };
   }
   return { kind: "unknown", message: "缺少配置" };

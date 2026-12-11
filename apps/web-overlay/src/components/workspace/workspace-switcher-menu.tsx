@@ -23,7 +23,7 @@ import {
 import { useToast } from '@/components/ui/use-toast'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-events'
-import type { HubWorkspace, HubWorkspaceRole } from '@/lib/navhub-api'
+import type { HubWorkspace, HubWorkspaceRole } from '@/lib/navhub-api/workspaces'
 import {
   isPresetWorkspaceId,
   labelForWorkspaceViewFilter,

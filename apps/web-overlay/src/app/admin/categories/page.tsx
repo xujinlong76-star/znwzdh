@@ -26,7 +26,7 @@ import {
   matchesCategoryName,
   type CategoryImpact,
 } from '@/lib/admin-category-impact'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { useToast } from '@/components/ui/use-toast'
 
 interface CategoryRow {

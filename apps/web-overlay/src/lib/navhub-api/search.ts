@@ -303,3 +303,81 @@ export function reportClick(siteId: string, identity?: string, context?: ClickRe
     // 出箱刷新失败留待下次触发：fire-and-forget，失败不该冒泡到页面逻辑
   })
 }
+
+/* ------------------------------ 搜索曝光 ------------------------------ */
+
+/**
+ * 搜索曝光上报（P1-1 1e 前端补数）。
+ *
+ * 此前 impression 只有服务端 kind 定义、前端零发送：query→site CTR 的
+ * 曝光分母不存在，聚合只能拿搜索次数凑分母（同一 query 下每个站共用
+ * 同一个分母，区分度全靠分子）。补数口径：
+ *   - 只报搜索结果列表的前 10 条（与 /api/events 120/min 限流相容，
+ *     且 CTR 先验的区分度主要来自首屏名次）；
+ *   - 同一 (query, site) 在一次页面会话内只发一次：重渲染、面板重开
+ *     不得把分母灌大，否则「曝光多」会变成渲染次数的函数而非用户所见；
+ *   - 带 position（1 起）：本期评分不依赖它，为后续位置偏差校正留数据；
+ *   - 曝光可丢：不进点击出箱、不重试——丢一条曝光只让分母少 1，
+ *     补送它反而会把「补送时刻」误记成曝光时刻。
+ */
+export interface ImpressionReportItem {
+  siteId: string
+  /** 结果在列表中的名次（1 起） */
+  position: number
+  /** 该结果真正由哪一路召回（exact/fts/pinyin/semantic/personal） */
+  channel?: string
+}
+
+/** 单次曝光上报上限（与 /api/events 120/min 限流相容） */
+const IMPRESSION_BATCH_CAP = 10
+
+/** 会话内曝光去重集：key = query + siteId；超限整体清空（会话级近似即可） */
+const impressionSentKeys = new Set<string>()
+const IMPRESSION_DEDUPE_CAP = 1000
+
+/** 纯函数：把曝光上下文收敛成 /api/events 能接受且长度有界的 payload */
+export function buildImpressionEventBody(
+  siteId: string,
+  context?: { query?: string; channel?: string; position?: number },
+): Record<string, unknown> {
+  const body: Record<string, unknown> = { kind: 'impression', siteId }
+  const query = context?.query?.trim().slice(0, 200)
+  if (query) body.query = query
+  if (context?.channel && CLICK_CHANNELS.has(context.channel)) body.channel = context.channel
+  if (typeof context?.position === 'number' && Number.isFinite(context.position) && context.position >= 1) {
+    body.position = Math.min(200, Math.floor(context.position))
+  }
+  return body
+}
+
+/** 曝光上报（fire-and-forget，去重+限量，失败静默不冒泡） */
+export function reportImpressions(
+  items: readonly ImpressionReportItem[],
+  identity?: string,
+  query?: string,
+): void {
+  const effectiveIdentity = readLocalUserSettings().telemetryEnabled ? identity : undefined
+  let sent = 0
+  for (const item of items) {
+    if (sent >= IMPRESSION_BATCH_CAP) break
+    if (!item.siteId) continue
+    const key = (query ?? '') + '\n' + item.siteId
+    if (impressionSentKeys.has(key)) continue
+    if (impressionSentKeys.size >= IMPRESSION_DEDUPE_CAP) impressionSentKeys.clear()
+    impressionSentKeys.add(key)
+    sent += 1
+    const body = buildImpressionEventBody(item.siteId, {
+      query,
+      channel: item.channel,
+      position: item.position,
+    })
+    void deliverClickEvent(body, effectiveIdentity).catch(() => {
+      // 曝光可丢：投递失败只让分母少 1，不进出箱、不重试
+    })
+  }
+}
+
+/** 测试专用：清空曝光去重集（模块级状态不清会串用例） */
+export function resetImpressionDedupeForTest(): void {
+  impressionSentKeys.clear()
+}

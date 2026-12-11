@@ -32,7 +32,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { telemetryState } from '@/lib/telemetry-status'
 import { NotificationDeliveryPanel } from '@/components/admin/notification-delivery-panel'
@@ -173,6 +173,11 @@ const KIND_CONFIG: Record<
     desc: '对账 MCP 调用审计与事件账，只读核对',
     icon: ShieldAlert,
   },
+  search_ctr_aggregate: {
+    label: 'CTR 先验聚合',
+    desc: '聚合搜索点击与曝光为 query→site 先验分（只存聚合计数）',
+    icon: Activity,
+  },
   plugin_audit: {
     label: '插件包体检',
     desc: '按包抽样探活 URL，可断点续跑（批量净网）',
@@ -187,6 +192,16 @@ const KIND_CONFIG: Record<
     label: '站点截图采集',
     desc: '按到期口径截站点首屏图，回填详情页截图槽',
     icon: Activity,
+  },
+  crawl_fetch: {
+    label: '采集执行器',
+    desc: '扫到期采集源发现 URL 入队，限速抓取产出站点候选（每小时 tick）',
+    icon: Radio,
+  },
+  tap_sync: {
+    label: '订阅源同步',
+    desc: '每日遍历启用的插件订阅源抓取更新，版本递增走待审复检',
+    icon: RefreshCw,
   },
 }
 
@@ -371,12 +386,20 @@ export default function AdminJobsPage() {
       window.location.assign('/admin/data/restore')
       return
     }
+    // admin 门槛的破坏性 kind（后端 jobEnqueueScope 判 admin）裸入队会被
+    // confirm 门槛挡 400：先让管理员二次确认，再显式带 confirm: true。
+    const needsConfirm = kind === 'purge_trash' || kind === 'scheduled_backup' || kind === 'tap_sync'
+    if (needsConfirm && !confirm(`「${KIND_CONFIG[kind]?.label ?? kind}」会真实写入或删除数据，确定触发吗？`)) return
     setEnqueuing(kind)
     try {
       const needsSite = kind === 'refetch_metadata' || kind === 'site_self_healing'
       const siteId = targetSiteId.trim()
       if (needsSite && !siteId) throw new Error('请先填写目标站点 ID')
-      await hubSend('/api/hub/jobs', 'POST', needsSite ? { kind, payload: { siteId } } : { kind })
+      await hubSend(
+        '/api/hub/jobs',
+        'POST',
+        needsSite ? { kind, payload: { siteId } } : needsConfirm ? { kind, confirm: true } : { kind },
+      )
       await load()
     } catch (err) {
       // 以前只 console.error：点「触发」后列表毫无变化，用户会以为按钮坏了

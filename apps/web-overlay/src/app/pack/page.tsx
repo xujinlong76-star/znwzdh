@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { SiteFavicon } from '@/components/site-favicon'
 import { cn } from '@/lib/utils'
 import { useFavorites } from '@/hooks/useFavorites'
-import { fetchSite } from '@/lib/navhub-api'
+import { fetchSite } from '@/lib/navhub-api/catalog';
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
 import {
   LINK_PACK_HASH_PREFIX,

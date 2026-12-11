@@ -29,7 +29,7 @@ import {
   MARKETPLACE_CATEGORIES_PATH,
   resolveRelatedPluginLink,
 } from '@/lib/plugins/marketplace-categories'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 import { findDocCategoryHitByRef, loadNavigationDoc } from '@/lib/navigation-catalog-read'
 import { REGISTRY_BY_SLUG_SNAPSHOT as REGISTRY_BY_SLUG } from '@/lib/category-registry-snapshot'
 import type { NavigationItem, NavigationSubItem } from '@/types/navigation'

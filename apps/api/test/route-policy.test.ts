@@ -237,6 +237,9 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/sites/:id/reports",
   "POST /api/sites/:id/verify",
   "POST /api/sites/cluster",
+  // 批量决策信号（#308 详情决策套件）：计算型——只读可见站点算卡片信号，
+  // 不写业务表；未发布站点按 canSeeUnpublishedSites 过滤，匿名只见公开站
+  // （见 site-decision-batch.test.ts）。
   "POST /api/sites/decision-batch",
   "POST /api/speculation/rules",
   "POST /api/submissions",

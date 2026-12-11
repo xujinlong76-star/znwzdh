@@ -4890,8 +4890,8 @@
 | `scripts/check-a11y-token-changed.mjs` | 259 |
 | `scripts/check-a11y-token-changed.test.ts` | 184 |
 | `scripts/check-audit-exceptions.mjs` | 75 |
-| `scripts/check-bundle-budget.mjs` | 830 |
-| `scripts/check-bundle-budget.test.ts` | 999 |
+| `scripts/check-bundle-budget.mjs` | 902 |
+| `scripts/check-bundle-budget.test.ts` | 1114 |
 | `scripts/check-ci-gate.mjs` | 236 |
 | `scripts/check-ci-gate.test.ts` | 412 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |

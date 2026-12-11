@@ -134,6 +134,10 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     "plugin_url_health", "mcp_audit_reconciliation",
     // 合并 main 新增四 kind（断言按合并后新行为改写，守卫语义不变：全部 kind 有入口）
     "search_ctr_aggregate", "plugin_audit", "favorite_ask_backfill", "screenshot_capture", "crawl_fetch", "tap_sync",
+    // 第 33 轮 F3：plugin_seed_sync 空 payload 可手动触发，补入口（断言按新行为改写，
+    // 守卫语义不变：全部可裸入队 kind 有入口；plugin_tap_sync/crawl_moderate 需上下文
+    // 参数，页面注释登记有意排除）。
+    "plugin_seed_sync",
   ] as const;
 
   /** 取 KIND_CONFIG 的键（真实任务入口，不靠文本 grep 命中注释） */
@@ -144,10 +148,10 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     return [...body.matchAll(/^  ([a-z_]+): \{$/gm)].map((m) => m[1]);
   }
 
-  it("27 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
+  it("28 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
     const keys = kindEntries();
     expect(keys).toEqual([...EXPECTED_KINDS]);
-    expect(keys).toHaveLength(27);
+    expect(keys).toHaveLength(28);
   });
 
   it("backup_restore 不裸入队，改走冷备恢复向导", () => {

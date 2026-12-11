@@ -73,6 +73,9 @@ const KIND_CONFIG: Record<
   string,
   { label: string; desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
+  // 有意不设入口的 kind（第 33 轮 F3 登记）：plugin_tap_sync 需 tapId，
+  // 走订阅源专用面 POST /api/plugins/taps/:id/sync；crawl_moderate 需
+  // 候选上下文，由采集管线内部入队。两者任务行仍按 cfg?.label ?? kind 渲染。
   health_check: {
     label: '健康巡检',
     desc: '基于 Weibull 寿命衰减模型，优先巡检老旧及高危失效站点',
@@ -206,6 +209,11 @@ const KIND_CONFIG: Record<
   tap_sync: {
     label: '订阅源同步',
     desc: '每日遍历启用的插件订阅源抓取更新，版本递增走待审复检',
+    icon: RefreshCw,
+  },
+  plugin_seed_sync: {
+    label: '官方种子同步',
+    desc: '把代码库最新内置插件同步至数据库（手动触发）',
     icon: RefreshCw,
   },
 }

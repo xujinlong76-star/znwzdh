@@ -20,7 +20,7 @@ vi.mock('next/link', async () => {
 import { NewsItemCard } from '../src/components/news/news-item-card'
 import { NewsStream } from '../src/components/news/news-stream'
 import { NewsTabStrip } from '../src/components/news/news-tab-strip'
-import { newsSiteHref, newsSourceLabel, toNewsCardModel } from '../src/components/news/news-feed'
+import { isNewsFresh, newsSiteHref, newsSourceLabel, splitNewsByFreshness, toNewsCardModel } from '../src/components/news/news-feed'
 import { formatRelativeTime } from '../src/lib/format-relative-time'
 
 const NOW = Date.parse('2026-12-05T08:00:00+08:00')
@@ -118,6 +118,50 @@ describe('AC-C3/C4：空态与降级分开', () => {
     }))
     expect(html).toContain('data-news-card="news-1"')
     expect(html).toContain('data-news-card="news-2"')
+  })
+})
+
+describe('过期分区：超 48h 的条目不进新鲜流', () => {
+  it('全部新鲜时无横幅、无过期分区', () => {
+    const html = renderToStaticMarkup(createElement(NewsStream, {
+      state: { status: 'ready', items: [card({ publishedAt: NOW - 60 * 60 * 1000 }), card({ id: 'news-2', title: '第二条快讯', publishedAt: NOW - 2 * 60 * 60 * 1000 })] },
+      now: NOW,
+    }))
+    expect(html).not.toContain('已过期')
+    expect(html).not.toContain('未更新')
+    expect(html).not.toContain('过期快讯')
+    expect(html).toContain('data-news-card="news-1"')
+    expect(html).toContain('data-news-card="news-2"')
+  })
+
+  it('混有 3 天前条目时横幅出现，过期条目只在过期分区内', () => {
+    const html = renderToStaticMarkup(createElement(NewsStream, {
+      state: { status: 'ready', items: [card({ publishedAt: NOW - 60 * 60 * 1000 }), card({ id: 'news-2', title: '三天前的快讯', publishedAt: NOW - 3 * 24 * 60 * 60 * 1000 })] },
+      now: NOW,
+    }))
+    expect(html).toContain('已过期')
+    expect(html).toContain('aria-label="过期快讯"')
+    const staleSection = html.indexOf('aria-label="过期快讯"')
+    expect(html.indexOf('data-news-card="news-1"')).toBeLessThan(staleSection)
+    expect(html.indexOf('data-news-card="news-2"')).toBeGreaterThan(staleSection)
+  })
+
+  it('全部过期时仍渲染卡片（不谎称暂无快讯），横幅出现', () => {
+    const html = renderToStaticMarkup(createElement(NewsStream, {
+      state: { status: 'ready', items: [card(), card({ id: 'news-2', title: '第二条快讯' })] },
+      now: NOW,
+    }))
+    expect(html).toContain('未更新')
+    expect(html).toContain('aria-label="过期快讯"')
+    expect(html).toContain('data-news-card="news-1"')
+    expect(html).not.toContain('暂无快讯')
+  })
+
+  it('边界：恰好 48h 为新鲜、48h+1ms 为过期', () => {
+    expect(isNewsFresh(NOW - 48 * 60 * 60 * 1000, NOW)).toBe(true)
+    expect(isNewsFresh(NOW - 48 * 60 * 60 * 1000 - 1, NOW)).toBe(false)
+    expect(splitNewsByFreshness([card({ publishedAt: NOW - 48 * 60 * 60 * 1000 })], NOW).fresh).toHaveLength(1)
+    expect(splitNewsByFreshness([card({ publishedAt: NOW - 48 * 60 * 60 * 1000 - 1 })], NOW).stale).toHaveLength(1)
   })
 })
 

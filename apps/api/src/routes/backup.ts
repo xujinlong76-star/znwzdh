@@ -698,6 +698,16 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       durationMs: Date.now() - startedAt,
       /** 异步补索引任务的入口提示：语义检索在 reindex 跑完后才完整 */
       reindexQueued,
+      /**
+       * DS-04：冷备恢复只写库内 categories/sites，不同步 navigation.json 文件。
+       * 恢复后 navigation.json 仍是恢复前的较新状态，下一次前端保存会把文件里
+       * 的站点重新插回刚恢复的库，等于撤销本次恢复。完成页据此提示管理员先
+       * 在管理端重新保存一次导航（以恢复后的库为准重建文件）再做其他改动。
+       */
+      navigationSync: {
+        required: true,
+        message: "导航文件未同步：本次恢复只写了数据库，navigation.json 仍是恢复前的状态。请先在管理端重新保存一次导航（以恢复后的库为准），再做其他改动，否则下一次保存会把旧文件状态推回库里。",
+      },
     };
     },
   );

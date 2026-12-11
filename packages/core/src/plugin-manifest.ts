@@ -601,6 +601,18 @@ function isRadiusValue(value: string): boolean {
   return Number(m[1]) <= 2
 }
 
+/**
+ * 运行时 token 值校验（与清单校验同一口径）：持久化主题（localStorage 旧值 /
+ * 手改存储）可能绕过清单校验直达注入点，注入前再验一次——非法值跳过不注入，
+ * 避免 `--radius: hsl(0.5rem)` 这类坏值把整站圆角打成无效（A17）。
+ */
+export function isValidThemeTokenValue(key: string, value: string): boolean {
+  const v = value.trim()
+  if (key === THEME_RADIUS_VAR) return isRadiusValue(v)
+  if ((THEME_COLOR_VARS as readonly string[]).includes(key)) return isHslTriple(v)
+  return false
+}
+
 function validateSitePackPayload(payload: Record<string, unknown>, errors: string[], warnings: string[]): SitePackPayload {
   const categories: SitePackCategory[] = []
   const rawCategories = payload.categories

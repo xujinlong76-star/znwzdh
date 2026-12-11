@@ -301,7 +301,8 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin', email TEXT, avatar TEXT,
   source TEXT NOT NULL DEFAULT 'local', created_at INTEGER NOT NULL,
-  password_version INTEGER NOT NULL DEFAULT 0
+  password_version INTEGER NOT NULL DEFAULT 0,
+  email_verified INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);
 
@@ -1238,7 +1239,8 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin', email TEXT, avatar TEXT,
   source TEXT NOT NULL DEFAULT 'local', created_at BIGINT NOT NULL,
-  password_version INTEGER NOT NULL DEFAULT 0
+  password_version INTEGER NOT NULL DEFAULT 0,
+  email_verified INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);
 

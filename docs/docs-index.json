@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-11T21:14:33.459Z",
+  "generatedAt": "2026-12-11T21:15:42.620Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
     "docsMdDisk": 177,

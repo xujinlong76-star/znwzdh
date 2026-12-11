@@ -7,8 +7,7 @@
  */
 
 export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate" | "search_ctr_aggregate" | "plugin_audit" | "tap_sync" | "crawl_fetch";
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate", "search_ctr_aggregate", "plugin_audit", "tap_sync", "crawl_fetch"];/** 单个任务种类的调度策略：cron 声明、执行预算与 PG 并发上限。 */
-export interface JobSchedulePolicy {
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate", "search_ctr_aggregate", "plugin_audit", "tap_sync", "crawl_fetch"];/** 单个任务种类的调度策略：cron 声明、执行预算与 PG 并发上限。 */export interface JobSchedulePolicy {
   /**
    * cron 别名（对应 CRON_EXPRS 的 5 段标准式）。
    *
@@ -50,6 +49,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   health_check: { cron: "DAILY", timeoutMs: 240_000, maxConcurrency: 2 },
   refetch_metadata: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   recompute_rank: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
+  search_ctr_aggregate: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
   reindex: { cron: "NOT_SCHEDULED", timeoutMs: 600_000, maxConcurrency: 1 },
   // 每日 sweep 兜底入队（单站生成靠 health_check 转态入队）；声明与排期表 1d 一致
   site_self_healing: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
@@ -94,7 +94,6 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   favorite_ask_backfill: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   // 采集候选 AI shadow 审核：每小时标注未审核候选，只写决策与证据、不自动放行
   crawl_moderate: { cron: "HOURLY", timeoutMs: 300_000, maxConcurrency: 1 },
-  search_ctr_aggregate: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
   /**
    * 插件包 URL 体检（P14-B 自文件队列迁入）：手动入队、绝不自动调度。
    * 预算按 200 条 × 探活超时上限给到 30 分钟；预算到点收 failed 后

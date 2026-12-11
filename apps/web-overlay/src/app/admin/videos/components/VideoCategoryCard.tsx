@@ -50,7 +50,7 @@ export function VideoCategoryCard({
     const [isPolicyDialogOpen, setIsPolicyDialogOpen] = useState(false)
     const [isHarvesting, setIsHarvesting] = useState(false)
 
-    const Icon = item.icon && navigationIcons[item.icon as IconType] ? navigationIcons[item.icon as IconType] : navigationIcons.Folder
+    const Icon = item.icon && Object.hasOwn(navigationIcons, item.icon) ? navigationIcons[item.icon as IconType] : navigationIcons.Folder
 
     const handleEdit = async (values: {
         title: string;

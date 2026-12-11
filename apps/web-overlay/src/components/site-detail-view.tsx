@@ -1000,7 +1000,7 @@ export function SiteDetailView({
                         onChange={() => toggleReportKind(kind)}
                         className="accent-primary"
                       />
-                      {SITE_REPORT_KIND_LABELS[kind]}
+                      {(Object.hasOwn(SITE_REPORT_KIND_LABELS, kind) ? SITE_REPORT_KIND_LABELS[kind] : undefined) ?? kind}
                     </label>
                   ))}
                 </div>
@@ -1403,7 +1403,7 @@ export function SiteDetailView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
               {ecosystemRelations.map((eco) => {
-                const badge = RELATION_TYPE_LABEL[eco.relationType] || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
+                const badge = (Object.hasOwn(RELATION_TYPE_LABEL, eco.relationType) ? RELATION_TYPE_LABEL[eco.relationType] : undefined) || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
                 return (
                   <div
                     key={eco.id}

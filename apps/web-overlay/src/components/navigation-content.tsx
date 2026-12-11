@@ -2611,7 +2611,7 @@ export function NavigationContent({
             categoryId={peek.categoryId}
             isPinnedInCategory={
               peek.categoryId
-                ? (pinnedSiteIdsByCategory[peek.categoryId] ?? []).includes(peek.item.id)
+                ? (Array.isArray(pinnedSiteIdsByCategory[peek.categoryId]) ? pinnedSiteIdsByCategory[peek.categoryId] : []).includes(peek.item.id)
                 : false
             }
             onTogglePinInCategory={

@@ -118,7 +118,7 @@ export function writeWorkspaceViewFilter(wsId: string, filter: WorkspaceViewFilt
   if (!wsId) return
   const map = readPrefsMap()
   if (filter === null) {
-    if (!(wsId in map)) return
+    if (!Object.hasOwn(map, wsId)) return
     delete map[wsId]
   } else {
     map[wsId] = filter

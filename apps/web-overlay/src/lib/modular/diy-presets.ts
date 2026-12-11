@@ -166,7 +166,7 @@ export function togglePinnedSiteInCategory(
   categoryId: string,
   siteId: string
 ): Record<string, string[]> {
-  const currentList = currentPinnedMap[categoryId] || []
+  const currentList = Array.isArray(currentPinnedMap[categoryId]) ? currentPinnedMap[categoryId] : []
   const isPinned = currentList.includes(siteId)
   const nextList = isPinned
     ? currentList.filter((id) => id !== siteId)

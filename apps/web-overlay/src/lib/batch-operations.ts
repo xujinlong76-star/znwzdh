@@ -39,7 +39,7 @@ export function batchSetPinnedSitesInCategory(
   siteIds: string[],
   action: 'pin' | 'unpin' | 'toggle'
 ): Record<string, string[]> {
-  const currentPinned = [...((Object.hasOwn(pinnedMap, categoryId) ? pinnedMap[categoryId] : undefined) || [])]
+  const currentPinned = [...(Array.isArray(pinnedMap[categoryId]) ? pinnedMap[categoryId] : [])]
   const targetIds = Array.from(new Set(siteIds.filter(Boolean)))
 
   let nextPinned: string[]

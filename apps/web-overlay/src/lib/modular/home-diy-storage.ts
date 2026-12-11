@@ -1309,7 +1309,7 @@ export function migrateLegacyHomeDiyConfig(
       merged = { ...fields }
     } else {
       for (const [k, v] of Object.entries(fields)) {
-        if (!(k in merged)) {
+        if (!Object.hasOwn(merged, k)) {
           const target = merged as Record<string, unknown>
           target[k] = v
         }

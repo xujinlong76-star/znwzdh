@@ -156,7 +156,7 @@ export function extractVisibleText(html: string, maxLength = 600): string {
             i = semi + 1;
             continue;
           }
-        } else if (HTML_NAMED_ENTITIES[body] !== undefined) {
+        } else if (Object.hasOwn(HTML_NAMED_ENTITIES, body)) {
           out.push(HTML_NAMED_ENTITIES[body]!);
           i = semi + 1;
           continue;

@@ -135,7 +135,7 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
       items.filter((item) => {
         const targetId = siteCategoryOverrides[item.id]
         if (targetId && targetId !== currentContainerId) {
-          if (!movedMap[targetId]) movedMap[targetId] = []
+          if (!Array.isArray(movedMap[targetId])) movedMap[targetId] = []
           movedMap[targetId]!.push(item)
           return false
         }
@@ -155,12 +155,12 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
         return { ...cat, items: remainingDirect, subCategories: nextSubs }
       })
       .map((cat) => {
-        const incomingDirect = movedMap[cat.id] || []
+        const incomingDirect = Array.isArray(movedMap[cat.id]) ? movedMap[cat.id] : []
         const currentItems = Array.isArray(cat.items) ? cat.items : []
         const rawSubs = Array.isArray(cat.subCategories) ? cat.subCategories : []
         let subsChanged = false
         const nextSubs = rawSubs.map((sub) => {
-          const incomingSub = movedMap[sub.id] || []
+          const incomingSub = Array.isArray(movedMap[sub.id]) ? movedMap[sub.id] : []
           if (incomingSub.length === 0) return sub
           subsChanged = true
           const curSubItems = Array.isArray(sub.items) ? sub.items : []

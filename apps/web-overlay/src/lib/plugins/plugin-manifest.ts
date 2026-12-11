@@ -1399,7 +1399,7 @@ export function diffPluginManifests(base: PluginManifest, target: PluginManifest
     const tokenChanges: PluginDiffThemeTokenChange[] = []
 
     for (const [key, tVal] of Object.entries(targetTokens)) {
-      if (!(key in baseTokens)) {
+      if (!Object.hasOwn(baseTokens, key)) {
         tokenChanges.push({ token: key, newValue: tVal, status: 'added' })
         result.tokensAddedCount++
         result.hasChanges = true
@@ -1411,7 +1411,7 @@ export function diffPluginManifests(base: PluginManifest, target: PluginManifest
     }
 
     for (const [key, bVal] of Object.entries(baseTokens)) {
-      if (!(key in targetTokens)) {
+      if (!Object.hasOwn(targetTokens, key)) {
         tokenChanges.push({ token: key, oldValue: bVal, status: 'removed' })
         result.tokensRemovedCount++
         result.hasChanges = true

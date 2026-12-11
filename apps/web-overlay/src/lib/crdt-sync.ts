@@ -365,7 +365,8 @@ export function reduceOperationsToState(
         if (!siteId) break
         const key = `site_pin_${op.entityId}_${siteId}`
         if (isMoreRecent(key, op)) {
-          const current = state.pinnedSiteIdsByCategory[op.entityId] || []
+          const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
+          const current: string[] = Array.isArray(rawPinned) ? rawPinned : []
           if (!current.includes(siteId)) {
             state.pinnedSiteIdsByCategory[op.entityId] = [...current, siteId]
           }
@@ -378,7 +379,8 @@ export function reduceOperationsToState(
         if (!siteId) break
         const key = `site_pin_${op.entityId}_${siteId}`
         if (isMoreRecent(key, op)) {
-          const current = state.pinnedSiteIdsByCategory[op.entityId] || []
+          const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
+          const current: string[] = Array.isArray(rawPinned) ? rawPinned : []
           state.pinnedSiteIdsByCategory[op.entityId] = current.filter((id) => id !== siteId)
         }
         break
@@ -655,7 +657,8 @@ export function compactOperationLog(
     }
     if (negative.type === 'UNPIN_SITE_IN_CATEGORY') {
       const siteId = negative.payload?.siteId
-      if (!siteId || reduced.pinnedSiteIdsByCategory[negative.entityId]?.includes(siteId)) continue
+      const reducedPinned = reduced.pinnedSiteIdsByCategory[negative.entityId]
+      if (!siteId || (Array.isArray(reducedPinned) && reducedPinned.includes(siteId))) continue
       compacted.push({ ...negative, payload: { siteId } })
       continue
     }

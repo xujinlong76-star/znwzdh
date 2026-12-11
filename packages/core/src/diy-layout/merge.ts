@@ -103,7 +103,7 @@ export function mergeDIYLayoutConfigs(
     ...(remote.pinnedSiteIdsByCategory || {}),
   }
   for (const [catId, siteIds] of Object.entries(local.pinnedSiteIdsByCategory || {})) {
-    const existing = new Set(mergedPinnedSitesMap[catId] || [])
+    const existing = new Set(Array.isArray(mergedPinnedSitesMap[catId]) ? mergedPinnedSitesMap[catId] : [])
     for (const sid of siteIds) {
       existing.add(sid)
     }

@@ -546,7 +546,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    */
   const categoryContentId = `${category.id}-content`
   const canVisitCategoryPage = !isCustom && totalCount >= MIN_SITES_FOR_CATEGORY_INDEX
-  const categoryPinnedItemIds = pinnedSiteIdsByCategory[category.id] || []
+  const categoryPinnedItemIds = Array.isArray(pinnedSiteIdsByCategory[category.id]) ? pinnedSiteIdsByCategory[category.id] : []
   /**
    * 排序结果必须缓存：拖拽过程中落点高亮（isCategoryDropTarget）每次
    * 悬停变化都会让本区块重渲染，这里若每帧重排整个分类（几十~上百条），
@@ -570,7 +570,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   const sortedSubCategories = useMemo(
     () =>
       subCats.map((subCategory) => {
-        const subPinnedItemIds = pinnedSiteIdsByCategory[subCategory.id] || []
+        const subPinnedItemIds = Array.isArray(pinnedSiteIdsByCategory[subCategory.id]) ? pinnedSiteIdsByCategory[subCategory.id] : []
         const subCustomOrder = siteOrderByCategory?.[subCategory.id]
         const subItems = ((subCategory.items || []) as NavigationSubItem[]).filter(
           (item) => bypassMaskTemporarily || !isSiteHidden(item.id)

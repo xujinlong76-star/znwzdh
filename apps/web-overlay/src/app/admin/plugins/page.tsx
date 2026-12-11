@@ -116,7 +116,7 @@ const GOVERNANCE_KIND_META: Record<HubPluginGovernanceAlert['kind'], { label: st
 export function groupGovernanceAlerts(alerts: HubPluginGovernanceAlert[]) {
   const counts = { pending_sla: 0, reported: 0, review_reported: 0 }
   for (const alert of alerts) {
-    if (alert.kind in counts) counts[alert.kind] += 1
+    if (Object.hasOwn(counts, alert.kind)) counts[alert.kind] += 1
   }
   return counts
 }
@@ -319,7 +319,7 @@ export default function AdminPluginsPage() {
   // 才禁用，同页其他行仍可点。
   const [rowBusy, setRowBusy] = useState<Record<string, string>>({})
   // 判断指定行是否正忙（有进行中的操作）
-  const isRowBusy = (key: string) => key in rowBusy
+  const isRowBusy = (key: string) => Object.hasOwn(rowBusy, key)
   // 取指定行的忙碌提示文案
   const busyLabel = (key: string) => rowBusy[key]
   // 标记指定行为忙碌并写提示文案
@@ -329,7 +329,7 @@ export default function AdminPluginsPage() {
   // 清除指定行的忙碌标记
   const clearRowBusyKey = (key: string) => {
     setRowBusy((prev) => {
-      if (!(key in prev)) return prev
+      if (!Object.hasOwn(prev, key)) return prev
       const next = { ...prev }
       delete next[key]
       return next
@@ -595,7 +595,7 @@ export default function AdminPluginsPage() {
       await moderatePluginReview(review.id, action, note || undefined)
       toast.success(action === 'hide' ? '评价已隐藏' : '评价已恢复公开')
       setReviewNoteDrafts((prev) => {
-        if (!(review.id in prev)) return prev
+        if (!Object.hasOwn(prev, review.id)) return prev
         const next = { ...prev }
         delete next[review.id]
         return next

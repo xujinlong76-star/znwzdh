@@ -1122,7 +1122,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
     if (!containerId || orderedSiteIds.length === 0) return
     persistConfig((prev) => {
       const prevOrderMap = prev.siteOrderByCategory || {}
-      const current = prevOrderMap[containerId] || []
+      const current = Array.isArray(prevOrderMap[containerId]) ? prevOrderMap[containerId] : []
       if (current.length === orderedSiteIds.length && current.every((id, i) => id === orderedSiteIds[i])) {
         return prev
       }

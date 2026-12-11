@@ -127,6 +127,10 @@ export function DashboardSlowRoutes({ routes }: DashboardSlowRoutesProps) {
             </div>
           )
         })
+      ) : routes === undefined ? (
+        <div className="px-4 py-6 text-center text-xs text-muted-foreground space-y-1">
+          <p>慢路由数据加载中…</p>
+        </div>
       ) : (
         <div className="px-4 py-6 text-center text-xs text-muted-foreground space-y-1">
           <p>暂无异常慢请求采样</p>

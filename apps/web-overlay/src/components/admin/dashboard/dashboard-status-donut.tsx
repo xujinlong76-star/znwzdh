@@ -204,7 +204,7 @@ export function DashboardStatusDonut({
                     : 'border-muted-foreground/30 text-muted-foreground'
                 }`}
               >
-                {capabilities ? (capabilities.semantic ? 'sqlite-vec (512)' : '未就绪') : '--'}
+                {capabilities ? (capabilities.semantic ? 'sqlite-vec' : '未就绪') : '--'}
               </Badge>
             </div>
 

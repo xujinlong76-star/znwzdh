@@ -927,7 +927,7 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 flex items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Token: {security?.tokenStats.active ?? 0}/{security?.tokenStats.total ?? 0} 有效
+                Token: {security ? `${security.tokenStats.active}/${security.tokenStats.total} 有效` : '--'}
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
@@ -966,7 +966,7 @@ export function AdminDashboardClient() {
               />
             </div>
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 font-mono truncate">
-              5 通道自适应置信度重排 · 探索系数 α={linucb?.alpha ?? 0.15}
+              5 通道自适应置信度重排 · 探索系数 α={linucb ? linucb.alpha : '--'}
             </div>
           </CardContent>
         </Card>
@@ -1324,19 +1324,19 @@ export function AdminDashboardClient() {
               <div className="p-2.5 rounded-lg bg-card/80 border border-border/60 shadow-xs">
                 <div className="text-muted-foreground text-[11px]">有效 Token</div>
                 <div className="text-base font-bold font-mono mt-0.5 text-emerald-700 dark:text-emerald-400">
-                  {security?.tokenStats.active ?? 0}
+                  {security ? security.tokenStats.active : '--'}
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-card/80 border border-border/60 shadow-xs">
                 <div className="text-muted-foreground text-[11px]">已过期 / 吊销</div>
                 <div className="text-base font-bold font-mono mt-0.5 text-muted-foreground">
-                  {(security?.tokenStats.expired ?? 0) + (security?.tokenStats.revoked ?? 0)}
+                  {security ? security.tokenStats.expired + security.tokenStats.revoked : '--'}
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-card/80 border border-border/60 shadow-xs">
                 <div className="text-muted-foreground text-[11px]">24h 拦截未授权</div>
                 <div className="text-base font-bold font-mono mt-0.5 text-amber-700 dark:text-amber-400">
-                  {security?.totalAuthFailures24h ?? 0}
+                  {security ? security.totalAuthFailures24h : '--'}
                 </div>
               </div>
             </div>

@@ -540,7 +540,7 @@ function clearRestoreAt(siteIds: string[]): void {
   const next = readRestoreAtOverrides()
   let changed = false
   for (const id of siteIds) {
-    if (id in next) {
+    if (Object.hasOwn(next, id)) {
       delete next[id]
       changed = true
     }

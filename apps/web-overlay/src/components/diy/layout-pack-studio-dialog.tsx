@@ -86,7 +86,7 @@ function MiniBentoWireframePreview({
           {rows.map((row, rowIdx) => (
             <div key={rowIdx} className="grid grid-cols-12 gap-1.5">
               {row.map((b) => {
-                const label = categoryTitleMap?.[b.id] || b.id
+                const label = (categoryTitleMap && Object.hasOwn(categoryTitleMap, b.id) ? categoryTitleMap[b.id] : undefined) || b.id
                 return (
                   <div
                     key={b.id}

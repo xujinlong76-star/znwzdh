@@ -159,7 +159,7 @@ export default function VideosAdminPage() {
                             className="gap-1.5 text-xs h-9"
                         >
                             <History className="h-4 w-4" />
-                            <span>替换历史与回滚 ({overview?.historyCount ?? 0})</span>
+                            <span>替换历史与回滚 ({overview ? overview.historyCount : '--'})</span>
                         </Button>
                         <Button
                             size="sm"
@@ -176,13 +176,13 @@ export default function VideosAdminPage() {
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">在架视频总数</span>
                         <div className="text-base font-semibold text-foreground">
-                            {overview?.totalVideos ?? 0} 部
+                            {overview ? `${overview.totalVideos} 部` : '--'}
                         </div>
                     </div>
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">已开启自动采集</span>
                         <div className="text-base font-semibold text-amber-700 dark:text-amber-400">
-                            {overview?.autoHarvestCategories ?? 0} / {items.length} 个分类
+                            {overview ? `${overview.autoHarvestCategories} / ${items.length} 个分类` : '--'}
                         </div>
                     </div>
                     <div className="space-y-0.5">
@@ -194,7 +194,7 @@ export default function VideosAdminPage() {
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">待轮换老化视频</span>
                         <div className="text-base font-semibold text-muted-foreground">
-                            {overview?.outdatedCount ?? 0} 部
+                            {overview ? `${overview.outdatedCount} 部` : '--'}
                         </div>
                     </div>
                 </div>

@@ -1741,13 +1741,13 @@ export function PluginUrlHealthPanel() {
        * 用户没法判断眼前这些结论说的是旧 URL 还是新 URL。
        */
       setDeepResults((prev) => {
-        if (!(slug in prev)) return prev
+        if (!Object.hasOwn(prev, slug)) return prev
         const next = { ...prev }
         delete next[slug]
         return next
       })
       setTrendResults((prev) => {
-        if (!(slug in prev)) return prev
+        if (!Object.hasOwn(prev, slug)) return prev
         const next = { ...prev }
         delete next[slug]
         return next
@@ -2420,7 +2420,7 @@ export function PluginUrlHealthPanel() {
   /** 关闭某包的深度取证面板（只清该包的结果，不影响其它包） */
   const handleCloseDeep = useCallback((slug: string) => {
     setDeepResults((prev) => {
-      if (!(slug in prev)) return prev
+      if (!Object.hasOwn(prev, slug)) return prev
       const next = { ...prev }
       delete next[slug]
       return next

@@ -34,7 +34,8 @@ export function matchesWorkspace(item: WorkspaceMatchable, workspace: WorkspaceI
   // 站点显式声明了工作台归属时优先（作者意图 > 关键词猜测）
   if (item.workspaces?.includes(workspace)) return true
   const text = `${item.title} ${item.description || ''} ${(item.tags || []).join(' ')}`.toLowerCase()
-  return WORKSPACE_KEYWORDS[workspace].some((kw) => text.includes(kw))
+  const keywords = Object.hasOwn(WORKSPACE_KEYWORDS, workspace) ? WORKSPACE_KEYWORDS[workspace] : undefined
+  return Array.isArray(keywords) ? keywords.some((kw) => text.includes(kw)) : false
 }
 
 /**

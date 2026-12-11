@@ -22,8 +22,7 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 /** 插槽 -> 逻辑时钟 */
 export type LayoutSlotClocks = Record<string, number>
 
-
-
+/** 元素级插槽的分隔符（避免与字段名的其它字符冲突） */
 export const LAYOUT_SLOT_SEP = '::'
 
 const ELEMENT_CONTAINER_FIELDS = new Set([

@@ -693,7 +693,10 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             },
             setRate: (rate: number) => {
                 if (kind === 'iframe') return noControl
-                if (isBili) return biliPlayerRef.current?.setRate(rate) ?? noMedia
+                if (isBili) {
+                    qoeRateRef.current = Math.min(2, Math.max(0.5, rate))
+                    return biliPlayerRef.current?.setRate(rate) ?? noMedia
+                }
                 const el = directVideo()
                 if (!el) return noMedia
                 el.playbackRate = Math.min(2, Math.max(0.5, rate))

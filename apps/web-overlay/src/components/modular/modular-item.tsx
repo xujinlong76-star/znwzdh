@@ -60,7 +60,7 @@ function ModularItemImpl({
   onShiftPosition,
   onOpenConfig,
 }: ModularItemProps) {
-  const def = WIDGET_REGISTRY[widget.type]
+  const def = Object.hasOwn(WIDGET_REGISTRY, widget.type) ? WIDGET_REGISTRY[widget.type] : undefined
   const [showSizeMenu, setShowSizeMenu] = useState(false)
   const itemRef = useRef<HTMLDivElement>(null)
   const sizeBtnRef = useRef<HTMLButtonElement | null>(null)
@@ -232,7 +232,8 @@ function ModularItemImpl({
       </div>
     )
   }
-  const LazyWidget = WIDGET_COMPONENTS[widget.type]
+  // 上方降级守卫已保证 hasOwn(WIDGET_COMPONENTS, widget.type)，此处恒有组件
+  const LazyWidget = WIDGET_COMPONENTS[widget.type]!
 
   // 映射跨度到实际高度与网格类名
   const colSpan = widget.colSpan || def.defaultColSpan

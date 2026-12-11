@@ -632,6 +632,13 @@ export function scanStreakExtremes(profile: Pick<GrowthProfile, 'dayStates' | 'a
  * 迁移（原样保留总经验/等级，activeDates 映射为点亮日）。真正的备份落盘与
  * 结算在 loadGrowthProfile 里做——本函数保持纯函数、可单测。
  */
+/** 真实日期键校验：格式 + Date 回读比对（2026-13-99/2026-02-30 不落表） */
+function isRealDayKey(k: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return false
+  const d = new Date(`${k}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === k
+}
+
 export function parseGrowthProfile(raw: string | null, now: Date = new Date()): GrowthProfile {
   const base = emptyProfile(now)
   if (!raw) return base
@@ -702,11 +709,11 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   if (p.dayStates && typeof p.dayStates === 'object' && !Array.isArray(p.dayStates)) {
     for (const [k, v] of Object.entries(p.dayStates as Record<string, unknown>)) {
       // 日期键先验格式：存储 JSON 的任意键不落表（原型名键亦然）
-      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && (v === 'lit' || v === 'frozen' || v === 'rest' || v === 'rescued')) dayStates[k] = v
+      if (isRealDayKey(k) && (v === 'lit' || v === 'frozen' || v === 'rest' || v === 'rescued')) dayStates[k] = v
     }
   }
   if (isV1) {
-    for (const k of activeDates) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && !Object.hasOwn(dayStates, k)) dayStates[k] = 'lit'
+    for (const k of activeDates) if (isRealDayKey(k) && !Object.hasOwn(dayStates, k)) dayStates[k] = 'lit'
   }
   const totalXp = num(p.totalXp)
   const seasonRaw = (p.season && typeof p.season === 'object' ? p.season : {}) as Record<string, unknown>

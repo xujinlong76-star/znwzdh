@@ -162,7 +162,10 @@ export const PLATFORM_LABELS: Record<string, string> = {
 /** 从站点 facets 取平台标签（未知值原样保留，不猜） */
 export function platformLabelsOf(facets: Record<string, string[]> | undefined): string[] {
   const values = facets?.platform ?? []
-  return values.map((v) => PLATFORM_LABELS[v.trim().toLowerCase()] ?? v)
+  return values.map((v) => {
+    const k = v.trim().toLowerCase()
+    return (Object.hasOwn(PLATFORM_LABELS, k) ? PLATFORM_LABELS[k] : undefined) ?? v
+  })
 }
 
 /**

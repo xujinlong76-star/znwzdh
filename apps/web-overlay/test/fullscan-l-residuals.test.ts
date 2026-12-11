@@ -863,9 +863,9 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     // 模板/行注释/块注释，行注释内的 /* 不再吞代码）；括号配平扫描键
     // 表达式（任意嵌套）；根形态含标识符链/成员/调用/cast/括号/可选链；
     // 复合赋值与前缀 ++/-- 均命中；另扫 Reflect.set 与 Object.assign
-    // （白名单细化到调用点指纹）。仅豁免：数字字面量键、引号字面量键
-    // （'__proto__' 字面量除外）、纯数值下标变量（i/j/idx/index/pos）、
-    // .length-1 数组尾下标、纯标识符逗号解构键。
+    // （白名单细化到调用点指纹）。仅豁免：数字字面量键、整体单个字符串
+    // 字面量键（'__proto__' 除外、拼接不豁免）、循环计数器 i/j/idx、
+    // .length-1 数组尾下标、无成员根的纯标识符解构、含 -/+ 的正则字符类。
     const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
     const { join } = require('node:path') as typeof import('node:path')
     const roots: Array<[string, string]> = [
@@ -886,17 +886,37 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     const stripComments = (text: string): string => {
       const out: string[] = []
       let i = 0
-      let state: 'code' | 'line' | 'block' | 'sq' | 'dq' | 'tpl' = 'code'
+      let state: 'code' | 'line' | 'block' | 'sq' | 'dq' | 'tpl' | 'regex' | 'regexClass' = 'code'
+      // 正则 vs 除法：按前一显著 token 判定（正则字面量内的 // 不得误判行注释）
+      let prevSig = ''
+      let prevWord = ''
+      const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
+      const regexAllowed = (): boolean =>
+        prevSig === '' || '(,=:[]!&|?{};+-*%^~<>'.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
       while (i < text.length) {
         const c = text[i]!
         const n = text[i + 1] ?? ''
         if (state === 'code') {
           if (c === '/' && n === '/') { state = 'line'; out.push('  '); i += 2; continue }
           if (c === '/' && n === '*') { state = 'block'; out.push('  '); i += 2; continue }
+          if (c === '/' && regexAllowed()) { state = 'regex'; out.push(c); prevSig = '/'; prevWord = ''; i++; continue }
           if (c === "'") state = 'sq'
           else if (c === '"') state = 'dq'
           else if (c === '`') state = 'tpl'
+          if (!/\s/.test(c)) {
+            prevSig = c
+            prevWord = /[A-Za-z_$]/.test(c) ? prevWord + c : /[\w$]/.test(c) ? prevWord + c : ''
+          }
           out.push(c); i++; continue
+        }
+        if (state === 'regex' || state === 'regexClass') {
+          out.push(c)
+          if (c === '\\') { if (i + 1 < text.length) { out.push(text[i + 1]!); i += 2 } else i++; continue }
+          if (state === 'regex' && c === '[') state = 'regexClass'
+          else if (state === 'regexClass' && c === ']') state = 'regex'
+          else if (state === 'regex' && c === '/') { state = 'code'; prevSig = '/'; prevWord = '' }
+          else if (c === '\n') state = 'code' // 未闭合正则按除法回退，避免吞行
+          i++; continue
         }
         if (state === 'line') {
           if (c === '\n') { state = 'code'; out.push(c) } else out.push(' ')
@@ -938,7 +958,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:app/admin/site/page.impl.tsx :: fileRefs.current[kind] =',
       'ov:app/hot/hot-view.tsx :: failed[key] =',
       'ov:components/algorithm-lab/linucb-panel.tsx :: out[ch] =',
-      'ov:components/bookmark-importer-meta.ts :: groups[key] =',
       'ov:components/bookmark-importer.tsx :: byStatus[item.status] ++',
       'ov:components/modular/widget-config-modal.tsx :: defaults[s.key] =',
       'ov:components/similar-hub-client.tsx :: counts[s.scenarioGroup] +=',
@@ -947,7 +966,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/growth.ts :: day.counts[kind] =',
       'ov:lib/growth.ts :: profile.features[kind] =',
       'ov:lib/import-dedup-report.ts :: counts[verdict] ++',
-      'ov:lib/import-dedup-report.ts :: groups[key] =',
       'ov:lib/import-health-probe.ts :: counts[bucket] +=',
       'ov:lib/linucb.ts :: out[channel] =',
       'ov:lib/linucb.ts :: weights[channel] =',
@@ -1043,6 +1061,17 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/import-dedup-report.ts :: groups[verdict] ++', // DedupVerdict 枚举键
       'ov:lib/link-pack.ts :: )[ A-Za-z0-9_- ] *=', // 正则字符类误报
       'ov:lib/video-code-diff.ts :: )[ j + 1 ] =', // 矩阵数值下标
+      // 数值 [index] 写（findIndex/数组位置，__proto__ 不可达；index 不再按名豁免后逐条登记）
+      'ov:app/admin/navigation/[id]/categories/[categoryId]/items/page.tsx :: updatedItems[index] =',
+      'ov:app/admin/navigation/[id]/items/page.tsx :: items[index] =',
+      'ov:app/api/navigation/[id]/items/route.ts :: updatedItems[index] =',
+      'ov:app/api/videos/[id]/items/route.ts :: targetItems[index] =',
+      'ov:components/display-mode/DisplayModeController.tsx :: layoutOptionRefs.current[index] =',
+      'ov:components/display-mode/DisplayModeController.tsx :: surfaceOptionRefs.current[index] =',
+      'ov:components/news/news-tab-strip.tsx :: refs.current[index] =',
+      'ov:hooks/use-favorites-folder-manager.ts :: reordered[index] =',
+      'ov:hooks/use-favorites-folder-manager.ts :: list[index] =',
+      'core:audit-queue.ts :: job.results[index] =',
       // Object.assign 调用点指纹（固定键源：内部 summary/签名头/Error statusCode）
       'api:jobs.ts :: Object.assign(summary, sideEffects)',
       'api:jobs/tasks/data-retention.task.ts :: Object.assign(summary, sideEffects)',
@@ -1062,72 +1091,131 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/server/hub-session-check.ts :: Object.assign(headers, await identitySignatureHeaders(secret, identity))',
       'ov:lib/server/me-overview.ts :: Object.assign(headers, await identitySignatureHeaders(secret, who))',
     ])
-    const exempt = (key: string): boolean =>
+    const exempt = (key: string, rootName: string): boolean =>
       key === '' || // 类型标注 Type[] =
-      /^[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)+$/.test(key) || // 纯标识符解构 [a, b] = …
+      // 纯标识符解构仅在无成员根时豁免（obj[a,b]= 是逗号运算符写，键实为 b）
+      (rootName === ')' && /^[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)+$/.test(key)) ||
       /^[0-9]+$/.test(key) ||
-      /^(i|j|idx|index|pos)$/.test(key) ||
-      (/^['"]/.test(key) && !/__proto__/.test(key)) ||
-      /\.length\s*-\s*1/.test(key)
-    const OP_RE = /^\s*(\+\+|--|\+=|-=|\*=|\/=|%=|\?\?=|\|\|=|&&=|=(?![=>]))/
+      /^(i|j|idx)$/.test(key) || // 循环计数器（数值下标）；index/pos 不再按名豁免
+      // 引号键仅「整体为单个字符串字面量」豁免（"x"+k 拼接不豁免；'__proto__' 字面量不豁免）
+      (/^(['"])((?:(?!\1)[^\\]|\\.)*)\1$/.test(key) && !/__proto__/.test(key)) ||
+      /\.length\s*-\s*1/.test(key) ||
+      // 正则字符类（须含范围 - 或 +，且无引号/变量拼接）：k/2、k+"/x" 不豁免
+      (/^[\w^+\-/\\]+$/.test(key) && (key.includes('-') || key.includes('+')))
+    const OP_RE = /^(\+\+|--|\*\*=|>>>=|>>=|<<=|\+=|-=|\*=|\/=|%=|&=|\^=|\|=|\?\?=|\|\|=|&&=|=(?![=>]))/
     const hits: string[] = []
     for (const [tag, root] of roots) {
       for (const f of walk(root)) {
         const text = stripComments(readFileSync(f, 'utf8'))
         const rel = f.slice(root.length + 1)
-        // 括号配平扫描：找每个 [ 的配对 ]，其后紧跟赋值算子即命中候选
+        // 括号配平扫描：找每个 [ 的配对 ]（跳过字符串内 ]），其后跳空白找赋值算子
         for (let i = 0; i < text.length; i++) {
           if (text[i] !== '[') continue
           let depth = 0
           let j = i
+          let strState: '' | "'" | '"' | '`' = ''
           for (; j < text.length; j++) {
-            if (text[j] === '[') depth++
-            else if (text[j] === ']') { depth--; if (depth === 0) break }
+            const ch = text[j]!
+            if (strState) {
+              if (ch === '\\') j++
+              else if (ch === strState) strState = ''
+              continue
+            }
+            if (ch === "'" || ch === '"' || ch === '`') { strState = ch; continue }
+            if (ch === '[') depth++
+            else if (ch === ']') { depth--; if (depth === 0) break }
           }
           if (j >= text.length) break
           const key = text.slice(i + 1, j).trim().replace(/\s+/g, ' ')
-          const after = text.slice(j + 1, j + 8)
-          const opMatch = OP_RE.exec(after)
-          // 前缀 ++/--：算子在根之前（++obj[k]）
+          // 算子：跳过任意空白（注释已被剥为空格）后无界匹配
+          let p = j + 1
+          while (p < text.length && /\s/.test(text[p]!)) p++
+          let opMatch = OP_RE.exec(text.slice(p, p + 4))
+          // 对象解构写 ({k: obj[k]} = src)：] 后闭合 } 链再跟 = 亦为写
+          if (!opMatch && text[p] === '}') {
+            let q = p
+            while (q < text.length && (text[q] === '}' || /\s/.test(text[q]!))) q++
+            if (text[q] === '=' && text[q + 1] !== '=' && text[q + 1] !== '>') opMatch = ['='] as unknown as RegExpExecArray
+          }
+          // 前缀 ++/--：算子在根之前（++obj[k] / ++(obj)[k] / ++obj?.[k]）
           let prefixOp: string | null = null
           if (!opMatch) {
-            const before = text.slice(Math.max(0, i - 40), i)
-            const pm = /(\+\+|--)\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*\s*$/.exec(before)
+            const before = text.slice(Math.max(0, i - 160), i)
+            const pm = /(\+\+|--)\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*)(?:\?\.)?\s*$/.exec(before)
             if (pm) prefixOp = pm[1]!
           }
           if (!opMatch && !prefixOp) continue
-          if (exempt(key)) continue
-          if (key.includes('/')) continue // 正则字符类 [A-Za-z0-9+/] 等，非 Record 写
-          if (/^[A-Za-z_$][\w$]*\[[^\]]+\]\s*,\s*[A-Za-z_$][\w$]*\[[^\]]+\]$/.test(key)) continue // 交换解构 [a[i], a[j]] = …
           // 根形态：[ 前的标识符链/成员/调用/括号
           const beforeText = text.slice(Math.max(0, i - 60), i)
           const rootMatch = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\?\.[A-Za-z_$][\w$]*)*)\s*$/.exec(beforeText)
           const rootName = rootMatch ? rootMatch[1]! : ')'
-          if (rootName === 'const' || rootName === 'let' || rootName === 'var') continue // 解构声明
+          if (exempt(key, rootName)) continue
+          if (rootName === ')' && /^[A-Za-z_$][\w$]*\[[^\]]+\]\s*,\s*[A-Za-z_$][\w$]*\[[^\]]+\]$/.test(key)) continue // 交换解构 [a[i], a[j]] = …
+          if (rootName === 'const' || rootName === 'let' || rootName === 'var' || rootName === 'else' || rootName === 'do') continue // 解构声明/语句首解构赋值
           if (rootName === ')' && key === 'number') continue // 类型索引 X["y"][number] =
-          const op = prefixOp ?? opMatch![1]!
+          const op = prefixOp ?? opMatch![1] ?? opMatch![0]!
           const id = rootName === ')' ? `${tag}:${rel} :: )[ ${key} ] ${op}` : `${tag}:${rel} :: ${rootName}[${key}] ${op}`
           if (!ALLOW.has(id)) hits.push(id)
         }
-        for (const m of text.matchAll(/Reflect\s*\.\s*set\s*\(/g)) {
+        for (const m of text.matchAll(/Reflect\s*\.\s*set\s*\(|Reflect\s*\[\s*['"]set['"]\s*\]\s*\(/g)) {
           const id = `${tag}:${rel} :: Reflect.set(`
           if (!ALLOW.has(id)) hits.push(id)
         }
-        for (const m of text.matchAll(/Object\.assign\(/g)) {
-          // 调用点指纹：assign 后 120 字符内配平到闭合括号（截断归一化）
+        for (const m of text.matchAll(/Object\s*\.\s*assign\s*\(|Object\s*\[\s*['"]assign['"]\s*\]\s*\(/g)) {
+          // 调用点指纹：assign 后配平到闭合括号（归一化 Object.assign 形态）
           let depth = 0
-          let j = m.index! + 'Object.assign'.length
+          let j = m.index!
           for (; j < text.length; j++) {
             if (text[j] === '(') depth++
             else if (text[j] === ')') { depth--; if (depth === 0) break }
           }
-          const callText = text.slice(m.index!, j + 1).replace(/\s+/g, ' ')
+          const callText = text.slice(m.index!, j + 1).replace(/\s+/g, ' ').replace(/^Object\s*\.\s*assign/, 'Object.assign').replace(/^Object\s*\[\s*['"]assign['"]\s*\]/, 'Object.assign')
           const id = `${tag}:${rel} :: ${callText}`
           if (!ALLOW.has(id)) hits.push(id)
         }
       }
     }
     expect(hits).toEqual([])
+  })
+
+  it('行为：向量时钟对 constructor peer 不误判 EQUAL', async () => {
+    const { compareVectorClocks } = await import('../src/lib/crdt-sync')
+    // 远端时钟含 constructor:5 时本机缺该键：旧裸读拿到 Object 函数参与比较误判 EQUAL
+    expect(compareVectorClocks({}, { constructor: 5 })).toBe('LESS')
+    expect(compareVectorClocks({ constructor: 5 }, {})).toBe('GREATER')
+  })
+
+  it('行为：子分类路由对 constructor 词元不崩', async () => {
+    const { routeVideoToSubcategory } = await import('../src/lib/video-subcategory-router')
+    const subs = [{ id: 's1', title: '编程', items: [] }] as never
+    expect(() => routeVideoToSubcategory({ title: 'JavaScript constructor 详解' }, subs)).not.toThrow()
+  })
+
+  it('行为：技术术语查词对 constructor 不误标', async () => {
+    const { findShortestTechPath } = await import('../src/lib/knowledge-graph')
+    const graph = { nodes: [{ id: 'react', name: 'React' }], edges: [] } as never
+    expect(findShortestTechPath('constructor', 'react', graph).found).toBe(false)
+  })
+
+  it('行为：天气内置城市对 constructor 键如实不存在', async () => {
+    const { resolveCityKey } = await import('../src/lib/modular/weather')
+    expect(resolveCityKey('constructor').unknown).toBe(true)
+    expect(resolveCityKey('__proto__').unknown).toBe(true)
+  })
+
+  it('行为：站点平台标签对 constructor 值如实保留不崩', async () => {
+    const { platformLabelsOf, buildSuitabilityLine } = await import('../src/lib/site-decision')
+    const labels = platformLabelsOf({ platform: ['constructor', 'web'] })
+    expect(labels).toEqual(['constructor', 'Web 网页端'])
+    expect(() => buildSuitabilityLine({ tags: [], categoryTitle: null, platformLabels: labels })).not.toThrow()
+  })
+
+  it('行为：growth 畸形日期不落表', async () => {
+    const { parseGrowthProfile } = await import('../src/lib/growth')
+    const profile = parseGrowthProfile(JSON.stringify({ v: 2, dayStates: { '2026-13-99': 'lit', '2026-02-30': 'lit', '2026-12-11': 'lit' } }))
+    expect(Object.hasOwn(profile.dayStates, '2026-13-99')).toBe(false)
+    expect(Object.hasOwn(profile.dayStates, '2026-02-30')).toBe(false)
+    expect(profile.dayStates['2026-12-11']).toBe('lit')
   })
 
   it('行为：SEO 关键词对 constructor 平台类型不崩', async () => {

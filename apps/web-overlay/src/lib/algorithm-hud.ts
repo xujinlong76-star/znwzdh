@@ -85,7 +85,7 @@ export function getTopAlgorithmHudChannel(
 ): AlgorithmHudTopChannel | null {
   if (!contributions) return null;
   const entries = Object.entries(contributions).filter(([channel, c]) => {
-    if (!ALGORITHM_HUD_CHANNEL_LABELS[channel]) return false;
+    if (!Object.hasOwn(ALGORITHM_HUD_CHANNEL_LABELS, channel)) return false;
     if (channel === "personal" && options?.personalizationEnabled === false)
       return false;
     return c != null && Number.isFinite(c.value);

@@ -502,7 +502,7 @@ export function assertSecurityConstraints(
       "bge-large-zh-v1.5": 1024,
       "bge-m3": 1024,
     };
-    const expectedDim = KNOWN_EMBEDDING_DIMS[modelKey];
+    const expectedDim = Object.hasOwn(KNOWN_EMBEDDING_DIMS, modelKey) ? KNOWN_EMBEDDING_DIMS[modelKey] : undefined;
     if (expectedDim !== undefined && config.embedding.dim !== expectedDim) {
       throw new Error(
         `向量维度与模型不匹配：${config.embedding.model} 的维度是 ${expectedDim}，` +

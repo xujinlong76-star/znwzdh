@@ -84,7 +84,7 @@ export function computeSpeedDialSites(args: ComputeSpeedDialSitesArgs): SpeedDia
   }
 
   // 3. 与工作区联动匹配 Top 9 核心工具
-  const keywords = WORKSPACE_KEYWORDS[activeWorkspace] || WORKSPACE_KEYWORDS.all
+  const keywords = (Object.hasOwn(WORKSPACE_KEYWORDS, activeWorkspace) ? WORKSPACE_KEYWORDS[activeWorkspace] : undefined) || WORKSPACE_KEYWORDS.all
   for (const kw of keywords) {
     if (pinned.length >= SPEED_DIAL_LIMIT) break
     const match = allSites.find((s) => s?.title?.toLowerCase().includes(kw))

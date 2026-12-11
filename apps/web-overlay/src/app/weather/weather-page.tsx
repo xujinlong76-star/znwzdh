@@ -108,7 +108,7 @@ function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string
 
 // 内置城市 key 转城市偏好对象（国家按 key 推断）。
 function builtinPreference(key: string): WeatherCityPreference | null {
-  const city = WEATHER_CITIES[key]
+  const city = Object.hasOwn(WEATHER_CITIES, key) ? WEATHER_CITIES[key] : undefined
   if (!city) return null
   return {
     id: city.key,

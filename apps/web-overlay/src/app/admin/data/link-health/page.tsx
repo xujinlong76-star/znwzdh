@@ -311,7 +311,7 @@ export default function LinkHealthPage() {
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums">{item.httpStatus ?? '—'}</td>
                       <td className="max-w-[220px] py-2.5 pr-3">
-                        <div className="text-xs">{ERROR_KIND_LABEL[item.errorKind] ?? item.errorKind}</div>
+                        <div className="text-xs">{(Object.hasOwn(ERROR_KIND_LABEL, item.errorKind) ? ERROR_KIND_LABEL[item.errorKind] : undefined) ?? item.errorKind}</div>
                         {item.error && (
                           <div className="truncate text-xs text-muted-foreground" title={item.error}>
                             {item.error}

@@ -670,7 +670,7 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   const weeks: GrowthProfile['weeks'] = {}
   if (p.weeks && typeof p.weeks === 'object' && !Array.isArray(p.weeks)) {
     for (const [k, v] of Object.entries(p.weeks as Record<string, unknown>)) {
-      if (!isRealDayKey(k)) continue
+      if (!isRealDayKey(k) || mondayKeyOf(k) !== k) continue
       const w = v as { granted?: unknown }
       setOwnRecordValue(weeks, k, { granted: strArr(w?.granted) })
     }

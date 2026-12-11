@@ -35,7 +35,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取某个 CSS 规则体（选择器第一次出现处的大括号内容） */
 function cssRule(selector: string): string {
@@ -47,7 +47,7 @@ function cssRule(selector: string): string {
 
 /** DOM 骨架段（root.innerHTML 起到 appendChild(root) 止）：控件在这里拼装 */
 function skeleton(): string {
-  const a = WIDGET.indexOf("root.innerHTML =");
+  const a = WIDGET.indexOf("root.innerHTML=");
   const b = WIDGET.indexOf("document.body.appendChild(root)");
   expect(a).toBeGreaterThan(-1);
   expect(b).toBeGreaterThan(a);
@@ -106,28 +106,28 @@ describe("v7 按需唤出接线", () => {
     // 断言按新签名改写，未删断言。
     expect(WIDGET).toContain("function showControls(fromUser)");
     expect(WIDGET).toContain("function hideControls()");
-    expect(WIDGET).toContain("var CTL_HIDE_AFTER = 3000;");
-    expect(WIDGET).toContain("root.addEventListener('pointerleave'");
+    expect(WIDGET).toContain("var CTL_HIDE_AFTER=3e3");
+    expect(WIDGET).toContain("root.addEventListener(\"pointerleave\"");
     // 2026-11-18 视觉线 B-08 改写：Esc 不再只收坞，改按游戏 > 面板 > 坞的优先级
     // 关闭；坞仍是最后一级（无游戏/面板开着时才 hideControls）。旧断言
     // "if (ev.key === 'Escape') hideControls();" 钉的是旧行为，按新行为改写。
-    expect(WIDGET).toContain("if (ev.key === 'Escape') {");
-    expect(WIDGET).toContain("if (gameEl && gameEl.classList.contains('xm-on')) { closeGame(); return; }");
-    expect(WIDGET).toContain("if (root.classList.contains('xm-open')) { closePanel(); return; }");
-    expect(WIDGET).toContain("if (ctlShown && !root.contains(ev.target)) hideControls();");
-    expect(WIDGET).toContain("if (!wasDocked) showControls(true);");
+    expect(WIDGET).toContain("if(ev.key===\"Escape\"){");
+    expect(WIDGET).toContain("if(gameEl&&gameEl.classList.contains(\"xm-on\")){closeGame();return}");
+    expect(WIDGET).toContain("if(root.classList.contains(\"xm-open\")){closePanel();return}");
+    expect(WIDGET).toContain("if(ctlShown&&!root.contains(ev.target))hideControls()");
+    expect(WIDGET).toContain("if(!wasDocked)showControls(true)");
   });
 
   it("移动端轻点猫只唤坞不摸猫：coarse 分支在 petCat 之前", () => {
-    expect(WIDGET).toContain("window.matchMedia('(pointer: coarse)')");
-    const clickAt = WIDGET.indexOf("stageEl.addEventListener('click'");
+    expect(WIDGET).toContain("window.matchMedia(\"(pointer: coarse)\")");
+    const clickAt = WIDGET.indexOf("stageEl.addEventListener(\"click\"");
     const slice = WIDGET.slice(clickAt, clickAt + 900);
-    expect(slice.indexOf("if (coarsePointer)")).toBeGreaterThan(-1);
-    expect(slice.indexOf("if (coarsePointer)")).toBeLessThan(slice.indexOf("petCat();"));
+    expect(slice.indexOf("if(coarsePointer)")).toBeGreaterThan(-1);
+    expect(slice.indexOf("if(coarsePointer)")).toBeLessThan(slice.indexOf("petCat()"));
   });
 
   it("互斥：气泡出现先收坞；面板/游戏打开先收坞", () => {
-    const bubbleAt = WIDGET.indexOf("function showBubble(text, speakIt)");
+    const bubbleAt = WIDGET.indexOf("function showBubble(text,speakIt)");
     // P1-1 在 showBubble 入口加了 userTyping 守卫注释 + if (userTyping) return;，
     // hideControls() 被推到函数起首后 188 字符处，200 字符窗口刚好切掉 "();"，放宽到 260。
     expect(WIDGET.slice(bubbleAt, bubbleAt + 260)).toContain("hideControls();");
@@ -138,19 +138,19 @@ describe("v7 按需唤出接线", () => {
   });
 
   it("首次访问自动展示一次：hinted 读/写齐全", () => {
-    expect(WIDGET).toContain("if (typeof saved.hinted === 'boolean') store.hinted = saved.hinted;");
-    expect(WIDGET).toContain("store.hinted = true;");
-    expect(WIDGET).toContain("if (!store.hinted) {");
+    expect(WIDGET).toContain("if(typeof saved.hinted===\"boolean\")store.hinted=saved.hinted");
+    expect(WIDGET).toContain("store.hinted=true");
+    expect(WIDGET).toContain("if(!store.hinted){");
   });
 
   it("拖动开始即收坞，免得拖着猫时坞跟着晃", () => {
-    expect(WIDGET).toContain("drag.moved = true; hideControls();");
+    expect(WIDGET).toContain("drag.moved=true;hideControls()");
   });
 });
 
 describe("v7 全套 SVG 图标", () => {
   it("ICONS 13 个手工图标齐全（24 网格）", () => {
-    const blockAt = WIDGET.indexOf("var ICONS = {");
+    const blockAt = WIDGET.indexOf("var ICONS={");
     expect(blockAt).toBeGreaterThan(-1);
     const block = WIDGET.slice(blockAt, WIDGET.indexOf("};", blockAt) + 2);
     const keys = ["chat", "paw", "fish", "star", "starSoft", "starGold", "volOn", "volOff", "close", "image", "mic", "camera", "arrow"];
@@ -162,20 +162,20 @@ describe("v7 全套 SVG 图标", () => {
       expect(seg.includes('viewBox="0 0 24 24"') || seg.includes("SVG_OPEN"), "图标 " + k + " 不是 24 网格 SVG").toBe(true);
       expect(seg).toContain("<path");
     }
-    expect(WIDGET).toContain("var SVG_OPEN = '<svg viewBox=\"0 0 24 24\"");
+    expect(WIDGET).toContain("var SVG_OPEN='<svg viewBox=\"0 0 24 24\"");
   });
 
   it("每个控件用的都是对应 SVG 图标，且带无障碍标签", () => {
-    expect(WIDGET).toContain('aria-label="跟小猫猫聊天找站">' + "' + ICONS.chat + '");
-    expect(WIDGET).toContain('aria-label="摸摸小猫猫">' + "' + ICONS.paw + '");
-    expect(WIDGET).toContain('aria-label="开关小猫语音">' + "' + ICONS.volOn + '");
-    expect(WIDGET).toContain('aria-label="收起小猫猫">' + "' + ICONS.close + '");
-    expect(WIDGET).toContain('aria-label="换个伙伴形象">' + "' + ICONS.image + '");
-    expect(WIDGET).toContain('aria-label="收起聊天">' + "' + ICONS.close + '");
-    expect(WIDGET).toContain("fishBtn.innerHTML = ICONS.fish + '<span class=\"xm-fish-n\"></span>';");
-    expect(WIDGET).toContain("gameBtn.innerHTML = ICONS.star;");
-    expect(WIDGET).toContain("micBtn.innerHTML = ICONS.mic;");
-    expect(WIDGET).toContain("go.innerHTML = ICONS.arrow;");
+    expect(WIDGET).toContain('aria-label="跟小猫猫聊天找站">' + "'+ICONS.chat+'");
+    expect(WIDGET).toContain('aria-label="摸摸小猫猫">' + "'+ICONS.paw+'");
+    expect(WIDGET).toContain('aria-label="开关小猫语音">' + "'+ICONS.volOn+'");
+    expect(WIDGET).toContain('aria-label="收起小猫猫">' + "'+ICONS.close+'");
+    expect(WIDGET).toContain('aria-label="换个伙伴形象">' + "'+ICONS.image+'");
+    expect(WIDGET).toContain('aria-label="收起聊天">' + "'+ICONS.close+'");
+    expect(WIDGET).toContain("fishBtn.innerHTML=ICONS.fish+'<span class=\"xm-fish-n\"></span>';");
+    expect(WIDGET).toContain("gameBtn.innerHTML=ICONS.star");
+    expect(WIDGET).toContain("micBtn.innerHTML=ICONS.mic");
+    expect(WIDGET).toContain("go.innerHTML=ICONS.arrow");
     const sk = skeleton();
     const tabAt = sk.indexOf('<button class="xm-tab"');
     expect(tabAt).toBeGreaterThan(-1);
@@ -189,11 +189,11 @@ describe("v7 全套 SVG 图标", () => {
     expect(tab).toContain('<path d="M15 6l-6 6 6 6"/>');
     expect(tab).not.toContain('<img');
     expect(WIDGET).not.toContain('class="xm-tab-badge"');
-    expect(WIDGET).toContain("' + ICONS.camera + '上传我的图片</button>'");
-    expect(WIDGET).toContain("s.innerHTML = gold ? ICONS.starGold : ICONS.starSoft;");
+    expect(WIDGET).toContain("'+ICONS.camera+'上传我的图片</button>");
+    expect(WIDGET).toContain("s.innerHTML=gold?ICONS.starGold:ICONS.starSoft");
     // 语音开关换图走同一套 SVG（不再是文字/emoji 切换）
-    expect(WIDGET).toContain("var icon = voiceOn ? ICONS.volOn : ICONS.volOff;");
-    expect(WIDGET).toContain("btns[i].innerHTML = icon;");
+    expect(WIDGET).toContain("var icon=voiceOn?ICONS.volOn:ICONS.volOff");
+    expect(WIDGET).toContain("btns[i].innerHTML=icon");
   });
 
   it("只许出现在控件里的 emoji 全仓绝迹", () => {
@@ -219,12 +219,12 @@ describe("v7 不回归 v6 功能锚点", () => {
       // 兜底改走 WebP（PLAY_FALLBACKS），自改形象只剩上传
       "var PLAY_FALLBACKS", // WebP 兜底三段
       "function doDock()", // 贴边半藏
-      "var DOCK_AFTER = 60000",
+      "var DOCK_AFTER=6e4",
       "function openLook()", // 自改形象
       "function feedFish()", // 喂鱼
       "function startGame()", // 接星星
       "function celebrateVideo(kind)", // 视频钩子
-      "new CustomEvent('navhub:ai-chat-used')", // A12 成长桥
+      "new CustomEvent(\"navhub:ai-chat-used\")", // A12 成长桥
       "#xiaomaomao .xm-stage{touch-action:none}", // 触摸拖动
       "function petCat()", // 摸猫本体
     ]) {

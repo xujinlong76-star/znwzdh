@@ -12,6 +12,8 @@
  *
  * 阈值口径（脚本 `:24-29`，本文件只读不改）：
  *   brandIconSvgKb 50 / brandIconAnyKb 120 / minJsGzipKb 50 / jsonKb 250
+ *   contentJsonKb 3072（src/navsphere/content/*.json，PERF-NEW-04）
+ *   余量告警比 WARN_RATIO 0.9（PERF-NEW-02）：超上限 90% 即警告，只提示不拦截
  */
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -28,6 +30,16 @@ const PUBLIC_REL = join("apps", "web-overlay", "public");
 
 const KB = 1024;
 const tempDirs: string[] = [];
+const CONTENT_REL = join("apps", "web-overlay", "src", "navsphere", "content");
+
+/** 在 makePublic 造出的工作区里再补内容 JSON；键是相对 content/ 的 POSIX 路径。 */
+function makeContent(cwd: string, files: Record<string, Buffer>): void {
+  for (const [rel, content] of Object.entries(files)) {
+    const full = join(cwd, CONTENT_REL, ...rel.split("/"));
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  }
+}
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
@@ -188,6 +200,72 @@ describe("根目录缺失", () => {
   });
 });
 
+describe("内容 JSON 门禁（PERF-NEW-04）", () => {
+  it("videos.json 2.9 MB（上限 3 MB 内）：exit 0，但过了 90% 线要告警", () => {
+    const cwd = makePublic({});
+    makeContent(cwd, { "videos.json": Buffer.alloc(2900 * KB, 0x7b) });
+    const { code, out } = run(cwd);
+    expect(code, out).toBe(0);
+    expect(out).toContain("已扫描 1 个文件");
+    expect(out).toContain("0 项超限");
+    expect(out).toContain("接近内容 JSON 上限");
+    // public/ 的 250 KB JSON 上限不套到内容 JSON 上：2.9 MB 在 public 里会红
+    expect(out).not.toContain("JSON 资源上限");
+  });
+
+  it("内容 JSON 3.2 MB：exit 1，报内容 JSON 上限", () => {
+    const cwd = makePublic({});
+    makeContent(cwd, { "videos.json": Buffer.alloc(3200 * KB, 0x7b) });
+    const { code, out } = run(cwd);
+    expect(code, out).toBe(1);
+    expect(out).toContain("内容 JSON 上限");
+    expect(out).toContain("3072 KB");
+  });
+
+  it("内容目录里的非 JSON 文件不归本门禁管（5 MB 文本也不红）", () => {
+    const cwd = makePublic({});
+    makeContent(cwd, { "notes.txt": Buffer.alloc(5 * 1024 * KB, 0x41) });
+    const { code, out } = run(cwd);
+    expect(code, out).toBe(0);
+    expect(out).toContain("0 项超限");
+  });
+});
+
+describe("余量告警（PERF-NEW-02，90% 线，只提示不红灯）", () => {
+  it("110 KB 图标：在 120 KB 上限内，exit 0，但告警余量只剩 10 KB", () => {
+    const { code, out } = run(makePublic({ "brand-icons/x.png": Buffer.alloc(110 * KB, 0x89) }));
+    expect(code, out).toBe(0);
+    expect(out).toContain("接近品牌图标上限");
+    expect(out).toContain("余量 10.0 KB");
+  });
+
+  it("119 KB 图标（实测最大 119.1 KB 的同口径）：exit 0，告警余量只剩 1 KB", () => {
+    const { code, out } = run(makePublic({ "brand-icons/x.png": Buffer.alloc(119 * KB, 0x89) }));
+    expect(code, out).toBe(0);
+    expect(out).toContain("接近品牌图标上限");
+    expect(out).toContain("余量 1.0 KB");
+  });
+
+  it("100 KB 图标：离 90% 线还远，不告警", () => {
+    const { code, out } = run(makePublic({ "brand-icons/x.png": Buffer.alloc(100 * KB, 0x89) }));
+    expect(code, out).toBe(0);
+    expect(out).not.toContain("接近上限");
+  });
+
+  it("46 KB SVG：过了 45 KB 告警线，exit 0 并报接近 SVG 图标上限", () => {
+    const { code, out } = run(makePublic({ "brand-icons/x.svg": Buffer.alloc(46 * KB, 0x3c) }));
+    expect(code, out).toBe(0);
+    expect(out).toContain("接近 SVG 图标上限");
+  });
+
+  it("已超限的文件只报超限、不重复告警（130 KB 图标 exit 1，无「接近」行）", () => {
+    const { code, out } = run(makePublic({ "brand-icons/x.png": Buffer.alloc(130 * KB, 0x89) }));
+    expect(code, out).toBe(1);
+    expect(out).toContain("品牌图标上限");
+    expect(out).not.toContain("接近品牌图标上限");
+  });
+});
+
 describe("阈值锁（源码级钉子）", () => {
   // 用正则锚数字而不是 toContain：本仓已有教训——toContain("brandIconSvgKb: 50")
   // 在把值改成「50 后面加后缀」时仍然绿，钉不住真正的数。
@@ -205,5 +283,14 @@ describe("阈值锁（源码级钉子）", () => {
     expect(SOURCE).toMatch(/kb > LIMITS\.screenshotKb/);
     expect(SOURCE).toMatch(/gzKb > LIMITS\.minJsGzipKb/);
     expect(SOURCE).toMatch(/kb > LIMITS\.jsonKb/);
+  });
+
+  it("内容 JSON 阈值与余量告警比钉死（PERF-NEW-04 / PERF-NEW-02）", () => {
+    expect(SOURCE).toMatch(/contentJsonKb:\s*3072\b/);
+    expect(SOURCE).toMatch(/kb > LIMITS\.contentJsonKb/);
+    expect(SOURCE).toMatch(/WARN_RATIO\s*=\s*0\.9/);
+    expect(SOURCE).toMatch(/kb > LIMITS\.brandIconSvgKb \* WARN_RATIO/);
+    expect(SOURCE).toMatch(/kb > LIMITS\.brandIconAnyKb \* WARN_RATIO/);
+    expect(SOURCE).toMatch(/kb > LIMITS\.contentJsonKb \* WARN_RATIO/);
   });
 });

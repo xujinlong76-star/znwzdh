@@ -129,7 +129,7 @@ describe("成长系统微激励联动", () => {
 
 describe("匿名警告合并 + 小猫挂件安全定位", () => {
   const page = overlaySource("src/app/favorites/page.tsx");
-  const cat = overlaySource("public/xiaomaomao/xiaomaomao.js");
+  const cat = overlaySource("public/xiaomaomao/xiaomaomao.min.js");
 
   it("匿名警告只保留 1 条且可关闭，底部不再复读", () => {
     expect(page).toContain("anonymousNoteDismissed");

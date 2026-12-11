@@ -32,7 +32,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取某个函数体（从 `function name(` 起 len 个字符，够断言用） */
 function fnBody(name: string, len = 1600): string {
@@ -62,35 +62,35 @@ function countOf(hay: string, needle: string): number {
 
 describe("C-01 / A P1-5：探活超时与阴性缓存过期、videoDead 可复位", () => {
   it("探活 HEAD 有 5 秒超时（fetchWithTimeout 兜底）", () => {
-    expect(WIDGET).toContain("PROBE_TIMEOUT_MS = 5000");
+    expect(WIDGET).toContain("PROBE_TIMEOUT_MS=5e3");
     expect(WIDGET).toContain("function fetchWithTimeout(");
     expect(fnBody("probeMedia")).toContain("fetchWithTimeout");
   });
 
   it("探活阴性结果只缓存 30 秒（mediaProbeFailedAt + TTL，过期重探）", () => {
-    expect(WIDGET).toContain("PROBE_NEGATIVE_TTL_MS = 30000");
+    expect(WIDGET).toContain("PROBE_NEGATIVE_TTL_MS=3e4");
     expect(WIDGET).toContain("mediaProbeFailedAt");
     const probe = fnBody("probeMedia");
     expect(probe).toContain("PROBE_NEGATIVE_TTL_MS");
     expect(probe).toContain("mediaProbeFailedAt");
   });
 
-  it("四处判死都走 markVideoDead，不再裸写 videoDead = true", () => {
+  it("四处判死都走 markVideoDead，不再裸写 videoDead=true", () => {
     expect(WIDGET).toContain("function markVideoDead(");
     expect(WIDGET).toContain("function clearVideoDead(");
-    // 全文件只剩 markVideoDead 体内一处 videoDead = true（声明 var videoDead = false 另计）
-    expect(countOf(WIDGET, "videoDead = true")).toBe(1);
-    expect(countOf(WIDGET, "videoDead = false")).toBe(2); // 声明 + clearVideoDead
-    expect(fnBody("ensureClipEls")).toContain("markVideoDead('network')");
-    expect(fnBody("startAmbientVideo")).toContain("markVideoDead('capability')");
-    expect(fnBody("playClip", 2800)).toContain("markVideoDead('network')");
+    // 全文件只剩 markVideoDead 体内一处 videoDead=true（声明 var videoDead=false 另计）
+    expect(countOf(WIDGET, "videoDead=true")).toBe(1);
+    expect(countOf(WIDGET, "videoDead=false")).toBe(2); // 声明 + clearVideoDead
+    expect(fnBody("ensureClipEls")).toContain("markVideoDead(\"network\")");
+    expect(fnBody("startAmbientVideo")).toContain("markVideoDead(\"capability\")");
+    expect(fnBody("playClip", 2800)).toContain("markVideoDead(\"network\")");
   });
 
   it("判死带原因：能力原因永不自动重试，网络原因才进重试窗口", () => {
-    expect(WIDGET).toContain("VIDEO_DEAD_RETRY_MS = 60000");
+    expect(WIDGET).toContain("VIDEO_DEAD_RETRY_MS=6e4");
     expect(fnBody("markVideoDead")).toContain("videoDeadReason");
     const play = fnBody("playClip", 2800);
-    expect(play).toContain("videoDeadReason === 'network'");
+    expect(play).toContain("videoDeadReason===\"network\"");
     expect(play).toContain("VIDEO_DEAD_RETRY_MS");
     expect(play).toContain("clearVideoDead()");
   });
@@ -98,13 +98,13 @@ describe("C-01 / A P1-5：探活超时与阴性缓存过期、videoDead 可复�
   it("用户亲手唤回时立即重试视频路（不等 60 秒窗口）", () => {
     expect(WIDGET).toContain("function reviveVideoOnWake(");
     expect(fnBody("reviveVideoOnWake")).toContain("clearVideoDead()");
-    const tab = sliceFrom("root.querySelector('.xm-tab').addEventListener('click'", 1200);
+    const tab = sliceFrom("root.querySelector(\".xm-tab\").addEventListener(\"click\"", 1200);
     expect(tab).toContain("reviveVideoOnWake()");
   });
 
   it("清判死时一并清掉阴性探活缓存（下次重试真实探活）", () => {
     const clear = fnBody("clearVideoDead");
-    expect(clear).toContain("videoDead = false");
+    expect(clear).toContain("videoDead=false");
     expect(clear).toContain("mediaProbeFailedAt");
   });
 });
@@ -138,10 +138,10 @@ describe("C-02：媒体清单与版本握手", () => {
   });
 
   it("挂件启动时核对清单（入场段调 checkMediaManifest）", () => {
-    expect(WIDGET).toContain("MEDIA_MANIFEST_VERSION = 1");
+    expect(WIDGET).toContain("MEDIA_MANIFEST_VERSION=1");
     expect(WIDGET).toContain("function checkMediaManifest(");
     expect(WIDGET).toContain("media-manifest.json");
-    const entry = sliceFrom("/* ---------- 入场 ---------- */", 3000);
+    const entry = sliceFrom("root.classList.add(\"xm-enter\");", 3000);
     expect(entry).toContain("checkMediaManifest();");
   });
 
@@ -155,17 +155,17 @@ describe("C-02：媒体清单与版本握手", () => {
 
   it("清单缺失不拦猫（老部署无清单时只记状态、照常走探活链）", () => {
     const check = fnBody("checkMediaManifest", 2600);
-    expect(check).toContain("manifest: false");
+    expect(check).toContain("manifest:false");
   });
 });
 
 describe("C-03：视频首帧加载超时与加载态", () => {
   it("视频首帧 8 秒不到即判加载失败（VIDEO_LOAD_TIMEOUT_MS + 看门狗）", () => {
-    expect(WIDGET).toContain("VIDEO_LOAD_TIMEOUT_MS = 8000");
+    expect(WIDGET).toContain("VIDEO_LOAD_TIMEOUT_MS=8e3");
     const play = fnBody("playClip", 2800);
     expect(play).toContain("VIDEO_LOAD_TIMEOUT_MS");
     expect(play).toContain("videoLoadT");
-    expect(play).toContain("readyState >= 2");
+    expect(play).toContain("readyState>=2");
   });
 
   it("首帧到达清掉看门狗（markVideoReady）", () => {
@@ -195,9 +195,9 @@ describe("C-03：视频首帧加载超时与加载态", () => {
     // 合入注（2026-11-18 视觉线 B-03）：playClip 快路径条件加了 && !opts.forceSwap
     //（走路接缝换路时绕过快路径），原 indexOf 串已不存在；行为不变（快路径仍
     // 是同一路已加载的视频，首帧已在即摘加载态），按新条件改写。
-    const fast = play.slice(play.indexOf("if (clipCurrent === name && clipVisible && !opts.forceSwap)"), play.indexOf("ensureClipEls();"));
-    expect(fast).toContain("readyState >= 2");
-    expect(fast).toContain("root.classList.remove('xm-loading')");
+    const fast = play.slice(play.indexOf("if(clipCurrent===name&&clipVisible&&!opts.forceSwap)"), play.indexOf("ensureClipEls();"));
+    expect(fast).toContain("readyState>=2");
+    expect(fast).toContain("root.classList.remove(\"xm-loading\")");
     expect(fast).toContain("clearTimeout(videoLoadT)");
   });
 
@@ -207,8 +207,8 @@ describe("C-03：视频首帧加载超时与加载态", () => {
     // （“判死却在播”）；守卫要求判死时直接返回，恢复走既有重试路径。
     const mark = fnBody("markVideoReady");
     expect(mark).toContain("clearTimeout(videoLoadT)"); // 看门狗与加载态仍先清掉
-    expect(mark).toContain("if (videoDead) return;");
-    const idxDead = mark.indexOf("if (videoDead) return;");
+    expect(mark).toContain("if(videoDead)return");
+    const idxDead = mark.indexOf("if(videoDead)return");
     expect(idxDead).toBeGreaterThan(-1);
     // 守卫在 C-05 采样与挂透明类之前
     expect(mark.indexOf("videoAlphaLooksBad")).toBeGreaterThan(idxDead);
@@ -220,7 +220,7 @@ describe("C-05：首帧四角 alpha 采样", () => {
   it("有四角采样函数（canvas + getImageData）", () => {
     expect(WIDGET).toContain("function videoAlphaLooksBad(");
     const fn = fnBody("videoAlphaLooksBad");
-    expect(fn).toContain("getContext('2d')");
+    expect(fn).toContain("getContext(\"2d\")");
     expect(fn).toContain("getImageData");
     expect(fn).toContain("drawImage");
   });
@@ -228,7 +228,7 @@ describe("C-05：首帧四角 alpha 采样", () => {
   it("首帧到达后采样：四个角都不透明即判死走 WebP", () => {
     const mark = fnBody("markVideoReady");
     expect(mark).toContain("videoAlphaLooksBad");
-    expect(mark).toContain("markVideoDead('alpha')");
+    expect(mark).toContain("markVideoDead(\"alpha\")");
   });
 
   it("采样失败不误杀（取不到上下文/跨域受限时返回 false）", () => {
@@ -243,7 +243,7 @@ describe("C-05：首帧四角 alpha 采样", () => {
     const mark = fnBody("markVideoReady");
     expect(mark).toContain("requestVideoFrameCallback");
     expect(mark).toContain("videoAlphaLooksBad");
-    expect(mark).toContain("1000");
+    expect(mark).toContain("1e3");
     expect(mark).toContain("sampled");
   });
 });
@@ -266,13 +266,13 @@ describe("C-06：hideCat 可逆（兜底全灭不再死刑）", () => {
   // 2026-11-18 接续改写（R13）：定时器不再调 startAmbientVideo()——圆标态下它因
   // xm-closed 直接返回，重试是空操作；改为先真实探活，通了才清判死。原断言按新行为改写，未删除。
   it("30 秒后自动重试一次视频路（先探活，通了才清判死 + 复位兜底）", () => {
-    expect(WIDGET).toContain("HIDE_CAT_RETRY_MS = 30000");
+    expect(WIDGET).toContain("HIDE_CAT_RETRY_MS=3e4");
     const hide = fnBody("hideCat");
     expect(hide).toContain("HIDE_CAT_RETRY_MS");
-    const timer = hide.slice(hide.indexOf("window.setTimeout"), hide.indexOf("HIDE_CAT_RETRY_MS);"));
+    const timer = hide.slice(hide.indexOf("window.setTimeout"), hide.indexOf("HIDE_CAT_RETRY_MS)"));
     expect(timer).toContain("probeMedia(");
     expect(timer).toContain("clearVideoDead()");
-    expect(timer).toContain("fallbackDead = false");
+    expect(timer).toContain("fallbackDead=false");
     expect(timer).not.toContain("startAmbientVideo()");
   });
 
@@ -287,7 +287,7 @@ describe("C-06：hideCat 可逆（兜底全灭不再死刑）", () => {
     const hide = fnBody("hideCat");
     expect(hide).toContain("HIDE_CAT_RETRY_MS");
     expect(hide).toContain("probeMedia(");
-    expect(hide).toContain("videoDeadReason !== 'network'");
+    expect(hide).toContain("videoDeadReason!==\"network\"");
     expect(hide).toContain("clearVideoDead()");
   });
 });
@@ -319,6 +319,6 @@ describe("C-08：庆祝/表情视频链不再探活不存在的文件", () => {
   it("三处调用点保留（摸猫/双击/喂鱼的反馈仍在，视频部分由门控决定）", () => {
     expect(WIDGET).toContain("function celebrateVideo(");
     expect(WIDGET).toContain("function playExprVideo(");
-    expect(WIDGET).toContain("celebrateVideo('levelup')");
+    expect(WIDGET).toContain("celebrateVideo(\"levelup\")");
   });
 });

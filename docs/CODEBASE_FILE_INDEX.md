@@ -17,7 +17,7 @@
 | `apps/api` | 591 | 588 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9610 | 3049 | 6561 |
+| `apps/web-overlay` | 9609 | 3048 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 247 | 247 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11795** | **5123** | **6671** |
+| **合计** | **11794** | **5122** | **6671** |
 
 ## `根级文件`
 
@@ -1706,8 +1706,7 @@
 | `apps/web-overlay/public/logo.svg` | 6 |
 | `apps/web-overlay/public/sw.js` | 138 |
 | `apps/web-overlay/public/xiaomaomao/media-manifest.json` | 1 |
-| `apps/web-overlay/public/xiaomaomao/xiaomaomao.js` | 4105 |
-| `apps/web-overlay/public/xiaomaomao/xiaomaomao.min.js` | 3 |
+| `apps/web-overlay/public/xiaomaomao/xiaomaomao.min.js` | 1 |
 | `apps/web-overlay/scripts/ai-plugin-studio-features.test.ts` | 108 |
 | `apps/web-overlay/scripts/audit-navigation-content.mjs` | 129 |
 | `apps/web-overlay/scripts/bundle-builder.test.ts` | 132 |
@@ -3247,7 +3246,7 @@
 | `apps/web-overlay/test/growth-v2.test.ts` | 735 |
 | `apps/web-overlay/test/guangdong-zikao-signup-card.test.ts` | 472 |
 | `apps/web-overlay/test/guokao-checklist-return-card.test.ts` | 409 |
-| `apps/web-overlay/test/half-screen-dock.test.ts` | 341 |
+| `apps/web-overlay/test/half-screen-dock.test.ts` | 343 |
 | `apps/web-overlay/test/handoff-card.test.ts` | 204 |
 | `apps/web-overlay/test/handoff-sync.test.ts` | 256 |
 | `apps/web-overlay/test/handoff.test.ts` | 278 |
@@ -3770,20 +3769,20 @@
 | `apps/web-overlay/test/workspace-snapshots.test.ts` | 348 |
 | `apps/web-overlay/test/workspace-storage.test.ts` | 63 |
 | `apps/web-overlay/test/xiaomaomao-always-dynamic.test.ts` | 219 |
-| `apps/web-overlay/test/xiaomaomao-avatar-persist-u169.test.ts` | 87 |
-| `apps/web-overlay/test/xiaomaomao-interactive-play.test.ts` | 177 |
-| `apps/web-overlay/test/xiaomaomao-v4-persist-u99.test.ts` | 88 |
+| `apps/web-overlay/test/xiaomaomao-avatar-persist-u169.test.ts` | 85 |
+| `apps/web-overlay/test/xiaomaomao-interactive-play.test.ts` | 181 |
+| `apps/web-overlay/test/xiaomaomao-v4-persist-u99.test.ts` | 86 |
 | `apps/web-overlay/test/xiaomaomao-widget-audit-visual-p1.test.ts` | 322 |
 | `apps/web-overlay/test/xiaomaomao-widget-c3001.test.ts` | 69 |
-| `apps/web-overlay/test/xiaomaomao-widget-cat123-greet.test.ts` | 246 |
+| `apps/web-overlay/test/xiaomaomao-widget-cat123-greet.test.ts` | 247 |
 | `apps/web-overlay/test/xiaomaomao-widget-clip-pause.test.ts` | 96 |
 | `apps/web-overlay/test/xiaomaomao-widget-k12345.test.ts` | 198 |
 | `apps/web-overlay/test/xiaomaomao-widget-no-static-fallback.test.ts` | 182 |
-| `apps/web-overlay/test/xiaomaomao-widget-request-timeout.test.ts` | 299 |
-| `apps/web-overlay/test/xiaomaomao-widget-state-audit.test.ts` | 135 |
+| `apps/web-overlay/test/xiaomaomao-widget-request-timeout.test.ts` | 300 |
+| `apps/web-overlay/test/xiaomaomao-widget-state-audit.test.ts` | 136 |
 | `apps/web-overlay/test/xiaomaomao-widget-v7.test.ts` | 234 |
 | `apps/web-overlay/test/xiaomaomao-widget-video-chain-p0p1.test.ts` | 324 |
-| `apps/web-overlay/test/xiaomaomao-widget-video-default.test.ts` | 173 |
+| `apps/web-overlay/test/xiaomaomao-widget-video-default.test.ts` | 174 |
 | `apps/web-overlay/tsconfig.json` | 84 |
 | `apps/web-overlay/upstream-baseline.json` | 23 |
 
@@ -4924,8 +4923,8 @@
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |
 | `scripts/check-client-node-imports.test.ts` | 354 |
-| `scripts/check-comment-only-assertions.mjs` | 298 |
-| `scripts/check-comment-only-assertions.test.mjs` | 109 |
+| `scripts/check-comment-only-assertions.mjs` | 301 |
+| `scripts/check-comment-only-assertions.test.mjs` | 113 |
 | `scripts/check-commit-atomicity.mjs` | 590 |
 | `scripts/check-commit-closure.mjs` | 351 |
 | `scripts/check-commit-closure.test.ts` | 183 |
@@ -4983,8 +4982,8 @@
 | `scripts/check-pr-test-evidence.test.ts` | 138 |
 | `scripts/check-pseudo-guards.mjs` | 260 |
 | `scripts/check-pseudo-guards.test.mjs` | 89 |
-| `scripts/check-public-asset-size.mjs` | 271 |
-| `scripts/check-public-asset-size.test.ts` | 209 |
+| `scripts/check-public-asset-size.mjs` | 399 |
+| `scripts/check-public-asset-size.test.ts` | 296 |
 | `scripts/check-quarantine.mjs` | 196 |
 | `scripts/check-quarantine.test.ts` | 103 |
 | `scripts/check-rate-limit-exemption.mjs` | 199 |

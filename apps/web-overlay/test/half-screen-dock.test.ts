@@ -43,7 +43,7 @@ const UNDO_BAR = 'src/components/undo-bar.tsx'
 const OFFLINE_BANNER = 'src/components/offline-banner.tsx'
 const SETTINGS_PANEL = 'src/components/user-center/settings-panel.tsx'
 const DIY_TRIGGER = 'src/components/home-diy-trigger.tsx'
-const XIAOMAOMAO = 'public/xiaomaomao/xiaomaomao.js'
+const XIAOMAOMAO = 'public/xiaomaomao/xiaomaomao.min.js'
 const LAYOUT = 'src/app/layout.tsx'
 
 describe('half-screen-dock 组件本体', () => {
@@ -314,18 +314,20 @@ describe('BLOCK 修复：640–1024px 两处遮挡源（2026-11-14 独立评审�
     expect(smallAt).toBeGreaterThan(-1)
     expect(midAt).toBeGreaterThan(smallAt)
     // 不用 !important 压用户拖动的位置：新规则里没有 !important
-    const rule = js.slice(midAt, js.indexOf("'", midAt))
+    // 压缩版里 CSS 规则已拼成一个字符串，下一处 `'` 是整段 CSS 的结尾，不再是本规则的结尾；
+    // 本媒体规则以 `}}` 收尾（外层 @media + 内层 #xiaomaomao 各一个 `}`），故用 `}}` 定位。
+    const rule = js.slice(midAt, js.indexOf("}}", midAt) + 2)
     expect(rule).not.toContain('!important')
   })
 
   it('小猫拖动语义不变：拖后行内 left/top + right/bottom:auto，媒体规则只对未拖动过的猫生效', () => {
     const js = read(XIAOMAOMAO)
-    expect(js).toContain("root.style.left = left + 'px'")
-    expect(js).toContain("root.style.top = top + 'px'")
-    expect(js).toContain("root.style.right = 'auto'")
-    expect(js).toContain("root.style.bottom = 'auto'")
+    expect(js).toContain("root.style.left=left+\"px\"")
+    expect(js).toContain("root.style.top=top+\"px\"")
+    expect(js).toContain("root.style.right=\"auto\"")
+    expect(js).toContain("root.style.bottom=\"auto\"")
     // 闲置贴边只写 transform（横向），抬高后仍成立
-    expect(js).toContain("root.style.transform = 'translateX('")
+    expect(js).toContain("root.style.transform=\"translateX(\"")
   })
 
   it('设置页文案补上工具箱与热度榜', () => {

@@ -7,7 +7,7 @@ import {
 } from '@/lib/xiaomaomao-pref'
 
 const SCRIPT_ID = 'navhub-xiaomaomao-script'
-const SCRIPT_SRC = '/xiaomaomao/xiaomaomao.min.js?v=20261206'
+const SCRIPT_SRC = '/xiaomaomao/xiaomaomao.min.js?v=20261211'
 
 // 注入小猫猫脚本：已注入或服务端环境直接跳过
 function injectXiaomaomaoScript() {
@@ -23,7 +23,7 @@ function injectXiaomaomaoScript() {
 /**
  * P0-4 按需加载器：
  * - 用户在用户中心关闭小猫猫时，**零下载、零解析、零执行**挂件脚本；
- * - 开启时在空闲期加载压缩版 `/xiaomaomao/xiaomaomao.min.js`（121 KB / 34 KB gzip，immutable 长缓存）；
+ * - 开启时在空闲期加载压缩版 `/xiaomaomao/xiaomaomao.min.js`（138 KB / 38 KB gzip，immutable 长缓存）；
  * - 若用户在当前会话中于用户中心重新开启，监听事件即时动态注入，无需刷新页面。
  */
 export function XiaomaomaoLoader() {

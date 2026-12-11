@@ -30,7 +30,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取 startMarker 与 endMarker 之间的一段源码（函数体级断言用，避免全文件同名行误命中）。 */
 function sliceBetween(src: string, startMarker: string, endMarker: string): string {
@@ -43,93 +43,94 @@ function sliceBetween(src: string, startMarker: string, endMarker: string): stri
 
 describe("C-12/A P1-2 升级庆祝排队：收起/睡眠时不丢，唤回/唤醒后补发", () => {
   it("收起/睡眠分支只记队列、不写盘：pendingCelebration 在 return 前，persistV4 不在该分支里", () => {
-    const branchStart = WIDGET.indexOf("if (root.classList.contains('xm-closed') || sleeping) {", WIDGET.indexOf("function checkGrowth"));
+    const branchStart = WIDGET.indexOf("if(root.classList.contains(\"xm-closed\")||sleeping){", WIDGET.indexOf("function checkGrowth"));
     expect(branchStart, "checkGrowth 里找不到收起/睡眠分支").toBeGreaterThan(-1);
-    const branchEnd = WIDGET.indexOf("return;", branchStart);
+    // 压缩版里块末 `return;` 的 `;` 被省掉（`return}`），故用 `return}` 作终点。
+    const branchEnd = WIDGET.indexOf("return}", branchStart);
     const branch = WIDGET.slice(branchStart, branchEnd);
-    expect(branch).toContain("pendingCelebration = { text: text, level: lv.level, ids: ids };");
+    expect(branch).toContain("pendingCelebration={text,level:lv.level,ids};");
     expect(branch).not.toContain("persistV4");
-    expect(branch).not.toContain("v4.seenLevel = ");
-    expect(branch).not.toContain("v4.seenBadges = ");
+    expect(branch).not.toContain("v4.seenLevel=");
+    expect(branch).not.toContain("v4.seenBadges=");
   });
 
   it("补发函数在位：flushPendingCelebration 唤回/唤醒后补发，见证在补发时才写盘", () => {
-    expect(WIDGET).toContain("function flushPendingCelebration() {");
-    expect(WIDGET).toContain("v4.seenBadges = p.ids;");
+    expect(WIDGET).toContain("function flushPendingCelebration(){");
+    expect(WIDGET).toContain("v4.seenBadges=p.ids");
     expect(WIDGET).toContain("celebrateGrowth(p.text)");
-    expect(WIDGET).toContain("function celebrateGrowth(text) {");
+    expect(WIDGET).toContain("function celebrateGrowth(text){");
   });
 
   it("唤回三处都补发：wakeUp、圆标唤回、开面板", () => {
-    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser) {", "function goSleep() {");
+    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser){", "function goSleep(){");
     expect(wakeUp).toContain("flushPendingCelebration()");
-    const tab = sliceBetween(WIDGET, "root.querySelector('.xm-tab').addEventListener('click', function () {", "/* ---------- 聊天面板 ----------");
+    const tab = sliceBetween(WIDGET, "root.querySelector(\".xm-tab\").addEventListener(\"click\",function(){", "var history=[];");
     expect(tab).toContain("flushPendingCelebration()");
-    const openPanel = sliceBetween(WIDGET, "function openPanel() {", "function closePanel() {");
+    const openPanel = sliceBetween(WIDGET, "function openPanel(){", "function closePanel(){");
     expect(openPanel).toContain("flushPendingCelebration()");
   });
 
   it("庆祝优先于通用招呼：已补发庆祝就不再出“我回来啦”/“我醒啦”", () => {
-    const tab = sliceBetween(WIDGET, "root.querySelector('.xm-tab').addEventListener('click', function () {", "/* ---------- 聊天面板 ----------");
-    expect(tab).toContain("var celebrated = wakeUp(false) || flushPendingCelebration();");
-    expect(tab).toContain("if (!celebrated) {");
-    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser) {", "function goSleep() {");
-    expect(wakeUp).toContain("if (fromUser && !celebrated) showBubble(");
-    const spm = sliceBetween(WIDGET, "function setPlayMode(on) {", "/* ---------- 拖链接喂猫收藏");
-    expect(spm).toContain("if (!celebrated) showBubble('好耶，陪我玩吧～我会追着你的鼠标跑！', true);");
+    const tab = sliceBetween(WIDGET, "root.querySelector(\".xm-tab\").addEventListener(\"click\",function(){", "var history=[];");
+    expect(tab).toContain("var celebrated=wakeUp(false)||flushPendingCelebration()");
+    expect(tab).toContain("if(!celebrated){");
+    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser){", "function goSleep(){");
+    expect(wakeUp).toContain("if(fromUser&&!celebrated)showBubble(");
+    const spm = sliceBetween(WIDGET, "function setPlayMode(on){", "var dragLink=null;");
+    expect(spm).toContain("if(!celebrated)showBubble(\"好耶，陪我玩吧～我会追着你的鼠标跑！\",true)");
   });
 });
 
 describe("A P1-3/C-10 收起即关游乐场，收起粘得住", () => {
   it("collapseCat 同步关游乐场（不停 rAF/定时器）", () => {
-    const body = sliceBetween(WIDGET, "function collapseCat() {", "root.querySelector('.xm-close-btn')");
-    expect(body).toContain("if (play.on) setPlayMode(false);");
+    const body = sliceBetween(WIDGET, "function collapseCat(){", "root.querySelector(\".xm-close-btn\")");
+    expect(body).toContain("if(play.on)setPlayMode(false)");
   });
 
   it("亲手开游乐场清掉持久收起并写盘", () => {
-    const body = sliceBetween(WIDGET, "function setPlayMode(on) {", "/* ---------- 拖链接喂猫收藏");
-    expect(body).toContain("if (store.closed) { store.closed = false; store.closedAt = 0; persist(); }");
+    const body = sliceBetween(WIDGET, "function setPlayMode(on){", "var dragLink=null;");
+    expect(body).toContain("if(store.closed){store.closed=false;store.closedAt=0;persist()}");
   });
 
   it("开机自启 1200ms 内用户刚收起猫就不自启（回调内再查一次 store.closed）", () => {
-    const auto = sliceBetween(WIDGET, "window.XIAOMAOMAO_PLAY === true", "}, 1200);");
-    expect(auto).toContain("if (store.closed) return;");
+    const auto = sliceBetween(WIDGET, "window.XIAOMAOMAO_PLAY===true", "},1200)");
+    expect(auto).toContain("if(store.closed)return");
     expect(auto).toContain("setPlayMode(true)");
   });
 });
 
 describe("C-11 面板开着游乐场停", () => {
   it("playTick 面板开着不移动（循环继续、位置不动）", () => {
-    const body = sliceBetween(WIDGET, "function playTick(now) {", "function playEnsureLoop() {");
-    expect(body).toContain("if (root.classList.contains('xm-open')) return;");
+    const body = sliceBetween(WIDGET, "function playTick(now){", "function playEnsureLoop(){");
+    expect(body).toContain("if(root.classList.contains(\"xm-open\"))return");
   });
 
   it("开面板切待机视频、关面板按模式续播", () => {
-    const openPanel = sliceBetween(WIDGET, "function openPanel() {", "function closePanel() {");
-    expect(openPanel).toContain("if (play.on && (play.mode === 'chase' || play.mode === 'wander' || play.mode === 'pounce')) playClip('idle');");
-    const closePanel = sliceBetween(WIDGET, "function closePanel() {", "root.querySelector('.xm-chat-btn')");
-    expect(closePanel).toContain("if (play.mode === 'chase' || play.mode === 'wander') playClip('walk');");
+    const openPanel = sliceBetween(WIDGET, "function openPanel(){", "function closePanel(){");
+    expect(openPanel).toContain("if(play.on&&(play.mode===\"chase\"||play.mode===\"wander\"||play.mode===\"pounce\"))playClip(\"idle\")");
+    const closePanel = sliceBetween(WIDGET, "function closePanel(){", "root.querySelector(\".xm-chat-btn\")");
+    expect(closePanel).toContain("if(play.mode===\"chase\"||play.mode===\"wander\")playClip(\"walk\");");
   });
 });
 
 describe("C-14 气泡与坞双向互斥", () => {
   it("TIPS 定时气泡坞开着不抢：条件含 !ctlShown，本次提示不消费（lastTipAt/tipIdx 不动）", () => {
-    expect(WIDGET).toContain("if (!userTyping && !ctlShown && idleFor > 50000 && Date.now() - lastTipAt > 58000) {");
+    expect(WIDGET).toContain("if(!userTyping&&!ctlShown&&idleFor>5e4&&Date.now()-lastTipAt>58e3){");
   });
 
   it("坞展开先收气泡：showControls 用户唤出时 hideBubble，自动提示气泡在就不开", () => {
-    const body = sliceBetween(WIDGET, "function showControls(fromUser) {", "function hideControls() {");
-    expect(body).toContain("hideBubble();");
-    expect(body).toContain("if (!fromUser) return;");
-    expect(WIDGET).toContain("if (!root.classList.contains('xm-open') && !root.classList.contains('xm-closed') && !docked) showControls();");
+    const body = sliceBetween(WIDGET, "function showControls(fromUser){", "function hideControls(){");
+    expect(body).toContain("hideBubble()");
+    expect(body).toContain("if(!fromUser)return");
+    expect(WIDGET).toContain("if(!root.classList.contains(\"xm-open\")&&!root.classList.contains(\"xm-closed\")&&!docked)showControls()");
   });
 });
 
 describe("C-15 850ms 入场招呼不抢用户气泡", () => {
   it("850ms 内用户动过手（点/按）就跳过本次自动招呼", () => {
-    expect(WIDGET).toContain("var userActed = false;");
-    expect(WIDGET).toContain("userActed = true; markActive();");
-    const greet = sliceBetween(WIDGET, "window.setTimeout(function () {\n    greeted = true;", "}, 850);");
-    expect(greet).toContain("if (userActed) return;");
+    expect(WIDGET).toContain("var userActed=false");
+    expect(WIDGET).toContain("userActed=true;markActive()");
+    const greet = sliceBetween(WIDGET, "window.setTimeout(function(){greeted=true;", "},850);");
+    expect(greet).toContain("if(userActed)return");
   });
 });

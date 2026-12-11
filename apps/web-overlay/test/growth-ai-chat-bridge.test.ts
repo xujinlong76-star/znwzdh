@@ -57,19 +57,19 @@ describe("A12 事件桥接点", () => {
   });
 
   it("挂件在 sendChat 里 dispatch 同名事件（且只在有效发送时）", () => {
-    const widget = read("public/xiaomaomao/xiaomaomao.js");
+    const widget = read("public/xiaomaomao/xiaomaomao.min.js");
     const sendChatAt = widget.indexOf("function sendChat(text)");
     expect(sendChatAt).toBeGreaterThan(-1);
     const slice = widget.slice(sendChatAt, sendChatAt + 1200);
-    expect(slice).toContain("new CustomEvent('navhub:ai-chat-used')");
+    expect(slice).toContain("new CustomEvent(\"navhub:ai-chat-used\")");
     // 空消息/忙碌守卫在 dispatch 之前：无效发送不给经验
-    expect(slice.indexOf("if (!q || busy) return;")).toBeLessThan(
+    expect(slice.indexOf("if(!q||busy)return")).toBeLessThan(
       slice.indexOf("navhub:ai-chat-used"),
     );
   });
 
   it("挂件仍然只读成长档案：绝不 setItem 成长 key", () => {
-    const widget = read("public/xiaomaomao/xiaomaomao.js");
+    const widget = read("public/xiaomaomao/xiaomaomao.min.js");
     expect(widget).toContain("localStorage.getItem(GROWTH_KEY)");
     expect(widget).not.toContain("setItem(GROWTH_KEY");
     expect(widget).not.toContain('setItem("navhub.growth.v1"');

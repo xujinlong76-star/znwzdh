@@ -20,7 +20,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Check, X, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { searchSites } from '@/lib/navhub-api'
+import { searchSites } from '@/lib/navhub-api/search'
 import {
   MEANING_SEARCH_POOL_LIMIT,
   semanticSiteScores,

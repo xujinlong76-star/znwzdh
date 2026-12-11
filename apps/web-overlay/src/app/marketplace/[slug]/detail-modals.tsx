@@ -17,7 +17,9 @@ import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { PluginInstallModal } from '@/components/plugins/plugin-install-modal'
 import { PluginReportModal } from '@/components/plugins/plugin-report-modal'
 import { AuditDimensionTile } from '@/components/plugins/audit-dimension-tile'
-import type { HubPluginItem, HubPluginAuditReport } from '@/lib/navhub-api'
+import type { HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
+import type { PluginManifest } from '@/lib/plugins/plugin-manifest';
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { formatLayoutReport } from '@/lib/modular/layout-report'
 import {
@@ -419,7 +421,7 @@ export function DetailModals(props: DetailModalsProps) {
           <AiPluginStudioModal
             open={studioModalOpen}
             onOpenChange={setStudioModalOpen}
-            initialManifest={studioInitialManifest || plugin.manifest}
+            initialManifest={studioInitialManifest || (plugin.manifest as PluginManifest)}
             initialSlug={studioInitialManifest ? `${plugin.slug}-remix` : plugin.slug}
             onPublished={() => {
               setStudioModalOpen(false)

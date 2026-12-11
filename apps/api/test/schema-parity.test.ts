@@ -27,6 +27,8 @@ const ROUTES: RouteEntry[] = [
   { method: "GET", url: "/api/rank/trending", scope: "public", scopeExplicit: true },
   { method: "POST", url: "/api/crdt/sync", scope: "write", scopeExplicit: true },
   { method: "POST", url: "/api/design/harmony", scope: "public", scopeExplicit: true },
+  { method: "POST", url: "/api/events", scope: "public", scopeExplicit: true },
+  { method: "POST", url: "/api/vitals", scope: "public", scopeExplicit: true },
 ];
 
 const doc = buildOpenApiDoc(ROUTES) as {
@@ -86,6 +88,22 @@ describe("REST 绑定：请求体走 $ref，query 走参数列表", () => {
     const op = doc.paths["/api/crdt/sync"]!.post;
     // crdt/sync 已绑定 -> 必须走 $ref
     expect(op.requestBody.content["application/json"].schema.$ref).toMatch(/^#\/components\/schemas\/MCP_/);
+  });
+
+  it("telemetry 请求体走契约 $ref 且 kind 枚举与 core 字典一致（ADR-0010 样板）", () => {
+    const op = doc.paths["/api/events"]!.post;
+    const ref = op.requestBody.content["application/json"].schema.$ref as string;
+    expect(ref).toMatch(/^#\/components\/schemas\//);
+    const component = schemas[ref.replace("#/components/schemas/", "")] as {
+      properties?: Record<string, { enum?: string[] }>;
+      required?: string[];
+    };
+    expect(component.properties?.kind?.enum).toContain("first_visit_navigation");
+    expect(component.properties?.kind?.enum).toContain("plugin_rollback_click");
+    expect(component.properties?.outcome?.enum).toContain("no_identity");
+    expect(component.required).toContain("kind");
+    const vitalsOp = doc.paths["/api/vitals"]!.post;
+    expect(vitalsOp.requestBody.content["application/json"].schema.$ref).toMatch(/^#\/components\/schemas\//);
   });
 
   it("绑定表里每个 key 都能在真实路由上找到（防止写错方法或路径）", () => {

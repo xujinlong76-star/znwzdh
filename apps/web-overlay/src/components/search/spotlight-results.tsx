@@ -24,6 +24,7 @@ const CHANNEL_BADGES: Record<string, { label: string; className: string }> = {
   pinyin: { label: '拼音', className: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30' },
   semantic: { label: '语义', className: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30' },
   personal: { label: '个性化', className: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30' },
+  ctr: { label: '点击偏好', className: 'bg-sky-info/10 text-sky-info-foreground border-sky-info/30' },
 }
 
 export interface SpotlightResultsProps {
@@ -39,7 +40,7 @@ export interface SpotlightResultsProps {
   copiedId: string | null
   query: string
   optionIdOf: (index: number) => string
-  openSite: (site: { id: string; title?: string | null; url: string; iconKey?: string | null }, hit?: HubSearchHit) => void
+  openSite: (site: { id: string; title?: string | null; url: string; iconKey?: string | null }, hit?: HubSearchHit, position?: number) => void
   handleCopy: (url: string, id: string, e: React.MouseEvent) => void
   onHealed: (siteId: string, recoveryUrl: string) => void
   onHealToast: (kind: 'success' | 'info' | 'error', title: string, description?: string) => void
@@ -117,7 +118,7 @@ export function SpotlightResults({
           )}
         <div
           onClick={() => {
-            openSite(site, hit)
+            openSite(site, hit, idx + 1)
             onClose()
           }}
           id={optionIdOf(idx + quicklinkOffset)}

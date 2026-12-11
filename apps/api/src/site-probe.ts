@@ -21,13 +21,22 @@ import {
   type ProbeOutcome,
   type ProbeOutcomeKind,
 } from "@navhub/core";
-import { guardedFetch, outboundProfile, SsrfBlockedError } from "@navhub/ai";
+import { guardedFetch, outboundProfile } from "@navhub/ai";
 import { getProbeCache, scheduleProbeCacheFlush } from "./probe-cache.ts";
+import {
+  getRobotsVerdict,
+  ROBOTS_RULES_CACHE_TTL_MS,
+  resetRobotsRulesCacheForTests,
+} from "./crawl/robots-rules.ts";
+
+// robots 纯解析判定已迁 crawl/robots-rules.ts（规则集缓存按 path 判定）；
+// 这里再导出一次，兼容既有导入路径（verify-api.test 等）。
+export { isRobotsDisallowed } from "./crawl/robots-rules.ts";
 
 /** 单条探活硬超时（毫秒）：candidate profile 的 2.5 秒。 */
 export const SITE_PROBE_TIMEOUT_MS = 2500;
 /** robots.txt 判定按 origin 的内存缓存时长（毫秒）。 */
-export const SITE_PROBE_ROBOTS_CACHE_TTL_MS = 60 * 60 * 1000;
+export const SITE_PROBE_ROBOTS_CACHE_TTL_MS = ROBOTS_RULES_CACHE_TTL_MS;
 
 export type SiteProbeOutcomeKind = ProbeOutcomeKind;
 
@@ -72,10 +81,8 @@ export function setSiteProbeRobotsCheckForTests(fn: RobotsCheckFn | null): void 
 
 /** 仅测试用：清空 robots 内存缓存。 */
 export function resetSiteProbeRobotsCacheForTests(): void {
-  robotsCache.clear();
+  resetRobotsRulesCacheForTests();
 }
-
-const robotsCache = new Map<string, { disallowed: boolean; expiresAt: number }>();
 
 /**
  * 取某 URL 所在源的 robots.txt 地址；非法 URL 返回 null。
@@ -91,114 +98,21 @@ export function robotsUrlFor(rawUrl: string): string | null {
   }
 }
 
-/**
- * robots.txt 纯解析：userAgent 为 NavHubBot（同时认 `*` 组）。
- * 最长匹配规则获胜（Allow 与 Disallow 同长时 Disallow 获胜）；无匹配规则 → 允许。
- * 空 Disallow（`Disallow:`）表示允许一切，不算禁抓。
- */
-export function isRobotsDisallowed(robotsTxt: string, path: string): boolean {
-  const targetPath = path || "/";
-  let bestAllow = -1;
-  let bestDisallow = -1;
-  let inApplicableGroup = false;
-  let groupHasRule = false;
-  // robots.txt 按组解析：每遇到 User-agent 行就重开一组；只有 UA 为 * 或含 navhubbot 的组才适用。
-  const lines = robotsTxt.split(/\r?\n/);
-  let pendingAgents: string[] = [];
-  let groupApplies = false;
-  // 结算当前 UA 组：适用组按 * 或含 navhubbot 判定
-  const flushGroup = () => {
-    if (pendingAgents.length > 0) {
-      groupApplies = pendingAgents.some(
-        (ua) => ua === "*" || ua.toLowerCase().includes("navhubbot"),
-      );
-      inApplicableGroup = groupApplies;
-      groupHasRule = false;
-    }
-  };
-  for (const rawLine of lines) {
-    const line = rawLine.split("#")[0]?.trim() ?? "";
-    if (!line) continue;
-    const colon = line.indexOf(":");
-    if (colon < 0) continue;
-    const field = line.slice(0, colon).trim().toLowerCase();
-    const value = line.slice(colon + 1).trim();
-    if (field === "user-agent") {
-      if (pendingAgents.length > 0 && groupHasRule) {
-        // 上一组已有规则：新 User-agent 行开启新组
-        pendingAgents = [value.toLowerCase()];
-        inApplicableGroup = false;
-        groupHasRule = false;
-        groupApplies = pendingAgents.some(
-          (ua) => ua === "*" || ua.toLowerCase().includes("navhubbot"),
-        );
-        inApplicableGroup = groupApplies;
-      } else {
-        pendingAgents.push(value.toLowerCase());
-      }
-      continue;
-    }
-    if (field === "allow" || field === "disallow") {
-      flushGroup();
-      if (!inApplicableGroup) continue;
-      groupHasRule = true;
-      if (!value) continue; // 空规则：Disallow 空 = 允许，Allow 空无意义
-      const rule = value;
-      // robots 规则是前缀匹配（不支持 * 与 $ 通配展开：含通配的规则按字面
-      // 前缀比对，宁可漏判一条花哨规则，也不把正常路径误判为禁抓）。
-      if (!targetPath.startsWith(rule)) continue;
-      if (field === "allow") bestAllow = Math.max(bestAllow, rule.length);
-      else bestDisallow = Math.max(bestDisallow, rule.length);
-    }
-  }
-  if (bestDisallow < 0) return false;
-  return bestDisallow >= bestAllow;
-}
-
-// 默认 robots 判定：按源缓存 robots.txt，解析失败按允许处理
+// 默认 robots 判定：走 crawl/robots-rules 的规则集缓存（按 path 判定）。
+// 探活口径与旧实现一致：只有明确 disallowed 才禁抓；robots 读不到
+// （5xx/超时/SSRF 拦截）一律放行，让探活走正常 unverified 路径，
+// 绝不因一次读失败就把按钮永久置灰。采集侧用三态判定（skip 本轮跳过），
+// 差异只在调用方映射，缓存与解析同一份。
 async function defaultRobotsDisallowed(url: string): Promise<boolean> {
-  let origin: string;
-  let path: string;
-  try {
-    const u = new URL(url);
-    origin = u.origin;
-    path = u.pathname || "/";
-  } catch {
-    return false;
-  }
-  const cached = robotsCache.get(origin);
-  if (cached && Date.now() < cached.expiresAt) return cached.disallowed;
-  let disallowed = false;
-  try {
-    const robotsUrl = origin + "/robots.txt";
-    const res = await guardedFetch(
-      robotsUrl,
-      {
-        timeoutMs: SITE_PROBE_TIMEOUT_MS,
-        maxBytes: 32 * 1024,
-        maxRedirects: 3,
-        userAgent: outboundProfile("candidate").userAgent,
-      },
-      { accept: "text/plain" },
-    );
-    // 只有 200 且有正文才解析；404/其他状态 = 无 robots.txt = 允许抓取。
-    if (res.status === 200 && res.body) {
-      disallowed = isRobotsDisallowed(res.body, path);
-    }
-  } catch (err) {
-    // robots.txt 读不到（超时/DNS/SSRF 拦截）：SSRF 拦截意味着站点本身也探不了，
-    // 交给站点探活去判，这里不提前禁抓；其余失败一律按“无 robots.txt”放行，
-    // 绝不因一次读失败就把按钮永久置灰。
-    if (err instanceof SsrfBlockedError) {
-      // 站点探活同样会被拦截；这里返回 false，让探活走正常 unverified 路径
-      // （写 probe-cache、不写健康字段），而不是伪装成 robots 禁抓。
-      disallowed = false;
-    } else {
-      disallowed = false;
-    }
-  }
-  robotsCache.set(origin, { disallowed, expiresAt: Date.now() + SITE_PROBE_ROBOTS_CACHE_TTL_MS });
-  return disallowed;
+  const verdict = await getRobotsVerdict(url, {
+    fetchOptions: {
+      timeoutMs: SITE_PROBE_TIMEOUT_MS,
+      maxBytes: 32 * 1024,
+      maxRedirects: 3,
+      userAgent: outboundProfile("candidate").userAgent,
+    },
+  });
+  return verdict.verdict === "disallowed";
 }
 
 /** robots.txt 是否禁抓该 URL（true = 禁抓；读失败/无 robots.txt 一律放行）。 */

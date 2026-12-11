@@ -15,7 +15,7 @@
  * 历史树夹具用 git archive 从真实提交抽取，不手写伪造的「历史」。
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,10 +58,11 @@ function makeTree(fromGitSha?: string): string {
     }
     cpSync(join(STORE_SRC, "migrations"), join(storeDst, "migrations"), { recursive: true });
     cpSync(join(STORE_SRC, "repository/jobs.ts"), join(storeDst, "repository/jobs.ts"));
-    // driver.ts 以模板插值引用 jobs-schema.ts 的建表常量（P14-B 搬移），
-    // 守卫展开插值时要读它；真实树夹具须一并复制。
-    if (existsSync(join(STORE_SRC, "jobs-schema.ts"))) {
-      cpSync(join(STORE_SRC, "jobs-schema.ts"), join(storeDst, "jobs-schema.ts"));
+    // driver.ts 以模板插值引用 jobs-schema.ts 等 *-schema.ts 建表常量（P14-B/C2 搬移），
+    // 守卫展开插值时要读它们；*-table.ts 是拆出去的 Drizzle 建模（P14-C2），
+    // 守卫 R4 一并解析。真实树夹具须把这两类文件一并复制。
+    for (const f of readdirSync(STORE_SRC).filter((x) => x.endsWith("-schema.ts") || x.endsWith("-table.ts"))) {
+      cpSync(join(STORE_SRC, f), join(storeDst, f));
     }
   }
   cpSync(REAL_EXEMPTIONS, join(dir, "scripts/schema-parity-exemptions.json"));
@@ -140,6 +141,19 @@ describe("check-schema-parity", () => {
     const r = run(tree);
     expect(r.status).toBe(1);
     expect(r.out).toContain("[R4] categories.slug");
+  });
+
+  it("变异：*-table.ts 删一列建模 → 红且点名（拆文件建模真咬合）", () => {
+    const tree = makeTree();
+    const tablePath = join(tree, "packages/store/src/plugin-taps-table.ts");
+    const src = readFileSync(tablePath, "utf8");
+    const mutated = src.replace('description: text("description"),', "", 1);
+    expect(mutated).not.toBe(src);
+    writeFileSync(tablePath, mutated);
+    const r = run(tree);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("[R4] plugin_taps.description");
+    expect(r.out).toContain("发现 1 处未豁免差异");
   });
 
   it("过期豁免（登记差异已不存在）→ 红", () => {

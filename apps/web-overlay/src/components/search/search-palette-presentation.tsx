@@ -49,6 +49,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   pinyin: '拼音',
   semantic: '语义',
   personal: '个性化',
+  ctr: '点击偏好',
 }
 
 /** DIY 操作行图标（8c） */
@@ -1787,7 +1788,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         data-nav-index={navIndexById.get('site-' + site.id) ?? -1}
                         data-nav-item="site"
                         aria-selected={navIndexById.get('site-' + site.id) === activeIndex}
-                        onClick={() => openSite(hit)}
+                        onClick={() => openSite(hit, displayIndex + 1)}
                         className={`flex items-center gap-3 py-3 px-3 cursor-pointer ${
                           navIndexById.get('site-' + site.id) === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
                         }`}

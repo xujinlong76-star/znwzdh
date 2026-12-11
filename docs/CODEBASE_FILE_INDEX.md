@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T02:59:43.163Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T03:07:36.176Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 62 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 564 | 561 | 3 |
+| `apps/api` | 565 | 562 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 20 | 20 | 0 |
 | `apps/web-overlay` | 9453 | 2892 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 231 | 231 | 0 |
 | `scripts` | 355 | 354 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11558** | **4890** | **6667** |
+| **合计** | **11559** | **4891** | **6667** |
 
 ## `根级文件`
 
@@ -84,7 +84,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1275 |
+| `.github/workflows/ci.yml` | 1274 |
 | `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
@@ -400,6 +400,7 @@
 | `apps/api/test/coverage-gate-1207d.test.ts` | 284 |
 | `apps/api/test/coverage-gate-1207f.test.ts` | 174 |
 | `apps/api/test/coverage-gate-1207g.test.ts` | 107 |
+| `apps/api/test/coverage-rank-vectors.test.ts` | 161 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
 | `apps/api/test/crawl-operations-routes.test.ts` | 571 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |

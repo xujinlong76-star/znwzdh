@@ -145,7 +145,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // 等后台 worker 落盘停稳再删临时目录（与 A-1 文件同理：删早了 save 会抛未处理异常）。
   const { getAuditQueue } = await import("../src/audit-queue-service.ts");
-  const queue = await getAuditQueue();
+  const queue = getAuditQueue(ctx.repo);
   const deadline = Date.now() + 60_000;
   for (;;) {
     const jobs = await queue.list();

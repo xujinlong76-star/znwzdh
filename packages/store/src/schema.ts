@@ -507,6 +507,8 @@ export const jobs = sqliteTable("jobs", {
   progressTotal: integer("progress_total").notNull().default(0),
   /** 单次执行耗时（ms）：排查慢 tick 用 */
   durationMs: integer("duration_ms").notNull().default(0),
+  /** 业务幂等键（P14-B）：同 (kind, dedupe_key) 至多一条活任务；null = 不去重 */
+  dedupeKey: text("dedupe_key"),
   error: text("error"),
   createdAt: integer("created_at").notNull().$defaultFn(now),
   updatedAt: integer("updated_at").notNull().$defaultFn(now),

@@ -941,6 +941,10 @@ export async function migrateSitesPatrolIndex(db: MigrationDb): Promise<void> {
   await execSql(db, SITES_PATROL_INDEX_DDL);
 }
 
+// 采集 host 串行索引迁移已移入 migrations/crawl-tasks-indexes.ts（棘轮 delta 归零）；
+// 此处再导出保持 @navhub/store 公开面不变。
+export { migrateCrawlTasksRunningHostIndex } from "./migrations/crawl-tasks-indexes.ts";
+
 /**
  * sub_category_id 索引（2026-11-27 性能审计 P0-3）。
  * dashboard 分类分布与插件占用检查的 OR 谓词 (category_id=? OR sub_category_id=?)

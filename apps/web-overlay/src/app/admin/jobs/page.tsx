@@ -188,6 +188,11 @@ const KIND_CONFIG: Record<
     desc: '按到期口径截站点首屏图，回填详情页截图槽',
     icon: Activity,
   },
+  crawl_fetch: {
+    label: '采集执行器',
+    desc: '扫到期采集源发现 URL 入队，限速抓取产出站点候选（每小时 tick）',
+    icon: Radio,
+  },
   tap_sync: {
     label: '订阅源同步',
     desc: '每日遍历启用的插件订阅源抓取更新，版本递增走待审复检',

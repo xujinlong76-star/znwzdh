@@ -15,6 +15,7 @@ export type SearchableSite = Pick<HubSite, 'id' | 'title' | 'url' | 'description
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { useSiteSignals, type SiteCardSignal } from '@/lib/site-signals'
 import {
   buildPinyinKeys,
@@ -241,16 +242,17 @@ export function SitesDirectoryFilterableGrid({
                 actions={
                   <>
                     <CompareToggleButton site={{ id: site.id, title: site.title, url: site.url }} />
-                    <a
+                    <SiteOutboundLink
+                      siteId={site.id}
                       href={safeHref(site.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`新窗口直达 ${site.title} 官网`}
-                      aria-label={`新窗口直达 ${site.title} 官网`}
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
+                      linkTitle={`新窗口直达 ${site.title} 官网`}
+                      ariaLabel={`新窗口直达 ${site.title} 官网`}
                       className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </SiteOutboundLink>
                   </>
                 }
               />

@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, ExternalLink, Search, Sparkles, MonitorPlay,
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
 import {
   SEARCH_QUERY_MAX_LENGTH,
@@ -124,9 +125,11 @@ function FailedNotice({ q, page, tag, category, facets }: { q: string; page: num
 // 相关替代与对标方案条带：展示与查询目标相关的站点。
 function RelationBand({
   relations,
+  q = '',
   externalRel = 'nofollow noopener noreferrer',
 }: {
   relations: NonNullable<HubSearchResult['relationHits']>
+  q?: string
   externalRel?: string
 }) {
   return (
@@ -163,15 +166,18 @@ function RelationBand({
                 <span className="text-[11px] text-muted-foreground">· {rel.note}</span>
               ) : null}
               {isSafeHttpUrl(site.url) ? (
-                <a
+                <SiteOutboundLink
+                  siteId={site.id}
                   href={safeHref(site.url)}
-                  target="_blank"
+                  title={site.title}
+                  icon={site.iconKey ?? undefined}
                   rel={externalRel}
+                  context={{ query: q }}
                   className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
                   直达
                   <ExternalLink className="h-3 w-3" aria-hidden />
-                </a>
+                </SiteOutboundLink>
               ) : null}
             </li>
           )
@@ -287,15 +293,18 @@ export function ResultRow({
             }}
           />
           {linkable ? (
-            <a
+            <SiteOutboundLink
+              siteId={site.id}
               href={safeHref(site.url)}
-              target="_blank"
+              title={site.title}
+              icon={site.iconKey ?? undefined}
               rel={externalRel}
+              context={{ query: q }}
               className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               直达
               <ExternalLink className="h-3 w-3" aria-hidden />
-            </a>
+            </SiteOutboundLink>
           ) : null}
         </div>
       </div>
@@ -1175,7 +1184,7 @@ export function SearchResults({
                 <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} facets={facets} />
               ) : null}
 
-              {!failed && relations.length > 0 ? <RelationBand relations={relations} externalRel={externalRel} /> : null}
+              {!failed && relations.length > 0 ? <RelationBand relations={relations} q={q} externalRel={externalRel} /> : null}
 
               {!failed && hits.length > 0 ? (
                 <ul className="space-y-2">

@@ -6,6 +6,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { CategorySiteFilterBar } from '@/components/category-site-filter-bar'
 import { DramaCategoryBannerLazy } from '@/components/drama-category-banner-lazy'
@@ -704,16 +705,18 @@ export async function CategoryBoard({
                         variant="light"
                       />
                     ) : null}
-                    <a
+                    <SiteOutboundLink
+                      siteId={site.id}
                       href={safeHref(site.url)}
-                      target="_blank"
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
                       rel={externalRel}
-                      title={`新窗口直达 ${site.title} 官网`}
-                      aria-label={`新窗口直达 ${site.title} 官网`}
+                      linkTitle={`新窗口直达 ${site.title} 官网`}
+                      ariaLabel={`新窗口直达 ${site.title} 官网`}
                       className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </SiteOutboundLink>
                   </div>
                 </div>
               </li>

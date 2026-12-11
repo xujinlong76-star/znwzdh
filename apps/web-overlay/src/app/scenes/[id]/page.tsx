@@ -13,6 +13,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
@@ -245,15 +246,15 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                         {/* 卡片只渲染 reason 其一：reason 已含简介（有本步用途时为「用途——简介」），
                             不再另渲 description，否则同一段简介在卡片里出现两次。 */}
                         <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
-                        <a
+                        <SiteOutboundLink
+                          siteId={site.siteId}
                           href={safeHref(site.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          title={site.title}
                           className="mt-3 inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-foreground"
                         >
                           打开网站
                           <ExternalLink className="h-4 w-4" />
-                        </a>
+                        </SiteOutboundLink>
                       </article>
                     ))}
                   </div>

@@ -130,6 +130,9 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
+  search_ctr_aggregate: z.object({}).strict(),
+
   /**
    * 插件包 URL 体检（P14-B）：正常入队走 POST /api/plugins/url-health/jobs
    * （带 dedupe_key 去重）；这里的 schema 只为奇偶校验与手动入队兜底——
@@ -165,6 +168,23 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  /**
+   * 采集执行器（P1-2 线A）：空 payload = 小时 tick（扫到期源 + 消费队列）。
+   * sourceId 单源触发；maxTasks/maxSources 钳制单轮规模。
+   * stats 是 handler 的进度落盘（updateJobPayloadProgress 写回），
+   * 手动入队可省略；数值口径见 crawl-fetch.task.ts 的 CrawlFetchStats。
+   */
+  crawl_fetch: z
+    .object({
+      sourceId: z.string().min(1).max(200).optional(),
+      maxTasks: z.number().int().min(1).max(10_000).optional(),
+      maxSources: z.number().int().min(1).max(100).optional(),
+      stats: z
+        .record(z.string(), z.union([z.number(), z.boolean(), z.string()]))
+        .optional(),
+    })
+    .strict(),
+
   screenshot_capture: z
     .object({
       siteId: SiteId.optional(),
@@ -172,6 +192,8 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  /** 订阅源每日增量同步（P14-C2）：无参数，遍历全部启用源逐个同步 */
+  tap_sync: z.object({}).strict(),
   // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
   crawl_moderate: z.object({}).strict(),
 } as const;

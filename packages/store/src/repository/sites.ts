@@ -1318,6 +1318,9 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   await repo.run("DELETE FROM favorite_ask_embeddings WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);
+  // CTR 先验聚合行以 site_id 关联（无外键）：站点硬删后聚合行即悬空，
+  // 且同 id 站点重建会继承旧先验——与 events 同口径一并清。
+  await repo.run("DELETE FROM query_site_ctr WHERE site_id = ?", [id]);
   // 2026-12-02 悬空引用清理复核补齐的未覆盖列（同为无外键手写 DDL）：
   // category_remaps 是分类迁移回滚台账，站点硬删后其行永不参与回滚，残留即
   // 悬空（实测 16 行）；site_prices 是按站的价格行；watch_entries 是用户追剧

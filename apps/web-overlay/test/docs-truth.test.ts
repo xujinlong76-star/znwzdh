@@ -48,32 +48,35 @@ function mcpToolDefs(): Array<{ name: string; scope: string }> {
   return entries;
 }
 
-describe("B13-1 MCP 工具数：代码 47（34 read / 12 write / 1 admin）", () => {
-  it("MCP_TOOL_DEFS 共 47 个工具", () => {
-    expect(mcpToolDefs()).toHaveLength(47);
+// 2026-12-11 #49 玩具工具整删（analyze_color_harmony / exchange_p2p_mesh /
+// compile_speculation_rules / get_federated_recommendations / synthesize_agent_tool，
+// 均为 read）：47 → 42（29 read / 12 write / 1 admin），断言按新事实改写。
+describe("B13-1 MCP 工具数：代码 42（29 read / 12 write / 1 admin）", () => {
+  it("MCP_TOOL_DEFS 共 42 个工具", () => {
+    expect(mcpToolDefs()).toHaveLength(42);
   });
 
-  it("scope 分布 34 read / 12 write / 1 admin", () => {
+  it("scope 分布 29 read / 12 write / 1 admin", () => {
     const defs = mcpToolDefs();
     const count = (scope: string) => defs.filter((d) => d.scope === scope).length;
-    expect(count("read")).toBe(34);
+    expect(count("read")).toBe(29);
     expect(count("write")).toBe(12);
     expect(count("admin")).toBe(1);
   });
 
-  it("wiki 与概览称 47，不再称 15/17/35/32", () => {
-    expect(WIKI).toContain("47 个 MCP 标准工具");
-    expect(WIKI).toContain("47 个标准工具（34 read / 12 write / 1 admin）");
+  it("wiki 与概览称 42，不再称 15/17/35/32", () => {
+    expect(WIKI).toContain("42 个 MCP 标准工具");
+    expect(WIKI).toContain("42 个标准工具（29 read / 12 write / 1 admin）");
     expect(WIKI).not.toContain("15 个 MCP");
     expect(WIKI).not.toContain("17 个标准工具");
-    expect(OVERVIEW).toContain("47 个工具");
-    expect(OVERVIEW).toContain("34 个 read、12 个 write、1 个 admin");
+    expect(OVERVIEW).toContain("42 个工具");
+    expect(OVERVIEW).toContain("29 个 read、12 个 write、1 个 admin");
     expect(OVERVIEW).not.toContain("35 个工具");
     expect(OVERVIEW).not.toContain("32 个 MCP 工具");
-    expect(OVERVIEW).toContain("**47 个**（34 read / 12 write / 1 admin）");
+    expect(OVERVIEW).toContain("**42 个**（29 read / 12 write / 1 admin）");
   });
 
-  it("概览 §5.5 域表列全 47 个工具名（含此前漏掉的 6 个）", () => {
+  it("概览 §5.5 域表列全工具名（含此前漏掉的 6 个）", () => {
     for (const name of [
       "get_collection",
       "list_favorites",
@@ -120,21 +123,22 @@ describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致
   });
 
   it("概览 §5.4 表合计与 metrics 一致，§9 对照表实际值已更新", () => {
-    expect(OVERVIEW).toContain(`### 5.4 \`apps/api\`：${REST} 个端点 / 71 个路由插件`);
+    expect(OVERVIEW).toContain(`### 5.4 \`apps/api\`：${REST} 个端点 / 69 个路由插件`);
     expect(OVERVIEW).toContain(`| **合计** | **${REST}** |`);
     expect(OVERVIEW).not.toContain("117 个端点");
-    expect(OVERVIEW).toContain(`**${REST} 个端点**（71 个路由插件`);
-    expect(OVERVIEW).toContain("**71 个**（`server.ts` 的 register 调用）");
+    expect(OVERVIEW).toContain(`**${REST} 个端点**（69 个路由插件`);
+    expect(OVERVIEW).toContain("**69 个**（`server.ts` 的 register 调用）");
     expect(OVERVIEW).toContain(`**${TABLES} 张**`);
     expect(OVERVIEW).not.toContain("25 张表");
   });
 
-  it("FILE_INDEX 与 server.ts 头注释称 71 个路由插件、表数与 metrics 一致", () => {
-    expect(FILE_INDEX).toContain("注册 71 个路由插件");
+  // 2026-12-11 无用功能整删移除 news/agents 两个路由插件：71 → 69。
+  it("FILE_INDEX 与 server.ts 头注释称 69 个路由插件、表数与 metrics 一致", () => {
+    expect(FILE_INDEX).toContain("注册 69 个路由插件");
     expect(FILE_INDEX).toContain(`共 ${TABLES} 张表`);
     expect(FILE_INDEX).not.toContain("24 个路由插件");
     expect(FILE_INDEX).not.toContain("19 张核心表");
-    expect(read("apps/api/src/server.ts")).toContain("71 个路由插件");
+    expect(read("apps/api/src/server.ts")).toContain("69 个路由插件");
   });
 });
 

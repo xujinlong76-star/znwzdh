@@ -34,9 +34,6 @@ function escapeLikePrefix(value: string): string {
 export interface IdentityMergeStats {
   favoritesMoved: number;
   favoritesSkipped: number;
-  /** 考试关注搬迁行数（U-379）：源身份的活关注行并入目标身份的行数 */
-  examFollowsMoved: number;
-  examFollowsSkipped: number;
   foldersMoved: number;
   searchesMoved: number;
   eventsMoved: number;
@@ -139,8 +136,6 @@ function parseStats(raw: unknown): IdentityMergeStats | null {
     return {
       favoritesMoved: num(parsed.favoritesMoved),
       favoritesSkipped: num(parsed.favoritesSkipped),
-      examFollowsMoved: num(parsed.examFollowsMoved),
-      examFollowsSkipped: num(parsed.examFollowsSkipped),
       foldersMoved: num(parsed.foldersMoved),
       searchesMoved: num(parsed.searchesMoved),
       eventsMoved: num(parsed.eventsMoved),
@@ -301,10 +296,6 @@ function assignGenericStats(stats: IdentityMergeStats, domainId: string, result:
       stats.watchEntriesMoved = result.moved;
       stats.watchEntriesSkipped = result.skipped;
       break;
-    case "examFollows":
-      stats.examFollowsMoved = result.moved;
-      stats.examFollowsSkipped = result.skipped;
-      break;
     case "userSyncState":
       stats.syncStatesMoved = result.moved;
       break;
@@ -338,8 +329,6 @@ export async function mergeIdentity(
     const stats: IdentityMergeStats = {
       favoritesMoved: 0,
       favoritesSkipped: 0,
-      examFollowsMoved: 0,
-      examFollowsSkipped: 0,
       foldersMoved: 0,
       searchesMoved: 0,
       eventsMoved: 0,

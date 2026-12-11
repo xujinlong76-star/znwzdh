@@ -1,16 +1,15 @@
 /**
- * P0-3 守卫：只读个人令牌不得写用户域（统一门禁）+ 快讯 sourceUrl 协议校验。
+ * P0-3 守卫：只读个人令牌不得写用户域（统一门禁）。
  *
- * 回归锚点：crdt/workspaces/ai-config/news/compare-snapshots/插件 p3·p4 等
+ * 回归锚点：crdt/workspaces/ai-config/compare-snapshots/插件 p3·p4 等
  * scope=public 写路由此前只靠 identityTrusted 把关，只读个人令牌同样可信，
- * 持 read 令牌即可写入；POST /api/news 的 sourceUrl 无协议校验，
- * javascript: 链接可落库（存储型 XSS 面）。
+ * 持 read 令牌即可写入。（快讯 POST /api/news 的 sourceUrl 协议校验随快讯
+ * 整删于 2026-12-11 一并移除。）
  *
- * 守卫三层：
+ * 守卫两层：
  *  1. 策略表每条路由：只读令牌 → 403（门禁文案），写令牌不被门禁拦。
  *  2. 路由表覆盖元守卫：上述路由族新增 public 写路由未登记策略表即红
  *     （无状态工具路由须显式白名单并写明理由）。
- *  3. news：javascript: → 400 且不落库；合法 https → 201 且审计日志记提交者。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -91,16 +90,7 @@ describe("P0-3：只读令牌写用户域一律 403（策略表逐条）", () =>
     });
   }
 
-  it("写令牌不被门禁拦：POST /api/news 合法投稿 201", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/news",
-      headers: bearer(writeToken),
-      payload: { title: "P0-3 门禁正例快讯", sourceUrl: "https://example.com/news/1" },
-    });
-    expect(res.statusCode).toBe(201);
-  });
-
+  
   it("写令牌不被门禁拦：POST /api/workspaces 进入 handler（非门禁 403）", async () => {
     const res = await app.inject({
       method: "POST",
@@ -130,7 +120,6 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
   const HANDLER_GUARDED_EXACT = new Set([
     "POST /api/scenes/submissions", // handler 内守卫
     "POST /api/scenes/generate", // save 落库分支 handler 守卫（生成本身匿名可用）
-    "POST /api/tools/synthesize", // handler 内 scopeSatisfies(write)
     "POST /api/vault/import-sync", // handler 内 identityTrusted + userDomainWriteAllowed 域闸（T20）
   ]);
   const WHITELIST = new Set([
@@ -148,21 +137,16 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "POST /api/events",
     "POST /api/errors",
     "POST /api/vitals",
-    "POST /api/p2p/signal",
     "POST /api/mcp", // MCP 协议端点，自有鉴权
     "POST /api/users/sync", // handler 内 owner 绑定
     // 只读/计算：不落用户域数据
     "POST /api/search",
-    "POST /api/rank/federated",
-    "POST /api/design/harmony",
-    "POST /api/speculation/rules",
     "POST /api/sites/batch-classify",
     "POST /api/sites/cluster",
     "POST /api/plugins/validate",
     "POST /api/plugins/check-urls",
     "POST /api/plugins/diff",
     "POST /api/sites/:id/visual",
-    "POST /api/sites/:id/video-demo",
     "POST /api/sites/:id/price/scrape", // 只抓取回候选，绝不自动写库
     // AI 用量面：身份+配额治理，写的是用量/缓存而非用户域数据
     "POST /api/ai/chat",
@@ -206,7 +190,6 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     ["POST", "/api/public-pages", {}],
     ["POST", "/api/scenes/submissions", {}],
     ["POST", "/api/scenes/generate", { query: "p03 场景", save: true }],
-    ["POST", "/api/tools/synthesize", {}],
   ];
   for (const [method, url, payload] of probes) {
     it(`handler 守卫实测：${method} ${url} 只读令牌 403`, async () => {
@@ -216,53 +199,3 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
   }
 });
 
-describe("P0-3：POST /api/news sourceUrl 协议校验与审计", () => {
-  it("javascript: 链接 → 400 且不落库", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/news",
-      headers: bearer(writeToken),
-      payload: { title: "P0-3 伪协议快讯", sourceUrl: "javascript:alert(1)" },
-    });
-    expect(res.statusCode).toBe(400);
-    const rows = await ctx.repo.raw("SELECT COUNT(*) AS c FROM news_items WHERE title = ?", ["P0-3 伪协议快讯"]);
-    expect(Number(rows[0]?.c ?? 0)).toBe(0);
-  });
-
-  it("data: 链接 → 400", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/news",
-      headers: bearer(writeToken),
-      payload: { title: "P0-3 data 协议快讯", sourceUrl: "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==" },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it("合法 https 投稿 → 201，审计日志记提交者", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/news",
-      headers: bearer(writeToken),
-      payload: { title: "P0-3 审计快讯", sourceUrl: "https://example.com/news/2" },
-    });
-    expect(res.statusCode).toBe(201);
-    const item = (res.json() as { item: { id: string } }).item;
-    const audits = await ctx.repo.raw(
-      "SELECT actor, action FROM audit_logs WHERE action = 'news.submit' AND target = ?",
-      [item.id],
-    );
-    expect(audits.length).toBe(1);
-    expect(String(audits[0]?.actor)).toBe(OWNER);
-  });
-
-  it("只读令牌投稿 → 403（门禁先于协议校验）", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/news",
-      headers: bearer(readToken),
-      payload: { title: "P0-3 只读投稿", sourceUrl: "javascript:alert(1)" },
-    });
-    expect(res.statusCode).toBe(403);
-  });
-});

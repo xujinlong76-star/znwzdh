@@ -406,76 +406,7 @@ export const EvaluateDeveloperIntentInput = z.object({
   input: z.string().describe("开发者输入的原始技术文本（如 Cron 表达式、JWT Token、Curl 命令、十六进制颜色、时间戳、JSON 字符串、Base64 或数学算式）"),
 });
 
-export const AnalyzeColorHarmonyInput = z.object({
-  palette: z.array(z.string()).min(1).describe("调色板 HEX 颜色数组，例如 ['#0f172a', '#3b82f6', '#10b981']"),
-  foreground: z.string().default("#ffffff").describe("文本/前景 HEX 颜色，默认 #ffffff"),
-  background: z.string().default("#0f172a").describe("页面/背景 HEX 颜色，默认 #0f172a"),
-});
 
-export const GetFederatedRecommendationsInput = z.object({
-  localVector: z.array(z.number()).describe("本地私有偏好向量"),
-  globalVector: z.array(z.number()).optional().describe("脱敏全局偏好趋势向量（可选）"),
-  candidates: z.array(z.object({
-    id: z.string(),
-    name: z.string(),
-    featureVector: z.array(z.number()),
-  })).min(1).describe("候选推荐项列表"),
-  personalWeight: z.number().min(0).max(1).default(0.6).describe("私有偏好权重占比 (0.0 ~ 1.0)"),
-  privatize: z.boolean().default(false).describe("是否对偏好向量进行 Laplace 差分隐私加噪"),
-  epsilon: z.number().positive().default(1.0).describe("差分隐私预算 epsilon"),
-});
-
-export const CompileSpeculationRulesInput = z.object({
-  candidates: z.array(z.object({
-    url: z.string().describe("推测目标 URL"),
-    confidence: z.number().min(0).max(1).describe("意图置信度 (0.0 ~ 1.0)"),
-    predictedArrivalMs: z.number().nonnegative().describe("预计抵达耗时 (ms)"),
-  })).min(1).describe("推测预加载候选列表"),
-  prerenderConfidenceThreshold: z.number().min(0).max(1).default(0.82).describe("触发 Prerender 最小置信度阈值"),
-  prefetchConfidenceThreshold: z.number().min(0).max(1).default(0.45).describe("触发 Prefetch 最小置信度阈值"),
-  maxPrerenderCount: z.number().int().min(1).max(5).default(2).describe("允许最大预渲染数"),
-  maxPrefetchCount: z.number().int().min(1).max(10).default(5).describe("允许最大预取数"),
-});
-
-export const SynthesizeAgentToolInput = z.object({
-  kind: z.enum(["rest", "site_search", "openapi"]).default("rest").describe("合成源类型：rest (单端点), site_search (站点站内检索), openapi (OpenAPI 3.0 规范)"),
-  restSpec: z.object({
-    name: z.string(),
-    description: z.string(),
-    url: z.string(),
-    method: z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]).default("GET"),
-    headers: z.record(z.string(), z.string()).optional(),
-    parameters: z.array(z.object({
-      name: z.string(),
-      type: z.enum(["string", "number", "boolean"]),
-      description: z.string().optional(),
-      required: z.boolean().optional(),
-      in: z.enum(["query", "path", "body", "header"]),
-      default: z.union([z.string(), z.number(), z.boolean()]).optional(),
-    })).optional(),
-    bodyType: z.enum(["json", "form"]).optional(),
-  }).optional().describe("REST 单端点参数规格（kind=rest 时生效）"),
-  siteSearchSpec: z.object({
-    siteId: z.string(),
-    siteName: z.string(),
-    searchUrlTemplate: z.string().optional(),
-    apiEndpoint: z.string().optional(),
-    category: z.string().optional(),
-  }).optional().describe("站点站内检索动作规格（kind=site_search 时生效）"),
-  openApiSpec: z.record(z.string(), z.unknown()).optional().describe("OpenAPI 规范 JSON（kind=openapi 时生效）"),
-});
-
-export const ExchangeP2pMeshInput = z.object({
-  nodeId: z.string().describe("当前节点的唯一身份 ID (如 peer_xxx)"),
-  message: z.object({
-    type: z.enum(["HELLO", "SYNC_REQUEST", "DELTA_BATCH", "ACK", "HEARTBEAT"]),
-    senderId: z.string(),
-    targetId: z.string().optional(),
-    seq: z.number().int().nonnegative(),
-    timestamp: z.number().int().positive(),
-    payload: z.unknown(),
-  }).describe("传入的 P2P 网格报文"),
-});
 
 
 /* ------------------------------------------------------------------ *
@@ -518,11 +449,6 @@ export const MCP_INPUT_SCHEMAS: Record<string, ZodSchemaLike> = {
   cluster_sites: ClusterSitesInput,
   sync_crdt_operations: SyncCrdtOperationsInput,
   evaluate_developer_intent: EvaluateDeveloperIntentInput,
-  analyze_color_harmony: AnalyzeColorHarmonyInput,
-  get_federated_recommendations: GetFederatedRecommendationsInput,
-  compile_speculation_rules: CompileSpeculationRulesInput,
-  synthesize_agent_tool: SynthesizeAgentToolInput,
-  exchange_p2p_mesh: ExchangeP2pMeshInput,
   get_alternatives: GetAlternativesInput,
   resolve_wayback: ResolveWaybackInput,
 };
@@ -791,17 +717,12 @@ export const REST_SCHEMA_BINDINGS: Record<string, { schema: ZodSchemaLike; in: "
   "POST /api/search": { schema: SearchSitesInput, in: "body" },
   "GET /api/search": { schema: SearchSitesInput, in: "query" },
   "POST /api/crdt/sync": { schema: SyncCrdtOperationsInput, in: "body" },
-  "POST /api/design/harmony": { schema: AnalyzeColorHarmonyInput, in: "body" },
-  "POST /api/speculation/rules": { schema: CompileSpeculationRulesInput, in: "body" },
-  "POST /api/rank/federated": { schema: GetFederatedRecommendationsInput, in: "body" },
   "POST /api/graph/path": { schema: FindTechPathInput, in: "body" },
   "POST /api/graph/compatibility": { schema: AnalyzeStackCompatibilityInput, in: "body" },
   "POST /api/sites/cluster": { schema: ClusterSitesInput, in: "body" },
   "POST /api/comparisons": { schema: CompareTechnologiesInput, in: "body" },
   "GET /api/compare": { schema: CompareSitesInput, in: "query" },
   "POST /api/recipes": { schema: GetArchitectureRecipeInput, in: "body" },
-  "POST /api/tools/synthesize": { schema: SynthesizeAgentToolInput, in: "body" },
-  "POST /api/p2p/signal": { schema: ExchangeP2pMeshInput, in: "body" },
   "POST /api/jobs": { schema: RunJobInput, in: "body" },
   "POST /api/sites/heal": { schema: HealBrokenSiteInput, in: "body" },
   "POST /api/sites/alternatives": { schema: GetAlternativesInput, in: "body" },
@@ -1021,31 +942,6 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
     name: "evaluate_developer_intent",
     description: "原地推测并计算开发者输入的技术意图（秒级解析 JWT、Cron 人类语言翻译、Curl 语法转 Fetch 代码、时间戳/颜色/Base64/JSON 实时转换），0 外部网络耗时。",
     scope: "read", inputSchema: EvaluateDeveloperIntentInput, mutating: false,
-  },
-  {
-    name: "analyze_color_harmony",
-    description: "分析 UI 调色板的美学和谐度、WCAG 2.1 对比度评级 (AAA/AA/Fail)、视觉情绪风格与改进建议。",
-    scope: "read", inputSchema: AnalyzeColorHarmonyInput, mutating: false,
-  },
-  {
-    name: "get_federated_recommendations",
-    description: "基于客户端本地差分隐私 (LDP Laplace) 与群体脱敏趋势向量的协同排序推荐引擎。",
-    scope: "read", inputSchema: GetFederatedRecommendationsInput, mutating: false,
-  },
-  {
-    name: "compile_speculation_rules",
-    description: "根据意图轨迹预测置信度与抵达耗时，编译原生 W3C Speculation Rules 预渲染与预取规则负载及 HTML 脚本标签。",
-    scope: "read", inputSchema: CompileSpeculationRulesInput, mutating: false,
-  },
-  {
-    name: "synthesize_agent_tool",
-    description: "动态将外部 REST 端点、站点检索动作或 OpenAPI 规范合成为具备 SSRF 防护的 WebMCP 智能体工具。",
-    scope: "read", inputSchema: SynthesizeAgentToolInput, mutating: false,
-  },
-  {
-    name: "exchange_p2p_mesh",
-    description: "通过无中心 WebRTC / DataChannel 网格消息协议交换多端书签 CRDT 增量并实现因果收敛。",
-    scope: "read", inputSchema: ExchangeP2pMeshInput, mutating: false,
   },
   {
     name: "get_alternatives",

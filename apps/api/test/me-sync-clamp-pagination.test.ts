@@ -49,7 +49,7 @@ type SyncBody = {
   version: number;
   hasMore?: boolean;
   nextCursor?: string | null;
-  items: Array<{ siteId?: string; key?: string; examId?: string; updatedAt: number; deletedAt?: number | null }>;
+  items: Array<{ siteId?: string; key?: string; updatedAt: number; deletedAt?: number | null }>;
 };
 
 async function sync(url: string, payload: Record<string, unknown>) {
@@ -129,7 +129,7 @@ describe("POST /api/me/*/sync 3c/3d", () => {
     expect(bad.statusCode).toBe(400);
   });
 
-  it("追剧/考试：clampedOps 与分页字段同口径", async () => {
+  it("追剧：clampedOps 与分页字段同口径", async () => {
     const now = Date.now();
     const watch = await sync("/api/me/watchlist/sync", {
       ops: [{ op: "add", key: "p::剧", title: "剧", platformSiteId: "p", at: now + 365 * DAY, createdAt: now + 365 * DAY }],
@@ -142,18 +142,6 @@ describe("POST /api/me/*/sync 3c/3d", () => {
     expect(watchBody.hasMore).toBe(false);
     expect(watchBody.items[0]?.updatedAt).toBeLessThanOrEqual(Date.now() + FIVE_MIN);
 
-    const exam = await sync("/api/me/exams/sync", {
-      ops: [{ op: "follow", examId: "exam-a", checked: [], at: now + 365 * DAY }],
-      since: 0,
-      limit: 5,
-    });
-    expect(exam.statusCode).toBe(200);
-    const examBody = exam.json() as SyncBody;
-    expect(examBody.clampedOps).toBeGreaterThanOrEqual(1);
-    expect(examBody.items[0]?.updatedAt).toBeLessThanOrEqual(Date.now() + FIVE_MIN);
-
-    const badExam = await sync("/api/me/exams/sync", { ops: [], since: 0, limit: 5, cursor: "%%%" });
-    expect(badExam.statusCode).toBe(400);
   });
 
   it("追剧：无效游标回 400，limit 分页续拉完整且版本只报本页进度", async () => {
@@ -189,31 +177,4 @@ describe("POST /api/me/*/sync 3c/3d", () => {
     expect(firstVersion).toBeDefined();
   });
 
-  it("考试：limit 分页续拉完整，末页 hasMore=false", async () => {
-    const now = Date.now();
-    const ops = Array.from({ length: 9 }, (_, i) => ({
-      op: "follow",
-      examId: `exam-page-${i}`,
-      checked: [],
-      at: now - i * 1000,
-    }));
-    const seed = await sync("/api/me/exams/sync", { ops, since: 0 });
-    expect(seed.statusCode).toBe(200);
-
-    const seen = new Set<string>();
-    let cursor: string | undefined;
-    let guard = 0;
-    let lastHasMore = true;
-    do {
-      const res = await sync("/api/me/exams/sync", { ops: [], since: 0, limit: 4, cursor });
-      expect(res.statusCode).toBe(200);
-      const body = res.json() as SyncBody;
-      for (const item of body.items) if (item.examId) seen.add(item.examId);
-      lastHasMore = body.hasMore ?? false;
-      cursor = body.hasMore ? (body.nextCursor ?? undefined) : undefined;
-      guard += 1;
-    } while (cursor && guard < 10);
-    expect(seen.size).toBeGreaterThanOrEqual(9);
-    expect(lastHasMore).toBe(false);
   });
-});

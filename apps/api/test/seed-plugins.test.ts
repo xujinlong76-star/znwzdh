@@ -18,10 +18,9 @@
  *   5. 主题：包含完整色板 token 与圆角，而非只改一两个变量；
  *   6. 工作台预设：组件类型必须存在于前端注册表，且 col/rowSpan 落在该组件的
  *      min/max 区间内（此处内联一份注册表单，前端改名时这里会红，提醒同步）；
- *   7. 组合包：成员 slug 必须在种子内存在、已上架、且 kind 与真实清单一致；
- *   8. 组合包描述与实际成员一致（2026-11-16 Q-1～Q-15）：描述不得再宣称
- *      2026-11-15 已卸载的 34 个网址包成员，描述里的成员数 / !前缀总数 /
- *      主题套数必须与 seed 实际成员实算一致；
+ *   7. 组合包已整删（2026-12-11 无用功能 #43）：种子注册表不再含 bundle，
+ *      原成员真实性与描述一致性用例随 15 个组合包退役，改为退役守卫
+ *      （注册表出现 bundle 即红；存量安装迁移由 seed-retirements 守门）；
  *   9. 搜索引擎收录 URL（2026-11-16 Q-16～Q-19）：已证实失效的旧检索 URL
  *      不得回流，全部收录 URL 为 https 且含 {q} 占位。
  */
@@ -35,7 +34,6 @@ import {
   resolveRegistryLeaf,
   validateAndCleanPluginManifest,
   type PluginManifest,
-  type BundlePayload,
   type SearchPackPayload,
   type SitePackPayload,
   type ThemePayload,
@@ -56,23 +54,19 @@ const PROFESSIONAL_SEARCH_PACK = { minEngines: 36 }
 const PROFESSIONAL_THEME = { minTokens: 20 }
 /** 商用级工作台预设的下限（看板数 / 每看板模块数） */
 const PROFESSIONAL_PRESET = { minBoards: 4, minWidgetsPerBoard: 5 }
-/** 商用级组合包的成员数下限（一站式起步包；2026-11-15 卸载后组合包只剩 search-pack / theme 成员，最小包 3 个成员，棘轮定格 3） */
-const PROFESSIONAL_BUNDLE = { minItems: 3 }
 
 /**
- * 市场整体规模下限（2026-11-15 卸载后重定格）。
+ * 市场整体规模下限（2026-12-11 组合包整删后重定格）。
  *
- * 2026-11-13 用户决定缩回精选站：34 个网址包卸载后市场不再按「大型导航站」
- * 的宽度算。数值按当前实测略降留余量（实测：网址包 0 个 / 包内站点 0 /
- * 插件 42 / 搜索包 5 / 主题 14 / 预设 8 / 组合包 15），作为棘轮——
- * 只允许往上加，往下掉即红灯。
+ * 15 个组合包退役后种子只剩搜索包/主题/预设三类。数值按当前实测略降
+ * 留余量（实测：插件 27 / 搜索包 5 / 主题 14 / 预设 8 / 组合包 0），
+ * 作为棘轮——只允许往上加，往下掉即红灯；组合包为退役守卫（恒 0）。
  */
 const MARKET_SCALE = {
-  minTotalPlugins: 40,
+  minTotalPlugins: 25,
   minSearchPacks: 3,
   minThemes: 9,
   minPresets: 6,
-  minBundles: 12,
 }
 
 /**
@@ -156,16 +150,16 @@ describe("插件市场种子数据：契约校验与元数据", () => {
     }
   })
 
-  it("精选种子（R2A-2）：6 个真实已上架插件带 featured 标志，rank 1-6 唯一且有序", () => {
+  it("精选种子（R2A-2）：4 个真实已上架插件带 featured 标志，rank 1-4 唯一且有序", () => {
     // 第一屏精选区与热门标签曾是死入口（featured=true 恒为 0）：精选必须由
     // 真实已上架的种子插件承担，rank 决定展示顺序，删/改这里会直接红。
+    // 2026-12-11 组合包整删：原 rank 5/6 的两个组合包随之退役，精选区
+    // 由剩余 4 个真实插件承担（rank 1-4 不重排）。
     const expected: [string, number][] = [
       ["dev-search-arsenal", 1],
       ["code-and-package-search-pack", 2],
       ["dracula-dark", 3],
       ["devops-workbench", 4],
-      ["geek-starter-bundle", 5],
-      ["ai-power-bundle", 6],
     ]
     const defs = seedPluginDefs()
     const featured = defs.filter((d) => d.featured === true)
@@ -299,39 +293,14 @@ describe("工作台预设：组件类型与跨度必须可在前端落地", () =
   })
 })
 
-describe("组合包：成员必须真实存在、已上架、类型一致", () => {
-  it("组合包声明的成员不得被校验器静默丢弃", () => {
-    // 真实盲区：BundleItemKind 只允许 site-pack / search-pack / theme，
-    // 误写 workspace-preset 时校验器只是 continue 丢弃该成员，清单依旧 ok，
-    // 结果「声明 12 个、装完只有 11 个」。这里以声明数为硬口径，逼出静默丢项。
-    const validated = new Map(collectValidated().items.map((i) => [i.slug, i]))
-    for (const def of seedPluginDefs()) {
-      const raw = def.manifest as { kind?: string; payload?: { items?: Array<{ slug: string; kind: string }> } }
-      if (raw.kind !== "bundle") continue
-      const declared = raw.payload?.items ?? []
-      const stored = ((validated.get(def.slug)?.manifest.payload as BundlePayload | undefined)?.items ?? [])
-      expect(
-        stored.length,
-        `${def.slug} 声明 ${declared.length} 个成员，校验后仅剩 ${stored.length} 个；成员类型只允许 site-pack / search-pack / theme`,
-      ).toBe(declared.length)
-    }
-  })
-
-
-  it("组合包不出现悬空引用（成员缺斤少两曾是真实事故）", () => {
-    const { items } = collectValidated()
-    const bySlug = new Map(items.map((i) => [i.slug, i]))
-    for (const item of items.filter((i) => i.manifest.kind === "bundle")) {
-      const payload = item.manifest.payload as BundlePayload
-      expect(payload.items.length, `${item.slug} 组合包成员不足 ${PROFESSIONAL_BUNDLE.minItems} 个，不成「一站式起步包」`).toBeGreaterThanOrEqual(PROFESSIONAL_BUNDLE.minItems)
-      for (const member of payload.items) {
-        const target = bySlug.get(member.slug)
-        expect(target, `${item.slug} 引用了不存在的成员插件：${member.slug}`).toBeTruthy()
-        if (!target) continue
-        expect(target.status, `${item.slug} 成员 ${member.slug} 尚未上架，组合包无法安装`).toBe("published")
-        expect(target.manifest.kind, `${item.slug} 成员 ${member.slug} 的 kind 标注不一致`).toBe(member.kind)
-      }
-    }
+describe("组合包已整删：种子注册表不再含 bundle（2026-12-11 无用功能 #43）", () => {
+  // 15 个种子组合包退役：原「成员真实存在/已上架/类型一致」与「描述与
+  // 实际成员一致」用例的人口已不存在，空跑只会静默通过，故按网址包
+  // 退役先例改为退役守卫——注册表出现 bundle 即红。存量库的组合包行
+  // 与用户安装记录由 seed-retirements.ts 在种子同步时迁移处置。
+  it("注册表里没有 bundle：15 个组合包已删干净", () => {
+    const bundles = collectValidated().items.filter((i) => i.manifest.kind === "bundle")
+    expect(bundles).toHaveLength(0)
   })
 })
 
@@ -347,7 +316,7 @@ describe("市场规模：卸载后精选种子的宽度", () => {
     expect(byKind("search-pack").length, "搜索引擎包数量不足").toBeGreaterThanOrEqual(MARKET_SCALE.minSearchPacks)
     expect(byKind("theme").length, "主题数量不足").toBeGreaterThanOrEqual(MARKET_SCALE.minThemes)
     expect(byKind("workspace-preset").length, "工作台预设数量不足").toBeGreaterThanOrEqual(MARKET_SCALE.minPresets)
-    expect(byKind("bundle").length, "组合包数量不足").toBeGreaterThanOrEqual(MARKET_SCALE.minBundles)
+    expect(byKind("bundle").length, "组合包已于 2026-12-11 整删，种子注册表不应再出现 bundle").toBe(0)
   })
 
   // 2026-11-17 C 批改写（原断言「!前缀全局唯一」）：同一服务跨包统一为同一规范前缀
@@ -429,84 +398,6 @@ describe("市场规模：卸载后精选种子的宽度", () => {
   })
 })
 
-describe("组合包描述与实际成员一致（2026-11-16 Q-1～Q-15）", () => {
-  // 2026-11-15 卸载 34 个网址包后，15 个组合包的描述仍宣称已被卸载的
-  // 网址包成员（“前端武器库”“设计师灵感导航”“AI 与大模型工具包”等），
-  // 描述承诺数百站点、成员清单里却是 0 个站点。以下两条是描述守卫：
-  // 描述只许写真实成员（搜索包 + 主题），数字全部按实际成员实算。
-  // 注意：断言按新行为改写（2026-11-16 Q 线重写 15 条描述时立），
-  // 旧描述里“约 400 个专业站点与 50 个 !前缀”等数字已证伪，不得恢复。
-  const RETIRED_SITE_PACK_PHRASES = [
-    "网址包",
-    "站点",
-    "前端武器库",
-    "设计师灵感导航",
-    "AI 与大模型工具包",
-    "法律合规全场景包",
-    "宠物与育儿",
-    "医疗健康",
-    "购物电商",
-    "旅行出行",
-    "政务民生",
-    "金融理财",
-    "影音娱乐",
-    "游戏与电竞",
-    "求职招聘",
-    "软件效率工具包",
-    "开发者效率精选",
-    "自媒体运营增长包",
-    "运营营销增长包",
-    "后端与云原生",
-    "学习与自我提升",
-    "办公协作",
-    "新闻资讯",
-    "中文生活综合导航",
-    "AI Agentic 编码包",
-    "MCP 协议与工具库生态包",
-    "开源大模型与本地推理包",
-    "经典 AI 工具库",
-    "130+",
-    "120 个",
-    "400 个",
-  ]
-
-  it("描述不再宣称已被卸载的网址包成员", () => {
-    const { items } = collectValidated()
-    for (const item of items.filter((i) => i.manifest.kind === "bundle")) {
-      for (const phrase of RETIRED_SITE_PACK_PHRASES) {
-        expect(
-          item.manifest.description.includes(phrase),
-          `${item.slug} 描述仍宣称已卸载的网址包成员「${phrase}」：${item.manifest.description}`,
-        ).toBe(false)
-      }
-    }
-  })
-
-  it("描述里的成员数 / !前缀总数 / 主题套数与 seed 实际成员一致", () => {
-    // 数字全部从 seed 实算：成员数 = payload.items 长度；
-    // !前缀总数 = 成员搜索包的引擎数之和；主题套数 = 成员里 kind=theme 的个数。
-    // 描述必须用「共 N 个成员」「M 个 !前缀」「T 套」三处写明实算数字。
-    const { items } = collectValidated()
-    const bySlug = new Map(items.map((i) => [i.slug, i]))
-    for (const item of items.filter((i) => i.manifest.kind === "bundle")) {
-      const payload = item.manifest.payload as BundlePayload
-      const members = payload.items ?? []
-      let totalPrefixes = 0
-      let themeCount = 0
-      for (const member of members) {
-        const target = bySlug.get(member.slug)
-        if (member.kind === "theme") themeCount++
-        if (member.kind === "search-pack" && target) {
-          totalPrefixes += ((target.manifest.payload as SearchPackPayload).engines ?? []).length
-        }
-      }
-      const desc = item.manifest.description
-      expect(desc.includes(`共 ${members.length} 个成员`), `${item.slug} 描述未写明实算成员数（应为 ${members.length} 个）：${desc}`).toBe(true)
-      expect(desc.includes(`${totalPrefixes} 个 !前缀`), `${item.slug} 描述未写明实算 !前缀总数（应为 ${totalPrefixes} 个）：${desc}`).toBe(true)
-      expect(desc.includes(`${themeCount} 套`), `${item.slug} 描述未写明实算主题套数（应为 ${themeCount} 套）：${desc}`).toBe(true)
-    }
-  })
-})
 
 describe("搜索引擎收录 URL：死链不得回流（2026-11-16 Q-16～Q-19）", () => {
   // 2026-11-16 逐个实测结论（curl + 目标站自身证据），2026-11-17 C 批按真机验证更新：
@@ -621,7 +512,6 @@ describe("专题胶囊：带 q 的胶囊必须在种子数据上命中（死入�
     { id: "search", title: "🔍 快捷直达引擎", kind: "search-pack" },
     { id: "devops", title: "📊 生产力工作台", kind: "workspace-preset" },
     { id: "theme", title: "🎨 赛博与暗黑美学", kind: "theme" },
-    { id: "bundle", title: "🧩 精选组合包", kind: "bundle" },
   ] as const
 
   function countQHits(q: string): { hits: number; slugs: string[] } {

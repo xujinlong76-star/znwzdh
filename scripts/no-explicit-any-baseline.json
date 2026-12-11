@@ -9,14 +9,13 @@
     "packages/mcp/src",
     "packages/store/src"
   ],
-  "total": 367,
+  "total": 366,
   "files": {
     "apps/api/src/ai-plugin-auditor.ts": 2,
     "apps/api/src/baseline.ts": 2,
     "apps/api/src/context.ts": 1,
     "apps/api/src/plugin-tap-sync.ts": 1,
     "apps/api/src/plugins-search.ts": 1,
-    "apps/api/src/routes/agents.ts": 1,
     "apps/api/src/routes/ai-config.ts": 2,
     "apps/api/src/routes/backup.ts": 2,
     "apps/api/src/routes/graph.ts": 7,

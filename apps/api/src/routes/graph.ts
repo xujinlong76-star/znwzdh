@@ -182,7 +182,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const categoryMap = new Map<string, string>();
       for (const cat of categories) {
         const catNodeId = `cat_${cat.id}`;
-        const catTitle = (cat as any).title || (cat as any).name || cat.id;
+        const catTitle = cat.title || cat.id;
         categoryMap.set(cat.id, catTitle);
         if (!nodeIds.has(catNodeId)) {
           nodeIds.add(catNodeId);
@@ -305,7 +305,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const sites = await ctx.repo.listSiteDuplicateInputs(1000);
       const categories = await ctx.repo.listCategories();
       const catMap = new Map<string, string>(
-        categories.map((c) => [c.id, (c as any).title || (c as any).name || c.id])
+        categories.map((c) => [c.id, c.title || c.id])
       );
 
       const { pairs: rawPairs, truncated } = analyzeDuplicates(sites, catMap);

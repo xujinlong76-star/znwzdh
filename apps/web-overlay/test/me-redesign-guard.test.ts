@@ -97,12 +97,13 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(panel).toContain('grid-cols-2 gap-2.5 sm:grid-cols-3')
     expect(panel).toContain('筛选徽章状态')
 
-    const heatmap = read('src/components/growth/growth-heatmap.tsx')
-    // 2026-11-21 移动端横滚：16 周格子需保可点尺寸，窄屏不再 w-full 压缩
-    expect(heatmap).toContain('grid-flow-col grid-rows-7 gap-1')
-    expect(heatmap).toContain('max-sm:min-w-[340px]')
+    // 深扫轮二（2026-12-10）：growth-heatmap.tsx 已被 TodayAndTasksView
+    // 热力区取代且零引用，断言改指现行实现，死组件已删除。
+    const heatmap = read('src/components/growth/TodayAndTasksView.tsx')
+    expect(heatmap).toContain('data-testid="heatmap-weeks-toggle"')
+    expect(heatmap).toContain('grid grid-cols-7 gap-1.5')
     expect(heatmap).toContain('近 4 周活跃日历')
-    expect(heatmap).toContain('展开近 16 周')
+    expect(heatmap).toContain('近 16 周活跃日历')
   })
 
   it('U-372：/me 成长横幅 Lv/XP 旁挂「本机」角标，成长只存本机不冒充云端同步', () => {

@@ -339,7 +339,7 @@ export async function syncSeedCollections(
         slug: col.slug,
         title: col.title,
         description: col.description,
-        kind: (col.kind as any) ?? "topic",
+        kind: col.kind === "geo" || col.kind === "roadmap" ? col.kind : "topic",
         sites: resolvedSites,
         sort: idx,
       });

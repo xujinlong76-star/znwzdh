@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import {
+  isVersionConflict,
+  loadNavigationForWrite,
+  navigationConflictResponse,
+  navigationDegradedResponse,
+  saveNavigation,
+} from '@/lib/navigation-write'
 import type { NavigationData } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -18,7 +25,9 @@ async function move(request: Request, args: { params: Promise<{ id: string }> },
       return new Response(authCheck.error, { status: authCheck.status })
     }
     const { id } = await args.params
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
     if (!Array.isArray(data.navigationItems)) {
       return NextResponse.json({ error: '无效的导航数据' }, { status: 500 })
     }
@@ -33,14 +42,10 @@ async function move(request: Request, args: { params: Promise<{ id: string }> },
     const [moved] = updated.splice(index, 1)
     updated.splice(to === 'top' ? 0 : updated.length, 0, moved)
     data.navigationItems = updated
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify(data, null, 2),
-      `${to === 'top' ? '置顶' : '置底'}导航项 ${id} - ${new Date().toISOString()}`,
-      authCheck.githubToken || undefined,
-    )
+    await saveNavigation(data, loaded.version, authCheck.githubToken || undefined)
     return NextResponse.json(updated, { status: 200 })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('移动导航项失败:', error)
     return NextResponse.json({ error: '移动导航项失败', details: (error as Error).message }, { status: 500 })
   }

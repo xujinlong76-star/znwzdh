@@ -32,6 +32,10 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/lib/github', () => ({
   commitFile: vi.fn(async () => undefined),
   getFileContent: vi.fn(async () => ({ navigationItems: [] })),
+  // D-02 后写路径先新鲜读确认未降级：mock 须提供非降级读与版本
+  getFileContentWithStatus: vi.fn(async () => ({ data: { navigationItems: [] }, degraded: false })),
+  getFileContentFreshWithStatus: vi.fn(async () => ({ data: { navigationItems: [] }, degraded: false })),
+  getStorageVersion: vi.fn(async () => 1),
 }))
 
 import { POST } from '../src/app/api/navigation/route'

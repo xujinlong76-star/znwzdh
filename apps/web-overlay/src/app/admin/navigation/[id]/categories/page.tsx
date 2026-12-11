@@ -22,6 +22,7 @@ import {
   ChevronsDown
 } from 'lucide-react'
 import { NavigationItem, NavigationCategory } from '@/types/navigation'
+import { loadNavigationTree, saveNavigationTree } from '@/lib/navigation-client'
 import {
   Dialog,
   DialogContent,
@@ -304,20 +305,13 @@ export default function CategoriesPage() {
 
     setIsMovingSubCategory(true)
     try {
-      // 取完整树,移动后整体保存
-      const res = await fetch('/api/navigation')
-      if (!res.ok) throw new Error('Failed to fetch')
-      const data = await res.json()
-      const items = (data.navigationItems ?? []) as NavigationItem[]
+      // 取完整树,移动后整体保存（带版本乐观并发，D-02）
+      const loaded = await loadNavigationTree()
+      const items = (loaded.data.navigationItems ?? []) as NavigationItem[]
 
       const updated = moveSubCategory(items, movingSubCategory.id, moveTargetNavId)
 
-      const saveRes = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ navigationItems: updated }),
-      })
-      if (!saveRes.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updated }, loaded.version)
 
       toast({
         title: "成功",

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { loadNavigationTree, saveNavigationTree } from '@/lib/navigation-client'
 import { safeHref } from '@/lib/safe-url'
 import {
   buildSiteCategoryIndex, buildSiteHaystacks, filterSitesByIndex, siteCategoryInfo, type SiteCategoryLike
@@ -59,6 +60,8 @@ export default function SiteListPage() {
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false)
   const lastFetchedAddUrl = useRef<string>('')
   const lastFetchedEditUrl = useRef<string>('')
+  // 整包写乐观并发版本：load 时捕获，save 时回传（D-02）
+  const navVersionRef = useRef<number | null>(null)
   const [newSite, setNewSite] = useState({
     name: '',
     url: '',
@@ -124,9 +127,10 @@ export default function SiteListPage() {
   const fetchSites = async () => {
     if (!isInitialLoading) setIsLoading(true);
     try {
-      const response = await fetch('/api/navigation');
-      if (!response.ok) throw new Error('Failed to fetch');
-      const data = await response.json();
+      const loaded = await loadNavigationTree();
+      navVersionRef.current = loaded.version;
+      // 本页 Category 是导航项的本地投影类型，与 NavigationData 同构
+      const data = loaded.data as unknown as { navigationItems: Category[] };
 
       // Store navigation data for category selection
       setNavigationData(data.navigationItems);
@@ -347,17 +351,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -404,13 +398,7 @@ export default function SiteListPage() {
         })
       }
 
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ navigationItems: updated }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updated }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -490,17 +478,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -654,17 +632,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -791,17 +759,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",

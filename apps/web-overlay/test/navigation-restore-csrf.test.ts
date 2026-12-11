@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   verifyAdminSession: vi.fn(),
   getFileContent: vi.fn(),
   commitFile: vi.fn(),
+  // D-02 后恢复路径走带状态读 + 版本写，mock 须提供非降级读与版本
+  getFileContentWithStatus: vi.fn(),
+  getFileContentFreshWithStatus: vi.fn(),
+  getStorageVersion: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -23,6 +27,9 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/github", () => ({
   getFileContent: mocks.getFileContent,
   commitFile: mocks.commitFile,
+  getFileContentWithStatus: mocks.getFileContentWithStatus,
+  getFileContentFreshWithStatus: mocks.getFileContentFreshWithStatus,
+  getStorageVersion: mocks.getStorageVersion,
 }));
 
 type RestoreRoute = typeof import("../src/app/api/navigation/restore/route");
@@ -52,6 +59,9 @@ beforeEach(async () => {
   mocks.verifyAdminSession.mockReset().mockResolvedValue(adminOk());
   mocks.getFileContent.mockReset().mockResolvedValue({ navigationItems: [{ id: "a" }] });
   mocks.commitFile.mockReset().mockResolvedValue(undefined);
+  mocks.getFileContentWithStatus.mockReset().mockResolvedValue({ data: { navigationItems: [{ id: "a" }] }, degraded: false });
+  mocks.getFileContentFreshWithStatus.mockReset().mockResolvedValue({ data: { navigationItems: [{ id: "a" }] }, degraded: false });
+  mocks.getStorageVersion.mockReset().mockResolvedValue(1);
   // 注意：这里不能 vi.resetModules()——token 存储是模块级单例，测试与路由必须
   // 共享同一份 csrf-token 模块实例（见 hub-csrf.test.ts 的说明）；reset 会让
   // 路由与测试各持一份存储，签发的 token 永远验不过。

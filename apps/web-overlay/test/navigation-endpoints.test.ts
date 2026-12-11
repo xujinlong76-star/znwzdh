@@ -26,8 +26,10 @@ describe('管理端导航端点落地（2026-11-25 修复 404 死按钮）', () 
     } else {
       expect(src).toContain('export async function POST')
       expect(src).toContain('verifyAdminSession')
-      expect(src).toContain('getFileContent')
-      expect(src).toContain('commitFile')
+      // D-02 后读写走 navigation-write 守卫（降级拒绝+乐观并发），
+      // 不再直连 getFileContent/commitFile；断言随新写链改写。
+      expect(src).toContain('loadNavigationForWrite')
+      expect(src).toContain('saveNavigation')
     }
   })
 

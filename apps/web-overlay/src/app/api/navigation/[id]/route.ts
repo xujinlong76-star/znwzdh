@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import {
+  isVersionConflict,
+  loadNavigationForWrite,
+  navigationConflictResponse,
+  navigationDegradedResponse,
+  saveNavigation,
+} from '@/lib/navigation-write'
 import type { NavigationData, NavigationItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -14,7 +21,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
     const item = data.navigationItems.find(item => item.id === id)
 
     if (!item) {
@@ -43,7 +52,9 @@ export async function PUT(
     }
 
     const updatedItem: NavigationItem = await request.json()
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
 
     // 确保更新的导航项包含所有必需的字段
     const existingItem = data.navigationItems.find(item => item.id === id)
@@ -64,15 +75,11 @@ export async function PUT(
       item.id === id ? mergedItem : item
     )
 
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify({ navigationItems: updatedItems }, null, 2),
-      'Update navigation item',
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation({ navigationItems: updatedItems }, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json(mergedItem)
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Update error:', error)
     return NextResponse.json({ error: 'Failed to update navigation' }, { status: 500 })
   }
@@ -93,18 +100,16 @@ export async function DELETE(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
     const updatedItems = data.navigationItems.filter(item => item.id !== id)
 
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify({ navigationItems: updatedItems }, null, 2),
-      'Delete navigation item',
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation({ navigationItems: updatedItems }, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Delete error:', error)
     return NextResponse.json({ error: 'Failed to delete navigation' }, { status: 500 })
   }

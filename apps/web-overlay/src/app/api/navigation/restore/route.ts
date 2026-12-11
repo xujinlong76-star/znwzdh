@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import {
+  isVersionConflict,
+  loadNavigationForWrite,
+  navigationConflictResponse,
+  navigationDegradedResponse,
+  saveNavigation,
+} from '@/lib/navigation-write'
+import type { NavigationData } from '@/types/navigation'
 import { canonicalUserId } from '@/lib/me-identity'
 import { checkWriteOrigin, trustedOriginsFromEnv } from '@/lib/hub-proxy'
 import { CSRF_TOKEN_HEADER, consumeCsrfToken } from '@/lib/csrf-token'
@@ -50,9 +58,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 检查默认数据文件是否存在
+    // 检查默认数据文件是否存在（降级读到的默认文档不作恢复源，D-02）
     try {
-      const defaultData = await getFileContent('src/navsphere/content/navigation-default.json')
+      const { data: defaultData, degraded: defaultDegraded } = await getFileContentWithStatus<NavigationData>(
+        'src/navsphere/content/navigation-default.json',
+      )
+      if (defaultDegraded) return navigationDegradedResponse()
 
       // 验证默认数据格式
       if (!defaultData || typeof defaultData !== 'object' || !(defaultData as { navigationItems?: unknown[] }).navigationItems) {
@@ -65,13 +76,10 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      // 将默认数据写入到navigation.json
-      await commitFile(
-        'src/navsphere/content/navigation.json',
-        JSON.stringify(defaultData, null, 2),
-        'Restore navigation data to default',
-        authCheck.githubToken || undefined
-      )
+      // 将默认数据写入到navigation.json（带当前版本乐观并发）
+      const current = await loadNavigationForWrite()
+      if (!current) return navigationDegradedResponse()
+      await saveNavigation(defaultData, current.version, authCheck.githubToken || undefined)
 
       return NextResponse.json(defaultData)
     } catch (fileError) {
@@ -88,6 +96,7 @@ export async function POST(request: NextRequest) {
       throw fileError
     }
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Failed to restore navigation data:', error)
     return NextResponse.json(
       {

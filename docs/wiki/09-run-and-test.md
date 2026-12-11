@@ -420,7 +420,7 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 
 > 本节由 `node scripts/gen-job-kind-matrix.mjs` 从代码生成，勿手写；校验 `node scripts/gen-job-kind-matrix.mjs --check`。
 > 事实源：`apps/api/src/jobs.ts`（JOB_KINDS / DEFAULT_CRON_SCHEDULES / DEFAULT_SCHEDULES / MANUAL_ONLY_KINDS）与 `apps/web-overlay/src/app/admin/jobs/page.tsx`（KIND_CONFIG）。
-> 生成时点 HEAD `26bd146c1`：JOB_KINDS **29** 项；KIND_CONFIG 真实 kind **26** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **3** 项。
+> 生成时点 HEAD `46b2ee448`：JOB_KINDS **29** 项；KIND_CONFIG 真实 kind **26** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **3** 项。
 > `POST /api/jobs` 的入队 scope 见 `apps/api/src/jobs.ts` 的 `jobEnqueueScope()`（backup_restore / purge_trash 为 admin，data_retention apply:true 提级 admin，其余 write）；MCP `run_job` 一律 admin。
 
 | # | kind | 手动触发入口 | 触发路径 | 调度档位（cron / intervalMs） |

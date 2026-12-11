@@ -77,8 +77,8 @@ export function VideoNetworkSentinel({
             <Wifi className="w-4 h-4 text-primary" />
             <span>QoE 播放体验遥测</span>
           </div>
-          <span className={cn("text-[10px] px-1.5 py-0.5 rounded border font-medium", currentStyle.badge)}>
-            {currentStyle.text}
+          <span className={cn("text-[10px] px-1.5 py-0.5 rounded border font-medium", metrics.sampled ? currentStyle.badge : 'bg-zinc-800/60 text-zinc-400 border-zinc-700/60')}>
+            {metrics.sampled ? currentStyle.text : '暂无样本'}
           </span>
         </div>
 
@@ -87,14 +87,14 @@ export function VideoNetworkSentinel({
           <div className="p-2 rounded bg-zinc-900/60 border border-zinc-800/50 space-y-0.5">
             <span className="text-[10px] text-zinc-400">估算下行带宽</span>
             <div className="font-bold text-zinc-100 text-sm">
-              {metrics.estimatedBandwidthMbps} <span className="text-[10px] font-normal text-zinc-400">Mbps</span>
+              {metrics.estimatedBandwidthMbps !== null ? <>{metrics.estimatedBandwidthMbps} <span className="text-[10px] font-normal text-zinc-400">Mbps</span></> : '—'}
             </div>
           </div>
 
           <div className="p-2 rounded bg-zinc-900/60 border border-zinc-800/50 space-y-0.5">
             <span className="text-[10px] text-zinc-400">首帧缓冲 (TTFB)</span>
             <div className="font-bold text-zinc-100 text-sm">
-              {metrics.ttfbMs} <span className="text-[10px] font-normal text-zinc-400">ms</span>
+              {metrics.ttfbMs !== null ? <>{metrics.ttfbMs} <span className="text-[10px] font-normal text-zinc-400">ms</span></> : '—'}
             </div>
           </div>
 
@@ -134,7 +134,7 @@ export function VideoNetworkSentinel({
         ) : (
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 pt-1 border-t border-zinc-900">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>自适应码率平稳，缓存健康度良好</span>
+            <span>{metrics.sampled ? '自适应码率平稳，缓存健康度良好' : '暂无真实网络样本，播放后开始统计'}</span>
           </div>
         )}
       </PopoverContent>

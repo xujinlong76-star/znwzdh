@@ -133,7 +133,7 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
     const movedMap: Record<string, CategoryItemNode[]> = {}
     const extractMoved = (items: CategoryItemNode[], currentContainerId: string): CategoryItemNode[] =>
       items.filter((item) => {
-        const targetId = siteCategoryOverrides[item.id]
+        const targetId = Object.hasOwn(siteCategoryOverrides, item.id) ? siteCategoryOverrides[item.id] : undefined
         if (targetId && targetId !== currentContainerId) {
           if (!Array.isArray(movedMap[targetId])) movedMap[targetId] = []
           movedMap[targetId]!.push(item)

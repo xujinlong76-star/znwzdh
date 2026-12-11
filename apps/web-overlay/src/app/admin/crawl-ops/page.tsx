@@ -194,7 +194,7 @@ export default function CrawlOperationsPage(){
       <Button variant="outline" size="sm" onClick={()=>void load()} disabled={loading}><RefreshCw className={'mr-2 h-4 w-4 '+(loading?'animate-spin':'')}/>刷新数据</Button>
     </div>
     {error&&<Card className="border-destructive/50"><CardContent className="flex items-center gap-2 py-4 text-sm text-destructive-text"><AlertTriangle className="h-4 w-4"/>{error}</CardContent></Card>}
-    {loading&&!overview?<p className="py-12 text-center text-sm text-muted-foreground">正在读取运营数据…</p>:<>
+    {!overview?<p className="py-12 text-center text-sm text-muted-foreground">{loading?'正在读取运营数据…':'运营数据暂不可用，请稍后重试'}</p>:<>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="采集任务总量" value={tasks.total??0} detail={`待处理 ${tasks.queued??0} · 重试 ${tasks.retry??0} · 执行中 ${tasks.leased??0}`}/>
         <Stat label="已完成任务" value={tasks.done??0} detail={`死信 ${tasks.dead_letter??0} · 人工挂起 ${tasks.hold_for_review??0}`}/>

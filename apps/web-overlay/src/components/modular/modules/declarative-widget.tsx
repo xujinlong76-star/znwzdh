@@ -403,17 +403,33 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
             })}
           </div>
         ) : dataList.length > 0 ? (
-          // status-badge：仅在有数据时才渲染状态断言；无数据时上游 isEmpty 已走空态，
-          // 此处双重门控覆盖未知 layout 落点与取数中（loading）的数据为空态
-          <div className="h-full flex flex-col items-center justify-center space-y-2">
-            <div className="h-10 w-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div className="text-center">
-              <h5 className="text-sm font-semibold text-foreground">系统运行正常</h5>
-              <p className="text-[11px] text-muted-foreground">所有核心中枢与数据流完全就绪</p>
-            </div>
-          </div>
+          // status-badge：状态断言必须有数据源支撑——取 config.status 或数据首项的
+          // status 字段；degraded/maintenance 如实呈现，未知/缺失显中性态，
+          // 绝不因「有数据」就断言运行正常
+          (() => {
+            const payloadStatus = typeof (dataList[0] as { status?: unknown })?.status === 'string'
+              ? ((dataList[0] as { status: string }).status)
+              : undefined
+            const effectiveStatus = config?.status ?? payloadStatus
+            const view = effectiveStatus === 'operational'
+              ? { title: '系统运行正常', desc: '数据源报告状态正常', cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' }
+              : effectiveStatus === 'degraded'
+                ? { title: '系统降级运行', desc: '数据源报告部分功能降级', cls: 'bg-amber-500/10 border-amber-500/20 text-amber-500' }
+                : effectiveStatus === 'maintenance'
+                  ? { title: '系统维护中', desc: '数据源报告正在维护', cls: 'bg-blue-500/10 border-blue-500/20 text-blue-500' }
+                  : { title: '状态未知', desc: '数据源未报告运行状态', cls: 'bg-muted/40 border-border text-muted-foreground' }
+            return (
+              <div className="h-full flex flex-col items-center justify-center space-y-2">
+                <div className={`h-10 w-10 rounded-full border flex items-center justify-center ${view.cls}`}>
+                  {effectiveStatus === 'operational' ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                </div>
+                <div className="text-center">
+                  <h5 className="text-sm font-semibold text-foreground">{view.title}</h5>
+                  <p className="text-[11px] text-muted-foreground">{view.desc}</p>
+                </div>
+              </div>
+            )
+          })()
         ) : (
           // 取数中且无数据：不断言运行正常，也不闪空态，给中性加载态
           <div className="h-full flex items-center justify-center">

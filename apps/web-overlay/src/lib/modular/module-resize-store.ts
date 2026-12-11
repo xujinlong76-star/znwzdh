@@ -210,7 +210,7 @@ export function setModuleWindowSize(
   const effectiveHeight = mergedHeight === defaults.heightPx ? undefined : mergedHeight
 
   if (effectiveCol === undefined && effectiveHeight === undefined) {
-    if (!(moduleId in sharedSizes)) return
+    if (!Object.hasOwn(sharedSizes, moduleId)) return
     const next = { ...sharedSizes }
     delete next[moduleId]
     persistSizes(Object.keys(next).length > 0 ? next : EMPTY_SIZES, persistToDisk)
@@ -240,7 +240,7 @@ export function setModuleWindowSize(
 
 // 重置单个模块的窗口尺寸：删条目并清快照缓存，无该模块时无操作
 export function resetModuleWindowSize(moduleId: string): void {
-  if (!moduleId || !(moduleId in sharedSizes)) return
+  if (!moduleId || !Object.hasOwn(sharedSizes, moduleId)) return
   const next = { ...sharedSizes }
   delete next[moduleId]
   moduleSnapshotCache.delete(moduleId)

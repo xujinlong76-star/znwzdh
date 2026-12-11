@@ -1,19 +1,21 @@
 export interface QoEMetrics {
   videoId: string
   mirrorId: string
-  ttfbMs: number
+  /** 无真实 TTFB 样本时为 null，不编造种子值 */
+  ttfbMs: number | null
   rebufferCount: number
   totalStallDurationMs: number
   watchTimeMs: number
   rebufferRatio: number // 0.0 - 1.0 (stall / total watch)
-  estimatedBandwidthMbps: number
+  /** 无真实带宽样本时为 null，不编造种子样本 */
+  estimatedBandwidthMbps: number | null
   networkType: string
   healthScore: number // 0 - 100
   status: 'excellent' | 'good' | 'degraded' | 'critical'
   /**
-   * 是否收到过真实网络样本（TTFB/带宽/卡顿任一）。播放器目前只喂
-   * recordPlaybackTick（观看时长），TTFB 与带宽仍是出厂种子值——
-   * sampled=false 时 UI 必须标注「初始估算」，不许冒充实时测量。
+   * 是否收到过真实网络样本（TTFB/带宽/卡顿任一）。无样本时 TTFB 与带宽
+   * 为 null、健康分不含 TTFB 罚分，UI 必须显中性「暂无样本」态，
+   * 不许把无样本渲染成「网络极佳」。
    */
   sampled: boolean
 }
@@ -35,12 +37,12 @@ export function createQoETracker(
   videoId: string,
   initialMirrorId: string
 ): QoETracker {
-  let ttfb = 180
+  let ttfb: number | null = null
   let rebufferCount = 0
   let totalStallDurationMs = 0
   let watchTimeMs = 1000
   let currentStallStart: number | null = null
-  const bandwidthSamples: number[] = [12.5] // Default ~12.5 Mbps
+  const bandwidthSamples: number[] = []
 
   let networkType = 'wifi'
   if (typeof navigator !== 'undefined' && 'connection' in navigator) {
@@ -55,7 +57,7 @@ export function createQoETracker(
     const ratio = totalStallDurationMs / Math.max(1000, watchTimeMs)
 
     // Formula: 100 - (stall ratio * 150) - (rebuffer count * 8) - (TTFB / 80)
-    let score = 100 - (ratio * 150) - (rebufferCount * 8) - (Math.min(1000, ttfb) / 80)
+    let score = 100 - (ratio * 150) - (rebufferCount * 8) - (ttfb === null ? 0 : Math.min(1000, ttfb) / 80)
     score = Math.max(10, Math.min(100, Math.round(score)))
 
     let status: QoEMetrics['status'] = 'excellent'
@@ -109,7 +111,7 @@ export function createQoETracker(
     },
     // 返回当前 QoE 指标快照：健康分、卡顿占比、平均带宽与档位
     getMetrics: () => {
-      const avgBw = bandwidthSamples.reduce((a, b) => a + b, 0) / bandwidthSamples.length
+      const avgBw = bandwidthSamples.length > 0 ? bandwidthSamples.reduce((a, b) => a + b, 0) / bandwidthSamples.length : null
       const { score, status } = calculateHealthScore()
       const ratio = totalStallDurationMs / Math.max(1000, watchTimeMs)
 
@@ -121,7 +123,7 @@ export function createQoETracker(
         totalStallDurationMs,
         watchTimeMs,
         rebufferRatio: Number(ratio.toFixed(4)),
-        estimatedBandwidthMbps: Number(avgBw.toFixed(2)),
+        estimatedBandwidthMbps: avgBw === null ? null : Number(avgBw.toFixed(2)),
         networkType,
         healthScore: score,
         status,

@@ -890,9 +890,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   /** 展开开关：收起时删掉该组露出计数，下次展开从首帧量重新渐进 */
   const toggleGroupExpanded = useCallback((key: string) => {
-    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))
+    setExpandedGroups((prev) => ({ ...prev, [key]: !(Object.hasOwn(prev, key) && prev[key]) }))
     setRevealCounts((prev) => {
-      if (!(key in prev)) return prev
+      if (!Object.hasOwn(prev, key)) return prev
       const next = { ...prev }
       delete next[key]
       return next

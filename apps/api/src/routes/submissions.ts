@@ -548,7 +548,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const statusMap: Record<string, string | undefined> = {
       pending: "pending", approved: "active", rejected: "archived", all: undefined,
     };
-    if (!(requested in statusMap)) { return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false }; }
+    if (!Object.hasOwn(statusMap, requested)) { return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false }; }
     const siteStatus = statusMap[requested];
     // 精准按 source=submission 过滤，避免全站站点 >200 时投稿被截断
     const sites = await ctx.repo.listSites({

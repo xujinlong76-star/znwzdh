@@ -1186,13 +1186,14 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
         // 渲染窗口只是视图切片：持久化顺序必须以全量为准。传入的 displayedIds
         // 可能只是折叠窗口（1.2/3.3 实测：7 站子组只剩窗口 4 项），直接写回会
         // 把窗口外的站点永久挤出顺序表；先与已存全量顺序合并后再写回。
+        const storedOrder = (cid: string) => (Array.isArray(prevOrderMap[cid]) ? prevOrderMap[cid] : [])
         const fullSourceOrder = mergeSiteOrderWithStored(
-          prevOrderMap[sourceContainerId] ?? [],
-          sourceDisplayedIds ?? prevOrderMap[sourceContainerId] ?? [],
+          storedOrder(sourceContainerId),
+          sourceDisplayedIds ?? storedOrder(sourceContainerId),
         )
         const fullTargetOrder = mergeSiteOrderWithStored(
-          prevOrderMap[targetContainerId] ?? [],
-          targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? [],
+          storedOrder(targetContainerId),
+          targetDisplayedIds ?? storedOrder(targetContainerId),
         )
 
         // 从源容器排序列表中移除被拖走的卡片

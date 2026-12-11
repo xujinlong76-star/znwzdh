@@ -15,7 +15,7 @@
  * 历史树夹具用 git archive 从真实提交抽取，不手写伪造的「历史」。
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +58,11 @@ function makeTree(fromGitSha?: string): string {
     }
     cpSync(join(STORE_SRC, "migrations"), join(storeDst, "migrations"), { recursive: true });
     cpSync(join(STORE_SRC, "repository/jobs.ts"), join(storeDst, "repository/jobs.ts"));
+    // driver.ts 以模板插值引用 jobs-schema.ts 的建表常量（P14-B 搬移），
+    // 守卫展开插值时要读它；真实树夹具须一并复制。
+    if (existsSync(join(STORE_SRC, "jobs-schema.ts"))) {
+      cpSync(join(STORE_SRC, "jobs-schema.ts"), join(storeDst, "jobs-schema.ts"));
+    }
   }
   cpSync(REAL_EXEMPTIONS, join(dir, "scripts/schema-parity-exemptions.json"));
   return dir;
@@ -107,6 +112,21 @@ describe("check-schema-parity", () => {
     const r = run(tree);
     expect(r.status).toBe(1);
     expect(r.out).toContain("[R3] sites.popularity_pin");
+    expect(r.out).toContain("发现 1 处未豁免差异");
+  });
+
+  it("变异：删插值来源（jobs-schema.ts）DDL_PG 一列 → 红且点名（插值展开真咬合）", () => {
+    const tree = makeTree();
+    const jobsSchemaPath = join(tree, "packages/store/src/jobs-schema.ts");
+    const src = readFileSync(jobsSchemaPath, "utf8");
+    const pgStart = src.indexOf("const JOBS_TABLE_DDL_PG");
+    const mutated = src.slice(0, pgStart)
+      + src.slice(pgStart).replace("  dedupe_key TEXT\n", "", 1);
+    expect(mutated).not.toBe(src);
+    writeFileSync(jobsSchemaPath, mutated);
+    const r = run(tree);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("jobs.dedupe_key");
     expect(r.out).toContain("发现 1 处未豁免差异");
   });
 

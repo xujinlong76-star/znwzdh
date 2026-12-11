@@ -178,7 +178,9 @@ function isSameBrand(target: HubSite, candidate: HubSite): boolean {
 }
 
 // 算站点热度分：访问量对数、趋势分、权重、GitHub 星标，精选与排序靠前再加分
-function popularityScore(site: EnrichedHubSite): number {
+// D-09：与 packages/core 的 sitePopularityScore 双份并存（web 不依赖 @navhub/core），
+// 系数一致性由 test/d09-format-heat-consistency.test.ts 钉住；改系数须两处同改。
+export function popularityScore(site: EnrichedHubSite): number {
   const visits = Math.max(0, Number(site.visitCount ?? 0))
   const trend = Math.max(0, Number(site.trendScore ?? 0))
   const weight = Math.max(0, Number(site.weight ?? 0))

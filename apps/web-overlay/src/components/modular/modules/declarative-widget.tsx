@@ -100,7 +100,7 @@ function WidgetEmptyState({ onConfigure }: WidgetEmptyStateProps) {
   )
 }
 
-/** 校验微组件取数端点或外链是否安全（仅允许站内单斜杠相对路径或 http/https 协议，阻断 javascript:/data: 伪协议） */
+/** 校验微组件外链 href 是否安全（站内相对路径或 http/https，阻断 javascript:/data: 伪协议） */
 function isSafeWidgetUrl(raw?: string): boolean {
   if (!raw || typeof raw !== 'string') return false
   const trimmed = raw.trim()
@@ -112,6 +112,55 @@ function isSafeWidgetUrl(raw?: string): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * D-12：微组件取数端点只许站内相对路径（单斜杠开头、非 //）。
+ * 绝对 http(s) 第三方地址会让访客浏览器持续向外发请求（IP/UA 暴露、流量消耗），
+ * 第三方数据应走站内服务端代理接口。外链 href 仍走 isSafeWidgetUrl 伪协议拦截。
+ */
+function isSameOriginWidgetEndpoint(raw?: string): boolean {
+  if (!raw || typeof raw !== 'string') return false
+  const trimmed = raw.trim()
+  return trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('\\')
+}
+
+/** D-12：微组件响应字节上限，超限拒绝解析（防大响应打爆标签页内存） */
+const MAX_WIDGET_RESPONSE_BYTES = 256 * 1024
+
+/** 有界读 JSON：先看 content-length，再流式累计字节，超限抛错 */
+async function readWidgetJsonLimited(res: Response): Promise<unknown> {
+  const declared = Number(res.headers.get('content-length') ?? 0)
+  if (Number.isFinite(declared) && declared > MAX_WIDGET_RESPONSE_BYTES) {
+    throw new Error('response-too-large')
+  }
+  if (!res.body) {
+    const text = await res.text()
+    if (text.length > MAX_WIDGET_RESPONSE_BYTES) throw new Error('response-too-large')
+    return JSON.parse(text) as unknown
+  }
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (value) {
+      total += value.byteLength
+      if (total > MAX_WIDGET_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('response-too-large')
+      }
+      chunks.push(value)
+    }
+  }
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const c of chunks) {
+    merged.set(c, offset)
+    offset += c.byteLength
+  }
+  return JSON.parse(new TextDecoder().decode(merged)) as unknown
 }
 
 /**
@@ -138,6 +187,9 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
   const isEmpty = !loading && !errorMsg && dataList.length === 0
 
   const abortRef = useRef<AbortController | null>(null)
+  // D-12：连续失败计数，驱动轮询退避（间隔 ×2^n，上限 5 分钟）
+  const failureStreakRef = useRef(0)
+  const [failureStreak, setFailureStreak] = useState(0)
 
   const fetchData = useCallback(async () => {
     if (!endpoint) {
@@ -145,8 +197,8 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
       return
     }
 
-    if (!isSafeWidgetUrl(endpoint)) {
-      setErrorMsg('不安全的数据源地址已被拦截')
+    if (!isSameOriginWidgetEndpoint(endpoint)) {
+      setErrorMsg('仅支持站内数据源：第三方接口请先经站内代理')
       return
     }
 
@@ -160,12 +212,16 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
     try {
       const res = await fetch(endpoint, { cache: 'no-store', signal: ctrl.signal })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
+      const json = (await readWidgetJsonLimited(res)) as { items?: unknown } | unknown[]
       setData(Array.isArray(json) ? json : json.items || [json])
       setLastUpdated(new Date())
+      failureStreakRef.current = 0
+      setFailureStreak(0)
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        setErrorMsg('数据拉取失败')
+        failureStreakRef.current += 1
+        setFailureStreak(failureStreakRef.current)
+        setErrorMsg((err as Error)?.message === 'response-too-large' ? '数据源响应过大，已拒绝加载' : '数据拉取失败')
       }
     } finally {
       clearTimeout(timeoutId)
@@ -176,12 +232,27 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
   useEffect(() => {
     fetchData()
     if (!endpoint) return
-    const timer = setInterval(fetchData, intervalSec * 1000)
+    // D-12：页面不可见时暂停轮询（切回可见立即补拉一次）；连续失败指数退避，
+    // 间隔 ×2^failureStreak，上限 5 分钟，避免对故障源持续打点。
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = () => {
+      const backoffSec = Math.min(intervalSec * 2 ** failureStreakRef.current, 300)
+      timer = setTimeout(() => {
+        if (!document.hidden) fetchData()
+        schedule()
+      }, backoffSec * 1000)
+    }
+    schedule()
+    const onVisibility = () => {
+      if (!document.hidden) fetchData()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      clearInterval(timer)
+      if (timer) clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
       abortRef.current?.abort()
     }
-  }, [fetchData, endpoint, intervalSec])
+  }, [fetchData, endpoint, intervalSec, failureStreak])
 
   return (
     <div className="h-full w-full flex flex-col p-4 bg-card/60 backdrop-blur-md rounded-2xl border border-border/80 text-card-foreground select-none overflow-hidden group">

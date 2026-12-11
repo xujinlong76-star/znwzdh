@@ -72,4 +72,13 @@ describe("getHttpMetricsSummary.hourly", () => {
     expect(curAfter.error5xx).toBe(curBefore.error5xx + 1);
     expect(curAfter.p50Ms).toBeGreaterThan(0);
   });
+
+  it("D-09：慢路由榜只收 avgLatencyMs >= 5ms，1ms 路由不进排障榜", () => {
+    recordHttpMetric("/api/probe-fast-d09", "GET", 200, 1);
+    recordHttpMetric("/api/probe-slow-d09", "GET", 200, 50);
+    const slow = getHttpMetricsSummary().topSlowRoutes;
+    expect(slow.every((r) => r.avgLatencyMs >= 5)).toBe(true);
+    expect(slow.some((r) => r.route === "/api/probe-slow-d09")).toBe(true);
+    expect(slow.some((r) => r.route === "/api/probe-fast-d09")).toBe(false);
+  });
 });

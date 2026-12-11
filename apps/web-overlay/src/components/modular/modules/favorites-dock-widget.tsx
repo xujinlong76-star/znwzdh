@@ -149,7 +149,7 @@ export function FavoritesDockWidget() {
                   <button
                     type="button"
                     onClick={(e) => handleCopy(e, site.href, site.title)}
-                    className="relative z-10 opacity-0 group-hover:opacity-100 p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-opacity cursor-pointer"
+                    className="relative z-10 grid min-h-11 min-w-11 place-items-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-opacity cursor-pointer"
                     title="复制网址"
                     aria-label={`复制 ${site.title} 网址`}
                   >
@@ -192,7 +192,7 @@ export function FavoritesDockWidget() {
                   <button
                     type="button"
                     onClick={(e) => handleCopy(e, visit.href, visit.title)}
-                    className="relative z-10 opacity-0 group-hover:opacity-100 p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-opacity cursor-pointer"
+                    className="relative z-10 grid min-h-11 min-w-11 place-items-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-opacity cursor-pointer"
                     title="复制网址"
                     aria-label={`复制 ${visit.title} 网址`}
                   >

@@ -92,7 +92,7 @@ export function DashboardSlowRoutes({ routes }: DashboardSlowRoutesProps) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground shrink-0"
+                  className="min-h-11 min-w-11 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity text-muted-foreground hover:text-foreground shrink-0"
                   aria-label={`${r.route} - 复制路由路径`}
                   onClick={() => handleCopy(r.route)}
                 >

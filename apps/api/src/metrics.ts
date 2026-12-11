@@ -273,7 +273,10 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
       avgLatencyMs: d.count > 0 ? Math.round((d.sumMs / d.count) * 10) / 10 : 0,
     });
   }
+  // D-09：慢路由榜只收 avgLatencyMs >= 5ms 的路由——1ms 级路由进「耗时最高」
+  // 排障榜会误导方向（此前注释写了过滤、代码没做）。
   const topSlowRoutes = [...routeStats]
+    .filter((r) => r.avgLatencyMs >= 5)
     .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs)
     .slice(0, 5);
 

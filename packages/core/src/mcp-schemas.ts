@@ -18,6 +18,7 @@ import {
   FACET_MAX_VALUES_PER_KEY,
 } from "./facets.ts";
 import { MAX_SEARCH_QUERY_LENGTH } from "./search-limits.ts";
+import { JOB_PAYLOAD_KINDS, type JobPayloadKind } from "./job-payloads.ts";
 
 /** 批量写入的硬上限，防止单次调用造成不可控影响 */
 export const MAX_BATCH_ITEMS = 100;
@@ -229,34 +230,9 @@ export const RefreshSiteInput = z.object({
 });
 
 export const RunJobInput = z.object({
-  kind: z.enum([
-    "health_check",
-    "refetch_metadata",
-    "recompute_rank",
-    "reindex",
-    "site_self_healing",
-    "token_audit",
-    "purge_trash",
-    "taxonomy_audit",
-    "data_retention",
-    "plugin_governance",
-    "user_data_audit",
-    "backup_restore",
-    "scheduled_backup",
-    "hotlist_refresh",
-    "daily_brief",
-    "drama_update_check",
-    "drama_calendar_refresh",
-    "drama_rankings_refresh",
-    "plugin_url_health",
-    "mcp_audit_reconciliation",
-    "plugin_seed_sync",
-    "plugin_tap_sync",
-    "screenshot_capture",
-    "favorite_ask_backfill",
-    "crawl_moderate",
-  ]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试), favorite_ask_backfill (收藏问答向量回填：补齐某用户缺失/过期的收藏 embedding 并落库，通常由问答检索自动入队), crawl_moderate (采集候选 AI 审核 shadow 标注：只写决策与证据、不自动放行候选)"),
-  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly/logical（logical=false 时只产物理快照）；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）；favorite_ask_backfill 必填 userId"),
+  // kind 清单单源自 job-payloads 的 JobPayloadSchemas（与 jobs.ts JobKind 的奇偶由 job-payload-schema.test.ts 钉住），不在此手写第二份。
+  kind: z.enum(JOB_PAYLOAD_KINDS as [JobPayloadKind, ...JobPayloadKind[]]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试), favorite_ask_backfill (收藏问答向量回填：补齐某用户缺失/过期的收藏 embedding 并落库，通常由问答检索自动入队), crawl_moderate (采集候选 AI 审核 shadow 标注：只写决策与证据、不自动放行候选), plugin_audit (插件包 URL 体检：按包抽样探活，正常入队走 POST /api/plugins/url-health/jobs 带去重)"),
+  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly/logical（logical=false 时只产物理快照）；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）；favorite_ask_backfill 必填 userId；plugin_audit 必填 slug/urls"),
 
   /**
    * 破坏性任务（backup_restore / purge_trash / scheduled_backup / data_retention apply）的确认位。

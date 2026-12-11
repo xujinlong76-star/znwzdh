@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { isAbsoluteHttpUrl, isAllowedHost, parseSiteUrl } from '@/lib/safe-url'
 
@@ -1908,8 +1908,11 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const shouldRenderImg = !useDefaultIcon && !imgError && Boolean(effectiveIcon) && !isKnownBadIcon(effectiveIcon)
 
   // 水合与缓存即时感知：若图片已由浏览器完成解码（或来自本地/HTTP缓存），立即置为已加载，防止依赖 onLoad 漏触发
-  // React Compiler 第二批：原 useCallback([]) 由 Compiler 自动等价 memo 化，故删除手写版。
-  const handleImgRef = (node: HTMLImageElement | null) => {
+  // 回调 ref 必须恒定身份：React 19 在回调身份变化时每轮调旧回调(null)再调新回调(el)，
+  // 同值 setImgLoaded(true) 仍会打断 pending 的 transition（#506 在 useGridColumns 上实测）。
+  // 这里曾删除手写 useCallback([])、指望 Compiler 自动等价 memo 化，但实测编译产物无
+  // compiler-runtime，故恢复手写版。只闭包 imgRef（稳定）与 setImgLoaded（稳定），空依赖安全。
+  const handleImgRef = useCallback((node: HTMLImageElement | null) => {
     imgRef.current = node
     if (node && node.complete) {
       if (node.naturalWidth > 1) {
@@ -1918,7 +1921,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
         // 尚未开始加载或空像素，等待 onLoad/onError
       }
     }
-  }
+  }, [])
 
   // 2. 双层渲染架构 (Dual-Layer Architecture)：
   // 底层（Layer 1）：确定性彩色首字母/汉字徽标，常驻存在，零延迟、零灰块

@@ -17,7 +17,7 @@
 | `apps/api` | 581 | 578 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9609 | 3048 | 6561 |
+| `apps/web-overlay` | 9610 | 3049 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 235 | 235 | 0 |
 | `scripts` | 362 | 361 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11768** | **5096** | **6671** |
+| **合计** | **11769** | **5097** | **6671** |
 
 ## `根级文件`
 
@@ -2151,6 +2151,7 @@
 | `apps/web-overlay/src/components/favorites/favorite-sync-dot.tsx` | 60 |
 | `apps/web-overlay/src/components/favorites/favorites-sync-badge.tsx` | 108 |
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
+| `apps/web-overlay/src/components/folder-card-with-merge-highlight.tsx` | 54 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 92 |
 | `apps/web-overlay/src/components/footer.tsx` | 110 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
@@ -2246,7 +2247,7 @@
 | `apps/web-overlay/src/components/nav-icon.tsx` | 70 |
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1691 |
-| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2089 |
+| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2059 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 164 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
@@ -2337,7 +2338,7 @@
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 228 |
 | `apps/web-overlay/src/components/site-detail-view.tsx` | 1781 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 40 |
-| `apps/web-overlay/src/components/site-favicon.tsx` | 1989 |
+| `apps/web-overlay/src/components/site-favicon.tsx` | 1992 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 760 |
 | `apps/web-overlay/src/components/site-peek-dialog.tsx` | 1205 |
 | `apps/web-overlay/src/components/site-screenshot.tsx` | 61 |

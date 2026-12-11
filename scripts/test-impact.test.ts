@@ -363,11 +363,30 @@ describe("CLI：--why / --diff", () => {
   }
 
   it("--why：打印改动 → 测试的最短链（链上每一跳都能在图里核对）", () => {
-    const res = cli(["--why", "apps/api/test/plugins-api.test.ts", "--changed", "apps/api/src/routes/backup.ts"]);
+    const changed = "apps/api/src/routes/backup.ts";
+    const target = "apps/api/test/plugins-api.test.ts";
+    const res = cli(["--why", target, "--changed", changed]);
     expect(res.status, res.out).toBe(0);
-    expect(res.out).toContain("apps/api/src/routes/backup.ts");
-    expect(res.out).toContain("→ apps/api/src/server.ts");
-    expect(res.out).toContain("→ apps/api/test/plugins-api.test.ts");
+    // 中间节点随图演进，不写死：p15b 给 jobs.ts 加了对 routes/backup.ts 的
+    // 动态 import 后，BFS 首条最短链经 jobs.ts 而非 server.ts——写死中间节点
+    // 会把「图变了」误报成「链错了」。按标题原意逐跳核对（与上方库级链测试
+    // 同一口径，强度不降）：链首=改动文件、链尾=目标测试、至少一个中间节点、
+    // 每一跳都是图里的真实边，且 CLI 打印的链与库 BFS 最短链逐节点一致。
+    const lines = res.out.split("\n").map((line) => line.trim());
+    const header = lines.findIndex((line) => line.includes("←"));
+    expect(header, res.out).toBeGreaterThanOrEqual(0);
+    const chain = lines
+      .slice(header + 1)
+      .map((line) => line.replace(/^→\s*/, ""))
+      .filter((line) => line.includes("/") && line.includes("."));
+    expect(chain[0], res.out).toBe(changed);
+    expect(chain[chain.length - 1], res.out).toBe(target);
+    expect(chain.length, res.out).toBeGreaterThanOrEqual(3);
+    const graph = graphFor(ROOT);
+    for (let i = 0; i + 1 < chain.length; i += 1) {
+      expect(graph.reverse.get(chain[i])?.has(chain[i + 1]), `断链：${chain[i]} → ${chain[i + 1]}\n${res.out}`).toBe(true);
+    }
+    expect(impactedWithPaths(graph, [changed]).paths.get(target)).toEqual(chain);
   });
 
   it("--why：不可达的测试 rc1，而不是静默给个空结果", () => {

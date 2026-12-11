@@ -43,6 +43,7 @@ export {
 } from "./migrations/news-items.ts";
 export * from "./rollup.ts";
 export * from "./data-inventory.ts";
+export * from "./backup-inventory.ts";
 // W355 快讯管道接线：W353 的仓储函数（A pending / C derived approved）导出给 apps/api
 export {
   insertNewsItem, insertDerivedNewsItem, insertDerivedNewsBatch, listNewsItems, getNewsItem, reviewNewsItem,

@@ -83,6 +83,7 @@ import * as usersRepo from "./repository/users.ts";
 import * as authTokensRepo from "./repository/auth-tokens.ts";
 import * as tokensRepo from "./repository/tokens.ts";
 import * as collectionsRepo from "./repository/collections.ts";
+import * as backupPlatformRepo from "./repository/backup-platform.ts";
 import * as submissionReviewsRepo from "./repository/submission-reviews.ts";
 export type { SubmissionFeedbackItem, SubmissionReviewRecord } from "./repository/submission-reviews.ts";
 import * as publicPagesRepo from "./repository/public-pages.ts";
@@ -2298,6 +2299,44 @@ async revokeAllSessions(userId: string): Promise<number> {
 /** 写一条系统状态（字符串原样存，其他值存 JSON）。 */
   async setSystemState(key: string, value: unknown): Promise<void> {
     return systemRepo.setSystemState(this, key, value);
+  }
+
+  /* ------------------------- 平台冷备域（P1-5 线B） ------------------------- */
+
+  async collectBackupDomains() {
+    return backupPlatformRepo.collectBackupDomains(this);
+  }
+
+  async restoreBackupDomains(
+    backup: Parameters<typeof backupPlatformRepo.restoreBackupDomains>[1],
+    siteIdMap: ReadonlyMap<string, string>,
+  ) {
+    return backupPlatformRepo.restoreBackupDomains(this, backup, siteIdMap);
+  }
+
+  async countBackupDomainWork(
+    backup: Parameters<typeof backupPlatformRepo.countBackupDomainWork>[1],
+    siteIdMap: ReadonlyMap<string, string>,
+  ) {
+    return backupPlatformRepo.countBackupDomainWork(this, backup, siteIdMap);
+  }
+
+  async applyRestoredSiteFields(rows: backupPlatformRepo.RestoredSiteFields[]) {
+    return backupPlatformRepo.applyRestoredSiteFields(this, rows);
+  }
+
+  async restoreBackupCategories(
+    categories: Parameters<typeof backupPlatformRepo.restoreBackupCategories>[1],
+  ) {
+    return backupPlatformRepo.restoreBackupCategories(this, categories);
+  }
+
+  async clearPlatformDomain() {
+    return backupPlatformRepo.clearPlatformDomain(this);
+  }
+
+  async countPlatformDomain() {
+    return backupPlatformRepo.countPlatformDomain(this);
   }
 
   /** @internal 多实例「窗口内只做一次」：单条 UPSERT 原子占坑，见 repository/system.ts */

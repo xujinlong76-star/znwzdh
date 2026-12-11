@@ -149,7 +149,25 @@ export async function collectBackupDomains(repo: Repository): Promise<NavHubBack
     if (value != null) systemStates.push({ key, value });
   }
 
-  return { relations, tags, tagAliases, collections, plugins, systemStates };
+  // 插件订阅源：同步租约（sync_locked_until）是机器运行状态，不导出；
+  // 恢复时租约清零，避免把导出时刻的死租约带进新库。
+  const tapRows = await repo.raw(
+    "SELECT id, name, url, url_normalized, description, enabled, plugin_count, last_synced_at, created_at, updated_at FROM plugin_taps ORDER BY url_normalized",
+  );
+  const pluginTaps: NonNullable<NavHubBackupDomains["pluginTaps"]> = tapRows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    url: String(r.url),
+    urlNormalized: String(r.url_normalized),
+    description: r.description == null ? null : String(r.description),
+    enabled: bool(r.enabled),
+    pluginCount: Number(r.plugin_count ?? 0),
+    lastSyncedAt: r.last_synced_at == null ? null : Number(r.last_synced_at),
+    createdAt: Number(r.created_at ?? 0),
+    updatedAt: Number(r.updated_at ?? 0),
+  }));
+
+  return { relations, tags, tagAliases, collections, plugins, systemStates, pluginTaps };
 }
 
 export interface BackupRestoreDomainCounts {
@@ -161,6 +179,7 @@ export interface BackupRestoreDomainCounts {
   plugins: number;
   pluginVersions: number;
   systemStates: number;
+  pluginTaps: number;
   skippedRelations: number;
   skippedPlugins: number;
   skippedSystemKeys: number;
@@ -179,7 +198,7 @@ export async function restoreBackupDomains(
 ): Promise<BackupRestoreDomainCounts> {
   const counts: BackupRestoreDomainCounts = {
     relations: 0, tags: 0, tagAliases: 0, collections: 0, collectionItems: 0,
-    plugins: 0, pluginVersions: 0, systemStates: 0,
+    plugins: 0, pluginVersions: 0, systemStates: 0, pluginTaps: 0,
     skippedRelations: 0, skippedPlugins: 0, skippedSystemKeys: 0,
   };
 
@@ -306,6 +325,33 @@ export async function restoreBackupDomains(
     }
     await repo.setSystemState(state.key, state.value);
     counts.systemStates++;
+  }
+
+  // 插件订阅源：按 url_normalized 判重 upsert（id 冲突时保本库 id）；
+  // 同步租约一律清零，plugin_count/last_synced_at 随包恢复（下轮同步会刷新）。
+  for (const tap of backup.pluginTaps ?? []) {
+    if (!tap.urlNormalized || !tap.url) continue;
+    const existing = await repo.raw("SELECT id FROM plugin_taps WHERE url_normalized = ? LIMIT 1", [tap.urlNormalized]);
+    if (existing[0]) {
+      await repo.run(
+        "UPDATE plugin_taps SET name = ?, url = ?, description = ?, enabled = ?, plugin_count = ?, last_synced_at = ?, sync_locked_until = NULL, updated_at = ? WHERE id = ?",
+        [
+          tap.name, tap.url, tap.description ?? null, tap.enabled === false ? 0 : 1,
+          tap.pluginCount ?? 0, tap.lastSyncedAt ?? null, tap.updatedAt || now, String(existing[0].id),
+        ],
+      );
+    } else {
+      await repo.run(
+        `INSERT INTO plugin_taps (id, name, url, url_normalized, description, enabled, plugin_count, last_synced_at, sync_locked_until, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+        [
+          tap.id || randomUUID(), tap.name, tap.url, tap.urlNormalized, tap.description ?? null,
+          tap.enabled === false ? 0 : 1, tap.pluginCount ?? 0, tap.lastSyncedAt ?? null,
+          tap.createdAt || now, tap.updatedAt || now,
+        ],
+      );
+    }
+    counts.pluginTaps++;
   }
 
   return counts;
@@ -441,6 +487,30 @@ export async function countBackupDomainWork(
     if (!isBackupWhitelistedSystemKey(state.key)) continue;
     const current = await repo.getSystemState(state.key);
     if (current === null || stableStringifyValue(current) !== stableStringifyValue(state.value)) work++;
+  }
+
+  // 插件订阅源：url_normalized 缺失或配置字段不一致（租约不比对，恢复恒清零）
+  for (const tap of backup.pluginTaps ?? []) {
+    if (!tap.urlNormalized || !tap.url) continue;
+    const rows = await repo.raw(
+      "SELECT name, url, description, enabled, plugin_count, last_synced_at FROM plugin_taps WHERE url_normalized = ? LIMIT 1",
+      [tap.urlNormalized],
+    );
+    const row = rows[0];
+    if (!row) {
+      work++;
+      continue;
+    }
+    if (
+      String(row.name) !== tap.name ||
+      String(row.url) !== tap.url ||
+      (row.description == null ? null : String(row.description)) !== (tap.description ?? null) ||
+      bool(row.enabled) !== (tap.enabled !== false) ||
+      Number(row.plugin_count ?? 0) !== (tap.pluginCount ?? 0) ||
+      (row.last_synced_at == null ? null : Number(row.last_synced_at)) !== (tap.lastSyncedAt ?? null)
+    ) {
+      work++;
+    }
   }
 
   return work;

@@ -84,6 +84,7 @@ export interface OpenBackupResult {
     collections?: NavHubColdBackup["collections"];
     plugins?: NavHubColdBackup["plugins"];
     systemStates?: NavHubColdBackup["systemStates"];
+    pluginTaps?: NavHubColdBackup["pluginTaps"];
     /** 载荷原文（含线B 扩展域）；恢复侧按域消费 */
     payload: BackupPayload;
   };
@@ -280,11 +281,11 @@ function countsMismatch(payload: BackupPayload, counts: Record<string, unknown>)
 }
 
 /** 扩展域键（线B 覆盖面）：载荷/包体里出现时必须是数组，否则结构不合法 */
-const BACKUP_DOMAIN_KEYS = ["relations", "tags", "tagAliases", "collections", "plugins", "systemStates"] as const;
+const BACKUP_DOMAIN_KEYS = ["relations", "tags", "tagAliases", "collections", "plugins", "systemStates", "pluginTaps"] as const;
 
 type BackupDomains = Pick<
   NonNullable<OpenBackupResult["backup"]>,
-  "relations" | "tags" | "tagAliases" | "collections" | "plugins" | "systemStates"
+  "relations" | "tags" | "tagAliases" | "collections" | "plugins" | "systemStates" | "pluginTaps"
 >;
 
 /** 从载荷/包体提取扩展域；任一域非数组返回错误文案 */
@@ -326,6 +327,7 @@ function openLegacyV1(parsed: Record<string, unknown>): OpenBackupResult {
         ["collectionCount", stats.collectionCount ?? 0, extracted.domains.collections?.length ?? 0],
         ["pluginCount", stats.pluginCount ?? 0, extracted.domains.plugins?.length ?? 0],
         ["systemStateCount", stats.systemStateCount ?? 0, extracted.domains.systemStates?.length ?? 0],
+        ["pluginTapCount", stats.pluginTapCount ?? 0, extracted.domains.pluginTaps?.length ?? 0],
       );
     }
     for (const [name, declared, actual] of checks) {

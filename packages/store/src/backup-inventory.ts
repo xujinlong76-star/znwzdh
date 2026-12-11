@@ -68,6 +68,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   FULL("collection_items", "collections[].items", "合集与站点双映射后重建，(合集,站点) 去重", "合集成员与备注"),
   FULL("plugins", "plugins", "按 slug 恢复定义；owner 降级展示串，published 降 pending 待治理复检", "插件定义（平台内容）；owner_identity/owner_key 不导出"),
   FULL("plugin_versions", "plugins[].versions", "随插件按 (plugin,version) 去重补齐版本历史", "插件版本历史"),
+  FULL("plugin_taps", "pluginTaps", "按 url_normalized upsert 订阅源配置；同步租约（sync_locked_until）不导出、恢复清零，plugin_count/last_synced_at 随行恢复", "插件订阅源配置（原 system_states Blob 拆行级表，P14-C2）"),
 
   // ---- KV：白名单键 ----
   {
@@ -93,6 +94,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   DERIVED("news_items", "资讯聚合派生数据，恢复后由采集任务刷新"),
   DERIVED("drama_check_states", "追剧检查派生状态，恢复后由 drama 检查任务重算"),
   DERIVED("data_version", "数据版本号机器计数，恢复后由写入路径重新派生递增"),
+  DERIVED("query_site_ctr", "query→site CTR 先验聚合派生数据（衰减计数与平滑分），恢复后由 search_ctr_aggregate 任务从 events 增量重算"),
 
   // ---- 用户数据：走 P1-3 用户导出，不进平台冷备 ----
   NEVER("favorites", USER_EXPORT),

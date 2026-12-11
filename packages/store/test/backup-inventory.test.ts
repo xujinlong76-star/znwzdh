@@ -89,4 +89,27 @@ describe("平台内容备份清单覆盖真实库", () => {
       expect(backupInventoryEntry(table)?.mode, table + " 应为 full").toBe("full");
     }
   });
+
+  it("plugin_taps 进冷备往返：采集→删行→恢复重建且租约清零（P14-C2 新表补声明）", async () => {
+    expect(backupInventoryEntry("plugin_taps")?.mode).toBe("full");
+    expect(backupInventoryEntry("query_site_ctr")?.mode).toBe("derived-exclude");
+    const now = Date.now();
+    await repo.run(
+      `INSERT INTO plugin_taps (id, name, url, url_normalized, description, enabled, plugin_count, last_synced_at, sync_locked_until, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, 7, ?, ?, ?, ?)`,
+      ["tap-backup-1", "备份测试源", "https://example.com/tap.json", "https://example.com/tap.json", "往返测试", now - 1000, now + 60_000, now - 2000, now - 500],
+    );
+    const domains = await repo.collectBackupDomains();
+    const tap = (domains.pluginTaps ?? []).find((t) => t.id === "tap-backup-1");
+    expect(tap).toMatchObject({ name: "备份测试源", urlNormalized: "https://example.com/tap.json", pluginCount: 7 });
+
+    await repo.run("DELETE FROM plugin_taps WHERE id = ?", ["tap-backup-1"]);
+    expect(await repo.countBackupDomainWork(domains, new Map())).toBeGreaterThan(0);
+    const counts = await repo.restoreBackupDomains(domains, new Map());
+    expect(counts.pluginTaps).toBeGreaterThanOrEqual(1);
+    const rows = await repo.raw("SELECT name, plugin_count, sync_locked_until FROM plugin_taps WHERE id = ?", ["tap-backup-1"]);
+    expect(rows[0]).toMatchObject({ name: "备份测试源", plugin_count: 7, sync_locked_until: null });
+    // 恢复后同包再探：无工作（幂等短路口径）
+    expect(await repo.countBackupDomainWork(domains, new Map())).toBe(0);
+  });
 });

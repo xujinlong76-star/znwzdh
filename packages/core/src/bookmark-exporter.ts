@@ -125,6 +125,19 @@ export interface NavHubColdBackup {
   }>;
   /** 白名单系统配置键（导出/恢复双侧按 backup-inventory 白名单过滤） */
   systemStates?: Array<{ key: string; value: unknown }>;
+  /** 插件订阅源（P14-C2 行级表）；同步租约不导出，恢复时租约清零 */
+  pluginTaps?: Array<{
+    id: string;
+    name: string;
+    url: string;
+    urlNormalized: string;
+    description?: string | null;
+    enabled?: boolean;
+    pluginCount?: number;
+    lastSyncedAt?: number | null;
+    createdAt?: number;
+    updatedAt?: number;
+  }>;
   stats: {
     categoryCount: number;
     siteCount: number;
@@ -133,6 +146,7 @@ export interface NavHubColdBackup {
     collectionCount?: number;
     pluginCount?: number;
     systemStateCount?: number;
+    pluginTapCount?: number;
   };
 }
 
@@ -144,6 +158,7 @@ export interface NavHubBackupDomains {
   collections?: NavHubColdBackup["collections"];
   plugins?: NavHubColdBackup["plugins"];
   systemStates?: NavHubColdBackup["systemStates"];
+  pluginTaps?: NavHubColdBackup["pluginTaps"];
 }
 
 // HTML 转义（& < > " '），导出书签文件用
@@ -248,6 +263,7 @@ export function buildColdBackupPayload(
   collections: NonNullable<NavHubColdBackup["collections"]>;
   plugins: NonNullable<NavHubColdBackup["plugins"]>;
   systemStates: NonNullable<NavHubColdBackup["systemStates"]>;
+  pluginTaps: NonNullable<NavHubColdBackup["pluginTaps"]>;
 } {
   return {
     categories: categories.map((c) => ({
@@ -300,6 +316,7 @@ export function buildColdBackupPayload(
     collections: domains.collections ?? [],
     plugins: domains.plugins ?? [],
     systemStates: domains.systemStates ?? [],
+    pluginTaps: domains.pluginTaps ?? [],
   };
 }
 
@@ -324,6 +341,7 @@ export function exportNavHubBackup(categories: Category[], sites: Site[], domain
     collections: payload.collections,
     plugins: payload.plugins,
     systemStates: payload.systemStates,
+    pluginTaps: payload.pluginTaps,
     stats: {
       categoryCount: categories.length,
       siteCount: sites.length,
@@ -332,6 +350,7 @@ export function exportNavHubBackup(categories: Category[], sites: Site[], domain
       collectionCount: payload.collections.length,
       pluginCount: payload.plugins.length,
       systemStateCount: payload.systemStates.length,
+      pluginTapCount: payload.pluginTaps.length,
     },
   };
 
@@ -357,7 +376,7 @@ export function validateNavHubBackup(jsonStr: string): {
     if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.sites)) {
       return { valid: false, error: "缺少 categories 或 sites 数组" };
     }
-    for (const field of ["relations", "tags", "tagAliases", "collections", "plugins", "systemStates"] as const) {
+    for (const field of ["relations", "tags", "tagAliases", "collections", "plugins", "systemStates", "pluginTaps"] as const) {
       if (parsed[field] !== undefined && !Array.isArray(parsed[field])) {
         return { valid: false, error: `备份域 ${field} 不是数组` };
       }
@@ -376,6 +395,7 @@ export function validateNavHubBackup(jsonStr: string): {
         ["collectionCount", parsed.stats.collectionCount ?? 0, (parsed.collections ?? []).length],
         ["pluginCount", parsed.stats.pluginCount ?? 0, (parsed.plugins ?? []).length],
         ["systemStateCount", parsed.stats.systemStateCount ?? 0, (parsed.systemStates ?? []).length],
+        ["pluginTapCount", parsed.stats.pluginTapCount ?? 0, (parsed.pluginTaps ?? []).length],
       ];
       for (const [name, declared, actual] of counts) {
         if (declared !== actual) {

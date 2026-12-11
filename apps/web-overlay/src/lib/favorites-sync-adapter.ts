@@ -26,20 +26,25 @@ export function toFavoriteSyncOp(m: OutboxMutation): FavoriteSyncOp | null {
   if (m.op === 'delete') {
     return { op: 'remove', siteId: m.itemId, at: m.updatedAtMs }
   }
-  const p = (m.payload ?? {}) as { folderId?: string | null; note?: string | null; tags?: string[] | null }
+  const p = (m.payload ?? {}) as { folderId?: string | null; note?: string | null; tags?: string[] | null; quickPrefix?: string | null; templateUrl?: string | null }
   // changedFields 决定用 add（全量覆盖）还是 update（只写指定字段）
   const isUpdateOnly =
     m.baseRevision > 0 &&
-    m.changedFields.some((f) => f === 'folderId' || f === 'note' || f === 'tags') &&
+    m.changedFields.some((f) => f === 'folderId' || f === 'note' || f === 'tags' || f === 'quickPrefix' || f === 'templateUrl') &&
     !m.changedFields.includes('title') &&
     !m.changedFields.includes('url')
   if (isUpdateOnly) {
+    const quicklinkTouched = m.changedFields.includes('quickPrefix') || m.changedFields.includes('templateUrl')
     return {
       op: 'update',
       siteId: m.itemId,
       folderId: p.folderId,
       note: p.note,
       tags: p.tags,
+      // Quicklinks 成对发送当前值（服务端按对结算，任一侧 null 清整对）；
+      // 本次没改 quicklink 就不带这两个键——旧队列 payload 可能没有对，
+      // 兜底 null 会误清云端已有的对。
+      ...(quicklinkTouched ? { quickPrefix: p.quickPrefix ?? null, templateUrl: p.templateUrl ?? null } : {}),
       at: m.updatedAtMs,
     }
   }
@@ -49,6 +54,8 @@ export function toFavoriteSyncOp(m: OutboxMutation): FavoriteSyncOp | null {
     folderId: p.folderId ?? null,
     note: p.note ?? null,
     tags: p.tags ?? null,
+    quickPrefix: p.quickPrefix ?? null,
+    templateUrl: p.templateUrl ?? null,
     at: m.updatedAtMs,
   }
 }

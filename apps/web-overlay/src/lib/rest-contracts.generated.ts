@@ -1194,6 +1194,8 @@ export interface FavoritesListResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -2815,6 +2817,8 @@ export interface FavoriteCreateResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -2871,6 +2875,8 @@ export interface FavoriteUpdateResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;

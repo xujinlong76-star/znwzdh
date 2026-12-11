@@ -227,7 +227,7 @@ export function computeAdaptiveSiteRanking<
       score += item.weight * 2
     }
 
-    const stat = visitStats[item.id]
+    const stat = Object.hasOwn(visitStats, item.id) ? visitStats[item.id] : undefined
     if (stat) {
       const dt = Math.max(0, now - (stat.lastVisitedAt || now))
       const recencyFactor = Math.exp(-lambda * dt)

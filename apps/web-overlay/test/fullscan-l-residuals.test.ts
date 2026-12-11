@@ -938,10 +938,28 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 8))?.[0] ?? ''
             let pk2 = pk + pkWord.length
             while (pk2 < text.length && /\s/.test(text[pk2]!)) pk2++
+            const pk3Word = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk2, pk2 + 8))?.[0] ?? ''
+            let pk3 = pk2 + 1
+            while (pk3 < text.length && /\s/.test(text[pk3]!)) pk3++
+            // = 后 { 区分：类型字面量（空/顶层 : 或 ;）是泛型默认，表达式是 JSX 属性
+            let eqBraceGeneric = false
+            if (text[pk2] === '=' && text[pk3] === '{') {
+              let bd3 = 0
+              let inner = ''
+              for (let q3 = pk3; q3 < Math.min(text.length, pk3 + 400); q3++) {
+                const c3 = text[q3]!
+                if (c3 === '{') { if (bd3 === 1) inner += c3; bd3++ }
+                else if (c3 === '}') { bd3--; if (bd3 === 0) break }
+                else if (bd3 === 1) inner += c3
+              }
+              eqBraceGeneric = inner.trim() === '' || /[:;]/.test(inner)
+            }
             if (
               c === ',' || c === '<' || text[pk] === '=' ||
-              (pkWord === 'extends' && text[pk2] !== '=') ||
-              ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? ''))
+              (pkWord === 'extends' && text[pk2] !== '=' && text[pk2] !== '>' && text[pk2] !== '/') ||
+              ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? '') &&
+                (text[pk2] === '>' || text[pk2] === ',' || pk3Word === 'extends' ||
+                  (text[pk2] === '=' && text[pk3] !== '"' && text[pk3] !== "'" && (text[pk3] !== '{' || eqBraceGeneric))))
             ) {
               state = 'code'; out.push(c); updSig(c); i++; continue
             }
@@ -1263,10 +1281,27 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               const pkWord = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk, pk + 8))?.[0] ?? ''
               let pk2 = pk + pkWord.length
               while (pk2 < text.length && /\s/.test(text[pk2]!)) pk2++
+              const pk3Word = /^[A-Za-z_$][\w$]*/.exec(text.slice(pk2, pk2 + 8))?.[0] ?? ''
+              let pk3 = pk2 + 1
+              while (pk3 < text.length && /\s/.test(text[pk3]!)) pk3++
+              let eqBraceGeneric = false
+              if (text[pk2] === '=' && text[pk3] === '{') {
+                let bd3 = 0
+                let inner = ''
+                for (let q3 = pk3; q3 < Math.min(text.length, pk3 + 400); q3++) {
+                  const c3 = text[q3]!
+                  if (c3 === '{') { if (bd3 === 1) inner += c3; bd3++ }
+                  else if (c3 === '}') { bd3--; if (bd3 === 0) break }
+                  else if (bd3 === 1) inner += c3
+                }
+                eqBraceGeneric = inner.trim() === '' || /[:;]/.test(inner)
+              }
               if (
                 ch0 === ',' || ch0 === '<' || text[pk] === '=' ||
-                (pkWord === 'extends' && text[pk2] !== '=') ||
-                ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? ''))
+                (pkWord === 'extends' && text[pk2] !== '=' && text[pk2] !== '>' && text[pk2] !== '/') ||
+                ((tagName === 'in' || tagName === 'const') && /[A-Za-z_$]/.test(text[pk] ?? '') &&
+                  (text[pk2] === '>' || text[pk2] === ',' || pk3Word === 'extends' ||
+                    (text[pk2] === '=' && text[pk3] !== '"' && text[pk3] !== "'" && (text[pk3] !== '{' || eqBraceGeneric))))
               ) {
                 scanState = 'code'; updSig2(ch0); continue
               }
@@ -1376,7 +1411,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                     const beforeWord = wm ? beforeParen.slice(0, wm.index) : beforeParen
                     const sigBefore = beforeWord.replace(/\s+$/, '').slice(-1)
                     const wordBefore = /([A-Za-z_$][\w$]*)\s*$/.exec(beforeWord)?.[1] ?? ''
-                    if (word === 'catch' || wordBefore === 'function' || ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*') && !['if', 'while', 'switch', 'for', 'with'].includes(word)) || ['async', 'static', 'get', 'set'].includes(wordBefore))) destructureHit = true
+                    if (word === 'catch' || wordBefore === 'function' || ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*' || sigBefore === '#' || sigBefore === ')' || sigBefore === ']' || sigBefore === '"' || sigBefore === "'" || /[\w$]/.test(sigBefore)) && !['if', 'while', 'switch', 'for', 'with'].includes(word) && !(word === 'await' && wordBefore === 'for')) || ['async', 'static', 'get', 'set', 'public', 'private', 'protected', 'readonly', 'abstract', 'override'].includes(wordBefore) || (word === '' && beforeParen.replace(/\s+$/, '').endsWith(']')))) destructureHit = true
                   }
                   break
                 }
@@ -1416,7 +1451,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
                         word === 'catch' ||
                         wordBefore === 'function' ||
                         (c2 === '=' && (sigBefore === '' || '(,=:!&|?{;'.includes(sigBefore))) ||
-                        ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*') && !['if', 'while', 'switch', 'for', 'with'].includes(word)) || ['async', 'static', 'get', 'set'].includes(wordBefore))
+                        ((word !== '' && (sigBefore === '{' || sigBefore === ',' || sigBefore === '}' || sigBefore === ';' || sigBefore === '*' || sigBefore === '#' || sigBefore === ')' || sigBefore === ']' || sigBefore === '"' || sigBefore === "'" || /[\w$]/.test(sigBefore)) && !['if', 'while', 'switch', 'for', 'with'].includes(word) && !(word === 'await' && wordBefore === 'for')) || ['async', 'static', 'get', 'set', 'public', 'private', 'protected', 'readonly', 'abstract', 'override'].includes(wordBefore) || (word === '' && beforeParen.replace(/\s+$/, '').endsWith(']')))
                       ) destructureHit = true
                     }
                   }
@@ -1588,6 +1623,19 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(result.collapsedCategoryIds).toContain('constructor')
     // visitStats 原型键不得把 Object 函数当统计（旧写法分数变 NaN 排序污染）
     expect(result.speedDialPinnedIds).toContain('constructor')
+  })
+
+  it('行为：自适应排序对原型 id 站点不 NaN 且按权重排序', async () => {
+    const { computeAdaptiveSiteRanking } = await import('../src/lib/modular/diy-presets')
+    const items = [
+      { id: 'constructor', weight: 1 },
+      { id: 'normal', weight: 10 },
+      { id: '__proto__', weight: 5 },
+    ] as never
+    const ranked = computeAdaptiveSiteRanking(items, { now: 1000, visitStats: {} })
+    // 旧裸读 visitStats[item.id] 对原型 id 拿到原型函数/Object.prototype，
+    // stat.count 为 undefined 致分数 NaN、排序停在输入序（constructor 误居首）
+    expect(ranked.map((r: { id: string }) => r.id)).toEqual(['normal', '__proto__', 'constructor'])
   })
 
   it('行为：子分类路由对 constructor 子分类标题不崩且不产幻影关键词', async () => {

@@ -224,7 +224,7 @@ function normalizePlatforms(input?: string[] | string): string[] {
       rawArr
         .map((s) => s.trim())
         .filter(Boolean)
-        .map((s) => PLATFORM_ALIAS_MAP[s] ?? s)
+        .map((s) => (Object.hasOwn(PLATFORM_ALIAS_MAP, s) ? PLATFORM_ALIAS_MAP[s]! : s))
     )
   );
 }
@@ -236,7 +236,7 @@ function normalizeGenres(input?: string[]): string[] {
       input
         .map((g) => g.trim())
         .filter(Boolean)
-        .map((g) => GENRE_ALIAS_MAP[g] ?? g)
+        .map((g) => (Object.hasOwn(GENRE_ALIAS_MAP, g) ? GENRE_ALIAS_MAP[g]! : g))
     )
   );
 }

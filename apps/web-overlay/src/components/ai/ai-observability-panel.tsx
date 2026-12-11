@@ -226,7 +226,7 @@ export function AiObservabilityPanel() {
           </div>
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
             <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-            <span>成功率: {data ? `${data.successRate}%` : '--'}</span>
+            <span>成功率: {data?.successRate != null ? `${data.successRate}%` : '--'}</span>
             <span className="text-muted-foreground">·</span>
             <span>异常: {data ? data.errorCalls : 0}</span>
             {data && typeof data.thinkingCalls === 'number' && data.thinkingCalls > 0 && (
@@ -248,13 +248,13 @@ export function AiObservabilityPanel() {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-bold tracking-tight text-foreground">
-              {data ? `${data.p95LatencyMs}` : '--'}
+              {data?.p95LatencyMs != null ? `${data.p95LatencyMs}` : '--'}
             </span>
             <span className="text-xs text-muted-foreground">ms (P95)</span>
           </div>
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <Zap className="h-3 w-3 text-amber-500" />
-            <span>平均耗时: {data ? `${data.avgLatencyMs} ms` : '--'}</span>
+            <span>平均耗时: {data?.avgLatencyMs != null ? `${data.avgLatencyMs} ms` : '--'}</span>
           </div>
         </div>
 

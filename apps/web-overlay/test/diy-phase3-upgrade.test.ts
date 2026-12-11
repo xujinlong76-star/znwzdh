@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   extractSiteFromFolderInLayout,
   isSafeHttpUrl,
+  expandInlineSiteIds,
   mergeSiteIntoTargetInLayout,
   mergeSiteOrderWithStored,
   migrateLayoutToV2,
@@ -268,6 +269,28 @@ describe('DIY Phase 3: Bento 异形卡、微型文件夹、批量移动与声明
         expect(typeof item.title).toBe('string')
         expect(typeof item.href).toBe('string')
       }
+    }
+  })
+
+  it('渲染层 expandInlineSiteIds 不合成原型键幻影（F1 守卫，旧谓词 inlineMap[sid] 会红）', () => {
+    const { allIds, synthesized } = expandInlineSiteIds(
+      new Set(['s1']),
+      ['s1'],
+      {
+        itemOrder: [
+          { kind: 'site', id: 's1', siteId: 's1', span: '1x1' },
+          { kind: 'site', id: 'constructor', siteId: 'constructor', span: '1x1' },
+          { kind: 'site', id: 'toString', siteId: 'toString', span: '1x1' },
+          { kind: 'site', id: 'custom_1', siteId: 'custom_1', span: '1x1' },
+        ],
+      },
+      { custom_1: { title: 'MDN', url: 'https://developer.mozilla.org/' } },
+    )
+    expect(synthesized.map((s) => s.id)).toEqual(['custom_1'])
+    expect(allIds).toEqual(['s1', 'custom_1'])
+    for (const site of synthesized) {
+      expect(typeof site.title).toBe('string')
+      expect(typeof site.href).toBe('string')
     }
   })
 })

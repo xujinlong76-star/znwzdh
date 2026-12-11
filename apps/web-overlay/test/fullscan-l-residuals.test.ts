@@ -364,6 +364,25 @@ describe("第八轮复扫新发现（R1-R5）", () => {
   });
 });
 
+describe("第十轮复扫新发现（N1-N5）", () => {
+  it("N1/N3 LOGO_TILE_MAP 与 marketplace STATUS_META hasOwn", () => {
+    expect(src("src/components/site-favicon.tsx")).toContain("Object.hasOwn(LOGO_TILE_MAP, hostname)");
+    expect(src("src/app/marketplace/mine/page.tsx")).toContain("Object.hasOwn(STATUS_META, plugin.status)");
+  });
+
+  it("N2 空库新鲜度不误报极佳、N4 渲染层纯函数抽取", () => {
+    expect(src("src/app/admin/videos/components/VideoTelemetryDashboard.tsx")).toContain("暂无视频可评估新鲜度");
+    expect(src("src/lib/modular/workspace-layout-v2.ts")).toContain("export function expandInlineSiteIds");
+    expect(src("src/components/navigation-category-section.tsx")).toContain("expandInlineSiteIds(");
+  });
+
+  it("N5 枚举键 hasOwn 与可观测性空集 null", () => {
+    expect(src("src/app/admin/jobs/page.tsx")).toContain("Object.hasOwn(STATUS_MAP, j.status)");
+    expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("Object.hasOwn(aiAlternatives, issue.siteId)");
+    expect(src("src/lib/navhub-api/admin-ai.ts")).toContain("successRate: number | null");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

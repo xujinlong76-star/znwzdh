@@ -259,7 +259,7 @@ export default function MyPluginsPage() {
         ) : (
           <div className="space-y-3">
             {list.items.map((plugin) => {
-              const meta = STATUS_META[plugin.status] ?? STATUS_META.pending
+              const meta = (Object.hasOwn(STATUS_META, plugin.status) ? STATUS_META[plugin.status] : undefined) ?? STATUS_META.pending
               const StatusIcon = meta.icon
               return (
                 <div

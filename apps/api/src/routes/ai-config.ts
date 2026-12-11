@@ -175,7 +175,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
     const byScenario = agg.byScenario.map((sc) => ({
       scenario: sc.scenario,
-      name: SCENARIO_NAMES[sc.scenario] || sc.scenario,
+      name: (Object.hasOwn(SCENARIO_NAMES, sc.scenario) ? SCENARIO_NAMES[sc.scenario] : undefined) || sc.scenario,
       count: sc.count,
       tokens: sc.tokens,
       avgLatencyMs: sc.avgLatencyMs,
@@ -243,9 +243,10 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       totalCalls: agg.totalCalls,
       successCalls: agg.successCalls,
       errorCalls: agg.errorCalls,
-      successRate: agg.successRate ?? 0,
-      avgLatencyMs: agg.avgLatencyMs ?? 0,
-      p95LatencyMs: agg.p95LatencyMs ?? 0,
+      // 零调用时成功率/延迟无意义记 null，不显 0%/0ms
+      successRate: agg.successRate ?? null,
+      avgLatencyMs: agg.avgLatencyMs ?? null,
+      p95LatencyMs: agg.p95LatencyMs ?? null,
       totalTokens: agg.totalTokens,
       promptTokens: agg.promptTokens,
       completionTokens: agg.completionTokens,

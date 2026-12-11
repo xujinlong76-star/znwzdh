@@ -303,7 +303,11 @@ export function VideoTelemetryDashboard({
             </p>
 
             <div className="space-y-2 pt-1 max-h-48 overflow-y-auto pr-1">
-              {urgentList.length === 0 ? (
+              {total === 0 ? (
+                <div className="text-center py-6 space-y-1">
+                  <p className="text-xs text-muted-foreground">暂无视频可评估新鲜度</p>
+                </div>
+              ) : urgentList.length === 0 ? (
                 <div className="text-center py-6 space-y-1">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto opacity-70" />
                   <p className="text-xs text-muted-foreground">当前全库视频新鲜度极佳，无待淘汰项</p>

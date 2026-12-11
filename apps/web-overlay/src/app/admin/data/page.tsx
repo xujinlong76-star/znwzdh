@@ -153,7 +153,7 @@ const BASELINE_STATUS_META: Record<BaselineStatus, { label: string; className: s
 
 // 基线标记状态徽章
 function BaselineBadge({ status }: { status: BaselineStatus }) {
-  const meta = BASELINE_STATUS_META[status]
+  const meta = (Object.hasOwn(BASELINE_STATUS_META, status) ? BASELINE_STATUS_META[status] : undefined) ?? BASELINE_STATUS_META[Object.keys(BASELINE_STATUS_META)[0] as BaselineStatus]
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${meta.className}`}

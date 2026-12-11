@@ -74,7 +74,7 @@ const GRADE_META: Record<HubCandidateGrade, { label: string; tone: string; adopt
 
 /** 未探活的候选（例如报告里自带的建议替换）不给假档位，也不冒充「已验证」 */
 function gradeMetaOf(alt: HubSiteAlternative) {
-  return alt.grade ? GRADE_META[alt.grade] : null
+  return alt.grade && Object.hasOwn(GRADE_META, alt.grade) ? GRADE_META[alt.grade] : null
 }
 
 /** 图标按档位分三类：通过 / 确认不可用 / 需要人看一眼（含没测准与被挡住） */
@@ -407,7 +407,11 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
               </div>
 
               {summary.issues.map((issue) => {
-                const currentAlts = aiAlternatives[issue.siteId] || issue.suggestedReplacements || []
+                const aiAlts = Object.hasOwn(aiAlternatives, issue.siteId) ? aiAlternatives[issue.siteId] : undefined
+                const currentAlts: HubSiteAlternative[] =
+                  aiAlts && aiAlts.length > 0
+                    ? aiAlts
+                    : (issue.suggestedReplacements ?? []).map((s) => ({ title: s.title, url: s.url, reason: s.reason }))
                 // 与 currentAlts 同源：只有本轮实测过才有读数，报告自带的建议替换不配借用别轮的结论
                 const currentProbe = altProbes[issue.siteId]
                 return (

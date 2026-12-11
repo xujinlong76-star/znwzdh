@@ -1338,6 +1338,42 @@ export function computeAutoRowsForHeight(
  * Phase 3：Bento 异形卡（1x1 / 2x1 / 2x2）、微型文件夹与批处理纯状态操作引擎
  * ============================================================================ */
 
+export interface SynthesizedInlineSite {
+  id: string
+  title: string
+  href: string
+  icon?: string
+  description?: string
+}
+
+/**
+ * 兜底合成展开（纯函数）：布局包引用了 inlineCustomSites 且本分类未含该站点时，
+ * 合成站点条目并追加到展示 ID 列表。hasOwn+字符串校验防原型键
+ * （constructor/toString 等）合成 title/href 全 undefined 的幻影卡片。
+ */
+export function expandInlineSiteIds(
+  knownSiteIds: ReadonlySet<string>,
+  displayedIds: readonly string[],
+  override: BlockContentConfig | undefined,
+  inlineMap: Record<string, InlineCustomSiteMeta> | undefined,
+): { allIds: string[]; synthesized: SynthesizedInlineSite[] } {
+  const allIds = [...displayedIds]
+  const synthesized: SynthesizedInlineSite[] = []
+  if (inlineMap && override?.itemOrder) {
+    for (const n of override.itemOrder) {
+      const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
+      for (const sid of ids) {
+        const meta = Object.hasOwn(inlineMap, sid) ? inlineMap[sid] : undefined
+        if (!knownSiteIds.has(sid) && meta && typeof meta.title === 'string' && typeof meta.url === 'string') {
+          synthesized.push({ id: sid, title: meta.title, href: meta.url, icon: meta.icon, description: meta.desc })
+          if (!allIds.includes(sid)) allIds.push(sid)
+        }
+      }
+    }
+  }
+  return { allIds, synthesized }
+}
+
 /** 生成稳定的微型文件夹 ID */
 export function createFolderNodeId(): string {
   const rand = Math.random().toString(36).slice(2, 8)

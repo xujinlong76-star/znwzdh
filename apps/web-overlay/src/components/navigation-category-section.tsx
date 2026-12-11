@@ -46,6 +46,7 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
 import {
   collectTrashedFolderSiteIds,
+  expandInlineSiteIds,
   resolveBlockItemNodes,
   type BlockItemNode,
   type FolderItemNode,
@@ -992,28 +993,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     displayedIds: string[],
     sourceCategoryId: string,
   ): string[] => {
-    const allIds = [...displayedIds]
-    const inlineMap = workspaceLayoutV2?.inlineCustomSites
-    const override = workspaceLayoutV2?.blockOverrides?.[sourceCategoryId]
-    if (inlineMap && override?.itemOrder) {
-      for (const n of override.itemOrder) {
-        const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
-        for (const sid of ids) {
-          // hasOwn+字符串校验防原型键合成 title/href 全 undefined 的幻影卡片
-          const meta = Object.hasOwn(inlineMap, sid) ? inlineMap[sid] : undefined
-          if (!siteById.has(sid) && meta && typeof meta.title === 'string' && typeof meta.url === 'string') {
-            siteById.set(sid, {
-              id: sid,
-              title: meta.title,
-              href: meta.url,
-              icon: meta.icon,
-              description: meta.desc,
-              enabled: true,
-            })
-            if (!allIds.includes(sid)) allIds.push(sid)
-          }
-        }
-      }
+    const { allIds, synthesized } = expandInlineSiteIds(
+      new Set(siteById.keys()),
+      displayedIds,
+      workspaceLayoutV2?.blockOverrides?.[sourceCategoryId],
+      workspaceLayoutV2?.inlineCustomSites,
+    )
+    for (const site of synthesized) {
+      siteById.set(site.id, { ...site, enabled: true })
     }
     return allIds
   }

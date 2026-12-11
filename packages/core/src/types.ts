@@ -701,13 +701,13 @@ export interface AiObservabilityMetrics {
   totalCalls: number;
   successCalls: number;
   errorCalls: number;
-  successRate: number; // 0 - 100
-  avgLatencyMs: number;
-  p95LatencyMs: number;
+  successRate: number | null; // 0 - 100；零调用记 null
+  avgLatencyMs: number | null;
+  p95LatencyMs: number | null;
   totalTokens: number;
   promptTokens: number;
   completionTokens: number;
-  estimatedCostRmb: number; // based on configured model pricing
+  estimatedCostRmb: number | null; // based on configured model pricing；无定价/无数据记 null
   activeModel: string;
   byScenario: AiScenarioStat[];
   hourlyTrend: AiHourlyTrendPoint[];

@@ -1509,7 +1509,7 @@ export function resolveLogoTile(url?: string): LogoTileTone | null {
       hostname = hostname.slice(4)
     }
 
-    if (LOGO_TILE_MAP[hostname]) {
+    if (Object.hasOwn(LOGO_TILE_MAP, hostname)) {
       return LOGO_TILE_MAP[hostname]!
     }
 

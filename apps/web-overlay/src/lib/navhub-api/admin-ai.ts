@@ -116,9 +116,9 @@ export interface HubAiObservabilityResponse {
   successCalls: number
   errorCalls: number
   thinkingCalls?: number
-  successRate: number
-  avgLatencyMs: number
-  p95LatencyMs: number
+  successRate: number | null
+  avgLatencyMs: number | null
+  p95LatencyMs: number | null
   totalTokens: number
   promptTokens: number
   completionTokens: number

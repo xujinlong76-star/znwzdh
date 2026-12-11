@@ -878,7 +878,7 @@ export default function AdminJobsPage() {
               <tbody className="divide-y divide-border">
                 {filteredJobs.map((j) => {
                   const cfg = KIND_CONFIG[j.kind]
-                  const statusInfo = STATUS_MAP[j.status] ?? {
+                  const statusInfo = (Object.hasOwn(STATUS_MAP, j.status) ? STATUS_MAP[j.status] : undefined) ?? {
                     label: j.status,
                     badgeVariant: 'outline' as const,
                     color: 'text-muted-foreground',

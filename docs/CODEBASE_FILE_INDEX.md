@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-11T21:13:51.371Z（--check 比对时忽略本行）
+> 生成时间：2026-12-11T21:37:32.576Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 595 | 592 | 3 |
+| `apps/api` | 597 | 594 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
 | `apps/web-overlay` | 9613 | 3052 | 6561 |
@@ -26,11 +26,11 @@
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 211 | 211 | 0 |
-| `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 252 | 252 | 0 |
+| `packages/mcp` | 32 | 32 | 0 |
+| `packages/store` | 253 | 253 | 0 |
 | `scripts` | 364 | 363 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11818** | **5146** | **6671** |
+| **合计** | **11822** | **5150** | **6671** |
 
 ## `根级文件`
 
@@ -187,7 +187,7 @@
 | `apps/api/src/llm-quota.ts` | 232 |
 | `apps/api/src/llm-usage.ts` | 769 |
 | `apps/api/src/main.ts` | 156 |
-| `apps/api/src/metrics.ts` | 918 |
+| `apps/api/src/metrics.ts` | 1015 |
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/navigation-shards.ts` | 319 |
 | `apps/api/src/news.ts` | 48 |
@@ -328,12 +328,13 @@
 | `apps/api/src/seed-main.ts` | 18 |
 | `apps/api/src/seed-plugins.ts` | 36 |
 | `apps/api/src/seed.ts` | 690 |
-| `apps/api/src/server.ts` | 1150 |
+| `apps/api/src/server.ts` | 1158 |
 | `apps/api/src/site-decision.ts` | 158 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 149 |
 | `apps/api/src/storage.ts` | 1850 |
 | `apps/api/src/tap-sync-service.ts` | 331 |
+| `apps/api/src/trace-context.ts` | 61 |
 | `apps/api/src/user-center-metrics.ts` | 109 |
 | `apps/api/src/video-catalog-boot.ts` | 133 |
 | `apps/api/src/video-catalog-main.ts` | 222 |
@@ -530,7 +531,7 @@
 | `apps/api/test/me-watchlist-sync.test.ts` | 276 |
 | `apps/api/test/me-write-scope.test.ts` | 245 |
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
-| `apps/api/test/metrics-format.test.ts` | 853 |
+| `apps/api/test/metrics-format.test.ts` | 862 |
 | `apps/api/test/navigation-shards.test.ts` | 395 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
 | `apps/api/test/navigation-snapshot.test.ts` | 171 |
@@ -539,6 +540,7 @@
 | `apps/api/test/no-as-any-guard.test.ts` | 38 |
 | `apps/api/test/notification-delivery-api.test.ts` | 113 |
 | `apps/api/test/numeric-env-nan.test.ts` | 31 |
+| `apps/api/test/observability-metrics.test.ts` | 218 |
 | `apps/api/test/outbound-budget.test.ts` | 72 |
 | `apps/api/test/p0-4-public-writes.test.ts` | 194 |
 | `apps/api/test/p14a-nplus1-routes.test.ts` | 148 |
@@ -704,9 +706,9 @@
 | :--- | ---: |
 | `apps/mcp/package.json` | 19 |
 | `apps/mcp/src/egress-gates.ts` | 147 |
-| `apps/mcp/src/http-server.ts` | 509 |
-| `apps/mcp/src/http.ts` | 56 |
-| `apps/mcp/src/stdio.ts` | 55 |
+| `apps/mcp/src/http-server.ts` | 586 |
+| `apps/mcp/src/http.ts` | 82 |
+| `apps/mcp/src/stdio.ts` | 74 |
 
 ## `apps/web`
 
@@ -4638,6 +4640,7 @@
 | `packages/mcp/test/idempotency-handler-phases.test.ts` | 213 |
 | `packages/mcp/test/list-facets-tool.test.ts` | 68 |
 | `packages/mcp/test/mcp-egress-gates.test.ts` | 244 |
+| `packages/mcp/test/mcp-graceful-shutdown.test.ts` | 225 |
 | `packages/mcp/test/mcp-http.test.ts` | 274 |
 | `packages/mcp/test/mcp-session-binding.test.ts` | 111 |
 | `packages/mcp/test/mcp-vault-owner-guard.test.ts` | 72 |
@@ -4656,11 +4659,11 @@
 | `packages/store/src/backup-inventory.ts` | 219 |
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 750 |
-| `packages/store/src/db-access.ts` | 187 |
+| `packages/store/src/db-access.ts` | 248 |
 | `packages/store/src/driver.ts` | 2095 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
-| `packages/store/src/index.ts` | 61 |
+| `packages/store/src/index.ts` | 63 |
 | `packages/store/src/jobs-schema.ts` | 48 |
 | `packages/store/src/keyset.ts` | 156 |
 | `packages/store/src/migrate.ts` | 2244 |
@@ -4682,7 +4685,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2836 |
+| `packages/store/src/repository.ts` | 2846 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |
@@ -4740,7 +4743,7 @@
 | `packages/store/src/repository/sites.ts` | 1798 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
-| `packages/store/src/repository/system.ts` | 59 |
+| `packages/store/src/repository/system.ts` | 82 |
 | `packages/store/src/repository/tags.ts` | 427 |
 | `packages/store/src/repository/taxonomy-governance.ts` | 523 |
 | `packages/store/src/repository/tokens.ts` | 134 |
@@ -4793,6 +4796,7 @@
 | `packages/store/test/data-integrity-guard.test.ts` | 55 |
 | `packages/store/test/data-inventory.test.ts` | 95 |
 | `packages/store/test/data-sovereignty-contract.test.ts` | 689 |
+| `packages/store/test/db-access-gate-wait.test.ts` | 53 |
 | `packages/store/test/db-access-gate.test.ts` | 85 |
 | `packages/store/test/ddl-alignment-guard.test.ts` | 404 |
 | `packages/store/test/dialect.test.ts` | 174 |

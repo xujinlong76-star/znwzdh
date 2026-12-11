@@ -241,7 +241,10 @@ export async function syncPluginTap(
     }
     await indexPluginsBatch(ctx, pendingIndex);
   } catch (err) {
-    await ctx.repo.releasePluginTapSync(tapId, lease).catch(() => undefined);
+    await ctx.repo.releasePluginTapSync(tapId, lease).catch(() => {
+      /* 释放租约失败可吞：原错误马上要抛给调用方，租约到期后会被 CAS 自然回收，
+         这里再抛只会盖掉真正的失败原因。 */
+    });
     if (err instanceof TapSyncError) throw err;
     throw new TapSyncError("fetch_failed", `获取订阅源失败: ${err instanceof Error ? err.message : String(err)}`);
   }

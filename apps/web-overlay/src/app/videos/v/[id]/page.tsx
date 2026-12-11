@@ -331,9 +331,11 @@ export default async function VideoSeoDetailPage({
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1 text-sm text-slate-300">
               <div className="flex items-center gap-3">
-                <span>
-                  创作者：<strong className="text-white">{vc.author || platformMeta.shortName}</strong>
-                </span>
+                {vc.author && (
+                  <span>
+                    创作者：<strong className="text-white">{vc.author}</strong>
+                  </span>
+                )}
                 {vc.stats?.views ? (
                   <span className="text-slate-400">
                     · {vc.stats.views.toLocaleString()} 次观看

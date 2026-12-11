@@ -190,8 +190,16 @@ describe('selectRemoteProgressToMerge：启动合并取舍', () => {
     const future = remoteProgress({ videoId: 'vf', updatedAt: NOW + 6 * MIN })
     const noTitle = remoteProgress({ videoId: 'vt', title: '   ' })
     const badSec = remoteProgress({ videoId: 'vs', timestampSec: -1 })
-    const badDur = remoteProgress({ videoId: 'vd', durationSec: 0 })
+    const badDur = remoteProgress({ videoId: 'vd', durationSec: -5 })
     expect(selectRemoteProgressToMerge(local, [future, noTitle, badSec, badDur], NOW)).toEqual([])
+  })
+
+  it('时长未知（0）的云端断点照常合入（N1：与生产侧口径一致）', () => {
+    const unknownDur = remoteProgress({ videoId: 'vu', durationSec: 0, timestampSec: 300, progressPercent: 0 })
+    const out = selectRemoteProgressToMerge([], [unknownDur], NOW)
+    expect(out).toHaveLength(1)
+    expect(out[0]?.timestampSec).toBe(300)
+    expect(out[0]?.durationSec).toBe(0)
   })
 
   it('云端没有 author / cover 时沿用本机已有的，不降级为缺省', () => {

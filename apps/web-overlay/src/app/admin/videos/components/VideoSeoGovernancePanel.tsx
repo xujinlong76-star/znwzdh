@@ -138,11 +138,12 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
 
     if (!data?.ok || !audit) return null
 
-    const seoScore = audit.seoScore ?? 85
+    // API 缺 seoScore 时如实显 —，不编造 85 分
+    const seoScore = typeof audit.seoScore === 'number' ? audit.seoScore : null
     const scoreColor =
-        seoScore >= 90
+        seoScore !== null && seoScore >= 90
             ? 'text-emerald-500 border-emerald-500/30 bg-emerald-500/10'
-            : seoScore >= 75
+            : seoScore !== null && seoScore >= 75
                 ? 'text-amber-500 border-amber-500/30 bg-amber-500/10'
                 : 'text-rose-500 border-rose-500/30 bg-rose-500/10'
 
@@ -160,7 +161,7 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                                 搜索引擎收录 (SEO) 与多平台分布治理
                             </h2>
                             <Badge variant="outline" className={`text-xs font-semibold px-2 py-0.5 ${scoreColor}`}>
-                                就绪度评分: {seoScore} / 100
+                                就绪度评分: {seoScore ?? '—'} / 100
                             </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">

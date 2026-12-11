@@ -184,11 +184,12 @@ export function scoreVideoItem(
     score += Math.min(15, (userProfile.preferredAuthors.get(author) || 0) * 5)
   }
 
-  // 3. Quality & Freshness boosts
-  const quality = item.videoConfig?.qualityScore || 80
+  // 3. Quality & Freshness boosts（内部排序先验：缺分给中性先验，
+  // 显式 0 分是真实低分，不得被 || 抬成先验值）
+  const quality = item.videoConfig?.qualityScore ?? 80
   score += (quality / 100) * 15
 
-  const freshness = item.videoConfig?.freshnessScore || 50
+  const freshness = item.videoConfig?.freshnessScore ?? 50
   score += (freshness / 100) * 10
 
   // 4. Pinned bonus

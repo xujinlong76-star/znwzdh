@@ -804,7 +804,8 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: platform,
               videoId: externalId,
-              author: extracted.author || `${platformMeta.shortName}创作者`,
+              // 作者未知就不写：编造的「平台创作者」会随数据持久化并当真实作者展示
+              author: extracted.author || undefined,
               authorUrl: extracted.authorUrl,
               durationSec,
               ...(extracted.publishedAt ? { publishedAt: extracted.publishedAt } : {}),
@@ -833,12 +834,13 @@ export async function resolveMultiPlatformVideoUrl(
   return attachResolvedSeoMetadata({
     title: `${platformMeta.shortName}视频 (${externalId})`,
     href: canonicalUrl,
-    description: `来自 ${platformMeta.name} 的精选视频内容（ID: ${externalId}）`,
+    description: `来自 ${platformMeta.name} 的视频（ID: ${externalId}，详情待解析）`,
     videoConfig: {
       type: platform,
       videoId: externalId,
-      author: `${platformMeta.shortName}创作者`,
-      durationSec: 300,
+      // 作者与时长未知就不写，不编造「平台创作者」与 300 秒
+      author: undefined,
+      durationSec: undefined,
       harvestedAt: Date.now(),
       lastVerifiedAt: Date.now(),
       qualityScore: 0,
@@ -1217,8 +1219,9 @@ async function harvestYouTubeChannel(
               videoConfig: {
                 type: 'youtube',
                 videoId,
-                author: snippet.channelTitle || 'YouTube Creator',
-                durationSec: 600,
+                // 作者/时长未知就不写（snippet 无时长字段，不编造 600 秒）
+                author: snippet.channelTitle || undefined,
+                durationSec: undefined,
                 ...(pubDate ? { publishedAt: pubDate } : {}),
                 harvestedAt: Date.now(),
                 lastVerifiedAt: Date.now(),
@@ -1293,7 +1296,7 @@ async function harvestYouTubeChannel(
               const qualityScore = calculateQualityScore(stats, durationSec)
               const freshnessScore = calculateFreshnessScore(undefined, qualityScore, 90, cleanTitle)
 
-              const author = vr.ownerText?.runs?.[0]?.text || 'YouTube Creator'
+              const author = vr.ownerText?.runs?.[0]?.text || undefined
               const authorPath =
                 vr.ownerText?.runs?.[0]?.navigationEndpoint?.commandMetadata?.webCommandMetadata?.url
               const authorUrl = authorPath ? `https://www.youtube.com${authorPath}` : undefined
@@ -1377,7 +1380,7 @@ async function harvestYouTubeChannel(
             videoConfig: {
               type: 'youtube',
               videoId,
-              author: item.author || item.uploaderName || 'YouTube Creator',
+              author: item.author || item.uploaderName || undefined,
               durationSec,
               harvestedAt: Date.now(),
               lastVerifiedAt: Date.now(),

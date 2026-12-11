@@ -531,6 +531,30 @@ describe("drama_unified_refresh", () => {
     expect(summary.ok).toBe(true);
   });
 
+  it("现有快照日期畸形时不永久阻断（N8/S7）", async () => {
+    const badOutput = join(dir, "baddate", "dramas.unified.json");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "baddate"), { recursive: true });
+    writeFileSync(
+      badOutput,
+      JSON.stringify({
+        snapshotDate: "9999-99-99",
+        total: 2,
+        items: [{ title: "坏日期剧一" }, { title: "坏日期剧二" }],
+      }),
+      "utf8",
+    );
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => NOW,
+      outputPath: badOutput,
+      featuredPath,
+      readPaths: [badOutput],
+      pollWaitMs: 0,
+    });
+    expect(summary.ok).toBe(true);
+    expect(summary.snapshotDate).toBe("2026-12-11");
+  });
+
   it("停机信号下不覆盖已生成的统一快照", async () => {
     const before = readFileSync(outputPath, "utf8");
     const summary = await handleDramaUnifiedRefresh(ctx, {

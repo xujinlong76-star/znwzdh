@@ -263,6 +263,31 @@ describe("第四轮复扫新发现（S1-S8）", () => {
   });
 });
 
+describe("第五轮复扫新发现（N1-N9）", () => {
+  it("N1/N2 合入侧放行 0 时长、接力卡不编造 0%", () => {
+    expect(src("src/lib/handoff-sync.ts")).toContain("p.durationSec >= 0");
+    expect(src("src/lib/handoff.ts")).toContain("item.durationSec > 0");
+  });
+
+  it("N3 迷你播放器 YouTube autoplay 随 isPlaying", () => {
+    expect(src("src/components/video-mini-player.tsx")).toContain("autoplay=${isPlaying ? '1' : '0'}");
+  });
+
+  it("N4/N5 作者编造清零（数据层与展示层）", () => {
+    const harvester = src("src/lib/video-multi-platform-harvester.ts");
+    expect(harvester).not.toContain("创作者`");
+    expect(harvester).not.toContain("YouTube Creator");
+    expect(src("src/app/videos/v/[id]/page.tsx")).not.toContain("vc.author || platformMeta.shortName");
+    expect(src("src/components/site-detail-view.tsx")).not.toContain("'技术精选'");
+  });
+
+  it("N6/N7/N9 评分兜底与原型穿透与课件时长", () => {
+    expect(src("src/app/admin/videos/components/VideoSeoGovernancePanel.tsx")).not.toContain("?? 85");
+    expect(src("src/lib/modular/card-display-modes.ts")).toContain("Object.hasOwn(VIEW_MODE_REGISTRY, mode)");
+    expect(src("src/lib/video-slide-detector.ts")).not.toContain("ch.duration || 300");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

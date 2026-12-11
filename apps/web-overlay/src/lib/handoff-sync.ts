@@ -133,7 +133,9 @@ function isValidRemote(p: RemoteProgressLike, now: number): boolean {
     Number.isFinite(p.durationSec) &&
     Number.isFinite(p.progressPercent) &&
     p.timestampSec >= 0 &&
-    p.durationSec > 0 &&
+    // 时长未知（0）是合法断点：生产侧/规约层/接力卡均接受 0，
+    // 合入侧不得丢弃（N1：此前 >0 门槛让未知时长断点永不合入本机历史）
+    p.durationSec >= 0 &&
     !(p.updatedAt > now + HANDOFF_FUTURE_SKEW_MS)
   )
 }

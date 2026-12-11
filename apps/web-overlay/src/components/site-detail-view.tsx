@@ -1738,7 +1738,7 @@ export function SiteDetailView({
                     </h3>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40 mt-1">
                       <span className="truncate max-w-[120px]">
-                        {video.videoConfig?.author || '技术精选'}
+                        {video.videoConfig?.author || '未知作者'}
                       </span>
                       <span className="inline-flex items-center gap-1 text-primary font-medium group-hover:underline">
                         <span>观看教程</span>

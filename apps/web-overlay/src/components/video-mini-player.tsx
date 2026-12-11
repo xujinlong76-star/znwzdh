@@ -61,12 +61,17 @@ export function VideoMiniPlayer() {
   // 与主播放器同一嵌入口径：注册表平台走专属嵌入地址，custom 只认真实
   // http(s) 地址；无可用嵌入时 embedUrl 为空，渲染原站回退而非坏 iframe
   //（此前非 bili/yt 一律 embedUrl=sourceId，裸 id 必坏、空串自嵌当前页）。
-  const embedUrl =
+  const baseEmbedUrl =
     buildVideoEmbedUrlForSeo({
       ...activeVideo.videoConfig,
       type: platform,
       videoId: sourceId,
     }) || (platform === 'custom' ? safeSrc(sourceId || activeVideo.href) : undefined)
+  // YouTube 嵌入靠 autoplay 参数随 isPlaying 重载实现播放/暂停（N3 回归修复）
+  const embedUrl =
+    baseEmbedUrl && platform === 'youtube'
+      ? `${baseEmbedUrl}${baseEmbedUrl.includes('?') ? '&' : '?'}autoplay=${isPlaying ? '1' : '0'}`
+      : baseEmbedUrl
 
   const activeChapter = chapters.find(c => c.id === activeChapterId)
 

@@ -243,7 +243,13 @@ export async function handleDramaUnifiedRefresh(
       throw new Error("短剧快照尚未就绪（两路快照均无可用数据时刻），保留现有统一快照");
     }
     const dataDate = shanghaiDateKey(Math.min(...fetchedAts));
-    if (existing?.snapshotDate && existing.snapshotDate > dataDate) {
+    // 日期倒退守卫只认合法日期：畸形 snapshotDate（如 9999-99-99/abc）
+    // 字符串比较恒大于本轮日期会永久阻断全部轮次（N8）；畸形按无日期处理。
+    const existingDateValid =
+      !!existing?.snapshotDate &&
+      /^\d{4}-\d{2}-\d{2}$/.test(existing.snapshotDate) &&
+      Number.isFinite(Date.parse(existing.snapshotDate));
+    if (existingDateValid && existing!.snapshotDate! > dataDate) {
       throw new Error(
         `快照数据日期倒退（现有 ${existing.snapshotDate} > 本轮 ${dataDate}），保留现有统一快照`,
       );

@@ -14,7 +14,7 @@ import { coverSiteUrls, getFeaturedEditorial, issueLabel, normalizeSiteUrl, orde
 import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, parseSlugList, toggleSlug, visitProgressLabel, visitedCollectionKey, visitedProgress } from '@/lib/featured-collection-activity';
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
-import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api'
+import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'

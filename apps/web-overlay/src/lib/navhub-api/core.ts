@@ -6,6 +6,7 @@
  */
 
 import type { DegradedHandler } from '../degrade'
+import { getIdentity } from '../identity'
 
 const BASE = '/api/hub'
 
@@ -294,3 +295,33 @@ export async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?
     return fallback
   }
 }
+
+/** 插件漏斗埋点：浏览 / 安装点击 / 卸载点击 / 分享（fire-and-forget，不阻塞 UI） */
+export function trackPluginEvent(
+  kind: 'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share',
+  slug: string,
+  identity?: string,
+): void {
+  if (typeof window === 'undefined') return
+  const body = JSON.stringify({ kind, pluginSlug: slug, anonId: identity || getIdentity() })
+  // 必须走同源代理前缀 /api/hub/*；裸 /api/events 在 Next 应用里没有对应路由
+  const url = hubUrl('/api/events')
+  try {
+    if (navigator.sendBeacon) {
+      // 返回 false 表示载荷被浏览器丢弃（配额/大小），不能当成功；落到下面的 fetch 兜底。
+      if (navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))) return
+    }
+  } catch {
+    // 落到 fetch 兜底
+  }
+  void fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+  }).catch(() => {
+    // 埋点数据上报失败静默忽略，绝不阻塞或影响主流程体验
+    return undefined
+  })
+}
+

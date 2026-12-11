@@ -60,7 +60,7 @@ import { copyText, copyFailureToast } from '@/lib/clipboard'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { toast } from 'sonner'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
 
 export interface SitePackListItem {

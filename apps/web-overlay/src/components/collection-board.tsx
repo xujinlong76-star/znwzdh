@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { fetchCollections, type HubCollection } from '@/lib/navhub-api'
+import { fetchCollections, type HubCollection } from '@/lib/navhub-api/collections'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { ArrowLeft, Layers, Compass, MapPin, Route, ArrowUpRight, Search } from 'lucide-react'

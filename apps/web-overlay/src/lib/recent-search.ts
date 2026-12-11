@@ -10,7 +10,7 @@
  * 部分由 test/p3-13-recent-search.test.ts 做源码断言，端到端点按
  * 靠 CI E2E 闭合。
  */
-import type { HubSearchHistoryItem } from '@/lib/navhub-api'
+import type { HubSearchHistoryItem } from '@/lib/navhub-api/history'
 
 /**
  * 离线快照键（T24，/me/history 写入）：只存最近一页（≤20 条）+ 时间戳。

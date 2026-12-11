@@ -727,7 +727,7 @@ function QuickDialSettingsSection({
           const boundId = quickDialSlots?.[digit]
           const title = boundId
             ? (localTitles.get(boundId) ??
-              (boundId in remoteTitles ? remoteTitles[boundId] : undefined))
+              (Object.hasOwn(remoteTitles, boundId) ? remoteTitles[boundId] : undefined))
             : undefined
           return (
             <li
@@ -742,7 +742,7 @@ function QuickDialSettingsSection({
                   <span className="text-muted-foreground">未绑定</span>
                 ) : title ? (
                   <span className="truncate text-foreground">{title}</span>
-                ) : boundId in remoteTitles ? (
+                ) : Object.hasOwn(remoteTitles, boundId) ? (
                   <span className="truncate text-destructive-text">站点已失效</span>
                 ) : unreachable.has(boundId) ? (
                   <span className="truncate text-muted-foreground" title={boundId}>

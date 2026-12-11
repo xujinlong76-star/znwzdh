@@ -228,12 +228,10 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
   // 计算滑动窗口 QPS
   const curSec = Math.floor(now / 1000);
   let recentReqSum = 0;
-  let activeSecs = 0;
   for (let i = 0; i < SECOND_BUCKETS; i++) {
     const t = secondTimestamps[i];
     if (t && curSec - t < 60) {
       recentReqSum += secondCounts[i];
-      activeSecs++;
     }
   }
   // QPS 分母用窗口实际秒数（60s 窗口内已流逝秒数），不用活跃秒数冒充当前速率

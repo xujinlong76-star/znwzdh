@@ -33,14 +33,16 @@ export interface DashboardStatusDonutProps {
  * @returns 状态分布卡片
  */
 export function DashboardStatusDonut({
-  statusCodes = { s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, errorRate: 0 },
-  totalRequests = 0,
+  statusCodes,
+  totalRequests,
   p50LatencyMs,
   p99LatencyMs,
   capabilities,
 }: DashboardStatusDonutProps) {
-  const { s2xx, s3xx, s4xx, s5xx } = statusCodes
-  const safeTotal = totalRequests > 0 ? totalRequests : s2xx + s3xx + s4xx + s5xx
+  // 未取回（statusCodes 缺席）与真零流量是两种状态：未知不得渲染成全 0 图例与「暂无请求」
+  const loaded = statusCodes !== undefined
+  const { s2xx, s3xx, s4xx, s5xx } = statusCodes ?? { s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0 }
+  const safeTotal = (totalRequests ?? 0) > 0 ? (totalRequests as number) : s2xx + s3xx + s4xx + s5xx
   const hasTraffic = safeTotal > 0
 
   // 计算各段弧长百分比；零流量时各段为真实 0（不画满格绿环冒充健康）
@@ -75,9 +77,11 @@ export function DashboardStatusDonut({
           </Badge>
         </div>
         <CardDescription>
-          {hasTraffic
-            ? `响应中位数 P50: ${p50LatencyMs ?? '—'}ms · 极端长尾 P99: ${p99LatencyMs ?? '—'}ms`
-            : '进程启动以来暂无请求，状态分布与延迟待有流量后统计'}
+          {!loaded
+            ? '状态数据加载中…'
+            : hasTraffic
+              ? `响应中位数 P50: ${p50LatencyMs ?? '—'}ms · 极端长尾 P99: ${p99LatencyMs ?? '—'}ms`
+              : '进程启动以来暂无请求，状态分布与延迟待有流量后统计'}
         </CardDescription>
       </CardHeader>
 
@@ -137,7 +141,7 @@ export function DashboardStatusDonut({
                   </span>
                 </>
               ) : (
-                <span className="text-sm font-medium text-muted-foreground">暂无请求</span>
+                <span className="text-sm font-medium text-muted-foreground">{loaded ? '暂无请求' : '加载中…'}</span>
               )}
             </div>
           </div>
@@ -154,8 +158,8 @@ export function DashboardStatusDonut({
                   <span className="font-medium text-foreground">{slice.label}</span>
                 </div>
                 <div className="font-mono text-right">
-                  <span className="font-semibold">{slice.count}</span>
-                  <span className="text-[10px] text-muted-foreground ml-1">({slice.pct.toFixed(0)}%)</span>
+                  <span className="font-semibold">{loaded ? slice.count : '--'}</span>
+                  <span className="text-[10px] text-muted-foreground ml-1">{loaded ? `(${slice.pct.toFixed(0)}%)` : ''}</span>
                 </div>
               </div>
             ))}
@@ -182,7 +186,7 @@ export function DashboardStatusDonut({
                 variant="outline"
                 className={`text-[10px] ${capabilities?.fts ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5' : 'border-border text-muted-foreground bg-muted/40'}`}
               >
-                {capabilities?.fts ? 'FTS5 (CJK)' : '未启用'}
+                {capabilities ? (capabilities.fts ? 'FTS5 (CJK)' : '未启用') : '--'}
               </Badge>
             </div>
 
@@ -200,7 +204,7 @@ export function DashboardStatusDonut({
                     : 'border-muted-foreground/30 text-muted-foreground'
                 }`}
               >
-                {capabilities?.semantic ? 'sqlite-vec (512)' : '未就绪'}
+                {capabilities ? (capabilities.semantic ? 'sqlite-vec (512)' : '未就绪') : '--'}
               </Badge>
             </div>
 
@@ -218,7 +222,7 @@ export function DashboardStatusDonut({
                     : 'border-amber-500/40 text-amber-700 dark:text-amber-400'
                 }`}
               >
-                {capabilities?.llm ? '网关就绪' : '备用池接入'}
+                {capabilities ? (capabilities.llm ? '网关就绪' : '备用池接入') : '--'}
               </Badge>
             </div>
           </div>

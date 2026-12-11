@@ -1295,7 +1295,7 @@ export function parseDiyShortcut(
   }
   if (focusPatterns.length > 0) {
     match.hiddenCategoryIds = opts.allCategoryIds.filter(
-      (id) => !focusPatterns.some((p) => p.test(opts.categoryTitleMap[id] || id)),
+      (id) => !focusPatterns.some((p) => p.test((Object.hasOwn(opts.categoryTitleMap, id) ? opts.categoryTitleMap[id] : undefined) || id)),
     )
     feedback.push(
       focusPatterns.length > 1

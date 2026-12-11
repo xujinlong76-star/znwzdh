@@ -318,10 +318,10 @@ export default function PreferencesPage() {
                 {profile!.topCategories.map((c) => (
                   <span
                     key={c}
-                    title={catTitles[c] ?? c}
+                    title={(Object.hasOwn(catTitles, c) ? catTitles[c] : undefined) ?? c}
                     className="max-w-full truncate rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs"
                   >
-                    {catTitles[c] ?? c}
+                    {(Object.hasOwn(catTitles, c) ? catTitles[c] : undefined) ?? c}
                   </span>
                 ))}
                 {profile!.topCategories.length === 0 && (
@@ -360,7 +360,7 @@ export default function PreferencesPage() {
               {(() => {
                 const resolvedVisited = profile!.visitedSiteIds
                   .slice(0, 20)
-                  .map((id) => ({ id, title: siteTitles[id] }))
+                  .map((id) => ({ id, title: Object.hasOwn(siteTitles, id) ? siteTitles[id] : undefined }))
                   .filter((item): item is { id: string; title: string } => {
                     if (!item.title) return false
                     return !RAW_UUID_RE.test(item.title)

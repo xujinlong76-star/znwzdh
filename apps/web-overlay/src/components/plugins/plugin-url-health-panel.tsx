@@ -321,7 +321,7 @@ function reasonSummary(byReason?: Record<string, number>): string {
   if (!byReason) return ''
   return Object.entries(byReason)
     .filter(([, n]) => n > 0)
-    .map(([kind, n]) => `${REASON_LABELS[kind] ?? kind} ${n}`)
+    .map(([kind, n]) => `${(Object.hasOwn(REASON_LABELS, kind) ? REASON_LABELS[kind] : undefined) ?? kind} ${n}`)
     .join(' / ')
 }
 
@@ -693,7 +693,7 @@ const PackRowItem = memo(function PackRowItem({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 font-semibold text-primary">
                     <Microscope className="h-4 w-4" />
-                    深度取证：{DEEP_VERDICT_LABELS[deepResult.diagnosis.verdict] ?? deepResult.diagnosis.verdict}
+                    深度取证：{(Object.hasOwn(DEEP_VERDICT_LABELS, deepResult.diagnosis.verdict) ? DEEP_VERDICT_LABELS[deepResult.diagnosis.verdict] : undefined) ?? deepResult.diagnosis.verdict}
                     <Badge variant="outline" className="text-[10px] font-normal">
                       置信度 {Math.round(deepResult.diagnosis.confidence * 100)}%
                     </Badge>
@@ -717,10 +717,10 @@ const PackRowItem = memo(function PackRowItem({
                   <li key={`${ev.layer}-${index}`} className="flex items-start gap-2 text-[11px]">
                     <span
                       className={`mt-0.5 inline-flex h-4 shrink-0 items-center rounded px-1 font-mono text-[10px] ${
-                        DEEP_STATUS_CLASS[ev.status] ?? 'bg-muted text-muted-foreground'
+                        (Object.hasOwn(DEEP_STATUS_CLASS, ev.status) ? DEEP_STATUS_CLASS[ev.status] : undefined) ?? 'bg-muted text-muted-foreground'
                       }`}
                     >
-                      {DEEP_LAYER_LABELS[ev.layer] ?? ev.layer}
+                      {(Object.hasOwn(DEEP_LAYER_LABELS, ev.layer) ? DEEP_LAYER_LABELS[ev.layer] : undefined) ?? ev.layer}
                     </span>
                     <span className={ev.status === 'skip' ? 'text-muted-foreground' : ''}>{ev.detail}</span>
                   </li>
@@ -1139,7 +1139,7 @@ const PackRowItem = memo(function PackRowItem({
                       <div className="flex items-center gap-1.5 shrink-0 text-muted-foreground text-[11px]">
                         <LatencyBadge ms={item.latencyMs} />
                         <span>
-                          {item.failureKind ? REASON_LABELS[item.failureKind] ?? item.failureKind : '网络异常'}
+                          {item.failureKind ? (Object.hasOwn(REASON_LABELS, item.failureKind) ? REASON_LABELS[item.failureKind] : undefined) ?? item.failureKind : '网络异常'}
                           {item.status ? ` (HTTP ${item.status})` : ''}
                         </span>
                         <Button
@@ -1302,7 +1302,7 @@ const PackRowItem = memo(function PackRowItem({
                               className="text-[10px] text-amber-700 dark:text-amber-400 border-amber-500/40 bg-amber-500/10"
                               title={aiHeal.autoApplied.detail}
                             >
-                              未应用：{AUTO_APPLY_REASON_LABELS[aiHeal.autoApplied.reason ?? ''] ?? '未说明'}
+                              未应用：{(Object.hasOwn(AUTO_APPLY_REASON_LABELS, aiHeal.autoApplied.reason ?? '') ? AUTO_APPLY_REASON_LABELS[aiHeal.autoApplied.reason ?? ''] : undefined) ?? '未说明'}
                             </Badge>
                           ) : (
                             <Badge
@@ -1379,7 +1379,7 @@ const PackRowItem = memo(function PackRowItem({
                                   )}
                                   {diag.evidence?.source === 'live-probe' && diag.evidence.failureKind && (
                                     <span className="text-[10px] text-muted-foreground shrink-0">
-                                      实测：{REASON_LABELS[diag.evidence.failureKind] ?? diag.evidence.failureKind}
+                                      实测：{(Object.hasOwn(REASON_LABELS, diag.evidence.failureKind) ? REASON_LABELS[diag.evidence.failureKind] : undefined) ?? diag.evidence.failureKind}
                                       {diag.evidence.status ? ` (HTTP ${diag.evidence.status})` : ''}
                                     </span>
                                   )}

@@ -738,7 +738,7 @@ export function AdminDashboardClient() {
                 data?.capabilities?.semantic ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'
               }`}
             />
-            <span className="text-sm font-sans">{data?.capabilities?.semantic ? 'sqlite-vec' : '降级'}</span>
+            <span className="text-sm font-sans">{data ? (data.capabilities.semantic ? 'sqlite-vec' : '降级') : '--'}</span>
           </div>
         </div>
       </div>
@@ -799,9 +799,11 @@ export function AdminDashboardClient() {
             <div className="flex items-center justify-between gap-2">
               <div
                 className={`text-2xl font-bold font-mono tracking-tight ${
-                  metrics24h?.healthRate !== null && metrics24h?.healthRate !== undefined && metrics24h.healthRate < 95
-                    ? 'text-rose-700 dark:text-rose-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
+                  metrics24h?.healthRate === null || metrics24h?.healthRate === undefined
+                    ? 'text-muted-foreground'
+                    : metrics24h.healthRate < 95
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
                 }`}
               >
                 {metrics24h?.healthRate !== null && metrics24h?.healthRate !== undefined
@@ -816,8 +818,8 @@ export function AdminDashboardClient() {
               />
             </div>
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 font-mono truncate">
-              近24h 巡检 {metrics24h?.healthChecks ?? 0} 次 · 失败{' '}
-              {metrics24h?.healthFailed ?? 0} 次 · 均值耗时{' '}
+              近24h 巡检 {metrics24h ? metrics24h.healthChecks : '--'} 次 · 失败{' '}
+              {metrics24h ? metrics24h.healthFailed : '--'} 次 · 均值耗时{' '}
               {metrics24h?.avgLatencyMs != null ? `${metrics24h.avgLatencyMs} ms` : '--'}
             </div>
           </CardContent>
@@ -884,17 +886,17 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 flex items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1 text-blue-500 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                {metrics24h?.jobsPending ?? 0} 待认领
+                {metrics24h ? metrics24h.jobsPending : '--'} 待认领
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-amber-500 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                {metrics24h?.jobsRunning ?? 0} 运行中
+                {metrics24h ? metrics24h.jobsRunning : '--'} 运行中
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-rose-500 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                {metrics24h?.jobsFailed ?? 0} 失败
+                {metrics24h ? metrics24h.jobsFailed : '--'} 失败
               </span>
             </div>
           </CardContent>
@@ -930,7 +932,7 @@ export function AdminDashboardClient() {
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                拦截: {security?.totalAuthFailures24h ?? metrics24h?.authFailures ?? 0} 次
+                拦截: {security?.totalAuthFailures24h ?? metrics24h?.authFailures ?? '--'} 次
               </span>
             </div>
           </CardContent>
@@ -948,7 +950,7 @@ export function AdminDashboardClient() {
           <CardContent>
             <div className="flex items-center justify-between gap-2">
               <div className="text-2xl font-bold font-mono tracking-tight flex items-center gap-1.5">
-                {linucb?.feedbackCount ?? 0}
+                {linucb ? linucb.feedbackCount : '--'}
                 <span className="text-xs font-normal text-muted-foreground font-sans">样本</span>
                 {sseStatus === 'connected' && (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -1012,7 +1014,7 @@ export function AdminDashboardClient() {
           <CardContent className="space-y-3.5">
             {linucb?.arms ? (
               Object.entries(linucb.arms).map(([ch, info]) => {
-                const style = CHANNEL_STYLES[ch] || {
+                const style = (Object.hasOwn(CHANNEL_STYLES, ch) ? CHANNEL_STYLES[ch] : undefined) || {
                   label: ch,
                   barClass: 'bg-primary',
                   badgeClass: 'text-primary bg-primary/10 border-primary/20',

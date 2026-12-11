@@ -130,7 +130,7 @@ export function DashboardSlowRoutes({ routes }: DashboardSlowRoutesProps) {
       ) : (
         <div className="px-4 py-6 text-center text-xs text-muted-foreground space-y-1">
           <p>暂无异常慢请求采样</p>
-          <p className="text-[11px] text-muted-foreground">接口延迟全部在基线以内（P95 &lt; 50ms）</p>
+          <p className="text-[11px] text-muted-foreground">暂无平均耗时 ≥5ms 的路由（慢路由榜按逐路由均值筛选）</p>
         </div>
       )}
     </div>

@@ -172,7 +172,7 @@ export function HomeDIYToolbar({
     const targetCats =
       categories && categories.length > 0
         ? categories
-        : allCategoryIds.map((id) => ({ id, title: categoryTitleMap[id] || id, items: [] }))
+        : allCategoryIds.map((id) => ({ id, title: (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id, items: [] }))
     return evaluateLayoutErgonomics(targetCats, {
       pinnedCategoryIds,
       hiddenCategoryIds,

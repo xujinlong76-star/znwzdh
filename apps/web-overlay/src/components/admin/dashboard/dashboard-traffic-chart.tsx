@@ -366,7 +366,14 @@ export function DashboardTrafficChart({
                 </span>
 
                 <span className="text-muted-foreground">小时均值 QPS:</span>
-                <span className="font-mono font-semibold text-right">{(activePoint.requests / 3600).toFixed(2)} r/s</span>
+                <span className="font-mono font-semibold text-right">
+                  {(() => {
+                    // 当前未完小时按已流逝秒数折算，避免整小时分母稀释当前速率
+                    const elapsed = Math.min(3600, Math.max(1, Math.floor((Date.now() - activePoint.hourStart) / 1000)))
+                    const denom = activePoint.hourStart + 3600000 > Date.now() ? elapsed : 3600
+                    return `${(activePoint.requests / denom).toFixed(2)} r/s`
+                  })()}
+                </span>
 
                 <span className="text-muted-foreground">P95 延迟:</span>
                 <span className="font-mono font-semibold text-right text-amber-700 dark:text-amber-400">

@@ -440,7 +440,7 @@ describe("第十二轮复扫新发现（N1-N10）", () => {
   it("N2/N3/N4/N9 逐时 null、donut FTS、均值标注与未知态", () => {
     expect(src("src/components/admin/dashboard/dashboard-traffic-chart.tsx")).toContain("p95Ms: number | null");
     expect(src("src/components/admin/dashboard/dashboard-traffic-chart.tsx")).toContain("均值: ${avgLatencyMs");
-    expect(src("src/components/admin/dashboard/dashboard-status-donut.tsx")).toContain("capabilities?.fts ? 'FTS5 (CJK)' : '未启用'");
+    expect(src("src/components/admin/dashboard/dashboard-status-donut.tsx")).toContain("capabilities ? (capabilities.fts ? 'FTS5 (CJK)' : '未启用') : '--'");
     expect(src("src/app/admin/AdminDashboardClient.tsx")).toContain("runtime ? runtime.totalRequests : '--'");
   });
 
@@ -481,3 +481,53 @@ describe("L11 AI 摘要删除 Gemini 浏览器死路径", () => {
     expect(code).toContain("本地启发式摘要");
   });
 });
+
+describe('fullscan 第 13 轮 M1–M6 残留清零', () => {
+  it('M1: categoryTitleMap/siteTitles/catTitles 外部键读取 hasOwn 化', () => {
+    const nav = src('src/components/navigation-content.tsx')
+    expect(nav).not.toMatch(/categoryTitleMap\[[^\]]+\] \|\|/)
+    expect(nav).toContain('Object.hasOwn(categoryTitleMap,')
+    const prefs = src('src/app/preferences/page.tsx')
+    expect(prefs).toContain('Object.hasOwn(siteTitles, id)')
+    expect(prefs).toContain('Object.hasOwn(catTitles, c)')
+    const settings = src('src/components/user-center/settings-panel.tsx')
+    expect(settings).not.toMatch(/boundId in remoteTitles/)
+    expect(settings).toContain('Object.hasOwn(remoteTitles, boundId)')
+    const batch = src('src/lib/batch-operations.ts')
+    expect(batch).toContain('Object.hasOwn(pinnedMap, categoryId)')
+    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    expect(panel).toContain('Object.hasOwn(REASON_LABELS,')
+    expect(panel).toContain('Object.hasOwn(DEEP_VERDICT_LABELS,')
+    expect(panel).not.toMatch(/REASON_LABELS\[item\.failureKind\] \?\?/)
+    // setter prev 裸读变体守卫（M4 正则缺口）：prev 读取必须经 hasOwn
+    expect(panel).toContain('Object.hasOwn(prev, slug)')
+    expect(panel).not.toMatch(/(?<!hasOwn\(prev, slug\) \? )prev\[slug\]\?\./)
+  })
+
+  it('M2: 管理大盘未知态不编造 0/确定态', () => {
+    const dash = src('src/app/admin/AdminDashboardClient.tsx')
+    expect(dash).not.toMatch(/metrics24h\?\.healthChecks \?\? 0/)
+    expect(dash).not.toMatch(/metrics24h\?\.jobsPending \?\? 0/)
+    expect(dash).not.toMatch(/metrics24h\?\.authFailures \?\? 0/)
+    expect(dash).not.toMatch(/linucb\?\.feedbackCount \?\? 0/)
+    expect(dash).toContain("data ? (data.capabilities.semantic ? 'sqlite-vec' : '降级') : '--'")
+    const donut = src('src/components/admin/dashboard/dashboard-status-donut.tsx')
+    expect(donut).toContain('const loaded = statusCodes !== undefined')
+    expect(donut).toContain("capabilities ? (capabilities.fts ? 'FTS5 (CJK)' : '未启用') : '--'")
+    expect(donut).toContain("capabilities ? (capabilities.llm ? '网关就绪' : '备用池接入') : '--'")
+  })
+
+  it('M3: 慢路由空态不编造 P95 结论', () => {
+    const slow = src('src/components/admin/dashboard/dashboard-slow-routes.tsx')
+    expect(slow).not.toContain('P95 &lt; 50ms')
+    expect(slow).toContain('暂无平均耗时 ≥5ms 的路由')
+  })
+
+  it('M4/M5: 流量图 null 消费与当前小时 QPS 折算有守卫', () => {
+    const chart = src('src/components/admin/dashboard/dashboard-traffic-chart.tsx')
+    expect(chart).not.toMatch(/>\{activePoint\.p95Ms\} ms</)
+    expect(chart).toContain("activePoint.p95Ms != null ? `${activePoint.p95Ms} ms` : '—'")
+    expect(chart).toContain('当前未完小时按已流逝秒数折算')
+    expect(chart).not.toContain('(activePoint.requests / 3600).toFixed(2)')
+  })
+})

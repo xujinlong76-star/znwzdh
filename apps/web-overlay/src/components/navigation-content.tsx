@@ -1529,7 +1529,7 @@ export function NavigationContent({
         availableWorkspaceBlocks,
       )
       if (ok) {
-        const label = categoryTitleMap[blockId] || blockId
+        const label = (Object.hasOwn(categoryTitleMap, blockId) ? categoryTitleMap[blockId] : undefined) || blockId
         toast({
           title: nextW < 12 ? `📐 「${label}」已设为半宽并排 (${nextW}/12列)` : `📐 「${label}」已恢复全宽通栏`,
           description: nextW < 12 ? '相邻半宽区块会自动左右并排吸附（按 Ctrl+Z 可撤销）' : '按 Ctrl+Z 可撤销',
@@ -2352,7 +2352,7 @@ export function NavigationContent({
                               ? '高频速览坞'
                               : selectedBentoBlock.type === 'hotlist'
                                 ? '全站热榜精选'
-                                : categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                                : (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                         }
                         breakpoint={activeBentoBreakpoint}
                         canDelete={selectedBentoBlock.type !== 'search'}
@@ -2366,7 +2366,7 @@ export function NavigationContent({
                         }}
                         onTrash={() => {
                           const label =
-                            categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                            (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                           trashWorkspaceBlock(selectedBentoBlock.id, label, availableWorkspaceBlocks)
                           if (
                             selectedBentoBlock.type === 'category' ||
@@ -2532,7 +2532,7 @@ export function NavigationContent({
               })
               if (ok) {
                 toast({
-                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${categoryTitleMap[targetCategoryId] || targetCategoryId}」`,
+                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${(Object.hasOwn(categoryTitleMap, targetCategoryId) ? categoryTitleMap[targetCategoryId] : undefined) || targetCategoryId}」`,
                   description: '按 Ctrl+Z 可一次性全部撤回',
                 })
               }
@@ -2541,7 +2541,7 @@ export function NavigationContent({
               const curSelected = getHomeDiySelectionSnapshot().selectedItems
               const count = curSelected.length
               for (const sel of curSelected) {
-                const catLabel = categoryTitleMap[sel.blockId] || sel.blockId
+                const catLabel = (Object.hasOwn(categoryTitleMap, sel.blockId) ? categoryTitleMap[sel.blockId] : undefined) || sel.blockId
                 removeFeature({
                   id: `site:${sel.itemId}`,
                   level: 'L3_SITE',

@@ -991,7 +991,7 @@ export function PluginInstallModal({
                           )}
                           <span className="text-foreground truncate">{item.name ?? item.slug}</span>
                           <span className="text-[10px] text-muted-foreground shrink-0">
-                            {memberKindLabels[item.kind] ?? item.kind}
+                            {(Object.hasOwn(memberKindLabels, item.kind) ? memberKindLabels[item.kind] : undefined) ?? item.kind}
                           </span>
                           {!item.available && item.reason && (
                             <span className="text-[10px] text-destructive-text shrink-0">{item.reason}</span>

@@ -1565,7 +1565,7 @@ export function SimilarSitesExplorer({
             const decision = item.decision ?? deriveDecisionAttributes(item.site, item.isOpenSource)
             const priceText = pricingTierLabel(decision.pricing)
             const fbVote = feedbackMap[`${targetFeedbackKey}:${item.site.id}`]
-            const isPinned = Boolean(pinnedMap[item.site.id])
+            const isPinned = Boolean(Object.hasOwn(pinnedMap, item.site.id) ? pinnedMap[item.site.id] : undefined)
 
             return (
               <li

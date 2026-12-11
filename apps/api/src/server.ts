@@ -884,6 +884,26 @@ export async function buildServer(ctx: AppContext) {
     if (!token) {
       // public 路由匿名放行（开放模式行为不变；鉴权模式下持票挂载见下）
       if (required === "public") return;
+      // Web 层服务端取数（fullscan-1211 A-01）：/sites、sitemap、站点详情
+      // 相关推荐都由 Web 服务端 hubGet 直连中枢读 scope=read 的 /api/sites，
+      // 该路径不带 Bearer、只带内部流量头。此前内部头仅豁免限流，鉴权模式下
+      // 这批公开面取数恒 401 → hubGet 返回 null → /sites 整页 0 条。
+      // 有效内部 token 的 GET/HEAD 视同 read scope：只读、不放大到 write/admin；
+      // 浏览器侧 /api/hub 代理不得带该头（hub-internal-token.test.ts 钉住），
+      // 外部匿名请求仍走下面的 401。
+      if (
+        required === "read" &&
+        (req.method === "GET" || req.method === "HEAD") &&
+        isInternalTraffic(
+          req.headers[INTERNAL_TOKEN_HEADER] as string | string[] | undefined,
+          ctx.config.internalToken,
+        )
+      ) {
+        auth.actor = "internal-web";
+        auth.kind = "static";
+        auth.scopes = ["read"];
+        return;
+      }
       void auditAuthFailure("auth.missing_token", "缺少 Bearer token，要求 " + required);
       return reply.send(sendError(reply, 401, undefined, "缺少 Bearer token（该路由要求 " + required + " 权限）"));
     }

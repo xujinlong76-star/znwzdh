@@ -86,8 +86,17 @@ export async function hubGet<T>(
     // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
     //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
-    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-    if (!res.ok) return null
+    const fetchPromise = fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+    // 缓存读不能带 AbortSignal（见上），但也不能无界挂起：中枢半开连接时
+    // 渲染会一直等。用 Promise.race 给缓存读一个有界等待——超时按失败降级
+    // 返回 null，底层 fetch 仍由 Next Data Cache 自行收尾，不改缓存语义。
+    const res = revalidate > 0 && timeoutMs > 0
+      ? await Promise.race([
+          fetchPromise,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+        ])
+      : await fetchPromise
+    if (!res || !res.ok) return null
     // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
     // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
     const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)

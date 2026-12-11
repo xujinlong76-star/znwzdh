@@ -206,10 +206,16 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         void loadFullCatalog().then(data => { if (data && !cancelled) setCatalogVersion(v => v + 1) })
         return () => { cancelled = true }
     }, [hasQuery, loadFullCatalog])
+    // 有效目录：全量池到达后，搜索/字幕/推荐/筛选一律以全量为准。
+    // 首屏 navigationData 只是每子分类前 10 条的切片——只用它建索引会让
+    // 切片外约 84% 的视频永远搜不到（fullscan-1211 H1）。
+    const effectiveCatalog = useMemo<NavigationData>(() => {
+        if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
+        return navigationData
+    }, [navigationData, catalogVersion])
     const searchIndex = useMemo(
-        () => (hasQuery ? buildVideoSearchIndex(navigationData) : null),
-        // catalogVersion 依赖：全量池落 Ref 后不需要重建索引，但检索结果需重算
-        [hasQuery, navigationData]
+        () => (hasQuery ? buildVideoSearchIndex(effectiveCatalog) : null),
+        [hasQuery, effectiveCatalog]
     )
 
     // 基于 BM25 与时效质量加权的智能检索（支持 CJK Bigram、同义词扩展与热度排序）
@@ -269,24 +275,24 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     // 视频永远不会出现在这里。命中按视频分组，点行打开播放器并跳到该时间点。
     const videoById = useMemo(() => {
         const map = new Map<string, NavigationSubItem>()
-        for (const category of navigationData.navigationItems || []) {
+        for (const category of effectiveCatalog.navigationItems || []) {
             for (const item of category.items || []) map.set(item.id, item)
             for (const sub of category.subCategories || []) {
                 for (const item of sub.items || []) map.set(item.id, item)
             }
         }
         return map
-    }, [navigationData])
+    }, [effectiveCatalog])
 
     const captionSearchGroups = useMemo(() => {
         const query = searchQuery.trim()
         if (!query) return []
         const entries = mergeCaptionEntries(
-            collectBuiltinCaptionEntries(navigationData.navigationItems || []),
+            collectBuiltinCaptionEntries(effectiveCatalog.navigationItems || []),
             loadCaptionEntries(),
         )
         return searchCaptionEntries(entries, query)
-    }, [navigationData, searchQuery, captionStoreVersion])
+    }, [effectiveCatalog, searchQuery, captionStoreVersion])
 
     // 点字幕命中行：跳到路由版播放器，从命中秒数起播
     const handlePlayCaptionHit = (videoId: string, startSec: number) => {
@@ -334,19 +340,26 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         }
     }, [])
 
-    // 全局视频池与个性化协同推荐
+    // 全局视频池与个性化协同推荐（全量目录到达后池子随之扩到全量，
+    // 否则推荐永远只在首屏切片里打转）
     const allVideoPool = useMemo(() => {
         const pool: NavigationSubItem[] = []
-        for (const cat of visibleNavigationData.navigationItems) {
-            if (cat.items) pool.push(...cat.items)
+        const seen = new Set<string>()
+        const push = (item: NavigationSubItem) => {
+            if (seen.has(item.id)) return
+            seen.add(item.id)
+            pool.push(item)
+        }
+        for (const cat of effectiveCatalog.navigationItems) {
+            if (cat.items) cat.items.forEach(push)
             if (cat.subCategories) {
                 for (const sub of cat.subCategories) {
-                    if (sub.items) pool.push(...sub.items)
+                    if (sub.items) sub.items.forEach(push)
                 }
             }
         }
         return pool
-    }, [visibleNavigationData])
+    }, [effectiveCatalog])
 
     // 猜你想学与协同精选：客户端挂载后基于浏览器播放历史与播单动态计算，规避 SSR 与客户端 localStorage 差异导致的 Hydration Mismatch
     const [recommendedVideos, setRecommendedVideos] = useState<NavigationSubItem[]>([])
@@ -590,8 +603,24 @@ const INITIAL_VISIBLE_CATEGORIES = 2
 
     /** 每个分类的可见视频数（禁用项不计，与 videoStats 同一口径） */
     const categoryChips = useMemo(() => {
+        const filtering = durationFilter !== 'all' || platformFilter !== 'all'
+        const matchItem = (item: NavigationSubItem) =>
+            item.enabled !== false &&
+            matchesDuration(item.videoConfig?.durationSec) &&
+            matchesPlatform(item)
         return visibleNavigationData.navigationItems.flatMap((category) => {
             if (category.enabled === false) return []
+            if (filtering) {
+                // 筛选时徽章必须与网格同口径：在全量上数匹配条数，
+                // 不能再显示未过滤的 totalCount。
+                const full = effectiveCatalog.navigationItems.find((c) => c.id === category.id) ?? category
+                const directCount = (full.items || []).filter(matchItem).length
+                const subCount = (full.subCategories || []).reduce((sum, sub) => {
+                    if (sub.enabled === false) return sum
+                    return sum + (sub.items || []).filter(matchItem).length
+                }, 0)
+                return [{ id: category.id, title: category.title, count: directCount + subCount }]
+            }
             const directCount = (category.items || []).filter((item) => item.enabled !== false).length
             const subCount = (category.subCategories || []).reduce((sum, sub) => {
                 if (sub.enabled === false) return sum
@@ -600,7 +629,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
             const count = category.totalCount !== undefined ? category.totalCount : directCount + subCount
             return [{ id: category.id, title: category.title, count }]
         })
-    }, [visibleNavigationData])
+    }, [visibleNavigationData, effectiveCatalog, durationFilter, platformFilter])
 
     // URL 里的 c 可能已失效（分类被删/停用）：此时按「全部」渲染，而不是渲染空列表
     const activeCategoryId = activeCategory && categoryChips.some((chip) => chip.id === activeCategory)
@@ -615,14 +644,27 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     // 二级子分类 Chips（仅当选中一级分类且该一级分类有子分类时展现）
     const subCategoryChips = useMemo(() => {
         if (!currentSelectedCategory || !currentSelectedCategory.subCategories) return []
+        const filtering = durationFilter !== 'all' || platformFilter !== 'all'
+        const fullSubs = filtering
+            ? effectiveCatalog.navigationItems.find((c) => c.id === currentSelectedCategory.id)?.subCategories
+            : undefined
         return currentSelectedCategory.subCategories
             .filter((sub) => sub.enabled !== false)
-            .map((sub) => ({
-                id: sub.id,
-                title: sub.title,
-                count: sub.totalCount !== undefined ? sub.totalCount : (sub.items || []).filter((item) => item.enabled !== false).length
-            }))
-    }, [currentSelectedCategory])
+            .map((sub) => {
+                if (filtering) {
+                    const full = fullSubs?.find((s) => s.id === sub.id) ?? sub
+                    const count = (full.items || []).filter(
+                        (item) => item.enabled !== false && matchesDuration(item.videoConfig?.durationSec) && matchesPlatform(item),
+                    ).length
+                    return { id: sub.id, title: sub.title, count }
+                }
+                return {
+                    id: sub.id,
+                    title: sub.title,
+                    count: sub.totalCount !== undefined ? sub.totalCount : (sub.items || []).filter((item) => item.enabled !== false).length
+                }
+            })
+    }, [currentSelectedCategory, effectiveCatalog, durationFilter, platformFilter])
 
     const activeSubCategoryId = activeSubCategory && subCategoryChips.some((sub) => sub.id === activeSubCategory)
         ? activeSubCategory
@@ -654,9 +696,22 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     }
 
     const visibleCategories = useMemo(() => {
-        const base = activeCategoryId
-            ? visibleNavigationData.navigationItems.filter((category) => category.id === activeCategoryId)
+        // 筛选必须在全量上做：在首屏切片上过滤会把「前 10 条不匹配、
+        // 第 11 条后有匹配」的子分类整体丢弃，用户无从展开发现。
+        const filtering = durationFilter !== 'all' || platformFilter !== 'all'
+        const browseItems = filtering
+            ? effectiveCatalog.navigationItems.flatMap((category) => {
+                const subCategories = (category.subCategories ?? []).filter(
+                    (sub) => (sub.items?.length ?? 0) > 0
+                )
+                const hasItems = (category.items?.length ?? 0) > 0
+                if (subCategories.length === 0 && !hasItems) return []
+                return [{ ...category, subCategories }]
+            })
             : visibleNavigationData.navigationItems
+        const base = activeCategoryId
+            ? browseItems.filter((category) => category.id === activeCategoryId)
+            : browseItems
 
         return base.map((cat) => {
             let catItems = cat.items || []
@@ -697,7 +752,17 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 subCategories: subCats,
             }
         }).filter((cat) => (cat.items || []).length > 0 || (cat.subCategories || []).length > 0)
-    }, [activeCategoryId, activeSubCategoryId, visibleNavigationData, durationFilter, platformFilter, sortOrder])
+    }, [activeCategoryId, activeSubCategoryId, visibleNavigationData, effectiveCatalog, durationFilter, platformFilter, sortOrder])
+
+    // 筛选激活即拉全量（与搜索同一通道）；到达前先在切片上出结果，
+    // 到达后 catalogVersion 触发重算，子分类不再因切片误杀而消失。
+    useEffect(() => {
+        if (durationFilter !== 'all' || platformFilter !== 'all') {
+            let cancelled = false
+            void loadFullCatalog().then(data => { if (data && !cancelled) setCatalogVersion(v => v + 1) })
+            return () => { cancelled = true }
+        }
+    }, [durationFilter, platformFilter, loadFullCatalog])
 
     const filteredSearchResults = useMemo(() => {
         let results = searchResults

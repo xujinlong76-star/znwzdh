@@ -107,6 +107,16 @@ export type SitesPageData = {
  * @returns 全量站点、总页数、是否截断与是否取数失败
  */
 export async function loadSitesPage(): Promise<SitesPageData> {
+  try {
+    return await loadSitesPageCached()
+  } catch {
+    // 取数失败不进缓存（见 loadSitesPageCached）：这里只做当次降级渲染，
+    // 下一次请求会重新取数，中枢一恢复目录立刻回来。
+    return { all: [], totalPages: 1, truncated: false, failed: true }
+  }
+}
+
+async function loadSitesPageCached(): Promise<SitesPageData> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
@@ -117,6 +127,10 @@ export async function loadSitesPage(): Promise<SitesPageData> {
   const catalog = await fetchPagedCatalog<HubSite>((offset, limit) =>
     hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
   )
+  // 失败结果绝不进缓存：此前 failed 数据照常返回并被 'use cache' 存满
+  // expire=600，中枢恢复后目录仍持续供出 0 条（fullscan-1211 A-01 实测
+  // STALE 失败页）。抛错让缓存层不落盘，由外层 catch 当次降级。
+  if (catalog.failed) throw new Error('sites catalog fetch failed')
   return {
     all: catalog.items,
     totalPages: Math.max(1, Math.ceil(catalog.items.length / SITES_PAGE_SIZE)),

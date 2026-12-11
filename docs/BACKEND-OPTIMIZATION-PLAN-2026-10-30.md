@@ -387,7 +387,7 @@ read 令牌/匿名调用方可以拿到停用类目、停用站点、pending/bro
 **证据**
 
 - `REST_SCHEMA_BINDINGS` 目前 25 个键：`packages/core/src/mcp-schemas.ts:547`。
-- `RESPONSE_SCHEMA_BINDINGS` 目前 47 个键：`packages/core/src/rest-responses.ts:945`。
+- `RESPONSE_SCHEMA_BINDINGS` 目前 47 个键：`packages/core/src/rest-responses.ts:945`（#487 拆分前行号；实体现位于 `rest-responses/` 目录）。
 - 对应 277 条路由；未绑定的请求/响应退化为通用对象：`apps/api/src/openapi.ts:130-208`。
 
 **影响**
@@ -481,7 +481,7 @@ pnpm vitest run apps/api/test/route-policy.test.ts \
 |---|---|---|
 | `apps/api/src/routes/jobs.ts` | 58-60、108-111 | 入队 scope/限流、列表无分页 |
 | `packages/core/src/mcp-schemas.ts` | 215-230、547 | `RunJobInput` 含破坏性 kind；请求绑定数 |
-| `packages/core/src/rest-responses.ts` | 945 | 响应绑定数 |
+| `packages/core/src/rest-responses.ts` | 945（#487 拆分前行号） | 响应绑定数 |
 | `packages/core/src/job-payloads.ts` | 87-91 | `backup_restore` 只校验非空 |
 | `apps/api/src/jobs.ts` | 141、195-203、250-258、263-282、490-531、704-713、1351-1374 | 手动专属、预算看门狗、串行 Runner、恢复读文件 |
 | `apps/api/src/routes/identity.ts` | 22-25、53-65 | token 场景跳过签名 |

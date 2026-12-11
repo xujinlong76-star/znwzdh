@@ -97,7 +97,7 @@
 
 | 生成物 | 是否受本次影响 | 依据 |
 |---|---|---|
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | **否** | `POST /api/events` 的响应 schema 是 `OkResponse`（`packages/core/src/rest-responses.ts:2910`），本次只改**请求**体；`buildContractTypesText` 只由响应 schema 派生 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | **否** | `POST /api/events` 的响应 schema 是 `OkResponse`（`packages/core/src/rest-responses.ts:2910`，#487 拆分前行号；实体现位于 `rest-responses/` 目录），本次只改**请求**体；`buildContractTypesText` 只由响应 schema 派生 |
 | `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | **否** | 未新增路由路径；`POST /api/events` 已在 `:139`（`scope: "public"`） |
 | 前端事件联合类型 | **是（手写，非生成）** | `lib/navhub-api.ts:3139-3149`（vault）/ `:3217-3219`（settings_handoff）同款：kind/outcome 常量数组 + 派生类型 + `*TelemetryVocabulary`，守卫测试两侧逐字比对 |
 

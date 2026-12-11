@@ -479,7 +479,7 @@
       "lines": 32.49,
       "functions": 22.85,
       "branches": 27.45,
-      "_why": "新区域：overlay 自研文件集（1168 个）2026-12-03 首测 lines 34.49%，floor = 实测 −2pp。671 个零覆盖文件是存量欠账清单（check-coverage --json 的 zeroCoverage 常驻输出），ratchet 只升不降，补测推进时逐轮抬。"
+      "_why": "新区域：overlay 自研文件集（1168 个）2026-12-03 首测 lines 34.49%，floor = 实测 −2pp。662 个零覆盖文件（基线区域快照）是存量欠账清单；同期 check-coverage --json 的 zeroCoverage 常驻输出为 671，两数口径不同（基线快照 vs 全量清单），下次重生成阈值文件时以 --json 输出为准统一，ratchet 只升不降，补测推进时逐轮抬。"
     }
   },
   "criticalFiles": {

@@ -7,6 +7,7 @@
 
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
+import type { TelemetryEventKind } from '../telemetry-contract'
 
 const BASE = '/api/hub'
 
@@ -298,7 +299,13 @@ export async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?
 
 /** 插件漏斗埋点：浏览 / 安装点击 / 卸载点击 / 分享（fire-and-forget，不阻塞 UI） */
 export function trackPluginEvent(
-  kind: 'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share',
+  // kind 词表与 core 契约逐字对齐（ADR-0010）：客户端走本地镜像
+  // telemetry-contract（vendored 底座不能 import workspace 包），
+  // 两侧相等由 parity 守卫测试钉死；这里只取插件漏斗子集
+  kind: Extract<
+    TelemetryEventKind,
+    'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share'
+  >,
   slug: string,
   identity?: string,
 ): void {

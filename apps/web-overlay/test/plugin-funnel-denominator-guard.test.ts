@@ -25,6 +25,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+// ADR-0010 阶段 A：事件字典单源在 core 契约，守卫直接 import 契约跑 schema 断言，
+// 不再正则刮服务端源码（旧守卫只校验 2 个 kind，第 3 个 rollback 没被守住——见 ADR 附例）。
+import { EVENT_KINDS, TelemetryEventBody } from '@navhub/core';
 
 const mockedGetIdentity = vi.hoisted(() => vi.fn((): string => 'anon-funneldenom01234567'));
 vi.mock('../src/lib/identity', () => ({ getIdentity: mockedGetIdentity }));
@@ -234,11 +237,17 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
     expect(offenders, '组件自行 fetch 安装接口会绕开分母').toEqual([]);
   });
 
+  // 词表定义处（telemetry-contract.ts）：kind 名字必须在字典里出现，
+  // 它只定义词表、不发任何事件（内容由 parity 守卫与 core 契约钉死），
+  // 与「组件手工发 click」是两回事，故只在 click 扫描里豁免这一处定义。
+  const isVocabularyDefinition = (p: string) =>
+    p.replace(/\\/g, '/').endsWith('/src/lib/telemetry-contract.ts');
+
   it('组件不再手工发 install/uninstall click（唯一发分母的地方是包装函数）', () => {
     // 扫的是「出现这两个 kind」本身：旧实现把 kind 写在三元表达式里，
     // 只匹配 trackPluginEvent('plugin_install_click' 这种字面首参会漏掉整个三元分支。
     const offenders = files
-      .filter((p) => !isApiWrapper(p))
+      .filter((p) => !isApiWrapper(p) && !isVocabularyDefinition(p))
       .filter((p) => /plugin_(install|uninstall)_click/.test(readFileSync(p, 'utf8')))
       .map((p) => p.replace(/\\/g, '/'));
     expect(offenders, '重复发 click 会让分母翻倍，转化率虚低').toEqual([]);
@@ -255,14 +264,20 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
     }
   });
 
-  it('两个 click 类型都在服务端 EVENT_KINDS 白名单里（不在就是静默 400）', () => {
-    const server = readFileSync(resolve(HERE, '..', '..', 'api', 'src', 'routes', 'telemetry.ts'), 'utf8');
-    const start = server.indexOf('const EVENT_KINDS = [');
-    expect(start).toBeGreaterThan(-1);
-    const list = server.slice(start, server.indexOf(']', start));
+  it('三个 click 类型都在 core 契约 EVENT_KINDS 里（不在就是静默 400）', () => {
     for (const kind of ['plugin_install_click', 'plugin_uninstall_click', 'plugin_rollback_click']) {
-      expect(list, `服务端未登记 kind：${kind}`).toContain(kind);
+      expect(EVENT_KINDS, `契约未登记 kind：${kind}`).toContain(kind);
     }
+  });
+
+  it('schema 行为：插件漏斗五种 kind 带 pluginSlug 都被契约接受，未知 kind 被拒', () => {
+    for (const kind of ['plugin_view', 'plugin_install_click', 'plugin_uninstall_click', 'plugin_rollback_click', 'plugin_share']) {
+      expect(
+        TelemetryEventBody.safeParse({ kind, pluginSlug: 'demo-plugin' }).success,
+        `${kind} 应被接受`,
+      ).toBe(true);
+    }
+    expect(TelemetryEventBody.safeParse({ kind: 'plugin_unknown_click', pluginSlug: 'demo-plugin' }).success).toBe(false);
   });
 });
 

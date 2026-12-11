@@ -56,12 +56,16 @@ function repoCandidates(): string[] {
  * 返回第一个存在的候选；都不存在返回 null。
  */
 export function resolveDramaUnifiedReadPath(sqlitePath: string): string | null {
-  const candidates = [
-    resolveDramaUnifiedOutputPath(sqlitePath),
-    ...repoCandidates(),
-  ];
-  for (const candidate of candidates) {
+  for (const candidate of resolveDramaUnifiedReadPaths(sqlitePath)) {
     if (existsSync(candidate)) return candidate;
   }
   return null;
+}
+
+/**
+ * 统一快照读取候选（按优先序、已去重）：读侧应逐候选尝试解析，
+ * 数据卷文件损坏时回退仓库基线，不被坏文件永久遮蔽（F8）。
+ */
+export function resolveDramaUnifiedReadPaths(sqlitePath: string): string[] {
+  return [...new Set([resolveDramaUnifiedOutputPath(sqlitePath), ...repoCandidates()])];
 }

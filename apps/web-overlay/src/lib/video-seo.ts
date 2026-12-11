@@ -111,7 +111,7 @@ export function extractVideoSeoKeywords(
   if (platformName) {
     keywords.add(platformName.split(' ')[0])
   }
-  keywords.add('视频教程')
+  // 不无条件加「视频教程」：关键词只来自标题/描述/标签/分类的真实命中
 
   return Array.from(keywords).slice(0, 12)
 }
@@ -154,12 +154,13 @@ export function buildCleanSeoMeta(
 
   let seoDescription = rawDesc
   if (!seoDescription || seoDescription.length < 35) {
+    // 只拼可核实的事实（标题/作者/分类/时长/已知平台），不编造内容断言
     const parts: string[] = [
       `《${rawTitle}》`,
       config?.author ? `由 ${config.author} 创作分享` : '',
-      categoryTitle ? `归属「${categoryTitle}」技术专栏` : '',
+      categoryTitle ? `归属「${categoryTitle}」专栏` : '',
       durationMin ? `全片时长约 ${durationMin} 分钟` : '',
-      `来源平台：${platformLabel}。涵盖核心原理剖析、工程架构演进与实战代码演示。`,
+      config?.type ? `来源平台：${platformLabel}` : '',
     ].filter(Boolean)
     seoDescription = parts.join('，')
   }
@@ -201,7 +202,8 @@ export function enrichVideoItemSeo(
   return {
     ...item,
     icon: normalizedIcon,
-    description: item.description?.trim() ? item.description : meta.seoDescription,
+    // 不把合成的 SEO 描述写回展示用 description（会冒充原始简介）
+    description: item.description,
     tags: mergedTags,
     videoConfig: {
       ...item.videoConfig,
@@ -261,9 +263,12 @@ export function generateVideoObjectSchema(
       const ch = chapters[i]
       const startOffset = resolveChapterSec(ch)
       const nextChapter = chapters[i + 1]
+      // 终点只认真实数据（章节 endTime / 下一章起点 / 视频总时长）；
+      // 都没有就不产出这条 Clip，不编 startOffset+180 的假终点。
       const endOffset =
         ch.endTime ??
-        (nextChapter ? resolveChapterSec(nextChapter) : (config?.durationSec || startOffset + 180))
+        (nextChapter ? resolveChapterSec(nextChapter) : config?.durationSec)
+      if (!endOffset || endOffset <= startOffset) continue
 
       clips.push({
         '@type': 'Clip',
@@ -297,7 +302,7 @@ export function generateVideoObjectSchema(
     '@type': 'VideoObject',
     '@id': canonicalVideoUrl,
     'name': item.title,
-    'description': item.description || config?.seoDescription || `${item.title} 核心技术教程与实战演示`,
+    'description': item.description || config?.seoDescription || item.title,
     'thumbnailUrl': [thumbUrl],
     ...(uploadDate ? { 'uploadDate': uploadDate } : {}),
     ...(durationIso ? { 'duration': durationIso } : {}),

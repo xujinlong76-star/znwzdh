@@ -136,6 +136,46 @@ describe("逐字稿空态不与平台字幕矛盾", () => {
   });
 });
 
+describe("复扫同型残留（F5/F6/F7/F9/F10）", () => {
+  it("F5 采集链默认封面不再指向不存在的资产", () => {
+    const code = src("src/lib/video-subcategory-router.ts");
+    expect(code).not.toContain("/assets/cover/default-video.jpg");
+    expect(code).toContain("/og-default.png");
+  });
+
+  it("F6 平台误标三处收敛：无 type 不标 B 站、spotlight 用注册表、seo-index 计 unknown", () => {
+    expect(src("src/app/videos/v/[id]/page.tsx")).not.toContain("|| 'bilibili'");
+    const spotlight = src("src/components/search/spotlight-modal.tsx");
+    expect(spotlight).not.toContain("platform === 'bilibili' ? 'B站' : 'YouTube'");
+    expect(spotlight).toContain("VIDEO_PLATFORM_REGISTRY[platform]?.shortName");
+    expect(src("src/app/api/videos/seo-index/route.ts")).not.toContain("|| 'bilibili'");
+  });
+
+  it("F7 SEO 不再编造内容描述与章节终点", () => {
+    const code = src("src/lib/video-seo.ts");
+    expect(code).not.toContain("涵盖核心原理剖析");
+    expect(code).not.toContain("核心技术教程与实战演示");
+    expect(code).not.toContain("startOffset + 180");
+    expect(code).not.toContain("keywords.add('视频教程')");
+  });
+
+  it("F9 时长未知时估算文案明说假设时长", () => {
+    const code = src("src/lib/video-ai-summary.ts");
+    expect(code).toContain("按假设时长（约 10 分钟）均分");
+    // 只锁摘要调用点：断点续播的内部时长兜底不冒充真实时长，不在本条范围
+    expect(src("src/components/video-player-page.tsx")).toContain(
+      "durationSec: selectedVideo.videoConfig.durationSec,",
+    );
+    expect(src("src/contexts/VideoPlayerContext.tsx")).toContain("durationSec: config.durationSec,");
+  });
+
+  it("F10 useWatchlist ready 初值恒 false（hook 层根治水合）", () => {
+    const code = src("src/hooks/useWatchlist.ts");
+    expect(code).toContain("const [ready, setReady] = useState(false)");
+    expect(code).not.toContain("useState(() => watchlistInitialized && watchlistHydrated)");
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

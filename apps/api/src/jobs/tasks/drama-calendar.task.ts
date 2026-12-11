@@ -89,6 +89,8 @@ export async function handleDramaCalendarRefresh(
       extractYuyueDateModified(res.body),
     );
     await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, next);
+    // 链式刷新统一快照：不等同 tick 的偶然顺序（F3）
+    await ctx.repo.enqueueJobIfAbsent("drama_unified_refresh", {}).catch(() => null);
     summary = {
       ok: true,
       entries: parsed.length,

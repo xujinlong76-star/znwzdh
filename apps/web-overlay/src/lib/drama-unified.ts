@@ -57,7 +57,12 @@ export interface UnifiedDrama {
 export interface DramaUnifiedResponse {
   ok: true;
   status: "ok" | "empty";
+  /** 数据日期：两路快照 fetchedAt 较旧者的上海日期（不是生成日） */
   snapshotDate: string | null;
+  /** 统一快照生成时刻（ISO）；基线文件可能缺失 */
+  generatedAt?: string | null;
+  calendarFetchedAt?: number | null;
+  rankingsFetchedAt?: number | null;
   total: number;
   items: UnifiedDrama[];
   error?: string;

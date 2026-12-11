@@ -506,9 +506,10 @@ export default async function VideoSeoDetailPage({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {relatedItems.map((rel) => {
-                const relPlatform =
-                  VIDEO_PLATFORM_REGISTRY[rel.videoConfig?.type || 'bilibili'] ||
-                  VIDEO_PLATFORM_REGISTRY.bilibili
+                // 无 videoConfig.type 不标平台（此前默认 Bilibili 会误标）
+                const relPlatform = rel.videoConfig?.type
+                  ? VIDEO_PLATFORM_REGISTRY[rel.videoConfig.type] || VIDEO_PLATFORM_REGISTRY.custom
+                  : null
                 return (
                   <Link
                     key={rel.id}
@@ -516,7 +517,7 @@ export default async function VideoSeoDetailPage({
                     className="group p-4 rounded-xl border border-slate-800 bg-slate-900/60 hover:border-amber-500/50 transition-all space-y-2"
                   >
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span className="font-medium text-slate-300">{relPlatform.shortName}</span>
+                      <span className="font-medium text-slate-300">{relPlatform?.shortName ?? ''}</span>
                       <span>{formatDurationHuman(rel.videoConfig?.durationSec)}</span>
                     </div>
                     <h3 className="text-sm font-semibold text-slate-100 group-hover:text-amber-300 line-clamp-2">

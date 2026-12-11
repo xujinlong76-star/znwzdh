@@ -184,15 +184,11 @@ describe("drama_unified_refresh", () => {
     ).toEqual([{ kind: "drama_unified_refresh", intervalMs: 86_400_000 }]);
   });
 
-  it("快照尚未就绪时不写空文件、不覆盖现有统一快照", async () => {
+  it("快照尚未就绪时抛错走任务重试，不写空文件", async () => {
     writeFileSync(join(dir, "sentinel.txt"), "keep", "utf8");
-    const summary = await handleDramaUnifiedRefresh(ctx, {
-      now: () => NOW,
-      outputPath,
-      featuredPath,
-    });
-    expect(summary.ok).toBe(false);
-    expect(summary.error).toContain("快照尚未就绪");
+    await expect(
+      handleDramaUnifiedRefresh(ctx, { now: () => NOW, outputPath, featuredPath }),
+    ).rejects.toThrow("快照尚未就绪");
     expect(existsSync(outputPath)).toBe(false);
   });
 
@@ -207,17 +203,25 @@ describe("drama_unified_refresh", () => {
     });
 
     expect(summary.ok).toBe(true);
+    // snapshotDate 是数据日期（两路 fetchedAt 的较旧者），不是生成日
     expect(summary.snapshotDate).toBe("2026-12-11");
+    expect(summary.generatedAt).toBe(new Date(NOW).toISOString());
     expect(summary.total).toBe(4);
     expect(summary.rawCounts).toEqual({ charts: 1, calendar: 2, hot: 1 });
     expect(summary.outputPath).toBe(outputPath);
 
     const parsed = JSON.parse(readFileSync(outputPath, "utf8")) as {
       snapshotDate: string;
+      generatedAt: string;
+      calendarFetchedAt: number;
+      rankingsFetchedAt: number;
       total: number;
       items: Array<Record<string, unknown>>;
     };
     expect(parsed.snapshotDate).toBe("2026-12-11");
+    expect(parsed.generatedAt).toBe(new Date(NOW).toISOString());
+    expect(parsed.calendarFetchedAt).toBe(NOW);
+    expect(parsed.rankingsFetchedAt).toBe(NOW);
     expect(parsed.total).toBe(4);
     const byTitle = new Map(parsed.items.map((item) => [item.title, item]));
     expect(byTitle.get("榜单新剧")).toMatchObject({
@@ -245,6 +249,33 @@ describe("drama_unified_refresh", () => {
     );
     expect(rows.length).toBe(1);
     expect(JSON.parse(String(rows[0]?.meta))).toMatchObject({ ok: true, total: 4 });
+  });
+
+  it("单边快照归零时保留现有统一快照并抛错重试（F2）", async () => {
+    const before = readFileSync(outputPath, "utf8");
+    // 日历快照被清空（模拟上游异常归零），榜单仍在
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, {
+      ...calendarSnapshot(),
+      entries: [],
+    });
+    await expect(
+      handleDramaUnifiedRefresh(ctx, { now: () => NOW, outputPath, featuredPath }),
+    ).rejects.toThrow("单边快照缺失");
+    expect(readFileSync(outputPath, "utf8")).toBe(before);
+    // 恢复日历快照，供后续用例使用
+    await ctx.repo.setSystemState(DRAMA_CALENDAR_SNAPSHOT_KEY, calendarSnapshot());
+  });
+
+  it("快照陈旧时 snapshotDate 按数据日期盖章，不冒充今日（F4）", async () => {
+    const staleNow = NOW + 5 * 86_400_000;
+    const summary = await handleDramaUnifiedRefresh(ctx, {
+      now: () => staleNow,
+      outputPath,
+      featuredPath,
+    });
+    expect(summary.ok).toBe(true);
+    expect(summary.snapshotDate).toBe("2026-12-11");
+    expect(summary.generatedAt).toBe(new Date(staleNow).toISOString());
   });
 
   it("停机信号下不覆盖已生成的统一快照", async () => {

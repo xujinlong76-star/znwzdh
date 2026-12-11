@@ -791,7 +791,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 videoId: selectedVideo.id,
                 title: selectedVideo.title,
                 description: selectedVideo.description,
-                durationSec: selectedVideo.videoConfig.durationSec || 600,
+                durationSec: selectedVideo.videoConfig.durationSec,
             }).then(summary => {
                 setAiSummary(summary)
                 if (summary?.chapters) {

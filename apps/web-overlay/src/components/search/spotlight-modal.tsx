@@ -58,6 +58,7 @@ import {
   Radar,
 } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
+import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
 import { formatDuration } from '@/lib/video-format'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { Input } from '@/registry/new-york/ui/input'
@@ -1746,7 +1747,7 @@ export function SpotlightModal({
                   {videoHits.map((video, idx) => {
                     const itemIndex = quicklinkOffset + displayHits.length + idx
                     const isSelected = itemIndex === selectedIndex
-                    const platform = video.videoConfig?.type || 'bilibili'
+                    const platform = video.videoConfig?.type
                     const author = video.videoConfig?.author
                     const duration = video.videoConfig?.durationSec ? formatDuration(video.videoConfig.durationSec) : null
 
@@ -1792,9 +1793,11 @@ export function SpotlightModal({
                               <span className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
                                 {video.title}
                               </span>
-                              <Badge variant="outline" className="text-[9px] h-3.5 px-1 shrink-0 font-normal">
-                                {platform === 'bilibili' ? 'B站' : 'YouTube'}
-                              </Badge>
+                              {platform && (
+                                <Badge variant="outline" className="text-[9px] h-3.5 px-1 shrink-0 font-normal">
+                                  {VIDEO_PLATFORM_REGISTRY[platform]?.shortName ?? platform}
+                                </Badge>
+                              )}
                             </div>
                             <div className="text-[11px] text-muted-foreground truncate leading-relaxed">
                               {author ? `UP主: ${author}` : ''} {video.description || ''}

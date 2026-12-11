@@ -128,7 +128,7 @@ export function VideoPlayerProvider({ children }: { children: React.ReactNode })
                 videoId: item.id,
                 title: item.title,
                 description: item.description,
-                durationSec: config.durationSec || 600,
+                durationSec: config.durationSec,
               }),
             )
             .then((res) => {

@@ -44,8 +44,9 @@ function formatClock(totalSec: number): string {
 export function extractHeuristicChapters(
   title: string,
   description: string = '',
-  durationSec: number = 600
+  durationSec?: number
 ): { chapters: VideoChapter[]; keyTakeaways: string[]; overview: string; estimatedChapters: boolean } {
+  const knownDuration = typeof durationSec === 'number' && durationSec > 60 ? durationSec : null
   const chapters: VideoChapter[] = []
   const keyTakeaways: string[] = []
   /** 是否走了「无时间戳」的估算分支——overview 必须如实说明，不能宣称是提炼结果 */
@@ -109,7 +110,8 @@ export function extractHeuristicChapters(
   // 代码摘要」的名义展示给用户。没有真实字幕/简介时间戳时，诚实的产出就是「估算大纲」。
   if (chapters.length === 0) {
     synthesized = true
-    const safeDuration = durationSec > 60 ? durationSec : 600
+    // 时长未知时按假设 600s 均分，文案必须明说「假设时长」而非「总时长」
+    const safeDuration = knownDuration ?? 600
     const step = Math.floor(safeDuration / 4)
     const milestones = [
       { offset: 0, title: '开场与背景铺垫' },
@@ -135,14 +137,16 @@ export function extractHeuristicChapters(
     if (i < chapters.length - 1) {
       chapters[i].endTime = chapters[i + 1].startTime
     } else {
-      chapters[i].endTime = durationSec
+      chapters[i].endTime = knownDuration ?? 600
     }
   }
 
   // 如实描述来源：有时间戳就是「按简介时间戳整理」，没有就是「按时长估算」。
   // 旧文案一律称「深度技术拆解 / 核心关键里程碑」，对估算结果同样使用，属于夸大。
   const overview = synthesized
-    ? `${title}：该视频未提供章节时间戳，以下 ${chapters.length} 段为按总时长均分的估算大纲，仅用于定位播放位置。`
+    ? knownDuration
+      ? `${title}：该视频未提供章节时间戳，以下 ${chapters.length} 段为按总时长均分的估算大纲，仅用于定位播放位置。`
+      : `${title}：该视频未提供章节时间戳且时长未知，以下 ${chapters.length} 段为按假设时长（约 10 分钟）均分的估算大纲，仅用于定位播放位置。`
     : `${title}：根据视频简介中的时间戳整理出 ${chapters.length} 个章节。`
 
   return { chapters, keyTakeaways, overview, estimatedChapters: synthesized }
@@ -204,7 +208,7 @@ export async function getVideoAISummary(params: {
   description?: string
   durationSec?: number
 }): Promise<VideoAISummary> {
-  const { videoId, title, description = '', durationSec = 600 } = params
+  const { videoId, title, description = '', durationSec } = params
 
   const cached = getCachedAISummary(videoId)
   if (cached) {

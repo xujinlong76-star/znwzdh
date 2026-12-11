@@ -416,7 +416,8 @@ export function extractTechBadgesAndDifficulty(
  */
 export function normalizeVideoCoverUrl(rawUrl?: string, platform?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') {
-    return '/assets/cover/default-video.jpg'
+    // 默认封面必须指向真实存在的资产（旧默认封面路径不存在、恒 404）
+    return '/og-default.png'
   }
 
   let url = rawUrl.trim()

@@ -27,14 +27,15 @@ export async function GET() {
       for (const it of cat.items || []) {
         const enriched = enrichVideoItemSeo(it, cat.title)
         items.push(enriched)
-        const p = enriched.videoConfig?.type || 'bilibili'
+        // 无 videoConfig.type 计 unknown，不默认算 B 站（审计数字须真实）
+        const p = enriched.videoConfig?.type || 'unknown'
         platformCounts[p] = (platformCounts[p] || 0) + 1
       }
       for (const sub of cat.subCategories || []) {
         for (const it of sub.items || []) {
           const enriched = enrichVideoItemSeo(it, `${cat.title} ${sub.title}`)
           items.push(enriched)
-          const p = enriched.videoConfig?.type || 'bilibili'
+          const p = enriched.videoConfig?.type || 'unknown'
           platformCounts[p] = (platformCounts[p] || 0) + 1
         }
       }
@@ -56,7 +57,7 @@ export async function GET() {
         .map((it) => ({
           id: it.id,
           title: it.title,
-          platform: it.videoConfig?.type || 'bilibili',
+          platform: it.videoConfig?.type || 'unknown',
           url: `${siteOrigin}/videos/v/${encodeURIComponent(it.id)}`,
           seoSlug: it.videoConfig?.seoSlug,
         })),

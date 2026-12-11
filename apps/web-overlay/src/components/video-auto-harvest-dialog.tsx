@@ -25,7 +25,7 @@ import {
 import { formatDuration } from '@/lib/video-format'
 import { cn } from '@/lib/utils'
 import { ensureAdminSession } from '@/lib/client-auto-auth'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import type { VideoPlatformType } from '@/types/navigation'
 
 const HARVEST_PLATFORMS: Array<{ id: VideoPlatformType; label: string; color: string }> = [
@@ -507,10 +507,10 @@ export function VideoAutoHarvestDialog({
                               className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white shrink-0 shadow-2xs"
                               style={{
                                 backgroundColor:
-                                  (VIDEO_PLATFORM_REGISTRY[v.platform as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.custom).badgeColor,
+                                  (lookupVideoPlatform(v.platform as VideoPlatformType)).badgeColor,
                               }}
                             >
-                              {(VIDEO_PLATFORM_REGISTRY[v.platform as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.custom).shortName}
+                              {(lookupVideoPlatform(v.platform as VideoPlatformType)).shortName}
                             </span>
                           )}
                           <span className="text-xs font-semibold text-foreground truncate">

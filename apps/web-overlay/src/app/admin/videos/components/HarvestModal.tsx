@@ -15,7 +15,7 @@ import { Input } from '@/registry/new-york/ui/input'
 import { useToast } from '@/registry/new-york/hooks/use-toast'
 import type { VideoHarvestReport } from '@/lib/video-harvester'
 import { Sparkles, Play, CheckCircle2, ArrowRight, Filter, Check, Radar } from 'lucide-react'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import type { VideoPlatformType } from '@/types/navigation'
 import { cn } from '@/lib/utils'
 
@@ -312,10 +312,10 @@ export function HarvestModal({
                                 className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white shrink-0 shadow-2xs"
                                 style={{
                                   backgroundColor:
-                                    (VIDEO_PLATFORM_REGISTRY[item.item.videoConfig.type as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.custom).badgeColor,
+                                    (lookupVideoPlatform(item.item.videoConfig.type as VideoPlatformType)).badgeColor,
                                 }}
                               >
-                                {(VIDEO_PLATFORM_REGISTRY[item.item.videoConfig.type as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.custom).shortName}
+                                {(lookupVideoPlatform(item.item.videoConfig.type as VideoPlatformType)).shortName}
                               </span>
                             )}
                             <span className="font-semibold text-foreground truncate">

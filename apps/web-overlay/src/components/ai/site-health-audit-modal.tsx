@@ -344,7 +344,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
             <div className="p-2.5 rounded-lg border border-border/50 bg-background/50">
               <div className="text-[10px] text-muted-foreground">全站健康度评分</div>
               <div className="text-base font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                {summary.healthScore}%
+                {summary.healthScore === null ? '—' : `${summary.healthScore}%`}
               </div>
             </div>
             <div className="p-2.5 rounded-lg border border-border/50 bg-background/50">
@@ -551,7 +551,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
                                 <div className="flex items-center justify-between gap-2 pt-0.5">
                                   <span className="text-[10px] text-muted-foreground truncate">
                                     {alt.confidence
-                                      ? `可信度 ${alt.confidence.total}（可达性 ${alt.confidence.reachability} · 内容 ${alt.confidence.contentHealth} · 领域 ${alt.confidence.domainFit}）`
+                                      ? `启发式估算可信度 ${alt.confidence.total}（可达性 ${alt.confidence.reachability} · 内容 ${alt.confidence.contentHealth} · 领域 ${alt.confidence.domainFit}，按来源分档非实测）`
                                       : alt.source === 'catalog'
                                         ? '来源：站内同类目兜底'
                                         : alt.source === 'ai'

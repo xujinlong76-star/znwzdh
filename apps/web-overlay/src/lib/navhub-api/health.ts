@@ -49,7 +49,7 @@ export interface HubSiteHealthSummary {
   totalSites: number
   activeCount: number
   brokenCount: number
-  healthScore: number
+  healthScore: number | null
   issues: HubSiteHealthIssue[]
   /** 待处理问题总数；issuesTruncated=true 表示列表被返回上限截断 */
   issuesTotal?: number

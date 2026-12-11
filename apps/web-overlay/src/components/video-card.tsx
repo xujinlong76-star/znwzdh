@@ -10,7 +10,7 @@ import { formatDuration } from '@/lib/video-format'
 import { isInWatchLater, toggleWatchLater, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { saveOfflineVideo, isOfflineVideo } from '@/lib/offline-video-cache'
 import { getPlaybackRecord } from '@/lib/video-playback-storage'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import Image from 'next/image'
 
 interface VideoCardProps {
@@ -130,7 +130,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
     const getPlatformBadge = () => {
         const platform = videoConfig?.type
         const platformMeta = platform
-            ? VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+            ? lookupVideoPlatform(platform)
             : null
         if (!platformMeta && videoConfig?.sourceType !== 'auto_trend') return null
 

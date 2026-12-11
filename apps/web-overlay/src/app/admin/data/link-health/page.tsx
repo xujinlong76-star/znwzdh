@@ -43,7 +43,7 @@ interface LinkHealthOverview {
     totalSites: number
     checkedSites: number
     uncheckedSites: number
-    coveragePct: number
+    coveragePct: number | null
     brokenCount: number
     failingCount: number
     failThreshold: number
@@ -179,7 +179,7 @@ export default function LinkHealthPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>巡检覆盖</CardDescription>
-              <CardTitle className="text-2xl">{summary.coveragePct}%</CardTitle>
+              <CardTitle className="text-2xl">{summary.coveragePct === null ? '—' : `${summary.coveragePct}%`}</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
               已查 {summary.checkedSites} / 未查 {summary.uncheckedSites}

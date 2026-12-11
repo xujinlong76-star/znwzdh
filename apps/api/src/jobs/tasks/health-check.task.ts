@@ -399,7 +399,7 @@ export async function handleHealthCheck(
   const attemptedBackfill = Math.min(checked, selection.picked.backfill);
   const uncheckedAfter = Math.max(0, selection.depth.unchecked - attemptedBackfill);
   const total = selection.depth.unchecked + selection.depth.checked;
-  const coveragePct = total > 0 ? Number((((total - uncheckedAfter) / total) * 100).toFixed(2)) : 100;
+  const coveragePct = total > 0 ? Number((((total - uncheckedAfter) / total) * 100).toFixed(2)) : null;
   await ctx.repo
     .recordEvent("health_check", {
       meta: {

@@ -338,6 +338,32 @@ describe("第七轮复扫新发现（N1-N9）", () => {
   });
 });
 
+describe("第八轮复扫新发现（R1-R5）", () => {
+  it("R1 布局包幻影条目守卫、R2 审计弹窗启发式明示、R4 推荐先验中性", () => {
+    const pack = src("src/lib/modular/declarative-layout-pack.ts");
+    expect(pack).toContain("Object.hasOwn(pack.inlineCustomSites, sid)");
+    expect(pack).toContain("typeof fromInline.title === 'string'");
+    expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("启发式估算可信度");
+    expect(src("src/lib/video-recommendation.ts")).toContain("qualityScore ?? 50");
+  });
+
+  it("R3 空集满分清零（覆盖率/健康度 null 契约）", () => {
+    expect(src("src/app/admin/data/link-health/page.tsx")).toContain("coveragePct: number | null");
+    expect(src("src/lib/navhub-api/health.ts")).toContain("healthScore: number | null");
+  });
+
+  it("R5 平台注册表查找走 hasOwn 助手", () => {
+    expect(src("src/lib/video-platform-registry.ts")).toContain("export function lookupVideoPlatform");
+    for (const f of [
+      "src/components/video-card.tsx",
+      "src/components/video-player-page.tsx",
+      "src/app/videos/v/[id]/page.tsx",
+    ]) {
+      expect(src(f)).not.toContain("|| VIDEO_PLATFORM_REGISTRY.custom");
+    }
+  });
+});
+
 describe("/drama 追剧角标不触发水合不一致", () => {
   it("ready 派生文案等本地 mounted 后才渲染（懒加载挂载时 hook 全局已 hydrated）", () => {
     const code = src("src/components/drama-content.tsx");

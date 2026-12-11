@@ -135,8 +135,9 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     }
 
     const issuesTotal = proposalTotal + missing.length;
+    // 空站健康度无意义记 null，不报满分 100
     const healthScore =
-      totals.totalLive === 0 ? 100 : Math.round((totals.activeCount / totals.totalLive) * 100);
+      totals.totalLive === 0 ? null : Math.round((totals.activeCount / totals.totalLive) * 100);
     return {
       scannedAt: Date.now(),
       totalSites: totals.totalLive,

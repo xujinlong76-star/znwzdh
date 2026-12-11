@@ -503,8 +503,12 @@ export function applyLayoutPackAppendMerge(
         .map((sid) => {
           const fromCatalog = siteLookup?.get(sid)
           if (fromCatalog) return { id: sid, ...fromCatalog }
-          const fromInline = pack.inlineCustomSites?.[sid]
-          if (fromInline) {
+          // hasOwn 防原型键生成 title/href 全 undefined 的幻影条目（不传 knownSiteIds 时清理不跑）
+          const fromInline =
+            pack.inlineCustomSites && Object.hasOwn(pack.inlineCustomSites, sid)
+              ? pack.inlineCustomSites[sid]
+              : undefined
+          if (fromInline && typeof fromInline.title === 'string' && typeof fromInline.url === 'string') {
             return {
               id: sid,
               title: fromInline.title,

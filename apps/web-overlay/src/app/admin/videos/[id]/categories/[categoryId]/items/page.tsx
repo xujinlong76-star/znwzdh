@@ -22,7 +22,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Badge } from "@/registry/new-york/ui/badge"
 import { describeDegrade } from '@/lib/degrade'
 import { formatDuration } from '@/lib/video-format'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import { safeHref } from '@/lib/safe-url'
 import {
     ArrowLeft,
@@ -432,7 +432,7 @@ export default function SubCategoryVideoItemsPage() {
                         const vc = item.videoConfig
                         const platform = vc?.type
                         const platformMeta = platform
-                            ? VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+                            ? lookupVideoPlatform(platform)
                             : null
 
                         return (

@@ -84,7 +84,8 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         totalSites: totals.totalLive,
         checkedSites: patrol.checked,
         uncheckedSites: patrol.unchecked,
-        coveragePct: checkedTotal > 0 ? Number(((patrol.checked / checkedTotal) * 100).toFixed(2)) : 100,
+        // 空集覆盖率无意义记 null，不报满分 100
+        coveragePct: checkedTotal > 0 ? Number(((patrol.checked / checkedTotal) * 100).toFixed(2)) : null,
         brokenCount: totals.brokenCount,
         failingCount: total - totals.brokenCount,
         failThreshold: HEALTH_FAIL_THRESHOLD,

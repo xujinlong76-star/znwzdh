@@ -20,6 +20,7 @@ import {
   generateVideoObjectSchema,
 } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
+import { lookupVideoPlatform } from '@/lib/video-platform-registry'
 import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'
 import { VideoAiSummary } from '@/components/video-ai-summary'
@@ -247,7 +248,7 @@ export default async function VideoSeoDetailPage({
 
   const { item, categoryId, categoryTitle, subCategoryTitle, relatedItems } = ctx
   const vc = item.videoConfig!
-  const platformMeta = VIDEO_PLATFORM_REGISTRY[vc.type] || VIDEO_PLATFORM_REGISTRY.custom
+  const platformMeta = lookupVideoPlatform(vc.type)
   const siteUrl = configuredSiteOrigin() || 'https://nav.example.com'
   const rawEmbedUrl = buildVideoEmbedUrlForSeo(vc)
   const embedUrl = safeSrc(rawEmbedUrl)
@@ -510,7 +511,7 @@ export default async function VideoSeoDetailPage({
               {relatedItems.map((rel) => {
                 // 无 videoConfig.type 不标平台（此前默认 Bilibili 会误标）
                 const relPlatform = rel.videoConfig?.type
-                  ? VIDEO_PLATFORM_REGISTRY[rel.videoConfig.type] || VIDEO_PLATFORM_REGISTRY.custom
+                  ? lookupVideoPlatform(rel.videoConfig.type)
                   : null
                 return (
                   <Link

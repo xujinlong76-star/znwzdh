@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { safeHref, safeSrc } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
   type NavigationItem,
@@ -1149,7 +1149,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             )
         }
 
-        const platformMeta = VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+        const platformMeta = lookupVideoPlatform(platform)
         return (
             <div className="w-full aspect-video bg-slate-950 rounded-xl overflow-hidden shadow-2xl flex flex-col items-center justify-center p-6 text-center space-y-3 border border-border/50">
                 <PlayCircle className="w-12 h-12 text-primary/70" />

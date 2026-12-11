@@ -757,7 +757,7 @@ export interface SiteHealthAuditSummary {
   totalSites: number;
   activeCount: number;
   brokenCount: number;
-  healthScore: number; // 0 - 100
+  healthScore: number | null; // 0 - 100；空站无基数记 null
   issues: SiteHealthAuditIssue[];
   /**
    * 待处理问题总数（提案 + 无提案 broken 占位）。issues 本身有返回上限，

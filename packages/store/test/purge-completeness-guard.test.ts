@@ -192,6 +192,7 @@ const REGISTRY: Record<string, RegistryEntry> = {
   },
   "collection_items.site_id": { disposition: "purge-delete", reason: "合集条目，purgeSite 手写删除（无真实 FK）" },
   "events.site_id": { disposition: "purge-delete", reason: "行为事件，purgeSite 手写删除" },
+  "query_site_ctr.site_id": { disposition: "purge-delete", reason: "query→site CTR 聚合行，purgeSite 手写删除（P1-1 1e 新表，无真实 FK）" },
   "site_reports.site_id": {
     disposition: "fk-cascade",
     reason: "migrate 建表 DDL 有 REFERENCES sites(id) ON DELETE CASCADE（SQLite foreign_keys=ON、PG 恒强制）；#299 另加显式删双保险",
@@ -400,6 +401,7 @@ describe("purge 完整性 schema 驱动守卫", () => {
       "favorite_ask_embeddings.site_id",
       "favorites.site_id",
       "health_checks.site_id",
+      "query_site_ctr.site_id",
       "screenshot_captures.site_id",
       "site_archives.site_id",
       "site_discovery_candidates.site_id",

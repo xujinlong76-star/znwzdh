@@ -11,7 +11,7 @@
  *   - restRoutes：apps/api/src/routes/*.ts 里 app.<verb>("...") 字面量注册数
  *   - bffRoutes / pages：apps/web-overlay/src/app 下 route.ts / page.tsx 数
  *   - testFiles：git 已跟踪 *.test.* / *.spec.*（含 e2e；index 口径，与 vendor 状态无关），另记 vitest 收集口径
- *   - tables：packages/store/src/schema.ts 的 sqliteTable/pgTable 声明数
+ *   - tables：packages/store/src/schema.ts 与 plugin-taps-table.ts 的 sqliteTable/pgTable 声明数（plugin_taps 表定义自 schema.ts 搬出，巨石棘轮 delta 归零；计数口径随定义走）
  *   - ciJobs / ciSteps：.github/workflows/ci.yml 的顶层作业与 - name:/- run: 步骤数
  *   - docsMd：docs/ 下 .md 数
  *
@@ -181,7 +181,9 @@ const metrics = {
   e2eSpecs: countFilesIn("e2e", (n) => n.endsWith(".spec.ts"), { includeTestDirs: true }),
 
   vitestCollected: null,
-  tables: countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g),
+  tables:
+    countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g) +
+    countMatches("packages/store/src/plugin-taps-table.ts", /(?:sqliteTable|pgTable)\s*\(/g),
   // 统计 CI 工作流：jobs 段下的作业数、步骤数与总行数（文件不存在全返回 0）
   ci: (() => {
     const p = join(ROOT, ".github/workflows/ci.yml");

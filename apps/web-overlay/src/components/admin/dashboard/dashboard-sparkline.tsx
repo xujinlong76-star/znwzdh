@@ -45,8 +45,8 @@ const COLOR_MAP = {
 
 /**
  * 迷你折线图：把一组数值画成带渐变面积的 SVG 折线，用于看板指标旁的趋势速览。
- * 少于 2 个点时补 0 兜底，避免除零；空数据不抛错。
- * @param data 数值序列
+ * 少于 2 个真实采样点时显「暂无趋势」占位（D-01：不补假 0 点冒充趋势）。
+ * @param data 数值序列（真实采样）
  * @param color 配色键，默认 indigo
  * @param width 画布宽，默认 120
  * @param height 画布高，默认 36
@@ -62,8 +62,39 @@ export function DashboardSparkline({
   const gradientId = useId()
   const c = COLOR_MAP[color] || COLOR_MAP.indigo
 
-  // 安全检查：至少需要 2 个点
-  const safeData = data.length < 2 ? [0, ...(data.length === 1 ? [data[0]] : [0, 0])] : data
+  if (data.length < 2) {
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        className={`overflow-visible select-none shrink-0 ${className}`}
+        role="img"
+        aria-label="暂无趋势（真实采样不足）"
+      >
+        <line
+          x1={2}
+          y1={height / 2}
+          x2={width - 2}
+          y2={height / 2}
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+          className="text-muted-foreground/50"
+        />
+        <text
+          x={width / 2}
+          y={height / 2 - 4}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[9px]"
+        >
+          暂无趋势
+        </text>
+      </svg>
+    )
+  }
+
+  const safeData = data
   const min = Math.min(...safeData)
   const max = Math.max(...safeData)
   const range = max === min ? 1 : max - min

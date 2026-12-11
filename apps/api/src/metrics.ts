@@ -55,6 +55,61 @@ const SECOND_BUCKETS = 60;
 const secondCounts = new Array(SECOND_BUCKETS).fill(0);
 const secondTimestamps = new Array(SECOND_BUCKETS).fill(0);
 
+/**
+ * 逐时流量桶（D-01）：管理大盘 24h 曲线的真实数据源。
+ * 有界 24 桶、进程内、重启清零（与全部进程内指标同口径）；每桶记
+ * 请求数、5xx 数与耗时直方图（与全局分位数同一套固定桶估算）。
+ */
+export interface HourBucket {
+  count: number;
+  s5xx: number;
+  hist: DurationHistogram;
+}
+
+export interface HourlyPoint {
+  /** 整点起始时间戳（本地时区整点） */
+  hourStart: number;
+  requests: number;
+  error5xx: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+}
+
+const HOUR_MS = 3_600_000;
+const hourBuckets = new Map<number, HourBucket>();
+
+/** 时间戳对齐到本地整点 */
+export function hourBucketStart(ts: number): number {
+  const d = new Date(ts);
+  d.setMinutes(0, 0, 0);
+  return d.getTime();
+}
+
+/**
+ * 由逐时桶构建最近 24 小时序列（旧→新，缺失小时补真实 0）。
+ * @param buckets 逐时桶
+ * @param now 当前时间戳
+ * @returns 24 个整点槽位
+ */
+export function buildHourlySeries(buckets: ReadonlyMap<number, HourBucket>, now: number): HourlyPoint[] {
+  const cur = hourBucketStart(now);
+  const series: HourlyPoint[] = [];
+  for (let i = 23; i >= 0; i--) {
+    const start = cur - i * HOUR_MS;
+    const bucket = buckets.get(start);
+    series.push({
+      hourStart: start,
+      requests: bucket?.count ?? 0,
+      error5xx: bucket?.s5xx ?? 0,
+      p50Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.5) * 10) / 10 : 0,
+      p95Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.95) * 10) / 10 : 0,
+      p99Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.99) * 10) / 10 : 0,
+    });
+  }
+  return series;
+}
+
 // 耗时落到哪个直方图桶；超最大边界落 +Inf 档
 function bucketIndex(elapsedMs: number): number {
   const seconds = elapsedMs / 1000;
@@ -116,6 +171,23 @@ export function recordHttpMetric(route: string, method: string, status: number, 
     secondTimestamps[slot] = sec;
     secondCounts[slot] = 1;
   }
+
+  // 逐时桶（D-01）：窗口外旧桶顺手修剪，恒 ≤24 桶
+  const now = Date.now();
+  const hourStart = hourBucketStart(now);
+  const bucket = hourBuckets.get(hourStart) ?? {
+    count: 0,
+    s5xx: 0,
+    hist: { count: 0, sumMs: 0, buckets: new Array(BUCKET_COUNT).fill(0) },
+  };
+  bucket.count += 1;
+  if (status >= 500) bucket.s5xx += 1;
+  observe(bucket.hist, elapsedMs);
+  hourBuckets.set(hourStart, bucket);
+  const cutoff = hourStart - 23 * HOUR_MS;
+  for (const key of hourBuckets.keys()) {
+    if (key < cutoff) hourBuckets.delete(key);
+  }
 }
 
 export interface HttpMetricsSummary {
@@ -135,6 +207,8 @@ export interface HttpMetricsSummary {
   };
   topSlowRoutes: Array<{ route: string; method: string; avgLatencyMs: number; count: number }>;
   topHotRoutes: Array<{ route: string; method: string; count: number }>;
+  /** 最近 24 小时逐时采样（进程启动以来，缺失小时为真实 0） */
+  hourly: HourlyPoint[];
   memory: {
     rssMb: number;
     heapUsedMb: number;
@@ -226,6 +300,7 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
     },
     topSlowRoutes,
     topHotRoutes,
+    hourly: buildHourlySeries(hourBuckets, now),
     memory: {
       rssMb: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
       heapUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,

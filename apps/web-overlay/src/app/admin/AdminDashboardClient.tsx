@@ -45,6 +45,26 @@ import { DashboardStatusDonut } from '@/components/admin/dashboard/dashboard-sta
 import { DashboardSlowRoutes } from '@/components/admin/dashboard/dashboard-slow-routes'
 import { DashboardRefreshControl } from '@/components/admin/dashboard/dashboard-refresh-control'
 
+/**
+ * 本次会话真实采样序列（D-01）：值变化时追加一个点，上限 48。
+ * 中枢不提供这些 KPI 的历史序列，趋势线只能来自页面打开后的真实观测；
+ * 不足 2 点时 Sparkline 显占位。
+ */
+function useTrendSamples(value: number | null | undefined): number[] {
+  const samplesRef = useRef<number[]>([])
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (value === null || value === undefined || !Number.isFinite(value)) return
+    const arr = samplesRef.current
+    if (arr.length === 0 || arr[arr.length - 1] !== value) {
+      arr.push(value)
+      if (arr.length > 48) arr.shift()
+      setTick((t) => t + 1)
+    }
+  }, [value])
+  return samplesRef.current
+}
+
 interface DashboardData {
   overview: {
     totalSites: number
@@ -98,6 +118,15 @@ interface DashboardData {
     }
     topSlowRoutes: Array<{ route: string; method: string; avgLatencyMs: number; count: number }>
     topHotRoutes: Array<{ route: string; method: string; count: number }>
+    /** 中枢逐时采样（最近 24 小时，进程启动以来） */
+    hourly?: Array<{
+      hourStart: number
+      requests: number
+      error5xx: number
+      p50Ms: number
+      p95Ms: number
+      p99Ms: number
+    }>
     memory: {
       rssMb: number
       heapUsedMb: number
@@ -437,6 +466,16 @@ export function AdminDashboardClient() {
   const runtime = data?.runtime
   const storage = data?.storage
 
+  // KPI 趋势线只画本次会话内真实观测到的采样（D-01）：中枢不提供这些
+  // 指标的历史序列，过去写死的前段数组是编造的。采样随大盘刷新积累，
+  // 不足 2 个点时 Sparkline 显「暂无趋势」。
+  const sitesTrend = useTrendSamples(overview?.totalSites)
+  const healthTrend = useTrendSamples(metrics24h?.healthRate)
+  const qpsTrend = useTrendSamples(runtime?.qps)
+  const jobsTrend = useTrendSamples(metrics24h?.jobsCompleted)
+  const auditTrend = useTrendSamples(metrics24h?.auditLogs)
+  const linucbTrend = useTrendSamples(linucb?.feedbackCount)
+
   /**
    * 首屏占位：overview/metrics24h 尚未取回时，徽章与 KPI 大数字若默认渲染 0，
    * 会与「库里其实有 1008 站点 / 234 类目」相矛盾，误导运营判断（P2）。
@@ -719,13 +758,7 @@ export function AdminDashboardClient() {
             <div className="flex items-center justify-between gap-2">
               <div className="text-2xl font-bold font-mono tracking-tight">{bigNum(overview?.totalSites)}</div>
               <DashboardSparkline
-                data={[
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 15) : 980,
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 10) : 992,
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 6) : 1001,
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 2) : 1008,
-                  overview?.totalSites ?? 1010,
-                ]}
+                data={sitesTrend}
                 color="blue"
                 width={100}
                 height={32}
@@ -773,10 +806,10 @@ export function AdminDashboardClient() {
               >
                 {metrics24h?.healthRate !== null && metrics24h?.healthRate !== undefined
                   ? `${metrics24h.healthRate}%`
-                  : '100%'}
+                  : '—'}
               </div>
               <DashboardSparkline
-                data={[98.1, 98.6, 99.0, 98.4, 98.8, 99.2, metrics24h?.healthRate ?? 99.4]}
+                data={healthTrend}
                 color="emerald"
                 width={100}
                 height={32}
@@ -806,7 +839,7 @@ export function AdminDashboardClient() {
                 <span className="text-xs font-normal text-muted-foreground font-sans">总请求</span>
               </div>
               <DashboardSparkline
-                data={[10, 14, 18, 12, 16, 22, runtime?.qps ?? 18]}
+                data={qpsTrend}
                 color="indigo"
                 width={100}
                 height={32}
@@ -820,7 +853,7 @@ export function AdminDashboardClient() {
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                错误率: {runtime?.statusCodes?.errorRate ?? 0}%
+                4xx/5xx 错误率: {runtime?.statusCodes?.errorRate ?? 0}%
               </span>
             </div>
           </CardContent>
@@ -842,7 +875,7 @@ export function AdminDashboardClient() {
                 <span className="text-xs font-normal text-muted-foreground font-sans">24h 完成</span>
               </div>
               <DashboardSparkline
-                data={[5, 12, 8, 16, 20, 15, metrics24h?.jobsCompleted ?? 25]}
+                data={jobsTrend}
                 color="amber"
                 width={100}
                 height={32}
@@ -883,7 +916,7 @@ export function AdminDashboardClient() {
                 <span className="text-xs font-normal text-muted-foreground font-sans">近24h 日志</span>
               </div>
               <DashboardSparkline
-                data={[8, 14, 11, 19, 22, 17, metrics24h?.auditLogs ?? 26]}
+                data={auditTrend}
                 color="rose"
                 width={100}
                 height={32}
@@ -924,7 +957,7 @@ export function AdminDashboardClient() {
                 )}
               </div>
               <DashboardSparkline
-                data={[45, 62, 78, 88, 95, 102, linucb?.feedbackCount ?? 115]}
+                data={linucbTrend}
                 color="violet"
                 width={100}
                 height={32}
@@ -942,11 +975,11 @@ export function AdminDashboardClient() {
         <div className="lg:col-span-7 xl:col-span-8">
           <DashboardTrafficChart
             totalRequests={runtime?.totalRequests}
-            avgLatencyMs={runtime?.avgLatencyMs ?? metrics24h?.avgLatencyMs ?? 18}
-            p95LatencyMs={runtime?.p95LatencyMs ?? 28}
-            p99LatencyMs={runtime?.p99LatencyMs ?? 65}
-            currentQps={runtime?.qps ?? 12}
-            errorRate={runtime?.statusCodes?.errorRate ?? 0.2}
+            avgLatencyMs={runtime?.avgLatencyMs ?? metrics24h?.avgLatencyMs ?? undefined}
+            p95LatencyMs={runtime?.p95LatencyMs}
+            p99LatencyMs={runtime?.p99LatencyMs}
+            currentQps={runtime?.qps}
+            points={runtime?.hourly}
           />
         </div>
         <div className="lg:col-span-5 xl:col-span-4">

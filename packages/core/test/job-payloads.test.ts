@@ -10,6 +10,7 @@ describe("validateJobPayload", () => {
   it("JOB_PAYLOAD_KINDS 列出全部 27 种任务", () => {
     expect([...JOB_PAYLOAD_KINDS].sort()).toEqual([
       "backup_restore",
+      "crawl_fetch",
       "crawl_moderate",
       "daily_brief",
       "data_retention",

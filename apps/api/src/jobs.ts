@@ -23,8 +23,8 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
-import { runTapSyncJob } from "./tap-sync-service.ts";
-import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
+import { runCrawlFetch } from "./jobs/tasks/crawl-fetch.task.ts";
+import { runTapSyncJob } from "./tap-sync-service.ts";import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
 import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
 import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
 import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
@@ -248,6 +248,9 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 采集执行器（P1-2 线A）：每小时 tick 扫到期采集源并消费 URL 队列；
+  // 队列积压时 handler 以软预算/任务上限收手并自续排接力，不靠提高 tick 频率
+  { kind: "crawl_fetch", intervalMs: 3600_000 },
   // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
   { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
@@ -846,6 +849,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("crawl_moderate", async ({ run }) => {
       await runCrawlModerateTask(this.ctx, run);
+    });
+    this.taskRegistry.register("crawl_fetch", async ({ payload, run }) => {
+      await runCrawlFetch(this.ctx, payload, run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id

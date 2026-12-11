@@ -18,6 +18,7 @@ import {
   FACET_MAX_VALUES_PER_KEY,
 } from "./facets.ts";
 import { MAX_SEARCH_QUERY_LENGTH } from "./search-limits.ts";
+import { TelemetryEventBody, TelemetryVitalsBody } from "./contracts/telemetry.ts";
 import { JOB_PAYLOAD_KINDS, type JobPayloadKind } from "./job-payloads.ts";
 
 /** 批量写入的硬上限，防止单次调用造成不可控影响 */
@@ -806,6 +807,10 @@ export const REST_SCHEMA_BINDINGS: Record<string, { schema: ZodSchemaLike; in: "
   "POST /api/taxonomy/audit": { schema: TaxonomyAuditInput, in: "body" },
   "POST /api/taxonomy/proposals/{id}/apply": { schema: TaxonomyApplyInput, in: "body" },
   "POST /api/taxonomy/proposals/batch": { schema: TaxonomyBatchInput, in: "body" },
+  // ADR-0010 阶段 A 样板：telemetry 请求体契约进 core 后，OpenAPI requestBody
+  // 与服务端校验、前端类型共用同一份 schema（此前未绑定，退回通用 object）
+  "POST /api/events": { schema: TelemetryEventBody, in: "body" },
+  "POST /api/vitals": { schema: TelemetryVitalsBody, in: "body" },
 };
 
 /* ------------------------------------------------------------------ *

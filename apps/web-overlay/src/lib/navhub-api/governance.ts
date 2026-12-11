@@ -5,6 +5,7 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
+import type { TelemetryEventKind, TelemetryEventOutcome } from '../telemetry-contract'
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
 import { anonHeaders, degrade, getJson, hubUrl, sendJson } from './core'
@@ -156,7 +157,13 @@ export async function createShortLinkForTarget(
 
 /** 插件漏斗埋点：浏览 / 安装点击 / 卸载点击 / 分享（fire-and-forget，不阻塞 UI） */
 export function trackPluginEvent(
-  kind: 'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share',
+  // kind 词表与 core 契约逐字对齐（ADR-0010）：客户端走本地镜像
+  // telemetry-contract（vendored 底座不能 import workspace 包），
+  // 两侧相等由 parity 守卫测试钉死；这里只取插件漏斗子集
+  kind: Extract<
+    TelemetryEventKind,
+    'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share'
+  >,
   slug: string,
   identity?: string,
 ): void {
@@ -189,15 +196,16 @@ export function trackPluginEvent(
  * 数组是唯一的声明处，类型从它派生 —— 这样守卫测试既能在运行期跟服务端白名单逐字对，
  * 也不会有「类型加了一个值、数组忘了加」这种两边各自漂移的空间。
  *
- * kind / outcome 必须与 telemetry.ts 的 EVENT_KINDS / EVENT_OUTCOMES 逐字一致：
- * 那里是白名单（不在名单里的 kind 直接 400），分支不拆成多个 kind，
+ * kind / outcome 的词表单源在 core 契约（contracts/telemetry.ts 的
+ * EVENT_KINDS / EVENT_OUTCOMES，ADR-0010）：下面的数组用 satisfies 在编译期
+ * 钉住「必须是契约子集」，不在名单里的 kind 会被服务端 400，分支不拆成多个 kind，
  * 同一行为的不同结局用 outcome + code 表达，漏斗才连得上。
  *
  * code 有界且不含任何内容信息 —— 金库是端侧零知识加密，
  * 任何「顺手带上的字段」都会把隐私承诺变成口头承诺；服务端只限长度（max 32），
  * 这里的联合类型才是编译期那道闸。
  */
-export const VAULT_TELEMETRY_KINDS = ['vault_status', 'vault_sync', 'vault_pull', 'vault_delete'] as const
+export const VAULT_TELEMETRY_KINDS = ['vault_status', 'vault_sync', 'vault_pull', 'vault_delete'] as const satisfies readonly TelemetryEventKind[]
 
 export const VAULT_TELEMETRY_OUTCOMES = [
   'success',
@@ -207,7 +215,7 @@ export const VAULT_TELEMETRY_OUTCOMES = [
   'deleted',
   'absent',
   'no_identity',
-] as const
+] as const satisfies readonly TelemetryEventOutcome[]
 
 export const VAULT_RESULT_CODES = [
   'has_vault',
@@ -276,9 +284,9 @@ export type { DiyTelemetryKind } from '../diy-telemetry'
  * 分母灌成噪声、也违反自己的遥测最小化承诺。
  * kind / outcome 同样必须与 telemetry.ts 的白名单逐字一致（不在名单里的 kind 直接 400）。
  */
-export const SETTINGS_HANDOFF_TELEMETRY_KINDS = ['settings_handoff'] as const
+export const SETTINGS_HANDOFF_TELEMETRY_KINDS = ['settings_handoff'] as const satisfies readonly TelemetryEventKind[]
 
-export const SETTINGS_HANDOFF_TELEMETRY_OUTCOMES = ['success', 'failed'] as const
+export const SETTINGS_HANDOFF_TELEMETRY_OUTCOMES = ['success', 'failed'] as const satisfies readonly TelemetryEventOutcome[]
 
 /** 失败成因：断网（请求没发出去）与中枢非 2xx 是两种纠正动作，不能同形 */
 export const SETTINGS_HANDOFF_CODES = ['network_unavailable', 'hub_error'] as const

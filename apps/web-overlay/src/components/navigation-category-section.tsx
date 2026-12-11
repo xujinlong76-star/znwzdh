@@ -164,6 +164,13 @@ export interface NavigationCategorySectionProps {
  */
 const MANY_SUBCATEGORIES_THRESHOLD = 8
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
   const subs = category.subCategories
   if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
@@ -868,7 +875,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
             const current = typeof next[key] === 'number' ? next[key] : initialRevealCount(total, limit, gridCols)
             const nextCount = nextRevealCount(current, total, gridCols)
             if (nextCount !== current) {
-              next[key] = nextCount
+              setOwnRecordValue(next, key, nextCount)
               changed = true
             }
           }

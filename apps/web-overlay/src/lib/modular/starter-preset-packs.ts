@@ -221,6 +221,13 @@ export const STARTER_PRESETS: readonly StarterPresetPack[] = [
   presetOfficeProJson as unknown as StarterPresetPack,
 ]
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function getStarterPresetById(id: string): StarterPresetPack | null {
   return STARTER_PRESETS.find((p) => p.id === id) ?? null
 }
@@ -527,7 +534,7 @@ export function convertStarterPresetToLayout(
       items: categoryItems,
       createdAt,
     })
-    blockOverrides[blockId] = { itemOrder, siteOrder: flatSiteIds }
+    setOwnRecordValue(blockOverrides, blockId, { itemOrder, siteOrder: flatSiteIds })
     blocks.push({
       id: blockId,
       type: 'custom_group',

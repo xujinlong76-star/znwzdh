@@ -192,7 +192,8 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
       ? ((data as { items: unknown[] }).items)
       : []
   // 空态门控：无数据、非加载中、无错误时才显示空态（取数中不闪烁）
-  const isEmpty = !loading && !errorMsg && dataList.length === 0
+  // status-badge 有状态报告时不走空态（items 为空也要显状态）
+  const isEmpty = !loading && !errorMsg && dataList.length === 0 && !(layout === 'status-badge' && (wrapperStatus || config?.status))
 
   const abortRef = useRef<AbortController | null>(null)
   // D-12：连续失败计数，驱动轮询退避（间隔 ×2^n，上限 5 分钟）
@@ -221,7 +222,8 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
       const res = await fetch(endpoint, { cache: 'no-store', signal: ctrl.signal })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = (await readWidgetJsonLimited(res)) as { items?: unknown } | unknown[]
-      setData(Array.isArray(json) ? json : json.items || [json])
+      // 包装形态 {status, items} 原样保留：拆 items 会丢顶层 status，渲染层读不到
+      setData(Array.isArray(json) ? json : Array.isArray(json.items) ? json : [json])
       setLastUpdated(new Date())
       failureStreakRef.current = 0
       setFailureStreak(0)

@@ -15,7 +15,7 @@ export interface QoEMetrics {
   status: 'excellent' | 'good' | 'degraded' | 'critical' | 'unknown'
   /**
    * 是否收到过真实网络样本（TTFB/带宽/卡顿任一）。无样本时 TTFB 与带宽
-   * 为 null、健康分不含 TTFB 罚分，UI 必须显中性「暂无样本」态，
+   * 为 null、健康分为 null 且 status='unknown'，UI 必须显中性「暂无样本」态，
    * 不许把无样本渲染成「网络极佳」。
    */
   sampled: boolean

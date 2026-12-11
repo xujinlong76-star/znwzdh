@@ -53,7 +53,7 @@ export function VideoNetworkSentinel({
     },
   }
 
-  const currentStyle = statusStyles[metrics.status] || statusStyles.good
+  const currentStyle = (Object.hasOwn(statusStyles, metrics.status) ? statusStyles[metrics.status] : undefined) || statusStyles.unknown
 
   return (
     <Popover>
@@ -112,8 +112,8 @@ export function VideoNetworkSentinel({
 
           <div className="p-2 rounded bg-zinc-900/60 border border-zinc-800/50 space-y-0.5">
             <span className="text-[10px] text-zinc-400">网络连接制式</span>
-            <div className="font-bold text-emerald-400 text-sm uppercase">
-              {metrics.networkType}
+            <div className={`font-bold text-sm uppercase ${metrics.networkType === 'unknown' ? 'text-zinc-400' : 'text-emerald-400'}`}>
+              {metrics.networkType === 'unknown' ? '未知' : metrics.networkType}
             </div>
           </div>
         </div>
@@ -138,7 +138,7 @@ export function VideoNetworkSentinel({
           </div>
         ) : (
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 pt-1 border-t border-zinc-900">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            {metrics.sampled ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <Activity className="w-3.5 h-3.5 text-zinc-500 shrink-0" />}
             <span>{metrics.sampled ? '自适应码率平稳，缓存健康度良好' : '暂无真实网络样本，播放后开始统计'}</span>
           </div>
         )}

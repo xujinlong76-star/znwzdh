@@ -161,6 +161,13 @@ export function sortCategoryItemsWithOrder<T extends { id: string }>(
 /**
  * 4. 切换指定分类内某站点的置顶状态
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function togglePinnedSiteInCategory(
   currentPinnedMap: Record<string, string[]>,
   categoryId: string,
@@ -831,7 +838,7 @@ function cleanOverrides(v: unknown, ledger: DropLedger, max = 500): Record<strin
     if (Object.keys(out).length >= max) break
     if (typeof val !== 'string') continue
     if (!isSafeIdKey(k) || !isSafeIdKey(val)) continue
-    out[k] = val
+    setOwnRecordValue(out, k, val)
   }
   const accepted = entries.filter(
     ([k, val]) => typeof val === 'string' && isSafeIdKey(k) && isSafeIdKey(val as string),
@@ -894,7 +901,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       if (!isSafeIdKey(k) || typeof v !== 'string') continue
       const normalizedV = v === 'mini-chip' ? 'minimal' : v
       if (validCardModes.includes(normalizedV)) {
-        out[k] = normalizedV
+        setOwnRecordValue(out, k, normalizedV)
       }
     }
     return out
@@ -926,7 +933,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       droppedIds += v.length - kept.length
       const capped = kept.slice(0, 500)
       droppedIds += kept.length - capped.length
-      out[k] = capped
+      setOwnRecordValue(out, k, capped)
     }
     ledger.claim(skippedKeys, `分类置顶：${skippedKeys} 个分类键非法，已丢弃`)
     ledger.claim(droppedIds, `分类置顶：${droppedIds} 个站点 id 非法或超出 500 上限，已丢弃`)
@@ -951,7 +958,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
         dropped += 1
         continue
       }
-      out[k] = v
+      setOwnRecordValue(out, k, v)
     }
     ledger.claim(dropped, `数字快拨：${dropped} 个绑定非法，已丢弃`)
     return out
@@ -1016,7 +1023,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
           if (kept.length >= 500) break
         }
       }
-      if (kept.length > 0) out[k] = kept
+      if (kept.length > 0) setOwnRecordValue(out, k, kept)
     }
     return out
   })()
@@ -1038,7 +1045,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       if (typeof rec.order === 'number' && Number.isFinite(rec.order)) {
         item.order = Math.max(0, Math.round(rec.order))
       }
-      if (Object.keys(item).length > 0) out[k] = item
+      if (Object.keys(item).length > 0) setOwnRecordValue(out, k, item)
     }
     return out
   })()

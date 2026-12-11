@@ -64,6 +64,13 @@ const SHARE_CODE_PREFIX_PLAIN = 'NHP2:'
 const SHARE_CODE_PREFIX_GZIP = 'NHP2Z:'
 
 // 未知值是否为普通对象（非 null、非数组、布尔值不算）
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 }
@@ -576,10 +583,10 @@ export function applyLayoutPackAppendMerge(
       }
       return node
     })
-    nextOverrides[targetBlockId] = {
+    setOwnRecordValue(nextOverrides, targetBlockId, {
       ...ov,
       ...(remappedItemOrder ? { itemOrder: remappedItemOrder } : {}),
-    }
+    })
   }
 
   const mergedInline = {

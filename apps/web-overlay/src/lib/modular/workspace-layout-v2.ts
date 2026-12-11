@@ -9,6 +9,13 @@
  *    和回收站（trash）保持双向兼容，原始站点库 Catalog 始终只读不可变。
  */
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export type WorkspaceBreakpointKey = 'lg' | 'md' | 'sm'
 export type ActiveDragLayer = 'none' | 'block' | 'card' | 'resize' | 'marquee'
 type LayoutBlockType = 'category' | 'search' | 'dock' | 'hotlist' | 'custom_group' | 'widget'
@@ -567,7 +574,7 @@ function buildBlockOverridesFromPhase1(
       if (Array.isArray(v.hiddenSiteIds)) {
         item.hiddenSiteIds = v.hiddenSiteIds.filter((s): s is string => typeof s === 'string' && s.length > 0)
       }
-      if (Object.keys(item).length > 0) out[k] = item
+      if (Object.keys(item).length > 0) setOwnRecordValue(out, k, item)
     }
   }
   for (const [catId, order] of Object.entries(legacy.siteOrderByCategory || {})) {
@@ -740,7 +747,7 @@ export function migrateLayoutToV2(
   for (const id of orderedIds) {
     const type: LayoutBlockType = customIdSet.has(id) ? 'custom_group' : 'category'
     const bounds = defaultBoundsForBlockType(type)
-    const legacyOverride = legacyPhase1.blockOverrides?.[id]
+    const legacyOverride = legacyPhase1.blockOverrides && Object.hasOwn(legacyPhase1.blockOverrides, id) ? legacyPhase1.blockOverrides[id] : undefined
     const w = clampInt(legacyOverride?.colSpan, bounds.minW, 12, 12)
     const h = collapsedSet.has(id) ? 2 : clampInt(legacyOverride?.rowSpan ? legacyOverride.rowSpan * 4 : undefined, bounds.minH, 60, bounds.h)
     const block: LayoutBlock = {
@@ -1602,11 +1609,11 @@ export function mergeSiteIntoTargetInLayout(
     const srcOverride = layout.blockOverrides[sourceContainerId]
     const srcNodes = resolveBlockItemNodes(srcOverride, sourceDisplayedIds)
     const cleanedSrc = removeSiteIdsFromNodes(srcNodes, new Set([sourceSiteId]))
-    nextOverrides[sourceContainerId] = {
+    setOwnRecordValue(nextOverrides, sourceContainerId, {
       ...(srcOverride || {}),
       itemOrder: cleanedSrc,
       siteOrder: flattenItemNodesToSiteOrder(cleanedSrc),
-    }
+    })
   }
 
   let resolvedFolderId = folderId
@@ -1645,11 +1652,11 @@ export function mergeSiteIntoTargetInLayout(
     }
   }
 
-  nextOverrides[targetContainerId] = {
+  setOwnRecordValue(nextOverrides, targetContainerId, {
     ...(targetOverride || {}),
     itemOrder: nextTargetNodes,
     siteOrder: flattenItemNodesToSiteOrder(nextTargetNodes),
-  }
+  })
 
   return {
     layout: {
@@ -1697,11 +1704,11 @@ export function packSitesToFolderInLayout(
       const srcOverride = layout.blockOverrides[info.containerId]
       const srcNodes = resolveBlockItemNodes(srcOverride, info.displayedIds)
       const cleaned = removeSiteIdsFromNodes(srcNodes, removeSet)
-      nextOverrides[info.containerId] = {
+      setOwnRecordValue(nextOverrides, info.containerId, {
         ...(srcOverride || {}),
         itemOrder: cleaned,
         siteOrder: flattenItemNodesToSiteOrder(cleaned),
-      }
+      })
     }
   }
 
@@ -1740,11 +1747,11 @@ export function packSitesToFolderInLayout(
     nextTargetNodes.unshift(folderNode)
   }
 
-  nextOverrides[params.targetContainerId] = {
+  setOwnRecordValue(nextOverrides, params.targetContainerId, {
     ...(targetOverride || {}),
     itemOrder: nextTargetNodes,
     siteOrder: flattenItemNodesToSiteOrder(nextTargetNodes),
-  }
+  })
 
   return {
     layout: {
@@ -1992,11 +1999,11 @@ export function moveBatchSitesInLayout(
       const fullSrcDisplayed = mergeSiteOrderWithStored(storedSrcOrder, info.displayedIds)
       const srcNodes = resolveBlockItemNodes(srcOverride, fullSrcDisplayed)
       const cleaned = removeSiteIdsFromNodes(srcNodes, removeSet)
-      nextOverrides[info.containerId] = {
+      setOwnRecordValue(nextOverrides, info.containerId, {
         ...(srcOverride || {}),
         itemOrder: cleaned,
         siteOrder: flattenItemNodesToSiteOrder(cleaned),
-      }
+      })
     }
   }
 
@@ -2027,11 +2034,11 @@ export function moveBatchSitesInLayout(
   })
   cleanedTarget.splice(clampedIdx, 0, ...insertedNodes)
 
-  nextOverrides[params.targetContainerId] = {
+  setOwnRecordValue(nextOverrides, params.targetContainerId, {
     ...(targetOverride || {}),
     itemOrder: cleanedTarget,
     siteOrder: flattenItemNodesToSiteOrder(cleanedTarget),
-  }
+  })
 
   return {
     ...layout,

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { safeWindowOpen } from '@/lib/safe-url'
-import { PlayCircle, Clock, Check, Download, Play, Eye, User } from 'lucide-react'
+import { PlayCircle, Clock, Check, BookmarkPlus, Play, Eye, User } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import { formatDuration } from '@/lib/video-format'
@@ -294,7 +294,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                 </div>
                 </button>
 
-                {/* 右上角快捷操作：稍后再看 / 离线缓存 */}
+                {/* 右上角快捷操作：稍后再看 / 离线清单（M3：只保存条目信息，不下载字节） */}
                 <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-20">
                     <button
                         type="button"
@@ -311,14 +311,14 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                     <button
                         type="button"
                         onClick={handleSaveOffline}
-                        title={isSavedOffline ? '已离线缓存' : '离线缓存'}
+                        title={isSavedOffline ? '已在离线清单' : '保存到离线清单'}
                         className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
                             isSavedOffline
                                 ? 'bg-emerald-600 text-white shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'
                         }`}
                     >
-                        <Download className="w-3.5 h-3.5" />
+                        <BookmarkPlus className="w-3.5 h-3.5" />
                     </button>
                 </div>
             </div>

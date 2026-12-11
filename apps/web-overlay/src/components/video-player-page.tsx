@@ -1716,12 +1716,13 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 conceptAvailable={hasRealChapters}
             />
 
-            {/* 离线缓存管理弹窗 */}
+            {/* 离线清单弹窗（M3 统一存储） */}
             <VideoOfflineManager
                 open={showOfflineDialog}
                 onOpenChange={setShowOfflineDialog}
                 currentVideoId={selectedVideo?.id}
                 currentVideoTitle={selectedVideo?.title}
+                currentVideo={selectedVideo ?? undefined}
             />
 
             {/* Git 工程与 Gist 导出弹窗 */}

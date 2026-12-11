@@ -27,11 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/registry/new-york/ui/dropdown-menu'
-import {
-  fetchInstalledPlugins,
-  fetchPlugins,
-  type HubPluginItem,
-} from '@/lib/navhub-api'
+import { fetchInstalledPlugins, fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { ensureThemeAvailable } from '@/lib/plugins/theme-ensure'
 import {
   getActiveTheme,

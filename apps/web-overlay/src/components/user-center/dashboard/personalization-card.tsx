@@ -9,7 +9,7 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ArrowRight, Wand2 } from 'lucide-react'
-import type { HubProfileExplain } from '@/lib/navhub-api'
+import type { HubProfileExplain } from '@/lib/navhub-api/history'
 
 const SIGNAL_KINDS = [
   ['click', '清理点击信号'],

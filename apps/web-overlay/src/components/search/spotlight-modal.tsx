@@ -74,19 +74,11 @@ import {
 } from '@/lib/user-preferences'
 import { externalSearchEngineName, externalSearchUrl } from '@/lib/user-settings'
 import { toast } from 'sonner'
-import {
-  searchSites,
-  searchPlugins,
-  reportClick,
-  reportImpressions,
-  fetchSearchHistoryPage,
-  deleteSearchHistoryItem,
-  clearCloudSearchHistory,
-  healSiteWayback,
-  type HubSearchHit,
-  type HubSearchResult,
-  type HubPluginSearchResponse,
-} from '@/lib/navhub-api'
+import { searchSites, reportClick, reportImpressions } from '@/lib/navhub-api/search'
+import { searchPlugins, type HubPluginSearchResponse } from '@/lib/navhub-api/plugins'
+import { fetchSearchHistoryPage, deleteSearchHistoryItem, clearCloudSearchHistory } from '@/lib/navhub-api/history'
+import { healSiteWayback } from '@/lib/navhub-api/ecosystem'
+import type { HubSearchHit, HubSearchResult } from '@/lib/navhub-api/types'
 import {
   clearSearchHistorySnapshot,
   removeRecentSearchItem,

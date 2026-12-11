@@ -193,6 +193,11 @@ const KIND_CONFIG: Record<
     desc: '扫到期采集源发现 URL 入队，限速抓取产出站点候选（每小时 tick）',
     icon: Radio,
   },
+  tap_sync: {
+    label: '订阅源同步',
+    desc: '每日遍历启用的插件订阅源抓取更新，版本递增走待审复检',
+    icon: RefreshCw,
+  },
 }
 
 const STATUS_MAP: Record<
@@ -376,12 +381,20 @@ export default function AdminJobsPage() {
       window.location.assign('/admin/data/restore')
       return
     }
+    // admin 门槛的破坏性 kind（后端 jobEnqueueScope 判 admin）裸入队会被
+    // confirm 门槛挡 400：先让管理员二次确认，再显式带 confirm: true。
+    const needsConfirm = kind === 'purge_trash' || kind === 'scheduled_backup' || kind === 'tap_sync'
+    if (needsConfirm && !confirm(`「${KIND_CONFIG[kind]?.label ?? kind}」会真实写入或删除数据，确定触发吗？`)) return
     setEnqueuing(kind)
     try {
       const needsSite = kind === 'refetch_metadata' || kind === 'site_self_healing'
       const siteId = targetSiteId.trim()
       if (needsSite && !siteId) throw new Error('请先填写目标站点 ID')
-      await hubSend('/api/hub/jobs', 'POST', needsSite ? { kind, payload: { siteId } } : { kind })
+      await hubSend(
+        '/api/hub/jobs',
+        'POST',
+        needsSite ? { kind, payload: { siteId } } : needsConfirm ? { kind, confirm: true } : { kind },
+      )
       await load()
     } catch (err) {
       // 以前只 console.error：点「触发」后列表毫无变化，用户会以为按钮坏了

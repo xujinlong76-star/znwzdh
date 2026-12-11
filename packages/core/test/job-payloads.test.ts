@@ -33,6 +33,7 @@ describe("validateJobPayload", () => {
       "scheduled_backup",
       "screenshot_capture",
       "site_self_healing",
+      "tap_sync",
       "taxonomy_audit",
       "token_audit",
       "user_data_audit",

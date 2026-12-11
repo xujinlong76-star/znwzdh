@@ -127,6 +127,15 @@ describe("L10 弹幕明示仅本机可见", () => {
   });
 });
 
+describe("逐字稿空态不与平台字幕矛盾", () => {
+  it("空态只断言本站无可搜逐字稿，并说明平台播放器可能自带字幕开关", () => {
+    const code = src("src/components/video-player-side-panel.tsx");
+    expect(code).toContain("本站没有这条视频的可搜逐字稿");
+    expect(code).toContain("播放器内可能有平台自带的字幕开关");
+    expect(code).not.toContain("这条视频没有自带字幕，也没有导入过字幕");
+  });
+});
+
 describe("L11 AI 摘要删除 Gemini 浏览器死路径", () => {
   it("video-ai-summary 不再直连 Gemini、不再读浏览器端 key", () => {
     const code = src("src/lib/video-ai-summary.ts");

@@ -344,7 +344,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                                 : captionSource === 'builtin'
                                                     ? `自带字幕 · ${transcriptList.length} 条可搜`
                                                     : `字幕 · ${transcriptList.length} 条可搜`
-                                            : '无字幕，不可搜'}
+                                            : '无可搜逐字稿'}
                                     </span>
                                     <Button size="sm" variant="outline" className="min-h-11 text-xs px-2 gap-1" onClick={onOpenCaptionImport}>
                                         <Upload className="w-3 h-3" /> 导入字幕
@@ -365,9 +365,10 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                 <div className="space-y-1.5">
                                     {transcriptList.length === 0 ? (
                                         <div className="text-center py-10 px-2 space-y-2">
-                                            <p className="text-xs font-medium">无字幕，不可搜</p>
+                                            <p className="text-xs font-medium">无可搜逐字稿</p>
                                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                                这条视频没有自带字幕，也没有导入过字幕，所以搜不到里面说过的话。
+                                                本站没有这条视频的可搜逐字稿（视频数据未带字幕文本，也没有导入过字幕），所以在这里搜不到里面说过的话。
+                                                播放器内可能有平台自带的字幕开关，那是平台的字幕，本站读不到、也搜不了。
                                                 不会为它自动生成字幕或做语音转写。
                                             </p>
                                             <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={onOpenCaptionImport}>

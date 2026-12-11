@@ -6,6 +6,9 @@ import {
   getMigrationLedger,
   runVersionedMigrations,
   BUILTIN_MIGRATIONS,
+  computeMigrationChecksum,
+  rollbackMigration,
+  MIGRATION_ROLLBACKS,
   type RegisteredMigration,
 } from "../src/migrations/schema-migrations.ts";
 
@@ -133,6 +136,143 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     const item = ledger.find((r) => r.version === "20991231_test_migration");
     expect(item).toBeDefined();
     expect(item?.checksum).toBe("test_custom_v1");
+  });
+
+  it("DS-05：内置迁移不写静态 checksum，台账存的是迁移体内容哈希", async () => {
+    for (const m of BUILTIN_MIGRATIONS) {
+      expect(m.checksum, `${m.version} 不应写静态 checksum`).toBeUndefined();
+    }
+    const ledger = await getMigrationLedger(db);
+    const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+    const row = ledger.find((r) => r.version === mig.version);
+    expect(row?.checksum).toBe(computeMigrationChecksum(mig.name, mig.up.toString()));
+  });
+
+  it("DS-05：已记账迁移被原地改过（checksum 不符）时拒绝运行", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig: RegisteredMigration = {
+        version: "20991231_test_checksum",
+        name: "测试 checksum 篡改发现",
+        up: async (database: Db) => {
+          database.sqlite?.exec("CREATE TABLE IF NOT EXISTS test_checksum (id INTEGER PRIMARY KEY);");
+        },
+      };
+      const first = await runVersionedMigrations(fresh, { migrations: [mig] });
+      expect(first.applied).toEqual(["20991231_test_checksum"]);
+      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run("tampered", "20991231_test_checksum");
+      await expect(runVersionedMigrations(fresh, { migrations: [mig] })).rejects.toThrow(/checksum 不一致/);
+      // 显式 checksum 的自定义迁移：存值与显式值一致即通过。
+      const explicit: RegisteredMigration = { ...mig, version: "20991231_test_checksum_explicit", checksum: "explicit_v1" };
+      const r1 = await runVersionedMigrations(fresh, { migrations: [explicit] });
+      expect(r1.applied).toEqual(["20991231_test_checksum_explicit"]);
+      const r2 = await runVersionedMigrations(fresh, { migrations: [explicit] });
+      expect(r2.applied).toEqual([]);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("DS-05：旧静态 checksum 只豁免一次，校验通过后升级为内容哈希", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+      // 模拟存量库：台账里还是 #480 时代的静态串。
+      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run("v1_category_tree_restructure", mig.version);
+      const res = await runVersionedMigrations(fresh, { migrations: [mig] });
+      expect(res.applied).toEqual([]);
+      expect(res.skipped).toEqual(["20261202_category_tree_restructure"]);
+      const expected = computeMigrationChecksum(mig.name, mig.up.toString());
+      const upgraded = (await getMigrationLedger(fresh)).find((r) => r.version === mig.version);
+      expect(upgraded?.checksum).toBe(expected);
+
+      // 再次改动同一迁移体，已升级的台账必须识别为不一致，不能继续吃 legacy 豁免。
+      const changed: RegisteredMigration = {
+        ...mig,
+        up: async (_database: Db) => { /* 模拟已记账迁移被原地改动 */ },
+      };
+      await expect(runVersionedMigrations(fresh, { migrations: [changed] })).rejects.toThrow(/checksum 不一致/);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("DS-06：回滚登记只开放已证明安全的版本，未登记的拒绝", async () => {
+    expect(Object.keys(MIGRATION_ROLLBACKS).sort()).toEqual([
+      "20261202_category_tree_restructure",
+    ]);
+    await expect(rollbackMigration(db, "20261202_category_audit_fixes")).rejects.toThrow(/没有登记的回滚函数/);
+    // Better Auth 回填后的用户/会话可能已产生新数据，现有逆函数会删除用户行，不开放生产回滚。
+    await expect(rollbackMigration(db, "20261203_better_auth_account_backfill")).rejects.toThrow(/没有登记的回滚函数/);
+  });
+
+  it("DS-06：回滚函数失败时数据写入与台账注销原子回滚", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    const version = "20261202_category_tree_restructure";
+    const entry = MIGRATION_ROLLBACKS[version]!;
+    const originalRollback = entry.rollback;
+    try {
+      fresh.sqlite!.exec("CREATE TABLE rollback_atomicity_probe (value TEXT NOT NULL)");
+      fresh.sqlite!.prepare("INSERT INTO rollback_atomicity_probe(value) VALUES (?)").run("original");
+      entry.rollback = async (targetDb: Db) => {
+        targetDb.sqlite!.prepare("UPDATE rollback_atomicity_probe SET value = ?").run("mutated");
+        throw new Error("simulated rollback failure");
+      };
+      await expect(rollbackMigration(fresh, version)).rejects.toThrow("simulated rollback failure");
+      const row = fresh.sqlite!.prepare("SELECT value FROM rollback_atomicity_probe").get() as { value: string };
+      expect(row.value).toBe("original");
+      expect((await getAppliedMigrations(fresh)).has(version)).toBe(true);
+    } finally {
+      entry.rollback = originalRollback;
+      await fresh.close();
+    }
+  });
+
+  it("DS-06：分类树回滚把 47 叶搬回原根、补回 5 根（正向→回滚闭环）", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+      const insertCat = fresh.sqlite!.prepare(
+        `INSERT INTO categories
+           (id, anchor, parent_id, title, title_en, slug, description, icon, enabled, sort, source, alt_labels, related_categories, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1, 0, 'registry', '[]', '[]', ?, ?)`,
+      );
+      const now = Date.now();
+      insertCat.run("reg-backend-and-cloud", "reg-backend-and-cloud", null, "后端与云", "Backend & Cloud", "backend-and-cloud", "", now, now);
+      insertCat.run("reg-devops-and-security", "reg-devops-and-security", null, "运维与安全", "DevOps & Security", "devops-and-security", "", now, now);
+      insertCat.run(
+        "reg-gateway-and-traffic",
+        "reg-devops-and-security/reg-gateway-and-traffic",
+        "reg-devops-and-security",
+        "网关与流量",
+        "Gateway & Traffic",
+        "gateway-and-traffic",
+        "",
+        now,
+        now,
+      );
+      // 正向：删掉台账行后只重跑本版本。
+      fresh.sqlite!.prepare("DELETE FROM _schema_migrations WHERE version = ?").run(mig.version);
+      const fwd = await runVersionedMigrations(fresh, { migrations: [mig] });
+      expect(fwd.applied).toEqual([mig.version]);
+      const moved = fresh.sqlite!.prepare("SELECT parent_id FROM categories WHERE slug = ?").get("gateway-and-traffic") as
+        | { parent_id: string }
+        | undefined;
+      expect(moved?.parent_id).toBe("reg-backend-and-cloud");
+      expect(fresh.sqlite!.prepare("SELECT id FROM categories WHERE slug = ?").get("devops-and-security")).toBeUndefined();
+
+      // 回滚：叶子回原根、根行补回、台账注销（下次启动重跑前向迁移）。
+      await rollbackMigration(fresh, mig.version);
+      const back = fresh.sqlite!.prepare("SELECT parent_id, anchor FROM categories WHERE slug = ?").get("gateway-and-traffic") as
+        | { parent_id: string; anchor: string }
+        | undefined;
+      expect(back?.parent_id).toBe("reg-devops-and-security");
+      expect(back?.anchor).toBe("reg-devops-and-security/reg-gateway-and-traffic");
+      expect(fresh.sqlite!.prepare("SELECT id FROM categories WHERE slug = ?").get("devops-and-security")).toBeDefined();
+      expect((await getAppliedMigrations(fresh)).has(mig.version)).toBe(false);
+    } finally {
+      await fresh.close();
+    }
   });
 
   it("SQLite 在 BEGIN IMMEDIATE 后才重查 applied，迁移与台账原子提交", async () => {

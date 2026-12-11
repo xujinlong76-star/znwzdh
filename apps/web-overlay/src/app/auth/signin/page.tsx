@@ -222,18 +222,18 @@ function SignInContent() {
                   </TabsTrigger>
                 </TabsList>
 
-                {/* 密码/Token 登录面板 */}
+                {/* 邮箱密码登录面板 */}
                 <TabsContent value="credentials" className="space-y-3 mt-0">
                   <form onSubmit={handleCredentialsSignIn} className="space-y-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        管理身份
+                        登录邮箱
                       </Label>
                       <Input
                         id="username"
                         type="text"
-                        placeholder="admin"
+                        placeholder="邮箱地址（管理员填 admin@navhub.local）"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={isLoading}
@@ -245,16 +245,16 @@ function SignInContent() {
                       <div className="flex items-center justify-between">
                         <Label htmlFor="password" className="text-xs font-medium flex items-center gap-1.5">
                           <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                          密码或 Token
+                          密码
                         </Label>
                         <span className="text-[11px] text-muted-foreground">
-                          支持管理密码 / API Token
+                          使用注册邮箱与密码登录
                         </span>
                       </div>
                       <Input
                         id="password"
                         type="password"
-                        placeholder="输入管理口令"
+                        placeholder="输入密码"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading}

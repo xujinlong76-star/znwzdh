@@ -38,6 +38,7 @@ import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, use
 import { sendError } from "../error-envelope.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 import { invalidateProfileThrottle, refreshUserProfile } from "../profile-service.ts";
+import { buildVerifyUrl, sendVerificationMail, VERIFY_TTL_MS } from "./account.ts";
 import { recordUserCenterMetric } from "../user-center-metrics.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
 
@@ -281,8 +282,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       .object({
         username: z.string().trim().min(1).max(40).regex(/^[^\u0000-\u001f<>]+$/, "昵称包含非法字符").optional(),
         avatar: z.string().max(500).nullable().optional(),
-        // 邮箱绑定（T3）：null = 解绑。当前部署不内置邮件服务，不做验证回执——
-        // 唯一性仍要保证（库里有部分唯一索引，先查后写给出 409 而不是裸撞索引）。
+        // 邮箱绑定（T3）：null = 解绑。校验与注册路径同口径（保留域拒绝、
+        // 小写归一、大小写不敏感唯一性，仓储层执行）；改绑新邮箱后验证
+        // 状态归零并下发验证邮件（fullscan-1211 F1）。
         email: z.email().nullable().optional(),
       })
       .refine((v) => v.username !== undefined || v.avatar !== undefined || v.email !== undefined, {
@@ -330,8 +332,26 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
 
+    // 改绑了新邮箱（验证状态已在仓储层归零）：下发验证邮件，失败不阻断
+    // 资料更新（用户可在账号页重发）。同步进 better-auth 的触发点在邮箱
+    // 验证完成后，未验证的新邮箱不会提前进入登录面。
+    let verificationSent = false;
+    if (parsed.data.email && outcome.user.email && !outcome.user.emailVerified) {
+      const token = generateToken();
+      await ctx.repo.createAuthToken({
+        userId: outcome.user.id,
+        purpose: "email_verification",
+        tokenHash: hashToken(token),
+        expiresAt: Date.now() + VERIFY_TTL_MS,
+      });
+      const safeName = outcome.user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      await sendVerificationMail(ctx, ctx.mail, outcome.user.email, safeName, buildVerifyUrl(ctx, token));
+      verificationSent = true;
+    }
+
     return {
       ok: true,
+      verificationSent,
       user: {
         id: outcome.user.id,
         username: outcome.user.username,

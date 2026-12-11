@@ -71,3 +71,40 @@ export function evaluateInstanceWrite(ctx: InstanceWriteContext): AuthzDecision 
   if (isPersonalWritePath(ctx.path)) return { allowed: true, reason: null };
   return { allowed: false, reason: "personal_token_instance_write" };
 }
+
+/**
+ * 实例运维读面路径（fullscan-1211 F2）：管理台仪表盘、审计摘要、任务、
+ * 指标、待审投稿队列、分类提案——这些路由声明 scope=read，但内容是
+ * 实例级运维数据（审计条目、用户搜索词聚合、他人投稿），不是个人令牌
+ * 「读公开目录」的用途。个人令牌（任何注册用户可自建）不得触达。
+ */
+const INSTANCE_READ_PREFIXES = [
+  "/api/admin/",
+  "/api/jobs",
+  "/api/metrics",
+  "/api/submissions",
+  "/api/taxonomy/proposals",
+] as const;
+
+export function isInstanceReadPath(url: string): boolean {
+  const path = pathnameOf(url);
+  if (!path) return false;
+  return INSTANCE_READ_PREFIXES.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`));
+}
+
+export interface InstanceReadDecision {
+  allowed: boolean;
+  reason: "personal_token_instance_read" | null;
+}
+
+/**
+ * 实例读面的判定入口（与写面同构）：个人令牌的 read 只覆盖公开目录类
+ * 读面（站点/分类/插件列表等 scope=read 的目录路由），运维读面一律拒绝。
+ * 实例级令牌（owner 为空）与 admin 不受影响。
+ */
+export function evaluateInstanceRead(ctx: InstanceWriteContext): InstanceReadDecision {
+  if (ctx.required !== "read") return { allowed: true, reason: null };
+  if (!ctx.ownerScoped) return { allowed: true, reason: null };
+  if (!isInstanceReadPath(ctx.path)) return { allowed: true, reason: null };
+  return { allowed: false, reason: "personal_token_instance_read" };
+}

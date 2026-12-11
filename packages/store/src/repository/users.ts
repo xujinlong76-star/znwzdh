@@ -135,13 +135,29 @@ export async function updateUserProfileInfo(
     }
   }
 
-  // 邮箱唯一性先查后写（库里的部分唯一索引兜底并发，这里负责给出可读的失败原因）
-  if (patch.email !== undefined && patch.email !== null) {
-    const conflict = (
-      await repo.raw("SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1", [patch.email, identity])
-    )[0];
-    if (conflict) {
-      return { ok: false, reason: "email_taken" };
+  // 邮箱与注册路径共用同一套校验（fullscan-1211 F1）：此前资料路径只查
+  // 精确唯一性，可绑保留域 admin@navhub.local、可大小写双行、改邮箱不
+  // 重置验证状态。归一小写 + 形状 + 保留域 + 大小写不敏感唯一性，
+  // 变更后 email_verified 归零（新邮箱未经证明不得显示已验证）。
+  let cleanEmail: string | null | undefined;
+  if (patch.email !== undefined) {
+    if (patch.email === null) {
+      cleanEmail = null;
+    } else {
+      cleanEmail = patch.email.trim().toLowerCase();
+      if (!isValidEmailShape(cleanEmail)) {
+        return { ok: false, reason: "invalid_input" };
+      }
+      const emailDomain = cleanEmail.split("@")[1]?.toLowerCase();
+      if (emailDomain && RESERVED_EMAIL_DOMAINS.has(emailDomain)) {
+        return { ok: false, reason: "invalid_input" };
+      }
+      const conflict = (
+        await repo.raw("SELECT id FROM users WHERE lower(email) = ? AND id <> ? LIMIT 1", [cleanEmail, identity])
+      )[0];
+      if (conflict) {
+        return { ok: false, reason: "email_taken" };
+      }
     }
   }
 
@@ -152,15 +168,18 @@ export async function updateUserProfileInfo(
     const defaultName = cleanUsername || (identity.includes(":") ? identity.split(":").slice(1).join(":") : identity);
     await repo.run(
       "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      [identity, defaultName, "", "user", patch.email ?? null, patch.avatar ?? null, source, 0, Date.now()],
+      [identity, defaultName, "", "user", cleanEmail ?? null, patch.avatar ?? null, source, 0, Date.now()],
     );
   } else {
     const nextUsername = cleanUsername ?? String(existing.username);
     const nextAvatar = patch.avatar === undefined ? (existing.avatar == null ? null : String(existing.avatar)) : patch.avatar;
-    const nextEmail =
-      patch.email === undefined ? (existing.email == null ? null : String(existing.email)) : patch.email;
+    const existingEmail = existing.email == null ? null : String(existing.email).toLowerCase();
+    const nextEmail = cleanEmail === undefined ? existingEmail : cleanEmail;
+    const emailChanged = cleanEmail !== undefined && cleanEmail !== existingEmail;
     await repo.run(
-      "UPDATE users SET username = ?, avatar = ?, email = ? WHERE id = ?",
+      emailChanged
+        ? "UPDATE users SET username = ?, avatar = ?, email = ?, email_verified = 0 WHERE id = ?"
+        : "UPDATE users SET username = ?, avatar = ?, email = ? WHERE id = ?",
       [nextUsername, nextAvatar, nextEmail, identity],
     );
   }
@@ -322,10 +341,11 @@ export const RESERVED_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
   "internal",
 ]);
 
-/** 按邮箱查用户（邮箱非唯一索引，这里做应用层查重） */
+/** 按邮箱查用户（邮箱非唯一索引，这里做应用层查重；大小写不敏感，
+ * 与注册/资料路径的 lowercase 归一同口径，fullscan-1211 F1） */
 export async function findUserByEmail(repo: Repository, email: string): Promise<UserRecord | null> {
   const row = (
-    await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE email = ? LIMIT 1`, [email])
+    await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE lower(email) = ? LIMIT 1`, [email.trim().toLowerCase()])
   )[0];
   return row ? rowToUser(row) : null;
 }

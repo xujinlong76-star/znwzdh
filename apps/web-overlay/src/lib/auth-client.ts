@@ -51,19 +51,52 @@ function toAttemptResult(res: { data?: unknown; error?: { message?: string; stat
   return { ok: true }
 }
 
-/** 邮箱/用户名 + 密码登录（对应原 signIn('credentials', ...)） */
+/** 邮箱 + 密码登录（对应原 signIn('credentials', ...)）。
+ * 后端只支持邮箱登录（fullscan-1211 F3）：输入无 @ 时只认管理员用户名
+ * admin → admin@navhub.local，其余用户名直接给可读错误指路邮箱，
+ * 不再把用户名原样塞给 signIn.email 换回一句 Invalid email。 */
 export async function signInWithPassword(input: {
   identifier: string
   password: string
 }): Promise<AuthAttemptResult> {
+  const identifier = input.identifier.trim()
+  const email = identifier.includes('@')
+    ? identifier.toLowerCase()
+    : identifier.toLowerCase() === 'admin'
+      ? 'admin@navhub.local'
+      : null
+  if (!email) {
+    return { ok: false, error: '请使用注册邮箱登录（管理员账号填 admin@navhub.local）', status: 400 }
+  }
   try {
     const res = await authClient.signIn.email({
-      email: input.identifier,
+      email,
       password: input.password,
     })
     return toAttemptResult(res as never)
   } catch {
     // 网络层异常：status=0 让 signin-failure 归到「无法连接登录服务」
+    return { ok: false, error: null, status: 0 }
+  }
+}
+
+/**
+ * 登录态修改密码（fullscan-1211 F6：better-auth change-password 接口现成，
+ * 此前用户中心无入口，改密只能走忘记密码邮件流）。成功后吊销其它会话，
+ * 当前会话保持登录。
+ */
+export async function changePassword(input: {
+  currentPassword: string
+  newPassword: string
+}): Promise<AuthAttemptResult> {
+  try {
+    const res = await authClient.changePassword({
+      currentPassword: input.currentPassword,
+      newPassword: input.newPassword,
+      revokeOtherSessions: true,
+    })
+    return toAttemptResult(res as never)
+  } catch {
     return { ok: false, error: null, status: 0 }
   }
 }

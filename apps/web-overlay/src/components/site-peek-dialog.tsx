@@ -193,20 +193,25 @@ export function SitePeekDialog({
     workspaces?: string[]
   } | null>(null)
 
-  // 拉取站点视觉图：进行中重复调用忽略
+  // 拉取站点视觉图：进行中重复调用忽略。失败必须出声（fullscan-1211 F4：
+  // 未配置图像模型时服务端恒 400，此前静默吞错，按钮转圈后无任何反馈）。
   const fetchVisual = async () => {
     if (!item?.id || visualLoading) return
     setVisualLoading(true)
     try {
       const res = await fetch(`/api/hub/sites/${encodeURIComponent(item.id)}/visual`, { method: 'POST' })
-      if (res.ok) {
-        const data = await res.json()
-        if (data.imageUrl) {
-          setVisualUrl(data.imageUrl)
-        }
+      const data = await res.json().catch(() => null)
+      if (res.ok && data?.imageUrl) {
+        setVisualUrl(data.imageUrl)
+      } else {
+        toast({
+          title: '架构图暂不可用',
+          description: data?.message ?? '图像生成功能暂不可用，稍后再试。',
+          variant: 'destructive',
+        })
       }
     } catch {
-      // 容错降级
+      toast({ title: '架构图生成失败', description: '网络异常，稍后再试。', variant: 'destructive' })
     } finally {
       setVisualLoading(false)
     }

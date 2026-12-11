@@ -20,7 +20,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { createHash } from "node:crypto";
-import { evaluateInstanceWrite, type AuthzRequirement } from "@navhub/core";
+import { evaluateInstanceRead, evaluateInstanceWrite, type AuthzRequirement } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
@@ -969,6 +969,23 @@ export async function buildServer(ctx: AppContext) {
         record.id,
       );
       return reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
+    }
+
+    // 个人令牌的 read 同理只覆盖公开目录读面（fullscan-1211 F2）：管理台
+    // 仪表盘/审计摘要/任务/指标/待审队列是实例运维数据，scope=read 的
+    // 声明不能让任意注册用户自建的只读令牌读走。
+    const instanceRead = evaluateInstanceRead({
+      ownerScoped: Boolean(auth.ownerIdentity),
+      required: required as AuthzRequirement,
+      path: req.url,
+    });
+    if (!instanceRead.allowed) {
+      void auditAuthFailure(
+        "auth.personal_token_instance_read",
+        "个人令牌不得触达实例级运维读面：" + req.url,
+        record.id,
+      );
+      return reply.send(sendError(reply, 403, undefined, "个人令牌只能读取公开目录数据，管理台与运维数据需要管理员凭据"));
     }
 
     void ctx.repo.touchApiToken(record.id).catch(() => {

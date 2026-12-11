@@ -42,6 +42,14 @@ let sessionCheckFailStreak = 0
 const MAX_BODY_BYTES = 1024 * 1024
 
 /** 服务间调用凭据：鉴权模式下 /api/users/sync 及无签名密钥时的 /api/me 需要 Bearer token */
+/** 恒定时间字符串比较（MAC 校验用，避免逐字节提前退出泄漏前缀信息） */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 function serviceToken(): string | undefined {
   return (
     process.env.NAVHUB_ADMIN_TOKEN ||
@@ -240,7 +248,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
             )
           }
           const expectedMac = await signIdentity(secret, bound.anonId)
-          if (bound.mac !== expectedMac || bound.anonId !== parsed.anonId) {
+          if (!constantTimeEqual(bound.mac, expectedMac) || bound.anonId !== parsed.anonId) {
             return NextResponse.json(
               { error: '匿名身份与当前浏览器不一致，已拒绝合并' },
               { status: 401, headers: { 'cache-control': 'no-store' } },
@@ -256,6 +264,25 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
     const token = serviceToken()
     if (token) {
       headers['authorization'] = 'Bearer ' + token
+    }
+    // 无身份密钥时无法验 MAC（fullscan-1211 F8）：merge 至少要求请求方
+    // 持有该 anonId 的绑定 cookie（证明是同一浏览器生成的匿名身份），
+    // 不能凭空报一个他人 anonId 就合并其匿名数据。
+    if (path[0] === 'merge' && rawBody) {
+      try {
+        const parsed = JSON.parse(rawBody) as { anonId?: unknown }
+        if (isAnonId(parsed.anonId)) {
+          const bound = parseAnonCookie(request.cookies.get(ANON_COOKIE)?.value)
+          if (!bound || bound.anonId !== parsed.anonId) {
+            return NextResponse.json(
+              { error: '匿名身份与当前浏览器不一致，已拒绝合并' },
+              { status: 401, headers: { 'cache-control': 'no-store' } },
+            )
+          }
+        }
+      } catch {
+        // body 不是 JSON 时交给中枢返回 400
+      }
     }
   }
 

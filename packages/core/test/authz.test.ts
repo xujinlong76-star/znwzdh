@@ -74,3 +74,38 @@ describe("evaluateInstanceWrite：个人令牌不得触达实例写面", () => {
     expect(isPersonalWritePath("https://evil.example/api/submissions/9")).toBe(false);
   });
 });
+
+import { evaluateInstanceRead, isInstanceReadPath } from "../src/authz.ts";
+
+describe("evaluateInstanceRead：个人令牌不得触达实例运维读面（F2）", () => {
+  it("个人令牌读管理台/任务/指标/投稿队列被拒", () => {
+    for (const path of [
+      "/api/admin/dashboard/security",
+      "/api/admin/dashboard/overview",
+      "/api/admin/audit/report",
+      "/api/admin/user-center/metrics",
+      "/api/jobs",
+      "/api/jobs/abc",
+      "/api/metrics",
+      "/api/submissions",
+      "/api/taxonomy/proposals",
+    ]) {
+      const d = evaluateInstanceRead({ ownerScoped: true, required: "read", path });
+      expect(d.allowed, path).toBe(false);
+      expect(d.reason).toBe("personal_token_instance_read");
+    }
+  });
+
+  it("个人令牌读公开目录放行", () => {
+    for (const path of ["/api/sites", "/api/sites/abc", "/api/categories", "/api/plugins", "/api/hotlist"]) {
+      expect(evaluateInstanceRead({ ownerScoped: true, required: "read", path }).allowed, path).toBe(true);
+    }
+  });
+
+  it("实例令牌与非 read 要求不受影响", () => {
+    expect(evaluateInstanceRead({ ownerScoped: false, required: "read", path: "/api/admin/dashboard/security" }).allowed).toBe(true);
+    expect(evaluateInstanceRead({ ownerScoped: true, required: "admin", path: "/api/admin/dashboard/security" }).allowed).toBe(true);
+    expect(isInstanceReadPath("/api/submissions/feedback")).toBe(true);
+    expect(isInstanceReadPath("/api/sites?x=1")).toBe(false);
+  });
+});

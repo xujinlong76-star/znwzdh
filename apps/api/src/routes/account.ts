@@ -20,7 +20,7 @@ import type { AppContext } from "../context.ts";
 import { badRequest, conflict } from "./shared.ts";
 
 /** 令牌有效期：验证链接 24h，重置链接 1h（重置窗口越短越安全） */
-const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
 
 /** 令牌/账号状态导致的可预期拒绝；事务回滚后仍按原有 400 契约返回。 */
@@ -80,7 +80,7 @@ function accountRateLimit(max: number) {
   return { rateLimit: { max: isTest() ? 10_000 : max, timeWindow: "1 hour" } };
 }
 
-function buildVerifyUrl(ctx: AppContext, token: string): string {
+export function buildVerifyUrl(ctx: AppContext, token: string): string {
   return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/verify-email?token=${encodeURIComponent(token)}`;
 }
 
@@ -89,7 +89,7 @@ function buildResetUrl(ctx: AppContext, token: string): string {
 }
 
 /** 发送验证邮件；失败只记审计，不改变注册结果（用户可重新发送） */
-async function sendVerificationMail(
+export async function sendVerificationMail(
   ctx: AppContext,
   mail: AppContext["mail"],
   email: string,

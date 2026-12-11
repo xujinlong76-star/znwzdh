@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card"
 import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
+import { signinGithubPresentation } from '@/lib/signin-github-presentation'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
@@ -118,7 +119,7 @@ function SignInContent() {
     }
   }
 
-  const hasGithub = availableProviders.includes('github')
+  const { hasGithub, brandCopy, tabsGridClass } = signinGithubPresentation(availableProviders)
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
@@ -154,9 +155,7 @@ function SignInContent() {
             统一导航架构与中枢管理
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            {hasGithub
-              ? '支持基于密码凭证、API Token 以及 GitHub 账号的统一多模态身份认证，保障站点配置、数据审计与资产运维安全。'
-              : '支持基于密码凭证与 API Token 的身份认证，保障站点配置、数据审计与资产运维安全。'}
+            {brandCopy}
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
@@ -215,7 +214,7 @@ function SignInContent() {
               <Tabs defaultValue="credentials" className="w-full">
                 {/* GitHub 入口只在 providers 探针确认已配置时出现：
                     未配置时整页不展示 GitHub 标签，也不向用户暴露内部配置细节。 */}
-                <TabsList className={`grid w-full ${hasGithub ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
+                <TabsList className={`grid w-full ${tabsGridClass} mb-4`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     管理员密码

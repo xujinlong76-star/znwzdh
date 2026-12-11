@@ -277,8 +277,13 @@ export class Repository {
 
   /* ------------------------- 站点 ------------------------- */
 
-  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listSites(this, filter);
+  }
+
+  /** 重复站点扫描的瘦身取数（四列一条语句，口径与 listSites active 扫描等价），见 sites.ts */
+  async listSiteDuplicateInputs(limit = 1000): Promise<sitesRepo.SiteDuplicateInput[]> {
+    return sitesRepo.listSiteDuplicateInputs(this, limit);
   }
 
   /**

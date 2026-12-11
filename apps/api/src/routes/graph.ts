@@ -169,7 +169,9 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       // 同类推荐、health-audit 邻居、AI 建议）都按 status:"active" 取数，唯独这里
       // 不带状态过滤，等于把「待审投稿」和「已归档」一起贴到公开星图上——
       // 投稿默认进待审队列之后，这条就是审核台的抽屉被反着拉开。
-      const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
+      // 星图只读标签不读分面：includeFacets:false 省掉一条按站点数计价的
+      // 分面聚合查询（公开端点，同步查询越少越抗争抢超时）。
+      const sites = await ctx.repo.listSites({ limit: 1000, status: "active", includeFacets: false });
       const categories = await ctx.repo.listCategories();
 
       const nodes: Array<SiteKnowledgeNode & { label: string; category?: string | undefined; size?: number }> = [];
@@ -296,7 +298,11 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     { config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" }, cache: { maxAge: 30, etag: true } } },
     async (req, reply) => {
     try {
-      const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
+      // 重复比对只用 id/url/title/categoryId 四列：走瘦身取数一条语句，
+      // 不再为每行付标签+分面聚合与 metadata 解析（公开端点的同步 DB
+      // 往返越少，争抢下越不容易拖过超时）。扫描口径与原
+      // listSites({limit:1000, status:"active"}) 等价（同排序同钳制）。
+      const sites = await ctx.repo.listSiteDuplicateInputs(1000);
       const categories = await ctx.repo.listCategories();
       const catMap = new Map<string, string>(
         categories.map((c) => [c.id, (c as any).title || (c as any).name || c.id])

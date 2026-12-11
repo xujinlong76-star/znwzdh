@@ -27,10 +27,10 @@
 | `packages/ai` | 43 | 43 | 0 |
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
-| `packages/store` | 233 | 233 | 0 |
+| `packages/store` | 234 | 234 | 0 |
 | `scripts` | 361 | 360 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11762** | **5090** | **6671** |
+| **合计** | **11763** | **5091** | **6671** |
 
 ## `根级文件`
 
@@ -226,7 +226,7 @@
 | `apps/api/src/routes/errors.ts` | 93 |
 | `apps/api/src/routes/facets.ts` | 76 |
 | `apps/api/src/routes/favorites.ts` | 432 |
-| `apps/api/src/routes/graph.ts` | 337 |
+| `apps/api/src/routes/graph.ts` | 343 |
 | `apps/api/src/routes/health-audit.ts` | 573 |
 | `apps/api/src/routes/health.ts` | 125 |
 | `apps/api/src/routes/history.ts` | 125 |
@@ -4641,7 +4641,7 @@
 | `packages/store/src/migrations/schema-migrations.ts` | 587 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
-| `packages/store/src/repository.ts` | 2844 |
+| `packages/store/src/repository.ts` | 2849 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/behavior.ts` | 106 |
@@ -4691,7 +4691,7 @@
 | `packages/store/src/repository/site-relations.ts` | 276 |
 | `packages/store/src/repository/site-tags-facets.ts` | 127 |
 | `packages/store/src/repository/sites-batch.ts` | 149 |
-| `packages/store/src/repository/sites.ts` | 1757 |
+| `packages/store/src/repository/sites.ts` | 1795 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 59 |
@@ -4820,6 +4820,7 @@
 | `packages/store/test/site-dedupe-guard.test.ts` | 87 |
 | `packages/store/test/site-dedupe-pure.test.ts` | 98 |
 | `packages/store/test/site-dedupe-v4.test.ts` | 189 |
+| `packages/store/test/site-duplicate-inputs.test.ts` | 89 |
 | `packages/store/test/site-facets.test.ts` | 251 |
 | `packages/store/test/site-search-reindex.test.ts` | 85 |
 | `packages/store/test/site-similar-tags.test.ts` | 107 |

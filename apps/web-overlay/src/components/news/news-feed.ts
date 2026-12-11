@@ -78,3 +78,31 @@ export function toNewsCardModel(item: NewsItemDto): NewsCardModel {
 export function toNewsCardModels(items: readonly NewsItemDto[]): NewsCardModel[] {
   return items.map(toNewsCardModel)
 }
+
+/**
+ * 快讯新鲜窗口：超过该年龄的条目进入「过期」分区，不再当作新鲜内容展示。
+ * 口径与 /brief 热榜的 STALE_ESCALATION_MS（2h 升级）区分：快讯是日更栏目，
+ * 窗口取 48h——一天没新快讯属正常波动，两天没新才算停滞。
+ */
+export const NEWS_FRESHNESS_WINDOW_MS = 48 * 60 * 60 * 1000
+
+export function isNewsFresh(publishedAt: number, now: number = Date.now()): boolean {
+  if (!Number.isFinite(publishedAt) || publishedAt <= 0) return false
+  return now - publishedAt <= NEWS_FRESHNESS_WINDOW_MS
+}
+
+export interface SplitNews {
+  fresh: NewsCardModel[]
+  stale: NewsCardModel[]
+}
+
+/** 按新鲜窗口分区：输入已按 published_at DESC 排好序，分区后各自分区内保序。 */
+export function splitNewsByFreshness(
+  items: readonly NewsCardModel[],
+  now: number = Date.now(),
+): SplitNews {
+  const fresh: NewsCardModel[] = []
+  const stale: NewsCardModel[] = []
+  for (const item of items) (isNewsFresh(item.publishedAt, now) ? fresh : stale).push(item)
+  return { fresh, stale }
+}

@@ -199,22 +199,28 @@ export default async function RootLayout({
 
   return (
     <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
-      <head>
+
+      <body suppressHydrationWarning>
+        {/* PPR 槽位一致性：不再手写 <head>——Cache Components 下手动 head 与 Next 的元数据/脚本槽位管理冲突，
+            是「Expected the resume to render <script>」类槽位不匹配的已知诱因。预绘脚本改走 next/script
+            beforeInteractive（Next 注入 head 且保证水合前执行），link 由 React 自动提升到 head。 */}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
             脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
-        <script id="theme-prepaint" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
+        <Script id="theme-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。
             必须排在 head 最前，样式表之前。 */}
-        <script id="density-prepaint" dangerouslySetInnerHTML={{ __html: DENSITY_PREPAINT_SCRIPT }} />
+        <Script id="density-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: DENSITY_PREPAINT_SCRIPT }} />
         {/* 水合前把用户存的字号档位写进 <html> font-size：与密度同理，防大字用户首屏闪烁重排 */}
-        <script id="font-size-prepaint" dangerouslySetInnerHTML={{ __html: FONT_SIZE_PREPAINT_SCRIPT }} />
+        <Script id="font-size-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: FONT_SIZE_PREPAINT_SCRIPT }} />
         {/* 长辈模式：开启时在字号脚本之后覆盖为特大字 + data-elder-mode（宽松间距与触控目标见 globals.css），顺序不能反 */}
-        <script id="elder-mode-prepaint" dangerouslySetInnerHTML={{ __html: ELDER_MODE_PREPAINT_SCRIPT }} />
+        <Script id="elder-mode-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: ELDER_MODE_PREPAINT_SCRIPT }} />
         {/* 高对比：开启时落 <html data-high-contrast="on">（颜色 token 覆盖见 globals.css），与长辈模式正交可叠加；防首屏闪烁 */}
-        <script id="high-contrast-prepaint" dangerouslySetInnerHTML={{ __html: HIGH_CONTRAST_PREPAINT_SCRIPT }} />
+        <Script id="high-contrast-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: HIGH_CONTRAST_PREPAINT_SCRIPT }} />
         {/* 浏览器插件隔离护盾：阻断宿主浏览器第三方插件（如 QoderWork 等）产生的无害通讯断开报错 */}
-        <script
+        <Script
+          id="extension-shield"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -308,8 +314,6 @@ export default async function RootLayout({
             />
           </>
         )}
-      </head>
-      <body suppressHydrationWarning>
         {/* WCAG 2.4.1 Bypass Blocks：键盘与读屏用户不必逐个 Tab 穿过整条导航才能到主体内容。
             锚点 #main-content 由各页面的主内容地标提供（Container as="main" 或页面自带的 <main>），
             样式在 styles/skip-link.css —— 默认不可见，聚焦后出现在左上角。 */}

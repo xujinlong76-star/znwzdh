@@ -28,9 +28,9 @@
 | `packages/core` | 207 | 207 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 233 | 233 | 0 |
-| `scripts` | 358 | 357 | 1 |
+| `scripts` | 359 | 358 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11759** | **5087** | **6671** |
+| **合计** | **11760** | **5088** | **6671** |
 
 ## `根级文件`
 
@@ -4627,18 +4627,18 @@
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 55 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2240 |
+| `packages/store/src/migrate.ts` | 2243 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
-| `packages/store/src/migrations/category-tree-restructure.ts` | 335 |
+| `packages/store/src/migrations/category-tree-restructure.ts` | 342 |
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
 | `packages/store/src/migrations/events-replay.ts` | 44 |
 | `packages/store/src/migrations/news-items.ts` | 222 |
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 587 |
+| `packages/store/src/migrations/schema-migrations.ts` | 766 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/repository.ts` | 2844 |
@@ -4799,7 +4799,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 496 |
+| `packages/store/test/schema-migrations.test.ts` | 636 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-feedback-replay.test.ts` | 134 |
@@ -5122,6 +5122,7 @@
 | `scripts/load-baseline.test.ts` | 177 |
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
+| `scripts/migrate-rollback.mts` | 51 |
 | `scripts/no-explicit-any-baseline.json` | 125 |
 | `scripts/no-raw-palette-baseline.json` | 319 |
 | `scripts/normalize-tags.mjs` | 583 |

@@ -709,7 +709,10 @@ export async function migrateBetterAuthAccountBackfill(db: MigrationDb): Promise
   return { users, accounts };
 }
 
-/** 搬迁回滚：只删 log 记录的行，不碰用户原有数据与切换后写入的数据 */
+/**
+ * ⚠️ 仅供隔离的迁移演练使用，不是生产安全回滚：按 log 删除 user/account 行时，
+ * 迁移后写入的 session、profile 或账号状态可能随外键级联丢失。未登记到 MIGRATION_ROLLBACKS。
+ */
 export async function rollbackBetterAuthAccountBackfill(db: MigrationDb): Promise<{ users: number; accounts: number }> {
   const isPg = db.dialect === "pg";
   const userTable = isPg ? '"user"' : "user";

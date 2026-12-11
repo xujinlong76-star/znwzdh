@@ -76,6 +76,17 @@ try {
   console.error("[navhub-audit] 审计队列迁移/清扫失败，旧文件保留待下次启动重试", err);
 }
 
+// P14-C2：订阅源 Blob 存量迁移（system_states['plugins:taps'] → plugin_taps 表）。
+// 失败不阻断启动：Blob 留底，仓储首访还会再迁（ensurePluginTapsMigrated）。
+try {
+  const tapMigration = await ctx.repo.migratePluginTapsBlob();
+  if (tapMigration.backupKey) {
+    console.info("[navhub-taps] 订阅源 Blob 已迁入 plugin_taps 表", tapMigration);
+  }
+} catch (err) {
+  console.error("[navhub-taps] 订阅源存量迁移失败，Blob 保留待首访重试", err);
+}
+
 const runner = jobsEnabled
   ? new JobRunner(ctx, {
       onAlert: config.alertWebhook

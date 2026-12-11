@@ -683,6 +683,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 不是用户数据；merge 不迁移、export 不导出，注销由 BA 删除路径按账号清理。
   "_better_auth_backfill_log",
   "short_links",
+  // 远程插件订阅源（P14-C2 自 system_states Blob 拆表）：管理员配置的系统级
+  // 订阅清单，无用户归属列；注销不删，merge/export 不适用（非用户资产）。
+  "plugin_taps",
   "schema_migrations",
   "sqlite_sequence",
   // 全网热榜缓存与每日简报：全站公共内容（标题+链接+热度 / 按天组版），
@@ -696,6 +699,8 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "site_reports",
   // 采集治理队列（2026-11-24 回归）：source 是采集来源枚举（sitemap/rss/page），
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
+  // crawl_sources 是运营登记的采集源配置（P1-2 线A 执行器开始真实写入），
+  // 同属公共流水线、无用户归属列。
   "site_discovery_candidates",
   "crawl_tasks",
   // 死链修复提案（P1-2 线C）：按 site_id 归属的治理数据（与 health_checks

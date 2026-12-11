@@ -119,6 +119,7 @@ const VideoBilingualTtsDialog = dynamic(() => import('@/components/video-bilingu
 const VideoCaptionImportDialog = dynamic(() => import('@/components/video-caption-import-dialog').then(m => m.VideoCaptionImportDialog), { ssr: false })
 // 播放器只在 bilibili 分支挂载、字幕只在有转写稿时挂载：这两块移出首屏图
 const VideoBilibiliHdPlayer = dynamic(() => import('@/components/video-bilibili-hd-player').then(m => m.VideoBilibiliHdPlayer), { ssr: false })
+const YoutubeEmbedPlayer = dynamic(() => import('@/components/youtube-embed-player').then(m => m.YoutubeEmbedPlayer), { ssr: false })
 const VideoKaraokeSubtitles = dynamic(() => import('@/components/video-karaoke-subtitles').then(m => m.VideoKaraokeSubtitles), { ssr: false })
 
 interface VideoPlayerPageProps {
@@ -1095,22 +1096,16 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         }
 
         if (platform === 'youtube') {
-            let src = `https://www.youtube.com/embed/${sourceId}?autoplay=1`
-            if (chapterSeekSec !== null && chapterSeekSec > 0) {
-                src += `&start=${chapterSeekSec}`
-            }
+            // M7：走 IFrame API 播放器，禁嵌/不存在由 onError 如实兜底，
+            // 不再用无错误检测的裸 iframe。
             return (
-                <div className="w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl relative">
-                    <iframe
-                        key={`${selectedVideo.id}-${activeMirror?.id || 'primary'}-${chapterSeekSec || 0}`}
-                        className="w-full h-full"
-                        src={src}
-                        title={selectedVideo.title}
-                        frameBorder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                    ></iframe>
-                </div>
+                <YoutubeEmbedPlayer
+                    key={`${selectedVideo.id}-${activeMirror?.id || 'primary'}-${chapterSeekSec || 0}`}
+                    videoId={sourceId}
+                    title={selectedVideo.title}
+                    startSec={chapterSeekSec}
+                    watchUrl={`https://www.youtube.com/watch?v=${encodeURIComponent(sourceId)}`}
+                />
             )
         }
 

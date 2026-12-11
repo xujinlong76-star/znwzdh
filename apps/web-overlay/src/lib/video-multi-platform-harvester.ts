@@ -27,6 +27,7 @@ import {
 import { enrichVideoItemSeo } from './video-seo'
 import { stripHtmlTags } from './html-text'
 import { guardedFetch, isProbablySafeUrl } from './ssrf-guard'
+import { parseYoutubeEmbeddable } from './youtube-embeddable'
 
 /**
  * 视频抓取允许的固定平台域名白名单（2026-11-21）。
@@ -689,6 +690,20 @@ export async function resolveMultiPlatformVideoUrl(
       )
       if (oembedRes.ok) {
         const data = await oembedRes.json()
+        // M7：oEmbed 对禁嵌视频仍回 200，再查 watch 页 playableInEmbed；
+        // 禁嵌/年龄限制标 broken 且不置顶，巡检会按 embed_blocked 清理。
+        let embedBlocked = false
+        try {
+          const watchRes = await fetchImpl(
+            `https://www.youtube.com/watch?v=${externalId}`,
+            { signal: AbortSignal.timeout(6000) }
+          )
+          if (watchRes.ok) {
+            embedBlocked = parseYoutubeEmbeddable(await watchRes.text()) === 'embed_blocked'
+          }
+        } catch {
+          // watch 页取不到时保持 oEmbed 结论，不误杀
+        }
         return attachResolvedSeoMetadata({
           title: data.title || 'YouTube Video',
           href: canonicalUrl,
@@ -705,8 +720,8 @@ export async function resolveMultiPlatformVideoUrl(
             qualityScore: calculateQualityScore(undefined),
             freshnessScore: calculateFreshnessScore(undefined, 0, 90, data.title),
             sourceType: 'manual',
-            pinned: true,
-            healthStatus: 'healthy',
+            pinned: !embedBlocked,
+            healthStatus: embedBlocked ? 'broken' : 'healthy',
           },
         })
       }
@@ -714,6 +729,8 @@ export async function resolveMultiPlatformVideoUrl(
       // 降级到兜底
     }
 
+    // M7：oEmbed 失败说明存在性都未证实，兜底条目只能 unverified 且不置顶，
+    // 此前写 healthy+pinned 会把未证实条目当健康内容推到前排。
     return attachResolvedSeoMetadata({
       title: `YouTube Video (${externalId})`,
       href: canonicalUrl,
@@ -723,8 +740,8 @@ export async function resolveMultiPlatformVideoUrl(
         videoId: externalId,
         harvestedAt: Date.now(),
         sourceType: 'manual',
-        pinned: true,
-        healthStatus: 'healthy',
+        pinned: false,
+        healthStatus: 'unverified',
       },
     })
   }

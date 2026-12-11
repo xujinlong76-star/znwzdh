@@ -8,6 +8,7 @@ import {
   pageVideoItems,
   type HealthSweepCoverage,
 } from '@/lib/video-health-cursor'
+import { parseYoutubeEmbeddable } from '@/lib/youtube-embeddable'
 
 /** B 站业务码回包（只取判定需要的字段；其余字段按需扩展） */
 interface BiliApiResponse {
@@ -240,6 +241,34 @@ export async function probeVideoAvailability(
       clearTimeout(timer)
 
       if (result.ok) {
+        // M7：oEmbed 对禁嵌视频仍回 200，必须再查 watch 页 playableInEmbed。
+        // 禁嵌/年龄限制对本站播放器不可播，按 B 站 embed_blocked 同口径判 dead；
+        // watch 页取不到或无信号时保持 oEmbed 的 healthy，不误杀。
+        const watch = await safeFetch(
+          `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+          {
+            method: 'GET',
+            allowedHosts: ['www.youtube.com'],
+            maxRedirects: 0,
+            timeoutMs,
+            signal: controller.signal,
+          },
+        ).catch(() => null)
+        if (watch?.ok) {
+          const verdict = parseYoutubeEmbeddable(new TextDecoder('utf-8').decode(watch.body))
+          if (verdict === 'embed_blocked') {
+            return {
+              videoId: item.id,
+              title: item.title,
+              platform: 'youtube',
+              healthy: false,
+              state: 'dead',
+              statusCode: 200,
+              reason: 'YouTube embed blocked (playableInEmbed=false or age-restricted)',
+              latencyMs: Date.now() - start,
+            }
+          }
+        }
         return {
           videoId: item.id,
           title: item.title,

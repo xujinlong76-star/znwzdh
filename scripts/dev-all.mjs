@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +23,22 @@ console.log(
   "\x1b[36m%s\x1b[0m",
   `🚀 启动 NavHub 全栈开发环境（中枢 API :${API_PORT} + Web 前端 :${WEB_PORT}）...`
 );
+
+// apps/web 是生成目录（vendor:web / mirror:web 产物）：全新检出只有 24 个已跟踪文件，
+// 缺少根布局时 Next 全站 500（"page.tsx doesn't have a root layout"），而 API 仍正常
+// 启动，极易误判为代码问题。先行拦截，给出可执行修复命令，不再静默起一个坏站。
+const webLayout = resolve(rootDir, "apps/web/src/app/layout.tsx");
+if (!existsSync(webLayout)) {
+  console.error(
+    "\x1b[31m%s\x1b[0m",
+    "[dev-all] apps/web 镜像缺失（未找到 apps/web/src/app/layout.tsx），拒绝启动。\n" +
+      "  apps/web 是生成目录，全新检出不能直接运行，先跑其中一条：\n" +
+      "    pnpm vendor:web   # 拉上游底座并应用 overlay（首次 / 升级底座）\n" +
+      "    pnpm mirror:web   # 仅把 overlay 同步进 apps/web（底座已在）\n" +
+      "  之后再跑 pnpm dev:all。"
+  );
+  process.exit(1);
+}
 
 const isWin = process.platform === "win32";
 

@@ -80,7 +80,7 @@ export function PwaRegister() {
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((reg) => {
         registration = reg
-        void reg.update().catch(() => undefined)
+        void reg.update().catch(() => { /* 更新检查失败不影响已注册 SW，下次访问再查 */ })
         if (disposed) {
           reg.removeEventListener('updatefound', onUpdateFound)
           return

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T15:14:50.634Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T15:31:08.600Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 592 | 589 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9538 | 2977 | 6561 |
+| `apps/web-overlay` | 9539 | 2978 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11719** | **5051** | **6667** |
+| **合计** | **11720** | **5052** | **6667** |
 
 ## `根级文件`
 
@@ -278,7 +278,7 @@
 | `apps/api/src/routes/verify.ts` | 372 |
 | `apps/api/src/routes/video-bili-summary.ts` | 225 |
 | `apps/api/src/routes/videos.ts` | 438 |
-| `apps/api/src/routes/visual.ts` | 205 |
+| `apps/api/src/routes/visual.ts` | 208 |
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
 | `apps/api/src/routes/workspaces.ts` | 616 |
 | `apps/api/src/scene-favorites.ts` | 103 |
@@ -1823,6 +1823,7 @@
 | `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
 | `apps/web-overlay/src/app/api/search/route.ts` | 69 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
+| `apps/web-overlay/src/app/api/site-config/route.ts` | 53 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
 | `apps/web-overlay/src/app/api/site/asset/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/site/route.ts` | 187 |
@@ -2218,7 +2219,7 @@
 | `apps/web-overlay/src/components/navigation-category-section.tsx` | 2089 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 156 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
-| `apps/web-overlay/src/components/navigation-content-support.tsx` | 159 |
+| `apps/web-overlay/src/components/navigation-content-support.tsx` | 158 |
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2645 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 740 |
 | `apps/web-overlay/src/components/number-dial-badge.tsx` | 49 |
@@ -3098,7 +3099,7 @@
 | `apps/web-overlay/test/diy-ux-phase2.test.ts` | 210 |
 | `apps/web-overlay/test/docs-truth.test.ts` | 217 |
 | `apps/web-overlay/test/drag-persist-components.test.ts` | 128 |
-| `apps/web-overlay/test/drag-persist-storage-behavior.test.ts` | 764 |
+| `apps/web-overlay/test/drag-persist-storage-behavior.test.ts` | 697 |
 | `apps/web-overlay/test/drag-system-guard.test.ts` | 342 |
 | `apps/web-overlay/test/drama-continue-watch-time-meta.test.ts` | 173 |
 | `apps/web-overlay/test/drama-dark-mode.test.ts` | 90 |
@@ -4108,7 +4109,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1390 |
+| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4164,7 +4165,7 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-scripts-docker.md` | 124 |
-| `docs/wiki/09-run-and-test.md` | 470 |
+| `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 433 |
 | `docs/wiki/12-user-center.md` | 97 |
@@ -4581,7 +4582,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2786 |
+| `packages/store/src/repository.ts` | 2787 |
 | `packages/store/src/repository/analytics.ts` | 207 |
 | `packages/store/src/repository/auth-tokens.ts` | 87 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |

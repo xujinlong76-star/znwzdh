@@ -27,7 +27,6 @@ import {
   type DiagnosticCheckItem,
 } from '@/lib/user-settings'
 import { Activity, AlertTriangle, CheckCircle2, CircleDashed, Edit3, KeyRound, Loader2, ShieldCheck, User, XCircle } from 'lucide-react'
-import { changePassword } from '@/lib/auth-client'
 
 /**
  * U-261 自检 toast 结算（纯函数，便于单测三档分支）。
@@ -97,6 +96,9 @@ export function AccountView() {
     }
     setPwSaving(true)
     try {
+      // auth-client 拉入 better-auth/react，静态 import 会让 /me/account 初始包
+      // 超预算 7KB（CI bundle 门禁实测）；改密是低频动作，提交时再动态加载。
+      const { changePassword } = await import('@/lib/auth-client')
       const res = await changePassword({ email: overview?.user?.email ?? '', currentPassword, newPassword })
       if (!res.ok) {
         toast({
@@ -110,6 +112,8 @@ export function AccountView() {
       setNewPassword('')
       setConfirmPassword('')
       toast({ title: '密码已修改', description: '其它设备的登录会话已吊销。' })
+    } catch {
+      toast({ title: '修改密码失败', description: '无法连接登录服务，请稍后重试', variant: 'destructive' })
     } finally {
       setPwSaving(false)
     }

@@ -1335,7 +1335,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         // “字符串”造成漏检（第 38 轮 fresh review 实证）。本地扫描的
         // 引号状态只在该括号表达式内成立；缓存使总成本保持线性级。
         const bracketMatchCache = new Map<number, number>()
-        const REGEX_WORDS_LOCAL = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
+        const REGEX_WORDS_LOCAL = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof', 'throw'])
         const findBracketMatch = (startIdx: number): number | undefined => {
           const cached = bracketMatchCache.get(startIdx)
           if (cached !== undefined) return cached === -1 ? undefined : cached
@@ -1375,12 +1375,13 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             // 引号只在表达式位置开启字符串：JSX 文本撇号（don't）前是字母，
             // 不是字符串起点（第 39 轮 P2）
             const exprPos = '(,=:!&|?{};+-*%^~<>['.includes(sig) || REGEX_WORDS_LOCAL.has(sigWord)
-            if (bc === "'" && exprPos) { state = 'sq'; continue }
-            if (bc === '"' && exprPos) { state = 'dq'; continue }
-            if (bc === '`' && (exprPos || sigWord !== '')) { state = 'tpl'; continue }
-            const jsxClose = sig === '<' && /[A-Za-z]/.test(text[bi + 1] ?? '')
-            const postIncDec = (sig === '+' && prevSig === '+') || (sig === '-' && prevSig === '-')
-            if (bc === '/' && (exprPos || sig === '.') && !jsxClose && !postIncDec) { state = 'regex'; continue }
+            if (bc === "'" && (exprPos || sig === '.')) { state = 'sq'; continue }
+            if (bc === '"' && (exprPos || sig === '.')) { state = 'dq'; continue }
+            if (bc === '`' && (exprPos || sig === '.' || sigWord !== '')) { state = 'tpl'; continue }
+            const jsxClose = sig === '<' && /[A-Za-z>]/.test(text[bi + 1] ?? '')
+            const postIncDec = ((sig === '+' && prevSig === '+') || (sig === '-' && prevSig === '-')) && !/[(,=:!&|?{};*%^~<>[]/.test(text.slice(Math.max(startIdx, bi - 12), bi).replace(/\+\+|--/g, ''))
+            const numberDot = sig === '.' && /[0-9]/.test(prevSig)
+            if (bc === '/' && (exprPos || (sig === '.' && !numberDot)) && !jsxClose && !postIncDec) { state = 'regex'; continue }
             if (bc === '{') braceDepth++
             else if (bc === '}') {
               if (tplBraceDepths[tplBraceDepths.length - 1] === braceDepth) {
@@ -1418,7 +1419,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         let sig = ''
         let sigPrev = ''
         let sigWord = ''
-        const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
+        const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof', 'throw'])
         const updSig2 = (c: string) => {
           if (isWsFast(c)) return
           if ((c === '+' || c === '-') && sig === c && (isWordFast(sigPrev) || sigPrev === '$' || sigPrev === ')' || sigPrev === ']')) sig = ')'

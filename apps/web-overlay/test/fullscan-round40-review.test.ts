@@ -25,7 +25,7 @@ describe("P1 CAS 版本先行全站点", () => {
     const mutate = store.slice(store.indexOf("mutateVideoLibrary"), store.indexOf("appendReplacementHistory"));
     expect(mutate.indexOf("getStorageVersion")).toBeLessThan(mutate.indexOf("readVideoLibrary"));
     const append = store.slice(store.indexOf("appendReplacementHistory"), store.indexOf("readReplacementHistory"));
-    expect(append.indexOf("getStorageVersion")).toBeLessThan(append.indexOf("getFileContent"));
+    expect(append.indexOf("getStorageVersion")).toBeLessThan(append.indexOf("readStorageFresh"));
     const harvester = src("src/lib/video-harvester.ts");
     expect(harvester).not.toContain("Promise.all([readFresh");
     expect(harvester).not.toContain("Promise.all([\n    readVideoLibrary");

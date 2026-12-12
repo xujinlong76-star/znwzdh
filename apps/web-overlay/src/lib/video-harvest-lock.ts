@@ -61,10 +61,8 @@ async function writeLease(doc: HarvestLeaseDoc, ifVersion: number): Promise<void
  */
 export async function acquireHarvestLease(owner: string, ttlMs: number): Promise<LeaseOutcome> {
   try {
-    const [current, version] = await Promise.all([
-      readLease(),
-      getStorageVersion(LOCK_PATH),
-    ])
+    const version = await getStorageVersion(LOCK_PATH)
+    const current = await readLease()
     // 适配器不支持版本号 → 无 CAS 能力，退回进程内锁
     if (version === null) return { success: true, degraded: true }
 
@@ -94,10 +92,8 @@ export async function acquireHarvestLease(owner: string, ttlMs: number): Promise
 /** 释放租约：只有持有者本人能清空（防止误删他人的活锁） */
 export async function releaseHarvestLease(owner: string): Promise<void> {
   try {
-    const [current, version] = await Promise.all([
-      readLease(),
-      getStorageVersion(LOCK_PATH),
-    ])
+    const version = await getStorageVersion(LOCK_PATH)
+    const current = await readLease()
     if (version === null) return
     if (!current || current.owner !== owner) return
     await writeLease(

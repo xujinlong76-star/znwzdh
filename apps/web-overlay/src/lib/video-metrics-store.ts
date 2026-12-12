@@ -157,7 +157,11 @@ export function scheduleVideoMetricsPersist(): void {
  * @returns 无返回值
  */
 export async function persistVideoMetricsNow(): Promise<void> {
-  if (persistState.persisting) return
+  if (persistState.persisting) {
+    // 在途持久化期间的新快照不能丢：reschedule 一轮防抖再写
+    scheduleVideoMetricsPersist()
+    return
+  }
   persistState.persisting = true
   try {
     // last-writer-wins，不带 ifVersion：观测数据不需要 CAS，写失败也不影响主流程

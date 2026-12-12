@@ -79,6 +79,7 @@ export function recordHarvestRun(result: {
   }
   metrics.harvestLastError = null
   metrics.harvestErrorClearedAt = Date.now()
+  if (metrics.lastError && metrics.lastError === metrics.sweepLastError) { /* 巡检错误保留 */ } else if (!metrics.sweepLastError) metrics.lastError = null
   metrics.harvest.added += result.added ?? 0
   metrics.harvest.replaced += result.replaced ?? 0
   metrics.harvest.degradedKeywords += result.degradedKeywords ?? 0
@@ -107,6 +108,7 @@ export function recordSweepRun(result: {
   }
   metrics.sweepLastError = null
   metrics.sweepErrorClearedAt = Date.now()
+  metrics.lastError = metrics.harvestLastError
   metrics.sweep.healthy += result.healthy ?? 0
   metrics.sweep.dead += result.dead ?? 0
   metrics.sweep.unverified += result.unverified ?? 0
@@ -139,16 +141,20 @@ export function mergeVideoMetrics(persisted: Partial<VideoHarvestRuntimeMetrics>
   metrics.lastHarvestAt = Math.max(metrics.lastHarvestAt ?? 0, persisted.lastHarvestAt ?? 0) || null
   metrics.lastSweepAt = Math.max(metrics.lastSweepAt ?? 0, persisted.lastSweepAt ?? 0) || null
   // 已清除的错误不被 stale 落盘快照复活：清除时间晚于落盘的 last*At 时跳过
+  metrics.harvestErrorClearedAt = Math.max(metrics.harvestErrorClearedAt ?? 0, persisted.harvestErrorClearedAt ?? 0) || undefined
+  metrics.sweepErrorClearedAt = Math.max(metrics.sweepErrorClearedAt ?? 0, persisted.sweepErrorClearedAt ?? 0) || undefined
   const harvestClearedAt = metrics.harvestErrorClearedAt ?? 0
   const sweepClearedAt = metrics.sweepErrorClearedAt ?? 0
-  if (!metrics.harvestLastError && typeof persisted.harvestLastError === 'string' && harvestClearedAt <= (persisted.lastHarvestAt ?? 0)) {
+  if (!metrics.harvestLastError && typeof persisted.harvestLastError === 'string' && harvestClearedAt < (persisted.lastHarvestAt ?? 0)) {
     metrics.harvestLastError = persisted.harvestLastError
   }
-  if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string' && sweepClearedAt <= (persisted.lastSweepAt ?? 0)) {
+  if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string' && sweepClearedAt < (persisted.lastSweepAt ?? 0)) {
     metrics.sweepLastError = persisted.sweepLastError
   }
-  if (!metrics.lastError && typeof persisted.lastError === 'string') {
+  if (!metrics.lastError && typeof persisted.lastError === 'string' && persisted.lastError !== persisted.harvestLastError && persisted.lastError !== persisted.sweepLastError) {
     metrics.lastError = persisted.lastError
+  } else if (!metrics.lastError) {
+    metrics.lastError = metrics.harvestLastError ?? metrics.sweepLastError
   }
 }
 

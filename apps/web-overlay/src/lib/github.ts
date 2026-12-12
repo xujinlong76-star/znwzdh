@@ -365,6 +365,16 @@ export async function getStorageVersion(path: string): Promise<number | null> {
 }
 
 /**
+ * 严格版版本查询：适配器不支持返回 null（无 CAS 能力，如实降级），
+ * 查询失败抛错——不能把瞬时 500 与「不支持」混为一谈静默关掉 CAS。
+ */
+export async function getStorageVersionStrict(path: string): Promise<number | null> {
+  const adapter = getAdapter();
+  if (!adapter.version) return null;
+  return adapter.version(path);
+}
+
+/**
  * 写成功后让该内容路径的 Data Cache 标签失效。
  *
  * 只清进程内 Map（`invalidateContentCache`）不够：`getFileContent` 的读请求进了

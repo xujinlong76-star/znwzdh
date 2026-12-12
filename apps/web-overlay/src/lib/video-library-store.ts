@@ -14,7 +14,7 @@
  *   4. 适配器不支持版本（github / sqlite 返回 null）时自动降级为无版本写入，
  *      与改造前行为一致，不会因为拿不到版本就写不进去。
  */
-import { commitFile, getFileContent, getStorageVersion, readStorageFresh } from './github'
+import { commitFile, getFileContent, getStorageVersion, getStorageVersionStrict, readStorageFresh } from './github'
 import { evaluateVideoShrink, isVersionConflict, isVideoShrinkBlock, VIDEO_SHRINK_KEEP_RATIO } from './video-write-guard'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
@@ -148,10 +148,10 @@ export async function appendReplacementHistory(
 ): Promise<void> {
   if (records.length === 0) return
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
+    const version = await getStorageVersionStrict(REPLACEMENTS_FILE_PATH)
     // 独立历史文件可能还不存在（首次采集 / 刚升级）：读失败一律按「没有记录」处理，
     // 后面会以空数组为基底新建文件。吞掉异常是安全的，因为「读不到」与「空」在这里等价。
-    const current = (await getFileContent(REPLACEMENTS_FILE_PATH).catch(() => { /* 见上：缺失即空 */ return null })) as
+    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH).catch(() => { /* 见上：缺失即空 */ return null })) as
       | { records?: unknown[] }
       | unknown[]
       | null
@@ -214,8 +214,8 @@ export async function markReplacementRolledBack(
 ): Promise<boolean> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发 append
-    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
-    const current = (await getFileContent(REPLACEMENTS_FILE_PATH).catch(() => null)) as
+    const version = await getStorageVersionStrict(REPLACEMENTS_FILE_PATH)
+    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH).catch(() => null)) as
       | { records?: unknown[] }
       | unknown[]
       | null

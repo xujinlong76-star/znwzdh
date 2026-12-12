@@ -22,9 +22,9 @@ export function navigationConflictResponse(): NextResponse {
  * 降级（读到的是构建期基线/缓存兜底）时返回 null，调用方须回 503 拒绝写。
  */
 export async function loadNavigationForWrite(): Promise<{ data: NavigationData; version: number | null } | null> {
+  const version = await getStorageVersion(NAVIGATION_FILE_PATH)
   const { data, degraded } = await getFileContentFreshWithStatus<NavigationData>(NAVIGATION_FILE_PATH)
   if (degraded) return null
-  const version = await getStorageVersion(NAVIGATION_FILE_PATH)
   return { data, version }
 }
 

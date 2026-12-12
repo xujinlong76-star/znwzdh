@@ -17,6 +17,7 @@ import {
     Rss,
 } from 'lucide-react'
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { readApiJson } from '@/lib/video-api-response'
 
 interface SeoIndexResponse {
     ok: boolean
@@ -45,11 +46,12 @@ interface SeoIndexResponse {
     }>
 }
 
-// 拉取视频 SEO 索引状态的 SWR 取数器，失败时抛错
+// 拉取视频 SEO 索引状态的 SWR 取数器：非 JSON（网关 HTML 错误页）也给出可读原因
 async function seoFetcher(url: string): Promise<SeoIndexResponse> {
     const res = await fetch(url)
-    if (!res.ok) throw new Error('Failed to load SEO index status')
-    return res.json()
+    const parsed = await readApiJson<SeoIndexResponse>(res)
+    if (!parsed.ok || !parsed.data) throw new Error(parsed.error ?? `HTTP ${res.status}`)
+    return parsed.data
 }
 
 /**
@@ -82,11 +84,9 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({}),
             })
-            if (!res.ok) {
-                const err = await res.json()
-                throw new Error(err.error || '批量富化失败')
-            }
-            const resData = await res.json()
+            const parsed = await readApiJson<{ ok?: boolean; enrichedCount?: number; indexNowSubmitted?: number; indexNowError?: string; error?: string }>(res)
+            if (!parsed.ok || !parsed.data) throw new Error(parsed.error ?? `HTTP ${parsed.status}`)
+            const resData = parsed.data
             await mutate()
             onRefresh?.()
             const message = `已为 ${resData.enrichedCount || 0} 部视频补齐 SEO 标题、语义 Slug 与结构化摘要。${resData.indexNowError ? `IndexNow：${resData.indexNowError}` : resData.indexNowSubmitted ? `IndexNow 已提交 ${resData.indexNowSubmitted} 个落地页。` : ''}`
@@ -109,15 +109,26 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
 
     // 向搜索引擎 IndexNow 推送可索引落地页
     const handleIndexNowPing = async () => {
+        // 空 Key 先给可见提示：此前点了没反应，运维以为按钮坏了
+        const trimmedKey = indexNowKey.trim()
+        if (!trimmedKey) {
+            toast({
+                title: '未填写 IndexNow Key',
+                description: '本机也未配置 NAVHUB_INDEXNOW_KEY / INDEXNOW_KEY，因此不会发起推送。填入 Key 后再点一次。',
+            })
+            return
+        }
         setIsPingingIndexNow(true)
         try {
             const res = await fetch('/api/videos/seo-index', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ indexNowKey: indexNowKey.trim() || undefined }),
+                // mode: 'indexnow' —— 只推送，不重写视频库
+                body: JSON.stringify({ mode: 'indexnow', indexNowKey: trimmedKey }),
             })
-            const resData = await res.json().catch(() => ({}))
-            if (!res.ok) throw new Error(resData.error || `推送失败（HTTP ${res.status}）`)
+            const parsed = await readApiJson<{ ok?: boolean; indexNowSubmitted?: number; indexNowTotal?: number; indexNowTruncated?: boolean; indexNowError?: string; error?: string }>(res)
+            if (!parsed.ok || !parsed.data) throw new Error(parsed.error ?? `推送失败（HTTP ${parsed.status}）`)
+            const resData = parsed.data
             if (resData.indexNowError || !resData.indexNowSubmitted) {
                 const message = resData.indexNowError || 'IndexNow 未提交任何落地页（请检查 Key 与站点 origin 配置）'
                 setSeoResult(message)
@@ -130,6 +141,7 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                 title: 'IndexNow 已提交',
                 description: message,
             })
+            await mutate()
         } catch (err) {
             setSeoResult(`IndexNow 推送失败：${(err as Error).message}`)
             toast({
@@ -325,25 +337,33 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                             )}
                         </div>
 
-                        <div className="flex items-center gap-2">
-                            <Input
-                                placeholder="IndexNow Key (选填)..."
-                                aria-label="IndexNow Key（选填）"
-                                value={indexNowKey}
-                                onChange={(e) => setIndexNowKey(e.target.value)}
-                                className="h-8 text-xs w-44 bg-background"
-                            />
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={handleIndexNowPing}
-                                disabled={isPingingIndexNow}
-                                className="h-8 text-xs gap-1"
-                                title="向 Bing/Yandex/IndexNow 立即提交最新视频落地页"
-                            >
-                                <Send className="h-3 w-3" />
-                                <span>{isPingingIndexNow ? '提交中...' : '推送 IndexNow'}</span>
-                            </Button>
+                        <div className="flex flex-col items-end gap-1">
+                            <div className="flex items-center gap-2">
+                                <Input
+                                    placeholder="IndexNow Key (选填)..."
+                                    aria-label="IndexNow Key（选填）"
+                                    value={indexNowKey}
+                                    onChange={(e) => setIndexNowKey(e.target.value)}
+                                    className="h-8 text-xs w-44 bg-background"
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleIndexNowPing}
+                                    disabled={isPingingIndexNow}
+                                    className="h-8 text-xs gap-1"
+                                    title="向 Bing/Yandex/IndexNow 立即提交最新视频落地页"
+                                >
+                                    <Send className="h-3 w-3" />
+                                    <span>{isPingingIndexNow ? '提交中...' : '推送 IndexNow'}</span>
+                                </Button>
+                            </div>
+                            {/* 空 Key 的可见前置提示：不再只在点击后靠 toast 解释 */}
+                            {indexNowKey.trim() === '' && (
+                                <span className="text-[10px] text-destructive-text">
+                                    未填写 Key：本机未配置 NAVHUB_INDEXNOW_KEY 时不会提交（点了也会明确提示）
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>

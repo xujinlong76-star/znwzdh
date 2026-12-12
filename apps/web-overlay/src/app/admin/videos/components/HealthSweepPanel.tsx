@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Button } from '@/registry/new-york/ui/button'
-import { ShieldCheck, Play, RefreshCw, Loader2 } from 'lucide-react'
+import { ShieldCheck, Play, RefreshCw, Loader2, AlertTriangle } from 'lucide-react'
 import { formatZhDate } from '@/lib/date-format'
+import { readApiJson } from '@/lib/video-api-response'
 
 /**
  * 视频健康巡检面板（管理端视频页）。
@@ -67,8 +68,11 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 // 拉取健康巡检状态的 SWR 取数器，失败时抛错
 async function statusFetcher(url: string): Promise<HealthSweepStatus> {
   const res = await fetch(url)
-  if (!res.ok) throw new Error('Failed to fetch health sweep status')
-  return parseJsonResponse<HealthSweepStatus>(res)
+  const parsed = await readApiJson<HealthSweepStatus>(res)
+  if (!parsed.ok || !parsed.data) {
+    throw new Error(parsed.error ?? `读取巡检状态失败（HTTP ${res.status}）`)
+  }
+  return parsed.data
 }
 
 
@@ -224,6 +228,22 @@ export function HealthSweepPanel() {
           </Button>
         </div>
       </div>
+
+      {/* 读取失败必须可见：此前只有覆盖率单元格写「读取失败」，原因与重试入口都没有 */}
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/15 p-3 text-xs text-destructive-text sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="flex items-start gap-1.5 leading-relaxed">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error instanceof Error ? error.message : '读取巡检状态失败'}</span>
+          </span>
+          <Button variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => void mutate()}>
+            重试
+          </Button>
+        </div>
+      )}
 
       <div className="mt-4 pt-3.5 border-t border-border/60 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div className="space-y-0.5">

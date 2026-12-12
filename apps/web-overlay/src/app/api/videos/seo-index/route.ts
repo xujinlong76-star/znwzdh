@@ -81,6 +81,11 @@ export async function GET() {
  * POST /api/videos/seo-index
  * 批量为全量视频补齐/刷新 SEO 结构化字段（seoSlug、seoTitle、seoDescription、seoKeywords、indexable），
  * 并支持可选的 IndexNow 搜索引擎主动推送。
+ *
+ * `mode: 'indexnow'`：只做 IndexNow 推送，**不重写视频库**。
+ * 此前前端「推送 IndexNow」按钮也走本端点，于是每次推送都会顺带把全库 6000+ 条
+ * 重写一遍（lastIndexedAt 全被刷新），而且空 Key 时既没推也没提示——两件事混在
+ * 一个动作里，运维完全看不出发生了什么。
  */
 export async function POST(request: Request) {
   try {
@@ -90,35 +95,24 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}))
+    const mode = body?.mode === 'indexnow' ? 'indexnow' : 'enrich'
     const nowIso = new Date().toISOString()
     // lastIndexedAt 在类型里是 number（毫秒时间戳，video-seo.ts 也这么写）。
     // 这里原先塞的是 ISO 字符串，类型对不上——而且两种口径混用会让「何时索引过」
     // 这个值没法直接比较。
     const nowMs = Date.now()
 
-    const outcome = await mutateVideoLibrary(
-      (data) => {
-        let enrichedCount = 0
-        const nextCategories = (data.navigationItems || []).map((cat) => {
-          const nextItems = (cat.items || []).map((it) => {
-            if (!it.videoConfig) return it
-            enrichedCount++
-            const enriched = enrichVideoItemSeo(it, cat.title)
-            return {
-              ...enriched,
-              videoConfig: {
-                ...enriched.videoConfig!,
-                lastIndexedAt: nowMs,
-              },
-            }
-          })
-
-          const nextSubCategories = (cat.subCategories || []).map((sub) => ({
-            ...sub,
-            items: (sub.items || []).map((it) => {
+    // 只推送时不碰视频库：跳过整包富化写回
+    let enrichedCount = 0
+    if (mode === 'enrich') {
+      const outcome = await mutateVideoLibrary(
+        (data) => {
+          let count = 0
+          const nextCategories = (data.navigationItems || []).map((cat) => {
+            const nextItems = (cat.items || []).map((it) => {
               if (!it.videoConfig) return it
-              enrichedCount++
-              const enriched = enrichVideoItemSeo(it, `${cat.title} ${sub.title}`)
+              count++
+              const enriched = enrichVideoItemSeo(it, cat.title)
               return {
                 ...enriched,
                 videoConfig: {
@@ -126,34 +120,51 @@ export async function POST(request: Request) {
                   lastIndexedAt: nowMs,
                 },
               }
-            }),
-          }))
+            })
+
+            const nextSubCategories = (cat.subCategories || []).map((sub) => ({
+              ...sub,
+              items: (sub.items || []).map((it) => {
+                if (!it.videoConfig) return it
+                count++
+                const enriched = enrichVideoItemSeo(it, `${cat.title} ${sub.title}`)
+                return {
+                  ...enriched,
+                  videoConfig: {
+                    ...enriched.videoConfig!,
+                    lastIndexedAt: nowMs,
+                  },
+                }
+              }),
+            }))
+
+            return {
+              ...cat,
+              items: nextItems,
+              subCategories: nextSubCategories,
+            }
+          })
 
           return {
-            ...cat,
-            items: nextItems,
-            subCategories: nextSubCategories,
+            next: {
+              ...data,
+              navigationItems: nextCategories,
+            },
+            result: { enrichedCount: count },
+            skip: count === 0,
           }
-        })
-
-        return {
-          next: {
-            ...data,
-            navigationItems: nextCategories,
-          },
-          result: { enrichedCount },
-          skip: enrichedCount === 0,
-        }
-      },
-      'SEO batch enrichment: enrich video items with seoSlug, seoTitle, seoDescription, and seoKeywords',
-      { token: authCheck.githubToken || undefined }
-    )
-
-    if (!outcome.ok) {
-      return NextResponse.json(
-        { ok: false, error: '视频库写入版本冲突，请稍后重试' },
-        { status: 409 }
+        },
+        'SEO batch enrichment: enrich video items with seoSlug, seoTitle, seoDescription, and seoKeywords',
+        { token: authCheck.githubToken || undefined }
       )
+
+      if (!outcome.ok) {
+        return NextResponse.json(
+          { ok: false, error: '视频库写入版本冲突，请稍后重试' },
+          { status: 409 }
+        )
+      }
+      enrichedCount = outcome.result.enrichedCount
     }
 
     // 可选：如果配置了 IndexNow Key，则主动向 Bing / Yandex / IndexNow 推送最新视频落地页
@@ -197,7 +208,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      enrichedCount: outcome.result.enrichedCount,
+      mode,
+      enrichedCount,
       indexNowSubmitted,
       indexNowTruncated,
       indexNowTotal,

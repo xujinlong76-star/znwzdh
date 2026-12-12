@@ -19,6 +19,7 @@ import {
   type SitePackPayload,
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
+import { buildPluginTrendingJoin } from "./plugins-trending.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
@@ -545,45 +546,18 @@ export async function listPlugins(
   const total = Number(countRow?.cnt ?? 0);
   const limit = Math.min(100, Math.max(1, filter.limit ?? 24));
   const offset = Math.max(0, filter.offset ?? 0);
-  // 评分排序使用贝叶斯平滑（先验 3 条 3.5 星），避免 1 条 5 星压过大量 4.8 星。
-  const ratingOrder =
-    "CASE WHEN COALESCE(r.review_count, 0) > 0 THEN " +
-    "(COALESCE(r.avg_rating, 0) * r.review_count + 10.5) / (r.review_count + 3.0) ELSE 0 END DESC, " +
-    "p.install_count DESC, p.created_at DESC";
-  const order =
-    filter.sort === "popular"
-      ? "p.install_count DESC, p.star_count DESC, p.created_at DESC"
-      : filter.sort === "stars"
-        ? "p.star_count DESC, p.created_at DESC"
-        : filter.sort === "rating"
-          ? ratingOrder
-          : filter.sort === "featured"
-            ? "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC"
-            : filter.sort === "updated"
-              ? "p.updated_at DESC, p.created_at DESC"
-              : filter.sort === "trending"
-                ? `(COALESCE(t.installs_7d, 0) * 3 + COALESCE(t.stars_7d, 0) * 5 - COALESCE(t.reports_7d, 0) * 10) DESC, ((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${Date.now()} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC`
-                : "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC";
-  // L2：trending 是真 7 天窗口（近 7 天安装/星标/举报事件计数），
-  // 与用户可见「7 天飙升榜」同口径；窗口内全零时回退全生命周期速度分
-  // 作次级排序，避免冷启动期榜单退化成纯时间序。窗口聚合只在
-  // trending 排序时 JOIN，不拖慢其它排序。
-  const trendingJoin =
-    filter.sort === "trending"
-      ? `LEFT JOIN (
-           SELECT plugin_id,
-             SUM(CASE WHEN src = 'install' THEN 1 ELSE 0 END) AS installs_7d,
-             SUM(CASE WHEN src = 'star' THEN 1 ELSE 0 END) AS stars_7d,
-             SUM(CASE WHEN src = 'report' THEN 1 ELSE 0 END) AS reports_7d
-           FROM (
-             SELECT plugin_id, 'install' AS src FROM plugin_installs WHERE installed_at >= ${Date.now() - 7 * 86400000}
-             UNION ALL
-             SELECT plugin_id, 'star' AS src FROM plugin_stars WHERE created_at >= ${Date.now() - 7 * 86400000}
-             UNION ALL
-             SELECT plugin_id, 'report' AS src FROM plugin_reports WHERE created_at >= ${Date.now() - 7 * 86400000}
-           ) ev GROUP BY plugin_id
-         ) t ON t.plugin_id = p.id`
-      : "";
+  // 评分排序用贝叶斯平滑（先验 3 条 3.5 星），避免 1 条 5 星压过大量 4.8 星。
+  const ratingOrder = "CASE WHEN COALESCE(r.review_count, 0) > 0 THEN (COALESCE(r.avg_rating, 0) * r.review_count + 10.5) / (r.review_count + 3.0) ELSE 0 END DESC, p.install_count DESC, p.created_at DESC";
+  const orderBySort: Record<string, string> = {
+    popular: "p.install_count DESC, p.star_count DESC, p.created_at DESC",
+    stars: "p.star_count DESC, p.created_at DESC",
+    rating: ratingOrder,
+    featured: "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC",
+    updated: "p.updated_at DESC, p.created_at DESC",
+    trending: `(COALESCE(t.installs_7d, 0) * 3 + COALESCE(t.stars_7d, 0) * 5 - COALESCE(t.reports_7d, 0) * 10) DESC, ((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${Date.now()} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC`,
+  };
+  const order = (filter.sort && Object.hasOwn(orderBySort, filter.sort) ? orderBySort[filter.sort] : undefined) ?? "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC";
+  const trendingJoin = filter.sort === "trending" ? buildPluginTrendingJoin(Date.now()) : "";
   // 列表一次性带出评分聚合，避免前端/详情页 N+1；LEFT JOIN 只扫 visible 评价。
   const rows = await repo.raw(
     `SELECT p.*, COALESCE(r.avg_rating, 0) AS rating_avg, COALESCE(r.review_count, 0) AS review_count
@@ -2019,11 +1993,8 @@ export async function enablePluginInstall(
 ): Promise<PluginDisableResult> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
-  // L5：未上架（下架/待审/驳回）插件不得重新启用恢复客户端运行效果；
-  // 与评价入口同口径。停用不受此限（关掉效果永远安全）。
-  if (plugin.status !== "published") {
-    throw new Error("该插件未上架（已下架或待审核），无法启用");
-  }
+  // L5：未上架插件不得重新启用（与评价入口同口径）；停用不受此限。
+  if (plugin.status !== "published") throw new Error("该插件未上架（已下架或待审核），无法启用");
   const who = identity.trim().slice(0, 120) || "anonymous";
   const install = await getPluginInstall(repo, plugin.id, who);
   if (!install || install.removedAt !== null) {
@@ -2522,9 +2493,7 @@ export async function createPluginReview(
 
   // L4：浮点评分明确报错，不再 Math.round 静默四舍五入（4.6 变 5 星是假数据）
   const rating = Number(input.rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    throw new Error("评分必须为 1 到 5 之间的整数");
-  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error("评分必须为 1 到 5 之间的整数");
 
   // R4-10：与路由校验同口径（标题 ≤200 字、正文 ≤4000 字），超长时明确报错
   // 而不是静默截断。路由先校验，存储层再守一道（覆盖 /api/me/import 的

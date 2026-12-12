@@ -15,8 +15,8 @@
 
 ```
 ┌─────────────────────────── 客户端层 ───────────────────────────┐
-│  apps/web (Next.js 16)      extensions/ (Chrome / Raycast)    │
-│  PWA + Service Worker       AI 客户端 (Claude Desktop/Cursor) │
+│  apps/web (Next.js 16)      AI 客户端 (Claude Desktop/Cursor) │
+│  PWA + Service Worker       MCP 工具协议（stdio / HTTP）        │
 └──────────────┬──────────────────────┬─────────────────────────┘
                │ STORAGE_ADAPTER=http │ MCP stdio / HTTP
                │ + /api/hub/* 代理    │ + Bearer token
@@ -58,9 +58,6 @@
 │   ├── store/               存储层：schema + 双驱动 + Repository + 检索引擎 + 向量/全文
 │   ├── ai/                  能力层：ONNX embedding + SSRF 抓取 + LLM 富化
 │   └── mcp/                 Agent 层：MCP Server（stdio + HTTP）
-├── extensions/
-│   ├── chrome-extension/    Chrome 扩展（omnibox 搜索 + popup 管理）
-│   └── raycast-extension/   Raycast 扩展（快速检索）
 ├── docker/                  Dockerfile.api / Dockerfile.web / compose（4 profile）
 ├── scripts/                 运行、vendoring、图标生成、回归校验脚本
 ├── docs/                    验收报告 / 增强规划 / 调研笔记 / wiki（本套）

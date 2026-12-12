@@ -386,9 +386,11 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
   });
 
   it("新加一道门禁不给 id ⇒ 覆盖面红：skipped 时报不出名字", () => {
+    // 注入锚点用 check-web-overlay 作业里仍在的已登记门禁步骤
+    // （2026-12-11 扩展删除后由 check-extensions 改为 check-upstream-ref）。
     const injected = jobBlock("check-web-overlay").replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      "      - run: node scripts/check-brand-newgate.mjs\n      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      "      - run: node scripts/check-brand-newgate.mjs\n      - run: node scripts/check-upstream-ref.mjs\n",
     );
     expect(injected).toContain("check-brand-newgate.mjs");
     expect(lib.defusedCoverageProblems(injected, entryOf("check-web-overlay")).join("\n")).toContain("没有 id");
@@ -396,8 +398,8 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
 
   it("给了 id 但没登进登记表 ⇒ 覆盖面红：撤防又变回无声", () => {
     const injected = jobBlock("check-web-overlay").replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      "      - run: node scripts/check-brand-newgate.mjs\n        id: gate-brand\n      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      "      - run: node scripts/check-brand-newgate.mjs\n        id: gate-brand\n      - run: node scripts/check-upstream-ref.mjs\n",
     );
     expect(injected).toContain("id: gate-brand");
     expect(lib.defusedCoverageProblems(injected, entryOf("check-web-overlay")).join("\n")).toContain(
@@ -409,8 +411,8 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
     const base = entryOf("check-web-overlay");
     const entry = { ...base, gates: [...(base.gates ?? []), { id: "gate-brand", label: "品牌新门禁" }] };
     const injected = jobBlock("check-web-overlay").replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      "      - run: node scripts/check-brand-newgate.mjs\n        id: gate-brand\n      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      "      - run: node scripts/check-brand-newgate.mjs\n        id: gate-brand\n      - run: node scripts/check-upstream-ref.mjs\n",
     );
     expect(lib.defusedCoverageProblems(injected, entry)).toEqual([]);
   });
@@ -425,8 +427,8 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
     expect(lib.defusedCoverageProblems(block, entryOf("test-sqlite"))).toEqual([]);
 
     const exempt = jobBlock("check-web-overlay").replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      "      - run: node scripts/check-brand-soft.mjs\n        continue-on-error: true\n      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      "      - run: node scripts/check-brand-soft.mjs\n        continue-on-error: true\n      - run: node scripts/check-upstream-ref.mjs\n",
     );
     expect(exempt).toContain("check-brand-soft.mjs");
     expect(lib.defusedCoverageProblems(exempt, entryOf("check-web-overlay"))).toEqual([]);
@@ -451,8 +453,8 @@ describe("撤防账：判据自证（逐条拆掉，对应用例必须转红）"
   it("拆掉 continue-on-error 豁免 ⇒ 允许失败的步骤被当成撤防盲区", async () => {
     const patched = await importPatchedLib("if (/continue-on-error:\\s*true/.test(step)) continue;", "", "coe-exempt");
     const exempt = jobBlock("check-web-overlay").replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      "      - run: node scripts/check-brand-soft.mjs\n        continue-on-error: true\n      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      "      - run: node scripts/check-brand-soft.mjs\n        continue-on-error: true\n      - run: node scripts/check-upstream-ref.mjs\n",
     );
     expect(lib.defusedCoverageProblems(exempt, entryOf("check-web-overlay"))).toEqual([]);
     // 豁免拆掉后必须点名那道步骤：证明上面那条「不报」是判据在起作用，不是漏判
@@ -486,13 +488,13 @@ describe("撤防账：判据自证（逐条拆掉，对应用例必须转红）"
   it("run: | 多行脚本里的门禁也要登记（test-e2e 的 Playwright 正是这种写法）", () => {
     const block = jobBlock("check-web-overlay");
     const injected = block.replace(
-      "      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
       [
         "      - name: 品牌批量门禁",
         "        run: |",
         "          node scripts/check-brand-a.mjs",
         "          node scripts/check-brand-b.mjs",
-        "      - run: node scripts/check-extensions.mjs",
+        "      - run: node scripts/check-upstream-ref.mjs",
       ].join("\n") + "\n",
     );
     const problems = lib.defusedCoverageProblems(injected, entryOf("check-web-overlay"));
@@ -506,8 +508,8 @@ describe("撤防账：判据自证（逐条拆掉，对应用例必须转红）"
       "block-scalar",
     );
     const injected = jobBlock("check-web-overlay").replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      ["      - name: 品牌批量门禁", "        run: |", "          node scripts/check-brand-a.mjs", "      - run: node scripts/check-extensions.mjs"].join("\n") + "\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      ["      - name: 品牌批量门禁", "        run: |", "          node scripts/check-brand-a.mjs", "      - run: node scripts/check-upstream-ref.mjs"].join("\n") + "\n",
     );
     // 判据被拆掉后：块标量只剩 `run: |` 那一行，认不出这是道门禁 ⇒ 盲区重新无声
     expect(patched.defusedCoverageProblems(injected, entryOf("check-web-overlay"))).toEqual([]);

@@ -73,13 +73,12 @@ describe("U-99 v4 成长见证 reload 两次不丢失", () => {
     expect(WIDGET).toContain("function persistV4() { store.v4 = v4; persist(); }");
   });
 
-  it("init 的 checkGrowth(false) 仍在：见证静默初始化分支只在 seenBadges 为 null 时走", () => {
-    // 该分支是丢失链条的最后一环；修复靠的不是改它，而是让 saved.v4 不再变 null。
-    const at = WIDGET.indexOf("if (v4.seenBadges === null) {");
-    expect(at).toBeGreaterThan(-1);
-    const body = WIDGET.slice(at, at + 200);
-    expect(body).toContain("v4.seenLevel = lv.level;");
-    expect(body).toContain("v4.seenBadges = ids;");
+  it("成长见证已删除：init 不再有 checkGrowth 与 seenBadges 静默初始化分支", () => {
+    // 成长功能 2026-12-11 整体删除：见证写入链条随之退役；v4 的
+    // seenLevel/seenBadges 只剩旧存档兼容读取（恢复路径由下一条锁定）。
+    expect(WIDGET).not.toContain("checkGrowth");
+    expect(WIDGET).not.toContain("if (v4.seenBadges === null) {");
+    expect(WIDGET).not.toContain("v4.seenBadges = ids;");
   });
 
   it("v4 恢复仍从 saved.v4 读（加载恢复路径未被改动）", () => {

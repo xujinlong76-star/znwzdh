@@ -436,8 +436,8 @@ export function identityAllowed(ctx: AppContext, req: { auth?: { kind?: string }
  * 取身份。若某条路由另开一个入口读 body 里的身份字段，签名覆盖不到它，这里就退化成
  * 无条件放行——插件域曾经正是那种情况（见 `identity-plugin-impersonation.test.ts`）。
  *
- * 反例：不要用它替换「写进程级共享状态」这类路由的闸门（`POST /api/tools/synthesize`、
- * `POST /api/p2p/signal`），那些要求的确实是持票。
+ * 反例：不要用它替换「写进程级共享状态」这类路由的闸门（`POST /api/mcp`
+ * 执行进程级工具表），那些要求的确实是持票。
  */
 /**
  * 请求的**有效**身份（T20）：用户级令牌的 owner 优先，其次既有自称链路。
@@ -497,7 +497,6 @@ export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope>
   ["PUT /api/user/ai/config", "write"],
   ["DELETE /api/user/ai/config", "write"],
   // 快讯投稿
-  ["POST /api/news", "write"],
   // 对照快照与分享（全仓枚举补齐：share 改/删、价格写、本站验证触发）
   ["POST /api/compare/snapshots", "write"],
   ["POST /api/compare/snapshots/:id/publish", "write"],

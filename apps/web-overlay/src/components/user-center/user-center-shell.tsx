@@ -4,8 +4,8 @@
  * 用户中心共用布局壳层（UserCenterShell）。
  *
  * 四段式：「固定 56px 顶栏 + 统一 max-w-6xl 容器 + 可选 Hero 插槽 +
- * 下划线二级导航」，消除 6 个一级页面（尤其是 /favorites、/preferences
- * 这类非 /me/* 路由）切页时的顶栏跳动、激活态丢失与布局参差。
+ * 下划线二级导航」，消除 6 个一级页面（尤其是 /favorites 这类非 /me/*
+ * 路由）切页时的顶栏跳动、激活态丢失与布局参差。
  *
  * renderLink 适配器设计，不强绑定路由框架：默认原生 <a>；Next.js 下
  * 由 AppUserCenterShell（本文件底部）以 next/link 接入；React Router
@@ -41,7 +41,7 @@ export interface UserCenterShellProps {
   homeHref?: string
   /** 顶栏右侧扩展槽，如全局「已保存 ✓」轻提示或用户头像。 */
   headerExtra?: React.ReactNode
-  /** 位于二级 Tab 上方的紧凑概览区，如 GrowthHeroBar。 */
+  /** 位于二级 Tab 上方的紧凑概览区。 */
   hero?: React.ReactNode
   /** 下划线式二级导航。 */
   subTabs?: readonly SubTabItem[]

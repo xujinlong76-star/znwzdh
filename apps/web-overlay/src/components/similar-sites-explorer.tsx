@@ -1143,9 +1143,6 @@ export function SimilarSitesExplorer({
                   <RotateCcw className="h-3 w-3" />
                   <span>恢复默认</span>
                 </button>
-                <Link href="/algorithms" className="font-semibold text-primary hover:underline">
-                  查看算法实验室 →
-                </Link>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">

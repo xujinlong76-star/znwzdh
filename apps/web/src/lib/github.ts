@@ -438,7 +438,6 @@ async function revalidateStorageTag(path: string, content?: string): Promise<voi
         }
       }
       revalidatePath("/");
-      revalidatePath("/exam");
     }
   } catch {
     // 非 Next 运行时 / 非请求上下文：忽略

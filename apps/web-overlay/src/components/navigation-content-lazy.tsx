@@ -61,7 +61,7 @@ export const TodayCenterDialog = dynamic(
   { ssr: false, loading: () => null },
 )
 // U-358：今日中心四区此前由 page.tsx（服务端）静态 import 后经内容槽位透传，
-// 服务端每请求都渲染进 RSC payload、客户端叶子（daily-focus、exam-countdown、
+// 服务端每请求都渲染进 RSC payload、客户端叶子（daily-focus、
 // handoff 云同步等）也随首屏 JS 下发，尽管小窗默认关闭（todayOpen=false）。
 // 改为这里 ssr:false 动态加载：四区只在小窗首次打开时才下载，首屏不再付这份体积。
 // 三区外壳原为服务端组件，已转为客户端组件（见各文件头注释），内容与取数口径不变。
@@ -73,16 +73,8 @@ export const BriefStripContent = dynamic(
   () => import('@/components/home-brief-strip').then((m) => m.HomeBriefStrip),
   { ssr: false, loading: () => null },
 )
-export const ExamStripContent = dynamic(
-  () => import('@/components/home-exam-strip').then((m) => m.HomeExamStrip),
-  { ssr: false, loading: () => null },
-)
 export const HandoffCardWithCloudContent = dynamic(
   () => import('@/components/handoff-card-with-cloud').then((m) => m.HandoffCardWithCloud),
-  { ssr: false, loading: () => null },
-)
-export const StreakBarContent = dynamic(
-  () => import('@/components/growth/streak-bar').then((m) => m.StreakBar),
   { ssr: false, loading: () => null },
 )
 export const WidgetBoxDialog = dynamic(

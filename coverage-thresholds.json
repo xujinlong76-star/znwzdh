@@ -85,11 +85,6 @@
         "functions": 88,
         "branches": 61.38
       },
-      "apps/api/src/routes/agents.ts": {
-        "lines": 52.29,
-        "functions": 45.45,
-        "branches": 34
-      },
       "apps/api/src/routes/ai-chat.ts": {
         "lines": 96.29,
         "functions": 100,
@@ -491,7 +486,6 @@
       "apps/api/src/config.ts",
       "packages/ai/src/ssrf.ts",
       "apps/api/src/routes/account.ts",
-      "apps/api/src/routes/agents.ts",
       "apps/api/src/routes/ai-chat.ts",
       "apps/api/src/routes/ai-config.ts",
       "apps/api/src/routes/ai-find.ts",
@@ -593,11 +587,6 @@
         "lines": 78.3,
         "functions": 88,
         "branches": 61.38
-      },
-      "apps/api/src/routes/agents.ts": {
-        "lines": 52.29,
-        "functions": 45.45,
-        "branches": 34
       },
       "apps/api/src/routes/ai-chat.ts": {
         "lines": 96.29,

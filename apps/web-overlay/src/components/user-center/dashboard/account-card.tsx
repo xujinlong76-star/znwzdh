@@ -24,12 +24,10 @@ import {
   HardDrive,
   LogIn,
   ShieldCheck,
-  Trophy,
   User,
 } from 'lucide-react'
 import type { Overview } from '@/lib/me-types'
 import { cn } from '@/lib/utils'
-import { GROWTH_UPDATED_EVENT, growthSummary, loadGrowthProfile } from '@/lib/growth'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { ANON_ID_STORAGE_KEY } from '@/lib/identity-keys'
@@ -66,12 +64,6 @@ export function AccountCard({
   const [copied, setCopied] = useState(false)
   const [storageText, setStorageText] = useState<string | null>(null)
   const [watchlistCount, setWatchlistCount] = useState<number>(0)
-  const [growth, setGrowth] = useState<{
-    level: number
-    totalXp: number
-    streak: number
-    freezeCards: number
-  } | null>(null)
   const [e2eeOpen, setE2eeOpen] = useState(false)
   const { toast } = useToast()
 
@@ -101,30 +93,6 @@ export function AccountCard({
           /* 存储占用是装饰信息：隐私模式下 storage.estimate 会抛，吞掉不影响卡片其余内容 */
         })
     }
-  }, [])
-
-  // 成长档案：匿名态同样读本机成长数据，用于资产感知（有成长数据时 3 格改为
-  // 收藏 / 成长等级 / 离线安全舱，并显示防丢失提示）。档案变化经事件广播即时刷新，
-  // 与 GrowthPanel 同一数据源、同一读取范式。
-  useEffect(() => {
-    // 刷新成长数据：读成长档案并算等级、经验与连胜
-    const refresh = () => {
-      try {
-        const profile = loadGrowthProfile()
-        const summary = growthSummary(profile)
-        setGrowth({
-          level: summary.level,
-          totalXp: profile.totalXp,
-          streak: summary.streak,
-          freezeCards: profile.freezeCards,
-        })
-      } catch {
-        setGrowth(null)
-      }
-    }
-    refresh()
-    window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    return () => window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
   }, [])
 
   const copyAnonId = useCallback(async () => {
@@ -190,15 +158,9 @@ export function AccountCard({
     URL.revokeObjectURL(url)
   }, [anonId, favoritesCount])
 
-  // 有成长数据（XP > 0 或连续访问 > 0）时，3 格改为收藏 / 成长等级 / 离线安全舱，
-  // 并显示防丢失提示；无成长数据的新用户保持原 3 格。
-  const hasGrowth = growth !== null && (growth.totalXp > 0 || growth.streak > 0)
+  // 已有本机收藏时显示防丢失提示：匿名资产只在本机，登录后自动合并上云。
   const lossPreventionText =
-    hasGrowth && growth
-      ? growth.freezeCards > 0
-        ? `登录即可永久锁定当前 Lv.${growth.level} 成长记录、${growth.freezeCards} 张冻结卡与本机偏好，换设备自动合并`
-        : `登录即可永久锁定当前 Lv.${growth.level} 成长记录与本机偏好，换设备自动合并`
-      : null
+    favoritesCount > 0 ? '登录即可永久锁定本机收藏与偏好，换设备自动合并' : null
 
   if (anonymous) {
     return (
@@ -242,7 +204,7 @@ export function AccountCard({
             </div>
           </div>
 
-          {/* 本机资产速览条：有成长数据时突出成长等级与离线安全舱，否则保持原 3 格 */}
+          {/* 本机资产速览条：收藏 / 追剧清单 / 离线占用 3 格 */}
           <div className="grid grid-cols-3 gap-2">
             <Link
               href="/favorites"
@@ -254,35 +216,20 @@ export function AccountCard({
               </span>
               <p className="mt-1 text-base font-semibold tabular-nums leading-tight">{favoritesCount}</p>
             </Link>
-            {hasGrowth && growth ? (
-              <div className="rounded-xl border border-border/60 bg-background/70 px-2.5 py-2">
-                <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
-                  <span className="truncate">成长等级</span>
-                </span>
-                <p
-                  className="mt-1 truncate text-base font-semibold tabular-nums leading-tight"
-                  title={`Lv.${growth.level} · ${growth.totalXp} XP`}
-                >
-                  Lv.{growth.level} · {growth.totalXp} XP
-                </p>
-              </div>
-            ) : (
-              <Link
-                href="/me/watchlist"
-                className="group rounded-xl border border-border/60 bg-background/70 px-2.5 py-2 transition-colors hover:border-primary/40 hover:bg-primary/5"
-              >
-                <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <Clapperboard className="h-3.5 w-3.5 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden />
-                  <span className="truncate">追剧清单</span>
-                </span>
-                <p className="mt-1 text-base font-semibold tabular-nums leading-tight">{watchlistCount}</p>
-              </Link>
-            )}
+            <Link
+              href="/me/watchlist"
+              className="group rounded-xl border border-border/60 bg-background/70 px-2.5 py-2 transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Clapperboard className="h-3.5 w-3.5 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden />
+                <span className="truncate">追剧清单</span>
+              </span>
+              <p className="mt-1 text-base font-semibold tabular-nums leading-tight">{watchlistCount}</p>
+            </Link>
             <div className="rounded-xl border border-border/60 bg-background/70 px-2.5 py-2">
               <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <HardDrive className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
-                <span className="truncate">{hasGrowth ? '离线安全舱' : '离线占用'}</span>
+                <span className="truncate">离线占用</span>
               </span>
               <p className="mt-1 truncate text-base font-semibold tabular-nums leading-tight">
                 {storageText ?? '检测中'}

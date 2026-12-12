@@ -80,7 +80,7 @@ describe('isPrefetchableHref：白名单', () => {
   })
 
   it('不在白名单上的路由一律不预取', () => {
-    for (const href of ['/search', '/search?q=ai', '/videos/v/abc', '/pub/abc', '/me', '/brief', '/algorithms']) {
+    for (const href of ['/search', '/search?q=ai', '/videos/v/abc', '/pub/abc', '/me', '/brief', '/graph']) {
       expect(isPrefetchableHref(href)).toBe(false)
     }
   })

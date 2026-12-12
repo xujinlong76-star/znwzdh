@@ -412,13 +412,6 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
   },
   // ---- 本地写死的站内路径常量（功能图鉴与影院横幅，取值全是站内路径）----
   {
-    file: "src/components/user-center/growth-panel.tsx",
-    kind: "href",
-    expr: "meta.href",
-    why: "功能图鉴的「去体验」链接来自 lib/growth.ts 的 FEATURE_META 常量表，href 取值全是写死的站内路径（/、/search、/favorites 等），不是外部数据",
-    evidence: ["const meta = FEATURE_META[id]", "href={meta.href}"],
-  },
-  {
     file: "src/components/home-drama-cinema.tsx",
     kind: "href",
     expr: "link.href",

@@ -1133,11 +1133,6 @@ export interface MeSafetyResponse {
       lastFailureAt: number | null;
       lastErrorCode: "timeout" | "network" | "server_5xx" | "validation_4xx" | "unknown" | null;
     };
-    exams: {
-      lastSuccessAt: number | null;
-      lastFailureAt: number | null;
-      lastErrorCode: "timeout" | "network" | "server_5xx" | "validation_4xx" | "unknown" | null;
-    };
     vault: {
       exists: boolean;
       version: number | null;
@@ -3793,7 +3788,6 @@ export interface MeMergeResponse {
   target: string;
   favoritesMoved: number;
   favoritesSkipped: number;
-  examFollowsMoved: number;
   foldersMoved: number;
   searchesMoved: number;
   eventsMoved: number;
@@ -3880,17 +3874,6 @@ export interface MeWatchlistSyncResponse {
   applied: number;
   version: number;
   entries: unknown[];
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/me/exams/sync
- */
-export interface MeExamsSyncResponse {
-  ok: true;
-  applied: number;
-  version: number;
-  items: unknown[];
   [key: string]: unknown;
 }
 
@@ -4195,18 +4178,6 @@ export interface WorkspaceMembersResponse {
 }
 
 /**
- * POST /api/speculation/rules
- */
-export interface SpeculationRulesResponse {
-  ok: true;
-  hasRules: boolean;
-  rules: unknown | null;
-  script: string;
-  fallbackTags: unknown[];
-  [key: string]: unknown;
-}
-
-/**
  * POST /api/account/register
  */
 export interface AccountRegisterResponse {
@@ -4279,81 +4250,6 @@ export interface ImportVaultSyncGetResponse {
   envelopeVersion: number;
   updatedAt: number;
   [key: string]: unknown;
-}
-
-/**
- * GET /api/news
- */
-export interface NewsListResponse {
-  ok: true;
-  degraded: string | null;
-  total: number;
-  items: ({
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  })[];
-}
-
-/**
- * GET /api/news/{id}
- */
-export interface NewsDetailResponse {
-  ok: true;
-  item: {
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  };
-}
-
-/**
- * POST /api/news
- */
-export interface NewsCreateResponse {
-  ok: true;
-  item: {
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  };
-}
-
-/**
- * POST /api/admin/news/{id}/review
- */
-export interface NewsReviewResponse {
-  ok: true;
-  item: {
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  } | null;
-  note?: string;
 }
 
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
@@ -4429,8 +4325,6 @@ export interface RestContractRoutes {
   "GET /api/me/notifications/unread-count": NotificationUnreadCountResponse;
   "GET /api/me/safety": MeSafetyResponse;
   "GET /api/me/wanted": MeWantedSearchesListResponse;
-  "GET /api/news": NewsListResponse;
-  "GET /api/news/{id}": NewsDetailResponse;
   "GET /api/plugins": PluginListResponse;
   "GET /api/plugins/installed": InstalledPluginsResponse;
   "GET /api/plugins/taps": PluginTapsResponse;
@@ -4491,7 +4385,6 @@ export interface RestContractRoutes {
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;
-  "POST /api/admin/news/{id}/review": NewsReviewResponse;
   "POST /api/admin/notifications/read-all": NotificationReadAllResponse;
   "POST /api/admin/sites/{id}/screenshot": ScreenshotUploadResponse;
   "POST /api/admin/sites/{id}/screenshot/failure": ScreenshotFailureResponse;
@@ -4514,7 +4407,6 @@ export interface RestContractRoutes {
   "POST /api/me/custom-sites": MeCustomSiteItemResponse;
   "POST /api/me/custom-sites/reorder": MeCustomSitesReorderResponse;
   "POST /api/me/diagnostics": MeDiagnosticsResponse;
-  "POST /api/me/exams/sync": MeExamsSyncResponse;
   "POST /api/me/favorites/sync": MeFavoritesSyncResponse;
   "POST /api/me/favorites/trash/restore-batch": MeFavoriteTrashRestoreBatchResponse;
   "POST /api/me/favorites/trash/{siteId}/restore": MeFavoriteTrashRestoreResponse;
@@ -4527,7 +4419,6 @@ export interface RestContractRoutes {
   "POST /api/me/tokens": MeTokenCreateResponse;
   "POST /api/me/wanted": MeWantedSearchItemResponse;
   "POST /api/me/watchlist/sync": MeWatchlistSyncResponse;
-  "POST /api/news": NewsCreateResponse;
   "POST /api/plugins/author/profile": PluginAuthorProfileResponse;
   "POST /api/plugins/{slug}/disable": PluginDisableResponse;
   "POST /api/plugins/{slug}/enable": PluginDisableResponse;
@@ -4551,7 +4442,6 @@ export interface RestContractRoutes {
   "POST /api/sites/{id}/price/scrape": PriceScrapeResponse;
   "POST /api/sites/{id}/reports": SiteReportCreateResponse;
   "POST /api/sites/{id}/verify": SiteVerifyResponse;
-  "POST /api/speculation/rules": SpeculationRulesResponse;
   "POST /api/submissions": SubmissionCreateResponse;
   "POST /api/tags/merge": TagMutationResponse;
   "POST /api/tags/{id}/aliases": TagMutationResponse;

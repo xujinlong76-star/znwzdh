@@ -3,7 +3,7 @@
 /**
  * 首页顶部工具栏（融合升级 2026-11-24）：
  *   1. 三合一唯一融合搜索窗（全站检索 × AI 找站 × 找相似）；
- *   2. 效率三合一入口（📅 今日与效率：今日专注/简报/考试/接力 + 桌面微件 + 极客微工具）；
+ *   2. 效率三合一入口（📅 今日与效率：今日专注/简报/接力 + 桌面微件 + 极客微工具）；
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
@@ -29,7 +29,6 @@ import {
   X,
   Network,
   Upload,
-  Cpu,
   LayoutGrid,
   Layers,
   Compass,
@@ -40,7 +39,6 @@ import {
   User,
   Clapperboard,
   Newspaper,
-  GraduationCap,
   Palette,
   CalendarDays,
   Puzzle,
@@ -270,11 +268,6 @@ interface NavigationToolbarProps {
   visibleSiteCount: number
   onToggleSelectMode: () => void
   onSelectAllVisible: () => void
-  todayBadge?: {
-    todayCount: number
-    urgentCount: number
-    countdownLabel: string | null
-  }
   pinnedWidgetCount?: number
   onOpenTodayCenter?: () => void
   onOpenWidgetBox?: () => void
@@ -300,7 +293,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   visibleSiteCount,
   onToggleSelectMode,
   onSelectAllVisible,
-  todayBadge,
   pinnedWidgetCount = 0,
   onOpenTodayCenter,
   onOpenWidgetBox,
@@ -312,7 +304,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   embedded = false,
 }: NavigationToolbarProps) {
   "use memo"
-  const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
   // 移动端顶栏（2026-12-04 修订 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行
   // （工具钮暂时让位）。工具行在移动端独占第二行（见下方宽度账）——P0-6 的单行横滑
@@ -426,27 +417,14 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                 variant="ghost"
                 onClick={onOpenTodayCenter}
                 className="relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors min-[1536px]:w-auto min-[1536px]:flex-row min-[1536px]:gap-1.5 min-[1536px]:px-2.5"
-                title={
-                  todayBadge?.countdownLabel
-                    ? `今日与效率中心（${todayBadge.countdownLabel} · 含桌面微件与微工具 T）`
-                    : '今日与效率中心：专注、简报、考试、桌面微件与极客微工具 (T)'
-                }
+                title="今日与效率中心：专注、简报、桌面微件与极客微工具 (T)"
                 aria-label="打开今日中心小窗"
               >
                 <CalendarDays className="h-4 w-4 shrink-0" />
                 <span className="hidden whitespace-nowrap text-[10px] leading-none sm:text-xs min-[1536px]:inline">
-                  {todayBadge && todayBadge.todayCount > 0 ? `今日 ${todayBadge.todayCount} 项` : '今日效率'}
+                  今日效率
                 </span>
-                {hasTodayAlert ? (
-                  <span
-                    aria-hidden="true"
-                    className={
-                      todayBadge && todayBadge.urgentCount > 0
-                        ? 'absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-background'
-                        : 'absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-background'
-                    }
-                  />
-                ) : pinnedWidgetCount > 0 ? (
+                {pinnedWidgetCount > 0 ? (
                   <span
                     aria-hidden="true"
                     className="absolute right-2 top-2 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-background"
@@ -506,15 +484,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/algorithms" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Cpu className="h-4 w-4 text-cyan-500 shrink-0" />
-                        <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">前沿算法实验室</span>
-                          <span className="truncate text-[11px] text-muted-foreground">LinUCB / 双曲 / E2EE</span>
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
                       <Link href="/collections" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Layers className="h-4 w-4 text-violet-500 shrink-0" />
                         <span className="font-medium text-foreground">精选专题合集</span>
@@ -548,15 +517,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">每日简报</span>
                           <span className="truncate text-[11px] text-muted-foreground">全网热点一页读完</span>
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/exam" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <GraduationCap className="h-4 w-4 text-violet-500 shrink-0" />
-                        <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">考试日历</span>
-                          <span className="truncate text-[11px] text-muted-foreground">备考节点与倒计时</span>
                         </div>
                       </Link>
                     </DropdownMenuItem>
@@ -615,7 +575,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/preferences" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/me/settings#profile" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>

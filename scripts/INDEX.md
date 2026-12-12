@@ -81,7 +81,6 @@
 | 脚本 | 真实用途 |
 |---|---|
 | [`check-deps-integrity.mjs`](./check-deps-integrity.mjs) | 依赖完整性：抓 pnpm 在 Windows 上 `ERR_PNPM_EPERM` 安装半途而废导致的「被装残的包」（只剩 README/prebuilds/src，症状误导成「代码全坏了」） |
-| [`check-extensions.mjs`](./check-extensions.mjs) | 浏览器与桌面扩展规范性：Chrome Manifest V3 清单/资源/JS 语法 + Raycast 包规范、命令与入口文件存在性 |
 | [`check-large-files.mjs`](./check-large-files.mjs) | 大文件入库守卫：`--staged` 默认 50 MiB（GitHub 硬限 100 MiB 的一半）/ `--unpushed` 扫未推送 blob。防 2026-10-26「141 MiB Playwright 包进本地历史、推送三连拒」 |
 | [`check-cleanup-coverage.mjs`](./check-cleanup-coverage.mjs) | 清理动作覆盖每条出口（登记制 `CLEANUP_RULES`），尤其**提前 return 绕过 finally**。防 2026-10-30「删了还在」 |
 | [`check-rate-limit-exemption.mjs`](./check-rate-limit-exemption.mjs) | 限流豁免的**集成**覆盖：预览站上验证「SSR 取数不再 429 → 详情页不再渲染成 noindex 壳被 ISR 缓存」，把一次性手动 A/B 变成每次 CI 都跑的断言 |

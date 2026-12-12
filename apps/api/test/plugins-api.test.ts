@@ -1055,8 +1055,10 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
   }
 
   it("库内清单键序被打乱后仍是 up_to_date（否则每次同步都把整批插件刷成待审）", async () => {
-  const target = seedPluginDefs().find((d) => d.manifest.kind === "bundle");
-  expect(target, "种子目录里没有 bundle，无法构造这条用例").toBeTruthy();
+  // 组合包种子已于 2026-12-11 整删（#43）：改用搜索包种子构造键序用例
+  // （其清单含嵌套 payload，键序打乱后字节不同、语义相同，判等口径同验）。
+  const target = seedPluginDefs().find((d) => d.manifest.kind === "search-pack");
+  expect(target, "种子目录里没有 search-pack，无法构造这条用例").toBeTruthy();
     const slug = target!.slug;
 
     // 自给自足：单独跑本用例（-t）时前面的同步用例会被跳过，库里还没有种子

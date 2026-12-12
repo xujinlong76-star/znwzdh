@@ -3,8 +3,8 @@
 /**
  * /me/* 布局的客户端 chrome 分流。
  *
- * 已接入 UserCenterShell 的一级页面（概览 /me、成长 /me/growth、扩展
- * /me/plugins、安全 /me/account，由各自 page.tsx 外层包 AppUserCenterShell）
+ * 已接入 UserCenterShell 的一级页面（概览 /me、扩展
+ * /me/plugins、偏好与 AI /me/settings、安全 /me/account，由各自 page.tsx 外层包 AppUserCenterShell）
  * 不再渲染旧版 UserCenterNav，避免双顶栏；其余 /me/* 子路由
  * （历史、数据、金库等）仍走旧版导航，直至各自接入壳层。
  */
@@ -13,7 +13,7 @@ import { resolveActiveNavKey } from '@/config/userCenterNav'
 import { UserCenterNav } from '@/components/user-center/user-center-nav'
 
 /** 已由页面级 AppUserCenterShell 接管顶栏的一级导航 key。 */
-const SHELL_OWNED_KEYS = new Set(['overview', 'growth', 'plugins', 'account'])
+const SHELL_OWNED_KEYS = new Set(['overview', 'plugins', 'preferences', 'account'])
 
 export function MeLayoutChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/me'

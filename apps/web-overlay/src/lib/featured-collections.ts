@@ -101,20 +101,6 @@ export const FEATURED_COLLECTION_EDITORIALS: FeaturedCollectionEditorial[] = [
     ],
   },
   {
-    slug: "exam-sprint",
-    title: "考公考研冲刺",
-    valueProposition: "报名不跑偏，备考有章法",
-    intro: "考公考研最怕信息错、报名晚。这期把官方报名入口和靠谱备考平台排成一条线：先确认报名，再跟课程刷题。",
-    curator: "山羊胡网编辑部",
-    issueNo: 1,
-    editorNote: "报名入口以官方为准：研招网报名时间每年变动，缴费前务必核对公告；培训机构课程与价格以官网为准，试听后再决定。",
-    correctionHref: correctionIssueUrl("考公考研冲刺"),
-    acts: [
-      { id: "act-1", title: "第一幕 · 官方报名入口", description: "报名、查分、查学历，先走官方入口，信息最准。", siteUrls: ["https://yz.chsi.com.cn", "https://www.chsi.com.cn", "https://www.mohrss.gov.cn"] },
-      { id: "act-2", title: "第二幕 · 备考课程与刷题", description: "跟课、刷题、学公开课，备考按节奏走。", siteUrls: ["https://www.huatu.com", "https://www.fenbi.com", "https://www.icourse163.org"] },
-    ],
-  },
-  {
     slug: "ai-video-toolkit",
     title: "AI 视频创作工具箱",
     valueProposition: "一句话，出成片",

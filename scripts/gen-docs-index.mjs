@@ -130,7 +130,7 @@ const GIT_TRACKED_DOCS = [
   "wiki/05-store.md",
   "wiki/06-ai.md",
   "wiki/07-mcp.md",
-  "wiki/08-extensions-scripts-docker.md",
+  "wiki/08-scripts-docker.md",
   "wiki/09-run-and-test.md",
   "wiki/10-bento-diy-and-advanced-algorithms.md",
   "wiki/11-operations.md",
@@ -183,7 +183,7 @@ const DOC_STATUS = {
   "wiki/05-store.md": "current",
   "wiki/06-ai.md": "current",
   "wiki/07-mcp.md": "current",
-  "wiki/08-extensions-scripts-docker.md": "current",
+  "wiki/08-scripts-docker.md": "current",
   "wiki/09-run-and-test.md": "current",
   "wiki/10-bento-diy-and-advanced-algorithms.md": "current",
   "wiki/11-operations.md": "current",
@@ -249,7 +249,6 @@ const DELIVERABLES_REPORTS = [
 const CHECK_SCRIPTS = [
   ["check-isr-routes.mjs", "ISR 路由门禁：构建产物 + --live 线上形态抽查，防 Next 16 读 searchParams 触发 DYNAMIC_SERVER_USAGE 500"],
   ["check-upstream-ref.mjs", "上游底座 ref 一致性：DEFAULT_REF / Dockerfile ARG / UPSTREAM.md / compose build arg 四处同源"],
-  ["check-extensions.mjs", "浏览器与桌面扩展规范性：Chrome MV3 清单/资源/JS 语法 + Raycast 包规范与入口"],
   ["check-syntax.mjs", "语法快速门禁：用 esbuild 秒级解析 TS/TSX（不依赖 tsc 项目配置，与 TS 7 解耦）"],
   ["check-large-files.mjs", "大文件入库守卫：--staged 默认 50 MiB / --unpushed 扫未推送 blob，防 100 MiB 推送被拒"],
   ["check-committed-refs.mjs", "提交完整性：已跟踪文件不得引用未入库文件（仓库内相对引用 / package.json 的 node scripts/x.mjs）"],
@@ -311,6 +310,7 @@ const CHECK_SCRIPTS = [
   ["check-first-screen-baseline.mjs", "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"],
   ["check-pr-test-evidence.mjs", "PR 正文测试证据检查：PR 上下文里判正文含「## 测试证据」一节且节内有真实围栏代码块输出（≥20 非空白字符、非模板占位），非 PR 上下文跳过；把 PR 模板的测试证据要求落成机器可判"],
   ["check-sites-budget.mjs", "/sites 首屏 JS 预算复核薄壳：prod 构建后按 Turbopack 口径静态复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内，只读不改预算与产物"],
+  ["check-extensions.mjs", "扩展删除不回潮守卫：extensions/ 目录、/extension 路由、extension API 任一重新出现即判红（2026-12-11 扩展功能整体删除后设立，CI gate-extensions 步骤执行）"],
   ["check-schema-parity.mjs", "Schema 三源一致性门禁（后端升级 §3.1）：静态解析 driver.ts 双份 DDL（DDL_SQLITE/DDL_PG）、schema.ts Drizzle 表与 migrate.ts COLUMN_ALTERS/版本化迁移的表/列集合，三方不一致即阻断；方言专属差异须登记 schema-parity-exemptions.json，过期豁免同样判红"],
 
 ];

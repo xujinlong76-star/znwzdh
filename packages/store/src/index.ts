@@ -32,22 +32,9 @@ export * from "./repository/crawl-sources.ts";
 export * from "./retention.ts";
 // W342 匿名生成清单清理：apps/api 的 data_retention 任务接线需要（仅导出，实现不动）
 export { cleanExpiredAnonymousGeneratedScenes } from "./migrations/scene-generated.ts";
-// W355 派生快讯保留期清理：apps/api 的 data_retention 任务接线需要
-export { cleanExpiredDerivedNewsItems } from "./migrations/news-items.ts";
-// W359 派生快讯数量上限清理 + C 管道批次幂等写入（SPEC §9③ 数量上限半边）
-export {
-  cleanOverflowDerivedNewsItems,
-  DEFAULT_DERIVED_NEWS_MAX_ROWS,
-  type NewsOverflowResult,
-} from "./migrations/news-items.ts";
 export * from "./rollup.ts";
 export * from "./data-inventory.ts";
 export * from "./backup-inventory.ts";
-// W355 快讯管道接线：W353 的仓储函数（A pending / C derived approved）导出给 apps/api
-export {
-  insertNewsItem, insertDerivedNewsItem, insertDerivedNewsBatch, listNewsItems, getNewsItem, reviewNewsItem,
-  type NewsItem, type NewsStatus, type InsertNewsInput, type InsertDerivedNewsBatchResult,
-} from "./repository/news.ts";
 // copilot 事件的读取侧（取消数 / 放弃前等待时长）：写在 repository/events.ts，
 // 但 Repository 类上没有对应方法，管理端路由需要这个函数，故在此显式具名导出
 export { copilotEventSummary, COPILOT_EVENT_READ_CAP, canvasQualitySummary } from "./repository/events.ts";

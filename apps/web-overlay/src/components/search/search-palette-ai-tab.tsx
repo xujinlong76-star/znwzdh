@@ -33,7 +33,6 @@ import {
   scenePage,
   type SceneUsage,
 } from '@/lib/scene-usage'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { safeHref } from '@/lib/safe-url'
 import { SiteFavicon } from '@/components/site-favicon'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -160,7 +159,6 @@ export function SearchPaletteAiTab({
     if (!q) return
     setLoading(true)
     setError(null)
-    recordGrowthEvent('ai_find')
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       const token = getApiToken()
@@ -193,7 +191,6 @@ export function SearchPaletteAiTab({
     lastAutoSeqRef.current = autoRun.seq
     if (autoRun.sceneId) {
       setUsage(recordSceneUse(autoRun.sceneId))
-      recordGrowthEvent('scene_open', { sceneId: autoRun.sceneId })
     }
     void runAiFind(autoRun.query, autoRun.sceneId)
   }, [autoRun, runAiFind])
@@ -263,7 +260,6 @@ export function SearchPaletteAiTab({
               disabled={loading}
               onClick={() => {
                 setUsage(recordSceneUse(s.id))
-                recordGrowthEvent('scene_open', { sceneId: s.id })
                 onQueryChange(s.query)
                 void runAiFind(s.query, s.id)
               }}

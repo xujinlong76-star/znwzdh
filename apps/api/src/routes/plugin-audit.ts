@@ -690,7 +690,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
   )
 
   /**
-   * 只读健康结论：给 Chrome 扩展 / Raycast / MCP 用，避免各自再翻译一遍判定。
+   * 只读健康结论：给 MCP 与外部工具用，避免各自再翻译一遍判定。
    * 与面板共用 core 的 `deriveHealthPanelState`，两边不可能说两套话。
    */
   app.get(

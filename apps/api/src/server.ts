@@ -3,7 +3,7 @@
  *
  * 业务路由已按域拆分至 ./routes/*.ts（升级改造方案 P1-3：原 2600+ 行单体按域拆为
  * 24 个路由插件 + shared/metrics，行为逐字节一致，OpenAPI 由 onRoute hook 同源收集，
- * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07）。
+ * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07；2026-12-11 无用功能整删移除 news/agents 两个插件，现 69 个路由插件）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -66,7 +66,6 @@ import { publicPageRoutes } from "./routes/public-pages.ts";
 import { customSiteRoutes } from "./routes/custom-sites.ts";
 import { wantedSearchRoutes } from "./routes/wanted-searches.ts";
 import { rankRoutes } from "./routes/rank.ts";
-import { agentRoutes } from "./routes/agents.ts";
 import { historyRoutes } from "./routes/history.ts";
 import { profileRoutes } from "./routes/profile.ts";
 import { meRoutes } from "./routes/me.ts";
@@ -109,7 +108,6 @@ import { compareShareRoutes } from "./routes/compare-share.ts";
 import { scenesRoutes } from "./routes/scenes.ts";
 import { sceneReviewRoutes } from "./routes/scene-reviews.ts";
 import { hotlistRoutes } from "./routes/hotlist.ts";
-import { newsRoutes } from "./routes/news.ts";
 import { dramaCalendarRoutes } from "./routes/drama-calendar.ts";
 import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
 import { dramaUnifiedRoutes } from "./routes/drama-unified.ts";
@@ -966,7 +964,7 @@ export async function buildServer(ctx: AppContext) {
 
   /**
    * 用户域写面统一门禁（P0-3）：scope=public 的用户域写路由（crdt/
-   * workspaces/ai-config/news/compare-snapshots/插件 p3·p4）此前只靠
+   * workspaces/ai-config/compare-snapshots/插件 p3·p4）此前只靠
    * handler 里的 identityTrusted 把关，而只读个人令牌同样可信——持
    * read 令牌即可写入。按 shared.ts 的 USER_DOMAIN_WRITE_POLICY 策略表
    * 在 onRequest 统一拦截：个人令牌缺 write/admin（favorites 域另算）
@@ -1079,7 +1077,6 @@ export async function buildServer(ctx: AppContext) {
   await app.register(customSiteRoutes, { ctx });
   await app.register(wantedSearchRoutes, { ctx });
   await app.register(rankRoutes, { ctx });
-  await app.register(agentRoutes, { ctx });
   await app.register(historyRoutes, { ctx });
   await app.register(profileRoutes, { ctx });
   await app.register(meRoutes, { ctx });
@@ -1123,7 +1120,6 @@ export async function buildServer(ctx: AppContext) {
   await app.register(scenesRoutes, { ctx });
   await app.register(sceneReviewRoutes, { ctx });
   await app.register(hotlistRoutes, { ctx });
-  await app.register(newsRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });
   await app.register(dramaUnifiedRoutes, { ctx });

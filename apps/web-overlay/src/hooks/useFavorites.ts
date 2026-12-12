@@ -11,7 +11,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { addFavorite, listFavorites, removeFavorite, syncFavoritesBatch, type FavoriteSyncOp, type HubFavorite, type HubFavoriteFolder, type HubFavoriteSyncItem, type HubFavoritesSyncPayload } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import {
   mergeCloudFavorites,
   mergeCloudRows,
@@ -454,7 +453,6 @@ export async function toggleFavoriteSite(
   const next = [fresh, ...current]
   applyLocalFavorites({ items: next, blocked: sharedBlocked })
   if (!saveLocal(next)) return existed
-  recordGrowthEvent('favorite_add', { siteId: site.siteId })
   markDirty([site.siteId])
   const identity = getIdentity()
   if (identity) {
@@ -1105,9 +1103,6 @@ export function useFavorites(): FavoritesApi {
     const next = [fresh, ...current]
     // 写不进去就返回未改变的状态：调用方据此提示，界面不会出现「点了但没变化」
     if (!persist(next)) return existed
-
-    // 真的新增收藏时记一次成长经验（取消收藏不记）；siteId 进收藏净增锁，同站终身只给 1 次
-    recordGrowthEvent('favorite_add', { siteId: site.siteId })
 
     // 新增与取消都是待推变更：新增在本地列表里（同步推 add），
     // 取消后已不在本地列表（同步推 remove）——同一条置脏路径覆盖两种 op

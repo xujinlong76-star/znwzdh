@@ -8,7 +8,8 @@
  *                 多包可同时安装不互相覆盖）
  *   themes        完整主题皮肤（20 项色板变量 + 圆角）
  *   presets       工作台预设（模块 type 必须在 WIDGET_REGISTRY 且跨度合法）
- *   bundles       组合包（单层引用 search-pack / theme）
+ *   bundles       已删除（2026-12-11 无用功能整删 #43：15 个组合包退役，
+ *                 存量安装由 seed-retirements.ts 迁移到成员单插件）
  *
  * 拆分理由：主文件 `seed-plugins.ts` 峰值 280KB / 1770 行，评审与并发编辑成本都过高；
  * 现在新增或加深内容只动对应那一个文件，本入口只在新增文件时补一行登记。
@@ -43,26 +44,7 @@ import { travelPlannerWorkbench } from "./presets/travel-planner-workbench.ts";
 import { aiWorkbench } from "./presets/ai-workbench.ts";
 import { contentCreatorWorkbench, investorWorkbench, studentStudyWorkbench } from "./presets.ts";
 
-// ---- 组合包（bundle）----
-import { aiPowerBundle } from "./bundles/ai-power-bundle.ts";
-import { cnLifeBundle } from "./bundles/cn-life-bundle.ts";
-import { creatorGrowthBundle } from "./bundles/creator-growth-bundle.ts";
-import { designerStarterBundle } from "./bundles/designer-starter-bundle.ts";
-import { fullstackProBundle } from "./bundles/fullstack-pro-bundle.ts";
-import { geekStarterBundle } from "./bundles/geek-starter-bundle.ts";
-import { familyLifeBundle } from "./bundles/family-life-bundle.ts";
-import { legalProBundle } from "./bundles/legal-pro-bundle.ts";
-import { aiAgenticFutureBundle } from "./bundles/ai-agentic-future-bundle.ts";
-import {
-  creatorBundle,
-  gamerBundle,
-  investorBundle,
-  learnerBundle,
-  lifeEssentialsBundle,
-  newsReaderBundle,
-} from "./bundles.ts";
-
-/** 全部种子插件：顺序刻意保持「搜索包 → 主题 → 预设 → 组合包」，便于按 kind 归档阅读。 */
+/** 全部种子插件：顺序刻意保持「搜索包 → 主题 → 预设」，便于按 kind 归档阅读。 */
 export const allSeedPluginDefs: SeedPluginDef[] = [
   // 搜索引擎包
   devSearchArsenal,
@@ -94,20 +76,4 @@ export const allSeedPluginDefs: SeedPluginDef[] = [
   healthLifeWorkbench,
   travelPlannerWorkbench,
   aiWorkbench,
-  // 组合包
-  aiAgenticFutureBundle,
-  geekStarterBundle,
-  designerStarterBundle,
-  fullstackProBundle,
-  cnLifeBundle,
-  creatorGrowthBundle,
-  aiPowerBundle,
-  familyLifeBundle,
-  legalProBundle,
-  newsReaderBundle,
-  lifeEssentialsBundle,
-  learnerBundle,
-  investorBundle,
-  creatorBundle,
-  gamerBundle,
 ];

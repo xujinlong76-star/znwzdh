@@ -42,10 +42,10 @@
 - 摘要：stdio + HTTP 双通道、工具表、只读个人令牌接入。
 - 关键锚点：[07-mcp.md](../wiki/07-mcp.md)（[INDEX.md:65](../INDEX.md) 现行）；工具数口径以 `metrics.json` 与守卫为准（[docs-truth 测试](../../apps/web-overlay/test/docs-truth.test.ts) 钉 45 个）。
 
-### 8. 扩展 / 脚本 / Docker（`wiki/08-extensions-scripts-docker.md`，161 行）
-- 百科条目：《浏览器扩展、工程脚本与容器部署》
-- 摘要：扩展规范、scripts 门禁、Docker profile。
-- 关键锚点：[08-extensions-scripts-docker.md](../wiki/08-extensions-scripts-docker.md)（[INDEX.md:66](../INDEX.md) 现行）。
+### 8. 脚本 / Docker（`wiki/08-scripts-docker.md`，125 行）
+- 百科条目：《工程脚本与容器部署》
+- 摘要：scripts 门禁、Docker profile（浏览器扩展已于 2026-12-11 下线删除）。
+- 关键锚点：[08-scripts-docker.md](../wiki/08-scripts-docker.md)（[INDEX.md:66](../INDEX.md) 现行）。
 
 ### 9. 运行、配置与测试（`wiki/09-run-and-test.md`，456 行）
 - 百科条目：《本地开发、环境变量全表与测试分层》

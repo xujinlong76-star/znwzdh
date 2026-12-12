@@ -8,7 +8,7 @@ import { siteOrigin } from '@/lib/seo/origin'
  * - **Disallow** 用于「爬虫根本不该来」的路径：`/admin`、`/api/`、`/s/` 短链、
  *   以及纯工具页。它们没有外链，直接不抓最省预算。
  * - **页面级 noindex** 用于「可能存在站外链接的私密页」（`/favorites`、
- *   `/preferences`、`/marketplace/mine` 等）：这些**刻意不 Disallow**，因为
+ *   `/me/settings`、`/marketplace/mine` 等）：这些**刻意不 Disallow**，因为
  *   robots.txt 一旦禁抓，爬虫就永远读不到页面里的 noindex，已进索引的 URL 删不掉。
  *
  * 另外去掉了 Yandex 私有的 host 指令（原实现输出的是带协议的整段地址），

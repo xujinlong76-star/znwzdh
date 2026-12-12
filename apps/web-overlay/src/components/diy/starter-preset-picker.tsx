@@ -17,6 +17,7 @@ import {
 } from '@/lib/modular/starter-preset-packs'
 import { useToast } from '@/components/ui/use-toast'
 import { ToastAction } from '@/components/ui/toast'
+import { onStorageChange } from '@/lib/browser-storage'
 
 /** 按 12 列网格比例绘制迷你 Bento 线框缩略预览（与布局包工作室同款画法）。 */
 function PresetWireframe({ preset }: { preset: StarterPresetPack }) {
@@ -146,8 +147,8 @@ export function StarterPresetPicker() {
   useEffect(() => {
     setAppliedId(getAppliedStarterPresetId())
     const sync = () => setAppliedId(getAppliedStarterPresetId())
-    window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
+    const offStorageChange = onStorageChange(sync)
+    return offStorageChange
   }, [])
 
   const handleApply = (preset: StarterPresetPack) => {

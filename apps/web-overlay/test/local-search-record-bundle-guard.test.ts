@@ -42,7 +42,9 @@ describe('/sites 包体积：搜索记录走轻量模块', () => {
     expect(s).toContain("from './degrade'")
     const imports = [...s.matchAll(/from '([^']+)'/g)].map((m) => m[1])
     for (const mod of imports) {
-      expect(['./degrade', './user-settings'], mod).toContain(mod)
+      // §4.2：令牌读取走统一持久化层 browser-storage（零依赖轻量模块），
+      // 白名单按新行为扩入、意图不变（仍不回指 navhub-api 重型链）
+      expect(['./degrade', './user-settings', './browser-storage'], mod).toContain(mod)
     }
   })
 

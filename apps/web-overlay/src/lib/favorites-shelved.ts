@@ -1,3 +1,4 @@
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 已移出区：待读流转的「出口」，不是回收站，也不是归档柜。
  *
@@ -166,7 +167,7 @@ export function unshelveItems(
 export function readShelvedFavorites(): ShelvedFavoriteItem[] {
   try {
     if (typeof window === 'undefined') return []
-    return parseShelved(window.localStorage.getItem(SHELVED_FAVORITES_KEY))
+    return parseShelved(readRaw(SHELVED_FAVORITES_KEY))
   } catch {
     return []
   }
@@ -176,7 +177,7 @@ export function readShelvedFavorites(): ShelvedFavoriteItem[] {
 export function writeShelvedFavorites(items: ShelvedFavoriteItem[]): boolean {
   try {
     if (typeof window === 'undefined') return false
-    window.localStorage.setItem(SHELVED_FAVORITES_KEY, serializeShelved(items))
+    writeRawOrThrow(SHELVED_FAVORITES_KEY, serializeShelved(items))
     return true
   } catch {
     return false

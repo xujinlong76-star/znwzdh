@@ -6,6 +6,8 @@
  * 存储键持久化在本机 localStorage，并由懒加载组件按需挂载（0 首屏体积）。
  */
 import { useEffect, useState } from 'react'
+import { getBrowserStorage, onStorageChange, readRaw, writeRaw } from '../browser-storage'
+
 
 type WidgetType = string
 
@@ -100,10 +102,10 @@ export function applyTogglePinnedCollapse(
 
 // 从本机存储读角落固定小组件：无存储或异常返回空列表
 export function loadPinnedCornerWidgets(storage?: KeyValueStorageLike): PinnedCornerWidget[] {
-  const target = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined)
+  const target = storage ?? (typeof window !== 'undefined' ? getBrowserStorage() : undefined)
   if (!target) return []
   try {
-    return parsePinnedWidgets(target.getItem(PINNED_WIDGETS_STORAGE_KEY))
+    return parsePinnedWidgets(readRaw(PINNED_WIDGETS_STORAGE_KEY, target))
   } catch {
     // 无痕或存储禁用时返回空列表
     return []
@@ -113,7 +115,7 @@ export function loadPinnedCornerWidgets(storage?: KeyValueStorageLike): PinnedCo
 /**
  * 保存角落固定小组件：截断到上限后写 localStorage 并派发同步事件，写失败只保留内存态。
  * @param items 待保存的固定列表
- * @param storage 存储对象，默认 window.localStorage
+ * @param storage 存储对象，默认经统一持久化层探测
  * @returns 实际保存的列表
  */
 export function savePinnedCornerWidgets(
@@ -121,10 +123,10 @@ export function savePinnedCornerWidgets(
   storage?: KeyValueStorageLike,
 ): PinnedCornerWidget[] {
   const normalized = items.slice(-MAX_PINNED_CORNER_WIDGETS)
-  const target = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined)
+  const target = storage ?? (typeof window !== 'undefined' ? getBrowserStorage() : undefined)
   if (target) {
     try {
-      target.setItem(PINNED_WIDGETS_STORAGE_KEY, JSON.stringify(normalized))
+      writeRaw(PINNED_WIDGETS_STORAGE_KEY, JSON.stringify(normalized), target)
     } catch {
       // 存储配额满时仅保留内存与本次会话反馈
     }
@@ -176,10 +178,10 @@ export function usePinnedCornerWidgets(): {
       }
     }
     window.addEventListener(PINNED_WIDGETS_EVENT, handleSync)
-    window.addEventListener('storage', handleStorage)
+    const offStorageChange = onStorageChange(handleStorage)
     return () => {
       window.removeEventListener(PINNED_WIDGETS_EVENT, handleSync)
-      window.removeEventListener('storage', handleStorage)
+      offStorageChange()
     }
   }, [])
 

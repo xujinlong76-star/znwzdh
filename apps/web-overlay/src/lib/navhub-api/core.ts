@@ -8,6 +8,7 @@
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
 import type { TelemetryEventKind } from '../telemetry-contract'
+import { readRaw, removeRaw, writeRaw } from '../browser-storage'
 
 const BASE = '/api/hub'
 
@@ -226,7 +227,7 @@ const API_TOKEN_KEY = 'navhub_api_token'
 // 读保存的 API token：读不到或异常返回 null
 export function getApiToken(): string | null {
   try {
-    return localStorage.getItem(API_TOKEN_KEY)
+    return readRaw(API_TOKEN_KEY)
   } catch {
     return null
   }
@@ -235,8 +236,8 @@ export function getApiToken(): string | null {
 // 保存 API token：空值时删键，写失败静默保持匿名
 export function setApiToken(token: string | null): void {
   try {
-    if (!token || !token.trim()) localStorage.removeItem(API_TOKEN_KEY)
-    else localStorage.setItem(API_TOKEN_KEY, token.trim())
+    if (!token || !token.trim()) removeRaw(API_TOKEN_KEY)
+    else writeRaw(API_TOKEN_KEY, token.trim())
   } catch {
     // 隐私模式等不可写存储：静默保持匿名行为
   }
@@ -245,7 +246,7 @@ export function setApiToken(token: string | null): void {
 // 生成鉴权头：有 token 时带 Bearer，未登录返回空对象
 export function authHeaders(): Record<string, string> {
   try {
-    const t = typeof localStorage === 'undefined' ? null : localStorage.getItem(API_TOKEN_KEY)
+    const t = readRaw(API_TOKEN_KEY)
     return t && t.trim() ? { Authorization: 'Bearer ' + t.trim() } : {}
   } catch {
     return {}

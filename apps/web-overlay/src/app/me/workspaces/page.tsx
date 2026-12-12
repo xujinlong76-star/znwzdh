@@ -56,6 +56,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react'
+import { onStorageChange } from '@/lib/browser-storage'
 
 const ROLE_META: Record<HubWorkspaceRole, { label: string; icon: typeof Crown; cls: string }> = {
   owner: { label: '所有者', icon: Crown, cls: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400' },
@@ -144,10 +145,10 @@ export default function WorkspacesPage() {
       if (e.key === ACTIVE_WORKSPACE_STORAGE_KEY) syncSelected()
     }
     window.addEventListener(ACTIVE_WORKSPACE_CHANGED_EVENT, syncSelected)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener(ACTIVE_WORKSPACE_CHANGED_EVENT, syncSelected)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [])
 

@@ -22,6 +22,8 @@ import {
   type ResolvedTheme,
   type ThemeValue,
 } from "@/lib/theme-bootstrap"
+import { onStorageChange, readRaw, writeRaw } from '../lib/browser-storage'
+
 
 export type { ResolvedTheme, ThemeValue }
 
@@ -40,7 +42,7 @@ const MEDIA_QUERY = "(prefers-color-scheme: dark)"
 
 function readStoredTheme(): ThemeValue | null {
   try {
-    const value = localStorage.getItem(THEME_STORAGE_KEY)
+    const value = readRaw(THEME_STORAGE_KEY)
     return isThemeValue(value) ? value : null
   } catch {
     return null
@@ -118,15 +120,15 @@ export function ThemeProvider({
       if (event.key !== THEME_STORAGE_KEY) return
       setThemeState(isThemeValue(event.newValue) ? event.newValue : defaultTheme)
     }
-    window.addEventListener("storage", onStorage)
-    return () => window.removeEventListener("storage", onStorage)
+    const offStorageChange = onStorageChange(onStorage)
+    return offStorageChange
   }, [defaultTheme])
 
   const setTheme = React.useCallback((next: string) => {
     if (!isThemeValue(next)) return
     setThemeState(next)
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, next)
+      writeRaw(THEME_STORAGE_KEY, next)
     } catch {
       // 存储访问受限时仅内存生效
     }

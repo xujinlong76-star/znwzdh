@@ -15,6 +15,7 @@ import dynamic from 'next/dynamic'
 import { History, Loader2, Zap, ArrowUp, Bot, Clock, Code2, Compass, Download, FileJson, Fingerprint, Flame, Hash, HeartPulse, KeyRound, Layers, LayoutGrid, Link2, MessageCircleQuestion, Palette, PlusCircle, Radar, Radio, Settings, ShieldCheck, Sparkles, Star, Store, Tag, Video } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { healSiteWayback } from '@/lib/navhub-api/ecosystem'
+import { readRaw } from '@/lib/browser-storage'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { safeWindowOpen } from '@/lib/safe-url'
 import { preferredScrollBehavior } from '@/lib/motion'
@@ -701,7 +702,7 @@ export function buildSpotlightSystemCommands(
         window.dispatchEvent(new CustomEvent('toggle-fluid-glass'))
         let isNow = false
         try {
-          isNow = localStorage.getItem('navhub_fluid_glass_enabled') === 'true'
+          isNow = readRaw('navhub_fluid_glass_enabled') === 'true'
         } catch {
           // 存储访问受限
         }

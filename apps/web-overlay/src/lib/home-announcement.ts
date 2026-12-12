@@ -1,4 +1,6 @@
 'use client'
+import { readRaw, removeRaw, writeRaw } from './browser-storage'
+
 
 /**
  * 首页运营通告条的显隐状态（2026-11-21 首屏重构要求 2）。
@@ -24,7 +26,7 @@ export const ANNOUNCEMENT_CHANGE_EVENT = 'navhub:announcement-change'
 // 读首页公告状态：只认 shown/dismissed，其余一律回 auto，存储异常也回 auto
 export function readAnnouncementState(): AnnouncementState {
   try {
-    const raw = window.localStorage.getItem(ANNOUNCEMENT_STORAGE_KEY)
+    const raw = readRaw(ANNOUNCEMENT_STORAGE_KEY)
     if (raw === 'shown' || raw === 'dismissed') return raw
     return 'auto'
   } catch {
@@ -38,8 +40,8 @@ export function readAnnouncementState(): AnnouncementState {
  */
 export function writeAnnouncementState(state: AnnouncementState): void {
   try {
-    if (state === 'auto') window.localStorage.removeItem(ANNOUNCEMENT_STORAGE_KEY)
-    else window.localStorage.setItem(ANNOUNCEMENT_STORAGE_KEY, state)
+    if (state === 'auto') removeRaw(ANNOUNCEMENT_STORAGE_KEY)
+    else writeRaw(ANNOUNCEMENT_STORAGE_KEY, state)
   } catch {
     // 隐私模式等写失败只影响「下次还问」，不影响本次显隐
   }

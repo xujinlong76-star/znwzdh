@@ -19,6 +19,7 @@
  */
 import { useEffect, useState } from 'react'
 import { getIdentity } from '@/lib/identity'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface IdentityReadyState {
   /** 当前身份（登录 userId 或 anon-*）；SSR/读取失败时为 null */
@@ -86,7 +87,7 @@ export function useIdentityReady(timeoutMs = 3000): IdentityReadyState {
     window.addEventListener('navhub_identity_ready', onReady)
     window.addEventListener('navhub_identity_changed', onChanged)
     window.addEventListener('navhub_identity_merged', onChanged)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     timer = setTimeout(() => settle(), timeoutMs)
 
     return () => {
@@ -94,7 +95,7 @@ export function useIdentityReady(timeoutMs = 3000): IdentityReadyState {
       window.removeEventListener('navhub_identity_ready', onReady)
       window.removeEventListener('navhub_identity_changed', onChanged)
       window.removeEventListener('navhub_identity_merged', onChanged)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [timeoutMs])
 

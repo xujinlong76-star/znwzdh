@@ -31,6 +31,7 @@ import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
+import { prepaintRead } from '@/lib/browser-storage'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -243,7 +244,7 @@ export default async function RootLayout({
 
                 // 首屏防闪烁（Anti-FOUC）：在 React Hydration 之前同步读取已删减的模块/分类掩码并挂载到 <html>
                 try {
-                  var prunedRaw = window.localStorage.getItem('nav_pruned_ids');
+                  var prunedRaw = ${prepaintRead('nav_pruned_ids')};
                   if (prunedRaw) {
                     var pruned = JSON.parse(prunedRaw);
                     if (Array.isArray(pruned) && pruned.length > 0) {

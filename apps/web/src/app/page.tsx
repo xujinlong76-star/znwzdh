@@ -90,7 +90,7 @@ async function loadHomeData() {
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
-  // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
+  // 校验不过时 loadNavigationCatalog 自动回落整包读，永不比现状差；degraded 只在整包读回退构建期基线时才置 true（活数据不挂横幅）。
   // 回滚位：NAVHUB_NAVIGATION_READ_MODE=doc。
   // 分片缺根修复：中枢库种子只在建库时跑，权威树后加的根（如短剧）不会自动
   // 进库、分片里也没有，侧边栏与首页目录会缺它；repairCatalogWithDoc 只在
@@ -184,11 +184,12 @@ function homeCardsPerGroup(): number {
 }
 
 /**
- * 首页首屏服务端渲染的分类数上限（默认 4 个主分类，其余水合后即时呈现）。
+ * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余水合后即时呈现；
+ * 2026-12-12 首页 resume 响应截断在 1.5MiB、完整 1.72MB，4→3 瘦身留余量）。
  * 超出的分类在客户端水合后即时挂载，控制 SSR HTML 体积在 4MB 预算哨兵以内。
  * 环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
  */
-const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 4;
+const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;
 
 // 读环境变量定首页首屏 SSR 分类数，非法值回默认。
 function homeInitialSsrCategories(): number {

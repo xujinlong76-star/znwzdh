@@ -289,13 +289,18 @@ export default async function RootLayout({
 
   return (
     <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
-      <head>
+      <body suppressHydrationWarning>
+        {/* 2026-12-12 首页截断事故：根布局手写 head 元素是 cacheComponents 下
+            PPR resume 槽位错位（期望 resume body 却渲染 head）的已知触发面，
+            回落客户端渲染会丢弃流式 SSR、响应截断/500。预绘脚本改放 body 首部
+            同步执行：仍在任何内容解析/绘制前跑完，顺序与 CSP 哈希不变；
+            link 由 React hoist 到框架生成的 head。守卫 test/resume-shell-guard。 */}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
-            脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
+            脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts） */}
         <script id="theme-prepaint" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。
-            必须排在 head 最前，样式表之前。 */}
+            必须排在 body 最前、内容之前。 */}
         <script id="density-prepaint" dangerouslySetInnerHTML={{ __html: DENSITY_PREPAINT_SCRIPT }} />
         {/* 水合前把用户存的字号档位写进 <html> font-size：与密度同理，防大字用户首屏闪烁重排 */}
         <script id="font-size-prepaint" dangerouslySetInnerHTML={{ __html: FONT_SIZE_PREPAINT_SCRIPT }} />
@@ -312,8 +317,6 @@ export default async function RootLayout({
             多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
             GA 脚本本体在 CspNonceScripts（动态洞）里下发。 */}
         {gaId ? <link rel="preconnect" href="https://www.googletagmanager.com" /> : null}
-      </head>
-      <body suppressHydrationWarning>
         {/* WCAG 2.4.1 Bypass Blocks：键盘与读屏用户不必逐个 Tab 穿过整条导航才能到主体内容。
             锚点 #main-content 由各页面的主内容地标提供（Container as="main" 或页面自带的 <main>），
             样式在 styles/skip-link.css —— 默认不可见，聚焦后出现在左上角。 */}

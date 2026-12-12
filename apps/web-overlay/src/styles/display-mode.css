@@ -21,8 +21,8 @@
 /* --nh-* 别名层：只转发现有语义变量。缩略图与质感规则消费别名，改主题
    只改 globals.css 里的语义变量，别名自动跟随。 */
 :root {
-  --nh-card: var(--card);
-  --nh-primary: var(--primary);
+  --nh-card: hsl(var(--card));
+  --nh-primary: hsl(var(--primary));
   --nh-muted: var(--muted);
   --nh-border: var(--border);
   --nh-foreground: var(--foreground);

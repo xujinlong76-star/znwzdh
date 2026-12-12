@@ -47,8 +47,8 @@ export function NavigationSidebar({
       </nav>
 
       <div className={cn(
-        "fixed inset-0 z-50 lg:hidden",
-        isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        "fixed inset-0 z-50 transition-[opacity,visibility] lg:hidden",
+        isSidebarOpen ? "opacity-100" : "invisible opacity-0 pointer-events-none"
       )}>
         <div
           {...scrimProps}

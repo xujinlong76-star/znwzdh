@@ -404,7 +404,7 @@ export function synthesizeRestTool(
   // 跳到别的主机即拦截；调用方可显式扩白名单。
   let specHost = "";
   try {
-    specHost = new URL(spec.url.replace(/\{[^}]*\}/g, "x")).hostname;
+    specHost = new URL(spec.url.replace(/\{[^}]{0,100}\}/g, "x")).hostname;
   } catch {
     specHost = "";
   }

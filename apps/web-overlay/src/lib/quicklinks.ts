@@ -10,8 +10,9 @@
  *    禁用 `encodeURI`（v1 只有单个 `{q}`，不做多参数）。
  *  - 安全闸是创建时 + 打开时双重：创建时 `validateQuicklink` 全量校验，
  *    打开时 `resolveQuicklinkUrl` 再过一次 `safeHref` / `isSafeHttpUrl`。
- *  - 云端同步不带模板（FavoriteSyncOp 与服务端 zod 只有
- *    siteId/folderId/note/tags）：v1 本地 only，换设备会丢模板。
+ *  - 模板随收藏云端同步（favorites.quick_prefix/template_url 成对落库，
+ *    服务端 validateQuicklinkPair 与本文件同口径校验）：换设备登录后
+ *    quicklink 跟收藏一起回来，不再丢模板。
  */
 
 import { isSafeHttpUrl, safeHref } from './safe-url'

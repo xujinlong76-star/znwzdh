@@ -86,6 +86,7 @@ export type HubPluginInstalledItem = InstalledPluginsResponse['items'][number]
 export async function fetchPlugins(
   params: { kind?: string; q?: string; sort?: string; featured?: boolean; ownerKey?: string; starred?: boolean; limit?: number; offset?: number } = {},
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<HubPluginsResponse> {
   const sp = new URLSearchParams()
   if (params.kind) sp.set('kind', params.kind)
@@ -104,8 +105,9 @@ export async function fetchPlugins(
   const effectiveIdentity = typeof window !== 'undefined' ? getIdentity() : ''
   return degrade<HubPluginsResponse>(
     { items: [], total: 0, limit: params.limit ?? 24, offset: params.offset ?? 0 },
-    () => getJson<HubPluginsResponse>(path, undefined, effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined),
+    () => getJson<HubPluginsResponse>(path, signal, effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined),
     onDegraded,
+    signal,
   )
 }
 

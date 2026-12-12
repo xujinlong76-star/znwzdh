@@ -321,11 +321,11 @@ export function EcosystemGraph() {
    * 兜底（dataSource='sample'，角标明示）。
    */
   useEffect(() => {
-    let cancelled = false
-    fetch('/api/home/navigation')
+    const ctrl = new AbortController()
+    fetch('/api/home/navigation', { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         if (!data) {
           setLiveTotal(0)
           setDataSource('sample')
@@ -380,13 +380,13 @@ export function EcosystemGraph() {
       })
       .catch(() => {
         // 拉不到数据：保留内置静态图谱保证可视化不空白，但把「示例数据」如实标注出来
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setLiveTotal(0)
           setDataSource('sample')
         }
       })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [categoryParam])
 

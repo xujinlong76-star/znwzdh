@@ -26,6 +26,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
+import { useActionAbortSignal } from '@/lib/use-abort-signal'
 import Link from 'next/link'
 import { getApiToken, hubUrl } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
@@ -74,7 +75,7 @@ class CompareFetchError extends Error {
 
 // 拉取 2–4 个站点的对比数据（收藏/公开双模式）：401/404/400 透出服务端人话错误，其余按状态码兜底
 async function fetchCompareItems(
-  siteIds: string[],
+  siteIds: string[], signal?: AbortSignal,
 ): Promise<{ items: ComparisonItem[]; mode: CompareMode }> {
   const token = getApiToken()
   const res = await fetch(
@@ -83,7 +84,7 @@ async function fetchCompareItems(
       headers: {
         Accept: 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      }, signal,
     },
   )
   if (!res.ok) {
@@ -113,13 +114,13 @@ async function fetchCompareItems(
 }
 
 // 拉取某站点的验证状态；请求失败或响应非法时返回 null，不抛错
-async function fetchVerifyStatus(siteId: string): Promise<VerifyStatusResult | null> {
+async function fetchVerifyStatus(siteId: string, signal?: AbortSignal): Promise<VerifyStatusResult | null> {
   const token = getApiToken()
   const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/verify'), {
     headers: {
       Accept: 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    }, signal,
   })
   if (!res.ok) return null
   const data: unknown = await res.json().catch(() => {
@@ -198,6 +199,8 @@ export function CompareView({
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
+  // 动作请求（验证轮询/价格保存/抓取）统一挂取消句柄：卸载即掐断，各 setState 先判 aborted
+  const actionSignal = useActionAbortSignal()
   // 刷新验证（P2-1）：逐站 loading / 结果文案 / robots 禁抓本机记忆
   const [verifyingIds, setVerifyingIds] = useState<Record<string, boolean>>({})
   const [verifyMessages, setVerifyMessages] = useState<Record<string, string>>({})
@@ -206,13 +209,7 @@ export function CompareView({
   // 价格数值（P2-2）：内联编辑表单 + 抓取候选 + robots 禁抓本机记忆
   const [priceRobotsBlockedIds, setPriceRobotsBlockedIds] = useState<string[]>([])
   const [editingPriceSiteId, setEditingPriceSiteId] = useState<string | null>(null)
-  const [priceForm, setPriceForm] = useState({
-    amount: '',
-    currency: 'CNY',
-    period: 'month',
-    freeTierLimit: '',
-    sourceUrl: '',
-  })
+  const [priceForm, setPriceForm] = useState({ amount: '', currency: 'CNY', period: 'month', freeTierLimit: '', sourceUrl: '' })
   // 抓取确认凭证（P2-2 NIT 2）：点选候选时带上的服务端一次性凭证；
   // 写库来源只由它决定——客户端自称的 sourceType 后端一律不认，
   // 无凭证的提交按手工填写写库。凭证单次使用，保存成功后即清空。
@@ -222,10 +219,7 @@ export function CompareView({
   const [scrapingPriceIds, setScrapingPriceIds] = useState<Record<string, boolean>>({})
   const [priceCandidates, setPriceCandidates] = useState<Record<string, PriceScrapeCandidate[]>>({})
 
-  useEffect(() => {
-    setRobotsBlockedIds(readRobotsDisallowedSiteIds())
-    setPriceRobotsBlockedIds(readPriceRobotsDisallowedSiteIds())
-  }, [])
+  useEffect(() => { setRobotsBlockedIds(readRobotsDisallowedSiteIds()); setPriceRobotsBlockedIds(readPriceRobotsDisallowedSiteIds()) }, [])
 
   // 分流结论：场景 + 被选站点 + 依据格子（全部只取对照表内的值）
   const [scenario, setScenario] = useState<CompareScenarioKey>('budget')
@@ -239,12 +233,12 @@ export function CompareView({
   }, [])
 
   useEffect(() => {
-    let cancelled = false
+    const ctrl = new AbortController()
     setItems(null)
     setError(null)
-    void fetchCompareItems(siteIds)
+    void fetchCompareItems(siteIds, ctrl.signal)
       .then(({ items: loaded, mode: loadedMode }) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         if (loaded.length === 0) {
           setError('对照接口没有返回任何站点，请重新勾选 2–4 个站点。')
           return
@@ -255,14 +249,12 @@ export function CompareView({
         setChosenSiteId((prev) => (prev && loaded.some((item) => item.siteId === prev) ? prev : loaded[0]?.siteId ?? ''))
       })
       .catch((err: unknown) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         // 只有服务端诚实错误（CompareFetchError）才透出原文；其余一律映射
         // 为中文网络错误，不把 `Failed to fetch` 之类英文贴给用户。
         setError(err instanceof CompareFetchError ? err.message : '网络出了问题，请检查连接后重试。')
       })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [siteIds.join(','), reloadToken])
 
   const siteTitles = useMemo(() => {
@@ -342,6 +334,7 @@ export function CompareView({
     }
     setVerifyingIds((prev) => ({ ...prev, [siteId]: true }))
     setVerifyMessages((prev) => ({ ...prev, [siteId]: '' }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/verify'), {
@@ -349,7 +342,7 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
       })
       if (!res.ok) {
         let message = '验证触发失败，请稍后再试。'
@@ -380,14 +373,15 @@ export function CompareView({
       // 轮询后台任务状态：done 或 robots_disallowed 即停，最多约 10 秒。
       let finalStatus: VerifyStatusResult | null = null
       const deadline = Date.now() + 10_000
-      while (Date.now() < deadline) {
+      while (Date.now() < deadline && !signal.aborted) {
         await sleep(1000)
-        const current = await fetchVerifyStatus(siteId)
+        const current = await fetchVerifyStatus(siteId, signal)
         if (current && (current.status === 'done' || current.status === 'robots_disallowed')) {
           finalStatus = current
           break
         }
       }
+      if (signal.aborted) return
       if (finalStatus?.status === 'robots_disallowed' || finalStatus?.robots_disallowed) {
         setRobotsBlockedIds(rememberRobotsDisallowedSiteId(siteId))
         setVerifyMessages((prev) => ({
@@ -397,7 +391,8 @@ export function CompareView({
         return
       }
       // 回填：重拉对照表，maintenance 格的来源与日期随健康字段同步更新。
-      const reloaded = await fetchCompareItems(siteIds)
+      const reloaded = await fetchCompareItems(siteIds, signal)
+      if (signal.aborted) return
       setItems(reloaded.items)
       setMode(reloaded.mode)
       if (!finalStatus) {
@@ -414,9 +409,9 @@ export function CompareView({
         [siteId]: verifyOutcomeMessage(kind) + (date ? `上次验证于 ${date}。` : ''),
       }))
     } catch {
-      setVerifyMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，验证没有完成，请稍后再试。' }))
+      if (!signal.aborted) setVerifyMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，验证没有完成，请稍后再试。' }))
     } finally {
-      setVerifyingIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setVerifyingIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
@@ -461,6 +456,7 @@ export function CompareView({
       return
     }
     setSavingPriceIds((prev) => ({ ...prev, [siteId]: true }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/price'), {
@@ -469,7 +465,7 @@ export function CompareView({
           Accept: 'application/json',
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
         body: JSON.stringify({
           amountMinor,
           currency: priceForm.currency,
@@ -494,8 +490,8 @@ export function CompareView({
         setPriceMessages((prev) => ({ ...prev, [siteId]: message }))
         return
       }
-      // 回填：重拉对照表，价格格的值与核实日期同步更新。
-      const reloaded = await fetchCompareItems(siteIds)
+      // 回填：重拉对照表，价格格的值与核实日期同步更新（取消时 fetch 抛错走 catch 守卫）
+      const reloaded = await fetchCompareItems(siteIds, signal)
       setItems(reloaded.items)
       setMode(reloaded.mode)
       setEditingPriceSiteId(null)
@@ -504,9 +500,9 @@ export function CompareView({
       setPriceCandidates((prev) => ({ ...prev, [siteId]: [] }))
       setPriceMessages((prev) => ({ ...prev, [siteId]: '价格已保存，核实日期记为此刻。' }))
     } catch {
-      setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有保存，请稍后再试。' }))
+      if (!signal.aborted) setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有保存，请稍后再试。' }))
     } finally {
-      setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
@@ -515,6 +511,7 @@ export function CompareView({
     const siteId = item.siteId
     if (savingPriceIds[siteId]) return
     setSavingPriceIds((prev) => ({ ...prev, [siteId]: true }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/price'), {
@@ -522,22 +519,22 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
       })
       if (!res.ok) {
         setPriceMessages((prev) => ({ ...prev, [siteId]: '价格删除失败，请稍后再试。' }))
         return
       }
-      const reloaded = await fetchCompareItems(siteIds)
+      const reloaded = await fetchCompareItems(siteIds, signal)
       setItems(reloaded.items)
       setMode(reloaded.mode)
       setEditingPriceSiteId(null)
       setPriceCandidates((prev) => ({ ...prev, [siteId]: [] }))
       setPriceMessages((prev) => ({ ...prev, [siteId]: '已删除该站的价格记录。' }))
     } catch {
-      setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有删除，请稍后再试。' }))
+      if (!signal.aborted) setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有删除，请稍后再试。' }))
     } finally {
-      setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
@@ -555,6 +552,7 @@ export function CompareView({
     }
     setScrapingPriceIds((prev) => ({ ...prev, [siteId]: true }))
     setPriceMessages((prev) => ({ ...prev, [siteId]: '' }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/price/scrape'), {
@@ -562,7 +560,7 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
       })
       if (!res.ok) {
         let message = '抓取失败，请稍后再试。'
@@ -602,9 +600,9 @@ export function CompareView({
               : '请点选一条候选确认后写入，抓取本身不写库。',
       }))
     } catch {
-      setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，抓取没有完成，请稍后再试。' }))
+      if (!signal.aborted) setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，抓取没有完成，请稍后再试。' }))
     } finally {
-      setScrapingPriceIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setScrapingPriceIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 

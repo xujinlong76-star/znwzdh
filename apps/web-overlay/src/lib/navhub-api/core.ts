@@ -36,11 +36,18 @@ export function hubUrl(path: string): string {
 
 
 export function readSignal(signal?: AbortSignal): AbortSignal | undefined {
-  if (signal) return signal
-  // 老浏览器没有 AbortSignal.timeout 时不强行制造超时（保持旧行为，而不是直接抛错）
-  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-    ? AbortSignal.timeout(READ_TIMEOUT_MS)
-    : undefined
+  const hasTimeout = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+  if (!signal) {
+    // 老浏览器没有 AbortSignal.timeout 时不强行制造超时（保持旧行为，而不是直接抛错）
+    return hasTimeout ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined
+  }
+  // 调用方信号（组件卸载/参数切换）与读超时合并：任一路触发都掐断请求。
+  // 此前有调用方信号时直接用它、丢掉 30s 超时——垂直页接 AbortController 后
+  // 若沿用旧口径，中枢「连上不回包」会让页面永远转圈，故合并而非二选一。
+  if (hasTimeout && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([signal, AbortSignal.timeout(READ_TIMEOUT_MS)])
+  }
+  return signal
 }
 
 /**
@@ -289,11 +296,14 @@ export function notifyDegraded(onDegraded: DegradedHandler | undefined, error: u
  * （真实缺陷，见 lib/degrade.ts 顶部注释）。回调把失败事实交回给调用方，
  * 由调用方决定展示降级提示；不传回调时行为与以前完全一致。
  */
-export async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?: DegradedHandler): Promise<T> {
+export async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<T> {
   try {
     return await run()
   } catch (error) {
-    notifyDegraded(onDegraded, error)
+    // 调用方主动取消（卸载/参数切换）不是故障：静默回兜底，不触发降级提示，
+    // 否则每次快速切页都会闪一条「请求被中断」。超时一路（signal 未 aborted）
+    // 仍按真失败走降级回调。
+    if (!signal?.aborted) notifyDegraded(onDegraded, error)
     return fallback
   }
 }

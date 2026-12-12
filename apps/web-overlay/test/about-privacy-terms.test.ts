@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import AboutPage from "../src/app/about/page";
+import PrivacyPage from "../src/app/privacy/page";
+import TermsPage from "../src/app/terms/page";
+import { Footer } from "../src/components/footer";
+
+/**
+ * 关于/隐私/条款三页渲染守卫（2026-12-12 手机端实测发现本站无此三页后补建）：
+ * 三页可直渲、标题与关键口径在 HTML 里；页脚含三页链接。
+ */
+describe("关于/隐私/条款三页", () => {
+  it("关于页：定位与主要入口", () => {
+    const html = renderToString(createElement(AboutPage));
+    expect(html).toContain("关于山羊胡");
+    expect(html).toContain('href="/category"');
+    expect(html).toContain('href="/me/feedback"');
+  });
+
+  it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {
+    const html = renderToString(createElement(PrivacyPage));
+    expect(html).toContain("隐私政策");
+    expect(html).toContain("端到端加密");
+    expect(html).toContain("localStorage");
+    expect(html).toContain("遥测开关");
+  });
+
+  it("条款页：服务内容/账号/投稿口径", () => {
+    const html = renderToString(createElement(TermsPage));
+    expect(html).toContain("服务条款");
+    expect(html).toContain("第三方网站");
+    expect(html).toContain('href="/privacy"');
+  });
+
+  it("页脚含关于/隐私政策/服务条款链接", () => {
+    const html = renderToString(createElement(Footer));
+    expect(html).toContain('href="/about"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('href="/terms"');
+  });
+});

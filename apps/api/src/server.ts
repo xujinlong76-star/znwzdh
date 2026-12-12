@@ -780,10 +780,22 @@ export async function buildServer(ctx: AppContext) {
         } catch {
           loopback = false;
         }
+        // 与 better-auth trustedOrigins 同口径（auth-better.ts trustedAuthOrigins）：
+        // publicUrl 自身 origin 一并受信。只认 CORS 白名单时，部署方配了
+        // NAVHUB_PUBLIC_URL 却漏配 NAVHUB_CORS_ORIGINS 会把公网浏览器登录
+        // 全判 403（2026-12-11 58q8 公网登录事故），而 publicUrl 本就是
+        // 「本站 Web 源」的权威声明，不该再要求第二处重复登记。
+        let publicOrigin = "";
+        try {
+          publicOrigin = new URL(ctx.config.publicUrl).origin;
+        } catch {
+          publicOrigin = "";
+        }
         const allowed =
           loopback ||
           ctx.config.corsOrigins.includes("*") ||
-          ctx.config.corsOrigins.includes(origin);
+          ctx.config.corsOrigins.includes(origin) ||
+          (publicOrigin !== "" && origin === publicOrigin);
         if (!allowed) {
           return reply.code(403).send({ error: "Origin 不在允许列表中" });
         }

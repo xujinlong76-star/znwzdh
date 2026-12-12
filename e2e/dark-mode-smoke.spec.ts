@@ -34,7 +34,13 @@ test('暗色模式真实生效：概览与插件页背景均为暗色', async ({
   // CI 慢机 hydration 窗口曾短暂出现第二份同 label 的 section（其中一份 hidden），
   // 宽泛选择器会先撞上隐藏副本、再因两份命中被 strict 模式判红（run 27e95d8 偶发）。
   // 锚到主内容区且只认可见节点：若真有两份「可见」地标，strict 违规仍会如实报红。
-  const statsGrid = page.locator('main#main-content section[aria-label="用户数据概览"]:visible');
+  // 概览 ready 有两套 UI（OverviewPage / 回落 MeView，见 user-center-authed.spec.ts
+  // 同款说明）：MeView 认 StatsGrid 地标，OverviewPage 认「成长与任务」卡标题，
+  // 任一可见即概览已 ready，亮度断言的等待语义不变。
+  const statsGrid = page
+    .locator('main#main-content section[aria-label="用户数据概览"]:visible')
+    .or(page.getByRole('heading', { name: '成长与任务' }))
+    .first();
 
   // 概览页
   await page.goto('/me', { waitUntil: 'domcontentloaded' });

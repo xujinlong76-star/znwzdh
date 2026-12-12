@@ -334,6 +334,22 @@ const nextConfig = {
         destination: "/me/settings",
         permanent: true,
       },
+      {
+        // 用户中心旧路径别名：收藏的权威路由是 /favorites
+        // （src/config/userCenterNav.ts 单一数据源），/me/favorites
+        // 从未建页，直达在旧部署上回纯文本 500（2026-12-12 手机端复测）。
+        // 配置层永久跳转到权威路由；渲染前执行，不受流式竞态影响。
+        source: "/me/favorites",
+        destination: "/favorites",
+        permanent: true,
+      },
+      {
+        // /me/preferences 同理跳权威设置面 /me/settings（/preferences
+        // 本身已按上方双设置面合并重定向到 /me/settings，不绕一跳）。
+        source: "/me/preferences",
+        destination: "/me/settings",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

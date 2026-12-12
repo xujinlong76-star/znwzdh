@@ -266,6 +266,11 @@ for (const rel of [
   "src/components/dynamic-metadata.tsx",
   "src/app/middleware.ts",
   "src/components/admin/user-nav.tsx",
+  // D-03（2026-12-11 全站深扫）同批漏登记、2026-12-12 PR #636 CI 实锤：
+  // /api/home/site 无消费方已删 overlay 影子，但上游同名路由带
+  // runtime='edge' 段配置，与 cacheComponents 不兼容，vendor 复活后
+  // next build 直接失败（DIY E2E / ISR 抽查双红根因）。修剪防复活。
+  "src/app/api/home/site/route.ts",
   // M3（2026-12-11 全站深扫）：video-offline-storage 是与统一离线清单
   // 并存的第二存储（仅元数据包+无消费方的加密分块 API），已删除并迁移
   // 旧包进 offline-video-cache，修剪防复活。

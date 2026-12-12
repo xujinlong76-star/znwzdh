@@ -147,18 +147,29 @@ describe("A-03 v2：proxy 存在性闸接线", () => {
   const proxy = stripComments(overlayFile("src/proxy.ts"));
 
   it("matcher 覆盖全部公开详情路径", () => {
-    for (const pattern of [
-      "/site/:path*",
-      "/category/:path*",
-      "/sites/:path*",
-      "/collections/:path*",
-      "/marketplace/:path*",
-      "/pub/:path*",
-      "/scenes/:path*",
-      "/tags/:path*",
-      "/videos/v/:path*",
+    // main 的 CSP nonce 路线把 matcher 扩成全文档宽匹配（负向排除
+    // api/静态产物），详情路径由宽匹配覆盖——守卫改按行为断言：
+    // 提取 matcher 正则，逐条详情路径必须命中、排除项必须不命中。
+    const m = proxy.match(/matcher:\s*\[\s*'([^']+)'/);
+    expect(m, "proxy 应声明 matcher").not.toBeNull();
+    const re = new RegExp(`^${m![1]}$`);
+    for (const path of [
+      "/",
+      "/admin",
+      "/site/abc",
+      "/category/ai-chat",
+      "/sites/p/0",
+      "/collections/demo",
+      "/marketplace/demo",
+      "/pub/demo",
+      "/scenes/demo",
+      "/tags/demo",
+      "/videos/v/demo",
     ]) {
-      expect(proxy, `matcher 应含 ${pattern}`).toContain(pattern);
+      expect(re.test(path), `matcher 应覆盖 ${path}`).toBe(true);
+    }
+    for (const path of ["/api/health", "/_next/static/chunk.js", "/favicon.ico", "/sw.js"]) {
+      expect(re.test(path), `matcher 应排除 ${path}`).toBe(false);
     }
   });
 

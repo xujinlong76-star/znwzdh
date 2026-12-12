@@ -498,13 +498,14 @@ describe('preset-staging：暂存/窥视/消费一次', () => {
 })
 
 describe('theme-runtime：注入白名单、持久化、深色暂停、重置干净', () => {
+  // 颜色 token 须为 HSL 三元组（fullscan-1211 isValidThemeTokenValue 校验），'pink' 类命名色会被拒。
   it('set→get 往返；只注入白名单变量；reset 清变量与存储', () => {
     const storage = memoryStorage()
     installFakeWindow(storage)
     const { props, attrs } = installFakeDocument()
     expect(getActiveTheme()).toBeNull()
-    setActiveTheme({ slug: 'sakura', name: '樱花', tokens: { '--primary': ' pink ', '--evil': 'x' }, accent: 'rose' as never })
-    expect(props.get('--primary')).toBe('pink')
+    setActiveTheme({ slug: 'sakura', name: '樱花', tokens: { '--primary': ' 330 80% 60% ', '--evil': 'x' }, accent: 'rose' as never })
+    expect(props.get('--primary')).toBe('330 80% 60%')
     expect(props.has('--evil')).toBe(false)
     expect(attrs.get('data-accent')).toBe('rose')
     const active = getActiveTheme()
@@ -523,12 +524,12 @@ describe('theme-runtime：注入白名单、持久化、深色暂停、重置干
     const { root, props, attrs, classes } = installFakeDocument()
     classes.add('dark')
     expect(isDarkMode()).toBe(true)
-    applyThemeTokens({ '--primary': 'pink' }, 'rose' as never)
+    applyThemeTokens({ '--primary': '330 80% 60%' }, 'rose' as never)
     expect(props.has('--primary')).toBe(false)
     expect(attrs.get('data-accent')).toBe('rose')
     classes.delete('dark')
-    applyThemeTokens({ '--primary': 'pink' })
-    expect(props.get('--primary')).toBe('pink')
+    applyThemeTokens({ '--primary': '330 80% 60%' })
+    expect(props.get('--primary')).toBe('330 80% 60%')
     suspendThemeTokens()
     expect(props.has('--primary')).toBe(false)
     expect(attrs.get('data-accent')).toBe('rose')

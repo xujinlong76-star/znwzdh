@@ -116,12 +116,8 @@ import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
-import {
-  clearCloudFavorites,
-  searchSites,
-  updateFavoriteMeta,
-  type HubFavoriteFolder,
-} from '@/lib/navhub-api'
+import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
+import { searchSites } from '@/lib/navhub-api/search'
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,
@@ -152,6 +148,8 @@ import {
 import { pruneSelected } from '@/lib/selection'
 import { buildCompareHref } from '@/lib/compare'
 import dynamic from 'next/dynamic'
+import { onStorageChange, readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 // 两个面板都只在用户点开时才需要：金库导入/导出、插件包导出向导。
 // 静态引入会把它们连同依赖拉进 /favorites 的首屏 chunk（首屏预算已超 5 KB）。
@@ -190,7 +188,7 @@ const LOCAL_FOLDERS_KEY = LOCAL_FOLDERS_STORAGE_KEY
 // 读本地存储里的收藏文件夹，损坏返回空数组
 function readLocalFolders(): LocalFolder[] {
   try {
-    return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_KEY))
+    return parseLocalFolders(readRaw(LOCAL_FOLDERS_KEY))
   } catch {
     return []
   }
@@ -199,7 +197,7 @@ function readLocalFolders(): LocalFolder[] {
 // 写本地存储里的收藏文件夹，写失败不影响收藏本身
 function writeLocalFolders(folders: LocalFolder[]): void {
   try {
-    window.localStorage.setItem(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
+    writeRaw(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
   } catch {
     // 写不进去只丢分组能力，不影响收藏本身
   }
@@ -303,10 +301,10 @@ export default function FavoritesPage() {
     const refresh = () => setShelvedCount(readShelvedFavorites().length)
     refresh()
     window.addEventListener('navhub_shelved_updated', refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener('navhub_shelved_updated', refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
   // 冬眠收藏：手动冬眠集合（本机键）+ 冬眠区折叠态；订阅手动集合变更事件刷新。
@@ -321,10 +319,10 @@ export default function FavoritesPage() {
     const refresh = () => setManualHibernated(readManualHibernated())
     refresh()
     window.addEventListener(HIBERNATION_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener(HIBERNATION_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
   // 「好久没打开」的徽标与横幅：本机离线最近访问 + 登录用户的云端 visits
@@ -1282,8 +1280,8 @@ export default function FavoritesPage() {
   /** 首次导入/首次加密备份的克制成功提示（成长事件由 useFavorites 落库链路统一记账）。 */
   const celebrateFirstMilestone = (key: string, message: string) => {
     try {
-      if (window.localStorage.getItem(key)) return
-      window.localStorage.setItem(key, '1')
+      if (readRaw(key)) return
+      writeRaw(key, '1')
     } catch {
       // 存不了就每次提示——比静默漏掉里程碑更好
     }

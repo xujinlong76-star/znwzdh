@@ -68,6 +68,8 @@ import {
   seasonCalendar,
   todayKey,
 } from './growth-lazy'
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 export {
   AI_CHAT_USED_EVENT,
@@ -2512,8 +2514,8 @@ function emitSettleEvents(events: SettleEvent[]): void {
 export function saveGrowthProfile(profile: GrowthProfile): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(GROWTH_STORAGE_KEY, JSON.stringify(profile))
-    window.localStorage.setItem(GROWTH_SUMMARY_KEY, JSON.stringify(growthSummary(profile)))
+    writeRaw(GROWTH_STORAGE_KEY, JSON.stringify(profile))
+    writeRaw(GROWTH_SUMMARY_KEY, JSON.stringify(growthSummary(profile)))
     window.dispatchEvent(new CustomEvent(GROWTH_UPDATED_EVENT))
   } catch {
     /* 隐私模式/配额满：静默降级，成长是增强不是主链路 */
@@ -2527,11 +2529,11 @@ export function saveGrowthProfile(profile: GrowthProfile): void {
 export function loadGrowthProfile(): GrowthProfile {
   if (typeof window === 'undefined') return emptyProfile()
   try {
-    const raw = window.localStorage.getItem(GROWTH_STORAGE_KEY)
+    const raw = readRaw(GROWTH_STORAGE_KEY)
     // 迁移第一步：v1 原始档案先原样备份（已有备份不覆盖，保留最早版本），再解析迁移
-    if (isV1Raw(raw) && raw && !window.localStorage.getItem(GROWTH_BACKUP_KEY)) {
+    if (isV1Raw(raw) && raw && !readRaw(GROWTH_BACKUP_KEY)) {
       try {
-        window.localStorage.setItem(GROWTH_BACKUP_KEY, raw)
+        writeRawOrThrow(GROWTH_BACKUP_KEY, raw)
       } catch {
         /* 备份失败不阻塞迁移 */
       }
@@ -2543,9 +2545,9 @@ export function loadGrowthProfile(): GrowthProfile {
       emitSettleEvents(events)
     } else {
       // 即使档案无变化也保证摘要键存在（挂件依赖）
-      if (!window.localStorage.getItem(GROWTH_SUMMARY_KEY)) {
+      if (!readRaw(GROWTH_SUMMARY_KEY)) {
         try {
-          window.localStorage.setItem(GROWTH_SUMMARY_KEY, JSON.stringify(growthSummary(profile)))
+          writeRawOrThrow(GROWTH_SUMMARY_KEY, JSON.stringify(growthSummary(profile)))
         } catch {
           /* 同上 */
         }

@@ -26,12 +26,15 @@
  *     vitest.config.ts），不进结果；改动 overlay 测试由选测器映射到 apps/web/test 镜像。
  *   - 解析不了/读不了的文件跳过，不抛错——选测器必须永远能给出一个结果。
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   dirnameOf,
   escapeRegExp,
   extractSpecifiers,
+  extractSpecifiersFromCode,
   isRepoRelativePath,
   joinedPathLiterals,
   normalizePath,
@@ -115,7 +118,8 @@ export function graphVisibleFiles(files) {
  * 图侧不需要「这次是读还是写」，所以把 before 丢掉只留路径。
  */
 function joinedLiteralDeps(text) {
-  return new Set(joinedPathLiterals(text).map(({ path }) => path));
+  // 图侧不用 before（读/写判定是提交原子性的事），跳过每命中一份的前缀拷贝
+  return new Set(joinedPathLiterals(text, { withBefore: false }).map(({ path }) => path));
 }
 
 /** apps/web/src ↔ apps/web-overlay/src 视为同一节点（镜像） */
@@ -222,13 +226,126 @@ export function pathLiteralDeps(text) {
 }
 
 /**
+ * 图的磁盘缓存：同一棵树在同一台机器上会被反复建图——CI 覆盖率作业里
+ * 测试进程内建一次、CLI 子进程再建三次（2026-12-11 #591：满载时第一次
+ * 子进程建图撞过 120 秒超时被杀，阈值本身是过的、红在这一条）。
+ *
+ * 键 = 扫描文件清单的 (路径, 大小, mtimeMs) 哈希 + 本库两份源码的哈希：
+ * 任一文件被改（大小或 mtime 变）或建图口径改了，键就变、自动重建。
+ * 缓存只是加速：读不到/解析不了/键对不上一律当没缓存重建，绝不抛错——
+ * 选测器必须永远能给出结果（与本文件头「解析不了的文件跳过」同一口径）。
+ * 只对「root 就是当前仓库根」的调用启用：夹具仓库（临时目录）不写缓存，
+ * 免得测试之间串味；测试要验缓存本身时显式传 cache:true。
+ */
+const CACHE_VERSION = 1;
+
+function cacheKeyFor(root, files) {
+  const hash = createHash("sha1");
+  hash.update(`v${CACHE_VERSION}\n`);
+  for (const lib of ["scripts/lib/test-impact.mjs", "scripts/lib/source-refs.mjs"]) {
+    try {
+      hash.update(readFileSync(join(root, lib)));
+    } catch {
+      hash.update(lib);
+    }
+    hash.update("\n");
+  }
+  for (const file of files) {
+    let meta = "?";
+    try {
+      const st = statSync(join(root, file));
+      meta = `${st.size}:${st.mtimeMs}`;
+    } catch {
+      // stat 不到的文件建图时也会被跳过，键里记 ? 即可（它出现/消失会改变清单本身）
+    }
+    hash.update(`${file}\0${meta}\n`);
+  }
+  return hash.digest("hex");
+}
+
+function cacheFileFor(root, cacheDir) {
+  const dir = cacheDir ?? join(tmpdir(), "navhub-test-impact-cache");
+  const name = createHash("sha1").update(root).digest("hex") + ".json";
+  return join(dir, name);
+}
+
+function readCachedGraph(root, files, cacheDir) {
+  try {
+    const raw = readFileSync(cacheFileFor(root, cacheDir), "utf8");
+    if (raw.length > 64 * 1024 * 1024) return null;
+    const data = JSON.parse(raw);
+    if (data?.v !== CACHE_VERSION || data.key !== cacheKeyFor(root, files)) return null;
+    const reverse = new Map();
+    for (const [node, deps] of data.reverse ?? []) reverse.set(node, new Set(deps));
+    return {
+      root,
+      testFiles: new Set(data.testFiles ?? []),
+      reverse,
+      stats: { scanned: data.stats?.scanned ?? files.length, testFiles: (data.testFiles ?? []).length, edges: data.stats?.edges ?? 0, cached: true },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedGraph(root, files, graph, cacheDir) {
+  try {
+    const file = cacheFileFor(root, cacheDir);
+    mkdirSync(join(file, ".."), { recursive: true });
+    const payload = JSON.stringify({
+      v: CACHE_VERSION,
+      key: cacheKeyFor(root, files),
+      testFiles: [...graph.testFiles],
+      reverse: [...graph.reverse.entries()].map(([node, deps]) => [node, [...deps]]),
+      stats: { scanned: graph.stats.scanned, edges: graph.stats.edges },
+    });
+    // 先写临时名再 rename：并行 worker 同时写也不会读到半截文件
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, payload, "utf8");
+    renameSync(tmp, file);
+  } catch {
+    // 缓存写失败不影响建图结果
+  }
+}
+
+/**
  * 建图。成本在「读一遍源码树 + 正则抽说明符」；调用方应按 root 缓存。
  * @returns {{root:string, testFiles:Set<string>, reverse:Map<string,Set<string>>, stats:object}}
  */
-export function buildGraph({ root = process.cwd() } = {}) {
+export function buildGraph({ root = process.cwd(), cache, cacheDir } = {}) {
   const dirs = scanDirs(root);
   const files = [];
   for (const dir of dirs) walk(root, dir, files);
+
+  const useCache = cache ?? root === process.cwd();
+  if (useCache) {
+    const hit = readCachedGraph(root, files, cacheDir);
+    if (hit) return hit;
+  }
+
+  /**
+   * 存在性判定走内存索引 + 记忆化 stat，不逐次 statSync。
+   *
+   * resolveSpecifier 对每个说明符最多探 15 个候选（8 个扩展名 + 7 个 index），
+   * 旧写法每个候选一次 statSync、无缓存：同一目标被上千个文件引用就探上千遍。
+   * 实测（2026-12-11 #591 覆盖率作业）：建图 CPU 只要约 5 秒，墙钟却被这些
+   * stat 拖到分钟级，CLI 子进程撞上测试的 120 秒超时被杀（status -1），
+   * 覆盖率阈值本身是过的、红在这一条。扫描集内的文件 walk 时已经确认存在，
+   * 直接查 Set；扫描集外的候选（.json 等 walk 不收的后缀、未扫描目录）
+   * stat 一次并记住结果——判定结果与逐次 stat 完全一致，只是少跑系统调用。
+   */
+  const fileSet = new Set(files.map(canonicalPath));
+  const statCache = new Map();
+  const existsFile = (rel) => {
+    const canon = canonicalPath(rel);
+    if (fileSet.has(canon)) return true;
+    let known = statCache.get(canon);
+    if (known === undefined) {
+      known = isFile(root, canon);
+      statCache.set(canon, known);
+    }
+    return known;
+  };
 
   const testFiles = new Set();
   const reverse = new Map();
@@ -258,12 +375,17 @@ export function buildGraph({ root = process.cwd() } = {}) {
       continue;
     }
 
+    // 测试文件剥一次注释两处用（说明符 + 路径字面量）；非测试只抽说明符，
+    // extractSpecifiers 内部自己剥。旧写法测试文件剥两遍，纯浪费。
+    const isTest = TEST_FILE_RE.test(file);
+    const stripped = isTest ? stripComments(text) : null;
+
     const deps = new Set();
-    for (const { spec } of extractSpecifiers(text)) {
+    for (const { spec } of isTest ? extractSpecifiersFromCode(stripped) : extractSpecifiers(text)) {
       const resolved = resolveSpecifier(canon, spec, {
         aliasRoots: ALIAS_ROOTS,
-        // 判断规范化后的路径是否为文件
-        exists: (p) => isFile(root, canonicalPath(p)),
+        // 判断规范化后的路径是否为文件（内存索引 + 记忆化 stat，见上方 existsFile）
+        exists: existsFile,
       });
       if (resolved) deps.add(canonicalPath(resolved));
     }
@@ -272,13 +394,13 @@ export function buildGraph({ root = process.cwd() } = {}) {
     //   - 源码里的路径字符串多是文案/示例（客户端图门禁踩过同类坑）；
     //   - 注释里「与 check-x 同一套环境变量」这类提及是弱证据，按它选测试会把
     //     无关文件拖进来（实测：改 install-git-hooks.mjs 时 4 个 web 测试仅因注释提及入选）。
-    if (TEST_FILE_RE.test(file)) {
-      for (const dep of pathLiteralDeps(stripComments(text))) {
+    if (isTest) {
+      for (const dep of pathLiteralDeps(stripped)) {
         const canon = canonicalPath(dep);
         // 有没有后缀不能用来判「文件还是目录」：`docker/Dockerfile.api` 没有后缀，
         // 落到 dir: 分支后这条边永远匹配不上（改动文件只会以自身路径命中文件节点）。
         // 用真实存在性兜底——存在就是文件，不存在才按「测试扫这个目录」记账。
-        if (FILE_LIKE_RE.test(canon) || isFile(root, canon)) deps.add(canon);
+        if (FILE_LIKE_RE.test(canon) || existsFile(canon)) deps.add(canon);
         else deps.add("dir:" + canon);
       }
     }
@@ -288,17 +410,19 @@ export function buildGraph({ root = process.cwd() } = {}) {
 
   // 镜像边：双向（两侧同源，改哪侧都影响消费另一侧的测试）
   for (const [source, target] of mirrorPairs(root)) {
-    if (!isFile(root, canonicalPath(source))) {
+    if (!existsFile(source)) {
       // 目录型 source（如 diy-layout/）：消费方依赖「这个目录」
       if (source.endsWith("/")) addEdge(canonicalPath(target), "dir:" + source.replace(/\/+$/, ""));
       continue;
     }
-    if (!isFile(root, canonicalPath(target))) continue;
+    if (!existsFile(target)) continue;
     addEdge(canonicalPath(source), canonicalPath(target));
     addEdge(canonicalPath(target), canonicalPath(source));
   }
 
-  return { root, testFiles, reverse, stats: { scanned: files.length, testFiles: testFiles.size, edges } };
+  const graph = { root, testFiles, reverse, stats: { scanned: files.length, testFiles: testFiles.size, edges, cached: false } };
+  if (useCache) writeCachedGraph(root, files, graph, cacheDir);
+  return graph;
 }
 
 let cached = null;

@@ -226,7 +226,8 @@ describe('fieldIssuesOf：两种 400 形态都要能取到字段级原因', () =
 describe('页面接线：保存走 PUT、乐观更新可回滚、失败说真话', () => {
   it('真的调用了 hubSend，且是整份标注提交到单站点端点', () => {
     const src = code()
-    expect(src).toContain("import { hubGet, hubSend } from '@/lib/navhub-api'")
+    // navhub-api 第二阶段批 E：hubGet/hubSend 已改直引 core 域模块（原断言 barrel 导入随迁移失效）
+    expect(src).toContain("import { hubGet, hubSend } from '@/lib/navhub-api/core'")
     expect(src).toContain(
       "await hubSend(`/api/sites/${encodeURIComponent(site.id)}/facets`, 'PUT', { facets: payload })",
     )

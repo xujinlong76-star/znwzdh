@@ -803,7 +803,8 @@ describe("源码守卫：这套契约不许被改回去", () => {
     // 全量才允许 mergeCloudFavorites；增量必须是 applyFavoriteDelta
     expect(hook).toMatch(/since === 0 \? mergeCloudFavorites\(local, alive\) : applyFavoriteDelta\(local, aggregated\)/);
     // 游标只在全部请求成功后推进一次
-    expect(hook).toContain("removeItem(SYNC_CURSOR_PREFIX");
+    // §4.2 收敛后删键走统一层 removeRaw，断言按新行为改写、意图不变
+    expect(hook).toContain("removeRaw(SYNC_CURSOR_PREFIX");
     // 匿名通道保留「首条失败即 break」
     expect(hook).toContain("if (!ok) break");
   });

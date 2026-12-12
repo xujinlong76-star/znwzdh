@@ -13,11 +13,7 @@
  *   413/507       → quota_exceeded（导出快照）
  *   423/密钥问题  → e2ee_locked
  */
-import {
-  syncFavoritesBatch,
-  type FavoriteSyncOp,
-  type HubFavoritesSyncPayload,
-} from './navhub-api'
+import { syncFavoritesBatch, type FavoriteSyncOp, type HubFavoritesSyncPayload } from './navhub-api/favorites';
 import type { OutboxMutation, SyncConflictItem, SyncErrorKind } from './favorites-sync'
 import type { PushResult } from './favorites-sync-engine'
 

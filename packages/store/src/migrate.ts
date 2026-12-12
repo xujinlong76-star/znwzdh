@@ -19,6 +19,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { toPgSql } from "./repository/dialect.ts";
 import type { DbRow, Dialect, PgRunner, SqliteRunner } from "./driver.ts";
 import { JOBS_DEDUPE_COLUMN_ALTER, JOBS_INDEX_STATEMENTS } from "./migrations/jobs-indexes.ts";
+import { pluginTapsCreateStatements } from "./migrations/plugin-taps.ts";
 
 /**
  * 迁移函数实际需要的 PG 句柄面：连接池与独占 client 都满足
@@ -944,6 +945,10 @@ export async function migrateSitesPatrolIndex(db: MigrationDb): Promise<void> {
   await execSql(db, SITES_PATROL_INDEX_DDL);
 }
 
+// 采集 host 串行索引迁移已移入 migrations/crawl-tasks-indexes.ts（棘轮 delta 归零）；
+// 此处再导出保持 @navhub/store 公开面不变。
+export { migrateCrawlTasksRunningHostIndex } from "./migrations/crawl-tasks-indexes.ts";
+
 /**
  * sub_category_id 索引（2026-11-27 性能审计 P0-3）。
  * dashboard 分类分布与插件占用检查的 OR 谓词 (category_id=? OR sub_category_id=?)
@@ -1216,6 +1221,7 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     db.dialect === "pg"
       ? "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)"
       : "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)",
+    ...pluginTapsCreateStatements(db.dialect),
   ];
   for (const sqlText of statements) {
     // 所有 schema 语句都是关键迁移；失败必须中止并由外层事务整体回滚，

@@ -1,5 +1,6 @@
 'use client'
 
+import type { TelemetryEventKind } from './telemetry-contract'
 import { getIdentity } from './identity'
 import { readLocalUserSettings } from './user-settings'
 
@@ -28,7 +29,9 @@ function anonHeaders(identity?: string): Record<string, string> {
  * 开关读取本身永不抛（readLocalUserSettings 内部已兜底），这里再包一层 try/catch
  * 作安全网：读开关失败也只退化为匿名计数，绝不阻断上报本身。
  */
-export const DIY_TELEMETRY_KINDS = ['diy_appearance_click', 'diy_open_click', 'diy_shortcut_e'] as const
+// kind 词表单源在 core 契约（ADR-0010）：satisfies 在编译期钉住子集关系，
+// 类型单源、零运行期成本（不把 zod 契约打进首屏包）
+export const DIY_TELEMETRY_KINDS = ['diy_appearance_click', 'diy_open_click', 'diy_shortcut_e'] as const satisfies readonly TelemetryEventKind[]
 
 export type DiyTelemetryKind = (typeof DIY_TELEMETRY_KINDS)[number]
 

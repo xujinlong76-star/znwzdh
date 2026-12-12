@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, writeRaw } from '../../lib/browser-storage'
 /**
  * 场景收藏（本机）：localStorage 版，解决「收藏入口」缺失而暂不引入新后端表。
  *
@@ -15,7 +16,7 @@ export const SCENE_FAVORITES_KEY = 'navhub.scene-favorites.v1'
 
 /**
  * storage 事件是否与场景收藏有关：
- *  - `null` 是 localStorage.clear()，要跟着刷新；
+ *  - `null` 是整表清空（clear），要跟着刷新；
  *  - 其余只认收藏键，别的键（其他模块的本地状态）不该触发重读。
  * 抽成纯函数是因为历史上写成 `if (e.key) return`，把正常写入全挡了，
  * 跨标签页同步静默失效，只有 clear() 能生效。
@@ -66,7 +67,7 @@ export function normalizeFavoriteIds(parsed: unknown): string[] {
 function storageOf(): Storage | null {
   try {
     if (typeof window === 'undefined') return null
-    return window.localStorage
+    return getBrowserStorage()
   } catch {
     return null
   }
@@ -77,7 +78,7 @@ export function readFavoriteIds(): string[] {
   const storage = storageOf()
   if (!storage) return []
   try {
-    return parseFavoriteIds(storage.getItem(SCENE_FAVORITES_KEY))
+    return parseFavoriteIds(readRaw(SCENE_FAVORITES_KEY, storage))
   } catch {
     return []
   }
@@ -88,7 +89,7 @@ export function writeFavoriteIds(ids: readonly string[]): void {
   const storage = storageOf()
   if (!storage) return
   try {
-    storage.setItem(SCENE_FAVORITES_KEY, JSON.stringify(ids))
+    writeRaw(SCENE_FAVORITES_KEY, JSON.stringify(ids), storage)
   } catch {
     // 配额满/隐私模式：收藏不落盘，但当前会话内的 UI 状态仍由组件自己维护
   }

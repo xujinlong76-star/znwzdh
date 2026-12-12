@@ -4,7 +4,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import type { HubTag } from '@/lib/navhub-api'
+import type { HubTag } from '@/lib/navhub-api/types'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud } from '@/components/tag-cloud'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -59,7 +59,10 @@ async function loadTags(): Promise<HubTag[] | null> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGet<HubTag[]>('/api/tags?minCount=1', 60)
+  const tags = await hubGet<unknown>('/api/tags?minCount=1', 60)
+  // 200 但形状不对（部署版本错位/中枢改壳）按取数失败处理，交给客户端岛
+  // 降级重试；把对象直接塞给 TagCloud 会在 SSR 首帧 .filter 抛错整页崩。
+  return Array.isArray(tags) ? (tags as HubTag[]) : null
 }
 
 export default async function TagsPage() {

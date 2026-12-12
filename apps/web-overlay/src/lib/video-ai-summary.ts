@@ -1,5 +1,5 @@
 import type { VideoChapter } from '@/types/navigation'
-import { getBrowserStorage } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
 
 export interface VideoAISummary {
   videoId: string
@@ -159,7 +159,7 @@ export function getCachedAISummary(videoId: string): VideoAISummary | null {
   try {
     const storage = getBrowserStorage()
     if (!storage) return null
-    const raw = storage.getItem(SUMMARY_STORAGE_KEY)
+    const raw = readRaw(SUMMARY_STORAGE_KEY, storage)
     if (!raw) return null
     const dict: Record<string, VideoAISummary> = JSON.parse(raw)
     const item = dict[videoId]
@@ -181,10 +181,10 @@ export function saveAISummaryToCache(summary: VideoAISummary): void {
   try {
     const storage = getBrowserStorage()
     if (!storage) return
-    const raw = storage.getItem(SUMMARY_STORAGE_KEY)
+    const raw = readRaw(SUMMARY_STORAGE_KEY, storage)
     const dict: Record<string, VideoAISummary> = raw ? JSON.parse(raw) : {}
     dict[summary.videoId] = summary
-    storage.setItem(SUMMARY_STORAGE_KEY, JSON.stringify(dict))
+    writeRaw(SUMMARY_STORAGE_KEY, JSON.stringify(dict), storage)
   } catch {
     // Ignore
   }

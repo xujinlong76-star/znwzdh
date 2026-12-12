@@ -161,14 +161,16 @@ describe("buildProfile", () => {
  * ------------------------------------------------------------------ */
 
 describe("通道注册表", () => {
-  it("内置五路开箱即用且权重不变", () => {
-    expect(searchChannels().slice(0, 5)).toEqual(["exact", "fts", "pinyin", "semantic", "personal"]);
+  it("内置六路开箱即用且权重不变", () => {
+    // P1-1 1e 融合接入：ctr 先验成为第六路内置信号（只重排已召回站，权重上限 0.5）
+    expect(searchChannels().slice(0, 6)).toEqual(["exact", "fts", "pinyin", "semantic", "personal", "ctr"]);
     const w = channelWeights();
     expect(w.exact).toBe(1.4);
     expect(w.fts).toBe(1.0);
     expect(w.pinyin).toBe(0.9);
     expect(w.semantic).toBe(1.15);
     expect(w.personal).toBe(0.3); // 个性化刻意低于相关性通道（RRF 教训）
+    expect(w.ctr).toBe(0.5); // CTR 先验同理限界：顶格贡献 0.5/61，顶不过 exact 强命中
   });
 
   it("registerChannel 追加通道并纳入默认权重", () => {
@@ -205,6 +207,6 @@ describe("通道注册表", () => {
     registerChannel("temp");
     resetChannels();
     expect(searchChannels()).not.toContain("temp");
-    expect(searchChannels().length).toBe(5);
+    expect(searchChannels().length).toBe(6); // P1-1 1e：ctr 先验为第六路内置信号
   });
 });

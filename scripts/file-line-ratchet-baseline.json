@@ -17,10 +17,6 @@
       "lines": 3158,
       "batch": "批六（仓储域拆分）"
     },
-    "apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx": {
-      "lines": 3122,
-      "batch": "批四（面板级巨石拆分）"
-    },
     "packages/store/src/repository.ts": {
       "lines": 2795,
       "batch": "批三（Repository 接口抽取断环）"
@@ -139,10 +135,6 @@
     },
     "apps/web-overlay/src/app/admin/sitelist/page.tsx": {
       "lines": 1555,
-      "batch": "未排期"
-    },
-    "packages/ai/src/llm.ts": {
-      "lines": 1485,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/ecosystem-graph.tsx": {

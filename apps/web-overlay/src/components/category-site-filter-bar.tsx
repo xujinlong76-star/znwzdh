@@ -36,7 +36,7 @@ interface CategorySiteFilterBarProps {
 /**
  * 分类页站点筛选条：站内搜索、标签与子分类即时过滤，直接改 DOM 显隐。
  * 移动端默认折叠为横滑 pill 条，桌面端恒展开；查询词停手 800ms 记一次搜索历史。
- * @param totalCount 本分类站点总数
+ * @param totalCount 本页站点数（即时筛选只覆盖当前页；分类总数见 totalAcrossPages）
  * @param categoryName 分类名
  * @param topTags 热门标签
  * @param categorySlug 分类 slug
@@ -252,7 +252,7 @@ export function CategorySiteFilterBar({
             autoCorrect="off"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder={`在「${categoryName}」收录的 ${totalCount} 个站点中即时筛选 (名称 / 描述 / 域名)...`}
+            placeholder={`在「${categoryName}」本页 ${totalCount} 个站点中即时筛选 (名称 / 描述 / 域名)...`}
             className="w-full h-9 pl-9 pr-8 text-xs rounded-xl border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all"
           />
           {query && (
@@ -271,7 +271,7 @@ export function CategorySiteFilterBar({
         {/* 数量指示与清除筛选（移动端折叠态并入下方单行条，省一行 ~30px 首屏高度） */}
         <div className={cn('flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0 px-1', !mobileExpanded && 'max-sm:hidden')}>
           <span className="text-muted-foreground text-xs">
-            显示 <span className="font-mono font-semibold text-foreground">{matchedCount}</span> / {totalCount} 个站点
+            本页显示 <span className="font-mono font-semibold text-foreground">{matchedCount}</span> / {totalCount} 个站点
           </span>
           {isFiltering && (
             <button
@@ -300,7 +300,7 @@ export function CategorySiteFilterBar({
               {topTags.length > 0 ? renderTagButtons() : null}
             </HorizontalScrollFade>
           ) : null}
-          <span className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground" aria-label={`显示 ${matchedCount} / ${totalCount} 个站点`}>
+          <span className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground" aria-label={`本页显示 ${matchedCount} / ${totalCount} 个站点`}>
             {matchedCount}/{totalCount}
           </span>
           {isFiltering && (

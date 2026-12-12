@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * P3-13 / U-37②：最近搜索加单条删除 + 一键清空。
  *
@@ -123,29 +124,35 @@ describe('clearSearchHistorySnapshot：清空后删快照键（R4）', () => {
 /* ---------- 面板接线（源码断言；真点按靠 CI E2E） ---------- */
 
 describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', () => {
-  const palette = overlaySource('src/components/search-palette.tsx')
+  const palette = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
+  // 2026-12-07 双面板合体后：历史取数/删除/清空收敛到共享引擎，壳保留
+  // 两步确认 UI 与行渲染；引擎经 onToast 回调注入各壳的 toast 体系。
+  const engine = overlaySource('src/hooks/use-unified-omnibar.ts')
 
   it('取数走 fetchSearchHistoryPage（limit 8，带 id），不再用只回词的 fetchSearchHistory', () => {
-    expect(palette).toContain('fetchSearchHistoryPage')
-    expect(palette).toContain('toRecentSearchItems')
+    expect(engine).toContain('fetchSearchHistoryPage')
+    expect(engine).toContain('toRecentSearchItems')
     expect(palette).not.toContain('fetchSearchHistory(')
+    expect(engine).not.toContain('fetchSearchHistory(')
   })
 
   it('单条删除按 id 走 deleteSearchHistoryItem，失败时列表不动 + toast', () => {
-    expect(palette).toContain('deleteSearchHistoryItem(identity, item.id)')
-    expect(palette).toContain("toast({ title: '删除失败'")
+    expect(engine).toContain('deleteSearchHistoryItem(identity, item.id)')
+    expect(engine).toContain("title: '删除失败'")
     // 先 await 再改列表：失败直接 return，setRecent 只在成功后执行
-    const handler = palette.slice(palette.indexOf('handleDeleteRecent'), palette.indexOf('handleClearRecent'))
+    const handler = engine.slice(engine.indexOf('const deleteRecent'), engine.indexOf('const clearRecent'))
     expect(handler).toContain('const ok = await deleteSearchHistoryItem')
     expect(handler.indexOf('if (!ok)')).toBeLessThan(handler.indexOf('setRecent('))
+    expect(palette).toContain('const handleDeleteRecent = omni.deleteRecent')
   })
 
   it('一键清空两步确认（清空→确认清空），成功后删快照键；失败列表不动 + toast', () => {
-    expect(palette).toContain('clearCloudSearchHistory(identity)')
-    expect(palette).toContain('clearSearchHistorySnapshot()')
+    expect(engine).toContain('clearCloudSearchHistory(identity)')
+    expect(engine).toContain('clearSearchHistorySnapshot()')
     expect(palette).toContain("'确认清空'")
-    expect(palette).toContain("toast({ title: '清空失败'")
+    expect(engine).toContain("title: '清空失败'")
     expect(palette).toContain('将删除当前身份（登录身份或本机匿名 id）下的全部最近搜索')
+    expect(palette).toContain('const handleClearRecent = omni.clearRecent')
   })
 
   it('行容器是 div、回填区与 × 并列（R3：不嵌套 button）；× 32px、触屏 44px、stopPropagation', () => {
@@ -166,28 +173,33 @@ describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', ()
 })
 
 describe('接线：SpotlightModal 最近搜索可单条删除 + 一键清空', () => {
-  const spotlight = overlaySource('src/components/search/spotlight-modal.tsx')
+  const spotlight = (overlaySource('src/components/search/spotlight-modal.tsx') + overlaySource('src/hooks/use-spotlight-controller.ts') + overlaySource('src/components/search/spotlight-presentation.tsx'))
+  // 合体后与 SearchPalette 共用引擎历史实现（见上），Spotlight 以
+  // onToast 适配 sonner：失败走 toast.error。
+  const engine = overlaySource('src/hooks/use-unified-omnibar.ts')
 
   it('取数走 fetchSearchHistoryPage（limit 8，带 id），不再用只回词的 fetchSearchHistory', () => {
-    expect(spotlight).toContain('fetchSearchHistoryPage')
-    expect(spotlight).toContain('toRecentSearchItems')
+    expect(engine).toContain('fetchSearchHistoryPage')
+    expect(engine).toContain('toRecentSearchItems')
     expect(spotlight).not.toContain('fetchSearchHistory(')
   })
 
   it('单条删除按 id 走 deleteSearchHistoryItem，失败时列表不动 + toast', () => {
-    expect(spotlight).toContain('deleteSearchHistoryItem(identity, item.id)')
-    expect(spotlight).toContain("toast.error('删除失败'")
-    const handler = spotlight.slice(spotlight.indexOf('handleDeleteRecent'), spotlight.indexOf('handleClearRecent'))
+    expect(engine).toContain('deleteSearchHistoryItem(identity, item.id)')
+    expect(spotlight).toContain('toast.error(t.title')
+    const handler = engine.slice(engine.indexOf('const deleteRecent'), engine.indexOf('const clearRecent'))
     expect(handler).toContain('const ok = await deleteSearchHistoryItem')
-    expect(handler.indexOf('if (!ok)')).toBeLessThan(handler.indexOf('setRecentQueries('))
+    expect(handler.indexOf('if (!ok)')).toBeLessThan(handler.indexOf('setRecent('))
+    expect(spotlight).toContain('const handleDeleteRecent = omni.deleteRecent')
   })
 
   it('一键清空两步确认（清空→确认清空），成功后删快照键；失败列表不动 + toast', () => {
-    expect(spotlight).toContain('clearCloudSearchHistory(identity)')
-    expect(spotlight).toContain('clearSearchHistorySnapshot()')
+    expect(engine).toContain('clearCloudSearchHistory(identity)')
+    expect(engine).toContain('clearSearchHistorySnapshot()')
     expect(spotlight).toContain("'确认清空'")
-    expect(spotlight).toContain("toast.error('清空失败'")
+    expect(engine).toContain("title: '清空失败'")
     expect(spotlight).toContain('将删除当前身份（登录身份或本机匿名 id）下的全部最近搜索')
+    expect(spotlight).toContain('const handleClearRecent = omni.clearRecent')
   })
 
   it('chip 是 span 容器、回填区与 × 并列（R3：不嵌套 button）；× 32px、触屏 44px、stopPropagation', () => {

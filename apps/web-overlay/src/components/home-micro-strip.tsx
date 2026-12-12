@@ -22,10 +22,12 @@ import {
   isDramaContextCategory,
 } from '@/lib/modular/workspace-presets'
 import { useDramaHotlistOptIn } from '@/hooks/useDramaHotlistOptIn'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import { MARKETPLACE_CATEGORIES_PATH } from '@/lib/plugins/marketplace-categories'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
 import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'
+import { readRaw } from '@/lib/browser-storage'
+
 
 const DramaMiniDialog = dynamic(
   () => import('@/components/home-windows/drama-mini-dialog').then((m) => m.DramaMiniDialog),
@@ -83,8 +85,8 @@ export function HomeMicroStrip({
   useEffect(() => {
     try {
       const onboardingDismissed =
-        window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
-      const homepageClaimed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
+        readRaw(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
+      const homepageClaimed = readRaw(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
       setGuidePending(!(onboardingDismissed && homepageClaimed))
     } catch {
       // 存储受限时保留轻量向导入口

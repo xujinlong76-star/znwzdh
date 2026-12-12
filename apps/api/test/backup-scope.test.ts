@@ -73,7 +73,7 @@ describe("冷备导出权限", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("application/json");
-    // P1-5 线A：导出为 v2 信封
+    // P1-5 线A+线B 合并口径：导出为 v2 信封（载荷含线B 扩展域）
     expect(JSON.parse(res.body).schemaVersion).toBe(2);
   });
 });

@@ -39,6 +39,8 @@ import { countWatchlistEntries } from '@/components/user-center/dashboard/entry-
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
+import { readRaw } from '@/lib/browser-storage'
+
 
 /**
  * 账户卡片：展示用户信息、匿名 id、收藏数与成长数据。
@@ -72,11 +74,18 @@ export function AccountCard({
   } | null>(null)
   const [e2eeOpen, setE2eeOpen] = useState(false)
   const { toast } = useToast()
+  // 匿名 ID 来自 localStorage：服务端渲染时没有，首帧只能占位「…」。
+  // 挂载后才显示真值，否则服务端占位与客户端真值水合不一致（/me 匿名态
+  // 经 initialAnonymous 注入首帧后暴露，响应式验收控制台报错）。
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
-        const count = countWatchlistEntries(window.localStorage.getItem(WATCHLIST_STORAGE_KEY))
+        const count = countWatchlistEntries(readRaw(WATCHLIST_STORAGE_KEY))
         void Promise.resolve().then(() => setWatchlistCount(count))
       } catch {
         /* 存储不可读时保留默认 0，不影响身份卡展示 */
@@ -140,13 +149,13 @@ export function AccountCard({
 
   const exportLocalSnapshot = useCallback(() => {
     if (typeof window === 'undefined') return
-    const rawFav = window.localStorage.getItem(FAVORITES_STORAGE_KEY)
+    const rawFav = readRaw(FAVORITES_STORAGE_KEY)
     const favItems = parseFavorites<LocalFavorite>(rawFav).items
-    const localFolders = parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY))
+    const localFolders = parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY))
     const settings = readLocalUserSettings()
     let diyConfig: Record<string, unknown> = {}
     try {
-      const rawDiy = window.localStorage.getItem('navhub_home_diy_config')
+      const rawDiy = readRaw('navhub_home_diy_config')
       if (rawDiy) diyConfig = JSON.parse(rawDiy)
     } catch {
       /* 容错处理：DIY 配置解析失败使用空对象 */
@@ -159,7 +168,7 @@ export function AccountCard({
       schemaVersion: '5.0',
       exportedAt: new Date().toISOString(),
       // 匿名身份以存储为准（用户可能刚在别的标签页重置过），prop 只作兜底
-      anonId: window.localStorage.getItem(ANON_ID_STORAGE_KEY) || anonId,
+      anonId: readRaw(ANON_ID_STORAGE_KEY) || anonId,
       meta: {
         customCategoriesCount: Array.isArray(diyConfig.customCategories) ? diyConfig.customCategories.length : 0,
         customSitesCount: Array.isArray(diyConfig.customCategories)
@@ -224,7 +233,7 @@ export function AccountCard({
                     title="匿名设备标识，用于排查问题或合并"
                     className="inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    ID: {anonId ? `${anonId.slice(0, 9)}…` : '…'}
+                    ID: {mounted && anonId ? `${anonId.slice(0, 9)}…` : '…'}
                     {copied ? (
                       <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-400" aria-hidden />
                     ) : (

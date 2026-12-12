@@ -39,23 +39,12 @@ async function fetchAdminUser(req: NextRequest): Promise<AdminUserLike | null> {
   const cookie = req.headers.get('cookie') ?? ''
   if (!cookie) return null
   try {
-    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）。
-    // 先用 better-auth get-session 验 cookie 拿到 user.id，再带 subject 读治理会话；
-    // 只转发 cookie 不带 subject 会恒 401，/admin 对所有已登录用户不可达。
-    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
-      method: 'GET',
-      headers: { cookie, accept: 'application/json' },
-      cache: 'no-store',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!sessRes.ok) return null
-    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
-    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
-    if (!subject) return null
+    // 单跳自解（§6.2）：auth-nh/session 在 api 进程内验 cookie 并回治理会话，
+    // 身份只来自验签结果；旧两跳（get-session 取 id 再带 subject）的等式恒真，
+    // 已删除。带 subject 的严格绑定路径保留给 session-governance 等独立来源调用方。
     const res = await fetch(apiBase() + '/api/auth-nh/session', {
       method: 'GET',
-      headers: { cookie, accept: 'application/json', 'x-navhub-subject': subject },
+      headers: { cookie, accept: 'application/json' },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),

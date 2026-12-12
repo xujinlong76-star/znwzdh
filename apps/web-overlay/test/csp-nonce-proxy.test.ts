@@ -149,11 +149,12 @@ describe('proxy /admin 守卫与 CSP 的组合', () => {
     vi.stubGlobal('fetch', fetchMock)
     const res = await proxy(req('/admin', { cookie: 'session=abc' }))
     expect(res.headers.get('location')).toContain('error=AccessDenied')
-    // 两段会话查询都发生：get-session 取 subject 后带 x-navhub-subject 读治理会话
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    const secondCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
-    expect(String(secondCall[0])).toContain('/api/auth-nh/session')
-    expect((secondCall[1].headers as Record<string, string>)['x-navhub-subject']).toBe('u-1')
+    // 单跳自解（#612 §6.2）：只查一次 auth-nh/session，api 进程内验 cookie
+    // 并回治理会话，不再先 get-session 取 subject 再带 x-navhub-subject。
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const onlyCall = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(String(onlyCall[0])).toContain('/api/auth-nh/session')
+    expect((onlyCall[1].headers as Record<string, string>)['x-navhub-subject']).toBeUndefined()
   })
 
   it('管理员放行：next 响应带 x-nonce 与 CSP（不重定向）', async () => {

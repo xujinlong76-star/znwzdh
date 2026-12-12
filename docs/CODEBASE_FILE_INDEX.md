@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T20:35:07.062Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T21:03:44.702Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -193,7 +193,7 @@
 | `apps/api/src/main.ts` | 156 |
 | `apps/api/src/metrics.ts` | 1096 |
 | `apps/api/src/migrate.ts` | 33 |
-| `apps/api/src/navigation-shards.ts` | 337 |
+| `apps/api/src/navigation-shards.ts` | 343 |
 | `apps/api/src/news.ts` | 48 |
 | `apps/api/src/notifications.ts` | 2 |
 | `apps/api/src/openapi.ts` | 382 |
@@ -2176,7 +2176,7 @@
 | `apps/web-overlay/src/components/density-toggle.tsx` | 98 |
 | `apps/web-overlay/src/components/directory-pill-toolbar.tsx` | 144 |
 | `apps/web-overlay/src/components/display-mode/AdaptiveContainer.tsx` | 103 |
-| `apps/web-overlay/src/components/display-mode/DisplayModeController.tsx` | 502 |
+| `apps/web-overlay/src/components/display-mode/DisplayModeController.tsx` | 513 |
 | `apps/web-overlay/src/components/display-mode/DisplayPanelContent.tsx` | 365 |
 | `apps/web-overlay/src/components/display-mode/LayoutOptionCard.tsx` | 102 |
 | `apps/web-overlay/src/components/display-mode/LayoutThumbnail.tsx` | 175 |
@@ -2307,7 +2307,7 @@
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 158 |
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2717 |
-| `apps/web-overlay/src/components/navigation-toolbar.tsx` | 689 |
+| `apps/web-overlay/src/components/navigation-toolbar.tsx` | 710 |
 | `apps/web-overlay/src/components/news/news-feed.ts` | 111 |
 | `apps/web-overlay/src/components/news/news-item-card.tsx` | 87 |
 | `apps/web-overlay/src/components/news/news-stream.tsx` | 121 |
@@ -2408,7 +2408,7 @@
 | `apps/web-overlay/src/components/site-card.tsx` | 412 |
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 232 |
 | `apps/web-overlay/src/components/site-detail-view.tsx` | 1779 |
-| `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 40 |
+| `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 1989 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |
 | `apps/web-overlay/src/components/site-outbound-link.tsx` | 72 |
@@ -2613,7 +2613,7 @@
 | `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
-| `apps/web-overlay/src/lib/data-loader.ts` | 309 |
+| `apps/web-overlay/src/lib/data-loader.ts` | 313 |
 | `apps/web-overlay/src/lib/data-management.ts` | 185 |
 | `apps/web-overlay/src/lib/date-format.ts` | 39 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
@@ -3235,7 +3235,7 @@
 | `apps/web-overlay/test/dashboard-components.test.ts` | 280 |
 | `apps/web-overlay/test/dashboard-honest-metrics.test.ts` | 81 |
 | `apps/web-overlay/test/data-loader-dedupe.test.ts` | 111 |
-| `apps/web-overlay/test/data-loader-health.test.ts` | 137 |
+| `apps/web-overlay/test/data-loader-health.test.ts` | 156 |
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
 | `apps/web-overlay/test/data-management.test.ts` | 318 |
@@ -3616,7 +3616,7 @@
 | `apps/web-overlay/test/profile-view.test.ts` | 136 |
 | `apps/web-overlay/test/progressive-reveal.test.ts` | 145 |
 | `apps/web-overlay/test/pub-list-page-guard.test.ts` | 54 |
-| `apps/web-overlay/test/public-alias-redirects.test.ts` | 40 |
+| `apps/web-overlay/test/public-alias-redirects.test.ts` | 45 |
 | `apps/web-overlay/test/public-pages.test.ts` | 108 |
 | `apps/web-overlay/test/pwa-offline.test.ts` | 133 |
 | `apps/web-overlay/test/quick-dial-slots.test.ts` | 114 |
@@ -3704,7 +3704,7 @@
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
 | `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |
 | `apps/web-overlay/test/site-detail-report.test.ts` | 147 |
-| `apps/web-overlay/test/site-display-modes.test.ts` | 387 |
+| `apps/web-overlay/test/site-display-modes.test.ts` | 390 |
 | `apps/web-overlay/test/site-favicon-dark-tile.test.ts` | 161 |
 | `apps/web-overlay/test/site-favicon-gradient.test.ts` | 76 |
 | `apps/web-overlay/test/site-favicon-iconbatch-2122.test.ts` | 61 |
@@ -4431,9 +4431,9 @@
 | `e2e/dark-mode-smoke.spec.ts` | 60 |
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
-| `e2e/display-mode.spec.ts` | 1111 |
+| `e2e/display-mode.spec.ts` | 1125 |
 | `e2e/diy-layout.spec.ts` | 1472 |
-| `e2e/diy-phase1-upgrade.spec.ts` | 517 |
+| `e2e/diy-phase1-upgrade.spec.ts` | 524 |
 | `e2e/diy-phase2-bento.spec.ts` | 586 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 550 |
 | `e2e/diy-shared-state.spec.ts` | 256 |
@@ -4451,7 +4451,7 @@
 | `e2e/global-setup.ts` | 32 |
 | `e2e/growth-center.spec.ts` | 582 |
 | `e2e/half-screen-dock.spec.ts` | 304 |
-| `e2e/helpers.ts` | 666 |
+| `e2e/helpers.ts` | 669 |
 | `e2e/high-contrast.spec.ts` | 436 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 134 |
 | `e2e/home-brand-icons.spec.ts` | 78 |
@@ -4472,12 +4472,12 @@
 | `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 619 |
 | `e2e/search.spec.ts` | 269 |
-| `e2e/toolbar-360-overflow.spec.ts` | 271 |
+| `e2e/toolbar-360-overflow.spec.ts` | 272 |
 | `e2e/user-center-audit.spec.ts` | 241 |
 | `e2e/user-center-authed.spec.ts` | 82 |
 | `e2e/user-center.spec.ts` | 220 |
 | `e2e/videos-smoke.spec.ts` | 268 |
-| `e2e/view-modes-matrix.spec.ts` | 647 |
+| `e2e/view-modes-matrix.spec.ts` | 669 |
 | `e2e/workbench.spec.ts` | 47 |
 
 ## `extensions`

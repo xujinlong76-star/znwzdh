@@ -37,7 +37,6 @@ import {
   Boxes,
   LayoutGrid,
   ShieldCheck,
-  Tag,
   DollarSign,
   Laptop,
   Box,
@@ -53,6 +52,7 @@ import {
 } from 'lucide-react'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
 import { fetchSite, fetchSimilar, fetchSimilarByTags } from '@/lib/navhub-api/catalog'
+import { buildFacetChips, siteSourceLabel } from '@/lib/site-facets'
 import { fetchSiteRelations, fetchSiteCollections, fetchSiteHealthHistory, fetchSiteAlternatives, type HubCollection, type HealthCheckPoint } from '@/lib/navhub-api/collections'
 import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types'
 import { useFavorites } from '@/hooks/useFavorites'
@@ -134,11 +134,13 @@ const RELATION_TYPE_LABEL: Record<string, { label: string; color: string; bg: st
   },
 }
 
-const FACET_LABELS: Record<string, { label: string; icon: LucideIcon }> = {
-  pricing: { label: '付费模式', icon: DollarSign },
-  platform: { label: '运行平台', icon: Laptop },
-  form: { label: '形态架构', icon: Box },
-  language: { label: '界面语言', icon: Globe },
+// 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测）
+const FACET_ICONS: Record<string, LucideIcon> = {
+  pricing: DollarSign,
+  platform: Laptop,
+  form: Box,
+  language: Globe,
+  scene: Sparkles,
 }
 
 /** 域名：解析失败就原样返回，绝不因为脏 URL 把整页打挂 */
@@ -616,7 +618,8 @@ export function SiteDetailView({
     </div>
   )
 
-  const hasFacets = site.facets && Object.keys(site.facets).length > 0
+  // 分面胶囊：只渲染受控词表内的键与值，未知一律隐藏（原始枚举不直出）
+  const facetChips = buildFacetChips(site.facets)
   const healthState = siteHealthState(site.health)
   // 反爬状态（401/403/429）不等于站点下线：详情页只报 HTTP 码会被读成「打不开」，
   // 这一句把「我们被拒绝」和「站点不可用」分开（口径与 /search 的 broken 分区一致）。
@@ -627,16 +630,8 @@ export function SiteDetailView({
   const createdDay = formatArchiveDay(site.createdAt)
   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
   const archivedForDays = serverArchivedForDays
-  /**
-   * 条目来源：库里是 `seed` / `submit` / 其它自由值。
-   * 只翻译有确定含义的两个，其余原样显示——不猜、不美化。
-   */
-  const sourceLabel =
-    site.source === 'seed'
-      ? '官方整理收录'
-      : site.source === 'submit'
-        ? '用户投稿'
-        : (site.source ?? '').trim() || null
+  // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）
+  const sourceLabel = siteSourceLabel(site.source)
 
   const isDeadLink = site.status === 'broken' || (livePing && !livePing.reachable)
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
@@ -818,21 +813,20 @@ export function SiteDetailView({
               )}
 
               {/* 正交分面属性胶囊 (Phase 2) */}
-              {hasFacets && (
+              {facetChips.length > 0 && (
                 <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-border/40 mt-3">
-                  {Object.entries(site.facets!).map(([fKey, vals]) => {
-                    const fMeta = FACET_LABELS[fKey] || { label: fKey, icon: Tag }
-                    const FIcon = fMeta.icon
-                    return vals.map((v) => (
+                  {facetChips.map((chip) => {
+                    const FIcon = FACET_ICONS[chip.facetKey] ?? Sparkles
+                    return (
                       <span
-                        key={`${fKey}_${v}`}
+                        key={chip.key}
                         className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-secondary/80 text-secondary-foreground border border-border/60 shadow-2xs"
                       >
                         <FIcon className="w-3 h-3 text-muted-foreground" />
-                        <span className="text-muted-foreground">{fMeta.label}:</span>
-                        <span className="font-semibold text-foreground">{v}</span>
+                        <span className="text-muted-foreground">{chip.label}:</span>
+                        <span className="font-semibold text-foreground">{chip.valueLabel}</span>
                       </span>
-                    ))
+                    )
                   })}
                 </div>
               )}

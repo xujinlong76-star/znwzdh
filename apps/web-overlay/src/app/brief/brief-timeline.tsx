@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { CalendarDays, ExternalLink } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import type { HubBriefHistory, HubBriefHistoryDay } from '@/lib/server/brief'
+import { humanizeBriefOpening } from '@/lib/brief-copy'
 
 /**
  * 历史简报时间线（/brief 页底部区块）。
@@ -71,7 +72,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
 
       {/* AC-D4：开场白原样透传，openingMode 标明来源（ai / template），不二次编造 */}
       {day.opening ? (
-        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{day.opening}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{humanizeBriefOpening(day.opening)}</p>
       ) : null}
 
       {/* AC-D3：新收录如实标注口径——today 才写「今日」，否则写「最近」 */}

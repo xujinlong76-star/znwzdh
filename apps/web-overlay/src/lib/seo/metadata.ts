@@ -98,12 +98,13 @@ export async function pageShareMetadata(input: {
   imageUrl?: string | null
   imageAlt?: string | null
 }): Promise<PageShareMetadata> {
-  const siteName = await loadBrandName()
+  // 品牌名与站点设置互不依赖，并行取（冷缓存时少一跳串行等待）
+  const [siteName, settings] = await Promise.all([loadBrandName(), readSiteSettings()])
   // 品牌名本身可能已含「导航」，再拼后缀会得到「NavHub 导航 导航」
   const alt = input.imageAlt?.trim() || siteName
   // 优先级：逐页动态图 > 后台「默认分享大图」> 构建期内置图。
   // 后台自定义图的真实尺寸服务端不知道，所以只带 URL，不谎报 1200×630。
-  const configuredImage = (await readSiteSettings()).basic.ogImage
+  const configuredImage = settings.basic.ogImage
   const image = input.imageUrl
     ? {
         url: input.imageUrl,

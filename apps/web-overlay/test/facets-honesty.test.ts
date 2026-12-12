@@ -26,6 +26,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { buildFacetChips, siteSourceLabel } from "../src/lib/site-facets";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -120,5 +121,67 @@ describe("守卫不是空跑", () => {
     expect(src.length).toBeGreaterThan(8000);
     expect(src).toContain("多维分面体系治理");
     expect(src).toContain("命中站点样例");
+  });
+});
+
+describe("详情页分面/来源/排名口径守卫（2026-12-12 复测）", () => {
+  const readSrc = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+  it("分面胶囊只渲染受控词表，未知键值隐藏，scene 有中文标签", () => {
+    const lib = readSrc("src/lib/site-facets.ts");
+    expect(lib).toContain("scene: '应用场景'");
+    expect(lib).toContain("FACET_VALUE_LABELS");
+    const src = readSrc("src/components/site-detail-view.tsx");
+    expect(src).toContain("buildFacetChips(site.facets)");
+    expect(src).not.toContain("FACET_LABELS[fKey] || { label: fKey");
+  });
+
+  it("来源只显示 seed/submit，未知自由值不直出", () => {
+    const src = readSrc("src/components/site-detail-view.tsx");
+    expect(src).not.toContain("(site.source ?? '').trim() || null");
+    expect(src).toContain("siteSourceLabel(site.source)");
+  });
+
+  it("双排名带口径限定：探索区热度排名、决策格展示名次", () => {
+    const explorer = readSrc("src/components/similar-sites-explorer.tsx");
+    expect(explorer).toContain("热度排名</span>");
+    expect(explorer).toContain("/ 活跃 {target.totalActiveSites}");
+    const kit = readSrc("src/components/site-decision-kit.tsx");
+    expect(kit).toContain('label="分类展示名次"');
+  });
+
+  it("探索区卡片整卡可点（stretched-link + 内层交互 z-10）", () => {
+    const explorer = readSrc("src/components/similar-sites-explorer.tsx");
+    expect(explorer).toContain("after:absolute after:inset-0");
+    expect(explorer).toContain("relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5");
+  });
+});
+
+describe("分面胶囊与来源标签纯函数（2026-12-12 复测）", () => {
+  it("scene: dev 渲染为应用场景/开发编程，未知键值与 unknown 隐藏", () => {
+    const chips = buildFacetChips({
+      scene: ["dev"],
+      pricing: ["open_source", "unknown"],
+      bogus: ["x"],
+      platform: ["nope"],
+    });
+    expect(chips).toEqual([
+      { key: "scene_dev", facetKey: "scene", label: "应用场景", valueLabel: "开发编程" },
+      { key: "pricing_open_source", facetKey: "pricing", label: "付费模式", valueLabel: "开源免费" },
+    ]);
+  });
+
+  it("空分面回空数组", () => {
+    expect(buildFacetChips(null)).toEqual([]);
+    expect(buildFacetChips(undefined)).toEqual([]);
+    expect(buildFacetChips({})).toEqual([]);
+  });
+
+  it("来源白名单：未知自由值隐藏", () => {
+    expect(siteSourceLabel("seed")).toBe("官方整理收录");
+    expect(siteSourceLabel("submit")).toBe("用户投稿");
+    expect(siteSourceLabel("navsphere")).toBeNull();
+    expect(siteSourceLabel(null)).toBeNull();
+    expect(siteSourceLabel(undefined)).toBeNull();
   });
 });

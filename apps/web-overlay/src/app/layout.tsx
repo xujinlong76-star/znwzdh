@@ -263,11 +263,12 @@ export default async function RootLayout({
   // 站点设置里两个「以前能存不能生效」的字段：默认主题与链接打开方式。
   // generateMetadata 已经读同一份配置（进程内 2.5s 缓存 + Next Data Cache），
   // 这里不会多打一次中枢。
-  const settings = await readSiteSettings()
+  // 设置与当前年互不依赖，并行取（冷缓存时少一跳串行等待）
+  const [settings, currentYear] = await Promise.all([readSiteSettings(), loadCurrentYear()])
   // 注入给客户端消费方（页脚 / 超级控制台）的视图：品牌名在这里收敛一次，
   // 客户端组件不必再 import 服务端的 seo 模块。
   const siteView = {
-    currentYear: await loadCurrentYear(),
+    currentYear,
     brand: normalizeBrandName(settings.basic.title),
     linkTarget: settings.navigation.linkTarget,
     externalLinkRel: settings.navigation.externalLinkRel,

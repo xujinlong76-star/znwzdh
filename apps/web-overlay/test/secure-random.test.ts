@@ -11,6 +11,8 @@
  * （vitest 只收集 apps/web/test/**；`@/` 指向 apps/web/src）。
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { generateSecureUuid, secureRandomInt, type SecureRandomSource } from "@/lib/secure-random";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -107,5 +109,14 @@ describe("generateSecureUuid：始终合法 v4，永不回退 Math.random", () =
       expect(["8", "9", "a", "b"]).toContain(variant);
       expect(id.split("-")[2][0]).toBe("4");
     }
+  });
+});
+
+describe("identity 匿名身份生成不得回退 Math.random（2026-12-12 深审）", () => {
+  it("identity.ts 走 generateSecureUuid 且无 Math.random", () => {
+    // 本测试经 mirror 同步到 apps/web/test 运行，相对路径两棵树同构
+    const src = readFileSync(join(__dirname, "..", "src", "lib", "identity.ts"), "utf8");
+    expect(src).toContain("generateSecureUuid");
+    expect(src).not.toMatch(/Math\.random\s*\(/);
   });
 });

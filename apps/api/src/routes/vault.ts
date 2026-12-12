@@ -119,9 +119,9 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.post("/api/vault/import-sync", { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 写入同样落 canonical：旧 id 推上来的密文不能另起一行
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const wrappedDekSchema = z.object({
@@ -151,15 +151,13 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       }),
       expectedRevision: z.number().int().min(0).optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const envelopeJson = JSON.stringify(body.data.envelope);
     const sizeBytes = Buffer.byteLength(envelopeJson, "utf8");
     if (sizeBytes > IMPORT_VAULT_MAX_BYTES) {
-      reply.code(413);
       return {
-        error: "导入信封超过 512KB 上限",
-        code: "PAYLOAD_TOO_LARGE",
+        ...sendError(reply, 413, "PAYLOAD_TOO_LARGE", "导入信封超过 512KB 上限"),
         limitBytes: IMPORT_VAULT_MAX_BYTES,
         sizeBytes,
         hint: "请分片同步，或先在客户端压缩/拆分后再推送；上限与现有 vault PUT 一致，不放宽",
@@ -173,11 +171,9 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       body.data.expectedRevision,
     );
     if (!result.ok) {
-      reply.code(409);
       if (!result.current) {
         return {
-          error: "云端导入信封已被清除：本机 revision 对应的云端备份已不存在",
-          code: "IMPORT_VAULT_CLEARED",
+          ...sendError(reply, 409, "IMPORT_VAULT_CLEARED", "云端导入信封已被清除：本机 revision 对应的云端备份已不存在"),
           current: null,
           hint: "如确认以本机导入结果重建云端信封，请以 expectedRevision=0（表示期望云端为空）重新推送；重建后的第一版是 revision 1",
         };
@@ -191,8 +187,7 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       );
       reply.header("etag", `"${result.current.revision}"`);
       return {
-        error: "版本冲突：云端导入信封已被其它设备更新",
-        code: "IMPORT_VERSION_CONFLICT",
+        ...sendError(reply, 409, "IMPORT_VERSION_CONFLICT", "版本冲突：云端导入信封已被其它设备更新"),
         current: {
           revision: result.current.revision,
           envelopeVersion: result.current.envelopeVersion,
@@ -223,18 +218,21 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    */
   app.get("/api/vault/import-sync", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 拉取同样落 canonical：旧 id 的信封不能在新 id 下看起来「丢了」
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const record = await ctx.repo.getImportVaultEnvelope(identity);
     if (!record || record.deletedAt !== null) {
-      reply.code(404);
       return {
-        error: record
-          ? "云端导入信封已被清除：本机 revision 对应的云端备份已不存在"
-          : "云端没有导入信封：尚未完成一次加密上锁",
-        code: "IMPORT_VAULT_CLEARED",
+        ...sendError(
+          reply,
+          404,
+          "IMPORT_VAULT_CLEARED",
+          record
+            ? "云端导入信封已被清除：本机 revision 对应的云端备份已不存在"
+            : "云端没有导入信封：尚未完成一次加密上锁",
+        ),
         current: null,
         revision: record ? record.revision : null,
         hint: "请先在本机完成一次加密上锁（Step 4），再到换设备拉取验证",

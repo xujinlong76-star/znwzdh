@@ -116,7 +116,7 @@ function seedDiskCache(hostname: string, contentType: string, body: Buffer, etag
   const hash = hostHash(hostname);
   const d = cacheDir();
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, `${hash}.json`), JSON.stringify({ contentType, etag }));
+  writeFileSync(join(d, `${hash}.json`), JSON.stringify({ contentType, etag, updatedAt: Date.now() }));
   writeFileSync(join(d, `${hash}.bin`), body);
   seededHashes.push(hash);
 }
@@ -158,10 +158,9 @@ describe("GET /api/assets/icon 覆盖率补测：DNS 防线", () => {
     dnsControl.mode = "public";
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("image/svg+xml");
-    // 注意：路由虽写了 max-age=86400，但 server.ts 的 onSend 缓存钩子会把
-    // 未声明 cache 策略的路由统一改写为 no-store（本路由 config 无 cache），
-    // 实测以钩子为准，不锁路由层写出的旧值。
-    expect(res.headers["cache-control"]).toBe("no-store");
+    // 2026-12-12 深审后：handler 显式 Cache-Control 不再被 onSend 钩子
+    // 覆盖（此前断言 no-store 锁定的是覆盖缺陷本身）；内网拦截兜底 1 天。
+    expect(res.headers["cache-control"]).toBe("public, max-age=86400");
     expect(fetchControl.calls).toHaveLength(before);
   });
 
@@ -250,8 +249,8 @@ describe("GET /api/assets/icon 覆盖率补测：成功抓取与格式矩阵", (
     const ninth = await icon(`https://${uniqueHost("ninth")}`);
     expect(ninth.statusCode).toBe(200);
     expect(ninth.headers["content-type"]).toContain("image/svg+xml");
-    // 并发上限分支写 max-age=3600，但同样被 onSend 钩子改写为 no-store（见上）。
-    expect(ninth.headers["cache-control"]).toBe("no-store");
+    // 并发上限分支的短缓存 3600 现在真实生效（见上深审说明）。
+    expect(ninth.headers["cache-control"]).toBe("public, max-age=3600");
     release();
     const results = await Promise.all(pending);
     expect(results.every((r) => r.statusCode === 200)).toBe(true);

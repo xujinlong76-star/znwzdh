@@ -309,3 +309,32 @@ describe("真实信封体积实测（encryptVaultV2 真加密）", () => {
     if (n <= 1000) expect(bytes).toBeLessThan(LIMIT);
   }, 60000);
 });
+
+describe("import-sync 错误包络（2026-12-12 深审：旧形状 error=人话迁移）", () => {
+  it("缺身份 400：ok=false 且 error 与 code 同为机器码，message 是人话", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/vault/import-sync" });
+    expect(res.statusCode).toBe(400);
+    const body = res.json();
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("BAD_REQUEST");
+    expect(body.code).toBe("BAD_REQUEST");
+    expect(body.message).toContain("缺少");
+    expect(body.requestId).toBeTruthy();
+  });
+
+  it("云端无信封 404：error 与 code 同为 IMPORT_VAULT_CLEARED，附加字段保留", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/vault/import-sync",
+      headers: { "x-navhub-anon-id": "anon-import-sync-envelope-404" },
+    });
+    expect(res.statusCode).toBe(404);
+    const body = res.json();
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("IMPORT_VAULT_CLEARED");
+    expect(body.code).toBe("IMPORT_VAULT_CLEARED");
+    expect(body.message).toContain("云端");
+    expect(body.current).toBeNull();
+    expect(body.hint).toBeTruthy();
+  });
+});

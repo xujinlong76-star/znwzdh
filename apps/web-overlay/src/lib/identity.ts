@@ -11,6 +11,7 @@
 
 import { ANON_ID_STORAGE_KEY, USER_ID_STORAGE_KEY } from './identity-keys'
 import { readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+import { generateSecureUuid } from './secure-random'
 
 
 const ANON_KEY = ANON_ID_STORAGE_KEY
@@ -78,9 +79,19 @@ export function clearIdentity(): void {
   }
 }
 
-// 生成随机 id：优先 crypto.randomUUID，不支持时用随机串 + 时间戳拼
+// 生成匿名身份 id：anonId 是收藏/金库等用户域数据的归属键，等同弱凭据，
+// 必须不可预测。此前无 randomUUID 时回退 Math.random（xorshift128+ 状态
+// 可观测，见 secure-random.ts 的 CodeQL #132 说明）——与全站「永不回退
+// Math.random」口径不一致（2026-12-12 深审）。改走 generateSecureUuid：
+// randomUUID 缺失时用 getRandomValues 拒绝采样回退；仅当 Web Crypto
+// 整体不存在（极老/特殊环境）才降级为时间戳+计数，保证功能可用并明说
+// 该降级 id 可预测、只作本机临时身份。
+let fallbackCounter = 0
 function randomId(): string {
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  if (c?.randomUUID) return c.randomUUID()
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+  try {
+    return generateSecureUuid()
+  } catch {
+    fallbackCounter += 1
+    return `t${Date.now().toString(36)}-${fallbackCounter.toString(36)}`
+  }
 }

@@ -694,7 +694,15 @@ export async function buildServer(ctx: AppContext) {
     const policy = (req.routeOptions?.config as { cache?: CachePolicy } | undefined)?.cache;
     const isGetLike = req.method === "GET" || req.method === "HEAD";
     if (!isGetLike || !policy || reply.statusCode !== 200) {
-      reply.header("cache-control", "no-store");
+      // 安全默认仍是 no-store，但 handler 已显式声明的 Cache-Control 不再
+      // 无条件覆盖（2026-12-12 深审）：图标/截图资产按分支写了不同 TTL
+      // （真实图 7 天、字母兜底 1 小时），单值 route config 表达不了，
+      // 此前全被改写成 no-store，浏览器每次都回源、强缓存形同虚设。
+      // 显式声明是代码级决策（全仓手写 public 的只有资产两处，均无身份
+      // 数据）；未声明的路由照旧 no-store，防启发式缓存的安全默认不变。
+      if (!reply.getHeader("cache-control")) {
+        reply.header("cache-control", "no-store");
+      }
       return payload;
     }
     // private：避免共享代理（CDN/nginx）把不同用户/不同 token 的响应串在一起。

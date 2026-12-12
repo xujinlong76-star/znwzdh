@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "build": "tsc -p tsconfig.json",
-    "bundle": "pnpm exec esbuild src/main.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/main.mjs --external:better-sqlite3 --external:sqlite-vec --external:@libsql/client --external:pg --external:onnxruntime-node --external:@huggingface/transformers --external:nodemailer --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --sourcemap --log-level=info",
+    "bundle": "pnpm exec esbuild src/main.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/main.mjs --external:better-sqlite3 --external:sqlite-vec --banner:js=\"import { createRequire as __navhubCR } from 'node:module'; const require = __navhubCR(import.meta.url);\" --sourcemap --log-level=info",
     "prepublishOnly": "pnpm bundle"
   },
   "dependencies": {

@@ -117,13 +117,15 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 throw err
             }
             const body = await patchRes.json().catch(() => ({} as Record<string, unknown>))
-            if (!patchRes.ok) {
+            if (!patchRes.ok || body.ok === false) {
                 return NextResponse.json(
                     { success: false, message: (body as { message?: string }).message || '操作失败' },
-                    { status: patchRes.status }
+                    { status: patchRes.ok ? 502 : patchRes.status }
                 )
             }
-            return NextResponse.json(body)
+            // 形状归一：中枢回 { ok:true, message, siteId }，管理页只认
+            // success——此前裸透传导致审核成功被当失败（不刷新、不关弹窗）。
+            return NextResponse.json({ ...body, success: true })
         }
 
         // 获取 Issue 详情

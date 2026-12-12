@@ -51,7 +51,11 @@ interface LinkHealthOverview {
     lastPatrolAt: number | null
   }
   items: LinkHealthItem[]
+  total?: number
 }
+
+/** 接口单批上限（后端 VisibilityBody max 200）；清单默认 1000 条，全选必须分片 */
+const VISIBILITY_BATCH_SIZE = 200
 
 const ERROR_KIND_LABEL: Record<string, string> = {
   parked_or_soft404: '停靠页/软404',
@@ -124,16 +128,24 @@ export default function LinkHealthPage() {
     if (siteIds.length === 0 || busy) return
     setBusy(true)
     setNotice(null)
+    let updated = 0
     try {
-      const res = await hubSend<{ ok: boolean; updated: number }>(
-        '/api/hub/admin/link-health/visibility',
-        'POST',
-        { siteIds, visible },
-      )
-      setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${res.updated} 个站点`)
+      // 分片提交：接口单批上限 200，清单可达 1000 条——整批提交必 400。
+      // 逐片顺序执行，中途失败时已成功的片如实计入提示，不谎报全成。
+      for (let i = 0; i < siteIds.length; i += VISIBILITY_BATCH_SIZE) {
+        const res = await hubSend<{ ok: boolean; updated: number }>(
+          '/api/hub/admin/link-health/visibility',
+          'POST',
+          { siteIds: siteIds.slice(i, i + VISIBILITY_BATCH_SIZE), visible },
+        )
+        updated += res.updated
+      }
+      setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${updated} 个站点`)
       await load()
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : '操作失败')
+      const msg = err instanceof Error ? err.message : '操作失败'
+      setNotice(updated > 0 ? `已处理 ${updated} 个后失败：${msg}` : msg)
+      if (updated > 0) await load()
     } finally {
       setBusy(false)
     }
@@ -241,6 +253,11 @@ export default function LinkHealthPage() {
             </div>
           </div>
           {notice && <p className="pt-2 text-sm text-muted-foreground">{notice}</p>}
+          {data && typeof data.total === 'number' && data.total > data.items.length && (
+            <p className="pt-2 text-sm text-muted-foreground">
+              清单共 {data.total} 个坏站，当前展示前 {data.items.length} 个；处置后刷新即可看到下一批。
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           {loading && !data ? (

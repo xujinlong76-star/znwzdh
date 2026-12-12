@@ -227,31 +227,30 @@ describe("用户中心：无票自称他人一律 401", () => {
  * 3. 工作空间名册：预设空间的角色人人都有，键就不能是全局的
  * ------------------------------------------------------------------ */
 
-describe("工作空间名册：按调用方隔离", () => {
+describe("工作空间名册：个人空间仅本人，团队名册共享（C2-F6）", () => {
   const send = mkSend(() => appB);
 
-  it("签名访客能读写自己的名册", async () => {
+  it("个人预设空间不支持成员管理：加成员被拒，不再写虚构名册", async () => {
     const add = await send("POST", "/api/workspaces/ws-personal/members", {
       signed: VICTIM,
       payload: { username: "只在受害者名单里的人", role: "member" },
     });
-    expect(add.statusCode, add.payload).toBe(200);
-    expect(((add.json() as { members: Array<{ username: string }> }).members)
-      .some((m) => m.username === "只在受害者名单里的人")).toBe(true);
+    expect(add.statusCode, add.payload).toBe(400);
+    expect(add.payload).toContain("个人空间仅本人可见");
   });
 
-  it("另一个签名访客读「个人私有空间」看不到上面那条（修复前是全局键，直接串号）", async () => {
+  it("另一个签名访客读「个人私有空间」只看到本人（名册恒为调用方本人）", async () => {
     const res = await send("GET", "/api/workspaces/ws-personal/members", { signed: OUTSIDER });
     expect(res.statusCode, res.payload).toBe(200);
-    const names = ((res.json() as { members: Array<{ username: string }> }).members).map((m) => m.username);
-    expect(names).not.toContain("只在受害者名单里的人");
+    const members = (res.json() as { members: Array<{ userId: string; username: string }> }).members;
+    expect(members).toHaveLength(1);
+    expect(members[0]!.username).not.toContain("只在受害者名单里的人");
   });
 
-  it("名册写在带身份的键下，全局键不再被任何调用方写", async () => {
-    // 工作区明文已迁出 E2EE 表（M3）：探针改读 user_workspace_blobs，
-    // 同时确认 vault 表里不再有这两类明文键。
-    expect(await ctxB.repo.getWorkspaceBlob("ws_members:" + VICTIM + ":ws-personal")).not.toBeNull();
+  it("个人空间不落任何名册键（全局键与按身份键都不写）", async () => {
+    expect(await ctxB.repo.getWorkspaceBlob("ws_members:" + VICTIM + ":ws-personal")).toBeNull();
     expect(await ctxB.repo.getWorkspaceBlob("ws_members:ws-personal")).toBeNull();
+    expect(await ctxB.repo.getWorkspaceBlob("ws_members:shared:ws-personal")).toBeNull();
     expect(await ctxB.repo.getUserVault("ws_members:" + VICTIM + ":ws-personal")).toBeNull();
   });
 

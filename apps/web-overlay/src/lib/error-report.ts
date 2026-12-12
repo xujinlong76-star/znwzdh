@@ -29,6 +29,10 @@ export interface CrashInfo {
   detail?: string
   /** 可与服务端日志对应的编号；没有则 undefined */
   digest?: string
+  /** 错误名（Error/TypeError/ChunkLoadError…）；恒存在，无 digest 时靠它+指纹定位 */
+  errorName: string
+  /** 稳定指纹：同名同消息同指纹；恒存在（2026-12-12 截断事故：无编号卡也要能反馈） */
+  fingerprint: string
   /** 「重新加载」是否有可能解决（存储满之类重试没用） */
   retryable: boolean
 }
@@ -48,6 +52,26 @@ function rawMessage(error: unknown): string {
 function isUselessDetail(message: string): boolean {
   if (!message) return true
   return /^Minified React error/i.test(message) || /^error #\d+/i.test(message)
+}
+
+function errorNameOf(error: unknown): string {
+  if (error instanceof Error && error.name) return error.name
+  if (typeof error === 'object' && error !== null) {
+    const n = (error as { name?: unknown }).name
+    if (typeof n === 'string' && n.trim()) return n.trim()
+  }
+  return typeof error === 'string' && error.trim() ? 'Error' : 'UnknownError'
+}
+
+/** FNV-1a 指纹（与 client-error-report 同算法族）：只为同错可对照，不含原文。 */
+function crashFingerprint(errorName: string, message: string): string {
+  const text = (errorName + ':' + message).replace(/\s+/g, ' ').trim()
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(16).padStart(8, '0')
 }
 
 /**
@@ -77,7 +101,8 @@ export function describeCrash(error: unknown, digest?: string): CrashInfo {
   const kind = classifyCrash(message)
   const id = typeof digest === 'string' && digest.trim() ? digest.trim() : undefined
 
-  const base = { kind, digest: id }
+  const errorName = errorNameOf(error)
+  const base = { kind, digest: id, errorName, fingerprint: crashFingerprint(errorName, message) }
 
   switch (kind) {
     case 'chunk':
@@ -122,11 +147,10 @@ export function describeCrash(error: unknown, digest?: string): CrashInfo {
         ...base,
         badge: '运行时异常',
         title: '页面渲染遇到错误',
-        // 客户端 runtime 错误常既无 digest、detail 又被过滤；此时页面下方
-        // 不会渲染编号/详情，文案不能承诺不存在的东西（2026-12-12 线上实测）。
-        hint: id || detail
-          ? '重新加载通常可以恢复。若反复出现，请把下面的编号与详情一并反馈，便于定位。'
-          : '重新加载通常可以恢复。若反复出现，请复制下方诊断信息，并反馈页面地址与发生时间，便于定位。',
+        // 诊断块恒渲染（指纹/错误名/时间/路径），文案与实际一致（2026-12-12）。
+        hint: id
+          ? '重新加载通常可以恢复。若反复出现，请把下面的编号与诊断信息一并反馈，便于定位。'
+          : '重新加载通常可以恢复。若反复出现，请复制下方诊断信息一并反馈，便于定位。',
         detail,
         retryable: true,
       }
@@ -137,10 +161,12 @@ export function describeCrash(error: unknown, digest?: string): CrashInfo {
 /** 拼出一段可直接粘贴到反馈里的诊断文本（不含任何隐私数据） */
 export function crashReportText(info: CrashInfo): string {
   const lines = ['[山羊胡崩溃反馈]', '类型：' + info.badge, '说明：' + info.title]
+  lines.push('指纹：' + info.fingerprint)
+  lines.push('错误名：' + info.errorName)
   if (info.digest) lines.push('编号：' + info.digest)
   if (info.detail) lines.push('详情：' + info.detail)
   // SSR / 测试环境下没有 window，就不写空行
-  if (typeof window !== 'undefined' && window.location?.href) lines.push('页面：' + window.location.href)
+  if (typeof window !== 'undefined' && window.location?.pathname) lines.push('页面：' + window.location.pathname)
   lines.push('时间：' + new Date().toISOString())
   return lines.join('\n')
 }

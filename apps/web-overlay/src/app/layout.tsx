@@ -289,10 +289,10 @@ export default async function RootLayout({
 
   return (
     <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
-
       <body suppressHydrationWarning>
-        {/* PPR 槽位一致性：不再手写 <head>——Cache Components 下手动 head 与 Next 的元数据/脚本槽位管理冲突，
-            是「Expected the resume to render <script>」类槽位不匹配的已知诱因。预绘脚本改走 next/script
+        {/* PPR 槽位一致性：不再手写 head 元素——Cache Components 下手动 head 与 Next 的元数据/脚本槽位管理冲突，
+            是「Expected the resume to render <script>」类槽位不匹配的已知诱因（2026-12-12 首页截断事故：
+            resume 槽位错位回落客户端渲染、响应截断 1.5MiB；守卫 test/resume-shell-guard）。预绘脚本改走 next/script
             beforeInteractive（Next 注入 head 且保证水合前执行），link 由 React 自动提升到 head。 */}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
             脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}

@@ -184,11 +184,13 @@ function homeCardsPerGroup(): number {
 }
 
 /**
- * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余滚动按需取数）。
+ * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余滚动按需取数/水合后呈现）。
  * A-12（2026-12-11 量测）：6,603 站种子库下 flight 978KB 占 HTML 75%，
  * 首屏实际只露出 3 组卡片（2026-11-21 露出量测），第 4 组在折叠线以下，
  * 其全量记录进 flight 纯属预载——改走与第 5 组相同的 LazyMount 按需取数，
- * flight 约省 25%。环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
+ * flight 约省 25%。2026-12-12 首页 resume 响应截断在 1.5MiB、完整 1.72MB，
+ * 4→3 瘦身亦为把完整响应压回截断点之下留余量（守卫 test/resume-shell-guard）。
+ * 环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
  */
 const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;
 

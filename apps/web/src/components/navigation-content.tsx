@@ -137,7 +137,6 @@ import type { LocalFavorite } from '@/hooks/useFavorites'
  * @param initialCardDisplayMode 初始卡片展示模式
  * @param cinemaInitial 影院初始数据
  * @param pluginItems 插件入口
- * @param pluginSpotlight 插件精选
  * @param todayBadge 今日徽章
  * @param degradedCatalog 目录是否降级
  * @param onRetryCatalog 重试目录回调
@@ -153,7 +152,6 @@ export function NavigationContent({
   initialCardDisplayMode,
   cinemaInitial,
   pluginItems = null,
-  pluginSpotlight,
   todayBadge,
   degradedCatalog = false,
   onRetryCatalog,

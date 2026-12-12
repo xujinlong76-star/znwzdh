@@ -70,12 +70,16 @@ export default function SubmissionsPage() {
         setLoading(true)
         try {
             const response = await fetch(`/api/submissions?status=${status}`)
-            const data = await response.json()
+            const data = await response.json().catch(() => ({}))
             if (data.success) {
                 setSubmissions(data.submissions)
+            } else {
+                // 加载失败必须显式报错：此前静默保持空列表，故障被渲染成「暂无投稿」
+                toast({ variant: 'destructive', title: '投稿列表加载失败', description: String(data.message ?? `HTTP ${response.status}`) })
             }
         } catch (error) {
             console.error('Failed to fetch submissions:', error)
+            toast({ variant: 'destructive', title: '投稿列表加载失败', description: error instanceof Error ? error.message : String(error) })
         } finally {
             setLoading(false)
         }

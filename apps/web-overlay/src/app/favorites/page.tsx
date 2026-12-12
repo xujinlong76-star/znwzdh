@@ -901,8 +901,9 @@ export default function FavoritesPage() {
 
   /**
    * 保存快捷链接：创建时全量校验（validateQuicklink），不过就地报错、
-   * 不写盘。v1 本地 only：不推云端（FavoriteSyncOp 与服务端 zod 没有
-   * 这两个字段），也不发 updateFavoriteMeta——云端没有消费方。
+   * 不写盘。写入走 updateMeta（本地先落盘、置脏），随后由批量同步
+   * （ops 带 quickPrefix/templateUrl 对）推到云端，换设备登录即回来；
+   * 服务端落库时还会用同口径校验收敛非法对。
    * 前缀冲突只警告不拦截：触发时用户 quicklink 优先于内置引擎。
    */
   const saveQuicklink = useCallback((siteId: string) => {
@@ -916,7 +917,7 @@ export default function FavoritesPage() {
     setQuicklinkError(null)
   }, [favorites, quickPrefixDraft, quickTemplateDraft])
 
-  /** 清除快捷链接：两个字段一起清（null = 清除），只动本机 */
+  /** 清除快捷链接：两个字段一起清（null = 清除），随批量同步推到云端 */
   const clearQuicklink = useCallback((siteId: string) => {
     favorites.updateMeta(siteId, { quickPrefix: null, templateUrl: null })
     setQuicklinkEditor(null)
@@ -2916,7 +2917,7 @@ export default function FavoritesPage() {
                           )
                         })()}
                         <span className="text-[11px] text-muted-foreground">
-                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。本机有效，不会同步到云端。
+                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。会随收藏同步到云端，换设备登录后照样能用。
                         </span>
                       </span>
                     ) : (

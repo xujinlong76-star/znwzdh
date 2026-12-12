@@ -72,6 +72,7 @@ export * from "./rest-responses.ts";
 export * from "./contracts/telemetry.ts";
 export * from "./copilot-frame.ts";
 export * from "./url-host.ts";
+export * from "./quicklink.ts";
 export * from "./similar-sites.ts";
 
 export * from "./llm-utils.ts";

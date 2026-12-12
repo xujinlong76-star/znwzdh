@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import { normalizeQuicklinkPair, type QuicklinkPair } from "@navhub/core";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 import { randomUUID } from "node:crypto";
 import type {
@@ -54,6 +55,24 @@ export function parseFavoriteTagsJson(raw: unknown): string[] | null {
   }
 }
 
+/**
+ * Quicklinks 对的局部结算（update 语义）：未传侧取现值，任一侧显式 null
+ * = 清除整对（半对不可用，留半截只会制造假同步）；结算结果再过
+ * normalizeQuicklinkPair，非法组合收敛双 null。
+ */
+function settleQuicklinkPair(
+  current: QuicklinkPair,
+  patch: { quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined },
+): QuicklinkPair {
+  if (patch.quickPrefix === null || patch.templateUrl === null) {
+    return { quickPrefix: null, templateUrl: null };
+  }
+  return normalizeQuicklinkPair(
+    patch.quickPrefix !== undefined ? patch.quickPrefix : current.quickPrefix,
+    patch.templateUrl !== undefined ? patch.templateUrl : current.templateUrl,
+  );
+}
+
 export type FavoriteOp = {
   op: "add" | "update" | "remove";
   siteId: string;
@@ -61,6 +80,13 @@ export type FavoriteOp = {
   note?: string | null | undefined;
   /** 标签（T22）：add = 全量覆盖；update 仅在显式传入时写；null = 清除（同步 null 语义） */
   tags?: string[] | null | undefined;
+  /**
+   * Quicklinks 对（quickPrefix/templateUrl）：add = 全量覆盖对；
+   * update 任一字段出现即按对结算（未传侧取现值，任一侧 null = 清除整对）；
+   * 非法对收敛双 null（normalizeQuicklinkPair），不卡整批。
+   */
+  quickPrefix?: string | null | undefined;
+  templateUrl?: string | null | undefined;
   /** 客户端事件时间戳；缺省为服务端 now。用于 LWW 冲突判定 */
   at?: number | undefined;
 };
@@ -243,9 +269,10 @@ function ownedFolderIdOrNone(folderId: string | null | undefined, owned: Set<str
   return typeof folderId === "string" && folderId && owned.has(folderId) ? folderId : null;
 }
 
-export async function addFavorite(repo: Repository, input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+export async function addFavorite(repo: Repository, input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
   const id = randomUUID();
   const now = Date.now();
+  const pair = normalizeQuicklinkPair(input.quickPrefix, input.templateUrl);
   // 归属校验（run112）：这一路此前完全不查 folder 属于谁，只有 PATCH 查——
   // 「同一资源的 POST 不设防、PATCH 设防」正是 BOLA 的经典形态。
   if (input.folderId && !(await ownedFolderIds(repo, input.userId, [input.folderId])).has(input.folderId)) {
@@ -254,8 +281,8 @@ export async function addFavorite(repo: Repository, input: { userId: string; sit
   // 幂等写入：并发双写靠 UNIQUE(user_id, site_id) 兜底，不再「先查后插」——
   // 先查后插在双写竞态下会撞唯一索引抛 500（本可返回 existed:true）。
   const changes = await repo.runCount(
-    "INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id, site_id) DO NOTHING",
-    [id, input.userId, input.siteId, input.folderId ?? null, input.note ?? null, normalizeFavoriteTags(input.tags), now, now],
+    "INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, quick_prefix, template_url, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id, site_id) DO NOTHING",
+    [id, input.userId, input.siteId, input.folderId ?? null, input.note ?? null, normalizeFavoriteTags(input.tags), pair.quickPrefix, pair.templateUrl, now, now],
   );
   let row = (await repo.raw(
     "SELECT * FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
@@ -266,8 +293,8 @@ export async function addFavorite(repo: Repository, input: { userId: string; sit
   // 于是用户重新收藏后列表里依然看不到 —— 必须显式清墓碑并覆盖字段。
   if (row.deleted_at != null) {
     await repo.run(
-      "UPDATE favorites SET deleted_at = NULL, folder_id = ?, note = ?, tags = ?, updated_at = ? WHERE user_id = ? AND site_id = ?",
-      [input.folderId ?? null, input.note ?? null, normalizeFavoriteTags(input.tags), now, input.userId, input.siteId],
+      "UPDATE favorites SET deleted_at = NULL, folder_id = ?, note = ?, tags = ?, quick_prefix = ?, template_url = ?, updated_at = ? WHERE user_id = ? AND site_id = ?",
+      [input.folderId ?? null, input.note ?? null, normalizeFavoriteTags(input.tags), pair.quickPrefix, pair.templateUrl, now, input.userId, input.siteId],
     );
     row = (await repo.raw(
       "SELECT * FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
@@ -367,7 +394,7 @@ export async function applyFavoriteOps(
       if (clamped.clamped) clampedOps += 1;
       const at = clamped.value;
       const row = (await repo.raw(
-        "SELECT id, updated_at, deleted_at FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
+        "SELECT id, updated_at, deleted_at, quick_prefix, template_url FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
         [userId, op.siteId],
       ))[0];
       // LWW 跳过：op 比云端存量旧（U-371：客户端必须知道哪些 op 被跳过，
@@ -381,8 +408,9 @@ export async function applyFavoriteOps(
         // update 无事可做；add/remove 都需要落一行（remove 落墓碑，
         // 否则「先删后加」的另一端无法得知删除发生过）。
         if (op.op === "update") continue;
+        const pair = op.op === "add" ? normalizeQuicklinkPair(op.quickPrefix, op.templateUrl) : { quickPrefix: null, templateUrl: null };
         await repo.run(
-          "INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, created_at, updated_at, deleted_at) VALUES (?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO favorites (id, user_id, site_id, folder_id, note, tags, quick_prefix, template_url, created_at, updated_at, deleted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
           [
             randomUUID(),
             userId,
@@ -390,6 +418,8 @@ export async function applyFavoriteOps(
             op.op === "add" ? ownedFolderIdOrNone(op.folderId, ownedFolders) : null,
             op.op === "add" ? op.note ?? null : null,
             op.op === "add" ? normalizeFavoriteTags(op.tags) : null,
+            pair.quickPrefix,
+            pair.templateUrl,
             at,
             at,
             op.op === "remove" ? at : null,
@@ -412,8 +442,9 @@ export async function applyFavoriteOps(
       const params: unknown[] = [];
       if (op.op === "add") {
         // add 是"全量覆盖"语义：清墓碑并写全字段（没传就是 null）
-        sets.push("deleted_at = NULL", "folder_id = ?", "note = ?", "tags = ?");
-        params.push(ownedFolderIdOrNone(op.folderId, ownedFolders), op.note ?? null, normalizeFavoriteTags(op.tags));
+        const pair = normalizeQuicklinkPair(op.quickPrefix, op.templateUrl);
+        sets.push("deleted_at = NULL", "folder_id = ?", "note = ?", "tags = ?", "quick_prefix = ?", "template_url = ?");
+        params.push(ownedFolderIdOrNone(op.folderId, ownedFolders), op.note ?? null, normalizeFavoriteTags(op.tags), pair.quickPrefix, pair.templateUrl);
       } else {
         // update 是"局部补丁"语义：只改传入的字段，未传的保持原值
         // folderId 为 null = 移出文件夹（合法）；非空但不属于自己 = 整个字段跳过，保持原值
@@ -428,6 +459,15 @@ export async function applyFavoriteOps(
         if (op.tags !== undefined) {
           sets.push("tags = ?");
           params.push(normalizeFavoriteTags(op.tags));
+        }
+        // Quicklinks 对结算：任一侧出现即按对写（未传侧取现值，任一侧 null 清整对）
+        if (op.quickPrefix !== undefined || op.templateUrl !== undefined) {
+          const pair = settleQuicklinkPair(
+            { quickPrefix: row.quick_prefix == null ? null : String(row.quick_prefix), templateUrl: row.template_url == null ? null : String(row.template_url) },
+            op,
+          );
+          sets.push("quick_prefix = ?", "template_url = ?");
+          params.push(pair.quickPrefix, pair.templateUrl);
         }
       }
       sets.push("updated_at = ?");
@@ -504,7 +544,7 @@ export async function updateFavorite(
   repo: Repository,
   userId: string,
   siteId: string,
-  patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined},
+  patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined},
 ): Promise<FavoriteUpdateResult> {
   const row = (await repo.raw(
     "SELECT * FROM favorites WHERE user_id = ? AND site_id = ? AND deleted_at IS NULL LIMIT 1",
@@ -534,6 +574,15 @@ export async function updateFavorite(
   if (patch.tags !== undefined) {
     sets.push("tags = ?");
     params.push(normalizeFavoriteTags(patch.tags));
+  }
+  // Quicklinks 对：任一侧出现即按对结算（与同步 update 同口径）
+  if (patch.quickPrefix !== undefined || patch.templateUrl !== undefined) {
+    const pair = settleQuicklinkPair(
+      { quickPrefix: row.quick_prefix == null ? null : String(row.quick_prefix), templateUrl: row.template_url == null ? null : String(row.template_url) },
+      patch,
+    );
+    sets.push("quick_prefix = ?", "template_url = ?");
+    params.push(pair.quickPrefix, pair.templateUrl);
   }
   if (sets.length === 0) return { ok: true, favorite: rowToFavorite(row) };
 

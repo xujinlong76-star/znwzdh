@@ -23,6 +23,8 @@ const FIELD_LABEL: Record<ConflictFieldKey, string> = {
   folderId: '所属文件夹',
   note: '批注',
   tags: '标签',
+  quickPrefix: '快捷链接前缀',
+  templateUrl: '快捷链接模板',
   deleted: '删除状态',
 }
 

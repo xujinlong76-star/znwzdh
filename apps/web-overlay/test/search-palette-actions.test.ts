@@ -18,6 +18,7 @@ import {
   matchPaletteFavorites,
   matchPaletteQuicklinks,
   matchPaletteTools,
+  resolvePaletteEnterTarget,
   toolSampleParses,
   type PaletteFavoriteLike,
 } from '@/lib/palette-actions'
@@ -373,5 +374,40 @@ describe('buildPaletteNavItems', () => {
         siteIds: [],
       }),
     ).toEqual([])
+  })
+})
+
+describe('resolvePaletteEnterTarget 回车默认目标', () => {
+  const items = buildPaletteNavItems({
+    suggestionIds: ['suggestion-ai'],
+    diyIds: [],
+    favoriteIds: [],
+    actionIds: ['action-elder'],
+    toolIds: [],
+    pluginIds: [],
+    siteIds: ['site-chatgpt'],
+  })
+
+  it('无高亮时跳过建议与操作行，落到第一条站点结果', () => {
+    expect(items.map((i) => i.kind)).toEqual(['suggestion', 'action', 'site'])
+    expect(resolvePaletteEnterTarget(items, -1)).toBe(2)
+  })
+
+  it('有高亮时就是高亮行（显式选中的操作行照常执行）', () => {
+    expect(resolvePaletteEnterTarget(items, 1)).toBe(1)
+  })
+
+  it('只有建议/操作行时返回 -1（调用方回车进结果页）', () => {
+    const onlyActions = buildPaletteNavItems({
+      suggestionIds: ['suggestion-ai'],
+      diyIds: [],
+      favoriteIds: [],
+      actionIds: ['action-elder'],
+      toolIds: [],
+      pluginIds: [],
+      siteIds: [],
+    })
+    expect(resolvePaletteEnterTarget(onlyActions, -1)).toBe(-1)
+    expect(resolvePaletteEnterTarget([], -1)).toBe(-1)
   })
 })

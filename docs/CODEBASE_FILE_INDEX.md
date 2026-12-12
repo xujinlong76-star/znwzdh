@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T15:14:30.733Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T15:32:49.274Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 201 | 191 | 7 |
+| `docs` | 195 | 187 | 7 |
 | `e2e` | 74 | 65 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11924** | **5250** | **6671** |
+| **合计** | **11918** | **5246** | **6671** |
 
 ## `根级文件`
 
@@ -731,7 +731,7 @@
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
 | `apps/web/src/app/page.tsx` | 486 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
-| `apps/web/src/components/navigation-content.tsx` | 2727 |
+| `apps/web/src/components/navigation-content.tsx` | 2724 |
 | `apps/web/src/components/search-bar.tsx` | 581 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
 | `apps/web/src/lib/client-vector-search.ts` | 224 |
@@ -2214,7 +2214,7 @@
 | `apps/web-overlay/src/components/handoff-card.tsx` | 301 |
 | `apps/web-overlay/src/components/hibernation-row.tsx` | 89 |
 | `apps/web-overlay/src/components/high-contrast-toggle.tsx` | 96 |
-| `apps/web-overlay/src/components/home-brief-strip.tsx` | 83 |
+| `apps/web-overlay/src/components/home-brief-strip.tsx` | 77 |
 | `apps/web-overlay/src/components/home-capsule-row.tsx` | 338 |
 | `apps/web-overlay/src/components/home-diy-backup-dialog.tsx` | 1130 |
 | `apps/web-overlay/src/components/home-diy-create-category-dialog.tsx` | 75 |
@@ -2288,7 +2288,7 @@
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 171 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 158 |
-| `apps/web-overlay/src/components/navigation-content.tsx` | 2727 |
+| `apps/web-overlay/src/components/navigation-content.tsx` | 2724 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 672 |
 | `apps/web-overlay/src/components/news/news-feed.ts` | 111 |
 | `apps/web-overlay/src/components/news/news-item-card.tsx` | 87 |
@@ -2382,7 +2382,7 @@
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 85 |
-| `apps/web-overlay/src/components/sidebar.tsx` | 944 |
+| `apps/web-overlay/src/components/sidebar.tsx` | 934 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 315 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2011 |
@@ -2651,7 +2651,6 @@
 | `apps/web-overlay/src/lib/graph-polish.ts` | 292 |
 | `apps/web-overlay/src/lib/grid-column-observer.ts` | 183 |
 | `apps/web-overlay/src/lib/growth-analytics.ts` | 82 |
-| `apps/web-overlay/src/lib/growth-constants.ts` | 15 |
 | `apps/web-overlay/src/lib/growth-lazy.ts` | 388 |
 | `apps/web-overlay/src/lib/growth-season.ts` | 96 |
 | `apps/web-overlay/src/lib/growth.ts` | 2747 |
@@ -3365,6 +3364,7 @@
 | `apps/web-overlay/test/homepage-banner-top-guard.test.ts` | 73 |
 | `apps/web-overlay/test/homepage-react185-guard.test.ts` | 74 |
 | `apps/web-overlay/test/homepage-slim-1212.test.ts` | 98 |
+| `apps/web-overlay/test/homepage-slim-render.test.ts` | 63 |
 | `apps/web-overlay/test/horizontal-scroll-fade.test.ts` | 129 |
 | `apps/web-overlay/test/hot-filter-url.test.ts` | 168 |
 | `apps/web-overlay/test/hot-plugin-tab.test.ts` | 168 |
@@ -4282,12 +4282,8 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
 | `docs/docs-index.json` | 1386 |
-| `docs/docs-index.json` | 1386 |
-| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
-| `docs/metrics.json` | 62 |
-| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |

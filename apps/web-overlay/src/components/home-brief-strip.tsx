@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowRight, Flame, X } from 'lucide-react'
 import { hubGet } from '@/lib/navhub-api/core'
 import { isBriefFresh, sanitizeUserCopy } from '@/lib/homepage-slim'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
 import type { HubBrief } from '@/lib/server/brief'
 
 const DISMISS_KEY = 'navhub:brief-capsule-dismissed'
@@ -27,11 +28,8 @@ export function HomeBriefStrip() {
       .then((data) => {
         if (cancelled || !data) return
         if (!isBriefFresh(data.date)) return
-        try {
-          if (window.localStorage.getItem(DISMISS_KEY) === data.date) return
-        } catch {
-          /* 存储不可用时照常显示，关闭仅本页生效 */
-        }
+        // 存储不可用时 readRaw 回 null，照常显示，关闭仅本页生效
+        if (readRaw(DISMISS_KEY) === data.date) return
         setBrief(data)
       })
       .catch(() => {
@@ -48,11 +46,7 @@ export function HomeBriefStrip() {
 
   const dismiss = () => {
     setDismissed(true)
-    try {
-      window.localStorage.setItem(DISMISS_KEY, brief.date)
-    } catch {
-      /* 存储不可用时仅本页关闭 */
-    }
+    writeRaw(DISMISS_KEY, brief.date) // 存储不可用时仅本页关闭
   }
 
   return (

@@ -1222,12 +1222,15 @@ jobs:
         run: node scripts/check-import-boundaries.mjs
       - name: 文档数字一致性
         id: docs-metrics
+        if: always()
         run: node scripts/gen-docs-metrics.mjs --check
       - name: 文档文件索引一致性
         id: file-index
+        if: always()
         run: node scripts/gen-file-index.mjs --check
       - name: 文档索引一致性
         id: docs-index
+        if: always()
         run: node scripts/gen-docs-index.mjs --check
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates

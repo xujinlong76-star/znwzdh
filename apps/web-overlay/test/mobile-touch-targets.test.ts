@@ -111,13 +111,16 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('className="mt-3 min-h-11"')
   })
 
-  it('footer：两组语义链接与备案号链接全部 44px（2026-11-22 改 2 组布局）', () => {
+  it('footer：方案 C 3 列 12 核心 + 法务 3 链接与备案号链接触控尺寸', () => {
     const src = read('src/components/footer.tsx')
-    // 原为 17 个「·」分隔的链接，现改为 <nav> + 两个 <ul> 语义分组，
-// 每个链接 min-h-9(36px)，备案号 min-h-11(44px)——按新结构断言
-expect(src).toContain('aria-label="页脚导航"')
-expect(count(src, '<ul')).toBeGreaterThanOrEqual(2)
-expect(count(src, 'min-h-9')).toBeGreaterThanOrEqual(15)
+    // 方案 C（2026-12-12）：18 链接精简为 3 列 × 4 = 12 个核心入口，
+    // 合并 main #621 后加法务一行 3 链（关于/隐私/条款）共 15，
+    // 每个链接 min-h-9(36px)，备案号 min-h-11(44px)——按新结构断言
+    expect(src).toContain('aria-label="页脚导航"')
+    expect(src).toContain('grid grid-cols-3')
+    expect(count(src, '<ul')).toBe(4)
+    expect(count(src, 'min-h-9')).toBe(15)
+    expect(count(src, '<Link href=')).toBe(15)
     expect(src).not.toContain('min-h-6')
     expect(src).toContain('https://beian.miit.gov.cn/')
   })
@@ -167,20 +170,17 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 9 处，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 6 处，零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
-    // 2026-11-24 首页融合瘦身：AI 找站并入三合一搜索框，桌面微件与极客工具并入
-    // 「今日与效率中心」6 标签弹窗，字号/高对比/深浅/长辈/密度收口进 AppearanceQuickPopover，
-    // 顶栏直接保留 7 处 h-11 w-11（今日效率/探索矩阵/热榜/用户中心/多选/DIY排版/移动菜单）
-    // + 外观浮层与移动端 AA 字号各 44×44，全宽零溢出且全部维持 44px 触控目标。
-    // 2026-11-25 M-02：顶栏加第 7 处 h-11 w-11 直达按钮「热榜」（探索下拉旁），
-    // 首屏/导航须有可见热榜入口；宽度账 7×44 + 6×2 = 320px ≤ 336px（360px 档）仍在预算内。
-    expect(count(src, 'h-11 w-11')).toBe(9)
+    // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY 排版 + 更多（⋯），
+    // 今日/热榜/多选/主题/字号/展示模式全部收进「更多」下拉；
+    // h-11 w-11 由 9 处收至 6 处（与 touch-target-baseline 同值），仍全部 44px。
+    expect(count(src, 'h-11 w-11')).toBe(6)
     expect(src).not.toContain('h-9 w-9')
-    // 收口后单行菜单项改走 min-h-11 px-2.5 text-xs rounded-lg
-    // 收口后菜单触发器走 h-9 w-auto rounded-lg px-2（视觉紧凑），
-    // 聚合菜单内的选项才是 44px 触控目标
-    expect(src).toContain('h-9 w-auto gap-1.5 rounded-lg px-2 text-xs')
+    // 全选入口随多选收进下拉菜单项，不再是行内 h-9 文本按钮
+    expect(src).toContain('onClick={() => onSelectAllVisible()}')
+    expect(src).toContain('summarizeSelection(selectedIds, visibleSiteCount)')
+    expect(src).not.toContain('h-9 w-auto gap-1.5')
   })
 
   it('七个开关触发器 44px（外观聚合/字号/长辈/皮肤/密度/主题/视图）', () => {

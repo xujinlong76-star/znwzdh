@@ -10,7 +10,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
-import { ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Compass, SlidersHorizontal, Star, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NavIcon } from '@/components/nav-icon'
 import { NAV_ICON_FALLBACK, isIconUrl, resolveNavIcon } from '@/lib/nav-icons'
@@ -63,6 +63,7 @@ function CrdtSyncStatusPillPlaceholder() {
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
+import { partitionSidebarCategories } from '@/lib/homepage-slim'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 
 
@@ -474,6 +475,23 @@ export const Sidebar = memo(function Sidebar({
         ? viewportMaxWidth
         : null
 
+  // 方案 C 侧栏收缩（2026-12-12）：常驻 5-6 高频大类，其余归入「探索/实验室」
+  // 二级聚合（默认收起，聚焦类目在其中时自动展开）；文字标签保留。
+  const [exploreOpen, setExploreOpen] = useState(false)
+  const visibleSidebarCategories = navigationData.navigationItems.filter((category) => {
+    if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
+      return false
+    }
+    const directCount = category.items?.length || 0
+    const subCount = category.subCategories?.reduce((acc, sub) => acc + (sub.items?.length || 0), 0) || 0
+    if (category.title === '未分类' && directCount + subCount === 0) return false
+    return true
+  })
+  const { primary: primaryCategories, explore: exploreCategories } =
+    partitionSidebarCategories(visibleSidebarCategories)
+  const exploreHasFocus = exploreCategories.some((c) => c.id === focusedCategoryId)
+  const exploreExpanded = exploreOpen || exploreHasFocus
+
   return (
     <TooltipProvider>
     <div
@@ -629,17 +647,19 @@ export const Sidebar = memo(function Sidebar({
           )}
         >
           <div className={cn("pb-6", collapsed ? "flex flex-col items-center space-y-1" : "space-y-0.5")}>
-          {navigationData.navigationItems
-            .filter((category) => {
-              if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
-                return false;
-              }
-              const directCount = category.items?.length || 0;
-              const subCount = category.subCategories?.reduce((acc, sub) => acc + (sub.items?.length || 0), 0) || 0;
-              if (category.title === '未分类' && directCount + subCount === 0) return false;
-              return true;
-            })
-            .map((category) => {
+          {!collapsed && (
+            <Link
+              href="/favorites"
+              className="mb-1 flex h-8 items-center gap-1.5 rounded-xl px-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-muted/65 hover:text-foreground"
+            >
+              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted/45 text-muted-foreground">
+                <Star className="h-3.5 w-3.5" aria-hidden />
+              </span>
+              <span className="truncate">常用</span>
+            </Link>
+          )}
+          {(() => {
+            const renderSidebarCategory = (category: (typeof visibleSidebarCategories)[number]) => {
               const visibleSubCategories = (category.subCategories || []).filter(
                 (sub) =>
                   (!sub.items || sub.items.length > 0) &&
@@ -823,7 +843,44 @@ export const Sidebar = memo(function Sidebar({
                 </div>
               )}
             </div>
-          )})}
+            )
+            }
+            return (
+              <>
+                {primaryCategories.map(renderSidebarCategory)}
+                {exploreCategories.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setExploreOpen((open) => !open)}
+                      aria-expanded={exploreExpanded}
+                      aria-label="探索/实验室"
+                      className={cn(
+                        'mt-1 flex h-8 w-full items-center gap-1.5 rounded-xl px-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-muted/65 hover:text-foreground cursor-pointer',
+                        collapsed && 'h-10 w-10 justify-center px-0',
+                      )}
+                    >
+                      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted/45 text-muted-foreground">
+                        <Compass className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                      {!collapsed && <span className="min-w-0 flex-1 truncate text-left">探索/实验室</span>}
+                      {!collapsed && (exploreExpanded
+                        ? <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        : <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />)}
+                    </button>
+                    {exploreExpanded && exploreCategories.map(renderSidebarCategory)}
+                    {exploreExpanded && !collapsed && (
+                      <div className="ml-4 space-y-0.5 border-l border-border/60 py-1 pl-2.5">
+                        <Link href="/videos" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">视频墙</Link>
+                        <Link href="/algorithms" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">算法 Lab</Link>
+                        <Link href="/graph" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">生态图谱</Link>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )
+          })()}
           </div>
         </ScrollArea>
         <div

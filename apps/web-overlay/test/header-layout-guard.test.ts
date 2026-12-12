@@ -103,29 +103,21 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     expect(src).toContain("removeEventListener('navhub:focus-search'")
   })
 
-  it('「今日中心」行内小窗入口（U-155 设计；取代 2026-11-21 菜单项形态）', () => {
-    // 判定记录（2026-11-24）：与 u155-diy-entry-guard「360px 行内应有
-    // aria-label="打开今日中心小窗"」直接冲突——u155 是更新的设计
-    // （C-W7-5/U-382 宽度账 + e2e toolbar-360-overflow 共同锁定），旧断言按
-    // 现行设计对齐。核心意图不变：入口存在、受 onOpenTodayCenter 守卫、
-    // 带可读的今日项数说明与紧急红点。
-    expect(src).toContain('aria-label="打开今日中心小窗"')
+  it('「今日中心」入口收进顶栏「更多」下拉（方案 C 2026-12-12 取代 U-155 行内形态）', () => {
+    // 方案 C 改定版：顶栏只留用户中心 + DIY 排版 + 更多（⋯），今日/热榜/主题/日历
+    // 全部收入下拉。核心意图不变：入口存在、受 onOpenTodayCenter 守卫、带今日项数。
+    expect(src).toContain('aria-label="更多"')
     expect(src).toContain('onOpenTodayCenter')
     expect(src).toContain('todayBadge.todayCount')
-    expect(src).toContain('hasTodayAlert')
+    expect(src).not.toContain('aria-label="打开今日中心小窗"')
   })
 
-  it('热榜直达入口在顶栏常驻可见（M-02：不只在探索下拉与页脚）', () => {
-    // M-02 根因：首页 2 个 /hot 链接其一 0×0、其一在约 57k px 页底，
-    // 首屏无“热榜”字样；手机底部 tab 按 mobile-touch-targets 锁死不放热榜。
-    // 修复：顶栏探索下拉旁加直达按钮，图标 + 可见“热榜”文字（非仅 title/aria-label）。
-    // href="/hot" 本就存在于探索下拉里，须锚定到新按钮周围才算锁死。
-    const btn = windowAround(src, 'aria-label="热榜"', 200, 400)
-    expect(btn).toContain('href="/hot"')
-    expect(btn).toContain('热榜')
-    expect(src).toContain('aria-label="热榜"')
-    // 宽度账（360px 档）：行内 7×44 + 6×2 = 320px ≤ 336px，仍在预算内
-    expect(src).toContain('7×44 + 6×2 = 320px')
+  it('热榜入口收进「更多」下拉（方案 C 2026-12-12 取代 M-02 顶栏直达）', () => {
+    // M-02 的顶栏直达按钮被方案 C 明确撤销：热榜在「更多」下拉内以
+    // 「热度趋势榜」可见文字存在，href="/hot" 仍可达，不再常驻顶栏。
+    expect(src).toContain('热度趋势榜')
+    expect(src).toContain('href="/hot"')
+    expect(src).not.toContain('aria-label="热榜"')
   })
 })
 

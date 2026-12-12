@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { ArrowRight, ChevronDown, Clapperboard, Compass, Puzzle, Sparkles, Zap } from 'lucide-react'
+import { ArrowRight, ChevronDown, Clapperboard, Compass, Sparkles, Zap } from 'lucide-react'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import {
@@ -47,10 +47,6 @@ import { readRaw } from '@/lib/browser-storage'
 
 const DramaMiniDialog = dynamic(
   () => import('@/components/home-windows/drama-mini-dialog').then((m) => m.DramaMiniDialog),
-  { ssr: false, loading: () => null },
-)
-const PluginSpotlightDialog = dynamic(
-  () => import('@/components/home-windows/plugin-spotlight-dialog').then((m) => m.PluginSpotlightDialog),
   { ssr: false, loading: () => null },
 )
 const AiFinderDialog = dynamic(
@@ -91,7 +87,7 @@ interface HomeCapsuleRowProps {
  */
 export function HomeCapsuleRow({
   cinemaInitial,
-  pluginItems,
+  pluginItems: _pluginItems,
   showDramaCapsule = true,
   showAiCapsule: _showAiCapsule = true,
   showGuideBadge = true,
@@ -103,7 +99,6 @@ export function HomeCapsuleRow({
 }: HomeCapsuleRowProps) {
   const { ready: watchlistReady, entries: watchlistEntries } = useWatchlist()
   const [dramaOpen, setDramaOpen] = useState(false)
-  const [pluginsOpen, setPluginsOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [guidePending, setGuidePending] = useState(false)
 
@@ -233,13 +228,6 @@ export function HomeCapsuleRow({
                 </span>
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem
-              onClick={() => setPluginsOpen(true)}
-              className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent"
-            >
-              <Puzzle className="h-4 w-4 text-primary shrink-0" />
-              <span className="font-medium text-foreground">插件精选</span>
-            </DropdownMenuItem>
             {showGuideBadge && guidePending && onOpenGuideTab ? (
               <DropdownMenuItem
                 onClick={onOpenGuideTab}
@@ -341,9 +329,6 @@ export function HomeCapsuleRow({
 
       {dramaOpen ? (
         <DramaMiniDialog open={dramaOpen} onOpenChange={setDramaOpen} initial={cinemaInitial} />
-      ) : null}
-      {pluginsOpen ? (
-        <PluginSpotlightDialog open={pluginsOpen} onOpenChange={setPluginsOpen} items={pluginItems} />
       ) : null}
       {aiOpen ? (
         <AiFinderDialog open={aiOpen} onOpenChange={setAiOpen} sceneTrigger={initialSceneParam} />

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T13:42:31.315Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T15:32:49.274Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 605 | 602 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9691 | 3130 | 6561 |
+| `apps/web-overlay` | 9693 | 3132 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11916** | **5244** | **6671** |
+| **合计** | **11918** | **5246** | **6671** |
 
 ## `根级文件`
 
@@ -729,7 +729,7 @@
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
 | `apps/web/src/app/api/search/route.ts` | 69 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
-| `apps/web/src/app/page.tsx` | 488 |
+| `apps/web/src/app/page.tsx` | 486 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
 | `apps/web/src/components/navigation-content.tsx` | 2724 |
 | `apps/web/src/components/search-bar.tsx` | 581 |
@@ -2026,7 +2026,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 374 |
-| `apps/web-overlay/src/app/page.tsx` | 488 |
+| `apps/web-overlay/src/app/page.tsx` | 486 |
 | `apps/web-overlay/src/app/preferences/error.tsx` | 18 |
 | `apps/web-overlay/src/app/preferences/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/preferences/loading.tsx` | 9 |
@@ -2192,7 +2192,7 @@
 | `apps/web-overlay/src/components/favorites/favorites-sync-badge.tsx` | 108 |
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 119 |
+| `apps/web-overlay/src/components/footer.tsx` | 127 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 984 |
@@ -2214,8 +2214,8 @@
 | `apps/web-overlay/src/components/handoff-card.tsx` | 301 |
 | `apps/web-overlay/src/components/hibernation-row.tsx` | 89 |
 | `apps/web-overlay/src/components/high-contrast-toggle.tsx` | 96 |
-| `apps/web-overlay/src/components/home-brief-strip.tsx` | 115 |
-| `apps/web-overlay/src/components/home-capsule-row.tsx` | 353 |
+| `apps/web-overlay/src/components/home-brief-strip.tsx` | 77 |
+| `apps/web-overlay/src/components/home-capsule-row.tsx` | 338 |
 | `apps/web-overlay/src/components/home-diy-backup-dialog.tsx` | 1130 |
 | `apps/web-overlay/src/components/home-diy-create-category-dialog.tsx` | 75 |
 | `apps/web-overlay/src/components/home-diy-outline-dialog.tsx` | 1097 |
@@ -2285,12 +2285,12 @@
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1695 |
 | `apps/web-overlay/src/components/navigation-category-section.tsx` | 2089 |
-| `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 164 |
+| `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 171 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
-| `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
+| `apps/web-overlay/src/components/navigation-content-support.tsx` | 158 |
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2724 |
-| `apps/web-overlay/src/components/navigation-toolbar.tsx` | 780 |
-| `apps/web-overlay/src/components/news/news-feed.ts` | 108 |
+| `apps/web-overlay/src/components/navigation-toolbar.tsx` | 672 |
+| `apps/web-overlay/src/components/news/news-feed.ts` | 111 |
 | `apps/web-overlay/src/components/news/news-item-card.tsx` | 87 |
 | `apps/web-overlay/src/components/news/news-stream.tsx` | 101 |
 | `apps/web-overlay/src/components/news/news-tab-strip.tsx` | 92 |
@@ -2382,7 +2382,7 @@
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 85 |
-| `apps/web-overlay/src/components/sidebar.tsx` | 877 |
+| `apps/web-overlay/src/components/sidebar.tsx` | 934 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 315 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2011 |
@@ -2651,7 +2651,6 @@
 | `apps/web-overlay/src/lib/graph-polish.ts` | 292 |
 | `apps/web-overlay/src/lib/grid-column-observer.ts` | 183 |
 | `apps/web-overlay/src/lib/growth-analytics.ts` | 82 |
-| `apps/web-overlay/src/lib/growth-constants.ts` | 15 |
 | `apps/web-overlay/src/lib/growth-lazy.ts` | 388 |
 | `apps/web-overlay/src/lib/growth-season.ts` | 96 |
 | `apps/web-overlay/src/lib/growth.ts` | 2747 |
@@ -2671,6 +2670,7 @@
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
 | `apps/web-overlay/src/lib/home-today-summary.ts` | 31 |
 | `apps/web-overlay/src/lib/homepage-guide.ts` | 91 |
+| `apps/web-overlay/src/lib/homepage-slim.ts` | 72 |
 | `apps/web-overlay/src/lib/html-text.ts` | 51 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
@@ -3082,7 +3082,7 @@
 | `apps/web-overlay/src/types/site.ts` | 31 |
 | `apps/web-overlay/src/types/submission.ts` | 83 |
 | `apps/web-overlay/tailwind.config.js` | 12 |
-| `apps/web-overlay/test/a11y-contrast.test.ts` | 600 |
+| `apps/web-overlay/test/a11y-contrast.test.ts` | 598 |
 | `apps/web-overlay/test/a11y-token-contrast.test.ts` | 875 |
 | `apps/web-overlay/test/about-privacy-terms.test.ts` | 42 |
 | `apps/web-overlay/test/accessible-dialog.test.ts` | 149 |
@@ -3114,9 +3114,9 @@
 | `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 123 |
 | `apps/web-overlay/test/auth-route-forward.test.ts` | 253 |
 | `apps/web-overlay/test/auth-session-endpoint.test.ts` | 84 |
-| `apps/web-overlay/test/batch-keyboard.test.ts` | 534 |
+| `apps/web-overlay/test/batch-keyboard.test.ts` | 537 |
 | `apps/web-overlay/test/batch-pin-toast-count.test.ts` | 87 |
-| `apps/web-overlay/test/batch-selection.test.ts` | 305 |
+| `apps/web-overlay/test/batch-selection.test.ts` | 307 |
 | `apps/web-overlay/test/batch1-l6-bangs-pinyin-ime.test.ts` | 226 |
 | `apps/web-overlay/test/batch1-w5-palette-pinyin.test.ts` | 106 |
 | `apps/web-overlay/test/batch1-w6-hotkey-badge.test.ts` | 198 |
@@ -3134,7 +3134,7 @@
 | `apps/web-overlay/test/brief-hotlist-honest-empty.test.ts` | 177 |
 | `apps/web-overlay/test/brief-hotrow-target-guard.test.ts` | 68 |
 | `apps/web-overlay/test/brief-overflow-minw0-guard.test.ts` | 48 |
-| `apps/web-overlay/test/brief-page.test.ts` | 182 |
+| `apps/web-overlay/test/brief-page.test.ts` | 186 |
 | `apps/web-overlay/test/brief-timeline.test.ts` | 179 |
 | `apps/web-overlay/test/browser-storage-layer.test.ts` | 492 |
 | `apps/web-overlay/test/canonical-coverage.test.ts` | 104 |
@@ -3317,22 +3317,22 @@
 | `apps/web-overlay/test/growth-export-snapshot.test.ts` | 74 |
 | `apps/web-overlay/test/growth-hero-bar.test.ts` | 196 |
 | `apps/web-overlay/test/growth-hub-tasks.test.ts` | 255 |
-| `apps/web-overlay/test/growth-lazy-guard.test.ts` | 123 |
-| `apps/web-overlay/test/growth-rules.test.ts` | 109 |
+| `apps/web-overlay/test/growth-lazy-guard.test.ts` | 124 |
+| `apps/web-overlay/test/growth-rules.test.ts` | 110 |
 | `apps/web-overlay/test/growth-ux-redesign.test.ts` | 123 |
 | `apps/web-overlay/test/growth-v2.test.ts` | 735 |
 | `apps/web-overlay/test/guangdong-zikao-signup-card.test.ts` | 472 |
 | `apps/web-overlay/test/guokao-checklist-return-card.test.ts` | 409 |
-| `apps/web-overlay/test/half-screen-dock.test.ts` | 342 |
+| `apps/web-overlay/test/half-screen-dock.test.ts` | 350 |
 | `apps/web-overlay/test/handoff-card.test.ts` | 204 |
 | `apps/web-overlay/test/handoff-sync.test.ts` | 256 |
 | `apps/web-overlay/test/handoff.test.ts` | 278 |
-| `apps/web-overlay/test/header-layout-guard.test.ts` | 201 |
+| `apps/web-overlay/test/header-layout-guard.test.ts` | 193 |
 | `apps/web-overlay/test/health-endpoint.test.ts` | 190 |
 | `apps/web-overlay/test/health-panel-state.test.ts` | 76 |
 | `apps/web-overlay/test/health-state-parity.test.ts` | 52 |
 | `apps/web-overlay/test/hero-deck-cls.test.ts` | 42 |
-| `apps/web-overlay/test/high-contrast.test.ts` | 448 |
+| `apps/web-overlay/test/high-contrast.test.ts` | 451 |
 | `apps/web-overlay/test/highlight.test.ts` | 189 |
 | `apps/web-overlay/test/history-delete-confirm.test.ts` | 515 |
 | `apps/web-overlay/test/history-visits-tab.test.ts` | 230 |
@@ -3353,7 +3353,7 @@
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |
 | `apps/web-overlay/test/home-seo-map-shape.test.ts` | 140 |
-| `apps/web-overlay/test/home-small-windows.test.ts` | 136 |
+| `apps/web-overlay/test/home-small-windows.test.ts` | 139 |
 | `apps/web-overlay/test/home-subcategory-collapse.test.ts` | 33 |
 | `apps/web-overlay/test/home-today-countdown-u102.test.ts` | 693 |
 | `apps/web-overlay/test/home-today-nodes-u102.test.ts` | 270 |
@@ -3363,6 +3363,8 @@
 | `apps/web-overlay/test/home-ui-guard.test.ts` | 181 |
 | `apps/web-overlay/test/homepage-banner-top-guard.test.ts` | 73 |
 | `apps/web-overlay/test/homepage-react185-guard.test.ts` | 74 |
+| `apps/web-overlay/test/homepage-slim-1212.test.ts` | 98 |
+| `apps/web-overlay/test/homepage-slim-render.test.ts` | 63 |
 | `apps/web-overlay/test/horizontal-scroll-fade.test.ts` | 129 |
 | `apps/web-overlay/test/hot-filter-url.test.ts` | 168 |
 | `apps/web-overlay/test/hot-plugin-tab.test.ts` | 168 |
@@ -3761,11 +3763,11 @@
 | `apps/web-overlay/test/theme-settings-field.test.ts` | 95 |
 | `apps/web-overlay/test/today-and-tasks-view.test.ts` | 337 |
 | `apps/web-overlay/test/touch-keyboard-hints.test.ts` | 135 |
-| `apps/web-overlay/test/touch-target-baseline.test.ts` | 212 |
+| `apps/web-overlay/test/touch-target-baseline.test.ts` | 211 |
 | `apps/web-overlay/test/trajectory-hit.test.ts` | 186 |
 | `apps/web-overlay/test/tw-source-coverage.test.ts` | 113 |
 | `apps/web-overlay/test/tw-variant-guard.test.ts` | 42 |
-| `apps/web-overlay/test/u155-diy-entry-guard.test.ts` | 180 |
+| `apps/web-overlay/test/u155-diy-entry-guard.test.ts` | 181 |
 | `apps/web-overlay/test/u424-p0-timezone.test.ts` | 130 |
 | `apps/web-overlay/test/u424-p1-timezone.test.ts` | 224 |
 | `apps/web-overlay/test/undo-bar-state.test.ts` | 67 |

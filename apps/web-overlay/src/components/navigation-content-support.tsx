@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
@@ -55,8 +54,6 @@ export interface NavigationContentProps {
   cinemaInitial?: CinemaInitialData
   /** 插件精选微胶囊与小窗数据 */
   pluginItems?: HubPluginItem[] | null
-  /** 服务端渲染的「插件精选」区块槽位（挂载于主栏内、页脚之上，与主区左缘对齐） */
-  pluginSpotlight?: ReactNode
   /** 顶栏「📅 今日」角标摘要 */
   todayBadge?: HomeTodayBadgeSummary
   /**

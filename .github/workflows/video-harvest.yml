@@ -109,3 +109,19 @@ jobs:
             }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           '
+
+      # CI-38：失败升级（止血版）。最近 8 次 schedule 全部 failure（2026-12-04 起，
+      # 最新 run 47967167322 死于 HTTP 301），此前无任何升级路径。失败时写 job summary
+      # 点名首查项（NAVHUB_SITE_URL secret 是否指向当前部署域名；CRON_SECRET 是否一致）。
+      # secret 值本身只能由有 Settings 权限的人在页面上改，代码侧不自动处理、不重试。
+      - name: Failure escalation (job summary)
+        if: failure()
+        run: |
+          {
+            echo "### 视频采集失败升级（CI-38）"
+            echo ""
+            echo "- 最近多次 schedule 运行均失败，最新一次死于 HTTP 301（见 Trigger harvest 步）。"
+            echo "- 首查：仓库 Settings → Secrets 的 NAVHUB_SITE_URL 是否指向当前部署域名（旧域名会 301）。"
+            echo "- 次查：CRON_SECRET 是否与服务端一致（未配置时服务端 fail-closed 返回 503）。"
+            echo "- secret 值本身只能由有 Settings 权限的人在页面上改，代码侧不做自动处理。"
+          } >> "$GITHUB_STEP_SUMMARY"

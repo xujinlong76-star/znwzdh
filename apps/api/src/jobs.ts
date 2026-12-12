@@ -253,6 +253,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "crawl_fetch", intervalMs: 3600_000 },
   // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
   { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
+  // 自动采集来源：每小时检查一次到期来源，单轮最多抓取 10 个来源；与下方 HOURLY 声明一致。
+  { kind: "crawl_sources", intervalMs: 3600_000 },
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
@@ -813,6 +815,10 @@ export class JobRunner {
     });
     this.taskRegistry.register("plugin_url_health", async ({ run }) => {
       await this.runPluginUrlHealth(run);
+    });
+    this.taskRegistry.register("crawl_sources", async ({ run }) => {
+      const { handleCrawlSources } = await import("./jobs/tasks/crawl-sources.task.ts");
+      await handleCrawlSources(this.ctx, run);
     });
     this.taskRegistry.register("screenshot_capture", async ({ payload, run }) => {
       await this.runScreenshotCapture((payload ?? {}) as { siteId?: string; limit?: number }, run);

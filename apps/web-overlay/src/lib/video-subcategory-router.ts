@@ -4,6 +4,7 @@
  */
 
 import type { NavigationSubCategory } from '@/types/navigation'
+import { isAllowedHost } from './safe-url'
 
 interface SubcategoryMatchResult {
   targetSub: NavigationSubCategory
@@ -429,7 +430,7 @@ export function normalizeVideoCoverUrl(rawUrl?: string, platform?: string): stri
   }
 
   // Bilibili 封面高清处理：去除低清裁切后缀，统一使用高效标准尺寸
-  if (platform === 'bilibili' || url.includes('hdslb.com')) {
+  if (platform === 'bilibili' || isAllowedHost(url, ['hdslb.com'])) {
     // 移除旧格式的低清尺寸
     url = url.replace(/@\d+w_\d+h.*$/, '')
   }

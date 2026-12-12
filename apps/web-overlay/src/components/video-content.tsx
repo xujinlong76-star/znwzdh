@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import { VideoCard } from '@/components/video-card'
+import { isAllowedHost } from '@/lib/safe-url'
 import dynamic from 'next/dynamic'
 
 const VideoAutoHarvestDialog = dynamic(
@@ -455,12 +456,19 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const matchesPlatform = (item: NavigationSubItem) => {
         if (platformFilter === 'all') return true
         const p = item.videoConfig?.type?.toLowerCase() || ''
-        const url = ((item as any).url || item.href || '').toLowerCase()
+        const rawUrl = String((item as any).url || item.href || '').trim()
+        // 裸域名/协议相对写法补齐 scheme 后按主机名判定，不做子串匹配
+        // （evil.com/?bilibili.com 不算 B 站）
+        const url = rawUrl.startsWith('//')
+            ? `https:${rawUrl}`
+            : /^[a-z][a-z0-9+.-]*:/i.test(rawUrl)
+                ? rawUrl
+                : `https://${rawUrl}`
         if (platformFilter === 'bilibili') {
-            return p === 'bilibili' || url.includes('bilibili.com') || url.includes('b23.tv')
+            return p === 'bilibili' || isAllowedHost(url, ['bilibili.com', 'b23.tv'])
         }
         if (platformFilter === 'youtube') {
-            return p === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')
+            return p === 'youtube' || isAllowedHost(url, ['youtube.com', 'youtu.be'])
         }
         return true
     }

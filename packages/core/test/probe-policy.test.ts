@@ -225,4 +225,16 @@ describe("A-15 停服公告终点：重定向到停服页不算存活", () => {
     const html = `<html><head><title>更新日志</title></head><body><p>旧版 API 已下线，请迁移到 v2。</p><p>其余功能正常。</p></body></html>`;
     expect(classifyShutdownRedirect("https://example.com/v1", "https://example.com/v2", html, 200)).toBeNull();
   });
+
+  it("script 正文里的停服词不算信号，</script > 带空格结束标签也不漏", () => {
+    // 旧正则剥离匹配不到 </script >，脚本里的停服词会漏进正文判定（误杀）；
+    // 线性扫描按结束标签名定位，带空格/属性都整段跳过。
+    const html = `<html><head><title>产品首页</title><script>var a="shutting down";var b="service has ended";</script ></head><body><h1>欢迎使用</h1><p>功能介绍与定价。</p></body></html>`;
+    expect(classifyShutdownRedirect("https://example.com/old", "https://example.com/new", html, 200)).toBeNull();
+  });
+
+  it("未闭合 script 洪泛不挂死且不误判（线性扫描无回溯）", () => {
+    const html = `<html><head><title>产品首页</title></head><body><h1>欢迎</h1>${"<script".repeat(20000)}`;
+    expect(classifyShutdownRedirect("https://example.com/old", "https://example.com/new", html, 200)).toBeNull();
+  });
 });

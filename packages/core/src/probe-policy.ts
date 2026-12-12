@@ -178,20 +178,67 @@ const SHUTDOWN_PHRASES: readonly string[] = [
   "服务下线",
 ];
 
+/**
+ * 线性扫描剥 HTML（CodeQL js/polynomial-redos + js/bad-tag-filter 根治）：
+ * 旧实现用 `<script[\s\S]*?<\/script>` 一类正则剥标签，攻击者页面塞满
+ * 未闭合的 `<script`/`<title` 即可让回溯平方级膨胀，且 `</script >`
+ * （结束标签带空格）匹配不到、脚本正文会漏进停服信号判定。
+ * 这里逐字符扫描：标签一律跳到下一个 `>`，script/style 整段跳到对应
+ * 结束标签（含带空格/属性的写法），全程 O(n)、无回溯。
+ */
+function stripHtmlText(html: string): string {
+  const lower = html.toLowerCase();
+  const out: string[] = [];
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf("<", i);
+    if (lt === -1) {
+      out.push(html.slice(i));
+      break;
+    }
+    out.push(html.slice(i, lt), " ");
+    const gt = html.indexOf(">", lt + 1);
+    if (gt === -1) break; // 未闭合的 `<...` 到文末：整段丢弃
+    const tagHead = lower.slice(lt + 1, gt).trimStart();
+    const rawTextTag = tagHead.startsWith("script") ? "script" : tagHead.startsWith("style") ? "style" : null;
+    // 标签名后须是空白、/ 或直接结束，避免把 <scriptx> 当 script
+    const afterName = rawTextTag ? tagHead.charAt(rawTextTag.length) : "";
+    if (rawTextTag && (afterName === "" || afterName === "/" || /\s/.test(afterName))) {
+      const close = lower.indexOf(`</${rawTextTag}`, gt + 1);
+      if (close === -1) break; // script/style 未闭合：其后全是脚本/样式正文，丢弃
+      const closeGt = html.indexOf(">", close + 2);
+      if (closeGt === -1) break;
+      i = closeGt + 1;
+    } else {
+      i = gt + 1;
+    }
+  }
+  return out.join("").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** 取首个 <tag>...</tag> 的内文（线性扫描，结束标签允许带空格）。 */
+function firstTagInner(html: string, tag: string): string {
+  const lower = html.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const open = lower.indexOf(`<${tag}`, from);
+    if (open === -1) return "";
+    const afterName = lower.charAt(open + 1 + tag.length);
+    const gt = html.indexOf(">", open + 1);
+    if (gt === -1) return "";
+    if (afterName === "" || afterName === "/" || /\s/.test(afterName)) {
+      const close = lower.indexOf(`</${tag}`, gt + 1);
+      if (close === -1) return "";
+      return html.slice(gt + 1, close);
+    }
+    from = gt + 1; // <titlex> 之类同前缀异名标签，继续找
+  }
+}
+
 function shutdownTextOf(html: string): { title: string; text: string } {
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-  const strip = (s: string) =>
-    s
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
   return {
-    title: strip(`${titleMatch?.[1] ?? ""} ${h1Match?.[1] ?? ""}`),
-    text: strip(html),
+    title: stripHtmlText(`${firstTagInner(html, "title")} ${firstTagInner(html, "h1")}`),
+    text: stripHtmlText(html),
   };
 }
 

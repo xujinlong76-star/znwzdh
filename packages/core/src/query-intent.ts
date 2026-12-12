@@ -93,7 +93,9 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
   const exactPhrases: string[] = [];
 
   // 1. 精确短语提取: "quoted phrase" 或 “quoted phrase”
-  working = working.replace(/(?:^|\s)["“]([^"”]+)["”](?=\s|$)/g, (_, phrase) => {
+  // 内容类排除全部引号字符：失败尝试只扫到下一个引号即停，避免
+  // `"\t“!\t“!…` 一类输入让 [^"”]+ 反复全程回溯（CodeQL polynomial-redos）。
+  working = working.replace(/(?:^|\s)["“]([^"“”]+)["”](?=\s|$)/g, (_, phrase) => {
     const p = phrase.trim();
     if (p) exactPhrases.push(p);
     return " " + p + " ";

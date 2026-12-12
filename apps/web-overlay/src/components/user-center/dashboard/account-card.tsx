@@ -39,7 +39,7 @@ import { countWatchlistEntries } from '@/components/user-center/dashboard/entry-
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
-import { readRaw } from '@/lib/browser-storage'
+import { onStorageChange, readRaw } from '@/lib/browser-storage'
 
 
 /**
@@ -131,7 +131,12 @@ export function AccountCard({
     }
     refresh()
     window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    return () => window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
+    // 与成长横幅同口径：跨标签页/存储变化也要刷新，否则同屏两个 XP 对不上
+    const offStorageChange = onStorageChange(refresh)
+    return () => {
+      window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
+      offStorageChange()
+    }
   }, [])
 
   const copyAnonId = useCallback(async () => {
@@ -268,7 +273,7 @@ export function AccountCard({
                   <span className="truncate">成长等级</span>
                 </span>
                 <p
-                  className="mt-1 truncate text-base font-semibold tabular-nums leading-tight"
+                  className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums leading-tight sm:text-base"
                   title={`Lv.${growth.level} · ${growth.totalXp} XP`}
                 >
                   Lv.{growth.level} · {growth.totalXp} XP

@@ -8,6 +8,7 @@
  * （AC-C5「不存在时不渲染链接」），散在 JSX 里就变成三处各判一次，
  * 测试也只能整段 HTML 断言。收敛成纯函数后，每条判据都能独立断言。
  */
+import { humanizeNewsCopy } from '@/lib/public-copy'
 
 /** 与 packages/store/src/repository/news.ts 的 NewsItem 同形（只取前端需要的字段）。 */
 export interface NewsItemDto {
@@ -66,8 +67,9 @@ export function newsSiteHref(siteIds: readonly string[] | null | undefined): str
 export function toNewsCardModel(item: NewsItemDto): NewsCardModel {
   return {
     id: item.id,
-    title: item.title,
-    summary: item.summary ?? '',
+    // 存量快讯是按内部口径写的（表名/字段名/源码路径）：展示前统一人话化
+    title: humanizeNewsCopy(item.title),
+    summary: humanizeNewsCopy(item.summary),
     sourceLabel: newsSourceLabel(item.sourceUrl),
     publishedAt: item.publishedAt,
     tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string' && t.length > 0) : [],

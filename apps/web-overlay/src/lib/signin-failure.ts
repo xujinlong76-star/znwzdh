@@ -47,19 +47,19 @@ export const NETWORK_FAILURE_STATUS = 0
 export const SIGNIN_TIMEOUT_ERROR = "SignInTimeout"
 
 export const PASSWORD_MISMATCH =
-  "管理员账号密码或 Token 不匹配。请重新输入。";
+  "邮箱或密码不匹配。请重新输入。";
 
 export const ACCESS_DENIED =
-  "该账号不在管理员白名单 (NAVHUB_ADMIN_IDS) 中，因此无法访问后台。请换用白名单内的账号。";
+  "这个账号暂时不能登录。请换一个账号，或联系站长确认。";
 
 export const OAUTH_BROKEN =
-  "GitHub 授权登录未能完成（可能是 OAuth 应用配置或回调地址不对）。可以改用管理密码登录。";
+  "第三方授权登录暂时没能完成。你可以改用邮箱和密码登录，或稍后再试。";
 
 const SERVER_BROKEN_HINT = "这不是你的密码问题";
 
 /** 收到了「失败」但没有原因时的兜底 —— 不猜是密码错 */
 const UNKNOWN_FAILURE =
-  "登录失败，但没有收到具体原因（服务端可能未按预期返回）。请重试一次；若持续出现，请检查后台认证配置。";
+  "登录没有完成，也没有收到具体原因。请重试一次；如果一直这样，请稍后再试或联系站长。";
 
 /**
  * 一次 signIn 结果是否真的成功。
@@ -117,9 +117,9 @@ export function describeSignInFailure(result?: SignInResultLike | null): SignInF
     error === "Callback" ||
     error === "OAuthCreateAccount";
   if (serverBroken) {
-    const code = status !== null && status >= 500 ? `HTTP ${status}` : error || "未知";
+    // 不露状态码/配置项名：用户只需要知道不是密码问题、该重试还是找站长
     return {
-      message: `登录服务端未正确配置或暂时不可用（${code}）。${SERVER_BROKEN_HINT}，请联系管理员检查认证配置（如 AUTH_SECRET）。`,
+      message: `登录服务暂时不可用。${SERVER_BROKEN_HINT}，请稍后再试；如果一直这样，请联系站长。`,
       userInput: false,
       retryable: true,
     };
@@ -135,19 +135,33 @@ export function describeSignInFailure(result?: SignInResultLike | null): SignInF
     return { message: OAUTH_BROKEN, userInput: false, retryable: true };
   }
 
-  // ⑥ 凭证不对（401 / CredentialsSignin）—— 这才是「密码问题」
+  // ⑥ 输入本身不合法（空提交/邮箱形状不对）：指向输入，不露错误码
+  if (
+    error === "INVALID_EMAIL" ||
+    error === "INVALID_PASSWORD" ||
+    error === "BAD_REQUEST" ||
+    status === 400
+  ) {
+    return {
+      message: "邮箱或密码填写有误，请检查后重试。",
+      userInput: true,
+      retryable: true,
+    };
+  }
+
+  // ⑦ 凭证不对（401 / CredentialsSignin）—— 这才是「密码问题」
   if (error === "CredentialsSignin" || status === 401) {
     return { message: PASSWORD_MISMATCH, userInput: true, retryable: true };
   }
 
-  // ⑦ 收到失败但没有任何原因码：**不猜**是密码错，也不静默
+  // ⑧ 收到失败但没有任何原因码：**不猜**是密码错，也不静默
   if (!error) {
     return { message: UNKNOWN_FAILURE, userInput: false, retryable: true };
   }
 
-  // ⑧ 其它未知错误码：带上原始码，别把它伪装成已知原因
+  // ⑨ 其它未知错误码：不露原始码，也不伪装成已知原因
   return {
-    message: `登录失败（${error}）。请重试；若持续出现，请检查后台认证配置。`,
+    message: "登录没有完成，请重试；如果一直这样，请稍后再试或联系站长。",
     userInput: false,
     retryable: true,
   };

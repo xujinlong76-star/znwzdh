@@ -5,9 +5,9 @@
  * `<1 分钟→刚刚 / 1–59 分钟→X 分钟前 / 1–23 小时→X 小时前 / ≥24 小时→M月D日`。
  * 两处有意的差别（本轮任务定死）：
  *  - ≥24 小时一档写 `M月D日`（不带空格），ageLabel 是 `M 月 D 日`；
- *  - 日期取 UTC 月/日：相对文案只算 epoch 毫秒差、时区无关，同一
- *    now/fetchedAt 在任何 TZ 下得同一文案（ageLabel 用本地月/日，跨
- *    午夜边界会随 TZ 变）。
+ *  - 日期档取 Asia/Shanghai 月/日：本站用户与简报日期都按上海口径，
+ *    显式指定时区后与服务器运行时 TZ 无关（服务器跑 UTC 时也不会
+ *    把凌晨的抓取显示成前一天、或把时钟显示成未来）。
  *
  * 纯函数，不读库、不发请求；`fetchedAt` 是本站成功抓取时刻（非平台
  * 更新时间），文案一律是「本站 X 分钟前更新」，不写成平台更新时间。
@@ -17,17 +17,44 @@
 export const STALE_ESCALATION_MS = 2 * 60 * 60_000
 
 /**
- * 绝对时间戳（本地时间，`YYYY-MM-DD HH:mm`），与 brief 页的 formatClock
- * 同口径（本地时/分）。只用于「上次成功抓取：X 前（绝对时间）」这类
- * 需要同时给相对时间与绝对时间的行；相对时间仍以 formatFreshness 为准。
+ * 上海时区部件：所有绝对时钟/日期展示的唯一口径。服务器常跑 UTC，
+ * 用运行时本地时区会把 16:26 的抓取显示成 08:26、把凌晨生成的简报
+ * 显示成前一晚 21:09（看起来像未来）。显式 Asia/Shanghai 后，
+ * 任何部署时区下文案一致。
+ */
+function shanghaiParts(ts: number): Record<string, string> | null {
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(d)
+  const out: Record<string, string> = {}
+  for (const part of parts) out[part.type] = part.value
+  return out
+}
+
+/** 毫秒戳 → 上海时间 HH:mm（展示「更新于 / 生成于」） */
+export function formatShanghaiClock(ts: number | null | undefined): string | null {
+  if (ts == null || !Number.isFinite(ts) || ts <= 0) return null
+  const p = shanghaiParts(ts)
+  return p ? `${p.hour}:${p.minute}` : null
+}
+
+/**
+ * 绝对时间戳（上海时间，`YYYY-MM-DD HH:mm`），与 brief 页的 formatClock
+ * 同口径。只用于「上次成功抓取：X 前（绝对时间）」这类需要同时给
+ * 相对时间与绝对时间的行；相对时间仍以 formatFreshness 为准。
  */
 export function formatFullTimestamp(ts: number | null | undefined): string | null {
   if (ts == null || !Number.isFinite(ts) || ts <= 0) return null
-  const d = new Date(ts)
-  if (Number.isNaN(d.getTime())) return null
-  // 数字补零到两位数（拼日期时间用）
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  const p = shanghaiParts(ts)
+  return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}` : null
 }
 
 /**
@@ -47,9 +74,9 @@ export function formatFreshness(
   if (min < 60) return `${min} 分钟前`
   const hour = Math.floor(min / 60)
   if (hour < 24) return `${hour} 小时前`
-  const d = new Date(fetchedAt)
-  if (Number.isNaN(d.getTime())) return null
-  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`
+  const p = shanghaiParts(fetchedAt)
+  if (!p) return null
+  return `${Number(p.month)}月${Number(p.day)}日`
 }
 
 export type HotlistSourceStatus = 'ok' | 'stale' | 'empty'

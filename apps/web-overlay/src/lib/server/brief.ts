@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet, hubGetWithRetry } from './hub'
 import { HUB_CACHE_TAG } from './hub-cache'
+import { formatShanghaiClock } from '../relative-time'
 
 /**
  * 每日简报 + 全网热榜的服务端取数（GET /api/brief/today、GET /api/hotlist）。
@@ -233,10 +234,7 @@ export async function loadBriefHistoryCached(
   }
 }
 
-/** 毫秒戳 → HH:mm（展示「更新于」） */
+/** 毫秒戳 → 上海时间 HH:mm（展示「更新于 / 生成于」；显式时区，不随服务器 TZ 漂移） */
 export function formatClock(ts: number | null): string | null {
-  if (!ts) return null
-  const d = new Date(ts)
-  if (Number.isNaN(d.getTime())) return null
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return formatShanghaiClock(ts)
 }

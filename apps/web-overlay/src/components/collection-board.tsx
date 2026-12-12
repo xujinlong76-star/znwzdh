@@ -24,6 +24,7 @@ import { ArrowLeft, Layers, Compass, MapPin, Route, ArrowUpRight, Search } from 
 import { SiteFavicon } from '@/components/site-favicon';
 import { FEATURED_COLLECTION_EDITORIALS, coverSiteUrls, issueLabel } from '@/lib/featured-collections';
 import { Badge } from '@/components/ui/badge'
+import { humanizeCollectionDescription } from '@/lib/public-copy'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -313,9 +314,9 @@ export function CollectionBoard({
                   <Badge variant="outline" className="text-xs">{meta.label}</Badge>
                 </div>
                 <div className="text-base font-semibold group-hover:text-primary transition-colors">{c.title}</div>
-                {c.description && (
+                {humanizeCollectionDescription(c.description) && (
                   <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1.5">
-                    {c.description}
+                    {humanizeCollectionDescription(c.description)}
                   </div>
                 )}
                 <div className="mt-auto pt-4 border-t border-border/50 flex items-center justify-between gap-2 text-xs">

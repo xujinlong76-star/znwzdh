@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T15:36:23.942Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T17:23:42.668Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,11 +17,11 @@
 | `apps/api` | 623 | 620 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9724 | 3163 | 6561 |
+| `apps/web-overlay` | 9726 | 3165 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 197 | 187 | 7 |
 | `e2e` | 74 | 65 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 258 | 258 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11969** | **5297** | **6671** |
+| **合计** | **11973** | **5299** | **6671** |
 
 ## `根级文件`
 
@@ -744,7 +744,7 @@
 | `apps/web/next.config.js` | 400 |
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
-| `apps/web/src/app/api/search/route.ts` | 69 |
+| `apps/web/src/app/api/search/route.ts` | 86 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
 | `apps/web/src/app/page.tsx` | 492 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
@@ -1861,7 +1861,7 @@
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
 | `apps/web-overlay/src/app/api/revalidate/route.ts` | 79 |
 | `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
-| `apps/web-overlay/src/app/api/search/route.ts` | 69 |
+| `apps/web-overlay/src/app/api/search/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
 | `apps/web-overlay/src/app/api/site-config/route.ts` | 53 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
@@ -2003,7 +2003,7 @@
 | `apps/web-overlay/src/app/marketplace/publish/page.tsx` | 587 |
 | `apps/web-overlay/src/app/marketplace/publish/publish-intro-steps.tsx` | 445 |
 | `apps/web-overlay/src/app/marketplace/publish/publish-payload-step.tsx` | 235 |
-| `apps/web-overlay/src/app/me/account/account-view.tsx` | 513 |
+| `apps/web-overlay/src/app/me/account/account-view.tsx` | 517 |
 | `apps/web-overlay/src/app/me/account/page.tsx` | 21 |
 | `apps/web-overlay/src/app/me/annotations/layout.tsx` | 17 |
 | `apps/web-overlay/src/app/me/annotations/page.tsx` | 468 |
@@ -2883,6 +2883,7 @@
 | `apps/web-overlay/src/lib/search-page.ts` | 324 |
 | `apps/web-overlay/src/lib/search-panel.ts` | 141 |
 | `apps/web-overlay/src/lib/search-rerank.ts` | 130 |
+| `apps/web-overlay/src/lib/search-response-cache.ts` | 56 |
 | `apps/web-overlay/src/lib/search-suggestions.ts` | 233 |
 | `apps/web-overlay/src/lib/search/omni-command-router.ts` | 162 |
 | `apps/web-overlay/src/lib/secure-random.ts` | 60 |
@@ -3656,6 +3657,7 @@
 | `apps/web-overlay/test/search-plugin-results.test.ts` | 428 |
 | `apps/web-overlay/test/search-recent-search-chips.test.ts` | 194 |
 | `apps/web-overlay/test/search-rerank.test.ts` | 171 |
+| `apps/web-overlay/test/search-route-cache.test.ts` | 188 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
@@ -4450,7 +4452,7 @@
 | `e2e/plugin-studio.spec.ts` | 122 |
 | `e2e/plugin-uninstall-rollback.spec.ts` | 370 |
 | `e2e/public-pages-coverage.spec.ts` | 212 |
-| `e2e/quicklinks-sync.spec.ts` | 273 |
+| `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 619 |
 | `e2e/search.spec.ts` | 269 |
 | `e2e/toolbar-360-overflow.spec.ts` | 275 |

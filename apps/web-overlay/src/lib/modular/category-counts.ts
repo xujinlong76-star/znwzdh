@@ -15,23 +15,27 @@ export interface CountableCategory {
   items?: unknown[] | null;
   subCategories?: Array<{ items?: unknown[] | null; totalCount?: number }> | null;
   /**
-   * 显式站点总数（首页 flight 分片的索引占位用，见 lib/modular/category-index.ts）。
-   * 仅当分类没有任何已加载的条目时才采用：已加载的分类以 items 实测为准，
-   * 避免总数与实际条目脱节。数据管线不写该字段，真实分类上它恒为 undefined。
+   * 显式站点总数（首页 flight 分片的索引占位与首屏局部预览用，见 lib/modular/category-index.ts）。
+   * 仅当分类为索引占位（无条目）或显式标记 `partial: true`（首屏按组截断）时采用；
+   * 已加载的全量分类（`partial` 缺省/false）恒以 items 实测为准，避免总数与实际条目脱节。
    */
   totalCount?: number;
+  /** 首屏二级分片按组截断标记：true 时以 totalCount / subCategories[].totalCount 为真实站点数。 */
+  partial?: boolean;
 }
 
 /**
  * 一个分类的可见站点数 = 直接挂在分类下的条目 + 各子分类的条目。
  *
- * 索引占位（首页 flight 分片，见 lib/modular/category-index.ts）：
- * 没有任何已加载条目时以 totalCount 为准——占位的直接条目数
- * （总数 - 各子分类数）无法从 items 读出，必须用总数本身。
- * 已加载的分类恒以 items 实测为准（数据管线不写 totalCount）。
+ * 索引占位或首屏按组截断预览（`partial: true`）：以 `totalCount` 为准，
+ * 保证局部预览阶段与占位阶段的数字与全量分类一致；
+ * 已加载的全量分类恒以 items 实测为准（数据管线不写 partial）。
  */
 export function countCategorySites(category: CountableCategory | undefined): number {
   if (!category) return 0;
+  if (category.partial === true && typeof category.totalCount === 'number') {
+    return category.totalCount;
+  }
   const direct = category.items?.length ?? 0;
   let nested = 0;
   for (const sub of category.subCategories ?? []) {
@@ -66,8 +70,16 @@ export function estimateTruncatedSectionHeight(
   if (!category) return 140;
   const cap = Number.isFinite(limit) && limit > 0 ? limit : Number.POSITIVE_INFINITY;
   const groups: number[] = [];
+  const isPartial = category.partial === true;
   const direct = category.items?.length ?? 0;
-  if (direct > 0) {
+  if (isPartial && typeof category.totalCount === 'number' && category.totalCount > 0) {
+    const subTotal = (category.subCategories ?? []).reduce(
+      (acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : (sub.items?.length ?? 0)),
+      0,
+    );
+    const directCount = Math.max(direct, category.totalCount - subTotal);
+    if (directCount > 0) groups.push(directCount);
+  } else if (direct > 0) {
     groups.push(direct);
   } else if (typeof category.totalCount === 'number' && category.totalCount > 0) {
     // 索引占位：直接条目数 = 总数 - 各子分类数（总数含直接条目）。
@@ -79,7 +91,9 @@ export function estimateTruncatedSectionHeight(
     if (directCount > 0) groups.push(directCount);
   }
   for (const sub of category.subCategories ?? []) {
-    const n = sub.items?.length ?? (typeof sub.totalCount === 'number' ? sub.totalCount : 0);
+    const n = isPartial
+      ? Math.max(sub.items?.length ?? 0, typeof sub.totalCount === 'number' ? sub.totalCount : 0)
+      : (sub.items?.length ?? (typeof sub.totalCount === 'number' ? sub.totalCount : 0));
     if (n > 0) groups.push(n);
   }
   if (groups.length === 0) return 140;

@@ -312,6 +312,8 @@ const CHECK_SCRIPTS = [
   ["check-pr-test-evidence.mjs", "PR 正文测试证据检查：PR 上下文里判正文含「## 测试证据」一节且节内有真实围栏代码块输出（≥20 非空白字符、非模板占位），非 PR 上下文跳过；把 PR 模板的测试证据要求落成机器可判"],
   ["check-sites-budget.mjs", "/sites 首屏 JS 预算复核薄壳：prod 构建后按 Turbopack 口径静态复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内，只读不改预算与产物"],
   ["check-schema-parity.mjs", "Schema 三源一致性门禁（后端升级 §3.1）：静态解析 driver.ts 双份 DDL（DDL_SQLITE/DDL_PG）、schema.ts Drizzle 表与 migrate.ts COLUMN_ALTERS/版本化迁移的表/列集合，三方不一致即阻断；方言专属差异须登记 schema-parity-exemptions.json，过期豁免同样判红"],
+  ["check-file-line-ratchet.test.mjs", "巨型文件行数棘轮判据自检（vitest 格式，进全量收集面）：纯函数回放 + 临时 git 仓库回放两种方式复现「存量巨石继续长」「新文件长成巨石」两种真实旧错，断言 check-file-line-ratchet.mjs 判红；放宽阈值/删 grew 分支/让 --update-baseline 抬基线即失败"],
+  ["check-frontend-typecheck-impl.mjs", "前端 typecheck 实现体（非独立门禁）：check-frontend-typecheck.mjs 的执行内核，对 apps/web 跑 tsc 并按 --max 阈值判定错误数；独立存在只为便于被主门禁与脚本复用"],
 
 ];
 

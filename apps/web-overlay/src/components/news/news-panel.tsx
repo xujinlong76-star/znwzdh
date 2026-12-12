@@ -2,6 +2,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { DEFAULT_NEWS_TABS, NewsTabStrip } from './news-tab-strip'
 import { NewsStream } from './news-stream'
 import { toNewsCardModels, type NewsCardModel } from './news-feed'
@@ -35,6 +36,10 @@ export interface NewsPanelProps {
   emptyHref?: string
   /** 相对时间基准（测试可注入固定 now，避免用真实时钟做断言） */
   now?: number
+  /** 首屏折叠展示条数上限（首页传 3，避免 20 条快讯把站点卡片压出首屏） */
+  maxCollapsed?: number
+  /** 首页紧凑网格样式 */
+  compact?: boolean
   className?: string
 }
 
@@ -51,9 +56,12 @@ export function NewsPanel({
   loading = false,
   emptyHref = '/search',
   now,
+  maxCollapsed,
+  compact = false,
   className,
 }: NewsPanelProps) {
   const [activeTab, setActiveTab] = useState(initialTab)
+  const [expanded, setExpanded] = useState(false)
 
   const latest = useMemo<NewsCardModel[]>(
     () => (rawItems ? toNewsCardModels(rawItems) : []),
@@ -85,15 +93,42 @@ export function NewsPanel({
 
   const activeItems =
     activeTab === 'editor' ? editor : activeTab === 'trending' ? trending : latest
+  const canToggleExpand =
+    !loading &&
+    !degraded &&
+    typeof maxCollapsed === 'number' &&
+    maxCollapsed > 0 &&
+    activeItems.length > maxCollapsed
 
   return (
     <div className={className} data-news-panel>
-      <NewsTabStrip
-        tabs={DEFAULT_NEWS_TABS}
-        activeId={activeTab}
-        onSelect={setActiveTab}
-        className="mb-1"
-      />
+      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-border pb-1.5">
+        <NewsTabStrip
+          tabs={DEFAULT_NEWS_TABS}
+          activeId={activeTab}
+          onSelect={(next) => {
+            setActiveTab(next)
+            setExpanded(false)
+          }}
+          className="border-b-0 pb-0"
+        />
+        {canToggleExpand ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            aria-controls="news-stream-panel"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+          >
+            <span>{expanded ? '收起快讯' : `展开全部 ${activeItems.length} 条`}</span>
+            {expanded ? (
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
+      </div>
       <NewsStream
         state={
           // loading 最高：首屏取数期间先给骨架，不能先按「空/降级」下结论。
@@ -105,7 +140,9 @@ export function NewsPanel({
         }
         emptyHref={emptyHref}
         now={now}
-        className="-mt-1"
+        maxCollapsed={maxCollapsed}
+        expanded={expanded}
+        compact={compact}
       />
     </div>
   )

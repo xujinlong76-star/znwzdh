@@ -103,3 +103,65 @@ export function isCategoryIndexStub(
   }
   return true
 }
+
+/**
+ * 判断一个分类对象是否是首屏按组截断的局部预览版（有首屏预览卡片，但未带全量站点）。
+ * 需要完整站点时（展开全部 / 切子分类 / 筛选 / 聚焦 / 工作区切换 / 编辑）经 loadCategory 升级为全量。
+ */
+export function isCategoryPartial(
+  category: { id?: string; partial?: unknown } | undefined | null,
+): boolean {
+  return Boolean(category && category.partial === true)
+}
+
+/**
+ * 首屏二级分片：将单个初始分类按组截断为首屏预览版，大幅压缩 RSC Flight 体积。
+ *
+ * - 若 `cardsPerGroup <= 0` 或所有分组条目数均未超限，原样返回原对象（无 `partial` 标记，不触发额外请求）；
+ * - 若存在超限分组：直属组留前 `cardsPerGroup` 条，子分类超过 8 个（默选第 1 个非空子分类）时首个非空子分类留
+ *   `Math.max(cardsPerGroup, 12)` 条（两行满卡），其余子分类各留前 `cardsPerGroup` 条；
+ * - 同时在顶层与每个子分类写回真实 `totalCount`，保证首屏计数与占位高度与全量分类一致。
+ */
+export function trimCategoryForInitialFlight(
+  category: NavigationItem,
+  cardsPerGroup: number,
+): NavigationItem {
+  if (!Number.isFinite(cardsPerGroup) || cardsPerGroup <= 0) return category
+  const baseCap = Math.max(1, Math.floor(cardsPerGroup))
+  const subs = category.subCategories ?? []
+  const manySubCategories = subs.length > 8
+  const firstNonEmptySubId = manySubCategories
+    ? subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)?.id ?? null
+    : null
+
+  const directItems = category.items ?? []
+  let trimmed = directItems.length > baseCap
+  const nextDirect = trimmed ? directItems.slice(0, baseCap) : category.items
+
+  const nextSubs = category.subCategories?.map((sub) => {
+    const subItems = sub.items ?? []
+    const subCap = sub.id === firstNonEmptySubId ? Math.max(baseCap, 12) : baseCap
+    if (subItems.length > subCap) {
+      trimmed = true
+      return {
+        ...sub,
+        items: subItems.slice(0, subCap),
+        totalCount: subItems.length,
+      }
+    }
+    return {
+      ...sub,
+      totalCount: subItems.length,
+    }
+  })
+
+  if (!trimmed) return category
+
+  return {
+    ...category,
+    items: nextDirect,
+    subCategories: nextSubs,
+    totalCount: countCategorySites(category),
+    partial: true,
+  }
+}

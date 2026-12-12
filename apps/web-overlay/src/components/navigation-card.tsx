@@ -30,7 +30,11 @@ import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modu
 import { toast } from "@/components/ui/use-toast"
 import { useIsDiyItemSelected, type CardDisplayMode } from '@/lib/modular/use-home-diy'
 import { normalizeCardDisplayMode } from '@/lib/modular/card-display-modes'
-import { NavigationCardVariant } from '@/components/navigation-card-variants'
+// 性能优化（2026-12-12）：8 种扩展展示变体（1,401 行，约 52KB）仅在非 standard/compact/rich 模式渲染，
+// 改为按需 dynamic 加载（保留 SSR 默认值，不破坏 /vm/[mode] Zero-CLS），默认标准模式首屏不再预付该 chunk。
+const NavigationCardVariant = dynamic(
+  () => import('@/components/navigation-card-variants').then((m) => m.NavigationCardVariant),
+)
 import { useSiteItemController } from '@/components/site-item-shell'
 import { useCardFeatureMask } from '@/lib/modular/feature-mask-store'
 import { cn } from '@/lib/utils'
@@ -98,14 +102,15 @@ function CardThumbnailVisual({
   }
   const gradient = getDeterministicGradient(title || 'navhub')
   const monogram = extractFaviconMonogram(title || '')
-  const showBackdrop = !noBackdrop || imgFailed
+  const hasValidSrc = Boolean(thumbnail.src && thumbnail.src.trim().length > 0)
+  const showBackdrop = !noBackdrop || imgFailed || !hasValidSrc
   return (
     <div
       aria-hidden="true"
       className={cn('relative flex items-center justify-center overflow-hidden select-none', boxClassName)}
       style={showBackdrop ? { background: gradient.cssGradient } : undefined}
     >
-      {!imgFailed ? (
+      {hasValidSrc && !imgFailed ? (
         <img
           src={thumbnail.src}
           alt=""

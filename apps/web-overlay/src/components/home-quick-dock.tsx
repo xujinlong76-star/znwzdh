@@ -307,7 +307,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
                   className="h-full w-full"
                 />
               </span>
-              <span className="max-w-[96px] truncate">{item.title}</span>
+              <span className="max-w-[128px] truncate">{item.title}</span>
               {item.meta ? (
                 <span className="text-[10px] text-muted-foreground">{item.meta}</span>
               ) : null}

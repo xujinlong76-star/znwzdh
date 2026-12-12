@@ -93,6 +93,7 @@ import {
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
+  isCategoryPartial,
 } from '@/lib/modular/category-index'
 import {
   ensureHomeCategoriesLoaded,
@@ -467,7 +468,7 @@ export function NavigationContent({
   const loadCategory = useCallback(
     async (categoryId: string): Promise<NavigationItem | null> => {
       const loaded = loadedItemsById.get(categoryId)
-      if (loaded) return loaded
+      if (loaded && !isCategoryPartial(loaded)) return loaded
       const inflight = categoryInflightRef.current.get(categoryId)
       if (inflight) return inflight
       const promise = (async (): Promise<NavigationItem | null> => {
@@ -538,7 +539,10 @@ export function NavigationContent({
     if (!categoryIndex || categoryIndex.length === 0) return assemble(new Map())
     const missing = categoryIndex
       .map((entry) => entry.id)
-      .filter((id) => !loadedItemsById.has(id))
+      .filter((id) => {
+        const existing = loadedItemsById.get(id)
+        return !existing || isCategoryPartial(existing)
+      })
     if (missing.length === 0) return assemble(new Map())
     const fetched = await Promise.all(missing.map((id) => loadCategory(id)))
     const freshById = new Map(
@@ -1644,6 +1648,7 @@ export function NavigationContent({
       // 显示加载态，失败给重试入口。取数由下方 LazyMountSection onVisible
       //（滚动到视口）或首屏直挂 effect 触发。
       const isStub = isCategoryIndexStub(category)
+      const isPartial = isCategoryPartial(category)
       const isLoading = loadingCategoryIds.has(category.id)
       const loadFailed = failedCategoryIds.has(category.id)
       const section = (
@@ -1674,6 +1679,8 @@ export function NavigationContent({
           onQuickToggleWidth={isEditingLayout ? handleQuickToggleBlockWidth : undefined}
           onTrashBlock={isEditingLayout ? handleTrashCategoryBlock : undefined}
           isCompactOutline={Boolean(meta.isCompactOutline)}
+          onRequestFullCategory={isPartial ? () => void loadCategory(category.id) : undefined}
+          isLoadingFullCategory={isPartial && isLoading}
         />
       )
 
@@ -1743,7 +1750,7 @@ export function NavigationContent({
           title={category.title}
           count={countCategorySites(category)}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
-          rootMargin={isEditingLayout ? '600px' : '360px'}
+          rootMargin={isEditingLayout ? '600px' : '900px'}
           placeholder={diyPlaceholder}
           force={false}
           onVisible={() => {
@@ -2190,11 +2197,15 @@ export function NavigationContent({
           {viewMode !== 'workbench' && !isCategoryFocused ? (
             <div className="mb-0 sm:mb-2">
               {/* 快讯栏目（SPEC-NEWS-PILOT §7）：加在卡片流上方，主结构不动；
-                  聚焦单分类/工作台态不显示，避免与分类流抢上下文。 */}
+                  聚焦单分类/工作台态不显示，避免与分类流抢上下文。
+                  首页采用紧凑 3 列单行折叠态（可一键展开全部 20 条），并透传服务端快照时刻防首帧 CLS。 */}
               {news ? (
                 <NewsPanel
                   rawItems={news.rawItems}
                   degraded={news.degraded}
+                  now={news.fetchedAt}
+                  maxCollapsed={3}
+                  compact
                   className="mb-2"
                 />
               ) : null}
@@ -2277,6 +2288,14 @@ export function NavigationContent({
                         onSubCategoryChange={handleFocusedSubCategoryChange}
                         dialDigitById={mounted ? dialMap.digitById : undefined}
                         siteTitleById={siteTitleById}
+                        onRequestFullCategory={
+                          isCategoryPartial(focusedCategory)
+                            ? () => void loadCategory(focusedCategory.id)
+                            : undefined
+                        }
+                        isLoadingFullCategory={
+                          isCategoryPartial(focusedCategory) && loadingCategoryIds.has(focusedCategory.id)
+                        }
                       />
                     </div>
                   )
@@ -2433,13 +2452,13 @@ export function NavigationContent({
               <span id="home-directory-title" className="text-xs font-semibold text-foreground">
                 站内目录
               </span>
-              <Link href="/category" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/category" prefetch={false} className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 全部分类
               </Link>
-              <Link href="/sites" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/sites" prefetch={false} className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 全部站点
               </Link>
-              <Link href="/tags" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/tags" prefetch={false} className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 按标签浏览
               </Link>
               {directoryLinks.length > 0 && (

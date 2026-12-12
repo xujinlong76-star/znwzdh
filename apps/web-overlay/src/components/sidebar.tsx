@@ -63,6 +63,7 @@ function CrdtSyncStatusPillPlaceholder() {
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
+import { SIDEBAR_COLLAPSED_KEY } from '@/lib/sidebar-bootstrap'
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
@@ -279,7 +280,6 @@ export const Sidebar = memo(function Sidebar({
   const [sidebarWidth, setSidebarWidth] = useState<number | null>(null)
   const [isResizingSidebar, setIsResizingSidebar] = useState(false)
   // 2026-11-25 左侧栏自由折叠为「仅显示图标」模式（持久化本机，水合安全，仅桌面端生效）
-  const SIDEBAR_COLLAPSED_KEY = 'navhub_sidebar_collapsed_v1'
   const [isCollapsed, setIsCollapsed] = useState(false)
   const collapsed = !onClose && isCollapsed
 
@@ -288,9 +288,13 @@ export const Sidebar = memo(function Sidebar({
       const saved = window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY)
       if (saved === '1') {
         setIsCollapsed(true)
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'true')
         return
       }
-      if (saved === '0') return
+      if (saved === '0') {
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'false')
+        return
+      }
       /**
        * 没有显式选择时按宽度给默认值（2026-12-01 UI 实测）：
        * 1440 下侧栏固定吃 256px、主区只剩 1184；1024–1279 更紧（侧栏被钳到
@@ -300,6 +304,9 @@ export const Sidebar = memo(function Sidebar({
        */
       if (window.matchMedia('(max-width: 1279px)').matches) {
         setIsCollapsed(true)
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'true')
+      } else {
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'false')
       }
     } catch {
       // 忽略本地存储读取失败
@@ -311,6 +318,7 @@ export const Sidebar = memo(function Sidebar({
       const next = !prev
       try {
         window.localStorage?.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+        document.documentElement.setAttribute('data-sidebar-collapsed', next ? 'true' : 'false')
       } catch {
         // 忽略写入失败
       }
@@ -475,6 +483,7 @@ export const Sidebar = memo(function Sidebar({
   return (
     <TooltipProvider>
     <div
+      data-sidebar-desktop={!onClose ? '' : undefined}
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
       style={
         !onClose

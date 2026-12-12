@@ -30,6 +30,8 @@ export interface NavigationContentProps {
     rawItems: NewsItemDto[] | null
     /** 是否降级：hubGet 返回 null，或响应自报 degraded */
     degraded: boolean
+    /** 服务端缓存生成时的时间戳，避免首帧水合后因新鲜度切换产生 CLS */
+    fetchedAt?: number
   };
 
   /**

@@ -45,7 +45,19 @@ export function BentoStaticGrid({
   const containerRef = useRef<HTMLDivElement>(null)
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null)
 
+  // 默认未分栏布局（全部块均为全宽单列）时，无需挂 ResizeObserver 触发首帧二次重渲染，
+  // 消除普通浏览态挂载瞬间的无效整网格重排；仅当用户自定义了并排分栏时才按容器宽度切断点。
+  const needsBreakpointMeasure = useMemo(() => {
+    const bps: WorkspaceBreakpointKey[] = ['lg', 'md', 'sm']
+    return bps.some((bp) => {
+      const cols = colsForBreakpoint(bp)
+      const bpBlocks = layout.breakpoints?.[bp]
+      return Array.isArray(bpBlocks) && bpBlocks.some((b) => b.x > 0 || b.w < cols)
+    })
+  }, [layout.breakpoints])
+
   useEffect(() => {
+    if (!needsBreakpointMeasure) return
     const el = containerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     // 容器宽度变化时同步实测宽度
@@ -60,7 +72,7 @@ export function BentoStaticGrid({
     })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [needsBreakpointMeasure])
 
   // SSR 首帧默认 lg（12 列）；客户端挂载后按容器真实宽度切换 lg / md / sm
   const breakpoint: WorkspaceBreakpointKey =
@@ -120,9 +132,6 @@ export function BentoStaticGrid({
               containerType: 'inline-size',
               ...(fixedMaxHeightPx
                 ? { maxHeight: `${fixedMaxHeightPx}px`, overflowY: 'auto' as const }
-                : {}),
-              ...(index >= 3 && !fixedMaxHeightPx
-                ? { contentVisibility: 'auto' as const, containIntrinsicSize: 'auto 340px' }
                 : {}),
             }}
           >

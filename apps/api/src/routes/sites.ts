@@ -55,7 +55,10 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   // 前端按数组消费的契约不动），无下一页时不发该头。offset 与 cursor 二选一，
   // 传了 cursor 就忽略 offset。无效游标由全局错误处理器映射成 400 INVALID_CURSOR。
   // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
-  app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+  // scope 为 public：/sites 是匿名可访问的公开目录页，读不到数据就整页空态。
+  // 未发布态（pending/archived）由 canSeeUnpublishedSites 按调用方身份过滤，
+  // 匿名只会拿到 active/broken，不会因为放开 scope 而泄露编辑工作面。
+  app.get("/api/sites", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
     if (q.ids !== undefined) {
       const rawIds = Array.isArray(q.ids) ? q.ids : [q.ids];

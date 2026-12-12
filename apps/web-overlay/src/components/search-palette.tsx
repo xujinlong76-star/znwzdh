@@ -2677,10 +2677,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             </div>
           )}
 
-          {/* 语法提示（search-command-panel-1130）：算子表以 packages/core 的
-              parseFacetedQuery 为准；点击胶囊插入前缀并弹出热门下拉。 */}
+          {/* 快捷算子插入胶囊（与顶部常驻 <PaletteSyntaxHint /> 分工：顶部做说明，这里只提供点击插入） */}
           <div className="px-3 py-2 flex flex-wrap items-center gap-1.5 border-b border-border/60">
-            <span className="text-[11px] text-muted-foreground">语法</span>
+            <span className="text-[11px] text-muted-foreground">快捷插入</span>
             <button
               type="button"
               onClick={() => insertSyntaxPrefix('#', 'tag')}
@@ -2704,9 +2703,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             >
               -排除词
             </button>
-            <span className="text-[11px] text-muted-foreground">
-              &quot;精确短语&quot; · pricing: / platform: / form: / language:
-            </span>
           </div>
           <div className="p-3 bg-card">
             <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
@@ -2764,7 +2760,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                   { label: '2^10*8', q: '2^10 * 8' },
                   { label: '#3b82f6', q: '#3b82f6' },
                   { label: 'now', q: 'now' },
-                  { label: 'React vs Vue', q: 'React vs Vue' },
                 ].map((chip) => (
                   <button
                     key={chip.q}

@@ -28,10 +28,10 @@ export function HomePluginSpotlight({ items }: { items: HubPluginItem[] | null }
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-foreground">插件精选</h2>
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <Link href="/marketplace" className="text-primary hover:underline">
+            <Link href="/marketplace" prefetch={false} className="text-primary hover:underline">
               进入插件市场 →
             </Link>
-            <Link href={MARKETPLACE_CATEGORIES_PATH} className="text-primary hover:underline">
+            <Link href={MARKETPLACE_CATEGORIES_PATH} prefetch={false} className="text-primary hover:underline">
               按分类浏览 →
             </Link>
           </div>
@@ -45,6 +45,7 @@ export function HomePluginSpotlight({ items }: { items: HubPluginItem[] | null }
               <li key={plugin.id}>
                 <Link
                   href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
+                  prefetch={false}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/70 bg-background text-xs text-foreground hover:text-primary hover:border-primary/40 transition-colors"
                 >
                   <span className="max-w-[180px] truncate">{plugin.name}</span>

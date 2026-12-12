@@ -1142,3 +1142,11 @@ html[data-diy-editing="true"] [data-testid="global-floating-dock"] {
   pointer-events: none !important;
   visibility: hidden !important;
 }
+
+/* 窄桌面与已折叠用户首屏防横向 CLS：水合前由 sidebar-prepaint 写入 <html data-sidebar-collapsed="true">，
+   仅作用于桌面端常驻侧栏（不作用于移动抽屉），水合后由 Sidebar 同步维护。 */
+@media (min-width: 1024px) {
+  html[data-sidebar-collapsed="true"] [data-sidebar-desktop] {
+    width: 64px;
+  }
+}

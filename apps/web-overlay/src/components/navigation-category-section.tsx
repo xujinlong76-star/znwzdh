@@ -142,6 +142,10 @@ export interface NavigationCategorySectionProps {
   onTrashBlock?: (blockId: string, title: string) => void
   /** Phase 2：紧凑大纲态（手动全景模式或拖动高区块时的视觉紧凑态） */
   isCompactOutline?: boolean
+  /** 二级分片：该分类处于首屏局部预览态（partial: true）时，展开/切子类/筛选时按需升级为全量 */
+  onRequestFullCategory?: () => void
+  /** 二级分片：该分类正在后台补全全量站点 */
+  isLoadingFullCategory?: boolean
 }
 
 /**
@@ -274,6 +278,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   onQuickToggleWidth,
   onTrashBlock,
   isCompactOutline = false,
+  onRequestFullCategory,
+  isLoadingFullCategory = false,
 }: NavigationCategorySectionProps) {
   "use memo"
   const {
@@ -660,14 +666,16 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }
   }, [category.id, initialSelectedSubCatId, defaultSubCatId])
 
+  const isPartialCategory = Boolean((category as { partial?: boolean }).partial)
   const handleSelectSubCat = useCallback(
     (nextSubCatId: string | null) => {
+      if (isPartialCategory) onRequestFullCategory?.()
       startTransition(() => {
         setSelectedSubCatId(nextSubCatId)
         onSubCategoryChange?.(nextSubCatId)
       })
     },
-    [onSubCategoryChange],
+    [onSubCategoryChange, isPartialCategory, onRequestFullCategory],
   )
   /**
    * 热门标签工具的 roving tabindex 游标（2026-11-09 首页 Tab 停留点收敛）。
@@ -887,8 +895,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     setRevealCounts((prev) => (Object.keys(prev).length === 0 ? prev : {}))
   }, [filterKeyword, selectedTag, selectedSubCatId])
 
-  /** 展开开关：收起时删掉该组露出计数，下次展开从首帧量重新渐进 */
+  /** 展开开关：收起时删掉该组露出计数，下次展开从首帧量重新渐进；局部预览分类同步按需拉全量 */
   const toggleGroupExpanded = useCallback((key: string) => {
+    if (isPartialCategory) onRequestFullCategory?.()
     setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))
     setRevealCounts((prev) => {
       if (!(key in prev)) return prev
@@ -896,14 +905,40 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       delete next[key]
       return next
     })
-  }, [])
+  }, [isPartialCategory, onRequestFullCategory])
+
+  // 二级分片自动升级：在类目内开启筛选、进入多选/完整聚焦或切换非默认排序时，自动补全该分类全量站点
+  useEffect(() => {
+    if (!isPartialCategory || !onRequestFullCategory) return
+    if (isFilterOpen || isFilterActive || forceFull || isEditingLayout || rankingMode !== 'default') {
+      onRequestFullCategory()
+    }
+  }, [isPartialCategory, onRequestFullCategory, isFilterOpen, isFilterActive, forceFull, isEditingLayout, rankingMode])
+
+  const realSubCountOf = (sub: { items?: unknown[]; totalCount?: unknown }) => {
+    const loaded = Array.isArray(sub.items) ? sub.items.length : 0
+    if (isPartialCategory && typeof sub.totalCount === 'number' && sub.totalCount > loaded) {
+      return sub.totalCount
+    }
+    return loaded
+  }
+  const directRealTotal = useMemo(() => {
+    if (!isPartialCategory) return sortedDirectItems.length
+    const subSum = subCats.reduce((acc, sub) => acc + realSubCountOf(sub), 0)
+    return Math.max(sortedDirectItems.length, totalCount - subSum)
+  }, [isPartialCategory, sortedDirectItems.length, subCats, totalCount])
 
   const totalMatchedCount = useMemo(() => {
     if (!isFilterActive && !selectedSubCatId) return totalCount
+    if (!isFilterActive && isPartialCategory) {
+      if (selectedSubCatId === '__direct__') return directRealTotal
+      const targetSub = subCats.find((s) => s.id === selectedSubCatId)
+      if (targetSub) return realSubCountOf(targetSub)
+    }
     const directMatched = showDirectGroup ? filteredDirectItems.length : 0
     const subMatched = subGroups.reduce((acc, sub) => acc + sub.filteredSubItems.length, 0)
     return directMatched + subMatched
-  }, [isFilterActive, selectedSubCatId, totalCount, showDirectGroup, filteredDirectItems.length, subGroups])
+  }, [isFilterActive, selectedSubCatId, totalCount, isPartialCategory, directRealTotal, subCats, showDirectGroup, filteredDirectItems.length, subGroups])
 
   /**
    * 「展开全部 / 收起」开关。占满整行（col-span-full），避免在半行末尾留空。
@@ -1852,12 +1887,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     )}
                                   >
                                     <span>精选直属</span>
-                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
+                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${directRealTotal})`}</span>
                                   </button>
                                 )}
                                 {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items?.length || 0
+                                  const subItemCount = realSubCountOf(sub)
                                   return (
                                     <button
                                       key={sub.id}
@@ -1943,7 +1978,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   </button>
                                 )}
 
-                                {renderGroupToggle('__direct__', sortedDirectItems.length, { count: directGroup.revealCount, revealing: directGroup.revealing })}
+                                {renderGroupToggle('__direct__', directRealTotal, { count: directGroup.revealCount, revealing: directGroup.revealing })}
                               </div>
                             )}
 
@@ -1952,12 +1987,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               subGroups.map(({ subCategory, subPinnedItemIds, sortedSubItems, items, revealCount, revealTotal, revealing, displayedIds, onTogglePin, onPeek, onMoveCard }) => {
                                 const hasSubCatRail = !isEditingLayout && subCats.length > 1
                                 const isSubExpanded = Boolean(expandedGroups[subCategory.id])
+                                const subRealTotal = realSubCountOf(subCategory)
+                                const hasUnloadedPartialSub = isPartialCategory && items.length < subRealTotal
                                 const canExpandSub =
-                                  !forceFull &&
-                                  !isFilterActive &&
-                                  selectedSubCatId === null &&
-                                  Number.isFinite(limit) &&
-                                  sortedSubItems.length > limit
+                                  hasUnloadedPartialSub ||
+                                  (!forceFull &&
+                                    !isFilterActive &&
+                                    selectedSubCatId === null &&
+                                    Number.isFinite(limit) &&
+                                    subRealTotal > limit)
                                 // 同级列表（↑/↓ 与拖拽的锚点）：取全部可见同级，不是当前
                                 // 选中的 tab 过滤后的 subGroups——tab 选中时 subGroups 只有
                                 // 一组，拿它当同级会把 ↑/↓ 全禁掉。
@@ -1976,7 +2014,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items?.length || 0}
+                                          {subRealTotal}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
@@ -1999,13 +2037,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                             type="button"
                                             tabIndex={hasSubCatRail ? -1 : 0}
                                             onClick={() => toggleGroupExpanded(subCategory.id)}
-                                            aria-expanded={isSubExpanded}
+                                            aria-expanded={hasUnloadedPartialSub ? false : isSubExpanded}
                                             data-group-toggle={subCategory.id}
                                             title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
                                             className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
                                           >
-                                            <span>{isSubExpanded ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起') : `展开全部 ${sortedSubItems.length} 个`}</span>
-                                            <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isSubExpanded && 'rotate-180')} />
+                                            <span>
+                                              {hasUnloadedPartialSub
+                                                ? (isLoadingFullCategory ? `加载全部 ${subRealTotal} 个中…` : `展开全部 ${subRealTotal} 个`)
+                                                : isSubExpanded
+                                                  ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起')
+                                                  : `展开全部 ${subRealTotal} 个`}
+                                            </span>
+                                            <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', !hasUnloadedPartialSub && isSubExpanded && 'rotate-180')} />
                                           </button>
                                         )}
                                       </div>

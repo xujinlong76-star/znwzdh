@@ -53,7 +53,9 @@ function LaunchpadSquircleIcon({
   const gradient = getDeterministicGradient(item.title || 'navhub')
   const monogram = extractFaviconMonogram(item.title || '')
 
-  if (thumbnail && !imgFailed) {
+  const hasValidSrc = Boolean(thumbnail?.src && thumbnail.src.trim().length > 0)
+
+  if (thumbnail && hasValidSrc && !imgFailed) {
     return (
       <div
         aria-hidden="true"

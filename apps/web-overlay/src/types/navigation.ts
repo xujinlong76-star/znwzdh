@@ -360,6 +360,13 @@ export interface NavigationItem {
   enabled?: boolean
   harvestPolicy?: VideoHarvestPolicy
   totalCount?: number
+  /**
+   * 首页首屏二级分片局部预览标记（缺省/false = 已加载全量站点）。
+   * 为 true 时 `items` 与各 `subCategories[i].items` 仅含首屏按组截断的预览卡片，
+   * 真实站点数由 `totalCount` 与各子分类 `totalCount` 承载；消费方通过 `isCategoryPartial()`
+   * 判别，并在展开全部、切换子分类、筛选、聚焦、多选或编辑时按需调用 `loadCategory(id)` 升级为全量。
+   */
+  partial?: boolean
 }
 
 export interface NavigationData {

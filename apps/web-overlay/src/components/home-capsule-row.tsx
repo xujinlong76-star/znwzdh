@@ -276,7 +276,7 @@ export function HomeCapsuleRow({
           role="tablist"
           aria-label="工作区视图切换"
           onKeyDown={handleTabKeyDown}
-          className="flex items-center gap-1.5 shrink-0"
+          className="flex items-center gap-1 shrink-0"
         >
             {WORKSPACES.map((ws) => {
               const Icon = ws.icon
@@ -291,7 +291,7 @@ export function HomeCapsuleRow({
                   onClick={() => onWorkspaceChange(ws.id)}
                   title={ws.desc}
                   className={cn(
-                    'flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all shrink-0 whitespace-nowrap cursor-pointer',
+                    'flex min-h-9 pointer-coarse:min-h-11 items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition-all shrink-0 whitespace-nowrap cursor-pointer',
                     isActive
                       ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
                       : 'bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground border border-border/50 hover:border-border',

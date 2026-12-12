@@ -54,6 +54,8 @@ export interface CategoryNode {
   icon?: string
   description?: string
   isCustom?: boolean
+  totalCount?: number
+  partial?: boolean
   items: CategoryItemNode[]
   subCategories: CategorySubNode[]
   [key: string]: unknown

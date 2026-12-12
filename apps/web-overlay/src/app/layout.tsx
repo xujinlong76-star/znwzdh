@@ -27,6 +27,7 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
 import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'
+import { SIDEBAR_PREPAINT_SCRIPT } from '@/lib/sidebar-bootstrap'
 import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
@@ -207,6 +208,8 @@ export default async function RootLayout({
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。
             必须排在 head 最前，样式表之前。 */}
         <script id="density-prepaint" dangerouslySetInnerHTML={{ __html: DENSITY_PREPAINT_SCRIPT }} />
+        {/* 水合前同步窄桌面/用户侧栏折叠态到 <html data-sidebar-collapsed>，消除 1024–1279px 首屏 256px→64px 横向重排 CLS */}
+        <script id="sidebar-prepaint" dangerouslySetInnerHTML={{ __html: SIDEBAR_PREPAINT_SCRIPT }} />
         {/* 水合前把用户存的字号档位写进 <html> font-size：与密度同理，防大字用户首屏闪烁重排 */}
         <script id="font-size-prepaint" dangerouslySetInnerHTML={{ __html: FONT_SIZE_PREPAINT_SCRIPT }} />
         {/* 长辈模式：开启时在字号脚本之后覆盖为特大字 + data-elder-mode（宽松间距与触控目标见 globals.css），顺序不能反 */}

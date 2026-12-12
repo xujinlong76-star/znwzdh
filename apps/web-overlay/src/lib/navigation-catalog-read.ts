@@ -182,12 +182,13 @@ async function readCategory(
   sourceVersion: number,
   fresh = false,
 ): Promise<NavigationItem | null> {
-  const pages: NavigationItem[] = [];
-  for (const shardPath of entry.shardPaths) {
-    const page = await readShardPage(shardPath, entry.id, sourceVersion, fresh);
-    if (!page) return null;
-    pages.push(page);
-  }
+  const loadedPages = await Promise.all(
+    entry.shardPaths.map((shardPath) =>
+      readShardPage(shardPath, entry.id, sourceVersion, fresh),
+    ),
+  );
+  if (loadedPages.some((page) => !page)) return null;
+  const pages = loadedPages as NavigationItem[];
   // 单页直接返回；多页按页顺序合并：顶级条目拼接，子分类按 id 归并
   if (pages.length === 1) {
     if (countCategoryItems(pages[0]) !== entry.itemCount) return null;

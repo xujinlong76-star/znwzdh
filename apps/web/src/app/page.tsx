@@ -2,7 +2,7 @@ import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { FirstVisitTelemetry } from "@/components/first-visit-telemetry";
-import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
+import { normalizeCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
@@ -11,7 +11,11 @@ import type { HubPluginItem } from "@/lib/navhub-api";
 import type { NewsListResponse } from "@/types/news";
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
-import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";
+import {
+  buildHomeCategoryIndex,
+  trimCategoryForInitialFlight,
+  type HomeCategoryIndex,
+} from "@/lib/modular/category-index";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import { slimCinemaPoster } from "@/lib/server/cinema-payload";
@@ -94,9 +98,10 @@ async function loadHomeNews() {
   'use cache'
   cacheLife({ stale: 60, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
+  const fetchedAt = Date.now()
   const res = await hubGet<NewsListResponse>('/api/news?limit=20', 0)
-  if (!res) return { rawItems: null, degraded: true }
-  return { rawItems: res.items, degraded: res.degraded !== null }
+  if (!res) return { rawItems: null, degraded: true, fetchedAt }
+  return { rawItems: res.items, degraded: res.degraded !== null, fetchedAt }
 }
 
 async function loadHomeData() {
@@ -423,16 +428,22 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // origin 只读配置：首页带 revalidate，一旦回退到 headers() 就会在构建期落成 ƒ、
   // 60s 缓存静默作废（缺配置的正确降级是「这份 JSON-LD 不输出」，地址保持相对）。
   const origin = configuredSiteOrigin();
-  const seo = await getHomeSeo();
-  // 导航数据与目录带互不依赖：串行 await 等于在白送一个中枢往返的 TTFB，
-  // 而首页是爬虫面第一入口（getData 内部已并行，loadDirectoryLinks 内部也已并行）。
-  // 影院首张海报的读取同样独立，并进同一批（升级第 1 条：LCP）。
   // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
   // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
-  const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(
-    (await params)?.mode,
-  );
-  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes, homeNews] = await Promise.all([
+  // 首页全部服务端取数合并为单批并发（消除 getHomeSeo → Promise.all → loadHomeTodayBadge 三段串行瀑布流）：
+  // getHomeSeo 与 getData 共用 React.cache 去重后的 loadHomeData()，其余互不依赖的读链同时起飞。
+  const [
+    initialCardDisplayMode,
+    seo,
+    { navigationData, siteData, degraded },
+    directoryLinks,
+    cinemaPoster,
+    featuredRes,
+    homeNews,
+    todayBadge,
+  ] = await Promise.all([
+    Promise.resolve(params).then((p) => normalizeCardDisplayMode(p?.mode)),
+    getHomeSeo(),
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
@@ -441,6 +452,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     loadFeaturedPlugins(),
     // 快讯栏目（SPEC-NEWS-PILOT §6）：与首页同一批并行取数，独立降级。
     loadHomeNews(),
+    loadHomeTodayBadge(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
@@ -455,19 +467,24 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
-  const todayBadge = await loadHomeTodayBadge();
-
   // flight 分片（2026-11-26 perf/flight-shard-1126）：初始 flight 只带前
   // initialCategoryLimit 个分类的全量数据 + 全部 13 个分类的轻量索引
   //（id/标题/站点数/子分类结构，不含站点记录）；其余分类按需取数。
   // initialCategoryLimit<=0 表示全量 SSR（不分片），与旧行为一致。
   // 影院首屏数据（cinemaInitial）已在上面用全量树算好，不受分片影响。
   const ssrCategoryLimit = homeInitialSsrCategories();
+  const cardsPerGroup = homeCardsPerGroup();
   const fullItems = navigationData?.navigationItems ?? [];
   const initialItems =
     ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems;
+  // 二级分片（2026-12-12）：前 ssrCategoryLimit 个大类（如 AI 工具 1,294 站）按每组首屏可见数截断，
+  // 保留真实 totalCount；点击展开/切子类/筛选/聚焦时再经 /api/home/navigation?category= 无缝补全。
+  const trimmedInitialItems =
+    cardsPerGroup > 0
+      ? initialItems.map((cat) => trimCategoryForInitialFlight(cat, cardsPerGroup))
+      : initialItems;
   const initialNavigationData = {
-    navigationItems: initialItems,
+    navigationItems: trimmedInitialItems,
     replacementHistory: navigationData?.replacementHistory,
   };
   const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
@@ -482,7 +499,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         categoryIndex={categoryIndex}
         siteData={siteData}
         directoryLinks={directoryLinks}
-        cardsPerGroup={homeCardsPerGroup()}
+        cardsPerGroup={cardsPerGroup}
         initialCategoryLimit={ssrCategoryLimit}
         initialCardDisplayMode={initialCardDisplayMode}
         cinemaInitial={cinemaInitial}

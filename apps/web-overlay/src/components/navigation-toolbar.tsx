@@ -288,6 +288,19 @@ interface NavigationToolbarProps {
   embedded?: boolean
 }
 
+/**
+ * 移动端顶栏品牌短名（与 sidebar.tsx 同口径）：去掉「网址」「大全」等长尾后缀，
+ * 避免 390px 顶栏把「山羊胡网址导航大全」截成「山羊胡网...」。
+ */
+function shortToolbarBrandName(full?: string): string {
+  const name = (full || '').trim()
+  if (!name) return '山羊胡导航'
+  if (name.length <= 6) return name
+  const trimmed = name.replace(/网址/g, '').replace(/大全/g, '').trim()
+  if (!trimmed) return name
+  return trimmed.length > 6 ? trimmed.slice(0, 6) : trimmed
+}
+
 // P0-2：包 memo——父组件回调已全部 useCallback 化，浅比较才能生效。
 export const NavigationToolbar = memo(function NavigationToolbar({
   siteConfig,
@@ -330,6 +343,16 @@ export const NavigationToolbar = memo(function NavigationToolbar({
     window.addEventListener('navhub:focus-search', onFocusSearch)
     return () => window.removeEventListener('navhub:focus-search', onFocusSearch)
   }, [])
+  useEffect(() => {
+    if (!mobileSearchOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileSearchOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileSearchOpen])
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
@@ -356,10 +379,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               : 'shrink-0 sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
           )}
         >
-          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
+          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏显示完整短名不截断） */}
           {!mobileSearchOpen ? (
-            <span className="max-w-[76px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden">
-              {siteConfig.basic.title || '山羊胡网'}
+            <span
+              title={siteConfig.basic.title || '山羊胡导航'}
+              className="max-w-[120px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+            >
+              {shortToolbarBrandName(siteConfig.basic.title)}
             </span>
           ) : null}
           {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
@@ -479,7 +505,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       发现与认知矩阵
                     </DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                      <Link href="/similar" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/similar" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Radar className="h-4 w-4 text-primary shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">相似网站发现</span>
@@ -488,7 +514,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/hot" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/hot" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Flame className="h-4 w-4 text-pinned shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">热度趋势榜</span>
@@ -497,7 +523,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/graph" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/graph" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Network className="h-4 w-4 text-pink-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">技术生态图谱</span>
@@ -506,7 +532,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/algorithms" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/algorithms" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Cpu className="h-4 w-4 text-cyan-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">前沿算法实验室</span>
@@ -515,13 +541,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/collections" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/collections" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Layers className="h-4 w-4 text-violet-500 shrink-0" />
                         <span className="font-medium text-foreground">精选专题合集</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/tags" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/tags" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Tags className="h-4 w-4 text-indigo-500 shrink-0" />
                         <span className="font-medium text-foreground">全景标签云</span>
                       </Link>
@@ -534,7 +560,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       每日回访与社区生态
                     </DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                      <Link href="/drama" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/drama" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Clapperboard className="h-4 w-4 text-rose-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">短剧专区</span>
@@ -543,7 +569,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/brief" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/brief" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Newspaper className="h-4 w-4 text-sky-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">每日简报</span>
@@ -552,7 +578,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/exam" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/exam" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <GraduationCap className="h-4 w-4 text-violet-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">考试日历</span>
@@ -561,7 +587,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/marketplace" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/marketplace" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Store className="h-4 w-4 text-rose-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">插件市场</span>
@@ -570,13 +596,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/custom" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/custom" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <LayoutGrid className="h-4 w-4 text-emerald-500 shrink-0" />
                         <span className="font-medium text-foreground">模块化工作台</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/videos" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/videos" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <MonitorPlay className="h-4 w-4 text-blue-500 shrink-0" />
                         <span className="font-medium text-foreground">视频教程导航</span>
                       </Link>
@@ -603,19 +629,19 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     <span className="font-medium text-foreground truncate">快捷键指南 (?)</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/import" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/import" prefetch={false} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Upload className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">导入浏览器书签</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/submit" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/submit" prefetch={false} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Send className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">投稿收录网站</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/preferences" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/preferences" prefetch={false} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>

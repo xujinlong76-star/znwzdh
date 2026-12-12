@@ -307,6 +307,9 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       if (!llm || !llmProviderReadyAny(llm)) {
         return {
           ok: true,
+          // 前端 submission-form 以 success 判定是否回填（历史上只认 success），
+          // 契约里补上以兼容，避免「接口成功但表单不回填」。
+          success: true,
           prefill: heuristicPrefill("系统启发式提取", `${scrapedTitle || fallbackHost} 官方网站与生产力工具。`),
           fallback: true,
         };
@@ -345,6 +348,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         if (!quota.ok) {
           return {
             ok: true,
+            success: true,
             prefill: heuristicPrefill("系统启发式提取", `${scrapedTitle || fallbackHost} 官方网站与生产力工具。`),
             fallback: true,
             aiSkipped: "quota" as const,
@@ -416,6 +420,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
 
         return {
           ok: true,
+          success: true,
           prefill: {
             title: String(parsed?.title || scrapedTitle || fallbackHost).trim().slice(0, 100),
             description: String(parsed?.description || scrapedDesc || "").trim().slice(0, 400),
@@ -435,6 +440,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         req.log.warn({ err: String(err) }, "投稿 AI 自动填表降级");
         return {
           ok: true,
+          success: true,
           prefill: heuristicPrefill("", `${scrapedTitle || fallbackHost} 在线工具与资源站点。`),
           fallback: true,
         };

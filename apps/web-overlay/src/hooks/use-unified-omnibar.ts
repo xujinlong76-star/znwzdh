@@ -91,6 +91,8 @@ export interface UnifiedOmnibar {
   videoHits: NavigationSubItem[]
   totalVideoCount: number
   loading: boolean
+  /** loading 持续 >3s：面板显示慢提示，避免用户感知卡死（超时仍 30s） */
+  slowLoading: boolean
   degraded: boolean
   semanticAvailable: boolean
   sitesUnavailable: boolean
@@ -176,6 +178,15 @@ export function useUnifiedOmnibar(options: UseUnifiedOmnibarOptions): UnifiedOmn
   const [videoHits, setVideoHits] = useState<NavigationSubItem[]>([])
   const [totalVideoCount, setTotalVideoCount] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [slowLoading, setSlowLoading] = useState(false)
+  useEffect(() => {
+    if (!loading) {
+      setSlowLoading(false)
+      return
+    }
+    const timer = window.setTimeout(() => setSlowLoading(true), 3000)
+    return () => window.clearTimeout(timer)
+  }, [loading])
   const [degraded, setDegraded] = useState(false)
   const [semanticAvailable, setSemanticAvailable] = useState(true)
   const [sitesUnavailable, setSitesUnavailable] = useState(false)
@@ -552,6 +563,7 @@ export function useUnifiedOmnibar(options: UseUnifiedOmnibarOptions): UnifiedOmn
     videoHits,
     totalVideoCount,
     loading,
+    slowLoading,
     degraded,
     semanticAvailable,
     sitesUnavailable,

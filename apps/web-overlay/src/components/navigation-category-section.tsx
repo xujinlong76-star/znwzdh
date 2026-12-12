@@ -1826,7 +1826,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   className={cn(
                                     /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
                                     selectedSubCatId === null
                                       ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                       : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
@@ -1845,7 +1845,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     className={cn(
                                       /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
                                       selectedSubCatId === '__direct__'
                                         ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                         : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
@@ -1869,7 +1869,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       className={cn(
                                         /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
                                         isCurrent
                                           ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                           : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"

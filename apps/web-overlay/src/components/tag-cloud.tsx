@@ -187,8 +187,8 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             </div>
           </div>
 
-          <div className="mt-5 pt-4 border-t border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-background/80 border border-border/60">
+          <div className="mt-5 pt-4 border-t border-border/50 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 p-1 rounded-xl bg-background/80 border border-border/60">
               <button
                 type="button"
                 onClick={() => setTierFilter('multi')}
@@ -223,16 +223,16 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
                 长尾单站 ({tagStats.singleTags})
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/25 bg-indigo-500/5 text-xs text-indigo-700 dark:text-indigo-400">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+            <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/25 bg-indigo-500/5 text-xs text-indigo-700 dark:text-indigo-400">
               <Tags className="w-3 h-3" />
               共 {tags.length} 个标签
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-primary/25 bg-primary/5 text-xs text-primary">
+            <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full border border-primary/25 bg-primary/5 text-xs text-primary">
               <Flame className="w-3 h-3" />
               热门（≥10）{tagStats.heavyTags} 个
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
+            <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
               <Hash className="w-3 h-3 text-border" />
               覆盖 {tagStats.coveredSites} 次归类
             </span>
@@ -338,7 +338,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             const isMedium = t.count >= 4
             const count = Number.isFinite(t.count) ? t.count : 0
             const linkable = count >= TAG_LINK_MIN
-            const chipClass = `inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border transition-all duration-150 ${
+            const chipClass = `inline-flex min-h-10 items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border transition-all duration-150 ${
               linkable ? 'transform hover:scale-105 active:scale-95' : 'cursor-default'
             } ${
               isHeavy

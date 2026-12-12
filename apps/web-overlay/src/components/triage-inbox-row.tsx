@@ -81,7 +81,10 @@ export function TriageInboxRow({ item, settings, now, onReopen, onRenew, onPromo
               {isInbox ? '待读' : '已读'} · {badge}
             </span>
           ) : null}
-          {describeTriage(item, settings, now)}
+          {/* 徽章已含状态+剩余时间，可见文案不再重复 describeTriage
+              （旧版同行两遍「待读 · 还剩 X 小时」）；无徽章时才显示它，
+              title 悬停说明保留。 */}
+          {badge ? null : describeTriage(item, settings, now)}
         </p>
       </div>
       <div className="flex shrink-0 flex-col gap-1 sm:flex-row">

@@ -404,7 +404,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             7×44 + 6×2 = 320px ≤ 336px（360 档内容宽），全可见零溢出；桌面端仅保留 7 组核心控台。 */}
         <div
           className={cn(
-            'max-sm:w-full sm:shrink-0',
+            'max-sm:w-full min-[480px]:max-sm:w-auto sm:shrink-0',
             mobileSearchOpen && 'max-sm:hidden',
           )}
         >
@@ -743,7 +743,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   }
                 }}
                 className={cn(
-                  'relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
+                  'relative flex h-11 w-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
                   isEditingLayout
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',

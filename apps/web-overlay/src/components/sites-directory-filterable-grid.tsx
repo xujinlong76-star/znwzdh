@@ -105,7 +105,7 @@ export function SitesDirectoryFilterableGrid({
       <FilterBar
         value={filterQuery}
         onChange={setFilterQuery}
-        placeholder="在全部站点中筛选（标题 / 链接 / 描述）..."
+        placeholder="在全部站点中筛选…"
         aria-label="在全部站点中筛选"
         meta={
           <span className="font-mono">

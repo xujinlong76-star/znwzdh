@@ -325,6 +325,20 @@ const nextConfig = {
         destination: "/category/:slug",
         permanent: true,
       },
+      {
+        // 旧复数路径 `/categories` → `/category`（永久）。站内链接早已改指
+        // 单数（mobile-nav 守卫断言不许出现 /categories），但存量外链/书签/
+        // 搜索引擎收录的复数形态直达仍 404（2026-12-12 多平台实测），
+        // 配置层兜底。`:slug` 单段不吃 `/marketplace/categories`。
+        source: "/categories",
+        destination: "/category",
+        permanent: true,
+      },
+      {
+        source: "/categories/:slug",
+        destination: "/category/:slug",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

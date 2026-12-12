@@ -77,16 +77,24 @@ export function readerJobCoverageProblems(jobs, registeredJobNames) {
  * 的上传各自再红一次。凡是**读上游产物、且产物缺失时会把自己判红**的收尾步骤都算级联源，
  * 所以判据是「锚点步骤 outcome != 'skipped'」而不是「锚点必须是测试步骤」。
  *
+ * 例外（R3-04/CI-32，2026-12-08）：test-e2e 的取证步骤用 `if: always()`。E2E 的生产者
+ * 可能被 job 级 45 分钟超时取消杀死——不是被上游跳过——此时 `!cancelled()` 与 outcome
+ * 守卫均为假，junit/trace 会随 job 一起丢；安装/构建失败时缺 junit 的连带红由撤防账
+ * （ci-defused-gates，本身就是 always()）点名。例外必须在登记表里逐作业显式开
+ * （`allowAlways: true`），不许扩到别的作业。
+ *
  * 反向豁免：`if-no-files-found: warn|ignore` 的上传缺文件也不会自己判红，
  * 它不是级联源（硬要求它挂守卫，等于让门禁去管一件不会出事的事）。
  *
  * @param {string} jobBlock 单个作业的 YAML 片段
- * @param {{anchor: string, products: RegExp[]}} rule
- *   anchor   —— 产物的生产者步骤 id（它被跳过 ⇒ 根因在上游，这里不掺和）
- *   products —— 认定「这一步正在读该产物」的正则集合
+ * @param {{anchor: string, products: RegExp[], allowAlways?: boolean}} rule
+ *   anchor     —— 产物的生产者步骤 id（它被跳过 ⇒ 根因在上游，这里不掺和）
+ *   products   —— 认定「这一步正在读该产物」的正则集合
+ *   allowAlways —— 例外：该作业的取证步骤可用 `if: always()` 代替 outcome 守卫
+ *     （仅 test-e2e，见上；别的作业照旧判红）
  * @returns {string[]} 问题清单（空数组 = 通过）
  */
-export function cascadeProblems(jobBlock, { anchor, products }) {
+export function cascadeProblems(jobBlock, { anchor, products, allowAlways }) {
   const problems = [];
   const steps = splitJobSteps(jobBlock);
   const anchorRe = new RegExp(`^\\s*id: ${anchor}\\s*$`, "m");
@@ -114,6 +122,9 @@ export function cascadeProblems(jobBlock, { anchor, products }) {
     if (!products.some((re) => re.test(code))) continue;
     if (/if-no-files-found:\s*(?:warn|ignore)/.test(code)) continue;
     if (guardRe.test(code)) continue;
+    // E2E 例外（见本文件顶部注释）：取证步骤用 always() 时同样放过；没有 always()
+    // 也没有 outcome 守卫（例如只写 !cancelled()）照旧判红。
+    if (allowAlways && /if:\s*\$\{\{ always\(\) \}\}/.test(code)) continue;
     const label =
       step.match(/- name: ([^\n]+)/)?.[1] ??
       step.match(/\n\s+name: ([^\n]+)/)?.[1] ??

@@ -779,9 +779,9 @@ jobs:
     # 仍在跑（分片 2/2 在 27.5 分钟内只完成 280 次尝试、其中失败类标记 96 个；
     # 分片 1/2 更慢，仅 86 次尝试）——不是某个用例挂起（进度标记直至被取消前一刻
     # 仍在推进），是量 x 单例耗时超过了上限。短期：分片 2→4、超时 30→45 分钟，
-    # 先跑完一次完整结论。单 spec 熔断已有 playwright.config.ts 的 timeout 90s /
-    # expect 15s / actionTimeout 10s。回切计划：分片连续两次跑完且墙钟 <30 分钟后，
-    # 把 timeout 调回 30 分钟。
+    # 先跑完一次完整结论。单 spec 熔断实测为 playwright.config.ts 的 timeout 60s /
+    # expect 10s / actionTimeout 10s（CI-35：旧注释 90s/15s 已过期，2026-12-08 修正）。
+    # 回切计划：分片连续两次跑完且墙钟 <30 分钟后调回 30 分钟；至今未满足，暂不回切。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
     runs-on: ubuntu-latest
     strategy:
@@ -837,26 +837,26 @@ jobs:
           fi
       # 同单元测试：失败用例名进 Step Summary。awk 抽 list reporter 的兜底仍保留
       # （它在测试步骤内部、红灯时立即发 ::error::），这里补的是结构化、可累积的账。
-      # 三步都只在 E2E 步骤真的跑过时执行：安装/构建阶段的红不该再变成「缺 junit」的红。
+      # CI-32：以下步骤改 if: always()（照抄 diy.yml 已验证写法），超时取消也不丢 junit。
       - name: 红灯光谱（Step Summary）
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         run: node scripts/junit-summary.mjs junit-e2e-${{ matrix.shard }}.xml
       # 同单元测试：与 docs/ci-red-ledger.json 对账，台账之外的红判失败。
       # E2E 的 flake 历史上很常见（见 2026-10-23 的徽章 toast 间歇红），
       # 台账正是为了让「每轮都红的已知项」不再淹没「本轮新引入的红」。
       # --strict-ttl：过期未修同样判红，避免「已知红」永久躺在账上。
       - name: 红灯台账（跨轮对比 + TTL）
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         run: node scripts/ci-red-ledger.mjs --from junit-e2e-${{ matrix.shard }}.xml --require-no-new --strict-ttl
       # 测试遥测（TESTING-STRATEGY §4.2/§4.3）：把每轮 flake 沉淀成台账，
       # 并校验隔离清单没过期。--quarantine-only 模式下：隔离条目过期 → exit 1。
-      # 这一步只在 E2E 真跑过时执行（安装/构建红不该变成「缺 junit」的红）。
+      # CI-32：改 if: always()；安装/构建阶段缺 junit 时本步失败属已知噪声（job 已红）。
       - name: 测试遥测（flake 台账 + 隔离清单校验）
         id: test-telemetry
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         run: node scripts/test-telemetry.mjs --junit=junit-e2e-${{ matrix.shard }}.xml --quarantine-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         with:
           name: junit-e2e-${{ matrix.shard }}
           path: junit-e2e-*.xml
@@ -864,7 +864,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         with:
           name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
@@ -876,9 +876,9 @@ jobs:
       # （playwright.config.ts：trace on-first-retry、screenshot only-on-failure，
       # 默认 outputDir 即 test-results/），而 CI 从未启用 html reporter，
       # 上面的 playwright-report 上传恒为空（total_count:0），失败用例无法定因。
-      # 只在失败时上传，绿灯不留构件；不改测试命令、不动 html reporter。
+      # CI-32：改 if: always()（超时取消时 failure() 为假，trace 会丢）；绿灯不留构件。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ failure() }}
+        if: ${{ always() }}
         with:
           name: test-results-e2e-${{ matrix.shard }}
           path: test-results/

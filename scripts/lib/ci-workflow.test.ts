@@ -174,3 +174,22 @@ describe("readerJobCoverageProblems：登记表漏作业必须当场红，而不
     ).toEqual([]);
   });
 });
+
+describe("cascadeProblems：E2E 例外 allowAlways（R3-04/CI-32）", () => {
+  const E2E_RULE = { anchor: "vitest", products: [/junit-summary\.mjs/, /junit-x-/], allowAlways: true };
+
+  it("allowAlways 开着时 always() ⇒ 绿：超时取消也能保住取证", () => {
+    expect(cascadeProblems(job(" ${{ always() }}"), E2E_RULE)).toEqual([]);
+  });
+
+  it("allowAlways 没开时 always() 照旧红：例外必须逐作业显式登记", () => {
+    const problems = cascadeProblems(job(" ${{ always() }}"), RULE);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("红灯光谱（Step Summary）");
+  });
+
+  it("allowAlways 开着时只写 !cancelled() 照旧红：例外只认 always()，不认裸取消条件", () => {
+    const problems = cascadeProblems(job(" ${{ !cancelled() }}"), E2E_RULE);
+    expect(problems).toHaveLength(1);
+  });
+});

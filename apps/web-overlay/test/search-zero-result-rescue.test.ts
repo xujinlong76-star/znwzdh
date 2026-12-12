@@ -97,9 +97,10 @@ describe("分组建议下拉：键盘可达", () => {
     );
   });
 
-  it("没有高亮时回车打开第一条结果，而不是第一条建议", () => {
-    expect(src).toContain("navItems.findIndex((item) => item.kind !== 'suggestion')");
-    expect(src).toContain("firstResultIndex >= 0 ? firstResultIndex : 0");
+  it("没有高亮时回车打开第一条结果，而不是第一条建议或操作行", () => {
+    // 操作行（长辈模式/主题/密度）排在站点结果之前且靠模糊匹配命中，
+    // 不能当默认回车目标（2026-12-12 手机端实测搜「AI」回车误开长辈模式）
+    expect(src).toContain("resolvePaletteEnterTarget(navItems, activeIndex)");
   });
 
   it("采纳建议只改查询词、不关闭面板（可继续改词）", () => {

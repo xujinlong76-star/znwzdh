@@ -204,7 +204,7 @@ export default function PluginPublishPage() {
             sites: [
               {
                 title: '山羊胡',
-                url: 'https://navhub.local',
+                url: 'https://58q8.com',
                 description: '现代极客私有化导航中枢',
                 category: '常用工具',
                 tags: ['开源', '自托管'],

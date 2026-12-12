@@ -17,7 +17,7 @@
 | `apps/api` | 612 | 609 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9694 | 3133 | 6561 |
+| `apps/web-overlay` | 9695 | 3134 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11929** | **5257** | **6671** |
+| **合计** | **11930** | **5258** | **6671** |
 
 ## `根级文件`
 
@@ -2381,7 +2381,7 @@
 | `apps/web-overlay/src/components/search/search-engine-switch.tsx` | 93 |
 | `apps/web-overlay/src/components/search/search-history-recorder.tsx` | 29 |
 | `apps/web-overlay/src/components/search/search-palette-ai-tab.tsx` | 467 |
-| `apps/web-overlay/src/components/search/search-palette-presentation.tsx` | 2066 |
+| `apps/web-overlay/src/components/search/search-palette-presentation.tsx` | 2078 |
 | `apps/web-overlay/src/components/search/search-palette-similar-tab.tsx` | 760 |
 | `apps/web-overlay/src/components/search/searchPanel.types.ts` | 99 |
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 57 |
@@ -2533,7 +2533,7 @@
 | `apps/web-overlay/src/hooks/use-me-overview.ts` | 176 |
 | `apps/web-overlay/src/hooks/use-me-settings.ts` | 217 |
 | `apps/web-overlay/src/hooks/use-number-dial.ts` | 97 |
-| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1737 |
+| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1764 |
 | `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 512 |
 | `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 600 |
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
@@ -3620,6 +3620,7 @@
 | `apps/web-overlay/test/search-recent-search-chips.test.ts` | 194 |
 | `apps/web-overlay/test/search-rerank.test.ts` | 171 |
 | `apps/web-overlay/test/search-route-cache.test.ts` | 188 |
+| `apps/web-overlay/test/search-site-detail-nav.test.ts` | 72 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |

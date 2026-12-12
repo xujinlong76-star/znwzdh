@@ -90,6 +90,12 @@ const HEAVY_ITEM_FIELDS = [
 
 type UnknownRecord = Record<string, unknown>;
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue(obj: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 // 类型守卫：非数组的普通对象
 function isRecord(v: unknown): v is UnknownRecord {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -116,7 +122,7 @@ export function slimNavigationItem(item: unknown): UnknownRecord {
     if (f === "health" && isRecord(item[f])) {
       const health: UnknownRecord = {};
       for (const hf of PUBLIC_HEALTH_FIELDS) {
-        if (item[f][hf] !== undefined) health[hf] = item[f][hf];
+        if (item[f][hf] !== undefined) setOwnRecordValue(health, hf, item[f][hf]);
       }
       out[f] = health;
     } else {

@@ -1,5 +1,6 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
-import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig, VideoPlatformType } from '@/types/navigation'
+import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 
 /**
  * 已知死路径的品牌资产（58q8 巡检 ④）：上游默认图从未进过仓库，
@@ -63,7 +64,8 @@ export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
 }
 
 /**
- * 处理单个导航子项：视频类型只认 bilibili/youtube（非法回退 bilibili），缺省字段直接省略不写 undefined，避免首屏 payload 膨胀。
+ * 处理单个导航子项：视频类型按平台注册表校验（vimeo/ted 等如实保留，
+ * 未知/原型名回退 custom，绝不冒充 bilibili），缺省字段直接省略不写 undefined，避免首屏 payload 膨胀。
  * @param item 导航子项原始数据
  * @returns 规范化后的导航子项
  */
@@ -71,9 +73,11 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     let videoConfig: VideoConfig | undefined = undefined
 
     if (item.videoConfig) {
-        const validType = (item.videoConfig.type === 'bilibili' || item.videoConfig.type === 'youtube')
-            ? item.videoConfig.type as 'bilibili' | 'youtube'
-            : 'bilibili' // default fallback
+        const rawType = item.videoConfig.type
+        const validType: VideoPlatformType =
+            typeof rawType === 'string' && Object.hasOwn(VIDEO_PLATFORM_REGISTRY, rawType)
+                ? (rawType as VideoPlatformType)
+                : 'custom'
 
         videoConfig = {
             type: validType,

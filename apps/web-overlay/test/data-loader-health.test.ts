@@ -135,3 +135,22 @@ describe("processNavigationSubItem：health 只在真有巡检事实时透传", 
     );
   });
 });
+
+describe("processNavigationSubItem：视频平台类型按注册表保留（R1/S6）", () => {
+  const base = { id: "v1", title: "视频", href: "https://example.com/v", enabled: true };
+  const typeOf = (type: string) =>
+    processNavigationSubItem({ ...base, videoConfig: { type } }).videoConfig?.type;
+
+  it("非 B站/YouTube 的注册平台如实保留，不改写成 bilibili", () => {
+    expect(typeOf("vimeo")).toBe("vimeo");
+    expect(typeOf("ted")).toBe("ted");
+    expect(typeOf("bilibili")).toBe("bilibili");
+    expect(typeOf("youtube")).toBe("youtube");
+  });
+
+  it("未知与原型名回退 custom（hasOwn 防原型链穿透）", () => {
+    expect(typeOf("constructor")).toBe("custom");
+    expect(typeOf("__proto__")).toBe("custom");
+    expect(typeOf("no-such-platform")).toBe("custom");
+  });
+});

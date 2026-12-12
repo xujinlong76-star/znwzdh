@@ -236,7 +236,7 @@ export function CollectionBoard({
               <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{hero.editorial.intro}</p>
               <p className="mt-2 text-xs text-muted-foreground">策展：{hero.editorial.curator} · {hero.collection.siteCount ?? coverSiteUrls(hero.editorial).length} 个站点</p>
             </div>
-            <Link href={"/collections/" + hero.collection.slug} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">进入专题</Link>
+            <Link href={"/collections/" + encodeURIComponent(hero.collection.slug)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">进入专题</Link>
           </div>
         </section>
       ) : null}
@@ -244,7 +244,7 @@ export function CollectionBoard({
         <section aria-label="精选海报行" className="mt-4">
           <div className="flex gap-3 overflow-x-auto pb-1">
             {featured.map(({ editorial, collection }) => (
-              <Link key={collection.slug} href={"/collections/" + collection.slug} className="group w-56 shrink-0 rounded-2xl border border-border/70 bg-surface p-3 shadow-xs transition hover:-translate-y-0.5">
+              <Link key={collection.slug} href={"/collections/" + encodeURIComponent(collection.slug)} className="group w-56 shrink-0 rounded-2xl border border-border/70 bg-surface p-3 shadow-xs transition hover:-translate-y-0.5">
                 <div className="flex -space-x-1.5" aria-label="合集封面：收录站点图标拼贴">
                   {coverSiteUrls(editorial).slice(0, 4).map((url) => (
                     <SiteFavicon key={url} title={url} url={url} className="size-7 rounded-md border border-border/60 bg-surface" />

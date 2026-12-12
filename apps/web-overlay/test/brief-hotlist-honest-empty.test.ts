@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { hotlistEmptyVariant } from '../src/lib/empty-states'
+import { humanizeBriefOpening } from '../src/lib/brief-copy'
 import { STALE_ESCALATION_MS, formatFreshness } from '../src/lib/relative-time'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -173,5 +174,18 @@ describe('验收 5：中枢不可达 → 降级壳，不渲染任何空态（失
     expect(shell).not.toContain('从未成功抓取过')
     expect(shell).not.toContain('暂无数据')
     expect(shell).not.toMatch(/最(近|后)一次成功抓取/)
+  })
+})
+
+describe('简报开场白字段名泄漏人话化（2026-12-12 复测）', () => {
+  it('标签形态的 recentProgress/interpretation/hot 换中文标签', () => {
+    const out = humanizeBriefOpening('recentProgress: 新收录三站；interpretation：热度回升；hot: 微博头条')
+    expect(out).toBe('近期进展：新收录三站；解读：热度回升；热榜：微博头条')
+    expect(out).not.toMatch(/recentProgress|interpretation/)
+  })
+
+  it('正常文案与英文标题单词不误伤', () => {
+    const normal = '早上好喵～今天最热的是「Hot Chips 大会」，都帮你整理好啦。'
+    expect(humanizeBriefOpening(normal)).toBe(normal)
   })
 })

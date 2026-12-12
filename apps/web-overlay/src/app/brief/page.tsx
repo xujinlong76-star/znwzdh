@@ -30,6 +30,7 @@ import {
   type HubHotlistSource,
 } from '@/lib/server/brief'
 import { formatHotValue } from '@/lib/format-hot-value'
+import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { formatFreshness, formatFullTimestamp, formatHotlistSubline, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
@@ -278,7 +279,7 @@ async function BriefBody() {
           <span aria-hidden>·</span>
           <span>生成于 {formatClock(brief.generatedAt) ?? ''}</span>
         </div>
-        <p className="text-base leading-relaxed sm:text-lg">{brief.opening}</p>
+        <p className="text-base leading-relaxed sm:text-lg">{humanizeBriefOpening(brief.opening)}</p>
       </section>
 
       <BriefIslands />

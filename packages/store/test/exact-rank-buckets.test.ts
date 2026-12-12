@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
 import { SearchEngine } from "../src/search.ts";
+import { categoryRankOf, categoryRanksOf } from "../src/repository/sites.ts";
 
 describe("精确通道排序分档", () => {
   let db: Db;
@@ -83,5 +84,49 @@ describe("精确通道排序分档", () => {
     const result = await search.search({ q: "代理", limit: 10 });
     const ids = result.hits.map((h) => h.siteId);
     expect(ids.indexOf(titleHit.id), "标题命中应最优先").toBeLessThan(ids.indexOf(tagHit.id));
+  });
+});
+describe("分类展示名次集合口径（enabled 与公开可见一致）", () => {
+  let db2: Db;
+  let repo2: Repository;
+
+  beforeAll(async () => {
+    db2 = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    repo2 = new Repository(db2);
+  });
+
+  afterAll(async () => {
+    await db2.close();
+  });
+
+  it("已停用的 active 站不占名次、不进 total", async () => {
+    const cat = await repo2.createCategory({ title: "名次口径分类" });
+    const a = await repo2.createSite({
+      url: "https://rank-a.example.com",
+      title: "RankA",
+      categoryId: cat.id,
+      sort: 1,
+    });
+    await repo2.createSite({
+      url: "https://rank-disabled.example.com",
+      title: "RankDisabled",
+      categoryId: cat.id,
+      sort: 0,
+      enabled: false,
+    });
+    const b = await repo2.createSite({
+      url: "https://rank-b.example.com",
+      title: "RankB",
+      categoryId: cat.id,
+      sort: 2,
+    });
+    const rankA = await categoryRankOf(repo2, { id: a.id, categoryId: cat.id, sort: 1 });
+    expect(rankA).toEqual({ rank: 1, total: 2 });
+    const ranks = await categoryRanksOf(repo2, [
+      { id: a.id, categoryId: cat.id },
+      { id: b.id, categoryId: cat.id },
+    ]);
+    expect(ranks.get(a.id)).toEqual({ rank: 1, total: 2 });
+    expect(ranks.get(b.id)).toEqual({ rank: 2, total: 2 });
   });
 });

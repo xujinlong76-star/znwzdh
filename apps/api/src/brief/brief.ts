@@ -281,6 +281,9 @@ export function anchoredOpening(raw: string, payload: BriefPayload): string | nu
   const text = raw.trim().replace(/\s+/g, " ");
   if (text.length < 10 || text.length > 90) return null;
   if (/https?:\/\//.test(text) || /[*#`>]/.test(text)) return null;
+  // 结构化字段名以标签形态混入（recentProgress: / interpretation: / hot:）
+  // 是模型把输入 schema 吐回正文，落库后前端原样展示即内部泄漏，拒绝回落模板。
+  if (/\b(recentProgress|interpretation|hot)\s*[:：]/.test(text)) return null;
   const anchors = [
     ...payload.hotPicks.map((p) => p.title),
     ...payload.newSites.map((s) => s.title),

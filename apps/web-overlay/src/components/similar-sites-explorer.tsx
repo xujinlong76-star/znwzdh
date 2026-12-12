@@ -935,14 +935,14 @@ export function SimilarSitesExplorer({
             </div>
             <div className="mt-1 flex items-baseline gap-1 font-mono">
               <span className="text-base font-extrabold text-foreground">#{target.siteRank}</span>
-              <span className="text-[11px] text-muted-foreground">/ {target.totalActiveSites}</span>
+              <span className="text-[11px] text-muted-foreground">/ 活跃 {target.totalActiveSites}</span>
             </div>
           </div>
 
           <div className="rounded-xl border border-border/70 bg-background/70 px-3 py-2.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <LayoutGrid className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden />
-              <span className="truncate">{target.categoryName ?? '同分类'}排名</span>
+              <span className="truncate">{target.categoryName ?? '同分类'}热度排名</span>
             </div>
             <div className="mt-1 flex items-baseline gap-1 font-mono">
               <span className="text-base font-extrabold text-foreground">#{target.categoryRank}</span>
@@ -1568,7 +1568,7 @@ export function SimilarSitesExplorer({
                 key={item.site.id}
                 data-similar-site-card={item.site.id}
                 className={cn(
-                  'group rounded-xl border bg-background/85 p-3.5 sm:p-4 transition-all hover:shadow-sm',
+                  'group relative rounded-xl border bg-background/85 p-3.5 sm:p-4 transition-all hover:shadow-sm',
                   isVsPicked
                     ? 'border-primary ring-1 ring-primary/35 bg-primary/[0.03]'
                     : 'border-border/75 hover:border-primary/45',
@@ -1601,9 +1601,10 @@ export function SimilarSitesExplorer({
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {/* stretched-link：整卡可点进详情；卡内交互元素 relative z-10 防被拉伸层盖住 */}
                         <Link
                           href={`/site/${encodeURIComponent(item.site.id)}`}
-                          className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate max-w-full"
+                          className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate max-w-full after:absolute after:inset-0"
                         >
                           {item.site.title}
                         </Link>
@@ -1629,7 +1630,7 @@ export function SimilarSitesExplorer({
                           <Link
                             href="/hot"
                             title="近期趋势榜单热度飙升"
-                            className="inline-flex items-center gap-0.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/15"
+                            className="relative z-10 inline-flex items-center gap-0.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/15"
                           >
                             <Flame className="h-2.5 w-2.5" aria-hidden />
                             <span>近期上升最快</span>
@@ -1694,7 +1695,7 @@ export function SimilarSitesExplorer({
                       </div>
 
                       {/* 共同标签 + 差异亮点 + 微反馈（👍 很像 / 👎 不相关） */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <div className="relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5">
                         {(item.sharedTags ?? []).slice(0, 3).map((t) => (
                           <Link
                             key={t}
@@ -1750,7 +1751,7 @@ export function SimilarSitesExplorer({
                   {/* 右侧：环形相似度仪表 + 完整操作条（加宽至 sm:w-60 防止拆解按钮孤行折行） */}
                   <div
                     className={cn(
-                      'flex shrink-0 gap-2.5 border-t border-border/50 pt-2.5 sm:border-t-0 sm:pt-0',
+                      'relative z-10 flex shrink-0 gap-2.5 border-t border-border/50 pt-2.5 sm:border-t-0 sm:pt-0',
                       layout === 'ranked'
                         ? 'flex-row items-center justify-between sm:w-60 sm:flex-col sm:items-end'
                         : 'flex-row items-center justify-between sm:flex-col sm:items-end',

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
+import { authErrorMessage } from '@/lib/auth-error-message'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 import { validateSignUpForm } from '@/lib/auth-form-validation'
 
@@ -87,7 +88,7 @@ function SignUpInner() {
         return
       }
       setIsLoading(false)
-      setErrorMessage(data?.error ?? '注册失败，请稍后重试')
+      setErrorMessage(authErrorMessage(data, '注册失败，请稍后重试'))
     } catch {
       setIsLoading(false)
       setErrorMessage('网络异常，请检查服务是否可用')

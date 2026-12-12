@@ -116,6 +116,7 @@ function seedDiskCache(hostname: string, contentType: string, body: Buffer, etag
   const hash = hostHash(hostname);
   const d = cacheDir();
   mkdirSync(d, { recursive: true });
+  // updatedAt 必填：无时刻的历史 meta 按过期处理（isFreshIconCache），种子须是新鲜条目
   writeFileSync(join(d, `${hash}.json`), JSON.stringify({ contentType, etag, updatedAt: Date.now() }));
   writeFileSync(join(d, `${hash}.bin`), body);
   seededHashes.push(hash);

@@ -497,7 +497,11 @@ export async function createFavoriteFolder(repo: Repository, userId: string, nam
   // 排序值，拖拽/上移下移重排后顺序不稳定（同 custom-sites 的 sort 竞态）。
   return repo.withTransaction(async () => {
     // 同名去重必须进事务：路由层「先查后建」在并发 POST 下会双双重名。
-    // 放进事务后 SQLite 的 BEGIN IMMEDIATE 写锁让检查与插入串行。
+    // 放进事务后 SQLite 的 BEGIN IMMEDIATE 写锁让检查与插入串行；
+    // PG 普通 BEGIN 不串行化，另加 advisory xact lock 按 userId 串行（跨进程）。
+    if (repo.db.dialect === "pg") {
+      await repo.raw("SELECT pg_advisory_xact_lock(hashtext(?))", ["navhub:favorite-folders:" + userId]);
+    }
     const existing = (await repo.raw("SELECT * FROM favorite_folders WHERE user_id = ?", [userId])).find(
       (row) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
     );
@@ -675,41 +679,60 @@ export async function purgeExpiredDeletedFavorites(
 
 export type FavoriteFolderUpdateResult =
   | { ok: true; folder: FavoriteFolderRecord }
-  | { ok: false; reason: "not_found" };
+  | { ok: false; reason: "not_found" | "name_taken" };
 
-/** 文件夹改名 / 排序；只允许操作自己的文件夹 */
+/**
+ * 文件夹改名 / 排序；只允许操作自己的文件夹。
+ *
+ * 改名同名检查与 UPDATE 必须同事务（与 createFavoriteFolder 同口径）：
+ * 此前改名不查同名，能改出两个同名夹，导入按名复用/同步映射随即歧义；
+ * 并发双改同名也会双双成功。事务串行化是等效唯一约束——不加
+ * (user_id, lower(trim(name))) 表达式唯一索引，因为存量库若已有重名夹，
+ * 建索引会在启动迁移期直接崩（可用性红线），而事务检查对存量重名只拦新增。
+ * PG 下普通 BEGIN 不串行化同用户并发写，另加 advisory xact lock 按 userId 串行。
+ */
 export async function updateFavoriteFolder(
   repo: Repository,
   userId: string,
   folderId: string,
   patch: { name?: string | undefined; sort?: number | undefined },
 ): Promise<FavoriteFolderUpdateResult> {
-  const sets: string[] = [];
-  const params: unknown[] = [];
-  if (patch.name !== undefined) {
-    const name = patch.name.trim();
-    if (!name) return { ok: false, reason: "not_found" };
-    sets.push("name = ?");
-    params.push(name.slice(0, 30));
-  }
-  if (patch.sort !== undefined) {
-    sets.push("sort = ?");
-    params.push(Math.trunc(patch.sort));
-  }
-  if (sets.length === 0) {
-    const existing = (await repo.raw(
-      "SELECT * FROM favorite_folders WHERE id = ? AND user_id = ? LIMIT 1",
-      [folderId, userId],
-    ))[0];
-    return existing ? { ok: true, folder: rowToFolder(existing) } : { ok: false, reason: "not_found" };
-  }
-  params.push(folderId, userId);
-  const changes = await repo.runCount(
-    `UPDATE favorite_folders SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`,
-    params,
-  );
-  if (changes === 0) return { ok: false, reason: "not_found" };
-  const row = (await repo.raw("SELECT * FROM favorite_folders WHERE id = ? LIMIT 1", [folderId]))[0];
-  if (!row) return { ok: false, reason: "not_found" };
-  return { ok: true, folder: rowToFolder(row) };
+  return repo.withTransaction(async () => {
+    if (repo.db.dialect === "pg") {
+      await repo.raw("SELECT pg_advisory_xact_lock(hashtext(?))", ["navhub:favorite-folders:" + userId]);
+    }
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (patch.name !== undefined) {
+      const name = patch.name.trim().slice(0, 30);
+      if (!name) return { ok: false, reason: "not_found" } as const;
+      const duplicate = (await repo.raw(
+        "SELECT id, name FROM favorite_folders WHERE user_id = ? AND id <> ?",
+        [userId, folderId],
+      )).some((row) => String(row.name ?? "").trim().toLowerCase() === name.toLowerCase());
+      if (duplicate) return { ok: false, reason: "name_taken" } as const;
+      sets.push("name = ?");
+      params.push(name);
+    }
+    if (patch.sort !== undefined) {
+      sets.push("sort = ?");
+      params.push(Math.trunc(patch.sort));
+    }
+    if (sets.length === 0) {
+      const existing = (await repo.raw(
+        "SELECT * FROM favorite_folders WHERE id = ? AND user_id = ? LIMIT 1",
+        [folderId, userId],
+      ))[0];
+      return existing ? { ok: true, folder: rowToFolder(existing) } as const : { ok: false, reason: "not_found" } as const;
+    }
+    params.push(folderId, userId);
+    const changes = await repo.runCount(
+      `UPDATE favorite_folders SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`,
+      params,
+    );
+    if (changes === 0) return { ok: false, reason: "not_found" } as const;
+    const row = (await repo.raw("SELECT * FROM favorite_folders WHERE id = ? LIMIT 1", [folderId]))[0];
+    if (!row) return { ok: false, reason: "not_found" } as const;
+    return { ok: true, folder: rowToFolder(row) } as const;
+  });
 }

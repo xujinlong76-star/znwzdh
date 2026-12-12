@@ -211,10 +211,12 @@ export function publicPlugin(
   for (const field of PUBLIC_PLUGIN_FIELDS) {
     if (field in plugin) base[field] = plugin[field];
   }
-  base.reviewNote = opts.ownerView ? (plugin.reviewNote ?? null) : null;
   if (opts.ownerView) {
     // B6：驳回快照清单（rejectedManifest）是内部恢复点，任何视图都不外泄；
     // 待审与驳回快照其余字段只在 ownerView（作者/管理员）可见。
+    // reviewNote 同理：内部审核备注（驳回理由 / AI 研判原文），非
+    // ownerView 一律剥离字段本身（rescan-1212），公开面只留 aiAudit 标签。
+    base.reviewNote = plugin.reviewNote ?? null;
     base.pendingChangelog = plugin.pendingChangelog ?? null;
     base.pendingVersion = plugin.pendingVersion ?? null;
     base.pendingManifest = plugin.pendingManifest ?? null;

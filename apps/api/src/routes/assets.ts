@@ -9,7 +9,7 @@
  */
 
 import type { FastifyPluginAsync } from "fastify";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -53,10 +53,9 @@ function rememberIcon(hostHash: string, entry: CachedIcon): void {
 }
 
 /**
- * 缓存新鲜期（2026-12-12 深审）：此前 updatedAt 只写不读，内存/磁盘缓存
- * 永不过期——一次探测失败生成的字母 SVG 兜底会永久驻留（站点后来补上
- * favicon 也永远显示字母），真实图标换了也永远是旧图。真实图标与
- * Cache-Control 的 7 天同口径；兜底 SVG 只给 1 小时，过期后重新探测。
+ * 缓存新鲜期：此前 updatedAt 只写不读，内存/磁盘缓存永不过期——一次探测
+ * 失败生成的字母 SVG 兜底会永久驻留，真实图标换了也永远是旧图。
+ * 真实图标与 Cache-Control 的 7 天同口径；兜底 SVG 只给 1 小时。
  */
 export const ICON_CACHE_TTL_MS = 7 * 24 * 3600 * 1000;
 export const ICON_FALLBACK_TTL_MS = 3600 * 1000;
@@ -65,7 +64,10 @@ export function iconCacheTtlMs(contentType: string): number {
   return contentType === "image/svg+xml" ? ICON_FALLBACK_TTL_MS : ICON_CACHE_TTL_MS;
 }
 
-/** 条目是否仍新鲜；updatedAt 缺失/非法（历史磁盘 meta）一律按过期处理。 */
+/**
+ * 条目是否仍新鲜；updatedAt 缺失/非法（历史磁盘 meta）一律按过期处理，
+ * 未来时刻同样判过期——时钟回拨或伪造 meta 不得让条目「永鲜」。
+ */
 export function isFreshIconCache(
   entry: { contentType: string; updatedAt?: unknown },
   now: number = Date.now(),
@@ -73,8 +75,17 @@ export function isFreshIconCache(
   return (
     typeof entry.updatedAt === "number" &&
     Number.isFinite(entry.updatedAt) &&
+    entry.updatedAt <= now &&
     now - entry.updatedAt < iconCacheTtlMs(entry.contentType)
   );
+}
+
+/**
+ * 原子落盘临时后缀：pid + 时刻 + 随机熵。此前只有 pid+毫秒，
+ * 同进程同毫秒并发写同一图标会撞同一临时文件互相截断。
+ */
+export function iconCacheTmpSuffix(): string {
+  return `.tmp-${process.pid}-${Date.now()}-${randomBytes(6).toString("hex")}`;
 }
 
 // 确保本地磁盘缓存目录存在
@@ -225,8 +236,6 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       const clientEtag = req.headers["if-none-match"];
       let memoryCached = MEMORY_CACHE.get(hostHash);
       if (memoryCached && !isFreshIconCache(memoryCached)) {
-        // 过期条目（尤其字母 SVG 兜底）不得继续命中/304：删掉后重新探测，
-        // 站点后来补上的真实 favicon 才能被发现。
         MEMORY_CACHE.delete(hostHash);
         memoryCached = undefined;
       }
@@ -415,9 +424,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
 
         try {
           // 原子落盘：先写临时文件再 rename，meta 最后落（提交点）。
-          // 此前 data/meta 并行直写，崩溃/并发下会留下「新 meta + 截断 data」
-          // 的不一致缓存被长期回显。
-          const tmpSuffix = `.tmp-${process.pid}-${Date.now()}`;
+          // 此前 data/meta 并行直写，崩溃/并发下会留下「新 meta + 截断 data」。
+          const tmpSuffix = iconCacheTmpSuffix();
           await writeFile(diskDataPath + tmpSuffix, iconBuffer);
           await rename(diskDataPath + tmpSuffix, diskDataPath);
           await writeFile(
@@ -446,8 +454,7 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
 
       return reply
         .header("Content-Type", "image/svg+xml")
-        // 兜底只缓存 1 小时（与内存新鲜期一致）：7 天强缓存会让浏览器
-        // 在站点补上真实 favicon 后仍长期显示字母图。
+        // 兜底只缓存 1 小时（与内存新鲜期一致），站点补上真实 favicon 后能尽快发现
         .header("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
         .header("Content-Security-Policy", ICON_CSP_HEADER)
         .header("X-Content-Type-Options", "nosniff")

@@ -11,7 +11,7 @@
 
 import { ANON_ID_STORAGE_KEY, USER_ID_STORAGE_KEY } from './identity-keys'
 import { readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
-import { generateSecureUuid } from './secure-random'
+import { generateIdWithFallback } from './secure-random'
 
 
 const ANON_KEY = ANON_ID_STORAGE_KEY
@@ -22,13 +22,13 @@ export function getAnonId(): string {
   try {
     let id = readRaw(ANON_KEY)
     if (!id) {
-      id = 'anon-' + randomId()
+      id = generateAnonId()
       writeRawOrThrow(ANON_KEY, id)
     }
     return id
   } catch {
     // 隐私模式 / 存储被禁：退化为进程内 id（刷新丢失，但功能可用）
-    return 'anon-' + randomId()
+    return generateAnonId()
   }
 }
 
@@ -79,19 +79,13 @@ export function clearIdentity(): void {
   }
 }
 
-// 生成匿名身份 id：anonId 是收藏/金库等用户域数据的归属键，等同弱凭据，
-// 必须不可预测。此前无 randomUUID 时回退 Math.random（xorshift128+ 状态
-// 可观测，见 secure-random.ts 的 CodeQL #132 说明）——与全站「永不回退
-// Math.random」口径不一致（2026-12-12 深审）。改走 generateSecureUuid：
-// randomUUID 缺失时用 getRandomValues 拒绝采样回退；仅当 Web Crypto
-// 整体不存在（极老/特殊环境）才降级为时间戳+计数，保证功能可用并明说
-// 该降级 id 可预测、只作本机临时身份。
-let fallbackCounter = 0
+// 生成随机 id：走安全随机（randomUUID / getRandomValues），永不回退
+// Math.random；Web Crypto 整体缺失时降级 id 带会话熵，防跨用户碰撞串号。
 function randomId(): string {
-  try {
-    return generateSecureUuid()
-  } catch {
-    fallbackCounter += 1
-    return `t${Date.now().toString(36)}-${fallbackCounter.toString(36)}`
-  }
+  return generateIdWithFallback()
+}
+
+/** 生成一个新的匿名身份 id（anon- 前缀）；getAnonId 与测试共用同一生成口径。 */
+export function generateAnonId(): string {
+  return 'anon-' + randomId()
 }

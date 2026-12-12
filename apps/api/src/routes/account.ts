@@ -23,22 +23,8 @@ import { badRequest, conflict } from "./shared.ts";
 export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
 
-/**
- * 重发冷却：60 秒内不重复发（防邮件轰炸，路由限流 5 次/小时再兜底）；
- * 冷却后轮换令牌真重发、旧链接作废。旧口径「有活跃令牌就不发」让
- * 验证邮件丢失的用户 24 小时（重置 1 小时）内收不到新邮件，响应还
- * 谎称已发送（2026-12-12 账号旅程深测）。
- */
+/** 重发冷却：60 秒内不重复发（防邮件轰炸，路由限流 5 次/小时再兜底）；冷却后轮换令牌真重发、旧链接作废 */
 const RESEND_COOLDOWN_MS = 60 * 1000;
-
-async function inResendCooldown(
-  ctx: AppContext,
-  userId: string,
-  purpose: "email_verification" | "password_reset",
-): Promise<boolean> {
-  const latest = await ctx.repo.latestActiveAuthTokenCreatedAt(userId, purpose);
-  return latest !== null && Date.now() - latest < RESEND_COOLDOWN_MS;
-}
 
 /** 令牌/账号状态导致的可预期拒绝；事务回滚后仍按原有 400 契约返回。 */
 class PasswordResetRejectedError extends Error {}
@@ -347,18 +333,19 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (user.emailVerified) {
         return UNIFORM; // 已验证：静默 no-op（不泄露状态）
       }
-      // 冷却期内不重复发；冷却后轮换（旧链接作废）真重发
-      if (await inResendCooldown(ctx, user.id, "email_verification")) {
-        return UNIFORM;
-      }
-      await ctx.repo.invalidateAuthTokens(user.id, "email_verification");
+      // 冷却检查+令牌轮换原子化（rotateAuthToken 同事务）：并发双发只有一个
+      // rotated 并发邮件，另一个冷却期内静默返回同一文案（防枚举不变）。
       const token = generateToken(32);
-      await ctx.repo.createAuthToken({
+      const { rotated } = await ctx.repo.rotateAuthToken({
         userId: user.id,
         purpose: "email_verification",
         tokenHash: hashToken(token),
         expiresAt: Date.now() + VERIFY_TTL_MS,
+        cooldownMs: RESEND_COOLDOWN_MS,
       });
+      if (!rotated) {
+        return UNIFORM; // 冷却期内：不重发、旧链接仍有效
+      }
       // P0-3：username 用户可控 → HTML escape 防邮件内容注入/钓鱼
       const safeName = user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token));
@@ -383,15 +370,16 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       const user = await ctx.repo.findUserByEmail(email);
       // 防枚举：无论是否存在都返回同一成功文案
       if (user) {
-        if (!(await inResendCooldown(ctx, user.id, "password_reset"))) {
-          await ctx.repo.invalidateAuthTokens(user.id, "password_reset");
-          const token = generateToken(32);
-          await ctx.repo.createAuthToken({
-            userId: user.id,
-            purpose: "password_reset",
-            tokenHash: hashToken(token),
-            expiresAt: Date.now() + RESET_TTL_MS,
-          });
+        // 同重发验证：冷却+轮换原子化，防并发双发两封重置邮件
+        const token = generateToken(32);
+        const { rotated } = await ctx.repo.rotateAuthToken({
+          userId: user.id,
+          purpose: "password_reset",
+          tokenHash: hashToken(token),
+          expiresAt: Date.now() + RESET_TTL_MS,
+          cooldownMs: RESEND_COOLDOWN_MS,
+        });
+        if (rotated) {
           await sendResetMail(ctx, ctx.mail, email, buildResetUrl(ctx, token));
           await ctx.repo.audit({
             actor: user.id,

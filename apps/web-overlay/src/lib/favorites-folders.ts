@@ -14,11 +14,11 @@
  *  3. **id 必须可区分来源**：本地 id 带 `local-` 前缀，云端 id 是 uuid。
  *     混用会让"这个 folderId 到底该推给谁"变得不可判定——同步分支正是靠这个区分。
  */
-/** 与 lib/identity.ts 同一套降级：没有 crypto.randomUUID 的环境仍要能建夹子 */
+import { generateIdWithFallback } from './secure-random'
+
+/** 与 lib/identity.ts 同一套安全随机+会话熵降级：无 Web Crypto 仍要能建夹子且不跨用户碰撞 */
 function randomId(): string {
-  const c = globalThis as { crypto?: { randomUUID?: () => string } }
-  if (typeof c.crypto?.randomUUID === 'function') return c.crypto.randomUUID()
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+  return generateIdWithFallback()
 }
 
 export const LOCAL_FOLDER_PREFIX = 'local-'
@@ -119,6 +119,8 @@ export function addLocalFolder(
 export function renameLocalFolder(folders: LocalFolder[], id: string, name: string): LocalFolder[] {
   const normalized = normalizeFolderName(name)
   if (!normalized) return folders
+  // 与云端改名同口径：撞已有同名（大小写不敏感）拒绝改名，原样返回
+  if (folders.some((f) => f.id !== id && f.name.trim().toLowerCase() === normalized.toLowerCase())) return folders
   return folders.map((f) => (f.id === id ? { ...f, name: normalized } : f))
 }
 

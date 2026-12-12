@@ -280,6 +280,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const result = await ctx.repo.updateFavoriteFolder(canonical, id, body.data);
+    if (!result.ok && result.reason === "name_taken") { return sendError(reply, 409, undefined, "已存在同名收藏夹"); }
     if (!result.ok) { return sendError(reply, 404, undefined, "收藏夹不存在"); }
     return { ok: true, folder: result.folder };
   });

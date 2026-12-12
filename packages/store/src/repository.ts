@@ -1802,6 +1802,9 @@ async revokeAllSessions(userId: string): Promise<number> {
   /** 作废某用户某用途下全部未消费认证 token（轮换重发），返回作废条数 */
   async invalidateAuthTokens(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number> {
     return authTokensRepo.invalidateAuthTokens(this, userId, purpose, now);
+  /** 原子轮换重发令牌：冷却检查+作废旧令牌+插入新令牌同事务，防并发双发 */
+  async rotateAuthToken(input: authTokensRepo.RotateAuthTokenInput): Promise<{ rotated: boolean }> {
+    return authTokensRepo.rotateAuthToken(this, input);
   }
 
 /** 删除指定时间前过期的认证 token，返回删除行数。 */

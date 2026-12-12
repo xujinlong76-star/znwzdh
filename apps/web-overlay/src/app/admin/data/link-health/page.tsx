@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { safeHref } from '@/lib/safe-url'
+import { runVisibilityBatches } from '@/lib/admin-visibility-batch'
 
 interface LinkHealthItem {
   siteId: string
@@ -53,9 +54,6 @@ interface LinkHealthOverview {
   items: LinkHealthItem[]
   total?: number
 }
-
-/** 接口单批上限（后端 VisibilityBody max 200）；清单默认 1000 条，全选必须分片 */
-const VISIBILITY_BATCH_SIZE = 200
 
 const ERROR_KIND_LABEL: Record<string, string> = {
   parked_or_soft404: '停靠页/软404',
@@ -130,22 +128,21 @@ export default function LinkHealthPage() {
     setNotice(null)
     let updated = 0
     try {
-      // 分片提交：接口单批上限 200，清单可达 1000 条——整批提交必 400。
-      // 逐片顺序执行，中途失败时已成功的片如实计入提示，不谎报全成。
-      for (let i = 0; i < siteIds.length; i += VISIBILITY_BATCH_SIZE) {
-        const res = await hubSend<{ ok: boolean; updated: number }>(
-          '/api/hub/admin/link-health/visibility',
-          'POST',
-          { siteIds: siteIds.slice(i, i + VISIBILITY_BATCH_SIZE), visible },
-        )
-        updated += res.updated
+      // 分片提交（接口单批上限 200、清单可达 1000）：逐片顺序执行，
+      // 中途失败时已成功的片如实计入提示，不谎报全成。
+      const result = await runVisibilityBatches(siteIds, visible, (chunk, v) =>
+        hubSend<{ ok: boolean; updated: number }>('/api/hub/admin/link-health/visibility', 'POST', {
+          siteIds: chunk,
+          visible: v,
+        }),
+      )
+      if (result.ok) {
+        setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${result.updated} 个站点`)
+        await load()
+      } else {
+        setNotice(result.updated > 0 ? `已处理 ${result.updated} 个后失败：${result.error}` : result.error)
+        if (result.updated > 0) await load()
       }
-      setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${updated} 个站点`)
-      await load()
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '操作失败'
-      setNotice(updated > 0 ? `已处理 ${updated} 个后失败：${msg}` : msg)
-      if (updated > 0) await load()
     } finally {
       setBusy(false)
     }

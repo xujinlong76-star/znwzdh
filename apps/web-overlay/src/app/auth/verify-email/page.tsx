@@ -15,6 +15,7 @@ import {
 import { AlertCircle, CheckCircle2, Loader2, MailCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { authErrorMessage } from '@/lib/auth-error-message'
 
 type Phase = 'loading' | 'success' | 'error'
 
@@ -92,7 +93,7 @@ function VerifyEmailInner() {
           setMessage(data?.message ?? '邮箱验证成功')
         } else {
           setPhase('error')
-          setMessage(data?.error ?? '验证失败，链接可能已失效或已使用')
+          setMessage(authErrorMessage(data, '验证失败，链接可能已失效或已使用'))
         }
       } catch {
         setPhase('error')

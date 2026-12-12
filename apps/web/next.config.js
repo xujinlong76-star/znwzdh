@@ -351,6 +351,12 @@ const nextConfig = {
       { source: "/login", destination: "/auth/signin", permanent: true },
       { source: "/diy", destination: "/custom", permanent: true },
       { source: "/categories", destination: "/category", permanent: true },
+      // 直觉别名（与 fix/public-deep-1212 四条同型，合并时去重）：
+      // 访客按 /register、/signup、/forgot-password 直觉拼 URL，
+      // 配置层 308 到真实 auth 路由，不留 404。
+      { source: "/register", destination: "/auth/signup", permanent: true },
+      { source: "/signup", destination: "/auth/signup", permanent: true },
+      { source: "/forgot-password", destination: "/auth/forgot-password", permanent: true },
     ];
   },
   async rewrites() {

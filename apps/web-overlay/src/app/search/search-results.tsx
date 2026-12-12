@@ -28,6 +28,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
+import { FirstVisitTelemetry } from "@/components/first-visit-telemetry"
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -886,6 +887,8 @@ export function SearchResults({
         resultCount={(result?.offset ?? 0) + hits.length}
         enabled={result !== null && !failed}
       />
+      {/* 首访埋点：有结果搜索=首次成功导航（AC-V3），带查询词；无结果只发基线 */}
+      <FirstVisitTelemetry success={hits.length > 0} query={q} />
       <Container as="main" id="main-content">
         {/* 内栏 4xl→5xl（同行设计 P0-7）；移动端纵距压缩（P0-2），sm 起恢复原值。 */}
         <div className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">

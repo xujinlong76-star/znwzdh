@@ -23,6 +23,7 @@ import {
   loadCategorySites,
   type HubCategory,
 } from '@/lib/server/categories'
+import { FirstVisitTelemetry } from "@/components/first-visit-telemetry"
 
 /**
  * 站点详情页服务端壳：存在性判定 + 首屏数据 + 页面级元信息。
@@ -401,20 +402,24 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     { label: site?.title ?? '站点详情', path: sitePath },
   ]
 
+  {/* 首访埋点：打开站点详情=首次成功导航（AC-V3）；站点不存在时 success=false 只发基线 */}
   return (
-    <SiteDetailView
-      id={safeId}
-      initialSite={site}
-      initialDecision={decision}
-      initialRelated={context.related}
-      category={context.category}
-      canLinkCategory={context.canLinkCategory}
-      categoryCount={context.categoryCount}
-      relatedScope={context.relatedScope}
-      relatedLabel={context.relatedLabel}
-      relatedCategory={context.relatedCategory}
-      breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
-      archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
-    />
+    <>
+      <FirstVisitTelemetry success={Boolean(site)} />
+      <SiteDetailView
+        id={safeId}
+        initialSite={site}
+        initialDecision={decision}
+        initialRelated={context.related}
+        category={context.category}
+        canLinkCategory={context.canLinkCategory}
+        categoryCount={context.categoryCount}
+        relatedScope={context.relatedScope}
+        relatedLabel={context.relatedLabel}
+        relatedCategory={context.relatedCategory}
+        breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+        archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+      />
+    </>
   )
 }

@@ -266,6 +266,73 @@ export function trackVaultEvent(
  * DIY 入口漏斗埋点已抽到独立模块（首屏瘦身）：保留 re-export，
  * 既有从 '@/lib/navhub-api' import 的调用方与测试一行不改即可继续工作。
  */
+/**
+ * 首访导航埋点（SPEC-FIRST-VISIT-WIRING-2026-12-09 · AC-V2/V3/V5/V8）。
+ *
+ * 北极星「首访成功导航率」的两个事件共用 kind=first_visit_navigation，靠 outcome 区分：
+ *   - empty  ：任意落地页首个客户端渲染发一次（会话存在的证据，不是失败终态）；
+ *   - success：首次「打开站点详情 ∨ 有结果搜索」发一次（分子）。
+ *
+ * kind / outcome 必须是服务端 EVENT_KINDS / EVENT_OUTCOMES 的子集（不扩服务端枚举），
+ * 守卫测试逐值比对（照 vault 词表同款）。
+ *
+ * 两事件 eventId 必须互异（-base / -success），见 visit-session.ts 的 AC-V4 说明。
+ */
+export const FIRST_VISIT_TELEMETRY_KINDS = ['first_visit_navigation'] as const
+
+export const FIRST_VISIT_TELEMETRY_OUTCOMES = ['empty', 'success'] as const
+
+export type FirstVisitTelemetryKind = (typeof FIRST_VISIT_TELEMETRY_KINDS)[number]
+export type FirstVisitTelemetryOutcome = (typeof FIRST_VISIT_TELEMETRY_OUTCOMES)[number]
+
+/** 运行期词表视图，供守卫测试逐项与服务端白名单比对 */
+export const firstVisitTelemetryVocabulary = {
+  kinds: FIRST_VISIT_TELEMETRY_KINDS,
+  outcomes: FIRST_VISIT_TELEMETRY_OUTCOMES,
+}
+
+/**
+ * 上报首访导航事件。
+ *
+ * 静默约定（AC-V8）：SSR 无操作；网络/非 2xx/构造异常一律吞掉，
+ * 绝不阻断或改变页面导航行为；不触发 recordFeedback（kind 不在 click/favorite/dismiss 集），
+ * 不污染 LinUCB。
+ *
+ * @param sessionId 会话身份（visit-session.ts 的 getVisitSessionId，null 时调用方应跳过）
+ * @param outcome empty=基线，success=首次成功导航
+ * @param eventId 本事件独立确定性键（fv-<sessionId>-base / -success）
+ * @param extras 可选附带字段（success 可带 query）
+ */
+export function trackFirstVisitEvent(
+  sessionId: string,
+  outcome: FirstVisitTelemetryOutcome,
+  eventId: string,
+  extras?: { query?: string },
+): void {
+  if (typeof window === 'undefined') return
+  try {
+    const identity = getIdentity()
+    const payload = {
+      kind: FIRST_VISIT_TELEMETRY_KINDS[0],
+      outcome,
+      eventId,
+      sessionId,
+      ...(extras?.query ? { query: extras.query } : {}),
+    }
+    void fetch(hubUrl('/api/events'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...anonHeaders(identity) },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {
+      // 埋点失败绝不冒泡：导航本身已经发生，这一层不改变任何事实
+    })
+  } catch {
+    // 构造请求即失败（极端环境）：静默，与 trackVaultEvent 同口径
+  }
+}
+
+
 export { DIY_TELEMETRY_KINDS, diyTelemetryVocabulary, trackDiyEvent } from '../diy-telemetry'
 export type { DiyTelemetryKind } from '../diy-telemetry'
 

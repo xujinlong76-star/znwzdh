@@ -1,0 +1,48 @@
+# NavHub 在宝塔面板上的部署编排
+# 用法：cd /www/wwwroot/www.58q8.com && docker compose up -d
+# 说明：宿主机是 CentOS 7（glibc 2.17），跑不了 Node 20+，所以两个进程都在容器里，
+#       用 host 网络直接占用宿主回环端口，nginx（宝塔生成的反向代理）只反代 127.0.0.1。
+
+services:
+  api:
+    image: node:24-bookworm-slim
+    container_name: navhub-api
+    restart: unless-stopped
+    network_mode: host
+    working_dir: /app
+    command: ["node", "--max-old-space-size=350", "main.mjs"]
+    env_file: ./prod.env
+    volumes:
+      - ./api:/app
+      - ./data:/data
+    mem_limit: 620m
+    memswap_limit: 1100m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    image: node:24-bookworm-slim
+    container_name: navhub-web
+    restart: unless-stopped
+    network_mode: host
+    working_dir: /app/apps/web
+    command: ["node", "--max-old-space-size=420", "server.js"]
+    env_file: ./prod.env
+    environment:
+      PORT: "3000"
+      HOSTNAME: "127.0.0.1"
+    volumes:
+      - ./web:/app
+      - ./data:/data
+    mem_limit: 700m
+    memswap_limit: 1200m
+    depends_on:
+      - api
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

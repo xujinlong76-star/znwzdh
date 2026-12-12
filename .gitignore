@@ -151,3 +151,12 @@ gatus-config.yaml
 
 # pnpm 内容寻址存储（本地安装缓存，不入库）
 .pnpm-store/
+
+# --- 一次性脚本/备份（2026-12-12 同步时补）---
+# 环境变量备份含密钥，绝不能入库；临时探针与迁移脚本均为一次性的
+/.env.bak-*
+/.tmp-*
+/run-mig*.mjs
+/pc-export-admin-*.mjs
+/apps/api/pc-export-admin-*.mjs
+*.bak-2026*

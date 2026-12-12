@@ -17,6 +17,7 @@
 - 写/改守卫与 source-assertion 测试要占语义结构、不钉字面量：断的应是结构关系（父级相对定位、层级、符号/锚点在位），而不是具体类名或串字面量；用 `slice`/`indexOf` 取段前先断言锚点存在（防 -1 得出静默空串），机制化改写只动测试不动业务源码、语义不减弱、变异双向各验一次；原因：业务重构反复打穿钉死的类串/锚点，同族已多次。
 - HTML 净化唯一入口：`apps/web-overlay/src/lib/sanitize.ts`（R12/R21，isomorphic-dompurify + CSP meta）。任何地方要把不可信 HTML 变成可渲染/可导出的 HTML，只调这里，不许各自写正则清洗、不许直接 innerHTML / Blob 导出原始 HTML；服务端快照清洗（`apps/api/src/routes/archive.ts` 的 sanitizeSnapshotHtml）是第一层，导出前净化是第二层。
 - 生成物（`docs/docs-index.json`、`docs/metrics.json` 等）只能用对应生成器重出，不许手改；手改会与生成器口径对不上，`--check` 门禁必红。原因：手改 docs-index 会漏登记新文档、手改 metrics 会改成磁盘 walk 口径而非 git 跟踪口径，均已因此返工。
+- 生产站点已上线：58q8.com，生产实测与部署/优化验收以此域名为准。
 
 ## 本地环境
 

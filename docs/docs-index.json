@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-11T17:46:57.765Z",
+  "generatedAt": "2026-12-12T01:04:57.257Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 191,
+    "docsMdDisk": 193,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -1016,6 +1016,12 @@
       "status": "current"
     },
     {
+      "path": "specs/ADR-契约债冻结与双棘轮-2026-12-09.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "specs/CHECK-收藏可达性-2026-11-30.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1053,6 +1059,12 @@
     },
     {
       "path": "specs/SPEC-场景词一级导航-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-快讯增量派生判据-2026-12-09.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

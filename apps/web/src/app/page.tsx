@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
+import { FirstVisitTelemetry } from "@/components/first-visit-telemetry";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
@@ -491,6 +492,8 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         degradedCatalog={degraded}
         news={homeNews}
       />
+      {/* 首访埋点：首页首渲染即基线（AC-V2）；首页不构成成功导航 */}
+      <FirstVisitTelemetry />
       {origin ? (
         <>
           <JsonLd

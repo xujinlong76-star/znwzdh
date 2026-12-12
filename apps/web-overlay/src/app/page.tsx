@@ -90,7 +90,7 @@ async function loadHomeData() {
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
-  // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
+  // 校验不过时 loadNavigationCatalog 自动回落整包读，永不比现状差；degraded 只在整包读回退构建期基线时才置 true（活数据不挂横幅）。
   // 回滚位：NAVHUB_NAVIGATION_READ_MODE=doc。
   // 分片缺根修复：中枢库种子只在建库时跑，权威树后加的根（如短剧）不会自动
   // 进库、分片里也没有，侧边栏与首页目录会缺它；repairCatalogWithDoc 只在

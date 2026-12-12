@@ -178,11 +178,11 @@ export function publicPlugin(
 ): Record<string, any> {
   // B6：驳回快照清单（rejectedManifest）是内部恢复点，任何视图都不外泄；
   // 其余驳回快照字段（版本/驳回前状态/时间/备注）只在 ownerView（作者/管理员）可见。
-  const { ownerIdentity: _ownerIdentity, pendingChangelog, pendingVersion, pendingManifest, rejectedVersion, rejectedManifest: _rejectedManifest, rejectedChangelog, rejectedPrevStatus, rejectedAt, rejectedNote, ...rest } = plugin;
+  const { ownerIdentity: _ownerIdentity, pendingChangelog, pendingVersion, pendingManifest, rejectedVersion, rejectedManifest: _rejectedManifest, rejectedChangelog, rejectedPrevStatus, rejectedAt, rejectedNote, reviewNote, ...rest } = plugin;
   let aiAudit: { score: number; level: string; auditedAt: number } | null = null;
-  if (rest.reviewNote && typeof rest.reviewNote === "string") {
+  if (reviewNote && typeof reviewNote === "string") {
     try {
-      const parsed = JSON.parse(rest.reviewNote);
+      const parsed = JSON.parse(reviewNote);
       if (typeof parsed.score === "number") {
         aiAudit = {
           score: parsed.score,
@@ -193,8 +193,10 @@ export function publicPlugin(
     } catch {}
     // 显式降级（非静默）：审核备注不是合法 JSON：按「无审核信息」处理
   }
+  // reviewNote 是内部审核备注（驳回理由 / AI 研判原文）：非 ownerView 一律
+  // 剥离字段本身，匿名列表/详情不得外泄；公开面只留提取出的 aiAudit 标签。
   const base = opts.ownerView
-    ? { ...rest, pendingChangelog: pendingChangelog ?? null, pendingVersion: pendingVersion ?? null, pendingManifest: pendingManifest ?? null, rejectedVersion: rejectedVersion ?? null, rejectedChangelog: rejectedChangelog ?? null, rejectedPrevStatus: rejectedPrevStatus ?? null, rejectedAt: rejectedAt ?? null, rejectedNote: rejectedNote ?? null }
+    ? { ...rest, reviewNote: reviewNote ?? null, pendingChangelog: pendingChangelog ?? null, pendingVersion: pendingVersion ?? null, pendingManifest: pendingManifest ?? null, rejectedVersion: rejectedVersion ?? null, rejectedChangelog: rejectedChangelog ?? null, rejectedPrevStatus: rejectedPrevStatus ?? null, rejectedAt: rejectedAt ?? null, rejectedNote: rejectedNote ?? null }
     : rest;
   return aiAudit ? { ...base, aiAudit } : base;
 }

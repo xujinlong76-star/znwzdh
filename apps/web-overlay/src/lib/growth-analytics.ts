@@ -11,7 +11,8 @@
  */
 
 import { ANON_ID_STORAGE_KEY } from './identity-keys'
-import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+import { readRaw, writeRawOrThrow } from './browser-storage'
+import { generateIdWithFallback } from './secure-random'
 
 
 type GrowthAnalyticsEvent =
@@ -35,21 +36,23 @@ export function growthAnalyticsEnabled(): boolean {
   return POSTHOG_KEY.length > 0
 }
 
-// 取匿名用户标识：localStorage 里没有就生成一个 anon- 前缀 id 存起来，存储不可用时返回 anon-unavailable
+// 存储不可用时的会话内匿名 id：生成一次后缓存本会话复用。
+// 此前返回固定串 'anon-unavailable'，所有存储受限用户在分析侧被并成同一个人。
+let sessionDistinctId: string | null = null
+
+// 取匿名用户标识：localStorage 里没有就生成一个 anon- 前缀 id 存起来；
+// 存储不可用时用带会话熵的临时 id（不跨用户碰撞）。
 function distinctId(): string {
   try {
     let id = readRaw(ANON_ID_STORAGE_KEY)
     if (!id) {
-      const rand =
-        typeof crypto !== 'undefined' && 'randomUUID' in crypto
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
-      id = `anon-${rand}`
+      id = `anon-${generateIdWithFallback()}`
       writeRawOrThrow(ANON_ID_STORAGE_KEY, id)
     }
     return id
   } catch {
-    return 'anon-unavailable'
+    if (sessionDistinctId === null) sessionDistinctId = `anon-${generateIdWithFallback()}`
+    return sessionDistinctId
   }
 }
 

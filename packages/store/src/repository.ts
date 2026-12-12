@@ -1785,6 +1785,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return authTokensRepo.hasActiveAuthToken(this, userId, purpose, now);
   }
 
+  /** 原子轮换重发令牌：冷却检查+作废旧令牌+插入新令牌同事务，防并发双发 */
+  async rotateAuthToken(input: authTokensRepo.RotateAuthTokenInput): Promise<{ rotated: boolean }> {
+    return authTokensRepo.rotateAuthToken(this, input);
+  }
+
 /** 删除指定时间前过期的认证 token，返回删除行数。 */
   async pruneAuthTokens(before: number): Promise<number> {
     return authTokensRepo.pruneAuthTokens(this, before);

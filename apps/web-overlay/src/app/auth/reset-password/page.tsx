@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, CheckCircle2, Lock, KeyRound } from 'lucide-react'
 import { Icons } from '@/components/icons'
+import { authErrorMessage } from '@/lib/auth-error-message'
 
 /**
  * 重置密码页。
@@ -73,7 +74,7 @@ function ResetPasswordInner() {
         return
       }
       setIsLoading(false)
-      setErrorMessage(data?.error ?? '重置失败，链接可能已失效')
+      setErrorMessage(authErrorMessage(data, '重置失败，链接可能已失效'))
     } catch {
       setIsLoading(false)
       setErrorMessage('网络异常，请稍后重试')

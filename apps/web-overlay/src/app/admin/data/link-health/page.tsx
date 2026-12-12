@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { safeHref } from '@/lib/safe-url'
+import { runVisibilityBatches } from '@/lib/admin-visibility-batch'
 
 interface LinkHealthItem {
   siteId: string
@@ -50,6 +51,7 @@ interface LinkHealthOverview {
     lastPatrolAt: number | null
   }
   items: LinkHealthItem[]
+  total?: number
 }
 
 const ERROR_KIND_LABEL: Record<string, string> = {
@@ -124,15 +126,21 @@ export default function LinkHealthPage() {
     setBusy(true)
     setNotice(null)
     try {
-      const res = await hubSend<{ ok: boolean; updated: number }>(
-        '/api/hub/admin/link-health/visibility',
-        'POST',
-        { siteIds, visible },
+      // 分片提交（接口单批上限 200、清单可达 1000）：逐片顺序执行，
+      // 中途失败时已成功的片如实计入提示，不谎报全成。
+      const result = await runVisibilityBatches(siteIds, visible, (chunk, v) =>
+        hubSend<{ ok: boolean; updated: number }>('/api/hub/admin/link-health/visibility', 'POST', {
+          siteIds: chunk,
+          visible: v,
+        }),
       )
-      setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${res.updated} 个站点`)
-      await load()
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : '操作失败')
+      if (result.ok) {
+        setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${result.updated} 个站点`)
+        await load()
+      } else {
+        setNotice(result.updated > 0 ? `已处理 ${result.updated} 个后失败：${result.error}` : result.error)
+        if (result.updated > 0) await load()
+      }
     } finally {
       setBusy(false)
     }
@@ -240,6 +248,11 @@ export default function LinkHealthPage() {
             </div>
           </div>
           {notice && <p className="pt-2 text-sm text-muted-foreground">{notice}</p>}
+          {data && typeof data.total === 'number' && data.total > data.items.length && (
+            <p className="pt-2 text-sm text-muted-foreground">
+              清单共 {data.total} 个坏站，当前展示前 {data.items.length} 个；处置后刷新即可看到下一批。
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           {loading && !data ? (

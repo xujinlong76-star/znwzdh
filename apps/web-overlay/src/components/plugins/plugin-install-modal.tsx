@@ -301,8 +301,8 @@ export function PluginInstallModal({
       const base = readBrowserWorkspaceState() ?? { version: 2, activeBoardId: '', boards: [] }
       let isKnownType: (type: string) => boolean
       try {
-        const { WIDGET_REGISTRY } = await import('@/lib/modular/registry')
-        isKnownType = (type: string) => Boolean(WIDGET_REGISTRY[type])
+        const { isKnownWidgetType } = await import('@/lib/modular/registry')
+        isKnownType = (type: string) => isKnownWidgetType(type)
       } catch {
         setPreviewError('预览组件加载失败，请关闭后重试；不影响直接安装。')
         return
@@ -985,7 +985,7 @@ export function PluginInstallModal({
                           )}
                           <span className="text-foreground truncate">{item.name ?? item.slug}</span>
                           <span className="text-[10px] text-muted-foreground shrink-0">
-                            {memberKindLabels[item.kind] ?? item.kind}
+                            {(Object.hasOwn(memberKindLabels, item.kind) ? memberKindLabels[item.kind] : undefined) ?? item.kind}
                           </span>
                           {!item.available && item.reason && (
                             <span className="text-[10px] text-destructive-text shrink-0">{item.reason}</span>

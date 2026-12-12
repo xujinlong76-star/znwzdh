@@ -38,6 +38,10 @@
  *
  * 文件模式（量本地 HTML，如 curl 落盘的首页）：
  *   node scripts/html-budget.mjs --file=home.html --flight-max-kb=1024
+ *
+ * 完整性（2026-12-12 首页截断事故）：200 不等于完整——resume 响应曾截在
+ * 恰好 1,572,864 B 且 Content-Length 亦然。URL/文件/产物三模式一律断言
+ * 文档以 </html> 结尾（允许尾随空白），截断即 exit 1。
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -114,7 +118,7 @@ if (distFlag !== null) {
         if (normalized.includes('degradedCatalog":true')) degradedFlag = true;
         sites = Math.max(sites, countOccurrences(normalized, '"hubId":"'));
         videos = Math.max(videos, countOccurrences(normalized, '"videoConfig":'));
-        files.push({ rel: relative(distDir, full), bytes });
+        files.push({ rel: relative(distDir, full), bytes, complete: /<\/html>\s*$/i.test(content) });
       }
     }
   };
@@ -137,7 +141,8 @@ if (distFlag !== null) {
   const max = top[0];
   const maxKbActual = Number((max.bytes / 1024).toFixed(1));
   const budgetBytes = Math.round(maxKb * 1024);
-  const ok = max.bytes <= budgetBytes;
+  const incomplete = files.filter((f) => !f.complete);
+  const ok = max.bytes <= budgetBytes && incomplete.length === 0;
   const exitCode = !ok || (requireLiveData && !liveOk) ? 1 : 0;
   const provenance = { verdict, sites, videos, degradedFlag, minSites, requireLiveData };
 
@@ -152,6 +157,7 @@ if (distFlag !== null) {
         maxKb: maxKbActual,
         budgetKb: maxKb,
         ok,
+        incomplete: incomplete.map((f) => f.rel),
         provenance,
       }),
     );
@@ -161,6 +167,9 @@ if (distFlag !== null) {
     );
     for (const f of top) {
       console.log(`    ${f.rel} → ${(f.bytes / 1024).toFixed(1)} KB`);
+    }
+    for (const f of incomplete) {
+      console.log(`✖ 截断产物 ${f.rel}：不以 </html> 结尾（${f.bytes} B）`);
     }
     if (!liveOk) {
       console.log(
@@ -185,7 +194,8 @@ function reportMeasured(label, body) {
   const sizeOk = bytes <= budgetBytes;
   const flight = flightWithinBudget(body, flightMaxKb);
   const flightKb = Number((flight.bytes / 1024).toFixed(1));
-  const ok = sizeOk && flight.ok;
+  const complete = /<\/html>\s*$/i.test(body);
+  const ok = sizeOk && flight.ok && complete;
   if (json) {
     console.log(
       JSON.stringify({
@@ -197,6 +207,7 @@ function reportMeasured(label, body) {
         flightKb,
         flightChunks: flight.chunks,
         flightBudgetKb: flightMaxKb,
+        complete,
         ok,
       }),
     );
@@ -204,6 +215,11 @@ function reportMeasured(label, body) {
     console.log(`${sizeOk ? "✔" : "✖"} ${label} → ${kb} KB（预算 ${maxKb} KB）`);
     console.log(
       `${flight.ok ? "✔" : "✖"} flight 载荷 ${flightKb} KB（${flight.chunks} 块，预算 ${flightMaxKb} KB）`,
+    );
+    console.log(
+      complete
+        ? "✔ 文档完整（以 </html> 结尾）"
+        : "✖ 文档截断：不以 </html> 结尾（200 不等于完整，2026-12-12 事故）",
     );
     if (!flight.ok) {
       console.log(

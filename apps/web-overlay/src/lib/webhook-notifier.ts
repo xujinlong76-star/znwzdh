@@ -6,6 +6,7 @@
  */
 
 import type { VideoHarvestReport } from './video-harvester'
+import { isAllowedHost } from './safe-url'
 
 interface WebhookConfig {
   url?: string
@@ -73,16 +74,16 @@ export function formatHarvestMarkdownReport(report: VideoHarvestReport): string 
   const scanned = report.categorySummaries ?? []
   const withItems = scanned.filter(c => c.currentCount > 0)
   const avgFreshness = withItems.length > 0
-    ? Math.round(withItems.reduce((sum, c) => sum + c.averageFreshness, 0) / withItems.length)
-    : 100
-  lines.push(`- **全库平均新鲜度**: ${avgFreshness} 分`)
+    ? Math.round(withItems.reduce((sum, c) => sum + (c.averageFreshness ?? 0), 0) / withItems.length)
+    : null
+  lines.push(`- **全库平均新鲜度**: ${avgFreshness === null ? '—（暂无数据）' : `${avgFreshness} 分`}`)
 
   const changed = scanned.filter(c => c.addedCount > 0 || c.replacedCount > 0)
   if (changed.length > 0) {
     lines.push('', '#### 📌 各分类变更详情:')
     for (const c of changed) {
       lines.push(
-        `- **${c.categoryTitle}**: 新增 +${c.addedCount}，替换 -${c.replacedCount}（当前均分 ${c.averageFreshness}）`
+        `- **${c.categoryTitle}**: 新增 +${c.addedCount}，替换 -${c.replacedCount}（当前均分 ${c.averageFreshness ?? '—'}）`
       )
     }
   }
@@ -126,7 +127,7 @@ export async function sendHarvestWebhookNotification(
     const markdownContent = formatHarvestMarkdownReport(report)
     let payload: Record<string, unknown>
 
-    if (webhookUrl.includes('feishu.cn') || webhookUrl.includes('larksuite.com')) {
+    if (isAllowedHost(webhookUrl, ['feishu.cn', 'larksuite.com'])) {
       // 飞书富文本/卡片消息
       payload = {
         msg_type: 'interactive',
@@ -146,7 +147,7 @@ export async function sendHarvestWebhookNotification(
           ]
         }
       }
-    } else if (webhookUrl.includes('dingtalk.com')) {
+    } else if (isAllowedHost(webhookUrl, ['dingtalk.com'])) {
       // 钉钉 Markdown 消息
       payload = {
         msgtype: 'markdown',
@@ -155,7 +156,7 @@ export async function sendHarvestWebhookNotification(
           text: markdownContent
         }
       }
-    } else if (webhookUrl.includes('slack.com')) {
+    } else if (isAllowedHost(webhookUrl, ['slack.com'])) {
       // Slack 消息
       payload = {
         text: `*🎬 视频知识库自动轮换报告*\n\n${markdownContent}`

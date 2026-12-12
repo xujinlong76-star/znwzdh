@@ -151,7 +151,7 @@ describe('网格 SSR（无查询时仍是当前页）', () => {
 
   it('占位与计数行是新文案：筛全部站点，计数按全站总数', () => {
     const html = renderGrid()
-    expect(html).toContain('在全部站点中筛选（标题 / 链接 / 描述）')
+    expect(html).toContain('在全部站点中筛选（标题 / 链接 / 描述 / 拼音）')
     expect(html).toContain('aria-label="在全部站点中筛选"')
     expect(html).toContain('显示 60 / 全站 180 个站点')
     expect(html).not.toContain('在当前第')
@@ -179,7 +179,7 @@ describe('源码守卫（接线与诚实文案）', () => {
 
   it('网格把 searchableSites 交给过滤函数，而不是 initialSites', () => {
     expect(gridSrc).not.toBeNull()
-    expect(gridSrc).toContain('filterSitesByQuery(searchableSites, filterQuery)')
+    expect(gridSrc).toContain('filterSitesByQuery(searchableSites, filterQuery, activePinyinKeys)')
     expect(gridSrc).not.toContain('filterSitesByQuery(initialSites')
   })
 

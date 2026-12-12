@@ -71,19 +71,25 @@ type RemoteProgressLike = Pick<
 
 /**
  * D1/D3 payload 整形：与 savePlaybackPosition 同一套百分比口径
- *（duration 至少 1s；秒数夹到 [0, duration]；百分比四舍五入、上限 100）。
+ *（已知时长时秒数夹到 [0, duration]、百分比四舍五入上限 100；
+ * 时长未知（<=0）时 durationSec 存 0、时间戳原样保留、进度记 0——
+ * 此前把未知时长压成 1s 会把断点编造成「已看完 100%」同步到云端，
+ * 另一设备合入后续播归零）。
  *
  * 不带 deviceId：规约层缺 deviceId 时回落到 op.clientId，而 op.clientId
  * 本就是同一份 sessionStorage client id，不另造 id。
  */
 export function buildVideoProgressPayload(input: VideoProgressDispatchInput): VideoProgressPayload {
-  const durationSec = Number.isFinite(input.durationSec)
-    ? Math.max(1, Math.floor(input.durationSec))
-    : 1
-  const timestampSec = Number.isFinite(input.timestampSec)
-    ? Math.max(0, Math.min(Math.floor(input.timestampSec), durationSec))
+  const durationSec = Number.isFinite(input.durationSec) && input.durationSec > 0
+    ? Math.floor(input.durationSec)
     : 0
-  const progressPercent = Math.min(100, Math.round((timestampSec / durationSec) * 100))
+  const rawTimestamp = Number.isFinite(input.timestampSec) ? Math.floor(input.timestampSec) : 0
+  const timestampSec = durationSec > 0
+    ? Math.max(0, Math.min(rawTimestamp, durationSec))
+    : Math.max(0, rawTimestamp)
+  const progressPercent = durationSec > 0
+    ? Math.min(100, Math.round((timestampSec / durationSec) * 100))
+    : 0
   const payload: VideoProgressPayload = {
     videoId: input.videoId,
     title: input.title,
@@ -127,7 +133,9 @@ function isValidRemote(p: RemoteProgressLike, now: number): boolean {
     Number.isFinite(p.durationSec) &&
     Number.isFinite(p.progressPercent) &&
     p.timestampSec >= 0 &&
-    p.durationSec > 0 &&
+    // 时长未知（0）是合法断点：生产侧/规约层/接力卡均接受 0，
+    // 合入侧不得丢弃（N1：此前 >0 门槛让未知时长断点永不合入本机历史）
+    p.durationSec >= 0 &&
     !(p.updatedAt > now + HANDOFF_FUTURE_SKEW_MS)
   )
 }

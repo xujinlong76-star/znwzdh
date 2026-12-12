@@ -1,3 +1,4 @@
+import { fetchWithTimeout, readJsonLimited } from '@/lib/outbound-fetch'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin-guard'
 import { readServerSession } from '@/lib/auth-server-session'
@@ -91,7 +92,7 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
         Object.assign(headers, await identitySignatureHeaders(secret, signedIdentity))
     }
 
-    const res = await fetch(HUB_BASE + '/api/submissions', {
+    const res = await fetchWithTimeout(HUB_BASE + '/api/submissions', {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -103,7 +104,7 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
             submitterNote: data.submitterNote || null,
         }),
     })
-    const body = await res.json().catch(() => ({}))
+    const body = ((await readJsonLimited(res).catch(() => { /* 上游非 JSON 响应按空 body 处理，状态码仍决定分支 */ return null })) ?? {}) as { message?: string; siteId?: string }
     if (res.status === 409) {
         return NextResponse.json({ success: false, message: '该网址已存在' }, { status: 409 })
     }
@@ -203,7 +204,7 @@ export async function POST(request: NextRequest) {
         }
 
         // 创建 GitHub Issue
-        const response = await fetch(`${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues`, {
+        const response = await fetchWithTimeout(`${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues`, {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${GITHUB_PAT}`,
@@ -219,7 +220,7 @@ export async function POST(request: NextRequest) {
         })
 
         if (!response.ok) {
-            const error = await response.json()
+            const error = await readJsonLimited(response).catch(() => { /* 错误体非 JSON 时只记状态，不阻断错误响应 */ return null })
             console.error('GitHub API Error:', error)
             return NextResponse.json(
                 { success: false, message: '提交失败，请稍后重试' },
@@ -227,13 +228,13 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        const issue = await response.json()
+        const issue = (await readJsonLimited(response)) as { number?: number; html_url?: string } | null
 
         return NextResponse.json({
             success: true,
             message: '投稿成功！我们会尽快审核您的投稿',
-            issueNumber: issue.number,
-            issueUrl: issue.html_url
+            issueNumber: issue?.number,
+            issueUrl: issue?.html_url
         })
 
     } catch (error) {
@@ -283,7 +284,7 @@ export async function GET(request: NextRequest) {
             labels = `${SUBMISSION_LABELS.SUBMISSION},${SUBMISSION_LABELS.REJECTED}`
         }
 
-        const response = await fetch(
+        const response = await fetchWithTimeout(
             `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues?labels=${labels}&state=all&per_page=100`,
             {
                 headers: {
@@ -298,7 +299,8 @@ export async function GET(request: NextRequest) {
             throw new Error('Failed to fetch issues')
         }
 
-        const issues = await response.json()
+        const issues = (await readJsonLimited(response)) as SubmissionIssue[] | null
+        if (!Array.isArray(issues)) throw new Error('Failed to fetch issues')
 
         // 解析投稿数据
          
@@ -312,7 +314,7 @@ export async function GET(request: NextRequest) {
             created_at: issue.created_at,
             updated_at: issue.updated_at,
             html_url: issue.html_url,
-            submissionData: parseSubmissionFromIssueBody(issue.body)
+            submissionData: parseSubmissionFromIssueBody(issue.body) ?? undefined
         }))
 
         return NextResponse.json({ success: true, submissions })

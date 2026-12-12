@@ -97,8 +97,19 @@ describe("GET /api/search/hotwords（搜索框热词）", () => {
     expect(body.suggestionsDegraded).toBeUndefined();
   });
 
-  it("suggestableTopQueries 读失败：仍 200，热词为空并标记降级、计数一次", async () => {
-    const spy = vi.spyOn(ctx.repo, "suggestableTopQueries").mockRejectedValue(new Error("simulated hotwords read failure"));
+  it("A-08：零结果响应的 suggestions 与 popular 不重复同一批词", async () => {
+    const res = await app.inject({ method: "GET", url: `/api/search?q=${encodeURIComponent("热词测试不存在的站zzzz")}` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { suggestions?: string[]; popular?: string[] };
+    const suggestions = body.suggestions ?? [];
+    const popular = body.popular ?? [];
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(popular.length).toBeGreaterThan(0);
+    const overlap = suggestions.filter((s) => popular.includes(s));
+    expect(overlap, "两区前 5 词完全相同是 A-08 的复现形态").toEqual([]);
+  });
+
+  it("suggestableTopQueries 读失败：仍 200，热词为空并标记降级、计数一次", async () => {    const spy = vi.spyOn(ctx.repo, "suggestableTopQueries").mockRejectedValue(new Error("simulated hotwords read failure"));
     try {
       const before = await degradedCount();
       const res = await hotwords();

@@ -8,6 +8,11 @@
  * 4. 弹性调用保障：具备可配置超时、响应体尺寸阈值截断与参数合法性校验
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export interface SynthesizedToolDefinition {
   name: string;
   description: string;
@@ -21,6 +26,13 @@ export interface SynthesizedToolDefinition {
 export type SynthesizedToolHandler = (params: Record<string, unknown>) => Promise<unknown> | unknown;
 
 export interface GuardOptions {
+  /**
+   * 主机白名单（必填语义）：执行器只请求白名单主机（含子域），每一跳
+   * 重定向都重新校验。动态工具的目标 API 在合成时已知，白名单把
+   * 「任意公开 URL」收窄为「配置过的 API 主机」，是 SSRF 纵深的
+   * 最后一层；未配置时拒绝一切请求（fail-closed）。
+   */
+  allowedHosts?: string[];
   timeoutMs?: number;
   maxResponseBytes?: number;
   allowPrivateIps?: boolean;
@@ -48,6 +60,8 @@ export interface RestParameterSpec {
  */
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 // 正则元字符转义：把值里的 . * + ? ^ $ { } ( ) | [ ] \ 前加反斜杠
+
+
 function escapeRegExp(value: string): string {
   return value.replace(REGEX_SPECIALS, "\\$&");
 }
@@ -253,6 +267,13 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
             throw new Error(`SSRF Guard Violation: ${customSafety.reason} (${currentUrl})`);
           }
         }
+        // 主机白名单：未配置 = 拒绝一切（fail-closed）。每一跳都查，
+        // 重定向到白名单外主机同样拦截。
+        const hostname = new URL(currentUrl).hostname.toLowerCase();
+        const allowedHosts = (options.allowedHosts ?? []).map((h) => h.toLowerCase());
+        if (!allowedHosts.some((h) => hostname === h || hostname.endsWith(`.${h}`))) {
+          throw new Error(`SSRF Guard Violation: host not in allowlist (${currentUrl})`);
+        }
         const requestInit: RequestInit = {
           ...init,
           method: currentMethod,
@@ -312,7 +333,7 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
 
       const responseHeaders: Record<string, string> = {};
       res.headers.forEach((val, key) => {
-        responseHeaders[key.toLowerCase()] = val;
+        setOwnRecordValue(responseHeaders, key.toLowerCase(), val);
       });
 
       // 读取响应体并控制尺寸
@@ -359,10 +380,10 @@ export function synthesizeRestTool(
   const required: string[] = [];
 
   for (const param of spec.parameters || []) {
-    properties[param.name] = {
+    setOwnRecordValue(properties, param.name, {
       type: param.type,
       description: param.description || `Parameter ${param.name} (${param.in})`,
-    };
+    });
     if (param.required) {
       required.push(param.name);
     }
@@ -379,7 +400,18 @@ export function synthesizeRestTool(
     },
   };
 
-  const executor = createGuardedApiExecutor(options);
+  // 白名单默认锁定 spec 自身主机：工具只能打它声明的 API，重定向
+  // 跳到别的主机即拦截；调用方可显式扩白名单。
+  let specHost = "";
+  try {
+    specHost = new URL(spec.url.replace(/\{[^}]{0,100}\}/g, "x")).hostname;
+  } catch {
+    specHost = "";
+  }
+  const executor = createGuardedApiExecutor({
+    ...options,
+    allowedHosts: options.allowedHosts ?? (specHost ? [specHost] : []),
+  });
 
   // 按参数位置装配请求（path/query/header/body）并发起受防护的 API 调用
   const handler: SynthesizedToolHandler = async (params: Record<string, unknown>) => {
@@ -401,9 +433,9 @@ export function synthesizeRestTool(
       } else if (p.in === 'query') {
         queryParams.set(p.name, String(val));
       } else if (p.in === 'header') {
-        headerObj[p.name] = String(val);
+        setOwnRecordValue(headerObj, p.name, String(val));
       } else if (p.in === 'body') {
-        bodyObj[p.name] = val;
+        setOwnRecordValue(bodyObj, p.name, val);
       }
     }
 

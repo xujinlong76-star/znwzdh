@@ -27,6 +27,7 @@ import {
 import { enrichVideoItemSeo } from './video-seo'
 import { stripHtmlTags } from './html-text'
 import { guardedFetch, isProbablySafeUrl } from './ssrf-guard'
+import { parseYoutubeEmbeddable } from './youtube-embeddable'
 
 /**
  * 视频抓取允许的固定平台域名白名单（2026-11-21）。
@@ -526,7 +527,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'dailymotion',
               videoId: externalId,
-              author: d['owner.screenname'] || 'Dailymotion Creator',
+              author: d['owner.screenname'] || undefined,
               authorUrl: d['owner.url'] || undefined,
               durationSec,
               ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -567,7 +568,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'vimeo',
               videoId: externalId,
-              author: d.author_name || 'Vimeo Creator',
+              author: d.author_name || undefined,
               authorUrl: d.author_url || undefined,
               durationSec,
               ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -603,7 +604,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'ted',
               videoId: externalId,
-              author: d.author_name || 'TED Speaker',
+              author: d.author_name || undefined,
               authorUrl: d.author_url || 'https://www.ted.com',
               // TED oEmbed 不返回时长与任何统计：不猜 900 秒、不编 90 分。
               // 无数据就是 0 分（qualityScore/freshnessScore 都由公式算出，不写死）。
@@ -659,7 +660,7 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: 'peertube',
               videoId: externalId,
-              author: d.account?.displayName || d.channel?.displayName || 'PeerTube Creator',
+              author: d.account?.displayName || d.channel?.displayName || undefined,
               authorUrl: d.account?.url || d.channel?.url || instanceOrigin,
               durationSec,
               ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -689,6 +690,20 @@ export async function resolveMultiPlatformVideoUrl(
       )
       if (oembedRes.ok) {
         const data = await oembedRes.json()
+        // M7：oEmbed 对禁嵌视频仍回 200，再查 watch 页 playableInEmbed；
+        // 禁嵌/年龄限制标 broken 且不置顶，巡检会按 embed_blocked 清理。
+        let embedBlocked = false
+        try {
+          const watchRes = await fetchImpl(
+            `https://www.youtube.com/watch?v=${externalId}`,
+            { signal: AbortSignal.timeout(6000) }
+          )
+          if (watchRes.ok) {
+            embedBlocked = parseYoutubeEmbeddable(await watchRes.text()) === 'embed_blocked'
+          }
+        } catch {
+          // watch 页取不到时保持 oEmbed 结论，不误杀
+        }
         return attachResolvedSeoMetadata({
           title: data.title || 'YouTube Video',
           href: canonicalUrl,
@@ -705,8 +720,8 @@ export async function resolveMultiPlatformVideoUrl(
             qualityScore: calculateQualityScore(undefined),
             freshnessScore: calculateFreshnessScore(undefined, 0, 90, data.title),
             sourceType: 'manual',
-            pinned: true,
-            healthStatus: 'healthy',
+            pinned: !embedBlocked,
+            healthStatus: embedBlocked ? 'broken' : 'healthy',
           },
         })
       }
@@ -714,6 +729,8 @@ export async function resolveMultiPlatformVideoUrl(
       // 降级到兜底
     }
 
+    // M7：oEmbed 失败说明存在性都未证实，兜底条目只能 unverified 且不置顶，
+    // 此前写 healthy+pinned 会把未证实条目当健康内容推到前排。
     return attachResolvedSeoMetadata({
       title: `YouTube Video (${externalId})`,
       href: canonicalUrl,
@@ -723,8 +740,8 @@ export async function resolveMultiPlatformVideoUrl(
         videoId: externalId,
         harvestedAt: Date.now(),
         sourceType: 'manual',
-        pinned: true,
-        healthStatus: 'healthy',
+        pinned: false,
+        healthStatus: 'unverified',
       },
     })
   }
@@ -787,7 +804,8 @@ export async function resolveMultiPlatformVideoUrl(
             videoConfig: {
               type: platform,
               videoId: externalId,
-              author: extracted.author || `${platformMeta.shortName}创作者`,
+              // 作者未知就不写：编造的「平台创作者」会随数据持久化并当真实作者展示
+              author: extracted.author || undefined,
               authorUrl: extracted.authorUrl,
               durationSec,
               ...(extracted.publishedAt ? { publishedAt: extracted.publishedAt } : {}),
@@ -816,12 +834,13 @@ export async function resolveMultiPlatformVideoUrl(
   return attachResolvedSeoMetadata({
     title: `${platformMeta.shortName}视频 (${externalId})`,
     href: canonicalUrl,
-    description: `来自 ${platformMeta.name} 的精选视频内容（ID: ${externalId}）`,
+    description: `来自 ${platformMeta.name} 的视频（ID: ${externalId}，详情待解析）`,
     videoConfig: {
       type: platform,
       videoId: externalId,
-      author: `${platformMeta.shortName}创作者`,
-      durationSec: 300,
+      // 作者与时长未知就不写，不编造「平台创作者」与 300 秒
+      author: undefined,
+      durationSec: undefined,
       harvestedAt: Date.now(),
       lastVerifiedAt: Date.now(),
       qualityScore: 0,
@@ -1004,7 +1023,7 @@ async function harvestDailymotionChannel(
         videoConfig: {
           type: 'dailymotion',
           videoId,
-          author: item['owner.screenname'] || 'Dailymotion Creator',
+          author: item['owner.screenname'] || undefined,
           authorUrl: item['owner.url'] || undefined,
           durationSec: durationSec || undefined,
           ...(pubDate ? { publishedAt: pubDate } : {}),
@@ -1110,7 +1129,7 @@ async function harvestTedChannel(
       const rawPub = item.publishedAt || item.published_at
       const pubDate = rawPub ? new Date(rawPub).toISOString() : undefined
       const freshnessScore = calculateFreshnessScore(pubDate, qualityScore, 90, cleanTitle)
-      const speaker = item.presenterDisplayName || item.speaker_name || item.speakers?.[0]?.name || 'TED Speaker'
+      const speaker = item.presenterDisplayName || item.speaker_name || item.speakers?.[0]?.name || undefined
       const thumb = item.primaryImageSet?.[0]?.url || item.primary_image_tag || item.image_16x9 || undefined
 
       results.push(
@@ -1200,8 +1219,9 @@ async function harvestYouTubeChannel(
               videoConfig: {
                 type: 'youtube',
                 videoId,
-                author: snippet.channelTitle || 'YouTube Creator',
-                durationSec: 600,
+                // 作者/时长未知就不写（snippet 无时长字段，不编造 600 秒）
+                author: snippet.channelTitle || undefined,
+                durationSec: undefined,
                 ...(pubDate ? { publishedAt: pubDate } : {}),
                 harvestedAt: Date.now(),
                 lastVerifiedAt: Date.now(),
@@ -1276,7 +1296,7 @@ async function harvestYouTubeChannel(
               const qualityScore = calculateQualityScore(stats, durationSec)
               const freshnessScore = calculateFreshnessScore(undefined, qualityScore, 90, cleanTitle)
 
-              const author = vr.ownerText?.runs?.[0]?.text || 'YouTube Creator'
+              const author = vr.ownerText?.runs?.[0]?.text || undefined
               const authorPath =
                 vr.ownerText?.runs?.[0]?.navigationEndpoint?.commandMetadata?.webCommandMetadata?.url
               const authorUrl = authorPath ? `https://www.youtube.com${authorPath}` : undefined
@@ -1360,7 +1380,7 @@ async function harvestYouTubeChannel(
             videoConfig: {
               type: 'youtube',
               videoId,
-              author: item.author || item.uploaderName || 'YouTube Creator',
+              author: item.author || item.uploaderName || undefined,
               durationSec,
               harvestedAt: Date.now(),
               lastVerifiedAt: Date.now(),

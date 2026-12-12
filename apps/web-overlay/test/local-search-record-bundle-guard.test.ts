@@ -67,7 +67,7 @@ describe('/sites 包体积：搜索记录走轻量模块', () => {
 
   it('目录页筛选框仍在：筛选输入与记录接线都在', () => {
     const s = overlayFile('src/components/sites-directory-filterable-grid.tsx')
-    expect(s).toContain('placeholder="在全部站点中筛选（标题 / 链接 / 描述）..."')
+    expect(s).toContain('placeholder="在全部站点中筛选（标题 / 链接 / 描述 / 拼音）..."')
     expect(s).toContain('aria-label="在全部站点中筛选"')
     expect(s).toContain("import { useLocalSearchRecorder } from '@/lib/local-search-record'")
     expect(s).toContain('useLocalSearchRecorder(filterQuery, (matches ?? []).length)')

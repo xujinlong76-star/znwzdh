@@ -1,6 +1,9 @@
 'use client'
 
 import { memo, type ComponentProps, type ReactNode } from 'react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import Link from 'next/link'
 import { Flame, GripVertical, Lock, Search, SlidersHorizontal, Zap } from 'lucide-react'
 import type { LayoutBlock } from '@/lib/modular/workspace-layout-v2'
@@ -285,7 +288,17 @@ export const BentoHotlistBlock = memo(function BentoHotlistBlock({
               target="_blank"
               rel="noopener noreferrer nofollow"
               onClick={(e) => {
-                if (isEditing) e.preventDefault()
+                if (isEditing) {
+                  e.preventDefault()
+                  return
+                }
+                // href 不安全时锚点落到 '#'，没有发生出站访问——不编造历史（F-N5-5）
+                if (!safeHref(site.href, '')) {
+                  e.preventDefault()
+                  return
+                }
+                recordOfflineVisit({ id: site.id, title: site.title, href: site.href, icon: site.icon ?? undefined })
+                reportClick(site.id, getIdentity())
               }}
               className="flex items-center gap-2 rounded-lg border border-border/40 bg-background/70 px-2.5 py-1.5 text-xs hover:border-primary/40 hover:bg-primary/5 transition-colors"
             >

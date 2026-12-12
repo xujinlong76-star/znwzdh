@@ -49,6 +49,7 @@ import {
     Inbox
 } from 'lucide-react'
 import type { SubmissionIssue } from '@/types/submission'
+import { formatZhDateMinute } from '@/lib/date-format'
 
 /**
  * 用户投稿审核页：待审/已通过/已拒绝三栏，支持通过与驳回。
@@ -136,13 +137,7 @@ export default function SubmissionsPage() {
 
     // 日期字符串转中文年月日时分
     const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleString('zh-CN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-        })
+        return formatZhDateMinute(dateString)
     }
 
     // 按 labels 里的审批标记返回投稿状态徽章（缺 labels 时容错）
@@ -220,6 +215,7 @@ export default function SubmissionsPage() {
                                     <p>暂无投稿</p>
                                 </div>
                             ) : (
+                                <div className="overflow-x-auto">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -238,7 +234,7 @@ export default function SubmissionsPage() {
                                                 <TableCell className="font-medium">
                                                     {submission.number}
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="min-w-[160px] break-words">
                                                     {submission.submissionData?.title || submission.title.replace('[投稿] ', '')}
                                                 </TableCell>
                                                 <TableCell>
@@ -291,6 +287,7 @@ export default function SubmissionsPage() {
                                         ))}
                                     </TableBody>
                                 </Table>
+                                </div>
                             )}
                         </CardContent>
                     </Card>

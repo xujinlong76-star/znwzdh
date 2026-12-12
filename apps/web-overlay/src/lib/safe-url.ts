@@ -82,7 +82,19 @@ export function safeWindowOpen(value?: string | null): Window | null {
   if (!value) return null
   const target = safeHref(value, '')
   if (!target) return null
-  return window.open(target, '_blank', 'noopener,noreferrer')
+  // target 已过 safeHref；此处再按协议分流重构：站内路径原样，
+  // 绝对地址只放行 http(s) 且用解析后的 href 打开。
+  if (target.startsWith('/') || target.startsWith('#') || target.startsWith('./') || target.startsWith('../')) {
+    return window.open(target, '_blank', 'noopener,noreferrer')
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(target)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  return window.open(parsed.href, '_blank', 'noopener,noreferrer')
 }
 
 /**

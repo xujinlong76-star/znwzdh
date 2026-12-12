@@ -66,6 +66,13 @@ const SHARE_CODE_PREFIX_PLAIN = 'NHP2:'
 const SHARE_CODE_PREFIX_GZIP = 'NHP2Z:'
 
 // 未知值是否为普通对象（非 null、非数组、布尔值不算）
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 }
@@ -109,14 +116,14 @@ export function buildDeclarativeLayoutPackV2(params: {
     if (!source) continue
     for (const [sid, meta] of Object.entries(source)) {
       if (!sid.trim() || !meta.title?.trim() || !isSafeHttpUrl(meta.url)) continue
-      mergedInline[sid.trim()] = {
+      setOwnRecordValue(mergedInline, sid.trim(), {
         title: meta.title.trim().slice(0, 120),
         url: meta.url.trim(),
         ...(meta.icon && (isSafeHttpUrl(meta.icon) || (meta.icon.startsWith('/') && !meta.icon.startsWith('//')))
           ? { icon: meta.icon }
           : {}),
         ...(meta.desc ? { desc: meta.desc.trim().slice(0, 300) } : {}),
-      }
+      })
     }
   }
 
@@ -188,12 +195,12 @@ export function validateDeclarativeLayoutPackV2(raw: unknown): LayoutPackValidat
           }
         }
         const title = typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim().slice(0, 120) : siteId
-        validatedInline[siteId.trim()] = {
+        setOwnRecordValue(validatedInline, siteId.trim(), {
           title,
           url,
           ...(typeof entry.icon === 'string' && entry.icon.trim() ? { icon: entry.icon.trim() } : {}),
           ...(typeof entry.desc === 'string' && entry.desc.trim() ? { desc: entry.desc.trim().slice(0, 300) } : {}),
-        }
+        })
       }
     }
   }
@@ -388,7 +395,8 @@ function collectMissingSiteCount(
     return { cleanedOverrides: overrides, ignoredCount: 0 }
   }
   // 站点是否已知：在线索 id 集合里，或在内联自定义站点里
-  const hasSite = (sid: string) => knownSiteIds.has(sid) || Boolean(inlineCustomSites?.[sid])
+  const hasSite = (sid: string) =>
+    knownSiteIds.has(sid) || (inlineCustomSites ? Object.hasOwn(inlineCustomSites, sid) : false)
   let ignoredCount = 0
   const cleanedOverrides: Record<string, BlockContentConfig> = {}
 
@@ -421,7 +429,7 @@ function collectMissingSiteCount(
     if (Array.isArray(ov.siteOrder)) {
       nextOv.siteOrder = ov.siteOrder.filter((sid) => hasSite(sid))
     }
-    cleanedOverrides[blockId] = nextOv
+    setOwnRecordValue(cleanedOverrides, blockId, nextOv)
   }
 
   return { cleanedOverrides, ignoredCount }
@@ -504,8 +512,12 @@ export function applyLayoutPackAppendMerge(
         .map((sid) => {
           const fromCatalog = siteLookup?.get(sid)
           if (fromCatalog) return { id: sid, ...fromCatalog }
-          const fromInline = pack.inlineCustomSites?.[sid]
-          if (fromInline) {
+          // hasOwn 防原型键生成 title/href 全 undefined 的幻影条目（不传 knownSiteIds 时清理不跑）
+          const fromInline =
+            pack.inlineCustomSites && Object.hasOwn(pack.inlineCustomSites, sid)
+              ? pack.inlineCustomSites[sid]
+              : undefined
+          if (fromInline && typeof fromInline.title === 'string' && typeof fromInline.url === 'string') {
             return {
               id: sid,
               title: fromInline.title,
@@ -573,10 +585,10 @@ export function applyLayoutPackAppendMerge(
       }
       return node
     })
-    nextOverrides[targetBlockId] = {
+    setOwnRecordValue(nextOverrides, targetBlockId, {
       ...ov,
       ...(remappedItemOrder ? { itemOrder: remappedItemOrder } : {}),
-    }
+    })
   }
 
   const mergedInline = {
@@ -679,7 +691,7 @@ export function applyDeclarativeLayoutPackToStore(
 
       const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
       for (const [cid, ov] of Object.entries(applied.layout.blockOverrides)) {
-        if (ov.siteOrder) nextOrderMap[cid] = ov.siteOrder
+        if (ov.siteOrder) setOwnRecordValue(nextOrderMap, cid, ov.siteOrder)
       }
       const nextCategoryOrder = applied.layout.breakpoints.lg
         .filter((b) => b.type === 'category' || b.type === 'custom_group')

@@ -159,17 +159,17 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     evidence: ["subItem.href"],
   },
   {
-    file: "src/app/not-found.tsx",
+    file: "src/components/not-found-view.tsx",
     kind: "href",
     expr: "link.href",
-    why: "404 推荐入口是同文件常量",
+    why: "404 推荐入口是 recovery-links 常量表",
     evidence: ["link.href"],
   },
   {
-    file: "src/app/not-found.tsx",
+    file: "src/components/not-found-view.tsx",
     kind: "href",
     expr: "home.href",
-    why: "404「回首页」是同文件常量",
+    why: "404「回首页」是 recovery-links 常量表首项",
     evidence: ["home.href"],
   },
   {

@@ -85,10 +85,7 @@ import {
   syncWorkspaceToUrl,
   writeStoredWorkspace,
 } from '@/lib/workspace-persist'
-import {
-  countCategorySites,
-  estimateTruncatedSectionHeight,
-} from '@/lib/modular/category-counts'
+import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
@@ -1031,17 +1028,19 @@ export function NavigationContent({
   }, [mounted, siteCategoryOverrides, loadAllCategories])
 
   /**
-   * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts）。
+   * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts），
+   * 供区块头报「本页有几张卡」。
    *
-   * 站内目录带的链接由服务端按中枢权威类目树生成，它自带的数字是中枢的 active 计数，
-   * 与本页区块头的「树口径」差着坏链与快照新鲜度两件事——同屏并排就是数字打架。
-   * 目录带的数字改用这份映射；`link.count` 只留给树里找不到对应分类时的回退
-   * （自定义分类、被隐藏的分类）。
+   * A-10 后目录带胶囊不再用这份映射：胶囊数字与分类页并排可比，必须走中枢
+   * active 口径（见 pillCounts）；树口径只作中枢计数缺失时的回退。
    */
   const treeSiteCounts = useMemo(
     () => new Map(sortedCategories.map((cat) => [cat.id, countCategorySites(cat)] as const)),
     [sortedCategories],
   )
+
+  // A-10：目录带胶囊走中枢 active 口径，树口径回退（算式见 category-counts）。
+  const pillCounts = useMemo(() => buildPillCounts(directoryLinks, treeSiteCounts), [directoryLinks, treeSiteCounts])
 
   /* ------------------------- 多选批量操作 -------------------------
    *
@@ -1519,7 +1518,7 @@ export function NavigationContent({
         availableWorkspaceBlocks,
       )
       if (ok) {
-        const label = categoryTitleMap[blockId] || blockId
+        const label = (Object.hasOwn(categoryTitleMap, blockId) ? categoryTitleMap[blockId] : undefined) || blockId
         toast({
           title: nextW < 12 ? `📐 「${label}」已设为半宽并排 (${nextW}/12列)` : `📐 「${label}」已恢复全宽通栏`,
           description: nextW < 12 ? '相邻半宽区块会自动左右并排吸附（按 Ctrl+Z 可撤销）' : '按 Ctrl+Z 可撤销',
@@ -2342,7 +2341,7 @@ export function NavigationContent({
                               ? '高频速览坞'
                               : selectedBentoBlock.type === 'hotlist'
                                 ? '全站热榜精选'
-                                : categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                                : (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                         }
                         breakpoint={activeBentoBreakpoint}
                         canDelete={selectedBentoBlock.type !== 'search'}
@@ -2356,7 +2355,7 @@ export function NavigationContent({
                         }}
                         onTrash={() => {
                           const label =
-                            categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                            (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                           trashWorkspaceBlock(selectedBentoBlock.id, label, availableWorkspaceBlocks)
                           if (
                             selectedBentoBlock.type === 'category' ||
@@ -2432,7 +2431,7 @@ export function NavigationContent({
                 按标签浏览
               </Link>
               {directoryLinks.length > 0 && (
-                <DirectoryPillToolbar links={directoryLinks} counts={treeSiteCounts} />
+                <DirectoryPillToolbar links={directoryLinks} counts={pillCounts} />
               )}
             </div>
           </nav>
@@ -2522,7 +2521,7 @@ export function NavigationContent({
               })
               if (ok) {
                 toast({
-                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${categoryTitleMap[targetCategoryId] || targetCategoryId}」`,
+                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${(Object.hasOwn(categoryTitleMap, targetCategoryId) ? categoryTitleMap[targetCategoryId] : undefined) || targetCategoryId}」`,
                   description: '按 Ctrl+Z 可一次性全部撤回',
                 })
               }
@@ -2531,7 +2530,7 @@ export function NavigationContent({
               const curSelected = getHomeDiySelectionSnapshot().selectedItems
               const count = curSelected.length
               for (const sel of curSelected) {
-                const catLabel = categoryTitleMap[sel.blockId] || sel.blockId
+                const catLabel = (Object.hasOwn(categoryTitleMap, sel.blockId) ? categoryTitleMap[sel.blockId] : undefined) || sel.blockId
                 removeFeature({
                   id: `site:${sel.itemId}`,
                   level: 'L3_SITE',
@@ -2601,7 +2600,7 @@ export function NavigationContent({
             categoryId={peek.categoryId}
             isPinnedInCategory={
               peek.categoryId
-                ? (pinnedSiteIdsByCategory[peek.categoryId] ?? []).includes(peek.item.id)
+                ? (Array.isArray(pinnedSiteIdsByCategory[peek.categoryId]) ? pinnedSiteIdsByCategory[peek.categoryId] : []).includes(peek.item.id)
                 : false
             }
             onTogglePinInCategory={

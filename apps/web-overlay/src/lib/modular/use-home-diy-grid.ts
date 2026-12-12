@@ -202,7 +202,7 @@ export function useHomeDiyGrid(allCategoryIds: string[]): UseHomeDiyGridResult {
   const reorderPinnedSites = useCallback(
     (categoryId: string, pinnedIds: string[]) => {
       const result = commitHomeDiyConfig((prev) => {
-        const current = prev.pinnedSiteIdsByCategory[categoryId] || []
+        const current = Array.isArray(prev.pinnedSiteIdsByCategory[categoryId]) ? prev.pinnedSiteIdsByCategory[categoryId] : []
         if (current.length === pinnedIds.length && current.every((id, i) => id === pinnedIds[i])) {
           return prev
         }
@@ -228,7 +228,7 @@ export function useHomeDiyGrid(allCategoryIds: string[]): UseHomeDiyGridResult {
       direction: CardMoveDirection,
     ): boolean => {
       const snapshot = getHomeDiySnapshot()
-      const pinnedIds = snapshot.config.pinnedSiteIdsByCategory[categoryId] || []
+      const pinnedIds = Array.isArray(snapshot.config.pinnedSiteIdsByCategory[categoryId]) ? snapshot.config.pinnedSiteIdsByCategory[categoryId] : []
       const decision = moveCardInDisplayedOrder({ displayedIds, pinnedIds, siteId, direction })
       if (!decision) return false
       return reorderPinnedSites(categoryId, decision.pinnedIds)

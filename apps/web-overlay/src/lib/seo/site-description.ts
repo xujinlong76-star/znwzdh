@@ -110,9 +110,13 @@ export function homeMetaDescription(input: {
   const { brand, rawDescription, totalCollected, curatedNavigable, rootCount } = input
   if (totalCollected <= 0 || curatedNavigable <= 0) return rawDescription
   const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
+  // A-10：精选是目录口径（含在途收录），可能大于在架收录数；此时拼「精选 N」
+  // 会读成子集大于全集的字面矛盾。只有精选 < 收录时才拼「其中精选」，
+  // 否则只报在架收录数（中枢 active 口径，与分类页同源）。
+  const curatedPart =
+    curatedNavigable < totalCollected ? `，其中精选 ${curatedNavigable} 个可导航` : ''
   return (
-    `${brand}收录 ${totalCollected} 个网站（sites 表在架活跃口径），` +
-    `精选 ${curatedNavigable} 个可导航（目录导航口径），${roots}与场景包整理；` +
+    `${brand}收录 ${totalCollected} 个网站${curatedPart}，${roots}与场景包整理；` +
     `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
   )
 }

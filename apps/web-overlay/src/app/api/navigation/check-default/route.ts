@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
@@ -41,12 +42,6 @@ export async function GET() {
     }
   } catch (error) {
     console.error('Failed to check default file:', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to check default file',
-        details: (error as Error).message
-      },
-      { status: 500 }
-    )
+    return apiInternalError('navigation/check-default/route.ts', error, 'Failed to check default file')
   }
 }

@@ -38,6 +38,7 @@ import {
 import { SiteFavicon } from '@/components/site-favicon'
 import { Button } from '@/components/ui/button'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
@@ -392,7 +393,7 @@ export function SimilarHubClient({
       commerce: 0,
     }
     for (const s of suggestions) {
-      if (s.scenarioGroup && counts[s.scenarioGroup] !== undefined) {
+      if (s.scenarioGroup && Object.hasOwn(counts, s.scenarioGroup)) {
         counts[s.scenarioGroup] += 1
       }
     }
@@ -818,10 +819,10 @@ export function SimilarHubClient({
               </Link>
             </Button>
             <Button asChild size="sm" className="h-8 text-xs gap-1">
-              <a href={safeHref(report.target.site.url)} target="_blank" rel={externalRel}>
+              <SiteOutboundLink siteId={report.target.site.id} title={report.target.site.title} href={safeHref(report.target.site.url)} rel={externalRel}>
                 <span>直达官网</span>
                 <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              </SiteOutboundLink>
             </Button>
           </div>
         </section>

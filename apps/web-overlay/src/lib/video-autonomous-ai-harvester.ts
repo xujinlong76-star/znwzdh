@@ -103,7 +103,7 @@ export interface AutonomousHarvestCycleReport {
     subCategoryTitle?: string
     author: string
     aiScore: number
-    durationSec: number
+    durationSec: number | null
     platform?: string
     landingUrl?: string
   }>
@@ -250,7 +250,7 @@ export function generateAISanitizedMetadata(
 ): AISanitizedCourse {
   // 1. Sanitize title: strip brackets and sensational marketing words
   let cleanTitle = rawTitle
-    .replace(/【[^】]*】/g, '')
+    .replace(/【[^】]{0,200}】/g, '')
     .replace(/\[[^\]]*\]/g, '')
     .replace(/震惊|必看|绝了|逆天|全网最强/g, '')
     .replace(/[!！?？]+/g, '')
@@ -780,9 +780,9 @@ export class AutonomousAIHarvesterController {
                 title: cand.title,
                 categoryTitle: cat.title,
                 subCategoryTitle: routedSubTitle,
-                author: cand.videoConfig?.author || '技术创作者',
+                author: cand.videoConfig?.author || '未知作者',
                 aiScore: evalRes.aiQualityScore,
-                durationSec: cand.videoConfig?.durationSec || 600,
+                durationSec: cand.videoConfig?.durationSec ?? null,
                 platform: cand.videoConfig?.type,
                 landingUrl: siteOrigin ? `${siteOrigin}/videos/v/${encodeURIComponent(cand.id)}` : undefined,
               })

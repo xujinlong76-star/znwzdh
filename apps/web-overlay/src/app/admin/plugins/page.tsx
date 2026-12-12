@@ -61,6 +61,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatZhDate } from '@/lib/date-format'
 
 const STATUS_TABS = [
   { key: 'pending', label: '待审核' },
@@ -95,7 +96,7 @@ const GOVERNANCE_KIND_META: Record<HubPluginGovernanceAlert['kind'], { label: st
 export function groupGovernanceAlerts(alerts: HubPluginGovernanceAlert[]) {
   const counts = { pending_sla: 0, reported: 0, review_reported: 0 }
   for (const alert of alerts) {
-    if (alert.kind in counts) counts[alert.kind] += 1
+    if (Object.hasOwn(counts, alert.kind)) counts[alert.kind] += 1
   }
   return counts
 }
@@ -198,7 +199,7 @@ function GovernancePanel({
         </div>
         <span className="text-[11px] font-mono text-muted-foreground">
           {/* generatedAt===0 是中枢没答上来，不是「没有预警」；两种状态不能共用一个空态 */}
-          {failed ? '预警数据本次未取回' : `生成于 ${new Date(generatedAt).toLocaleString('zh-CN')}`}
+          {failed ? '预警数据本次未取回' : `生成于 ${formatZhDate(generatedAt)}`}
         </span>
       </div>
 
@@ -214,7 +215,7 @@ function GovernancePanel({
         <>
           <ul className="space-y-1.5">
             {alerts.slice(0, 12).map((alert, idx) => {
-              const meta = GOVERNANCE_KIND_META[alert.kind] ?? { label: alert.kind, chip: 'bg-muted text-muted-foreground border-border/40' }
+              const meta = (Object.hasOwn(GOVERNANCE_KIND_META, alert.kind) ? GOVERNANCE_KIND_META[alert.kind] : undefined) ?? { label: alert.kind, chip: 'bg-muted text-muted-foreground border-border/40' }
               return (
                 <li
                   key={`${alert.kind}:${alert.slug}:${idx}`}
@@ -298,7 +299,7 @@ export default function AdminPluginsPage() {
   // 才禁用，同页其他行仍可点。
   const [rowBusy, setRowBusy] = useState<Record<string, string>>({})
   // 判断指定行是否正忙（有进行中的操作）
-  const isRowBusy = (key: string) => key in rowBusy
+  const isRowBusy = (key: string) => Object.hasOwn(rowBusy, key)
   // 取指定行的忙碌提示文案
   const busyLabel = (key: string) => rowBusy[key]
   // 标记指定行为忙碌并写提示文案
@@ -308,7 +309,7 @@ export default function AdminPluginsPage() {
   // 清除指定行的忙碌标记
   const clearRowBusyKey = (key: string) => {
     setRowBusy((prev) => {
-      if (!(key in prev)) return prev
+      if (!Object.hasOwn(prev, key)) return prev
       const next = { ...prev }
       delete next[key]
       return next
@@ -567,14 +568,14 @@ export default function AdminPluginsPage() {
     if (action === 'hide' && !confirm(`确定要隐藏「${review.pluginName}」的这条评价吗？隐藏后不再计入公开评分与评价列表。`)) {
       return
     }
-    const note = reviewNoteDrafts[review.id]?.trim()
+    const note = (Object.hasOwn(reviewNoteDrafts, review.id) ? reviewNoteDrafts[review.id] : undefined)?.trim()
     const key = `review:${review.id}:${action}`
     setRowBusyKey(key, action === 'hide' ? '隐藏中…' : '恢复中…')
     try {
       await moderatePluginReview(review.id, action, note || undefined)
       toast.success(action === 'hide' ? '评价已隐藏' : '评价已恢复公开')
       setReviewNoteDrafts((prev) => {
-        if (!(review.id in prev)) return prev
+        if (!Object.hasOwn(prev, review.id)) return prev
         const next = { ...prev }
         delete next[review.id]
         return next
@@ -1057,7 +1058,7 @@ export default function AdminPluginsPage() {
                   {telemetry.totalInstalls}
                 </div>
                 <div className="text-[11px] text-muted-foreground pt-0.5">
-                  活跃留存率: {telemetry.totalInstalls > 0 ? Math.round((telemetry.activeInstalls / telemetry.totalInstalls) * 100) : 100}%
+                  活跃留存率: {telemetry.totalInstalls > 0 ? `${Math.round((telemetry.activeInstalls / telemetry.totalInstalls) * 100)}%` : '—'}
                 </div>
               </div>
 
@@ -1208,7 +1209,7 @@ export default function AdminPluginsPage() {
                     <span>·</span>
                     <span>星标: {item.starCount || 0}</span>
                     <span>·</span>
-                    <span>提交时间: {new Date(item.createdAt).toLocaleString('zh-CN')}</span>
+                    <span>提交时间: {formatZhDate(item.createdAt)}</span>
                   </div>
                 </div>
 
@@ -1540,11 +1541,11 @@ export default function AdminPluginsPage() {
                         </span>
                       )}
                       <span className="text-muted-foreground">
-                        v{review.installedVersion} · {new Date(review.createdAt).toLocaleString('zh-CN')}
+                        v{review.installedVersion} · {formatZhDate(review.createdAt)}
                       </span>
                       {review.status === 'hidden' && (
                         <span className="font-mono text-[10px] text-muted-foreground">
-                          处置于 {review.moderatedAt ? new Date(review.moderatedAt).toLocaleString('zh-CN') : '未知时间'}
+                          处置于 {review.moderatedAt ? formatZhDate(review.moderatedAt) : '未知时间'}
                         </span>
                       )}
                     </div>
@@ -1561,7 +1562,7 @@ export default function AdminPluginsPage() {
                       {review.status !== 'hidden' && (
                         <input
                           aria-label={`隐藏「${review.pluginName}」这条评价的理由`}
-                          value={reviewNoteDrafts[review.id] ?? ''}
+                          value={(Object.hasOwn(reviewNoteDrafts, review.id) ? reviewNoteDrafts[review.id] : undefined) ?? ''}
                           onChange={(e) => setReviewNoteDrafts((prev) => ({ ...prev, [review.id]: e.target.value }))}
                           placeholder="隐藏理由（可选，留痕用）"
                           maxLength={200}

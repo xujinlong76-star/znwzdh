@@ -83,7 +83,8 @@ describe("搜索建议读侧降级", () => {
     const body = res.json() as { hits: unknown[]; suggestions: string[]; popular: string[]; suggestionsDegraded?: boolean };
     expect(body.hits.length).toBe(0);
     expect(body.suggestions).toContain(HOT_QUERY);
-    expect(body.popular).toContain(HOT_QUERY);
+    // A-08：popular 排除 suggestions 已展示词，两区不重复
+    expect(body.popular).not.toContain(HOT_QUERY);
     expect(body.suggestionsDegraded).toBeUndefined();
     expect(await degradedCount()).toBe(before);
   });

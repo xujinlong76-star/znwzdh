@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DramaSite } from "@/lib/drama-sites";
@@ -251,6 +252,15 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
   // --- 追剧清单 + P1-7 一次性键迁移 ---
   const watchlist = useWatchlist();
   const { ready, entries, storageBlocked } = watchlist;
+  // 本组件是懒加载子树：挂载时 useWatchlist 的全局 hydrated 标记可能
+  // 已被布局里的其它实例翻成 true，ready 首渲即为 true，与 SSR 的
+  // 「我的追剧」不一致触发水合失败（本地栈实测）。ready 派生的渲染
+  // 一律等本地 mounted 后再切换，首帧与 SSR 对齐。
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const showWatch = mounted && ready && !storageBlocked;
   const migrationDoneRef = useRef(false);
   useEffect(() => {
     if (migrationDoneRef.current) return;
@@ -261,8 +271,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
     migrationDoneRef.current = true;
   }, [unified, ready, storageBlocked, entries, watchlist]);
 
-  const parts =
-    ready && !storageBlocked ? partitionWatchlist(entries, new Date()) : null;
+  const parts = showWatch ? partitionWatchlist(entries, new Date()) : null;
   const dueCount = parts?.due.length ?? 0;
 
   // --- U-D8 继续追：首页同款取行 + 本地统计 + 服务端检查状态 ---
@@ -272,12 +281,10 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
     setProgressLog(readWatchProgressLog());
   }, []);
   const now = new Date();
-  const continueWatching =
-    ready && !storageBlocked ? selectContinueWatching(entries, now) : [];
-  const stats =
-    ready && !storageBlocked
-      ? computeDramaWatchStats(entries, checkStates.byKey, progressLog, now)
-      : null;
+  const continueWatching = showWatch ? selectContinueWatching(entries, now) : [];
+  const stats = showWatch
+    ? computeDramaWatchStats(entries, checkStates.byKey, progressLog, now)
+    : null;
   // 有新集检查配置的剧（featured.json 的 check 配置，统一 JSON 补齐后退役）：
   // 按 dr_ id 与归一化剧名双份记——已迁移的条目 key 是 dr_ id，未迁移的仍是旧键。
   const checkable = useMemo(() => {
@@ -326,10 +333,9 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
     const d = new Date();
     return localDateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime());
   }, []);
-  const tomorrowCount =
-    ready && !storageBlocked
-      ? entries.filter((e) => isReservedEntry(e) && e.premiereDate === tomorrowKey).length
-      : 0;
+  const tomorrowCount = showWatch
+    ? entries.filter((e) => isReservedEntry(e) && e.premiereDate === tomorrowKey).length
+    : 0;
 
   // 续季互链跳转：清掉页内筛选（目标季可能正被筛掉），再滚到对应季的卡片。
   const handleSequelNavigate = useCallback((dramaId: string) => {
@@ -438,7 +444,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
               href="/me/watchlist"
               className="inline-flex shrink-0 items-center rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              {ready && !storageBlocked
+              {showWatch
                 ? `在追 ${stats?.tracking ?? 0} 部 · 明日开播 ${tomorrowCount} 部`
                 : "我的追剧"}
             </Link>
@@ -504,18 +510,18 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
 
       <section aria-label="短剧平台" className="mt-10">
         <h2 className="text-xl font-semibold">平台入口</h2>
+        {audienceSites.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+            平台入口这次没加载出来，刷新页面再试；也可以先看上面的榜单与热门剧。
+          </p>
+        ) : null}
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {audienceSites.map((site) => (
             <li
               key={site.id}
               className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
             >
-              <a
-                href={safeHref(site.href)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-              >
+              <SiteOutboundLink siteId={site.id} title={site.title} href={safeHref(site.href)} className="block" rel="noopener noreferrer">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-base font-semibold">{site.title}</span>
                   {site.region === "海外" && (
@@ -539,7 +545,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
                     统一快照中有 {(unifiedCounts.get(site.id) ?? 0)} 部剧
                   </span>
                 )}
-              </a>
+              </SiteOutboundLink>
             </li>
           ))}
         </ul>
@@ -554,12 +560,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
                 key={site.id}
                 className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
               >
-                <a
-                  href={safeHref(site.href)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block"
-                >
+                <SiteOutboundLink siteId={site.id} title={site.title} href={safeHref(site.href)} className="block" rel="noopener noreferrer">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-base font-semibold">{site.title}</span>
                     {site.region === "海外" && (
@@ -573,7 +574,7 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
                       {site.description}
                     </span>
                   )}
-                </a>
+                </SiteOutboundLink>
               </li>
             ))}
           </ul>

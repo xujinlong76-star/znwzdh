@@ -94,6 +94,7 @@ describe("aggregateLlmUsage 聚合语义", () => {
     expect(agg.byScenario).toEqual([]);
     expect(agg.hourly).toHaveLength(24);
     expect(agg.hourly.every((h) => h.calls === 0)).toBe(true);
+    expect(agg.hourly.every((h) => h.avgLatencyMs === null)).toBe(true);
   });
 
   it("总量 / 成功率 / token / 分场景 / 分来源 / thinking 计数", async () => {

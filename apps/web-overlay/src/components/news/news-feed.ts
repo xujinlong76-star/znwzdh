@@ -86,7 +86,7 @@ export function toNewsCardModels(items: readonly NewsItemDto[]): NewsCardModel[]
  */
 export const NEWS_FRESHNESS_WINDOW_MS = 48 * 60 * 60 * 1000
 
-export function isNewsFresh(publishedAt: number, now: number = Date.now()): boolean {
+export function isNewsFresh(publishedAt: number, now: number): boolean {
   if (!Number.isFinite(publishedAt) || publishedAt <= 0) return false
   return now - publishedAt <= NEWS_FRESHNESS_WINDOW_MS
 }
@@ -99,7 +99,7 @@ export interface SplitNews {
 /** 按新鲜窗口分区：输入已按 published_at DESC 排好序，分区后各自分区内保序。 */
 export function splitNewsByFreshness(
   items: readonly NewsCardModel[],
-  now: number = Date.now(),
+  now: number,
 ): SplitNews {
   const fresh: NewsCardModel[] = []
   const stale: NewsCardModel[] = []

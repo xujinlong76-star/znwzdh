@@ -324,7 +324,7 @@ export function buildCompareConclusion(input: CompareConclusionInput): CompareCo
   if (!input.siteIds.includes(input.siteId)) {
     return { ok: false, error: '结论只能引用对照表内的站点。' }
   }
-  const title = (input.siteTitles[input.siteId] ?? '').trim()
+  const title = ((Object.hasOwn(input.siteTitles, input.siteId) ? input.siteTitles[input.siteId] : undefined) ?? '').trim()
   if (!title) {
     return { ok: false, error: '结论只能引用对照表内的站点。' }
   }

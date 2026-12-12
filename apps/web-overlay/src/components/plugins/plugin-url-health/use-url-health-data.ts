@@ -177,7 +177,7 @@ export function useUrlHealthData() {
     (slug: string, healedUrls: string[], _replacedCount: number, removedCount: number, remainingSites?: number) => {
       const healedSet = new Set(healedUrls.map((u) => u.trim().toLowerCase()))
       setResults((prev) => {
-        const cur = prev[slug]
+        const cur = Object.hasOwn(prev, slug) ? prev[slug] : undefined
         if (!cur) return prev
         return {
           ...prev,
@@ -205,7 +205,7 @@ export function useUrlHealthData() {
           auditedAt: null,
           stale: true,
           healedAt: Date.now(),
-          declared: remainingSites ?? prev[slug]?.declared ?? null,
+          declared: remainingSites ?? (Object.hasOwn(prev, slug) ? prev[slug]?.declared : undefined) ?? null,
           sampled: null,
           okCount: null,
           blockedCount: null,
@@ -215,7 +215,7 @@ export function useUrlHealthData() {
         },
       }))
       setAiHealResults((prev) => {
-        const cur = prev[slug]
+        const cur = Object.hasOwn(prev, slug) ? prev[slug] : undefined
         if (!cur || !cur.diagnoses) return prev
         return {
           ...prev,
@@ -235,13 +235,13 @@ export function useUrlHealthData() {
        * 用户没法判断眼前这些结论说的是旧 URL 还是新 URL。
        */
       setDeepResults((prev) => {
-        if (!(slug in prev)) return prev
+        if (!Object.hasOwn(prev, slug)) return prev
         const next = { ...prev }
         delete next[slug]
         return next
       })
       setTrendResults((prev) => {
-        if (!(slug in prev)) return prev
+        if (!Object.hasOwn(prev, slug)) return prev
         const next = { ...prev }
         delete next[slug]
         return next
@@ -300,7 +300,7 @@ export function useUrlHealthData() {
   /** 关闭某包的深度取证面板（只清该包的结果，不影响其它包） */
   const handleCloseDeep = useCallback((slug: string) => {
     setDeepResults((prev) => {
-      if (!(slug in prev)) return prev
+      if (!Object.hasOwn(prev, slug)) return prev
       const next = { ...prev }
       delete next[slug]
       return next

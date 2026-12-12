@@ -21,7 +21,8 @@ import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
 import { Tag, Hash, LayoutGrid, MonitorPlay, ArrowRight, Search, X } from 'lucide-react'
-import { searchSites } from '@/lib/navhub-api/search';
+import { reportClick, searchSites } from '@/lib/navhub-api/search';
+import { recordOfflineVisit } from '@/lib/offline-recent';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
@@ -318,6 +319,12 @@ export function TagResultsBoard({
               overlayTarget={linkTarget}
               overlayRel="noopener noreferrer nofollow"
               overlayLabel={`访问 ${site.title} 官网`}
+              overlayProps={{
+                onClick: () => {
+                  recordOfflineVisit({ id: site.id, title: site.title, href: site.url, icon: site.iconKey ?? undefined })
+                  reportClick(site.id, identity)
+                },
+              }}
               href={`/site/${encodeURIComponent(site.id)}`}
               title={site.title}
               description={site.description}

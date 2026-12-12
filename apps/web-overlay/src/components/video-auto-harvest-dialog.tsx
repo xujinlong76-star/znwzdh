@@ -25,7 +25,7 @@ import {
 import { formatDuration } from '@/lib/video-format'
 import { cn } from '@/lib/utils'
 import { ensureAdminSession } from '@/lib/client-auto-auth'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import type { VideoPlatformType } from '@/types/navigation'
 
 const HARVEST_PLATFORMS: Array<{ id: VideoPlatformType; label: string; color: string }> = [
@@ -182,12 +182,13 @@ export function VideoAutoHarvestDialog({
           category: a.subCategoryTitle ? `${a.categoryTitle} · ${a.subCategoryTitle}` : a.categoryTitle,
           subCategory: a.subCategoryTitle,
           mainCategory: a.categoryTitle,
-          author: a.item?.videoConfig?.author || '开发者讲师',
-          hotIndex: a.item?.videoConfig?.qualityScore || a.item?.videoConfig?.freshnessScore || 85,
-          durationSec: a.item?.videoConfig?.durationSec || 600,
+          // 报告只展示真实元数据：缺失就留空/未知，不编作者、热度与时长
+          author: a.item?.videoConfig?.author || '未知作者',
+          hotIndex: a.item?.videoConfig?.qualityScore ?? a.item?.videoConfig?.freshnessScore ?? null,
+          durationSec: a.item?.videoConfig?.durationSec ?? null,
           tags: a.item?.videoConfig?.tags || [],
           difficulty: a.item?.videoConfig?.difficulty,
-          platform: a.item?.videoConfig?.type || 'bilibili',
+          platform: a.item?.videoConfig?.type || 'custom',
         })),
       }
 
@@ -219,7 +220,7 @@ export function VideoAutoHarvestDialog({
   const filteredDiscoveredVideos = useMemo(() => {
     if (!result?.topDiscoveredVideos) return []
     return result.topDiscoveredVideos.filter((v: any) => {
-      if (activeFilter === 'high_quality') return v.hotIndex >= 90
+      if (activeFilter === 'high_quality') return (v.hotIndex ?? 0) >= 90
       if (activeFilter === 'beginner') return v.difficulty === 'beginner'
       if (activeFilter === 'advanced') return v.difficulty === 'advanced' || v.difficulty === 'intermediate'
       return true
@@ -453,7 +454,12 @@ export function VideoAutoHarvestDialog({
                 <div>
                   <div className="text-muted-foreground text-[10px]">平均质量分</div>
                   <div className="font-bold text-amber-500 mt-0.5">
-                    {Math.round(result.topDiscoveredVideos.reduce((a, b) => a + (b.hotIndex || 85), 0) / Math.max(1, result.topDiscoveredVideos.length))} 分
+                    {(() => {
+                      const known = result.topDiscoveredVideos.filter((v) => typeof v.hotIndex === 'number')
+                      return known.length > 0
+                        ? `${Math.round(known.reduce((a, b) => a + b.hotIndex, 0) / known.length)} 分`
+                        : '—'
+                    })()}
                   </div>
                 </div>
               </div>
@@ -501,10 +507,10 @@ export function VideoAutoHarvestDialog({
                               className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white shrink-0 shadow-2xs"
                               style={{
                                 backgroundColor:
-                                  (VIDEO_PLATFORM_REGISTRY[v.platform as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.bilibili).badgeColor,
+                                  (lookupVideoPlatform(v.platform as VideoPlatformType)).badgeColor,
                               }}
                             >
-                              {(VIDEO_PLATFORM_REGISTRY[v.platform as VideoPlatformType] || VIDEO_PLATFORM_REGISTRY.bilibili).shortName}
+                              {(lookupVideoPlatform(v.platform as VideoPlatformType)).shortName}
                             </span>
                           )}
                           <span className="text-xs font-semibold text-foreground truncate">
@@ -515,7 +521,7 @@ export function VideoAutoHarvestDialog({
                           <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                             {v.category}
                           </span>
-                          <span>讲师: {v.author}</span>
+                          <span>作者: {v.author}</span>
                           {v.difficulty && (
                             <span className="px-1.5 py-0.5 rounded bg-muted font-medium text-foreground">
                               {v.difficulty === 'beginner' ? '入门' : v.difficulty === 'intermediate' ? '进阶' : '高阶'}
@@ -529,8 +535,8 @@ export function VideoAutoHarvestDialog({
                         </div>
                       </div>
                       <div className="flex sm:flex-col items-center sm:items-end justify-between shrink-0 font-mono text-[11px]">
-                        <span className="text-amber-500 font-bold">综合 {v.hotIndex}分</span>
-                        <span className="text-[10px] text-muted-foreground">{formatDuration(v.durationSec)}</span>
+                        <span className="text-amber-500 font-bold">综合 {typeof v.hotIndex === 'number' ? `${v.hotIndex}分` : '—'}</span>
+                        <span className="text-[10px] text-muted-foreground">{v.durationSec ? formatDuration(v.durationSec) : '时长未知'}</span>
                       </div>
                     </div>
                   ))}

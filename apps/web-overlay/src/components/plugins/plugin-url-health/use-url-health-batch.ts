@@ -11,6 +11,7 @@ import {
   AuditResult,
   AiHealResult,
   appliedUrlsOf,
+  ownGet,
 } from './types'
 import { hubSend } from '@/lib/navhub-api/core'
 import { failureToastOptions } from '@/lib/failure-guidance'
@@ -132,25 +133,26 @@ export function useUrlHealthBatch(data: UrlHealthData) {
         })
 
         try {
-          let activeRes = results[pack.slug]
+          let activeRes = ownGet(results, pack.slug)
           if (!activeRes) {
-            activeRes = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(pack.slug)}/audit`, 'POST', {
+            const fetched = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(pack.slug)}/audit`, 'POST', {
               limit: sampleLimit,
               timeoutMs: 4000,
             }, signal)
+            activeRes = fetched
             startTransition(() => {
-              setResults((prev) => ({ ...prev, [pack.slug]: activeRes! }))
+              setResults((prev) => ({ ...prev, [pack.slug]: fetched }))
               setHistory((prev) => ({
                 ...prev,
                 [pack.slug]: {
                   auditedAt: Date.now(),
-                  declared: activeRes!.declared,
-                  sampled: activeRes!.sampled,
-                  okCount: activeRes!.okCount,
-                  blockedCount: activeRes!.blockedCount,
-                  suspiciousCount: activeRes!.suspiciousCount ?? 0,
-                  brokenCount: activeRes!.brokenCount,
-                  reachability: activeRes!.reachability,
+                  declared: fetched.declared,
+                  sampled: fetched.sampled,
+                  okCount: fetched.okCount,
+                  blockedCount: fetched.blockedCount,
+                  suspiciousCount: fetched.suspiciousCount ?? 0,
+                  brokenCount: fetched.brokenCount,
+                  reachability: fetched.reachability,
                 },
               }))
             })
@@ -275,7 +277,7 @@ export function useUrlHealthBatch(data: UrlHealthData) {
             slug: p.slug,
             name: p.name,
             version: p.version,
-            audit: results[p.slug] || history[p.slug] || null,
+            audit: ownGet(results, p.slug) || ownGet(history, p.slug) || null,
           })),
         }
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -299,7 +301,7 @@ export function useUrlHealthBatch(data: UrlHealthData) {
         md += `| 网址包名称 | Slug | 抽样条数 | 可达率 | 死链数 | 疑似停放 | 状态 |\n`
         md += `| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n`
         for (const p of packs) {
-          const s = results[p.slug] || history[p.slug]
+          const s = ownGet(results, p.slug) || ownGet(history, p.slug)
           const reach = s?.reachability !== null && s?.reachability !== undefined ? `${Math.round(s.reachability * 100)}%` : '未测'
           const broken = s?.brokenCount ?? '--'
           const susp = s?.suspiciousCount ?? '--'

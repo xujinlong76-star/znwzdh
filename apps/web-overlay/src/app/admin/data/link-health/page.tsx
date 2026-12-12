@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, HeartPulse, RefreshCw } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +44,7 @@ interface LinkHealthOverview {
     totalSites: number
     checkedSites: number
     uncheckedSites: number
-    coveragePct: number
+    coveragePct: number | null
     brokenCount: number
     failingCount: number
     failThreshold: number
@@ -64,7 +65,7 @@ const ERROR_KIND_LABEL: Record<string, string> = {
 // 时间戳转中文日期时间，空值显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
-  return new Date(ts).toLocaleString('zh-CN', { hour12: false })
+  return formatZhDate(ts)
 }
 
 /**
@@ -179,7 +180,7 @@ export default function LinkHealthPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>巡检覆盖</CardDescription>
-              <CardTitle className="text-2xl">{summary.coveragePct}%</CardTitle>
+              <CardTitle className="text-2xl">{summary.coveragePct === null ? '—' : `${summary.coveragePct}%`}</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
               已查 {summary.checkedSites} / 未查 {summary.uncheckedSites}
@@ -311,7 +312,7 @@ export default function LinkHealthPage() {
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums">{item.httpStatus ?? '—'}</td>
                       <td className="max-w-[220px] py-2.5 pr-3">
-                        <div className="text-xs">{ERROR_KIND_LABEL[item.errorKind] ?? item.errorKind}</div>
+                        <div className="text-xs">{(Object.hasOwn(ERROR_KIND_LABEL, item.errorKind) ? ERROR_KIND_LABEL[item.errorKind] : undefined) ?? item.errorKind}</div>
                         {item.error && (
                           <div className="truncate text-xs text-muted-foreground" title={item.error}>
                             {item.error}

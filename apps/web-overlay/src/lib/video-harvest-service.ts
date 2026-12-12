@@ -33,6 +33,8 @@ const AUTONOMOUS_LEASE_TTL_MS = 10 * 60 * 1000
 interface LeaseHandle {
   owner: string
   degraded: boolean
+  /** true = 进程内租约由调用方持有（异步 worker），本层只负责跨实例租约 */
+  localHeldByCaller: boolean
 }
 
 // 生成新的锁持有者 id：作用域 + 时间戳 + 随机串
@@ -43,24 +45,34 @@ function newLeaseOwner(scope: string): string {
 /**
  * 获取双层租约；任一层拒绝都抛 `HarvestBusyError('lock_busy')`。
  * 返回的 handle 必须传回 releaseHarvestLeases。
+ *
+ * `localOwner` 非空时表示进程内租约**已经由调用方持有**（异步 worker 先拿锁排队，
+ * 再进这里跑采集）：此时只取跨实例租约，失败也绝不释放调用方的锁。
  */
-async function acquireHarvestLeases(scope: string, ttlMs: number): Promise<LeaseHandle> {
-  const owner = newLeaseOwner(scope)
-  const local = videoTaskQueue.acquireLock(owner, ttlMs)
-  if (!local.success) {
-    throw new HarvestBusyError('lock_busy', local.error ?? '已有采集任务正在执行，请稍后重试')
+async function acquireHarvestLeases(
+  scope: string,
+  ttlMs: number,
+  localOwner?: string,
+): Promise<LeaseHandle> {
+  const owner = localOwner ?? newLeaseOwner(scope)
+  if (!localOwner) {
+    const local = videoTaskQueue.acquireLock(owner, ttlMs)
+    if (!local.success) {
+      throw new HarvestBusyError('lock_busy', local.error ?? '已有采集任务正在执行，请稍后重试')
+    }
   }
   const remote = await acquireHarvestLease(owner, ttlMs)
   if (!remote.success) {
-    videoTaskQueue.releaseLock(owner)
+    // 只有自己拿的锁才归还；调用方持有的锁由调用方释放
+    if (!localOwner) videoTaskQueue.releaseLock(owner)
     throw new HarvestBusyError('lock_busy', remote.error ?? '另一实例正在执行采集，请稍后重试')
   }
-  return { owner, degraded: Boolean(remote.degraded) }
+  return { owner, degraded: Boolean(remote.degraded), localHeldByCaller: Boolean(localOwner) }
 }
 
 /** 成对释放双层租约（进程内必须释放，跨实例尽力而为：TTL 兜底） */
 async function releaseHarvestLeases(handle: LeaseHandle): Promise<void> {
-  videoTaskQueue.releaseLock(handle.owner)
+  if (!handle.localHeldByCaller) videoTaskQueue.releaseLock(handle.owner)
   await releaseHarvestLease(handle.owner)
 }
 
@@ -68,23 +80,34 @@ async function releaseHarvestLeases(handle: LeaseHandle): Promise<void> {
  * 策略型采集与保鲜轮换（Bilibili / Dailymotion / TED / YouTube）。
  *
  * 同步路由、异步任务与 cron 统一走这里，保证「互斥 + 指标 + 租约」行为一致。
+ *
+ * 异步任务的进程内租约由 `videoTaskQueue` 先持有（拿到锁才创建任务/排队），
+ * 所以它通过 `localLeaseOwner` 传入 owner，本层不再重复加锁。
  */
 export async function runPolicyHarvest(
-  options: HarvestRunOptions & { scope?: 'harvest_sync' | 'cron' | 'harvest_task' },
+  options: HarvestRunOptions & {
+    scope?: 'harvest_sync' | 'cron' | 'harvest_task'
+    /** 调用方已持有的进程内租约 owner（异步 worker 传入） */
+    localLeaseOwner?: string
+  },
 ): Promise<VideoHarvestReport> {
-  const { scope = 'harvest_sync', ...harvestOptions } = options
-  const lease = await acquireHarvestLeases(scope, HARVEST_LEASE_TTL_MS)
+  const { scope = 'harvest_sync', localLeaseOwner, ...harvestOptions } = options
+  const lease = await acquireHarvestLeases(scope, HARVEST_LEASE_TTL_MS, localLeaseOwner)
   try {
     const report = await runVideoHarvestAndRotation(harvestOptions)
-    scheduleVideoMetricsPersist()
+    if (lease.degraded) {
+      report.degradedKeywords = [...(report.degradedKeywords ?? []), { keyword: 'leaseDegraded', reason: '跨实例租约降级为进程内锁，本轮无跨实例互斥' }]
+    }
     return report
   } finally {
+    scheduleVideoMetricsPersist()
     await releaseHarvestLeases(lease)
   }
 }
 
 interface AutonomousCycleOutcome {
   ok: boolean
+  leaseDegraded?: boolean
   conflict?: boolean
   attempts?: number
   report?: AutonomousHarvestCycleReport
@@ -135,11 +158,11 @@ export async function runAutonomousCycle(options: {
       },
       `[${scope === 'cron' ? 'Cron AI Harvest' : 'AI Harvest'}] Automated autonomous harvest cycle`,
     )
-    if (outcome.ok) scheduleVideoMetricsPersist()
     return outcome.ok
-      ? { ok: true, attempts: outcome.attempts, report: outcome.result.report }
-      : { ok: false, conflict: true, attempts: outcome.attempts }
+      ? { ok: true, attempts: outcome.attempts, report: outcome.result.report, leaseDegraded: lease.degraded }
+      : { ok: false, conflict: true, attempts: outcome.attempts, leaseDegraded: lease.degraded }
   } finally {
+    scheduleVideoMetricsPersist()
     await releaseHarvestLeases(lease)
   }
 }

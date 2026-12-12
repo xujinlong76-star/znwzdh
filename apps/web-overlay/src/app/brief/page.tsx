@@ -242,6 +242,12 @@ function BriefBodySkeleton() {
 async function BriefBody() {
   await connection()
   const brief = await loadBriefTodayCached()
+  // 精选区要给过期源打标（fullscan-1211 ⑨：知乎抓取失败 655 小时的旧缓存
+  // 在精选区无任何过期标识）：热榜源状态与精选同源，缓存读便宜，一并取。
+  const hotlistForPicks = brief ? await loadHotlistCached() : null
+  const staleSourceIds = new Set(
+    (hotlistForPicks?.sources ?? []).filter((s) => s.status === 'stale').map((s) => s.id),
+  )
   if (!brief) {
     // 简报取不到时再看热榜：双双取不到才是降级壳（与迁移前口径一致）。
     const hotlist = await loadHotlistCached()
@@ -276,7 +282,7 @@ async function BriefBody() {
           <span aria-hidden>·</span>
           <span>{brief.date}</span>
           <span aria-hidden>·</span>
-          <span>生成于 {formatClock(brief.generatedAt) ?? ''}</span>
+          <span>生成于 {formatClock(brief.generatedAt) ?? ''}（北京时间）</span>
         </div>
         <p className="text-base leading-relaxed sm:text-lg">{brief.opening}</p>
       </section>
@@ -295,7 +301,14 @@ async function BriefBody() {
               if (!first) return null
               return (
                 <div key={sourceId} className="min-w-0 rounded-xl border bg-card p-4">
-                  <h3 className="mb-2 text-sm font-semibold">{first.sourceName}</h3>
+                  <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                    {first.sourceName}
+                    {staleSourceIds.has(sourceId) ? (
+                      <span className="rounded-full bg-pinned/15 px-1.5 py-0.5 text-[10px] font-medium text-pinned-foreground">
+                        数据已过期
+                      </span>
+                    ) : null}
+                  </h3>
                   <ol className="space-y-0.5">
                     {picks.map((pick) => (
                       <HotRow key={`${sourceId}-${pick.rank}`} item={pick} />

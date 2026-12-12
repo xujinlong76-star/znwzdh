@@ -338,9 +338,11 @@ describe("P1-2 线C 死链提案闭环", () => {
     expect(replIssue.recommendedAction).toBe("redirect_to_alternative");
     expect(replIssue.autoResolvable).toBe(true);
     expect(replIssue.waybackRecoveryUrl).toBeUndefined();
-    // verified 平替理由原样；未验证的必须标注实测档位，不冒充已验证
+    // 探活档位结构化透传（grade 字段），不压进 reason 文案冒充/掩盖档位
     expect(replIssue.suggestedReplacements[0].reason).toBe("同类目");
-    expect(replIssue.suggestedReplacements[1].reason).toContain("未验证");
+    expect(replIssue.suggestedReplacements[0].grade).toBe("verified");
+    expect(replIssue.suggestedReplacements[1].reason).toBe("标签相近");
+    expect(replIssue.suggestedReplacements[1].grade).toBe("unverified");
 
     const archIssue = issues.find((i) => i.siteId === arch.id)!;
     expect(archIssue.recommendedAction).toBe("archive_and_notify");
@@ -581,7 +583,8 @@ describe("P1-2 线C 死链提案闭环", () => {
       expect(res.statusCode, res.payload).toBe(200);
       const summary = res.json().summary;
       expect(summary.totalSites).toBe(0);
-      expect(summary.healthScore).toBe(100);
+      // 空库健康度无意义记 null，不报满分 100 冒充健康
+      expect(summary.healthScore).toBeNull();
       expect(summary.issues).toEqual([]);
       expect(summary.issuesTotal).toBe(0);
       expect(summary.issuesTruncated).toBe(false);

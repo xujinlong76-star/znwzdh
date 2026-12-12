@@ -503,7 +503,7 @@ export function removeFeatureFromMask(
       break
     case 'L3_MICRO': {
       const key = stripFeaturePrefix(normalizedId) as keyof CardElementsMask
-      if (key in cardElements) {
+      if (Object.hasOwn(cardElements, key)) {
         cardElements = { ...cardElements, [key]: false }
       }
       break
@@ -555,9 +555,9 @@ export function restoreFeatureToMask(id: string): TrashItem | null {
   const hiddenFeatures = state.hiddenFeatures.filter((x) => !matchId(x))
 
   let cardElements = state.cardElements
-  if (id.startsWith('micro:') || rawStripped in cardElements) {
+  if (id.startsWith('micro:') || Object.hasOwn(cardElements, rawStripped)) {
     const key = rawStripped as keyof CardElementsMask
-    if (key in cardElements) {
+    if (Object.hasOwn(cardElements, key)) {
       cardElements = { ...cardElements, [key]: true }
     }
   }
@@ -716,7 +716,7 @@ export function syncHiddenCategoriesFromDIY(
   for (const rawId of diyHiddenCategoryIds) {
     const normId = normalizeFeatureId(rawId, 'L2_CATEGORY')
     if (!currentSet.has(normId)) {
-      const humanTitle = categoryTitleMap?.[rawId] || rawId
+      const humanTitle = (categoryTitleMap && Object.hasOwn(categoryTitleMap, rawId) ? categoryTitleMap[rawId] : undefined) || rawId
       nextTrash = [
         {
           id: normId,

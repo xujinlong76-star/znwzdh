@@ -9,6 +9,13 @@
  *    和回收站（trash）保持双向兼容，原始站点库 Catalog 始终只读不可变。
  */
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export type WorkspaceBreakpointKey = 'lg' | 'md' | 'sm'
 export type ActiveDragLayer = 'none' | 'block' | 'card' | 'resize' | 'marquee'
 type LayoutBlockType = 'category' | 'search' | 'dock' | 'hotlist' | 'custom_group' | 'widget'
@@ -344,7 +351,7 @@ export function sanitizeInlineCustomSites(raw: unknown): Record<string, InlineCu
     if (typeof val.desc === 'string' && val.desc.trim()) {
       meta.desc = val.desc.trim().slice(0, 300)
     }
-    out[cleanId] = meta
+    setOwnRecordValue(out, cleanId, meta)
     count += 1
   }
   return count > 0 ? out : undefined
@@ -567,22 +574,22 @@ function buildBlockOverridesFromPhase1(
       if (Array.isArray(v.hiddenSiteIds)) {
         item.hiddenSiteIds = v.hiddenSiteIds.filter((s): s is string => typeof s === 'string' && s.length > 0)
       }
-      if (Object.keys(item).length > 0) out[k] = item
+      if (Object.keys(item).length > 0) setOwnRecordValue(out, k, item)
     }
   }
   for (const [catId, order] of Object.entries(legacy.siteOrderByCategory || {})) {
     if (!Array.isArray(order) || order.length === 0) continue
-    out[catId] = { ...(out[catId] || {}), siteOrder: [...order] }
+    setOwnRecordValue(out, catId, { ...(Object.hasOwn(out, catId) ? out[catId] : {}), siteOrder: [...order] })
   }
   for (const [catId, order] of Object.entries(legacy.customSiteOrders || {})) {
     if (!Array.isArray(order) || order.length === 0) continue
-    if (!out[catId]?.siteOrder) {
-      out[catId] = { ...(out[catId] || {}), siteOrder: [...order] }
+    if (!(Object.hasOwn(out, catId) && out[catId]?.siteOrder)) {
+      setOwnRecordValue(out, catId, { ...(Object.hasOwn(out, catId) ? out[catId] : {}), siteOrder: [...order] })
     }
   }
   for (const [catId, pinned] of Object.entries(legacy.pinnedSiteIdsByCategory || {})) {
     if (!Array.isArray(pinned) || pinned.length === 0) continue
-    out[catId] = { ...(out[catId] || {}), pinnedSiteIds: [...pinned] }
+    setOwnRecordValue(out, catId, { ...(Object.hasOwn(out, catId) ? out[catId] : {}), pinnedSiteIds: [...pinned] })
   }
   if (Array.isArray(legacy.hiddenSites) && legacy.hiddenSites.length > 0) {
     const cleanHidden = legacy.hiddenSites.filter((s): s is string => typeof s === 'string' && s.length > 0)
@@ -740,7 +747,7 @@ export function migrateLayoutToV2(
   for (const id of orderedIds) {
     const type: LayoutBlockType = customIdSet.has(id) ? 'custom_group' : 'category'
     const bounds = defaultBoundsForBlockType(type)
-    const legacyOverride = legacyPhase1.blockOverrides?.[id]
+    const legacyOverride = legacyPhase1.blockOverrides && Object.hasOwn(legacyPhase1.blockOverrides, id) ? legacyPhase1.blockOverrides[id] : undefined
     const w = clampInt(legacyOverride?.colSpan, bounds.minW, 12, 12)
     const h = collapsedSet.has(id) ? 2 : clampInt(legacyOverride?.rowSpan ? legacyOverride.rowSpan * 4 : undefined, bounds.minH, 60, bounds.h)
     const block: LayoutBlock = {
@@ -1338,6 +1345,42 @@ export function computeAutoRowsForHeight(
  * Phase 3：Bento 异形卡（1x1 / 2x1 / 2x2）、微型文件夹与批处理纯状态操作引擎
  * ============================================================================ */
 
+export interface SynthesizedInlineSite {
+  id: string
+  title: string
+  href: string
+  icon?: string
+  description?: string
+}
+
+/**
+ * 兜底合成展开（纯函数）：布局包引用了 inlineCustomSites 且本分类未含该站点时，
+ * 合成站点条目并追加到展示 ID 列表。hasOwn+字符串校验防原型键
+ * （constructor/toString 等）合成 title/href 全 undefined 的幻影卡片。
+ */
+export function expandInlineSiteIds(
+  knownSiteIds: ReadonlySet<string>,
+  displayedIds: readonly string[],
+  override: BlockContentConfig | undefined,
+  inlineMap: Record<string, InlineCustomSiteMeta> | undefined,
+): { allIds: string[]; synthesized: SynthesizedInlineSite[] } {
+  const allIds = [...displayedIds]
+  const synthesized: SynthesizedInlineSite[] = []
+  if (inlineMap && override?.itemOrder) {
+    for (const n of override.itemOrder) {
+      const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
+      for (const sid of ids) {
+        const meta = Object.hasOwn(inlineMap, sid) ? inlineMap[sid] : undefined
+        if (!knownSiteIds.has(sid) && meta && typeof meta.title === 'string' && typeof meta.url === 'string') {
+          synthesized.push({ id: sid, title: meta.title, href: meta.url, icon: meta.icon, description: meta.desc })
+          if (!allIds.includes(sid)) allIds.push(sid)
+        }
+      }
+    }
+  }
+  return { allIds, synthesized }
+}
+
 /** 生成稳定的微型文件夹 ID */
 export function createFolderNodeId(): string {
   const rand = Math.random().toString(36).slice(2, 8)
@@ -1566,11 +1609,11 @@ export function mergeSiteIntoTargetInLayout(
     const srcOverride = layout.blockOverrides[sourceContainerId]
     const srcNodes = resolveBlockItemNodes(srcOverride, sourceDisplayedIds)
     const cleanedSrc = removeSiteIdsFromNodes(srcNodes, new Set([sourceSiteId]))
-    nextOverrides[sourceContainerId] = {
+    setOwnRecordValue(nextOverrides, sourceContainerId, {
       ...(srcOverride || {}),
       itemOrder: cleanedSrc,
       siteOrder: flattenItemNodesToSiteOrder(cleanedSrc),
-    }
+    })
   }
 
   let resolvedFolderId = folderId
@@ -1609,11 +1652,11 @@ export function mergeSiteIntoTargetInLayout(
     }
   }
 
-  nextOverrides[targetContainerId] = {
+  setOwnRecordValue(nextOverrides, targetContainerId, {
     ...(targetOverride || {}),
     itemOrder: nextTargetNodes,
     siteOrder: flattenItemNodesToSiteOrder(nextTargetNodes),
-  }
+  })
 
   return {
     layout: {
@@ -1661,11 +1704,11 @@ export function packSitesToFolderInLayout(
       const srcOverride = layout.blockOverrides[info.containerId]
       const srcNodes = resolveBlockItemNodes(srcOverride, info.displayedIds)
       const cleaned = removeSiteIdsFromNodes(srcNodes, removeSet)
-      nextOverrides[info.containerId] = {
+      setOwnRecordValue(nextOverrides, info.containerId, {
         ...(srcOverride || {}),
         itemOrder: cleaned,
         siteOrder: flattenItemNodesToSiteOrder(cleaned),
-      }
+      })
     }
   }
 
@@ -1704,11 +1747,11 @@ export function packSitesToFolderInLayout(
     nextTargetNodes.unshift(folderNode)
   }
 
-  nextOverrides[params.targetContainerId] = {
+  setOwnRecordValue(nextOverrides, params.targetContainerId, {
     ...(targetOverride || {}),
     itemOrder: nextTargetNodes,
     siteOrder: flattenItemNodesToSiteOrder(nextTargetNodes),
-  }
+  })
 
   return {
     layout: {
@@ -1956,11 +1999,11 @@ export function moveBatchSitesInLayout(
       const fullSrcDisplayed = mergeSiteOrderWithStored(storedSrcOrder, info.displayedIds)
       const srcNodes = resolveBlockItemNodes(srcOverride, fullSrcDisplayed)
       const cleaned = removeSiteIdsFromNodes(srcNodes, removeSet)
-      nextOverrides[info.containerId] = {
+      setOwnRecordValue(nextOverrides, info.containerId, {
         ...(srcOverride || {}),
         itemOrder: cleaned,
         siteOrder: flattenItemNodesToSiteOrder(cleaned),
-      }
+      })
     }
   }
 
@@ -1991,11 +2034,11 @@ export function moveBatchSitesInLayout(
   })
   cleanedTarget.splice(clampedIdx, 0, ...insertedNodes)
 
-  nextOverrides[params.targetContainerId] = {
+  setOwnRecordValue(nextOverrides, params.targetContainerId, {
     ...(targetOverride || {}),
     itemOrder: cleanedTarget,
     siteOrder: flattenItemNodesToSiteOrder(cleanedTarget),
-  }
+  })
 
   return {
     ...layout,

@@ -27,7 +27,7 @@ vi.mock('@/lib/github', () => ({
   getFileContent: vi.fn(),
   commitFile: vi.fn().mockResolvedValue({ success: true }),
   readStorageFresh: vi.fn(),
-  getStorageVersion: vi.fn().mockResolvedValue(1),
+  getStorageVersionStrict: vi.fn().mockResolvedValue(1),
 }))
 
 /**
@@ -359,5 +359,144 @@ describe('断点 3：轮换上限就是策略上限，满了走替换', () => {
     })
     expect(report.totalReplacedCount).toBe(1)
     expect(mockCommit).toHaveBeenCalled()
+  })
+})
+
+describe('断点 4：非 B 站平台慢不饿死 B 站采集（第 36 轮采集修复）', () => {
+  it('Dailymotion/YouTube 挂起时 B 站结果仍在预算内返回', async () => {
+    mockGetWbiMixinKey.mockResolvedValue('0123456789abcdef0123456789abcdef')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('wbi/search/type')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                code: 0,
+                data: {
+                  result: [
+                    {
+                      bvid: 'BV1fast00001',
+                      title: '快教程 AI 实战',
+                      description: '全新',
+                      pic: '',
+                      play: 120000,
+                      like: 5000,
+                      video_review: 300,
+                      favorites: 1000,
+                      duration: '10:00',
+                      pubdate: Math.floor(Date.now() / 1000) - 86400,
+                      aid: 123,
+                      author: '新UP',
+                    },
+                  ],
+                },
+              }),
+          })
+        }
+        // 非 B 站平台全部挂起 30 秒（模拟超时烧预算）
+        return new Promise((resolve) => setTimeout(() => resolve({ ok: false, status: 504, json: () => Promise.resolve({}) }), 30_000))
+      }),
+    )
+
+    const failures: Array<{ keyword: string; reason: string }> = []
+    const t0 = Date.now()
+    const results = await harvestVideosForTopic(['AI'], {
+      platforms: ['bilibili', 'dailymotion', 'youtube'],
+      totalBudgetMs: 3_000,
+      failures,
+    })
+    const elapsed = Date.now() - t0
+
+    expect(results.some((r) => r.href.includes('BV1fast00001'))).toBe(true)
+    // 旧实现先 await 非 B 站再跑 B 站：挂起 30s 会把总耗时拖到 30s+ 且 B 站被 deadline 挡下
+    expect(elapsed).toBeLessThan(15_000)
+  }, 60_000)
+})
+
+describe('断点 5：B 站 -352 时刷新 wbi 密钥重试一次', () => {
+  it('首次 -352 后 forceRefresh 换钥重试成功采到', async () => {
+    mockGetWbiMixinKey
+      .mockResolvedValueOnce('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+      .mockResolvedValue('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')
+    let searchCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('wbi/search/type')) {
+          searchCalls++
+          if (searchCalls === 1) {
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({ code: -352, message: '风控校验失败' }) })
+          }
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                code: 0,
+                data: {
+                  result: [
+                    {
+                      bvid: 'BV1retry0001',
+                      title: '重试教程 AI 实战',
+                      description: '全新',
+                      pic: '',
+                      play: 120000,
+                      like: 5000,
+                      video_review: 300,
+                      favorites: 1000,
+                      duration: '10:00',
+                      pubdate: Math.floor(Date.now() / 1000) - 86400,
+                      aid: 123,
+                      author: '新UP',
+                    },
+                  ],
+                },
+              }),
+          })
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      }),
+    )
+
+    const failures: Array<{ keyword: string; reason: string }> = []
+    const results = await harvestVideosForTopic(['AI'], { platforms: ['bilibili'], failures })
+
+    expect(results.some((r) => r.href.includes('BV1retry0001'))).toBe(true)
+    expect(mockGetWbiMixinKey).toHaveBeenCalledWith(expect.objectContaining({ forceRefresh: true }))
+  })
+})
+
+describe('断点 6：指定 categoryId 时 totalCheckedCategories 只数实际处理分类', () => {
+  it('两分类数据只跑一个时报告为 1', async () => {
+    mockGetWbiMixinKey.mockResolvedValue('0123456789abcdef0123456789abcdef')
+    const cat = (id: string) => ({
+      id,
+      title: `分类 ${id}`,
+      enabled: true,
+      items: [],
+      subCategories: [],
+      harvestPolicy: { enabled: true, keywords: ['AI'], maxItems: 5, minDurationSec: 180, autoReplaceOutdated: true },
+    })
+    const data: NavigationData = { navigationItems: [cat('cat_one'), cat('cat_two')] }
+    vi.mocked(readStorageFresh).mockResolvedValue(data)
+    vi.mocked(getFileContent).mockResolvedValue(data)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('wbi/search/type')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ code: 0, data: { result: [] } }) })
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      }),
+    )
+
+    const report = await runVideoHarvestAndRotation({
+      dryRun: true,
+      categoryId: 'cat_one',
+      platforms: ['bilibili'],
+    })
+    expect(report.totalCheckedCategories).toBe(1)
+    expect(report.categorySummaries).toHaveLength(1)
   })
 })

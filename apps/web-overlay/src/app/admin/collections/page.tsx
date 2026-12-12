@@ -299,7 +299,7 @@ export default function AdminCollectionsPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium truncate">{c.title}</span>
                       <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0">
-                        {KIND_LABELS[c.kind] ?? c.kind}
+                        {(Object.hasOwn(KIND_LABELS, c.kind) ? KIND_LABELS[c.kind] : undefined) ?? c.kind}
                       </Badge>
                     </div>
                     <div className="text-xs text-muted-foreground truncate mt-0.5">

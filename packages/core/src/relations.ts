@@ -144,7 +144,7 @@ export function normalizeSiteRelation(raw: Partial<SiteRelation>): SiteRelation 
   if (!targetTitle || !targetUrl) return null;
 
   let relationType: SiteRelationType = "related";
-  if (raw.relationType && raw.relationType in CONTROLLED_RELATION_TYPES) {
+  if (raw.relationType && Object.hasOwn(CONTROLLED_RELATION_TYPES, raw.relationType)) {
     relationType = raw.relationType as SiteRelationType;
   }
 

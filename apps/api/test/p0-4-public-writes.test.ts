@@ -124,26 +124,37 @@ describe("POST /api/workspaces 配额与单包上限", () => {
 
     // 预设空间仍然可见，且自定义空间没有多写一条
     const list = await app.inject({ method: "GET", url: "/api/workspaces", headers: H });
-    expect(list.json().items).toHaveLength(22);
+    // C2-F6 后预设只剩个人空间 1 个：1 + 20 自定义 = 21
+    expect(list.json().items).toHaveLength(21);
   });
 
   it("成员名册超过 512KB → 413（写前检查，不落库）", async () => {
     const identity = "blob-user";
+    // C2-F6：个人空间不支持成员管理，名册上限走团队空间共享名册真实路径
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: { "x-anon-id": identity },
+      payload: { name: "名册上限团队", type: "team" },
+    });
+    expect(created.statusCode, created.payload).toBe(201);
+    const wsId = (created.json() as { workspace: { id: string } }).workspace.id;
+    await ctx.repo.createUserWithPassword("blob-member", "blob-member@example.com", "BlobMember!234");
     const huge = Array.from({ length: 6000 }, (_, i) => ({
       userId: `usr-${i}`,
       username: `member-${i}-${"x".repeat(40)}`,
       role: "member",
       joinedAt: 1,
     }));
-    await ctx.repo.saveWorkspaceBlob(`ws_members:${identity}:ws-personal`, JSON.stringify(huge));
+    await ctx.repo.saveWorkspaceBlob(`ws_members:shared:${wsId}`, JSON.stringify(huge));
     const res = await app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-personal/members",
+      url: `/api/workspaces/${wsId}/members`,
       headers: { "x-anon-id": identity },
-      payload: { username: "new-member", role: "member" },
+      payload: { username: "blob-member", role: "member" },
     });
-    expect(res.statusCode).toBe(413);
-    const stored = await ctx.repo.getWorkspaceBlob(`ws_members:${identity}:ws-personal`);
+    expect(res.statusCode, res.payload).toBe(413);
+    const stored = await ctx.repo.getWorkspaceBlob(`ws_members:shared:${wsId}`);
     // 未写入：存储里的名册仍是原来的 6000 条
     expect(JSON.parse(stored!.payload)).toHaveLength(6000);
   });

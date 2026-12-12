@@ -79,15 +79,27 @@ export async function raceSignInTimeout<T>(
   }
 }
 
-/** 邮箱/用户名 + 密码登录（对应原 signIn('credentials', ...)） */
+/** 邮箱 + 密码登录（对应原 signIn('credentials', ...)）。
+ * 后端只支持邮箱登录（fullscan-1211 F3）：输入无 @ 时只认管理员用户名
+ * admin → admin@navhub.local，其余用户名直接给可读错误指路邮箱，
+ * 不再把用户名原样塞给 signIn.email 换回一句 Invalid email。 */
 export async function signInWithPassword(input: {
   identifier: string
   password: string
 }): Promise<AuthAttemptResult> {
+  const identifier = input.identifier.trim()
+  const email = identifier.includes('@')
+    ? identifier.toLowerCase()
+    : identifier.toLowerCase() === 'admin'
+      ? 'admin@navhub.local'
+      : null
+  if (!email) {
+    return { ok: false, error: '请使用注册邮箱登录（管理员账号填 admin@navhub.local）', status: 400 }
+  }
   try {
     const res = await raceSignInTimeout(
       authClient.signIn.email({
-        email: input.identifier,
+        email,
         password: input.password,
       }),
     )
@@ -101,6 +113,39 @@ export async function signInWithPassword(input: {
     // 网络层异常：status=0 让 signin-failure 归到「无法连接登录服务」
     return { ok: false, error: null, status: 0 }
   }
+}
+
+/**
+ * 登录态修改密码（fullscan-1211 F6 入口 + C2-F9 改道）：走站内
+ * POST /api/me/password（验当前密码 + 版本递增 + 投影同步同事务），
+ * 不走 better-auth 原生 change-password——原生端点只改 account.password，
+ * 后续投影同步会把旧密码写回（已停用）。版本递增使全部旧会话失效，
+ * 成功后用新密码重新登录刷新当前会话；重登失败时密码已改、请手动登录。
+ */
+export async function changePassword(input: {
+  email: string
+  currentPassword: string
+  newPassword: string
+}): Promise<AuthAttemptResult> {
+  let res: Response
+  try {
+    res = await fetch('/api/me/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: input.currentPassword, newPassword: input.newPassword }),
+    })
+  } catch {
+    return { ok: false, error: null, status: 0 }
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => { /* 错误体非 JSON 时用默认文案 */ return null })) as { message?: string } | null
+    return { ok: false, error: data?.message ?? '修改密码失败', status: res.status }
+  }
+  const relogin = await signInWithPassword({ identifier: input.email, password: input.newPassword })
+  if (!relogin.ok) {
+    return { ok: false, error: '密码已修改，但自动重新登录失败，请用新密码手动登录', status: relogin.status }
+  }
+  return { ok: true }
 }
 
 /** GitHub OAuth 登录：整页跳转，不返回结果（与 next-auth redirect:true 同构） */

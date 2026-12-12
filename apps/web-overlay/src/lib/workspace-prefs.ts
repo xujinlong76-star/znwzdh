@@ -2,6 +2,13 @@ import { readRaw, writeRaw } from './browser-storage'
 /**
  * 工作区选中态与默认领域视角记忆（纯浏览器存储 + 自定义同步事件，零重型依赖）。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const ACTIVE_WORKSPACE_STORAGE_KEY = 'navhub_active_ws'
 export const WORKSPACE_VIEW_PREFS_KEY = 'navhub_ws_view_prefs_v1'
 export const ACTIVE_WORKSPACE_CHANGED_EVENT = 'navhub:active-workspace-changed'
@@ -81,7 +88,7 @@ function readPrefsMap(): Record<string, WorkspaceViewFilter> {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const result: Record<string, WorkspaceViewFilter> = {}
     for (const [k, v] of Object.entries(parsed)) {
-      if (isValidViewFilter(v)) result[k] = v
+      if (isValidViewFilter(v)) setOwnRecordValue(result, k, v)
     }
     return result
   } catch {
@@ -119,10 +126,10 @@ export function writeWorkspaceViewFilter(wsId: string, filter: WorkspaceViewFilt
   if (!wsId) return
   const map = readPrefsMap()
   if (filter === null) {
-    if (!(wsId in map)) return
+    if (!Object.hasOwn(map, wsId)) return
     delete map[wsId]
   } else {
-    map[wsId] = filter
+    setOwnRecordValue(map, wsId, filter)
   }
   writePrefsMap(map)
 }
@@ -137,10 +144,10 @@ export function removeWorkspaceViewFilter(wsId: string): void {
 }
 
 /**
- * 判断是否为内置预设工作区 id（个人/团队共享）。
+ * 判断是否为内置预设工作区 id（仅个人空间；团队空间为真实共享的自建空间）。
  * @param wsId 工作区 id
  * @returns 是预设工作区返回 true，否则返回 false
  */
 export function isPresetWorkspaceId(wsId: string): boolean {
-  return wsId === 'ws-personal' || wsId === 'ws-team-shared'
+  return wsId === 'ws-personal'
 }

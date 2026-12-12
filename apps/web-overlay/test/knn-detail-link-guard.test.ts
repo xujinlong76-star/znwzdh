@@ -29,7 +29,7 @@ const REL = 'src/components/site-detail-view.tsx'
 /** KNN 卡片主链：站内详情内链（与同分类区同款） */
 const KNN_DETAIL_LINK = 'href={`/site/${encodeURIComponent(s.id)}`}'
 /** KNN 卡片外链：独立小图标按钮 */
-const KNN_EXTERNAL_LINK = 'aria-label={`访问 ${s.title} 官网`}'
+const KNN_EXTERNAL_LINK = 'ariaLabel={`访问 ${s.title} 官网`}'
 /** 旧写法：整卡一个外站锚点 */
 const KNN_WHOLE_CARD_EXTERNAL =
   '<a href={safeHref(s.url)} target="_blank" rel={externalRel} className="flex items-center gap-3">'
@@ -54,9 +54,12 @@ describe('详情页 KNN 推荐卡：主链进站内详情，外链保留为小�
       expect(src).not.toContain(KNN_WHOLE_CARD_EXTERNAL)
     })
 
-    it(`${name}：详情页仍不上报点击（不重复计数）`, () => {
+    it(`${name}：详情页出站点击上报（A8 访问历史口径，六个出站面同源）`, () => {
       const src = readFileSync(resolve(root, REL), 'utf8')
-      expect(src).not.toContain('reportClick')
+      // A8（f1d92961a）后详情页出站统一上报：内联锚点走 reportVisit，
+      // 普通锚点走 SiteOutboundLink；旧「不上报防重复计数」口径已废。
+      expect(src).toContain('reportClick(id, getIdentity())')
+      expect(src).toContain('<SiteOutboundLink siteId={s.id}')
     })
   }
 })

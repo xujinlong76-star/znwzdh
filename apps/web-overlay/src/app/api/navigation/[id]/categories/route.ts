@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import {
+  isVersionConflict,
+  loadNavigationForWrite,
+  navigationConflictResponse,
+  navigationDegradedResponse,
+  saveNavigation,
+} from '@/lib/navigation-write'
 import type { NavigationData } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -25,7 +32,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Category ID is required' }, { status: 400 })
     }
 
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
 
     const navigation = data.navigationItems.find(nav => nav.id === id)
     if (!navigation) {
@@ -51,15 +60,11 @@ export async function DELETE(
       return nav
     })
 
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify({ navigationItems: updatedNavigations }, null, 2),
-      `Delete category: ${categoryId}`,
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation({ navigationItems: updatedNavigations }, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('Delete category error:', error)
     return NextResponse.json({ error: 'Failed to delete category' }, { status: 500 })
   }

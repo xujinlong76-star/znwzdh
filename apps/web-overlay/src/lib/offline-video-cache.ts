@@ -387,6 +387,99 @@ export async function getOfflineCacheStats(): Promise<OfflineCacheStats> {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * 旧双存储迁移（M3，2026-12-11）：播放器对话框曾写独立库
+ * navhub_video_offline_store（仅元数据包），与本库互不可见。
+ * 统一后旧包迁移进本库、旧库整库删除；转换与合并是纯函数，单测覆盖。
+ * ------------------------------------------------------------------ */
+
+export interface LegacyOfflinePackage {
+  videoId: string
+  title?: string
+  downloadedAt?: number
+  author?: string
+  durationSec?: number
+}
+
+/** 旧元数据包 → 统一离线条目：href 指回站内播放器，列表可直接播放 */
+export function legacyPackageToOfflineItem(pkg: LegacyOfflinePackage): NavigationSubItem {
+  return {
+    id: pkg.videoId,
+    title: pkg.title?.trim() ? pkg.title.trim() : '离线清单视频',
+    href: `/videos/player?id=${encodeURIComponent(pkg.videoId)}`,
+    ...(pkg.author ? { description: pkg.author } : {}),
+  }
+}
+
+/** 合并迁移条目：同 id 以既有完整条目为准，不覆盖 */
+export function mergeOfflineItems(
+  existing: NavigationSubItem[],
+  migrated: NavigationSubItem[],
+): NavigationSubItem[] {
+  const seen = new Set(existing.map((i) => i.id))
+  return [...existing, ...migrated.filter((i) => !seen.has(i.id))]
+}
+
+const LEGACY_DB_NAME = 'navhub_video_offline_store'
+
+/**
+ * 把旧双存储的元数据包迁进统一离线库并删除旧库。幂等：旧库不存在
+ * 或已迁移过时直接返回 0。任何一步失败都静默放弃（下次打开再试），
+ * 绝不因迁移失败弄丢既有清单。
+ */
+export async function migrateLegacyOfflinePackages(): Promise<number> {
+  const idb = getIndexedDB()
+  if (!idb) return 0
+  try {
+    const packages = await new Promise<LegacyOfflinePackage[]>((resolve) => {
+      const request = idb.open(LEGACY_DB_NAME, 1)
+      request.onupgradeneeded = () => {
+        // 旧库不存在时 open 会新建空库：标记无包，稍后整库删除
+        request.transaction?.abort()
+      }
+      request.onsuccess = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains('packages')) {
+          db.close()
+          resolve([])
+          return
+        }
+        const tx = db.transaction('packages', 'readonly')
+        const getAll = tx.objectStore('packages').getAll()
+        getAll.onsuccess = () => {
+          db.close()
+          resolve((getAll.result ?? []) as LegacyOfflinePackage[])
+        }
+        getAll.onerror = () => {
+          db.close()
+          resolve([])
+        }
+      }
+      request.onerror = () => resolve([])
+      request.onblocked = () => resolve([])
+    })
+
+    if (packages.length > 0) {
+      const existing = await listOfflineVideos()
+      const merged = mergeOfflineItems(existing, packages.map(legacyPackageToOfflineItem))
+      const existingIds = new Set(existing.map((i) => i.id))
+      for (const item of merged) {
+        if (!existingIds.has(item.id)) await saveOfflineVideo(item)
+      }
+    }
+
+    await new Promise<void>((resolve) => {
+      const del = idb.deleteDatabase(LEGACY_DB_NAME)
+      del.onsuccess = () => resolve()
+      del.onerror = () => resolve()
+      del.onblocked = () => resolve()
+    })
+    return packages.length
+  } catch {
+    return 0
+  }
+}
+
 /**
  * Clears all cached offline videos and metadata.
  */

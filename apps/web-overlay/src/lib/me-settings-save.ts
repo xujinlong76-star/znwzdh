@@ -38,6 +38,13 @@ interface SettingsSaveResult {
  * 此时若本机在匿名期存过设置，就必须先上云，
  * 否则云端默认值会把本机设置静默冲掉，界面上「登录后同步到云端」的承诺也落空。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function shouldUploadLocalSettingsFirst(
   cloud: Pick<UserSettingsModel, 'updatedAt'>,
   local: Pick<UserSettingsModel, 'updatedAt'>,
@@ -67,7 +74,7 @@ interface SettingsHydration {
 function settingsContentEquals(a: UserSettingsModel, b: UserSettingsModel): boolean {
   const strip = (s: UserSettingsModel): Record<string, unknown> => {
     const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(s)) if (k !== 'updatedAt') out[k] = v
+    for (const [k, v] of Object.entries(s)) if (k !== 'updatedAt') setOwnRecordValue(out, k, v)
     return out
   }
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b))

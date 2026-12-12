@@ -92,7 +92,7 @@ export function DashboardSlowRoutes({ routes }: DashboardSlowRoutesProps) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground shrink-0"
+                  className="min-h-11 min-w-11 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity text-muted-foreground hover:text-foreground shrink-0"
                   aria-label={`${r.route} - 复制路由路径`}
                   onClick={() => handleCopy(r.route)}
                 >
@@ -127,10 +127,14 @@ export function DashboardSlowRoutes({ routes }: DashboardSlowRoutesProps) {
             </div>
           )
         })
+      ) : routes === undefined ? (
+        <div className="px-4 py-6 text-center text-xs text-muted-foreground space-y-1">
+          <p>慢路由数据加载中…</p>
+        </div>
       ) : (
         <div className="px-4 py-6 text-center text-xs text-muted-foreground space-y-1">
           <p>暂无异常慢请求采样</p>
-          <p className="text-[11px] text-muted-foreground">接口延迟全部在基线以内（P95 &lt; 50ms）</p>
+          <p className="text-[11px] text-muted-foreground">暂无平均耗时 ≥5ms 的路由（慢路由榜按逐路由均值筛选）</p>
         </div>
       )}
     </div>

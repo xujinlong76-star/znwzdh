@@ -8,6 +8,7 @@ import { fetchCategories, fetchCategoryCounts, type HubCategoryLite } from '@/li
 import { searchSites } from '@/lib/navhub-api/search';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { categoryHref } from '@/lib/seo/category-url'
 import { SiteFavicon } from '@/components/site-favicon'
 
@@ -311,13 +312,7 @@ export function CustomCategoryWidget({ config }: { config?: Record<string, any> 
           </div>
         ) : (
           sites.items.map((site) => (
-            <a
-              key={site.id}
-              href={safeHref(site.url)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-start gap-2.5 p-2 rounded-xl bg-muted/20 hover:bg-muted/50 border border-border/40 hover:border-primary/40 transition-all group"
-            >
+            <SiteOutboundLink key={site.id} siteId={site.id} title={site.title} href={safeHref(site.url)} className="flex items-start gap-2.5 p-2 rounded-xl bg-muted/20 hover:bg-muted/50 border border-border/40 hover:border-primary/40 transition-all group" rel="noopener noreferrer">
               <div className="w-7 h-7 rounded-lg bg-background border border-border/60 flex items-center justify-center p-1 shrink-0 group-hover:scale-105 transition-transform overflow-hidden">
                 <SiteFavicon
                   title={site.title}
@@ -335,7 +330,7 @@ export function CustomCategoryWidget({ config }: { config?: Record<string, any> 
                   {trimText(site.description) || '中枢未填写简介'}
                 </p>
               </div>
-            </a>
+            </SiteOutboundLink>
           ))
         )}
       </div>

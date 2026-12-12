@@ -124,6 +124,8 @@ export async function handleDramaRankingsRefresh(
   try {
     const next = buildRankingsSnapshot(prev, parsed, now, dateModified, errors);
     await ctx.repo.setSystemState(DRAMA_RANKINGS_SNAPSHOT_KEY, next);
+    // 链式刷新统一快照：不等同 tick 的偶然顺序（F3）
+    await ctx.repo.enqueueJobIfAbsent("drama_unified_refresh", {}).catch(() => { /* 链式刷新入队失败不阻断本任务：统一快照下个 tick 自愈 */ return null; });
     if (!allOk) {
       summary = {
         ...summary,

@@ -194,7 +194,7 @@ export function HomeDIYOutlineDialog({
     if (!searchQuery.trim()) return allCategoryIds
     const q = searchQuery.trim().toLowerCase()
     return allCategoryIds.filter((id) => {
-      const title = categoryTitleMap[id] || id
+      const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
       return title.toLowerCase().includes(q) || id.toLowerCase().includes(q)
     })
   }, [allCategoryIds, categoryTitleMap, searchQuery])
@@ -212,7 +212,7 @@ export function HomeDIYOutlineDialog({
     if (type === 'tech') {
       const techPattern = /前端|后端|运维|安全|开发|云|架构|Dev|Database|AI/i
       const toHide = allCategoryIds.filter((id) => {
-        const title = categoryTitleMap[id] || id
+        const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
         return !techPattern.test(title)
       })
       setHiddenCategories(toHide)
@@ -223,7 +223,7 @@ export function HomeDIYOutlineDialog({
     } else if (type === 'ai') {
       const aiPattern = /AI|智能|设计|创意|模型|Prompt|生成/i
       const toHide = allCategoryIds.filter((id) => {
-        const title = categoryTitleMap[id] || id
+        const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
         return !aiPattern.test(title)
       })
       setHiddenCategories(toHide)
@@ -240,7 +240,7 @@ export function HomeDIYOutlineDialog({
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' })
       onOpenChange(false)
-      toast({ title: `已定位至分类: ${categoryTitleMap[id] || id}` })
+      toast({ title: `已定位至分类: ${(Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id}` })
     }
   }
 
@@ -480,7 +480,7 @@ export function HomeDIYOutlineDialog({
                 </div>
               )}
               {filteredCategoryIds.map((id, index) => {
-                const title = categoryTitleMap[id] || id
+                const title = (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id
                 const isPinned = pinnedCategoryIds.includes(id)
                 const isHidden = hiddenCategoryIds.includes(id) || isCategoryHidden(id)
                 const isCollapsed = collapsedCategoryIds.includes(id)
@@ -768,7 +768,7 @@ export function HomeDIYOutlineDialog({
               </div>
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                 {allCategoryIds.map((catId) => {
-                  const catTitle = categoryTitleMap[catId] || catId
+                  const catTitle = (Object.hasOwn(categoryTitleMap, catId) ? categoryTitleMap[catId] : undefined) || catId
                   const catHidden = hiddenCategoryIds.includes(catId) || isCategoryHidden(catId)
                   const catObj = categories.find((c) => c.id === catId)
                   const subCats = Array.isArray(catObj?.subCategories) ? catObj.subCategories : []
@@ -999,11 +999,11 @@ export function HomeDIYOutlineDialog({
                   </div>
                 ))}
                 {trashBin.map((item) => {
-                  const badge = LEVEL_BADGE_META[item.level] || LEVEL_BADGE_META.L1_MODULE
+                  const badge = (Object.hasOwn(LEVEL_BADGE_META, item.level) ? LEVEL_BADGE_META[item.level] : undefined) || LEVEL_BADGE_META.L1_MODULE
                   // 把旧版 `所属分类 (reg-xxx)` 中的原始 slug 翻译为人类可读分类名
                   const prettyParent = item.parentTitle
                     ? item.parentTitle.replace(/所属分类\s*\(([^)]+)\)/, (_, slug: string) => {
-                        const readable = categoryTitleMap[slug.trim()]
+                        const readable = Object.hasOwn(categoryTitleMap, slug.trim()) ? categoryTitleMap[slug.trim()] : undefined
                         return readable ? `所属分类：${readable}` : `所属分类：${slug.trim()}`
                       })
                     : undefined

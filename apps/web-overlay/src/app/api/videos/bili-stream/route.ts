@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { apiErrorResponse } from '@/lib/api-error'
 import { ensureHttpsUrl, isAllowedBilivideoStreamHost } from '@/lib/video-bilibili-hd-parser'
 import {
   clampRangeHeader,
@@ -311,10 +312,9 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
 
     return new NextResponse(stream, { status: upstreamRes.status, headers: responseHeaders })
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : '视频流代理连接失败' },
-      { status: 502 }
-    )
+    // D-08/R30：上游异常消息只进日志，客户端拿固定文案 + requestId
+    console.error('视频流代理连接失败:', err)
+    return apiErrorResponse(502, 'UPSTREAM_UNAVAILABLE', '视频流代理连接失败')
   } finally {
     if (!handedOff) STREAM_BUDGET.release()
     if (!handedOff) GLOBAL_STREAM_BUDGET.release()

@@ -34,6 +34,7 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Clapperboard, Flame, Play } from 'lucide-react'
 import { collectDramaSites, countCategorySites, type DramaPoster, type DramaSite } from '@/lib/drama-sites'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { WatchlistAddButton } from '@/components/watchlist-add-button'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import {
@@ -295,12 +296,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
               key={s.id}
               className="flex w-36 shrink-0 flex-col rounded-2xl border border-white/10 bg-white/5 p-3 transition-colors hover:bg-white/10 sm:w-44"
             >
-              <a
-                href={safeHref(s.href)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-1 flex-col justify-between"
-              >
+              <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.href)} className="flex flex-1 flex-col justify-between" rel="noopener noreferrer">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/20 text-lg font-bold text-rose-300" aria-hidden>
                   {s.title.slice(0, 1)}
                 </span>
@@ -308,7 +304,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
                   <span className="block truncate text-sm font-semibold" title={s.title}>{s.title}</span>
                   <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-zinc-400">{s.description || '点开直接看'}</span>
                 </span>
-              </a>
+              </SiteOutboundLink>
               <span className="mt-2 block">
                 <WatchlistAddButton platform={{ siteId: s.id, title: s.title, href: s.href }} variant="dark" />
               </span>
@@ -324,10 +320,10 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
             <ol className="mt-3 space-y-2">
               {chart.map((s, i) => (
                 <li key={s.id}>
-                  <a href={safeHref(s.href)} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-2.5 text-sm">
+                  <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.href)} className="group flex items-center gap-2.5 text-sm" rel="noopener noreferrer">
                     <span className={`w-5 shrink-0 text-center font-mono text-base font-bold ${i < 3 ? 'text-rose-500' : 'text-zinc-400'}`}>{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate group-hover:underline" title={s.title}>{s.title}</span>
-                  </a>
+                  </SiteOutboundLink>
                 </li>
               ))}
             </ol>

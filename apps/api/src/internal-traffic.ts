@@ -1,7 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 
 /**
- * 「我方 Web 层的服务端取数」识别 —— 只用于限流豁免，不是鉴权。
+ * 「我方 Web 层的服务端取数」识别 —— 用于限流豁免，并作为 Web 服务端
+ * 只读取数的 read scope 凭据（server.ts 鉴权钩子：有效内部 token 的
+ * GET/HEAD 视同 read，不放大到 write/admin；fullscan-1211 A-01）。
+ * 它不是用户鉴权：不产生用户身份、不挂 owner。
  *
  * 为什么需要（docs/seo/ISR-ROUTES.md 5.9 实测）：中枢的全局按 IP 限流是 300 req/min，
  * 而 web 侧所有 SSR/RSC 取数在部署拓扑上是**同一个出口 IP**。抓取式扫 1126 个收录页

@@ -87,7 +87,7 @@ describe('format-relative-time', () => {
     expect(formatRelativeTime(Number.NaN, now)).toBe('—')
     expect(formatRelativeTime(now + 60_000, now)).toBe('刚刚')
     expect(formatAbsoluteTime(null)).toBe('—')
-    expect(formatAbsoluteTime(now)).toBe(new Date(now).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }))
+    expect(formatAbsoluteTime(now)).toBe(new Date(now).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }) + '（北京时间）')
   })
 })
 

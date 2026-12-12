@@ -16,7 +16,8 @@ interface VideoClipMakerDialogProps {
   onOpenChange: (open: boolean) => void
   videoTitle: string
   currentSec: number
-  durationSec: number
+  /** 视频总时长；未知时不传——滑杆上界按当前播放位置推定，不冒充真实总时长 */
+  durationSec?: number
   transcripts?: VideoTranscriptItem[]
 }
 
@@ -38,8 +39,11 @@ export function VideoClipMakerDialog({
   durationSec,
   transcripts = [],
 }: VideoClipMakerDialogProps) {
+  const knownDuration = durationSec && durationSec > 0 ? durationSec : null
+  // 时长未知：上界只保证能覆盖当前播放点附近区间，不显示为「总时长」
+  const sliderMax = knownDuration ?? Math.max(60, currentSec + 20)
   const [startSec, setStartSec] = useState<number>(() => Math.max(0, currentSec - 10))
-  const [endSec, setEndSec] = useState<number>(() => Math.min(durationSec, currentSec + 20))
+  const [endSec, setEndSec] = useState<number>(() => Math.min(sliderMax, currentSec + 20))
   const [includeSubs, setIncludeSubs] = useState<boolean>(true)
   const [isExporting, setIsExporting] = useState<boolean>(false)
   const [, setDownloadUrl] = useState<string | null>(null)
@@ -102,7 +106,7 @@ export function VideoClipMakerDialog({
               <input aria-label="片段起始时间"
                 type="range"
                 min="0"
-                max={Math.max(1, durationSec)}
+                max={Math.max(1, sliderMax)}
                 step="1"
                 value={startSec}
                 onChange={(e) => setStartSec(Number(e.target.value))}
@@ -118,7 +122,7 @@ export function VideoClipMakerDialog({
               <input aria-label="片段结束时间"
                 type="range"
                 min="0"
-                max={Math.max(1, durationSec)}
+                max={Math.max(1, sliderMax)}
                 step="1"
                 value={endSec}
                 onChange={(e) => setEndSec(Number(e.target.value))}

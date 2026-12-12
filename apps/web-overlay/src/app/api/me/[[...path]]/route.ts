@@ -42,6 +42,14 @@ let sessionCheckFailStreak = 0
 const MAX_BODY_BYTES = 1024 * 1024
 
 /** 服务间调用凭据：鉴权模式下 /api/users/sync 及无签名密钥时的 /api/me 需要 Bearer token */
+/** 恒定时间字符串比较（MAC 校验用，避免逐字节提前退出泄漏前缀信息） */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 function serviceToken(): string | undefined {
   return (
     process.env.NAVHUB_ADMIN_TOKEN ||
@@ -216,7 +224,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
     }
   }
 
-  const headers: Record<string, string> = {
+  let headers: Record<string, string> = {
     accept: 'application/json',
     'x-navhub-user-id': identity,
   }
@@ -227,26 +235,37 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
 
   const secret = hubIdentitySecret()
   if (secret) {
-    Object.assign(headers, await identitySignatureHeaders(secret, identity))
+    headers = { ...headers, ...(await identitySignatureHeaders(secret, identity)) }
     if (path[0] === 'merge' && rawBody) {
       try {
         const parsed = JSON.parse(rawBody) as { anonId?: unknown }
         if (isAnonId(parsed.anonId)) {
           const bound = parseAnonCookie(request.cookies.get(ANON_COOKIE)?.value)
           if (!bound) {
+            // 无绑定 cookie = 本浏览器从未以匿名身份写过服务端数据（绑定
+            // cookie 由 hub 代理在匿名请求时写入），没有可合并的数据：
+            // 按成功无操作返回，不再 401。旧口径让「直接登录的新浏览器」
+            // 每页重复打 merge 并在控制台留一条红色 401（第 36 轮实测）。
             return NextResponse.json(
-              { error: '缺少匿名身份绑定，请先在当前浏览器生成匿名数据后再合并' },
-              { status: 401, headers: { 'cache-control': 'no-store' } },
+              { ok: true, merged: false, reason: 'no_anon_binding' },
+              { headers: { 'cache-control': 'no-store' } },
             )
           }
           const expectedMac = await signIdentity(secret, bound.anonId)
-          if (bound.mac !== expectedMac || bound.anonId !== parsed.anonId) {
+          if (!constantTimeEqual(bound.mac, expectedMac)) {
             return NextResponse.json(
-              { error: '匿名身份与当前浏览器不一致，已拒绝合并' },
+              { error: '匿名身份绑定校验失败，已拒绝合并' },
               { status: 401, headers: { 'cache-control': 'no-store' } },
             )
           }
-          Object.assign(headers, await identitySignatureHeaders(secret, parsed.anonId, 'x-navhub-anon'))
+          // localStorage 的 anonId 与 cookie 绑定的不一致时以 cookie 为准：
+          // cookie 带 MAC 证明所有权，服务端匿名数据挂在 cookie 身份下；
+          // body 里的 id 可能来自被清理/串扰的本地存储，合并它只会 401 死循环。
+          const mergeAnonId = bound.anonId
+          if (mergeAnonId !== parsed.anonId) {
+            rawBody = JSON.stringify({ ...parsed, anonId: mergeAnonId })
+          }
+          headers = { ...headers, ...(await identitySignatureHeaders(secret, mergeAnonId, 'x-navhub-anon')) }
         }
       } catch {
         // body 不是 JSON 时交给中枢返回 400
@@ -256,6 +275,28 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
     const token = serviceToken()
     if (token) {
       headers['authorization'] = 'Bearer ' + token
+    }
+    // 无身份密钥时无法验 MAC（fullscan-1211 F8）：merge 至少要求请求方
+    // 持有该 anonId 的绑定 cookie（证明是同一浏览器生成的匿名身份），
+    // 不能凭空报一个他人 anonId 就合并其匿名数据。
+    if (path[0] === 'merge' && rawBody) {
+      try {
+        const parsed = JSON.parse(rawBody) as { anonId?: unknown }
+        if (isAnonId(parsed.anonId)) {
+          const bound = parseAnonCookie(request.cookies.get(ANON_COOKIE)?.value)
+          if (!bound) {
+            return NextResponse.json(
+              { ok: true, merged: false, reason: 'no_anon_binding' },
+              { headers: { 'cache-control': 'no-store' } },
+            )
+          }
+          if (bound.anonId !== parsed.anonId) {
+            rawBody = JSON.stringify({ ...parsed, anonId: bound.anonId })
+          }
+        }
+      } catch {
+        // body 不是 JSON 时交给中枢返回 400
+      }
     }
   }
 
@@ -318,7 +359,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
 
   // v2 签名带重放守卫：同一签名在 sessions/check 验过一次后不可再用于正向转发，核对后换一套新签名。
     if (secret) {
-      Object.assign(headers, await identitySignatureHeaders(secret, identity))
+      headers = { ...headers, ...(await identitySignatureHeaders(secret, identity)) }
     }
 
   // CSRF 第二道防线（R06 收尾，W3b）：敏感写操作叠加一次性 token。

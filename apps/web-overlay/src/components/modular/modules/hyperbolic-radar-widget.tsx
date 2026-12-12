@@ -8,6 +8,7 @@ import { fetchHyperbolicAlternatives, type HubHyperbolicHit } from '@/lib/navhub
 import { searchSites } from '@/lib/navhub-api/search';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SiteFavicon } from '@/components/site-favicon'
 
 /**
@@ -264,13 +265,7 @@ export function HyperbolicRadarWidget({ config }: { config?: Record<string, any>
               </div>
             </div>
             {state.hits.map((hit) => (
-              <a
-                key={hit.site.id}
-                href={safeHref(hit.site.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 p-2 rounded-xl bg-purple-500/5 border border-purple-500/20 hover:border-purple-500/40 transition-colors group"
-              >
+              <SiteOutboundLink key={hit.site.id} siteId={hit.site.id} title={hit.site.title} href={safeHref(hit.site.url)} className="flex items-center gap-2 p-2 rounded-xl bg-purple-500/5 border border-purple-500/20 hover:border-purple-500/40 transition-colors group" rel="noopener noreferrer">
                 <div className="w-6 h-6 rounded-md bg-background border border-border/60 flex items-center justify-center p-1 shrink-0 overflow-hidden">
                   <SiteFavicon
                     title={hit.site.title}
@@ -296,7 +291,7 @@ export function HyperbolicRadarWidget({ config }: { config?: Record<string, any>
                     <div className="text-[10px] text-muted-foreground">同类目</div>
                   )}
                 </div>
-              </a>
+              </SiteOutboundLink>
             ))}
           </>
         )}

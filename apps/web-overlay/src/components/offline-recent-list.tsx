@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import Link from "next/link"
 import { History, Trash2 } from "lucide-react"
 import { SiteFavicon } from "@/components/site-favicon"
@@ -104,7 +105,7 @@ export function OfflineRecentList({ query = "" }: { query?: string }) {
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {filtered.map((v) => (
           <li key={v.id}>
-            <a href={safeHref(v.href)} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-border/70 glass-surface p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+            <SiteOutboundLink siteId={v.id} title={v.title} href={safeHref(v.href)} className="flex items-center gap-3 rounded-xl border border-border/70 glass-surface p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md" rel="noreferrer">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/50 bg-muted/60 p-1">
                 <SiteFavicon
                   title={v.title}
@@ -117,7 +118,7 @@ export function OfflineRecentList({ query = "" }: { query?: string }) {
                 <span className="block truncate text-sm font-medium">{v.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">{v.href}</span>
               </span>
-            </a>
+            </SiteOutboundLink>
           </li>
         ))}
       </ul>

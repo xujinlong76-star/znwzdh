@@ -59,6 +59,7 @@ import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -83,6 +84,13 @@ const FEEDBACK_STORAGE_KEY = 'navhub.similar.feedback.v1'
 const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
 
 // 读相似结果反馈（顶 / 踩）：解析失败或服务端渲染返回空对象
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function readFeedbackMap(): Record<string, 'up' | 'down'> {
   if (typeof window === 'undefined') return {}
   try {
@@ -115,7 +123,7 @@ function readPinnedMap(): Record<string, boolean> {
     if (!Array.isArray(parsed)) return {}
     const out: Record<string, boolean> = {}
     for (const item of parsed) {
-      if (item && typeof item.id === 'string') out[item.id] = true
+      if (item && typeof item.id === 'string') setOwnRecordValue(out, item.id, true)
     }
     return out
   } catch {
@@ -1561,7 +1569,7 @@ export function SimilarSitesExplorer({
             const decision = item.decision ?? deriveDecisionAttributes(item.site, item.isOpenSource)
             const priceText = pricingTierLabel(decision.pricing)
             const fbVote = feedbackMap[`${targetFeedbackKey}:${item.site.id}`]
-            const isPinned = Boolean(pinnedMap[item.site.id])
+            const isPinned = Boolean(Object.hasOwn(pinnedMap, item.site.id) ? pinnedMap[item.site.id] : undefined)
 
             return (
               <li
@@ -1785,15 +1793,10 @@ export function SimilarSitesExplorer({
 
                     <div className="flex flex-wrap items-center justify-end gap-1">
                       <Button asChild size="sm" variant="default" className="h-7 px-2 text-[11px] gap-1">
-                        <a
-                          href={safeHref(item.site.url)}
-                          target="_blank"
-                          rel={externalRel}
-                          aria-label={`访问 ${item.site.title} 官网`}
-                        >
+                        <SiteOutboundLink siteId={item.site.id} title={item.site.title} href={safeHref(item.site.url)} rel={externalRel} ariaLabel={`访问 ${item.site.title} 官网`}>
                           <span>访问</span>
                           <ExternalLink className="h-3 w-3" />
-                        </a>
+                        </SiteOutboundLink>
                       </Button>
 
                       <button

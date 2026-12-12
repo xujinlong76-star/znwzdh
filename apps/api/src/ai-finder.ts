@@ -565,7 +565,7 @@ const SCENE_META_FALLBACK: SceneMeta = { group: "life", cost: "mixed", level: "s
  * @returns 该场景的元数据（分组/费用/难度/权重）
  */
 export function sceneMetaOf(id: string): SceneMeta {
-  return SCENE_META[id] ?? SCENE_META_FALLBACK;
+  return (Object.hasOwn(SCENE_META, id) ? SCENE_META[id] : undefined) ?? SCENE_META_FALLBACK;
 }
 
 /**

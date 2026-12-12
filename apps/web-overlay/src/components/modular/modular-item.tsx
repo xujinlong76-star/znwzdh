@@ -60,7 +60,7 @@ function ModularItemImpl({
   onShiftPosition,
   onOpenConfig,
 }: ModularItemProps) {
-  const def = WIDGET_REGISTRY[widget.type]
+  const def = Object.hasOwn(WIDGET_REGISTRY, widget.type) ? WIDGET_REGISTRY[widget.type] : undefined
   const [showSizeMenu, setShowSizeMenu] = useState(false)
   const itemRef = useRef<HTMLDivElement>(null)
   const sizeBtnRef = useRef<HTMLButtonElement | null>(null)
@@ -198,7 +198,7 @@ function ModularItemImpl({
     currentRowRef.current = widget.rowSpan || def?.defaultRowSpan || 1
   }, [widget.colSpan, widget.rowSpan, def?.defaultColSpan, def?.defaultRowSpan])
 
-  if (!def || !WIDGET_COMPONENTS[widget.type]) {
+  if (!def || !Object.hasOwn(WIDGET_COMPONENTS, widget.type)) {
     // 模块类型已不存在（多见于导入的旧版 JSON / 注册表改名）。
     // 不能直接 return null：卡片会变成没有删除入口的"僵尸占位"，
     // 用户没有任何办法把它从看板里清掉。这里渲染降级占位卡，
@@ -232,7 +232,8 @@ function ModularItemImpl({
       </div>
     )
   }
-  const LazyWidget = WIDGET_COMPONENTS[widget.type]
+  // 上方降级守卫已保证 hasOwn(WIDGET_COMPONENTS, widget.type)，此处恒有组件
+  const LazyWidget = WIDGET_COMPONENTS[widget.type]!
 
   // 映射跨度到实际高度与网格类名
   const colSpan = widget.colSpan || def.defaultColSpan

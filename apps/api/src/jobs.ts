@@ -47,6 +47,7 @@ import {
   handleDramaUpdateCheck,
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
+  handleDramaUnifiedRefresh,
   handlePluginUrlHealth,
   handleSearchCtrAggregate,
   handleFavoriteAskBackfill,
@@ -78,6 +79,7 @@ export {
   handleDramaUpdateCheck,
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
+  handleDramaUnifiedRefresh,
   handlePluginUrlHealth,
   handleSearchCtrAggregate,
   handlePluginSeedSync,
@@ -246,6 +248,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_calendar_refresh", intervalMs: 86_400_000 },
   // 短剧真榜单：每天拉一次搜短剧热播/热搜/收藏榜，解析存快照（与上条同频）
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
+  // 短剧统一快照：每天把日历+榜单 DB 快照重清洗成 dramas.unified.json 喂 /drama（与上条同频）
+  { kind: "drama_unified_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
   // 采集执行器（P1-2 线A）：每小时 tick 扫到期采集源并消费 URL 队列；
@@ -837,6 +841,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
       await this.runDramaRankingsRefresh(run);
+    });
+    this.taskRegistry.register("drama_unified_refresh", async ({ run }) => {
+      await this.runDramaUnifiedRefresh(run);
     });
     this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
       await runPluginAuditJob(this.ctx.repo, run, payload);
@@ -1877,6 +1884,11 @@ export class JobRunner {
   private async runDramaRankingsRefresh(run?: JobRunHandle): Promise<void> {
     // 与 runDramaCalendarRefresh 同口径：summary 由 handler 内部落库，调用方不消费。
     await handleDramaRankingsRefresh(this.ctx, { run });
+  }
+
+  // 短剧统一快照刷新：委派给 tasks/drama-unified.task.ts，结果由 handler 内部落盘+记事件
+  private async runDramaUnifiedRefresh(run?: JobRunHandle): Promise<void> {
+    await handleDramaUnifiedRefresh(this.ctx, { run });
   }
 
   /**

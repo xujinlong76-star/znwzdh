@@ -103,6 +103,14 @@ export function SessionSync() {
             // 存储不可用：下次仍会重试，合并本身幂等
           }
           window.dispatchEvent(new CustomEvent('navhub_identity_merged', { detail: { identity } }))
+        } else if (!cancelled && merge.status === 401) {
+          // 所有权证明失败（绑定校验不过）：重试不会自愈，记下跳过标记，
+          // 不再每页重复打 merge 留红色 401；匿名数据留在原身份下不丢。
+          try {
+            writeRaw(flag, '1')
+          } catch {
+            // 存储不可用：下次仍会重试
+          }
         }
       } catch {
         // 会话/中枢不可用：保持现状，不覆盖本地身份

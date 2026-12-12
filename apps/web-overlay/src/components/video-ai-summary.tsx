@@ -153,7 +153,7 @@ export function VideoAiSummary({ bvid, title, description, chapters = [], transc
         <div className="space-y-2.5">
           <p className="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-line">{state.data.summary}</p>
           <p className="text-xs text-slate-400">
-            依据：{state.data.sources.map((s) => SOURCE_LABELS[s] || s).join('、')} · {state.data.note}
+            依据：{state.data.sources.map((s) => (Object.hasOwn(SOURCE_LABELS, s) ? SOURCE_LABELS[s] : undefined) || s).join('、')} · {state.data.note}
           </p>
         </div>
       )}

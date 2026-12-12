@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, ExternalLink, Search, Sparkles, MonitorPlay,
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
 import {
   SEARCH_QUERY_MAX_LENGTH,
@@ -124,9 +125,11 @@ function FailedNotice({ q, page, tag, category, facets }: { q: string; page: num
 // 相关替代与对标方案条带：展示与查询目标相关的站点。
 function RelationBand({
   relations,
+  q = '',
   externalRel = 'nofollow noopener noreferrer',
 }: {
   relations: NonNullable<HubSearchResult['relationHits']>
+  q?: string
   externalRel?: string
 }) {
   return (
@@ -163,15 +166,18 @@ function RelationBand({
                 <span className="text-[11px] text-muted-foreground">· {rel.note}</span>
               ) : null}
               {isSafeHttpUrl(site.url) ? (
-                <a
+                <SiteOutboundLink
+                  siteId={site.id}
                   href={safeHref(site.url)}
-                  target="_blank"
+                  title={site.title}
+                  icon={site.iconKey ?? undefined}
                   rel={externalRel}
+                  context={{ query: q }}
                   className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
                   直达
                   <ExternalLink className="h-3 w-3" aria-hidden />
-                </a>
+                </SiteOutboundLink>
               ) : null}
             </li>
           )
@@ -207,7 +213,7 @@ export function ResultRow({
 
   const host = siteHost(site.url)
   const linkable = isSafeHttpUrl(site.url)
-  const channels = Object.keys(hit.contributions ?? {}).filter((channel) => CHANNEL_LABELS[channel])
+  const channels = Object.keys(hit.contributions ?? {}).filter((channel) => Object.hasOwn(CHANNEL_LABELS, channel))
 
   return (
     <li className="rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:border-border hover:bg-muted/30">
@@ -287,15 +293,18 @@ export function ResultRow({
             }}
           />
           {linkable ? (
-            <a
+            <SiteOutboundLink
+              siteId={site.id}
               href={safeHref(site.url)}
-              target="_blank"
+              title={site.title}
+              icon={site.iconKey ?? undefined}
               rel={externalRel}
+              context={{ query: q }}
               className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               直达
               <ExternalLink className="h-3 w-3" aria-hidden />
-            </a>
+            </SiteOutboundLink>
           ) : null}
         </div>
       </div>
@@ -419,7 +428,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             <Link
               href={searchHref({ category: inferredCategory })}
-              className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+              className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
             </Link>
@@ -441,7 +450,7 @@ function EmptyResults({
               <Link
                 key={item}
                 href={searchHref({ q: item, category, facets })}
-                className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
               </Link>
@@ -649,7 +658,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
                 <Highlight text={plugin.name} query={q} />
               </Link>
               <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
-                {PLUGIN_KIND_LABELS[plugin.kind] ?? plugin.kind}
+                {(Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind) ? PLUGIN_KIND_LABELS[plugin.kind] : undefined) ?? plugin.kind}
               </span>
               {plugin.version ? (
                 <span className="text-[11px] text-muted-foreground">v{plugin.version}</span>
@@ -846,6 +855,14 @@ export function SearchResults({
   const semanticOnly =
     hits.length > 0 &&
     hits.every((hit) => {
+      const channels = Object.keys(hit.contributions ?? {})
+      return channels.length > 0 && channels.every((channel) => channel === 'semantic')
+    })
+  // A-07：混合态（部分语义近邻混在关键词命中里）也要在状态行声明——
+  // 逐条虽有「语义命中」徽章，状态行不说，用户会把近邻当匹配项。
+  const hasSemanticNeighbors =
+    !semanticOnly &&
+    hits.some((hit) => {
       const channels = Object.keys(hit.contributions ?? {})
       return channels.length > 0 && channels.every((channel) => channel === 'semantic')
     })
@@ -1104,7 +1121,7 @@ export function SearchResults({
                   {failed
                     ? '检索服务本次没有响应'
                     : hits.length > 0
-                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
+                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : hasSemanticNeighbors ? '（含语义近似结果，已逐条标注）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
                         ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
                         : page > 1
@@ -1167,7 +1184,7 @@ export function SearchResults({
                 <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} facets={facets} />
               ) : null}
 
-              {!failed && relations.length > 0 ? <RelationBand relations={relations} externalRel={externalRel} /> : null}
+              {!failed && relations.length > 0 ? <RelationBand relations={relations} q={q} externalRel={externalRel} /> : null}
 
               {!failed && hits.length > 0 ? (
                 <ul className="space-y-2">

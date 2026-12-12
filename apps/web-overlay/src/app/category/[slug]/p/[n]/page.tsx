@@ -1,10 +1,17 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryPageHasSites, categoryPageOffsetIsReachable } from '@/lib/seo/category-pagination'
+import { parsePageSegment } from '@/lib/seo/page-segment'
 import { loadCategories } from '@/lib/server/categories'
 import { categoryMetaTitle } from '@/lib/seo/site-description'
 import {
@@ -45,18 +52,6 @@ type PageProps = {
   params: Promise<{ slug: string; n: string }>
 }
 
-/**
- * 页码只接受无符号、无前导零的正整数。
- * `/p/01`、`/p/0`、`/p/2%20` 这类形态一律 404：它们和 `/p/1` 是同一内容的
- * 拼写变体，接受就等于自己造重复页。
- */
-function parsePageSegment(raw: string | undefined): number | null {
-  const value = (raw ?? '').trim()
-  if (!/^[1-9][0-9]*$/.test(value)) return null
-  const n = Number.parseInt(value, 10)
-  return Number.isSafeInteger(n) ? n : null
-}
-
 // 解析深分页参数并取数：页码越界、分类不存在或无站点时 404
 async function resolve(ref: string, n: number) {
   const safeRef = safeDecodeParam(ref)
@@ -87,6 +82,7 @@ async function resolve(ref: string, n: number) {
  * 卡片仍用第 1 页 OG 图。
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)
   if (n === null) notFound()
@@ -125,6 +121,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * 数据来自 loadCategoryPage。
  */
 export default async function CategoryPageDetail({ params }: PageProps) {
+
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)
   if (n === null) notFound()

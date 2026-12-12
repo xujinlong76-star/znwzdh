@@ -43,7 +43,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
   /**
    * 标签别名归一化解析 (SKOS Concept Resolver)
    */
-  app.get("/api/tags/resolve", { config: { scope: "public" } }, async (req, reply) => {
+  app.get("/api/tags/resolve", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const query = q.q?.trim();
     if (!query) return badRequest(reply, "缺少查询参数 q");

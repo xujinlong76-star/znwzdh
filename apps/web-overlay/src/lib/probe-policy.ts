@@ -151,6 +151,110 @@ export function classifyCorporateTerminalRedirect(
   };
 }
 
+/**
+ * 停服公告终点（A-15）：产品已死但域名还在，旧入口 301/302 到停服公告页，
+ * 终点 200 只是一纸讣告——openai.com/sora 重定向到 Sora 停服公告即是此例。
+ * 只看状态码会判「存活」，条目长期挂着死产品。终点页出现强停服信号时记
+ * unverified（未证实可用），进连续失败链与治愈提案，由人工确认下架/更新。
+ *
+ * 误杀防线（三条同时收紧）：
+ *   1. 必须真的重定向了（终点 host 或 path 与原站不同；同页新闻提及停服不算）；
+ *   2. 强信号 = 标题/h1 命中停服词，或正文命中 ≥2 个不同停服词；
+ *   3. 单处弱信号（如更新日志里「旧版 API 已下线」）不触发。
+ */
+const SHUTDOWN_PHRASES: readonly string[] = [
+  "shutting down",
+  "shut down",
+  "has been discontinued",
+  "is being discontinued",
+  "discontinuing",
+  "discontinue",
+  "service has ended",
+  "has ended",
+  "no longer available",
+  "end of life",
+  "sunsetting",
+  "停服",
+  "停止服务",
+  "已停止运营",
+  "停止运营",
+  "服务已终止",
+  "已终止服务",
+  "关停",
+  "服务下线",
+];
+
+/**
+ * 线性扫描剔除 <script>/<style> 整块（不用正则：`<script[\s\S]*?</script>`
+ * 在大量未闭合 `<script` 输入上是多项式回溯，CodeQL polynomial-redos）。
+ * 未闭合的开标签整段丢弃到文末（与浏览器把后续当脚本内容的口径一致）。
+ */
+function stripTagBlocks(html: string, tag: string): string {
+  const lower = html.toLowerCase();
+  const open = `<${tag}`;
+  const close = `</${tag}`;
+  let out = "";
+  let i = 0;
+  for (;;) {
+    const start = lower.indexOf(open, i);
+    if (start < 0) return out + html.slice(i);
+    out += html.slice(i, start) + " ";
+    const end = lower.indexOf(close, start + open.length);
+    if (end < 0) return out;
+    const gt = html.indexOf(">", end + close.length);
+    if (gt < 0) return out;
+    i = gt + 1;
+  }
+}
+
+function shutdownTextOf(html: string): { title: string; text: string } {
+  const titleMatch = html.match(/<title[^>]{0,200}>([\s\S]{0,2000}?)<\/title\s*>/i);
+  const h1Match = html.match(/<h1[^>]{0,200}>([\s\S]{0,2000}?)<\/h1\s*>/i);
+  const strip = (s: string) =>
+    stripTagBlocks(stripTagBlocks(s, "script"), "style")
+      .replace(/<[^>]{0,500}>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  return {
+    title: strip(`${titleMatch?.[1] ?? ""} ${h1Match?.[1] ?? ""}`),
+    text: strip(html),
+  };
+}
+
+export function classifyShutdownRedirect(
+  originalUrl: string,
+  finalUrl: string,
+  htmlBody: string | null | undefined,
+  status?: number,
+): ProbeOutcome | null {
+  if (!htmlBody) return null;
+  let redirected = false;
+  try {
+    const from = new URL(originalUrl);
+    const to = new URL(finalUrl);
+    const normPath = (p: string) => p.replace(/\/+$/, "") || "/";
+    redirected =
+      to.hostname.toLowerCase() !== from.hostname.toLowerCase() ||
+      normPath(to.pathname) !== normPath(from.pathname);
+  } catch {
+    return null;
+  }
+  if (!redirected) return null;
+
+  const { title, text } = shutdownTextOf(htmlBody);
+  const titleHits = SHUTDOWN_PHRASES.filter((p) => title.includes(p));
+  const bodyHits = SHUTDOWN_PHRASES.filter((p) => text.includes(p));
+  if (titleHits.length === 0 && bodyHits.length < 2) return null;
+
+  const evidence = [...new Set([...titleHits, ...bodyHits])].slice(0, 3).join("、");
+  return {
+    kind: "unverified",
+    status,
+    reason: `重定向终点疑似停服公告页（命中：${evidence}）：产品可能已停止服务，未证实原站可用，需人工复核下架或更新条目`,
+  };
+}
+
 export interface ProbeErrorContext {
   /** 本次探测实际耗时（毫秒） */
   elapsedMs: number;

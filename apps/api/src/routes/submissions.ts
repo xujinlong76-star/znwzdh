@@ -156,7 +156,7 @@ export function extractVisibleText(html: string, maxLength = 600): string {
             i = semi + 1;
             continue;
           }
-        } else if (HTML_NAMED_ENTITIES[body] !== undefined) {
+        } else if (Object.hasOwn(HTML_NAMED_ENTITIES, body)) {
           out.push(HTML_NAMED_ENTITIES[body]!);
           i = semi + 1;
           continue;
@@ -450,7 +450,14 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
    * 比全局限流（300/min）严格得多：5 次/小时/IP，防垃圾提交。
    * 重复 URL 返回 409（与 create_site 一致的去重语义）。
    */
-  app.post("/api/submissions", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
+  app.post("/api/submissions", { config: { rateLimit: {
+    max: 5,
+    timeWindow: "1 hour",
+    // 分桶键 = 身份 + IP（C2-F3）：trustProxy=false 时全站共用出口 IP 桶，
+    // 一人投稿 5 次即锁死全站投稿；带身份（含匿名 id）复合分桶后互不影响，
+    // 无身份回退纯 IP。匿名 id 可轮换的残余风险由全局限流与人工审核兜底。
+    keyGenerator: (req) => `${requestIdentityOf(req as never) ?? ""}|${req.ip}`,
+  } } }, async (req, reply) => {
     const body = z.object({
       title: z.string().min(1).max(120),
       url: httpUrl(),
@@ -544,7 +551,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const statusMap: Record<string, string | undefined> = {
       pending: "pending", approved: "active", rejected: "archived", all: undefined,
     };
-    if (!(requested in statusMap)) { return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false }; }
+    if (!Object.hasOwn(statusMap, requested)) { return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false }; }
     const siteStatus = statusMap[requested];
     // 精准按 source=submission 过滤，避免全站站点 >200 时投稿被截断
     const sites = await ctx.repo.listSites({
@@ -552,6 +559,14 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       status: siteStatus as never,
       limit: 1000,
     });
+    // A17：审核表分类列此前直出 categoryId（reg-developer-resources 之类），
+    // 管理员看不出是哪个分类。解析为分类标题下发，id 另行保留供前端回退。
+    const categoryTitles = new Map<string, string>();
+    try {
+      for (const c of await ctx.repo.listCategories()) categoryTitles.set(c.id, c.title);
+    } catch {
+      // 分类表读不到时回退 id 展示，不阻断审核队列
+    }
     const submissions = sites
       .map((site) => {
         const isPending = site.status === "pending";
@@ -573,8 +588,9 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
             title: site.title,
             url: site.url,
             description: site.description ?? "",
-            category: site.categoryId,
-            subcategory: site.subCategoryId ?? undefined,
+            category: categoryTitles.get(site.categoryId) ?? site.categoryId,
+            categoryId: site.categoryId,
+            subcategory: site.subCategoryId ? (categoryTitles.get(site.subCategoryId) ?? site.subCategoryId) : undefined,
           },
           _status: site.status,
           _label: label,

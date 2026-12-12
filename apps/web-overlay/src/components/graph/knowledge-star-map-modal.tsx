@@ -12,6 +12,9 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import {
   Compass,
   Search,
@@ -35,6 +38,11 @@ import { Input } from '@/registry/new-york/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { copyText } from '@/lib/clipboard'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface KnowledgeStarMapModalProps {
   open: boolean
@@ -49,6 +57,8 @@ type ActiveTab = 'star-map' | 'path-finder' | 'dedup-audit'
  * @param onOpenChange 开关回调
  * @returns 星图弹窗
  */
+
+
 export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapModalProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('star-map')
   const [, setLoading] = useState(false)
@@ -173,10 +183,10 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     categories.forEach((cat, idx) => {
       const angle = (idx / catCount) * 2 * Math.PI - Math.PI / 2
       const r = 160
-      catPositions[cat.id] = {
+      setOwnRecordValue(catPositions, cat.id, {
         x: centerX + Math.cos(angle) * r,
         y: centerY + Math.sin(angle) * r,
-      }
+      })
     })
 
     // 站点围绕对应分类环绕 (R = 260 ~ 300)
@@ -184,20 +194,20 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     const sitesByCategory: Record<string, typeof normalizedNodes> = {}
     sites.forEach((site) => {
       const catKey = site.category || 'default'
-      if (!sitesByCategory[catKey]) sitesByCategory[catKey] = []
+      if (!Array.isArray(sitesByCategory[catKey])) setOwnRecordValue(sitesByCategory, catKey, [])
       sitesByCategory[catKey].push(site)
     })
 
     Object.entries(sitesByCategory).forEach(([catKey, siteList]) => {
-      const catPos = catPositions[catKey] || { x: centerX, y: centerY }
+      const catPos = (Object.hasOwn(catPositions, catKey) ? catPositions[catKey] : undefined) || { x: centerX, y: centerY }
       const sCount = siteList.length
       siteList.forEach((site, sIdx) => {
         const angle = (sIdx / Math.max(sCount, 1)) * 2 * Math.PI
         const dist = 75 + ((sIdx * 23) % 45)
-        sitePositions[site.id] = {
+        setOwnRecordValue(sitePositions, site.id, {
           x: catPos.x + Math.cos(angle) * dist,
           y: catPos.y + Math.sin(angle) * dist,
-        }
+        })
       })
     })
 
@@ -207,17 +217,17 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     tags.forEach((tag, idx) => {
       const angle = (idx / tagCount) * 2 * Math.PI
       const r = 380 + ((idx * 31) % 60)
-      tagPositions[tag.id] = {
+      setOwnRecordValue(tagPositions, tag.id, {
         x: centerX + Math.cos(angle) * r,
         y: centerY + Math.sin(angle) * r,
-      }
+      })
     })
 
     return normalizedNodes.map((node) => {
       let pos = { x: centerX, y: centerY }
-      if (node.type === 'category' && catPositions[node.id]) pos = catPositions[node.id]
-      else if (node.type === 'site' && sitePositions[node.id]) pos = sitePositions[node.id]
-      else if (node.type === 'tag' && tagPositions[node.id]) pos = tagPositions[node.id]
+      if (node.type === 'category' && Object.hasOwn(catPositions, node.id) && catPositions[node.id]) pos = catPositions[node.id]
+      else if (node.type === 'site' && Object.hasOwn(sitePositions, node.id) && sitePositions[node.id]) pos = sitePositions[node.id]
+      else if (node.type === 'tag' && Object.hasOwn(tagPositions, node.id) && tagPositions[node.id]) pos = tagPositions[node.id]
 
       return {
         ...node,
@@ -661,7 +671,15 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                     {selectedNode.url ? (
                       <Button
                         size="sm"
-                        onClick={() => safeWindowOpen(selectedNode.url)}
+                        onClick={() => {
+                          // 服务端节点 id=site_<siteId>（graph 路由构造）；样本节点无收录 id 不上报（F-N5-2）
+                          const opened = safeWindowOpen(selectedNode.url)
+                          if (opened && selectedNode.id.startsWith('site_')) {
+                            const siteId = selectedNode.id.slice(5)
+                            recordOfflineVisit({ id: siteId, title: selectedNode.label ?? '', href: selectedNode.url ?? '' })
+                            reportClick(siteId, getIdentity())
+                          }
+                        }}
                         className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg gap-1.5"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />

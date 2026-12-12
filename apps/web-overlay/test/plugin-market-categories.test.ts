@@ -193,8 +193,9 @@ describe('接线：首页插件精选区（P2-12）', () => {
   const home = overlayFile('src/app/page.tsx')
   const spotlight = overlayFile('src/components/home-plugin-spotlight.tsx')
 
-  it('首页挂精选微胶囊与小窗：取 featured 后传给 NavigationContent -> HomeMicroStrip / PluginSpotlightDialog', () => {
-    const strip = overlayFile('src/components/home-micro-strip.tsx')
+  it('首页挂精选微胶囊与小窗：取 featured 后传给 NavigationContent -> 精选区 / PluginSpotlightDialog', () => {
+    // D-07：home-micro-strip 已删，精选入口由 home-plugin-spotlight 承接
+    const strip = overlayFile('src/components/home-plugin-spotlight.tsx')
     const dialog = overlayFile('src/components/home-windows/plugin-spotlight-dialog.tsx')
     expect(home).toContain("hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)")
     expect(home).toContain('pluginItems={featuredRes ? featuredRes.items : null}')

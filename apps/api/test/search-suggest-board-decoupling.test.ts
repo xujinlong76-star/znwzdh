@@ -83,10 +83,11 @@ describe("建议榜与运维热榜解耦（HTTP 面）", () => {
     expect(body.suggestionsDegraded).toBeUndefined();
     expect(body.suggestions).toContain(ORGANIC);
     expect(body.suggestions).not.toContain(SPAM);
-    expect(body.popular).toContain(ORGANIC);
+    // A-08：popular 排除 suggestions 已展示词；ORGANIC 已在 suggestions 居首，
+    // popular 不再重复。SPAM 两区都不得出现。
+    expect(body.suggestions[0]).toBe(ORGANIC);
+    expect(body.popular).not.toContain(ORGANIC);
     expect(body.popular).not.toContain(SPAM);
-    // 榜首必须是「多人搜过」而不是「某人搜得多」：SPAM 行数（6）远大于 ORGANIC（2）
-    expect(body.popular[0]).toBe(ORGANIC);
   });
 
   it("popular 与 suggestions 一样排除本次查询词（run56 记录的口径不对称）", async () => {
@@ -100,7 +101,8 @@ describe("建议榜与运维热榜解耦（HTTP 面）", () => {
       expect(res.statusCode).toBe(200);
       const body = res.json() as SuggestBody;
       expect(body.suggestions).toEqual([HITWORD]);
-      expect(body.popular).toEqual([HITWORD]);
+      // A-08：popular 排除 suggestions 已展示词
+      expect(body.popular).toEqual([]);
       expect(body.suggestions).not.toContain(PROBE);
       expect(body.popular).not.toContain(PROBE);
     } finally {

@@ -44,11 +44,14 @@ describe('声明式微组件空态（U-38）', () => {
     const src = widget()
     const okIdx = src.indexOf('系统运行正常')
     expect(okIdx).toBeGreaterThan(-1)
-    const readyIdx = src.indexOf('所有核心中枢与数据流完全就绪')
+    const readyIdx = src.indexOf('数据源报告状态正常')
     expect(readyIdx).toBeGreaterThan(-1)
     // 门控必须出现在断言之前：数据长度门控
     const gateIdx = src.lastIndexOf('dataList.length > 0', okIdx)
     expect(gateIdx).toBeGreaterThan(-1)
+    // 且只在数据源明确报告 operational 时断言正常，未知状态显中性态
+    expect(src).toContain("effectiveStatus === 'operational'")
+    expect(src).toContain('状态未知')
     // 空态文案里不得出现该断言
     const emptyStart = src.indexOf('暂无数据')
     const emptyEnd = src.indexOf('配置数据源', emptyStart)

@@ -299,6 +299,7 @@ export function auditZeroResultGaps(
   existingTags: string[] = [],
   existingCategories: Array<{ id: string; title: string; altLabels?: string[] | undefined }> = [],
   minCount = 2,
+  existingSiteTerms: string[] = [],
 ): TaxonomyProposal[] {
   const proposals: TaxonomyProposal[] = [];
   const knownTerms = new Set<string>();
@@ -309,10 +310,34 @@ export function auditZeroResultGaps(
     for (const alt of c.altLabels ?? []) knownTerms.add(alt.trim().toLowerCase());
   }
 
+  // A17 分类治理假阳性：Gemini/ChatGPT/Cursor 库内有站却被列零结果缺口——
+  // 此前只比对标签与类目词，不查站点本身。零结果事件可能是搜索故障期
+  // （如 /sites 令牌事故）留下的历史记录，审计时必须按当前收录复核：
+  // 查询词被任一在库站点标题/域名覆盖（相等、包含或标题分词命中）即不算缺口。
+  const normalizeTerm = (s: string): string => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+  const siteTermSet = new Set<string>();
+  const siteTitleNorms: string[] = [];
+  for (const term of existingSiteTerms) {
+    const norm = normalizeTerm(term);
+    if (!norm) continue;
+    siteTermSet.add(norm);
+    siteTitleNorms.push(norm);
+    for (const token of term.toLowerCase().split(/[\s\p{P}\p{S}]+/u)) {
+      if (token) siteTermSet.add(token);
+    }
+  }
+  const coveredBySite = (q: string): boolean => {
+    const norm = normalizeTerm(q);
+    if (!norm) return false;
+    if (siteTermSet.has(norm) || siteTermSet.has(q.toLowerCase())) return true;
+    return siteTitleNorms.some((title) => title.includes(norm));
+  };
+
   for (const item of zeroQueries) {
     const q = item.query.trim();
     if (!q || q.length < 2 || item.count < minCount) continue;
     if (knownTerms.has(q.toLowerCase())) continue;
+    if (coveredBySite(q)) continue;
 
     // 排除纯数字或无效长串
     if (/^\d+$/.test(q) || q.length > 30) continue;

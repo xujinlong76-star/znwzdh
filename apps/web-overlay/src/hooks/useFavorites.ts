@@ -135,6 +135,13 @@ export interface LocalFavorite {
  * 以前的 `catch { return [] }` 让「存储坏了」和「还没收藏过」看起来一模一样，
  * 紧接着任何一次写入就会把用户的收藏覆盖成一条新记录。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
   if (typeof window === 'undefined') return { items: [], blocked: null }
   let raw: string | null
@@ -497,7 +504,7 @@ export function readRestoreAtOverrides(): Record<string, number> {
     if (!parsed || typeof parsed !== 'object') return {}
     const out: Record<string, number> = {}
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) setOwnRecordValue(out, k, v)
     }
     return out
   } catch {
@@ -522,7 +529,7 @@ function writeRestoreAtOverrides(next: Record<string, number>): void {
 function setRestoreAt(siteIds: string[], at: number): void {
   if (siteIds.length === 0) return
   const next = readRestoreAtOverrides()
-  for (const id of siteIds) next[id] = at
+  for (const id of siteIds) setOwnRecordValue(next, id, at)
   writeRestoreAtOverrides(next)
 }
 
@@ -532,7 +539,7 @@ function clearRestoreAt(siteIds: string[]): void {
   const next = readRestoreAtOverrides()
   let changed = false
   for (const id of siteIds) {
-    if (id in next) {
+    if (Object.hasOwn(next, id)) {
       delete next[id]
       changed = true
     }

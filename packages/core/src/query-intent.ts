@@ -93,7 +93,7 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
   const exactPhrases: string[] = [];
 
   // 1. 精确短语提取: "quoted phrase" 或 “quoted phrase”
-  working = working.replace(/(?:^|\s)["“]([^"”]+)["”](?=\s|$)/g, (_, phrase) => {
+  working = working.replace(/(?:^|\s)["“]([^"”]{1,200})["”](?=\s|$)/g, (_, phrase) => {
     const p = phrase.trim();
     if (p) exactPhrases.push(p);
     return " " + p + " ";

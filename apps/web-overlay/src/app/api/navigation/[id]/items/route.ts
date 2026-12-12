@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import {
+  isVersionConflict,
+  loadNavigationForWrite,
+  navigationConflictResponse,
+  navigationDegradedResponse,
+  saveNavigation,
+} from '@/lib/navigation-write'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -14,7 +21,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
     const item = data.navigationItems.find(item => item.id === id)
 
     if (!item) {
@@ -43,7 +52,9 @@ export async function POST(
     }
 
     const newItem: NavigationSubItem = await request.json()
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
 
     const navigation = data.navigationItems.find(item => item.id === id)
     if (!navigation) {
@@ -60,15 +71,11 @@ export async function POST(
       return item
     })
 
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify({ navigationItems: updatedItems }, null, 2),
-      'Add navigation item',
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation({ navigationItems: updatedItems }, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     return NextResponse.json({ error: 'Failed to add item' }, { status: 500 })
   }
 }
@@ -89,7 +96,9 @@ export async function PUT(
     }
 
     const { index, item }: { index: number, item: NavigationSubItem } = await request.json()
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
 
     const navigation = data.navigationItems.find(nav => nav.id === id)
     if (!navigation) {
@@ -112,15 +121,11 @@ export async function PUT(
       return nav
     })
 
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify({ navigationItems: updatedNavigations }, null, 2),
-      'Update navigation item',
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation({ navigationItems: updatedNavigations }, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     return NextResponse.json({ error: 'Failed to update item' }, { status: 500 })
   }
 }
@@ -141,7 +146,9 @@ export async function DELETE(
     }
 
     const { index } = await request.json()
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
 
     const navigation = data.navigationItems.find(nav => nav.id === id)
     if (!navigation) {
@@ -164,15 +171,11 @@ export async function DELETE(
       return nav
     })
 
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify({ navigationItems: updatedNavigations }, null, 2),
-      'Delete navigation item',
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation({ navigationItems: updatedNavigations }, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     return NextResponse.json({ error: 'Failed to delete item' }, { status: 500 })
   }
 }

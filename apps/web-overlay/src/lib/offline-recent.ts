@@ -33,6 +33,13 @@ export interface RecentVisit {
   count?: number
 }
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const OFFLINE_RECENT_LIMIT = 50
 const DB_NAME = 'navhub-offline'
 const STORE = 'recent-visits'
@@ -84,10 +91,13 @@ export function readVisitStats(): VisitStatsMap {
       const count = record.count
       if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue
       const lastVisitedAt = record.lastVisitedAt
-      stats[siteId] =
+      setOwnRecordValue(
+        stats,
+        siteId,
         typeof lastVisitedAt === 'number' && Number.isFinite(lastVisitedAt)
           ? { count, lastVisitedAt }
-          : { count }
+          : { count },
+      )
     }
     return stats
   } catch {
@@ -109,8 +119,8 @@ export function bumpVisitCount(siteId: string): void {
     } catch {
       stats = {}
     }
-    const prev = stats[siteId]
-    stats[siteId] = { count: (prev?.count ?? 0) + 1, lastVisitedAt: Date.now() }
+    const prev = Object.hasOwn(stats, siteId) ? stats[siteId] : undefined
+    setOwnRecordValue(stats as Record<string, { count: number; lastVisitedAt?: number }>, siteId, { count: (prev?.count ?? 0) + 1, lastVisitedAt: Date.now() })
     writeRaw(VISIT_COUNTS_KEY, JSON.stringify(stats))
     try {
       if (typeof window !== 'undefined') {

@@ -81,7 +81,8 @@ export function buildSlidesFromChapters(chapters: VideoChapter[]): SlideSnapshot
     id: ch.id || `slide-${idx + 1}`,
     pageNumber: idx + 1,
     timestampSec: chapterStartSec(ch),
-    durationSec: ch.duration || 300,
+    // 章节时长未知记 0（消费方只用 timestampSec），不编造 300s
+    durationSec: ch.duration ?? 0,
     title: ch.title,
     pHash: '',
     thumbnailDataUrl: '',

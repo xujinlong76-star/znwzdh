@@ -128,7 +128,7 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   /**
    * 获取单个类目详情
    */
-  app.get("/api/categories/:id", { config: { scope: "public" } }, async (req, reply) => {
+  app.get("/api/categories/:id", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const cat = await ctx.repo.getCategory(id);
     if (!cat) {
@@ -161,7 +161,7 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * （MIN_SITES_FOR_CATEGORY_INDEX）只存在于 web 侧，由调用方用同一个常量推。
    * 不设缓存：站点归类和类目状态随时在变，确认框里的数字必须是最新的。
    */
-  app.get("/api/categories/:id/impact", { config: { scope: "public" } }, async (req, reply) => {
+  app.get("/api/categories/:id/impact", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const category = await ctx.repo.getCategory(id);
     if (!category) {

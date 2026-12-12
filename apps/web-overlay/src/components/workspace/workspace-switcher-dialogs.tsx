@@ -265,7 +265,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }
 
-  const roleMeta = DIALOG_ROLE_BADGES[activeWs.role] || DIALOG_ROLE_BADGES.viewer
+  const roleMeta = (Object.hasOwn(DIALOG_ROLE_BADGES, activeWs.role) ? DIALOG_ROLE_BADGES[activeWs.role] : undefined) || DIALOG_ROLE_BADGES.viewer
   const isPreset = Boolean(activeWs.isDefault) || isPresetWorkspaceId(activeWs.id)
   const canEditServer = !isPreset && (activeWs.role === 'owner' || activeWs.role === 'maintainer')
   const ownerCount = members.filter((m) => m.role === 'owner').length
@@ -545,7 +545,7 @@ export function WorkspaceSwitcherDialogs({
                       </div>
                     ) : members.length > 0 ? (
                       members.map((m) => {
-                        const mRole = DIALOG_ROLE_BADGES[m.role] || DIALOG_ROLE_BADGES.viewer
+                        const mRole = (Object.hasOwn(DIALOG_ROLE_BADGES, m.role) ? DIALOG_ROLE_BADGES[m.role] : undefined) || DIALOG_ROLE_BADGES.viewer
                         const MIcon = mRole.icon
                         const canRemoveThisMember = canManage && (m.role !== 'owner' || ownerCount > 1)
                         return (

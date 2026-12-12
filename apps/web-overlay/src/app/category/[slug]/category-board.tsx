@@ -6,6 +6,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { CategorySiteFilterBar } from '@/components/category-site-filter-bar'
 import { DramaCategoryBannerLazy } from '@/components/drama-category-banner-lazy'
@@ -22,6 +23,7 @@ import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 // 仅补 import，不涉及业务逻辑，未随本会话提交，归并行会话持有。
 import { safeHref } from '@/lib/safe-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { matchCategory, resolveCategoryAliasRef } from '@/lib/seo/category-match'
 import { maxReachableCategoryPage } from '@/lib/seo/category-pagination'
 import { categoryHref, categoryUrlKey } from '@/lib/seo/category-url'
 import { tagSlug } from '@/lib/seo/tag-slug'
@@ -94,32 +96,6 @@ type CategoryPageData = {
  * 0 或缺失是存量脏行，视为「没排过序」沉到末尾，而不是抢到首位。 */
 function categorySortRank(c: HubCategory): number {
   return c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER
-}
-
-/** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug）。
- * 别名表：历史/外部链接里的旧 slug 原地渲染真实分类（canonical 指向真实
- * slug），而不是 404。ai-chat 是策展数据里链出的旧名，权威注册表里对话
- * 助手的 slug 是 chat-assistants（2026-12-12 手机端实测 /category/ai-chat
- * 返回 404）。 */
-const CATEGORY_ALIAS_REFS: Record<string, string> = {
-  duanju: 'short-drama',
-  'ai-chat': 'chat-assistants',
-}
-function resolveCategoryAliasRef(ref: string): string {
-  return CATEGORY_ALIAS_REFS[ref] ?? ref
-}
-
-function matchCategory<T extends { id: string; slug?: string | null; enabled?: boolean }>(
-  categories: T[] | null,
-  ref: string,
-): T | null {
-  if (!categories) return null
-  const resolved = resolveCategoryAliasRef(ref)
-  return (
-    categories.find((c) => (c.slug === ref || c.slug === resolved) && c.enabled !== false) ??
-    categories.find((c) => (c.id === ref || c.id === resolved) && c.enabled !== false) ??
-    null
-  )
 }
 
 /**
@@ -414,7 +390,7 @@ export async function CategoryBoard({
   // 向前渲染未来页码会把用户/爬虫送到尚未确认存在的第 N 页（404）。
   const from = Math.max(1, requested - MAX_PAGE_LINKS + 1)
 
-  // 中枢 /api/search 的 offset 上限决定了「最深能翻到第几页」（PAGE_SIZE=60 时是 17 页）。
+  // 中枢 /api/search 浏览模式 offset 上限 10000 决定了「最深能翻到第几页」（PAGE_SIZE=60 时是 167 页）。
   // 再往后的页码在 `/category/{slug}/p/{n}` 里已被硬挡成 404，所以这里既不能把
   // 「下一页」链过去（等于造一个死链），也要如实告诉用户剩下的站点走哪条路。
   const deepestPage = maxReachableCategoryPage(PAGE_SIZE)
@@ -729,16 +705,18 @@ export async function CategoryBoard({
                         variant="light"
                       />
                     ) : null}
-                    <a
+                    <SiteOutboundLink
+                      siteId={site.id}
                       href={safeHref(site.url)}
-                      target="_blank"
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
                       rel={externalRel}
-                      title={`新窗口直达 ${site.title} 官网`}
-                      aria-label={`新窗口直达 ${site.title} 官网`}
+                      linkTitle={`新窗口直达 ${site.title} 官网`}
+                      ariaLabel={`新窗口直达 ${site.title} 官网`}
                       className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </SiteOutboundLink>
                   </div>
                 </div>
               </li>

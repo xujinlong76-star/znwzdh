@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
+import { formatZhDate } from '@/lib/date-format'
 
 type AuditJobState = 'pending' | 'running' | 'done' | 'failed' | 'canceled'
 type ProbeOutcomeKind = 'ok' | 'blocked' | 'parked' | 'dead' | 'unverified' | 'server-error'
@@ -61,7 +62,7 @@ function stateVariant(state: AuditJobState): 'default' | 'secondary' | 'destruct
 
 function formatTime(value: number | null | undefined): string {
   if (!value) return '—'
-  return new Date(value).toLocaleString('zh-CN')
+  return formatZhDate(value)
 }
 
 export default function AdminUrlHealthJobDetailPage() {
@@ -102,7 +103,8 @@ export default function AdminUrlHealthJobDetailPage() {
           'POST',
           {},
         )
-        setNotice(action === 'cancel' ? `已取消（状态：${STATE_LABEL[res.state]}）` : `已重试（状态：${STATE_LABEL[res.state]}）`)
+        const stateText = (Object.hasOwn(STATE_LABEL, res.state) ? STATE_LABEL[res.state] : undefined) ?? res.state
+        setNotice(action === 'cancel' ? `已取消（状态：${stateText}）` : `已重试（状态：${stateText}）`)
         await load()
       } catch (err) {
         setNotice(err instanceof Error ? err.message : '操作失败')
@@ -185,7 +187,7 @@ export default function AdminUrlHealthJobDetailPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 {job.slug}
-                <Badge variant={stateVariant(job.state)}>{STATE_LABEL[job.state]}</Badge>
+                <Badge variant={stateVariant(job.state)}>{(Object.hasOwn(STATE_LABEL, job.state) ? STATE_LABEL[job.state] : undefined) ?? job.state}</Badge>
               </CardTitle>
               <CardDescription>
                 进度 {job.progress.cursor}/{job.progress.total} · 健康 {job.progress.ok} · 拒绝爬虫{' '}

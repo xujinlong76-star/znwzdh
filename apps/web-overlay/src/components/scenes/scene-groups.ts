@@ -52,9 +52,13 @@ export const LEGACY_GROUP_BY_ID: Record<string, SceneGroupId> = {
   'online-shopping': 'life',
 }
 
-// 取场景所属分组：未分组按旧 id 映射，兜底 life 分组
+const KNOWN_GROUP_IDS: ReadonlySet<string> = new Set(['ai', 'office', 'media', 'study', 'life'])
+
+// 取场景所属分组：中枢 group 须在已知集内（版本错位/脏值不得直达样式表），
+// 未分组按旧 id 映射（hasOwn 防原型键），兜底 life 分组
 export function groupOfScene(scene: Pick<HubSceneSummary, 'id' | 'group'>): SceneGroupId {
-  return scene.group ?? LEGACY_GROUP_BY_ID[scene.id] ?? 'life'
+  if (scene.group && KNOWN_GROUP_IDS.has(scene.group)) return scene.group
+  return (Object.hasOwn(LEGACY_GROUP_BY_ID, scene.id) ? LEGACY_GROUP_BY_ID[scene.id] : undefined) ?? 'life'
 }
 
 // 分组 id 转中文标题，找不到兜底「生活娱乐」

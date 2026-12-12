@@ -902,13 +902,16 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
 }
 
 export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: SearchPaletteController; header: ReactNode; pluginSection: ReactNode }) {
-  const { setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
+  const { identity, setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
   return (
     <>
       {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
         <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {header}
-          <PaletteSyntaxHint />
+          {/* 零结果引导区自带可点语法行（下方「换个写法试试」），此时再叠
+              常驻提示就是同一句话说两遍（fullscan-1211 ⑥）：引导可见时
+              隐藏常驻行，有结果时保留。 */}
+          {panel.mode === 'hidden' ? <PaletteSyntaxHint /> : null}
           {syntaxMenu === 'tag' && /[#@][^\s]*$/.test(query) && (
             <div className="px-3 py-2 border-b border-border/60">
               <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门标签</div>
@@ -1498,7 +1501,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                           )}
                           {rel.sourceSite && (
                             <Button asChild size="sm" variant="default" className="h-7 text-xs px-2.5">
-                              <a href={safeHref(rel.sourceSite.url)} target="_blank" rel="noopener noreferrer">
+                              <a href={safeHref(rel.sourceSite.url)} target="_blank" rel="noopener noreferrer" onClick={() => { const s = rel.sourceSite; if (!s) return; recordOfflineVisit({ id: s.id, title: s.title, href: s.url }); reportClick(s.id, identity) }}>
                                 直达
                               </a>
                             </Button>
@@ -1840,7 +1843,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                               className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground"
                               title={c === 'personal' ? '来自你近 30 天的点击与收藏偏好（可在「偏好设置」查看或清理画像）' : undefined}
                             >
-                              {CHANNEL_LABELS[c] ?? c}
+                              {(Object.hasOwn(CHANNEL_LABELS, c) ? CHANNEL_LABELS[c] : undefined) ?? c}
                             </span>
                           ))}
             <AlgorithmHudBadge contributions={hit.contributions} />

@@ -11,11 +11,11 @@ export interface DashboardStatusDonutProps {
     s3xx: number
     s4xx: number
     s5xx: number
-    errorRate?: number
+    errorRate?: number | null
   }
   totalRequests?: number
-  p50LatencyMs?: number
-  p99LatencyMs?: number
+  p50LatencyMs?: number | null
+  p99LatencyMs?: number | null
   capabilities?: {
     semantic: boolean
     fts: boolean
@@ -33,32 +33,31 @@ export interface DashboardStatusDonutProps {
  * @returns 状态分布卡片
  */
 export function DashboardStatusDonut({
-  statusCodes = { s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, errorRate: 0 },
-  totalRequests = 0,
-  p50LatencyMs = 12,
-  p99LatencyMs = 65,
+  statusCodes,
+  totalRequests,
+  p50LatencyMs,
+  p99LatencyMs,
   capabilities,
 }: DashboardStatusDonutProps) {
-  const { s2xx, s3xx, s4xx, s5xx } = statusCodes
-  const safeTotal = totalRequests > 0 ? totalRequests : s2xx + s3xx + s4xx + s5xx
+  // 未取回（statusCodes 缺席）与真零流量是两种状态：未知不得渲染成全 0 图例与「暂无请求」
+  const loaded = statusCodes !== undefined
+  const { s2xx, s3xx, s4xx, s5xx } = statusCodes ?? { s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0 }
+  const safeTotal = (totalRequests ?? 0) > 0 ? (totalRequests as number) : s2xx + s3xx + s4xx + s5xx
+  const hasTraffic = safeTotal > 0
 
-  // 计算各段弧长百分比
+  // 计算各段弧长百分比；零流量时各段为真实 0（不画满格绿环冒充健康）
   const slices = useMemo(() => {
-    if (safeTotal === 0) {
-      return [
-        { key: '2xx', label: '2xx 成功', count: 0, pct: 100, color: '#10b981', strokeClass: 'text-emerald-500' },
-      ]
-    }
+    const pct = (n: number) => (safeTotal > 0 ? (n / safeTotal) * 100 : 0)
     return [
-      { key: '2xx', label: '2xx 成功', count: s2xx, pct: (s2xx / safeTotal) * 100, color: '#10b981', strokeClass: 'text-emerald-500' },
-      { key: '3xx', label: '3xx 重定向', count: s3xx, pct: (s3xx / safeTotal) * 100, color: '#3b82f6', strokeClass: 'text-blue-500' },
-      { key: '4xx', label: '4xx 客户端', count: s4xx, pct: (s4xx / safeTotal) * 100, color: '#f59e0b', strokeClass: 'text-amber-500' },
-      { key: '5xx', label: '5xx 服务端', count: s5xx, pct: (s5xx / safeTotal) * 100, color: '#f43f5e', strokeClass: 'text-rose-500' },
+      { key: '2xx', label: '2xx 成功', count: s2xx, pct: pct(s2xx), color: '#10b981', strokeClass: 'text-emerald-500' },
+      { key: '3xx', label: '3xx 重定向', count: s3xx, pct: pct(s3xx), color: '#3b82f6', strokeClass: 'text-blue-500' },
+      { key: '4xx', label: '4xx 客户端', count: s4xx, pct: pct(s4xx), color: '#f59e0b', strokeClass: 'text-amber-500' },
+      { key: '5xx', label: '5xx 服务端', count: s5xx, pct: pct(s5xx), color: '#f43f5e', strokeClass: 'text-rose-500' },
     ]
   }, [s2xx, s3xx, s4xx, s5xx, safeTotal])
 
-  // SLA 成功率计算 (2xx + 3xx) / total
-  const slaRate = safeTotal > 0 ? (((s2xx + s3xx) / safeTotal) * 100).toFixed(1) : '100.0'
+  // SLA 成功率计算 (2xx + 3xx) / total；零流量无成功率可言，显占位
+  const slaRate = hasTraffic ? (((s2xx + s3xx) / safeTotal) * 100).toFixed(1) : null
 
   // SVG 甜甜圈环形参数 (stroke-dasharray 计算)
   const radius = 60
@@ -74,11 +73,15 @@ export function DashboardStatusDonut({
             HTTP 状态分布与架构引擎
           </CardTitle>
           <Badge variant="outline" className="font-mono text-xs text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
-            SLA: {slaRate}%
+            SLA: {slaRate !== null ? `${slaRate}%` : '—'}
           </Badge>
         </div>
         <CardDescription>
-          响应中位数 P50: {p50LatencyMs}ms · 极端长尾 P99: {p99LatencyMs}ms
+          {!loaded
+            ? '状态数据加载中…'
+            : hasTraffic
+              ? `响应中位数 P50: ${p50LatencyMs ?? '—'}ms · 极端长尾 P99: ${p99LatencyMs ?? '—'}ms`
+              : '进程启动以来暂无请求，状态分布与延迟待有流量后统计'}
         </CardDescription>
       </CardHeader>
 
@@ -99,8 +102,8 @@ export function DashboardStatusDonut({
                 strokeWidth="16"
               />
 
-              {/* 各分段圆弧 */}
-              {safeTotal > 0 ? (
+              {/* 各分段圆弧（零流量只留底色环，不画满格绿环） */}
+              {hasTraffic &&
                 slices.map((slice) => {
                   const strokeDasharray = `${(slice.pct / 100) * circumference} ${circumference}`
                   const strokeDashoffset = -accumulatedAngle
@@ -123,28 +126,23 @@ export function DashboardStatusDonut({
                       className="transition-all duration-500"
                     />
                   )
-                })
-              ) : (
-                <circle
-                  cx="80"
-                  cy="80"
-                  r={radius}
-                  fill="none"
-                  stroke="#10b981"
-                  strokeWidth="16"
-                  strokeDasharray={`${circumference} ${circumference}`}
-                />
-              )}
+                })}
             </svg>
 
             {/* 中心数据文字 */}
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <span className="text-xl font-mono font-bold tracking-tight text-foreground">
-                {safeTotal}
-              </span>
-              <span className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                Total Req
-              </span>
+              {hasTraffic ? (
+                <>
+                  <span className="text-xl font-mono font-bold tracking-tight text-foreground">
+                    {safeTotal}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                    Total Req
+                  </span>
+                </>
+              ) : (
+                <span className="text-sm font-medium text-muted-foreground">{loaded ? '暂无请求' : '加载中…'}</span>
+              )}
             </div>
           </div>
 
@@ -160,8 +158,8 @@ export function DashboardStatusDonut({
                   <span className="font-medium text-foreground">{slice.label}</span>
                 </div>
                 <div className="font-mono text-right">
-                  <span className="font-semibold">{slice.count}</span>
-                  <span className="text-[10px] text-muted-foreground ml-1">({slice.pct.toFixed(0)}%)</span>
+                  <span className="font-semibold">{loaded ? slice.count : '--'}</span>
+                  <span className="text-[10px] text-muted-foreground ml-1">{loaded ? `(${slice.pct.toFixed(0)}%)` : ''}</span>
                 </div>
               </div>
             ))}
@@ -184,8 +182,11 @@ export function DashboardStatusDonut({
                 <Database className="w-3 h-3" />
                 <span>全文检索</span>
               </div>
-              <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5">
-                FTS5 (CJK)
+              <Badge
+                variant="outline"
+                className={`text-[10px] ${capabilities?.fts ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5' : 'border-border text-muted-foreground bg-muted/40'}`}
+              >
+                {capabilities ? (capabilities.fts ? 'FTS5 (CJK)' : '未启用') : '--'}
               </Badge>
             </div>
 
@@ -203,7 +204,7 @@ export function DashboardStatusDonut({
                     : 'border-muted-foreground/30 text-muted-foreground'
                 }`}
               >
-                {capabilities?.semantic ? 'sqlite-vec (512)' : '未就绪'}
+                {capabilities ? (capabilities.semantic ? 'sqlite-vec' : '未就绪') : '--'}
               </Badge>
             </div>
 
@@ -221,7 +222,7 @@ export function DashboardStatusDonut({
                     : 'border-amber-500/40 text-amber-700 dark:text-amber-400'
                 }`}
               >
-                {capabilities?.llm ? '网关就绪' : '备用池接入'}
+                {capabilities ? (capabilities.llm ? '网关就绪' : '备用池接入') : '--'}
               </Badge>
             </div>
           </div>

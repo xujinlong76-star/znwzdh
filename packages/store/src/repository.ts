@@ -477,6 +477,10 @@ export class Repository extends JobsDelegations {
     return sitesRepo.fillSiteFacetIfAbsent(this, siteId, facetKey, facetValue);
   }
 
+  async fillSiteFacetsIfAbsent(siteId: string, facetKey: string, facetValues: string[]): Promise<number> {
+    return sitesRepo.fillSiteFacetsIfAbsent(this, siteId, facetKey, facetValues);
+  }
+
 /** 取某站点的全部分面属性。 */
   async getSiteFacets(siteId: string): Promise<Record<string, string[]>> {
     return sitesRepo.getSiteFacets(this, siteId);
@@ -1762,6 +1766,11 @@ async revokeAllSessions(userId: string): Promise<number> {
 /** 更新用户密码，返回是否改到行。 */
   async updateUserPassword(userId: string, newPassword: string): Promise<boolean> {
     return usersRepo.updateUserPassword(this, userId, newPassword);
+  }
+
+  /** 登录态改密：验当前密码后更新并递增版本（C2-F9，勿走 better-auth 原生端点）。 */
+  async changeUserPassword(userId: string, currentPassword: string, newPassword: string) {
+    return usersRepo.changeUserPassword(this, userId, currentPassword, newPassword);
   }
 
 /** 标用户邮箱已验证，返回是否改到行。 */

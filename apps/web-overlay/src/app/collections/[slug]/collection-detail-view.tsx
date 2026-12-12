@@ -22,6 +22,7 @@ import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-
 import { ArrowLeft, Layers, ExternalLink, Boxes, Download, LayoutGrid, Milestone, Sparkles, MapPin, Video, ArrowRight, Search, X, Copy, Check, Star } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -728,14 +729,16 @@ ${items}
                                   )}>
                                     阶段 {index + 1}
                                   </span>
-                                  <a
+                                  <SiteOutboundLink
+                                    siteId={site.id}
                                     href={safeHref(site.url)}
-                                    target="_blank"
+                                    title={site.title}
+                                    icon={site.iconKey ?? undefined}
                                     rel={externalRel}
                                     className="text-sm font-semibold text-foreground hover:text-primary transition-colors truncate"
                                   >
                                     {site.title}
-                                  </a>
+                                  </SiteOutboundLink>
                                   {isCompleted && (
                                     <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded font-medium">
                                       已掌握
@@ -778,15 +781,17 @@ ${items}
                               >
                                 站内详情
                               </Link>
-                              <a
+                              <SiteOutboundLink
+                                siteId={site.id}
                                 href={safeHref(site.url)}
-                                target="_blank"
+                                title={site.title}
+                                icon={site.iconKey ?? undefined}
                                 rel={externalRel}
                                 className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
-                                title="新标签页打开"
+                                linkTitle="新标签页打开"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
+                              </SiteOutboundLink>
                               <FavoriteButton
                                 site={{
                                   siteId: site.id,
@@ -814,7 +819,14 @@ ${items}
                     key={site.id}
                     className="relative group rounded-xl border border-border/70 hover:border-primary/40 bg-card/85 backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 p-[var(--density-card-padding,0.875rem)] flex flex-col justify-between shadow-2xs"
                   >
-                    <a href={safeHref(site.url)} target="_blank" rel={externalRel} className="block min-w-0 flex-1">
+                    <SiteOutboundLink
+                      siteId={site.id}
+                      href={safeHref(site.url)}
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
+                      rel={externalRel}
+                      className="block min-w-0 flex-1"
+                    >
                       <div className="flex items-start gap-2.5">
                         <div className="shrink-0 w-10 h-10 rounded-lg p-1.5 bg-muted/50 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs">
                           <SiteFavicon
@@ -835,7 +847,7 @@ ${items}
                           )}
                         </div>
                       </div>
-                    </a>
+                    </SiteOutboundLink>
 
                     {/* 策展点评推荐语 */}
                     {site.collectionNote && (
@@ -855,15 +867,17 @@ ${items}
                       </Link>
                     </div>
                     <div className="absolute top-2 right-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1">
-                      <a
+                      <SiteOutboundLink
+                        siteId={site.id}
                         href={safeHref(site.url)}
-                        target="_blank"
+                        title={site.title}
+                        icon={site.iconKey ?? undefined}
                         rel={externalRel}
                         className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
-                        title="新标签页打开"
+                        linkTitle="新标签页打开"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </SiteOutboundLink>
                       <FavoriteButton
                         site={{
                           siteId: site.id,

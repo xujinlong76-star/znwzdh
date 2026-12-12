@@ -35,6 +35,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { telemetryState } from '@/lib/telemetry-status'
+import { formatZhDate } from '@/lib/date-format'
 import { NotificationDeliveryPanel } from '@/components/admin/notification-delivery-panel'
 import { useToast } from '@/components/ui/use-toast'
 
@@ -73,6 +74,14 @@ const KIND_CONFIG: Record<
   string,
   { label: string; desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
+  // 有意不设入口的 kind（第 33 轮 F3 登记）：plugin_tap_sync 需 tapId，
+  // 走订阅源专用面 POST /api/plugins/taps/:id/sync；crawl_moderate 的
+  // schema 是严格空对象、裸入队技术上可跑，但已有采集运维专用手动
+  // 触发面（crawl-operations），不在此重复设入口；plugin_audit 需
+  // slug/urls 且通用入队面已拒绝该 kind（第 34 轮 F5），走体检专用面
+  // POST /api/plugins/url-health/jobs；favorite_ask_backfill 需 userId，
+  // 由问答检索按需自动入队，管理台无按用户裸触发的正规面。任务行
+  // 仍按 cfg?.label ?? kind 渲染。
   health_check: {
     label: '健康巡检',
     desc: '基于 Weibull 寿命衰减模型，优先巡检老旧及高危失效站点',
@@ -163,6 +172,11 @@ const KIND_CONFIG: Record<
     desc: '刷新剧集热度榜单与排名',
     icon: Zap,
   },
+  drama_unified_refresh: {
+    label: '剧集统一快照',
+    desc: '由日历与榜单快照重生成短剧页统一数据',
+    icon: RefreshCw,
+  },
   plugin_url_health: {
     label: '插件链接健康',
     desc: '巡检插件官网与下载链接的可用性',
@@ -178,16 +192,6 @@ const KIND_CONFIG: Record<
     desc: '聚合搜索点击与曝光为 query→site 先验分（只存聚合计数）',
     icon: Activity,
   },
-  plugin_audit: {
-    label: '插件包体检',
-    desc: '按包抽样探活 URL，可断点续跑（批量净网）',
-    icon: Activity,
-  },
-  favorite_ask_backfill: {
-    label: '收藏向量回填',
-    desc: '补齐问问我的收藏缺失或过期的收藏向量',
-    icon: Activity,
-  },
   screenshot_capture: {
     label: '站点截图采集',
     desc: '按到期口径截站点首屏图，回填详情页截图槽',
@@ -201,6 +205,11 @@ const KIND_CONFIG: Record<
   tap_sync: {
     label: '订阅源同步',
     desc: '每日遍历启用的插件订阅源抓取更新，版本递增走待审复检',
+    icon: RefreshCw,
+  },
+  plugin_seed_sync: {
+    label: '官方种子同步',
+    desc: '把代码库最新内置插件同步至数据库（手动触发）',
     icon: RefreshCw,
   },
 }
@@ -388,7 +397,7 @@ export default function AdminJobsPage() {
     }
     // admin 门槛的破坏性 kind（后端 jobEnqueueScope 判 admin）裸入队会被
     // confirm 门槛挡 400：先让管理员二次确认，再显式带 confirm: true。
-    const needsConfirm = kind === 'purge_trash' || kind === 'scheduled_backup' || kind === 'tap_sync'
+    const needsConfirm = kind === 'purge_trash' || kind === 'scheduled_backup' || kind === 'tap_sync' || kind === 'plugin_seed_sync'
     if (needsConfirm && !confirm(`「${KIND_CONFIG[kind]?.label ?? kind}」会真实写入或删除数据，确定触发吗？`)) return
     setEnqueuing(kind)
     try {
@@ -444,6 +453,8 @@ export default function AdminJobsPage() {
     try {
       await hubSend('/api/hub/jobs', 'POST', {
         kind: 'data_retention',
+        // apply:true 属 admin 档破坏性任务，后端强制 confirm:true（第 34 轮 R3）
+        confirm: true,
         payload: { mode: 'rollup', apply: true, maxDays: 30, telemetryDays },
       })
       setRetentionPreview(null)
@@ -804,16 +815,16 @@ export default function AdminJobsPage() {
                   key={kind}
                   variant="outline"
                   size="sm"
-                  className="h-auto py-2 px-2.5 flex flex-col items-start text-left justify-center hover:border-primary/50 transition-all"
+                  className="h-auto min-w-0 whitespace-normal py-2 px-2.5 flex flex-col items-start text-left justify-center hover:border-primary/50 transition-all"
                   disabled={Boolean(enqueuing) || (needsSite && !targetSiteId.trim())}
                   title={needsSite && !targetSiteId.trim() ? '请先填写目标站点 ID' : undefined}
                   onClick={() => void enqueue(kind)}
                 >
                   <div className="flex items-center gap-1.5 w-full mb-1">
                     <Icon className={`w-3.5 h-3.5 text-primary ${isEnqueuingThis ? 'animate-spin' : ''}`} />
-                    <span className="font-medium text-xs truncate">{cfg.label}</span>
+                    <span className="font-medium text-xs break-words">{cfg.label}</span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground line-clamp-2 leading-tight">
+                  <span className="text-[10px] text-muted-foreground line-clamp-2 leading-tight break-words">
                     {cfg.desc}
                   </span>
                 </Button>
@@ -901,7 +912,7 @@ export default function AdminJobsPage() {
               <tbody className="divide-y divide-border">
                 {filteredJobs.map((j) => {
                   const cfg = KIND_CONFIG[j.kind]
-                  const statusInfo = STATUS_MAP[j.status] ?? {
+                  const statusInfo = (Object.hasOwn(STATUS_MAP, j.status) ? STATUS_MAP[j.status] : undefined) ?? {
                     label: j.status,
                     badgeVariant: 'outline' as const,
                     color: 'text-muted-foreground',
@@ -945,7 +956,7 @@ export default function AdminJobsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(j.createdAt).toLocaleString('zh-CN')}
+                        {formatZhDate(j.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {(j.status === 'pending' || j.status === 'running') && (

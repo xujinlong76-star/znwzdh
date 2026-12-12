@@ -171,7 +171,7 @@ export async function applyScene(
     pinnedSiteIdsByCategory: preview.byCategory,
     updatedAt: Date.now(),
   }
-  if (preview.theme?.accent && SKIN_ACCENT_TO_DIY[preview.theme.accent]) {
+  if (preview.theme?.accent && Object.hasOwn(SKIN_ACCENT_TO_DIY, preview.theme.accent)) {
     nextLayout.accentColor = SKIN_ACCENT_TO_DIY[preview.theme.accent]
   }
   try {

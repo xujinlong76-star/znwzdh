@@ -16,6 +16,9 @@
  */
 
 import { Moon, Sun } from 'lucide-react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { safeHref } from '@/lib/safe-url'
 import { hibernationBadgeLabel } from '@/lib/favorites-hibernation'
 import type { LocalFavorite } from '@/hooks/useFavorites'
@@ -56,7 +59,11 @@ export function HibernationRow({ item, reason, daysSinceOpen, description, onReo
           href={safeHref(item.href)}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => onReopen(item.siteId)}
+          onClick={() => {
+            recordOfflineVisit({ id: item.siteId, title: item.title, href: item.href, icon: item.icon ?? undefined })
+            reportClick(item.siteId, getIdentity())
+            onReopen(item.siteId)
+          }}
           className="block truncate text-sm font-semibold hover:text-primary"
         >
           {item.title}

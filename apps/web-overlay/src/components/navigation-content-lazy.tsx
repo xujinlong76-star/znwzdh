@@ -23,18 +23,20 @@ export const BentoHotlistBlock = dynamic(
 // Footer 在页面最底部：SSR HTML 照常下发（链接可点），水合 JS 延迟到
 // chunk 到达，不占首屏预算。
 export const Footer = dynamic(() => import('@/components/footer').then((m) => m.Footer))
-// W357 预算收口（C3 条款，总管 12-05 裁定）：这两件都是「按需出现的轻控件」，
-// 静态 import 会把它们钉进首页首屏 chunk。改为 ssr:false 动态加载——
-// 副标题条只在首次访问/搜索聚焦时出现，目录药丸只在脚本筛出 links 后出现，
-// 两者都不承担首屏骨架，所以可以延后到 chunk 到位再画。
+// W357 预算收口（C3 条款，总管 12-05 裁定）：副标题条是「按需出现的轻控件」，
+// 静态 import 会把它钉进首页首屏 chunk，改为 ssr:false 动态加载——
+// 它只在首次访问/搜索聚焦时出现，不承担首屏骨架，可以延后到 chunk 到位再画。
+// （目录药丸原同列，A-04 后改为 SSR 直出，见下方 DirectoryPillToolbar。）
 export const HomeSubtitleHint = dynamic(
   () => import('@/components/home-subtitle-hint').then((m) => m.HomeSubtitleHint),
   { ssr: false, loading: () => null },
 )
-// 药丸条留在「站内目录」行内，加载期用等高占位避免行高抖动（CLS），不做骨架动画。
+// A-04（2026-12-11 全站深扫）：目录药丸承担首页分类内链，ssr:false 让无 JS
+// 爬虫/首帧看不到分类直链（SSR 仅 2 条）且占位与多行胶囊不等高致 CLS。
+// 改为 SSR 直出（组件本身只渲染链接，SSR 安全），JS 仍按 chunk 延迟水合。
 export const DirectoryPillToolbar = dynamic(
   () => import('@/components/directory-pill-toolbar').then((m) => m.DirectoryPillToolbar),
-  { ssr: false, loading: () => <span className="inline-block h-6 w-32" aria-hidden="true" /> },
+  { loading: () => <span className="inline-block h-6 w-32" aria-hidden="true" /> },
 )
 export const BentoWorkspaceCanvas = dynamic(
   () => import('@/components/diy/bento-workspace-canvas').then((m) => m.BentoWorkspaceCanvas),

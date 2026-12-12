@@ -77,7 +77,7 @@ export function decideHubRequest(path: readonly string[], method: string): HubPo
 const SCOPE_RANK: Record<string, number> = { public: 0, read: 1, write: 2, admin: 3 }
 // 路由作用域排序值：未声明的作用域排最后（99）
 function rank(scope: string): number {
-  return SCOPE_RANK[scope] ?? 99
+  return (Object.hasOwn(SCOPE_RANK, scope) ? SCOPE_RANK[scope] : undefined) ?? 99
 }
 
 // 按路由作用域生成访问决策：public 直接放行，其余要求管理员会话

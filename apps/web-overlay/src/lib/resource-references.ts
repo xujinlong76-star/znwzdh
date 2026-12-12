@@ -9,6 +9,11 @@
  */
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface ResourceReference {
   type: string
@@ -17,6 +22,8 @@ interface ResourceReference {
 }
 
 /** 扫描内容里的引用，返回 path → 引用列表（无引用的 path 也会出现，列表为空）。 */
+
+
 export function findResourceReferences(
   navigationData: NavigationData | null,
   siteData: SiteConfig | null,
@@ -25,7 +32,7 @@ export function findResourceReferences(
   const references: Record<string, ResourceReference[]> = {}
 
   for (const resourcePath of resourcePaths) {
-    references[resourcePath] = []
+    setOwnRecordValue(references, resourcePath, [])
 
     if (navigationData?.navigationItems) {
       for (const navItem of navigationData.navigationItems) {

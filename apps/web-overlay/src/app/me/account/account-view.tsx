@@ -75,6 +75,47 @@ export function AccountView() {
   const [email, setEmail] = useState('')
   const [saving, setSaving] = useState(false)
   const [diagRunning, setDiagRunning] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [pwSaving, setPwSaving] = useState(false)
+
+  const submitChangePassword = useCallback(async () => {
+    if (pwSaving) return
+    if (!currentPassword || !newPassword) {
+      toast({ title: '请填写当前密码与新密码', variant: 'destructive' })
+      return
+    }
+    if (newPassword.length < 8) {
+      toast({ title: '新密码至少 8 个字符', variant: 'destructive' })
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      toast({ title: '两次输入的新密码不一致', variant: 'destructive' })
+      return
+    }
+    setPwSaving(true)
+    try {
+      // 动态导入：auth-client（含 better-auth 客户端）只在用户真正改密时
+      // 才需要，不进 /me/account 首屏初始 chunk（bundle 预算 818KB）。
+      const { changePassword } = await import('@/lib/auth-client')
+      const res = await changePassword({ email: overview?.user?.email ?? '', currentPassword, newPassword })
+      if (!res.ok) {
+        toast({
+          title: '修改密码失败',
+          description: res.status === 0 ? '无法连接登录服务，请稍后重试' : (res.error ?? '当前密码不正确或新密码不符合要求'),
+          variant: 'destructive',
+        })
+        return
+      }
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      toast({ title: '密码已修改', description: '其它设备的登录会话已吊销。' })
+    } finally {
+      setPwSaving(false)
+    }
+  }, [confirmPassword, currentPassword, newPassword, overview?.user?.email, pwSaving, toast])
   const [diagChecks, setDiagChecks] = useState<DiagnosticCheckItem[] | null>(null)
   const [diagRepaired, setDiagRepaired] = useState(0)
 
@@ -105,7 +146,7 @@ export function AccountView() {
         }),
         cache: 'no-store',
       })
-      let data: { ok?: boolean; user?: Overview['user']; error?: string } = {}
+      let data: { ok?: boolean; user?: Overview['user']; error?: string; verificationSent?: boolean } = {}
       try {
         data = (await res.json()) as typeof data
       } catch {
@@ -113,7 +154,11 @@ export function AccountView() {
       }
       if (!res.ok || !data.user) throw new Error(data.error || '更新个人资料失败')
       setEditing(false)
-      toast({ title: '个人资料已更新' })
+      toast(
+        data.verificationSent
+          ? { title: '个人资料已更新', description: '验证邮件已发送到新邮箱，请查收完成验证。' }
+          : { title: '个人资料已更新' },
+      )
       await reload()
     } catch (err) {
       toast({
@@ -280,7 +325,7 @@ export function AccountView() {
                     className="h-9 text-xs"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    邮箱只用于账号识别与找回参考；当前部署未配置邮件服务，不做验证回执。
+                    邮箱用于账号识别与找回；改绑新邮箱后会发送验证邮件，验证前新邮箱不作为登录凭据。
                   </p>
                 </div>
                 <div className="flex gap-2 sm:col-span-2">
@@ -326,6 +371,63 @@ export function AccountView() {
             <p className="mt-3 border-t border-border/60 pt-3 text-[11px] leading-relaxed text-muted-foreground">
               登录后本机匿名收藏、历史与画像会自动合并到账号（幂等，只执行一次）。合并结果会体现在上方数量与最近操作里。
             </p>
+          </section>
+
+          <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <KeyRound className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              修改密码
+            </h2>
+            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              修改成功后其它设备的登录会话会被吊销，当前设备保持登录。忘记当前密码时请走登录页的找回密码。
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <label htmlFor="account-current-password" className="block text-xs font-medium text-muted-foreground">
+                  当前密码
+                </label>
+                <Input
+                  id="account-current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="account-new-password" className="block text-xs font-medium text-muted-foreground">
+                  新密码（至少 8 位）
+                </label>
+                <Input
+                  id="account-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="account-confirm-password" className="block text-xs font-medium text-muted-foreground">
+                  确认新密码
+                </label>
+                <Input
+                  id="account-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+            <div className="mt-3">
+              <Button size="sm" className="text-xs" disabled={pwSaving} onClick={() => void submitChangePassword()}>
+                {pwSaving ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                修改密码
+              </Button>
+            </div>
           </section>
 
           <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">

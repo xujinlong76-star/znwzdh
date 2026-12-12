@@ -136,6 +136,25 @@ export default function InstalledPluginsPage() {
         setActiveThemeState(getActiveTheme())
         setThemeSuspended(isThemeSuspended())
         setSearchEngines(getAllSearchEngines())
+        // M2：以刚取到的服务端清单对账本机运行时（补注册/注销/主题应用），
+        // 对账后刷新本机状态展示；失败不影响列表本身。
+        void import('@/lib/plugins/plugin-runtime-reconcile')
+          .then(({ runPluginRuntimeReconcile }) =>
+            runPluginRuntimeReconcile({
+              items: res.items.map((i) => ({
+                slug: i.slug,
+                kind: i.kind,
+                disabled: i.disabled,
+                available: i.available === false ? false : undefined,
+              })),
+            }),
+          )
+          .then(() => {
+            setActiveThemeState(getActiveTheme())
+            setThemeSuspended(isThemeSuspended())
+            setSearchEngines(getAllSearchEngines())
+          })
+          .catch(() => { /* 本机状态刷新失败保留旧展示，不阻断页面 */ return undefined })
       }
     } finally {
       setLoading(false)
@@ -801,6 +820,14 @@ export default function InstalledPluginsPage() {
                         <span className="ml-1.5">运行效果已停止，数据与版本保留</span>
                       </p>
                     )}
+                    {item.available === false && (
+                      <p className="text-[11px] text-muted-foreground">
+                        <span className="px-1.5 py-0.5 rounded bg-destructive/15 text-destructive-text font-medium">
+                          已下架
+                        </span>
+                        <span className="ml-1.5">作者或平台已下架，运行效果已停止，可卸载清理</span>
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                       {item.description}
                     </p>
@@ -839,12 +866,18 @@ export default function InstalledPluginsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={isToggling}
+                      disabled={isToggling || (item.disabled && item.available === false)}
                       onClick={() =>
                         void (item.disabled ? handleEnable(item) : handleDisable(item))
                       }
                       className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted"
-                      title={item.disabled ? '重新启用此插件' : '停用此插件（不卸载）'}
+                      title={
+                        item.disabled && item.available === false
+                          ? '插件已下架，无法重新启用'
+                          : item.disabled
+                            ? '重新启用此插件'
+                            : '停用此插件（不卸载）'
+                      }
                       aria-label={`${item.disabled ? '重新启用插件' : '停用插件'} ${item.name}`}
                     >
                       {isToggling ? (

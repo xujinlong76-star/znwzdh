@@ -30,6 +30,11 @@ import type { AppContext } from "../context.ts";
 import { buildErrorEnvelope, normalizeErrorBody } from "../error-envelope.ts";
 import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockRemainingSecondsForEmail, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
@@ -44,6 +49,8 @@ export interface AuthHttpHandler {
 
 const SESSION_PATH = "/api/auth-nh/session";
 const PROVIDERS_PATH = "/api/auth/providers";
+
+
 
 function jsonResponse(code: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -156,6 +163,21 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       });
     }
     if (url.pathname.startsWith("/api/auth/")) {
+      // 原生账号变更端点停用（fullscan-1211 C2-F9）：change-password 只改
+      // account.password、不写 users.password_hash、不 bump password_version，
+      // 后续投影同步会把旧密码写回；update-user/change-email 绕过资料改绑
+      // 的保留域与验证流；delete-user 绕过 DELETE /api/me 的完整清理。
+      // 这些操作一律走站内入口（/api/me/password、PATCH /api/me/profile、
+      // DELETE /api/me），原生端点直接 404。
+      const disabledNative = new Set([
+        "/api/auth/change-password",
+        "/api/auth/update-user",
+        "/api/auth/change-email",
+        "/api/auth/delete-user",
+      ]);
+      if (disabledNative.has(url.pathname)) {
+        return jsonResponse(404, buildErrorEnvelope({ status: 404, message: "该入口已停用，请在账号设置中操作", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
+      }
       // better-auth 原生 handler：吃 Web Request，Set-Cookie 原样透传
       return host.auth.handler(request);
     }
@@ -198,7 +220,7 @@ export function writeResponse(res: ServerResponse, response: Response): void {
   const headers: Record<string, string | string[]> = {};
   response.headers.forEach((value, key) => {
     if (key.toLowerCase() === "set-cookie") return;
-    headers[key] = value;
+    setOwnRecordValue(headers, key, value);
   });
   const setCookies = response.headers.getSetCookie();
   if (setCookies.length > 0) headers["set-cookie"] = setCookies;
@@ -322,9 +344,13 @@ async function fastifyDispatch(
     }
     writeResponse(reply.raw, response);
   } catch (err) {
+    // D-08：兜底只回固定文案 + requestId；err.message 可能含内网地址/上游细节，
+    // 只进服务端日志，不回未认证的公开 auth 调用方。
+    const requestId = (req as { requestId?: string }).requestId ?? req.id;
+    console.error("auth handler error [%s]:", requestId, err);
     if (!reply.raw.writableEnded) {
-      reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-      reply.raw.end(JSON.stringify({ error: "auth handler error", message: err instanceof Error ? err.message : String(err) }));
+      reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "x-request-id": requestId });
+      reply.raw.end(JSON.stringify({ ok: false, error: "INTERNAL", code: "INTERNAL", message: "认证服务暂时不可用，请稍后重试", requestId }));
     }
   }
 }

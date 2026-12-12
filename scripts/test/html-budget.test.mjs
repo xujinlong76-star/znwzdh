@@ -50,12 +50,16 @@ function runAsync(args, cwd = resolve(".")) {
   });
 }
 
-/** 在 dir 下造 name → size 字节的 .html（内容全 'x'，字节数精确）。 */
+/**
+ * 在 dir 下造 name → size 字节的 .html（字节数精确）。
+ * 2026-12-12 完整性检查起产物须以 </html> 结尾（截断即 exit 1），
+ * 夹具把闭合标签计入 size 内，字节数口径不变。
+ */
 function seedHtml(dir, files) {
   for (const [name, size] of Object.entries(files)) {
     const full = join(dir, name);
     mkdirSync(join(full, ".."), { recursive: true });
-    writeFileSync(full, "x".repeat(size));
+    writeFileSync(full, "x".repeat(Math.max(0, size - 7)) + "</html>");
   }
 }
 
@@ -64,7 +68,7 @@ function seedHtmlContent(dir, files) {
   for (const [name, content] of Object.entries(files)) {
     const full = join(dir, name);
     mkdirSync(join(full, ".."), { recursive: true });
-    writeFileSync(full, content);
+    writeFileSync(full, content.endsWith("</html>") ? content : content + "</html>");
   }
 }
 
@@ -265,7 +269,7 @@ describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
   });
 
   it("本机 HTTP 服务：体量在预算内退出 0，超预算退出 1", async () => {
-    const body = "y".repeat(1500);
+    const body = "y".repeat(1493) + "</html>";
     const server = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end(body);
@@ -282,5 +286,15 @@ describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
     } finally {
       await new Promise((resolveClose) => server.close(resolveClose));
     }
+  });
+
+  it("截断产物（不以 </html> 结尾）退出 1 并点名文件（2026-12-12 事故守卫）", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "x".repeat(1024));
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(false);
+    expect(out.incomplete).toEqual(["index.html"]);
   });
 });

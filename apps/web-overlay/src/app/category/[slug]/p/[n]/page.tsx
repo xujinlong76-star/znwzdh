@@ -61,10 +61,10 @@ function parsePageSegment(raw: string | undefined): number | null {
 async function resolve(ref: string, n: number) {
   const safeRef = safeDecodeParam(ref)
   if (!safeRef) notFound()
-  // 深页码先过「请求本身成不成立」这道闸：中枢 /api/search 的 offset 上限是 1000，
-  // PAGE_SIZE=60 时第 18 页起一定被 zod 挡成 400，hubGet 再把 4xx 归为 null。
+  // 深页码先过「请求本身成不成立」这道闸：中枢 /api/search 的 offset 上限是 5000，
+  // PAGE_SIZE=60 时第 85 页起一定被 zod 挡成 400，hubGet 再把 4xx 归为 null。
   // 这种页不是「上游抖动」，是根本不存在的页 —— 无论计数取不取得到都必须 404，
-  // 否则 /p/18、/p/9999 会渲染成可被索引的 200 空页。
+  // 否则 /p/85、/p/9999 会渲染成可被索引的 200 空页。
   if (!categoryPageOffsetIsReachable(n, PAGE_SIZE)) notFound()
   const data = await loadCategoryPage(safeRef, n)
   // 分类不存在 / 已停用 / 这一页没有站点：与第 1 页同一口径
@@ -72,8 +72,8 @@ async function resolve(ref: string, n: number) {
   // 隐藏类目（未分类）没有公开详情页，深分页同样 404
   if (data.category && isHiddenCategory(data.category)) notFound()
   // 中枢抖动时 qualifies 被放宽为 true（避免一次上游故障把整批分页打成 404），
-  // 但任意大页码会撞上 /api/search 的 offset 上限（1000）被 zod 400，
-  // hubGet 把 4xx 也归为 null，于是 /p/18、/p/9999 会渲染 200 空页且可被索引。
+  // 但任意大页码会撞上 /api/search 的 offset 上限（5000）被 zod 400，
+  // hubGet 把 4xx 也归为 null，于是 /p/85、/p/9999 会渲染 200 空页且可被索引。
   // 计数可用时按「总页数 + 中枢 offset 上限」判界：超出范围的页码是真 404，不是降级。
   if (data.degraded && data.category && data.counts) {
     const total = data.counts.get(data.category.id) ?? 0

@@ -10,10 +10,10 @@
 export const SEARCH_PAGE_SIZE = 20
 
 /**
- * 中枢 /api/search 的 offset 上限是 1000（zod 硬限制）。页码必须夹在这里，
- * 否则第 51 页起会变成 400——页面会把「参数越界」误渲染成「检索服务挂了」。
+ * 中枢 /api/search 的 offset 上限是 5000（zod 硬限制，2026-12-12 由 1000 放宽）。页码必须夹在这里，
+ * 否则第 251 页起会变成 400——页面会把「参数越界」误渲染成「检索服务挂了」。
  */
-export const SEARCH_MAX_OFFSET = 1000
+export const SEARCH_MAX_OFFSET = 5000
 
 /**
  * 与 packages/core/search-limits.ts 的 MAX_SEARCH_QUERY_LENGTH 同值。

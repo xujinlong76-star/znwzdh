@@ -4401,7 +4401,7 @@
 | `e2e/plugin-market.spec.ts` | 689 |
 | `e2e/plugin-studio.spec.ts` | 122 |
 | `e2e/plugin-uninstall-rollback.spec.ts` | 370 |
-| `e2e/public-pages-coverage.spec.ts` | 212 |
+| `e2e/public-pages-coverage.spec.ts` | 213 |
 | `e2e/quicklinks-sync.spec.ts` | 273 |
 | `e2e/responsive-matrix.spec.ts` | 619 |
 | `e2e/search.spec.ts` | 269 |

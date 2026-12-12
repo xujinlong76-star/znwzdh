@@ -345,6 +345,12 @@ const nextConfig = {
         destination: "/auth/signup",
         permanent: true,
       },
+      // 直觉别名（2026-12-12 58q8 深测实测均 404）：访客按站内文案拼 URL
+      // 必然撞墙。配置层永久跳到真实路由，不留 404；真实路由改名时同步
+      // 改这里，守卫 test/public-alias-redirects.test.ts 盯着不丢。
+      { source: "/login", destination: "/auth/signin", permanent: true },
+      { source: "/diy", destination: "/custom", permanent: true },
+      { source: "/categories", destination: "/category", permanent: true },
     ];
   },
   async rewrites() {

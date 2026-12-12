@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  categoryAliasRedirect,
   categoryHref,
   categoryUrlKey,
   isCategoryUuidRef,
@@ -60,6 +61,43 @@ describe('isCategoryUuidRef', () => {
     expect(isCategoryUuidRef('')).toBe(false)
     // 段数/长度不对的伪 uuid 不能被当成老链接（否则会 301 到不存在的 slug）
     expect(isCategoryUuidRef('0f1f2c3d-0000-4000-8000-00000000000')).toBe(false)
+  })
+})
+
+describe('categoryAliasRedirect', () => {
+  // 2026-12-12 58q8 深测：/category/reg-ai-tools（id 形）与
+  // /category/ai-tools（slug 形）双双 200，canonical 指向 slug 形，
+  // id 形却不跳转——同一内容两个可索引 URL。uuid 形此前已跳，
+  // id 形（reg-* 种子 id，首页内链还在用）漏了。
+  it('id 形入参跳 slug 形规范 URL', () => {
+    expect(
+      categoryAliasRedirect('reg-ai-tools', { id: 'reg-ai-tools', slug: 'ai-tools' }),
+    ).toBe('/category/ai-tools')
+  })
+
+  it('uuid 形入参同样跳 slug 形（深分页保留页码）', () => {
+    expect(
+      categoryAliasRedirect(
+        '0f1f2c3d-0000-4000-8000-000000000000',
+        { id: '0f1f2c3d-0000-4000-8000-000000000000', slug: 'ai-tools' },
+        3,
+      ),
+    ).toBe('/category/ai-tools/p/3')
+  })
+
+  it('已是规范 slug 时不跳（避免自环）', () => {
+    expect(
+      categoryAliasRedirect('ai-tools', { id: 'reg-ai-tools', slug: 'ai-tools' }),
+    ).toBeNull()
+  })
+
+  it('无 slug 的历史行 id 即规范形，不跳', () => {
+    expect(categoryAliasRedirect('cat-ai', { id: 'cat-ai' })).toBeNull()
+  })
+
+  it('分类未解析出来（中枢降级）时不跳，宁可降级渲染不误跳', () => {
+    expect(categoryAliasRedirect('reg-ai-tools', null)).toBeNull()
+    expect(categoryAliasRedirect('reg-ai-tools', undefined)).toBeNull()
   })
 })
 

@@ -10,7 +10,7 @@ import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
-import { categoryHref, categoryUrlKey, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
+import { categoryAliasRedirect, categoryHref, categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { loadActiveCategoryCounts, loadCategories } from '@/lib/server/categories'
 import { categoryMetaDescription, categoryMetaTitle } from '@/lib/seo/site-description'
@@ -141,8 +141,10 @@ export default async function CategoryDetailPage({ params }: PageProps) {
   if (data.category && isHiddenCategory(data.category)) notFound()
 
   const urlKey = categoryPageUrlKey(data, safeRef)
-  // `/category/{uuid}` 是已发出的外链：永久跳到 slug 形态，把权重一次性交出去
-  if (isCategoryUuidRef(safeRef) && urlKey !== safeRef) permanentRedirect(categoryHref(urlKey, 1))
+  // 别名入参（uuid 形、reg-* id 形）都是已发出的外链：永久跳到 slug
+  // 规范形态，把权重一次性交出去，不留双 200 重复页（2026-12-12 深测）。
+  const aliasTarget = categoryAliasRedirect(safeRef, data.category, 1)
+  if (aliasTarget) permanentRedirect(aliasTarget)
 
   return <CategoryBoard requested={1} urlKey={urlKey} name={categoryPageName(data)} data={data} />
 }

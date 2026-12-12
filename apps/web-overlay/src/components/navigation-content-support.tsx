@@ -3,7 +3,7 @@ import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 import type { HomeCategoryIndex } from '@/lib/modular/category-index'
 import {

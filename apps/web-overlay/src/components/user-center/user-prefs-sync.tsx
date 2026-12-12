@@ -18,6 +18,8 @@ import { useTheme } from '@/components/theme-provider'
 import { probeClientSession } from '@/lib/client-session'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { parseHiddenHomeModules, writeLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import { readSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+
 
 /**
  * 用户偏好同步器：本机设置与云端主题同步，每个浏览器会话只应用一次云端主题。
@@ -48,7 +50,7 @@ export function UserPrefsSync() {
         const appliedKey = `navhub_prefs_applied:${probe.session.user.id}`
         let alreadyApplied = false
         try {
-          alreadyApplied = window.sessionStorage.getItem(appliedKey) === '1'
+          alreadyApplied = readSessionRaw(appliedKey) === '1'
         } catch {
           alreadyApplied = false
         }
@@ -62,7 +64,7 @@ export function UserPrefsSync() {
         if (!alreadyApplied && settings.themePreference) {
           setTheme(settings.themePreference)
           try {
-            window.sessionStorage.setItem(appliedKey, '1')
+            writeSessionRaw(appliedKey, '1')
           } catch {
             /* sessionStorage 不可用时退化为每次应用，不阻断 */
           }

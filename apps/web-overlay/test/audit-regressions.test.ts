@@ -64,13 +64,12 @@ describe('深度审计前端回归', () => {
 
   it('插件检索接收 AbortSignal，查询变化与卸载都会取消', () => {
     const api = overlaySource('src/lib/navhub-api/plugins.ts')
-    const palette = overlaySource('src/components/search-palette.tsx')
-    const spotlight = overlaySource('src/components/search/spotlight-modal.tsx')
+    // 2026-12-07 合体后：插件检索的取消信号由共享引擎统一持有
+    const engine = overlaySource('src/hooks/use-unified-omnibar.ts')
     expect(api).toContain('signal?: AbortSignal')
     expect(api).toContain('`/api/plugins/search?${sp.toString()}`, signal')
-    expect(palette).toContain('}, controller.signal)')
-    expect(palette).toContain('abortRef.current?.abort()')
-    expect(spotlight).toContain('}, ac.signal).catch(() => {')
+    expect(engine).toContain('controller.signal')
+    expect(engine).toContain('abortRef.current?.abort()')
   })
 
   it('插件检索把调用方 AbortSignal 一路交给 fetch，取消后走明确降级', async () => {

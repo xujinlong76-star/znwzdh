@@ -12,6 +12,7 @@
 import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
@@ -23,7 +24,7 @@ import {
   trendDisplay,
   type SiteDecision,
 } from '@/lib/site-decision'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types'
 
 function KitCell({
   icon,
@@ -76,6 +77,7 @@ export function SiteDecisionKit({
   /** 真实替代关系（relations 的 alternative），无则空数组 */
   alternatives: Array<{ title: string; href: string | null }>
 }) {
+  const cspNonce = useCspNonce()
   const pricing = pricingDisplay(decision?.pricing ?? null)
   const rank = rankDisplay(decision?.categoryRank ?? null)
   const healthState = siteHealthState(site.health)
@@ -209,6 +211,7 @@ export function SiteDecisionKit({
           </dl>
           <script
             type="application/ld+json"
+            nonce={cspNonce}
             dangerouslySetInnerHTML={{
               __html: JSON.stringify({
                 '@context': 'https://schema.org',

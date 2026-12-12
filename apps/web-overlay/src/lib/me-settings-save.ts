@@ -15,7 +15,7 @@ import {
   type UserSettingsPatch,
 } from '@/lib/user-settings'
 import { readUserPreferences } from '@/lib/user-preferences'
-import { trackSettingsHandoffEvent } from '@/lib/navhub-api'
+import { trackSettingsHandoffEvent } from '@/lib/navhub-api/governance';
 
 interface SettingsSaveResult {
   finalSettings: UserSettingsModel

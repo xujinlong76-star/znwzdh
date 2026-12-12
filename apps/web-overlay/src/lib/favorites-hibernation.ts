@@ -45,6 +45,8 @@
 
 import { daysSinceOpen, latestVisitsById, resolveLastOpened } from './resurface'
 import { resolveTriageStatus } from './favorites-triage'
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 export const HOUR_MS = 60 * 60 * 1000
 export const DAY_MS = 24 * 60 * 60 * 1000
@@ -130,7 +132,7 @@ export function normalizeHibernationSettings(raw?: unknown): HibernationSettings
 export function readHibernationSettings(): HibernationSettings {
   try {
     if (typeof window === 'undefined') return { ...DEFAULT_HIBERNATION_SETTINGS }
-    const raw = window.localStorage.getItem(HIBERNATION_SETTINGS_KEY)
+    const raw = readRaw(HIBERNATION_SETTINGS_KEY)
     if (!raw) return { ...DEFAULT_HIBERNATION_SETTINGS }
     return normalizeHibernationSettings(JSON.parse(raw))
   } catch {
@@ -146,7 +148,7 @@ export function writeHibernationSettings(patch: Partial<HibernationSettings>): H
   const next = normalizeHibernationSettings({ ...readHibernationSettings(), ...patch })
   try {
     if (typeof window === 'undefined') return next
-    window.localStorage.setItem(HIBERNATION_SETTINGS_KEY, JSON.stringify(next))
+    writeRawOrThrow(HIBERNATION_SETTINGS_KEY, JSON.stringify(next))
     window.dispatchEvent(new CustomEvent('navhub_hibernation_settings_changed', { detail: next }))
   } catch {
     return next
@@ -195,7 +197,7 @@ export function serializeManualHibernated(items: ManualHibernatedItem[]): string
 export function readManualHibernated(): ManualHibernatedItem[] {
   try {
     if (typeof window === 'undefined') return []
-    return parseManualHibernated(window.localStorage.getItem(MANUAL_HIBERNATED_KEY))
+    return parseManualHibernated(readRaw(MANUAL_HIBERNATED_KEY))
   } catch {
     return []
   }
@@ -205,7 +207,7 @@ export function readManualHibernated(): ManualHibernatedItem[] {
 export function writeManualHibernated(items: ManualHibernatedItem[]): boolean {
   try {
     if (typeof window === 'undefined') return false
-    window.localStorage.setItem(MANUAL_HIBERNATED_KEY, serializeManualHibernated(items))
+    writeRawOrThrow(MANUAL_HIBERNATED_KEY, serializeManualHibernated(items))
     window.dispatchEvent(new Event(HIBERNATION_UPDATED_EVENT))
     return true
   } catch {

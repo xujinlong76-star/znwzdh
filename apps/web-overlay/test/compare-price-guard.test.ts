@@ -116,7 +116,7 @@ describe('价格格内联编辑：表单字段与提交回填', () => {
   it('提交调 POST /api/sites/:id/price，成功后重拉 /api/compare 回填', () => {
     const code = stripComments(view)
     expect(code).toContain("'/api/sites/' + encodeURIComponent(siteId) + '/price'")
-    expect(code).toContain('fetchCompareItems(siteIds)')
+    expect(code).toContain('fetchCompareItems(siteIds, signal)')
     // U-7：响应带 mode，取 items 后回传模式
     expect(code).toContain('setItems(reloaded.items)')
   })

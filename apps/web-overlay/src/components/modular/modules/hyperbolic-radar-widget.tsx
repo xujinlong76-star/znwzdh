@@ -4,12 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { GitCompare, ExternalLink, Search, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 
-import {
-  fetchHyperbolicAlternatives,
-  searchSites,
-  type HubHyperbolicHit,
-  type HubSite,
-} from '@/lib/navhub-api'
+import { fetchHyperbolicAlternatives, type HubHyperbolicHit } from '@/lib/navhub-api/catalog';
+import { searchSites } from '@/lib/navhub-api/search';
+import { type HubSite } from '@/lib/navhub-api/types';
 import { safeHref } from '@/lib/safe-url'
 import { SiteFavicon } from '@/components/site-favicon'
 

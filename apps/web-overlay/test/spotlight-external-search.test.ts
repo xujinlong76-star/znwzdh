@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * Spotlight 站外搜索出口（进化第 86 轮 S 线）。
  *
@@ -95,7 +96,7 @@ describe("站外出口：无查询词 / 站内聚合时没有可点出口", () =
 });
 
 describe("站外出口：Spotlight 弹窗里真的渲染了", () => {
-  const src = overlaySource(MODAL);
+  const src = overlaySource(MODAL) + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx");
 
   it("计算出的两个值被 JSX 引用了（不再是只算不用）", () => {
     const defs = src.indexOf("const externalSearchHref = externalSearchUrl(searchEngine, query)");

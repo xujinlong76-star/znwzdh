@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { migrateColumns, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
+import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
+import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin-taps-schema.ts";
 
 /**
  * 数据库驱动抽象。
@@ -299,7 +301,8 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin', email TEXT, avatar TEXT,
   source TEXT NOT NULL DEFAULT 'local', created_at INTEGER NOT NULL,
-  password_version INTEGER NOT NULL DEFAULT 0
+  password_version INTEGER NOT NULL DEFAULT 0,
+  email_verified INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);
 
@@ -351,6 +354,17 @@ CREATE INDEX IF NOT EXISTS events_kind_idx ON events(kind);
 CREATE INDEX IF NOT EXISTS events_site_idx ON events(site_id);
 CREATE INDEX IF NOT EXISTS events_created_idx ON events(created_at);
 CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query);
+
+-- query→site CTR 先验聚合（P1-1 1e）：只存聚合计数、不存 identity。
+-- clicks/impressions/searches 为半衰期衰减后的计数（REAL），score 为贝叶斯
+-- 平滑分（clicks<3 时 NULL = 无先验）；聚合由 search_ctr_aggregate 作业增量维护。
+CREATE TABLE IF NOT EXISTS query_site_ctr (
+  query_norm TEXT NOT NULL, site_id TEXT NOT NULL,
+  clicks REAL NOT NULL DEFAULT 0, impressions REAL NOT NULL DEFAULT 0,
+  searches REAL NOT NULL DEFAULT 0, score REAL, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (query_norm, site_id)
+);
+CREATE INDEX IF NOT EXISTS query_site_ctr_query_idx ON query_site_ctr(query_norm);
 -- 注意：events_identity_idx 不在此处创建——旧库还没有 identity 列（由 migrateColumns 补齐），
 -- DDL 先于列迁移执行会 "no such column" 导致整个 exec 失败。由 migrateSiteIndexes 在列迁移后创建。
 -- W106 events_identity_query_site_idx(identity, query, site_id) 同理：引用 identity 列，
@@ -392,21 +406,7 @@ CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC);
 
-CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-  next_run_at INTEGER, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  -- 本次执行的耗时（毫秒）。created_at→updated_at 含排队等待，用它算「跑了多久」会把
-  -- 「在队列里等了 3 分钟」也算进执行时间；这一列只记 handler 本身的耗时。
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  -- 每次认领生成；心跳、进度与终态回写必须匹配，隔离被回收后重新认领的执行代次。
-  run_token TEXT
-);
-CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
--- 任务历史翻页（P1-7）：与 GET /api/jobs 的 ORDER BY created_at DESC, id DESC 同向
-CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC);
+${JOBS_TABLE_DDL_SQLITE}
 
 CREATE TABLE IF NOT EXISTS idempotency (
   key TEXT PRIMARY KEY, response TEXT, created_at INTEGER NOT NULL
@@ -818,6 +818,8 @@ CREATE TABLE IF NOT EXISTS short_links (
   clicks INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+
+${PLUGIN_TAPS_TABLE_DDL_SQLITE}
 
 CREATE TABLE IF NOT EXISTS site_archives (
   id TEXT PRIMARY KEY,
@@ -1248,7 +1250,8 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin', email TEXT, avatar TEXT,
   source TEXT NOT NULL DEFAULT 'local', created_at BIGINT NOT NULL,
-  password_version INTEGER NOT NULL DEFAULT 0
+  password_version INTEGER NOT NULL DEFAULT 0,
+  email_verified INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);
 
@@ -1297,6 +1300,15 @@ CREATE INDEX IF NOT EXISTS events_kind_idx ON events(kind);
 CREATE INDEX IF NOT EXISTS events_site_idx ON events(site_id);
 CREATE INDEX IF NOT EXISTS events_created_idx ON events(created_at);
 CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query);
+
+-- query→site CTR 先验聚合（P1-1 1e，同 SQLite 口径）：只存聚合计数、不存 identity。
+CREATE TABLE IF NOT EXISTS query_site_ctr (
+  query_norm TEXT NOT NULL, site_id TEXT NOT NULL,
+  clicks DOUBLE PRECISION NOT NULL DEFAULT 0, impressions DOUBLE PRECISION NOT NULL DEFAULT 0,
+  searches DOUBLE PRECISION NOT NULL DEFAULT 0, score DOUBLE PRECISION, updated_at BIGINT NOT NULL,
+  PRIMARY KEY (query_norm, site_id)
+);
+CREATE INDEX IF NOT EXISTS query_site_ctr_query_idx ON query_site_ctr(query_norm);
 -- events_identity_idx 同 SQLite：列由 migrateColumns 补齐后，migrateSiteIndexes 建索引
 
 CREATE TABLE IF NOT EXISTS health_checks (
@@ -1332,18 +1344,7 @@ CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action, id DESC);
 
-CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
-  next_run_at BIGINT, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  run_token TEXT
-);
-CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
--- 任务历史翻页（P1-7）：与 GET /api/jobs 的 ORDER BY created_at DESC, id DESC 同向
-CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS jobs_status_created_idx ON jobs(status, created_at DESC, id DESC);
+${JOBS_TABLE_DDL_PG}
 
 CREATE TABLE IF NOT EXISTS idempotency (
   key TEXT PRIMARY KEY, response TEXT, created_at BIGINT NOT NULL
@@ -1755,6 +1756,8 @@ CREATE TABLE IF NOT EXISTS short_links (
   clicks INTEGER NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL
 );
+
+${PLUGIN_TAPS_TABLE_DDL_PG}
 
 CREATE TABLE IF NOT EXISTS site_archives (
   id TEXT PRIMARY KEY,

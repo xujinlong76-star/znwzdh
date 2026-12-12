@@ -20,7 +20,7 @@ import {
   categoryIndexToStub,
   isCategoryIndexStub,
 } from "../src/lib/modular/category-index";
-import { filterNavigationData, processNavigationData } from "../src/lib/data-loader";
+import { filterNavigationData, getProcessedData, processNavigationData } from "../src/lib/data-loader";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -152,6 +152,19 @@ describe("按需取数的分类与首页条目逐字等值", () => {
       processNavigationData({ navigationItems: [disabled] as never }),
     );
     expect(single.navigationItems).toHaveLength(0);
+  });
+});
+
+describe("脏导航/站点数据降级（首页不因形状异常整页崩）", () => {
+  it("navigationItems 非数组、含 null 节点、site 为 null 时返回空导航与默认配置", () => {
+    const bad = getProcessedData(
+      { navigationItems: [null, { id: "ok", title: "OK", items: [null, item("a1")], subCategories: [null] }] } as never,
+      null as never,
+    );
+    expect(bad.navigationData.navigationItems).toHaveLength(1);
+    expect(bad.navigationData.navigationItems[0].items?.map((x) => x.id)).toEqual(["a1"]);
+    expect(bad.siteData.appearance.theme).toBe("system");
+    expect(getProcessedData({ navigationItems: {} } as never, {} as never).navigationData.navigationItems).toEqual([]);
   });
 });
 

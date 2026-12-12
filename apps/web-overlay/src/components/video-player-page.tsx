@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { safeHref } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
+import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 import {
@@ -156,6 +157,7 @@ function resolvePlaybackPlatform(video: NavigationSubItem): 'bilibili' | 'youtub
  * @returns 视频播放器页
  */
 export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCategoryId }: VideoPlayerPageProps) {
+    const cspNonce = useCspNonce()
     // faviconUrl 由服务端下发（契约保留），播放器本体 0 处真实消费，故不解构。
     const [selectedVideo, setSelectedVideo] = useState<NavigationSubItem | null>(initialVideo)
     const [playlistIndex, setPlaylistIndex] = useState<PlaylistIndexCategory[] | null>(null)
@@ -1188,6 +1190,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             {videoSchema && (
                 <script
                     type="application/ld+json"
+                    nonce={cspNonce}
                     dangerouslySetInnerHTML={{ __html: jsonLdScript(videoSchema) }}
                 />
             )}

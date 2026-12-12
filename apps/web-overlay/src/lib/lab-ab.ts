@@ -1,4 +1,4 @@
-import type { HubSearchHit } from './navhub-api'
+import type { HubSearchHit } from './navhub-api/types';
 
 /**
  * 算法实验室：静态 RRF 与动态 LinUCB 的本地复算。

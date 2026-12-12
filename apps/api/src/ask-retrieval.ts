@@ -18,7 +18,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { normalizeEmbeddingKey, siteEmbeddingText } from "@navhub/ai";
+import { normalizeEmbeddingKey, siteEmbeddingText, type EncodeOptions } from "@navhub/ai";
 import { cosineSimilarity } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import type { AskCandidate } from "./ask.ts";
@@ -32,8 +32,8 @@ import { ASK_CANDIDATE_LIMIT } from "./ask.ts";
 export { cosineSimilarity };
 
 export interface AskEmbedder {
-  encode(text: string): Promise<Float32Array>;
-  encodeBatch(texts: string[]): Promise<Float32Array[]>;
+  encode(text: string, opts?: EncodeOptions): Promise<Float32Array>;
+  encodeBatch(texts: string[], opts?: EncodeOptions): Promise<Float32Array[]>;
   /** 模型标识与维度：持久层校验键的一部分；缺失时不走持久层（纯进程内编码）。 */
   model?: string;
   dim?: number;
@@ -261,8 +261,12 @@ export async function semanticAskCandidates(
 ): Promise<{ candidates: AskCandidate[]; available: boolean }> {
   if (!embed || corpus.length === 0 || !query.trim()) return { candidates: [], available: false };
   try {
-    const qVec = await embed.encode(query);
-    const vecs = await embed.encodeBatch(corpus.map((c) => askRetrievalText(c)));
+    // 问答请求内编码：用户正在等答案，两路都走 interactive，不被离线重索引挤占
+    const qVec = await embed.encode(query, { priority: "interactive" });
+    const vecs = await embed.encodeBatch(
+      corpus.map((c) => askRetrievalText(c)),
+      { priority: "interactive" },
+    );
     const scored: Array<AskCandidate & { similarity: number }> = [];
     for (let i = 0; i < corpus.length; i += 1) {
       const vec = vecs[i];
@@ -311,7 +315,8 @@ export async function semanticAskCandidatesPersisted(
   if (!embed || corpus.length === 0 || !query.trim()) return { candidates: [], available: false };
   if (!embed.model || !embed.dim) return semanticAskCandidates(embed, query, corpus, threshold);
   try {
-    const qVec = await embed.encode(query);
+    // 同为问答请求内编码（用户在等答案）：显式 interactive，不被离线重索引挤占
+    const qVec = await embed.encode(query, { priority: "interactive" });
     const persisted = await ctx.repo.getFavoriteAskEmbeddings(identity);
     const vectors = new Map<string, Float32Array>();
     const stale: Array<{ candidate: AskCandidate; text: string; textHash: string }> = [];
@@ -326,7 +331,10 @@ export async function semanticAskCandidatesPersisted(
     }
     const inline = stale.slice(0, ASK_INLINE_ENCODE_LIMIT);
     if (inline.length > 0) {
-      const vecs = await embed.encodeBatch(inline.map((s) => s.text));
+      const vecs = await embed.encodeBatch(
+        inline.map((s) => s.text),
+        { priority: "interactive" },
+      );
       const records: Array<{ siteId: string; model: string; vector: Float32Array; textHash: string }> = [];
       for (let i = 0; i < inline.length; i += 1) {
         const vec = vecs[i];

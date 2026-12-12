@@ -6,6 +6,9 @@
  */
 
 import type { DegradedHandler } from '../degrade'
+import { getIdentity } from '../identity'
+import type { TelemetryEventKind } from '../telemetry-contract'
+import { readRaw, removeRaw, writeRaw } from '../browser-storage'
 
 const BASE = '/api/hub'
 
@@ -33,11 +36,18 @@ export function hubUrl(path: string): string {
 
 
 export function readSignal(signal?: AbortSignal): AbortSignal | undefined {
-  if (signal) return signal
-  // 老浏览器没有 AbortSignal.timeout 时不强行制造超时（保持旧行为，而不是直接抛错）
-  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-    ? AbortSignal.timeout(READ_TIMEOUT_MS)
-    : undefined
+  const hasTimeout = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+  if (!signal) {
+    // 老浏览器没有 AbortSignal.timeout 时不强行制造超时（保持旧行为，而不是直接抛错）
+    return hasTimeout ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined
+  }
+  // 调用方信号（组件卸载/参数切换）与读超时合并：任一路触发都掐断请求。
+  // 此前有调用方信号时直接用它、丢掉 30s 超时——垂直页接 AbortController 后
+  // 若沿用旧口径，中枢「连上不回包」会让页面永远转圈，故合并而非二选一。
+  if (hasTimeout && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([signal, AbortSignal.timeout(READ_TIMEOUT_MS)])
+  }
+  return signal
 }
 
 /**
@@ -224,7 +234,7 @@ const API_TOKEN_KEY = 'navhub_api_token'
 // 读保存的 API token：读不到或异常返回 null
 export function getApiToken(): string | null {
   try {
-    return localStorage.getItem(API_TOKEN_KEY)
+    return readRaw(API_TOKEN_KEY)
   } catch {
     return null
   }
@@ -233,8 +243,8 @@ export function getApiToken(): string | null {
 // 保存 API token：空值时删键，写失败静默保持匿名
 export function setApiToken(token: string | null): void {
   try {
-    if (!token || !token.trim()) localStorage.removeItem(API_TOKEN_KEY)
-    else localStorage.setItem(API_TOKEN_KEY, token.trim())
+    if (!token || !token.trim()) removeRaw(API_TOKEN_KEY)
+    else writeRaw(API_TOKEN_KEY, token.trim())
   } catch {
     // 隐私模式等不可写存储：静默保持匿名行为
   }
@@ -243,7 +253,7 @@ export function setApiToken(token: string | null): void {
 // 生成鉴权头：有 token 时带 Bearer，未登录返回空对象
 export function authHeaders(): Record<string, string> {
   try {
-    const t = typeof localStorage === 'undefined' ? null : localStorage.getItem(API_TOKEN_KEY)
+    const t = readRaw(API_TOKEN_KEY)
     return t && t.trim() ? { Authorization: 'Bearer ' + t.trim() } : {}
   } catch {
     return {}
@@ -286,11 +296,50 @@ export function notifyDegraded(onDegraded: DegradedHandler | undefined, error: u
  * （真实缺陷，见 lib/degrade.ts 顶部注释）。回调把失败事实交回给调用方，
  * 由调用方决定展示降级提示；不传回调时行为与以前完全一致。
  */
-export async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?: DegradedHandler): Promise<T> {
+export async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<T> {
   try {
     return await run()
   } catch (error) {
-    notifyDegraded(onDegraded, error)
+    // 调用方主动取消（卸载/参数切换）不是故障：静默回兜底，不触发降级提示，
+    // 否则每次快速切页都会闪一条「请求被中断」。超时一路（signal 未 aborted）
+    // 仍按真失败走降级回调。
+    if (!signal?.aborted) notifyDegraded(onDegraded, error)
     return fallback
   }
 }
+
+/** 插件漏斗埋点：浏览 / 安装点击 / 卸载点击 / 分享（fire-and-forget，不阻塞 UI） */
+export function trackPluginEvent(
+  // kind 词表与 core 契约逐字对齐（ADR-0010）：客户端走本地镜像
+  // telemetry-contract（vendored 底座不能 import workspace 包），
+  // 两侧相等由 parity 守卫测试钉死；这里只取插件漏斗子集
+  kind: Extract<
+    TelemetryEventKind,
+    'plugin_view' | 'plugin_install_click' | 'plugin_uninstall_click' | 'plugin_rollback_click' | 'plugin_share'
+  >,
+  slug: string,
+  identity?: string,
+): void {
+  if (typeof window === 'undefined') return
+  const body = JSON.stringify({ kind, pluginSlug: slug, anonId: identity || getIdentity() })
+  // 必须走同源代理前缀 /api/hub/*；裸 /api/events 在 Next 应用里没有对应路由
+  const url = hubUrl('/api/events')
+  try {
+    if (navigator.sendBeacon) {
+      // 返回 false 表示载荷被浏览器丢弃（配额/大小），不能当成功；落到下面的 fetch 兜底。
+      if (navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))) return
+    }
+  } catch {
+    // 落到 fetch 兜底
+  }
+  void fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+  }).catch(() => {
+    // 埋点数据上报失败静默忽略，绝不阻塞或影响主流程体验
+    return undefined
+  })
+}
+

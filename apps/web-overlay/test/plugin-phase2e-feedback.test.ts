@@ -254,7 +254,24 @@ describe("K3/K14 详情页分享与外链", () => {
 });
 
 describe("K13/P2-9/P2-13/P2-14 体检面板", () => {
-  const panel = () => readOverlay("components/plugins/plugin-url-health-panel.tsx");
+  // Wave 3 §6.3 拆分：面板已拆为 plugin-url-health/ 多模块，断言改读拆分后文件并集（断言强度不变）
+  const panel = () =>
+    [
+      "plugin-url-health-panel.tsx",
+    "plugin-url-health/types.ts",
+    "plugin-url-health/pack-row-parts.tsx",
+    "plugin-url-health/pack-deep-panel.tsx",
+    "plugin-url-health/pack-tab-lists.tsx",
+    "plugin-url-health/pack-ai-heal.tsx",
+    "plugin-url-health/pack-row-item.tsx",
+    "plugin-url-health/panel-derivations.ts",
+    "plugin-url-health/use-url-health-data.ts",
+    "plugin-url-health/use-url-health-actions.ts",
+    "plugin-url-health/use-url-health-batch.ts",
+    "plugin-url-health/panel-toolbar.tsx",
+    ]
+      .map((f) => readOverlay("components/plugins/" + f))
+      .join("\n");
 
   it("复制按钮复用 use-copy-feedback，复制失败有行内失败态 + toast，不再静默", () => {
     const src = panel();

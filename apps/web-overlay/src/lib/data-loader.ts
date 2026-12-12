@@ -1,5 +1,5 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
-import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
 
 /**
  * 已知死路径的品牌资产（58q8 巡检 ④）：上游默认图从未进过仓库，
@@ -25,28 +25,30 @@ export function repairBrandAssetPath(value: string | undefined): string | undefi
  * @returns 规范化后的站点配置
  */
 export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
+    // 中枢/文档形状异常时降级为默认配置，不能让首页 SSR 因 null.appearance 抛错。
+    const raw = (siteDataRaw && typeof siteDataRaw === 'object' ? siteDataRaw : {}) as Partial<SiteInfo>
     return {
-        ...siteDataRaw,
+        ...raw,
         appearance: {
-            ...siteDataRaw.appearance,
+            ...raw.appearance,
             // 死路径品牌图修复（58q8 ④）：旧配置里的 alogo/favicon 死路径
             // 在这里换成真实资产，侧栏/元信息读到的就不再是 404。
-            ...(siteDataRaw.appearance?.logo !== undefined
-                ? { logo: repairBrandAssetPath(siteDataRaw.appearance.logo) }
+            ...(raw.appearance?.logo !== undefined
+                ? { logo: repairBrandAssetPath(raw.appearance.logo) }
                 : {}),
-            ...(siteDataRaw.appearance?.favicon !== undefined
-                ? { favicon: repairBrandAssetPath(siteDataRaw.appearance.favicon) }
+            ...(raw.appearance?.favicon !== undefined
+                ? { favicon: repairBrandAssetPath(raw.appearance.favicon) }
                 : {}),
-            theme: (siteDataRaw.appearance?.theme === 'light' ||
-                siteDataRaw.appearance?.theme === 'dark' ||
-                siteDataRaw.appearance?.theme === 'system')
-                ? siteDataRaw.appearance.theme
+            theme: (raw.appearance?.theme === 'light' ||
+                raw.appearance?.theme === 'dark' ||
+                raw.appearance?.theme === 'system')
+                ? raw.appearance.theme
                 : 'system'
         },
         navigation: {
-            linkTarget: (siteDataRaw.navigation?.linkTarget === '_blank' ||
-                siteDataRaw.navigation?.linkTarget === '_self')
-                ? siteDataRaw.navigation.linkTarget
+            linkTarget: (raw.navigation?.linkTarget === '_blank' ||
+                raw.navigation?.linkTarget === '_self')
+                ? raw.navigation.linkTarget
                 : '_blank'
         }
     } as SiteConfig
@@ -192,20 +194,39 @@ function dedupeItemList(items: NavigationSubItem[] | undefined): NavigationSubIt
  * @returns 规范化后的导航数据
  */
 export function processNavigationData(navigationDataRaw: NavigationDataRaw): NavigationData {
-    const processedItems = navigationDataRaw.navigationItems.map(category => ({
-        ...category,
-        harvestPolicy: category.harvestPolicy,
-        items: dedupeItemList(category.items?.map(processNavigationSubItem)),
-        subCategories: category.subCategories?.map(sub => ({
-            ...sub,
-            harvestPolicy: sub.harvestPolicy,
-            items: dedupeItemList(sub.items?.map(processNavigationSubItem))
+    // 部署版本错位/脏行只丢坏节点：navigationItems 非数组或含 null 时
+    // 降级为空/跳过，不能让首页在 .map/category.items 上整页抛错。
+    const rawCategories = Array.isArray(navigationDataRaw?.navigationItems)
+        ? navigationDataRaw.navigationItems
+        : []
+    const processedItems = rawCategories
+        .filter((category): category is NavigationItemRaw => Boolean(category) && typeof category === 'object')
+        .map(category => ({
+            ...category,
+            harvestPolicy: category.harvestPolicy,
+            items: Array.isArray(category.items)
+                ? dedupeItemList(category.items
+                    .filter((item): item is NavigationSubItemRaw => Boolean(item) && typeof item === 'object')
+                    .map(processNavigationSubItem))
+                : undefined,
+            subCategories: Array.isArray(category.subCategories)
+                ? category.subCategories
+                    .filter(sub => Boolean(sub) && typeof sub === 'object')
+                    .map(sub => ({
+                        ...sub,
+                        harvestPolicy: sub.harvestPolicy,
+                        items: Array.isArray(sub.items)
+                            ? dedupeItemList(sub.items
+                                .filter((item): item is NavigationSubItemRaw => Boolean(item) && typeof item === 'object')
+                                .map(processNavigationSubItem))
+                            : undefined
+                    }))
+                : undefined
         }))
-    }))
 
     return {
         navigationItems: processedItems as NavigationItem[],
-        replacementHistory: navigationDataRaw.replacementHistory,
+        replacementHistory: navigationDataRaw?.replacementHistory,
     }
 }
 
@@ -215,28 +236,33 @@ export function processNavigationData(navigationDataRaw: NavigationDataRaw): Nav
  * @returns 只含启用项的导航数据
  */
 export function filterNavigationData(navigationData: NavigationData): NavigationData {
-    const filteredItems = navigationData.navigationItems
-        .filter(category => category.enabled !== false)
+    const rawItems = Array.isArray(navigationData?.navigationItems) ? navigationData.navigationItems : []
+    const filteredItems = rawItems
+        .filter(category => Boolean(category) && typeof category === 'object' && category.enabled !== false)
         .map(category => {
-            const filteredSubCategories = category.subCategories
+            const filteredSubCategories = Array.isArray(category.subCategories)
                 ? category.subCategories
-                    .filter((sub) => sub.enabled !== false)
+                    .filter((sub) => Boolean(sub) && typeof sub === 'object' && sub.enabled !== false)
                     .map((sub) => ({
                         ...sub,
-                        items: sub.items?.filter((item) => item.enabled !== false)
+                        items: Array.isArray(sub.items)
+                            ? sub.items.filter((item) => Boolean(item) && typeof item === 'object' && item.enabled !== false)
+                            : undefined
                     }))
                 : undefined
 
             return {
                 ...category,
-                items: category.items?.filter((item) => item.enabled !== false),
+                items: Array.isArray(category.items)
+                    ? category.items.filter((item) => Boolean(item) && typeof item === 'object' && item.enabled !== false)
+                    : undefined,
                 subCategories: filteredSubCategories
             }
         }) as NavigationItem[]
 
     return {
         navigationItems: filteredItems,
-        replacementHistory: navigationData.replacementHistory,
+        replacementHistory: navigationData?.replacementHistory,
     }
 }
 

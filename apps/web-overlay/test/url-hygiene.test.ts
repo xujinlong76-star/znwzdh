@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 渲染期 URL 卫生：所有「用户/模型/插件能影响的地址」都必须过安全闸。
  *
@@ -236,7 +237,7 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     evidence: ["const href = safeHref(itemWithHref.href, '')", "window.location.assign(href)"],
   },
   {
-    file: "src/components/search/spotlight-modal.tsx",
+    file: "src/hooks/use-spotlight-controller.ts",
     kind: "window.open",
     expr: "url",
     why: "openSite 先 safeHref 再 isSafeHttpUrl，脏 URL 直接 return",
@@ -274,7 +275,7 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     evidence: ["<AddSiteDialog", "onHrefChange={(v) => setForm((f) => ({ ...f, href: v }))}"],
   },
   {
-    file: "src/components/search-palette.tsx",
+    file: "src/components/search/search-palette-presentation.tsx",
     kind: "href",
     expr: "createForm.href",
     why:
@@ -284,21 +285,21 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     evidence: ["<AddSiteDialog", "onHrefChange={(v) => setCreateForm((f) => ({ ...f, href: v }))}"],
   },
   {
-    file: "src/components/search/spotlight-modal.tsx",
+    file: "src/hooks/use-spotlight-controller.ts",
     kind: "location",
     expr: "url",
     why: "同上：_self 分支复用过了安全闸的 url",
     evidence: ["const url = safeHref(site.url, '')", "window.location.href = url"],
   },
   {
-    file: "src/components/search-palette.tsx",
+    file: "src/hooks/use-search-palette-controller.ts",
     kind: "window.open",
     expr: "url",
     why: "openSite 与超级控制台同一条闸：safeHref + isSafeHttpUrl",
     evidence: ["const url = safeHref(site.url, '')", "if (!url || !isSafeHttpUrl(url)) return"],
   },
   {
-    file: "src/components/search-palette.tsx",
+    file: "src/hooks/use-search-palette-controller.ts",
     kind: "location",
     expr: "url",
     why: "同上：_self 分支复用过了安全闸的 url",
@@ -376,7 +377,7 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
   },
   // ---- 我的收藏（P1 #8）：两处收藏行在渲染前一句已过 safeHref 闸 ----
   {
-    file: "src/components/search-palette.tsx",
+    file: "src/components/search/search-palette-presentation.tsx",
     kind: "href",
     expr: "href",
     why:
@@ -388,7 +389,7 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     ],
   },
   {
-    file: "src/components/search-palette.tsx",
+    file: "src/components/search/search-palette-presentation.tsx",
     kind: "href",
     expr: "href",
     why:
@@ -554,7 +555,7 @@ describe("这一批补齐的出口：确实换成了公共安全闸", () => {
     ["src/components/ecosystem-graph.tsx", "safeWindowOpen(selectedNode.url)"],
     ["src/components/graph/knowledge-star-map-modal.tsx", "safeWindowOpen(selectedNode.url)"],
     ["src/components/search-bar.tsx", "safeWindowOpen(matchedShortcut.directUrl)"],
-    ["src/components/search/spotlight-modal.tsx", "safeWindowOpen(res.saveUrl)"],
+    ["src/components/search/omnibar-extensions.tsx", "safeWindowOpen(res.saveUrl)"],
     ["src/app/marketplace/installed/page.tsx", "safeWindowOpen(eng.searchUrl.replace('{q}', ''))"],
     ["src/components/site-peek-dialog.tsx", "if (snap) safeWindowOpen(snap)"],
     // 该页的外链出口是锚点（要支持中键新标签/右键复制地址），所以合格写法是

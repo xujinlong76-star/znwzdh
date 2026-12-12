@@ -8,7 +8,7 @@
  * 用户在用户中心关闭后，全站彻底隐藏小猫猫本体与右侧正中 `<` 唤出箭头。
  */
 
-import { getBrowserStorage } from './browser-storage'
+import { getBrowserStorage, readRaw, writeRaw } from './browser-storage'
 
 export const XIAOMAOMAO_ENABLED_STORAGE_KEY = 'navhub.xiaomaomao.enabled.v1'
 export const XIAOMAOMAO_ENABLED_CHANGED_EVENT = 'navhub:xiaomaomao-enabled-changed'
@@ -40,7 +40,7 @@ export function loadXiaomaomaoEnabled(storage?: Storage | null): boolean {
   const store = storage === undefined ? getBrowserStorage() : storage
   if (!store) return true
   try {
-    return parseRecord(store.getItem(XIAOMAOMAO_ENABLED_STORAGE_KEY)).on
+    return parseRecord(readRaw(XIAOMAOMAO_ENABLED_STORAGE_KEY, store)).on
   } catch {
     return true
   }
@@ -56,7 +56,7 @@ export function setXiaomaomaoEnabled(on: boolean, storage?: Storage | null): boo
   const store = storage ?? getBrowserStorage()
   if (store) {
     try {
-      store.setItem(XIAOMAOMAO_ENABLED_STORAGE_KEY, JSON.stringify({ on }))
+      writeRaw(XIAOMAOMAO_ENABLED_STORAGE_KEY, JSON.stringify({ on }), store)
     } catch {
       /* 写不进本机存储时本次会话内仍生效 */
     }

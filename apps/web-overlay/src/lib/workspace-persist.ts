@@ -17,6 +17,8 @@
  * 隐私模式 / 配额耗尽抛错时也只静默失败，不打断初始化。
  */
 import { WORKSPACES, type WorkspaceId } from '@/lib/workspaces'
+import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /** localStorage 键（`navhub_*` 惯例；全仓此前无此键，见 U-362）。 */
 export const WORKSPACE_STORAGE_KEY = 'navhub_active_workspace'
@@ -78,7 +80,7 @@ export interface WorkspaceStorage {
 function defaultStorage(): WorkspaceStorage | null {
   try {
     if (typeof window === 'undefined') return null
-    return window.localStorage
+    return getBrowserStorage()
   } catch {
     return null
   }
@@ -87,7 +89,7 @@ function defaultStorage(): WorkspaceStorage | null {
 /** 读存下的工作区；无效值 / 存储不可用 → null（调用方回落默认）。 */
 export function readStoredWorkspace(storage: WorkspaceStorage | null = defaultStorage()): WorkspaceId | null {
   try {
-    const raw = storage?.getItem(WORKSPACE_STORAGE_KEY) ?? null
+    const raw = readRaw(WORKSPACE_STORAGE_KEY, storage) ?? null
     return isValidWorkspaceId(raw) ? raw : null
   } catch {
     return null
@@ -97,7 +99,7 @@ export function readStoredWorkspace(storage: WorkspaceStorage | null = defaultSt
 /** 存工作区；存储不可用时静默失败（不抛给初始化流程）。 */
 export function writeStoredWorkspace(id: WorkspaceId, storage: WorkspaceStorage | null = defaultStorage()): void {
   try {
-    storage?.setItem(WORKSPACE_STORAGE_KEY, id)
+    writeRaw(WORKSPACE_STORAGE_KEY, id, storage)
   } catch {
     // 隐私模式 / 配额耗尽：持久化丢了，当前页选择不受影响
   }

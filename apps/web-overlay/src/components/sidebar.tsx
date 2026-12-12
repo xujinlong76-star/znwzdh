@@ -63,6 +63,8 @@ function CrdtSyncStatusPillPlaceholder() {
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
+import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
@@ -285,7 +287,7 @@ export const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY)
+      const saved = readRaw(SIDEBAR_COLLAPSED_KEY)
       if (saved === '1') {
         setIsCollapsed(true)
         return
@@ -310,7 +312,7 @@ export const Sidebar = memo(function Sidebar({
     setIsCollapsed((prev) => {
       const next = !prev
       try {
-        window.localStorage?.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+        writeRaw(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
       } catch {
         // 忽略写入失败
       }
@@ -335,7 +337,7 @@ export const Sidebar = memo(function Sidebar({
       setSidebarWidth((prev) => {
         if (prev === null || prev <= max) return prev
         try {
-          window.localStorage?.setItem('navhub_sidebar_width_px', String(max))
+          writeRaw('navhub_sidebar_width_px', String(max))
         } catch {
           // 忽略写入失败
         }
@@ -349,7 +351,7 @@ export const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage?.getItem('navhub_sidebar_width_px')
+      const saved = readRaw('navhub_sidebar_width_px')
       if (saved) {
         const parsed = parseInt(saved, 10)
         // 存量宽度同样受视口钳制（1024px 档存 420 会读回 244）。
@@ -404,7 +406,7 @@ export const Sidebar = memo(function Sidebar({
         document.body.style.userSelect = prevSelect
         setIsResizingSidebar(false)
         try {
-          window.localStorage?.setItem('navhub_sidebar_width_px', String(latestW))
+          writeRaw('navhub_sidebar_width_px', String(latestW))
         } catch {
           // 忽略写入失败
         }
@@ -424,7 +426,7 @@ export const Sidebar = memo(function Sidebar({
     e.stopPropagation()
     setSidebarWidth(null)
     try {
-      window.localStorage?.removeItem('navhub_sidebar_width_px')
+      removeRaw('navhub_sidebar_width_px')
     } catch {
       // 忽略删除失败
     }
@@ -447,7 +449,7 @@ export const Sidebar = memo(function Sidebar({
         e.stopPropagation()
         setSidebarWidth(null)
         try {
-          window.localStorage?.removeItem('navhub_sidebar_width_px')
+          removeRaw('navhub_sidebar_width_px')
         } catch {
           // 忽略删除失败
         }
@@ -457,7 +459,7 @@ export const Sidebar = memo(function Sidebar({
       e.stopPropagation()
       setSidebarWidth(next)
       try {
-        window.localStorage?.setItem('navhub_sidebar_width_px', String(next))
+        writeRaw('navhub_sidebar_width_px', String(next))
       } catch {
         // 忽略写入失败
       }

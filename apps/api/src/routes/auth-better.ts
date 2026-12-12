@@ -27,9 +27,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
-import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
+import { buildErrorEnvelope, normalizeErrorBody } from "../error-envelope.ts";
+import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockRemainingSecondsForEmail, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
-import { buildErrorEnvelope } from "../error-envelope.ts";
 
 export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
@@ -38,6 +38,8 @@ export interface AuthHttpHandler {
   handleWeb(request: Request): Promise<Response | null>;
   /** 会话读取的纯函数入口（供 Fastify 侧复用，不必绕 HTTP）。 */
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
+  /** 登录锁定剩余秒数（派发层组装 429 包络 quota/Retry-After 用）；未锁定 0。 */
+  loginLockRemainingSeconds(email: string): Promise<number>;
 }
 
 const SESSION_PATH = "/api/auth-nh/session";
@@ -168,7 +170,12 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     return true;
   }
 
-  return { handle, handleWeb, readSessionFromHeaders };
+  return {
+    handle,
+    handleWeb,
+    readSessionFromHeaders,
+    loginLockRemainingSeconds: (email: string) => loginLockRemainingSecondsForEmail(ctx.repo, email),
+  };
 }
 
 /** 把 Web Response 写回 Node ServerResponse：set-cookie 逐条保真。导出仅供测试直接覆盖 arrayBuffer 拒收分支（零行为变更）。 */
@@ -224,6 +231,80 @@ async function fastifyDispatch(
       reply.raw.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
       reply.raw.end(JSON.stringify({ error: "not found" }));
       return;
+    }
+    // 登录锁定 429（R43）：better-auth 原生形状只有 {code,message}，B9 契约
+    // 要求统一包络 + 真实剩余锁定时长（quota/Retry-After 同源）。剩余秒数按
+    // 请求邮箱查锁定表实算（与 verify 同一进程内计数），不写死窗口值。
+    if (response.status === 429 && req.url.startsWith("/api/auth/sign-in/")) {
+      const text = await response.text();
+      let parsed: Record<string, unknown> = {};
+      try {
+        const p = JSON.parse(text) as unknown;
+        if (p && typeof p === "object" && !Array.isArray(p)) parsed = p as Record<string, unknown>;
+      } catch {
+        parsed = {};
+      }
+      let email = "";
+      try {
+        const rawBody = (req as { body?: unknown }).body;
+        const bodyText = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : "";
+        const reqBody = JSON.parse(bodyText) as { email?: unknown };
+        if (typeof reqBody.email === "string") email = reqBody.email;
+      } catch {
+        email = "";
+      }
+      const remaining = email ? await handler.loginLockRemainingSeconds(email) : 0;
+      const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
+      const envelope = buildErrorEnvelope({
+        status: 429,
+        code: "RATE_LIMITED",
+        message: typeof parsed.message === "string" ? parsed.message : "登录失败次数过多，请 15 分钟后再试",
+        requestId,
+        retryable: true,
+        quota: { limit: 5, remaining: 0, resetAfterSeconds: remaining, retryAfterSeconds: remaining },
+      });
+      reply.raw.writeHead(429, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Retry-After": String(remaining),
+        "Cache-Control": "no-store",
+      });
+      reply.raw.end(JSON.stringify(envelope));
+      return;
+    }
+    // hijack 后 onSend 归一化安全网不生效：本仓自有端点（会话读取/登录方式
+    // 探测）的 JSON 错误体在这里补齐统一包络；/api/auth/* 是 better-auth
+    // 原生形状，与 server.ts onSend 豁免同口径，原样透传。
+    if (response.status >= 400 && !req.url.startsWith("/api/auth/")) {
+      const ctype = response.headers.get("content-type") ?? "";
+      if (ctype.includes("json")) {
+        const text = await response.text();
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          parsed = null;
+        }
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
+          const normalized = normalizeErrorBody(
+            response.status,
+            parsed as Record<string, unknown>,
+            requestId,
+          );
+          const headers = new Headers(response.headers);
+          headers.delete("content-length");
+          writeResponse(
+            reply.raw,
+            new Response(JSON.stringify(normalized), { status: response.status, headers }),
+          );
+          return;
+        }
+        writeResponse(
+          reply.raw,
+          new Response(text, { status: response.status, headers: response.headers }),
+        );
+        return;
+      }
     }
     writeResponse(reply.raw, response);
   } catch (err) {

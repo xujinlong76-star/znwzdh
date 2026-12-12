@@ -17,7 +17,7 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
   })
   // 本地开发直接放行，不做任何 fetch 拦截
 } else {
-  const CACHE = 'navhub-v6'
+  const CACHE = 'navhub-v7'
   const SHELL = [
     '/',
     '/offline',
@@ -59,7 +59,9 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
     event.waitUntil(
       caches.open(CACHE)
         .then(async (cache) => {
-          await cache.addAll(SHELL)
+          // 不用 cache.addAll：它全有全无，部署瞬间任一壳页 404/5xx 都会让
+          // 整批预缓存失败、新 SW 迟迟不能接管，旧壳与旧 chunk 继续服役。
+          await Promise.allSettled(SHELL.map((url) => cache.add(url)))
           await precacheOfflineAssets(cache)
         })
         .then(() => self.skipWaiting())
@@ -90,11 +92,23 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
     if (req.mode === 'navigate') {
       event.respondWith(
         fetch(req)
-          .then((res) => {
+          .then(async (res) => {
             // 只缓存 200 成功页，避免把 dev 重建期的 404/500 钉进缓存
             if (res && res.ok) {
               const copy = res.clone()
               caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined)
+              return res
+            }
+            // 部署/上游抖动返回 5xx 时优先给已缓存的同页壳；404 是真不存在，
+            // 不能拿离线壳掩盖。无同页缓存才退到 /offline。
+            if (res && res.status >= 500) {
+              const hit = await caches.match(req)
+              if (hit) return hit
+              const offline = await caches.match('/offline')
+              if (offline && url.pathname !== '/offline') {
+                return Response.redirect(`/offline?from=${encodeURIComponent(url.pathname + url.search)}`, 302)
+              }
+              if (offline) return offline
             }
             return res
           })

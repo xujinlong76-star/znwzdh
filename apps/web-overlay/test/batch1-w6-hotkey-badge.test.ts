@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * Batch 1 W6 PoC：Alt+数字热键 + 数字徽标 + 底部提示行（04 §4/§7.3）。
  *
@@ -43,7 +44,7 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot()
-const paletteSrc = readFileSync(join(ROOT, 'src/components/search-palette.tsx'), 'utf8')
+const paletteSrc = (readFileSync(join(ROOT, 'src/components/search-palette.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/hooks/use-search-palette-controller.ts'), 'utf8') + readFileSync(join(ROOT, 'src/components/search/search-palette-presentation.tsx'), 'utf8'))
 /**
  * 即输即算收敛后的新家（search-command-panel-1130）：工具组徽标与底部提示
  * 行已随 InstantIntentCard / SearchCommandPanel 搬进 `search/` 子目录，

@@ -5,6 +5,8 @@ import {
   XIAOMAOMAO_ENABLED_CHANGED_EVENT,
   loadXiaomaomaoEnabled,
 } from '@/lib/xiaomaomao-pref'
+import { readCspNonceFromMeta } from '@/lib/csp-nonce-client'
+import { getBrowserStorage } from '@/lib/browser-storage'
 
 const SCRIPT_ID = 'navhub-xiaomaomao-script'
 const SCRIPT_SRC = '/xiaomaomao/xiaomaomao.min.js?v=20261206'
@@ -17,6 +19,10 @@ function injectXiaomaomaoScript() {
   script.id = SCRIPT_ID
   script.src = SCRIPT_SRC
   script.async = true
+  // CSP nonce 档：同源脚本由 'self' 放行，显式挂 nonce 与父页策略对齐
+  // （非 nonce 档无 meta，保持原样）
+  const cspNonce = readCspNonceFromMeta()
+  if (cspNonce) script.nonce = cspNonce
   document.body.appendChild(script)
 }
 
@@ -31,7 +37,7 @@ export function XiaomaomaoLoader() {
     let timer: number | null = null
     // 安排注入小猫猫脚本：空闲时注入，超时 2.5 秒兜底 800 毫秒定时器
     const scheduleInject = () => {
-      if (!loadXiaomaomaoEnabled(window.localStorage)) return
+      if (!loadXiaomaomaoEnabled(getBrowserStorage())) return
       const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
       if (typeof ric === 'function') {
         timer = ric(injectXiaomaomaoScript, { timeout: 2500 })
@@ -49,7 +55,7 @@ export function XiaomaomaoLoader() {
     // 小猫猫开关变化：开启时注入脚本
     const onEnabledChange = (ev: Event) => {
       const detail = (ev as CustomEvent<{ on?: boolean }>).detail
-      const enabled = typeof detail?.on === 'boolean' ? detail.on : loadXiaomaomaoEnabled(window.localStorage)
+      const enabled = typeof detail?.on === 'boolean' ? detail.on : loadXiaomaomaoEnabled(getBrowserStorage())
       if (enabled) injectXiaomaomaoScript()
     }
     window.addEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, onEnabledChange)

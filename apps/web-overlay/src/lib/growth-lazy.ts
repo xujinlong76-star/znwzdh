@@ -29,6 +29,8 @@ import type {
   SeasonCalendar,
   SeasonState,
 } from './growth'
+import { readRaw } from './browser-storage'
+
 
 export type { AwardOpts, DayState, GrowthFeature, GrowthProfile, SeasonCalendar, SeasonState } from './growth'
 
@@ -251,7 +253,7 @@ function kickFullLoad(): void {
 export function loadGrowthProfile(): GrowthProfile {
   if (typeof window === 'undefined') return emptyProfile()
   try {
-    const raw = window.localStorage.getItem(GROWTH_STORAGE_KEY)
+    const raw = readRaw(GROWTH_STORAGE_KEY)
     if (!raw) return emptyProfile()
     const parsed = JSON.parse(raw) as unknown
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed as { v?: unknown }).v === 2) {

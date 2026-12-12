@@ -349,8 +349,9 @@ describe("高对比开关接线（源码守卫：组件需 DOM，无法挂载，
   const toggle = readFileSync(join(ROOT, "src/components/high-contrast-toggle.tsx"), "utf8");
 
   it("挂载读 localStorage、点按取反并写回、状态驱动 aria-pressed 与文案", () => {
-    expect(toggle).toContain("setOn(loadHighContrast(window.localStorage))");
-    expect(toggle).toContain("setOn(setHighContrast(!on, window.localStorage))");
+    // §4.2 收敛后存储经统一层探测（getBrowserStorage），断言按新行为改写、意图不变
+    expect(toggle).toContain("setOn(loadHighContrast(getBrowserStorage()))");
+    expect(toggle).toContain("setOn(setHighContrast(!on, getBrowserStorage()))");
     expect(toggle).toContain("onClick={toggle}");
     expect(toggle).toContain("aria-pressed={on}");
     expect(toggle).toContain("aria-label={");

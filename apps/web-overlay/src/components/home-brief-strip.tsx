@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Flame, Search } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 import { formatHotValue } from '@/lib/format-hot-value'
 import type { HubBrief } from '@/lib/server/brief'
 

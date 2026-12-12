@@ -7,6 +7,7 @@ import type {
 import {
   rowToJob,
 } from "./dialect.ts";
+import { PluginTapsDelegations } from "./plugin-taps.ts";
 import {
   buildKeysetPredicate,
   parseKeysetCursor,
@@ -222,6 +223,149 @@ export async function enqueueJobIfAbsent(repo: Repository, kind: string, payload
     );
     return id;
   });
+}
+
+/** 活状态集合：任务仍可能被执行的状态。去重与认领都以它为界，终态不在内。 */
+export const LIVE_JOB_STATUSES = ["pending", "running", "cancelling", "retrying"] as const;
+
+export interface DedupeEnqueueResult {
+  id: string;
+  /** true = 命中已有活任务，本次没有新建行 */
+  deduplicated: boolean;
+}
+
+/**
+ * 按业务幂等键入队（P14-B）：同 (kind, dedupeKey) 已有活任务时返回它，不新建。
+ *
+ * 与 enqueueJobIfAbsent 的区别：那个按 kind 整类去重（cron 用），这个按业务键
+ * 去重（plugin_audit 的 sha256(slug+URL 列表)）——同 kind 的不同业务任务互不影响。
+ *
+ * 并发正确性靠 jobs_dedupe_live_idx 部分唯一索引兜底：两个实例同时判定「没有」
+ * 后同时插入，后到者撞唯一冲突，捕获后回读胜者行。只捕获唯一冲突类错误，
+ * 其它错误原样抛出（不能把真故障伪装成「已去重」）。
+ *
+ * opts.id 供存量迁移保留旧任务 id（客户端可能正拿着旧 id 轮询）；缺省随机 UUID。
+ */
+export async function enqueueJobWithDedupeKey(
+  repo: Repository,
+  kind: string,
+  payload: unknown,
+  dedupeKey: string,
+  opts: { id?: string } = {},
+): Promise<DedupeEnqueueResult> {
+  const live = "('pending', 'running', 'cancelling', 'retrying')";
+  const findLive = async (): Promise<string | null> => {
+    const rows = await repo.raw(
+      "SELECT id FROM jobs WHERE kind = ? AND dedupe_key = ? AND status IN " + live + " ORDER BY created_at ASC LIMIT 1",
+      [kind, dedupeKey],
+    );
+    return rows[0]?.id ? String(rows[0].id) : null;
+  };
+  const existing = await findLive();
+  if (existing) return { id: existing, deduplicated: true };
+  const id = opts.id ?? randomUUID();
+  const now = Date.now();
+  try {
+    await repo.run(
+      "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at, next_run_at, dedupe_key) VALUES (?,?,?, 'pending', 0, ?, ?, NULL, ?)",
+      [id, kind, payload === undefined ? null : JSON.stringify(payload), now, now, dedupeKey],
+    );
+    return { id, deduplicated: false };
+  } catch (err) {
+    // 唯一冲突 = 并发竞态的后到者（或迁移保留的 id 已存在）：回读活行确认后再判定
+    const winner = await findLive();
+    if (winner) return { id: winner, deduplicated: true };
+    // id 冲突但无活行（同 id 的终态行已存在，迁移重跑场景）：按已导入处理
+    if (opts.id) {
+      const byId = await repo.raw("SELECT id FROM jobs WHERE id = ? LIMIT 1", [opts.id]);
+      if (byId[0]?.id) return { id: String(byId[0].id), deduplicated: true };
+    }
+    throw err;
+  }
+}
+
+/**
+ * 逐批进度落盘（P14-B）：payload（含 results/cursor）与计数同 CAS 于 run_token。
+ *
+ * 与 updateJobProgress 的区别：审计任务的续跑状态在 payload 里（results 数组 +
+ * progress），只写计数不够。CAS 覆盖 running 与 cancelling——停机/取消收尾时
+ * handler 还要把最后一批进度写进去，否则续跑会重测已测过的 URL。
+ * 返回 false = 行已离开本执行代次（被回收/接管），调用方必须立即停手。
+ */
+export async function updateJobPayloadProgress(
+  repo: Repository,
+  id: string,
+  payload: unknown,
+  progress: { done: number; total: number },
+  runToken: string,
+): Promise<boolean> {
+  const done = Math.max(0, Math.floor(progress.done));
+  const total = Math.max(0, Math.floor(progress.total));
+  const rows = await repo.raw(
+    "UPDATE jobs SET payload = ?, progress_done = ?, progress_total = ?, updated_at = ? WHERE id = ? AND status IN ('running', 'cancelling') AND run_token = ? RETURNING id",
+    [payload === undefined ? null : JSON.stringify(payload), done, total, Date.now(), id, runToken],
+  );
+  return rows.length > 0;
+}
+
+/** 按 kind 列任务（created_at DESC, id DESC 全序，limit 封顶防全表读）。 */
+export async function listJobsByKind(repo: Repository, kind: string, limit = 50): Promise<JobRecord[]> {
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : 50;
+  const rows = await repo.raw(
+    "SELECT * FROM jobs WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+    [kind, safeLimit],
+  );
+  return rows.map(rowToJob);
+}
+
+/**
+ * 手动重试并指定下次可认领时间（P14-B 审计退避用）。
+ *
+ * 与 retryJob 的区别：retryJob 立即可认领；审计任务的失败重试要按指数退避排期
+ * （旧文件队列 1m/5m/15m + 抖动），避免持续失败的站点被连续砸。attempts 清零
+ * 与 retryJob 同口径（Runner 自动重试预算按手动重试刷新）；审计自身的轮次上限
+ * 由 payload.attempt 在服务层把守。仅 failed/cancelled 可重试，CAS 防并发。
+ */
+export async function retryJobAt(repo: Repository, id: string, nextRunAt: number): Promise<JobRecord | null> {
+  const rows = await repo.raw(
+    "UPDATE jobs SET status = 'pending', attempts = 0, error = NULL, run_token = NULL, next_run_at = ?, updated_at = ? WHERE id = ? AND status IN ('failed', 'cancelled') RETURNING *",
+    [nextRunAt, Date.now(), id],
+  );
+  return rows[0] ? rowToJob(rows[0]) : null;
+}
+
+/**
+ * 某 kind 的终态行只保留最新 keep 条（P14-B：对齐旧文件队列 maxJobs=50 淘汰语义）。
+ * 活任务永不删。返回删除数。
+ */
+export async function pruneTerminalJobsByKind(repo: Repository, kind: string, keep: number): Promise<number> {
+  const safeKeep = Math.max(0, Math.floor(keep));
+  const offsetClause = repo.db.dialect === "pg" ? "LIMIT ALL OFFSET ?" : "LIMIT -1 OFFSET ?";
+  const rows = await repo.raw(
+    "SELECT id FROM jobs WHERE kind = ? AND status IN ('done', 'failed', 'cancelled') ORDER BY created_at DESC, id DESC " + offsetClause,
+    [kind, safeKeep],
+  );
+  if (rows.length === 0) return 0;
+  const ids = rows.map((r) => String(r.id));
+  const placeholders = ids.map(() => "?").join(",");
+  await repo.run("DELETE FROM jobs WHERE id IN (" + placeholders + ")", ids);
+  return ids.length;
+}
+
+/**
+ * 把因停机被中止的任务重新排队（P14-B 启动清扫）。
+ *
+ * P0-5 停机语义把在途任务收成 cancelled（error 以固定文案「服务停机」开头）。
+ * 对可续跑的 kind（plugin_audit），新实例启动时把这类行改回 pending 即可从
+ * payload 的 cursor 续跑——用户手动取消的 error 文案不同，不会被误复活。
+ * attempts 不清零：停机不该白送重试预算。返回重新排队数。
+ */
+export async function requeueShutdownCancelledJobs(repo: Repository, kind: string): Promise<number> {
+  const rows = await repo.raw(
+    "UPDATE jobs SET status = 'pending', error = NULL, run_token = NULL, next_run_at = NULL, updated_at = ? WHERE kind = ? AND status = 'cancelled' AND error LIKE '服务停机%' RETURNING id",
+    [Date.now(), kind],
+  );
+  return rows.length;
 }
 
 export interface ClaimJobOptions {
@@ -591,4 +735,172 @@ export async function reapStaleJobs(
     [maxAttempts, maxAttempts, now, maxAttempts, now, cutoff],
   );
   return rows.length;
+}
+
+/**
+ * Repository 的任务队列委托面（自 repository.ts 搬移，巨石棘轮 delta 归零）。
+ *
+ * Repository 通过 extends 继承本类，对外方法签名与搬移前逐字一致；
+ * 方法体仍是本模块同名函数的薄委托。`this: Repository` 标注让委托目标
+ * 的 repo 参数保持完整类型——本类本身不持有状态，也不单独实例化。
+ * extends PluginTapsDelegations 是委托面继承链：Repository 只 extends 本类
+ * 即同时获得任务队列与插件订阅源两组委托面（P14-C2 接线迁入新结构）。
+ */
+export class JobsDelegations extends PluginTapsDelegations {
+  /* ------------------------- 任务队列 ------------------------- */
+
+  async enqueueJob(this: Repository, kind: string, payload: unknown): Promise<string> {
+    return enqueueJob(this, kind, payload);
+  }
+
+  /** 幂等入队：同 kind 已有未跑完的行则跳过（独立 cron 定时器用） */
+  async enqueueJobIfAbsent(this: Repository, kind: string, payload: unknown): Promise<string | null> {
+    return enqueueJobIfAbsent(this, kind, payload);
+  }
+
+  /** 按业务幂等键入队（P14-B）：同 (kind, dedupeKey) 已有活任务时返回它 */
+  async enqueueJobWithDedupeKey(this: Repository,
+    kind: string,
+    payload: unknown,
+    dedupeKey: string,
+    opts: { id?: string } = {},
+  ): Promise<DedupeEnqueueResult> {
+    return enqueueJobWithDedupeKey(this, kind, payload, dedupeKey, opts);
+  }
+
+  /** 逐批进度落盘（P14-B）：payload 与计数同 CAS 于 run_token；false = 已失去执行代次 */
+  async updateJobPayloadProgress(this: Repository,
+    id: string,
+    payload: unknown,
+    progress: { done: number; total: number },
+    runToken: string,
+  ): Promise<boolean> {
+    return updateJobPayloadProgress(this, id, payload, progress, runToken);
+  }
+
+  /** 按 kind 列任务（P14-B 审计任务列表用） */
+  async listJobsByKind(this: Repository, kind: string, limit = 50): Promise<JobRecord[]> {
+    return listJobsByKind(this, kind, limit);
+  }
+
+  /** 手动重试并指定退避到期时间（P14-B）；仅 failed/cancelled 可重试 */
+  async retryJobAt(this: Repository, id: string, nextRunAt: number): Promise<JobRecord | null> {
+    return retryJobAt(this, id, nextRunAt);
+  }
+
+  /** 某 kind 终态行只保留最新 keep 条（P14-B 对齐旧文件队列 maxJobs 淘汰） */
+  async pruneTerminalJobsByKind(this: Repository, kind: string, keep: number): Promise<number> {
+    return pruneTerminalJobsByKind(this, kind, keep);
+  }
+
+  /** 启动清扫：因停机被中止的任务重新排队续跑（P14-B） */
+  async requeueShutdownCancelledJobs(this: Repository, kind: string): Promise<number> {
+    return requeueShutdownCancelledJobs(this, kind);
+  }
+
+  /**
+   * 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定）。
+   * `runToken` 是认领时拿到的执行令牌：进度写回按令牌 CAS，只写自己的那次执行，
+   * 迟到的旧执行体写不进别人重跑后的行。
+   */
+  async updateJobProgress(this: Repository, id: string, progress: { done: number; total: number }, runToken: string): Promise<void> {
+    return updateJobProgress(this, id, progress, runToken);
+  }
+
+/** 领一个待处理任务（写领取标记）；无可领任务返回 null。 */
+  async claimNextJob(this: Repository, opts: ClaimJobOptions = {}): Promise<ClaimedJob | null> {
+    return claimNextJob(this, opts);
+  }
+
+/** 完成一个任务（成功或记错），返回是否改到行。 */
+  async completeJob(this: Repository, id: string, error: string | null, opts: JobCompletionOptions): Promise<boolean> {
+    return completeJob(this, id, error, opts);
+  }
+
+  /**
+   * 执行心跳：续期并回报当前执行态。
+   * `running` = 正常；`cancelling` = 已要求停手；`null` = 行已离开执行态，必须停手。
+   * `runToken` 是认领时拿到的执行令牌：只给自己的那次执行续期。
+   */
+  async heartbeatJob(this: Repository, id: string, runToken: string): Promise<"running" | "cancelling" | null> {
+    return heartbeatJob(this, id, runToken);
+  }
+
+/** 列任务（可按状态过滤，游标分页，默认 50 条）。 */
+  async listJobs(this: Repository, status?: string, limit = 50, offset = 0, options: { cursor?: string | undefined } = {}): Promise<JobRecord[]> {
+
+    return listJobs(this, status, limit, offset, options);
+  }
+
+  /** 按 kind 的待跑任务数（/metrics 的 jobs_pending） */
+  async pendingJobsByKind(this: Repository): Promise<Map<string, number>> {
+    return pendingJobsByKind(this);
+  }
+
+/** 按 id 取任务；找不到返回 null。 */
+  async getJob(this: Repository, id: string): Promise<JobRecord | null> {
+    return getJob(this, id);
+  }
+
+  /** 取消请求：running 只到 `cancelling`（等 Runner 收尾），其余直接 `cancelled` */
+  async cancelJob(this: Repository, id: string): Promise<"cancelled" | "cancelling" | null> {
+    return cancelJob(this, id);
+  }
+
+  /** 预算到点：由 Runner 把 running 标成「已要求停手、尚未确认」 */
+  async markJobCancelling(this: Repository, id: string, note: string, runToken: string): Promise<boolean> {
+    return markJobCancelling(this, id, note, runToken);
+  }
+
+  /** handler 确认停手后，把 `cancelling` 收成 cancelled / failed 终态 */
+  async settleCancellingJob(this: Repository,
+    id: string,
+    terminal: "cancelled" | "failed",
+    opts: { error?: string | null; durationMs?: number; runToken: string },
+  ): Promise<boolean> {
+    return settleCancellingJob(this, id, terminal, opts);
+  }
+
+/** 重试一个失败 / 已取消的任务；其他状态原样返回该任务，仅不存在的 id 返回 null。 */
+  async retryJob(this: Repository, id: string): Promise<JobRecord | null> {
+    return retryJob(this, id);
+  }
+
+/** 清理指定天数前的终态任务，返回 { pruned }，pruned 为清理数。 */
+  async pruneJobs(this: Repository, olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
+    return pruneJobs(this, olderThanDays, statuses);
+  }
+
+/** 回收超时的运行中任务（默认 15 分钟），返回回收数。 */
+  async reapStaleJobs(this: Repository, timeoutMs = 15 * 60 * 1000): Promise<number> {
+    return reapStaleJobs(this, timeoutMs);
+  }
+
+  /**
+   * 抢 JobRunner 单例租约（同一 Db 上多个 Runner 只一个能跑任务消费）。
+   * 返回 true = 拿到租约；false = 已有别人持有且未过期，TTL 到点可被接管。
+   */
+  async acquireJobRunnerLease(this: Repository, holder: string, ttlMs: number): Promise<boolean> {
+    return acquireJobRunnerLease(this, holder, ttlMs);
+  }
+
+  /** holder 条件续期：返回续到的行数，0 = 租约已被夺，旧 Runner 必须立即停手。 */
+  async renewJobRunnerLease(this: Repository, holder: string): Promise<number> {
+    return renewJobRunnerLease(this, holder);
+  }
+
+  /** 只释放自己的租约，迟到的旧持有者不能删掉新持有者的锁。 */
+  async releaseJobRunnerLease(this: Repository, holder: string): Promise<void> {
+    releaseJobRunnerLease(this, holder);
+  }
+
+  /** 协调租约读数，用于运维观测与 fencing 回归测试。 */
+  async getJobRunnerLease(this: Repository): Promise<JobRunnerLease | null> {
+    return getJobRunnerLease(this);
+  }
+
+
+  async purgeExpiredDeletedSites(this: Repository, olderThanMs: number): Promise<{ purged: number; ids: string[] }> {
+    return purgeExpiredDeletedSites(this, olderThanMs);
+  }
 }

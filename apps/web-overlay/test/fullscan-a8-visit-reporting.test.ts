@@ -164,6 +164,12 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/lib/plugins/review-prompt.ts", snippet: "location.assign(url)", reason: "插件评价提示跳转站内评价页" },
     { file: "src/lib/safe-url.ts", snippet: "", reason: "安全 URL 工具本身，非用户访问面" },
     { file: "src/components/modular/modules/github-heatmap-widget.tsx", snippet: "github.com/", reason: "GitHub 主页字面量链接无收录 siteId" },
+    { file: "src/app/marketplace/[slug]/plugin-detail-view.tsx", snippet: "plugin.homepage", reason: "插件主页链接无收录 siteId" },
+    { file: "src/app/weather/weather-page.tsx", snippet: "open-meteo.com", reason: "天气数据来源字面量链接" },
+    { file: "src/components/ai/ai-finder-panel.tsx", snippet: "so.qq.com", reason: "搜索引擎字面量链接" },
+    { file: "src/components/footer.tsx", snippet: "beian.miit.gov.cn", reason: "备案号官方链接" },
+    { file: "src/components/navigation-toolbar.tsx", snippet: "NavSphere", reason: "上游仓库字面量链接" },
+    { file: "src/components/search/search-palette-ai-tab.tsx", snippet: "so.qq.com", reason: "搜索引擎字面量链接" },
   ];
 
   const REPORT_TOKENS = /reportClick|recordOfflineVisit|reportVisit|reportOutboundVisit|handleLinkClick|handleSiteClick/;
@@ -291,7 +297,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
         if (/^['"`]\//.test(expr.trim()) || expr.includes("/site/") || expr.includes("`/")) continue;
         // <Link> 是站内导航组件：只有明确外部目标（.url/http/external/
         // target=_blank）才按出站面扫，.href 站内路由不误报。
-        const literalExternal = /['"`]https?:/.test(expr);
+        const literalExternal = /['"`]https?:/.test(expr) || /^https?:/.test(expr.trim());
         if (tagName === "Link" && !literalExternal && !/\.url\b|https?:|external|targetUrl|siteUrl/.test(expr) && !/target\s*=\s*\{?\s*['"`]_blank/.test(tag) && !/target\s*=\s*\{[^}]*(_blank|target|linkTarget)/.test(tag)) continue;
         const hrefVariable = /^[A-Za-z_$][\w$]*$/.test(expr.trim());
         if (hrefVariable) {
@@ -315,7 +321,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
           const externalName = /target|destination|external|siteUrl|outbound/i.test(name);
           const externalValue = /\.url\b|\.href\b|safeHref\(|https?:/.test(assigned);
           if (!externalName && !externalValue) continue;
-        } else if (!literalExternal && !/safeHref\(|\.url\b|\.href\b|\.link\b|\.website\b|\bhref\b|\burl\b|target|destination|external/.test(expr)) continue;
+        } else if (!literalExternal && !/safeHref\(|\.url\b|\.href\b|\.link\b|\.website\b|\.homepage\b|\.address\b|\bhref\b|\burl\b|target|destination|external/.test(expr)) continue;
         if (whitelisted(rel, tag)) continue;
         const handler = extractHandler(tag);
         const compliant = handler !== null && handlerReports(text, handler);
@@ -326,7 +332,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
       for (const m of text.matchAll(/(window\.open|safeWindowOpen|window\.location\.assign|location\.assign|window\.location\.href|location\.href)\s*(\(|=)/g)) {
         const idx = m.index ?? 0;
         const callText = text.slice(idx, idx + 160);
-        if (!/\.url\b|\.href\b|\bhref\b|\burl\b|targetUrl|selectedNode|previewSrc|snap|visualUrl|pl\.url/.test(callText)) continue;
+        if (!/\.url\b|\.href\b|\.link\b|\.website\b|\.homepage\b|\.address\b|\bhref\b|\burl\b|https?:|targetUrl|selectedNode|previewSrc|snap|visualUrl|pl\.url/.test(callText)) continue;
         if ((/=\s*`\//.test(callText) || /=\s*['"]\//.test(callText)) && !/\$\{[^}]*\.url/.test(callText)) continue; // 站内路径赋值
         if (m[1].endsWith("location.href")) {
           const rhs = callText.slice(callText.indexOf("=") + 1);

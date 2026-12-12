@@ -10,12 +10,12 @@
  * 这就是跨实例互斥。TTL 到期后竞争者可以覆盖（持有者崩溃不再续租时）。
  *
  * 边界：
- *   - 存储适配器不支持版本号（github / sqlite 后端 `getStorageVersion` 返回 null）
+ *   - 存储适配器不支持版本号（github / sqlite 后端 `getStorageVersionStrict` 返回 null）
  *     时**无法 CAS**，返回 `degraded: true`，调用方退回进程内锁（与历史行为一致）；
  *   - 中枢不可达时同样降级为进程内锁——锁服务坏了不该把采集整个锁死；
  *   - 锁文档是独立 KV 文件，与任务快照、视频库互不影响。
  */
-import { commitFile, getStorageVersion, readStorageFresh } from '@/lib/github'
+import { commitFile, getStorageVersionStrict, readStorageFresh } from '@/lib/github'
 import { isVersionConflict } from '@/lib/video-write-guard'
 
 const LOCK_PATH = 'data/video-harvest-lock.json'
@@ -35,11 +35,10 @@ interface LeaseOutcome {
 }
 
 // 读采集锁租约文档：读不到、版本不对或缺 owner 时按无锁处理
-async function readLease(): Promise<HarvestLeaseDoc | null> {
-  const raw = await readStorageFresh<HarvestLeaseDoc>(LOCK_PATH).catch(() => {
-    // 首次运行 / 中枢抖动读不到租约文档：等价于「无锁」，交由写入侧 CAS 定胜负
-    return null
-  })
+async function readLeaseStrict(): Promise<HarvestLeaseDoc | null> {
+  // 读失败抛错（调用方降级进程内锁），绝不把失败当无锁去覆盖他人活租约；
+  // 文件缺失 readStorageFresh 返回 null，才是真无锁
+  const raw = await readStorageFresh<HarvestLeaseDoc>(LOCK_PATH)
   if (!raw || raw.version !== 1 || typeof raw.owner !== 'string') return null
   return raw
 }
@@ -61,8 +60,8 @@ async function writeLease(doc: HarvestLeaseDoc, ifVersion: number): Promise<void
  */
 export async function acquireHarvestLease(owner: string, ttlMs: number): Promise<LeaseOutcome> {
   try {
-    const version = await getStorageVersion(LOCK_PATH)
-    const current = await readLease()
+    const version = await getStorageVersionStrict(LOCK_PATH)
+    const current = await readLeaseStrict()
     // 适配器不支持版本号 → 无 CAS 能力，退回进程内锁
     if (version === null) return { success: true, degraded: true }
 
@@ -92,8 +91,8 @@ export async function acquireHarvestLease(owner: string, ttlMs: number): Promise
 /** 释放租约：只有持有者本人能清空（防止误删他人的活锁） */
 export async function releaseHarvestLease(owner: string): Promise<void> {
   try {
-    const version = await getStorageVersion(LOCK_PATH)
-    const current = await readLease()
+    const version = await getStorageVersionStrict(LOCK_PATH)
+    const current = await readLeaseStrict()
     if (version === null) return
     if (!current || current.owner !== owner) return
     await writeLease(

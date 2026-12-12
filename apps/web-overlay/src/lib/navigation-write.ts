@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { apiErrorResponse } from '@/lib/api-error'
-import { commitFile, getFileContentFreshWithStatus, getStorageVersion } from '@/lib/github'
+import { commitFile, getFileContentFreshWithStatus, getStorageVersionStrict } from '@/lib/github'
 import { StorageError } from '@/lib/storage-adapter'
 import type { NavigationData } from '@/types/navigation'
 
@@ -22,7 +22,7 @@ export function navigationConflictResponse(): NextResponse {
  * 降级（读到的是构建期基线/缓存兜底）时返回 null，调用方须回 503 拒绝写。
  */
 export async function loadNavigationForWrite(): Promise<{ data: NavigationData; version: number | null } | null> {
-  const version = await getStorageVersion(NAVIGATION_FILE_PATH)
+  const version = await getStorageVersionStrict(NAVIGATION_FILE_PATH)
   const { data, degraded } = await getFileContentFreshWithStatus<NavigationData>(NAVIGATION_FILE_PATH)
   if (degraded) return null
   return { data, version }

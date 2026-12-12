@@ -79,7 +79,7 @@ export function recordHarvestRun(result: {
   }
   metrics.harvestLastError = null
   metrics.harvestErrorClearedAt = Date.now()
-  if (metrics.lastError && metrics.lastError === metrics.sweepLastError) { /* 巡检错误保留 */ } else if (!metrics.sweepLastError) metrics.lastError = null
+  metrics.lastError = metrics.sweepLastError
   metrics.harvest.added += result.added ?? 0
   metrics.harvest.replaced += result.replaced ?? 0
   metrics.harvest.degradedKeywords += result.degradedKeywords ?? 0
@@ -151,9 +151,7 @@ export function mergeVideoMetrics(persisted: Partial<VideoHarvestRuntimeMetrics>
   if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string' && sweepClearedAt < (persisted.lastSweepAt ?? 0)) {
     metrics.sweepLastError = persisted.sweepLastError
   }
-  if (!metrics.lastError && typeof persisted.lastError === 'string' && persisted.lastError !== persisted.harvestLastError && persisted.lastError !== persisted.sweepLastError) {
-    metrics.lastError = persisted.lastError
-  } else if (!metrics.lastError) {
+  if (!metrics.lastError) {
     metrics.lastError = metrics.harvestLastError ?? metrics.sweepLastError
   }
 }

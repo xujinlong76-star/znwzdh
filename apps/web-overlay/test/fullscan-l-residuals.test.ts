@@ -1345,6 +1345,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           let braceDepth = 0
           let sig = '['
           let prevSig = ''
+          let sigRun = 0
           let sigWord = ''
           for (let bi = startIdx + 1; bi < text.length; bi++) {
             const bc = text[bi]!
@@ -1379,7 +1380,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             if (bc === '"' && (exprPos || sig === '.')) { state = 'dq'; continue }
             if (bc === '`' && (exprPos || sig === '.' || sigWord !== '')) { state = 'tpl'; continue }
             const jsxClose = sig === '<' && /[A-Za-z>]/.test(text[bi + 1] ?? '')
-            const postIncDec = ((sig === '+' && prevSig === '+') || (sig === '-' && prevSig === '-')) && !/[(,=:!&|?{};*%^~<>[]/.test(text.slice(Math.max(startIdx, bi - 12), bi).replace(/\+\+|--/g, ''))
+            const postIncDec = (sig === '+' || sig === '-') && sigRun === 2
             const numberDot = sig === '.' && /[0-9]/.test(prevSig)
             if (bc === '/' && (exprPos || (sig === '.' && !numberDot)) && !jsxClose && !postIncDec) { state = 'regex'; continue }
             if (bc === '{') braceDepth++
@@ -1396,7 +1397,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               bracketMatchCache.set(open, bi)
               if (stack.length === 0) return bi
             }
-            if (!isWsFast(bc)) { prevSig = sig; sig = bc; sigWord = isWordFast(bc) ? sigWord + bc : '' }
+            if (!isWsFast(bc)) { sigRun = bc === sig && (bc === '+' || bc === '-') ? sigRun + 1 : 1; prevSig = sig; sig = bc; sigWord = isWordFast(bc) ? sigWord + bc : '' }
           }
           // 不平衡括号失败缓存：栈上全部 [ 记 -1，避免逐个重扫到 EOF 的二次方
           for (const open of stack) bracketMatchCache.set(open, -1)

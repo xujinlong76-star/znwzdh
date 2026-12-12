@@ -1,7 +1,7 @@
 import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContentFreshWithStatus, getStorageVersion } from '@/lib/github'
+import { commitFile, getFileContentFreshWithStatus, getStorageVersionStrict } from '@/lib/github'
 import {
   isVersionConflict,
   loadNavigationForWrite,
@@ -38,13 +38,13 @@ function parseIfVersion(request: Request): number | undefined {
 export async function GET() {
   try {
     // 管理端专用读：走新鲜读（绕 Data Cache），降级判定实时可信
+    const version = await getStorageVersionStrict(NAVIGATION_FILE_PATH)
     const { data, degraded } = await getFileContentFreshWithStatus(NAVIGATION_FILE_PATH)
     if (degraded) {
       // D-02：降级读到的是构建期基线/兜底数据。管理端会拿它做整树
       // 读-改-写，回 200 基线等于邀请整包回滚；回 503 让管理端进错误态。
       return navigationDegradedResponse()
     }
-    const version = await getStorageVersion(NAVIGATION_FILE_PATH)
     return NextResponse.json(data, {
       headers: version !== null ? { 'x-navhub-storage-version': String(version) } : undefined,
     })

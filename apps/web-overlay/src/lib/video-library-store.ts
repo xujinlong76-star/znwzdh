@@ -9,12 +9,12 @@
  *
  * 这里的语义：
  *   1. 每轮重试都**重新读**最新数据（不是复用第一次的快照）；
- *   2. 用 `getStorageVersion` 拿到当前版本，写入时带 `ifVersion`；
+ *   2. 用 `getStorageVersionStrict` 拿到当前版本，写入时带 `ifVersion`；
  *   3. 版本冲突（409）不是错误，而是「有人比我快」——重放一次即可；
  *   4. 适配器不支持版本（github / sqlite 返回 null）时自动降级为无版本写入，
  *      与改造前行为一致，不会因为拿不到版本就写不进去。
  */
-import { commitFile, getFileContent, getStorageVersion, getStorageVersionStrict, readStorageFresh } from './github'
+import { commitFile, getFileContent, getStorageVersionStrict, readStorageFresh } from './github'
 import { evaluateVideoShrink, isVersionConflict, isVideoShrinkBlock, VIDEO_SHRINK_KEEP_RATIO } from './video-write-guard'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
@@ -47,11 +47,12 @@ export function countVideoLibraryItems(data: NavigationData): number {
 }
 
 /** 读取视频库，并把结构收敛成「一定存在 navigationItems 数组」 */
-export async function readVideoLibrary(options: { fresh?: boolean } = {}): Promise<NavigationData> {
+export async function readVideoLibrary(options: { fresh?: boolean; strictFresh?: boolean } = {}): Promise<NavigationData> {
   let raw: NavigationData | null = null
   if (options.fresh) {
-    raw = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH).catch(() => {
-      /* 实时读取失败时回退到默认缓存读取，避免整站崩溃 */
+    raw = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH).catch((err) => {
+      // 写路径 strictFresh：新鲜读失败绝不回退缓存基线配 fresh 版本覆盖并发写
+      if (options.strictFresh) throw err
       return null
     })
   }
@@ -91,8 +92,8 @@ export async function mutateVideoLibrary<T>(
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     // 写前必须读最新（fresh: true）：冲突意味着别人改过，复用旧快照只会再次冲突
     // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发写
-    const version = await getStorageVersion(VIDEOS_FILE_PATH)
-    const data = await readVideoLibrary({ fresh: true })
+    const version = await getStorageVersionStrict(VIDEOS_FILE_PATH)
+    const data = await readVideoLibrary({ fresh: true, strictFresh: true })
     const plan = await mutate(data)
     if (plan.skip) return { ok: true, result: plan.result, attempts: attempt }
 
@@ -151,7 +152,7 @@ export async function appendReplacementHistory(
     const version = await getStorageVersionStrict(REPLACEMENTS_FILE_PATH)
     // 独立历史文件可能还不存在（首次采集 / 刚升级）：读失败一律按「没有记录」处理，
     // 后面会以空数组为基底新建文件。吞掉异常是安全的，因为「读不到」与「空」在这里等价。
-    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH).catch(() => { /* 见上：缺失即空 */ return null })) as
+    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH)) as
       | { records?: unknown[] }
       | unknown[]
       | null
@@ -215,7 +216,7 @@ export async function markReplacementRolledBack(
   for (let attempt = 1; attempt <= 3; attempt++) {
     // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发 append
     const version = await getStorageVersionStrict(REPLACEMENTS_FILE_PATH)
-    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH).catch(() => null)) as
+    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH)) as
       | { records?: unknown[] }
       | unknown[]
       | null

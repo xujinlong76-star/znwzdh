@@ -1,4 +1,4 @@
-import { getFileContent, commitFile, readStorageFresh, getStorageVersion } from '@/lib/github'
+import { getFileContent, commitFile, readStorageFresh, getStorageVersionStrict } from '@/lib/github'
 import { appendReplacementHistory, markReplacementRolledBack, readReplacementHistory } from './video-library-store'
 import {
   isVideoShrinkBlock,
@@ -666,7 +666,7 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
    * 若版本号来自实时查询、而数据来自 60s 前的缓存，两者会错配：
    * 写回时把这一分钟内的他人变更整包覆盖掉，且版本校验还会通过（版本号是新的）。
    */
-  const version = await getStorageVersion(VIDEOS_FILE_PATH)
+  const version = await getStorageVersionStrict(VIDEOS_FILE_PATH)
   const freshData = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
   const data = (freshData ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
   const categories = data.navigationItems || []
@@ -1032,7 +1032,7 @@ export async function rollbackReplacement(
 ): Promise<{ success: boolean; message: string }> {
   // 回滚同样是整包覆盖写：基准必须实时读，并带版本号，否则会把
   // 「打开历史弹窗之后」发生的采集结果整批抹掉。
-  const rollbackVersion = await getStorageVersion(VIDEOS_FILE_PATH)
+  const rollbackVersion = await getStorageVersionStrict(VIDEOS_FILE_PATH)
   const freshRollback = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
   const data = (freshRollback ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
   const mergedHistory = (await readReplacementHistory().catch(() => data.replacementHistory || [])) as VideoReplacementRecord[]

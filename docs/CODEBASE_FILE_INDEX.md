@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T15:12:07.600Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T15:27:48.599Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2627,7 +2627,7 @@
 | `apps/web-overlay/src/lib/drama-unified.ts` | 332 |
 | `apps/web-overlay/src/lib/drama-watch-migration.ts` | 87 |
 | `apps/web-overlay/src/lib/drama-watch-stats.ts` | 115 |
-| `apps/web-overlay/src/lib/dynamic-tool-synthesizer.ts` | 598 |
+| `apps/web-overlay/src/lib/dynamic-tool-synthesizer.ts` | 621 |
 | `apps/web-overlay/src/lib/elder-mode.ts` | 169 |
 | `apps/web-overlay/src/lib/empty-states.ts` | 207 |
 | `apps/web-overlay/src/lib/enrich-review.ts` | 283 |
@@ -2854,7 +2854,7 @@
 | `apps/web-overlay/src/lib/plugins/url-audit-badge.ts` | 39 |
 | `apps/web-overlay/src/lib/prefetch.ts` | 200 |
 | `apps/web-overlay/src/lib/preview-count.ts` | 28 |
-| `apps/web-overlay/src/lib/probe-policy.ts` | 317 |
+| `apps/web-overlay/src/lib/probe-policy.ts` | 338 |
 | `apps/web-overlay/src/lib/profile-view.ts` | 65 |
 | `apps/web-overlay/src/lib/progressive-reveal.ts` | 80 |
 | `apps/web-overlay/src/lib/public-pages.ts` | 179 |
@@ -2873,7 +2873,7 @@
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
 | `apps/web-overlay/src/lib/safe-callback.ts` | 34 |
-| `apps/web-overlay/src/lib/safe-url.ts` | 219 |
+| `apps/web-overlay/src/lib/safe-url.ts` | 230 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
 | `apps/web-overlay/src/lib/scene-usage.ts` | 109 |
@@ -4574,7 +4574,7 @@
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
 | `packages/core/src/diy-layout/sanitize.ts` | 220 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
-| `packages/core/src/dynamic-tool-synthesizer.ts` | 592 |
+| `packages/core/src/dynamic-tool-synthesizer.ts` | 615 |
 | `packages/core/src/ecosystem.ts` | 288 |
 | `packages/core/src/facets.ts` | 413 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
@@ -4604,7 +4604,7 @@
 | `packages/core/src/pricing.ts` | 118 |
 | `packages/core/src/probe-cache.ts` | 235 |
 | `packages/core/src/probe-metrics.ts` | 177 |
-| `packages/core/src/probe-policy.ts` | 311 |
+| `packages/core/src/probe-policy.ts` | 332 |
 | `packages/core/src/profile.ts` | 100 |
 | `packages/core/src/query-correction.ts` | 399 |
 | `packages/core/src/query-intent.ts` | 234 |
@@ -4706,7 +4706,7 @@
 | `packages/core/test/modular-registry-sync.test.ts` | 242 |
 | `packages/core/test/nextgen-3.test.ts` | 224 |
 | `packages/core/test/nextgen-4.test.ts` | 241 |
-| `packages/core/test/nextgen-5.test.ts` | 305 |
+| `packages/core/test/nextgen-5.test.ts` | 306 |
 | `packages/core/test/p2p-mesh-sync-extra.test.ts` | 171 |
 | `packages/core/test/p2p-mesh-sync.test.ts` | 148 |
 | `packages/core/test/password.test.ts` | 141 |
@@ -4737,7 +4737,7 @@
 | `packages/core/test/speculative-date-to-ts.test.ts` | 30 |
 | `packages/core/test/speculative-intent.test.ts` | 201 |
 | `packages/core/test/speculative-url-encoding.test.ts` | 32 |
-| `packages/core/test/ssrf-guard.test.ts` | 157 |
+| `packages/core/test/ssrf-guard.test.ts` | 158 |
 | `packages/core/test/ssrf-ports.test.ts` | 94 |
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 316 |
@@ -4868,7 +4868,7 @@
 | `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
 | `packages/store/src/repository/plugins-trending.ts` | 27 |
-| `packages/store/src/repository/plugins.ts` | 3167 |
+| `packages/store/src/repository/plugins.ts` | 3176 |
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |

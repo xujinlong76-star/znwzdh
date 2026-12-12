@@ -26,6 +26,13 @@ export interface SynthesizedToolDefinition {
 export type SynthesizedToolHandler = (params: Record<string, unknown>) => Promise<unknown> | unknown;
 
 export interface GuardOptions {
+  /**
+   * 主机白名单（必填语义）：执行器只请求白名单主机（含子域），每一跳
+   * 重定向都重新校验。动态工具的目标 API 在合成时已知，白名单把
+   * 「任意公开 URL」收窄为「配置过的 API 主机」，是 SSRF 纵深的
+   * 最后一层；未配置时拒绝一切请求（fail-closed）。
+   */
+  allowedHosts?: string[];
   timeoutMs?: number;
   maxResponseBytes?: number;
   allowPrivateIps?: boolean;
@@ -260,6 +267,13 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
             throw new Error(`SSRF Guard Violation: ${customSafety.reason} (${currentUrl})`);
           }
         }
+        // 主机白名单：未配置 = 拒绝一切（fail-closed）。每一跳都查，
+        // 重定向到白名单外主机同样拦截。
+        const hostname = new URL(currentUrl).hostname.toLowerCase();
+        const allowedHosts = (options.allowedHosts ?? []).map((h) => h.toLowerCase());
+        if (!allowedHosts.some((h) => hostname === h || hostname.endsWith(`.${h}`))) {
+          throw new Error(`SSRF Guard Violation: host not in allowlist (${currentUrl})`);
+        }
         const requestInit: RequestInit = {
           ...init,
           method: currentMethod,
@@ -274,9 +288,7 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
         } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
         }
-        // 动态工具按设计请求用户配置的公开 API；每一跳都已过 isSafeUrl
-        // （协议白名单 + 私网/环回/云元数据拦截）与可选 validateUrl。
-        const response = await fetchImpl(currentUrl, requestInit); // codeql[js/request-forgery]
+        const response = await fetchImpl(currentUrl, requestInit);
         if (!REDIRECT_STATUS.has(response.status)) {
           res = response;
           break;
@@ -388,7 +400,18 @@ export function synthesizeRestTool(
     },
   };
 
-  const executor = createGuardedApiExecutor(options);
+  // 白名单默认锁定 spec 自身主机：工具只能打它声明的 API，重定向
+  // 跳到别的主机即拦截；调用方可显式扩白名单。
+  let specHost = "";
+  try {
+    specHost = new URL(spec.url.replace(/\{[^}]*\}/g, "x")).hostname;
+  } catch {
+    specHost = "";
+  }
+  const executor = createGuardedApiExecutor({
+    ...options,
+    allowedHosts: options.allowedHosts ?? (specHost ? [specHost] : []),
+  });
 
   // 按参数位置装配请求（path/query/header/body）并发起受防护的 API 调用
   const handler: SynthesizedToolHandler = async (params: Record<string, unknown>) => {

@@ -184,14 +184,35 @@ const SHUTDOWN_PHRASES: readonly string[] = [
   "服务下线",
 ];
 
+/**
+ * 线性扫描剔除 <script>/<style> 整块（不用正则：`<script[\s\S]*?</script>`
+ * 在大量未闭合 `<script` 输入上是多项式回溯，CodeQL polynomial-redos）。
+ * 未闭合的开标签整段丢弃到文末（与浏览器把后续当脚本内容的口径一致）。
+ */
+function stripTagBlocks(html: string, tag: string): string {
+  const lower = html.toLowerCase();
+  const open = `<${tag}`;
+  const close = `</${tag}`;
+  let out = "";
+  let i = 0;
+  for (;;) {
+    const start = lower.indexOf(open, i);
+    if (start < 0) return out + html.slice(i);
+    out += html.slice(i, start) + " ";
+    const end = lower.indexOf(close, start + open.length);
+    if (end < 0) return out;
+    const gt = html.indexOf(">", end + close.length);
+    if (gt < 0) return out;
+    i = gt + 1;
+  }
+}
+
 function shutdownTextOf(html: string): { title: string; text: string } {
   const titleMatch = html.match(/<title[^>]{0,200}>([\s\S]{0,2000}?)<\/title\s*>/i);
   const h1Match = html.match(/<h1[^>]{0,200}>([\s\S]{0,2000}?)<\/h1\s*>/i);
   const strip = (s: string) =>
-    s
-      .replace(/<script[\s\S]{0,200000}?<\/script(?:\s[^>]*)?>/gi, " ")
-      .replace(/<style[\s\S]{0,200000}?<\/style(?:\s[^>]*)?>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
+    stripTagBlocks(stripTagBlocks(s, "script"), "style")
+      .replace(/<[^>]{0,500}>/g, " ")
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();

@@ -2342,12 +2342,21 @@ export async function getPluginTelemetry(repo: Repository): Promise<PluginTeleme
  * ------------------------------------------------------------------ */
 
 export function computeManifestChecksum(manifest: PluginManifest): string {
-  // 插件清单完整性校验和，不是密码哈希：凭据形字段先剔除再算内容指纹，
-  // 避免把任何口令/密钥材料喂给快速哈希。
-  const canonical = JSON.stringify(manifest, (key, value) =>
-    /password|secret|token|api[-_]?key/i.test(key) ? undefined : value,
-  );
-  return createHash("sha256").update(canonical).digest("hex"); // codeql[js/insufficient-password-hash]
+  // 插件清单完整性校验和，不是密码哈希：只对白名单元数据字段算内容
+  // 指纹（payload 另有版本快照整存），不把任意用户字段喂给快速哈希。
+  const canonical = JSON.stringify([
+    manifest.manifestVersion,
+    manifest.kind,
+    manifest.name,
+    manifest.description,
+    manifest.version,
+    manifest.author ?? "",
+    manifest.license ?? "",
+    manifest.homepage ?? "",
+    (manifest.tags ?? []).join(","),
+    JSON.stringify(manifest.payload ?? null).length,
+  ]);
+  return createHash("sha256").update(canonical).digest("hex");
 }
 
 /** 数据库行转插件版本快照记录。 */

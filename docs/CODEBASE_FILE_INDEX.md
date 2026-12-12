@@ -17,7 +17,7 @@
 | `apps/api` | 605 | 602 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9693 | 3132 | 6561 |
+| `apps/web-overlay` | 9694 | 3133 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11918** | **5246** | **6671** |
+| **合计** | **11919** | **5247** | **6671** |
 
 ## `根级文件`
 
@@ -723,7 +723,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `apps/web/UPSTREAM.md` | 15 |
-| `apps/web/next.config.js` | 380 |
+| `apps/web/next.config.js` | 395 |
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
@@ -754,7 +754,7 @@
 | :--- | ---: |
 | `apps/web-overlay/UPSTREAM.md` | 15 |
 | `apps/web-overlay/eslint.config.mjs` | 111 |
-| `apps/web-overlay/next.config.js` | 380 |
+| `apps/web-overlay/next.config.js` | 395 |
 | `apps/web-overlay/package.json` | 82 |
 | `apps/web-overlay/postcss.config.js` | 6 |
 | `apps/web-overlay/public/brand-icons/1f4fe6e7.svg` | 25 |
@@ -2026,7 +2026,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 374 |
-| `apps/web-overlay/src/app/page.tsx` | 488 |
+| `apps/web-overlay/src/app/page.tsx` | 491 |
 | `apps/web-overlay/src/app/preferences/error.tsx` | 18 |
 | `apps/web-overlay/src/app/preferences/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/preferences/loading.tsx` | 9 |
@@ -2591,7 +2591,7 @@
 | `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
-| `apps/web-overlay/src/lib/data-loader.ts` | 284 |
+| `apps/web-overlay/src/lib/data-loader.ts` | 292 |
 | `apps/web-overlay/src/lib/data-management.ts` | 185 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
 | `apps/web-overlay/src/lib/dead-link.ts` | 92 |
@@ -2881,7 +2881,7 @@
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
 | `apps/web-overlay/src/lib/seo/thresholds.ts` | 45 |
 | `apps/web-overlay/src/lib/server/brief.ts` | 242 |
-| `apps/web-overlay/src/lib/server/categories.ts` | 162 |
+| `apps/web-overlay/src/lib/server/categories.ts` | 166 |
 | `apps/web-overlay/src/lib/server/cinema-media.ts` | 71 |
 | `apps/web-overlay/src/lib/server/exam-nearest.ts` | 30 |
 | `apps/web-overlay/src/lib/server/home-today-badge.ts` | 14 |
@@ -3433,6 +3433,7 @@
 | `apps/web-overlay/test/me-growth-panel-lazy-guard.test.ts` | 74 |
 | `apps/web-overlay/test/me-identity.test.ts` | 37 |
 | `apps/web-overlay/test/me-import-honesty.test.ts` | 178 |
+| `apps/web-overlay/test/me-legacy-redirect-guard.test.ts` | 82 |
 | `apps/web-overlay/test/me-overview-settings-parity-guard.test.ts` | 285 |
 | `apps/web-overlay/test/me-pages.test.ts` | 197 |
 | `apps/web-overlay/test/me-plugins.test.ts` | 45 |

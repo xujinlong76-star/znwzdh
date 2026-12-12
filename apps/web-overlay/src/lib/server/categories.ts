@@ -55,8 +55,12 @@ interface CategorySearchResult {
  * @param revalidate 缓存秒数，默认 300
  * @returns 分类列表；取不到返回 null
  */
-export function loadCategories(revalidate = 300): Promise<HubCategory[] | null> {
-  return hubGet<HubCategory[]>('/api/categories', revalidate)
+export async function loadCategories(revalidate = 300): Promise<HubCategory[] | null> {
+  const res = await hubGet<unknown>('/api/categories', revalidate)
+  // 200 但形状不对（部署版本错位/中枢改壳）按取数失败降级 null：
+  // 调用方（首页目录带/分类页）都已按 null 降级，把对象塞过去会在
+  // .filter/.some 上整页抛错（与 loadActiveCategoryCounts 同口径）。
+  return Array.isArray(res) ? (res as HubCategory[]) : null
 }
 
 /**

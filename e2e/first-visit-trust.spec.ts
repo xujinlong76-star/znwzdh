@@ -340,11 +340,11 @@ test.describe('AC-2.3 · 聚焦后 input 内容全选（断言 selectionStart/En
     await gotoHomeReady(page);
 
     // 等网守监听挂上（与 first-visit-shortcut.spec.ts:41-50 同一判据）
-    await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible({
+    await expect(page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })).toBeVisible({
       timeout: 60_000,
     });
     await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
+      const trigger = document.querySelector('input[aria-label^="搜索站点、标签或拼音"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
 

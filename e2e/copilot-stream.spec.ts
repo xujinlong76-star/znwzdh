@@ -113,7 +113,7 @@ async function openCopilot(page: import('@playwright/test').Page) {
   // 等客户端挂载：首屏搜索入口可见说明 React 已水合（桌面为占位触发钮，
   // 移动端搜索收为「打开搜索」图标钮，#342 移动搜索线）。
   await expect(
-    page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).first(),
+    page.getByRole('button', { name: '打开搜索' }).or(page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })).first(),
   ).toBeVisible({ timeout: 60_000 })
 
   const dialog = page.getByRole('dialog', { name: '智能导航伴侣' })

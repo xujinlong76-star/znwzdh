@@ -89,6 +89,16 @@ export function planDetailGate(pathname: string): DetailGatePlan {
     if (!key || !AUTHOR_KEY_RE.test(key)) return { kind: 'notfound' }
     return { kind: 'probe', path: '/api/plugins/author/' + encodeURIComponent(key) + '?limit=1' }
   }
+  // marketplace 静态子路由（import/mine/publish/installed/categories）不是插件
+  // slug：Next 静态段优先于 [slug]，闸也必须放行，否则 probe /api/plugins/import
+  // 恒 404 把导入页误杀成真 404（E2E plugin-market-p3-5 实证）。
+  if (
+    head === 'marketplace' &&
+    segments.length === 2 &&
+    ['import', 'mine', 'publish', 'installed', 'categories'].includes(a)
+  ) {
+    return { kind: 'pass' }
+  }
   if (head === 'marketplace' && (segments.length === 2 || (segments.length === 3 && b === 'preview'))) {
     const slug = safeDecodeParam(a)
     return slug

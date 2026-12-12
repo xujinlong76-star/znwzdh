@@ -38,6 +38,7 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   // P14-C2：订阅源每日同步无参数
   tap_sync: {},
   crawl_moderate: {},
+  crawl_sources: {},
   // P1-2 线A：采集执行器空 payload = 小时 tick
   crawl_fetch: {},
 };

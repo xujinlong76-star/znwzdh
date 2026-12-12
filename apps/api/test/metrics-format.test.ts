@@ -77,6 +77,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     // P1-1 1e 新增：CTR 先验聚合（按守卫要求在此登记，基数仍有界）
     "search_ctr_aggregate",
     "screenshot_capture",
+    "crawl_sources",
     "scheduled_backup",
     "plugin_audit",
     "tap_sync",

@@ -1335,7 +1335,7 @@ export class SearchEngine {
       ],
     );
     const filtered = await this.postFilter(rows, opt, cache);
-    return filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1 }));
+    return filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1, exactTitleMatch: r.title.toLowerCase() === lowered }));
   }
 
   /** 构造前过滤 SQL 谓词下推（Pre-filtering Pushdown），从根源杜绝后过滤截断与漏召回 */
@@ -1947,7 +1947,7 @@ export class SearchEngine {
 
           const missingRows = await this.rawRows(
             `SELECT s.id AS id FROM sites s
-              WHERE s.deleted_at IS NULL
+              WHERE s.deleted_at IS NULL AND s.enabled = ${this.enabled}
                 AND NOT EXISTS (
                   SELECT 1 FROM site_facets sf
                    WHERE sf.site_id = s.id AND sf.facet_key = ?

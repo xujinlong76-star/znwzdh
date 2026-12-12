@@ -58,6 +58,7 @@ export function fuse(
 ): SearchHit[] {
   const byId = new Map<string, SearchHit>();
   const channelsPerDoc = new Map<string, Set<SearchChannel>>();
+  const exactTitleIds = new Set<string>();
 
   for (const c of candidates) {
     const w = weights[c.channel] ?? 0;
@@ -65,6 +66,7 @@ export function fuse(
     const rank = Math.max(1, c.rank);
     const value = w / (weights.k + rank);
 
+    if (c.exactTitle) exactTitleIds.add(c.siteId);
     let hit = byId.get(c.siteId);
     if (!hit) {
       hit = { siteId: c.siteId, score: 0, contributions: {} };
@@ -101,12 +103,12 @@ export function fuse(
   }
 
   hits.sort((a, b) => {
-    // A-07：exact 通道第 1 名钉首位。exact 通道内部按标题分档排序（标题全等
-    // 为第 0 档），其第 1 名是导航型查询的精确名；RRF 总分 + coverage 乘子
-    // 会让多路语义近邻（如搜 chatgpt 时的 Claude）压过它，违背「搜什么
-    // 得什么」。钉位只影响首位，其余顺序仍按融合分。
-    const aExactTop = a.contributions.exact?.rank === 1 ? 1 : 0;
-    const bExactTop = b.contributions.exact?.rank === 1 ? 1 : 0;
+    // A-07：标题全等（exact 第 0 档）钉首位——导航型查询的精确名不该被
+    // RRF 总分 + coverage 乘子让多路语义近邻（如搜 chatgpt 时的 Claude）
+    // 压过，违背「搜什么得什么」。只钉全等档：标题包含档的通道第 1 名
+    // 只是同分决胜，个性化/先验仍可换位。钉位只影响首位。
+    const aExactTop = exactTitleIds.has(a.siteId) ? 1 : 0;
+    const bExactTop = exactTitleIds.has(b.siteId) ? 1 : 0;
     if (bExactTop !== aExactTop) return bExactTop - aExactTop;
     if (b.score !== a.score) return b.score - a.score;
     const ka = tieKey.get(a.siteId)!;

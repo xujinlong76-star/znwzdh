@@ -284,6 +284,12 @@ export interface SearchCandidate {
    * rawScore 保留各存储后端的原始 distance 供可解释性；相似度闸门只认这个统一口径。
    */
   similarity?: number;
+  /**
+   * 标题与查询全等（exact 通道第 0 档）。融合时钉首位（A-07）只认这个
+   * 标记——exact 通道第 1 名也可能只是标题包含档的同分决胜结果，
+   * 那种「第一」不该压过个性化/先验信号。
+   */
+  exactTitle?: boolean;
 }
 
 export interface SearchHit {

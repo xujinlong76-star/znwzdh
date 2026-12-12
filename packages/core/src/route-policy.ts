@@ -71,6 +71,10 @@ export const PERSONAL_TOKEN_READ_ROUTES: readonly string[] = [
   // 其余按任务不存在 404），作者用个人令牌读自己包的任务是用户域读，不是运维面泄漏。
   "GET /api/plugins/url-health/jobs",
   "GET /api/plugins/url-health/jobs/:id",
+  // ai-heal 诊断（scope=read 的 POST）：handler 内有状态门禁（非 published
+  // 仅作者/管理员）与 autoApply 二次鉴权（write scope + 作者所有权），
+  // 作者用个人令牌诊断/治愈自己的包是用户域，不是运维面泄漏。
+  "POST /api/plugins/:slug/ai-heal",
 ];
 
 /** 个人令牌 read 是否允许落在该（方法, 路径）上（白名单按段匹配）。 */

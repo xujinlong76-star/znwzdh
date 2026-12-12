@@ -130,12 +130,13 @@ describe("首屏三个出口共用同一份算式", () => {
     expect(overlayFile(section)).not.toMatch(/const subCount = subCats\.reduce/);
   });
 
-  it("站内目录带显示本页树里的数字，中枢 active 计数只在树里没有该分类时回退", () => {
+  it("站内目录带走中枢 active 口径（A-10），树口径只作中枢计数缺失时回退", () => {
     const src = overlayFile(quickJump);
     // 目录带已抽成独立组件：映射在页面算，回退逻辑跟着组件走
     const toolbar = overlayFile("src/components/directory-pill-toolbar.tsx");
     expect(src).toContain("[cat.id, countCategorySites(cat)]");
-    expect(src).toContain("counts={treeSiteCounts}");
+    expect(src).toContain("buildPillCounts(directoryLinks, treeSiteCounts)");
+    expect(src).toContain("counts={pillCounts}");
     expect(toolbar).toContain("counts?.get(link.id) ?? link.count");
   });
 

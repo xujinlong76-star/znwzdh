@@ -152,9 +152,9 @@ describe("ctrCandidates 融合接入", () => {
     expect(hits.map((h) => h.siteId)).toEqual(["b", "a"]);
   });
 
-  it("A-07：exact 第 1 名钉首位，点击先验也顶不掉精确名", () => {
+  it("A-07：标题全等钉首位，点击先验也顶不掉精确名", () => {
     const relevance = [
-      { siteId: "a", channel: "exact" as const, rank: 1 },
+      { siteId: "a", channel: "exact" as const, rank: 1, exactTitle: true },
       { siteId: "b", channel: "exact" as const, rank: 2 },
     ];
     const ctr = ctrCandidates([{ siteId: "b", score: 0.31 }], recalled);

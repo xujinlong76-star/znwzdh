@@ -19,3 +19,7 @@ export * from "./tasks/favorite-ask-backfill.task.ts";
 export * from "./tasks/plugin-seed-sync.task.ts";
 export * from "./tasks/plugin-tap-sync.task.ts";
 export * from "./tasks/screenshot-capture.task.ts";
+
+export * from "./tasks/crawl-sources.task.ts";
+
+export * from "./tasks/crawl-url-queue.task.ts";

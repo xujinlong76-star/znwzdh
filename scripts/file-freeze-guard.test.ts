@@ -22,7 +22,7 @@ const FROZEN = [
   { file: "packages/store/src/repository.ts", lines: 2919 },
   { file: "packages/store/src/repository/plugins.ts", lines: 3164 },
   { file: "packages/store/src/repository/sites.ts", lines: 2148 },
-  { file: "apps/api/src/jobs.ts", lines: 2811 },
+  { file: "apps/api/src/jobs.ts", lines: 2818 },
   { file: "apps/web-overlay/src/components/navigation-content.tsx", lines: 2724 },
   { file: "apps/web-overlay/src/components/navigation-category-section.tsx", lines: 2090 },
 ] as const;

@@ -27,6 +27,8 @@ let stubReply: { status: number; content: string };
 const TEST_IDENTITY_SECRET = "test-identity-secret-for-p0-guards";
 let baseQuota: AppConfig["llmQuota"];
 let baseLlm: AppConfig["llm"];
+let previousIdentitySecret: string | null = null;
+let previousIdentityStrict = false;
 
 const AUDIT_APPROVE = JSON.stringify({
   decision: "approve",
@@ -87,6 +89,12 @@ beforeAll(async () => {
     },
   });
   ctx = await createContext(config);
+  // 本文件的插件提交流程验证匿名/anonId 兼容路径；不应继承 CI 注入的身份签名密钥。
+  // 生产身份签名由独立认证测试覆盖，这里显式隔离环境，避免意外把匿名请求变成 401。
+  previousIdentitySecret = ctx.config.identitySecret;
+  previousIdentityStrict = ctx.config.identitySignatureStrict;
+  ctx.config.identitySecret = null;
+  ctx.config.identitySignatureStrict = false;
   baseQuota = { ...ctx.config.llmQuota };
   baseLlm = { ...ctx.config.llm };
   app = await buildServer(ctx);
@@ -94,6 +102,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
+  // 恢复配置对象，防止测试运行器共享上下文时污染后续用例。
+  ctx.config.identitySecret = previousIdentitySecret;
+  ctx.config.identitySignatureStrict = previousIdentityStrict;
   await ctx.close();
   await new Promise((r) => stub.close(() => r(undefined)));
   try {

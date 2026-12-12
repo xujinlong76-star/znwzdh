@@ -118,30 +118,29 @@ async function VideoPlayerBody({
     const { initialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
     const faviconUrl = siteData?.appearance?.favicon ?? ''
 
-    if (notFound) {
-        return (
-            <main id="main-content" className="mx-auto max-w-2xl px-4 py-16 text-center">
-                <h1 className="text-xl font-semibold">这个视频找不到了</h1>
-                <p className="mt-3 text-sm text-muted-foreground">
-                    链接里的视频可能已下架或地址有误。回视频库挑一条继续看吧。
-                </p>
-                <p className="mt-6">
-                    <a href="/videos" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-                        回视频库
-                    </a>
-                </p>
-            </main>
-        )
-    }
-
+    // 单一地标：找不到与正常播放互斥分支共用同一个 main（跳过链接恒有落点）
     return (
-        <main id="main-content">
-            <VideoPlayerPageLazy
-                initialVideo={initialVideo}
-                faviconUrl={faviconUrl}
-                initialCategoryId={initialCategoryId}
-                initialSubCategoryId={initialSubCategoryId}
-            />
+        <main id="main-content" className={notFound ? 'mx-auto max-w-2xl px-4 py-16 text-center' : undefined}>
+            {notFound ? (
+                <>
+                    <h1 className="text-xl font-semibold">这个视频找不到了</h1>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                        链接里的视频可能已下架或地址有误。回视频库挑一条继续看吧。
+                    </p>
+                    <p className="mt-6">
+                        <a href="/videos" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+                            回视频库
+                        </a>
+                    </p>
+                </>
+            ) : (
+                <VideoPlayerPageLazy
+                    initialVideo={initialVideo}
+                    faviconUrl={faviconUrl}
+                    initialCategoryId={initialCategoryId}
+                    initialSubCategoryId={initialSubCategoryId}
+                />
+            )}
         </main>
     )
 }

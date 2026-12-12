@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T13:42:31.315Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T16:35:09.478Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 605 | 602 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9693 | 3132 | 6561 |
+| `apps/web-overlay` | 9695 | 3134 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11918** | **5246** | **6671** |
+| **合计** | **11920** | **5248** | **6671** |
 
 ## `根级文件`
 
@@ -189,7 +189,7 @@
 | `apps/api/src/main.ts` | 156 |
 | `apps/api/src/metrics.ts` | 1015 |
 | `apps/api/src/migrate.ts` | 33 |
-| `apps/api/src/navigation-shards.ts` | 319 |
+| `apps/api/src/navigation-shards.ts` | 337 |
 | `apps/api/src/news.ts` | 48 |
 | `apps/api/src/notifications.ts` | 2 |
 | `apps/api/src/openapi.ts` | 382 |
@@ -538,7 +538,7 @@
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
 | `apps/api/test/metrics-format.test.ts` | 862 |
 | `apps/api/test/navigation-manual-order.test.ts` | 124 |
-| `apps/api/test/navigation-shards.test.ts` | 395 |
+| `apps/api/test/navigation-shards.test.ts` | 424 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
 | `apps/api/test/navigation-snapshot.test.ts` | 171 |
 | `apps/api/test/navigation-write-bulk.test.ts` | 344 |
@@ -1809,6 +1809,7 @@
 | `apps/web-overlay/src/app/algorithms/error.tsx` | 18 |
 | `apps/web-overlay/src/app/algorithms/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/algorithms/page.tsx` | 62 |
+| `apps/web-overlay/src/app/api/[[...path]]/route.ts` | 74 |
 | `apps/web-overlay/src/app/api/admin/stats/route.ts` | 66 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts` | 12 |
@@ -2591,7 +2592,7 @@
 | `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
-| `apps/web-overlay/src/lib/data-loader.ts` | 284 |
+| `apps/web-overlay/src/lib/data-loader.ts` | 301 |
 | `apps/web-overlay/src/lib/data-management.ts` | 185 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
 | `apps/web-overlay/src/lib/dead-link.ts` | 92 |
@@ -3078,7 +3079,7 @@
 | `apps/web-overlay/src/styles/skip-link.css` | 45 |
 | `apps/web-overlay/src/types/lunar-javascript.d.ts` | 31 |
 | `apps/web-overlay/src/types/modular.ts` | 62 |
-| `apps/web-overlay/src/types/navigation.ts` | 415 |
+| `apps/web-overlay/src/types/navigation.ts` | 430 |
 | `apps/web-overlay/src/types/resource-metadata.ts` | 9 |
 | `apps/web-overlay/src/types/site.ts` | 31 |
 | `apps/web-overlay/src/types/submission.ts` | 83 |
@@ -3107,6 +3108,7 @@
 | `apps/web-overlay/test/algorithm-lab-structure.test.ts` | 468 |
 | `apps/web-overlay/test/api-shape-tolerance.test.ts` | 58 |
 | `apps/web-overlay/test/api-tokens-panel-scope.test.ts` | 131 |
+| `apps/web-overlay/test/api-unknown-404.test.ts` | 58 |
 | `apps/web-overlay/test/architecture-recipe-card-palette-layout.test.ts` | 111 |
 | `apps/web-overlay/test/ask-page.test.ts` | 204 |
 | `apps/web-overlay/test/audit-regressions.test.ts` | 118 |
@@ -3199,7 +3201,7 @@
 | `apps/web-overlay/test/daily-focus.test.ts` | 253 |
 | `apps/web-overlay/test/dashboard-components.test.ts` | 279 |
 | `apps/web-overlay/test/data-loader-dedupe.test.ts` | 111 |
-| `apps/web-overlay/test/data-loader-health.test.ts` | 44 |
+| `apps/web-overlay/test/data-loader-health.test.ts` | 137 |
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
 | `apps/web-overlay/test/data-management.test.ts` | 318 |

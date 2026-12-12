@@ -123,8 +123,25 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
      * 首屏瘦身（2026-11-25 实测）：4823 条站点记录里每条都带一个全空的
      * health 对象，合计 527KB。siteHealthState() 对 lastCheckedAt 为空的
      * 输入直接返回 null，所以「未巡检」等价于「不存在」。
+     *
+     * 公开载荷收紧（2026-12-12 深测登记）：生产首页 RSC 含 2473 个
+     * health 对象，原样透传把内部巡检细节下发给访客——error 长文
+     * （BOT_BLOCKED 等判定说明）与 redirectTo（巡检跟随到的最终地址）。
+     * 卡片/徽标/速览的全部消费方只读 ok / httpStatus / latencyMs /
+     * lastCheckedAt 四字段，故这里按白名单重建，只留公开四字段；
+     * error / redirectTo 是巡检内部事实，留在中枢与原始文档里，
+     * 不进任何公开载荷（守卫：test/data-loader-health.test.ts）。
+     * 缺省字段不写 undefined（同首屏瘦身口径，免 Flight 序列化噪音）。
      */
-    if (item.health?.lastCheckedAt) processed.health = item.health
+    if (item.health?.lastCheckedAt) {
+        const { ok, httpStatus, latencyMs, lastCheckedAt } = item.health
+        processed.health = {
+            ...(ok !== undefined ? { ok } : {}),
+            ...(httpStatus !== undefined ? { httpStatus } : {}),
+            ...(latencyMs !== undefined ? { latencyMs } : {}),
+            lastCheckedAt,
+        }
+    }
     // 透传中枢站点 id：hubId = id（情况一，W1 实测）时不再重复写一份 36 位
     // UUID，消费方按 `hubId ?? id` 取；只有真出现「不同 id」时才带上。
     if (item.hubId && item.hubId !== item.id) processed.hubId = item.hubId

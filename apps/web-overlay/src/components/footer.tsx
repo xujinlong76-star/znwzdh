@@ -70,6 +70,11 @@ export function Footer({ siteInfo }: FooterProps) {
             <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
             <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
           </ul>
+          <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
+            <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
+            <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
+            <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>
+          </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：
             本块在 md 起右对齐、贴容器右缘，而小猫猫挂件固定在

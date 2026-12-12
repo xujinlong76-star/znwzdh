@@ -157,8 +157,10 @@ export async function listFavoritesPage(
 
   const q = (query.q ?? "").trim();
   if (q) {
-    const term = `%${escapeLikeTerm(q)}%`;
-    where.push("(f.note LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\' OR s.url LIKE ? ESCAPE '\\')");
+    // lower() 双方言对齐（同下方排序口径）：SQLite LIKE 对 ASCII 不敏感、
+    // PG LIKE 敏感，裸 LIKE 在 standard 模式下小写词命中不了大写标题。
+    const term = `%${escapeLikeTerm(q.toLowerCase())}%`;
+    where.push("(lower(f.note) LIKE ? ESCAPE '\\' OR lower(s.title) LIKE ? ESCAPE '\\' OR lower(s.url) LIKE ? ESCAPE '\\')");
     params.push(term, term, term);
   }
   if (query.folderId) {

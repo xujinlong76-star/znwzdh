@@ -501,8 +501,8 @@ export async function listPlugins(
     // JSON（TEXT 列，sqlite 与 pg 同型），不加这一路，搜「DuckDuckGo」「GitHub」
     // 这类只在清单里出现过的词恒为 0。管理台「在队列中定位」按 alert.slug 搜索，
     // 旧口径只匹配名称与简介，slug 永远搜不到，定位按钮点后列表恒为空。
-    wheres.push("(p.name LIKE ? ESCAPE '!' OR p.description LIKE ? ESCAPE '!' OR p.slug LIKE ? ESCAPE '!' OR p.manifest LIKE ? ESCAPE '!')");
-    const like = containsLike(filter.q);
+    wheres.push("(lower(p.name) LIKE ? ESCAPE '!' OR lower(p.description) LIKE ? ESCAPE '!' OR lower(p.slug) LIKE ? ESCAPE '!' OR lower(p.manifest) LIKE ? ESCAPE '!')");
+    const like = containsLike(filter.q.toLowerCase());
     params.push(like, like, like, like);
   }
   if (filter.featured !== undefined) {

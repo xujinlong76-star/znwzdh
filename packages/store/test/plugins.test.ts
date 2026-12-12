@@ -142,6 +142,10 @@ describe("插件注册表：发布 / slug / 列表", () => {
     expect(bySlug.total).toBe(1);
     expect(bySlug.items[0]?.slug).toBe("theme-violet");
 
+    // q 大小写不敏感（lite/standard 等价口径，PG 靠 lower() 对齐）
+    const bySlugUpper = await repo.listPlugins({ q: "THEME-VIOLET" });
+    expect(bySlugUpper.total).toBe(1);
+
     const paged = await repo.listPlugins({ limit: 1, offset: 1 });
     expect(paged.items.length).toBe(1);
   });

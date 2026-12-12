@@ -11,6 +11,8 @@
  */
 
 import { ANON_ID_STORAGE_KEY } from './identity-keys'
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 type GrowthAnalyticsEvent =
   | 'growth_xp_credited'
@@ -36,14 +38,14 @@ export function growthAnalyticsEnabled(): boolean {
 // 取匿名用户标识：localStorage 里没有就生成一个 anon- 前缀 id 存起来，存储不可用时返回 anon-unavailable
 function distinctId(): string {
   try {
-    let id = window.localStorage.getItem(ANON_ID_STORAGE_KEY)
+    let id = readRaw(ANON_ID_STORAGE_KEY)
     if (!id) {
       const rand =
         typeof crypto !== 'undefined' && 'randomUUID' in crypto
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
       id = `anon-${rand}`
-      window.localStorage.setItem(ANON_ID_STORAGE_KEY, id)
+      writeRawOrThrow(ANON_ID_STORAGE_KEY, id)
     }
     return id
   } catch {

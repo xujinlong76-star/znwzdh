@@ -27,6 +27,8 @@ import {
   SEARCH_HISTORY_SNAPSHOT_KEY,
 } from '@/lib/recent-search'
 import { ArrowUpRight, Copy, Filter, History, Loader2, Search, Sparkles, Trash2 } from 'lucide-react'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 type ViewState = 'loading' | 'ready' | 'error' | 'no-identity'
 type ResultFilterMode = 'all' | 'with-results' | 'zero-results'
@@ -40,7 +42,7 @@ const HISTORY_SNAPSHOT_MAX = 20
 // 写搜索历史离线快照到 localStorage（断网时仍可展示）。
 function writeHistorySnapshot(items: HubSearchHistoryItem[]): void {
   try {
-    window.localStorage.setItem(
+    writeRaw(
       SEARCH_HISTORY_SNAPSHOT_KEY,
       JSON.stringify({ at: Date.now(), items: items.slice(0, HISTORY_SNAPSHOT_MAX) }),
     )
@@ -52,7 +54,7 @@ function writeHistorySnapshot(items: HubSearchHistoryItem[]): void {
 // 读搜索历史离线快照：缺失或格式不对返回 null。
 function readHistorySnapshot(): { at: number; items: HubSearchHistoryItem[] } | null {
   try {
-    const raw = window.localStorage.getItem(SEARCH_HISTORY_SNAPSHOT_KEY)
+    const raw = readRaw(SEARCH_HISTORY_SNAPSHOT_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as { at?: number; items?: HubSearchHistoryItem[] }
     if (!Array.isArray(parsed.items) || typeof parsed.at !== 'number') return null

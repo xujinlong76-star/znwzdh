@@ -87,7 +87,7 @@ describe('刷新验证接线：POST 触发一次，轮询状态后重拉对照�
     expect(viewCode).toContain("'/api/sites/' + encodeURIComponent(siteId) + '/verify'")
     expect(viewCode).toContain("method: 'POST'")
     expect(viewCode).toContain('fetchVerifyStatus')
-    expect(viewCode).toContain('fetchCompareItems(siteIds)')
+    expect(viewCode).toContain('fetchCompareItems(siteIds, signal)')
   })
 
   it('预算耗尽（429）如实提示“出站验证预算已耗尽”，不静默重试', () => {

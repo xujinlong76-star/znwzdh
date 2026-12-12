@@ -40,7 +40,8 @@ import {
   ruleActionLabel,
   toAbsoluteCandidates,
 } from '@/lib/trajectory-hit';
-import type { RuleAction } from '@/lib/trajectory-hit';
+import type { RuleAction } from '@/lib/trajectory-hit';import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 type SamplePoint = { x: number; y: number; t: number };
 
@@ -218,7 +219,7 @@ export default function TrajectoryLab() {
     if (coarse) setTouchHint('触屏提示：轻触目标卡片查看命中提示；触屏无连续轨迹，不计算速度 / 夹角与置信度。');
     kalmanRef.current = new KalmanFilter2D();
     try {
-      const raw = window.localStorage.getItem(TRAJECTORY_HIT_LOG_KEY);
+      const raw = readRaw(TRAJECTORY_HIT_LOG_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as TrajectoryHitLogEntry[];
         if (Array.isArray(parsed)) {
@@ -238,7 +239,7 @@ export default function TrajectoryLab() {
   useEffect(() => {
     if (!hitLogLoadedRef.current) return;
     try {
-      window.localStorage.setItem(TRAJECTORY_HIT_LOG_KEY, JSON.stringify(hitLog.slice(0, 20)));
+      writeRaw(TRAJECTORY_HIT_LOG_KEY, JSON.stringify(hitLog.slice(0, 20)));
     } catch {
       // 写不进也不影响沙箱演示
     }

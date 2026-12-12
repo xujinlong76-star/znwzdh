@@ -25,6 +25,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/registry/new-york/ui/checkbox'
 import { hubGet, hubSend } from '@/lib/navhub-api/core'
 import { describeDegrade } from '@/lib/degrade'
+import { readSessionRaw, removeSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+
 
 /**
  * 取一次性 CSRF token（R06）：备份恢复是敏感写操作，预演与执行各需一个 fresh token
@@ -213,7 +215,7 @@ function persistJob(job: JobState): void {
       sites: job.sites,
       startedAt: job.startedAt,
     }
-    sessionStorage.setItem(JOB_STORAGE_KEY, JSON.stringify(payload))
+    writeSessionRaw(JOB_STORAGE_KEY, JSON.stringify(payload))
   } catch {
     /* 存不下只影响「刷新后继续看」，不影响任务本身 */
   }
@@ -222,7 +224,7 @@ function persistJob(job: JobState): void {
 // 清除 sessionStorage 里暂存的后台恢复任务
 function clearPersistedJob(): void {
   try {
-    sessionStorage.removeItem(JOB_STORAGE_KEY)
+    removeSessionRaw(JOB_STORAGE_KEY)
   } catch {
     /* 同上 */
   }
@@ -231,7 +233,7 @@ function clearPersistedJob(): void {
 // 读 sessionStorage 里暂存的后台恢复任务，过期或损坏返回 null
 function readPersistedJob(): PersistedJob | null {
   try {
-    const raw = sessionStorage.getItem(JOB_STORAGE_KEY)
+    const raw = readSessionRaw(JOB_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<PersistedJob>
     if (typeof parsed.jobId !== 'string' || !parsed.jobId) return null

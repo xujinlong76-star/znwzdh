@@ -24,6 +24,46 @@ export const MaintenanceActionResult = z.looseObject({
 });
 
 /**
+ * GET /api/admin/maintenance/backups：定时全量备份状态（清单 + 现场 sha256 复核）。
+ * 与 BackupStatus（scheduled-backup.task.ts）同形：verified 是请求时实算的，
+ * 不是登记时的一次性结论；logicalEnabled/sink 如实申报双产出与 S3 sink 配置态
+ * （sink.partial=true 表示半配置，备份将如实失败）；backups[].kind/logical* 只在
+ * 双产出或 pre-restore 留底时出现，counts 是逻辑包体检出的类目/站点数。
+ */
+export const AdminMaintenanceBackupsResponse = z.looseObject({
+  dir: z.string(),
+  dialect: z.enum(["sqlite", "pg"]),
+  effectiveIntervalMs: z.number(),
+  keepDaily: z.number().int(),
+  keepWeekly: z.number().int(),
+  logicalEnabled: z.boolean(),
+  sink: z.looseObject({
+    type: z.enum(["local", "s3"]),
+    configured: z.boolean(),
+    partial: z.boolean(),
+  }),
+  backups: z.array(
+    z.looseObject({
+      file: z.string(),
+      createdAt: z.number(),
+      sizeBytes: z.number(),
+      sha256: z.string(),
+      integrity: z.string(),
+      sites: z.number().int().optional(),
+      kind: z.enum(["scheduled", "pre-restore"]).optional(),
+      verified: z.boolean(),
+      verifyReason: z.string().optional(),
+      logicalFile: z.string().optional(),
+      logicalVerified: z.boolean().optional(),
+      logicalReason: z.string().optional(),
+      counts: z.looseObject({ categories: z.number().int(), sites: z.number().int() }).optional(),
+    }),
+  ),
+  lastBackupAt: z.number().nullable(),
+  warnings: z.array(z.string()),
+});
+
+/**
  * POST /api/admin/maintenance/backups/restore：物理恢复暂存回执。
  * 与 StagedRestore（scheduled-backup.task.ts）同形：暂存成功恒为
  * staged/restartRequired 双 true，换文件在下次启动开库前执行；

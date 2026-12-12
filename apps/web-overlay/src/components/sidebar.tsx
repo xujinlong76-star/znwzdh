@@ -70,6 +70,8 @@ function CrdtSyncStatusPillPlaceholder() {
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
+import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
@@ -210,6 +212,12 @@ export const Sidebar = memo(function Sidebar({
     return <NavIcon name={iconName} className="h-4 w-4" />;
   }
 
+  // 品牌 Logo 加载失败回退（58q8 ④）：配置值可能是已失效的旧路径，
+  // 加载失败后切到站内真实资产 /icons/icon-192.png，不再裂图。
+  const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null)
+  const configuredLogo = siteInfo.appearance.logo || '/logo.png'
+  const brandLogoSrc = failedLogoSrc === configuredLogo ? '/icons/icon-192.png' : configuredLogo
+
   // 使用对象存储每个分类的展开状态（默认收起）
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>(() => {
     return navigationData.navigationItems.reduce((acc, category) => {
@@ -286,7 +294,7 @@ export const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY)
+      const saved = readRaw(SIDEBAR_COLLAPSED_KEY)
       if (saved === '1') {
         setIsCollapsed(true)
         return
@@ -311,7 +319,7 @@ export const Sidebar = memo(function Sidebar({
     setIsCollapsed((prev) => {
       const next = !prev
       try {
-        window.localStorage?.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+        writeRaw(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
       } catch {
         // 忽略写入失败
       }
@@ -336,7 +344,7 @@ export const Sidebar = memo(function Sidebar({
       setSidebarWidth((prev) => {
         if (prev === null || prev <= max) return prev
         try {
-          window.localStorage?.setItem('navhub_sidebar_width_px', String(max))
+          writeRaw('navhub_sidebar_width_px', String(max))
         } catch {
           // 忽略写入失败
         }
@@ -350,7 +358,7 @@ export const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage?.getItem('navhub_sidebar_width_px')
+      const saved = readRaw('navhub_sidebar_width_px')
       if (saved) {
         const parsed = parseInt(saved, 10)
         // 存量宽度同样受视口钳制（1024px 档存 420 会读回 244）。
@@ -405,7 +413,7 @@ export const Sidebar = memo(function Sidebar({
         document.body.style.userSelect = prevSelect
         setIsResizingSidebar(false)
         try {
-          window.localStorage?.setItem('navhub_sidebar_width_px', String(latestW))
+          writeRaw('navhub_sidebar_width_px', String(latestW))
         } catch {
           // 忽略写入失败
         }
@@ -425,7 +433,7 @@ export const Sidebar = memo(function Sidebar({
     e.stopPropagation()
     setSidebarWidth(null)
     try {
-      window.localStorage?.removeItem('navhub_sidebar_width_px')
+      removeRaw('navhub_sidebar_width_px')
     } catch {
       // 忽略删除失败
     }
@@ -448,7 +456,7 @@ export const Sidebar = memo(function Sidebar({
         e.stopPropagation()
         setSidebarWidth(null)
         try {
-          window.localStorage?.removeItem('navhub_sidebar_width_px')
+          removeRaw('navhub_sidebar_width_px')
         } catch {
           // 忽略删除失败
         }
@@ -458,7 +466,7 @@ export const Sidebar = memo(function Sidebar({
       e.stopPropagation()
       setSidebarWidth(next)
       try {
-        window.localStorage?.setItem('navhub_sidebar_width_px', String(next))
+        writeRaw('navhub_sidebar_width_px', String(next))
       } catch {
         // 忽略写入失败
       }
@@ -576,35 +584,14 @@ export const Sidebar = memo(function Sidebar({
             collapsed ? "justify-center" : "gap-1.5"
           )}
         >
-          {siteInfo.appearance.logo ? (
-            <Image
-              src={siteInfo.appearance.logo}
-              alt={siteInfo.basic.title}
-              width={24}
-              height={24}
-              className="h-6 w-6 rounded-md object-contain shrink-0"
-              onError={(e) => {
-                // 配置的 logo 路径失效时回退站内图标，再不行隐藏图片只留
-                // 品牌文字——绝不把破图图标摆在页眉（fullscan-1211 ⑦）。
-                const img = e.currentTarget
-                if (!img.src.endsWith('/icons/icon-192.png')) img.src = '/icons/icon-192.png'
-                else img.style.display = 'none'
-              }}
-            />
-          ) : (
-            <Image
-              src="/logo.png"
-              alt={siteInfo.basic.title}
-              width={24}
-              height={24}
-              className="h-6 w-6 rounded-md object-contain shrink-0"
-              onError={(e) => {
-                const img = e.currentTarget
-                if (!img.src.endsWith('/icons/icon-192.png')) img.src = '/icons/icon-192.png'
-                else img.style.display = 'none'
-              }}
-            />
-          )}
+          <Image
+            src={brandLogoSrc}
+            alt={siteInfo.basic.title}
+            width={24}
+            height={24}
+            className="h-6 w-6 rounded-md object-contain shrink-0"
+            onError={() => setFailedLogoSrc(configuredLogo)}
+          />
           <div className={cn("min-w-0 flex-col", collapsed ? "sr-only" : "flex")}>
             {/* 侧边栏品牌为页面唯一 h1（主内容区大号 H1 已移除；收起图标模式时保留 sr-only h1 维持单 h1 SEO 契约）。
                 移动抽屉传 brandAsHeading={false} 渲染为 span，保证 DOM 内恰好一个 h1。 */}

@@ -1,5 +1,5 @@
 import type { VideoChapter } from '@/types/navigation'
-import { getBrowserStorage } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -172,7 +172,7 @@ export function getCachedAISummary(videoId: string): VideoAISummary | null {
   try {
     const storage = getBrowserStorage()
     if (!storage) return null
-    const raw = storage.getItem(SUMMARY_STORAGE_KEY)
+    const raw = readRaw(SUMMARY_STORAGE_KEY, storage)
     if (!raw) return null
     const dict: Record<string, VideoAISummary> = JSON.parse(raw)
     const item = Object.hasOwn(dict, videoId) ? dict[videoId] : undefined
@@ -194,10 +194,10 @@ export function saveAISummaryToCache(summary: VideoAISummary): void {
   try {
     const storage = getBrowserStorage()
     if (!storage) return
-    const raw = storage.getItem(SUMMARY_STORAGE_KEY)
+    const raw = readRaw(SUMMARY_STORAGE_KEY, storage)
     const dict: Record<string, VideoAISummary> = raw ? JSON.parse(raw) : {}
     setOwnRecordValue(dict, summary.videoId, summary)
-    storage.setItem(SUMMARY_STORAGE_KEY, JSON.stringify(dict))
+    writeRaw(SUMMARY_STORAGE_KEY, JSON.stringify(dict), storage)
   } catch {
     // Ignore
   }

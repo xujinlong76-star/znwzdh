@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import type { ArchitectureRecipe } from '@/lib/architecture-recipe'
 import { copyText } from '@/lib/clipboard'
+import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface ArchitectureRecipeCardProps {
   recipe: ArchitectureRecipe
@@ -69,7 +71,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(`navhub_recipe_sop_${recipe.id}`)
+      const stored = readRaw(`navhub_recipe_sop_${recipe.id}`)
       if (stored) {
         setCompletedSteps(JSON.parse(stored))
       }
@@ -83,7 +85,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     setCompletedSteps((prev) => {
       const next = prev.includes(stepNum) ? prev.filter((s) => s !== stepNum) : [...prev, stepNum]
       try {
-        localStorage.setItem(`navhub_recipe_sop_${recipe.id}`, JSON.stringify(next))
+        writeRaw(`navhub_recipe_sop_${recipe.id}`, JSON.stringify(next))
       } catch {
         // ignore
       }
@@ -519,7 +521,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
                       onClick={() => {
                         setCompletedSteps([])
                         try {
-                          localStorage.removeItem(`navhub_recipe_sop_${recipe.id}`)
+                          removeRaw(`navhub_recipe_sop_${recipe.id}`)
                         } catch {
                           // 本地存储不可用时静默降级
                         }

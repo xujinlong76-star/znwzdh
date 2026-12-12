@@ -39,6 +39,8 @@ import {
   type WatchPlatformRef,
   type WatchPriority,
 } from '@/lib/watchlist'
+import { onStorageChange, readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 const KEY = WATCHLIST_STORAGE_KEY
 
@@ -92,7 +94,7 @@ function loadLocal(): { items: WatchEntry[]; blocked: string | null } {
   if (typeof window === 'undefined') return { items: [], blocked: null }
   let raw: string | null
   try {
-    raw = window.localStorage.getItem(KEY)
+    raw = readRawOrThrow(KEY)
   } catch {
     return {
       items: [],
@@ -120,7 +122,7 @@ function loadLocal(): { items: WatchEntry[]; blocked: string | null } {
 // 写追剧清单到 localStorage；写失败静默（内存态仍有效）
 function saveLocal(items: WatchEntry[]): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(items))
+    writeRaw(KEY, JSON.stringify(items))
   } catch {
     // 存储满 / 隐私模式：内存态仍然有效，刷新丢失
   }
@@ -213,12 +215,12 @@ export function useWatchlist(): WatchlistApi {
       applyLocalEntries(loadLocal())
     }
     window.addEventListener('navhub_workbench_updated', refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
       window.removeEventListener('navhub_workbench_updated', refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
 
@@ -504,11 +506,11 @@ export function useWatchlist(): WatchlistApi {
   const resetLocal = useCallback((): { backedUp: boolean } => {
     let backedUp = false
     try {
-      const raw = window.localStorage.getItem(KEY)
+      const raw = readRaw(KEY)
       if (raw) {
         const backupKey = corruptKeyFor(KEY, Date.now())
-        window.localStorage.setItem(backupKey, raw)
-        backedUp = window.localStorage.getItem(backupKey) === raw
+        writeRawOrThrow(backupKey, raw)
+        backedUp = readRaw(backupKey) === raw
       } else {
         backedUp = true
       }
@@ -517,7 +519,7 @@ export function useWatchlist(): WatchlistApi {
     }
     try {
       const identity = getIdentity()
-      if (identity) window.localStorage.removeItem(SYNC_CURSOR_PREFIX + identity)
+      if (identity) removeRaw(SYNC_CURSOR_PREFIX + identity)
     } catch {
       // 清不掉游标不阻断重置；下次成功同步时会被新版本覆盖
     }
@@ -567,7 +569,7 @@ export interface WatchlistSyncStatus {
 // 写最近一次追剧同步状态到 localStorage 供提示条读取
 function writeSyncStatus(status: WatchlistSyncStatus): void {
   try {
-    window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
+    writeRaw(SYNC_STATUS_KEY, JSON.stringify(status))
   } catch {
     // 写不进状态只是少一行提示，不影响同步本身
   }
@@ -580,7 +582,7 @@ function writeSyncStatus(status: WatchlistSyncStatus): void {
  */
 export function readWatchlistSyncStatus(): WatchlistSyncStatus | null {
   try {
-    const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
+    const raw = readRaw(SYNC_STATUS_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<WatchlistSyncStatus>
     return {
@@ -605,7 +607,7 @@ function readDirty(): Set<string> {
   if (memoryDirty) return memoryDirty
   let keys: string[] = []
   try {
-    const raw = window.localStorage.getItem(DIRTY_KEY)
+    const raw = readRaw(DIRTY_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
       if (Array.isArray(parsed)) keys = parsed.filter((x): x is string => typeof x === 'string')
@@ -621,7 +623,7 @@ function readDirty(): Set<string> {
 function writeDirty(keys: Set<string>): void {
   memoryDirty = new Set(keys)
   try {
-    window.localStorage.setItem(DIRTY_KEY, JSON.stringify([...memoryDirty]))
+    writeRaw(DIRTY_KEY, JSON.stringify([...memoryDirty]))
   } catch {
     // 配额满 / 隐私模式：内存态仍然生效，刷新后标记丢失——代价是下次多推几条，不会推错
   }
@@ -630,7 +632,7 @@ function writeDirty(keys: Set<string>): void {
 // 脏标记键是否曾经写过（读不到按写过处理，避免首启误判）
 function dirtyKeyEverWritten(): boolean {
   try {
-    return window.localStorage.getItem(DIRTY_KEY) !== null
+    return readRaw(DIRTY_KEY) !== null
   } catch {
     return true
   }
@@ -663,7 +665,7 @@ function clearDirty(ids?: string[]): void {
 // 读追剧同步游标，读不到按 0（全量）处理
 function readSyncCursor(identity: string): number {
   try {
-    const n = Number(window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity))
+    const n = Number(readRaw(SYNC_CURSOR_PREFIX + identity))
     return Number.isFinite(n) && n > 0 ? n : 0
   } catch {
     return 0
@@ -674,7 +676,7 @@ function readSyncCursor(identity: string): number {
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
-    window.localStorage.setItem(SYNC_CURSOR_PREFIX + identity, String(version))
+    writeRaw(SYNC_CURSOR_PREFIX + identity, String(version))
   } catch {
     // 写不进游标不影响本次结果，只是下次仍走全量（全量是幂等的）
   }

@@ -5,6 +5,7 @@ import { useWatchlist } from "@/hooks/useWatchlist";
 import { normalizeDramaTitle } from "@/lib/watchlist";
 import { safeHref } from "@/lib/safe-url";
 import { WatchlistAddButton } from "@/components/watchlist-add-button";
+import { DramaRetryButton } from "@/components/drama-retry-button";
 import type { DramaDataState } from "@/hooks/useDramaData";
 import {
   deriveUnifiedRankings,
@@ -198,9 +199,10 @@ export function DramaRankingsSection({
           正在加载真榜单…
         </p>
       ) : unified.kind === "failed" ? (
-        <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-          真榜单这次没加载出来，刷新页面再试；平台入口与热门剧不受影响。
-        </p>
+        <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+          <p>真榜单这次没加载出来，点重试再拉一次；平台入口与热门剧不受影响。</p>
+          <DramaRetryButton onRetry={unified.reload} />
+        </div>
       ) : (
         <RankingsBody
           data={unified.data}
@@ -208,6 +210,7 @@ export function DramaRankingsSection({
           onTab={setTab}
           watchingTitles={watchingTitles}
           onSequelNavigate={onSequelNavigate}
+          onRetry={unified.reload}
         />
       )}
     </section>
@@ -221,20 +224,24 @@ function RankingsBody({
   onTab,
   watchingTitles,
   onSequelNavigate,
+  onRetry,
 }: {
   data: DramaUnifiedResponse;
   tab: RankingKind;
   onTab: (kind: RankingKind) => void;
   watchingTitles: ReadonlySet<string>;
   onSequelNavigate: (dramaId: string) => void;
+  /** 空快照时原地重拉（快照落库后不必整页刷新）。 */
+  onRetry: () => void;
 }) {
   const rankings = useMemo(() => deriveUnifiedRankings(data.items), [data.items]);
   const groups = useMemo(() => groupSequels(data.items), [data.items]);
   if (data.status === "empty" || data.items.length === 0) {
     return (
-      <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-        真榜单暂无数据（本次快照为空），稍后再来。
-      </p>
+      <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+        <p>真榜单暂无数据（本次快照为空），稍后再来。</p>
+        <DramaRetryButton onRetry={onRetry} />
+      </div>
     );
   }
   const list = rankings[tab];

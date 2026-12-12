@@ -68,6 +68,8 @@ import {
 } from './card-display-modes'
 import { useHomeDIY } from './use-home-diy'
 import { useDensity, type ContentDensity } from '@/components/density-provider'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /** 新键：展示视图 V2（研究报告 §2.2：该键此前不存在，Phase 2 新建）。 */
 
@@ -156,7 +158,7 @@ const FIELD_TO_MASK_KEY: Record<MaskFieldKey, 'showDescription' | 'showTags' | '
 function readJsonObject(key: string): Record<string, unknown> | null {
   try {
     if (typeof window === 'undefined') return null
-    const raw = window.localStorage.getItem(key)
+    const raw = readRaw(key)
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
@@ -217,7 +219,7 @@ function persistDisplayMode(state: DisplayModeStoreState): void {
       global: state.global,
       categoryOverrides: state.categoryOverrides,
     }
-    window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, JSON.stringify(payload))
+    writeRaw(DISPLAY_MODE_STORAGE_KEY, JSON.stringify(payload))
     // V2 写回即同步 Cookie（Cookie 是 SSR 权威；值是反向映射出的旧风格 id，
     // 与 setCardDisplayMode 提交时 writeHomeDiyState 写的值同源）。
     writeViewModeCookie(legacyModeForView(state.global.layout, state.global.surface, state.global.density))

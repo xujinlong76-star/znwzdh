@@ -57,6 +57,8 @@ import {
   saveDiySnapshot,
   type DiySnapshot,
 } from '@/lib/modular/diy-snapshots'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 interface LocalDataBackupPayload {
   format: 'navhub-local-full-backup'
@@ -275,7 +277,7 @@ export function LocalDataManager() {
 
   /**
    * 一键清空离线数据：顺序固定为
-   *   clearOfflineCache() → clearOfflineVisits() → caches.delete('navhub-v6')
+   *   clearOfflineCache() → clearOfflineVisits() → caches.delete('navhub-v7')
    *   → 重新注册 Service Worker（见 lib/offline-shell.ts 的 clearOfflineShellData）。
    * 失败语义：任一步失败都不谎报成功——toast 按失败步骤如实说，
    * 成功的步骤照常刷新计数。
@@ -332,7 +334,7 @@ export function LocalDataManager() {
     try {
       const settings = readLocalUserSettings()
       const localFolders = typeof window !== 'undefined'
-        ? parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY))
+        ? parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY))
         : []
       const payload: LocalDataBackupPayload = {
         format: 'navhub-local-full-backup',
@@ -463,7 +465,7 @@ export function LocalDataManager() {
       // 5. 恢复本地收藏夹分组
       if (Array.isArray(data.localFolders) && data.localFolders.length > 0) {
         try {
-          window.localStorage.setItem(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(data.localFolders))
+          writeRawOrThrow(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(data.localFolders))
         } catch {
           /* 忽略本地存储写入异常 */
         }

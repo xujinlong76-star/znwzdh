@@ -35,6 +35,8 @@ import {
   SITE_REPORT_KINDS,
   type SiteReportKind,
 } from '@/lib/site-report'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface SitePeekDialogProps {
   item: NavigationSubItem | null
@@ -158,7 +160,7 @@ export function SitePeekDialog({
    */
   const [hasReportedBroken, setHasReportedBroken] = useState(() => {
     try {
-      return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(`navhub:reported-broken:${item?.id ?? ''}`))
+      return typeof window !== 'undefined' && Boolean(readRaw(`navhub:reported-broken:${item?.id ?? ''}`))
     } catch { return false }
   })
   /** 反馈表单是否展开（原地展开，不新开弹窗、不跳页） */
@@ -263,7 +265,7 @@ export function SitePeekDialog({
     }
     // 打开某个站时读回它在本机的标记（上面刚清成 false；不读回等于本机标记形同虚设）
     try {
-      const marked = window.localStorage.getItem(`navhub:reported-broken:${item.id}`)
+      const marked = readRaw(`navhub:reported-broken:${item.id}`)
       if (marked) setHasReportedBroken(true)
     } catch { /* 读不到本机存储就当没标记 */ }
     let cancelled = false
@@ -347,7 +349,7 @@ export function SitePeekDialog({
   const markBrokenLocally = () => {
     setHasReportedBroken(true)
     try {
-      window.localStorage.setItem(`navhub:reported-broken:${item?.id ?? ''}`, String(Date.now()))
+      writeRaw(`navhub:reported-broken:${item?.id ?? ''}`, String(Date.now()))
     } catch { /* 写不进本机存储则仅本次会话有效 */ }
   }
 

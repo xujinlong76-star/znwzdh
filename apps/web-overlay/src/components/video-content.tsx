@@ -37,8 +37,11 @@ import {
   searchCaptionEntries,
 } from '@/lib/video-caption-store'
 import { getPersonalizedRecommendations } from '@/lib/video-recommendation'
+import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisibleVideos } from '@/lib/video-count'
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
+import { useActionAbortSignal } from '@/lib/use-abort-signal'
+
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -100,29 +103,26 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     // 整页逼成动态，毁掉首屏缓存；客户端探针只多一次请求，非管理员走 401 快路径。
     const [isAdmin, setIsAdmin] = useState(false)
     useEffect(() => {
-        let cancelled = false
-        hasAdminAccess().then((ok) => {
-            if (!cancelled) setIsAdmin(ok)
+        const ctrl = new AbortController()
+        hasAdminAccess(ctrl.signal).then((ok) => {
+            if (!ctrl.signal.aborted) setIsAdmin(ok)
         })
-        return () => {
-            cancelled = true
-        }
+        return () => ctrl.abort()
     }, [])
 
-    // 采集完成：重新拉取视频列表
+    // 采集完成：重新拉取视频列表（目录请求统一挂 catalogSignal，卸载即掐断）
     const handleHarvestCompleted = async () => {
+        const signal = catalogSignal()
         try {
-            const res = await fetch('/api/videos?compact=1')
-            if (res.ok) {
-                const data = await res.json()
-                if (data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
-                    setNavigationData(data)
-                    fullCatalogRef.current = data
-                    fullCatalogLoadedRef.current = true
-                }
+            const res = await fetch('/api/videos?compact=1', { signal })
+            const data = res.ok ? await res.json() : null
+            if (!signal.aborted && data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
+                setNavigationData(data)
+                fullCatalogRef.current = data
+                fullCatalogLoadedRef.current = true
             }
         } catch (err) {
-            console.error('Failed to reload videos after harvest:', err)
+            if (!signal.aborted) console.error('Failed to reload videos after harvest:', err)
         }
     }
     const [searchQuery, setSearchQuery] = useState('')
@@ -136,6 +136,8 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     /** 同 categoryId 的在途请求去重：连点 3 个子分类只发 1 次 view=card */
     const categoryLoadPromiseRef = useRef(new Map<string, Promise<void>>())
     const fullLoadPromiseRef = useRef<Promise<NavigationData | null> | null>(null)
+    // 卸载时掐断目录在途请求并清 promise 缓存，重挂载时可重新拉取
+    const catalogSignal = useActionAbortSignal(() => { fullLoadPromiseRef.current = null; categoryLoadPromiseRef.current.clear() })
     /** 数据落 Ref 后靠这个版本号触发一次轻量重渲染（不整包塞 state） */
     const [catalogVersion, setCatalogVersion] = useState(0)
     /** 分类卡片加载态：loading 出骨架、error 出重试，失败绝不清空已渲染内容 */
@@ -145,7 +147,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const loadFullCatalog = useCallback(async (): Promise<NavigationData | null> => {
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
         if (fullLoadPromiseRef.current) return fullLoadPromiseRef.current
-        const task = fetch('/api/videos?compact=1')
+        const task = fetch('/api/videos?compact=1', { signal: catalogSignal() })
             .then(async (res) => {
                 if (!res.ok) return null
                 const data = (await res.json()) as NavigationData
@@ -156,26 +158,26 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
             })
             .catch(() => {
                 // 搜索全量池只是补充检索数据：拉取失败就返回 null 继续用首屏数据浏览，
-                // 不缓存失败结果，下次有检索词会重新拉取；已渲染内容不受影响。
+                // 不缓存失败结果，下次有检索词会重新拉取；卸载取消同样落到这里，回 null 且不写缓存。
                 return null
             })
             .finally(() => { fullLoadPromiseRef.current = null })
         fullLoadPromiseRef.current = task
         return task
-    }, [])
+    }, [catalogSignal])
 
     // 浏览用的分类卡片：一次请求拿整类，按 categoryId 缓存，合并进浏览池供展开处读取。
     const loadCategory = useCallback(async (categoryId: string) => {
         // 全量池已到位（搜索触发过 compact=1）时，分类条目已在 Ref 里，不必再拉 view=card。
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return
         if (categoryCacheRef.current.has(categoryId)) return
-        const inflight = categoryLoadPromiseRef.current.get(categoryId)
-        if (inflight) return inflight
+        const inflight = categoryLoadPromiseRef.current.get(categoryId); if (inflight) return inflight
+        const signal = catalogSignal()
         setCategoryLoadState(prev => prev[categoryId] === 'loading' ? prev : { ...prev, [categoryId]: 'loading' })
         // 按分类拉取视频列表：同分类在途请求复用
         const task = (async () => {
             try {
-                const res = await fetch(`/api/videos?view=card&categoryId=${encodeURIComponent(categoryId)}`)
+                const res = await fetch(`/api/videos?view=card&categoryId=${encodeURIComponent(categoryId)}`, { signal })
                 if (!res.ok) throw new Error(`HTTP ${res.status}`)
                 const data = (await res.json()) as NavigationData
                 const cat = data?.navigationItems?.[0]
@@ -186,18 +188,18 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
                 const idx = next.findIndex(c => c.id === categoryId)
                 if (idx >= 0) next[idx] = cat
                 fullCatalogRef.current = { ...pool, navigationItems: next }
+                if (signal.aborted) return
                 setCategoryLoadState(prev => { const copy = { ...prev }; delete copy[categoryId]; return copy })
                 setCatalogVersion(v => v + 1)
             } catch {
-                setCategoryLoadState(prev => ({ ...prev, [categoryId]: 'error' }))
+                if (!signal.aborted) setCategoryLoadState(prev => ({ ...prev, [categoryId]: 'error' })) // 卸载取消不写 error 态
             } finally {
                 categoryLoadPromiseRef.current.delete(categoryId)
             }
         })()
         categoryLoadPromiseRef.current.set(categoryId, task)
         return task
-    }, [initialData.navigationItems])
-
+    }, [initialData.navigationItems, catalogSignal])
 
     // 构建视频 CJK 倒排索引。
     //
@@ -209,9 +211,9 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const hasQuery = searchQuery.trim().length > 0
     useEffect(() => {
         if (!hasQuery) return
-        let cancelled = false
-        void loadFullCatalog().then(data => { if (data && !cancelled) setCatalogVersion(v => v + 1) })
-        return () => { cancelled = true }
+        const ctrl = new AbortController()
+        void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
+        return () => { ctrl.abort() }
     }, [hasQuery, loadFullCatalog])
     // 有效目录：全量池到达后，搜索/字幕/推荐/筛选一律以全量为准。
     // 首屏 navigationData 只是每子分类前 10 条的切片——只用它建索引会让
@@ -404,26 +406,23 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return ids
     }, [visibleNavigationData])
 
-    /** 视频页概览计数：与侧边栏同一份数据，禁用项不计 */
+    /**
+     * 视频页概览计数：可见口径唯一实现（lib/video-count，58q8 ③）。
+     * totalCount 由服务端同源补齐（SSR 切片后条目不全，只能信它）；
+     * 缺失时按同一函数现算，不再手写第二套过滤。
+     */
     const videoStats = useMemo(() => {
         let categories = 0
         let subCategories = 0
-        let videos = 0
         visibleNavigationData.navigationItems.forEach((category) => {
             if (category.enabled === false) return
             categories += 1
-            if (category.totalCount !== undefined) {
-                videos += category.totalCount
-                subCategories += (category.subCategories || []).filter((sub) => sub.enabled !== false).length
-            } else {
-                videos += (category.items || []).filter((item) => item.enabled !== false).length
-                ;(category.subCategories || []).forEach((sub) => {
-                    if (sub.enabled === false) return
-                    subCategories += 1
-                    videos += (sub.items || []).filter((item) => item.enabled !== false).length
-                })
-            }
+            subCategories += (category.subCategories || []).filter((sub) => sub.enabled !== false).length
         })
+        const items = visibleNavigationData.navigationItems
+        const videos = items.every((category) => category.totalCount !== undefined)
+            ? items.reduce((n, category) => n + (category.totalCount ?? 0), 0)
+            : countVisibleVideos(items)
         return { categories, subCategories, videos }
     }, [visibleNavigationData])
 
@@ -608,7 +607,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
         }))
     }
 
-    /** 每个分类的可见视频数（禁用项不计，与 videoStats 同一口径） */
+    /** 每个分类的可见视频数（与 videoStats 同一口径，lib/video-count） */
     const categoryChips = useMemo(() => {
         const filtering = durationFilter !== 'all' || platformFilter !== 'all'
         const matchItem = (item: NavigationSubItem) =>
@@ -628,12 +627,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 }, 0)
                 return [{ id: category.id, title: category.title, count: directCount + subCount }]
             }
-            const directCount = (category.items || []).filter((item) => item.enabled !== false).length
-            const subCount = (category.subCategories || []).reduce((sum, sub) => {
-                if (sub.enabled === false) return sum
-                return sum + (sub.totalCount !== undefined ? sub.totalCount : (sub.items || []).filter((item) => item.enabled !== false).length)
-            }, 0)
-            const count = category.totalCount !== undefined ? category.totalCount : directCount + subCount
+            const count = category.totalCount ?? countCategoryVisibleVideos(category)
             return [{ id: category.id, title: category.title, count }]
         })
     }, [visibleNavigationData, effectiveCatalog, durationFilter, platformFilter])
@@ -668,7 +662,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 return {
                     id: sub.id,
                     title: sub.title,
-                    count: sub.totalCount !== undefined ? sub.totalCount : (sub.items || []).filter((item) => item.enabled !== false).length
+                    count: sub.totalCount ?? countSubCategoryVisibleVideos(sub)
                 }
             })
     }, [currentSelectedCategory, effectiveCatalog, durationFilter, platformFilter])

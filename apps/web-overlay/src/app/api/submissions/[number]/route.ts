@@ -234,7 +234,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 title: submissionData.title,
                 href: submissionData.url,
                 description: submissionData.description,
-                icon: '/assets/images/default-website-icon.png',
+                // 不写 icon：旧默认图 /assets/images/default-website-icon.png
+                // 从未进过仓库（死路径，58q8 ④ 同族）；留空由 SiteFavicon
+                // 按 href 推导站点真实 favicon。
                 enabled: true
             }
 

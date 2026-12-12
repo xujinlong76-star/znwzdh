@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
+import { readRaw, writeRaw, writeRawOrThrow } from '../lib/browser-storage'
+
 
 /**
  * 首屏副标题提示（首屏瘦身）：
@@ -44,7 +46,7 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   const [isFirstVisit] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     try {
-      return window.localStorage.getItem(VISITED_KEY) !== '1'
+      return readRaw(VISITED_KEY) !== '1'
     } catch {
       return false
     }
@@ -60,10 +62,10 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   useEffect(() => {
     setMounted(true)
     try {
-      setDismissed(window.localStorage.getItem(DISMISSED_KEY) === '1')
+      setDismissed(readRaw(DISMISSED_KEY) === '1')
       // 首次访问落盘（供下次访问判定用）；本次的 isFirstVisit 已由懒初始化定下，不重读
       if (isFirstVisit) {
-        window.localStorage.setItem(VISITED_KEY, '1')
+        writeRawOrThrow(VISITED_KEY, '1')
       }
     } catch {
       // 存储受限时默认不展示（不打扰），搜索聚焦仍可触发
@@ -94,7 +96,7 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   const dismiss = () => {
     setDismissed(true)
     try {
-      window.localStorage.setItem(DISMISSED_KEY, '1')
+      writeRaw(DISMISSED_KEY, '1')
     } catch {
       // 存储受限时仅本次隐藏
     }

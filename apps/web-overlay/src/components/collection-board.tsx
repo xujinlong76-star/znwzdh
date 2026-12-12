@@ -74,12 +74,10 @@ export function CollectionBoard({
     }
   }, [reloadToken, initialCollections])
 
-  // A17：空合集（0 站，如「AI 视频创作工具箱」）不在前台展示——
-  // 点进去只有空页等于给用户一条死路；计数未知（非数字）的合集保留。
-  const visibleCols = useMemo(
-    () => cols.filter((c) => !(typeof c.siteCount === 'number' && c.siteCount === 0)),
-    [cols],
-  )
+  // 空专题（siteCount 明确为 0）不上公开列表：点进去是空页，只会误导
+  // （2026-12-12 手机端实测列表含「AI 视频生成工具 0 个站点」）。
+  // siteCount 未知（undefined）保留——计数没取到不等于没有站点。
+  const visibleCols = useMemo(() => cols.filter((c) => c.siteCount !== 0), [cols])
 
   const stats = useMemo(() => {
     const counted = visibleCols.filter((c) => typeof c.siteCount === 'number')
@@ -143,7 +141,7 @@ export function CollectionBoard({
               <span>精选专题</span>
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，按任务与领域整理常用网站。
+              由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，每个专题都给出挑选理由与上手顺序，持续更新。
             </p>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">

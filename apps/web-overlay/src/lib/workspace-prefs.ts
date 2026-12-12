@@ -1,3 +1,4 @@
+import { readRaw, writeRaw } from './browser-storage'
 /**
  * 工作区选中态与默认领域视角记忆（纯浏览器存储 + 自定义同步事件，零重型依赖）。
  */
@@ -47,7 +48,7 @@ export function labelForWorkspaceViewFilter(filter: WorkspaceViewFilter | null):
 export function readActiveWorkspaceId(): string | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY)
+    const raw = readRaw(ACTIVE_WORKSPACE_STORAGE_KEY)
     return raw && raw.trim() ? raw.trim() : null
   } catch {
     return null
@@ -62,7 +63,7 @@ export function readActiveWorkspaceId(): string | null {
 export function writeActiveWorkspaceId(wsId: string): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, wsId)
+    writeRaw(ACTIVE_WORKSPACE_STORAGE_KEY, wsId)
   } catch {
     // 忽略存储受限异常
   }
@@ -81,7 +82,7 @@ export function writeActiveWorkspaceId(wsId: string): void {
 function readPrefsMap(): Record<string, WorkspaceViewFilter> {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(WORKSPACE_VIEW_PREFS_KEY)
+    const raw = readRaw(WORKSPACE_VIEW_PREFS_KEY)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
@@ -99,7 +100,7 @@ function readPrefsMap(): Record<string, WorkspaceViewFilter> {
 function writePrefsMap(next: Record<string, WorkspaceViewFilter>): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(WORKSPACE_VIEW_PREFS_KEY, JSON.stringify(next))
+    writeRaw(WORKSPACE_VIEW_PREFS_KEY, JSON.stringify(next))
   } catch {
     // 忽略存储受限异常
   }

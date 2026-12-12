@@ -6,25 +6,47 @@
  * 同一页只拉一次（首个调用者触发 fetch，其余复用同一个 promise）。
  * 状态机与日历区老口径一致：loading / failed / ready；失败不挂页，
  * 各自区块只留一行说明。
+ *
+ * 重试（2026-12-10 58q8 巡检修复）：每个状态都带 reload——失效该 URL
+ * 的模块缓存、回到 loading、推进 attempt 让 effect 真的重发请求。
+ * 修复前没有 reload 出口：failed 后 effect 依赖 [url] 不再变化，请求
+ * 永不重发，失败区只有「刷新页面再试」文案、没有可点的重试按钮，
+ * 用户点了没反应。reload 写进 DramaDataState 类型层，漏绑在编译期就红。
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   DramaCalendarResponse,
   DramaRankingsResponse,
 } from "@/lib/rest-contracts.generated";
 import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 
-export type DramaDataState<T> =
+export type DramaDataState<T> = (
   | { kind: "loading" }
   | { kind: "failed" }
-  | { kind: "ready"; data: T };
+  | { kind: "ready"; data: T }
+) & {
+  /** 原地重试：失效缓存并重发请求（失败区与空快照区的重试按钮绑它）。 */
+  reload: () => void;
+};
 
 const cache = new Map<string, Promise<unknown>>();
 // 榜单/日历是每 30 秒级更新的数据：成功结果只缓存一小段时间，离开页面再回来
 // 能拿到新数据；此前永久缓存要硬刷新才更新，列表陈旧。同会话内并发挂载仍共享同一请求。
 const CACHE_TTL_MS = 30_000;
 
-function fetchJsonOnce<T>(url: string): Promise<T> {
+/**
+ * 失效某 URL 的模块缓存：下一次 fetchDramaJsonOnce 必发新请求。
+ * reload 用它保证重试不吃 30 秒 TTL 内的旧成功结果（空快照重试同理）。
+ */
+export function invalidateDramaDataCache(url: string): void {
+  cache.delete(url);
+}
+
+/**
+ * 同 URL 并发去重的取数核心（导出供守卫测试钉死缓存/重发语义）。
+ * 失败的 promise 不缓存；成功按 TTL 失效。
+ */
+export function fetchDramaJsonOnce<T>(url: string): Promise<T> {
   const hit = cache.get(url) as Promise<T> | undefined;
   if (hit) return hit;
   const promise = fetch(url, { headers: { Accept: "application/json" } }).then(
@@ -48,11 +70,22 @@ function fetchJsonOnce<T>(url: string): Promise<T> {
   return promise;
 }
 
+type InternalState<T> =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; data: T };
+
 function useDramaData<T>(url: string): DramaDataState<T> {
-  const [state, setState] = useState<DramaDataState<T>>({ kind: "loading" });
+  const [state, setState] = useState<InternalState<T>>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => {
+    invalidateDramaDataCache(url);
+    setState({ kind: "loading" });
+    setAttempt((a) => a + 1);
+  }, [url]);
   useEffect(() => {
     let alive = true;
-    fetchJsonOnce<T>(url)
+    fetchDramaJsonOnce<T>(url)
       .then((data) => {
         if (alive) setState({ kind: "ready", data });
       })
@@ -62,8 +95,8 @@ function useDramaData<T>(url: string): DramaDataState<T> {
     return () => {
       alive = false;
     };
-  }, [url]);
-  return state;
+  }, [url, attempt]);
+  return { ...state, reload };
 }
 
 /** 搜短剧真榜单（三榜快照）：/drama 榜单区 + 页内搜索语料共用。 */

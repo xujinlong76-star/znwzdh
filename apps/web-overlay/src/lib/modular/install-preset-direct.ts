@@ -13,6 +13,8 @@ import { STORAGE_KEY } from './layout-storage'
 import { backupCorruptPayload } from './workspace-storage'
 import { browserWorkspaceSnapshotStorage, type WorkspaceSnapshot } from './workspace-snapshots'
 import { snapshotBeforeWrite, decideSnapshotBeforeWrite } from './snapshot-before-write'
+import { getBrowserStorage, readRaw, writeRaw, writeRawOrThrow } from '../browser-storage'
+
 
 interface DirectPresetInstallResult {
   report: LayoutImportReport
@@ -40,7 +42,7 @@ interface StoredWorkspace {
 function readStoredWorkspace(): { boards: Board[]; activeBoardId: string; corruptRaw: string | null } {
   let raw: string | null = null
   try {
-    raw = localStorage.getItem(STORAGE_KEY)
+    raw = readRaw(STORAGE_KEY)
   } catch {
     return { boards: [], activeBoardId: '', corruptRaw: null }
   }
@@ -92,7 +94,7 @@ export async function installWidgetPresetDirect(
 
   const stored = readStoredWorkspace()
   // 损坏的旧布局先留现场再覆盖，避免「应用预设」把用户还能抢救的数据抹掉
-  if (stored.corruptRaw) backupCorruptPayload(STORAGE_KEY, stored.corruptRaw, Date.now(), localStorage)
+  if (stored.corruptRaw) backupCorruptPayload(STORAGE_KEY, stored.corruptRaw, Date.now(), getBrowserStorage())
   // B 线 Snapshot-Before-Write：状态变更前抓当前 state 深拷贝。
   // 只有解析出旧看板时才有可备的份：全新空工作台无旧布局可丢，不抓；
   // 损坏的旧布局已由 backupCorruptPayload 另行留现场，也不重复抓。
@@ -114,7 +116,7 @@ export async function installWidgetPresetDirect(
   const activeBoardId = plan.boards[0]?.id ?? nextBoards[0]?.id ?? ''
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, activeBoardId, boards: nextBoards }))
+    writeRawOrThrow(STORAGE_KEY, JSON.stringify({ version: 2, activeBoardId, boards: nextBoards }))
   } catch {
     return { report: plan.report, persisted: false, snapshotBackup, snapshotBackupFailed }
   }

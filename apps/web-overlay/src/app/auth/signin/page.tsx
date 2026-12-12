@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
 import { useState, useEffect, Suspense } from 'react'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { useCurrentYear } from '@/lib/use-current-year'
 import Link from 'next/link'
 import {
   Card,
@@ -21,10 +22,11 @@ import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { signinGithubPresentation } from '@/lib/signin-github-presentation'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { validateSignInForm } from '@/lib/auth-form-validation'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
-  const currentYear = useSiteViewModel()?.currentYear
+  const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -75,6 +77,12 @@ function SignInContent() {
   const handleCredentialsSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    // 空字段先在本地拦下并明说缺什么（见 lib/auth-form-validation）。
+    const validationError = validateSignInForm(username, password)
+    if (validationError) {
+      setErrorMessage(validationError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await signInWithPassword({
@@ -123,7 +131,7 @@ function SignInContent() {
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
-      <h1 className="sr-only">登录管理后台</h1>
+      <h1 className="sr-only">登录山羊胡</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
@@ -149,10 +157,10 @@ function SignInContent() {
         <div className="relative z-20 my-auto max-w-md space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/20 border border-primary/30 text-primary text-xs font-medium">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>安全管理控制台</span>
+            <span>账号安全登录</span>
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">
-            统一导航架构与中枢管理
+            收藏、同步与个性化推荐
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
             {brandCopy}
@@ -182,17 +190,17 @@ function SignInContent() {
                 className="object-cover w-full h-full"
               />
             </div>
-            <span className="text-xl font-bold tracking-tight">山羊胡管理后台</span>
+            <span className="text-xl font-bold tracking-tight">山羊胡</span>
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
               {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，登录页此前无 h1 */}
               <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">
-                登录管理后台
+                登录山羊胡
               </h1>
               <CardDescription className="text-center text-xs sm:text-sm">
-                请验证管理员凭证以访问系统控制台
+                输入账号和密码继续
               </CardDescription>
             </CardHeader>
 
@@ -217,7 +225,7 @@ function SignInContent() {
                 <TabsList className={`grid w-full ${tabsGridClass} mb-4`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
-                    管理员密码
+                    账号密码
                   </TabsTrigger>
                   {hasGithub && (
                     <TabsTrigger value="github" className="min-h-11 text-xs">
@@ -233,12 +241,14 @@ function SignInContent() {
                     <div className="space-y-1.5">
                       <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        登录邮箱
+                        邮箱
                       </Label>
                       <Input
                         id="username"
-                        type="text"
-                        placeholder="邮箱地址（管理员填 admin@navhub.local）"
+                        type="email"
+                        placeholder="输入注册邮箱"
+                        required
+                        autoComplete="email"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={isLoading}
@@ -253,13 +263,15 @@ function SignInContent() {
                           密码
                         </Label>
                         <span className="text-[11px] text-muted-foreground">
-                          使用注册邮箱与密码登录
+                          管理员账号同样在此登录
                         </span>
                       </div>
                       <Input
                         id="password"
                         type="password"
                         placeholder="输入密码"
+                        required
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading}
@@ -293,7 +305,7 @@ function SignInContent() {
                   <TabsContent value="github" className="space-y-3 mt-0">
                     <div className="space-y-3">
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        使用经系统授权的 GitHub 账号快速登录，登录后将校验是否命中管理员白名单。
+                        使用 GitHub 账号快速登录。管理员权限会在进入后台时按白名单校验。
                       </p>
                       <Button
                         onClick={handleGithubSignIn}

@@ -34,6 +34,8 @@ import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { copyText } from '@/lib/clipboard'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 interface SiteArchiveReaderModalProps {
   site: {
@@ -90,7 +92,7 @@ export function SiteArchiveReaderModal({
           setArchive(res.archive)
           try {
             if (typeof window !== 'undefined') {
-              localStorage.setItem(`navhub:archive:${site.id}`, JSON.stringify(res.archive))
+              writeRawOrThrow(`navhub:archive:${site.id}`, JSON.stringify(res.archive))
             }
           } catch {
             // ignore storage quota
@@ -105,7 +107,7 @@ export function SiteArchiveReaderModal({
         // 尝试从本地离线缓存恢复
         let cached: string | null = null
         try {
-          cached = typeof window !== 'undefined' ? localStorage.getItem(`navhub:archive:${site.id}`) : null
+          cached = typeof window !== 'undefined' ? readRaw(`navhub:archive:${site.id}`) : null
         } catch {
           // 隐私模式或无权访问本地存储
         }

@@ -336,7 +336,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 网格 hook：卡片 ⋯ 菜单的移动走这里（置顶列表重排，不改其它文件）。
    * 分类网格坐标本身目前只作读时派生（gridLayout 未直接渲染）——
    * 分类区块是通栏 section，RGL 的二维坐标对它没有增益；
-   * 网格模型真正落地在模块化画布（DiyRglGrid）。
+   * 网格模型真正落地在模块化画布（DiyCssGrid）。
    */
   const { moveCard } = useHomeDiyGrid(allCategoryIds)
 

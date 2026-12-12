@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { io } from 'next/cache'
+import { connection } from 'next/server'
 import { ArrowRight, ExternalLink, Flame, MessageCircleQuestion, Newspaper, Search, Sparkles } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -55,6 +56,11 @@ const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站�
 
 /** 每日简报元数据：标题与描述取自今日简报（真实条目数）；取不到用默认描述。 */
 export async function generateMetadata(): Promise<Metadata> {
+  // 构建期中枢不可达（CI/镜像构建均无中枢进程）：数据段一律推迟到请求时
+  // 渲染，'use cache' 在运行时填充。否则缓存加载器按「失败抛错不进缓存」
+  // 口径抛错，会让 /brief 静态预渲染直接失败、整个 next build 退出
+  // （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
+  await connection()
   const brief = await loadBriefTodayCached()
   if (!brief) {
     return {
@@ -234,6 +240,7 @@ function BriefBodySkeleton() {
 }
 
 async function BriefBody() {
+  await connection()
   const brief = await loadBriefTodayCached()
   // 精选区要给过期源打标（fullscan-1211 ⑨：知乎抓取失败 655 小时的旧缓存
   // 在精选区无任何过期标识）：热榜源状态与精选同源，缓存读便宜，一并取。
@@ -469,6 +476,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
 }
 
 async function BriefTimelineSection() {
+  await connection()
   // 历史时间线与今日版同源（契约 §1.3）：都是中枢 daily_briefs。
   // 取数失败降级成 null（区块不渲染），不拖累今日版（AC-S3）。
   const history = await loadBriefHistoryCached().catch(() => {

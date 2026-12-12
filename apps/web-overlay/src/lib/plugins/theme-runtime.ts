@@ -16,6 +16,8 @@
  */
 
 import { isValidThemeTokenValue, THEME_COLOR_VARS, type ThemeAccent } from './plugin-manifest'
+import { readRaw, removeRaw, writeRaw } from '../browser-storage'
+
 
 export const THEME_STORAGE_KEY = 'navhub_active_theme_v1'
 
@@ -96,7 +98,7 @@ export function resetTheme(): void {
   root.removeAttribute('data-accent')
 
   try {
-    localStorage.removeItem(THEME_STORAGE_KEY)
+    removeRaw(THEME_STORAGE_KEY)
   } catch {
     // 忽略 localStorage 受限环境
   }
@@ -114,7 +116,7 @@ export function resetTheme(): void {
 export function getActiveTheme(): ActiveThemeConfig | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY)
+    const raw = readRaw(THEME_STORAGE_KEY)
     if (!raw) return null
     return JSON.parse(raw) as ActiveThemeConfig
   } catch {
@@ -179,7 +181,7 @@ export function setActiveTheme(config: Omit<ActiveThemeConfig, 'appliedAt'>): vo
   }
 
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(fullConfig))
+    writeRaw(THEME_STORAGE_KEY, JSON.stringify(fullConfig))
   } catch {
     // 忽略 localStorage 受限环境
   }

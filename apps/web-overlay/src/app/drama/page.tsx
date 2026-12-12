@@ -35,13 +35,19 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
     // Hub 读不到时回退到构建期基线（与 /videos 的口径一致），页面不挂。
   }
   const sites = collectDramaSites(navigationItems);
-  // Hub 导航读到了但观众入口为 0（分类结构漂移/站点被批量标失效时实测过）：
-  // 与「读不到」同等对待，回退基线收集——宁可展示基线平台，也不要整区空白。
-  if (sites.every((s) => s.group === "creators")) {
+  // 中枢文档非空但观众入口为 0 / 只剩 creators（分类结构漂移、短剧段
+  // 缺失、平台 id 已变，2026-12-12 手机端实测）：与「读不到」同等对待，
+  // 回退构建期基线收集——宁可展示基线平台，也不要整区空白或
+  // 「0 个短剧平台入口」。基线本身不比现结果更好时保留现结果。
+  if (
+    (sites.length === 0 || sites.every((s) => s.group === "creators")) &&
+    navigationItems !== baselineNavigation.navigationItems
+  ) {
     const baselineSites = collectDramaSites(baselineNavigation.navigationItems);
-    if (baselineSites.some((s) => s.group !== "creators")) {
+    if (sites.length === 0 || baselineSites.some((s) => s.group !== "creators")) {
       return { sites: baselineSites };
     }
+  }
   }
   return { sites };
 });

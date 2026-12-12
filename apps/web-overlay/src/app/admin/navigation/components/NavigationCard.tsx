@@ -13,7 +13,6 @@ import {
 } from "@/registry/new-york/ui/dialog"
 import { useToast } from "@/registry/new-york/hooks/use-toast"
 import { AddNavigationForm } from './AddNavigationForm'
-import { Draggable } from "@hello-pangea/dnd"
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/registry/new-york/ui/tooltip"
 import { NavigationItem } from '@/types/navigation'
 import { navigationIcons, type IconType } from '@/lib/icons'
@@ -32,7 +31,8 @@ import { Badge } from "@/registry/new-york/ui/badge"
 
 interface NavigationCardProps {
   item: NavigationItem
-  index: number
+  /** 拖拽中（AdminSortableList 行状态透传，替代 pangea snapshot.isDragging） */
+  isDragging?: boolean
   onUpdate: () => void
   onMoveToTop?: () => void
   onMoveToBottom?: () => void
@@ -43,9 +43,9 @@ interface NavigationCardProps {
 /**
  * 单个导航项卡片：展示标题/图标，支持编辑、删除与置顶/置底。
  */
-export function NavigationCard({ 
-  item, 
-  index,
+export function NavigationCard({
+  item,
+  isDragging = false,
   onUpdate,
   onMoveToTop,
   onMoveToBottom,
@@ -120,14 +120,9 @@ export function NavigationCard({
   }
 
   return (
-    <Draggable draggableId={item.id} index={index}>
-      {(provided, snapshot) => (
         <div
-          ref={provided.innerRef}
-          {...provided.draggableProps}
-          {...provided.dragHandleProps}
           className={`flex items-center justify-between p-4 rounded-lg border bg-card text-card-foreground shadow-sm hover:border-primary/50 transition-colors ${
-            snapshot.isDragging ? 'bg-gray-50' : ''
+            isDragging ? 'bg-gray-50' : ''
           }`}
         >
           <div className="flex items-center space-x-4">
@@ -292,7 +287,5 @@ export function NavigationCard({
             </DialogContent>
           </Dialog>
         </div>
-      )}
-    </Draggable>
   )
 }

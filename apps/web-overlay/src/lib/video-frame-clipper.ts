@@ -1,4 +1,4 @@
-import { getBrowserStorage } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
 
 export interface VideoStudyNote {
   id: string
@@ -86,7 +86,7 @@ export function saveStudyNote(note: VideoStudyNote): void {
   if (!storage) return
 
   try {
-    const raw = storage.getItem(NOTES_STORAGE_KEY)
+    const raw = readRaw(NOTES_STORAGE_KEY, storage)
     const list: VideoStudyNote[] = raw ? JSON.parse(raw) : []
     const idx = list.findIndex(n => n.id === note.id)
     if (idx >= 0) {
@@ -96,7 +96,7 @@ export function saveStudyNote(note: VideoStudyNote): void {
     }
     // Limit to 100 notes
     if (list.length > 100) list.length = 100
-    storage.setItem(NOTES_STORAGE_KEY, JSON.stringify(list))
+    writeRaw(NOTES_STORAGE_KEY, JSON.stringify(list), storage)
   } catch {
     // Ignore storage quota
   }
@@ -110,7 +110,7 @@ export function listStudyNotes(videoId?: string): VideoStudyNote[] {
   if (!storage) return []
 
   try {
-    const raw = storage.getItem(NOTES_STORAGE_KEY)
+    const raw = readRaw(NOTES_STORAGE_KEY, storage)
     if (!raw) return []
     const list: VideoStudyNote[] = JSON.parse(raw)
     if (videoId) {
@@ -130,11 +130,11 @@ export function deleteStudyNote(noteId: string): void {
   if (!storage) return
 
   try {
-    const raw = storage.getItem(NOTES_STORAGE_KEY)
+    const raw = readRaw(NOTES_STORAGE_KEY, storage)
     if (!raw) return
     const list: VideoStudyNote[] = JSON.parse(raw)
     const filtered = list.filter(n => n.id !== noteId)
-    storage.setItem(NOTES_STORAGE_KEY, JSON.stringify(filtered))
+    writeRaw(NOTES_STORAGE_KEY, JSON.stringify(filtered), storage)
   } catch {
     // Ignore
   }

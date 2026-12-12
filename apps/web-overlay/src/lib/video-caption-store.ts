@@ -10,6 +10,8 @@
 
 import type { NavigationSubItem, VideoTranscriptItem } from '@/types/navigation'
 import { parseCaptions, parseWebVTT } from '@/lib/video-transcript-sync'
+import { getBrowserStorage, readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 export const CAPTION_STORE_KEY = 'navhub:video-captions:v1'
 /** 导入字幕变化时触发，其他视图（搜索页、播放器）据此刷新。 */
@@ -57,15 +59,10 @@ type CaptionStorage = {
 
 const memoryFallback = new Map<string, string>()
 
-// 取可用的字幕存储：优先 window.localStorage，不可用时用内存 Map 兜底
+// 取可用的字幕存储：经统一持久化层探测，不可用时用内存 Map 兜底
 function defaultStorage(): CaptionStorage {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
-  if (
-    typeof globalThis !== 'undefined' &&
-    (globalThis as unknown as { localStorage?: Storage }).localStorage
-  ) {
-    return (globalThis as unknown as { localStorage: Storage }).localStorage!
-  }
+  const probed = getBrowserStorage()
+  if (probed) return probed
   return {
     // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
@@ -113,7 +110,7 @@ function sanitizeEntry(raw: unknown): CaptionEntry | null {
 /** 读出全部已导入字幕；损坏的存储返回空列表，不抛错。 */
 export function loadCaptionEntries(storage: CaptionStorage = defaultStorage()): CaptionEntry[] {
   try {
-    const raw = storage.getItem(CAPTION_STORE_KEY)
+    const raw = readRaw(CAPTION_STORE_KEY, storage)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -162,7 +159,7 @@ export function saveCaptionEntry(
   const entries = loadCaptionEntries(storage).filter(e => e.videoId !== video.id)
   entries.push(entry)
   try {
-    storage.setItem(CAPTION_STORE_KEY, JSON.stringify(entries))
+    writeRawOrThrow(CAPTION_STORE_KEY, JSON.stringify(entries), storage)
   } catch {
     return {
       ok: false,
@@ -218,7 +215,7 @@ export function deleteCaptionEntry(
 ): void {
   const entries = loadCaptionEntries(storage).filter(e => e.videoId !== videoId)
   try {
-    storage.setItem(CAPTION_STORE_KEY, JSON.stringify(entries))
+    writeRawOrThrow(CAPTION_STORE_KEY, JSON.stringify(entries), storage)
   } catch {
     return
   }

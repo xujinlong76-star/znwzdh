@@ -7,7 +7,7 @@
 
 /** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug） */
 export function resolveCategoryAliasRef(ref: string): string {
-  return CATEGORY_SLUG_ALIASES[ref] ?? ref
+  return (Object.hasOwn(CATEGORY_SLUG_ALIASES, ref) ? CATEGORY_SLUG_ALIASES[ref] : undefined) ?? ref
 }
 
 /**
@@ -19,6 +19,9 @@ export function resolveCategoryAliasRef(ref: string): string {
  */
 export const CATEGORY_SLUG_ALIASES: Record<string, string> = {
   duanju: 'short-drama',
+  // ai-chat 是策展数据里链出的旧名，权威注册表里对话助手的 slug 是
+  // chat-assistants（2026-12-12 手机端实测 /category/ai-chat 返回 404）。
+  'ai-chat': 'chat-assistants',
   'design-creative': 'design-and-creative',
   'productivity-office': 'office-productivity',
   'learning-and-research': 'learning-growth',

@@ -112,8 +112,13 @@ describe('卡片三形态 + 坞芯片渲染点', () => {
   })
 
   it('卡片 ⋯ 菜单拿到 siteId 与标题索引（绑定覆盖时报被顶掉的站名）', () => {
-    expect(card).toContain('siteId={item.id}')
-    expect(card).toContain('siteTitleById={siteTitleById}')
+    // 卡片分层（Wave 2 §2.2）：⋯ 菜单渲染迁到编辑层 site-card-edit-tier
+    //（标准/紧凑两处渲染点），守卫跟到新家；浏览层 navigation-card 仍把
+    // siteTitleById 透传进控制器，标题索引的来源链不断。
+    const editTier = overlaySource('src/components/site-card-edit-tier.tsx')
+    expect(editTier).toContain('siteId={item.id}')
+    expect(editTier).toContain('siteTitleById={siteTitleById}')
+    expect(card).toContain('siteTitleById,')
   })
 })
 

@@ -115,6 +115,8 @@ import {
   readVisitStats,
   type VisitStatsMap,
 } from '../offline-recent'
+import { onStorageChange, readRaw } from '@/lib/browser-storage'
+
 
 // 保持既有导入路径可用：所有从 '@/lib/modular/use-home-diy' 导入
 // DEFAULT_CONFIG / STORAGE_KEY / 存储函数 / 类型的调用方无需改动。
@@ -157,7 +159,7 @@ function favoriteItemToId(item: unknown): string | null {
  */
 export function readFavoriteIdsForAutoTune(): FavoriteIdsReadResult {
   if (typeof window === 'undefined') return { ids: [], corrupt: false }
-  const raw = localStorage.getItem(FAVORITES_STORAGE_KEY)
+  const raw = readRaw(FAVORITES_STORAGE_KEY)
   const { items, corrupt } = parseFavorites<unknown>(raw)
   if (corrupt) return { ids: [], corrupt: true }
   const ids: string[] = []
@@ -273,7 +275,7 @@ function bindVisitStatsOnce(): void {
     if (e.key === VISIT_COUNTS_KEY) refresh()
   }
   window.addEventListener(VISIT_COUNTS_UPDATED_EVENT, refresh)
-  window.addEventListener('storage', onStorage)
+  onStorageChange(onStorage)
 }
 
 /**
@@ -613,7 +615,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
     let visitStats: Record<string, { count: number }> = {}
     try {
       if (typeof window !== 'undefined') {
-        const rawVisits = localStorage.getItem('navhub_visit_counts_v1')
+        const rawVisits = readRaw('navhub_visit_counts_v1')
         if (rawVisits) visitStats = JSON.parse(rawVisits)
       }
     } catch {

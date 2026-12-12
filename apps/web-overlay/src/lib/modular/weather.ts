@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, writeRaw, writeRawOrThrow } from '../browser-storage'
 /**
  * 天气小卡的纯函数层（城市表 + 取值口径）。
  *
@@ -460,14 +461,14 @@ type WeatherCityStore = Pick<Storage, 'getItem' | 'setItem'>
 
 /**
  * 读天气城市偏好：无存储或解析失败返回 null。
- * @param store 存储对象，默认 window.localStorage
+ * @param store 存储对象，默认经统一持久化层探测
  * @returns 城市偏好或 null
  */
 export function readWeatherCityPreference(store?: WeatherCityStore): WeatherCityPreference | null {
   try {
-    const kv = store ?? (typeof window !== 'undefined' ? window.localStorage : null)
+    const kv = store ?? (typeof window !== 'undefined' ? getBrowserStorage() : null)
     if (!kv) return null
-    const raw = kv.getItem(WEATHER_CITY_STORAGE_KEY)
+    const raw = readRaw(WEATHER_CITY_STORAGE_KEY, kv)
     return raw ? normalizeWeatherCityPreference(JSON.parse(raw)) : null
   } catch {
     return null
@@ -477,14 +478,14 @@ export function readWeatherCityPreference(store?: WeatherCityStore): WeatherCity
 /**
  * 写天气城市偏好：写失败返回 false。
  * @param pref 城市偏好
- * @param store 存储对象，默认 window.localStorage
+ * @param store 存储对象，默认经统一持久化层探测
  * @returns 是否写成功
  */
 export function writeWeatherCityPreference(pref: WeatherCityPreference, store?: WeatherCityStore): boolean {
   try {
-    const kv = store ?? (typeof window !== 'undefined' ? window.localStorage : null)
+    const kv = store ?? (typeof window !== 'undefined' ? getBrowserStorage() : null)
     if (!kv) return false
-    kv.setItem(WEATHER_CITY_STORAGE_KEY, JSON.stringify(pref))
+    writeRawOrThrow(WEATHER_CITY_STORAGE_KEY, JSON.stringify(pref), kv)
     return true
   } catch {
     return false

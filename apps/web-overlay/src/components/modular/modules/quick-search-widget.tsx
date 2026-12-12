@@ -15,6 +15,8 @@ import {
   type CustomSearchEngine,
   type SearchEngine,
 } from '@/lib/quick-search-engines'
+import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * 快捷搜索小组件：多搜索引擎页签 + 自定义引擎，回车在新窗口打开搜索结果。
@@ -41,12 +43,12 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
 
   useEffect(() => {
     const storedCustom = parseCustomEngine(
-      window.localStorage.getItem(QUICK_SEARCH_CUSTOM_ENGINE_KEY),
+      readRaw(QUICK_SEARCH_CUSTOM_ENGINE_KEY),
     )
     setCustom(storedCustom)
     setSelectedEngine((prev) =>
       resolveSelectedEngineId({
-        stored: window.localStorage.getItem(QUICK_SEARCH_ENGINE_KEY),
+        stored: readRaw(QUICK_SEARCH_ENGINE_KEY),
         configured: prev,
         hasCustom: storedCustom !== null,
       }),
@@ -71,7 +73,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
   // 切换搜索引擎并把选择存本机
   const selectEngine = (id: string) => {
     setSelectedEngine(id)
-    window.localStorage.setItem(QUICK_SEARCH_ENGINE_KEY, id)
+    writeRaw(QUICK_SEARCH_ENGINE_KEY, id)
   }
 
   // 打开自定义引擎编辑器（回填已有名称与模板）
@@ -96,7 +98,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
       return
     }
     const next = { name, template: editorTemplate.trim() }
-    window.localStorage.setItem(QUICK_SEARCH_CUSTOM_ENGINE_KEY, JSON.stringify(next))
+    writeRaw(QUICK_SEARCH_CUSTOM_ENGINE_KEY, JSON.stringify(next))
     setCustom(next)
     selectEngine(CUSTOM_ENGINE_ID)
     setEditorOpen(false)
@@ -104,7 +106,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
 
   // 删除自定义引擎：当前正用它时切回默认引擎并关闭编辑器
   const deleteCustom = () => {
-    window.localStorage.removeItem(QUICK_SEARCH_CUSTOM_ENGINE_KEY)
+    removeRaw(QUICK_SEARCH_CUSTOM_ENGINE_KEY)
     setCustom(null)
     if (selectedEngine === CUSTOM_ENGINE_ID) selectEngine(defaultEngineKey)
     setEditorOpen(false)

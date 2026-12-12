@@ -107,6 +107,29 @@ export async function hubGet<T>(
   }
 }
 
+/**
+ * hubGet + 失败自动重试一次（首开可用，58q8 ①）。
+ *
+ * 冷缓存首访时中枢可能正冷启动/抖动（5xx、连接重置、瞬时超时），
+ * 单次尝试失败就降级会让用户首开看到「数据暂时不可用」并被迫手动重试，
+ * 且失败结果还会被上层 'use cache' 缓存到刷新窗口。重试一次把瞬时抖动
+ * 吸收在服务端；两次都失败才返回 null 走既有降级（重试有界，不放大
+ * 中枢压力：失败时多打一枪、间隔 retryDelayMs）。
+ * 只用于首开关键路径（/hot 榜单、/brief 取数），不改变 hubGet 本身
+ * 的语义——其余调用方（sitemap/metadata/admin）的失败口径不变。
+ */
+export async function hubGetWithRetry<T>(
+  path: string,
+  revalidate = 0,
+  timeoutMs = DEFAULT_READ_TIMEOUT_MS,
+  retryDelayMs = 250,
+): Promise<T | null> {
+  const first = await hubGet<T>(path, revalidate, timeoutMs)
+  if (first !== null) return first
+  if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
+  return hubGet<T>(path, revalidate, timeoutMs)
+}
+
 /** hubGetProbe 的三态结果：ok=取到数据；miss=API 确认不存在；failed=取数失败 */
 export type HubProbe<T> = { status: 'ok'; data: T } | { status: 'miss' } | { status: 'failed' }
 

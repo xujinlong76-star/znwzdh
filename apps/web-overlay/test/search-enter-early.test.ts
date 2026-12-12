@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索 Enter 早按兜底（2026-12-01，隔离栈真机复现）。
  *
@@ -60,7 +61,7 @@ function earlyEnterBranch(handler: string): string {
 }
 
 describe("搜索 Enter 早按兜底：实时值", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
   const handler = sliceFunction(src, "const onSearchKeyDown = useCallback");
 
   it("回车取词用输入框的实时 DOM 值，不只依赖 React state 的 query", () => {
@@ -78,7 +79,7 @@ describe("搜索 Enter 早按兜底：实时值", () => {
 });
 
 describe("搜索 Enter 早按兜底：门前分支", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
   const handler = sliceFunction(src, "const onSearchKeyDown = useCallback");
   const early = earlyEnterBranch(handler);
 
@@ -120,7 +121,7 @@ describe("搜索 Enter 早按兜底：门前分支", () => {
 });
 
 describe("搜索 Enter 早按兜底：已加载路径不变", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
   const handler = sliceFunction(src, "const onSearchKeyDown = useCallback");
 
   it("结果已就绪时回车仍打开高亮 / 首条结果（footer「Enter 打开」不变）", () => {

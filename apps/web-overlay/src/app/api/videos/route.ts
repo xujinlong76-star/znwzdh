@@ -9,6 +9,7 @@ import {
     type VideoCursor,
 } from '@/lib/video-pagination'
 import { mutateVideoLibrary } from '@/lib/video-library-store'
+import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { isVideoShrinkBlock } from '@/lib/video-write-guard'
 import { signCategory, signIcon } from '@/lib/media-proxy'
 import type { NavigationItem, NavigationCategory, NavigationData, NavigationSubItem } from '@/types/navigation'
@@ -239,7 +240,10 @@ export async function GET(request: Request) {
                 )
             }
             const signed = signCategory(target)
-            const projected = projectCardCategory(signed)
+            // totalCount 走可见口径同源补齐（58q8 ③）：投影白名单带 totalCount，
+            // 原始文档没有这个字段，不补的话客户端换上卡片数据后总数就漂移。
+            const counted = applyVideoTotalCounts({ navigationItems: [signed] }).navigationItems[0] as NavigationItem
+            const projected = projectCardCategory(counted)
             return NextResponse.json({ navigationItems: [projected] })
         }
 
@@ -259,14 +263,19 @@ export async function GET(request: Request) {
                 0,
             )
 
-        const totalItems = countItems(categories)
+        // 总数走可见口径（58q8 ③）：与 /videos SSR totalCount、客户端概览
+        // 同源；countItems 只数「本次实际返回条数」，不再冒充总数。
+        const totalItems = countVisibleVideos(categories)
 
         const searchQuery = (searchParams.get('q') || searchParams.get('search'))?.trim().toLowerCase()
         if (searchQuery) {
             const matches: NavigationSubItem[] = []
             for (const cat of categories) {
                 if (categoryId && cat.id !== categoryId) continue
+                // 搜索同样只认可见口径：停用分类/子分类/条目不进结果与总数
+                if (cat.enabled === false) continue
                 for (const it of cat.items || []) {
+                    if (it.enabled === false) continue
                     if (
                         it.title?.toLowerCase().includes(searchQuery) ||
                         it.description?.toLowerCase().includes(searchQuery) ||
@@ -276,7 +285,9 @@ export async function GET(request: Request) {
                     }
                 }
                 for (const sub of cat.subCategories || []) {
+                    if (sub.enabled === false) continue
                     for (const it of sub.items || []) {
+                        if (it.enabled === false) continue
                         if (
                             it.title?.toLowerCase().includes(searchQuery) ||
                             it.description?.toLowerCase().includes(searchQuery) ||
@@ -313,7 +324,12 @@ export async function GET(request: Request) {
 
         let selected = categoryId ? categories.filter(c => c.id === categoryId) : categories
         if (summary) selected = selected.map(summarizeCategory)
-        else if (compact) selected = selected.map(compactCategory)
+        else if (compact) {
+            // compact 喂公开客户端全量池：先按可见口径补 totalCount 再压紧，
+            // 客户端概览计数与 SSR 同源（58q8 ③）。summary 是管理端看板，
+            // 需要含停用的全量口径，不在此列。
+            selected = applyVideoTotalCounts({ navigationItems: selected }).navigationItems.map(compactCategory)
+        }
 
         let nextCursor: VideoCursor | null = null
         if (cursor && categoryId) {

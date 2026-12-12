@@ -78,6 +78,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ArrowRight, CheckCircle2, ChevronDown, Gift, RefreshCw, Settings2, User } from 'lucide-react'
+import { onStorageChange } from '@/lib/browser-storage'
 
 const RecentActivity = dynamic(
   () => import('@/components/user-center/dashboard/recent-activity').then((m) => m.RecentActivity),
@@ -206,10 +207,10 @@ function SettingsSummary({
       sync()
     }
     window.addEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, sync)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, sync)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [])
 
@@ -474,10 +475,10 @@ function GrowthBanner() {
     }
     refresh()
     window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
 

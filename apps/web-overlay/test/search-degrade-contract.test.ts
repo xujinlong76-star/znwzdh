@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索降级口径守卫（AI-2）。
  *
@@ -23,8 +24,11 @@ function repoRoot(): string {
 }
 
 const ROOT = repoRoot();
-const palette = readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette.tsx"), "utf8");
-const spotlight = readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8");
+const palette = (readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette.tsx"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-search-palette-controller.ts"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/components/search/search-palette-presentation.tsx"), "utf8"));
+const spotlight = (readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-spotlight-controller.ts"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-presentation.tsx"), "utf8"));
+// 2026-12-07 双面板合体后：渠道降级判定收敛到共享引擎，两壳只消费状态。
+const engine = readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-unified-omnibar.ts"), "utf8");
+const spotlightResults = readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-results.tsx"), "utf8");
 
 describe("searchChannelStatus：失败与语义回退是两件事", () => {
   it("degraded 兜底值 = 通道不可用，即使没有抛错", () => {
@@ -89,19 +93,22 @@ describe("searchChannelStatus：失败与语义回退是两件事", () => {
 
 describe("两个入口用同一份判断", () => {
   it("Spotlight 读响应体的 degraded，而不是只监听 catch", () => {
-    expect(spotlight).toMatch(/searchChannelStatus\(\{/);
-    expect(spotlight).toMatch(/sites: sitesRes/);
+    // 合体后判定在引擎：站点响应体（含 degraded 字段）进 searchChannelStatus，
+    // Spotlight 壳消费引擎给出的 sitesUnavailable。
+    expect(engine).toMatch(/searchChannelStatus\(\{ sites: res/);
+    expect(spotlight).toMatch(/sitesUnavailable/);
   });
 
   it("Spotlight 用 onDegraded 标记插件请求失败", () => {
-    expect(spotlight).toMatch(/searchPlugins\(\{ q: trimmed, limit: 3 \}, \(\) => \{/);
-    expect(spotlight).toMatch(/pluginsFailed: pluginSearchFailed/);
+    expect(engine).toMatch(/searchPlugins\(\s*\{ q, limit: pluginLimit \}/);
+    expect(engine).toMatch(/pluginsFailed: pluginRequestFailed/);
+    expect(spotlight).toMatch(/pluginLimit: 3/);
   });
 
   it("SearchPalette 同样经 onDegraded + 统一口径", () => {
-    expect(palette).toMatch(/searchPlugins\(\{ q, limit: 5 \}, \(\) => \{/);
-    expect(palette).toMatch(/searchChannelStatus\(\{/);
-    expect(palette).toMatch(/pluginsFailed: pluginRequestFailed/);
+    expect(palette).toMatch(/pluginLimit: 5/);
+    expect(engine).toMatch(/searchChannelStatus\(\{/);
+    expect(engine).toMatch(/pluginsFailed: pluginRequestFailed/);
   });
 
   it("零结果文案区分「插件通道不可用」，不再冒充『没有匹配』", () => {
@@ -111,7 +118,7 @@ describe("两个入口用同一份判断", () => {
 
   it("插件语义回退在结果区如实标注", () => {
     expect(palette).toMatch(/语义未就绪 · 关键词匹配/);
-    expect(spotlight).toMatch(/语义未就绪 · 关键词匹配/);
+    expect(spotlightResults).toMatch(/语义未就绪 · 关键词匹配/);
   });
 
   it("站点语义未就绪在 Spotlight 也外显（不再只由 SearchPalette 提示）", () => {

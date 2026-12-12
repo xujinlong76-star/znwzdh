@@ -15,6 +15,8 @@
  * 年龄惩罚线性：新站点有曝光机会，但不会仅凭新就压过高热站点。
  */
 
+import { siteDedupeKey } from "./types.ts";
+
 export interface TrendInput {
   /** 近 7 天点击次数 */
   visits7d: number
@@ -118,6 +120,43 @@ export function compareSitesByPopularityRank(a: PopularityRankSite, b: Popularit
 }
 
 /**
+ * 管理端手工序比较器（William 2026-12-09 定版：管理端按手工序读）。
+ *
+ * 键序：sort ASC → pin DESC → popularity DESC → trend DESC → visit DESC → id ASC。
+ *
+ * 与知名度比较器的取舍：手工序（sort，拖拽保存时按数组下标写入）是管理
+ * 员的显式编排，管理端读回必须逐位复现，否则拖完刷新就被知名度投影
+ * 盖掉、看似「没保存上」。sort 相同的站（从未被拖拽区分过的存量，如
+ * 非快照通道建站默认 sort=0）没有手工序可言，回落知名度链决胜——
+ * 「有手工序用手工序，无手工序回落知名度序」。
+ *
+ * pin 在手工序之后：pin 是前台展示的编辑意图，管理员手动拖动后以手工
+ * 序为准（前台 public 投影仍用知名度比较器，pin 优先不变）。
+ * 同为词典序，天然传递、全序，与知名度比较器同构。
+ */
+export function compareSitesByManualRank(a: PopularityRankSite, b: PopularityRankSite): number {
+  const num = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const sortA = num(a.sort);
+  const sortB = num(b.sort);
+  if (sortA !== sortB) return sortA - sortB;
+  const pinA = a.popularityPin ? 1 : 0;
+  const pinB = b.popularityPin ? 1 : 0;
+  if (pinA !== pinB) return pinB - pinA;
+  const popA = num(a.popularityScore);
+  const popB = num(b.popularityScore);
+  if (popA !== popB) return popB - popA;
+  const trendA = num(a.trendScore);
+  const trendB = num(b.trendScore);
+  if (trendA !== trendB) return trendB - trendA;
+  const visitA = num(a.visitCount);
+  const visitB = num(b.visitCount);
+  if (visitA !== visitB) return visitB - visitA;
+  const idA = a.id ?? "";
+  const idB = b.id ?? "";
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
+/**
  * 站点年龄（天）。
  *
  * 2026-11-08 修复：入参可能是「看起来像数字、其实是脏数据」的值——
@@ -135,4 +174,98 @@ export function ageInDays(createdAt: number, now: number = Date.now()): number {
   if (!Number.isFinite(created)) return 0;
   const days = (now - created) / 86_400_000;
   return Number.isFinite(days) ? Math.max(0, days) : 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * 榜单组装去重
+ * ------------------------------------------------------------------ */
+
+export interface RankedSiteLike {
+  id: string;
+  title: string;
+  url: string;
+}
+
+/** 标题归一化：小写、折叠空白、去首尾标点——「Devin」与「 devin 」同名 */
+function normalizeRankedTitle(title: string): string {
+  const lowered = String(title ?? "").toLowerCase();
+  // 线性逐码点扫描，不用正则替换：原 /^[\s\p{P}]+|[\s\p{P}]+$/ 对大量
+  // \t/标点重复串是多项式回溯（CodeQL js/polynomial-redos，PR #615 新
+  // 告警）；标题来自库内站点数据（不可控输入），逐码点判定保证 O(n)。
+  // 语义与原链式 replace 等价：折叠空白串为单个空格、去首尾空白、再剥
+  // 首尾的空白/标点码点。
+  const isSpace = (cp: string): boolean => /\s/u.test(cp);
+  const isStrip = (cp: string): boolean => /[\s\p{P}]/u.test(cp);
+  const collapsed: string[] = [];
+  let pendingSpace = false;
+  for (const cp of lowered) {
+    if (isSpace(cp)) {
+      pendingSpace = collapsed.length > 0;
+      continue;
+    }
+    if (pendingSpace) {
+      collapsed.push(" ");
+      pendingSpace = false;
+    }
+    collapsed.push(cp);
+  }
+  let start = 0;
+  let end = collapsed.length;
+  while (start < end) {
+    const cp = collapsed[start];
+    if (cp === undefined || !isStrip(cp)) break;
+    start++;
+  }
+  while (end > start) {
+    const cp = collapsed[end - 1];
+    if (cp === undefined || !isStrip(cp)) break;
+    end--;
+  }
+  return collapsed.slice(start, end).join("");
+}
+
+/** 主机归一化：小写、剥 www.；不可解析返回 ""（不参与同名判定） */
+function rankedHost(rawUrl: string): string {
+  try {
+    const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    const host = new URL(withScheme).hostname.toLowerCase();
+    return host.startsWith("www.") ? host.slice(4) : host;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 榜单组装去重：同一站点在榜单里只出现一次。
+ *
+ * 为什么组装层还要去重：入库守卫（siteDedupeKey 唯一键）挡的是新写入，
+ * 但存量表里仍有历史重复行——URL 变体（www/http/尾斜杠/跟踪参数，
+ * 规范化键相同）与同名同主机不同路径（如 codeium.com 与
+ * codeium.com/windsurf 都叫 Codeium，键不同）都会让同一站点在热度榜
+ * 出现两次。组装层按三重键合并：站点 id、规范化 URL 键
+ * （siteDedupeKey）、归一化标题+主机；只登记**保留行**的键，被合并
+ * 行的 URL 键不误伤后续真正的子页面条目（如定价页）。
+ *
+ * 入参须已按榜单序排好（热度降序/创建时间降序）：保留首次出现者，
+ * 即热度最高（或最新）的那一行，输出相对顺序不变。同名不同主机、
+ * 同主机不同标题都是不同站点，绝不误合并。
+ */
+export function dedupeRankedSites<T extends RankedSiteLike>(sites: readonly T[]): T[] {
+  const seenIds = new Set<string>();
+  const seenUrlKeys = new Set<string>();
+  const seenTitleHosts = new Set<string>();
+  const out: T[] = [];
+  for (const site of sites) {
+    const urlKey = siteDedupeKey(site.url);
+    const host = rankedHost(site.url);
+    const titleHost = host ? `${normalizeRankedTitle(site.title)}@${host}` : "";
+    if (seenIds.has(site.id)) continue;
+    if (urlKey && seenUrlKeys.has(urlKey)) continue;
+    if (titleHost && seenTitleHosts.has(titleHost)) continue;
+    seenIds.add(site.id);
+    if (urlKey) seenUrlKeys.add(urlKey);
+    if (titleHost) seenTitleHosts.add(titleHost);
+    out.push(site);
+  }
+  return out;
 }

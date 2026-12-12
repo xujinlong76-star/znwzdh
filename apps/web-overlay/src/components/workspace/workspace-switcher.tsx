@@ -12,6 +12,7 @@ import {
   ACTIVE_WORKSPACE_STORAGE_KEY,
   readActiveWorkspaceId,
 } from '@/lib/workspace-prefs'
+import { onStorageChange } from '@/lib/browser-storage'
 
 type MenuComponent = typeof import('./workspace-switcher-menu').WorkspaceSwitcherMenu
 
@@ -65,10 +66,10 @@ export function WorkspaceSwitcher() {
       if (e.key === ACTIVE_WORKSPACE_STORAGE_KEY) onActiveChange()
     }
     window.addEventListener(ACTIVE_WORKSPACE_CHANGED_EVENT, onActiveChange)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener(ACTIVE_WORKSPACE_CHANGED_EVENT, onActiveChange)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [syncFromStorage])
 

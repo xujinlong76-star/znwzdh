@@ -7,6 +7,7 @@
  * 由 server.ts 单体抽出（升级改造方案 P1-3）。
  */
 import type { AppContext } from "./context.ts";
+import { dbWriteGateSnapshot, WRITE_GATE_WAIT_BUCKETS_S } from "@navhub/store";
 import { snapshotCacheInfo } from "./storage.ts";
 import { cacheSnapshot, cachedSiteStats } from "./stats-cache.ts";
 import { setOutboundObserver } from "@navhub/ai";
@@ -570,6 +571,52 @@ async function cachedPendingByKind(ctx: AppContext): Promise<Map<string, number>
   }
 }
 
+/* ---------------- 运行时存储观测（后端升级 §6.3） ---------------- */
+
+/**
+ * system_states 行数与旧哈希未迁移账号数：两条 COUNT，5s 复用。
+ *
+ * 失败退回上次缓存（没有则 0），理由与预留 gauge 相同：哨兵读数坏了不该让
+ * /metrics 500 把存活探针一起带走；但「0」与「读不到」在抓取侧不可区分，
+ * 故同时导出 navhub_storage_counts_readable，读不到时为 0。
+ */
+let storageCountsCache: { at: number; systemStates: number; legacyHashAccounts: number; readable: boolean } | null = null;
+// 取存储哨兵读数：5 秒复用，失败返回上次缓存并标记不可读
+async function cachedStorageCounts(
+  ctx: AppContext,
+): Promise<{ systemStates: number; legacyHashAccounts: number; readable: boolean }> {
+  if (storageCountsCache && Date.now() - storageCountsCache.at < 5000) return storageCountsCache;
+  try {
+    const [systemStates, legacyHashAccounts] = await Promise.all([
+      ctx.repo.countSystemStates(),
+      ctx.repo.countLegacyHashAccounts(),
+    ]);
+    storageCountsCache = { at: Date.now(), systemStates, legacyHashAccounts, readable: true };
+  } catch {
+    storageCountsCache = {
+      at: Date.now(),
+      systemStates: storageCountsCache?.systemStates ?? 0,
+      legacyHashAccounts: storageCountsCache?.legacyHashAccounts ?? 0,
+      readable: false,
+    };
+  }
+  return storageCountsCache;
+}
+
+/**
+ * PG 连接池读数（§6.3）：pg.Pool 自带 totalCount/idleCount/waitingCount，
+ * 直接读属性零查询。Lite（sqlite）没有池，返回 null，渲染时整族省略——
+ * 「Lite 没有连接池」与「池读数为 0」必须能区分，故不导出假 0。
+ */
+export function pgPoolStats(ctx: AppContext): { total: number; idle: number; waiting: number } | null {
+  // ctx.db 缺失（格式测试的假 ctx 等）一律当作无池：/metrics 渲染永不因读数抛错
+  if (ctx.db?.dialect !== "pg") return null;
+  const pool = ctx.db.pg as { totalCount?: unknown; idleCount?: unknown; waitingCount?: unknown } | undefined;
+  if (!pool) return null;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return { total: num(pool.totalCount), idle: num(pool.idleCount), waiting: num(pool.waitingCount) };
+}
+
 /* ---------------- 出站请求观测（升级改造方案 P2） ---------------- */
 
 /**
@@ -956,6 +1003,56 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
     "navhub_job_queue_readable",
     "任务积压读数是否可读（0=这次抓取读不到，积压序列退回上次缓存或 0）",
     pendingByKindCache?.readable === false ? 0 : 1,
+  );
+
+  /* ---- 运行时存储观测（§6.3）：连接池 / 写闸门 / system_states / 旧哈希 ---- */
+
+  // PG 连接池：仅 PG 模式导出（Lite 无池，整族省略而非假 0）
+  const pool = pgPoolStats(ctx);
+  if (pool) {
+    metric("navhub_pg_pool_connections", "PG 连接池连接数（total=池内总数，idle=空闲，waiting=排队等连接的请求数；waiting 持续 >0 说明池已打满）", "gauge", [
+      `navhub_pg_pool_connections{state="total"} ${pool.total}`,
+      `navhub_pg_pool_connections{state="idle"} ${pool.idle}`,
+      `navhub_pg_pool_connections{state="waiting"} ${pool.waiting}`,
+    ]);
+  }
+
+  // 写闸门等待：直方图（含零等待直通，count 即写获取总次数）+ 当前排队 gauge。
+  // reindex / 8k 快照写入把普通写顶在闸门外时，sum/count 与 queued 会一起涨。
+  const gateWait = dbWriteGateSnapshot(ctx.db);
+  const gateLines: string[] = [];
+  let gateCumulative = 0;
+  for (let i = 0; i < gateWait.buckets.length; i++) {
+    gateCumulative += gateWait.buckets[i] ?? 0;
+    const le = i < WRITE_GATE_WAIT_BUCKETS_S.length ? String(WRITE_GATE_WAIT_BUCKETS_S[i]) : "+Inf";
+    gateLines.push(`navhub_db_write_gate_wait_seconds_bucket{le="${le}"} ${gateCumulative}`);
+  }
+  gateLines.push(`navhub_db_write_gate_wait_seconds_sum ${(gateWait.sumMs / 1000).toFixed(6)}`);
+  gateLines.push(`navhub_db_write_gate_wait_seconds_count ${gateWait.count}`);
+  metric(
+    "navhub_db_write_gate_wait_seconds",
+    "写操作在 DbAccessGate 排队等写锁的时长（秒；count 含零等待直通，除 sum 得平均等待）",
+    "histogram",
+    gateLines,
+  );
+  gauge("navhub_db_write_gate_queued", "此刻排队等待写锁的写请求数", gateWait.queued);
+
+  // 存储哨兵：system_states 防膨胀 + ADR-0012 旧哈希迁移进度
+  const storageCounts = await cachedStorageCounts(ctx);
+  gauge(
+    "navhub_system_states_rows",
+    "system_states 总行数（混装持久配置与日期窗口键；持续线性增长 = 某写入方漏了清扫）",
+    storageCounts.systemStates,
+  );
+  gauge(
+    "navhub_auth_legacy_hash_accounts",
+    "旧 scrypt 哈希尚未迁移的凭据账号数（ADR-0012：登录时透明升级，归零即迁移收官；90 天窗口内 >0 须预警）",
+    storageCounts.legacyHashAccounts,
+  );
+  gauge(
+    "navhub_storage_counts_readable",
+    "存储哨兵读数是否可读（0=这次抓取读不到，上面两条退回上次缓存或 0）",
+    storageCounts.readable ? 1 : 0,
   );
 
   /* 出站请求：升级方案 P2 的「我们主动访问别人」这一整面，之前完全没有读数 */

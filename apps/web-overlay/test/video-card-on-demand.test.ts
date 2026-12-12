@@ -209,9 +209,11 @@ describe('view=card 运行时契约', () => {
 describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
   it('先 signCategory 再 projectCardCategory，反序会静默破图', () => {
     expect(routeSource).toContain('signCategory(target)')
-    expect(routeSource).toContain('projectCardCategory(signed)')
+    // 58q8 ③：签名后先补 totalCount（applyVideoTotalCounts）再投影，
+    // 顺序纪律不变——签名仍在投影之前，计数只是中间一步。
+    expect(routeSource).toContain('projectCardCategory(counted)')
     const signAt = routeSource.indexOf('signCategory(target)')
-    const projectAt = routeSource.indexOf('projectCardCategory(signed)')
+    const projectAt = routeSource.indexOf('projectCardCategory(counted)')
     expect(signAt).toBeGreaterThan(-1)
     expect(projectAt).toBeGreaterThan(signAt)
   })
@@ -239,7 +241,9 @@ describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
   it('VideoContent 删除启动预取：无 requestIdleCallback，全量池只在 hasQuery 时拉', () => {
     expect(contentSource).not.toContain('requestIdleCallback')
     expect(contentSource).toContain("if (!hasQuery) return")
-    expect(contentSource).toContain("fetch('/api/videos?compact=1')")
+    // Wave 3 §6.3（PR #610）：全量池拉取接 AbortSignal（catalogSignal），
+    // 参数切换取消在途请求；断言按新调用形态改写（hasQuery 才拉的语义不变）。
+    expect(contentSource).toContain("fetch('/api/videos?compact=1', { signal: catalogSignal() })")
   })
 
   it('浏览按需：view=card 按 categoryId 取、同 id 在途去重、带 loading/error', () => {

@@ -1,3 +1,4 @@
+import { readRaw, writeRaw } from './browser-storage'
 /**
  * 无上限挂机陪伴体系：阶段划分、30 分钟陪伴盲盒与 16 大自动解锁趣味玩法。
  *
@@ -407,7 +408,7 @@ export function readIdleToysState(dayKey = ''): IdleToysState {
   const base = defaultIdleToysState(dayKey)
   if (typeof window === 'undefined') return base
   try {
-    const raw = window.localStorage.getItem(IDLE_TOYS_STORAGE_KEY)
+    const raw = readRaw(IDLE_TOYS_STORAGE_KEY)
     if (!raw) return base
     const parsed = JSON.parse(raw) as Partial<IdleToysState>
     if (!parsed || typeof parsed !== 'object') return base
@@ -432,7 +433,7 @@ export function readIdleToysState(dayKey = ''): IdleToysState {
 export function writeIdleToysState(next: IdleToysState): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(IDLE_TOYS_STORAGE_KEY, JSON.stringify(next))
+    writeRaw(IDLE_TOYS_STORAGE_KEY, JSON.stringify(next))
   } catch {
     // 忽略受限存储异常
   }

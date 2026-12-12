@@ -48,6 +48,5 @@ export default async function MePage() {
   // 概览接线（2026-11-30 接线线）：四态状态机与 OverviewPage 适配在
   // MeOverviewView 内——ready 时渲染 OverviewPage（自带壳层），其余三态
   // 回落到 AppUserCenterShell + MeView（原有四态 UI 原样保留）。
-  return <MeOverviewView initialOverview={overview} />
   return <MeOverviewView initialOverview={overview} initialAnonymous={sessionKnown && !identity} />
 }

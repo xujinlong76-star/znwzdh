@@ -11,7 +11,6 @@ import { useToast } from "@/registry/new-york/hooks/use-toast"
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
 import useSWR from 'swr'
 import { NavigationItem } from "@/types/navigation"
-import type { DropResult } from '@hello-pangea/dnd'
 import { Plus, AlertTriangle, Inbox } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/registry/new-york/ui/select"
 import { loadNavigationTree, saveNavigationTree } from "@/lib/navigation-client"
@@ -132,13 +131,9 @@ export default function NavigationPage() {
     }
   }
 
-  // 拖拽结束：先乐观更新本地顺序，服务端排序失败则回滚
-  const handleDragEnd = async (result: DropResult) => {
-    if (!result.destination) return
-
-    const sourceIndex = result.source.index
-    const destinationIndex = result.destination.index
-
+  // 拖拽松手：先乐观更新本地顺序，服务端排序失败则回滚
+  // （源/目标索引口径与 pangea 版一致：目标为移动后最终槽位）
+  const handleReorder = async (sourceIndex: number, destinationIndex: number, itemId: string) => {
     if (sourceIndex === destinationIndex) return
 
     // 创建一个新的数组副本
@@ -163,7 +158,7 @@ export default function NavigationPage() {
         body: JSON.stringify({
           sourceIndex,
           destinationIndex,
-          itemId: result.draggableId
+          itemId
         })
       })
 
@@ -284,7 +279,7 @@ export default function NavigationPage() {
         ) : (
           <NavigationList
             items={filteredItems}
-            onDragEnd={handleDragEnd}
+            onReorder={handleReorder}
             onUpdate={mutate}
             onMoveToTop={handleMoveToTop}
             onMoveToBottom={handleMoveToBottom}

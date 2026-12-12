@@ -9,6 +9,7 @@ import { loadDramaFeatured } from "@/lib/drama-featured";
 import { WatchlistAddButton } from "@/components/watchlist-add-button";
 import { DramaCalendarSection } from "@/components/drama-calendar-section";
 import { DramaRankingsSection } from "@/components/drama-rankings-section";
+import { DramaRetryButton } from "@/components/drama-retry-button";
 import { useDramaUnified } from "@/hooks/useDramaData";
 import { useDramaCheckStates } from "@/hooks/useDramaCheckStates";
 import { useWatchlist } from "@/hooks/useWatchlist";
@@ -653,9 +654,10 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
             正在加载热门剧…
           </p>
         ) : unified.kind === "failed" ? (
-          <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-            热门剧这次没加载出来，刷新页面再试；平台入口与榜单不受影响。
-          </p>
+          <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+            <p>热门剧这次没加载出来，点重试再拉一次；平台入口与榜单不受影响。</p>
+            <DramaRetryButton onRetry={unified.reload} />
+          </div>
         ) : nothingFound ? (
           <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
             {genre !== ""

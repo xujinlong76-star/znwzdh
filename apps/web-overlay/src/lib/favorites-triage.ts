@@ -1,3 +1,4 @@
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 24 小时待读分流：新收藏先过一道「决定期」，再进永久库。
  *
@@ -124,7 +125,7 @@ export function normalizeTriageSettings(raw?: unknown): TriageSettings {
 export function readTriageSettings(): TriageSettings {
   try {
     if (typeof window === 'undefined') return { ...DEFAULT_TRIAGE_SETTINGS }
-    const raw = window.localStorage.getItem(TRIAGE_SETTINGS_KEY)
+    const raw = readRaw(TRIAGE_SETTINGS_KEY)
     if (!raw) return { ...DEFAULT_TRIAGE_SETTINGS }
     return normalizeTriageSettings(JSON.parse(raw))
   } catch {
@@ -140,7 +141,7 @@ export function writeTriageSettings(patch: Partial<TriageSettings>): TriageSetti
   const next = normalizeTriageSettings({ ...readTriageSettings(), ...patch })
   try {
     if (typeof window === 'undefined') return next
-    window.localStorage.setItem(TRIAGE_SETTINGS_KEY, JSON.stringify(next))
+    writeRawOrThrow(TRIAGE_SETTINGS_KEY, JSON.stringify(next))
     window.dispatchEvent(new CustomEvent('navhub_triage_settings_changed', { detail: next }))
   } catch {
     return next

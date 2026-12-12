@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T06:12:35.807Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T06:33:49.802Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,14 +14,14 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 601 | 598 | 3 |
+| `apps/api` | 602 | 599 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9668 | 3107 | 6561 |
+| `apps/web-overlay` | 9669 | 3108 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 203 | 193 | 7 |
 | `e2e` | 73 | 64 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11884** | **5212** | **6671** |
+| **合计** | **11894** | **5220** | **6671** |
 
 ## `根级文件`
 
@@ -212,7 +212,7 @@
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 404 |
 | `apps/api/src/routes/audit.ts` | 100 |
-| `apps/api/src/routes/auth-better.ts` | 351 |
+| `apps/api/src/routes/auth-better.ts` | 365 |
 | `apps/api/src/routes/backup.ts` | 1172 |
 | `apps/api/src/routes/categories.ts` | 365 |
 | `apps/api/src/routes/collections.ts` | 251 |
@@ -368,6 +368,7 @@
 | `apps/api/test/auth-better-fastify.test.ts` | 125 |
 | `apps/api/test/auth-better-http.test.ts` | 210 |
 | `apps/api/test/auth-better-verify-bridge.test.ts` | 108 |
+| `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |
 | `apps/api/test/auth.test.ts` | 831 |
@@ -2537,9 +2538,9 @@
 | `apps/web-overlay/src/lib/arithmetic.ts` | 133 |
 | `apps/web-overlay/src/lib/ask-client.ts` | 314 |
 | `apps/web-overlay/src/lib/auth-client.ts` | 112 |
-| `apps/web-overlay/src/lib/auth-server-session.ts` | 88 |
+| `apps/web-overlay/src/lib/auth-server-session.ts` | 76 |
 | `apps/web-overlay/src/lib/auth.config.ts` | 302 |
-| `apps/web-overlay/src/lib/auth.ts` | 317 |
+| `apps/web-overlay/src/lib/auth.ts` | 308 |
 | `apps/web-overlay/src/lib/batch-keyboard.ts` | 163 |
 | `apps/web-overlay/src/lib/batch-operations.ts` | 189 |
 | `apps/web-overlay/src/lib/batch-pin-toast.ts` | 35 |
@@ -3018,7 +3019,7 @@
 | `apps/web-overlay/src/navsphere/content/site.json` | 15 |
 | `apps/web-overlay/src/navsphere/content/video-topics.json` | 1512 |
 | `apps/web-overlay/src/navsphere/content/videos.json` | 67469 |
-| `apps/web-overlay/src/proxy.ts` | 219 |
+| `apps/web-overlay/src/proxy.ts` | 208 |
 | `apps/web-overlay/src/registry/new-york/hooks/use-toast.ts` | 8 |
 | `apps/web-overlay/src/registry/new-york/ui/alert-dialog.tsx` | 141 |
 | `apps/web-overlay/src/registry/new-york/ui/alert.tsx` | 59 |
@@ -3075,6 +3076,7 @@
 | `apps/web-overlay/test/admin-nav.test.ts` | 117 |
 | `apps/web-overlay/test/admin-noindex-and-error-report.test.ts` | 58 |
 | `apps/web-overlay/test/admin-page-h1.test.ts` | 59 |
+| `apps/web-overlay/test/admin-singlehop.test.ts` | 57 |
 | `apps/web-overlay/test/admin-sortable-guard.test.ts` | 90 |
 | `apps/web-overlay/test/admin-tags.test.ts` | 55 |
 | `apps/web-overlay/test/admin-taxonomy-kinds.test.ts` | 47 |
@@ -3088,7 +3090,7 @@
 | `apps/web-overlay/test/ask-page.test.ts` | 204 |
 | `apps/web-overlay/test/audit-regressions.test.ts` | 118 |
 | `apps/web-overlay/test/auth-guard.test.ts` | 247 |
-| `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 114 |
+| `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 123 |
 | `apps/web-overlay/test/auth-route-forward.test.ts` | 253 |
 | `apps/web-overlay/test/auth-session-endpoint.test.ts` | 84 |
 | `apps/web-overlay/test/batch-keyboard.test.ts` | 534 |
@@ -3165,7 +3167,7 @@
 | `apps/web-overlay/test/cron-auth.test.ts` | 95 |
 | `apps/web-overlay/test/csp-nonce-jsonld.test.ts` | 95 |
 | `apps/web-overlay/test/csp-nonce-libs.test.ts` | 132 |
-| `apps/web-overlay/test/csp-nonce-proxy.test.ts` | 192 |
+| `apps/web-overlay/test/csp-nonce-proxy.test.ts` | 193 |
 | `apps/web-overlay/test/csp-policy.test.ts` | 143 |
 | `apps/web-overlay/test/csp-report.test.ts` | 181 |
 | `apps/web-overlay/test/csrf-protection.test.ts` | 217 |
@@ -4253,8 +4255,12 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
 | `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
@@ -4308,6 +4314,8 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
+| `docs/wiki/09-run-and-test.md` | 466 |
+| `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |

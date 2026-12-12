@@ -277,7 +277,7 @@ export function LocalDataManager() {
 
   /**
    * 一键清空离线数据：顺序固定为
-   *   clearOfflineCache() → clearOfflineVisits() → caches.delete('navhub-v6')
+   *   clearOfflineCache() → clearOfflineVisits() → caches.delete('navhub-v7')
    *   → 重新注册 Service Worker（见 lib/offline-shell.ts 的 clearOfflineShellData）。
    * 失败语义：任一步失败都不谎报成功——toast 按失败步骤如实说，
    * 成功的步骤照常刷新计数。

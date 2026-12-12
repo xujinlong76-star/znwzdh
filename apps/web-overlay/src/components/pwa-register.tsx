@@ -75,9 +75,12 @@ export function PwaRegister() {
 
     // 直接注册；不等 load 事件（见上方 BUG 教训）
     navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
+      // updateViaCache:'none' 绕过 HTTP 缓存查新 SW；否则部署后最长 24h
+      // 还可能拿旧 sw.js，旧壳/旧 chunk 与新 HTML 混杂。
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((reg) => {
         registration = reg
+        void reg.update().catch(() => { /* 更新检查失败不影响已注册 SW，下次访问再查 */ })
         if (disposed) {
           reg.removeEventListener('updatefound', onUpdateFound)
           return

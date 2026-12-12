@@ -12,6 +12,10 @@ import { jsonLdScript } from '@/lib/seo/json-ld'
  *
  * `origin` 为 null 时不渲染：拿不到 origin 就拼不出绝对 URL，
  * 而相对 URL 的 JSON-LD 是无效的，宁缺勿错。
+ *
+ * CSP 说明（§6.1）：application/ld+json 是数据块不是可执行脚本，
+ * script-src 不拦截它（隔离栈 enforce 实测核对），故不挂 nonce——
+ * 挂 nonce 须读 headers()，会把 /exam 等静态页拖成动态渲染。
  */
 export function JsonLd({ data }: { data: unknown }) {
   return (

@@ -12,6 +12,8 @@ import {
   shouldOfferInstall,
 } from "@/lib/install-prompt"
 import { isStandalonePwa } from "@/lib/platform"
+import { readRaw, readSessionRaw, removeRaw, writeRaw, writeSessionRaw } from '../lib/browser-storage'
+
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -41,14 +43,14 @@ export function InstallPrompt() {
   useEffect(() => {
     if (!isHomeRoute) return
     try {
-      const counted = sessionStorage.getItem("navhub:install-counted")
-      const visitsRaw = localStorage.getItem(INSTALL_VISIT_KEY)
+      const counted = readSessionRaw("navhub:install-counted")
+      const visitsRaw = readRaw(INSTALL_VISIT_KEY)
       const visits = counted ? parseVisitCount(visitsRaw) : bumpVisitCount(visitsRaw)
       if (!counted) {
-        localStorage.setItem(INSTALL_VISIT_KEY, String(visits))
-        sessionStorage.setItem("navhub:install-counted", "1")
+        writeRaw(INSTALL_VISIT_KEY, String(visits))
+        writeSessionRaw("navhub:install-counted", "1")
       }
-      const dismissedUntil = Number(localStorage.getItem(INSTALL_DISMISS_KEY) ?? 0)
+      const dismissedUntil = Number(readRaw(INSTALL_DISMISS_KEY) ?? 0)
       // 统一走 lib/platform 的 isStandalonePwa：它同时认 standalone、fullscreen 与 iOS navigator.standalone。
       // 此前这里内联只判 "(display-mode: standalone)"，漏掉 fullscreen ——
       // 「装到主屏后以全屏方式打开」会被误判成未安装，反复弹出安装横幅。
@@ -75,7 +77,7 @@ export function InstallPrompt() {
         setVisible(false)
         setDeferred(null)
         window.__navhubInstallPrompt = undefined
-        localStorage.removeItem(INSTALL_VISIT_KEY)
+        removeRaw(INSTALL_VISIT_KEY)
       }
       window.addEventListener("beforeinstallprompt", onPrompt)
       window.addEventListener("appinstalled", onInstalled)
@@ -96,9 +98,9 @@ export function InstallPrompt() {
     const choice = await deferred.userChoice
     try {
       if (choice.outcome === "accepted") {
-        localStorage.removeItem(INSTALL_VISIT_KEY)
+        removeRaw(INSTALL_VISIT_KEY)
       } else {
-        localStorage.setItem(INSTALL_DISMISS_KEY, String(installDismissedUntil(Date.now())))
+        writeRaw(INSTALL_DISMISS_KEY, String(installDismissedUntil(Date.now())))
       }
     } catch {
       // 存储访问受限时不影响提示隐藏
@@ -110,7 +112,7 @@ export function InstallPrompt() {
   // 稍后提醒：记一次忽略期限并隐藏横幅
   const later = () => {
     try {
-      localStorage.setItem(INSTALL_DISMISS_KEY, String(installDismissedUntil(Date.now())))
+      writeRaw(INSTALL_DISMISS_KEY, String(installDismissedUntil(Date.now())))
     } catch {
       // 存储访问受限时不影响提示隐藏
     }

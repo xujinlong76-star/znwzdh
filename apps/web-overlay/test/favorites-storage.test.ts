@@ -123,8 +123,9 @@ describe("接线守则：读不出来就拒绝写入，并且要让用户知道"
       hook.indexOf("const isFavorite = useCallback"),
     );
     expect(body).toContain("{ backedUp: boolean }");
-    // 写完立刻读回来比对：setItem 静默失败时不能宣称已留档
-    expect(body).toMatch(/window\.localStorage\.getItem\(backupKey\) === raw/);
+    // 写完立刻读回来比对：写静默失败时不能宣称已留档
+    // （§4.2 收敛后回读走统一层 readRaw，断言按新行为改写，意图不变）
+    expect(body).toMatch(/readRaw\(backupKey\) === raw/);
     expect(body).not.toContain("console.warn");
 
     const page = read("src/app/favorites/page.tsx");
@@ -156,7 +157,8 @@ describe("接线守则：读不出来就拒绝写入，并且要让用户知道"
         reason: "description: storageBlocked",
       },
       {
-        rel: "src/components/search-palette.tsx",
+        // OmniBar 拆分后：搜索面板的收藏写入入口在呈现层（检查在 toggle 之前）。
+        rel: "src/components/search/search-palette-presentation.tsx",
         check: "favorites.storageBlocked",
         writes: ["favorites.toggle("],
         reason: "description: favorites.storageBlocked",

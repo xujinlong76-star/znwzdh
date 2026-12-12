@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
 import { useState, useEffect, Suspense } from 'react'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { useCurrentYear } from '@/lib/use-current-year'
 import Link from 'next/link'
 import {
   Card,
@@ -19,11 +20,13 @@ import {
 } from "@/components/ui/card"
 import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
+import { signinGithubPresentation } from '@/lib/signin-github-presentation'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { validateSignInForm } from '@/lib/auth-form-validation'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
-  const currentYear = useSiteViewModel()?.currentYear
+  const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -74,6 +77,12 @@ function SignInContent() {
   const handleCredentialsSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    // 空字段先在本地拦下并明说缺什么（见 lib/auth-form-validation）。
+    const validationError = validateSignInForm(username, password)
+    if (validationError) {
+      setErrorMessage(validationError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await signInWithPassword({
@@ -86,6 +95,14 @@ function SignInContent() {
         // 骨架随即接管等待态；硬导航会整文档卸载、白屏等 layout 的两次 await。
         router.push(callbackUrl)
         router.refresh()
+        // 兜底：软导航在服务端慢时可能长时间不落地（登录已成功却停在
+        // 「验证凭证中...」）。8s 后仍在登录页则硬跳转——会话 cookie 已
+        // 落地，整文档导航必然能进目标页。
+        window.setTimeout(() => {
+          if (window.location.pathname.startsWith('/auth/signin')) {
+            window.location.assign(callbackUrl)
+          }
+        }, 8000)
         return
       }
       // 失败（含「什么都没返回」）一律给出一句可行动的说明 —— 绝不静默收场：
@@ -118,11 +135,11 @@ function SignInContent() {
     }
   }
 
-  const hasGithub = availableProviders.includes('github')
+  const { hasGithub, brandCopy, tabsGridClass } = signinGithubPresentation(availableProviders)
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
-      <h1 className="sr-only">登录管理后台</h1>
+      <h1 className="sr-only">登录山羊胡</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
@@ -148,13 +165,13 @@ function SignInContent() {
         <div className="relative z-20 my-auto max-w-md space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/20 border border-primary/30 text-primary text-xs font-medium">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>安全管理控制台</span>
+            <span>账号安全登录</span>
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">
-            统一导航架构与中枢管理
+            收藏、同步与个性化推荐
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            支持基于密码凭证、API Token 以及 GitHub 账号的统一多模态身份认证，保障站点配置、数据审计与资产运维安全。
+            {brandCopy}
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
@@ -181,17 +198,17 @@ function SignInContent() {
                 className="object-cover w-full h-full"
               />
             </div>
-            <span className="text-xl font-bold tracking-tight">山羊胡管理后台</span>
+            <span className="text-xl font-bold tracking-tight">山羊胡</span>
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
               {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，登录页此前无 h1 */}
               <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">
-                登录管理后台
+                登录山羊胡
               </h1>
               <CardDescription className="text-center text-xs sm:text-sm">
-                请验证管理员凭证以访问系统控制台
+                输入账号和密码继续
               </CardDescription>
             </CardHeader>
 
@@ -211,15 +228,19 @@ function SignInContent() {
               )}
 
               <Tabs defaultValue="credentials" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 mb-4">
+                {/* GitHub 入口只在 providers 探针确认已配置时出现：
+                    未配置时整页不展示 GitHub 标签，也不向用户暴露内部配置细节。 */}
+                <TabsList className={`grid w-full ${tabsGridClass} mb-4`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
-                    管理员密码
+                    账号密码
                   </TabsTrigger>
-                  <TabsTrigger value="github" className="min-h-11 text-xs">
-                    <Icons.github className="w-3.5 h-3.5 mr-1.5" />
-                    GitHub 账号
-                  </TabsTrigger>
+                  {hasGithub && (
+                    <TabsTrigger value="github" className="min-h-11 text-xs">
+                      <Icons.github className="w-3.5 h-3.5 mr-1.5" />
+                      GitHub 账号
+                    </TabsTrigger>
+                  )}
                 </TabsList>
 
                 {/* 密码/Token 登录面板 */}
@@ -228,12 +249,14 @@ function SignInContent() {
                     <div className="space-y-1.5">
                       <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        管理身份
+                        邮箱
                       </Label>
                       <Input
                         id="username"
-                        type="text"
-                        placeholder="admin"
+                        type="email"
+                        placeholder="输入注册邮箱"
+                        required
+                        autoComplete="email"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={isLoading}
@@ -245,16 +268,18 @@ function SignInContent() {
                       <div className="flex items-center justify-between">
                         <Label htmlFor="password" className="text-xs font-medium flex items-center gap-1.5">
                           <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                          密码或 Token
+                          密码
                         </Label>
                         <span className="text-[11px] text-muted-foreground">
-                          支持管理密码 / API Token
+                          管理员账号同样在此登录
                         </span>
                       </div>
                       <Input
                         id="password"
                         type="password"
-                        placeholder="输入管理口令"
+                        placeholder="输入密码"
+                        required
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading}
@@ -283,12 +308,12 @@ function SignInContent() {
 
                 </TabsContent>
 
-                {/* GitHub OAuth 面板 */}
-                <TabsContent value="github" className="space-y-3 mt-0">
-                  {hasGithub ? (
+                {/* GitHub OAuth 面板：未配置时不渲染（入口已在上方一并隐藏） */}
+                {hasGithub && (
+                  <TabsContent value="github" className="space-y-3 mt-0">
                     <div className="space-y-3">
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        使用经系统授权的 GitHub 账号快速登录，登录后将校验是否命中管理员白名单。
+                        使用 GitHub 账号快速登录。管理员权限会在进入后台时按白名单校验。
                       </p>
                       <Button
                         onClick={handleGithubSignIn}
@@ -308,18 +333,8 @@ function SignInContent() {
                         )}
                       </Button>
                     </div>
-                  ) : (
-                    <div className="space-y-3 p-3.5 rounded-lg bg-muted/40 border border-border/70 text-xs">
-                      <div className="flex items-center gap-2 font-medium text-foreground">
-                        <AlertCircle className="w-4 h-4 text-amber-500" />
-                        <span>未配置 GitHub OAuth</span>
-                      </div>
-                      <p className="text-muted-foreground leading-relaxed">
-                        当前环境未配置 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_ID</code> 与 <code className="text-xs bg-muted px-1 py-0.5 rounded">GITHUB_CLIENT_SECRET</code>，请切换至「管理员密码」标签登录。
-                      </p>
-                    </div>
-                  )}
-                </TabsContent>
+                  </TabsContent>
+                )}
               </Tabs>
             </CardContent>
 

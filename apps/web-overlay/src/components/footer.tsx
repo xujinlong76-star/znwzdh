@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useCurrentYear } from '@/lib/use-current-year'
 import { useSiteViewModel } from '@/components/site-view-context'
 import type { SiteConfig } from '@/types/site'
 
@@ -20,7 +21,10 @@ export function Footer({ siteInfo }: FooterProps) {
   // 版权年份同样走站点视图（服务端 'use cache' 算好）：客户端渲染期读
   // new Date() 在 Cache Components 预渲染会被判 unstable value。
   const site = useSiteViewModel()
-  const currentYear = site?.currentYear
+  // 年份以访客本机年份为准：服务端 'use cache' 年份在跨年/旧构建缓存下
+  // 会滞留旧年（58q8 巡检实测 ©2025）。SSR 先用站点视图年份占位，
+  // 挂载后校正为本机年份，suppressHydrationWarning 已在渲染处声明。
+  const currentYear = useCurrentYear(site?.currentYear)
   const title = site?.brand || siteInfo?.basic?.title || '山羊胡'
   const footerText = site?.footerText
   const icp = site?.icp
@@ -63,6 +67,11 @@ export function Footer({ siteInfo }: FooterProps) {
             <li><Link href="/videos" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频资源墙</Link></li>
             <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
             <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
+          </ul>
+          <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
+            <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
+            <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
+            <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>
           </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：

@@ -45,7 +45,6 @@
     "apps/web/test/home-ui-guard.test.ts::DEFAULT_QUICKLINK_ENTRIES::src/components/search-palette.tsx",
     "apps/web/test/home-ui-guard.test.ts::className=::src/styles/globals.css",
     "apps/web/test/import-wizard-guard.test.ts::alreadyExisted::../src/lib/import-dedup-report.ts",
-    "apps/web/test/lazy-dnd-guard.test.ts::resolveAlias::./src/lib/lazy-dnd.tsx",
     "apps/web/test/link-pack.test.ts::importJson::src/lib/link-pack.ts",
     "apps/web/test/link-pack.test.ts::min-h-11::src/styles/globals.css",
     "apps/web/test/link-pack.test.ts::min-h-11::src/styles/globals.css",

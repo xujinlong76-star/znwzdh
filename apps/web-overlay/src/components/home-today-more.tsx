@@ -15,6 +15,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { readRaw, writeRaw } from '../lib/browser-storage'
+
 
 /** 折叠开关的本机存储键：只记开/关（'1' / '0'）。 */
 export const HOME_TODAY_MORE_STORAGE_KEY = 'navhub.home.todayMoreOpen.v1'
@@ -31,7 +33,7 @@ export function HomeTodayMore({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      setOpen(window.localStorage.getItem(HOME_TODAY_MORE_STORAGE_KEY) === '1')
+      setOpen(readRaw(HOME_TODAY_MORE_STORAGE_KEY) === '1')
     } catch {
       // 存储不可用时保持默认收起，不抛。
     }
@@ -42,7 +44,7 @@ export function HomeTodayMore({ children }: { children: ReactNode }) {
     const next = !open
     setOpen(next)
     try {
-      window.localStorage.setItem(HOME_TODAY_MORE_STORAGE_KEY, next ? '1' : '0')
+      writeRaw(HOME_TODAY_MORE_STORAGE_KEY, next ? '1' : '0')
     } catch {
       // 存不下就只关这一次渲染，不抛。
     }

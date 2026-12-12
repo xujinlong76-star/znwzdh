@@ -333,7 +333,6 @@ HEAD /api/me/scene-favorites
 GET /api/scenes/g/{id}
 HEAD /api/scenes/g/{id}
 
-GET /api/admin/maintenance/backups
 HEAD /api/admin/maintenance/backups
 HEAD /api/scenes/submissions/mine
 HEAD /api/sites/{id}/decision

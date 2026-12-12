@@ -29,6 +29,8 @@ import {
   type CustomCategory,
 } from './home-diy-storage'
 import { publishSharedLayoutSync } from './use-home-diy-grid'
+import { readRaw, writeRaw, writeRawOrThrow } from '../browser-storage'
+
 
 interface DeclarativeLayoutPackMeta {
   id: string
@@ -601,7 +603,7 @@ export function applyLayoutPackAppendMerge(
 export function loadLocalLayoutPacks(): DeclarativeLayoutPackV2[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(LOCAL_LAYOUT_PACKS_STORAGE_KEY)
+    const raw = readRaw(LOCAL_LAYOUT_PACKS_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -626,7 +628,7 @@ export function saveLocalLayoutPack(pack: DeclarativeLayoutPackV2): { ok: boolea
   const current = loadLocalLayoutPacks().filter((p) => p.meta.id !== pack.meta.id)
   const next = [pack, ...current].slice(0, MAX_LOCAL_LAYOUT_PACKS)
   try {
-    window.localStorage.setItem(LOCAL_LAYOUT_PACKS_STORAGE_KEY, JSON.stringify(next))
+    writeRawOrThrow(LOCAL_LAYOUT_PACKS_STORAGE_KEY, JSON.stringify(next))
     window.dispatchEvent(new CustomEvent(LOCAL_LAYOUT_PACKS_UPDATED_EVENT))
     return { ok: true, packs: next }
   } catch {
@@ -643,7 +645,7 @@ export function deleteLocalLayoutPack(packId: string): DeclarativeLayoutPackV2[]
   if (typeof window === 'undefined') return []
   const next = loadLocalLayoutPacks().filter((p) => p.meta.id !== packId)
   try {
-    window.localStorage.setItem(LOCAL_LAYOUT_PACKS_STORAGE_KEY, JSON.stringify(next))
+    writeRaw(LOCAL_LAYOUT_PACKS_STORAGE_KEY, JSON.stringify(next))
     window.dispatchEvent(new CustomEvent(LOCAL_LAYOUT_PACKS_UPDATED_EVENT))
   } catch {
     // 忽略存储写失败

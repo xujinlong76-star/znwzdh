@@ -19,6 +19,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { toPgSql } from "./repository/dialect.ts";
 import type { DbRow, Dialect, PgRunner, SqliteRunner } from "./driver.ts";
 import { JOBS_DEDUPE_COLUMN_ALTER, JOBS_INDEX_STATEMENTS } from "./migrations/jobs-indexes.ts";
+import { pluginTapsCreateStatements } from "./migrations/plugin-taps.ts";
 
 /**
  * 迁移函数实际需要的 PG 句柄面：连接池与独占 client 都满足
@@ -217,6 +218,10 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 收藏同步换代（M1）：软删墓碑。硬删会让「删除」事件在增量同步里
   // 无处表达——客户端按 updated_at 拉增量时看不见任何痕迹，于是删除永不传播。
   { table: "favorites", column: "deleted_at", sqlite: "INTEGER", pg: "BIGINT" },
+  // Quicklinks 跨设备同步：快捷前缀 + 模板 URL 成对列（同有或同无，
+  // 契约见 @navhub/core validateQuicklinkPair）；存量行双 NULL = 无 quicklink。
+  { table: "favorites", column: "quick_prefix", sqlite: "TEXT", pg: "TEXT" },
+  { table: "favorites", column: "template_url", sqlite: "TEXT", pg: "TEXT" },
   { table: "user_settings", column: "preferences_json", sqlite: "TEXT NOT NULL DEFAULT '{}'", pg: "TEXT NOT NULL DEFAULT '{}'" },
   // 成本核算（2026-10-30）：调用时的按模型单价快照。
   // 可空是语义的一部分：老行 / 未配置单价的调用 = 成本未知，禁止回填成 0
@@ -940,6 +945,10 @@ export async function migrateSitesPatrolIndex(db: MigrationDb): Promise<void> {
   await execSql(db, SITES_PATROL_INDEX_DDL);
 }
 
+// 采集 host 串行索引迁移已移入 migrations/crawl-tasks-indexes.ts（棘轮 delta 归零）；
+// 此处再导出保持 @navhub/store 公开面不变。
+export { migrateCrawlTasksRunningHostIndex } from "./migrations/crawl-tasks-indexes.ts";
+
 /**
  * sub_category_id 索引（2026-11-27 性能审计 P0-3）。
  * dashboard 分类分布与插件占用检查的 OR 谓词 (category_id=? OR sub_category_id=?)
@@ -1212,6 +1221,7 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     db.dialect === "pg"
       ? "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)"
       : "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)",
+    ...pluginTapsCreateStatements(db.dialect),
   ];
   for (const sqlText of statements) {
     // 所有 schema 语句都是关键迁移；失败必须中止并由外层事务整体回滚，

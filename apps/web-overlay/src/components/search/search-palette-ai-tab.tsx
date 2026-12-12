@@ -23,7 +23,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core';
 import {
   SCENE_PAGE_SIZE,
   loadSceneUsage,

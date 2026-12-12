@@ -30,11 +30,7 @@ import { useMeOverview } from '@/hooks/use-me-overview'
 import { getAnonId } from '@/lib/identity'
 import { saveSettingsPatchLocal, saveSettingsPatchToCloud, shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 import type { MeOverview } from '@/lib/me-types'
-import {
-  clearProfileSignals,
-  fetchProfileExplain,
-  type HubProfileExplain,
-} from '@/lib/navhub-api'
+import { clearProfileSignals, fetchProfileExplain, type HubProfileExplain } from '@/lib/navhub-api/history'
 import {
   normalizeUserSettings,
   readLocalUserSettings,
@@ -74,6 +70,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ArrowRight, CheckCircle2, ChevronDown, RefreshCw, Settings2, User } from 'lucide-react'
+import { onStorageChange } from '@/lib/browser-storage'
 
 const RecentActivity = dynamic(
   () => import('@/components/user-center/dashboard/recent-activity').then((m) => m.RecentActivity),
@@ -202,10 +199,10 @@ function SettingsSummary({
       sync()
     }
     window.addEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, sync)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, sync)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [])
 

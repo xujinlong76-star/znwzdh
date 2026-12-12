@@ -30,6 +30,7 @@ import type { MeOverview } from '@/lib/me-types'
 import { shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings } from '@/lib/user-settings'
 import { readSearchAiMode } from '@/lib/search-ai-mode'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface SecurityExtras {
   activeDevices: number
@@ -133,10 +134,10 @@ export function MeOverviewView({
       setAiSearch(readSearchAiMode())
     }
     refresh()
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     window.addEventListener('navhub_workbench_updated', refresh)
     return () => {
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
       window.removeEventListener('navhub_workbench_updated', refresh)
     }
   }, [])

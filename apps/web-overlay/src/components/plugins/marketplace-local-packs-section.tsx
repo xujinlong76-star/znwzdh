@@ -12,6 +12,7 @@ import {
   type DeclarativeLayoutPackV2,
 } from '@/lib/modular/declarative-layout-pack'
 import { getHomeDiySnapshot } from '@/lib/modular/home-diy-storage'
+import { onStorageChange } from '@/lib/browser-storage'
 
 /**
  * 插件市场「我的创作 · 本地布局插件包」懒加载分区：
@@ -26,10 +27,10 @@ export function MarketplaceLocalPacksSection() {
     const syncLocal = () => setLocalLayoutPacks(loadLocalLayoutPacks())
     syncLocal()
     window.addEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, syncLocal)
-    window.addEventListener('storage', syncLocal)
+    const offStorageChange = onStorageChange(syncLocal)
     return () => {
       window.removeEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, syncLocal)
-      window.removeEventListener('storage', syncLocal)
+      offStorageChange()
     }
   }, [])
 

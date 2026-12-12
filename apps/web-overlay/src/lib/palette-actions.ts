@@ -393,7 +393,7 @@ export const ZERO_RTT_TOOLS: readonly PaletteToolEntry[] = [
     label: 'Curl 转 Fetch',
     description: '填入示例命令，即时生成 Fetch 代码',
     keywords: 'Curl 转 Fetch 请求 代码 curl fetch 工具',
-    sampleQuery: 'curl -X POST https://api.navhub.local/v1/search -d "{\\"q\\":\\"ai\\"}"',
+    sampleQuery: 'curl "https://58q8.com/api/search?q=ai"',
     types: ['curl_to_fetch'],
   },
   {
@@ -620,4 +620,23 @@ export function buildPaletteNavItems(groups: PaletteNavGroups): PaletteNavEntry[
     for (const id of groups.pluginIds) entries.push({ id, kind: 'plugin' })
   }
   return entries
+}
+
+/**
+ * 回车默认目标下标（纯函数，可单测）：有高亮时就是高亮行；无高亮时取
+ * 第一条「结果」行——建议行是用来采纳改词的，操作行（长辈模式/主题/
+ * 密度/添加站点）是改状态的动作且靠模糊匹配命中、排在站点结果之前，
+ * 两者都不能当默认回车目标（2026-12-12 手机端实测：搜「AI」无高亮
+ * 回车直接误开长辈模式）。只有建议/操作行时返回 -1，调用方回车进
+ * 搜索结果页，不执行任何操作。
+ * @param navItems 键盘可导航项（buildPaletteNavItems 的顺序）
+ * @param activeIndex 当前高亮下标，-1 表示无高亮
+ * @returns 目标下标；-1 表示无合格目标
+ */
+export function resolvePaletteEnterTarget(
+  navItems: readonly PaletteNavEntry[],
+  activeIndex: number,
+): number {
+  if (activeIndex >= 0) return activeIndex
+  return navItems.findIndex((item) => item.kind !== 'suggestion' && item.kind !== 'action')
 }

@@ -43,6 +43,9 @@ export const MeOverviewResponse = z.looseObject({
       email: z.string().nullable(),
       avatar: z.string().nullable(),
       source: z.string(),
+      // 角色供 /me 展示「管理员」标识（2026-12-11：管理员登录后 /me 看不到
+      // 自己的管理员身份）；缺省按 user 处理，老中枢不带此字段也不破契约。
+      role: z.string().optional(),
     })
     .nullable(),
   counts: z.object({

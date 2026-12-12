@@ -24,7 +24,8 @@ const AiPluginStudioModal = dynamic(
   () => import('@/components/plugins/ai-plugin-studio-modal').then((m) => m.AiPluginStudioModal),
   { ssr: false }
 )
-import { validatePlugin, publishPlugin, submitPluginVersion, fetchPluginDetail, checkPluginUrls, fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
+import { validatePlugin, publishPlugin, submitPluginVersion, fetchPluginDetail, fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { checkPluginUrls } from '@/lib/navhub-api/governance';
 import { PLUGIN_MANIFEST_VERSION, type PluginKind } from '@/lib/plugins/plugin-manifest'
 import { bundlePayloadJson, filterBundleCandidates, mergeBundleCandidates, parseBundleSelection, toggleBundleMember, type BundleCandidate, type BundleMemberKind } from '@/lib/plugins/bundle-builder'
 import { Badge } from '@/components/ui/badge'
@@ -203,7 +204,7 @@ export default function PluginPublishPage() {
             sites: [
               {
                 title: '山羊胡',
-                url: 'https://navhub.local',
+                url: 'https://58q8.com',
                 description: '现代极客私有化导航中枢',
                 category: '常用工具',
                 tags: ['开源', '自托管'],

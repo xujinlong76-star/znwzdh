@@ -55,10 +55,7 @@ const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
 let BASELINE = [
   "apps/web-overlay/src/components/quick-access-tray.tsx",
   "apps/web-overlay/src/components/ui/search-input.tsx",
-  "apps/web-overlay/src/lib/lazy-dnd.tsx",
   "apps/web-overlay/src/lib/session.ts",
-  "apps/web-overlay/src/lib/p2p-stream-loader.ts",
-  "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts",
   // 2026-12-11：video-opaque-sandbox 的两个 src 引用者（video-code-sandbox-runtime、
   // video-live-test-runner）随 D3 实验库删除，本库是生产代码沙盒的不透明源执行层
   // （video-code-sandbox.tsx 的执行契约），守卫测试直接 import 并断言隔离/验源
@@ -81,8 +78,19 @@ let BASELINE = [
   // favorite-sync-dot、favorites-sync-badge、favorites-sync-adapter）已于 2026-11-28
   // 由 fad1140a 恢复 favorites 页接线，U-473 核实后移出 BASELINE（见文件头注释）。
   // 该批剩余两项（guangdong-zikao-signup-card、guokao-checklist-return-card）
-  // 已于 2026-12-11 随考试专区删除一并移除，基线条目同步删除。
-  // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
+  // 已于 2026-12-11 随考试专区删除一并移除，基线条目同步删除。  // --- 2026-12-10 深扫轮二登记（逐项 recon 结论见 BASELINE_NOTES）---
+  // 同轮已删除的真死组件（growth-heatmap / growth-tasks / admin/user-nav，
+  // 均被现行实现取代且零引用）不进基线；apps/api/src/vision.ts 同轮删除，
+  // api 侧扫描自本轮起纳入本门禁（见文件末尾 API 段）。
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
+  "apps/web-overlay/src/app/components/theme-provider.tsx",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
+  "apps/web-overlay/src/lib/import-pipeline-state.ts",
+  "apps/web-overlay/src/components/news/news-stream.tsx",
+  "apps/web-overlay/src/components/news/news-tab-strip.tsx",
+  // --- 2026-12-12 合并登记（#598 子模块拆分后 barrel 仅测试面引用，结论见 BASELINE_NOTES）---
+  "apps/web-overlay/src/lib/navhub-api.ts",  // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
   // --- 2026-12-11 无用功能删除批后登记（理由见 BASELINE_NOTES）---
   // 删除批清掉若干引用方后，以下 6 项变为 0 引用候选；逐项核对均为
   // 盲区 C/D（上游影子 / 骨架守卫 / registry 契约），保留并登记。
@@ -110,7 +118,7 @@ let BASELINE = [
  *   delete —— 真死，可安全删除（删除时须同步 apps/web 镜像与 BASELINE 条目）
  *
  * 复核到的铁证（行内已注明）：
- *   - lazy-dnd.tsx          属于 A：`"@hello-pangea/dnd": "./src/lib/lazy-dnd.tsx"` 别名目标
+ *   - lazy-dnd.tsx          曾属于 A（pangea 别名目标），2026-12-07 §4.2 拖拽收敛到 @dnd-kit 后已删除
  *   - chart.tsx             属于 D：为修 CI tsc 存量错误刻意纳入 overlay 的 vendored 覆盖
  *   - session.ts            属于 D：为上游 vendored 文件保留的空模块（header 已注明）
  *   - speculative-prerender.tsx 曾属于 C（prerender-cleanup-guard.test.ts 读源码断言），
@@ -123,19 +131,16 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
+  "apps/web-overlay/src/lib/navhub-api.ts":
+    "keep（C 测试面 barrel）：#598 把 src 引用迁到 navhub-api/* 子模块后，本文件只剩转出口；测试套件仍以 '@/lib/navhub-api' 为导入面（algo-numbers-verify/audit-regressions/enrich-review/export-plugin-modal-validation/home-diy-vault-* 等直接 import 或动态 import），删了测试先红；待测试导入面迁完子模块后可删（2026-12-12 合并登记）",
   "apps/web-overlay/src/lib/lazy-dnd.tsx":
     "keep（A 别名目标）：package.json 把 @hello-pangea/dnd 指向本文件，构建期解析；另有 types/hello-pangea-dnd-deep.d.ts 与 test/lazy-dnd-guard.test.ts 依赖",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx":
     "keep（D vendored 覆盖）：为修 CI tsc 存量 recharts 类型错误刻意纳入 overlay（docs/UPGRADE-EXECUTION-2026-10-18.md 第五轮更正）；删除会被 vendored 重建覆盖回坏版本",
   "apps/web-overlay/src/lib/session.ts":
     "keep（D 上游占位）：上游 src/lib/session.ts 依赖已移除的 iron-session，本文件是覆盖用的空模块，删了 tsc 会 Cannot find module",
-  "apps/web-overlay/src/lib/p2p-stream-loader.ts":
-    "keep（C 守卫测试 + 功能待接线）：test/video-super-evolution.test.ts 直接 import 并断言 getP2PStreamCoordinator 的行为；模块是 P2P 流加载协调器，播放器尚未接线（src 内无业务 import）；删除会先让测试变红，勿当普通死代码删除（2026-11-12 复核）",
-  "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts":
-    "keep（C 守卫测试）：test/video-evolution-v8.test.ts 直接 import；唯一 src 引用者为 video-p2p-swarm-hud.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
   "apps/web-overlay/src/lib/video-opaque-sandbox.ts":
-    "keep（C 守卫测试 + 生产执行层）：不透明源 iframe 沙盒执行层，生产组件 video-code-sandbox.tsx 的代码运行契约以它为准；原 src 引用者 video-code-sandbox-runtime / video-live-test-runner 已于 2026-12-11 随 D3 删除，test/opaque-code-sandbox-guard.test.ts 与 test/video-code-learning-two.test.ts 直接 import 并断言零求值/容器隔离/验源行为，删除会先让守卫变红，勿当普通死代码删除",
-  "apps/web-overlay/src/components/ui/search-input.tsx":
+    "keep（C 守卫测试 + 生产执行层）：不透明源 iframe 沙盒执行层，生产组件 video-code-sandbox.tsx 的代码运行契约以它为准；原 src 引用者 video-code-sandbox-runtime / video-live-test-runner 已于 2026-12-11 随 D3 删除，test/opaque-code-sandbox-guard.test.ts 与 test/video-code-learning-two.test.ts 直接 import 并断言零求值/容器隔离/验源行为，删除会先让守卫变红，勿当普通死代码删除",  "apps/web-overlay/src/components/ui/search-input.tsx":
     "keep（C 守卫测试）：a11y-token-contrast.test.ts 的 CONTROL_FILES 用 readFileSync 读取并断言 border-border-strong",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx":
     "keep（C 守卫测试）：同上 CONTROL_FILES 清单",
@@ -164,7 +169,8 @@ let BASELINE_NOTES = {
   "apps/web-overlay/src/components/news/news-tab-strip.tsx":
     "keep（C 守卫测试 + 半成品待决策）：同 news-stream，快讯骨架标签条，骨架测试锁定其未挂载状态；去留随 #37 决策（2026-12-11 复核）",
   "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
-    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",
+    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",  "apps/web-overlay/src/lib/import-pipeline-state.ts":
+    "keep（C 守卫测试 + 待接线分期件）：/import 四步向导状态机的 commit 1（文件头已注明组件尚未改从这里 import、接线是后续 commit）；test/import-pipeline-state.test.ts 以源码级守卫钉住与 bookmark-importer 步骤机的一致性。接线或删除须连同向导重构一并决策，勿当普通死代码删（2026-12-10 深扫轮二复核）",
 };
 
 // ---------- 形状校验（退出码 2） ----------
@@ -279,14 +285,59 @@ if (UPDATE) {
   process.exit(0);
 }
 
+// ---------- apps/api/src 死模块扫描（2026-12-10 深扫轮二扩展） ----------
+// 此前本门禁只扫 web-overlay，api 侧的 vision.ts（179 行、与 screenshot-capture.ts
+// 同名函数的旧实现）因此长期零引用无人发现（同轮已删除）。api 侧引用图口径：
+// 候选只取 apps/api/src；引用方含 src 自身、apps/api/test（盲区 C）与 scripts
+// （脚本入口）；进程入口（main / *-main / migrate / admin-seed）按约定加载不判死。
+const API_SRC = join(ROOT, "apps", "api", "src");
+const API_TEST = join(ROOT, "apps", "api", "test");
+const API_BASELINE = [];
+const API_ENTRY = /(?:^|[/\\])(?:main|seed-main|migrate|admin-seed|[^/\\]*-main)\.ts$/;
+let apiCandidates = [];
+let apiScanned = 0;
+if (existsSync(API_SRC)) {
+  const apiFiles = walk(API_SRC);
+  apiScanned = apiFiles.length;
+  const apiReferrers = [
+    ...apiFiles,
+    ...(existsSync(API_TEST) ? walk(API_TEST) : []),
+    ...walk(join(ROOT, "scripts")),
+  ];
+  const apiByRel = new Map(apiFiles.map((f) => [fwd(relative(API_SRC, f)), f]));
+  const apiRefs = new Map(apiFiles.map((f) => [fwd(f), 0]));
+  for (const f of apiReferrers) {
+    let text;
+    try { text = readFileSync(f, "utf8"); } catch { continue; }
+    for (const spec of extractSpecs(text)) {
+      if (!spec.startsWith(".")) continue;
+      const base = resolve(dirname(f), spec);
+      if (!base.startsWith(API_SRC)) continue;
+      const rel = fwd(relative(API_SRC, base));
+      for (const s of CAND_SUFFIX) {
+        const hit = apiByRel.get(rel + s);
+        if (hit) { apiRefs.set(fwd(hit), (apiRefs.get(fwd(hit)) ?? 0) + 1); break; }
+      }
+    }
+  }
+  apiCandidates = apiFiles
+    .filter((f) => !API_ENTRY.test(f) && !BARREL.test(f) && !DECLARATION.test(f) && (apiRefs.get(fwd(f)) ?? 0) === 0)
+    .map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    .sort();
+}
+const apiKnown = new Set(API_BASELINE);
+const apiBrandNew = apiCandidates.filter((c) => !apiKnown.has(c));
+
 const result = {
-  ok: brandNew.length === 0,
-  exitCode: brandNew.length ? 1 : 0,
-  scanned: { overlayFiles: overlayFiles.length, webMirrorFiles: webFiles.length, localSpecsUnresolved: unresolved.length },
+  ok: brandNew.length === 0 && apiBrandNew.length === 0,
+  exitCode: brandNew.length || apiBrandNew.length ? 1 : 0,
+  scanned: { overlayFiles: overlayFiles.length, webMirrorFiles: webFiles.length, localSpecsUnresolved: unresolved.length, apiFiles: apiScanned },
   totalCandidates: candidates.length,
   baseline: BASELINE,
   baselineNotes: BASELINE_NOTES,
   brandNew,
+  apiCandidates,
+  apiBrandNew,
   staleBaselineEntries: stale,
   candidates,
   unresolvedSample: unresolved.slice(0, 20),
@@ -303,7 +354,12 @@ if (JSON_OUT) {
   const unclassified = BASELINE.filter((b) => !BASELINE_NOTES[b]);
   if (unclassified.length) console.log(P + "ℹ 以下基线项尚无结论（请在 BASELINE_NOTES 补 keep/delete 与理由）：" + unclassified.join("、"));
   if (stale.length) console.log(P + "ℹ 以下基线项已不再命中，可移出 BASELINE：" + stale.join("、"));
+  console.log(P + "扫描 apps/api/src " + apiScanned + " 个模块，0 引用候选 " + apiCandidates.length + " 个");
+  for (const c of apiCandidates) {
+    console.log(P + (apiKnown.has(c) ? "· 基线 " : "❌ 新增 ") + c);
+  }
   if (brandNew.length) console.error(P + "❌ 出现 " + brandNew.length + " 个新增 0 引用候选（见上），请确认是死代码还是漏了引用");
-  else console.log(P + "✅ 无新增死模块候选（基线 " + BASELINE.length + " 项）");
+  if (apiBrandNew.length) console.error(P + "❌ api 侧出现 " + apiBrandNew.length + " 个新增 0 引用候选（见上），请确认是死代码还是漏了引用");
+  if (!brandNew.length && !apiBrandNew.length) console.log(P + "✅ 无新增死模块候选（基线 " + BASELINE.length + " 项）");
 }
-process.exit(brandNew.length ? 1 : 0);
+process.exit(brandNew.length || apiBrandNew.length ? 1 : 0);

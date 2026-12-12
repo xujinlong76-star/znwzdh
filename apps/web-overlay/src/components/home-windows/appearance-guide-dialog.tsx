@@ -34,6 +34,8 @@ import { trackDiyEvent } from '@/lib/diy-telemetry'
 // 成长系统已于 2026-12-11 删除，本键只剩向导完成标记语义。
 const HOMEPAGE_BANNER_DISMISSED_KEY = 'navhub.growth.homepageBannerDismissed.v1'
 import { toast } from '@/components/ui/use-toast'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface XiaomaomaoBridge {
   getState?: () => { alwaysDynamic: boolean; closed: boolean; play: boolean }
@@ -140,7 +142,7 @@ export function AppearanceGuideDialog({
 
   useEffect(() => {
     try {
-      const dismissed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
+      const dismissed = readRaw(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
       setClaimedHomepage(dismissed)
     } catch {
       // 存储不可用时仅按未领取态展示
@@ -150,7 +152,7 @@ export function AppearanceGuideDialog({
   // 标记已设首页：只写完成标记，不再有成长奖励回调（成长系统已删除）
   const handleClaimHomepage = () => {
     try {
-      window.localStorage.setItem(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
+      writeRaw(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
     } catch {
       // 容错：无痕或配额限制不阻断标记流程
     }

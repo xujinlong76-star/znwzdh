@@ -1,5 +1,23 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
-import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+
+/**
+ * 已知死路径的品牌资产（58q8 巡检 ④）：上游默认图从未进过仓库，
+ * 已落库的旧站点配置里仍可能存着这两个值，读侧统一映射到站内真实
+ * 资产 /icons/icon-192.png。管理员上传的 /api/site/asset/* 与外链不动。
+ * 与 lib/site-settings.ts 的同名映射保持同一口径（两条读链各修一处）。
+ */
+// 用正则匹配已落库的死路径值（不是引用该资产）：守卫测试
+// plugin-phase2e-feedback 断言 overlay 源码无 alogo 死路径字面引用，
+// 这里只识别旧配置里存着的死值并换掉，绝不真的去请求它。
+const DEAD_BRAND_ASSET_RE = /^\/assets\/images\/(?:alogo|favicon)\.webp$/
+const BRAND_ASSET_FALLBACK = '/icons/icon-192.png'
+
+/** 把已知死路径的品牌资产值换成真实资产，其余原样返回 */
+export function repairBrandAssetPath(value: string | undefined): string | undefined {
+    if (value === undefined) return undefined
+    return DEAD_BRAND_ASSET_RE.test(value.trim()) ? BRAND_ASSET_FALLBACK : value
+}
 
 /**
  * 处理单条站点原始数据：主题与链接打开方式只认白名单值，非法值回退默认值（system / _blank）。
@@ -7,20 +25,30 @@ import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubIt
  * @returns 规范化后的站点配置
  */
 export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
+    // 中枢/文档形状异常时降级为默认配置，不能让首页 SSR 因 null.appearance 抛错。
+    const raw = (siteDataRaw && typeof siteDataRaw === 'object' ? siteDataRaw : {}) as Partial<SiteInfo>
     return {
-        ...siteDataRaw,
+        ...raw,
         appearance: {
-            ...siteDataRaw.appearance,
-            theme: (siteDataRaw.appearance?.theme === 'light' ||
-                siteDataRaw.appearance?.theme === 'dark' ||
-                siteDataRaw.appearance?.theme === 'system')
-                ? siteDataRaw.appearance.theme
+            ...raw.appearance,
+            // 死路径品牌图修复（58q8 ④）：旧配置里的 alogo/favicon 死路径
+            // 在这里换成真实资产，侧栏/元信息读到的就不再是 404。
+            ...(raw.appearance?.logo !== undefined
+                ? { logo: repairBrandAssetPath(raw.appearance.logo) }
+                : {}),
+            ...(raw.appearance?.favicon !== undefined
+                ? { favicon: repairBrandAssetPath(raw.appearance.favicon) }
+                : {}),
+            theme: (raw.appearance?.theme === 'light' ||
+                raw.appearance?.theme === 'dark' ||
+                raw.appearance?.theme === 'system')
+                ? raw.appearance.theme
                 : 'system'
         },
         navigation: {
-            linkTarget: (siteDataRaw.navigation?.linkTarget === '_blank' ||
-                siteDataRaw.navigation?.linkTarget === '_self')
-                ? siteDataRaw.navigation.linkTarget
+            linkTarget: (raw.navigation?.linkTarget === '_blank' ||
+                raw.navigation?.linkTarget === '_self')
+                ? raw.navigation.linkTarget
                 : '_blank'
         }
     } as SiteConfig
@@ -106,26 +134,99 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     return processed
 }
 
+/** 标题通用后缀：判重前剥掉（与中枢去重规划的标题核心同口径） */
+const TITLE_GENERIC_SUFFIX_RE =
+    /[\s\-–—|·:：,，(（【\[]*(官网|官方网站|官方站点|官方|official site|official website|official|home|homepage|在线|免费|平台|网站|入口|登录|中文版|国内版|国际版|app|web版|网页版).*$/i
+
 /**
- * 处理整份导航原始数据：递归处理各分类及其子分类下的全部子项。
+ * 标题核心：NFKC + 空白折叠 + 小写，再剥括号段与通用后缀。
+ * 「Coze」与「Coze 官网」核心相同；「同名教程（转载）」与「同名教程」相同。
+ */
+function dedupeTitleCore(title: string): string {
+    let s = title.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+    s = s.replace(/\([^)]*\)|（[^）]*）/g, ' ').replace(/\s+/g, ' ').trim()
+    s = s.replace(TITLE_GENERIC_SUFFIX_RE, '').replace(/[\s\-–—|·:：,，()（）[\]]+$/g, '').trim()
+    return s
+}
+
+/**
+ * 单条条目的去重键（58q8 巡检 ①）：
+ * - 视频条目按视频身份（type + bvid/videoId），同名不同视频不误删；
+ * - 其余按标题核心——同名不同址（官网/镜像/GitHub）正是巡检看到的
+ *   「Coze 出现两次」，全站 url_key 守卫拦不住这一类。
+ * 标题为空时退回 href，空标题之间不互相误杀。
+ */
+function itemDedupeKey(item: NavigationSubItem): string {
+    const vc = item.videoConfig
+    if (vc) {
+        const vid = vc.bvid || vc.videoId
+        if (vid) return `v:${vc.type}:${vid}`
+    }
+    const core = dedupeTitleCore(item.title ?? '')
+    return core ? `t:${core}` : `h:${item.href ?? item.id}`
+}
+
+/**
+ * 同一列表内去重：同 id 恒去重（分片拼装异常防御），其余按 itemDedupeKey
+ * 保留首条（源序即站内综合序）。作用域只限单个列表——跨子分类/跨分类
+ * 的合理散布保留，不在这里合并。
+ */
+function dedupeItemList(items: NavigationSubItem[] | undefined): NavigationSubItem[] | undefined {
+    if (!items) return items
+    const seenIds = new Set<string>()
+    const seenKeys = new Set<string>()
+    const out: NavigationSubItem[] = []
+    for (const item of items) {
+        if (seenIds.has(item.id)) continue
+        const key = itemDedupeKey(item)
+        if (seenKeys.has(key)) continue
+        seenIds.add(item.id)
+        seenKeys.add(key)
+        out.push(item)
+    }
+    return out
+}
+
+/**
+ * 处理整份导航原始数据：递归处理各分类及其子分类下的全部子项，
+ * 并对每个条目列表做同列表去重（见 dedupeItemList）。
  * @param navigationDataRaw 导航原始数据
  * @returns 规范化后的导航数据
  */
 export function processNavigationData(navigationDataRaw: NavigationDataRaw): NavigationData {
-    const processedItems = navigationDataRaw.navigationItems.map(category => ({
-        ...category,
-        harvestPolicy: category.harvestPolicy,
-        items: category.items?.map(processNavigationSubItem),
-        subCategories: category.subCategories?.map(sub => ({
-            ...sub,
-            harvestPolicy: sub.harvestPolicy,
-            items: sub.items?.map(processNavigationSubItem)
+    // 部署版本错位/脏行只丢坏节点：navigationItems 非数组或含 null 时
+    // 降级为空/跳过，不能让首页在 .map/category.items 上整页抛错。
+    const rawCategories = Array.isArray(navigationDataRaw?.navigationItems)
+        ? navigationDataRaw.navigationItems
+        : []
+    const processedItems = rawCategories
+        .filter((category): category is NavigationItemRaw => Boolean(category) && typeof category === 'object')
+        .map(category => ({
+            ...category,
+            harvestPolicy: category.harvestPolicy,
+            items: Array.isArray(category.items)
+                ? dedupeItemList(category.items
+                    .filter((item): item is NavigationSubItemRaw => Boolean(item) && typeof item === 'object')
+                    .map(processNavigationSubItem))
+                : undefined,
+            subCategories: Array.isArray(category.subCategories)
+                ? category.subCategories
+                    .filter(sub => Boolean(sub) && typeof sub === 'object')
+                    .map(sub => ({
+                        ...sub,
+                        harvestPolicy: sub.harvestPolicy,
+                        items: Array.isArray(sub.items)
+                            ? dedupeItemList(sub.items
+                                .filter((item): item is NavigationSubItemRaw => Boolean(item) && typeof item === 'object')
+                                .map(processNavigationSubItem))
+                            : undefined
+                    }))
+                : undefined
         }))
-    }))
 
     return {
         navigationItems: processedItems as NavigationItem[],
-        replacementHistory: navigationDataRaw.replacementHistory,
+        replacementHistory: navigationDataRaw?.replacementHistory,
     }
 }
 
@@ -135,28 +236,33 @@ export function processNavigationData(navigationDataRaw: NavigationDataRaw): Nav
  * @returns 只含启用项的导航数据
  */
 export function filterNavigationData(navigationData: NavigationData): NavigationData {
-    const filteredItems = navigationData.navigationItems
-        .filter(category => category.enabled !== false)
+    const rawItems = Array.isArray(navigationData?.navigationItems) ? navigationData.navigationItems : []
+    const filteredItems = rawItems
+        .filter(category => Boolean(category) && typeof category === 'object' && category.enabled !== false)
         .map(category => {
-            const filteredSubCategories = category.subCategories
+            const filteredSubCategories = Array.isArray(category.subCategories)
                 ? category.subCategories
-                    .filter((sub) => sub.enabled !== false)
+                    .filter((sub) => Boolean(sub) && typeof sub === 'object' && sub.enabled !== false)
                     .map((sub) => ({
                         ...sub,
-                        items: sub.items?.filter((item) => item.enabled !== false)
+                        items: Array.isArray(sub.items)
+                            ? sub.items.filter((item) => Boolean(item) && typeof item === 'object' && item.enabled !== false)
+                            : undefined
                     }))
                 : undefined
 
             return {
                 ...category,
-                items: category.items?.filter((item) => item.enabled !== false),
+                items: Array.isArray(category.items)
+                    ? category.items.filter((item) => Boolean(item) && typeof item === 'object' && item.enabled !== false)
+                    : undefined,
                 subCategories: filteredSubCategories
             }
         }) as NavigationItem[]
 
     return {
         navigationItems: filteredItems,
-        replacementHistory: navigationData.replacementHistory,
+        replacementHistory: navigationData?.replacementHistory,
     }
 }
 

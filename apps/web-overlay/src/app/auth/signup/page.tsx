@@ -1,5 +1,6 @@
 'use client'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { useCurrentYear } from '@/lib/use-current-year'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -18,6 +19,7 @@ import {
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { validateSignUpForm } from '@/lib/auth-form-validation'
 
 /**
  * 用户注册页。
@@ -37,7 +39,7 @@ export default function SignUpPage() {
 
 // 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示
 function SignUpInner() {
-  const currentYear = useSiteViewModel()?.currentYear
+  const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -57,6 +59,12 @@ function SignUpInner() {
     e.preventDefault()
     setErrorMessage(null)
     setSuccessMessage(null)
+    // 空字段/短密码先在本地拦下并明说（见 lib/auth-form-validation）。
+    const validationError = validateSignUpForm(username, email, password)
+    if (validationError) {
+      setErrorMessage(validationError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await fetch('/api/hub/account/register', {
@@ -165,6 +173,7 @@ function SignUpInner() {
                     id="username"
                     type="text"
                     placeholder="例如 zhangsan"
+                    required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     disabled={isLoading}
@@ -182,6 +191,7 @@ function SignUpInner() {
                     id="email"
                     type="email"
                     placeholder="you@example.com"
+                    required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={isLoading}
@@ -199,6 +209,8 @@ function SignUpInner() {
                     id="password"
                     type="password"
                     placeholder="至少 8 个字符"
+                    required
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={isLoading}

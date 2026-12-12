@@ -128,7 +128,8 @@ function unifiedData(): DramaUnifiedResponse {
   };
 }
 
-/** 渲染并返回 html（renderToString 不跑 effect、不打 duplicate key 警告）。 */
+/** 渲染并返回 html（renderToString 不跑 effect、不打 duplicate key 警告）。
+ * 2026-12-10 重试修复：DramaDataState 类型层强制 reload，注入空实现。 */
 function renderHtml(element: React.ReactElement): string {
   return renderToString(element);
 }
@@ -137,7 +138,7 @@ describe("F-02：重复剧名不得报 duplicate key", () => {
   it("日历各区同 IP 两季：两季都渲染", () => {
     const html = renderHtml(
       createElement(DramaCalendarSection, {
-        unified: { kind: "ready", data: unifiedData() },
+        unified: { kind: "ready", data: unifiedData(), reload: () => {} },
       }),
     );
     expect(html).toContain("早安，林思忆");
@@ -150,7 +151,7 @@ describe("F-02：重复剧名不得报 duplicate key", () => {
   it("榜单同 IP 两季：S1 行渲染，续季互链指向 S2", () => {
     const html = renderHtml(
       createElement(DramaRankingsSection, {
-        unified: { kind: "ready", data: unifiedData() },
+        unified: { kind: "ready", data: unifiedData(), reload: () => {} },
         onSequelNavigate: () => {},
       }),
     );

@@ -28,6 +28,8 @@ import {
   parseFontSizeLevel,
   type FontSizeLevel,
 } from './font-size'
+import { getBrowserStorage, prepaintRead, readRaw, writeRaw } from './browser-storage'
+
 
 export const ELDER_MODE_STORAGE_KEY = 'navhub.elderMode.v1'
 
@@ -64,7 +66,7 @@ function parseRecord(raw: string | null): ElderModeRecord {
 export function loadElderMode(storage: Storage | null): boolean {
   if (!storage) return false
   try {
-    return parseRecord(storage.getItem(ELDER_MODE_STORAGE_KEY)).on
+    return parseRecord(readRaw(ELDER_MODE_STORAGE_KEY, storage)).on
   } catch {
     return false
   }
@@ -74,7 +76,7 @@ export function loadElderMode(storage: Storage | null): boolean {
 function readRecord(storage: Storage | null): ElderModeRecord {
   if (!storage) return { on: false }
   try {
-    return parseRecord(storage.getItem(ELDER_MODE_STORAGE_KEY))
+    return parseRecord(readRaw(ELDER_MODE_STORAGE_KEY, storage))
   } catch {
     return { on: false }
   }
@@ -84,7 +86,7 @@ function readRecord(storage: Storage | null): ElderModeRecord {
 function writeRecord(storage: Storage | null, record: ElderModeRecord): void {
   if (!storage) return
   try {
-    storage.setItem(ELDER_MODE_STORAGE_KEY, JSON.stringify(record))
+    writeRaw(ELDER_MODE_STORAGE_KEY, JSON.stringify(record), storage)
   } catch {
     /* 写不进本机存储时本次会话内仍生效 */
   }
@@ -109,7 +111,7 @@ export function applyElderMode(on: boolean, root: HTMLElement | null): void {
  * 调用后发事件，监听者即时重判。
  */
 export function setElderMode(on: boolean, storage: Storage | null = null): boolean {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
+  const store = storage ?? (typeof window !== 'undefined' ? getBrowserStorage() : null)
   const prev = readRecord(store)
   if (on) {
     // 已开着时重复开启：当前档就是特大字，照旧记会把 prevFontSize 写成
@@ -117,7 +119,7 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
     const prevFontSize = prev.on && prev.prevFontSize ? prev.prevFontSize : loadFontSizeLevel(store)
     writeRecord(store, { on: true, prevFontSize })
     try {
-      store?.setItem(FONT_SIZE_STORAGE_KEY, 'xlarge')
+      writeRaw(FONT_SIZE_STORAGE_KEY, 'xlarge', store)
     } catch {
       /* 见 writeRecord */
     }
@@ -129,7 +131,7 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
     const restore = current !== 'xlarge' ? current : (prev.prevFontSize ?? 'standard')
     writeRecord(store, { on: false, prevFontSize: restore })
     try {
-      store?.setItem(FONT_SIZE_STORAGE_KEY, restore)
+      writeRaw(FONT_SIZE_STORAGE_KEY, restore, store)
     } catch {
       /* 见 writeRecord */
     }
@@ -146,7 +148,7 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
 export const ELDER_MODE_PREPAINT_SCRIPT = [
   '(function(){',
   'try{',
-  `var raw=localStorage.getItem(${JSON.stringify(ELDER_MODE_STORAGE_KEY)});`,
+  `var raw=${prepaintRead(ELDER_MODE_STORAGE_KEY)};`,
   'var on=false;',
   'try{on=!!(raw&&JSON.parse(raw).on);}catch(e){on=raw===\'true\';}',
   'if(on){',

@@ -37,11 +37,11 @@ describe("PWA: 离线阅读接线", () => {
     const sw = overlaySource("public/sw.js")
     expect(sw).toContain("'/offline'")
     expect(sw).toContain("precacheOfflineAssets")
-    expect(sw).toContain("navhub-v6")
-    expect(sw).not.toContain("navhub-v5")
+    expect(sw).toContain("navhub-v7")
+    expect(sw).not.toContain("navhub-v6")
   })
 
-  it("SW v6 的 SHELL 覆盖 9 条 HTML 路由（不含 /search、不含 /me/* 子页）", () => {
+  it("SW v7 的 SHELL 覆盖 9 条 HTML 路由（不含 /search、不含 /me/* 子页）", () => {
     const sw = overlaySource("public/sw.js")
     const shellBlock = sw.match(/const SHELL = \[([\s\S]*?)\]/)
     expect(shellBlock).not.toBeNull()
@@ -62,6 +62,9 @@ describe("PWA: 离线阅读接线", () => {
     expect(sw).toContain("SHELL.filter")
     expect(sw).toContain("_next/static")
     expect(sw).toContain("Promise.allSettled")
+    // 壳页预缓存不能全有全无：任一壳页部署瞬间失败不应阻断新 SW 接管。
+    expect(sw).toContain("SHELL.map((url) => cache.add(url))")
+    expect(sw).not.toContain("cache.addAll(SHELL)")
   })
 
   it("导航失败回退 /offline（不是 /），并带上 ?from=<原路径> 只做展示", () => {
@@ -84,6 +87,11 @@ describe("PWA: 离线阅读接线", () => {
     expect(sw).toContain("clients.claim()")
     expect(sw).toContain("startsWith('/_next/static/')")
     expect(sw).toContain("startsWith('/icons/')")
+    // 导航 5xx 回退同页缓存/离线壳；404 仍如实返回。
+    expect(sw).toContain("res.status >= 500")
+    expect(overlaySource("src/components/pwa-register.tsx")).toContain("updateViaCache: 'none'")
+    expect(overlaySource("src/components/pwa-register.tsx")).toContain("reg.update()")
+    expect(overlaySource("src/lib/offline-shell.ts")).toContain("navhub-v7")
   })
 
   it("overlay 与 apps/web 镜像的 sw.js 一致", () => {

@@ -1052,6 +1052,7 @@ export interface MeOverviewResponse {
     email: string | null;
     avatar: string | null;
     source: string;
+    role?: string;
   } | null;
   counts: {
     favorites: number;
@@ -1189,6 +1190,8 @@ export interface FavoritesListResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -2810,6 +2813,8 @@ export interface FavoriteCreateResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -2866,6 +2871,8 @@ export interface FavoriteUpdateResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -3463,6 +3470,47 @@ export interface MaintenanceStatusResponse {
   pageSize?: number;
   freePages?: number;
   tableCounts: Record<string, number>;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/maintenance/backups
+ */
+export interface AdminMaintenanceBackupsResponse {
+  dir: string;
+  dialect: "sqlite" | "pg";
+  effectiveIntervalMs: number;
+  keepDaily: number;
+  keepWeekly: number;
+  logicalEnabled: boolean;
+  sink: {
+    type: "local" | "s3";
+    configured: boolean;
+    partial: boolean;
+    [key: string]: unknown;
+  };
+  backups: ({
+    file: string;
+    createdAt: number;
+    sizeBytes: number;
+    sha256: string;
+    integrity: string;
+    sites?: number;
+    kind?: "scheduled" | "pre-restore";
+    verified: boolean;
+    verifyReason?: string;
+    logicalFile?: string;
+    logicalVerified?: boolean;
+    logicalReason?: string;
+    counts?: {
+      categories: number;
+      sites: number;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  })[];
+  lastBackupAt: number | null;
+  warnings: string[];
   [key: string]: unknown;
 }
 
@@ -4247,6 +4295,7 @@ export interface RestContractRoutes {
   "DELETE /api/workspaces/{id}/members/{userId}": WorkspaceMembersResponse;
   "GET /api/admin/ai/prices": AdminAiPricesResponse;
   "GET /api/admin/link-health": LinkHealthOverviewResponse;
+  "GET /api/admin/maintenance/backups": AdminMaintenanceBackupsResponse;
   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
   "GET /api/admin/notifications": NotificationListResponse;
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;

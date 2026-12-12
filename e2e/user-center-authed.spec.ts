@@ -14,10 +14,22 @@ test.describe('用户中心：登录态', () => {
   test('登录后 /me 概览进入 ready 态（统计卡与入口组可见）', async ({ page }) => {
     await loginViaAdmin(page);
     await page.goto('/me', { waitUntil: 'domcontentloaded' });
-    // ready 态的标志：账号卡出现「管理账号」入口；匿名态只有「登录 / 创建账号」
-    await expect(page.getByRole('link', { name: /管理账号/ }).first()).toBeVisible({ timeout: 45_000 });
-    // 统计区（aria-label 是 StatsGrid 的语义锚点）
-    await expect(page.locator('section[aria-label="用户数据概览"]').first()).toBeVisible({ timeout: 30_000 });
+    // ready 态的标志：登录态概览内容可见。概览有两套 ready UI——
+    // OverviewPage（overview.user 解析成功时，账号区入口是「编辑资料」）
+    // 与回落 MeView（账号卡「管理账号」入口 + StatsGrid 统计区）；
+    // 2026-12-11 buildfix 修好 credentials 身份解析后 E2E 管理员走
+    // OverviewPage，旧锚点（只认 MeView）恒红。两套 UI 任一出现即 ready，
+    // 匿名态两套都没有（只有「登录 / 创建账号」），断言强度不变。
+    await expect(
+      page.getByRole('link', { name: /管理账号|编辑资料/ }).first(),
+    ).toBeVisible({ timeout: 45_000 });
+    // 统计区：MeView 的 StatsGrid 语义锚点，或 OverviewPage 的成长卡标题
+    await expect(
+      page
+        .locator('section[aria-label="用户数据概览"]')
+        .or(page.getByRole('heading', { name: '成长与任务' }))
+        .first(),
+    ).toBeVisible({ timeout: 30_000 });
   });
 
   test('账号页挂载设备管理面板与令牌面板（T8/T20）', async ({ page }) => {

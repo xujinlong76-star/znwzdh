@@ -6,6 +6,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
   computeHyperbolicAlternativeScore,
+  dedupeRankedSites,
   lorentzDistance,
   poincareToLorentz,
   projectEmbeddingToBall,
@@ -25,7 +26,10 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   app.get("/api/rank/trending", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 20, maxLimit: 100 });
-    const sites = await ctx.repo.hotSites(limit);
+    // 组装去重（58q8 ③）：存量重复行（URL 变体/同名同主机）会让同一站点
+    // 在榜内出现两次。先多取 3 倍再去重截断——只取 limit 条再去重会缩水，
+    // 榜单条数必须凑满。SQL 已按热度降序，去重保留首次出现即最高热度行。
+    const sites = dedupeRankedSites(await ctx.repo.hotSites(limit * 3)).slice(0, limit);
     return {
       hits: sites.map((s) => ({
         site: s,
@@ -41,7 +45,9 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   app.get("/api/rank/new", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 20, maxLimit: 100 });
-    return { hits: (await ctx.repo.newestSites(limit)).map((s) => ({ site: s })) };
+    // 与热度榜同口径组装去重（多取 3 倍再截断，保留最新一行）
+    const sites = dedupeRankedSites(await ctx.repo.newestSites(limit * 3)).slice(0, limit);
+    return { hits: sites.map((s) => ({ site: s })) };
   });
 
   /**

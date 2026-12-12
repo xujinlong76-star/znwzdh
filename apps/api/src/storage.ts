@@ -14,7 +14,7 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -374,10 +374,13 @@ function projectNavigation(
     };
   };
 
-  // 叶内站序（方案 A）：pin → popularity → sort → trend → visit → id。
-  // 旧比较器「双方 sort>0 先比 sort」的分支已移除：它使 sort=0 首站走特殊路径、
-  // 比较器不传递，且 sort 完全压制热度（见 core ranking.ts 的说明与单测）。
-  const compareSitesByRank = compareSitesByPopularityRank;
+  // 叶内站序按视图分工（William 2026-12-09 定版：管理端按手工序读）：
+  //   - public（前台展示）：知名度投影 pin → popularity → sort → trend → visit → id（方案 A）；
+  //   - raw（管理端读改写面）：手工序优先 sort → pin → popularity → trend → visit → id。
+  // 写侧拖拽保存把数组下标写进 sort；raw 若也按知名度重排，手工序读回即被
+  // 盖掉（拖完刷新「弹回去」）。sort 相同的存量站回落知名度链，见 core
+  // ranking.ts compareSitesByManualRank 的说明与单测。
+  const compareSitesByRank = publicOnly ? compareSitesByPopularityRank : compareSitesByManualRank;
 
   const tops = visibleCategories.filter((c) => c.parentId === null);
   const navigationItems: NsCategory[] = tops.map((c) => {
@@ -908,15 +911,41 @@ export const DEFAULT_SITE_CONFIG = {
 } as const;
 
 /**
+ * 已知死路径的品牌资产（58q8 巡检 ④）：上游默认图从未进过仓库，
+ * Phase 2 批 E 只改了 DEFAULT_SITE_CONFIG，已落库的旧配置里仍可能
+ * 存着这两个值。读侧映射到站内真实资产；上传资产
+ * （/api/site/asset/*）与外链不动。与 web 侧
+ * lib/data-loader.ts / lib/site-settings.ts 同一口径。
+ */
+const DEAD_BRAND_ASSET_PATHS = new Set(["/assets/images/alogo.webp", "/assets/images/favicon.webp"]);
+const BRAND_ASSET_FALLBACK = "/icons/icon-192.png";
+
+/** 把配置里已知死路径的品牌资产值换成真实资产（原地修 appearance 段） */
+export function repairDeadBrandAssets(config: Record<string, unknown>): Record<string, unknown> {
+  const appearance = config.appearance;
+  if (!appearance || typeof appearance !== "object" || Array.isArray(appearance)) return config;
+  const out = { ...config, appearance: { ...(appearance as Record<string, unknown>) } };
+  for (const key of ["logo", "favicon", "appleTouchIcon", "pwaIcon192", "pwaIcon512", "pwaMaskable512"]) {
+    const value = out.appearance[key];
+    if (typeof value === "string" && DEAD_BRAND_ASSET_PATHS.has(value.trim())) {
+      out.appearance[key] = BRAND_ASSET_FALLBACK;
+    }
+  }
+  return out;
+}
+
+/**
  * site.json：站点全局配置。用 jobs 表里的键值存储，避免为此另加一张表。
  * 未保存过时返回 DEFAULT_SITE_CONFIG（而不是空对象），保证前端渲染不炸。
+ * 已保存的旧配置过一遍死路径修复（只修读出值，不回写库——下次后台
+ * 保存时自然落新值，读侧修复保证存量配置立刻不再裂图）。
  */
 export async function readSiteConfig(ctx: AppContext): Promise<Record<string, unknown>> {
   const row = await readKv(ctx, "site-config");
   if (!row || typeof row !== "object" || Object.keys(row as object).length === 0) {
     return structuredClone(DEFAULT_SITE_CONFIG) as unknown as Record<string, unknown>;
   }
-  return row as Record<string, unknown>;
+  return repairDeadBrandAssets(row as Record<string, unknown>);
 }
 
 /**

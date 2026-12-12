@@ -22,6 +22,8 @@ import { buildBilibiliEmbedUrl, ensureHttpsUrl } from '@/lib/video-bilibili-hd-u
 import type { BilibiliHdParseResult } from '@/lib/video-bilibili-hd-parser'
 import { BILI_ENGINE_OPTIONS } from '@/lib/bili-engine-options'
 import type { PlayerCommandResult } from '@/lib/video-voice-dispatch'
+import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * 语音指令用的最小命令式 API（Batch 3 第 10 项）。
@@ -126,7 +128,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
   const [accessKey, setAccessKey] = useState<string>(() => {
     if (typeof window === 'undefined') return ''
     try {
-      return window.localStorage.getItem(BILI_ACCESS_KEY_STORAGE) || ''
+      return readRaw(BILI_ACCESS_KEY_STORAGE) || ''
     } catch {
       return ''
     }
@@ -134,7 +136,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
   const [accessKeyDraft, setAccessKeyDraft] = useState<string>(() => {
     if (typeof window === 'undefined') return ''
     try {
-      return window.localStorage.getItem(BILI_ACCESS_KEY_STORAGE) || ''
+      return readRaw(BILI_ACCESS_KEY_STORAGE) || ''
     } catch {
       return ''
     }
@@ -145,7 +147,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     if (preferredEngine) return preferredEngine
     if (typeof window === 'undefined') return 'auto'
     try {
-      const savedEngine = window.localStorage.getItem(BILI_SELECTED_ENGINE_STORAGE)
+      const savedEngine = readRaw(BILI_SELECTED_ENGINE_STORAGE)
       if (savedEngine && BILI_ENGINE_OPTIONS.some(o => o.id === savedEngine)) {
         return savedEngine
       }
@@ -318,7 +320,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     setShowEnginePanel(false)
     setStreamErrorNotice(null)
     try {
-      window.localStorage.setItem(BILI_SELECTED_ENGINE_STORAGE, engineId)
+      writeRaw(BILI_SELECTED_ENGINE_STORAGE, engineId)
     } catch {
       // 忽略存储异常
     }
@@ -360,7 +362,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
       setDeliveryStage('iframe')
     }
     try {
-      window.localStorage.setItem(BILI_PLAY_MODE_STORAGE, nextPreferIframe ? 'iframe' : 'hd')
+      writeRaw(BILI_PLAY_MODE_STORAGE, nextPreferIframe ? 'iframe' : 'hd')
     } catch {
       // 忽略存储限制
     }
@@ -375,9 +377,9 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     setRefreshTick(t => t + 1)
     try {
       if (trimmed) {
-        window.localStorage.setItem(BILI_ACCESS_KEY_STORAGE, trimmed)
+        writeRaw(BILI_ACCESS_KEY_STORAGE, trimmed)
       } else {
-        window.localStorage.removeItem(BILI_ACCESS_KEY_STORAGE)
+        removeRaw(BILI_ACCESS_KEY_STORAGE)
       }
     } catch {
       // 忽略存储限制

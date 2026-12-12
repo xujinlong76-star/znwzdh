@@ -2,6 +2,7 @@ import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
 import { USER_DATA_DOMAINS, type UserDataDomain } from "../data-inventory.ts";
 import { pluginOwnerKey } from "./plugins.ts";
+import { findUserByIdentity } from "./users.ts";
 
 // 转义 LIKE 前缀里的反斜杠 / % / 下划线
 function escapeLikePrefix(value: string): string {
@@ -97,7 +98,7 @@ export const MERGE_CUSTOM_DOMAIN_IDS: readonly string[] = [
 
 export interface UserCenterOverview {
   identity: string;
-  user: { id: string; username: string; email: string | null; avatar: string | null; source: string } | null;
+  user: { id: string; username: string; email: string | null; avatar: string | null; source: string; role: string } | null;
   counts: {
     favorites: number;
     folders: number;
@@ -915,7 +916,10 @@ export async function getUserCenterOverview(repo: Repository, identity: string):
     [canonical],
   );
 
-  const user = await repo.getUser(canonical);
+  // 必须走别名感知查找：canonical 是 credentials:<uuid> 形态，而 users.id
+  // 存裸 UUID——repo.getUser 只按 id/username 直查会恒扑空，/me 因此把已登录
+  // 用户显示成「未绑定邮箱」（2026-12-11 公网实测 user:null）。
+  const user = await findUserByIdentity(repo, canonical);
 
   return {
     identity: canonical,
@@ -926,6 +930,7 @@ export async function getUserCenterOverview(repo: Repository, identity: string):
           email: user.email ?? null,
           avatar: user.avatar ?? null,
           source: user.source ?? "local",
+          role: user.role ?? "user",
         }
       : null,
     counts: {

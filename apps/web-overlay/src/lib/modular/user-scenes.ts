@@ -17,6 +17,8 @@ import type { HomeDIYConfig } from './home-diy-storage'
 import { backupCorruptPayload } from './workspace-storage'
 import { THEME_ACCENTS } from '@/lib/plugins/plugin-manifest'
 import type { ActiveThemeConfig } from '@/lib/plugins/theme-runtime'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 export const USER_SCENES_KEY = 'navhub_user_scenes_v1'
 /** 场景数量上限：8 个以内下拉一屏放得下，不用搜索 */
@@ -331,9 +333,9 @@ interface IncompleteSwitchFlag {
 /** 切换开始前置旗标（performSceneSwitch / 管理对话框的回落切换共用） */
 export function markSceneSwitchStarted(storage: UserSceneStorage, sceneId: string): boolean {
   try {
-    storage.setItem(
+    writeRawOrThrow(
       INCOMPLETE_SWITCH_KEY,
-      JSON.stringify({ sceneId, startedAt: Date.now() }),
+      JSON.stringify({ sceneId, startedAt: Date.now() }), storage,
     )
     return true
   } catch {
@@ -344,7 +346,7 @@ export function markSceneSwitchStarted(storage: UserSceneStorage, sceneId: strin
 /** 切换成功（或已回滚到切换前状态）后清除旗标 */
 export function clearSceneSwitchFlag(storage: UserSceneStorage): void {
   try {
-    storage.removeItem?.(INCOMPLETE_SWITCH_KEY)
+    removeRaw?.(INCOMPLETE_SWITCH_KEY, storage)
   } catch {
     // 旗标清不掉不阻断切换：下次加载会再标注一次，不丢数据
   }
@@ -354,7 +356,7 @@ export function clearSceneSwitchFlag(storage: UserSceneStorage): void {
 export function readIncompleteSwitchFlag(storage: UserSceneStorage): IncompleteSwitchFlag | null {
   let raw: string | null = null
   try {
-    raw = storage.getItem(INCOMPLETE_SWITCH_KEY)
+    raw = readRaw(INCOMPLETE_SWITCH_KEY, storage)
   } catch {
     return null
   }
@@ -375,7 +377,7 @@ export function readIncompleteSwitchFlag(storage: UserSceneStorage): IncompleteS
 export function loadUserScenes(storage: UserSceneStorage): LoadUserScenesResult {
   let raw: string | null = null
   try {
-    raw = storage.getItem(USER_SCENES_KEY)
+    raw = readRaw(USER_SCENES_KEY, storage)
   } catch {
     return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   }
@@ -412,7 +414,7 @@ export function loadUserScenes(storage: UserSceneStorage): LoadUserScenesResult 
 /** 写场景 doc：写不进去（配额满/隐私模式）返回 false，调用方如实提示 */
 export function saveUserScenes(storage: UserSceneStorage, doc: UserScenesDoc): boolean {
   try {
-    storage.setItem(USER_SCENES_KEY, JSON.stringify({ ...doc, updatedAt: Date.now() }))
+    writeRawOrThrow(USER_SCENES_KEY, JSON.stringify({ ...doc, updatedAt: Date.now() }), storage)
     return true
   } catch {
     return false
@@ -683,14 +685,14 @@ export function validateSceneLayout(layout: unknown): {
 export function browserUserSceneStorage(): UserSceneStorage | null {
   if (typeof window === 'undefined') return null
   try {
-    const ls = window.localStorage
+    const ls = getBrowserStorage()
     return {
       // 安全存储读：localStorage 键取值
-      getItem: (k) => ls.getItem(k),
+      getItem: (k) => readRaw(k, ls),
       // 安全存储写：localStorage 键设值
-      setItem: (k, v) => ls.setItem(k, v),
+      setItem: (k, v) => writeRaw(k, v, ls),
       // 安全存储删：localStorage 键删除
-      removeItem: (k) => ls.removeItem(k),
+      removeItem: (k) => removeRaw(k, ls),
     }
   } catch {
     return null

@@ -22,6 +22,8 @@ import { useFavorites } from '@/hooks/useFavorites'
 import { useRouter } from 'next/navigation'
 import { signOutCurrent } from '@/lib/auth-client'
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react'
+import { listKeys, removeRaw } from '@/lib/browser-storage'
+
 
 /**
  * 取一次性 CSRF token（R06）：注销账号是敏感写操作，需一个 fresh token（一次一用）。
@@ -84,8 +86,9 @@ export function MeDataDangerZone({
       // navhub.favorites.trash.v1——清账号是另一回事，回收站里的 30 天
       // 快照留给用户自己在回收站页处理，不由账号删除顺手抹掉。
       favorites.clear({ pushUndo: false })
-      for (const key of Object.keys(window.localStorage)) {
-        if (key.startsWith('navhub.growth.')) window.localStorage.removeItem(key)
+      for (const key of listKeys()) {
+        // 删除抛错须如实报错（统一层 removeRaw 以 false 表示），不能静默当已清
+        if (key.startsWith('navhub.growth.') && !removeRaw(key)) throw new Error('本机数据清理失败')
       }
       onDeleted()
       toast({ title: '云端数据已删除', description: '登录账号已一并删除，邮箱与密码不再可用；重新注册是全新的空账号。' })

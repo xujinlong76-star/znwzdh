@@ -77,6 +77,8 @@ import {
   Upload,
   Zap,
 } from 'lucide-react'
+import { readSessionRaw, removeSessionRaw, writeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
+
 
 type ViewState = 'loading' | 'anonymous' | 'ready' | 'deleted' | 'error'
 
@@ -188,10 +190,10 @@ export default function MeDataPage() {
     lastBackupRef.current = payload
     try {
       if (remaining > 0) {
-        window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({ payload, remaining, offset }))
+        writeSessionRawOrThrow(RESUME_KEY, JSON.stringify({ payload, remaining, offset }))
         setResumeInfo({ remaining, offset })
       } else {
-        window.sessionStorage.removeItem(RESUME_KEY)
+        removeSessionRaw(RESUME_KEY)
         setResumeInfo(null)
       }
     } catch {
@@ -206,7 +208,7 @@ export default function MeDataPage() {
     // 读 sessionStorage 放微任务：effect 同步段不触碰 setState（set-state-in-effect）
     void Promise.resolve().then(() => {
       try {
-        const raw = window.sessionStorage.getItem(RESUME_KEY)
+        const raw = readSessionRaw(RESUME_KEY)
         if (!raw) return
         const parsed = JSON.parse(raw) as { payload?: Record<string, unknown>; remaining?: number; offset?: number }
         if (parsed?.payload && typeof parsed.remaining === 'number' && parsed.remaining > 0) {
@@ -215,7 +217,7 @@ export default function MeDataPage() {
         }
       } catch {
         // 坏数据直接清掉，不让一次解析失败卡住导入区
-        try { window.sessionStorage.removeItem(RESUME_KEY) } catch { /* 忽略 */ }
+        try { removeSessionRaw(RESUME_KEY) } catch { /* 忽略 */ }
       }
     })
   }, [state])

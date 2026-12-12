@@ -21,6 +21,7 @@ export interface PingResult {
 export async function probeSiteLatency(
   targetUrl: string,
   timeoutMs = 4500,
+  externalSignal?: AbortSignal,
 ): Promise<PingResult> {
   const testedAt = Date.now()
 
@@ -36,6 +37,11 @@ export async function probeSiteLatency(
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  // 外部取消（组件卸载/切站）与内部超时合并：任一路触发都停探针
+  const signal =
+    externalSignal && typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([controller.signal, externalSignal])
+      : controller.signal
   const startTime = performance.now()
 
   try {
@@ -46,7 +52,7 @@ export async function probeSiteLatency(
       mode: 'no-cors',
       cache: 'no-store',
       credentials: 'omit',
-      signal: controller.signal,
+      signal,
     })
 
     clearTimeout(timer)

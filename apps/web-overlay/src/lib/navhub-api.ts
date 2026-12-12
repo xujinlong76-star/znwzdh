@@ -19,8 +19,8 @@
  */
 export { anonHeaders, getApiToken, hubGet, hubSend, hubUrl, setApiToken } from './navhub-api/core'
 export type { HubSearchHit, HubSearchResult, HubSite, HubSiteRelation, HubSiteRelationsPayload, HubTag } from './navhub-api/types'
-export { buildClickEventBody, flushClickOutbox, newClickEventId, reportClick, searchSites } from './navhub-api/search'
-export type { ClickReportContext, SearchParams } from './navhub-api/search'
+export { buildClickEventBody, buildImpressionEventBody, flushClickOutbox, newClickEventId, reportClick, reportImpressions, resetImpressionDedupeForTest, searchSites } from './navhub-api/search'
+export type { ClickReportContext, ImpressionReportItem, SearchParams } from './navhub-api/search'
 export { fetchCategories, fetchCategoryCounts, fetchHyperbolicAlternatives, fetchNewSites, fetchRelatedTags, fetchSimilar, fetchSimilarByTags, fetchSite, fetchTags, fetchTrending, fetchTrendingMeta } from './navhub-api/catalog'
 export type { HubCategoryLite, HubHyperbolicHit, HubHyperbolicPayload, RelatedTag, RelatedTagsResponse, TrendingMeta } from './navhub-api/catalog'
 export { fetchSimilarSuggestions, fetchSiteSimilarInsights, lookupSimilarSites } from './navhub-api/similar'

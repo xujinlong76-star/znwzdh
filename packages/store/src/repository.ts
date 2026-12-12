@@ -78,8 +78,10 @@ import * as notificationsRepo from "./repository/notifications.ts";
 import * as dramaCheckRepo from "./repository/drama-check.ts";
 import * as usersRepo from "./repository/users.ts";
 import * as authTokensRepo from "./repository/auth-tokens.ts";
+import * as searchCtrRepo from "./repository/search-ctr.ts";
 import * as tokensRepo from "./repository/tokens.ts";
 import * as collectionsRepo from "./repository/collections.ts";
+import * as backupPlatformRepo from "./repository/backup-platform.ts";
 import * as submissionReviewsRepo from "./repository/submission-reviews.ts";
 export type { SubmissionFeedbackItem, SubmissionReviewRecord } from "./repository/submission-reviews.ts";
 import * as publicPagesRepo from "./repository/public-pages.ts";
@@ -275,8 +277,13 @@ export class Repository extends JobsDelegations {
 
   /* ------------------------- 站点 ------------------------- */
 
-  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listSites(this, filter);
+  }
+
+  /** 重复站点扫描的瘦身取数（四列一条语句，口径与 listSites active 扫描等价），见 sites.ts */
+  async listSiteDuplicateInputs(limit = 1000): Promise<sitesRepo.SiteDuplicateInput[]> {
+    return sitesRepo.listSiteDuplicateInputs(this, limit);
   }
 
   /**
@@ -1148,7 +1155,7 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.listFavoritesPage(this, userId, query);
   }
 
-  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
     return favoritesRepo.addFavorite(this, input);
   }
 
@@ -1175,7 +1182,7 @@ async savedPluginEmbeddings(filter?: {
   async updateFavorite(
     userId: string,
     siteId: string,
-    patch: { folderId?: string | null | undefined; note?: string | null | undefined},
+    patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined},
   ): Promise<favoritesRepo.FavoriteUpdateResult> {
     return favoritesRepo.updateFavorite(this, userId, siteId, patch);
   }
@@ -1361,6 +1368,21 @@ async savedPluginEmbeddings(filter?: {
 /** 自 since 起各站点的收藏次数（siteId → 次数）。 */
   async favoriteCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.favoriteCountsSince(this, since);
+  }
+
+  /** query→site CTR 先验增量聚合一轮（水位线 + 半衰期衰减，见 repository/search-ctr.ts）。 */
+  async aggregateSearchCtr(now: number = Date.now()): Promise<searchCtrRepo.CtrAggregateResult> {
+    return searchCtrRepo.aggregateSearchCtr(this, now);
+  }
+
+  /** 读一条 query→site CTR 聚合行（无行返回 null）。 */
+  async getQuerySiteCtr(query: string, siteId: string): Promise<searchCtrRepo.QuerySiteCtrRow | null> {
+    return searchCtrRepo.getQuerySiteCtr(this, query, siteId);
+  }
+
+  /** 读某 query 的全部 CTR 聚合行（融合接入线取先验用）。 */
+  async listQuerySiteCtr(query: string): Promise<searchCtrRepo.QuerySiteCtrRow[]> {
+    return searchCtrRepo.listQuerySiteCtr(this, query);
   }
 
   async favoriteCountOf(siteId: string): Promise<number> {
@@ -2225,9 +2247,57 @@ async revokeAllSessions(userId: string): Promise<number> {
     return systemRepo.setSystemState(this, key, value);
   }
 
+  /* ------------------------- 平台冷备域（P1-5 线B） ------------------------- */
+
+  async collectBackupDomains() {
+    return backupPlatformRepo.collectBackupDomains(this);
+  }
+
+  async restoreBackupDomains(
+    backup: Parameters<typeof backupPlatformRepo.restoreBackupDomains>[1],
+    siteIdMap: ReadonlyMap<string, string>,
+  ) {
+    return backupPlatformRepo.restoreBackupDomains(this, backup, siteIdMap);
+  }
+
+  async countBackupDomainWork(
+    backup: Parameters<typeof backupPlatformRepo.countBackupDomainWork>[1],
+    siteIdMap: ReadonlyMap<string, string>,
+  ) {
+    return backupPlatformRepo.countBackupDomainWork(this, backup, siteIdMap);
+  }
+
+  async applyRestoredSiteFields(rows: backupPlatformRepo.RestoredSiteFields[]) {
+    return backupPlatformRepo.applyRestoredSiteFields(this, rows);
+  }
+
+  async restoreBackupCategories(
+    categories: Parameters<typeof backupPlatformRepo.restoreBackupCategories>[1],
+  ) {
+    return backupPlatformRepo.restoreBackupCategories(this, categories);
+  }
+
+  async clearPlatformDomain() {
+    return backupPlatformRepo.clearPlatformDomain(this);
+  }
+
+  async countPlatformDomain() {
+    return backupPlatformRepo.countPlatformDomain(this);
+  }
+
   /** @internal 多实例「窗口内只做一次」：单条 UPSERT 原子占坑，见 repository/system.ts */
   async claimSystemState(key: string, value: unknown, windowMs: number, now = Date.now()): Promise<boolean> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
+  }
+
+  /** system_states 总行数（§6.3 防膨胀哨兵指标的数据源） */
+  async countSystemStates(): Promise<number> {
+    return systemRepo.countSystemStates(this);
+  }
+
+  /** 旧 scrypt 哈希未迁移的凭据账号数（§6.3 指标，ADR-0012 迁移进度） */
+  async countLegacyHashAccounts(): Promise<number> {
+    return systemRepo.countLegacyHashAccounts(this);
   }
 
 
@@ -2610,18 +2680,30 @@ async revokeAllSessions(userId: string): Promise<number> {
    * 只读语句才走零阻塞读路径。`runCount` 名字看着像读，实际几乎都是写（DELETE/UPDATE）。
    */
   async runCount(sqlText: string, params: unknown[]): Promise<number> {
-    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.runCount(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) {
+      const n = await ioRepo.runCount(this, sqlText, params);
+      this.notifySearchDataChanged(sqlText);
+      return n;
+    }
 // 事务内直跑，否则按语句类型走写队列 / 读路径。
     const exec = () => ioRepo.runCount(this, sqlText, params);
-    return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
+    const n = await (isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec));
+    this.notifySearchDataChanged(sqlText);
+    return n;
   }
 
   /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
   async raw(sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
-    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) {
+      const rows = await ioRepo.raw(this, sqlText, params);
+      this.notifySearchDataChanged(sqlText);
+      return rows;
+    }
 // 事务内直跑，否则按语句类型走写队列 / 读路径。
     const exec = () => ioRepo.raw(this, sqlText, params);
-    return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
+    const rows = await (isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec));
+    this.notifySearchDataChanged(sqlText);
+    return rows;
   }
 
   /**
@@ -2660,8 +2742,46 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /** @internal repository/* 域函数使用 */
   async run(sqlText: string, params: unknown[] = []): Promise<void> {
-    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.run(this, sqlText, params);
-    return this.dbGate.write(() => ioRepo.run(this, sqlText, params));
+    if (isActiveTransaction(this.txContext.getStore())) {
+      await ioRepo.run(this, sqlText, params);
+    } else {
+      await this.dbGate.write(() => ioRepo.run(this, sqlText, params));
+    }
+    this.notifySearchDataChanged(sqlText);
+  }
+
+  /**
+   * 搜索数据写失效通知（P1-1 线B）。
+   *
+   * SearchEngine 的别名图与纠错词典是进程内整包缓存，失效靠这里的写漏斗：
+   * run/runCount/raw 是仓储层全部写语句的唯一出口，写成功后按 SQL 命中的
+   * 表名通知订阅者标脏（重建是懒触发+单飞，通知本身只翻脏标志，零查询成本）。
+   * 事务内写入在提交前就通知——订阅者的重建带代次校验，事务中途的重建
+   * 读到旧快照也不会把脏标志误清（见 search.ts 代次逻辑）。
+   * 直写 db 的路径（迁移/维护脚本）不走漏斗，由订阅者的 TTL 兜底。
+   */
+  private readonly searchDataListeners = new Set<(table: string) => void>();
+
+  /** 订阅搜索相关表（sites/tags/tag_aliases/categories/site_tags）的写通知；返回退订函数。 */
+  onSearchDataChanged(listener: (table: string) => void): () => void {
+    this.searchDataListeners.add(listener);
+    return () => {
+      this.searchDataListeners.delete(listener);
+    };
+  }
+
+  private notifySearchDataChanged(sqlText: string): void {
+    if (this.searchDataListeners.size === 0) return;
+    const m = /\b(?:insert\s+into|update|delete\s+from|replace\s+into)\s+"?(sites|tags|tag_aliases|categories|site_tags)\b/i.exec(sqlText);
+    if (!m) return;
+    const table = m[1]!.toLowerCase();
+    for (const listener of this.searchDataListeners) {
+      try {
+        listener(table);
+      } catch {
+        // 订阅者异常不得影响写路径本身
+      }
+    }
   }
 
 }

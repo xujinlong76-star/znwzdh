@@ -24,8 +24,9 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
-import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins'
 import { getIdentity } from '@/lib/identity'
+import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { applyMarketplaceListLoad, mergeSilentSync, shouldSilentSyncFirstLoad, type MarketplaceFilterSet, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
@@ -342,10 +343,13 @@ export function PluginMarketBoard({
     }
   }, [filtersReady, kind, q, sort, starredOnly])
 
+  // 新一轮 load 先掐断上一轮在途请求，旧结果不许覆盖新一轮列表
+  const nextLoadController = useLatestAbortController()
+
   const load = useCallback(
     async (offset: number, append: boolean, silent = false) => {
-      // 记下发出时的补丁世代：resolve 时若有卡片补丁晚于此次发出，旧快照
-      // 不得覆盖已补丁条目（见 overlayPatched）。
+      const ctrl = nextLoadController()
+      // 记下发出时的补丁世代：resolve 时若有卡片补丁晚于此次发出，旧快照不得覆盖已补丁条目（见 overlayPatched）
       const patchSeqAtIssue = patchSeqRef.current
       if (!silent) {
         if (append) setLoadingMore(true)
@@ -369,9 +373,8 @@ export function PluginMarketBoard({
           // 的服务端硬限制，超了会被静默截断，合并仍只写回取回的部分。
           limit: silent ? Math.max(PAGE_SIZE, initialItems?.length ?? 0) : PAGE_SIZE,
           offset,
-        },
-        onDegraded,
-      )
+        }, onDegraded, ctrl.signal)
+      if (ctrl.signal.aborted) return // 已被新一轮 load 取消：整段丢弃，loading 态归新一轮管
       // 追加页失败时 res 是降级兜底（items 空、total 0），不能拿它覆盖现有状态：
       // 一次瞬间故障会把「共 N 个」改成 0、加载更多按钮随之消失，后面的页再也到不了，
       // 而列表里明明还留着前面那些插件。失败就保持原样，让用户重试。
@@ -395,12 +398,9 @@ export function PluginMarketBoard({
         const items = overlayPatched(next.items, patchSeqAtIssue)
         return items === next.items ? next : { ...next, items }
       })
-      if (!silent) {
-        if (append) setLoadingMore(false)
-        else setLoading(false)
-      }
+      if (!silent) { if (append) setLoadingMore(false); else setLoading(false) }
     },
-    [kind, q, sort, starredOnly, overlayPatched, initialItems],
+    [kind, q, sort, starredOnly, overlayPatched, initialItems, nextLoadController],
   )
 
   // 首帧用服务端数据，但 SSR 拿不到浏览器的匿名身份：挂载后静默重取一次
@@ -482,21 +482,21 @@ export function PluginMarketBoard({
   // 等地址栏筛选解析完（filtersReady）再取，避免带错筛选条件白跑一趟。
   useEffect(() => {
     if (!filtersReady || hasFilter) return
-    let cancelled = false
+    const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
     void Promise.all([
-      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }),
-      fetchPlugins({ sort: 'popular', limit: 5 }),
-      fetchPlugins({ sort: 'rating', limit: 5 }),
-      fetchPlugins({ sort: 'new', limit: 5 }),
+      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }, undefined, ctrl.signal),
+      fetchPlugins({ sort: 'popular', limit: 5 }, undefined, ctrl.signal),
+      fetchPlugins({ sort: 'rating', limit: 5 }, undefined, ctrl.signal),
+      fetchPlugins({ sort: 'new', limit: 5 }, undefined, ctrl.signal),
     ]).then(([f, popular, rating, fresh]) => {
-      if (cancelled) return
+      if (ctrl.signal.aborted) return
       // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
       setFeatured(overlayPatched(f.items, patchSeqAtIssue))
       setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
     })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [filtersReady, hasFilter, reloadToken, overlayPatched])
 
@@ -507,18 +507,18 @@ export function PluginMarketBoard({
       setRelated([])
       return
     }
-    let cancelled = false
+    const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
-    void fetchPlugins({ sort: 'popular', limit: 3 })
+    void fetchPlugins({ sort: 'popular', limit: 3 }, undefined, ctrl.signal)
       .then((res) => {
         // 相关卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
-        if (!cancelled) setRelated(overlayPatched(res.items.slice(0, 3), patchSeqAtIssue))
+        if (!ctrl.signal.aborted) setRelated(overlayPatched(res.items.slice(0, 3), patchSeqAtIssue))
       })
       .catch(() => {
         // 建议位取数失败静默为空，不挡主空态
       })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [filtersReady, loading, list.items.length, list.loadFailed, hasFilter, starredOnly, overlayPatched])
 

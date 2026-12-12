@@ -115,12 +115,8 @@ import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
-import {
-  clearCloudFavorites,
-  searchSites,
-  updateFavoriteMeta,
-  type HubFavoriteFolder,
-} from '@/lib/navhub-api'
+import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
+import { searchSites } from '@/lib/navhub-api/search'
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,
@@ -151,6 +147,8 @@ import {
 import { pruneSelected } from '@/lib/selection'
 import { buildCompareHref } from '@/lib/compare'
 import dynamic from 'next/dynamic'
+import { onStorageChange, readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 // 两个面板都只在用户点开时才需要：金库导入/导出、插件包导出向导。
 // 静态引入会把它们连同依赖拉进 /favorites 的首屏 chunk（首屏预算已超 5 KB）。
@@ -189,7 +187,7 @@ const LOCAL_FOLDERS_KEY = LOCAL_FOLDERS_STORAGE_KEY
 // 读本地存储里的收藏文件夹，损坏返回空数组
 function readLocalFolders(): LocalFolder[] {
   try {
-    return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_KEY))
+    return parseLocalFolders(readRaw(LOCAL_FOLDERS_KEY))
   } catch {
     return []
   }
@@ -198,7 +196,7 @@ function readLocalFolders(): LocalFolder[] {
 // 写本地存储里的收藏文件夹，写失败不影响收藏本身
 function writeLocalFolders(folders: LocalFolder[]): void {
   try {
-    window.localStorage.setItem(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
+    writeRaw(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
   } catch {
     // 写不进去只丢分组能力，不影响收藏本身
   }
@@ -302,10 +300,10 @@ export default function FavoritesPage() {
     const refresh = () => setShelvedCount(readShelvedFavorites().length)
     refresh()
     window.addEventListener('navhub_shelved_updated', refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener('navhub_shelved_updated', refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
   // 冬眠收藏：手动冬眠集合（本机键）+ 冬眠区折叠态；订阅手动集合变更事件刷新。
@@ -320,10 +318,10 @@ export default function FavoritesPage() {
     const refresh = () => setManualHibernated(readManualHibernated())
     refresh()
     window.addEventListener(HIBERNATION_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener(HIBERNATION_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
   // 「好久没打开」的徽标与横幅：本机离线最近访问 + 登录用户的云端 visits
@@ -902,8 +900,9 @@ export default function FavoritesPage() {
 
   /**
    * 保存快捷链接：创建时全量校验（validateQuicklink），不过就地报错、
-   * 不写盘。v1 本地 only：不推云端（FavoriteSyncOp 与服务端 zod 没有
-   * 这两个字段），也不发 updateFavoriteMeta——云端没有消费方。
+   * 不写盘。写入走 updateMeta（本地先落盘、置脏），随后由批量同步
+   * （ops 带 quickPrefix/templateUrl 对）推到云端，换设备登录即回来；
+   * 服务端落库时还会用同口径校验收敛非法对。
    * 前缀冲突只警告不拦截：触发时用户 quicklink 优先于内置引擎。
    */
   const saveQuicklink = useCallback((siteId: string) => {
@@ -917,7 +916,7 @@ export default function FavoritesPage() {
     setQuicklinkError(null)
   }, [favorites, quickPrefixDraft, quickTemplateDraft])
 
-  /** 清除快捷链接：两个字段一起清（null = 清除），只动本机 */
+  /** 清除快捷链接：两个字段一起清（null = 清除），随批量同步推到云端 */
   const clearQuicklink = useCallback((siteId: string) => {
     favorites.updateMeta(siteId, { quickPrefix: null, templateUrl: null })
     setQuicklinkEditor(null)
@@ -1274,8 +1273,8 @@ export default function FavoritesPage() {
   /** 首次导入/首次加密备份的克制成功提示（成长事件由 useFavorites 落库链路统一记账）。 */
   const celebrateFirstMilestone = (key: string, message: string) => {
     try {
-      if (window.localStorage.getItem(key)) return
-      window.localStorage.setItem(key, '1')
+      if (readRaw(key)) return
+      writeRaw(key, '1')
     } catch {
       // 存不了就每次提示——比静默漏掉里程碑更好
     }
@@ -2911,7 +2910,7 @@ export default function FavoritesPage() {
                           )
                         })()}
                         <span className="text-[11px] text-muted-foreground">
-                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。本机有效，不会同步到云端。
+                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。会随收藏同步到云端，换设备登录后照样能用。
                         </span>
                       </span>
                     ) : (

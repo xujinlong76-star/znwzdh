@@ -43,6 +43,9 @@ export interface SignInFailureNotice {
 /** 网络层根本连不上时用这个（`signIn` 抛异常，而不是返回结果） */
 export const NETWORK_FAILURE_STATUS = 0
 
+/** 登录请求超时（服务端慢/无响应，客户端有界等待后放弃）时用这个错误码 */
+export const SIGNIN_TIMEOUT_ERROR = "SignInTimeout"
+
 export const PASSWORD_MISMATCH =
   "管理员账号密码或 Token 不匹配。请重新输入。";
 
@@ -87,6 +90,16 @@ export function describeSignInFailure(result?: SignInResultLike | null): SignInF
 
   const status = typeof result.status === "number" ? result.status : null;
   const error = typeof result.error === "string" ? result.error : "";
+
+  // ①b 请求超时：服务端慢到有界等待耗尽（与「连不上」分开说——服务在，
+  // 只是没在时限内回话；重试或稍后再试，不要让用户对着转圈无限等）
+  if (error === SIGNIN_TIMEOUT_ERROR) {
+    return {
+      message: "登录服务响应超时（服务器正忙或网络缓慢）。请稍等片刻再重试；若已登录成功，刷新页面即可进入。",
+      userInput: false,
+      retryable: true,
+    };
+  }
 
   // ② 网络不可达（页面在 catch 里用 status=0 表示）
   if (status === NETWORK_FAILURE_STATUS) {

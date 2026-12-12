@@ -186,8 +186,9 @@ describe('开关：默认开，本机存储', () => {
 
   it('组件读本机偏好，关闭只影响本栏显隐', () => {
     const src = read(COMPONENT)
-    expect(src).toContain('loadHalfScreenDockOn(window.localStorage)')
-    expect(src).toContain('setHalfScreenDockOn(false, window.localStorage)')
+    // §4.2 收敛后存储经统一层探测（getBrowserStorage），断言按新行为改写、意图不变
+    expect(src).toContain('loadHalfScreenDockOn(getBrowserStorage())')
+    expect(src).toContain('setHalfScreenDockOn(false, getBrowserStorage())')
     expect(src).toContain('if (!on) return null')
   })
 
@@ -206,8 +207,8 @@ describe('开关：默认开，本机存储', () => {
     const dockAt = panel.indexOf('HalfScreenDockField idPrefix')
     expect(densityAt).toBeGreaterThan(-1)
     expect(dockAt).toBeGreaterThan(densityAt)
-    expect(panel).toContain('loadHalfScreenDockOn(window.localStorage)')
-    expect(panel).toContain('setHalfScreenDockOn(next, window.localStorage)')
+    expect(panel).toContain('loadHalfScreenDockOn(getBrowserStorage())')
+    expect(panel).toContain('setHalfScreenDockOn(next, getBrowserStorage())')
   })
 })
 

@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 顶栏布局守卫（header-scroll-refactor-1222）：
  * 1024px–1366px 档搜索框 / AI 找站 / Ctrl+K 徽章 /「今日 N 项」文字重叠的回归守卫。
@@ -132,7 +133,7 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
 })
 
 describe('search-palette：搜索框 Flex 内布局', () => {
-  const src = read('src/components/search-palette.tsx')
+  const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
 
   it('根节点去掉 sm:min-w-[380px] / lg:min-w-[420px]（不再顶出父容器）', () => {
     expect(src).toContain('relative w-full max-w-2xl min-w-0 mx-auto')

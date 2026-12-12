@@ -253,6 +253,10 @@ for (const rel of [
   // 依赖清理（2026-12-03）：next-auth 类型残留与零引用 registry 组件/编辑器随
   // 未用依赖一并修剪；三个 next-auth 孤儿文件不在此列（影子覆写处置，见上）。
   "src/types/next-auth.d.ts",
+  // 拖拽收敛（2026-12-07）：@hello-pangea/dnd 已全仓移除（管理端迁 @dnd-kit 单栈），
+  // 上游 tarball 仍带其模块类型声明 dnd.d.ts；不修剪会让 admin-sortable-guard
+  // 的「pangea 零残留」在 vendored 树上误红，且声明指向已删依赖。
+  "src/types/dnd.d.ts",
   "src/components/ui/json-editor.tsx",
   "src/registry/new-york/ui/accordion.tsx",
   "src/registry/new-york/ui/aspect-ratio.tsx",

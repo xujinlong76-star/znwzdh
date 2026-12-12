@@ -14,6 +14,8 @@ import { Wrench, Copy, Check, RefreshCw, Braces, Binary, Clock, Link2, KeyRound,
 import { parseSpeculativeIntent } from '@/lib/speculative'
 import { copyText } from '@/lib/clipboard'
 import { generateSecureUuid } from '@/lib/secure-random'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 interface QuickToolsDrawerProps {
   open: boolean
@@ -56,12 +58,12 @@ export function QuickToolsBody() {
   // 0-RTT 扩展微工具状态 (JWT / Cron / Curl)
   const [jwtInput, setJwtInput] = useState('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJuYXZodWItZGV2IiwiaXNzIjoibmF2aHViLmh1YiIsImV4cCI6OTk5OTk5OTk5OX0.signature')
   const [cronInput, setCronInput] = useState('*/5 * * * *')
-  const [curlInput, setCurlInput] = useState('curl -X POST https://api.navhub.local/v1/search -d "{\"q\":\"ai\"}"')
+  const [curlInput, setCurlInput] = useState('curl "https://58q8.com/api/search?q=ai"')
 
   // 极客小工具本地草稿记忆 (E3: 解决意外刷新/关闭抽屉丢失调试代码的痛点)
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('navhub_quick_tools_draft')
+      const saved = readRaw('navhub_quick_tools_draft')
       if (saved) {
         const parsed = JSON.parse(saved)
         if (parsed.activeTab) setActiveTab(parsed.activeTab)
@@ -77,7 +79,7 @@ export function QuickToolsBody() {
   useEffect(() => {
     try {
       const payload = JSON.stringify({ activeTab, jsonInput, b64Input, tsInput })
-      localStorage.setItem('navhub_quick_tools_draft', payload)
+      writeRaw('navhub_quick_tools_draft', payload)
     } catch {
       /* 忽略本地存储写入配额限制 */
     }

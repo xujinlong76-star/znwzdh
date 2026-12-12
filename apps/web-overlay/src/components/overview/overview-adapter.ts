@@ -29,6 +29,8 @@ import { STORAGE_KEY } from '@/lib/modular/layout-storage'
 import type { MeOverview } from '@/lib/me-types'
 import type { ThemePreference } from '@/lib/user-settings'
 import type { OverviewPageData } from './overview.types'
+import { getBrowserStorage, readRaw } from '@/lib/browser-storage'
+
 
 /** use-modular-layout.ts:16 的 v1 键（该文件内私有，此处按字面复述，仅读）。 */
 const LEGACY_STORAGE_KEY = 'navhub_modular_layout_v1'
@@ -74,8 +76,8 @@ export function formatShanghaiMinute(ms: number | null | undefined): string | nu
  */
 export function readWorkspaceWidgetCount(): number {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return PRESET_TEMPLATES[0]?.widgets.length ?? 0
-    const rawV2 = window.localStorage.getItem(STORAGE_KEY)
+    if (typeof window === 'undefined' || !getBrowserStorage()) return PRESET_TEMPLATES[0]?.widgets.length ?? 0
+    const rawV2 = readRaw(STORAGE_KEY)
     if (rawV2) {
       const parsed = JSON.parse(rawV2) as { activeBoardId?: unknown; boards?: unknown }
       if (Array.isArray(parsed.boards)) {
@@ -86,7 +88,7 @@ export function readWorkspaceWidgetCount(): number {
         if (Array.isArray(widgets)) return widgets.length
       }
     }
-    const rawV1 = window.localStorage.getItem(LEGACY_STORAGE_KEY)
+    const rawV1 = readRaw(LEGACY_STORAGE_KEY)
     if (rawV1) {
       const parsed = JSON.parse(rawV1) as { widgets?: unknown }
       if (Array.isArray(parsed.widgets)) return parsed.widgets.length

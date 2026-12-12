@@ -35,15 +35,9 @@ import {
   writeTrash,
   type TrashedFavorite,
 } from '@/lib/favorites-trash'
-import {
-  clearFavoriteTrash,
-  listFavoriteTrash,
-  purgeFavoriteTrash,
-  restoreFavoriteTrash,
-  restoreFavoriteTrashBatch,
-  type HubFavoriteTrashItem,
-} from '@/lib/navhub-api'
+import { clearFavoriteTrash, listFavoriteTrash, purgeFavoriteTrash, restoreFavoriteTrash, restoreFavoriteTrashBatch, type HubFavoriteTrashItem } from '@/lib/navhub-api/favorites'
 import { Search, Trash2, Undo2 } from 'lucide-react'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface TrashRow {
   siteId: string
@@ -179,10 +173,10 @@ export default function FavoritesTrashPage() {
     // 回收站更新事件（跨标签页 storage 同步）触发后刷新本地列表。
     const onTrashUpdated = () => refreshLocal()
     window.addEventListener('navhub_trash_updated', onTrashUpdated)
-    window.addEventListener('storage', onTrashUpdated)
+    const offStorageChange = onStorageChange(onTrashUpdated)
     return () => {
       window.removeEventListener('navhub_trash_updated', onTrashUpdated)
-      window.removeEventListener('storage', onTrashUpdated)
+      offStorageChange()
     }
   }, [refreshCloud, refreshLocal])
 

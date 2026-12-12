@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索纠正横幅（搜索容错纠错 · 第 5 项）。
  *
@@ -62,39 +63,44 @@ describe("纠正横幅：/search 页", () => {
 });
 
 describe("纠正横幅：search-palette", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
+  // 2026-12-07 双面板合体后：纠错状态与防抖收敛到共享引擎，壳保留文案与回退动作。
+  const engine = overlaySource("src/hooks/use-unified-omnibar.ts");
 
   it("同款文案 + 回退按钮（nocorrect 重查）", () => {
     expect(src).toContain("已替你纠正为：");
     expect(src).toContain("搜原来的");
     expect(src).toContain("setNocorrectQuery(correction.original)");
-    expect(src).toContain("setRetryToken((n) => n + 1)");
+    expect(engine).toContain("setRetryToken((n) => n + 1)");
   });
 
   it("searchSites 透传 nocorrect（只在回退词等于当前查询时生效）", () => {
-    expect(src).toContain("nocorrect: nocorrectQuery !== null && nocorrectQuery === q");
+    expect(engine).toContain("nocorrect: nocorrectQuery !== null && nocorrectQuery === q");
   });
 
   it("有 correction 时不显示 didYouMean（两者二选一）", () => {
     expect(src).toContain(") : didYouMean ? (");
-    expect(src).toContain("setCorrection(res.correction)");
+    expect(engine).toContain("setCorrection(res.correction)");
   });
 
   it("200ms 防抖与 AbortController 逻辑不动", () => {
-    expect(src).toContain("const delay = skipDebounceRef.current ? 0 : 200");
-    expect(src).toContain("}, delay)");
-    expect(src).toContain("new AbortController()");
+    // 防抖值参数化（内联 200 / ⌘K 180），引擎统一实现
+    expect(engine).toContain("const delay = skipDebounceRef.current ? 0 : debounceMs");
+    expect(src).toContain("debounceMs: 200");
+    expect(engine).toContain("}, delay)");
+    expect(engine).toContain("new AbortController()");
   });
 });
 
 describe("纠正横幅：spotlight-modal", () => {
-  const src = overlaySource("src/components/search/spotlight-modal.tsx");
+  const src = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
 
   it("同款文案 + 回退（nocorrect 重查）", () => {
     expect(src).toContain("已替你纠正为：");
     expect(src).toContain("搜原来的");
     expect(src).toContain("setNocorrectQuery(correction.original)");
-    expect(src).toContain("setCorrection(sitesRes?.correction ?? null)");
+    // 合体后 correction 由引擎从站点响应写入，壳只消费
+    expect(overlaySource("src/hooks/use-unified-omnibar.ts")).toContain("setCorrection(res.correction)");
   });
 
   it("有 correction 时不显示 didYouMean（两处渲染点都二选一）", () => {

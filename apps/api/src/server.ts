@@ -26,6 +26,7 @@ import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
+import { parseTraceparent } from "./trace-context.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
 import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, sendError, type RateLimitQuota } from "./error-envelope.ts";
 import {
@@ -437,9 +438,16 @@ export async function buildServer(ctx: AppContext) {
     const incoming = String(req.headers["x-request-id"] ?? "").trim();
     const rid = incoming.length > 0 ? incoming.slice(0, 128) : req.id;
     (req as unknown as { requestId: string }).requestId = rid;
+    // W3C traceparent 透传（§6.3）：上游带了合法 traceparent 时，把 traceId
+    // 挂进请求日志子字段，BFF ↔ API ↔ MCP 三跳按同一 traceId 对账。
+    // 缺失/畸形不挂字段也不自造 traceId（见 trace-context.ts 行为约定）。
+    const trace = parseTraceparent(req.headers["traceparent"]);
+    if (trace) {
+      (req as unknown as { traceId: string }).traceId = trace.traceId;
+    }
     // 让每行日志都带同一个 requestId：否则日志里只有进程内随机 reqId，
     // 客户端/反代拿 x-request-id 对不上任何一条记录。
-    req.log = req.log.child({ requestId: rid });
+    req.log = req.log.child(trace ? { requestId: rid, traceId: trace.traceId } : { requestId: rid });
     reply.header("x-request-id", rid);
     // Server-Timing 的起点：在 onSend 里算出「应用处理耗时」，
     // 让浏览器 DevTools / Lighthouse / RUM 都能把慢请求归因到服务端。
@@ -770,10 +778,22 @@ export async function buildServer(ctx: AppContext) {
         } catch {
           loopback = false;
         }
+        // 与 better-auth trustedOrigins 同口径（auth-better.ts trustedAuthOrigins）：
+        // publicUrl 自身 origin 一并受信。只认 CORS 白名单时，部署方配了
+        // NAVHUB_PUBLIC_URL 却漏配 NAVHUB_CORS_ORIGINS 会把公网浏览器登录
+        // 全判 403（2026-12-11 58q8 公网登录事故），而 publicUrl 本就是
+        // 「本站 Web 源」的权威声明，不该再要求第二处重复登记。
+        let publicOrigin = "";
+        try {
+          publicOrigin = new URL(ctx.config.publicUrl).origin;
+        } catch {
+          publicOrigin = "";
+        }
         const allowed =
           loopback ||
           ctx.config.corsOrigins.includes("*") ||
-          ctx.config.corsOrigins.includes(origin);
+          ctx.config.corsOrigins.includes(origin) ||
+          (publicOrigin !== "" && origin === publicOrigin);
         if (!allowed) {
           return reply.code(403).send({ error: "Origin 不在允许列表中" });
         }

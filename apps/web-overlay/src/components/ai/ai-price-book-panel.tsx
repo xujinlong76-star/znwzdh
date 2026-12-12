@@ -14,7 +14,7 @@ import { AlertCircle, CheckCircle2, Coins, Info, Loader2, Plus, RefreshCw, Save,
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { fetchAdminAiPrices, saveAdminAiPrices, type HubLlmModelPrice } from '@/lib/navhub-api'
+import { fetchAdminAiPrices, saveAdminAiPrices, type HubLlmModelPrice } from '@/lib/navhub-api/admin-ai'
 
 interface PriceRow {
   model: string

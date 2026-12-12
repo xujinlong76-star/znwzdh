@@ -37,7 +37,7 @@ import {
 } from '@/lib/offline-recent'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { getIdentity } from '@/lib/identity'
-import { reportClick } from '@/lib/navhub-api'
+import { reportClick } from '@/lib/navhub-api/search';
 
 const QuickDockAllDialog = dynamic(
   () => import('@/components/home-windows/quick-dock-all-dialog').then((m) => m.QuickDockAllDialog),

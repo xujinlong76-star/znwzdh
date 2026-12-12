@@ -395,6 +395,7 @@ describe("开场白锚定校验", () => {
         title: "商场看中羽绒服网上便宜一千",
         url: "https://s.weibo.com/weibo?q=x",
         hotValue: 1123390,
+        hotLabel: null,
         fetchedAt: 1,
       },
     ],

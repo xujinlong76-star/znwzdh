@@ -13,7 +13,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**

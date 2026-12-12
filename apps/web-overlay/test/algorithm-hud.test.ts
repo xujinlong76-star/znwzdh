@@ -86,10 +86,12 @@ describe("W1-4 HUD: acceptance", () => {
     expect(readOverlay("app/search/search-results.tsx")).toContain(
       "AlgorithmHudBadge",
     );
-    expect(readOverlay("components/search-palette.tsx")).toContain(
-      "AlgorithmHudBadge",
-    );
-    expect(readOverlay("components/search/spotlight-modal.tsx")).toContain(
+    // 壳拆分后徽章在呈现层：壳+呈现层合并读（断言不变，只跟到新家）
+    expect(
+      readOverlay("components/search-palette.tsx") +
+        readOverlay("components/search/search-palette-presentation.tsx"),
+    ).toContain("AlgorithmHudBadge");
+    expect(readOverlay("components/search/spotlight-results.tsx")).toContain(
       "AlgorithmHudBadge",
     );
     expect(readOverlay("components/navigation-card.tsx")).not.toContain(

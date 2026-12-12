@@ -1,3 +1,4 @@
+import { prepaintRead, readRaw } from './browser-storage'
 /**
  * 全站字号档位（年长 / 视力弱用户的「大字模式」）。
  *
@@ -35,7 +36,7 @@ export function parseFontSizeLevel(raw: string | null): FontSizeLevel {
 export function loadFontSizeLevel(storage: Storage | null): FontSizeLevel {
   if (!storage) return 'standard'
   try {
-    return parseFontSizeLevel(storage.getItem(FONT_SIZE_STORAGE_KEY))
+    return parseFontSizeLevel(readRaw(FONT_SIZE_STORAGE_KEY, storage))
   } catch {
     return 'standard'
   }
@@ -53,7 +54,7 @@ export const FONT_SIZE_PREPAINT_SCRIPT = [
   '(function(){',
   'try{',
   `var px=${JSON.stringify(FONT_SIZE_PX)};`,
-  `var level=localStorage.getItem(${JSON.stringify(FONT_SIZE_STORAGE_KEY)})||'standard';`,
+  `var level=${prepaintRead(FONT_SIZE_STORAGE_KEY)}||'standard';`,
   'if(!px[level])level=\'standard\';',
   'document.documentElement.style.fontSize=px[level]+"px";',
   'document.documentElement.dataset.fontSize=level;',

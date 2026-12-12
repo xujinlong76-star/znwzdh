@@ -122,6 +122,9 @@ export interface FavoriteSyncOp {
   note?: string | null
   /** 标签（T22）：add 全量覆盖；update 显式传入才写；null = 清除 */
   tags?: string[] | null
+  /** Quicklinks 对：成对发送（同有或同 null）；update 任一侧出现即按对结算 */
+  quickPrefix?: string | null
+  templateUrl?: string | null
   /** 客户端发生时间；省略则由服务端取当前时间（LWW 依据） */
   at?: number
 }

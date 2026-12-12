@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Loader2, Radar, RefreshCw, Search, Sparkles } from 'lucide-react'
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core';
 import {
   SCENE_PAGE_SIZE,
   loadSceneUsage,

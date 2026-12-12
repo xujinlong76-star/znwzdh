@@ -3,7 +3,8 @@
  *
  * F-4：admin/layout.tsx 的 generateMetadata 缺 robots:{index:false}，而 robots.ts 只写
  *      Disallow: /admin —— 按爬虫规范 Disallow 只阻止抓取、不阻止收录，22 个后台页
- *      仍可能出现在 SERP。auth / me / favorites / preferences 四个 layout 都已有该行。
+ *      仍可能出现在 SERP。auth / me / favorites 三个 layout 都已有该行
+ *      （原 preferences/layout 已于 2026-12-11 随双设置面合并删除，其 noindex 由 me/layout 覆盖）。
  * F-5：app/error.tsx 把 reportClientError(...) 写在 useEffect 之外，每次 render 都发一次
  *      网络上报；错误边界常重渲染 → 一个错误放大成 N 个请求，且 render 期副作用在
  *      并发渲染下会被丢弃/重放。
@@ -35,7 +36,7 @@ describe("后台必须自行退出索引（F-4）", () => {
     };
     const layouts = walk(resolve(ROOT, "src/app"));
     const withNoindex = layouts.filter((p) => /robots:\s*\{\s*index:\s*false/.test(readFileSync(p, "utf8")));
-    // admin + auth + me + favorites + preferences（≥4 即可，防止只剩 admin 一处被误删）
+    // admin + auth + me + favorites（≥4 即可，防止只剩 admin 一处被误删；preferences 已合并删除）
     expect(withNoindex.length).toBeGreaterThanOrEqual(4);
   });
 });

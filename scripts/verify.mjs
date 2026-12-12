@@ -154,7 +154,6 @@ const GUARD_INPUT_PREFIXES = [
   "apps/web/test/",
   "apps/api/",
   "packages/",
-  "extensions/",
 ];
 // 判断改动是否触及文本不变量守卫的输入面（源码与测试目录）；纯文档改动不触发。
 const touchesGuardInputs = () => (CHANGED ?? []).some((f) => GUARD_INPUT_PREFIXES.some((p) => f.startsWith(p)));
@@ -265,7 +264,6 @@ function runStandardTier() {
   // 插件清单由下方的 gate 覆盖。
   gate("REST 契约一致", "node", ["scripts/generate-rest-contract-types.mjs", "--check"], touches("apps/api/src/routes/") || touches("packages/core/src/"));
   gate("插件清单一致", "node", ["scripts/sync-manifest-parity.mjs", "--check"], touches("packages/core/src/plugin-manifest.ts") || touches("apps/web-overlay/src/lib/plugins/plugin-manifest.ts"));
-  gate("扩展校验", "node", ["scripts/check-extensions.mjs"], touches("extensions/"));
   // 后端 lint 已是硬门禁（error + --max-warnings 0），必须进这条链：
   // 只在 CI 单独跑的规则等于没有规则，本地会一路绿灯直到推上去才红。
   // 直接调各包自己的 eslint，不走 `pnpm --filter … run lint`：pnpm 在 .bin 缺失时

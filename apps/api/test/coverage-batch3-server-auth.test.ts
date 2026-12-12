@@ -231,11 +231,8 @@ describe("仓储分支补测", () => {
     expect(pred).not.toBeNull();
   });
 
-  it("reviewNewsItem 默认与显式 now 两路；队列深度与站点关系可读", async () => {
-    const r1 = await ctx.repo.reviewNewsItem("no-such-news", "approved");
-    expect(r1.changed).toBe(false);
-    const r2 = await ctx.repo.reviewNewsItem("no-such-news", "rejected", Date.now());
-    expect(r2.changed).toBe(false);
+  // reviewNewsItem 已随快讯功能于 2026-12-11 整体删除，本例只保留队列深度与站点关系两路。
+  it("队列深度与站点关系可读", async () => {
     const depth = await ctx.repo.jobsQueueDepth();
     expect(depth).toBeDefined();
     const rel = await ctx.repo.getSiteRelations("no-such-site");

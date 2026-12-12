@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 import type { HomeCategoryIndex } from '@/lib/modular/category-index'
@@ -57,8 +56,6 @@ export interface NavigationContentProps {
   pluginItems?: HubPluginItem[] | null
   /** 服务端渲染的「插件精选」区块槽位（挂载于主栏内、页脚之上，与主区左缘对齐） */
   pluginSpotlight?: ReactNode
-  /** 顶栏「📅 今日」角标摘要 */
-  todayBadge?: HomeTodayBadgeSummary
   /**
    * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
    * 缺省 false = 不渲染降级条。SPEC §3.1 / AC-3.1a、AC-3.1b。

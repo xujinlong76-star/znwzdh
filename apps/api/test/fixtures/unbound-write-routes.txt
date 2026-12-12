@@ -23,7 +23,6 @@ POST /api/plugins/{slug}/review/undo-reject | 撤销驳回回执含恢复后的�
 PUT /api/vault/sync | 金库加密同步协议：响应是版本化密文信封，字段随加密方案与客户端版本演进
 DELETE /api/vault/sync | 金库加密同步协议：清空回执仅对同步客户端有意义，不是公开 JSON 契约
 POST /api/mcp | MCP JSON-RPC 协议：result 由被调用工具自定义，协议层只保证 JSON-RPC 信封
-POST /api/p2p/signal | WebRTC 信令中继：载荷是 SDP/ICE，形状由浏览器与对端协商决定
 POST /api/copilot/chat | SSE 事件流（text/event-stream）：无单一 JSON 响应体，事件序列已由流式客户端测试覆盖
 
 # —— AI 生成/探测：输出由模型或 provider 决定 ——
@@ -42,7 +41,6 @@ POST /api/videos/bili-summary | B站视频 AI 摘要：摘要正文由模型生�
 POST /api/ask | 问问我的收藏：SSE 事件流（text/event-stream）：无单一 JSON 响应体，终稿 answer 的引用校验与降级分支已由 ask-api.test.ts / ask-citations.test.ts 逐分支覆盖；只读前置状态 GET /api/ask/status 已绑定 AskStatusResponse
 POST /api/user/ai/canvas/generate | AI 画布生成：结构化内容由模型按提示生成
 POST /api/user/ai/plugin/generate | AI 插件生成：清单与文件由模型输出
-POST /api/tools/synthesize | 工具合成：结果由模型与检索上下文动态生成
 
 # —— 插件治理/分析报告：逐规则、逐文件或逐 URL 的动态报告 ——
 PATCH /api/admin/plugin-reviews/{id} | 评价审核回执含审核状态机分支与历史动作链
@@ -82,9 +80,7 @@ POST /api/sites/{id}/wayback/heal | Wayback 自愈回执含历史快照信息与
 POST /api/sites/{id}/recommend-alternative | 替代站点推荐含候选列表与逐个探活摘要
 POST /api/sites/auto | 自动收纳回执逐站点决策（分类/标签由模型与规则共同决定）
 POST /api/sites/cluster | 站点聚类结果：簇结构与成员由当前全库数据决定
-POST /api/rank/federated | 联邦排序结果含候选权重快照（随参与实例与特征变化）
 POST /api/enrich | 富化结果逐字段建议（由页面抓取与模型输出决定）
-POST /api/design/harmony | 配色协调报告由输入调色板计算得出（动态报告树）
 POST /api/jobs/retention/preview | 保留策略预览是逐表统计（随数据量与表结构变化）
 
 # —— 运维动作：回执描述本次操作的实际影响面 ——
@@ -95,7 +91,6 @@ POST /api/backup/rewrap | 密钥轮换返回重加密后的信封文件本体（
 
 # ---- 站点/投稿/视频链路（2026-11-06 新增，待补 schema）----
 POST /api/sites/{id}/visual | 场景视觉预览：返回按目标 URL 抓取的候选图与置信度（随页面内容变化）
-POST /api/sites/{id}/video-demo | AI 视频微演示：返回 provider 任务态（processing/completed）或降级动效，字段随 provider 任务与缓存状态变化
 POST /api/sites/batch-classify | 批量分类建议：逐站点的模型/规则决策结果（随全库数据变化）
 POST /api/submissions/prefill | 投稿预填：根据 URL 抓取与模型抽取的字段建议（随目标页面变化）
 POST /api/videos/copilot | 视频 copilot 建议：逐条候选与理由（随模型输出变化）

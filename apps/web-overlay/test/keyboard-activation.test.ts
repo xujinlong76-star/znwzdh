@@ -232,15 +232,6 @@ const MOUSE_ONLY_ALLOWLIST: MouseOnlyAllowlistEntry[] = [
       '真按钮（<button type="button" aria-expanded>）。',
   },
   {
-    file: "src/components/algorithm-lab/hyperbolic-panel.tsx",
-    marker: /setSelectedTech\(/,
-    evidence: ["TECH_NODES.map((node) => (", "onClick={() => setSelectedTech(node.id)}"],
-    why:
-      "庞加莱圆盘上的投影点（TECH_NODES.map((n) => … setSelectedTech(n.id))）重复了" +
-      "同一块区域上方那一排 <Button>（TECH_NODES.map((node) => … setSelectedTech(node.id))），" +
-      "键盘用户走那排按钮即可切换节点。",
-  },
-  {
     file: "src/components/ui/overlay.tsx",
     marker: /aria-hidden="true"[\s\S]*?onClick=\{handleClose\}/,
     evidence: [
@@ -291,12 +282,13 @@ describe("全仓扫描：能点的地方键盘也要能到", () => {
 
   it("扫描确实扫到了东西（正则写错导致空跑时要立刻发现）", () => {
     expect(sources.length).toBeGreaterThan(60);
-    // 下限 3 是当前真实命中数：死链存档徽标随卡片徽标下线而移除后，全仓只剩
+    // 下限 2 是当前真实命中数：死链存档徽标随卡片徽标下线而移除后，全仓只剩
     // 5 处纯鼠标点击（见白名单）；2026-11-21 审计 P0-3 把卡片平替两处 span
-    // 改成真 <button>（进方向键漫游），命中再减 2 → 3。若命中数再掉，要么是
-    // 扫描坏了，要么是又有一处被改成了真按钮——两种情况都值得停下来看一眼
-    // 再改这个数。
-    expect(hits.length).toBeGreaterThanOrEqual(3);
+    // 改成真 <button>（进方向键漫游），命中再减 2 → 3；2026-12-11 无用功能
+    // 删除批（成长/考试/算法实验室）又移除一处纯鼠标点击，命中 → 2（已核对：
+    // 剩余 2 处均在白名单内、无未登记命中）。若命中数再掉，要么是扫描坏了，
+    // 要么是又有一处被改成了真按钮——两种情况都值得停下来看一眼再改这个数。
+    expect(hits.length).toBeGreaterThanOrEqual(2);
   });
 
   it("每一处都必须在白名单里说明「键盘怎么做同一件事」", () => {

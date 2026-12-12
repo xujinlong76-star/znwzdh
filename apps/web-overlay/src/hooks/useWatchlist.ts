@@ -15,7 +15,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { syncWatchlistBatch, type HubWatchSyncPayload, type WatchSyncOp } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { getIdentity } from '@/lib/identity'
 import { recordWatchProgress } from '@/lib/watch-progress-log'
 import {
@@ -400,8 +399,6 @@ export function useWatchlist(): WatchlistApi {
       }
       if (!persist([entry, ...current])) return null
       markDirty([key])
-      // 新剧入清单：记一次追剧进度信号并标 newDrama（沉淀/核心任务口径与单纯推进进度区分）
-      recordGrowthEvent('watchlist_progress', { newDrama: true })
       return entry
     },
     [persist],
@@ -451,8 +448,6 @@ export function useWatchlist(): WatchlistApi {
       const now = Date.now()
       const next: WatchEntry = { ...target, episode: nextEpisode, lastProgressAt: now, updatedAt: now }
       if (!persist(current.map((e) => (e.key === key ? next : e)))) return false
-      // 只有「往前追」才算用了一次追剧功能；往回改是纠错，不给经验也不扣
-      if (nextEpisode > target.episode) recordGrowthEvent('watchlist_progress')
       // 本周看了几集的本地日志：只记正向增量，往回改不记；写不动时静默失败。
       recordWatchProgress(key, target.episode, nextEpisode, now)
       markDirty([key])

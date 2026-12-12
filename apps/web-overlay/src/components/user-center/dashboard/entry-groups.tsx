@@ -198,7 +198,7 @@ const GROUPS: readonly GroupDefinition[] = [
     chip: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
     items: [
       {
-        href: '/preferences',
+        href: '/me/settings#profile',
         label: '偏好与 AI',
         hint: '画像、行为信号、个人模型',
         icon: Bot,

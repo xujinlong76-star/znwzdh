@@ -65,7 +65,7 @@
 | [`wiki/05-store.md`](wiki/05-store.md) | 仓储、方言、迁移 |
 | [`wiki/06-ai.md`](wiki/06-ai.md) | 向量检索与模型调用 |
 | [`wiki/07-mcp.md`](wiki/07-mcp.md) | MCP 服务端 |
-| [`wiki/08-extensions-scripts-docker.md`](wiki/08-extensions-scripts-docker.md) | 扩展、脚本、容器 |
+| [`wiki/08-scripts-docker.md`](wiki/08-scripts-docker.md) | 脚本、容器 |
 
 ## 运维手册（现行）
 

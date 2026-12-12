@@ -4,7 +4,7 @@ import {
   calculateContrastRatio,
   getRelativeLuminance,
   type RgbColor,
-} from '../apps/web-overlay/src/lib/visual-fingerprint';
+} from '../packages/core/src/visual-fingerprint';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
@@ -28,8 +28,8 @@ test.afterAll(async () => {
  *
  * 覆盖：首页工具栏「高对比」开关 → <html data-high-contrast="on"> 落下 +
  * aria-pressed 翻转 → 刷新后仍开启（localStorage 保持）→ 关闭恢复普通态；
- * 对比度用 lib/visual-fingerprint 的 calculateContrastRatio 实测（定义在
- * :127；:164 是它在 analyzeVisualFingerprint 内的调用点，不是定义行），
+ * 对比度用 packages/core/src/visual-fingerprint 的 calculateContrastRatio 实测
+ * （前端镜像已于 2026-12-11 随算法实验室删除，改直引 core 事实源），
  * 正文与次要文字在浅/深两档下均 ≥ 4.5:1（WCAG AA），不用截图目测。
  *
  * 状态（2026-11-23 00:22，写 spec 时核实；写 spec 过程中并行 lane 落了实现，
@@ -86,10 +86,8 @@ test.afterAll(async () => {
  *     亮度 < 0.5 证明主题真实生效；本文件深色档沿用同一招
  *   - localStorage 预置：dark-mode-smoke.spec.ts——先 goto 一次拿到同源，
  *     再 setItem，最后重新 goto 让首屏读到预置值
- *   - lib 导入：e2e/home-today-zone-u155.spec.ts 已有从
- *     ../apps/web-overlay/src/lib 导入的先例；visual-fingerprint.ts 是
- *     packages/core 的生成镜像（只含纯函数、无 React 导入），spec 侧
- *     导入 calculateContrastRatio / getRelativeLuminance 是安全的
+ *   - lib 导入：visual-fingerprint.ts 只含纯函数、无 React 导入，spec 侧
+ *     从 packages/core 直引 calculateContrastRatio / getRelativeLuminance 是安全的
  */
 
 const STORAGE_KEY = 'navhub.highContrast.v1';

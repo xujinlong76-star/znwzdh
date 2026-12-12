@@ -52,28 +52,6 @@ afterAll(async () => {
 const repeat = <T,>(n: number, make: (i: number) => T): T[] =>
   Array.from({ length: n }, (_, i) => make(i));
 
-describe("投机规则候选上限（agents.ts）", () => {
-  const candidates = (n: number) =>
-    repeat(n, (i) => ({ url: `https://s${i}.example/`, confidence: 0.9, predictedArrivalMs: 10 }));
-
-  it("201 条 → 400", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/speculation/rules",
-      payload: { candidates: candidates(201) },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it("200 条 → 200（上限内不受影响）", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/speculation/rules",
-      payload: { candidates: candidates(200) },
-    });
-    expect(res.statusCode).toBe(200);
-  });
-});
 
 describe("类目别名字段上限（categories.ts）", () => {
   it("altLabels 51 条 → 400", async () => {

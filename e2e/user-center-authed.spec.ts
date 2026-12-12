@@ -23,11 +23,11 @@ test.describe('用户中心：登录态', () => {
     await expect(
       page.getByRole('link', { name: /管理账号|编辑资料/ }).first(),
     ).toBeVisible({ timeout: 45_000 });
-    // 统计区：MeView 的 StatsGrid 语义锚点，或 OverviewPage 的成长卡标题
+    // 统计区：MeView 的 StatsGrid 语义锚点，或 OverviewPage 的入口组标题（成长卡已于 2026-12-11 删除）
     await expect(
       page
         .locator('section[aria-label="用户数据概览"]')
-        .or(page.getByRole('heading', { name: '成长与任务' }))
+        .or(page.getByRole('heading', { name: '内容与收藏' }))
         .first(),
     ).toBeVisible({ timeout: 30_000 });
   });

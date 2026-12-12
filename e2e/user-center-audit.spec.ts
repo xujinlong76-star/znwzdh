@@ -54,7 +54,6 @@ const BASE_URL = resolveBaseUrl()
 /** 各路由 Hero 槽位最大允许高度 px（缺省 180）。 */
 const HERO_HEIGHT_BUDGET: Record<PrimaryNavKey, number> = {
   overview: 120,
-  growth: 196,
   favorites: 140,
   plugins: 160,
   preferences: 140,
@@ -112,7 +111,7 @@ test.describe('用户中心跨页一致性巡检', () => {
   test.describe('桌面 1280×800', () => {
     test.use({ viewport: { width: 1280, height: 800 } })
 
-    test('Case 1 全量遍历 6 路由：顶栏零跳动 / 激活态精准 / 无冗余返回 / 首屏控高 / 二级样式防平权', async ({
+    test('Case 1 全量遍历 5 路由：顶栏零跳动 / 激活态精准 / 无冗余返回 / 首屏控高 / 二级样式防平权', async ({
       page,
     }) => {
       test.setTimeout(TRAVERSAL_TIMEOUT_MS)
@@ -181,7 +180,7 @@ test.describe('用户中心跨页一致性巡检', () => {
       }
     })
 
-    test('Case 2 连续点击顶栏切换全部 6 页：URL 与激活态跟随、顶栏不动、无 pageerror', async ({
+    test('Case 2 连续点击顶栏切换全部 5 页：URL 与激活态跟随、顶栏不动、无 pageerror', async ({
       page,
     }) => {
       test.setTimeout(TRAVERSAL_TIMEOUT_MS)

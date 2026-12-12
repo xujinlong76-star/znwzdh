@@ -320,10 +320,7 @@ describe("coverage-gate navsphere/server/health/repository", () => {
     }
   });
 
-  it("reviewNewsItem：不存在的条目不抛错、changed=false（repository 915 行默认参数）", async () => {
-    const result = await ctx.repo.reviewNewsItem("cov-missing-1207c", "approved");
-    expect(result).toEqual({ changed: false, item: null });
-  });
+  // reviewNewsItem 已随快讯功能于 2026-12-11 整体删除，其覆盖用例一并移除。
 
   it("runCount：只读语句走读路径（repository 2850 行）", async () => {
     // runCount 返回受影响行数：SELECT 本身不改行，故为 0；重点是它走了读路径而非写队列。

@@ -180,11 +180,6 @@ export const MeSafetyResponse = z.looseObject({
       lastFailureAt: z.number().nullable(),
       lastErrorCode: z.enum(["timeout", "network", "server_5xx", "validation_4xx", "unknown"]).nullable(),
     }),
-    exams: z.object({
-      lastSuccessAt: z.number().nullable(),
-      lastFailureAt: z.number().nullable(),
-      lastErrorCode: z.enum(["timeout", "network", "server_5xx", "validation_4xx", "unknown"]).nullable(),
-    }),
     vault: z.object({
       exists: z.boolean(),
       version: z.number().nullable(),
@@ -234,7 +229,6 @@ export const MeMergeResponse = z.looseObject({
   target: z.string(),
   favoritesMoved: z.number().int(),
   favoritesSkipped: z.number().int(),
-  examFollowsMoved: z.number().int(),
   foldersMoved: z.number().int(),
   searchesMoved: z.number().int(),
   eventsMoved: z.number().int(),
@@ -311,18 +305,6 @@ export const MeWatchlistSyncResponse = z.looseObject({
   applied: z.number().int(),
   version: z.number(),
   entries: z.array(z.unknown()),
-});
-
-/**
- * POST /api/me/exams/sync（U-379）：与追剧同步同一信封口径（applied/version）；
- * items 是一场考试一行的关注记录（examId/checked/createdAt/updatedAt/deletedAt），
- * 条目形状由考试关注仓储定义。
- */
-export const MeExamsSyncResponse = z.looseObject({
-  ok: z.literal(true),
-  applied: z.number().int(),
-  version: z.number(),
-  items: z.array(z.unknown()),
 });
 
 /**
@@ -500,14 +482,4 @@ export const WorkspaceMembersResponse = z.looseObject({
   members: z.array(WorkspaceMemberPayload),
 });
 
-/**
- * POST /api/speculation/rules：W3C Speculation Rules 编译结果。
- * rules/script 随浏览器规范演进，契约只承诺信封与可空性，不重写规范本身。
- */
-export const SpeculationRulesResponse = z.looseObject({
-  ok: z.literal(true),
-  hasRules: z.boolean(),
-  rules: z.unknown().nullable(),
-  script: z.string(),
-  fallbackTags: z.array(z.unknown()),
-});
+

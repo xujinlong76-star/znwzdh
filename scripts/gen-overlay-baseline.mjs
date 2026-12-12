@@ -33,7 +33,7 @@ const CRITICAL_PREFIXES = [
   "src/app/api/favicon/",
   "src/app/api/favicon-im/",
   "src/app/api/resource/check-references/",
-  "src/app/api/site-config/",
+  // src/app/api/site-config/ 已于 2026-12-11 随 D4 删除并进 vendor 修剪清单，不再是关键路径。
 ];
 
 // 从 overlay 的 UPSTREAM.md 里取上游 commit sha；文件不存在或无 sha 返回 unknown

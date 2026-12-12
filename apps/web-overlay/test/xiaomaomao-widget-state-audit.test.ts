@@ -41,42 +41,31 @@ function sliceBetween(src: string, startMarker: string, endMarker: string): stri
   return src.slice(s, e);
 }
 
-describe("C-12/A P1-2 升级庆祝排队：收起/睡眠时不丢，唤回/唤醒后补发", () => {
-  it("收起/睡眠分支只记队列、不写盘：pendingCelebration 在 return 前，persistV4 不在该分支里", () => {
-    const branchStart = WIDGET.indexOf("if (root.classList.contains('xm-closed') || sleeping) {", WIDGET.indexOf("function checkGrowth"));
-    expect(branchStart, "checkGrowth 里找不到收起/睡眠分支").toBeGreaterThan(-1);
-    const branchEnd = WIDGET.indexOf("return;", branchStart);
-    const branch = WIDGET.slice(branchStart, branchEnd);
-    expect(branch).toContain("pendingCelebration = { text: text, level: lv.level, ids: ids };");
-    expect(branch).not.toContain("persistV4");
-    expect(branch).not.toContain("v4.seenLevel = ");
-    expect(branch).not.toContain("v4.seenBadges = ");
+describe("成长系统已删除不回潮（2026-12-11 删除批，原 C-12 庆祝排队随之退役）", () => {
+  it("成长见证/庆祝排队代码全部不在挂件里", () => {
+    // 成长功能（等级/徽章见证 + 升级庆祝）已整体删除；v4 里的 seenLevel/
+    // seenBadges 只剩旧存档兼容读取，不再有任何写入或庆祝逻辑。
+    for (const gone of [
+      "function checkGrowth",
+      "pendingCelebration",
+      "flushPendingCelebration",
+      "celebrateGrowth",
+      "xm-growth-chip",
+      "navhub:ai-chat-used",
+    ]) {
+      expect(WIDGET, `成长残留复活：${gone}`).not.toContain(gone);
+    }
   });
 
-  it("补发函数在位：flushPendingCelebration 唤回/唤醒后补发，见证在补发时才写盘", () => {
-    expect(WIDGET).toContain("function flushPendingCelebration() {");
-    expect(WIDGET).toContain("v4.seenBadges = p.ids;");
-    expect(WIDGET).toContain("celebrateGrowth(p.text)");
-    expect(WIDGET).toContain("function celebrateGrowth(text) {");
-  });
-
-  it("唤回三处都补发：wakeUp、圆标唤回、开面板", () => {
+  it("唤回路径仍在：wakeUp 与圆标唤回不依赖庆祝补发", () => {
     const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser) {", "function goSleep() {");
-    expect(wakeUp).toContain("flushPendingCelebration()");
+    expect(wakeUp.length).toBeGreaterThan(0);
+    expect(wakeUp).not.toContain("flushPendingCelebration");
     const tab = sliceBetween(WIDGET, "root.querySelector('.xm-tab').addEventListener('click', function () {", "/* ---------- 聊天面板 ----------");
-    expect(tab).toContain("flushPendingCelebration()");
-    const openPanel = sliceBetween(WIDGET, "function openPanel() {", "function closePanel() {");
-    expect(openPanel).toContain("flushPendingCelebration()");
-  });
-
-  it("庆祝优先于通用招呼：已补发庆祝就不再出“我回来啦”/“我醒啦”", () => {
-    const tab = sliceBetween(WIDGET, "root.querySelector('.xm-tab').addEventListener('click', function () {", "/* ---------- 聊天面板 ----------");
-    expect(tab).toContain("var celebrated = wakeUp(false) || flushPendingCelebration();");
-    expect(tab).toContain("if (!celebrated) {");
-    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser) {", "function goSleep() {");
-    expect(wakeUp).toContain("if (fromUser && !celebrated) showBubble(");
-    const spm = sliceBetween(WIDGET, "function setPlayMode(on) {", "/* ---------- 拖链接喂猫收藏");
-    expect(spm).toContain("if (!celebrated) showBubble('好耶，陪我玩吧～我会追着你的鼠标跑！', true);");
+    expect(tab.length).toBeGreaterThan(0);
+    // celebrated 只剩 wakeUp 自身的视频庆祝返回值，不再有成长庆祝补发参与。
+    expect(tab).toContain("var celebrated = wakeUp(false);");
+    expect(tab).not.toContain("flushPendingCelebration");
   });
 });
 

@@ -3,7 +3,8 @@
  *
  * 事故面（线上旧部署实测）：
  * - /me/favorites、/me/preferences 直达回纯文本「Internal Server Error」。
- *   权威路由是 /favorites、/preferences（config/userCenterNav.ts），
+ *   权威路由是 /favorites 与 /me/settings（/preferences 已于 2026-12-11
+ *   双设置面合并删除并重定向 /me/settings），
  *   /me 下从未建这两页；修复走 next.config 配置层永久跳转。
  * - 首页直达/刷新崩溃、站内 SPA 跳转正常，指向 SSR 首帧抛错：
  *   #624 已守卫导航/标签数据形状，本文件钉住同族剩余三处——
@@ -30,7 +31,7 @@ import { loadCategories } from '@/lib/server/categories'
 import type { SiteInfo } from '@/types/site'
 
 describe('/me 旧路径别名跳转', () => {
-  it('next.config redirects 含 /me/favorites → /favorites 与 /me/preferences → /preferences（永久）', async () => {
+  it('next.config redirects 含 /me/favorites → /favorites 与 /me/preferences → /me/settings（永久）', async () => {
     const path = require.resolve('../next.config.js')
     delete require.cache[path]
     const config = require(path) as {
@@ -44,7 +45,7 @@ describe('/me 旧路径别名跳转', () => {
     })
     expect(rules).toContainEqual({
       source: '/me/preferences',
-      destination: '/preferences',
+      destination: '/me/settings',
       permanent: true,
     })
   })

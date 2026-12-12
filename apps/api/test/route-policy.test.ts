@@ -153,7 +153,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/compare/snapshots/:id/publish",
   "POST /api/copilot/chat",
   "POST /api/crdt/sync",
-  "POST /api/design/harmony",
   "POST /api/errors",
   "POST /api/events",
   "POST /api/favorites",
@@ -179,14 +178,12 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   // 考试关注同步（U-379）：与追剧清单同步同口径的用户域写面——只写调用者
   // 自己的关注与勾选，处理器有 identityTrusted 签名校验与同一域闸；
   // 公开级只表示「登录前可见入口」，真正的闸在处理器，匿名请求 401。
-  "POST /api/me/exams/sync",
   // 用户自定义站点：同为用户域写面（处理器内签名身份 + 同一域闸），公开级
   // 只表示「登录前可见入口」，真正的闸在处理器，匿名请求 401。
   "DELETE /api/me/custom-sites/:id",
   "PATCH /api/me/custom-sites/:id",
   "POST /api/me/custom-sites",
   "POST /api/me/custom-sites/reorder",
-  "POST /api/p2p/signal",
   "POST /api/plugins",
   "POST /api/plugins/:slug/ai-audit",
   // 禁用/启用（D 批）：与 install/rollback 同口径的用户域写面——只改调用者
@@ -218,7 +215,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/plugins/validate",
   // 公开导航页（Batch 3 第 6 项）：发布只写调用者自己的发布关系（见上 DELETE 处注释）。
   "POST /api/public-pages",
-  "POST /api/rank/federated",
   "POST /api/search",
   // 页内筛选查询记历史：只写调用者自己的搜索历史，处理器有 identityTrusted
   // 签名校验与 userDomainWriteAllowed 域闸；public 只表示匿名入口，与 /api/search 同级。
@@ -241,7 +237,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   // 不写业务表；未发布站点按 canSeeUnpublishedSites 过滤，匿名只见公开站
   // （见 site-decision-batch.test.ts）。
   "POST /api/sites/decision-batch",
-  "POST /api/speculation/rules",
   "POST /api/submissions",
   // 2026-11-06：视频/站点/投稿链路的并行改动新增了 5 个匿名可写路由，
   // 原先未登记导致本快照门禁转红。此处**如实登记现状**，但这些都是
@@ -249,13 +244,11 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   // 待 owner 复核：若有真实落库，应把 scope 提成 write（见本文件顶部三选一说明）。
   "POST /api/recipes/scaffold",
   "POST /api/sites/:id/visual",
-  "POST /api/sites/:id/video-demo",
   "POST /api/sites/batch-classify",
   // 导入体检批量探活（2026-11-30 commit 2）：计算型（只出站探活、不写业务表；
   // 探针缓存文件写入与 health-audit 的探针调用同款），匿名可调、20 次/分钟。
   "POST /api/import/health-probe",
   "POST /api/submissions/prefill",
-  "POST /api/tools/synthesize",
   "POST /api/user/ai/canvas/generate",
   "POST /api/videos/copilot",
   "POST /api/user/ai/chat",
@@ -286,10 +279,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/scenes/submissions",
   "POST /api/me/scene-favorites",
   "DELETE /api/me/scene-favorites/:sceneId",
-  // W355 快讯 A 管道：POST /api/news → 201/401。scope:public 只表示入口公开，
-  // 处理器内 identityTrusted + requestIdentityOf 双闸，匿名一律 401；只写调用者
-  // 自己的投稿（pending），10 次/分钟限流。与 scenes/submissions 同口径。
-  "POST /api/news",
 ];
 
 /** read 级写方法：全部是计算型（AI 生成 / 诊断 / 推荐），已逐条核对无业务写入 */

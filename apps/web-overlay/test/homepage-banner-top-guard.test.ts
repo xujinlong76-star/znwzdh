@@ -41,12 +41,13 @@ describe('首页「设为首页」引导已收拢进向导小窗（不再 fixed 
     expect(src).not.toContain("from '@/components/growth/homepage-banner'")
   })
 
-  it('AppearanceGuideDialog 懒加载小窗承接设为首页引导与 +100 经验奖励，走 growth-lazy 门面', () => {
+  it('AppearanceGuideDialog 懒加载小窗承接设为首页引导（成长系统已删，只留完成标记键）', () => {
     const src = read(GUIDE_DIALOG)
     expect(src).toContain('HOMEPAGE_BANNER_DISMISSED_KEY')
-    expect(src).toContain('HOMEPAGE_CLAIM_XP')
-    expect(src).toContain('claimHomepageAction')
-    expect(src).toContain("from '@/lib/growth-lazy'")
+    expect(src).toContain("'navhub.growth.homepageBannerDismissed.v1'")
+    expect(src).not.toContain('HOMEPAGE_CLAIM_XP')
+    expect(src).not.toContain('claimHomepageAction')
+    expect(src).not.toContain("from '@/lib/growth-lazy'")
     expect(src).not.toContain("from '@/lib/growth'")
   })
 

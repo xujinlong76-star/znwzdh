@@ -113,8 +113,6 @@ const ALLOWLIST: Record<string, string> = {
   "src/types/navigation.ts": "归一化事实源本身：字段声明与 chapterStartSec 的实现",
   "src/lib/video-ai-summary.ts":
     "chapters 由本函数自己构造（startTime 必填后才回填 endTime），不是外部 VideoChapter 的读点",
-  "src/lib/video-filmstrip-generator.ts":
-    "入参是自有结构 { startTime: number }（必填），调用方在边界归一：video-player-page 传 chapterStartSec(ch)",
   "src/components/web-vitals-reporter.tsx":
     "PerformanceEntry.startTime（LCP/FCP 指标），与 VideoChapter 无关",
 };

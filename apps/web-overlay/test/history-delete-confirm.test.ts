@@ -229,15 +229,6 @@ describe('A2：页头清理/清空操作栏只属于搜索 tab', () => {
   })
 })
 
-const CAL = overlaySource('src/lib/exam-calendar.ts')
-
-describe('U-233：11-19 今日行注释为 3 项（含天津成绩复核）', () => {
-  it('断言 1：todayNodes 注释写 11-19 共 3 项，含天津成绩复核（U-162）', () => {
-    expect(CAL).toContain('11-19 海南成绩查询（today）+ 天津成绩复核（today，U-162）+ 上海自考成绩查询（startsToday）3 项')
-    expect(CAL).not.toContain('上海自考成绩查询（startsToday）2 项')
-  })
-})
-
 // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/history.ts，读入口+子模块合并源码，断言意图不变。
 const NAVHUB_API = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/history.ts')
 const RESURFACE_VISITS = overlaySource('src/lib/resurface-visits.ts')

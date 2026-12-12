@@ -36,14 +36,18 @@ test.describe('用户中心：三态', () => {
     await expect(page.getByText('用户中心加载失败')).toHaveCount(0)
   })
 
-  test('/me 降级态：会话探测失败显示 error 而不是 anonymous', async ({ page }) => {
+  test('/me 服务端确认匿名：客户端会话端点故障不翻 error', async ({ page }) => {
+    // 语义（use-me-overview 注释定稿）：服务端壳 auth() 正常返回且无会话 =
+    // 已确认匿名，initialAnonymous 注入首帧、客户端不再探测；
+    // /api/auth/session 故障（2026-12-03 U-1 全站 404）不该把已确认的
+    // 匿名渲染成「登录状态暂时无法确认」。服务端读不出会话时壳注入 false，
+    // 仍走探测→error 旧路径（/me/data 降级态用例覆盖该形态）。
+    // 此前壳有不可达的重复 return 使注入永不执行，本用例按旧行为写；
+    // 注入修复后（2026-12-12）按设计语义更新。
     await page.route('**/api/auth/session', (route) => route.fulfill({ status: 503, body: '{}' }))
     await page.goto('/me')
-    await expect(page.getByText('用户中心加载失败')).toBeVisible()
-    await expect(page.getByText('登录状态暂时无法确认，请稍后重试')).toBeVisible()
-    await expect(page.getByRole('button', { name: '重试' })).toBeVisible()
-    // 关键断言：故障不能被渲染成「你是匿名」
-    await expect(page.getByText('当前是匿名身份')).toHaveCount(0)
+    await expect(page.getByText('当前是匿名身份')).toBeVisible()
+    await expect(page.getByText('用户中心加载失败')).toHaveCount(0)
   })
 
   test('/me/history 降级态：取数失败不说成「没有记录」', async ({ page }) => {

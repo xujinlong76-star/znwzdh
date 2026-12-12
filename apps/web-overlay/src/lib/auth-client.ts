@@ -51,16 +51,51 @@ function toAttemptResult(res: { data?: unknown; error?: { message?: string; stat
   return { ok: true }
 }
 
+/**
+ * 登录请求的有界等待（毫秒）。
+ *
+ * 为什么必须有：better-auth client 的 fetch 没有默认超时，服务端慢/半开
+ * 连接时登录页会无限停在「验证凭证中...」（2026-12-11 公网实测）。15s
+ * 远大于健康服务的响应时间（公网实测 ~0.2–1.2s），超时后给出可行动的
+ * 失败提示而不是无限转圈。导出供守卫测试直测竞速语义。
+ */
+export const SIGNIN_TIMEOUT_MS = 15_000
+
+/** 与超时竞速：先结算者胜；超时返回哨兵 'timeout'（不取消底层请求） */
+export async function raceSignInTimeout<T>(
+  promise: Promise<T>,
+  ms: number = SIGNIN_TIMEOUT_MS,
+): Promise<T | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), ms)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 /** 邮箱/用户名 + 密码登录（对应原 signIn('credentials', ...)） */
 export async function signInWithPassword(input: {
   identifier: string
   password: string
 }): Promise<AuthAttemptResult> {
   try {
-    const res = await authClient.signIn.email({
-      email: input.identifier,
-      password: input.password,
-    })
+    const res = await raceSignInTimeout(
+      authClient.signIn.email({
+        email: input.identifier,
+        password: input.password,
+      }),
+    )
+    if (res === 'timeout') {
+      // 与 lib/signin-failure.ts 的 SIGNIN_TIMEOUT_ERROR 对齐（字符串字面量，
+      // 避免客户端包反向 import 文案模块的判定细节）
+      return { ok: false, error: 'SignInTimeout' }
+    }
     return toAttemptResult(res as never)
   } catch {
     // 网络层异常：status=0 让 signin-failure 归到「无法连接登录服务」

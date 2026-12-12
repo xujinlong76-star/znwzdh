@@ -81,11 +81,13 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     expect(strip).toContain('关闭今日简报')
   })
 
-  it('页脚精简为 3 列核心入口', () => {
+  it('页脚精简为 3 列核心入口（合并 main 法务三链后共 15）', () => {
     const footer = src('components/footer.tsx')
     expect(footer).toContain('grid-cols-3')
+    // main #621 新增关于/隐私/条款三页且要求页脚可达，精简结构保留、计数 12→15
+    for (const href of ['/about', '/privacy', '/terms']) expect(footer).toContain(`href="${href}"`)
     const links = footer.match(/<Link href=/g) ?? []
-    expect(links.length).toBeLessThanOrEqual(12)
+    expect(links.length).toBeLessThanOrEqual(15)
   })
 
   it('侧栏含探索/实验室二级聚合入口且保留文字标签', () => {

@@ -46,8 +46,10 @@ export function Footer({ siteInfo }: FooterProps) {
               第二行「探索与工具」：图谱 / 算法实验室 / 短剧 / 标签 / 站点目录 /
                                     合集 / 模块化 / 插件市场 / 视频 / 投稿 / 导入
             每组内部用 gap 而非分隔符排布，左对齐、统一基线。 */}
-        {/* 方案 C（2026-12-12）：页脚 18 链接精简为 3 列核心入口，其余入口收进顶栏「更多」与探索/实验室。 */}
-        <nav aria-label="页脚导航" className="grid grid-cols-3 gap-x-6 gap-y-2 text-xs text-muted-foreground">
+        {/* 方案 C（2026-12-12）：页脚 18 链接精简为 3 列核心入口，其余入口收进顶栏「更多」与探索/实验室。
+            合并 main（#621）后法务三页（关于/隐私/条款）须在页脚可达，作导航底部一行并入，不回退精简结构。 */}
+        <nav aria-label="页脚导航" className="flex flex-col gap-2 text-xs text-muted-foreground">
+         <div className="grid grid-cols-3 gap-x-6 gap-y-2">
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">核心入口</p>
             <ul className="flex flex-col">
@@ -75,6 +77,12 @@ export function Footer({ siteInfo }: FooterProps) {
               <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>
             </ul>
           </div>
+         </div>
+          <ul className="flex flex-wrap items-center gap-x-1">
+            <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
+            <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
+            <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>
+          </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：
             本块在 md 起右对齐、贴容器右缘，而小猫猫挂件固定在

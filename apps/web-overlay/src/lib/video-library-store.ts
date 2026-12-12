@@ -188,20 +188,21 @@ export async function readReplacementHistory(): Promise<unknown[]> {
   const data = await readVideoLibrary().catch(() => ({ navigationItems: [] }) as NavigationData)
   const inlineRaw = (data as { replacementHistory?: unknown[] }).replacementHistory
   const inline = Array.isArray(inlineRaw) ? inlineRaw : []
-  if (fromFile.length === 0) return inline
-  if (inline.length === 0) return fromFile
+  if (fromFile.length === 0) return [...inline].sort((a, b) => Number((b as {timestamp?:number}).timestamp ?? 0) - Number((a as {timestamp?:number}).timestamp ?? 0))
   // 两处合并按 id 去重（文件优先）：独立文件 append 失败时内联仍有记录，
   // 只取一处会让徽标数与可回滚记录对不上（2026-12-12 实测 17 vs 52）
-  const seen = new Set<string>()
-  const merged: unknown[] = []
+  const byKey = new Map<string, Record<string, unknown>>()
   for (const rec of [...fromFile, ...inline]) {
-    const id = (rec as { id?: unknown })?.id
-    const key = typeof id === 'string' ? id : JSON.stringify(rec)
-    if (seen.has(key)) continue
-    seen.add(key)
-    merged.push(rec)
+    const r = rec as Record<string, unknown>
+    const key = typeof r?.id === 'string' ? r.id : JSON.stringify(rec)
+    const prev = byKey.get(key)
+    if (!prev) { byKey.set(key, r); continue }
+    // rolledBack 取或：任一副本已标记即视为已回滚，文件副本的 false
+    // 不能掩盖内联副本的 true（否则二次回滚重复复制，第 39 轮 P1）
+    byKey.set(key, { ...prev, rolledBack: Boolean(prev.rolledBack || r.rolledBack) })
   }
-  return merged
+  // 按时间倒序：防循环窗口 slice 先见最新记录，弹窗亦最新在前
+  return [...byKey.values()].sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0))
 }
 
 /** 把独立历史文件中的记录标记为已回滚（与内联记录同源同步）。 */
@@ -210,6 +211,8 @@ export async function markReplacementRolledBack(
   options: { token?: string } = {},
 ): Promise<boolean> {
   for (let attempt = 1; attempt <= 3; attempt++) {
+    // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发 append
+    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
     const current = (await getFileContent(REPLACEMENTS_FILE_PATH).catch(() => null)) as
       | { records?: unknown[] }
       | unknown[]
@@ -222,7 +225,6 @@ export async function markReplacementRolledBack(
       return { ...(rec as Record<string, unknown>), rolledBack: true }
     })
     if (!found) return false
-    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
     try {
       await commitFile(
         REPLACEMENTS_FILE_PATH,

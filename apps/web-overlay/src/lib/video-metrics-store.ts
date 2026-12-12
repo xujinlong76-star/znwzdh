@@ -121,14 +121,15 @@ export async function persistSweepReport(report: {
   }
 }
 
-let hydrated = false
+const hydrateGlobal = globalThis as typeof globalThis & { __navhubVideoMetricsHydratedAt?: number }
 let persistTimer: ReturnType<typeof setTimeout> | null = null
 let persisting = false
 
-/** 进程重启后把落盘的累计值接回来（只在首次调用生效） */
+/** 把落盘累计值接回来；30s TTL 内不重复读，过期后可再 hydrate 追平跨 bundle 写入 */
 export async function hydrateVideoMetrics(): Promise<void> {
-  if (hydrated) return
-  hydrated = true
+  const now = Date.now()
+  if (hydrateGlobal.__navhubVideoMetricsHydratedAt && now - hydrateGlobal.__navhubVideoMetricsHydratedAt < 30_000) return
+  hydrateGlobal.__navhubVideoMetricsHydratedAt = now
   try {
     const persisted = await readStorageFresh<VideoHarvestRuntimeMetrics>(METRICS_PATH)
     if (persisted) {
@@ -172,7 +173,7 @@ export async function persistVideoMetricsNow(): Promise<void> {
 
 /** 仅供测试重置 hydrate 状态 */
 export function resetVideoMetricsStoreForTest(): void {
-  hydrated = false
+  hydrateGlobal.__navhubVideoMetricsHydratedAt = undefined
   if (persistTimer) {
     clearTimeout(persistTimer)
     persistTimer = null

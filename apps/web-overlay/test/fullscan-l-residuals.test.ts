@@ -1335,14 +1335,16 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
         // “字符串”造成漏检（第 38 轮 fresh review 实证）。本地扫描的
         // 引号状态只在该括号表达式内成立；缓存使总成本保持线性级。
         const bracketMatchCache = new Map<number, number>()
+        const REGEX_WORDS_LOCAL = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
         const findBracketMatch = (startIdx: number): number | undefined => {
           const cached = bracketMatchCache.get(startIdx)
-          if (cached !== undefined) return cached
+          if (cached !== undefined) return cached === -1 ? undefined : cached
           const stack: number[] = [startIdx]
           let state: 'code' | 'sq' | 'dq' | 'tpl' | 'regex' | 'regexClass' = 'code'
           const tplBraceDepths: number[] = []
           let braceDepth = 0
           let sig = '['
+          let sigWord = ''
           for (let bi = startIdx + 1; bi < text.length; bi++) {
             const bc = text[bi]!
             if (state === 'sq' || state === 'dq') {
@@ -1369,10 +1371,13 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               else if (state === 'regex' && (bc === '/' || bc === '\n')) { state = 'code'; sig = '/' }
               continue
             }
-            if (bc === "'") { state = 'sq'; continue }
-            if (bc === '"') { state = 'dq'; continue }
-            if (bc === '`') { state = 'tpl'; continue }
-            if (bc === '/' && '(,=:!&|?{};+-*%^~<>['.includes(sig)) { state = 'regex'; continue }
+            // 引号只在表达式位置开启字符串：JSX 文本撇号（don't）前是字母，
+            // 不是字符串起点（第 39 轮 P2）
+            const exprPos = '(,=:!&|?{};+-*%^~<>['.includes(sig) || REGEX_WORDS_LOCAL.has(sigWord)
+            if (bc === "'" && exprPos) { state = 'sq'; continue }
+            if (bc === '"' && exprPos) { state = 'dq'; continue }
+            if (bc === '`' && exprPos) { state = 'tpl'; continue }
+            if (bc === '/' && exprPos) { state = 'regex'; continue }
             if (bc === '{') braceDepth++
             else if (bc === '}') {
               if (tplBraceDepths[tplBraceDepths.length - 1] === braceDepth) {
@@ -1387,8 +1392,10 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               bracketMatchCache.set(open, bi)
               if (stack.length === 0) return bi
             }
-            if (!isWsFast(bc)) sig = bc
+            if (!isWsFast(bc)) { sig = bc; sigWord = isWordFast(bc) ? sigWord + bc : '' }
           }
+          // 不平衡括号失败缓存：栈上全部 [ 记 -1，避免逐个重扫到 EOF 的二次方
+          for (const open of stack) bracketMatchCache.set(open, -1)
           return undefined
         }
         // 外层状态机跳过字符串/正则/JSX 文本内容（正则内 [ 不触发扫描，失衡不关守卫）；

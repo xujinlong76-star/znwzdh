@@ -261,6 +261,7 @@ export async function runHealthSweepPage(
     return await runHealthSweepPageInner(options, deps)
   } catch (error) {
     recordSweepRun({ ok: false, error: error instanceof Error ? error.message : 'health sweep failed' })
+    deps.scheduleMetricsPersist()
     throw error
   } finally {
     endHealthSweepRun()
@@ -503,6 +504,7 @@ export async function runHealthSweepToCompletion(
     }
   } catch (error) {
     recordSweepRun({ ok: false, error: error instanceof Error ? error.message : 'health sweep failed' })
+    deps.scheduleMetricsPersist()
     throw error
   } finally {
     endHealthSweepRun()

@@ -48,7 +48,7 @@ describe("A8 访问历史：出站点击上报组件", () => {
     expect(comp).toContain("reportClick");
     expect(comp).toContain("getIdentity()");
     // 无 siteId 时不编造上报（外部替代链接等无收录 id 的出站不进历史）
-    expect(comp).toContain("if (!siteId || !safeTarget) return"); // 第 38 轮：不安全 href 不上报
+    expect(comp).toContain("isSafeHttpUrl(safeTarget)"); // 第 39 轮：'#' fallback 不过闸
     // 第 36 轮 F-N5-5：中键打开同样是真实访问，必须 auxclick 上报；
     // target 须尊重用户「外部链接打开方式」偏好而非恒 _blank。
     expect(comp).toContain("onAuxClick");
@@ -284,13 +284,13 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
         ...extractTags(text, "a").map((t) => ({ ...t, tagName: "a" })),
         ...extractTags(text, "Link").map((t) => ({ ...t, tagName: "Link" })),
       ]) {
-        const hrefM = /href=\{([^}]*)\}|href="(https?:[^"]*)"/.exec(tag);
+        const hrefM = /href\s*=\s*\{([^}]*)\}|href\s*=\s*"(https?:[^"]*)"/.exec(tag);
         if (!hrefM) continue;
         const expr = hrefM[1] ?? hrefM[2] ?? "";
         if (/^['"`]\//.test(expr.trim()) || expr.includes("/site/") || expr.includes("`/")) continue;
         // <Link> 是站内导航组件：只有明确外部目标（.url/http/external/
         // target=_blank）才按出站面扫，.href 站内路由不误报。
-        if (tagName === "Link" && !/\.url\b|https?:|external|targetUrl|siteUrl/.test(expr) && !tag.includes('target="_blank"')) continue;
+        if (tagName === "Link" && !/\.url\b|https?:|external|targetUrl|siteUrl/.test(expr) && !tag.includes('target="_blank"') && !tag.includes("target={'_blank'}") && !tag.includes('target={"_blank"}')) continue;
         const hrefVariable = /^[A-Za-z_$][\w$]*$/.test(expr.trim());
         if (hrefVariable) {
           // 任意 href 变量都进扫描，但先解析其本地赋值：站内路径常量/
@@ -299,7 +299,12 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
           // 才按出站面要求上报。解析不到赋值且名字不表明外部时不误报。
           const name = expr.trim();
           const assigns = [...text.slice(0, index).matchAll(new RegExp(`(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*([^;\\n]+)`, "g"))];
-          const assigned = assigns[assigns.length - 1]?.[1] ?? "";
+          let assigned = assigns[assigns.length - 1]?.[1] ?? "";
+          if (!assigned) {
+            // destructured: const { url: link } = site / const { href } = item
+            const destructured = new RegExp(`\\{[^}]*\\b(?:url|href)\\s*:\\s*${name}\\b[^}]*\\}\\s*=\\s*([^;\\n]+)`).exec(text.slice(0, index));
+            if (destructured) assigned = `destructured.url ${destructured[1] ?? ""}`;
+          }
           if (/marketplaceSearchHref|['"`]\//.test(assigned)) continue;
           const externalName = /target|destination|external|siteUrl|outbound/i.test(name);
           const externalValue = /\.url\b|\.href\b|safeHref\(|https?:/.test(assigned);
@@ -317,6 +322,10 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
         const callText = text.slice(idx, idx + 160);
         if (!/\.url\b|\.href\b|\bhref\b|\burl\b|targetUrl|selectedNode|previewSrc|snap|visualUrl|pl\.url/.test(callText)) continue;
         if (/=\s*`\//.test(callText) || /=\s*['"]\//.test(callText)) continue; // 站内路径赋值
+        if (m[1].endsWith("location.href")) {
+          const rhs = callText.slice(callText.indexOf("=") + 1);
+          if (!/\.url\b|\.href\b|\burl\b|target|external|https?:/.test(rhs)) continue;
+        }
         const rawBlock = enclosingBlock(text, idx);
         // 合规窗口封顶：整组件级包围块不能凭远处无关上报过关；
         // 上报须在调用点 ±1200 字符内（同 handler 的真实距离量级）。

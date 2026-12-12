@@ -40,7 +40,12 @@ export interface VideoHarvestRuntimeMetrics {
   sweepLastError: string | null
 }
 
-const metrics: VideoHarvestRuntimeMetrics = {
+// 状态挂 globalThis：instrumentation 与 route handler 可能持有不同 bundle
+// 实例的模块状态（与巡检调度器同类缺陷，第 39 轮 P2）
+const metricsGlobal = globalThis as typeof globalThis & {
+  __navhubVideoMetricsState?: VideoHarvestRuntimeMetrics
+}
+const metrics: VideoHarvestRuntimeMetrics = (metricsGlobal.__navhubVideoMetricsState ??= {
   harvest: { runs: 0, failed: 0, added: 0, replaced: 0, degradedKeywords: 0 },
   sweep: { runs: 0, failed: 0, healthy: 0, dead: 0, unverified: 0, pruned: 0 },
   lastHarvestAt: null,
@@ -48,7 +53,7 @@ const metrics: VideoHarvestRuntimeMetrics = {
   lastError: null,
   harvestLastError: null,
   sweepLastError: null,
-}
+})
 
 /**
  * 记录一次视频采集运行的指标：总次数、成功新增/替换数、降级关键词数，失败记错误。

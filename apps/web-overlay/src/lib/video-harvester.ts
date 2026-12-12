@@ -1070,9 +1070,11 @@ export async function rollbackReplacement(
   const newVideoId = record.newItem.videoConfig?.bvid || record.newItem.id
   const idx = (cat.items || []).findIndex(it => (it.videoConfig?.bvid || it.id) === newVideoId)
 
+  const restoredKey = restoredItem.videoConfig?.bvid || restoredItem.id
+  const alreadyRestored = (cat.items || []).some(it => (it.videoConfig?.bvid || it.id) === restoredKey)
   if (idx !== -1 && cat.items) {
     cat.items[idx] = restoredItem
-  } else {
+  } else if (!alreadyRestored) {
     cat.items = [...(cat.items || []), restoredItem]
   }
 

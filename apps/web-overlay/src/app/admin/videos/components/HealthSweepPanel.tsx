@@ -129,7 +129,7 @@ export function HealthSweepPanel() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ full: false, cursor: nextCursor, pageSize: 50, timeoutMs: 3000 }),
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+          signal: typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function' ? AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) : controller.signal,
         })
         const payload = await parseJsonResponse<SweepRunResponse>(res)
         if (!res.ok || !payload.success) {
@@ -155,7 +155,7 @@ export function HealthSweepPanel() {
         }
         if (payload.done || coverage?.done) {
           setResult(
-            `已扫完全库：${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条（${pages} 页），健康 ${healthy} / 失效 ${broken} / 未确认 ${unverified}。`,
+            `已扫完全库：${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条（本段 ${pages} 页，本段健康 ${healthy} / 失效 ${broken} / 未确认 ${unverified}）。`,
           )
           return
         }

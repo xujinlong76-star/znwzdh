@@ -149,7 +149,7 @@ export function HarvestModal({
           platforms: selectedPlatforms,
           trigger: 'admin',
         }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+        signal: typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function' ? AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) : controller.signal,
       })
       const enqueued = await parseJson<{ success?: boolean; taskId?: string; queued?: boolean; message?: string; error?: string }>(res)
       if (!res.ok || !enqueued.taskId) {
@@ -171,7 +171,7 @@ export function HarvestModal({
         let task: HarvestTaskView
         try {
           const pollRes = await fetch(`/api/videos/harvest/task?taskId=${encodeURIComponent(taskId)}`, {
-            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+            signal: typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function' ? AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) : controller.signal,
           })
           const polled = await parseJson<{ task?: HarvestTaskView; error?: string }>(pollRes)
           if (!pollRes.ok || !polled.task) {
@@ -422,7 +422,7 @@ export function HarvestModal({
 
               {report.degradedKeywords.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-muted-foreground">未入库/降级原因 ({report.degradedKeywords.length}):</div>
+                  <div className="text-xs font-semibold text-muted-foreground">未入库/降级原因 ({report.degradedKeywords.length}{report.degradedKeywords.length >= 200 ? '，清单已截断至 200 条' : ''}):</div>
                   <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
                     {report.degradedKeywords.slice(0, 30).map((d, idx) => (
                       <div key={idx} className="text-[11px] text-muted-foreground leading-relaxed">

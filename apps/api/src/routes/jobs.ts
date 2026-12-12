@@ -528,7 +528,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       auditVisibility.set(jobId, { promise, expiresAt: now + AUDIT_VISIBILITY_TTL_MS });
       // 拒绝不缓存：下个事件重试判定，也不留未处理拒绝
       promise.catch(() => {
-        auditVisibility.delete(jobId);
+        if (auditVisibility.get(jobId)?.promise === promise) auditVisibility.delete(jobId);
       });
       return promise;
     };

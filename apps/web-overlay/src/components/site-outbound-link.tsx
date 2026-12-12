@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { getIdentity } from '@/lib/identity'
 import { reportClick, type ClickReportContext } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
-import { safeHref } from '@/lib/safe-url'
+import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
 
 /**
  * 出站到收录站点的统一链接（A8 访问历史接线）。
@@ -45,7 +45,9 @@ export function SiteOutboundLink({
 }) {
   const safeTarget = safeHref(href, '')
   const handleClick = () => {
-    if (!siteId || !safeTarget) return
+    // 只对 http(s) 绝对地址上报：调用方常以 safeHref(url) 默认 '#' fallback
+    // 预清洗，被拦 href 到这里是 '#'（相对锚点），不能当真实出站（第 39 轮 P1）
+    if (!siteId || !isSafeHttpUrl(safeTarget)) return
     recordOfflineVisit({ id: siteId, title: title ?? '', href: safeTarget, icon: icon ?? undefined })
     reportClick(siteId, getIdentity(), context)
   }

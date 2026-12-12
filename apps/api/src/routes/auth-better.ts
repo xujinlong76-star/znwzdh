@@ -347,7 +347,7 @@ async function fastifyDispatch(
     // D-08：兜底只回固定文案 + requestId；err.message 可能含内网地址/上游细节，
     // 只进服务端日志，不回未认证的公开 auth 调用方。
     const requestId = (req as { requestId?: string }).requestId ?? req.id;
-    console.error(`auth handler error [${requestId}]:`, err);
+    console.error("auth handler error [%s]:", requestId, err);
     if (!reply.raw.writableEnded) {
       reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "x-request-id": requestId });
       reply.raw.end(JSON.stringify({ ok: false, error: "INTERNAL", code: "INTERNAL", message: "认证服务暂时不可用，请稍后重试", requestId }));

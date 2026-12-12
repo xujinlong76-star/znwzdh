@@ -185,12 +185,12 @@ const SHUTDOWN_PHRASES: readonly string[] = [
 ];
 
 function shutdownTextOf(html: string): { title: string; text: string } {
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const titleMatch = html.match(/<title[^>]{0,200}>([\s\S]{0,2000}?)<\/title\s*>/i);
+  const h1Match = html.match(/<h1[^>]{0,200}>([\s\S]{0,2000}?)<\/h1\s*>/i);
   const strip = (s: string) =>
     s
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]{0,200000}?<\/script\s*>/gi, " ")
+      .replace(/<style[\s\S]{0,200000}?<\/style\s*>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
       .trim()

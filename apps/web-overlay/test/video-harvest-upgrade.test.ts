@@ -422,7 +422,7 @@ describe('D：解析引擎官方优先，第三方可关停', () => {
     )
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.includes('api.xingzhige.com')) {
+      if (new URL(url).hostname === 'api.xingzhige.com') {
         return new Response(
           JSON.stringify({
             code: 0,

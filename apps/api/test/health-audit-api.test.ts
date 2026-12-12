@@ -25,7 +25,7 @@ vi.mock("@navhub/ai", async (importOriginal) => {
     guardedFetch: async (url: string, opts?: unknown) => {
       if (url.startsWith("https://archive.org/wayback/available")) {
         // 只有 old-dead-repo 有真快照；其余站点无快照 → 走平替/归档提案路径
-        if (!url.includes("old-dead-repo-2026.org")) {
+        if (!new URL(url).searchParams.get("url")?.includes("old-dead-repo-2026.org")) {
           return { status: 200, body: JSON.stringify({ archived_snapshots: {} }), headers: {}, finalUrl: url };
         }
         return {

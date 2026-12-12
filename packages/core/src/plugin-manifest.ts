@@ -381,7 +381,7 @@ export function resolvePluginDescription(
   // 1) 中文数字紧跟统计单位 → 阿拉伯数字（"四看板" → "4 看板"）。
   //    只认白名单单位，避免把「一带一路」这类词里的数字改掉。
   out = out.replace(
-    /([一二两三四五六七八九十]+)\s*(看板|组件|个站点|个组件|个模块|个引擎|个成员|项变量|大分类)/g,
+    /([一二两三四五六七八九十]{1,6})\s{0,4}(看板|组件|个站点|个组件|个模块|个引擎|个成员|项变量|大分类)/g,
     (_m, cn: string, unit: string) => {
       const n = cnToArabic(cn)
       return n > 0 ? `${n} ${unit}` : cn + unit

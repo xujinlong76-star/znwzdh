@@ -25,6 +25,7 @@ import { NavIcon } from '@/components/nav-icon'
 import { Button } from "@/registry/new-york/ui/button"
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import { isAllowedHost } from '@/lib/safe-url'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { buildVideoSearchIndex, searchVideoIndex } from '@/lib/video-search-index'
 import {
@@ -457,10 +458,10 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         const p = item.videoConfig?.type?.toLowerCase() || ''
         const url = ((item as any).url || item.href || '').toLowerCase()
         if (platformFilter === 'bilibili') {
-            return p === 'bilibili' || url.includes('bilibili.com') || url.includes('b23.tv')
+            return p === 'bilibili' || isAllowedHost(url, ['bilibili.com', 'b23.tv'])
         }
         if (platformFilter === 'youtube') {
-            return p === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')
+            return p === 'youtube' || isAllowedHost(url, ['youtube.com', 'youtu.be'])
         }
         return true
     }

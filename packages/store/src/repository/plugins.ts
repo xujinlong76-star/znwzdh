@@ -2342,6 +2342,8 @@ export async function getPluginTelemetry(repo: Repository): Promise<PluginTeleme
  * ------------------------------------------------------------------ */
 
 export function computeManifestChecksum(manifest: PluginManifest): string {
+  // 插件清单完整性校验和，不是密码哈希：清单里不含口令，sha256 在此是内容指纹。
+  // codeql[js/insufficient-password-hash]
   return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 }
 

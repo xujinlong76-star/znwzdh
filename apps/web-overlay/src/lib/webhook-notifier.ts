@@ -6,6 +6,7 @@
  */
 
 import type { VideoHarvestReport } from './video-harvester'
+import { isAllowedHost } from './safe-url'
 
 interface WebhookConfig {
   url?: string
@@ -126,7 +127,7 @@ export async function sendHarvestWebhookNotification(
     const markdownContent = formatHarvestMarkdownReport(report)
     let payload: Record<string, unknown>
 
-    if (webhookUrl.includes('feishu.cn') || webhookUrl.includes('larksuite.com')) {
+    if (isAllowedHost(webhookUrl, ['feishu.cn', 'larksuite.com'])) {
       // 飞书富文本/卡片消息
       payload = {
         msg_type: 'interactive',
@@ -146,7 +147,7 @@ export async function sendHarvestWebhookNotification(
           ]
         }
       }
-    } else if (webhookUrl.includes('dingtalk.com')) {
+    } else if (isAllowedHost(webhookUrl, ['dingtalk.com'])) {
       // 钉钉 Markdown 消息
       payload = {
         msgtype: 'markdown',
@@ -155,7 +156,7 @@ export async function sendHarvestWebhookNotification(
           text: markdownContent
         }
       }
-    } else if (webhookUrl.includes('slack.com')) {
+    } else if (isAllowedHost(webhookUrl, ['slack.com'])) {
       // Slack 消息
       payload = {
         text: `*🎬 视频知识库自动轮换报告*\n\n${markdownContent}`

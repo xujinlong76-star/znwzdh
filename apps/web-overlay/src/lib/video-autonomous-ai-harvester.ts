@@ -250,7 +250,7 @@ export function generateAISanitizedMetadata(
 ): AISanitizedCourse {
   // 1. Sanitize title: strip brackets and sensational marketing words
   let cleanTitle = rawTitle
-    .replace(/【[^】]*】/g, '')
+    .replace(/【[^】]{0,200}】/g, '')
     .replace(/\[[^\]]*\]/g, '')
     .replace(/震惊|必看|绝了|逆天|全网最强/g, '')
     .replace(/[!！?？]+/g, '')

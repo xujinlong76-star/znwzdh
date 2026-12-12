@@ -2,8 +2,8 @@
  * 导航目录分片读路径（U-36，主方案 A + 配套 C 的 web 侧）：
  * 起一个真实 node:http 假中枢，按路径供数并记录请求，验证：
  *   1. 分片齐备且版本一致 → 走分片拼装，绝不请求整包 navigation.json；
- *   2. 版本撕裂 / 分片缺失 / 条数对不上 / 索引缺失 → 一律回落整包读，
- *      且回落结果带 degraded 标记；
+ *   2. 版本撕裂 / 分片缺失 / 条数对不上 / 索引缺失 → 一律回落整包读；
+ *      degraded 只在整包读回退构建期基线时才置 true（读到中枢实时数据不降级）；
  *   3. NAVHUB_NAVIGATION_READ_MODE=doc → 直走整包（回滚位）；脏值 → 回 doc；
  *   4. 拼装树与整包树经 getProcessedData 后逐字等值（瘦身只丢重字段，
  *      渲染输出不变——完成检查 4 的核心断言）；
@@ -207,16 +207,39 @@ describe("loadNavigationCatalog", () => {
     expect(first.health).toEqual({ ok: true, latencyMs: 100, httpStatus: 200 });
   });
 
-  it("某片版本与索引不一致（撕裂）→ 回落整包", async () => {
+  it("某片版本与索引不一致（撕裂）→ 回落整包；整包是中枢实时数据 → 不降级", async () => {
     seedShards();
     seedWholeDoc();
     const shard = store.get(navigationShardPath("cat-b")) as { sourceVersion: number };
     store.set(navigationShardPath("cat-b"), { ...shard, sourceVersion: VERSION - 1 });
     const load = await loadNavigationCatalog();
     expect(load.mode).toBe("doc");
-    expect(load.degraded).toBe(true);
+    expect(load.degraded).toBe(false);
     expect(load.data.navigationItems[0].title).toBe("整包版·分类A");
     expect(seenPaths).toContain(NAVIGATION_DOC_PATH);
+  });
+
+  it("撕裂回落、但整包读不到（中枢无整包）→ 回退构建期基线 → degraded 为 true", async () => {
+    seedShards();
+    const shard = store.get(navigationShardPath("cat-b")) as { sourceVersion: number };
+    store.set(navigationShardPath("cat-b"), { ...shard, sourceVersion: VERSION - 1 });
+    const load = await loadNavigationCatalog();
+    expect(load.mode).toBe("doc");
+    expect(load.degraded).toBe(true);
+    // 基线是仓库构建期 navigation.json：有数据但不是中枢实时数据
+    expect(load.data.navigationItems.length).toBeGreaterThan(0);
+    expect(seenPaths).toContain(NAVIGATION_DOC_PATH);
+  });
+
+  it("fresh 撕裂回落：整包实时读到中枢数据 → 不降级", async () => {
+    seedShards();
+    seedWholeDoc();
+    const shard = store.get(navigationShardPath("cat-b")) as { sourceVersion: number };
+    store.set(navigationShardPath("cat-b"), { ...shard, sourceVersion: VERSION - 1 });
+    const load = await loadNavigationCatalog({ fresh: true });
+    expect(load.mode).toBe("doc");
+    expect(load.degraded).toBe(false);
+    expect(load.data.navigationItems[0].title).toBe("整包版·分类A");
   });
 
   it("doc 模式整包可读 → degraded 为 false；中枢无整包（基线替代）→ degraded 为 true", async () => {

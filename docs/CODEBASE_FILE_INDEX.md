@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T07:22:43.285Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T08:31:39.808Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,11 +17,11 @@
 | `apps/api` | 603 | 600 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9670 | 3109 | 6561 |
+| `apps/web-overlay` | 9678 | 3117 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 199 | 189 | 7 |
 | `e2e` | 74 | 65 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 254 | 254 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11892** | **5220** | **6671** |
+| **合计** | **11904** | **5230** | **6671** |
 
 ## `根级文件`
 
@@ -1808,6 +1808,7 @@
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 189 |
+| `apps/web-overlay/src/app/api/categories/route.ts` | 10 |
 | `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 132 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
 | `apps/web-overlay/src/app/api/csp-report/route.ts` | 67 |
@@ -1818,6 +1819,7 @@
 | `apps/web-overlay/src/app/api/health/route.ts` | 172 |
 | `apps/web-overlay/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web-overlay/src/app/api/home/site/route.ts` | 25 |
+| `apps/web-overlay/src/app/api/hotlist/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/hub/[...path]/route.ts` | 519 |
 | `apps/web-overlay/src/app/api/me/[[...path]]/route.ts` | 463 |
 | `apps/web-overlay/src/app/api/media/proxy/route.ts` | 397 |
@@ -1837,12 +1839,15 @@
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
 | `apps/web-overlay/src/app/api/revalidate/route.ts` | 79 |
 | `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
-| `apps/web-overlay/src/app/api/search/route.ts` | 54 |
+| `apps/web-overlay/src/app/api/search/route.ts` | 69 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
 | `apps/web-overlay/src/app/api/site-config/route.ts` | 53 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
 | `apps/web-overlay/src/app/api/site/asset/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/site/route.ts` | 187 |
+| `apps/web-overlay/src/app/api/sites/[id]/route.ts` | 13 |
+| `apps/web-overlay/src/app/api/sites/[id]/similar/route.ts` | 14 |
+| `apps/web-overlay/src/app/api/sites/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 409 |
 | `apps/web-overlay/src/app/api/submissions/route.ts` | 327 |
 | `apps/web-overlay/src/app/api/videos/[id]/items/route.ts` | 294 |
@@ -2658,6 +2663,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
+| `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
 | `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 447 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
@@ -2769,7 +2775,7 @@
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
-| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 428 |
+| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 432 |
 | `apps/web-overlay/src/lib/navigation-tree.ts` | 132 |
 | `apps/web-overlay/src/lib/notification-badge.ts` | 16 |
 | `apps/web-overlay/src/lib/number-dial.ts` | 228 |
@@ -3319,6 +3325,7 @@
 | `apps/web-overlay/test/home-batch-undo-integration.test.ts` | 673 |
 | `apps/web-overlay/test/home-batch-undo.test.ts` | 816 |
 | `apps/web-overlay/test/home-card-render-budget.test.ts` | 43 |
+| `apps/web-overlay/test/home-degraded-banner-guard.test.ts` | 44 |
 | `apps/web-overlay/test/home-directory.test.ts` | 89 |
 | `apps/web-overlay/test/home-discovery-window.test.ts` | 115 |
 | `apps/web-overlay/test/home-diy-split.test.ts` | 79 |
@@ -3360,6 +3367,7 @@
 | `apps/web-overlay/test/hub-internal-token.test.ts` | 139 |
 | `apps/web-overlay/test/hub-proxy.test.ts` | 329 |
 | `apps/web-overlay/test/hub-public-session-fallback.test.ts` | 158 |
+| `apps/web-overlay/test/hub-read-proxy.test.ts` | 198 |
 | `apps/web-overlay/test/hub-retry-first-open.test.ts` | 87 |
 | `apps/web-overlay/test/hub-route-policy.test.ts` | 116 |
 | `apps/web-overlay/test/hub-session-fail-closed.test.ts` | 330 |
@@ -3440,7 +3448,7 @@
 | `apps/web-overlay/test/navigation-bundle-guard.test.ts` | 47 |
 | `apps/web-overlay/test/navigation-card-health.test.ts` | 254 |
 | `apps/web-overlay/test/navigation-card-thumbnail.test.ts` | 299 |
-| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 446 |
+| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 469 |
 | `apps/web-overlay/test/navigation-category-api.test.ts` | 203 |
 | `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 356 |
@@ -4260,6 +4268,8 @@
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
@@ -4349,7 +4359,7 @@
 | `e2e/entry-groups-badges-u92-u62a.spec.ts` | 53 |
 | `e2e/exam-node-links-u124.spec.ts` | 153 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
-| `e2e/first-visit-degrade.spec.ts` | 152 |
+| `e2e/first-visit-degrade.spec.ts` | 233 |
 | `e2e/first-visit-module-toggle.spec.ts` | 237 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 406 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |
@@ -4727,7 +4737,7 @@
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 750 |
 | `packages/store/src/db-access.ts` | 248 |
-| `packages/store/src/driver.ts` | 2095 |
+| `packages/store/src/driver.ts` | 2099 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 63 |

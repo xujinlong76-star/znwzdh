@@ -30,7 +30,7 @@ import { getBrowserStorage, readRaw } from '@/lib/browser-storage'
 
 
 /** Service Worker 离线壳的缓存名，与 public/sw.js 的 CACHE 保持一致 */
-export const OFFLINE_SHELL_CACHE = 'navhub-v6'
+export const OFFLINE_SHELL_CACHE = 'navhub-v7'
 
 /**
  * 离线壳路由白名单（与 public/sw.js 的 SHELL 里的 HTML 页一致）。
@@ -178,7 +178,7 @@ interface ClearOfflineShellResult {
   videoCache: ClearOfflineShellStepResult
   /** 最近访问 + 点击出箱（clearOfflineVisits） */
   visits: ClearOfflineShellStepResult
-  /** SHELL CacheStorage（caches.delete('navhub-v6')） */
+  /** SHELL CacheStorage（caches.delete('navhub-v7')） */
   shellCache: ClearOfflineShellStepResult
   /** 重新注册 Service Worker（删缓存后重建离线壳） */
   reregistered: ClearOfflineShellStepResult
@@ -213,7 +213,7 @@ const defaultClearDeps: Required<ClearOfflineShellDeps> = {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       throw new Error('Service Worker 不可用')
     }
-    await navigator.serviceWorker.register('/sw.js')
+    await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
   },
 }
 
@@ -221,7 +221,7 @@ const defaultClearDeps: Required<ClearOfflineShellDeps> = {
  * 一键清空离线数据：顺序固定为
  *   1. clearOfflineCache()（稍后再看元数据）
  *   2. clearOfflineVisits()（最近访问 + 点击出箱）
- *   3. caches.delete('navhub-v6')（SHELL 缓存）
+ *   3. caches.delete('navhub-v7')（SHELL 缓存）
  *   4. 重新注册 Service Worker（重建离线壳）
  *
  * 失败语义：某步失败不阻断后续步骤（后面的仍要清），但结果 ok 为 false，

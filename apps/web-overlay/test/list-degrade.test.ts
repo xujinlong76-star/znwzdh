@@ -42,6 +42,7 @@ const collectionBoard = overlayFile("src/components/collection-board.tsx");
 const tags = overlayFile("src/components/tag-cloud.tsx");
 const tagDetail = overlayFile("src/components/tag-results-board.tsx");
 const tagsPage = overlayFile("src/app/tags/page.tsx");
+const catalog = overlayFile("src/lib/navhub-api/catalog.ts");
 const tagDetailPage = overlayFile("src/app/tags/[slug]/page.tsx");
 
 describe("/hot：榜单取不回来时要说出来", () => {
@@ -78,6 +79,13 @@ describe("/hot：榜单取不回来时要说出来", () => {
 describe("/tags：标签云的「0 个标签」不能说成事实", () => {
   it("页面壳把 TagCloud 挂上 SSR（RSC 化后壳不能空挂）", () => {
     expect(tagsPage).toContain("<TagCloud");
+  });
+
+  it("非数组/坏行标签不进渲染（部署错位时降级而不是整页崩）", () => {
+    expect(tagsPage).toContain("Array.isArray(tags)");
+    expect(catalog).toContain("标签响应格式异常");
+    expect(tags).toContain("normalizeTags(initialTags)");
+    expect(tags).toContain("normalizeTags(t)");
   });
 
   it("接上降级回调与重试", () => {

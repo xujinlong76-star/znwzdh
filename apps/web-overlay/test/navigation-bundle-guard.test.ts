@@ -28,7 +28,8 @@ describe('/admin/navigation 的拖拽列表必须按需加载', () => {
   it('页面不静态引入 dnd 与 NavigationCard', () => {
     const page = read('src/app/admin/navigation/page.tsx')
     expect(page).toContain('from "./components/NavigationList"')
-    expect(page).not.toMatch(/import\s*\{[^}]*DragDropContext[^}]*\}\s*from\s*["']@hello-pangea\/dnd["']/)
+    // §4.2 后页面不静态引入 @dnd-kit（拖拽库只在懒加载实现里）
+    expect(page).not.toMatch(/from\s*["']@dnd-kit\//)
     expect(page).not.toMatch(/from\s*["']\.\/components\/NavigationCard["']/)
   })
 
@@ -36,10 +37,11 @@ describe('/admin/navigation 的拖拽列表必须按需加载', () => {
     const wrapper = read('src/app/admin/navigation/components/NavigationList.tsx')
     expect(wrapper).toContain('dynamic(')
     expect(wrapper).toMatch(/import\(["']\.\/NavigationList\.impl["']\)/)
-    expect(wrapper).not.toMatch(/from\s*["']@hello-pangea\/dnd["']/)
+    expect(wrapper).not.toMatch(/from\s*["']@dnd-kit\//)
 
     const impl = read('src/app/admin/navigation/components/NavigationList.impl.tsx')
-    expect(impl).toContain("from '@hello-pangea/dnd'")
+    // §4.2：实现走 AdminSortableList（@dnd-kit 单栈），断言按新行为改写、意图不变
+    expect(impl).toContain("from './AdminSortableList'")
     expect(impl).toContain("from './NavigationCard'")
   })
 })

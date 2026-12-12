@@ -62,6 +62,8 @@ import presetAiExplorerJson from './starter-presets/preset-ai-explorer.json'
 import presetFullstackDevJson from './starter-presets/preset-fullstack-dev.json'
 import presetDesignCreativeJson from './starter-presets/preset-design-creative.json'
 import presetOfficeProJson from './starter-presets/preset-office-pro.json'
+import { readRaw, removeRaw, writeRaw } from '../browser-storage'
+
 
 export type StarterPresetWidgetSize = '1x1' | '2x1' | '2x2'
 export type StarterPresetWidgetType = 'matrix' | 'micro-folder' | 'local-ports' | 'list'
@@ -763,7 +765,7 @@ export function readPresetPreApplySearchState(): PresetPreApplySearchState {
 function readStoredPreApplySearchState(): PresetPreApplySearchState | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(STARTER_PRESET_PRE_APPLY_KEY)
+    const raw = readRaw(STARTER_PRESET_PRE_APPLY_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<PresetPreApplySearchState>
     if (!Array.isArray(parsed.customEngines) || typeof parsed.defaultSearchEngine !== 'string') return null
@@ -835,7 +837,7 @@ export function buildCurrentWorkspaceState(origin: string): WorkspaceState {
     appliedPresetId:
       typeof window === 'undefined'
         ? null
-        : window.localStorage.getItem(APPLIED_STARTER_PRESET_KEY),
+        : readRaw(APPLIED_STARTER_PRESET_KEY),
     searchEngines: getCustomSearchEngines(),
     defaultSearchEngine: settings.defaultSearchEngine,
     origin,
@@ -869,7 +871,7 @@ export function applyStarterPresetPack(preset: StarterPresetPack): ApplyStarterP
   const snapshotId = takePresetRollbackPoint(`套用新手预设「${preset.name}」前`, stateBefore)
   try {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STARTER_PRESET_PRE_APPLY_KEY, JSON.stringify(preApply))
+      writeRaw(STARTER_PRESET_PRE_APPLY_KEY, JSON.stringify(preApply))
     }
   } catch {
     // 套用前搜索引擎备份写不进存储：布局仍可套用，回滚时搜索引擎只退到
@@ -911,7 +913,7 @@ export function applyStarterPresetPack(preset: StarterPresetPack): ApplyStarterP
 
   try {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(APPLIED_STARTER_PRESET_KEY, preset.id)
+      writeRaw(APPLIED_STARTER_PRESET_KEY, preset.id)
     }
   } catch {
     // 已套用标记写不进存储不影响套用本身
@@ -986,7 +988,7 @@ export function rollbackStarterPresetApply(
     writeLocalUserSettings({ defaultSearchEngine: preApply.defaultSearchEngine })
     try {
       if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(STARTER_PRESET_PRE_APPLY_KEY)
+        removeRaw(STARTER_PRESET_PRE_APPLY_KEY)
       }
     } catch {
       // 忽略清理失败
@@ -1002,7 +1004,7 @@ export function rollbackStarterPresetApply(
     if (restoredPresetId && getStarterPresetById(restoredPresetId)) {
       try {
         if (typeof window !== 'undefined') {
-          window.localStorage.setItem(APPLIED_STARTER_PRESET_KEY, restoredPresetId)
+          writeRaw(APPLIED_STARTER_PRESET_KEY, restoredPresetId)
         }
       } catch {
         // 忽略标记写失败
@@ -1027,7 +1029,7 @@ export function rollbackStarterPresetApply(
 export function getAppliedStarterPresetId(): string | null {
   if (typeof window === 'undefined') return null
   try {
-    return window.localStorage.getItem(APPLIED_STARTER_PRESET_KEY)
+    return readRaw(APPLIED_STARTER_PRESET_KEY)
   } catch {
     return null
   }
@@ -1036,7 +1038,7 @@ export function getAppliedStarterPresetId(): string | null {
 export function clearAppliedStarterPresetId(): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.removeItem(APPLIED_STARTER_PRESET_KEY)
+    removeRaw(APPLIED_STARTER_PRESET_KEY)
   } catch {
     // 忽略清理失败
   }

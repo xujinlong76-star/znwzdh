@@ -40,6 +40,16 @@ import {
   type WorkspaceLayoutV2,
 } from './workspace-layout-v2'
 import { readClientViewModeCookie, writeViewModeCookie } from './view-mode-cookie'
+import {
+  getBrowserStorage,
+  listKeys,
+  readRaw,
+  removeRaw,
+  tryReadRaw,
+  tryWriteRaw,
+  writeRaw,
+  type StorageLister,
+} from '../browser-storage'
 
 export type HomeViewMode = 'hybrid' | 'classic' | 'workbench'
 export type { CardDisplayMode }
@@ -502,15 +512,10 @@ export function stageHomeDiyPendingShare(pending: PendingHomeDiyShare): void {
   commitSharedState({ pendingShare: pending })
 }
 
-/** localStorage 取不到时返回 null（SSR / 隐私模式），调用方据此降级并如实提示 */
+/** 本地存储取不到时返回 null（SSR / 隐私模式），调用方据此降级并如实提示 */
 export function safeLocalStorage(): HomeDiyStorage | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return window.localStorage
-  } catch {
-    // 隐私模式 / 站点权限被拒：连读 window.localStorage 本身就会抛
-    return null
-  }
+  // 统一持久化层探测（探活失败判不可用，与改前直达的降级口径一致）
+  return getBrowserStorage()
 }
 
 export type HomeDiyStorageFailureKind = 'quota' | 'unavailable' | 'unknown'
@@ -622,13 +627,12 @@ export function flushHomeDiyDiskWrites(): void {
   if (!storage) {
     ok = false
   } else {
-    try {
-      writeSlotClocks(STORAGE_CLOCKS_KEY, clocks)
-      storage.setItem(STORAGE_KEY, JSON.stringify(config))
-    } catch (err) {
+    writeSlotClocks(STORAGE_CLOCKS_KEY, clocks)
+    const writeResult = tryWriteRaw(STORAGE_KEY, JSON.stringify(config), storage)
+    if (!writeResult.ok) {
       // 写盘失败要留痕：改动已在内存生效，但用户有权知道「刷新就没了」
       ok = false
-      error = err
+      error = writeResult.error
     }
   }
   const warning = ok
@@ -1028,13 +1032,8 @@ export function homeDiyCorruptBackupKey(now: number): string {
  */
 export function backupCorruptHomeDiyConfig(storage: HomeDiyStorage, raw: string): string | null {
   const key = homeDiyCorruptBackupKey(Date.now())
-  try {
-    storage.setItem(key, raw)
-    return key
-  } catch {
-    // 备份都写不进去（配额满）：返回 null，由提示文案说明「备份失败」
-    return null
-  }
+  // 备份都写不进去（配额满）：返回 null，由提示文案说明「备份失败」
+  return writeRaw(key, raw, storage) ? key : null
 }
 
 /**
@@ -1074,14 +1073,13 @@ export async function hydrateHomeDiy(initialCardDisplayMode?: CanonicalCardDispl
     }
     return
   }
-  let raw: string | null = null
-  try {
-    raw = storage.getItem(STORAGE_KEY)
-  } catch (err) {
+  const readResult = tryReadRaw(STORAGE_KEY, storage)
+  if (!readResult.ok) {
     // 连读都不让读：说清楚是「存储不可用」，而不是「没有配置」
-    commitSharedState({ storageWarning: trackStorageWarning('disk', describeHomeDiyStorageFailure(err)) })
+    commitSharedState({ storageWarning: trackStorageWarning('disk', describeHomeDiyStorageFailure(readResult.error)) })
     return
   }
+  const raw: string | null = readResult.value
   const stored = readStoredHomeDiyConfig(raw)
   if (stored.status === 'ok') {
     // Phase 2 无损升维：旧版 V1 / Phase 1 本地配置缺少 workspaceLayoutV2 时，自动幂等迁移为 V2
@@ -1105,7 +1103,7 @@ export async function hydrateHomeDiy(initialCardDisplayMode?: CanonicalCardDispl
       }
       let legacyTrash: Array<{ id: string; title: string; level?: string; deletedAt?: number }> = []
       try {
-        const rawMask = storage.getItem('navhub_feature_mask_v1')
+        const rawMask = readRaw('navhub_feature_mask_v1', storage)
         if (rawMask) {
           const parsedMask = JSON.parse(rawMask) as { trashBin?: unknown }
           if (Array.isArray(parsedMask?.trashBin)) {
@@ -1140,11 +1138,8 @@ export async function hydrateHomeDiy(initialCardDisplayMode?: CanonicalCardDispl
       : nextStoredConfig
     commitSharedState({ config, history: createLayoutHistory(config) })
     if (upgradedToV2) {
-      try {
-        storage.setItem(STORAGE_KEY, JSON.stringify(config))
-      } catch {
-        // 隐私模式或空间不足时静默降级为内存态 V2
-      }
+      // 隐私模式或空间不足时静默降级为内存态 V2
+      writeRaw(STORAGE_KEY, JSON.stringify(config), storage)
     }
     // 回填/纠正 Cookie：SSR 首帧与内存模式同源，下一次刷新也不会闪。
     writeViewModeCookie(config.cardDisplayMode)
@@ -1286,13 +1281,8 @@ export function migrateLegacyHomeDiyConfig(
   let merged: Partial<HomeDIYConfig> | null = null
   const readKeys: string[] = []
   for (const legacy of legacyKeys) {
-    let raw: string | null = null
-    try {
-      raw = storage.getItem(legacy.key)
-    } catch {
-      // 读不了这个老键：跳过即可，它还在浏览器里，不会被我们动到
-      continue
-    }
+    // 读不了这个老键：跳过即可，它还在浏览器里，不会被我们动到
+    const raw = readRaw(legacy.key, storage)
     if (!raw) continue
     let parsed: Record<string, unknown>
     try {
@@ -1325,25 +1315,15 @@ export function migrateLegacyHomeDiyConfig(
     ...check.config,
     updatedAt: Date.now(),
   }
-  let wrote = true
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(migrated))
-  } catch (err) {
+  const writeResult = tryWriteRaw(STORAGE_KEY, JSON.stringify(migrated), storage)
+  if (!writeResult.ok) {
     // 迁移结果写不进去：仍然返回它（内存里先按迁移后的配置用），
     // 只是提醒用户刷新后会退回默认值；老键留着，下次加载再试一次。
-    wrote = false
-    commitSharedState({ storageWarning: trackStorageWarning('disk', describeHomeDiyStorageFailure(err)) })
-  }
-  if (wrote) {
+    commitSharedState({ storageWarning: trackStorageWarning('disk', describeHomeDiyStorageFailure(writeResult.error)) })
+  } else {
     // 只迁一次：v3 已落盘，老键使命完成。删不掉也不致命——合并是幂等的，
     // 下次加载重跑一遍还是同一份结果。
-    for (const key of readKeys) {
-      try {
-        storage.removeItem?.(key)
-      } catch {
-        // 删不掉就留着，下次重跑合并结果不变
-      }
-    }
+    for (const key of readKeys) removeRaw(key, storage)
   }
   return migrated
 }
@@ -1558,18 +1538,8 @@ function listHomeDiyShareBackupKeys(storage: HomeDiyStorage): string[] {
       keys = []
     }
   } else {
-    const probe = storage as unknown as { length?: unknown; key?: unknown }
-    if (typeof probe.length === 'number' && typeof probe.key === 'function') {
-      const keyFn = probe.key as (index: number) => string | null
-      try {
-        for (let i = 0; i < probe.length; i++) {
-          const k = keyFn(i)
-          if (k) keys.push(k)
-        }
-      } catch {
-        keys = []
-      }
-    }
+    // 统一层枚举（内部吞错，枚举不到返回空——与改前 length/key 探测口径一致）
+    keys = listKeys(undefined, storage as unknown as StorageLister)
   }
   return keys
     .filter((k) => k.startsWith(DIY_SHARE_BACKUP_PREFIX))
@@ -1587,12 +1557,8 @@ export function pruneHomeDiyShareBackups(
 ): number {
   let removed = 0
   for (const key of listHomeDiyShareBackupKeys(storage).slice(keep)) {
-    try {
-      storage.removeItem?.(key)
-      removed++
-    } catch {
-      // 单个删不掉不影响其它
-    }
+    // 单个删不掉不影响其它（removeRaw 返回是否未抛错，与改前计数口径一致）
+    if (removeRaw(key, storage)) removed++
   }
   return removed
 }
@@ -1601,11 +1567,7 @@ export function pruneHomeDiyShareBackups(
 // 写完即剪枝：备份键带时间戳、每次确认都新建一个，不剪就会无界增长。
 export function backupHomeDiyShareConfig(storage: HomeDiyStorage, config: HomeDIYConfig): string | null {
   const key = homeDiyShareBackupKey(Date.now())
-  try {
-    storage.setItem(key, JSON.stringify(config))
-  } catch {
-    return null
-  }
+  if (!writeRaw(key, JSON.stringify(config), storage)) return null
   pruneHomeDiyShareBackups(storage)
   return key
 }

@@ -30,6 +30,8 @@ import { copyText, copyFailureToast } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * 合集详情视图：网格/路线图两种模式，支持收藏、订阅、复制链接与导出书签。
@@ -60,7 +62,7 @@ export default function CollectionDetailView({
   const [completedSiteIds, setCompletedSiteIds] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set()
     try {
-      const raw = localStorage.getItem(`navhub_roadmap_progress:${slug}`)
+      const raw = readRaw(`navhub_roadmap_progress:${slug}`)
       return raw ? new Set(JSON.parse(raw)) : new Set()
     } catch {
       return new Set()
@@ -74,7 +76,7 @@ export default function CollectionDetailView({
       if (next.has(siteId)) next.delete(siteId)
       else next.add(siteId)
       try {
-        localStorage.setItem(`navhub_roadmap_progress:${slug}`, JSON.stringify([...next]))
+        writeRaw(`navhub_roadmap_progress:${slug}`, JSON.stringify([...next]))
       } catch {
         // 存储受限
       }
@@ -105,7 +107,7 @@ export default function CollectionDetailView({
 const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>(() => {
   if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(FAVORITE_COLLECTIONS_KEY));
+    return parseSlugList(readRaw(FAVORITE_COLLECTIONS_KEY));
   } catch {
     return [];
   }
@@ -113,7 +115,7 @@ const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>(() => {
 const [subscribedSlugs, setSubscribedSlugs] = useState<string[]>(() => {
   if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(SUBSCRIBED_COLLECTIONS_KEY));
+    return parseSlugList(readRaw(SUBSCRIBED_COLLECTIONS_KEY));
   } catch {
     return [];
   }
@@ -121,7 +123,7 @@ const [subscribedSlugs, setSubscribedSlugs] = useState<string[]>(() => {
 const [visitedSiteIds, setVisitedSiteIds] = useState<string[]>(() => {
   if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(visitedCollectionKey(slug)));
+    return parseSlugList(readRaw(visitedCollectionKey(slug)));
   } catch {
     return [];
   }
@@ -137,7 +139,7 @@ const toggleCollectionFavorite = () => {
   setFavoriteSlugs((prev) => {
     const next = toggleSlug(prev, target);
     try {
-      localStorage.setItem(FAVORITE_COLLECTIONS_KEY, JSON.stringify(next));
+      writeRaw(FAVORITE_COLLECTIONS_KEY, JSON.stringify(next));
     } catch {
       // 本地存储不可用时静默
     }
@@ -151,7 +153,7 @@ const toggleSubscribe = () => {
   setSubscribedSlugs((prev) => {
     const next = toggleSlug(prev, target);
     try {
-      localStorage.setItem(SUBSCRIBED_COLLECTIONS_KEY, JSON.stringify(next));
+      writeRaw(SUBSCRIBED_COLLECTIONS_KEY, JSON.stringify(next));
     } catch {
       // 本地存储不可用时静默
     }
@@ -163,7 +165,7 @@ const markSiteVisited = (siteId: string) => {
   setVisitedSiteIds((prev) => {
     const next = markVisited(prev, siteId);
     try {
-      localStorage.setItem(visitedCollectionKey(slug), JSON.stringify(next));
+      writeRaw(visitedCollectionKey(slug), JSON.stringify(next));
     } catch {
       // 本地存储不可用时静默
     }

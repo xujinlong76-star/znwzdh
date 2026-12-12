@@ -11,6 +11,7 @@
  * 靠 CI E2E 闭合。
  */
 import type { HubSearchHistoryItem } from '@/lib/navhub-api/history'
+import { removeRaw } from '@/lib/browser-storage'
 
 /**
  * 离线快照键（T24，/me/history 写入）：只存最近一页（≤20 条）+ 时间戳。
@@ -27,7 +28,7 @@ export const SEARCH_HISTORY_SNAPSHOT_KEY = 'navhub.search_history.cache.v1'
  */
 export function clearSearchHistorySnapshot(): void {
   try {
-    window.localStorage.removeItem(SEARCH_HISTORY_SNAPSHOT_KEY)
+    removeRaw(SEARCH_HISTORY_SNAPSHOT_KEY)
   } catch {
     // 尽力而为：删不掉也不构成功能承诺
   }

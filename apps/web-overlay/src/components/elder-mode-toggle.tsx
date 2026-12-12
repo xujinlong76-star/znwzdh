@@ -14,6 +14,8 @@ import {
   loadElderMode,
   setElderMode,
 } from '@/lib/elder-mode'
+import { getBrowserStorage } from '@/lib/browser-storage'
+
 
 /**
  * 长辈模式开关：大字大按钮的阅读模式，状态存本机并跨组件同步。
@@ -24,7 +26,7 @@ export function ElderModeToggle({ className }: { className?: string }) {
   const [on, setOn] = React.useState(false)
 
   React.useEffect(() => {
-    setOn(loadElderMode(window.localStorage))
+    setOn(loadElderMode(getBrowserStorage()))
     // 长辈模式变更事件到达时同步开关态
     const sync = (event: Event) => {
       const detail = (event as CustomEvent<{ on?: boolean }>).detail
@@ -36,7 +38,7 @@ export function ElderModeToggle({ className }: { className?: string }) {
 
   // 切换长辈模式并写回本机存储
   const toggle = () => {
-    setOn(setElderMode(!on, window.localStorage))
+    setOn(setElderMode(!on, getBrowserStorage()))
   }
 
   return (

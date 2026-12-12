@@ -20,6 +20,8 @@ import {
   parseGuokaoChecklist,
   toggleGuokaoChecklist,
 } from '@/lib/guokao-checklist-state'
+import { onStorageChange, readRaw, readRawOrThrow, writeRaw } from '@/lib/browser-storage'
+
 
 const KEY = GUOKAO_CHECKLIST_STORAGE_KEY
 
@@ -43,7 +45,7 @@ export function loadGuokaoChecklistLocal(): {
   if (typeof window === 'undefined') return { checked: [], blocked: null }
   let raw: string | null
   try {
-    raw = window.localStorage.getItem(KEY)
+    raw = readRawOrThrow(KEY)
   } catch {
     return {
       checked: [],
@@ -71,7 +73,7 @@ export function loadGuokaoChecklistLocal(): {
  */
 export function saveGuokaoChecklistLocal(checked: string[]): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(checked))
+    writeRaw(KEY, JSON.stringify(checked))
   } catch {
     // 存储满 / 隐私模式：内存态仍然有效，刷新丢失
   }
@@ -95,8 +97,8 @@ export function useGuokaoChecklist(): GuokaoChecklistApi {
       setChecked(next.checked)
       setStorageBlocked(next.blocked)
     }
-    window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
+    return offStorageChange
   }, [])
 
   const toggle = useCallback(

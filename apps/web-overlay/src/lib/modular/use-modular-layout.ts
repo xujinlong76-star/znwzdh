@@ -15,6 +15,8 @@ import {
   type WorkspaceSnapshot,
 } from './workspace-snapshots'
 import { decideSnapshotBeforeWrite } from './snapshot-before-write'
+import { getBrowserStorage, onStorageChange, readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 export type { Board } from './layout-import-plan'
 
@@ -161,7 +163,7 @@ export function useModularLayout() {
     const isKnownType = (type: string) => Boolean(WIDGET_REGISTRY[type])
     try {
       // 优先读取 v2 多看板格式
-      const savedV2 = localStorage.getItem(STORAGE_KEY)
+      const savedV2 = readRaw(STORAGE_KEY)
       if (savedV2) {
         const parsed: StoredWorkspaceState = JSON.parse(savedV2)
         if (parsed.boards && Array.isArray(parsed.boards) && parsed.boards.length > 0) {
@@ -176,7 +178,7 @@ export function useModularLayout() {
       }
 
       // 尝试平滑迁移 v1 单看板数据
-      const savedV1 = localStorage.getItem(LEGACY_STORAGE_KEY)
+      const savedV1 = readRaw(LEGACY_STORAGE_KEY)
       if (savedV1) {
         const parsedV1: ModularPageLayout = JSON.parse(savedV1)
         if (parsedV1.widgets && Array.isArray(parsedV1.widgets)) {
@@ -193,11 +195,11 @@ export function useModularLayout() {
       // 否则紧接着的自动持久化会把默认模板写回同一个 key，用户布局再无迹可寻。
       let raw: string | null = null
       try {
-        raw = localStorage.getItem(STORAGE_KEY)
+        raw = readRaw(STORAGE_KEY)
       } catch {
         // 读都读不了（隐私模式）：没有现场可备份
       }
-      const backupKey = raw ? backupCorruptPayload(STORAGE_KEY, raw, Date.now(), localStorage) : null
+      const backupKey = raw ? backupCorruptPayload(STORAGE_KEY, raw, Date.now(), getBrowserStorage()) : null
       skipNextPersistRef.current = true
       console.warn('加载工作台配置失败，已备份原始数据并使用默认模版', { backupKey, error: e })
     }
@@ -265,10 +267,10 @@ export function useModularLayout() {
       if (e.key === STORAGE_KEY) handleExternalUpdate()
     }
     window.addEventListener('navhub_workbench_updated', handleExternalUpdate)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener('navhub_workbench_updated', handleExternalUpdate)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [initialized, loadWorkspaceFromStorage])
 
@@ -287,7 +289,7 @@ export function useModularLayout() {
         activeBoardId,
         boards,
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      writeRawOrThrow(STORAGE_KEY, JSON.stringify(state))
     } catch (e) {
       console.error('保存多看板工作台布局失败', e)
     }

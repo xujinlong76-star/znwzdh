@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from './browser-storage'
 /**
  * 视频播放历史与续播断点持久化存储管理器 (LocalStorage 契约)
  */
@@ -32,12 +33,10 @@ export interface SavePlaybackPositionInput {
 
 const memoryFallback = new Map<string, string>()
 
-// 取可用的播放记录存储：优先 window.localStorage，不可用时用内存 Map 兜底
+// 取可用的播放记录存储：经统一持久化层探测，不可用时用内存 Map 兜底
 function getStorage(): { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void } {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
-  if (typeof globalThis !== 'undefined' && (globalThis as unknown as { localStorage?: Storage }).localStorage) {
-    return (globalThis as unknown as { localStorage: Storage }).localStorage!
-  }
+  const probed = getBrowserStorage()
+  if (probed) return probed
   return {
     // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
@@ -56,7 +55,7 @@ export function getPlaybackHistory(): PlaybackHistoryItem[] {
   const storage = getStorage()
   if (!storage) return []
   try {
-    const raw = storage.getItem(STORAGE_KEY)
+    const raw = readRaw(STORAGE_KEY, storage)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
@@ -103,7 +102,7 @@ export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
       filtered.length = MAX_HISTORY_ITEMS
     }
 
-    storage.setItem(STORAGE_KEY, JSON.stringify(filtered))
+    writeRaw(STORAGE_KEY, JSON.stringify(filtered), storage)
   } catch {
     // 忽略 localStorage 满或隐私模式错误
   }
@@ -148,7 +147,7 @@ export function removePlaybackItem(videoId: string): void {
   try {
     const history = getPlaybackHistory()
     const next = history.filter(h => h.videoId !== videoId)
-    storage.setItem(STORAGE_KEY, JSON.stringify(next))
+    writeRaw(STORAGE_KEY, JSON.stringify(next), storage)
   } catch {
     // localStorage 可能因隐私模式/配额已满而失败；播放记录是尽力而为的附加信息
   }
@@ -162,7 +161,7 @@ export function clearPlaybackHistory(): void {
   const storage = getStorage()
   if (!storage) return
   try {
-    storage.removeItem(STORAGE_KEY)
+    removeRaw(STORAGE_KEY, storage)
   } catch {
     // 同上：清理失败不影响播放，下次写入会覆盖
   }

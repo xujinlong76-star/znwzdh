@@ -1,3 +1,4 @@
+import { onStorageChange, readRaw, readSessionRaw, writeRaw, writeSessionRaw } from '../browser-storage'
 /**
  * 布局多端同步（Web 客户端运行时）
  *
@@ -316,7 +317,7 @@ function mergeElementContainer(
 export function readSlotClocks(storageKey: string): LayoutSlotClocks {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(storageKey)
+    const raw = readRaw(storageKey)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
@@ -334,7 +335,7 @@ export function readSlotClocks(storageKey: string): LayoutSlotClocks {
 export function writeSlotClocks(storageKey: string, clocks: LayoutSlotClocks): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(clocks))
+    writeRaw(storageKey, JSON.stringify(clocks))
   } catch {
     // 配额满 / 隐私模式：同步降级为"本标签页内有效"，不影响主流程
   }
@@ -365,7 +366,7 @@ export function getLayoutClientId(): string {
   if (CLIENT_ID) return CLIENT_ID
   if (typeof window === 'undefined') return 'ssr'
   try {
-    const existing = window.sessionStorage.getItem('navhub_layout_client_id')
+    const existing = readSessionRaw('navhub_layout_client_id')
     if (existing) {
       CLIENT_ID = existing
       return existing
@@ -376,7 +377,7 @@ export function getLayoutClientId(): string {
   const id = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
   CLIENT_ID = id
   try {
-    window.sessionStorage.setItem('navhub_layout_client_id', id)
+    writeSessionRaw('navhub_layout_client_id', id)
   } catch {
     // 忽略
   }
@@ -445,14 +446,14 @@ export function createLayoutSyncChannel<T>(
       // 总线上的脏数据，忽略
     }
   }
-  window.addEventListener('storage', handler)
+  const offStorageChange = onStorageChange(handler)
 
   return {
     // 广播一条布局同步消息（storage 事件版）：附加随机 nonce，保证内容相同时事件仍触发
     publish(payload) {
       try {
         // 附加 nonce：即使两次消息内容相同，storage 事件也一定会触发
-        window.localStorage.setItem(
+        writeRaw(
           busKey,
           JSON.stringify({ ...payload, clientId, _n: Math.random().toString(36).slice(2) }),
         )
@@ -462,7 +463,7 @@ export function createLayoutSyncChannel<T>(
     },
     // 关闭布局同步通道（storage 事件版）：注销 storage 监听
     close() {
-      window.removeEventListener('storage', handler)
+      offStorageChange()
     },
   }
 }

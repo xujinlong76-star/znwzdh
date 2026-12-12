@@ -10,6 +10,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { getBrowserStorage } from '@/lib/browser-storage'
 import { recordLocalSearchHistory } from '@/lib/search-history-record'
 import { reportClick, reportImpressions } from '@/lib/navhub-api/search'
 import { fetchCollections, type HubCollection } from '@/lib/navhub-api/collections'
@@ -372,9 +373,9 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
    */
   const [elderOn, setElderOnState] = useState(false)
   useEffect(() => {
-    setElderOnState(loadElderMode(window.localStorage))
+    setElderOnState(loadElderMode(getBrowserStorage()))
     // 同步长辈模式开关态
-    const sync = () => setElderOnState(loadElderMode(window.localStorage))
+    const sync = () => setElderOnState(loadElderMode(getBrowserStorage()))
     window.addEventListener(ELDER_MODE_CHANGED_EVENT, sync)
     return () => window.removeEventListener(ELDER_MODE_CHANGED_EVENT, sync)
   }, [])
@@ -680,7 +681,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
       return
     }
     if (action.id === 'elder') {
-      const next = setElderMode(!elderOn, window.localStorage)
+      const next = setElderMode(!elderOn, getBrowserStorage())
       setElderOnState(next)
       toast({
         title: next ? '长辈模式已开启' : '长辈模式已关闭',

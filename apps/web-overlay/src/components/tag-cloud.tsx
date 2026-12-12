@@ -52,14 +52,36 @@ const TAG_LINK_MIN = 2
  */
 const SINGLE_TIER_PAGE = 200
 
+/** 渲染前归一化标签：部署错位/脏数据只丢坏行，绝不让整页在 filter/map 抛错。 */
+function normalizeTags(value: unknown): HubTag[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const tag = entry as Partial<HubTag>
+    if (typeof tag.name !== 'string' || !tag.name.trim()) return []
+    if (typeof tag.slug !== 'string' || !tag.slug.trim()) return []
+    if (typeof tag.count !== 'number' || !Number.isFinite(tag.count)) return []
+    return [{
+      id: typeof tag.id === 'string' && tag.id ? tag.id : tag.slug,
+      name: tag.name,
+      slug: tag.slug,
+      count: Math.max(0, Math.floor(tag.count)),
+    }]
+  })
+}
+
 /**
  * 标签云：按标签聚合站点，支持多站 / 全部 / 单站长尾三档过滤与搜索。
  * @param initialTags 服务端直出的初始标签（null 时客户端拉取）
  * @returns 标签云
  */
 export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
-  const [tags, setTags] = useState<HubTag[]>(initialTags ?? [])
-  const [loading, setLoading] = useState(initialTags === null)
+  const safeInitialTags = useMemo(
+    () => (Array.isArray(initialTags) ? normalizeTags(initialTags) : null),
+    [initialTags],
+  )
+  const [tags, setTags] = useState<HubTag[]>(safeInitialTags ?? [])
+  const [loading, setLoading] = useState(safeInitialTags === null)
   const [searchQuery, setSearchQuery] = useState('')
   /** 标签分层过滤：multi(≥2站核心标签，默认收敛长尾降噪) | all(包含689个单站长尾) | single(仅看长尾标签) */
   const [tierFilter, setTierFilter] = useState<'multi' | 'all' | 'single'>('multi')
@@ -75,7 +97,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   useEffect(() => {
     // 首帧有服务端数据时不取（SSR 已给）；服务端没取到（initialTags===null）
     // 或用户点了重试（reloadToken>0）才走客户端 fetch。
-    if (reloadToken === 0 && initialTags !== null) return
+    if (reloadToken === 0 && safeInitialTags !== null) return
     let cancelled = false
     setLoading(true)
     setNotice(null)
@@ -83,13 +105,13 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
       if (!cancelled) setNotice(describeDegrade(error, '标签数据'))
     }).then((t) => {
       if (cancelled) return
-      setTags(t)
+      setTags(normalizeTags(t))
       setLoading(false)
     })
     return () => {
       cancelled = true
     }
-  }, [reloadToken, initialTags])
+  }, [reloadToken, safeInitialTags])
 
     const filteredTags = useMemo(() => {
     let list = tags

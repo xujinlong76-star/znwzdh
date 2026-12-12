@@ -492,13 +492,13 @@ ${items}
 
       {editorial ? (
         <section aria-label="精选专题头图" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-violet-500/10 via-transparent to-sky-500/10 p-4 sm:p-6">
-          <div className="flex flex-wrap items-start gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="flex -space-x-2" aria-label="合集封面：收录站点图标拼贴">
               {coverSiteUrls(editorial).slice(0, 6).map((url) => (
                 <SiteFavicon key={url} title={url} url={url} className="size-10 rounded-lg border border-border/60 bg-surface shadow-xs" />
               ))}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 w-full sm:w-auto sm:flex-1">
               <p className="text-xs font-semibold tracking-widest text-violet-600 dark:text-violet-300">精选专题 · {issueLabel(editorial)}</p>
               <p className="mt-1 text-lg font-bold">{editorial.valueProposition}</p>
               <p className="mt-1 text-sm text-muted-foreground">{editorial.intro}</p>

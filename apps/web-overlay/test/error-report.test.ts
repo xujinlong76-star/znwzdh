@@ -127,6 +127,9 @@ describe("describeCrash：每类都要给出「该做什么」", () => {
     expect(info.kind).toBe("runtime");
     expect(info.detail).toBeUndefined();
     expect(info.badge).toBe("运行时异常");
+    // 无 digest 且 detail 被过滤时，页面下方不会有编号，文案不许承诺它。
+    expect(info.hint).not.toContain("下面的编号");
+    expect(info.hint).toContain("复制下方诊断信息");
   });
 
   it("有意义的异常信息要保留下来，供反馈定位", () => {
@@ -138,6 +141,7 @@ describe("describeCrash：每类都要给出「该做什么」", () => {
     expect(describeCrash(new Error("boom"), " abc123 ").digest).toBe("abc123");
     expect(describeCrash(new Error("boom"), "   ").digest).toBeUndefined();
     expect(describeCrash(new Error("boom")).digest).toBeUndefined();
+    expect(describeCrash(new Error("boom"), "abc123").hint).toContain("下面的编号与详情");
   });
 });
 

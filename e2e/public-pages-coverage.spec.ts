@@ -112,13 +112,26 @@ test.describe('深扫轮二：核心公共页覆盖补齐', () => {
   test('分类详情页：不存在的分类如实 404，不白屏不 500', async ({ page }) => {
     // 冷编译/ISR 回退壳首访可能先回 200 壳再收敛到真 404（CI 实测 flaky）：
     // 先轮询到服务端真 404 再进页断言可见文案，断言强度不变、只去时序抖动。
-    await expect
-      .poll(async () => (await page.request.get('/category/e2e-r2-no-such-category')).status(), {
-        timeout: 60_000,
-      })
-      .toBe(404);
+    // nonce 档（CSP-ROLLOUT §7，默认开）整页流式渲染壳先流出，洞内
+    // notFound 落成软 404（200 + NEXT_HTTP_ERROR_FALLBACK;404 标记），
+    // 与 scripts/check-isr-routes.mjs 同口径：仅当响应头带每请求 nonce
+    // （script-src 含 'nonce-…' 且无 'unsafe-inline'）时软 404 按 404
+    // 裁决；非 nonce 档出现软标记仍判红，不放宽真 404 要求。
+    let soft404Mode = false;
+    const adjudicated404 = async () => {
+      const res = await page.request.get('/category/e2e-r2-no-such-category');
+      if (res.status() === 404) return true;
+      if (res.status() !== 200) return false;
+      const csp = res.headers()['content-security-policy'] ?? '';
+      const scriptSrc = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src')) ?? '';
+      const nonceMode = /'nonce-[^']+'/.test(scriptSrc) && !scriptSrc.includes("'unsafe-inline'");
+      soft404Mode = nonceMode && (await res.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
+      return soft404Mode;
+    };
+    await expect.poll(adjudicated404, { timeout: 60_000 }).toBe(true);
     const res = await page.goto('/category/e2e-r2-no-such-category');
-    expect(res?.status()).toBe(404);
+    // 非软 404 档进页仍须真 404；软 404 档状态码锁 200，靠下方可见文案断言
+    expect(res?.status()).toBe(soft404Mode ? 200 : 404);
     await expect(page.getByText(/404|不存在|未找到/).first()).toBeVisible();
   });
 

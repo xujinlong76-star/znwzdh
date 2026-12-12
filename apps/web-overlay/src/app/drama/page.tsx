@@ -33,9 +33,14 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
   } catch {
     // Hub 读不到时回退到构建期基线（与 /videos 的口径一致），页面不挂。
   }
-  return {
-    sites: collectDramaSites(navigationItems),
-  };
+  const sites = collectDramaSites(navigationItems);
+  if (sites.length === 0 && navigationItems !== baselineNavigation.navigationItems) {
+    // 中枢文档非空但算不出任何短剧入口（短剧段缺失/平台 id 已变）时回落
+    // 构建期基线：基线里有完整短剧段，页面不该渲染「0 个短剧平台入口」
+    // （2026-12-12 手机端实测）。与 getFileContent 的基线回落同一降级哲学。
+    return { sites: collectDramaSites(baselineNavigation.navigationItems) };
+  }
+  return { sites };
 });
 
 /**

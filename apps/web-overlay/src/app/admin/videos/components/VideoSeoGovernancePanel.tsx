@@ -33,6 +33,7 @@ interface SeoIndexResponse {
         recommendations: string[]
     }
     platformCounts?: Record<string, number>
+    indexNowConfigured?: boolean
     sitemapUrl?: string
     rssFeedUrl?: string
     sampleLandingUrls?: Array<{
@@ -61,6 +62,7 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
     const [isEnriching, setIsEnriching] = useState(false)
     const [isPingingIndexNow, setIsPingingIndexNow] = useState(false)
     const [indexNowKey, setIndexNowKey] = useState('')
+    const [seoResult, setSeoResult] = useState<string | null>(null)
 
     const { data, mutate, isLoading } = useSWR<SeoIndexResponse>(
         '/api/videos/seo-index',
@@ -87,11 +89,14 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
             const resData = await res.json()
             await mutate()
             onRefresh?.()
+            const message = `已为 ${resData.enrichedCount || 0} 部视频补齐 SEO 标题、语义 Slug 与结构化摘要。${resData.indexNowError ? `IndexNow：${resData.indexNowError}` : resData.indexNowSubmitted ? `IndexNow 已提交 ${resData.indexNowSubmitted} 个落地页。` : ''}`
+            setSeoResult(message)
             toast({
                 title: 'SEO 结构化富化完成',
-                description: `已为 ${resData.enrichedCount || 0} 部视频补齐 SEO 标题、语义 Slug 与结构化摘要。`,
+                description: message,
             })
         } catch (err) {
+            setSeoResult(`富化失败：${(err as Error).message || '网络请求错误'}`)
             toast({
                 title: '富化失败',
                 description: (err as Error).message || '网络请求错误',
@@ -111,13 +116,22 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ indexNowKey: indexNowKey.trim() || undefined }),
             })
-            if (!res.ok) throw new Error('推送失败')
-            const resData = await res.json()
+            const resData = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(resData.error || `推送失败（HTTP ${res.status}）`)
+            if (resData.indexNowError || !resData.indexNowSubmitted) {
+                const message = resData.indexNowError || 'IndexNow 未提交任何落地页（请检查 Key 与站点 origin 配置）'
+                setSeoResult(message)
+                toast({ title: 'IndexNow 未推送', description: message, variant: 'destructive' })
+                return
+            }
+            const message = `已向搜索引擎主动提交 ${resData.indexNowSubmitted} 个可索引落地页。`
+            setSeoResult(message)
             toast({
-                title: 'IndexNow 推送成功',
-                description: `已向搜索引擎主动提交 ${resData.indexNowSubmitted || 0} 个可索引落地页。`,
+                title: 'IndexNow 已提交',
+                description: message,
             })
         } catch (err) {
+            setSeoResult(`IndexNow 推送失败：${(err as Error).message}`)
             toast({
                 title: '推送失败',
                 description: (err as Error).message,
@@ -227,6 +241,13 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                         {audit.withSeoKeywords} 部
                     </div>
                 </div>
+            </div>
+
+            <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs leading-relaxed text-muted-foreground" role="status">
+                {data.indexNowConfigured || indexNowKey.trim()
+                    ? 'IndexNow Key 已配置，可主动推送落地页。'
+                    : '未配置 IndexNow Key：填写 Key 或配置 NAVHUB_INDEXNOW_KEY 后才能推送；未配置时不会假报成功。'}
+                {seoResult ? <span className="block text-foreground">上次结果：{seoResult}</span> : null}
             </div>
 
             {/* 展开区域：多平台分布胶囊与 IndexNow 提交 */}

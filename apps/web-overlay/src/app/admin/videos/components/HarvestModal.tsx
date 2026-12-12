@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -46,7 +46,28 @@ interface HarvestModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   categories?: Array<{ id: string; title: string }>
+  /** 从某分类「轮换此分类」打开时预选该分类（上下文不丢） */
+  initialCategoryId?: string
+  /** 各平台库内现存数：通道可选不等于已有产出，逐通道如实标注 */
+  platformCounts?: Record<string, number>
   onCompleted?: () => void
+}
+
+interface HarvestTaskView {
+  id: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  progress?: { percent: number; stage: string }
+  report?: VideoHarvestReport
+  error?: string
+}
+
+// 响应解析守卫：非 JSON（反代 HTML 错误页）时如实报 HTTP 状态
+async function parseJson<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) {
+    throw new Error(`采集接口返回非 JSON 响应（HTTP ${res.status}），多半是反向代理超时或上游故障`)
+  }
+  return JSON.parse(await res.text()) as T
 }
 
 /**
@@ -57,11 +78,24 @@ export function HarvestModal({
   open,
   onOpenChange,
   categories,
+  initialCategoryId,
+  platformCounts,
   onCompleted,
 }: HarvestModalProps) {
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
+  const [taskStage, setTaskStage] = useState<string | null>(null)
+  const [taskError, setTaskError] = useState<string | null>(null)
+
+  // 打开弹窗时按入口预选分类（「轮换此分类」带分类上下文进来）
+  useEffect(() => {
+    if (open) {
+      setSelectedCategory(initialCategoryId ?? 'all')
+      setTaskError(null)
+      setTaskStage(null)
+    }
+  }, [open, initialCategoryId])
   const [customKeywords, setCustomKeywords] = useState<string>('')
   const [selectedPlatforms, setSelectedPlatforms] = useState<VideoPlatformType[]>([
     'bilibili',
@@ -87,11 +121,15 @@ export function HarvestModal({
     })
   }
 
-  // 执行一次采集：dryRun 只预演，否则新增与替换并通知完成
+  // 执行一次采集：走异步任务（入队 + 轮询），全量采集分钟级时长不再
+  // 压在单个 HTTP 请求上被反向代理截断。dryRun 只预演，否则落盘。
+  // 失败原因常驻 taskError 展示（任务快照已落盘，刷新后仍可回读）。
   const handleHarvest = async (dryRun: boolean) => {
     setLoading(true)
+    setTaskError(null)
+    setTaskStage('正在入队采集任务…')
     try {
-      const res = await fetch('/api/videos/harvest', {
+      const res = await fetch('/api/videos/harvest/task', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -101,30 +139,60 @@ export function HarvestModal({
             ? customKeywords.split(/[,，\s]+/).filter(Boolean)
             : undefined,
           platforms: selectedPlatforms,
+          trigger: 'admin',
         }),
       })
+      const enqueued = await parseJson<{ success?: boolean; taskId?: string; queued?: boolean; message?: string; error?: string }>(res)
+      if (!res.ok || !enqueued.taskId) {
+        throw new Error(enqueued.message ?? enqueued.error ?? `入队失败（HTTP ${res.status}）`)
+      }
+      if (enqueued.queued) setTaskStage('已有采集在跑，本任务已排队…')
 
-      if (!res.ok) throw new Error('执行采集任务失败')
-      const data = await res.json()
-
-      setReport(data.report)
-      setMode(dryRun ? 'previewed' : 'applied')
-
-      if (!dryRun) {
-        toast({
-          title: '自动化采集与轮换完成',
-          description: `成功新增 ${data.report?.totalAddedCount || 0} 个优质视频，淘汰替换 ${data.report?.totalReplacedCount || 0} 个过时内容`,
-        })
-        onCompleted?.()
+      const taskId = enqueued.taskId
+      const deadline = Date.now() + 15 * 60 * 1000
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000))
+        const pollRes = await fetch(`/api/videos/harvest/task?taskId=${encodeURIComponent(taskId)}`)
+        const polled = await parseJson<{ task?: HarvestTaskView; error?: string }>(pollRes)
+        if (!pollRes.ok || !polled.task) {
+          throw new Error(polled.error ?? `任务状态读取失败（HTTP ${pollRes.status}）`)
+        }
+        const task = polled.task
+        if (task.progress) {
+          setTaskStage(`${task.progress.stage}（${task.progress.percent}%）`)
+        }
+        if (task.status === 'completed') {
+          const report = task.report
+          if (!report) throw new Error('采集任务完成但未返回报告')
+          setReport(report)
+          setMode(dryRun ? 'previewed' : 'applied')
+          if (!dryRun) {
+            toast({
+              title: '自动化采集与轮换完成',
+              description: `成功新增 ${report.totalAddedCount || 0} 个优质视频，淘汰替换 ${report.totalReplacedCount || 0} 个过时内容`,
+            })
+            onCompleted?.()
+          }
+          return
+        }
+        if (task.status === 'failed') {
+          throw new Error(task.error ?? '采集任务执行失败（任务快照已记录）')
+        }
+        if (Date.now() > deadline) {
+          throw new Error('采集任务等待超时（15 分钟），任务仍在后台运行，可稍后在任务状态中查看')
+        }
       }
     } catch (err) {
+      const message = (err as Error).message || '任务失败'
+      setTaskError(message)
       toast({
-        title: '错误',
-        description: (err as Error).message || '任务失败',
+        title: '采集失败',
+        description: message,
         variant: 'destructive',
       })
     } finally {
       setLoading(false)
+      setTaskStage(null)
     }
   }
 
@@ -154,6 +222,16 @@ export function HarvestModal({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto py-2 space-y-4 text-sm">
+          {taskStage && (
+            <div className="p-2.5 rounded-lg border border-primary/30 bg-primary/5 text-xs text-foreground" role="status">
+              {taskStage}
+            </div>
+          )}
+          {taskError && (
+            <div className="p-2.5 rounded-lg border border-destructive/40 bg-destructive/15 text-xs text-destructive-text" role="alert">
+              采集失败原因：{taskError}（已记录在任务快照，可重试或查看任务状态）
+            </div>
+          )}
           {mode === 'idle' && (
             <div className="space-y-3.5">
               {/* 定向配置项 */}
@@ -225,6 +303,9 @@ export function HarvestModal({
                             style={{ backgroundColor: p.color }}
                           />
                           <span>{p.label}</span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {(platformCounts?.[p.id] ?? 0) > 0 ? `库内现存 ${platformCounts![p.id]} 条` : '尚无入库'}
+                          </span>
                           {active && <Check className="w-3 h-3 text-emerald-500" />}
                         </button>
                       )
@@ -289,6 +370,25 @@ export function HarvestModal({
               {mode === 'previewed' && (
                 <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">
                   ⚠️ 当前为<strong>预览模式 (Dry Run)</strong>，尚未修改实际视频库。确认方案后点击下方「立即执行更新」即可落盘生效。
+                </div>
+              )}
+
+              {report.additions.length === 0 && report.replacements.length === 0 && (
+                <div className="p-2.5 rounded-lg border border-border bg-muted/40 text-xs text-muted-foreground">
+                  本轮无可入库候选（检索 {report.totalHarvestedCount} 条，新增 0、替换 0）。常见原因：候选未过入库严标准、与库内重复、或平台通道降级——逐条原因见下方降级清单。
+                </div>
+              )}
+
+              {report.degradedKeywords.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-muted-foreground">未入库/降级原因 ({report.degradedKeywords.length}):</div>
+                  <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                    {report.degradedKeywords.slice(0, 30).map((d, idx) => (
+                      <div key={idx} className="text-[11px] text-muted-foreground leading-relaxed">
+                        <span className="font-medium text-foreground">{d.keyword}</span>：{d.reason}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

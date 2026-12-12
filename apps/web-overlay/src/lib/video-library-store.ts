@@ -184,11 +184,24 @@ export async function readReplacementHistory(): Promise<unknown[]> {
     | unknown[]
     | null
   const fromFile = Array.isArray(external) ? external : Array.isArray(external?.records) ? external.records : []
-  if (fromFile.length > 0) return fromFile
 
   const data = await readVideoLibrary().catch(() => ({ navigationItems: [] }) as NavigationData)
-  const inline = (data as { replacementHistory?: unknown[] }).replacementHistory
-  return Array.isArray(inline) ? inline : []
+  const inlineRaw = (data as { replacementHistory?: unknown[] }).replacementHistory
+  const inline = Array.isArray(inlineRaw) ? inlineRaw : []
+  if (fromFile.length === 0) return inline
+  if (inline.length === 0) return fromFile
+  // 两处合并按 id 去重（文件优先）：独立文件 append 失败时内联仍有记录，
+  // 只取一处会让徽标数与可回滚记录对不上（2026-12-12 实测 17 vs 52）
+  const seen = new Set<string>()
+  const merged: unknown[] = []
+  for (const rec of [...fromFile, ...inline]) {
+    const id = (rec as { id?: unknown })?.id
+    const key = typeof id === 'string' ? id : JSON.stringify(rec)
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(rec)
+  }
+  return merged
 }
 
 /** 从视频库里按 externalId（bvid / videoId）找条目，供采集去重 */

@@ -38,6 +38,7 @@ interface HealthSweepStatus {
     lastPruned?: number
   } | null
   metrics: { runs: number; failed: number; healthy: number; dead: number; unverified: number; pruned: number }
+  lastError: string | null
   config: { enabled: boolean; intervalMs: number; pageSize: number }
 }
 
@@ -51,11 +52,22 @@ interface SweepRunResponse {
   done?: boolean
 }
 
+// 响应解析守卫：反向代理超时/上游故障会回 HTML 错误页，裸 res.json()
+// 只会抛 Unexpected token '<' 且无从定位。先判状态与 content-type，
+// 非 JSON 时把 HTTP 状态如实带进错误文案。
+async function parseJsonResponse<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) {
+    throw new Error(`巡检接口返回非 JSON 响应（HTTP ${res.status}），多半是反向代理超时或上游故障`)
+  }
+  return JSON.parse(await res.text()) as T
+}
+
 // 拉取健康巡检状态的 SWR 取数器，失败时抛错
 async function statusFetcher(url: string): Promise<HealthSweepStatus> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Failed to fetch health sweep status')
-  return res.json()
+  return parseJsonResponse<HealthSweepStatus>(res)
 }
 
 // 时间戳转本地日期时间，空值显示破折号
@@ -89,31 +101,51 @@ export function HealthSweepPanel() {
   const coveragePct =
     checkpoint && checkpoint.total > 0 ? Math.round((checkpoint.scanned / checkpoint.total) * 100) : null
 
-  // 触发一次全库健康巡检（可续扫），409 表示已有巡检在跑
+  // 触发全库健康巡检：客户端逐页驱动（每请求一页 full:false），
+  // 单页时长远低于反向代理超时；进度逐页刷新，断点由服务端检查点续扫。
+  // 409 表示已有巡检在跑。
   async function triggerSweep(cursor: string | null) {
     if (busy) return
     setBusy(true)
     setResult(null)
+    let nextCursor = cursor
+    let pages = 0
+    let healthy = 0
+    let broken = 0
+    let unverified = 0
     try {
-      const res = await fetch('/api/videos/health-sweep', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ full: true, cursor }),
-      })
-      const payload = (await res.json()) as SweepRunResponse
-      if (!res.ok || !payload.success) {
-        setResult(res.status === 409 ? '已有巡检在跑，稍后再试。' : `巡检失败：${payload.error ?? `HTTP ${res.status}`}`)
-        return
+      for (;;) {
+        const res = await fetch('/api/videos/health-sweep', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full: false, cursor: nextCursor, pageSize: 50, timeoutMs: 3000 }),
+        })
+        const payload = await parseJsonResponse<SweepRunResponse>(res)
+        if (!res.ok || !payload.success) {
+          setResult(res.status === 409 ? '已有巡检在跑，稍后再试。' : `巡检失败：${payload.error ?? `HTTP ${res.status}`}`)
+          return
+        }
+        pages++
+        healthy += payload.report?.healthyCount ?? 0
+        broken += payload.report?.brokenCount ?? 0
+        unverified += payload.report?.unverifiedCount ?? 0
+        nextCursor = payload.nextCursor ?? null
+        const coverage = payload.coverage
+        if (payload.done || coverage?.done) {
+          setResult(
+            `已扫完全库：${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条（${pages} 页），健康 ${healthy} / 失效 ${broken} / 未确认 ${unverified}。`,
+          )
+          return
+        }
+        setResult(`巡检进行中：已扫 ${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条（第 ${pages} 页），剩余 ${coverage?.remaining ?? 0} 条…`)
+        void mutate()
+        if (!nextCursor) {
+          setResult(`本轮扫到 ${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条，剩余 ${coverage?.remaining ?? 0} 条，下次自动续扫。`)
+          return
+        }
       }
-      const coverage = payload.coverage
-      const report = payload.report
-      setResult(
-        coverage?.done
-          ? `已扫完全库：${coverage.scanned}/${coverage.total} 条（${payload.pages ?? 1} 页），健康 ${report?.healthyCount ?? 0} / 失效 ${report?.brokenCount ?? 0} / 未确认 ${report?.unverifiedCount ?? 0}。`
-          : `本轮扫到 ${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条（预算到点），剩余 ${coverage?.remaining ?? 0} 条，下次自动续扫。`,
-      )
     } catch (err) {
-      setResult(`巡检失败：${err instanceof Error ? err.message : '网络错误'}`)
+      setResult(`巡检失败：${err instanceof Error ? err.message : '网络错误'}（断点已保存，可从断点续扫）`)
     } finally {
       setBusy(false)
       void mutate()
@@ -198,6 +230,11 @@ export function HealthSweepPanel() {
       {result && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{result}</p>}
       {data?.scheduler.lastOutcome && !result && (
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">上轮调度：{data.scheduler.lastOutcome}</p>
+      )}
+      {data?.lastError && (
+        <p className="mt-3 rounded-lg border border-destructive/40 bg-destructive/15 px-3 py-2 text-xs leading-relaxed text-destructive-text">
+          上次巡检失败原因（已持久化，刷新不丢）：{data.lastError}
+        </p>
       )}
     </div>
   )

@@ -30,12 +30,17 @@ interface VideoHarvestTaskState {
     harvestedCount: number
     replacedCount: number
   }
+  categoryId?: string
+  error?: string
+  createdAt?: number
+  completedAt?: number
 }
 
 interface TaskResponse {
   activeTask: VideoHarvestTaskState | null
   recentTasks: VideoHarvestTaskState[]
   lock: { locked: boolean; owner?: string; remainingSec?: number }
+  queueDepth?: number
 }
 
 // 通用 SWR 取数器：GET 后返回 JSON，失败时抛错
@@ -62,6 +67,9 @@ export function VideoTelemetryDashboard({
 }: VideoTelemetryDashboardProps) {
   const { toast } = useToast()
   const [isStartingAsync, setIsStartingAsync] = useState(false)
+  // 轮换清单分页渲染：5969 条全量 DOM 会卡死页面（2026-12-12 实测），
+  // 首屏 50 条 + 展开更多逐批加 100
+  const [urgentVisible, setUrgentVisible] = useState(50)
 
   // 任务队列状态轮询：仅在存在活动任务时每 2.5 秒轮询，平时静默避免无谓的网络消耗与后台开销
   const { data: taskData, mutate: mutateTask } = useSWR<TaskResponse>(
@@ -178,6 +186,29 @@ export function VideoTelemetryDashboard({
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border bg-card p-4 space-y-2 shadow-xs">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h3 className="text-sm font-semibold">视频采集任务队列</h3>
+          <span className="text-[11px] text-muted-foreground">排队 {taskData?.queueDepth ?? 0} 个 · 独立于站点任务队列</span>
+        </div>
+        {(taskData?.recentTasks ?? []).length === 0 ? (
+          <p className="text-xs text-muted-foreground">暂无采集任务记录；触发全量或定向采集后，任务与失败原因会常驻显示在这里。</p>
+        ) : (
+          <div className="space-y-1.5">
+            {(taskData?.recentTasks ?? []).slice(0, 5).map((task) => (
+              <div key={task.id} className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] leading-relaxed">
+                <span className="font-mono text-muted-foreground">{task.id.slice(0, 16)}</span>{' '}
+                <span className="font-medium text-foreground">
+                  {task.status === 'completed' ? '已完成' : task.status === 'failed' ? '已失败' : task.status === 'running' ? '执行中' : '排队中'}
+                </span>
+                <span className="text-muted-foreground"> · {task.dryRun ? '试运行' : '真实采集'}{task.categoryId ? ` · 分类 ${task.categoryId}` : ' · 全量'} · {task.progress.stage}（{task.progress.percent}%）</span>
+                {task.error ? <span className="block text-destructive-text">失败原因：{task.error}</span> : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* 核心看板区：时效分分布直方图 + 亟需轮换预警列表 */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -313,7 +344,7 @@ export function VideoTelemetryDashboard({
                   <p className="text-xs text-muted-foreground">当前全库视频新鲜度极佳，无待淘汰项</p>
                 </div>
               ) : (
-                urgentList.map(({ item, category, score }) => (
+                urgentList.slice(0, urgentVisible).map(({ item, category, score }) => (
                   <div
                     key={item.id}
                     className="p-2 rounded-lg border border-red-500/20 bg-red-500/5 text-xs flex items-center justify-between gap-2"
@@ -334,6 +365,15 @@ export function VideoTelemetryDashboard({
                     </Button>
                   </div>
                 ))
+              )}
+              {urgentList.length > urgentVisible && (
+                <button
+                  type="button"
+                  onClick={() => setUrgentVisible((v) => v + 100)}
+                  className="w-full py-1.5 text-[11px] text-primary hover:underline cursor-pointer"
+                >
+                  展开更多（已显示 {Math.min(urgentVisible, urgentList.length)} / {urgentList.length} 条）
+                </button>
               )}
             </div>
           </div>

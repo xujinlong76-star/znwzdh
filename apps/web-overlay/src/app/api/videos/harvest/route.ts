@@ -8,6 +8,7 @@ import {
   sanitizePlatforms,
 } from '@/lib/video-harvest-service'
 import { HarvestBusyError } from '@/lib/video-task-queue'
+import { readReplacementHistory } from '@/lib/video-library-store'
 import { VideoShrinkBlockedError } from '@/lib/video-harvester'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
@@ -65,6 +66,7 @@ export async function GET(request: Request) {
     let totalScore = 0
     let scoreCount = 0
     let outdatedCount = 0
+    const platformCounts: Record<string, number> = {}
 
     const categoryStats = categories.map(cat => {
       const directItems = cat.items || []
@@ -84,6 +86,13 @@ export async function GET(request: Request) {
         if (sc < 50) {
           outdatedCount++
         }
+        const platform = item.videoConfig?.type || 'unknown'
+        Object.defineProperty(platformCounts, platform, {
+          value: (Object.hasOwn(platformCounts, platform) ? platformCounts[platform]! : 0) + 1,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        })
       }
 
       return {
@@ -105,7 +114,10 @@ export async function GET(request: Request) {
       autoHarvestCategories,
       averageFreshness: scoreCount > 0 ? Math.round(totalScore / scoreCount) : null,
       outdatedCount,
-      historyCount: (data.replacementHistory || []).length,
+      platformCounts,
+      // 与历史弹窗同源（独立权威历史文件合并计数）：内联 replacementHistory
+      // 有 100 条上限截断，徽标 17 与弹窗 52 不一致就是两处口径不同
+      historyCount: (await readReplacementHistory()).length,
       categories: categoryStats,
       runtime: videoMetricsSnapshot(),
       /**

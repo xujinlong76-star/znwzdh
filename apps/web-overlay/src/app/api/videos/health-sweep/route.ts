@@ -20,15 +20,24 @@ import {
  * 浏览器里不能放 cron 密钥）。
  *
  * - GET：巡检状态总览——调度器（是否启动/间隔/下次运行/上次结果）、
- *   断点检查点（本轮扫到哪、是否已完成）、运行期累计、本轮生效配置。
- *   只读，不触发巡检。
+ *   断点检查点（本轮扫到哪、是否已完成）、运行期累计、本轮生效配置、
+ *   上次失败原因（lastError，持久化指标）。只读，不触发巡检。
  * - POST：手动触发。默认 `full: true`（循环扫页直到全库完成或 `maxRunMs`
  *   预算到点）；`full: false` 只扫一页。不带 `cursor` 时自动从检查点断点
  *   续扫。已有巡检在跑时返回 409（单飞互斥），不排队、不静默丢弃。
+ *   管理端逐页驱动（full:false 循环）是推荐路径：单请求全量会被反向
+ *   代理超时截成 HTML 错误页（2026-12-12 实测卡死 100/6063）。
+ *
+ * 整段 try/catch 只回 JSON：鉴权/读检查点抛错也不许冒泡成 HTML 500，
+ * 否则客户端 res.json() 抛 Unexpected token '<' 且无从定位。
  */
 
 function clampInt(raw: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
+}
+
+function jsonError(error: string, status: number, extra?: Record<string, unknown>) {
+  return NextResponse.json({ success: false, error, ...extra }, { status })
 }
 
 /**
@@ -36,20 +45,29 @@ function clampInt(raw: number, min: number, max: number, fallback: number): numb
  * 须管理员身份。
  */
 export async function GET() {
-  const authCheck = await verifyAdminSession()
-  if (!authCheck.ok) {
-    return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
-  }
+  try {
+    const authCheck = await verifyAdminSession()
+    if (!authCheck.ok) {
+      return jsonError(authCheck.error, authCheck.status, {
+        message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作',
+      })
+    }
 
-  const checkpoint = await readHealthSweepCheckpoint()
-  return NextResponse.json({
-    success: true,
-    scheduler: getVideoHealthSchedulerStatus(),
-    run: getHealthSweepRunStatus(),
-    checkpoint,
-    metrics: videoMetricsSnapshot().sweep,
-    config: readVideoHealthScheduleConfig(),
-  })
+    const checkpoint = await readHealthSweepCheckpoint()
+    const snapshot = videoMetricsSnapshot()
+    return NextResponse.json({
+      success: true,
+      scheduler: getVideoHealthSchedulerStatus(),
+      run: getHealthSweepRunStatus(),
+      checkpoint,
+      metrics: snapshot.sweep,
+      lastError: snapshot.lastError,
+      config: readVideoHealthScheduleConfig(),
+    })
+  } catch (error: unknown) {
+    console.error('[VideoHealthSweep] Status read failed:', error)
+    return jsonError('Video health sweep status failed', 500, { retryable: true })
+  }
 }
 
 /**
@@ -57,25 +75,27 @@ export async function GET() {
  * 须管理员身份，已在跑时 409。
  */
 export async function POST(request: Request) {
-  const authCheck = await verifyAdminSession()
-  if (!authCheck.ok) {
-    return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
-  }
-
-  const body: unknown = await request.json().catch(() => ({}))
-  const params = (body ?? {}) as Record<string, unknown>
-  const num = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined)
-
-  const pageSize = clampInt(num(params.pageSize) ?? 100, 1, 500, 100)
-  const timeoutMs = clampInt(num(params.timeoutMs) ?? 3500, 500, 30000, 3500)
-  const maxRunMs = clampInt(num(params.maxRunMs) ?? 120_000, 10_000, 600_000, 120_000)
-  const cursor = typeof params.cursor === 'string' ? params.cursor : null
-  const full = params.full !== false
-  const dryRun = params.dryRun === true
-  const autoPrune = params.autoPrune === true
-  const force = params.force === true
-
   try {
+    const authCheck = await verifyAdminSession()
+    if (!authCheck.ok) {
+      return jsonError(authCheck.error, authCheck.status, {
+        message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作',
+      })
+    }
+
+    const body: unknown = await request.json().catch(() => ({}))
+    const params = (body ?? {}) as Record<string, unknown>
+    const num = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined)
+
+    const pageSize = clampInt(num(params.pageSize) ?? 100, 1, 500, 100)
+    const timeoutMs = clampInt(num(params.timeoutMs) ?? 3500, 500, 30000, 3500)
+    const maxRunMs = clampInt(num(params.maxRunMs) ?? 120_000, 10_000, 600_000, 120_000)
+    const cursor = typeof params.cursor === 'string' ? params.cursor : null
+    const full = params.full !== false
+    const dryRun = params.dryRun === true
+    const autoPrune = params.autoPrune === true
+    const force = params.force === true
+
     if (full) {
       const result = await runHealthSweepToCompletion({
         cursor,
@@ -89,7 +109,7 @@ export async function POST(request: Request) {
         scope: 'admin',
       })
       if (!result.success) {
-        return NextResponse.json({ success: false, error: '已有巡检在跑，请稍后再试', runningScope: result.scope }, { status: 409 })
+        return jsonError('已有巡检在跑，请稍后再试', 409, { runningScope: result.scope })
       }
       return NextResponse.json({
         success: true,
@@ -115,7 +135,7 @@ export async function POST(request: Request) {
       scope: 'admin',
     })
     if (!result.success) {
-      return NextResponse.json({ success: false, error: '已有巡检在跑，请稍后再试', runningScope: result.scope }, { status: 409 })
+      return jsonError('已有巡检在跑，请稍后再试', 409, { runningScope: result.scope })
     }
     return NextResponse.json({
       success: true,
@@ -129,6 +149,6 @@ export async function POST(request: Request) {
     })
   } catch (error: unknown) {
     console.error('[VideoHealthSweep] Admin trigger failed:', error)
-    return NextResponse.json({ success: false, error: 'Video health sweep execution failed', retryable: true }, { status: 500 })
+    return jsonError('Video health sweep execution failed', 500, { retryable: true })
   }
 }

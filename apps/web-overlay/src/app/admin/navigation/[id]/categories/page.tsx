@@ -642,7 +642,7 @@ export default function CategoriesPage() {
           <div className="grid gap-2 py-4">
             <Label>目标导航</Label>
             {navListError ? (
-              <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive-text">
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/15 px-3 py-2 text-xs text-destructive-text">
                 <span>{navListError}</span>
                 <Button type="button" variant="outline" size="sm" onClick={() => void fetchAllNavigations()}>
                   重新加载

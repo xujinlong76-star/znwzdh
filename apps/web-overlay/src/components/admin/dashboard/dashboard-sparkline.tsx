@@ -80,7 +80,7 @@ export function DashboardSparkline({
           stroke="currentColor"
           strokeWidth="1"
           strokeDasharray="3 3"
-          className="text-muted-foreground/50"
+          className="text-muted-foreground"
         />
         <text
           x={width / 2}

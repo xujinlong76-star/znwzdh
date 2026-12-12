@@ -32,6 +32,7 @@ interface HarvestOverview {
     averageFreshness: number | null
     outdatedCount: number
     historyCount: number
+    platformCounts?: Record<string, number>
 }
 
 // 拉取采集总览的 SWR 取数器，失败时抛错
@@ -49,6 +50,7 @@ export default function VideosAdminPage() {
     const [isMounted, setIsMounted] = useState(false)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
     const [isHarvestModalOpen, setIsHarvestModalOpen] = useState(false)
+    const [harvestCategoryId, setHarvestCategoryId] = useState<string | undefined>(undefined)
     const [isHistoryOpen, setIsHistoryOpen] = useState(false)
     const [searchQuery, setSearchQuery] = useState("")
     const [showEnabled, setShowEnabled] = useState<boolean | null>(null)
@@ -163,7 +165,7 @@ export default function VideosAdminPage() {
                         </Button>
                         <Button
                             size="sm"
-                            onClick={() => setIsHarvestModalOpen(true)}
+                            onClick={() => { setHarvestCategoryId(undefined); setIsHarvestModalOpen(true) }}
                             className="gap-1.5 text-xs h-9 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-xs"
                         >
                             <Sparkles className="h-4 w-4" />
@@ -203,7 +205,8 @@ export default function VideosAdminPage() {
             {/* 视频时效质量与后台长任务遥测看板 */}
             <VideoTelemetryDashboard
                 categories={items}
-                onTriggerHarvest={() => {
+                onTriggerHarvest={(categoryId) => {
+                    setHarvestCategoryId(categoryId)
                     setIsHarvestModalOpen(true)
                 }}
                 onRefreshCategories={() => {
@@ -321,6 +324,8 @@ export default function VideosAdminPage() {
             <HarvestModal
                 open={isHarvestModalOpen}
                 onOpenChange={setIsHarvestModalOpen}
+                initialCategoryId={harvestCategoryId}
+                platformCounts={overview?.platformCounts}
                 categories={items.map(it => ({ id: it.id, title: it.title }))}
                 onCompleted={() => {
                     mutate()

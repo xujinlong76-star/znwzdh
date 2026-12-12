@@ -53,6 +53,7 @@ export async function GET() {
       ok: true,
       audit,
       platformCounts,
+      indexNowConfigured: Boolean(process.env.NAVHUB_INDEXNOW_KEY?.trim() || process.env.INDEXNOW_KEY?.trim()),
       supportedPlatforms: Object.values(VIDEO_PLATFORM_REGISTRY),
       sitemapUrl: `${siteOrigin}/videos/sitemap.xml`,
       rssFeedUrl: `${siteOrigin}/videos/feed.xml`,
@@ -160,7 +161,9 @@ export async function POST(request: Request) {
     let indexNowError: string | undefined
     const indexNowKey = body?.indexNowKey || process.env.NAVHUB_INDEXNOW_KEY || process.env.INDEXNOW_KEY
     const siteOrigin = configuredSiteOrigin()
-    if (siteOrigin) {
+    if (!siteOrigin) {
+      indexNowError = '站点 origin 未配置，未推送 IndexNow'
+    } else {
       try {
         const freshData = await readVideoLibrary()
         const urlList: string[] = [`${siteOrigin}/videos/sitemap.xml`]

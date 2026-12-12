@@ -535,6 +535,38 @@ export interface HarvestRunOptions {
 const HARVEST_CONFLICT_RETRIES = 3
 
 /**
+ * 替换判定（纯函数，2026-12-12 浏览器实测修复）：
+ * - 必须正收益：候选分 > 被换分。旧口径「被换 <45 就换」允许候选 5 分
+ *   换掉 21 分（负收益 -16），越换越差。
+ * - 防抖：被换 >=45 时仍须候选显著超越（+12）。
+ * - 防循环：候选若是近期刚被换出的条目（A→B 后 B 又把 A 换回来），
+ *   不换——历史里 A→B、B→A 循环互换就是这么来的。
+ */
+export function shouldReplaceForHarvest(
+  candidateScore: number,
+  worstScore: number,
+  candidateKey: string | null,
+  recentlyReplacedOutKeys: ReadonlySet<string>,
+): boolean {
+  if (candidateKey && recentlyReplacedOutKeys.has(candidateKey)) return false
+  if (candidateScore <= worstScore) return false
+  if (worstScore < 45) return true
+  return candidateScore >= worstScore + 12
+}
+
+/** 近期被换出条目的 key 集合（防循环窗口：最近 200 条替换记录）。 */
+export function recentlyReplacedOutKeys(
+  history: ReadonlyArray<{ oldItem?: { videoConfig?: unknown } }>,
+): Set<string> {
+  const keys = new Set<string>()
+  for (const rec of history.slice(0, 200)) {
+    const key = videoExternalKey(rec.oldItem?.videoConfig as never)
+    if (key) keys.add(key)
+  }
+  return keys
+}
+
+/**
  * 替换审计最多保留多少条。
  *
  * 为什么必须有上限：每条记录内嵌完整的 `oldItem` / `newItem`（含章节树与逐句字幕），
@@ -718,7 +750,9 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
       categoryTitle: cat.title,
       policyEnabled: Boolean(policy.enabled),
       currentCount: allCategoryItems.length,
-      maxCapacity: policy.maxItems || 12,
+      // 有效容量下限 = 现有条数：存量分类 501–513 条而策略写 400 时，
+      // 容量恒小于存量会让新增分支永不可达且 UI 恒标超容（2026-12-12 实测）
+      maxCapacity: Math.max(policy.maxItems || 600, allCategoryItems.length),
       averageFreshness: avgFreshness,
       addedCount: 0,
       replacedCount: 0
@@ -746,7 +780,7 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
     const harvestedCandidates = await harvestVideosForTopic(queryKeywords, {
       platforms: targetPlatforms,
       minDurationSec: policy.minDurationSec || 180,
-      limitPerKeyword: limitPerKeyword || 2,
+      limitPerKeyword: limitPerKeyword || 5,
       // 失败原因汇总进报告，不再只打 console.warn
       failures: degradedKeywords,
     })
@@ -798,9 +832,9 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
         candidate.videoConfig.difficulty = difficulty
       }
 
-      // 上限就是策略上限：旧 Math.max(…, 当前条数 + 50) 恒大于当前条数，
-      // 「分类已满走替换」分支永远不可达，库只会膨胀。
-      const maxItems = policy.maxItems || 600
+      // 有效容量 = max(策略上限, 现有条数)：策略 400 而存量 501+ 时，
+      // 以存量为下限——不膨胀（新增到存量为止），也不恒走替换死路。
+      const maxItems = Math.max(policy.maxItems || 600, allCategoryItems.length)
       const candidateScore = candidate.videoConfig?.freshnessScore ?? 0
       const candidateKey = videoExternalKey(candidate.videoConfig)
 
@@ -877,8 +911,10 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
 
         const worstScore = worst.item.videoConfig?.freshnessScore ?? 0
 
-        // 替换门槛：新视频分数必须明显高于旧视频（防抖门槛 +12分）或者旧视频已严重过时（< 45分）
-        if (candidateScore >= worstScore + 12 || worstScore < 45) {
+        // 替换判定：正收益 + 防抖 + 防循环（shouldReplaceForHarvest）。
+        // 本轮已换出的也计入防循环集合，防同一轮内 A→B→A。
+        const replacedOutKeys = recentlyReplacedOutKeys([...newReplacements, ...replacementHistory])
+        if (shouldReplaceForHarvest(candidateScore, worstScore, candidateKey, replacedOutKeys)) {
           const replacedOldItem = { ...worst.item }
 
           // 执行平滑替换
@@ -904,6 +940,13 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
 
           newReplacements.push(rec)
           summary.replacedCount++
+        } else {
+          degradedKeywords.push({
+            keyword: candidate.title,
+            reason: candidateKey && replacedOutKeys.has(candidateKey)
+              ? '该视频近期刚被轮换淘汰，防循环互换跳过'
+              : `替换收益不足（候选 ${candidateScore} 分 vs 被换 ${worstScore} 分，须正收益且达防抖门槛）`,
+          })
         }
       }
     }

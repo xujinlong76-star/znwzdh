@@ -83,8 +83,9 @@ describe('控制台洁净守卫：PWA beforeinstallprompt 不在子页无条件�
 })
 
 describe('控制台洁净守卫：非 SEO 懒边界关闭 SSR 预加载注入', () => {
-  it('not-found.tsx 的 SearchPalette 与 me/settings 的 MeSettingsViewLazy 均设 ssr: false', () => {
-    const notFound = stripComments(readSrc('src/app/not-found.tsx'))
+  it('not-found 视图的 SearchPalette 与 me/settings 的 MeSettingsViewLazy 均设 ssr: false', () => {
+    // 404 视图已拆到 components/not-found-view.tsx，SearchPalette 懒边界随迁
+    const notFound = stripComments(readSrc('src/components/not-found-view.tsx'))
     expect(notFound).toMatch(/dynamic\([\s\S]*ssr:\s*false/)
     const settingsLazy = stripComments(readSrc('src/app/me/settings/me-settings-view-lazy.tsx'))
     expect(settingsLazy).toMatch(/dynamic\([\s\S]*ssr:\s*false/)

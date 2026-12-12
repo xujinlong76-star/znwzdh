@@ -127,30 +127,48 @@ interface VideoHealthSchedulerStatus {
   running: boolean
 }
 
-let started = false
-let config: VideoHealthScheduleConfig | null = null
-let initialTimer: ReturnType<typeof setTimeout> | null = null
-let intervalTimer: ReturnType<typeof setInterval> | null = null
-let nextRunAt: number | null = null
-let lastRunAt: number | null = null
-let lastOutcome: string | null = null
-/** 本调度器自己上一轮 runner 是否还在跑（注入式 runner 不经过服务层单飞锁时也生效） */
-let tickInFlight = false
+interface VideoHealthSchedulerState {
+  started: boolean
+  config: VideoHealthScheduleConfig | null
+  initialTimer: ReturnType<typeof setTimeout> | null
+  intervalTimer: ReturnType<typeof setInterval> | null
+  nextRunAt: number | null
+  lastRunAt: number | null
+  lastOutcome: string | null
+  /** 本调度器自己上一轮 runner 是否还在跑（注入式 runner 不经过服务层单飞锁时也生效） */
+  tickInFlight: boolean
+}
+
+// Next instrumentation 与 route handler 可能拿到同一模块的不同 bundle 实例；
+// 状态必须挂 globalThis，否则日志说已启动、管理接口却读到 started=false。
+const schedulerGlobal = globalThis as typeof globalThis & {
+  __navhubVideoHealthSchedulerState?: VideoHealthSchedulerState
+}
+const state: VideoHealthSchedulerState = schedulerGlobal.__navhubVideoHealthSchedulerState ??= {
+  started: false,
+  config: null,
+  initialTimer: null,
+  intervalTimer: null,
+  nextRunAt: null,
+  lastRunAt: null,
+  lastOutcome: null,
+  tickInFlight: false,
+}
 
 /**
  * 返回视频健康巡检调度器的当前状态（是否启动/启用、下次与上次运行时间、上轮结果）。
  * @returns 调度器状态
  */
 export function getVideoHealthSchedulerStatus(): VideoHealthSchedulerStatus {
-  const effective = config ?? readVideoHealthScheduleConfig()
+  const effective = state.config ?? readVideoHealthScheduleConfig()
   return {
-    started,
+    started: state.started,
     enabled: effective.enabled,
     intervalMs: effective.intervalMs,
-    nextRunAt,
-    lastRunAt,
-    lastOutcome,
-    running: tickInFlight || getHealthSweepRunStatus().running,
+    nextRunAt: state.nextRunAt,
+    lastRunAt: state.lastRunAt,
+    lastOutcome: state.lastOutcome,
+    running: state.tickInFlight || getHealthSweepRunStatus().running,
   }
 }
 
@@ -164,9 +182,9 @@ export function startVideoHealthScheduler(options?: {
   config?: VideoHealthScheduleConfig
   runner?: HealthSweepRunner
 }): { started: boolean; reason?: string } {
-  if (started) return { started: true }
+  if (state.started) return { started: true }
   const effective = options?.config ?? readVideoHealthScheduleConfig()
-  config = effective
+  state.config = effective
   if (!effective.enabled) {
     console.warn('[VideoHealthScheduler] 已禁用（VIDEO_HEALTH_SWEEP_ENABLED=false），巡检不会自动运行')
     return { started: false, reason: 'disabled' }
@@ -176,46 +194,46 @@ export function startVideoHealthScheduler(options?: {
 
   // 调度器定时 tick：上一轮未结束跳过，否则跑一轮巡检并记录结果与下次时间
   const tick = () => {
-    if (tickInFlight || getHealthSweepRunStatus().running) {
+    if (state.tickInFlight || getHealthSweepRunStatus().running) {
       console.warn('[VideoHealthScheduler] 上一轮巡检尚未结束，跳过本次 tick')
       return
     }
-    nextRunAt = Date.now() + effective.intervalMs
-    lastRunAt = Date.now()
-    tickInFlight = true
+    state.nextRunAt = Date.now() + effective.intervalMs
+    state.lastRunAt = Date.now()
+    state.tickInFlight = true
     void runner(effective)
       .then((result) => {
         if (!result.success) {
           // 单飞锁被占（tick 前的检查与加锁之间被别的入口抢先）：跳过，不算失败
-          lastOutcome = `跳过：已有巡检在跑（scope=${result.scope ?? 'unknown'}）`
-          console.warn(`[VideoHealthScheduler] ${lastOutcome}`)
+          state.lastOutcome = `跳过：已有巡检在跑（scope=${result.scope ?? 'unknown'}）`
+          console.warn(`[VideoHealthScheduler] ${state.lastOutcome}`)
           return
         }
-        lastOutcome = result.done
+        state.lastOutcome = result.done
           ? `完成：${result.coverage.scanned}/${result.coverage.total} 条，${result.pages} 页`
           : `未完成（预算到点）：${result.coverage.scanned}/${result.coverage.total} 条，下轮续扫`
-        console.warn(`[VideoHealthScheduler] ${lastOutcome}`)
+        console.warn(`[VideoHealthScheduler] ${state.lastOutcome}`)
       })
       .catch((error: unknown) => {
-        lastOutcome = `失败：${error instanceof Error ? error.message : String(error)}`
+        state.lastOutcome = `失败：${error instanceof Error ? error.message : String(error)}`
         console.error('[VideoHealthScheduler] 巡检失败（下一轮照常触发）:', error)
       })
       .finally(() => {
-        tickInFlight = false
+        state.tickInFlight = false
       })
   }
 
   const firstAt = Date.now() + effective.initialDelayMs
-  nextRunAt = firstAt
-  initialTimer = setTimeout(() => {
-    initialTimer = null
+  state.nextRunAt = firstAt
+  state.initialTimer = setTimeout(() => {
+    state.initialTimer = null
     tick()
-    intervalTimer = setInterval(tick, effective.intervalMs)
-    intervalTimer.unref?.()
+    state.intervalTimer = setInterval(tick, effective.intervalMs)
+    state.intervalTimer.unref?.()
   }, effective.initialDelayMs)
-  initialTimer.unref?.()
+  state.initialTimer.unref?.()
 
-  started = true
+  state.started = true
   console.warn(
     `[VideoHealthScheduler] 已启动：每 ${Math.round(effective.intervalMs / 60000)} 分钟巡检一次，` +
       `首轮在 ${Math.round(effective.initialDelayMs / 1000)}s 后，每页 ${effective.pageSize} 条，每轮预算 ${Math.round(effective.tickBudgetMs / 60000)} 分钟`,
@@ -225,23 +243,23 @@ export function startVideoHealthScheduler(options?: {
 
 /** 停掉调度器（测试与进程关闭时用；生产不调） */
 export function stopVideoHealthScheduler(): void {
-  if (initialTimer) {
-    clearTimeout(initialTimer)
-    initialTimer = null
+  if (state.initialTimer) {
+    clearTimeout(state.initialTimer)
+    state.initialTimer = null
   }
-  if (intervalTimer) {
-    clearInterval(intervalTimer)
-    intervalTimer = null
+  if (state.intervalTimer) {
+    clearInterval(state.intervalTimer)
+    state.intervalTimer = null
   }
-  started = false
-  config = null
-  nextRunAt = null
+  state.started = false
+  state.config = null
+  state.nextRunAt = null
 }
 
 /** 仅供测试复位状态 */
 export function resetVideoHealthSchedulerForTest(): void {
   stopVideoHealthScheduler()
-  lastRunAt = null
-  lastOutcome = null
-  tickInFlight = false
+  state.lastRunAt = null
+  state.lastOutcome = null
+  state.tickInFlight = false
 }

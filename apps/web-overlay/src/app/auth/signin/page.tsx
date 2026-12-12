@@ -243,7 +243,7 @@ function SignInContent() {
                   )}
                 </TabsList>
 
-                {/* 密码/Token 登录面板 */}
+                {/* 邮箱密码登录面板 */}
                 <TabsContent value="credentials" className="space-y-3 mt-0">
                   <form onSubmit={handleCredentialsSignIn} className="space-y-3">
                     <div className="space-y-1.5">

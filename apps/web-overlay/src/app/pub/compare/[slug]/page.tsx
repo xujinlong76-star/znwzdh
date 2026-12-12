@@ -1,5 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { ExternalLink, Link2, RefreshCw, Snowflake } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
@@ -10,6 +16,7 @@ import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { cn } from '@/lib/utils'
 import {
   COMPARE_DIMENSIONS,
@@ -84,12 +91,13 @@ function formatFrozenDate(createdAt: number): string {
  * 数据来源：loadCompareShare；404 判定放 metadata 管线。
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()
   const probe = await loadCompareShare(safeSlug)
-  // 404 判定放 metadata 管线：layout/page 渲染体里抛 notFound() 会被
-  // error 边界捕获成客户端回退（实测 200 + NEXT_HTTP_ERROR_FALLBACK）
+  // 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts）；这里的
+  // notFound() 是闸放行后的兜底（Googlebot 阻塞元数据下仍可达真 404）
   if (probe.status === 'miss') notFound()
   const canonical = shareCanonical(safeSlug)
   if (probe.status === 'failed') {
@@ -141,6 +149,7 @@ function FrozenCellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensi
  * 数据来源：loadCompareShare；miss 时 404，失败时给可重试的空态。
  */
 export default async function CompareSharePage({ params }: { params: Promise<{ slug: string }> }) {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()
@@ -202,15 +211,10 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
                 {items.map((item) => (
                   <article key={item.siteId} className="rounded-xl border border-border/70 bg-card p-5 space-y-3">
                     <h2 className="text-base font-semibold text-foreground">
-                      <a
-                        href={safeHref(item.url)}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1.5 break-words"
-                      >
+                      <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="inline-flex items-center gap-1.5 break-words" rel="noreferrer noopener">
                         <span className="break-words">{item.title}</span>
                         <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                      </a>
+                      </SiteOutboundLink>
                     </h2>
                     <dl className="space-y-3">
                       {fields.map((dim) => (

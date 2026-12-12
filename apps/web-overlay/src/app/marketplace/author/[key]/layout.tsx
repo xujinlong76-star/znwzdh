@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import { Container } from '@/components/ui/container'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { safeDecodeParam } from '@/lib/server/route-params'
@@ -14,11 +13,8 @@ export default function MarketplaceAuthorLayout({
   children: React.ReactNode
   params: Promise<{ key: string }>
 }) {
-  return (
-    <Suspense fallback={null}>
-      <MarketplaceAuthorChrome params={params}>{children}</MarketplaceAuthorChrome>
-    </Suspense>
-  )
+  // 不包 Suspense：流式洞会让本路由先刷 200 壳、作者不存在时状态码改不回 404（A-03，与 marketplace 详情 layout 同口径）。
+  return <MarketplaceAuthorChrome params={params}>{children}</MarketplaceAuthorChrome>
 }
 
 async function MarketplaceAuthorChrome({

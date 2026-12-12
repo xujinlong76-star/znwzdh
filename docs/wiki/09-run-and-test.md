@@ -443,17 +443,18 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 | 16 | `drama_update_check` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
 | 17 | `drama_calendar_refresh` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
 | 18 | `drama_rankings_refresh` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 19 | `plugin_url_health` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 20 | `mcp_audit_reconciliation` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY5AM` / 1 天 |
-| 21 | `plugin_seed_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
-| 22 | `plugin_tap_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
-| 23 | `screenshot_capture` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 24 | `favorite_ask_backfill` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
-| 25 | `crawl_moderate` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
-| 26 | `search_ctr_aggregate` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
-| 27 | `plugin_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
-| 28 | `tap_sync` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 29 | `crawl_fetch` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 19 | `drama_unified_refresh` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 20 | `plugin_url_health` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 21 | `mcp_audit_reconciliation` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY5AM` / 1 天 |
+| 22 | `plugin_seed_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
+| 23 | `plugin_tap_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
+| 24 | `screenshot_capture` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 25 | `favorite_ask_backfill` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
+| 26 | `crawl_moderate` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 27 | `search_ctr_aggregate` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 28 | `plugin_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
+| 29 | `tap_sync` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 30 | `crawl_fetch` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
 
 无 UI 入口的 3 项（由代码比对得出，不是手写清单）：`plugin_seed_sync`、`plugin_tap_sync`、`crawl_moderate`。
 <!-- END JOB KIND MATRIX -->

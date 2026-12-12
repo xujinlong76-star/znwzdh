@@ -8,11 +8,17 @@ import {
   pageVideoItems,
   type HealthSweepCoverage,
 } from '@/lib/video-health-cursor'
+import { parseYoutubeEmbeddable } from '@/lib/youtube-embeddable'
 
-/** B 站业务码回包（只取判定需要的两个字段；其余字段按需扩展） */
+/** B 站业务码回包（只取判定需要的字段；其余字段按需扩展） */
 interface BiliApiResponse {
   code: number
   message?: string
+  data?: {
+    cid?: number
+    duration?: number
+    pages?: Array<{ cid?: number }>
+  }
 }
 
 /** safeFetch 返回的是字节体（无 .json()），B 站业务码判定前先解码 */
@@ -42,6 +48,20 @@ export interface ProbeResult {
   statusCode?: number
   reason?: string
   latencyMs: number
+}
+
+/**
+ * B 站 playurl 探活分类（fullscan-1211）：view 接口 code=0 只证明视频存在，
+ * 不证明能嵌播——地区/版权限制的视频 view 正常、播放器里却只播 17 秒
+ * 「无法播放」提示片（现网实测两条）。playurl 是播放器实际取流接口：
+ * 明确限制码（-10403 地区限制等）= 对本站用户不可播，按 dead 处理；
+ * 其它非 0（风控/登录态差异）不可判定，保留 view 的 healthy 结论，
+ * 不因一次取流探活误杀。
+ */
+export function classifyBilibiliPlayurl(code: number): 'playable' | 'embed_blocked' | 'inconclusive' {
+  if (code === 0) return 'playable'
+  const blockedCodes = new Set([-10403, -10404, -10405, 62002, 62004, -404])
+  return blockedCodes.has(code) ? 'embed_blocked' : 'inconclusive'
 }
 
 export interface SweepReport {
@@ -114,6 +134,58 @@ export async function probeVideoAvailability(
         const json = parseJsonBody(result.body)
         // code 0 = normal; -404 = doesn't exist; 62002 = invisible/deleted; 62004 = under review
         if (json.code === 0) {
+          // view 存在 ≠ 能嵌播：再探 playurl（播放器实际取流接口）。
+          // 明确限制码 → dead（对本站用户不可播）；探不到/风控 → 保留 healthy。
+          const cid = json.data?.pages?.[0]?.cid ?? json.data?.cid
+          if (typeof cid === 'number' && cid > 0) {
+            const playUrl = `https://api.bilibili.com/x/player/playurl?bvid=${encodeURIComponent(bvid)}&cid=${cid}&qn=16&fnval=0&fourk=0`
+            const play = await safeFetch(playUrl, {
+              method: 'GET',
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Referer': 'https://www.bilibili.com',
+              },
+              allowedHosts: ['api.bilibili.com'],
+              maxRedirects: 0,
+              timeoutMs,
+            }).catch(() => { /* B站播放接口请求失败按未确认处理，不误判死链 */ return null })
+            if (play?.ok) {
+              const playJson = parseJsonBody(play.body)
+              if (classifyBilibiliPlayurl(playJson.code) === 'embed_blocked') {
+                return {
+                  videoId: item.id,
+                  title: item.title,
+                  platform: 'bilibili',
+                  healthy: false,
+                  state: 'dead',
+                  statusCode: playJson.code,
+                  reason: `Bilibili embed blocked (playurl ${playJson.code}): ${playJson.message || 'region/rights restricted'}`,
+                  latencyMs: Date.now() - start,
+                }
+              }
+            }
+          }
+          // 时长口径核对：平台现时长与库里标注差 >120s 说明源已变更/被替换，
+          // 标注不可信——记 unverified 待重采，不直接删。
+          const platformDuration = json.data?.duration
+          const storedDuration = (config as { durationSec?: number }).durationSec
+          if (
+            typeof platformDuration === 'number' &&
+            typeof storedDuration === 'number' &&
+            storedDuration > 0 &&
+            Math.abs(platformDuration - storedDuration) > 120
+          ) {
+            return {
+              videoId: item.id,
+              title: item.title,
+              platform: 'bilibili',
+              healthy: false,
+              state: 'unverified',
+              statusCode: 200,
+              reason: `duration_mismatch: stored ${storedDuration}s vs platform ${platformDuration}s`,
+              latencyMs: Date.now() - start,
+            }
+          }
           return {
             videoId: item.id,
             title: item.title,
@@ -169,6 +241,34 @@ export async function probeVideoAvailability(
       clearTimeout(timer)
 
       if (result.ok) {
+        // M7：oEmbed 对禁嵌视频仍回 200，必须再查 watch 页 playableInEmbed。
+        // 禁嵌/年龄限制对本站播放器不可播，按 B 站 embed_blocked 同口径判 dead；
+        // watch 页取不到或无信号时保持 oEmbed 的 healthy，不误杀。
+        const watch = await safeFetch(
+          `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+          {
+            method: 'GET',
+            allowedHosts: ['www.youtube.com'],
+            maxRedirects: 0,
+            timeoutMs,
+            signal: controller.signal,
+          },
+        ).catch(() => { /* YouTube 嵌入页请求失败按未确认处理，不误判死链 */ return null })
+        if (watch?.ok) {
+          const verdict = parseYoutubeEmbeddable(new TextDecoder('utf-8').decode(watch.body))
+          if (verdict === 'embed_blocked') {
+            return {
+              videoId: item.id,
+              title: item.title,
+              platform: 'youtube',
+              healthy: false,
+              state: 'dead',
+              statusCode: 200,
+              reason: 'YouTube embed blocked (playableInEmbed=false or age-restricted)',
+              latencyMs: Date.now() - start,
+            }
+          }
+        }
         return {
           videoId: item.id,
           title: item.title,

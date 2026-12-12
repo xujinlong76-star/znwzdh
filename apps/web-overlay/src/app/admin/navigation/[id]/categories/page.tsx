@@ -22,6 +22,7 @@ import {
   ChevronsDown
 } from 'lucide-react'
 import { NavigationItem, NavigationCategory } from '@/types/navigation'
+import { loadNavigationTree, saveNavigationTree } from '@/lib/navigation-client'
 import {
   Dialog,
   DialogContent,
@@ -66,6 +67,7 @@ export default function CategoriesPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all')
   const [allNavigations, setAllNavigations] = useState<NavigationItem[]>([])
+  const [navListError, setNavListError] = useState<string | null>(null)
   const [movingSubCategory, setMovingSubCategory] = useState<NavigationCategory | null>(null)
   const [moveTargetNavId, setMoveTargetNavId] = useState<string>('')
   const [isMovingSubCategory, setIsMovingSubCategory] = useState(false)
@@ -104,11 +106,19 @@ export default function CategoriesPage() {
   const fetchAllNavigations = async () => {
     try {
       const response = await fetch('/api/navigation')
-      if (!response.ok) return
+      if (!response.ok) throw new Error('目标导航列表加载失败')
       const data = await response.json()
       setAllNavigations((data.navigationItems ?? []) as NavigationItem[])
+      setNavListError(null)
     } catch (error) {
+      // D-10：失败必须显形——此前静默 return，对话框目标下拉为空且无提示
       console.error('Failed to fetch all navigations:', error)
+      setNavListError('目标导航列表加载失败，请重新加载后再移动')
+      toast({
+        title: "错误",
+        description: "目标导航列表加载失败",
+        variant: "destructive"
+      })
     }
   }
 
@@ -310,20 +320,13 @@ export default function CategoriesPage() {
 
     setIsMovingSubCategory(true)
     try {
-      // 取完整树,移动后整体保存
-      const res = await fetch('/api/navigation')
-      if (!res.ok) throw new Error('Failed to fetch')
-      const data = await res.json()
-      const items = (data.navigationItems ?? []) as NavigationItem[]
+      // 取完整树,移动后整体保存（带版本乐观并发，D-02）
+      const loaded = await loadNavigationTree()
+      const items = (loaded.data.navigationItems ?? []) as NavigationItem[]
 
       const updated = moveSubCategory(items, movingSubCategory.id, moveTargetNavId)
 
-      const saveRes = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ navigationItems: updated }),
-      })
-      if (!saveRes.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updated }, loaded.version)
 
       toast({
         title: "成功",
@@ -634,10 +637,18 @@ export default function CategoriesPage() {
           </DialogHeader>
           <div className="grid gap-2 py-4">
             <Label>目标导航</Label>
+            {navListError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/15 px-3 py-2 text-xs text-destructive-text">
+                <span>{navListError}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => void fetchAllNavigations()}>
+                  重新加载
+                </Button>
+              </div>
+            ) : null}
             <Select
               value={moveTargetNavId}
               onValueChange={setMoveTargetNavId}
-              disabled={isMovingSubCategory}
+              disabled={isMovingSubCategory || navListError !== null}
             >
               <SelectTrigger aria-label="选择目标导航">
                 <SelectValue placeholder="选择目标导航" />

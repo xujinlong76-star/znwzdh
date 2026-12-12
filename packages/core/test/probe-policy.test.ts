@@ -13,6 +13,7 @@ import {
   BOT_BLOCKED_STATUSES,
   CONFIRMED_GONE_STATUSES,
   classifyCorporateTerminalRedirect,
+  classifyShutdownRedirect,
   classifyProbeError,
   classifyProbeStatus,
   isBotBlockedStatus,
@@ -183,5 +184,57 @@ describe("企业站终点（U-429）：301/302 落到 corporate 域名不算存�
     );
     expect(classifyCorporateTerminalRedirect("not-a-url", "https://corporate.jd.com/home", 200)).toBeNull();
     expect(classifyCorporateTerminalRedirect("https://www.jd.com", "not-a-url", 200)).toBeNull();
+  });
+});
+
+describe("A-15 停服公告终点：重定向到停服页不算存活", () => {
+  const soraShutdownHtml = `<!doctype html><html><head><title>Sora is shutting down</title></head>
+    <body><h1>Thank you for creating with Sora</h1>
+    <p>We have made the difficult decision to discontinue Sora. The service has ended and is no longer available.</p></body></html>`;
+
+  it("真实旧错：openai.com/sora 重定向到停服公告页、终点 200，记未证实而非存活", () => {
+    const o = classifyShutdownRedirect(
+      "https://openai.com/sora",
+      "https://openai.com/index/sora-shutdown/",
+      soraShutdownHtml,
+      200,
+    );
+    expect(o?.kind).toBe("unverified");
+    expect(o?.reason).toContain("停服");
+    expect(o?.reason).toContain("未证实");
+    expect(outcomeToCandidateGrade(o!.kind)).toBe("unverified");
+  });
+
+  it("中文停服公告同样触发", () => {
+    const html = `<html><head><title>服务停止公告</title></head><body><h1>停服公告</h1><p>本产品已停止服务，感谢多年陪伴。</p></body></html>`;
+    const o = classifyShutdownRedirect("https://example.com/app", "https://example.com/notice/end", html, 200);
+    expect(o?.kind).toBe("unverified");
+  });
+
+  it("无重定向时正文提及停服不触发（新闻/帮助页不是停服终点）", () => {
+    const html = `<html><head><title>行业新闻</title></head><body><p>某竞品宣布 shutting down，用户迁移指南……</p></body></html>`;
+    expect(classifyShutdownRedirect("https://example.com/news", "https://example.com/news", html, 200)).toBeNull();
+  });
+
+  it("重定向到正常页面不触发", () => {
+    const html = `<html><head><title>产品首页</title></head><body><h1>欢迎使用</h1><p>功能介绍与定价。</p></body></html>`;
+    expect(classifyShutdownRedirect("https://example.com/old", "https://example.com/new", html, 200)).toBeNull();
+  });
+
+  it("仅正文单处弱信号（无标题命中、不足两处）不触发，避免误杀", () => {
+    const html = `<html><head><title>更新日志</title></head><body><p>旧版 API 已下线，请迁移到 v2。</p><p>其余功能正常。</p></body></html>`;
+    expect(classifyShutdownRedirect("https://example.com/v1", "https://example.com/v2", html, 200)).toBeNull();
+  });
+
+  it("script 正文里的停服词不算信号，</script > 带空格结束标签也不漏", () => {
+    // 旧正则剥离匹配不到 </script >，脚本里的停服词会漏进正文判定（误杀）；
+    // 线性扫描按结束标签名定位，带空格/属性都整段跳过。
+    const html = `<html><head><title>产品首页</title><script>var a="shutting down";var b="service has ended";</script ></head><body><h1>欢迎使用</h1><p>功能介绍与定价。</p></body></html>`;
+    expect(classifyShutdownRedirect("https://example.com/old", "https://example.com/new", html, 200)).toBeNull();
+  });
+
+  it("未闭合 script 洪泛不挂死且不误判（线性扫描无回溯）", () => {
+    const html = `<html><head><title>产品首页</title></head><body><h1>欢迎</h1>${"<script".repeat(20000)}`;
+    expect(classifyShutdownRedirect("https://example.com/old", "https://example.com/new", html, 200)).toBeNull();
   });
 });

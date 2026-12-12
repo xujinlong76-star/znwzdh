@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
@@ -7,10 +8,10 @@ import { NextRequest } from 'next/server'
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
-  const title = searchParams.get('title') || 'DevOps & 云原生架构实战视频教程'
-  const author = searchParams.get('author') || '技术专家'
-  const time = searchParams.get('time') || '00:00'
-  const tag = searchParams.get('tag') || 'Cloud Native'
+  const title = searchParams.get('title') || '视频分享'
+  const author = searchParams.get('author') || ''
+  const time = searchParams.get('time') || ''
+  const tag = searchParams.get('tag') || ''
 
   // 转义 XML 特殊字符，防 SVG 注入
   const escapeXml = (str: string) => {
@@ -57,31 +58,31 @@ export async function GET(request: NextRequest) {
   <!-- Card Border -->
   <rect x="40" y="40" width="1120" height="550" rx="24" fill="none" stroke="#27272a" stroke-width="2" />
 
-  <!-- Tag Pill -->
+  ${safeTag ? `<!-- Tag Pill -->
   <g transform="translate(80, 80)">
     <rect width="180" height="40" rx="20" fill="#10b981" opacity="0.15" />
     <rect width="180" height="40" rx="20" fill="none" stroke="#10b981" stroke-width="1.5" />
     <text x="90" y="25" fill="#34d399" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="bold" text-anchor="middle">
       ${safeTag}
     </text>
-  </g>
+  </g>` : ''}
 
-  <!-- Time Anchor Badge -->
+  ${safeTime ? `<!-- Time Anchor Badge -->
   <g transform="translate(280, 80)">
     <rect width="140" height="40" rx="20" fill="#27272a" opacity="0.8" />
     <text x="70" y="25" fill="#e4e4e7" font-family="monospace" font-size="16" font-weight="bold" text-anchor="middle">
       ⏱ ${safeTime}
     </text>
-  </g>
+  </g>` : ''}
 
   <!-- Title -->
   <text x="80" y="240" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="bold" width="1040">
     <tspan x="80" dy="0">${safeTitle}</tspan>
   </text>
 
-  <!-- Subtitle Quote -->
+  <!-- Subtitle -->
   <text x="80" y="340" fill="#a1a1aa" font-family="system-ui, -apple-system, sans-serif" font-size="24">
-    云原生技术精选实战 · 生产高可用架构与避坑指南
+    视频分享
   </text>
 
   <!-- Footer Branding -->
@@ -90,17 +91,17 @@ export async function GET(request: NextRequest) {
     <circle cx="30" cy="30" r="28" fill="url(#accent)" />
     <polygon points="24,18 42,30 24,42" fill="#09090b" />
 
-    <text x="76" y="26" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="bold">
+    ${safeAuthor ? `<text x="76" y="26" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="bold">
       ${safeAuthor}
-    </text>
+    </text>` : ''}
     <text x="76" y="48" fill="#71717a" font-family="system-ui, -apple-system, sans-serif" font-size="14">
-      DevOps Platform · 实时同步自习室
+      山羊胡网 · 视频分享
     </text>
   </g>
 
   <!-- Live Link -->
   <text x="1080" y="520" fill="#10b981" font-family="monospace" font-size="18" text-anchor="end">
-    https://devops.hub/videos
+    ${escapeXml(`${configuredSiteOrigin() || ''}/videos`)}
   </text>
 </svg>
 `

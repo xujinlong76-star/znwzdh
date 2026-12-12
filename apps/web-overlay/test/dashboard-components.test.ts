@@ -164,8 +164,8 @@ describe("DashboardStatusDonut 状态分布与 SLA 成功率契约", () => {
     expect(code).toContain("export function DashboardStatusDonut");
   });
 
-  it("SLA 算法：涵盖 2xx+3xx 成功率与全 0 边界降级保护", () => {
-    expect(code).toContain("safeTotal > 0 ? (((s2xx + s3xx) / safeTotal) * 100).toFixed(1) : '100.0'");
+  it("SLA 算法：涵盖 2xx+3xx 成功率与全 0 边界（无流量不编造 100%）", () => {
+    expect(code).toContain("hasTraffic ? (((s2xx + s3xx) / safeTotal) * 100).toFixed(1) : null");
   });
 
   it("甜甜圈几何参数不变量：半径 60 与 strokeDasharray 弧长计算", () => {
@@ -178,10 +178,10 @@ describe("DashboardStatusDonut 状态分布与 SLA 成功率契约", () => {
   it("SLA 计算纯逻辑测试：各种状态码组合", () => {
     const calc = (s2xx: number, s3xx: number, s4xx: number, s5xx: number) => {
       const total = s2xx + s3xx + s4xx + s5xx;
-      return total > 0 ? (((s2xx + s3xx) / total) * 100).toFixed(1) : "100.0";
+      return total > 0 ? (((s2xx + s3xx) / total) * 100).toFixed(1) : null;
     };
 
-    expect(calc(0, 0, 0, 0)).toBe("100.0");
+    expect(calc(0, 0, 0, 0)).toBeNull();
     expect(calc(990, 10, 0, 0)).toBe("100.0");
     expect(calc(950, 0, 40, 10)).toBe("95.0");
     expect(calc(999, 0, 0, 1)).toBe("99.9");

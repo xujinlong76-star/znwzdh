@@ -172,17 +172,31 @@ export function isPluginVisibleToCaller(
  * 曾把未审核新版的完整清单直接序列化出去，等于未审先发；只有作者本人
  * 或管理员视图（ownerView）才保留（作者中心 / 管理端要靠它展示待审态）。
  */
+/**
+ * 公共序列化字段白名单（L3，2026-12-11）：此前剔除少数内部字段后
+ * `...rest` 全量外发，原始 reviewNote（含 AI 审核 JSON 原文）随公共
+ * 响应泄漏，且新增内部列会自动外泄。白名单与 REST 契约
+ * （PluginListResponse）对齐；新增公开字段须在此显式登记。
+ * reviewNote 原文仅 ownerView 可见，公共视图置 null 保契约形状。
+ */
+const PUBLIC_PLUGIN_FIELDS = [
+  "id", "slug", "kind", "name", "description", "icon", "tags",
+  "author", "authorKind", "ownerKey", "license", "homepage",
+  "version", "manifest", "status", "reviewedAt",
+  "authorVerified", "forkedFromSlug", "remixCount", "source",
+  "installCount", "starCount", "reportCount",
+  "featured", "featuredRank", "ratingAvg", "reviewCount",
+  "createdAt", "updatedAt", "publishedAt",
+] as const;
+
 export function publicPlugin(
   plugin: Record<string, any>,
   opts: { ownerView?: boolean } = {},
 ): Record<string, any> {
-  // B6：驳回快照清单（rejectedManifest）是内部恢复点，任何视图都不外泄；
-  // 其余驳回快照字段（版本/驳回前状态/时间/备注）只在 ownerView（作者/管理员）可见。
-  const { ownerIdentity: _ownerIdentity, pendingChangelog, pendingVersion, pendingManifest, rejectedVersion, rejectedManifest: _rejectedManifest, rejectedChangelog, rejectedPrevStatus, rejectedAt, rejectedNote, ...rest } = plugin;
   let aiAudit: { score: number; level: string; auditedAt: number } | null = null;
-  if (rest.reviewNote && typeof rest.reviewNote === "string") {
+  if (plugin.reviewNote && typeof plugin.reviewNote === "string") {
     try {
-      const parsed = JSON.parse(rest.reviewNote);
+      const parsed = JSON.parse(plugin.reviewNote);
       if (typeof parsed.score === "number") {
         aiAudit = {
           score: parsed.score,
@@ -193,8 +207,22 @@ export function publicPlugin(
     } catch {}
     // 显式降级（非静默）：审核备注不是合法 JSON：按「无审核信息」处理
   }
-  const base = opts.ownerView
-    ? { ...rest, pendingChangelog: pendingChangelog ?? null, pendingVersion: pendingVersion ?? null, pendingManifest: pendingManifest ?? null, rejectedVersion: rejectedVersion ?? null, rejectedChangelog: rejectedChangelog ?? null, rejectedPrevStatus: rejectedPrevStatus ?? null, rejectedAt: rejectedAt ?? null, rejectedNote: rejectedNote ?? null }
-    : rest;
+  const base: Record<string, unknown> = {};
+  for (const field of PUBLIC_PLUGIN_FIELDS) {
+    if (field in plugin) base[field] = plugin[field];
+  }
+  base.reviewNote = opts.ownerView ? (plugin.reviewNote ?? null) : null;
+  if (opts.ownerView) {
+    // B6：驳回快照清单（rejectedManifest）是内部恢复点，任何视图都不外泄；
+    // 待审与驳回快照其余字段只在 ownerView（作者/管理员）可见。
+    base.pendingChangelog = plugin.pendingChangelog ?? null;
+    base.pendingVersion = plugin.pendingVersion ?? null;
+    base.pendingManifest = plugin.pendingManifest ?? null;
+    base.rejectedVersion = plugin.rejectedVersion ?? null;
+    base.rejectedChangelog = plugin.rejectedChangelog ?? null;
+    base.rejectedPrevStatus = plugin.rejectedPrevStatus ?? null;
+    base.rejectedAt = plugin.rejectedAt ?? null;
+    base.rejectedNote = plugin.rejectedNote ?? null;
+  }
   return aiAudit ? { ...base, aiAudit } : base;
 }

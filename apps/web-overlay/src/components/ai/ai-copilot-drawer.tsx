@@ -36,6 +36,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { hubSend } from '@/lib/navhub-api/core';
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { streamCopilotChat, type CopilotCitation, type CopilotReplyBody } from '@/lib/copilot-stream'
 import { describeDegrade } from '@/lib/degrade'
@@ -686,6 +687,8 @@ export function AiCopilotDrawer() {
                                       不是某一路召回的强化信号，传了就是往排序器里灌噪声。
                                     */
                                     onClick={() => {
+                                      // 引用点击也是真实访问：服务端事件之外同步写离线最近访问（F-N5-5）
+                                      recordOfflineVisit({ id: citation.siteId, title: citation.title, href })
                                       void hubSend('/api/events', 'POST', {
                                         kind: 'click',
                                         siteId: citation.siteId,

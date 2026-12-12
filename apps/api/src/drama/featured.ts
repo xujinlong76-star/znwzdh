@@ -142,6 +142,11 @@ export function parseDramaFeatured(value: unknown): { dramas: DramaFeatured[]; s
  linkNote: row.linkNote as DramaLinkNote,
  episodesKnown: row.episodesKnown as number | null,
  totalEpisodes: row.totalEpisodes as number | null,
+ // 题材标签：统一快照清洗（raw-inputs）要读它，此前解析时被丢掉，
+ // 热门剧在统一快照里恒无题材（M1 守卫实测）。非字符串元素过滤掉。
+ genres: Array.isArray(row.genres)
+ ? row.genres.filter((g): g is string => typeof g === "string" && g.trim().length > 0)
+ : undefined,
  check: {
  kind: kind as DramaCheckKind,
  url: typeof check.url === "string"? check.url: undefined,
@@ -168,6 +173,8 @@ export function resolveDramaFeaturedPath(): string | null {
  dir = parent;
 }
  candidates.push(join(dirname(fileURLToPath(import.meta.url)), "../../../", FEATURED_REL_PATH));
+ // Docker 镜像：构建时拷到 apps/api/seed-content/（见 Dockerfile.api）
+ candidates.push(join(dirname(fileURLToPath(import.meta.url)), "../../seed-content/drama-featured.json"));
  for (const candidate of candidates) {
  if (existsSync(candidate)) return candidate;
 }

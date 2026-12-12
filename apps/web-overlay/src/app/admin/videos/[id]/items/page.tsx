@@ -23,6 +23,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Badge } from "@/registry/new-york/ui/badge"
 import { describeDegrade } from '@/lib/degrade'
 import { formatDuration } from '@/lib/video-format'
+import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 import { Pin, PinOff, Sparkles, Loader2, ArrowLeft, FolderOpen, Layers, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface FlatVideoItem extends NavigationSubItem {
@@ -275,7 +276,8 @@ export default function VideoItemsPage() {
             ...item,
             videoConfig: {
                 ...item.videoConfig,
-                type: item.videoConfig?.type || 'bilibili',
+                // 无 type 的条目不默认标 B 站（会落库误标）；custom 表示平台未知
+                type: item.videoConfig?.type ?? 'custom',
                 pinned: !currentlyPinned
             }
         }
@@ -637,9 +639,9 @@ export default function VideoItemsPage() {
                                                 {item.subCategoryTitle}
                                             </Badge>
                                         )}
-                                        {item.videoConfig && (
+                                        {item.videoConfig?.type && (
                                             <Badge variant="outline" className="text-[11px] h-4.5 px-1.5">
-                                                {item.videoConfig.type === 'bilibili' ? 'B站' : 'YouTube'}
+                                                {VIDEO_PLATFORM_REGISTRY[item.videoConfig.type]?.shortName ?? item.videoConfig.type}
                                             </Badge>
                                         )}
                                         {item.videoConfig?.pinned ? (

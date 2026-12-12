@@ -5,12 +5,9 @@ import {
   TelestratorManager,
   type TelestratorStroke,
 } from '@/lib/video-telestrator'
-import {
-  getStorageQuotaEstimate,
-  deriveEncryptionKey,
-  encryptChunkData,
-  decryptChunkData,
-} from '@/lib/video-offline-storage'
+// M3（2026-12-11）：video-offline-storage 双存储已删除（加密分块 API
+// 从无产品消费方），离线清单统一走 offline-video-cache，守卫见
+// test/offline-video-unify.test.ts；原 Proposal [2] 两例随死代码移除。
 
 describe('Proposal [1]: Collaborative Video Telestrator & Canvas Annotation', () => {
   it('smooths stroke points using Catmull-Rom spline interpolation', () => {
@@ -185,32 +182,6 @@ describe('smoothStrokePoints tension parameter (evo/tension-1422)', () => {
   })
 })
 
-describe('Proposal [2]: Offline PWA Storage & AES-GCM Encrypted Cache', () => {
-  it('retrieves storage quota estimation safely', async () => {
-    const quota = await getStorageQuotaEstimate()
-    expect(quota).toHaveProperty('usageBytes')
-    expect(quota).toHaveProperty('quotaBytes')
-    expect(quota).toHaveProperty('percentUsed')
-    expect(quota.quotaBytes).toBeGreaterThan(0)
-  })
-
-  it('performs AES-GCM key derivation and binary chunk encryption roundtrip', async () => {
-    const key = await deriveEncryptionKey('test-secret-salt-pass')
-    if (key) {
-      const originalText = 'Video Chunk Byte Stream #42'
-      const enc = new TextEncoder()
-      const rawBuffer = enc.encode(originalText).buffer
-
-      const { encrypted, iv } = await encryptChunkData(rawBuffer, key)
-      expect(encrypted.byteLength).toBeGreaterThan(0)
-      expect(iv.length).toBe(12)
-
-      const decrypted = await decryptChunkData(encrypted, iv, key)
-      const dec = new TextDecoder()
-      expect(dec.decode(decrypted)).toBe(originalText)
-    } else {
-      expect(key).toBeNull()
-    }
-  })
-})
+// Proposal [2]（AES-GCM 加密分块缓存）已随 M3 双存储统一删除：
+// 该 API 从无消费方，离线清单只保存条目信息，守卫在 offline-video-unify.test.ts。
 

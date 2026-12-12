@@ -43,6 +43,7 @@ import { isLoggedIn } from '@/lib/identity'
 import { saveSettingsPatchToCloud } from '@/lib/me-settings-save'
 import {
   WEATHER_CITIES,
+  builtinCityPreference,
   ageLabel,
   aqiAdvice,
   aqiLevel,
@@ -106,22 +107,8 @@ function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string
   return formatTemp(typeof value === 'number' ? value : null, unit)
 }
 
-// 内置城市 key 转城市偏好对象（国家按 key 推断）。
-function builtinPreference(key: string): WeatherCityPreference | null {
-  const city = WEATHER_CITIES[key]
-  if (!city) return null
-  return {
-    id: city.key,
-    name: city.name,
-    region: city.region,
-    country: city.key === 'tokyo' ? '日本' : city.key === 'sf' ? '美国' : '中国',
-    timezone: city.timezone,
-    latitude: city.latitude,
-    longitude: city.longitude,
-  }
-}
 
-const DEFAULT_PREFERENCE: WeatherCityPreference = builtinPreference('shanghai')!
+const DEFAULT_PREFERENCE: WeatherCityPreference = builtinCityPreference('shanghai')!
 const AUTO_PLACEHOLDER_PREFERENCE: WeatherCityPreference = {
   id: 'auto',
   name: '当前位置',
@@ -255,7 +242,7 @@ export function WeatherPage() {
       }
       const readyPayload = body as unknown as WeatherPayload
       if (cityId === 'auto' || cityId.startsWith('geo-ip-')) {
-        const matchedBuiltin = builtinPreference(readyPayload.cityKey)
+        const matchedBuiltin = builtinCityPreference(readyPayload.cityKey)
         const resolvedPref: WeatherCityPreference = matchedBuiltin ?? {
           id: readyPayload.cityKey,
           name: readyPayload.cityName,
@@ -300,7 +287,7 @@ export function WeatherPage() {
       initial = { ...AUTO_PLACEHOLDER_PREFERENCE, id: urlCity }
     } else if (urlCity) {
       // URL 城市只认两种：内置 key，或本机偏好里就是这个 id；陌生值不认、不静默换城市
-      initial = builtinPreference(urlCity)
+      initial = builtinCityPreference(urlCity)
       if (!initial) {
         const stored = readWeatherCityPreference()
         if (stored && stored.id === urlCity) initial = stored

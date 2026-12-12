@@ -465,7 +465,7 @@ export const CARD_DISPLAY_MODE_OPTIONS: readonly ViewModeConfig[] = [
 export function normalizeCardDisplayMode(mode?: string | null): CanonicalCardDisplayMode {
   if (!mode) return 'standard'
   if (mode === 'mini-chip') return 'minimal'
-  if (mode in VIEW_MODE_REGISTRY) return mode as CanonicalCardDisplayMode
+  if (Object.hasOwn(VIEW_MODE_REGISTRY, mode)) return mode as CanonicalCardDisplayMode
   return 'standard'
 }
 

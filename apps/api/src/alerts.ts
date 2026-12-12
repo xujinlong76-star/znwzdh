@@ -141,6 +141,9 @@ async function postOnce(
         at: Date.now(),
       } satisfies WebhookAlertPayload),
       signal: controller.signal,
+      // D-06：不跟随重定向——webhook 目标被重定向到内网/他处时跟随等于
+      // 把告警内容送到未校验地址；3xx 按投递失败处理（res.ok 为 false）。
+      redirect: "manual",
     });
     // 消费掉 body 再判断：不断开半开连接，且 2xx 才算送达
     await res.arrayBuffer().catch(() => {

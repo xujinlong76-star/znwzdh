@@ -169,6 +169,9 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/me/merge",
   "POST /api/me/notifications/:id/read",
   "POST /api/me/notifications/read-all",
+  // 登录态改密（C2-F9）：只改调用者自己的密码，handler 内 identityTrusted
+  // + me 插件级写守卫（read/favorites 令牌 403），显式 scope=public。
+  "POST /api/me/password",
   "POST /api/me/prune",
   "POST /api/me/sessions/check",
   "POST /api/me/tokens",
@@ -249,7 +252,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   // 待 owner 复核：若有真实落库，应把 scope 提成 write（见本文件顶部三选一说明）。
   "POST /api/recipes/scaffold",
   "POST /api/sites/:id/visual",
-  "POST /api/sites/:id/video-demo",
   "POST /api/sites/batch-classify",
   // 导入体检批量探活（2026-11-30 commit 2）：计算型（只出站探活、不写业务表；
   // 探针缓存文件写入与 health-audit 的探针调用同款），匿名可调、20 次/分钟。

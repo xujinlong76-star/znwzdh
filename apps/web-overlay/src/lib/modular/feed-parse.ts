@@ -64,7 +64,7 @@ export function decodeEntities(input: string): string {
   return input
     .replace(/&#(\d+);/g, (_m, code: string) => safeFromCodePoint(Number(code)))
     .replace(/&#x([0-9a-fA-F]+);/g, (_m, code: string) => safeFromCodePoint(Number.parseInt(code, 16)))
-    .replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
+    .replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, (m, name: string) => (Object.hasOwn(NAMED_ENTITIES, name.toLowerCase()) ? NAMED_ENTITIES[name.toLowerCase()] : undefined) ?? m);
 }
 
 // 码点转字符：控制字符、代理区与非法码点直接丢掉（feed 里的噪声）

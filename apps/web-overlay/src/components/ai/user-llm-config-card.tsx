@@ -226,7 +226,7 @@ export function UserLlmConfigCard() {
                 ({view.effective?.model ?? (view.configured ? view.model : view.system.model)})
               </span>
               <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
-                {SOURCE_LABEL[view.effective?.source ?? (view.configured ? 'user' : view.system.source)] ?? '系统'}
+                {(Object.hasOwn(SOURCE_LABEL, view.effective?.source ?? (view.configured ? 'user' : view.system.source)) ? SOURCE_LABEL[view.effective?.source ?? (view.configured ? 'user' : view.system.source)] : undefined) ?? '系统'}
               </span>
             </Badge>
           )}

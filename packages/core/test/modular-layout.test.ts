@@ -3,6 +3,8 @@ import {
   BUILTIN_WIDGET_CATALOG,
   BUILTIN_PRESET_TEMPLATES,
   createWidgetInstanceData,
+  findUnknownWorkspaceWidgetTypes,
+  validateCanvasWidgets,
   reorderWidgetsList,
   shiftWidgetPosition,
   clampWidgetSpan,
@@ -50,6 +52,20 @@ describe('模块化页面系统架构与算法测试 (Modular Layout Architectur
 
   it('createWidgetInstanceData 对不存在的模块类型抛出可预期的异常', () => {
     expect(() => createWidgetInstanceData('non-existent-widget')).toThrowError(/未知模块类型/)
+  })
+
+  it('原型链键不得穿透目录校验（N1：constructor/toString/__proto__ 均按未知类型处理）', () => {
+    for (const bad of ['constructor', 'toString', '__proto__']) {
+      expect(() => createWidgetInstanceData(bad)).toThrowError(/未知模块类型/)
+    }
+    const unknown = findUnknownWorkspaceWidgetTypes({
+      payload: { boards: [{ widgets: [{ type: 'constructor' }, { type: 'toString' }, { type: 'quick-tools' }] }] },
+    })
+    expect(unknown).toEqual(expect.arrayContaining(['constructor', 'toString']))
+    expect(unknown).not.toContain('quick-tools')
+    const canvas = validateCanvasWidgets({ widgets: [{ type: 'constructor', colSpan: 4, rowSpan: 1 }] }, { idPrefix: 't' })
+    expect(canvas.droppedTypes).toContain('constructor')
+    expect(canvas.widgets.every((w) => w.type !== 'constructor')).toBe(true)
   })
 
   it('所有预设模版内的子模块类型均必须在模块注册表中合法登记', () => {

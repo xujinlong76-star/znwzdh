@@ -21,8 +21,15 @@ import {
   type ExamInfo,
   type ExamNode,
 } from './exam-calendar'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /** 本地存储键。改键 = 老用户的关注与勾选凭空消失，不许改。 */
+
+
 export const MY_EXAMS_STORAGE_KEY = 'navhub.my-exams.v1'
 
 export interface MyExamsState {
@@ -60,7 +67,7 @@ export function parseMyExams(raw: unknown): MyExamsState {
         labels.filter((l): l is string => typeof l === 'string' && knownLabels.has(l)),
       ),
     ]
-    if (kept.length > 0) checked[exam.id] = kept
+    if (kept.length > 0) setOwnRecordValue(checked, exam.id, kept)
   }
   return { followed, checked }
 }
@@ -115,24 +122,24 @@ export function toggleNodeCheck(
   if (!exam || !isFollowed(state, examId)) return state
   if (examStatus(exam, nowMs) === 'ended' && !hasActionableNodes(exam, nowMs)) return state
   if (!exam.nodes.some((n) => n.label === nodeLabel)) return state
-  const current = state.checked[examId] ?? []
+  const current = (Object.hasOwn(state.checked, examId) ? state.checked[examId] : undefined) ?? []
   const next = current.includes(nodeLabel)
     ? current.filter((l) => l !== nodeLabel)
     : [...current, nodeLabel]
   const checked = { ...state.checked }
   if (next.length === 0) delete checked[examId]
-  else checked[examId] = next
+  else setOwnRecordValue(checked, examId, next)
   return { ...state, checked }
 }
 
 /** 某场考试已勾选的节点数（进度「已完成 x / y」的分子）。 */
 export function checkedCount(state: MyExamsState, exam: ExamInfo): number {
-  return (state.checked[exam.id] ?? []).length
+  return ((Object.hasOwn(state.checked, exam.id) ? state.checked[exam.id] : undefined) ?? []).length
 }
 
 /** 某场考试按开始日排序的第一个未勾选节点；全部勾完则 undefined。 */
 export function nextUncheckedNode(state: MyExamsState, exam: ExamInfo): ExamNode | undefined {
-  const done = new Set(state.checked[exam.id] ?? [])
+  const done = new Set((Object.hasOwn(state.checked, exam.id) ? state.checked[exam.id] : undefined) ?? [])
   return [...exam.nodes]
     .sort((a, b) => a.startISO.localeCompare(b.startISO))
     .find((n) => !done.has(n.label))
@@ -160,7 +167,7 @@ export function mergeCloudMyExams(local: MyExamsState, cloud: HubExamFollow[]): 
   const alive = cloud.filter((row) => row.deletedAt == null)
   const cloudChecked: Record<string, string[]> = {}
   for (const row of alive) {
-    if (row.checked.length > 0) cloudChecked[row.examId] = [...row.checked]
+    if (row.checked.length > 0) setOwnRecordValue(cloudChecked, row.examId, [...row.checked])
   }
   const cloudIds = new Set(alive.map((row) => row.examId))
   const localOrder = local.followed.filter((id) => cloudIds.has(id))
@@ -186,7 +193,7 @@ export function applyMyExamsDelta(local: MyExamsState, delta: HubExamFollow[]): 
       continue
     }
     if (!followed.includes(row.examId)) followed.push(row.examId)
-    if (row.checked.length > 0) checked[row.examId] = [...row.checked]
+    if (row.checked.length > 0) setOwnRecordValue(checked, row.examId, [...row.checked])
     else delete checked[row.examId]
   }
   return parseMyExams({ followed, checked })
@@ -229,7 +236,7 @@ export function nextTodoNode(
   exam: ExamInfo,
   nowMs: number = Date.now(),
 ): ExamNode | undefined {
-  const done = new Set(state.checked[exam.id] ?? [])
+  const done = new Set((Object.hasOwn(state.checked, exam.id) ? state.checked[exam.id] : undefined) ?? [])
   return [...exam.nodes]
     .sort((a, b) => a.startISO.localeCompare(b.startISO))
     .find((n) => !done.has(n.label) && isNodeActionable(n, exam, nowMs))

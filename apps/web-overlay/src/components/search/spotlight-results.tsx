@@ -13,6 +13,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import { WaybackHealAction } from '@/components/search/omnibar-extensions'
 import { formatDuration } from '@/lib/video-format'
+import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 import { safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { searchHref } from '@/lib/search-page'
 import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins'
@@ -238,7 +239,7 @@ export function SpotlightResults({
     {videoHits.map((video, idx) => {
       const itemIndex = quicklinkOffset + displayHits.length + idx
       const isSelected = itemIndex === selectedIndex
-      const platform = video.videoConfig?.type || 'bilibili'
+      const platform = video.videoConfig?.type
       const author = video.videoConfig?.author
       const duration = video.videoConfig?.durationSec ? formatDuration(video.videoConfig.durationSec) : null
 
@@ -284,9 +285,11 @@ export function SpotlightResults({
                 <span className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
                   {video.title}
                 </span>
-                <Badge variant="outline" className="text-[9px] h-3.5 px-1 shrink-0 font-normal">
-                  {platform === 'bilibili' ? 'B站' : 'YouTube'}
-                </Badge>
+                {platform && (
+                  <Badge variant="outline" className="text-[9px] h-3.5 px-1 shrink-0 font-normal">
+                    {(Object.hasOwn(VIDEO_PLATFORM_REGISTRY, platform) ? VIDEO_PLATFORM_REGISTRY[platform]?.shortName : undefined) ?? platform}
+                  </Badge>
+                )}
               </div>
               <div className="text-[11px] text-muted-foreground truncate leading-relaxed">
                 {author ? `UP主: ${author}` : ''} {video.description || ''}

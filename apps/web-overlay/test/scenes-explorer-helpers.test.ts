@@ -108,3 +108,15 @@ describe("页内搜索", () => {
     expect(matchesSceneQuery({ ...baseScene, level: "pro" } as never, "新手")).toBe(false);
   });
 });
+
+describe('A3 分组脏值与原型键不得进渲染层（/scenes 渲染崩溃）', () => {
+  it('中枢 group 为未知值时回落旧 id 映射或 life，不把未知 id 交给样式表', () => {
+    expect(groupOfScene({ id: 'write-novel', group: 'bogus' as never })).toBe('media')
+    expect(groupOfScene({ id: 'unknown-scene', group: 'bogus' as never })).toBe('life')
+  })
+
+  it('scene id 为原型键时不读原型链（constructor 不得冒充分组）', () => {
+    expect(groupOfScene({ id: 'constructor' })).toBe('life')
+    expect(groupOfScene({ id: '__proto__' })).toBe('life')
+  })
+})

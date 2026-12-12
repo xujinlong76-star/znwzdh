@@ -7,6 +7,7 @@ import {
   SitePackListItem,
   HistoricalSummary,
   AuditResult,
+  ownGet,
 } from './types'
 
 export type HealthFilter = 'all' | 'issues' | 'healthy' | 'untested'
@@ -25,7 +26,7 @@ export function computeGlobalMetrics(
     let totalBroken = 0
 
     for (const pack of packs) {
-      const snap = results[pack.slug] || history[pack.slug]
+      const snap = ownGet(results, pack.slug) || ownGet(history, pack.slug)
       if (snap && snap.auditedAt) {
         auditedPacks++
         totalSampled += snap.sampled ?? 0
@@ -60,7 +61,7 @@ export function computeCounts(
     let healthy = 0
     let untested = 0
     for (const p of packs) {
-      const snap = results[p.slug] || history[p.slug]
+      const snap = ownGet(results, p.slug) || ownGet(history, p.slug)
       if (!snap || !snap.auditedAt) {
         untested++
       } else if ((snap.brokenCount ?? 0) > 0 || (snap.suspiciousCount ?? 0) > 0) {
@@ -83,7 +84,7 @@ export function filterPacks(
 ) {
     return packs
       .filter((pack) => {
-        const snap = results[pack.slug] || history[pack.slug]
+        const snap = ownGet(results, pack.slug) || ownGet(history, pack.slug)
         const hasTested = Boolean(snap && snap.auditedAt)
         const hasIssues = snap ? (snap.brokenCount ?? 0) > 0 || (snap.suspiciousCount ?? 0) > 0 : false
 
@@ -102,8 +103,8 @@ export function filterPacks(
         return true
       })
       .sort((a, b) => {
-        const snapA = results[a.slug] || history[a.slug]
-        const snapB = results[b.slug] || history[b.slug]
+        const snapA = ownGet(results, a.slug) || ownGet(history, a.slug)
+        const snapB = ownGet(results, b.slug) || ownGet(history, b.slug)
 
         if (sortBy === 'reachability_asc') {
           const rateA = snapA?.reachability ?? 999
@@ -129,7 +130,7 @@ export function selectIssueAndUntestedPacks(
   history: Record<string, HistoricalSummary>,
 ) {
     return packs.filter((pack) => {
-      const snap = results[pack.slug] || history[pack.slug]
+      const snap = ownGet(results, pack.slug) || ownGet(history, pack.slug)
       if (!snap || !snap.auditedAt) return true
       return (snap.brokenCount ?? 0) > 0 || (snap.suspiciousCount ?? 0) > 0 || (snap.reachability ?? 1) < 0.85
     })

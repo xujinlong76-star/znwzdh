@@ -13,6 +13,8 @@ import {
   Check,
 } from 'lucide-react'
 import { formatDuration } from '@/lib/video-format'
+import { buildVideoEmbedUrlForSeo } from '@/lib/video-embed-url'
+import { safeHref, safeSrc } from '@/lib/safe-url'
 import { VideoBilibiliHdPlayer } from '@/components/video-bilibili-hd-player'
 import {
   DropdownMenu,
@@ -48,21 +50,28 @@ export function VideoMiniPlayer() {
     return null
   }
 
-  const duration = activeVideo.videoConfig.durationSec || 600
-  const progressPercent = Math.min(100, Math.max(0, (playheadSec / duration) * 100))
+  // 时长未知时不编造分母：进度条不显示百分比进度（0）
+  const duration = activeVideo.videoConfig.durationSec ?? 0
+  const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (playheadSec / duration) * 100)) : 0
 
   // Determine embed URL based on activeMirror
   const platform = activeMirror?.platform || activeVideo.videoConfig.type
   const sourceId = activeMirror?.sourceId || activeVideo.videoConfig.bvid || activeVideo.videoConfig.videoId || ''
 
-  let embedUrl = ''
-  if (platform === 'bilibili') {
-    embedUrl = `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(sourceId)}&page=1&high_quality=1&autoplay=${isPlaying ? '1' : '0'}`
-  } else if (platform === 'youtube') {
-    embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(sourceId)}?autoplay=${isPlaying ? '1' : '0'}`
-  } else {
-    embedUrl = sourceId
-  }
+  // 与主播放器同一嵌入口径：注册表平台走专属嵌入地址，custom 只认真实
+  // http(s) 地址；无可用嵌入时 embedUrl 为空，渲染原站回退而非坏 iframe
+  //（此前非 bili/yt 一律 embedUrl=sourceId，裸 id 必坏、空串自嵌当前页）。
+  const baseEmbedUrl =
+    buildVideoEmbedUrlForSeo({
+      ...activeVideo.videoConfig,
+      type: platform,
+      videoId: sourceId,
+    }) || (platform === 'custom' ? safeSrc(sourceId || activeVideo.href) : undefined)
+  // YouTube 嵌入靠 autoplay 参数随 isPlaying 重载实现播放/暂停（N3 回归修复）
+  const embedUrl =
+    baseEmbedUrl && platform === 'youtube'
+      ? `${baseEmbedUrl}${baseEmbedUrl.includes('?') ? '&' : '?'}autoplay=${isPlaying ? '1' : '0'}`
+      : baseEmbedUrl
 
   const activeChapter = chapters.find(c => c.id === activeChapterId)
 
@@ -159,7 +168,7 @@ export function VideoMiniPlayer() {
             compact={true}
             className="w-full h-full"
           />
-        ) : (
+        ) : embedUrl ? (
           <iframe
             src={embedUrl}
             className="w-full h-full border-0"
@@ -168,6 +177,18 @@ export function VideoMiniPlayer() {
             sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
             title={activeVideo.title}
           />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-xs text-white/70 px-4 text-center">
+            <span>该平台不支持内嵌播放</span>
+            <a
+              href={safeHref(activeVideo.href)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              去原站观看
+            </a>
+          </div>
         )}
 
         {/* Hover Overlay Controls */}

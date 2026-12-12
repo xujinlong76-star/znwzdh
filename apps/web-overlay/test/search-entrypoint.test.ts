@@ -77,7 +77,8 @@ function searchPaletteAccess(src: string): PaletteAccess | null {
 /** 有搜索入口的页面（工具栏 + 404 + 分类 hub），面板接入形式见文件头口径 */
 const PAGES_WITH_SEARCH = [
   "src/components/navigation-toolbar.tsx",
-  "src/app/not-found.tsx",
+  // 404 边界拆分后搜索面板在 not-found-view 岛里（壳只挂岛，见 ISLAND_SEARCH_PAGES）
+  "src/components/not-found-view.tsx",
   // 分类 hub：翻页有深度上限，搜索是长尾站点的唯一出口
   "src/app/category/[slug]/category-board.tsx",
 ];

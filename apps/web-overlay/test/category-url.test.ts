@@ -74,3 +74,16 @@ describe('isHiddenCategory', () => {
     expect(isHiddenCategory({ id: 'x', slug: 'ai-tools' })).toBe(false)
   })
 })
+
+describe('A2 历史 slug 别名归一（2026-12-12 全站实测：9 个一级分类旧 slug 404）', () => {
+  it('categoryUrlKey 把历史 slug 归一到现行 slug，生成的链接不再指向 404', () => {
+    expect(categoryUrlKey({ id: 'reg-design-creative', slug: 'design-creative' })).toBe('design-and-creative')
+    expect(categoryUrlKey({ id: 'x', slug: 'finance-investing' })).toBe('finance-and-investing')
+    expect(categoryHref({ id: 'x', slug: 'jobs-and-careers' })).toBe('/category/jobs-and-career')
+  })
+
+  it('现行 slug 与未知 slug 原样保留（别名表不误伤）', () => {
+    expect(categoryUrlKey({ id: 'x', slug: 'ai-tools' })).toBe('ai-tools')
+    expect(categoryUrlKey({ id: 'x', slug: 'some-new-slug' })).toBe('some-new-slug')
+  })
+})

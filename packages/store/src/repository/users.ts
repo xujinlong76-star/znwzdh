@@ -119,6 +119,26 @@ export async function updateUserProfileInfo(
   identity: string,
   patch: { username?: string | undefined; avatar?: string | null | undefined; email?: string | null | undefined},
 ): Promise<{ ok: true; user: UserRecord } | { ok: false; reason: "username_taken" | "email_taken" | "invalid_input" }> {
+  // 身份别名收敛（fullscan-1211 C2-F1 残余）：会话身份可能是
+  // credentials:<裸 UUID>，注册行 id 是裸 UUID；此前按 identity 直查
+  // 查不到就 INSERT 一行 id=credentials:... 的幻影行，与注册行分叉。
+  // 先经别名集合定位真实行，后续冲突检查与更新都以真实行 id 为准。
+  const aliasIds = await listUserIdentityAliases(repo, identity);
+  let rowId = identity;
+  for (const candidate of aliasIds) {
+    const hit = (await repo.raw("SELECT id FROM users WHERE id = ? LIMIT 1", [candidate]))[0];
+    if (hit) {
+      rowId = String(hit.id);
+      break;
+    }
+  }
+  if (rowId === identity && identity.startsWith("credentials:")) {
+    // users 无行但 better-auth user 有行（OAuth 镜像缺失等）：以裸 UUID 落行，
+    // 与注册行 id 口径一致，不再产生 credentials: 前缀幻影行。
+    rowId = identity.slice("credentials:".length);
+  }
+  const aliasPlaceholders = aliasIds.map(() => "?").join(", ");
+
   const cleanUsername = patch.username !== undefined ? patch.username.trim() : undefined;
   if (cleanUsername !== undefined && (cleanUsername.length < 1 || cleanUsername.length > 40)) {
     return { ok: false, reason: "invalid_input" };
@@ -128,44 +148,76 @@ export async function updateUserProfileInfo(
       return { ok: false, reason: "username_taken" };
     }
     const conflict = (
-      await repo.raw("SELECT id FROM users WHERE username = ? AND id <> ? LIMIT 1", [cleanUsername, identity])
+      await repo.raw(`SELECT id FROM users WHERE username = ? AND id NOT IN (${aliasPlaceholders}) LIMIT 1`, [cleanUsername, ...aliasIds])
     )[0];
     if (conflict) {
       return { ok: false, reason: "username_taken" };
     }
   }
 
-  // 邮箱唯一性先查后写（库里的部分唯一索引兜底并发，这里负责给出可读的失败原因）
-  if (patch.email !== undefined && patch.email !== null) {
-    const conflict = (
-      await repo.raw("SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1", [patch.email, identity])
-    )[0];
-    if (conflict) {
-      return { ok: false, reason: "email_taken" };
+  // 邮箱与注册路径共用同一套校验（fullscan-1211 F1）：此前资料路径只查
+  // 精确唯一性，可绑保留域 admin@navhub.local、可大小写双行、改邮箱不
+  // 重置验证状态。归一小写 + 形状 + 保留域 + 大小写不敏感唯一性，
+  // 变更后 email_verified 归零（新邮箱未经证明不得显示已验证）。
+  let cleanEmail: string | null | undefined;
+  if (patch.email !== undefined) {
+    if (patch.email === null) {
+      cleanEmail = null;
+    } else {
+      cleanEmail = patch.email.trim().toLowerCase();
+      if (!isValidEmailShape(cleanEmail)) {
+        return { ok: false, reason: "invalid_input" };
+      }
+      const emailDomain = cleanEmail.split("@")[1]?.toLowerCase();
+      if (emailDomain && RESERVED_EMAIL_DOMAINS.has(emailDomain)) {
+        return { ok: false, reason: "invalid_input" };
+      }
+      const conflict = (
+        await repo.raw(`SELECT id FROM users WHERE lower(email) = ? AND id NOT IN (${aliasPlaceholders}) LIMIT 1`, [cleanEmail, ...aliasIds])
+      )[0];
+      if (conflict) {
+        return { ok: false, reason: "email_taken" };
+      }
+      // C2-F1 残余：唯一性还要查 better-auth user 表——只存在于单数表的
+      // 账号（OAuth 等）邮箱同样不得被资料改绑抢注，否则登录面与资料面分叉。
+      if (await betterAuthTablesReady(repo)) {
+        const baConflict = (
+          await repo.raw(
+            `SELECT id FROM ${betterAuthUserTableName(repo)} WHERE lower(email) = ? AND id NOT IN (${aliasPlaceholders}) LIMIT 1`,
+            [cleanEmail, ...aliasIds],
+          )
+        )[0];
+        if (baConflict) {
+          return { ok: false, reason: "email_taken" };
+        }
+      }
     }
   }
 
   // 更新分支只需要现有 username/avatar/email 三个公开字段，不整行读回。
-  const existing = (await repo.raw("SELECT username, avatar, email FROM users WHERE id = ? LIMIT 1", [identity]))[0];
+  const existing = (await repo.raw("SELECT username, avatar, email FROM users WHERE id = ? LIMIT 1", [rowId]))[0];
   if (!existing) {
     const source = identity.includes(":") ? identity.split(":")[0]! : "local";
     const defaultName = cleanUsername || (identity.includes(":") ? identity.split(":").slice(1).join(":") : identity);
     await repo.run(
       "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      [identity, defaultName, "", "user", patch.email ?? null, patch.avatar ?? null, source, 0, Date.now()],
+      [rowId, defaultName, "", "user", cleanEmail ?? null, patch.avatar ?? null, source, 0, Date.now()],
     );
   } else {
     const nextUsername = cleanUsername ?? String(existing.username);
     const nextAvatar = patch.avatar === undefined ? (existing.avatar == null ? null : String(existing.avatar)) : patch.avatar;
-    const nextEmail =
-      patch.email === undefined ? (existing.email == null ? null : String(existing.email)) : patch.email;
+    const existingEmail = existing.email == null ? null : String(existing.email).toLowerCase();
+    const nextEmail = cleanEmail === undefined ? existingEmail : cleanEmail;
+    const emailChanged = cleanEmail !== undefined && cleanEmail !== existingEmail;
     await repo.run(
-      "UPDATE users SET username = ?, avatar = ?, email = ? WHERE id = ?",
-      [nextUsername, nextAvatar, nextEmail, identity],
+      emailChanged
+        ? "UPDATE users SET username = ?, avatar = ?, email = ?, email_verified = 0 WHERE id = ?"
+        : "UPDATE users SET username = ?, avatar = ?, email = ? WHERE id = ?",
+      [nextUsername, nextAvatar, nextEmail, rowId],
     );
   }
 
-  const updated = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ? LIMIT 1`, [identity]))[0];
+  const updated = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ? LIMIT 1`, [rowId]))[0];
   if (!updated) return { ok: false, reason: "invalid_input" };
   return { ok: true, user: rowToUser(updated) };
 }
@@ -322,10 +374,11 @@ export const RESERVED_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
   "internal",
 ]);
 
-/** 按邮箱查用户（邮箱非唯一索引，这里做应用层查重） */
+/** 按邮箱查用户（邮箱非唯一索引，这里做应用层查重；大小写不敏感，
+ * 与注册/资料路径的 lowercase 归一同口径，fullscan-1211 F1） */
 export async function findUserByEmail(repo: Repository, email: string): Promise<UserRecord | null> {
   const row = (
-    await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE email = ? LIMIT 1`, [email])
+    await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE lower(email) = ? LIMIT 1`, [email.trim().toLowerCase()])
   )[0];
   return row ? rowToUser(row) : null;
 }
@@ -655,6 +708,31 @@ export async function updateUserPassword(
     if (baTablesReady) await syncBetterAuthUser(repo, userId);
     return true;
   });
+}
+
+/**
+ * 登录态改密（fullscan-1211 C2-F9）：验当前密码后走 updateUserPassword
+ * 同一事务口径（users 更新 + password_version 递增 + better-auth 投影同步）。
+ *
+ * 为什么不走 better-auth 原生 change-password：原生端点只改
+ * account.password、不写 users.password_hash、不 bump password_version，
+ * 后续任一 syncBetterAuthUser（验邮/重置触发）会把旧哈希写回 account，
+ * 新密码静默回退为旧密码，且其它会话不被吊销。原生端点已在
+ * routes/auth-better.ts 拦截停用。
+ */
+export async function changeUserPassword(
+  repo: Repository,
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ ok: true } | { ok: false; reason: "wrong_current" | "weak_password" | "not_found" }> {
+  const row = (await repo.raw("SELECT password_hash FROM users WHERE id = ? LIMIT 1", [userId]))[0];
+  if (!row || !row.password_hash) return { ok: false, reason: "not_found" };
+  const ok = await verifyPassword(currentPassword, String(row.password_hash));
+  if (!ok) return { ok: false, reason: "wrong_current" };
+  if (validatePassword(newPassword)) return { ok: false, reason: "weak_password" };
+  const updated = await updateUserPassword(repo, userId, newPassword);
+  return updated ? { ok: true } : { ok: false, reason: "not_found" };
 }
 
 /** 标记邮箱已验证（邮箱验证流程消费令牌后调用）。

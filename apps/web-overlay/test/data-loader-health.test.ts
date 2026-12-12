@@ -28,10 +28,25 @@ describe("processNavigationSubItem：health 只在真有巡检事实时透传", 
     expect(out.health).toBeUndefined();
   });
 
-  it("有巡检事实（lastCheckedAt 有值）的 health 原样透传，一个字段都不动", () => {
+  it("有巡检事实时紧凑透传：null 字段省略（A-12，2026-12-11）", () => {
+    // A-12 量测：health 全量透传时每条 ~128B，其中 error/redirectTo 的
+    // null 占位约 35B；1,800 条首屏记录合计 ~63KB 纯占位。消费方
+    // （siteHealthState/siteHealthTitle）对 null 与缺省等价，省略不改结论。
     const health = { ok: true, httpStatus: 200, latencyMs: 321, redirectTo: null, error: null, lastCheckedAt: 1795000000000 };
     const out = processNavigationSubItem({ ...base, health });
-    expect(out.health).toEqual(health);
+    expect(out.health).toEqual({ ok: true, httpStatus: 200, latencyMs: 321, lastCheckedAt: 1795000000000 });
+  });
+
+  it("失败站的 error 与 redirectTo 非空时保留（反爬判定与跳转提示要用）", () => {
+    const health = { ok: false, httpStatus: 403, latencyMs: null, redirectTo: "https://b.com", error: "HTTP 403", lastCheckedAt: 1795000000000 };
+    const out = processNavigationSubItem({ ...base, health });
+    expect(out.health).toEqual({
+      ok: false,
+      httpStatus: 403,
+      redirectTo: "https://b.com",
+      error: "HTTP 403",
+      lastCheckedAt: 1795000000000,
+    });
   });
 
   it("裁剪前后 siteHealthState 结论一致（回归锚点：不许因裁剪改变任何徽标）", async () => {

@@ -2,6 +2,8 @@ import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types
 import { chapterStartSec } from '@/types/navigation'
 
 // 解析章节秒数：time 字段合法用它，否则用章节起始秒
+
+
 function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   if (typeof ch.time === 'number' && Number.isFinite(ch.time)) return Math.max(0, Math.floor(ch.time))
   return chapterStartSec(ch)
@@ -41,10 +43,11 @@ const TECH_KEYWORD_DICTIONARY = [
 /**
  * 将秒数转换为符合 Schema.org / Google Video Object 标准的 ISO 8601 Duration。
  * 小于 3600 秒时保持 `PT{M}M{S}S` 格式（如 1540s -> `PT25M40S`）。
+ * 时长缺失/非法时返回 undefined——结构化数据宁可缺字段，不编造 10 分钟。
  */
-export function formatIso8601Duration(durationSec?: number): string {
+export function formatIso8601Duration(durationSec?: number): string | undefined {
   if (!durationSec || !Number.isFinite(durationSec) || durationSec <= 0) {
-    return 'PT10M'
+    return undefined
   }
   const total = Math.max(1, Math.floor(durationSec))
   if (total < 3600) {
@@ -59,6 +62,11 @@ export function formatIso8601Duration(durationSec?: number): string {
 }
 
 import { buildVideoEmbedUrlForSeo } from './video-embed-url'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export { buildVideoEmbedUrlForSeo }
 
 /**
@@ -106,11 +114,11 @@ export function extractVideoSeoKeywords(
   if (config?.author && config.author !== '未知UP主') {
     keywords.add(config.author.trim())
   }
-  const platformName = PLATFORM_DISPLAY_NAMES[config?.type || '']
+  const platformName = Object.hasOwn(PLATFORM_DISPLAY_NAMES, config?.type || '') ? PLATFORM_DISPLAY_NAMES[config?.type || ''] : undefined
   if (platformName) {
     keywords.add(platformName.split(' ')[0])
   }
-  keywords.add('视频教程')
+  // 不无条件加「视频教程」：关键词只来自标题/描述/标签/分类的真实命中
 
   return Array.from(keywords).slice(0, 12)
 }
@@ -135,7 +143,7 @@ export function buildCleanSeoMeta(
   const seoSlug = `${platform}-${safeId}`.toLowerCase()
 
   // 清理连续感叹号与冗余噪声，保留核心技术标题
-  const rawTitle = (item.title || '技术视频教程')
+  const rawTitle = (item.title || '未命名视频')
     .replace(/!{2,}|！{2,}/g, '！')
     .replace(/\s+/g, ' ')
     .trim()
@@ -148,17 +156,18 @@ export function buildCleanSeoMeta(
       : rawTitle.slice(0, 65)
 
   const durationMin = config?.durationSec ? Math.max(1, Math.round(config.durationSec / 60)) : null
-  const platformLabel = PLATFORM_DISPLAY_NAMES[platform] || '精选视频'
+  const platformLabel = (Object.hasOwn(PLATFORM_DISPLAY_NAMES, platform) ? PLATFORM_DISPLAY_NAMES[platform] : undefined) || '精选视频'
   const rawDesc = (item.description || '').replace(/\s+/g, ' ').trim()
 
   let seoDescription = rawDesc
   if (!seoDescription || seoDescription.length < 35) {
+    // 只拼可核实的事实（标题/作者/分类/时长/已知平台），不编造内容断言
     const parts: string[] = [
       `《${rawTitle}》`,
       config?.author ? `由 ${config.author} 创作分享` : '',
-      categoryTitle ? `归属「${categoryTitle}」技术专栏` : '',
+      categoryTitle ? `归属「${categoryTitle}」专栏` : '',
       durationMin ? `全片时长约 ${durationMin} 分钟` : '',
-      `来源平台：${platformLabel}。涵盖核心原理剖析、工程架构演进与实战代码演示。`,
+      config?.type ? `来源平台：${platformLabel}` : '',
     ].filter(Boolean)
     seoDescription = parts.join('，')
   }
@@ -200,7 +209,8 @@ export function enrichVideoItemSeo(
   return {
     ...item,
     icon: normalizedIcon,
-    description: item.description?.trim() ? item.description : meta.seoDescription,
+    // 不把合成的 SEO 描述写回展示用 description（会冒充原始简介）
+    description: item.description,
     tags: mergedTags,
     videoConfig: {
       ...item.videoConfig,
@@ -225,15 +235,19 @@ export function generateVideoObjectSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const config = item.videoConfig
-  const uploadDate = config?.publishedAt
-    ? new Date(config.publishedAt).toISOString()
-    : new Date().toISOString()
+  // 发布日缺失/非法时省略 uploadDate，不拿当前时间冒充发布时间
+  const parsedPublishedAt = config?.publishedAt ? new Date(config.publishedAt) : null
+  const uploadDate =
+    parsedPublishedAt && Number.isFinite(parsedPublishedAt.getTime())
+      ? parsedPublishedAt.toISOString()
+      : undefined
 
   const embedUrl = buildVideoEmbedUrlForSeo(item)
   const durationIso = formatIso8601Duration(config?.durationSec)
   const canonicalVideoUrl = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
-  let thumbUrl = `${cleanSiteUrl}/assets/cover/default-video.jpg`
+  // 默认缩略图必须指向真实存在的资产（旧 /assets/cover/default-video.jpg 不存在，恒 404）
+  let thumbUrl = `${cleanSiteUrl}/og-default.png`
   if (item.icon) {
     if (item.icon.startsWith('//')) {
       thumbUrl = `https:${item.icon}`
@@ -256,9 +270,12 @@ export function generateVideoObjectSchema(
       const ch = chapters[i]
       const startOffset = resolveChapterSec(ch)
       const nextChapter = chapters[i + 1]
+      // 终点只认真实数据（章节 endTime / 下一章起点 / 视频总时长）；
+      // 都没有就不产出这条 Clip，不编 startOffset+180 的假终点。
       const endOffset =
         ch.endTime ??
-        (nextChapter ? resolveChapterSec(nextChapter) : (config?.durationSec || startOffset + 180))
+        (nextChapter ? resolveChapterSec(nextChapter) : config?.durationSec)
+      if (!endOffset || endOffset <= startOffset) continue
 
       clips.push({
         '@type': 'Clip',
@@ -292,21 +309,26 @@ export function generateVideoObjectSchema(
     '@type': 'VideoObject',
     '@id': canonicalVideoUrl,
     'name': item.title,
-    'description': item.description || config?.seoDescription || `${item.title} 核心技术教程与实战演示`,
+    'description': item.description || config?.seoDescription || item.title,
     'thumbnailUrl': [thumbUrl],
-    'uploadDate': uploadDate,
-    'duration': durationIso,
+    ...(uploadDate ? { 'uploadDate': uploadDate } : {}),
+    ...(durationIso ? { 'duration': durationIso } : {}),
     'embedUrl': embedUrl,
     'contentUrl': item.href,
     'url': canonicalVideoUrl,
     'inLanguage': 'zh-CN',
     'isFamilyFriendly': true,
     'keywords': keywords.join(', '),
-    'author': {
-      '@type': 'Person',
-      'name': config?.author || '技术导师',
-      ...(config?.authorUrl ? { 'url': config.authorUrl } : {}),
-    },
+    // 作者缺失时省略，不编造「技术导师」
+    ...(config?.author
+      ? {
+          'author': {
+            '@type': 'Person',
+            'name': config.author,
+            ...(config.authorUrl ? { 'url': config.authorUrl } : {}),
+          },
+        }
+      : {}),
     'potentialAction': {
       '@type': 'SeekToAction',
       'target': `${canonicalVideoUrl}?t={seek_to_second_number}`,
@@ -429,17 +451,23 @@ export function generateVideoSitemapXml(
     const config = item.videoConfig
     const loc = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
-    let thumb = `${cleanSiteUrl}/assets/cover/default-video.jpg`
+    let thumb = `${cleanSiteUrl}/og-default.png`
     if (item.icon) {
       if (item.icon.startsWith('//')) thumb = `https:${item.icon}`
       else if (item.icon.startsWith('http://')) thumb = `https://${item.icon.slice('http://'.length)}`
       else if (item.icon.startsWith('https://')) thumb = item.icon
     }
 
-    const duration = Math.max(1, Math.min(28800, Math.floor(config.durationSec || 600)))
-    const pubDate = config.publishedAt
-      ? new Date(config.publishedAt).toISOString()
-      : new Date().toISOString()
+    // 时长/发布日缺失或非法时省略对应标签，不编造 600s 与当前时间
+    const duration =
+      typeof config.durationSec === 'number' && Number.isFinite(config.durationSec) && config.durationSec > 0
+        ? Math.max(1, Math.min(28800, Math.floor(config.durationSec)))
+        : null
+    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
+    const pubDate =
+      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
+        ? parsedPubDate.toISOString()
+        : null
     const embedUrl = buildVideoEmbedUrlForSeo(item)
     const desc = (item.description || config.seoDescription || item.title).slice(0, 2000)
     const tags = (config.seoKeywords || item.tags || []).slice(0, 32)
@@ -453,8 +481,12 @@ export function generateVideoSitemapXml(
     if (embedUrl && embedUrl.startsWith('http')) {
       xml += `      <video:player_loc allow_embed="yes">${escapeXml(embedUrl)}</video:player_loc>\n`
     }
-    xml += `      <video:duration>${duration}</video:duration>\n`
-    xml += `      <video:publication_date>${pubDate}</video:publication_date>\n`
+    if (duration !== null) {
+      xml += `      <video:duration>${duration}</video:duration>\n`
+    }
+    if (pubDate !== null) {
+      xml += `      <video:publication_date>${pubDate}</video:publication_date>\n`
+    }
     xml += `      <video:family_friendly>yes</video:family_friendly>\n`
     xml += `      <video:live>no</video:live>\n`
     xml += `      <video:platform relationship="allow">web mobile tv</video:platform>\n`
@@ -503,16 +535,20 @@ export function generateVideoRssFeed(
     if (item.enabled === false || item.videoConfig.healthStatus === 'broken') continue
 
     const config = item.videoConfig
-    const pubDate = config.publishedAt
-      ? new Date(config.publishedAt).toUTCString()
-      : new Date().toUTCString()
+    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
+    const pubDate =
+      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
+        ? parsedPubDate.toUTCString()
+        : null
     const itemUrl = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
     rss += `    <item>\n`
     rss += `      <title>${escapeXml(item.title)}</title>\n`
     rss += `      <link>${escapeXml(itemUrl)}</link>\n`
     rss += `      <description>${escapeXml(item.description || config.seoDescription || item.title)}</description>\n`
-    rss += `      <pubDate>${pubDate}</pubDate>\n`
+    if (pubDate !== null) {
+      rss += `      <pubDate>${pubDate}</pubDate>\n`
+    }
     rss += `      <guid isPermaLink="false">${escapeXml(item.id)}</guid>\n`
     if (item.icon) {
       const httpsIcon = item.icon.startsWith('//')
@@ -549,7 +585,7 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
     totalVideos++
     const cfg = item.videoConfig
     const platform = cfg.type || 'custom'
-    platformBreakdown[platform] = (platformBreakdown[platform] || 0) + 1
+    setOwnRecordValue(platformBreakdown, platform, ((Object.hasOwn(platformBreakdown, platform) ? platformBreakdown[platform] : undefined) || 0) + 1)
 
     if (item.enabled === false || cfg.healthStatus === 'broken') {
       excludedBrokenOrDisabled++
@@ -638,6 +674,8 @@ interface IndexNowSubmitResult {
   ok: boolean
   status?: number
   error?: string
+  truncated?: boolean
+  totalUrls?: number
 }
 
 /**
@@ -700,6 +738,8 @@ export async function submitUrlsToIndexNow(
       ok: isOk,
       status: res.status,
       error: isOk ? undefined : `IndexNow 响应异常 HTTP ${res.status}`,
+      truncated: cleanUrls.length > batch.length,
+      totalUrls: cleanUrls.length,
     }
   } catch (err) {
     return {

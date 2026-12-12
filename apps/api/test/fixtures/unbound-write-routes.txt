@@ -95,7 +95,6 @@ POST /api/backup/rewrap | 密钥轮换返回重加密后的信封文件本体（
 
 # ---- 站点/投稿/视频链路（2026-11-06 新增，待补 schema）----
 POST /api/sites/{id}/visual | 场景视觉预览：返回按目标 URL 抓取的候选图与置信度（随页面内容变化）
-POST /api/sites/{id}/video-demo | AI 视频微演示：返回 provider 任务态（processing/completed）或降级动效，字段随 provider 任务与缓存状态变化
 POST /api/sites/batch-classify | 批量分类建议：逐站点的模型/规则决策结果（随全库数据变化）
 POST /api/submissions/prefill | 投稿预填：根据 URL 抓取与模型抽取的字段建议（随目标页面变化）
 POST /api/videos/copilot | 视频 copilot 建议：逐条候选与理由（随模型输出变化）
@@ -119,6 +118,7 @@ POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 仲裁回执固定
 PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除本行
 
 # ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
+POST /api/me/password | 登录态改密回执固定形状 {ok,message}（C2-F9 新增），待补 ChangePasswordResponse schema 后删除本行
 POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
 DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
 PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行

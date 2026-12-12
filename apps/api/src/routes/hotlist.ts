@@ -25,6 +25,18 @@ import { badRequest, identityTrusted, notFound, requestIdentityOf, resolveCanoni
 /** 同一天的并发首访只生成一次（落库后都走缓存） */
 const inflight = new Map<string, Promise<unknown>>();
 
+/** YYYY-MM-DD 且为真实日历日期（2026-02-30 这类不存在的日期不算合法）。 */
+function isRealDateKey(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
 // 注册热榜路由：GET /api/hotlist、/api/brief/history 与 /api/brief/today（公开）
 export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -102,7 +114,7 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       const beforeDate = typeof query.beforeDate === "string" && query.beforeDate
         ? query.beforeDate
         : undefined;
-      if (beforeDate && !/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
+      if (beforeDate && !isRealDateKey(beforeDate)) {
         return badRequest(reply, "beforeDate 格式无效（应为 YYYY-MM-DD）");
       }
       const rows = await ctx.repo.listDailyBriefs({ limit: limit + 1, beforeDate });
@@ -130,9 +142,12 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     async (req, reply) => {
       const now = new Date();
       const query = (req.query ?? {}) as Record<string, string>;
-      const requestedDate = typeof query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.date)
-        ? query.date
-        : null;
+      // date 参数给了就必须合法：非法日期如实 400，
+      // 不静默回退今日简报让调用方以为拿到了那天的简报（L12）。
+      if (typeof query.date === "string" && query.date && !isRealDateKey(query.date)) {
+        return badRequest(reply, "date 格式无效（应为 YYYY-MM-DD）");
+      }
+      const requestedDate = typeof query.date === "string" && query.date ? query.date : null;
       const today = briefDateKey(now.getTime());
 
       let brief: { date: string; generatedAt: number; opening: string; openingMode: "ai" | "template"; payload: BriefPayload };

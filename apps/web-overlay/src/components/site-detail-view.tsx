@@ -69,6 +69,10 @@ import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import type { SiteDecision } from '@/lib/site-decision'
@@ -243,6 +247,12 @@ export function SiteDetailView({
   archivedForDays?: number | null
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
+  // A8 访问历史：详情页出站点击上报（Button asChild 的锚点走内联 handler，
+  // 普通锚点走 SiteOutboundLink；两者同口径写本机最近访问 + 服务端点击事件）。
+  const reportVisit = (id: string, title: string, href: string, icon?: string | null) => {
+    recordOfflineVisit({ id, title, href, icon: icon ?? undefined })
+    reportClick(id, getIdentity())
+  }
   const router = useRouter()
   const favorites = useFavorites()
   const [site, setSite] = useState<HubSite | null>(initialSite)
@@ -769,14 +779,16 @@ export function SiteDetailView({
               </div>
 
               <div className="flex items-center gap-2">
-                <a
+                <SiteOutboundLink
+                  siteId={site.id}
                   href={safeHref(site.url)}
-                  target="_blank"
+                  title={site.title}
+                  icon={site.iconKey ?? undefined}
                   rel={externalRel}
                   className="inline-block min-h-6 py-1 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
                 >
                   {site.url}
-                </a>
+                </SiteOutboundLink>
                 <button
                   onClick={handleCopyUrl}
                   aria-label={
@@ -821,7 +833,7 @@ export function SiteDetailView({
               {hasFacets && (
                 <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-border/40 mt-3">
                   {Object.entries(site.facets!).map(([fKey, vals]) => {
-                    const fMeta = FACET_LABELS[fKey] || { label: fKey, icon: Tag }
+                    const fMeta = (Object.hasOwn(FACET_LABELS, fKey) ? FACET_LABELS[fKey] : undefined) || { label: fKey, icon: Tag }
                     const FIcon = fMeta.icon
                     return vals.map((v) => (
                       <span
@@ -884,7 +896,12 @@ export function SiteDetailView({
                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
               <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
-                <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
+                <a
+                  href={safeHref(site.url)}
+                  target="_blank"
+                  rel={externalRel}
+                  onClick={() => reportVisit(site.id, site.title, site.url, site.iconKey)}
+                >
                   <span>立即直达官方主站</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
@@ -979,7 +996,7 @@ export function SiteDetailView({
                         onChange={() => toggleReportKind(kind)}
                         className="accent-primary"
                       />
-                      {SITE_REPORT_KIND_LABELS[kind]}
+                      {(Object.hasOwn(SITE_REPORT_KIND_LABELS, kind) ? SITE_REPORT_KIND_LABELS[kind] : undefined) ?? kind}
                     </label>
                   ))}
                 </div>
@@ -1242,14 +1259,15 @@ export function SiteDetailView({
                           </span>
                         )}
                       </div>
-                      <a
+                      <SiteOutboundLink
+                        siteId={alt.targetSiteId ?? undefined}
                         href={safeHref(alt.targetUrl)}
-                        target="_blank"
+                        title={alt.targetTitle}
                         rel={externalRel}
                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
                       >
                         {alt.targetUrl}
-                      </a>
+                      </SiteOutboundLink>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1277,7 +1295,14 @@ export function SiteDetailView({
                         </button>
                       ) : null}
                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
-                        <a href={safeHref(alt.targetUrl)} target="_blank" rel={externalRel}>
+                        <a
+                          href={safeHref(alt.targetUrl)}
+                          target="_blank"
+                          rel={externalRel}
+                          onClick={() => {
+                            if (alt.targetSiteId) reportVisit(alt.targetSiteId, alt.targetTitle, alt.targetUrl)
+                          }}
+                        >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </Button>
@@ -1325,14 +1350,15 @@ export function SiteDetailView({
                       >
                         {alt.title}
                       </Link>
-                      <a
+                      <SiteOutboundLink
+                        siteId={alt.id}
                         href={safeHref(alt.url)}
-                        target="_blank"
+                        title={alt.title}
                         rel={externalRel}
                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
                       >
                         {alt.url}
-                      </a>
+                      </SiteOutboundLink>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -1357,7 +1383,12 @@ export function SiteDetailView({
                         )}
                       </button>
                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
-                        <a href={safeHref(alt.url)} target="_blank" rel={externalRel}>
+                        <a
+                          href={safeHref(alt.url)}
+                          target="_blank"
+                          rel={externalRel}
+                          onClick={() => reportVisit(alt.id, alt.title, alt.url)}
+                        >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </Button>
@@ -1382,7 +1413,7 @@ export function SiteDetailView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
               {ecosystemRelations.map((eco) => {
-                const badge = RELATION_TYPE_LABEL[eco.relationType] || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
+                const badge = (Object.hasOwn(RELATION_TYPE_LABEL, eco.relationType) ? RELATION_TYPE_LABEL[eco.relationType] : undefined) || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
                 return (
                   <div
                     key={eco.id}
@@ -1393,9 +1424,9 @@ export function SiteDetailView({
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.color}`}>
                           {badge.label}
                         </span>
-                        <a href={safeHref(eco.targetUrl)} target="_blank" rel={externalRel} className="text-muted-foreground hover:text-primary">
+                        <SiteOutboundLink siteId={eco.targetSiteId} title={eco.targetTitle} href={safeHref(eco.targetUrl)} className="text-muted-foreground hover:text-primary" rel={externalRel}>
                           <ExternalLink className="w-3 h-3" />
-                        </a>
+                        </SiteOutboundLink>
                       </div>
                       <div className="font-semibold text-xs sm:text-sm truncate">
                         {eco.targetSiteId ? (
@@ -1554,15 +1585,9 @@ export function SiteDetailView({
                           <Square className="w-4 h-4 text-muted-foreground" />
                         )}
                       </button>
-                      <a
-                        href={safeHref(s.url)}
-                        target="_blank"
-                        rel={externalRel}
-                        aria-label={`访问 ${s.title} 官网`}
-                        className="text-muted-foreground hover:text-primary p-1"
-                      >
+                      <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </SiteOutboundLink>
                     </div>
                   </li>
                 ))}
@@ -1644,15 +1669,9 @@ export function SiteDetailView({
                         )}
                       </div>
                     </Link>
-                    <a
-                      href={safeHref(s.url)}
-                      target="_blank"
-                      rel={externalRel}
-                      aria-label={`访问 ${s.title} 官网`}
-                      className="text-muted-foreground hover:text-primary p-1 shrink-0"
-                    >
+                    <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1 shrink-0" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                       <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    </SiteOutboundLink>
                   </div>
                 </div>
               ))}
@@ -1717,7 +1736,7 @@ export function SiteDetailView({
                     </h3>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40 mt-1">
                       <span className="truncate max-w-[120px]">
-                        {video.videoConfig?.author || '技术精选'}
+                        {video.videoConfig?.author || '未知作者'}
                       </span>
                       <span className="inline-flex items-center gap-1 text-primary font-medium group-hover:underline">
                         <span>观看教程</span>

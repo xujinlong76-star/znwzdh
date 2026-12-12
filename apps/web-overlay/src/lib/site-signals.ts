@@ -140,16 +140,21 @@ export function signalHealthDisplay(
   health: SiteCardSignal['health'],
 ): SignalHealthDisplay | null {
   if (health.ok === null) return null
-  if (health.trend === 'stable') return { label: '稳定可达', tone: 'ok' }
+  // A-11：趋势词与最近一次结果对齐（与详情页 trendDisplay 同口径）
+  if (health.trend === 'stable') {
+    return health.ok ? { label: '稳定可达', tone: 'ok' } : { label: '最近一次异常', tone: 'warn' }
+  }
   if (health.trend === 'flaky') return { label: '时好时坏', tone: 'warn' }
-  if (health.trend === 'down') return { label: '持续不可达', tone: 'error' }
+  if (health.trend === 'down') {
+    return health.ok ? { label: '近期多不可达 · 最近已恢复', tone: 'warn' } : { label: '持续不可达', tone: 'error' }
+  }
   return health.ok ? { label: '可访问', tone: 'ok' } : { label: '检测异常', tone: 'error' }
 }
 
-/** 名次文案：分位只在服务端给了（分类总数>=10）时才拼 */
+/** 排序位文案：分位只在服务端给了（分类总数>=10）时才拼；编辑排序口径（A-11） */
 export function rankSignalText(rank: SiteCardSignal['categoryRank']): string | null {
   if (!rank) return null
-  const base = `本分类第 ${rank.rank} 名`
+  const base = `本分类排序第 ${rank.rank} 位`
   if (rank.percentile === null) return base
-  return `${base} · 超 ${rank.percentile.toFixed(1)}%`
+  return `${base} · 排在 ${rank.percentile.toFixed(1)}% 之前`
 }

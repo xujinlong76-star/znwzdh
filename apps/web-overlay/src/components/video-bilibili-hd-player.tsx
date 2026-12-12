@@ -36,6 +36,7 @@ export interface VideoBilibiliHdPlayerHandle {
   pause: () => PlayerCommandResult
   seekTo: (sec: number) => PlayerCommandResult
   setRate: (rate: number) => PlayerCommandResult
+  getRate: () => number
   setVolume: (volume01: number) => PlayerCommandResult
   getVolume: () => number
   setMuted: (muted: boolean) => PlayerCommandResult
@@ -461,6 +462,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
         el.playbackRate = Math.min(2, Math.max(0.5, rate))
         return { ok: true }
       },
+      getRate: () => videoRef.current?.playbackRate ?? 1,
       setVolume: (volume01: number) => {
         const el = videoRef.current
         if (!el) return noVideo()

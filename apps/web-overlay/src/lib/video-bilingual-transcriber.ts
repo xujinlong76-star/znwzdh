@@ -81,7 +81,7 @@ export const TECHNICAL_GLOSSARY: Record<string, TechnicalTermDefinition> = {
  */
 export function lookupTechnicalTerm(word: string): TechnicalTermDefinition | null {
   const clean = word.toLowerCase().replace(/[^a-z0-9]/g, '')
-  return TECHNICAL_GLOSSARY[clean] || null
+  return (Object.hasOwn(TECHNICAL_GLOSSARY, clean) ? TECHNICAL_GLOSSARY[clean] : undefined) || null
 }
 
 /**

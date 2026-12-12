@@ -27,8 +27,8 @@ export function VideoNetworkSentinel({
 }: VideoNetworkSentinelProps) {
   const statusStyles: Record<QoEMetrics['status'], { badge: string; dot: string; text: string }> = {
     excellent: {
-      badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20',
-      dot: 'bg-emerald-500',
+      badge: 'bg-success/10 text-success-foreground border-success/20 hover:bg-success/20',
+      dot: 'bg-success',
       text: '网络极佳',
     },
     good: {
@@ -41,6 +41,11 @@ export function VideoNetworkSentinel({
       dot: 'bg-amber-500 animate-pulse',
       text: '网络轻微抖动',
     },
+    unknown: {
+      badge: 'bg-muted text-muted-foreground border-border hover:bg-muted/80',
+      dot: 'bg-muted-foreground',
+      text: '暂无样本',
+    },
     critical: {
       badge: 'bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/20',
       dot: 'bg-red-500 animate-ping',
@@ -48,7 +53,7 @@ export function VideoNetworkSentinel({
     },
   }
 
-  const currentStyle = statusStyles[metrics.status] || statusStyles.good
+  const currentStyle = (Object.hasOwn(statusStyles, metrics.status) ? statusStyles[metrics.status] : undefined) || statusStyles.unknown
 
   return (
     <Popover>
@@ -59,11 +64,11 @@ export function VideoNetworkSentinel({
             currentStyle.badge,
             className
           )}
-          title={metrics.sampled ? '查看实时流媒体传输质量 (QoE)' : '暂无真实网络样本：分数为初始估算，不是实时测量'}
+          title={metrics.sampled ? '查看实时流媒体传输质量 (QoE)' : '暂无真实网络样本，播放后开始统计'}
         >
           <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", currentStyle.dot)} />
           <Activity className="w-3 h-3" />
-          <span>{metrics.healthScore}分{metrics.sampled ? '' : '（估算）'}</span>
+          <span>{metrics.healthScore !== null ? `${metrics.healthScore}分` : '暂无样本'}</span>
         </button>
       </PopoverTrigger>
 
@@ -77,8 +82,8 @@ export function VideoNetworkSentinel({
             <Wifi className="w-4 h-4 text-primary" />
             <span>QoE 播放体验遥测</span>
           </div>
-          <span className={cn("text-[10px] px-1.5 py-0.5 rounded border font-medium", currentStyle.badge)}>
-            {currentStyle.text}
+          <span className={cn("text-[10px] px-1.5 py-0.5 rounded border font-medium", metrics.sampled ? currentStyle.badge : 'bg-zinc-800/60 text-zinc-400 border-zinc-700/60')}>
+            {metrics.sampled ? currentStyle.text : '暂无样本'}
           </span>
         </div>
 
@@ -87,14 +92,14 @@ export function VideoNetworkSentinel({
           <div className="p-2 rounded bg-zinc-900/60 border border-zinc-800/50 space-y-0.5">
             <span className="text-[10px] text-zinc-400">估算下行带宽</span>
             <div className="font-bold text-zinc-100 text-sm">
-              {metrics.estimatedBandwidthMbps} <span className="text-[10px] font-normal text-zinc-400">Mbps</span>
+              {metrics.estimatedBandwidthMbps !== null ? <>{metrics.estimatedBandwidthMbps} <span className="text-[10px] font-normal text-zinc-400">Mbps</span></> : '—'}
             </div>
           </div>
 
           <div className="p-2 rounded bg-zinc-900/60 border border-zinc-800/50 space-y-0.5">
             <span className="text-[10px] text-zinc-400">首帧缓冲 (TTFB)</span>
             <div className="font-bold text-zinc-100 text-sm">
-              {metrics.ttfbMs} <span className="text-[10px] font-normal text-zinc-400">ms</span>
+              {metrics.ttfbMs !== null ? <>{metrics.ttfbMs} <span className="text-[10px] font-normal text-zinc-400">ms</span></> : '—'}
             </div>
           </div>
 
@@ -107,8 +112,8 @@ export function VideoNetworkSentinel({
 
           <div className="p-2 rounded bg-zinc-900/60 border border-zinc-800/50 space-y-0.5">
             <span className="text-[10px] text-zinc-400">网络连接制式</span>
-            <div className="font-bold text-emerald-400 text-sm uppercase">
-              {metrics.networkType}
+            <div className={`font-bold text-sm uppercase ${metrics.networkType === 'unknown' ? 'text-zinc-400' : 'text-emerald-400'}`}>
+              {metrics.networkType === 'unknown' ? '未知' : metrics.networkType}
             </div>
           </div>
         </div>
@@ -133,8 +138,12 @@ export function VideoNetworkSentinel({
           </div>
         ) : (
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 pt-1 border-t border-zinc-900">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>自适应码率平稳，缓存健康度良好</span>
+            {metrics.sampled && metrics.status === 'degraded'
+              ? <Activity className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              : metrics.sampled
+                ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                : <Activity className="w-3.5 h-3.5 text-zinc-500 shrink-0" />}
+            <span>{!metrics.sampled ? '暂无真实网络样本，播放后开始统计' : metrics.status === 'degraded' ? '网络轻微抖动，码率自适应调整中' : '自适应码率平稳，缓存健康度良好'}</span>
           </div>
         )}
       </PopoverContent>

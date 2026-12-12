@@ -82,10 +82,11 @@ export async function hubGet<T>(
   path: string,
   revalidate = 0,
   timeoutMs = DEFAULT_READ_TIMEOUT_MS,
+  extraHeaders?: Record<string, string>,
 ): Promise<T | null> {
   try {
     const init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {
-      headers: { ...BASE_HEADERS },
+      headers: { ...BASE_HEADERS, ...(extraHeaders ?? {}) },
       // 2026-12-05 R65：redirect 必须 manual——fetch 默认跟随最多 20 跳且不复验
       // 目标 host/IP/端口；实测（/tmp/r65-probe.mjs）证实 undici 跨源重定向时
       // 会剥离 Authorization/Cookie，但会原样带走 x-navhub-internal-token 等

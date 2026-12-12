@@ -189,7 +189,7 @@ export default function AdminAuditPage() {
                       <td className="px-3 py-2">
                         <span className="font-medium">{it.actor}</span>
                         <span className="ml-1 text-xs text-muted-foreground">
-                          ({KIND_LABELS[it.actorKind] ?? it.actorKind})
+                          ({(Object.hasOwn(KIND_LABELS, it.actorKind) ? KIND_LABELS[it.actorKind] : undefined) ?? it.actorKind})
                         </span>
                       </td>
                       <td className="px-3 py-2">{it.action}</td>

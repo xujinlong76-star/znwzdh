@@ -233,10 +233,17 @@ export async function loadBriefHistoryCached(
   }
 }
 
-/** 毫秒戳 → HH:mm（展示「更新于」） */
+/** 毫秒戳 → HH:mm（展示「更新于」；固定 Asia/Shanghai 并由调用方标注时区，
+ * 不跟服务器本地时区——fullscan-1211 ⑨：UTC 服务器上曾显示「21:02」，
+ * 北京时间用户读到的是错位 8 小时的裸时钟）。 */
 export function formatClock(ts: number | null): string | null {
   if (!ts) return null
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return null
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return d.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Shanghai',
+  })
 }

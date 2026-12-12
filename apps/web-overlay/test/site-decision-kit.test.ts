@@ -67,14 +67,14 @@ describe('pricingDisplay：有档位显示档位，无数据明说', () => {
 describe('rankDisplay：名次真实，分位只在样本够大时报', () => {
   it('大分类：名次 + 总数 + 分位', () => {
     const d = rankDisplay(fullDecision.categoryRank)
-    expect(d?.text).toContain('第 3 名')
+    expect(d?.text).toContain('排序第 3 位') // A-11：编辑排序口径
     expect(d?.text).toContain('120')
     expect(d?.text).toContain('97.5%')
   })
 
   it('小分类（total<10）：只报名次与总数，不报分位', () => {
     const d = rankDisplay({ rank: 2, total: 3, percentile: null })
-    expect(d?.text).toContain('第 2 名')
+    expect(d?.text).toContain('排序第 2 位')
     expect(d?.text).not.toContain('%')
   })
 

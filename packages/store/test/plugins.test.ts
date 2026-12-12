@@ -632,6 +632,12 @@ describe("星标 / 举报 / 安装状态", () => {
     expect(review1.rating).toBe(5);
     expect(review1.installedVersion).toBe("1.0.0");
 
+    // L4（2026-12-11）：浮点评分不得静默四舍五入，须明确报错且不落库
+    await expect(
+      repo.createPluginReview(p.slug, "reviewer-1", { rating: 4.6, content: "浮点" })
+    ).rejects.toThrow("评分必须为 1 到 5 之间的整数");
+    expect((await repo.getUserPluginReview(p.id, "reviewer-1"))?.rating).toBe(5);
+
     // 3. 第二位用户打分 4 星
     await repo.installPlugin(p.slug, "reviewer-2");
     await repo.createPluginReview(p.slug, "reviewer-2", { rating: 4, content: "很不错" });
@@ -755,10 +761,55 @@ describe("星标 / 举报 / 安装状态", () => {
     await repo.installPlugin(p2.slug, "user-hot-2");
     await repo.starPlugin(p2.slug, "user-hot-1");
 
-    const list = await repo.listPlugins({ sort: "trending", limit: 10 });
+    // 用 q 收窄到本用例的两个插件：同文件先行用例会在共享库里留下
+    // 带 7 天内安装的插件，全量 trending 里 0 计数的 p1 会被挤出
+    // top N（顺序污染，非排序回归）；q 过滤后与库内其它插件无关。
+    const list = await repo.listPlugins({ sort: "trending", q: "插件", limit: 200 });
+    const scoped = list.items.filter((item) => item.slug === p1.slug || item.slug === p2.slug);
+    expect(scoped.length).toBe(2);
     const p2Idx = list.items.findIndex((item) => item.slug === p2.slug);
     const p1Idx = list.items.findIndex((item) => item.slug === p1.slug);
+    expect(p2Idx).toBeGreaterThanOrEqual(0);
+    expect(p1Idx).toBeGreaterThanOrEqual(0);
     expect(p2Idx).toBeLessThan(p1Idx);
+  });
+
+  it("L2：trending 是真 7 天窗口——老插件的存量安装不压过近期飙升", async () => {
+    const old = await repo.createPlugin({
+      manifest: manifestOf({
+        manifestVersion: 1,
+        kind: "site-pack",
+        name: "老牌存量包",
+        version: "1.0.0",
+        payload: { sites: [{ url: "https://old-trend.example.com", title: "O" }] },
+      }),
+      status: "published",
+    });
+    const rising = await repo.createPlugin({
+      manifest: manifestOf({
+        manifestVersion: 1,
+        kind: "site-pack",
+        name: "近期飙升包",
+        version: "1.0.0",
+        payload: { sites: [{ url: "https://rising-trend.example.com", title: "R" }] },
+      }),
+      status: "published",
+    });
+    // 老插件 5 个安装全部回拨到 30 天前；飙升包 2 个安装在今天
+    for (let i = 0; i < 5; i++) await repo.installPlugin(old.slug, `old-user-${i}`);
+    await repo.run("UPDATE plugin_installs SET installed_at = ? WHERE plugin_id = ?", [
+      Date.now() - 30 * 86400000,
+      old.id,
+    ]);
+    await repo.installPlugin(rising.slug, "rising-user-1");
+    await repo.installPlugin(rising.slug, "rising-user-2");
+
+    const list = await repo.listPlugins({ sort: "trending", limit: 50 });
+    const risingIdx = list.items.findIndex((item) => item.slug === rising.slug);
+    const oldIdx = list.items.findIndex((item) => item.slug === old.slug);
+    expect(risingIdx).toBeGreaterThanOrEqual(0);
+    expect(oldIdx).toBeGreaterThanOrEqual(0);
+    expect(risingIdx).toBeLessThan(oldIdx);
   });
 
   // 注意：本用例必须放在 trending 排序用例之后——两者共享同一库，trending 取
@@ -826,6 +877,27 @@ describe("星标 / 举报 / 安装状态", () => {
     await repo.installPlugin(published.slug, "published-reviewer");
     const { review: ok } = await repo.createPluginReview(published.slug, "published-reviewer", { rating: 5, content: "好" });
     expect(ok.rating).toBe(5);
+  });
+
+  it("L5：下架插件不得重新启用恢复运行效果，停用仍允许", async () => {
+    const p = await repo.createPlugin({
+      manifest: manifestOf({
+        manifestVersion: 1,
+        kind: "search-pack",
+        name: "下架启用包",
+        version: "1.0.0",
+        payload: { engines: [{ id: "e1", name: "E", prefix: "!e", searchUrl: "https://e.example/?q={q}" }] },
+      }),
+      status: "published",
+    });
+    await repo.installPlugin(p.slug, "l5-user");
+    await repo.disablePluginInstall(p.slug, "l5-user");
+    await repo.reviewPlugin(p.slug, "delist", "测试下架", { actor: "admin" });
+    expect((await repo.getPluginBySlug(p.slug))?.status).toBe("delisted");
+    await expect(repo.enablePluginInstall(p.slug, "l5-user")).rejects.toThrow("未上架");
+    // 停用（关掉运行效果）对下架插件仍应允许且幂等
+    const disabled = await repo.disablePluginInstall(p.slug, "l5-user");
+    expect(disabled.install.disabledAt).not.toBeNull();
   });
 });
 

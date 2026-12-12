@@ -4,11 +4,11 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { safeHref } from '@/lib/safe-url'
+import { safeHref, safeSrc } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
   type NavigationItem,
@@ -120,6 +120,7 @@ const VideoBilingualTtsDialog = dynamic(() => import('@/components/video-bilingu
 const VideoCaptionImportDialog = dynamic(() => import('@/components/video-caption-import-dialog').then(m => m.VideoCaptionImportDialog), { ssr: false })
 // 播放器只在 bilibili 分支挂载、字幕只在有转写稿时挂载：这两块移出首屏图
 const VideoBilibiliHdPlayer = dynamic(() => import('@/components/video-bilibili-hd-player').then(m => m.VideoBilibiliHdPlayer), { ssr: false })
+const YoutubeEmbedPlayer = dynamic(() => import('@/components/youtube-embed-player').then(m => m.YoutubeEmbedPlayer), { ssr: false })
 const VideoKaraokeSubtitles = dynamic(() => import('@/components/video-karaoke-subtitles').then(m => m.VideoKaraokeSubtitles), { ssr: false })
 
 interface VideoPlayerPageProps {
@@ -194,6 +195,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null)
     const [inWatchLater, setInWatchLater] = useState(false)
     const [currentTimeSec, setCurrentTimeSec] = useState<number>(0)
+    const currentTimeSecRef = useRef(0)
+    useEffect(() => { currentTimeSecRef.current = currentTimeSec }, [currentTimeSec])
     const [chapterSeekSec, setChapterSeekSec] = useState<number | null>(null)
     /** 分享海报 / 章节直达链路带进来的 ?t= 跳转秒数：初次选片时一次性交给 chapterSeekSec，之后清零 */
     const pendingSeekSecRef = useRef<number | null>(null)
@@ -232,12 +235,30 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         return tracker.getMetrics()
     })
 
+    // QoE 观看时长按真实播放进度差累计：暂停/切后台/进度未推进时不编造观看时长
+    const qoeLastTimeRef = useRef(0)
+    const qoeRateRef = useRef(1)
     useEffect(() => {
         if (!selectedVideo) return
         const tracker = createQoETracker(selectedVideo.id, activeMirror?.id || 'mirror-primary')
+        // 切视频后以当前进度为基线：旧视频位置不计入新视频（防一次性多计）
+        qoeLastTimeRef.current = currentTimeSecRef.current
+        qoeRateRef.current = mp4VideoRef.current?.playbackRate ?? biliPlayerRef.current?.getRate() ?? 1
+        let lastWallMs = Date.now()
         setQoEMetrics(tracker.getMetrics())
         const timer = setInterval(() => {
-            tracker.recordPlaybackTick(2000)
+            const nowSec = currentTimeSecRef.current
+            const wallMs = Date.now()
+            const deltaMs = Math.round((nowSec - qoeLastTimeRef.current) * 1000)
+            // 墙钟上限按真实倍速动态折算（倍速+0.5 抖动余量）；原生控件改速不走语音
+            // setRate，tick 时直接读播放器真实倍速（直链/Bili），无播放器时回退语音记录值
+            const effectiveRate = mp4VideoRef.current?.playbackRate ?? biliPlayerRef.current?.getRate() ?? qoeRateRef.current
+            const capMs = Math.max(0, wallMs - lastWallMs) * (effectiveRate + 0.5) + 500
+            if (typeof document === 'undefined' || !document.hidden) {
+                if (deltaMs > 0 && deltaMs <= capMs) tracker.recordPlaybackTick(deltaMs)
+            }
+            lastWallMs = wallMs
+            qoeLastTimeRef.current = nowSec
             setQoEMetrics(tracker.getMetrics())
         }, 3000)
         return () => clearInterval(timer)
@@ -397,7 +418,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 ...selectedVideo.videoConfig,
                 type: platform,
                 videoId: sourceId,
-            }) || (platform === 'custom' ? safeHref(sourceId || selectedVideo.href) : undefined)
+            // custom 只认真实 http(s) 地址作嵌入源：裸 id 经 safeHref 会变成 '#'
+            // 真值并渲染空白 iframe；safeSrc 不安全时返回 undefined → 落原站回退卡。
+            }) || (platform === 'custom' ? safeSrc(sourceId || selectedVideo.href) : undefined)
         const isMp4Direct = !!embedUrl && /\.(mp4|webm|ogg)(\?.*)?$/i.test(embedUrl)
         return { platform, sourceId, embedUrl, isMp4Direct }
     }, [selectedVideo, activeMirror])
@@ -542,7 +565,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         if (!snapshot || snapshot.video.id !== video.id) return
         const duration = Number.isFinite(durationSec) && durationSec > 0
             ? Math.floor(durationSec)
-            : (video.videoConfig?.durationSec || 600)
+            : (video.videoConfig?.durationSec ?? 0)
         snapshot.sec = sec
         snapshot.durationSec = duration
         snapshot.hasPlayhead = true
@@ -583,7 +606,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         playbackSnapshotRef.current = {
             video: selectedVideo,
             sec: resumeSec,
-            durationSec: selectedVideo.videoConfig?.durationSec || 600,
+            durationSec: selectedVideo.videoConfig?.durationSec ?? 0,
             platform: resolvePlaybackPlatform(selectedVideo),
             hasPlayhead: false,
         }
@@ -675,10 +698,15 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             },
             setRate: (rate: number) => {
                 if (kind === 'iframe') return noControl
-                if (isBili) return biliPlayerRef.current?.setRate(rate) ?? noMedia
+                if (isBili) {
+                    const result = biliPlayerRef.current?.setRate(rate) ?? noMedia
+                    if (result.ok) qoeRateRef.current = Math.min(2, Math.max(0.5, rate))
+                    return result
+                }
                 const el = directVideo()
                 if (!el) return noMedia
                 el.playbackRate = Math.min(2, Math.max(0.5, rate))
+                qoeRateRef.current = el.playbackRate
                 return { ok: true }
             },
             setVolume: (volume01: number) => {
@@ -792,7 +820,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 videoId: selectedVideo.id,
                 title: selectedVideo.title,
                 description: selectedVideo.description,
-                durationSec: selectedVideo.videoConfig.durationSec || 600,
+                durationSec: selectedVideo.videoConfig.durationSec,
             }).then(summary => {
                 setAiSummary(summary)
                 if (summary?.chapters) {
@@ -1097,22 +1125,16 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         }
 
         if (platform === 'youtube') {
-            let src = `https://www.youtube.com/embed/${sourceId}?autoplay=1`
-            if (chapterSeekSec !== null && chapterSeekSec > 0) {
-                src += `&start=${chapterSeekSec}`
-            }
+            // M7：走 IFrame API 播放器，禁嵌/不存在由 onError 如实兜底，
+            // 不再用无错误检测的裸 iframe。
             return (
-                <div className="w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl relative">
-                    <iframe
-                        key={`${selectedVideo.id}-${activeMirror?.id || 'primary'}-${chapterSeekSec || 0}`}
-                        className="w-full h-full"
-                        src={src}
-                        title={selectedVideo.title}
-                        frameBorder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                    ></iframe>
-                </div>
+                <YoutubeEmbedPlayer
+                    key={`${selectedVideo.id}-${activeMirror?.id || 'primary'}-${chapterSeekSec || 0}`}
+                    videoId={sourceId}
+                    title={selectedVideo.title}
+                    startSec={chapterSeekSec}
+                    watchUrl={`https://www.youtube.com/watch?v=${encodeURIComponent(sourceId)}`}
+                />
             )
         }
 
@@ -1154,7 +1176,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             )
         }
 
-        const platformMeta = VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+        const platformMeta = lookupVideoPlatform(platform)
         return (
             <div className="w-full aspect-video bg-slate-950 rounded-xl overflow-hidden shadow-2xl flex flex-col items-center justify-center p-6 text-center space-y-3 border border-border/50">
                 <PlayCircle className="w-12 h-12 text-primary/70" />
@@ -1437,6 +1459,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                 发送
                             </Button>
                         </form>
+                        <p className="px-1 text-[11px] text-muted-foreground">
+                            弹幕仅保存在本机浏览器，不会同步到服务器，其他观众看不到。
+                        </p>
 
                         {/* 嵌入式演练沙箱 */}
                         {showSandbox && (
@@ -1466,9 +1491,11 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                             "px-2 py-0.5 font-medium rounded",
                                             selectedVideo.videoConfig.type === 'bilibili'
                                                 ? "bg-pink-500/10 text-pink-500"
-                                                : "bg-red-500/10 text-red-500"
+                                                : selectedVideo.videoConfig.type === 'youtube'
+                                                    ? "bg-red-500/10 text-red-500"
+                                                    : "bg-slate-500/10 text-slate-400"
                                         )}>
-                                            {selectedVideo.videoConfig.type === 'bilibili' ? 'Bilibili' : 'YouTube'}
+                                            {VIDEO_PLATFORM_REGISTRY[selectedVideo.videoConfig.type]?.shortName ?? selectedVideo.videoConfig.type}
                                         </span>
                                         {selectedVideo.videoConfig.subCategoryTitle && (
                                             <span className="px-2 py-0.5 font-medium rounded bg-primary/10 text-primary">
@@ -1724,12 +1751,13 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 conceptAvailable={hasRealChapters}
             />
 
-            {/* 离线缓存管理弹窗 */}
+            {/* 离线清单弹窗（M3 统一存储） */}
             <VideoOfflineManager
                 open={showOfflineDialog}
                 onOpenChange={setShowOfflineDialog}
                 currentVideoId={selectedVideo?.id}
                 currentVideoTitle={selectedVideo?.title}
+                currentVideo={selectedVideo ?? undefined}
             />
 
             {/* Git 工程与 Gist 导出弹窗 */}
@@ -1755,7 +1783,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 open={showClipMakerDialog}
                 onOpenChange={setShowClipMakerDialog}
                 videoTitle={selectedVideo?.title || '技术实战视频'}
-                durationSec={selectedVideo?.videoConfig?.durationSec || 600}
+                durationSec={selectedVideo?.videoConfig?.durationSec}
                 currentSec={chapterSeekSec || 0}
                 transcripts={transcriptList}
             />

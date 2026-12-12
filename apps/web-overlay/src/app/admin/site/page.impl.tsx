@@ -281,7 +281,7 @@ export default function SiteSettings() {
 
   const buildPatch = (name: string): SiteSettingsPatch => {
     const values = form.getValues()
-    const spec = TAB_PATCH_FIELDS[name] ?? {}
+    const spec = (Object.hasOwn(TAB_PATCH_FIELDS, name) ? TAB_PATCH_FIELDS[name] : undefined) ?? {}
     const patch: SiteSettingsPatch = {}
     for (const [section, keys] of Object.entries(spec)) {
       const src = (values as Record<string, Record<string, unknown>>)[section] ?? {}
@@ -322,7 +322,7 @@ export default function SiteSettings() {
   // 校验并保存当前分组的设置，失败时在分组顶部提示、字段下标红
   const submitTab = async (name: string) => {
     setBanner(null)
-    const fields = TAB_FIELDS[name] ?? []
+    const fields = (Object.hasOwn(TAB_FIELDS, name) ? TAB_FIELDS[name] : undefined) ?? []
     const ok = await form.trigger(fields as never, { shouldFocus: false })
     if (!ok) {
       const count = fields.reduce(
@@ -955,7 +955,7 @@ export default function SiteSettings() {
                       <div className="space-y-2">
                         {(watchedValues.home?.order ?? [...HOME_SECTION_KEYS]).map((key, idx, arr) => (
                           <div key={key} className="flex items-center gap-2">
-                            <span className="text-sm">{idx + 1}. {HOME_SECTION_LABELS[key as HomeSectionKey]}</span>
+                            <span className="text-sm">{idx + 1}. {(Object.hasOwn(HOME_SECTION_LABELS, key) ? HOME_SECTION_LABELS[key as HomeSectionKey] : undefined) ?? key}</span>
                             <Button
                               type="button"
                               variant="outline"

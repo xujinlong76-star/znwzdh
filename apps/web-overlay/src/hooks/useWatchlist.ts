@@ -186,13 +186,18 @@ function getWatchlistServerSnapshot(): WatchlistSnapshot {
 export function useWatchlist(): WatchlistApi {
   const snap = useSyncExternalStore(subscribeWatchlist, getWatchlistSnapshot, getWatchlistServerSnapshot)
   const { items, blocked: storageBlocked } = snap
-  // 首渲 ready 恒为 false：布局先水合时 watchlistInitialized 可能已被翻成 true，
-  // 若直接用它作初值，空态分支会在水合渲染里凭空出现。水合完成后才允许为 true
-  //（SPA 内再次挂载时水合早已完成，可直接为 true，不必等一轮定时器）。
-  const [ready, setReady] = useState(() => watchlistInitialized && watchlistHydrated)
+  // 首渲 ready 恒为 false（根治水合不一致）：晚水合的懒加载子树挂载时
+  // 全局标志可能已被布局实例翻成 true，若拿它作初值，该子树的水合渲染
+  // 就与 SSR 不一致（/drama 角标实测）。初值恒 false，effect 里再翻：
+  // 全局已 hydrated 时 effect 本身已在该子树水合之后执行，可直接翻 true，
+  // 不必等定时器；各消费者的 mounted 门保留作防御。
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     let cancelled = false
+    if (watchlistInitialized && watchlistHydrated) {
+      setReady(true)
+    }
     // 水合完成后再读 localStorage：effect 本身在水合中途就会执行，直接翻快照
     // 会触发同步重渲染并撞上未水合节点（Hydration failed）。setTimeout 0 把
     // 翻转推迟到水合结束后的普通重渲染里；卸载后取消，避免幽灵写入。

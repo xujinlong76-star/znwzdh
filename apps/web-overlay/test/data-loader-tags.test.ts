@@ -59,6 +59,6 @@ describe("processNavigationSubItem：tags 放行", () => {
       enabled: true,
       videoConfig: { type: "toutube", videoId: "v2" },
     });
-    expect(fallback.videoConfig?.type).toBe("bilibili");
+    expect(fallback.videoConfig?.type).toBe("custom");
   });
 });

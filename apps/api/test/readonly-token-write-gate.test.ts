@@ -125,7 +125,7 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "/api/vault/sync", // handler 内守卫
     "/api/profile", // handler 内守卫
     "/api/search-history", // handler 内守卫
-    "/api/public-pages", // handler 内 favorites 域守卫
+    "/api/public-pages", // handler 内 write 域守卫（C2-F7：favorites 档不再可写公开页）
   ];
   const HANDLER_GUARDED_EXACT = new Set([
     "POST /api/scenes/submissions", // handler 内守卫
@@ -162,7 +162,6 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "POST /api/plugins/check-urls",
     "POST /api/plugins/diff",
     "POST /api/sites/:id/visual",
-    "POST /api/sites/:id/video-demo",
     "POST /api/sites/:id/price/scrape", // 只抓取回候选，绝不自动写库
     // AI 用量面：身份+配额治理，写的是用量/缓存而非用户域数据
     "POST /api/ai/chat",

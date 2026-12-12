@@ -22,6 +22,8 @@ export interface BatchSiteItem {
   href: string
   description?: string
   icon?: string
+  /** 所属一级类目 id（速览坞兜底补位按类目轮转用，A16） */
+  groupKey?: string
 }
 
 export interface BatchCategoryHolder {
@@ -39,7 +41,7 @@ export function batchSetPinnedSitesInCategory(
   siteIds: string[],
   action: 'pin' | 'unpin' | 'toggle'
 ): Record<string, string[]> {
-  const currentPinned = [...(pinnedMap[categoryId] || [])]
+  const currentPinned = [...(Array.isArray(pinnedMap[categoryId]) ? pinnedMap[categoryId] : [])]
   const targetIds = Array.from(new Set(siteIds.filter(Boolean)))
 
   let nextPinned: string[]

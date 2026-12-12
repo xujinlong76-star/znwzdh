@@ -129,6 +129,13 @@ interface FavoriteIdsReadResult {
 }
 
 /** 收藏条目 → 站点 id：字符串本身，或 `{ siteId | id }` 对象（与旧解析形状一致）。 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function favoriteItemToId(item: unknown): string | null {
   if (typeof item === 'string') return item.length > 0 ? item : null
   if (item && typeof item === 'object') {
@@ -557,7 +564,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
       if (!mode) {
         delete current[categoryId]
       } else {
-        current[categoryId] = mode
+        setOwnRecordValue(current, categoryId, mode)
       }
       return { ...prev, categoryDensityOverrides: current, updatedAt: Date.now() }
     })
@@ -1124,7 +1131,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
     if (!containerId || orderedSiteIds.length === 0) return
     persistConfig((prev) => {
       const prevOrderMap = prev.siteOrderByCategory || {}
-      const current = prevOrderMap[containerId] || []
+      const current = Array.isArray(prevOrderMap[containerId]) ? prevOrderMap[containerId] : []
       if (current.length === orderedSiteIds.length && current.every((id, i) => id === orderedSiteIds[i])) {
         return prev
       }
@@ -1188,18 +1195,19 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
         // 渲染窗口只是视图切片：持久化顺序必须以全量为准。传入的 displayedIds
         // 可能只是折叠窗口（1.2/3.3 实测：7 站子组只剩窗口 4 项），直接写回会
         // 把窗口外的站点永久挤出顺序表；先与已存全量顺序合并后再写回。
+        const storedOrder = (cid: string) => (Array.isArray(prevOrderMap[cid]) ? prevOrderMap[cid] : [])
         const fullSourceOrder = mergeSiteOrderWithStored(
-          prevOrderMap[sourceContainerId] ?? [],
-          sourceDisplayedIds ?? prevOrderMap[sourceContainerId] ?? [],
+          storedOrder(sourceContainerId),
+          sourceDisplayedIds ?? storedOrder(sourceContainerId),
         )
         const fullTargetOrder = mergeSiteOrderWithStored(
-          prevOrderMap[targetContainerId] ?? [],
-          targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? [],
+          storedOrder(targetContainerId),
+          targetDisplayedIds ?? storedOrder(targetContainerId),
         )
 
         // 从源容器排序列表中移除被拖走的卡片
         if (sourceContainerId && fullSourceOrder.length > 0) {
-          nextOrderMap[sourceContainerId] = fullSourceOrder.filter((id) => id !== siteId)
+          setOwnRecordValue(nextOrderMap, sourceContainerId, fullSourceOrder.filter((id) => id !== siteId))
         }
 
         // 在目标容器的精确索引位置插入该卡片：targetIndex 指向传入列表里的落点卡，
@@ -1213,7 +1221,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
             : Math.max(0, Math.min(targetIndex, baseTargetOrder.length))
         const nextTargetOrder = [...baseTargetOrder]
         nextTargetOrder.splice(clampedIndex, 0, siteId)
-        nextOrderMap[targetContainerId] = nextTargetOrder
+        setOwnRecordValue(nextOrderMap, targetContainerId, nextTargetOrder)
 
         return {
           ...prev,
@@ -1604,7 +1612,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           const nextV2 = reorderBlockItemNodesInLayout(baseV2, containerId, orderedNodeIds, displayedSiteIds)
           if (!nextV2) return prev
           changed = true
-          const nextSiteOrder = nextV2.blockOverrides[containerId]?.siteOrder
+          const nextSiteOrder = Object.hasOwn(nextV2.blockOverrides, containerId) ? nextV2.blockOverrides[containerId]?.siteOrder : undefined
           return {
             ...prev,
             siteOrderByCategory: nextSiteOrder
@@ -1642,9 +1650,9 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           outcome = { folderId: merged.folderId, created: merged.created }
           const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
           const nextTargetSiteOrder = merged.layout.blockOverrides[params.targetContainerId]?.siteOrder
-          if (nextTargetSiteOrder) nextOrderMap[params.targetContainerId] = nextTargetSiteOrder
+          if (nextTargetSiteOrder) setOwnRecordValue(nextOrderMap, params.targetContainerId, nextTargetSiteOrder)
           const nextSourceSiteOrder = merged.layout.blockOverrides[params.sourceContainerId]?.siteOrder
-          if (nextSourceSiteOrder) nextOrderMap[params.sourceContainerId] = nextSourceSiteOrder
+          if (nextSourceSiteOrder) setOwnRecordValue(nextOrderMap, params.sourceContainerId, nextSourceSiteOrder)
 
           const nextOverrides =
             params.targetCategoryId && params.sourceContainerId !== params.targetContainerId
@@ -1687,12 +1695,12 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           for (const sid of params.siteIds) {
             const info = params.sourceContainerMap.get(sid)
             if (info && info.containerId !== params.targetContainerId) {
-              nextCategoryOverrides[sid] = params.targetCategoryId
+              setOwnRecordValue(nextCategoryOverrides, sid, params.targetCategoryId)
             }
           }
           const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
           for (const [cid, ov] of Object.entries(packed.layout.blockOverrides)) {
-            if (ov.siteOrder) nextOrderMap[cid] = ov.siteOrder
+            if (ov.siteOrder) setOwnRecordValue(nextOrderMap, cid, ov.siteOrder)
           }
           return {
             ...prev,
@@ -1747,7 +1755,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           const extracted = extractSiteFromFolderInLayout(baseV2, containerId, folderId, siteId)
           if (!extracted) return prev
           out = { dissolved: extracted.dissolved }
-          const nextSiteOrder = extracted.layout.blockOverrides[containerId]?.siteOrder
+          const nextSiteOrder = Object.hasOwn(extracted.layout.blockOverrides, containerId) ? extracted.layout.blockOverrides[containerId]?.siteOrder : undefined
           return {
             ...prev,
             siteOrderByCategory: nextSiteOrder
@@ -1838,11 +1846,11 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           changed = true
           const nextCategoryOverrides = { ...prev.siteCategoryOverrides }
           for (const sid of params.siteIds) {
-            nextCategoryOverrides[sid] = params.targetCategoryId
+            setOwnRecordValue(nextCategoryOverrides, sid, params.targetCategoryId)
           }
           const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
           for (const [cid, ov] of Object.entries(nextV2.blockOverrides)) {
-            if (ov.siteOrder) nextOrderMap[cid] = ov.siteOrder
+            if (ov.siteOrder) setOwnRecordValue(nextOrderMap, cid, ov.siteOrder)
           }
           return {
             ...prev,

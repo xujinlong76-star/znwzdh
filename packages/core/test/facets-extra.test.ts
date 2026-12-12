@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONTROLLED_FACETS,
+  FACET_MISSING_VALUE,
   getFacetDefinition,
   getFacetOptionLabel,
   normalizeFacets,
@@ -55,6 +56,11 @@ describe("getFacetOptionLabel", () => {
     expect(getFacetOptionLabel("nope", "free")).toBe("free");
     expect(getFacetOptionLabel("pricing", "mystery")).toBe("mystery");
   });
+
+  it("A-13：未标注哨兵在任意分面都显示为「未标注」", () => {
+    expect(getFacetOptionLabel("platform", FACET_MISSING_VALUE)).toBe("未标注");
+    expect(getFacetOptionLabel("pricing", "unknown")).toBe("未标注");
+  });
 });
 
 describe("normalizeFacets", () => {
@@ -74,11 +80,52 @@ describe("normalizeFacets", () => {
     expect(normalizeFacets([])).toEqual({});
   });
 
+  it("A-13：写入归一化剥离未标注哨兵（缺失由无行表达，不落库）", () => {
+    expect(
+      normalizeFacets({
+        pricing: [FACET_MISSING_VALUE, "free"],
+        platform: [FACET_MISSING_VALUE],
+        scene: ["unknown"],
+      }),
+    ).toEqual({ pricing: ["free"], scene: ["unknown"] });
+  });
+
   it("fallbackWorkspaces：scene 未传入时注入，已传入时不覆盖", () => {
     expect(normalizeFacets({}, ["Dev", " Design ", "dev", ""])).toEqual({ scene: ["dev", "design"] });
     expect(normalizeFacets({ scene: ["ai"] }, ["dev"])).toEqual({ scene: ["ai"] });
     expect(normalizeFacets({}, [])).toEqual({});
     expect(normalizeFacets({}, ["  ", ""])).toEqual({});
     expect(normalizeFacets({ pricing: ["free"] }, null)).toEqual({ pricing: ["free"] });
+  });
+});
+
+describe("分面推导（A15 强信号）", () => {
+  it("language：中文站名/.cn/中文标签 → zh，弱信号不猜", async () => {
+    const { deriveLanguageFacets } = await import("../src/facets.ts");
+    expect(deriveLanguageFacets({ url: "https://example.com", title: "山羊胡导航" })).toEqual(["zh"]);
+    expect(deriveLanguageFacets({ url: "https://tool.example.cn", title: "Tool" })).toEqual(["zh"]);
+    expect(deriveLanguageFacets({ url: "https://example.com", title: "Tool", tags: ["汉化"] })).toEqual(["zh"]);
+    expect(deriveLanguageFacets({ url: "https://example.com", title: "Tool", tags: ["English"] })).toEqual(["en"]);
+    expect(deriveLanguageFacets({ url: "https://example.com", title: "Tool", tags: ["多语言", "中文"] })).toEqual(["zh", "multilingual"]);
+    // 英文站名 + 无标签：不猜 en（界面语言无证据）
+    expect(deriveLanguageFacets({ url: "https://example.com", title: "Tool" })).toEqual([]);
+  });
+
+  it("form：只认标签明示，开源/在线弱信号不作数", async () => {
+    const { deriveFormFacets } = await import("../src/facets.ts");
+    expect(deriveFormFacets({ url: "https://x.dev", tags: ["CLI"] })).toEqual(["cli"]);
+    expect(deriveFormFacets({ url: "https://x.dev", tags: ["API", "自托管"] })).toEqual(["api", "self_hosted"]);
+    expect(deriveFormFacets({ url: "https://x.dev", tags: ["开源", "在线"] })).toEqual([]);
+    expect(deriveFormFacets({ url: "https://x.dev" })).toEqual([]);
+  });
+
+  it("scene：按一级类目 slug 映射，无对应场景留空", async () => {
+    const { deriveSceneFacet } = await import("../src/facets.ts");
+    expect(deriveSceneFacet("ai-tools")).toEqual(["ai"]);
+    expect(deriveSceneFacet("backend-cloud")).toEqual(["ops"]);
+    expect(deriveSceneFacet("frontend-development")).toEqual(["dev"]);
+    expect(deriveSceneFacet("learning-growth")).toEqual([]);
+    expect(deriveSceneFacet("constructor")).toEqual([]);
+    expect(deriveSceneFacet(null)).toEqual([]);
   });
 });

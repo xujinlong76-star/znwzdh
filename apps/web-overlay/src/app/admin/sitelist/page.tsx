@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { loadNavigationTree, saveNavigationTree } from '@/lib/navigation-client'
 import { safeHref } from '@/lib/safe-url'
 import {
   buildSiteCategoryIndex, buildSiteHaystacks, filterSitesByIndex, siteCategoryInfo, type SiteCategoryLike
@@ -59,6 +60,8 @@ export default function SiteListPage() {
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false)
   const lastFetchedAddUrl = useRef<string>('')
   const lastFetchedEditUrl = useRef<string>('')
+  // 整包写乐观并发版本：load 时捕获，save 时回传（D-02）
+  const navVersionRef = useRef<number | null>(null)
   const [newSite, setNewSite] = useState({
     name: '',
     url: '',
@@ -124,9 +127,10 @@ export default function SiteListPage() {
   const fetchSites = async () => {
     if (!isInitialLoading) setIsLoading(true);
     try {
-      const response = await fetch('/api/navigation');
-      if (!response.ok) throw new Error('Failed to fetch');
-      const data = await response.json();
+      const loaded = await loadNavigationTree();
+      navVersionRef.current = loaded.version;
+      // 本页 Category 是导航项的本地投影类型，与 NavigationData 同构
+      const data = loaded.data as unknown as { navigationItems: Category[] };
 
       // Store navigation data for category selection
       setNavigationData(data.navigationItems);
@@ -241,6 +245,20 @@ export default function SiteListPage() {
     [sites, searchQuery, categoryFilter, subCategoryFilter, categoryIndex, siteHaystacks]
   )
 
+  // A5：全量渲染数千行会把页面卡死（实测 60s+ 转圈）。渲染只挂当前页，
+  // 筛选/全选语义仍按 filteredSites 全集，分页只影响 DOM 行数。
+  const SITELIST_PAGE_SIZE = 100
+  const [sitelistPage, setSitelistPage] = useState(1)
+  const sitelistPageCount = Math.max(1, Math.ceil(filteredSites.length / SITELIST_PAGE_SIZE))
+  const sitelistPageClamped = Math.min(sitelistPage, sitelistPageCount)
+  const pagedSites = useMemo(
+    () => filteredSites.slice((sitelistPageClamped - 1) * SITELIST_PAGE_SIZE, sitelistPageClamped * SITELIST_PAGE_SIZE),
+    [filteredSites, sitelistPageClamped],
+  )
+  useEffect(() => {
+    setSitelistPage(1)
+  }, [searchQuery, categoryFilter, subCategoryFilter])
+
   // 键盘快捷键支持
   useEffect(() => {
     // 列表键盘操作：Delete 打开删除确认、Esc 取消选择、Ctrl+A 全选
@@ -347,17 +365,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -404,13 +412,7 @@ export default function SiteListPage() {
         })
       }
 
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ navigationItems: updated }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updated }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -490,17 +492,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -645,26 +637,19 @@ export default function SiteListPage() {
           updatedNavigationData[targetLocation.categoryIndex].items.push(updatedItem)
         }
       } else {
-        // Update in place (same location)
-        if (currentLocation.subCategoryIndex !== undefined) {
-          updatedNavigationData[currentLocation.categoryIndex].subCategories![currentLocation.subCategoryIndex].items[currentLocation.itemIndex] = updatedItem
-        } else {
-          updatedNavigationData[currentLocation.categoryIndex].items![currentLocation.itemIndex] = updatedItem
+        // Update in place (same location)：splice 替换并显式验界，
+        // 下标来自 findIndex，越界时如实报错而不是写出稀疏数组
+        const itemsRef = currentLocation.subCategoryIndex !== undefined
+          ? updatedNavigationData[currentLocation.categoryIndex].subCategories![currentLocation.subCategoryIndex].items
+          : updatedNavigationData[currentLocation.categoryIndex].items!
+        if (currentLocation.itemIndex < 0 || currentLocation.itemIndex >= itemsRef.length) {
+          throw new Error('Could not find current or target location')
         }
+        itemsRef.splice(currentLocation.itemIndex, 1, updatedItem)
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -791,17 +776,7 @@ export default function SiteListPage() {
       }
 
       // Save to API
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          navigationItems: updatedNavigationData
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updatedNavigationData }, navVersionRef.current)
 
       toast({
         title: "成功",
@@ -1332,7 +1307,7 @@ export default function SiteListPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredSites.map((site) => (
+                  {pagedSites.map((site) => (
                     <TableRow key={site.id}>
                       <TableCell>
                         <Checkbox
@@ -1407,6 +1382,7 @@ export default function SiteListPage() {
             </div>
           </div>
         ) : filteredSites.length > 0 ? (
+          <>
           <div className="min-h-[50vh] rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
             <Table>
               <TableHeader>
@@ -1431,7 +1407,7 @@ export default function SiteListPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSites.map((site) => (
+                {pagedSites.map((site) => (
                   <TableRow key={site.id}>
                     <TableCell>
                       <Checkbox
@@ -1504,6 +1480,22 @@ export default function SiteListPage() {
               </TableBody>
             </Table>
           </div>
+          {sitelistPageCount > 1 && (
+            <div className="flex items-center justify-between gap-3 pt-3">
+              <span className="text-sm text-muted-foreground">
+                第 {sitelistPageClamped} / {sitelistPageCount} 页 · 每页 {SITELIST_PAGE_SIZE} 条 · 共 {filteredSites.length} 条
+              </span>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" disabled={sitelistPageClamped <= 1} onClick={() => setSitelistPage(sitelistPageClamped - 1)}>
+                  上一页
+                </Button>
+                <Button variant="outline" size="sm" disabled={sitelistPageClamped >= sitelistPageCount} onClick={() => setSitelistPage(sitelistPageClamped + 1)}>
+                  下一页
+                </Button>
+              </div>
+            </div>
+          )}
+          </>
         ) : degradeNotice && sites.length === 0 ? (
           <div
             role="status"

@@ -64,7 +64,7 @@ const GRADE_META: Record<HubCandidateGrade, { label: string; tone: string; adopt
 
 /** 未探活的候选（例如报告里自带的建议替换）不给假档位，也不冒充「已验证」 */
 function gradeMetaOf(alt: HubSiteAlternative) {
-  return alt.grade ? GRADE_META[alt.grade] : null
+  return alt.grade && Object.hasOwn(GRADE_META, alt.grade) ? GRADE_META[alt.grade] : null
 }
 
 /** 图标按档位分三类：通过 / 确认不可用 / 需要人看一眼（含没测准与被挡住） */
@@ -334,7 +334,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
             <div className="p-2.5 rounded-lg border border-border/50 bg-background/50">
               <div className="text-[10px] text-muted-foreground">全站健康度评分</div>
               <div className="text-base font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                {summary.healthScore}%
+                {summary.healthScore === null ? '—' : `${summary.healthScore}%`}
               </div>
             </div>
             <div className="p-2.5 rounded-lg border border-border/50 bg-background/50">
@@ -363,7 +363,21 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
               <span>正在拉取最新自治巡检报告...</span>
             </div>
-          ) : !summary || summary.issues.length === 0 ? (
+          ) : !summary ? (
+            <div className="py-16 text-center space-y-2">
+              <div className="text-sm font-medium text-foreground">巡检报告尚未加载</div>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                报告拉取失败或尚未返回，无法判断站点健康状况，请稍后重试。
+              </p>
+            </div>
+          ) : summary.totalSites === 0 ? (
+            <div className="py-16 text-center space-y-2">
+              <div className="text-sm font-medium text-foreground">暂无站点可巡检</div>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                当前没有收录站点，健康度无从计算。
+              </p>
+            </div>
+          ) : summary.issues.length === 0 ? (
             <div className="py-16 text-center space-y-2">
               <div className="inline-flex p-3 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                 <CheckCircle2 className="w-6 h-6" />
@@ -383,9 +397,21 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
               </div>
 
               {summary.issues.map((issue) => {
-                const currentAlts = aiAlternatives[issue.siteId] || issue.suggestedReplacements || []
+                const aiAlts = Object.hasOwn(aiAlternatives, issue.siteId) ? aiAlternatives[issue.siteId] : undefined
+                const currentAlts: HubSiteAlternative[] =
+                  aiAlts && aiAlts.length > 0
+                    ? aiAlts
+                    : (issue.suggestedReplacements ?? []).map((s) => ({
+                        title: s.title,
+                        url: s.url,
+                        reason: s.reason,
+                        // 报告自带探活档位结构化保留：dead/suspicious 不得渲染成可采纳的「未实测」
+                        grade:
+                          s.grade && Object.hasOwn(GRADE_META, s.grade) ? (s.grade as HubCandidateGrade) : undefined,
+                        gradeReason: s.probeReason,
+                      }))
                 // 与 currentAlts 同源：只有本轮实测过才有读数，报告自带的建议替换不配借用别轮的结论
-                const currentProbe = altProbes[issue.siteId]
+                const currentProbe = Object.hasOwn(altProbes, issue.siteId) ? altProbes[issue.siteId] : undefined
                 return (
                   <div
                     key={issue.siteId}
@@ -471,7 +497,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
                           <Sparkles className="w-3 h-3 text-purple-500" />
                           <span>候选平替方案：</span>
                         </div>
-                        {altNotices[issue.siteId] && (
+                        {Object.hasOwn(altNotices, issue.siteId) && altNotices[issue.siteId] && (
                           <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-400">
                             <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>{altNotices[issue.siteId]}</span>
@@ -541,7 +567,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
                                 <div className="flex items-center justify-between gap-2 pt-0.5">
                                   <span className="text-[10px] text-muted-foreground truncate">
                                     {alt.confidence
-                                      ? `可信度 ${alt.confidence.total}（可达性 ${alt.confidence.reachability} · 内容 ${alt.confidence.contentHealth} · 领域 ${alt.confidence.domainFit}）`
+                                      ? `启发式估算可信度 ${alt.confidence.total}（可达性 ${alt.confidence.reachability} · 内容 ${alt.confidence.contentHealth} · 领域 ${alt.confidence.domainFit}，按来源分档非实测）`
                                       : alt.source === 'catalog'
                                         ? '来源：站内同类目兜底'
                                         : alt.source === 'ai'

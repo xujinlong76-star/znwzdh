@@ -141,7 +141,7 @@ export function CollectionBoard({
               <span>精选专题</span>
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              由站长人工策划的主题合集，每个专题都给出挑选理由与上手顺序，持续更新。
+              由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，每个专题都给出挑选理由与上手顺序，持续更新。
             </p>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
@@ -298,7 +298,7 @@ export function CollectionBoard({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {filteredCols.map((c) => {
-            const meta = KIND_META[c.kind] ?? KIND_META.topic!
+            const meta = (Object.hasOwn(KIND_META, c.kind) ? KIND_META[c.kind] : undefined) ?? KIND_META.topic!
             const Icon = meta.icon
             return (
               <Link

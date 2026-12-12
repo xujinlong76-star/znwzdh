@@ -7,6 +7,7 @@
  * 是自动推导回填语义（只填空缺、绝不覆盖人工值）。
  */
 import { randomUUID } from "node:crypto";
+import { isFacetMissingSentinel } from "@navhub/core";
 import type { Repository } from "../repository.ts";
 import { slugify } from "./dialect.ts";
 
@@ -68,8 +69,10 @@ export async function setSiteFacets(
       const key = rawKey.trim().toLowerCase();
       if (!key) continue;
       const values = Array.isArray(rawVals)
-        ? rawVals.map((v) => String(v).trim().toLowerCase()).filter(Boolean)
-        : typeof rawVals === "string" && rawVals.trim()
+        ? rawVals
+            .map((v) => String(v).trim().toLowerCase())
+            .filter((v) => Boolean(v) && !isFacetMissingSentinel(v))
+        : typeof rawVals === "string" && rawVals.trim() && !isFacetMissingSentinel(rawVals)
           ? [rawVals.trim().toLowerCase()]
           : [];
       const deduped = [...new Set(values)];
@@ -100,7 +103,7 @@ export async function fillSiteFacetIfAbsent(
 ): Promise<void> {
   const key = facetKey.trim().toLowerCase();
   const val = facetValue.trim().toLowerCase();
-  if (!key || !val) return;
+  if (!key || !val || isFacetMissingSentinel(val)) return;
   await repo.run(
     `INSERT INTO site_facets (site_id, facet_key, facet_value)
      SELECT ?, ?, ? WHERE NOT EXISTS (
@@ -108,6 +111,29 @@ export async function fillSiteFacetIfAbsent(
      )`,
     [siteId, key, val, siteId, key],
   );
+}
+
+/** 多值版 fill-if-absent：分面键整体缺失时一次写入全部推导值，已有任一值则整键跳过（人工标注不被推导稀释）。 */
+export async function fillSiteFacetsIfAbsent(
+  repo: Repository,
+  siteId: string,
+  facetKey: string,
+  facetValues: string[],
+): Promise<number> {
+  const key = facetKey.trim().toLowerCase();
+  const values = [...new Set(facetValues.map((v) => v.trim().toLowerCase()).filter((v) => v && !isFacetMissingSentinel(v)))];
+  if (!key || values.length === 0) return 0;
+  return repo.withTransaction(async () => {
+    const existing = await repo.raw(
+      "SELECT facet_value FROM site_facets WHERE site_id = ? AND facet_key = ? LIMIT 1",
+      [siteId, key],
+    );
+    if (existing.length > 0) return 0;
+    for (const val of values) {
+      await repo.run("INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)", [siteId, key, val]);
+    }
+    return values.length;
+  });
 }
 
 // 取某站点的全部分面（facet_key → 取值列表）
@@ -120,6 +146,7 @@ export async function getSiteFacets(repo: Repository, siteId: string): Promise<R
   for (const r of rows as Array<{ facet_key: string; facet_value: string }>) {
     const k = String(r.facet_key);
     const v = String(r.facet_value);
+    if (isFacetMissingSentinel(v)) continue;
     if (!out[k]) out[k] = [];
     out[k].push(v);
   }

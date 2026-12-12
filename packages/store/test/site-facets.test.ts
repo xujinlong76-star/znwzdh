@@ -197,6 +197,84 @@ describe("Taxonomy Phase 2: 受控分面属性 (site_facets) 与正交检索", (
     expect(freemiumOpt!.count).toBeGreaterThan(0);
   });
 
+  it("A-13：未标注分面计数补齐总数，且可按未标注过滤", async () => {
+    const cat = await repo.createCategory({ title: "A13 未标注分面" });
+    const labeled = await repo.createSite({
+      url: "https://example.com/a13-labeled",
+      title: "A13 Labeled",
+      categoryId: cat.id,
+      facets: { pricing: ["free"], platform: ["web"] },
+    });
+    const explicitUnknown = await repo.createSite({
+      url: "https://example.com/a13-unknown",
+      title: "A13 Unknown",
+      categoryId: cat.id,
+      facets: { pricing: ["unknown"] },
+    });
+    const missing = await repo.createSite({
+      url: "https://example.com/a13-missing",
+      title: "A13 Missing",
+      categoryId: cat.id,
+    });
+
+    const summary = await repo.listFacetsSummary({ categoryId: cat.id });
+    const pricing = summary.find((f) => f.key === "pricing")!;
+    const platform = summary.find((f) => f.key === "platform")!;
+
+    // pricing 的显式 unknown 与无 pricing 行合并为同一个「未标注」桶，
+    // 不再同时展示 unknown/__missing 两个同义选项。
+    expect(pricing.options.find((o) => o.value === "unknown")).toBeUndefined();
+    expect(pricing.options.find((o) => o.value === "__missing")).toMatchObject({
+      label: "未标注",
+      count: 2,
+    });
+    expect(pricing.options.find((o) => o.value === "free")?.count).toBe(1);
+    expect(pricing.options.reduce((sum, o) => sum + o.count, 0)).toBe(3);
+
+    expect(platform.options.find((o) => o.value === "__missing")).toMatchObject({
+      label: "未标注",
+      count: 2,
+    });
+    expect(platform.options.find((o) => o.value === "web")?.count).toBe(1);
+    expect(pricing.multiselect).toBe(false);
+    expect(platform.multiselect).toBe(true);
+
+    const missingPricing = await repo.listSites({
+      categoryId: cat.id,
+      facets: { pricing: ["__missing"] },
+    });
+    expect(missingPricing.map((s) => s.id).sort()).toEqual(
+      [explicitUnknown.id, missing.id].sort(),
+    );
+
+    // 旧链接里的 pricing=unknown 与未标注哨兵同义：显式 unknown + 无行。
+    const legacyUnknown = await repo.listSites({
+      categoryId: cat.id,
+      facets: { pricing: ["unknown"] },
+    });
+    expect(legacyUnknown.map((s) => s.id).sort()).toEqual(
+      [explicitUnknown.id, missing.id].sort(),
+    );
+
+    // 同一分面键内仍是 OR：web 或未标注 = 本类目全部 3 站。
+    const webOrMissing = await repo.listSites({
+      categoryId: cat.id,
+      facets: { platform: ["web", "__missing"] },
+    });
+    expect(webOrMissing.map((s) => s.id).sort()).toEqual(
+      [labeled.id, explicitUnknown.id, missing.id].sort(),
+    );
+
+    const browse = await search.search({
+      q: "",
+      categoryId: cat.id,
+      facets: { pricing: ["__missing"] },
+    });
+    expect(browse.hits.map((h) => h.siteId).sort()).toEqual(
+      [explicitUnknown.id, missing.id].sort(),
+    );
+  });
+
   it("硬删除 purgeSite 级联物理清理 site_facets 关联记录", async () => {
     const cat = await repo.createCategory({ title: "临时测试" });
     const site = await repo.createSite({

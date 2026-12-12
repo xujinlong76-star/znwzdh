@@ -277,13 +277,13 @@ describe("/api/me 匿名合并绑定", () => {
     body: JSON.stringify({ anonId: "anon-9f8e7d6c-5b4a-3210-fedc-ba9876543210" }),
   });
 
-  it("没有匿名绑定 cookie 时拒绝代签任意 anonId", async () => {
+  it("没有匿名绑定 cookie 时成功无操作（不代签、不转发合并）", async () => {
     session = loggedInSession();
 
     const response = await meRoute.POST(mergeRequest(), { params: Promise.resolve({ path: ["merge"] }) });
 
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: "缺少匿名身份绑定，请先在当前浏览器生成匿名数据后再合并" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, merged: false, reason: "no_anon_binding" });
     expect(hubRequests).toHaveLength(0);
   });
 

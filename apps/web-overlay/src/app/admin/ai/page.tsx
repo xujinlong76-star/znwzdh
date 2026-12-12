@@ -357,7 +357,7 @@ export default function AdminAiPage() {
 
       <div className="rounded-xl border bg-card p-4 flex flex-wrap items-center gap-3 text-sm">
         <Badge variant="outline" className="gap-1">
-          生效来源：{SOURCE_LABEL[effective?.source ?? 'default'] ?? effective?.source}
+          生效来源：{(Object.hasOwn(SOURCE_LABEL, effective?.source ?? 'default') ? SOURCE_LABEL[effective?.source ?? 'default'] : undefined) ?? effective?.source}
         </Badge>
         <Badge variant={effective?.hasApiKey ? 'secondary' : 'destructive'} className="gap-1">
           {effective?.hasApiKey ? '密钥已配置' : '缺少密钥（AI 富化将降级为启发式）'}
@@ -569,7 +569,7 @@ export default function AdminAiPage() {
         <div className="grid gap-3 sm:grid-cols-2 text-xs">
           <div className="flex justify-between gap-4 border-b pb-2">
             <span className="text-muted-foreground">来源</span>
-            <span>{SOURCE_LABEL[config?.source ?? 'default'] ?? config?.source}</span>
+            <span>{(Object.hasOwn(SOURCE_LABEL, config?.source ?? 'default') ? SOURCE_LABEL[config?.source ?? 'default'] : undefined) ?? config?.source}</span>
           </div>
           <div className="flex justify-between gap-4 border-b pb-2">
             <span className="text-muted-foreground">启用</span>

@@ -8,6 +8,7 @@ import type { FastifyReply } from "fastify";
 import { clampFacetFilter, type FacetFilterResult } from "@navhub/core";
 import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
+import { isPubliclyVisibleSite } from "../storage.ts";
 
 /* ------------------------------------------------------------------ *
  * 宽松 JSON 解析 (Safe JSON Parse)
@@ -335,6 +336,23 @@ export function canSeeUnpublishedSites(
   if (auth.kind === "static") return true;
   if (auth.kind === "token") return (auth.scopes ?? []).includes("admin");
   return false;
+}
+
+/**
+ * 按 id/URL 直读站点时的统一可见性闸（fullscan-1211 C2-F4）：详情路由
+ * 早已用 findVisibleSite 挡 pending/archived，但 archive/facets/rank/
+ * favorites 等旁路用 getSite 直读，匿名按 URL 即可读到未发布站点并
+ * 触发抓取。所有按站点取数的公开路由统一走本判定：不可见一律按
+ * 不存在处理（404，不泄漏存在性）。
+ */
+export function siteVisibleToCaller(
+  ctx: AppContext,
+  req: { routeOptions?: { config?: { scope?: string } }; auth?: { kind?: string; scopes?: string[] } },
+  site: { enabled: boolean; status: string } | null | undefined,
+): boolean {
+  if (!site) return false;
+  if (isPubliclyVisibleSite(site)) return true;
+  return canSeeUnpublishedSites(ctx, req);
 }
 
 /**

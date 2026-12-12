@@ -8,7 +8,7 @@
  * 4. 协作式限时退出（run.shouldStop()）与顺延。
  */
 
-import { auditPageHealth, BOT_BLOCKED_ERROR_PREFIX, classifyCorporateTerminalRedirect, classifyProbeStatus } from "@navhub/core";
+import { auditPageHealth, BOT_BLOCKED_ERROR_PREFIX, classifyCorporateTerminalRedirect, classifyProbeStatus, classifyShutdownRedirect } from "@navhub/core";
 import type { DnsResolverLike } from "@navhub/ai";
 import type { AppContext } from "../../context.ts";
 import {
@@ -126,6 +126,8 @@ export interface HealthCheckOptions {
   patrolDns?: boolean;
   /** 注入的解析器（测试用；传入时优先于 patrolDns 创建的真实解析器）。 */
   dnsResolver?: DnsResolverLike;
+  /** 注入的系统回退解析器（测试用；专用解析器金丝雀失败时回退到它再过金丝雀）。 */
+  systemResolver?: DnsResolverLike;
 }
 
 /**
@@ -146,6 +148,7 @@ export async function handleHealthCheck(
   const {
     guardedFetch,
     createExternalDnsResolver,
+    createSystemDnsResolver,
     verifyPatrolDnsResolver,
     isDnsResolverFailure,
     isTlsHandshakeReset,
@@ -153,13 +156,22 @@ export async function handleHealthCheck(
   } = await import("@navhub/ai");
   // B 方案：巡检专用 DNS（8.8.8.8）+ 金丝雀自检。仅 JobRunner 传入
   // patrolDns/dnsResolver 时启用；不传时保持旧行为。
-  const patrolResolver =
+  let patrolResolver =
     options.dnsResolver ?? (options.patrolDns ? createExternalDnsResolver() : undefined);
   if (patrolResolver) {
     const canary = await verifyPatrolDnsResolver(patrolResolver);
     if (!canary.ok) {
-      // 金丝雀失败 = 解析器本身不可信：本轮直接失败告警，不探活、不标 broken。
-      throw new Error("健康巡检 DNS 金丝雀自检失败（" + canary.reason + "），本轮直接失败，不探活、不标 broken");
+      // 专用解析器不可达（如服务器网络拦截 8.8.8.8 UDP）时回退系统
+      // 解析器再过金丝雀：系统解析器在 fake-IP 环境会解析到受保护
+      // 网段、照样被金丝雀拦下；两路都不可信才整轮失败。
+      const systemResolver = options.systemResolver ?? createSystemDnsResolver();
+      const systemCanary = await verifyPatrolDnsResolver(systemResolver);
+      if (!systemCanary.ok) {
+        throw new Error(
+          "健康巡检 DNS 金丝雀自检失败（专用解析器：" + canary.reason + "；系统解析器：" + systemCanary.reason + "），本轮直接失败，不探活、不标 broken",
+        );
+      }
+      patrolResolver = systemResolver;
     }
   }
   const fetchOpts = patrolResolver
@@ -313,6 +325,16 @@ export async function handleHealthCheck(
           }
         }
 
+        // A-15：重定向终点是停服公告页时，终点 200 只是一纸讣告（Sora 案例），
+        // 不得判健康——记未证实进连续失败链与治愈提案，人工确认下架/更新。
+        if (healthy && res.body) {
+          const shutdown = classifyShutdownRedirect(site.url, res.finalUrl, res.body, res.status);
+          if (shutdown) {
+            healthy = false;
+            reason = shutdown.reason;
+          }
+        }
+
         if (healthy) {
           ok++;
           if (item.retried) desktopRescued++;
@@ -389,7 +411,7 @@ export async function handleHealthCheck(
   const attemptedBackfill = Math.min(checked, selection.picked.backfill);
   const uncheckedAfter = Math.max(0, selection.depth.unchecked - attemptedBackfill);
   const total = selection.depth.unchecked + selection.depth.checked;
-  const coveragePct = total > 0 ? Number((((total - uncheckedAfter) / total) * 100).toFixed(2)) : 100;
+  const coveragePct = total > 0 ? Number((((total - uncheckedAfter) / total) * 100).toFixed(2)) : null;
   await ctx.repo
     .recordEvent("health_check", {
       meta: {

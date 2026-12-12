@@ -5,6 +5,11 @@ import { auditVideoSeoReadiness, enrichVideoItemSeo, submitUrlsToIndexNow } from
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import type { NavigationSubItem } from '@/types/navigation'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
@@ -27,15 +32,16 @@ export async function GET() {
       for (const it of cat.items || []) {
         const enriched = enrichVideoItemSeo(it, cat.title)
         items.push(enriched)
-        const p = enriched.videoConfig?.type || 'bilibili'
-        platformCounts[p] = (platformCounts[p] || 0) + 1
+        // 无 videoConfig.type 计 unknown，不默认算 B 站（审计数字须真实）
+        const p = enriched.videoConfig?.type || 'unknown'
+        setOwnRecordValue(platformCounts, p, ((Object.hasOwn(platformCounts, p) ? platformCounts[p] : undefined) || 0) + 1)
       }
       for (const sub of cat.subCategories || []) {
         for (const it of sub.items || []) {
           const enriched = enrichVideoItemSeo(it, `${cat.title} ${sub.title}`)
           items.push(enriched)
-          const p = enriched.videoConfig?.type || 'bilibili'
-          platformCounts[p] = (platformCounts[p] || 0) + 1
+          const p = enriched.videoConfig?.type || 'unknown'
+          setOwnRecordValue(platformCounts, p, ((Object.hasOwn(platformCounts, p) ? platformCounts[p] : undefined) || 0) + 1)
         }
       }
     }
@@ -47,6 +53,7 @@ export async function GET() {
       ok: true,
       audit,
       platformCounts,
+      indexNowConfigured: Boolean(process.env.NAVHUB_INDEXNOW_KEY?.trim() || process.env.INDEXNOW_KEY?.trim()),
       supportedPlatforms: Object.values(VIDEO_PLATFORM_REGISTRY),
       sitemapUrl: `${siteOrigin}/videos/sitemap.xml`,
       rssFeedUrl: `${siteOrigin}/videos/feed.xml`,
@@ -56,7 +63,7 @@ export async function GET() {
         .map((it) => ({
           id: it.id,
           title: it.title,
-          platform: it.videoConfig?.type || 'bilibili',
+          platform: it.videoConfig?.type || 'unknown',
           url: `${siteOrigin}/videos/v/${encodeURIComponent(it.id)}`,
           seoSlug: it.videoConfig?.seoSlug,
         })),
@@ -152,9 +159,13 @@ export async function POST(request: Request) {
     // 可选：如果配置了 IndexNow Key，则主动向 Bing / Yandex / IndexNow 推送最新视频落地页
     let indexNowSubmitted = 0
     let indexNowError: string | undefined
+    let indexNowTruncated = false
+    let indexNowTotal = 0
     const indexNowKey = body?.indexNowKey || process.env.NAVHUB_INDEXNOW_KEY || process.env.INDEXNOW_KEY
     const siteOrigin = configuredSiteOrigin()
-    if (siteOrigin) {
+    if (!siteOrigin) {
+      indexNowError = '站点 origin 未配置，未推送 IndexNow'
+    } else {
       try {
         const freshData = await readVideoLibrary()
         const urlList: string[] = [`${siteOrigin}/videos/sitemap.xml`]
@@ -174,6 +185,8 @@ export async function POST(request: Request) {
         })
         indexNowSubmitted = pingResult.submitted
         indexNowError = pingResult.error
+        indexNowTruncated = pingResult.truncated === true
+        indexNowTotal = pingResult.totalUrls ?? 0
       } catch (err) {
         // 推送失败不影响主流程，但必须可见：此前纯空 catch，「推送失败」与
         // 「没配 Key 所以没推」在响应里长得一模一样
@@ -186,6 +199,8 @@ export async function POST(request: Request) {
       ok: true,
       enrichedCount: outcome.result.enrichedCount,
       indexNowSubmitted,
+      indexNowTruncated,
+      indexNowTotal,
       // undefined = 正常；有值 = 未配置 Key 或推送异常，调用方据此区分「没推」与「推了失败」
       indexNowError,
       indexedAt: nowIso,

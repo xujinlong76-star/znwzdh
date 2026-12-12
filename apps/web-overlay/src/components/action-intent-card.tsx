@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -136,15 +137,10 @@ export function ActionIntentCard({ data }: ActionIntentCardProps) {
             </Link>
           )}
 
-          <a
-            href={safeHref(data.primaryTool.url)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center justify-center gap-1 h-7.5 px-3 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs transition-colors"
-          >
+          <SiteOutboundLink siteId={data.primaryTool.id} title={data.primaryTool.title} href={safeHref(data.primaryTool.url)} className="inline-flex items-center justify-center gap-1 h-7.5 px-3 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs transition-colors" rel="noreferrer">
             <span>直达使用</span>
             <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
-          </a>
+          </SiteOutboundLink>
         </div>
       </div>
 
@@ -191,15 +187,10 @@ export function ActionIntentCard({ data }: ActionIntentCardProps) {
                 {data.alternativeTool.title}
               </Link>
             ) : (
-              <a
-                href={safeHref(data.alternativeTool.url)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary hover:underline font-medium flex items-center gap-0.5"
-              >
+              <SiteOutboundLink siteId={data.alternativeTool.id} title={data.alternativeTool.title} href={safeHref(data.alternativeTool.url)} className="text-primary hover:underline font-medium flex items-center gap-0.5" rel="noreferrer">
                 {data.alternativeTool.title}
                 <ExternalLink className="w-2.5 h-2.5" />
-              </a>
+              </SiteOutboundLink>
             )}
             <span className="text-[11px]">({data.alternativeTool.reason})</span>
           </div>

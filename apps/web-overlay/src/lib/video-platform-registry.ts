@@ -113,3 +113,10 @@ export const VIDEO_PLATFORM_REGISTRY: Record<VideoPlatformType, PlatformCapabili
     description: '支持 MP4/WebM/HLS 直链及任意含 Schema.org VideoObject 或 OpenGraph 标签的技术视频网页采集',
   },
 }
+
+/** 按类型取平台元数据：hasOwn 防原型键短路 custom 兜底，未知一律 custom */
+export function lookupVideoPlatform(type: string | null | undefined): PlatformCapabilityDescriptor {
+  return type && Object.hasOwn(VIDEO_PLATFORM_REGISTRY, type)
+    ? VIDEO_PLATFORM_REGISTRY[type as VideoPlatformType]
+    : VIDEO_PLATFORM_REGISTRY.custom
+}

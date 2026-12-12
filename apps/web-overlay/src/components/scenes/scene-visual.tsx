@@ -52,7 +52,7 @@ const STYLES: Record<SceneGroupId, SceneGroupStyle> = {
   },
 }
 
-// 取场景分组的配色样式
+// 取场景分组的配色样式（未知 id 回落 life，样式表裸读不得把 undefined 交给渲染层）
 export function sceneGroupStyle(id: SceneGroupId): SceneGroupStyle {
-  return STYLES[id]
+  return (Object.hasOwn(STYLES, id) ? STYLES[id] : undefined) ?? STYLES.life
 }

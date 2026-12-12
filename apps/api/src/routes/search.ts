@@ -42,7 +42,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       .transform((v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20) : v)),
     status: z.enum(["active", "pending", "broken", "archived"]).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
-    offset: z.coerce.number().int().min(0).max(1000).optional(),
+    // A-09：浏览模式（空 q + categoryId/tag）允许深 offset 到 10000——大分类
+    // 翻页不是相关性检索，1000 上限会让尾部站点无浏览路径；关键词检索仍守
+    // 1000（见下方 superRefine），防相关性扫描放大。
+    offset: z.coerce.number().int().min(0).max(10000).optional(),
     mode: z.enum(["hybrid", "keyword", "semantic"]).optional(),
     // 对象形态（POST body / qs）与整段 JSON 字符串（GET query；Fastify 默认
     // query parser 不解析 facets[pricing] 的方括号嵌套）都收，预算由 clampFacets 统一。
@@ -75,6 +78,15 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 画像侧「收藏站点参与重排」（T17）就永远进不了排序器。
       favoriteSiteIds: z.array(z.string()).max(200).optional(),
     }).optional(),
+  }).superRefine((v, ctx) => {
+    // A-09：深 offset 只给浏览模式（空 q 且带 categoryId/tag/tags）；关键词
+    // 检索 offset>1000 拒绝，与此前 1000 硬上限同口径。
+    const offset = v.offset ?? 0;
+    if (offset <= 1000) return;
+    const browse = !v.q.trim() && Boolean(v.categoryId || v.tag || (v.tags && v.tags.length > 0));
+    if (!browse) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offset"], message: "关键词检索 offset 上限 1000" });
+    }
   });
 
   /**
@@ -261,6 +273,21 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           .slice(0, 8)
           .map(([name, count]) => ({ name, slug: name.toLowerCase(), count }));
       }
+      if (result.hits.length > 0 && isFirstPage && !isProbe) {
+        // A-08：只有语义近邻、没有任何关键词通道（exact/fts/pinyin）命中的查询，
+        // 对热词口径等同零结果——「zzzz不存在的站」正是靠语义近邻躲过 zero_result
+        // 记录、混进热词榜的。语义近邻是未满足的需求信号，记 zero_result 让
+        // 热词排除与分类治理都看得见它。
+        const keywordChannels = new Set(["exact", "fts", "pinyin"]);
+        const hasKeywordHit = result.hits.some((h) =>
+          Object.keys(h.contributions ?? {}).some((c) => keywordChannels.has(c)),
+        );
+        if (!hasKeywordHit) {
+          await ctx.repo
+            .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined })
+            .catch(() => recordSearchWriteFailure("event_zero_result"));
+        }
+      }
       if (result.hits.length === 0 && isFirstPage) {
         // 只关掉「写零结果行」这一段；建议/热门仍照算，
         // 否则 HEAD 与 GET 的 payload 不同 → 同一 URL 的 ETag 会不一致（RFC 9110 §9.3.2 要求 HEAD 的头与 GET 相同）。
@@ -284,7 +311,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         suggestions = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 5).map((t) => t.query);
         // popular 同样排除本次 q：suggestions 一直排着，两条并列的口径不一致时，
         // 用户会在「大家都在搜」里看到自己刚搜过、并且什么都没搜到的那个词。
-        popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 8).map((t) => t.query);
+        // A-08：popular 还要排除 suggestions 已展示的词——零结果页两区并列时
+        // 前 5 词完全相同等于把同一批词说两遍。
+        const suggestionSet = new Set(suggestions);
+        popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q && !suggestionSet.has(t.query)).slice(0, 8).map((t) => t.query);
       }
       if (identity && isFirstPage && searchHistoryEnabled && !isProbe) {
         await ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));

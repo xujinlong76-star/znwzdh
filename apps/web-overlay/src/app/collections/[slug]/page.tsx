@@ -1,5 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -64,12 +70,13 @@ async function loadCollection(slug: string) {
  * 合集详情页元数据：404 判定放 metadata 管线，中枢失败时用通用标题降级。
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()
   const probe = await loadCollection(safeSlug)
-  // 404 判定放 metadata 管线：layout/page 渲染体里抛 notFound() 会被
-  // error 边界捕获成客户端回退（实测 200 + NEXT_HTTP_ERROR_FALLBACK）
+  // 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts）；这里的
+  // notFound() 是闸放行后的兜底（Googlebot 阻塞元数据下仍可达真 404）
   if (probe.status === 'miss') notFound()
   const canonical = `/collections/${encodeURIComponent(safeSlug)}`
   if (probe.status === 'failed') {
@@ -108,6 +115,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  * 数据来自 /api/collections/:slug。
  */
 export default async function CollectionDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()

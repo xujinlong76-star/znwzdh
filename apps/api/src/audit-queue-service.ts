@@ -115,20 +115,25 @@ function asAuditPayload(value: unknown): PluginAuditPayload | null {
     return r && typeof r === "object" && typeof (r as AuditJobResult).kind === "string" ? (r as AuditJobResult) : null;
   });
   const rawProgress = (p.progress ?? {}) as Partial<AuditJobProgress>;
+  // 数值守卫（第 33 轮 F4）：旧文件迁移直入的非数值（如 "x"）经 Math.floor
+  // 产出 NaN，Math.min/max 不吸收 NaN，cursor=NaN 会让 drain 循环空转收尾。
+  // 非有限值一律归 0 再钳制（与 parseJobsPage 的 Number.isFinite 口径一致）。
+  const finiteCount = (v: unknown): number =>
+    typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
   const progress: AuditJobProgress = {
-    cursor: Math.min(urls.length, Math.max(0, Math.floor(rawProgress.cursor ?? 0))),
+    cursor: Math.min(urls.length, finiteCount(rawProgress.cursor)),
     total: urls.length,
-    ok: Math.max(0, Math.floor(rawProgress.ok ?? 0)),
-    blocked: Math.max(0, Math.floor(rawProgress.blocked ?? 0)),
-    suspicious: Math.max(0, Math.floor(rawProgress.suspicious ?? 0)),
-    broken: Math.max(0, Math.floor(rawProgress.broken ?? 0)),
+    ok: finiteCount(rawProgress.ok),
+    blocked: finiteCount(rawProgress.blocked),
+    suspicious: finiteCount(rawProgress.suspicious),
+    broken: finiteCount(rawProgress.broken),
   };
   return {
     slug: p.slug,
     urls,
     results,
     progress,
-    attempt: Math.max(0, Math.floor(p.attempt ?? 0)),
+    attempt: finiteCount(p.attempt),
     idempotencyKey: typeof p.idempotencyKey === "string" ? p.idempotencyKey : auditIdempotencyKey(p.slug, urls),
   };
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { connection } from 'next/server'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, loadSitesPage } from './sites-directory'
 
@@ -15,6 +16,16 @@ import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, lo
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
+//
+// A-01 续（2026-12-11 生产构建两轮实测）：loadSitesPageCached 取数失败
+// 时抛错（失败不进缓存），而预渲染会把 'use cache' 内的抛错记为路由
+// 预渲染失败——CI 构建不起中枢，/sites 预渲染直接红。instant=false
+// 单独不足以阻止本页预渲染（build7 实测仍红：静态路由无 runtime data
+// 访问时照常预渲染），须 connection() 把本页标为逐请求动态：构建期不
+// 预渲染，运行时数据仍走 60s Data Cache，中枢故障时当次降级且不落
+// 缓存。本页恒 200、无 notFound，不受 A-03 v2 的 connection() 禁令影响
+//（禁令针对详情页的 PPR resume 流式壳）。
+export const instant = false
 
 // 站点目录首页元信息（第 1 页标题与描述）。
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,6 +50,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * 数据来源：loadSitesPage（全量目录）。
  */
 export default async function SitesDirectoryPage() {
+  // 页面级动态 opt-in（见文件头 A-01 续注释）：构建期不预渲染本页，
+  // 避免取数失败的抛错把无中枢环境的生产构建打红。
+  await connection()
   const data = await loadSitesPage()
   return <SitesDirectory requested={1} data={data} />
 }

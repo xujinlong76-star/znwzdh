@@ -104,7 +104,8 @@ describe('pick-state（U-7 去门槛）：候选人人可勾，选择态存本�
     expect(code).toContain('handleToggleComparePick(alt.targetSiteId as string)')
     expect(code).toContain('handleToggleComparePick(alt.id)')
     // 外链图标仍是真外链（safeHref），不被拦截
-    expect(code).toContain("aria-label={`访问 ${s.title} 官网`}")
+    // 外链走 SiteOutboundLink（访问上报），aria 文案经 ariaLabel prop 传入
+    expect(code).toContain("ariaLabel={`访问 ${s.title} 官网`}")
   })
 
   it('勾选后跳 /compare?siteIds=：本站在首位 + 本机选择态，凑满 2 个才可用', () => {

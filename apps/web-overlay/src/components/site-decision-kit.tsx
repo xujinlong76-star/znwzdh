@@ -12,6 +12,7 @@
 import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
@@ -127,8 +128,8 @@ export function SiteDecisionKit({
         />
         <KitCell
           icon={<Trophy className="w-3.5 h-3.5" aria-hidden />}
-          label="分类名次"
-          value={rank ? `第 ${decision!.categoryRank!.rank} 名` : decision ? '暂无名次' : '暂时取不到'}
+          label="分类排序"
+          value={rank ? `第 ${decision!.categoryRank!.rank} 位` : decision ? '暂无排序' : '暂时取不到'}
           sub={rank ? rank.text : decision ? '分类数据不足' : null}
           muted={!rank}
         />
@@ -213,7 +214,7 @@ export function SiteDecisionKit({
             type="application/ld+json"
             nonce={cspNonce}
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
+              __html: jsonLdScript({
                 '@context': 'https://schema.org',
                 '@type': 'FAQPage',
                 mainEntity: faq.map((item) => ({

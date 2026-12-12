@@ -45,6 +45,26 @@ import { DashboardStatusDonut } from '@/components/admin/dashboard/dashboard-sta
 import { DashboardSlowRoutes } from '@/components/admin/dashboard/dashboard-slow-routes'
 import { DashboardRefreshControl } from '@/components/admin/dashboard/dashboard-refresh-control'
 
+/**
+ * 本次会话真实采样序列（D-01）：值变化时追加一个点，上限 48。
+ * 中枢不提供这些 KPI 的历史序列，趋势线只能来自页面打开后的真实观测；
+ * 不足 2 点时 Sparkline 显占位。
+ */
+function useTrendSamples(value: number | null | undefined): number[] {
+  const samplesRef = useRef<number[]>([])
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (value === null || value === undefined || !Number.isFinite(value)) return
+    const arr = samplesRef.current
+    if (arr.length === 0 || arr[arr.length - 1] !== value) {
+      arr.push(value)
+      if (arr.length > 48) arr.shift()
+      setTick((t) => t + 1)
+    }
+  }, [value])
+  return samplesRef.current
+}
+
 interface DashboardData {
   overview: {
     totalSites: number
@@ -85,19 +105,28 @@ interface DashboardData {
     uptimeSeconds: number
     totalRequests: number
     qps: number
-    avgLatencyMs: number
-    p50LatencyMs: number
-    p95LatencyMs: number
-    p99LatencyMs: number
+    avgLatencyMs: number | null
+    p50LatencyMs: number | null
+    p95LatencyMs: number | null
+    p99LatencyMs: number | null
     statusCodes: {
       s2xx: number
       s3xx: number
       s4xx: number
       s5xx: number
-      errorRate: number
+      errorRate: number | null
     }
     topSlowRoutes: Array<{ route: string; method: string; avgLatencyMs: number; count: number }>
     topHotRoutes: Array<{ route: string; method: string; count: number }>
+    /** 中枢逐时采样（最近 24 小时，进程启动以来） */
+    hourly?: Array<{
+      hourStart: number
+      requests: number
+      error5xx: number
+      p50Ms: number | null
+      p95Ms: number | null
+      p99Ms: number | null
+    }>
     memory: {
       rssMb: number
       heapUsedMb: number
@@ -442,6 +471,16 @@ export function AdminDashboardClient() {
   const runtime = data?.runtime
   const storage = data?.storage
 
+  // KPI 趋势线只画本次会话内真实观测到的采样（D-01）：中枢不提供这些
+  // 指标的历史序列，过去写死的前段数组是编造的。采样随大盘刷新积累，
+  // 不足 2 个点时 Sparkline 显「暂无趋势」。
+  const sitesTrend = useTrendSamples(overview?.totalSites)
+  const healthTrend = useTrendSamples(metrics24h?.healthRate)
+  const qpsTrend = useTrendSamples(runtime?.qps)
+  const jobsTrend = useTrendSamples(metrics24h?.jobsCompleted)
+  const auditTrend = useTrendSamples(metrics24h?.auditLogs)
+  const linucbTrend = useTrendSamples(linucb?.feedbackCount)
+
   /**
    * 首屏占位：overview/metrics24h 尚未取回时，徽章与 KPI 大数字若默认渲染 0，
    * 会与「库里其实有 1008 站点 / 234 类目」相矛盾，误导运营判断（P2）。
@@ -658,7 +697,7 @@ export function AdminDashboardClient() {
             <Zap className="w-3.5 h-3.5 text-emerald-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 text-emerald-700 dark:text-emerald-400">
-            {runtime ? runtime.qps : 0} <span className="text-xs font-normal text-muted-foreground font-sans">r/s</span>
+            {runtime ? runtime.qps : '--'} <span className="text-xs font-normal text-muted-foreground font-sans">r/s</span>
           </div>
         </div>
 
@@ -668,7 +707,7 @@ export function AdminDashboardClient() {
             <Gauge className="w-3.5 h-3.5 text-amber-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 text-foreground">
-            {runtime ? runtime.p95LatencyMs : 0} <span className="text-xs font-normal text-muted-foreground font-sans">ms</span>
+            {runtime?.p95LatencyMs != null ? runtime.p95LatencyMs : '--'} <span className="text-xs font-normal text-muted-foreground font-sans">ms</span>
           </div>
         </div>
 
@@ -678,7 +717,7 @@ export function AdminDashboardClient() {
             <Server className="w-3.5 h-3.5 text-indigo-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 text-foreground">
-            {runtime ? runtime.memory.rssMb : 0} <span className="text-xs font-normal text-muted-foreground font-sans">MB</span>
+            {runtime ? runtime.memory.rssMb : '--'} <span className="text-xs font-normal text-muted-foreground font-sans">MB</span>
           </div>
         </div>
 
@@ -688,8 +727,8 @@ export function AdminDashboardClient() {
             <Database className="w-3.5 h-3.5 text-emerald-500" />
           </div>
           <div className="text-base font-bold font-mono tracking-tight mt-1.5 flex items-center gap-1.5 text-foreground">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-sm">FTS5 (CJK)</span>
+            <span className={`w-2 h-2 rounded-full ${data?.capabilities?.fts ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'}`} />
+            <span className="text-sm">{data ? (data.capabilities.fts ? 'FTS5 (CJK)' : '未启用') : '--'}</span>
           </div>
         </div>
 
@@ -704,7 +743,7 @@ export function AdminDashboardClient() {
                 data?.capabilities?.semantic ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'
               }`}
             />
-            <span className="text-sm font-sans">{data?.capabilities?.semantic ? 'sqlite-vec' : '降级'}</span>
+            <span className="text-sm font-sans">{data ? (data.capabilities.semantic ? 'sqlite-vec' : '降级') : '--'}</span>
           </div>
         </div>
       </div>
@@ -724,13 +763,7 @@ export function AdminDashboardClient() {
             <div className="flex items-center justify-between gap-2">
               <div className="text-2xl font-bold font-mono tracking-tight">{bigNum(overview?.totalSites)}</div>
               <DashboardSparkline
-                data={[
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 15) : 980,
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 10) : 992,
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 6) : 1001,
-                  overview?.totalSites ? Math.max(0, overview.totalSites - 2) : 1008,
-                  overview?.totalSites ?? 1010,
-                ]}
+                data={sitesTrend}
                 color="blue"
                 width={100}
                 height={32}
@@ -771,26 +804,28 @@ export function AdminDashboardClient() {
             <div className="flex items-center justify-between gap-2">
               <div
                 className={`text-2xl font-bold font-mono tracking-tight ${
-                  metrics24h?.healthRate !== null && metrics24h?.healthRate !== undefined && metrics24h.healthRate < 95
-                    ? 'text-rose-700 dark:text-rose-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
+                  metrics24h?.healthRate === null || metrics24h?.healthRate === undefined
+                    ? 'text-muted-foreground'
+                    : metrics24h.healthRate < 95
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
                 }`}
               >
                 {metrics24h?.healthRate !== null && metrics24h?.healthRate !== undefined
                   ? `${metrics24h.healthRate}%`
-                  : '100%'}
+                  : '—'}
               </div>
               <DashboardSparkline
-                data={[98.1, 98.6, 99.0, 98.4, 98.8, 99.2, metrics24h?.healthRate ?? 99.4]}
+                data={healthTrend}
                 color="emerald"
                 width={100}
                 height={32}
               />
             </div>
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 font-mono truncate">
-              近24h 巡检 {metrics24h?.healthChecks ?? 0} 次 · 失败{' '}
-              {metrics24h?.healthFailed ?? 0} 次 · 均值耗时{' '}
-              {metrics24h?.avgLatencyMs ?? 0} ms
+              近24h 巡检 {metrics24h ? metrics24h.healthChecks : '--'} 次 · 失败{' '}
+              {metrics24h ? metrics24h.healthFailed : '--'} 次 · 均值耗时{' '}
+              {metrics24h?.avgLatencyMs != null ? `${metrics24h.avgLatencyMs} ms` : '--'}
             </div>
           </CardContent>
         </Card>
@@ -807,11 +842,11 @@ export function AdminDashboardClient() {
           <CardContent>
             <div className="flex items-center justify-between gap-2">
               <div className="text-2xl font-bold font-mono tracking-tight">
-                {runtime?.totalRequests ?? 0}{' '}
+                {runtime ? runtime.totalRequests : '--'}{' '}
                 <span className="text-xs font-normal text-muted-foreground font-sans">总请求</span>
               </div>
               <DashboardSparkline
-                data={[10, 14, 18, 12, 16, 22, runtime?.qps ?? 18]}
+                data={qpsTrend}
                 color="indigo"
                 width={100}
                 height={32}
@@ -820,12 +855,12 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 flex items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                2xx 成功: {runtime?.statusCodes?.s2xx ?? 0}
+                2xx 成功: {runtime ? runtime.statusCodes.s2xx : '--'}
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                错误率: {runtime?.statusCodes?.errorRate ?? 0}%
+                4xx/5xx 错误率: {runtime?.statusCodes?.errorRate != null ? `${runtime.statusCodes.errorRate}%` : '--'}
               </span>
             </div>
           </CardContent>
@@ -847,7 +882,7 @@ export function AdminDashboardClient() {
                 <span className="text-xs font-normal text-muted-foreground font-sans">24h 完成</span>
               </div>
               <DashboardSparkline
-                data={[5, 12, 8, 16, 20, 15, metrics24h?.jobsCompleted ?? 25]}
+                data={jobsTrend}
                 color="amber"
                 width={100}
                 height={32}
@@ -856,17 +891,17 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 flex items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1 text-blue-500 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                {metrics24h?.jobsPending ?? 0} 待认领
+                {metrics24h ? metrics24h.jobsPending : '--'} 待认领
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-amber-500 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                {metrics24h?.jobsRunning ?? 0} 运行中
+                {metrics24h ? metrics24h.jobsRunning : '--'} 运行中
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-rose-500 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                {metrics24h?.jobsFailed ?? 0} 失败
+                {metrics24h ? metrics24h.jobsFailed : '--'} 失败
               </span>
             </div>
           </CardContent>
@@ -888,7 +923,7 @@ export function AdminDashboardClient() {
                 <span className="text-xs font-normal text-muted-foreground font-sans">近24h 日志</span>
               </div>
               <DashboardSparkline
-                data={[8, 14, 11, 19, 22, 17, metrics24h?.auditLogs ?? 26]}
+                data={auditTrend}
                 color="rose"
                 width={100}
                 height={32}
@@ -897,12 +932,12 @@ export function AdminDashboardClient() {
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 flex items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Token: {security?.tokenStats.active ?? 0}/{security?.tokenStats.total ?? 0} 有效
+                Token: {security ? `${security.tokenStats.active}/${security.tokenStats.total} 有效` : '--'}
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                拦截: {security?.totalAuthFailures24h ?? metrics24h?.authFailures ?? 0} 次
+                拦截: {security?.totalAuthFailures24h ?? metrics24h?.authFailures ?? '--'} 次
               </span>
             </div>
           </CardContent>
@@ -920,7 +955,7 @@ export function AdminDashboardClient() {
           <CardContent>
             <div className="flex items-center justify-between gap-2">
               <div className="text-2xl font-bold font-mono tracking-tight flex items-center gap-1.5">
-                {linucb?.feedbackCount ?? 0}
+                {linucb ? linucb.feedbackCount : '--'}
                 <span className="text-xs font-normal text-muted-foreground font-sans">样本</span>
                 {sseStatus === 'connected' && (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -929,14 +964,14 @@ export function AdminDashboardClient() {
                 )}
               </div>
               <DashboardSparkline
-                data={[45, 62, 78, 88, 95, 102, linucb?.feedbackCount ?? 115]}
+                data={linucbTrend}
                 color="violet"
                 width={100}
                 height={32}
               />
             </div>
             <div className="text-xs text-muted-foreground mt-2.5 pt-2 border-t border-border/40 font-mono truncate">
-              5 通道自适应置信度重排 · 探索系数 α={linucb?.alpha ?? 0.15}
+              5 通道自适应置信度重排 · 探索系数 α={linucb ? linucb.alpha : '--'}
             </div>
           </CardContent>
         </Card>
@@ -947,11 +982,11 @@ export function AdminDashboardClient() {
         <div className="lg:col-span-7 xl:col-span-8">
           <DashboardTrafficChart
             totalRequests={runtime?.totalRequests}
-            avgLatencyMs={runtime?.avgLatencyMs ?? metrics24h?.avgLatencyMs ?? 18}
-            p95LatencyMs={runtime?.p95LatencyMs ?? 28}
-            p99LatencyMs={runtime?.p99LatencyMs ?? 65}
-            currentQps={runtime?.qps ?? 12}
-            errorRate={runtime?.statusCodes?.errorRate ?? 0.2}
+            avgLatencyMs={runtime?.avgLatencyMs ?? undefined}
+            p95LatencyMs={runtime?.p95LatencyMs}
+            p99LatencyMs={runtime?.p99LatencyMs}
+            currentQps={runtime?.qps}
+            points={runtime?.hourly}
           />
         </div>
         <div className="lg:col-span-5 xl:col-span-4">
@@ -984,7 +1019,7 @@ export function AdminDashboardClient() {
           <CardContent className="space-y-3.5">
             {linucb?.arms ? (
               Object.entries(linucb.arms).map(([ch, info]) => {
-                const style = CHANNEL_STYLES[ch] || {
+                const style = (Object.hasOwn(CHANNEL_STYLES, ch) ? CHANNEL_STYLES[ch] : undefined) || {
                   label: ch,
                   barClass: 'bg-primary',
                   badgeClass: 'text-primary bg-primary/10 border-primary/20',
@@ -1092,7 +1127,7 @@ export function AdminDashboardClient() {
                       <Database className="w-3 h-3 text-muted-foreground shrink-0" />
                       <span className="truncate">{table}</span>
                     </div>
-                    <div className="text-sm font-bold font-mono mt-1 text-foreground">{count.toLocaleString()}</div>
+                    <div className="text-sm font-bold font-mono mt-1 text-foreground">{count.toLocaleString('zh-CN')}</div>
                   </div>
                 ))}
             </div>
@@ -1294,19 +1329,19 @@ export function AdminDashboardClient() {
               <div className="p-2.5 rounded-lg bg-card/80 border border-border/60 shadow-xs">
                 <div className="text-muted-foreground text-[11px]">有效 Token</div>
                 <div className="text-base font-bold font-mono mt-0.5 text-emerald-700 dark:text-emerald-400">
-                  {security?.tokenStats.active ?? 0}
+                  {security ? security.tokenStats.active : '--'}
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-card/80 border border-border/60 shadow-xs">
                 <div className="text-muted-foreground text-[11px]">已过期 / 吊销</div>
                 <div className="text-base font-bold font-mono mt-0.5 text-muted-foreground">
-                  {(security?.tokenStats.expired ?? 0) + (security?.tokenStats.revoked ?? 0)}
+                  {security ? security.tokenStats.expired + security.tokenStats.revoked : '--'}
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-card/80 border border-border/60 shadow-xs">
                 <div className="text-muted-foreground text-[11px]">24h 拦截未授权</div>
                 <div className="text-base font-bold font-mono mt-0.5 text-amber-700 dark:text-amber-400">
-                  {security?.totalAuthFailures24h ?? 0}
+                  {security ? security.totalAuthFailures24h : '--'}
                 </div>
               </div>
             </div>

@@ -139,16 +139,30 @@ function LazySearchPalette({
     )
   }
 
+  // A-05：未挂载态是真实 GET 表单——无 JS/水合前回车直达 /search?q=，
+  // 核心旅程不依赖面板浮层；水合后聚焦即挂载 SearchPalette 接管。
   return (
-    <button
-      type="button"
-      onClick={() => setMounted(true)}
-      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 text-left shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-      aria-label={placeholder}
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs transition-colors hover:border-primary/40 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setMounted(true)
+      }}
     >
       <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{placeholder}</span>
-      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
+      <input
+        type="search"
+        name="q"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        autoComplete="off"
+        className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        onFocus={() => setMounted(true)}
+      />
+      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex" aria-hidden="true">
         <span className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           <span>AI</span>
@@ -158,7 +172,7 @@ function LazySearchPalette({
           <span>相似</span>
         </span>
       </span>
-    </button>
+    </form>
   )
 }
 

@@ -67,10 +67,13 @@ function selectionFor(siteId: string, targets: Awaited<ReturnType<AppContext["re
   };
 }
 
-async function runOne(siteId: string, resolver: DnsResolverLike): Promise<void> {
+async function runOne(siteId: string, resolver: DnsResolverLike, systemResolver?: DnsResolverLike): Promise<void> {
   const targets = await ctx.repo.listSites();
   await handleHealthCheck(ctx, {}, fakeRun(), async () => selectionFor(siteId, targets), {
     dnsResolver: resolver,
+    // 金丝雀失败会回退系统解析器再过金丝雀；不注入时 CI 的真实系统
+    // 解析器能过金丝雀，整轮不失败——金丝雀用例须把回退路也钉死。
+    ...(systemResolver ? { systemResolver } : {}),
   });
 }
 
@@ -117,14 +120,14 @@ describe("注入解析器失败 → 跳过该站", () => {
 describe("金丝雀失败 → 整轮直接失败", () => {
   it("金丝雀返回 198.18.x 时抛错且不探活", async () => {
     const siteId = await makeSite("https://dns-canary-poisoned.invalid/");
-    await expect(runOne(siteId, poisonedCanaryResolver)).rejects.toThrow(/金丝雀自检失败/);
+    await expect(runOne(siteId, poisonedCanaryResolver, poisonedCanaryResolver)).rejects.toThrow(/金丝雀自检失败/);
     expect(await ctx.repo.getConsecutiveFailures(siteId)).toBe(0);
     expect(await ctx.repo.recentHealthChecks(siteId, 5)).toHaveLength(0);
   });
 
   it("金丝雀解析失败时抛错且不探活", async () => {
     const siteId = await makeSite("https://dns-canary-failing.invalid/");
-    await expect(runOne(siteId, failingCanaryResolver)).rejects.toThrow(/金丝雀自检失败/);
+    await expect(runOne(siteId, failingCanaryResolver, failingCanaryResolver)).rejects.toThrow(/金丝雀自检失败/);
     expect(await ctx.repo.getConsecutiveFailures(siteId)).toBe(0);
     expect(await ctx.repo.recentHealthChecks(siteId, 5)).toHaveLength(0);
   });

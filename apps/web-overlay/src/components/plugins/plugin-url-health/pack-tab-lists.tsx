@@ -79,7 +79,7 @@ export function PackTabLists({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <LatencyBadge ms={item.latencyMs} />
                           <Badge variant="outline" className="text-[10px] text-amber-700 dark:text-amber-400 border-amber-500/40">
-                            HTTP {item.status ?? 200}
+                            HTTP {item.status ?? '—'}
                           </Badge>
                           <Button
                             size="sm"
@@ -163,7 +163,7 @@ export function PackTabLists({
                       <div className="flex items-center gap-1.5 shrink-0 text-muted-foreground text-[11px]">
                         <LatencyBadge ms={item.latencyMs} />
                         <span>
-                          {item.failureKind ? REASON_LABELS[item.failureKind] ?? item.failureKind : '网络异常'}
+                          {item.failureKind ? (Object.hasOwn(REASON_LABELS, item.failureKind) ? REASON_LABELS[item.failureKind] : undefined) ?? item.failureKind : '网络异常'}
                           {item.status ? ` (HTTP ${item.status})` : ''}
                         </span>
                         <Button

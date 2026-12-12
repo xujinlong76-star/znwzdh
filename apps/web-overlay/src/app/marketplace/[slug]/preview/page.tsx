@@ -1,6 +1,11 @@
-import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import PluginDetailView from '../plugin-detail-view'
 
@@ -33,6 +38,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
+
   const { slug } = await params
   if (!safeDecodeParam(slug)) notFound()
   return {
@@ -47,18 +53,15 @@ export async function generateMetadata({
  *
  * 数据来源：路由 slug（safeDecodeParam 校验）。
  */
-export default function PluginPreviewPage({
+export default async function PluginPreviewPage({
   params,
 }: {
   params: Promise<{ slug: string }>
 }) {
-  // 预览必须逐请求实时（原 force-dynamic）：params 在 Suspense 内 await，
-  // 本路由不预渲染、不进任何缓存档。
-  return (
-    <Suspense fallback={null}>
-      <PluginPreviewBody params={params} />
-    </Suspense>
-  )
+
+  // 预览必须逐请求实时（原 force-dynamic）：阻塞渲染下直接 await params，
+  // 本路由不预渲染、不进任何缓存档；不存在的插件由 proxy 存在性闸先行 404。
+  return <PluginPreviewBody params={params} />
 }
 
 async function PluginPreviewBody({ params }: { params: Promise<{ slug: string }> }) {

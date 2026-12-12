@@ -202,7 +202,9 @@ describe("检索接口", () => {
     expect(body.suggestions).not.toContain(q);
     expect(Array.isArray(body.popular)).toBe(true);
     expect(body.popular).not.toContain("搜不到的词甲");
-    expect(body.popular.length).toBeGreaterThan(0);
+    // A-08：popular 排除 suggestions 已展示的词（本例热词只有两个、
+    // 都进了 suggestions，popular 可以为空，但不得与 suggestions 重复）
+    expect(body.popular.filter((w: string) => body.suggestions.includes(w))).toEqual([]);
   });
 
   it("有结果时不携带 suggestions/popular 字段（前端无需判断）", async () => {
@@ -998,6 +1000,24 @@ describe("标签与专题", () => {
     // 公开访问停用专题应 404
     const pubAfterDisable = await app.inject({ method: "GET", url: "/api/collections/test-roadmap" });
     expect(pubAfterDisable.statusCode).toBe(404);
+
+    // by-id 直读停用专题：开放模式（admin scope）可读供管理台编辑；
+    // 只读个人令牌按不存在处理，不泄漏草稿专题（C2-F2 附带项）
+    const byIdDisabled = await app.inject({ method: "GET", url: `/api/collections/by-id/${colId}` });
+    expect(byIdDisabled.statusCode).toBe(200);
+    const readRaw = "navhub_" + randomBytes(24).toString("hex");
+    await ctx.repo.createApiToken({
+      name: "api-test-read-collections",
+      tokenHash: hashToken(readRaw),
+      scopes: "read",
+      ownerIdentity: "github:api-test-reader",
+    });
+    const byIdReadToken = await app.inject({
+      method: "GET",
+      url: `/api/collections/by-id/${colId}`,
+      headers: { authorization: `Bearer ${readRaw}` },
+    });
+    expect(byIdReadToken.statusCode).toBe(404);
 
     // 删除专题
     const del = await app.inject({ method: "DELETE", url: `/api/collections/${colId}` });

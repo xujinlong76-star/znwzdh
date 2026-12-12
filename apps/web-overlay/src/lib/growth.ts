@@ -70,6 +70,12 @@ import {
 } from './growth-lazy'
 import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 
 export {
   AI_CHAT_USED_EVENT,
@@ -103,6 +109,8 @@ export type GrowthFeature =
   | 'favorite_add'
   | 'watchlist_progress'
   | 'brief_read'
+
+
 
 export const FEATURE_META: Record<GrowthFeature, { title: string; desc: string; href: string }> = {
   ai_find: { title: 'AI 智能找站', desc: '在首页用一句话描述想找的网站', href: '/' },
@@ -332,7 +340,6 @@ export function levelUnlockHint(level: number | null): LevelUnlockHint | null {
 }
 
 /* ---------------- 档案结构（v2） ---------------- */
-
 export type DayState = 'lit' | 'frozen' | 'rest' | 'rescued'
 
 export interface GrowthDay {
@@ -518,7 +525,6 @@ function emptyDay(): GrowthDay {
 }
 
 /* ---------------- 赛季历法 ---------------- */
-
 export interface SeasonCalendar {
   index: number
   /** 本季第几天（1 起） */
@@ -539,7 +545,6 @@ export function roamingNodesOf(sp: number): number {
 }
 
 /* ---------------- 档案解析与 v1→v2 迁移 ---------------- */
-
 function num(x: unknown, fallback = 0): number {
   return typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : fallback
 }
@@ -561,7 +566,8 @@ function parseDay(raw: unknown): GrowthDay {
   const counts: GrowthDay['counts'] = {}
   if (d.counts && typeof d.counts === 'object' && !Array.isArray(d.counts)) {
     for (const [k, v] of Object.entries(d.counts as Record<string, unknown>)) {
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) counts[k as GrowthFeature] = Math.floor(v)
+      // 存储 JSON 的任意键先按 FEATURES 白名单过滤，未知键不落表（原型名键亦然）
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0 && (FEATURES as string[]).includes(k)) counts[k as GrowthFeature] = Math.floor(v)
     }
   }
   const slots = d.dailySlots as GrowthDay['dailySlots']
@@ -629,6 +635,15 @@ export function scanStreakExtremes(profile: Pick<GrowthProfile, 'dayStates' | 'a
  * 迁移（原样保留总经验/等级，activeDates 映射为点亮日）。真正的备份落盘与
  * 结算在 loadGrowthProfile 里做——本函数保持纯函数、可单测。
  */
+/** 真实日期键校验：格式 + Date 回读比对（2026-13-99/2026-02-30 不落表） */
+function isRealDayKey(k: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return false
+  const year = Number(k.slice(0, 4))
+  if (year < 2000 || year > 2100) return false
+  const d = new Date(`${k}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === k
+}
+
 export function parseGrowthProfile(raw: string | null, now: Date = new Date()): GrowthProfile {
   const base = emptyProfile(now)
   if (!raw) return base
@@ -643,23 +658,24 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   const isV1 = p.v !== 2
   const days: Record<string, GrowthDay> = {}
   if (p.days && typeof p.days === 'object' && !Array.isArray(p.days)) {
-    for (const [k, v] of Object.entries(p.days as Record<string, unknown>)) days[k] = parseDay(v)
+    for (const [k, v] of Object.entries(p.days as Record<string, unknown>)) if (isRealDayKey(k)) setOwnRecordValue(days, k, parseDay(v))
   }
   const features: GrowthProfile['features'] = {}
   if (p.features && typeof p.features === 'object' && !Array.isArray(p.features)) {
     for (const [k, v] of Object.entries(p.features as Record<string, unknown>)) {
       const f = v as { count?: unknown; firstDate?: unknown }
-      features[k as GrowthFeature] = {
+      setOwnRecordValue(features as Record<string, { count: number; firstDate: string }>, k, {
         count: num(f?.count),
         firstDate: typeof f?.firstDate === 'string' ? f.firstDate : growthDayKey(now),
-      }
+      })
     }
   }
   const weeks: GrowthProfile['weeks'] = {}
   if (p.weeks && typeof p.weeks === 'object' && !Array.isArray(p.weeks)) {
     for (const [k, v] of Object.entries(p.weeks as Record<string, unknown>)) {
+      if (!isRealDayKey(k) || mondayKeyOf(k) !== k) continue
       const w = v as { granted?: unknown }
-      weeks[k] = { granted: strArr(w?.granted) }
+      setOwnRecordValue(weeks, k, { granted: strArr(w?.granted) })
     }
   }
   const seasonHistory: SeasonFootprint[] = []
@@ -698,11 +714,12 @@ export function parseGrowthProfile(raw: string | null, now: Date = new Date()): 
   const dayStates: Record<string, DayState> = {}
   if (p.dayStates && typeof p.dayStates === 'object' && !Array.isArray(p.dayStates)) {
     for (const [k, v] of Object.entries(p.dayStates as Record<string, unknown>)) {
-      if (v === 'lit' || v === 'frozen' || v === 'rest' || v === 'rescued') dayStates[k] = v
+      // 日期键先验格式：存储 JSON 的任意键不落表（原型名键亦然）
+      if (isRealDayKey(k) && (v === 'lit' || v === 'frozen' || v === 'rest' || v === 'rescued')) dayStates[k] = v
     }
   }
   if (isV1) {
-    for (const k of activeDates) if (!dayStates[k]) dayStates[k] = 'lit'
+    for (const k of activeDates) if (isRealDayKey(k) && !Object.hasOwn(dayStates, k)) dayStates[k] = 'lit'
   }
   const totalXp = num(p.totalXp)
   const seasonRaw = (p.season && typeof p.season === 'object' ? p.season : {}) as Record<string, unknown>
@@ -864,7 +881,6 @@ export function isV1Raw(raw: string | null): boolean {
 }
 
 /* ---------------- 等级 ---------------- */
-
 interface LevelProgress {
   level: number
   title: string
@@ -926,7 +942,6 @@ export function currentMultiplier(profile: GrowthProfile, now: Date = new Date()
 }
 
 /* ---------------- 入账内核 ---------------- */
-
 function cloneProfile(p: GrowthProfile): GrowthProfile {
   return JSON.parse(JSON.stringify(p)) as GrowthProfile
 }
@@ -983,7 +998,6 @@ function markActive(profile: GrowthProfile, key: string): void {
 }
 
 /* ---------------- 功能曲线与入账（v2 表 2.1） ---------------- */
-
 export interface AwardOpts {
   categoryId?: string
   sceneId?: string  /** 收藏的站点 id（净增锁） */
@@ -1288,7 +1302,6 @@ export function todayIdleMinutes(profile: GrowthProfile, now: Date = new Date())
 }
 
 /* ---------------- 任务层：定义与状态派生 ---------------- */
-
 interface DailyTaskDef {
   id: string
   title: string
@@ -1607,7 +1620,6 @@ export function rebuildSeasonSp(profile: GrowthProfile, cal: SeasonCalendar): nu
 }
 
 /* ---------------- 结算引擎 ---------------- */
-
 type SettleEventType =
   | 'freeze_used'
   | 'earnback_opened'
@@ -2093,7 +2105,6 @@ export function settleProfile(input: GrowthProfile, now: Date = new Date()): { p
 }
 
 /* ---------------- 宝箱（v2 表 1.5：三重保底） ---------------- */
-
 interface ChestResult {
   ok: boolean
   /** 固定奖励（全清必得） */
@@ -2356,7 +2367,6 @@ export function returnPackStatus(profile: GrowthProfile, now: Date = new Date())
 }
 
 /* ---------------- 新手链（D1–D7，只引导不发分） ---------------- */
-
 interface RookieTaskStatus {
   day: number
   id: string
@@ -2398,7 +2408,6 @@ export function rookieStatus(profile: GrowthProfile, now: Date = new Date()): {
 }
 
 /* ---------------- 热力图与摘要 ---------------- */
-
 export interface HeatmapCell {
   key: string
   xp: number
@@ -2497,7 +2506,6 @@ export function buildGrowthExportSnapshot(now: Date = new Date()): GrowthExportS
 }
 
 /* ---------------- 存储包装（浏览器端） ---------------- */
-
 function emitSettleEvents(events: SettleEvent[]): void {
   for (const e of events) {
     if (e.type === 'freeze_used') trackGrowthEvent('streak_freeze_used', { count: e.value ?? 1 })

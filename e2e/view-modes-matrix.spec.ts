@@ -141,7 +141,7 @@ async function waitForHomeReady(page: Page) {
   if (!(await searchInput.isVisible())) {
     // 移动端搜索入口无障碍名已改为「打开搜索」（#342 移动搜索线），兼容旧名
     for (let attempt = 0; attempt < 3; attempt++) {
-      await page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).click().catch(() => {})
+      await page.getByRole('button', { name: '打开搜索' }).or(page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })).first().click().catch(() => {})
       const shown = await expect(searchInput).toBeVisible({ timeout: 15_000 }).then(() => true).catch(() => false)
       if (shown) break
     }

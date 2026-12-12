@@ -122,6 +122,7 @@ export const JobPayloadSchemas = {
   drama_update_check: z.object({}).strict(),
   drama_calendar_refresh: z.object({}).strict(),
   drama_rankings_refresh: z.object({}).strict(),
+  drama_unified_refresh: z.object({}).strict(),
 
   mcp_audit_reconciliation: z
     .object({

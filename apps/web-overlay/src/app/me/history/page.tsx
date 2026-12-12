@@ -20,6 +20,7 @@ import { HandoffCardWithCloud } from '@/components/handoff-card-with-cloud'
 import { SectionState } from '@/components/user-center/section-state'
 import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api/history'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { batchCleanZeroResultSearchHistory, clearCloudSearchHistory, deleteSearchHistoryItem, fetchSearchHistoryPage, type HubSearchHistoryItem } from '@/lib/navhub-api/history'
 import {
   clearSearchHistorySnapshot,
@@ -563,15 +564,9 @@ export default function SearchHistoryPage() {
                       <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0 flex-1">
                           {v.site ? (
-                            <a
-                              href={safeHref(v.site.url)}
-                              target="_blank"
-                              rel="noopener noreferrer nofollow"
-                              className="block truncate text-xs font-medium hover:text-primary hover:underline"
-                              title={v.site.title}
-                            >
+                            <SiteOutboundLink siteId={v.siteId} title={v.site.title} href={safeHref(v.site.url)} className="block truncate text-xs font-medium hover:text-primary hover:underline" rel="noopener noreferrer nofollow" linkTitle={v.site.title}>
                               {v.site.title}
-                            </a>
+                            </SiteOutboundLink>
                           ) : (
                             <span className="block truncate text-xs font-medium text-muted-foreground" title="站点已不在库">
                               （站点已不在中枢）

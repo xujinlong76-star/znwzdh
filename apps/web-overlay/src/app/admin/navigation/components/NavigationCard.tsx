@@ -57,7 +57,7 @@ export function NavigationCard({
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   
-  const Icon = item.icon && navigationIcons[item.icon as IconType] ? navigationIcons[item.icon as IconType] : navigationIcons.Folder
+  const Icon = item.icon && Object.hasOwn(navigationIcons, item.icon) ? navigationIcons[item.icon as IconType] : navigationIcons.Folder
 
   const handleEdit = async (values: { 
     title: string; 

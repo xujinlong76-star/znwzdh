@@ -7,6 +7,13 @@
  */
 
 /** 每页 20 条：列表可扫读的密度，也让 offset 上限内的页数足够多 */
+
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export const SEARCH_PAGE_SIZE = 20
 
 /**
@@ -120,7 +127,7 @@ export function normalizeSearchFacets(
       .map((v) => v.trim().toLowerCase())
       .filter((v) => /^[a-z0-9_-]{1,32}$/.test(v))
     const unique = [...new Set(values)].slice(0, 8)
-    if (unique.length > 0) out[key] = unique
+    if (unique.length > 0) setOwnRecordValue(out, key, unique)
   }
   return out
 }
@@ -223,6 +230,7 @@ const PRICING_VALUE_LABELS: Record<string, string> = {
   paid: '商业付费',
   open_source: '开源免费',
   unknown: '未标注',
+  __missing: '未标注',
 }
 
 /**
@@ -248,9 +256,14 @@ interface SelectedFacetChip {
 export function describeSelectedFacets(facets: Record<string, string[]>): SelectedFacetChip[] {
   const out: SelectedFacetChip[] = []
   for (const [key, values] of Object.entries(facets)) {
-    const keyLabel = FACET_KEY_LABELS[key] ?? key
+    const keyLabel = (Object.hasOwn(FACET_KEY_LABELS, key) ? FACET_KEY_LABELS[key] : undefined) ?? key
     for (const value of values ?? []) {
-      const valueLabel = key === 'pricing' ? (PRICING_VALUE_LABELS[value] ?? value) : value
+      const valueLabel =
+        value === '__missing' || value === 'unknown'
+          ? '未标注'
+          : key === 'pricing'
+            ? ((Object.hasOwn(PRICING_VALUE_LABELS, value) ? PRICING_VALUE_LABELS[value] : undefined) ?? value)
+            : value
       out.push({ key, keyLabel, value, valueLabel })
     }
   }
@@ -269,7 +282,7 @@ export function describeSelectedFacets(facets: Record<string, string[]>): Select
 export function relaxedPricingNotice(relaxedFacets?: Record<string, string[]>): string | null {
   const values = relaxedFacets?.pricing ?? []
   if (values.length === 0) return null
-  const labels = values.map((v) => PRICING_VALUE_LABELS[v] ?? v)
+  const labels = values.map((v) => (Object.hasOwn(PRICING_VALUE_LABELS, v) ? PRICING_VALUE_LABELS[v] : undefined) ?? v)
   return `暂无已标注为「${labels.join('、')}」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。`
 }
 
@@ -287,7 +300,10 @@ export function inferredConditionLabels(input: {
   if (input.inferredTag) out.push(`标签「${input.inferredTag}」`)
   if (input.inferredCategory) out.push(`分类「${input.inferredCategory}」`)
   for (const [key, values] of Object.entries(input.inferredFacets ?? {})) {
-    if (values.length > 0) out.push(`${FACET_KEY_LABELS[key] ?? key}「${values.join(' / ')}」`)
+    if (values.length > 0) {
+      const labels = values.map((v) => (v === '__missing' || v === 'unknown' ? '未标注' : v))
+      out.push(`${(Object.hasOwn(FACET_KEY_LABELS, key) ? FACET_KEY_LABELS[key] : undefined) ?? key}「${labels.join(' / ')}」`)
+    }
   }
   return out
 }

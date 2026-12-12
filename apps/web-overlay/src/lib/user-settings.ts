@@ -55,6 +55,8 @@ export interface UserSettingsModel {
    * weather-widget.tsx 的采纳水位），不再另存一份单位值。
    */
   tempUnit: WeatherUnit
+  /** 账号级当前插件主题 slug（跨设备；null = 未启用插件主题，M2 对账据此自动应用） */
+  activePluginThemeSlug: string | null
   /** 0 表示从未保存过；云端返回的 Overview.settings 契约要求该字段必填 */
   updatedAt: number
 }
@@ -155,6 +157,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingsModel = {
   hiddenHomeModules: [],
   weatherCity: null,
   tempUnit: 'celsius',
+  activePluginThemeSlug: null,
   updatedAt: 0,
 }
 
@@ -285,6 +288,12 @@ export function normalizeUserSettings(raw?: unknown): UserSettingsModel {
       : [],
     weatherCity: normalizeWeatherCityPreference(s.weatherCity),
     tempUnit: normalizeUnit(s.tempUnit),
+    activePluginThemeSlug:
+      typeof s.activePluginThemeSlug === 'string' &&
+      s.activePluginThemeSlug.trim().length > 0 &&
+      s.activePluginThemeSlug.trim().length <= 128
+        ? s.activePluginThemeSlug.trim()
+        : null,
     updatedAt:
       typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt)
         ? s.updatedAt

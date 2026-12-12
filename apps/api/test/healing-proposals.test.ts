@@ -338,9 +338,12 @@ describe("P1-2 线C 死链提案闭环", () => {
     expect(replIssue.recommendedAction).toBe("redirect_to_alternative");
     expect(replIssue.autoResolvable).toBe(true);
     expect(replIssue.waybackRecoveryUrl).toBeUndefined();
-    // verified 平替理由原样；未验证的必须标注实测档位，不冒充已验证
+    // 平替理由原样，实测档位结构化透传 grade（不再压进 reason 文案，
+    // 前端按 grade 判定可采纳性，不冒充已验证）
     expect(replIssue.suggestedReplacements[0].reason).toBe("同类目");
-    expect(replIssue.suggestedReplacements[1].reason).toContain("未验证");
+    expect(replIssue.suggestedReplacements[0].grade).toBe("verified");
+    expect(replIssue.suggestedReplacements[1].reason).toBe("标签相近");
+    expect(replIssue.suggestedReplacements[1].grade).toBe("unverified");
 
     const archIssue = issues.find((i) => i.siteId === arch.id)!;
     expect(archIssue.recommendedAction).toBe("archive_and_notify");
@@ -569,7 +572,7 @@ describe("P1-2 线C 死链提案闭环", () => {
     expect(after?.status).toBe("active");
   });
 
-  it("空库 report：健康分 100、计数全 0", async () => {
+  it("空库 report：健康分 null（无站不报满分）、计数全 0", async () => {
     const emptyCtx = await createContext(loadConfig({
       mode: "lite",
       sqlitePath: join(dir, "empty.db"),
@@ -581,7 +584,7 @@ describe("P1-2 线C 死链提案闭环", () => {
       expect(res.statusCode, res.payload).toBe(200);
       const summary = res.json().summary;
       expect(summary.totalSites).toBe(0);
-      expect(summary.healthScore).toBe(100);
+      expect(summary.healthScore).toBeNull();
       expect(summary.issues).toEqual([]);
       expect(summary.issuesTotal).toBe(0);
       expect(summary.issuesTruncated).toBe(false);

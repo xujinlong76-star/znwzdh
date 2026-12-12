@@ -74,7 +74,7 @@ function ModuleLibraryItem({
   onAddModule: (type: string) => void
   onClose: () => void
 }) {
-  const Icon = ICON_MAP[m.icon] || Sparkles
+  const Icon = (Object.hasOwn(ICON_MAP, m.icon) ? ICON_MAP[m.icon] : undefined) || Sparkles
   const { ref, handleRef, isDragging } = useDraggable({
     id: `palette:${m.type}`,
     data: { kind: 'palette-widget', widgetType: m.type, title: m.title },

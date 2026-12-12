@@ -10,6 +10,11 @@
  * 基于 Last-Write-Wins (LWW) 与因果收敛模型，支持多设备离线编辑、无损合流与日志压缩。
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export type CRDTOpType =
   | 'SET_CATEGORY_PIN'
   | 'REORDER_CATEGORIES'
@@ -41,6 +46,8 @@ export interface VideoProgress {
   /** 可选：无可靠设备名时不编造，缺了就别写，卡上只写相对时间。 */
   deviceLabel?: string
 }
+
+
 
 export const VIDEO_PROGRESS_FUTURE_SKEW_MS = 5 * 60 * 1000
 
@@ -321,7 +328,7 @@ export function reduceOperationsToState(
         if (typeof p.deviceLabel === 'string' && p.deviceLabel.length > 0) {
           progress.deviceLabel = p.deviceLabel
         }
-        state.videoProgress[videoId] = progress
+        setOwnRecordValue(state.videoProgress, videoId, progress)
         break
       }
 
@@ -365,9 +372,10 @@ export function reduceOperationsToState(
         if (!siteId) break
         const key = `site_pin_${op.entityId}_${siteId}`
         if (isMoreRecent(key, op)) {
-          const current = state.pinnedSiteIdsByCategory[op.entityId] || []
+          const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
+          const current: string[] = Array.isArray(rawPinned) ? rawPinned : []
           if (!current.includes(siteId)) {
-            state.pinnedSiteIdsByCategory[op.entityId] = [...current, siteId]
+            setOwnRecordValue(state.pinnedSiteIdsByCategory, op.entityId, [...current, siteId])
           }
         }
         break
@@ -378,8 +386,9 @@ export function reduceOperationsToState(
         if (!siteId) break
         const key = `site_pin_${op.entityId}_${siteId}`
         if (isMoreRecent(key, op)) {
-          const current = state.pinnedSiteIdsByCategory[op.entityId] || []
-          state.pinnedSiteIdsByCategory[op.entityId] = current.filter((id) => id !== siteId)
+          const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
+          const current: string[] = Array.isArray(rawPinned) ? rawPinned : []
+          setOwnRecordValue(state.pinnedSiteIdsByCategory, op.entityId, current.filter((id) => id !== siteId))
         }
         break
       }
@@ -655,7 +664,8 @@ export function compactOperationLog(
     }
     if (negative.type === 'UNPIN_SITE_IN_CATEGORY') {
       const siteId = negative.payload?.siteId
-      if (!siteId || reduced.pinnedSiteIdsByCategory[negative.entityId]?.includes(siteId)) continue
+      const reducedPinned = reduced.pinnedSiteIdsByCategory[negative.entityId]
+      if (!siteId || (Array.isArray(reducedPinned) && reducedPinned.includes(siteId))) continue
       compacted.push({ ...negative, payload: { siteId } })
       continue
     }
@@ -667,7 +677,7 @@ export function compactOperationLog(
       continue
     }
     if (negative.type === 'DELETE_VIDEO_PROGRESS') {
-      if (reduced.videoProgress[negative.entityId]) continue
+      if (Object.hasOwn(reduced.videoProgress, negative.entityId) && reduced.videoProgress[negative.entityId]) continue
       // 视频删除的 LWW 水位仍是原始 updatedAt；op.timestamp 也保持原值，避免无关 op 抬高它。
       const payload = { ...(negative.payload || {}), updatedAt: videoOrderTsOf(negative) }
       compacted.push({ ...negative, payload })
@@ -705,8 +715,8 @@ export function compareVectorClocks(
   const allKeys = new Set([...Object.keys(a), ...Object.keys(b)])
 
   for (const k of allKeys) {
-    const valA = a[k] ?? 0
-    const valB = b[k] ?? 0
+    const valA = (Object.hasOwn(a, k) ? a[k] : undefined) ?? 0
+    const valB = (Object.hasOwn(b, k) ? b[k] : undefined) ?? 0
     if (valA > valB) hasGreater = true
     if (valA < valB) hasLess = true
   }
@@ -728,7 +738,7 @@ export class CrdtStore {
 
   constructor(clientId: string) {
     this.clientId = clientId
-    this.clock[clientId] = 0
+    setOwnRecordValue(this.clock, clientId, 0)
   }
 
   getVectorClock(): VectorClock {
@@ -741,8 +751,8 @@ export class CrdtStore {
 
   addSite(site: { url: string; title: string; categoryId: string; id?: string }): string {
     const id = site.id || `site_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-    const nextSeq = (this.clock[this.clientId] ?? 0) + 1
-    this.clock[this.clientId] = nextSeq
+    const nextSeq = ((Object.hasOwn(this.clock, this.clientId) ? this.clock[this.clientId] : undefined) ?? 0) + 1
+    setOwnRecordValue(this.clock, this.clientId, nextSeq)
     const op = createCRDTOperation(
       'UPSERT_CUSTOM_SITE',
       id,
@@ -773,12 +783,12 @@ export class CrdtStore {
 
   getDeltaSince(remoteClock: VectorClock): CRDTOperation[] {
     return this.operations.filter((op) => {
-      const remoteCount = remoteClock[op.clientId] ?? 0
+      const remoteCount = (Object.hasOwn(remoteClock, op.clientId) ? remoteClock[op.clientId] : undefined) ?? 0
       const opSeq = payloadSeq(op.payload)
       if (typeof opSeq === 'number') {
         return opSeq > remoteCount
       }
-      const myCount = this.clock[op.clientId] ?? 0
+      const myCount = (Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0
       return myCount > remoteCount
     })
   }
@@ -788,8 +798,8 @@ export class CrdtStore {
     for (const op of ops) {
       if (this.operations.some((existing) => existing.id === op.id)) continue
       this.operations.push(op)
-      const opSeq = payloadSeq(op.payload) ?? ((this.clock[op.clientId] ?? 0) + 1)
-      this.clock[op.clientId] = Math.max(this.clock[op.clientId] ?? 0, opSeq)
+      const opSeq = payloadSeq(op.payload) ?? (((Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0) + 1)
+      setOwnRecordValue(this.clock, op.clientId, Math.max((Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0, opSeq))
       if (op.type === 'UPSERT_CUSTOM_SITE' && op.payload?.site) {
         const s = op.payload.site
         this.sites.set(s.href, {

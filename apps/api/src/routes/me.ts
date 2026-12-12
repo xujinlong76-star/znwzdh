@@ -38,6 +38,7 @@ import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, use
 import { sendError } from "../error-envelope.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 import { invalidateProfileThrottle, refreshUserProfile } from "../profile-service.ts";
+import { buildVerifyUrl, sendVerificationMail, VERIFY_TTL_MS } from "./account.ts";
 import { recordUserCenterMetric } from "../user-center-metrics.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
 
@@ -96,6 +97,8 @@ const settingsPatchSchema = z
       .optional(),
     // 账号级温度单位偏好：/weather 页与天气挂件同源（缺省 °C）
     tempUnit: z.enum(["celsius", "fahrenheit"]).optional(),
+    // 账号级当前插件主题 slug（跨设备对账用，M2）：null = 显式清除（回系统主题）
+    activePluginThemeSlug: z.string().trim().min(1).max(128).nullable().optional(),
     // 账号级天气城市偏好：null = 显式清除（回默认上海）；坐标只用于搜索 id 过期后重搜匹配
     weatherCity: z
       .object({
@@ -281,8 +284,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       .object({
         username: z.string().trim().min(1).max(40).regex(/^[^\u0000-\u001f<>]+$/, "昵称包含非法字符").optional(),
         avatar: z.string().max(500).nullable().optional(),
-        // 邮箱绑定（T3）：null = 解绑。当前部署不内置邮件服务，不做验证回执——
-        // 唯一性仍要保证（库里有部分唯一索引，先查后写给出 409 而不是裸撞索引）。
+        // 邮箱绑定（T3）：null = 解绑。校验与注册路径同口径（保留域拒绝、
+        // 小写归一、大小写不敏感唯一性，仓储层执行）；改绑新邮箱后验证
+        // 状态归零并下发验证邮件（fullscan-1211 F1）。
         email: z.email().nullable().optional(),
       })
       .refine((v) => v.username !== undefined || v.avatar !== undefined || v.email !== undefined, {
@@ -330,8 +334,26 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
 
+    // 改绑了新邮箱（验证状态已在仓储层归零）：下发验证邮件，失败不阻断
+    // 资料更新（用户可在账号页重发）。同步进 better-auth 的触发点在邮箱
+    // 验证完成后，未验证的新邮箱不会提前进入登录面。
+    let verificationSent = false;
+    if (parsed.data.email && outcome.user.email && !outcome.user.emailVerified) {
+      const token = generateToken();
+      await ctx.repo.createAuthToken({
+        userId: outcome.user.id,
+        purpose: "email_verification",
+        tokenHash: hashToken(token),
+        expiresAt: Date.now() + VERIFY_TTL_MS,
+      });
+      const safeName = outcome.user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      await sendVerificationMail(ctx, ctx.mail, outcome.user.email, safeName, buildVerifyUrl(ctx, token));
+      verificationSent = true;
+    }
+
     return {
       ok: true,
+      verificationSent,
       user: {
         id: outcome.user.id,
         username: outcome.user.username,
@@ -341,6 +363,62 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       },
     };
   });
+
+  // 登录态改密（fullscan-1211 C2-F9）：走本仓 changeUserPassword（验当前
+  // 密码 + 版本递增 + 投影同步同事务），不走 better-auth 原生
+  // change-password（只改 account.password 会被后续投影同步回退旧密码，
+  // 原生端点已停用）。版本递增使全部旧会话失效，前端改密成功后用新密码
+  // 重新登录刷新当前会话。
+  app.post(
+    "/api/me/password",
+    { config: { scope: "public", rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer <redacted> 或有效的身份签名"); }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
+      if (identity.startsWith("anon-")) {
+        return sendError(reply, 403, undefined, "匿名身份不支持修改密码");
+      }
+      const parsed = z
+        .object({
+          currentPassword: z.string().min(1).max(256),
+          newPassword: z.string().min(8).max(256),
+        })
+        .safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
+      }
+      const canonical = await ctx.repo.resolveIdentity(identity);
+      const candidates = [canonical, canonical.replace(/^credentials:/, "")];
+      let userId: string | null = null;
+      for (const candidate of candidates) {
+        const user = await ctx.repo.getUser(candidate);
+        if (user) {
+          userId = user.id;
+          break;
+        }
+      }
+      if (!userId) {
+        return sendError(reply, 400, undefined, "该账号没有可修改的登录密码（第三方登录账号请在对应平台修改）");
+      }
+      const outcome = await ctx.repo.changeUserPassword(userId, parsed.data.currentPassword, parsed.data.newPassword);
+      if (!outcome.ok) {
+        if (outcome.reason === "wrong_current") return sendError(reply, 400, undefined, "当前密码不正确");
+        if (outcome.reason === "weak_password") return sendError(reply, 400, undefined, "新密码不符合强度要求（至少 8 位且不能是常见弱密码）");
+        return sendError(reply, 400, undefined, "该账号没有可修改的登录密码");
+      }
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: canonical,
+        actorKind: "user",
+        action: "user.password_change",
+        target: canonical,
+      }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+      return { ok: true, message: "密码已修改，全部旧会话已失效" };
+    },
+  );
 
   app.post(
     "/api/me/diagnostics",
@@ -1936,7 +2014,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         // 书签导出没有条数上限（全量收藏都进文件），截断恒为 false；
         // 若将来加了上限，触顶时应记 true（以实际代码为准）。
         diff: { format: "netscape", favorites: favorites.length, truncated: false },
-      }).catch(() => undefined);
+      }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
 
       recordUserCenterMetric("dataSovereignty.exportBookmarks");
       reply.header("content-type", "text/html; charset=utf-8");
@@ -1977,7 +2057,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       action: "user.delete",
       target: canonical,
       diff: counts,
-    }).catch(() => undefined);
+    }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
     return { ok: true, deleted: counts };
   });
 
@@ -2054,7 +2136,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     }
 
     invalidateProfileThrottle(canonicalTarget);
-    void refreshUserProfile(ctx, canonicalTarget).catch(() => undefined);
+    void refreshUserProfile(ctx, canonicalTarget).catch(() => {
+      // 尽力而为的附带操作：失败不影响主流程。画像刷新失败不影响合并结果，下次访问会再刷。
+    });
 
     await ctx.repo.audit({
       ip: req.ip,
@@ -2071,7 +2155,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         pluginsMoved: result.pluginsMoved,
         vaultNeedsChoice: result.vaultNeedsChoice,
       },
-    }).catch(() => undefined);
+    }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
 
     return { ok: true, ...result };
   });

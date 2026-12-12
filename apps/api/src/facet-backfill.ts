@@ -16,8 +16,13 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { derivePricing, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
+import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
 import type { AppContext } from "./context.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /**
  * 人工核实覆盖表：进程启动时读一次（core 零 IO，覆盖表由宿主注入）。
@@ -28,6 +33,8 @@ import type { AppContext } from "./context.ts";
  * "." 子路径。读不到/解析失败时响亮失败：绝不静默降级为空表，否则回填
  * 会把应命中覆盖表的站写成 unknown，而 fill-if-absent 会让错误值永久粘住。
  */
+
+
 function loadPricingOverrides(): PricingOverrides {
   const coreRequire = createRequire(import.meta.url);
   const coreEntry = coreRequire.resolve("@navhub/core");
@@ -44,6 +51,7 @@ const PRICING_OVERRIDES = loadPricingOverrides();
 export interface FacetBackfillSite {
   id: string;
   url: string;
+  categoryId?: string | null;
   title?: string | null;
   description?: string | null;
   tags?: string[];
@@ -58,6 +66,12 @@ export interface FacetBackfillReport {
   filledPlatform: number;
   /** 已有 pricing、本次跳过的站点数（保护人工标注）。 */
   alreadyLabeled: number;
+  /** 本次新写入的 language 行数（A15 强信号推导）。 */
+  filledLanguage: number;
+  /** 本次新写入的 form 行数。 */
+  filledForm: number;
+  /** 本次新写入的 scene 行数（按一级类目映射）。 */
+  filledScene: number;
   /** 新写入 pricing 的值分布。 */
   byValue: Partial<Record<PricingValue, number>>;
   /** 新写入 pricing 的来源分布：override=人工核实表 / rule=强信号规则 / unknown=显式未标注。 */
@@ -79,9 +93,29 @@ export async function backfillDerivedFacets(
     filledPricing: 0,
     filledPlatform: 0,
     alreadyLabeled: 0,
+    filledLanguage: 0,
+    filledForm: 0,
+    filledScene: 0,
     byValue: {},
     bySource: { override: 0, rule: 0, unknown: 0 },
   };
+  // scene 推导需要「类目 → 一级 slug」：整树读一次建父链索引（类目数百级，成本可忽略）
+  const rootSlugByCategoryId = new Map<string, string>();
+  try {
+    const categories = await ctx.repo.listCategories();
+    const byId = new Map(categories.map((c) => [c.id, c] as const));
+    for (const c of categories) {
+      let cur: typeof c | undefined = c;
+      const seen = new Set<string>();
+      while (cur?.parentId && byId.has(cur.parentId) && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        cur = byId.get(cur.parentId);
+      }
+      if (cur?.slug) rootSlugByCategoryId.set(c.id, cur.slug);
+    }
+  } catch {
+    // 类目树读不到时 scene 推导整体跳过（留空），不阻断 pricing/platform 回填
+  }
   for (const site of sites) {
     const facets = site.facets ?? {};
     if ((facets.pricing?.length ?? 0) > 0) {
@@ -98,12 +132,24 @@ export async function backfillDerivedFacets(
       );
       await ctx.repo.fillSiteFacetIfAbsent(site.id, "pricing", derived.value);
       report.filledPricing += 1;
-      report.byValue[derived.value] = (report.byValue[derived.value] ?? 0) + 1;
-      report.bySource[derived.source] += 1;
+      setOwnRecordValue(report.byValue, derived.value, ((Object.hasOwn(report.byValue, derived.value) ? report.byValue[derived.value] : undefined) ?? 0) + 1);
+      setOwnRecordValue(report.bySource, derived.source, ((Object.hasOwn(report.bySource, derived.source) ? report.bySource[derived.source] : undefined) ?? 0) + 1);
     }
     if ((facets.platform?.length ?? 0) === 0) {
       await ctx.repo.fillSiteFacetIfAbsent(site.id, "platform", "web");
       report.filledPlatform += 1;
+    }
+    // A15：language / form / scene 强信号推导（只填空缺，推导不出留空走未标注桶）
+    const signal = { url: site.url, title: site.title ?? undefined, tags: site.tags };
+    if ((facets.language?.length ?? 0) === 0) {
+      report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", deriveLanguageFacets(signal));
+    }
+    if ((facets.form?.length ?? 0) === 0) {
+      report.filledForm += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "form", deriveFormFacets(signal));
+    }
+    if ((facets.scene?.length ?? 0) === 0) {
+      const rootSlug = site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined;
+      report.filledScene += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "scene", deriveSceneFacet(rootSlug));
     }
   }
   return report;
@@ -114,6 +160,6 @@ export function formatFacetBackfillReport(report: FacetBackfillReport): string {
   return (
     `扫描 ${report.scanned} 站：补 pricing ${report.filledPricing} 条` +
     `（人工核实表 ${report.bySource.override} / 强信号规则 ${report.bySource.rule} / 未标注 ${report.bySource.unknown}），` +
-    `补 platform=web ${report.filledPlatform} 条，已有标注跳过 ${report.alreadyLabeled} 站`
+    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，已有标注跳过 ${report.alreadyLabeled} 站`
   );
 }

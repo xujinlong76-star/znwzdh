@@ -50,21 +50,21 @@ function runAsync(args, cwd = resolve(".")) {
   });
 }
 
-/** 在 dir 下造 name → size 字节的 .html（内容全 'x'，字节数精确）。 */
+/** 在 dir 下造 name → size 字节的 .html（x 填充 + </html> 结尾，字节数精确）。 */
 function seedHtml(dir, files) {
   for (const [name, size] of Object.entries(files)) {
     const full = join(dir, name);
     mkdirSync(join(full, ".."), { recursive: true });
-    writeFileSync(full, "x".repeat(size));
+    writeFileSync(full, "x".repeat(size - 7) + "</html>");
   }
 }
 
-/** 在 dir 下造 name → 任意内容的 .html（用于植入 provenance 探针）。 */
+/** 在 dir 下造 name → 任意内容的 .html（用于植入 provenance 探针；自动补 </html> 结尾）。 */
 function seedHtmlContent(dir, files) {
   for (const [name, content] of Object.entries(files)) {
     const full = join(dir, name);
     mkdirSync(join(full, ".."), { recursive: true });
-    writeFileSync(full, content);
+    writeFileSync(full, content.endsWith("</html>") ? content : content + "</html>");
   }
 }
 
@@ -257,6 +257,16 @@ describe("html-budget --dist 数据来源判据（provenance）", () => {
   });
 });
 
+describe("html-budget 完整性（2026-12-12 截断事故）", () => {
+  it("产物不以 </html> 结尾 → 退出 1 且 incomplete 点名", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "x".repeat(1024));
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
+  });
+});
+
 describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
   it("既无 --dist 又无 URL 时仍报缺少 URL、退出 1", () => {
     const r = run(["--max-kb=4096"]);
@@ -265,7 +275,7 @@ describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
   });
 
   it("本机 HTTP 服务：体量在预算内退出 0，超预算退出 1", async () => {
-    const body = "y".repeat(1500);
+    const body = "y".repeat(1493) + "</html>";
     const server = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end(body);

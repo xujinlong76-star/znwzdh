@@ -8,6 +8,11 @@
  * 4. 弹性调用保障：具备可配置超时、响应体尺寸阈值截断与参数合法性校验
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export interface SynthesizedToolDefinition {
   name: string;
   description: string;
@@ -48,6 +53,8 @@ export interface RestParameterSpec {
  */
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 // 正则元字符转义：把值里的 . * + ? ^ $ { } ( ) | [ ] \ 前加反斜杠
+
+
 function escapeRegExp(value: string): string {
   return value.replace(REGEX_SPECIALS, "\\$&");
 }
@@ -206,13 +213,31 @@ export function isSafeUrl(rawUrl: string, allowPrivate = false): { safe: boolean
 }
 
 /**
+ * 出站请求前的强制校验门：不安全直接抛错，安全则返回解析后的 URL。
+ * 执行器每一跳（首跳 + 每次重定向）都必须先过这道门、且只 fetch
+ * 返回的已校验 URL，校验与使用的是同一个解析结果，不存在
+ * 「校验的是 A、请求的是 B」的缝。
+ */
+export function validateFetchUrl(rawUrl: string, allowPrivate = false): URL {
+  const safety = isSafeUrl(rawUrl, allowPrivate);
+  if (!safety.safe) {
+    throw new Error(`SSRF Guard Violation: ${safety.reason} (${rawUrl})`);
+  }
+  return new URL(rawUrl);
+}
+
+/**
  * 创建受 SSRF 和超时保护的 API 执行器
  */
 export function createGuardedApiExecutor(options: GuardOptions = {}) {
   const timeoutMs = options.timeoutMs ?? 8000;
   const maxBytes = options.maxResponseBytes ?? 512 * 1024;
   const allowPrivate = options.allowPrivateIps ?? false;
-  const fetchImpl = options.fetchFn ?? fetch;
+  // 不提供默认 fetch：core 只做字面校验，识别不了解析到私网的域名
+  // （DNS rebinding）；真执行必须由服务端调用方注入带 DNS 校验的
+  // guarded fetch（apps/api agents 的 guardedToolFetch）。无注入时
+  // fail-closed 抛错，绝不裸 fetch 用户给的 URL。
+  const fetchImpl = options.fetchFn;
 
   return async (
     targetUrl: string,
@@ -241,12 +266,9 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
       let currentMethod = (init.method ?? 'GET').toUpperCase();
       let currentBody = init.body;
       const currentHeaders: Record<string, string> = { ...mergedHeaders };
-      let res: Awaited<ReturnType<typeof fetchImpl>> | undefined;
+      let res: Response | undefined;
       for (let hop = 0; hop <= maxRedirects; hop++) {
-        const safety = isSafeUrl(currentUrl, allowPrivate);
-        if (!safety.safe) {
-          throw new Error(`SSRF Guard Violation: ${safety.reason} (${currentUrl})`);
-        }
+        const validatedUrl = validateFetchUrl(currentUrl, allowPrivate);
         if (options.validateUrl) {
           const customSafety = await options.validateUrl(currentUrl);
           if (!customSafety.safe) {
@@ -267,7 +289,10 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
         } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
         }
-        const response = await fetchImpl(currentUrl, requestInit);
+        if (!fetchImpl) {
+          throw new Error('Guarded executor requires an injected fetchFn with DNS-level SSRF guard');
+        }
+        const response = await fetchImpl(validatedUrl.href, requestInit);
         if (!REDIRECT_STATUS.has(response.status)) {
           res = response;
           break;
@@ -312,7 +337,7 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
 
       const responseHeaders: Record<string, string> = {};
       res.headers.forEach((val, key) => {
-        responseHeaders[key.toLowerCase()] = val;
+        setOwnRecordValue(responseHeaders, key.toLowerCase(), val);
       });
 
       // 读取响应体并控制尺寸
@@ -359,10 +384,10 @@ export function synthesizeRestTool(
   const required: string[] = [];
 
   for (const param of spec.parameters || []) {
-    properties[param.name] = {
+    setOwnRecordValue(properties, param.name, {
       type: param.type,
       description: param.description || `Parameter ${param.name} (${param.in})`,
-    };
+    });
     if (param.required) {
       required.push(param.name);
     }
@@ -401,9 +426,9 @@ export function synthesizeRestTool(
       } else if (p.in === 'query') {
         queryParams.set(p.name, String(val));
       } else if (p.in === 'header') {
-        headerObj[p.name] = String(val);
+        setOwnRecordValue(headerObj, p.name, String(val));
       } else if (p.in === 'body') {
-        bodyObj[p.name] = val;
+        setOwnRecordValue(bodyObj, p.name, val);
       }
     }
 

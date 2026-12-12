@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/lib/outbound-fetch'
 import { NextResponse, type NextRequest } from 'next/server'
 import { readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
@@ -65,7 +66,7 @@ async function forward(
   const method = req.method.toUpperCase()
   const hasBody = method !== 'GET' && method !== 'HEAD'
 
-  const upstream = await fetch(target, {
+  const upstream = await fetchWithTimeout(target, {
     method,
     headers,
     body: hasBody ? await req.arrayBuffer() : undefined,

@@ -60,7 +60,7 @@ describe("FilterBar 结构收编", () => {
 
   it("调用点保留 placeholder/aria-label JSX 字面量（bundle-guard 按字面量扫）", () => {
     const sites = overlayFile("src/components/sites-directory-filterable-grid.tsx");
-    expect(sites).toContain('placeholder="在全部站点中筛选（标题 / 链接 / 描述）..."');
+    expect(sites).toContain('placeholder="在全部站点中筛选（标题 / 链接 / 描述 / 拼音）..."');
     expect(sites).toContain('aria-label="在全部站点中筛选"');
     const category = overlayFile("src/components/category-index-filterable-list.tsx");
     expect(category).toContain('placeholder="快速查找分类或子类目（例如: AI, 数据库, 博客, 官方文档）..."');

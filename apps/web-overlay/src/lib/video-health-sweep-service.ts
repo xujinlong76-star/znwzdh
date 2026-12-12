@@ -138,7 +138,12 @@ interface RunningSweep {
   startedAt: number
 }
 
-let runningSweep: RunningSweep | null = null
+// 与调度器状态同理：instrumentation 与 route 可能拿到不同 bundle 实例，
+// 单飞锁挂 globalThis 才能真正互斥并让状态接口读到同一份运行状态。
+const sweepRunGlobal = globalThis as typeof globalThis & {
+  __navhubVideoHealthSweepRunState?: { runningSweep: RunningSweep | null }
+}
+const sweepRunState = sweepRunGlobal.__navhubVideoHealthSweepRunState ??= { runningSweep: null }
 
 /**
  * 返回当前健康巡检的运行状态（是否在跑、作用域与开始时间）。
@@ -146,27 +151,27 @@ let runningSweep: RunningSweep | null = null
  */
 export function getHealthSweepRunStatus(): { running: boolean; scope: string | null; startedAt: number | null } {
   return {
-    running: runningSweep !== null,
-    scope: runningSweep?.scope ?? null,
-    startedAt: runningSweep?.startedAt ?? null,
+    running: sweepRunState.runningSweep !== null,
+    scope: sweepRunState.runningSweep?.scope ?? null,
+    startedAt: sweepRunState.runningSweep?.startedAt ?? null,
   }
 }
 
 // 尝试开始一轮巡检：已有在跑的返回 false，否则登记并返回 true
 function tryBeginHealthSweepRun(scope: string): boolean {
-  if (runningSweep) return false
-  runningSweep = { scope, startedAt: Date.now() }
+  if (sweepRunState.runningSweep) return false
+  sweepRunState.runningSweep = { scope, startedAt: Date.now() }
   return true
 }
 
 // 结束当前巡检运行（清空在跑标记）
 function endHealthSweepRun(): void {
-  runningSweep = null
+  sweepRunState.runningSweep = null
 }
 
 /** 仅供测试复位单飞锁 */
 export function resetHealthSweepRunForTest(): void {
-  runningSweep = null
+  sweepRunState.runningSweep = null
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +261,7 @@ export async function runHealthSweepPage(
     return await runHealthSweepPageInner(options, deps)
   } catch (error) {
     recordSweepRun({ ok: false, error: error instanceof Error ? error.message : 'health sweep failed' })
+    deps.scheduleMetricsPersist()
     throw error
   } finally {
     endHealthSweepRun()
@@ -498,6 +504,7 @@ export async function runHealthSweepToCompletion(
     }
   } catch (error) {
     recordSweepRun({ ok: false, error: error instanceof Error ? error.message : 'health sweep failed' })
+    deps.scheduleMetricsPersist()
     throw error
   } finally {
     endHealthSweepRun()

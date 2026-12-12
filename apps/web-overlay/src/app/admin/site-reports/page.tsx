@@ -74,7 +74,8 @@ const SOURCE_LABEL = {
  * 直接编译失败，逼着补文案——而不是让新来源被 `?? '来自站点详情页'` 静默吞掉。
  */
 function sourceLabel(source: string): string {
-  return (SOURCE_LABEL as Record<string, string>)[source] ?? `来自未知来源（${source || '空'}）`
+  const labels = SOURCE_LABEL as Record<string, string>
+  return (Object.hasOwn(labels, source) ? labels[source] : undefined) ?? `来自未知来源（${source || '空'}）`
 }
 
 const PAGE_SIZE = 50
@@ -208,7 +209,7 @@ export default function SiteReportsAdminPage() {
                   </p>
                 </div>
                 <span className="text-xs rounded-full border border-border/70 px-2.5 py-0.5">
-                  {STATUS_LABEL[item.status as ReportStatus] ?? item.status}
+                  {(Object.hasOwn(STATUS_LABEL, item.status) ? STATUS_LABEL[item.status as ReportStatus] : undefined) ?? item.status}
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">

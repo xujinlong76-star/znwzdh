@@ -376,7 +376,9 @@ export function resolvePluginDescription(
   // 1) 中文数字紧跟统计单位 → 阿拉伯数字（"四看板" → "4 看板"）。
   //    只认白名单单位，避免把「一带一路」这类词里的数字改掉。
   out = out.replace(
-    /([一二两三四五六七八九十]+)\s*(看板|组件|个站点|个组件|个模块|个引擎|个成员|项变量|大分类)/g,
+    // 负向后顾钉住中文数字串的起点：串内每个位置不再重试整串扫描，
+    // 避免长串中文数字无单位时平方级回溯（CodeQL polynomial-redos）。
+    /(?<![一二两三四五六七八九十])([一二两三四五六七八九十]+)\s*(看板|组件|个站点|个组件|个模块|个引擎|个成员|项变量|大分类)/g,
     (_m, cn: string, unit: string) => {
       const n = cnToArabic(cn)
       return n > 0 ? `${n} ${unit}` : cn + unit
@@ -594,6 +596,18 @@ function isRadiusValue(value: string): boolean {
   const m = RADIUS_PATTERN.exec(value)
   if (!m) return false
   return Number(m[1]) <= 2
+}
+
+/**
+ * 运行时 token 值校验（与清单校验同一口径）：持久化主题（localStorage 旧值 /
+ * 手改存储）可能绕过清单校验直达注入点，注入前再验一次——非法值跳过不注入，
+ * 避免 `--radius: hsl(0.5rem)` 这类坏值把整站圆角打成无效（A17）。
+ */
+export function isValidThemeTokenValue(key: string, value: string): boolean {
+  const v = value.trim()
+  if (key === THEME_RADIUS_VAR) return isRadiusValue(v)
+  if ((THEME_COLOR_VARS as readonly string[]).includes(key)) return isHslTriple(v)
+  return false
 }
 
 function validateSitePackPayload(payload: Record<string, unknown>, errors: string[], warnings: string[]): SitePackPayload {
@@ -1400,7 +1414,7 @@ export function diffPluginManifests(base: PluginManifest, target: PluginManifest
     const tokenChanges: PluginDiffThemeTokenChange[] = []
 
     for (const [key, tVal] of Object.entries(targetTokens)) {
-      if (!(key in baseTokens)) {
+      if (!Object.hasOwn(baseTokens, key)) {
         tokenChanges.push({ token: key, newValue: tVal, status: 'added' })
         result.tokensAddedCount++
         result.hasChanges = true
@@ -1412,7 +1426,7 @@ export function diffPluginManifests(base: PluginManifest, target: PluginManifest
     }
 
     for (const [key, bVal] of Object.entries(baseTokens)) {
-      if (!(key in targetTokens)) {
+      if (!Object.hasOwn(targetTokens, key)) {
         tokenChanges.push({ token: key, oldValue: bVal, status: 'removed' })
         result.tokensRemovedCount++
         result.hasChanges = true

@@ -31,12 +31,17 @@ async function getData() {
 
 /**
  * 服务端按 ?id= 定位目标视频与所属分类：只下发这一条完整条目（含 videoConfig），
- * 不再把整棵导航树塞进 RSC flight。找不到时回退第一条（与既有 :735-757 一致）。
+ * 不再把整棵导航树塞进 RSC flight。
+ *
+ * 带了 ?id= 却查不到时绝不静默回退第一条（fullscan-1211 M5：旧链接/已下架
+ * 视频会悄悄播另一条，URL 还留着旧 id，用户以为播错了）——返回 notFound
+ * 让页面明确告知；只有无 id 时才回退第一条（播放器裸入口的既有语义）。
  */
 function locateInitial(navigationData: NavigationData, requestedId?: string): {
     initialVideo: NavigationSubItem | null
     initialCategoryId?: string
     initialSubCategoryId?: string
+    notFound?: boolean
 } {
     const categories = navigationData.navigationItems || []
     if (requestedId) {
@@ -48,6 +53,7 @@ function locateInitial(navigationData: NavigationData, requestedId?: string): {
                 if (found) return { initialVideo: found, initialCategoryId: cat.id, initialSubCategoryId: sub.id }
             }
         }
+        return { initialVideo: null, notFound: true }
     }
     for (const cat of categories) {
         const direct = (cat.items || []).find((it) => it.videoConfig)
@@ -60,14 +66,23 @@ function locateInitial(navigationData: NavigationData, requestedId?: string): {
     return { initialVideo: null }
 }
 
-// 视频播放器页元信息（不收录）。
-export async function generateMetadata(): Promise<Metadata> {
-    const { siteData } = await getData()
+// 视频播放器页元信息（不收录）：按 ?id= 取当前视频标题，
+// 分享/收藏时能分清是哪条视频（L8：此前恒为通用「视频播放器」）。
+export async function generateMetadata({
+    searchParams,
+}: {
+    searchParams?: Promise<{ id?: string }>
+}): Promise<Metadata> {
+    const { navigationData, siteData } = await getData()
+    const requestedId = (await searchParams)?.id
+    const { initialVideo, notFound } = locateInitial(navigationData, requestedId)
 
     return {
         // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        title: '视频播放器',
-        description: '视频播放中心',
+        title: initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器',
+        description: initialVideo?.description?.trim()
+            ? initialVideo.description.trim().slice(0, 160)
+            : '视频播放中心',
         keywords: 'Bilibili, YouTube, Videos, Player',
         robots: { index: false, follow: true },
         icons: {
@@ -100,17 +115,32 @@ async function VideoPlayerBody({
 }) {
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
-    const { initialVideo, initialCategoryId, initialSubCategoryId } = locateInitial(navigationData, requestedId)
+    const { initialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
     const faviconUrl = siteData?.appearance?.favicon ?? ''
 
+    // 地标只渲染一个：找不到与正常播放共用同一个 <main>，内容按状态切换
     return (
-        <main id="main-content">
-            <VideoPlayerPageLazy
-                initialVideo={initialVideo}
-                faviconUrl={faviconUrl}
-                initialCategoryId={initialCategoryId}
-                initialSubCategoryId={initialSubCategoryId}
-            />
+        <main id="main-content" className={notFound ? 'mx-auto max-w-2xl px-4 py-16 text-center' : undefined}>
+            {notFound ? (
+                <>
+                    <h1 className="text-xl font-semibold">这个视频找不到了</h1>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                        链接里的视频可能已下架或地址有误。回视频库挑一条继续看吧。
+                    </p>
+                    <p className="mt-6">
+                        <a href="/videos" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+                            回视频库
+                        </a>
+                    </p>
+                </>
+            ) : (
+                <VideoPlayerPageLazy
+                    initialVideo={initialVideo}
+                    faviconUrl={faviconUrl}
+                    initialCategoryId={initialCategoryId}
+                    initialSubCategoryId={initialSubCategoryId}
+                />
+            )}
         </main>
     )
 }

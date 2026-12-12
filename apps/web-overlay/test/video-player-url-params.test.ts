@@ -239,9 +239,9 @@ describe("F-06：离线入口改名“离线缓存”（第 84 轮 D 线）", ()
 
   it("离线对话框一并改名：标题/保存按钮/列表头都不再叫“稍后再看”", () => {
     const src = overlaySource(OFFLINE_MANAGER);
-    expect(src).toContain('<span>离线缓存</span>');
-    expect(src).toContain("保存到离线缓存");
-    expect(src).toContain("离线缓存列表");
+    expect(src).toContain('<span>离线清单</span>');
+    expect(src).toContain("保存到离线清单");
+    expect(src).toContain("离线清单 (");
     expect(src).not.toContain("稍后再看");
   });
 });

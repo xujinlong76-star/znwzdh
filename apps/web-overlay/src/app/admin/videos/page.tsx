@@ -29,9 +29,10 @@ async function fetcher(url: string): Promise<NavigationItem[]> {
 interface HarvestOverview {
     totalVideos: number
     autoHarvestCategories: number
-    averageFreshness: number
+    averageFreshness: number | null
     outdatedCount: number
     historyCount: number
+    platformCounts?: Record<string, number>
 }
 
 // 拉取采集总览的 SWR 取数器，失败时抛错
@@ -49,6 +50,7 @@ export default function VideosAdminPage() {
     const [isMounted, setIsMounted] = useState(false)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
     const [isHarvestModalOpen, setIsHarvestModalOpen] = useState(false)
+    const [harvestCategoryId, setHarvestCategoryId] = useState<string | undefined>(undefined)
     const [isHistoryOpen, setIsHistoryOpen] = useState(false)
     const [searchQuery, setSearchQuery] = useState("")
     const [showEnabled, setShowEnabled] = useState<boolean | null>(null)
@@ -159,11 +161,11 @@ export default function VideosAdminPage() {
                             className="gap-1.5 text-xs h-9"
                         >
                             <History className="h-4 w-4" />
-                            <span>替换历史与回滚 ({overview?.historyCount ?? 0})</span>
+                            <span>替换历史与回滚 ({overview ? overview.historyCount : '--'})</span>
                         </Button>
                         <Button
                             size="sm"
-                            onClick={() => setIsHarvestModalOpen(true)}
+                            onClick={() => { setHarvestCategoryId(undefined); setIsHarvestModalOpen(true) }}
                             className="gap-1.5 text-xs h-9 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-xs"
                         >
                             <Sparkles className="h-4 w-4" />
@@ -176,25 +178,25 @@ export default function VideosAdminPage() {
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">在架视频总数</span>
                         <div className="text-base font-semibold text-foreground">
-                            {overview?.totalVideos ?? 0} 部
+                            {overview ? `${overview.totalVideos} 部` : '--'}
                         </div>
                     </div>
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">已开启自动采集</span>
                         <div className="text-base font-semibold text-amber-700 dark:text-amber-400">
-                            {overview?.autoHarvestCategories ?? 0} / {items.length} 个分类
+                            {overview ? `${overview.autoHarvestCategories} / ${items.length} 个分类` : '--'}
                         </div>
                     </div>
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">平均内容保鲜度</span>
                         <div className="text-base font-semibold text-emerald-700 dark:text-emerald-400">
-                            {overview?.averageFreshness ?? 100} 分
+                            {typeof overview?.averageFreshness === 'number' ? `${overview.averageFreshness} 分` : '—'}
                         </div>
                     </div>
                     <div className="space-y-0.5">
                         <span className="text-muted-foreground">待轮换老化视频</span>
                         <div className="text-base font-semibold text-muted-foreground">
-                            {overview?.outdatedCount ?? 0} 部
+                            {overview ? `${overview.outdatedCount} 部` : '--'}
                         </div>
                     </div>
                 </div>
@@ -203,7 +205,8 @@ export default function VideosAdminPage() {
             {/* 视频时效质量与后台长任务遥测看板 */}
             <VideoTelemetryDashboard
                 categories={items}
-                onTriggerHarvest={() => {
+                onTriggerHarvest={(categoryId) => {
+                    setHarvestCategoryId(categoryId)
                     setIsHarvestModalOpen(true)
                 }}
                 onRefreshCategories={() => {
@@ -321,6 +324,8 @@ export default function VideosAdminPage() {
             <HarvestModal
                 open={isHarvestModalOpen}
                 onOpenChange={setIsHarvestModalOpen}
+                initialCategoryId={harvestCategoryId}
+                platformCounts={overview?.platformCounts}
                 categories={items.map(it => ({ id: it.id, title: it.title }))}
                 onCompleted={() => {
                     mutate()

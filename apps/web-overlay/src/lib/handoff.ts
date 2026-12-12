@@ -261,7 +261,12 @@ export function handoffPrimaryLabel(item: HandoffItem): string {
 /** 卡面副行：进度 + 相对时间，不写设备名（没有可靠来源，不编造）。 */
 export function handoffDetailLine(item: HandoffItem, now = Date.now()): string {
   const when = formatRelativeTime(item.updatedAt, now)
-  if (item.kind === 'video') return `看到 ${item.progressPercent}% · ${when}`
+  if (item.kind === 'video') {
+    // 时长未知时进度百分比无意义（存 0），改显示已看位置，不编造 0%
+    return item.durationSec > 0
+      ? `看到 ${item.progressPercent}% · ${when}`
+      : `看到 ${formatDuration(item.timestampSec) || '开头'} · ${when}`
+  }
   if (item.kind === 'visit') return `${when}打开过`
   return item.episode > 0 ? `追到第 ${item.episode} 集 · ${when}` : `刚加入追剧 · ${when}`
 }

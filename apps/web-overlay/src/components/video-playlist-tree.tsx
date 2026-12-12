@@ -65,6 +65,7 @@ export function VideoPlaylistTree({
         key={item.id}
         onClick={() => hasVideoConfig && onSelectVideo(item)}
         disabled={!hasVideoConfig}
+        aria-current={isSelected ? 'true' : undefined}
         className={cn(
           "w-full text-left px-3 py-2 rounded-lg transition-all duration-200 flex items-start gap-2",
           "hover:bg-accent/50",
@@ -77,6 +78,11 @@ export function VideoPlaylistTree({
           isSelected ? "text-primary" : "text-muted-foreground"
         )} />
         <span className="text-sm line-clamp-2">{item.title}</span>
+        {isSelected && (
+          <span className="ml-auto shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+            正在播放
+          </span>
+        )}
       </button>
     )
   }

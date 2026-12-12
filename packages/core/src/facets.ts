@@ -8,6 +8,11 @@
  * 3. 渐进式披露：支持与主分类树 (Categories) 及领域标签 (Tags) 自由交叉叠加。
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export type BuiltinFacetKey = "pricing" | "platform" | "form" | "language" | "scene";
 export type FacetKey = BuiltinFacetKey | (string & {});
 
@@ -39,7 +44,32 @@ export interface FacetGroupSummary {
   label: string;
   labelEn?: string | undefined;
   description?: string | undefined;
+  multiselect?: boolean;
   options: FacetOptionCount[];
+}
+
+/**
+ * A-13 未标注桶：查询哨兵，永不落库。站点在某分面下「没有 site_facets 行」
+ * 或显式标了 unknown，都归入这个桶；计数时补齐覆盖缺口，过滤时查
+ * NOT EXISTS / unknown 并集。这样分面计数能对齐站点总数，而不是只报
+ * 已标注子集（实测 4574/6640，2066 站无分面行时合计对不上）。
+ */
+
+
+export const FACET_MISSING_VALUE = "__missing";
+export const FACET_MISSING_LABEL = "未标注";
+export const FACET_MISSING_LABEL_EN = "Not labeled";
+export const FACET_UNKNOWN_VALUE = "unknown";
+
+/** 写入侧哨兵判断：只有 __missing 永不落库，显式 unknown 是真实标注值。 */
+export function isFacetMissingSentinel(value: string): boolean {
+  return value.trim().toLowerCase() === FACET_MISSING_VALUE;
+}
+
+/** 查询/计数侧未标注桶判断：哨兵与显式 unknown 同义。 */
+export function isFacetMissingBucketValue(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return normalized === FACET_MISSING_VALUE || normalized === FACET_UNKNOWN_VALUE;
 }
 
 /**
@@ -136,6 +166,7 @@ export function getFacetDefinition(key: string): FacetDefinition | undefined {
  * 获取分面项的人类可读中文标签
  */
 export function getFacetOptionLabel(key: string, value: string): string {
+  if (isFacetMissingBucketValue(value)) return FACET_MISSING_LABEL;
   const def = getFacetDefinition(key);
   if (!def) return value;
   const opt = def.options.find((o) => o.value === value.trim().toLowerCase());
@@ -159,12 +190,14 @@ export function normalizeFacets(
       if (!key) continue;
       let values: string[] = [];
       if (Array.isArray(v)) {
-        values = v.map((item) => String(item).trim().toLowerCase()).filter(Boolean);
-      } else if (typeof v === "string" && v.trim()) {
+        values = v
+          .map((item) => String(item).trim().toLowerCase())
+          .filter((item) => Boolean(item) && !isFacetMissingSentinel(item));
+      } else if (typeof v === "string" && v.trim() && !isFacetMissingSentinel(v)) {
         values = [v.trim().toLowerCase()];
       }
       if (values.length > 0) {
-        out[key] = [...new Set(values)];
+        setOwnRecordValue(out, key, [...new Set(values)]);
       }
     }
   }
@@ -173,7 +206,7 @@ export function normalizeFacets(
   if (!out.scene && Array.isArray(fallbackWorkspaces) && fallbackWorkspaces.length > 0) {
     const ws = fallbackWorkspaces
       .map((w) => String(w).trim().toLowerCase())
-      .filter(Boolean);
+      .filter((w) => Boolean(w) && !isFacetMissingSentinel(w));
     if (ws.length > 0) {
       out.scene = [...new Set(ws)];
     }
@@ -281,7 +314,100 @@ export function clampFacetFilter(input: unknown): FacetFilterResult {
     if (values.length > FACET_MAX_VALUES_PER_KEY) {
       return { error: `facets.${key} 最多 ${FACET_MAX_VALUES_PER_KEY} 个值，收到 ${values.length} 个` };
     }
-    facets[key.toLowerCase()] = [...new Set(values)];
+    setOwnRecordValue(facets, key.toLowerCase(), [...new Set(values)]);
   }
   return { facets };
+}
+
+/* ------------------------------------------------------------------ */
+/* 分面推导（A15）：language / form / scene 的强信号规则                 */
+/* 纪律与 pricing 同源：只认无歧义信号，宁缺毋滥；推导不出就留空        */
+/* （前台走 __missing「未标注」桶），绝不按弱信号猜。                    */
+/* ------------------------------------------------------------------ */
+
+export interface FacetSignalInput {
+  url: string;
+  title?: string | undefined;
+  tags?: string[] | undefined;
+}
+
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
+
+function tagSet(tags: string[] | undefined): Set<string> {
+  return new Set((tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean));
+}
+
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 语言支持推导（强信号）：
+ * - zh：站名本身是中文（站点以中文名示人）、.cn 域名、或标签明示中文/汉化/国产；
+ * - en：标签明示英文/English；
+ * - multilingual：标签明示多语言/多国语言/国际化/i18n。
+ * 描述文本不作信号（站内简介由编辑统一用中文撰写，与站点界面语言无关）。
+ */
+export function deriveLanguageFacets(input: FacetSignalInput): string[] {
+  const tags = tagSet(input.tags);
+  const out: string[] = [];
+  const title = input.title ?? "";
+  const host = hostnameOf(input.url);
+  const zhSignals = ["中文", "中文版", "中文界面", "汉化", "国产", "中文友好", "支持中文"];
+  if (CJK_RE.test(title) || host.endsWith(".cn") || zhSignals.some((s) => tags.has(s))) {
+    out.push("zh");
+  }
+  if (["英文", "英文版", "英文界面", "english"].some((s) => tags.has(s))) {
+    out.push("en");
+  }
+  if (["多语言", "多国语言", "多语种", "国际化", "i18n", "multilingual"].some((s) => tags.has(s))) {
+    out.push("multilingual");
+  }
+  return out;
+}
+
+/**
+ * 产品形态推导（强信号，只认标签明示）：
+ * CLI/命令行 → cli；API/SDK → api；自托管/私有部署 → self_hosted；
+ * 桌面应用/桌面软件 → desktop；框架/组件库/代码库 → library；SaaS → saas。
+ * 「开源」「在线」这类弱信号不作数（开源不等于代码库形态）。
+ */
+export function deriveFormFacets(input: FacetSignalInput): string[] {
+  const tags = tagSet(input.tags);
+  const out: string[] = [];
+  const has = (...names: string[]) => names.some((n) => tags.has(n.toLowerCase()));
+  if (has("cli", "命令行", "命令行工具", "终端工具")) out.push("cli");
+  if (has("api", "sdk", "开发者api", "开放api", "api接口")) out.push("api");
+  if (has("自托管", "私有部署", "自建部署", "docker部署", "可自建", "self-hosted", "self_hosted")) out.push("self_hosted");
+  if (has("桌面应用", "桌面软件", "桌面客户端", "desktop")) out.push("desktop");
+  if (has("框架", "组件库", "代码库", "函数库", "library", "framework")) out.push("library");
+  if (has("saas", "在线saas")) out.push("saas");
+  return out;
+}
+
+/**
+ * 应用场景推导：按站点所属一级类目 slug 映射。
+ * 类目是编辑定版的归属事实，场景语义（适用的工作流）与之同源；
+ * 无对应场景的一级类目（学习/资讯/职业/影音/生活/金融/短剧）不硬凑，留空。
+ */
+export const SCENE_BY_ROOT_CATEGORY_SLUG: Readonly<Record<string, string>> = {
+  "ai-tools": "ai",
+  "backend-cloud": "ops",
+  "developer-resources": "dev",
+  "frontend-development": "dev",
+  "design-and-creative": "design",
+  "content-creation": "content",
+  "office-productivity": "productivity",
+};
+
+export function deriveSceneFacet(rootCategorySlug: string | null | undefined): string[] {
+  if (!rootCategorySlug) return [];
+  const scene = Object.hasOwn(SCENE_BY_ROOT_CATEGORY_SLUG, rootCategorySlug)
+    ? SCENE_BY_ROOT_CATEGORY_SLUG[rootCategorySlug]
+    : undefined;
+  return scene ? [scene] : [];
 }

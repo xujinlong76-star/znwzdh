@@ -37,6 +37,13 @@ export interface FieldIssue {
 }
 
 // 分面值归一化：字符串去首尾空白并转小写，非字符串返回空串（比对前统一口径）
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function normalizeValue(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }
@@ -56,10 +63,10 @@ export function canonicalFacets(raw: Record<string, readonly string[]> | null | 
       .map((value) => normalizeValue(value))
       .filter(Boolean)
     if (values.length === 0) continue
-    collected[key] = [...new Set(values)].sort()
+    setOwnRecordValue(collected, key, [...new Set(values)].sort())
   }
   const out: FacetDraft = {}
-  for (const key of Object.keys(collected).sort()) out[key] = collected[key]
+  for (const key of Object.keys(collected).sort()) setOwnRecordValue(out, key, collected[key])
   return out
 }
 
@@ -93,7 +100,7 @@ export function toggleFacetValue(
 
   const out: FacetDraft = { ...draft }
   if (next.length === 0) delete out[key]
-  else out[key] = next
+  else setOwnRecordValue(out, key, next)
   return canonicalFacets(out)
 }
 
@@ -107,7 +114,7 @@ export function removeFacetValue(draft: FacetDraft, key: string, value: string):
   const next = current.filter((item) => item !== normalizedValue)
   const out: FacetDraft = { ...draft }
   if (next.length === 0) delete out[normalizedKey]
-  else out[normalizedKey] = next
+  else setOwnRecordValue(out, normalizedKey, next)
   return canonicalFacets(out)
 }
 

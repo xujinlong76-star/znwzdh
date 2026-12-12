@@ -1,8 +1,8 @@
 import { hubGetProbe, type HubProbe } from './hub'
-import type { HubPluginAuthorResponse } from '@/lib/navhub-api/plugins';
+import type { HubPluginAuthorResponse } from '@/lib/navhub-api/plugins'
+import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
 
-/** 与 API 路由保持同一格式门槛：非法 key 是 404，不是「上游失败」。 */
-export const AUTHOR_KEY_RE = /^[a-f0-9]{8,64}$/i
+export { AUTHOR_KEY_RE }
 
 /**
  * 拉取某作者名下的插件列表（服务端直取中枢作者接口，前 100 条）。

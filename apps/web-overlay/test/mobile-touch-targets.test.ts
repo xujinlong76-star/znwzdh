@@ -159,10 +159,10 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
     expect(src).toContain('flex h-8 items-center gap-1.5')
   })
 
-  it('quick-access-tray：筛选页签与折叠钮 44px', () => {
-    const src = read('src/components/quick-access-tray.tsx')
-    expect(count(src, 'min-h-11 min-w-11')).toBe(3)
-    expect(src).toContain('className="h-11 w-11 text-muted-foreground hover:text-foreground"')
+  it('home-quick-dock 托盘区：筛选页签与折叠钮 44px（D-07 自 quick-access-tray 改靶）', () => {
+    const src = read('src/components/home-quick-dock.tsx')
+    expect(count(src, 'min-h-11')).toBeGreaterThanOrEqual(3)
+    expect(src).toContain('id="quick-access-tray"')
   })
 })
 

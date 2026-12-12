@@ -189,7 +189,7 @@ export default function AdminUrlHealthJobsPage() {
                         </td>
                         <td className="px-3 py-2">{job.slug}</td>
                         <td className="px-3 py-2">
-                          <Badge variant={stateVariant(job.state)}>{STATE_LABEL[job.state]}</Badge>
+                          <Badge variant={stateVariant(job.state)}>{(Object.hasOwn(STATE_LABEL, job.state) ? STATE_LABEL[job.state] : undefined) ?? job.state}</Badge>
                           {job.nextRunAt && job.state !== 'done' ? (
                             <span className="ml-2 text-xs text-muted-foreground">
                               将于 {new Date(job.nextRunAt).toLocaleString('zh-CN')} 重试

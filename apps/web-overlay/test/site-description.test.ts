@@ -160,7 +160,7 @@ describe('categoryMetaTitle 双口径（2026-12-02 W287）', () => {
 })
 
 describe('homeMetaDescription 双口径显式化', () => {
-  it('两口径数字均 >0 且各自标注口径', () => {
+  it('两口径数字均 >0：收录报在架口径，精选以「其中」拼（A-10）', () => {
     const d = homeMetaDescription({
       brand: '山羊胡',
       rawDescription: '短',
@@ -170,10 +170,9 @@ describe('homeMetaDescription 双口径显式化', () => {
     })
     expect(d).toContain('6312')
     expect(d).toContain('4824')
-    // W295 边界修正：钉语义要素不钉整句——「在架活跃」是口径核心（状态限定），
-    // 换措辞不假红、丢「活跃」限定必红（参照 src 模板定版「sites 表在架活跃口径」）
-    expect(d).toContain('在架活跃口径')
-    expect(d).toContain('目录导航口径')
+    // A-10：口径标注改为子集措辞「其中精选」——精选<收录时才拼，
+    // 精选>收录时不拼（防「精选 6676 > 收录 6640」字面矛盾，见 a10 守卫）。
+    expect(d).toContain('其中精选 4824')
     expect(d).toContain('18 个大类')
   })
   it('任一口径 <=0 时退回原文案，绝不编数字', () => {

@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { safeWindowOpen } from '@/lib/safe-url'
-import { PlayCircle, Clock, Check, Download, Play, Eye, User } from 'lucide-react'
+import { isAllowedHost, safeWindowOpen } from '@/lib/safe-url'
+import { PlayCircle, Clock, Check, BookmarkPlus, Play, Eye, User } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import { formatDuration } from '@/lib/video-format'
 import { isInWatchLater, toggleWatchLater, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { saveOfflineVideo, isOfflineVideo } from '@/lib/offline-video-cache'
 import { getPlaybackRecord } from '@/lib/video-playback-storage'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
+import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import Image from 'next/image'
 
 interface VideoCardProps {
@@ -96,7 +96,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
     // （签名不能在这里现算：node:crypto 会把 buffer/crypto 垫片打进客户端包）
     // 特别说明：对于 Bilibili（hdslb.com / biliimg.com）等存在已知严格防盗链及网络重置（net::ERR_CONNECTION_CLOSED）的域，
     // 若服务端已下发预签代理 URL，直接优先走代理，避免首屏控制台大量 ERR 噪音与闪烁重试
-    const isStrictAntiLeech = rawCoverPath.includes('hdslb.com') || rawCoverPath.includes('biliimg.com')
+    const isStrictAntiLeech = isAllowedHost(rawCoverPath, ['hdslb.com', 'biliimg.com'])
     const normalizedCoverPath = (isUsingProxy || isStrictAntiLeech) && item.mediaProxyIconUrl
         ? item.mediaProxyIconUrl
         : rawCoverPath
@@ -125,19 +125,25 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
         }
     }
 
-    // 获取平台标识
+    // 获取平台标识：没有 videoConfig.type 就不标平台——
+    // 此前默认 'bilibili'，无配置的卡片也被标成 B 站（L7）。
     const getPlatformBadge = () => {
-        const platform = videoConfig?.type || 'bilibili'
-        const platformMeta = VIDEO_PLATFORM_REGISTRY[platform] || VIDEO_PLATFORM_REGISTRY.custom
+        const platform = videoConfig?.type
+        const platformMeta = platform
+            ? lookupVideoPlatform(platform)
+            : null
+        if (!platformMeta && videoConfig?.sourceType !== 'auto_trend') return null
 
         return (
             <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                <span
-                    className="px-2 py-0.5 text-[11px] font-semibold text-white rounded-md shadow-xs backdrop-blur-md tracking-tight"
-                    style={{ backgroundColor: platformMeta.badgeColor }}
-                >
-                    {platformMeta.shortName}
-                </span>
+                {platformMeta && (
+                    <span
+                        className="px-2 py-0.5 text-[11px] font-semibold text-white rounded-md shadow-xs backdrop-blur-md tracking-tight"
+                        style={{ backgroundColor: platformMeta.badgeColor }}
+                    >
+                        {platformMeta.shortName}
+                    </span>
+                )}
                 {videoConfig?.sourceType === 'auto_trend' && (
                     <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-amber-500/95 text-amber-950 dark:text-amber-100 rounded-md shadow-xs backdrop-blur-md">
                         🔥 热门
@@ -294,7 +300,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                 </div>
                 </button>
 
-                {/* 右上角快捷操作：稍后再看 / 离线缓存 */}
+                {/* 右上角快捷操作：稍后再看 / 离线清单（M3：只保存条目信息，不下载字节） */}
                 <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-20">
                     <button
                         type="button"
@@ -311,14 +317,14 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                     <button
                         type="button"
                         onClick={handleSaveOffline}
-                        title={isSavedOffline ? '已离线缓存' : '离线缓存'}
+                        title={isSavedOffline ? '已在离线清单' : '保存到离线清单'}
                         className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
                             isSavedOffline
                                 ? 'bg-emerald-600 text-white shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'
                         }`}
                     >
-                        <Download className="w-3.5 h-3.5" />
+                        <BookmarkPlus className="w-3.5 h-3.5" />
                     </button>
                 </div>
             </div>

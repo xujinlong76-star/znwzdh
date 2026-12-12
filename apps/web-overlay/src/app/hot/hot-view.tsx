@@ -21,6 +21,7 @@ import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
 import { reportClick } from '@/lib/navhub-api/search';
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
@@ -28,6 +29,7 @@ import {
   RANK_DOMAINS,
   curatedBadge,
   filterByDomain,
+  filterPluginsByDomain,
   parseDomain,
   resolveHeatMode,
   sortCurated,
@@ -194,17 +196,20 @@ export default function HotView({
     })
   }, [domainTrending, filterQuery])
 
+  // 最新入库榜与访问量榜共用领域胶囊：领域过滤必须同样生效
+  // （fullscan-1211 ⑧：此前 fresh 只套关键词，选了领域仍列全部新站）。
+  const domainFresh = useMemo(() => filterByDomain(fresh, domain), [fresh, domain])
   const filteredFresh = useMemo(() => {
-    if (!filterQuery.trim()) return fresh
+    if (!filterQuery.trim()) return domainFresh
     const q = filterQuery.trim().toLowerCase()
-    return fresh.filter((s) => {
+    return domainFresh.filter((s) => {
       const titleMatch = s.title.toLowerCase().includes(q)
       const descMatch = (s.description ?? '').toLowerCase().includes(q)
       const urlMatch = (s.url ?? '').toLowerCase().includes(q)
       const tagMatch = (s.tags ?? []).some((t) => t.toLowerCase().includes(q))
       return titleMatch || descMatch || urlMatch || tagMatch
     })
-  }, [fresh, filterQuery])
+  }, [domainFresh, filterQuery])
   /**
    * 入榜资格过滤 + 关键词筛选（2026-11-21）。
    *
@@ -218,8 +223,18 @@ export default function HotView({
     () => filterAllRankGroups(pluginRankings),
     [pluginRankings],
   )
+  // 领域胶囊对插件排行同样生效（fullscan-1211 ⑧）：先领域、再关键词。
+  const domainPluginRankings = useMemo(
+    () => ({
+      trending: filterPluginsByDomain(eligiblePluginRankings.trending, domain),
+      popular: filterPluginsByDomain(eligiblePluginRankings.popular, domain),
+      rating: filterPluginsByDomain(eligiblePluginRankings.rating, domain),
+      fresh: filterPluginsByDomain(eligiblePluginRankings.fresh, domain),
+    }),
+    [eligiblePluginRankings, domain],
+  )
   const filteredPluginRankings = useMemo(() => {
-    if (!filterQuery.trim()) return eligiblePluginRankings
+    if (!filterQuery.trim()) return domainPluginRankings
     const q = filterQuery.trim().toLowerCase()
     // 插件排行按名称 / 描述 / 标签匹配筛选词。
     const match = (p: HubPluginItem) =>
@@ -227,26 +242,32 @@ export default function HotView({
       (p.description ?? '').toLowerCase().includes(q) ||
       (p.tags ?? []).some((t) => t.toLowerCase().includes(q))
     return {
-      trending: eligiblePluginRankings.trending.filter(match),
-      popular: eligiblePluginRankings.popular.filter(match),
-      rating: eligiblePluginRankings.rating.filter(match),
-      fresh: eligiblePluginRankings.fresh.filter(match),
+      trending: domainPluginRankings.trending.filter(match),
+      popular: domainPluginRankings.popular.filter(match),
+      rating: domainPluginRankings.rating.filter(match),
+      fresh: domainPluginRankings.fresh.filter(match),
     } satisfies PluginRankGroups
-  }, [eligiblePluginRankings, filterQuery])
+  }, [domainPluginRankings, filterQuery])
+  // 插件总数按 slug 去重（fullscan-1211 ⑧）：同一插件可同时进飙升/下载/
+  // 口碑/新品多榜，四榜长度相加会把「15/20」说成比真实插件数还多。
   const pluginTotal = useMemo(
     () =>
-      pluginRankings.trending.length +
-      pluginRankings.popular.length +
-      pluginRankings.rating.length +
-      pluginRankings.fresh.length,
+      new Set([
+        ...pluginRankings.trending,
+        ...pluginRankings.popular,
+        ...pluginRankings.rating,
+        ...pluginRankings.fresh,
+      ].map((p) => p.slug)).size,
     [pluginRankings],
   )
   const filteredPluginTotal = useMemo(
     () =>
-      filteredPluginRankings.trending.length +
-      filteredPluginRankings.popular.length +
-      filteredPluginRankings.rating.length +
-      filteredPluginRankings.fresh.length,
+      new Set([
+        ...filteredPluginRankings.trending,
+        ...filteredPluginRankings.popular,
+        ...filteredPluginRankings.rating,
+        ...filteredPluginRankings.fresh,
+      ].map((p) => p.slug)).size,
     [filteredPluginRankings],
   )
   // 本机榜单筛选的查询也要进搜索历史（计数取当前 tab 的匹配数）
@@ -375,6 +396,7 @@ export default function HotView({
    * 这里是 /hot → 详情的唯一一次上报，不会重复计数。
    */
   const handleSiteClick = (site: HubSite, position: number) => {
+    recordOfflineVisit({ id: site.id, title: site.title, href: site.url })
     reportClick(site.id, getIdentity(), { position })
   }
 

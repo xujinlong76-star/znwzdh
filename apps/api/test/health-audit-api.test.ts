@@ -24,6 +24,11 @@ vi.mock("@navhub/ai", async (importOriginal) => {
     ...actual,
     guardedFetch: async (url: string, opts?: unknown) => {
       if (url.startsWith("https://archive.org/wayback/available")) {
+        // 只有 old-dead-repo 有真快照；其余站点无快照 → 走平替/归档提案路径
+        // Availability 查询串里带目标 URL，按参数解析比对主机，不做子串判断
+        if (new URL(new URL(url).searchParams.get("url") ?? "", "https://invalid.example").hostname !== "old-dead-repo-2026.org") {
+          return { status: 200, body: JSON.stringify({ archived_snapshots: {} }), headers: {}, finalUrl: url };
+        }
         return {
           status: 200,
           body: JSON.stringify({
@@ -153,6 +158,35 @@ describe("站点自治巡检与无感自愈 API (/api/admin/audit/*)", () => {
     expect(issue.waybackRecoveryUrl).toContain("web.archive.org/web/20260101000000/");
     expect(issue.waybackRecoveryUrl).not.toContain("/web/*/");
     expect(issue.proposalEvidence.snapshotTimestamp).toBe("20260101000000");
+    // F2：平替档位结构化透传，不再折进 reason 文案（wayback 提案无平替，此处仅防回归；
+    // 真正的档位断言在下方无快照站点用例，那里 alternatives 必非空）
+    for (const alt of issue.suggestedReplacements ?? []) {
+      expect(alt.reason).not.toContain("实测档位");
+      expect(alt.grade === undefined || typeof alt.grade === "string").toBe(true);
+    }
+  });
+
+  it("无快照失效站的平替候选带结构化档位（grade 不折进 reason）", async () => {
+    const noSnap = await ctx.repo.createSite({
+      title: "No Snapshot Repo",
+      url: "https://no-snapshot-repo-2026.org/tools",
+      categoryId: testCategoryId,
+      status: "broken",
+      tags: ["git", "code"],
+    });
+    const res = await app.inject({ method: "POST", url: "/api/admin/audit/scan" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const issue = (body.summary.issues as Array<Record<string, unknown>>).find((i) => i.siteId === noSnap.id);
+    expect(issue).toBeDefined();
+    // 无真快照 → replacement 或 archive 提案；同分类 peers 必被逐个实测并写入 alternatives
+    const alts = (issue?.suggestedReplacements ?? []) as Array<{ reason: string; grade?: string; probeReason?: string }>;
+    expect(alts.length).toBeGreaterThan(0);
+    for (const alt of alts) {
+      expect(alt.reason).not.toContain("实测档位");
+      expect(typeof alt.grade).toBe("string");
+      expect((alt.grade as string).length).toBeGreaterThan(0);
+    }
   });
 
   it("POST /api/admin/audit/apply 参数校验拦截", async () => {

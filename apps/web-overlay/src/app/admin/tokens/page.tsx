@@ -65,7 +65,7 @@ function maxScopeOf(scopes: string[]): MaxScope {
   let best: MaxScope = 'read'
   for (const s of scopes) {
     const k = s.toLowerCase() as MaxScope
-    if (k in SCOPE_RANK && SCOPE_RANK[k] > SCOPE_RANK[best]) best = k
+    if (Object.hasOwn(SCOPE_RANK, k) && SCOPE_RANK[k] > SCOPE_RANK[best]) best = k
   }
   return best
 }

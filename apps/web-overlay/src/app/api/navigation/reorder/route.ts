@@ -1,6 +1,14 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import {
+  isVersionConflict,
+  loadNavigationForWrite,
+  navigationConflictResponse,
+  navigationDegradedResponse,
+  saveNavigation,
+} from '@/lib/navigation-write'
 import type { NavigationData } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -19,7 +27,9 @@ export async function POST(request: Request) {
     const { sourceIndex, destinationIndex } = await request.json()
 
     // 获取当前导航数据
-    const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
+    const loaded = await loadNavigationForWrite()
+    if (!loaded) return navigationDegradedResponse()
+    const data = loaded.data
 
     // 确保导航项存在
     if (!data.navigationItems || !Array.isArray(data.navigationItems)) {
@@ -57,19 +67,12 @@ export async function POST(request: Request) {
     data.navigationItems = updatedItems
 
     // 提交更改到存储层
-    await commitFile(
-      'src/navsphere/content/navigation.json',
-      JSON.stringify(data, null, 2),
-      `重新排序导航项 - ${new Date().toISOString()}`,
-      authCheck.githubToken || undefined
-    )
+    await saveNavigation(data, loaded.version, authCheck.githubToken || undefined)
 
     return NextResponse.json(data.navigationItems, { status: 200 })
   } catch (error) {
+    if (isVersionConflict(error)) return navigationConflictResponse()
     console.error('重新排序导航项错误:', error)
-    return NextResponse.json({
-      error: '重新排序导航项失败',
-      details: (error as Error).message
-    }, { status: 500 })
+    return apiInternalError('navigation/reorder/route.ts', error, '重新排序导航项失败')
   }
 }

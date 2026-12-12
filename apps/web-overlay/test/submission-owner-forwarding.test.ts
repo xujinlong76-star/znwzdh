@@ -37,7 +37,8 @@ describe('投稿归属链：匿名身份转发', () => {
     // 旧锚点 indexOf 返回 -1 导致 slice 出空串、断言假红。改用业务语义锚点
     // （身份计算 → 转发调用），并先断言两锚点存在，避免 -1 静默。
     const startAnchor = 'const sessionIdentity = canonicalUserId(session?.user)'
-    const endAnchor = "fetch(HUB_BASE + '/api/submissions'"
+    // D-06 后转发走 fetchWithTimeout（超时+有界读），锚点随之更新
+    const endAnchor = "fetchWithTimeout(HUB_BASE + '/api/submissions'"
     const start = route.indexOf(startAnchor)
     const end = route.indexOf(endAnchor)
     expect(start, '身份计算锚点必须存在').toBeGreaterThanOrEqual(0)

@@ -28,6 +28,9 @@ export interface HubSiteHealthIssue {
     url: string
     reason: string
     matchScore: number
+    /** 探活档位（verified/dead/suspicious 等）；缺省=未探活 */
+    grade?: string
+    probeReason?: string
   }>
   recommendedAction: 'wayback_fallback' | 'redirect_to_alternative' | 'archive_and_notify'
   autoResolvable: boolean
@@ -49,7 +52,7 @@ export interface HubSiteHealthSummary {
   totalSites: number
   activeCount: number
   brokenCount: number
-  healthScore: number
+  healthScore: number | null
   issues: HubSiteHealthIssue[]
   /** 待处理问题总数；issuesTruncated=true 表示列表被返回上限截断 */
   issuesTotal?: number

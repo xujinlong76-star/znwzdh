@@ -157,6 +157,16 @@ describe('过期分区：超 48h 的条目不进新鲜流', () => {
     expect(html).not.toContain('暂无快讯')
   })
 
+  it('未注入 now 时静态首帧不读真实时钟分区，挂载后再按当前时刻分区', () => {
+    const html = renderToStaticMarkup(createElement(NewsStream, {
+      state: { status: 'ready', items: [card(), card({ id: 'news-2', title: '第二条快讯' })] },
+    }))
+    expect(html).toContain('data-news-card="news-1"')
+    expect(html).toContain('data-news-card="news-2"')
+    expect(html).not.toContain('aria-label="过期快讯"')
+    expect(html).not.toContain('未更新')
+  })
+
   it('边界：恰好 48h 为新鲜、48h+1ms 为过期', () => {
     expect(isNewsFresh(NOW - 48 * 60 * 60 * 1000, NOW)).toBe(true)
     expect(isNewsFresh(NOW - 48 * 60 * 60 * 1000 - 1, NOW)).toBe(false)

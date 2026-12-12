@@ -48,13 +48,6 @@ import {
 } from '../src/lib/personal-home-modules'
 import { FEATURE_KEYS } from '../src/lib/site-settings'
 import {
-  ANNOUNCEMENT_CHANGE_EVENT,
-  ANNOUNCEMENT_STORAGE_KEY,
-  readAnnouncementState,
-  shouldRenderAnnouncement,
-  writeAnnouncementState,
-} from '../src/lib/home-announcement'
-import {
   DEFAULT_WORKSPACE_STORAGE_KEY,
   DRAMA_OPT_IN_STORAGE_KEY,
   collectDramaContextSectionIds,
@@ -371,7 +364,8 @@ describe('density/theme prepaint：脚本真跑落值', () => {
   })
 })
 
-describe('personal-home-modules + home-announcement：本机键往返', () => {
+describe('personal-home-modules：本机键往返', () => {
+  // home-announcement 已随 fullscan-1211 D-07 删除（零生产引用），其三态用例随模块退役。
   it('parseHiddenHomeModules 只留已知键并去重，非数组回空', () => {
     const [a, b] = FEATURE_KEYS
     expect(parseHiddenHomeModules([a, 'no-such-key', a, b, 42])).toEqual([a, b])
@@ -390,23 +384,6 @@ describe('personal-home-modules + home-announcement：本机键往返', () => {
     expect(readLocalHiddenHomeModules()).toEqual([])
   })
 
-  it('announcement 三态：默认 auto 不渲染，shown 落盘+发事件，auto 删键', () => {
-    const storage = memoryStorage()
-    const { events } = installFakeWindow(storage)
-    expect(readAnnouncementState()).toBe('auto')
-    expect(shouldRenderAnnouncement('auto')).toBe(false)
-    writeAnnouncementState('shown')
-    expect(storage.getItem(ANNOUNCEMENT_STORAGE_KEY)).toBe('shown')
-    expect(readAnnouncementState()).toBe('shown')
-    expect(shouldRenderAnnouncement('shown')).toBe(true)
-    expect(events.some((e) => e.type === ANNOUNCEMENT_CHANGE_EVENT)).toBe(true)
-    writeAnnouncementState('dismissed')
-    expect(readAnnouncementState()).toBe('dismissed')
-    writeAnnouncementState('auto')
-    expect(storage.getItem(ANNOUNCEMENT_STORAGE_KEY)).toBeNull()
-    storage.setItem(ANNOUNCEMENT_STORAGE_KEY, 'bogus')
-    expect(readAnnouncementState()).toBe('auto')
-  })
 })
 
 describe('workspace-presets：预设解析与本机键', () => {
@@ -521,13 +498,14 @@ describe('preset-staging：暂存/窥视/消费一次', () => {
 })
 
 describe('theme-runtime：注入白名单、持久化、深色暂停、重置干净', () => {
+  // 颜色 token 须为 HSL 三元组（fullscan-1211 isValidThemeTokenValue 校验），'pink' 类命名色会被拒。
   it('set→get 往返；只注入白名单变量；reset 清变量与存储', () => {
     const storage = memoryStorage()
     installFakeWindow(storage)
     const { props, attrs } = installFakeDocument()
     expect(getActiveTheme()).toBeNull()
-    setActiveTheme({ slug: 'sakura', name: '樱花', tokens: { '--primary': ' pink ', '--evil': 'x' }, accent: 'rose' as never })
-    expect(props.get('--primary')).toBe('pink')
+    setActiveTheme({ slug: 'sakura', name: '樱花', tokens: { '--primary': ' 330 80% 60% ', '--evil': 'x' }, accent: 'rose' as never })
+    expect(props.get('--primary')).toBe('330 80% 60%')
     expect(props.has('--evil')).toBe(false)
     expect(attrs.get('data-accent')).toBe('rose')
     const active = getActiveTheme()
@@ -546,12 +524,12 @@ describe('theme-runtime：注入白名单、持久化、深色暂停、重置干
     const { root, props, attrs, classes } = installFakeDocument()
     classes.add('dark')
     expect(isDarkMode()).toBe(true)
-    applyThemeTokens({ '--primary': 'pink' }, 'rose' as never)
+    applyThemeTokens({ '--primary': '330 80% 60%' }, 'rose' as never)
     expect(props.has('--primary')).toBe(false)
     expect(attrs.get('data-accent')).toBe('rose')
     classes.delete('dark')
-    applyThemeTokens({ '--primary': 'pink' })
-    expect(props.get('--primary')).toBe('pink')
+    applyThemeTokens({ '--primary': '330 80% 60%' })
+    expect(props.get('--primary')).toBe('330 80% 60%')
     suspendThemeTokens()
     expect(props.has('--primary')).toBe(false)
     expect(attrs.get('data-accent')).toBe('rose')

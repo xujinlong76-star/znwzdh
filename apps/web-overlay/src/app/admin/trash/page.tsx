@@ -122,7 +122,7 @@ export default function AdminTrashPage() {
         </div>
       ) : (
         <div className="rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b bg-muted/40">
                 <th className="text-left px-3 py-2 font-medium">站点</th>
@@ -137,16 +137,16 @@ export default function AdminTrashPage() {
                 const action = busy[site.id]
                 return (
                   <tr key={site.id} className="border-b last:border-0">
-                    <td className="px-3 py-2">
-                      <div className="font-medium">{site.title}</div>
+                    <td className="px-3 py-2 max-w-[280px]">
+                      <div className="font-medium break-words">{site.title}</div>
                       {site.description && (
                         <div className="text-xs text-muted-foreground max-w-[320px] truncate" title={site.description}>
                           {site.description}
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground max-w-[220px] truncate" title={site.url}>
-                      {site.url}
+                    <td className="px-3 py-2 text-xs text-muted-foreground max-w-[220px]" title={site.url}>
+                      <div className="truncate">{site.url}</div>
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">

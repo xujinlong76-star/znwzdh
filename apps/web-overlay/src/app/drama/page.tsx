@@ -9,6 +9,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { DramaContentLazy } from "./drama-content-lazy";
+import { Footer } from "@/components/footer";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
 import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
@@ -34,11 +35,18 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
     // Hub 读不到时回退到构建期基线（与 /videos 的口径一致），页面不挂。
   }
   const sites = collectDramaSites(navigationItems);
-  if (sites.length === 0 && navigationItems !== baselineNavigation.navigationItems) {
-    // 中枢文档非空但算不出任何短剧入口（短剧段缺失/平台 id 已变）时回落
-    // 构建期基线：基线里有完整短剧段，页面不该渲染「0 个短剧平台入口」
-    // （2026-12-12 手机端实测）。与 getFileContent 的基线回落同一降级哲学。
-    return { sites: collectDramaSites(baselineNavigation.navigationItems) };
+  // 中枢文档非空但观众入口为 0 / 只剩 creators（分类结构漂移、短剧段
+  // 缺失、平台 id 已变，2026-12-12 手机端实测）：与「读不到」同等对待，
+  // 回退构建期基线收集——宁可展示基线平台，也不要整区空白或
+  // 「0 个短剧平台入口」。基线本身不比现结果更好时保留现结果。
+  if (
+    (sites.length === 0 || sites.every((s) => s.group === "creators")) &&
+    navigationItems !== baselineNavigation.navigationItems
+  ) {
+    const baselineSites = collectDramaSites(baselineNavigation.navigationItems);
+    if (sites.length === 0 || baselineSites.some((s) => s.group !== "creators")) {
+      return { sites: baselineSites };
+    }
   }
   return { sites };
 });
@@ -67,8 +75,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DramaPage() {
   const { sites } = await getDramaData();
   return (
-    <main id="main-content">
-      <DramaContentLazy sites={sites} />
-    </main>
+    <>
+      <main id="main-content">
+        <DramaContentLazy sites={sites} />
+      </main>
+      <Footer />
+    </>
   );
 }

@@ -2,6 +2,11 @@
  * 多端漫游三路差异比对与无损合并引擎 (3-Way Layout Diff & Merge Engine)。
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export interface DIYCustomCategory {
   id: string
   title: string
@@ -44,6 +49,8 @@ export interface MergeResult {
  * - 视觉形态：优先采用最后修改方 (LWW)；
  * - 分类排序：保序并集，未见项平滑追加。
  */
+
+
 export function mergeDIYLayoutConfigs(
   local: DIYConfigPayload,
   remote: DIYConfigPayload,
@@ -103,11 +110,11 @@ export function mergeDIYLayoutConfigs(
     ...(remote.pinnedSiteIdsByCategory || {}),
   }
   for (const [catId, siteIds] of Object.entries(local.pinnedSiteIdsByCategory || {})) {
-    const existing = new Set(mergedPinnedSitesMap[catId] || [])
+    const existing = new Set(Array.isArray(mergedPinnedSitesMap[catId]) ? mergedPinnedSitesMap[catId] : [])
     for (const sid of siteIds) {
       existing.add(sid)
     }
-    mergedPinnedSitesMap[catId] = Array.from(existing)
+    setOwnRecordValue(mergedPinnedSitesMap, catId, Array.from(existing))
   }
 
   const merged: DIYConfigPayload = {

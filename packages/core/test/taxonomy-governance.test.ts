@@ -154,6 +154,18 @@ describe("Taxonomy Governance Core Algorithms", () => {
     expect(proposals.some((p) => p.suggestedValue === "罕见单次词")).toBe(false);
   });
 
+  it("auditZeroResultGaps 不把在库站点覆盖的词报成缺口（A17 假阳性）", () => {
+    const zeroQueries = [
+      { query: "Gemini", count: 5, lastAt: Date.now() },
+      { query: "ChatGPT", count: 4, lastAt: Date.now() },
+      { query: "cursor", count: 3, lastAt: Date.now() },
+      { query: "不存在的工具xyz", count: 3, lastAt: Date.now() },
+    ];
+    const existingSiteTerms = ["Google Gemini", "ChatGPT", "Cursor", "cursor.com"];
+    const proposals = auditZeroResultGaps(zeroQueries, [], [], 2, existingSiteTerms);
+    expect(proposals.map((p) => p.suggestedValue)).toEqual(["不存在的工具xyz"]);
+  });
+
   it("auditSiteCategorization 识别站点特征词与分类的明显不契合", () => {
     const sites = [
       {

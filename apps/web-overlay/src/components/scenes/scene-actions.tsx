@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Heart, Loader2, Sparkles, Send, X } from 'lucide-react'
 import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 
 /**
  * 场景页的交互件（P2）：
@@ -214,16 +215,9 @@ function GeneratePanel() {
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {step.sites.map((site) => (
-                  <a
-                    key={site.siteId}
-                    href={safeHref(site.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={site.reason}
-                    className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 text-xs text-foreground hover:border-primary/50"
-                  >
+                  <SiteOutboundLink key={site.siteId} siteId={site.siteId} title={site.title} href={safeHref(site.url)} className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 text-xs text-foreground hover:border-primary/50" rel="noopener noreferrer" linkTitle={site.reason}>
                     {site.title}
-                  </a>
+                  </SiteOutboundLink>
                 ))}
               </div>
             </div>

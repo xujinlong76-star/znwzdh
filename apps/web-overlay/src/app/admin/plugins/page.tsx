@@ -95,7 +95,7 @@ const GOVERNANCE_KIND_META: Record<HubPluginGovernanceAlert['kind'], { label: st
 export function groupGovernanceAlerts(alerts: HubPluginGovernanceAlert[]) {
   const counts = { pending_sla: 0, reported: 0, review_reported: 0 }
   for (const alert of alerts) {
-    if (alert.kind in counts) counts[alert.kind] += 1
+    if (Object.hasOwn(counts, alert.kind)) counts[alert.kind] += 1
   }
   return counts
 }
@@ -214,7 +214,7 @@ function GovernancePanel({
         <>
           <ul className="space-y-1.5">
             {alerts.slice(0, 12).map((alert, idx) => {
-              const meta = GOVERNANCE_KIND_META[alert.kind] ?? { label: alert.kind, chip: 'bg-muted text-muted-foreground border-border/40' }
+              const meta = (Object.hasOwn(GOVERNANCE_KIND_META, alert.kind) ? GOVERNANCE_KIND_META[alert.kind] : undefined) ?? { label: alert.kind, chip: 'bg-muted text-muted-foreground border-border/40' }
               return (
                 <li
                   key={`${alert.kind}:${alert.slug}:${idx}`}
@@ -298,7 +298,7 @@ export default function AdminPluginsPage() {
   // 才禁用，同页其他行仍可点。
   const [rowBusy, setRowBusy] = useState<Record<string, string>>({})
   // 判断指定行是否正忙（有进行中的操作）
-  const isRowBusy = (key: string) => key in rowBusy
+  const isRowBusy = (key: string) => Object.hasOwn(rowBusy, key)
   // 取指定行的忙碌提示文案
   const busyLabel = (key: string) => rowBusy[key]
   // 标记指定行为忙碌并写提示文案
@@ -308,7 +308,7 @@ export default function AdminPluginsPage() {
   // 清除指定行的忙碌标记
   const clearRowBusyKey = (key: string) => {
     setRowBusy((prev) => {
-      if (!(key in prev)) return prev
+      if (!Object.hasOwn(prev, key)) return prev
       const next = { ...prev }
       delete next[key]
       return next
@@ -567,14 +567,14 @@ export default function AdminPluginsPage() {
     if (action === 'hide' && !confirm(`确定要隐藏「${review.pluginName}」的这条评价吗？隐藏后不再计入公开评分与评价列表。`)) {
       return
     }
-    const note = reviewNoteDrafts[review.id]?.trim()
+    const note = (Object.hasOwn(reviewNoteDrafts, review.id) ? reviewNoteDrafts[review.id] : undefined)?.trim()
     const key = `review:${review.id}:${action}`
     setRowBusyKey(key, action === 'hide' ? '隐藏中…' : '恢复中…')
     try {
       await moderatePluginReview(review.id, action, note || undefined)
       toast.success(action === 'hide' ? '评价已隐藏' : '评价已恢复公开')
       setReviewNoteDrafts((prev) => {
-        if (!(review.id in prev)) return prev
+        if (!Object.hasOwn(prev, review.id)) return prev
         const next = { ...prev }
         delete next[review.id]
         return next
@@ -1057,7 +1057,7 @@ export default function AdminPluginsPage() {
                   {telemetry.totalInstalls}
                 </div>
                 <div className="text-[11px] text-muted-foreground pt-0.5">
-                  活跃留存率: {telemetry.totalInstalls > 0 ? Math.round((telemetry.activeInstalls / telemetry.totalInstalls) * 100) : 100}%
+                  活跃留存率: {telemetry.totalInstalls > 0 ? `${Math.round((telemetry.activeInstalls / telemetry.totalInstalls) * 100)}%` : '—'}
                 </div>
               </div>
 
@@ -1561,7 +1561,7 @@ export default function AdminPluginsPage() {
                       {review.status !== 'hidden' && (
                         <input
                           aria-label={`隐藏「${review.pluginName}」这条评价的理由`}
-                          value={reviewNoteDrafts[review.id] ?? ''}
+                          value={(Object.hasOwn(reviewNoteDrafts, review.id) ? reviewNoteDrafts[review.id] : undefined) ?? ''}
                           onChange={(e) => setReviewNoteDrafts((prev) => ({ ...prev, [review.id]: e.target.value }))}
                           placeholder="隐藏理由（可选，留痕用）"
                           maxLength={200}

@@ -14,66 +14,112 @@ export async function dashboardOverview(repo: Repository): Promise<DashboardOver
   const now = Date.now();
   const since24h = now - 86_400_000;
 
+  // 2026-12-12 优化：原 27 条独立 COUNT 在 IO 争抢时逐条打盘（overview 23.7s）。
+  // 合并为按状态/类型分组的单条聚合（配合覆盖索引），语义与原逐条计数一致。
+  const siteStatusRows = await repo.raw(
+    "SELECT status, COUNT(*) AS c FROM sites WHERE deleted_at IS NULL GROUP BY status",
+    []
+  );
+  const byStatus = new Map(siteStatusRows.map((r) => [String(r.status), Number(r.c ?? 0)]));
+  const activeEnabledRow = (
+    await repo.raw(
+      "SELECT COUNT(*) AS c FROM sites WHERE status = 'active' AND enabled = " + repo.enabledLiteral + " AND deleted_at IS NULL",
+      []
+    )
+  )[0];
+
   const [
-    totalSites, activeSites, brokenSites, pendingSites, archivedSites, trashedSites,
     categoriesCount, tagsCount, collectionsCount, favoritesCount,
-    newSites24h,
+    newSites24h, trashedSites,
     healthStats24h,
-    jobsTotal24h, jobsCompleted24h, jobsFailed24h, jobsPending, jobsRunning,
-    auditLogs24h, authFailures24h,
-    eventsTotal24h, searches24h, clicks24h, zeroResults24h,
-    diyAppearanceClicks24h, diyOpenClicks24h, diyShortcutE24h,
+    jobsAgg,
+    auditAgg,
+    eventsAgg,
     storageMetrics,
   ] = await Promise.all([
-    one("SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NULL"),
-    one("SELECT COUNT(*) AS c FROM sites WHERE status = 'active' AND enabled = " + repo.enabledLiteral + " AND deleted_at IS NULL"),
-    one("SELECT COUNT(*) AS c FROM sites WHERE status = 'broken' AND deleted_at IS NULL"),
-    one("SELECT COUNT(*) AS c FROM sites WHERE status = 'pending' AND deleted_at IS NULL"),
-    one("SELECT COUNT(*) AS c FROM sites WHERE status = 'archived' AND deleted_at IS NULL"),
-    one("SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NOT NULL"),
     one("SELECT COUNT(*) AS c FROM categories"),
     one("SELECT COUNT(*) AS c FROM tags"),
     one("SELECT COUNT(*) AS c FROM collections"),
     one("SELECT COUNT(*) AS c FROM favorites WHERE deleted_at IS NULL"),
     one("SELECT COUNT(*) AS c FROM sites WHERE created_at >= ? AND deleted_at IS NULL", [since24h]),
+    one("SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NOT NULL"),
     (async () => {
-      const rows = await repo.raw(
-        "SELECT ok, latency_ms FROM health_checks WHERE checked_at >= ?",
-        [since24h]
-      );
-      const total = rows.length;
-      let okCount = 0;
-      let latencySum = 0;
-      let latencyN = 0;
-      for (const r of rows) {
-        if (r.ok) okCount++;
-        if (r.latency_ms !== null && r.latency_ms !== undefined) {
-          latencySum += Number(r.latency_ms);
-          latencyN++;
-        }
-      }
+      const r = (
+        await repo.raw(
+          "SELECT COUNT(*) AS total, COALESCE(SUM(ok), 0) AS ok_count, AVG(latency_ms) AS avg_latency FROM health_checks WHERE checked_at >= ?",
+          [since24h]
+        )
+      )[0];
+      const total = Number(r?.total ?? 0);
+      const okCount = Number(r?.ok_count ?? 0);
+      const avg = r?.avg_latency === null || r?.avg_latency === undefined ? null : Number(r.avg_latency);
       const rate = total > 0 ? Math.round((okCount / total) * 1000) / 10 : null;
-      const avgLatencyMs = latencyN > 0 ? Math.round(latencySum / latencyN) : null;
+      const avgLatencyMs = avg === null ? null : Math.round(avg);
       return { total, failed: total - okCount, rate, avgLatencyMs };
     })(),
     // KV 存储借住 jobs 表（kind='kv', status='done'）：它不是任务，计入会虚高成功率
-    one("SELECT COUNT(*) AS c FROM jobs WHERE kind <> 'kv' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM jobs WHERE kind <> 'kv' AND status = 'done' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM jobs WHERE kind <> 'kv' AND status = 'failed' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM jobs WHERE kind <> 'kv' AND status = 'pending'"),
-    one("SELECT COUNT(*) AS c FROM jobs WHERE kind <> 'kv' AND status = 'running'"),
-    one("SELECT COUNT(*) AS c FROM audit_logs WHERE created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM audit_logs WHERE action LIKE 'auth.%' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM events WHERE created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM events WHERE kind = 'search' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM events WHERE kind = 'click' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM events WHERE kind = 'zero_result' AND created_at >= ?", [since24h]),
-    // U-155：DIY 入口漏斗三数，与既有三 kind 计数同一查询模式、同一 Promise.all
-    one("SELECT COUNT(*) AS c FROM events WHERE kind = 'diy_appearance_click' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM events WHERE kind = 'diy_open_click' AND created_at >= ?", [since24h]),
-    one("SELECT COUNT(*) AS c FROM events WHERE kind = 'diy_shortcut_e' AND created_at >= ?", [since24h]),
+    (async () => {
+      const r = (
+        await repo.raw(
+          "SELECT " +
+            "SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS total24h, " +
+            "SUM(CASE WHEN status = 'done' AND created_at >= ? THEN 1 ELSE 0 END) AS done24h, " +
+            "SUM(CASE WHEN status = 'failed' AND created_at >= ? THEN 1 ELSE 0 END) AS failed24h, " +
+            "SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, " +
+            "SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END) AS running " +
+            "FROM jobs WHERE kind <> 'kv'",
+          [since24h, since24h, since24h]
+        )
+      )[0];
+      return {
+        total24h: Number(r?.total24h ?? 0),
+        done24h: Number(r?.done24h ?? 0),
+        failed24h: Number(r?.failed24h ?? 0),
+        pending: Number(r?.pending ?? 0),
+        running: Number(r?.running ?? 0),
+      };
+    })(),
+    (async () => {
+      const r = (
+        await repo.raw(
+          "SELECT COUNT(*) AS total, SUM(CASE WHEN action LIKE 'auth.%' THEN 1 ELSE 0 END) AS auth_failures FROM audit_logs WHERE created_at >= ?",
+          [since24h]
+        )
+      )[0];
+      return { total: Number(r?.total ?? 0), authFailures: Number(r?.auth_failures ?? 0) };
+    })(),
+    (async () => {
+      const rows = await repo.raw(
+        "SELECT kind, COUNT(*) AS c FROM events WHERE created_at >= ? GROUP BY kind",
+        [since24h]
+      );
+      const byKind = new Map(rows.map((r) => [String(r.kind), Number(r.c ?? 0)]));
+      const total = [...byKind.values()].reduce((a, b) => a + b, 0);
+      return { byKind, total };
+    })(),
     repo.dbStorageMetrics(),
   ]);
+
+  const totalSites = [...byStatus.values()].reduce((a, b) => a + b, 0);
+  const activeSites = Number(activeEnabledRow?.c ?? 0);
+  const brokenSites = byStatus.get("broken") ?? 0;
+  const pendingSites = byStatus.get("pending") ?? 0;
+  const archivedSites = byStatus.get("archived") ?? 0;
+  const jobsTotal24h = jobsAgg.total24h;
+  const jobsCompleted24h = jobsAgg.done24h;
+  const jobsFailed24h = jobsAgg.failed24h;
+  const jobsPending = jobsAgg.pending;
+  const jobsRunning = jobsAgg.running;
+  const auditLogs24h = auditAgg.total;
+  const authFailures24h = auditAgg.authFailures;
+  const eventsTotal24h = eventsAgg.total;
+  const searches24h = eventsAgg.byKind.get("search") ?? 0;
+  const clicks24h = eventsAgg.byKind.get("click") ?? 0;
+  const zeroResults24h = eventsAgg.byKind.get("zero_result") ?? 0;
+  // U-155：DIY 入口漏斗三数，与既有三 kind 计数同一查询模式、同一 Promise.all
+  const diyAppearanceClicks24h = eventsAgg.byKind.get("diy_appearance_click") ?? 0;
+  const diyOpenClicks24h = eventsAgg.byKind.get("diy_open_click") ?? 0;
+  const diyShortcutE24h = eventsAgg.byKind.get("diy_shortcut_e") ?? 0;
 
   return {
     overview: {
@@ -164,13 +210,21 @@ export async function categorySiteDistribution(repo: Repository, limit = 10): Pr
   const totalRow = (await repo.raw("SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NULL", []))[0];
   const total = Number(totalRow?.c ?? 0);
 
+  // 2026-12-12 优化：原 OR 连接对每个根类目全表扫 sites（255×6962 行访问），
+  // IO 争抢时单查数秒。改为先按类目预聚合（两次索引扫描 + 去重），语义一致：
+  // category_id 与 sub_category_id 同值时只计一次（第二支排除同值行）。
   const rows = await repo.raw(
-    "SELECT c.id, c.title, c.icon, COUNT(s.id) AS site_count, " +
-    "SUM(CASE WHEN s.status = 'broken' THEN 1 ELSE 0 END) AS broken_count " +
+    "SELECT c.id, c.title, c.icon, COALESCE(a.cnt, 0) AS site_count, COALESCE(a.brk, 0) AS broken_count " +
     "FROM categories c " +
-    "LEFT JOIN sites s ON (s.category_id = c.id OR s.sub_category_id = c.id) AND s.deleted_at IS NULL " +
+    "LEFT JOIN (" +
+    "SELECT cid, COUNT(DISTINCT sid) AS cnt, SUM(brk) AS brk FROM (" +
+    "SELECT category_id AS cid, id AS sid, CASE WHEN status = 'broken' THEN 1 ELSE 0 END AS brk FROM sites WHERE deleted_at IS NULL AND category_id IS NOT NULL " +
+    "UNION ALL " +
+    "SELECT sub_category_id AS cid, id AS sid, CASE WHEN status = 'broken' THEN 1 ELSE 0 END AS brk FROM sites WHERE deleted_at IS NULL AND sub_category_id IS NOT NULL AND (category_id IS NULL OR sub_category_id <> category_id)" +
+    ") GROUP BY cid" +
+    ") a ON a.cid = c.id " +
     "WHERE c.parent_id IS NULL " +
-    "GROUP BY c.id ORDER BY site_count DESC LIMIT ?",
+    "ORDER BY site_count DESC LIMIT ?",
     [limit]
   );
 

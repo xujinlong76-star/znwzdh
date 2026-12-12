@@ -51,6 +51,24 @@ const BASE_HEADERS: Record<string, string> = INTERNAL_TOKEN
 const DEFAULT_READ_TIMEOUT_MS = 10_000
 
 /**
+ * 有界等待：promise 在 ms 内未结算则返回 null（不取消底层操作）。
+ * 供缓存读在不带 AbortSignal 的前提下界定等待时长；导出供守卫测试直测。
+ */
+export async function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
+/**
  * 失败一律返回 null，由调用方降级：sitemap / 页面元信息不该因为一次上游抖动
  * 把整站爬虫体验打穿。
  *
@@ -78,20 +96,31 @@ export async function hubGet<T>(
     // 没有 tags 的 Data Cache 条目只能等 revalidate 窗口自然过期。
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
     // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判为运行时数据
-    // （信号使请求不可缓存化）。缓存读不带信号（填充超时由中枢响应性与
-    // Data Cache 兜底）；实时读（revalidate<=0，只出现在 Suspense/缓存
-    // 作用域内）保留超时信号。
+    // （信号使请求不可缓存化）。缓存读不带信号；实时读（revalidate<=0，只
+    // 出现在 Suspense/缓存作用域内）保留超时信号。
     if (timeoutMs > 0 && revalidate <= 0) init.signal = AbortSignal.timeout(timeoutMs)
     // SSRF 2026-11-25：path 至少一处调用方带用户污点（admin/audit 的 searchParams），
     // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
     //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
-    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-    if (!res.ok) return null
-    // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
-    // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
-    const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
-    return JSON.parse(decodeBody(bytes)) as T
+    const load = async (): Promise<T | null> => {
+      const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+      if (!res.ok) return null
+      // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
+      // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
+      const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
+      return JSON.parse(decodeBody(bytes)) as T
+    }
+    // 缓存读的有界等待（2026-12-11 构建事故）：不带信号的 fetch 在中枢
+    // 地址被黑洞（TCP 连上不回包）时会无限挂住，generateStaticParams 与
+    // 预渲染被拖到构建超时整站构建失败。Promise.race 只界定「等多久」、
+    // 不给 fetch 加信号，Cache Components 的可缓存性不受影响；超时收敛
+    // 为 null 走既有降级（页面 degraded、构建回落哨兵），底层 fetch 与
+    // Data Cache 填充继续在后台完成，下一次请求即自愈。
+    if (timeoutMs > 0 && revalidate > 0) {
+      return await raceWithTimeout(load(), timeoutMs)
+    }
+    return await load()
   } catch {
     return null
   }
@@ -151,13 +180,20 @@ export async function hubGetProbe<T>(
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
     if (timeoutMs > 0 && revalidate <= 0) init.signal = AbortSignal.timeout(timeoutMs)
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
-    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-    if (res.status === 404) return { status: 'miss' }
-    if (!res.ok) return { status: 'failed' }
-    // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
-    // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
-    const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
-    return { status: 'ok', data: JSON.parse(decodeBody(bytes)) as T }
+    const load = async (): Promise<HubProbe<T>> => {
+      const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+      if (res.status === 404) return { status: 'miss' }
+      if (!res.ok) return { status: 'failed' }
+      // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
+      // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
+      const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
+      return { status: 'ok', data: JSON.parse(decodeBody(bytes)) as T }
+    }
+    // 与 hubGet 同口径：缓存读用 race 界定等待（不带信号），超时按 failed 降级。
+    if (timeoutMs > 0 && revalidate > 0) {
+      return (await raceWithTimeout(load(), timeoutMs)) ?? { status: 'failed' }
+    }
+    return await load()
   } catch {
     return { status: 'failed' }
   }

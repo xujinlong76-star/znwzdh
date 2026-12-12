@@ -85,12 +85,12 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1274 |
-| `.github/workflows/diy-layout-e2e.yml` | 132 |
+| `.github/workflows/ci.yml` | 1278 |
+| `.github/workflows/diy-layout-e2e.yml` | 134 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
 | `.github/workflows/links-weekly.yml` | 114 |
-| `.github/workflows/responsive-nightly.yml` | 54 |
+| `.github/workflows/responsive-nightly.yml` | 56 |
 | `.github/workflows/seo-audit-weekly.yml` | 66 |
 | `.github/workflows/video-harvest.yml` | 111 |
 | `.github/workflows/video-health-sweep.yml` | 198 |

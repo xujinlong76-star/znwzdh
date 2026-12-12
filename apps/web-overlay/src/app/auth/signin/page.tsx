@@ -39,6 +39,8 @@ function SignInContent() {
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [errorAction, setErrorAction] = useState<'resend-verification' | 'forgot-password' | null>(null)
+  const [isResending, setIsResending] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [availableProviders, setAvailableProviders] = useState<string[]>([])
 
@@ -77,6 +79,8 @@ function SignInContent() {
   const handleCredentialsSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setErrorAction(null)
+    setSuccessMessage(null)
     // 空字段先在本地拦下并明说缺什么（见 lib/auth-form-validation）。
     const validationError = validateSignInForm(username, password)
     if (validationError) {
@@ -87,7 +91,9 @@ function SignInContent() {
     try {
       const res = await signInWithPassword({
         identifier: username.trim(),
-        password: password.trim(),
+        // 密码不 trim：注册/重置都按原文落哈希，登录 trim 会让带首尾
+        // 空格的密码永远登不进来（2026-12-12 账号旅程深测）。
+        password,
       })
 
       if (isSignInSuccess(res)) {
@@ -108,7 +114,9 @@ function SignInContent() {
       // 失败（含「什么都没返回」）一律给出一句可行动的说明 —— 绝不静默收场：
       // 原来的兜底分支只把加载状态关掉，用户点下去什么都看不到。
       setIsLoading(false)
-      setErrorMessage(describeSignInFailure(res).message)
+      const notice = describeSignInFailure(res)
+      setErrorMessage(notice.message)
+      setErrorAction(notice.action ?? null)
     } catch (err) {
       setIsLoading(false)
       setErrorMessage(describeSignInFailure({ status: NETWORK_FAILURE_STATUS }).message)
@@ -121,6 +129,32 @@ function SignInContent() {
   // 及 client-hardcoded-credentials 守卫相违。E2E 管理员登录改走正常密码表单
   // （e2e/helpers.ts signInAsAdmin），口令只从用例进程 env 取、不进包；
   // 服务端播种见 apps/api/src/admin-seed.ts（只认 NAVHUB_E2E_ADMIN_PASSWORD）。
+
+  // 未验证邮箱：重发验证邮件（此前全站无此入口，邮件丢失即死路）
+  const handleResendVerification = async () => {
+    const email = username.trim()
+    if (!email || isResending) return
+    setIsResending(true)
+    try {
+      const res = await fetch('/api/hub/account/resend-verification', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setErrorMessage(null)
+        setErrorAction(null)
+        setSuccessMessage(data?.message ?? '若该邮箱已注册且未验证，验证邮件已发送')
+      } else {
+        setErrorMessage(data?.error ?? '重新发送失败，请稍后重试')
+      }
+    } catch {
+      setErrorMessage('网络异常，重新发送失败，请稍后重试')
+    } finally {
+      setIsResending(false)
+    }
+  }
 
   // 2. GitHub OAuth 登录
   const handleGithubSignIn = async () => {
@@ -216,7 +250,27 @@ function SignInContent() {
               {errorMessage && (
                 <div className="flex items-start gap-2.5 p-3 rounded-lg bg-destructive/15 border border-destructive/30 text-destructive-text text-xs leading-snug animate-in fade-in">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div className="flex-1">{errorMessage}</div>
+                  <div className="flex-1">
+                    {errorMessage}
+                    {errorAction === 'resend-verification' && (
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={isResending}
+                        className="mt-2 block min-h-11 rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/10 disabled:opacity-60"
+                      >
+                        {isResending ? '发送中...' : '重新发送验证邮件'}
+                      </button>
+                    )}
+                    {errorAction === 'forgot-password' && (
+                      <Link
+                        href="/auth/forgot-password"
+                        className="mt-2 inline-flex min-h-11 items-center rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/10"
+                      >
+                        去忘记密码重置
+                      </Link>
+                    )}
+                  </div>
                 </div>
               )}
 

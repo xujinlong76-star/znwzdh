@@ -23,6 +23,23 @@ import { badRequest, conflict } from "./shared.ts";
 export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
 
+/**
+ * 重发冷却：60 秒内不重复发（防邮件轰炸，路由限流 5 次/小时再兜底）；
+ * 冷却后轮换令牌真重发、旧链接作废。旧口径「有活跃令牌就不发」让
+ * 验证邮件丢失的用户 24 小时（重置 1 小时）内收不到新邮件，响应还
+ * 谎称已发送（2026-12-12 账号旅程深测）。
+ */
+const RESEND_COOLDOWN_MS = 60 * 1000;
+
+async function inResendCooldown(
+  ctx: AppContext,
+  userId: string,
+  purpose: "email_verification" | "password_reset",
+): Promise<boolean> {
+  const latest = await ctx.repo.latestActiveAuthTokenCreatedAt(userId, purpose);
+  return latest !== null && Date.now() - latest < RESEND_COOLDOWN_MS;
+}
+
 /** 令牌/账号状态导致的可预期拒绝；事务回滚后仍按原有 400 契约返回。 */
 class PasswordResetRejectedError extends Error {}
 
@@ -330,11 +347,11 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (user.emailVerified) {
         return UNIFORM; // 已验证：静默 no-op（不泄露状态）
       }
-      // 已有未消费令牌则跳过（节流：防邮件轰炸 + 防 auth_tokens 积累）
-      const hasActive = await ctx.repo.hasActiveAuthToken(user.id, "email_verification");
-      if (hasActive) {
-        return UNIFORM; // 仍有活跃令牌：不重发（审计可见尝试但响应不变）
+      // 冷却期内不重复发；冷却后轮换（旧链接作废）真重发
+      if (await inResendCooldown(ctx, user.id, "email_verification")) {
+        return UNIFORM;
       }
+      await ctx.repo.invalidateAuthTokens(user.id, "email_verification");
       const token = generateToken(32);
       await ctx.repo.createAuthToken({
         userId: user.id,
@@ -366,8 +383,8 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       const user = await ctx.repo.findUserByEmail(email);
       // 防枚举：无论是否存在都返回同一成功文案
       if (user) {
-        const hasActive = await ctx.repo.hasActiveAuthToken(user.id, "password_reset");
-        if (!hasActive) {
+        if (!(await inResendCooldown(ctx, user.id, "password_reset"))) {
+          await ctx.repo.invalidateAuthTokens(user.id, "password_reset");
           const token = generateToken(32);
           await ctx.repo.createAuthToken({
             userId: user.id,

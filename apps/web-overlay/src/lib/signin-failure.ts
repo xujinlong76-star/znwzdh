@@ -23,6 +23,8 @@
 /** next-auth `signIn()` 的返回形状（只取我们关心的几个字段） */
 export interface SignInResultLike {
   error?: string | null
+  /** better-auth 错误码（EMAIL_NOT_VERIFIED / LEGACY_PASSWORD_EXPIRED / TOO_MANY_REQUESTS…） */
+  code?: string | null
   ok?: boolean
   status?: number
 }
@@ -38,6 +40,8 @@ export interface SignInFailureNotice {
   userInput: boolean
   /** 值不值得再试一次 */
   retryable: boolean
+  /** 页面可据此渲染下一步动作（重发验证邮件 / 去忘记密码），无则不渲染 */
+  action?: "resend-verification" | "forgot-password"
 }
 
 /** 网络层根本连不上时用这个（`signIn` 抛异常，而不是返回结果） */
@@ -54,6 +58,15 @@ export const ACCESS_DENIED =
 
 export const OAUTH_BROKEN =
   "GitHub 授权登录未能完成（可能是 OAuth 应用配置或回调地址不对）。可以改用管理密码登录。";
+
+export const EMAIL_NOT_VERIFIED =
+  "该邮箱尚未验证，暂时无法登录。请查收注册时的验证邮件完成激活；没收到可以重新发送验证邮件。";
+
+export const LEGACY_PASSWORD_EXPIRED =
+  "旧口令已超过 90 天有效期。请使用忘记密码重置后再登录。";
+
+export const LOGIN_LOCKED =
+  "登录失败次数过多，账号已临时锁定。请 15 分钟后再试，或使用忘记密码重置。";
 
 const SERVER_BROKEN_HINT = "这不是你的密码问题";
 
@@ -125,9 +138,32 @@ export function describeSignInFailure(result?: SignInResultLike | null): SignInF
     };
   }
 
-  // ④ 被白名单拒绝：与密码无关，换账号才能解决，重试没意义
-  if (error === "AccessDenied" || status === 403) {
+  // ③b better-auth 业务拒绝（同为 403/429，必须按 code 分开说）：
+  // 未验证邮箱、旧口令过期、登录锁定与「管理员白名单」毫无关系——
+  // 旧实现把一切 403 都说成白名单，普通注册用户被误导且无路可走。
+  const code = typeof result.code === "string" ? result.code : "";
+  if (code === "EMAIL_NOT_VERIFIED") {
+    return { message: EMAIL_NOT_VERIFIED, userInput: true, retryable: true, action: "resend-verification" };
+  }
+  if (code === "LEGACY_PASSWORD_EXPIRED") {
+    return { message: LEGACY_PASSWORD_EXPIRED, userInput: true, retryable: false, action: "forgot-password" };
+  }
+  if (code === "TOO_MANY_REQUESTS" || status === 429) {
+    return { message: LOGIN_LOCKED, userInput: true, retryable: true, action: "forgot-password" };
+  }
+
+  // ④ 被白名单拒绝：与密码无关，换账号才能解决，重试没意义。
+  // 只认明确的 AccessDenied；裸 403 原因不明，不许猜白名单（见 ③b）。
+  if (error === "AccessDenied") {
     return { message: ACCESS_DENIED, userInput: true, retryable: false };
+  }
+  if (status === 403) {
+    return {
+      message: "登录被拒绝（HTTP 403），但没有收到具体原因。若刚注册，请先完成邮箱验证；若持续出现，请联系管理员。",
+      userInput: true,
+      retryable: true,
+      action: "resend-verification",
+    };
   }
 
   // ⑤ OAuth 相关：本地密码登录仍然可用，所以给一条备选路径

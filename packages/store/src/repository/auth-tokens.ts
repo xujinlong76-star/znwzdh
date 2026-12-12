@@ -57,6 +57,48 @@ export async function consumeAuthToken(
   return changes > 0;
 }
 
+/**
+ * 最近一条未消费且未过期令牌的创建时间（毫秒），无则 null。
+ * 「重新发送」冷却判断用：冷却期内不重复发（防轰炸），冷却后轮换重发——
+ * 旧口径「有活跃令牌就不发」会让验证邮件丢失的用户 24 小时收不到新邮件。
+ */
+export async function latestActiveAuthTokenCreatedAt(
+  repo: Repository,
+  userId: string,
+  purpose: AuthTokenPurpose,
+  now?: number,
+): Promise<number | null> {
+  const t = now ?? Date.now();
+  const row = (
+    await repo.raw(
+      "SELECT created_at FROM auth_tokens WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
+      [userId, purpose, t],
+    )
+  )[0];
+  if (!row) return null;
+  const v = row.created_at as unknown;
+  if (v instanceof Date) return v.getTime();
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * 作废该用户某用途下全部未消费令牌（轮换重发时调用）：新链接发出后
+ * 旧链接立即失效，不让多条有效链接并存扩大泄露面。返回作废条数。
+ */
+export async function invalidateAuthTokens(
+  repo: Repository,
+  userId: string,
+  purpose: AuthTokenPurpose,
+  now?: number,
+): Promise<number> {
+  const t = now ?? Date.now();
+  return repo.runCount(
+    "UPDATE auth_tokens SET consumed_at = ? WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL",
+    [t, userId, purpose],
+  );
+}
+
 /** 该用户某用途下是否已有未消费且未过期的令牌（用于「重新发送」的节流判断） */
 export async function hasActiveAuthToken(
   repo: Repository,

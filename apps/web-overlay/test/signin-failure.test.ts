@@ -85,11 +85,41 @@ describe("凭证问题才指向输入", () => {
 
   it("白名单拒绝：换账号才能解决，所以不给「重试」的暗示", () => {
     const byCode = describeSignInFailure({ error: "AccessDenied" });
-    const byStatus = describeSignInFailure({ status: 403 });
     expect(byCode.message).toBe(ACCESS_DENIED);
-    expect(byStatus.message).toBe(ACCESS_DENIED);
     expect(byCode.retryable).toBe(false);
     expect(byCode.userInput).toBe(true);
+  });
+
+  // 2026-12-12 账号旅程深测改钉：旧断言「裸 403 = 白名单拒绝」编码了真实缺陷——
+  // better-auth 对未验证邮箱（EMAIL_NOT_VERIFIED）、旧口令过期
+  // （LEGACY_PASSWORD_EXPIRED）同样回 403，普通注册用户会被告知「不在管理员
+  // 白名单」，且全站无重发验证入口，旅程死路。裸 403 不再猜白名单。
+  it("未验证邮箱 403：说清要先验证，并给出重发验证邮件的动作", () => {
+    const notice = describeSignInFailure({ status: 403, code: "EMAIL_NOT_VERIFIED", error: "Email not verified" });
+    expect(notice.message).toContain("尚未验证");
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.action).toBe("resend-verification");
+    expect(notice.userInput).toBe(true);
+  });
+
+  it("旧口令过期 403：引导走忘记密码重置，不说白名单", () => {
+    const notice = describeSignInFailure({ status: 403, code: "LEGACY_PASSWORD_EXPIRED" });
+    expect(notice.message).toContain("忘记密码");
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.action).toBe("forgot-password");
+  });
+
+  it("登录锁定 429：说清失败过多稍后再试，不怪白名单/密码", () => {
+    const notice = describeSignInFailure({ status: 429, code: "TOO_MANY_REQUESTS" });
+    expect(notice.message).toContain("15 分钟");
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.retryable).toBe(true);
+  });
+
+  it("裸 403（无 code）：不猜白名单，给可行动的兜底", () => {
+    const notice = describeSignInFailure({ status: 403 });
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.message.length).toBeGreaterThan(8);
   });
 
   it("OAuth 失败时给出一条仍然可用的备选路径（密码登录）", () => {
@@ -199,7 +229,10 @@ describe("登录页接线", () => {
   it("用纯函数判定，不再内联各写一套文案", () => {
     const src = pageSource();
     expect(src).toContain("from '@/lib/signin-failure'");
-    expect(src).toContain("describeSignInFailure(res).message");
+    // 2026-12-12：页面改为先取 notice 再渲染 message+action（重发验证入口），
+    // 断言随新接线改钉，仍守「文案只来自纯函数」。
+    expect(src).toContain("const notice = describeSignInFailure(res)");
+    expect(src).toContain("setErrorMessage(notice.message)");
     expect(src).toContain("describeSignInFailure({ error: urlError }).message");
     // 旧的、被搬到 lib 的文案不许再出现在页面里
     expect(src).not.toContain("密码或 Token 凭证错误");

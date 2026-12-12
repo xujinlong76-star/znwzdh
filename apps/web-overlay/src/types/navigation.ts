@@ -181,15 +181,24 @@ export interface NavigationSubItemRaw {
    */
   hubId?: string
   /**
-   * 服务端巡检的健康状态（与 NavigationSubItem.health 同形）。
-   * processNavigationSubItem 原样透传。注意：卡片上的死链徽标已于
+   * 服务端巡检的健康状态（原始文档形态）。
+   * processNavigationSubItem 只透传公开四字段（ok / httpStatus /
+   * latencyMs / lastCheckedAt），原始文档里的 error（巡检判定长文，
+   * 如 BOT_BLOCKED 说明）与 redirectTo（巡检跟随到的最终地址）是
+   * 内部事实，投影时剥离、绝不进公开载荷（2026-12-12 深测登记）。
+   * 注意：卡片上的死链徽标已于
    * 2026-11-12 移除（静态导航 JSON 从不带该字段，首页也不取中枢数据，
    * 徽标在生产里永远画不出来，见 dead-link.ts 文件头）——本字段目前
    * 的消费方是速览弹窗的健康提示（site-peek-dialog.tsx，经
    * siteHealthBadge 渲染）与卡片（hubId 打通后恢复，见 03 §4.1）。详情页的健康来自中枢站点
    * 本身（HubSite.health），不走这里。
    */
-  health?: NavigationSubItem['health']
+  health?: NavigationSubItem['health'] & {
+    /** 内部巡检判定长文（原始文档独有，投影剥离，消费方不得读） */
+    error?: string | null
+    /** 巡检跟随到的最终地址（原始文档独有，投影剥离，消费方不得读） */
+    redirectTo?: string | null
+  }
 }
 
 export interface SiteAction {
@@ -242,13 +251,19 @@ export interface NavigationSubItem {
   relations?: SiteRelation[]
   liveMetrics?: SiteLiveMetrics
   workspaces?: string[]
+  /**
+   * 公开巡检事实（投影后形态）：只含卡片/徽标/速览消费的四字段。
+   * 缺省语义：health 缺省 = 未巡检（lastCheckedAt 为空时投影整段省略），
+   * 消费方一律先判 `health?.lastCheckedAt` 再读其余字段（或直接把
+   * health 交给 siteHealthState / siteHealthTitle，它们对缺省回 null）。
+   * 内部字段 error / redirectTo 不在此类型里——原始文档有、投影剥离，
+   * 谁想读它们就是在把内部巡检细节带进公开载荷，类型层直接拦下。
+   */
   health?: {
     ok?: boolean
     latencyMs?: number | null
     httpStatus?: number | null
     lastCheckedAt?: number | null
-    error?: string | null
-    redirectTo?: string | null
   }
   /**
    * 服务端预签的图片代理地址（icon 直链被防盗链拦截时的降级 URL）。

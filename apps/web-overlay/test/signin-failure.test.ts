@@ -101,6 +101,23 @@ describe("凭证问题才指向输入", () => {
   });
 });
 
+describe("登录超时：有界等待后必须给出可行动提示", () => {
+  it("SignInTimeout：说清是响应超时、可重试，不怪密码", () => {
+    const notice = describeSignInFailure({ error: "SignInTimeout" });
+    expect(notice.message).toContain("超时");
+    expect(notice.message).not.toContain("不匹配");
+    expect(notice.userInput).toBe(false);
+    expect(notice.retryable).toBe(true);
+  });
+
+  it("raceSignInTimeout：慢请求超时返回哨兵，快请求返回原值", async () => {
+    const { raceSignInTimeout } = await import("@/lib/auth-client");
+    await expect(raceSignInTimeout(Promise.resolve("ok"), 1000)).resolves.toBe("ok");
+    const slow = new Promise((resolve) => setTimeout(() => resolve("late"), 200));
+    await expect(raceSignInTimeout(slow, 30)).resolves.toBe("timeout");
+  });
+});
+
 describe("失败必须有话说（不许静默）", () => {
   it("signIn 什么都没返回：不能说「密码错误」，要说「没有结果，请重试」", () => {
     for (const empty of [null, undefined]) {

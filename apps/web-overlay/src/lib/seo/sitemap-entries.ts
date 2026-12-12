@@ -72,6 +72,9 @@ export const STATIC_PATHS = [
   '/scenes',
   '/exam',
   '/exam/guokao-checklist',
+  '/about',
+  '/privacy',
+  '/terms',
 ] as const
 
 /** origin 归一：去掉末尾斜杠，避免拼出 `//` 这类重复斜杠 URL */

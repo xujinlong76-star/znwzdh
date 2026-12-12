@@ -391,7 +391,12 @@ export function AccountCard({
               </h2>
               {user?.source && (
                 <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                  {user.source === 'credentials' ? '邮箱密码' : user.source === 'github' ? 'GitHub' : user.source}
+                  {user.source === 'github' ? 'GitHub' : '邮箱密码'}
+                </span>
+              )}
+              {user?.role === 'admin' && (
+                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  管理员
                 </span>
               )}
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
@@ -404,7 +409,7 @@ export function AccountCard({
                 const rawId = user?.id ?? ''
                 const colonAt = rawId.indexOf(':')
                 const shortId = colonAt > -1 ? rawId.slice(colonAt + 1, colonAt + 9) : rawId.slice(0, 8)
-                const sourceLabel = user?.source === 'credentials' ? '邮箱登录' : user?.source === 'github' ? 'GitHub 登录' : '已认证账号'
+                const sourceLabel = user?.source === 'github' ? 'GitHub 登录' : '邮箱登录'
                 return shortId ? `${emailPart} · ${sourceLabel} (${shortId})` : `${emailPart} · ${sourceLabel}`
               })()}
             </p>

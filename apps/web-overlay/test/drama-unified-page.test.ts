@@ -66,9 +66,10 @@ vi.mock("next/link", async () => {
 });
 
 vi.mock("@/hooks/useDramaData", () => ({
-  useDramaRankings: () => ({ kind: "loading" as const }),
-  useDramaCalendar: () => ({ kind: "loading" as const }),
-  useDramaUnified: () => ({ kind: unifiedState.kind, data: unifiedState.data }),
+  // 2026-12-10 重试修复：DramaDataState 类型层强制 reload，mock 补空实现。
+  useDramaRankings: () => ({ kind: "loading" as const, reload: () => {} }),
+  useDramaCalendar: () => ({ kind: "loading" as const, reload: () => {} }),
+  useDramaUnified: () => ({ kind: unifiedState.kind, data: unifiedState.data, reload: () => {} }),
 }));
 
 vi.mock("@/hooks/useWatchlist", () => ({

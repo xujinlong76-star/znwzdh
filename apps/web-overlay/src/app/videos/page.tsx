@@ -5,6 +5,7 @@ import { ScrollToTop } from '@/components/ScrollToTop'
 import { getProcessedData } from '@/lib/data-loader'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
+import { applyVideoTotalCounts } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import type { NavigationData } from '@/types/navigation'
@@ -89,26 +90,19 @@ export default async function VideosPage() {
   // 首屏极致性能优化：保留全量分类树结构与精准 totalCount，
   // 仅在首屏下发各子方向前 10 部精选视频，将 Next.js 服务端 RSC 序列化流
   // 从 7.1MB 压缩到 ~220KB，将流式传输从 7 秒压降到毫秒级，实现秒开。
+  // totalCount 走 lib/video-count 的可见口径（58q8 ③）：与 /api/videos
+  // 响应头、客户端概览计数同源，先补计数再切片，切片不影响总数。
+  const counted = applyVideoTotalCounts(navigationData)
   const initialNavigationData: NavigationData = {
-    ...navigationData,
-    navigationItems: navigationData.navigationItems.map(category => {
-      const catItems = category.items || []
-      const subCats = category.subCategories || []
-      const directTotal = catItems.length
-      const subTotal = subCats.reduce((acc, s) => acc + (s.items?.length || 0), 0)
-      const totalCount = directTotal + subTotal
-
-      return {
-        ...category,
-        totalCount,
-        items: catItems.slice(0, 10),
-        subCategories: subCats.map(sub => ({
-          ...sub,
-          totalCount: (sub.items || []).length,
-          items: (sub.items || []).slice(0, 10),
-        })),
-      }
-    }),
+    ...counted,
+    navigationItems: counted.navigationItems.map(category => ({
+      ...category,
+      items: (category.items || []).slice(0, 10),
+      subCategories: (category.subCategories || []).map(sub => ({
+        ...sub,
+        items: (sub.items || []).slice(0, 10),
+      })),
+    })),
   }
 
   return (

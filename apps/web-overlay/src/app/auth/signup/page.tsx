@@ -1,5 +1,6 @@
 'use client'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { useCurrentYear } from '@/lib/use-current-year'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -37,7 +38,7 @@ export default function SignUpPage() {
 
 // 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示
 function SignUpInner() {
-  const currentYear = useSiteViewModel()?.currentYear
+  const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(

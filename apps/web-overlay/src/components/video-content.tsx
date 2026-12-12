@@ -37,6 +37,7 @@ import {
   searchCaptionEntries,
 } from '@/lib/video-caption-store'
 import { getPersonalizedRecommendations } from '@/lib/video-recommendation'
+import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisibleVideos } from '@/lib/video-count'
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { useActionAbortSignal } from '@/lib/use-abort-signal'
@@ -384,26 +385,23 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return ids
     }, [visibleNavigationData])
 
-    /** 视频页概览计数：与侧边栏同一份数据，禁用项不计 */
+    /**
+     * 视频页概览计数：可见口径唯一实现（lib/video-count，58q8 ③）。
+     * totalCount 由服务端同源补齐（SSR 切片后条目不全，只能信它）；
+     * 缺失时按同一函数现算，不再手写第二套过滤。
+     */
     const videoStats = useMemo(() => {
         let categories = 0
         let subCategories = 0
-        let videos = 0
         visibleNavigationData.navigationItems.forEach((category) => {
             if (category.enabled === false) return
             categories += 1
-            if (category.totalCount !== undefined) {
-                videos += category.totalCount
-                subCategories += (category.subCategories || []).filter((sub) => sub.enabled !== false).length
-            } else {
-                videos += (category.items || []).filter((item) => item.enabled !== false).length
-                ;(category.subCategories || []).forEach((sub) => {
-                    if (sub.enabled === false) return
-                    subCategories += 1
-                    videos += (sub.items || []).filter((item) => item.enabled !== false).length
-                })
-            }
+            subCategories += (category.subCategories || []).filter((sub) => sub.enabled !== false).length
         })
+        const items = visibleNavigationData.navigationItems
+        const videos = items.every((category) => category.totalCount !== undefined)
+            ? items.reduce((n, category) => n + (category.totalCount ?? 0), 0)
+            : countVisibleVideos(items)
         return { categories, subCategories, videos }
     }, [visibleNavigationData])
 
@@ -588,16 +586,11 @@ const INITIAL_VISIBLE_CATEGORIES = 2
         }))
     }
 
-    /** 每个分类的可见视频数（禁用项不计，与 videoStats 同一口径） */
+    /** 每个分类的可见视频数（与 videoStats 同一口径，lib/video-count） */
     const categoryChips = useMemo(() => {
         return visibleNavigationData.navigationItems.flatMap((category) => {
             if (category.enabled === false) return []
-            const directCount = (category.items || []).filter((item) => item.enabled !== false).length
-            const subCount = (category.subCategories || []).reduce((sum, sub) => {
-                if (sub.enabled === false) return sum
-                return sum + (sub.totalCount !== undefined ? sub.totalCount : (sub.items || []).filter((item) => item.enabled !== false).length)
-            }, 0)
-            const count = category.totalCount !== undefined ? category.totalCount : directCount + subCount
+            const count = category.totalCount ?? countCategoryVisibleVideos(category)
             return [{ id: category.id, title: category.title, count }]
         })
     }, [visibleNavigationData])
@@ -620,7 +613,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
             .map((sub) => ({
                 id: sub.id,
                 title: sub.title,
-                count: sub.totalCount !== undefined ? sub.totalCount : (sub.items || []).filter((item) => item.enabled !== false).length
+                count: sub.totalCount ?? countSubCategoryVisibleVideos(sub)
             }))
     }, [currentSelectedCategory])
 

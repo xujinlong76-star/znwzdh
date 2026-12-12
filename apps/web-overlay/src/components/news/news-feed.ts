@@ -9,6 +9,8 @@
  * 测试也只能整段 HTML 断言。收敛成纯函数后，每条判据都能独立断言。
  */
 
+import { sanitizeUserCopy } from '@/lib/homepage-slim'
+
 /** 与 packages/store/src/repository/news.ts 的 NewsItem 同形（只取前端需要的字段）。 */
 export interface NewsItemDto {
   id: string
@@ -66,8 +68,9 @@ export function newsSiteHref(siteIds: readonly string[] | null | undefined): str
 export function toNewsCardModel(item: NewsItemDto): NewsCardModel {
   return {
     id: item.id,
-    title: item.title,
-    summary: item.summary ?? '',
+    // 方案 C 文案清理：数据层混入的内部 SQL 术语（deleted_at IS NULL 等）不进用户文案
+    title: sanitizeUserCopy(item.title),
+    summary: sanitizeUserCopy(item.summary ?? ''),
     sourceLabel: newsSourceLabel(item.sourceUrl),
     publishedAt: item.publishedAt,
     tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string' && t.length > 0) : [],

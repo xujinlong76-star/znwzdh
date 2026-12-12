@@ -2193,6 +2193,11 @@ export function NavigationContent({
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
+          {/* 方案 C 首屏黄金三角：搜索 → 最近访问/快拨坞（上方快捷行）→ 精选分类卡片；
+              快讯仅搜索框下 1 条可关闭胶囊，48h 熔断自动隐藏，完整版在 /brief。 */}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <BriefStripContent />
+          ) : null}
 
           {/* F3（SPEC §3.1 裁决 A）：降级条挂在内容区顶层——分类流上方、Bento 网格之外，
               两种模式（workbench / 常规）都能看到。不承诺「立即恢复」，只给重试入口。 */}
@@ -2559,7 +2564,8 @@ export function NavigationContent({
         )}
 
         {/* 服务端渲染的「插件精选」区：位于主内容区底部、页脚之上，与主区左缘像素级对齐 */}
-        {!isEditingLayout && pluginSpotlight ? pluginSpotlight : null}
+        {/* 方案 C：首页去掉插件精选大区块，入口保留在 DIY 排版模式内 */}
+        {isEditingLayout && pluginSpotlight ? pluginSpotlight : null}
 
         {/* 页脚 */}
         {!isModuleHidden('mod:footer') && (

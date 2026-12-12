@@ -783,7 +783,7 @@ jobs:
     # expect 15s / actionTimeout 10s。回切计划：分片连续两次跑完且墙钟 <30 分钟后，
     # 把 timeout 调回 30 分钟。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -809,7 +809,9 @@ jobs:
         run: node scripts/ensure-cat-media.mjs
       - name: 安装 Playwright Chromium
         id: e2e-playwright
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       - name: 执行 Playwright E2E 测试
         id: e2e
         run: |
@@ -1122,7 +1124,7 @@ jobs:
   test-responsive-pr:
     timeout-minutes: 20
     name: 响应式布局验收（PR 档：390 + 1366）
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
@@ -1137,7 +1139,9 @@ jobs:
       - name: 放置猫挂件 E2E 夹具媒体
         run: node scripts/ensure-cat-media.mjs
       - name: 安装 Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       - name: 执行响应式矩阵（PR 档）
         run: pnpm test:responsive:pr --reporter=list
       - name: 上传失败现场

@@ -125,9 +125,9 @@ describe("搜索 Enter 早按兜底：已加载路径不变", () => {
   const handler = sliceFunction(src, "const onSearchKeyDown = useCallback");
 
   it("结果已就绪时回车仍打开高亮 / 首条结果（footer「Enter 打开」不变）", () => {
-    // 门后既有分支仍在：无高亮时打开第一条非建议结果
-    expect(handler).toContain("navItems.findIndex((item) => item.kind !== 'suggestion')");
-    expect(handler).toContain("firstResultIndex >= 0 ? firstResultIndex : 0");
+    // 门后既有分支仍在：无高亮时打开第一条非建议、非操作结果
+    // （操作行是改状态的动作，2026-12-12 手机端实测回车误开长辈模式后排除）
+    expect(handler).toContain("resolvePaletteEnterTarget(navItems, activeIndex)");
     expect(handler).toContain("findOptionElement(target)");
     expect(handler).toContain("el.click()");
   });

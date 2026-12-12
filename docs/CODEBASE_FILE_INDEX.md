@@ -2361,7 +2361,7 @@
 | `apps/web-overlay/src/components/search/search-engine-switch.tsx` | 93 |
 | `apps/web-overlay/src/components/search/search-history-recorder.tsx` | 29 |
 | `apps/web-overlay/src/components/search/search-palette-ai-tab.tsx` | 467 |
-| `apps/web-overlay/src/components/search/search-palette-presentation.tsx` | 2062 |
+| `apps/web-overlay/src/components/search/search-palette-presentation.tsx` | 2066 |
 | `apps/web-overlay/src/components/search/search-palette-similar-tab.tsx` | 760 |
 | `apps/web-overlay/src/components/search/searchPanel.types.ts` | 99 |
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 57 |
@@ -2513,7 +2513,7 @@
 | `apps/web-overlay/src/hooks/use-me-overview.ts` | 176 |
 | `apps/web-overlay/src/hooks/use-me-settings.ts` | 217 |
 | `apps/web-overlay/src/hooks/use-number-dial.ts` | 97 |
-| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1724 |
+| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1737 |
 | `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 512 |
 | `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 600 |
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
@@ -2785,7 +2785,7 @@
 | `apps/web-overlay/src/lib/offline-video-cache.ts` | 416 |
 | `apps/web-overlay/src/lib/onboarding.ts` | 41 |
 | `apps/web-overlay/src/lib/p2p/airdrop-transfer.ts` | 560 |
-| `apps/web-overlay/src/lib/palette-actions.ts` | 623 |
+| `apps/web-overlay/src/lib/palette-actions.ts` | 642 |
 | `apps/web-overlay/src/lib/palette-pinyin.ts` | 206 |
 | `apps/web-overlay/src/lib/personal-home-modules.ts` | 50 |
 | `apps/web-overlay/src/lib/pinyin-syllables.ts` | 83 |
@@ -3586,7 +3586,7 @@
 | `apps/web-overlay/test/search-pack-runtime.test.ts` | 85 |
 | `apps/web-overlay/test/search-page.test.ts` | 402 |
 | `apps/web-overlay/test/search-pagination-scope.test.ts` | 247 |
-| `apps/web-overlay/test/search-palette-actions.test.ts` | 377 |
+| `apps/web-overlay/test/search-palette-actions.test.ts` | 413 |
 | `apps/web-overlay/test/search-palette-presentation.test.ts` | 659 |
 | `apps/web-overlay/test/search-palette-syntax-hint.test.ts` | 71 |
 | `apps/web-overlay/test/search-palette-undefined-chip.test.ts` | 128 |
@@ -3595,7 +3595,7 @@
 | `apps/web-overlay/test/search-recent-search-chips.test.ts` | 194 |
 | `apps/web-overlay/test/search-rerank.test.ts` | 171 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
-| `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 294 |
+| `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
 | `apps/web-overlay/test/secure-random.test.ts` | 111 |
 | `apps/web-overlay/test/security-headers.test.ts` | 374 |

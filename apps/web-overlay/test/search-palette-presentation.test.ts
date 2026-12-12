@@ -265,7 +265,7 @@ describe('SearchPaletteInputBar', () => {
     const html = render(createElement(SearchPaletteInputBar, { c }))
     expect(html).toContain('aria-activedescendant="navhub-search-opt-1"')
     expect(html).toContain('aria-controls="navhub-search-results-panel"')
-    expect(html).toContain('找到 2 条结果')
+    expect(html).toContain('找到 2 个站点')
   })
 
   it('AI 模式描边与占位语，读屏播报检索中/降级/无结果', () => {

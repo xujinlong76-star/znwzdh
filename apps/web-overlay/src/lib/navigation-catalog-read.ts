@@ -31,8 +31,10 @@
  * 故回落不需要「构建期改内联基线」的特殊分支——getFileContentWithStatus
  * 本身在中枢不可达时就会用本地基线文件替代（与改造前首页行为一致）。
  *
- * 降级信号 degraded：分片校验不过回落时为 true；调用方只拿它记日志/打点，
- * 首页不据此做 404 定性（首页没有「条目不存在」的判定）。
+ * 降级信号 degraded：只有整包读回退到构建期基线时为 true；分片校验不过回落、
+ * 但整包读到中枢实时数据时不降级（此前无条件置 true，活数据也显示
+ * 「导航数据暂时取不到」横幅）。调用方只拿它记日志/打点，首页不据此做
+ * 404 定性（首页没有「条目不存在」的判定）。
  *
  * 灰度/回滚开关 NAVHUB_NAVIGATION_READ_MODE：
  *   - 未设置或 shard → 分片读（默认）；
@@ -218,7 +220,8 @@ export interface NavigationCatalogLoad {
   mode: NavigationReadMode;
   sourceVersion: number | null;
   /**
-   * 数据是否处于降级态：分片不可用回落、或整包读拿到的是基线替代。
+   * 数据是否处于降级态：整包读拿到的是构建期基线替代（中枢不可达/整包为空）。
+   * 分片校验不过回落、但整包读到中枢实时数据时不降级——横幅只在真兜底时出现。
    * 首页只拿它记日志，不据此做 404 定性。
    */
   degraded: boolean;
@@ -233,10 +236,11 @@ async function loadWholeDoc(fresh = false): Promise<NavigationCatalogLoad> {
   return { data, mode: "doc", sourceVersion: null, degraded: degraded || !usable };
 }
 
-// 回落整包读：记一条原因日志后整包读并标记降级
+// 回落整包读：记一条原因日志后整包读；degraded 只由整包读本身裁定——
+// 读到中枢实时数据时不降级，只有回退构建期基线时才 degraded（见 loadWholeDoc）。
 function fallback(reason: string, fresh = false): Promise<NavigationCatalogLoad> {
   console.info("[navigation-read] 回落整包读：" + reason);
-  return loadWholeDoc(fresh).then((load) => ({ ...load, degraded: true }));
+  return loadWholeDoc(fresh);
 }
 
 /**

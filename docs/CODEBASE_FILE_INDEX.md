@@ -17,7 +17,7 @@
 | `apps/api` | 602 | 599 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9669 | 3108 | 6561 |
+| `apps/web-overlay` | 9677 | 3116 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11886** | **5214** | **6671** |
+| **合计** | **11894** | **5222** | **6671** |
 
 ## `根级文件`
 
@@ -1807,6 +1807,7 @@
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 189 |
+| `apps/web-overlay/src/app/api/categories/route.ts` | 10 |
 | `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 132 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
 | `apps/web-overlay/src/app/api/csp-report/route.ts` | 67 |
@@ -1817,6 +1818,7 @@
 | `apps/web-overlay/src/app/api/health/route.ts` | 172 |
 | `apps/web-overlay/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web-overlay/src/app/api/home/site/route.ts` | 25 |
+| `apps/web-overlay/src/app/api/hotlist/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/hub/[...path]/route.ts` | 519 |
 | `apps/web-overlay/src/app/api/me/[[...path]]/route.ts` | 463 |
 | `apps/web-overlay/src/app/api/media/proxy/route.ts` | 397 |
@@ -1836,12 +1838,15 @@
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
 | `apps/web-overlay/src/app/api/revalidate/route.ts` | 79 |
 | `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
-| `apps/web-overlay/src/app/api/search/route.ts` | 54 |
+| `apps/web-overlay/src/app/api/search/route.ts` | 69 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
 | `apps/web-overlay/src/app/api/site-config/route.ts` | 53 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
 | `apps/web-overlay/src/app/api/site/asset/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/site/route.ts` | 187 |
+| `apps/web-overlay/src/app/api/sites/[id]/route.ts` | 13 |
+| `apps/web-overlay/src/app/api/sites/[id]/similar/route.ts` | 14 |
+| `apps/web-overlay/src/app/api/sites/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 409 |
 | `apps/web-overlay/src/app/api/submissions/route.ts` | 327 |
 | `apps/web-overlay/src/app/api/videos/[id]/items/route.ts` | 294 |
@@ -2657,6 +2662,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 495 |
+| `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
 | `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 447 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
@@ -2768,7 +2774,7 @@
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
-| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 428 |
+| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 432 |
 | `apps/web-overlay/src/lib/navigation-tree.ts` | 132 |
 | `apps/web-overlay/src/lib/notification-badge.ts` | 16 |
 | `apps/web-overlay/src/lib/number-dial.ts` | 228 |
@@ -3318,6 +3324,7 @@
 | `apps/web-overlay/test/home-batch-undo-integration.test.ts` | 673 |
 | `apps/web-overlay/test/home-batch-undo.test.ts` | 816 |
 | `apps/web-overlay/test/home-card-render-budget.test.ts` | 43 |
+| `apps/web-overlay/test/home-degraded-banner-guard.test.ts` | 44 |
 | `apps/web-overlay/test/home-directory.test.ts` | 89 |
 | `apps/web-overlay/test/home-discovery-window.test.ts` | 115 |
 | `apps/web-overlay/test/home-diy-split.test.ts` | 79 |
@@ -3359,6 +3366,7 @@
 | `apps/web-overlay/test/hub-internal-token.test.ts` | 139 |
 | `apps/web-overlay/test/hub-proxy.test.ts` | 329 |
 | `apps/web-overlay/test/hub-public-session-fallback.test.ts` | 158 |
+| `apps/web-overlay/test/hub-read-proxy.test.ts` | 198 |
 | `apps/web-overlay/test/hub-retry-first-open.test.ts` | 87 |
 | `apps/web-overlay/test/hub-route-policy.test.ts` | 116 |
 | `apps/web-overlay/test/hub-session-fail-closed.test.ts` | 330 |
@@ -3439,7 +3447,7 @@
 | `apps/web-overlay/test/navigation-bundle-guard.test.ts` | 47 |
 | `apps/web-overlay/test/navigation-card-health.test.ts` | 254 |
 | `apps/web-overlay/test/navigation-card-thumbnail.test.ts` | 299 |
-| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 446 |
+| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 469 |
 | `apps/web-overlay/test/navigation-category-api.test.ts` | 203 |
 | `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 356 |
@@ -4347,7 +4355,7 @@
 | `e2e/entry-groups-badges-u92-u62a.spec.ts` | 53 |
 | `e2e/exam-node-links-u124.spec.ts` | 153 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
-| `e2e/first-visit-degrade.spec.ts` | 152 |
+| `e2e/first-visit-degrade.spec.ts` | 233 |
 | `e2e/first-visit-module-toggle.spec.ts` | 237 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 406 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |

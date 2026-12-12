@@ -5,6 +5,7 @@ import { loadVideoCatalog, loadVideoCategoryByIdentifier } from '@/lib/video-cat
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref, safeSrc } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
+import { getCspNonce } from '@/lib/csp-nonce'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import {
@@ -252,11 +253,13 @@ export default async function VideoSeoDetailPage({
     '@context': 'https://schema.org',
     '@graph': [videoSchema, breadcrumbSchema].filter(Boolean),
   }
+  const nonce = await getCspNonce()
 
   return (
     <main id="main-content" className="min-h-screen bg-slate-950 text-slate-100 py-8 px-4 sm:px-6 lg:px-8">
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLdPayload) }}
       />
 

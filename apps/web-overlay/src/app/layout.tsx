@@ -4,6 +4,7 @@ import "@/styles/reduced-motion.css"
 import "@/styles/skip-link.css"
 // 展示视图分层（Phase 2）：data-layout/data-surface/data-density 属性选择器与窄容器规则
 import "@/styles/display-mode.css"
+import { Suspense } from 'react'
 import { ThemeProvider } from "@/components/theme-provider"
 import { Providers } from '@/components/providers'
 // 首屏瘦身 Step 5：六件后台能力件改走客户端挂载壳（ssr:false 动态加载），
@@ -23,6 +24,14 @@ import {
   XiaomaomaoLoader,
 } from '@/components/shell-background'
 import { cacheLife, cacheTag } from 'next/cache'
+import { connection } from 'next/server'
+
+// Cache Components 下 connection()（RootLayout 内，nonce 档才调用）
+// 属于 blocking 动态访问，须 instant=false 才允许。segment config 只收
+// 字面量、无法按 env 条件化，故恒为 false。实测副作用：默认构建 50 条
+// 路由 ◐→○（动态洞只含可静态解析的缓存数据时整页静态化；含请求期
+// 数据的路由仍 ◐/ƒ），关键路径已实测全过，详见 docs/CSP-ROLLOUT.md §7。
+export const instant = false
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
@@ -31,6 +40,9 @@ import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
+import { getCspNonce } from '@/lib/csp-nonce'
+import { cspNonceEnabled } from '@/lib/csp-policy'
+import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -172,11 +184,82 @@ async function AnnouncementGate({ settings }: { settings: SiteSettings }) {
   return <AnnouncementBar announcement={settings.announcement} />
 }
 
+/**
+ * 动态脚本洞（CSP nonce 路线）：GA 与 dev SW 清理脚本需要每请求 nonce，
+ * nonce 只能在请求期读 headers()——把读取收进 Suspense 边界内的本组件，
+ * 静态壳照常预渲染、本洞按请求流式补齐（Cache Components PPR 口径）。
+ * meta csp-nonce 供客户端 srcdoc 沙盒读取 nonce（lib/csp-nonce-client.ts），
+ * 沙盒都在用户交互后挂载，meta 随初始流到达即可。
+ * 非 nonce 档 getCspNonce 不读 headers()，本组件渲染与改造前等价。
+ */
+async function CspNonceScripts({ gaId }: { gaId: string | null }) {
+  const nonce = await getCspNonce()
+  return (
+    <>
+      {nonce ? <meta name="csp-nonce" content={nonce} /> : null}
+      {/* P2-12：本地开发环境旧 SW 与 CacheStorage 清理（afterInteractive，
+          水合后执行即可——清理针对的是历史缓存，不影响当前帧渲染） */}
+      <Script
+        id="dev-sw-cache-cleanup"
+        nonce={nonce}
+        strategy="afterInteractive"
+        dangerouslySetInnerHTML={{
+          __html: `
+              (function() {
+                if (typeof window === 'undefined') return;
+                if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
+                if ('serviceWorker' in navigator) {
+                  navigator.serviceWorker.getRegistrations().then(function(regs) {
+                    for (var i = 0; i < regs.length; i++) regs[i].unregister();
+                  }).catch(function() {});
+                }
+                if ('caches' in window) {
+                  caches.keys().then(function(keys) {
+                    for (var j = 0; j < keys.length; j++) caches.delete(keys[j]);
+                  }).catch(function() {});
+                }
+              })();
+            `,
+        }}
+      />
+      {gaId ? (
+        <>
+          <Script
+            nonce={nonce}
+            strategy="afterInteractive"
+            src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+          />
+          <Script
+            id="google-analytics"
+            nonce={nonce}
+            strategy="afterInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `
+                  window.dataLayer = window.dataLayer || [];
+                  function gtag(){dataLayer.push(arguments);}
+                  gtag('js', new Date());
+                  gtag('config', '${gaId}');
+                `,
+            }}
+          />
+        </>
+      ) : null}
+    </>
+  )
+}
+
 export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  // CSP nonce 档：PPR 预渲染静态壳里的框架流式内联脚本（$RC/flight 载荷）
+  // 在构建期写死、拿不到每请求 nonce，enforce 下会被拦、水合失效
+  // （2026-12-07 实测 collect-prod-enforce4：14 次 inline 拦截 + React
+  // #419）。nonce 档下用 connection() 把路由切到按请求动态渲染，框架
+  // 才能给自身内联脚本盖 nonce——这是 §7 已写明的代价（整页 HTML
+  // 静态缓存让位于脚本信任收紧），只在 nonce 档付出，非 nonce 档零影响。
+  if (cspNonceEnabled(process.env)) await connection()
   // 站点设置里两个「以前能存不能生效」的字段：默认主题与链接打开方式。
   // generateMetadata 已经读同一份配置（进程内 2.5s 缓存 + Next Data Cache），
   // 这里不会多打一次中枢。
@@ -196,6 +279,13 @@ export default async function RootLayout({
   const rawGaId = process.env.GA_ID
   const safeGaId = rawGaId && /^G-[A-Z0-9]+$/.test(rawGaId) ? rawGaId : null
   const gaId = safeGaId
+  // CSP nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）分工（Cache Components 兼容）：
+  // 首屏预绘脚本（主题/密度/字号/长辈/高对比/插件护盾）内容是编译期
+  // 常量，靠 script-src 的 sha256 哈希放行（lib/csp-script-hashes.ts），
+  // 不读 headers()、不拖动态渲染；每请求 nonce 只给真正动态的脚本
+  // （GA 与 dev SW 清理，见 CspNonceScripts，Suspense 动态洞内读
+  // headers()）。根布局直接读 headers() 会让全部路由在 Cache
+  // Components 下被判 blocking 预渲染（2026-12-07 隔离栈实测）。
 
   return (
     <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
@@ -213,101 +303,15 @@ export default async function RootLayout({
         <script id="elder-mode-prepaint" dangerouslySetInnerHTML={{ __html: ELDER_MODE_PREPAINT_SCRIPT }} />
         {/* 高对比：开启时落 <html data-high-contrast="on">（颜色 token 覆盖见 globals.css），与长辈模式正交可叠加；防首屏闪烁 */}
         <script id="high-contrast-prepaint" dangerouslySetInnerHTML={{ __html: HIGH_CONTRAST_PREPAINT_SCRIPT }} />
-        {/* 浏览器插件隔离护盾：阻断宿主浏览器第三方插件（如 QoderWork 等）产生的无害通讯断开报错 */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                if (typeof window === 'undefined') return;
-                function isExtensionError(err) {
-                  var m = (err && (err.message || err.reason || err)) || '';
-                  if (typeof m !== 'string') return false;
-                  return m.indexOf('Could not establish connection') !== -1 ||
-                         m.indexOf('Receiving end does not exist') !== -1 ||
-                         m.indexOf('message channel closed') !== -1 ||
-                         m.indexOf('Extension context invalidated') !== -1;
-                }
-                window.addEventListener('unhandledrejection', function(e) {
-                  if (e && isExtensionError(e.reason)) {
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-                  }
-                }, true);
-                window.addEventListener('error', function(e) {
-                  if (e && (isExtensionError(e.message) || isExtensionError(e.error))) {
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-                    return true;
-                  }
-                }, true);
-
-                // 首屏防闪烁（Anti-FOUC）：在 React Hydration 之前同步读取已删减的模块/分类掩码并挂载到 <html>
-                try {
-                  var prunedRaw = window.localStorage.getItem('nav_pruned_ids');
-                  if (prunedRaw) {
-                    var pruned = JSON.parse(prunedRaw);
-                    if (Array.isArray(pruned) && pruned.length > 0) {
-                      document.documentElement.setAttribute('data-pruned', pruned.join(' '));
-                    }
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
-        {/* P2-12：本地开发环境旧 SW 与 CacheStorage 清理移出首屏阻塞脚本（原在隔离盾内，
-            801B、仅 localhost/127.0.0.1 生效、生产是死代码）。改走 afterInteractive，
-            水合后执行即可——清理针对的是历史缓存，不影响当前帧渲染。错误监听与
-            Anti-FOUC 读取仍留首屏同步脚本（必须在水合/插件注入前生效）。 */}
-        <Script
-          id="dev-sw-cache-cleanup"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                if (typeof window === 'undefined') return;
-                if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
-                if ('serviceWorker' in navigator) {
-                  navigator.serviceWorker.getRegistrations().then(function(regs) {
-                    for (var i = 0; i < regs.length; i++) regs[i].unregister();
-                  }).catch(function() {});
-                }
-                if ('caches' in window) {
-                  caches.keys().then(function(keys) {
-                    for (var j = 0; j < keys.length; j++) caches.delete(keys[j]);
-                  }).catch(function() {});
-                }
-              })();
-            `,
-          }}
-        />
+        {/* 浏览器插件隔离护盾：阻断宿主浏览器第三方插件（如 QoderWork 等）产生的无害通讯断开报错（脚本本体见 lib/plugin-shield-script.ts） */}
+        <script dangerouslySetInnerHTML={{ __html: PLUGIN_SHIELD_SCRIPT }} />
         {/* iOS 桌面图标（apple-touch-icon）：用显式 link 而不是 metadata.icons.apple——
             实测 Next 15.5 只渲染 appleWebApp 的 meta 而不渲染该 link */}
         <link rel="apple-touch-icon" href={settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png'} />
-        {/* Google Analytics */}
-        {gaId && (
-          <>
-            {/* preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
-                多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。 */}
-            <link rel="preconnect" href="https://www.googletagmanager.com" />
-            <Script
-              strategy="afterInteractive"
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-            />
-            <Script
-              id="google-analytics"
-              strategy="afterInteractive"
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${gaId}');
-                `,
-              }}
-            />
-          </>
-        )}
+        {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
+            多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
+            GA 脚本本体在 CspNonceScripts（动态洞）里下发。 */}
+        {gaId ? <link rel="preconnect" href="https://www.googletagmanager.com" /> : null}
       </head>
       <body suppressHydrationWarning>
         {/* WCAG 2.4.1 Bypass Blocks：键盘与读屏用户不必逐个 Tab 穿过整条导航才能到主体内容。
@@ -316,6 +320,10 @@ export default async function RootLayout({
         <a href="#main-content" className="skip-to-content">
           跳到主要内容
         </a>
+        {/* GA/dev 清理脚本的 nonce 动态洞（见 CspNonceScripts 注释） */}
+        <Suspense fallback={null}>
+          <CspNonceScripts gaId={gaId} />
+        </Suspense>
         {/* 全站公告（后台站点设置控制：开关 + 定时窗口判断，关/未到/过期都不渲染）。
             Cache Components：可见性含时间判断，走 60s 缓存档的服务端组件——
             公告条仍在静态壳内直出（无流式插入的布局抖动），定时窗口以

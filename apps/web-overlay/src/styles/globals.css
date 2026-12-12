@@ -562,6 +562,13 @@
   [data-elder-mode="on"] nav button {
     min-height: 44px;
   }
+
+  /* 长辈模式 html 字号 20px 使 rem 图标 ×1.25，顶栏图标异常放大挤压
+     （2026-12-12 实测）：顶栏 svg 封顶 20px，文字照常放大。 */
+  [data-elder-mode="on"] header svg {
+    max-width: 20px;
+    max-height: 20px;
+  }
 }
 
 /* 高对比模式 (High Contrast)：与长辈模式正交 —— 长辈模式只改尺寸

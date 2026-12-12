@@ -15,15 +15,20 @@ export function AccountSummaryHero({ user, currentLevel }: AccountSummaryHeroPro
   return (
     <section
       data-testid="overview-account-hero"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white px-5 py-3.5"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5"
     >
       <div className="flex min-w-0 items-center gap-3">
         {user.avatarUrl ? (
-          <img
-            src={user.avatarUrl}
-            alt={user.nickname}
-            className="h-12 w-12 shrink-0 rounded-full object-cover ring-1"
-          />
+          // 首字母底 + onError 隐藏 img：头像慢/失效时不再是黑白空圆
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-lg font-bold text-primary-foreground ring-1 ring-primary/20">
+            {user.nickname.slice(0, 1)}
+            <img
+              src={user.avatarUrl}
+              alt={user.nickname}
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(e) => { e.currentTarget.style.display = 'none' }}
+            />
+          </span>
         ) : (
           <span
             aria-hidden

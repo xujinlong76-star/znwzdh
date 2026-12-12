@@ -254,20 +254,37 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
 
 /* ------------------------------ 开场白 -------------------------------- */
 
+const hourFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: BRIEF_TIME_ZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** 按 Asia/Shanghai 时段选问候语（生成时刻口径；曾写死「早上好」，23 点看简报也早上好） */
+export function briefGreeting(now: Date): string {
+  const hour = Number(hourFmt.format(now));
+  if (hour >= 5 && hour < 11) return "早上好";
+  if (hour >= 11 && hour < 14) return "中午好";
+  if (hour >= 14 && hour < 18) return "下午好";
+  if (hour >= 18 && hour < 23) return "晚上好";
+  return "夜深了";
+}
+
 /** 模板开场白：只拼真实条目，没有素材就如实说没有 */
-export function templateOpening(payload: BriefPayload): string {
+export function templateOpening(payload: BriefPayload, now: Date = new Date()): string {
+  const greeting = briefGreeting(now);
   const top = payload.hotPicks[0];
   const fresh = payload.newSites[0];
   if (top && fresh) {
-    return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），站里还收录了「${fresh.title}」，都帮你整理好啦。`;
+    return `${greeting}喵～今天全网最热的是「${top.title}」（${top.sourceName}），站里还收录了「${fresh.title}」，都帮你整理好啦。`;
   }
   if (top) {
-    return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），各平台的热榜都帮你汇总到这一页啦。`;
+    return `${greeting}喵～今天全网最热的是「${top.title}」（${top.sourceName}），各平台的热榜都帮你汇总到这一页啦。`;
   }
   if (fresh) {
-    return `早上好喵～热榜还在刷新中，先看看站里新收录的「${fresh.title}」吧。`;
+    return `${greeting}喵～热榜还在刷新中，先看看站里新收录的「${fresh.title}」吧。`;
   }
-  return "早上好喵～今天的热榜和新收录还在路上，过会儿再来看看。";
+  return `${greeting}喵～今天的热榜和新收录还在路上，过会儿再来看看。`;
 }
 
 /**

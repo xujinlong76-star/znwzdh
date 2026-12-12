@@ -60,7 +60,7 @@ export function NewsTabStrip({
     <div
       role="tablist"
       aria-label={label}
-      className={cn('flex gap-1 border-b border-border pb-2', className)}
+      className={cn('flex gap-1 overflow-x-auto no-scrollbar border-b border-border pb-2', className)}
     >
       {tabs.map((tab, index) => {
         const active = tab.id === activeId
@@ -77,7 +77,7 @@ export function NewsTabStrip({
             onClick={() => onSelect?.(tab.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              "relative rounded-md px-3 py-1.5 text-xs transition-colors after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
+              "relative shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs transition-colors after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
               active
                 ? 'bg-primary/10 text-primary font-medium'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',

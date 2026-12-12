@@ -207,7 +207,12 @@ export function ResultRow({
 
   const host = siteHost(site.url)
   const linkable = isSafeHttpUrl(site.url)
-  const channels = Object.keys(hit.contributions ?? {}).filter((channel) => CHANNEL_LABELS[channel])
+  // 有 exact/fts 字面贡献时不标「拼音命中」：拉丁查询（如 AI）下拼音通道
+  // 靠标题前缀 ai% 命中，字面含 AI 的结果只剩拼音标签会被误读为误标。
+  const hasLiteralChannel = Boolean(hit.contributions?.exact || hit.contributions?.fts)
+  const channels = Object.keys(hit.contributions ?? {}).filter(
+    (channel) => CHANNEL_LABELS[channel] && !(channel === 'pinyin' && hasLiteralChannel),
+  )
 
   return (
     <li className="rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:border-border hover:bg-muted/30">

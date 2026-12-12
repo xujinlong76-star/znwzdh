@@ -171,3 +171,12 @@ describe("可推荐热榜 suggestableTopQueries", () => {
     expect((await repo.suggestableTopQueries(30, 5)).map((b) => b.query)).toEqual(["达标词甲", "达标词乙"]);
   });
 });
+
+describe("探针词形状闸（2026-12-12 大家在搜混入测试词）", () => {
+  it("同字符重复前缀混排与不存在类探针被拒，正常词放行", () => {
+    expect(suggestQueryRejection("zzzz不存在的站")).not.toBeNull();
+    expect(suggestQueryRejection("aaa翻译")).not.toBeNull();
+    expect(suggestQueryRejection("翻译工具")).toBeNull();
+    expect(suggestQueryRejection("AI 绘画")).toBeNull();
+  });
+});

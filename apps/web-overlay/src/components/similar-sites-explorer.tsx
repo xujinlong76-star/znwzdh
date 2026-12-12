@@ -539,23 +539,29 @@ export function SimilarSitesExplorer({
     const total = report.summary.totalFound
     const top = report.summary.categories.slice(0, 5)
     const covered = top.reduce((sum, c) => sum + c.count, 0)
-    const segments = top.map((c, idx) => ({
+    const raw = top.map((c, idx) => ({
       id: c.id,
       name: c.name,
       count: c.count,
-      pct: Math.max(4, Math.round((c.count / total) * 100)),
       color: DIST_COLORS[idx % DIST_COLORS.length]!,
     }))
     if (total - covered > 0) {
-      segments.push({
-        id: '__other__',
-        name: '其他领域',
-        count: total - covered,
-        pct: Math.max(4, Math.round(((total - covered) / total) * 100)),
-        color: 'bg-muted-foreground',
-      })
+      raw.push({ id: '__other__', name: '其他领域', count: total - covered, color: 'bg-muted-foreground' })
     }
-    return segments
+    // 最大余数法归一到 100：独立舍入 + 4% 下限曾合计 101%（2026-12-12 实测）。
+    // 4% 只作色条 min-width（渲染处），不进图例百分比数字。
+    const exact = raw.map((s) => (s.count / total) * 100)
+    const pcts = exact.map((v) => Math.floor(v))
+    let rest = 100 - pcts.reduce((sum, v) => sum + v, 0)
+    const order = exact
+      .map((v, idx) => ({ idx, frac: v - Math.floor(v) }))
+      .sort((a, b) => b.frac - a.frac)
+    for (const { idx } of order) {
+      if (rest <= 0) break
+      pcts[idx] = (pcts[idx] ?? 0) + 1
+      rest -= 1
+    }
+    return raw.map((s, idx) => ({ ...s, pct: pcts[idx] ?? 0 }))
   }, [report])
 
   const visibleItems = filteredItems.slice(0, visibleCount)
@@ -831,12 +837,12 @@ export function SimilarSitesExplorer({
           <p className="text-xs text-muted-foreground">
             {target ? (
               <>
-                基于 <span className="font-mono text-foreground">{displayTargetHost}</span> 的标签特异性、语义内容、分类亲缘、产品定位与图谱受众共现，共挖掘{' '}
+                基于 <span className="font-mono text-foreground">{displayTargetHost}</span> 的标签特异性、语义内容、分类亲缘、产品定位与图谱受众共现，共挖掘候选池{' '}
                 <span className="font-semibold text-foreground">{report.summary.totalFound}</span> 个高相关站点
               </>
             ) : (
               <>
-                未在馆藏中直接命中该外站域名，已自动基于域名主题与语义特征从全库匹配{' '}
+                未在馆藏中直接命中该外站域名，已自动基于域名主题与语义特征从全库匹配候选池{' '}
                 <span className="font-semibold text-foreground">{report.summary.totalFound}</span> 个高相似替代站点
               </>
             )}
@@ -997,7 +1003,7 @@ export function SimilarSitesExplorer({
                     selectable &&
                     setSelectedCategoryId((prev) => (prev === seg.id ? '' : seg.id))
                   }
-                  style={{ width: `${seg.pct}%` }}
+                  style={{ width: `${seg.pct}%`, minWidth: seg.pct > 0 ? '4%' : undefined }}
                   title={`${seg.name}：${seg.count} 个（约 ${seg.pct}%）`}
                   aria-label={`按「${seg.name}」筛选，共 ${seg.count} 个站点`}
                   className={cn(
@@ -1057,7 +1063,7 @@ export function SimilarSitesExplorer({
               )}
             >
               <Radar className="h-3.5 w-3.5" aria-hidden />
-              <span>同质平替 ({report.items.length})</span>
+              <span>同质平替（已加载 {report.items.length}）</span>
             </button>
             <button
               type="button"
@@ -1072,7 +1078,7 @@ export function SimilarSitesExplorer({
               )}
             >
               <Network className="h-3.5 w-3.5" aria-hidden />
-              <span>上下游生态搭配 ({ecosystemItems.length})</span>
+              <span>上下游生态搭配（已加载 {ecosystemItems.length}）</span>
             </button>
           </div>
 
@@ -1259,7 +1265,7 @@ export function SimilarSitesExplorer({
                 )}
               >
                 <ShieldCheck className="h-3 w-3" />
-                <span>开源免费 ({report.summary.openSourceCount})</span>
+                <span>开源（候选池 {report.summary.openSourceCount}）</span>
               </button>
             )}
 
@@ -1365,7 +1371,7 @@ export function SimilarSitesExplorer({
                 )}
               >
                 {p.label}
-                {p.id === 'free' && typeof report.summary.freeCount === 'number' ? ` (${report.summary.freeCount})` : ''}
+                {p.id === 'free' && typeof report.summary.freeCount === 'number' ? `（候选池 ${report.summary.freeCount}）` : ''}
               </button>
             )
           })}

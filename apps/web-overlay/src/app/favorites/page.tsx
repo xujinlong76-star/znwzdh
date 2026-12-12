@@ -1655,7 +1655,7 @@ export default function FavoritesPage() {
               ['sites', `站点收藏 (${favorites.ready ? favorites.items.length : '—'})`, '管理文件夹与私密书签'],
               ['plugins', `星标插件${starredCount > 0 ? ` (${starredCount})` : ''}`, '插件星标独立于网站收藏'],
               ['annotations', '我的批注', '划线批注汇总，可搜索可导出'],
-              ['public', '公开导航页 (/pub)', '把收藏夹发布成只读页面'],
+              ['public', '公开导航页', '把收藏夹发布成只读页面'],
             ] as const
           ).map(([view, label, tip]) => (
             <button
@@ -1926,7 +1926,7 @@ export default function FavoritesPage() {
                 待读箱
               </span>
               <span className="text-xs text-muted-foreground">
-                {triageCounts.inbox} 条待读 · {triageCounts.dueSoon} 条快到期
+                {triageCounts.inbox} 条待读{triageCounts.dueSoon > 0 ? ` · ${triageCounts.dueSoon} 条快到期` : ''}
                 {triageCounts.read > 0 ? ` · ${triageCounts.read} 条已读待定` : ''}
               </span>
               <span className="ml-auto" />

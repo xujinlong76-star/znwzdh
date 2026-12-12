@@ -61,7 +61,7 @@ async function statusFetcher(url: string): Promise<HealthSweepStatus> {
 // 时间戳转本地日期时间，空值显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
-  return new Date(ts).toLocaleString()
+  return new Date(ts).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 }
 
 // 毫秒间隔转“每 x 小时/分钟”

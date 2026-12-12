@@ -149,7 +149,7 @@ export function ReplacementHistoryDialog({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] text-muted-foreground">
-                      {new Date(record.timestamp).toLocaleString()}
+                      {new Date(record.timestamp).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}
                     </span>
                     {record.rolledBack ? (
                       <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -180,7 +180,7 @@ export function ReplacementHistoryDialog({
                       {record.oldItem.title}
                     </div>
                     <div className="text-[11px] text-muted-foreground truncate">
-                      UP主: {record.oldItem.videoConfig?.author || '未知'} · 发布于: {record.oldItem.videoConfig?.publishedAt ? new Date(record.oldItem.videoConfig.publishedAt).toLocaleDateString() : '未知'}
+                      UP主: {record.oldItem.videoConfig?.author || '未知'} · 发布于: {record.oldItem.videoConfig?.publishedAt ? new Date(record.oldItem.videoConfig.publishedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '未知'}
                     </div>
                   </div>
 
@@ -198,7 +198,7 @@ export function ReplacementHistoryDialog({
                       {record.newItem.title}
                     </div>
                     <div className="text-[11px] text-muted-foreground truncate">
-                      UP主: {record.newItem.videoConfig?.author || '未知'} · 发布于: {record.newItem.videoConfig?.publishedAt ? new Date(record.newItem.videoConfig.publishedAt).toLocaleDateString() : '未知'}
+                      UP主: {record.newItem.videoConfig?.author || '未知'} · 发布于: {record.newItem.videoConfig?.publishedAt ? new Date(record.newItem.videoConfig.publishedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '未知'}
                     </div>
                   </div>
                 </div>

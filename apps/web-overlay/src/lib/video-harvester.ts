@@ -269,7 +269,19 @@ export async function harvestVideosForTopic(
    * 拿不到时不要静默降级 —— 无签名请求会被风控挡下并返回空结果，那看起来和
    * 「没有好稿件」一模一样。这里显式记一条 degraded。
    */
-  const mixinKey = platforms.includes('bilibili') ? await getWbiMixinKey() : null
+  let mixinKey = platforms.includes('bilibili') ? await getWbiMixinKey() : null
+  // -352/-412 多为密钥轮换后缓存过期：强制刷新一次并重试（单飞，防并发关键词
+  // 同时打 nav 接口）。刷新成功后后续关键词共用新钥。
+  let keyRefresh: Promise<string | null> | null = null
+  const refreshMixinKey = (): Promise<string | null> => {
+    if (!keyRefresh) {
+      keyRefresh = getWbiMixinKey({ forceRefresh: true }).then((k) => {
+        if (k) mixinKey = k
+        return k
+      })
+    }
+    return keyRefresh
+  }
   if (platforms.includes('bilibili') && !mixinKey) {
     failures?.push({
       keyword: '(全局)',
@@ -285,15 +297,30 @@ export async function harvestVideosForTopic(
       return
     }
 
-    // 多平台扩展通道（Dailymotion / TED Talks / YouTube）
+    // B 站（主源）与多平台扩展通道并行跑（第 36 轮采集修复）：旧实现先
+    // await 多平台再跑 B 站，Dailymotion/YouTube 的逐平台超时（6s×多通道）
+    // 会烧光 25s 类目预算，B 站还没开始就被 deadline 挡下——实测单类目
+    // 8 词有 2 词「超出预算未执行」、其余全被非 B 站超时占满。多平台侧
+    // 与剩余预算赛跑：到点放弃本词多平台结果（记 degraded），不拖 B 站。
     const nonBiliPlatforms = platforms.filter((p) => p !== 'bilibili')
-    if (nonBiliPlatforms.length > 0) {
-      const multiItems = await harvestMultiPlatformVideosForKeyword(kw, {
-        platforms: nonBiliPlatforms,
-        minDurationSec,
-        limitPerKeyword,
-        failures,
-      })
+    const multiTask: Promise<void> = (async () => {
+      if (nonBiliPlatforms.length === 0) return
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) return
+      const multiItems = await Promise.race([
+        harvestMultiPlatformVideosForKeyword(kw, {
+          platforms: nonBiliPlatforms,
+          minDurationSec,
+          limitPerKeyword,
+          failures,
+        }),
+        new Promise<NavigationSubItem[]>((resolve) =>
+          setTimeout(() => resolve([]), remaining),
+        ),
+      ])
+      if (multiItems.length === 0 && Date.now() >= deadline) {
+        failures?.push({ keyword: kw, reason: '多平台通道超出剩余时间预算，本词仅保留 B 站结果' })
+      }
       for (const mItem of multiItems) {
         const extId = mItem.videoConfig?.videoId || mItem.id
         if (!seenIds.has(extId)) {
@@ -301,8 +328,9 @@ export async function harvestVideosForTopic(
           results.push(mItem)
         }
       }
-    }
+    })()
 
+    const biliTask = (async (): Promise<void> => {
     // 拿不到 mixinKey 时不发无签名请求：无签名请求必被风控挡（-352/-412），
     // 发了也拿不到结果，只会浪费预算并把「接口挂了」伪装成「没有好稿件」。
     if (!platforms.includes('bilibili') || !mixinKey) return
@@ -316,24 +344,36 @@ export async function harvestVideosForTopic(
         order: 'totalrank',
         duration: 0,
       }
-      const query = signWbiQuery(baseParams, mixinKey, Math.floor(Date.now() / 1000)).query
-      const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
+      const searchOnce = async (key: string) => {
+        const query = signWbiQuery(baseParams, key, Math.floor(Date.now() / 1000)).query
+        const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
+        // 2026-12-05 R71：同上，固定 host 走 safeFetch（maxRedirects: 0）。
+        const result = await safeFetch(searchUrl, {
+          method: 'GET',
+          headers: { ...BILI_HEADERS },
+          allowedHosts: ['api.bilibili.com'],
+          maxRedirects: 0,
+          timeoutMs: 6000,
+        })
+        if (!result.ok) return { httpStatus: result.status as number, json: null as null }
+        return { httpStatus: 0, json: JSON.parse(new TextDecoder('utf-8').decode(result.body)) }
+      }
 
-      // 2026-12-05 R71：同上，固定 host 走 safeFetch（maxRedirects: 0）。
-      const result = await safeFetch(searchUrl, {
-        method: 'GET',
-        headers: { ...BILI_HEADERS },
-        allowedHosts: ['api.bilibili.com'],
-        maxRedirects: 0,
-        timeoutMs: 6000,
-      })
+      let { httpStatus, json } = await searchOnce(mixinKey)
+      // -352/-412 多为 wbi 密钥已轮换而缓存未过期：强制刷新换钥重试一次，
+      // 不让整轮采集因一把过期钥匙全部失败（第 36 轮采集修复）。
+      if (json && (json.code === -352 || json.code === -412)) {
+        const refreshed = await refreshMixinKey()
+        if (refreshed) {
+          ;({ httpStatus, json } = await searchOnce(refreshed))
+        }
+      }
 
-      if (!result.ok) {
-        failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${result.status}` })
+      if (httpStatus !== 0 || !json) {
+        failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${httpStatus}` })
         return
       }
 
-      const json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
       // code !== 0 是风控/签名问题，不是「没有结果」
       if (json?.code !== 0) {
         failures?.push({
@@ -429,6 +469,9 @@ export async function harvestVideosForTopic(
         reason: err instanceof Error ? err.message : '请求异常'
       })
     }
+    })()
+
+    await Promise.all([biliTask, multiTask])
   }
 
   // js 单线程事件循环下，`pending.shift()` 与 `seenIds` 的检查-写入之间没有 await，
@@ -619,9 +662,11 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
   const degradedKeywords: Array<{ keyword: string; reason: string }> = []
 
   let totalHarvested = 0
+  let checkedCategories = 0
 
   for (const cat of categories) {
     if (categoryId && cat.id !== categoryId) continue
+    checkedCategories++
 
     const policy: VideoHarvestPolicy = cat.harvestPolicy || {
       enabled: false,
@@ -921,7 +966,8 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
   return {
     timestamp: Date.now(),
     dryRun,
-    totalCheckedCategories: categories.length,
+    // 只数实际处理的分类：指定 categoryId 时旧口径报全库分类数，误导运营判断覆盖面
+    totalCheckedCategories: checkedCategories,
     totalHarvestedCount: totalHarvested,
     totalAddedCount: additions.length,
     totalReplacedCount: newReplacements.length,

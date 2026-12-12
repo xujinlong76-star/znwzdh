@@ -1127,7 +1127,7 @@ export function AdminDashboardClient() {
                       <Database className="w-3 h-3 text-muted-foreground shrink-0" />
                       <span className="truncate">{table}</span>
                     </div>
-                    <div className="text-sm font-bold font-mono mt-1 text-foreground">{count.toLocaleString()}</div>
+                    <div className="text-sm font-bold font-mono mt-1 text-foreground">{count.toLocaleString('zh-CN')}</div>
                   </div>
                 ))}
             </div>

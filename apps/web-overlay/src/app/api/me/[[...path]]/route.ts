@@ -242,19 +242,30 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
         if (isAnonId(parsed.anonId)) {
           const bound = parseAnonCookie(request.cookies.get(ANON_COOKIE)?.value)
           if (!bound) {
+            // 无绑定 cookie = 本浏览器从未以匿名身份写过服务端数据（绑定
+            // cookie 由 hub 代理在匿名请求时写入），没有可合并的数据：
+            // 按成功无操作返回，不再 401。旧口径让「直接登录的新浏览器」
+            // 每页重复打 merge 并在控制台留一条红色 401（第 36 轮实测）。
             return NextResponse.json(
-              { error: '缺少匿名身份绑定，请先在当前浏览器生成匿名数据后再合并' },
-              { status: 401, headers: { 'cache-control': 'no-store' } },
+              { ok: true, merged: false, reason: 'no_anon_binding' },
+              { headers: { 'cache-control': 'no-store' } },
             )
           }
           const expectedMac = await signIdentity(secret, bound.anonId)
-          if (!constantTimeEqual(bound.mac, expectedMac) || bound.anonId !== parsed.anonId) {
+          if (!constantTimeEqual(bound.mac, expectedMac)) {
             return NextResponse.json(
-              { error: '匿名身份与当前浏览器不一致，已拒绝合并' },
+              { error: '匿名身份绑定校验失败，已拒绝合并' },
               { status: 401, headers: { 'cache-control': 'no-store' } },
             )
           }
-          Object.assign(headers, await identitySignatureHeaders(secret, parsed.anonId, 'x-navhub-anon'))
+          // localStorage 的 anonId 与 cookie 绑定的不一致时以 cookie 为准：
+          // cookie 带 MAC 证明所有权，服务端匿名数据挂在 cookie 身份下；
+          // body 里的 id 可能来自被清理/串扰的本地存储，合并它只会 401 死循环。
+          const mergeAnonId = bound.anonId
+          if (mergeAnonId !== parsed.anonId) {
+            rawBody = JSON.stringify({ ...parsed, anonId: mergeAnonId })
+          }
+          Object.assign(headers, await identitySignatureHeaders(secret, mergeAnonId, 'x-navhub-anon'))
         }
       } catch {
         // body 不是 JSON 时交给中枢返回 400
@@ -273,11 +284,14 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
         const parsed = JSON.parse(rawBody) as { anonId?: unknown }
         if (isAnonId(parsed.anonId)) {
           const bound = parseAnonCookie(request.cookies.get(ANON_COOKIE)?.value)
-          if (!bound || bound.anonId !== parsed.anonId) {
+          if (!bound) {
             return NextResponse.json(
-              { error: '匿名身份与当前浏览器不一致，已拒绝合并' },
-              { status: 401, headers: { 'cache-control': 'no-store' } },
+              { ok: true, merged: false, reason: 'no_anon_binding' },
+              { headers: { 'cache-control': 'no-store' } },
             )
+          }
+          if (bound.anonId !== parsed.anonId) {
+            rawBody = JSON.stringify({ ...parsed, anonId: bound.anonId })
           }
         }
       } catch {

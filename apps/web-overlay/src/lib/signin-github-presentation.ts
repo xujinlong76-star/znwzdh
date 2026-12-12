@@ -29,8 +29,8 @@ export function signinGithubPresentation(
   return {
     hasGithub,
     brandCopy: hasGithub
-      ? '支持基于密码凭证、API Token 以及 GitHub 账号的统一多模态身份认证，保障站点配置、数据审计与资产运维安全。'
-      : '支持基于密码凭证与 API Token 的身份认证，保障站点配置、数据审计与资产运维安全。',
+      ? '支持账号密码与 GitHub 账号登录，收藏与偏好随账号同步。'
+      : '使用账号密码登录，收藏与偏好随账号同步。',
     tabsGridClass: hasGithub ? 'grid-cols-2' : 'grid-cols-1',
   }
 }

@@ -902,7 +902,7 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
 }
 
 export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: SearchPaletteController; header: ReactNode; pluginSection: ReactNode }) {
-  const { setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
+  const { setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, openSiteDetail, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
   return (
     <>
       {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
@@ -1792,7 +1792,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         data-nav-index={navIndexById.get('site-' + site.id) ?? -1}
                         data-nav-item="site"
                         aria-selected={navIndexById.get('site-' + site.id) === activeIndex}
-                        onClick={() => openSite(hit, displayIndex + 1)}
+                        onClick={() => openSiteDetail(hit, displayIndex + 1)}
                         className={`flex items-center gap-3 py-3 px-3 cursor-pointer ${
                           navIndexById.get('site-' + site.id) === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
                         }`}
@@ -1850,6 +1850,18 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+                          title={`直达「${site.title}」官网`}
+                          aria-label={`直达 ${site.title} 官网`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openSite(hit, displayIndex + 1)
+                          }}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"

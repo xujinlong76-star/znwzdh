@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T21:14:30.370Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T23:07:30.667Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 598 | 595 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9540 | 2979 | 6561 |
+| `apps/web-overlay` | 9541 | 2980 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11730** | **5062** | **6667** |
+| **合计** | **11731** | **5063** | **6667** |
 
 ## `根级文件`
 
@@ -2307,7 +2307,7 @@
 | `apps/web-overlay/src/components/search/search-engine-switch.tsx` | 93 |
 | `apps/web-overlay/src/components/search/search-history-recorder.tsx` | 29 |
 | `apps/web-overlay/src/components/search/search-palette-ai-tab.tsx` | 463 |
-| `apps/web-overlay/src/components/search/search-palette-presentation.tsx` | 2066 |
+| `apps/web-overlay/src/components/search/search-palette-presentation.tsx` | 2078 |
 | `apps/web-overlay/src/components/search/search-palette-similar-tab.tsx` | 760 |
 | `apps/web-overlay/src/components/search/searchPanel.types.ts` | 99 |
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 57 |
@@ -2457,7 +2457,7 @@
 | `apps/web-overlay/src/hooks/use-me-overview.ts` | 176 |
 | `apps/web-overlay/src/hooks/use-me-settings.ts` | 217 |
 | `apps/web-overlay/src/hooks/use-number-dial.ts` | 97 |
-| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1737 |
+| `apps/web-overlay/src/hooks/use-search-palette-controller.ts` | 1764 |
 | `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 512 |
 | `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 600 |
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
@@ -3453,6 +3453,7 @@
 | `apps/web-overlay/test/search-recent-search-chips.test.ts` | 194 |
 | `apps/web-overlay/test/search-rerank.test.ts` | 171 |
 | `apps/web-overlay/test/search-route-cache.test.ts` | 188 |
+| `apps/web-overlay/test/search-site-detail-nav.test.ts` | 72 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
@@ -4009,7 +4010,7 @@
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
-| `docs/CODEBASE_OVERVIEW.md` | 583 |
+| `docs/CODEBASE_OVERVIEW.md` | 588 |
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |

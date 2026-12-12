@@ -102,6 +102,16 @@ import { createCustomSiteId, normalizeCustomSiteHref } from '@/lib/modular/custo
 import { suggestCategoryForSite } from '@/lib/modular/diy-presets'
 import type { CategorySuggestion } from '@/components/add-site-dialog'
 
+/**
+ * 搜索面板站点条目的站内详情路径（2026-12-12 手机端复测）：
+ * 点站点行先进 /site/<id> 详情看介绍/标签/相关推荐，直达外站改走
+ * 行内显式「直达」按钮（openSite）。此前整行直跳外站，用户想先看
+ * 详情只能去分类列表点标题，两个入口口径不一致。
+ */
+export function siteDetailPath(siteId: string): string {
+  return `/site/${encodeURIComponent(siteId)}`
+}
+
 export interface SearchPaletteProps {
   siteConfig?: SiteConfig
   /** 类目筛选（侧栏点击类目时带入） */
@@ -1074,6 +1084,22 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     setIsFocused(false)
   }, [identity, linkTarget, query, hits.length])
 
+  /**
+   * 点站点行进站内详情（与分类列表标题内链同口径）；直达外站保留为
+   * 行内显式按钮走 openSite。点击信号/搜索历史与 openSite 同口径记录，
+   * 只是目的地不同；离线最近访问只记真正打开外站的 openSite，不记详情。
+   */
+  const openSiteDetail = useCallback((hit: HubSearchHit, position?: number) => {
+    const site = hit.site
+    if (!site?.id) return
+    const channel = Object.entries(hit.contributions ?? {})
+      .sort((a, b) => b[1].value - a[1].value)[0]?.[0]
+    reportClick(site.id, identity, { query, channel, position })
+    void recordLocalSearchHistory(identity, query, hits.length)
+    setIsFocused(false)
+    router.push(siteDetailPath(site.id))
+  }, [identity, query, hits.length, router])
+
   const showResults = isFocused && query.trim().length > 0
   /**
    * 「什么都没有」时到底说什么：单一判定点。
@@ -1715,6 +1741,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     handleSuggestionLinkClick,
     handleInputFocus,
     openSite,
+    openSiteDetail,
     showResults,
     pluginItems,
     displayHits,

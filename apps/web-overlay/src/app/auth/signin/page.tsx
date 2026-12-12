@@ -95,6 +95,14 @@ function SignInContent() {
         // 骨架随即接管等待态；硬导航会整文档卸载、白屏等 layout 的两次 await。
         router.push(callbackUrl)
         router.refresh()
+        // 兜底：软导航在服务端慢时可能长时间不落地（登录已成功却停在
+        // 「验证凭证中...」）。8s 后仍在登录页则硬跳转——会话 cookie 已
+        // 落地，整文档导航必然能进目标页。
+        window.setTimeout(() => {
+          if (window.location.pathname.startsWith('/auth/signin')) {
+            window.location.assign(callbackUrl)
+          }
+        }, 8000)
         return
       }
       // 失败（含「什么都没返回」）一律给出一句可行动的说明 —— 绝不静默收场：

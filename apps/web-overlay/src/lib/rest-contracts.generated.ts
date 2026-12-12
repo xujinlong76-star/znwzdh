@@ -1052,6 +1052,7 @@ export interface MeOverviewResponse {
     email: string | null;
     avatar: string | null;
     source: string;
+    role?: string;
   } | null;
   counts: {
     favorites: number;

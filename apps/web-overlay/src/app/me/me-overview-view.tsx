@@ -32,6 +32,7 @@ import { shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings } from '@/lib/user-settings'
 import { GROWTH_UPDATED_EVENT, type GrowthProfile } from '@/lib/growth'
 import { readSearchAiMode } from '@/lib/search-ai-mode'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface SecurityExtras {
   activeDevices: number
@@ -139,11 +140,11 @@ export function MeOverviewView({
     }
     refresh()
     window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     window.addEventListener('navhub_workbench_updated', refresh)
     return () => {
       window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
       window.removeEventListener('navhub_workbench_updated', refresh)
     }
   }, [])

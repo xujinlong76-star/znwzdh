@@ -3,15 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import {
-  type HubPluginItem,
-  starPlugin,
-  unstarPlugin,
-  installPlugin,
-  uninstallPlugin,
-  createPluginShortLink,
-  trackPluginEvent,
-} from '@/lib/navhub-api'
+import { type HubPluginItem, starPlugin, unstarPlugin, installPlugin, uninstallPlugin } from '@/lib/navhub-api/plugins';
+import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/governance';
 import { pluginKindLabel, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction, shouldOpenManageOnInstalledTap } from '@/lib/plugins/install-state'

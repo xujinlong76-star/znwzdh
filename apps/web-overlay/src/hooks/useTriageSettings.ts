@@ -17,6 +17,7 @@ import {
   readTriageSettings,
   type TriageSettings,
 } from '@/lib/favorites-triage'
+import { onStorageChange } from '@/lib/browser-storage'
 
 export { writeTriageSettings } from '@/lib/favorites-triage'
 export type { TriageSettings } from '@/lib/favorites-triage'
@@ -47,7 +48,7 @@ function bindOnce(): void {
   // 两条变更源一律「回读存储」而不是相信事件负载：写盘可能只成功了一半
   // （配额满、隐私模式），以存储为准才不会把半截状态固化进快照。
   window.addEventListener('navhub_triage_settings_changed', () => setSnapshot(readTriageSettings()))
-  window.addEventListener('storage', (event) => {
+  onStorageChange((event) => {
     if (event.key && event.key !== TRIAGE_SETTINGS_KEY) return
     setSnapshot(readTriageSettings())
   })

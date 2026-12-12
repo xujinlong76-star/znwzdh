@@ -1,4 +1,6 @@
 import { FEATURE_KEYS, type FeatureKey } from './site-settings'
+import { readRaw, writeRaw } from './browser-storage'
+
 
 /**
  * 个人级「首页模块隐藏」的本机落点。
@@ -31,7 +33,7 @@ export function parseHiddenHomeModules(raw: unknown): FeatureKey[] {
 export function readLocalHiddenHomeModules(): FeatureKey[] {
   if (typeof window === 'undefined') return []
   try {
-    return parseHiddenHomeModules(JSON.parse(window.localStorage.getItem(PERSONAL_HIDDEN_MODULES_KEY) ?? 'null'))
+    return parseHiddenHomeModules(JSON.parse(readRaw(PERSONAL_HIDDEN_MODULES_KEY) ?? 'null'))
   } catch {
     return []
   }
@@ -41,7 +43,7 @@ export function readLocalHiddenHomeModules(): FeatureKey[] {
 export function writeLocalHiddenHomeModules(modules: FeatureKey[]): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(PERSONAL_HIDDEN_MODULES_KEY, JSON.stringify(modules))
+    writeRaw(PERSONAL_HIDDEN_MODULES_KEY, JSON.stringify(modules))
   } catch {
     // 隐私模式等写不进本机时静默：服务端真值还在，下次登录会再同步
   }

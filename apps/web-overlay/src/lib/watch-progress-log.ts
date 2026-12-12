@@ -1,4 +1,5 @@
-import { mondayOfWeek } from "./watch-week";
+import { mondayOfWeek } from "./watch-week";import { readRaw, writeRaw } from './browser-storage'
+
 
 /**
  * 追剧进度日志（本地 only，供“本周看了 Y 集”统计用）。
@@ -28,7 +29,7 @@ export interface WatchProgressLogEntry {
  */
 export function readWatchProgressLog(): WatchProgressLogEntry[] {
   try {
-    const raw = localStorage.getItem(WATCH_PROGRESS_LOG_KEY);
+    const raw = readRaw(WATCH_PROGRESS_LOG_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -50,7 +51,7 @@ export function readWatchProgressLog(): WatchProgressLogEntry[] {
 // 写观看进度日志到 localStorage：存储被禁时静默跳过
 function writeWatchProgressLog(entries: WatchProgressLogEntry[]): void {
   try {
-    localStorage.setItem(WATCH_PROGRESS_LOG_KEY, JSON.stringify(entries));
+    writeRaw(WATCH_PROGRESS_LOG_KEY, JSON.stringify(entries));
   } catch {
     // 本地存储被禁时统计退化为 0，不阻断进度本身。
   }

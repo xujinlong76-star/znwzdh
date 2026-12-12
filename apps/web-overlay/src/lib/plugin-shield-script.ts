@@ -32,7 +32,7 @@ export const PLUGIN_SHIELD_SCRIPT = `(function() {
     }
   }, true);
   try {
-    var prunedRaw = window.localStorage.getItem('nav_pruned_ids');
+    var prunedRaw = localStorage.getItem("nav_pruned_ids");
     if (prunedRaw) {
       var pruned = JSON.parse(prunedRaw);
       if (Array.isArray(pruned) && pruned.length > 0) {

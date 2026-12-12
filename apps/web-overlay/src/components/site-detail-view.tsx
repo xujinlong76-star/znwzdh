@@ -52,19 +52,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
-import {
-  fetchSite,
-  fetchSimilar,
-  fetchSimilarByTags,
-  fetchSiteRelations,
-  fetchSiteCollections,
-  fetchSiteHealthHistory,
-  fetchSiteAlternatives,
-  type HubSite,
-  type HubSiteRelation,
-  type HubCollection,
-  type HealthCheckPoint,
-} from '@/lib/navhub-api'
+import { fetchSite, fetchSimilar, fetchSimilarByTags } from '@/lib/navhub-api/catalog'
+import { fetchSiteRelations, fetchSiteCollections, fetchSiteHealthHistory, fetchSiteAlternatives, type HubCollection, type HealthCheckPoint } from '@/lib/navhub-api/collections'
+import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types'
 import { useFavorites } from '@/hooks/useFavorites'
 import {
   buildCompareHref,

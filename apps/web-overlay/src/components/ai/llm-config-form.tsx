@@ -8,7 +8,7 @@
  */
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { HubJsonMode } from '@/lib/navhub-api'
+import type { HubJsonMode } from '@/lib/navhub-api/ai';
 import { PROVIDER_PRESETS } from './provider-presets'
 
 export interface LlmFormValue {

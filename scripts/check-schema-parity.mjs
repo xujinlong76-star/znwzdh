@@ -4,7 +4,9 @@
  *
  * 背景：表结构有三份独立维护的事实源——
  *   1. packages/store/src/driver.ts 的 DDL_SQLITE / DDL_PG（建表 DDL，双份手写）；
- *   2. packages/store/src/schema.ts（Drizzle sqliteTable 类型层，双驱动共享）；
+ *   2. packages/store/src/schema.ts 及同目录 *-table.ts（Drizzle sqliteTable
+ *      类型层，双驱动共享；巨石棘轮下新表建模拆到 *-table.ts 单文件，
+ *      如 plugin-taps-table.ts，守卫一并解析，重复建模即解析失败）；
  *   3. packages/store/src/migrate.ts 的 COLUMN_ALTERS + migrations/ 版本化建表
  *      （存量库补列/补表路径）。
  * 任一侧漏跟（加了表/列只改一处）都要到 PG 线上或存量库升级时才暴露。
@@ -18,8 +20,8 @@
  *   R3 COLUMN_ALTERS：每条 alter 的表必须存在于有效表集合，且该列必须同时
  *      出现在两方言的 CREATE TABLE 中（新装库走 DDL、存量库走 alter，
  *      两条路径最终列集合一致）；缺失须登记豁免。
- *   R4 schema.ts：每张 Drizzle 表必须存在于有效表集合且列集合与有效列相等；
- *      有效表未被 schema.ts 建模（raw SQL 访问）须登记豁免。
+ *   R4 Drizzle 建模（schema.ts + *-table.ts）：每张 Drizzle 表必须存在于
+ *      有效表集合且列集合与有效列相等；有效表未被建模（raw SQL 访问）须登记豁免。
  *   R5 迁移变体：同一张表在迁移文件/方言变体中出现多份不同列集合即报错。
  *
  * 豁免清单：scripts/schema-parity-exemptions.json，每条 {rule, table, column?, reason}。
@@ -292,6 +294,16 @@ function main() {
   const ddlPg = parseCreateTables(resolveInterpolations(extractTemplateLiteral(driverSrc, "DDL_PG"), driverSrc, storeDir), "DDL_PG");
   const alters = parseColumnAlters(migrateSrc);
   const drizzle = parseDrizzleSchema(schemaSrc);
+  // 巨石棘轮下新表建模拆到 *-table.ts（P14-C2 plugin-taps-table.ts）：与 schema.ts
+  // 同口径解析并入；文件存在却解析出 0 表、或与 schema.ts 重复建模同一张表，
+  // 都按解析失败处理（fail-closed，不许靠拆文件绕过 R4）。
+  for (const f of readdirSync(storeDir).filter((x) => x.endsWith("-table.ts")).sort()) {
+    const extra = parseDrizzleSchema(readOrFail(join(storeDir, f), f));
+    for (const [t, cols] of extra) {
+      if (drizzle.has(t)) throw new ParseError(`${f}：表 ${t} 与 schema.ts 重复建模`);
+      drizzle.set(t, cols);
+    }
+  }
 
   // 版本化迁移建表：migrations/*.ts + migrate.ts 内联建表（migrateWorkspaceBlobs 等）。
   // 同一表可能有 sqlite/pg 两个方言变体（列集合应一致，R5 校验）。
@@ -401,18 +413,18 @@ function main() {
     if (!inPgDdl) report("R3", a.table, a.column, `alter 列未出现在 DDL_PG 的 CREATE TABLE 中（新装 PG 库靠启动补列，属漂移面）`);
   }
 
-  // R4 schema.ts
+  // R4 Drizzle 建模（schema.ts + *-table.ts）
   for (const [t, cols] of [...drizzle.entries()].sort()) {
     if (!effSqlite.has(t)) {
-      report("R4", t, null, `schema.ts 定义了有效表集合中不存在的表`);
+      report("R4", t, null, `Drizzle 建模定义了有效表集合中不存在的表`);
       continue;
     }
     const { onlyA, onlyB } = diffSets(cols, effSqlite.get(t));
-    for (const c of onlyA) report("R4", t, c, `schema.ts 有此列但有效表集合没有（Drizzle 层指向不存在的列）`);
-    for (const c of onlyB) report("R4", t, c, `有效表集合有此列但 schema.ts 未建模（Drizzle 层漏列）`);
+    for (const c of onlyA) report("R4", t, c, `Drizzle 建模有此列但有效表集合没有（Drizzle 层指向不存在的列）`);
+    for (const c of onlyB) report("R4", t, c, `有效表集合有此列但 Drizzle 未建模（Drizzle 层漏列）`);
   }
   for (const t of [...effSqlite.keys()].sort()) {
-    if (!drizzle.has(t)) report("R4", t, null, `有效表未被 schema.ts 建模（须登记 raw SQL 访问等理由）`);
+    if (!drizzle.has(t)) report("R4", t, null, `有效表未被 Drizzle 建模（须登记 raw SQL 访问等理由）`);
   }
 
   // R5 迁移变体
@@ -425,7 +437,7 @@ function main() {
   // 过期豁免
   const stale = exemptions.filter((e) => !usedExemptions.has(exemptionKey(e.rule, e.table.toLowerCase(), e.column?.toLowerCase())));
 
-  console.log(`${P}解析基线：DDL_SQLITE ${ddlSqlite.size} 表 / DDL_PG ${ddlPg.size} 表 / COLUMN_ALTERS ${alters.length} 条 / 迁移建表 ${migrationTables.size} 表 / schema.ts ${drizzle.size} 表 / 有效表 ${effSqlite.size} 张`);
+  console.log(`${P}解析基线：DDL_SQLITE ${ddlSqlite.size} 表 / DDL_PG ${ddlPg.size} 表 / COLUMN_ALTERS ${alters.length} 条 / 迁移建表 ${migrationTables.size} 表 / Drizzle 建模 ${drizzle.size} 表 / 有效表 ${effSqlite.size} 张`);
   if (violations.length === 0 && stale.length === 0) {
     console.log(`${P}通过：三源表/列集合一致（豁免 ${usedExemptions.size} 条均在生效）。`);
     process.exit(0);

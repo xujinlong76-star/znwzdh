@@ -25,7 +25,7 @@ export const PREPAINT_SCRIPT_HASHES: readonly string[] = [
   // buildThemePrepaintScript('system')
   'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=',
   // DENSITY_PREPAINT_SCRIPT
-  'sha256-sSr5cerJ26Jz9Pv6hLESkeJnP/Ue9L63hmpk37qUpT0=',
+  'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=',
   // FONT_SIZE_PREPAINT_SCRIPT
   'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=',
   // ELDER_MODE_PREPAINT_SCRIPT
@@ -33,5 +33,5 @@ export const PREPAINT_SCRIPT_HASHES: readonly string[] = [
   // HIGH_CONTRAST_PREPAINT_SCRIPT
   'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=',
   // PLUGIN_SHIELD_SCRIPT
-  'sha256-lqXcSno3b1iqO2V5CtWGZHcyeuJh8EvBuTu32UFMUWs=',
+  'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=',
 ]

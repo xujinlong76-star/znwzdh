@@ -1,4 +1,6 @@
 import { fingerprintUrl } from './import-workbench'
+import { getBrowserStorage, readRaw, writeRaw } from './browser-storage'
+
 
 /**
  * 收藏快照 live 回填（渲染时，不写盘）。
@@ -285,7 +287,7 @@ export const MOVED_NOTICE_DISMISSED_KEY = 'navhub.favorites.moved-notice.dismiss
 // 取本机存储（localStorage）：取不到或异常时返回 null
 function movedNoticeStorage(): Storage | null {
   try {
-    const storage = (globalThis as { localStorage?: Storage }).localStorage
+    const storage = getBrowserStorage()
     return storage ?? null
   } catch {
     return null
@@ -295,7 +297,7 @@ function movedNoticeStorage(): Storage | null {
 // 读已关闭的「站点已搬迁」提示别名集合：解析失败或结构不对返回空集合
 export function readDismissedMovedNoticeAliases(): Set<string> {
   try {
-    const raw = movedNoticeStorage()?.getItem(MOVED_NOTICE_DISMISSED_KEY)
+    const raw = readRaw(MOVED_NOTICE_DISMISSED_KEY)
     if (!raw) return new Set()
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return new Set()
@@ -312,7 +314,7 @@ export function dismissMovedNoticeAliases(aliasKeys: readonly string[]): void {
     if (!storage) return
     const next = readDismissedMovedNoticeAliases()
     for (const key of aliasKeys) next.add(key)
-    storage.setItem(MOVED_NOTICE_DISMISSED_KEY, JSON.stringify([...next]))
+    writeRaw(MOVED_NOTICE_DISMISSED_KEY, JSON.stringify([...next]), storage)
   } catch {
     // 关不掉只影响本次会话的横幅复现，不影响收藏本身
   }

@@ -20,7 +20,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Check, X, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { searchSites } from '@/lib/navhub-api'
+import { searchSites } from '@/lib/navhub-api/search'
 import {
   MEANING_SEARCH_POOL_LIMIT,
   semanticSiteScores,
@@ -41,6 +41,8 @@ import {
 } from '@/lib/smart-collections'
 import { resolveTriageStatus } from '@/lib/favorites-triage'
 import type { LocalFavorite } from '@/hooks/useFavorites'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /** 探测并发数：语义请求是轻量 GET，4 路并行够快又不至于刷爆中枢 */
 const PROBE_BATCH_SIZE = 4
@@ -59,7 +61,7 @@ interface SmartCollectionsPanelProps {
 // 读已忽略的智能合集建议 id：解析失败返回空数组
 function readDismissedIds(): string[] {
   try {
-    return parseDismissedIds(window.localStorage.getItem(SMART_COLLECTIONS_DISMISSED_KEY))
+    return parseDismissedIds(readRaw(SMART_COLLECTIONS_DISMISSED_KEY))
   } catch {
     return []
   }
@@ -68,7 +70,7 @@ function readDismissedIds(): string[] {
 // 写已忽略的建议 id：写不进去只丢「不再提示」，不影响收藏本身
 function writeDismissedIds(ids: readonly string[]): void {
   try {
-    window.localStorage.setItem(SMART_COLLECTIONS_DISMISSED_KEY, serializeDismissedIds(ids))
+    writeRaw(SMART_COLLECTIONS_DISMISSED_KEY, serializeDismissedIds(ids))
   } catch {
     // 写不进去只丢"不再提示"，不影响收藏本身
   }

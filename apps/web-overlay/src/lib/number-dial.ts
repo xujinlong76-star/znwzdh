@@ -11,7 +11,7 @@
 import { safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { getIdentity } from '@/lib/identity'
-import { reportClick } from '@/lib/navhub-api'
+import { reportClick } from '@/lib/navhub-api/search';
 
 /** 自定义快拨位：Ctrl+Shift+数字，十个位（0 排最后） */
 export type QuickDialDigit = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '0'

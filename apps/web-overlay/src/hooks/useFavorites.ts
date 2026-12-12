@@ -9,17 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  addFavorite,
-  listFavorites,
-  removeFavorite,
-  syncFavoritesBatch,
-  type FavoriteSyncOp,
-  type HubFavorite,
-  type HubFavoriteFolder,
-  type HubFavoriteSyncItem,
-  type HubFavoritesSyncPayload,
-} from '@/lib/navhub-api'
+import { addFavorite, listFavorites, removeFavorite, syncFavoritesBatch, type FavoriteSyncOp, type HubFavorite, type HubFavoriteFolder, type HubFavoriteSyncItem, type HubFavoritesSyncPayload } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
 import { recordGrowthEvent } from '@/lib/growth-lazy'
 import {
@@ -86,6 +76,8 @@ import {
   type TrashedFavorite,
   type TrashSource,
 } from '@/lib/favorites-trash'
+import { onStorageChange, readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 const KEY = FAVORITES_STORAGE_KEY
 
@@ -147,7 +139,7 @@ function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
   if (typeof window === 'undefined') return { items: [], blocked: null }
   let raw: string | null
   try {
-    raw = window.localStorage.getItem(KEY)
+    raw = readRawOrThrow(KEY)
   } catch {
     // 连读都不让读（隐私模式 / 权限被拒）：同样不能拿空列表去覆盖，
     // 但要说清楚是「存储不可用」，而不是「数据损坏」
@@ -163,7 +155,7 @@ function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
 // 写收藏到 localStorage；写失败返回 false，让调用方按“未落盘”处理
 function saveLocal(items: LocalFavorite[]): boolean {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(items))
+    writeRawOrThrow(KEY, JSON.stringify(items))
     return true
   } catch {
     // 存储满 / 隐私模式：内存态仍然有效，刷新丢失。
@@ -367,7 +359,7 @@ function ensureFavoritesInitialized(): void {
     favoritesGlobalListenersBound = true
     const refresh = () => applyLocalFavorites(loadLocal())
     window.addEventListener('navhub_workbench_updated', refresh)
-    window.addEventListener('storage', refresh)
+    onStorageChange(refresh)
   }
 }
 
@@ -499,7 +491,7 @@ const RESTORE_AT_KEY = 'navhub.favorites.restore-at.v1'
 export function readRestoreAtOverrides(): Record<string, number> {
   try {
     if (typeof window === 'undefined') return {}
-    const raw = window.localStorage.getItem(RESTORE_AT_KEY)
+    const raw = readRaw(RESTORE_AT_KEY)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
@@ -517,8 +509,8 @@ export function readRestoreAtOverrides(): Record<string, number> {
 function writeRestoreAtOverrides(next: Record<string, number>): void {
   try {
     if (typeof window === 'undefined') return
-    if (Object.keys(next).length === 0) window.localStorage.removeItem(RESTORE_AT_KEY)
-    else window.localStorage.setItem(RESTORE_AT_KEY, JSON.stringify(next))
+    if (Object.keys(next).length === 0) removeRaw(RESTORE_AT_KEY)
+    else writeRaw(RESTORE_AT_KEY, JSON.stringify(next))
   } catch {
     // 写不进去只影响「撤销后同步的 LWW 胜负」，本次会话内存态仍可用——
     // 内存态没有第二份，所以这里不留内存后备：失败即按无覆盖处理，
@@ -551,7 +543,7 @@ function clearRestoreAt(siteIds: string[]): void {
 /** 仅供测试隔离（生产代码不要调用） */
 export function __resetRestoreAtForTests(): void {
   try {
-    if (typeof window !== 'undefined') window.localStorage.removeItem(RESTORE_AT_KEY)
+    if (typeof window !== 'undefined') removeRaw(RESTORE_AT_KEY)
   } catch {
     // 忽略
   }
@@ -625,8 +617,8 @@ export function __resetFavoritesForTests(): void {
   memoryDirty = null
   try {
     if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(DIRTY_KEY)
-      window.localStorage.removeItem(RESTORE_AT_KEY)
+      removeRaw(DIRTY_KEY)
+      removeRaw(RESTORE_AT_KEY)
     }
   } catch {
     // 忽略
@@ -1023,10 +1015,10 @@ export function useFavorites(): FavoritesApi {
     ensureFavoritesInitialized()
     setReady(true)
     const refreshTrash = () => setTrashVersion((v) => v + 1)
-    window.addEventListener('storage', refreshTrash)
+    const offStorageChange = onStorageChange(refreshTrash)
     window.addEventListener('navhub_trash_updated', refreshTrash)
     return () => {
-      window.removeEventListener('storage', refreshTrash)
+      offStorageChange()
       window.removeEventListener('navhub_trash_updated', refreshTrash)
     }
   }, [])
@@ -1047,13 +1039,13 @@ export function useFavorites(): FavoritesApi {
   const resetLocal = useCallback((): { backedUp: boolean } => {
     let backedUp = false
     try {
-      const raw = window.localStorage.getItem(KEY)
+      const raw = readRaw(KEY)
       if (raw) {
         const backupKey = corruptBackupKey(Date.now())
-        window.localStorage.setItem(backupKey, raw)
+        writeRawOrThrow(backupKey, raw)
         // 回读比对：setItem 在配额满时会抛（或静默失败），只按“调用过了”就宣称已备份，
         // 就是替用户把一个找不回数据的决定说成安全的。
-        backedUp = window.localStorage.getItem(backupKey) === raw
+        backedUp = readRaw(backupKey) === raw
       } else {
         // 本来就没有原文（存储里是空的）：没什么可备份的，重置依然是安全的
         backedUp = true
@@ -1065,7 +1057,7 @@ export function useFavorites(): FavoritesApi {
     // 开始，被清空的那段云端数据永远拉不回来（重拉全量是幂等的）。
     try {
       const identity = getIdentity()
-      if (identity) window.localStorage.removeItem(SYNC_CURSOR_PREFIX + identity)
+      if (identity) removeRaw(SYNC_CURSOR_PREFIX + identity)
     } catch {
       // 清不掉游标不阻断重置；下次成功同步时会被新版本覆盖
     }
@@ -1639,7 +1631,7 @@ export interface FavoritesSyncStatus {
 // 写最近一次云端同步状态到 localStorage，供同步提示条读取
 function writeSyncStatus(status: FavoritesSyncStatus): void {
   try {
-    window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
+    writeRaw(SYNC_STATUS_KEY, JSON.stringify(status))
   } catch {
     // 写不进状态只是少一行提示，不影响同步本身
   }
@@ -1652,7 +1644,7 @@ function writeSyncStatus(status: FavoritesSyncStatus): void {
  */
 export function readSyncStatus(): FavoritesSyncStatus | null {
   try {
-    const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
+    const raw = readRaw(SYNC_STATUS_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<FavoritesSyncStatus>
     return {
@@ -1690,7 +1682,7 @@ function readDirty(): Set<string> {
   if (memoryDirty) return memoryDirty
   let ids: string[] = []
   try {
-    const raw = window.localStorage.getItem(DIRTY_KEY)
+    const raw = readRaw(DIRTY_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
       if (Array.isArray(parsed)) ids = parsed.filter((x): x is string => typeof x === 'string')
@@ -1708,7 +1700,7 @@ function readDirty(): Set<string> {
 function writeDirty(ids: Set<string>): void {
   memoryDirty = new Set(ids)
   try {
-    window.localStorage.setItem(DIRTY_KEY, JSON.stringify([...memoryDirty]))
+    writeRaw(DIRTY_KEY, JSON.stringify([...memoryDirty]))
   } catch {
     // 配额满 / 隐私模式：内存态仍然生效（本次会话内的同步逻辑照常工作），
     // 刷新后标记丢失——代价是下次多推几条全量，不会推错
@@ -1719,7 +1711,7 @@ function writeDirty(ids: Set<string>): void {
 /** 脏键是否曾被写过（一次性迁移判定：从未写过 = 机制上线前的存量本地收藏） */
 function dirtyKeyEverWritten(): boolean {
   try {
-    return window.localStorage.getItem(DIRTY_KEY) !== null
+    return readRaw(DIRTY_KEY) !== null
   } catch {
     // 读不到就当写过：不触发全量迁移（存储不可用时同步本来也走不远）
     return true
@@ -1774,7 +1766,7 @@ async function syncBatchWithRetry(
 // 读云端同步游标；读不到按 0（全量）处理，宁可多拉一次也不跳过增量
 function readSyncCursor(identity: string): number {
   try {
-    const raw = window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity)
+    const raw = readRaw(SYNC_CURSOR_PREFIX + identity)
     const n = Number(raw)
     return Number.isFinite(n) && n > 0 ? n : 0
   } catch {
@@ -1787,7 +1779,7 @@ function readSyncCursor(identity: string): number {
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
-    window.localStorage.setItem(SYNC_CURSOR_PREFIX + identity, String(version))
+    writeRaw(SYNC_CURSOR_PREFIX + identity, String(version))
   } catch {
     // 写不进游标不影响本次结果，只是下次仍走全量（全量是幂等的）
   }

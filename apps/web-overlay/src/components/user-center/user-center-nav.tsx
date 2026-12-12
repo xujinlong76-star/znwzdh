@@ -25,6 +25,7 @@ import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications'
 import { unreadBadgeText } from '@/lib/notification-badge'
 import { dailyTaskStatus, GROWTH_UPDATED_EVENT, loadGrowthProfile } from '@/lib/growth'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface SubNavItem {
   href: string
@@ -116,10 +117,10 @@ export function UserCenterNav() {
     }
     refresh()
     window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
 

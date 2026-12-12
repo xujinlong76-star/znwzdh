@@ -16,6 +16,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { readSessionRaw, removeSessionRaw, writeSessionRaw } from '../lib/browser-storage'
+
 
 /**
  * PWA 注册器：注册 Service Worker，有更新时提示用户刷新。
@@ -90,8 +92,8 @@ export function PwaRegister() {
     // 更新提示出现后，新 SW 接管（controllerchange）→ 自动刷新到新版本
     const onControllerChange = () => {
       if (!updatePromptedRef.current) return
-      if (sessionStorage.getItem('pwa-reloaded')) return
-      sessionStorage.setItem('pwa-reloaded', '1')
+      if (readSessionRaw('pwa-reloaded')) return
+      writeSessionRaw('pwa-reloaded', '1')
       window.location.reload()
     }
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
@@ -113,7 +115,7 @@ export function PwaRegister() {
         onClick={() => {
           // 新 SW 已由 skipWaiting 激活；这里直接刷新拿到新资源，
           // 不依赖 controllerchange（若自动刷新已发生则 sessionStorage 闸门会兜住）
-          sessionStorage.removeItem('pwa-reloaded')
+          removeSessionRaw('pwa-reloaded')
           window.location.reload()
         }}
       >

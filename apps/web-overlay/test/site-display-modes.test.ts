@@ -345,7 +345,12 @@ describe('无头交互壳（SiteItemShell）与升级版可视化模式切换面
 
   it('SiteItemShell 统一承载键盘导航/点击上报，4 种扩展模式均为纯表现层且 DIY 使用紧凑内联手柄', () => {
     const shellSrc = overlaySource('src/components/site-item-shell.tsx')
-    expect(shellSrc).toContain('export function useSiteItemController(')
+    // 卡片分层（Wave 2 §2.2）：单体 useSiteItemController 拆为基座
+    // useSiteItemControllerBase + 浏览层 useBrowseSiteItemController（壳内），
+    // 编辑层 useEditableSiteItemController 在 site-card-edit-tier 覆写基座。
+    // 守卫跟到分层新家：三层入口都必须在，基座仍统一承载键盘/点击语义。
+    expect(shellSrc).toContain('export function useSiteItemControllerBase(')
+    expect(shellSrc).toContain('export function useBrowseSiteItemController(')
     expect(shellSrc).toContain('export function SiteItemShell(')
     expect(shellSrc).toContain('recordOfflineVisit(')
     expect(shellSrc).toContain('reportClick(')
@@ -353,8 +358,12 @@ describe('无头交互壳（SiteItemShell）与升级版可视化模式切换面
     expect(shellSrc).toContain('safeHref(item.href)')
     expect(shellSrc).toContain('data-diy-handle-style={diyHandleStyle}')
 
+    const editTierSrc = overlaySource('src/components/site-card-edit-tier.tsx')
+    expect(editTierSrc).toContain('export function useEditableSiteItemController(')
+    expect(editTierSrc).toContain('useSiteItemControllerBase(params')
+
     const cardSrc = overlaySource('src/components/navigation-card.tsx')
-    expect(cardSrc).toContain('useSiteItemController(')
+    expect(cardSrc).toContain('useBrowseSiteItemController(')
     expect(cardSrc).toContain('<NavigationCardVariant')
     expect(cardSrc).toContain('controller={controller}')
 

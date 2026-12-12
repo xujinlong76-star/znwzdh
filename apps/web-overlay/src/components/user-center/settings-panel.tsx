@@ -40,12 +40,8 @@ import {
 import type { FeatureKey } from '@/lib/site-settings'
 import { Settings2, Zap, ChevronDown, Command, Inbox, Moon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
-import {
-  fetchInstalledPlugins,
-  fetchPluginDetail,
-  fetchSite,
-  type HubPluginInstalledItem,
-} from '@/lib/navhub-api'
+import { fetchInstalledPlugins, fetchPluginDetail, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins'
+import { fetchSite } from '@/lib/navhub-api/catalog'
 import {
   getActiveTheme,
   isThemeSuspended,
@@ -74,6 +70,8 @@ import {
   loadXiaomaomaoEnabled,
   setXiaomaomaoEnabled,
 } from '@/lib/xiaomaomao-pref'
+import { getBrowserStorage, onStorageChange, writeRaw } from '@/lib/browser-storage'
+
 
 const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
 
@@ -86,14 +84,14 @@ const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
 function FontSizeField({ idPrefix }: { idPrefix: string }) {
   const [level, setLevel] = useState<FontSizeLevel>('standard')
   useEffect(() => {
-    setLevel(loadFontSizeLevel(window.localStorage))
+    setLevel(loadFontSizeLevel(getBrowserStorage()))
   }, [])
   // 选字号档位：立即应用并记入本地存储，写不进存储本次会话仍生效
   const choose = (next: FontSizeLevel) => {
     setLevel(next)
     applyFontSizeLevel(next, document.documentElement)
     try {
-      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, next)
+      writeRaw(FONT_SIZE_STORAGE_KEY, next)
     } catch {
       /* 写不进本机存储时本次会话内仍生效 */
     }
@@ -131,16 +129,16 @@ function FontSizeField({ idPrefix }: { idPrefix: string }) {
 function HalfScreenDockField({ idPrefix }: { idPrefix: string }) {
   const [on, setOn] = useState(true)
   useEffect(() => {
-    setOn(loadHalfScreenDockOn(window.localStorage))
+    setOn(loadHalfScreenDockOn(getBrowserStorage()))
     // 刷新半屏下沉栏开关态
-    const refresh = () => setOn(loadHalfScreenDockOn(window.localStorage))
+    const refresh = () => setOn(loadHalfScreenDockOn(getBrowserStorage()))
     window.addEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
     return () => window.removeEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
   }, [])
   // 切换半屏下沉栏开关
   const toggle = () => {
     const next = !on
-    setHalfScreenDockOn(next, window.localStorage)
+    setHalfScreenDockOn(next, getBrowserStorage())
     setOn(next)
   }
   return (
@@ -180,10 +178,10 @@ function XiaomaomaoField({ idPrefix }: { idPrefix: string }) {
       refresh()
     }
     window.addEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, refresh)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, refresh)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [])
   // 切换小猫猫开关
@@ -366,11 +364,11 @@ function ThemeField({ idPrefix }: { idPrefix: string }) {
 function OnboardingReplayField() {
   const [dismissed, setDismissed] = useState<boolean | null>(null)
   useEffect(() => {
-    setDismissed(isOnboardingDismissed(window.localStorage))
+    setDismissed(isOnboardingDismissed(getBrowserStorage()))
   }, [])
   // 重播新手引导：清除已忽略标记
   const replay = () => {
-    resetOnboarding(window.localStorage)
+    resetOnboarding(getBrowserStorage())
     setDismissed(false)
   }
   return (

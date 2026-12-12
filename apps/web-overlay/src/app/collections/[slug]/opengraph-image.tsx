@@ -3,7 +3,8 @@ import { safeDecodeParam } from '@/lib/server/route-params'
 import { hubGetProbe } from '@/lib/server/hub'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogAscii, ogBestLabel, ogSlugLabel } from '@/lib/seo/og-text'
 import { ogBrandLabel, ogShareCard } from '@/lib/seo/og-card'
-import type { HubCollection, HubSite } from '@/lib/navhub-api'
+import type { HubCollection } from '@/lib/navhub-api/collections'
+import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
  * 精选专题详情页动态 OG 分享卡片（1200×630）。

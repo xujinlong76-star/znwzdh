@@ -4801,7 +4801,7 @@
 | `packages/store/src/repository/events.ts` | 628 |
 | `packages/store/src/repository/exam-follows.ts` | 180 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
-| `packages/store/src/repository/favorites.ts` | 715 |
+| `packages/store/src/repository/favorites.ts` | 717 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
 | `packages/store/src/repository/health.ts` | 299 |
 | `packages/store/src/repository/history.ts` | 153 |
@@ -4927,7 +4927,7 @@
 | `packages/store/test/notification-outbox.test.ts` | 418 |
 | `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
-| `packages/store/test/pg-dialect.e2e.test.ts` | 563 |
+| `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 99 |
 | `packages/store/test/pg-suite-entry.test.ts` | 62 |
@@ -4937,7 +4937,7 @@
 | `packages/store/test/plugin-embeddings.test.ts` | 127 |
 | `packages/store/test/plugin-install-count-atomicity.test.ts` | 147 |
 | `packages/store/test/plugin-reviews-helpful-sort.test.ts` | 169 |
-| `packages/store/test/plugins.test.ts` | 1261 |
+| `packages/store/test/plugins.test.ts` | 1265 |
 | `packages/store/test/popularity-backfill.test.ts` | 168 |
 | `packages/store/test/purge-completeness-guard.test.ts` | 462 |
 | `packages/store/test/purge-site-cascade.test.ts` | 159 |

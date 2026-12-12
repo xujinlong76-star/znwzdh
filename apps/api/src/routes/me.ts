@@ -693,6 +693,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
               folderId: z.string().max(64).nullable().optional(),
               note: z.string().max(200).nullable().optional(),
               tags: z.array(z.string().max(24)).max(8).nullable().optional(),
+              // Quicklinks 对：形状上限在此，成对/模板合法性在 store 层收敛
+              quickPrefix: z.string().max(64).nullable().optional(),
+              templateUrl: z.string().max(2048).nullable().optional(),
             }),
           )
           .max(EXPORT_FAVORITES_LIMIT)
@@ -1628,6 +1631,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           // 业务上限 200 在下方逐条截断并计数回传。siteId/folderId 属结构字段
           // （客户端 bug 才会超限），保持整批 400 的严格口径。
           note: z.string().max(2000).optional().nullable(),
+          // Quicklinks 对：结构上限放宽（模板业务上限 2048），合法性在 store
+          // 层逐条收敛为双 null，不让一条脏模板整批 400 卡死同步链路。
+          quickPrefix: z.string().max(64).optional().nullable(),
+          templateUrl: z.string().max(4096).optional().nullable(),
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),

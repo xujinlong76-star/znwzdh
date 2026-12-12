@@ -218,6 +218,10 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 收藏同步换代（M1）：软删墓碑。硬删会让「删除」事件在增量同步里
   // 无处表达——客户端按 updated_at 拉增量时看不见任何痕迹，于是删除永不传播。
   { table: "favorites", column: "deleted_at", sqlite: "INTEGER", pg: "BIGINT" },
+  // Quicklinks 跨设备同步：快捷前缀 + 模板 URL 成对列（同有或同无，
+  // 契约见 @navhub/core validateQuicklinkPair）；存量行双 NULL = 无 quicklink。
+  { table: "favorites", column: "quick_prefix", sqlite: "TEXT", pg: "TEXT" },
+  { table: "favorites", column: "template_url", sqlite: "TEXT", pg: "TEXT" },
   { table: "user_settings", column: "preferences_json", sqlite: "TEXT NOT NULL DEFAULT '{}'", pg: "TEXT NOT NULL DEFAULT '{}'" },
   // 成本核算（2026-10-30）：调用时的按模型单价快照。
   // 可空是语义的一部分：老行 / 未配置单价的调用 = 成本未知，禁止回填成 0

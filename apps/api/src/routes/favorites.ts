@@ -6,6 +6,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { FavoriteFolderNotOwnedError } from "@navhub/store";
+import { validateQuicklinkPair } from "@navhub/core";
 import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, siteVisibleToCaller, userDomainWriteAllowed } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -28,6 +29,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     note: z.string().max(200).nullable().optional(),
     // 标签（T22）：数组形状在这里校验，元素级清洗/上限在 normalizeFavoriteTags
     tags: z.array(z.string()).max(8).nullable().optional(),
+    // Quicklinks 对：成对合法性在下方 validateQuicklinkPair 严格校验（单条写可 400）
+    quickPrefix: z.string().max(64).nullable().optional(),
+    templateUrl: z.string().max(2048).nullable().optional(),
   });
 
 
@@ -124,6 +128,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const body = favoriteInput.safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
+    // Quicklinks 对严格校验：单条写路径不收敛，非法对直接 400 并说明原因
+    const pairCheck = validateQuicklinkPair({ quickPrefix: body.data.quickPrefix, templateUrl: body.data.templateUrl });
+    if (!pairCheck.ok) { return sendError(reply, 400, undefined, pairCheck.reason); }
     const site = await ctx.repo.getSite(body.data.siteId);
     // 可见性闸（C2-F4）：未发布站点不得被收藏（否则投稿者可提前探知
     // 审核中站点并在收藏列表读回其标题/URL）。
@@ -134,6 +141,8 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       folderId: body.data.folderId ?? null,
       note: body.data.note ?? null,
       tags: body.data.tags ?? null,
+      quickPrefix: pairCheck.quickPrefix,
+      templateUrl: pairCheck.templateUrl,
     }).catch((err: unknown) => {
       // 收藏夹不属于当前身份：与 PATCH 同口径回 400，而不是让它静默落库成跨用户挂载
       if (err instanceof FavoriteFolderNotOwnedError) return null;
@@ -184,10 +193,18 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       folderId: z.string().min(1).nullable().optional(),
       note: z.string().max(200).nullable().optional(),
       tags: z.array(z.string()).max(8).nullable().optional(),
-    }).refine((v) => v.folderId !== undefined || v.note !== undefined || v.tags !== undefined, {
-      message: "至少要修改 folderId、note 或 tags 之一",
+      quickPrefix: z.string().max(64).nullable().optional(),
+      templateUrl: z.string().max(2048).nullable().optional(),
+    }).refine((v) => v.folderId !== undefined || v.note !== undefined || v.tags !== undefined || v.quickPrefix !== undefined || v.templateUrl !== undefined, {
+      message: "至少要修改 folderId、note、tags、quickPrefix 或 templateUrl 之一",
     }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
+    // Quicklinks 对：PATCH 是局部结算（未传侧取现值），成对合法性由 store
+    // 层 settleQuicklinkPair 收敛；这里只拦「两侧都传了但组合非法」的明确错误。
+    if (body.data.quickPrefix !== undefined && body.data.templateUrl !== undefined) {
+      const pairCheck = validateQuicklinkPair({ quickPrefix: body.data.quickPrefix, templateUrl: body.data.templateUrl });
+      if (!pairCheck.ok) { return sendError(reply, 400, undefined, pairCheck.reason); }
+    }
 
     const result = await ctx.repo.updateFavorite(canonical, siteId, body.data);
     if (!result.ok) {
@@ -409,7 +426,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 async function restoreTrashedFavorite(
   ctx: AppContext,
   userId: string,
-  trashed: { siteId: string; folderId: string | null; note: string | null; tags: string[] | null },
+  trashed: { siteId: string; folderId: string | null; note: string | null; tags: string[] | null; quickPrefix: string | null; templateUrl: string | null },
 ): Promise<{ favorite: unknown; folderLost: boolean } | null> {
   try {
     const added = await ctx.repo.addFavorite({
@@ -418,6 +435,8 @@ async function restoreTrashedFavorite(
       folderId: trashed.folderId,
       note: trashed.note,
       tags: trashed.tags,
+      quickPrefix: trashed.quickPrefix,
+      templateUrl: trashed.templateUrl,
     });
     return { favorite: added.favorite, folderLost: false };
   } catch (err) {
@@ -428,6 +447,8 @@ async function restoreTrashedFavorite(
       folderId: null,
       note: trashed.note,
       tags: trashed.tags,
+      quickPrefix: trashed.quickPrefix,
+      templateUrl: trashed.templateUrl,
     });
     return { favorite: added.favorite, folderLost: true };
   }

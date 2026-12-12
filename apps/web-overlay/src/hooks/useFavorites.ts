@@ -105,17 +105,17 @@ export interface LocalFavorite {
   /**
    * 上次从「重温」入口打开的时间（本机私有，见 lib/resurface）。
    * 只由 recordOpened 写：不置脏、不推云端——同步 ops 只带
-   * folderId/note/tags，打开时间不是收藏内容；云端合并（mergeCloudFavorites /
+   * folderId/note/tags/quicklink 对，打开时间不是收藏内容；云端合并（mergeCloudFavorites /
    * applyFavoriteDelta）都从本地缓存 spread 保留它，同步不会把它洗掉。
    */
   lastOpenedAt?: number
   /**
-   * 参数化快捷链接（Quicklink，v1 本地 only）：
+   * 参数化快捷链接（Quicklink）：
    * quickPrefix 是归一后的前缀（小写、不含 `!`，如 gh），templateUrl 是
    * 含恰好一个 `{q}` 的绝对 http(s) URL。href 保持站点本身地址，
    * 不要把模板塞进 href。判定：templateUrl 存在当且仅当是 quicklink。
-   * 云端同步不带这两个字段（FavoriteSyncOp 与服务端 zod 只有
-   * siteId/folderId/note/tags），换设备会丢模板——已定，Phase 2 再做。
+   * 已进云端同步契约（favorites.quick_prefix/template_url 成对落库，
+   * FavoriteSyncOp 与服务端校验同口径）：换设备登录后模板跟收藏一起回来。
    */
   quickPrefix?: string
   templateUrl?: string
@@ -863,10 +863,11 @@ export function applyMetaUpdate(
         merged.tags = seen.size > 0 ? [...seen] : undefined
       }
     }
-    // 快捷链接（v1 本地 only，不推云端）：null = 清除；前缀写入即归一
+    // 快捷链接（已进云端同步，成对）：null = 清除；前缀写入即归一
     // （trim → 去首个 `!` → 小写），与 validateQuicklink 同口径。
     // 模板合法性不在这里拦：录入 UI（/favorites）与 importJson 在写入前
-    // 已校验，quicklinkFromFavorite 在读取时还会再验一次。
+    // 已校验，quicklinkFromFavorite 在读取时还会再验一次；服务端落库
+    // 时还会收敛非法对（normalizeQuicklinkPair）。
     if (patch.quickPrefix !== undefined) {
       const normalized = patch.quickPrefix == null ? '' : normalizeQuicklinkPrefix(patch.quickPrefix)
       merged.quickPrefix = normalized || undefined
@@ -875,9 +876,16 @@ export function applyMetaUpdate(
       const template = patch.templateUrl == null ? '' : patch.templateUrl.trim()
       merged.templateUrl = template || undefined
     }
-    // U-371：同步字段（夹子/备注/标签）变了 = 内容改动，记更新时刻，
-    // 同步 op 的 at 用它。quicklink 是本机私有、不推云端，不记。
-    if (patch.folderId !== undefined || patch.note !== undefined || patch.tags !== undefined) {
+    // U-371：同步字段（夹子/备注/标签/Quicklinks 对）变了 = 内容改动，记更新
+    // 时刻，同步 op 的 at 用它。quicklink 已进同步契约，改它同样记——否则
+    // LWW 会把这次改动当旧事件吞掉，另一台设备永远拿不到新模板。
+    if (
+      patch.folderId !== undefined ||
+      patch.note !== undefined ||
+      patch.tags !== undefined ||
+      patch.quickPrefix !== undefined ||
+      patch.templateUrl !== undefined
+    ) {
       merged.updatedAt = Date.now()
     }
     return merged
@@ -1794,8 +1802,9 @@ function writeSyncCursor(identity: string, version: number): void {
 
 /**
  * 把本地行转成云端行形态，供同批重复 delta 合并时复用 mergeCloudRows。
- * 本地 only 字段（quickPrefix/templateUrl/分流/lastOpenedAt）不在云端行里，
- * 合并时由 mergeCloudRows 的 cached spread 保留。
+ * 本地 only 字段（分流/lastOpenedAt）不在云端行里，
+ * 合并时由 mergeCloudRows 的 cached spread 保留；quicklink 对已进云端行，
+ * 按对裁决（胜者对优先，见 mergeCloudRows）。
  * site 故意写 null：本地快照只是展示回退（已由 cached 参数兜底），不能冒充
  * 云端站点快照去抢展示字段——否则上一个 delta 的旧站快照会压住本行的新站快照。
  * updatedAt 故意不带（S3，2026-12-01 17:22 轮）：本地行的 updatedAt 是本机
@@ -1811,6 +1820,8 @@ function toCloudRow(item: LocalFavorite): CloudFavoriteLike {
     folderId: item.folderId ?? null,
     note: item.note ?? null,
     tags: item.tags ?? null,
+    quickPrefix: item.quickPrefix ?? null,
+    templateUrl: item.templateUrl ?? null,
     createdAt: item.createdAt,
     site: null,
   }
@@ -1904,6 +1915,20 @@ export function applyFavoriteDelta(
       description: remote.site?.description ?? cached?.description,
       note: remote.note ?? undefined,
       tags: remote.tags ?? undefined,
+      // Quicklinks 对（云端权威）：整键缺席 = 旧服务端未带，保留本地对；
+      // null = 已清除；半对按无对处理（quicklinkFromFavorite 读时还会再验）。
+      quickPrefix:
+        remote.quickPrefix === undefined && remote.templateUrl === undefined
+          ? cached?.quickPrefix
+          : remote.quickPrefix && remote.templateUrl
+            ? remote.quickPrefix
+            : undefined,
+      templateUrl:
+        remote.quickPrefix === undefined && remote.templateUrl === undefined
+          ? cached?.templateUrl
+          : remote.quickPrefix && remote.templateUrl
+            ? remote.templateUrl
+            : undefined,
       folderId: remote.folderId,
       createdAt: remote.createdAt || cached?.createdAt || Date.now(),
       // U-371：云端行的更新时刻带回本地（增量覆盖后它就是本条的水位）；
@@ -2099,6 +2124,9 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
         folderId: f.folderId ?? null,
         note: f.note && f.note.length > 200 ? f.note.slice(0, 200) : f.note ?? null,
         tags: f.tags ?? null,
+        // Quicklinks 对随 add 全量覆盖（合并行已按对填空，半对由服务端收敛）
+        quickPrefix: f.quickPrefix ?? null,
+        templateUrl: f.templateUrl ?? null,
         // U-371：at 取真正的 updatedAt（最后改动时间），不再拿 createdAt 当 at——
         // 离线改备注后 createdAt 仍是收藏当天，LWW 会把这次改动当旧事件跳过。
         // 撤销覆盖仍优先（见上）；老数据没有 updatedAt 时回退 createdAt。

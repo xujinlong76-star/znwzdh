@@ -441,6 +441,8 @@ CREATE TABLE IF NOT EXISTS favorites (
   folder_id TEXT,
   note TEXT,
   tags TEXT,
+  quick_prefix TEXT,
+  template_url TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
@@ -1379,6 +1381,8 @@ CREATE TABLE IF NOT EXISTS favorites (
   folder_id TEXT,
   note TEXT,
   tags TEXT,
+  quick_prefix TEXT,
+  template_url TEXT,
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL,
   deleted_at BIGINT

@@ -13,6 +13,8 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { AlertCircle, CheckCircle2, Loader2, MailCheck } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 type Phase = 'loading' | 'success' | 'error'
 
@@ -39,7 +41,35 @@ function VerifyEmailInner() {
   const token = searchParams?.get('token') ?? ''
   const [phase, setPhase] = useState<Phase>('loading')
   const [message, setMessage] = useState('正在验证你的邮箱...')
+  const [email, setEmail] = useState('')
+  const [isResending, setIsResending] = useState(false)
+  const [resendMessage, setResendMessage] = useState<string | null>(null)
   const started = useRef(false)
+
+  // 链接失效/过期后真重发（此前「重新发送验证邮件」误链忘记密码页）
+  const handleResend = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!email.trim() || isResending) return
+    setIsResending(true)
+    setResendMessage(null)
+    try {
+      const res = await fetch('/api/hub/account/resend-verification', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      const data = await res.json().catch(() => ({}))
+      setResendMessage(
+        res.ok
+          ? (data?.message ?? '若该邮箱已注册且未验证，验证邮件已发送')
+          : (data?.error ?? '重新发送失败，请稍后重试'),
+      )
+    } catch {
+      setResendMessage('网络异常，重新发送失败，请稍后重试')
+    } finally {
+      setIsResending(false)
+    }
+  }
 
   useEffect(() => {
     if (started.current) return
@@ -119,9 +149,27 @@ function VerifyEmailInner() {
         )}
         {phase === 'error' && (
           <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50">
-            <Link href="/auth/forgot-password" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
-              重新发送验证邮件
-            </Link>
+            <form onSubmit={handleResend} className="w-full space-y-2">
+              <div className="space-y-1.5 text-left">
+                <Label htmlFor="resend-email" className="text-xs font-medium">注册邮箱</Label>
+                <Input
+                  id="resend-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={isResending}
+                  autoComplete="email"
+                  className="h-11 text-xs"
+                />
+              </div>
+              <Button type="submit" className="w-full h-11 text-xs" disabled={isResending || !email.trim()}>
+                {isResending ? '发送中...' : '重新发送验证邮件'}
+              </Button>
+              {resendMessage && (
+                <p className="text-xs text-muted-foreground text-center">{resendMessage}</p>
+              )}
+            </form>
           </CardFooter>
         )}
       </Card>

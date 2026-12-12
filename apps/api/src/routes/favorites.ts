@@ -231,7 +231,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
-    const body = z.object({ name: z.string().min(1).max(30) }).safeParse(req.body ?? {});
+    // 与改名口径一致先 trim：旧实现不 trim，纯空格名可建、带空格名落库后
+    // 与同名去重口径不一致（2026-12-12 账号旅程深测）
+    const body = z.object({ name: z.string().trim().min(1).max(30) }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     // 同名去重（T16）：库里没有 (user_id,name) 唯一约束，直接建会产生重名夹；
     // 备份导入按名称复用既有夹，这里与导入语义对齐——同名返回既有夹并标记 existed。

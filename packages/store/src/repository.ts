@@ -1785,6 +1785,16 @@ async revokeAllSessions(userId: string): Promise<number> {
     return authTokensRepo.hasActiveAuthToken(this, userId, purpose, now);
   }
 
+  /** 最近一条活跃认证 token 的创建时间（重发冷却判断），无则 null */
+  async latestActiveAuthTokenCreatedAt(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number | null> {
+    return authTokensRepo.latestActiveAuthTokenCreatedAt(this, userId, purpose, now);
+  }
+
+  /** 作废某用户某用途下全部未消费认证 token（轮换重发），返回作废条数 */
+  async invalidateAuthTokens(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number> {
+    return authTokensRepo.invalidateAuthTokens(this, userId, purpose, now);
+  }
+
 /** 删除指定时间前过期的认证 token，返回删除行数。 */
   async pruneAuthTokens(before: number): Promise<number> {
     return authTokensRepo.pruneAuthTokens(this, before);

@@ -577,6 +577,73 @@ describe("账号生命周期 API", () => {
     expect(unknown.json()).toEqual(res.json());
     expect(unknown.body).toBe(res.body);
   });
+
+  // 2026-12-12 账号旅程深测：旧节流「有活跃令牌就不重发」让验证邮件丢失的
+  // 用户 24 小时内（重置 1 小时内）无论点多少次重发都收不到新邮件，响应还
+  // 谎称「已发送」。新口径：60 秒冷却防轰炸，冷却后轮换令牌真重发，
+  // 旧链接同时作废（防多条有效链接并存扩大泄露面）。
+  it("重发验证：冷却期内不重复发，冷却后轮换令牌真重发且旧链接作废", async () => {
+    const email = "resend-rotate@example.com";
+    captured.length = 0;
+    expect((await post("/api/account/register", {
+      username: "resendrotate", email, password: "ResendRotate123!",
+    })).statusCode).toBe(201);
+    expect(captured).toHaveLength(1);
+    const oldToken = extractToken(captured[0], "verify-email");
+
+    // 冷却期内（刚注册）：不发第二封，防邮件轰炸
+    expect((await post("/api/account/resend-verification", { email })).statusCode).toBe(200);
+    expect(captured).toHaveLength(1);
+
+    // 把令牌创建时间拨回冷却期外，模拟用户稍后再点重发
+    await ctx.repo.run(
+      "UPDATE auth_tokens SET created_at = created_at - 120000 WHERE purpose = 'email_verification' AND consumed_at IS NULL",
+      [],
+    );
+    expect((await post("/api/account/resend-verification", { email })).statusCode).toBe(200);
+    expect(captured).toHaveLength(2);
+    const newToken = extractToken(captured[1], "verify-email");
+    expect(newToken).not.toBe(oldToken);
+
+    // 旧链接已作废，新链接可完成验证并登录
+    expect((await post("/api/account/verify-email", { token: oldToken })).statusCode).toBe(400);
+    expect((await post("/api/account/verify-email", { token: newToken })).statusCode).toBe(200);
+    expect((await signIn(email, "ResendRotate123!")).statusCode).toBe(200);
+  });
+
+  it("忘记密码：冷却后可再次发送重置链接，旧链接作废", async () => {
+    const email = "forgot-rotate@example.com";
+    captured.length = 0;
+    expect((await post("/api/account/register", {
+      username: "forgotrotate", email, password: "ForgotRotate123!",
+    })).statusCode).toBe(201);
+    await verifyEmailFromMail(email);
+    captured.length = 0;
+
+    expect((await post("/api/account/forgot-password", { email })).statusCode).toBe(200);
+    expect(captured).toHaveLength(1);
+    const oldToken = extractToken(captured[0], "reset-password");
+
+    // 冷却期内不重复发
+    expect((await post("/api/account/forgot-password", { email })).statusCode).toBe(200);
+    expect(captured).toHaveLength(1);
+
+    await ctx.repo.run(
+      "UPDATE auth_tokens SET created_at = created_at - 120000 WHERE purpose = 'password_reset' AND consumed_at IS NULL",
+      [],
+    );
+    expect((await post("/api/account/forgot-password", { email })).statusCode).toBe(200);
+    expect(captured).toHaveLength(2);
+    const newToken = extractToken(captured[1], "reset-password");
+    expect(newToken).not.toBe(oldToken);
+    expect((await post("/api/account/reset-password", {
+      token: oldToken, password: "ForgotRotate456!",
+    })).statusCode).toBe(400);
+    expect((await post("/api/account/reset-password", {
+      token: newToken, password: "ForgotRotate456!",
+    })).statusCode).toBe(200);
+    expect((await signIn(email, "ForgotRotate456!")).statusCode).toBe(200);
+  });
 });
 
 describe("未配置邮件发送（isConfigured: () => false）", () => {

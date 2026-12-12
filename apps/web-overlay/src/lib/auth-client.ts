@@ -36,13 +36,15 @@ export const authClient = createAuthClient({
 interface AuthAttemptResult {
   ok: boolean
   error?: string | null
+  /** better-auth 错误码：同为 403 的未验证/旧口令过期靠它区分，不许丢 */
+  code?: string | null
   status?: number
 }
 
 /** better-auth 的 { data, error } 收敛成 signin-failure 认识的形状 */
-function toAttemptResult(res: { data?: unknown; error?: { message?: string; status?: number } | null } | null | undefined): AuthAttemptResult {
+function toAttemptResult(res: { data?: unknown; error?: { message?: string; code?: string; status?: number } | null } | null | undefined): AuthAttemptResult {
   if (res?.error) {
-    return { ok: false, error: res.error.message ?? 'CredentialsSignin', status: res.error.status }
+    return { ok: false, error: res.error.message ?? 'CredentialsSignin', code: res.error.code ?? null, status: res.error.status }
   }
   if (res?.data === undefined || res?.data === null) {
     // 什么都没返回：与 next-auth「点了没反应」同构，交给 signin-failure 归到 UNKNOWN_FAILURE

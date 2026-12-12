@@ -117,6 +117,7 @@ describe('admin 批量处置分片（行为）', () => {
     })
     expect(result.ok).toBe(false)
     expect(result.updated).toBe(200)
+    if (result.ok) throw new Error('应为失败结果')
     expect(result.error).toContain('接口 500')
     expect(call).toBe(2)
   })

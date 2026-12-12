@@ -19,6 +19,7 @@ import {
   type SitePackPayload,
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
+import { computeManifestChecksum, pluginListOrder, trendingWindowJoin } from "./plugin-helpers.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
@@ -545,45 +546,8 @@ export async function listPlugins(
   const total = Number(countRow?.cnt ?? 0);
   const limit = Math.min(100, Math.max(1, filter.limit ?? 24));
   const offset = Math.max(0, filter.offset ?? 0);
-  // 评分排序使用贝叶斯平滑（先验 3 条 3.5 星），避免 1 条 5 星压过大量 4.8 星。
-  const ratingOrder =
-    "CASE WHEN COALESCE(r.review_count, 0) > 0 THEN " +
-    "(COALESCE(r.avg_rating, 0) * r.review_count + 10.5) / (r.review_count + 3.0) ELSE 0 END DESC, " +
-    "p.install_count DESC, p.created_at DESC";
-  const order =
-    filter.sort === "popular"
-      ? "p.install_count DESC, p.star_count DESC, p.created_at DESC"
-      : filter.sort === "stars"
-        ? "p.star_count DESC, p.created_at DESC"
-        : filter.sort === "rating"
-          ? ratingOrder
-          : filter.sort === "featured"
-            ? "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC"
-            : filter.sort === "updated"
-              ? "p.updated_at DESC, p.created_at DESC"
-              : filter.sort === "trending"
-                ? `(COALESCE(t.installs_7d, 0) * 3 + COALESCE(t.stars_7d, 0) * 5 - COALESCE(t.reports_7d, 0) * 10) DESC, ((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${Date.now()} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC`
-                : "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC";
-  // L2：trending 是真 7 天窗口（近 7 天安装/星标/举报事件计数），
-  // 与用户可见「7 天飙升榜」同口径；窗口内全零时回退全生命周期速度分
-  // 作次级排序，避免冷启动期榜单退化成纯时间序。窗口聚合只在
-  // trending 排序时 JOIN，不拖慢其它排序。
-  const trendingJoin =
-    filter.sort === "trending"
-      ? `LEFT JOIN (
-           SELECT plugin_id,
-             SUM(CASE WHEN src = 'install' THEN 1 ELSE 0 END) AS installs_7d,
-             SUM(CASE WHEN src = 'star' THEN 1 ELSE 0 END) AS stars_7d,
-             SUM(CASE WHEN src = 'report' THEN 1 ELSE 0 END) AS reports_7d
-           FROM (
-             SELECT plugin_id, 'install' AS src FROM plugin_installs WHERE installed_at >= ${Date.now() - 7 * 86400000}
-             UNION ALL
-             SELECT plugin_id, 'star' AS src FROM plugin_stars WHERE created_at >= ${Date.now() - 7 * 86400000}
-             UNION ALL
-             SELECT plugin_id, 'report' AS src FROM plugin_reports WHERE created_at >= ${Date.now() - 7 * 86400000}
-           ) ev GROUP BY plugin_id
-         ) t ON t.plugin_id = p.id`
-      : "";
+  const order = pluginListOrder(filter.sort, Date.now());
+  const trendingJoin = trendingWindowJoin(filter.sort, Date.now());
   // 列表一次性带出评分聚合，避免前端/详情页 N+1；LEFT JOIN 只扫 visible 评价。
   const rows = await repo.raw(
     `SELECT p.*, COALESCE(r.avg_rating, 0) AS rating_avg, COALESCE(r.review_count, 0) AS review_count
@@ -2369,10 +2333,6 @@ export async function getPluginTelemetry(repo: Repository): Promise<PluginTeleme
 /* ------------------------------------------------------------------ *
  * 版本历史快照 (Plugin Versions)
  * ------------------------------------------------------------------ */
-
-export function computeManifestChecksum(manifest: PluginManifest): string {
-  return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
-}
 
 /** 数据库行转插件版本快照记录。 */
 function rowToPluginVersion(row: DbRow): PluginVersionRecord {

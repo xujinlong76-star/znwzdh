@@ -122,28 +122,40 @@ describe("POST /api/workspaces 配额与单包上限", () => {
     expect(denied.statusCode).toBe(409);
     expect(String(denied.json().message)).toContain("上限");
 
-    // 预设空间仍然可见，且自定义空间没有多写一条
+    // 预设空间只剩个人空间（C2-F6 删虚构团队预设），且自定义没有多写一条
     const list = await app.inject({ method: "GET", url: "/api/workspaces", headers: H });
-    expect(list.json().items).toHaveLength(22);
+    expect(list.json().items).toHaveLength(21);
   });
 
   it("成员名册超过 512KB → 413（写前检查，不落库）", async () => {
     const identity = "blob-user";
+    // C2-F6：个人空间不支持成员管理，名册上限在自定义团队空间上验；
+    // 成员须绑定真实注册账号。
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: { "x-anon-id": identity },
+      payload: { name: "名册上限空间" },
+    });
+    expect(created.statusCode).toBe(201);
+    const wsId = created.json().workspace.id as string;
+    const member = await ctx.repo.createUserWithPassword("blob-member", "blob-member@example.com", "S3cret-Passw0rd!");
+    if (!member.ok) throw new Error("seed member failed");
     const huge = Array.from({ length: 6000 }, (_, i) => ({
       userId: `usr-${i}`,
       username: `member-${i}-${"x".repeat(40)}`,
       role: "member",
       joinedAt: 1,
     }));
-    await ctx.repo.saveWorkspaceBlob(`ws_members:${identity}:ws-personal`, JSON.stringify(huge));
+    await ctx.repo.saveWorkspaceBlob(`ws_members:shared:${wsId}`, JSON.stringify(huge));
     const res = await app.inject({
       method: "POST",
-      url: "/api/workspaces/ws-personal/members",
+      url: `/api/workspaces/${wsId}/members`,
       headers: { "x-anon-id": identity },
-      payload: { username: "new-member", role: "member" },
+      payload: { username: "blob-member", role: "member" },
     });
     expect(res.statusCode).toBe(413);
-    const stored = await ctx.repo.getWorkspaceBlob(`ws_members:${identity}:ws-personal`);
+    const stored = await ctx.repo.getWorkspaceBlob(`ws_members:shared:${wsId}`);
     // 未写入：存储里的名册仍是原来的 6000 条
     expect(JSON.parse(stored!.payload)).toHaveLength(6000);
   });

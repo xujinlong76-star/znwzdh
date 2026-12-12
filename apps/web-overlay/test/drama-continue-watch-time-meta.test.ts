@@ -21,7 +21,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import { DramaContent } from '../src/components/drama-content'
+import { DramaContent, progressTimeMeta } from '../src/components/drama-content'
 import {
   dramaKeyFor,
   type WatchEntry,
@@ -116,41 +116,35 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const capsuleSrc = readFileSync(join(HERE, '..', 'src', 'components', 'home-capsule-row.tsx'), 'utf8')
 
 describe('/drama「继续追」行：相对时间 meta', () => {
+  // 追剧区渲染已加 mounted 闸（懒加载子树首帧与 SSR 对齐防水合失败），
+  // renderToString 拿不到挂载后内容；时间 meta 语义改测导出的纯函数，
+  // 另加一条 SSR 首帧不渲染追剧区的守卫。
   it('看到第 3 集、3 天前改进度：写「上次进度 3天前」', () => {
-    setWatchlist([entry({ title: '追更剧' })])
-    const html = renderDrama()
-    expect(html).toContain('继续追')
-    expect(html).toContain('看到第 3 集')
-    expect(html).toContain('上次进度 3天前')
+    expect(progressTimeMeta(entry({ title: '追更剧' }), new Date(NOW))).toBe('上次进度 3天前')
   })
 
   it('5 分钟前改进度：写「上次进度 5分钟前」，不写成天数', () => {
-    setWatchlist([entry({ title: '刚看过剧', lastProgressAt: NOW - 5 * 60_000 })])
-    const html = renderDrama()
-    expect(html).toContain('上次进度 5分钟前')
-    expect(html).not.toContain('上次进度 3天前')
+    const meta = progressTimeMeta(entry({ title: '刚看过剧', lastProgressAt: NOW - 5 * 60_000 }), new Date(NOW))
+    expect(meta).toBe('上次进度 5分钟前')
   })
 
   it('还没开始看（episode = 0）：不写时间——没有进度可写', () => {
-    setWatchlist([entry({ title: '未开看剧', episode: 0 })])
-    const html = renderDrama()
-    expect(html).toContain('还没开始看')
-    expect(html).not.toContain('上次进度')
+    expect(progressTimeMeta(entry({ title: '未开看剧', episode: 0 }), new Date(NOW))).toBeNull()
   })
 
   it('lastProgressAt 非法（NaN）：整段省略，绝不渲染「—」', () => {
-    setWatchlist([entry({ title: '脏数据剧', lastProgressAt: NaN })])
-    const html = renderDrama()
-    expect(html).toContain('看到第 3 集')
-    expect(html).not.toContain('上次进度')
-    expect(html).not.toContain('—')
+    expect(progressTimeMeta(entry({ title: '脏数据剧', lastProgressAt: NaN }), new Date(NOW))).toBeNull()
   })
 
   it('lastProgressAt = 0：整段省略，不写时间', () => {
-    setWatchlist([entry({ title: '零时间剧', lastProgressAt: 0 })])
+    expect(progressTimeMeta(entry({ title: '零时间剧', lastProgressAt: 0 }), new Date(NOW))).toBeNull()
+  })
+
+  it('SSR 首帧不渲染追剧区（mounted 闸与服务端对齐，防水合失败）', () => {
+    setWatchlist([entry({ title: '追更剧' })])
     const html = renderDrama()
-    expect(html).toContain('看到第 3 集')
     expect(html).not.toContain('上次进度')
+    expect(html).toContain('我的追剧')
   })
 })
 

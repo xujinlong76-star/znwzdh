@@ -237,7 +237,7 @@ function continueBadge(entry: WatchEntry, now: Date): string {
  * - lastProgressAt 非法（NaN / ≤0 / 非数字）时整段省略，绝不渲染 formatRelativeTime 的“—”。
  * 时间只在页面刷新时重算，与相对时间函数的其余调用点同口径。
  */
-function progressTimeMeta(entry: WatchEntry, now: Date): string | null {
+export function progressTimeMeta(entry: WatchEntry, now: Date): string | null {
   if (entry.episode <= 0) return null;
   const ts = entry.lastProgressAt;
   if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return null;

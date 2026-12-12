@@ -1,0 +1,70 @@
+/**
+ * 插件仓储的纯计算小件（从 plugins.ts 拆出，巨石文件冻结 ARCH-07）：
+ * trending 7 天窗口 JOIN 片段与 manifest 版本快照校验和。
+ */
+import { createHmac } from "node:crypto";
+import type { PluginManifest } from "@navhub/core";
+
+/**
+ * L2：trending 是真 7 天窗口（近 7 天安装/星标/举报事件计数），
+ * 与用户可见「7 天飙升榜」同口径；窗口内全零时回退全生命周期速度分
+ * 作次级排序，避免冷启动期榜单退化成纯时间序。窗口聚合只在
+ * trending 排序时 JOIN，不拖慢其它排序。非 trending 返回空串。
+ */
+export function trendingWindowJoin(sort: string | undefined, now: number): string {
+  if (sort !== "trending") return "";
+  const since = now - 7 * 86400000;
+  return `LEFT JOIN (
+           SELECT plugin_id,
+             SUM(CASE WHEN src = 'install' THEN 1 ELSE 0 END) AS installs_7d,
+             SUM(CASE WHEN src = 'star' THEN 1 ELSE 0 END) AS stars_7d,
+             SUM(CASE WHEN src = 'report' THEN 1 ELSE 0 END) AS reports_7d
+           FROM (
+             SELECT plugin_id, 'install' AS src FROM plugin_installs WHERE installed_at >= ${since}
+             UNION ALL
+             SELECT plugin_id, 'star' AS src FROM plugin_stars WHERE created_at >= ${since}
+             UNION ALL
+             SELECT plugin_id, 'report' AS src FROM plugin_reports WHERE created_at >= ${since}
+           ) ev GROUP BY plugin_id
+         ) t ON t.plugin_id = p.id`;
+}
+
+/**
+ * 版本快照完整性校验和：对 manifest JSON 做带域分离标签的 HMAC-SHA256。
+ * 这是内容指纹（判快照是否被改、跨版本比对），不是口令存储——manifest
+ * 里没有凭据（主题 tokens 是 CSS 变量），不需要慢哈希；域分离标签避免
+ * 同一 JSON 在别的上下文算出的摘要被拿来冒充版本校验和。
+ */
+export function computeManifestChecksum(manifest: PluginManifest): string {
+  return createHmac("sha256", "navhub:plugin-manifest-checksum:v1")
+    .update(JSON.stringify(manifest))
+    .digest("hex");
+}
+
+/**
+ * 插件列表 ORDER BY 片段。评分排序使用贝叶斯平滑（先验 3 条 3.5 星），
+ * 避免 1 条 5 星压过大量 4.8 星；trending 先比 7 天窗口计数（见
+ * trendingWindowJoin），再比全生命周期速度分。
+ */
+export function pluginListOrder(sort: string | undefined, now: number): string {
+  switch (sort) {
+    case "popular":
+      return "p.install_count DESC, p.star_count DESC, p.created_at DESC";
+    case "stars":
+      return "p.star_count DESC, p.created_at DESC";
+    case "rating":
+      return (
+        "CASE WHEN COALESCE(r.review_count, 0) > 0 THEN " +
+        "(COALESCE(r.avg_rating, 0) * r.review_count + 10.5) / (r.review_count + 3.0) ELSE 0 END DESC, " +
+        "p.install_count DESC, p.created_at DESC"
+      );
+    case "featured":
+      return "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC";
+    case "updated":
+      return "p.updated_at DESC, p.created_at DESC";
+    case "trending":
+      return `(COALESCE(t.installs_7d, 0) * 3 + COALESCE(t.stars_7d, 0) * 5 - COALESCE(t.reports_7d, 0) * 10) DESC, ((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${now} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC`;
+    default:
+      return "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC";
+  }
+}

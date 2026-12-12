@@ -184,7 +184,10 @@ async function withWorkspaceWriteLock<T>(
 
 // 个人预设空间名册：恒为调用方本人（真实身份，不编造姓名）
 async function personalMembers(ctx: AppContext, identity: string, createdAt: number): Promise<WorkspaceMember[]> {
-  const user = await ctx.repo.getUser(identity.replace(/^credentials:/, "")).catch(() => null);
+  const user = await ctx.repo.getUser(identity.replace(/^credentials:/, "")).catch(() => {
+      // 可选读取：读不到按缺省值处理，调用方已处理空值。
+      return null;
+    });
   return [
     {
       userId: user?.id ?? identity,
@@ -340,7 +343,10 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
     await ctx.repo.saveWorkspaceBlob("workspaces:" + identity, payload);
     // 共享元数据 + 名册（C2-F6）：成员经名册判定访问，owner 以真实账号落册
-    const ownerUser = await ctx.repo.getUser(identity.replace(/^credentials:/, "")).catch(() => null);
+    const ownerUser = await ctx.repo.getUser(identity.replace(/^credentials:/, "")).catch(() => {
+      // 可选读取：读不到按缺省值处理，调用方已处理空值。
+      return null;
+    });
     const ownerMember: WorkspaceMember = {
       userId: ownerUser?.id ?? identity,
       username: ownerUser?.username ?? identity,
@@ -572,9 +578,18 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     // 拒绝——不再生成 usr-<随机> 的虚构成员。
     const targetName = parsed.data.username.trim();
     const target =
-      (await ctx.repo.findUserByIdentifier(targetName).catch(() => null)) ??
-      (parsed.data.email ? await ctx.repo.findUserByEmail(parsed.data.email).catch(() => null) : null) ??
-      (targetName.includes("@") ? await ctx.repo.findUserByEmail(targetName).catch(() => null) : null);
+      (await ctx.repo.findUserByIdentifier(targetName).catch(() => {
+      // 可选读取：读不到按缺省值处理，调用方已处理空值。
+      return null;
+    })) ??
+      (parsed.data.email ? await ctx.repo.findUserByEmail(parsed.data.email).catch(() => {
+      // 可选读取：读不到按缺省值处理，调用方已处理空值。
+      return null;
+    }) : null) ??
+      (targetName.includes("@") ? await ctx.repo.findUserByEmail(targetName).catch(() => {
+      // 可选读取：读不到按缺省值处理，调用方已处理空值。
+      return null;
+    }) : null);
     if (!target) {
       return sendError(reply, 400, undefined, "未找到该用户：请填写已注册用户的用户名或邮箱");
     }

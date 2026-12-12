@@ -89,3 +89,19 @@ export function estimateTruncatedSectionHeight(
   const height = 48 + rows * 120 + groups.length * 36;
   return Math.min(3200, Math.max(140, height));
 }
+
+/**
+ * A-10 目录带胶囊计数：走中枢 active 口径（directoryLinks 自带，与分类页
+ * 同源），树口径只作中枢计数缺失（0）时的回退——此前胶囊用树口径覆盖，
+ * 同名分类首页 182 vs 分类页 177 系统性漂移。区块头仍报本页渲染数。
+ */
+export function buildPillCounts(
+  directoryLinks: ReadonlyArray<{ id: string; count: number }>,
+  treeSiteCounts: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const link of directoryLinks) {
+    map.set(link.id, link.count > 0 ? link.count : (treeSiteCounts.get(link.id) ?? 0));
+  }
+  return map;
+}

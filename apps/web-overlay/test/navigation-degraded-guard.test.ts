@@ -9,7 +9,7 @@
  *   透传乐观并发，冲突回 409；
  * - 服务端读-改-写子路由同样降级拒绝并带版本写。
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   degraded: false,
@@ -50,6 +50,10 @@ function postRequest(body: unknown, headers: Record<string, string> = {}): Reque
     body: JSON.stringify(body),
   })
 }
+
+afterAll(() => {
+  vi.resetModules()
+})
 
 beforeEach(() => {
   mocks.degraded = false

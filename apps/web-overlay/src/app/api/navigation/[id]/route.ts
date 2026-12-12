@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { getFileContentWithStatus } from '@/lib/github'
+import { getFileContentFreshWithStatus } from '@/lib/github'
 import {
+  NAVIGATION_FILE_PATH,
   isVersionConflict,
   loadNavigationForWrite,
   navigationConflictResponse,
@@ -21,9 +22,10 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const loaded = await loadNavigationForWrite()
-    if (!loaded) return navigationDegradedResponse()
-    const data = loaded.data
+    // 读路径不取存储版本：版本查询失败不该让只读请求 500；
+    // 降级时如实 503，不拿构建期基线冒充现行数据（D-02）。
+    const { data, degraded } = await getFileContentFreshWithStatus<NavigationData>(NAVIGATION_FILE_PATH)
+    if (degraded) return navigationDegradedResponse()
     const item = data.navigationItems.find(item => item.id === id)
 
     if (!item) {

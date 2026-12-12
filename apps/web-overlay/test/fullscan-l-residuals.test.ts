@@ -11,7 +11,7 @@
  *  - L11：AI 摘要 Gemini 浏览器端路径不可达（process.env 在浏览器
  *    恒 undefined）且 key 进 URL query，属死代码+暴露面。
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -34,6 +34,28 @@ function overlayRoot(): string {
 
 const ROOT = overlayRoot();
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+/** 拆分后的组件族源码拼接：断言钉行为不钉文件位置，拆分不应让守卫假红 */
+const srcFamily = (rels: string[]) => rels.map((rel) => src(rel)).join("\n");
+const spotlightSrc = () =>
+  srcFamily([
+    "src/components/search/spotlight-modal.tsx",
+    "src/components/search/spotlight-results.tsx",
+  ]);
+const urlHealthPanelSrc = () =>
+  srcFamily([
+    "src/components/plugins/plugin-url-health-panel.tsx",
+    "src/components/plugins/plugin-url-health/types.ts",
+    "src/components/plugins/plugin-url-health/pack-ai-heal.tsx",
+    "src/components/plugins/plugin-url-health/pack-deep-panel.tsx",
+    "src/components/plugins/plugin-url-health/pack-row-item.tsx",
+    "src/components/plugins/plugin-url-health/pack-row-parts.tsx",
+    "src/components/plugins/plugin-url-health/pack-tab-lists.tsx",
+    "src/components/plugins/plugin-url-health/panel-derivations.ts",
+    "src/components/plugins/plugin-url-health/panel-toolbar.tsx",
+    "src/components/plugins/plugin-url-health/use-url-health-actions.ts",
+    "src/components/plugins/plugin-url-health/use-url-health-batch.ts",
+    "src/components/plugins/plugin-url-health/use-url-health-data.ts",
+  ]);
 
 function videoItem(overrides: Partial<NavigationSubItem> = {}): NavigationSubItem {
   return {
@@ -145,9 +167,10 @@ describe("复扫同型残留（F5/F6/F7/F9/F10）", () => {
 
   it("F6 平台误标三处收敛：无 type 不标 B 站、spotlight 用注册表、seo-index 计 unknown", () => {
     expect(src("src/app/videos/v/[id]/page.tsx")).not.toContain("|| 'bilibili'");
-    const spotlight = src("src/components/search/spotlight-modal.tsx");
+    const spotlight = spotlightSrc();
     expect(spotlight).not.toContain("platform === 'bilibili' ? 'B站' : 'YouTube'");
     expect(spotlight).toContain("VIDEO_PLATFORM_REGISTRY[platform]?.shortName");
+    expect(spotlight).toContain("Object.hasOwn(VIDEO_PLATFORM_REGISTRY, platform)");
     expect(src("src/app/api/videos/seo-index/route.ts")).not.toContain("|| 'bilibili'");
   });
 
@@ -178,7 +201,7 @@ describe("复扫同型残留（F5/F6/F7/F9/F10）", () => {
 
 describe("第二轮复扫新发现（N1/N5/N6）", () => {
   it("N1 客户端组件不从 harvester 导入注册表（防 node 内建进浏览器包）", () => {
-    const spotlight = src("src/components/search/spotlight-modal.tsx");
+    const spotlight = spotlightSrc();
     expect(spotlight).toContain("from '@/lib/video-platform-registry'");
     expect(spotlight).not.toContain("video-multi-platform-harvester");
   });
@@ -329,7 +352,7 @@ describe("第七轮复扫新发现（N1-N9）", () => {
     const og = src("src/app/api/og/video/route.ts");
     expect(og).not.toContain("devops.hub");
     expect(og).not.toContain("DevOps Platform");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("启发式估算");
+    expect(urlHealthPanelSrc()).toContain("启发式估算");
   });
 
   it("N9 null 契约类型同步", () => {
@@ -388,7 +411,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
     const modal = src("src/components/ai/site-health-audit-modal.tsx");
     expect(modal).toContain("Object.hasOwn(altProbes, issue.siteId)");
     expect(modal).toContain("Object.hasOwn(altNotices, issue.siteId)");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("function ownGet");
+    expect(urlHealthPanelSrc()).toContain("function ownGet");
     expect(src("src/components/compare-view.tsx")).toContain("function ownGet");
   });
 
@@ -405,7 +428,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
     expect(src("src/components/site-detail-view.tsx")).toContain("Object.hasOwn(FACET_LABELS, fKey)");
     expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(CHANNEL_LABELS, channel)");
     expect(src("src/components/home-plugin-spotlight.tsx")).toContain("Object.hasOwn(MARKETPLACE_KIND_LABELS, plugin.kind)");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("Object.hasOwn(CANDIDATE_GRADE_META, rep.grade)");
+    expect(urlHealthPanelSrc()).toContain("Object.hasOwn(CANDIDATE_GRADE_META, rep.grade)");
     expect(src("src/lib/site-decision.ts")).toContain("Object.hasOwn(PRICING_LABELS, value)");
     expect(src("src/components/home-diy-outline-dialog.tsx")).toContain("Object.hasOwn(categoryTitleMap, id)");
   });
@@ -429,7 +452,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
 
 describe("第十二轮复扫新发现（N1-N10）", () => {
   it("N1/N4/N7 Record 裸索引否定守卫（裸读再现即红）", () => {
-    const panel = src("src/components/plugins/plugin-url-health-panel.tsx");
+    const panel = urlHealthPanelSrc();
     expect(panel).not.toMatch(/\b(results|history|aiHealResults|aiLoadingPacks|fixingPacks|fixSuccessPacks|packTabs|deepResults|trendResults)\[/);
     expect(panel).toContain("ownGet(deepResults, pack.slug)");
     const compare = src("src/components/compare-view.tsx");
@@ -449,8 +472,8 @@ describe("第十二轮复扫新发现（N1-N10）", () => {
     expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind)");
     expect(src("src/app/admin/data/restore/page.impl.tsx")).toContain("Object.hasOwn(REASON_TEXT, reason)");
     expect(src("src/app/admin/site/page.impl.tsx")).toContain("Object.hasOwn(HOME_SECTION_LABELS, key)");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("HTTP {item.status ?? '—'}");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).not.toContain("item.status ?? 200");
+    expect(urlHealthPanelSrc()).toContain("HTTP {item.status ?? '—'}");
+    expect(urlHealthPanelSrc()).not.toContain("item.status ?? 200");
   });
 
   it("N6 activeModel 与生产方守卫", () => {
@@ -495,7 +518,7 @@ describe('fullscan 第 13 轮 M1–M6 残留清零', () => {
     expect(settings).toContain('Object.hasOwn(remoteTitles, boundId)')
     const batch = src('src/lib/batch-operations.ts')
     expect(batch).toContain('Array.isArray(pinnedMap[categoryId])')
-    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    const panel = urlHealthPanelSrc()
     expect(panel).toContain('Object.hasOwn(REASON_LABELS,')
     expect(panel).toContain('Object.hasOwn(DEEP_VERDICT_LABELS,')
     expect(panel).not.toMatch(/REASON_LABELS\[item\.failureKind\] \?\?/)
@@ -572,7 +595,7 @@ describe('fullscan 第 14 轮 N1–N9 残留清零', () => {
     const nav = src('src/components/navigation-content.tsx')
     expect(nav).not.toMatch(/categoryTitleMap\[[^\]]+\] \?\?/)
     expect(nav).not.toMatch(/categoryTitleMap\?\.\[/)
-    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    const panel = urlHealthPanelSrc()
     expect(panel).not.toMatch(/slug in prev/)
     expect(panel).not.toMatch(/REASON_LABELS\[[^\]]+\] \|\|/)
     const market = src('src/components/plugin-market-board.tsx')
@@ -651,7 +674,7 @@ describe('fullscan 第 15 轮 F1–F15 残留清零', () => {
     const nav = src('src/components/navigation-content.tsx')
     expect(nav).not.toMatch(/const label = categoryTitleMap\[blockId\]/)
     expect(nav).not.toMatch(/categoryTitleMap\[sel\.blockId\] \|\|/)
-    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    const panel = urlHealthPanelSrc()
     expect(panel).not.toMatch(/(?<!hasOwn\(prev, slug\) \? )prev\[slug\]\?\./)
     const adminPlugins = src('src/app/admin/plugins/page.tsx')
     expect(adminPlugins).not.toMatch(/review\.id in prev/)
@@ -695,7 +718,7 @@ describe('fullscan 第 16 轮 G1–G5 残留清零', () => {
     const nav = src('src/components/navigation-content.tsx')
     expect(nav).not.toMatch(/categoryTitleMap\[[^\]]+\] \|\|/)
     expect(nav).not.toMatch(/categoryTitleMap\[[^\]]+\] \?\?/)
-    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    const panel = urlHealthPanelSrc()
     expect(panel).not.toMatch(/(?<!hasOwn\(prev, [^)]+\) \? )prev\[[^\]]+\]\?\./)
     expect(panel).not.toMatch(/\b\w+ in prev\b/)
     const adminPlugins = src('src/app/admin/plugins/page.tsx')
@@ -763,7 +786,7 @@ describe('fullscan 第 17 轮 H1–H4 残留清零', () => {
     expect(section).not.toMatch(/revealCounts\[key\] \|\|/)
     expect(section).not.toMatch(/next\[key\] \|\|/)
     expect(section).not.toMatch(/!!expandedGroups\[/)
-    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    const panel = urlHealthPanelSrc()
     expect(panel).not.toMatch(/(?<!hasOwn\(prev, [^)]+\) \? )prev\[[^\]]+\]\./)
     const dash = src('src/app/admin/AdminDashboardClient.tsx')
     expect(dash).not.toMatch(/security\?\.tokenStats\.[a-z]+ \|\| 0/)
@@ -847,8 +870,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
   })
 
   it('F12 core modular 缺字段判定改 hasOwn', () => {
-    const { readFileSync } = require('node:fs') as typeof import('node:fs')
-    const { join } = require('node:path') as typeof import('node:path')
     const core = readFileSync(join(process.cwd(), 'packages/core/src/modular.ts'), 'utf8')
     expect(core).not.toMatch(/!\(item\.key in raw\)/)
     expect(core).toMatch(/Object\.hasOwn\(raw, item\.key\)/)
@@ -867,8 +888,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     // （白名单细化到调用点指纹）。仅豁免：数字字面量键、整体单个字符串
     // 字面量键（'__proto__' 除外、拼接不豁免）、循环计数器 i/j/idx、
     // .length-1 数组尾下标、无成员根的纯标识符解构、含 -/+ 的正则字符类。
-    const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
-    const { join } = require('node:path') as typeof import('node:path')
     const roots: Array<[string, string]> = [
       ['ov', join(process.cwd(), 'apps/web-overlay/src')],
       ['api', join(process.cwd(), 'apps/api/src')],
@@ -1203,6 +1222,8 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/video-danmaku-engine.ts :: this.trackLastX[bestTrack] =',
       'ov:lib/video-harvester.ts :: worst.container[worst.index] =',
       // 内部常量/白名单字段/固定表/复合键/日期键/单字符/已剔危险键
+      'ov:proxy.ts :: headers[csp.headerName] =', // CSP 头名内部常量（enforce/report-only 二选一）
+      'api:storage.ts :: out.appearance[key] =', // key 为固定品牌资产字段清单
       'api:jobs/tasks/data-retention.task.ts :: tables[t.table] =',
       'api:metrics.ts :: out[`${scope}|${metric}`] =',
       'api:navigation-shards.ts :: out[f] =',

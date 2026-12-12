@@ -92,7 +92,8 @@ const COMPONENTS_WITH_LANDMARK = [
   "src/app/admin/AdminLayoutClient.tsx",
   "src/app/error.tsx",
   "src/app/global-error.tsx",
-  "src/app/not-found.tsx",
+  // 404 视图已拆到组件（not-found.tsx 只挂载它），地标在视图组件上
+  "src/components/not-found-view.tsx",
   // M5：/me 的地标随主体一起搬进客户端岛（page.tsx 变成只注入数据的服务端壳）
   "src/app/me/me-view.tsx",
   "src/app/me/account/account-view.tsx",

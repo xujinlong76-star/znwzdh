@@ -7,7 +7,7 @@
  * /api/brief/history 以 beforeDate 续拉并按 date 去重合并；
  * BFF 校验参数、失败回可读错误。
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   loadBriefHistory: vi.fn(),
@@ -34,6 +34,10 @@ function day(date: string): HubBriefHistoryDay {
     hotPicks: [],
   }
 }
+
+afterAll(() => {
+  vi.resetModules()
+})
 
 beforeEach(() => {
   mocks.loadBriefHistory.mockReset()

@@ -96,7 +96,7 @@ describe("recovery-links：每条出口都必须真的存在", () => {
 });
 
 describe("not-found.tsx：把「可以搜索」兑现，并给出成组出口", () => {
-  const src = overlayFile("src/app/not-found.tsx");
+  const src = overlayFile("src/components/not-found-view.tsx");
 
   it("嵌入真实的搜索面板（回归：文案说可以搜索，页面上却没有搜索框）", () => {
     expect(src).toMatch(
@@ -114,7 +114,7 @@ describe("not-found.tsx：把「可以搜索」兑现，并给出成组出口", 
   });
 
   it("明确告诉用户是哪个路径没找到", () => {
-    expect(src).toContain("usePathname()");
+    expect(src).toContain("missingPath");
     expect(src).toContain("{pathname}");
   });
 
@@ -132,7 +132,7 @@ describe("not-found.tsx：把「可以搜索」兑现，并给出成组出口", 
 });
 
 describe("薄分类 404 的恢复路径（不把薄页变成 200 空页）", () => {
-  const src = overlayFile("src/app/not-found.tsx");
+  const src = overlayFile("src/components/not-found-view.tsx");
 
   it("分类总览是一个恢复出口（薄分类 404 的最近有效入口）", () => {
     const link = RECOVERY_LINKS.find((l) => l.href === "/category");

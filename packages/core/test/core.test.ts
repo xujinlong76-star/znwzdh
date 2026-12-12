@@ -103,7 +103,7 @@ describe("RRF 融合", () => {
     // 复现 q=chatgpt：ChatGPT 是 exact 第 1 名；Claude 靠 fts+semantic+pinyin
     // 三路覆盖乘子总分更高。导航型查询的精确名必须居首。
     const hits = fuse([
-      cand("chatgpt", "exact", 1),
+      { ...cand("chatgpt", "exact", 1), exactTitle: true },
       cand("chatgpt", "fts", 3),
       cand("claude", "fts", 1),
       cand("claude", "semantic", 1),

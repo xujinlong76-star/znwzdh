@@ -29,7 +29,7 @@ describe("P1 CAS 新鲜读与同型站点", () => {
     expect(src("src/lib/video-harvest-lock.ts")).not.toContain("Promise.all([");
     const nav = src("src/lib/navigation-write.ts");
     const navFn = nav.slice(nav.indexOf("loadNavigationForWrite"));
-    expect(navFn.indexOf("getStorageVersion")).toBeLessThan(navFn.indexOf("getFileContentFreshWithStatus"));
+    expect(navFn).toMatch(/getStorageVersion[\s\S]*?getFileContentFreshWithStatus/);
   });
   it("版本查询失败不静默关 CAS（区分不支持与失败）", () => {
     expect(src("src/lib/github.ts")).toContain("getStorageVersionStrict");

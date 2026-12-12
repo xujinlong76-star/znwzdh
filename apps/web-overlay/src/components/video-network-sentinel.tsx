@@ -27,8 +27,8 @@ export function VideoNetworkSentinel({
 }: VideoNetworkSentinelProps) {
   const statusStyles: Record<QoEMetrics['status'], { badge: string; dot: string; text: string }> = {
     excellent: {
-      badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20',
-      dot: 'bg-emerald-500',
+      badge: 'bg-success/10 text-success-foreground border-success/20 hover:bg-success/20',
+      dot: 'bg-success',
       text: '网络极佳',
     },
     good: {
@@ -42,8 +42,8 @@ export function VideoNetworkSentinel({
       text: '网络轻微抖动',
     },
     unknown: {
-      badge: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20 hover:bg-zinc-500/20',
-      dot: 'bg-zinc-500',
+      badge: 'bg-muted text-muted-foreground border-border hover:bg-muted/80',
+      dot: 'bg-muted-foreground',
       text: '暂无样本',
     },
     critical: {

@@ -57,7 +57,7 @@ describe("① 巡检逐页驱动与 JSON 守卫", () => {
     expect(route.slice(postAt)).toContain("catch");
     // 鉴权必须在 try 内：verifyAdminSession 抛错也不许冒泡成 HTML 500
     const getBody = route.slice(getAt, postAt);
-    expect(getBody.indexOf("try {")).toBeLessThan(getBody.indexOf("verifyAdminSession"));
+    expect(getBody).toMatch(/try\ \{[\s\S]*?verifyAdminSession/);
   });
 });
 

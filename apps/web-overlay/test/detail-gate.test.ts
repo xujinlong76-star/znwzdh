@@ -78,6 +78,10 @@ describe("planDetailGate：路径分诊与语法闸", () => {
       kind: "probe",
       path: "/api/plugins/foo",
     });
+    // 静态子路由不是插件 slug：豁免探针，否则 import/publish 被误杀 404
+    for (const seg of ["import", "publish", "installed", "mine", "categories", "author"]) {
+      expect(planDetailGate(`/marketplace/${seg}`)).toEqual({ kind: "pass" });
+    }
     expect(planDetailGate("/pub/foo")).toEqual({
       kind: "probe",
       path: "/api/public-pages/foo",

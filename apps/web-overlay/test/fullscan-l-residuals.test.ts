@@ -443,7 +443,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
 
   it("F10 分支顺序与 hasOwn 本体守卫（删 hasOwn 留字符串校验仍须红）", () => {
     const telemetry = src("src/app/admin/videos/components/VideoTelemetryDashboard.tsx");
-    expect(telemetry.indexOf("total === 0")).toBeLessThan(telemetry.indexOf("urgentList.length === 0"));
+    expect(telemetry).toMatch(/total\ ===\ 0[\s\S]*?urgentList\.length\ ===\ 0/);
     expect(src("src/lib/modular/workspace-layout-v2.ts")).toContain("Object.hasOwn(inlineMap, sid)");
     expect(src("src/components/admin/notification-delivery-panel.tsx")).toContain("Object.hasOwn(DELIVERY_META, d.status)");
     expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("Object.hasOwn(GRADE_META, alt.grade)");
@@ -773,7 +773,7 @@ describe('fullscan 第 17 轮 H1–H4 残留清零', () => {
     expect(sentinel).not.toContain('|| statusStyles.good')
     expect(sentinel).toContain("metrics.networkType === 'unknown' ? '未知'")
     const qoe = src('src/lib/video-qoe-telemetry.ts')
-    expect(qoe).toContain("健康分为 null 且 status='unknown'")
+    expect(qoe).toContain("if (!hasRealSample) return { score: null, status: 'unknown' }")
   })
 
   it('G4 取数层保 status 与 G3 去?. /|| 变体守卫', () => {

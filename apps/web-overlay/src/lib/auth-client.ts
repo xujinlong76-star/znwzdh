@@ -138,7 +138,7 @@ export async function changePassword(input: {
     return { ok: false, error: null, status: 0 }
   }
   if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { message?: string } | null
+    const data = (await res.json().catch(() => { /* 错误响应非 JSON 时用默认文案，状态码已保留 */ return null })) as { message?: string } | null
     return { ok: false, error: data?.message ?? '修改密码失败', status: res.status }
   }
   const relogin = await signInWithPassword({ identifier: input.email, password: input.newPassword })

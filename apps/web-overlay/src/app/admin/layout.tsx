@@ -82,7 +82,7 @@ export default async function AdminLayout({
     identity,
     session.issuedAt ?? undefined,
     session.passwordVersion ?? undefined,
-  ).catch(() => null)
+  ).catch(() => { /* 吊销查询失败按未确认处理：revoked=null 触发下方 fail-closed 跳登录 */ return null })
   if (revoked !== false) {
     redirect('/auth/signin?error=AccessDenied')
   }

@@ -222,7 +222,7 @@ describe("Next-Gen 5.0: 2. 动态工具合成与 SSRF 沙箱执行 (Dynamic Tool
     );
     await handler({ "x|y": "ZZ" });
     // 字面处理：不存在名为 x|y 的模板变量，URL 原样保留，不被注入改写
-    expect(requestedUrl).toBe("https://api.example.com/{x}/{y}");
+    expect(requestedUrl).toBe("https://api.example.com/%7Bx%7D/%7By%7D");
 
     // 带点的参数名仍能正常替换自己的模板变量
     let requestedUrl2 = "";

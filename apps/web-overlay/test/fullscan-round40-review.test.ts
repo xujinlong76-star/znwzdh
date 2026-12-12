@@ -23,9 +23,9 @@ describe("P1 CAS 版本先行全站点", () => {
   it("mutate/append/harvest/rollback 均先取版本再读内容", () => {
     const store = src("src/lib/video-library-store.ts");
     const mutate = store.slice(store.indexOf("mutateVideoLibrary"), store.indexOf("appendReplacementHistory"));
-    expect(mutate.indexOf("getStorageVersion")).toBeLessThan(mutate.indexOf("readVideoLibrary"));
+    expect(mutate).toMatch(/getStorageVersion[\s\S]*?readVideoLibrary/);
     const append = store.slice(store.indexOf("appendReplacementHistory"), store.indexOf("readReplacementHistory"));
-    expect(append.indexOf("getStorageVersion")).toBeLessThan(append.indexOf("readStorageFresh"));
+    expect(append).toMatch(/getStorageVersion[\s\S]*?readStorageFresh/);
     const harvester = src("src/lib/video-harvester.ts");
     expect(harvester).not.toContain("Promise.all([readFresh");
     expect(harvester).not.toContain("Promise.all([\n    readVideoLibrary");

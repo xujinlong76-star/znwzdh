@@ -2,7 +2,7 @@
  * 插件仓储的纯计算小件（从 plugins.ts 拆出，巨石文件冻结 ARCH-07）：
  * trending 7 天窗口 JOIN 片段与 manifest 版本快照校验和。
  */
-import { createHmac } from "node:crypto";
+import { scryptSync } from "node:crypto";
 import type { PluginManifest } from "@navhub/core";
 
 /**
@@ -30,15 +30,19 @@ export function trendingWindowJoin(sort: string | undefined, now: number): strin
 }
 
 /**
- * 版本快照完整性校验和：对 manifest JSON 做带域分离标签的 HMAC-SHA256。
- * 这是内容指纹（判快照是否被改、跨版本比对），不是口令存储——manifest
- * 里没有凭据（主题 tokens 是 CSS 变量），不需要慢哈希；域分离标签避免
- * 同一 JSON 在别的上下文算出的摘要被拿来冒充版本校验和。
+ * 版本快照完整性校验和：对 manifest JSON 做带域分离盐的 scrypt。
+ * manifest 是作者提交的任意 JSON，可能夹带凭据字段；快哈希落库后
+ * 一旦泄漏可被离线快速比对反推内容，故用慢 KDF（scrypt N=16384，
+ * 仅发布版本时算一次）。域分离盐避免同一 JSON 在别的上下文算出的
+ * 摘要被拿来冒充版本校验和。旧快照的 HMAC 校验和保持原样展示，
+ * 新快照用新算法（校验和不跨算法比对）。
  */
 export function computeManifestChecksum(manifest: PluginManifest): string {
-  return createHmac("sha256", "navhub:plugin-manifest-checksum:v1")
-    .update(JSON.stringify(manifest))
-    .digest("hex");
+  return scryptSync(JSON.stringify(manifest), "navhub:plugin-manifest-checksum:v2", 32, {
+    N: 16384,
+    r: 8,
+    p: 1,
+  }).toString("hex");
 }
 
 /**

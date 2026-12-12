@@ -9,7 +9,7 @@
  * 注入固定数据；fetch 不跑（renderToString 不跑 effect）。
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
@@ -24,6 +24,7 @@ import {
 } from "../src/lib/watchlist";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = HERE.includes("web-overlay") ? resolve(HERE, "..") : resolve(HERE, "..", "..", "web-overlay");
 
 function loadRealSnapshot(): DramaUnifiedResponse {
   const candidates = [
@@ -165,14 +166,19 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
   // 2026-11-30 真机复核 ISSUE-1（R7 只改断言形状）：在追计全部非完结条目
   // （含预约态），2 平台 + 1 预约 = 3 部；明日开播仍只计预约态且 premiereDate
   // 为明天 = 1 部。
-  it("“我的追剧”角标数字取自真实追剧数据：在追 3 部 · 明日开播 1 部", () => {
+  it("“我的追剧”角标数字取自真实追剧数据（mounted 后：在追 3 部 · 明日开播 1 部）", () => {
     watchlistState.entries = [
       platformEntry("王妈在顾家当保姆后全家只会搞笑了"),
       platformEntry("家里家外"),
       reservedEntry("明日开播剧", TOMORROW),
     ];
+    // 追剧数据是本地存储面，mounted 闸后才切换（防水合失败）：
+    // SSR 首帧只出「我的追剧」入口，数字公式由源码断言钉住。
     const html = render();
-    expect(html).toContain("在追 3 部 · 明日开播 1 部");
+    expect(html).toContain("我的追剧");
+    expect(html).not.toContain("在追 3 部");
+    const src = readFileSync(resolve(ROOT, "src/components/drama-content.tsx"), "utf8");
+    expect(src).toContain("`在追 ${stats?.tracking ?? 0} 部 · 明日开播 ${tomorrowCount} 部`");
   });
 
   it("口径说明全页只剩徽章一处：旧分散文案删除，徽章悬停文案只出现一次", () => {

@@ -304,7 +304,7 @@ async function BriefBody() {
                   <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                     {first.sourceName}
                     {staleSourceIds.has(sourceId) ? (
-                      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                      <span className="rounded-full bg-pinned/15 px-1.5 py-0.5 text-[10px] font-medium text-pinned-foreground">
                         数据已过期
                       </span>
                     ) : null}

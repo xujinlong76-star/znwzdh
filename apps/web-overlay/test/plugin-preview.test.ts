@@ -67,11 +67,11 @@ describe('预览路由：跳过 SSR 404 且 noindex', () => {
   })
 
   it('强制动态渲染：预览不该命中 60 秒缓存', () => {
-    // Cache Components：段级 dynamic 已移除；逐请求实时由「params 在
-    // Suspense 内 await + 无任何缓存档」承担。
+    // Cache Components：段级 dynamic 已移除；逐请求实时由「instant=false
+    // 阻塞渲染 + 无任何缓存档」承担（A-03 v2）。
     expect(src).not.toContain('export const dynamic')
     expect(src).not.toContain("'use cache'")
-    expect(src).toContain('<Suspense')
+    expect(src).toContain('export const instant = false')
     expect(src).toMatch(/async function PluginPreviewBody/)
   })
 })

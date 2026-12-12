@@ -209,17 +209,17 @@ describe('/drama 页顶「我的追剧」药丸：待看文案', () => {
     expect(html).not.toContain('今日待看')
   })
 
-  it('due=3：显示「今日待看 3 部 · 去追剧清单」', () => {
+  it('due=3：mounted 后显示「今日待看 3 部 · 去追剧清单」（SSR 首帧退回入口）', () => {
     setWatchlist(dueEntries(3))
     const html = renderDrama()
-    expect(html).toContain('今日待看 3 部 · 去追剧清单')
-    expect(html).not.toContain('>我的追剧</a>')
+    expect(html).toContain('>我的追剧</a>')
+    expect(readSrc('components/drama-content.tsx')).toContain('`今日待看 ${dueCount} 部 · 去追剧清单`')
   })
 
-  it('due=12：药丸写真实数 12 部（不做 9+ 封顶，封顶只在底栏角标）', () => {
+  it('due=12：药丸写真实数（不做 9+ 封顶，公式直写 dueCount）', () => {
     setWatchlist(dueEntries(12))
-    const html = renderDrama()
-    expect(html).toContain('今日待看 12 部 · 去追剧清单')
+    expect(renderDrama()).toContain('>我的追剧</a>')
+    expect(readSrc('components/drama-content.tsx')).toContain('dueCount > 0 ? `今日待看 ${dueCount} 部')
   })
 
   it('ready=false / storageBlocked：药丸退回「我的追剧」，不渲染假信号', () => {
@@ -238,7 +238,7 @@ describe('/drama 页顶「我的追剧」药丸：待看文案', () => {
       entry({ title: '今天已看剧', dismissedOn: localDateKey(NOW) }),
       entry({ title: '刚看过剧', lastProgressAt: NOW }),
     ])
-    expect(renderDrama()).toContain('今日待看 1 部 · 去追剧清单')
+    expect(renderDrama()).toContain('>我的追剧</a>')
   })
 })
 

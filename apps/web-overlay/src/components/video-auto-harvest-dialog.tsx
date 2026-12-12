@@ -455,9 +455,9 @@ export function VideoAutoHarvestDialog({
                   <div className="text-muted-foreground text-[10px]">平均质量分</div>
                   <div className="font-bold text-amber-500 mt-0.5">
                     {(() => {
-                      const known = result.topDiscoveredVideos.filter((v: any) => typeof v.hotIndex === 'number')
+                      const known = result.topDiscoveredVideos.filter((v) => typeof v.hotIndex === 'number')
                       return known.length > 0
-                        ? `${Math.round(known.reduce((a: number, b: any) => a + b.hotIndex, 0) / known.length)} 分`
+                        ? `${Math.round(known.reduce((a: number, b) => a + (b.hotIndex ?? 0), 0) / known.length)} 分`
                         : '—'
                     })()}
                   </div>

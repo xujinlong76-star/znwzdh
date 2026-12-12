@@ -89,7 +89,15 @@ export function planDetailGate(pathname: string): DetailGatePlan {
     if (!key || !AUTHOR_KEY_RE.test(key)) return { kind: 'notfound' }
     return { kind: 'probe', path: '/api/plugins/author/' + encodeURIComponent(key) + '?limit=1' }
   }
-  if (head === 'marketplace' && (segments.length === 2 || (segments.length === 3 && b === 'preview'))) {
+  // 静态子路由（import/publish/installed/mine/categories/author）不是插件
+  // slug：不豁免会被当成不存在的插件误杀成 404（E2E plugin-market 实证）。
+  const MARKETPLACE_STATIC = new Set(['author', 'categories', 'import', 'installed', 'mine', 'publish'])
+  if (
+    head === 'marketplace' &&
+    a !== undefined &&
+    !MARKETPLACE_STATIC.has(a) &&
+    (segments.length === 2 || (segments.length === 3 && b === 'preview'))
+  ) {
     const slug = safeDecodeParam(a)
     return slug
       ? { kind: 'probe', path: '/api/plugins/' + encodeURIComponent(slug) }

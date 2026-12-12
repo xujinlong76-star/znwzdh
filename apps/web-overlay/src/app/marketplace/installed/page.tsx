@@ -154,7 +154,7 @@ export default function InstalledPluginsPage() {
             setThemeSuspended(isThemeSuspended())
             setSearchEngines(getAllSearchEngines())
           })
-          .catch(() => undefined)
+          .catch(() => { /* 本机运行时同步失败不阻断已安装列表渲染 */ })
       }
     } finally {
       setLoading(false)

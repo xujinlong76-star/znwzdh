@@ -239,7 +239,11 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
   const timeoutMs = options.timeoutMs ?? 8000;
   const maxBytes = options.maxResponseBytes ?? 512 * 1024;
   const allowPrivate = options.allowPrivateIps ?? false;
-  const fetchImpl = options.fetchFn ?? fetch;
+  // 不提供默认 fetch：core 只做字面校验，识别不了解析到私网的域名
+  // （DNS rebinding）；真执行必须由服务端调用方注入带 DNS 校验的
+  // guarded fetch（apps/api agents 的 guardedToolFetch）。无注入时
+  // fail-closed 抛错，绝不裸 fetch 用户给的 URL。
+  const fetchImpl = options.fetchFn;
 
   return async (
     targetUrl: string,
@@ -268,7 +272,7 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
       let currentMethod = (init.method ?? 'GET').toUpperCase();
       let currentBody = init.body;
       const currentHeaders: Record<string, string> = { ...mergedHeaders };
-      let res: Awaited<ReturnType<typeof fetchImpl>> | undefined;
+      let res: Response | undefined;
       for (let hop = 0; hop <= maxRedirects; hop++) {
         const validatedUrl = validateFetchUrl(currentUrl, allowPrivate);
         if (options.validateUrl) {
@@ -290,6 +294,9 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
           delete requestInit.body;
         } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
+        }
+        if (!fetchImpl) {
+          throw new Error('Guarded executor requires an injected fetchFn with DNS-level SSRF guard');
         }
         const response = await fetchImpl(validatedUrl.href, requestInit);
         if (!REDIRECT_STATUS.has(response.status)) {

@@ -767,9 +767,9 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     // 到达后 catalogVersion 触发重算，子分类不再因切片误杀而消失。
     useEffect(() => {
         if (durationFilter !== 'all' || platformFilter !== 'all') {
-            let cancelled = false
-            void loadFullCatalog().then(data => { if (data && !cancelled) setCatalogVersion(v => v + 1) })
-            return () => { cancelled = true }
+            const ctrl = new AbortController()
+            void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
+            return () => { ctrl.abort() }
         }
     }, [durationFilter, platformFilter, loadFullCatalog])
 

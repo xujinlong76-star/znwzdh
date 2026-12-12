@@ -104,7 +104,7 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
             submitterNote: data.submitterNote || null,
         }),
     })
-    const body = ((await readJsonLimited(res).catch(() => null)) ?? {}) as { message?: string; siteId?: string }
+    const body = ((await readJsonLimited(res).catch(() => { /* 上游响应非 JSON 时按空对象处理，状态码仍决定结果 */ return null })) ?? {}) as { message?: string; siteId?: string }
     if (res.status === 409) {
         return NextResponse.json({ success: false, message: '该网址已存在' }, { status: 409 })
     }
@@ -220,7 +220,7 @@ export async function POST(request: NextRequest) {
         })
 
         if (!response.ok) {
-            const error = await readJsonLimited(response).catch(() => null)
+            const error = await readJsonLimited(response).catch(() => { /* GitHub 错误体非 JSON 时只记 null，仍回 502 */ return null })
             console.error('GitHub API Error:', error)
             return NextResponse.json(
                 { success: false, message: '提交失败，请稍后重试' },

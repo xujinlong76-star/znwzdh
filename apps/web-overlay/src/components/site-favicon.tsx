@@ -84,9 +84,34 @@ export function getDeterministicGradient(seed: string): {
   }
 }
 
+/**
+ * 展示名净化（2026-12-12 手机端复测：合集封面全是彩色「H」占位）。
+ * 封面拼贴只有站点 URL、没有站名，调用方把 URL 当 title 传进来，
+ * 首字母提取便取到 https 的「H」，图标代理的 title 参数同样被污染。
+ * title 长得像 URL 时改用 hostname 首段（去 www）作展示名；
+ * 正常站名原样返回。
+ */
+export function faviconDisplayTitle(title: string, url?: string): string {
+  const clean = (title || '').trim()
+  const looksLikeUrl = /^https?:\/\//i.test(clean)
+  if (clean && !looksLikeUrl) return clean
+  const source = looksLikeUrl ? clean : (url || '').trim()
+  if (source) {
+    try {
+      const host = new URL(source).hostname.replace(/^www\./i, '')
+      const label = host.split('.')[0] ?? ''
+      if (label) return label
+    } catch {
+      // 解析不了就退回原 title，monogram 提取还有兜底字
+    }
+  }
+  return clean
+}
+
 // 从站点名称提首字字母：严格取标题首个有效汉字或英文字母，不从 URL 取
-export function extractFaviconMonogram(title: string, _url?: string): string {
-  const cleanTitle = (title || '').trim()
+// （title 本身是 URL 的误传先经 faviconDisplayTitle 净化，见上）
+export function extractFaviconMonogram(title: string, url?: string): string {
+  const cleanTitle = faviconDisplayTitle(title, url)
   if (cleanTitle) {
     // 严格从站点名称 (title) 提取第一个有效汉字或英文字母，严禁从 url hostname 提取
     const stripped = cleanTitle.replace(/^[\p{P}\p{S}\s]+/u, '')
@@ -1864,12 +1889,16 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const [imgLoaded, setImgLoaded] = useState(false)
   const imgRef = React.useRef<HTMLImageElement | null>(null)
 
+  // 展示名净化：title 误传 URL 时（合集封面拼贴）不用 https 的「H」当首字母，
+  // 也不把 URL 喂给图标代理的 title 参数
+  const displayTitle = faviconDisplayTitle(title, url)
+
   // 1. 综合计算有效图标地址
   let effectiveIcon = resolveSiteIcon(url, title, icon)
   if (!effectiveIcon && url && (url.startsWith('http://') || url.startsWith('https://'))) {
     // 图标代理端点由中枢提供（apps/api/src/routes/assets.ts）
     // 通过 /api/hub 隧道代理，已在网关清单中登记为 public
-    effectiveIcon = `/api/hub/assets/icon?url=${encodeURIComponent(url)}${title ? `&title=${encodeURIComponent(title)}` : ''}`
+    effectiveIcon = `/api/hub/assets/icon?url=${encodeURIComponent(url)}${displayTitle ? `&title=${encodeURIComponent(displayTitle)}` : ''}`
   }
 
   // 当有效图标地址变化时重置状态（不仅仅跟踪 icon，防止同位切换 url/title 时沿用旧的 imgLoaded）
@@ -1903,8 +1932,8 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const isWideLogoSite =
     effectiveIcon === '/brand-icons/nmc.png' || effectiveIcon === '/brand-icons/ncpssd.png'
 
-  const monogram = extractFaviconMonogram(title, url)
-  const gradient = getDeterministicGradient(title || url || 'navhub')
+  const monogram = extractFaviconMonogram(displayTitle, url)
+  const gradient = getDeterministicGradient(displayTitle || url || 'navhub')
   const shouldRenderImg = !useDefaultIcon && !imgError && Boolean(effectiveIcon) && !isKnownBadIcon(effectiveIcon)
 
   // 水合与缓存即时感知：若图片已由浏览器完成解码（或来自本地/HTTP缓存），立即置为已加载，防止依赖 onLoad 漏触发
@@ -1926,8 +1955,8 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   return (
     <div
       className={cn('relative w-full h-full flex items-center justify-center overflow-hidden rounded-xs select-none', className)}
-      title={title}
-      aria-label={title ? `${title} 图标` : '站点图标'}
+      title={displayTitle}
+      aria-label={displayTitle ? `${displayTitle} 图标` : '站点图标'}
     >
       {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
       {(!shouldRenderImg || !imgLoaded) && (
@@ -1946,7 +1975,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
         <img
           ref={handleImgRef}
           src={effectiveIcon}
-          alt={title ? `${title} 图标` : '站点图标'}
+          alt={displayTitle ? `${displayTitle} 图标` : '站点图标'}
           className={cn(
             'relative z-10 w-full h-full object-contain transition-opacity duration-150',
             imgLoaded ? 'opacity-100' : 'opacity-0',

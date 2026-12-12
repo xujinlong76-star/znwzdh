@@ -36,6 +36,7 @@ import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import {
   categoryAltLabels,
   categoryDisplayName,
+  dedupeCategorySites,
   loadActiveCategoryCounts,
   loadCategories,
   loadCategorySites,
@@ -205,10 +206,12 @@ async function loadCategoryPageFromDoc(
       if (item.enabled !== false) allSites.push(docSiteToHubSite(item, docNode.id))
     }
   }
-  if (allSites.length === 0) return null
+  // 同一站挂多个子叶时整包拼列表会重复（呈现层去重，见 dedupeCategorySites）
+  const dedupedSites = dedupeCategorySites(allSites)
+  if (dedupedSites.length === 0) return null
   // 分页与中枢口径一致：第 1 页看总量是否达标，第 2 页起无站点即 404。
   const start = (page - 1) * PAGE_SIZE
-  const sites = allSites.slice(start, start + PAGE_SIZE)
+  const sites = dedupedSites.slice(start, start + PAGE_SIZE)
   if (sites.length === 0) return null
   const rootHubCat = docCategoryToHubCategory(docRoot, null)
   const leafHubCats = (docRoot.subCategories ?? [])
@@ -235,11 +238,11 @@ async function loadCategoryPageFromDoc(
   return {
     categories,
     category,
-    res: { hits: sites.map((site) => ({ site })), hasMore: start + PAGE_SIZE < allSites.length },
+    res: { hits: sites.map((site) => ({ site })), hasMore: start + PAGE_SIZE < dedupedSites.length },
     sites,
     counts,
     degraded: false,
-    qualifies: page === 1 ? allSites.length >= MIN_SITES_FOR_CATEGORY_INDEX : sites.length > 0,
+    qualifies: page === 1 ? dedupedSites.length >= MIN_SITES_FOR_CATEGORY_INDEX : sites.length > 0,
   }
 }
 
@@ -265,10 +268,12 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
   // 站点只挂叶子的新树里每个一级根都是 0。
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   const category = matchCategory(categories, ref)
-  const sites = (res?.hits ?? [])
-    .map((h) => h.site)
-    .filter((s): s is HubSite => Boolean(s))
-    .filter((s) => s.status === 'active')
+  const sites = dedupeCategorySites(
+    (res?.hits ?? [])
+      .map((h) => h.site)
+      .filter((s): s is HubSite => Boolean(s))
+      .filter((s) => s.status === 'active'),
+  )
   const degraded = res === null
   // 首页看真实数量；第 2 页起只要能取到站点就说明达标（首页 ≥PAGE_SIZE+1 站）
   const qualifies = degraded

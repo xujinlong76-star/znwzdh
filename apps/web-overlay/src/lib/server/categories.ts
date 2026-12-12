@@ -160,3 +160,60 @@ export function categoryAltLabels(category: HubCategory | null | undefined): str
     (label): label is string => typeof label === 'string' && label.trim().length > 0,
   )
 }
+
+/**
+ * 分类列表呈现层去重（2026-12-12 手机端复测：对话助手列表「360智脑」
+ * 重复出现两次）。中枢 browse 是单表查询、不会 JOIN 出重复行，重复来自
+ * 库内同站双行（同 URL 不同 id）或整包同一站挂多个子叶。呈现层按规范化
+ * URL（host 去 www + path 去尾斜杠，忽略协议与查询串）保留首条；
+ * URL 解析不了时退回 id 去重。数据侧双行仍应由采集/治理清理，这里只保证
+ * 列表不把同一站展示两遍。
+ */
+export function dedupeCategorySites<T extends { id: string; url?: string | null }>(sites: readonly T[]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const site of sites) {
+    let key = `id:${site.id}`
+    const raw = (site.url ?? '').trim()
+    if (raw) {
+      try {
+        const u = new URL(raw)
+        const host = u.hostname.toLowerCase().replace(/^www\./, '')
+        const path = u.pathname.replace(/\/+$/, '')
+        key = `url:${host}${path}`
+      } catch {
+        key = `url:${raw.toLowerCase().replace(/\/+$/, '')}`
+      }
+    }
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(site)
+  }
+  return out
+}
+
+/**
+ * 详情页「同分类站点」候选合并（2026-12-12 手机端复测：对话助手详情的
+ * 同类推荐混入 Runway/Pika 等视频工具）。根因是共享标签相似（标签多为
+ * 「AI」这类宽标签）整表优先于同分类。口径改为同分类优先排满，
+ * 不足时才用标签相似补位；按 id 去重、排除自身。
+ */
+export function mergeRelatedCandidates<T extends { id: string }>(
+  currentId: string,
+  fromCategory: readonly T[],
+  byTags: readonly T[],
+  limit: number,
+): T[] {
+  const seen = new Set<string>([currentId.trim()])
+  const out: T[] = []
+  for (const list of [fromCategory, byTags]) {
+    for (const candidate of list) {
+      const id = candidate.id.trim()
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      out.push(candidate)
+      if (out.length >= limit) return out
+    }
+  }
+  return out
+}

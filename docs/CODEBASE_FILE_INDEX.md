@@ -1894,8 +1894,8 @@
 | `apps/web-overlay/src/app/brief/error.tsx` | 14 |
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/brief/page.tsx` | 474 |
-| `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 847 |
+| `apps/web-overlay/src/app/brief/page.tsx` | 477 |
+| `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 852 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
 | `apps/web-overlay/src/app/category/[slug]/p/[n]/page.tsx` | 140 |
@@ -2058,7 +2058,7 @@
 | `apps/web-overlay/src/app/site/[id]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
-| `apps/web-overlay/src/app/site/[id]/page.tsx` | 420 |
+| `apps/web-overlay/src/app/site/[id]/page.tsx` | 419 |
 | `apps/web-overlay/src/app/sitemap.ts` | 225 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 90 |
@@ -2181,7 +2181,7 @@
 | `apps/web-overlay/src/components/drama-calendar-section.tsx` | 289 |
 | `apps/web-overlay/src/components/drama-category-banner-lazy.tsx` | 23 |
 | `apps/web-overlay/src/components/drama-category-banner.tsx` | 159 |
-| `apps/web-overlay/src/components/drama-content.tsx` | 729 |
+| `apps/web-overlay/src/components/drama-content.tsx` | 734 |
 | `apps/web-overlay/src/components/drama-rankings-section.tsx` | 295 |
 | `apps/web-overlay/src/components/drama-retry-button.tsx` | 18 |
 | `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1480 |
@@ -2387,11 +2387,11 @@
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2011 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
-| `apps/web-overlay/src/components/site-card.tsx` | 412 |
+| `apps/web-overlay/src/components/site-card.tsx` | 414 |
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 231 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1760 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1762 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 40 |
-| `apps/web-overlay/src/components/site-favicon.tsx` | 1989 |
+| `apps/web-overlay/src/components/site-favicon.tsx` | 2018 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |
 | `apps/web-overlay/src/components/site-peek-dialog.tsx` | 1207 |
 | `apps/web-overlay/src/components/site-screenshot.tsx` | 61 |
@@ -2881,7 +2881,7 @@
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
 | `apps/web-overlay/src/lib/seo/thresholds.ts` | 45 |
 | `apps/web-overlay/src/lib/server/brief.ts` | 242 |
-| `apps/web-overlay/src/lib/server/categories.ts` | 162 |
+| `apps/web-overlay/src/lib/server/categories.ts` | 219 |
 | `apps/web-overlay/src/lib/server/cinema-media.ts` | 71 |
 | `apps/web-overlay/src/lib/server/exam-nearest.ts` | 30 |
 | `apps/web-overlay/src/lib/server/home-today-badge.ts` | 14 |
@@ -3136,7 +3136,7 @@
 | `apps/web-overlay/test/brief-hotrow-target-guard.test.ts` | 68 |
 | `apps/web-overlay/test/brief-overflow-minw0-guard.test.ts` | 48 |
 | `apps/web-overlay/test/brief-page.test.ts` | 182 |
-| `apps/web-overlay/test/brief-timeline.test.ts` | 179 |
+| `apps/web-overlay/test/brief-timeline.test.ts` | 189 |
 | `apps/web-overlay/test/browser-storage-layer.test.ts` | 492 |
 | `apps/web-overlay/test/canonical-coverage.test.ts` | 104 |
 | `apps/web-overlay/test/card-keyboard-access-guard.test.ts` | 77 |
@@ -3152,7 +3152,7 @@
 | `apps/web-overlay/test/category-pagination.test.ts` | 90 |
 | `apps/web-overlay/test/category-pipeline.test.ts` | 185 |
 | `apps/web-overlay/test/category-registry-snapshot.test.ts` | 46 |
-| `apps/web-overlay/test/category-related.test.ts` | 143 |
+| `apps/web-overlay/test/category-related.test.ts` | 177 |
 | `apps/web-overlay/test/category-section-link.test.ts` | 131 |
 | `apps/web-overlay/test/category-tag-match.test.ts` | 59 |
 | `apps/web-overlay/test/category-totals.test.ts` | 98 |
@@ -3643,7 +3643,7 @@
 | `apps/web-overlay/test/site-detail-report.test.ts` | 147 |
 | `apps/web-overlay/test/site-display-modes.test.ts` | 387 |
 | `apps/web-overlay/test/site-favicon-dark-tile.test.ts` | 161 |
-| `apps/web-overlay/test/site-favicon-gradient.test.ts` | 76 |
+| `apps/web-overlay/test/site-favicon-gradient.test.ts` | 91 |
 | `apps/web-overlay/test/site-favicon-iconbatch-2122.test.ts` | 61 |
 | `apps/web-overlay/test/site-favicon-iconbatch-a1a.test.ts` | 100 |
 | `apps/web-overlay/test/site-favicon-iconbatch-a1b.test.ts` | 76 |

@@ -231,7 +231,11 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         memoryCached = undefined;
       }
       if (memoryCached && clientEtag && clientEtag === memoryCached.etag) {
-        return reply.code(304).send();
+        return reply
+          .code(304)
+          .header("Cache-Control", `public, max-age=${Math.floor(iconCacheTtlMs(memoryCached.contentType) / 1000)}, stale-while-revalidate=86400`)
+          .header("ETag", memoryCached.etag)
+          .send();
       }
 
       // 2. 检查内存缓存命中
@@ -276,7 +280,11 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
           updatedAt: meta.updatedAt as number,
         });
         if (clientEtag && clientEtag === meta.etag) {
-          return reply.code(304).send();
+          return reply
+            .code(304)
+            .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+            .header("ETag", meta.etag)
+            .send();
         }
         return reply
           .header("Content-Type", normalizedMetaType)

@@ -71,7 +71,10 @@ async function loadFeaturedPlugins() {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+  const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+  // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
+  // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
+  return res && Array.isArray(res.items) ? res : null
 }
 
 const getData = cache(async () => {

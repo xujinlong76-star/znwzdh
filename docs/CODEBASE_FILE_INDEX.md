@@ -3,34 +3,34 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T21:03:44.702Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T21:06:51.321Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
-| `根级文件` | 35 | 34 | 1 |
+| `根级文件` | 36 | 35 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 625 | 622 | 3 |
+| `apps/api` | 626 | 623 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
 | `apps/web-overlay` | 9741 | 3180 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 196 | 188 | 7 |
 | `e2e` | 74 | 65 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 214 | 214 | 0 |
-| `packages/mcp` | 32 | 32 | 0 |
+| `packages/mcp` | 33 | 33 | 0 |
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11989** | **5317** | **6671** |
+| **合计** | **11993** | **5321** | **6671** |
 
 ## `根级文件`
 
@@ -39,7 +39,7 @@
 | `.dockerignore` | 44 |
 | `.env.example` | 398 |
 | `.gitattributes` | 33 |
-| `.gitignore` | 150 |
+| `.gitignore` | 151 |
 | `.npmrc` | 17 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
 | `AGENTS.md` | 22 |
@@ -60,13 +60,14 @@
 | `coverage-thresholds.json` | 978 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
-| `package.json` | 119 |
+| `package.json` | 120 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10835 |
+| `pnpm-lock.yaml` | 10896 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
+| `turbo.json` | 1 |
 | `vendored.manifest.json` | 31 |
 | `vitest.config.ts` | 173 |
 | `wiki.md` | 184 |
@@ -85,7 +86,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 55 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1274 |
+| `.github/workflows/ci.yml` | 1289 |
 | `.github/workflows/diy-layout-e2e.yml` | 132 |
 | `.github/workflows/indexnow.yml` | 136 |
 | `.github/workflows/links-pr.yml` | 76 |
@@ -726,6 +727,7 @@
 | `apps/api/test/wayback-heal.test.ts` | 226 |
 | `apps/api/test/workspaces-api.test.ts` | 383 |
 | `apps/api/tsconfig.json` | 11 |
+| `apps/api/turbo.json` | 9 |
 | `apps/api/upgrade-plugin-versions.mts` | 83 |
 
 ## `apps/mcp`
@@ -4274,6 +4276,7 @@
 | `docs/TESTING-CONVENTIONS.md` | 491 |
 | `docs/TESTING-QUARANTINE.md` | 166 |
 | `docs/TESTING-STRATEGY.md` | 197 |
+| `docs/TURBOREPO.md` | 42 |
 | `docs/TYPE-RATCHET-2026-12-04.md` | 104 |
 | `docs/UPGRADE-EXECUTION-2026-10-18.md` | 341 |
 | `docs/UPGRADE-EXECUTION-2026-10-24-PASS2.md` | 151 |
@@ -4348,7 +4351,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1392 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4808,6 +4811,7 @@
 | `packages/mcp/test/tool-contract.test.ts` | 422 |
 | `packages/mcp/test/user-center-tools.test.ts` | 105 |
 | `packages/mcp/tsconfig.json` | 9 |
+| `packages/mcp/turbo.json` | 9 |
 
 ## `packages/store`
 

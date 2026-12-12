@@ -175,14 +175,8 @@ export function MeOverviewView({
   }
 
   if (state === 'ready' && overview) {
-    // 安全附加数据未回落前先给壳内骨架，避免卡片数字闪 0。
-    if (security === null) {
-      return (
-        <AppUserCenterShell>
-          <SectionState variant="loading" rows={6} rowClassName="h-24" loadingLabel="正在加载用户中心" />
-        </AppUserCenterShell>
-      )
-    }
+    // 安全附加数据未回落时先按 null 渲染概览、回来再更新：此前整页等它，
+    // 两路 8s 超时把骨架拖成长时间不完成（2026-12-12 手机端实测）。
     // 有效偏好口径与 MeView 一致：云端 settings 与本机 settings 按
     // shouldUploadLocalSettingsFirst 取胜者。
     const effectiveSettings = (() => {
@@ -196,8 +190,8 @@ export function MeOverviewView({
       workspaceWidgetsCount: widgetsCount,
       aiSearchEnabled: aiSearch,
       themePreference: effectiveSettings.themePreference,
-      activeDevices: security.activeDevices,
-      lastBackupAt: security.lastBackupAt,
+      activeDevices: security?.activeDevices ?? 0,
+      lastBackupAt: security?.lastBackupAt ?? null,
     })
     if (data) return <OverviewPage data={data} />
     // user 为空的 ready 态（理论上不应出现）：回落到原有四态 UI，不谎称匿名。

@@ -24,6 +24,7 @@ import { handleDailyBrief } from "../src/jobs/tasks/daily-brief.task.ts";
 import {
   anchoredOpening,
   briefDateKey,
+  briefGreeting,
   briefRegenerateCutoffMs,
   generateDailyBrief,
   getOrGenerateTodayBrief,
@@ -427,5 +428,14 @@ describe("开场白锚定校验", () => {
       openingCaller: async () => "早上好喵，商场看中羽绒服网上便宜一千正热着呢，今日简报来啦",
     });
     expect(anchored.openingMode).toBe("ai");
+  });
+});
+
+describe("briefGreeting 问候语时段（Asia/Shanghai）", () => {
+  it("23:11 上海时间不再早上好", () => {
+    expect(briefGreeting(new Date("2026-12-12T15:11:00Z"))).toBe("夜深了");
+    expect(briefGreeting(new Date("2026-12-12T01:00:00Z"))).toBe("早上好");
+    expect(briefGreeting(new Date("2026-12-12T06:31:00Z"))).toBe("下午好");
+    expect(briefGreeting(new Date("2026-12-12T11:00:00Z"))).toBe("晚上好");
   });
 });

@@ -590,7 +590,7 @@ describe('接线顺序守卫（补充：行为由上层覆盖，这里只钉顺�
     expect(src).toContain('{notice && !list.loadFailed && <HubDegradedNotice')
     // 失败时不渲染“共 N 个”与加载更多
     expect(src).toContain('{list.total > 0 && !loading && !list.loadFailed && (')
-    expect(src).toContain('{!list.loadFailed && list.items.length < list.total && (')
+    expect(src).toContain('{!list.loadFailed && (visibleCount < list.items.length || list.items.length < list.total) && (')
   })
 
   it('mine：失败分支在空态分支之前；失败时头部徽章与“共 N 个”整行隐藏', () => {

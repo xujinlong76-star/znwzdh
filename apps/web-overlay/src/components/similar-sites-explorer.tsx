@@ -53,6 +53,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { fetchSiteSimilarInsights, type HubSimilarScopeFilter, type HubSimilarSiteMatch, type HubSimilarSitesReport, type HubSimilarSortBy } from '@/lib/navhub-api/similar'
+import { computeCategoryDistribution } from '@/lib/similar-distribution'
 import { SiteFavicon } from '@/components/site-favicon'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
@@ -533,30 +534,14 @@ export function SimilarSitesExplorer({
     return vsIds.map((id) => byId.get(id)).filter((x): x is HubSimilarSiteMatch => Boolean(x))
   }, [report, ecosystemItems, vsIds])
 
-  // 生态分类分布分段（Top 5 分类 + 其余汇总）
-  const categoryDistribution = useMemo(() => {
-    if (!report || report.summary.categories.length <= 1 || report.summary.totalFound <= 0) return []
-    const total = report.summary.totalFound
-    const top = report.summary.categories.slice(0, 5)
-    const covered = top.reduce((sum, c) => sum + c.count, 0)
-    const segments = top.map((c, idx) => ({
-      id: c.id,
-      name: c.name,
-      count: c.count,
-      pct: Math.max(4, Math.round((c.count / total) * 100)),
-      color: DIST_COLORS[idx % DIST_COLORS.length]!,
-    }))
-    if (total - covered > 0) {
-      segments.push({
-        id: '__other__',
-        name: '其他领域',
-        count: total - covered,
-        pct: Math.max(4, Math.round(((total - covered) / total) * 100)),
-        color: 'bg-muted-foreground',
-      })
-    }
-    return segments
-  }, [report])
+  // 生态分类分布分段（Top 5 分类 + 其余汇总，占比归一见 lib/similar-distribution）
+  const categoryDistribution = useMemo(
+    () =>
+      report
+        ? computeCategoryDistribution(report.summary.categories, report.summary.totalFound, DIST_COLORS)
+        : [],
+    [report],
+  )
 
   const visibleItems = filteredItems.slice(0, visibleCount)
   const hasActiveFilters =
@@ -831,12 +816,12 @@ export function SimilarSitesExplorer({
           <p className="text-xs text-muted-foreground">
             {target ? (
               <>
-                基于 <span className="font-mono text-foreground">{displayTargetHost}</span> 的标签特异性、语义内容、分类亲缘、产品定位与图谱受众共现，共挖掘{' '}
+                基于 <span className="font-mono text-foreground">{displayTargetHost}</span> 的标签特异性、语义内容、分类亲缘、产品定位与图谱受众共现，共挖掘候选池{' '}
                 <span className="font-semibold text-foreground">{report.summary.totalFound}</span> 个高相关站点
               </>
             ) : (
               <>
-                未在馆藏中直接命中该外站域名，已自动基于域名主题与语义特征从全库匹配{' '}
+                未在馆藏中直接命中该外站域名，已自动基于域名主题与语义特征从全库匹配候选池{' '}
                 <span className="font-semibold text-foreground">{report.summary.totalFound}</span> 个高相似替代站点
               </>
             )}
@@ -997,7 +982,7 @@ export function SimilarSitesExplorer({
                     selectable &&
                     setSelectedCategoryId((prev) => (prev === seg.id ? '' : seg.id))
                   }
-                  style={{ width: `${seg.pct}%` }}
+                  style={{ width: `${seg.pct}%`, minWidth: seg.pct > 0 ? '4%' : undefined }}
                   title={`${seg.name}：${seg.count} 个（约 ${seg.pct}%）`}
                   aria-label={`按「${seg.name}」筛选，共 ${seg.count} 个站点`}
                   className={cn(
@@ -1057,7 +1042,7 @@ export function SimilarSitesExplorer({
               )}
             >
               <Radar className="h-3.5 w-3.5" aria-hidden />
-              <span>同质平替 ({report.items.length})</span>
+              <span>同质平替（已加载 {report.items.length}）</span>
             </button>
             <button
               type="button"
@@ -1072,7 +1057,7 @@ export function SimilarSitesExplorer({
               )}
             >
               <Network className="h-3.5 w-3.5" aria-hidden />
-              <span>上下游生态搭配 ({ecosystemItems.length})</span>
+              <span>上下游生态搭配（已加载 {ecosystemItems.length}）</span>
             </button>
           </div>
 
@@ -1259,7 +1244,7 @@ export function SimilarSitesExplorer({
                 )}
               >
                 <ShieldCheck className="h-3 w-3" />
-                <span>开源免费 ({report.summary.openSourceCount})</span>
+                <span>开源（候选池 {report.summary.openSourceCount}）</span>
               </button>
             )}
 
@@ -1365,7 +1350,7 @@ export function SimilarSitesExplorer({
                 )}
               >
                 {p.label}
-                {p.id === 'free' && typeof report.summary.freeCount === 'number' ? ` (${report.summary.freeCount})` : ''}
+                {p.id === 'free' && typeof report.summary.freeCount === 'number' ? `（候选池 ${report.summary.freeCount}）` : ''}
               </button>
             )
           })}

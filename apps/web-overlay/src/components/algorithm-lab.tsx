@@ -300,12 +300,12 @@ const hud = useAlgorithmHud()
           右侧「推测预渲染」被截断。改为按组换行（每组建自己的 flex 行），
           ≥xl 才尝试单行；任何宽度下都不隐藏引擎，也不出现截断。
           overflow-x-auto 仍保留作最后兜底（极窄屏），但通常不会触发。 */}
-      <TabsList className="sticky top-0 z-30 flex h-auto w-full flex-wrap items-center gap-x-2 gap-y-1.5 overflow-x-auto no-scrollbar rounded-xl border border-border/60 bg-muted/40 p-2 backdrop-blur-md touch-pan-x">
+      <TabsList className="sticky top-0 z-30 flex h-auto w-full flex-wrap items-center justify-start gap-x-2 gap-y-1.5 overflow-x-auto no-scrollbar rounded-xl border border-border/60 bg-muted/40 p-2 backdrop-blur-md touch-pan-x">
         {LAB_GROUPS.map((group, gi) => (
           /* 组间用竖线分隔 + 明确左右留白：首版只靠 gap 区分，实测
              1280px 下「检索与排序」的组标签与相邻 Tab 文字视觉粘连。
              组标签改为独立小色块（bg-muted 底 + 圆角），边界一眼可辨。 */
-          <div key={group.id} className="flex min-w-0 shrink-0 items-center gap-1 lg:shrink">
+          <div key={group.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
             {gi > 0 ? (
               <span aria-hidden="true" className="mx-1.5 hidden h-4 w-px shrink-0 bg-border lg:block" />
             ) : null}

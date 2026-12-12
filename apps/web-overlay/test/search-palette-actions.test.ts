@@ -388,9 +388,22 @@ describe('resolvePaletteEnterTarget 回车默认目标', () => {
     siteIds: ['site-chatgpt'],
   })
 
-  it('无高亮时跳过建议与操作行，落到第一条站点结果', () => {
+  it('无高亮时跳过建议/操作/外跳行，无站内行返回 -1 进结果页', () => {
     expect(items.map((i) => i.kind)).toEqual(['suggestion', 'action', 'site'])
-    expect(resolvePaletteEnterTarget(items, -1)).toBe(2)
+    expect(resolvePaletteEnterTarget(items, -1)).toBe(-1)
+  })
+
+  it('无高亮时站内工具行仍可作默认目标', () => {
+    const withTool = buildPaletteNavItems({
+      suggestionIds: [],
+      diyIds: [],
+      favoriteIds: ['fav-1'],
+      actionIds: [],
+      toolIds: ['tool-1'],
+      pluginIds: [],
+      siteIds: ['site-chatgpt'],
+    })
+    expect(resolvePaletteEnterTarget(withTool, -1)).toBe(1)
   })
 
   it('有高亮时就是高亮行（显式选中的操作行照常执行）', () => {

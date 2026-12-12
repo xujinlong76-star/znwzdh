@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, CheckCircle2, Mail, KeyRound } from 'lucide-react'
 import { Icons } from '@/components/icons'
+import { validateEmail } from '@/lib/auth-form-validation'
 
 /**
  * 忘记密码页。
@@ -33,12 +34,18 @@ export default function ForgotPasswordPage() {
     e.preventDefault()
     setErrorMessage(null)
     setSuccessMessage(null)
+    const emailError = validateEmail(email)
+    if (emailError) {
+      setErrorMessage(emailError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await fetch('/api/hub/account/forgot-password', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),
+        signal: AbortSignal.timeout(10000),
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
@@ -92,6 +99,7 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isLoading}
+                required
                 className="h-9 text-xs"
                 autoComplete="email"
               />

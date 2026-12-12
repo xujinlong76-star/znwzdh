@@ -70,7 +70,7 @@ export function SummaryCardShell({
   return (
     <article
       data-testid={testId}
-      className={cn('flex flex-col justify-between rounded-2xl border bg-white p-4', colSpanClass)}
+      className={cn('flex flex-col justify-between rounded-2xl border bg-card p-4', colSpanClass)}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

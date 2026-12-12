@@ -27,7 +27,7 @@ const HUB_BASE = (
 ).replace(/\/+$/, '')
 
 /** 比 BFF 的 15s 短：首屏等不起，超时就回落客户端自取 */
-const TIMEOUT_MS = 8_000
+const TIMEOUT_MS = 3_000 // 服务端等太久不如早回落客户端（骨架挂起，2026-12-12 实测）
 
 // 取服务端调用中枢的令牌：依次取管理/引导/存储三类环境变量
 function serviceToken(): string | undefined {

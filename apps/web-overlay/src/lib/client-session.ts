@@ -47,7 +47,7 @@ export function probeClientSession(): Promise<ClientSessionProbe> {
   const run = async (): Promise<ClientSessionProbe> => {
     let res: Response
     try {
-      res = await fetch(SESSION_ENDPOINT, { cache: 'no-store' })
+      res = await fetch(SESSION_ENDPOINT, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
     } catch {
       return { kind: 'network' }
     }

@@ -624,11 +624,12 @@ export function buildPaletteNavItems(groups: PaletteNavGroups): PaletteNavEntry[
 
 /**
  * 回车默认目标下标（纯函数，可单测）：有高亮时就是高亮行；无高亮时取
- * 第一条「结果」行——建议行是用来采纳改词的，操作行（长辈模式/主题/
+ * 第一条站内「结果」行——建议行是用来采纳改词的，操作行（长辈模式/主题/
  * 密度/添加站点）是改状态的动作且靠模糊匹配命中、排在站点结果之前，
- * 两者都不能当默认回车目标（2026-12-12 手机端实测：搜「AI」无高亮
- * 回车直接误开长辈模式）。只有建议/操作行时返回 -1，调用方回车进
- * 搜索结果页，不执行任何操作。
+ * 站点/收藏/快捷链接行点击即跳外站，三类都不能当默认回车目标
+ * （2026-12-12 手机端实测：搜「AI」无高亮回车先误开长辈模式，排除
+ * 操作行后又直接跳外站首个结果）。无合格行时返回 -1，调用方回车进
+ * 搜索结果页，与结果未就绪时的早按兜底统一。
  * @param navItems 键盘可导航项（buildPaletteNavItems 的顺序）
  * @param activeIndex 当前高亮下标，-1 表示无高亮
  * @returns 目标下标；-1 表示无合格目标
@@ -638,5 +639,12 @@ export function resolvePaletteEnterTarget(
   activeIndex: number,
 ): number {
   if (activeIndex >= 0) return activeIndex
-  return navItems.findIndex((item) => item.kind !== 'suggestion' && item.kind !== 'action')
+  return navItems.findIndex(
+    (item) =>
+      item.kind !== 'suggestion' &&
+      item.kind !== 'action' &&
+      item.kind !== 'site' &&
+      item.kind !== 'favorite' &&
+      item.kind !== 'quicklink',
+  )
 }

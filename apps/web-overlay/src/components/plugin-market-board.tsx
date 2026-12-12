@@ -198,6 +198,9 @@ export function PluginMarketBoard({
   // 服务端给了数据就不进骨架屏（SSR 直出卡片）；没给才 loading
   const [loading, setLoading] = useState(initialItems === null)
   const [loadingMore, setLoadingMore] = useState(false)
+  // 本地可见数：SSR 全量直出保 SEO 内链，手机端先露 24 张、点加载更多再展开
+  // （2026-12-12 实测 77 个一页全出无分页）。筛选变化时在 load 入口重置。
+  const [visibleCount, setVisibleCount] = useState(24)
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [kind, setKind] = useState('')
   const [sort, setSort] = useState<MarketplaceSort>(DEFAULT_MARKETPLACE_SORT)
@@ -355,7 +358,7 @@ export function PluginMarketBoard({
       if (!silent) {
         if (append) setLoadingMore(true)
         else setLoading(true)
-        if (!append) setNotice(null)
+        if (!append) { setNotice(null); setVisibleCount(24) }
       }
       let failed = false
       // 取数降级时记失败并提示；静默同步不弹提示
@@ -708,10 +711,9 @@ export function PluginMarketBoard({
             onChange={(e) => setKind(e.target.value)}
           >
             <option value="">全部类型</option>
-            {/* P2-13：site-pack 不进筛选器——种子为 0（2026-11-15 已卸载 34 个），
-                选「网站包」永远是空列表，是死入口。类型本身保留在契约与
-                KIND_LABELS 里（地址栏 ?kind=site-pack 仍可解析、可清除），
-                本批只做隐藏，不补内容。 */}
+            {/* P2-13 曾因种子为 0 隐藏 site-pack；2026-12-12 手机端实测线上
+                已有大量网站包却无此筛选项，加回（空列表有既有空态承接）。 */}
+            <option value="site-pack">网站包</option>
             <option value="workspace-preset">工作台预设</option>
             <option value="theme">主题</option>
             <option value="search-pack">搜索引擎包</option>
@@ -803,9 +805,9 @@ export function PluginMarketBoard({
             ) : null}
             {starredOnly ? <input type="hidden" name="starred" value="1" readOnly aria-hidden="true" /> : null}
           </form>
-          {list.total > 0 && !loading && !list.loadFailed && (
+          {list.total > 0 && !list.loadFailed && (
             <span className="text-xs text-muted-foreground ml-auto" role="status" aria-live="polite">
-              共 {list.total} 个插件
+              {loading ? '搜索中…' : `共 ${list.total} 个插件`}
             </span>
           )}
         </div>
@@ -963,7 +965,7 @@ export function PluginMarketBoard({
         )}
 
         {/* 列表 */}
-        {loading ? (
+        {loading && list.items.length === 0 ? (
           <div aria-live="polite" aria-label="正在加载插件市场" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
               <div key={i} className="rounded-2xl border border-border/70 bg-card/50 p-5 animate-pulse space-y-3">
@@ -1077,7 +1079,7 @@ export function PluginMarketBoard({
             )}
           </>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4">
+          <div aria-busy={loading} className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4 ${loading ? 'opacity-60' : ''}`}>
             {(() => {
               const featuredIds =
                 !hasFilter && featured.length > 0
@@ -1086,29 +1088,35 @@ export function PluginMarketBoard({
               const gridItems = featuredIds
                 ? list.items.filter((p) => !featuredIds.has(p.id))
                 : list.items
-              return (gridItems.length > 0 ? gridItems : list.items).map((p) => (
-                <PluginCard
-                  key={p.id}
-                  plugin={p}
-                  identity={identity}
-                  onStatusChange={patchItem}
-                  onOpenInstallModal={handleOpenInstallModal}
-                />
+              const shown = gridItems.length > 0 ? gridItems : list.items
+              return shown.map((p, idx) => (
+                <div key={p.id} className={idx >= visibleCount ? 'hidden' : undefined}>
+                  <PluginCard
+                    plugin={p}
+                    identity={identity}
+                    onStatusChange={patchItem}
+                    onOpenInstallModal={handleOpenInstallModal}
+                  />
+                </div>
               ))
             })()}
           </div>
         )}
 
-        {!list.loadFailed && list.items.length < list.total && (
+        {!list.loadFailed && (visibleCount < list.items.length || list.items.length < list.total) && (
           <div className="text-center">
             <Button
               variant="outline"
               disabled={loadingMore}
-              onClick={() => void load(list.items.length, true)}
+              onClick={() => {
+                // 先展开本地已加载的，本地耗尽再走服务端追加取数
+                if (visibleCount < list.items.length) setVisibleCount((v) => v + 24)
+                else { setVisibleCount((v) => v + 24); void load(list.items.length, true) }
+              }}
               className="gap-1.5"
             >
               {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
-              加载更多（{list.items.length}/{list.total}）
+              加载更多（{Math.min(visibleCount, list.items.length)}/{list.total}）
             </Button>
           </div>
         )}

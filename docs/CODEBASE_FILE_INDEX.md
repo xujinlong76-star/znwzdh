@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T14:51:09.157Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T15:12:07.600Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -485,7 +485,7 @@
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/healing-proposals.test.ts` | 684 |
-| `apps/api/test/health-audit-api.test.ts` | 242 |
+| `apps/api/test/health-audit-api.test.ts` | 243 |
 | `apps/api/test/health-corporate-redirect.test.ts` | 119 |
 | `apps/api/test/health-coverage-patrol.test.ts` | 227 |
 | `apps/api/test/health-empty-db.test.ts` | 87 |
@@ -2498,7 +2498,7 @@
 | `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
 | `apps/web-overlay/src/components/video-confusion-radar.tsx` | 108 |
-| `apps/web-overlay/src/components/video-content.tsx` | 1748 |
+| `apps/web-overlay/src/components/video-content.tsx` | 1749 |
 | `apps/web-overlay/src/components/video-embed-facade.tsx` | 103 |
 | `apps/web-overlay/src/components/video-flashcard-deck.tsx` | 173 |
 | `apps/web-overlay/src/components/video-karaoke-subtitles.tsx` | 136 |
@@ -2627,7 +2627,7 @@
 | `apps/web-overlay/src/lib/drama-unified.ts` | 332 |
 | `apps/web-overlay/src/lib/drama-watch-migration.ts` | 87 |
 | `apps/web-overlay/src/lib/drama-watch-stats.ts` | 115 |
-| `apps/web-overlay/src/lib/dynamic-tool-synthesizer.ts` | 596 |
+| `apps/web-overlay/src/lib/dynamic-tool-synthesizer.ts` | 598 |
 | `apps/web-overlay/src/lib/elder-mode.ts` | 169 |
 | `apps/web-overlay/src/lib/empty-states.ts` | 207 |
 | `apps/web-overlay/src/lib/enrich-review.ts` | 283 |
@@ -2873,7 +2873,7 @@
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
 | `apps/web-overlay/src/lib/safe-callback.ts` | 34 |
-| `apps/web-overlay/src/lib/safe-url.ts` | 218 |
+| `apps/web-overlay/src/lib/safe-url.ts` | 219 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
 | `apps/web-overlay/src/lib/scene-usage.ts` | 109 |
@@ -3022,7 +3022,7 @@
 | `apps/web-overlay/src/lib/video-seo.ts` | 752 |
 | `apps/web-overlay/src/lib/video-slide-detector.ts` | 178 |
 | `apps/web-overlay/src/lib/video-spaced-repetition.ts` | 125 |
-| `apps/web-overlay/src/lib/video-subcategory-router.ts` | 438 |
+| `apps/web-overlay/src/lib/video-subcategory-router.ts` | 439 |
 | `apps/web-overlay/src/lib/video-task-queue.ts` | 607 |
 | `apps/web-overlay/src/lib/video-telestrator.ts` | 211 |
 | `apps/web-overlay/src/lib/video-transcript-sync.ts` | 384 |
@@ -3039,7 +3039,7 @@
 | `apps/web-overlay/src/lib/watchlist.ts` | 400 |
 | `apps/web-overlay/src/lib/wayback-resolver.ts` | 150 |
 | `apps/web-overlay/src/lib/web-vitals-metrics.ts` | 69 |
-| `apps/web-overlay/src/lib/webhook-notifier.ts` | 193 |
+| `apps/web-overlay/src/lib/webhook-notifier.ts` | 194 |
 | `apps/web-overlay/src/lib/webhook-signature.ts` | 128 |
 | `apps/web-overlay/src/lib/webmcp-bridge.ts` | 281 |
 | `apps/web-overlay/src/lib/workspace-persist.ts` | 123 |
@@ -4574,7 +4574,7 @@
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
 | `packages/core/src/diy-layout/sanitize.ts` | 220 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
-| `packages/core/src/dynamic-tool-synthesizer.ts` | 590 |
+| `packages/core/src/dynamic-tool-synthesizer.ts` | 592 |
 | `packages/core/src/ecosystem.ts` | 288 |
 | `packages/core/src/facets.ts` | 413 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
@@ -4868,7 +4868,7 @@
 | `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
 | `packages/store/src/repository/plugins-trending.ts` | 27 |
-| `packages/store/src/repository/plugins.ts` | 3162 |
+| `packages/store/src/repository/plugins.ts` | 3167 |
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |

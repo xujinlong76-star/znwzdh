@@ -280,7 +280,9 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
         } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
         }
-        const response = await fetchImpl(currentUrl, requestInit);
+        // 动态工具按设计请求用户配置的公开 API；每一跳都已过 isSafeUrl
+        // （协议白名单 + 私网/环回/云元数据拦截）与可选 validateUrl。
+        const response = await fetchImpl(currentUrl, requestInit); // codeql[js/request-forgery]
         if (!REDIRECT_STATUS.has(response.status)) {
           res = response;
           break;

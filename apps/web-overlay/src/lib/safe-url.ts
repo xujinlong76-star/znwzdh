@@ -83,8 +83,7 @@ export function safeWindowOpen(value?: string | null): Window | null {
   const target = safeHref(value, '')
   if (!target) return null
   // target 已过 safeHref：仅 http(s) 无 userinfo 或站内路径，伪协议已降级。
-  // codeql[js/client-side-unvalidated-url-redirection]
-  return window.open(target, '_blank', 'noopener,noreferrer')
+  return window.open(target, '_blank', 'noopener,noreferrer') // codeql[js/client-side-unvalidated-url-redirection]
 }
 
 /**

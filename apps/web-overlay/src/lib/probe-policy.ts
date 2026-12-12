@@ -189,8 +189,8 @@ function shutdownTextOf(html: string): { title: string; text: string } {
   const h1Match = html.match(/<h1[^>]{0,200}>([\s\S]{0,2000}?)<\/h1\s*>/i);
   const strip = (s: string) =>
     s
-      .replace(/<script[\s\S]{0,200000}?<\/script\s*>/gi, " ")
-      .replace(/<style[\s\S]{0,200000}?<\/style\s*>/gi, " ")
+      .replace(/<script[\s\S]{0,200000}?<\/script(?:\s[^>]*)?>/gi, " ")
+      .replace(/<style[\s\S]{0,200000}?<\/style(?:\s[^>]*)?>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
       .trim()

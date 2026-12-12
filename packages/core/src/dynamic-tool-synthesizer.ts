@@ -276,8 +276,7 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
         }
         // 动态工具按设计请求用户配置的公开 API；每一跳都已过 isSafeUrl
         // （协议白名单 + 私网/环回/云元数据拦截）与可选 validateUrl。
-        // codeql[js/request-forgery]
-        const response = await fetchImpl(currentUrl, requestInit);
+        const response = await fetchImpl(currentUrl, requestInit); // codeql[js/request-forgery]
         if (!REDIRECT_STATUS.has(response.status)) {
           res = response;
           break;

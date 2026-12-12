@@ -118,7 +118,11 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
 }
 
 function SourceColumn({ source }: { source: HubHotlistSource }) {
-  const clock = formatClock(source.fetchedAt)
+  // 超过一天的旧缓存 title 带完整日期，只给 HH:mm 会被误读成今天的时间
+  const clock =
+    source.fetchedAt && Date.now() - source.fetchedAt >= 24 * 60 * 60_000
+      ? formatFullTimestamp(source.fetchedAt)
+      : formatClock(source.fetchedAt)
   // 副行文案是本站抓取时刻的相对时间（非平台更新时间）；首帧由 SSR 算出，
   // 客户端小岛每 60 秒按同一 fetchedAt 重算，不发请求。
   const subline = formatHotlistSubline(source.status, source.fetchedAt)

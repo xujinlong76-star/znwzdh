@@ -103,7 +103,7 @@ async function loadCategoryIndexData() {
   // 与首页目录带同一缓存档位，并由中枢写操作通过 HUB_CACHE_TAG 失效。
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return Promise.all([loadCategories(3600), loadActiveCategoryCounts(60)])
+  return Promise.all([loadCategories(300), loadActiveCategoryCounts(60)])
 }
 
 export default async function CategoryIndexPage() {

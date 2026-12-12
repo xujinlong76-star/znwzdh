@@ -172,8 +172,11 @@ describe('homeMetaDescription 双口径显式化', () => {
     expect(d).toContain('4824')
     // W295 边界修正：钉语义要素不钉整句——「在架活跃」是口径核心（状态限定），
     // 换措辞不假红、丢「活跃」限定必红（参照 src 模板定版「sites 表在架活跃口径」）
-    expect(d).toContain('在架活跃口径')
-    expect(d).toContain('目录导航口径')
+    // 对外文案人话化：不露表名/内部口径词，语义要素保留
+    expect(d).toContain('当前在架')
+    expect(d).toContain('首页目录')
+    expect(d).not.toContain('sites 表')
+    expect(d).not.toContain('口径')
     expect(d).toContain('18 个大类')
   })
   it('任一口径 <=0 时退回原文案，绝不编数字', () => {

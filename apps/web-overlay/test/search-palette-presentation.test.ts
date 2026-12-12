@@ -268,6 +268,26 @@ describe('SearchPaletteInputBar', () => {
     expect(html).toContain('找到 2 个站点')
   })
 
+  it('计数与列出行数对账：专题/快捷/工具/插件计入「另有」', () => {
+    const c = withC({
+      query: 'git',
+      isFocused: true,
+      showResults: true,
+      displayHits: hits,
+      matchedCollections: [{ id: 'c1' }, { id: 'c2' }] as never,
+      ...navFor([
+        { id: 'site-github', kind: 'site' },
+        { id: 'site-gitlab', kind: 'site' },
+        { id: 'quick-1', kind: 'quicklink' },
+        { id: 'tool-1', kind: 'tool' },
+        { id: 'plugin-1', kind: 'plugin' },
+      ]),
+    })
+    const html = render(createElement(SearchPaletteInputBar, { c }))
+    // 2 站点 + 另有 5 项（2 专题 + 快捷/工具/插件各 1）= 列出 7 行
+    expect(html).toContain('找到 2 个站点，另有 5 项')
+  })
+
   it('AI 模式描边与占位语，读屏播报检索中/降级/无结果', () => {
     const aiHtml = render(
       createElement(SearchPaletteInputBar, {

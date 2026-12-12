@@ -5,7 +5,7 @@
  * 与顶部子导航互补——这里按「内容 / 扩展 / 偏好 / 数据」说明每组能做什么。
  *
  * 栅格重构（V5）：
- * 1. 4 组 13 张卡片：U-62a 起内容组 4 项（含追剧清单），其余三组各 3 项，
+ * 1. 分组与卡片数以 GROUPS 实算为准（徽章同源），不写死数字，
  *    接受不对称，不再强求 12 张对称矩阵；
  * 2. 补齐「智能书签导入 (/import)」与「快捷键与命令面板 (/me/settings#shortcuts)」；
  * 3. 注入实时遥测胶囊徽章（Live Telemetry Badges），直观展示当前状态与容量。
@@ -357,7 +357,7 @@ export function EntryGroups({
         <div className="flex items-center gap-2">
           <h2 className="text-base font-semibold tracking-tight">全部入口</h2>
           <span className="rounded-full border border-border/60 bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
-            4 组 13 个功能域
+            {`${GROUPS.length} 组 ${GROUPS.reduce((n, g) => n + g.items.length, 0)} 个功能域`}
           </span>
         </div>
         <span className="text-[11px] text-muted-foreground">点击直达各管理分区</span>

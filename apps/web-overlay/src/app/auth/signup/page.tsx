@@ -19,6 +19,7 @@ import {
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { describeSignupFailure } from '@/lib/auth-error-message'
 import { validateSignUpForm } from '@/lib/auth-form-validation'
 
 /**
@@ -87,10 +88,11 @@ function SignUpInner() {
         return
       }
       setIsLoading(false)
-      setErrorMessage(data?.error ?? '注册失败，请稍后重试')
+      // 中枢包络的 error/code 是机器码（如 BAD_REQUEST），必须翻译成人话再展示
+      setErrorMessage(describeSignupFailure(data, res.status))
     } catch {
       setIsLoading(false)
-      setErrorMessage('网络异常，请检查服务是否可用')
+      setErrorMessage('网络连接不稳定，请稍后重试。')
     }
   }
 

@@ -16,6 +16,7 @@ import {
   pricingDisplay,
   pricingDisplayOfFacets,
   rankDisplay,
+  trendDisplay,
   type SiteDecision,
 } from '../src/lib/site-decision'
 
@@ -141,6 +142,24 @@ describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => 
     expect(byQ.get('示例站收费吗？')).toContain('免费增值')
     expect(byQ.get('示例站现在能打开吗？')).toContain('200')
     expect(byQ.get('示例站有多少人用？')).toContain('58')
+  })
+
+  it('最新成功 + 历史可达率低：不报「持续不可达」，与当前状态不矛盾', () => {
+    const d: SiteDecision = {
+      ...fullDecision,
+      health: { ok: true, httpStatus: 200, latencyMs: 2400, lastCheckedAt: 1, checks: 13, okRate: 0.15, trend: 'down' },
+    }
+    expect(trendDisplay(d.health)).toContain('历史可达率低')
+    expect(trendDisplay(d.health)).not.toContain('持续不可达')
+    const answer = buildDecisionFaq(d, { title: '示例站' })[1]!.a
+    expect(answer).toContain('可正常打开')
+    expect(answer).not.toContain('持续不可达')
+  })
+
+  it('最新失败 + 历史稳定：不报「稳定可达」', () => {
+    const health = { ok: false, httpStatus: 503, latencyMs: null, lastCheckedAt: 1, checks: 20, okRate: 0.95, trend: 'stable' as const }
+    expect(trendDisplay(health)).toContain('此前稳定可达')
+    expect(trendDisplay({ ...health, trend: 'down' as const, okRate: 0.1 })).toContain('持续不可达')
   })
 
   it('无数据：答案明说暂无信息，不出现编造数字', () => {

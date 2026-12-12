@@ -80,7 +80,19 @@ export function SiteDecisionKit({
   const cspNonce = useCspNonce()
   const pricing = pricingDisplay(decision?.pricing ?? null)
   const rank = rankDisplay(decision?.categoryRank ?? null)
-  const healthState = siteHealthState(site.health)
+  // 健康格与趋势/FAQ 必须同一份最新数据：decision.health 是最新巡检，
+  // site.health 可能停在旧缓存时点，两者并排会自相矛盾。审计字段保留。
+  const healthState = siteHealthState(
+    decision
+      ? {
+          ...site.health,
+          ok: decision.health.ok ?? undefined,
+          httpStatus: decision.health.httpStatus,
+          latencyMs: decision.health.latencyMs,
+          lastCheckedAt: decision.health.lastCheckedAt,
+        }
+      : site.health,
+  )
   const trend = decision ? trendDisplay(decision.health) : null
   const suitability = buildSuitabilityLine({
     tags: site.tags ?? [],

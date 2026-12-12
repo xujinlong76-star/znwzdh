@@ -357,6 +357,21 @@ const nextConfig = {
       { source: "/register", destination: "/auth/signup", permanent: true },
       { source: "/signup", destination: "/auth/signup", permanent: true },
       { source: "/forgot-password", destination: "/auth/forgot-password", permanent: true },
+      {
+        // 用户中心旧路径别名：收藏/偏好的权威路由是 /favorites、/preferences
+        // （src/config/userCenterNav.ts 单一数据源），/me/favorites、
+        // /me/preferences 从未建页，直达在旧部署上回纯文本 500
+        // （2026-12-12 手机端复测）。配置层永久跳转到权威路由，
+        // 与底栏/用户中心导航口径一致；渲染前执行，不受流式竞态影响。
+        source: "/me/favorites",
+        destination: "/favorites",
+        permanent: true,
+      },
+      {
+        source: "/me/preferences",
+        destination: "/preferences",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

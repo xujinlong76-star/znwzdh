@@ -1,5 +1,5 @@
 import { getFileContent, commitFile, readStorageFresh, getStorageVersion } from '@/lib/github'
-import { appendReplacementHistory } from './video-library-store'
+import { appendReplacementHistory, markReplacementRolledBack, readReplacementHistory } from './video-library-store'
 import {
   isVideoShrinkBlock,
   isVersionConflict as isWriteVersionConflict,
@@ -533,6 +533,8 @@ export interface HarvestRunOptions {
 
 /** 冲突重试上限：每次重试都会重新读库、重新计算，代价是又一轮搜索请求。 */
 const HARVEST_CONFLICT_RETRIES = 3
+/** 降级原因清单上限：随候选量无界增长会膨胀任务快照与响应。 */
+const DEGRADED_KEYWORDS_LIMIT = 200
 
 /**
  * 替换判定（纯函数，2026-12-12 浏览器实测修复）：
@@ -671,6 +673,8 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
   const data = (freshData ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
   const categories = data.navigationItems || []
   const replacementHistory: VideoReplacementRecord[] = data.replacementHistory || []
+  // 防循环窗口与徽标/弹窗/回滚同源：合并独立文件历史（内联只保留最近 100 条）
+  const mergedReplacementHistory = (await readReplacementHistory().catch(() => replacementHistory)) as VideoReplacementRecord[]
 
   // 收集历史已存在的视频（用于全局去重）。
   // 键必须是 `platform:externalId`：只比 bvid/videoId 会让不同平台的同名 ID 互相判重。
@@ -913,7 +917,7 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
 
         // 替换判定：正收益 + 防抖 + 防循环（shouldReplaceForHarvest）。
         // 本轮已换出的也计入防循环集合，防同一轮内 A→B→A。
-        const replacedOutKeys = recentlyReplacedOutKeys([...newReplacements, ...replacementHistory])
+        const replacedOutKeys = recentlyReplacedOutKeys([...newReplacements, ...mergedReplacementHistory])
         if (shouldReplaceForHarvest(candidateScore, worstScore, candidateKey, replacedOutKeys)) {
           const replacedOldItem = { ...worst.item }
 
@@ -1017,7 +1021,7 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
     additions,
     replacements: newReplacements,
     categorySummaries,
-    degradedKeywords
+    degradedKeywords: degradedKeywords.slice(0, DEGRADED_KEYWORDS_LIMIT)
   }
 }
 
@@ -1035,7 +1039,8 @@ export async function rollbackReplacement(
     getStorageVersion(VIDEOS_FILE_PATH),
   ])
   const data = (freshRollback ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
-  const record = data.replacementHistory?.find(r => r.id === recordId)
+  const mergedHistory = (await readReplacementHistory().catch(() => data.replacementHistory || [])) as VideoReplacementRecord[]
+  const record = mergedHistory.find(r => r.id === recordId)
 
   if (!record) {
     throw new Error('未找到该替换记录')
@@ -1072,6 +1077,8 @@ export async function rollbackReplacement(
   }
 
   record.rolledBack = true
+  const inlineRecord = data.replacementHistory?.find(r => r.id === recordId)
+  if (inlineRecord) inlineRecord.rolledBack = true
 
   await commitFile(
     VIDEOS_FILE_PATH,
@@ -1081,6 +1088,9 @@ export async function rollbackReplacement(
     3,
     rollbackVersion ?? undefined
   )
+  await markReplacementRolledBack(recordId, { token: accessToken }).catch((err) => {
+    console.warn('[video-harvester] 独立历史文件回滚标记失败（视频已还原）:', err)
+  })
 
   return { success: true, message: `已成功还原视频 "${restoredItem.title}" 并已自动设为防替换锁定` }
 }

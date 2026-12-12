@@ -124,7 +124,7 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
                 toast({ title: 'IndexNow 未推送', description: message, variant: 'destructive' })
                 return
             }
-            const message = `已向搜索引擎主动提交 ${resData.indexNowSubmitted} 个可索引落地页。`
+            const message = `已向搜索引擎主动提交 ${resData.indexNowSubmitted} 个可索引落地页。${resData.indexNowTruncated ? `IndexNow 单次上限 500 条，本次共 ${resData.indexNowTotal} 条，其余未推送。` : ''}`
             setSeoResult(message)
             toast({
                 title: 'IndexNow 已提交',

@@ -176,7 +176,7 @@ export function SubmissionFeedbackView() {
                         onClick={() => {
                           // approved 即已上架收录（审核通过返回 siteId），出站上报；
                           // pending/rejected 尚无收录 id，不编造（F-N5-4）
-                          if (item.status === 'approved' && item.siteId) {
+                          if (item.status === 'approved' && item.siteId && safeHref(item.url, '')) {
                             recordOfflineVisit({ id: item.siteId, title: item.title || item.url, href: item.url })
                             reportClick(item.siteId, getIdentity())
                           }

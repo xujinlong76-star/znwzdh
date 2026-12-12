@@ -55,7 +55,7 @@ const jobsCursorFallbackKey = randomBytes(32);
 function jobsCursorKey(ctx: AppContext): Buffer {
   const material =
     ctx.config.identitySecret || ctx.config.bootstrapToken || ctx.config.adminToken || "";
-  return material ? createHash("sha256").update(material).digest() : jobsCursorFallbackKey;
+  return material ? createHash("sha256").update(`navhub:jobs-cursor:v1:${material}`).digest() : jobsCursorFallbackKey;
 }
 
 function encodeJobsCursor(ctx: AppContext, values: ReadonlyArray<string | number | null>): string {
@@ -505,16 +505,31 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     // 包在流生命周期内下架后，永久缓存会让同一连接继续收到其事件
     // （存在性/状态泄漏）；45s 后重判，下架最多延迟一个 TTL 生效。
     const AUDIT_VISIBILITY_TTL_MS = 45_000;
+    const AUDIT_VISIBILITY_CACHE_MAX = 512;
     const auditVisibility = new Map<string, { promise: Promise<boolean>; expiresAt: number }>();
     const auditEventVisible = (jobId: string): Promise<boolean> => {
       const now = Date.now();
       const cached = auditVisibility.get(jobId);
       if (cached && cached.expiresAt > now) return cached.promise;
+      if (cached) auditVisibility.delete(jobId);
+      // 淘汰过期项并给长连接缓存封顶，避免 jobId 无界累积
+      for (const [key, entry] of auditVisibility) {
+        if (entry.expiresAt <= now) auditVisibility.delete(key);
+      }
+      while (auditVisibility.size >= AUDIT_VISIBILITY_CACHE_MAX) {
+        const oldest = auditVisibility.keys().next().value;
+        if (oldest === undefined) break;
+        auditVisibility.delete(oldest);
+      }
       const promise = (async () => {
         const job = await ctx.repo.getJob(jobId);
         return job ? pluginAuditJobVisible(ctx, req, job) : false;
       })();
       auditVisibility.set(jobId, { promise, expiresAt: now + AUDIT_VISIBILITY_TTL_MS });
+      // 拒绝不缓存：下个事件重试判定，也不留未处理拒绝
+      promise.catch(() => {
+        auditVisibility.delete(jobId);
+      });
       return promise;
     };
 
@@ -528,9 +543,13 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
         }
       };
       if (payload.kind === PLUGIN_AUDIT_KIND) {
-        void auditEventVisible(payload.jobId).then((visible) => {
-          if (visible && !cleaned) write();
-        });
+        void auditEventVisible(payload.jobId)
+          .then((visible) => {
+            if (visible && !cleaned) write();
+          })
+          .catch(() => {
+            // 可见性判定失败按不可见处理，不下发、不让流崩掉
+          });
         return;
       }
       write();

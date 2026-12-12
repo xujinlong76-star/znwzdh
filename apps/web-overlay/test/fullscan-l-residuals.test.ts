@@ -1330,27 +1330,66 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           ? stripComments(rawText, f.endsWith('.tsx'))
           : rawText
         const rel = f.slice(root.length + 1)
-        // 括号配对预计算（单遍栈，与原逐 [ 前向扫描同口径：字符串内括号
-        // 不计数、失衡 [ 无配对即跳过）——原写法每个 [ 都重扫到配对 ]，
-        // 嵌套括号文件上是平方级（第 36 轮性能修复，命中口径不变）
-        const bracketMatch = new Map<number, number>()
-        {
-          const stack: number[] = []
-          let ss: '' | "'" | '"' | '`' = ''
-          for (let bi = 0; bi < text.length; bi++) {
+        // 括号配对：从每个 [ 本地扫描并缓存嵌套配对。不能从文件头做
+        // 全局引号状态预计算——JSX 文本撇号/正则内引号会把后续代码吞进
+        // “字符串”造成漏检（第 38 轮 fresh review 实证）。本地扫描的
+        // 引号状态只在该括号表达式内成立；缓存使总成本保持线性级。
+        const bracketMatchCache = new Map<number, number>()
+        const findBracketMatch = (startIdx: number): number | undefined => {
+          const cached = bracketMatchCache.get(startIdx)
+          if (cached !== undefined) return cached
+          const stack: number[] = [startIdx]
+          let state: 'code' | 'sq' | 'dq' | 'tpl' | 'regex' | 'regexClass' = 'code'
+          const tplBraceDepths: number[] = []
+          let braceDepth = 0
+          let sig = '['
+          for (let bi = startIdx + 1; bi < text.length; bi++) {
             const bc = text[bi]!
-            if (ss) {
+            if (state === 'sq' || state === 'dq') {
               if (bc === '\\') bi++
-              else if (bc === ss) ss = ''
+              else if (bc === (state === 'sq' ? "'" : '"') || bc === '\n') state = 'code'
               continue
             }
-            if (bc === "'" || bc === '"' || bc === '`') { ss = bc; continue }
-            if (bc === '[') stack.push(bi)
+            if (state === 'tpl') {
+              if (bc === '\\') bi++
+              else if (bc === '`') state = 'code'
+              else if (bc === '$' && text[bi + 1] === '{') {
+                braceDepth++
+                tplBraceDepths.push(braceDepth)
+                state = 'code'
+                sig = '{'
+                bi++
+              }
+              continue
+            }
+            if (state === 'regex' || state === 'regexClass') {
+              if (bc === '\\') bi++
+              else if (state === 'regex' && bc === '[') state = 'regexClass'
+              else if (state === 'regexClass' && bc === ']') state = 'regex'
+              else if (state === 'regex' && (bc === '/' || bc === '\n')) { state = 'code'; sig = '/' }
+              continue
+            }
+            if (bc === "'") { state = 'sq'; continue }
+            if (bc === '"') { state = 'dq'; continue }
+            if (bc === '`') { state = 'tpl'; continue }
+            if (bc === '/' && '(,=:!&|?{};+-*%^~<>['.includes(sig)) { state = 'regex'; continue }
+            if (bc === '{') braceDepth++
+            else if (bc === '}') {
+              if (tplBraceDepths[tplBraceDepths.length - 1] === braceDepth) {
+                tplBraceDepths.pop()
+                state = 'tpl'
+              }
+              braceDepth--
+            } else if (bc === '[') stack.push(bi)
             else if (bc === ']') {
               const open = stack.pop()
-              if (open !== undefined) bracketMatch.set(open, bi)
+              if (open === undefined) return undefined
+              bracketMatchCache.set(open, bi)
+              if (stack.length === 0) return bi
             }
+            if (!isWsFast(bc)) sig = bc
           }
+          return undefined
         }
         // 外层状态机跳过字符串/正则/JSX 文本内容（正则内 [ 不触发扫描，失衡不关守卫）；
         // 括号配平找每个 [ 的配对 ]（跳过字符串内 ]），其后跳空白找赋值算子
@@ -1558,7 +1597,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           }
           updSig2(ch0)
           if (ch0 !== '[') continue
-          const j = bracketMatch.get(i)
+          const j = findBracketMatch(i)
           if (j === undefined) continue // 失衡只跳过该 [，不放弃整文件
           // key 延迟到命中候选确认后才物化（大数组字面量上逐 [ 切片是平方级）
           // 算子：跳过任意空白（注释已被剥为空格）后无界匹配

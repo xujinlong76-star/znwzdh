@@ -159,6 +159,8 @@ export async function POST(request: Request) {
     // 可选：如果配置了 IndexNow Key，则主动向 Bing / Yandex / IndexNow 推送最新视频落地页
     let indexNowSubmitted = 0
     let indexNowError: string | undefined
+    let indexNowTruncated = false
+    let indexNowTotal = 0
     const indexNowKey = body?.indexNowKey || process.env.NAVHUB_INDEXNOW_KEY || process.env.INDEXNOW_KEY
     const siteOrigin = configuredSiteOrigin()
     if (!siteOrigin) {
@@ -183,6 +185,8 @@ export async function POST(request: Request) {
         })
         indexNowSubmitted = pingResult.submitted
         indexNowError = pingResult.error
+        indexNowTruncated = pingResult.truncated === true
+        indexNowTotal = pingResult.totalUrls ?? 0
       } catch (err) {
         // 推送失败不影响主流程，但必须可见：此前纯空 catch，「推送失败」与
         // 「没配 Key 所以没推」在响应里长得一模一样
@@ -195,6 +199,8 @@ export async function POST(request: Request) {
       ok: true,
       enrichedCount: outcome.result.enrichedCount,
       indexNowSubmitted,
+      indexNowTruncated,
+      indexNowTotal,
       // undefined = 正常；有值 = 未配置 Key 或推送异常，调用方据此区分「没推」与「推了失败」
       indexNowError,
       indexedAt: nowIso,

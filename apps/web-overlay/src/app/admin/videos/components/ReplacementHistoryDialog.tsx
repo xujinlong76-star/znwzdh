@@ -33,9 +33,11 @@ export function ReplacementHistoryDialog({
   const [history, setHistory] = useState<VideoReplacementRecord[]>([])
   const [loading, setLoading] = useState(false)
   const [rollingBackId, setRollingBackId] = useState<string | null>(null)
+  const [visibleCount, setVisibleCount] = useState(50)
 
   useEffect(() => {
     if (open) {
+      setVisibleCount(50)
       fetchHistory()
     }
   }, [open])
@@ -130,7 +132,7 @@ export function ReplacementHistoryDialog({
               暂无视频替换记录（当开启自动采集并在容量满或视频过时后触发替换时会记录于此）
             </div>
           ) : (
-            history.map((record) => (
+            history.slice(0, visibleCount).map((record) => (
               <div
                 key={record.id}
                 className="p-3.5 rounded-lg border bg-card text-card-foreground shadow-xs text-xs space-y-2.5"
@@ -204,6 +206,15 @@ export function ReplacementHistoryDialog({
                 </div>
               </div>
             ))
+          )}
+          {history.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((v) => v + 50)}
+              className="w-full py-2 text-xs text-primary hover:underline cursor-pointer"
+            >
+              展开更多（已显示 {Math.min(visibleCount, history.length)} / {history.length} 条）
+            </button>
           )}
         </div>
       </DialogContent>

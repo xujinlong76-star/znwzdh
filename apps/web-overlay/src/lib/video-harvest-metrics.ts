@@ -36,6 +36,8 @@ export interface VideoHarvestRuntimeMetrics {
   lastHarvestAt: number | null
   lastSweepAt: number | null
   lastError: string | null
+  harvestLastError: string | null
+  sweepLastError: string | null
 }
 
 const metrics: VideoHarvestRuntimeMetrics = {
@@ -44,6 +46,8 @@ const metrics: VideoHarvestRuntimeMetrics = {
   lastHarvestAt: null,
   lastSweepAt: null,
   lastError: null,
+  harvestLastError: null,
+  sweepLastError: null,
 }
 
 /**
@@ -62,9 +66,11 @@ export function recordHarvestRun(result: {
   metrics.lastHarvestAt = Date.now()
   if (!result.ok) {
     metrics.harvest.failed++
-    metrics.lastError = result.error ?? 'unknown'
+    metrics.harvestLastError = result.error ?? 'unknown'
+    metrics.lastError = metrics.harvestLastError
     return
   }
+  metrics.harvestLastError = null
   metrics.harvest.added += result.added ?? 0
   metrics.harvest.replaced += result.replaced ?? 0
   metrics.harvest.degradedKeywords += result.degradedKeywords ?? 0
@@ -87,9 +93,11 @@ export function recordSweepRun(result: {
   metrics.lastSweepAt = Date.now()
   if (!result.ok) {
     metrics.sweep.failed++
-    metrics.lastError = result.error ?? 'unknown'
+    metrics.sweepLastError = result.error ?? 'unknown'
+    metrics.lastError = metrics.sweepLastError
     return
   }
+  metrics.sweepLastError = null
   metrics.sweep.healthy += result.healthy ?? 0
   metrics.sweep.dead += result.dead ?? 0
   metrics.sweep.unverified += result.unverified ?? 0
@@ -121,6 +129,12 @@ export function mergeVideoMetrics(persisted: Partial<VideoHarvestRuntimeMetrics>
   metrics.sweep.pruned = take(metrics.sweep.pruned, persisted.sweep?.pruned)
   metrics.lastHarvestAt = Math.max(metrics.lastHarvestAt ?? 0, persisted.lastHarvestAt ?? 0) || null
   metrics.lastSweepAt = Math.max(metrics.lastSweepAt ?? 0, persisted.lastSweepAt ?? 0) || null
+  if (!metrics.harvestLastError && typeof persisted.harvestLastError === 'string') {
+    metrics.harvestLastError = persisted.harvestLastError
+  }
+  if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string') {
+    metrics.sweepLastError = persisted.sweepLastError
+  }
   if (!metrics.lastError && typeof persisted.lastError === 'string') {
     metrics.lastError = persisted.lastError
   }
@@ -134,6 +148,8 @@ export function videoMetricsSnapshot(): VideoHarvestRuntimeMetrics {
     lastHarvestAt: metrics.lastHarvestAt,
     lastSweepAt: metrics.lastSweepAt,
     lastError: metrics.lastError,
+    harvestLastError: metrics.harvestLastError,
+    sweepLastError: metrics.sweepLastError,
   }
 }
 
@@ -144,4 +160,6 @@ export function resetVideoMetricsForTest(): void {
   metrics.lastHarvestAt = null
   metrics.lastSweepAt = null
   metrics.lastError = null
+  metrics.harvestLastError = null
+  metrics.sweepLastError = null
 }

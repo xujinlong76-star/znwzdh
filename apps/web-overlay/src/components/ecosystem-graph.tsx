@@ -1434,12 +1434,12 @@ export function EcosystemGraph() {
               className="w-full text-xs h-9 gap-1.5 shadow-xs font-medium"
               onClick={() => {
                 // 动态节点 id=db_<siteId>（见 dynamicNodes 构造）；样本节点无收录 id 不上报（F-N5-2）
-                if (selectedNode.id.startsWith('db_')) {
+                const opened = safeWindowOpen(selectedNode.url)
+                if (opened && selectedNode.id.startsWith('db_')) {
                   const siteId = selectedNode.id.slice(3)
                   recordOfflineVisit({ id: siteId, title: selectedNode.title, href: selectedNode.url })
                   reportClick(siteId, getIdentity())
                 }
-                safeWindowOpen(selectedNode.url)
               }}
             >
               <span>立即直达官方主站</span>

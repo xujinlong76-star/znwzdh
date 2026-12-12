@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -87,6 +87,7 @@ export function HarvestModal({
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [taskStage, setTaskStage] = useState<string | null>(null)
   const [taskError, setTaskError] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   // 打开弹窗时按入口预选分类（「轮换此分类」带分类上下文进来）
   useEffect(() => {
@@ -94,6 +95,10 @@ export function HarvestModal({
       setSelectedCategory(initialCategoryId ?? 'all')
       setTaskError(null)
       setTaskStage(null)
+      setReport(null)
+      setMode('idle')
+    } else {
+      abortRef.current?.abort()
     }
   }, [open, initialCategoryId])
   const [customKeywords, setCustomKeywords] = useState<string>('')
@@ -125,6 +130,9 @@ export function HarvestModal({
   // 压在单个 HTTP 请求上被反向代理截断。dryRun 只预演，否则落盘。
   // 失败原因常驻 taskError 展示（任务快照已落盘，刷新后仍可回读）。
   const handleHarvest = async (dryRun: boolean) => {
+    const controller = new AbortController()
+    abortRef.current?.abort()
+    abortRef.current = controller
     setLoading(true)
     setTaskError(null)
     setTaskStage('正在入队采集任务…')
@@ -141,6 +149,7 @@ export function HarvestModal({
           platforms: selectedPlatforms,
           trigger: 'admin',
         }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
       })
       const enqueued = await parseJson<{ success?: boolean; taskId?: string; queued?: boolean; message?: string; error?: string }>(res)
       if (!res.ok || !enqueued.taskId) {
@@ -150,14 +159,33 @@ export function HarvestModal({
 
       const taskId = enqueued.taskId
       const deadline = Date.now() + 15 * 60 * 1000
+      let pollFailures = 0
       for (;;) {
-        await new Promise((r) => setTimeout(r, 2000))
-        const pollRes = await fetch(`/api/videos/harvest/task?taskId=${encodeURIComponent(taskId)}`)
-        const polled = await parseJson<{ task?: HarvestTaskView; error?: string }>(pollRes)
-        if (!pollRes.ok || !polled.task) {
-          throw new Error(polled.error ?? `任务状态读取失败（HTTP ${pollRes.status}）`)
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, 2000)
+          controller.signal.addEventListener('abort', () => {
+            clearTimeout(timer)
+            reject(new DOMException('Aborted', 'AbortError'))
+          }, { once: true })
+        })
+        let task: HarvestTaskView
+        try {
+          const pollRes = await fetch(`/api/videos/harvest/task?taskId=${encodeURIComponent(taskId)}`, {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+          })
+          const polled = await parseJson<{ task?: HarvestTaskView; error?: string }>(pollRes)
+          if (!pollRes.ok || !polled.task) {
+            throw new Error(polled.error ?? `任务状态读取失败（HTTP ${pollRes.status}）`)
+          }
+          task = polled.task
+          pollFailures = 0
+        } catch (pollErr) {
+          if (controller.signal.aborted) throw pollErr
+          pollFailures++
+          if (pollFailures > 5) throw pollErr
+          setTaskStage(`任务状态读取暂时失败，正在重试（${pollFailures}/5）…`)
+          continue
         }
-        const task = polled.task
         if (task.progress) {
           setTaskStage(`${task.progress.stage}（${task.progress.percent}%）`)
         }
@@ -183,6 +211,7 @@ export function HarvestModal({
         }
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       const message = (err as Error).message || '任务失败'
       setTaskError(message)
       toast({
@@ -191,8 +220,11 @@ export function HarvestModal({
         variant: 'destructive',
       })
     } finally {
-      setLoading(false)
-      setTaskStage(null)
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setLoading(false)
+        setTaskStage(null)
+      }
     }
   }
 
@@ -201,13 +233,18 @@ export function HarvestModal({
     setReport(null)
     setMode('idle')
   }
+  const handleClose = () => {
+    abortRef.current?.abort()
+    handleReset()
+    onOpenChange(false)
+  }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        if (!v) handleReset()
-        onOpenChange(v)
+        if (!v) handleClose()
+        else onOpenChange(v)
       }}
     >
       <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
@@ -304,7 +341,11 @@ export function HarvestModal({
                           />
                           <span>{p.label}</span>
                           <span className="text-[10px] text-muted-foreground">
-                            {(platformCounts?.[p.id] ?? 0) > 0 ? `库内现存 ${platformCounts![p.id]} 条` : '尚无入库'}
+                            {platformCounts === undefined
+                              ? '库内数量读取中'
+                              : (platformCounts[p.id] ?? 0) > 0
+                                ? `库内现存 ${platformCounts[p.id]} 条`
+                                : '尚无入库'}
                           </span>
                           {active && <Check className="w-3 h-3 text-emerald-500" />}
                         </button>
@@ -508,7 +549,7 @@ export function HarvestModal({
               </Button>
             </>
           ) : (
-            <Button size="sm" onClick={() => onOpenChange(false)}>
+            <Button size="sm" onClick={handleClose}>
               完成
             </Button>
           )}

@@ -673,12 +673,12 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                         size="sm"
                         onClick={() => {
                           // 服务端节点 id=site_<siteId>（graph 路由构造）；样本节点无收录 id 不上报（F-N5-2）
-                          if (selectedNode.id.startsWith('site_')) {
+                          const opened = safeWindowOpen(selectedNode.url)
+                          if (opened && selectedNode.id.startsWith('site_')) {
                             const siteId = selectedNode.id.slice(5)
                             recordOfflineVisit({ id: siteId, title: selectedNode.label ?? '', href: selectedNode.url ?? '' })
                             reportClick(siteId, getIdentity())
                           }
-                          safeWindowOpen(selectedNode.url)
                         }}
                         className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg gap-1.5"
                       >

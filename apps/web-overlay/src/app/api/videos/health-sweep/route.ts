@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { videoMetricsSnapshot } from '@/lib/video-harvest-metrics'
-import { readHealthSweepCheckpoint } from '@/lib/video-metrics-store'
+import { hydrateVideoMetrics, readHealthSweepCheckpoint } from '@/lib/video-metrics-store'
 import {
   getHealthSweepRunStatus,
   runHealthSweepPage,
@@ -60,6 +60,7 @@ export async function GET() {
       })
     }
 
+    await hydrateVideoMetrics().catch(() => { /* 指标 hydrate 失败不挡状态读取 */ })
     const checkpoint = await readHealthSweepCheckpoint()
     const snapshot = videoMetricsSnapshot()
     return NextResponse.json({
@@ -68,7 +69,9 @@ export async function GET() {
       run: getHealthSweepRunStatus(),
       checkpoint,
       metrics: snapshot.sweep,
-      lastError: snapshot.lastError,
+      lastError: snapshot.sweepLastError,
+      sweepLastError: snapshot.sweepLastError,
+      harvestLastError: snapshot.harvestLastError,
       config: readVideoHealthScheduleConfig(),
     })
   } catch (error: unknown) {

@@ -674,6 +674,8 @@ interface IndexNowSubmitResult {
   ok: boolean
   status?: number
   error?: string
+  truncated?: boolean
+  totalUrls?: number
 }
 
 /**
@@ -736,6 +738,8 @@ export async function submitUrlsToIndexNow(
       ok: isOk,
       status: res.status,
       error: isOk ? undefined : `IndexNow 响应异常 HTTP ${res.status}`,
+      truncated: cleanUrls.length > batch.length,
+      totalUrls: cleanUrls.length,
     }
   } catch (err) {
     return {

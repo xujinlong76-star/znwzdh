@@ -48,7 +48,7 @@ describe("A8 访问历史：出站点击上报组件", () => {
     expect(comp).toContain("reportClick");
     expect(comp).toContain("getIdentity()");
     // 无 siteId 时不编造上报（外部替代链接等无收录 id 的出站不进历史）
-    expect(comp).toContain("if (!siteId) return");
+    expect(comp).toContain("if (!siteId || !safeTarget) return"); // 第 38 轮：不安全 href 不上报
     // 第 36 轮 F-N5-5：中键打开同样是真实访问，必须 auxclick 上报；
     // target 须尊重用户「外部链接打开方式」偏好而非恒 _blank。
     expect(comp).toContain("onAuxClick");
@@ -155,15 +155,23 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/components/search/spotlight-modal.tsx", snippet: "video.href", reason: "视频播放链接，视频面有自身播放记录" },
     { file: "src/components/search/search-engine-switch.tsx", snippet: "externalSearchUrl", reason: "搜索引擎直达链接非收录站点" },
     { file: "src/components/video-card.tsx", snippet: "item.href", reason: "视频播放链接，视频面有自身播放记录" },
+    { file: "src/app/me/notifications/page.tsx", snippet: "link", reason: "通知链接无收录 siteId" },
+    { file: "src/components/ai/ai-copilot-drawer.tsx", snippet: "href={safe}", reason: "AI 引用链接已写离线最近访问，无收录 siteId 时不编造服务端上报" },
+    { file: "src/components/modular/modules/declarative-widget.tsx", snippet: "href={safeHref}", reason: "用户声明式小部件自定义链接无收录 siteId" },
+    { file: "src/components/site-detail-view.tsx", snippet: "waybackUrl", reason: "历史快照打开，非站点访问" },
+    { file: "src/components/search-palette.tsx", snippet: "liveOmni.url", reason: "命令面板外部命令链接无收录 siteId" },
+    { file: "src/components/search-palette.tsx", snippet: "omni.url", reason: "命令面板外部命令链接无收录 siteId" },
+    { file: "src/lib/plugins/review-prompt.ts", snippet: "location.assign(url)", reason: "插件评价提示跳转站内评价页" },
+    { file: "src/lib/safe-url.ts", snippet: "", reason: "安全 URL 工具本身，非用户访问面" },
   ];
 
   const REPORT_TOKENS = /reportClick|recordOfflineVisit|reportVisit|reportOutboundVisit|handleLinkClick|handleSiteClick/;
 
-  function listTsx(dir: string, acc: string[] = []): string[] {
+  function listSourceFiles(dir: string, acc: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);
-      if (statSync(p).isDirectory()) listTsx(p, acc);
-      else if (p.endsWith(".tsx")) acc.push(p);
+      if (statSync(p).isDirectory()) listSourceFiles(p, acc);
+      else if (p.endsWith(".tsx") || p.endsWith(".ts")) acc.push(p);
     }
     return acc;
   }
@@ -194,16 +202,29 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     return out;
   }
 
-  /** handler 级合规：onClick 处理器文本（或其引用的一层本地函数）含上报调用。 */
+  /** handler 级合规：onClick 处理器文本（或其调用的一层本地函数）含上报调用。 */
   function handlerReports(text: string, handlerExpr: string): boolean {
     if (REPORT_TOKENS.test(handlerExpr)) return true;
-    const ids = [...handlerExpr.matchAll(/[A-Za-z_$][\w$]*/g)].map((x) => x[0]);
+    const ids = [...handlerExpr.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].map((x) => x[1]!);
+    // 裸引用 handler（onClick={handleX}）也认
+    const bare = handlerExpr.trim();
+    if (/^[A-Za-z_$][\w$]*$/.test(bare)) ids.push(bare);
     for (const id of ids) {
       const defRe = new RegExp(`(?:const|let|function)\\s+${id}\\b`);
       const dm = defRe.exec(text);
       if (!dm) continue;
-      const body = text.slice(dm.index, dm.index + 1600);
-      if (REPORT_TOKENS.test(body)) return true;
+      const braceAt = text.indexOf("{", dm.index);
+      if (braceAt < 0 || braceAt - dm.index > 400) continue;
+      let depth = 0;
+      let end = braceAt;
+      for (; end < Math.min(text.length, braceAt + 4000); end++) {
+        if (text[end] === "{") depth++;
+        else if (text[end] === "}") {
+          depth--;
+          if (depth === 0) { end++; break; }
+        }
+      }
+      if (REPORT_TOKENS.test(text.slice(braceAt, end))) return true;
     }
     return false;
   }
@@ -253,18 +274,37 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
 
   it("每个出站锚点与程序化出站要么 handler 级上报、要么在 snippet 白名单内", () => {
     const violations: string[] = [];
-    for (const abs of listTsx(join(ROOT, "src"))) {
+    for (const abs of listSourceFiles(join(ROOT, "src"))) {
       const rel = abs.slice(ROOT.length + 1).replace(/\\/g, "/");
       const text = readFileSync(abs, "utf8");
       const lineOf = (idx: number) => text.slice(0, idx).split("\n").length;
 
-      // ① <a> 锚点：href 表达式指向外部地址（safeHref / .url / .href / 变量 href）
-      for (const { tag, index } of extractTags(text, "a")) {
+      // ① <a>/<Link> 锚点：href 表达式指向外部地址（safeHref / .url / .href / 任意 href 变量）
+      for (const { tag, index, tagName } of [
+        ...extractTags(text, "a").map((t) => ({ ...t, tagName: "a" })),
+        ...extractTags(text, "Link").map((t) => ({ ...t, tagName: "Link" })),
+      ]) {
         const hrefM = /href=\{([^}]*)\}|href="(https?:[^"]*)"/.exec(tag);
         if (!hrefM) continue;
         const expr = hrefM[1] ?? hrefM[2] ?? "";
         if (/^['"`]\//.test(expr.trim()) || expr.includes("/site/") || expr.includes("`/")) continue;
-        if (!/safeHref\(|\.url\b|\.href\b|\bhref\b|\burl\b/.test(expr)) continue;
+        // <Link> 是站内导航组件：只有明确外部目标（.url/http/external/
+        // target=_blank）才按出站面扫，.href 站内路由不误报。
+        if (tagName === "Link" && !/\.url\b|https?:|external|targetUrl|siteUrl/.test(expr) && !tag.includes('target="_blank"')) continue;
+        const hrefVariable = /^[A-Za-z_$][\w$]*$/.test(expr.trim());
+        if (hrefVariable) {
+          // 任意 href 变量都进扫描，但先解析其本地赋值：站内路径常量/
+          // 内部 action 变量不是出站面；赋值为 .url/.href/safeHref/http
+          // 或变量名本身表明外部目标（target/destination/external/siteUrl）
+          // 才按出站面要求上报。解析不到赋值且名字不表明外部时不误报。
+          const name = expr.trim();
+          const assigns = [...text.slice(0, index).matchAll(new RegExp(`(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*([^;\\n]+)`, "g"))];
+          const assigned = assigns[assigns.length - 1]?.[1] ?? "";
+          if (/marketplaceSearchHref|['"`]\//.test(assigned)) continue;
+          const externalName = /target|destination|external|siteUrl|outbound/i.test(name);
+          const externalValue = /\.url\b|\.href\b|safeHref\(|https?:/.test(assigned);
+          if (!externalName && !externalValue) continue;
+        } else if (!/safeHref\(|\.url\b|\.href\b|\bhref\b|\burl\b|target|destination|external/.test(expr)) continue;
         if (whitelisted(rel, tag)) continue;
         const handler = extractHandler(tag);
         const compliant = handler !== null && handlerReports(text, handler);
@@ -272,12 +312,16 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
       }
 
       // ② 程序化出站：window.open / safeWindowOpen / location.assign
-      for (const m of text.matchAll(/(window\.open|safeWindowOpen|window\.location\.assign|location\.assign)\s*\(/g)) {
+      for (const m of text.matchAll(/(window\.open|safeWindowOpen|window\.location\.assign|location\.assign|window\.location\.href|location\.href)\s*(\(|=)/g)) {
         const idx = m.index ?? 0;
         const callText = text.slice(idx, idx + 160);
         if (!/\.url\b|\.href\b|\bhref\b|\burl\b|targetUrl|selectedNode|previewSrc|snap|visualUrl|pl\.url/.test(callText)) continue;
-        const block = enclosingBlock(text, idx);
-        if (whitelisted(rel, block.slice(0, 400) + callText)) continue;
+        if (/=\s*`\//.test(callText) || /=\s*['"]\//.test(callText)) continue; // 站内路径赋值
+        const rawBlock = enclosingBlock(text, idx);
+        // 合规窗口封顶：整组件级包围块不能凭远处无关上报过关；
+        // 上报须在调用点 ±1200 字符内（同 handler 的真实距离量级）。
+        const block = text.slice(Math.max(0, idx - 1200), idx + 1200);
+        if (whitelisted(rel, rawBlock.slice(0, 400) + callText + block)) continue;
         if (!REPORT_TOKENS.test(block) && !handlerReports(text, block.slice(0, 200))) {
           violations.push(`${rel}:${lineOf(idx)} ${m[1]}(${callText.slice(m[1].length + 1, m[1].length + 50)}…)`);
         }

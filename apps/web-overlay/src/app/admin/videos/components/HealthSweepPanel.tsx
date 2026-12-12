@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Button } from '@/registry/new-york/ui/button'
 import { ShieldCheck, Play, RefreshCw, Loader2 } from 'lucide-react'
@@ -94,6 +94,8 @@ export function HealthSweepPanel() {
   )
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const running = busy || data?.run.running === true || data?.scheduler.running === true
   const checkpoint = data?.checkpoint ?? null
@@ -106,6 +108,8 @@ export function HealthSweepPanel() {
   // 409 表示已有巡检在跑。
   async function triggerSweep(cursor: string | null) {
     if (busy) return
+    const controller = new AbortController()
+    abortRef.current = controller
     setBusy(true)
     setResult(null)
     let nextCursor = cursor
@@ -113,12 +117,19 @@ export function HealthSweepPanel() {
     let healthy = 0
     let broken = 0
     let unverified = 0
+    const MAX_SWEEP_PAGES = 1000
+    const seenCursors = new Set<string>()
+    let lastScanned = -1
     try {
       for (;;) {
+        if (pages >= MAX_SWEEP_PAGES) {
+          throw new Error(`巡检超过 ${MAX_SWEEP_PAGES} 页仍未完成，已停止逐页驱动（断点已保存）`)
+        }
         const res = await fetch('/api/videos/health-sweep', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ full: false, cursor: nextCursor, pageSize: 50, timeoutMs: 3000 }),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
         })
         const payload = await parseJsonResponse<SweepRunResponse>(res)
         if (!res.ok || !payload.success) {
@@ -131,6 +142,17 @@ export function HealthSweepPanel() {
         unverified += payload.report?.unverifiedCount ?? 0
         nextCursor = payload.nextCursor ?? null
         const coverage = payload.coverage
+        if (!payload.done && !coverage?.done) {
+          const scanned = coverage?.scanned ?? 0
+          if (nextCursor && seenCursors.has(nextCursor)) {
+            throw new Error('巡检无进展：服务端重复返回同一断点游标，已停止（断点已保存）')
+          }
+          if (scanned <= lastScanned) {
+            throw new Error('巡检无进展：已扫条数未增加，已停止（断点已保存）')
+          }
+          if (nextCursor) seenCursors.add(nextCursor)
+          lastScanned = scanned
+        }
         if (payload.done || coverage?.done) {
           setResult(
             `已扫完全库：${coverage?.scanned ?? 0}/${coverage?.total ?? 0} 条（${pages} 页），健康 ${healthy} / 失效 ${broken} / 未确认 ${unverified}。`,
@@ -145,10 +167,15 @@ export function HealthSweepPanel() {
         }
       }
     } catch (err) {
-      setResult(`巡检失败：${err instanceof Error ? err.message : '网络错误'}（断点已保存，可从断点续扫）`)
+      if (!controller.signal.aborted) {
+        setResult(`巡检失败：${err instanceof Error ? err.message : '网络错误'}（断点已保存，可从断点续扫）`)
+      }
     } finally {
-      setBusy(false)
-      void mutate()
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setBusy(false)
+        void mutate()
+      }
     }
   }
 

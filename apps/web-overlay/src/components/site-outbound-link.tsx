@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { getIdentity } from '@/lib/identity'
 import { reportClick, type ClickReportContext } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
+import { safeHref } from '@/lib/safe-url'
 
 /**
  * 出站到收录站点的统一链接（A8 访问历史接线）。
@@ -42,14 +43,15 @@ export function SiteOutboundLink({
   target?: string
   children: ReactNode
 }) {
+  const safeTarget = safeHref(href, '')
   const handleClick = () => {
-    if (!siteId) return
-    recordOfflineVisit({ id: siteId, title: title ?? '', href, icon: icon ?? undefined })
+    if (!siteId || !safeTarget) return
+    recordOfflineVisit({ id: siteId, title: title ?? '', href: safeTarget, icon: icon ?? undefined })
     reportClick(siteId, getIdentity(), context)
   }
   return (
     <a
-      href={href}
+      href={safeTarget || '#'}
       target={target}
       rel={rel}
       className={className}

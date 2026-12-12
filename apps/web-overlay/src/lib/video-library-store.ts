@@ -155,7 +155,7 @@ export async function appendReplacementHistory(
       | null
     const existing = Array.isArray(current) ? current : Array.isArray(current?.records) ? current.records : []
     const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
-    const merged = { version: 1, records: [...records, ...existing] }
+    const merged = { version: 1, records: [...records, ...existing].slice(0, 1000) }
     try {
       await commitFile(
         REPLACEMENTS_FILE_PATH,
@@ -202,6 +202,43 @@ export async function readReplacementHistory(): Promise<unknown[]> {
     merged.push(rec)
   }
   return merged
+}
+
+/** 把独立历史文件中的记录标记为已回滚（与内联记录同源同步）。 */
+export async function markReplacementRolledBack(
+  recordId: string,
+  options: { token?: string } = {},
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const current = (await getFileContent(REPLACEMENTS_FILE_PATH).catch(() => null)) as
+      | { records?: unknown[] }
+      | unknown[]
+      | null
+    const existing = Array.isArray(current) ? current : Array.isArray(current?.records) ? current.records : []
+    let found = false
+    const records = existing.map((rec) => {
+      if ((rec as { id?: unknown })?.id !== recordId) return rec
+      found = true
+      return { ...(rec as Record<string, unknown>), rolledBack: true }
+    })
+    if (!found) return false
+    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
+    try {
+      await commitFile(
+        REPLACEMENTS_FILE_PATH,
+        JSON.stringify({ version: 1, records }, null, 2),
+        `[Video] Mark replacement ${recordId} rolled back`,
+        options.token,
+        1,
+        version ?? undefined,
+      )
+      return true
+    } catch (error) {
+      if (isVersionConflict(error) && attempt < 3) continue
+      throw error
+    }
+  }
+  return false
 }
 
 /** 从视频库里按 externalId（bvid / videoId）找条目，供采集去重 */

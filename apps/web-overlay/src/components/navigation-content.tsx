@@ -45,7 +45,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
-  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
+  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   ExamStripContent, HandoffCardWithCloudContent, StreakBarContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
@@ -2565,7 +2565,7 @@ export function NavigationContent({
 
         {/* 服务端渲染的「插件精选」区：位于主内容区底部、页脚之上，与主区左缘像素级对齐 */}
         {/* 方案 C：首页去掉插件精选大区块，入口保留在 DIY 排版模式内 */}
-        {isEditingLayout && pluginSpotlight ? pluginSpotlight : null}
+        {isEditingLayout ? <PluginSpotlightContent items={pluginItems} /> : null}
 
         {/* 页脚 */}
         {!isModuleHidden('mod:footer') && (

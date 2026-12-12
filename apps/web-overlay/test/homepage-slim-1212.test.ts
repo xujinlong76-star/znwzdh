@@ -56,7 +56,7 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
   it('首页去掉插件精选大区块：仅 DIY 编辑态可见', () => {
     const content = src('components/navigation-content.tsx')
     expect(content).not.toContain('{!isEditingLayout && pluginSpotlight ? pluginSpotlight : null}')
-    expect(content).toContain('isEditingLayout && pluginSpotlight')
+    expect(content).toContain('isEditingLayout ? <PluginSpotlightContent')
   })
 
   it('快讯胶囊：单行可关闭、无过期提示文案、走 48h 熔断', () => {

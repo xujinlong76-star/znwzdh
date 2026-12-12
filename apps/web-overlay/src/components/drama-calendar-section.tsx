@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useWatchlist } from "@/hooks/useWatchlist";
+import { DramaRetryButton } from "@/components/drama-retry-button";
 import { isReservedEntry } from "@/lib/watchlist";
 import type { DramaDataState } from "@/hooks/useDramaData";
 import {
@@ -118,17 +119,18 @@ export function DramaCalendarSection({
           正在加载开播日历…
         </p>
       ) : unified.kind === "failed" ? (
-        <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-          开播日历这次没加载出来，刷新页面再试；平台入口与热门剧不受影响。
-        </p>
+        <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+          <p>开播日历这次没加载出来，点重试再拉一次；平台入口与热门剧不受影响。</p>
+          <DramaRetryButton onRetry={unified.reload} />
+        </div>
       ) : (
-        <CalendarBody data={unified.data} />
+        <CalendarBody data={unified.data} onRetry={unified.reload} />
       )}
     </section>
   );
 }
 
-function CalendarBody({ data }: { data: DramaUnifiedResponse }) {
+function CalendarBody({ data, onRetry }: { data: DramaUnifiedResponse; onRetry: () => void }) {
   const calendar = useMemo(
     () => deriveUnifiedCalendar(data.items, data.snapshotDate),
     [data.items, data.snapshotDate],
@@ -139,9 +141,10 @@ function CalendarBody({ data }: { data: DramaUnifiedResponse }) {
 
   if (data.status === "empty" || data.items.length === 0) {
     return (
-      <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-        开播日历暂无数据（本次快照为空），稍后再来。
-      </p>
+      <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+        <p>开播日历暂无数据（本次快照为空），稍后再来。</p>
+        <DramaRetryButton onRetry={onRetry} />
+      </div>
     );
   }
 

@@ -357,7 +357,14 @@ describe("日志噪声：alogo.webp 404 根除", () => {
           if (name === "node_modules" || name === ".next") continue;
           walk(p);
         } else if (/\.(ts|tsx|js|jsx|json|md)$/.test(name)) {
-          if (readFileSync(p, "utf8").includes("/assets/images/alogo.webp")) hits.push(p);
+          // 死路径修复白名单除外：data-loader / site-settings 的
+          // DEAD_BRAND_ASSET_PATHS 必须点名死路径才能把旧配置映射到真实资产；
+          // 白名单以外的任何引用仍判红。
+          const src = readFileSync(p, "utf8")
+            .split("\n")
+            .filter((line) => !line.includes("DEAD_BRAND_ASSET_PATHS"))
+            .join("\n");
+          if (src.includes("/assets/images/alogo.webp")) hits.push(p);
         }
       }
     };

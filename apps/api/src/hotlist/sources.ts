@@ -12,6 +12,9 @@
  * 不会把坏数据写进榜单。
  */
 
+import { YUYUE_URL } from "../drama/calendar.ts";
+import { RANKING_LISTS, RANKINGS_INDEX_URL } from "../drama/ranking-lists.ts";
+
 export interface HotlistItem {
   rank: number;
   title: string;
@@ -322,6 +325,27 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
 ];
 
 /**
+ * 短剧三任务的取数主机（与热榜共用 makeGuardedHotlistFetch 的同一白名单）。
+ *
+ * 2026-12-10 58q8 巡检裁决纳入：搜短剧主机从代码常量派生
+ * （drama/calendar.ts 的 YUYUE_URL、drama/ranking-lists.ts 的
+ * RANKING_LISTS / RANKINGS_INDEX_URL，改域名时白名单自动跟随）；
+ * 综艺迷主机是 drama-check 的 zongyimi-subject 检查主机，URL 在仓库内
+ * drama-featured.json 里逐部登记、主机固定，此处写死精确主机名，
+ * 并由 drama-trusted-hosts.test.ts 逐条核对 featured.json 的检查 URL
+ * 主机仍与白名单对齐（数据换域名时测试先红）。两主机均为第一方固定
+ * 端点、非用户可控 URL；白名单只豁免 198.18/15 段，其余 SSRF 校验
+ * （协议/端口/凭证/重定向逐跳/连接 pinning）全部保留（R67）。
+ * 修复前两主机不在白名单内，guardedFetch 全拦，三任务快照恒空。
+ */
+export const DRAMA_TRUSTED_HOSTS: ReadonlySet<string> = new Set([
+  new URL(YUYUE_URL).hostname.toLowerCase(),
+  new URL(RANKINGS_INDEX_URL).hostname.toLowerCase(),
+  ...RANKING_LISTS.map((c) => new URL(c.url).hostname.toLowerCase()),
+  "www.zongyimi.com",
+]);
+
+/**
  * 热榜采集端点的精确主机名白名单（SSRF 守卫 trustedHosts 的唯一来源）。
  *
  * 为什么需要：本机出口网关用合成地址（198.18.246.x，属 198.18.0.0/15
@@ -329,13 +353,17 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
  * DNS-IP 校验会把它们全拦掉（U-284）。白名单只放行从 covered 源的
  * endpoint 派生的精确主机名；用户提交的 URL 永不走这条路。
  * 从注册表派生而非手写：源增减时白名单自动跟随，不会漂移。
+ * 短剧三任务共用同一取数入口，其主机经 DRAMA_TRUSTED_HOSTS 并入
+ * （2026-12-10 裁决，见上方注释）；defineTrustedHosts 品牌约束不变，
+ * 全仓唯一合法调用方仍是 hotlist/refresh.ts。
  */
-export const HOTLIST_TRUSTED_HOSTS: ReadonlySet<string> = new Set(
-  HOTLIST_SOURCES.flatMap((s) => {
+export const HOTLIST_TRUSTED_HOSTS: ReadonlySet<string> = new Set([
+  ...HOTLIST_SOURCES.flatMap((s) => {
     if (!s.covered || !s.endpoint) return [];
     return [new URL(s.endpoint).hostname.toLowerCase()];
   }),
-);
+  ...DRAMA_TRUSTED_HOSTS,
+]);
 
 /**
  * 按 id 取热榜源定义；未登记返回 undefined。

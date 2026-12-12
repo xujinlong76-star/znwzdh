@@ -11,6 +11,7 @@
  * - 小猫猫开场白由 AI 模型生成时必须锚定当天真实条目（校验见
  *   anchoredOpening），不达标就丢弃、用模板句，绝不让模型编条目。
  */
+import { dedupeRankedSites } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
@@ -171,6 +172,8 @@ export interface BriefHotPick {
   title: string;
   url: string;
   hotValue: number | null;
+  /** 源站热度标签（如微博「沸」）：与 /api/hotlist 同口径透传，精选与全网热榜展示一致 */
+  hotLabel: string | null;
   fetchedAt: number;
 }
 
@@ -227,12 +230,14 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
         title: item.title,
         url: item.url,
         hotValue: item.hotValue,
+        hotLabel: item.hotLabel,
         fetchedAt: item.fetchedAt,
       });
     }
   }
 
-  const mapped: BriefNewSite[] = newest.map((s) => ({
+  // 新收录与站内榜同口径去重：历史重复行不该在简报里出现两次
+  const mapped: BriefNewSite[] = dedupeRankedSites(newest).map((s) => ({
     id: s.id,
     title: s.title,
     url: s.url,
@@ -292,8 +297,20 @@ export function anchoredOpening(raw: string, payload: BriefPayload): string | nu
 
 export type OpeningCaller = (payload: BriefPayload) => Promise<string | null>;
 
+/**
+ * 请求路径的开场白时限：首访现生成简报时，开场白最多等这么久。
+ *
+ * 为什么必须有：web 侧 hubGet 的读超时是 10s，模型开场白的任务级预算
+ * 是 60s——首访若等满模型预算，web 先超时降级成「简报服务未启动」，
+ * 且那份 null 还会被 web 的 use cache 缓存到刷新窗口（58q8 ④）。
+ * 请求路径只给模型一个短窗口：赶得上就用 AI 开场白，赶不上立刻用
+ * 模板开场白落库返回；正点版任务（daily_brief）仍走完整 60s 预算
+ * 重组覆盖，AI 开场白不会因此消失，只是首访不等它。
+ */
+export const REQUEST_OPENING_DEADLINE_MS = 3_500;
+
 /** 生产开场白：AI 模型生成 → 锚定校验 → 不过就 null（外层用模板） */
-export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal): OpeningCaller {
+export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal, deadlineMs = 60_000): OpeningCaller {
   return async (payload) => {
     const llm = await resolveLlm(ctx, null);
     if (!llmProviderReadyAny(llm)) return null;
@@ -326,7 +343,7 @@ export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal): Ope
         json: true,
         temperature: 0.5,
         maxTokens: 200,
-        deadlineAt: Date.now() + 60_000,
+        deadlineAt: Date.now() + deadlineMs,
         // 停机信号透传：任务停机时开场白调用立即中止，走模板开场白收尾
         signal,
       });
@@ -352,17 +369,38 @@ export interface GeneratedBrief {
 /** 组版 + 开场白 + 落库。openingCaller 可注入（测试用），默认走 AI 模型 */
 export async function generateDailyBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller | undefined; signal?: AbortSignal } = {},
+  opts: {
+    now?: Date;
+    openingCaller?: OpeningCaller | undefined;
+    signal?: AbortSignal;
+    /**
+     * 开场白等待上限（毫秒）：请求路径传 REQUEST_OPENING_DEADLINE_MS，
+     * 超时按「模型没赶上」回落模板；任务路径不传，走模型完整预算。
+     * 上限同时收口注入的 caller——挂住的 caller 不能拖住组版落库。
+     */
+    openingDeadlineMs?: number;
+  } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const payload = await assembleBriefPayload(ctx, now);
-  const caller = opts.openingCaller ?? makeLlmOpeningCaller(ctx, opts.signal);
+  const caller =
+    opts.openingCaller ?? makeLlmOpeningCaller(ctx, opts.signal, opts.openingDeadlineMs ?? 60_000);
   // 锚定校验在这里再兜一层：无论 caller 是生产模型还是注入实现，
   // 没提及当天真实条目的句子一律丢弃，不让任何路径绕过校验直接落库。
-  const rawOpening = await caller(payload).catch((err) => {
+  const openingPromise = caller(payload).catch((err) => {
     console.warn("[navhub-brief] 开场白生成失败，走模板开场白", err);
     return null;
   });
+  const rawOpening =
+    opts.openingDeadlineMs !== undefined && opts.openingDeadlineMs > 0
+      ? await Promise.race([
+          openingPromise,
+          new Promise<null>((resolve) => {
+            const timer = setTimeout(() => resolve(null), opts.openingDeadlineMs);
+            timer.unref?.();
+          }),
+        ])
+      : await openingPromise;
   const aiOpening = rawOpening ? anchoredOpening(rawOpening, payload) : null;
   const opening = aiOpening ?? templateOpening(payload);
   const record = {
@@ -379,10 +417,13 @@ export async function generateDailyBrief(
 /** 读今天的简报；没有就现生成一份（首访/任务未跑时不让页面开天窗） */
 export async function getOrGenerateTodayBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller | undefined } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined; openingDeadlineMs?: number } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const date = briefDateKey(now.getTime());
+  // 请求路径现生成一律带短时限：首访不等慢模型（见 REQUEST_OPENING_DEADLINE_MS），
+  // 模板开场白先落库可用，AI 开场白由 daily_brief 任务重组时补上。
+  const openingDeadlineMs = opts.openingDeadlineMs ?? REQUEST_OPENING_DEADLINE_MS;
   const existing = await ctx.repo.getDailyBrief(date);
   if (existing) {
     // 凌晨抢跑版自愈：05:00 前生成的早期版（热榜还是昨夜缓存）在 05:00 后
@@ -390,7 +431,7 @@ export async function getOrGenerateTodayBrief(
     // 落点不是 05:00）。05:00 后生成的版全天直读，不反复重生成。
     const cutoff = briefRegenerateCutoffMs(date);
     if (existing.generatedAt < cutoff && now.getTime() >= cutoff) {
-      return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller });
+      return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
     }
     return {
       date: existing.date,
@@ -400,5 +441,5 @@ export async function getOrGenerateTodayBrief(
       payload: JSON.parse(existing.payload) as BriefPayload,
     };
   }
-  return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller });
+  return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
 }

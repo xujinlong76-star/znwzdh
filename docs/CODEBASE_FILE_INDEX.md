@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T06:38:01.903Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T07:19:53.902Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,23 +14,23 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 600 | 597 | 3 |
+| `apps/api` | 603 | 600 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9660 | 3099 | 6561 |
+| `apps/web-overlay` | 9670 | 3109 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 195 | 187 | 7 |
+| `docs` | 203 | 193 | 7 |
 | `e2e` | 74 | 65 | 9 |
 | `extensions` | 17 | 13 | 4 |
 | `packages/ai` | 50 | 50 | 0 |
-| `packages/core` | 213 | 213 | 0 |
+| `packages/core` | 214 | 214 | 0 |
 | `packages/mcp` | 32 | 32 | 0 |
 | `packages/store` | 254 | 254 | 0 |
-| `scripts` | 365 | 364 | 1 |
+| `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11877** | **5205** | **6671** |
+| **合计** | **11900** | **5226** | **6671** |
 
 ## `根级文件`
 
@@ -121,8 +121,8 @@
 | `apps/api/src/audit-queue-service.ts` | 474 |
 | `apps/api/src/auth-better.ts` | 570 |
 | `apps/api/src/auth.ts` | 152 |
-| `apps/api/src/baseline.ts` | 386 |
-| `apps/api/src/brief/brief.ts` | 404 |
+| `apps/api/src/baseline.ts` | 649 |
+| `apps/api/src/brief/brief.ts` | 445 |
 | `apps/api/src/candidate-probe.ts` | 438 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
@@ -145,8 +145,8 @@
 | `apps/api/src/facet-backfill.ts` | 119 |
 | `apps/api/src/fs-file-store.ts` | 39 |
 | `apps/api/src/healing-proposals.ts` | 230 |
-| `apps/api/src/hotlist/refresh.ts` | 107 |
-| `apps/api/src/hotlist/sources.ts` | 347 |
+| `apps/api/src/hotlist/refresh.ts` | 108 |
+| `apps/api/src/hotlist/sources.ts` | 375 |
 | `apps/api/src/http-compression.ts` | 115 |
 | `apps/api/src/idempotency.ts` | 230 |
 | `apps/api/src/identity-signature.ts` | 387 |
@@ -235,7 +235,7 @@
 | `apps/api/src/routes/health-audit.ts` | 573 |
 | `apps/api/src/routes/health.ts` | 125 |
 | `apps/api/src/routes/history.ts` | 125 |
-| `apps/api/src/routes/hotlist.ts` | 180 |
+| `apps/api/src/routes/hotlist.ts` | 189 |
 | `apps/api/src/routes/identity.ts` | 122 |
 | `apps/api/src/routes/import-health.ts` | 310 |
 | `apps/api/src/routes/import-privacy-gate.ts` | 92 |
@@ -259,7 +259,7 @@
 | `apps/api/src/routes/plugins/plugin-job-status.ts` | 157 |
 | `apps/api/src/routes/profile.ts` | 113 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
-| `apps/api/src/routes/rank.ts` | 242 |
+| `apps/api/src/routes/rank.ts` | 248 |
 | `apps/api/src/routes/recipes.ts` | 1192 |
 | `apps/api/src/routes/relations.ts` | 94 |
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
@@ -281,7 +281,7 @@
 | `apps/api/src/routes/vault.ts` | 281 |
 | `apps/api/src/routes/verify.ts` | 372 |
 | `apps/api/src/routes/video-bili-summary.ts` | 225 |
-| `apps/api/src/routes/videos.ts` | 410 |
+| `apps/api/src/routes/videos.ts` | 438 |
 | `apps/api/src/routes/visual.ts` | 408 |
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
 | `apps/api/src/routes/workspaces.ts` | 616 |
@@ -332,7 +332,7 @@
 | `apps/api/src/site-decision.ts` | 158 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 149 |
-| `apps/api/src/storage.ts` | 1853 |
+| `apps/api/src/storage.ts` | 1879 |
 | `apps/api/src/tap-sync-service.ts` | 331 |
 | `apps/api/src/trace-context.ts` | 61 |
 | `apps/api/src/user-center-metrics.ts` | 109 |
@@ -387,7 +387,7 @@
 | `apps/api/test/backup-restore-enabled.test.ts` | 61 |
 | `apps/api/test/backup-restore-job.test.ts` | 491 |
 | `apps/api/test/backup-scope.test.ts` | 79 |
-| `apps/api/test/baseline.test.ts` | 385 |
+| `apps/api/test/baseline.test.ts` | 499 |
 | `apps/api/test/brief-history-api.test.ts` | 125 |
 | `apps/api/test/candidate-probe-classify.test.ts` | 125 |
 | `apps/api/test/candidate-probe-corporate.test.ts` | 96 |
@@ -441,6 +441,7 @@
 | `apps/api/test/drama-check.test.ts` | 539 |
 | `apps/api/test/drama-rankings.test.ts` | 664 |
 | `apps/api/test/drama-soduanju.test.ts` | 101 |
+| `apps/api/test/drama-trusted-hosts.test.ts` | 213 |
 | `apps/api/test/end-user-identity-plane.test.ts` | 329 |
 | `apps/api/test/enrich-deadline.test.ts` | 49 |
 | `apps/api/test/enrich-fields.test.ts` | 123 |
@@ -478,9 +479,10 @@
 | `apps/api/test/health-patrol-dns.test.ts` | 144 |
 | `apps/api/test/health-threshold.test.ts` | 145 |
 | `apps/api/test/health-tls-unverified.test.ts` | 175 |
-| `apps/api/test/hotlist-brief.test.ts` | 430 |
+| `apps/api/test/hot-brief-first-open.test.ts` | 176 |
+| `apps/api/test/hotlist-brief.test.ts` | 431 |
 | `apps/api/test/hotlist-refresh-task.test.ts` | 77 |
-| `apps/api/test/hotlist-refresh.test.ts` | 196 |
+| `apps/api/test/hotlist-refresh.test.ts` | 202 |
 | `apps/api/test/hotlist-sources.test.ts` | 200 |
 | `apps/api/test/hotlist-summary.test.ts` | 159 |
 | `apps/api/test/http-compression.test.ts` | 86 |
@@ -638,6 +640,7 @@
 | `apps/api/test/site-alternative-probe-api.test.ts` | 247 |
 | `apps/api/test/site-attachment-guard.test.ts` | 152 |
 | `apps/api/test/site-batch-dedupe.test.ts` | 110 |
+| `apps/api/test/site-config-brand-assets.test.ts` | 70 |
 | `apps/api/test/site-decision-batch.test.ts` | 184 |
 | `apps/api/test/site-decision.test.ts` | 170 |
 | `apps/api/test/site-duplicates.test.ts` | 240 |
@@ -725,7 +728,7 @@
 | `apps/web/src/app/api/search/route.ts` | 54 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
 | `apps/web/src/app/page.tsx` | 488 |
-| `apps/web/src/app/videos/page.tsx` | 120 |
+| `apps/web/src/app/videos/page.tsx` | 114 |
 | `apps/web/src/components/navigation-content.tsx` | 2724 |
 | `apps/web/src/components/search-bar.tsx` | 581 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
@@ -1840,7 +1843,7 @@
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
 | `apps/web-overlay/src/app/api/site/asset/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/site/route.ts` | 187 |
-| `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 407 |
+| `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 409 |
 | `apps/web-overlay/src/app/api/submissions/route.ts` | 327 |
 | `apps/web-overlay/src/app/api/videos/[id]/items/route.ts` | 294 |
 | `apps/web-overlay/src/app/api/videos/[id]/route.ts` | 156 |
@@ -1852,7 +1855,7 @@
 | `apps/web-overlay/src/app/api/videos/health-sweep/route.ts` | 134 |
 | `apps/web-overlay/src/app/api/videos/history/route.ts` | 65 |
 | `apps/web-overlay/src/app/api/videos/resolve/route.ts` | 37 |
-| `apps/web-overlay/src/app/api/videos/route.ts` | 505 |
+| `apps/web-overlay/src/app/api/videos/route.ts` | 521 |
 | `apps/web-overlay/src/app/api/videos/seo-index/route.ts` | 200 |
 | `apps/web-overlay/src/app/api/videos/webhook-harvest/route.ts` | 224 |
 | `apps/web-overlay/src/app/api/weather/route.ts` | 647 |
@@ -1868,9 +1871,9 @@
 | `apps/web-overlay/src/app/auth/reset-password/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/reset-password/page.tsx` | 177 |
 | `apps/web-overlay/src/app/auth/signin/layout.tsx` | 20 |
-| `apps/web-overlay/src/app/auth/signin/page.tsx` | 370 |
+| `apps/web-overlay/src/app/auth/signin/page.tsx` | 371 |
 | `apps/web-overlay/src/app/auth/signup/layout.tsx` | 20 |
-| `apps/web-overlay/src/app/auth/signup/page.tsx` | 240 |
+| `apps/web-overlay/src/app/auth/signup/page.tsx` | 241 |
 | `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 130 |
 | `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 55 |
@@ -1881,7 +1884,7 @@
 | `apps/web-overlay/src/app/brief/error.tsx` | 14 |
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/brief/page.tsx` | 466 |
+| `apps/web-overlay/src/app/brief/page.tsx` | 474 |
 | `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 847 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
@@ -1938,7 +1941,7 @@
 | `apps/web-overlay/src/app/hot/error.tsx` | 17 |
 | `apps/web-overlay/src/app/hot/hot-view.tsx` | 980 |
 | `apps/web-overlay/src/app/hot/loading.tsx` | 9 |
-| `apps/web-overlay/src/app/hot/page.tsx` | 233 |
+| `apps/web-overlay/src/app/hot/page.tsx` | 251 |
 | `apps/web-overlay/src/app/import/error.tsx` | 17 |
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/import/page.tsx` | 77 |
@@ -2060,7 +2063,7 @@
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
 | `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
 | `apps/web-overlay/src/app/videos/loading.tsx` | 9 |
-| `apps/web-overlay/src/app/videos/page.tsx` | 120 |
+| `apps/web-overlay/src/app/videos/page.tsx` | 114 |
 | `apps/web-overlay/src/app/videos/player/page.tsx` | 116 |
 | `apps/web-overlay/src/app/videos/player/video-player-lazy.tsx` | 48 |
 | `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 58 |
@@ -2159,11 +2162,12 @@
 | `apps/web-overlay/src/components/diy/layout-pack-studio-dialog.tsx` | 433 |
 | `apps/web-overlay/src/components/diy/layout-sync-announcer.tsx` | 48 |
 | `apps/web-overlay/src/components/diy/starter-preset-picker.tsx` | 346 |
-| `apps/web-overlay/src/components/drama-calendar-section.tsx` | 286 |
+| `apps/web-overlay/src/components/drama-calendar-section.tsx` | 289 |
 | `apps/web-overlay/src/components/drama-category-banner-lazy.tsx` | 23 |
 | `apps/web-overlay/src/components/drama-category-banner.tsx` | 159 |
-| `apps/web-overlay/src/components/drama-content.tsx` | 727 |
-| `apps/web-overlay/src/components/drama-rankings-section.tsx` | 288 |
+| `apps/web-overlay/src/components/drama-content.tsx` | 729 |
+| `apps/web-overlay/src/components/drama-rankings-section.tsx` | 295 |
+| `apps/web-overlay/src/components/drama-retry-button.tsx` | 18 |
 | `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1480 |
 | `apps/web-overlay/src/components/elder-mode-toggle.tsx` | 59 |
 | `apps/web-overlay/src/components/favorite-button.tsx` | 71 |
@@ -2172,7 +2176,7 @@
 | `apps/web-overlay/src/components/favorites/favorites-sync-badge.tsx` | 108 |
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 110 |
+| `apps/web-overlay/src/components/footer.tsx` | 114 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 984 |
@@ -2194,7 +2198,7 @@
 | `apps/web-overlay/src/components/handoff-card.tsx` | 301 |
 | `apps/web-overlay/src/components/hibernation-row.tsx` | 89 |
 | `apps/web-overlay/src/components/high-contrast-toggle.tsx` | 96 |
-| `apps/web-overlay/src/components/home-brief-strip.tsx` | 111 |
+| `apps/web-overlay/src/components/home-brief-strip.tsx` | 115 |
 | `apps/web-overlay/src/components/home-capsule-row.tsx` | 353 |
 | `apps/web-overlay/src/components/home-diy-backup-dialog.tsx` | 1130 |
 | `apps/web-overlay/src/components/home-diy-create-category-dialog.tsx` | 75 |
@@ -2271,7 +2275,7 @@
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2724 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 780 |
 | `apps/web-overlay/src/components/news/news-feed.ts` | 108 |
-| `apps/web-overlay/src/components/news/news-item-card.tsx` | 77 |
+| `apps/web-overlay/src/components/news/news-item-card.tsx` | 87 |
 | `apps/web-overlay/src/components/news/news-stream.tsx` | 101 |
 | `apps/web-overlay/src/components/news/news-tab-strip.tsx` | 92 |
 | `apps/web-overlay/src/components/number-dial-badge.tsx` | 49 |
@@ -2362,7 +2366,7 @@
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 85 |
-| `apps/web-overlay/src/components/sidebar.tsx` | 880 |
+| `apps/web-overlay/src/components/sidebar.tsx` | 877 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 315 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2011 |
@@ -2463,7 +2467,7 @@
 | `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
 | `apps/web-overlay/src/components/video-confusion-radar.tsx` | 108 |
-| `apps/web-overlay/src/components/video-content.tsx` | 1673 |
+| `apps/web-overlay/src/components/video-content.tsx` | 1666 |
 | `apps/web-overlay/src/components/video-embed-facade.tsx` | 103 |
 | `apps/web-overlay/src/components/video-flashcard-deck.tsx` | 173 |
 | `apps/web-overlay/src/components/video-karaoke-subtitles.tsx` | 136 |
@@ -2509,7 +2513,7 @@
 | `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 512 |
 | `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 600 |
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
-| `apps/web-overlay/src/hooks/useDramaData.ts` | 86 |
+| `apps/web-overlay/src/hooks/useDramaData.ts` | 119 |
 | `apps/web-overlay/src/hooks/useDramaHotlistOptIn.ts` | 42 |
 | `apps/web-overlay/src/hooks/useFavorites.ts` | 2430 |
 | `apps/web-overlay/src/hooks/useFavoritesSyncBridge.ts` | 131 |
@@ -2570,7 +2574,7 @@
 | `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
-| `apps/web-overlay/src/lib/data-loader.ts` | 204 |
+| `apps/web-overlay/src/lib/data-loader.ts` | 284 |
 | `apps/web-overlay/src/lib/data-management.ts` | 185 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
 | `apps/web-overlay/src/lib/dead-link.ts` | 92 |
@@ -2621,7 +2625,7 @@
 | `apps/web-overlay/src/lib/featured-collections.ts` | 323 |
 | `apps/web-overlay/src/lib/federated-recommendation.ts` | 162 |
 | `apps/web-overlay/src/lib/font-size.ts` | 63 |
-| `apps/web-overlay/src/lib/format-hot-value.ts` | 15 |
+| `apps/web-overlay/src/lib/format-hot-value.ts` | 37 |
 | `apps/web-overlay/src/lib/format-relative-time.ts` | 49 |
 | `apps/web-overlay/src/lib/github.ts` | 555 |
 | `apps/web-overlay/src/lib/graph-category.ts` | 97 |
@@ -2857,14 +2861,14 @@
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
 | `apps/web-overlay/src/lib/seo/thresholds.ts` | 45 |
-| `apps/web-overlay/src/lib/server/brief.ts` | 202 |
+| `apps/web-overlay/src/lib/server/brief.ts` | 242 |
 | `apps/web-overlay/src/lib/server/categories.ts` | 162 |
 | `apps/web-overlay/src/lib/server/cinema-media.ts` | 71 |
 | `apps/web-overlay/src/lib/server/exam-nearest.ts` | 30 |
 | `apps/web-overlay/src/lib/server/home-today-badge.ts` | 14 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 134 |
-| `apps/web-overlay/src/lib/server/hub.ts` | 156 |
+| `apps/web-overlay/src/lib/server/hub.ts` | 179 |
 | `apps/web-overlay/src/lib/server/me-overview.ts` | 97 |
 | `apps/web-overlay/src/lib/server/plugin-author.ts` | 21 |
 | `apps/web-overlay/src/lib/server/plugin-detail.ts` | 48 |
@@ -2890,7 +2894,7 @@
 | `apps/web-overlay/src/lib/site-ping.ts` | 93 |
 | `apps/web-overlay/src/lib/site-report.ts` | 94 |
 | `apps/web-overlay/src/lib/site-settings.schema.ts` | 120 |
-| `apps/web-overlay/src/lib/site-settings.ts` | 346 |
+| `apps/web-overlay/src/lib/site-settings.ts` | 364 |
 | `apps/web-overlay/src/lib/site-signals.ts` | 155 |
 | `apps/web-overlay/src/lib/site-thumbnails.ts` | 123 |
 | `apps/web-overlay/src/lib/smart-collections.ts` | 338 |
@@ -2911,6 +2915,7 @@
 | `apps/web-overlay/src/lib/trajectory-hit.ts` | 169 |
 | `apps/web-overlay/src/lib/undo-stack.ts` | 372 |
 | `apps/web-overlay/src/lib/use-abort-signal.ts` | 29 |
+| `apps/web-overlay/src/lib/use-current-year.ts` | 16 |
 | `apps/web-overlay/src/lib/user-playlists.ts` | 278 |
 | `apps/web-overlay/src/lib/user-preferences.ts` | 301 |
 | `apps/web-overlay/src/lib/user-settings.ts` | 816 |
@@ -2931,6 +2936,7 @@
 | `apps/web-overlay/src/lib/video-code-diff.ts` | 194 |
 | `apps/web-overlay/src/lib/video-code-sandbox-runtime.ts` | 276 |
 | `apps/web-overlay/src/lib/video-concept-graph-navigator.ts` | 243 |
+| `apps/web-overlay/src/lib/video-count.ts` | 56 |
 | `apps/web-overlay/src/lib/video-danmaku-engine.ts` | 190 |
 | `apps/web-overlay/src/lib/video-danmaku-sentiment.ts` | 149 |
 | `apps/web-overlay/src/lib/video-deadlink-sweeper.ts` | 491 |
@@ -3104,6 +3110,7 @@
 | `apps/web-overlay/test/bili-parse-route.test.ts` | 265 |
 | `apps/web-overlay/test/bilibili-wbi.test.ts` | 287 |
 | `apps/web-overlay/test/bookmark-import-guard.test.ts` | 228 |
+| `apps/web-overlay/test/brand-logo-legacy-path.test.ts` | 68 |
 | `apps/web-overlay/test/brief-hotlist-honest-empty.test.ts` | 177 |
 | `apps/web-overlay/test/brief-hotrow-target-guard.test.ts` | 68 |
 | `apps/web-overlay/test/brief-overflow-minw0-guard.test.ts` | 48 |
@@ -3166,9 +3173,11 @@
 | `apps/web-overlay/test/csp-report.test.ts` | 181 |
 | `apps/web-overlay/test/csrf-protection.test.ts` | 217 |
 | `apps/web-overlay/test/csrf-token-route.test.ts` | 92 |
+| `apps/web-overlay/test/current-year-guard.test.ts` | 40 |
 | `apps/web-overlay/test/custom-site-input.test.ts` | 126 |
 | `apps/web-overlay/test/daily-focus.test.ts` | 253 |
 | `apps/web-overlay/test/dashboard-components.test.ts` | 279 |
+| `apps/web-overlay/test/data-loader-dedupe.test.ts` | 111 |
 | `apps/web-overlay/test/data-loader-health.test.ts` | 44 |
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
@@ -3199,11 +3208,12 @@
 | `apps/web-overlay/test/drama-continue-watch-time-meta.test.ts` | 173 |
 | `apps/web-overlay/test/drama-dark-mode.test.ts` | 90 |
 | `apps/web-overlay/test/drama-due-badge.test.ts` | 264 |
-| `apps/web-overlay/test/drama-duplicate-keys.test.ts` | 197 |
+| `apps/web-overlay/test/drama-duplicate-keys.test.ts` | 198 |
 | `apps/web-overlay/test/drama-featured-genres.test.ts` | 91 |
-| `apps/web-overlay/test/drama-rankings-section.test.ts` | 228 |
+| `apps/web-overlay/test/drama-rankings-section.test.ts` | 229 |
+| `apps/web-overlay/test/drama-retry.test.ts` | 171 |
 | `apps/web-overlay/test/drama-search.test.ts` | 186 |
-| `apps/web-overlay/test/drama-unified-page.test.ts` | 214 |
+| `apps/web-overlay/test/drama-unified-page.test.ts` | 215 |
 | `apps/web-overlay/test/drama-unified.test.ts` | 243 |
 | `apps/web-overlay/test/drama-watch-migration.test.ts` | 143 |
 | `apps/web-overlay/test/drama-watch-stats.test.ts` | 170 |
@@ -3268,6 +3278,7 @@
 | `apps/web-overlay/test/first-visit-trust.test.ts` | 320 |
 | `apps/web-overlay/test/floating-quick-nav-diy-decouple.test.ts` | 93 |
 | `apps/web-overlay/test/font-size-mobile-entry.test.ts` | 69 |
+| `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
 | `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
 | `apps/web-overlay/test/geek-micro-tools.test.ts` | 74 |
 | `apps/web-overlay/test/github-fallback.test.ts` | 104 |
@@ -3334,7 +3345,7 @@
 | `apps/web-overlay/test/horizontal-scroll-fade.test.ts` | 129 |
 | `apps/web-overlay/test/hot-filter-url.test.ts` | 168 |
 | `apps/web-overlay/test/hot-plugin-tab.test.ts` | 168 |
-| `apps/web-overlay/test/hot-recompute-stamp.test.ts` | 71 |
+| `apps/web-overlay/test/hot-recompute-stamp.test.ts` | 73 |
 | `apps/web-overlay/test/hot-report-click.test.ts` | 85 |
 | `apps/web-overlay/test/hot-retry-keeps-stale.test.ts` | 75 |
 | `apps/web-overlay/test/hot-tag-display.test.ts` | 53 |
@@ -3349,6 +3360,7 @@
 | `apps/web-overlay/test/hub-internal-token.test.ts` | 139 |
 | `apps/web-overlay/test/hub-proxy.test.ts` | 329 |
 | `apps/web-overlay/test/hub-public-session-fallback.test.ts` | 158 |
+| `apps/web-overlay/test/hub-retry-first-open.test.ts` | 87 |
 | `apps/web-overlay/test/hub-route-policy.test.ts` | 116 |
 | `apps/web-overlay/test/hub-session-fail-closed.test.ts` | 330 |
 | `apps/web-overlay/test/hub-timeout.test.ts` | 86 |
@@ -3499,7 +3511,7 @@
 | `apps/web-overlay/test/plugin-market-touch-footer.test.ts` | 155 |
 | `apps/web-overlay/test/plugin-ok-envelope.test.ts` | 41 |
 | `apps/web-overlay/test/plugin-phase2-c.test.ts` | 110 |
-| `apps/web-overlay/test/plugin-phase2e-feedback.test.ts` | 379 |
+| `apps/web-overlay/test/plugin-phase2e-feedback.test.ts` | 386 |
 | `apps/web-overlay/test/plugin-preview.test.ts` | 119 |
 | `apps/web-overlay/test/plugin-rank-eligibility.test.ts` | 128 |
 | `apps/web-overlay/test/plugin-review-form-lazy-guard.test.ts` | 38 |
@@ -3757,10 +3769,11 @@
 | `apps/web-overlay/test/video-autonomous-harvest-enhanced.test.ts` | 301 |
 | `apps/web-overlay/test/video-bilibili-hd-parser.test.ts` | 470 |
 | `apps/web-overlay/test/video-caption-search.test.ts` | 347 |
-| `apps/web-overlay/test/video-card-on-demand.test.ts` | 255 |
+| `apps/web-overlay/test/video-card-on-demand.test.ts` | 257 |
 | `apps/web-overlay/test/video-catalog-read.test.ts` | 276 |
 | `apps/web-overlay/test/video-category-filter.test.ts` | 64 |
 | `apps/web-overlay/test/video-code-learning-two.test.ts` | 116 |
+| `apps/web-overlay/test/video-count-parity.test.ts` | 119 |
 | `apps/web-overlay/test/video-cowatch-deleted.test.ts` | 80 |
 | `apps/web-overlay/test/video-detail-polish.test.ts` | 96 |
 | `apps/web-overlay/test/video-doc-read.test.ts` | 77 |
@@ -4244,8 +4257,12 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
 | `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1386 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
@@ -4299,6 +4316,8 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
+| `docs/wiki/09-run-and-test.md` | 466 |
+| `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/09-run-and-test.md` | 466 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
@@ -4520,7 +4539,7 @@
 | `packages/core/src/query-correction.ts` | 399 |
 | `packages/core/src/query-intent.ts` | 234 |
 | `packages/core/src/quicklink.ts` | 113 |
-| `packages/core/src/ranking.ts` | 175 |
+| `packages/core/src/ranking.ts` | 271 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
 | `packages/core/src/rest-responses/bindings.ts` | 426 |
@@ -4633,6 +4652,7 @@
 | `packages/core/test/query-correction.test.ts` | 202 |
 | `packages/core/test/query-intent.test.ts` | 127 |
 | `packages/core/test/quicklink.test.ts` | 63 |
+| `packages/core/test/rank-dedupe.test.ts` | 81 |
 | `packages/core/test/ranking-nan-guard.test.ts` | 57 |
 | `packages/core/test/ranking-profile.test.ts` | 212 |
 | `packages/core/test/recipes-and-comparison.test.ts` | 105 |
@@ -4805,7 +4825,7 @@
 | `packages/store/src/repository/user-data.ts` | 741 |
 | `packages/store/src/repository/users.ts` | 678 |
 | `packages/store/src/repository/vault.ts` | 245 |
-| `packages/store/src/repository/videos.ts` | 505 |
+| `packages/store/src/repository/videos.ts` | 535 |
 | `packages/store/src/repository/wanted-searches.ts` | 168 |
 | `packages/store/src/repository/watchlist.ts` | 247 |
 | `packages/store/src/repository/workspace-blobs.ts` | 71 |
@@ -4958,7 +4978,7 @@
 | `packages/store/test/vector-codec.test.ts` | 178 |
 | `packages/store/test/vector-gate.test.ts` | 84 |
 | `packages/store/test/vector-similarity.test.ts` | 67 |
-| `packages/store/test/video-catalog.test.ts` | 283 |
+| `packages/store/test/video-catalog.test.ts` | 308 |
 | `packages/store/test/workspace-blobs.test.ts` | 80 |
 | `packages/store/tsconfig.json` | 10 |
 
@@ -5328,6 +5348,7 @@
 | `scripts/vitest-github-reporter.mjs` | 122 |
 | `scripts/warmup-routes.mjs` | 107 |
 | `scripts/warmup-routes.test.mjs` | 82 |
+| `scripts/windows/register-58q8-services.ps1` | 42 |
 | `scripts/worker-budget.test.ts` | 64 |
 | `scripts/worker-budget.ts` | 55 |
 

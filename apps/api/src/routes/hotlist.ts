@@ -37,6 +37,15 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         ctx.repo.listHotlistSources(),
         ctx.repo.listAllHotlistEntries(),
       ]);
+      // 空缓存首访自愈（58q8 ①）：一源条目都没有（新部署/缓存被清）时，
+      // 后台入队一轮 hotlist_refresh 立即补抓，而不是干等每小时的排期；
+      // 本次响应仍如实下发 empty 状态（不拿空榜冒充数据），下一次请求
+      // 就能读到刷新结果。enqueueJobIfAbsent 按 kind 去重，并发首访只入一条。
+      if (entries.length === 0) {
+        void ctx.repo.enqueueJobIfAbsent("hotlist_refresh", { trigger: "hotlist-empty-cache" }).catch(() => {
+          // 入队失败不阻断读路径：排期任务仍会按小时补抓，页面如实展示 empty。
+        });
+      }
       const stateById = new Map(states.map((s) => [s.source, s]));
       const itemsBySource = new Map<string, typeof entries>();
       for (const entry of entries) {

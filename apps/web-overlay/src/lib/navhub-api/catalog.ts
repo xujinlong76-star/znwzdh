@@ -51,7 +51,13 @@ export async function fetchRelatedTags(
 export async function fetchTags(onDegraded?: DegradedHandler): Promise<HubTag[]> {
   // 读契约类型（而不是手写的 HubTag）：中枢若改名 name/slug/count，
   // 这里的返回值就无法赋给 HubTag[]，编译期直接红。
-  return degrade([], () => getJson<TagListResponse>('/api/tags?minCount=1&limit=100'), onDegraded)
+  return degrade([], async () => {
+    const data = await getJson<TagListResponse>('/api/tags?minCount=1&limit=100')
+    // 与 fetchCategories 同口径：非数组是中枢故障，不能让 TagCloud 的
+    // filter/reduce/map 在渲染期抛错。
+    if (!Array.isArray(data)) throw new Error('标签响应格式异常')
+    return data
+  }, onDegraded)
 }
 
 /* ------------------------------ 类目 ------------------------------ */

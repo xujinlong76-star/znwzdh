@@ -116,15 +116,21 @@ export function describeCrash(error: unknown, digest?: string): CrashInfo {
         detail: message || undefined,
         retryable: false,
       }
-    default:
+    default: {
+      const detail = isUselessDetail(message) ? undefined : message
       return {
         ...base,
         badge: '运行时异常',
         title: '页面渲染遇到错误',
-        hint: '重新加载通常可以恢复。若反复出现，请把下面的编号与详情一并反馈，便于定位。',
-        detail: isUselessDetail(message) ? undefined : message,
+        // 客户端 runtime 错误常既无 digest、detail 又被过滤；此时页面下方
+        // 不会渲染编号/详情，文案不能承诺不存在的东西（2026-12-12 线上实测）。
+        hint: id || detail
+          ? '重新加载通常可以恢复。若反复出现，请把下面的编号与详情一并反馈，便于定位。'
+          : '重新加载通常可以恢复。若反复出现，请复制下方诊断信息，并反馈页面地址与发生时间，便于定位。',
+        detail,
         retryable: true,
       }
+    }
   }
 }
 

@@ -226,12 +226,49 @@ const PRICING_VALUE_LABELS: Record<string, string> = {
 }
 
 /**
+ * 其余分面轴受控值 → 中文名（与详情页 FACET_VALUE_LABELS 同口径照抄）。
+ * 此前只有 pricing 翻译，其余轴原样直出——已选 chip 露 `watch-drama`
+ * 这类原始枚举是内部泄漏（桌面深测）。watch-drama 是历史自由值，
+ * 不在受控词表内，单独补映射；未知值仍回退原样（chip 必须可见可清）。
+ */
+const FACET_VALUE_LABELS: Record<string, Record<string, string>> = {
+  pricing: PRICING_VALUE_LABELS,
+  platform: {
+    web: 'Web 网页端',
+    ios: 'iOS / iPadOS',
+    android: 'Android',
+    macos: 'macOS',
+    windows: 'Windows',
+    linux: 'Linux',
+    extension: '浏览器插件',
+  },
+  form: {
+    saas: '在线 SaaS',
+    self_hosted: '自托管 / 私有部署',
+    cli: '命令行工具',
+    api: '开发者 API / SDK',
+    desktop: '独立桌面软件',
+    library: '代码库 / 框架',
+  },
+  language: { zh: '中文友好', en: '英文', multilingual: '多国语言' },
+  scene: {
+    dev: '开发编程',
+    design: '设计创意',
+    ai: 'AI 与智能',
+    content: '内容创作',
+    productivity: '效率办公',
+    ops: '运维与云原生',
+    'watch-drama': '追剧',
+  },
+}
+
+/**
  * U-210：已选分面的一枚展示芯片。
  *
  * 只依赖 URL 归一化后的 `facets`，不依赖中枢 /api/facets 分布——
  * 分面栏取数失败/分布为空/选中值不在分布里时，已选分面仍有落点可见、可清。
- * 轴名取中文映射，未知键原样显示 key，不静默吞掉；pricing 的受控值取中文，
- * 其余轴的值原样展示（与 inferredConditionLabels 同口径）。
+ * 轴名取中文映射，未知键原样显示 key，不静默吞掉；受控值取中文名
+ * （FACET_VALUE_LABELS），未知历史值回退原样保证 chip 可见可清。
  */
 interface SelectedFacetChip {
   key: string
@@ -250,7 +287,7 @@ export function describeSelectedFacets(facets: Record<string, string[]>): Select
   for (const [key, values] of Object.entries(facets)) {
     const keyLabel = FACET_KEY_LABELS[key] ?? key
     for (const value of values ?? []) {
-      const valueLabel = key === 'pricing' ? (PRICING_VALUE_LABELS[value] ?? value) : value
+      const valueLabel = FACET_VALUE_LABELS[key]?.[value] ?? value
       out.push({ key, keyLabel, value, valueLabel })
     }
   }

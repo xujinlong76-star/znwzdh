@@ -52,7 +52,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
   const newCount = day.newSites.length
   const pickCount = day.hotPicks.length
   return (
-    <li className="rounded-xl border bg-card p-4">
+    <li id={`brief-${day.date}`} className="scroll-mt-20 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />
@@ -134,6 +134,21 @@ export function BriefTimeline({ history }: { history: HubBriefHistory | null }) 
       <p className="mb-3 text-xs text-muted-foreground">
         每日一版，按天往回看；这里放的是那一天的快照，不用今天的数据重算。当天还没生成简报是正常的。
       </p>
+
+      {days.length > 1 ? (
+        // 日期跳转行：历史只有列表没有切换控件时，逐日锚点是最小可用导航
+        <nav aria-label="按日期跳转" className="mb-3 flex flex-wrap gap-1.5">
+          {days.map((day) => (
+            <a
+              key={day.date}
+              href={`#brief-${day.date}`}
+              className="rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+            >
+              {day.date}
+            </a>
+          ))}
+        </nav>
+      ) : null}
 
       {days.length === 0 ? (
         // AC-S1：空态文案，不渲染空白列表、不报错、无 role=alert

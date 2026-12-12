@@ -69,6 +69,8 @@ function SignUpInner() {
     try {
       const res = await fetch('/api/hub/account/register', {
         method: 'POST',
+        // 超时兜底：接口挂住时不能无限「注册中」（桌面深测空提交 >20s 超时）
+        signal: AbortSignal.timeout(15_000),
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           username: username.trim(),
@@ -88,9 +90,13 @@ function SignUpInner() {
       }
       setIsLoading(false)
       setErrorMessage(data?.error ?? '注册失败，请稍后重试')
-    } catch {
+    } catch (err) {
       setIsLoading(false)
-      setErrorMessage('网络异常，请检查服务是否可用')
+      setErrorMessage(
+        err instanceof DOMException && err.name === 'TimeoutError'
+          ? '注册请求超时，请检查网络后重试'
+          : '网络异常，请检查服务是否可用',
+      )
     }
   }
 

@@ -882,6 +882,13 @@ export function SimilarHubClient({
             </div>
           </div>
 
+          {visibleSuggestions.length === 0 ? (
+            // 种子站取数失败/为空时给明确空态，不留「有标题无卡片」的哑区
+            // （桌面深测：热门入口无卡片且无任何说明）
+            <p className="rounded-xl border border-dashed border-border/70 bg-card/50 p-4 text-sm text-muted-foreground">
+              热门入口暂时取不到，可以直接在上方输入域名、站名或一句话需求查找相似网站。
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSuggestions.map((item) => {
               const targetLabel = item.displayTarget || formatDisplayTarget(item.url)

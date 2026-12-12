@@ -185,7 +185,7 @@ export function buildDecisionFaq(decision: SiteDecision, input: { title: string 
   const heatParts: string[] = []
   if (rank) heatParts.push(rank.text)
   heatParts.push(
-    decision.favoritesCount > 0 ? `已被 ${decision.favoritesCount} 位用户收藏` : '暂无收藏记录',
+    decision.favoritesCount > 0 ? `已被 ${decision.favoritesCount} 位用户收藏` : '还没有用户收藏这个站',
   )
   if (decision.visitCount > 0) heatParts.push(`站内累计访问 ${decision.visitCount} 次`)
   const heatAnswer = `${heatParts.join('；')}。`

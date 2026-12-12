@@ -13,6 +13,7 @@ import { Badge } from '@/registry/new-york/ui/badge'
 import { useToast } from '@/registry/new-york/hooks/use-toast'
 import type { VideoReplacementRecord } from '@/types/navigation'
 import { RotateCcw, ArrowRight } from 'lucide-react'
+import { formatZhDate, formatZhDateOnly } from '@/lib/date-format'
 
 interface ReplacementHistoryDialogProps {
   open: boolean
@@ -151,7 +152,7 @@ export function ReplacementHistoryDialog({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] text-muted-foreground">
-                      {new Date(record.timestamp).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}
+                      {formatZhDate(record.timestamp)}
                     </span>
                     {record.rolledBack ? (
                       <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -182,7 +183,7 @@ export function ReplacementHistoryDialog({
                       {record.oldItem.title}
                     </div>
                     <div className="text-[11px] text-muted-foreground truncate">
-                      UP主: {record.oldItem.videoConfig?.author || '未知'} · 发布于: {record.oldItem.videoConfig?.publishedAt ? new Date(record.oldItem.videoConfig.publishedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '未知'}
+                      UP主: {record.oldItem.videoConfig?.author || '未知'} · 发布于: {record.oldItem.videoConfig?.publishedAt ? formatZhDateOnly(new Date(record.oldItem.videoConfig.publishedAt)) : '未知'}
                     </div>
                   </div>
 
@@ -200,7 +201,7 @@ export function ReplacementHistoryDialog({
                       {record.newItem.title}
                     </div>
                     <div className="text-[11px] text-muted-foreground truncate">
-                      UP主: {record.newItem.videoConfig?.author || '未知'} · 发布于: {record.newItem.videoConfig?.publishedAt ? new Date(record.newItem.videoConfig.publishedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '未知'}
+                      UP主: {record.newItem.videoConfig?.author || '未知'} · 发布于: {record.newItem.videoConfig?.publishedAt ? formatZhDateOnly(new Date(record.newItem.videoConfig.publishedAt)) : '未知'}
                     </div>
                   </div>
                 </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Button } from '@/registry/new-york/ui/button'
 import { ShieldCheck, Play, RefreshCw, Loader2 } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 
 /**
  * 视频健康巡检面板（管理端视频页）。
@@ -70,10 +71,11 @@ async function statusFetcher(url: string): Promise<HealthSweepStatus> {
   return parseJsonResponse<HealthSweepStatus>(res)
 }
 
+
 // 时间戳转本地日期时间，空值显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
-  return new Date(ts).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+  return formatZhDate(ts)
 }
 
 // 毫秒间隔转“每 x 小时/分钟”

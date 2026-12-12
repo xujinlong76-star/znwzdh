@@ -261,7 +261,10 @@ for (const rel of [
   // site-provider/dynamic-metadata 全仓零引用（真实站点配置走 readSiteSettings）；
   // src/app/middleware.ts 位于 app/ 下 Next 不加载，是误导性死代码（真入口 proxy.ts）；
   // admin/user-nav.tsx 的 overlay 影子已随本批删除（AdminLayoutClient 自带用户菜单，
-  // 全仓无人 import），上游版引 next-auth/react 须修剪防复活。
+  // 全仓无人 import），上游版引 next-auth/react 须修剪防复活；
+  // api/home/site 路由的 overlay 版已随本批删除（无消费方），上游版声明
+  // runtime='edge'，与 cacheComponents 不兼容会让 next build 直接失败（PR #637
+  // CI 实证），须修剪防复活。
   "src/components/site-provider.tsx",
   "src/components/dynamic-metadata.tsx",
   "src/app/middleware.ts",

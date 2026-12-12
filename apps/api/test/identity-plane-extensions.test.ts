@@ -252,6 +252,7 @@ describe("工作空间名册：个人空间恒为本人（C2-F6）", () => {
     expect(await ctxB.repo.getWorkspaceBlob("ws_members:shared:ws-personal")).toBeNull();
     expect(await ctxB.repo.getWorkspaceBlob("ws_members:" + VICTIM + ":ws-personal")).toBeNull();
     expect(await ctxB.repo.getWorkspaceBlob("ws_members:ws-personal")).toBeNull();
+    expect(await ctxB.repo.getWorkspaceBlob("ws_members:shared:ws-personal")).toBeNull();
     expect(await ctxB.repo.getUserVault("ws_members:" + VICTIM + ":ws-personal")).toBeNull();
   });
 

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * 「今日待看」入口徽标：移动端底栏「短剧」Tab 角标 + /drama 页顶「我的追剧」药丸文案。
  *
@@ -19,7 +20,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import MobileNav from '../src/components/mobile-nav'
 import { DramaContent } from '../src/components/drama-content'
@@ -128,8 +130,21 @@ function renderNav(): string {
   return renderToString(createElement(MobileNav))
 }
 
+// mounted 门控后追剧区只在挂载后渲染（水合对齐）：jsdom 真挂载并 flush effect。
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+function mountHtml(element: ReactElement): string {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  const html = container.innerHTML.replace(/<!-- -->/g, '')
+  act(() => { root.unmount() })
+  container.remove()
+  return html
+}
+
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES }))
+  return mountHtml(createElement(DramaContent, { sites: SITES }))
 }
 
 describe('底栏「短剧」Tab：待看角标', () => {

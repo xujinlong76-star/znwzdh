@@ -173,7 +173,7 @@ describe("后台举报页：来源文案逐值穷尽，不再二元兜底", () =
     expect(ADMIN).not.toMatch(/\?\s*'来自搜索纠错'\s*:\s*'来自站点详情页'/);
     // 查表后必须留一个显式未知占位：不许再兜底成某个已知来源
     expect(ADMIN).toContain("来自未知来源（");
-    expect(ADMIN).toMatch(/Object\.hasOwn\(labels, source\) \? labels\[source\] : undefined/);
+    expect(ADMIN).toContain("(Object.hasOwn(labels, source) ? labels[source] : undefined) ??");
   });
 
   it("全文件只有一份来源判断（不存在第二套 if/三元）", () => {

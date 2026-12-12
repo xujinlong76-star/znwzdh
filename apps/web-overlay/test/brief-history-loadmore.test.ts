@@ -43,6 +43,10 @@ beforeEach(() => {
   mocks.loadBriefHistory.mockReset()
 })
 
+afterAll(() => {
+  vi.resetModules()
+})
+
 describe('BFF /api/brief/history', () => {
   it('透传 beforeDate 与 limit', async () => {
     mocks.loadBriefHistory.mockResolvedValue({ ok: true, days: [day('2026-12-01')], hasMore: false })

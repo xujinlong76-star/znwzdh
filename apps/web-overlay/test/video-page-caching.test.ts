@@ -58,7 +58,9 @@ describe('搜索倒排索引只在需要时构建', () => {
     // 若依赖 searchQuery，用户每敲一个字符就会重建一次索引
     const memoBlock = code.match(/const searchIndex = useMemo\([\s\S]*?\)\s*\n/)
     expect(memoBlock, '找不到 searchIndex 的 useMemo 定义').toBeTruthy()
+    // 全量目录到达后索引须重建（effectiveCatalog），但仍不依赖逐字变的 searchQuery
     expect(memoBlock![0]).toMatch(/\[\s*hasQuery\s*,\s*effectiveCatalog\s*\]/)
+    expect(memoBlock![0]).not.toContain('searchQuery')
   })
 })
 

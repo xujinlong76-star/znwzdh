@@ -149,6 +149,7 @@ describe("Next-Gen 5.0: 2. 动态工具合成与 SSRF 沙箱执行 (Dynamic Tool
 
     const mockExecutor = createGuardedApiExecutor({
       fetchFn: mockFetch as unknown as typeof fetch,
+      allowedHosts: ["example.com"],
     });
 
     const response = await mockExecutor("https://api.example.com/metrics");

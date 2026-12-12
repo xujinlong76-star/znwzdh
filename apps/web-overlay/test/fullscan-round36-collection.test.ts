@@ -63,11 +63,13 @@ describe("第36轮 水合一致性：管理台日期文本显式 locale 与时�
   });
 
   it("视频巡检与替换历史时间走 zh-CN + Asia/Shanghai", () => {
+    // 时间格式化已收口到共享 date-format（zh-CN + Asia/Shanghai），两处都走它
+    expect(src("src/lib/date-format.ts")).toContain("timeZone: 'Asia/Shanghai'");
     expect(src("src/app/admin/videos/components/HealthSweepPanel.tsx")).toContain(
-      "toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai'",
+      "formatZhDate(ts)",
     );
     expect(src("src/app/admin/videos/components/ReplacementHistoryDialog.tsx")).toContain(
-      "timeZone: 'Asia/Shanghai'",
+      "formatZhDate(record.timestamp)",
     );
   });
 });

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * B1 收尾：/drama「继续追」行 + 首页微胶囊的相对时间 meta。
  *
@@ -19,7 +20,8 @@ import { describe, expect, it, vi, afterAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { DramaContent, progressTimeMeta } from '../src/components/drama-content'
 import {
@@ -105,8 +107,21 @@ function setWatchlist(
 
 const SITES = [{ id: 'nav-hongguo', title: '红果短剧', href: 'https://www.hongguo.com' }]
 
+// mounted 门控后追剧区只在挂载后渲染（水合对齐）：jsdom 真挂载并 flush effect。
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+function mountHtml(element: ReactElement): string {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  const html = container.innerHTML.replace(/<!-- -->/g, '')
+  act(() => { root.unmount() })
+  container.remove()
+  return html
+}
+
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES }))
+  return mountHtml(createElement(DramaContent, { sites: SITES }))
 }
 
 // DS1204-C2b/C2d：首页「继续追」胶囊已并入 HomeCapsuleRow 的下拉菜单，

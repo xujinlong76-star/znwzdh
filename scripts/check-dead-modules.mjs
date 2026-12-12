@@ -105,6 +105,8 @@ let BASELINE = [
   // --- 2026-12-12 fullscan 登记（生产消费方删除后仅守卫测试面引用，结论见 BASELINE_NOTES）---
   "apps/web-overlay/src/lib/video-opaque-sandbox.ts",
   // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
+  // --- 2026-12-12 #637 登记（D-03 删消费链后仅测试面引用，结论见 BASELINE_NOTES）---
+  "apps/web-overlay/src/lib/video-opaque-sandbox.ts",
 ];
 
 /**
@@ -156,6 +158,8 @@ let BASELINE_NOTES = {
     "keep（C 守卫测试）：test/video-evolution-v4.test.ts 直接 import；唯一 src 引用者为 video-wasm-terminal-pane.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
   "apps/web-overlay/src/lib/video-code-sandbox-runtime.ts":
     "keep（C 守卫测试）：test/video-evolution-v10.test.ts 直接 import VirtualFileSystem/SandboxRuntime，test/opaque-code-sandbox-guard.test.ts 直接 import 并按源码路径读取断言；唯一 src 引用者为 video-sandbox-runner-pane.tsx（2026-11-16 随快照复活文件清理删除，见 delete-48-gate-baseline-2026-11-16.md §8）；lib 本身因测试引用保留",
+  "apps/web-overlay/src/lib/video-opaque-sandbox.ts":
+    "keep（C 守卫测试）：test/opaque-code-sandbox-guard.test.ts 与 video-evolution-v8/v10 直接 import OpaqueSession 等；src 消费链（video-code-sandbox-runtime / video-live-test-runner）已于 #637 D-03 删除死消费链后零 src 引用，与同批 video-* lib 同口径保留待决策，勿当死代码随手删",
   "apps/web-overlay/src/lib/video-p2p-danmaku-mesh.ts":
     "keep（C 守卫测试）：test/video-evolution-v7.test.ts 直接 import；其唯一 src 引用者 video-danmaku-mesh-monitor.tsx 于 2026-11-16 死模块清理第 2 批删除（2026-11-13 只删了 4 个 pane，该 dialog 当时未删，见 0722 D 线 §4.1），lib 本身仍有测试覆盖，勿当死代码删除",
   "apps/web-overlay/src/lib/video-neural-denoiser.ts":

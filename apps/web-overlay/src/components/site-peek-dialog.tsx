@@ -205,7 +205,7 @@ export function SitePeekDialog({
     setVisualLoading(true)
     try {
       const res = await fetch(`/api/hub/sites/${encodeURIComponent(item.id)}/visual`, { method: 'POST' })
-      const data = await res.json().catch(() => { /* 视觉接口非 JSON 时按无图处理，走下方失败提示 */ return null })
+      const data = await res.json().catch(() => { /* 非 JSON 按无预览图处理，保留占位 */ return null })
       if (res.ok && data?.imageUrl) {
         setVisualUrl(data.imageUrl)
       } else {

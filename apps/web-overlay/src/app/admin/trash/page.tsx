@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { useToast } from '@/components/ui/use-toast'
 import { Trash2, Undo2, Loader2 } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 
 interface TrashedSite {
   id: string
@@ -156,7 +157,7 @@ export default function AdminTrashPage() {
                       </div>
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(site.updatedAt).toLocaleString('zh-CN')}
+                      {formatZhDate(site.updatedAt)}
                     </td>
                     <td className="px-3 py-2">
                       <div className="whitespace-nowrap flex justify-end gap-1.5">

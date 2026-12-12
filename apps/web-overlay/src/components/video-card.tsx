@@ -96,7 +96,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
     // （签名不能在这里现算：node:crypto 会把 buffer/crypto 垫片打进客户端包）
     // 特别说明：对于 Bilibili（hdslb.com / biliimg.com）等存在已知严格防盗链及网络重置（net::ERR_CONNECTION_CLOSED）的域，
     // 若服务端已下发预签代理 URL，直接优先走代理，避免首屏控制台大量 ERR 噪音与闪烁重试
-    const isStrictAntiLeech = isAllowedHost(rawCoverPath, ['hdslb.com', 'biliimg.com'])
+    const isStrictAntiLeech = isAllowedHost(rawCoverPath.startsWith('//') ? `https:${rawCoverPath}` : rawCoverPath, ['hdslb.com', 'biliimg.com'])
     const normalizedCoverPath = (isUsingProxy || isStrictAntiLeech) && item.mediaProxyIconUrl
         ? item.mediaProxyIconUrl
         : rawCoverPath

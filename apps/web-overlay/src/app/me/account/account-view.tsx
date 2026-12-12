@@ -96,8 +96,8 @@ export function AccountView() {
     }
     setPwSaving(true)
     try {
-      // auth-client 拉入 better-auth/react，静态 import 会让 /me/account 初始包
-      // 超预算 7KB（CI bundle 门禁实测）；改密是低频动作，提交时再动态加载。
+      // 动态导入：auth-client（含 better-auth 客户端）只在用户真正改密时
+      // 才需要，不进 /me/account 首屏初始 chunk（bundle 预算 818KB）。
       const { changePassword } = await import('@/lib/auth-client')
       const res = await changePassword({ email: overview?.user?.email ?? '', currentPassword, newPassword })
       if (!res.ok) {

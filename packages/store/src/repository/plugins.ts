@@ -1983,11 +1983,8 @@ export async function enablePluginInstall(
 ): Promise<PluginDisableResult> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
-  // L5：未上架（下架/待审/驳回）插件不得重新启用恢复客户端运行效果；
-  // 与评价入口同口径。停用不受此限（关掉效果永远安全）。
-  if (plugin.status !== "published") {
-    throw new Error("该插件未上架（已下架或待审核），无法启用");
-  }
+  // L5：未上架插件不得重新启用（与评价入口同口径）；停用不受此限。
+  if (plugin.status !== "published") throw new Error("该插件未上架（已下架或待审核），无法启用");
   const who = identity.trim().slice(0, 120) || "anonymous";
   const install = await getPluginInstall(repo, plugin.id, who);
   if (!install || install.removedAt !== null) {
@@ -2482,9 +2479,7 @@ export async function createPluginReview(
 
   // L4：浮点评分明确报错，不再 Math.round 静默四舍五入（4.6 变 5 星是假数据）
   const rating = Number(input.rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    throw new Error("评分必须为 1 到 5 之间的整数");
-  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error("评分必须为 1 到 5 之间的整数");
 
   // R4-10：与路由校验同口径（标题 ≤200 字、正文 ≤4000 字），超长时明确报错
   // 而不是静默截断。路由先校验，存储层再守一道（覆盖 /api/me/import 的

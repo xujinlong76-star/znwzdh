@@ -114,6 +114,20 @@ export function HarvestModal({
     ? [{ id: 'all', title: '🌐 全部技术领域巡航 (默认全量)' }, ...categories.map(c => ({ id: c.id, title: c.title }))]
     : CATEGORIES_OPTIONS
 
+  /**
+   * 每次打开都按入口上下文重置。
+   *
+   * 此前 `selectedCategory` 只在首次挂载时初始化为 'all'，从「轮换此分类」打开弹窗时
+   * 目标分类丢失（用户还得手动再选一遍，选错就采错分类）。现在入口传
+   * `initialCategoryId`，打开即以它预选；从顶栏「热点采集」进入则仍是全量。
+   */
+  useEffect(() => {
+    if (!open) return
+    setSelectedCategory(initialCategoryId && initialCategoryId !== 'all' ? initialCategoryId : 'all')
+    setReport(null)
+    setMode('idle')
+  }, [open, initialCategoryId])
+
   // 勾选/取消勾选一个采集平台，至少保留一个
   const togglePlatform = (p: VideoPlatformType) => {
     if (loading) return
@@ -200,6 +214,12 @@ export function HarvestModal({
               description: `成功新增 ${report.totalAddedCount || 0} 个优质视频，淘汰替换 ${report.totalReplacedCount || 0} 个过时内容`,
             })
             onCompleted?.()
+          } else {
+            // 预演必须有可见结果：只渲染报告没有提示时，试运行看起来像「点了没反应」
+            toast({
+              title: '试运行完成（未落库）',
+              description: `候选 ${report.totalHarvestedCount} 条，符合入库 ${report.totalAddedCount} 条，拟替换 ${report.totalReplacedCount} 条；被拒原因见弹窗明细。`,
+            })
           }
           return
         }
@@ -310,18 +330,19 @@ export function HarvestModal({
                   </div>
                 </div>
 
-                {/* 采集平台通道选择 */}
+                {/* 采集平台通道选择：实测如实标注接入状态，不再谎称 4/4 全部接入 */}
                 <div className="space-y-1.5 pt-1">
                   <div className="text-[11px] font-medium text-muted-foreground flex items-center justify-between">
                     <span className="flex items-center gap-1">
                       <Radar className="w-3 h-3 text-primary" />
-                      <span>采集平台通道 ({selectedPlatforms.length} / {HARVEST_PLATFORMS.length} 已选)</span>
+                      <span>采集平台通道（已接入 B站与 YouTube 真实链路，其余 0）</span>
                     </span>
                     <span className="text-[10px]">多平台并发检索 · 自动提取直链与封面</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {HARVEST_PLATFORMS.map((p) => {
                       const active = selectedPlatforms.includes(p.id)
+                      const isConnected = p.id === 'bilibili' || p.id === 'youtube'
                       return (
                         <button
                           key={p.id}
@@ -334,6 +355,7 @@ export function HarvestModal({
                               ? 'bg-background border-border text-foreground shadow-2xs'
                               : 'opacity-40 bg-muted/30 border-transparent text-muted-foreground hover:opacity-75'
                           )}
+                          title={isConnected ? '已完整接入真实检索与解析通道' : '该平台尚未接入真实后端适配器，勾选时不执行有效检索'}
                         >
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
@@ -347,6 +369,9 @@ export function HarvestModal({
                                 ? `库内现存 ${platformCounts[p.id]} 条`
                                 : '尚无入库'}
                           </span>
+                          {!isConnected && (
+                            <span className="text-[9px] px-1 rounded bg-muted text-muted-foreground">未接入</span>
+                          )}
                           {active && <Check className="w-3 h-3 text-emerald-500" />}
                         </button>
                       )

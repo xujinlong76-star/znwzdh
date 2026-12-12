@@ -23,6 +23,10 @@ describe("planDetailGate：路径分诊与语法闸", () => {
     expect(planDetailGate("/")).toEqual({ kind: "pass" });
     expect(planDetailGate("/sites")).toEqual({ kind: "pass" });
     expect(planDetailGate("/marketplace")).toEqual({ kind: "pass" });
+    // 静态子路由不是插件 slug，必须放行（否则 probe 恒 404 误杀导入页等）
+    for (const seg of ["import", "mine", "publish", "installed", "categories"]) {
+      expect(planDetailGate("/marketplace/" + seg)).toEqual({ kind: "pass" });
+    }
     expect(planDetailGate("/videos")).toEqual({ kind: "pass" });
     expect(planDetailGate("/hot")).toEqual({ kind: "pass" });
   });

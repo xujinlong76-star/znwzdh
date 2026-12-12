@@ -164,8 +164,9 @@ describe("DashboardStatusDonut 状态分布与 SLA 成功率契约", () => {
     expect(code).toContain("export function DashboardStatusDonut");
   });
 
-  it("SLA 算法：涵盖 2xx+3xx 成功率与全 0 边界（无流量不编造 100%）", () => {
-    expect(code).toContain("hasTraffic ? (((s2xx + s3xx) / safeTotal) * 100).toFixed(1) : null");
+  it("SLA 算法：涵盖 2xx+3xx 成功率与全 0 边界降级保护", () => {
+    // 无流量时 SLA 为 null（诚实空态），不再伪报 100.0
+    expect(code).toContain("const slaRate = hasTraffic ? (((s2xx + s3xx) / safeTotal) * 100).toFixed(1) : null");
   });
 
   it("甜甜圈几何参数不变量：半径 60 与 strokeDasharray 弧长计算", () => {

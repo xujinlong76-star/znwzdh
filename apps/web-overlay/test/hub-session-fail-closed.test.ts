@@ -277,11 +277,14 @@ describe("/api/me 匿名合并绑定", () => {
     body: JSON.stringify({ anonId: "anon-9f8e7d6c-5b4a-3210-fedc-ba9876543210" }),
   });
 
-  it("没有匿名绑定 cookie 时成功无操作（不代签、不转发合并）", async () => {
+  it("没有匿名绑定 cookie 时成功无操作，绝不代签任意 anonId（第36轮口径）", async () => {
     session = loggedInSession();
 
     const response = await meRoute.POST(mergeRequest(), { params: Promise.resolve({ path: ["merge"] }) });
 
+    // 无绑定 = 本浏览器从未以匿名身份写过服务端数据，没有可合并的：
+    // 200 无操作（旧 401 让直接登录的新浏览器每页重复打 merge），
+    // 且不向中枢发任何请求、不为 body 里的 anonId 签名。
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, merged: false, reason: "no_anon_binding" });
     expect(hubRequests).toHaveLength(0);

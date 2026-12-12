@@ -62,6 +62,10 @@ beforeEach(() => {
   vi.mocked(commitFile).mockClear()
 })
 
+afterAll(() => {
+  vi.resetModules()
+})
+
 describe('GET /api/navigation 降级不吞', () => {
   it('降级时回 503 而非 200 空数组/基线', async () => {
     mocks.degraded = true

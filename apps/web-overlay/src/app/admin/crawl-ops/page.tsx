@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Activity, RefreshCw, ShieldCheck, ClipboardCheck, Globe2, AlertTriangle, CheckCircle2, XCircle, Plus, Pause, Play, Trash2 } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
@@ -35,8 +36,8 @@ const DEFAULT_POLICY:ModerationPolicy={enabled:false,mode:'shadow',autoApproveCo
 function Stat({label,value,detail}:{label:string;value:string|number;detail?:string}) {
   return <Card><CardHeader className="pb-2"><CardDescription>{label}</CardDescription><CardTitle className="text-2xl tabular-nums">{value}</CardTitle></CardHeader>{detail&&<CardContent className="pt-0 text-xs text-muted-foreground">{detail}</CardContent>}</Card>
 }
-// 毫秒时间戳转中文日期时间字符串
-function time(value:number){return new Date(value).toLocaleString('zh-CN',{hour12:false})}
+// 毫秒时间戳转中文日期时间字符串（固定东八区，SSR 与首帧水合同一文本）
+function time(value:number){return formatZhDate(value)}
 
 /**
  * 爬取运营页：候选队列、来源管理、审核策略与模型分析。

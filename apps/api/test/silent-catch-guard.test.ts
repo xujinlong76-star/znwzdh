@@ -245,7 +245,6 @@ export const ALLOW_LIST: AllowListEntry[] = [
   { file: "routes/trash.ts", reason: BEST_EFFORT_REASON },
   { file: "routes/videos.ts", reason: LOOKUP_REASON },
   { file: "routes/workspaces.ts", reason: "存量 payload 非法 JSON：按无名册处理（后续写入会覆盖）" },
-  { file: "routes/workspaces.ts", reason: LOOKUP_REASON },
   { file: "server.ts", reason: AUDIT_REASON },
   { file: "server.ts", reason: BEST_EFFORT_REASON },
   { file: "storage.ts", reason: BEST_EFFORT_REASON },

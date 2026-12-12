@@ -71,9 +71,14 @@ async function runOne(siteId: string, resolver: DnsResolverLike, systemResolver?
   const targets = await ctx.repo.listSites();
   await handleHealthCheck(ctx, {}, fakeRun(), async () => selectionFor(siteId, targets), {
     dnsResolver: resolver,
-    // 金丝雀失败会回退系统解析器再过金丝雀；不注入时 CI 的真实系统
-    // 解析器能过金丝雀，整轮不失败——金丝雀用例须把回退路也钉死。
-    ...(systemResolver ? { systemResolver } : {}),
+    // 专用解析器金丝雀失败会回退系统解析器再过金丝雀：注入同样失败的
+    // 系统解析器，否则 CI 上真实系统 DNS 能解析 example.com 时回退成功、
+    // 金丝雀用例不抛错（环境相关假绿/假红）。
+    systemResolver: {
+      lookup: async () => {
+        throw new Error("system resolver down");
+      },
+    },
   });
 }
 

@@ -35,6 +35,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { telemetryState } from '@/lib/telemetry-status'
+import { formatZhDate } from '@/lib/date-format'
 import { NotificationDeliveryPanel } from '@/components/admin/notification-delivery-panel'
 import { useToast } from '@/components/ui/use-toast'
 
@@ -955,7 +956,7 @@ export default function AdminJobsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(j.createdAt).toLocaleString('zh-CN')}
+                        {formatZhDate(j.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {(j.status === 'pending' || j.status === 'running') && (

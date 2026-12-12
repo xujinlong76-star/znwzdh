@@ -26,6 +26,7 @@ import { NavIcon } from '@/components/nav-icon'
 import { Button } from "@/registry/new-york/ui/button"
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import { isAllowedHost } from '@/lib/safe-url'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { buildVideoSearchIndex, searchVideoIndex } from '@/lib/video-search-index'
 import {

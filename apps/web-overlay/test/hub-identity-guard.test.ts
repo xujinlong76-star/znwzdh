@@ -100,10 +100,12 @@ describe('源码守卫：代理与 BFF 真的用了裁决器', () => {
     expect(src).toContain('set-cookie')
   })
 
-  it('/api/me BFF：合并前必须校验匿名绑定 cookie，缺失无操作、MAC 不符即 401', () => {
+  it('/api/me BFF：合并前必须校验匿名绑定 cookie，无绑定无操作、MAC 失败即 401', () => {
     const src = readFileSync(resolve(ROOT, 'src/app/api/me/[[...path]]/route.ts'), 'utf8')
     expect(src).toContain('parseAnonCookie(')
-    expect(src).toContain("reason: 'no_anon_binding'")
+    // 第36轮口径：无绑定 cookie 成功无操作（不代签 body anonId），
+    // 有绑定但 MAC 校验失败仍 401；不一致时以带 MAC 的 cookie 身份为准。
+    expect(src).toContain('no_anon_binding')
     expect(src).toContain('匿名身份绑定校验失败，已拒绝合并')
     expect(src).not.toContain('pendingAnonCookie')
     expect(src).toContain('ANON_COOKIE')

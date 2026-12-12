@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * /drama 页级渲染测试（2026-11-30 短剧重构 P1-5/P1-6/P2-4/文案收敛 / C 线）。
  *
@@ -12,7 +13,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { DramaContent } from "../src/components/drama-content";
 import type { DramaUnifiedResponse, UnifiedDrama } from "../src/lib/drama-unified";
@@ -143,10 +145,22 @@ const SITES = [
   { id: "nav-douyin", title: "抖音", href: "https://www.douyin.com", description: "抖音，需在抖音 App 内观看", group: "audience" },
 ] as never;
 
+// mounted 门控后追剧区只在挂载后渲染（水合对齐）：jsdom 真挂载并 flush effect。
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+function mountHtml(element: ReactElement): string {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  const html = container.innerHTML.replace(/<!-- -->/g, '')
+  act(() => { root.unmount() })
+  container.remove()
+  return html
+}
+
 function render(): string {
   unifiedState.data = SNAPSHOT;
-  // React SSR 在文本与 {expr} 边界插 <!-- -->，断言前先去掉。
-  return renderToString(createElement(DramaContent, { sites: SITES })).replace(/<!-- -->/g, "");
+  return mountHtml(createElement(DramaContent, { sites: SITES }));
 }
 
 describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {

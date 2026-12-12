@@ -19,7 +19,7 @@ describe("round43", () => {
   });
   it("租约 version null 先查活租约并建档，degraded 如实透出", () => {
     const lock = src("src/lib/video-harvest-lock.ts");
-    expect(lock).toMatch(/current\.owner\ !==\ owner[\s\S]*?version\ ===\ null/);
+    expect(lock.slice(0, lock.indexOf("version === null"))).toContain("current.owner !== owner");
     expect(src("src/lib/video-harvest-service.ts")).toContain("leaseDegraded");
   });
   it("append/mutate 损坏读不覆盖", () => {

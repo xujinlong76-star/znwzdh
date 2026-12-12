@@ -118,7 +118,7 @@ async function VideoPlayerBody({
     const { initialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
     const faviconUrl = siteData?.appearance?.favicon ?? ''
 
-    // 地标只渲染一个：找不到与正常播放共用同一个 <main>，内容按状态切换
+    // 单一地标：找不到与正常播放互斥分支共用同一个 main（跳过链接恒有落点）
     return (
         <main id="main-content" className={notFound ? 'mx-auto max-w-2xl px-4 py-16 text-center' : undefined}>
             {notFound ? (

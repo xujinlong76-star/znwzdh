@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { countCategorySites, estimateTruncatedSectionHeight } from "../src/lib/modular/category-counts";
+import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from "../src/lib/modular/category-counts";
 import { filterNavigationData, processNavigationData } from "../src/lib/data-loader";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -130,14 +130,23 @@ describe("首屏三个出口共用同一份算式", () => {
     expect(overlayFile(section)).not.toMatch(/const subCount = subCats\.reduce/);
   });
 
-  it("站内目录带走中枢 active 口径（A-10），树口径只作中枢计数缺失时回退", () => {
+  it("站内目录带胶囊走中枢 active 口径（A-10），中枢计数缺失时回退树口径", () => {
     const src = overlayFile(quickJump);
-    // 目录带已抽成独立组件：映射在页面算，回退逻辑跟着组件走
+    // A-10 修订：胶囊与分类页并排可比，必须同源中枢 active；树口径只作回退。
+    // 旧契约（胶囊显示树数）致同名分类首页 182 vs 分类页 177 系统性漂移。
     const toolbar = overlayFile("src/components/directory-pill-toolbar.tsx");
     expect(src).toContain("[cat.id, countCategorySites(cat)]");
-    expect(src).toContain("buildPillCounts(directoryLinks, treeSiteCounts)");
     expect(src).toContain("counts={pillCounts}");
+    expect(src).toContain("buildPillCounts(directoryLinks, treeSiteCounts)");
     expect(toolbar).toContain("counts?.get(link.id) ?? link.count");
+    // 算式行为：中枢数优先，0/缺失回退树数，树也没有则 0
+    const pills = buildPillCounts(
+      [{ id: "a", count: 177 }, { id: "b", count: 0 }, { id: "c", count: 0 }],
+      new Map([["a", 182], ["b", 5]]),
+    );
+    expect(pills.get("a")).toBe(177);
+    expect(pills.get("b")).toBe(5);
+    expect(pills.get("c")).toBe(0);
   });
 
   it("中枢计数的职责写进注释：它管的是链过去会不会 404，不是「有几张卡片」", () => {

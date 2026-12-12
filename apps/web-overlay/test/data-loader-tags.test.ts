@@ -51,7 +51,7 @@ describe("processNavigationSubItem：tags 放行", () => {
     });
     expect(valid.videoConfig).toEqual({ type: "youtube", videoId: "v1" });
 
-    // 非法类型回退 bilibili（既有行为，别被 tags 改动顺手破坏）
+    // 非法类型回退 custom（不再冒充 bilibili 生成错误嵌入地址）
     const fallback = processNavigationSubItem({
       id: "s4",
       title: "坏类型",

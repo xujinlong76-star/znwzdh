@@ -148,7 +148,7 @@ async function readWidgetJsonLimited(res: Response): Promise<unknown> {
     if (value) {
       total += value.byteLength
       if (total > MAX_WIDGET_RESPONSE_BYTES) {
-        await reader.cancel().catch(() => { /* 超限已判定，取消流失败不改变抛错结果 */ })
+        await reader.cancel().catch(() => { /* 取消失败无碍：下行即抛超限错误终止读取 */ return undefined })
         throw new Error('response-too-large')
       }
       chunks.push(value)

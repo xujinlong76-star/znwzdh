@@ -49,7 +49,7 @@ function publicSweepReport<T extends { updatedData?: unknown }>(report: T): Omit
 
 /**
  * GET /api/videos/health-sweep：返回健康巡检调度器状态、断点与指标。
- * 须管理员身份。
+ * 须管理员身份。**任何异常都回 JSON**。
  */
 export async function GET() {
   try {
@@ -82,7 +82,7 @@ export async function GET() {
 
 /**
  * POST /api/videos/health-sweep：手动触发视频健康巡检（可续扫）。
- * 须管理员身份，已在跑时 409。
+ * 须管理员身份，已在跑时 409。**任何异常都回 JSON**。
  */
 export async function POST(request: Request) {
   try {

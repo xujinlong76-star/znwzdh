@@ -57,6 +57,7 @@ function listPageFiles(dir: string): string[] {
  */
 const LANDMARK_ELSEWHERE: Record<string, string> = {
   "src/app/page.tsx": "首页主体在 components/navigation-content.tsx",
+  "src/app/not-found.tsx": "404 主体在 components/not-found-view.tsx（壳只传 pathname）",
   "src/app/vm/[mode]/page.tsx":
     "展示模式预渲染变体与首页同一主体（default 重导出，地标同样由 components/navigation-content.tsx 提供）",
   "src/app/videos/page.tsx": "视频页主体在 components/video-content.tsx",

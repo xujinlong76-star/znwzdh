@@ -85,11 +85,7 @@ import {
   syncWorkspaceToUrl,
   writeStoredWorkspace,
 } from '@/lib/workspace-persist'
-import {
-  buildPillCounts,
-  countCategorySites,
-  estimateTruncatedSectionHeight,
-} from '@/lib/modular/category-counts'
+import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
@@ -1037,10 +1033,8 @@ export function NavigationContent({
     [sortedCategories],
   )
 
-  const pillCounts = useMemo(
-    () => buildPillCounts(directoryLinks, treeSiteCounts),
-    [directoryLinks, treeSiteCounts],
-  )
+  // A-10：目录带胶囊走中枢 active 口径，树口径回退（算式见 category-counts）。
+  const pillCounts = useMemo(() => buildPillCounts(directoryLinks, treeSiteCounts), [directoryLinks, treeSiteCounts])
 
   /* ------------------------- 多选批量操作 -------------------------
    *

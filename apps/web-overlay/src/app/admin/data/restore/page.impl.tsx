@@ -26,7 +26,7 @@ import { Checkbox } from '@/registry/new-york/ui/checkbox'
 import { hubGet, hubSend } from '@/lib/navhub-api/core'
 import { describeDegrade } from '@/lib/degrade'
 import { readSessionRaw, removeSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
-
+import { formatZhDate } from '@/lib/date-format'
 
 /**
  * 取一次性 CSRF token（R06）：备份恢复是敏感写操作，预演与执行各需一个 fresh token
@@ -610,7 +610,7 @@ export default function RestoreBackupPage() {
     if (!backup?.exportedAt) return null
     const date = new Date(backup.exportedAt)
     if (Number.isNaN(date.getTime())) return null
-    return date.toLocaleString('zh-CN')
+    return formatZhDate(backup.exportedAt)
   }, [backup])
 
   // 后台任务未结束时禁止开新恢复：两个恢复并发写同一个库，谁赢谁输说不清

@@ -338,8 +338,7 @@ describe("P1-2 线C 死链提案闭环", () => {
     expect(replIssue.recommendedAction).toBe("redirect_to_alternative");
     expect(replIssue.autoResolvable).toBe(true);
     expect(replIssue.waybackRecoveryUrl).toBeUndefined();
-    // 平替理由原样，实测档位结构化透传 grade（不再压进 reason 文案，
-    // 前端按 grade 判定可采纳性，不冒充已验证）
+    // 探活档位结构化透传（grade 字段），不压进 reason 文案冒充/掩盖档位
     expect(replIssue.suggestedReplacements[0].reason).toBe("同类目");
     expect(replIssue.suggestedReplacements[0].grade).toBe("verified");
     expect(replIssue.suggestedReplacements[1].reason).toBe("标签相近");
@@ -584,6 +583,7 @@ describe("P1-2 线C 死链提案闭环", () => {
       expect(res.statusCode, res.payload).toBe(200);
       const summary = res.json().summary;
       expect(summary.totalSites).toBe(0);
+      // 空库健康度无意义记 null，不报满分 100 冒充健康
       expect(summary.healthScore).toBeNull();
       expect(summary.issues).toEqual([]);
       expect(summary.issuesTotal).toBe(0);

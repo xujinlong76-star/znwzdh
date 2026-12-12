@@ -28,7 +28,7 @@ describe("round42", () => {
     }
     const route = src("src/app/api/navigation/route.ts");
     const get = route.slice(route.indexOf("export async function GET"));
-    expect(get).toMatch(/getStorageVersionStrict[\s\S]*?getFileContentFreshWithStatus/);
+    expect(get.slice(0, get.indexOf("getFileContentFreshWithStatus"))).toContain("getStorageVersionStrict");
     expect(src("src/lib/video-harvest-lock.ts")).toContain("readLeaseStrict");
   });
   it("A8 纯字面量与 residuals 游程，metrics 对称", () => {

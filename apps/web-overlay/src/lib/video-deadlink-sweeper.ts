@@ -148,7 +148,7 @@ export async function probeVideoAvailability(
               allowedHosts: ['api.bilibili.com'],
               maxRedirects: 0,
               timeoutMs,
-            }).catch(() => { /* B站播放接口请求失败按未确认处理，不误判死链 */ return null })
+            }).catch(() => { /* 探活请求失败按未证实处理，不误判死链 */ return null })
             if (play?.ok) {
               const playJson = parseJsonBody(play.body)
               if (classifyBilibiliPlayurl(playJson.code) === 'embed_blocked') {
@@ -253,7 +253,7 @@ export async function probeVideoAvailability(
             timeoutMs,
             signal: controller.signal,
           },
-        ).catch(() => { /* YouTube 嵌入页请求失败按未确认处理，不误判死链 */ return null })
+        ).catch(() => { /* 探活请求失败按未证实处理，不误判死链 */ return null })
         if (watch?.ok) {
           const verdict = parseYoutubeEmbeddable(new TextDecoder('utf-8').decode(watch.body))
           if (verdict === 'embed_blocked') {

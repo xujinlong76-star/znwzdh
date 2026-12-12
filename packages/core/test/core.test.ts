@@ -113,6 +113,16 @@ describe("RRF 融合", () => {
     expect(hits[0]!.siteId).toBe("chatgpt");
   });
 
+  it("A-07 边界：exact 第 1 名但标题不全等（只是包含/标签命中）不钉位，融合分说了算", () => {
+    const hits = fuse([
+      cand("partial", "exact", 1),
+      cand("multi", "fts", 1),
+      cand("multi", "semantic", 1),
+      cand("multi", "pinyin", 1),
+    ]);
+    expect(hits[0]!.siteId).toBe("multi");
+  });
+
   it("空输入返回空数组而不是抛错", () => {
     expect(fuse([])).toEqual([]);
   });

@@ -40,6 +40,7 @@ import {
   RefreshCw,
   Rocket,
 } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -170,7 +171,7 @@ function BaselineBadge({ status }: { status: BaselineStatus }) {
 // 基线时间字符串转中文日期时间，解析失败原样返回
 function formatBaselineTime(at: string): string {
   const d = new Date(at)
-  return Number.isNaN(d.getTime()) ? at : d.toLocaleString('zh-CN')
+  return Number.isNaN(d.getTime()) ? at : formatZhDate(at)
 }
 
 // 统计小卡片：标签 + 数值

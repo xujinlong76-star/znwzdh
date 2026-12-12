@@ -202,9 +202,8 @@ describe("检索接口", () => {
     expect(body.suggestions).not.toContain(q);
     expect(Array.isArray(body.popular)).toBe(true);
     expect(body.popular).not.toContain("搜不到的词甲");
-    // A-08：popular 排除 suggestions 已展示的词（本例热词只有两个、
-    // 都进了 suggestions，popular 可以为空，但不得与 suggestions 重复）
-    expect(body.popular.filter((w: string) => body.suggestions.includes(w))).toEqual([]);
+    // A-08：popular 排除 suggestions 已展示词（两区不重复说同一批词）
+    expect(body.popular.filter((t: string) => body.suggestions.includes(t))).toEqual([]);
   });
 
   it("有结果时不携带 suggestions/popular 字段（前端无需判断）", async () => {

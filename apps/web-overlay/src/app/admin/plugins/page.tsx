@@ -61,6 +61,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatZhDate } from '@/lib/date-format'
 
 const STATUS_TABS = [
   { key: 'pending', label: '待审核' },
@@ -198,7 +199,7 @@ function GovernancePanel({
         </div>
         <span className="text-[11px] font-mono text-muted-foreground">
           {/* generatedAt===0 是中枢没答上来，不是「没有预警」；两种状态不能共用一个空态 */}
-          {failed ? '预警数据本次未取回' : `生成于 ${new Date(generatedAt).toLocaleString('zh-CN')}`}
+          {failed ? '预警数据本次未取回' : `生成于 ${formatZhDate(generatedAt)}`}
         </span>
       </div>
 
@@ -1208,7 +1209,7 @@ export default function AdminPluginsPage() {
                     <span>·</span>
                     <span>星标: {item.starCount || 0}</span>
                     <span>·</span>
-                    <span>提交时间: {new Date(item.createdAt).toLocaleString('zh-CN')}</span>
+                    <span>提交时间: {formatZhDate(item.createdAt)}</span>
                   </div>
                 </div>
 
@@ -1540,11 +1541,11 @@ export default function AdminPluginsPage() {
                         </span>
                       )}
                       <span className="text-muted-foreground">
-                        v{review.installedVersion} · {new Date(review.createdAt).toLocaleString('zh-CN')}
+                        v{review.installedVersion} · {formatZhDate(review.createdAt)}
                       </span>
                       {review.status === 'hidden' && (
                         <span className="font-mono text-[10px] text-muted-foreground">
-                          处置于 {review.moderatedAt ? new Date(review.moderatedAt).toLocaleString('zh-CN') : '未知时间'}
+                          处置于 {review.moderatedAt ? formatZhDate(review.moderatedAt) : '未知时间'}
                         </span>
                       )}
                     </div>

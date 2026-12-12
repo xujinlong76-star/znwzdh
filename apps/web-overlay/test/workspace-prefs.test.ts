@@ -70,7 +70,8 @@ describe('workspace-prefs：选中工作区同步与视角记忆', () => {
     expect(readWorkspaceViewFilter('ws-team-shared')).toBeNull()
 
     expect(isPresetWorkspaceId('ws-personal')).toBe(true)
-    expect(isPresetWorkspaceId('ws-team-shared')).toBe(false) // 预设只剩个人空间（C2-F6）
+    // C2-F6 后预设只剩个人空间，旧团队预设不再是预设
+    expect(isPresetWorkspaceId('ws-team-shared')).toBe(false)
     expect(isPresetWorkspaceId('ws-123-custom')).toBe(false)
   })
 })

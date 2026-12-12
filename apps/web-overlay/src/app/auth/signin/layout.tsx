@@ -8,7 +8,7 @@ import type { Metadata } from 'next'
  */
 export const metadata: Metadata = {
   title: '登录',
-  description: '管理员登录',
+  description: '登录账号，收藏与偏好随账号同步。',
   robots: { index: false, follow: true },
 }
 

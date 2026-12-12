@@ -17,7 +17,7 @@
 | `apps/api` | 602 | 599 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9677 | 3116 | 6561 |
+| `apps/web-overlay` | 9679 | 3118 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11894** | **5222** | **6671** |
+| **合计** | **11896** | **5224** | **6671** |
 
 ## `根级文件`
 
@@ -1875,9 +1875,9 @@
 | `apps/web-overlay/src/app/auth/reset-password/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/reset-password/page.tsx` | 177 |
 | `apps/web-overlay/src/app/auth/signin/layout.tsx` | 20 |
-| `apps/web-overlay/src/app/auth/signin/page.tsx` | 371 |
+| `apps/web-overlay/src/app/auth/signin/page.tsx` | 382 |
 | `apps/web-overlay/src/app/auth/signup/layout.tsx` | 20 |
-| `apps/web-overlay/src/app/auth/signup/page.tsx` | 241 |
+| `apps/web-overlay/src/app/auth/signup/page.tsx` | 252 |
 | `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 130 |
 | `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 55 |
@@ -2543,6 +2543,7 @@
 | `apps/web-overlay/src/lib/arithmetic.ts` | 133 |
 | `apps/web-overlay/src/lib/ask-client.ts` | 314 |
 | `apps/web-overlay/src/lib/auth-client.ts` | 112 |
+| `apps/web-overlay/src/lib/auth-form-validation.ts` | 38 |
 | `apps/web-overlay/src/lib/auth-server-session.ts` | 76 |
 | `apps/web-overlay/src/lib/auth.config.ts` | 302 |
 | `apps/web-overlay/src/lib/auth.ts` | 308 |
@@ -3095,6 +3096,7 @@
 | `apps/web-overlay/test/architecture-recipe-card-palette-layout.test.ts` | 111 |
 | `apps/web-overlay/test/ask-page.test.ts` | 204 |
 | `apps/web-overlay/test/audit-regressions.test.ts` | 118 |
+| `apps/web-overlay/test/auth-form-validation.test.ts` | 33 |
 | `apps/web-overlay/test/auth-guard.test.ts` | 247 |
 | `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 123 |
 | `apps/web-overlay/test/auth-route-forward.test.ts` | 253 |

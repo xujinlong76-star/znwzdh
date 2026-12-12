@@ -506,9 +506,13 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
             ? degraded && displayHits.length === 0
               ? // 读屏同样不能把「没问成功」说成「没有找到」
                 '检索服务暂时不可用，本次没有取回站点结果'
-              : displayHits.length > 0 || pluginItems.length > 0 || matchedPaletteFavorites.length > 0 || matchedPaletteActions.length > 0 || matchedPaletteTools.length > 0
-                ? `找到 ${displayHits.length + pluginItems.length + matchedPaletteFavorites.length + matchedPaletteActions.length + matchedPaletteTools.length} 条结果`
-                : '没有找到匹配结果'
+              : displayHits.length > 0
+                ? // 只报站点数，与 /search 结果页同一口径；工具/操作/插件是
+                  // 独立通道，混进总数会让「下拉 13 条、结果页 8 条」对不上。
+                  `找到 ${displayHits.length} 个站点`
+                : pluginItems.length > 0 || matchedPaletteFavorites.length > 0 || matchedPaletteActions.length > 0 || matchedPaletteTools.length > 0
+                  ? '没有找到站点，有工具或操作可用'
+                  : '没有找到匹配结果'
             : ''}
       </p>
     </>

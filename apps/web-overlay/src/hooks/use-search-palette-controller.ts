@@ -73,6 +73,7 @@ import {
   matchPaletteFavorites,
   matchPaletteQuicklinks,
   matchPaletteTools,
+  resolvePaletteEnterTarget,
   ZERO_RTT_TOOLS,
   type PaletteActionEntry,
   type PaletteActionId,
@@ -1470,10 +1471,22 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
         if (navItems.length === 0) return
         // 没有高亮项时回车 = 打开第一条结果。原实现在 activeIndex === -1（默认态）
         // 直接忽略，「输完词直接回车」这个最常见的动作等于完全没反应。
-        // 默认目标必须是第一条「结果」（DIY/收藏/操作/工具/插件/站点），而不是第一条建议：
+        // 默认目标必须是第一条「结果」（DIY/收藏/工具/插件/站点），而不是第一条建议：
         // 建议是用来采纳改词的，直接回车的用户要的是打开，不是换词。
-        const firstResultIndex = navItems.findIndex((item) => item.kind !== 'suggestion')
-        const target = activeIndex >= 0 ? activeIndex : firstResultIndex >= 0 ? firstResultIndex : 0
+        // 操作行（长辈模式/主题/密度/添加站点）同样不能当默认目标：它们是改状态
+        // 的动作，必须用户显式高亮或点击才执行。2026-12-12 手机端实测：搜「AI」
+        // 时操作行排在站点结果之前，无高亮回车直接误开长辈模式。
+        const target = resolvePaletteEnterTarget(navItems, activeIndex)
+        if (target < 0) {
+          // 面板里只有建议/操作行：回车进搜索结果页（与早按回车兜底同一目的地），
+          // 不执行任何操作。
+          const q = liveQ
+          if (!q) return
+          e.preventDefault()
+          setIsFocused(false)
+          router.push(searchHref({ q }))
+          return
+        }
         // 交给真实元素处理：站点行是 role=option 的 div（onClick 打开），插件行是 Link（路由跳转）
         const el = findOptionElement(target)
         if (el) {

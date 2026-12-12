@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 605 | 602 | 3 |
+| `apps/api` | 611 | 608 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
 | `apps/web-overlay` | 9693 | 3132 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11918** | **5246** | **6671** |
+| **合计** | **11924** | **5252** | **6671** |
 
 ## `根级文件`
 
@@ -131,6 +131,7 @@
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 274 |
+| `apps/api/src/crawl-source-parser.ts` | 121 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |
 | `apps/api/src/crawl/crawl-rate-limit.ts` | 65 |
 | `apps/api/src/crawl/robots-rules.ts` | 254 |
@@ -154,14 +155,16 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 44 |
-| `apps/api/src/jobs.ts` | 2794 |
+| `apps/api/src/jobs.ts` | 2800 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
-| `apps/api/src/jobs/index.ts` | 21 |
-| `apps/api/src/jobs/schedules.ts` | 126 |
+| `apps/api/src/jobs/index.ts` | 25 |
+| `apps/api/src/jobs/schedules.ts` | 127 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/audit-scrub.task.ts` | 40 |
 | `apps/api/src/jobs/tasks/crawl-fetch.task.ts` | 639 |
 | `apps/api/src/jobs/tasks/crawl-moderate.task.ts` | 21 |
+| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 207 |
+| `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 207 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 364 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 119 |
@@ -350,7 +353,7 @@
 | `apps/api/test/ai-find-coverage.test.ts` | 152 |
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |
 | `apps/api/test/ai-find.test.ts` | 285 |
-| `apps/api/test/ai-plugin-auditor.test.ts` | 823 |
+| `apps/api/test/ai-plugin-auditor.test.ts` | 834 |
 | `apps/api/test/ai-plugin-generate.test.ts` | 331 |
 | `apps/api/test/ai-plugin-probe-classify.test.ts` | 40 |
 | `apps/api/test/alerts-dedupe.test.ts` | 167 |
@@ -430,7 +433,10 @@
 | `apps/api/test/crawl-p12b.test.ts` | 294 |
 | `apps/api/test/crawl-parse.test.ts` | 138 |
 | `apps/api/test/crawl-robots.test.ts` | 114 |
+| `apps/api/test/crawl-source-parser.test.ts` | 49 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
+| `apps/api/test/crawl-sources-worker.test.ts` | 158 |
+| `apps/api/test/crawl-url-queue.test.ts` | 161 |
 | `apps/api/test/crdt-cas-409.test.ts` | 302 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
@@ -499,10 +505,10 @@
 | `apps/api/test/job-abort-boundary.test.ts` | 470 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
-| `apps/api/test/job-payload-schema.test.ts` | 87 |
+| `apps/api/test/job-payload-schema.test.ts` | 88 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
 | `apps/api/test/job-tiers.test.ts` | 363 |
-| `apps/api/test/jobs-cron-timer.test.ts` | 99 |
+| `apps/api/test/jobs-cron-timer.test.ts` | 114 |
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
 | `apps/api/test/jobs-pagination.test.ts` | 176 |
@@ -536,7 +542,7 @@
 | `apps/api/test/me-watchlist-sync.test.ts` | 276 |
 | `apps/api/test/me-write-scope.test.ts` | 245 |
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
-| `apps/api/test/metrics-format.test.ts` | 862 |
+| `apps/api/test/metrics-format.test.ts` | 863 |
 | `apps/api/test/navigation-manual-order.test.ts` | 124 |
 | `apps/api/test/navigation-shards.test.ts` | 395 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
@@ -4337,7 +4343,7 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-extensions-scripts-docker.md` | 161 |
-| `docs/wiki/09-run-and-test.md` | 466 |
+| `docs/wiki/09-run-and-test.md` | 467 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 434 |
 | `docs/wiki/12-user-center.md` | 97 |
@@ -4533,7 +4539,7 @@
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 78 |
-| `packages/core/src/job-payloads.ts` | 235 |
+| `packages/core/src/job-payloads.ts` | 237 |
 | `packages/core/src/json-schema.ts` | 37 |
 | `packages/core/src/keyboard-nav.ts` | 142 |
 | `packages/core/src/knowledge-graph.ts` | 398 |
@@ -4648,7 +4654,7 @@
 | `packages/core/test/http-url-schema.test.ts` | 93 |
 | `packages/core/test/hyperbolic-extra.test.ts` | 128 |
 | `packages/core/test/hyperbolic-projection.test.ts` | 102 |
-| `packages/core/test/job-payloads.test.ts` | 152 |
+| `packages/core/test/job-payloads.test.ts` | 153 |
 | `packages/core/test/keyboard-nav.test.ts` | 67 |
 | `packages/core/test/layout-sync.test.ts` | 180 |
 | `packages/core/test/llm-utils.test.ts` | 103 |

@@ -196,6 +196,8 @@ export const JobPayloadSchemas = {
   tap_sync: z.object({}).strict(),
   // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
   crawl_moderate: z.object({}).strict(),
+
+  crawl_sources: z.object({}).strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

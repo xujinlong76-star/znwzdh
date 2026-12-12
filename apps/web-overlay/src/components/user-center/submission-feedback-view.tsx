@@ -70,7 +70,11 @@ export function SubmissionFeedbackView() {
       // 被判为 anonymous，后端缺 identity 直接 400——未登录投稿者（投稿主力）
       // 将永远看不到自己的汇报。getIdentity() 登录优先、否则本机 anonId。
       const identity = getIdentity()
-      const res = await fetch('/api/hub/submissions/feedback', { headers: anonHeaders(identity) })
+      // 超时兜底：中枢/网关挂住时不能无限转圈（桌面深测 /me/feedback 504 同族）
+      const res = await fetch('/api/hub/submissions/feedback', {
+        headers: anonHeaders(identity),
+        signal: AbortSignal.timeout(10_000),
+      })
       // 响应体不是 JSON（网关错误页等）按无数据处理，由 res.ok 分支兜底
       const data = await res.json().catch(() => { /* 解析失败即视为无数据，由 res.ok 判定 */ return null })
       if (seq !== requestSeqRef.current) return // 旧请求晚返回：丢弃，不覆盖新结果
@@ -80,10 +84,14 @@ export function SubmissionFeedbackView() {
         setItems(null) // 拉取失败清掉旧数据，不拿过期汇报冒充最新
         setError(data?.message || '收录反馈拉取失败，请稍后重试')
       }
-    } catch {
+    } catch (err) {
       if (seq !== requestSeqRef.current) return
       setItems(null)
-      setError('中枢暂不可用，请稍后重试')
+      setError(
+        err instanceof DOMException && err.name === 'TimeoutError'
+          ? '收录反馈拉取超时，请稍后重试'
+          : '中枢暂不可用，请稍后重试',
+      )
     } finally {
       if (seq === requestSeqRef.current) setLoading(false)
     }

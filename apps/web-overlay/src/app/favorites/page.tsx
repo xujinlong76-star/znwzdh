@@ -2696,7 +2696,10 @@ export default function FavoritesPage() {
                       <SiteFavicon title={f.title} url={f.href} icon={f.icon} className="w-full h-full object-contain rounded-xs" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold tracking-tight text-foreground group-hover:text-primary transition-colors truncate pr-8">
+                      <div
+                        title={f.title}
+                        className="text-sm font-semibold tracking-tight text-foreground group-hover:text-primary transition-colors truncate pr-8"
+                      >
                         {f.title}
                       </div>
                       {f.description && (
@@ -2704,7 +2707,7 @@ export default function FavoritesPage() {
                           {f.description}
                         </div>
                       )}
-                      <div className="text-xs text-muted-foreground font-mono mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground font-mono">
                         {new Date(f.createdAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}
                         {(() => {
                           const stale = staleById.get(f.siteId)

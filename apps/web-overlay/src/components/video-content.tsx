@@ -883,7 +883,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                         </div>
 
                         {/* 分类筛选芯片：URL ?c= 可分享，锚点 id 仍保留给深链 */}
-                        <nav aria-label="按分类筛选视频" className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-none">
+                        <nav aria-label="按分类筛选视频" className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5">
                             <button
                                 type="button"
                                 aria-pressed={activeCategoryId === null}
@@ -938,7 +938,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                         {subCategoryChips.length > 0 && (
                             <nav
                                 aria-label="按二级子分类细化筛选"
-                                className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-1 text-xs scrollbar-none px-2.5 py-1.5 rounded-xl bg-muted/40 border border-border/50 backdrop-blur-md"
+                                className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-1 text-xs px-2.5 py-1.5 rounded-xl bg-muted/40 border border-border/50 backdrop-blur-md"
                             >
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground/80 shrink-0 pl-1">
                                     <Layers className="w-3.5 h-3.5 text-primary" />
@@ -1013,7 +1013,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                             <div className="hidden sm:block h-3.5 w-px bg-border/60" />
 
                             {/* 时长偏好 */}
-                            <div className="flex items-center gap-1.5 text-xs overflow-x-auto scrollbar-none">
+                            <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-1">
                                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground shrink-0">
                                     <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>时长偏好：</span>

@@ -139,7 +139,7 @@ export function SiteDecisionKit({
             decision
               ? decision.favoritesCount > 0
                 ? `${decision.favoritesCount} 人收藏`
-                : '暂无收藏记录'
+                : '暂无用户收藏'
               : '暂时取不到'
           }
           sub={

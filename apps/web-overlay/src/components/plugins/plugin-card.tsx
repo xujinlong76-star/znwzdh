@@ -67,7 +67,7 @@ export function AuthorVerifiedBadge({ className }: { className?: string }) {
     <Badge
       variant="outline"
       data-testid="author-verified-badge"
-      title="已认证开发者：身份已验证，且无违规记录。认证由中枢/人工认证流程写入 authorVerified 字段，站内无自助认证入口。"
+      title="已认证开发者：身份已验证，且无违规记录。认证由站方核实后授予，站内无自助认证入口。"
       className={cn(
         'inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
         className

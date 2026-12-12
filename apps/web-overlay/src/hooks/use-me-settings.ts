@@ -68,15 +68,19 @@ export function useMeSettings(): MeSettingsController {
     setState('loading')
     setError(null)
     try {
-      // 会话探测失败 ≠ 匿名：网络 / HTTP / 解析三类各自决定文案，未知一律按「暂时无法确认」
+      // 会话探测失败 ≠ 设置不可用（桌面深测 2026-12-12）：本机设置始终可读可写，
+      // 探活失败时降级为本机匿名态并常驻提示，而不是整页 error 把设置锁死。
+      // 若实际已登录，改动先落本机，登录态恢复后由 hydrateSettingsFromCloud
+      // 的 updatedAt 分支补交云端，不会静默丢失；提示文案把这层说清。
       const probe = await probeClientSession()
       if (probe.kind !== 'ok') {
-        setError(
+        setSettings(readLocalUserSettings())
+        setNotice(
           isNetworkSessionFailure(probe)
-            ? '网络不可用，未能加载设置'
-            : '登录状态暂时无法确认，请稍后重试',
+            ? '网络不可用，登录状态暂时无法确认：当前改动先保存在本机，恢复后登录会自动同步到云端。'
+            : '登录状态暂时无法确认：当前改动先保存在本机，确认登录后会自动同步到云端。',
         )
-        setState('error')
+        setState('anonymous')
         return
       }
       if (!probe.session.user?.id) {

@@ -15,7 +15,8 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { fetchTags, type HubTag } from '@/lib/navhub-api'
+import { fetchTags } from '@/lib/navhub-api/catalog';
+import { type HubTag } from '@/lib/navhub-api/types';
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { Tags, ArrowLeft, Search, Hash, Flame, Video, ArrowRight, ChevronDown } from 'lucide-react'

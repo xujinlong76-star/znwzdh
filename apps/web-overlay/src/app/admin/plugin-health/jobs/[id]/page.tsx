@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 
 type AuditJobState = 'pending' | 'running' | 'done' | 'failed' | 'canceled'
 type ProbeOutcomeKind = 'ok' | 'blocked' | 'parked' | 'dead' | 'unverified' | 'server-error'

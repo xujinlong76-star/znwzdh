@@ -8,7 +8,7 @@
  *
  * 网络层可注入：测试里塞假的 install/fetch，不必发真请求。
  */
-import { fetchPluginDetail, installPlugin } from '@/lib/navhub-api'
+import { fetchPluginDetail, installPlugin } from '@/lib/navhub-api/plugins';
 import { setActiveTheme, type ActiveThemeConfig } from '@/lib/plugins/theme-runtime'
 
 export interface ThemeEnsureDeps {

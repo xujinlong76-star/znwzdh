@@ -9,7 +9,8 @@
     "semantic": 1.15,
     "personal": 0.3,
     "coverageStrength": 0.35,
-    "k": 60
+    "k": 60,
+    "ctr": 0.5
   },
   "thresholds": {
     "ndcgAtK": 0.96,

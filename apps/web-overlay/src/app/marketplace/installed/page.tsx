@@ -19,15 +19,7 @@ import { safeWindowOpen } from '@/lib/safe-url'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
-import {
-  fetchInstalledPlugins,
-  uninstallPlugin,
-  installPlugin,
-  disablePlugin,
-  enablePlugin,
-  fetchPluginDetail,
-  type HubPluginInstalledItem,
-} from '@/lib/navhub-api'
+import { fetchInstalledPlugins, uninstallPlugin, installPlugin, disablePlugin, enablePlugin, fetchPluginDetail, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins';
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'

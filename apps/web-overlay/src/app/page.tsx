@@ -6,7 +6,7 @@ import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
-import type { HubPluginItem } from "@/lib/navhub-api";
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
 import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";

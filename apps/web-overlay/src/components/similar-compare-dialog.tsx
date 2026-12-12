@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, Copy, ExternalLink, Link2, Scale } from 'lucide-react'
-import type { HubSimilarSiteMatch, HubSimilarTargetProfile } from '@/lib/navhub-api'
+import type { HubSimilarSiteMatch, HubSimilarTargetProfile } from '@/lib/navhub-api/similar';
 import { SiteFavicon } from '@/components/site-favicon'
 import { Button } from '@/components/ui/button'
 import {

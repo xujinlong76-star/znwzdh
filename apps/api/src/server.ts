@@ -26,6 +26,7 @@ import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
+import { parseTraceparent } from "./trace-context.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
 import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, sendError, type RateLimitQuota } from "./error-envelope.ts";
 import {
@@ -439,9 +440,16 @@ export async function buildServer(ctx: AppContext) {
     const incoming = String(req.headers["x-request-id"] ?? "").trim();
     const rid = incoming.length > 0 ? incoming.slice(0, 128) : req.id;
     (req as unknown as { requestId: string }).requestId = rid;
+    // W3C traceparent 透传（§6.3）：上游带了合法 traceparent 时，把 traceId
+    // 挂进请求日志子字段，BFF ↔ API ↔ MCP 三跳按同一 traceId 对账。
+    // 缺失/畸形不挂字段也不自造 traceId（见 trace-context.ts 行为约定）。
+    const trace = parseTraceparent(req.headers["traceparent"]);
+    if (trace) {
+      (req as unknown as { traceId: string }).traceId = trace.traceId;
+    }
     // 让每行日志都带同一个 requestId：否则日志里只有进程内随机 reqId，
     // 客户端/反代拿 x-request-id 对不上任何一条记录。
-    req.log = req.log.child({ requestId: rid });
+    req.log = req.log.child(trace ? { requestId: rid, traceId: trace.traceId } : { requestId: rid });
     reply.header("x-request-id", rid);
     // Server-Timing 的起点：在 onSend 里算出「应用处理耗时」，
     // 让浏览器 DevTools / Lighthouse / RUM 都能把慢请求归因到服务端。

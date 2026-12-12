@@ -151,9 +151,19 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       const { PgVectorStore } = await import("@navhub/store");
       const store = new PgVectorStore({ db: db.pg as never, dim: config.embedding.dim });
       await store.init();
+      // 与 lite 分支同语义的启动自愈（ADR-0009）：PG 向量表与持久层计数不一致
+      // （换模型 / 跨进程写 / 手工删改）时用 embeddings 重灌，否则旧模型向量
+      // 会残留在 HNSW 里静默污染 KNN。只取当前模型/维度，计数一致时不读向量。
+      const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim };
+      if (await store.rehydrateIndex(await repo.savedEmbeddingIndex(vectorFilter))) {
+        await store.rebuildVectors(await repo.savedEmbeddings(vectorFilter));
+      }
       vectors = store;
       const pluginStore = new PgVectorStore({ db: db.pg as never, dim: config.embedding.dim, table: "plugins_vec" });
       await pluginStore.init();
+      if (await pluginStore.rehydrateIndex(await repo.savedPluginEmbeddingIndex(vectorFilter))) {
+        await pluginStore.rebuildVectors(await repo.savedPluginEmbeddings(vectorFilter));
+      }
       pluginVectors = pluginStore;
       notes.push("pgvector (HNSW) 就绪");
     } catch (err) {
@@ -197,7 +207,8 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       repo,
       fts,
       vectors,
-      embed: embedding ? (text: string) => embedding!.encode(text) : null,
+      // 搜索引擎的查询编码是用户在线请求：interactive，不被离线重索引挤占
+      embed: embedding ? (text: string) => embedding!.encode(text, { priority: "interactive" }) : null,
     },
     // semanticMinSimilarity 是 SearchEngineOptions（第二个参数），不是 SearchEngineDeps——
     // 放错对象会被 TS2353 挡下（2026-10-29 实测）。

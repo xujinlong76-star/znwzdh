@@ -339,7 +339,7 @@ export async function syncSeedCollections(
         slug: col.slug,
         title: col.title,
         description: col.description,
-        kind: (col.kind as any) ?? "topic",
+        kind: col.kind === "geo" || col.kind === "roadmap" ? col.kind : "topic",
         sites: resolvedSites,
         sort: idx,
       });
@@ -511,7 +511,7 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
 
     if (wantsEmbeddings && ctx.embedding) {
       try {
-        const vec = await ctx.embedding.encode(siteEmbeddingText({ title: site.title, description: site.description, url: site.url }));
+        const vec = await ctx.embedding.encode(siteEmbeddingText({ title: site.title, description: site.description, url: site.url }), { priority: "background" });
         await ctx.vectors.upsert([{ key: hashSiteId(site.id), siteId: site.id, vector: vec }]);
         await ctx.repo.saveEmbedding(site.id, config.embedding.model, vec);
         embedded++;

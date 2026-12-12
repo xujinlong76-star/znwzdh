@@ -137,10 +137,6 @@
       "lines": 1555,
       "batch": "未排期"
     },
-    "packages/ai/src/llm.ts": {
-      "lines": 1485,
-      "batch": "未排期"
-    },
     "apps/web-overlay/src/components/ecosystem-graph.tsx": {
       "lines": 1480,
       "batch": "未排期"

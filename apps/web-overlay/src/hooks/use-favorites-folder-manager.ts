@@ -11,13 +11,7 @@
  * （lib/favorites-folders 的 local- 前缀键）。
  */
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
-import {
-  createFavoriteFolder,
-  deleteFavoriteFolder,
-  listFavorites,
-  updateFavoriteFolder,
-  type HubFavoriteFolder,
-} from '@/lib/navhub-api'
+import { createFavoriteFolder, deleteFavoriteFolder, listFavorites, updateFavoriteFolder, type HubFavoriteFolder } from '@/lib/navhub-api/favorites';
 import { addLocalFolder, removeLocalFolder, renameLocalFolder, type LocalFolder } from '@/lib/favorites-folders'
 import {
   UNDO_WINDOW_MS,

@@ -193,6 +193,7 @@ const res = spawnSync(
     "packages/store/test/rollup-pg.e2e.test.ts",
     "packages/store/test/llm-quota-reservation-pg.e2e.test.ts",
     "packages/store/test/pg-null-site-idempotency.e2e.test.ts",
+    "packages/store/test/pg-vector-rehydrate.e2e.test.ts",
   ],
   { stdio: "inherit", env: process.env },
 );

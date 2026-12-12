@@ -45,8 +45,14 @@ function overlayRoot(): string {
   return hit
 }
 
-const paletteSrc = readFileSync(
-  join(overlayRoot(), 'src/components/search-palette.tsx'),
+// OmniBar 拆分后：orderedRecentVisits 由控制器计算、呈现层渲染，
+// 守卫跟到两个新家（原 search-palette.tsx 只剩壳）。
+const controllerSrc = readFileSync(
+  join(overlayRoot(), 'src/hooks/use-search-palette-controller.ts'),
+  'utf8',
+)
+const presentationSrc = readFileSync(
+  join(overlayRoot(), 'src/components/search/search-palette-presentation.tsx'),
   'utf8',
 )
 
@@ -100,10 +106,10 @@ describe('splitRecentVisitsForBoost（C2 前半）', () => {
 })
 
 describe('空面板接线（源码守卫）', () => {
-  it('search-palette 导入 splitRecentVisitsForBoost，渲染 orderedRecentVisits 而非原 recentVisits', () => {
-    expect(paletteSrc).toContain('splitRecentVisitsForBoost')
-    expect(paletteSrc).toContain('orderedRecentVisits')
-    expect(paletteSrc).toContain('{orderedRecentVisits.map((visit) => (')
-    expect(paletteSrc).not.toContain('{recentVisits.map((visit) => (')
+  it('控制器导入 splitRecentVisitsForBoost 算出 orderedRecentVisits，呈现层渲染它而非原 recentVisits', () => {
+    expect(controllerSrc).toContain('splitRecentVisitsForBoost')
+    expect(controllerSrc).toContain('orderedRecentVisits')
+    expect(presentationSrc).toContain('{orderedRecentVisits.map((visit) => (')
+    expect(presentationSrc).not.toContain('{recentVisits.map((visit) => (')
   })
 })

@@ -30,8 +30,9 @@ function overlayRoot(): string {
   return hit
 }
 
+// OmniBar 拆分后：Alt+数字键盘处理迁到控制器，守卫跟到新家。
 const paletteSrc = readFileSync(
-  join(overlayRoot(), 'src/components/search-palette.tsx'),
+  join(overlayRoot(), 'src/hooks/use-search-palette-controller.ts'),
   'utf8',
 )
 

@@ -15,7 +15,7 @@
  * 本机历史：最近 20 条问答只存 localStorage（问题 + 答案摘要 + 引用 siteId），
  * 服务端不存问答内容；/ask 页一键清空。
  */
-import { getApiToken, hubGet, hubUrl } from './navhub-api'
+import { getApiToken, hubGet, hubUrl } from './navhub-api/core'
 import { parseCopilotFrame } from './copilot-frame'
 
 export interface AskStatus {

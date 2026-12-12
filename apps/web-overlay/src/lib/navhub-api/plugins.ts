@@ -10,14 +10,13 @@ import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
 import type { PluginDiffResult, PluginManifest } from '../plugins/plugin-manifest'
 import type { InstalledPluginsResponse, PluginInstallResponse, PluginStarResponse, PluginUninstallResponse } from '../rest-contracts.generated'
-import { anonHeaders, degrade, getJson, notifyDegraded, sendJson } from './core'
+import { anonHeaders, degrade, getJson, notifyDegraded, sendJson, trackPluginEvent } from './core'
 import type { HubPluginAuditReport } from './ecosystem'
-import { trackPluginEvent } from './governance'
+import type { HubPluginBundleMember, HubPluginItem, HubPluginReviewItem, PluginUpgradeDiff } from './types'
+// 共享插件类型已下沉 types.ts（解 plugins↔governance 环）；此处再导出保持 barrel 导出面不变
+export type { HubPluginBundleMember, HubPluginItem, HubPluginReviewItem, PluginUpgradeDiff } from './types'
 
 /* ------------------------------ 插件市场 (Plugin Marketplace) ------------------------------ */
-
-/** 版本升级变动明细（已安装版本 → 市场最新版本；与核心 diffPluginManifests 的 PluginDiffResult 对齐，缺省表示无可对比数据） */
-export type PluginUpgradeDiff = PluginDiffResult
 
 /** 插件生态大盘遥测（服务端 GET /api/admin/plugins/metrics） */
 export interface HubPluginTelemetryMetrics {
@@ -48,94 +47,6 @@ export async function fetchPluginTelemetry(): Promise<HubPluginTelemetryMetrics 
   return degrade<HubPluginTelemetryMetrics | null>(null, () =>
     getJson<HubPluginTelemetryMetrics>('/api/admin/plugins/metrics'),
   )
-}
-
-export interface HubPluginBundleMember {
-  slug: string
-  kind: string
-  name: string | null
-  icon: string | null
-  version: string | null
-  status: string
-  available: boolean
-  reason?: string
-  summary?: {
-    siteCount?: number
-    categoryCount?: number
-    engineCount?: number
-    themeTokenCount?: number
-    boardCount?: number
-    bundleItemCount?: number
-    bundleKinds?: string[]
-  } | null
-}
-
-export interface HubPluginItem {
-  id: string
-  slug: string
-  kind: 'site-pack' | 'workspace-preset' | 'theme' | 'search-pack' | 'bundle'
-  name: string
-  description: string
-  icon?: string | null
-  author?: string | null
-  authorKind?: string | null
-  /** 作者公开页 key（身份不可逆哈希） */
-  ownerKey?: string | null
-  version: string
-  tags?: string[]
-  homepage?: string | null
-  license?: string | null
-  manifest: any
-  summary?: any
-  source: string
-  status: 'pending' | 'published' | 'rejected' | 'delisted' | 'quarantined'
-  installCount: number
-  starCount: number
-  reportCount: number
-  featured?: boolean
-  featuredRank?: number
-  ratingAvg?: number
-  reviewCount?: number
-  /** 待审版本的变更说明（仅作者中心/作者本人可见） */
-  pendingChangelog?: string | null
-  reviewNote?: string | null
-  reviewedAt?: number | null
-  publishedAt?: number | null
-  createdAt: number
-  updatedAt: number
-  installed?: boolean
-  starred?: boolean
-  installedVersion?: string | null
-  installedAt?: number | null
-  upgradeDiff?: PluginUpgradeDiff | null
-  /** 组合包成员解析结果（仅 kind=bundle 的详情响应返回） */
-  bundleItems?: HubPluginBundleMember[]
-  /** 组合包全部成员可用时为 true；任一成员失效则安装 fail closed */
-  bundleReady?: boolean
-  isOwner?: boolean
-  authorVerified?: boolean
-  forkedFromSlug?: string | null
-  remixCount?: number
-  pendingVersion?: string | null
-  /** 待审新版完整清单（仅作者/管理员视图返回，公开接口已剥离，C-2） */
-  pendingManifest?: PluginManifest
-  /** 驳回快照（B6，仅 ownerView 返回）：被驳回的版本/驳回前状态/时间/备注；
-   * 全为 null = 无待撤销的驳回。快照清单（rejectedManifest）永不返回。 */
-  rejectedVersion?: string | null
-  rejectedPrevStatus?: string | null
-  rejectedAt?: number | null
-  rejectedNote?: string | null
-  aiAudit?: {
-    score: number
-    level: string
-    auditedAt: number
-  } | null
-  reviewStats?: {
-    avgRating: number
-    reviewCount: number
-    ratingDistribution: Record<number, number>
-  } | null
-  myReview?: HubPluginReviewItem | null
 }
 
 /** 作者中心全量聚合（/api/plugins/mine 一次 SQL 算全，不限前 100 个） */
@@ -857,32 +768,6 @@ export async function fetchPluginVersionDetail(
 }
 
 /* ------------------------------ 真实安装用户评价与评分 ------------------------------ */
-
-export interface HubPluginReviewItem {
-  id: string
-  pluginId: string
-  identity: string
-  rating: number
-  title?: string | null
-  content?: string | null
-  installedVersion: string
-  status?: 'visible' | 'hidden' | string
-  reportCount?: number
-  moderationNote?: string | null
-  moderatedAt?: number | null
-  moderatedBy?: string | null
-  /** 作者官方回复（仅插件作者可写；服务端按作者身份校验） */
-  authorReply?: string | null
-  authorRepliedAt?: number | null
-  /** 被投「有用」的累计次数（P2-3） */
-  helpfulCount: number
-  /** 当前请求身份是否给这条评价投过「有用」（列表带 identity 时回填） */
-  helpfulByMe?: boolean
-  /** 评价作者当前是否仍处于活跃安装状态（B-3）：false = 发表时已验证安装，现已卸载 */
-  installedNow?: boolean
-  createdAt: number
-  updatedAt: number
-}
 
 /** 评价列表排序（P2-3）：helpful = 有用票数倒序；newest = 最新；highest/lowest = 评分高/低优先 */
 export type PluginReviewSort = 'helpful' | 'newest' | 'highest' | 'lowest'

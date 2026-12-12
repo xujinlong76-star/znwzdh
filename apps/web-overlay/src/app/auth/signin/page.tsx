@@ -257,7 +257,7 @@ function SignInContent() {
                         type="button"
                         onClick={handleResendVerification}
                         disabled={isResending}
-                        className="mt-2 block min-h-11 rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/10 disabled:opacity-60"
+                        className="mt-2 block min-h-11 rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/15 disabled:opacity-60"
                       >
                         {isResending ? '发送中...' : '重新发送验证邮件'}
                       </button>
@@ -265,7 +265,7 @@ function SignInContent() {
                     {errorAction === 'forgot-password' && (
                       <Link
                         href="/auth/forgot-password"
-                        className="mt-2 inline-flex min-h-11 items-center rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/10"
+                        className="mt-2 inline-flex min-h-11 items-center rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/15"
                       >
                         去忘记密码重置
                       </Link>

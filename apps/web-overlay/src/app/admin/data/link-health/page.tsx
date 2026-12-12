@@ -126,7 +126,6 @@ export default function LinkHealthPage() {
     if (siteIds.length === 0 || busy) return
     setBusy(true)
     setNotice(null)
-    let updated = 0
     try {
       // 分片提交（接口单批上限 200、清单可达 1000）：逐片顺序执行，
       // 中途失败时已成功的片如实计入提示，不谎报全成。

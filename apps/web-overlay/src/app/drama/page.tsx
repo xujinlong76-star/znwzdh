@@ -48,7 +48,6 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
       return { sites: baselineSites };
     }
   }
-  }
   return { sites };
 });
 

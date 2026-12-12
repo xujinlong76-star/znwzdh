@@ -25,9 +25,9 @@ const plugin = {
 };
 
 describe("publicPlugin reviewNote 可见性", () => {
-  it("匿名（默认）视图：无 reviewNote 字段，aiAudit 标签保留", () => {
+  it("匿名（默认）视图：reviewNote 置 null 不外泄，aiAudit 标签保留", () => {
     const out = publicPlugin({ ...plugin });
-    expect(out).not.toHaveProperty("reviewNote");
+    expect(out.reviewNote).toBeNull(); // 整合口径：内容剥离、契约字段置 null
     expect(JSON.stringify(out)).not.toContain("内部研判");
     expect(out.aiAudit).toEqual({ score: 92, level: "safe", auditedAt: 123 });
     expect(out).not.toHaveProperty("ownerIdentity");
@@ -35,7 +35,7 @@ describe("publicPlugin reviewNote 可见性", () => {
 
   it("纯文本审核备注（驳回理由）匿名同样不外泄", () => {
     const out = publicPlugin({ ...plugin, reviewNote: "描述太简短，疑似引流" });
-    expect(out).not.toHaveProperty("reviewNote");
+    expect(out.reviewNote).toBeNull(); // 整合口径：内容剥离、契约字段置 null
     expect(JSON.stringify(out)).not.toContain("疑似引流");
   });
 

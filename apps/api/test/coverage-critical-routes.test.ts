@@ -295,3 +295,194 @@ describe("workspaces：PATCH/DELETE 与默认空间守卫", () => {
     expect(deleteMissing.statusCode).toBe(404);
   });
 });
+
+describe("search：tags 逗号串 / facets 非法 / 关系补救降级 / 语义-only 记账", () => {
+  it("GET tags=逗号串被拆分过滤；facets 非法 JSON 400", async () => {
+    const tagged = await app.inject({
+      method: "GET",
+      url: "/api/search?q=" + encodeURIComponent("覆盖") + "&tags=" + encodeURIComponent("覆盖, 不存在标签 ,"),
+    });
+    expect(tagged.statusCode).toBe(200);
+
+    const badFacets = await app.inject({
+      method: "GET",
+      url: "/api/search?q=x&facets=" + encodeURIComponent("{not-json"),
+    });
+    expect(badFacets.statusCode).toBe(400);
+  });
+
+  it("findRelationsByQuery 抛错时搜索仍 200（关系补救降级为空）", async () => {
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const original = repo.findRelationsByQuery;
+    repo.findRelationsByQuery = async () => { throw new Error("relations down"); };
+    try {
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/search?q=" + encodeURIComponent("不存在的词组xyz"),
+      });
+      expect(res.statusCode).toBe(200);
+    } finally {
+      repo.findRelationsByQuery = original;
+    }
+  });
+
+  it("只有语义通道命中时记 zero_result（A-08 真路径）", async () => {
+    const probe = await app.inject({
+      method: "GET",
+      url: "/api/search?q=" + encodeURIComponent("覆盖"),
+    });
+    const siteId = probe.json().hits[0].siteId as string;
+    expect(siteId).toBeTruthy();
+    const search = ctx.search as unknown as Record<string, unknown>;
+    const original = search.search;
+    search.search = async () => ({
+      hits: [{ siteId, score: 0.5, contributions: { semantic: 0.5 } }],
+      total: 1,
+    });
+    try {
+      const q = "语义近邻独有词组abc";
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/search?q=" + encodeURIComponent(q),
+      });
+      expect(res.statusCode).toBe(200);
+      const rows = ctx.db.sqlite!
+        .prepare("SELECT COUNT(*) AS c FROM events WHERE kind = 'zero_result' AND query = ?")
+        .get(q) as { c: number };
+      expect(Number(rows.c)).toBeGreaterThanOrEqual(1);
+      // zero_result 写库失败只记指标、不阻断搜索响应
+      const repo = ctx.repo as unknown as Record<string, unknown>;
+      const origRecord = repo.recordEvent;
+      repo.recordEvent = async (kind: string, payload: unknown) => {
+        if (kind === "zero_result") throw new Error("event store down");
+        return (origRecord as (k: string, p: unknown) => Promise<unknown>).call(ctx.repo, kind, payload);
+      };
+      try {
+        const degraded = await app.inject({
+          method: "GET",
+          url: "/api/search?q=" + encodeURIComponent("语义近邻独有词组def"),
+        });
+        expect(degraded.statusCode).toBe(200);
+      } finally {
+        repo.recordEvent = origRecord;
+      }
+    } finally {
+      search.search = original;
+    }
+  });
+});
+
+describe("workspaces：仓储降级与旧空间兼容分支", () => {
+  it("getUser 抛错时个人名册与建空间 owner 落册仍降级成功", async () => {
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const original = repo.getUser;
+    repo.getUser = async () => { throw new Error("user store down"); };
+    try {
+      const members = await app.inject({
+        method: "GET",
+        url: "/api/workspaces/ws-personal/members",
+        headers: H_OWNER,
+      });
+      expect(members.statusCode).toBe(200);
+      expect(members.json().members[0].username).toBe("当前用户");
+
+      const created = await app.inject({
+        method: "POST",
+        url: "/api/workspaces",
+        headers: H_OWNER,
+        payload: { name: "降级空间", slug: "cov-ws-degrade", type: "team" },
+      });
+      expect(created.statusCode).toBe(201);
+    } finally {
+      repo.getUser = original;
+    }
+  });
+
+  it("成员查找仓储抛错按未找到拒绝（400，不生成虚构成员）", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: H_OWNER,
+      payload: { name: "查找降级空间", slug: "cov-ws-lookup", type: "team" },
+    });
+    const wsId = created.json().workspace.id as string;
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const origById = repo.findUserByIdentifier;
+    const origByEmail = repo.findUserByEmail;
+    repo.findUserByIdentifier = async () => { throw new Error("lookup down"); };
+    repo.findUserByEmail = async () => { throw new Error("lookup down"); };
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/workspaces/${wsId}/members`,
+        headers: H_OWNER,
+        payload: { username: "someone@example.com", role: "member", email: "someone@example.com" },
+      });
+      expect(res.statusCode).toBe(400);
+    } finally {
+      repo.findUserByIdentifier = origById;
+      repo.findUserByEmail = origByEmail;
+    }
+  });
+
+  it("旧空间（无共享元数据）创建者可读名册，首次加成员补建共享元数据", async () => {
+    const legacyId = "ws-legacy-cov";
+    const legacy = {
+      id: legacyId, name: "旧空间", slug: "legacy-cov", type: "team",
+      role: "owner", createdAt: 1700000000000, updatedAt: 1700000000000,
+    };
+    const stored = await ctx.repo.getWorkspaceBlob("workspaces:usr-cov-owner");
+    const list = stored?.payload ? JSON.parse(stored.payload) : [];
+    list.push(legacy);
+    await ctx.repo.saveWorkspaceBlob("workspaces:usr-cov-owner", JSON.stringify(list));
+
+    const members = await app.inject({
+      method: "GET",
+      url: `/api/workspaces/${legacyId}/members`,
+      headers: H_OWNER,
+    });
+    expect(members.statusCode).toBe(200);
+
+    const target = await ctx.repo.createUserWithPassword(
+      "cov-member", "cov-member@example.com", "CovMember!234",
+    );
+    expect(target.ok).toBe(true);
+    const added = await app.inject({
+      method: "POST",
+      url: `/api/workspaces/${legacyId}/members`,
+      headers: H_OWNER,
+      payload: { username: "cov-member", role: "member" },
+    });
+    expect(added.statusCode).toBe(200);
+    const meta = await ctx.repo.getWorkspaceBlob(`ws_meta:${legacyId}`);
+    expect(meta?.payload).toBeTruthy();
+    expect(JSON.parse(meta!.payload).workspace.id).toBe(legacyId);
+  });
+});
+
+describe("me：设置审计写失败不阻断主操作", () => {
+  it("audit 抛错时 PATCH settings 仍 200 且设置落库", async () => {
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const original = repo.audit;
+    repo.audit = async () => { throw new Error("audit down"); };
+    try {
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/me/settings",
+        headers: H_OWNER,
+        payload: { personalizationEnabled: false },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().settings.personalizationEnabled).toBe(false);
+    } finally {
+      repo.audit = original;
+    }
+    const back = await app.inject({
+      method: "PATCH",
+      url: "/api/me/settings",
+      headers: H_OWNER,
+      payload: { personalizationEnabled: true },
+    });
+    expect(back.statusCode).toBe(200);
+  });
+});

@@ -67,11 +67,6 @@
    "table": "drama_check_states"
   },
   {
-   "reason": "考试关注表，raw SQL 访问，Drizzle 层未建模",
-   "rule": "R4",
-   "table": "exam_follows"
-  },
-  {
    "reason": "热榜条目表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模",
    "rule": "R4",
    "table": "hotlist_entries"
@@ -80,11 +75,6 @@
    "reason": "热榜来源表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模",
    "rule": "R4",
    "table": "hotlist_sources"
-  },
-  {
-   "reason": "资讯条目表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模",
-   "rule": "R4",
-   "table": "news_items"
   },
   {
    "reason": "通知发件箱表，migrateWorkspaceBlobs 建表、raw SQL 访问，Drizzle 层未建模",

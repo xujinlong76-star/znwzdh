@@ -16,8 +16,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
-import { hubGet, hubSend, anonHeaders } from '@/lib/navhub-api/core';
-import { type HubSite } from '@/lib/navhub-api/types';
+import { anonHeaders, hubGet, hubSend } from '@/lib/navhub-api/core'
+import type { HubSite } from '@/lib/navhub-api/types'
 import { getIdentity } from '@/lib/identity'
 import {
   PROFILE_EMPTY_MESSAGE,

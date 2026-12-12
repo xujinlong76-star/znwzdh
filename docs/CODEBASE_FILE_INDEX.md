@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T15:33:19.466Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T15:34:33.393Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 592 | 589 | 3 |
+| `apps/api` | 591 | 588 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9539 | 2978 | 6561 |
+| `apps/web-overlay` | 9537 | 2976 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11720** | **5052** | **6667** |
+| **合计** | **11717** | **5049** | **6667** |
 
 ## `根级文件`
 
@@ -686,7 +686,6 @@
 | `apps/api/test/video-shards.test.ts` | 221 |
 | `apps/api/test/video-snapshot-cache.test.ts` | 105 |
 | `apps/api/test/videos-api.test.ts` | 228 |
-| `apps/api/test/visual-webmcp-tools.test.ts` | 179 |
 | `apps/api/test/vitals.test.ts` | 81 |
 | `apps/api/test/wanted-searches.test.ts` | 156 |
 | `apps/api/test/wayback-heal.test.ts` | 226 |
@@ -1823,7 +1822,6 @@
 | `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
 | `apps/web-overlay/src/app/api/search/route.ts` | 69 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
-| `apps/web-overlay/src/app/api/site-config/route.ts` | 53 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
 | `apps/web-overlay/src/app/api/site/asset/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/site/route.ts` | 187 |
@@ -3468,7 +3466,6 @@
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
-| `apps/web-overlay/test/site-config-route.test.ts` | 48 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 153 |
 | `apps/web-overlay/test/site-description.test.ts` | 200 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
@@ -4001,7 +3998,7 @@
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
-| `docs/CODEBASE_OVERVIEW.md` | 578 |
+| `docs/CODEBASE_OVERVIEW.md` | 583 |
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
@@ -4109,7 +4106,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1386 |
+| `docs/docs-index.json` | 1397 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4165,7 +4162,7 @@
 | `docs/wiki/06-ai.md` | 269 |
 | `docs/wiki/07-mcp.md` | 374 |
 | `docs/wiki/08-scripts-docker.md` | 124 |
-| `docs/wiki/09-run-and-test.md` | 466 |
+| `docs/wiki/09-run-and-test.md` | 470 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
 | `docs/wiki/11-operations.md` | 433 |
 | `docs/wiki/12-user-center.md` | 97 |
@@ -4553,7 +4550,7 @@
 | :--- | ---: |
 | `packages/store/eslint.config.mjs` | 34 |
 | `packages/store/package.json` | 33 |
-| `packages/store/src/backup-inventory.ts` | 219 |
+| `packages/store/src/backup-inventory.ts` | 218 |
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 736 |
 | `packages/store/src/db-access.ts` | 248 |
@@ -4577,7 +4574,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 613 |
+| `packages/store/src/migrations/schema-migrations.ts` | 624 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -5081,7 +5078,7 @@
 | `scripts/load-baseline.test.ts` | 177 |
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
-| `scripts/no-explicit-any-baseline.json` | 118 |
+| `scripts/no-explicit-any-baseline.json` | 117 |
 | `scripts/no-raw-palette-baseline.json` | 290 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/perf/api-bench.mjs` | 205 |
@@ -5119,7 +5116,7 @@
 | `scripts/run.ps1` | 27 |
 | `scripts/safe-commit.mjs` | 449 |
 | `scripts/safe-commit.test.ts` | 322 |
-| `scripts/schema-parity-exemptions.json` | 187 |
+| `scripts/schema-parity-exemptions.json` | 177 |
 | `scripts/screenshot-capture.mjs` | 392 |
 | `scripts/search-eval.mts` | 130 |
 | `scripts/seed-isr-fixtures.mjs` | 86 |

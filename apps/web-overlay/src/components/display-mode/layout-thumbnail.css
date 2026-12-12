@@ -30,9 +30,9 @@
 }
 
 .layout-thumbnail-density-seg-filled {
-  background-color: var(--primary);
+  background-color: hsl(var(--primary));
 }
 
 .layout-thumbnail-density-seg-empty {
-  background-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+  background-color: color-mix(in oklab, hsl(var(--muted-foreground)) 30%, transparent);
 }

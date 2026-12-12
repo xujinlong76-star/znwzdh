@@ -17,7 +17,7 @@ const ToastViewport = React.forwardRef<
     ref={ref}
     className={cn(
       // DIY 编辑态自动上移至右上角顶栏下方，彻底避免遮挡底部悬浮 DIY 工具栏的撤销/重做/完成按钮
-      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px] [[data-diy-editing='true']_&]:sm:top-16 [[data-diy-editing='true']_&]:sm:bottom-auto",
+      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:bottom-0 sm:pt-4 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px] [[data-diy-editing='true']_&]:sm:top-16 [[data-diy-editing='true']_&]:sm:bottom-auto",
       className
     )}
     {...props}
@@ -91,7 +91,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100 group-[.destructive]:text-red-300 group-[.destructive]:hover:text-red-50 group-[.destructive]:focus:ring-red-400 group-[.destructive]:focus:ring-offset-red-600",
+      "absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity max-sm:opacity-100 hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100 group-[.destructive]:text-red-300 group-[.destructive]:hover:text-red-50 group-[.destructive]:focus:ring-red-400 group-[.destructive]:focus:ring-offset-red-600",
       className
     )}
     toast-close=""

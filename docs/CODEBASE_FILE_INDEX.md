@@ -2289,7 +2289,7 @@
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 161 |
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2724 |
-| `apps/web-overlay/src/components/navigation-toolbar.tsx` | 780 |
+| `apps/web-overlay/src/components/navigation-toolbar.tsx` | 783 |
 | `apps/web-overlay/src/components/news/news-feed.ts` | 108 |
 | `apps/web-overlay/src/components/news/news-item-card.tsx` | 87 |
 | `apps/web-overlay/src/components/news/news-stream.tsx` | 101 |
@@ -3446,7 +3446,7 @@
 | `apps/web-overlay/test/media-bili-stream-budget.test.ts` | 737 |
 | `apps/web-overlay/test/media-proxy-security.test.ts` | 97 |
 | `apps/web-overlay/test/memo-callback-guard.test.ts` | 95 |
-| `apps/web-overlay/test/mobile-fix-1212.test.ts` | 81 |
+| `apps/web-overlay/test/mobile-fix-1212.test.ts` | 217 |
 | `apps/web-overlay/test/mobile-nav.test.ts` | 146 |
 | `apps/web-overlay/test/mobile-touch-targets.test.ts` | 424 |
 | `apps/web-overlay/test/mock-hygiene.test.ts` | 133 |

@@ -148,7 +148,7 @@ function LazySearchPalette({
     >
       <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{placeholder}</span>
-      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
+      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground lg:inline-flex">
         <span className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           <span>AI</span>
@@ -358,8 +358,11 @@ export const NavigationToolbar = memo(function NavigationToolbar({
         >
           {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
           {!mobileSearchOpen ? (
-            <span className="max-w-[76px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden">
-              {siteConfig.basic.title || '山羊胡网'}
+            <span
+              className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              title={siteConfig.basic.title || '山羊胡网'}
+            >
+              {(siteConfig.basic.title || '山羊胡网').replace(/网址|大全/g, '').slice(0, 6) || '山羊胡网'}
             </span>
           ) : null}
           {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}

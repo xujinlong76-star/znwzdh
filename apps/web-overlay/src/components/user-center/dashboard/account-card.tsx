@@ -222,8 +222,8 @@ export function AccountCard({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h2 className="text-base font-semibold tracking-tight">当前是匿名身份</h2>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
+                  <span className="hidden items-center gap-1.5 rounded-full bg-emerald-500/10 min-[360px]:inline-flex px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Local-First 离线安全舱
                   </span>
@@ -231,7 +231,7 @@ export function AccountCard({
                     type="button"
                     onClick={() => void copyAnonId()}
                     title="匿名设备标识，用于排查问题或合并"
-                    className="inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="inline-flex max-w-full min-h-6 items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     ID: {mounted && anonId ? `${anonId.slice(0, 9)}…` : '…'}
                     {copied ? (

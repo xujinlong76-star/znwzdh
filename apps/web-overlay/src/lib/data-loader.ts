@@ -1,5 +1,5 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
-import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
 
 /**
  * 处理单条站点原始数据：主题与链接打开方式只认白名单值，非法值回退默认值（system / _blank）。
@@ -120,7 +120,7 @@ export function processNavigationData(navigationDataRaw: NavigationDataRaw): Nav
         ? navigationDataRaw.navigationItems
         : []
     const processedItems = rawCategories
-        .filter((category): category is NavigationItem => Boolean(category) && typeof category === 'object')
+        .filter((category): category is NavigationItemRaw => Boolean(category) && typeof category === 'object')
         .map(category => ({
             ...category,
             harvestPolicy: category.harvestPolicy,

@@ -39,7 +39,7 @@ describe("resume 壳：根布局不手写 <head>", () => {
     for (const id of ["theme-prepaint", "density-prepaint", "font-size-prepaint", "elder-mode-prepaint", "high-contrast-prepaint"]) {
       expect(src).toContain(id);
     }
-    expect(src.indexOf("theme-prepaint")).toBeLessThan(src.indexOf("density-prepaint"));
+    expect(src.slice(0, src.indexOf("density-prepaint"))).toContain("theme-prepaint");
     expect(src).toContain("PLUGIN_SHIELD_SCRIPT");
     // apple-touch-icon / GA preconnect 改走 metadata 与 React hoist 的 link
     expect(src).toContain("apple-touch-icon");

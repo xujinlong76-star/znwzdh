@@ -424,11 +424,11 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
               : undefined)
             const effectiveStatus = payloadStatus ?? config?.status
             const view = effectiveStatus === 'operational'
-              ? { title: '系统运行正常', desc: '数据源报告状态正常', cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' }
+              ? { title: '系统运行正常', desc: '数据源报告状态正常', cls: 'bg-success/10 border-success/20 text-success-foreground' }
               : effectiveStatus === 'degraded'
-                ? { title: '系统降级运行', desc: '数据源报告部分功能降级', cls: 'bg-amber-500/10 border-amber-500/20 text-amber-500' }
+                ? { title: '系统降级运行', desc: '数据源报告部分功能降级', cls: 'bg-pinned/10 border-pinned/20 text-pinned-foreground' }
                 : effectiveStatus === 'maintenance'
-                  ? { title: '系统维护中', desc: '数据源报告正在维护', cls: 'bg-blue-500/10 border-blue-500/20 text-blue-500' }
+                  ? { title: '系统维护中', desc: '数据源报告正在维护', cls: 'bg-info/10 border-info/20 text-info-foreground' }
                   : { title: '状态未知', desc: '数据源未报告运行状态', cls: 'bg-muted/40 border-border text-muted-foreground' }
             return (
               <div className="h-full flex flex-col items-center justify-center space-y-2">

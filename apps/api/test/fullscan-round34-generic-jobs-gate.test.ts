@@ -35,7 +35,7 @@ describe("第34轮 F5 通用任务面 plugin_audit 门禁", () => {
     expect(block).toContain("PLUGIN_AUDIT_KIND");
     expect(block).toContain("/api/plugins/url-health/jobs");
     // 拒绝必须在 enqueueJob 之前
-    expect(block.indexOf("PLUGIN_AUDIT_KIND")).toBeLessThan(block.indexOf("enqueueJob"));
+    expect(block.slice(0, block.indexOf("enqueueJob"))).toContain("PLUGIN_AUDIT_KIND");
   });
 
   it("cancel/retry/detail/events 对 plugin_audit 任务查逐包可见性", () => {
@@ -102,7 +102,7 @@ describe("第34轮 R1 MCP 任务面同口径门禁", () => {
   it("run_job 拒绝 plugin_audit 并指路专用面", () => {
     expect(mcpJobs).toContain("plugin_audit");
     expect(mcpJobs).toContain("/api/plugins/url-health/jobs");
-    expect(mcpJobs.indexOf("plugin_audit")).toBeLessThan(mcpJobs.indexOf("enqueueJob"));
+    expect(mcpJobs.slice(0, mcpJobs.indexOf("enqueueJob"))).toContain("plugin_audit");
   });
 
   it("list_jobs 对 plugin_audit 任务按逐包可见性过滤", () => {

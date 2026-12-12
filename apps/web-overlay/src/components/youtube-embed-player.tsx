@@ -139,7 +139,7 @@ export function YoutubeEmbedPlayer({
     return (
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-2xl">
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-          <AlertTriangle className="h-8 w-8 text-amber-400" aria-hidden />
+          <AlertTriangle className="h-8 w-8 text-pinned" aria-hidden />
           <p className="text-base font-semibold text-white">{copy.title}</p>
           <p className="max-w-md text-sm text-white/70">{copy.body}</p>
           <div className="mt-1 flex flex-wrap items-center justify-center gap-2">

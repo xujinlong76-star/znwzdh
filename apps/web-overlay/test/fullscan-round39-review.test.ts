@@ -33,7 +33,7 @@ describe("P1 A8 安全闸与回滚", () => {
     expect(store).toContain("rolledBack: Boolean(");
     // mark 先取版本再读内容，避免 stale 内容 + fresh 版本击败 CAS
     const mark = store.slice(store.indexOf("markReplacementRolledBack"));
-    expect(mark.indexOf("getStorageVersion")).toBeLessThan(mark.indexOf("readStorageFresh"));
+    expect(mark.slice(0, mark.indexOf("readStorageFresh"))).toContain("getStorageVersion");
   });
 });
 

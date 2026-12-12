@@ -11,7 +11,7 @@
  *  - L11：AI 摘要 Gemini 浏览器端路径不可达（process.env 在浏览器
  *    恒 undefined）且 key 进 URL query，属死代码+暴露面。
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -147,7 +147,8 @@ describe("复扫同型残留（F5/F6/F7/F9/F10）", () => {
     expect(src("src/app/videos/v/[id]/page.tsx")).not.toContain("|| 'bilibili'");
     const spotlight = src("src/components/search/spotlight-modal.tsx");
     expect(spotlight).not.toContain("platform === 'bilibili' ? 'B站' : 'YouTube'");
-    expect(spotlight).toContain("VIDEO_PLATFORM_REGISTRY[platform]?.shortName");
+    // 注册表短名渲染随 spotlight 拆分迁至 spotlight-results
+    expect(src("src/components/search/spotlight-results.tsx")).toContain("VIDEO_PLATFORM_REGISTRY[platform]?.shortName");
     expect(src("src/app/api/videos/seo-index/route.ts")).not.toContain("|| 'bilibili'");
   });
 
@@ -179,7 +180,8 @@ describe("复扫同型残留（F5/F6/F7/F9/F10）", () => {
 describe("第二轮复扫新发现（N1/N5/N6）", () => {
   it("N1 客户端组件不从 harvester 导入注册表（防 node 内建进浏览器包）", () => {
     const spotlight = src("src/components/search/spotlight-modal.tsx");
-    expect(spotlight).toContain("from '@/lib/video-platform-registry'");
+    // 注册表导入随 spotlight 拆分迁至 spotlight-results，壳与结果组件均不得引 harvester
+    expect(src("src/components/search/spotlight-results.tsx")).toContain("from '@/lib/video-platform-registry'");
     expect(spotlight).not.toContain("video-multi-platform-harvester");
   });
 
@@ -329,7 +331,7 @@ describe("第七轮复扫新发现（N1-N9）", () => {
     const og = src("src/app/api/og/video/route.ts");
     expect(og).not.toContain("devops.hub");
     expect(og).not.toContain("DevOps Platform");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("启发式估算");
+    expect(src("src/components/plugins/plugin-url-health/pack-ai-heal.tsx")).toContain("启发式估算");
   });
 
   it("N9 null 契约类型同步", () => {
@@ -388,7 +390,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
     const modal = src("src/components/ai/site-health-audit-modal.tsx");
     expect(modal).toContain("Object.hasOwn(altProbes, issue.siteId)");
     expect(modal).toContain("Object.hasOwn(altNotices, issue.siteId)");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("function ownGet");
+    expect(src("src/components/plugins/plugin-url-health/types.ts")).toContain("function ownGet");
     expect(src("src/components/compare-view.tsx")).toContain("function ownGet");
   });
 
@@ -405,7 +407,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
     expect(src("src/components/site-detail-view.tsx")).toContain("Object.hasOwn(FACET_LABELS, fKey)");
     expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(CHANNEL_LABELS, channel)");
     expect(src("src/components/home-plugin-spotlight.tsx")).toContain("Object.hasOwn(MARKETPLACE_KIND_LABELS, plugin.kind)");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("Object.hasOwn(CANDIDATE_GRADE_META, rep.grade)");
+    expect(src("src/components/plugins/plugin-url-health/pack-ai-heal.tsx")).toContain("Object.hasOwn(CANDIDATE_GRADE_META, rep.grade)");
     expect(src("src/lib/site-decision.ts")).toContain("Object.hasOwn(PRICING_LABELS, value)");
     expect(src("src/components/home-diy-outline-dialog.tsx")).toContain("Object.hasOwn(categoryTitleMap, id)");
   });
@@ -420,7 +422,7 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
 
   it("F10 分支顺序与 hasOwn 本体守卫（删 hasOwn 留字符串校验仍须红）", () => {
     const telemetry = src("src/app/admin/videos/components/VideoTelemetryDashboard.tsx");
-    expect(telemetry.indexOf("total === 0")).toBeLessThan(telemetry.indexOf("urgentList.length === 0"));
+    expect(telemetry.slice(0, telemetry.indexOf("urgentList.length === 0"))).toContain("total === 0");
     expect(src("src/lib/modular/workspace-layout-v2.ts")).toContain("Object.hasOwn(inlineMap, sid)");
     expect(src("src/components/admin/notification-delivery-panel.tsx")).toContain("Object.hasOwn(DELIVERY_META, d.status)");
     expect(src("src/components/ai/site-health-audit-modal.tsx")).toContain("Object.hasOwn(GRADE_META, alt.grade)");
@@ -449,8 +451,8 @@ describe("第十二轮复扫新发现（N1-N10）", () => {
     expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind)");
     expect(src("src/app/admin/data/restore/page.impl.tsx")).toContain("Object.hasOwn(REASON_TEXT, reason)");
     expect(src("src/app/admin/site/page.impl.tsx")).toContain("Object.hasOwn(HOME_SECTION_LABELS, key)");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).toContain("HTTP {item.status ?? '—'}");
-    expect(src("src/components/plugins/plugin-url-health-panel.tsx")).not.toContain("item.status ?? 200");
+    expect(src("src/components/plugins/plugin-url-health/pack-tab-lists.tsx")).toContain("HTTP {item.status ?? '—'}");
+    expect(src("src/components/plugins/plugin-url-health/pack-tab-lists.tsx")).not.toContain("item.status ?? 200");
   });
 
   it("N6 activeModel 与生产方守卫", () => {
@@ -495,13 +497,15 @@ describe('fullscan 第 13 轮 M1–M6 残留清零', () => {
     expect(settings).toContain('Object.hasOwn(remoteTitles, boundId)')
     const batch = src('src/lib/batch-operations.ts')
     expect(batch).toContain('Array.isArray(pinnedMap[categoryId])')
-    const panel = src('src/components/plugins/plugin-url-health-panel.tsx')
+    // 面板拆分后三处守卫分别落在 pack-tab-lists / pack-deep-panel / use-url-health-data
+    const panel = src('src/components/plugins/plugin-url-health/pack-tab-lists.tsx')
     expect(panel).toContain('Object.hasOwn(REASON_LABELS,')
-    expect(panel).toContain('Object.hasOwn(DEEP_VERDICT_LABELS,')
+    expect(src('src/components/plugins/plugin-url-health/pack-deep-panel.tsx')).toContain('Object.hasOwn(DEEP_VERDICT_LABELS,')
     expect(panel).not.toMatch(/REASON_LABELS\[item\.failureKind\] \?\?/)
     // setter prev 裸读变体守卫（M4 正则缺口）：prev 读取必须经 hasOwn
-    expect(panel).toContain('Object.hasOwn(prev, slug)')
-    expect(panel).not.toMatch(/(?<!hasOwn\(prev, slug\) \? )prev\[slug\]\?\./)
+    const urlHealthData = src('src/components/plugins/plugin-url-health/use-url-health-data.ts')
+    expect(urlHealthData).toContain('Object.hasOwn(prev, slug)')
+    expect(urlHealthData).not.toMatch(/(?<!hasOwn\(prev, slug\) \? )prev\[slug\]\?\./)
   })
 
   it('M2: 管理大盘未知态不编造 0/确定态', () => {
@@ -750,7 +754,7 @@ describe('fullscan 第 17 轮 H1–H4 残留清零', () => {
     expect(sentinel).not.toContain('|| statusStyles.good')
     expect(sentinel).toContain("metrics.networkType === 'unknown' ? '未知'")
     const qoe = src('src/lib/video-qoe-telemetry.ts')
-    expect(qoe).toContain("健康分为 null 且 status='unknown'")
+    expect(qoe).toContain("if (!hasRealSample) return { score: null, status: 'unknown' }")
   })
 
   it('G4 取数层保 status 与 G3 去?. /|| 变体守卫', () => {
@@ -847,8 +851,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
   })
 
   it('F12 core modular 缺字段判定改 hasOwn', () => {
-    const { readFileSync } = require('node:fs') as typeof import('node:fs')
-    const { join } = require('node:path') as typeof import('node:path')
     const core = readFileSync(join(process.cwd(), 'packages/core/src/modular.ts'), 'utf8')
     expect(core).not.toMatch(/!\(item\.key in raw\)/)
     expect(core).toMatch(/Object\.hasOwn\(raw, item\.key\)/)
@@ -867,8 +869,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     // （白名单细化到调用点指纹）。仅豁免：数字字面量键、整体单个字符串
     // 字面量键（'__proto__' 除外、拼接不豁免）、循环计数器 i/j/idx、
     // .length-1 数组尾下标、无成员根的纯标识符解构、含 -/+ 的正则字符类。
-    const { readdirSync, readFileSync, statSync } = require('node:fs') as typeof import('node:fs')
-    const { join } = require('node:path') as typeof import('node:path')
     const roots: Array<[string, string]> = [
       ['ov', join(process.cwd(), 'apps/web-overlay/src')],
       ['api', join(process.cwd(), 'apps/api/src')],
@@ -1139,6 +1139,8 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'api:metrics.ts :: byOutcome[outcome] =',
       'api:plugin-audit.ts :: brokenByReason[kind] =',
       'api:routes/crawl-operations.ts :: aiModeration.verdicts[ai.verdict] ++',
+      // key 来自字面量品牌资产键数组（logo/favicon/appleTouchIcon/…），非用户输入
+      'api:storage.ts :: out.appearance[key] =',
       'core:audit-queue.ts :: job.progress[bucket] +=',
       'core:channels.ts :: out[c] =',
       'core:fusion.ts :: hit.contributions[c.channel] =',
@@ -1167,6 +1169,8 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/modular/workspace-layout-v2.ts :: nextBreakpoints[bp] =',
       'ov:lib/modular/workspace-layout-v2.ts :: prev[bp] =',
       'ov:lib/modular/workspace-layout-v2.ts :: previousLayout[bp] =',
+      // headerName 为闭合联合 'Content-Security-Policy' | '…-Report-Only'
+      'ov:proxy.ts :: headers[csp.headerName] =',
       // 数值下标/数组元素写（键为算术或索引变量，__proto__ 不可达）
       'api:metrics.ts :: secondCounts[slot] ++',
       'api:metrics.ts :: secondCounts[slot] =',

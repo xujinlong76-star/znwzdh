@@ -17,6 +17,7 @@ import { createContext, type AppContext } from "./context.ts";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { seedPluginDefs } from "./seed-plugins.ts";
+import { retireSeedBundles } from "./seed-retirements.ts";
 import { DEFAULT_SITE_CONFIG, writeSiteConfig } from "./storage.ts";
 import { runBaselineImport, type BaselineImportResult } from "./baseline.ts";
 
@@ -526,6 +527,12 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
 
   let plugins = 0;
   let pluginsUpgraded = 0;
+  // 组合包退役（2026-12-11 #43）：种子定义已删组合包，存量库的组合包行
+  // 先迁移安装到成员单插件再删除（幂等，细节见 seed-retirements.ts）。
+  const bundleRetirement = await retireSeedBundles(ctx, { actor: "seed", actorKind: "system" });
+  if (bundleRetirement.retired.length > 0) {
+    console.info(`[seed] 组合包退役: ${bundleRetirement.retired.map((r) => r.slug).join(", ")}`);
+  }
   // 组合包依赖「成员已存在」：先插入非组合包，再插入组合包。
   // 否则种子清单里 bundle 排在成员前面时，会因成员不存在而整包被拒（真实发生过的顺序陷阱）。
   const defs = seedPluginDefs();

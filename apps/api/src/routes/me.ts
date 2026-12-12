@@ -21,7 +21,6 @@
  *  - GET    /api/me/drama-check-states   我的短剧新集检查状态（按 dramaKey 列全部；匿名返 []）
  *  - POST   /api/me/favorites/sync       收藏增量同步
  *  - POST   /api/me/watchlist/sync       追剧清单增量同步（与收藏同一套协议）
- *  - POST   /api/me/exams/sync           考试关注增量同步（U-379，与追剧同一套协议）
  *  - POST   /api/me/merge                匿名数据合并到登录身份（幂等、事务、审计）
  *  - DELETE /api/me                      注销并清空云端个人数据
  */
@@ -702,17 +701,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           )
           .max(EXPORT_DOMAIN_LIMITS.watchEntries)
           .optional(),
-        examFollows: z
-          .array(
-            z.object({
-              examId: z.string().min(1).max(64),
-              checked: z.array(z.string().max(64)).max(64).optional(),
-              createdAt: z.number().optional(),
-              updatedAt: z.number().optional(),
-            }),
-          )
-          .max(EXPORT_DOMAIN_LIMITS.examFollows)
-          .optional(),
+        // 考试关注已整删（2026-12-11）：旧备份带此字段时接住申报忽略，不恢复
+        examFollows: z.unknown().optional(),
         customSites: z
           .array(
             z.object({
@@ -1064,8 +1054,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         votesSkippedSelf: result.votesSkippedSelf,
         watchImported: result.watchImported,
         watchSkipped: result.watchSkipped,
-        examFollowsImported: result.examFollowsImported,
-        examFollowsSkipped: result.examFollowsSkipped,
         customSitesImported: result.customSitesImported,
         customSitesSkippedDuplicate: result.customSitesSkippedDuplicate,
         customSitesSkippedCap: result.customSitesSkippedCap,
@@ -1098,7 +1086,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         authorProfileRestored: result.authorProfileRestored,
         authorProfileError: result.authorProfileError,
         favoritesExportLimit: EXPORT_FAVORITES_LIMIT,
-        growthSnapshotIgnored: result.growthSnapshotIgnored,
         /** 备份里存在但未恢复的字段/域（含未知顶层键）：如实申报，绝不静默剥离 */
         ignoredFields,
       };
@@ -1285,7 +1272,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   /* --------------------- 用户级 API 令牌（T20） --------------------- */
 
   /**
-   * 自建个人令牌：扩展 / Raycast / MCP 等外部客户端第一次可以持「自己的」凭据
+   * 自建个人令牌：MCP 与自建脚本等外部客户端第一次可以持「自己的」凭据
    * 读写（默认只读；创建时显式勾选可获 write）自己的用户域数据——收藏/历史/画像/金库在路由层把 owner
    * 令牌解析为该用户身份（requestIdentityOf），自称头不可能覆盖真实凭据。
    * 明文只在创建响应里出现一次，库里只有 sha256。
@@ -1788,98 +1775,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   );
 
   /**
-   * 考试关注批量同步（U-379）：与追剧清单同步同一套协议（批量 ops + 版本游标 + 墓碑）。
-   *
-   * 一场考试一行：follow 写关注 + 全量勾选组，check 只改勾选组（未关注时跳过），
-   * unfollow 写墓碑。冲突按行级 LWW（op.at 不大于存量 updated_at 即跳过），
-   * 两端同时勾选同一场考试时以后到的编辑为准，另一端下次拉取即收敛。
-   * examId 只校验形状（小写字母/数字/连字符，≤64），不硬编码考试名单——
-   * 事实源在 web 侧 exam-calendar.ts，服务端不复制名单；未知考试 id 的行
-   * 客户端 parseMyExams 会丢弃，不进界面。勾选 label 是事实源节点名，
-   * 超长/超量整批 400（与 watchlist 的 key 上限口径一致，不逐条截断）。
-   */
-  app.post(
-    "/api/me/exams/sync",
-    // scope 显式声明（route-policy 闸门要求新写路由不许漏写）：public = 用户域写面，
-    // 与追剧同步同级——真正的闸门是处理器里的 identityTrusted 签名身份校验，
-    // 无可信身份一律 401，「匿名可写」只是网关等级口径，不是无鉴权。
-    { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
-    async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
-      const identity = requestIdentityOf(req as never);
-      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
-      const parsed = z.object({
-        ops: z.array(z.object({
-          op: z.enum(["follow", "check", "unfollow"]),
-          examId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-          // 全量勾选组：节点 label 来自事实源，每场节点数是个位数，32 是宽松上限
-          checked: z.array(z.string().min(1).max(64)).max(32).optional(),
-          createdAt: z.number().optional(),
-          at: z.number().optional(),
-        })).max(500),
-        since: z.number().optional(),
-        // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
-        limit: z.number().int().min(1).max(5000).optional(),
-        cursor: z.string().max(4096).optional(),
-      }).safeParse(req.body ?? {});
-      if (!parsed.success) {
-        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
-      }
-      const canonical = await ctx.repo.resolveIdentity(identity);
-      // 与追剧同步同口径：审计 + 60 分钟去重通知 + 水位（domain "exams"）。
-      let applied: Awaited<ReturnType<typeof ctx.repo.applyExamFollowOps>>;
-      let slice: Awaited<ReturnType<typeof ctx.repo.listExamFollowsSince>>;
-      const page: SyncPageRequest | undefined =
-        parsed.data.limit !== undefined || parsed.data.cursor !== undefined
-          ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
-          : undefined;
-      try {
-        applied = await ctx.repo.applyExamFollowOps(canonical, parsed.data.ops);
-        slice = await ctx.repo.listExamFollowsSince(canonical, parsed.data.since ?? 0, page);
-      } catch (err) {
-        if (err instanceof InvalidKeysetCursorError) {
-          reply.code(400);
-          return { error: "分页游标无效" };
-        }
-        await ctx.repo.audit({
-          ip: req.ip,
-          actor: canonical,
-          actorKind: "user",
-          action: "user.sync_failed",
-          target: canonical,
-          diff: { domain: "exams", ops: parsed.data.ops.length, error: String((err as Error)?.message ?? "unknown") },
-        }).catch(() => { /* 审计/遥测类写库是尽力而为：失败不阻断主操作，原始错误随后即 throw */ });
-        await ctx.repo.recordSyncFailure(canonical, "exams", mapSyncErrorCode(err)).catch(() => { /* 同步水位是尽力而为：原始错误随后即 throw，记水位失败不掩盖原错 */ });
-        try {
-          const recent = await ctx.repo.hasRecentNotification(canonical, "sync_failed", 60 * 60_000);
-          if (!recent) {
-            await ctx.repo.emitNotification({
-              identity: canonical,
-              idempotencyKey: `sync_failed:exams:${Math.floor(Date.now() / (60 * 60_000))}`,
-              kind: "sync_failed",
-              title: "考试关注同步失败",
-              body: "本机考试关注暂时没能同步到云端（网络或服务波动）。你的关注与勾选仍安全保存在本机，稍后会自动重试。",
-            });
-          }
-        } catch { /* 通知是增强信息，不改变失败语义 */ }
-        throw err;
-      }
-      // 同步水位（第 15 项）：成功时间落库，/api/me/safety 才能诚实地说“同步正常”。
-      await ctx.repo.recordSyncSuccess(canonical, "exams").catch(() => { /* 同步成功水位是尽力而为：同步已成功，记水位失败不改写响应 */ });
-      return {
-        ok: true,
-        applied: applied.applied,
-        // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
-        clampedOps: applied.clampedOps,
-        version: page ? slice.version : Math.max(applied.version, slice.version),
-        hasMore: slice.hasMore,
-        nextCursor: slice.nextCursor,
-        items: slice.items,
-      };
-    },
-  );
-
-  /**
    * 用户级书签导出（M9 互操作）：收藏 → Netscape 书签 HTML
    */
   app.get(
@@ -2065,7 +1960,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       diff: {
         favoritesMoved: result.favoritesMoved,
         favoritesSkipped: result.favoritesSkipped,
-        examFollowsMoved: result.examFollowsMoved,
         searchesMoved: result.searchesMoved,
         eventsMoved: result.eventsMoved,
         pluginsMoved: result.pluginsMoved,

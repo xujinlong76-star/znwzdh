@@ -48,13 +48,6 @@ import {
 } from '../src/lib/personal-home-modules'
 import { FEATURE_KEYS } from '../src/lib/site-settings'
 import {
-  ANNOUNCEMENT_CHANGE_EVENT,
-  ANNOUNCEMENT_STORAGE_KEY,
-  readAnnouncementState,
-  shouldRenderAnnouncement,
-  writeAnnouncementState,
-} from '../src/lib/home-announcement'
-import {
   DEFAULT_WORKSPACE_STORAGE_KEY,
   DRAMA_OPT_IN_STORAGE_KEY,
   collectDramaContextSectionIds,
@@ -371,7 +364,7 @@ describe('density/theme prepaint：脚本真跑落值', () => {
   })
 })
 
-describe('personal-home-modules + home-announcement：本机键往返', () => {
+describe('personal-home-modules：本机键往返', () => {
   it('parseHiddenHomeModules 只留已知键并去重，非数组回空', () => {
     const [a, b] = FEATURE_KEYS
     expect(parseHiddenHomeModules([a, 'no-such-key', a, b, 42])).toEqual([a, b])
@@ -390,23 +383,6 @@ describe('personal-home-modules + home-announcement：本机键往返', () => {
     expect(readLocalHiddenHomeModules()).toEqual([])
   })
 
-  it('announcement 三态：默认 auto 不渲染，shown 落盘+发事件，auto 删键', () => {
-    const storage = memoryStorage()
-    const { events } = installFakeWindow(storage)
-    expect(readAnnouncementState()).toBe('auto')
-    expect(shouldRenderAnnouncement('auto')).toBe(false)
-    writeAnnouncementState('shown')
-    expect(storage.getItem(ANNOUNCEMENT_STORAGE_KEY)).toBe('shown')
-    expect(readAnnouncementState()).toBe('shown')
-    expect(shouldRenderAnnouncement('shown')).toBe(true)
-    expect(events.some((e) => e.type === ANNOUNCEMENT_CHANGE_EVENT)).toBe(true)
-    writeAnnouncementState('dismissed')
-    expect(readAnnouncementState()).toBe('dismissed')
-    writeAnnouncementState('auto')
-    expect(storage.getItem(ANNOUNCEMENT_STORAGE_KEY)).toBeNull()
-    storage.setItem(ANNOUNCEMENT_STORAGE_KEY, 'bogus')
-    expect(readAnnouncementState()).toBe('auto')
-  })
 })
 
 describe('workspace-presets：预设解析与本机键', () => {
@@ -692,49 +668,6 @@ describe('module-resize-store：尺寸落盘与重置删键', () => {
     expect(getModuleSizesSnapshot()['m9']?.colSpan).toBe(6)
     resetAllModuleWindowSizes()
     await tick()
-  })
-})
-
-describe('growth-analytics：未配置全关，配置后直发且匿名 id 稳定', () => {
-  it('无 PostHog key 时 enabled=false 且 track 不发请求', async () => {
-    const { growthAnalyticsEnabled, trackGrowthEvent } = await import('../src/lib/growth-analytics')
-    expect(growthAnalyticsEnabled()).toBe(false)
-    const fetchSpy = vi.fn(async () => new Response('{}'))
-    g.fetch = fetchSpy
-    trackGrowthEvent('growth_level_up', { level: 3 })
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('配置 key 后经 sendBeacon 发送，distinct_id 生成一次后复用', async () => {
-    vi.resetModules()
-    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test_key')
-    try {
-      const storage = memoryStorage()
-      installFakeWindow(storage)
-      const beacons: Array<{ url: string; body: string }> = []
-      vi.stubGlobal('navigator', {
-        sendBeacon: (url: string, blob: Blob) => {
-          void blob.text().then((body) => beacons.push({ url, body }))
-          return true
-        },
-      })
-      const mod = await import('../src/lib/growth-analytics')
-      expect(mod.growthAnalyticsEnabled()).toBe(true)
-      mod.trackGrowthEvent('growth_xp_credited', { xp: 10 })
-      await new Promise((r) => setTimeout(r, 20))
-      expect(beacons).toHaveLength(1)
-      expect(beacons[0]?.url).toContain('/capture/')
-      const first = JSON.parse(beacons[0]?.body as string)
-      expect(first.event).toBe('growth_xp_credited')
-      expect(first.properties.distinct_id).toMatch(/^anon-/)
-      mod.trackGrowthEvent('growth_task_completed')
-      await new Promise((r) => setTimeout(r, 20))
-      const second = JSON.parse(beacons[1]?.body as string)
-      expect(second.properties.distinct_id).toBe(first.properties.distinct_id)
-    } finally {
-      vi.unstubAllEnvs()
-      vi.resetModules()
-    }
   })
 })
 

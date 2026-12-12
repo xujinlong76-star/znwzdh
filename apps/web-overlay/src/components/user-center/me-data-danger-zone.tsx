@@ -6,7 +6,7 @@
  * 独立成组件并被 /me/data 按需加载（next/dynamic，ssr: false）：危险区在
  * 折叠线以下，且是本页唯一消费 `useFavorites` / 登出（lib/auth-client）的
  * 地方——整条收藏闭包（favorites-storage / triage / shelved / hibernation /
- * undo-stack / import-workbench / quicklinks / growth-lazy …）不应占数据页
+ * undo-stack / import-workbench / quicklinks …）不应占数据页
  * 首屏预算（bundle 只降不升的硬约束；/me/data 曾超预算 2 KB）。
  *
  * 行为与原内联实现逐行一致：删除前先清本机收藏缓存（pushUndo: false，

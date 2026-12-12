@@ -1,11 +1,14 @@
 'use client'
 
 /**
- * 「设置」页：全局导航 / 0-RTT / 历史保留 / 遥测等偏好的唯一编辑入口。
+ * 「设置」页：全局导航 / 0-RTT / 历史保留 / 遥测等偏好的唯一编辑入口，
+ * 并承接原 /preferences 的个性化画像与 AI 配置分区（2026-12-11 双设置面
+ * 合并：/preferences 配置层重定向到本页，画像与 AI 卡的存储/接口不变）。
  *
  * 数据逻辑在 `hooks/use-me-settings.ts`；本组件只负责四态渲染与反馈。
  * 登录态写云端，匿名态写本机；登录后的首次读取会把本机这一份补交到云端
  * （见 use-me-settings 的 `updatedAt === 0` 分支），本机改动失败时在这里常驻提示并可重试。
+ * 画像分区自带身份监听与四态，与设置主体的取数互不依赖，主体取数失败时仍可达。
  */
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
@@ -15,6 +18,7 @@ import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { AnonymousHintInline } from '@/components/user-center/anonymous-hint'
 import { SectionState } from '@/components/user-center/section-state'
 import { SettingsPanel } from '@/components/user-center/settings-panel'
+import { AiSettingsSection, PreferenceProfileSection } from '@/components/user-center/preference-profile-section'
 import { useMeSettings } from '@/hooks/use-me-settings'
 import type { UserSettingsPatch } from '@/lib/user-settings'
 
@@ -72,7 +76,7 @@ export function MeSettingsView() {
         icon={Settings2}
         eyebrow="导航与隐私"
         back={{ href: '/me', label: '用户中心' }}
-        description="默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关都在这里统一管理。"
+        description="默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关都在这里统一管理；个性化画像与 AI 配置也已并入本页下方。"
       />
 
       {notice && (
@@ -142,6 +146,11 @@ export function MeSettingsView() {
         />
       )}
       </div>
+
+      {/* 原 /preferences 两分区（2026-12-11 合并）：画像自带四态，主体取数
+          失败/加载中时也照常渲染，用户仍能查看与重置画像、改 AI 配置。 */}
+      <PreferenceProfileSection />
+      <AiSettingsSection />
 
       {busy && (
         <p className="flex items-center gap-2 text-[11px] text-muted-foreground" role="status">

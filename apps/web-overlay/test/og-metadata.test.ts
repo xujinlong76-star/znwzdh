@@ -22,7 +22,6 @@ function overlayFile(rel: string): string {
 
 const MIGRATED = [
   "page.tsx",
-  "algorithms/page.tsx",
   "graph/page.tsx",
   "hot/page.tsx",
   "videos/page.tsx",

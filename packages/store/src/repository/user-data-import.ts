@@ -88,7 +88,8 @@ export interface UserDataImportPayload {
   pluginInstalls?: ImportPluginInstallItem[];
   pluginReviewHelpfulVotes?: Array<{ reviewId: string; createdAt?: number }>;
   watchEntries?: ImportWatchItem[];
-  examFollows?: Array<{ examId: string; checked?: string[]; createdAt?: number; updatedAt?: number }>;
+  /** 旧备份兼容：考试关注已整删（2026-12-11），该字段只申报忽略、不恢复 */
+  examFollows?: unknown;
   customSites?: Array<{ title: string; url: string; note?: string | null; sortOrder?: number }>;
   wantedSearches?: Array<{
     query: string;
@@ -170,7 +171,6 @@ export interface UserDataImportResult {
   backupTruncatedDomains: string[];
   settingsRestored: boolean;
   settingsError: string | null;
-  growthSnapshotIgnored: boolean;
   starsImported: number;
   starsSkippedDuplicate: number;
   starsSkippedMissing: number;
@@ -189,8 +189,6 @@ export interface UserDataImportResult {
   votesSkippedSelf: number;
   watchImported: number;
   watchSkipped: number;
-  examFollowsImported: number;
-  examFollowsSkipped: number;
   customSitesImported: number;
   customSitesSkippedDuplicate: number;
   customSitesSkippedCap: number;
@@ -256,7 +254,6 @@ export async function importUserData(
     backupTruncatedDomains: Array.isArray(payload.truncatedDomains) ? payload.truncatedDomains : [],
     settingsRestored: false,
     settingsError: payload.settingsError ?? null,
-    growthSnapshotIgnored: payload.growthSnapshot !== undefined && payload.growthSnapshot !== null,
     starsImported: 0,
     starsSkippedDuplicate: 0,
     starsSkippedMissing: 0,
@@ -275,8 +272,6 @@ export async function importUserData(
     votesSkippedSelf: 0,
     watchImported: 0,
     watchSkipped: 0,
-    examFollowsImported: 0,
-    examFollowsSkipped: 0,
     customSitesImported: 0,
     customSitesSkippedDuplicate: 0,
     customSitesSkippedCap: 0,
@@ -562,29 +557,6 @@ export async function importUserData(
     const afterKeys = new Set(afterWatch.map((e) => e.key));
     result.watchImported = ops.filter((op) => !existingWatchKeys.has(op.key) && afterKeys.has(op.key)).length;
     result.watchSkipped = ops.length - result.watchImported;
-  }
-
-  // 10. 恢复考试关注（走 applyExamFollowOps upsert）
-  const examItems = payload.examFollows ?? [];
-  if (examItems.length > 0) {
-    const existingExams = await repo.listExamFollows(identity);
-    const existingExamIds = new Set(existingExams.map((e) => e.examId));
-    await repo.applyExamFollowOps(
-      identity,
-      examItems.map((item) => ({
-        op: "follow" as const,
-        examId: item.examId,
-        checked: item.checked ?? [],
-        createdAt: item.createdAt ?? item.updatedAt ?? 0,
-        at: item.updatedAt ?? item.createdAt ?? 0,
-      })),
-    );
-    const afterExams = await repo.listExamFollows(identity);
-    const afterExamIds = new Set(afterExams.map((e) => e.examId));
-    result.examFollowsImported = examItems.filter(
-      (item) => !existingExamIds.has(item.examId) && afterExamIds.has(item.examId),
-    ).length;
-    result.examFollowsSkipped = examItems.length - result.examFollowsImported;
   }
 
   // 11. 恢复自定义站点（按 URL 去重；createCustomSite 的每人上限如实计数）
@@ -900,7 +872,10 @@ export async function importUserData(
       result.ignoredFields.push(domain.exportField);
     }
   }
-  if (result.growthSnapshotIgnored) result.ignoredFields.push("growthSnapshot");
+  // 旧备份兼容申报：成长快照与考试关注已整删（2026-12-11），备份里带了
+  // 就如实进 ignoredFields——忽略不报错，也不静默剥离。
+  if (payload.growthSnapshot !== undefined && payload.growthSnapshot !== null) result.ignoredFields.push("growthSnapshot");
+  if (isNonEmptyPayloadValue(payload.examFollows)) result.ignoredFields.push("examFollows");
   const reviewsWithReply = (payload.pluginReviews ?? []).some((r) => r.authorReply);
   if (reviewsWithReply) result.ignoredFields.push("pluginReviews.authorReply");
   const reviewsWithHelpful = (payload.pluginReviews ?? []).some((r) => (r.helpfulCount ?? 0) > 0);

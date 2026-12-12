@@ -2,7 +2,6 @@ import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
-import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
@@ -432,8 +431,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
-  const todayBadge = await loadHomeTodayBadge();
-
   // flight 分片（2026-11-26 perf/flight-shard-1126）：初始 flight 只带前
   // initialCategoryLimit 个分类的全量数据 + 全部 13 个分类的轻量索引
   //（id/标题/站点数/子分类结构，不含站点记录）；其余分类按需取数。
@@ -465,7 +462,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         cinemaInitial={cinemaInitial}
         pluginItems={featuredRes ? featuredRes.items : null}
         pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
-        todayBadge={todayBadge}
         degradedCatalog={degraded}
       />
       {origin ? (

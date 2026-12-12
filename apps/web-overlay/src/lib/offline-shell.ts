@@ -39,7 +39,7 @@ export const OFFLINE_SHELL_CACHE = 'navhub-v7'
  */
 export const OFFLINE_SHELL_ROUTES = [
   '/',
- '/offline', '/favorites', '/me', '/algorithms', '/videos', '/scenes', '/hot', '/tags',
+ '/offline', '/favorites', '/me', '/videos', '/scenes', '/hot', '/tags',
 ] as const
 
 /** 稍后再看淘汰上限，与最近访问的 50 条对齐 */

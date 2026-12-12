@@ -66,11 +66,8 @@ import * as screenshotsRepo from "./repository/screenshots.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
-import * as examFollowsRepo from "./repository/exam-follows.ts";
 import * as hotlistRepo from "./repository/hotlist.ts";
 import * as behaviorRepo from "./repository/behavior.ts";
-import * as searchCtrRepo from "./repository/search-ctr.ts";
-import * as newsRepo from "./repository/news.ts";
 import * as profilesRepo from "./repository/profiles.ts";
 import * as vaultRepo from "./repository/vault.ts";
 import * as workspaceBlobRepo from "./repository/workspace-blobs.ts";
@@ -81,6 +78,7 @@ import * as notificationsRepo from "./repository/notifications.ts";
 import * as dramaCheckRepo from "./repository/drama-check.ts";
 import * as usersRepo from "./repository/users.ts";
 import * as authTokensRepo from "./repository/auth-tokens.ts";
+import * as searchCtrRepo from "./repository/search-ctr.ts";
 import * as tokensRepo from "./repository/tokens.ts";
 import * as collectionsRepo from "./repository/collections.ts";
 import * as backupPlatformRepo from "./repository/backup-platform.ts";
@@ -788,42 +786,6 @@ async savedPluginEmbeddings(filter?: {
   }
 
 
-  /* ------------------------- 快讯（SPEC-NEWS §2/§5） ------------------------- */
-
-  /** A 管道：人工撰写，默认 pending 待审 */
-  async insertNewsItem(input: newsRepo.InsertNewsInput): Promise<newsRepo.NewsItem> {
-    return newsRepo.insertNewsItem(this, input);
-  }
-
-  /** C 管道：数据派生，带来源标记且直接 approved */
-  async insertDerivedNewsItem(input: newsRepo.InsertNewsInput & { derivedFrom: string }): Promise<newsRepo.NewsItem> {
-    return newsRepo.insertDerivedNewsItem(this, input);
-  }
-
-  /** C 管道批次幂等写入（W359）：同一 derived_from 已有行则整批跳过，批内按主站点去重 */
-  async insertDerivedNewsBatch(
-    input: { derivedFrom: string; items: newsRepo.InsertNewsInput[]; now?: number },
-  ): Promise<newsRepo.InsertDerivedNewsBatchResult> {
-    return newsRepo.insertDerivedNewsBatch(this, input);
-  }
-
-  async listNewsItems(options: { status?: newsRepo.NewsStatus; limit?: number } = {}): Promise<newsRepo.NewsItem[]> {
-    return newsRepo.listNewsItems(this, options);
-  }
-
-  async getNewsItem(id: string): Promise<newsRepo.NewsItem | null> {
-    return newsRepo.getNewsItem(this, id);
-  }
-
-  /** 审核流：仅待审条目（pending）可迁移至 approved / rejected，返回是否发生真实状态变更 */
-  async reviewNewsItem(
-    id: string,
-    decision: "approved" | "rejected",
-    now = Date.now(),
-  ): Promise<{ changed: boolean; item: newsRepo.NewsItem | null }> {
-    return newsRepo.reviewNewsItem(this, id, decision, now);
-  }
-
   /* ------------------------- 事件与审计 ------------------------- */
 
   async recordEvent(
@@ -1293,27 +1255,6 @@ async savedPluginEmbeddings(filter?: {
 /** 软删某用户的全部追剧条目，返回删除数。 */
   async clearWatchEntries(userId: string): Promise<number> {
     return watchlistRepo.clearWatchEntries(this, userId);
-  }
-
-  /* ------------------------- 考试关注（U-379） ------------------------- */
-
-  async listExamFollows(userId: string) {
-    return examFollowsRepo.listExamFollows(this, userId);
-  }
-
-  /** 增量拉取考试关注：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
-  async listExamFollowsSince(userId: string, since: number, page?: SyncPageRequest): Promise<examFollowsRepo.ExamFollowSyncSlice> {
-    return examFollowsRepo.listExamFollowsSince(this, userId, since, page);
-  }
-
-  /** 批量应用客户端考试关注 ops（与追剧同一套 LWW + 墓碑协议；3c：回传被钳制的 op 数） */
-  async applyExamFollowOps(userId: string, ops: examFollowsRepo.ExamFollowOp[]): Promise<{ applied: number; version: number; clampedOps: number }> {
-    return examFollowsRepo.applyExamFollowOps(this, userId, ops);
-  }
-
-/** 清空某用户的考试关注（写墓碑），返回删除数。 */
-  async clearExamFollows(userId: string): Promise<number> {
-    return examFollowsRepo.clearExamFollows(this, userId);
   }
 
   /* ------------------------------ 短剧新集检查状态 ------------------------------ */

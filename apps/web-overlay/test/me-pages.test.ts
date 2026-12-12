@@ -29,7 +29,8 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 describe('用户中心第二批页面', () => {
   it('统一子导航覆盖全部管理分区并挂在相关页面', () => {
     const nav = read('src/components/user-center/user-center-nav.tsx')
-    for (const href of ["'/me'", "'/me/account'", "'/me/workspaces'", "'/favorites'", "'/me/history'", "'/me/plugins'", "'/preferences'", "'/me/settings'", "'/me/vault'", "'/me/data'", "'/me/notifications'"]) {
+    // 2026-12-11 双设置面合并：'/preferences' 收敛为 '/me/settings' + 页内锚点分区。
+    for (const href of ["'/me'", "'/me/account'", "'/me/workspaces'", "'/favorites'", "'/me/history'", "'/me/plugins'", "'/me/settings'", "'/me/settings#profile'", "'/me/settings#ai'", "'/me/vault'", "'/me/data'", "'/me/notifications'"]) {
       expect(nav).toContain(href)
     }
     expect(nav).toContain('aria-current')
@@ -43,7 +44,12 @@ describe('用户中心第二批页面', () => {
     expect(read('src/app/me/plugins/page.tsx')).toContain('<AppUserCenterShell')
     expect(read('src/app/me/account/page.tsx')).toContain('<AppUserCenterShell')
     expect(read('src/app/favorites/layout.tsx')).toContain('<AppUserCenterShell')
-    expect(read('src/app/preferences/layout.tsx')).toContain('<AppUserCenterShell')
+    // 2026-12-11 双设置面合并：/preferences 路由已删除，旧 URL 由 next.config
+    // 配置层永久重定向到 /me/settings；设置页壳层由 /me/layout 的 MeLayoutChrome 提供。
+    expect(existsSync(join(ROOT, 'src/app/preferences/page.tsx'))).toBe(false)
+    const nextConfig = read('next.config.js')
+    expect(nextConfig).toContain('source: "/preferences"')
+    expect(nextConfig).toContain('destination: "/me/settings"')
     for (const rel of [
       'src/app/me/page.tsx',
       'src/app/me/plugins/page.tsx',
@@ -52,7 +58,6 @@ describe('用户中心第二批页面', () => {
       'src/app/favorites/shelved/page.tsx',
       'src/app/favorites/stale/page.tsx',
       'src/app/favorites/trash/page.tsx',
-      'src/app/preferences/page.tsx',
     ]) {
       expect(read(rel), `${rel} 不得再渲染旧版导航（壳层已接管顶栏）`).not.toContain('<UserCenterNav />')
     }
@@ -127,8 +132,9 @@ describe('用户中心第二批页面', () => {
     expect(dashboard).not.toContain("href: '/favorites'\\n                      <Search")
   })
 
-  it('偏好页接入身份变更监听且搜索历史入口指向 /me/history', () => {
-    const src = read('src/app/preferences/page.tsx')
+  it('画像分区接入身份变更监听且搜索历史入口指向 /me/history', () => {
+    // 2026-12-11 双设置面合并：原 /preferences 页面逻辑迁入设置页画像分区组件。
+    const src = read('src/components/user-center/preference-profile-section.tsx')
     expect(src).toContain('href="/me/history"')
     expect(src).not.toContain('href="/favorites">\n                      <Search')
     expect(src).toContain('navhub_identity_merged')

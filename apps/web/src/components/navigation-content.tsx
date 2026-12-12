@@ -46,7 +46,7 @@ import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
-  ExamStripContent, HandoffCardWithCloudContent, StreakBarContent, WidgetBoxDialog, PinnedCornerWidgets,
+  HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
 } from './navigation-content-lazy'
@@ -138,7 +138,6 @@ import type { LocalFavorite } from '@/hooks/useFavorites'
  * @param cinemaInitial 影院初始数据
  * @param pluginItems 插件入口
  * @param pluginSpotlight 插件精选
- * @param todayBadge 今日徽章
  * @param degradedCatalog 目录是否降级
  * @param onRetryCatalog 重试目录回调
  * @returns 首页导航内容
@@ -154,7 +153,6 @@ export function NavigationContent({
   cinemaInitial,
   pluginItems = null,
   pluginSpotlight,
-  todayBadge,
   degradedCatalog = false,
   onRetryCatalog,
 }: NavigationContentProps) {
@@ -201,73 +199,6 @@ export function NavigationContent({
       const sc = sp.get('scene')
       if (sc) setSceneParam(sc)
 
-      // 成长任务跨页语义微引导：识别 ?from=growth_task 参数后执行聚焦搜索框或高亮未访问分类，
-      // 随后用 history.replaceState 清理 URL 参数，不污染历史记录。
-      if (sp.get('from') === 'growth_task') {
-        const focusTarget = sp.get('focus')
-        const hint = sp.get('hint')
-        const highlight = sp.get('highlight')
-
-        if (focusTarget === 'search') {
-          window.setTimeout(() => {
-            window.dispatchEvent(
-              new CustomEvent('navhub:focus-search', {
-                detail: { ai: hint === 'ai' },
-              }),
-            )
-            const input = document.querySelector<HTMLInputElement>(
-              'input[type="search"], input[placeholder*="搜索"]',
-            )
-            if (input) {
-              input.focus({ preventScroll: false })
-            }
-          }, 260)
-          toast({
-            title: hint === 'ai' ? '✨ 已为你定位到 AI 智能搜索' : '🔍 已为你聚焦搜索框',
-            description: '输入任意关键词或需求即可自动完成成长任务进度。',
-          })
-        } else if (highlight === 'unvisited_category' || highlight === 'explore_sites' || highlight === 'favorite_site') {
-          window.setTimeout(() => {
-            const sections = Array.from(document.querySelectorAll<HTMLElement>('section[id]'))
-            const targetSection =
-              highlight === 'unvisited_category' && sections.length > 1
-                ? sections[1]
-                : sections[0]
-            if (targetSection) {
-              targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              targetSection.classList.add('ring-2', 'ring-amber-500/60', 'ring-offset-4', 'rounded-2xl', 'transition-all')
-              window.setTimeout(() => {
-                targetSection.classList.remove('ring-2', 'ring-amber-500/60', 'ring-offset-4', 'rounded-2xl')
-              }, 2200)
-            }
-          }, 280)
-          toast({
-            title:
-              highlight === 'unvisited_category'
-                ? '🧭 已为你定位到待探索分类'
-                : highlight === 'favorite_site'
-                  ? '⭐ 点击任意卡片右上角星标即可收藏'
-                  : '✨ 点开任意站点卡片即可累计成长进度',
-            description: '完成动作后成长任务会自动同步入账。',
-          })
-        }
-
-        // 清理成长任务引导 query 参数，避免刷新重复触发
-        try {
-          const cleanUrl = new URL(window.location.href)
-          cleanUrl.searchParams.delete('from')
-          cleanUrl.searchParams.delete('focus')
-          cleanUrl.searchParams.delete('hint')
-          cleanUrl.searchParams.delete('highlight')
-          window.history.replaceState(
-            window.history.state,
-            '',
-            cleanUrl.pathname + cleanUrl.search + cleanUrl.hash,
-          )
-        } catch {
-          // 忽略 history 限制
-        }
-      }
     } catch {
       // 忽略异常 URL 查询参数解析
     }
@@ -1892,7 +1823,6 @@ export function NavigationContent({
             visibleSiteCount={visibleSites.length}
             onToggleSelectMode={toggleSelectMode}
             onSelectAllVisible={selectAllVisible}
-            todayBadge={todayBadge}
             pinnedWidgetCount={pinnedMounted ? pinnedCornerWidgets.length : 0}
             /* 接受上游把内联箭头抽成 handleXxx 回调（更利于 memo 稳定）；
                本分支新增的 unreadNotifications（铃铛红点）追加在末尾。 */
@@ -2033,7 +1963,6 @@ export function NavigationContent({
                   visibleSiteCount={visibleSites.length}
                   onToggleSelectMode={toggleSelectMode}
                   onSelectAllVisible={selectAllVisible}
-                  todayBadge={todayBadge}
                   pinnedWidgetCount={pinnedMounted ? pinnedCornerWidgets.length : 0}
                   onOpenTodayCenter={handleOpenTodayCenter}
                   onOpenWidgetBox={handleOpenWidgetBox}
@@ -2658,15 +2587,7 @@ export function NavigationContent({
             onOpenChange={setTodayOpen}
             todayContent={<TodayZoneContent />}
             briefContent={<BriefStripContent />}
-            examContent={<ExamStripContent />}
-            handoffContent={
-              <>
-                <HandoffCardWithCloudContent />
-                <StreakBarContent />
-              </>
-            }
-            countdownLabel={todayBadge?.countdownLabel}
-            todayCount={todayBadge?.todayCount}
+            handoffContent={<HandoffCardWithCloudContent />}
             pinnedWidgetCount={pinnedMounted ? pinnedCornerWidgets.length : 0}
             defaultTab={todayTab}
           />

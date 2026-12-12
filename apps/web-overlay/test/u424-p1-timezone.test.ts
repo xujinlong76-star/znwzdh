@@ -1,5 +1,6 @@
 /**
- * U-424 P1：56 处用户可见低频路径日期渲染固定 Asia/Shanghai（与 U-285 / U-419 / P0 口径一致）。
+ * U-424 P1：55 处用户可见低频路径日期渲染固定 Asia/Shanghai（与 U-285 / U-419 / P0 口径一致）。
+ * （原 56 处；algorithm-lab/trajectory-lab 已随算法实验室删除，2026-12-11 起 55 处。）
  *
  * 临界值：2026-11-21 16:30 UTC = 2026-11-22 00:30 CST。未修复时渲染跟进程
  * 本地时区：UTC 部署上日期差一天、时间差 8 小时；北京时间部署上正确。
@@ -45,10 +46,11 @@ function repoSource(rel: string): string {
   return readFileSync(p, 'utf8')
 }
 
-/** P1 清单 overlay 38 文件 48 处（ask 1 / preferences 2 / compare 页 1 / compare.ts 1 / site-detail 2 / 其余各 1–4）。 */
+/** P1 清单 overlay 37 文件 47 处（ask 1 / preferences 2 / compare 页 1 / compare.ts 1 / site-detail 2 / 其余各 1–4）。 */
 const P1_OVERLAY: Array<[string, number]> = [
   ['src/app/ask/ask-view.tsx', 1],
-  ['src/app/preferences/page.tsx', 2],
+  // 2026-12-11 双设置面合并：原 preferences/page.tsx 的 2 处时区调用随画像分区迁入此文件。
+  ['src/components/user-center/preference-profile-section.tsx', 2],
   ['src/app/pub/compare/[slug]/page.tsx', 1],
   ['src/lib/compare.ts', 1],
   ['src/components/site-detail-view.tsx', 2],
@@ -83,7 +85,6 @@ const P1_OVERLAY: Array<[string, number]> = [
   ['src/lib/video-frame-clipper.ts', 1],
   ['src/lib/video-transcript-sync.ts', 1],
   ['src/components/ai/site-health-audit-modal.tsx', 1],
-  ['src/components/algorithm-lab/trajectory-lab.tsx', 1],
   ['src/components/p2p/p2p-airdrop-modal.tsx', 1],
 ]
 
@@ -113,10 +114,10 @@ describe('U-424 P1：源码锁死 timeZone（与 U-285 / U-419 / P0 口径一致
     ).toBe(2)
   })
 
-  it('56 处总数对得上清单（overlay 48 + core 6 + api 2）', () => {
+  it('55 处总数对得上清单（overlay 47 + core 6 + api 2）', () => {
     const overlayTotal = P1_OVERLAY.reduce((sum, [, count]) => sum + count, 0)
-    expect(overlayTotal).toBe(48)
-    expect(overlayTotal + 6 + 2).toBe(56)
+    expect(overlayTotal).toBe(47)
+    expect(overlayTotal + 6 + 2).toBe(55)
   })
 
   it('P1 文件里不再有无时区的 zh-CN 日期型 toLocale 调用', () => {

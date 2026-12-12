@@ -46,7 +46,7 @@ describe("PWA: 离线阅读接线", () => {
     const shellBlock = sw.match(/const SHELL = \[([\s\S]*?)\]/)
     expect(shellBlock).not.toBeNull()
     const shell = shellBlock![1]
-    for (const route of ["'/'", "'/offline'", "'/favorites'", "'/me'", "'/algorithms'", "'/videos'", "'/scenes'", "'/hot'", "'/tags'"]) {
+    for (const route of ["'/'", "'/offline'", "'/favorites'", "'/me'", "'/videos'", "'/scenes'", "'/hot'", "'/tags'"]) {
       expect(shell).toContain(route)
     }
     expect(shell).not.toContain("'/search'")

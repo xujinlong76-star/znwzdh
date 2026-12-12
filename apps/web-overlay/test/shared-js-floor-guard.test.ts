@@ -63,13 +63,12 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
     expect(src).toMatch(/dynamic\(\s*\(\)\s*=>\s*import\('@\/components\/global-undo-runtime'\)/);
   });
 
-  it("layout.tsx 不静态 import 五件悬浮/感知件", () => {
+  it("layout.tsx 不静态 import 悬浮/感知件", () => {
     const src = overlaySource("src/app/layout.tsx");
     for (const spec of [
       "@/components/undo-bar",
       "@/components/global-floating-dock",
       "@/components/xiaomaomao-loader",
-      "@/components/growth/growth-tracker",
       "@/components/ui/toaster",
     ]) {
       expect(staticImportOf(src, spec), `layout 不得静态 import ${spec}`).toBe(false);
@@ -77,9 +76,9 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
     expect(staticImportOf(src, "@/components/shell-background")).toBe(true);
   });
 
-  it("shell-background 五件动态导出保持 ssr:false", () => {
+  it("shell-background 动态导出保持 ssr:false", () => {
     const src = overlaySource("src/components/shell-background.tsx");
-    for (const name of ["UndoBar", "GlobalFloatingDock", "XiaomaomaoLoader", "GrowthTracker", "Toaster"]) {
+    for (const name of ["UndoBar", "GlobalFloatingDock", "XiaomaomaoLoader", "Toaster"]) {
       const block = new RegExp(`export const ${name} = dynamic\\([\\s\\S]*?\\{ ssr: false`);
       expect(block.test(src), `${name} 必须 ssr:false 动态导出`).toBe(true);
     }

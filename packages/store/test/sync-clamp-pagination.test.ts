@@ -95,23 +95,7 @@ describe("P1-3 3c/3d：同步时间戳钳制 + 增量分页", () => {
     expect(real.applied).toBe(1);
   });
 
-  it("3c 考试：未来 at 被钳制，真实后续 op 仍可覆盖", async () => {
-    const user = "github:u-clamp-exam";
-    const now = Date.now();
-    const res = await repo.applyExamFollowOps(user, [
-      { op: "follow", examId: "exam-a", checked: ["节点1"], at: now + 365 * DAY },
-    ]);
-    expect(res.applied).toBe(1);
-    expect(res.clampedOps).toBeGreaterThanOrEqual(1);
-    const slice = await repo.listExamFollowsSince(user, 0);
-    expect(slice.items[0]!.updatedAt).toBeLessThanOrEqual(Date.now() + FIVE_MIN);
-
-    const real = await repo.applyExamFollowOps(user, [
-      { op: "check", examId: "exam-a", checked: ["节点1", "节点2"], at: Date.now() + FIVE_MIN + 60_000 },
-    ]);
-    expect(real.applied).toBe(1);
-  });
-
+  
   it("3c 同 at 平局：后到 op 胜出（钳制落同毫秒不吞真实后续 op）", async () => {
     // 确定性复现 CI 红项：未来 at 钳到 now+5min 后，真实后续 op 若在同一
     // 毫秒到达也被钳到同一值，at == 存量 updated_at。平局须按到达序判
@@ -138,22 +122,13 @@ describe("P1-3 3c/3d：同步时间戳钳制 + 增量分页", () => {
     expect(watchReal.applied).toBe(1);
     expect((await repo.listWatchSince(watchUser, 0)).items[0]!.episode).toBe(2);
 
-    const examUser = "github:u-clamp-exam-tie";
-    await repo.applyExamFollowOps(examUser, [
-      { op: "follow", examId: "exam-tie", checked: ["节点1"], at: t },
-    ]);
-    const examReal = await repo.applyExamFollowOps(examUser, [
-      { op: "check", examId: "exam-tie", checked: ["节点1", "节点2"], at: t },
-    ]);
-    expect(examReal.applied).toBe(1);
-    expect((await repo.listExamFollowsSince(examUser, 0)).items[0]!.checked).toEqual(["节点1", "节点2"]);
-
     // 平局放行不等于放行旧 op：严格更早的 at 仍须被 LWW 跳过
-    const stale = await repo.applyExamFollowOps(examUser, [
-      { op: "check", examId: "exam-tie", checked: [], at: t - 1 },
+    // （考试域已于 2026-12-11 整删，此断言改走追剧域同口径验证）
+    const stale = await repo.applyWatchOps(watchUser, [
+      { op: "update", key: "plat::平局剧", episode: 99, at: t - 1 },
     ]);
     expect(stale.applied).toBe(0);
-    expect((await repo.listExamFollowsSince(examUser, 0)).items[0]!.checked).toEqual(["节点1", "节点2"]);
+    expect((await repo.listWatchSince(watchUser, 0)).items[0]!.episode).toBe(2);
   });
 
   it("3d 收藏：2500 条分页拉取完整无重无漏（含同 updated_at 批量行）", async () => {
@@ -204,7 +179,7 @@ describe("P1-3 3c/3d：同步时间戳钳制 + 增量分页", () => {
     expect(tail.hasMore).toBe(false);
   });
 
-  it("3d 追剧/考试：分页字段齐备且游标可续拉", async () => {
+  it("3d 追剧：分页字段齐备且游标可续拉", async () => {
     const wUser = "github:u-page-watch";
     const base = Date.now() - 100_000;
     const wOps = [];
@@ -223,21 +198,6 @@ describe("P1-3 3c/3d：同步时间戳钳制 + 增量分页", () => {
     expect(w3.items).toHaveLength(5);
     expect(w3.hasMore).toBe(false);
 
-    const eUser = "github:u-page-exam";
-    const eOps = [];
-    for (let i = 0; i < 12; i++) {
-      eOps.push({ op: "follow" as const, examId: `exam-${i}`, checked: [], at: base + i });
-    }
-    await repo.applyExamFollowOps(eUser, eOps);
-    const e1 = await repo.listExamFollowsSince(eUser, 0, { limit: 5 });
-    expect(e1.items).toHaveLength(5);
-    expect(e1.hasMore).toBe(true);
-    const e2 = await repo.listExamFollowsSince(eUser, 0, { limit: 5, cursor: e1.nextCursor ?? undefined });
-    const e3 = await repo.listExamFollowsSince(eUser, 0, { limit: 5, cursor: e2.nextCursor ?? undefined });
-    expect(e3.items).toHaveLength(2);
-    expect(e3.hasMore).toBe(false);
-    const eIds = new Set([...e1.items, ...e2.items, ...e3.items].map((i) => i.examId));
-    expect(eIds.size).toBe(12);
   });
 
   it("3d 兼容：不传分页参数时行为不变（全量 + hasMore=false）", async () => {

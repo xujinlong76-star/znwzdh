@@ -128,7 +128,7 @@ function hubUrl(path: string): string {
 | `/tags`、`/tags/[slug]` | 标签云 / 标签结果页 |
 | `/hot` | 热度榜 |
 | `/favorites` | 我的收藏（localStorage 优先 + 登录后云端合并） |
-| `/preferences` | **我的偏好**（个性化画像可见性与重置：展示 `topCategories`/`topTags`/`visitedSiteIds`/`searchCount`，「重置画像」调 `DELETE /api/profile` 并明示收藏与搜索历史不受影响） |
+| `/me/settings` | **设置**（搜索引擎/密度/主题/历史保留/遥测等全局偏好；页内含个性化画像分区——展示 `topCategories`/`topTags`/`visitedSiteIds`/`searchCount`，「重置画像」调 `DELETE /api/profile` 并明示收藏与搜索历史不受影响——与 AI 配置分区；原 `/preferences` 已于 2026-12-11 合并并永久重定向至此） |
 | `/me`、`/me/history`、`/me/data` | **用户中心三页**（均 noindex）：服务端壳注入概览 + 客户端岛；历史/数据管理；详见 [12-user-center.md](./12-user-center.md) |
 | `/submit` | 投稿 |
 | `/import` | 导入 |
@@ -162,7 +162,7 @@ function hubUrl(path: string): string {
 | --- | --- | --- |
 | **中枢代理** | `/api/hub/[...path]` | ★ 转发到 山羊胡中枢（见 §2） |
 | 认证 | `/api/auth/[...nextauth]` | next-auth v5 |
-| NavSphere 业务 | `/api/navigation*`（含 `reorder` / `restore` / `check-default` / `[id]` / `[id]/items` / `[id]/categories`）、`/api/site`、`/api/site-config`、`/api/home/*`、`/api/videos*`、`/api/resource*`、`/api/extension/[id]` | 走 `getFileContent/commitFile` → StorageAdapter |
+| NavSphere 业务 | `/api/navigation*`（含 `reorder` / `restore` / `check-default` / `[id]` / `[id]/items` / `[id]/categories`）、`/api/site`、`/api/site-config`、`/api/home/*`、`/api/videos*`、`/api/resource*` | 走 `getFileContent/commitFile` → StorageAdapter |
 | 工具 | `/api/favicon`、`/api/favicon-im`、`/api/website-metadata`、`/api/health`、`/api/search`、`/api/submissions` | |
 
 > **注意**：这些路由是 NavSphere 原有结构（16 个 route 文件），它们内部都只调用那两个存储函数——所以才「零改动切换」。

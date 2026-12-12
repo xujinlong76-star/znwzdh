@@ -132,12 +132,12 @@ function categorizeFile(path) {
     || /\.spec\.[cm]?[jt]sx?$/.test(p);
   if (isTest) return 'test';
   if (p.startsWith('scripts/')) return 'scripts';
-  if (p.startsWith('apps/') || p.startsWith('packages/') || p.startsWith('extensions/')) return 'production';
+  if (p.startsWith('apps/') || p.startsWith('packages/')) return 'production';
   return 'other';
 }
 
 const CATEGORY_LABEL = {
-  production: '生产代码（apps/、packages/、extensions/）',
+  production: '生产代码（apps/、packages/）',
   scripts: '脚本工具（scripts/）',
   test: '测试用例（*.test.*、test/）',
   other: '其他',

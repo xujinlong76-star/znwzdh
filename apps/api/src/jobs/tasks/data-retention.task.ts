@@ -15,8 +15,6 @@ import {
   runRetention,
   runRollup,
   cleanExpiredAnonymousGeneratedScenes,
-  cleanExpiredDerivedNewsItems,
-  cleanOverflowDerivedNewsItems,
   type RetentionAdapter,
 } from "@navhub/store";
 import type { AppContext } from "../../context.ts";
@@ -79,12 +77,6 @@ export async function runRetentionMainPhase(
   // dryRun:!apply —— preview 接口与 cleanup 模式任务（apply 恒 false）只统计不删，
   // 只有显式 apply=true 的真实执行才实删（与 rollup 分支同款形态）。
   const sceneGenerated = await cleanExpiredAnonymousGeneratedScenes(ctx.db, { dryRun: !apply });
-  // W355/W354：派生快讯（derived_from 非空，90 天）同款 apply 驱动回收；
-  // 人工快讯永不删除。预览与 cleanup 任务（apply=false）只统计不删。
-  const derivedNews = await cleanExpiredDerivedNewsItems(ctx.db, { dryRun: !apply });
-  // W359：非 approved 派生快讯的数量上限（默认 500）——TTL 管「老」，这里管「多」；
-  // approved 派生行豁免（公开列表不被上限抽走），仍由上面的 90 天 TTL 兜底。
-  const derivedNewsOverflow = await cleanOverflowDerivedNewsItems(ctx.db, { dryRun: !apply });
   if (mode === "rollup") {
     const res = await runRollup(adapter, {
       targets: DEFAULT_ROLLUP_TARGETS.map((target) => ({ spec: target.spec, keepDays: target.keepDays })),
@@ -97,8 +89,6 @@ export async function runRetentionMainPhase(
       mode,
       apply,
       sceneGenerated,
-      derivedNews,
-      derivedNewsOverflow,
       days: res.tables.map((table) => table.days),
       groups: res.tables.reduce((sum, table) => sum + table.groups, 0),
       rows: res.tables.reduce((sum, table) => sum + table.rows, 0),
@@ -117,8 +107,6 @@ export async function runRetentionMainPhase(
     mode,
     apply: false,
     sceneGenerated,
-    derivedNews,
-    derivedNewsOverflow,
     reason: "cleanup 在任务里只做 dry-run，真正删除请用 CLI",
     scanned: res.tables.reduce((sum, table) => sum + table.scanned, 0),
     truncated: res.tables.map((table) => table.truncated),

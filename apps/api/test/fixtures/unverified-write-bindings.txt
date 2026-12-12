@@ -98,7 +98,6 @@ PATCH /api/workspaces/{id} | 需要自定义空间所有权/管理权限与 work
 DELETE /api/workspaces/{id} | 同上（默认空间受保护，仅 Owner 可删除自定义空间）
 POST /api/workspaces/{id}/members | 需要 RBAC 角色前置，在 workspaces 用例覆盖
 DELETE /api/workspaces/{id}/members/{userId} | 同上（Owner 不可移除）
-POST /api/speculation/rules | 纯函数编译结果，在 speculation 单测覆盖，无需启动 HTTP 栈
 # 账号体系 6 条写绑定（2026-11-09 随 rest-responses.ts 新增；响应体已由
 # apps/api/test/account-api.test.ts 真实跑过，但不走本文件的 expectRoutedContract，
 # 所以按规则登记在此而不是从清单省略）。
@@ -118,8 +117,6 @@ POST /api/compare/snapshots/{id}/publish | compare-share-api.test.ts 用 Compari
 PATCH /api/compare/shares/{slug} | compare-share-api.test.ts 用 ComparisonShareUpdateResponse.safeParse 校验（shareView），会改变分享状态
 DELETE /api/compare/shares/{slug} | compare-share-api.test.ts 用 OkResponse.safeParse 校验删除回执，会改变分享行
 POST /api/sites/{id}/price | price-api.test.ts 用 SitePriceUpsertResponse.safeParse 校验（priceView），写库会改变站点价格状态
-POST /api/news | 快讯人工投稿需签名身份前置且写 news_items 表；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 201 响应
-POST /api/admin/news/{id}/review | 审核流需 pending 前置与 admin 令牌；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 approve/reject/幂等响应
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活

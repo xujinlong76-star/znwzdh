@@ -234,69 +234,6 @@ export async function syncWatchlistBatch(
   )
 }
 
-/* ------------------------------ 考试关注同步 ------------------------------ */
-
-export interface MyExamSyncOp {
-  op: 'follow' | 'check' | 'unfollow'
-  examId: string
-  /** follow/check 时的全量勾选组（调用方发本地整组，不发增量差分） */
-  checked?: string[]
-  createdAt?: number
-  /** 客户端发生时间；省略则由服务端取当前时间（LWW 依据） */
-  at?: number
-}
-
-export interface HubExamFollowItem {
-  examId: string
-  checked: string[]
-  createdAt: number
-  updatedAt: number
-  deletedAt?: number | null
-}
-
-export interface HubMyExamsSyncPayload {
-  ok: boolean
-  applied: number
-  /** 3c：本批 op 时间戳被服务端钳进 [now−30d, now+5min] 的条数 */
-  clampedOps?: number
-  /** 3d 分页：服务端单页响应字段；syncMyExamsBatch 内部已循环拉完，合并回执恒为 false */
-  hasMore?: boolean
-  nextCursor?: string | null
-  version: number
-  items: HubExamFollowItem[]
-}
-
-/**
- * 考试关注批量同步（U-379）：与追剧清单同步同一套协议（ops + since 增量 + 墓碑），
- * 走 BFF `/api/me/exams/sync`（会话派生身份）——匿名身份不适用，
- * 未登录时关注只存本机（见 useMyExams 的 syncMyExamsToCloud）。
- */
-export async function syncMyExamsBatch(
-  ops: MyExamSyncOp[],
-  since: number,
-  onDegraded?: DegradedHandler,
-): Promise<HubMyExamsSyncPayload | null> {
-  return degrade<HubMyExamsSyncPayload | null>(
-    null,
-    async () =>
-      pullAllSyncPages<HubMyExamsSyncPayload>(async (cursor, first) => {
-        const res = await fetch('/api/me/exams/sync', {
-          method: 'POST',
-          signal: readSignal(undefined),
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ops: first ? ops : [], since, limit: SYNC_PAGE_LIMIT, ...(cursor ? { cursor } : {}) }),
-        })
-        if (!res.ok) {
-          const detail = await hubServerMessage(res)
-          throw hubError(res.status, detail.message, detail.payload)
-        }
-        const text = await res.text()
-        return (text ? JSON.parse(text) : {}) as HubMyExamsSyncPayload
-      }),
-    onDegraded,
-  )
-}
-
 /**
  * 添加收藏：成功返回 true，失败返回 false 并触发降级回调。
  * @param identity 匿名身份

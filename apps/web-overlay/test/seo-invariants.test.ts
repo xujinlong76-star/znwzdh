@@ -37,7 +37,8 @@ function appFile(rel: string): string {
 /** 页面级 noindex：这些页面刻意**不**写进 robots.txt 的 Disallow，让爬虫能读到指令 */
 const NOINDEX_ROUTES = [
   'favorites/layout.tsx',
-  'preferences/layout.tsx',
+  // 2026-12-11 双设置面合并：preferences/layout 已随路由删除，设置页 noindex 由 me/layout 覆盖。
+  'me/layout.tsx',
   'marketplace/mine/layout.tsx',
   'marketplace/publish/layout.tsx',
   'marketplace/installed/layout.tsx',
@@ -66,7 +67,7 @@ describe('私密页索引隔离', () => {
 
   it('已被 noindex 的私密页不应再被 Disallow（否则指令读不到）', () => {
     const robots = appFile('robots.ts')
-    for (const path of ['/favorites', '/preferences', '/marketplace/mine']) {
+    for (const path of ['/favorites', '/me/settings', '/marketplace/mine']) {
       expect(robots).not.toContain(`'${path}'`)
     }
   })

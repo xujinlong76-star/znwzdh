@@ -28,21 +28,16 @@
 @source '../components/plugins/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* app 路由树：一级目录（被 .gitignore 的 apps/web/src/app/* 忽略）+ 二级特殊子树。 */
-@source '../app/{about,actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,privacy,pub,s,scenes,search,similar,site,sites,styles,submit,tags,terms,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
-@source '../app/api/{admin,auth,categories,cron,csp-report,csrf-token,extension,favicon,favicon-im,health,hotlist,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,sites,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
-@source '../app/videos/{player,v,feed.xml,sitemap.xml}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/{about,actions,admin,ask,auth,brief,category,collections,compare,components,custom,drama,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,privacy,pub,s,scenes,search,similar,site,sites,styles,submit,tags,terms,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/api/{admin,auth,categories,cron,csp-report,csrf-token,extension,favicon,favicon-im,health,hotlist,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,sites,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';@source '../app/videos/{player,v,feed.xml,sitemap.xml}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/admin/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* `data/` 目录名被 .gitignore 的通配规则剪枝，必须指到目录内部才能扫到 */
 @source '../app/me/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* indexnow-key.txt 路由目录同为被忽略子树，父级花括号枚举够不到，单独指到目录内部 */
 @source '../app/indexnow-key.txt/**/*.{js,ts,jsx,tsx,mdx}';
-/* extension（浏览器扩展引导页）同为被忽略子树，父级花括号枚举够不到，单独指到目录内部 */
-@source '../app/extension/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* components 子树（被 apps/web/src/components/* 忽略）。 */
-@source '../components/{admin,favorites,ai,algorithm-lab,crdt,display-mode,diy,graph,home-windows,modular,news,p2p,reader,scenes,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
-/* growth（首页增长三件套）不在上面的花括号枚举里，同为被忽略子树，单独指到目录内部 */
-@source '../components/growth/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../components/{admin,favorites,ai,crdt,display-mode,diy,graph,home-windows,modular,news,p2p,reader,scenes,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* 其余源码目录（registry 为上游 shadcn 副本；lib/modular 是 lib 下被单独忽略的子目录）。 */
 @source '../{config,contexts,hooks,navsphere,services,styles,types,utils}/**/*.{js,ts,jsx,tsx,mdx}';
@@ -390,20 +385,6 @@
     --gradient-brand-16-from: #7c3aed; --gradient-brand-16-to: #2563eb; /* 极夜苍穹 */
     --on-gradient: 0 0% 100%; /* 渐变上白字（#ffffff），brand-15/16 用 */
     --on-gradient-dark: 240 10% 3.9%; /* 渐变上深字（与 --foreground 同值），其余 14 组用 */
-    /* 成就徽章 D 极简线条（2026-12-01，badge-icon.tsx 只引变量名，hex 值只出现在这里，
-       与 P2-1 渐变色板同口径）。透明底细线圆环：环色五档 + 墨色字形 + 未解锁淡灰；
-       浅深同值：中明度显式色阶，浅/深色及 ocean/sky/latte 多皮肤下都不依赖底色反推，
-       唯字形墨色深色另档（见下方 .dark）。环宽：粉 2.0 / 铜 1.5 / 银 2.0 / 金 2.6 /
-       传说 2.0 + 外环；未解锁虚线环 1.5px。 */
-    --badge-line-starter: #e0709a; /* 粉·入门 */
-    --badge-line-bronze: #b0793f; /* 铜 */
-    --badge-line-silver: #8a93a3; /* 银 */
-    --badge-line-gold: #c09a2e; /* 金 */
-    --badge-line-legend: #7c5cbf; /* 传说紫 */
-    --badge-line-ink: #2b2f36; /* 字形墨色（浅色） */
-    --badge-line-locked-ring: #c9ced6; /* 未解锁虚线环 */
-    --badge-line-locked-ink: #c3c8cf; /* 未解锁淡色字形 */
-    --badge-line-dot-empty: #d4d9e0; /* 未点亮圆点描边 */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -460,8 +441,6 @@
   .dark {
     --background: 240 10% 3.9%;
     --foreground: 0 0% 98%;
-    /* 成就徽章 D 极简线条：深色下字形墨色改浅（环色/未解锁灰浅深同值，深色已实测清晰）。 */
-    --badge-line-ink: #e9ebef;
     --card: 240 10% 3.9%;
     --card-foreground: 0 0% 98%;
     --popover: 240 10% 3.9%;
@@ -571,7 +550,7 @@
    @layer base、bg-card/85 等工具类在 @layer utilities），故 token 覆盖与
    下面的透明度归一都不需要 !important 即可压过默认值与工具类；关闭态
    （无 data-high-contrast 属性）零新增规则、零副作用。
-   数值口径：lib/visual-fingerprint.ts:127 calculateContrastRatio
+   数值口径：WCAG 对比度公式 calculateContrastRatio（原 visual-fingerprint 已随算法实验室删除）
   （WCAG 2.1，(L1+0.05)/(L2+0.05)，保留两位小数；本块数值由同口径脚本
    实算，见轮次笔记 evolution-round-2026-11-23-0022-w5.md）。
    接线（W2 已落地，未提交）：lib/high-contrast.ts 的 applyHighContrast

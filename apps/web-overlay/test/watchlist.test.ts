@@ -254,8 +254,9 @@ describe('useWatchlist 守卫（源码级，与 favorites-shared-state 同款）
     expect(src).toContain('未登录：追剧清单只保存在本机浏览器')
   })
 
-  it('成长经验只在集数增大时记（往回改是纠错，不记也不扣）', () => {
-    expect(src).toContain("if (nextEpisode > target.episode) recordGrowthEvent('watchlist_progress')")
+  it('集数更新只写进度本身，不再记成长经验（成长系统已删）', () => {
+    expect(src).toContain('const next: WatchEntry = { ...target, episode: nextEpisode, lastProgressAt: now, updatedAt: now }')
+    expect(src).not.toContain('recordGrowthEvent')
   })
 })
 

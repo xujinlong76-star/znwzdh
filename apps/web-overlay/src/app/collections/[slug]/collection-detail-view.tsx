@@ -312,7 +312,7 @@ ${items}
   return (
     <>
       <div className="space-y-5 sm:space-y-6">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/collections"
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
@@ -493,15 +493,15 @@ ${items}
       {editorial ? (
         <section aria-label="精选专题头图" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-violet-500/10 via-transparent to-sky-500/10 p-4 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="flex -space-x-2" aria-label="合集封面：收录站点图标拼贴">
+            <div className="flex shrink-0 -space-x-2" aria-label="合集封面：收录站点图标拼贴">
               {coverSiteUrls(editorial).slice(0, 6).map((url) => (
                 <SiteFavicon key={url} title={url} url={url} className="size-10 rounded-lg border border-border/60 bg-surface shadow-xs" />
               ))}
             </div>
             <div className="min-w-0 w-full sm:w-auto sm:flex-1">
               <p className="text-xs font-semibold tracking-widest text-violet-600 dark:text-violet-300">精选专题 · {issueLabel(editorial)}</p>
-              <p className="mt-1 text-lg font-bold">{editorial.valueProposition}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{editorial.intro}</p>
+              <p className="mt-1 break-words text-lg font-bold">{editorial.valueProposition}</p>
+              <p className="mt-1 break-words text-sm text-muted-foreground">{editorial.intro}</p>
               <p className="mt-2 text-xs text-muted-foreground">策展：{editorial.curator}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
@@ -575,7 +575,7 @@ ${items}
           ))}
         </section>
       ) : null}
-            <SearchPalette placeholder="不限于本专题：搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+            <SearchPalette placeholder="搜索全部站点（按 / 快速搜索）" />
 
             {/* 跨生态技术视频联动横幅 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
@@ -841,7 +841,7 @@ ${items}
                     {site.collectionNote && (
                       <div className="mt-2 text-xs bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 rounded-md px-2 py-1 flex items-start gap-1">
                         <span className="font-semibold shrink-0">💡 推荐语：</span>
-                        <span className="line-clamp-2 leading-relaxed">{site.collectionNote}</span>
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words leading-relaxed">{site.collectionNote}</span>
                       </div>
                     )}
 

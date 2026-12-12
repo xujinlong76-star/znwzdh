@@ -688,7 +688,7 @@ export function PluginMarketBoard({
                   onClick={() => handleTopicClick(topic)}
                   className={`px-2.5 py-1 rounded-full text-xs transition-all shrink-0 cursor-pointer ${
                     isTopicActive
-                      ? '!bg-primary !text-primary-foreground border border-primary font-semibold shadow-xs ring-2 ring-primary/20'
+                      ? 'bg-primary text-primary-foreground border border-primary font-semibold shadow-xs ring-2 ring-primary/20'
                       : 'bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground border border-border/60 hover:border-border hover:-translate-y-px'
                   }`}
                 >

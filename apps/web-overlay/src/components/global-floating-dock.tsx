@@ -68,7 +68,7 @@ export function GlobalFloatingDock({ children }: GlobalFloatingDockProps) {
           onClick={scrollToTop}
           aria-label="回到顶部"
           title="回到顶部"
-          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/60 bg-background/85 text-foreground/80 shadow-sm backdrop-blur transition-all hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/60 bg-background text-foreground/80 shadow-sm transition-all hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowUp className="h-4 w-4" aria-hidden />
         </button>

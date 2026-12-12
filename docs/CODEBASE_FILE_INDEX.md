@@ -5069,7 +5069,7 @@
 | `scripts/check-env-surface.mjs` | 90 |
 | `scripts/check-env-surface.test.ts` | 103 |
 | `scripts/check-extensions.mjs` | 276 |
-| `scripts/check-file-line-ratchet.mjs` | 248 |
+| `scripts/check-file-line-ratchet.mjs` | 264 |
 | `scripts/check-file-line-ratchet.test.mjs` | 178 |
 | `scripts/check-first-screen-baseline.mjs` | 154 |
 | `scripts/check-frontend-typecheck.mjs` | 97 |

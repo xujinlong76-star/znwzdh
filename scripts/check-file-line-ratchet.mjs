@@ -31,6 +31,10 @@
  *                   阈值以下的条目。**拒绝**新增条目与抬高基线——新巨石
  *                   必须人工在基线里登记批次并在提交说明里给理由，
  *                   不许 --update-baseline 静默放行。
+ *   --report-only   报告模式（R3-69/CQ-01 接线第一阶段）：违规逐条打
+ *                   ::warning::，退出码恒为 0，绝不拦 PR。先跑 2 周观察
+ *                   噪音，同步清零 32 项存量违规（排期见 PR 说明），排期
+ *                   落地后再切强制；未清零前禁止把本档接进 CI 强制步。
  *   --json          机器可读输出。
  *
  * 退出码：0 通过；1 发现回增/新增巨石/登记脱节；2 无法取证
@@ -49,14 +53,15 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE_FILE = "scripts/file-line-ratchet-baseline.json";
 export const DEFAULT_THRESHOLD = 1000;
 
-const USAGE = `用法：node scripts/check-file-line-ratchet.mjs [--update-baseline] [--json]
+const USAGE = `用法：node scripts/check-file-line-ratchet.mjs [--update-baseline] [--json] [--report-only]
             [--root=<dir>] [--baseline=<file>]`;
 
 export function parseArgs(argv) {
-  const opts = { update: false, json: false, root: REPO_ROOT, baseline: null };
+  const opts = { update: false, json: false, reportOnly: false, root: REPO_ROOT, baseline: null };
   for (const arg of argv) {
     if (arg === "--update-baseline") opts.update = true;
     else if (arg === "--json") opts.json = true;
+    else if (arg === "--report-only") opts.reportOnly = true;
     else if (arg.startsWith("--root=")) opts.root = resolve(arg.slice("--root=".length));
     else if (arg.startsWith("--baseline=")) opts.baseline = resolve(arg.slice("--baseline=".length));
     else if (arg === "--help" || arg === "-h") {
@@ -231,6 +236,17 @@ function main(argv) {
   }
   for (const t of tighten) console.log(`${P}↓ 已变短：${t.file} 基线 ${t.base} → 实际 ${t.count}（建议跑 --update-baseline 收紧）`);
   for (const c of cleared) console.log(`${P}↓ 已降到阈值以下：${c.file} 实际 ${c.count}（可跑 --update-baseline 移出基线）`);
+  if (opts.reportOnly) {
+    // 报告模式：只报警不拦（R3-69 第一阶段）。--json 已在上文打印机器可读
+    // 结果；此处只补逐条 ::warning:: 与汇总行，退出码恒为 0。
+    for (const v of violations) {
+      if (v.kind === "grew") console.log(`::warning::[file-line-ratchet] 报告模式（不拦）：${v.file} 基线 ${v.base} 行 → 实际 ${v.count} 行`);
+      else if (v.kind === "new-oversized") console.log(`::warning::[file-line-ratchet] 报告模式（不拦）：${v.file} ${v.count} 行超过阈值 ${baseline.threshold ?? DEFAULT_THRESHOLD} 且未登记基线`);
+      else console.log(`::warning::[file-line-ratchet] 报告模式（不拦）：${v.file} 基线登记的文件不存在`);
+    }
+    console.log(`${P}报告模式：${violations.length} 项违规（只报警不拦，2 周观察期；清零排期见 PR 说明），扫描 ${counts.size} 个源码文件`);
+    return 0;
+  }
   if (violations.length > 0) {
     console.error(`${P}❌ ${violations.length} 项违规：`);
     for (const v of violations) {

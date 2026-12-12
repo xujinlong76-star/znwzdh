@@ -8,6 +8,8 @@
  * lib/csp-script-hashes.ts），改动本字符串必须同步更新哈希，
  * test/csp-policy.test.ts 的哈希守卫会先红。
  */
+import { prepaintRead } from './browser-storage'
+
 export const PLUGIN_SHIELD_SCRIPT = `(function() {
   if (typeof window === 'undefined') return;
   function isExtensionError(err) {
@@ -32,7 +34,7 @@ export const PLUGIN_SHIELD_SCRIPT = `(function() {
     }
   }, true);
   try {
-    var prunedRaw = localStorage.getItem("nav_pruned_ids");
+    var prunedRaw = ${prepaintRead('nav_pruned_ids')};
     if (prunedRaw) {
       var pruned = JSON.parse(prunedRaw);
       if (Array.isArray(pruned) && pruned.length > 0) {

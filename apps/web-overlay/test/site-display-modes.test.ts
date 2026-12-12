@@ -286,7 +286,10 @@ describe('无头交互壳（SiteItemShell）与升级版可视化模式切换面
     expect(toolbar).toContain('<LazySiteDisplayModeSwitcher')
     expect(toolbar).toContain("const loadSiteDisplayModeSwitcher = () =>\n  import('@/components/site-display-mode-switcher').then((m) => m.SiteDisplayModeSwitcher)");
     expect(toolbar).toContain('dynamic(loadSiteDisplayModeSwitcher, { ssr: false })');
-    expect(toolbar).toContain('<SiteDisplayModeSwitcher defaultOpen />');
+    // 2026-12-13：展示触发器收进「更多」菜单后，面板关闭须回调顶栏收起
+    // 菜单（否则模态菜单残留 aria-hidden 整页），故 defaultOpen 旁多透传
+    // onOpenChange；懒加载/defaultOpen 语义不变。
+    expect(toolbar).toContain('<SiteDisplayModeSwitcher defaultOpen onOpenChange={onOpenChange} />');
     expect(toolbar).toContain('aria-busy={requested}');
     // Phase-2 瘦身后：外壳只剩转发，open 状态改由
     // display-mode/DisplayModeController 持有（`useState(defaultOpen)` 随实现搬走，

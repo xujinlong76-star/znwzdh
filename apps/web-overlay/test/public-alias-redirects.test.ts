@@ -15,6 +15,11 @@ import { describe, expect, it } from 'vitest'
  * 属假功能文案（插件市场红线：功能必须真实），不得再出现。
  */
 
+/** 正则字面量转义：全部特殊字符（含反斜杠本身）一并转义，防不完整转义。 */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 const root = join(__dirname, '..')
 const nextConfig = readFileSync(join(root, 'next.config.js'), 'utf8')
 const submitPage = readFileSync(join(root, 'src/app/submit/page.tsx'), 'utf8')
@@ -27,7 +32,7 @@ describe('公开别名重定向', () => {
     ['/categories', '/category'],
   ])('%s 永久重定向到 %s', (source, destination) => {
     const pattern = new RegExp(
-      `source:\\s*"${source.replace('/', '\\/')}"[\\s\\S]{0,200}?destination:\\s*"${destination.replace(/\//g, '\\/')}"[\\s\\S]{0,120}?permanent:\\s*true`,
+      `source:\\s*"${escapeRegExp(source)}"[\\s\\S]{0,200}?destination:\\s*"${escapeRegExp(destination)}"[\\s\\S]{0,120}?permanent:\\s*true`,
     )
     expect(nextConfig).toMatch(pattern)
   })

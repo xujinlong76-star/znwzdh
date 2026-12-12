@@ -22,6 +22,8 @@ interface SiteDisplayModeSwitcherProps {
   variant?: 'toolbar' | 'inline'
   className?: string
   defaultOpen?: boolean
+  /** 面板开合回调（顶栏据此在面板关闭后收起「更多」菜单） */
+  onOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -29,12 +31,21 @@ interface SiteDisplayModeSwitcherProps {
  * @param variant 形态（默认 toolbar）
  * @param className 追加类名
  * @param defaultOpen 默认是否展开
+ * @param onOpenChange 面板开合回调
  * @returns 展示模式切换器
  */
 export function SiteDisplayModeSwitcher({
   variant = 'toolbar',
   className,
   defaultOpen = false,
+  onOpenChange,
 }: SiteDisplayModeSwitcherProps) {
-  return <DisplayModeController variant={variant} className={className} defaultOpen={defaultOpen} />
+  return (
+    <DisplayModeController
+      variant={variant}
+      className={className}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    />
+  )
 }

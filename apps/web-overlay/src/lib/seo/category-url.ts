@@ -48,6 +48,34 @@ export function categoryHref(category: CategoryUrlRef | string, page = 1): strin
   return page > 1 ? `${base}/p/${page}` : base
 }
 
+/**
+ * 别名入参的规范化跳转目标：入参不是规范 key 时返回规范 href，否则 null。
+ *
+ * 为什么不能只认 uuid 形：种子类目的 id 是 `reg-{slug}` 形（注册表 id），
+ * 首页内链与存量外链大量用 id 形 `/category/reg-ai-tools`，与 slug 形
+ * `/category/ai-tools` 双双 200（2026-12-12 58q8 深测实测），canonical
+ * 指向 slug 形也救不了——同一内容两个可索引 URL。判定只比「入参 vs
+ * 解析出的规范 key」，uuid / id / 旧 slug 一并覆盖。
+ *
+ * 分类没解析出来（中枢降级，category 为空）时返回 null：拿不到规范 key
+ * 就不跳，宁可降级渲染，也不把访客跳到猜出来的地址。
+ *
+ * @param ref URL 里的类目段（已解码）
+ * @param category 解析出的类目；降级未解析时传 null/undefined
+ * @param page 页码（第 1 页为裸路径）
+ * @returns 需要跳转时返回规范 href；已是规范形或无法判定时返回 null
+ */
+export function categoryAliasRedirect(
+  ref: string,
+  category: CategoryUrlRef | null | undefined,
+  page = 1,
+): string | null {
+  if (!category) return null
+  const key = categoryUrlKey(category)
+  if (!key || key === ref) return null
+  return categoryHref(key, page)
+}
+
 /** 不进导航、不进 sitemap 的类目：「未分类」是归类失败的兜底桶，不是可浏览入口 */
 export function isHiddenCategory(category: CategoryUrlRef & { slug?: string | null; title?: string | null }): boolean {
   return category.id === UNCATEGORIZED_CATEGORY_ID || category.slug === 'uncategorized'

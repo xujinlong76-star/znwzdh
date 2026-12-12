@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
-import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
+import { categoryAliasRedirect, categoryHref, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryPageHasSites, categoryPageOffsetIsReachable } from '@/lib/seo/category-pagination'
 import { loadCategories } from '@/lib/server/categories'
 import { categoryMetaTitle } from '@/lib/seo/site-description'
@@ -131,9 +131,11 @@ export default async function CategoryPageDetail({ params }: PageProps) {
   const { safeRef, data } = await resolve(slug, n)
 
   const urlKey = categoryPageUrlKey(data, safeRef)
-  // uuid 入参 / 第 1 页都归一到规范形态，顺带把权重交给第 1 页
-  if (n === 1 || (isCategoryUuidRef(safeRef) && urlKey !== safeRef)) {
-    permanentRedirect(categoryHref(urlKey, n))
+  // 别名入参（uuid 形、reg-* id 形）/ 第 1 页都归一到规范形态，
+  // 顺带把权重交给第 1 页，不留双 200 重复页（2026-12-12 深测）
+  const aliasTarget = categoryAliasRedirect(safeRef, data.category, n)
+  if (n === 1 || aliasTarget) {
+    permanentRedirect(aliasTarget ?? categoryHref(urlKey, n))
   }
 
   return <CategoryBoard requested={n} urlKey={urlKey} name={categoryPageName(data)} data={data} />

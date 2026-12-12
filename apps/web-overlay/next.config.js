@@ -325,6 +325,14 @@ const nextConfig = {
         destination: "/category/:slug",
         permanent: true,
       },
+      // 直觉别名（2026-12-12 58q8 深测实测四条均 404）：站内文案把插件
+      // 市场叫「插件」、DIY 排版标「DIY」，访客按直觉拼 URL 必然撞墙。
+      // 配置层永久跳到真实路由，不留 404；真实路由改名时同步改这里，
+      // 守卫 test/public-alias-redirects.test.ts 盯着四条不丢。
+      { source: "/plugins", destination: "/marketplace", permanent: true },
+      { source: "/login", destination: "/auth/signin", permanent: true },
+      { source: "/diy", destination: "/custom", permanent: true },
+      { source: "/categories", destination: "/category", permanent: true },
     ];
   },
   async rewrites() {

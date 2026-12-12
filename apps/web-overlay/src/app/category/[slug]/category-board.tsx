@@ -675,10 +675,13 @@ export async function CategoryBoard({
           )}
 
           <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {sites.map((site) => (
+            {sites.map((site, siteIndex) => (
               <li
                 key={site.id}
                 data-site-item=""
+                data-index={siteIndex}
+                data-trend-score={site.trendScore ?? 0}
+                data-visit-count={site.visitCount ?? 0}
                 data-category-id={site.categoryId ?? ''}
                 data-title={site.title.toLowerCase()}
                 data-desc={(site.description || '').toLowerCase()}
@@ -750,7 +753,7 @@ export async function CategoryBoard({
           ) : null}
 
           {(requested > 1 || res?.hasMore) ? (
-            <nav aria-label="分类分页" className="flex flex-wrap items-center gap-2 pt-2">
+            <nav id="category-pagination" aria-label="分类分页" className="flex flex-wrap items-center gap-2 pt-2">
               {requested > 1 ? (
                 <Link
                   href={categoryHref(urlKey, requested - 1)}

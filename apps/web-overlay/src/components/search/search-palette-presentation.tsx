@@ -346,7 +346,7 @@ export function SearchPaletteDialogs({ c }: { c: SearchPaletteController }) {
 }
 
 export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
-  const { isFocused, setIsFocused, preferences, omni, query, setQuery, loading, degraded, activeIndex, aiMode, setAiMode, similarMode, setSimilarMode, effectivePlaceholder, setPreviewOpen, modKey, inputRef, matchedPaletteActions, matchedPaletteTools, matchedPaletteFavorites, cancelPendingSuggestionNav, handleInputFocus, showResults, pluginItems, displayHits, navItems, onSearchKeyDown, panel } = c
+  const { isFocused, setIsFocused, preferences, omni, query, setQuery, loading, slowLoading, degraded, activeIndex, aiMode, setAiMode, similarMode, setSimilarMode, effectivePlaceholder, setPreviewOpen, modKey, inputRef, matchedPaletteActions, matchedPaletteTools, matchedPaletteFavorites, cancelPendingSuggestionNav, handleInputFocus, showResults, pluginItems, displayHits, navItems, onSearchKeyDown, panel } = c
   return (
     <>
       {/* 搜索框 Flex 内布局：外层做输入框边框样式，左侧图标 + 中间 input（flex-1 min-w-0）
@@ -449,6 +449,9 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
         />
         <div className="flex shrink-0 items-center gap-1.5">
           {loading && !aiMode && !similarMode && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+          {slowLoading && loading && !aiMode && !similarMode ? (
+            <span className="whitespace-nowrap text-[11px] text-muted-foreground">检索较慢，正在等待站点结果…</span>
+          ) : null}
           {/* 输入框右侧去重（search-command-panel-1130）：AI / 找相似的切换
               已有顶栏 Tab，输入框右侧不再重复放两个图标按钮；改放 ⌘K / /
               快捷键徽章（⌘K 聚焦本框，/ 呼出超级搜索，与全局网守一致）。 */}

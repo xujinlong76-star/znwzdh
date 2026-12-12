@@ -75,7 +75,7 @@ export interface NavigationContentProps {
  * 注意这只影响「客户端第二次渲染」：服务端 HTML 的卡片链接数量由
  * app/page.tsx 的 HOME_INITIAL_SSR_CATEGORIES 决定，与本常量无关。
  */
-export const EAGER_CATEGORY_COUNT = 2
+export const EAGER_CATEGORY_COUNT = 3
 
 /**
  * 子分类拖拽的落点换算（指针/键盘通用）：子分组没有自己的 droppable，
@@ -156,6 +156,14 @@ export function CategoryLoadingFallback({
           </span>
         )}
       </div>
+      {/* 骨架卡片：旧版只有标题行+spinner，快滚落进未挂载区是整屏空白 */}
+      {!loadFailed ? (
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />
+          ))}
+        </div>
+      ) : null}
     </section>
   )
 }

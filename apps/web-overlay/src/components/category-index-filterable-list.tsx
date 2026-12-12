@@ -117,7 +117,7 @@ export function CategoryIndexFilterableList({
       <FilterBar
         value={filterQuery}
         onChange={setFilterQuery}
-        placeholder="快速查找分类或子类目（例如: AI, 数据库, 博客, 官方文档）..."
+        placeholder="快速查找分类或子类目…"
         aria-label="快速查找分类或子类目"
         meta={
           <span className="font-mono hidden sm:inline-block">

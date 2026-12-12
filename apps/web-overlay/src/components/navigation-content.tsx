@@ -471,13 +471,13 @@ export function NavigationContent({
       const promise = (async (): Promise<NavigationItem | null> => {
         setLoadingCategoryIds((prev) => new Set(prev).add(categoryId))
         try {
-          const res = await fetch(
-            `/api/home/navigation?category=${encodeURIComponent(categoryId)}`,
-          )
-          if (!res.ok) return null
+          // 8s 超时 + 失败必置失败态给重试钮（旧版无超时、HTTP 错误/形状不对
+          // 直接 return，占位 spinner 永久转，是快滚整屏空白的成因之一）。
+          const res = await fetch(`/api/home/navigation?category=${encodeURIComponent(categoryId)}`, { signal: AbortSignal.timeout(8000) })
+          if (!res.ok) { setFailedCategoryIds((prev) => new Set(prev).add(categoryId)); return null }
           const data = (await res.json()) as { category?: NavigationItem }
           const category = data?.category
-          if (!category || category.id !== categoryId) return null
+          if (!category || category.id !== categoryId) { setFailedCategoryIds((prev) => new Set(prev).add(categoryId)); return null }
           setLoadedItemsById((prev) => {
             const next = new Map(prev)
             next.set(categoryId, category)
@@ -1741,7 +1741,7 @@ export function NavigationContent({
           title={category.title}
           count={countCategorySites(category)}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
-          rootMargin={isEditingLayout ? '600px' : '360px'}
+          rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
           force={false}
           onVisible={() => {

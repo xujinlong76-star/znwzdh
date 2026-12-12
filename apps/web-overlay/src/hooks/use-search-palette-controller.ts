@@ -1266,12 +1266,9 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
         if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27) {
           e.preventDefault()
           e.stopPropagation()
-          if (query.length > 1) setQuery('>')
-          else if (query === '>') setQuery('')
-          else {
-            setIsFocused(false)
-            inputRef.current?.blur()
-          }
+          // 一次 Esc 直关（与普通模式同口径）：分级退回让用户感知「关不掉」
+          setIsFocused(false)
+          inputRef.current?.blur()
           return
         }
         if (e.key === 'Enter') {
@@ -1292,8 +1289,9 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
         }
         return
       }
-      // Esc 分级（search-command-panel-1130）：速览开着先关速览；语法下拉
-      // 开着先关下拉；有内容先清空；空框再关闭面板。
+      // Esc：速览/语法下拉是面板内子层，先关子层；其余一次直关面板
+      //（旧版有词先清空、需按两次，用户感知「关不掉」，2026-12-12 实测；
+      // 清空保留给 × 按钮）。
       // 早按回车取词：回车用的查询词以输入框的实时 DOM 值为准
       //（inputRef.current?.value），只在 input 未挂载时回落到 React state
       // 的 query。state 是异步刷新的，只依赖它，回车就可能拿着上一拍的词走、
@@ -1308,10 +1306,6 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
         }
         if (syntaxMenu) {
           setSyntaxMenu(null)
-          return
-        }
-        if (query) {
-          setQuery('')
           return
         }
         setIsFocused(false)
@@ -1553,6 +1547,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     query,
     setQuery,
     loading,
+    slowLoading: omni.slowLoading,
     hits,
     pluginHits,
     pluginLoading,

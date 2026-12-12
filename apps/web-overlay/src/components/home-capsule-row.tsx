@@ -180,11 +180,11 @@ export function HomeCapsuleRow({
   return (
     <>
       {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
-      <div className="flex items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
-        <p role="heading" aria-level={1} className="truncate text-base font-bold tracking-tight text-foreground">
+      <div className="flex min-w-0 items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
+        <p role="heading" aria-level={1} className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-foreground">
           山羊胡导航
         </p>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -193,7 +193,7 @@ export function HomeCapsuleRow({
               aria-label="切换工作区与快捷功能"
             >
               <ActiveWsIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>{currentWorkspace.label}</span>
+              <span className="max-w-[72px] truncate">{currentWorkspace.label}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0" />
             </button>
           </DropdownMenuTrigger>

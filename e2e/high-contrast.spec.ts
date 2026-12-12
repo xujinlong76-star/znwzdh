@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome, openToolbarMore } from './helpers';
 import {
   calculateContrastRatio,
   getRelativeLuminance,
@@ -114,6 +114,8 @@ const APPEARANCE_POPOVER_BTN = '打开外观与阅读设置';
  * 但刷新后浮层关闭，刷新后须重开（两用例的刷新后断言前都调一次）。
  */
 async function openAppearancePopover(page: Page): Promise<void> {
+  // 方案 C：外观入口收进顶栏「更多」菜单，先开菜单再点外观浮层触发钮
+  await openToolbarMore(page);
   await page.getByRole('button', { name: APPEARANCE_POPOVER_BTN }).click({ timeout: 30_000 });
   await expect(hcButton(page)).toBeVisible({ timeout: 10_000 });
 }
@@ -136,7 +138,7 @@ async function gotoHome(page: Page, width = 1280, height = 900): Promise<void> {
   await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
   await expect(page.locator(CAT)).toBeAttached({ timeout: 60_000 });
   // 首页已加载且工具栏已挂载的证明（half-screen-dock.spec.ts 同款门条件）
-  await expect(page.getByRole('button', { name: APPEARANCE_BTN })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 30_000 });
   // 入场动画（xm-enter .32s）落定，避免量到动画中途的几何/样式
   await page.waitForTimeout(600);
 }
@@ -320,6 +322,7 @@ async function expectKeyContrasts(page: Page, mode: string): Promise<void> {
 test.describe('高对比开关主流程', () => {
   test('键盘：懒加载外观入口保持焦点，Enter 打开且 Escape 关闭后焦点归还', async ({ page }) => {
     await gotoHome(page);
+    await openToolbarMore(page);
     const trigger = page.getByRole('button', { name: APPEARANCE_POPOVER_BTN });
     let delayChunks = false;
     let releaseChunks: (() => void) | undefined;

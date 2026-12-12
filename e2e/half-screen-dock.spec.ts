@@ -75,7 +75,7 @@ async function expectDockVisible(page: Page): Promise<void> {
   // 首页已加载且工具栏已挂载的证明（工具栏外观按钮在 700/900px 下是常驻图标钮，
   // 可访问名是「打开外观与阅读设置」——它是浮层触发器，不是旧的外观向导小窗入口）；
   // 旧门条件「等 DIY 入口 pill」已随 44394500 撤掉，不再等待。
-  await expect(page.getByRole('button', { name: APPEARANCE_BTN })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 30_000 });
   // 入场动画（xm-enter .32s）落定，避免量到动画中途的几何
   await page.waitForTimeout(600);
 }

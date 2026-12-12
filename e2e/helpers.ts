@@ -651,3 +651,16 @@ export async function pressUntilVisible(
   }
   await expect(probe).toBeVisible({ timeout: 15_000 });
 }
+
+/**
+ * 首页收缩方案 C（2026-12-12 William 点选）：顶栏只留用户中心 + DIY +
+ * 更多；今日中心/热榜/外观/字号/展示模式收进「更多」菜单。E2E 统一经
+ * 此助手打开更多菜单（水合容错轮询点按，菜单已开则直接返回），再点
+ * 菜单内入口——断言面不变，只换到达路径。
+ */
+export async function openToolbarMore(page: Page): Promise<void> {
+  const probe = page.getByText('外观与阅读', { exact: true });
+  await clickUntilVisible(page.getByRole('button', { name: '更多', exact: true }), probe, {
+    timeout: 60_000,
+  });
+}

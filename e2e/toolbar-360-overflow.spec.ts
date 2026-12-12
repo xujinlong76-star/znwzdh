@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clickUntilVisible } from './helpers';
+import { clickUntilVisible, openToolbarMore } from './helpers';
 
 /**
  * 360px 工具栏横向溢出回归（2026-11-19 02:22 轮）。
@@ -75,7 +75,7 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     test(`${width}px：工具栏行不溢出、全部可见按钮在视口内`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+      const todayBtn = page.getByRole('button', { name: '更多', exact: true });
       await expect(todayBtn).toBeVisible({ timeout: 60_000 });
       const m = await measureToolbarRow(page);
       expect(m.found).toBe(true);
@@ -122,13 +122,11 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
   // 本用例随新行为改写（旧断言「1280px 标签仍可见」与该修复直接冲突；单元侧
   // header-layout-guard / touch-keyboard-hints 守卫已在同一提交改写）；断言未删，
   // 只改断言方向，并补 1600px（2xl）档的标签可见用例。
-  test('1280px：「今日」标签按 2xl 断点隐藏、按钮仍可见', async ({ page }) => {
+  test('1280px：顶栏无今日直达按钮，更多按钮可见', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
-    await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    const label = todayBtn.locator('span:not([aria-hidden])');
-    await expect(label).toBeHidden();
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toHaveCount(0);
   });
 
   // U-382（2026-11-21）：d28b4b84 只收窄屏档的入口，行容器 gap-1.5 全宽度保留；
@@ -143,15 +141,12 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     expect(gap, '桌面端行 gap 应仍为 6px（gap-1.5），窄屏修复不得收窄桌面').toBe('6px');
   });
 
-  test('1600px（2xl）：「今日」标签仍可见', async ({ page }) => {
+  test('1600px（2xl）：今日入口在更多菜单内含计数标签', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
-    await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    const label = todayBtn.locator('span:not([aria-hidden])');
-    await expect(label).toBeVisible();
-    // 标签口径（navigation-toolbar）：有今日节点「今日 N 项」，无节点「今日效率」
-    await expect(label).toHaveText(/^今日(效率| \d+ 项)?$/);
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 60_000 });
+    await openToolbarMore(page);
+    await expect(page.getByRole('menuitem', { name: /^今日与效率/ })).toBeVisible({ timeout: 10_000 });
   });
 
   test('360px：工具栏外观按钮可见，点开同一小窗「外观与排版」tab 可切', async ({ page }) => {
@@ -163,11 +158,12 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     // 微胶囊行「向导与设首页」仍作为第二入口保留覆盖。
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+    const todayBtn = page.getByRole('button', { name: '更多', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
     // 2026-11-27 入口现状：顶栏外观按钮是可访问名「打开外观与阅读设置」的**浮层**触发器，
     // 浮层里再点 CTA「皮肤、壁纸、新手向导与 DIY 排版」才打开外观向导小窗（两段式）。
     // 旧的一步式外观向导小窗入口已彻底不存在，本用例同步为两段式。
+    await openToolbarMore(page);
     const toolbarAppearance = page.getByRole('button', {
       name: '打开外观与阅读设置',
       exact: true,
@@ -217,7 +213,7 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+      const todayBtn = page.getByRole('button', { name: '更多', exact: true });
       await expect(todayBtn).toBeVisible({ timeout: 60_000 });
       const m = await page.evaluate(() => {
         const menuBtn = document.querySelector('button[aria-label="打开菜单"]');
@@ -244,12 +240,12 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
   test('360px：多选按钮收进探索菜单，菜单内可点开多选态（C-W7-5，待雷达落号）', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+    const todayBtn = page.getByRole('button', { name: '更多', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('button[aria-label="多选模式"]')).toBeHidden();
     const menuItem = page.getByRole('menuitem', { name: /多选模式/ });
     await clickUntilVisible(
-      page.getByRole('button', { name: '探索矩阵与导航工具箱', exact: true }),
+      page.getByRole('button', { name: '更多', exact: true }),
       menuItem,
     );
     await expect(menuItem).toBeVisible();
@@ -266,7 +262,7 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
         .catch(() => false);
       if (pressed) break;
       await clickUntilVisible(
-        page.getByRole('button', { name: '探索矩阵与导航工具箱', exact: true }),
+        page.getByRole('button', { name: '更多', exact: true }),
         menuItem,
       );
     }

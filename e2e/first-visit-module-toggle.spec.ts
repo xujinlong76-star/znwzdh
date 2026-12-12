@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { revalidateWebCache } from './helpers';
+import { openToolbarMore, revalidateWebCache } from './helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-1.6b：后台「首访引导卡」开关必须**同时**关掉徽章与引导卡。
@@ -76,7 +76,7 @@ async function putSiteJson(req: APIRequestContext, content: unknown): Promise<vo
 /** 首页壳就绪锚点（与 first-visit-trust.spec.ts 同口径） */
 async function gotoHomeReady(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
     timeout: 60_000,
   });
 }
@@ -181,6 +181,7 @@ test.describe('AC-1.6b · features.onboarding=false 时徽章与引导卡都不�
 
       // ② 引导卡：外观弹窗切到 guide Tab 后，不该有「新手引导」region
       //    依赖 appearance-guide-dialog.tsx:358 的 `showOnboardingCard` 门控
+      await openToolbarMore(page);
       const trigger = page.getByRole('button', { name: '打开外观与阅读设置' }).first();
       await trigger.click();
       await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();

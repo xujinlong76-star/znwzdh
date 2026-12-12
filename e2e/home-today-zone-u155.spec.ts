@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test'
-import { clickUntilVisible } from './helpers'
+import { clickUntilVisible, openToolbarMore } from './helpers'
 import { todayFollowUpNodes, todayNodes } from '../apps/web-overlay/src/lib/exam-calendar'
 import { safeHref } from '../apps/web-overlay/src/lib/safe-url'
 
-/** 2026-11-24 顶栏融合瘦身：今日中心入口就是工具栏上的「打开今日中心小窗」按钮，直接点开对话框（此前经「通知与插件聚合」菜单中转，该菜单已不存在）。 */
+/** 方案 C（2026-12-12）：今日中心收进顶栏「更多」→「今日与效率」菜单项。 */
 async function openTodayCenter(page: import('@playwright/test').Page): Promise<void> {
-  // 首点可能丢在未水合工具栏按钮上：轮询点按直到今日区挂载
+  await openToolbarMore(page)
   await clickUntilVisible(
-    page.getByRole('button', { name: '打开今日中心小窗', exact: true }),
+    page.getByRole('menuitem', { name: /今日与效率/ }),
     page.locator('section[aria-label="今日一件事"]'),
     { timeout: 60_000 },
   )
@@ -65,35 +65,20 @@ test.describe('U-155 今日中心入口可见文字标签（2026-11-19 01:22 轮
   // 工具栏上就是「打开今日中心小窗」按钮本身（aria-label 不变），标签 span
   // 为 `hidden min-[1536px]:inline`——旧用例按已不存在的聚合菜单定位，
   // CI run 45570267982 上 :59/:75「按钮找不到」即因此而红。定位改为按钮本身。
-  test('首屏按钮「今日 N 项」标签按 2xl 断点隐藏（1280px 与 390px 移动端）', async ({
-    page,
-  }) => {
+  test('顶栏无今日直达按钮，今日入口在更多菜单（1280px 与 390px）', async ({ page }) => {
     const nowMs = Date.now()
     const todayCount = todayNodes(nowMs).length
-    const expected = todayCount > 0 ? `今日 ${todayCount} 项` : '今日效率'
+    const expected = todayCount > 0 ? `今日与效率（${todayCount} 项）` : '今日与效率'
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/')
-      const trigger = page.getByRole('button', { name: '打开今日中心小窗', exact: true })
-      await expect(trigger).toBeVisible({ timeout: 60_000 })
-      // 标签 span 在 <1536px 为 display:none：按钮本身可见、文字标签隐藏。
-      // 在按钮内定位，避免页面别处同文案干扰。
-      await expect(trigger.getByText(expected, { exact: true })).toBeHidden({
-        timeout: 10_000,
-      })
+      await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toHaveCount(0)
+      await openToolbarMore(page)
+      await expect(page.getByRole('menuitem', { name: expected })).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByRole('menuitem', { name: /今日简报\/快讯/ })).toBeVisible()
+      await page.keyboard.press('Escape')
     }
-  })
-
-  test('首屏按钮含可见「今日 N 项」标签（1600px，2xl）', async ({ page }) => {
-    const nowMs = Date.now()
-    const todayCount = todayNodes(nowMs).length
-    const expected = todayCount > 0 ? `今日 ${todayCount} 项` : '今日效率'
-    await page.setViewportSize({ width: 1600, height: 800 })
-    await page.goto('/')
-    // 1600px（≥1536px）：标签 span 直接显示在今日按钮内，不经任何菜单。
-    const trigger = page.getByRole('button', { name: '打开今日中心小窗', exact: true })
-    await expect(trigger).toBeVisible({ timeout: 60_000 })
-    await expect(trigger.getByText(expected, { exact: true })).toBeVisible({ timeout: 10_000 })
   })
 })
 

@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { acquireNavWriteLock, revalidateWebCache } from './helpers'
+import { acquireNavWriteLock, openToolbarMore, revalidateWebCache } from './helpers'
 
 /**
  * 展示视图分层 · E2E 契约（规格 6，研究报告 §7）。
@@ -177,7 +177,7 @@ async function waitForHomeMarker(
  * 严格模式会直接报 strict mode violation——先等可见的只剩一个再继续
  * （2026-11-30 :923 reload 后复现过一次；稳态始终是 1 个）。 */
 async function waitForHomeReady(page: Page) {
-  await expect(page.locator('[data-testid="site-display-mode-trigger"]:visible')).toHaveCount(1, {
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
     timeout: 60_000,
   })
   await expect(page.locator('.nav-site-grid').first()).toBeVisible({ timeout: 60_000 })
@@ -229,6 +229,7 @@ async function openPanel(page: Page) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     if (await panel.isVisible().catch(() => false)) return
+    await openToolbarMore(page).catch(() => {})
     await trigger.click({ timeout: 5_000 }).catch(() => {})
     try {
       await expect(panel).toBeVisible({ timeout: 2_000 })
@@ -857,6 +858,7 @@ async function tapTriggerUntilPanel(page: Page) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     if (await panel.isVisible().catch(() => false)) return
+    await openToolbarMore(page).catch(() => {})
     await trigger.tap({ timeout: 5_000 }).catch(() => {})
     try {
       await expect(panel).toBeVisible({ timeout: 2_000 })

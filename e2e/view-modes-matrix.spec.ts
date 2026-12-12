@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome, openToolbarMore } from './helpers';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
@@ -133,10 +133,7 @@ async function settleLayout(page: Page) {
 
 /** 等待首页水合、懒加载搜索栏与首批卡片渲染就绪 */
 async function waitForHomeReady(page: Page) {
-  await page.waitForSelector('[data-testid="site-display-mode-trigger"]', {
-    state: 'visible',
-    timeout: 60_000,
-  })
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 60_000 })
   const searchInput = page.locator('[data-search-input]')
   if (!(await searchInput.isVisible())) {
     // 移动端搜索入口无障碍名已改为「打开搜索」（#342 移动搜索线），兼容旧名
@@ -189,6 +186,8 @@ async function switchViewModeViaToolbar(
   // 可见为止；仍以 60s 断言兜底，断言意图不变。
   const collapseDeadline = Date.now() + 30_000
   while (Date.now() < collapseDeadline) {
+    if (await trigger.isVisible().catch(() => false)) break
+    await openToolbarMore(page).catch(() => {})
     if (await trigger.isVisible().catch(() => false)) break
     for (const name of ['收起搜索', '收起搜索面板']) {
       const btn = page.getByRole('button', { name, exact: true })

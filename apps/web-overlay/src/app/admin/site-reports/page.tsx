@@ -18,6 +18,7 @@ import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import type { SiteReportSource } from '@/lib/site-report'
+import { formatZhDate } from '@/lib/date-format'
 
 type ReportStatus = 'open' | 'in_progress' | 'resolved' | 'rejected'
 
@@ -205,7 +206,7 @@ export default function SiteReportsAdminPage() {
                   <p className="text-xs text-muted-foreground">
                     {sourceLabel(item.source)}
                     {' · '}
-                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                    {formatZhDate(item.createdAt)}
                   </p>
                 </div>
                 <span className="text-xs rounded-full border border-border/70 px-2.5 py-0.5">

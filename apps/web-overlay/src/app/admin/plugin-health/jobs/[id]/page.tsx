@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
+import { formatZhDate } from '@/lib/date-format'
 
 type AuditJobState = 'pending' | 'running' | 'done' | 'failed' | 'canceled'
 type ProbeOutcomeKind = 'ok' | 'blocked' | 'parked' | 'dead' | 'unverified' | 'server-error'
@@ -61,7 +62,7 @@ function stateVariant(state: AuditJobState): 'default' | 'secondary' | 'destruct
 
 function formatTime(value: number | null | undefined): string {
   if (!value) return '—'
-  return new Date(value).toLocaleString('zh-CN')
+  return formatZhDate(value)
 }
 
 export default function AdminUrlHealthJobDetailPage() {

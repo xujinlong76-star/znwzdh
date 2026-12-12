@@ -8,6 +8,7 @@
  */
 
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { formatZhDate } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
 import { ChevronDown, ScrollText } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -184,7 +185,7 @@ export default function AdminAuditPage() {
                       onClick={() => toggleExpanded(it.id)}
                     >
                       <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(it.createdAt).toLocaleString('zh-CN')}
+                        {formatZhDate(it.createdAt)}
                       </td>
                       <td className="px-3 py-2">
                         <span className="font-medium">{it.actor}</span>

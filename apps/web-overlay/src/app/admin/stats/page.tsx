@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { hubGet } from '@/lib/navhub-api/core';
 import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-request'
 import { describeDegrade } from '@/lib/degrade'
+import { formatZhDateOnly } from '@/lib/date-format'
 
 interface Trends {
   days: number
@@ -490,7 +491,7 @@ export default function AdminStatsPage() {
                       <div className="font-medium truncate">{q.query}</div>
                       <div className="text-[11px] text-muted-foreground">
                         {q.count} 次无结果 · 最近于{' '}
-                        {new Date(q.lastAt).toLocaleDateString('zh-CN')}
+                        {formatZhDateOnly(q.lastAt)}
                       </div>
                     </div>
                     <Button asChild variant="ghost" size="sm" className="h-8 text-xs text-primary">

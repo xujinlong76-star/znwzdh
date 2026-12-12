@@ -37,6 +37,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
+import { formatZhNumber, formatZhTime } from '@/lib/date-format'
 import { describeDegrade } from '@/lib/degrade'
 import { describeTelemetry, type TelemetryState } from '@/lib/telemetry-status'
 import { DashboardSparkline } from '@/components/admin/dashboard/dashboard-sparkline'
@@ -1127,7 +1128,7 @@ export function AdminDashboardClient() {
                       <Database className="w-3 h-3 text-muted-foreground shrink-0" />
                       <span className="truncate">{table}</span>
                     </div>
-                    <div className="text-sm font-bold font-mono mt-1 text-foreground">{count.toLocaleString('zh-CN')}</div>
+                    <div className="text-sm font-bold font-mono mt-1 text-foreground">{formatZhNumber(count)}</div>
                   </div>
                 ))}
             </div>
@@ -1442,7 +1443,7 @@ export function AdminDashboardClient() {
                       <span className="text-[10px] text-muted-foreground truncate">{e.fingerprint}</span>
                     </span>
                     <span className="text-muted-foreground shrink-0 ml-2">
-                      ×{e.count} · {new Date(e.lastSeen).toLocaleTimeString('zh-CN', { hour12: false })}
+                      ×{e.count} · {formatZhTime(e.lastSeen)}
                     </span>
                   </div>
                 ))}

@@ -178,7 +178,7 @@ export async function runPluginRuntimeReconcile(opts?: {
 }
 
 export async function reconcilePluginRuntimes(deps: ReconcileDeps): Promise<ReconcileResult> {
-  const items = await deps.fetchInstalled().catch(() => null)
+  const items = await deps.fetchInstalled().catch(() => { /* 拉不到已装清单本轮跳过对账，下次登录再对 */ return null })
   if (!items) {
     return { skipped: true, registered: [], unregistered: [], themeAction: 'none' }
   }
@@ -186,7 +186,7 @@ export async function reconcilePluginRuntimes(deps: ReconcileDeps): Promise<Reco
   const plan = planSearchPackReconcile(items, deps.getLocalEngines())
   const registered: string[] = []
   for (const slug of plan.register) {
-    const engines = await deps.fetchEngines(slug).catch(() => null)
+    const engines = await deps.fetchEngines(slug).catch(() => { /* 单个插件引擎拉取失败跳过该插件，不阻断其余对账 */ return null })
     if (engines) {
       deps.registerEngines(slug, engines)
       registered.push(slug)
@@ -198,13 +198,13 @@ export async function reconcilePluginRuntimes(deps: ReconcileDeps): Promise<Reco
 
   const themePlan = planThemeReconcile(deps.getAccountThemeSlug(), items, deps.getLocalThemeSlug())
   if (themePlan.action === 'apply') {
-    const payload = await deps.fetchThemePayload(themePlan.slug).catch(() => null)
+    const payload = await deps.fetchThemePayload(themePlan.slug).catch(() => { /* 主题包拉取失败保留现主题，下次再对 */ return null })
     if (payload) deps.applyTheme(themePlan.slug, payload)
   } else if (themePlan.action === 'adopt') {
-    await deps.saveAccountThemeSlug(themePlan.slug).catch(() => undefined)
+    await deps.saveAccountThemeSlug(themePlan.slug).catch(() => { /* 账号主题保存失败不阻断本地已生效主题 */ return undefined })
   } else if (themePlan.action === 'clear') {
     deps.clearTheme()
-    await deps.saveAccountThemeSlug(null).catch(() => undefined)
+    await deps.saveAccountThemeSlug(null).catch(() => { /* 账号主题清除保存失败不阻断本地清除 */ return undefined })
   }
 
   return {

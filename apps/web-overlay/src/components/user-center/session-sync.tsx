@@ -107,7 +107,7 @@ export function SessionSync() {
           // 所有权证明失败（绑定校验不过）：重试不会自愈，记下跳过标记，
           // 不再每页重复打 merge 留红色 401；匿名数据留在原身份下不丢。
           try {
-            window.localStorage.setItem(flag, '1')
+            writeRaw(flag, '1')
           } catch {
             // 存储不可用：下次仍会重试
           }

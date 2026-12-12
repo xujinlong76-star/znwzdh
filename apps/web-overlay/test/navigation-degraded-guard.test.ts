@@ -9,7 +9,7 @@
  *   透传乐观并发，冲突回 409；
  * - 服务端读-改-写子路由同样降级拒绝并带版本写。
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   degraded: false,
@@ -56,6 +56,10 @@ beforeEach(() => {
   mocks.version = 7
   mocks.commitError = null
   vi.mocked(commitFile).mockClear()
+})
+
+afterAll(() => {
+  vi.resetModules()
 })
 
 describe('GET /api/navigation 降级不吞', () => {

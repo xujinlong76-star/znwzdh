@@ -2007,7 +2007,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         // 书签导出没有条数上限（全量收藏都进文件），截断恒为 false；
         // 若将来加了上限，触顶时应记 true（以实际代码为准）。
         diff: { format: "netscape", favorites: favorites.length, truncated: false },
-      }).catch(() => undefined);
+      }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
 
       recordUserCenterMetric("dataSovereignty.exportBookmarks");
       reply.header("content-type", "text/html; charset=utf-8");
@@ -2048,7 +2048,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       action: "user.delete",
       target: canonical,
       diff: counts,
-    }).catch(() => undefined);
+    }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
     return { ok: true, deleted: counts };
   });
 
@@ -2125,7 +2125,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     }
 
     invalidateProfileThrottle(canonicalTarget);
-    void refreshUserProfile(ctx, canonicalTarget).catch(() => undefined);
+    void refreshUserProfile(ctx, canonicalTarget).catch(() => { /* 画像刷新是尽力而为的后台动作，失败下次访问再刷 */ return undefined; });
 
     await ctx.repo.audit({
       ip: req.ip,
@@ -2142,7 +2142,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         pluginsMoved: result.pluginsMoved,
         vaultNeedsChoice: result.vaultNeedsChoice,
       },
-    }).catch(() => undefined);
+    }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
 
     return { ok: true, ...result };
   });

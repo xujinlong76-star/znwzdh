@@ -80,13 +80,13 @@ export function UserPrefsSync() {
         const reconcileKey = `navhub_plugin_reconcile:${probe.session.user.id}`
         let reconciled = false
         try {
-          reconciled = window.sessionStorage.getItem(reconcileKey) === '1'
+          reconciled = readSessionRaw(reconcileKey) === '1'
         } catch {
           reconciled = false
         }
         if (!reconciled) {
           try {
-            window.sessionStorage.setItem(reconcileKey, '1')
+            writeSessionRaw(reconcileKey, '1')
           } catch {
             /* sessionStorage 不可用时退化为每次应用，不阻断 */
           }

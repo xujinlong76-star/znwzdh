@@ -82,7 +82,7 @@ export default async function AdminLayout({
     identity,
     session.issuedAt ?? undefined,
     session.passwordVersion ?? undefined,
-  ).catch(() => null)
+  ).catch(() => { /* 撤销状态查不到按未撤销处理（revoked!==false 判定 fail-closed 在下行） */ return null })
   if (revoked !== false) {
     redirect('/auth/signin?error=AccessDenied')
   }

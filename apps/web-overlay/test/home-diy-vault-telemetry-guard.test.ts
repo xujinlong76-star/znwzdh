@@ -19,6 +19,14 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+// ADR-0010 阶段 A：事件字典单源在 core 契约，守卫直接 import 契约跑 schema 断言，
+// 不再正则刮服务端源码（字符串匹配发现不了改名/注释，注释里写个 kind 名还会假绿）。
+import { EVENT_KINDS, EVENT_OUTCOMES, TelemetryEventBody } from '@navhub/core';
+// 客户端镜像词表（vendored 底座不能 import workspace 包）：与 core 契约逐字相等由下方 parity 断言钉死
+import {
+  EVENT_KINDS as CLIENT_EVENT_KINDS,
+  EVENT_OUTCOMES as CLIENT_EVENT_OUTCOMES,
+} from '../src/lib/telemetry-contract';
 
 const mockedGetIdentity = vi.hoisted(() => vi.fn((): string => 'anon-vaulttrack01234567'));
 vi.mock('../src/lib/identity', () => ({ getIdentity: mockedGetIdentity }));
@@ -59,21 +67,6 @@ function overlayFile(rel: string): string {
   const hit = candidates.find((p) => p.replace(/\\/g, '/').includes('/web-overlay/') && existsSync(p));
   if (!hit) throw new Error('无法定位 overlay 文件 ' + rel + '（候选：' + candidates.join(' | ') + '）');
   return hit;
-}
-
-/**
- * 从服务端源码里抠出一个 `as const` 数组的字面量集合。
- *
- * 只在「拿不到运行期导出」时才读源码：telemetry.ts 的白名单是路由闭包里的局部常量，
- * 不导出（导出它等于给生产代码加一个只为测试存在的公共 API）。
- */
-function constArrayLiterals(source: string, declaration: string): string[] {
-  const start = source.indexOf(declaration);
-  if (start < 0) throw new Error(`找不到声明：${declaration}`);
-  const open = source.indexOf('[', start);
-  const close = source.indexOf(']', open);
-  if (open < 0 || close < 0) throw new Error(`声明不是数组字面量：${declaration}`);
-  return [...source.slice(open, close).matchAll(/"([a-z_]+)"|'([a-z_]+)'/g)].map((m) => m[1] ?? m[2]!);
 }
 
 const originalFetch = globalThis.fetch;
@@ -119,20 +112,31 @@ afterEach(() => {
   delete (globalThis as { window?: unknown }).window;
 });
 
-describe('词表两侧一致（服务端白名单是唯一真相源）', () => {
-  const server = readFileSync(resolve(HERE, '..', '..', 'api', 'src', 'routes', 'telemetry.ts'), 'utf8');
+describe('词表两侧一致（core 契约 EVENT_KINDS/EVENT_OUTCOMES 是唯一真相源）', () => {
+  it('parity：客户端镜像词表与 core 契约逐字相等（顺序与内容都钉，改一侧漏改另一侧即红）', () => {
+    expect([...CLIENT_EVENT_KINDS]).toEqual([...EVENT_KINDS]);
+    expect([...CLIENT_EVENT_OUTCOMES]).toEqual([...EVENT_OUTCOMES]);
+  });
 
-  it('kind：客户端四个 vault_* 全部在服务端 EVENT_KINDS 白名单内', () => {
-    const serverKinds = constArrayLiterals(server, 'const EVENT_KINDS = [');
+  it('kind：客户端四个 vault_* 全部在 core 契约 EVENT_KINDS 内', () => {
     for (const kind of vaultTelemetryVocabulary.kinds) {
-      expect(serverKinds, `服务端未登记 kind：${kind}`).toContain(kind);
+      expect(EVENT_KINDS, `契约未登记 kind：${kind}`).toContain(kind);
     }
     expect([...vaultTelemetryVocabulary.kinds]).toEqual(['vault_status', 'vault_sync', 'vault_pull', 'vault_delete']);
   });
 
-  it('outcome：两侧集合完全相等（谁多谁少都算漂移）', () => {
-    const serverOutcomes = constArrayLiterals(server, 'const EVENT_OUTCOMES = [').sort();
-    expect([...vaultTelemetryVocabulary.outcomes].sort()).toEqual(serverOutcomes);
+  it('outcome：客户端词表与 core 契约 EVENT_OUTCOMES 集合完全相等（谁多谁少都算漂移）', () => {
+    expect([...vaultTelemetryVocabulary.outcomes].sort()).toEqual([...EVENT_OUTCOMES].sort());
+  });
+
+  it('schema 行为：每个 vault kind × 每个 outcome 都被契约接受，未知 kind/outcome 被拒', () => {
+    for (const kind of vaultTelemetryVocabulary.kinds) {
+      for (const outcome of vaultTelemetryVocabulary.outcomes) {
+        expect(TelemetryEventBody.safeParse({ kind, outcome }).success, `${kind}/${outcome} 应被接受`).toBe(true);
+      }
+    }
+    expect(TelemetryEventBody.safeParse({ kind: 'vault_unknown' }).success).toBe(false);
+    expect(TelemetryEventBody.safeParse({ kind: 'vault_sync', outcome: 'bogus' }).success).toBe(false);
   });
 
   it('原因码全部 ≤32 字符 —— 服务端 code 的长度上限就是这条约束', () => {
@@ -143,14 +147,17 @@ describe('词表两侧一致（服务端白名单是唯一真相源）', () => {
 });
 
 describe('DIY 入口漏斗词表两侧一致（U-155）', () => {
-  const server = readFileSync(resolve(HERE, '..', '..', 'api', 'src', 'routes', 'telemetry.ts'), 'utf8');
-
-  it('kind：客户端三个 diy_* 全部在服务端 EVENT_KINDS 白名单内，且数组精确等于三项', () => {
-    const serverKinds = constArrayLiterals(server, 'const EVENT_KINDS = [');
+  it('kind：客户端三个 diy_* 全部在 core 契约 EVENT_KINDS 内，且数组精确等于三项', () => {
     for (const kind of diyTelemetryVocabulary.kinds) {
-      expect(serverKinds, `服务端未登记 kind：${kind}`).toContain(kind);
+      expect(EVENT_KINDS, `契约未登记 kind：${kind}`).toContain(kind);
     }
     expect([...diyTelemetryVocabulary.kinds]).toEqual(['diy_appearance_click', 'diy_open_click', 'diy_shortcut_e']);
+  });
+
+  it('schema 行为：三个 diy kind 都被契约接受（纯计数事件，无 outcome 也合法）', () => {
+    for (const kind of diyTelemetryVocabulary.kinds) {
+      expect(TelemetryEventBody.safeParse({ kind }).success, `${kind} 应被接受`).toBe(true);
+    }
   });
 });
 

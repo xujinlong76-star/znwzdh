@@ -1,6 +1,6 @@
 import type { VideoConfig, VideoMirrorSource } from '@/types/navigation'
 import { VIDEO_PLATFORM_REGISTRY } from './video-platform-registry'
-import { getBrowserStorage } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 
 interface FailoverEvent {
   videoId: string
@@ -131,7 +131,7 @@ export function recordMirrorFailover(
     const storage = getBrowserStorage()
     if (!storage) return
 
-    const raw = storage.getItem(FAILOVER_STORAGE_KEY)
+    const raw = readRaw(FAILOVER_STORAGE_KEY, storage)
     const logs: FailoverEvent[] = raw ? JSON.parse(raw) : []
     const newEvent: FailoverEvent = {
       videoId,
@@ -145,7 +145,7 @@ export function recordMirrorFailover(
     if (logs.length > 100) {
       logs.length = 100
     }
-    storage.setItem(FAILOVER_STORAGE_KEY, JSON.stringify(logs))
+    writeRaw(FAILOVER_STORAGE_KEY, JSON.stringify(logs), storage)
   } catch {
     // Ignore storage quota/permission errors
   }
@@ -158,7 +158,7 @@ export function getFailoverHistory(videoId?: string): FailoverEvent[] {
   try {
     const storage = getBrowserStorage()
     if (!storage) return []
-    const raw = storage.getItem(FAILOVER_STORAGE_KEY)
+    const raw = readRaw(FAILOVER_STORAGE_KEY, storage)
     if (!raw) return []
     const logs: FailoverEvent[] = JSON.parse(raw)
     if (videoId) {
@@ -177,7 +177,7 @@ export function clearFailoverHistory(): void {
   try {
     const storage = getBrowserStorage()
     if (storage) {
-      storage.removeItem(FAILOVER_STORAGE_KEY)
+      removeRaw(FAILOVER_STORAGE_KEY, storage)
     }
   } catch {
     // Ignore

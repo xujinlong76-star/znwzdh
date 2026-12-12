@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -50,7 +51,12 @@ describe('导航效率增强与用户体验治理', () => {
   })
 
   it('SpotlightModal (⌘K) 集成并行视频召回与全局核心生产力指令', () => {
-    const src = loadSource('src/components/search/spotlight-modal.tsx')
+    // 2026-12-07 合体后：视频召回在引擎、视频列表在 spotlight-results、
+    // 系统指令表在 omnibar-extensions
+    const src = (loadSource('src/components/search/spotlight-modal.tsx') + loadSource('src/hooks/use-spotlight-controller.ts') + loadSource('src/components/search/spotlight-presentation.tsx'))
+      + loadSource('src/components/search/spotlight-results.tsx')
+      + loadSource('src/components/search/omnibar-extensions.tsx')
+      + loadSource('src/hooks/use-unified-omnibar.ts')
     expect(src).toContain('/api/videos?q=')
     expect(src).toContain('videoHits')
     expect(src).toContain('spotlight-video-listbox')
@@ -177,17 +183,19 @@ describe('导航效率增强与用户体验治理', () => {
   })
 
   it('SpotlightModal 具备完整的全景核心路由快捷系统指令', () => {
-    const src = loadSource('src/components/search/spotlight-modal.tsx')
+    // 合体后指令表在 omnibar-extensions，导航经注入的 navigate 动作
+    const src = loadSource('src/components/search/omnibar-extensions.tsx')
     expect(src).toContain('cmd-hot')
-    expect(src).toContain("router.push('/hot')")
+    expect(src).toContain("navigate('/hot')")
     expect(src).toContain('cmd-collections')
-    expect(src).toContain("router.push('/collections')")
+    expect(src).toContain("navigate('/collections')")
     expect(src).toContain('cmd-tags')
-    expect(src).toContain("router.push('/tags')")
+    expect(src).toContain("navigate('/tags')")
     expect(src).toContain('cmd-sites')
-    expect(src).toContain("router.push('/sites')")
+    expect(src).toContain("navigate('/sites')")
     expect(src).toContain('cmd-favorites')
-    expect(src).toContain("router.push('/favorites')")
+    expect(src).toContain("navigate('/favorites')")
+    expect((loadSource('src/components/search/spotlight-modal.tsx') + loadSource('src/hooks/use-spotlight-controller.ts') + loadSource('src/components/search/spotlight-presentation.tsx'))).toContain('navigate: (href) => router.push(href)')
   })
 
   it('专题合集详情页具备专题内 0-RTT 即时筛选与跨生态视频教程联动', () => {
@@ -250,7 +258,7 @@ describe('导航效率增强与用户体验治理', () => {
   })
 
   it('搜索面板 SearchPalette 具备空查询时即时聚合「常用与最近常去」站点秒开体验', () => {
-    const src = loadSource('src/components/search-palette.tsx')
+    const src = (loadSource('src/components/search-palette.tsx') + loadSource('src/hooks/use-search-palette-controller.ts') + loadSource('src/components/search/search-palette-presentation.tsx')) + loadSource('src/hooks/use-unified-omnibar.ts')
     expect(src).toContain('readOfflineVisits')
     expect(src).toContain('recentVisits')
     expect(src).toContain('常用与最近常去')
@@ -260,7 +268,7 @@ describe('导航效率增强与用户体验治理', () => {
   })
 
   it('全局 Spotlight 控制台具备空输入时展示常用与最近常去站点并支持一键秒开', () => {
-    const src = loadSource('src/components/search/spotlight-modal.tsx')
+    const src = (loadSource('src/components/search/spotlight-modal.tsx') + loadSource('src/hooks/use-spotlight-controller.ts') + loadSource('src/components/search/spotlight-presentation.tsx')) + loadSource('src/hooks/use-unified-omnibar.ts')
     expect(src).toContain('readOfflineVisits')
     expect(src).toContain('recentVisits')
     expect(src).toContain('常用与最近常去')
@@ -284,7 +292,7 @@ describe('导航效率增强与用户体验治理', () => {
     // 改由命令面板「回到页面顶部」指令（cmd-scroll-top）覆盖，仍遵循
     // preferredScrollBehavior；「超级搜索」由顶栏搜索框 + ⌘K 覆盖，「微工具箱」
     // 由首页 QuickToolsDrawer + T 键覆盖。
-    const modal = loadSource('src/components/search/spotlight-modal.tsx')
+    const modal = (loadSource('src/components/search/spotlight-modal.tsx') + loadSource('src/hooks/use-spotlight-controller.ts') + loadSource('src/components/search/spotlight-presentation.tsx')) + loadSource('src/components/search/omnibar-extensions.tsx')
     expect(modal).toContain('preferredScrollBehavior')
     expect(modal).toContain("id: 'cmd-scroll-top'")
     expect(modal).toContain('回到页面顶部')

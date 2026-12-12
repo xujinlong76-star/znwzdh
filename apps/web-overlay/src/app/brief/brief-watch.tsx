@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BellRing, Clapperboard } from 'lucide-react'
-import { hubGet } from '@/lib/navhub-api'
+import { hubGet } from '@/lib/navhub-api/core';
 import { safeHref } from '@/lib/safe-url'
 import type { HubBrief } from '@/lib/server/brief'
 

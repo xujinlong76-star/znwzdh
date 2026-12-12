@@ -1,1 +1,187 @@
-{"_comment":"Schema 三源一致性门禁豁免清单（scripts/check-schema-parity.mjs）。每条只豁免登记的那一处差异；差异消失后条目过期、门禁会报错要求删除。新增表/列默认必须三源同步，登记豁免须写明理由。","exemptions":[{"reason":"版本化迁移台账表，由 schema-migrations.ts 运行时自建自管，raw SQL 访问，Drizzle 层不建模","rule":"R4","table":"_schema_migrations"},{"reason":"迁移失败记录表，迁移框架内部 raw SQL 写入，Drizzle 层不建模","rule":"R4","table":"migration_failures"},{"reason":"better-auth 数据搬迁一次性回填日志表，迁移脚本 raw SQL 访问，Drizzle 层不建模","rule":"R4","table":"_better_auth_backfill_log"},{"reason":"分类树重构迁移的映射留痕表，迁移脚本 raw SQL 访问，Drizzle 层不建模","rule":"R4","table":"category_remaps"},{"reason":"SQLite 模式 JobRunner 租约 sidecar 独立文件库的表（repository/jobs.ts 运行时建表）；PG 模式用 advisory lock 实现同等语义，无此表。主库 schema 不建模","rule":"R4","table":"job_runner_lease"},{"reason":"采集任务表，apps/api crawl-operations 路由 raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"crawl_tasks"},{"reason":"采集 AI 审核决策表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"crawl_ai_moderation_decisions"},{"reason":"采集审核金标标注表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"crawl_moderation_gold_annotations"},{"reason":"采集审核金标派发表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"crawl_moderation_gold_assignments"},{"reason":"采集审核金标案例表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"crawl_moderation_gold_cases"},{"reason":"采集审核模型评估表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"crawl_moderation_model_evaluations"},{"reason":"每日简报表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"daily_briefs"},{"reason":"追剧检查状态表，repository/drama-check.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"drama_check_states"},{"reason":"考试关注表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"exam_follows"},{"reason":"热榜条目表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"hotlist_entries"},{"reason":"热榜来源表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"hotlist_sources"},{"reason":"资讯条目表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"news_items"},{"reason":"通知发件箱表，migrateWorkspaceBlobs 建表、raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"notification_outbox"},{"reason":"插件作者资料表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"plugin_author_profiles"},{"reason":"插件评论举报表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"plugin_review_reports"},{"reason":"场景收藏表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"scene_favorites"},{"reason":"场景生成表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"scene_generated"},{"reason":"场景投稿表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"scene_submissions"},{"reason":"站点截图采集表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"screenshot_captures"},{"reason":"站点发现候选表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"site_discovery_candidates"},{"reason":"站点 ID 别名表，repository/sites.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"site_id_aliases"},{"reason":"站点举报表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"site_reports"},{"reason":"投稿归属表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"submission_owners"},{"reason":"投稿审核表，raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"submission_reviews"},{"reason":"用户自定义站点表，repository/custom-sites.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"user_custom_sites"},{"reason":"视频分类表，repository/videos.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"video_categories"},{"reason":"视频条目表，repository/videos.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"video_items"},{"reason":"视频替换留痕表，repository/videos.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"video_replacements"},{"reason":"追剧条目表，repository/drama-check.ts raw SQL 访问，Drizzle 层未建模","rule":"R4","table":"watch_entries"},{"reason":"死链修复提案表（P1-2 线C，2026-12-06 随 main 合入本分支时登记）：版本化迁移建表（migrations/site-healing-proposals.ts，双言方言同表同列），repository/healing-proposals.ts raw SQL 访问，Drizzle 层未建模；含部分唯一索引（每站至多一条 pending），建模需连同部分索引一并补齐，留待后续建模批次","rule":"R4","table":"site_healing_proposals"}],"updatedAt":"2026-12-07","version":1}
+{
+ "_comment": "Schema 三源一致性门禁豁免清单（scripts/check-schema-parity.mjs）。每条只豁免登记的那一处差异；差异消失后条目过期、门禁会报错要求删除。新增表/列默认必须三源同步，登记豁免须写明理由。",
+ "exemptions": [
+  {
+   "reason": "版本化迁移台账表，由 schema-migrations.ts 运行时自建自管，raw SQL 访问，Drizzle 层不建模",
+   "rule": "R4",
+   "table": "_schema_migrations"
+  },
+  {
+   "reason": "迁移失败记录表，迁移框架内部 raw SQL 写入，Drizzle 层不建模",
+   "rule": "R4",
+   "table": "migration_failures"
+  },
+  {
+   "reason": "better-auth 数据搬迁一次性回填日志表，迁移脚本 raw SQL 访问，Drizzle 层不建模",
+   "rule": "R4",
+   "table": "_better_auth_backfill_log"
+  },
+  {
+   "reason": "分类树重构迁移的映射留痕表，迁移脚本 raw SQL 访问，Drizzle 层不建模",
+   "rule": "R4",
+   "table": "category_remaps"
+  },
+  {
+   "reason": "SQLite 模式 JobRunner 租约 sidecar 独立文件库的表（repository/jobs.ts 运行时建表）；PG 模式用 advisory lock 实现同等语义，无此表。主库 schema 不建模",
+   "rule": "R4",
+   "table": "job_runner_lease"
+  },
+  {
+   "reason": "采集任务表，apps/api crawl-operations 路由 raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "crawl_tasks"
+  },
+  {
+   "reason": "采集 AI 审核决策表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "crawl_ai_moderation_decisions"
+  },
+  {
+   "reason": "采集审核金标标注表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "crawl_moderation_gold_annotations"
+  },
+  {
+   "reason": "采集审核金标派发表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "crawl_moderation_gold_assignments"
+  },
+  {
+   "reason": "采集审核金标案例表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "crawl_moderation_gold_cases"
+  },
+  {
+   "reason": "采集审核模型评估表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "crawl_moderation_model_evaluations"
+  },
+  {
+   "reason": "每日简报表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "daily_briefs"
+  },
+  {
+   "reason": "追剧检查状态表，repository/drama-check.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "drama_check_states"
+  },
+  {
+   "reason": "考试关注表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "exam_follows"
+  },
+  {
+   "reason": "热榜条目表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "hotlist_entries"
+  },
+  {
+   "reason": "热榜来源表，repository/hotlist.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "hotlist_sources"
+  },
+  {
+   "reason": "资讯条目表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "news_items"
+  },
+  {
+   "reason": "通知发件箱表，migrateWorkspaceBlobs 建表、raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "notification_outbox"
+  },
+  {
+   "reason": "插件作者资料表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "plugin_author_profiles"
+  },
+  {
+   "reason": "插件评论举报表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "plugin_review_reports"
+  },
+  {
+   "reason": "场景收藏表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "scene_favorites"
+  },
+  {
+   "reason": "场景生成表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "scene_generated"
+  },
+  {
+   "reason": "场景投稿表，版本化迁移建表、raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "scene_submissions"
+  },
+  {
+   "reason": "站点截图采集表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "screenshot_captures"
+  },
+  {
+   "reason": "站点发现候选表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "site_discovery_candidates"
+  },
+  {
+   "reason": "站点 ID 别名表，repository/sites.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "site_id_aliases"
+  },
+  {
+   "reason": "站点举报表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "site_reports"
+  },
+  {
+   "reason": "投稿归属表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "submission_owners"
+  },
+  {
+   "reason": "投稿审核表，raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "submission_reviews"
+  },
+  {
+   "reason": "用户自定义站点表，repository/custom-sites.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "user_custom_sites"
+  },
+  {
+   "reason": "视频分类表，repository/videos.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "video_categories"
+  },
+  {
+   "reason": "视频条目表，repository/videos.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "video_items"
+  },
+  {
+   "reason": "视频替换留痕表，repository/videos.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "video_replacements"
+  },
+  {
+   "reason": "追剧条目表，repository/drama-check.ts raw SQL 访问，Drizzle 层未建模",
+   "rule": "R4",
+   "table": "watch_entries"
+  },
+  {
+   "reason": "死链修复提案表（P1-2 线C，2026-12-06 随 main 合入本分支时登记）：版本化迁移建表（migrations/site-healing-proposals.ts，双言方言同表同列），repository/healing-proposals.ts raw SQL 访问，Drizzle 层未建模；含部分唯一索引（每站至多一条 pending），建模需连同部分索引一并补齐，留待后续建模批次",
+   "rule": "R4",
+   "table": "site_healing_proposals"
+  },
+  {
+   "reason": "CTR 先验聚合表（P1-1 1e）：衰减与平滑分计算在 repository/search-ctr.ts 以 raw SQL 增量维护（REAL 衰减计数、复合主键 upsert），Drizzle 层不建模；列集合由 R1/R2 双言一致性守卫覆盖",
+   "rule": "R4",
+   "table": "query_site_ctr"
+  }
+ ],
+ "updatedAt": "2026-12-07",
+ "version": 1
+}

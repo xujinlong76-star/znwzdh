@@ -12,7 +12,16 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SCAN_DIRS = ["packages", "apps/api/src", "apps/web-overlay/src"];
-const ALLOWED = new Set(["packages/ai/src/llm.ts"]);
+// 2026-12-07 llm.ts 拆分后，网关模块 = barrel + llm/ 子模块；
+// 「唯一出口」不变量不变：字面量只许出现在网关模块文件内。
+const ALLOWED = new Set([
+  "packages/ai/src/llm.ts",
+  "packages/ai/src/llm/types.ts",
+  "packages/ai/src/llm/http.ts",
+  "packages/ai/src/llm/keypool.ts",
+  "packages/ai/src/llm/client.ts",
+  "packages/ai/src/llm/stream.ts",
+]);
 const TEXT_FILE = /\.(ts|tsx|mjs|cjs|js)$/;
 /** 只匹配「字符串字面量形态」的终点路径，避免注释/文档里的路径误报 */
 const NEEDLE = /["'`]\/chat\/completions["'`]/;
@@ -37,7 +46,7 @@ function walk(relDir: string, out: string[] = []): string[] {
 }
 
 describe("LLM 网关唯一出口", () => {
-  it("源码中除 packages/ai/src/llm.ts 外不得出现 /chat/completions 字面量", () => {
+  it("源码中除 LLM 网关模块（llm.ts + llm/ 子模块）外不得出现 /chat/completions 字面量", () => {
     const hits: string[] = [];
     for (const dir of SCAN_DIRS) {
       for (const rel of walk(dir)) {
@@ -53,8 +62,9 @@ describe("LLM 网关唯一出口", () => {
 
     const offenders = hits.filter((rel) => !ALLOWED.has(rel));
     expect(offenders, "以下文件绕过了统一网关：\n" + offenders.join("\n")).toEqual([]);
-    // 反向自检：扫描确实能命中网关本身（防止路径/扩展名过滤把规则变成空转）
-    expect(hits).toContain("packages/ai/src/llm.ts");
+    // 反向自检：扫描确实能命中网关本身（防止路径/扩展名过滤把规则变成空转）。
+    // 拆分后终点拼装在 llm/http.ts 的 chatCompletionsUrl，命中它才算规则在转。
+    expect(hits).toContain("packages/ai/src/llm/http.ts");
   });
 
   it("调用方通过 chatCompletion/chatStream 进入网关", () => {

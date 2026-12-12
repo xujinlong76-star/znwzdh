@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索框 AI 模式守卫（T8）。
  *
@@ -63,7 +64,7 @@ describe('模式记忆 read/writeSearchAiMode', () => {
 })
 
 describe('SearchPalette 接线（源码守卫）', () => {
-  const src = overlaySource('src/components/search-palette.tsx')
+  const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
 
   it('输入框右侧无 AI 切换按钮（入口收敛到顶栏 Tab + ?/ai 前缀）', () => {
     // 改写原因（2026-11-30，R7）：规格要求输入框右侧去重，分支有意删掉了
@@ -73,7 +74,11 @@ describe('SearchPalette 接线（源码守卫）', () => {
     expect(src).not.toContain('切换到 AI 模式')
     expect(src).not.toContain('toggleAiMode')
     expect(src).toContain("selectDiscoveryTab('ai')")
-    expect(src).toContain('AI 找站')
+    // 「AI 找站」Tab 文案的真实渲染点在呈现层 ModeHeader（壳文件里只有
+    // JSDoc 提及，断言对着壳读会靠注释假绿——comment-only 门禁实测判红）；
+    // 行为级断言见 search-palette-presentation.test.ts 的模式头用例。
+    const presentation = overlaySource('src/components/search/search-palette-presentation.tsx')
+    expect(presentation).toContain('<span>AI 找站</span>')
   })
 
   it('AI 模式下回车问 AI 找站（整句查询发给 openCopilot），空查询不发', () => {

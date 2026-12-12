@@ -1,3 +1,4 @@
+import { getBrowserStorage, prepaintRead, readRaw, writeRaw } from './browser-storage'
 /**
  * 高对比度：加深文字与边框，弱光下也看得清。
  *
@@ -57,7 +58,7 @@ function parseRecord(raw: string | null): HighContrastRecord {
 function hasStoredPreference(storage: Storage | null): boolean {
   if (!storage) return false
   try {
-    return storage.getItem(HIGH_CONTRAST_STORAGE_KEY) !== null
+    return readRaw(HIGH_CONTRAST_STORAGE_KEY, storage) !== null
   } catch {
     return false
   }
@@ -67,7 +68,7 @@ function hasStoredPreference(storage: Storage | null): boolean {
 function hasManualFlag(storage: Storage | null): boolean {
   if (!storage) return false
   try {
-    return storage.getItem(HIGH_CONTRAST_MANUAL_STORAGE_KEY) === 'true'
+    return readRaw(HIGH_CONTRAST_MANUAL_STORAGE_KEY, storage) === 'true'
   } catch {
     return false
   }
@@ -97,7 +98,7 @@ export function loadHighContrast(
   if (!storage) return systemPref
   try {
     if (hasStoredPreference(storage)) {
-      return parseRecord(storage.getItem(HIGH_CONTRAST_STORAGE_KEY)).on
+      return parseRecord(readRaw(HIGH_CONTRAST_STORAGE_KEY, storage)).on
     }
     if (hasManualFlag(storage)) return false
     return systemPref
@@ -110,7 +111,7 @@ export function loadHighContrast(
 function writeRecord(storage: Storage | null, record: HighContrastRecord): void {
   if (!storage) return
   try {
-    storage.setItem(HIGH_CONTRAST_STORAGE_KEY, JSON.stringify(record))
+    writeRaw(HIGH_CONTRAST_STORAGE_KEY, JSON.stringify(record), storage)
   } catch {
     /* 写不进本机存储时本次会话内仍生效 */
   }
@@ -120,7 +121,7 @@ function writeRecord(storage: Storage | null, record: HighContrastRecord): void 
 function writeManualFlag(storage: Storage | null): void {
   if (!storage) return
   try {
-    storage.setItem(HIGH_CONTRAST_MANUAL_STORAGE_KEY, 'true')
+    writeRaw(HIGH_CONTRAST_MANUAL_STORAGE_KEY, 'true', storage)
   } catch {
     /* 见 writeRecord */
   }
@@ -142,7 +143,7 @@ export function applyHighContrast(on: boolean, root: HTMLElement | null): void {
  * 存储不可用也不抛错。
  */
 export function setHighContrast(on: boolean, storage: Storage | null = null): boolean {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
+  const store = storage ?? (typeof window !== 'undefined' ? getBrowserStorage() : null)
   writeRecord(store, { on })
   writeManualFlag(store)
   applyHighContrast(on, typeof document !== 'undefined' ? document.documentElement : null)
@@ -158,11 +159,11 @@ export function setHighContrast(on: boolean, storage: Storage | null = null): bo
 export const HIGH_CONTRAST_PREPAINT_SCRIPT = [
   '(function(){',
   'try{',
-  `var raw=localStorage.getItem(${JSON.stringify(HIGH_CONTRAST_STORAGE_KEY)});`,
+  `var raw=${prepaintRead(HIGH_CONTRAST_STORAGE_KEY)};`,
   'var on=false;',
   'try{var v=JSON.parse(raw);on=(typeof v==="boolean")?v:!!(v&&v.on);}catch(e){on=raw===\'true\';}',
   'var manual=false;',
-  `try{manual=localStorage.getItem(${JSON.stringify(HIGH_CONTRAST_MANUAL_STORAGE_KEY)})==='true';}catch(e){}`,
+  `try{manual=${prepaintRead(HIGH_CONTRAST_MANUAL_STORAGE_KEY)}==='true';}catch(e){}`,
   'if(raw===null&&!manual){',
   'try{if(typeof window!=="undefined"&&window.matchMedia){var m=window.matchMedia("(prefers-contrast: more)");if(m&&m.matches){on=true;}}}catch(e){}',
   '}',

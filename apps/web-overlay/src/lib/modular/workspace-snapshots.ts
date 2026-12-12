@@ -25,6 +25,7 @@
  */
 import { STORAGE_KEY } from './layout-storage'
 import type { WorkspaceState } from './use-modular-layout'
+import { hasBrowserStorage, listKeys, readRaw, removeRaw, tryWriteRaw, writeRaw } from '../browser-storage'
 
 export const WORKSPACE_SNAPSHOTS_KEY = 'navhub_modular_workspace_snapshots_v1'
 export const WORKSPACE_SNAPSHOT_MAX_COUNT = 20
@@ -75,24 +76,18 @@ export interface WorkspaceSnapshotStorage {
 }
 
 export function browserWorkspaceSnapshotStorage(): WorkspaceSnapshotStorage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const ls = window.localStorage
-    return {
-      getItem: (k) => ls.getItem(k),
-      setItem: (k, v) => ls.setItem(k, v),
-      removeItem: (k) => ls.removeItem(k),
-      keys: () => {
-        const out: string[] = []
-        for (let i = 0; i < ls.length; i++) {
-          const k = ls.key(i)
-          if (k) out.push(k)
-        }
-        return out
-      },
-    }
-  } catch {
-    return null
+  if (!hasBrowserStorage()) return null
+  return {
+    getItem: (k) => readRaw(k),
+    // 保留抛错语义：调用方靠 catch 判写失败（与改前直写一致）
+    setItem: (k, v) => {
+      const result = tryWriteRaw(k, v)
+      if (!result.ok) throw result.error ?? new Error('本地存储不可用')
+    },
+    removeItem: (k) => {
+      removeRaw(k)
+    },
+    keys: () => listKeys(),
   }
 }
 
@@ -143,22 +138,11 @@ function parseSnapshotList(raw: string | null): WorkspaceSnapshot[] {
 }
 
 function readSnapshotList(storage: WorkspaceSnapshotStorage): WorkspaceSnapshot[] {
-  let raw: string | null = null
-  try {
-    raw = storage.getItem(WORKSPACE_SNAPSHOTS_KEY)
-  } catch {
-    return []
-  }
-  return parseSnapshotList(raw)
+  return parseSnapshotList(readRaw(WORKSPACE_SNAPSHOTS_KEY, storage))
 }
 
 function writeSnapshotList(storage: WorkspaceSnapshotStorage, list: WorkspaceSnapshot[]): boolean {
-  try {
-    storage.setItem(WORKSPACE_SNAPSHOTS_KEY, JSON.stringify(list))
-    return true
-  } catch {
-    return false
-  }
+  return writeRaw(WORKSPACE_SNAPSHOTS_KEY, JSON.stringify(list), storage)
 }
 
 /** 全部快照（按时间倒序）；损坏的条目直接跳过，不阻断列表 */
@@ -349,12 +333,7 @@ export interface WorkspaceWorkbenchIO {
 export function browserWorkspaceWorkbenchIO(storage: WorkspaceSnapshotStorage): WorkspaceWorkbenchIO {
   return {
     readCurrentState(): WorkspaceState | null {
-      let raw: string | null = null
-      try {
-        raw = storage.getItem(STORAGE_KEY)
-      } catch {
-        return null
-      }
+      const raw = readRaw(STORAGE_KEY, storage)
       if (!raw) return null
       try {
         const parsed: unknown = JSON.parse(raw)
@@ -364,11 +343,7 @@ export function browserWorkspaceWorkbenchIO(storage: WorkspaceSnapshotStorage): 
       }
     },
     applyState(state: WorkspaceState): boolean {
-      try {
-        storage.setItem(STORAGE_KEY, JSON.stringify(state))
-      } catch {
-        return false
-      }
+      if (!writeRaw(STORAGE_KEY, JSON.stringify(state), storage)) return false
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('navhub_workbench_updated'))
       }

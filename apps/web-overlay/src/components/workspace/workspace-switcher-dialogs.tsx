@@ -26,18 +26,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
-import {
-  addWorkspaceMember,
-  createWorkspace,
-  deleteWorkspace,
-  fetchWorkspaceMembers,
-  removeWorkspaceMember,
-  updateWorkspace,
-  type HubWorkspace,
-  type HubWorkspaceMember,
-  type HubWorkspaceRole,
-  type HubWorkspaceType,
-} from '@/lib/navhub-api'
+import { addWorkspaceMember, createWorkspace, deleteWorkspace, fetchWorkspaceMembers, removeWorkspaceMember, updateWorkspace, type HubWorkspace, type HubWorkspaceMember, type HubWorkspaceRole, type HubWorkspaceType } from '@/lib/navhub-api/workspaces'
 import {
   WORKSPACE_VIEW_FILTER_OPTIONS,
   isPresetWorkspaceId,

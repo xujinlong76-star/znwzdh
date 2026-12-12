@@ -17,6 +17,8 @@ import { probeClientSession } from '@/lib/client-session'
 import { clearIdentity, getAnonId, getIdentity, setIdentity } from '@/lib/identity'
 import { USER_ID_STORAGE_KEY } from '@/lib/identity-keys'
 import { canonicalUserId } from '@/lib/me-identity'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 // 会话同步器：登录后同步会话身份，只广播一次「会话同步完成」
 export function SessionSync() {
@@ -64,7 +66,7 @@ export function SessionSync() {
         let identity = expected
         let storedUserId: string | null = null
         try {
-          storedUserId = window.localStorage.getItem(USER_ID_STORAGE_KEY)
+          storedUserId = readRaw(USER_ID_STORAGE_KEY)
         } catch {
           storedUserId = null
         }
@@ -83,7 +85,7 @@ export function SessionSync() {
         if (!anon) return
         const flag = `navhub.merge.${identity}.${anon}`
         try {
-          if (window.localStorage.getItem(flag)) return
+          if (readRaw(flag)) return
         } catch {
           return
         }
@@ -96,7 +98,7 @@ export function SessionSync() {
         })
         if (!cancelled && merge.ok) {
           try {
-            window.localStorage.setItem(flag, '1')
+            writeRaw(flag, '1')
           } catch {
             // 存储不可用：下次仍会重试，合并本身幂等
           }

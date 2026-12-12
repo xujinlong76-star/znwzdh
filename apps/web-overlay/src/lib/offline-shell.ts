@@ -26,6 +26,8 @@ import {
 } from './offline-video-cache'
 import { getPlaybackHistory, type PlaybackHistoryItem } from './video-playback-storage'
 import type { NavigationSubItem } from '@/types/navigation'
+import { getBrowserStorage, readRaw } from '@/lib/browser-storage'
+
 
 /** Service Worker 离线壳的缓存名，与 public/sw.js 的 CACHE 保持一致 */
 export const OFFLINE_SHELL_CACHE = 'navhub-v6'
@@ -111,11 +113,9 @@ export function sortResumeByRecency(
   return [...list].sort((a, b) => b.lastWatchedAt - a.lastWatchedAt).slice(0, Math.max(1, limit))
 }
 
-// 取收藏存储：优先 window.localStorage，缺失时用 globalThis 上的 localStorage
+// 取收藏存储：经统一持久化层探测（getBrowserStorage 已含 window/globalThis 两路）
 function getFavoritesStorage(): Pick<Storage, 'getItem'> | null {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
-  const g = globalThis as unknown as { localStorage?: Pick<Storage, 'getItem'> }
-  return g.localStorage ?? null
+  return getBrowserStorage()
 }
 
 /**
@@ -128,7 +128,7 @@ export function readLocalFavorites(): OfflineSnapshotFavorites {
   if (!storage) return { items: [], corrupt: false }
   let raw: string | null
   try {
-    raw = storage.getItem(FAVORITES_STORAGE_KEY)
+    raw = readRaw(FAVORITES_STORAGE_KEY, storage)
   } catch {
     return { items: [], corrupt: true }
   }

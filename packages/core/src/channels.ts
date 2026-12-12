@@ -15,16 +15,19 @@
  * （SearchEngine 的一个 channel* 方法），本模块不假装能消除那部分成本。
  */
 
-export const BUILTIN_CHANNELS = ["exact", "fts", "pinyin", "semantic", "personal"] as const;
+export const BUILTIN_CHANNELS = ["exact", "fts", "pinyin", "semantic", "personal", "ctr"] as const;
 export type BuiltinChannel = (typeof BUILTIN_CHANNELS)[number];
 
-/** 内置信号默认权重（四路召回 0.9~1.4，personal rerank 0.3——见 fusion.ts） */
+/** 内置信号默认权重（四路召回 0.9~1.4，personal rerank 0.3，ctr 先验 0.5——见 fusion.ts） */
 export const BUILTIN_CHANNEL_WEIGHTS: Record<BuiltinChannel, number> = {
   exact: 1.4,
   fts: 1.0,
   pinyin: 0.9,
   semantic: 1.15,
   personal: 0.3,
+  // CTR 先验上限 0.5：只重排已召回站，顶格贡献 0.5/61≈0.0082，
+  // 不足以把弱相关站顶过强相关站（exact 顶格 1.4/61≈0.023）
+  ctr: 0.5,
 };
 
 const registry = new Set<string>(BUILTIN_CHANNELS);

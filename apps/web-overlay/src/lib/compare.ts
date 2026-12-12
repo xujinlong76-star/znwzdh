@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 跨站对照：纯逻辑（Batch 4 Phase 1 第 2 项）。
  *
@@ -369,7 +370,7 @@ export interface CompareNotesStore {
 // 取默认的对照笔记存储（浏览器 localStorage）：取不到或异常时返回 null
 function defaultCompareNotesStore(): CompareNotesStore | null {
   try {
-    const store = (globalThis as { localStorage?: CompareNotesStore }).localStorage
+    const store = getBrowserStorage()
     return store ?? null
   } catch {
     return null
@@ -395,7 +396,7 @@ export function readCompareNotes(store?: CompareNotesStore | null): SavedCompare
   const storage = store ?? defaultCompareNotesStore()
   if (!storage) return []
   try {
-    const raw = storage.getItem(COMPARE_NOTES_KEY)
+    const raw = readRaw(COMPARE_NOTES_KEY, storage)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -434,7 +435,7 @@ export function saveCompareNote(
   }
   const notes = [note, ...readCompareNotes(storage)]
   try {
-    storage.setItem(COMPARE_NOTES_KEY, JSON.stringify(notes))
+    writeRawOrThrow(COMPARE_NOTES_KEY, JSON.stringify(notes), storage)
   } catch {
     return { ok: false, error: '本机存储写不进去，结论没有保存。' }
   }
@@ -450,7 +451,7 @@ export function deleteCompareNote(
   if (!storage) return []
   const notes = readCompareNotes(storage).filter((note) => note.id !== id)
   try {
-    storage.setItem(COMPARE_NOTES_KEY, JSON.stringify(notes))
+    writeRawOrThrow(COMPARE_NOTES_KEY, JSON.stringify(notes), storage)
   } catch {
     return readCompareNotes(storage)
   }
@@ -478,7 +479,7 @@ export function readRobotsDisallowedSiteIds(store?: CompareNotesStore | null): s
   const storage = store ?? defaultCompareNotesStore()
   if (!storage) return []
   try {
-    const raw = storage.getItem(COMPARE_VERIFY_ROBOTS_KEY)
+    const raw = readRaw(COMPARE_VERIFY_ROBOTS_KEY, storage)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -505,7 +506,7 @@ export function rememberRobotsDisallowedSiteId(
   if (ids.includes(id)) return ids
   const next = [...ids, id]
   try {
-    storage?.setItem(COMPARE_VERIFY_ROBOTS_KEY, JSON.stringify(next))
+    writeRawOrThrow(COMPARE_VERIFY_ROBOTS_KEY, JSON.stringify(next), storage)
   } catch {
     return ids
   }
@@ -538,7 +539,7 @@ export function readPriceRobotsDisallowedSiteIds(store?: CompareNotesStore | nul
   const storage = store ?? defaultCompareNotesStore()
   if (!storage) return []
   try {
-    const raw = storage.getItem(COMPARE_PRICE_ROBOTS_KEY)
+    const raw = readRaw(COMPARE_PRICE_ROBOTS_KEY, storage)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -565,7 +566,7 @@ export function rememberPriceRobotsDisallowedSiteId(
   if (ids.includes(id)) return ids
   const next = [...ids, id]
   try {
-    storage?.setItem(COMPARE_PRICE_ROBOTS_KEY, JSON.stringify(next))
+    writeRawOrThrow(COMPARE_PRICE_ROBOTS_KEY, JSON.stringify(next), storage)
   } catch {
     return ids
   }
@@ -724,7 +725,7 @@ export function readCompareSelection(store?: CompareNotesStore | null): CompareS
   const storage = store ?? defaultCompareNotesStore()
   if (!storage) return []
   try {
-    const raw = storage.getItem(COMPARE_SELECTION_KEY)
+    const raw = readRaw(COMPARE_SELECTION_KEY, storage)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -763,7 +764,7 @@ export function toggleCompareSelection(
   const storage = store ?? defaultCompareNotesStore()
   const persist = (selection: CompareSelectionEntry[]) => {
     try {
-      storage?.setItem(COMPARE_SELECTION_KEY, JSON.stringify(selection))
+      writeRaw(COMPARE_SELECTION_KEY, JSON.stringify(selection), storage)
     } catch {
       // 存储不可用：选择只活在本次返回里，调用方按返回渲染，不假报持久化成功
     }
@@ -794,7 +795,7 @@ export function isInCompareSelection(siteId: string, store?: CompareNotesStore |
 export function clearCompareSelection(store?: CompareNotesStore | null): CompareSelectionEntry[] {
   const storage = store ?? defaultCompareNotesStore()
   try {
-    storage?.removeItem(COMPARE_SELECTION_KEY)
+    removeRaw(COMPARE_SELECTION_KEY, storage)
   } catch {
     // 删不掉也不抛错：返回当前读到的选择，调用方据实渲染
     return readCompareSelection(storage)

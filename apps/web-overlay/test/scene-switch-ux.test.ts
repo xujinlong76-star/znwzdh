@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 场景切换 — 交互测试（node 环境无 jsdom，按仓库惯例测纯匹配层、
  * toast 文案与源码接线守卫；组件挂载行为不在此测）。
@@ -42,7 +43,7 @@ describe('⌘K 场景匹配', () => {
   })
 
   it('search-palette 接线：场景分组参与键盘导航、回车走 handleSceneAction', () => {
-    const palette = src('../src/components/search-palette.tsx')
+    const palette = (src('../src/components/search-palette.tsx') + src('../src/hooks/use-search-palette-controller.ts') + src('../src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('matchScenePaletteActions')
     expect(palette).toContain('matchedSceneActions')
     expect(palette).toContain("sceneIds: matchedSceneActions.map((s) => `scene-${s.key}`)")

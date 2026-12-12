@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";import { onStorageChange, readRaw, writeRaw } from './browser-storage'
+
 export const ALGORITHM_HUD_STORAGE_KEY = "navhub.algorithm-hud.v1";
 export const ALGORITHM_HUD_CHANGE_EVENT = "navhub.algorithm-hud.v1:change";
 export const ALGORITHM_HUD_CHANNEL_LABELS: Record<string, string> = {
@@ -7,6 +8,7 @@ export const ALGORITHM_HUD_CHANNEL_LABELS: Record<string, string> = {
   pinyin: "拼音",
   semantic: "语义",
   personal: "个性化",
+  ctr: "点击偏好",
 };
 
 export type AlgorithmHudContributions = Record<
@@ -43,7 +45,7 @@ export function readAlgorithmHudEnabled(): boolean {
   try {
     if (typeof window === "undefined") return false;
     return parseAlgorithmHudStoredValue(
-      window.localStorage.getItem(ALGORITHM_HUD_STORAGE_KEY),
+      readRaw(ALGORITHM_HUD_STORAGE_KEY),
     );
   } catch {
     return false;
@@ -57,7 +59,7 @@ export function readAlgorithmHudEnabled(): boolean {
 export function writeAlgorithmHudEnabled(enabled: boolean): void {
   try {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(
+    writeRaw(
       ALGORITHM_HUD_STORAGE_KEY,
       JSON.stringify({ enabled }),
     );
@@ -126,10 +128,10 @@ export function useAlgorithmHud(): {
     setMounted(true);
     // 从 localStorage 重读开关状态并同步到组件（跨标签页与外部写入时保持一致）
     const sync = () => setEnabled(readAlgorithmHudEnabled());
-    window.addEventListener("storage", sync);
+    const offStorageChange = onStorageChange(sync)
     window.addEventListener(ALGORITHM_HUD_CHANGE_EVENT, sync);
     return () => {
-      window.removeEventListener("storage", sync);
+      offStorageChange()
       window.removeEventListener(ALGORITHM_HUD_CHANGE_EVENT, sync);
     };
   }, []);

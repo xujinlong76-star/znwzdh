@@ -28,13 +28,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
-import {
-  createSiteFromReview,
-  enrichSitePreview,
-  fetchCategories,
-  type HubCategoryLite,
-  type HubEnrichPreview,
-} from '@/lib/navhub-api'
+import { createSiteFromReview, enrichSitePreview, type HubEnrichPreview } from '@/lib/navhub-api/ai';
+import { fetchCategories, type HubCategoryLite } from '@/lib/navhub-api/catalog';
 import {
   ENRICH_REVIEW_FIELDS,
   SOURCE_BADGE,

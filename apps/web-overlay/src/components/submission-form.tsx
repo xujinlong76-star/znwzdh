@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { safeHref } from '@/lib/safe-url'
 import { getAnonId, getIdentity } from '@/lib/identity'
-import { anonHeaders } from '@/lib/navhub-api'
+import { anonHeaders } from '@/lib/navhub-api/core';
 import { Button } from "@/registry/new-york/ui/button"
 import { Input } from "@/registry/new-york/ui/input"
 import { Textarea } from "@/registry/new-york/ui/textarea"

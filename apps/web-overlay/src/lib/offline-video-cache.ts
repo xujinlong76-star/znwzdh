@@ -1,4 +1,6 @@
 import type { NavigationSubItem } from '@/types/navigation'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 export interface OfflineCacheStats {
   count: number
@@ -24,11 +26,11 @@ function getIndexedDB(): IDBFactory | null {
 
 // 取当前环境的 localStorage：优先 window，缺失时用 globalThis 上的
 function getLocalStorage(): Storage | null {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage
+  if (typeof window !== 'undefined' && getBrowserStorage()) {
+    return getBrowserStorage()
   }
-  if (typeof globalThis !== 'undefined' && (globalThis as any).localStorage) {
-    return (globalThis as any).localStorage
+  if (typeof globalThis !== 'undefined' && getBrowserStorage()) {
+    return getBrowserStorage()
   }
   return null
 }
@@ -64,7 +66,7 @@ function lsSave(item: NavigationSubItem): void {
   const ls = getLocalStorage()
   if (!ls) return
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     const list: NavigationSubItem[] = raw ? JSON.parse(raw) : []
     const idx = list.findIndex(v => v.id === item.id)
     if (idx >= 0) {
@@ -72,8 +74,8 @@ function lsSave(item: NavigationSubItem): void {
     } else {
       list.push(item)
     }
-    ls.setItem(LS_FALLBACK_KEY, JSON.stringify(list))
-    ls.setItem(`${LS_FALLBACK_KEY}_time`, new Date().toISOString())
+    writeRaw(LS_FALLBACK_KEY, JSON.stringify(list), ls)
+    writeRaw(`${LS_FALLBACK_KEY}_time`, new Date().toISOString(), ls)
   } catch {
     // Quota exceeded or error
   }
@@ -85,7 +87,7 @@ function lsGet(id: string): NavigationSubItem | null {
   const ls = getLocalStorage()
   if (!ls) return null
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     if (!raw) return null
     const list: NavigationSubItem[] = JSON.parse(raw)
     const found = list.find(v => v.id === id)
@@ -100,7 +102,7 @@ function lsList(): NavigationSubItem[] {
   const ls = getLocalStorage()
   if (!ls) return Array.from(memoryStore.values())
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     if (!raw) return Array.from(memoryStore.values())
     const list: NavigationSubItem[] = JSON.parse(raw)
     return list
@@ -115,11 +117,11 @@ function lsRemove(id: string): void {
   const ls = getLocalStorage()
   if (!ls) return
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     if (!raw) return
     const list: NavigationSubItem[] = JSON.parse(raw)
     const filtered = list.filter(v => v.id !== id)
-    ls.setItem(LS_FALLBACK_KEY, JSON.stringify(filtered))
+    writeRaw(LS_FALLBACK_KEY, JSON.stringify(filtered), ls)
   } catch {
     // Ignore
   }
@@ -131,8 +133,8 @@ function lsClear(): void {
   const ls = getLocalStorage()
   if (!ls) return
   try {
-    ls.removeItem(LS_FALLBACK_KEY)
-    ls.removeItem(`${LS_FALLBACK_KEY}_time`)
+    removeRaw(LS_FALLBACK_KEY, ls)
+    removeRaw(`${LS_FALLBACK_KEY}_time`, ls)
   } catch {
     // Ignore
   }
@@ -348,7 +350,7 @@ export async function getOfflineCacheStats(): Promise<OfflineCacheStats> {
   if (!idb) {
     const list = lsList()
     const ls = getLocalStorage()
-    const lastSyncedAt = ls ? ls.getItem(`${LS_FALLBACK_KEY}_time`) : memoryLastSynced
+    const lastSyncedAt = ls ? readRaw(`${LS_FALLBACK_KEY}_time`, ls) : memoryLastSynced
     return {
       count: list.length,
       lastSyncedAt,

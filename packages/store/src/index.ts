@@ -1,4 +1,5 @@
 export * from "./schema.ts";
+export * from "./plugin-taps-table.ts";
 export * from "./driver.ts";
 export * from "./migrate.ts";
 export * from "./migrations/schema-migrations.ts";
@@ -14,6 +15,7 @@ export * from "./repository.ts";
 // ADR-0012 P2 段二：读单数 user 表的 additive 仓储类型（接线时才消费）
 export type { BetterAuthUser } from "./repository/users.ts";
 export { pluginOwnerKey, normalizePluginReviewSort, type PluginReviewSort } from "./repository/plugins.ts";
+export { normalizeTapUrl, type PluginTapRecord, type PluginTapMigrationResult } from "./repository/plugin-taps.ts";
 export * from "./repository/videos.ts";
 export * from "./repository/vault.ts";
 export { computeTagLongTailStats, type TagLongTailStats } from "./repository/taxonomy-governance.ts";
@@ -21,6 +23,9 @@ export type { HealingProposal, HealingProposalKind, HealingProposalStatus } from
 // 采集审核运营面：候选队列与双人金标标注的仓储函数（历史实现回归后重新导出）
 export * from "./repository/discovery-candidates.ts";
 export * from "./repository/crawl-ai-moderation.ts";
+// 采集执行器（P1-2 线A）：URL 级任务队列与采集源到期扫描/回写
+export * from "./repository/crawl-tasks.ts";
+export * from "./repository/crawl-sources.ts";
 
 // 数据治理（events / audit_logs 的保留与聚合）：被 apps/api 的 data_retention
 // 任务复用，与 scripts/data-retention.mjs 共用同一份实现（方言无关）
@@ -37,6 +42,7 @@ export {
 } from "./migrations/news-items.ts";
 export * from "./rollup.ts";
 export * from "./data-inventory.ts";
+export * from "./backup-inventory.ts";
 // W355 快讯管道接线：W353 的仓储函数（A pending / C derived approved）导出给 apps/api
 export {
   insertNewsItem, insertDerivedNewsItem, insertDerivedNewsBatch, listNewsItems, getNewsItem, reviewNewsItem,
@@ -53,3 +59,5 @@ export type { NavVersionProbe } from "./repository/nav-version.ts";
 // 收藏写路径的归属越界信号（BOLA）：apps/api 的 POST /api/favorites 需要 instanceof 它
 // 才能把「别人的文件夹」映射成 400，而不是笼统的 500。
 export { FavoriteFolderNotOwnedError } from "./repository/favorites.ts";
+// §6.3 可观测性：写闸门等待观测的对外入口（apps/api 的 /api/metrics 渲染用）
+export { dbWriteGateSnapshot, WRITE_GATE_WAIT_BUCKETS_S, type WriteGateWaitSnapshot } from "./db-access.ts";

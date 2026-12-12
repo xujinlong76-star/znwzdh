@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { fnv1aHash, getDeterministicGradient } from '../src/components/site-favicon'
+import { extractFaviconMonogram, faviconDisplayTitle, fnv1aHash, getDeterministicGradient } from '../src/components/site-favicon'
 
 /**
  * 图标渐变角度回归（2026-10-23）。
@@ -72,5 +72,20 @@ describe('getDeterministicGradient', () => {
     for (const seed of ['通义千问', 'navhub', 'https://github.com']) {
       expect(getDeterministicGradient(seed)).toEqual(getDeterministicGradient(seed))
     }
+  })
+})
+
+describe('faviconDisplayTitle / monogram：title 误传 URL 不再出「H」占位', () => {
+  it('合集封面 title=url 时用 hostname 首段', () => {
+    expect(faviconDisplayTitle('https://runwayml.com/', 'https://runwayml.com/')).toBe('runwayml')
+    expect(extractFaviconMonogram('https://runwayml.com/')).toBe('R')
+    expect(extractFaviconMonogram('https://www.pika.art/')).toBe('P')
+  })
+  it('正常站名原样保留，首字提取不变', () => {
+    expect(faviconDisplayTitle('360智脑', 'https://ai.360.com/')).toBe('360智脑')
+    expect(extractFaviconMonogram('可灵 AI')).toBe('可')
+  })
+  it('title 为空时退回 url hostname', () => {
+    expect(faviconDisplayTitle('', 'https://klingai.com/')).toBe('klingai')
   })
 })

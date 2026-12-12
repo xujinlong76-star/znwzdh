@@ -22,7 +22,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Badge } from "@/registry/new-york/ui/badge"
 import { describeDegrade } from '@/lib/degrade'
 import { formatDuration } from '@/lib/video-format'
-import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
+import { lookupVideoPlatform } from '@/lib/video-platform-registry'
 import { safeHref } from '@/lib/safe-url'
 import {
     ArrowLeft,

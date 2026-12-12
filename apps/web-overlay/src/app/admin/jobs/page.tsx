@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Activity,
   AlertTriangle,
@@ -233,6 +234,7 @@ const STATUS_MAP: Record<
  * 数据来自 /api/hub/jobs，状态更新经 /api/hub/jobs/stream SSE 推送。
  */
 export default function AdminJobsPage() {
+  const router = useRouter()
   const { toast } = useToast()
   const [jobs, setJobs] = useState<Job[]>([])
   const [loading, setLoading] = useState(true)
@@ -392,7 +394,7 @@ export default function AdminJobsPage() {
     // stagingPath 会被 payload 契约挡在 400，且没有正规 staging 计划可恢复。
     // 唯一合法入口是冷备恢复三步向导（预演 → 勾选 → /api/backup/restore/async）。
     if (kind === 'backup_restore') {
-      window.location.assign('/admin/data/restore')
+      router.push('/admin/data/restore')
       return
     }
     // admin 门槛的破坏性 kind（后端 jobEnqueueScope 判 admin）裸入队会被

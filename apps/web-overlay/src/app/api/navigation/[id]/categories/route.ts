@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { getFileContentWithStatus } from '@/lib/github'
 import {
   isVersionConflict,
   loadNavigationForWrite,
@@ -8,7 +7,6 @@ import {
   navigationDegradedResponse,
   saveNavigation,
 } from '@/lib/navigation-write'
-import type { NavigationData } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 

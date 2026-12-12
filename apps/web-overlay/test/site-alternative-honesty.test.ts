@@ -162,7 +162,7 @@ describe("界面层：档位说得出、拦得住", () => {
   it("整批实测读数与口径声明随列表渲染，不只在 toast 里一闪而过", () => {
     expect(modal).toContain("实测读数：");
     expect(modal).toContain("{currentProbe.caveat}");
-    expect(modal).toContain("const currentProbe = altProbes[issue.siteId]");
+    expect(modal).toContain("const currentProbe = Object.hasOwn(altProbes, issue.siteId) ? altProbes[issue.siteId] : undefined");
     // 读数只在「本轮实测过」时出现：报告自带的建议替换不能借用别轮结论
     expect(modal).toContain("{currentProbe && (");
     expect(modal.indexOf("const currentProbe")).toBeLessThan(modal.indexOf("{currentProbe && ("));

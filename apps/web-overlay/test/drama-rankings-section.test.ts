@@ -126,7 +126,7 @@ describe("DramaRankingsSection（统一 JSON）", () => {
     expect(html).toContain("共 86 集");
     expect(html).toContain("喜剧");
     // 缺失的数字留空：第二行只写有的数。
-    expect(html).toContain("66收藏");
+    expect(html).toContain("66万收藏");
     expect(html).not.toContain("评分");
   });
 

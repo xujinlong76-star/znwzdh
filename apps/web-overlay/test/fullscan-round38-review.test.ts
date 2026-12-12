@@ -37,8 +37,9 @@ describe("替换历史同源与分页", () => {
   });
   it("历史弹窗分页渲染", () => {
     const d = src("src/app/admin/videos/components/ReplacementHistoryDialog.tsx");
-    expect(d).toContain("history.slice(0, visibleCount)");
-    expect(d).toContain("展开更多");
+    // 已改服务端分页：只渲染当前页，不再客户端 slice 展开
+    expect(d).toContain("/api/videos/history?page=${targetPage}&pageSize=${pageSize}");
+    expect(d).toContain("history.map((record)");
   });
   it("防循环窗口读合并历史而非仅内联 100 条", () => {
     const h = src("src/lib/video-harvester.ts");

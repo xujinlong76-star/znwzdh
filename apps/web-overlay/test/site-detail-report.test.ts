@@ -58,7 +58,7 @@ describe('详情页纠错入口（源码守卫）', () => {
 
   it('KNN 卡片的站内 Link + 独立外链图标链路未被动过', () => {
     // 本条不许破坏第 55 轮的 KNN 链路：站内 Link 与外链图标仍是两条独立元素
-    expect(detailView).toContain('aria-label={`访问 ${s.title} 官网`}')
+    expect(detailView).toContain('ariaLabel={`访问 ${s.title} 官网`}')
   })
 
   it('helper 走同源代理 /api/hub，不走裸 /api 直连', () => {

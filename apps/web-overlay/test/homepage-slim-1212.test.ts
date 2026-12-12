@@ -59,7 +59,21 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     expect(content).toContain('isEditingLayout ? <PluginSpotlightContent')
   })
 
-  it('快讯胶囊：单行可关闭、无过期提示文案、走 48h 熔断', () => {
+  // William 2026-12-12 22:26 令：快讯内容不要在首页出现，改到其它地方显示。
+  // 取代方案 C「搜索框下 1 条胶囊」：首页正文不再挂载胶囊，完整快讯在 /brief，
+  // 入口在顶栏「更多」下拉（今日简报/快讯）与页脚；胶囊组件仅保留在用户主动
+  // 打开的今日中心小窗简报页签内，48h 熔断与无过期文案守卫不降。
+  it('快讯不在首页出现：正文无胶囊挂载，入口在顶栏更多→/brief', () => {
+    const content = src('components/navigation-content.tsx')
+    // BriefStripContent 只剩 import + 今日中心小窗 briefContent 两处，
+    // 首页正文（搜索框下）挂载必须消失
+    expect(content.match(/BriefStripContent/g) ?? []).toHaveLength(2)
+    expect(content).toContain('briefContent={<BriefStripContent />}')
+    const toolbar = src('components/navigation-toolbar.tsx')
+    expect(toolbar).toContain('href="/brief"')
+    expect(toolbar).toContain('今日简报/快讯')
+    const footer = src('components/footer.tsx')
+    expect(footer).toContain('href="/brief"')
     const strip = src('components/home-brief-strip.tsx')
     expect(strip).toContain('isBriefFresh')
     expect(strip).not.toContain('不是今日内容')

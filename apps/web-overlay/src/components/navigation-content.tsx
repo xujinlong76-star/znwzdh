@@ -2191,11 +2191,10 @@ export function NavigationContent({
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
-          {/* 方案 C 首屏黄金三角：搜索 → 最近访问/快拨坞（上方快捷行）→ 精选分类卡片；
-              快讯仅搜索框下 1 条可关闭胶囊，48h 熔断自动隐藏，完整版在 /brief。 */}
-          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
-            <BriefStripContent />
-          ) : null}
+          {/* 方案 C 首屏黄金三角：搜索 → 最近访问/快拨坞（上方快捷行）→ 精选分类卡片。
+              William 2026-12-12 22:26 令：快讯内容不在首页出现——正文不挂简报胶囊，
+              完整快讯在 /brief（顶栏「更多」→今日简报/快讯、页脚均有入口），
+              胶囊仅保留在用户主动打开的今日中心小窗简报页签内。 */}
 
           {/* F3（SPEC §3.1 裁决 A）：降级条挂在内容区顶层——分类流上方、Bento 网格之外，
               两种模式（workbench / 常规）都能看到。不承诺「立即恢复」，只给重试入口。 */}

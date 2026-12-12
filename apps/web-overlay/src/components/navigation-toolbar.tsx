@@ -482,8 +482,8 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       <Link href="/brief" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Newspaper className="h-4 w-4 text-sky-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">每日简报</span>
-                          <span className="truncate text-[11px] text-muted-foreground">全网热点一页读完</span>
+                          <span className="font-medium text-foreground">今日简报/快讯</span>
+                          <span className="truncate text-[11px] text-muted-foreground">快讯与全网热点一页读完</span>
                         </div>
                       </Link>
                     </DropdownMenuItem>

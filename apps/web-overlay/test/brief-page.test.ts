@@ -100,7 +100,7 @@ describe('热榜站内搜入口（升级第 7 条）', () => {
     expect(hotRow).toContain('safeHref(item.url)')
   })
 
-  it('首页快讯胶囊（方案 C）：单行截断、只链 /brief，不再外链/站内搜各源条目', () => {
+  it('简报胶囊（方案 C，William 2026-12-12 22:26 令移出首页正文）：单行截断、只链 /brief，不再外链/站内搜各源条目', () => {
     expect(strip).toContain("import { ArrowRight, Flame, X } from 'lucide-react'")
     expect(strip).toContain('href="/brief"')
     expect(strip).toContain('aria-label="关闭今日简报"')
@@ -137,7 +137,9 @@ describe('首页简报条守卫', () => {
   // U-358：简报条不再经服务端 todaySlots 注入——它只在「今日中心」小窗打开时才需要，
   // 现由 NavigationContent 以 dynamic(ssr:false) 按需加载（见 navigation-content.tsx 的
   // BriefStripContent），首页首屏不再为它付取数与 JS 体积；小窗未打开时正文上方无堆叠。
-  it('首页简报条由导航中心 dynamic(ssr:false) 按需加载，不在首屏上方直接堆叠渲染', () => {
+  // William 2026-12-12 22:26 令：快讯不在首页出现，方案 C 的搜索框下胶囊挂载已移除，
+  // BriefStripContent 在 navigation-content 只剩 import + 小窗 briefContent 两处。
+  it('简报条由导航中心 dynamic(ssr:false) 按需加载，首页正文无胶囊挂载', () => {
     const home = read('src/app/page.tsx')
     expect(home).not.toContain('HomeBriefStrip')
     expect(home).not.toContain('todaySlots')
@@ -148,6 +150,7 @@ describe('首页简报条守卫', () => {
     expect(lazy).toContain("() => import('@/components/home-brief-strip')")
     expect(lazy).toContain('{ ssr: false')
     expect(nav).toContain('briefContent={<BriefStripContent />}')
+    expect(nav.match(/BriefStripContent/g) ?? []).toHaveLength(2)
   })
 })
 

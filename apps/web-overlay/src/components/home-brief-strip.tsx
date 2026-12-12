@@ -10,10 +10,12 @@ import type { HubBrief } from '@/lib/server/brief'
 const DISMISS_KEY = 'navhub:brief-capsule-dismissed'
 
 /**
- * 首页快讯胶囊（方案 C 收缩，2026-12-12）：快讯流移出首屏主体，
- * 完整版在「今日简报」二级页 /brief；首页搜索框下仅保留 1 条可关闭
- * 单行胶囊。48h 新鲜度熔断——简报超 48h 未更新自动隐藏，
- * 首屏绝不挂「过期内容」类提示。取不到/全空同样不渲染，不编假简报。
+ * 简报胶囊（方案 C 收缩，2026-12-12；William 22:26 令再收紧）：
+ * 快讯内容不在首页出现——首页正文已移除本胶囊挂载，完整版在
+ * 「今日简报」二级页 /brief（顶栏「更多」→今日简报/快讯可达）；
+ * 本组件仅保留在用户主动打开的今日中心小窗简报页签内，单行可关闭。
+ * 48h 新鲜度熔断——简报超 48h 未更新自动隐藏，绝不挂「过期内容」
+ * 类提示。取不到/全空同样不渲染，不编假简报。
  */
 export function HomeBriefStrip() {
   const [brief, setBrief] = useState<HubBrief | null>(null)

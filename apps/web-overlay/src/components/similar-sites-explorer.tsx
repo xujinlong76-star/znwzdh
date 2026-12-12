@@ -361,7 +361,7 @@ export function SimilarSitesExplorer({
 
   useEffect(() => {
     if (mode !== 'embedded' || !siteId) return
-    let cancelled = false
+    const ctrl = new AbortController()
     setInternalLoading(true)
     setResultTab('alternatives')
     setScope('all')
@@ -383,14 +383,14 @@ export function SimilarSitesExplorer({
     setVsIds([])
     setVsOpen(false)
 
-    void fetchSiteSimilarInsights(siteId, { limit: 48 }).then((data) => {
-      if (cancelled) return
+    void fetchSiteSimilarInsights(siteId, { limit: 48 }, undefined, ctrl.signal).then((data) => {
+      if (ctrl.signal.aborted) return
       setFetchedReport(data)
       setInternalLoading(false)
     })
 
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [mode, siteId])
 

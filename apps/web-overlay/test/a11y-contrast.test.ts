@@ -23,6 +23,21 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
+// Wave 3 §6.3 拆分：健康面板已拆为 plugin-url-health/ 多模块，色值守卫改读拆分后文件并集（断言强度不变）
+const HEALTH_PANEL_FILES = [
+  'src/components/plugins/plugin-url-health-panel.tsx',
+  'src/components/plugins/plugin-url-health/types.ts',
+  'src/components/plugins/plugin-url-health/pack-row-parts.tsx',
+  'src/components/plugins/plugin-url-health/pack-deep-panel.tsx',
+  'src/components/plugins/plugin-url-health/pack-tab-lists.tsx',
+  'src/components/plugins/plugin-url-health/pack-ai-heal.tsx',
+  'src/components/plugins/plugin-url-health/pack-row-item.tsx',
+  'src/components/plugins/plugin-url-health/panel-toolbar.tsx',
+]
+function healthPanelUnion(): string {
+  return HEALTH_PANEL_FILES.map((f) => overlayFile(f)).join('\n')
+}
+
 describe('浅色模式对比度', () => {
   it('看板计数不再叠 opacity，避免 12px muted 文本跌破 AA', () => {
     const canvas = overlayFile('src/components/modular/modular-canvas.tsx')
@@ -351,14 +366,21 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   const auditModal = overlayFile('src/components/ai/site-health-audit-modal.tsx')
   const widget = overlayFile('src/components/modular/modules/declarative-widget.tsx')
   const categorySection = overlayFile('src/components/navigation-category-section.tsx')
-  const healthPanel = overlayFile('src/components/plugins/plugin-url-health-panel.tsx')
+  const healthPanel = healthPanelUnion()
   const studioHealth = overlayFile('src/components/plugins/studio-health-panel.tsx')
   const studioJson = overlayFile('src/components/plugins/studio-json-panel.tsx')
   const spotlight = (overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')) + overlayFile('src/components/search/spotlight-results.tsx')
   const detailPanels = overlayFile('src/app/marketplace/[slug]/detail-tab-panels.tsx')
   const publishSteps = overlayFile('src/app/marketplace/publish/publish-intro-steps.tsx')
   const offlinePage = overlayFile('src/app/offline/page.tsx')
-  const importer = overlayFile('src/components/bookmark-importer.tsx')
+  // #487 后导入器拆为 bookmark-importer-*.tsx 多模块，守卫改读拆分后文件并集（断言强度不变）
+  const importer = [
+    'src/components/bookmark-importer.tsx',
+    'src/components/bookmark-importer-input.tsx',
+    'src/components/bookmark-importer-lock.tsx',
+    'src/components/bookmark-importer-mode.tsx',
+    'src/components/bookmark-importer-summary.tsx',
+  ].map((f) => overlayFile(f)).join('\n')
   // #487（a508c5dd）把导入器拆成 6 文件：状态样式表迁入 bookmark-importer-meta.ts，
   // S8 的 sky-700 锚点随之迁移；断言本身不动，只换锚点文件。
   const importerMeta = overlayFile('src/components/bookmark-importer-meta.ts')
@@ -438,6 +460,7 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
     expect(publishSteps).not.toContain('text-sky-600')
     expect(offlinePage).toContain('bg-sky-500/5 text-xs text-sky-700 dark:text-sky-400')
     expect(offlinePage).not.toContain('text-sky-600')
+    expect(importer).toContain('bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-400')
     expect(importerMeta).toContain("className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25'")
     expect(importerMeta).not.toContain('text-sky-600')
     expect(importer).not.toContain('text-sky-600')
@@ -509,7 +532,7 @@ describe('rose/sky 第二档 21 处：管理后台/纯图标/大字 -600→-700 
   const navCard = overlayFile('src/components/navigation-card.tsx')
   const watchlistPage2 = overlayFile('src/app/me/watchlist/page.tsx')
   const spotlight2 = (overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')) + overlayFile('src/components/search/spotlight-results.tsx')
-  const healthPanel2 = overlayFile('src/components/plugins/plugin-url-health-panel.tsx')
+  const healthPanel2 = healthPanelUnion()
 
   it('管理后台小字 11 处：R5/R6/R8/R9/R10/R11/R15/R16/R17/S2/S3，浅色 -700 配 dark:-400', () => {
     expect(dashboard).toContain('inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium')

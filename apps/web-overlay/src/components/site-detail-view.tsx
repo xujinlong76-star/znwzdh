@@ -15,7 +15,7 @@
  * 4. 向量相似推荐：基于嵌入向量 KNN 的相关站点发现
  */
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Container } from '@/components/ui/container'
@@ -295,38 +295,41 @@ export function SiteDetailView({
   const [, setLoadingVideos] = useState(true)
 
   useEffect(() => {
-    let cancelled = false
     if (!site?.title) return
+    const ctrl = new AbortController()
     const q = site.title.trim()
-    fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`)
+    fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`, { signal: ctrl.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         if (data && Array.isArray(data.videos)) {
           setRelatedVideos(data.videos)
         }
         setLoadingVideos(false)
       })
       .catch(() => {
-        if (!cancelled) setLoadingVideos(false)
+        if (!ctrl.signal.aborted) setLoadingVideos(false)
       })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [site?.title])
 
   const [livePing, setLivePing] = useState<PingResult | null>(null)
   const [pinging, setPinging] = useState(false)
+  const pingCtrlRef = useRef<AbortController | null>(null)
+
+  // 切站/卸载时取消在途测速，避免旧站延迟结果写进新站页面
+  useEffect(() => () => pingCtrlRef.current?.abort(), [id])
 
   // 测站点实时延迟：进行中重复点击忽略
   const handleLivePing = async () => {
     if (!site?.url || pinging) return
+    const ctrl = (pingCtrlRef.current = new AbortController())
     setPinging(true)
     try {
-      const res = await probeSiteLatency(site.url)
-      setLivePing(res)
+      const res = await probeSiteLatency(site.url, 4500, ctrl.signal)
+      if (!ctrl.signal.aborted) setLivePing(res)
     } finally {
-      setPinging(false)
+      if (!ctrl.signal.aborted) setPinging(false)
     }
   }
 
@@ -342,80 +345,70 @@ export function SiteDetailView({
   useEffect(() => {
     if (!id) return
     if (initialSite && reloadToken === 0) return
-    let cancelled = false
+    const ctrl = new AbortController()
     let failed = false
     setLoading(true)
     setNotFound(false)
     setNotice(null)
     void fetchSite(id, (error) => {
       failed = true
-      if (!cancelled) setNotice(describeDegrade(error, '站点数据'))
-    }).then((s) => {
-      if (cancelled) return
+      if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '站点数据'))
+    }, ctrl.signal).then((s) => {
+      if (ctrl.signal.aborted) return
       setSite(s)
       if (!s && !failed) setNotFound(true)
       setLoading(false)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, reloadToken, initialSite])
 
   // 加载 KNN 相似站点
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
+    const ctrl = new AbortController()
     void fetchSimilar(id, 6, (error) => {
-      if (!cancelled) setNotice(describeDegrade(error, '相似推荐'))
-    }).then((s) => {
-      if (!cancelled) setSimilar(s)
+      if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '相似推荐'))
+    }, ctrl.signal).then((s) => {
+      if (!ctrl.signal.aborted) setSimilar(s)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载共享标签相似站点（对照候选；服务端 /similar，与服务端相关区同源，不用 KNN 版）
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
+    const ctrl = new AbortController()
     void fetchSimilarByTags(id, 6, (error) => {
-      if (!cancelled) setNotice(describeDegrade(error, '相似推荐'))
-    }).then((s) => {
-      if (!cancelled) setSimilarByTags(s)
+      if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '相似推荐'))
+    }, ctrl.signal).then((s) => {
+      if (!ctrl.signal.aborted) setSimilarByTags(s)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载强类型实体关系网络 (Alternative / Complementary / Upstream 等)
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
+    const ctrl = new AbortController()
     let failed = false
     void fetchSiteRelations(id, () => {
       failed = true
-    }).then((res) => {
-      if (cancelled) return
+    }, ctrl.signal).then((res) => {
+      if (ctrl.signal.aborted) return
       setRelationsDegraded(failed)
       if (res?.all) setRelations(res.all)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载站点健康历史（详情页健康趋势 sparkline）
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
-    void fetchSiteHealthHistory(id, 30).then((checks) => {
-      if (!cancelled) setHealthHistory(checks)
+    const ctrl = new AbortController()
+    void fetchSiteHealthHistory(id, 30, undefined, ctrl.signal).then((checks) => {
+      if (!ctrl.signal.aborted) setHealthHistory(checks)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 死链时的替代推荐回退：站点非 active 时，用 /api/rank/alternatives 补替代
@@ -426,25 +419,21 @@ export function SiteDetailView({
       setAlternativesFallback([])
       return
     }
-    let cancelled = false
-    void fetchSiteAlternatives(id, 6).then((alts) => {
-      if (!cancelled) setAlternativesFallback(alts)
+    const ctrl = new AbortController()
+    void fetchSiteAlternatives(id, 6, undefined, ctrl.signal).then((alts) => {
+      if (!ctrl.signal.aborted) setAlternativesFallback(alts)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载收录该站点的精选专题
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
-    void fetchSiteCollections(id).then((cols) => {
-      if (!cancelled) setCollections(cols ?? [])
+    const ctrl = new AbortController()
+    void fetchSiteCollections(id, undefined, ctrl.signal).then((cols) => {
+      if (!ctrl.signal.aborted) setCollections(cols ?? [])
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   if (loading) {

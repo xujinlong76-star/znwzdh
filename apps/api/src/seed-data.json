@@ -1995,45 +1995,6 @@
       ]
     },
     {
-      "slug": "exam-sprint",
-      "title": "考公考研冲刺",
-      "description": "报名不跑偏，备考有章法：官方入口打头，课程刷题随后",
-      "icon": null,
-      "kind": "topic",
-      "sites": [
-        {
-          "site": "https://yz.chsi.com.cn",
-          "note": "研招网是考研报名、查分与调剂的唯一官方入口",
-          "sort": 0
-        },
-        {
-          "site": "https://www.chsi.com.cn",
-          "note": "学信网查学历、查学籍，报名前先确认资格",
-          "sort": 1
-        },
-        {
-          "site": "https://www.mohrss.gov.cn",
-          "note": "人社部官网发布公务员与事业单位招考政策，最权威",
-          "sort": 2
-        },
-        {
-          "site": "https://www.huatu.com",
-          "note": "华图教育课程与题库齐全，公考备考的老牌选择",
-          "sort": 3
-        },
-        {
-          "site": "https://www.fenbi.com",
-          "note": "粉笔刷题与模考方便，碎片时间也能练",
-          "sort": 4
-        },
-        {
-          "site": "https://www.icourse163.org",
-          "note": "中国大学MOOC公开课免费，补基础课的好地方",
-          "sort": 5
-        }
-      ]
-    },
-    {
       "slug": "ai-video-toolkit",
       "title": "AI 视频创作工具箱",
       "description": "一句话出成片：能直接用的 AI 视频生成平台都在这里",

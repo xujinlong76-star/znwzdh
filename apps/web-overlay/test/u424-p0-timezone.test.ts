@@ -109,7 +109,7 @@ describe('U-424 P0 #16：/me/data 上次导出文案按北京时间出时间（s
       sync: {
         favorites: { lastSuccessAt: checkedAt - 60 * 60_000, lastFailureAt: null, lastErrorCode: null },
         watchlist: { lastSuccessAt: checkedAt - 2 * 60 * 60_000, lastFailureAt: null, lastErrorCode: null },
-        exams: { lastSuccessAt: checkedAt - 2 * 60 * 60_000, lastFailureAt: null, lastErrorCode: null },
+        // exams 同步域已于 2026-12-11 整删（无用功能 #34），DataSafety.sync 不再含该字段
         vault: { exists: true, version: 3, updatedAt: checkedAt - 86_400_000 },
         crdt: { exists: true, updatedAt: checkedAt - 86_400_000 },
         unreadSyncFailures: 0,

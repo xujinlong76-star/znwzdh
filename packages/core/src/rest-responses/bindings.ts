@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { CollectionDeleteResponse, CollectionDetailResponse, CollectionItemMutationResponse, CollectionListResponse, CollectionPayload } from "./collections.ts";
 import { AskStatusResponse, CompareResponse, ComparisonSharePublishResponse, ComparisonShareReadResponse, ComparisonShareUpdateResponse, ComparisonSnapshotCreateResponse, ComparisonSnapshotDiffResponse, ComparisonSnapshotListResponse, FavoriteCreateResponse, FavoriteFolderPayload, FavoriteFolderUpdateResponse, FavoriteRemovalResponse, FavoriteSiteRemovalResponse, FavoriteUpdateResponse, FavoritesListResponse, PriceScrapeResponse, SitePriceDeleteResponse, SitePriceUpsertResponse, SiteVerifyResponse, SiteVerifyStatusResponse } from "./favorites.ts";
-import { MeCustomSiteDeleteResponse, MeCustomSiteItemResponse, MeCustomSitesListResponse, MeCustomSitesReorderResponse, MeDeleteResponse, MeDiagnosticsResponse, MeExamsSyncResponse, MeFavoriteTrashClearResponse, MeFavoriteTrashListResponse, MeFavoriteTrashPurgeResponse, MeFavoriteTrashRestoreBatchResponse, MeFavoriteTrashRestoreResponse, MeFavoritesSyncResponse, MeImportResponse, MeMergeResponse, MeOverviewResponse, MeProfileUpdateResponse, MePruneResponse, MeSafetyResponse, MeSessionCheckResponse, MeSettingsResponse, MeTokenCreateResponse, MeWantedSearchDeleteResponse, MeWantedSearchItemResponse, MeWantedSearchesListResponse, MeWatchlistSyncResponse, OauthUserSyncResponse, ProfileResetResponse, ProfileSignalClearResponse, SearchHistoryBatchDeleteResponse, SearchHistoryRecordResponse, SpeculationRulesResponse, WorkspaceCreateResponse, WorkspaceDeleteResponse, WorkspaceMembersResponse, WorkspaceUpdateResponse } from "./me.ts";
-import { AdminAiPricesResponse, AuthSessionResponse, ImportHealthProbeResponse, ImportVaultSyncGetResponse, ImportVaultSyncResponse, NewsCreateResponse, NewsDetailResponse, NewsListResponse, NewsReviewResponse, SceneGenerateResponse, SceneSubmissionCreateResponse, SceneSubmissionsMineResponse, ScreenshotDueResponse, ScreenshotFailureResponse, ScreenshotStatsResponse, ScreenshotUploadResponse, SiteDecisionBatchResponse, SiteDecisionResponse } from "./misc.ts";
+import { MeCustomSiteDeleteResponse, MeCustomSiteItemResponse, MeCustomSitesListResponse, MeCustomSitesReorderResponse, MeDeleteResponse, MeDiagnosticsResponse, MeFavoriteTrashClearResponse, MeFavoriteTrashListResponse, MeFavoriteTrashPurgeResponse, MeFavoriteTrashRestoreBatchResponse, MeFavoriteTrashRestoreResponse, MeFavoritesSyncResponse, MeImportResponse, MeMergeResponse, MeOverviewResponse, MeProfileUpdateResponse, MePruneResponse, MeSafetyResponse, MeSessionCheckResponse, MeSettingsResponse, MeTokenCreateResponse, MeWantedSearchDeleteResponse, MeWantedSearchItemResponse, MeWantedSearchesListResponse, MeWatchlistSyncResponse, OauthUserSyncResponse, ProfileResetResponse, ProfileSignalClearResponse, SearchHistoryBatchDeleteResponse, SearchHistoryRecordResponse, WorkspaceCreateResponse, WorkspaceDeleteResponse, WorkspaceMembersResponse, WorkspaceUpdateResponse } from "./me.ts";
+import { AdminAiPricesResponse, AuthSessionResponse, ImportHealthProbeResponse, ImportVaultSyncGetResponse, ImportVaultSyncResponse, SceneGenerateResponse, SceneSubmissionCreateResponse, SceneSubmissionsMineResponse, ScreenshotDueResponse, ScreenshotFailureResponse, ScreenshotStatsResponse, ScreenshotUploadResponse, SiteDecisionBatchResponse, SiteDecisionResponse } from "./misc.ts";
 import { CategoryImpactResponse, NotificationDeliveryListResponse, NotificationListResponse, NotificationUnreadCountResponse } from "./notifications.ts";
 import { AdminMaintenanceBackupsResponse, BackupRestoreStageResponse, LinkHealthOverviewResponse, LinkHealthVisibilityResponse, MaintenanceActionResult, MaintenanceStatusResponse, SiteAssetUploadResponse, SiteAuditApplyResponse, SiteAuditScanResponse, StorageAssetListResponse, StorageDeleteResponse, StorageWriteResponse } from "./ops.ts";
 import { AccountRegisterResponse, OkMessageResponse, OkResponse, PluginAuthorProfileResponse, PluginDisableResponse, PluginFeaturedResponse, PluginInstallResponse, PluginInstallTrendResponse, PluginReviewDeleteResponse, PluginReviewHelpfulResponse, PluginRollbackResponse, PluginStarResponse, PluginUninstallResponse } from "./plugin-lifecycle.ts";
@@ -366,7 +366,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   },
   "DELETE /api/me/favorites/trash": { schema: MeFavoriteTrashClearResponse, name: "MeFavoriteTrashClearResponse" },
   "POST /api/me/watchlist/sync": { schema: MeWatchlistSyncResponse, name: "MeWatchlistSyncResponse" },
-  "POST /api/me/exams/sync": { schema: MeExamsSyncResponse, name: "MeExamsSyncResponse" },
   "GET /api/me/custom-sites": { schema: MeCustomSitesListResponse, name: "MeCustomSitesListResponse" },
   "POST /api/me/custom-sites": { schema: MeCustomSiteItemResponse, name: "MeCustomSiteItemResponse" },
   "PATCH /api/me/custom-sites/{id}": { schema: MeCustomSiteItemResponse, name: "MeCustomSiteItemResponse" },
@@ -408,7 +407,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
     schema: WorkspaceMembersResponse,
     name: "WorkspaceMembersResponse",
   },
-  "POST /api/speculation/rules": { schema: SpeculationRulesResponse, name: "SpeculationRulesResponse" },
   /* 账号生命周期（注册/验证/登录/找回/重置） */
   "POST /api/account/register": { schema: AccountRegisterResponse, name: "AccountRegisterResponse", status: "201" },
   "POST /api/account/verify-email": { schema: OkMessageResponse, name: "OkMessageResponse" },
@@ -419,8 +417,4 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
   "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },
   /* 快讯栏目（W355） */
-  "GET /api/news": { schema: NewsListResponse, name: "NewsListResponse" },
-  "GET /api/news/{id}": { schema: NewsDetailResponse, name: "NewsDetailResponse" },
-  "POST /api/news": { schema: NewsCreateResponse, name: "NewsCreateResponse", status: "201" },
-  "POST /api/admin/news/{id}/review": { schema: NewsReviewResponse, name: "NewsReviewResponse" },
 };

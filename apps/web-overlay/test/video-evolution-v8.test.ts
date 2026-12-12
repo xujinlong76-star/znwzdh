@@ -5,15 +5,6 @@ import {
   detectSlideTransitions,
 } from '@/lib/video-slide-detector'
 import {
-  separateHarmonicPercussive,
-  AudioStemMixerController,
-} from '@/lib/video-audio-stem-separator'
-import {
-  createExpect,
-  runLiveCodeTest,
-} from '@/lib/video-live-test-runner'
-import type { OpaqueSession } from '@/lib/video-opaque-sandbox'
-import {
   CURATED_TRENDING_TOPICS,
 } from '@/lib/video-trending-harvester'
 
@@ -54,106 +45,6 @@ describe('Proposal [1]: Presentation Slide Deck & Chapter Boundary Detector', ()
     expect(slides[0]!.title).toContain('课程体系概览')
     expect(slides[1]!.pageNumber).toBe(2)
     expect(slides[1]!.title).toContain('核心原理')
-  })
-})
-
-describe('Proposal [2]: Audio Stem Separator & Multi-track Equalizer', () => {
-  it('deconstructs frequency spectrum into harmonic and percussive components', () => {
-    const spectrum = new Float32Array(512)
-    spectrum.fill(0.1)
-    // Emphasize speech fundamental frequencies
-    spectrum[20] = 0.8
-
-    const { harmonic, percussive, residual } = separateHarmonicPercussive(spectrum)
-    expect(harmonic.length).toBe(512)
-    expect(percussive.length).toBe(512)
-    expect(residual.length).toBe(512)
-
-    expect(harmonic[20]).toBeGreaterThan(percussive[20]!)
-  })
-
-  it('routes independent fader gains, mute, and solo controls', () => {
-    const mixer = new AudioStemMixerController({
-      voiceGain: 1.0,
-      musicGain: 0.5,
-      percussionGain: 0.2,
-    })
-
-    const raw = new Float32Array(256).fill(0.5)
-    let processed = mixer.processStems(raw)
-    expect(processed.meters.voiceDb).toBeGreaterThan(processed.meters.musicDb)
-
-    // Test Voice Mute
-    mixer.toggleMute('voice')
-    processed = mixer.processStems(raw)
-    expect(processed.voiceOutput[10]).toBe(0)
-
-    // Test Solo Music
-    mixer.setSolo('music')
-    processed = mixer.processStems(raw)
-    expect(processed.musicOutput[10]).toBeGreaterThan(0)
-    expect(processed.percussionOutput[10]).toBe(0)
-  })
-})
-
-describe('Proposal [5]: Timeline-Driven Live Unit Test Runner', () => {
-  it('verifies matcher assertions', () => {
-    const expectFn = createExpect
-    expectFn(10).toBe(10)
-    expectFn({ a: 1 }).toEqual({ a: 1 })
-    expectFn(20).toBeGreaterThan(15)
-    expectFn('TypeScript').toContain('Script')
-    expectFn([1, 2, 3]).toContain(2)
-    expectFn(() => { throw new Error('Boom') }).toThrow()
-  })
-
-  it('executes user code against test cases with isolated logging', async () => {
-    const userCode = `
-      function add(a, b) { return a + b; }
-      exports.add = add;
-      console.log("Add function ready");
-    `
-
-    // 被测代码搬进不透明源沙盒之后，用例是**数据**（exportName / args / assertion）而不是闭包。
-    // node 里没有 DOM，真沙盒只会给 unavailable（那正是「不许降级回同源」要的读数），
-    // 所以这里用 stub 会话顶上，测的是跑通之后的判定与日志归集。
-    const stub: OpaqueSession = {
-      logs: [{ level: 'log', text: 'Add function ready', timestamp: 1 }],
-      load: async () => ({ ok: true, logs: [], hasValue: false, durationMs: 1 }),
-      invoke: async (_name, args) => ({
-        ok: true,
-        logs: [],
-        hasValue: true,
-        value: Number((args as any)?.[0] ?? 0) + Number((args as any)?.[1] ?? 0),
-        durationMs: 1,
-      }),
-      close: () => {},
-    }
-
-    const testCases = [
-      {
-        id: 'tc-1',
-        title: '测试加法',
-        exportName: 'add',
-        args: [2, 3],
-        assertion: { kind: 'toBe' as const, expected: 5 },
-      },
-    ]
-
-    const res = await runLiveCodeTest('Math Test Suite', userCode, testCases, {
-      openSession: async () => stub,
-    })
-    expect(res.passedCount).toBe(1)
-    expect(res.failedCount).toBe(0)
-    expect(res.consoleLogs).toContain('Add function ready')
-  })
-
-  it('沙盒不可用时判 blocked，而不是把用户代码跑一遍', async () => {
-    const res = await runLiveCodeTest('Math Test Suite', 'console.log("被执行了"); exports.add = () => 5', [
-      { id: 'tc-1', title: '测试加法', exportName: 'add', args: [], assertion: { kind: 'toBe' as const, expected: 5 } },
-    ])
-    expect(res.blocked).toBe('unavailable')
-    expect(res.consoleLogs, '用户代码在无隔离环境里真的跑了 ⇒ 有同源回退').toEqual([])
   })
 })
 

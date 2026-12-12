@@ -114,16 +114,8 @@ const GENERIC_STEMS = new Set([
   "packages", "data", "admin", "components", "repository", "helpers", "index.test",
 ]);
 
-/** 设计 §2.4：exam-calendar 的最小集（图命中不足时补齐的下限）。 */
-const EXAM_CALENDAR_MIN_SET = [
-  "apps/web/test/exam-page.test.ts",
-  "apps/web/test/exam-admission-reminder.test.ts",
-  "apps/web/test/exam-urgency.test.ts",
-  "apps/web/test/home-exam-entry.test.ts",
-  "apps/web/test/home-today-zone.test.ts",
-  "apps/web/test/my-exams.test.ts",
-  "apps/web/test/use-my-exams.test.ts",
-];
+// 设计 §2.4 的 exam-calendar 最小集已于 2026-12-11 随考试专区删除移除
+// （exam-calendar.ts 与其测试均已删除，最小集机制失去对象）。
 
 /** 设计 §2.7：改动 CI/门禁接线文件时要跑的“守门人的守门人”。 */
 const CI_GATE_FILES = [
@@ -508,9 +500,6 @@ export function mapToTests(pushed, { root, graph = null, full = false } = {}) {
 
   // 具名最小集（设计 §2.4）：图命中不足时的下限，先放进来，图多命中不减。
   for (const f of pushed) {
-    if (f.endsWith("/lib/exam-calendar.ts") && (f.startsWith("apps/web-overlay/src/") || f.startsWith("apps/web/src/"))) {
-      for (const t of EXAM_CALENDAR_MIN_SET) if (existsSync(join(root, t))) add(t, "min-set");
-    }
     if (f === "apps/web-overlay/src/components/site-favicon.tsx" || f === "apps/web/src/components/site-favicon.tsx") {
       for (const t of siteFaviconFamily(root)) add(t, "min-set");
     }

@@ -20,6 +20,7 @@
  * 只有基础设施异常（库不可写等）才抛错，交给 Runner 按退避重试。
  */
 import { seedPluginDefs } from "./seed-plugins.ts";
+import { retireSeedBundles, type RetiredBundleDetail } from "./seed-retirements.ts";
 import { indexPluginsBatch, indexItemFromManifest, type IndexPluginItem } from "./index-plugin.ts";
 import {
   validatePluginManifestWithCatalog,
@@ -47,6 +48,8 @@ export interface PluginSeedSyncResult {
   ok: true;
   summary: PluginSeedSyncSummary;
   details: PluginSeedSyncDetail[];
+  /** 本次退役的种子组合包（2026-12-11 #43；无退役动作时为空数组） */
+  retiredBundles: RetiredBundleDetail[];
   syncedAt: number;
 }
 
@@ -64,6 +67,14 @@ export async function runPluginSeedSync(
   ctx: AppContext,
   opts: RunPluginSeedSyncOptions,
 ): Promise<{ result: PluginSeedSyncResult; cancelled: boolean }> {
+  // 组合包退役（2026-12-11 #43）：先迁移安装并删除退役组合包行，
+  // 再同步现行种子（成员插件由下面的 upsert 保证存在与最新）。
+  const retirement = await retireSeedBundles(ctx, {
+    actor: opts.actor,
+    actorKind: opts.actorKind,
+    ip: opts.ip ?? null,
+  });
+
   const defs = seedPluginDefs();
   const orderedDefs = [
     ...defs.filter((d) => (d.manifest as { kind?: string } | null)?.kind !== "bundle"),
@@ -176,6 +187,7 @@ export async function runPluginSeedSync(
         failed,
       },
       details,
+      retiredBundles: retirement.retired,
       syncedAt: Date.now(),
     },
     cancelled,

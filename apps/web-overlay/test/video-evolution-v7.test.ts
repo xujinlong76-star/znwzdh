@@ -1,15 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
-  applySpectralGating,
-  estimateNoiseFloor,
-  NeuralDenoiserController,
-} from '@/lib/video-neural-denoiser'
-import {
-  SimpleBloomFilter,
-  TokenBucketLimiter,
-  P2PDanmakuMeshCoordinator,
-} from '@/lib/video-p2p-danmaku-mesh'
-import {
   generateSparseEmbedding,
   cosineSimilarity,
   VideoLocalRagStore,
@@ -24,95 +14,6 @@ import {
   generatePinkNoiseBuffer,
   ERGONOMIC_BREAK_TIPS,
 } from '@/lib/video-pomodoro-engine'
-
-describe('Proposal [1]: WebGPU Neural Denoiser & Audio Formant Enhancer', () => {
-  it('performs spectral gating and floor suppression on noisy frequency bins', () => {
-    const binCount = 8
-    const noisySpectrum = new Float32Array([1.0, 0.8, 0.05, 0.02, 0.9, 0.03, 0.4, 0.01])
-    const noiseProfile = new Float32Array([0.1, 0.1, 0.08, 0.08, 0.1, 0.08, 0.1, 0.08])
-
-    const result = applySpectralGating(noisySpectrum, noiseProfile, {
-      enabled: true,
-      denoiseIntensity: 0.8,
-      noiseGateThresholdDb: -45,
-      voiceClarityGain: 1.25,
-      overSubtractionFactor: 1.5,
-    })
-
-    expect(result.cleanMagnitudes.length).toBe(binCount)
-    expect(result.stats).toBeDefined()
-    expect(result.stats.noiseSuppressedDb).toBeGreaterThanOrEqual(0)
-    // High-energy signal bin (index 0) remains strong
-    expect(result.cleanMagnitudes[0]).toBeGreaterThan(0.7)
-  })
-
-  it('estimates noise floor correctly from audio spectrum', () => {
-    const spectrum = new Float32Array([0.2, 0.15, 0.08, 0.04])
-    const noiseProfile = estimateNoiseFloor(spectrum)
-
-    expect(noiseProfile.length).toBe(spectrum.length)
-    expect(noiseProfile[0]).toBeCloseTo(0.2 * 0.35, 3)
-    expect(noiseProfile[3]).toBeGreaterThanOrEqual(0.002)
-  })
-
-  it('initializes controller and handles updates gracefully', () => {
-    const controller = new NeuralDenoiserController({
-      enabled: true,
-      denoiseIntensity: 0.8,
-    })
-    expect(controller.getConfig().denoiseIntensity).toBe(0.8)
-
-    controller.setConfig({ denoiseIntensity: 0.95 })
-    expect(controller.getConfig().denoiseIntensity).toBe(0.95)
-
-    const inputMagnitudes = new Float32Array(256).fill(0.05)
-    controller.calibrateNoise(inputMagnitudes)
-
-    const processed = controller.processFrame(inputMagnitudes)
-    expect(processed.clean.length).toBe(256)
-    expect(processed.stats).toBeDefined()
-  })
-})
-
-describe('Proposal [3]: Distributed P2P Danmaku Mesh & Flood Prevention', () => {
-  it('manages bloom filter hashing and deduplication', () => {
-    const bloom = new SimpleBloomFilter(256)
-    const msgId = 'msg-unique-42'
-
-    expect(bloom.has(msgId)).toBe(false)
-    bloom.add(msgId)
-    expect(bloom.has(msgId)).toBe(true)
-  })
-
-  it('throttles excessive broadcasts using token bucket limiter', () => {
-    const limiter = new TokenBucketLimiter(3, 1) // capacity 3, 1 token/sec
-    expect(limiter.tryConsume(1)).toBe(true)
-    expect(limiter.tryConsume(1)).toBe(true)
-    expect(limiter.tryConsume(1)).toBe(true)
-    // Capacity exhausted
-    expect(limiter.tryConsume(1)).toBe(false)
-  })
-
-  it('coordinates mesh gossip broadcast and rejects duplicate messages', () => {
-    const coordinator = new P2PDanmakuMeshCoordinator('video-mesh-101')
-    const received: string[] = []
-    const unsub = coordinator.onDanmakuReceived((msg) => {
-      received.push(msg.id)
-    })
-
-    const msg = coordinator.broadcastDanmaku('Awesome video tutorial!', 12, '#38bdf8')
-    expect(msg).toBeDefined()
-    expect(coordinator.getStats().totalRelayedMessages).toBe(1)
-
-    // Duplicate message injection should be ignored by bloom filter
-    const accepted = coordinator.receiveIncomingGossip(msg!)
-    expect(accepted).toBe(false)
-    expect(coordinator.getStats().deduplicatedCount).toBe(1)
-    expect(received.length).toBe(1)
-
-    unsub()
-  })
-})
 
 describe('Proposal [4]: Client-side Local RAG Search & Vector Index', () => {
   it('computes sparse embeddings and cosine similarity', () => {

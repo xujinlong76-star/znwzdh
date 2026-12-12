@@ -384,12 +384,13 @@ describe("备份导入：恢复多少就报多少", () => {
     expect(body.favoritesSkipped - body.favoritesSkippedMissingSite).toBe(1);
   });
 
-  it("U-372：备份里的本机成长快照只作存档、不回写，响应如实标记忽略", async () => {
+  it("成长系统已整删：备份里的 growthSnapshot 只申报忽略、不报错，收藏照常恢复", async () => {
     const res = await importBackup({
       favoriteFolders: [{ id: "old-f1", name: "诚实导入夹" }],
       favorites: [{ siteId, folderId: "old-f1" }],
-      // 快照是本机档案原文：服务端没有对应的写入口，收到也只能忽略，
-      // 绝不能把它当云端数据写进任何一张表。
+      // 成长系统已于 2026-12-11 整删（无用功能 #26）：旧备份带
+      // growthSnapshot 时服务端忽略该字段并在 ignoredFields 申报，
+      // 不报错、不回写任何表。
       growthSnapshot: {
         scope: "local-only",
         source: "browser-localStorage",
@@ -407,17 +408,28 @@ describe("备份导入：恢复多少就报多少", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.ok).toBe(true);
-    expect(body.growthSnapshotIgnored).toBe(true);
+    expect(body.ignoredFields).toContain("growthSnapshot");
     // 收藏照常恢复，快照的存在不影响正常导入
     expect(body.favoritesImported).toBeGreaterThanOrEqual(0);
   });
 
-  it("U-372：无快照的备份 growthSnapshotIgnored 为 false", async () => {
+  it("考试关注已整删：旧备份带 examFollows 只申报忽略、不报错", async () => {
+    // 考试后端已于 2026-12-11 整删（无用功能 #34）：旧导出包里的
+    // examFollows 字段导入时忽略并在 ignoredFields 申报，不恢复、不报错。
+    const res = await importBackup({
+      favoriteFolders: [{ id: "old-f1", name: "诚实导入夹" }],
+      examFollows: [{ examId: "guokao", checked: ["报名"], createdAt: Date.now(), updatedAt: Date.now() }],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().ignoredFields).toContain("examFollows");
+  });
+
+  it("无快照的备份不申报 growthSnapshot", async () => {
     const res = await importBackup({
       favoriteFolders: [{ id: "old-f1", name: "诚实导入夹" }],
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().growthSnapshotIgnored).toBe(false);
+    expect(res.json().ignoredFields).not.toContain("growthSnapshot");
   });
 
   it("超出单次上限的历史：写入按上限、剩余条数与续导起点都回传", async () => {

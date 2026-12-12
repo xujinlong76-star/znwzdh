@@ -7,7 +7,7 @@
  * 是 CSP 违规 —— 安全与能用两件事一起坏。现在代码只经「脚本元素 + textContent」进
  * 不透明源帧，全仓零求值点。
  *
- * 六组判据，各自都会静默失效，所以分开钉：
+ * 判据组各自都会静默失效，所以分开钉：
  *   A 全仓零求值：src 树里 `new Function` / `eval` 的代码点为 0（harness 也没有豁免口），
  *     沙盒里那条「把字符串交给浏览器编译」的路只有脚本元素这一处，且 CSP 前提没被放宽；
  *   B 容器隔离性：凡是「我们自己造文档内容」的 iframe（srcdoc / createObjectURL），
@@ -15,10 +15,10 @@
  *     容器全仓只许有一个，且必须是外部视频站内嵌（内容由对方源提供，不是我们造的）；
  *   C 回信验源：父侧每处 message 监听都必须先比 `event.source`，否则页面上其他 iframe
  *     （播放器内嵌）能伪造执行结果；
- *   D 不可用不降级：没有 DOM 的环境里跑一次，必须返回 blocked/unavailable **且日志为空**
- *     ——真降级回同源的话，那段代码会真的执行并打出日志，这条当场红；
- *   E 行为：stub 会话驱动两个消费者，覆盖成功 / 语法错 / 超时 / toThrow /
- *     「导出根本不存在不算 toThrow 通过」 / 返回值不可克隆 / 隔离不可用；
+ *   D/E（不可用不降级 + stub 会话行为）原判据随 2026-12-11 D3 删除
+ *     video-code-sandbox-runtime / video-live-test-runner 两个消费者库一并移除：
+ *     生产演练沙箱（video-code-sandbox.tsx）不经这两个库、直接用 harness，
+ *     A/B/C/F 仍覆盖其隔离面；
  *   F 扫描机没瞎：每种判据都喂一份应当被抓到的合成样本。
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -26,8 +26,6 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { SandboxRuntime, VirtualFileSystem } from '@/lib/video-code-sandbox-runtime'
-import { runLiveCodeTest, type LiveTestCaseSpec } from '@/lib/video-live-test-runner'
 import {
   SANDBOX_FLAGS,
   type OpaqueLogEntry,
@@ -141,29 +139,6 @@ describe('A：全仓一个求值点都不许有', () => {
     expect(scriptSrc).toContain("'unsafe-inline'")
   })
 
-  it('两个消费者都改走沙盒，且不再有各自的求值', () => {
-    for (const rel of ['src/lib/video-code-sandbox-runtime.ts', 'src/lib/video-live-test-runner.ts']) {
-      const text = read(rel)
-      expect(text, `${rel} 没有引入不透明源沙盒`).toContain('./video-opaque-sandbox')
-      expect(evalSites(text), `${rel} 又出现了页面内求值`).toEqual([])
-    }
-  })
-
-  it('课后用例是数据不是闭包（闭包跨不过沙盒边界）', () => {
-    // 课后用例面板（video-live-test-pane.tsx）已随 B 组删除下线；数据化用例
-    // 的契约现在由 video-live-test-runner.ts（保留的库）直接承载。
-    const runner = read('src/lib/video-live-test-runner.ts')
-    expect(runner, '用例又变回 testFn 闭包了').not.toMatch(/testFn\s*:/)
-    for (const needle of ['exportName:', 'assertion:', 'export interface LiveTestCaseSpec']) {
-      expect(runner, `运行器缺少数据化用例的 ${needle}`).toContain(needle)
-    }
-  })
-
-  it('沙盒的契约写在示例代码里：结果走 exports，不走顶层 return', () => {
-    const runtime = read('src/lib/video-code-sandbox-runtime.ts')
-    expect(runtime, '默认示例又用回顶层 return：脚本里那是语法错误').toContain('exports.result =')
-    expect(runtime, '示例里的顶层 return 回来了').not.toContain('return { status: "ready"')
-  })
 })
 
 /* --------------------------- B：容器的隔离性 --------------------------- */
@@ -266,219 +241,6 @@ describe('C：父侧监听要认得自己那个帧', () => {
   })
 })
 
-/* --------------------------- D：不可用时不降级（行为） --------------------------- */
-
-describe('D：没有隔离环境就一行代码都不许跑', () => {
-  /** 只要有一条同源回退路径，这段代码就会真的执行并打出日志 */
-  const TRIPPY_CODE = 'console.log("这段代码被同源执行了"); exports.boom = function () { return 1; };'
-
-  it('runLiveCodeTest 在无 DOM 环境里判 blocked，且不执行任何代码', async () => {
-    const specs: LiveTestCaseSpec[] = [
-      { id: 'tc-1', title: '样例', exportName: 'boom', args: [], assertion: { kind: 'toBe', expected: 1 } },
-    ]
-    const res = await runLiveCodeTest('无隔离环境', TRIPPY_CODE, specs)
-    expect(res.blocked, '沙盒不可用时却跑完了 ⇒ 有同源回退').toBe('unavailable')
-    expect(res.consoleLogs, '用户代码真的跑了').toEqual([])
-    expect(res.passedCount).toBe(0)
-    expect(res.totalCount).toBe(1)
-    expect(res.cases[0].error).toContain('隔离沙盒不可用')
-  })
-
-  it('SandboxRuntime.execute 在无 DOM 环境里同样不跑', async () => {
-    const runtime = new SandboxRuntime(new VirtualFileSystem({ '/index.ts': TRIPPY_CODE }))
-    const execution = await runtime.execute('/index.ts')
-    expect(execution.success).toBe(false)
-    expect(execution.stopReason).toBe('unavailable')
-    expect(execution.logs, '用户代码真的跑了').toEqual([])
-    expect(execution.errorMessage).toContain('代码未执行')
-  })
-})
-
-/* --------------------------- E：行为（stub 会话驱动） --------------------------- */
-
-function outcome(partial: Partial<OpaqueRunOutcome>): OpaqueRunOutcome {
-  return { ok: true, logs: [], hasValue: false, durationMs: 1, ...partial }
-}
-
-class StubSession implements OpaqueSession {
-  readonly logs: OpaqueLogEntry[] = []
-  closed = 0
-  constructor(
-    private readonly onLoad?: (code: string) => OpaqueRunOutcome,
-    private readonly onInvoke?: (exportName: string, args: unknown[]) => OpaqueRunOutcome,
-  ) {}
-
-  async load(code: string): Promise<OpaqueRunOutcome> {
-    const result = this.onLoad ? this.onLoad(code) : outcome({})
-    this.logs.push(...result.logs)
-    return result
-  }
-
-  async invoke(exportName: string, args: unknown[] = []): Promise<OpaqueRunOutcome> {
-    if (!this.onInvoke) return outcome({ ok: false, errorText: 'stub 没实现 invoke' })
-    const result = this.onInvoke(exportName, args)
-    this.logs.push(...result.logs)
-    return result
-  }
-
-  close(): void {
-    this.closed += 1
-  }
-}
-
-function logEntry(text: string, level: OpaqueLogEntry['level'] = 'log'): OpaqueLogEntry {
-  return { level, text, timestamp: 1 }
-}
-
-describe('E：SandboxRuntime 经沙盒执行', () => {
-  const vfs = () =>
-    new VirtualFileSystem({
-      '/index.ts': "import { multiply } from './math.ts'\nconst res = multiply(6, 7)\nconsole.log('Answer is:', res)\nexports.answer = res",
-      '/math.ts': 'export function multiply(a, b) { return a * b; }',
-    })
-
-  it('成功：返回值与日志都从沙盒读回，且会话一定被关闭', async () => {
-    const stub = new StubSession(() =>
-      outcome({ hasValue: true, value: 42, logs: [logEntry('Answer is: 42')] }),
-    )
-    const execution = await new SandboxRuntime(vfs(), { openSession: async () => stub }).execute('/index.ts')
-    expect(execution.success).toBe(true)
-    expect(execution.returnValue).toBe(42)
-    expect(execution.logs).toHaveLength(1)
-    expect(execution.logs[0].text).toContain('Answer is: 42')
-    expect(stub.closed, '会话没关掉 ⇒ 每次运行泄漏一个 iframe').toBe(1)
-  })
-
-  it('代码报错：判失败但不算 blocked（是用户的问题，不是环境的）', async () => {
-    const stub = new StubSession(() => outcome({ ok: false, errorText: 'Unexpected token }' }))
-    const execution = await new SandboxRuntime(vfs(), { openSession: async () => stub }).execute('/index.ts')
-    expect(execution.success).toBe(false)
-    expect(execution.stopReason, '用户代码写错不该被算成「环境不给跑」').toBeUndefined()
-    expect(execution.errorMessage).toBe('Unexpected token }')
-    expect(stub.closed).toBe(1)
-  })
-
-  it('超时与拒收都如实带 stopReason', async () => {
-    const timeout = new StubSession(() => outcome({ ok: false, stopReason: 'timeout', errorText: '跑太久' }))
-    const first = await new SandboxRuntime(vfs(), { openSession: async () => timeout }).execute('/index.ts')
-    expect(first.stopReason).toBe('timeout')
-    expect(first.errorMessage).toBe('跑太久')
-
-    const rejected = new StubSession(() => outcome({ ok: false, stopReason: 'rejected', errorText: '代码超过上限' }))
-    const second = await new SandboxRuntime(vfs(), { openSession: async () => rejected }).execute('/index.ts')
-    expect(second.stopReason).toBe('rejected')
-  })
-
-  it('返回值不可克隆时给纯文本，界面不会显示 undefined', async () => {
-    const stub = new StubSession(() =>
-      outcome({ valueUnavailable: true, valueText: 'function () { [native code] }' }),
-    )
-    const execution = await new SandboxRuntime(vfs(), { openSession: async () => stub }).execute('/index.ts')
-    expect(execution.success).toBe(true)
-    expect(execution.returnValue).toBeUndefined()
-    expect(execution.returnValueText).toBe('function () { [native code] }')
-  })
-
-  it('送进沙盒的就是打包后的代码（求值搬走，打包这一步没退化）', async () => {
-    let seen = ''
-    const stub = new StubSession((code) => {
-      seen = code
-      return outcome({ hasValue: true, value: 42 })
-    })
-    const execution = await new SandboxRuntime(vfs(), { openSession: async () => stub }).execute('/index.ts')
-    expect(execution.success).toBe(true)
-    expect(seen, '依赖没被内联进交给沙盒的代码').toContain('function multiply')
-    expect(seen).not.toContain("from './math.ts'")
-    const missing = new SandboxRuntime(new VirtualFileSystem({ '/a.ts': "import { x } from './nope.ts'" }))
-    expect(missing.bundle('/a.ts')).toContain('[Missing dependency /nope.ts]')
-  })
-
-  it('入口文件不存在时如实报错，且不白起沙盒', async () => {
-    let opened = 0
-    const runtime = new SandboxRuntime(new VirtualFileSystem({ '/other.ts': 'export const a = 1' }), {
-      openSession: async () => {
-        opened += 1
-        return new StubSession()
-      },
-    })
-    const execution = await runtime.execute('/missing.ts')
-    expect(execution.success).toBe(false)
-    expect(execution.errorMessage).toContain('Entry file not found')
-    expect(execution.stopReason, '打包失败是代码问题，不该算成环境不可用').toBeUndefined()
-    expect(opened, '入口都不存在还先去开沙盒').toBe(0)
-  })
-})
-
-describe('E：runLiveCodeTest 经沙盒跑课后用例', () => {
-  const specs: LiveTestCaseSpec[] = [
-    { id: 'tc-1', title: '加法', exportName: 'add', args: [2, 3], assertion: { kind: 'toBe', expected: 5 } },
-    { id: 'tc-2', title: '边界', exportName: 'add', args: [0, 0], assertion: { kind: 'toBe', expected: 1 } },
-  ]
-
-  it('通过 / 失败各判各的，日志按级别加前缀', async () => {
-    const stub = new StubSession(
-      () => outcome({ logs: [logEntry('ready'), logEntry('坏了', 'error'), logEntry('注意', 'warn')] }),
-      (name, args) =>
-        name === 'add' ? outcome({ hasValue: true, value: Number(args[0]) + Number(args[1]) }) : outcome({ ok: false }),
-    )
-    const res = await runLiveCodeTest('套件', 'exports.add = (a,b)=>a+b', specs, { openSession: async () => stub })
-    expect(res.passedCount).toBe(1)
-    expect(res.failedCount).toBe(1)
-    expect(res.cases[1].error).toContain('期望值是 1')
-    expect(res.consoleLogs).toEqual(['ready', '[ERROR] 坏了', '[WARN] 注意'])
-    expect(res.blocked).toBeUndefined()
-    expect(stub.closed).toBe(1)
-  })
-
-  it('准备阶段就没跑成 ⇒ 整套判 blocked，不误导用户去改代码', async () => {
-    const stub = new StubSession(() => outcome({ ok: false, stopReason: 'rejected', errorText: '代码超过上限' }))
-    const res = await runLiveCodeTest('套件', 'x', specs, { openSession: async () => stub })
-    expect(res.blocked).toBe('rejected')
-    expect(res.failedCount).toBe(2)
-    expect(res.cases.every((c) => c.error === '代码超过上限')).toBe(true)
-  })
-
-  it('toThrow：函数抛错算过，导出根本不存在不算过', async () => {
-    const throwing: LiveTestCaseSpec[] = [
-      { id: 't1', title: '该抛错', exportName: 'boom', args: [], assertion: { kind: 'toThrow' } },
-    ]
-    const viaThrow = new StubSession(undefined, () => outcome({ ok: false, errorText: '自己抛的' }))
-    expect((await runLiveCodeTest('s', 'x', throwing, { openSession: async () => viaThrow })).passedCount).toBe(1)
-
-    const viaMissing = new StubSession(
-      undefined,
-      () => outcome({ ok: false, noExport: true, errorText: '导出 boom 不存在或不是函数' }),
-    )
-    const missing = await runLiveCodeTest('s', 'x', throwing, { openSession: async () => viaMissing })
-    expect(missing.passedCount, '导出没有却被 toThrow 判成通过').toBe(0)
-    expect(missing.cases[0].error).toContain('不存在或不是函数')
-  })
-
-  it('返回值不可克隆时如实失败（不能拿 undefined 去比对）', async () => {
-    const one: LiveTestCaseSpec[] = [
-      { id: 'c', title: '克隆不了', exportName: 'add', args: [], assertion: { kind: 'toBeDefined' } },
-    ]
-    const stub = new StubSession(undefined, () => outcome({ valueUnavailable: true, valueText: 'function add' }))
-    const res = await runLiveCodeTest('s', 'x', one, { openSession: async () => stub })
-    expect(res.failedCount).toBe(1)
-    expect(res.cases[0].error).toContain('无法跨沙盒传递')
-  })
-
-  it('断言种类覆盖：toEqual / toBeGreaterThan / toContain', async () => {
-    const cases: LiveTestCaseSpec[] = [
-      { id: 'a', title: 'toEqual', exportName: 'f', args: [], assertion: { kind: 'toEqual', expected: { ok: true } } },
-      { id: 'b', title: 'gt', exportName: 'f', args: [], assertion: { kind: 'toBeGreaterThan', expected: 3 } },
-      { id: 'c', title: 'contains', exportName: 'f', args: [], assertion: { kind: 'toContain', expected: 'x' } },
-    ]
-    const values: Record<string, unknown> = { a: { ok: true }, b: 4, c: 'axb' }
-    const stub = new StubSession(undefined, (_name, args) =>
-      outcome({ hasValue: true, value: values[(args?.[0] as { k: string }).k] }),
-    )
-    const keyed: LiveTestCaseSpec[] = cases.map((c) => ({ ...c, args: [{ k: c.id }] }))
-    const res = await runLiveCodeTest('s', 'x', keyed, { openSession: async () => stub })
-    expect(res.passedCount, JSON.stringify(res.cases)).toBe(3)
-  })
-})
 
 /* --------------------------- F：扫描机没瞎 --------------------------- */
 

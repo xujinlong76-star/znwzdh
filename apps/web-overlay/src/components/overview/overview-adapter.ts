@@ -1,5 +1,5 @@
 /**
- * /me 概览页（OverviewPage）数据适配器：MeOverview + 本机成长档案 + 工作台
+ * /me 概览页（OverviewPage）数据适配器：MeOverview + 工作台
  * 布局 + 安全端点 → OverviewPageData。
  *
  * 每个字段的来源（无来源的字段不编造，见 joinedDate 的 null 口径）：
@@ -10,9 +10,6 @@
  *   生成契约与 PATCH /api/me/profile 均无 createdAt；恒为 null，hero 只在非空时
  *   渲染「加入于」，绝不用成长档案创建时间冒充注册时间
  * - user.profileEditHref：'/me/account#profile'（类型注释的约定锚点）
- * - growth：本机成长档案（loadGrowthProfile；与 GrowthBanner 同源）——currentXp
- *   为 totalXp；今日任务为 dailyTaskStatus 的 slots（恒 3 格：shallow/core/settle）；
- *   streakDays 为 currentStreak
  * - favorites：counts.favorites / counts.folders（/api/me）
  * - plugins.enabledCount：counts.activePluginInstalls；workspaceWidgetsCount：当前
  *   激活看板上的模块数（纯读 localStorage，不挂 useModularLayout——挂 hook 会在
@@ -29,7 +26,6 @@
  */
 import { PRESET_TEMPLATES } from '@/lib/modular/registry'
 import { STORAGE_KEY } from '@/lib/modular/layout-storage'
-import { currentStreak, dailyTaskStatus, loadGrowthProfile, type GrowthProfile } from '@/lib/growth'
 import type { MeOverview } from '@/lib/me-types'
 import type { ThemePreference } from '@/lib/user-settings'
 import type { OverviewPageData } from './overview.types'
@@ -38,9 +34,6 @@ import { getBrowserStorage, readRaw } from '@/lib/browser-storage'
 
 /** use-modular-layout.ts:16 的 v1 键（该文件内私有，此处按字面复述，仅读）。 */
 const LEGACY_STORAGE_KEY = 'navhub_modular_layout_v1'
-
-/** 每日任务固定 3 格（dailyTaskStatus 的 slots：shallow/core/settle）。 */
-const DAILY_TASK_TOTAL_FALLBACK = 3
 
 export function maskEmail(email: string | null | undefined): string {
   if (!email) return '未绑定邮箱'
@@ -108,7 +101,6 @@ export function readWorkspaceWidgetCount(): number {
 
 export interface OverviewAdapterInputs {
   overview: MeOverview
-  growth: GrowthProfile | null
   workspaceWidgetsCount: number
   aiSearchEnabled: boolean
   themePreference: ThemePreference
@@ -120,11 +112,6 @@ export function buildOverviewPageData(inputs: OverviewAdapterInputs): OverviewPa
   const { overview } = inputs
   const user = overview.user
   if (!user) return null
-  const growth = inputs.growth
-  const now = new Date()
-  const status = growth ? dailyTaskStatus(growth, now) : null
-  const doneCount = status ? status.slots.filter((s) => s.done).length : 0
-  const totalCount = status ? status.slots.length : DAILY_TASK_TOTAL_FALLBACK
   return {
     user: {
       nickname: user.username?.trim() || '已登录用户',
@@ -132,12 +119,6 @@ export function buildOverviewPageData(inputs: OverviewAdapterInputs): OverviewPa
       emailMasked: maskEmail(user.email),
       joinedDate: null,
       profileEditHref: '/me/account#profile',
-    },
-    growth: {
-      currentXp: growth?.totalXp ?? 0,
-      dailyTasksDone: doneCount,
-      dailyTasksTotal: totalCount,
-      streakDays: growth ? currentStreak(growth, now) : 0,
     },
     favorites: {
       totalSites: overview.counts.favorites,
@@ -155,14 +136,5 @@ export function buildOverviewPageData(inputs: OverviewAdapterInputs): OverviewPa
       activeDevices: inputs.activeDevices,
       lastBackupAt: inputs.lastBackupAt,
     },
-  }
-}
-
-/** 本机成长档案读取（与 GrowthBanner 同一范式；读失败返回 null）。 */
-export function readGrowthProfileSafe(): GrowthProfile | null {
-  try {
-    return loadGrowthProfile()
-  } catch {
-    return null
   }
 }

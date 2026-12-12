@@ -26,28 +26,8 @@
       "why": "LWW 操作日志合并，纯函数"
     },
     {
-      "name": "dynamic-tool-synthesizer",
-      "why": "0-RTT 工具合成 + SSRF 主机名判定，core 侧含更强 IP 编码防护"
-    },
-    {
-      "name": "federated-recommendation",
-      "why": "联邦推荐权重，纯函数"
-    },
-    {
-      "name": "knowledge-graph",
-      "why": "知识图谱寻路 + HITS 中心性，纯函数"
-    },
-    {
       "name": "prefetch",
       "why": "Kalman 轨迹预测，纯函数"
-    },
-    {
-      "name": "speculative-prerender",
-      "why": "推测渲染规则编译，纯函数"
-    },
-    {
-      "name": "visual-fingerprint",
-      "why": "色彩指纹与 WCAG 对比度，纯函数"
     },
     {
       "name": "vault",
@@ -58,28 +38,8 @@
       "why": "归档拯救链接生成，纯函数"
     },
     {
-      "name": "webmcp-bridge",
-      "why": "WebMCP JSON-RPC 桥（单例已下沉到 core）"
-    },
-    {
-      "name": "linucb",
-      "why": "LinUCB 上下文多臂老虎机纯算法（单位阵/求逆/逐臂 UCB），浏览器端演示必须与后端同一份实现"
-    },
-    {
-      "name": "hyperbolic",
-      "why": "庞加莱球几何（距离/指数映射/Möbius 加法/平替打分），浏览器端演示必须与后端同一份实现，手写版会漏掉 clampToBall 边界钳制"
-    },
-    {
-      "name": "health-sentinel",
-      "why": "页面健康哨兵（Shannon 熵 + 19 条停放词 + 汉明距离 + Weibull 巡检计划），算法实验室「防虚假 200」面板必须与后端同一份判定，手写版只复刻 6 个关键词"
-    },
-    {
       "name": "probe-policy",
       "why": "探活判定唯一事实源（含 BOT_BLOCKED verdict 前缀），纯函数"
-    },
-    {
-      "name": "pinyin-syllables",
-      "why": "拼音合法音节/声母/非拼音词表纯数据，linucb 特征提取两侧共用同一份语言事实（2026-12-03 补登记：此前双份字节相同却未登记，core 改动不会红）"
     },
     {
       "name": "arithmetic",

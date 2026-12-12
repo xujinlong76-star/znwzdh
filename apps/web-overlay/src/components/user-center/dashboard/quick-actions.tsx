@@ -14,7 +14,7 @@ const ACTIONS = [
   { href: '/me/data', label: '导出我的数据', hint: 'JSON / 浏览器书签', icon: Download, chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' },
   { href: '/favorites', label: '收藏与文件夹', hint: '同步 / 备注 / 金库', icon: Heart, chip: 'bg-rose-500/10 text-rose-700 dark:text-rose-400' },
   { href: '/me/history', label: '管理搜索历史', hint: '单条删除 / 清空', icon: Search, chip: 'bg-sky-500/10 text-sky-700 dark:text-sky-300' },
-  { href: '/preferences', label: '画像与行为信号', hint: '重置 / 按类型清理', icon: Sparkles, chip: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' },
+  { href: '/me/settings#profile', label: '画像与行为信号', hint: '重置 / 按类型清理', icon: Sparkles, chip: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' },
 ] as const
 
 /**

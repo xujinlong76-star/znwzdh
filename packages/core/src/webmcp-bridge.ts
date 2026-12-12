@@ -51,7 +51,7 @@ interface RegisteredWebMcpTool {
 export class WebMcpBridge {
   private tools: Map<string, RegisteredWebMcpTool> = new Map();
   private allowedOrigins: Set<string>;
-  /** 动态注册表上限：防止 /api/tools/synthesize 被滥用导致内存无限增长 */
+  /** 动态注册表上限：防止动态注册被滥用导致内存无限增长 */
   private readonly maxTools: number;
 
   constructor(options?: { allowedOrigins?: string[]; maxTools?: number }) {

@@ -148,7 +148,7 @@ export function MePluginsView() {
                 <Link href="/custom">模块化工作台</Link>
               </Button>
               <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                <Link href="/preferences">偏好与 AI 配置</Link>
+                <Link href="/me/settings#ai">偏好与 AI 配置</Link>
               </Button>
             </div>
           </section>

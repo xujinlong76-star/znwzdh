@@ -133,7 +133,7 @@ export function SyncHealthCard({
           label="个人 AI 配置"
           value={llmConfig.exists ? '已配置' : '跟随系统默认'}
           ok={llmConfig.exists}
-          next={{ href: '/preferences', label: '填自己的模型与密钥' }}
+          next={{ href: '/me/settings#ai', label: '填自己的模型与密钥' }}
         />
         <Row
           icon={<UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />}

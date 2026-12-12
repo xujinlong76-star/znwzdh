@@ -110,7 +110,6 @@ beforeAll(async () => {
       at: now,
     },
   ]);
-  await repo.applyExamFollowOps(A, [{ op: "follow", examId: "exam-rt", checked: ["报名", "缴费"], at: now }]);
   await repo.createCustomSite({ userId: A, title: "往返自定义", url: "https://rt-custom.example.com" });
   await repo.createWantedSearch({ identity: A, query: "往返待找" });
   await repo.createPublicPage({ slug: "roundtrip-page", ownerIdentity: A, title: "往返公开页", folderId: folder.id });
@@ -186,7 +185,8 @@ describe("导出→注销→导入往返", () => {
     exported = res.json();
     expect(exported.schemaVersion).toBe(2);
     expect(exported.watchEntries).toHaveLength(1);
-    expect(exported.examFollows).toHaveLength(1);
+    // 考试关注已整删（2026-12-11 #34）：导出包不再包含 examFollows 域
+    expect(exported.examFollows).toBeUndefined();
     expect(exported.customSites).toHaveLength(1);
     expect(exported.wantedSearches).toHaveLength(1);
     expect(exported.publicPages).toHaveLength(1);
@@ -212,7 +212,6 @@ describe("导出→注销→导入往返", () => {
 
     // 恢复计数如实
     expect(body.watchImported).toBe(1);
-    expect(body.examFollowsImported).toBe(1);
     expect(body.customSitesImported).toBe(1);
     expect(body.wantedSearchesImported).toBe(1);
     expect(body.publicPagesImported).toBe(1);
@@ -246,8 +245,6 @@ describe("导出→注销→导入往返", () => {
 
     const watch = await repo.listWatchEntries(B);
     expect(watch[0]?.episode).toBe(5);
-    const exams = await repo.listExamFollows(B);
-    expect(exams[0]?.checked).toEqual(["报名", "缴费"]);
     expect((await repo.listCustomSites(B))[0]?.title).toBe("往返自定义");
     expect((await repo.listWantedSearches(B))[0]?.query).toBe("往返待找");
 

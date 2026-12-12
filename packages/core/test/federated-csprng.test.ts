@@ -7,17 +7,15 @@
  * ④ 方差≈2b²（Laplace 理论方差）；⑤ core 与前端镜像逐字节一致。
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sampleLaplace } from "../src/federated-recommendation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORE_SRC = readFileSync(resolve(ROOT, "src/federated-recommendation.ts"), "utf8");
-const OVERLAY_SRC = readFileSync(
-  resolve(ROOT, "../../apps/web-overlay/src/lib/federated-recommendation.ts"),
-  "utf8"
-);
+// 前端 overlay 镜像已随联邦推荐前端于 2026-12-11 整体删除；core 实现保留。
+const OVERLAY_PATH = resolve(ROOT, "../../apps/web-overlay/src/lib/federated-recommendation.ts");
 
 describe("sampleLaplace 使用 CSPRNG", () => {
   it("源码不再使用 Math.random", () => {
@@ -57,9 +55,10 @@ describe("sampleLaplace 使用 CSPRNG", () => {
     expect(sampleLaplace(-1)).toBe(0);
   });
 
-  it("core 与前端 overlay 镜像一致（parity-ignore  banner 除外）", () => {
-    const stripBanner = (s: string) =>
-      s.replace(/^\/\/ @core-mirror:parity-ignore-start[\s\S]*?parity-ignore-end\n/, "").trim();
-    expect(stripBanner(OVERLAY_SRC)).toBe(stripBanner(CORE_SRC));
+  it("前端 overlay 镜像已删除且不回潮（联邦推荐前端 2026-12-11 整删）", () => {
+    // 若将来恢复前端联邦推荐，必须同时恢复 core↔overlay 逐字节 parity 断言，
+    // 不许只把镜像文件加回来却不加守卫。
+    expect(existsSync(OVERLAY_PATH)).toBe(false);
+    expect(CORE_SRC).toContain("getRandomValues");
   });
 });

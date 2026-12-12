@@ -1,6 +1,6 @@
 /**
  * 只读令牌的工具可见性契约（Batch 3 第 4 项）：
- *  - read token 的 tools/list 只返回 34 个只读工具，写/admin 全部不可见；
+ *  - read token 的 tools/list 只返回 29 个只读工具，写/admin 全部不可见；
  *  - 经 CallTool 调被隐藏的写工具被拒（不是静默成功）；
  *  - list_facets 经 CallTool 可达（此前只差登记）；
  *  - search_favorites 经 CallTool 可达，用户域守卫在协议层同样生效。
@@ -71,12 +71,13 @@ afterAll(async () => {
 });
 
 describe("read token 的 tools/list", () => {
-  it("只返回 34 个只读工具（28 现有 + 6 新增），写/admin 全部不可见", async () => {
+  // 2026-12-11 #49 玩具工具整删：5 个只读玩具工具（harmony/federated/speculation/synthesize/p2p）删除，34→29。
+  it("只返回 29 个只读工具，写/admin 全部不可见", async () => {
     const client = await connectClient(readOnlyUserToken());
     try {
       const { tools } = await client.listTools();
       const names = tools.map((t) => t.name).sort();
-      expect(names).toHaveLength(34);
+      expect(names).toHaveLength(29);
       expect(names).toContain("search_favorites");
       expect(names).toContain("list_favorite_folders");
       expect(names).toContain("list_facets");

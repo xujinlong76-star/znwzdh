@@ -598,51 +598,6 @@ ${peerContext}
     }
   );
 
-  /**
-   * 站点 3 秒核心交互微演示 (AI Video Micro-Demo Engine)
-   * 2026-11-18 起视频生成功能暂停：内置视频模型已随 Agnes 彻底移除，
-   * 目前没有可配置的视频模型字段；一律返回高保真交互微动效模拟
-   * （既有诚实降级路径，绝不谎称已生成真实视频）。已缓存的真实视频仍照常返回。
-   */
-  app.post(
-    "/api/sites/:id/video-demo",
-    {
-      config: {
-        scope: "public",
-        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
-      },
-    },
-    async (req, reply) => {
-      const { id } = req.params as { id: string };
-      const site = await findVisibleSite(req, id);
-      if (!site) {
-        return sendError(reply, 404, undefined, "站点不存在");
-      }
-
-      const cacheKey = `site_video:${site.id}`;
-      try {
-        const cached = await ctx.repo.getSystemState<Record<string, unknown>>(cacheKey);
-        if (cached && typeof cached === "object" && typeof cached.videoUrl === "string") {
-          return { ok: true, cached: true, ...cached };
-        }
-      } catch {
-        // 容错降级：缓存读取异常直接穿透继续执行生成
-      }
-
-      return {
-        ok: true,
-        status: "simulated_preview",
-        fallbackType: "interactive_simulation",
-        simulationSteps: [
-          `1. 初始化 ${site.title} 核心控制台与上下文`,
-          `2. 触发主场景流水线执行实时流式交互`,
-          `3. 验证产出物并极速导出成品`,
-        ],
-        message: "未配置 AI 视频模型，已启用本地交互式微动效演示",
-      };
-    }
-  );
-
   // 建站默认会抓取并走 AI 富化：单 IP 30/min，避免全局 300/min 把模型调用放大
   app.post(
     "/api/sites",

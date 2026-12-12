@@ -1,11 +1,10 @@
 /**
  * P0-4 公开写端点的输入预算。
  *
- * 三组端点都无鉴权（events / vitals / workspaces 创建 / federated 排序），
+ * 三组端点都无鉴权（events / vitals / workspaces 创建），
  * 修复前它们唯一的约束是 4MB 全局 bodyLimit：
  *   - events 的 siteId/query/categoryId 无长度上限 → 一条事件可写进 MB 级文本；
  *   - workspaces 无数量上限、名册无单包上限 → 反复创建可把 vault 行撑大；
- *   - federated 接受 200×1024 维数组 → 一次请求数百 KB 的纯计算。
  * 这里逐项锁住新的边界（超限必须是 4xx，不是静默截断）。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -149,46 +148,3 @@ describe("POST /api/workspaces 配额与单包上限", () => {
   });
 });
 
-describe("POST /api/rank/federated 计算预算", () => {
-  it("候选超过 50 个 → 400", async () => {
-    const candidates = Array.from({ length: 51 }, (_, i) => ({
-      id: `cand-${i}`,
-      name: `候选 ${i}`,
-      featureVector: [1, 0, 1],
-    }));
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/rank/federated",
-      payload: { localVector: [1, 0, 1], candidates },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it("向量维度超过 256 → 400（本地/全局/候选三处同口径）", async () => {
-    const dims = Array.from({ length: 257 }, () => 0.5);
-    for (const payload of [
-      { localVector: dims },
-      { localVector: [0.5], globalVector: dims },
-      { localVector: [0.5], candidates: [{ id: "c", name: "c", featureVector: dims }] },
-    ]) {
-      const res = await app.inject({ method: "POST", url: "/api/rank/federated", payload });
-      expect(res.statusCode).toBe(400);
-    }
-  });
-
-  it("50 个候选 × 256 维仍在预算内 → 200", async () => {
-    const vector = Array.from({ length: 256 }, (_, i) => Math.sin(i));
-    const candidates = Array.from({ length: 50 }, (_, i) => ({
-      id: `cand-${i}`,
-      name: `候选 ${i}`,
-      featureVector: vector,
-    }));
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/rank/federated",
-      payload: { localVector: vector, candidates },
-    });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().count).toBe(50);
-  });
-});

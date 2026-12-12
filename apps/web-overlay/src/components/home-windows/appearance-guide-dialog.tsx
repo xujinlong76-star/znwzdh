@@ -30,12 +30,9 @@ import { OnboardingCard } from '@/components/onboarding-card'
 import { focusSearchInputWhenReady } from '@/components/search/global-spotlight-gateway'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { trackDiyEvent } from '@/lib/diy-telemetry'
-import {
-  claimHomepageAction,
-  HOMEPAGE_BANNER_DISMISSED_KEY,
-  HOMEPAGE_CLAIM_XP,
-  loadGrowthProfile,
-} from '@/lib/growth-lazy'
+// 「已设为首页」标记键：沿用成长系统时期的键名，保住老用户的已领取状态；
+// 成长系统已于 2026-12-11 删除，本键只剩向导完成标记语义。
+const HOMEPAGE_BANNER_DISMISSED_KEY = 'navhub.growth.homepageBannerDismissed.v1'
 import { toast } from '@/components/ui/use-toast'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
 
@@ -146,23 +143,23 @@ export function AppearanceGuideDialog({
   useEffect(() => {
     try {
       const dismissed = readRaw(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
-      setClaimedHomepage(dismissed || Boolean(loadGrowthProfile().homepageClaimedAt))
+      setClaimedHomepage(dismissed)
     } catch {
       // 存储不可用时仅按未领取态展示
     }
   }, [open])
 
-  // 领取设首页奖励：标记已设首页并发起成长回调
-  const handleClaimHomepage = () => {    try {
+  // 标记已设首页：只写完成标记，不再有成长奖励回调（成长系统已删除）
+  const handleClaimHomepage = () => {
+    try {
       writeRaw(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
     } catch {
-      // 容错：无痕或配额限制不阻断成长回调
+      // 容错：无痕或配额限制不阻断标记流程
     }
     setClaimedHomepage(true)
-    claimHomepageAction()
     toast({
       title: '已标记为常用起始页',
-      description: `感谢支持！Ctrl/⌘+D 可加入书签，或在浏览器设置中将本站设为主页（+${HOMEPAGE_CLAIM_XP} 经验）。`,
+      description: '感谢支持！Ctrl/⌘+D 可加入书签，或在浏览器设置中将本站设为主页。',
     })
   }
 
@@ -404,7 +401,7 @@ export function AppearanceGuideDialog({
                     <Bookmark className="h-4 w-4 text-primary" />
                     <div>
                       <p className="text-xs font-semibold text-foreground">
-                        设成浏览器起始页 / 收藏夹（领 +{HOMEPAGE_CLAIM_XP} 经验）
+                        设成浏览器起始页 / 收藏夹
                       </p>
                       <p className="text-[11px] text-muted-foreground">
                         按 <kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl/⌘+D</kbd> 一键收藏，或在浏览器设置 → 启动时打开特定网页。

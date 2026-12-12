@@ -189,8 +189,9 @@ describe('sceneEntries', () => {
     expect(STATIC_PATHS).toContain('/scenes')
   })
 
-  it('静态清单含 /exam 考试日历页', () => {
-    expect(STATIC_PATHS).toContain('/exam')
+  it('静态清单不再含已删除的 /exam 与 /algorithms', () => {
+    expect(STATIC_PATHS).not.toContain('/exam')
+    expect(STATIC_PATHS).not.toContain('/algorithms')
   })
 })
 

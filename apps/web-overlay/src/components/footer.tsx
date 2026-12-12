@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useCurrentYear } from '@/lib/use-current-year'
 import { useSiteViewModel } from '@/components/site-view-context'
-import { HOMEPAGE_CLAIM_XP } from '@/lib/growth-constants'
 import type { SiteConfig } from '@/types/site'
 
 interface FooterProps {
@@ -44,14 +43,14 @@ export function Footer({ siteInfo }: FooterProps) {
             原实现 17 个链接 + 16 个「·」分隔符全部塞进一个 flex-wrap，
             宽屏下自由折成 3 行、每行长度不均，视觉上很松垮。现按语义分两组：
               第一行「核心入口」：主页 / 用户中心 / 收藏 / 热门 / 简报
-              第二行「探索与工具」：图谱 / 算法实验室 / 短剧 / 标签 / 站点目录 /
+              第二行「探索与工具」：图谱 / 短剧 / 标签 / 站点目录 /
                                     合集 / 模块化 / 插件市场 / 视频 / 投稿 / 导入
             每组内部用 gap 而非分隔符排布，左对齐、统一基线。 */}
         <nav aria-label="页脚导航" className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground md:items-start">
           <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
             <li><Link href="/" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
             <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
-            <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">设为首页领 +{HOMEPAGE_CLAIM_XP} 经验</Link></li>
+            <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">设为首页</Link></li>
             <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏 (E2EE)</Link></li>
             <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
             <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
@@ -59,7 +58,6 @@ export function Footer({ siteInfo }: FooterProps) {
           <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
             <li><Link href="/similar" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">相似网站发现</Link></li>
             <li><Link href="/graph" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">技术生态图谱</Link></li>
-            <li><Link href="/algorithms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">前沿算法实验室<span className="ml-1 rounded-full border border-primary/20 bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary">Lab</span></Link></li>
             <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
             <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
             <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>

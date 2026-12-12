@@ -43,14 +43,6 @@
    "why": "组件层 raw palette 类（bg-emerald-500/text-blue-700 等彩色调色板）按文件基线只减不增（存量约 5500 处不清）；色彩必须走 globals.css 语义 Token——raw 色未经 AA 实测、高对比模式归一也覆盖不到（2026-11-25 UI 评审 P2-6）"
   },
   {
-   "name": "extensions",
-   "when": "staged",
-   "script": "scripts/check-extensions.mjs",
-   "blocks": true,
-   "whyNoTest": "无专属测试：脚本是对 extensions/ 清单与入口文件的薄校验（manifest 字段 + node --check），单测只能复述实现；真实回归由 pre-commit 与 CI 的 check-web-overlay 作业直接执行本脚本来暴露",
-   "why": "扩展清单的 schema 错误只有在加载时才炸，进 CI 之前就该拦住"
-  },
-  {
    "name": "upstream-ref",
    "when": "staged",
    "script": "scripts/check-upstream-ref.mjs",

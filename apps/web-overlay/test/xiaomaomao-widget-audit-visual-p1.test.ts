@@ -96,10 +96,10 @@ describe("A P1-4：悬浮坞改回横条药丸", () => {
     expect(dock).toContain("max-width:calc(100vw - 24px)");
   });
 
-  it("成长 chip 仍独占一行，8 颗按钮排成单行", () => {
-    const chip = cssRule("#xiaomaomao .xm-growth-chip");
-    expect(chip).toContain("flex:0 0 100%");
-    // 按钮行不换行：坞定宽后 8 颗 36px 钮 + 间距约 342px 一行放下
+  it("成长 chip 已删除不回潮，按钮仍排成单行", () => {
+    // 成长功能 2026-12-11 整体删除：chip 样式与元素不得复活；
+    // 按钮行不换行：坞定宽后 8 颗 36px 钮 + 间距约 342px 一行放下。
+    expect(WIDGET).not.toContain("xm-growth-chip");
     const dock = cssRule("#xiaomaomao .xm-dock");
     expect(dock).toContain("display:flex");
   });

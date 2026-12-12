@@ -74,24 +74,20 @@ afterAll(async () => {
 });
 
 describe("工具清单", () => {
-  it("包含 34 个只读工具与 13 个写工具", () => {
+  it("包含 29 个只读工具与 13 个写工具", () => {
     const read = TOOL_DEFS.filter((t) => !t.mutating);
     const write = TOOL_DEFS.filter((t) => t.mutating);
     expect(read.map((t) => t.name).sort()).toEqual([
-      "analyze_color_harmony",
       "analyze_stack_compatibility",
       "cluster_sites",
       "compare_sites",
       "compare_technologies",
-      "compile_speculation_rules",
       "evaluate_developer_intent",
-      "exchange_p2p_mesh",
       "export_sites",
       "find_tech_path",
       "get_alternatives",
       "get_architecture_recipe",
       "get_collection",
-      "get_federated_recommendations",
       "get_hotlist",
       "get_profile_summary",
       "get_site",
@@ -111,7 +107,6 @@ describe("工具清单", () => {
       "search_favorites",
       "search_plugins",
       "search_sites",
-      "synthesize_agent_tool",
     ]);
     expect(write.length).toBe(13);
   });
@@ -676,112 +671,11 @@ describe("次世代 Agentic 工具：架构配方与选型对比", () => {
     expect(plainBody.matched).toBe(false);
   });
 
-  it("analyze_color_harmony 审计 UI 调色板对比度与和谐度", async () => {
-    const res = await handlers.analyze_color_harmony({
-      palette: ["#0f172a", "#3b82f6", "#10b981"],
-      foreground: "#ffffff",
-      background: "#0f172a",
-    }, READONLY);
-    const body = payload(res);
-    expect(body.success).toBe(true);
-    expect(body.wcagContrastRatio).toBeGreaterThan(4.5);
-    expect(["AAA", "AA"]).toContain(body.wcagPassLevel);
-    expect(body.harmonyScore).toBeGreaterThanOrEqual(50);
-    expect(body.dominantColors).toHaveLength(3);
-  });
-
-  it("get_federated_recommendations 执行 LDP 差分隐私协同推荐排序", async () => {
-    const res = await handlers.get_federated_recommendations({
-      localVector: [1, 0, 1, 0],
-      globalVector: [0.5, 0.5, 0.5, 0.5],
-      candidates: [
-        { id: "cand-1", name: "AI Dev", featureVector: [1, 0, 1, 0] },
-        { id: "cand-2", name: "Design", featureVector: [0, 1, 0, 1] },
-      ],
-      personalWeight: 0.7,
-      privatize: true,
-      epsilon: 1.0,
-    }, READONLY);
-    const body = payload(res);
-    expect(body.count).toBe(2);
-    expect(body.recommendations[0].itemId).toBe("cand-1");
-    expect(body.recommendations[0].score).toBeGreaterThan(body.recommendations[1].score);
-    expect(body.privacy.epsilon).toBe(1.0);
-    expect(body.privacy.privatizedVector).toHaveLength(4);
-  });
-
-  it("compile_speculation_rules 编译 W3C Speculation Rules 规则负载", async () => {
-    const res = await handlers.compile_speculation_rules({
-      candidates: [
-        { url: "https://cursor.com", confidence: 0.95, predictedArrivalMs: 120 },
-        { url: "https://npmjs.com", confidence: 0.60, predictedArrivalMs: 300 },
-        { url: "https://example.com/logout", confidence: 0.99, predictedArrivalMs: 50 }, // 应该被过滤
-      ],
-      prerenderConfidenceThreshold: 0.8,
-      prefetchConfidenceThreshold: 0.4,
-    }, READONLY);
-    const body = payload(res);
-    expect(body.hasRules).toBe(true);
-    expect(body.rules.prerender[0].urls).toContain("https://cursor.com");
-    expect(body.rules.prefetch[0].urls).toContain("https://npmjs.com");
-    expect(body.rules.prerender[0].urls).not.toContain("https://example.com/logout");
-    expect(body.script).toContain("prerender");
-    expect(body.fallbackTags.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("synthesize_agent_tool 动态将 REST 端点与站点检索合成为 WebMCP 工具", async () => {
-    // 1. 合成站点搜索工具
-    const siteRes = await handlers.synthesize_agent_tool({
-      kind: "site_search",
-      siteSearchSpec: {
-        siteId: "github",
-        siteName: "GitHub",
-        searchUrlTemplate: "https://github.com/search?q={query}",
-        category: "开发平台",
-      },
-    }, READONLY);
-    const siteBody = payload(siteRes);
-    expect(siteBody.kind).toBe("site_search");
-    expect(siteBody.tool.name).toBe("search_github");
-    expect(siteBody.exampleInvocation.navigableUrl).toContain("https://github.com/search?q=example");
-
-    // 2. 合成单端点 REST 工具
-    const restRes = await handlers.synthesize_agent_tool({
-      kind: "rest",
-      restSpec: {
-        name: "get_weather_report",
-        description: "获取特定城市的实时天气",
-        url: "https://api.weather.example.com/v1/query",
-        method: "GET",
-        parameters: [
-          { name: "city", type: "string", in: "query", required: true },
-        ],
-      },
-    }, READONLY);
-    const restBody = payload(restRes);
-    expect(restBody.kind).toBe("rest");
-    expect(restBody.tool.name).toBe("get_weather_report");
-    expect(restBody.tool.inputSchema.properties.city).toBeDefined();
-  });
-
-  it("exchange_p2p_mesh 通过网格报文协议交换多端书签 CRDT 增量", async () => {
-    const res = await handlers.exchange_p2p_mesh({
-      nodeId: "local-node-1",
-      message: {
-        type: "HELLO",
-        senderId: "remote-peer-2",
-        seq: 1,
-        timestamp: Date.now(),
-        payload: { clock: { "remote-peer-2": 3 }, siteCount: 15 },
-      },
-    }, READONLY);
-    const body = payload(res);
-    expect(body.nodeId).toBe("local-node-1");
-    expect(body.receivedType).toBe("HELLO");
-    expect(body.peerState).toBe("SYNCING");
-    expect(body.outgoingResponse.type).toBe("SYNC_REQUEST");
-  });
-
+  
+  
+  
+  
+  
   it("get_alternatives 在双曲空间推导平替", async () => {
     const site = (await ctx.repo.listSites({ limit: 1 }))[0]!;
     const res = await handlers.get_alternatives({ idOrUrl: site.id, limit: 3 }, READONLY);

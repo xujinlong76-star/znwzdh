@@ -326,18 +326,28 @@ const nextConfig = {
         permanent: true,
       },
       {
-        // 用户中心旧路径别名：收藏/偏好的权威路由是 /favorites、/preferences
-        // （src/config/userCenterNav.ts 单一数据源），/me/favorites、
-        // /me/preferences 从未建页，直达在旧部署上回纯文本 500
-        // （2026-12-12 手机端复测）。配置层永久跳转到权威路由，
-        // 与底栏/用户中心导航口径一致；渲染前执行，不受流式竞态影响。
+        // 双设置面合并（2026-12-11）：/preferences 的画像与 AI 配置已迁入
+        // /me/settings，旧书签/外链永久重定向过去（308），不留双入口。
+        // 放配置层：路由段已删除，页面级 redirect 无从挂起；且渲染前
+        // 执行不受流式竞态影响（同上 /sites/p/1 的教训）。
+        source: "/preferences",
+        destination: "/me/settings",
+        permanent: true,
+      },
+      {
+        // 用户中心旧路径别名：收藏的权威路由是 /favorites
+        // （src/config/userCenterNav.ts 单一数据源），/me/favorites
+        // 从未建页，直达在旧部署上回纯文本 500（2026-12-12 手机端复测）。
+        // 配置层永久跳转到权威路由；渲染前执行，不受流式竞态影响。
         source: "/me/favorites",
         destination: "/favorites",
         permanent: true,
       },
       {
+        // /me/preferences 同理跳权威设置面 /me/settings（/preferences
+        // 本身已按上方双设置面合并重定向到 /me/settings，不绕一跳）。
         source: "/me/preferences",
-        destination: "/preferences",
+        destination: "/me/settings",
         permanent: true,
       },
     ];

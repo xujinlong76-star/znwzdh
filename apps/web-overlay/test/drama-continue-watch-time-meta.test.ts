@@ -157,9 +157,11 @@ describe('/drama「继续追」行：相对时间 meta', () => {
 
   it('SSR 首帧不渲染追剧区（mounted 闸与服务端对齐，防水合失败）', () => {
     setWatchlist([entry({ title: '追更剧' })])
-    const html = renderDrama()
-    expect(html).not.toContain('上次进度')
-    expect(html).toContain('我的追剧')
+    const ssr = renderToString(createElement(DramaContent, { sites: SITES }))
+    expect(ssr).not.toContain('上次进度')
+    expect(ssr).toContain('我的追剧')
+    // mounted 后追剧区才出现，继续追行带真实相对时间 meta
+    expect(renderDrama()).toContain('上次进度 3天前')
   })
 })
 

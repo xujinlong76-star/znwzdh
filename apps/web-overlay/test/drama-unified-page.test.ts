@@ -163,6 +163,12 @@ function render(): string {
   return mountHtml(createElement(DramaContent, { sites: SITES }));
 }
 
+// SSR 首帧（不挂载）：mounted 闸前角标只出「我的追剧」入口。
+function renderSsr(): string {
+  unifiedState.data = SNAPSHOT;
+  return renderToString(createElement(DramaContent, { sites: SITES })).replace(/<!-- -->/g, "");
+}
+
 describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
   it("置顶工具栏：sticky 置顶、搜索框与题材/形态筛选在首屏", () => {
     watchlistState.entries = [];
@@ -187,10 +193,11 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
       reservedEntry("明日开播剧", TOMORROW),
     ];
     // 追剧数据是本地存储面，mounted 闸后才切换（防水合失败）：
-    // SSR 首帧只出「我的追剧」入口，数字公式由源码断言钉住。
-    const html = render();
-    expect(html).toContain("我的追剧");
-    expect(html).not.toContain("在追 3 部");
+    // SSR 首帧只出「我的追剧」入口，mounted 后角标写真实数字。
+    const ssr = renderSsr();
+    expect(ssr).toContain("我的追剧");
+    expect(ssr).not.toContain("在追 3 部");
+    expect(render()).toContain("在追 3 部 · 明日开播 1 部");
     const src = readFileSync(resolve(ROOT, "src/components/drama-content.tsx"), "utf8");
     expect(src).toContain("`在追 ${stats?.tracking ?? 0} 部 · 明日开播 ${tomorrowCount} 部`");
   });

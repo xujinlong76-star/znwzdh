@@ -10,6 +10,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import {
+  VISIBILITY_BATCH_SIZE,
+  chunkSiteIds,
+  runVisibilityBatches,
+} from '../src/lib/admin-visibility-batch'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -46,9 +51,31 @@ describe('投稿列表加载失败显式报错', () => {
 
 describe('链接巡检批量处置分片', () => {
   const page = overlaySource('src/app/admin/data/link-health/page.tsx')
-  it('按接口上限 200 分片提交并汇总 updated', () => {
-    expect(page).toContain('VISIBILITY_BATCH_SIZE = 200')
-    expect(page).toContain('slice(i, i + VISIBILITY_BATCH_SIZE)')
+  // 分片逻辑已抽到 lib/admin-visibility-batch 纯函数：真跑行为，
+  // 页面侧只断言接线（不再断言页面内联常量/切片字符串）。
+  it('按接口上限 200 分片提交并汇总 updated', async () => {
+    expect(VISIBILITY_BATCH_SIZE).toBe(200)
+    expect(page).toContain('runVisibilityBatches(siteIds, visible')
+    const ids = Array.from({ length: 450 }, (_, i) => `site-${i}`)
+    expect(chunkSiteIds(ids).map((c) => c.length)).toEqual([200, 200, 50])
+    const sent: number[] = []
+    const result = await runVisibilityBatches(ids, false, async (chunk) => {
+      sent.push(chunk.length)
+      return { updated: chunk.length }
+    })
+    expect(sent).toEqual([200, 200, 50])
+    expect(result).toEqual({ ok: true, updated: 450 })
+  })
+  it('中途失败停在失败片，已成功片如实计入 updated', async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `site-${i}`)
+    let calls = 0
+    const result = await runVisibilityBatches(ids, true, async (chunk) => {
+      calls += 1
+      if (calls === 2) throw new Error('接口拒绝')
+      return { updated: chunk.length }
+    })
+    expect(calls).toBe(2)
+    expect(result).toEqual({ ok: false, updated: 200, error: '接口拒绝' })
   })
   it('清单截断时如实提示总数（total）', () => {
     expect(page).toContain('total')

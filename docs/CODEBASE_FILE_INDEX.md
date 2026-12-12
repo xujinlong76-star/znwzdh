@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T23:20:06.530Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T23:45:42.108Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 632 | 629 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9742 | 3181 | 6561 |
+| `apps/web-overlay` | 9741 | 3180 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12000** | **5328** | **6671** |
+| **合计** | **11999** | **5327** | **6671** |
 
 ## `根级文件`
 
@@ -2262,7 +2262,6 @@
 | `apps/web-overlay/src/components/home-windows/appearance-guide-dialog.tsx` | 436 |
 | `apps/web-overlay/src/components/home-windows/drama-mini-dialog.tsx` | 61 |
 | `apps/web-overlay/src/components/home-windows/pinned-corner-widgets.tsx` | 80 |
-| `apps/web-overlay/src/components/home-windows/plugin-spotlight-dialog.tsx` | 227 |
 | `apps/web-overlay/src/components/home-windows/quick-dock-all-dialog.tsx` | 205 |
 | `apps/web-overlay/src/components/home-windows/today-center-dialog.tsx` | 185 |
 | `apps/web-overlay/src/components/home-windows/widget-box-dialog.tsx` | 207 |
@@ -3102,7 +3101,7 @@
 | `apps/web-overlay/src/registry/new-york/ui/tooltip.tsx` | 32 |
 | `apps/web-overlay/src/services/siteConfigService.ts` | 163 |
 | `apps/web-overlay/src/styles/display-mode.css` | 161 |
-| `apps/web-overlay/src/styles/globals.css` | 1145 |
+| `apps/web-overlay/src/styles/globals.css` | 1147 |
 | `apps/web-overlay/src/styles/reduced-motion.css` | 36 |
 | `apps/web-overlay/src/styles/skip-link.css` | 45 |
 | `apps/web-overlay/src/types/lunar-javascript.d.ts` | 31 |
@@ -3126,7 +3125,7 @@
 | `apps/web-overlay/test/admin-auth-source-guard.test.ts` | 127 |
 | `apps/web-overlay/test/admin-brand-logo.test.ts` | 36 |
 | `apps/web-overlay/test/admin-category-impact.test.ts` | 188 |
-| `apps/web-overlay/test/admin-deep-1212.test.ts` | 57 |
+| `apps/web-overlay/test/admin-deep-1212.test.ts` | 84 |
 | `apps/web-overlay/test/admin-failure-visible.test.ts` | 45 |
 | `apps/web-overlay/test/admin-guard.test.ts` | 335 |
 | `apps/web-overlay/test/admin-lazy-guard.test.ts` | 47 |
@@ -3188,7 +3187,7 @@
 | `apps/web-overlay/test/category-count-unification.test.ts` | 157 |
 | `apps/web-overlay/test/category-density-menu-guard.test.ts` | 94 |
 | `apps/web-overlay/test/category-hero.test.ts` | 136 |
-| `apps/web-overlay/test/category-hub.test.ts` | 185 |
+| `apps/web-overlay/test/category-hub.test.ts` | 187 |
 | `apps/web-overlay/test/category-pagination.test.ts` | 92 |
 | `apps/web-overlay/test/category-pipeline.test.ts` | 185 |
 | `apps/web-overlay/test/category-registry-snapshot.test.ts` | 46 |
@@ -3273,15 +3272,15 @@
 | `apps/web-overlay/test/drag-persist-components.test.ts` | 128 |
 | `apps/web-overlay/test/drag-persist-storage-behavior.test.ts` | 742 |
 | `apps/web-overlay/test/drag-system-guard.test.ts` | 342 |
-| `apps/web-overlay/test/drama-continue-watch-time-meta.test.ts` | 182 |
+| `apps/web-overlay/test/drama-continue-watch-time-meta.test.ts` | 184 |
 | `apps/web-overlay/test/drama-dark-mode.test.ts` | 90 |
-| `apps/web-overlay/test/drama-due-badge.test.ts` | 279 |
+| `apps/web-overlay/test/drama-due-badge.test.ts` | 288 |
 | `apps/web-overlay/test/drama-duplicate-keys.test.ts` | 198 |
 | `apps/web-overlay/test/drama-featured-genres.test.ts` | 91 |
 | `apps/web-overlay/test/drama-rankings-section.test.ts` | 229 |
 | `apps/web-overlay/test/drama-retry.test.ts` | 171 |
 | `apps/web-overlay/test/drama-search.test.ts` | 186 |
-| `apps/web-overlay/test/drama-unified-page.test.ts` | 235 |
+| `apps/web-overlay/test/drama-unified-page.test.ts` | 242 |
 | `apps/web-overlay/test/drama-unified.test.ts` | 263 |
 | `apps/web-overlay/test/drama-watch-migration.test.ts` | 143 |
 | `apps/web-overlay/test/drama-watch-stats.test.ts` | 170 |
@@ -3686,7 +3685,7 @@
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
-| `apps/web-overlay/test/secure-random.test.ts` | 122 |
+| `apps/web-overlay/test/secure-random.test.ts` | 129 |
 | `apps/web-overlay/test/security-headers.test.ts` | 374 |
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 197 |

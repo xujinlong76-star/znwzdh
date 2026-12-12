@@ -55,8 +55,10 @@ describe('分类页结构', () => {
     const page = overlayFile(ROUTE)
     expect(page).toContain('params: Promise<{ slug: string }>')
     expect(page).toContain('categoryPageUrlKey')
-    expect(page).toContain('isCategoryUuidRef(safeRef)')
-    expect(page).toMatch(/permanentRedirect\(categoryHref\(urlKey, 1\)\)/)
+    // 别名判定已泛化为 categoryAliasRedirect（uuid / reg-* id / 旧 slug
+    // 一并 301 到 slug 规范形，行为覆盖在 category-url.test.ts）
+    expect(page).toContain('categoryAliasRedirect(safeRef, data.category, 1)')
+    expect(page).toContain('if (aliasTarget) permanentRedirect(aliasTarget)')
     // 规范 key 的派生只在 category-board 的 categoryPageUrlKey 里做一次
     expect(overlayFile(BOARD)).toContain('categoryUrlKey')
   })

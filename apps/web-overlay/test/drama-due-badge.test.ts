@@ -147,6 +147,12 @@ function renderDrama(): string {
   return mountHtml(createElement(DramaContent, { sites: SITES }))
 }
 
+// SSR 首帧（不挂载、effect 不跑）：mounted 闸前只出「我的追剧」入口，
+// 与服务端输出对齐防水合失败；mounted 后才切换真实待看文案。
+function renderDramaSsr(): string {
+  return renderToString(createElement(DramaContent, { sites: SITES })).replace(/<!-- -->/g, '')
+}
+
 describe('底栏「短剧」Tab：待看角标', () => {
   it('due=0（空清单）：无角标、无占位，aria-label 只是「短剧」', () => {
     setWatchlist([])
@@ -226,14 +232,17 @@ describe('/drama 页顶「我的追剧」药丸：待看文案', () => {
 
   it('due=3：mounted 后显示「今日待看 3 部 · 去追剧清单」（SSR 首帧退回入口）', () => {
     setWatchlist(dueEntries(3))
-    const html = renderDrama()
-    expect(html).toContain('>我的追剧</a>')
+    const ssr = renderDramaSsr()
+    expect(ssr).toContain('>我的追剧</a>')
+    expect(ssr).not.toContain('今日待看')
+    expect(renderDrama()).toContain('>今日待看 3 部 · 去追剧清单</a>')
     expect(readSrc('components/drama-content.tsx')).toContain('`今日待看 ${dueCount} 部 · 去追剧清单`')
   })
 
   it('due=12：药丸写真实数（不做 9+ 封顶，公式直写 dueCount）', () => {
     setWatchlist(dueEntries(12))
-    expect(renderDrama()).toContain('>我的追剧</a>')
+    expect(renderDramaSsr()).toContain('>我的追剧</a>')
+    expect(renderDrama()).toContain('>今日待看 12 部 · 去追剧清单</a>')
     expect(readSrc('components/drama-content.tsx')).toContain('dueCount > 0 ? `今日待看 ${dueCount} 部')
   })
 
@@ -253,7 +262,7 @@ describe('/drama 页顶「我的追剧」药丸：待看文案', () => {
       entry({ title: '今天已看剧', dismissedOn: localDateKey(NOW) }),
       entry({ title: '刚看过剧', lastProgressAt: NOW }),
     ])
-    expect(renderDrama()).toContain('>我的追剧</a>')
+    expect(renderDrama()).toContain('>今日待看 1 部 · 去追剧清单</a>')
   })
 })
 

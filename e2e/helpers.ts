@@ -659,7 +659,10 @@ export async function pressUntilVisible(
  * 菜单内入口——断言面不变，只换到达路径。
  */
 export async function openToolbarMore(page: Page): Promise<void> {
-  const probe = page.getByText('外观与阅读', { exact: true });
+  // 探针用菜单本身：菜单底部「外观与阅读」行在窄屏单列菜单里沉在滚动区
+  // 底部，拿它当探针会误判未打开而反复点「更多」把菜单点关（2026-12-13
+  // CI 分片 3/4 view-modes 390 实证）。
+  const probe = page.getByRole('menu', { name: '更多', exact: true });
   await clickUntilVisible(page.getByRole('button', { name: '更多', exact: true }), probe, {
     timeout: 60_000,
   });

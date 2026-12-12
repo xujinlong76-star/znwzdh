@@ -387,6 +387,13 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 每次重拖前重新量测坐标；落位断言不变
     let moved = false
     for (let attempt = 0; attempt < 3 && !moved; attempt++) {
+      // 上一轮拖拽若落成框选多选（CI 实证已选 8 项 + 批量条），
+      // 不清选再拖只会拖动选区/继续框选，源卡永远不跨组——先取消全选。
+      const clearSelection = page.getByRole('button', { name: /取消全选/ })
+      if (await clearSelection.isVisible().catch(() => false)) {
+        await clearSelection.click().catch(() => {})
+        await page.waitForTimeout(300)
+      }
       // 每轮重拖前重新对齐双卡同屏：拖拽自动滚动会把源卡带出视口，
       // 用旧坐标重拖会抓到视口外（trace 实证重拖坐标 y=-174/-1134）
       await expect

@@ -41,6 +41,8 @@ export interface DisplayModeControllerProps {
   variant?: 'toolbar' | 'inline'
   className?: string
   defaultOpen?: boolean
+  /** 面板开合回调（顶栏据此在面板关闭后收起「更多」菜单） */
+  onOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -63,6 +65,7 @@ export function DisplayModeController({
   variant = 'toolbar',
   className,
   defaultOpen = false,
+  onOpenChange,
 }: DisplayModeControllerProps) {
   const initialViewMode = useInitialViewMode()
   const isBelowMd = useIsBelowMd()
@@ -73,7 +76,14 @@ export function DisplayModeController({
   const display = useDisplayMode()
   const { capture: captureAnchor, restore: restoreAnchor } = useScrollAnchor()
 
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpenState] = useState(defaultOpen)
+  const setOpen = useCallback(
+    (nextOpen: boolean) => {
+      setOpenState(nextOpen)
+      onOpenChange?.(nextOpen)
+    },
+    [onOpenChange],
+  )
   const [hoveredLayout, setHoveredLayout] = useState<LayoutId | null>(null)
   const [hoveredSurface, setHoveredSurface] = useState<SurfaceId | null>(null)
   const [focusedLayoutIndex, setFocusedLayoutIndex] = useState(0)
@@ -187,7 +197,7 @@ export function DisplayModeController({
         clearPreviewNow()
       }
     },
-    [clearPreviewNow],
+    [clearPreviewNow, setOpen],
   )
 
   const handlePreviewLayout = useCallback(
@@ -297,6 +307,7 @@ export function DisplayModeController({
       committed,
       restoreScrollAnchor,
       restoreTriggerFocus,
+      setOpen,
     ],
   )
 
@@ -336,7 +347,7 @@ export function DisplayModeController({
     toast({ title: '已恢复默认展示模式', description: '图文卡片 · 极简质感 · 标准间距 · 字段全开' })
     restoreScrollAnchor(anchor)
     restoreTriggerFocus(true)
-  }, [captureAnchor, clearPreviewNow, display, restoreScrollAnchor, restoreTriggerFocus, toast])
+  }, [captureAnchor, clearPreviewNow, display, restoreScrollAnchor, restoreTriggerFocus, setOpen, toast])
 
   /**
    * 完整 WAI-ARIA radiogroup 键盘导航（两组共用同一模型）：

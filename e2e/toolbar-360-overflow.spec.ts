@@ -242,30 +242,31 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     await page.goto('/');
     const todayBtn = page.getByRole('button', { name: '更多', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('button[aria-label="多选模式"]')).toBeHidden();
+    // 首页收缩方案 C：顶栏常驻多选钮已删，多选只剩「更多」菜单入口；
+    // 多选态的真实 UI 是底部批量操作坞（selectionMode 时挂载）。
+    await expect(page.locator('button[aria-label="多选模式"]')).toHaveCount(0);
     const menuItem = page.getByRole('menuitem', { name: /多选模式/ });
     await clickUntilVisible(
       page.getByRole('button', { name: '更多', exact: true }),
       menuItem,
     );
     await expect(menuItem).toBeVisible();
-    // 多选钮本体在 360px 是 hidden sm:inline-flex（本用例首断言即其隐藏），
-    // 可见性探针永假：改以 aria-pressed 翻转作探针，菜单点击后菜单关闭，
-    // 未翻转则重开菜单再点（首点容错，终局断言不变）
-    const pressedBtn = page.locator('button[aria-label="多选模式"][aria-pressed="true"]');
+    const batchDock = page.getByRole('complementary', { name: '批量操作微浮坞' });
     for (let attempt = 0; attempt < 3; attempt++) {
       await menuItem.click();
-      const pressed = await expect
-        .poll(() => pressedBtn.count(), { timeout: 3_000 })
-        .toBe(1)
+      const entered = await expect(batchDock)
+        .toBeVisible({ timeout: 3_000 })
         .then(() => true)
         .catch(() => false);
-      if (pressed) break;
+      if (entered) break;
       await clickUntilVisible(
         page.getByRole('button', { name: '更多', exact: true }),
         menuItem,
       );
     }
-    await expect(pressedBtn).toHaveCount(1);
+    await expect(batchDock).toBeVisible();
+    // 菜单内入口随多选态翻转为「退出多选」，证明开关状态真的翻转
+    await openToolbarMore(page);
+    await expect(page.getByRole('menuitem', { name: /退出多选/ })).toBeVisible();
   });
 });

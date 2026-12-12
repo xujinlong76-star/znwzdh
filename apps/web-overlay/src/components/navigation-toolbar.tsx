@@ -7,7 +7,7 @@
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -158,7 +158,11 @@ const loadSiteDisplayModeSwitcher = () =>
 const SiteDisplayModeSwitcher = dynamic(loadSiteDisplayModeSwitcher, { ssr: false })
 
 // 懒加载展示模式切换器：首屏只渲染触发按钮，点开才拉 chunk
-function LazySiteDisplayModeSwitcher() {
+function LazySiteDisplayModeSwitcher({
+  onOpenChange,
+}: {
+  onOpenChange?: (open: boolean) => void
+}) {
   "use memo"
   const initialViewMode = useInitialViewMode()
   const currentMeta = getCardDisplayModeMeta(initialViewMode)
@@ -175,7 +179,7 @@ function LazySiteDisplayModeSwitcher() {
     )
   }
 
-  if (ready) return <SiteDisplayModeSwitcher defaultOpen />
+  if (ready) return <SiteDisplayModeSwitcher defaultOpen onOpenChange={onOpenChange} />
 
   return (
     <Button
@@ -208,7 +212,7 @@ const AppearanceQuickPopover = dynamic(loadAppearanceQuickPopover, { ssr: false 
 function LazyAppearanceQuickPopover({
   onOpenAppearanceGuide,
 }: {
-  onOpenAppearanceGuide?: () => void
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
 }) {
   "use memo"
   const [requested, setRequested] = useState(false)
@@ -268,7 +272,7 @@ interface NavigationToolbarProps {
   pinnedWidgetCount?: number
   onOpenTodayCenter?: () => void
   onOpenWidgetBox?: () => void
-  onOpenAppearanceGuide?: () => void
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
   onToggleDiyLayout?: () => void
   onPrefetchDiyChunks?: () => void
   isEditingLayout?: boolean
@@ -319,6 +323,22 @@ export const NavigationToolbar = memo(function NavigationToolbar({
     window.addEventListener('navhub:focus-search', onFocusSearch)
     return () => window.removeEventListener('navhub:focus-search', onFocusSearch)
   }, [])
+  // 「更多」菜单受控开合（2026-12-13 CI 定性）：外观浮层/展示面板嵌在菜单内，
+  // Radix 层栈里嵌套层交互不关闭下层菜单——外观 CTA 打开向导小窗、展示面板
+  // 选完骨架后，模态菜单仍残留打开并 aria-hidden 整页（工作台标题/胶囊按钮
+  // 在无障碍树里消失、焦点被菜单陷阱夺回）。故打开向导小窗前先关菜单；
+  // 展示面板关闭后关菜单并把焦点归还「更多」按钮（面板触发器随菜单卸载）。
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null)
+  const handleOpenAppearanceGuide = (tab?: 'appearance' | 'guide') => {
+    setMoreOpen(false)
+    onOpenAppearanceGuide?.(tab)
+  }
+  const handleDisplayPanelOpenChange = (open: boolean) => {
+    if (open) return
+    setMoreOpen(false)
+    requestAnimationFrame(() => moreButtonRef.current?.focus())
+  }
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
@@ -409,9 +429,10 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
 
             {/* 🧭 探索矩阵（2 列分组网格大菜单，与侧栏唯一收口，零超长滚动） */}
-            <DropdownMenu>
+            <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
               <DropdownMenuTrigger asChild>
                 <Button
+                  ref={moreButtonRef}
                   variant="ghost"
                   size="icon"
                   className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
@@ -613,9 +634,9 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                 {/* 方案 C：主题/字号/展示模式收进「更多」，顶栏只留用户中心 + DIY + 更多 */}
                 <div className="flex items-center gap-1 px-1">
                   <span className="px-1 text-xs font-medium text-foreground">外观与阅读</span>
-                  <LazyAppearanceQuickPopover onOpenAppearanceGuide={onOpenAppearanceGuide} />
+                  <LazyAppearanceQuickPopover onOpenAppearanceGuide={handleOpenAppearanceGuide} />
                   <FontSizeToggle />
-                  <LazySiteDisplayModeSwitcher />
+                  <LazySiteDisplayModeSwitcher onOpenChange={handleDisplayPanelOpenChange} />
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>

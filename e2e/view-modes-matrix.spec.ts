@@ -187,15 +187,26 @@ async function switchViewModeViaToolbar(
   const collapseDeadline = Date.now() + 30_000
   while (Date.now() < collapseDeadline) {
     if (await trigger.isVisible().catch(() => false)) break
-    await openToolbarMore(page).catch(() => {})
-    if (await trigger.isVisible().catch(() => false)) break
+    // 先收搜索再开「更多」：移动端搜索展开时工具行整行隐藏，「更多」
+    // 按钮不可见，此时 openToolbarMore 会把 60s 预算烧在点隐藏按钮上，
+    // 轮询 deadline 先过期（2026-12-13 CI 分片 3/4 390 实证）。
+    // Escape 只在搜索展开时按——无条件 Escape 会把刚打开的「更多」
+    // 菜单关掉，触发器永不可见。
+    let collapsedSearch = false
     for (const name of ['收起搜索', '收起搜索面板']) {
       const btn = page.getByRole('button', { name, exact: true })
       if (await btn.isVisible().catch(() => false)) {
         await btn.click({ timeout: 5_000 }).catch(() => {})
+        collapsedSearch = true
       }
     }
-    await page.keyboard.press('Escape').catch(() => {})
+    if (collapsedSearch) {
+      await page.keyboard.press('Escape').catch(() => {})
+      await page.waitForTimeout(500)
+      continue
+    }
+    await openToolbarMore(page).catch(() => {})
+    if (await trigger.isVisible().catch(() => false)) break
     await page.waitForTimeout(500)
   }
   await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {})
@@ -221,7 +232,12 @@ async function switchViewModeViaToolbar(
       }
       continue
     }
-    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    // 真触发器是 toggle：aria-expanded=true 时再点会把面板点关，
+    // 陷入开/关奇偶竞态（chunk 冷加载时面板迟现最易触发）。
+    const expanded = await trigger.getAttribute('aria-expanded').catch(() => null)
+    if (expanded !== 'true') {
+      await trigger.click({ timeout: 5_000 }).catch(() => {})
+    }
     await page.waitForTimeout(1000)
   }
 
@@ -244,9 +260,15 @@ async function switchViewModeViaToolbar(
   const clickOption = async (target: ReturnType<Page['locator']>) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!(await sheetOrPanel.isVisible().catch(() => false))) {
-        await trigger.click({ timeout: 5_000 }).catch(() => {})
+        // 面板关闭后「更多」菜单一并收起，触发器随菜单卸载：
+        // 重开须先开菜单再点触发器（toggle 守卫同上）。
+        await openToolbarMore(page).catch(() => {})
+        const expanded = await trigger.getAttribute('aria-expanded').catch(() => null)
+        if (expanded !== 'true') {
+          await trigger.click({ timeout: 5_000 }).catch(() => {})
+        }
         try {
-          await expect(sheetOrPanel).toBeVisible({ timeout: 2_000 })
+          await expect(sheetOrPanel).toBeVisible({ timeout: 5_000 })
         } catch {
           // 未出现也继续，下一轮点按失败会再重试。
         }

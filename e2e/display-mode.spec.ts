@@ -230,9 +230,17 @@ async function openPanel(page: Page) {
   while (Date.now() < deadline) {
     if (await panel.isVisible().catch(() => false)) return
     await openToolbarMore(page).catch(() => {})
-    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    // 真切换器挂载后触发器是 toggle：面板开着时再点会把它点关。
+    // chunk 冷加载时面板 2s 内未现、盲目重击会在面板刚打开后把它关掉，
+    // 轮询陷入开/关奇偶竞态（2026-12-13 CI scroll-anchor 实证：菜单开着、
+    // 真触发器在场、面板恒关）。只在 aria-expanded 非 true 时点，并给
+    // 面板 5s 落位预算。
+    const expanded = await trigger.getAttribute('aria-expanded').catch(() => null)
+    if (expanded !== 'true') {
+      await trigger.click({ timeout: 5_000 }).catch(() => {})
+    }
     try {
-      await expect(panel).toBeVisible({ timeout: 2_000 })
+      await expect(panel).toBeVisible({ timeout: 5_000 })
       return
     } catch {
       // 未出现：首点丢了或切换器仍在加载；继续轮询。
@@ -859,9 +867,14 @@ async function tapTriggerUntilPanel(page: Page) {
   while (Date.now() < deadline) {
     if (await panel.isVisible().catch(() => false)) return
     await openToolbarMore(page).catch(() => {})
-    await trigger.tap({ timeout: 5_000 }).catch(() => {})
+    // 与 openPanel 同口径：真触发器是 toggle，aria-expanded=true 时
+    // 再 tap 会把刚打开的抽屉点关，陷入开/关奇偶竞态。
+    const expanded = await trigger.getAttribute('aria-expanded').catch(() => null)
+    if (expanded !== 'true') {
+      await trigger.tap({ timeout: 5_000 }).catch(() => {})
+    }
     try {
-      await expect(panel).toBeVisible({ timeout: 2_000 })
+      await expect(panel).toBeVisible({ timeout: 5_000 })
       return
     } catch {
       // 未出现：首 tap 丢了或切换器仍在加载；继续轮询。
@@ -909,9 +922,10 @@ test.describe('display-mode: bottom sheet @touch', () => {
     await expect(panel).toBeHidden({ timeout: 10_000 })
     expect(page.url()).not.toContain('/site/')
     await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0)
-    // 焦点回到触发器（Radix onCloseAutoFocus + restoreTriggerFocus）：
-    // 若轻触穿透到底层卡片/搜索框，焦点会落在别的元素上。
-    await expect(page.getByTestId('site-display-mode-trigger')).toBeFocused()
+    // 焦点回到调用入口：展示触发器在「更多」菜单内，抽屉关闭后菜单
+    // 一并收起（触发器随之卸载），焦点归还「更多」按钮；若轻触穿透到
+    // 底层卡片/搜索框，焦点会落在别的元素上。
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeFocused()
   })
 
   test('触屏点选骨架提交：点 layout-opt-list 即切换并收起抽屉', async ({ page }) => {

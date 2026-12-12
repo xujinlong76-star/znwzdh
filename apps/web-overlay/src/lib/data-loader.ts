@@ -27,8 +27,16 @@ export function repairBrandAssetPath(value: string | undefined): string | undefi
 export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
     // 中枢/文档形状异常时降级为默认配置，不能让首页 SSR 因 null.appearance 抛错。
     const raw = (siteDataRaw && typeof siteDataRaw === 'object' ? siteDataRaw : {}) as Partial<SiteInfo>
+    // basic 缺失/形状异常同样降级：首页 SEO 与 JSON-LD 直读 basic.title，
+    // undefined.title 会让直达 SSR 整页抛错（与 appearance 同口径守卫）。
+    const rawBasic = (raw.basic && typeof raw.basic === 'object' ? raw.basic : {}) as Partial<SiteInfo['basic']>
     return {
         ...raw,
+        basic: {
+            title: typeof rawBasic.title === 'string' ? rawBasic.title : '',
+            description: typeof rawBasic.description === 'string' ? rawBasic.description : '',
+            keywords: typeof rawBasic.keywords === 'string' ? rawBasic.keywords : '',
+        },
         appearance: {
             ...raw.appearance,
             // 死路径品牌图修复（58q8 ④）：旧配置里的 alogo/favicon 死路径

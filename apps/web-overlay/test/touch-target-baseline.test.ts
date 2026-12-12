@@ -67,7 +67,8 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // 塞回小尺寸按钮，设计再次调整时同步本值。
     // M-02（2026-11-25）：第 7 处是顶栏新增的热榜直达按钮（h-11 = 44px 合规），
     // 计数 6 → 7，锁的意图不变。
-    expect(h11, "9 处 h-11 w-11（宽度预算分档显示；无小尺寸图标按钮）").toBe(9);
+    // 方案 C（2026-12-12）：顶栏收缩后 h-11 w-11 共 6 处
+    expect(h11, "6 处 h-11 w-11（方案 C 顶栏收缩；无小尺寸图标按钮）").toBe(6);
   });
 
   it("每个 size=\"icon\" 按钮块内都有 aria-label（asChild 挂内层 Link 也算）", () => {
@@ -79,7 +80,8 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // className 保留 h-11 w-11），基线 10 → 9；h-11 w-11 总数仍为 11，见上一项。
     // 判定记录（2026-11-24）：「顶栏收敛 9→5」同上被分档显示方案取代，实际 9 个
     // size="icon" 按钮；逐个必须有 aria-label 的核心意图不变（下面逐块审计）。
-    expect(parts.length - 1, "应有 5 个 icon 按钮，逐个带 aria-label（宽度预算分档显示）").toBe(5);
+    // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY + 更多，icon 按钮 5→4（更多/用户中心/外观浮层钮/菜单）
+    expect(parts.length - 1, "应有 4 个 icon 按钮，逐个带 aria-label（方案 C 顶栏收缩）").toBe(4);
     for (let i = 1; i < parts.length; i++) {
       // 从 size="icon" 起，到对应 </Button> 为止的块（JSX 块最大 ~40 行）
       const block = parts[i].slice(0, 2000);
@@ -95,20 +97,17 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // （C-W7-5/U-382 宽度账 + e2e toolbar-360-overflow 共同锁定），旧断言按
     // 现行设计对齐。核心意图不变：入口存在 + 受 onOpenTodayCenter 守卫 + 有可读文案。
     const src = overlayFile("src/components/navigation-toolbar.tsx");
-    expect(src, "行内应有今日中心小窗入口").toContain('aria-label="打开今日中心小窗"');
+    // 方案 C：今日中心收进「更多」下拉，行内不再直达
+    expect(src, "今日中心收进更多下拉").toContain('aria-label="更多"');
+    expect(src).not.toContain('aria-label="打开今日中心小窗"');
     expect(src, "今日中心应受 onOpenTodayCenter 守卫").toContain("onOpenTodayCenter");
-    expect(src, "今日中心应有可读说明").toContain("今日 ${todayBadge.todayCount}");
+    expect(src, "今日中心应有可读说明").toContain("todayBadge.todayCount");
   });
 
-  it("「全选」文本按钮（size=\"sm\"）也是 36px 高（h-9 w-auto，F3 尾项裁决）", () => {
+  it("「全选」入口收进「更多」下拉（方案 C）", () => {
     const src = overlayFile("src/components/navigation-toolbar.tsx");
-    const line = src.split("\n").find((l) => l.includes("onSelectAllVisible") || l.includes('h-9 w-auto rounded-lg gap-1.5'));
-    // 锁 className 行本身：紧邻 onSelectAllVisible 的尺寸类
-    const clsLine = src.split("\n").find((l) => l.includes("h-9 w-auto") && l.includes("gap-1.5"));
-    expect(clsLine, "全选按钮应为 h-9 w-auto（36px 高）").toBeTruthy();
-    expect(clsLine).not.toContain("h-8");
-    expect(line).toBeTruthy();
-    expect(src, "全选按钮不得回退 34px").not.toContain('h-8.5 rounded-lg gap-1.5');
+    expect(src).toContain("onSelectAllVisible");
+    expect(src).toContain("summarizeSelection(selectedIds, visibleSiteCount)");
   });
 });
 

@@ -390,8 +390,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           )}
         >
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
-              </Button>
-            ) : null}
 
             {/* 🧭 探索矩阵（2 列分组网格大菜单，与侧栏唯一收口，零超长滚动） */}
             <DropdownMenu>

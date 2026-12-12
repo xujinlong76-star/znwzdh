@@ -140,29 +140,30 @@ describe("U-155：外观按钮是图标 + 可见文字「DIY 排版」", () => {
 });
 
 describe("U-155：360px/390px 融合宽度账（小组件盒并入今日效率中心，外观收进聚合浮层）", () => {
-  it("360px/390px 行内统一 7 个 44px 按钮：7×44 + 6×2 间隙 = 320 ≤ 336 可用宽", () => {
+  it("方案 C 顶栏只留用户中心 + DIY + 更多（2026-12-12 取代 U-155 七钮宽度账）", () => {
     const src = overlayFile("src/components/navigation-toolbar.tsx");
     for (const marker of [
+      'aria-label="更多"',
+      'aria-label="用户中心"',
+      'data-testid="diy-toggle-btn"',
+      'aria-label="打开菜单"',
+      // 收进下拉的入口仍在源码内可达
+      "<FontSizeToggle",
+      "<LazyAppearanceQuickPopover",
+      "onOpenTodayCenter",
+      'href="/hot"',
+    ]) {
+      expect(src, `顶栏应有 ${marker}`).toContain(marker);
+    }
+    for (const gone of [
       'aria-label="打开今日中心小窗"',
       'aria-label="探索矩阵与导航工具箱"',
       'aria-label="热榜"',
       'aria-label="多选模式"',
-      "<FontSizeToggle",
-      "<LazyAppearanceQuickPopover",
-      'data-testid="diy-toggle-btn"',
-      'aria-label="打开菜单"',
     ]) {
-      expect(src, `顶栏应有 ${marker}`).toContain(marker);
+      expect(src, `顶栏直达钮应已收起 ${gone}`).not.toContain(gone);
     }
-    // C-W7-5：多选按钮 <640px 隐藏（hidden sm:inline-flex），入口在探索菜单内
-    const multi = buttonBlock(src, "多选模式");
-    expect(multi, "多选按钮 <640px 应隐藏").toContain("hidden");
-    expect(multi, "多选按钮 ≥640px 应恢复显示").toContain("sm:inline-flex");
-    // 2026-11-24 效率三合一：小组件盒已并入今日中心小窗 + 探索 2 列菜单，顶栏不再单占一格
     expect(src).not.toContain('aria-label="打开桌面小组件盒"');
-    // 移动端（<sm）行内 7 个 44px 控件，gap-0.5 = 2px（见 navigation-toolbar L325-327 注释）
-    expect(7 * 44 + 6 * 2).toBe(320);
-    expect(320).toBeLessThanOrEqual(360 - 24);
   });
 
   it("桌面小组件盒仍保留在探索菜单内（受 onOpenWidgetBox 守卫）及今日效率中心 Tab 内", () => {

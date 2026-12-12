@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 卡片能不能用键盘打开 + 外站能不能反过来操控我们的标签页。
  *
@@ -361,7 +362,11 @@ describe("这一版补齐的管理端两处", () => {
 });
 
 describe("超级控制台（Spotlight）：对话框语义与「当前行」的申报", () => {
-  const text = overlaySource("src/components/search/spotlight-modal.tsx");
+  const text = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
+  // 2026-12-07 合体后站点/视频/插件三套列表抽到 spotlight-results.tsx，
+  // 扁平编号与 hover 显形规则随之迁移，断言对两文件合并文本做。
+  const results = overlaySource("src/components/search/spotlight-results.tsx");
+  const all = text + results;
 
   it("浮层走公共原语：遮罩是兄弟节点，面板带 role=dialog 与初始焦点交接", () => {
     expect(text).toContain("useOverlayBehavior");
@@ -380,20 +385,20 @@ describe("超级控制台（Spotlight）：对话框语义与「当前行」的�
     expect(text).toMatch(/role="combobox"/);
     // 三个列表各自有 id，且 aria-controls 指向「当前选中行所在的那个」
     for (const id of ["spotlight-cmd-listbox", "spotlight-site-listbox", "spotlight-plugin-listbox"]) {
-      expect(text).toContain(`id="${id}"`);
+      expect(all).toContain(`id="${id}"`);
     }
     expect(text).toMatch(/aria-controls=\{hasListbox \? listboxId : undefined\}/);
     // 行的 id 与 aria-selected 三处齐全，编号方案与 selectedIndex 一致
-    expect(text).toMatch(/id=\{optionIdOf\(idx\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
-    expect(text).toMatch(/id=\{optionIdOf\(itemIndex\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
-    expect((text.match(/role="option"/g) || []).length).toBeGreaterThanOrEqual(3);
+    expect(results).toMatch(/id=\{optionIdOf\(idx \+ quicklinkOffset\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
+    expect(results).toMatch(/id=\{optionIdOf\(itemIndex\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
+    expect((all.match(/role="option"/g) || []).length).toBeGreaterThanOrEqual(3);
     // 极客工具面板没有可选行，此时不能声称控制着某个列表
     expect(text).toMatch(/const hasListbox = totalItemCount > 0 && !\(isCommandMode && isGeekToolActive\)/);
   });
 
   it("结果行里 hover 才显形的快捷动作，键盘聚焦时同样显形", () => {
-    const hidden = text.match(/sm:group-hover:opacity-100/g) || [];
-    const revealed = text.match(/sm:group-focus-within:opacity-100/g) || [];
+    const hidden = all.match(/sm:group-hover:opacity-100/g) || [];
+    const revealed = all.match(/sm:group-focus-within:opacity-100/g) || [];
     expect(hidden.length).toBeGreaterThanOrEqual(2);
     expect(revealed.length).toBe(hidden.length);
   });

@@ -1001,6 +1001,24 @@ describe("标签与专题", () => {
     const pubAfterDisable = await app.inject({ method: "GET", url: "/api/collections/test-roadmap" });
     expect(pubAfterDisable.statusCode).toBe(404);
 
+    // by-id 直读停用专题：开放模式（admin scope）可读供管理台编辑；
+    // 只读个人令牌按不存在处理，不泄漏草稿专题（C2-F2 附带项）
+    const byIdDisabled = await app.inject({ method: "GET", url: `/api/collections/by-id/${colId}` });
+    expect(byIdDisabled.statusCode).toBe(200);
+    const readRaw = "navhub_" + randomBytes(24).toString("hex");
+    await ctx.repo.createApiToken({
+      name: "api-test-read-collections",
+      tokenHash: hashToken(readRaw),
+      scopes: "read",
+      ownerIdentity: "github:api-test-reader",
+    });
+    const byIdReadToken = await app.inject({
+      method: "GET",
+      url: `/api/collections/by-id/${colId}`,
+      headers: { authorization: `Bearer ${readRaw}` },
+    });
+    expect(byIdReadToken.statusCode).toBe(404);
+
     // 删除专题
     const del = await app.inject({ method: "DELETE", url: `/api/collections/${colId}` });
     expect(del.statusCode).toBe(200);

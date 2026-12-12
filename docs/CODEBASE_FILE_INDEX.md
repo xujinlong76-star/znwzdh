@@ -265,7 +265,7 @@
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 138 |
-| `apps/api/src/routes/search.ts` | 304 |
+| `apps/api/src/routes/search.ts` | 308 |
 | `apps/api/src/routes/shared.ts` | 675 |
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
@@ -616,7 +616,7 @@
 | `apps/api/test/search-identity-consistency.test.ts` | 242 |
 | `apps/api/test/search-pack-login-wall.test.ts` | 141 |
 | `apps/api/test/search-personalize-contract.test.ts` | 35 |
-| `apps/api/test/search-query-limit.test.ts` | 114 |
+| `apps/api/test/search-query-limit.test.ts` | 123 |
 | `apps/api/test/search-related-tags.test.ts` | 84 |
 | `apps/api/test/search-suggest-board-decoupling.test.ts` | 155 |
 | `apps/api/test/search-suggestions-degraded.test.ts` | 150 |
@@ -2864,7 +2864,7 @@
 | `apps/web-overlay/src/lib/search/omni-command-router.ts` | 162 |
 | `apps/web-overlay/src/lib/secure-random.ts` | 60 |
 | `apps/web-overlay/src/lib/selection.ts` | 70 |
-| `apps/web-overlay/src/lib/seo/category-pagination.ts` | 64 |
+| `apps/web-overlay/src/lib/seo/category-pagination.ts` | 65 |
 | `apps/web-overlay/src/lib/seo/category-totals.ts` | 79 |
 | `apps/web-overlay/src/lib/seo/category-url.ts` | 54 |
 | `apps/web-overlay/src/lib/seo/feed.ts` | 112 |
@@ -3149,7 +3149,7 @@
 | `apps/web-overlay/test/category-density-menu-guard.test.ts` | 94 |
 | `apps/web-overlay/test/category-hero.test.ts` | 136 |
 | `apps/web-overlay/test/category-hub.test.ts` | 185 |
-| `apps/web-overlay/test/category-pagination.test.ts` | 90 |
+| `apps/web-overlay/test/category-pagination.test.ts` | 92 |
 | `apps/web-overlay/test/category-pipeline.test.ts` | 185 |
 | `apps/web-overlay/test/category-registry-snapshot.test.ts` | 46 |
 | `apps/web-overlay/test/category-related.test.ts` | 143 |
